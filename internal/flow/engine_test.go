@@ -6,12 +6,11 @@ package flow
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"latere.ai/x/wallfacer/internal/store"
 )
 
 type fakeCall struct {
@@ -19,25 +18,34 @@ type fakeCall struct {
 	prompt string
 }
 
-type fakeLauncher struct {
+type fakeCrew struct {
 	mu      sync.Mutex
 	calls   []fakeCall
-	results map[string]any
+	results map[string]string
 	errs    map[string]error
 	// hooks fires after recording the call; tests use it to
 	// observe concurrency or inject delays.
 	hooks map[string]func(ctx context.Context)
+
+	stages int   // how many are done
+	end    error // what the first StageDone returns
 }
 
-func newFakeLauncher() *fakeLauncher {
-	return &fakeLauncher{
-		results: map[string]any{},
+func (f *fakeCrew) StageDone() error {
+	f.stages++
+	return f.end
+}
+
+func newFakeCrew() *fakeCrew {
+	return &fakeCrew{
+		results: map[string]string{},
 		errs:    map[string]error{},
 		hooks:   map[string]func(context.Context){},
 	}
 }
 
-func (f *fakeLauncher) RunAgent(ctx context.Context, slug string, _ *store.Task, prompt string) (any, error) {
+func (f *fakeCrew) RunStep(ctx context.Context, step Step, prompt string) (string, error) {
+	slug := step.AgentSlug
 	f.mu.Lock()
 	f.calls = append(f.calls, fakeCall{slug: slug, prompt: prompt})
 	hook := f.hooks[slug]
@@ -46,15 +54,15 @@ func (f *fakeLauncher) RunAgent(ctx context.Context, slug string, _ *store.Task,
 		hook(ctx)
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return "", err
 	}
 	if err := f.errs[slug]; err != nil {
-		return nil, err
+		return "", err
 	}
 	return f.results[slug], nil
 }
 
-func (f *fakeLauncher) callSlugs() []string {
+func (f *fakeCrew) callSlugs() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	out := make([]string, len(f.calls))
@@ -64,7 +72,7 @@ func (f *fakeLauncher) callSlugs() []string {
 	return out
 }
 
-func (f *fakeLauncher) promptFor(slug string) string {
+func (f *fakeCrew) promptFor(slug string) string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, c := range f.calls {
@@ -77,9 +85,8 @@ func (f *fakeLauncher) promptFor(slug string) string {
 
 func TestExecute_LinearChain(t *testing.T) {
 	f := Flow{Slug: "t", Steps: []Step{{AgentSlug: "a"}, {AgentSlug: "b"}, {AgentSlug: "c"}}}
-	l := newFakeLauncher()
-	task := &store.Task{Prompt: "go"}
-	if err := NewEngine(l).Execute(context.Background(), f, task); err != nil {
+	l := newFakeCrew()
+	if err := Execute(context.Background(), f, "go", l); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	got := l.callSlugs()
@@ -99,10 +106,9 @@ func TestExecute_InputFromThreading(t *testing.T) {
 		{AgentSlug: "a"},
 		{AgentSlug: "b", InputFrom: "a"},
 	}}
-	l := newFakeLauncher()
+	l := newFakeCrew()
 	l.results["a"] = "refined prompt"
-	task := &store.Task{Prompt: "original"}
-	if err := NewEngine(l).Execute(context.Background(), f, task); err != nil {
+	if err := Execute(context.Background(), f, "original", l); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	if got := l.promptFor("a"); got != "original" {
@@ -122,7 +128,7 @@ func TestExecute_ParallelSiblings_RunConcurrently(t *testing.T) {
 		{AgentSlug: "y", RunInParallelWith: []string{"x", "z"}},
 		{AgentSlug: "z", RunInParallelWith: []string{"x", "y"}},
 	}}
-	l := newFakeLauncher()
+	l := newFakeCrew()
 
 	var inflight atomic.Int32
 	var peak atomic.Int32
@@ -150,7 +156,7 @@ func TestExecute_ParallelSiblings_RunConcurrently(t *testing.T) {
 	l.hooks["y"] = releaseOnReady
 	l.hooks["z"] = releaseOnReady
 
-	if err := NewEngine(l).Execute(context.Background(), f, &store.Task{}); err != nil {
+	if err := Execute(context.Background(), f, "go", l); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	if got := peak.Load(); got != 3 {
@@ -163,10 +169,10 @@ func TestExecute_ParallelSiblings_RunConcurrently(t *testing.T) {
 
 func TestExecute_MandatoryStepError_StopsChain(t *testing.T) {
 	f := Flow{Steps: []Step{{AgentSlug: "a"}, {AgentSlug: "b"}, {AgentSlug: "c"}}}
-	l := newFakeLauncher()
+	l := newFakeCrew()
 	boom := errors.New("boom")
 	l.errs["b"] = boom
-	err := NewEngine(l).Execute(context.Background(), f, &store.Task{})
+	err := Execute(context.Background(), f, "go", l)
 	if err == nil || !errors.Is(err, boom) {
 		t.Fatalf("Execute err: got %v want wrap of %v", err, boom)
 	}
@@ -182,9 +188,9 @@ func TestExecute_OptionalStepError_Continues(t *testing.T) {
 		{AgentSlug: "a", Optional: true},
 		{AgentSlug: "b"},
 	}}
-	l := newFakeLauncher()
+	l := newFakeCrew()
 	l.errs["a"] = errors.New("skip-me")
-	if err := NewEngine(l).Execute(context.Background(), f, &store.Task{}); err != nil {
+	if err := Execute(context.Background(), f, "go", l); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	got := l.callSlugs()
@@ -198,7 +204,7 @@ func TestExecute_CancellationAbortsInFlight(t *testing.T) {
 		{AgentSlug: "x", RunInParallelWith: []string{"y"}},
 		{AgentSlug: "y", RunInParallelWith: []string{"x"}},
 	}}
-	l := newFakeLauncher()
+	l := newFakeCrew()
 
 	ctx, cancel := context.WithCancel(context.Background())
 	l.hooks["x"] = func(c context.Context) {
@@ -216,7 +222,7 @@ func TestExecute_CancellationAbortsInFlight(t *testing.T) {
 			t.Error("y: ctx not cancelled")
 		}
 	}
-	err := NewEngine(l).Execute(ctx, f, &store.Task{})
+	err := Execute(ctx, f, "go", l)
 	if err == nil {
 		t.Fatalf("Execute: expected error on cancellation, got nil")
 	}
@@ -227,7 +233,7 @@ func TestExecute_FlowSnapshotIsStable(t *testing.T) {
 	// caller-held Flow mid-execution doesn't change what runs.
 	started := make(chan struct{})
 	block := make(chan struct{})
-	l := newFakeLauncher()
+	l := newFakeCrew()
 	l.hooks["a"] = func(ctx context.Context) {
 		close(started)
 		select {
@@ -239,7 +245,7 @@ func TestExecute_FlowSnapshotIsStable(t *testing.T) {
 
 	f := Flow{Steps: []Step{{AgentSlug: "a"}, {AgentSlug: "b"}}}
 	done := make(chan error, 1)
-	go func() { done <- NewEngine(l).Execute(context.Background(), f, &store.Task{}) }()
+	go func() { done <- Execute(context.Background(), f, "go", l) }()
 
 	// Wait until the engine is past cloneFlow (i.e. already
 	// dispatching step "a"), then mutate the caller's Flow.
@@ -256,7 +262,7 @@ func TestExecute_FlowSnapshotIsStable(t *testing.T) {
 	}
 }
 
-func TestBuildParallelGroups_TransitiveClosure(t *testing.T) {
+func TestStages_TransitiveClosure(t *testing.T) {
 	// The implement flow's terminal triple: each lists the other
 	// two. A naive grouping would produce overlapping groups; we
 	// must collapse into one.
@@ -266,7 +272,7 @@ func TestBuildParallelGroups_TransitiveClosure(t *testing.T) {
 		{AgentSlug: "title", RunInParallelWith: []string{"commit-msg", "oversight"}},
 		{AgentSlug: "oversight", RunInParallelWith: []string{"commit-msg", "title"}},
 	}
-	groups := buildParallelGroups(steps)
+	groups := stages(steps)
 	if len(groups) != 2 {
 		t.Fatalf("groups: got %d want 2 (impl, then triple)", len(groups))
 	}
@@ -281,5 +287,61 @@ func TestBuildParallelGroups_TransitiveClosure(t *testing.T) {
 		if groups[1][i].AgentSlug != w {
 			t.Errorf("group[1][%d]: got %q want %q", i, groups[1][i].AgentSlug, w)
 		}
+	}
+}
+
+// TestExecute_StageDone checks that the crew hears of every stage, also of one
+// whose optional step failed, and that it can end the run there.
+func TestExecute_StageDone(t *testing.T) {
+	f := Flow{Steps: []Step{
+		{AgentSlug: "a", Optional: true},
+		{AgentSlug: "b", RunInParallelWith: []string{"c"}},
+		{AgentSlug: "c", RunInParallelWith: []string{"b"}},
+	}}
+	l := newFakeCrew()
+	l.errs["a"] = errors.New("skip-me")
+	if err := Execute(context.Background(), f, "go", l); err != nil || l.stages != 2 {
+		t.Errorf("%d stages done, error %v, want 2 and none", l.stages, err)
+	}
+	l = newFakeCrew()
+	l.errs["a"], l.end = errors.New("skip-me"), errors.New("enough")
+	if err := Execute(context.Background(), f, "go", l); !errors.Is(err, l.end) || len(l.callSlugs()) != 1 {
+		t.Errorf("error %v after %v, want the crew's after a", err, l.callSlugs())
+	}
+}
+
+// TestExecute_NoAnswerToPassOn checks a step whose input step has no answer: it
+// gets the prompt of the run.
+func TestExecute_NoAnswerToPassOn(t *testing.T) {
+	f := Flow{Steps: []Step{{AgentSlug: "a", Optional: true}, {AgentSlug: "b", InputFrom: "a"}}}
+	for _, failed := range []error{nil, errors.New("skip-me")} {
+		l := newFakeCrew()
+		l.errs["a"] = failed
+		if err := Execute(context.Background(), f, "go", l); err != nil || l.promptFor("b") != "go" {
+			t.Errorf("a ended with %v: b got %q, error %v", failed, l.promptFor("b"), err)
+		}
+	}
+}
+
+// TestExecute_TimeUpInTheLastStage checks that a run whose time is up does not
+// count as finished because its last step was optional.
+func TestExecute_TimeUpInTheLastStage(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	l := newFakeCrew()
+	l.hooks["a"] = func(context.Context) { cancel() }
+	f := Flow{Steps: []Step{{AgentSlug: "a", Optional: true}}}
+	if err := Execute(ctx, f, "go", l); !errors.Is(err, context.Canceled) {
+		t.Errorf("error = %v, want the cancellation", err)
+	}
+}
+
+// TestExecute_AStepBreaksDown checks that a panic in a step is an error of the
+// run, also when others run beside it.
+func TestExecute_AStepBreaksDown(t *testing.T) {
+	l := newFakeCrew()
+	l.hooks["b"] = func(context.Context) { panic("out of paper") }
+	f := Flow{Steps: []Step{{AgentSlug: "a", RunInParallelWith: []string{"b"}}, {AgentSlug: "b"}}}
+	if err := Execute(context.Background(), f, "go", l); err == nil || !strings.Contains(err.Error(), "out of paper") {
+		t.Errorf("error = %v, want the panic", err)
 	}
 }

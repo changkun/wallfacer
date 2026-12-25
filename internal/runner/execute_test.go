@@ -662,7 +662,7 @@ func TestSyncWorktreesPrevStatusRestored(t *testing.T) {
 	if err := s.UpdateTaskWorktrees(ctx, task.ID, wt, br); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed); err != nil {
+	if err := s.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
 

@@ -116,7 +116,7 @@ Task execution picks one of three dispatch paths (`internal/runner/execute.go`):
 
 - a flow marked `Agentic` -> the in-process topos agent-graph runtime. `internal/agentgraph` is the single seam onto the embedded topos runtime: it compiles the flow plus agents registry into a `topos.Region`, and `runInProcess` (`internal/runner/agentic.go`) executes it, persisting the resulting trace graph on the task. The built-in `implement` flow does not set `Agentic`; this path is experimental/opt-in. A task whose resolved harness is `topos` takes the same path with a single agent.
 - `flow == "implement"` -> the turn-loop path in `execute.go` (impl -> test -> commit pipeline with full session-recovery semantics).
-- any other flow slug -> the flow engine in `internal/flow/engine.go`. It walks steps linearly, fans parallel-sibling groups through an `errgroup`, and launches each role via `Runner.RunAgent`.
+- any other flow slug -> `runSteps` in `steps.go`, which prepares the task's worktrees and hands the steps to `flow.Execute` (`internal/flow/engine.go`). That runs the stages in order, the steps of a stage at the same time, and leaves each step to the run (`flow.Crew`). Each launch is a turn; the budget and a cancellation are checked after every stage, and the task ends in `waiting`. A test of such a task takes the turn-loop path.
 
 In the UI, agent definition and flow composition share a single surface: the Agent Graph page (`/agent-graph`). The former Agents and Flows pages are gone; `/agents`, `/workflows`, and `/flows` redirect to `/agent-graph` (`frontend/src/router.ts`).
 

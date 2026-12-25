@@ -40,16 +40,10 @@ func (r *Runner) ListContainers() ([]executor.ContainerInfo, error) {
 	return r.backend.List(context.Background())
 }
 
-// TaskLogReader returns a new liveLogReader for the currently-running turn
-// of the given task. Returns nil when no live log is active (the task is
-// between turns or not running). Each call returns an independent reader
-// positioned at the start of the current turn's output.
+// TaskLogReader reads what the agents that work on the task print, from the
+// start of the current turn. It is nil when none works.
 func (r *Runner) TaskLogReader(taskID uuid.UUID) *livelog.Reader {
-	ll, ok := r.liveLogs.Load(taskID)
-	if !ok {
-		return nil
-	}
-	return ll.NewReader()
+	return r.working.log(taskID)
 }
 
 // RunnerConfig holds all configuration needed to construct a Runner.
@@ -129,15 +123,14 @@ type Runner struct {
 	tmpDir           string
 	workspaceManager *workspace.Manager
 	codexAuthPath    string
-	promptsMgr       *prompts.Manager                     // prompt template manager
-	worktreeMu       sync.Mutex                           // serializes all worktree filesystem operations on worktreesDir
-	repoMu           syncmap.Map[string, *sync.Mutex]     // per-repo mutex for serializing rebase+merge
-	stopAgent        syncmap.Map[uuid.UUID, func()]       // stops the agent that works on a task, while there is one
-	liveLogs         syncmap.Map[uuid.UUID, *livelog.Log] // live log buffers for in-progress turns
-	oversightMu      syncmap.Map[string, *sync.Mutex]     // per-task mutex for serializing oversight generation
-	containerCB      *circuitbreaker.Breaker              // circuit breaker for container launch operations
-	backend          executor.Backend                     // pluggable sandbox backend (local podman/docker, host, future: k8s)
-	backgroundWg     trackedwg.WaitGroup                  // tracks fire-and-forget background goroutines
+	promptsMgr       *prompts.Manager                 // prompt template manager
+	worktreeMu       sync.Mutex                       // serializes all worktree filesystem operations on worktreesDir
+	repoMu           syncmap.Map[string, *sync.Mutex] // per-repo mutex for serializing rebase+merge
+	working          workingAgents                    // the agents that work on a task right now
+	oversightMu      syncmap.Map[string, *sync.Mutex] // per-task mutex for serializing oversight generation
+	containerCB      *circuitbreaker.Breaker          // circuit breaker for container launch operations
+	backend          executor.Backend                 // pluggable sandbox backend (local podman/docker, host, future: k8s)
+	backgroundWg     trackedwg.WaitGroup              // tracks fire-and-forget background goroutines
 	stopReasonMu     sync.RWMutex
 	onStopReason     func(taskID uuid.UUID, stopReason string)
 	agentSession     *agentsession.Runtime // agent session for chat; may be nil
@@ -150,11 +143,10 @@ type Runner struct {
 	// agents and flows are the built-in roles and flows merged with the user's
 	// files in agentsDir and flowsDir. The folder watchers and the API reload
 	// them while tasks and handlers read.
-	agents     *catalog[agents.Registry]
-	agentsDir  string
-	flows      *catalog[flow.Registry]
-	flowsDir   string
-	flowEngine *flow.Engine
+	agents    *catalog[agents.Registry]
+	agentsDir string
+	flows     *catalog[flow.Registry]
+	flowsDir  string
 
 	// allowTestModel lets an in-process run with no model credential use the
 	// runtime's deterministic test model instead of being refused. It keeps the
@@ -359,7 +351,6 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 		logger.Runner.Warn("flows: user dir load failed, using built-in registry", "dir", flowsDir, "error", err)
 	}
 	r.flowsDir = flowsDir
-	r.flowEngine = flow.NewEngine(r)
 	r.shutdownCtx, r.shutdownCancel = context.WithCancel(context.Background())
 
 	// Watch user-authored directories so edits made directly on
@@ -563,13 +554,9 @@ func (r *Runner) oversightLock(taskID uuid.UUID) *sync.Mutex {
 	return mu
 }
 
-// KillContainer asks the agent that works on the task to end. It does nothing
+// KillContainer asks the agents that work on the task to end. It does nothing
 // when none runs.
-func (r *Runner) KillContainer(taskID uuid.UUID) {
-	if stop, ok := r.stopAgent.Load(taskID); ok {
-		stop()
-	}
-}
+func (r *Runner) KillContainer(taskID uuid.UUID) { r.working.stop(taskID) }
 
 // WorkerStats returns zero values. Retained on the interface for downstream
 // callers; the host backend does not manage worker containers.

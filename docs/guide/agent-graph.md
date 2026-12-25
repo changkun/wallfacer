@@ -51,7 +51,7 @@ The `implement` fleet is the default execution path for every task:
 2. **Testing** verifies the result.
 3. **Commit message**, **Title**, and **Oversight** run as a parallel fan-out stage.
 
-The built-in fleet runs in fixed sequence through the flow engine, with real worktrees and commits.
+In a task on this fleet the implementation agent works until it has an answer, and the task then waits for review. A test is started from the task or by [automation](automation.md). The title is made when the task is created, the oversight summary when it waits, and the commit message when it is committed.
 
 ### Composing a fleet
 
@@ -67,11 +67,20 @@ User fleets can be deleted from the detail header. Like agents, user fleets are 
 
 A fleet either runs its agents in a fixed order or lets the lead delegate to members:
 
-- **Fixed sequence**: the production path. Agents run in declared order through the flow engine, with worktrees, commits, and verification.
+- **Fixed sequence**: the production path. Agents run in declared order, on the task's own branch and worktrees. The task then waits for review, and is tested, synced and committed like any other. See below.
 - **Lead delegates** (experimental): the fleet runs through the in-process topos runtime. Only the lead agent may delegate to members; the model decides whom to hand off to.
 - **Open mesh** (experimental): also topos-backed. Any agent may delegate to a peer recursively, bounded by the configurable handoff depth (default 3).
 
 The delegating modes are experimental: they do not yet produce durable commits or run verification. Use Fixed sequence for real task runs.
+
+#### What happens in a fixed sequence
+
+- An agent with the `workspace.read` or `workspace.write` capability works in the task's worktrees. An agent with neither gets an empty temporary folder. The folders of the workspace change only when the task is committed.
+- Each agent gets the task's prompt, or the answer of an earlier agent when the YAML file of the fleet names one with `input_from`. The built-in **Testing** agent is asked to verify what the agents before it did.
+- Every step is a turn of the task, with its output, tokens and cost. The answer of the last agent becomes the result of the task. An agent that is cut off at the length limit of an answer goes on in another turn.
+- The task's budget is checked after every step. Once it is spent, no further agent starts and the task waits. Cancelling the task stops all agents that work on it.
+- Feedback, a retry, a resumed task and a sync conflict that is handed back all begin at the first agent again, in the same worktrees. The agents get the task together with the feedback.
+- The built-in **Title**, **Oversight** and **Commit message** agents start no agent of their own in the sequence, because every task gets their work at its own time.
 
 ## How a task picks a fleet
 

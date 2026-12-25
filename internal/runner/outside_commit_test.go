@@ -5,7 +5,9 @@ package runner_test
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -279,6 +281,108 @@ func TestEdge_SyncHandsAConflictToTheAgent(t *testing.T) {
 	}
 	if got := readFile(filepath.Join(wt, "README.md")); got != "task side\n" || git(t, wt, "branch", "--show-current") != task.BranchName {
 		t.Errorf("README.md = %q on %q", got, git(t, wt, "branch", "--show-current"))
+	}
+}
+
+// namedRepo is newRepo in a folder of the given name.
+func namedRepo(t *testing.T, name string) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), name)
+	move(t, newRepo(t), dir)
+	return dir
+}
+
+// TestEdge_SyncSaysWhatItDid checks the timeline of a sync of several folders:
+// each is named with what happened to it, and one that could not be synced is
+// never called up to date.
+func TestEdge_SyncSaysWhatItDid(t *testing.T) {
+	t.Parallel()
+	folder := filepath.Join(t.TempDir(), "plainfolder")
+	writeFile(t, filepath.Join(folder, "notes.txt"), "text")
+	behind, current, gone, broken := namedRepo(t, "behind"), namedRepo(t, "current"), namedRepo(t, "gone"), namedRepo(t, "broken")
+	b := newBench(t, []string{behind, current, gone, broken, folder}, nil)
+	task, _ := b.addWorktreeTask(store.TaskStatusInProgress)
+	git(t, behind, "remote", "add", "origin", filepath.Join(behind, "no-such-remote"))
+	commit(t, behind, "other.txt", "meanwhile")
+	remove(t, task.WorktreePaths[gone])
+	writeFile(t, filepath.Join(task.WorktreePaths[broken], ".git"), "no link")
+
+	b.SyncWorktrees(task.ID, "", store.TaskStatusWaiting)
+	if got := b.task(task).Status; got != store.TaskStatusWaiting {
+		t.Errorf("status = %s, want waiting", got)
+	}
+	notes := strings.Split(strings.TrimSpace(b.events(task, store.EventTypeSystem)), "\n")
+	last := notes[len(notes)-1]
+	for _, want := range []string{
+		"Rebased onto the default branch: behind.", "Already up to date: current.",
+		"broken (it could not be compared with main", "gone (its worktree no longer exists on disk)", "plainfolder (not a git repository)",
+	} {
+		if !strings.Contains(last, want) {
+			t.Errorf("the last note is %s, want %q in it", last, want)
+		}
+	}
+	all := strings.Join(notes, "\n")
+	if strings.Contains(all, "broken is already up to date") || !strings.Contains(all, "Could not fetch behind") || strings.Contains(all, "Could not fetch current") {
+		t.Errorf("the timeline says:\n%s", all)
+	}
+	if !exists(filepath.Join(task.WorktreePaths[behind], "other.txt")) {
+		t.Error("the repository that was behind has not been synced")
+	}
+}
+
+// TestEdge_SyncNamesWhatIsLeft checks a sync that stops at a conflict: the
+// repositories after it are named, since the task's agent takes over.
+func TestEdge_SyncNamesWhatIsLeft(t *testing.T) {
+	t.Parallel()
+	folder := t.TempDir()
+	first, second := filepath.Join(folder, "a-first"), filepath.Join(folder, "b-second")
+	move(t, newRepo(t), first)
+	move(t, newRepo(t), second)
+	b := newBench(t, []string{second, first}, append([]rule{{Match: conflictPrompt, Replies: []reply{{Stderr: "resolver died", Exit: 1}}}}, taskRules(says("merged by hand"))...))
+	task, _ := b.addWorktreeTask(store.TaskStatusInProgress)
+	commit(t, task.WorktreePaths[first], "README.md", "task side\n")
+	commit(t, first, "README.md", "main side\n")
+	commit(t, second, "other.txt", "meanwhile")
+	b.SyncWorktreesBackground(task.ID, "s0", store.TaskStatusWaiting)
+	b.settle()
+	if got := b.events(task, store.EventTypeSystem); !strings.Contains(got, "Not synced: b-second.") {
+		t.Errorf("the timeline does not name the repository that is left:\n%s", got)
+	}
+}
+
+// TestEdge_SyncOfACancelledTask checks that a task cancelled while an agent
+// resolves a conflict gets no other agent, and stays cancelled. The agent ends
+// before or after the change is stored.
+func TestEdge_SyncOfACancelledTask(t *testing.T) {
+	t.Parallel()
+	for _, killedFirst := range []bool{true, false} {
+		t.Run(fmt.Sprintf("agent ends first %v", killedFirst), func(t *testing.T) {
+			t.Parallel()
+			repo := newRepo(t)
+			b := newBench(t, []string{repo}, append([]rule{{Match: conflictPrompt, Replies: []reply{{Hold: true}}}}, taskRules(says("too late"))...))
+			task, wt := b.addWorktreeTask(store.TaskStatusInProgress)
+			commit(t, wt, "README.md", "task side\n")
+			commit(t, repo, "README.md", "main side\n")
+			b.SyncWorktreesBackground(task.ID, "s0", store.TaskStatusWaiting)
+			waitUntil(t, "the resolver runs", func() bool { return len(b.launches()) == 1 })
+			steps := []func(){
+				func() { b.KillContainer(task.ID); b.settle() },
+				func() {
+					if err := b.store.CancelTask(context.Background(), task.ID); err != nil {
+						t.Fatal(err)
+					}
+				},
+			}
+			if !killedFirst {
+				slices.Reverse(steps)
+			}
+			for _, step := range steps {
+				step()
+			}
+			if got := b.task(task); got.Status != store.TaskStatusCancelled || len(b.launches()) != 1 {
+				t.Errorf("status %s after %d agents, want cancelled after the resolver alone", got.Status, len(b.launches()))
+			}
+		})
 	}
 }
 

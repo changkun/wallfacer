@@ -7,299 +7,261 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
+	"maps"
 	"path/filepath"
-	"time"
+	"slices"
+	"strings"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/gitutil"
 
-	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// SyncWorktrees rebases all task worktrees onto the latest default branch
-// without merging. On success the task is restored to prevStatus. If
-// conflicts cannot be automatically resolved after retries, the task remains
-// in_progress and Run() is invoked so the agent can resolve them
-// interactively; the task returns to prevStatus only after the agent finishes.
+// syncRun brings the main branch of every repository into a task's worktrees.
+type syncRun struct {
+	taskRecord
+	r       *Runner
+	session string
+
+	current []string // repositories that had nothing to bring in
+	synced  []string // repositories whose worktree was rebased
+	skipped []string // the others, each with the reason
+}
+
+// SyncWorktrees rebases the worktrees of a task onto the main branch of their
+// repositories, without merging anything. The task is in progress for as long
+// and then returns to the status it had, or to waiting when it had failed.
+//
+// An agent resolves conflicts. What it cannot resolve becomes a turn of the
+// task's own agent, and the task goes on from there as after any other turn.
+// The repositories that come later are then not synced.
 func (r *Runner) SyncWorktrees(taskID uuid.UUID, sessionID string, prevStatus store.TaskStatus) {
-	// Stop the per-task worker before rebasing — the worker holds bind mounts
-	// to the worktree. It will be auto-recreated on the next Launch() call.
-	r.StopTaskWorker(taskID)
-
-	bgCtx := r.shutdownCtx
-	testStateInvalidated := false
-
-	statusSet := false
+	x := &syncRun{taskRecord: r.record(taskID), r: r, session: sessionID}
+	back := prevStatus
+	if back == store.TaskStatusFailed {
+		back = store.TaskStatusWaiting
+	}
 	defer func() {
 		if p := recover(); p != nil {
 			logger.Runner.Error("sync panic", "task", taskID, "panic", p)
-		}
-		if !statusSet {
-			// Use ForceUpdateTaskStatus because this recovery path may need
-			// transitions not in the normal state machine (e.g. failed → waiting).
-			restoreStatus := prevStatus
-			if restoreStatus == store.TaskStatusFailed {
-				restoreStatus = store.TaskStatusWaiting
-			}
-			_ = r.taskStore(taskID).ForceUpdateTaskStatus(bgCtx, taskID, restoreStatus)
-
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
-
-				store.NewStateChangeData(store.TaskStatusInProgress, restoreStatus, store.TriggerSystem, nil))
+			x.event(store.EventTypeError, map[string]string{"error": fmt.Sprintf("The sync broke down: %v", p)})
+			x.leave(back)
 		}
 	}()
-
-	task, err := r.taskStore(taskID).GetTask(bgCtx, taskID)
+	task, err := x.read()
 	if err != nil {
 		logger.Runner.Error("sync: get task", "task", taskID, "error", err)
 		return
 	}
-
-	timeout := time.Duration(task.Timeout) * time.Minute
-	if timeout <= 0 {
-		timeout = constants.DefaultTaskTimeout
-	}
-	ctx, cancel := context.WithTimeout(bgCtx, timeout)
+	ctx, cancel := context.WithTimeout(r.shutdownCtx, taskTimeout(task))
 	defer cancel()
 
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-		"result": "Syncing worktrees with latest changes on default branch...",
-	})
-
-	for repoPath, worktreePath := range task.WorktreePaths {
-		if _, statErr := os.Stat(worktreePath); statErr != nil {
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-				"result": fmt.Sprintf("Skipping %s — worktree no longer exists on disk.", filepath.Base(repoPath)),
-			})
-			continue
-		}
-		if !gitutil.IsGitRepo(repoPath) {
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-				"result": fmt.Sprintf("Skipping %s — not a git repository, cannot sync.", filepath.Base(repoPath)),
-			})
-			continue
-		}
-
-		// Fetch from remote so CommitsBehind operates on up-to-date refs.
-		if fetchErr := gitutil.FetchOrigin(repoPath); fetchErr != nil {
-			logger.Runner.Warn("sync: git fetch failed, continuing with local refs",
-				"task", taskID, "repo", repoPath, "error", fetchErr)
-		}
-
-		defBranch, err := gitutil.DefaultBranch(repoPath)
-		if err != nil {
-			statusSet = true
-			r.failSync(taskID, sessionID,
-				fmt.Sprintf("defaultBranch for %s: %v", filepath.Base(repoPath), err))
+	x.note("Syncing worktrees with latest changes on default branch...")
+	repos := slices.Sorted(maps.Keys(task.WorktreePaths))
+	for i, repo := range repos {
+		err := x.syncRepo(ctx, repo, task.WorktreePaths[repo])
+		conflict, handOver := errors.AsType[*unsettled](err)
+		switch {
+		case err == nil:
+		case errors.Is(err, errStopped):
+			x.leave(back)
 			return
-		}
-
-		n, behindErr := gitutil.CommitsBehind(repoPath, worktreePath)
-		if behindErr != nil {
-			logger.Runner.Warn("CommitsBehind failed, skipping rebase", "task", taskID, "repo", filepath.Base(repoPath), "error", behindErr)
-		}
-		if n == 0 {
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-				"result": fmt.Sprintf("%s is already up to date with %s.", filepath.Base(repoPath), defBranch),
-			})
-			continue
-		}
-
-		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-			"result": fmt.Sprintf("Rebasing %s onto %s (%d new commit(s))...", filepath.Base(repoPath), defBranch, n),
-		})
-
-		stashed := gitutil.StashIfDirty(worktreePath)
-
-		var rebaseErr error
-		conflictDetected := false
-		for attempt := 1; attempt <= constants.MaxRebaseRetries; attempt++ {
-			rebaseErr = gitutil.RebaseOntoDefault(repoPath, worktreePath)
-			if rebaseErr == nil {
-				break
-			}
-			if !isConflictError(rebaseErr) {
-				// Non-conflict git error (e.g. invalid ref, detached HEAD):
-				// bail out immediately without retrying.
-				break
-			}
-			conflictDetected = true
-			if attempt == constants.MaxRebaseRetries {
-				break
-			}
-			logger.Runner.Warn("sync rebase conflict, invoking resolver",
-				"task", taskID, "repo", repoPath, "attempt", attempt)
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-				"result": fmt.Sprintf("Conflict in %s — running resolver (attempt %d/%d)...",
-					filepath.Base(repoPath), attempt, constants.MaxRebaseRetries),
-			})
-			if resolveErr := r.resolveConflicts(ctx, taskID, repoPath, worktreePath, sessionID, defBranch, ConflictResolverTriggerSync, attempt, constants.MaxRebaseRetries); resolveErr != nil {
-				rebaseErr = fmt.Errorf("conflict resolution failed: %w", resolveErr)
-				break
-			}
-		}
-
-		var stashPopErr error
-		if stashed {
-			if rebaseErr == nil {
-				// Rebase succeeded — try to restore stashed changes on top.
-				stashPopErr = gitutil.StashPop(worktreePath)
-			} else {
-				// Rebase failed/aborted — try to restore stashed changes.
-				// The branch may have been modified by the conflict resolver,
-				// so the pop can fail even though the rebase was aborted.
-				stashPopErr = gitutil.StashPop(worktreePath)
-				if stashPopErr != nil {
-					logger.Runner.Error("sync: stash pop failed after aborted rebase",
-						"task", taskID, "repo", repoPath, "error", stashPopErr)
-				}
-			}
-		}
-
-		if rebaseErr != nil {
-			statusSet = true
-			if !conflictDetected {
-				// Non-conflict git error: fail the task so the user can see
-				// what went wrong (e.g. invalid ref, detached HEAD).
-				msg := fmt.Sprintf("rebase in %s: %v", filepath.Base(worktreePath), rebaseErr)
-				if stashPopErr != nil {
-					msg += "; uncommitted changes are saved in git stash"
-				}
-				r.failSync(taskID, sessionID, msg)
-				return
-			}
-			// Conflict (or failed conflict resolution): keep the task
-			// in_progress and hand off to the agent so it can resolve
-			// interactively. The rebase was aborted by RebaseOntoDefault, so
-			// the worktree is clean on the task branch.
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-				"result": fmt.Sprintf(
-					"Sync conflict in %s could not be automatically resolved — "+
-						"handing off to agent for interactive resolution.",
-					filepath.Base(repoPath),
-				),
-			})
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]any{
-
-				"phase":        "conflict_resolver",
-				"status":       "handoff",
-				"trigger":      string(ConflictResolverTriggerSync),
-				"repo":         filepath.Base(repoPath),
-				"attempt":      constants.MaxRebaseRetries,
-				"max_attempts": constants.MaxRebaseRetries,
-				"result":       fmt.Sprintf("Automatic conflict resolver exhausted retries for %s. Handing off to the main agent for interactive resolution.", filepath.Base(repoPath)),
-			})
-			if !testStateInvalidated {
-				_ = r.taskStore(taskID).UpdateTaskTestRun(bgCtx, taskID, false, "")
-
-			}
-			conflictPrompt := fmt.Sprintf(
-				"Syncing your worktree with the latest %s branch failed due to conflicting "+
-					"changes in %s. The rebase was aborted and the worktree is back to its "+
-					"pre-sync state.\n\n"+
-					"Please incorporate the upstream changes:\n"+
-					"1. Run `git log HEAD..%s` to see what changed upstream\n"+
-					"2. Run `git diff HEAD..%s -- .` to inspect the upstream diff\n"+
-					"3. Update your code to be compatible with those upstream changes\n"+
-					"4. Commit the updated changes\n\n"+
-					"Once your changes are committed and compatible, the sync will be retried.",
-				defBranch, filepath.Base(worktreePath), defBranch, defBranch,
-			)
-			if stashPopErr != nil {
-				conflictPrompt += fmt.Sprintf(
-					"\n\nIMPORTANT: You had uncommitted changes before the sync that could not " +
-						"be automatically restored. They are saved in the git stash.\n" +
-						"After resolving the conflict above:\n" +
-						"1. Run `git stash show -p` to see what was stashed\n" +
-						"2. Run `git stash pop` to restore the uncommitted changes\n" +
-						"3. Resolve any conflicts from the stash pop\n" +
-						"Do NOT discard the stash — it contains your work in progress.",
-				)
-			}
-			r.Run(taskID, conflictPrompt, sessionID, false)
+		case handOver:
+			x.handOver(conflict, repos[i+1:], prevStatus == store.TaskStatusWaiting)
 			return
-		}
-
-		// Rebase succeeded but stash pop failed: the uncommitted changes
-		// conflict with the rebased state. The stash entry is preserved.
-		// Hand off to the agent to integrate those changes manually.
-		if stashPopErr != nil {
-			statusSet = true
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-				"result": fmt.Sprintf(
-					"Rebase of %s succeeded, but restoring uncommitted changes failed "+
-						"(they conflict with the rebased code). The changes are saved in "+
-						"`git stash list`. Handing off to agent to re-apply them.",
-					filepath.Base(repoPath)),
+		default:
+			r.failTask(x.taskRecord, failure{
+				err: err, category: store.FailureCategorySyncError, text: "Sync failed: " + err.Error(),
+				session: sessionID, stop: "sync_failed",
 			})
-			if !testStateInvalidated {
-				_ = r.taskStore(taskID).UpdateTaskTestRun(bgCtx, taskID, false, "")
-
-			}
-			stashPrompt := fmt.Sprintf(
-				"The worktree %s was successfully rebased onto %s, but your "+
-					"uncommitted changes could not be automatically restored because "+
-					"they conflict with the rebased code.\n\n"+
-					"Your uncommitted work is saved in the git stash. Please:\n"+
-					"1. Run `git stash show -p` to see what was stashed\n"+
-					"2. Run `git stash pop` to attempt restoring (may produce conflicts)\n"+
-					"3. Resolve any conflicts, ensuring your changes work with the updated code\n"+
-					"4. Commit the result\n\n"+
-					"Do NOT discard the stash — it contains your work in progress.",
-				filepath.Base(worktreePath), defBranch,
-			)
-			r.Run(taskID, stashPrompt, sessionID, false)
 			return
-		}
-
-		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-			"result": fmt.Sprintf("Successfully synced %s with %s.", filepath.Base(repoPath), defBranch),
-		})
-		if !testStateInvalidated && conflictDetected {
-			_ = r.taskStore(taskID).UpdateTaskTestRun(bgCtx, taskID, false, "")
-
-			testStateInvalidated = true
 		}
 	}
-
-	statusSet = true
-	// After a successful sync, restore to prevStatus — except when the task
-	// was failed: putting it back to failed would be nonsensical (and can
-	// cause retry loops). Restore failed tasks to waiting instead.
-	// Use ForceUpdateTaskStatus because this may need transitions not in the
-	// normal state machine (e.g. the task was force-moved to in_progress for sync).
-	restoreStatus := prevStatus
-	if restoreStatus == store.TaskStatusFailed {
-		restoreStatus = store.TaskStatusWaiting
-	}
-	_ = r.taskStore(taskID).ForceUpdateTaskStatus(bgCtx, taskID, restoreStatus)
-
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
-
-		store.NewStateChangeData(store.TaskStatusInProgress, restoreStatus, store.TriggerSystem, nil))
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-		"result": "Sync complete. Worktrees are up to date with the default branch.",
-	})
+	x.leave(back)
+	x.note(x.summary())
 	logger.Runner.Info("sync completed", "task", taskID)
 }
 
-// failSync ends a sync that git refused.
-func (r *Runner) failSync(taskID uuid.UUID, sessionID, msg string) {
-	r.failTask(r.record(taskID), failure{
-		err: errors.New(msg), category: store.FailureCategorySyncError, text: "Sync failed: " + msg,
-		session: sessionID, stop: "sync_failed",
-	})
+// leave returns the task to the status it had before. One that was cancelled in
+// the meantime stays so.
+func (x *syncRun) leave(back store.TaskStatus) {
+	if _, ok := x.r.underWay(x.taskRecord); ok {
+		_ = x.move(back, store.TriggerSystem) // logged
+	}
 }
+
+// summary says what the sync did, and names what it could not do.
+func (x *syncRun) summary() string {
+	parts := []string{"Sync complete."}
+	for _, list := range []struct {
+		what  string
+		repos []string
+	}{
+		{"Rebased onto the default branch", x.synced},
+		{"Already up to date", x.current},
+		{"Not synced", x.skipped},
+	} {
+		if len(list.repos) > 0 {
+			parts = append(parts, list.what+": "+strings.Join(list.repos, ", ")+".")
+		}
+	}
+	return strings.Join(parts, " ")
+}
+
+func (x *syncRun) skip(name, why string) {
+	x.note(fmt.Sprintf("Skipping %s: %s.", name, why))
+	x.skipped = append(x.skipped, fmt.Sprintf("%s (%s)", name, why))
+}
+
+// syncRepo rebases one worktree. The error is an *unsettled when the task's own
+// agent has to go on with it.
+func (x *syncRun) syncRepo(ctx context.Context, repo, worktree string) error {
+	name := filepath.Base(repo)
+	if !onDisk(worktree) {
+		x.skip(name, "its worktree no longer exists on disk")
+		return nil
+	}
+	if !gitutil.IsGitRepo(repo) {
+		x.skip(name, "not a git repository")
+		return nil
+	}
+	if gitutil.HasOriginRemote(repo) {
+		if err := gitutil.FetchOrigin(repo); err != nil {
+			logger.Runner.Warn("sync: fetch", "task", x.id, "repo", repo, "error", err)
+			x.note(fmt.Sprintf("Could not fetch %s from its remote; it is synced with the commits on this machine. %v", name, err))
+		}
+	}
+	main, err := gitutil.DefaultBranch(repo)
+	if err != nil {
+		return fmt.Errorf("defaultBranch for %s: %w", name, err)
+	}
+	behind, err := gitutil.CommitsBehind(repo, worktree)
+	if err != nil {
+		x.skip(name, fmt.Sprintf("it could not be compared with %s: %v", main, err))
+		return nil
+	}
+	if behind == 0 {
+		x.note(fmt.Sprintf("%s is already up to date with %s.", name, main))
+		x.current = append(x.current, name)
+		return nil
+	}
+	x.note(fmt.Sprintf("Rebasing %s onto %s (%d new commit(s))...", name, main, behind))
+	if err := x.rebase(ctx, repo, worktree, main); err != nil {
+		return err
+	}
+	x.note(fmt.Sprintf("Successfully synced %s with %s.", name, main))
+	x.synced = append(x.synced, name)
+	return nil
+}
+
+// rebase rebases a worktree. Its uncommitted changes are in git's stash
+// meanwhile, and stay there when they do not fit any more.
+func (x *syncRun) rebase(ctx context.Context, repo, worktree, main string) error {
+	name := filepath.Base(repo)
+	stashed := gitutil.StashIfDirty(worktree)
+	conflicts, err := x.r.rebaseWithResolver(ctx, x.id, repo, worktree, x.session, main, ConflictResolverTriggerSync)
+	var stash error
+	if stashed {
+		if stash = gitutil.StashPop(worktree); stash != nil {
+			logger.Runner.Warn("sync: the uncommitted changes stay in the stash", "task", x.id, "repo", repo, "error", stash)
+		}
+	}
+	switch {
+	case err != nil && conflicts && !errors.Is(err, errStopped):
+		u := &unsettled{
+			repo:   name,
+			note:   fmt.Sprintf("Sync conflict in %s could not be automatically resolved — handing off to agent for interactive resolution.", name),
+			prompt: fmt.Sprintf(conflictPrompt, main, filepath.Base(worktree)),
+		}
+		if stash != nil {
+			u.prompt += conflictStashPrompt
+		}
+		return u
+	case err != nil && stash != nil:
+		return fmt.Errorf("rebase in %s: %w; uncommitted changes are saved in git stash", name, err)
+	case err != nil:
+		return fmt.Errorf("rebase in %s: %w", name, err)
+	case stash != nil:
+		return &unsettled{
+			repo: name,
+			note: fmt.Sprintf("Rebase of %s succeeded, but restoring uncommitted changes failed (they conflict with the rebased code). "+
+				"The changes are saved in `git stash list`. Handing off to agent to re-apply them.", name),
+			prompt: fmt.Sprintf(stashPrompt, filepath.Base(worktree), main),
+		}
+	case conflicts:
+		// The resolution is code that no test has seen.
+		x.dropVerdict()
+	}
+	return nil
+}
+
+func (x *syncRun) dropVerdict() {
+	x.check("the verdict", x.store.UpdateTaskTestRun(x.ctx, x.id, false, ""))
+}
+
+// unsettled is a worktree that the task's own agent has to put in order.
+type unsettled struct {
+	repo   string
+	note   string // for the user
+	prompt string // for the agent
+}
+
+func (u *unsettled) Error() string { return u.note }
+
+// handOver gives the task's own agent a turn with a worktree that the sync
+// could not finish, and names the repositories that are left.
+func (x *syncRun) handOver(u *unsettled, left []string, waiting bool) {
+	if _, ok := x.r.underWay(x.taskRecord); !ok {
+		return // cancelled, or the server stops
+	}
+	x.note(u.note)
+	x.event(store.EventTypeSystem, map[string]any{
+		"phase":   "conflict_resolver",
+		"status":  "handoff",
+		"trigger": string(ConflictResolverTriggerSync),
+		"repo":    u.repo,
+		"result":  fmt.Sprintf("Handing %s to the main agent for interactive resolution.", u.repo),
+	})
+	for _, name := range left {
+		x.skipped = append(x.skipped, filepath.Base(name))
+	}
+	if len(x.skipped) > 0 {
+		x.note("Not synced: " + strings.Join(x.skipped, ", ") + ".")
+	}
+	x.dropVerdict()
+	x.r.Run(x.id, u.prompt, x.session, waiting)
+}
+
+// What the task's agent is told about an unsettled worktree.
+const (
+	// The main branch, the folder of the worktree.
+	conflictPrompt = "Syncing your worktree with the latest %[1]s branch failed due to conflicting " +
+		"changes in %[2]s. The rebase was aborted and the worktree is back to its " +
+		"pre-sync state.\n\n" +
+		"Please incorporate the upstream changes:\n" +
+		"1. Run `git log HEAD..%[1]s` to see what changed upstream\n" +
+		"2. Run `git diff HEAD..%[1]s -- .` to inspect the upstream diff\n" +
+		"3. Update your code to be compatible with those upstream changes\n" +
+		"4. Commit the updated changes"
+
+	conflictStashPrompt = "\n\nIMPORTANT: You had uncommitted changes before the sync that could not " +
+		"be automatically restored. They are saved in the git stash.\n" +
+		"After resolving the conflict above:\n" +
+		"1. Run `git stash show -p` to see what was stashed\n" +
+		"2. Run `git stash pop` to restore the uncommitted changes\n" +
+		"3. Resolve any conflicts from the stash pop\n" +
+		"Do NOT discard the stash — it contains your work in progress."
+
+	// The folder of the worktree, the main branch.
+	stashPrompt = "The worktree %s was successfully rebased onto %s, but your " +
+		"uncommitted changes could not be automatically restored because " +
+		"they conflict with the rebased code.\n\n" +
+		"Your uncommitted work is saved in the git stash. Please:\n" +
+		"1. Run `git stash show -p` to see what was stashed\n" +
+		"2. Run `git stash pop` to attempt restoring (may produce conflicts)\n" +
+		"3. Resolve any conflicts, ensuring your changes work with the updated code\n" +
+		"4. Commit the result\n\n" +
+		"Do NOT discard the stash — it contains your work in progress."
+)

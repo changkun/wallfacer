@@ -202,8 +202,8 @@ func TestEdge_CrashIsOnRecord(t *testing.T) {
 // TestEdge_TestRunKeepsTheWork checks a verification: its verdict is stored,
 // also when it spent the rest of the budget, and the answer and the session of
 // the implementation stay, also when the verification itself fails. The task
-// waits in every case. Feedback for the implementation comes only from a test
-// that found something.
+// waits in every case. A verification that gave no answer has no verdict, and
+// feedback for the implementation comes only from one that found something.
 func TestEdge_TestRunKeepsTheWork(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -218,9 +218,9 @@ func TestEdge_TestRunKeepsTheWork(t *testing.T) {
 		{name: "fail", reply: says("the sum is wrong\n\n**FAIL**"), verdict: "fail", feedback: "the sum is wrong"},
 		{name: "no verdict counts as a failure", reply: says("I looked at it"), verdict: "fail", feedback: "I looked at it"},
 		{name: "pass at the end of the budget", reply: says("**PASS**"), budget: 0.001, verdict: "pass"},
-		{name: "cut off at the end of the budget", reply: ends("half", "max_tokens", false), budget: 0.001, verdict: "fail", event: "cost budget exceeded"},
-		{name: "crash", reply: reply{Stdout: started, Stderr: "segfault", Exit: 3}, verdict: "fail", event: "segfault"},
-		{name: "agent error", reply: ends("not signed in", "", true), verdict: "fail", event: "not signed in"},
+		{name: "cut off at the end of the budget", reply: ends("half", "max_tokens", false), budget: 0.001, verdict: "unknown", event: "cost budget exceeded"},
+		{name: "crash", reply: reply{Stdout: started, Stderr: "segfault", Exit: 3}, verdict: "unknown", event: "segfault"},
+		{name: "agent error", reply: ends("not signed in", "", true), verdict: "unknown", event: "not signed in"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -345,30 +345,6 @@ func TestEdge_StopAWaitingTask(t *testing.T) {
 	}
 }
 
-// TestEdge_AnAgentOfTheUser checks a flow with an agent that the user wrote:
-// it gets its own instructions, and a workspace folder only when it asks for
-// one.
-func TestEdge_AnAgentOfTheUser(t *testing.T) {
-	t.Parallel()
-	ws := t.TempDir()
-	b := newBench(t, []string{ws}, always(says("first"), says("second")), func(c *runner.RunnerConfig) {
-		writeFile(t, filepath.Join(c.AgentsDir, "reader.yaml"), "slug: reader\ntitle: Reader\nprompt_tmpl: be terse\ncapabilities: [workspace.read]\n")
-		writeFile(t, filepath.Join(c.AgentsDir, "thinker.yaml"), "slug: thinker\ntitle: Thinker\nprompt_tmpl: be bold\n")
-		writeFile(t, filepath.Join(c.FlowsDir, "own.yaml"), "slug: own\nname: Own\nsteps:\n  - agent_slug: reader\n  - agent_slug: thinker\n    input_from: reader\n")
-	})
-	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{FlowID: "own"}), "go", "")
-	if task.Status != store.TaskStatusDone {
-		t.Fatalf("status %s, result %q, want done", task.Status, text(task.Result))
-	}
-	ran := b.launches()
-	if args := strings.Join(ran[0].Args, " "); !sameFile(ran[0].Dir, ws) || !strings.Contains(args, "be terse\n\ndo the work") {
-		t.Errorf("the reader ran in %q with %q", ran[0].Dir, args)
-	}
-	if args := strings.Join(ran[1].Args, " "); sameFile(ran[1].Dir, ws) || !strings.Contains(args, "be bold\n\nfirst") {
-		t.Errorf("the thinker ran in %q with %q", ran[1].Dir, args)
-	}
-}
-
 // TestEdge_LaunchFailuresOpenTheBreaker checks that launches that fail again
 // and again stop further launches until some time has passed.
 func TestEdge_LaunchFailuresOpenTheBreaker(t *testing.T) {
@@ -408,35 +384,6 @@ func TestEdge_InProcessTaskNeedsACredential(t *testing.T) {
 	}
 	if len(task.WorktreePaths) != 0 || exists(filepath.Join(b.WorktreesDir(), task.ID.String())) {
 		t.Errorf("worktrees = %v, want none", task.WorktreePaths)
-	}
-}
-
-// TestEdge_StepsOfAUserFlow checks a flow the user wrote: its steps run in
-// order, and a step that fails ends the task with that step's error.
-func TestEdge_StepsOfAUserFlow(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name    string
-		replies []reply
-		status  store.TaskStatus
-		result  string
-	}{
-		{"finished", []reply{says("first"), says("second")}, store.TaskStatusDone, "<unset>"},
-		{"second step fails", []reply{says("first"), ends("segfault", "", true)}, store.TaskStatusFailed, "segfault"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			b := newBench(t, []string{t.TempDir()}, always(tc.replies...), func(c *runner.RunnerConfig) {
-				writeFile(t, filepath.Join(c.FlowsDir, "twice.yaml"), "slug: twice\nname: Twice\nsteps:\n  - agent_slug: title\n  - agent_slug: commit-msg\n")
-			})
-			task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{FlowID: "twice"}), "go", "")
-			if task.Status != tc.status || !strings.Contains(text(task.Result), tc.result) {
-				t.Errorf("status %s, result %q, want %s with %q", task.Status, text(task.Result), tc.status, tc.result)
-			}
-			if n := len(b.launches()); n != 2 {
-				t.Errorf("launched %d agents, want one for each step", n)
-			}
-		})
 	}
 }
 

@@ -6,6 +6,7 @@ package runner_test
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -81,7 +82,9 @@ func runFakeAgent(dir string) int {
 	if err != nil {
 		return fail(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("launch-%03d.json", claim(dir, "launch"))), record, 0o600); err != nil {
+	// A test may be waiting for the record, so it appears as a whole.
+	name := filepath.Join(dir, fmt.Sprintf("launch-%03d", claim(dir, "launch")))
+	if err := errors.Join(os.WriteFile(name, record, 0o600), os.Rename(name, name+".json")); err != nil {
 		return fail(err)
 	}
 	line := strings.Join(os.Args[1:], " ")

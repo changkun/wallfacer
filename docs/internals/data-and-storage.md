@@ -135,7 +135,7 @@ See [Tenant Filtering](#tenant-filtering) below for the visibility rules.
 | Field | Type | JSON Key | Description |
 |---|---|---|---|
 | `IsTestRun` | `bool` | `is_test_run` | True while task is running as a test verifier |
-| `LastTestResult` | `string` | `last_test_result` | `"pass"`, `"fail"`, or `""` |
+| `LastTestResult` | `string` | `last_test_result` | `"pass"`, `"fail"`, `"unknown"` (the test gave no answer), or `""` (not tested) |
 | `TestRunStartTurn` | `int` | `test_run_start_turn` | Turn boundary between implementation and test phases |
 | `PendingTestFeedback` | `string` | `pending_test_feedback` | Failing test outcome awaiting auto-resume |
 | `TestFailCount` | `int` | `test_fail_count` | Consecutive test failures (caps auto-resume) |
