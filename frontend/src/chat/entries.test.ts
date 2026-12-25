@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { message } from '../../tests/chat';
+import { message, said, used } from '../../tests/chat';
 import { entriesOf, lastChange } from './entries';
 
 describe('the messages of a chat', () => {
@@ -13,6 +13,13 @@ describe('the messages of a chat', () => {
   it('show the stored text of an answer whose output has none', () => {
     const [entry] = entriesOf([message('assistant', 'Stored.', { raw_output: '{"type":"system"}' })], []);
     expect(entry.turn?.answer).toBe('Stored.');
+  });
+
+  it('say what a stopped answer had said once, among its steps', () => {
+    const raw = [said('I will look.'), used('Read')].map((f) => JSON.stringify(f)).join('\n');
+    const [entry] = entriesOf([message('assistant', 'I will look.', { raw_output: raw })], []);
+    expect(entry.turn?.steps[0]).toMatchObject({ kind: 'text' });
+    expect(entry.turn?.answer).toBe('');
   });
 
   it('are a note when the server wrote them', () => {

@@ -88,14 +88,14 @@ defineExpose({ focus: () => composer.value?.focus() });
     <div v-show="!empty" ref="scroller" v-scrollfade class="talk__scroll" tabindex="0" role="log" aria-label="Messages" @scroll.passive="onScroll">
       <div ref="content" class="talk__content">
         <LoadState :of="talk.history" failed="The messages could not be loaded.">
-          <template v-for="entry in entries" :key="entry.key">
+          <template v-for="(entry, i) in entries" :key="entry.key">
             <p v-if="entry.who === 'note'" class="talk__note">{{ entry.text }}</p>
             <div v-else-if="entry.who === 'person'" class="talk__said">
               <span v-if="entry.spec" class="talk__about">About “{{ nameOf(entry.spec) }}”</span>
               <div class="talk__message" :title="dateTime(entry.at, now)">{{ entry.text }}</div>
             </div>
             <AnswerView
-              v-else :turn="entry.turn!" :model="model" :undone="entry.round > 0 && entry.undone"
+              v-else :turn="entry.turn!" :model="model" :cut="entries[i + 1]?.who === 'note'" :undone="entry.round > 0 && entry.undone"
               :can-undo="entry.round > 0 && entry.round === change" :busy="undoing.busy() || chats.isAnswering(chat)"
               :can-retry="entry === last && !!lastSaid && !chats.busy"
               @undo="undoing.run(chat)" @retry="retrying.run(chat, lastSaid!.text)"

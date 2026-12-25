@@ -24,6 +24,8 @@ const props = defineProps<{
   stopping?: boolean;
   /** The model of the chat; an answer of another one says so. */
   model: string;
+  /** It was stopped; a note after it says so. */
+  cut?: boolean;
   undone?: boolean;
   canUndo?: boolean;
   canRetry?: boolean;
@@ -79,7 +81,7 @@ function openFile(file: Inside) {
 
 <template>
   <article class="answer" :class="{ 'answer--undone': undone }" aria-label="Answer">
-    <details v-if="turn.steps.length" class="answer__work" :open="!!live">
+    <details v-if="turn.steps.length" class="answer__work" :open="!!live || cut">
       <summary>
         <AppIcon v-if="live" name="spinner" :size="13" /><AppIcon v-else class="answer__fold" name="chevron-right" :size="13" />
         <span role="status">{{ line }}</span><span v-if="time" class="answer__time">{{ time }}</span>
@@ -89,7 +91,7 @@ function openFile(file: Inside) {
     <p v-else-if="live" class="answer__line"><AppIcon name="spinner" :size="13" /> <span role="status">{{ line }}</span><span v-if="time" class="answer__time">{{ time }}</span></p>
 
     <MarkdownText v-if="turn.answer" class="answer__text" :text="turn.answer" />
-    <p v-else-if="!live && !problem" class="answer__line">The agent ended without an answer.</p>
+    <p v-else-if="!live && !problem && !cut" class="answer__line">The agent ended without an answer.</p>
 
     <div v-if="problem" class="answer__problem" role="alert">
       <AppIcon name="alert" />

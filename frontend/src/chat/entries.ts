@@ -19,7 +19,9 @@ export interface Entry {
 
 function turnOf(m: ChatMessage): Turn {
   const turn = m.raw_output ? readTurn(m.raw_output) : nothingYet();
-  return turn.answer || turn.failure ? turn : { ...turn, answer: m.content };
+  // What an answer that was stopped had said is among its steps already.
+  const said = turn.answer || turn.failure || turn.steps.some((s) => s.kind === 'text');
+  return said ? turn : { ...turn, answer: m.content };
 }
 
 export function entriesOf(messages: ChatMessage[], undone: number[]): Entry[] {
