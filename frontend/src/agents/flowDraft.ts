@@ -30,6 +30,8 @@ export interface FleetDraft {
   name: string;
   description: string;
   isNew: boolean;
+  /** A fixed order that is stored to run inside the server; saving it ends that. */
+  inside: boolean;
   how: Coordination;
   /** How often work can be handed on; 0 for the default of the server. */
   depth: number;
@@ -53,12 +55,12 @@ export function stagesOf(steps: readonly FlowStep[] | null | undefined): Step[][
 }
 
 export function newFleet(): FleetDraft {
-  return { slug: '', name: '', description: '', isNew: true, how: 'sequence', depth: 0, stages: [] };
+  return { slug: '', name: '', description: '', isNew: true, inside: false, how: 'sequence', depth: 0, stages: [] };
 }
 
 export function draftOf(flow: Flow): FleetDraft {
   return {
-    slug: flow.slug, name: flow.name, description: flow.description ?? '', isNew: false,
+    slug: flow.slug, name: flow.name, description: flow.description ?? '', isNew: false, inside: !!flow.agentic && !flow.dynamic,
     how: coordinationOf(flow), depth: flow.max_handoff_depth ?? 0, stages: stagesOf(flow.steps),
   };
 }

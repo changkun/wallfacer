@@ -87,7 +87,7 @@ defineExpose({ mayLeave });
     <footer>
       <p :class="{ 'fleet-editor__error': saving.error.value }" :role="saving.error.value ? 'alert' : undefined">{{ saving.error.value || (changed ? problem : '') }}</p>
       <button type="button" class="btn ghost" @click="cancel">Cancel</button>
-      <button type="button" class="btn" :disabled="!!problem || saving.busy() || (!draft.isNew && !changed)" :title="problem" @click="save">{{ saving.busy() ? 'Saving…' : draft.isNew ? 'Add the fleet' : 'Save' }}</button>
+      <button type="button" class="btn" :disabled="!!problem || saving.busy() || !(draft.isNew || draft.inside || changed)" :title="problem" @click="save">{{ saving.busy() ? 'Saving…' : draft.isNew ? 'Add the fleet' : 'Save' }}</button>
     </footer>
   </section>
 </template>

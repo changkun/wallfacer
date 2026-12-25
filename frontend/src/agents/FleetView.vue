@@ -68,7 +68,7 @@ async function remove() {
       <AppIcon name="alert" :size="14" /> This fleet names {{ missing.length > 1 ? 'agents that do' : 'an agent that does' }} not exist: {{ missing.join(', ') }}. Tasks that use it fail until you edit it.
     </p>
     <p class="fleet__about">{{ whatItDoes(fleet) }}</p>
-    <p v-if="inside" class="fleet__about">{{ INSIDE }}</p>
+    <p v-if="inside" class="fleet__about">{{ INSIDE }}<template v-if="how === 'sequence'"> Edit and save it, and its tasks wait for your review like those of other fleets in a fixed order.</template></p>
     <div v-if="runs.length" class="fleet__run">
       <span>Show a run</span>
       <AppSelect v-model="run" :options="choices" aria-label="Show a run" small />

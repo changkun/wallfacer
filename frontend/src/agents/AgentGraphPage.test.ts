@@ -121,6 +121,14 @@ test('a fleet goes back to a fixed order for good', async () => {
   expect(server.sent('PUT /api/flows/team')[0]).toMatchObject({ agentic: false, dynamic: false });
 });
 
+test('a fixed order that still runs inside Wallfacer says so and is mended by saving it', async () => {
+  const { server } = await open('/agent-graph?fleet=team', { 'GET /api/flows': [{ ...TEAM, dynamic: false }] });
+  expect(text()).toContain('without waiting for your review. Edit and save it');
+  await press('Edit');
+  await press('Save');
+  expect(server.sent('PUT /api/flows/team')[0]).toMatchObject({ agentic: false, dynamic: false });
+});
+
 test('a new fleet is put together from agents and saved under a short name', async () => {
   const { server, router } = await open();
   await press('New fleet');
