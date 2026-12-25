@@ -34,6 +34,9 @@ committed: the commit log already holds that.
 
 ### Changed
 
+- `GET /api/debug/runtime` lists the work that the server itself has in the
+  background next to that of the agents.
+
 - The history of a task has one line for each thing that happened, in plain
   words and with the names of folders instead of full paths. A commit, a merge
   or a sync used to leave up to six lines each.

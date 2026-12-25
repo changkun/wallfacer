@@ -9,6 +9,7 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -17,6 +18,7 @@ import (
 
 // TestGetRuntimeStatus_StatusOK verifies that GET /api/debug/runtime returns 200.
 func TestGetRuntimeStatus_StatusOK(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/debug/runtime", nil)
 	w := httptest.NewRecorder()
@@ -30,6 +32,7 @@ func TestGetRuntimeStatus_StatusOK(t *testing.T) {
 // TestGetRuntimeStatus_ValidJSON verifies the response is valid JSON with
 // the required top-level keys.
 func TestGetRuntimeStatus_ValidJSON(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/debug/runtime", nil)
 	w := httptest.NewRecorder()
@@ -50,6 +53,7 @@ func TestGetRuntimeStatus_ValidJSON(t *testing.T) {
 
 // TestGetRuntimeStatus_GoroutinesIsSlice verifies goroutines is a JSON array.
 func TestGetRuntimeStatus_GoroutinesIsSlice(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/debug/runtime", nil)
 	w := httptest.NewRecorder()
@@ -65,8 +69,30 @@ func TestGetRuntimeStatus_GoroutinesIsSlice(t *testing.T) {
 	}
 }
 
+// The list names what the handlers have started themselves, next to the work of
+// the runner.
+func TestGetRuntimeStatus_NamesTheHandlersOwnWork(t *testing.T) {
+	t.Parallel()
+	h := newTestHandler(t)
+	release := make(chan struct{})
+	h.goBackground("own-work", func() { <-release })
+	defer close(release)
+
+	w := httptest.NewRecorder()
+	h.GetRuntimeStatus(w, httptest.NewRequest(http.MethodGet, "/api/debug/runtime", nil))
+
+	var resp runtimeStatusResponse
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(resp.Goroutines, "own-work") {
+		t.Errorf("goroutines = %q, want own-work among them", resp.Goroutines)
+	}
+}
+
 // TestGetRuntimeStatus_TaskStatesIsObject verifies task_states is a JSON object.
 func TestGetRuntimeStatus_TaskStatesIsObject(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/debug/runtime", nil)
 	w := httptest.NewRecorder()
@@ -85,6 +111,7 @@ func TestGetRuntimeStatus_TaskStatesIsObject(t *testing.T) {
 // TestGetRuntimeStatus_TaskStatesBacklogCount verifies that task_states.backlog
 // reflects the number of tasks in the store.
 func TestGetRuntimeStatus_TaskStatesBacklogCount(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -111,6 +138,7 @@ func TestGetRuntimeStatus_TaskStatesBacklogCount(t *testing.T) {
 
 // TestGetRuntimeStatus_GoGoroutineCountPositive verifies the goroutine count > 0.
 func TestGetRuntimeStatus_GoGoroutineCountPositive(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/debug/runtime", nil)
 	w := httptest.NewRecorder()
@@ -128,6 +156,7 @@ func TestGetRuntimeStatus_GoGoroutineCountPositive(t *testing.T) {
 
 // TestGetRuntimeStatus_TimestampPresent verifies the timestamp field is non-zero.
 func TestGetRuntimeStatus_TimestampPresent(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/debug/runtime", nil)
 	w := httptest.NewRecorder()
@@ -146,6 +175,7 @@ func TestGetRuntimeStatus_TimestampPresent(t *testing.T) {
 // TestDebugRuntimeIncludesWorkerStats verifies the runtime endpoint includes
 // the worker_stats field.
 func TestDebugRuntimeIncludesWorkerStats(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/debug/runtime", nil)
 	w := httptest.NewRecorder()

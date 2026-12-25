@@ -15,7 +15,7 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | **Debug & monitoring** | |
 | `GET /api/debug/health` | Operational health check: goroutine count, task counts, uptime |
 | `GET /api/debug/spans` | Aggregate span timing statistics across all tasks; optional `?days=N` |
-| `GET /api/debug/runtime` | Live server internals: pending goroutines, memory, task states, running processes |
+| `GET /api/debug/runtime` | Live server internals: background work that has not ended (of the agents and of the server itself), memory, task states, running processes |
 | `GET /api/debug/board` | Board manifest as seen by a hypothetical new task (no self-task, no worktree mounts) |
 | `GET /api/tasks/{id}/board` | Board manifest as it appeared to a specific task (is_self=true, MountWorktrees applied) |
 | **File listing** | |
