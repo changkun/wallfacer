@@ -389,6 +389,11 @@ func (h *Handler) DispatchSpecs(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, errors.Join(fmt.Errorf("create the tasks: %w", err), restoreSpecs()).Error(), http.StatusInternalServerError)
 		return
 	}
+	changed := make([]string, 0, len(edits))
+	for _, e := range edits {
+		changed = append(changed, e.Path)
+	}
+	commitSpecFiles(r.Context(), workspaces, "dispatch", changed)
 	for _, task := range tasks {
 		h.insertEventOrLog(r.Context(), task.ID, store.EventTypeStateChange,
 			store.NewStateChangeData("", store.TaskStatusBacklog, store.TriggerUser, nil))
@@ -465,6 +470,7 @@ func (h *Handler) UndispatchSpecs(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var results []undispatchResult
+	var changed []string
 	var errs []dispatchError
 
 	for _, relPath := range req.Paths {
@@ -524,11 +530,14 @@ func (h *Handler) UndispatchSpecs(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
+		changed = append(changed, absPath)
 		results = append(results, undispatchResult{
 			SpecPath: relPath,
 			TaskID:   taskIDStr,
 		})
 	}
+
+	commitSpecFiles(r.Context(), workspaces, "undispatch", changed)
 
 	if len(results) == 0 && len(errs) > 0 {
 		httpjson.Write(w, http.StatusBadRequest, map[string]any{

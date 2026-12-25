@@ -827,6 +827,28 @@ func commitSpecs(ctx context.Context, ws, subject string, relPaths ...string) {
 	}
 }
 
+// commitSpecFiles commits the specs at the given absolute paths, in one commit
+// for each workspace they are in. verb says what was done to them.
+func commitSpecFiles(ctx context.Context, workspaces []string, verb string, absPaths []string) {
+	byWorkspace := map[string][]string{}
+	for _, abs := range absPaths {
+		ws := findWorkspaceRoot(workspaces, abs)
+		rel, err := filepath.Rel(ws, abs)
+		if ws == "" || err != nil {
+			slog.Warn("commit spec change: the file is in no workspace", "path", abs, "err", err)
+			continue
+		}
+		byWorkspace[ws] = append(byWorkspace[ws], filepath.ToSlash(rel))
+	}
+	for ws, rels := range byWorkspace {
+		subject := rels[0] + ": " + verb
+		if len(rels) > 1 {
+			subject = fmt.Sprintf("specs: %s %d specs", verb, len(rels))
+		}
+		commitSpecs(ctx, ws, subject, rels...)
+	}
+}
+
 // findArchiveCommit looks up the most recent commit whose subject begins with
 // `<relPath>: archive`. Returns empty string if none is found.
 func findArchiveCommit(ctx context.Context, ws, relPath string) string {

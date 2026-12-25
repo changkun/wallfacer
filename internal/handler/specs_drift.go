@@ -67,7 +67,7 @@ func driftTesterEnabled() bool {
 // spec through the lifecycle when its dispatched task finishes.
 //
 // With the drift pipeline off (tester nil or enabled() false — the default), it
-// writes complete directly, preserving the historical behavior. With it on, it
+// writes complete directly. With it on, it
 // runs the task-done drift pipeline: validated → testing, tester verdict,
 // branch to complete/stale, and fan out staleness to dependents.
 func SpecCompletionHook(workspaceFn func() []string, tester DriftTester, enabled func() bool) func(store.Task) {
@@ -87,16 +87,16 @@ func SpecCompletionHook(workspaceFn func() []string, tester DriftTester, enabled
 			enabled = driftTesterEnabled
 		}
 		if tester == nil || !enabled() {
-			writeSpecComplete(task, absPath)
+			writeSpecComplete(task, absPath, workspaces)
 			return
 		}
 		runDriftPipeline(context.Background(), task, absPath, workspaces, tester)
 	}
 }
 
-// writeSpecComplete is the historical task-done behavior: mark the spec
-// complete unconditionally.
-func writeSpecComplete(task store.Task, absPath string) {
+// writeSpecComplete marks the spec complete without looking at the change that
+// the task made.
+func writeSpecComplete(task store.Task, absPath string, workspaces []string) {
 	if err := spec.UpdateFrontmatter(absPath, map[string]any{
 		"status":  string(spec.StatusComplete),
 		"updated": time.Now(),
@@ -105,6 +105,7 @@ func writeSpecComplete(task store.Task, absPath string) {
 			"task", task.ID, "spec", task.SpecSourcePath, "error", err)
 		return
 	}
+	commitSpecFiles(context.Background(), workspaces, "mark "+string(spec.StatusComplete), []string{absPath})
 	logger.Store.Info("spec completion hook: marked spec complete",
 		"task", task.ID, "spec", task.SpecSourcePath)
 }
