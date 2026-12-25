@@ -96,7 +96,7 @@ Cloud Platform - two axes over one Latere platform (api.latere.ai)
 Git Workflow - local git, and GitHub as a place to land
   ✅ Intent-Driven Commits              ○ Task Revert (unbuilt)
   ○ Landing Queue (merge in order, on this computer or the remote)
-  ○ Shipping (how work lands and is released, for each repository; one page)
+  ○ Shipping (how work lands and is released, for each workspace; one page)
   ○ GitHub (pull requests, merge queue, build status, reviews)
   ⊘ GitHub Integration, Brokered Token, Pull Requests on Tasks,
     Repo Selection, Read Surface, Cloud Remote Fix
@@ -402,7 +402,7 @@ Git workflow on tasks. It is local git: every surface (tasks, planning rounds, s
 | ↳ [cloud-remote-fix.md](.archive/intent/github-integration/cloud-remote-fix.md) | **Archived** | An agent on the platform working on a repository of another git host. Retired; it waits for a connector of the platform. |
 | [task-revert.md](intent/task-revert.md) | Drafted | Takes back everything a finished task has merged, in one action, with an agent for conflicts. Unbuilt. |
 | [landing-queue.md](intent/landing-queue.md) | Drafted | Accepted tasks wait in one visible line and are merged in order, on this computer or on the remote. A conflict goes back to the task and holds up nobody. Unbuilt; three questions are open. |
-| [shipping.md](intent/shipping.md) | Drafted | Each repository makes two choices: how work lands (this computer, push, pull request, merge queue) and how it is released (not at all, each landing, a tag). One page shows whether `main` is healthy, what is on its way there and what is not released yet. Works with any git remote. Unbuilt; three questions are open. |
+| [shipping.md](intent/shipping.md) | Drafted | A workspace makes two choices for all its repositories: how work lands (this computer, push, pull request, merge queue) and how it is released (not at all, each landing, a tag). A repository can differ. One page shows whether `main` is healthy, what is on its way there and what is not released yet. Works with any git remote. Unbuilt; three questions are open. |
 | ↳ [github.md](intent/github.md) | Drafted | The connection to a person's GitHub account, kept on their computer, and what it adds to shipping: pull requests, the merge queue, checks with their logs, reviews and deployments. Failed checks and reviews go back to the agent. Unbuilt; four questions are open. |
 | [intent-commits.md](.archive/intent/intent-commits.md) | Complete | Tasks, chats about specs, and saved files each make a git commit that says where it came from and can be reverted. |
 

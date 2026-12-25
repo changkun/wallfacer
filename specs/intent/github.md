@@ -30,7 +30,7 @@ knows about a repository, and what happens there comes back: a failed check and 
 reach the agent that did the work, a merge ends the task, and the task says when its work
 is in production.
 
-[Shipping](shipping.md) says how a repository lands and releases its work and has the
+[Shipping](shipping.md) says how a workspace lands and releases its work and has the
 page that shows it. A pull request is one of those ways and none has to use it: whoever
 pushes to `main` and releases with a tag gets the checks, the logs and the state of the
 release from this connection all the same.
@@ -212,8 +212,8 @@ is open, and theirs begins after that.
 
 ## On screen
 
-The page of the repository, the line of steps on a task and the fact on a card are in
-[shipping](shipping.md#the-repository-page). Beside them:
+The shipping page, the line of steps on a task and the fact on a card are in
+[shipping](shipping.md#the-shipping-page). Beside them:
 
 - **A task** has its failed checks and open reviews below its steps, each with its
   action. This takes the place of today's section with a comment field.
@@ -290,7 +290,7 @@ little:
 | [Platform-native](../shared/platform-native.md) | Four decisions, the fourth is to remove GitHub | Three |
 | [Landing queue](landing-queue.md) | Pull requests stay out | They are a way to land |
 | [GitHub integration](../.archive/intent/github-integration.md) | Wallfacer borrows the connection of latere.ai | It has its own |
-| [GitHub integration](../.archive/intent/github-integration.md) | GitHub is a fact on a task and no page | A page for the repository, with or without GitHub, which is not a copy of its lists |
+| [GitHub integration](../.archive/intent/github-integration.md) | GitHub is a fact on a task and no page | A page for shipping, with or without GitHub, which is not a copy of its lists |
 
 ## Steps
 

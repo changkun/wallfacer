@@ -57,7 +57,7 @@ Today "accept" starts a goroutine for each task, and these wait for a lock.
 |---|---|
 | **Target** | The branch a task lands on, stored when the task gets its worktree |
 | **Landing** | Bringing the work of one task onto its target |
-| **Where work lands** | A setting of the workspace: *this computer* or *the remote* |
+| **Where work lands** | A setting of the workspace: *this computer* or *the remote*. A repository can differ, see [shipping](shipping.md) |
 
 ## Design
 
@@ -98,7 +98,7 @@ the person.
 | 1. Commit | The changes of the worktree, with a message | A person writes the message |
 | 2. Base | Fetch, and find what to build on (below) | A person decides |
 | 3. Rebase | The task's branch onto the base, in the worktree | The agent gets a message with the files |
-| 4. Check | The workspace's command, if it has one, on the result | The agent gets a message with the output |
+| 4. Check | The command of the workspace or of the repository, if there is one, on the result | The agent gets a message with the output |
 | 5. Publish | `git push origin <commit>:<target>` | Refused because the remote moved: step 2, up to 3 times. Other reasons: a person |
 | 6. Here | Move the local branch forward | See below |
 

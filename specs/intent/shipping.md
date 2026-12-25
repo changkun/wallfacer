@@ -1,5 +1,5 @@
 ---
-title: "Shipping: Two Choices for Each Repository"
+title: "Shipping: Two Choices for Each Workspace"
 status: drafted
 depends_on:
   - specs/intent/landing-queue.md
@@ -21,12 +21,13 @@ author: changkun
 dispatched_task_id: null
 ---
 
-# Shipping: Two Choices for Each Repository
+# Shipping: Two Choices for Each Workspace
 
 Teams ship in different ways. One pushes to `main` and releases with a tag, another
-needs a pull request with two reviews, a third deploys each commit. A repository says
-which way is its own with **two choices**: how work lands, and how it is released.
-Everything else follows from them, and one page shows what is on its way.
+needs a pull request with two reviews, a third deploys each commit. A workspace says
+which way is its own with **two choices**: how work lands, and how it is released. All
+its repositories follow them, and one that is different can have its own. Everything else
+follows from the choices, and one page shows what is on its way.
 
 [GitHub](github.md) fills in what GitHub knows. This spec works with any git remote, and
 with none.
@@ -81,15 +82,47 @@ type Shipping struct {
 }
 ```
 
-It belongs to a repository in a workspace, so two folders of one workspace can differ.
 On screen it is a sentence, not a form:
 
 > Work lands by **push to main** after `make check`. A release is **a tag** like
 > `v0.7.0`, made by `go tool lateregate release {version}`.
 
+### One choice for the workspace, exceptions for a repository
+
+A workspace is usually one team's work, and a team ships in one way. So the choice is made
+once, for the workspace. A workspace with several repositories can still need more:
+
+- One has a protected `main` and takes pull requests only, and another takes a push.
+- One is checked with `make check` and another with `bun run test`.
+- One is a library with tags, and another is deployed.
+
+Such a repository gets **a choice of its own**, which replaces all of the workspace's for
+it. Single parts are not mixed: otherwise nobody could tell "no check here" from "the check
+of the workspace", and a change of the workspace would reach half of an exception.
+
+```go
+type Workspace struct {
+	Shipping   Shipping            // for all repositories
+	ShippingOf map[string]Shipping // by folder, for those that differ
+}
+```
+
+The settings show the sentence of the workspace, and below it *Different for a
+repository*. A workspace with one repository has only the first.
+
+**What stays with each repository**, because git knows no other way: the branch, its
+checks, and its tags. A version belongs to one repository, and two of them are released
+one after the other.
+
+**A task in several repositories** is prepared and checked in all of them before the first
+one is published. Then each lands in its own way, and the task is done when all have the
+work. Until then it says what it waits for: "In `api`. The pull request for `web` waits for
+a review."
+
 ### Suggested, not guessed
 
-When a repository is added, wallfacer reads what is there and proposes the sentence:
+When a workspace is made or gets another folder, wallfacer reads what is there and proposes
+the sentence. A repository that does not fit the workspace is proposed as an exception:
 
 | Found | Proposed |
 |---|---|
@@ -103,7 +136,7 @@ proposes pull requests once more, with the sentence of the host.
 ### An organization
 
 On a [server](../cloud/local-edge-and-server.md) an owner sets the choices that new
-repositories begin with. Each repository can change them.
+workspaces begin with. Each workspace can change them.
 
 **The choices are not kept in a file of the repository.** An agent works in the
 repository and could change the rule that its own work has to pass. They are in the data
@@ -130,9 +163,9 @@ marked, and a card shows the one fact that matters now:
 - `done` stays the end of the task's work. The steps after it are shown on the finished
   task and do not bring it back, except when it is asked to repair something.
 
-## The repository page
+## The shipping page
 
-**Repository** is a page of the workspace, in the rail below Plan. It answers: is `main`
+**Shipping** is a page of the workspace, in the rail below Plan. It answers: is `main`
 healthy, what is on its way there, and what do users not have yet?
 
 ```
@@ -169,8 +202,12 @@ latere-ai/wallfacer                                    main  Open on GitHub
 - **Color is for states**: a dot is red, yellow, green or running. All else is neutral, and
   only what repairs `main` has a filled button.
 - **On a phone** the number stands above the fact, and the action is in the opened row.
-- **Parts that a repository does not have are not there.** With *this computer* and
+- **Parts that a workspace does not have are not there.** With *this computer* and
   without releases, the page is our line and the last commits.
+- **With several repositories** there is still one list on the way to `main`, and each row
+  names its repository. A task in two of them is one row, with the fact that holds it up.
+  Only what fails and what is not released is told for each repository, because each has
+  its own `main` and its own versions.
 - **In the top bar** the branch button has a dot while `main` fails or runs checks. It is
   the only sign on other pages.
 
@@ -289,15 +326,15 @@ Each would be one more value or field, not another design.
 
 ## Steps
 
-1. **The choices** for each repository, with *this computer* and *push* from the landing
-   queue behind them, and the sentence in the settings.
-2. **The repository page** with our line, the last commits and what is not released.
+1. **The choices** of a workspace and its exceptions, with *this computer* and *push* from
+   the landing queue behind them, and the sentence in the settings.
+2. **The shipping page** with our line, the last commits and what is not released.
 3. **Releasing with a tag**, by wallfacer or by a command. No host is needed.
 4. **Checks of `main`** and "Fix it". From here on it needs the connection of
    [GitHub](github.md).
 5. **Pull request and merge queue** as ways to land, and the line of steps on a task.
 6. **What a tag or a landing started**, deployments, and the proposals for a new
-   repository.
+   workspace.
 7. **The choices of an organization**. Needs the server.
 
 ## Tests
@@ -314,12 +351,13 @@ Each would be one more value or field, not another design.
 - A release is refused while `main` fails, and offered for the last commit that passed.
 - The command fails, or ends without a tag: the output is shown, and nothing says
   "released".
-- A repository with two folders, one with *push* and one with *pull request*: the task is
-  done when both have the work.
+- A workspace with two repositories, one with *push* and one with *pull request*: the task
+  is done when both have the work, and says until then what it waits for.
+- An exception stays as it is when the workspace changes its choice.
 
 ## Open questions
 
-1. **May an owner fix a choice**, so that a repository cannot leave out the pull request?
+1. **May an owner fix a choice**, so that a workspace cannot leave out the pull request?
    The host can refuse the push already, which is the stronger rule. Suggested: later,
    when a team without such a rule asks for it.
 2. **A release on a schedule?** Suggested: no, see the constraint. A routine can prepare
