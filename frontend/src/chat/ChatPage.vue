@@ -67,7 +67,10 @@ onBeforeUnmount(() => endDrag?.());
 <template>
   <main class="chat-page">
     <div v-if="narrow && shown" class="chat-page__scrim" aria-hidden="true" @click="shown = false" />
-    <div v-if="shown" ref="panel" class="chat-page__list" :class="{ 'chat-page__list--over': narrow }" :style="narrow ? undefined : { width: `${width}px` }" tabindex="-1">
+    <div
+      v-if="shown" ref="panel" class="chat-page__list" :class="{ 'chat-page__list--over': narrow }" :style="narrow ? undefined : { width: `${width}px` }"
+      :role="narrow ? 'dialog' : undefined" :aria-modal="narrow || undefined" :aria-label="narrow ? 'Chats' : undefined" tabindex="-1"
+    >
       <ChatList @close="shown = false" @chosen="over = false" />
     </div>
     <div

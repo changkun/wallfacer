@@ -106,6 +106,18 @@ describe('the chats', () => {
     expect(server.posted().map((m) => m.message)).toEqual(['first', 'second']);
   });
 
+  it('know who is busy when the settings come at the same moment as the list', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1000);
+    const server = serveChats([aChat('a')]);
+    server.state.busy = 'a';
+    stores();
+    const chats = useChatStore();
+    await settle();
+    useConfigStore().server = { workspace_id: 'w', workspaces: ['/w'] } as unknown as ServerConfig;
+    await settle();
+    expect(chats.busy).toBe('a');
+  });
+
   it('let a message wait that the server refuses because another tab was first', async () => {
     const server = serveChats([aChat('a'), aChat('b', 'Docs')]);
     const chats = open();

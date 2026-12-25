@@ -86,6 +86,15 @@ describe('writing a message', () => {
     expect(box().value).toBe('see @app/token.go ');
   });
 
+  it('sends a command that is written in full with one Enter', async () => {
+    const server = serveChats([aChat('a')], { 'GET /api/specs/tree': { nodes: [{ path: 'specs/x.md', spec: { title: 'X' }, children: [], is_leaf: true, depth: 0 }], progress: {}, index: null } });
+    server.state.messages.a = [message('user', 'Hello', { focused_spec: 'specs/x.md' })];
+    await page();
+    await write('/break-down');
+    await key(box(), 'Enter');
+    expect(server.posted()).toMatchObject([{ message: '/break-down', focused_spec: 'specs/x.md' }]);
+  });
+
   it('says why no commands are offered', async () => {
     serveChats([aChat('a')], { 'GET /api/agent/commands': new Refusal(500, 'The disk is full.') });
     await page();

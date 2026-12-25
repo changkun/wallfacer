@@ -82,7 +82,12 @@ export function useSuggestions(sources: Source[], setValue: (text: string) => vo
     else if (!n) return false;
     else if (e.key === 'ArrowDown') activeIndex.value = (activeIndex.value + 1) % n;
     else if (e.key === 'ArrowUp') activeIndex.value = (activeIndex.value - 1 + n) % n;
-    else if (e.key === 'Enter' || e.key === 'Tab') choose(el, items.value[activeIndex.value]);
+    else if (e.key === 'Enter' || e.key === 'Tab') {
+      const item = items.value[activeIndex.value];
+      // Nothing is left to complete, so that Enter means what it means in the field.
+      if (e.key === 'Enter' && el.value.slice(from, caret) === item.insert.trim()) { close(); return false; }
+      choose(el, item);
+    }
     else return false;
     e.preventDefault();
     return true;

@@ -29,8 +29,12 @@ export const useChatStore = defineStore('chats', () => {
 
   // --- The list -------------------------------------------------------------
 
+  // Numbers what happens, to tell whether an answer is older than a change here.
+  let last = 0;
+  const tick = () => ++last;
+
   const list = useResource(async (signal) => {
-    const asked = Date.now();
+    const asked = tick();
     const answer = await api<ChatSessionList>('GET', '/api/agent/sessions?includeArchived=true', undefined, signal);
     return { chats: answer.threads ?? [], active: answer.active_id, busy: answer.busy_thread_id, asked };
   });
@@ -97,7 +101,7 @@ export const useChatStore = defineStore('chats', () => {
   }
 
   const sending = useSending({
-    talks, create, isShown,
+    talks, create, isShown, tick,
     chats: () => chats.value,
     ask: async () => {
       await list.reload();

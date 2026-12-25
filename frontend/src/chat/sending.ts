@@ -20,6 +20,8 @@ interface Around {
   /** Makes the chat that a first message begins, and gives its ID. */
   create: (key: string, text: string) => Promise<string>;
   isShown: (key: string) => boolean;
+  /** The number of the next thing that happens. */
+  tick: () => number;
   /** Tells the person that a message which had waited was refused. */
   refused: (id: string, why: string) => void;
 }
@@ -28,7 +30,7 @@ interface Around {
 const busyWith = (e: unknown) => (e instanceof ApiError && e.code === 'chat_busy' ? String(e.details.thread_id ?? '') : null);
 const pause = (ms: number) => new Promise((r) => { setTimeout(r, ms); });
 
-export function useSending({ talks, chats, ask, create, isShown, refused }: Around) {
+export function useSending({ talks, chats, ask, create, isShown, tick, refused }: Around) {
   const { talk, kept, keep, title } = talks;
 
   /** The chat that the agent answers in, or ''. */
@@ -39,11 +41,11 @@ export function useSending({ talks, chats, ask, create, isShown, refused }: Arou
   const isAnswering = (key: string) => busy.value === key;
 
   let unfollow: (() => void) | null = null;
-  let changed = 0; // when it last changed who is busy
+  let changed = 0; // the last change of who is busy
 
   /** Takes what the server says about who is busy, unless it was asked before something changed here. */
   function learn(id: string, asked: number) {
-    if (asked <= changed) return;
+    if (asked < changed) return;
     if (id) join(id);
     else if (!unfollow) running.value = '';
   }
@@ -55,7 +57,7 @@ export function useSending({ talks, chats, ask, create, isShown, refused }: Arou
     unfollow?.();
     const now = Date.now();
     running.value = id;
-    changed = now;
+    changed = tick();
     const mine = talk(id);
     mine.answer = { turn: nothingYet(), since: now, stepSince: now, harness };
     unfollow = followTurn(id, {
@@ -92,7 +94,7 @@ export function useSending({ talks, chats, ask, create, isShown, refused }: Arou
     if (running.value !== id) return; // another answer has begun meanwhile
     unfollow = null;
     running.value = '';
-    changed = Date.now();
+    changed = tick();
     void ask();
     void drain();
   }
@@ -233,7 +235,7 @@ export function useSending({ talks, chats, ask, create, isShown, refused }: Arou
     unfollow = null;
     running.value = '';
     posting.value = '';
-    changed = Date.now();
+    changed = tick();
   }
   onScopeDispose(reset);
 

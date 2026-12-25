@@ -99,7 +99,9 @@ export function useAbout(key: () => string): About {
     if (taskId.value) return '';
     const chosen = choice.chosen.get(key());
     if (chosen !== undefined) return chosen;
-    const last = chats.kept(key()).spec;
+    const { waiting, spec: kept } = chats.kept(key());
+    const asked = chats.known(key())?.history.data.value?.findLast((m) => m.role === 'user');
+    const last = asked && !waiting.length ? asked.focused_spec ?? '' : kept;
     // One that has been deleted since is not chosen by itself.
     return focus.spec.value || (names.value.has(last) ? last : '');
   });

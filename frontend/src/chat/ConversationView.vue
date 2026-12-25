@@ -158,18 +158,15 @@ defineExpose({ focus: () => composer.value?.focus() });
 .talk__start {
   flex: 0 1 auto;
   min-height: 0;
-  margin-top: auto;
   overflow-y: auto;
 }
-/* The field stands a little above the middle. */
+/* In an empty chat the field stands a little above the middle. */
+.talk--empty::before {
+  content: "";
+  flex: 1 1 0;
+}
 .talk__rest {
   flex: 1.2 1 0;
-}
-.talk--empty > .talk__start {
-  flex: 1 1 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
 }
 .talk__said {
   display: flex;
@@ -181,7 +178,7 @@ defineExpose({ focus: () => composer.value?.focus() });
   max-width: 85%;
   padding: 8px 14px;
   border-radius: var(--r-xl);
-  background: var(--bg-sunk);
+  background: var(--bg-active);
   font-size: var(--fs-md);
   line-height: 1.5;
   overflow-wrap: anywhere;
