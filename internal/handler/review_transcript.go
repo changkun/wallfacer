@@ -34,6 +34,8 @@ const maxReviewRoundBytes = 256 * 1024
 const maxReviewTranscriptLineBytes = 8 * 1024 * 1024
 
 // reviewRound is one proposer-or-critic turn in a fork's debate.
+//
+//ts:export ReviewRound
 type reviewRound struct {
 	Round int    `json:"round"`
 	Role  string `json:"role"` // "critic" | "proposer"
@@ -42,6 +44,8 @@ type reviewRound struct {
 }
 
 // reviewFork is one critic fork's ordered rounds.
+//
+//ts:export ReviewFork
 type reviewFork struct {
 	Index  int           `json:"index"`
 	Rounds []reviewRound `json:"rounds"`
@@ -50,6 +54,8 @@ type reviewFork struct {
 // reviewRunConfig describes how this task's review run is configured (what the
 // trigger actually does): critic fork count, per-fork round cap, token budget,
 // and the harnesses driving each role.
+//
+//ts:export ReviewRunConfig
 type reviewRunConfig struct {
 	Forks         int      `json:"forks"`
 	MaxRounds     int      `json:"max_rounds"`
@@ -59,6 +65,8 @@ type reviewRunConfig struct {
 }
 
 // reviewOutcome is the terminal result of a finished run, from end.json.
+//
+//ts:export ReviewTally
 type reviewOutcome struct {
 	Termination  string         `json:"termination"`   // steady-state, max-turn, cost-cap, malformed-output or interrupted
 	TotalAttacks int            `json:"total_attacks"` // distinct attacks raised
@@ -71,6 +79,8 @@ type reviewOutcome struct {
 // SessionID is empty when the task had no review. Truncated is set when the
 // transcript could not be read to its end: Forks then holds the rounds read
 // before the failure and later rounds are missing.
+//
+//ts:export ReviewTranscript
 type reviewTranscriptResp struct {
 	SessionID string           `json:"session_id"`
 	Running   bool             `json:"running"`
