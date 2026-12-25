@@ -39,7 +39,9 @@ const over = computed(() => props.entry.end <= props.now && !whole.value);
         <span class="agenda-row__title">{{ entry.title }}</span>
         <span v-if="facts" class="agenda-row__facts">{{ facts }}</span>
       </span>
-      <span v-for="{ icon, says } in planned" :key="icon" class="agenda-row__planned" role="img" :aria-label="says" :title="says"><AppIcon :name="icon" :size="13" /></span>
+      <span v-if="planned.length" class="agenda-row__planned">
+        <span v-for="{ icon, says } in planned" :key="icon" role="img" :aria-label="says" :title="says"><AppIcon :name="icon" :size="13" /></span>
+      </span>
     </button>
     <a v-if="callIsOn(entry, now)" class="btn quiet" :href="entry.event!.call" target="_blank" rel="noopener noreferrer"><AppIcon name="call" :size="13" /> Join</a>
   </li>
@@ -114,6 +116,8 @@ const over = computed(() => props.entry.end <= props.now && !whole.value);
   color: var(--ink-3);
 }
 .agenda-row__planned {
+  display: flex;
+  gap: 8px;
   color: var(--ink-3);
 }
 .agenda-row.over :is(.agenda-row__title, .agenda-row__time) {

@@ -47,9 +47,11 @@ test('the agenda has the next days with what takes place, and today even when no
 test('the agenda marks what is planned for an event', async () => {
   const plan = { calendar: 'own', uid: 'e1', workspace: 'one' };
   await open([anEvent({ title: 'All', plan: { ...plan, remind: 0, write_up: true, task: 'Do it.' } }), anEvent({ uid: 'e2', title: 'None' })]);
-  const marks = (title: string) => [...control(new RegExp(title)).querySelectorAll('[role="img"]')].map((mark) => mark.getAttribute('aria-label'));
-  expect(marks('All')).toEqual(['You are reminded', 'Something is written for it', 'A task starts']);
+  const marks = (title: string) => [...control(new RegExp(title)).querySelectorAll('[role="img"]')];
+  expect(marks('All').map((mark) => mark.getAttribute('aria-label'))).toEqual(['You are reminded', 'Something is written for it', 'A task starts']);
   expect(marks('None')).toEqual([]);
+  // The row has one column for them, so more than one element would begin a second line.
+  expect(control(/All/).lastElementChild!.contains(marks('All')[0])).toBe(true);
 });
 
 const anItem = (over: Partial<Day['waiting'][number]> = {}) => ({ workspace: 'one', title: 'Add a search', text: 'The task failed', path: '/board?task=t1', at: withOffset(Date.now() - 2 * 3_600_000), ...over });
