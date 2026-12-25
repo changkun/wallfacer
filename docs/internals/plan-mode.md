@@ -121,7 +121,7 @@ Orphan directories (a `foo/` with no `foo.md` sibling) are still scanned; their 
 
 ### Validation
 
-`internal/spec/validate.go` runs two tiers of rules. Per-spec rules (`ValidateSpec`):
+`internal/spec/validate.go` runs two tiers of rules. Per-spec rules (`validateSpec`):
 
 - **required-fields**, `title`, `status`, `effort`, `created`, `updated`, `author` must all be non-empty.
 - **valid-status / valid-effort**, enum check against `ValidStatuses` and `ValidEfforts`.
