@@ -449,27 +449,20 @@ SCENES['plan'] = async (page) => {
 
 // Lightweight smoke for the remaining routed surfaces: they must render a
 // non-empty app-main with no uncaught error.
-// Settings (specs/shared/console-redesign/settings.md): a column no wider
-// than 760, an underline tab strip, right-aligned controls, every tab without
-// page errors, and six swatches on Appearance.
+// Settings: controls that share one right edge, every tab without page errors,
+// and six palettes on Appearance.
 SCENES['settings'] = async (page) => {
   await page.goto(base + '/settings', { waitUntil: 'load', timeout: 20000 });
   await page.waitForTimeout(800);
-  const col = await firstBox(page, '.settings-page-inner');
-  expect('settings', col && col.width <= 761, `settings column ${col && Math.round(col.width)}px, want <= 760`);
-  expect('settings', !!(await page.$('.settings-page .tabs .tab.on')), 'no active underline tab');
-  // Hidden rows (v-show) report a zero box; only laid-out controls align.
-  const ends = (await boxes(page, '.set-row:not(.set-row--stack) .set-row__end')).filter((e) => e.width > 0);
-  if (ends.length > 1) {
-    const rights = ends.map((e) => Math.round(e.right));
-    expect('settings', Math.max(...rights) - Math.min(...rights) <= 1, `row controls not right-aligned: ${[...new Set(rights)].join(',')}`);
-  }
-  for (const tab of ['appearance', 'sandbox', 'github', 'about', 'execution']) {
-    await page.click(`[data-tab="${tab}"]`, { timeout: 5000 }).catch(() => {});
-    await page.waitForTimeout(250);
-    if (tab === 'appearance') {
-      const swatches = await page.$$eval('.ap-palette', (els) => els.length);
-      expect('settings', swatches === 6, `${swatches} palette swatches, want 6`);
+  for (const tab of ['Harness', 'Appearance', 'GitHub', 'About', 'Execution']) {
+    await page.getByRole('tab', { name: tab }).click({ timeout: 5000 });
+    await page.waitForTimeout(400);
+    expect('settings', await page.getByRole('tabpanel', { name: tab }).locator('.card').count() > 0, `${tab} has no card`);
+    const rights = (await boxes(page, 'main .row > .row-end')).filter((e) => e.width > 0).map((e) => Math.round(e.right));
+    expect('settings', !rights.length || Math.max(...rights) - Math.min(...rights) <= 1, `${tab}: controls not right-aligned: ${[...new Set(rights)].join(',')}`);
+    if (tab === 'Appearance') {
+      const palettes = await page.getByRole('radio').count();
+      expect('settings', palettes === 6, `${palettes} palettes, want 6`);
     }
   }
 };
@@ -561,33 +554,19 @@ SCENES['dock'] = async (page) => {
   await page.click('.dock-panel__btn[aria-label="Restore terminal"]', { timeout: 5000 }).catch(() => {});
 };
 
-// Analytics (specs/shared/console-redesign/secondary-screens.md): stat tiles
-// as cards, tables whose numeric columns share one right edge, and every tab
-// without errors.
+// Analytics: the figures, and tables whose numbers share the right edge of
+// their column, on both tabs. All time, because the seed is not recent.
 SCENES['analytics'] = async (page) => {
-  await page.goto(base + '/analytics', { waitUntil: 'load', timeout: 20000 });
-  await page.waitForTimeout(900);
-  await page.click('.an-tabs [data-tab="analytics"]', { timeout: 5000 }).catch(() => {});
-  await page.waitForSelector('.an-tile', { timeout: 8000 }).catch(() => {});
-  const tiles = await boxes(page, '.an-tile');
-  expect('analytics', tiles.length >= 2, `${tiles.length} stat tiles, want at least 2`);
-  const cards = await page.$$eval('.an-tile', (els) => els.filter((e) => e.classList.contains('card')).length);
-  expect('analytics', cards === tiles.length, 'a stat tile is not a card');
-  // Numeric cells in one table share the header's right edge.
-  const misaligned = await page.$$eval('.an-table', (tables) => tables.flatMap((t) => {
-    const heads = [...t.querySelectorAll('th.num')].map((th) => th.getBoundingClientRect().right);
-    const rows = [...t.querySelectorAll('tbody tr')];
-    return rows.flatMap((r) => [...r.querySelectorAll('td.num')].map((td, i) => {
-      const cols = [...r.querySelectorAll('td.num')];
-      const head = heads[heads.length - cols.length + i];
-      return head == null ? 0 : Math.abs(td.getBoundingClientRect().right - head);
-    })).filter((d) => d > 1);
-  }));
-  expect('analytics', misaligned.length === 0, `${misaligned.length} numeric cells off their column edge`);
-  for (const tab of ['timing', 'usage']) {
-    await page.click(`.an-tabs [data-tab="${tab}"]`, { timeout: 5000 }).catch(() => {});
-    await page.waitForTimeout(600);
-    expect('analytics', !!(await page.$('.an-body')), `${tab} tab rendered no body`);
+  for (const tab of ['cost', 'time']) {
+    await page.goto(`${base}/analytics?days=0&tab=${tab}`, { waitUntil: 'load', timeout: 20000 });
+    await page.waitForSelector('main dl', { timeout: 8000 }).catch(() => {});
+    expect('analytics', await page.locator('main dl > div').count() === 6, `${tab}: not six figures`);
+    expect('analytics', await page.locator('main section table').count() > 0, `${tab}: no table`);
+    const off = await page.$$eval('main section table:has(th.num)', (tables) => tables.flatMap((t) => {
+      const heads = [...t.querySelectorAll('thead th')].map((th) => th.getBoundingClientRect().right);
+      return [...t.querySelectorAll('tbody tr, tfoot tr')].flatMap((r) => [...r.children].map((c, i) => Math.abs(c.getBoundingClientRect().right - heads[i])));
+    }).filter((d) => d > 1).length);
+    expect('analytics', off === 0, `${tab}: ${off} cells off their column edge`);
   }
 };
 
