@@ -128,10 +128,7 @@ type routineTriggered struct {
 // the active workspace store, sorted by creation time so the list order
 // is stable across reloads.
 func (h *Handler) ListRoutines(w http.ResponseWriter, r *http.Request) {
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	tasks := s.TasksForPrincipal(r.Context(), principalFromRequest(r), false)
 	out := make([]RoutineResponse, 0, 4)
 	for i := range tasks {
@@ -194,10 +191,7 @@ func (h *Handler) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		enabled = *req.Enabled
 	}
 
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 
 	opts := store.TaskCreateOptions{
 		Title:                  strings.TrimSpace(req.Title),
@@ -234,10 +228,7 @@ func (h *Handler) requireRoutine(w http.ResponseWriter, r *http.Request) (*store
 	if !ok {
 		return nil, nil, false
 	}
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return nil, nil, false
-	}
+	s := h.currentStore()
 	task, ok := s.FindTask(r.Context(), principalFromRequest(r), id)
 	if !ok || task.DeletedAt != nil {
 		fail(w, r, failRoutineNotFound, nil)

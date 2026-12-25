@@ -82,10 +82,7 @@ func (h *Handler) checkConcurrencyAndUpdateStatus(w http.ResponseWriter, r *http
 		failWith(w, r, failParallelLimit, nil, map[string]any{"limit": h.maxConcurrentTasks()})
 		return false
 	}
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return false
-	}
+	s := h.currentStore()
 	if err := s.UpdateTaskStatus(r.Context(), id, newStatus); err != nil {
 		failStatusChange(w, r, err)
 		return false

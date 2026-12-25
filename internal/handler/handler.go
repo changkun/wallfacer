@@ -333,27 +333,10 @@ func (h *Handler) SetAgentSession(p *agentsession.Runtime) {
 	h.agentSession = p
 }
 
-// currentStore returns the active store, preferring the workspace manager's
-// store when available. Returns (nil, false) when no store is configured.
-func (h *Handler) currentStore() (*store.Store, bool) {
-	if h.workspace != nil {
-		return h.workspace.Store()
-	}
-	h.snapshotMu.RLock()
-	s := h.store
-	h.snapshotMu.RUnlock()
-	return s, s != nil
-}
-
-// requireStore returns the active store. It answers the request with
-// failNoWorkspace when it returns false.
-func (h *Handler) requireStore(w http.ResponseWriter, r *http.Request) (*store.Store, bool) {
-	s, ok := h.currentStore()
-	if !ok || s == nil {
-		fail(w, r, failNoWorkspace, nil)
-		return nil, false
-	}
-	return s, true
+// currentStore returns the store of the open workspace. Without an open
+// workspace it is a store all the same, one with no folder to work in.
+func (h *Handler) currentStore() *store.Store {
+	return h.workspace.Snapshot().Store
 }
 
 // currentWorkspaces returns the active workspace directory paths. Returns nil
@@ -498,12 +481,7 @@ func (h *Handler) currentGroupParallelLimit(testRun bool) (int, bool) {
 // running in other groups finish as normal, but no new automation fires on
 // their backlogs.
 func (h *Handler) forCurrentStore(fn func(s *store.Store, ws []string)) {
-	s, ok := h.currentStore()
-	if !ok || s == nil {
-		return
-	}
-	ws := h.currentWorkspaces()
-	fn(s, ws)
+	fn(h.currentStore(), h.currentWorkspaces())
 }
 
 // countGlobalInProgress returns the number of non-test in-progress tasks in

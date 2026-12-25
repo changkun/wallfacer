@@ -25,10 +25,7 @@ func (h *Handler) MoveTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	if !ok {
 		return
 	}
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	if req.After != nil {
 		if _, ok := s.FindTask(r.Context(), principalFromRequest(r), *req.After); !ok {
 			fail(w, r, failTaskMoveAfter, nil)

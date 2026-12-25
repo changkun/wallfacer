@@ -340,42 +340,6 @@ func TestTryAutoPromote_PromotesIdeaAgentTaggedTasks(t *testing.T) {
 	}
 }
 
-// TestRequireStore_WithStore verifies that requireStore returns the store
-// and true when the handler has a store configured.
-func TestRequireStore_WithStore(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	w := httptest.NewRecorder()
-	s, ok := h.requireStore(w, httptest.NewRequest(http.MethodGet, "/", nil))
-	if !ok {
-		t.Error("expected requireStore to return ok=true")
-	}
-	if s == nil {
-		t.Error("expected non-nil store from requireStore")
-	}
-	if w.Code != http.StatusOK {
-		t.Errorf("expected 200 response code, got %d", w.Code)
-	}
-}
-
-// TestRequireStore_WithoutStore verifies that requireStore writes a 503 and
-// returns nil, false when no store is configured.
-func TestRequireStore_WithoutStore(t *testing.T) {
-	t.Parallel()
-	h := &Handler{} // no store
-	w := httptest.NewRecorder()
-	s, ok := h.requireStore(w, httptest.NewRequest(http.MethodGet, "/", nil))
-	if ok {
-		t.Error("expected requireStore to return ok=false with no store")
-	}
-	if s != nil {
-		t.Error("expected nil store from requireStore with no store")
-	}
-	if w.Code != http.StatusServiceUnavailable {
-		t.Errorf("expected 503, got %d", w.Code)
-	}
-}
-
 // TestRequirePrincipalMiddleware_AuthConfigured verifies that with auth
 // configured the middleware rejects an anonymous request (no principal) with 401
 // and admits a request carrying an authenticated principal. This is the

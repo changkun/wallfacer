@@ -52,10 +52,7 @@ func analyticsDays(w http.ResponseWriter, r *http.Request, absent int) (days int
 // caller may see, archived ones included, and its chats. With a folder, only the tasks that
 // worked in it count, and no chats, which belong to no folder.
 func (h *Handler) spent(w http.ResponseWriter, r *http.Request, p analytics.Period, folder string) (report analytics.Report, ok bool) {
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return report, false
-	}
+	s := h.currentStore()
 	var tasks []analytics.Task
 	for _, t := range s.TasksForPrincipal(r.Context(), principalFromRequest(r), true) {
 		if _, in := t.WorktreePaths[folder]; folder != "" && !in {

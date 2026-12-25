@@ -30,10 +30,7 @@ var (
 
 // GetTurnUsage returns token usage for a specific task turn.
 func (h *Handler) GetTurnUsage(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	records, err := s.GetTurnUsages(id)
 	if err != nil {
 		fail(w, r, failTaskUsage, err)
@@ -81,10 +78,7 @@ func (h *Handler) GetEvents(w http.ResponseWriter, r *http.Request, id uuid.UUID
 	q := r.URL.Query()
 	isPaged := q.Has("after") || q.Has("limit") || q.Has("types")
 
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 
 	if !isPaged {
 		// Backward-compatible: return the full list as a plain JSON array.
@@ -170,10 +164,7 @@ func (h *Handler) ServeOutput(w http.ResponseWriter, r *http.Request, id uuid.UU
 		return
 	}
 
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 
 	data, err := s.ReadBlob(id, "outputs/"+filename)
 	if err != nil {

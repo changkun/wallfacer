@@ -252,10 +252,7 @@ func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config
 	} else if cwd, err := os.Getwd(); err == nil {
 		workspaceBrowserPath = cwd
 	}
-	payloadLimits := store.PayloadLimits{}
-	if s, ok := h.currentStore(); ok && s != nil {
-		payloadLimits = s.GetPayloadLimits()
-	}
+	payloadLimits := h.currentStore().GetPayloadLimits()
 	if len(workspaces) > 0 {
 		key := workspace.GroupKey(workspaces)
 		found := false

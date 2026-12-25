@@ -22,10 +22,7 @@ var failSearchIndex = newFailure(http.StatusInternalServerError, "search_index_n
 // RebuildIndex rebuilds the in-memory search index from disk. It is safe to
 // call at any time; it holds locks only for the minimum duration per task.
 func (h *Handler) RebuildIndex(w http.ResponseWriter, r *http.Request) {
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	repaired, err := s.RebuildSearchIndex(r.Context())
 	if err != nil {
 		fail(w, r, failSearchIndex, err)

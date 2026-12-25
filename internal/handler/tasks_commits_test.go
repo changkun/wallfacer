@@ -52,7 +52,7 @@ func TestTaskCommitsAreTaskScoped(t *testing.T) {
 	}
 }
 
-func TestTaskCommitsEmptyAndNoWorkspace(t *testing.T) {
+func TestTaskCommitsEmpty(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "empty"})
@@ -63,10 +63,5 @@ func TestTaskCommitsEmptyAndNoWorkspace(t *testing.T) {
 	h.TaskCommits(w, httptest.NewRequest(http.MethodGet, "/api/tasks/commits", nil), task.ID)
 	if w.Code != 200 || w.Body.String() != "[]\n" {
 		t.Fatalf("empty response: %d %s", w.Code, w.Body.String())
-	}
-	w = httptest.NewRecorder()
-	(&Handler{}).TaskCommits(w, httptest.NewRequest(http.MethodGet, "/api/tasks/commits", nil), task.ID)
-	if w.Code != 503 {
-		t.Fatalf("no-workspace status: %d", w.Code)
 	}
 }

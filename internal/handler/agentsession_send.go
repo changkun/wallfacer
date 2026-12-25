@@ -103,7 +103,7 @@ func (h *Handler) startTurn(ctx context.Context, chats *agentsession.Manager, id
 			turn.End()
 		}
 	}()
-	tasks, _ := h.currentStore()
+	tasks := h.currentStore()
 	t := agentTurn{
 		Turn:         turn,
 		conversation: conversation,
@@ -139,10 +139,7 @@ func (h *Handler) findChatTask(ctx context.Context, named string) (string, *refu
 	if err != nil {
 		return "", &refusal{failure: failInvalidID, cause: err}
 	}
-	tasks, ok := h.currentStore()
-	if !ok {
-		return "", &refusal{failure: failNoWorkspace}
-	}
+	tasks := h.currentStore()
 	if _, ok := tasks.FindTask(ctx, principalFrom(ctx), id); !ok {
 		return "", &refusal{failure: failTaskNotFound}
 	}
@@ -164,9 +161,6 @@ func (h *Handler) prepareTurn(ctx context.Context, t *agentTurn) *refusal {
 	}
 	t.pinnedTask = cmp.Or(session.FocusedTask, t.focusedTask)
 	if t.pinnedTask != "" {
-		if t.store == nil {
-			return &refusal{failure: failNoWorkspace}
-		}
 		if refused := promptRefusal(ctx, t.store, t.pinnedTask); refused != nil {
 			return refused
 		}

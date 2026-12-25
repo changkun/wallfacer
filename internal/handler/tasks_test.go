@@ -185,10 +185,7 @@ func TestCreateTask_PersistsCriteria(t *testing.T) {
 func TestUpdateTask_PersistsCriteriaForBacklog(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	s, ok := h.currentStore()
-	if !ok {
-		t.Fatal("no current store")
-	}
+	s := h.currentStore()
 	task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "p", Timeout: 15})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)

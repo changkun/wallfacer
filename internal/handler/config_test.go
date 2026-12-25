@@ -1492,10 +1492,7 @@ func TestUpdateWorkspaces_AllowedDuringInProgress(t *testing.T) {
 	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
 
 	// Create a task and move it to in_progress.
-	s, ok := h.currentStore()
-	if !ok || s == nil {
-		t.Fatal("expected store to be available")
-	}
+	s := h.currentStore()
 	ctx := context.Background()
 	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task", Timeout: 15})
 	if err != nil {
@@ -1544,10 +1541,7 @@ func TestUpdateWorkspaces_SubscriptionUpdatesHandlerStore(t *testing.T) {
 	h, wsMgr, _ := newTestHandlerWithRealWorkspaceManager(t)
 
 	// Record the store pointer before the switch.
-	storeBefore, ok := h.currentStore()
-	if !ok || storeBefore == nil {
-		t.Fatal("expected initial store")
-	}
+	storeBefore := h.currentStore()
 
 	newWS := t.TempDir()
 	type wsReq struct {
@@ -1604,10 +1598,7 @@ func TestForCurrentStore_ScopesToViewedGroup(t *testing.T) {
 	ctx := context.Background()
 
 	// Create a backlog task in the initial group (A).
-	sA, ok := h.currentStore()
-	if !ok || sA == nil {
-		t.Fatal("expected initial store")
-	}
+	sA := h.currentStore()
 	taskA, err := sA.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task in group A", Timeout: 15})
 	if err != nil {
 		t.Fatalf("CreateTask A: %v", err)
@@ -1629,14 +1620,14 @@ func TestForCurrentStore_ScopesToViewedGroup(t *testing.T) {
 	// Wait for the subscription goroutine to propagate the snapshot.
 	deadline := time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
-		if s, _ := h.currentStore(); s != nil && s != sA {
+		if s := h.currentStore(); s != sA {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	sB, ok := h.currentStore()
-	if !ok || sB == nil || sB == sA {
-		t.Fatalf("expected new store for group B; got sA=%p sB=%p", sA, sB)
+	sB := h.currentStore()
+	if sB == sA {
+		t.Fatal("the store of group A is still open")
 	}
 	if _, err := sB.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task in group B", Timeout: 15}); err != nil {
 		t.Fatalf("CreateTask B: %v", err)
@@ -1673,7 +1664,7 @@ func TestCountInProgress_ScopedToViewedGroup(t *testing.T) {
 	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
 	ctx := context.Background()
 
-	sA, _ := h.currentStore()
+	sA := h.currentStore()
 	// Create one regular in-progress task and one test in-progress task in A.
 	tA, err := sA.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "regular A", Timeout: 15})
 	if err != nil {
@@ -1711,7 +1702,7 @@ func TestCountInProgress_ScopedToViewedGroup(t *testing.T) {
 	}
 	deadline := time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
-		if s, _ := h.currentStore(); s != nil && s != sA {
+		if s := h.currentStore(); s != sA {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
@@ -2041,10 +2032,7 @@ func TestConfigResponseIncludesActiveGroups(t *testing.T) {
 	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
 	ctx := context.Background()
 
-	s, ok := h.currentStore()
-	if !ok || s == nil {
-		t.Fatal("expected store")
-	}
+	s := h.currentStore()
 	task1, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "p1", Timeout: 5})
 	_ = s.UpdateTaskStatus(ctx, task1.ID, store.TaskStatusInProgress)
 	task2, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "p2", Timeout: 5})

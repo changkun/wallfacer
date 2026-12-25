@@ -132,10 +132,7 @@ func (h *Handler) BoardManifest(w http.ResponseWriter, r *http.Request) {
 // marked and, when it is set to, with the worktrees of the others. What the
 // caller may not see is left out.
 func (h *Handler) TaskBoardManifest(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, nil)
@@ -173,10 +170,7 @@ func (h *Handler) GetSpanStats(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	caller := principalFromRequest(r)
 	about := spanStatsKey{store: s, days: days, signedIn: caller != nil, caller: value(caller)}
 	h.spanCache.mu.Lock()
@@ -319,10 +313,7 @@ func failedAt(t store.Task, events []store.TaskEvent) time.Time {
 // It covers the tasks that the caller may see. In cloud mode it counts all of
 // them for a caller who is not signed in, such as a liveness check, and names none.
 func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 
 	// Task counts by status.
 	tasks := s.TasksForPrincipal(r.Context(), principalFromRequest(r), false)
