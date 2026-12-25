@@ -26,7 +26,7 @@ func TestPolicy_AllowsTheScriptsOfThePageOnly(t *testing.T) {
 	}
 	answer := get(mux, "/board")
 	scripts, _, _ := strings.Cut(answer.Header().Get("Content-Security-Policy"), ";")
-	if want := "script-src 'self' 'wasm-unsafe-eval' " + boot + " " + more; scripts != want {
+	if want := "script-src 'self' " + boot + " " + more; scripts != want {
 		t.Errorf("scripts = %s\nwant      %s", scripts, want)
 	}
 	if got := answer.Header().Get("Referrer-Policy"); got != "same-origin" {

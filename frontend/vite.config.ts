@@ -7,13 +7,18 @@ import { cp, writeFile } from 'node:fs/promises';
 // advance: the console, whole, and the website's own pages behind a sign-in.
 let emptyPage = '';
 
-// Libraries do two things that the policy of the pages forbids, and the browser
+// Libraries do things that the policy of the pages forbids, and the browser
 // reports each try. Some run text as a script to find the global object, and
-// Excalidraw names esm.sh as a second place for each of its fonts.
+// Excalidraw names esm.sh as a second place for each of its fonts. It also cuts
+// the fonts of an exported drawing with a program that writes its own code. That
+// is allowed in a worker, whose file has no policy, but the worker has to be
+// built as one to start.
 const withinPolicy = {
   name: 'within-policy',
   transform: (code: string) => (/return this|esm\.sh/.test(code) ? {
-    code: code.replace(/(?:new )?Function\((["'])return this\1\)\(\)/g, 'globalThis').replace('`https://esm.sh/', '`${location.origin}/'),
+    code: code.replace(/(?:new )?Function\((["'])return this\1\)\(\)/g, 'globalThis')
+      .replace('`https://esm.sh/', '`${location.origin}/')
+      .replace('import("./subset-worker.chunk.js")', 'import("./subset-worker.chunk.js?worker&url").then((m) => ({ WorkerUrl: new URL(m.default, location.href) }))'),
     map: null,
   } : null),
 };
