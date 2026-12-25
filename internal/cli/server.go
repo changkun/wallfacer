@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/runner"
 )
@@ -36,6 +37,7 @@ type ServerConfig struct {
 type ServerComponents struct {
 	Srv          *http.Server
 	Ln           net.Listener
+	Handler      *handler.Handler
 	Runner       *runner.Runner
 	AgentSession *agentsession.Runtime
 	Ctx          context.Context
@@ -85,7 +87,8 @@ func (sc *ServerComponents) Serve() error {
 }
 
 // Shutdown performs a graceful shutdown: drains HTTP connections, waits for
-// background runner goroutines to finish, and flushes telemetry.
+// the last change of the workspace and for background runner goroutines to
+// finish, and flushes telemetry.
 func (sc *ServerComponents) Shutdown() {
 	sc.Stop()
 
@@ -95,6 +98,9 @@ func (sc *ServerComponents) Shutdown() {
 	if err := sc.Srv.Shutdown(shutdownCtx); err != nil {
 		logger.Main.Error("http server shutdown", "error", err)
 	}
+	// Before the agent session stops, because a change of the workspace that is
+	// still on its way configures it.
+	sc.Handler.Close()
 
 	if sc.AgentSession != nil && sc.AgentSession.IsRunning() {
 		logger.Main.Info("stopping agent session")

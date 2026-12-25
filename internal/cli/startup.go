@@ -72,6 +72,11 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *S
 	go r.StartWorktreeHealthWatcher(ctx)
 
 	h := handler.NewHandler(wsMgr.Snapshot().Store, r, configDir, nil, reg)
+	defer func() {
+		if err != nil {
+			h.Close()
+		}
+	}()
 	h.SetVersion(versionName())
 	h.SetTombstoneRetention(tombstoneRetentionDays())
 	h.SetAuth(signIn.client)
@@ -102,6 +107,7 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *S
 			BaseContext: func(net.Listener) context.Context { return ctx },
 		},
 		Ln:                ln,
+		Handler:           h,
 		Runner:            r,
 		AgentSession:      session,
 		Ctx:               ctx,

@@ -231,6 +231,9 @@ type Handler struct {
 	agentSession    *agentsession.Runtime
 	commandRegistry *agentsession.CommandRegistry
 
+	// stopFollowing ends followWorkspaces and waits for it.
+	stopFollowing func()
+
 	retentionDays int // how long a deleted task is kept
 
 	// routineEngine multiplexes per-routine scheduled fires. Nil until
@@ -316,19 +319,33 @@ func NewHandler(s *store.Store, r runner.Interface, configDir string, workspaces
 	h.reloadGroupLimits()
 	// Initialize handler state from the current workspace snapshot.
 	h.applySnapshot(wsMgr.Snapshot())
-	if wsMgr != nil {
-		// Subscribe to workspace changes so that when the user switches workspace
-		// groups, the handler's store/workspaces fields are updated asynchronously.
-		_, ch := wsMgr.Subscribe()
-		go func() {
-			for snap := range ch {
-				h.applySnapshot(snap)
-			}
-		}()
-	}
+	h.followWorkspaces()
 	h.refreshCodexBootstrapAuthState()
 	return h
 }
+
+// followWorkspaces applies every later change of the open workspace, until
+// Close.
+func (h *Handler) followWorkspaces() {
+	id, changes := h.workspace.Subscribe()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for snap := range changes {
+			h.applySnapshot(snap)
+		}
+	}()
+	h.stopFollowing = func() {
+		h.workspace.Unsubscribe(id)
+		<-done
+	}
+}
+
+// Close stops following the open workspace. A change that was already made is
+// still applied, which creates the folder of its chats, so nothing is written
+// to the config folder on its behalf after Close returns. It can be called more
+// than once.
+func (h *Handler) Close() { h.stopFollowing() }
 
 // SetAgentSession sets the agent-session runtime for agent-session operations.
 // Called by the server after both the handler and runtime are constructed.
