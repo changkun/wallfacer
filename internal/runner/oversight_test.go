@@ -1093,7 +1093,7 @@ func TestPeriodicOversightWorkerDisabledExitsImmediately(t *testing.T) {
 // the same task hand out a fresh mutex, so a background oversight generation that
 // outlives Run could run concurrently with a new one and clobber oversight.json.
 func TestRunKeepsOversightMutexStable(t *testing.T) {
-	repo := setupTestRepo(t)
+	repo := NewRepo(t)
 	cmd := fakeCmdScript(t, endTurnOutput, 0)
 	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
 	ctx := context.Background()

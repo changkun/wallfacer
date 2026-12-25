@@ -253,7 +253,7 @@ func TestRun_AgenticFlowReachesDoneWithTrace(t *testing.T) {
 // default branch (the full commit pipeline stage -> commit -> rebase -> merge ->
 // cleanup, same as the subprocess implement path's auto-submit).
 func TestRun_NativeToposHarnessCommitsWorktreeEdits(t *testing.T) {
-	repo := setupTestRepo(t)
+	repo := NewRepo(t)
 	s, r := setupTestRunner(t, []string{repo})
 	r.envFile = writeEnvFile(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+graphtest.ServeModel(t)+"\n")
 	enableCommitMessageGeneration(t, r)
@@ -303,7 +303,7 @@ func TestRun_NativeToposHarnessCommitsWorktreeEdits(t *testing.T) {
 }
 
 func TestRun_AgenticFlowCommitsWorktreeEdits(t *testing.T) {
-	repo := setupTestRepo(t)
+	repo := NewRepo(t)
 	s, r := setupTestRunner(t, []string{repo})
 	r.envFile = writeEnvFile(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+graphtest.ServeModel(t)+"\n")
 	enableCommitMessageGeneration(t, r)
@@ -369,7 +369,7 @@ func TestRun_ToposWithoutModelCredentialIsRefused(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			repo := setupTestRepo(t)
+			repo := NewRepo(t)
 			s, r := setupTestRunner(t, []string{repo})
 			enableCommitMessageGeneration(t, r)
 			r.agents = catalogOf(agents.NewRegistry(

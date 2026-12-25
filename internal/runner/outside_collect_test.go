@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -19,7 +20,7 @@ import (
 // they hold work that is nowhere else.
 func TestEdge_CollectionKeepsUnsavedWork(t *testing.T) {
 	t.Setenv("WALLFACER_WORKTREE_GC_INTERVAL", "10ms")
-	repo, folder := newRepo(t), t.TempDir()
+	repo, folder := runner.NewRepo(t), t.TempDir()
 	b := newBench(t, []string{repo, folder}, nil)
 
 	type kept struct {
@@ -64,7 +65,7 @@ func TestEdge_CollectionKeepsUnsavedWork(t *testing.T) {
 
 	stop := start(t, b.StartWorktreeGC)
 	for _, gone := range []*store.Task{merged, dropped} {
-		waitUntil(t, "worktree and branch are gone", func() bool {
+		runner.WaitUntil(t, "worktree and branch are gone", func() bool {
 			return !exists(filepath.Join(b.WorktreesDir(), gone.ID.String())) && git(t, repo, "branch", "--list", gone.BranchName) == ""
 		})
 	}
@@ -82,19 +83,19 @@ func TestEdge_CollectionKeepsUnsavedWork(t *testing.T) {
 // and collected for a workspace that is open but not on screen.
 func TestEdge_UpkeepReachesEveryOpenWorkspace(t *testing.T) {
 	t.Setenv("WALLFACER_WORKTREE_GC_INTERVAL", "10ms")
-	b, mgr := newSwitchBench(t, newRepo(t), nil)
+	b, mgr := newSwitchBench(t, runner.NewRepo(t), nil)
 	broken, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	_, over := b.addWorktreeTask(store.TaskStatusCancelled)
 	remove(t, wt)
-	if _, err := mgr.Switch([]string{newRepo(t)}); err != nil {
+	if _, err := mgr.Switch([]string{runner.NewRepo(t)}); err != nil {
 		t.Fatal(err)
 	}
 	start(t, b.StartWorktreeHealthWatcher)
 	start(t, b.StartWorktreeGC)
-	waitUntil(t, "the worktree is back", func() bool {
+	runner.WaitUntil(t, "the worktree is back", func() bool {
 		return strings.Contains(b.events(broken, store.EventTypeSystem), "worktree restored") && exists(wt)
 	})
-	waitUntil(t, "the cancelled task's worktree is gone", func() bool { return !exists(filepath.Dir(over)) })
+	runner.WaitUntil(t, "the cancelled task's worktree is gone", func() bool { return !exists(filepath.Dir(over)) })
 }
 
 // TestEdge_RecoveryOfACommit checks a restart in the middle of a commit to two
@@ -116,7 +117,7 @@ func TestEdge_RecoveryOfACommit(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
-			repos := []string{newRepo(t), newRepo(t)}
+			repos := []string{runner.NewRepo(t), runner.NewRepo(t)}
 			b := newBench(t, repos, nil)
 			task, _ := b.addWorktreeTask(store.TaskStatusWaiting)
 			hashes := map[string]string{}

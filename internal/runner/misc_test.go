@@ -96,7 +96,7 @@ func TestWorkspacesMethod_PathsWithSpaces(t *testing.T) {
 
 // TestCmdexecGitSuccess verifies that cmdexec.Git executes git commands successfully.
 func TestCmdexecGitSuccess(t *testing.T) {
-	repo := setupTestRepo(t)
+	repo := NewRepo(t)
 	if err := cmdexec.Git(repo, "status").Run(); err != nil {
 		t.Fatalf("cmdexec.Git status should succeed: %v", err)
 	}
@@ -118,7 +118,7 @@ func TestCmdexecGitInvalidDir(t *testing.T) {
 // TestEnsureTaskWorktreesIdempotent verifies that calling EnsureTaskWorktrees twice for
 // the same taskID returns the same paths without error (idempotent behavior).
 func TestEnsureTaskWorktreesIdempotent(t *testing.T) {
-	repo := setupTestRepo(t)
+	repo := NewRepo(t)
 	_, runner := setupTestRunner(t, []string{repo})
 	taskID := uuid.New()
 
@@ -188,7 +188,7 @@ func TestResolveConflictsSuccess(t *testing.T) {
 // TestCleanupWorktreesExported verifies the exported CleanupWorktrees removes
 // worktree directories and git branches.
 func TestCleanupWorktreesExported(t *testing.T) {
-	repo := setupTestRepo(t)
+	repo := NewRepo(t)
 	_, runner := setupTestRunner(t, []string{repo})
 	taskID := uuid.New()
 
@@ -215,7 +215,7 @@ func TestCleanupWorktreesExported(t *testing.T) {
 // TestCommitNonExistentTask verifies that the exported Commit does not panic
 // when the task does not exist in the store.
 func TestCommitNonExistentTask(t *testing.T) {
-	_, r := setupRunnerWithCmd(t, nil, "echo")
+	_, r := setupRunnerWithCmd(t, nil, program("echo"))
 	// Should return early without panicking.
 	_ = r.Commit(uuid.New(), "")
 
@@ -597,7 +597,7 @@ func TestLaunchBreakerOpen_DoesNotConsumeProbe(t *testing.T) {
 // Pinning the assertion to harness.Default() (not a literal "claude") keeps the
 // decoupling contract: when the native default changes, the resolver follows.
 func TestSandboxForTask_NilTask_DefaultsToDefaultHarness(t *testing.T) {
-	_, r := setupRunnerWithCmd(t, nil, "echo")
+	_, r := setupRunnerWithCmd(t, nil, program("echo"))
 	result := r.sandboxForTask(nil)
 	if result != harness.Default() {
 		t.Errorf("sandboxForTask(nil) = %q, want %q", result, harness.Default())
@@ -607,7 +607,7 @@ func TestSandboxForTask_NilTask_DefaultsToDefaultHarness(t *testing.T) {
 // TestSandboxForTask_TaskWithSandbox verifies that sandboxForTask returns the
 // sandbox set on the task.
 func TestSandboxForTask_TaskWithSandbox(t *testing.T) {
-	_, r := setupRunnerWithCmd(t, nil, "echo")
+	_, r := setupRunnerWithCmd(t, nil, program("echo"))
 	task := &store.Task{Sandbox: "codex"}
 	result := r.sandboxForTask(task)
 	if result != "codex" {
@@ -620,7 +620,7 @@ func TestSandboxForTask_TaskWithSandbox(t *testing.T) {
 // Asserts against harness.Default() so the decoupling holds when the default
 // changes.
 func TestSandboxForTask_EmptyTask_DefaultsToDefaultHarness(t *testing.T) {
-	_, r := setupRunnerWithCmd(t, nil, "echo")
+	_, r := setupRunnerWithCmd(t, nil, program("echo"))
 	task := &store.Task{}
 	result := r.sandboxForTask(task)
 	if result != harness.Default() {
@@ -631,7 +631,7 @@ func TestSandboxForTask_EmptyTask_DefaultsToDefaultHarness(t *testing.T) {
 // TestModelFromEnv_NoEnvFile verifies that modelFromEnvForSandbox returns an empty
 // string when no env file is configured.
 func TestModelFromEnv_NoEnvFile(t *testing.T) {
-	_, r := setupRunnerWithCmd(t, nil, "echo")
+	_, r := setupRunnerWithCmd(t, nil, program("echo"))
 	// setupRunnerWithCmd leaves envFile empty.
 	result := r.modelFromEnvForSandbox(harness.Claude)
 	if result != "" {
@@ -685,7 +685,7 @@ func TestModelFromEnv_BadEnvFile(t *testing.T) {
 // TestTitleModelFromEnv_NoEnvFile verifies that titleModelFromEnvForSandbox returns an
 // empty string when no env file is configured.
 func TestTitleModelFromEnv_NoEnvFile(t *testing.T) {
-	_, r := setupRunnerWithCmd(t, nil, "echo")
+	_, r := setupRunnerWithCmd(t, nil, program("echo"))
 	result := r.titleModelFromEnvForSandbox(harness.Claude)
 	if result != "" {
 		t.Errorf("titleModelFromEnvForSandbox with no env file = %q, want %q", result, "")

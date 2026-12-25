@@ -15,7 +15,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -39,22 +38,6 @@ func gitRunMayFail(dir string, args ...string) (string, error) {
 	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
 	out, err := cmd.CombinedOutput()
 	return strings.TrimSpace(string(out)), err
-}
-
-// setupTestRepo creates a temporary git repo with an initial commit on "main".
-func setupTestRepo(t *testing.T) string {
-	t.Helper()
-	dir := t.TempDir()
-	gitRun(t, dir, "init", "-b", "main")
-	gitRun(t, dir, "config", "user.email", "test@test.com")
-	gitRun(t, dir, "config", "user.name", "Test")
-	gitRun(t, dir, "config", "core.autocrlf", "false")
-	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("# Test\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	gitRun(t, dir, "add", ".")
-	gitRun(t, dir, "commit", "-m", "initial commit")
-	return dir
 }
 
 // setupTestRunner creates a Store and Runner for testing.
@@ -105,11 +88,7 @@ func setupTestRunnerWithManager(t *testing.T, workspaces []string, mgr *workspac
 func enableCommitMessageGeneration(t *testing.T, runner *Runner) {
 	t.Helper()
 	cmd := fakeCmdScript(t, `{"result":"wallfacer: generated commit","session_id":"abc123","stop_reason":"end_turn","is_error":false}`, 0)
-	backend, err := executor.NewHostBackend(executor.HostBackendConfig{ClaudeBinary: cmd, CodexBinary: cmd, AgentNice: -1})
-	if err != nil {
-		t.Fatal(err)
-	}
-	runner.backend = backend
+	runner.backend = cmd.backend(t)
 }
 
 func TestHostCodexAuthStatus_Valid(t *testing.T) {
@@ -157,7 +136,7 @@ func TestHostCodexAuthStatus_MissingTokens(t *testing.T) {
 // TestWorktreeSetup verifies that worktree creation works: correct branch,
 // correct directory structure, files inherited from the parent repo.
 func TestWorktreeSetup(t *testing.T) {
-	repo := setupTestRepo(t)
+	repo := NewRepo(t)
 	_, runner := setupTestRunner(t, []string{repo})
 	taskID := uuid.New()
 	worktreePaths, branchName, err := runner.EnsureTaskWorktrees(taskID, nil, "")
@@ -195,7 +174,7 @@ func TestWorktreeSetup(t *testing.T) {
 // changes. The pipeline should complete without errors and without creating
 // any commits.
 func TestCommitPipelineNoChanges(t *testing.T) {
-	repo := setupTestRepo(t)
+	repo := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	ctx := context.Background()
 	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "No changes task", Timeout: 5})
@@ -231,7 +210,7 @@ func TestCommitPipelineNoChanges(t *testing.T) {
 //  3. Call the Commit pipeline (as CompleteTask handler would)
 //  4. Verify that the changes end up on the default branch
 func TestCompleteTaskE2E(t *testing.T) {
-	repo := setupTestRepo(t)
+	repo := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	enableCommitMessageGeneration(t, runner)
 	ctx := context.Background()
@@ -294,7 +273,7 @@ func TestCompleteTaskE2E(t *testing.T) {
 // the latest main branch, not on the stale version from when the worktree
 // was created. This is critical for maintaining a clean linear history.
 func TestCommitOnTopOfLatestMain(t *testing.T) {
-	repo := setupTestRepo(t)
+	repo := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	enableCommitMessageGeneration(t, runner)
 	ctx := context.Background()
@@ -350,7 +329,7 @@ func TestCommitOnTopOfLatestMain(t *testing.T) {
 // different worktrees of the same repo both get their changes merged into
 // main in sequence. The second task to merge must rebase on top of the first.
 func TestParallelTasksSameRepo(t *testing.T) {
-	repo := setupTestRepo(t)
+	repo := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	enableCommitMessageGeneration(t, runner)
 	ctx := context.Background()
@@ -432,8 +411,8 @@ func TestParallelTasksSameRepo(t *testing.T) {
 // repos (mounted as separate workspaces) each get independent worktrees
 // and commits merge into their respective repos.
 func TestParallelTasksTwoRepos(t *testing.T) {
-	repoX := setupTestRepo(t)
-	repoY := setupTestRepo(t)
+	repoX := NewRepo(t)
+	repoY := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repoX, repoY})
 	enableCommitMessageGeneration(t, runner)
 	ctx := context.Background()
@@ -484,7 +463,7 @@ func TestParallelTasksTwoRepos(t *testing.T) {
 // the same file, the second task's rebase correctly incorporates the first
 // task's changes (no data loss).
 func TestParallelTasksConflictingChanges(t *testing.T) {
-	repo := setupTestRepo(t)
+	repo := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	enableCommitMessageGeneration(t, runner)
 	ctx := context.Background()
@@ -556,7 +535,7 @@ func TestParallelTasksConflictingChanges(t *testing.T) {
 // directory by checking out the existing branch rather than failing with
 // "branch already exists".
 func TestEnsureTaskWorktreesRecreatesMissingDir(t *testing.T) {
-	repo := setupTestRepo(t)
+	repo := NewRepo(t)
 	_, runner := setupTestRunner(t, []string{repo})
 	taskID := uuid.New()
 	// First call: creates the worktree directory and branch.
@@ -623,7 +602,7 @@ func TestEnsureTaskWorktreesRecreatesMissingDir(t *testing.T) {
 // stored WorktreePaths point to directories that no longer exist on disk,
 // EnsureTaskWorktrees is called again to recreate them, and the task can proceed.
 func TestRunDetectsMissingWorktreePaths(t *testing.T) {
-	repo := setupTestRepo(t)
+	repo := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	ctx := context.Background()
 	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Test feedback resume", Timeout: 5})
@@ -706,7 +685,7 @@ func TestRunDetectsMissingWorktreePaths(t *testing.T) {
 // TestParallelWorktreeIsolation verifies that file changes in one worktree
 // are invisible in another worktree and in the main repo until merged.
 func TestParallelWorktreeIsolation(t *testing.T) {
-	repo := setupTestRepo(t)
+	repo := NewRepo(t)
 	_, runner := setupTestRunner(t, []string{repo})
 	taskA := uuid.New()
 	taskB := uuid.New()
@@ -754,7 +733,7 @@ func TestParallelWorktreeIsolation(t *testing.T) {
 // when committed concurrently via goroutines, both get their changes merged
 // into the default branch with linear history and no merge commits.
 func TestConcurrentCompleteTaskSameRepo(t *testing.T) {
-	repo := setupTestRepo(t)
+	repo := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	enableCommitMessageGeneration(t, runner)
 	ctx := context.Background()
@@ -835,7 +814,7 @@ func TestConcurrentCompleteTaskSameRepo(t *testing.T) {
 // fails (e.g., due to a conflict that can't be resolved), the error is returned
 // and not silently swallowed.
 func TestConcurrentCompleteTaskCommitErrorPropagated(t *testing.T) {
-	repo := setupTestRepo(t)
+	repo := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	enableCommitMessageGeneration(t, runner)
 	ctx := context.Background()
@@ -876,7 +855,7 @@ func TestConcurrentCompleteTaskCommitErrorPropagated(t *testing.T) {
 // stores the default branch HEAD in BaseCommitHashes, NOT the current HEAD
 // (which could be a feature branch).
 func TestCommitPipelineBaseHashUsesDefBranch(t *testing.T) {
-	repo := setupTestRepo(t)
+	repo := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	enableCommitMessageGeneration(t, runner)
 	ctx := context.Background()
@@ -1017,7 +996,7 @@ func TestRunnerShutdownCancelsBackgroundCtx(t *testing.T) {
 // TestCommitPipelineNoChangesStoresBaseHash verifies that BaseCommitHashes is
 // populated even when the task has no commits to merge (early return path).
 func TestCommitPipelineNoChangesStoresBaseHash(t *testing.T) {
-	repo := setupTestRepo(t)
+	repo := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	ctx := context.Background()
 	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "No changes base hash test", Timeout: 5})

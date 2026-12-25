@@ -43,7 +43,7 @@ func (b *bench) taskLaunches() []launch {
 // session, the usage and a summary, and the user's checkout is unchanged.
 func TestEdge_FinishedTurnWaitsForReview(t *testing.T) {
 	t.Parallel()
-	repo := newRepo(t)
+	repo := runner.NewRepo(t)
 	work := says("all done")
 	work.Files, work.Stderr = map[string]string{"work.txt": "new"}, "a warning"
 	b := newBench(t, []string{repo}, taskRules(work))
@@ -290,7 +290,7 @@ func TestEdge_StopARunningTask(t *testing.T) {
 	}
 	b.StopAgents(task.ID) // Nothing runs yet, so nothing happens.
 	b.RunBackground(task.ID, "go", "", false)
-	waitUntil(t, "the agent runs", func() bool { return len(b.running()) == 1 && b.TaskLogReader(task.ID) != nil })
+	runner.WaitUntil(t, "the agent runs", func() bool { return len(b.running()) == 1 && b.TaskLogReader(task.ID) != nil })
 	if got := b.running()[0].TaskID; got != task.ID.String() {
 		t.Errorf("listed for task %q, want %s", got, task.ID)
 	}
@@ -311,7 +311,7 @@ func TestEdge_StopARunningTask(t *testing.T) {
 	if err := b.store.CancelTask(context.Background(), task.ID); err != nil {
 		t.Fatal(err)
 	}
-	waitUntil(t, "the agent is stopped", func() bool {
+	runner.WaitUntil(t, "the agent is stopped", func() bool {
 		b.StopAgents(task.ID)
 		return len(b.running()) == 0
 	})
@@ -328,9 +328,9 @@ func TestEdge_StopAWaitingTask(t *testing.T) {
 	b := newBench(t, []string{t.TempDir()}, taskRules(reply{Hold: true}, says("too late")), func(c *runner.RunnerConfig) { c.MaxAgents = 1 })
 	first, second := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}), b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
 	b.RunBackground(first.ID, "go", "", false)
-	waitUntil(t, "the first agent runs", func() bool { return len(b.running()) == 1 })
+	runner.WaitUntil(t, "the first agent runs", func() bool { return len(b.running()) == 1 })
 	b.RunBackground(second.ID, "go", "", false)
-	waitUntil(t, "the second task waits", func() bool { return b.TaskLogReader(second.ID) != nil })
+	runner.WaitUntil(t, "the second task waits", func() bool { return b.TaskLogReader(second.ID) != nil })
 	if err := b.store.CancelTask(context.Background(), second.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -377,7 +377,7 @@ func TestEdge_LaunchFailuresOpenTheBreaker(t *testing.T) {
 // holds no key.
 func TestEdge_InProcessTaskNeedsACredential(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{newRepo(t)}, nil, withEnv(t, "WALLFACER_MAX_PARALLEL=1"))
+	b := newBench(t, []string{runner.NewRepo(t)}, nil, withEnv(t, "WALLFACER_MAX_PARALLEL=1"))
 	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Sandbox: harness.Topos}), "go", "")
 	if task.Status != store.TaskStatusFailed || task.FailureCategory != store.FailureCategoryModelCredential || text(task.Result) != harness.ToposCredentialRequired {
 		t.Errorf("status %s, category %q, result %q, want the missing credential", task.Status, task.FailureCategory, text(task.Result))
@@ -438,7 +438,7 @@ func TestEdge_ShutdownStopsAgents(t *testing.T) {
 	b := newBench(t, []string{t.TempDir()}, taskRules(reply{Hold: true}))
 	task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
 	b.RunBackground(task.ID, "go", "", false)
-	waitUntil(t, "the agent runs", func() bool { return len(b.running()) == 1 })
+	runner.WaitUntil(t, "the agent runs", func() bool { return len(b.running()) == 1 })
 	done := make(chan struct{})
 	go func() {
 		defer close(done)

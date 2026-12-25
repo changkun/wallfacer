@@ -32,13 +32,13 @@ func TestEdge_HealthWatcherRestoresAWorktree(t *testing.T) {
 		t.Run("lost folder/"+lost, func(t *testing.T) {
 			t.Parallel()
 			reg := metrics.NewRegistry()
-			b := newBench(t, []string{newRepo(t)}, nil, func(c *runner.RunnerConfig) { c.Reg = reg })
+			b := newBench(t, []string{runner.NewRepo(t)}, nil, func(c *runner.RunnerConfig) { c.Reg = reg })
 			task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 			commit(t, wt, "work.txt", "committed work")
 			remove(t, filepath.Join(wt, lost))
 
 			stop := start(t, b.StartWorktreeHealthWatcher)
-			waitUntil(t, "the restore is on record", func() bool {
+			runner.WaitUntil(t, "the restore is on record", func() bool {
 				return strings.Contains(b.events(task, store.EventTypeSystem), "worktree restored")
 			})
 			stop()
@@ -86,14 +86,14 @@ func TestEdge_CollectionRemovesFinishedWorktrees(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			b := newBench(t, []string{newRepo(t)}, nil)
+			b := newBench(t, []string{runner.NewRepo(t)}, nil)
 			_, gone := b.addWorktreeTask(store.TaskStatusCancelled)
 			_, waiting := b.addWorktreeTask(store.TaskStatusWaiting)
 			unknown, plain := filepath.Join(b.WorktreesDir(), uuid.NewString(), "a.txt"), filepath.Join(b.WorktreesDir(), "file.txt")
 			writeFile(t, unknown, "x")
 			writeFile(t, plain, "x")
 			stop := collect(t, b)
-			waitUntil(t, "the folder is gone", func() bool { return !exists(filepath.Dir(gone)) })
+			runner.WaitUntil(t, "the folder is gone", func() bool { return !exists(filepath.Dir(gone)) })
 			stop()
 			for _, kept := range []string{waiting, unknown, plain} {
 				if !exists(kept) {
@@ -112,7 +112,7 @@ func TestEdge_CollectionRemovesFinishedWorktrees(t *testing.T) {
 // worktrees before it back.
 func TestEdge_WorktreesOfSeveralWorkspaces(t *testing.T) {
 	t.Parallel()
-	repo, folder := newRepo(t), t.TempDir()
+	repo, folder := runner.NewRepo(t), t.TempDir()
 	writeFile(t, filepath.Join(folder, "a.txt"), "a")
 	b := newBench(t, []string{repo, folder}, nil)
 	task, _ := b.addWorktreeTask(store.TaskStatusWaiting)
@@ -139,7 +139,7 @@ func TestEdge_WorktreesOfSeveralWorkspaces(t *testing.T) {
 // waiting, and a task without its worktree or with work not merged yet fails.
 func TestEdge_RecoveryAfterARestart(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{newRepo(t)}, nil)
+	b := newBench(t, []string{runner.NewRepo(t)}, nil)
 	stopped, _ := b.addWorktreeTask(store.TaskStatusInProgress)
 	committing, wt := b.addWorktreeTask(store.TaskStatusCommitting)
 	writeFile(t, filepath.Join(wt, "work.txt"), "not committed yet")

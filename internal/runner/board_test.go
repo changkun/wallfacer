@@ -19,7 +19,7 @@ import (
 // TestGenerateBoardContext_Basic verifies that generateBoardContext produces
 // valid JSON with correct is_self marking and no session_id leakage.
 func TestGenerateBoardContext_Basic(t *testing.T) {
-	s, r := setupRunnerWithCmd(t, nil, "echo")
+	s, r := setupRunnerWithCmd(t, nil, program("echo"))
 	ctx := bg()
 
 	t1, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Task one", Timeout: 5})
@@ -96,7 +96,7 @@ func TestGenerateBoardContext_Basic(t *testing.T) {
 // TestGenerateBoardContext_Empty verifies that an empty task list produces
 // an empty array (not null) in the JSON.
 func TestGenerateBoardContext_Empty(t *testing.T) {
-	_, r := setupRunnerWithCmd(t, nil, "echo")
+	_, r := setupRunnerWithCmd(t, nil, program("echo"))
 
 	data, _, err := r.generateBoardContextAndMounts([16]byte{}, false)
 	if err != nil {
@@ -148,7 +148,7 @@ func TestCanMountWorktree(t *testing.T) {
 // TestBuildSiblingMounts verifies that buildSiblingMounts returns eligible
 // sibling worktrees and excludes the self task and ineligible statuses.
 func TestBuildSiblingMounts(t *testing.T) {
-	s, r := setupRunnerWithCmd(t, nil, "echo")
+	s, r := setupRunnerWithCmd(t, nil, program("echo"))
 	ctx := bg()
 
 	t1, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "self task", Timeout: 5, MountWorktrees: true})
@@ -191,7 +191,7 @@ func TestBuildSiblingMounts(t *testing.T) {
 // TestGenerateBoardContext_AllStatuses verifies that tasks in every
 // non-archived status appear in the manifest with the correct status field.
 func TestGenerateBoardContext_AllStatuses(t *testing.T) {
-	s, r := setupRunnerWithCmd(t, nil, "echo")
+	s, r := setupRunnerWithCmd(t, nil, program("echo"))
 	ctx := bg()
 
 	statuses := []store.TaskStatus{
@@ -260,7 +260,7 @@ func TestGenerateBoardContext_AllStatuses(t *testing.T) {
 // names the folder of the first repository of an eligible sibling,
 // and that the self task has no worktree_mount.
 func TestGenerateBoardContext_WorktreeMountPath(t *testing.T) {
-	s, r := setupRunnerWithCmd(t, nil, "echo")
+	s, r := setupRunnerWithCmd(t, nil, program("echo"))
 	ctx := bg()
 
 	// Create a sibling task in waiting status with a worktree directory.
@@ -310,7 +310,7 @@ func TestGenerateBoardContext_WorktreeMountPath(t *testing.T) {
 // TestGenerateBoardContext_ArchivedTaskExcluded verifies that tasks with the
 // archived flag set do not appear in the board manifest.
 func TestGenerateBoardContext_ArchivedTaskExcluded(t *testing.T) {
-	s, r := setupRunnerWithCmd(t, nil, "echo")
+	s, r := setupRunnerWithCmd(t, nil, program("echo"))
 	ctx := bg()
 
 	normal, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "normal task", Timeout: 5})
@@ -397,7 +397,7 @@ func repeat(s string, n int) string {
 // (c) non-self task Turns are 0,
 // (d) the self task retains its full prompt and result without truncation.
 func TestGenerateBoardContext_TruncationAndSizeLimit(t *testing.T) {
-	s, r := setupRunnerWithCmd(t, nil, "echo")
+	s, r := setupRunnerWithCmd(t, nil, program("echo"))
 	ctx := bg()
 
 	// Build prompts and results that far exceed the per-field caps.

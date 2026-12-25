@@ -17,7 +17,7 @@ import (
 )
 
 func TestCommitPipelinePersistsCommitHistoryBeforeCleanup(t *testing.T) {
-	repo := setupTestRepo(t)
+	repo := NewRepo(t)
 	s, r := setupTestRunner(t, []string{repo})
 	ctx := context.Background()
 	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Two feedback changes", Timeout: 5})
@@ -77,7 +77,7 @@ func TestCommitPipelinePersistsCommitHistoryBeforeCleanup(t *testing.T) {
 }
 
 func TestTaskCommitsAmendRetryAndMultipleRepositories(t *testing.T) {
-	a, b := setupTestRepo(t), setupTestRepo(t)
+	a, b := NewRepo(t), NewRepo(t)
 	s, r := setupTestRunner(t, []string{a, b})
 	ctx := context.Background()
 	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "history"})
@@ -203,7 +203,7 @@ func TestCommitHistorySnapshotAndEmptyRepositoryE2E(t *testing.T) {
 }
 
 func TestCommitHistoryFailureKeepsWorktree(t *testing.T) {
-	repo := setupTestRepo(t)
+	repo := NewRepo(t)
 	s, r := setupTestRunner(t, []string{repo})
 	ctx := context.Background()
 	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "history"})

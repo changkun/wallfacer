@@ -150,7 +150,7 @@ func TestGenerateTitle_ToposPinnedTaskWithoutCredential(t *testing.T) {
 // role falls back to the configured default one; the test oversight that
 // follows is prompt-only and runs in-process.
 func TestRunTestRun_ToposPinnedTask(t *testing.T) {
-	repo := setupTestRepo(t)
+	repo := NewRepo(t)
 	testOutput := `{"result":"All checks passed. **PASS**","session_id":"test-sess","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.001}`
 	cmd := fakeCmdScript(t, testOutput, 0)
 	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)

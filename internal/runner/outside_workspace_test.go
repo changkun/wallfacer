@@ -32,7 +32,7 @@ func newSwitchBench(t *testing.T, first string, rules []rule) (*bench, *workspac
 // its result and what is generated after the run reach its own store.
 func TestEdge_ATaskStaysInItsWorkspace(t *testing.T) {
 	t.Parallel()
-	mine, other := newRepo(t), newRepo(t)
+	mine, other := runner.NewRepo(t), runner.NewRepo(t)
 	first := ends("half", "max_tokens", false)
 	first.Hold = true
 	b, mgr := newSwitchBench(t, mine, []rule{
@@ -42,7 +42,7 @@ func TestEdge_ATaskStaysInItsWorkspace(t *testing.T) {
 	})
 	task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
 	b.RunBackground(task.ID, "go", "", false)
-	waitUntil(t, "the agent runs", func() bool { return len(b.launches()) == 1 })
+	runner.WaitUntil(t, "the agent runs", func() bool { return len(b.launches()) == 1 })
 	if _, err := mgr.Switch([]string{other}); err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestEdge_ATaskStaysInItsWorkspace(t *testing.T) {
 // workspace is on screen: it gets the folders of its own.
 func TestEdge_ATaskStartsInItsWorkspace(t *testing.T) {
 	t.Parallel()
-	mine, other := newRepo(t), newRepo(t)
+	mine, other := runner.NewRepo(t), runner.NewRepo(t)
 	b, mgr := newSwitchBench(t, mine, taskRules(says("done")))
 	task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
 	if _, err := mgr.Switch([]string{other}); err != nil {
@@ -84,7 +84,7 @@ func TestEdge_ATaskStartsInItsWorkspace(t *testing.T) {
 // that is, and is told where it is.
 func TestEdge_ConflictInAnotherRepository(t *testing.T) {
 	t.Parallel()
-	first, second := newRepo(t), newRepo(t)
+	first, second := runner.NewRepo(t), runner.NewRepo(t)
 	b := newBench(t, []string{first, second}, []rule{{Match: conflictPrompt, Replies: []reply{{
 		Git: [][]string{{"rebase", "-X", "theirs", "main"}}, Stdout: says("resolved").Stdout,
 	}}}})

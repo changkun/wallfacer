@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -34,7 +35,7 @@ func TestEdge_ABrokenLinkKeepsTheWork(t *testing.T) {
 				t.Parallel()
 				ws := t.TempDir()
 				if tc.repo {
-					ws = newRepo(t)
+					ws = runner.NewRepo(t)
 				}
 				b := newBench(t, []string{ws}, taskRules(says("done")))
 				task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
@@ -48,7 +49,7 @@ func TestEdge_ABrokenLinkKeepsTheWork(t *testing.T) {
 
 				if by == "watcher" {
 					stop := start(t, b.StartWorktreeHealthWatcher)
-					waitUntil(t, "the restore is on record", func() bool {
+					runner.WaitUntil(t, "the restore is on record", func() bool {
 						return strings.Contains(b.events(task, store.EventTypeSystem), "worktree restored")
 					})
 					stop()
@@ -80,7 +81,7 @@ func TestEdge_ABrokenLinkKeepsTheWork(t *testing.T) {
 // fresh worktree takes the place of the work.
 func TestEdge_LostWorkIsNotReplaced(t *testing.T) {
 	t.Parallel()
-	repo, folder := newRepo(t), t.TempDir()
+	repo, folder := runner.NewRepo(t), t.TempDir()
 	b := newBench(t, []string{repo, folder}, nil)
 	task, _ := b.addWorktreeTask(store.TaskStatusWaiting)
 	for ws, says := range map[string]string{repo: task.BranchName, folder: "copy"} {
@@ -104,7 +105,7 @@ func TestEdge_LostWorkIsNotReplaced(t *testing.T) {
 // cannot be set up does not cost the task the worktree of another.
 func TestEdge_AFailedSetUpKeepsOtherWorktrees(t *testing.T) {
 	t.Parallel()
-	good, bad := newRepo(t), newRepo(t)
+	good, bad := runner.NewRepo(t), runner.NewRepo(t)
 	b := newBench(t, []string{good, bad}, nil)
 	task, _ := b.addWorktreeTask(store.TaskStatusWaiting)
 	draft := filepath.Join(task.WorktreePaths[good], "draft.txt")
@@ -126,7 +127,7 @@ func TestEdge_WorkspacesOfTheSameName(t *testing.T) {
 	var repos []string
 	for range 2 {
 		repo := filepath.Join(t.TempDir(), "app")
-		move(t, newRepo(t), repo)
+		move(t, runner.NewRepo(t), repo)
 		commit(t, repo, "where.txt", repo)
 		repos = append(repos, repo)
 	}
