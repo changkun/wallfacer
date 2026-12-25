@@ -17,7 +17,7 @@ let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
   pinia = stores();
   openWorkspace('one', ['/srv/app'], on('autotest'));
-  useConfigStore().server = { autopush: false } as ServerConfig;
+  useConfigStore().server = {} as ServerConfig;
 });
 
 describe('the automation', () => {
@@ -27,9 +27,6 @@ describe('the automation', () => {
     openWorkspace('two');
     await settle();
     expect(control('Automation: off')).toBeTruthy();
-    useConfigStore().server = { autopush: true } as ServerConfig;
-    await settle();
-    expect(control('Automation: on')).toBeTruthy();
   });
 
   it('changes one switch of the workspace', async () => {
@@ -41,20 +38,11 @@ describe('the automation', () => {
     expect(control('Submit').getAttribute('aria-checked')).toBe('true');
   });
 
-  it('changes the push for all workspaces', async () => {
-    const server = serve({ 'PUT /api/config': {}, 'GET /api/config': { autopush: true } });
-    await show(AutomationMenu, { pinia });
-    await press('Automation: on');
-    await press('Push');
-    expect(server.sent('PUT /api/config')).toEqual([{ autopush: true }]);
-    expect(control('Push').getAttribute('aria-checked')).toBe('true');
-  });
-
   it('has a switch for each step, in the order in which they follow each other', async () => {
     const server = serve({ 'PUT /automation': aWorkspace('one', ['/srv/app'], on('review')) });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
-    expect(switches()).toEqual(['Implement', 'Test', 'Review', 'Submit', 'Catch up', 'Push']);
+    expect(switches()).toEqual(['Implement', 'Test', 'Review', 'Submit', 'Catch up']);
     await press('Review');
     expect(server.sent('PUT /automation')).toEqual([{ review: true }]);
     expect(control('Review').getAttribute('aria-checked')).toBe('true');
@@ -64,7 +52,7 @@ describe('the automation', () => {
     useConfigStore().server = { review_supported: false } as ServerConfig;
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
-    expect(switches()).toEqual(['Implement', 'Test', 'Submit', 'Catch up', 'Push']);
+    expect(switches()).toEqual(['Implement', 'Test', 'Submit', 'Catch up']);
   });
 
   it('has a switch for the checks and one for the reviews of a repository on GitHub', async () => {
@@ -72,7 +60,7 @@ describe('the automation', () => {
     const server = serve({ 'PUT /automation': aWorkspace('one', ['/srv/app'], { ...on('repair', 'revise'), on_github: true }) });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
-    expect(switches()).toEqual(['Implement', 'Test', 'Review', 'Submit', 'Catch up', 'Repair', 'Revise', 'Push']);
+    expect(switches()).toEqual(['Implement', 'Test', 'Review', 'Submit', 'Catch up', 'Repair', 'Revise']);
     expect(control('Repair').getAttribute('aria-checked')).toBe('true');
     await press('Revise');
     expect(server.sent('PUT /automation')).toEqual([{ revise: true }]);
@@ -80,11 +68,11 @@ describe('the automation', () => {
   });
 
   it('leaves the switch as it was when the server refuses, and says so', async () => {
-    serve({ 'PUT /api/config': new Refusal(422, 'Automatic push is off for this server.') });
+    serve({ 'PUT /automation': new Refusal(500, 'The disk is full.') });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
-    await press('Push');
-    expect(control('Push').getAttribute('aria-checked')).toBe('false');
-    expect(useToastStore().toasts.map((t) => t.message)).toEqual([expect.stringContaining('Automatic push is off for this server.')]);
+    await press('Submit');
+    expect(control('Submit').getAttribute('aria-checked')).toBe('false');
+    expect(useToastStore().toasts.map((t) => t.message)).toEqual([expect.stringContaining('The disk is full.')]);
   });
 });

@@ -18,11 +18,6 @@ const possible = computed(() => AUTOMATION.filter(({ id }) => {
   return true;
 }));
 const saving = useAction(async (id: Automation, on: boolean) => {
-  if (id === 'autopush') {
-    await api('PUT', '/api/config', { autopush: on });
-    await config.load();
-    return;
-  }
   const here = workspace.id;
   const now = await api<WorkspaceState>('PUT', inWorkspace('/automation'), { [id]: on });
   if (here === workspace.id) workspace.state = now;

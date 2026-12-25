@@ -101,9 +101,9 @@ step "setting max parallel tasks to 3"
 api PUT "/api/env" -d '{"max_parallel_tasks": 3}' >/dev/null
 pass "max parallel tasks: 3"
 
-# Enable automation (autoimplement, autotest, autosubmit) but not push.
+# Enable automation (autoimplement, autotest, autosubmit). Work lands on this
+# computer, because the workspace does not say otherwise.
 step "enabling automation"
-api PUT "/api/config" -d '{"autopush": false}' >/dev/null
 api PUT "$WS/automation" -d '{
     "autoimplement": true,
     "autotest": true,

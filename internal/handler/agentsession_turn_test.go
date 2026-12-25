@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -28,6 +29,7 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
+	"latere.ai/x/wallfacer/internal/workspace"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
@@ -232,9 +234,6 @@ func TestAgentTurn_ReplyCommitsSpecsAndResumes(t *testing.T) {
 			t.Errorf("planning commit lacks %q:\n%s", line, head)
 		}
 	}
-	if got := f.runner.AutoPushWorkspaceCalls(); !slices.Equal(got, []string{ws}) {
-		t.Errorf("auto-push asked for %v, want one push of %s", got, ws)
-	}
 	if meta, _ := f.session.Sessions().Meta(threadID); meta.Name != "Login work" {
 		t.Errorf("thread name = %q, want the generated title", meta.Name)
 	}
@@ -248,6 +247,40 @@ func TestAgentTurn_ReplyCommitsSpecsAndResumes(t *testing.T) {
 	}
 	if id, _ := flagValue(cmds[1], "--resume"); id != "s1" {
 		t.Errorf("second turn resumed %q, want s1", id)
+	}
+}
+
+// TestAgentTurn_SpecsArePushed checks who gets the specs of a chat: others where
+// the work of the workspace is pushed, and nobody where it stays here or goes
+// through pull requests. A turn that wrote none pushes nothing.
+func TestAgentTurn_SpecsArePushed(t *testing.T) {
+	t.Parallel()
+	for land, want := range map[workspace.Land]int{workspace.LandHere: 1, workspace.LandPush: 2, workspace.LandPull: 1} {
+		t.Run(string(land), func(t *testing.T) {
+			t.Parallel()
+			ws, origin := initGitTestRepo(t), t.TempDir()
+			gitRun(t, origin, "init", "-q", "--bare")
+			gitRun(t, ws, "remote", "add", "origin", origin)
+			gitRun(t, ws, "push", "-q", "-u", "origin", "HEAD")
+			f := newTurnFixture(t, []string{ws},
+				scriptedTurn{
+					stdout:   agentReply("s1", "Wrote the login spec."),
+					onLaunch: func() { writeFanoutSpec(t, ws, "local/login.md", "drafted", "Login.", nil, nil) },
+				},
+				scriptedTurn{stdout: agentReply("s1", "Nothing more to change.")},
+			)
+			if _, err := f.h.workspace.Update(f.h.id, func(w *workspace.Workspace) {
+				w.Shipping = workspace.Shipping{Land: land, Release: workspace.ReleaseNone}
+			}); err != nil {
+				t.Fatal(err)
+			}
+			f.sendAccepted(t, map[string]any{"message": "write a login spec"})
+			gitRun(t, ws, "commit", "-q", "--allow-empty", "-m", "of the person")
+			f.sendAccepted(t, map[string]any{"message": "anything else?"})
+			if got := gitRun(t, origin, "rev-list", "--count", "--all"); got != fmt.Sprint(want) {
+				t.Errorf("the remote has %s commits, want %d", got, want)
+			}
+		})
 	}
 }
 
@@ -269,9 +302,6 @@ func TestAgentTurn_CommitFailureKeepsTheReply(t *testing.T) {
 	msgs := f.messages(t)
 	if len(msgs) != 2 || msgs[1].Content != "Done." || msgs[1].PlanRound != 0 {
 		t.Fatalf("messages = %+v, want the reply with no plan round", msgs)
-	}
-	if got := f.runner.AutoPushWorkspaceCalls(); len(got) != 0 {
-		t.Errorf("auto-push asked for %v although nothing was committed", got)
 	}
 }
 

@@ -28,8 +28,6 @@ type settings struct {
 	ReviewForks      int    `json:"review_forks"`
 	ReviewRounds     int    `json:"review_rounds"`
 	ReviewCostCap    int    `json:"review_cost_cap"`
-	AutoPushEnabled  bool   `json:"auto_push_enabled"`
-	AutoPushThresh   int    `json:"auto_push_threshold"`
 	OversightMinutes int    `json:"oversight_interval"`
 }
 
@@ -57,7 +55,6 @@ func TestSettings_NumbersOutOfRangeAreRefused(t *testing.T) {
 		"review_cost_cap":         {[]string{"1", "5000"}, []string{"0", "1e12"}, `"min":1`},
 		"oversight_interval":      {[]string{"0", "60", "120"}, []string{"-5", "500"}, `"max":120`},
 		"archived_tasks_per_page": {[]string{"1", "200"}, []string{"0", "999"}, `"max":200`},
-		"auto_push_threshold":     {[]string{"1", "5"}, []string{"0"}, `"min":1`},
 	} {
 		t.Run(field, func(t *testing.T) {
 			a := newAPI(t)
@@ -114,10 +111,7 @@ func TestSettings_SwitchesAreStored(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
 	for _, on := range []string{"true", "false"} {
-		wantReply(t, a.do(http.MethodPut, "/api/env", `{"auto_push_enabled":`+on+`,"terminal_enabled":`+on+`}`), http.StatusNoContent, "")
-		if got := a.settings(t).AutoPushEnabled; got != (on == "true") {
-			t.Errorf("auto push = %v after %s", got, on)
-		}
+		wantReply(t, a.do(http.MethodPut, "/api/env", `{"terminal_enabled":`+on+`}`), http.StatusNoContent, "")
 		wantReply(t, a.do(http.MethodGet, "/api/config", ""), http.StatusOK, `"terminal_enabled":`+on)
 	}
 }
@@ -169,38 +163,6 @@ func TestSettings_FileThatCannotBeReadOrWritten(t *testing.T) {
 	must(t, os.Mkdir(a.env, 0o700))
 	wantReply(t, a.do(http.MethodGet, "/api/env", ""), http.StatusInternalServerError, `"code":"settings_not_read"`)
 	wantReply(t, a.do(http.MethodPut, "/api/env", `{"max_agents":2}`), http.StatusInternalServerError, `"code":"settings_not_saved"`)
-}
-
-// Auto-push is one setting: what one screen writes the other one shows.
-func TestConfig_AutoPushIsOneSwitch(t *testing.T) {
-	t.Parallel()
-	a := newAPI(t)
-	check := func(on bool) {
-		t.Helper()
-		if got := a.settings(t).AutoPushEnabled; got != on {
-			t.Errorf("the settings say auto push %v, want %v", got, on)
-		}
-		if got := decode[struct{ Autopush bool }](t, a.do(http.MethodGet, "/api/config", "")).Autopush; got != on {
-			t.Errorf("the board says auto push %v, want %v", got, on)
-		}
-	}
-	for _, on := range []bool{true, false} {
-		body := toJSON(t, map[string]bool{"autopush": on})
-		wantReply(t, a.do(http.MethodPut, "/api/config", body), http.StatusOK, body[1:len(body)-1])
-		check(on)
-		wantReply(t, a.do(http.MethodPut, "/api/env", toJSON(t, map[string]bool{"auto_push_enabled": !on})), http.StatusNoContent, "")
-		check(!on)
-	}
-}
-
-// A switch that cannot be saved is not turned.
-func TestConfig_AutoPushThatCannotBeSaved(t *testing.T) {
-	t.Parallel()
-	a := newAPI(t)
-	must(t, os.Remove(a.env))
-	must(t, os.Mkdir(a.env, 0o700))
-	wantReply(t, a.do(http.MethodPut, "/api/config", `{"autopush":true}`), http.StatusInternalServerError, `"code":"settings_not_saved"`)
-	wantReply(t, a.do(http.MethodGet, "/api/config", ""), http.StatusOK, `"autopush":false`)
 }
 
 func TestConfig_HarnessChoicesAreShown(t *testing.T) {

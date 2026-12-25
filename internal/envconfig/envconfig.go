@@ -32,8 +32,6 @@ type Config struct {
 	AgentNice              int    // WALLFACER_AGENT_NICE niceness for agent processes (0 means default, negative disables)
 	OversightInterval      int    // WALLFACER_OVERSIGHT_INTERVAL in minutes (0 = disabled)
 	ArchivedTasksPerPage   int    // WALLFACER_ARCHIVED_TASKS_PER_PAGE (0 means use default)
-	AutoPushEnabled        bool   // WALLFACER_AUTO_PUSH ("true"/"false")
-	AutoPushThreshold      int    // WALLFACER_AUTO_PUSH_THRESHOLD (0 means use default of 1)
 	ReviewForkCount        int    // WALLFACER_REVIEW_FORKS (0 means use default)
 	ReviewMaxRounds        int    // WALLFACER_REVIEW_ROUNDS (0 means use default)
 	ReviewCostCap          int    // WALLFACER_REVIEW_COST_CAP in tokens (0 means use default)
@@ -104,8 +102,6 @@ var knownKeys = []string{
 	"WALLFACER_AGENT_NICE",
 	"WALLFACER_OVERSIGHT_INTERVAL",
 	"WALLFACER_ARCHIVED_TASKS_PER_PAGE",
-	"WALLFACER_AUTO_PUSH",
-	"WALLFACER_AUTO_PUSH_THRESHOLD",
 	"WALLFACER_REVIEW_FORKS",
 	"WALLFACER_REVIEW_ROUNDS",
 	"WALLFACER_REVIEW_COST_CAP",
@@ -200,12 +196,6 @@ func Parse(path string) (Config, error) {
 		case "WALLFACER_ARCHIVED_TASKS_PER_PAGE":
 			if n, err := strconv.Atoi(v); err == nil && n > 0 {
 				cfg.ArchivedTasksPerPage = n
-			}
-		case "WALLFACER_AUTO_PUSH":
-			cfg.AutoPushEnabled = v == "true"
-		case "WALLFACER_AUTO_PUSH_THRESHOLD":
-			if n, err := strconv.Atoi(v); err == nil && n > 0 {
-				cfg.AutoPushThreshold = n
 			}
 		case "WALLFACER_REVIEW_FORKS":
 			if n, err := strconv.Atoi(v); err == nil && n > 0 {
@@ -479,8 +469,6 @@ type Updates struct {
 	ReviewCostCap        *string
 	OversightInterval    *string
 	ArchivedTasksPerPage *string
-	AutoPush             *string
-	AutoPushThreshold    *string
 	TerminalEnabled      *string
 	Workspaces           *string
 	GitHubURL            *string
@@ -514,8 +502,6 @@ func Update(path string, u Updates) error {
 		"WALLFACER_REVIEW_COST_CAP":         u.ReviewCostCap,
 		"WALLFACER_OVERSIGHT_INTERVAL":      u.OversightInterval,
 		"WALLFACER_ARCHIVED_TASKS_PER_PAGE": u.ArchivedTasksPerPage,
-		"WALLFACER_AUTO_PUSH":               u.AutoPush,
-		"WALLFACER_AUTO_PUSH_THRESHOLD":     u.AutoPushThreshold,
 		"WALLFACER_TERMINAL_ENABLED":        u.TerminalEnabled,
 		"WALLFACER_WORKSPACES":              u.Workspaces,
 		"WALLFACER_GITHUB_URL":              u.GitHubURL,
@@ -523,6 +509,44 @@ func Update(path string, u Updates) error {
 		"WALLFACER_GITHUB_APP":              u.GitHubApp,
 	}
 	return updateFile(path, updates)
+}
+
+// Retired holds settings that this version has at another place.
+type Retired struct {
+	// AutoPush was the switch for all workspaces to push what automation commits.
+	AutoPush bool
+	keys     []string // that are in the file
+}
+
+// ReadRetired returns the settings of an env file that have moved.
+func ReadRetired(path string) (Retired, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return Retired{}, fmt.Errorf("read env file: %w", err)
+	}
+	var r Retired
+	for line := range strings.Lines(string(raw)) {
+		switch key, value, _ := parseEnvLine(line); key {
+		case "WALLFACER_AUTO_PUSH":
+			r.AutoPush = value == "true"
+			r.keys = append(r.keys, key)
+		case "WALLFACER_AUTO_PUSH_THRESHOLD":
+			r.keys = append(r.keys, key)
+		}
+	}
+	return r, nil
+}
+
+// Remove takes the settings out of the env file, once they are at their place.
+func (r Retired) Remove(path string) error {
+	if len(r.keys) == 0 {
+		return nil
+	}
+	gone := map[string]*string{}
+	for _, key := range r.keys {
+		gone[key] = new(string)
+	}
+	return updateFile(path, gone)
 }
 
 // UpdateSandboxSettings merges global sandbox-routing settings into the env file.

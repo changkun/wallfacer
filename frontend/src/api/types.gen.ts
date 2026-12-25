@@ -319,8 +319,6 @@ export interface EnvConfig {
   review_cost_cap: number;
   oversight_interval: number;
   archived_tasks_per_page: number;
-  auto_push_enabled: boolean;
-  auto_push_threshold: number;
 }
 
 /** EventType identifies the kind of event stored in a task's audit trail. */
@@ -995,8 +993,6 @@ export interface ServerSettings {
   sandbox_reasons: Record<string, string> | null;
   activity_sandboxes: Record<string, HarnessID> | null;
   default_model: string;
-  /** whether what automation commits is pushed, in every workspace */
-  autopush: boolean;
   /** whether reviews run on this computer; not on Windows */
   review_supported: boolean;
   terminal_enabled: boolean;

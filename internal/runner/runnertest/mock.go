@@ -37,14 +37,13 @@ type MockRunner struct {
 	Backend     executor.Backend // starts the agents of the chats
 
 	// Recorded call arguments (mutex-protected for race-safety).
-	RunBackgroundCalls          []uuid.UUID
-	StopAgentsCalls             []uuid.UUID
-	CleanupWorktreesCalls       []uuid.UUID
-	GenerateTitleCalls          []uuid.UUID
-	MaybeAutoPushWorkspaceCalls []string
-	LandCalls                   []uuid.UUID
-	TakeOutCalls                []uuid.UUID
-	SettleCalls                 []string
+	RunBackgroundCalls    []uuid.UUID
+	StopAgentsCalls       []uuid.UUID
+	CleanupWorktreesCalls []uuid.UUID
+	GenerateTitleCalls    []uuid.UUID
+	LandCalls             []uuid.UUID
+	TakeOutCalls          []uuid.UUID
+	SettleCalls           []string
 
 	// GenerateCommitMessageFn lets tests stub the task-free commit-message
 	// generator. When nil the method returns an empty string and a nil
@@ -257,20 +256,6 @@ func (m *MockRunner) GenerateAgentSessionTitle(ctx context.Context, firstUserMes
 		return m.GenerateAgentSessionTitleFn(ctx, firstUserMessage)
 	}
 	return "", nil
-}
-
-// MaybeAutoPushWorkspace records the workspace path for later inspection by tests.
-func (m *MockRunner) MaybeAutoPushWorkspace(_ context.Context, ws string) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.MaybeAutoPushWorkspaceCalls = append(m.MaybeAutoPushWorkspaceCalls, ws)
-}
-
-// AutoPushWorkspaceCalls returns a race-safe snapshot of the workspaces passed to MaybeAutoPushWorkspace.
-func (m *MockRunner) AutoPushWorkspaceCalls() []string {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return slices.Clone(m.MaybeAutoPushWorkspaceCalls)
 }
 
 // AgentsRegistry returns the built-in catalog. Sufficient for handler

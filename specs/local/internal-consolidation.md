@@ -56,9 +56,9 @@ lifecycle of a spec and the change of a task's prompt from a chat share.
   category, its status, the error event and the state-change event. With one
   function a new fail site cannot forget the state-change event. Risk: medium.
   In the code: `failTask` in `internal/runner/failures.go`.
-- Shared auto-push gate helper. Risk: medium.
-  In the code: `pushDue` in `internal/runner/commit.go`, asked by `pushTask` and
-  `MaybeAutoPushWorkspace`.
+- One answer to the question whether work is pushed. Risk: medium.
+  In the code: `ShippingFor` in `internal/workspace/shipping.go`, asked by the
+  landing of a task and by the commit of a chat.
 
 ## Theme 3 — One-shot LLM-call + NDJSON-parse pipeline
 

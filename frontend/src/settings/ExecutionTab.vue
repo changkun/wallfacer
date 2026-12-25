@@ -16,10 +16,6 @@ const ui = useUiStore();
 const { env, save } = useEnv();
 
 interface NumberRow { id: keyof EnvConfig; label: string; help: string; min: number; max?: number }
-const PUSH: NumberRow = {
-  id: 'auto_push_threshold', label: 'Commits before a push', min: 1,
-  help: 'Push once the branch is this many commits ahead of the remote one.',
-};
 const LIMITS: NumberRow[] = [
   { id: 'max_parallel_tasks', label: 'Tasks at the same time', min: 1, help: 'A workspace can have a number of its own.' },
   { id: 'max_test_parallel_tasks', label: 'Tests at the same time', min: 1, help: 'Counted apart from the tasks. A workspace can have a number of its own.' },
@@ -36,7 +32,6 @@ const saveNumber = (row: NumberRow) => (n: number) => save({ [row.id]: n });
 <template>
   <SettingsCard title="Automation">
     <AutomationSwitches v-if="workspace.state" />
-    <NumberSetting v-if="env.data.value" v-bind="PUSH" :value="Number(env.data.value[PUSH.id])" :save="saveNumber(PUSH)" />
   </SettingsCard>
   <LoadState :of="env" failed="The other settings could not be loaded.">
     <template #default="{ value }">

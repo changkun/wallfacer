@@ -118,13 +118,13 @@ describe('the live tasks', () => {
   });
 
   it('come with the settings of the server that was started again', async () => {
-    const server = serve({ 'GET /api/config': { autopush: true }, 'GET /': aWorkspace('one', ['/srv/app'], { parallel_limit: 9 }) });
+    const server = serve({ 'GET /api/config': { version: 'new' }, 'GET /': aWorkspace('one', ['/srv/app'], { parallel_limit: 9 }) });
     await use(useLiveTasks);
     expect(server.calls).toEqual([]);
     useConnection().now('reconnecting');
     useConnection().now('ok');
     await settle();
-    expect(useConfigStore().server?.autopush).toBe(true);
+    expect(useConfigStore().server?.version).toBe('new');
     expect(useOpenWorkspaceStore().state?.parallel_limit).toBe(9);
   });
 });

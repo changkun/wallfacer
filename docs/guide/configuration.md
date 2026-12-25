@@ -8,7 +8,7 @@ Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,`
 
 ### Execution tab
 
-- **Automation**: the same six switches as in the board's Automation menu, and **Commits before a push** (`WALLFACER_AUTO_PUSH_THRESHOLD`): a push waits until the branch is this many commits ahead of the remote one. See [Automation](automation.md).
+- **Automation**: the same switches as in the board's Automation menu. See [Automation](automation.md).
 - **Tasks at the same time** (1 or more): `WALLFACER_MAX_PARALLEL`. **Tests at the same time** (1 or more): `WALLFACER_MAX_TEST_PARALLEL`. A workspace can have numbers of its own.
 - **Minutes between summaries** (0 to 120): how often a running task is summarized; 0 summarizes it only when it stops. `WALLFACER_OVERSIGHT_INTERVAL`.
 - **Review**: how many critics look at a change, how many rounds they go, and how many tokens a review may use. See [Automation](automation.md).
@@ -252,8 +252,6 @@ All variables live in `~/.wallfacer/.env` unless set in the shell environment, w
 | `WALLFACER_AGENT_NICE` | | Niceness applied to agent processes; negative disables |
 | `WALLFACER_OVERSIGHT_INTERVAL` | `0` | Minutes between periodic oversight generation (0 = only at completion) |
 | `WALLFACER_ARCHIVED_TASKS_PER_PAGE` | `20` | Has no effect; the board loads archived tasks as it is scrolled |
-| `WALLFACER_AUTO_PUSH` | `false` | Automatic `git push` after commits |
-| `WALLFACER_AUTO_PUSH_THRESHOLD` | `1` | Minimum commits ahead of upstream before auto-push fires |
 | `WALLFACER_REVIEW_FORKS` | `1` | Independent critic forks per Review verification run |
 | `WALLFACER_REVIEW_ROUNDS` | `3` | Per-fork debate round cap |
 | `WALLFACER_REVIEW_COST_CAP` | `50000` | Soft token budget per Review run. Tokens read from or written to the cache do not count |

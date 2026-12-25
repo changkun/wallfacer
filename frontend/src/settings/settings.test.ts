@@ -14,9 +14,8 @@ const ENV = {
   default_model: '', title_model: '', codex_default_model: '', codex_title_model: '', default_sandbox: '',
   sandbox_by_activity: { testing: 'codex' }, max_parallel_tasks: 7, max_test_parallel_tasks: 2, max_agents: 0, agent_nice: 10,
   review_forks: 1, review_rounds: 3, review_cost_cap: 50000, oversight_interval: 0, archived_tasks_per_page: 20,
-  auto_push_enabled: false, auto_push_threshold: 1,
 };
-const CONFIG = { autoimplement: false, autotest: false, autosubmit: false, autosync: false, autopush: false, workspaces: [], sandboxes: [] };
+const CONFIG = { autoimplement: false, autotest: false, autosubmit: false, autosync: false, workspaces: [], sandboxes: [] };
 
 /** A server that keeps the settings it is sent. */
 async function open(at = '/settings', answers: Record<string, unknown> = {}) {
@@ -26,7 +25,6 @@ async function open(at = '/settings', answers: Record<string, unknown> = {}) {
     'GET /api/env': () => ({ ...env }),
     'PUT /api/env': (body: Record<string, unknown>) => { Object.assign(env, body); },
     'GET /api/config': () => ({ ...config }),
-    'PUT /api/config': (body: Record<string, unknown>) => { Object.assign(config, body); },
     ...answers,
   });
   const pinia = stores();
@@ -90,16 +88,6 @@ it('says the range that the server names, and why another save failed', async ()
   await fill(field('Tasks at the same time'), '30');
   expect(alerts()).toEqual(['Not saved. The disk is full.']);
   expect(field('Tasks at the same time').value).toBe('30');
-});
-
-it('has one switch for the automatic push, which stays where it was when saving fails', async () => {
-  const { server } = await open('/settings', { 'PUT /api/config': new Refusal(500, 'The disk is full.') });
-  const switches = [...document.querySelectorAll('[role="switch"]')].map((s) => s.getAttribute('aria-label'));
-  expect(switches.filter((s) => /push/i.test(s!))).toEqual(['Push']);
-  await press('Push');
-  expect(server.sent('PUT /api/config')).toEqual([{ autopush: true }]);
-  expect(control('Push').getAttribute('aria-checked')).toBe('false');
-  expect(useToastStore().toasts.at(-1)!.message).toContain('The disk is full.');
 });
 
 it('says how many titles and summaries are being written, and asks for as many as chosen', async () => {

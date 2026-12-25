@@ -579,65 +579,29 @@ func TestUpdateArchivedTasksPerPage(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// AutoPush
-// ---------------------------------------------------------------------------
-
-// TestParseAutoPush verifies parsing of auto-push enabled flag and threshold.
-func TestParseAutoPush(t *testing.T) {
-	content := "WALLFACER_AUTO_PUSH=true\nWALLFACER_AUTO_PUSH_THRESHOLD=3\n"
-	path := writeEnvFile(t, content)
-	cfg, err := envconfig.Parse(path)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	if !cfg.AutoPushEnabled {
-		t.Errorf("AutoPushEnabled = false; want true")
-	}
-	if cfg.AutoPushThreshold != 3 {
-		t.Errorf("AutoPushThreshold = %d; want 3", cfg.AutoPushThreshold)
-	}
-}
-
-// TestParseAutoPushDefaults verifies that auto-push defaults to disabled with threshold 0.
-func TestParseAutoPushDefaults(t *testing.T) {
-	content := "CLAUDE_CODE_OAUTH_TOKEN=tok\n"
-	path := writeEnvFile(t, content)
-	cfg, err := envconfig.Parse(path)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	if cfg.AutoPushEnabled {
-		t.Errorf("AutoPushEnabled = true; want false when absent")
-	}
-	if cfg.AutoPushThreshold != 0 {
-		t.Errorf("AutoPushThreshold = %d; want 0 when absent", cfg.AutoPushThreshold)
-	}
-}
-
-// TestUpdateAutoPush verifies that auto-push settings can be written and read back.
-func TestUpdateAutoPush(t *testing.T) {
-	content := "CLAUDE_CODE_OAUTH_TOKEN=tok\n"
-	path := writeEnvFile(t, content)
-
-	enabled := "true"
-	threshold := "5"
-	if err := envconfig.Update(path, envconfig.Updates{
-		AutoPush:          &enabled,
-		AutoPushThreshold: &threshold,
-	}); err != nil {
-		t.Fatalf("Update: %v", err)
-	}
-
-	cfg, err := envconfig.Parse(path)
-	if err != nil {
-		t.Fatalf("Parse after update: %v", err)
-	}
-	if !cfg.AutoPushEnabled {
-		t.Errorf("AutoPushEnabled = false; want true after update")
-	}
-	if cfg.AutoPushThreshold != 5 {
-		t.Errorf("AutoPushThreshold = %d; want 5 after update", cfg.AutoPushThreshold)
+// TestRetired reads the settings that have moved, once: they are gone afterwards,
+// and the rest of the file is as it was.
+func TestRetired(t *testing.T) {
+	for _, tc := range []struct {
+		name, content, left string
+		push                bool
+	}{
+		{"on", "# mine\nWALLFACER_AUTO_PUSH=true\nWALLFACER_AUTO_PUSH_THRESHOLD=3\nMY_OWN=1\n", "# mine\nMY_OWN=1\n", true},
+		{"off", "WALLFACER_AUTO_PUSH=false\nMY_OWN=1\n", "MY_OWN=1\n", false},
+		{"in quotes", "export WALLFACER_AUTO_PUSH='true' # yes\n", "", true},
+		{"none", "\n# WALLFACER_AUTO_PUSH=true\nMY_OWN=1", "\n# WALLFACER_AUTO_PUSH=true\nMY_OWN=1", false},
+	} {
+		path := writeEnvFile(t, tc.content)
+		retired, err := envconfig.ReadRetired(path)
+		if err != nil || retired.AutoPush != tc.push {
+			t.Errorf("%s: push = %v, %v, want %v", tc.name, retired.AutoPush, err, tc.push)
+		}
+		if err := retired.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := os.ReadFile(path); err != nil || strings.TrimRight(string(got), "\n") != strings.TrimRight(tc.left, "\n") {
+			t.Errorf("%s: %q is left (%v), want %q", tc.name, got, err, tc.left)
+		}
 	}
 }
 

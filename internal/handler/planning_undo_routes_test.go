@@ -170,15 +170,6 @@ func TestAgentTurn_PlanningCommitMessage(t *testing.T) {
 		if got := msgs[len(msgs)-1].PlanRound; got != i+1 {
 			t.Errorf("%s: round = %d, want %d", tc.name, got, i+1)
 		}
-		if pushed := f.runner.AutoPushWorkspaceCalls(); len(pushed) != i+1 || pushed[i] != ws {
-			t.Errorf("%s: pushed %q, want the folder once more", tc.name, pushed)
-		}
-	}
-
-	f.agent.turns = []scriptedTurn{{stdout: agentReply("s1", "Nothing to change.")}}
-	f.sendAccepted(t, map[string]any{"message": "go on"})
-	if pushed := f.runner.AutoPushWorkspaceCalls(); len(pushed) != 3 {
-		t.Errorf("a turn without a commit pushed %q", pushed)
 	}
 }
 

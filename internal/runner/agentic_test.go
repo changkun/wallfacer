@@ -48,7 +48,7 @@ func TestAgenticModelConfig(t *testing.T) {
 	noCredential := map[string]func(t *testing.T) *Runner{
 		"no env file": func(*testing.T) *Runner { return &Runner{} },
 		"env without anthropic key": func(t *testing.T) *Runner {
-			return &Runner{envFile: writeEnvFile(t, "WALLFACER_AUTO_PUSH=true\n")}
+			return &Runner{envFile: writeEnvFile(t, "WALLFACER_MAX_AGENTS=2\n")}
 		},
 		"env file missing on disk": func(t *testing.T) *Runner {
 			return &Runner{envFile: filepath.Join(t.TempDir(), "absent.env")}

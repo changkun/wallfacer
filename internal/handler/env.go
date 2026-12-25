@@ -140,8 +140,6 @@ type envConfigResponse struct {
 	ReviewCostCap        int                                  `json:"review_cost_cap"`
 	OversightInterval    int                                  `json:"oversight_interval"`
 	ArchivedTasksPerPage int                                  `json:"archived_tasks_per_page"`
-	AutoPushEnabled      bool                                 `json:"auto_push_enabled"`
-	AutoPushThreshold    int                                  `json:"auto_push_threshold"`
 }
 
 // sandboxTestResponse is the JSON body returned after running a sandbox
@@ -191,10 +189,6 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 	if maxTestParallel <= 0 {
 		maxTestParallel = constants.DefaultMaxTestConcurrentTasks
 	}
-	autoPushThreshold := cfg.AutoPushThreshold
-	if autoPushThreshold <= 0 {
-		autoPushThreshold = 1
-	}
 	archivedTasksPerPage := cfg.ArchivedTasksPerPage
 	if archivedTasksPerPage <= 0 {
 		archivedTasksPerPage = constants.DefaultArchivedTasksPerPage
@@ -240,8 +234,6 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 		ReviewCostCap:        reviewCap,
 		OversightInterval:    cfg.OversightInterval,
 		ArchivedTasksPerPage: archivedTasksPerPage,
-		AutoPushEnabled:      cfg.AutoPushEnabled,
-		AutoPushThreshold:    autoPushThreshold,
 	})
 }
 
@@ -408,8 +400,6 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		ReviewCostCap        *float64                             `json:"review_cost_cap"`
 		OversightInterval    *float64                             `json:"oversight_interval"`
 		ArchivedTasksPerPage *float64                             `json:"archived_tasks_per_page"`
-		AutoPushEnabled      *bool                                `json:"auto_push_enabled"`
-		AutoPushThreshold    *float64                             `json:"auto_push_threshold"`
 		TerminalEnabled      *bool                                `json:"terminal_enabled"`
 	}](w, r)
 	if !ok {
@@ -441,7 +431,6 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		TitleModel:        req.TitleModel,
 		CodexDefaultModel: req.CodexDefaultModel,
 		CodexTitleModel:   req.CodexTitleModel,
-		AutoPush:          envBool(req.AutoPushEnabled),
 		TerminalEnabled:   envBool(req.TerminalEnabled),
 	}
 	for _, n := range []envNumber{
@@ -455,7 +444,6 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		{"review_cost_cap", req.ReviewCostCap, 1, noMaximum, &updates.ReviewCostCap},
 		{"oversight_interval", req.OversightInterval, 0, 120, &updates.OversightInterval}, // minutes; 0 turns it off
 		{"archived_tasks_per_page", req.ArchivedTasksPerPage, 1, 200, &updates.ArchivedTasksPerPage},
-		{"auto_push_threshold", req.AutoPushThreshold, 1, noMaximum, &updates.AutoPushThreshold},
 	} {
 		if !n.store() {
 			failWith(w, r, failSettingsNumber, nil, n.limits())

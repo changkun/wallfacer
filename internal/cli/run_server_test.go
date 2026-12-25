@@ -452,7 +452,7 @@ func TestCommand_RunRefusesLargeRequests(t *testing.T) {
 	in := s.createWorkspace(t, folder)
 	tooLarge := `{"x":"` + strings.Repeat("a", 1<<20) + `"}`
 	for _, target := range []string{
-		"POST " + in + "/tasks", "PUT " + in + "/automation", "PUT /api/config", "PUT /api/env",
+		"POST " + in + "/tasks", "PUT " + in + "/automation", "PUT /api/env",
 		"POST /api/workspaces", "PUT /api/workspaces/" + path.Base(in),
 		"POST /api/agents", "POST /api/flows", "PATCH /api/auth/me", "POST /api/me/switch-org", "POST /api/auth/device/start",
 		"POST /api/github/pulls", "POST /api/github/comments",

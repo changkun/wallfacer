@@ -74,7 +74,6 @@ type configResponse struct {
 	ActivitySandboxes map[store.SandboxActivity]harness.ID `json:"activity_sandboxes"`
 	DefaultModel      string                               `json:"default_model"`
 
-	Autopush               bool `json:"autopush"`         // whether what automation commits is pushed, in every workspace
 	ReviewSupported        bool `json:"review_supported"` // whether reviews run on this computer; not on Windows
 	TerminalEnabled        bool `json:"terminal_enabled"`
 	AgentSessionWindowDays int  `json:"agent_session_window_days"`
@@ -96,7 +95,6 @@ func (h *Handler) serverSettings(ctx context.Context) configResponse {
 		SandboxUsable:          allSandboxesUsable(),
 		SandboxReasons:         map[harness.ID]string{},
 		ActivitySandboxes:      map[store.SandboxActivity]harness.ID{},
-		Autopush:               h.AutopushEnabled(),
 		ReviewSupported:        wadversarial.Supported.Load(),
 		TerminalEnabled:        true,
 		AgentSessionWindowDays: 30,
@@ -133,23 +131,5 @@ func (h *Handler) SetVersion(version string) { h.version = version }
 
 // GetConfig returns the settings of the server.
 func (h *Handler) GetConfig(w http.ResponseWriter, r *http.Request) {
-	httpjson.Write(w, http.StatusOK, h.serverSettings(r.Context()))
-}
-
-// UpdateConfig changes the settings of the server that the body has, and returns
-// all of them.
-func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
-	req, ok := decodeBody[struct {
-		Autopush *bool `json:"autopush"`
-	}](w, r)
-	if !ok {
-		return
-	}
-	if req.Autopush != nil {
-		if err := envconfig.Update(h.envFile, envconfig.Updates{AutoPush: envBool(req.Autopush)}); err != nil {
-			fail(w, r, failSettingsNotSaved, err)
-			return
-		}
-	}
 	httpjson.Write(w, http.StatusOK, h.serverSettings(r.Context()))
 }

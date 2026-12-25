@@ -20,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 var (
@@ -233,6 +234,7 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 		threads:      chats,
 		workspaces:   b.folders(),
 		usageKey:     b.key,
+		shipping:     func(folder string) workspace.Shipping { return b.record().ShippingFor(folder) },
 	}
 	if refused := b.prepareTurn(ctx, &t); refused != nil {
 		return refused

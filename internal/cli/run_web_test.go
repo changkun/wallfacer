@@ -175,7 +175,7 @@ func TestCommand_UnknownAPIAddress(t *testing.T) {
 		{"run", func(t *testing.T) *liveServer {
 			ownSignIn(t)
 			return startRun(t, t.TempDir(), testDocsFS())
-		}, "/api/config", "GET, HEAD, PUT"},
+		}, "/api/env", "GET, HEAD, PUT"},
 		{"web", func(t *testing.T) *liveServer { return startWeb(t, newIdentityService(t), "") }, "/api/coordination/ws", "GET, HEAD"},
 	}
 	for _, tt := range tests {

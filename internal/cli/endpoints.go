@@ -78,7 +78,6 @@ func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs, cloudMo
 
 		// Server configuration.
 		"GetConfig":             {serve: h.GetConfig},
-		"UpdateConfig":          {serve: h.UpdateConfig},
 		"PickFolder":            {serve: h.PickFolder},
 		"OpenFolderAsWorkspace": {serve: h.OpenFolderAsWorkspace},
 

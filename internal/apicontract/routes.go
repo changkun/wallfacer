@@ -82,11 +82,6 @@ var Routes = []Route{
 		Description: "Get the settings of the server: its version, the agents that can be used, sign-in and GitHub.",
 		Tags:        []string{"config"},
 	},
-	{
-		Method: http.MethodPut, Pattern: "/api/config", Name: "UpdateConfig",
-		Description: "Change the settings of the server that the body has (autopush).",
-		Tags:        []string{"config"},
-	},
 
 	// --- Workspace selection ---
 

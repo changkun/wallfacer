@@ -12,11 +12,16 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"latere.ai/x/pkg/cmdexec"
+	"latere.ai/x/pkg/gitutil"
 	"latere.ai/x/pkg/sanitize"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // agentStderrLogRunes bounds the stderr excerpt logged when an agent exits
@@ -42,7 +47,8 @@ type agentTurn struct {
 	store      *store.Store
 	threads    *agentsession.Manager
 	workspaces []string
-	usageKey   string // storage key of the group, which outlives a change of its folders
+	usageKey   string                                 // storage key of the group, which outlives a change of its folders
+	shipping   func(folder string) workspace.Shipping // how work of a folder lands, as it is chosen now
 }
 
 // runAgentTurn asks the agent and stores its reply. When the harness no longer
@@ -241,11 +247,24 @@ func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, raw []byte, t
 			continue
 		}
 		round = max(round, n)
-		if n > 0 && h.runner != nil {
-			h.runner.MaybeAutoPushWorkspace(ctx, before.Workspace)
+		if n > 0 && t.shipping(before.Workspace).Land == workspace.LandPush {
+			pushBranch(ctx, before.Workspace)
 		}
 	}
 	return round
+}
+
+// pushBranch pushes the branch that a folder has checked out, once: what others do
+// not get now goes along with the next work that lands. Where work goes through
+// pull requests nothing is pushed past them.
+func pushBranch(ctx context.Context, folder string) {
+	branch, err := cmdexec.Git(folder, "branch", "--show-current").WithContext(ctx).Output()
+	if err != nil || branch == "" || !gitutil.HasOriginRemote(folder) {
+		return
+	}
+	if err := gitremote.Push(ctx, folder, "HEAD:refs/heads/"+gitbranch.Upstream(ctx, folder, branch)); err != nil {
+		slog.Warn("the specs of a chat are not pushed", "folder", folder, "err", err)
+	}
 }
 
 // maybeAutoTitleThread names an untitled ("Chat N") agent session from its

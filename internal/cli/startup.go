@@ -45,6 +45,9 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *S
 	if err != nil {
 		return nil, err
 	}
+	if err := moveAutoPush(cfg.EnvFile, wsMgr); err != nil {
+		return nil, err
+	}
 	signIn, err := newAccount(settings, cfg.Addr, configDir)
 	if err != nil {
 		return nil, err
@@ -187,6 +190,22 @@ func migrateConfigDir(configDir, dataDir string) {
 	if err := os.RemoveAll(filepath.Join(configDir, "github")); err != nil {
 		logger.Main.Warn("the old tokens of GitHub could not be deleted", "error", err)
 	}
+}
+
+// moveAutoPush makes a choice of each workspace of the switch that had all of them
+// push. Work would not be pushed any more when it was lost, so the server does not
+// start without it.
+func moveAutoPush(envFile string, m *workspace.Manager) error {
+	retired, err := envconfig.ReadRetired(envFile)
+	if err != nil {
+		return err
+	}
+	if retired.AutoPush {
+		if err := m.PushByDefault(); err != nil {
+			return fmt.Errorf("have the workspaces push as WALLFACER_AUTO_PUSH says: %w", err)
+		}
+	}
+	return retired.Remove(envFile)
 }
 
 func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace.Manager, reg *metrics.Registry) (*runner.Runner, error) {

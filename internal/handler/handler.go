@@ -221,10 +221,3 @@ func (h *Handler) refreshCodexBootstrapAuthState() {
 		h.setSandboxTestPassed(harness.Codex, true)
 	}
 }
-
-// AutopushEnabled returns whether finished work is pushed. It is a setting and
-// not kept here: the runner reads it from the settings file at every commit.
-func (h *Handler) AutopushEnabled() bool {
-	cfg, err := envconfig.Parse(h.envFile)
-	return err == nil && cfg.AutoPushEnabled
-}

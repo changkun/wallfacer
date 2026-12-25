@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // TestInitServer_NoAddress holds that a start on an address that this machine
@@ -57,5 +60,52 @@ func TestInitServer_WithoutItsSettings(t *testing.T) {
 				t.Errorf("the start fails with %v, want %q", err, tt.want)
 			}
 		})
+	}
+}
+
+// TestInitServer_AutoPushBecomesAChoice holds that work which was pushed before is
+// pushed by the new version too, and that a choice made since then stays when a
+// start was cut short before it had removed the old switch.
+func TestInitServer_AutoPushBecomesAChoice(t *testing.T) {
+	dir := t.TempDir()
+	env, data := filepath.Join(dir, ".env"), filepath.Join(dir, "data")
+	m := workspace.NewManager(workspace.Config{ConfigDir: dir, DataDir: data, OpenStore: store.NewFileStore})
+	var folders []string
+	for _, name := range []string{"chosen", "open"} {
+		folder := filepath.Join(dir, name)
+		if err := os.Mkdir(folder, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		folders = append(folders, folder)
+	}
+	here := workspace.Shipping{Land: workspace.LandHere, Release: workspace.ReleaseNone}
+	chosen, err := m.Create("", folders[:1], nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Update(chosen.ID, func(w *workspace.Workspace) { w.Shipping = here }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Create("", folders[1:], nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(env, []byte("# mine\nWALLFACER_AUTO_PUSH=true\nWALLFACER_AUTO_PUSH_THRESHOLD=3\nMY_OWN=1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	sc := startServer(t, dir, ServerConfig{LogFormat: "text", Addr: "127.0.0.1:0", DataDir: data, EnvFile: env}, testFS(t), testFS(t))
+	t.Cleanup(sc.Shutdown)
+	groups, err := workspace.NewManager(workspace.Config{ConfigDir: dir, DataDir: data, OpenStore: store.NewFileStore}).ListWorkspaces(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]workspace.Land{folders[0]: workspace.LandHere, folders[1]: workspace.LandPush}
+	for _, w := range groups {
+		if got := w.ShippingFor(w.Folders[0]).Land; got != want[w.Folders[0]] {
+			t.Errorf("work of %s lands by %q, want %q", w.Folders[0], got, want[w.Folders[0]])
+		}
+	}
+	if left, err := os.ReadFile(env); err != nil || string(left) != "# mine\nMY_OWN=1\n" {
+		t.Errorf("the settings are now %q, %v", left, err)
 	}
 }

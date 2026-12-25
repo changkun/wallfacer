@@ -173,7 +173,7 @@ An `@` at the start of the filter takes you to the search too.
 
 ## Automation
 
-The button in the top bar opens six switches: **Implement**, **Test**, **Review**, **Submit**, **Catch up** and **Push**. Each of them lets Wallfacer do one part of the work by itself. [Automation](automation.md) explains them and their limits.
+The button in the top bar opens the switches **Implement**, **Test**, **Review**, **Submit** and **Catch up**, and with GitHub **Repair** and **Revise**. Each of them lets Wallfacer do one part of the work by itself. [Automation](automation.md) explains them and their limits.
 
 ## Archive and trash
 

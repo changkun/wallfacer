@@ -4,16 +4,15 @@ Wallfacer can take over the steps between the backlog and the pushed commit, one
 
 ## The switches
 
-The button with the bolt in the top bar of the [board](board.md) opens six switches; a dot on it says that at least one is on. The same switches are under Settings › Execution, together with their limits. They belong to the open workspace, apart from **Push**, which holds for all of them. All are off at first.
+The button with the bolt in the top bar of the [board](board.md) opens its switches; a dot on it says that at least one is on. The same switches are under Settings › Execution, together with their limits. They belong to the open workspace, and all are off at first.
 
 | Switch | What Wallfacer does by itself |
 |---|---|
 | **Implement** | Starts tasks from the backlog when there is room. |
 | **Test** | Lets an agent test each result. |
 | **Review** | Lets agents argue about each result. |
-| **Submit** | Commits and closes finished tasks. With **Test** or **Review** on, only those that passed. |
+| **Submit** | Accepts finished tasks, so that their work lands. With **Test** or **Review** on, only those that passed. |
 | **Catch up** | Rebases waiting tasks on the base branch. |
-| **Push** | Pushes the commits of finished tasks. |
 
 The automation works on the workspace that is open. Tasks of another one that run already go on, but no further step is taken for them until you open it again.
 
@@ -45,10 +44,6 @@ A waiting task is committed and closed when it passed its test, or its review if
 ### Catch up
 
 Every 30 seconds, waiting tasks that are behind the base branch are rebased on it, just as **Sync** does it. No agent runs for this, and it needs no free place. If the remote repository cannot be reached, the task says so and the rebase is tried again later. A repository without a remote named `origin` is left as it is; use **Sync** on the task there.
-
-### Push
-
-After a task was merged, each folder whose branch is far enough ahead of the remote one is pushed. How far is **Commits before a push** under Settings › Execution, one at first. The history of the task says how the push went.
 
 ## How a review works
 

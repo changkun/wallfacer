@@ -18,7 +18,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/constants"
-	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
@@ -106,44 +105,12 @@ func dropChanges(ctx context.Context, worktree, commit string) error {
 	return nil
 }
 
-// MaybeAutoPushWorkspace pushes one repository when the user has automatic
-// pushes on, for a commit that belongs to no task.
-func (r *Runner) MaybeAutoPushWorkspace(ctx context.Context, ws string) {
-	if ahead, due := r.pushDue(ws); due {
-		_ = push(ctx, ws, ahead) // logged; there is no task to tell
-	}
-}
-
-// pushDue reports whether repo has as many commits to push as the user's
-// threshold for automatic pushes, and how many there are.
-func (r *Runner) pushDue(repo string) (ahead int, due bool) {
-	if r.envFile == "" {
-		return 0, false
-	}
-	cfg, err := envconfig.Parse(r.envFile)
-	if err != nil || !cfg.AutoPushEnabled || !gitutil.IsGitRepo(repo) {
-		return 0, false
-	}
-	s := gitutil.WorkspaceStatus(repo)
-	return s.AheadCount, s.HasRemote && s.AheadCount >= max(cfg.AutoPushThreshold, 1)
-}
-
 // commits counts commits in a sentence.
 func commits(n int) string {
 	if n == 1 {
 		return "1 commit"
 	}
 	return fmt.Sprintf("%d commits", n)
-}
-
-func push(ctx context.Context, repo string, ahead int) error {
-	logger.Runner.Info("auto-push", "repo", repo, "ahead", ahead)
-	out, err := cmdexec.Git(repo, "push").WithContext(ctx).Combined()
-	if err != nil {
-		err = gitFailure("git push", repo, err, out)
-		logger.Runner.Error("auto-push", "error", err)
-	}
-	return err
 }
 
 // stagedChange is a worktree whose changes are staged and wait for a commit.

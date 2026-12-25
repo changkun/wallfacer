@@ -88,7 +88,6 @@ type Interface interface {
 
 	// Auto-push for a single workspace (task-free flavor). Used by callers
 	// that do not have a task ID in scope, e.g. the plan commit pipeline.
-	MaybeAutoPushWorkspace(ctx context.Context, ws string)
 
 	// Host Codex auth.
 	HostCodexAuthStatus(now time.Time) (bool, string)

@@ -26,10 +26,10 @@ describe('what the server says about itself and the open workspace', () => {
     let asked = 0;
     serve({ 'GET /api/config': () => answers[asked++].answer });
     const loads = [config.load(), config.load()];
-    answers[1].give({ autopush: true });
-    answers[0].give({ autopush: false });
+    answers[1].give({ version: 'new' });
+    answers[0].give({ version: 'old' });
     await Promise.all(loads);
-    expect(config.server?.autopush).toBe(true);
+    expect(config.server?.version).toBe('new');
   });
 
   it('is not taken for that of another workspace opened meanwhile', async () => {
