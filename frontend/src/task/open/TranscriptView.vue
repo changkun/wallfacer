@@ -212,7 +212,7 @@ summary.transcript__line:hover .transcript__what {
 .transcript__line > code {
   flex: 1 1 0;
   font: 11px / 1.8 var(--font-mono);
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 .transcript__line > .transcript__more {
   margin-left: auto;
