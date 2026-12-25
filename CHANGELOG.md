@@ -117,6 +117,9 @@ you update.
 
 - A task whose test could not be started can be tested again.
 
+- You can switch the organization at the first try after a longer break. It said
+  that the sign-in service did not answer.
+
 ### Servers
 
 - No address of a comment server is built in any more. Comments on specs still
