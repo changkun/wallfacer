@@ -102,22 +102,22 @@ watch(() => route.fullPath, closeDrawer);
           </template>
         </RouterLink>
       </div>
-
-      <div v-if="presence.length" class="rail-presence" role="group" aria-label="At work">
-        <div class="eyebrow rail-eyebrow" aria-hidden="true">At work</div>
-        <component
-          :is="p.to ? RouterLink : 'div'" v-for="p in presence" :key="p.id" :to="p.to" class="rail-presence-item" :class="{ 'rail-presence-item--self': p.kind === 'self' }"
-          :title="p.doing ? `${p.name}\n${p.doing}` : p.name" :aria-label="p.doing ? `${p.name}. ${p.doing}` : undefined"
-          @click="p.kind === 'chat' && chats.choose(p.id)"
-        >
-          <span class="pill-dot" aria-hidden="true" />
-          <span class="rail-presence-text">
-            <span class="rail-presence-name">{{ p.name }}</span>
-            <span v-if="p.doing" class="rail-presence-doing">{{ p.doing }}</span>
-          </span>
-        </component>
-      </div>
     </nav>
+
+    <div v-if="presence.length" class="rail-presence" role="group" aria-label="At work">
+      <div class="eyebrow rail-eyebrow" aria-hidden="true">At work</div>
+      <component
+        :is="p.to ? RouterLink : 'div'" v-for="p in presence" :key="p.id" :to="p.to" class="rail-presence-item" :class="{ 'rail-presence-item--self': p.kind === 'self' }"
+        :title="p.doing ? `${p.name}\n${p.doing}` : p.name" :aria-label="p.doing ? `${p.name}. ${p.doing}` : undefined"
+        @click="p.kind === 'chat' && chats.choose(p.id)"
+      >
+        <span class="pill-dot" aria-hidden="true" />
+        <span class="rail-presence-text">
+          <span class="rail-presence-name">{{ p.name }}</span>
+          <span v-if="p.doing" class="rail-presence-doing">{{ p.doing }}</span>
+        </span>
+      </component>
+    </div>
 
     <div v-if="signInOffered" class="rail-foot">
       <AccountControl placement="bottom-start" />

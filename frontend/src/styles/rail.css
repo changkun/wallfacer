@@ -215,13 +215,18 @@
 }
 
 /* who is at work */
+/* It stays in sight above the account, and scrolls when many work at once. */
 .rail-presence {
   display: flex;
+  flex: none;
   flex-direction: column;
   gap: 2px;
+  max-height: min(224px, 24vh);
+  overflow-y: auto;
 }
 .rail-presence-item {
   display: flex;
+  flex: none;
   align-items: baseline;
   gap: 8px;
   min-width: 0;
