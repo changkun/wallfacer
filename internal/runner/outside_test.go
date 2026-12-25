@@ -245,10 +245,13 @@ func (b *bench) launches() []launch {
 	slices.Sort(paths)
 	var out []launch
 	for _, p := range paths {
-		data, err := os.ReadFile(p)
-		if err != nil {
-			b.t.Fatal(err)
-		}
+		// Windows shows the new name before it lets go of the file.
+		var data []byte
+		runner.WaitUntil(b.t, "the record "+p+" can be read", func() bool {
+			var err error
+			data, err = os.ReadFile(p)
+			return err == nil
+		})
 		var l launch
 		if err := json.Unmarshal(data, &l, jsonopt.Read); err != nil {
 			b.t.Fatal(err)
