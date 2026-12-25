@@ -2,27 +2,41 @@
 // The messages to a task that its agent has not read, and when it will.
 import { computed, ref, watch } from 'vue';
 import type { Message, Task } from '../../api/types';
+import { taskLink } from '../../lib/links';
+import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useAction } from '../../ui/action';
 import MessageQueue, { type QueuedMessage } from '../../ui/MessageQueue.vue';
+import { isAsked, pause, senderName, unreadOf } from '../messages';
 import { outOfBudget } from '../notes';
-import { unreadOf, useReplyStore } from './reply';
+import { useReplyStore } from './reply';
 
 const props = defineProps<{ task: Task }>();
 /** A message is back in the field, to be changed. */
 const emit = defineEmits<{ edit: [] }>();
 const replies = useReplyStore();
 
-const messages = computed(() => unreadOf(props.task).map((m: Message): QueuedMessage => (
-  m.from.kind === 'person' ? { id: m.id, text: m.text } : { id: m.id, text: m.text, note: 'From Wallfacer', fixed: true })));
+const workspace = useOpenWorkspaceStore();
+
+function queued({ id, text, from, asks, answers }: Message): QueuedMessage {
+  if (from.kind === 'person') return { id, text };
+  if (from.kind === 'wallfacer') return { id, text, note: 'From Wallfacer', fixed: true };
+  return {
+    id, text, note: asks ? 'Question from' : answers ? 'Answer from' : 'From', link: { text: senderName(from), to: taskLink(from.task ?? '') }, fixed: true,
+  };
+}
+const messages = computed(() => unreadOf(props.task).map(queued));
 
 const why = computed(() => {
   const { task } = props;
   switch (task.status) {
     case 'backlog': return 'Read with the prompt when the task starts.';
     case 'in_progress': return task.is_test_run ? 'Read after the test.' : 'Read after this turn.';
-    case 'committing': return 'Read if the work comes back from landing.';
-    default: return outOfBudget(task) ? 'Read when the limit is raised.' : 'Read with your next message.';
+    case 'committing': return 'Read after the landing.';
   }
+  if (outOfBudget(task)) return 'Read when the limit is raised.';
+  const paused = pause(task, workspace.state?.workspace.turns_alone ?? 0);
+  if (paused) return `${paused}. Read with your next message.`;
+  return isAsked(task) ? 'Read as soon as there is room.' : 'Read with your next message.';
 });
 
 const taking = useAction(async (id: string, edit: boolean) => {

@@ -8,11 +8,12 @@ import AppIcon from '../../ui/AppIcon.vue';
 import LoadState from '../../ui/LoadState.vue';
 import { useResource } from '../../ui/resource';
 import { TASK_ACTIONS, actionsFor, useTaskActions } from '../actions';
+import { takesMessages } from '../messages';
 import { fileKey, parseDiff } from './diff';
 import DiffFileView from './DiffFileView.vue';
 import { isWorking, keepFresh } from './live';
 import OpenSection from './OpenSection.vue';
-import { takesMessages, useReplyStore, type LineComment } from './reply';
+import { useReplyStore, type LineComment } from './reply';
 import ReplyForm from './ReplyForm.vue';
 import TaskCommits from './TaskCommits.vue';
 import { inWorkspace } from '../../stores/openWorkspace';
@@ -39,6 +40,8 @@ const behindText = computed(() => (behind.value.length === 1
 
 // Comments are for an agent that will still work on the task.
 const open = computed(() => props.task.status !== 'backlog' && takesMessages(props.task));
+// What landed before is on the branch, and no part of the changes below.
+const landedBefore = computed(() => (props.task.merges?.length ?? 0) > (props.task.status === 'done' ? 1 : 0));
 const form = ref<HTMLElement | null>(null);
 const comments = computed(() => replies.of(props.task.id).comments.length);
 </script>
@@ -49,7 +52,7 @@ const comments = computed(() => replies.of(props.task.id).comments.length);
     <button type="button" class="btn quiet" :title="TASK_ACTIONS.sync.title" :disabled="actions.busy(task)" @click="actions.run(task, 'sync')"><AppIcon name="refresh" :size="12" /> Sync</button>
   </div>
   <TaskCommits :task="task" />
-  <OpenSection title="Changed files" :note="note">
+  <OpenSection :title="landedBefore ? 'Changed since it last landed' : 'Changed files'" :note="note">
     <template #tools>
       <button v-if="comments" type="button" class="btn quiet" @click="form?.scrollIntoView({ block: 'center' })">{{ plural(comments, 'comment') }} to send</button>
     </template>

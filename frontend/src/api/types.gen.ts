@@ -333,7 +333,7 @@ export interface EnvConfig {
 }
 
 /** EventType identifies the kind of event stored in a task's audit trail. */
-export type EventType = 'error' | 'feedback' | 'message' | 'output' | 'prompt_round' | 'prompt_round_revert' | 'span_end' | 'span_start' | 'state_change' | 'system';
+export type EventType = 'error' | 'feedback' | 'letter' | 'message' | 'output' | 'prompt_round' | 'prompt_round_revert' | 'span_end' | 'span_start' | 'state_change' | 'system';
 
 /**
  * ExecutionEnvironment captures the runtime environment used for a task execution.
@@ -607,6 +607,11 @@ export interface LandingStop {
   detail?: string;
 }
 
+/** A Letter is a message on the timeline of the task that has written it. */
+export interface Letter extends Message {
+  to: Sender;
+}
+
 /**
  * lineQuestion is why no work lands in a folder of the workspace at present: the
  * branch has commits on both sides, or the remote does not answer.
@@ -624,6 +629,22 @@ export interface LineQuestion {
 /** lineQuestions has one entry for each folder in which no work lands. */
 export interface LineQuestions {
   questions: LineQuestion[] | null;
+}
+
+/**
+ * A Merge is one time that work of a task has landed. It is never changed once it
+ * is stored.
+ */
+export interface Merge {
+  at: string;
+  /**
+   * Commits and Bases are, by folder, the last commit of the work and the one
+   * that it was put on.
+   */
+  commits?: Record<string, string>;
+  bases?: Record<string, string>;
+  /** Pulls are, by folder, the pull requests that it went through. */
+  pulls?: Record<string, PullRef>;
 }
 
 /** A Place is where a pull request is in the merge queue. */
@@ -661,6 +682,16 @@ export interface Message {
    * about each topic: what is said later takes the place of what still waits.
    */
   about?: MessageTopic;
+  /** Asks is set when the sender waits for an answer. */
+  asks?: boolean;
+  /** Answers is the message of this task that it answers. */
+  answers?: string;
+  /**
+   * Aside is set on what is no part of the work, such as a question of another
+   * task. A turn about it that changes no file leaves the last answer of the
+   * task, its test and its review as they were.
+   */
+  aside?: boolean;
   sent: string;
   /** Turn is the turn that it was given to the agent in, 0 while it waits. */
   turn?: number;
@@ -672,7 +703,7 @@ export interface Message {
 }
 
 /** MessageTopic is what a message of Wallfacer is about. */
-export type MessageTopic = 'check' | 'conflict' | 'test';
+export type MessageTopic = 'check' | 'conflict' | 'files' | 'test';
 
 /** A NamePatch gives a person or an organization another name. */
 export interface NamePatch {
@@ -819,6 +850,16 @@ export interface PullReviews {
 
 /** PullState is whether a pull request is open. */
 export type PullState = 'closed' | 'merged' | 'open';
+
+/** A Question is one that the agent of a task has asked another task. */
+export interface Question {
+  /** of the message */
+  id: string;
+  task: string;
+  /** Name is what the other task was called then. */
+  name?: string;
+  asked: string;
+}
 
 /** RefinementJob is a run that reworked the prompt of a task in the backlog. */
 export interface RefinementJob {
@@ -1078,10 +1119,13 @@ export interface Sender {
   kind: SenderKind;
   /** Person is the principal id of a person who is signed in. */
   person?: string;
+  /** Task is the task whose agent writes, and Name what it was called then. */
+  task?: string;
+  name?: string;
 }
 
 /** SenderKind tells people from programs. */
-export type SenderKind = 'person' | 'wallfacer';
+export type SenderKind = 'person' | 'task' | 'wallfacer';
 
 /** configResponse is what the console needs to know about the server. */
 export interface ServerSettings {
@@ -1812,6 +1856,15 @@ export interface Task {
    * the first sent first. The timeline has the messages that were given to it.
    */
   inbox?: Message[];
+  /** Asked holds what the agent has asked other tasks and has no answer to. */
+  asked?: Question[];
+  /** Alone counts the turns in a row that messages have started and no person. */
+  alone?: number;
+  /**
+   * Merges are the times that work of the task has landed, the first one first.
+   * A task that is done can go on, and then it lands again.
+   */
+  merges?: Merge[];
   /** Test verification fields. */
   is_test_run?: boolean;
   /** "pass", "fail", "unknown" (the test gave no answer), or "" (not yet tested) */
@@ -1856,7 +1909,7 @@ export interface Task {
    */
   spec_source_folder?: string;
   /**
-   * DependsOn lists UUIDs of tasks that must all reach TaskStatusDone
+   * DependsOn lists UUIDs of tasks whose work must all have landed
    * before this task is eligible for auto-promotion.
    * Nil/empty means no dependencies (backward-compatible default).
    */
@@ -2335,6 +2388,12 @@ export interface WorkspaceRecord {
   dormant: boolean;
   max_parallel?: number;
   max_test_parallel?: number;
+  max_turns_alone?: number;
+  /**
+   * TurnsAlone is the limit that counts: the default when the workspace has none
+   * of its own, and 0 for no limit.
+   */
+  turns_alone: number;
   /** when somebody went to it last, in RFC3339 */
   opened_at?: string;
   /**

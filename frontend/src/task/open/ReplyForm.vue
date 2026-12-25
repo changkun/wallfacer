@@ -10,7 +10,8 @@ import { useAction } from '../../ui/action';
 import AppIcon from '../../ui/AppIcon.vue';
 import MarkdownField from '../../ui/markdown/MarkdownField.vue';
 import { hint, matches } from '../../ui/shortcuts';
-import { takesMessages, useReplyStore, type LineComment } from './reply';
+import { takesMessages } from '../messages';
+import { useReplyStore, type LineComment } from './reply';
 import UnreadMessages from './UnreadMessages.vue';
 
 const props = defineProps<{ task: Task }>();
@@ -23,9 +24,13 @@ const text = computed({ get: () => reply.value.text, set: (v) => replies.write(p
 
 const open = computed(() => takesMessages(props.task));
 const problem = computed(() => {
-  if (!open.value) return 'No agent works on this task any more. What you wrote is kept.';
+  if (!open.value) return 'The task was cancelled, so no agent reads this. What you wrote is kept.';
   return text.value.trim() || written.value.length ? '' : 'Write something first.';
 });
+// Work that has landed is not changed by a message; what the agent does next lands after it.
+const placeholder = computed(() => (props.task.status === 'done'
+  ? 'Tell the agent what else to do. It goes on in the same conversation.'
+  : 'Tell the agent what to change, or answer its question.'));
 const field = ref<InstanceType<typeof MarkdownField> | null>(null);
 const sending = useAction(() => replies.send(props.task.id), { failed: 'The message was not sent.', inline: true });
 async function send() {
@@ -41,7 +46,7 @@ function onKeydown(e: KeyboardEvent) {
 <template>
   <div class="reply" @keydown="onKeydown">
     <UnreadMessages :task="task" @edit="field?.focus()" />
-    <MarkdownField ref="field" v-model="text" :rows="2" :sources="[fileSource]" label="Message to the agent" placeholder="Tell the agent what to change, or answer its question.">
+    <MarkdownField ref="field" v-model="text" :rows="2" :sources="[fileSource]" label="Message to the agent" :placeholder="placeholder">
       <button type="button" class="btn sm reply__send" :disabled="!!problem || sending.busy()" :title="problem || hint('submit')" @click="send">
         <AppIcon name="send" :size="12" /> {{ sending.busy() ? 'Sending…' : written.length ? `Send with ${plural(written.length, 'comment')}` : 'Send' }}
       </button>

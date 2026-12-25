@@ -1,13 +1,16 @@
 // What has happened to a task, in sentences. The server keeps a list of events;
 // this says what each one means to the person who reads the history.
-import type { Task, TaskEvent } from '../../api/types';
+import type { MessageTopic, Sender, Task, TaskEvent } from '../../api/types';
 import { instant } from '../../lib/format';
 import type { Tone } from '../../lib/labels';
+import { senderName } from '../messages';
 
 export interface Entry {
   id: number;
   at: string;
   text: string;
+  /** The other task that the sentence ends with. */
+  task?: { id: string; name: string };
   /** What was said, in full: an answer, a message, the reason of a failure. */
   body?: string;
   tone: Tone;
@@ -80,20 +83,38 @@ export function answersOf(events: TaskEvent[]): Answer[] {
 }
 
 /** What Wallfacer itself has told the agent. */
-const MESSAGE: Record<string, string> = {
+const TOLD: Record<MessageTopic, string> = {
   test: 'The agent was told what the test found',
   conflict: 'The agent was asked to resolve a conflict',
+  check: 'The agent was told that the check failed',
+  files: 'The agent was told which other tasks change the same files',
 };
+
+/** The other task of a message, from which or to which it went. */
+const taskOf = (side: Partial<Sender>): Entry['task'] => (side.task ? { id: side.task, name: senderName(side) } : undefined);
+
+/** What was said to the agent. */
+function received({ from, about, asks, answers }: Data): Pick<Entry, 'text' | 'task'> {
+  const sender = (from ?? {}) as Partial<Sender>;
+  const task = taskOf(sender);
+  if (task) return { task, text: asks ? 'Question from' : answers ? 'Answer from' : 'Message from' };
+  if (sender.kind !== 'wallfacer') return { text: 'Message to the agent' };
+  return { text: TOLD[text(about) as MessageTopic] ?? 'Message from Wallfacer' };
+}
+
+/** What the agent has written to another task. */
+const sent = ({ to, asks, answers }: Data): Pick<Entry, 'text' | 'task'> => (
+  { task: taskOf((to ?? {}) as Partial<Sender>), text: asks ? 'The agent asked' : answers ? 'The agent answered' : 'The agent wrote to' });
 
 /** The history, the latest entry first. */
 export function entriesOf(events: TaskEvent[]): Entry[] {
   const tests = new Set(answersOf(events).filter((a) => a.test).map((a) => a.id));
   const entries: Entry[] = [];
-  const add = (e: TaskEvent, sentence: string, tone: Tone = 'neutral', body = '') => {
+  const add = (e: TaskEvent, sentence: string, tone: Tone = 'neutral', body = '', task?: Entry['task']) => {
     const last = entries.at(-1);
     // A watcher may report the same thing again and again.
-    if (last && last.text === sentence && (last.body ?? '') === body) { last.at = e.created_at; return; }
-    entries.push({ id: e.id, at: e.created_at, text: sentence, tone, body: body || undefined });
+    if (last && last.text === sentence && (last.body ?? '') === body && last.task?.id === task?.id) { last.at = e.created_at; return; }
+    entries.push({ id: e.id, at: e.created_at, text: sentence, task, tone, body: body || undefined });
   };
   const given = new Set<string>();
   for (const e of events) {
@@ -108,11 +129,13 @@ export function entriesOf(events: TaskEvent[]): Entry[] {
         if (d.source !== 'agentgraph' && text(d.result)) add(e, tests.has(e.id) ? 'The test agent answered' : 'The agent answered', 'neutral', text(d.result));
         break;
       case 'feedback': add(e, 'Message to the agent', 'neutral', text(d.message)); break; // of an earlier version
-      case 'message': {
-        // One that the agent did not answer is given to it again.
+      case 'message':
+      case 'letter': {
+        // One that was not answered when an agent or the server stopped is given again.
         const again = given.has(text(d.id));
         given.add(text(d.id));
-        if (!again) add(e, MESSAGE[text(d.about)] ?? 'Message to the agent', 'neutral', text(d.text));
+        const said = e.event_type === 'letter' ? sent(d) : received(d);
+        if (!again) add(e, said.text, 'neutral', text(d.text), said.task);
         break;
       }
       case 'error': add(e, 'A problem', 'err', text(d.error) || text(d.message)); break;

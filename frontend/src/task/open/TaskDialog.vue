@@ -8,7 +8,7 @@ import { waitsForHost } from '../../landing/line';
 import { ago, dateTime, duration } from '../../lib/format';
 import { TASK_STATUS } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
-import { inWorkspace } from '../../stores/openWorkspace';
+import { inWorkspace, useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useTaskStore } from '../../stores/tasks';
 import AppDialog from '../../ui/AppDialog.vue';
 import AppIcon from '../../ui/AppIcon.vue';
@@ -38,6 +38,7 @@ const props = defineProps<{
 const emit = defineEmits<{ close: []; 'update:tab': [tab: string] }>();
 
 const tasks = useTaskStore();
+const workspace = useOpenWorkspaceStore();
 const now = useNow();
 
 const TABS = [
@@ -93,7 +94,10 @@ const timeline = computed(() => timelineOf(spans.data.value ?? [], usage.data.va
 }));
 
 const status = computed(() => TASK_STATUS[props.task.status]);
-const notes = computed(() => (props.task.deleted_at ? [] : notesOf(props.task, { now: now.value, dependencies: dependencies(props.task, tasks.find), takenBack: takenBackBy(props.task.id, tasks.tasks) })));
+const notes = computed(() => (props.task.deleted_at ? [] : notesOf(props.task, {
+  now: now.value, dependencies: dependencies(props.task, tasks.find), takenBack: takenBackBy(props.task.id, tasks.tasks),
+  turnsAlone: workspace.state?.workspace.turns_alone,
+})));
 const age = computed(() => {
   const { task } = props;
   if (task.deleted_at) return `In the trash since ${dateTime(task.deleted_at, now.value)}${task.purge_at ? `, and gone for good after ${dateTime(task.purge_at, now.value)}` : ''}`;

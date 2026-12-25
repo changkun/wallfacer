@@ -292,6 +292,12 @@ describe('the settings of a workspace', () => {
     expect(server.sent('PUT /api/workspaces/two')).toEqual([{ max_parallel: 0 }, { max_parallel: null }]);
   });
 
+  it('saves how long tasks talk without a person', async () => {
+    const { server } = await dialog({ 'PUT /api/workspaces/two': two });
+    await fill([...document.querySelectorAll('.app-dialog .rows label')].find((l) => l.textContent?.includes('Turns without you'))!.querySelector('input')!, '8');
+    expect(server.sent('PUT /api/workspaces/two')).toEqual([{ max_turns_alone: 8 }]);
+  });
+
   it('keeps what was typed and says so when it is no number', async () => {
     const { server, tasks } = await dialog({});
     await fill(tasks, 'two');

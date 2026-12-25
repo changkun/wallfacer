@@ -52,6 +52,12 @@ const takenBack = computed(() => {
   return by ? related([by.id]) : [];
 });
 
+// One landing is what the state of the task says already.
+const landings = computed(() => {
+  const all = props.task.merges ?? [];
+  return all.length > (props.task.status === 'done' ? 1 : 0) ? all : [];
+});
+
 const harness = computed(() => props.task.sandbox || props.task.environment?.sandbox || config.server?.default_sandbox || 'claude');
 const model = computed(() => props.task.model_override || props.task.environment?.model_name || '');
 const ownFleet = computed(() => (props.task.flow_id && props.task.flow_id !== 'implement' ? props.task.flow_id : ''));
@@ -87,7 +93,7 @@ const tags = computed(() => orderTags(props.task.tags ?? []));
     </section>
 
     <div class="side__rest">
-      <RelatedTasks title="Waits for" :tasks="related(task.depends_on ?? [])" />
+      <RelatedTasks title="Waits for" :tasks="related(task.depends_on ?? [])" :asked="task.asked" />
       <RelatedTasks title="Taken back by" :tasks="takenBack" />
       <RelatedTasks title="Takes back" :tasks="related(takesBack)" />
       <TaskShipping :task="task" />
@@ -118,6 +124,7 @@ const tags = computed(() => orderTags(props.task.tags ?? []));
           <template v-if="tokenLimit"><dt>Token limit</dt><dd>{{ tokens(tokenLimit.most) }} in, {{ percent(tokenLimit.share) }} used</dd></template>
           <dt>Time limit</dt><dd>{{ minutes(task.timeout || 60) }} for a run</dd>
           <template v-if="task.scheduled_at && task.status === 'backlog'"><dt>Not before</dt><dd>{{ dateTime(task.scheduled_at, now) }}</dd></template>
+          <template v-if="landings.length"><dt>Landed</dt><dd><span v-for="m in landings" :key="m.at" class="side__line" :title="Object.entries(m.commits ?? {}).map(([folder, commit]) => `${basename(folder)}: ${commit.slice(0, 7)}`).join(', ')">{{ dateTime(m.at, now) }}</span></dd></template>
           <template v-if="task.branch_name"><dt>Branch</dt><dd class="side__copy"><span :title="task.branch_name">{{ task.branch_name }}</span><CopyButton :text="task.branch_name" label="Copy the name of the branch" /></dd></template>
           <template v-if="repositories.length"><dt>{{ repositories.length === 1 ? 'Folder' : 'Folders' }}</dt><dd><span v-for="r in repositories" :key="r.path" class="side__line" :title="r.path">{{ r.name }}</span></dd></template>
           <template v-if="task.spec_source_path"><dt>Spec</dt><dd><RouterLink class="link" :to="specLink(task.spec_source_path, specFolder)" :title="task.spec_source_path">{{ task.spec_source_path.split('/').at(-1)?.replace(/\.md$/, '') }}</RouterLink></dd></template>

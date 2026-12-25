@@ -52,6 +52,26 @@ describe('the notes on a card', () => {
     expect(notes({ status: 'cancelled', inbox })).toEqual(['pub: Cancelled']);
   });
 
+  it('count what other tasks have written, too', () => {
+    const inbox = [toTask('m1', 'a', { from: { kind: 'task', task: 't2' } }), toTask('m2', 'b')];
+    expect(notes({ status: 'in_progress', inbox })).toEqual(['neutral: 2 unread messages']);
+  });
+
+  it('say that the agent waits for an answer', () => {
+    const asked = [{ id: 'm1', task: 't2', name: 'Rename the store', asked: '' }, { id: 'm2', task: '12345678-9', asked: '' }];
+    expect(notes({ status: 'waiting', asked: asked.slice(0, 1) })).toEqual(['neutral: Waits for an answer from “Rename the store”']);
+    expect(notes({ status: 'waiting', asked: asked.slice(1) })).toEqual(['neutral: Waits for an answer from “Task 12345678”']);
+    expect(notes({ status: 'waiting', asked })).toEqual(['neutral: Waits for 2 answers']);
+    expect(notes({ status: 'in_progress', asked })).toEqual([]);
+  });
+
+  it('say that tasks have talked long enough without a person', () => {
+    const inbox = [toTask('m1', 'and you?', { from: { kind: 'task', task: 't2' }, asks: true })];
+    expect(notes({ status: 'waiting', inbox, alone: 3 }, { turnsAlone: 3 })).toEqual(['warn: Paused after 3 turns without you', 'neutral: 1 unread message']);
+    for (const turnsAlone of [0, 4]) expect(notes({ status: 'waiting', inbox, alone: 3 }, { turnsAlone })).toEqual(['neutral: 1 unread message']);
+    expect(notes({ status: 'waiting', inbox: [], alone: 3 }, { turnsAlone: 3 })).toEqual([]);
+  });
+
   it('say why accepted work did not land', () => {
     const [note] = notesOf(aTask({ status: 'waiting', landing: { accepted_at: '', stop: { problem: 'in_the_way', text: 'main of app cannot move, because of greet.go.' } } }), { now, dependencies: [] });
     expect(note).toEqual({ text: 'Your changes are in the way', tone: 'err', title: 'main of app cannot move, because of greet.go.' });

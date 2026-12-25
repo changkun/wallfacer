@@ -5,7 +5,7 @@ export type {
   ChatSession, ChatSessionList, ChatUndoResult, Computer, CoordinationOptIn, CoordinationState, CoordinationStatus, DefinitionProblem,
   DeviceSignInProgress as DevicePollResponse, DeviceSignIn as DeviceStartResponse, DocEntry, EnvConfig, ExecutionEnvironment, FailureCategory,
   FileEntry, FileSaved, FlowDefinition as Flow, FlowStep, FoldersChanged, GitHubApp, GitHubConnection, Graph, GraphEdge, GraphNode, HarnessID,
-  Invitation, Message, OrganizationChoice, OrganizationMember, OrganizationPlace, OrganizationSwitch, Profile, RetryRecord, ReviewOutcome, Role,
+  Invitation, Message, MessageTopic, OrganizationChoice, OrganizationMember, OrganizationPlace, OrganizationSwitch, Profile, Question, RetryRecord, ReviewOutcome, Role, Sender,
   SandboxActivity, SandboxTestResponse, ServerSettings as ServerConfig, SignInAddress, SignInFailure, SignInIdentity, SignInPage, SignInService,
   SpanResult, SpecComment, SpecCommentList, SpecCommentThread,
   SpecDispatchResult, SpecGroup, SpecHeader, SpecIndex, SpecNode, SpecProgress, SpecRefusal, SpecStaleCandidate, SpecStaleCandidates,

@@ -5,7 +5,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { api } from '../../api/client';
-import type { Message, Task } from '../../api/types';
+import type { Task } from '../../api/types';
 import { getStored, removeStored, setStored } from '../../lib/storage';
 import type { DiffFile, DiffLine } from './diff';
 import { inWorkspace } from '../../stores/openWorkspace';
@@ -68,12 +68,6 @@ export function messageOf({ text, comments }: Pick<Reply, 'text' | 'comments'>):
   }
   return parts.join('\n\n');
 }
-
-/** The messages that the agent has not been given. */
-export const unreadOf = (task: Pick<Task, 'inbox'>): Message[] => (task.inbox ?? []).filter((m) => !m.turn);
-
-/** Whether an agent may still work on the task, and so read a message. */
-export const takesMessages = (task: Pick<Task, 'status'>) => task.status !== 'done' && task.status !== 'cancelled';
 
 export const useReplyStore = defineStore('replies', () => {
   const replies = ref(stored());

@@ -259,12 +259,78 @@ describe('messages to the agent', () => {
     expect(() => control('Edit the message')).toThrow();
   });
 
-  it('are taken by no task that is over, or not begun', async () => {
-    await open({ status: 'done' }, {}, 'overview');
+  it('are taken by no task that was cancelled, or has not begun', async () => {
+    await open({ status: 'cancelled' }, {}, 'overview');
     expect(box()).toBeNull();
     useTaskStore().put(aTask({ status: 'backlog' }));
     await settle();
     expect(box()).toBeNull();
+  });
+
+  it('let a task that is done go on', async () => {
+    const { server } = await open({ status: 'done' }, { 'POST /tasks/t1/feedback': { status: 'resumed' } }, 'overview');
+    await fill(box(), 'And the docs');
+    await press('Send');
+    expect(server.sent('POST /tasks/t1/feedback')).toEqual([{ message: 'And the docs' }]);
+  });
+});
+
+describe('messages of other tasks', () => {
+  const unread = () => document.querySelector('[aria-label="Messages that wait"]')?.textContent?.replace(/\s+/g, ' ') ?? '';
+  const link = (name: string) => [...document.querySelectorAll('a')].find((a) => a.textContent === name)?.getAttribute('href');
+  const question = toTask('m1', 'Is it Find now?', { from: { kind: 'task', task: 't2', name: 'Use the store' }, asks: true, aside: true });
+
+  it('are shown with a link to the task, until there is room', async () => {
+    await open({ inbox: [question] }, {}, 'overview');
+    expect(unread()).toContain('Read as soon as there is room.');
+    expect(unread()).toContain('Question from Use the store');
+    expect(link('Use the store')).toBe('/board?task=t2');
+    expect(() => control('Cancel the message')).toThrow();
+  });
+
+  it('wait for the person after some turns', async () => {
+    await open({ inbox: [question], alone: 5 }, {}, 'overview');
+    expect(unread()).toContain('Paused after 5 turns without you. Read with your next message.');
+    expect(says()).toContain('Paused after 5 turns without you1 unread message');
+  });
+
+  it('say whom the task waits for', async () => {
+    await open({ asked: [{ id: 'm2', task: 't3', name: 'Rename the store', asked: '' }] }, {}, 'overview');
+    expect(says()).toContain('Waits for an answer from “Rename the store”');
+    expect(document.querySelector('.side__rest ul')?.textContent?.replace(/\s+/g, ' ')).toContain('Rename the storeNo answer yet');
+  });
+
+  it('are in the history, with what the agent wrote itself', async () => {
+    const at = { kind: 'task', task: 't3', name: 'Rename the store' };
+    await open({}, { 'GET /tasks/t1/events': [
+      event('letter', { id: 'm2', to: at, asks: true, text: 'Is it Find now?' }), event('letter', { id: 'm2', to: at, asks: true, text: 'Is it Find now?' }),
+      event('message', { id: 'm3', from: at, answers: 'm2', text: 'It is.' }), event('letter', { id: 'm4', to: { kind: 'task', task: 't4567890a' }, text: 'Thanks' }),
+      event('message', { id: 'm5', from: { kind: 'wallfacer' }, text: 'It was cancelled.' }),
+    ] }, 'events');
+    const said = [...document.querySelectorAll('.history li:not(.history__day) > div')].map((d) => d.textContent!.replace(/\s+/g, ' ').trim());
+    expect(said).toEqual([
+      'Message from WallfacerIt was cancelled.', 'The agent wrote to Task t4567890Thanks', 'Answer from Rename the storeIt is.', 'The agent asked Rename the storeIs it Find now?',
+    ]);
+    expect(link('Rename the store')).toBe('/board?task=t3');
+  });
+});
+
+describe('a task that goes on after its work has landed', () => {
+  const merges = [{ at: '2026-12-24T10:00:00Z', commits: { '/srv/app': 'abcdef1234' } }, { at: '2026-12-25T10:00:00Z', commits: { '/srv/app': '1234567890' } }];
+
+  it('lists each time, and tells old changes from new ones', async () => {
+    await open({ status: 'waiting', merges: merges.slice(0, 1) }, { 'GET /tasks/t1/diff': { diff: PATCH, behind_counts: {} } }, 'changes');
+    expect(says()).toContain('Changed since it last landed');
+    expect(fact('Landed')).toMatch(/^Dec 24/);
+    useTaskStore().put(aTask({ status: 'done', merges }));
+    await settle();
+    expect(document.querySelectorAll('dd [title^="app: "]')).toHaveLength(2);
+  });
+
+  it('says nothing more of a task that has landed once', async () => {
+    await open({ status: 'done', merges: merges.slice(0, 1) }, { 'GET /tasks/t1/diff': { diff: PATCH, behind_counts: {} } }, 'changes');
+    expect(says()).toContain('Changed files');
+    expect(fact('Landed')).toBeUndefined();
   });
 });
 
@@ -289,7 +355,7 @@ describe('the changes', () => {
   });
 
   it('take none when nobody would read them', async () => {
-    await open({ status: 'done' }, { 'GET /tasks/t1/diff': { diff: PATCH, behind_counts: {} } }, 'changes');
+    await open({ status: 'cancelled' }, { 'GET /tasks/t1/diff': { diff: PATCH, behind_counts: {} } }, 'changes');
     expect(says()).toContain('greeting.go');
     expect(document.querySelector('.diff-line__add')).toBeNull();
   });

@@ -8,11 +8,12 @@ import { FAILURE, labelOf } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
 import CopyButton from '../../ui/CopyButton.vue';
 import MarkdownText from '../../ui/MarkdownText.vue';
+import { takesMessages, unreadOf } from '../messages';
 import { outOfBudget } from '../notes';
 import { answersOf, entriesOf } from './events';
 import { isWorking } from './live';
 import OpenSection from './OpenSection.vue';
-import { takesMessages, unreadOf, useReplyStore, type LineComment } from './reply';
+import { useReplyStore, type LineComment } from './reply';
 import ReplyForm from './ReplyForm.vue';
 
 const props = defineProps<{ task: TaskRecord; events: TaskEvent[] }>();

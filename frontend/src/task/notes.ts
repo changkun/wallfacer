@@ -7,6 +7,7 @@ import { openPulls, waitsForHost } from '../landing/line';
 import { FAILURE, LANDING_PROBLEM, labelOf, type Tone } from '../lib/labels';
 import type { TaskPull } from '../shipping/state';
 import type { Dependency } from './dependencies';
+import { pause, senderName, unreadOf } from './messages';
 
 /** All that an agent was given to read, from its cache or not. The limit of a task counts all of it. */
 export function inputTokens(usage: TaskUsage): number {
@@ -26,6 +27,8 @@ export interface Around {
   takenBack?: Pick<Task, 'status'>;
   /** Its pull request, and what holds that up, as far as GitHub has said so. */
   pull?: TaskPull;
+  /** After how many turns without a person a task of the workspace waits for one; 0 is never. */
+  turnsAlone?: number;
 }
 
 function waitsFor(dependencies: Dependency[]): Note | null {
@@ -77,13 +80,26 @@ export function outOfBudget(task: Pick<Task, 'failure_category' | 'stop_reason'>
   return task.failure_category === 'budget_exceeded' || !!task.stop_reason?.toLowerCase().includes('budget');
 }
 
-function unread({ inbox, status }: Task): Note | null {
-  const messages = (inbox ?? []).filter((m) => !m.turn && m.from.kind === 'person').length;
-  if (!messages || status === 'done' || status === 'cancelled') return null;
-  return { text: plural(messages, 'unread message'), tone: 'neutral', title: 'The agent reads what you wrote with its next turn' };
+/** The messages of people and of other tasks; Wallfacer's own are about what the card says already. */
+function unread(task: Task): Note | null {
+  const messages = unreadOf(task).filter((m) => m.from.kind !== 'wallfacer').length;
+  if (!messages || task.status === 'done' || task.status === 'cancelled') return null;
+  return { text: plural(messages, 'unread message'), tone: 'neutral', title: 'The agent reads them with its next turn' };
 }
 
-export function notesOf(task: Task, { now, dependencies, takenBack, pull }: Around): Note[] {
+function awaits({ asked }: Task): Note | null {
+  if (!asked?.length) return null;
+  const names = asked.map((q) => `“${senderName(q)}”`);
+  if (names.length > 1) return { text: `Waits for ${names.length} answers`, tone: 'neutral', title: `Asked: ${names.join(', ')}` };
+  return { text: `Waits for an answer from ${names[0]}`, tone: 'neutral' };
+}
+
+function paused(task: Task, turnsAlone: number): Note | null {
+  const text = pause(task, turnsAlone);
+  return text ? { text, tone: 'warn', title: 'Other tasks have written to it. It goes on when you write, too' } : null;
+}
+
+export function notesOf(task: Task, { now, dependencies, takenBack, pull, turnsAlone = 0 }: Around): Note[] {
   const notes: (Note | null)[] = [];
   switch (task.status) {
     case 'backlog':
@@ -100,6 +116,7 @@ export function notesOf(task: Task, { now, dependencies, takenBack, pull }: Arou
       if (task.landing?.stop) notes.push({ text: LANDING_PROBLEM[task.landing.stop.problem] ?? LANDING_PROBLEM.other, tone: 'err', title: task.landing.stop.text });
       if (outOfBudget(task)) notes.push({ text: FAILURE.budget_exceeded, tone: 'warn' });
       if (waitsForHost(task) && !pull) notes.push({ text: `Waits for ${openPulls(task).join(' and ') || 'its pull request'} to be merged`, tone: 'neutral', title: 'The task is done when GitHub has merged it' });
+      notes.push(awaits(task), paused(task, turnsAlone));
       break;
     case 'done':
       if (takenBack) notes.push(takenBack.status === 'done' ? { text: 'Taken back', tone: 'pub' } : { text: 'Being taken back', tone: 'run' });

@@ -1,9 +1,13 @@
 <script lang="ts">
+import type { RouteLocationRaw } from 'vue-router';
+
 export interface QueuedMessage {
   id: string;
   text: string;
   /** A few words on what it is about or whom it is from. */
   note?: string;
+  /** The page of whoever sent it, named after the note. */
+  link?: { text: string; to: RouteLocationRaw };
   /** Why it was not taken. */
   refused?: string;
   /** Written by the server, so a person does not change it. */
@@ -14,6 +18,7 @@ export interface QueuedMessage {
 <script setup lang="ts">
 // The messages to an agent that it has not read yet, above the field for the
 // next one. The pencil gives one back to the field; Cancel removes it.
+import { RouterLink } from 'vue-router';
 import AppIcon from './AppIcon.vue';
 import MarkdownText from './MarkdownText.vue';
 
@@ -30,7 +35,7 @@ const emit = defineEmits<{ edit: [id: string]; cancel: [id: string] }>();
     <ul>
       <li v-for="item in messages" :key="item.id">
         <div class="queue__text">
-          <span v-if="item.note" class="queue__note">{{ item.note }}</span>
+          <span v-if="item.note" class="queue__note">{{ item.link ? `${item.note} ` : item.note }}<RouterLink v-if="item.link" class="link" :to="item.link.to">{{ item.link.text }}</RouterLink></span>
           <MarkdownText typed :text="item.text" />
           <span v-if="item.refused" class="queue__refused" role="alert">{{ item.refused }}</span>
         </div>

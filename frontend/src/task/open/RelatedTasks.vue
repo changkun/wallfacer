@@ -1,12 +1,19 @@
 <script setup lang="ts">
 // Other tasks that this one has to do with, and how far they are.
 import { RouterLink } from 'vue-router';
+import type { Question } from '../../api/types';
 import type { Tone } from '../../lib/labels';
 import { taskLink } from '../../lib/links';
 import { useTaskStore } from '../../stores/tasks';
 import type { Dependency } from '../dependencies';
+import { senderName } from '../messages';
 
-defineProps<{ title: string; tasks: Dependency[] }>();
+defineProps<{
+  title: string;
+  tasks: Dependency[];
+  /** What the task has asked others and has no answer to. */
+  asked?: Question[];
+}>();
 const known = useTaskStore();
 
 const STATE: Record<Dependency['state'], [string, Tone]> = {
@@ -15,13 +22,17 @@ const STATE: Record<Dependency['state'], [string, Tone]> = {
 </script>
 
 <template>
-  <section v-if="tasks.length">
+  <section v-if="tasks.length || asked?.length">
     <h3>{{ title }}</h3>
     <ul>
       <li v-for="d in tasks" :key="d.id">
         <RouterLink v-if="d.state !== 'never' || known.find(d.id)" class="link" :to="taskLink(d.id)">{{ d.name }}</RouterLink>
         <span v-else>{{ d.name }}</span>
         <span class="state" :data-tone="STATE[d.state][1]">{{ STATE[d.state][0] }}</span>
+      </li>
+      <li v-for="q in asked" :key="q.id">
+        <RouterLink class="link" :to="taskLink(q.task)">{{ senderName(q) }}</RouterLink>
+        <span class="state">No answer yet</span>
       </li>
     </ul>
   </section>

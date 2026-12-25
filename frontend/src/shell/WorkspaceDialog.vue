@@ -13,6 +13,7 @@ import WorkspaceShipping from './WorkspaceShipping.vue';
 const LIMITS = [
   { id: 'max_parallel', label: 'Tasks at the same time', help: 'Empty: as in the settings. 0: no limit.' },
   { id: 'max_test_parallel', label: 'Tests at the same time', help: 'Empty: as in the settings. 0: no limit.' },
+  { id: 'max_turns_alone', label: 'Turns without you', help: 'How often in a row a task goes on because another one has written to it. Empty: 5. 0: no limit.' },
 ] as const;
 type Limit = typeof LIMITS[number]['id'];
 
@@ -25,8 +26,8 @@ const close = () => { ui.editWorkspaceId = null; };
 
 // What the person types stays as it is until it is saved or the dialog closes.
 const name = ref('');
-const limits = reactive<Record<Limit, string>>({ max_parallel: '', max_test_parallel: '' });
-const wrong = reactive<Record<Limit, boolean>>({ max_parallel: false, max_test_parallel: false });
+const limits = reactive<Record<Limit, string>>({ max_parallel: '', max_test_parallel: '', max_turns_alone: '' });
+const wrong = reactive<Record<Limit, boolean>>({ max_parallel: false, max_test_parallel: false, max_turns_alone: false });
 watch(() => workspace.value?.id, () => {
   name.value = workspace.value?.name ?? '';
   for (const { id } of LIMITS) {

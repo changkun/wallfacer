@@ -17,6 +17,7 @@ import { taskLink } from '../lib/links';
 import { plainText } from '../lib/plainText';
 import { useNow } from '../lib/useNow';
 import { useConfigStore } from '../stores/config';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { STEPS, TASK_ACTIONS, mainActionFor, useTaskActions, type TaskAction } from '../task/actions';
@@ -45,6 +46,7 @@ const props = defineProps<{
 }>();
 
 const tasks = useTaskStore();
+const workspace = useOpenWorkspaceStore();
 const board = useBoardStore();
 const config = useConfigStore();
 const ui = useUiStore();
@@ -61,7 +63,10 @@ watch(() => (props.task.status === 'backlog' ? props.task.depends_on ?? [] : [])
 const notes = computed(() => [
   ...(props.task.status === 'committing' ? [standing(props.task)] : []),
   // In the line, its place there is what holds it up.
-  ...notesOf(props.task, { now: now.value, dependencies: dependencies(props.task, tasks.find), takenBack: takenBackBy(props.task.id, tasks.tasks), pull: props.task.status === 'committing' ? undefined : props.pull }),
+  ...notesOf(props.task, {
+    now: now.value, dependencies: dependencies(props.task, tasks.find), takenBack: takenBackBy(props.task.id, tasks.tasks),
+    pull: props.task.status === 'committing' ? undefined : props.pull, turnsAlone: workspace.state?.workspace.turns_alone,
+  }),
 ]);
 // A pull request may be behind, unless its repository wants it otherwise, and then it says so itself.
 const late = computed(() => (waitsForHost(props.task) ? 0 : props.behind ?? 0));

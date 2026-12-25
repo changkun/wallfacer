@@ -89,6 +89,7 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
       folders?: string[];
       max_parallel?: number | null;
       max_test_parallel?: number | null;
+      max_turns_alone?: number | null;
       shipping?: Shipping;
       shipping_of?: Record<string, Shipping>;
     },

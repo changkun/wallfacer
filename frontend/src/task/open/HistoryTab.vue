@@ -2,10 +2,12 @@
 // Everything that has happened to the task, the latest first, and what earlier
 // attempts and prompts were.
 import { computed, ref } from 'vue';
+import { RouterLink } from 'vue-router';
 import type { Task, TaskEvent } from '../../api/types';
 import { inputTokens } from '../notes';
 import { cost, count, date, dateTime, plural, time, tokens } from '../../lib/format';
 import { ACTIVITY, FAILURE, TASK_STATUS, labelOf } from '../../lib/labels';
+import { taskLink } from '../../lib/links';
 import { useNow } from '../../lib/useNow';
 import MarkdownText from '../../ui/MarkdownText.vue';
 import { entriesOf, type Entry } from './events';
@@ -43,7 +45,7 @@ const usage = computed(() => Object.entries(props.task.usage_breakdown ?? {}).ma
       <li v-for="e in d.entries" :key="e.id" :data-tone="e.tone">
         <time :datetime="e.at">{{ time(e.at, true) }}</time>
         <div>
-          <span>{{ e.text }}</span>
+          <span>{{ e.task ? `${e.text} ` : e.text }}<RouterLink v-if="e.task" class="link" :to="taskLink(e.task.id)">{{ e.task.name }}</RouterLink></span>
           <details v-if="e.body && e.body.length > 280"><summary>{{ e.body.slice(0, 160).trim() }}…</summary><MarkdownText :text="e.body" /></details>
           <MarkdownText v-else-if="e.body" :text="e.body" />
         </div>

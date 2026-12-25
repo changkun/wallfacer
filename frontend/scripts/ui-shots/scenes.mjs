@@ -90,6 +90,25 @@ const didNotLand = changed({
 });
 const lands = (page) => page.getByText('Nothing lands on').first().waitFor({ state: 'attached' });
 
+// Two tasks write to each other: one waits for an answer, the other has been asked
+// too often without a person.
+const from = (task, name) => ({ kind: 'task', task, name });
+const [exporter, runs] = [from(TASK.csv, 'Export the week as CSV'), from(TASK.running, 'Show what is running on the page')];
+const asks = { id: 'm1', from: exporter, asks: true, aside: true, sent: now(), text: 'Do you still rename `store.Hours`? The export is about to call it.' };
+const talking = changed({
+  [TASK.csv]: () => ({ asked: [{ id: 'm1', task: TASK.running, name: runs.name, asked: now() }], inbox: [{ ...asks, id: 'm2', from: runs, text: 'Is the entry that is running part of the export?' }], merges: [{ at: now(), commits: { '/tally': 'a1b2c3d4e5' } }] }),
+  [TASK.running]: () => ({ status: 'waiting', alone: 5, inbox: [asks] }),
+});
+const letters = async (page) => {
+  await talking(page);
+  await page.route(`**/tasks/${TASK.csv}/events`, async (route) => {
+    const answer = await route.fetch();
+    const said = [['letter', { ...asks, to: runs }], ['message', { ...asks, id: 'm3', from: runs, asks: false, answers: 'm1', text: 'Yes, it is `store.Entries` now.' }]];
+    await route.fulfill({ response: answer, json: [...await answer.json(), ...said.map(([event_type, data], i) => ({ id: 9000 + i, task_id: TASK.csv, event_type, data, created_at: now() }))] });
+  });
+};
+const hasAsked = (page) => page.getByText('Waits for an answer from').first().waitFor({ state: 'attached' });
+
 const task = (id, tab) => `/board?task=${id}${tab ? `&tab=${tab}` : ''}`;
 /** Writes to the agent about a line that it has changed. */
 async function comment(page) {
@@ -159,6 +178,7 @@ export const SCENES = {
   board: { at: '/board' },
   'board-files': { at: '/board', open: press('Files') },
   'board-line': { at: '/board', before: standsStill, open: steps(lands, press('main')), wide: true },
+  'board-letters': { at: '/board', before: talking, open: hasAsked },
   'file-open': { at: '/board', open: openFile },
   'file-changed': { at: '/board', open: steps(openFile, changeBoth) },
   'task-prompts': { at: '/board', open: steps(press('Files'), press(/^Task prompts/)) },
@@ -176,6 +196,9 @@ export const SCENES = {
   'task-waiting': { at: task(TASK.csv) },
   'task-in-line': { at: task(TASK.csv), before: standsStill, open: lands },
   'task-not-landed': { at: task(TASK.csv), before: didNotLand, open: (page) => page.getByText('Your changes are in the way').first().waitFor() },
+  'task-asks': { at: task(TASK.csv), before: letters, open: hasAsked },
+  'task-letters': { at: task(TASK.csv, 'events'), before: letters, open: (page) => page.locator('.history').getByText('Answer from').waitFor() },
+  'task-paused': { at: task(TASK.running, 'overview'), before: talking, open: (page) => page.getByText('Paused after 5 turns').first().waitFor() },
   'task-running': { at: task(TASK.signOut, 'activity') },
   'task-message': { at: task(TASK.signOut, 'overview'), open: (page) => page.getByRole('textbox', { name: 'Message to the agent' }).scrollIntoViewIfNeeded() },
   'task-review': { at: task(TASK.csv, 'verification'), open: (page) => page.locator('.debate').last().scrollIntoViewIfNeeded() },
