@@ -112,7 +112,8 @@ a.ship-row__mark:hover {
 .ship-row__action {
   display: flex;
   justify-self: end;
-  min-width: 72px;
+  /* That of the longest action, so that the columns of all rows are in line. */
+  min-width: 128px;
   justify-content: flex-end;
 }
 .ship-row__below {

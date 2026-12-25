@@ -213,7 +213,7 @@ describe('the branches', () => {
 
   it('has a dot while the branch that work lands on fails or is checked', async () => {
     const folder = { path: '/srv/api', name: 'api', is_git_repo: true, branch: 'main', has_remote: false, ahead_count: 0, behind_count: 0 };
-    const failure = { commit: 'c1', subject: 'x', since: new Date().toISOString(), tasks: [], others: false };
+    const failure = { commit: 'c1', subject: 'x', since: new Date().toISOString(), tasks: [], others: false, repair: null };
     const repository = aRepository({ folder: '/srv/api' });
     let state: Partial<Repository> = { failure };
     openWorkspace('one', ['/srv/api']);

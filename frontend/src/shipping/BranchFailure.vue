@@ -7,6 +7,7 @@ import type { ShippingFailure } from '../api/types.gen';
 import { dateTime, time } from '../lib/format';
 import { taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
+import AgentButton from './AgentButton.vue';
 import CommitChecks from './CommitChecks.vue';
 
 const props = defineProps<{ branch: string; folder: string; failure: Full<ShippingFailure> }>();
@@ -30,10 +31,11 @@ const since = computed(() => (now.value - Date.parse(props.failure.since) < DAY 
           <template v-if="failure.others"> or a commit without a task</template>
         </template>
       </p>
+      <p v-if="failure.repair" class="failure__why">It is repaired in <RouterLink :to="taskLink(failure.repair.id)">{{ failure.repair.title }}</RouterLink></p>
     </div>
     <div class="failure__actions">
       <button type="button" class="btn quiet" :aria-expanded="open" @click="open = !open">Checks</button>
-      <slot />
+      <AgentButton v-if="!failure.repair" class="sm" :of="{ folder }" @told="$emit('changed')">Fix it</AgentButton>
     </div>
     <div v-if="open" class="failure__checks"><CommitChecks :folder="folder" :commit="failure.commit" @changed="$emit('changed')" /></div>
   </section>
@@ -72,6 +74,12 @@ const since = computed(() => (now.value - Date.parse(props.failure.since) < DAY 
 .failure__actions {
   display: flex;
   gap: 6px;
+}
+/* Below the text, "Checks" begins where the text does. */
+@media (max-width: 600px) {
+  .failure__actions {
+    margin-left: -8px;
+  }
 }
 .failure__checks {
   flex: 1 1 100%;

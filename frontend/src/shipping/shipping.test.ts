@@ -3,6 +3,7 @@ import { alerts, control, field, fill, press, Refusal, settle, textIn, wordsOf }
 import { aPage, aPull, aRepository, commit, minutesAgo, openShipping as open, work } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import { useTaskStore } from '../stores/tasks';
+import { useToastStore } from '../ui/toast';
 
 const rows = (section: string) => {
   const title = [...document.querySelectorAll('h3')].find((h) => h.textContent === section);
@@ -59,11 +60,33 @@ test('what waits for a release, and the releases', async () => {
 });
 
 test('a branch that fails names the work that can be the reason', async () => {
-  const failure = { commit: commit(3), subject: 'store: one lock', since: minutesAgo(20), tasks: [{ id: 't1', title: 'New logo' }], others: true };
+  const failure = { commit: commit(3), subject: 'store: one lock', since: minutesAgo(20), tasks: [{ id: 't1', title: 'New logo' }], others: true, repair: null };
   await open(aPage({ repositories: [aRepository({ failure })] }));
   const notice = document.querySelector('[aria-label="main fails"]')!;
-  expect(wordsOf(notice)).toMatch(/^main fails since .+33333333 store: one lock · from New logo or a commit without a taskChecks$/);
+  expect(wordsOf(notice)).toMatch(/^main fails since .+33333333 store: one lock · from New logo or a commit without a taskChecksFix it$/);
   expect(control('New logo', notice).getAttribute('href')).toContain('task=t1');
+});
+
+test('a press has an agent repair the branch, and the page names the task', async () => {
+  const failure = { commit: commit(3), subject: 'store: one lock', since: minutesAgo(20), tasks: [], others: true, repair: null };
+  const page = aPage({ repositories: [aRepository({ failure })] });
+  const server = await open(page, { 'POST /shipping/repair': { task: { id: 't9', title: 'Repair the checks of main' }, works: true } });
+  Object.assign(page.repositories[0], { failure: { ...failure, repair: { id: 't9', title: 'Repair the checks of main' } } });
+  await press('Fix it');
+  expect(server.sent('POST /shipping/repair')).toEqual([{ folder: '/code/tally' }]);
+  expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The agent of “Repair the checks of main” works on it']);
+  const notice = document.querySelector('[aria-label="main fails"]')!;
+  expect(wordsOf(notice)).toContain('It is repaired in Repair the checks of main');
+  expect(control('Repair the checks of main', notice).getAttribute('href')).toContain('task=t9');
+  expect(() => control('Fix it')).toThrow();
+});
+
+test('what a pull request needs is sent to the agent of its task', async () => {
+  const pull = aPull({ ready: true, merge: 'now', review: 'changes_requested', asked_by: ['anna'], tell: true });
+  const server = await open(aPage({ coming: [work('Faster search', { pull })] }), { 'POST /shipping/tell': { task: { id: 'Faster search', title: 'Faster search' }, works: false } });
+  await press('Send to the agent');
+  expect(server.sent('POST /shipping/tell')).toEqual([{ folder: '/code/tally', number: 8 }]);
+  expect(useToastStore().toasts.map((t) => t.message)).toEqual(['“Faster search” has it, and works on it later']);
 });
 
 test('with several repositories each row names its own, and each has its own releases', async () => {

@@ -3,6 +3,7 @@
 // wallfacer, in review, or in the merge queue of the host.
 import { computed } from 'vue';
 import { taskLink } from '../lib/links';
+import AgentButton from './AgentButton.vue';
 import CommitChecks from './CommitChecks.vue';
 import MergeButton from './MergeButton.vue';
 import ShippingRow from './ShippingRow.vue';
@@ -21,6 +22,7 @@ const text = computed(() => [props.several && props.repository.name, !props.work
     :mark="pull ? `#${pull.number}` : ''" :mark-href="work.task ? pull?.url : undefined" :fact="text" :more="pull && hasChecks(pull.checks) ? 'Checks' : undefined"
   >
     <a v-if="pull?.waits_for_me" class="btn quiet" :href="`${pull.url}/files`" target="_blank" rel="noopener">Review</a>
+    <AgentButton v-else-if="work.task && pull?.tell" class="quiet" :of="{ folder: repository.folder, number: pull.number }" @told="$emit('changed')">Send to the agent</AgentButton>
     <MergeButton v-else-if="pull && mergeable(pull)" :pull="pull" :folder="repository.folder" :branch="repository.branch" @merged="$emit('changed')" />
     <template #below>
       <CommitChecks v-if="pull" :folder="repository.folder" :commit="pull.head" :pull="pull.number" @changed="$emit('changed')" />
