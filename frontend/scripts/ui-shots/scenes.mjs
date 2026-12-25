@@ -68,7 +68,9 @@ const changed = (changes) => (page) => page.routeWebSocket('**/api/live*', (sock
     const { number, path } = stream;
     stream = undefined;
     for (const [id, change] of Object.entries(changes)) {
-      const it = await page.evaluate(async (address) => (await fetch(address, { headers: { Authorization: `Bearer ${window.__WALLFACER__.serverApiKey}` } })).json(), path + id);
+      const it = await page.evaluate(async (address) => (await fetch(address, { headers: { Authorization: `Bearer ${window.__WALLFACER__.serverApiKey}` } })).json(), path + id)
+        .catch((e) => { if (!page.isClosed()) throw e; });
+      if (!it) return; // The stream came back while the page was closing.
       const text = JSON.stringify({ ...it, ...change(Object.keys(it.worktree_paths)[0]) });
       const head = Buffer.alloc(4);
       head.writeUInt32BE(number);
@@ -309,6 +311,8 @@ export async function visit(browser, base, name, { width, height, theme = 'light
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, colorScheme: theme, reducedMotion: 'reduce' });
   // It runs in the frame of an artifact too, which has no storage.
   await context.addInitScript((t) => { if (window === top) localStorage.setItem('wallfacer-theme', t); }, theme);
+  // A browser without a window refuses notifications whatever it is told, which most people's does not.
+  await context.addInitScript(() => Object.defineProperty(Notification, 'permission', { get: () => 'granted' }));
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   const errors = [];
