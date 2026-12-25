@@ -122,13 +122,13 @@ func TestDay_Unread(t *testing.T) {
 	t.Parallel()
 	a := newManagedAPI(t, t.TempDir())
 	id := a.makes(t, "add a parser", store.TaskStatusWaiting)
-	broken := a.in(a.createWorkspace(t, "broken", t.TempDir()))
-	broken.note(t, map[string]any{"text": "We met."})
-	notes := filepath.Join(a.config, "data", dataKey(t, broken), "notes")
-	must(t, os.RemoveAll(notes))
-	must(t, os.WriteFile(notes, nil, 0o600))
+	disk := t.TempDir()
+	folder := filepath.Join(disk, "app")
+	must(t, os.Mkdir(folder, 0o700))
+	broken := a.createWorkspace(t, "broken", folder)
+	must(t, os.Rename(folder, filepath.Join(disk, "gone")))
 	d := a.day(t)
-	if len(d.Waiting) != 1 || d.Waiting[0].Path != "/board?task="+id.String() || !slices.Equal(d.Unread, []string{broken.ws}) {
+	if len(d.Waiting) != 1 || d.Waiting[0].Path != "/board?task="+id.String() || !slices.Equal(d.Unread, []string{broken.ID}) {
 		t.Errorf("the day is %+v", d)
 	}
 }
