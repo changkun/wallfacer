@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 165,
+  "route_count": 166,
   "routes": [
     {
       "method": "GET",
@@ -1116,6 +1116,15 @@
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/take-out",
       "name": "TakeOutTask",
       "description": "Take accepted work out of the line, before it is published. The task waits for its person again.",
+      "tags": [
+        "tasks"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/take-back",
+      "name": "TakeBackTask",
+      "description": "Make a task that undoes what this one has landed. It lands at once, unless later work has changed the same files: then its agent starts.",
       "tags": [
         "tasks"
       ]

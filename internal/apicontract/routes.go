@@ -725,6 +725,11 @@ var Routes = []Route{
 		Tags:        []string{"tasks"},
 	},
 	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/take-back", Name: "TakeBackTask",
+		Description: "Make a task that undoes what this one has landed. It lands at once, unless later work has changed the same files: then its agent starts.",
+		Tags:        []string{"tasks"},
+	},
+	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/resume", Name: "ResumeTask",
 		Description: "Resume a failed or waiting task using its existing session.",
 		Tags:        []string{"tasks"},

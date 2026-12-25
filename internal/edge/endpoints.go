@@ -288,6 +288,7 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"StopTurn":         {board: handler.WithTask((*handler.Board).StopTurn)},
 		"CompleteTask":     {board: handler.WithTask((*handler.Board).CompleteTask)},
 		"TakeOutTask":      {board: handler.WithTask((*handler.Board).TakeOutTask)},
+		"TakeBackTask":     {board: handler.WithTask((*handler.Board).TakeBackTask), needsFolder: true},
 		"ResumeTask":       {board: handler.WithTask((*handler.Board).ResumeTask), needsFolder: true},
 		"SyncTask":         {board: handler.WithTask((*handler.Board).SyncTask), needsFolder: true},
 		"TestTask":         {board: handler.WithTask((*handler.Board).TestTask), needsFolder: true},

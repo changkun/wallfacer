@@ -1783,6 +1783,8 @@ export interface Task {
   landing?: Landing;
   /** Pulls are, by folder, the pull requests that the work is in. */
   pulls?: Record<string, PullRef>;
+  /** TakesBack is the task whose work this one undoes. */
+  takes_back?: string;
   /**
    * Told names what the host has said about the work and was passed on: to the
    * agent, or to the line.
