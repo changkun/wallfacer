@@ -118,6 +118,9 @@ const folder = computed(() => specs.focusedSpecFolder || config.folders[0] || ''
 }
 .plan__rail {
   flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
   width: 30px;
   padding: 12px 0;
   border: none;
@@ -125,9 +128,6 @@ const folder = computed(() => specs.focusedSpecFolder || config.folders[0] || ''
   background: var(--bg-sunk);
   color: var(--ink-3);
   cursor: pointer;
-}
-.plan__rail svg {
-  vertical-align: top;
 }
 .plan__rail:hover {
   color: var(--accent-ink);
@@ -165,7 +165,7 @@ const folder = computed(() => specs.focusedSpecFolder || config.folders[0] || ''
 /* Shows the list or the page, whichever the address asks for. */
 @media (max-width: 900px) {
   .plan__edge,
-  .plan__rail,
+  .plan .plan__rail,
   .plan.has-page .plan__list,
   .plan:not(.has-page) .plan__page {
     display: none;

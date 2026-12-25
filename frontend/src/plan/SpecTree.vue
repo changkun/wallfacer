@@ -97,7 +97,7 @@ const describe = (spec: Spec) => {
         <span class="tree__name">{{ row.label }}</span>
         <span class="tree__status">{{ statusOf(row.spec).label }}</span>
         <AppIcon v-if="staleOf(row.spec)" class="tree__stale" name="warning" :size="13" role="img" aria-hidden="false" aria-label="May be stale" />
-        <span v-if="!row.spec.is_leaf && progress[row.spec.path]" class="tree__count" :title="`${progress[row.spec.path].Complete} of ${plural(progress[row.spec.path].Total, 'spec')} complete`">{{ progress[row.spec.path].Complete }}/{{ progress[row.spec.path].Total }}</span>
+        <span v-if="!row.spec.is_leaf && progress[row.spec.path]?.Total" class="tree__count" :title="`${progress[row.spec.path].Complete} of ${plural(progress[row.spec.path].Total, 'spec')} complete`">{{ progress[row.spec.path].Complete }}/{{ progress[row.spec.path].Total }}</span>
       </template>
       <template v-else>
         <span class="tree__name">{{ row.label }}</span>
@@ -162,6 +162,9 @@ const describe = (spec: Spec) => {
   flex: none;
   margin: 0;
   accent-color: var(--accent);
+}
+:root[data-theme='dark'] .tree__check {
+  color-scheme: dark;
 }
 .tree__dot {
   flex: none;

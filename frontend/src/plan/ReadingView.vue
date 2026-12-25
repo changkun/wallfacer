@@ -190,7 +190,7 @@ const send = (text: string) => comments.create(props.path!, text, writing.value!
 }
 .reading.has-side {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 240px;
+  grid-template-columns: minmax(0, 1fr) 260px;
   gap: 28px;
 }
 .reading__bar {
@@ -250,6 +250,7 @@ const send = (text: string) => comments.create(props.path!, text, writing.value!
   align-items: center;
   gap: 10px;
   height: 30px;
+  white-space: nowrap;
   background: var(--bg);
   font-size: 12px;
 }

@@ -41,7 +41,7 @@ const settle = useAction(() => comments.file(props.thread, resolved.value ? 'reo
       <span v-if="!open && said.length > 1" class="thread__note" :title="`${said.length} comments`">{{ said.length }}</span>
       <AppIcon name="chevron-down" :size="12" />
     </button>
-    <p v-if="!open" class="thread__start" @click="emit('toggle')">{{ said[0]?.body }}</p>
+    <MarkdownText v-if="!open" class="thread__start" :text="said[0]?.body ?? ''" @click="emit('toggle')" />
     <template v-else>
       <div v-for="(comment, i) in said" :key="comment.id" class="thread__said">
         <p v-if="i > 0" class="thread__who">{{ nameOf(comment.author_sub) }}</p>
@@ -118,11 +118,8 @@ const settle = useAction(() => comments.file(props.thread, resolved.value ? 'reo
   transform: rotate(180deg);
 }
 .thread__start {
-  display: -webkit-box;
-  margin: 0;
+  max-height: 2.8em;
   overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
   color: var(--ink-2);
   line-height: 1.4;
   cursor: pointer;
