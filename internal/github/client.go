@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -52,6 +51,8 @@ type APIError struct {
 	// Remaining is how many requests GitHub still accepts in this period, 0 also
 	// when the response does not say.
 	Remaining int
+	// Again is the time from which GitHub takes requests again, when it says so.
+	Again time.Time
 }
 
 func (e *APIError) Error() string {
@@ -81,16 +82,22 @@ func (e *APIError) Is(target error) bool {
 	case ErrUnauthorized:
 		return e.StatusCode == http.StatusUnauthorized
 	case ErrRateLimited:
-		return e.StatusCode == http.StatusTooManyRequests ||
-			(e.StatusCode == http.StatusForbidden && e.Remaining == 0)
+		return e.limited()
 	case ErrForbidden:
-		return e.StatusCode == http.StatusForbidden && e.Remaining != 0
+		return e.StatusCode == http.StatusForbidden && !e.limited()
 	case ErrNotFound:
 		return e.StatusCode == http.StatusNotFound
 	case ErrRefused:
 		return e.StatusCode == http.StatusUnprocessableEntity
 	}
 	return false
+}
+
+// limited reports whether GitHub wants fewer requests. The limit on many at once
+// leaves some of the hour, and says for how long to wait.
+func (e *APIError) limited() bool {
+	return e.StatusCode == http.StatusTooManyRequests ||
+		e.StatusCode == http.StatusForbidden && (e.Remaining == 0 || !e.Again.IsZero())
 }
 
 // Do issues an authenticated request to path below BaseURL with the given token
@@ -122,12 +129,7 @@ func (c *Client) Do(ctx context.Context, token *Token, method, path string, body
 		return nil, fmt.Errorf("github: read body: %w", err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		remaining, _ := strconv.Atoi(resp.Header.Get("X-RateLimit-Remaining")) // 0 when it is not said
-		return nil, &APIError{
-			StatusCode: resp.StatusCode,
-			Message:    apiMessage(data),
-			Remaining:  remaining,
-		}
+		return nil, newAPIError(resp, data)
 	}
 	return data, nil
 }
