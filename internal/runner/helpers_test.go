@@ -65,10 +65,11 @@ func NewRepo(t *testing.T) string {
 	return dir
 }
 
-// WaitUntil polls until ok holds.
+// WaitUntil polls until ok holds. Its limit is only reached when something is wrong,
+// and ten landings take half a minute on a busy Windows machine.
 func WaitUntil(t *testing.T, what string, ok func() bool) {
 	t.Helper()
-	for deadline := time.Now().Add(20 * time.Second); !ok(); time.Sleep(5 * time.Millisecond) {
+	for deadline := time.Now().Add(2 * time.Minute); !ok(); time.Sleep(5 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatalf("gave up waiting until %s", what)
 		}

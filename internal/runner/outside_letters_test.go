@@ -254,12 +254,12 @@ func TestEdge_TheFolderDuringATurn(t *testing.T) {
 	b.RunBackground(task.ID)
 	runner.WaitUntil(t, "the agent works", func() bool { return len(b.taskLaunches()) == 1 })
 	dir := b.taskDir(task)
-	board := func() (tasks map[string]runner.BoardTask) {
+	board := func() map[string]runner.BoardTask {
 		var m runner.BoardManifest
-		if err := json.Unmarshal([]byte(readFile(filepath.Join(dir, "board.json"))), &m, jsonopt.Read); err != nil {
-			t.Fatal(err)
-		}
-		tasks = map[string]runner.BoardTask{}
+		runner.WaitUntil(t, "the board can be read", func() bool { // on Windows not while it is written
+			return json.Unmarshal([]byte(readFile(filepath.Join(dir, "board.json"))), &m, jsonopt.Read) == nil
+		})
+		tasks := map[string]runner.BoardTask{}
 		for _, on := range m.Tasks {
 			tasks[on.ID] = on
 		}
