@@ -346,7 +346,7 @@ type Task struct {
 
 	// Test verification fields.
 	IsTestRun           bool   `json:"is_test_run,omitzero"`            // true while the task is running as a test verifier
-	LastTestResult      string `json:"last_test_result,omitempty"`      // "pass", "fail", or "" (not yet tested)
+	LastTestResult      string `json:"last_test_result,omitempty"`      // "pass", "fail", "unknown" (the test gave no answer), or "" (not yet tested)
 	TestRunStartTurn    int    `json:"test_run_start_turn,omitzero"`    // turn count when the test run started (implementation turn boundary)
 	PendingTestFeedback string `json:"pending_test_feedback,omitempty"` // failing test outcome awaiting auto-resume as feedback
 

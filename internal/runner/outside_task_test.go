@@ -202,8 +202,8 @@ func TestEdge_CrashIsOnRecord(t *testing.T) {
 // TestEdge_TestRunKeepsTheWork checks a verification: its verdict is stored,
 // also when it spent the rest of the budget, and the answer and the session of
 // the implementation stay, also when the verification itself fails. The task
-// waits in every case. Feedback for the implementation comes only from a test
-// that found something.
+// waits in every case. A verification that gave no answer has no verdict, and
+// feedback for the implementation comes only from one that found something.
 func TestEdge_TestRunKeepsTheWork(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -218,9 +218,9 @@ func TestEdge_TestRunKeepsTheWork(t *testing.T) {
 		{name: "fail", reply: says("the sum is wrong\n\n**FAIL**"), verdict: "fail", feedback: "the sum is wrong"},
 		{name: "no verdict counts as a failure", reply: says("I looked at it"), verdict: "fail", feedback: "I looked at it"},
 		{name: "pass at the end of the budget", reply: says("**PASS**"), budget: 0.001, verdict: "pass"},
-		{name: "cut off at the end of the budget", reply: ends("half", "max_tokens", false), budget: 0.001, verdict: "fail", event: "cost budget exceeded"},
-		{name: "crash", reply: reply{Stdout: started, Stderr: "segfault", Exit: 3}, verdict: "fail", event: "segfault"},
-		{name: "agent error", reply: ends("not signed in", "", true), verdict: "fail", event: "not signed in"},
+		{name: "cut off at the end of the budget", reply: ends("half", "max_tokens", false), budget: 0.001, verdict: "unknown", event: "cost budget exceeded"},
+		{name: "crash", reply: reply{Stdout: started, Stderr: "segfault", Exit: 3}, verdict: "unknown", event: "segfault"},
+		{name: "agent error", reply: ends("not signed in", "", true), verdict: "unknown", event: "not signed in"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

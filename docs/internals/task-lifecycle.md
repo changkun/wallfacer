@@ -197,7 +197,7 @@ On end_turn, also when the budget is spent:
 
 When the agent fails, or the budget cuts it off:
   The task keeps the implementation's Result and SessionID.
-  Records "fail" without feedback, so no agent is sent back to work on it.
+  Records "unknown". No automation acts on it: the task waits for its user.
   Transitions in_progress → waiting, with an error event that says why.
   Test output is shown separately from implementation output in the task detail panel.
 ```

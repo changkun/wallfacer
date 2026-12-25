@@ -72,11 +72,12 @@ committed: the commit log already holds that.
   there, and it was told a path that does not exist.
 
 - A test run never replaces the answer of the work that it tests. When its
-  agent crashes or reports an error, the task waits for review as before with
-  the reason on its timeline, and the test counts as failed. A verdict counts
-  when the test spent the rest of the budget, and a test that the budget cut
-  off ends; both left the task marked as under test, and neither testing nor
-  submitting went on.
+  agent crashes, reports an error or is cut off by the budget, the task waits
+  for review as before, with the reason on its timeline and the badge "no
+  verdict". It is neither submitted, sent back nor tested again by itself. A
+  crash or a spent budget left the task marked as under test, and neither
+  testing nor submitting went on. A verdict counts when the test spent the rest
+  of the budget.
 
 - The verdict of a test is the last line of the answer that says PASS or FAIL.
   A quoted `**PASS**` counted although the answer ended in `**FAIL**`, "BYPASS"

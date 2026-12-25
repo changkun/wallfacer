@@ -2242,33 +2242,6 @@ func TestTryAutoSubmit_SkipsNotVerified(t *testing.T) {
 	}
 }
 
-// TestTryAutoSubmit_SkipsAmbiguousVerdict verifies that a waiting task with
-// LastTestResult=="fail" (which includes the case where the test ran but
-// produced no recognizable PASS/FAIL marker) is NOT auto-submitted.
-func TestTryAutoSubmit_SkipsAmbiguousVerdict(t *testing.T) {
-	h := newTestHandler(t)
-	h.SetAutosubmit(true)
-	ctx := context.Background()
-
-	repo := setupRepo(t)
-	wt := filepath.Join(t.TempDir(), "wt")
-	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
-
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "ambiguous verdict task", Timeout: 15})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
-
-	_ = h.store.UpdateTaskTestRun(ctx, task.ID, false, "fail")
-
-	h.tryAutoSubmit(ctx)
-
-	got, _ := h.store.GetTask(ctx, task.ID)
-	if got.Status != store.TaskStatusWaiting {
-		t.Errorf("expected ambiguous-verdict (fail) task to remain waiting, got %s", got.Status)
-	}
-}
-
 // TestTryAutoSubmit_SkipsFailedVerification verifies tasks with LastTestResult=="fail" are not submitted.
 func TestTryAutoSubmit_SkipsFailedVerification(t *testing.T) {
 	h := newTestHandler(t)

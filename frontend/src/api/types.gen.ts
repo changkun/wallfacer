@@ -329,7 +329,7 @@ export interface Task {
   model_override?: string;
   /** Test verification fields. */
   is_test_run?: boolean;
-  /** "pass", "fail", or "" (not yet tested) */
+  /** "pass", "fail", "unknown" (the test gave no answer), or "" (not yet tested) */
   last_test_result?: string;
   /** turn count when the test run started (implementation turn boundary) */
   test_run_start_turn?: number;
@@ -633,7 +633,7 @@ export interface TaskSearchResult {
   model_override?: string;
   /** Test verification fields. */
   is_test_run?: boolean;
-  /** "pass", "fail", or "" (not yet tested) */
+  /** "pass", "fail", "unknown" (the test gave no answer), or "" (not yet tested) */
   last_test_result?: string;
   /** turn count when the test run started (implementation turn boundary) */
   test_run_start_turn?: number;
