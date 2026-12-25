@@ -50,6 +50,15 @@ func (f *commentFixture) submit(t *testing.T, body string) *httptest.ResponseRec
 	return callRoute(t, f.h.SubmitSpecComment, http.MethodPost, "/api/spec-comments", body)
 }
 
+// receive lets the coordinator deliver a thread about a spec that no longer
+// exists.
+func (f *commentFixture) receive(id string) {
+	f.relay.HandleInbound(frame(speccomment.Event{
+		Op: speccomment.OpSync, Repo: commentRepo,
+		Threads: []speccomment.Thread{{ID: id, SpecPath: "specs/deleted.md", Status: speccomment.StatusActive}},
+	}))
+}
+
 // listedThread is one thread of the list response.
 type listedThread struct {
 	ID       string `json:"id"`
@@ -124,13 +133,26 @@ func TestCommentRoute_ThreadFollowsItsLine(t *testing.T) {
 // comment it answers.
 func TestCommentRoute_ReplyNamesItsThread(t *testing.T) {
 	f := newCommentFixture(t)
-	writeTestSpec(t, f.ws, "specs/a.md", "# A\n")
+	f.receive("t1")
 	wantResponse(t, f.submit(t, `{"op":"reply","spec":"specs/a.md","thread_id":"t1","parent_id":"c1","body":"Agreed."}`), http.StatusAccepted, "")
 	if len(f.sent) != 1 || f.sent[0].Comment == nil {
 		t.Fatalf("sent %+v, want one reply", f.sent)
 	}
 	if c := f.sent[0].Comment; c.ThreadID != "t1" || c.ParentID != "c1" || c.Body != "Agreed." {
 		t.Errorf("reply = %+v, want it to name t1 and c1", c)
+	}
+}
+
+// TestCommentRoute_ThreadOfADeletedSpec closes and reopens a thread whose spec
+// is gone.
+func TestCommentRoute_ThreadOfADeletedSpec(t *testing.T) {
+	f := newCommentFixture(t)
+	f.receive("t1")
+	for i, op := range []string{speccomment.OpResolve, speccomment.OpReopen, speccomment.OpOutdated} {
+		wantResponse(t, f.submit(t, `{"op":"`+op+`","spec":"specs/deleted.md","thread_id":"t1"}`), http.StatusAccepted, "")
+		if len(f.sent) != i+1 || f.sent[i].Op != op || f.sent[i].Repo != commentRepo || f.sent[i].Thread.ID != "t1" {
+			t.Errorf("sent %+v, want %s of t1", f.sent, op)
+		}
 	}
 }
 
@@ -150,6 +172,7 @@ func TestCommentRoute_RefusedSubmissions(t *testing.T) {
 		{"no spec", `{"op":"create"}`, http.StatusBadRequest, "spec required"},
 		{"unknown spec", `{"op":"create","spec":"specs/none.md"}`, http.StatusNotFound, "spec_not_found"},
 		{"spec that does not parse", `{"op":"create","spec":"specs/broken.md"}`, http.StatusUnprocessableEntity, "spec parse failed"},
+		{"unknown thread", `{"op":"resolve","spec":"specs/a.md","thread_id":"t7"}`, http.StatusNotFound, "spec_comment_not_found"},
 		{"unknown operation", `{"op":"delete","spec":"specs/a.md"}`, http.StatusBadRequest, "unsupported op"},
 	} {
 		t.Run(tc.name, func(t *testing.T) { wantResponse(t, f.submit(t, tc.body), tc.code, tc.text) })
@@ -158,6 +181,7 @@ func TestCommentRoute_RefusedSubmissions(t *testing.T) {
 		t.Errorf("forwarded %+v, want nothing", f.sent)
 	}
 
+	f.receive("t1")
 	resolve := `{"op":"resolve","spec":"specs/a.md","thread_id":"t1"}`
 	f.relay.SetSendUp(func(speccomment.Event) error { return errors.New("socket closed") })
 	wantResponse(t, f.submit(t, resolve), http.StatusBadGateway, "submit failed")

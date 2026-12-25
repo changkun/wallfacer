@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"latere.ai/x/pkg/relpath"
@@ -173,13 +174,12 @@ func writeCommentJSON(w http.ResponseWriter, v any) {
 	_ = json.MarshalWrite(w, v, jsonopt.Write)
 }
 
-// submitSpecCommentReq is the browser's op. Spec is the spec path relative to
-// the workspace specs/ dir (the same identifier the spec tree uses); the handler
-// resolves the repo from it. For create, StartLine/EndLine are the selected
-// source line range; the handler reads the body and computes the anchor.
+// submitSpecCommentReq is the browser's op. A create names the spec, relative to
+// the workspace's specs directory, and the lines of its source that were
+// selected. Every other op names the thread and needs no spec.
 type submitSpecCommentReq struct {
 	Op        string `json:"op"`
-	Spec      string `json:"spec"`
+	Spec      string `json:"spec,omitempty"`
 	Body      string `json:"body,omitempty"`
 	ThreadID  string `json:"thread_id,omitempty"`
 	ParentID  string `json:"parent_id,omitempty"`
@@ -187,8 +187,12 @@ type submitSpecCommentReq struct {
 	EndLine   int    `json:"end_line,omitzero"`
 }
 
-var failSpecNotFound = newFailure(http.StatusNotFound, "spec_not_found",
-	"This spec does not exist or was moved.")
+var (
+	failSpecNotFound = newFailure(http.StatusNotFound, "spec_not_found",
+		"This spec does not exist or was moved.")
+	failSpecCommentNotFound = newFailure(http.StatusNotFound, "spec_comment_not_found",
+		"This comment does not exist any more. Reload the comments and try again.")
+)
 
 // SubmitSpecComment forwards a browser-initiated op (create/reply/resolve/
 // reopen/outdated) up the coordination connection. The coordinator is authoritative: it
@@ -205,27 +209,27 @@ func (h *Handler) SubmitSpecComment(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	if req.Spec == "" {
+	if req.Op == speccomment.OpCreate && req.Spec == "" {
 		http.Error(w, "spec required", http.StatusBadRequest)
 		return
 	}
-	repo, root, ok := h.resolveSpecRepo(r, req.Spec)
-	if !ok {
-		fail(w, r, failSpecNotFound, nil)
-		return
-	}
-	if repo == "" {
-		// Spec-comment threads are keyed by git remote (the cross-machine join
-		// key), so the spec's workspace folder must have one. Say so plainly:
-		// this is the honest boundary for a local-only checkout, not a transient
-		// failure the user can retry away.
-		http.Error(w, "spec comments need a git remote on the spec's workspace folder; none was found", http.StatusBadRequest)
-		return
-	}
-
-	ev := speccomment.Event{Op: req.Op, Repo: repo}
+	ev := speccomment.Event{Op: req.Op}
 	switch req.Op {
 	case speccomment.OpCreate:
+		repo, root, ok := h.resolveSpecRepo(r, req.Spec)
+		if !ok {
+			fail(w, r, failSpecNotFound, nil)
+			return
+		}
+		if repo == "" {
+			// Spec-comment threads are keyed by git remote (the cross-machine join
+			// key), so the spec's workspace folder must have one. Say so plainly:
+			// this is the honest boundary for a local-only checkout, not a transient
+			// failure the user can retry away.
+			http.Error(w, "spec comments need a git remote on the spec's workspace folder; none was found", http.StatusBadRequest)
+			return
+		}
+		ev.Repo = repo
 		full, found := specFilePath(root, req.Spec)
 		if !found {
 			http.Error(w, "spec not found", http.StatusNotFound)
@@ -258,6 +262,13 @@ func (h *Handler) SubmitSpecComment(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.Error(w, "unsupported op", http.StatusBadRequest)
 		return
+	}
+	if req.Op != speccomment.OpCreate {
+		// The spec of an existing thread may be deleted or moved.
+		if ev.Repo = h.repoOfThread(r, relay, req.ThreadID); ev.Repo == "" {
+			fail(w, r, failSpecCommentNotFound, nil)
+			return
+		}
 	}
 
 	if err := relay.Submit(ev); err != nil {
@@ -316,6 +327,17 @@ func (h *Handler) repoRoots(r *http.Request) map[string]string {
 		}
 	}
 	return out
+}
+
+// repoOfThread returns the remote of the visible workspace that the thread
+// belongs to, or "" when no visible one has it.
+func (h *Handler) repoOfThread(r *http.Request, relay *CommentRelay, id string) string {
+	for repo := range h.repoRoots(r) {
+		if slices.ContainsFunc(relay.ThreadsForRepo(repo), func(t speccomment.Thread) bool { return t.ID == id }) {
+			return repo
+		}
+	}
+	return ""
 }
 
 // resolveSpecRepo finds the repo and workspace root for a spec path by locating
