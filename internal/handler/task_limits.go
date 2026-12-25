@@ -4,14 +4,8 @@
 package handler
 
 import (
-	"errors"
 	"net/http"
 	"sync"
-
-	"github.com/google/uuid"
-	"latere.ai/x/pkg/statemachine"
-
-	"latere.ai/x/wallfacer/internal/store"
 )
 
 // maxConcurrentTasks returns the configured parallel task limit. Per-group
@@ -41,35 +35,6 @@ var (
 	failTaskStartByAction = newFailure(http.StatusConflict, "task_start_needs_action",
 		"Moving the task does not start its agent. Send feedback, resume or test it instead.")
 )
-
-// failStatusChange answers a change of status that the store did not make.
-func failStatusChange(w http.ResponseWriter, r *http.Request, err error) {
-	if errors.Is(err, statemachine.ErrInvalidTransition) {
-		fail(w, r, failTaskStatus, err)
-		return
-	}
-	fail(w, r, failTaskNotSaved, err)
-}
-
-// checkConcurrencyAndUpdateStatus acquires promoteMu, enforces the regular
-// in-progress concurrency limit, and calls store.UpdateTaskStatus. It writes
-// the appropriate HTTP error response and returns false on any failure;
-// on success it returns true with the mutex already released.
-func (h *Handler) checkConcurrencyAndUpdateStatus(w http.ResponseWriter, r *http.Request, id uuid.UUID, newStatus store.TaskStatus) bool {
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
-
-	s := h.currentStore()
-	if limit := h.maxConcurrentTasks(); s.CountRegularInProgress() >= limit {
-		failWith(w, r, failParallelLimit, nil, map[string]any{"limit": limit})
-		return false
-	}
-	if err := s.UpdateTaskStatus(r.Context(), id, newStatus); err != nil {
-		failStatusChange(w, r, err)
-		return false
-	}
-	return true
-}
 
 // promoteMu serializes auto-promotion so two simultaneous state changes
 // cannot both promote a task, exceeding the concurrency limit. It is shared

@@ -364,29 +364,6 @@ func TestAutoSubmitter_SettleDelayDefersTrigger(t *testing.T) {
 	})
 }
 
-// --- checkConcurrencyAndUpdateStatus ---
-
-// TestCheckConcurrencyAndUpdateStatus_Success verifies that a valid backlog →
-// in_progress transition returns true and leaves the task in_progress.
-func TestCheckConcurrencyAndUpdateStatus_Success(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	w := httptest.NewRecorder()
-	ok := h.checkConcurrencyAndUpdateStatus(w, httptest.NewRequest(http.MethodPatch, "/", nil), task.ID, store.TaskStatusInProgress)
-	if !ok {
-		t.Errorf("expected success, got %d: %s", w.Code, w.Body.String())
-	}
-	updated, err := h.store.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if updated.Status != store.TaskStatusInProgress {
-		t.Errorf("expected in_progress, got %q", updated.Status)
-	}
-}
-
 // TestMaxConcurrentTasks_Caching verifies that maxConcurrentTasks reads from
 // the env file only on the first call and caches the result for subsequent
 // calls. It also verifies that resetting the cache (Store(0)) causes the next
