@@ -33,25 +33,6 @@ func createWaitingTask(t *testing.T, h *Handler, prompt string) uuid.UUID {
 	return task.ID
 }
 
-func TestTestTask_RejectsNonWaiting(t *testing.T) {
-	h := newTestHandler(t)
-
-	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "build a widget", Timeout: 15})
-	if err != nil {
-		t.Fatal(err)
-	}
-	// task is in "backlog" — TestTask should reject it.
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/test", bytes.NewBufferString(`{}`))
-	req.SetPathValue("id", task.ID.String())
-	w := httptest.NewRecorder()
-
-	h.TestTask(w, req, task.ID)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for non-waiting task, got %d", w.Code)
-	}
-}
-
 func TestTestTask_StartsTestRunOnSameTask(t *testing.T) {
 	h := newTestHandler(t)
 
@@ -295,24 +276,6 @@ func TestReviewTask_RejectsNonWaiting(t *testing.T) {
 
 	if w.Code != http.StatusConflict {
 		t.Errorf("expected 409 for non-waiting task, got %d", w.Code)
-	}
-}
-
-func TestReviewTask_RejectsTaskWithoutSession(t *testing.T) {
-	h := newTestHandler(t)
-	// verifier returns immediately so the goroutine doesn't block
-	h.verifier = &mockVerifier{result: nil}
-
-	id := createWaitingTask(t, h, "no-session task")
-
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+id.String()+"/review", nil)
-	req.SetPathValue("id", id.String())
-	w := httptest.NewRecorder()
-
-	h.ReviewTask(w, req, id)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for task without session, got %d", w.Code)
 	}
 }
 

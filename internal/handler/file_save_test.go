@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -52,7 +53,8 @@ func TestSaveFile_VersionsOfAnExplorerFile(t *testing.T) {
 	wantResponse(t, saved, http.StatusOK, "")
 	saved = save(t, h.ExplorerWriteFile, body("three"), saved.Header().Get("ETag"))
 	wantResponse(t, saved, http.StatusOK, "")
-	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o755 {
+	// Windows does not know which files can be run.
+	if info, err := os.Stat(path); err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o755) {
 		t.Errorf("file = %v (%v), want it executable as before", info, err)
 	}
 

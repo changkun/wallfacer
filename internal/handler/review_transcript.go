@@ -68,8 +68,9 @@ type reviewOutcome struct {
 }
 
 // reviewTranscriptResp is the GET /api/tasks/{id}/review/transcript body.
-// Truncated is set when the transcript could not be read to its end: Forks then
-// holds the rounds read before the failure and later rounds are missing.
+// SessionID is empty when the task had no review. Truncated is set when the
+// transcript could not be read to its end: Forks then holds the rounds read
+// before the failure and later rounds are missing.
 type reviewTranscriptResp struct {
 	SessionID string           `json:"session_id"`
 	Running   bool             `json:"running"`
@@ -92,7 +93,7 @@ type reviewTranscriptLine struct {
 // ReviewTranscript returns the live trajectory of the most recent review
 // verification run for a task: each critic fork's proposer/critic rounds with
 // their markdown bodies, read from review's incrementally-written session dir.
-// The frontend polls this while a run is in flight.
+// A task without a review has an empty session ID and no forks.
 func (h *Handler) ReviewTranscript(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	s, ok := h.requireStore(w, r)
 	if !ok {
@@ -104,10 +105,14 @@ func (h *Handler) ReviewTranscript(w http.ResponseWriter, r *http.Request, id uu
 		return
 	}
 
-	stateDir := reviewStateDir(primaryWorktree(task.WorktreePaths))
-	sessionDir, sessionID, found := newestReviewSession(stateDir)
+	resp := reviewTranscriptResp{
+		// Authoritative: the live in-flight set, not an on-disk signal.
+		Running: h.isReviewRunning(id),
+		Forks:   []reviewFork{},
+	}
+	sessionDir, sessionID, found := newestReviewSession(reviewStateDir(primaryWorktree(task.WorktreePaths)))
 	if !found {
-		http.Error(w, "no review run for this task", http.StatusNotFound)
+		httpjson.Write(w, http.StatusOK, resp)
 		return
 	}
 
@@ -120,21 +125,17 @@ func (h *Handler) ReviewTranscript(w http.ResponseWriter, r *http.Request, id uu
 	}
 
 	forks, rounds, costCap := h.reviewTuning()
-	resp := reviewTranscriptResp{
-		SessionID: sessionID,
-		// Authoritative: the live in-flight set, not an on-disk signal.
-		Running: h.isReviewRunning(id),
-		Config: &reviewRunConfig{
-			Forks:         forks,
-			MaxRounds:     rounds,
-			CostCap:       costCap,
-			ProposerModel: string(reviewProposerHarness),
-			CriticModels:  reviewCriticHarnessNames(),
-		},
-		Forks:     transcript,
-		Outcome:   readReviewOutcome(sessionDir),
-		Truncated: err != nil,
+	resp.SessionID = sessionID
+	resp.Config = &reviewRunConfig{
+		Forks:         forks,
+		MaxRounds:     rounds,
+		CostCap:       costCap,
+		ProposerModel: string(reviewProposerHarness),
+		CriticModels:  reviewCriticHarnessNames(),
 	}
+	resp.Forks = transcript
+	resp.Outcome = readReviewOutcome(sessionDir)
+	resp.Truncated = err != nil
 	httpjson.Write(w, http.StatusOK, resp)
 }
 
@@ -208,10 +209,10 @@ func readReviewTranscript(sessionDir string) ([]reviewFork, error) {
 	path := filepath.Join(sessionDir, "transcript.jsonl")
 	f, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+		return []reviewFork{}, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("open review transcript: %w", err)
+		return []reviewFork{}, fmt.Errorf("open review transcript: %w", err)
 	}
 	defer func() { _ = f.Close() }()
 

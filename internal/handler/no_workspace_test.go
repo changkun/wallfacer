@@ -49,6 +49,7 @@ func TestNoWorkspace_TaskEndpointsAnswer503(t *testing.T) {
 		{http.MethodGet, "/api/graph", ""},
 		{http.MethodGet, "/api/routines", ""},
 		{http.MethodPost, "/api/routines", `{"prompt":"x","interval_minutes":5}`},
+		{http.MethodPatch, routine, `{"title":"x"}`},
 		{http.MethodPatch, routine + "/schedule", `{"enabled":true}`},
 		{http.MethodPost, routine + "/trigger", ""},
 	}

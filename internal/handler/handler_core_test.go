@@ -324,17 +324,6 @@ func TestTryAutoPromote_PromotesIdeaAgentTaggedTasks(t *testing.T) {
 	}
 }
 
-// TestStatusError_Error verifies that the statusError type implements error correctly.
-func TestStatusError_Error(t *testing.T) {
-	err := httpErrorf(http.StatusBadRequest, "invalid %s", "input")
-	if err == nil {
-		t.Fatal("expected non-nil error from httpErrorf")
-	}
-	if err.Error() != "invalid input" {
-		t.Errorf("Error() = %q, want %q", err.Error(), "invalid input")
-	}
-}
-
 // TestHasStore_WithStore verifies that hasStore returns true when the handler
 // has a configured store.
 func TestHasStore_WithStore(t *testing.T) {

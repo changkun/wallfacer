@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"slices"
 
 	"latere.ai/x/pkg/metrics"
 
@@ -95,7 +96,8 @@ func failedTasksByCategory(wsMgr *workspace.Manager) []metrics.LabeledValue {
 	return vals
 }
 
-// activeTasks returns the tasks of the workspace on screen, or nil when there
+// activeTasks returns the tasks of the workspace on screen without the records
+// of harness tests, or nil when there
 // is none or they cannot be listed.
 func activeTasks(wsMgr *workspace.Manager, archived bool) []store.Task {
 	active, ok := wsMgr.Store()
@@ -106,5 +108,5 @@ func activeTasks(wsMgr *workspace.Manager, archived bool) []store.Task {
 	if err != nil {
 		return nil
 	}
-	return tasks
+	return slices.DeleteFunc(tasks, func(t store.Task) bool { return t.IsHarnessTest() })
 }

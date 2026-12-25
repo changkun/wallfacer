@@ -122,21 +122,6 @@ func TestReviewTranscript_ReturnsForkRounds(t *testing.T) {
 	}
 }
 
-func TestReviewTranscript_404WhenNoSession(t *testing.T) {
-	h := newTestHandler(t)
-	s, _ := h.currentStore()
-	task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "p", Timeout: 15})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	req := httptest.NewRequest(http.MethodGet, "/x", nil)
-	w := httptest.NewRecorder()
-	h.ReviewTranscript(w, req, task.ID)
-	if w.Code != http.StatusNotFound {
-		t.Errorf("expected 404 with no review session, got %d", w.Code)
-	}
-}
-
 // reviewTaskWithSession creates a task with a worktree that holds one review
 // session (two rounds in fork 1) and returns the task ID and the session dir.
 func reviewTaskWithSession(t *testing.T, h *Handler) (uuid.UUID, string) {
@@ -242,8 +227,8 @@ func TestReviewTranscript_CompleteIsNotTruncated(t *testing.T) {
 // transcript that does not exist yet is not an error.
 func TestReadReviewTranscript_ReadErrorIsReturned(t *testing.T) {
 	missing := t.TempDir()
-	if forks, err := readReviewTranscript(missing); err != nil || forks != nil {
-		t.Errorf("no transcript yet: forks = %v, err = %v, want nil, nil", forks, err)
+	if forks, err := readReviewTranscript(missing); err != nil || len(forks) != 0 {
+		t.Errorf("no transcript yet: forks = %v, err = %v, want none", forks, err)
 	}
 
 	// A directory opens but cannot be read as a file.

@@ -11,10 +11,12 @@ import "time"
 // remain -- a created/looked-up pull request and a posted comment.
 
 // PullRequest is a pull request projected to the fields the task UI renders.
+//
+//ts:export TaskPull
 type PullRequest struct {
 	Number    int       `json:"number"`
 	Title     string    `json:"title"`
-	State     string    `json:"state"`
+	State     string    `json:"state"` // as GitHub names it
 	Author    string    `json:"author"`
 	Draft     bool      `json:"draft"`
 	CreatedAt time.Time `json:"created_at,omitzero"`

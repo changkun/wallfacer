@@ -350,6 +350,9 @@ func (s *Store) ListDeletedTasks(_ context.Context) ([]Task, error) {
 	return out, nil
 }
 
+// ErrNotDeleted refuses to restore a task that is not among the deleted ones.
+var ErrNotDeleted = errors.New("the task is not deleted")
+
 // RestoreTask removes the tombstone from a soft-deleted task, moving it back
 // into the active task map so it reappears in ListTasks.
 // The method uses a two-phase locking strategy: first a read lock to snapshot
@@ -363,7 +366,7 @@ func (s *Store) RestoreTask(_ context.Context, id uuid.UUID) error {
 	t, ok := s.deleted[id]
 	if !ok {
 		s.mu.RUnlock()
-		return fmt.Errorf("deleted task not found: %s", id)
+		return fmt.Errorf("%w: %s", ErrNotDeleted, id)
 	}
 	s.mu.RUnlock()
 
@@ -380,7 +383,7 @@ func (s *Store) RestoreTask(_ context.Context, id uuid.UUID) error {
 	// Purge that may have removed the task from s.deleted between the read
 	// lock above and now.
 	if _, ok := s.deleted[id]; !ok {
-		return fmt.Errorf("deleted task not found: %s", id)
+		return fmt.Errorf("%w: %s", ErrNotDeleted, id)
 	}
 	if err := s.backend.DeleteBlob(id, "tombstone.json"); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("remove tombstone: %w", err)

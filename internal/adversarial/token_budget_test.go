@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package adversarial
+package adversarial_test
 
 import (
 	"context"
@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/adversarial"
+	"latere.ai/x/wallfacer/internal/adversarial/adversarialtest"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
@@ -31,6 +33,7 @@ func init() {
 // The token budget counts that no more than it does for the critics, and the
 // caller still learns of it.
 func TestVerify_CacheTokensAreNotInTheBudget(t *testing.T) {
+	adversarialtest.NeedEngine(t)
 	repo, _ := taskWorktree(t)
 	self, err := os.Executable()
 	if err != nil {
@@ -55,7 +58,7 @@ func TestVerify_CacheTokensAreNotInTheBudget(t *testing.T) {
 			return runner.CriticRoundResult{Text: oneAttack, InputTokens: 10, OutputTokens: 5, CacheReadTokens: 9000}, nil
 		},
 	}
-	res, err := NewReviewVerifier(mock).Verify(t.Context(), VerifyInput{
+	res, err := adversarial.NewReviewVerifier(mock).Verify(t.Context(), adversarial.VerifyInput{
 		SessionID: "sess-1", DiffPatch: "+return a", Cwd: repo, StateDir: t.TempDir(),
 		ForkCount: 1, MaxRounds: 4, CostCapTokens: 500,
 	})
@@ -65,7 +68,7 @@ func TestVerify_CacheTokensAreNotInTheBudget(t *testing.T) {
 	if res.Stopped != "" {
 		t.Errorf("stopped by %q after a few new tokens, want a finished review", res.Stopped)
 	}
-	if want := (CacheTokens{Read: 2 * 9000, Creation: 2 * 700}); res.Unbudgeted != want {
+	if want := (adversarial.CacheTokens{Read: 2 * 9000, Creation: 2 * 700}); res.Unbudgeted != want {
 		t.Errorf("left out of the budget: %+v, want the two answers, %+v", res.Unbudgeted, want)
 	}
 }

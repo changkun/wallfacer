@@ -20,13 +20,21 @@ package adversarial
 import (
 	"context"
 	"fmt"
+	"runtime"
 	"strings"
+	"sync/atomic"
 
 	toposadv "latere.ai/x/topos/adversarial"
 
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/runner"
 )
+
+// Supported is whether reviews run on this system. The engine syncs the folders
+// it writes, which Windows refuses. A test sets it to stand in for another system.
+var Supported atomic.Bool
+
+func init() { Supported.Store(runtime.GOOS != "windows") }
 
 // ReviewVerifier implements [Verifier] using the topos adversarial Engine.
 // It wires a Claude SessionProposer (fork-session) and a HarnessCritic

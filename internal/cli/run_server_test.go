@@ -198,6 +198,9 @@ func TestCommand_RunOpensTheBoard(t *testing.T) {
 	if resp, body := s.do(t, http.MethodGet, "/", ""); resp.StatusCode != http.StatusOK || !strings.Contains(body, `serverApiKey:"key-1"`) || !strings.Contains(body, `mode:"local"`) {
 		t.Errorf("page = %d %s, want the local board with the key", resp.StatusCode, body)
 	}
+	if resp, body := s.doWith(t, http.MethodGet, "/api/config", "", http.Header{"Authorization": {"Bearer key-1"}}); resp.StatusCode != http.StatusOK || !strings.Contains(body, `"version":"dev"`) {
+		t.Errorf("configuration = %d %s, want it to name the version", resp.StatusCode, body)
+	}
 	if resp, _ := s.do(t, http.MethodGet, "/api/config", ""); resp.StatusCode != http.StatusUnauthorized {
 		t.Errorf("API without the key: status %d, want 401", resp.StatusCode)
 	}
@@ -237,6 +240,10 @@ func TestCommand_RunKeepsEarlierState(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// The record of a harness test, as earlier versions kept one, is no task.
+	if _, err := tasks.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Tags: []string{"sandbox-test"}}); err != nil {
+		t.Fatal(err)
+	}
 	tasks.Close()
 
 	s := startRun(t, dir, testDocsFS())
@@ -252,6 +259,9 @@ func TestCommand_RunKeepsEarlierState(t *testing.T) {
 		if !strings.Contains(metrics, want+"\n") {
 			t.Errorf("metrics lack %q:\n%s", want, metrics)
 		}
+	}
+	if strings.Contains(metrics, `status="backlog"`) {
+		t.Errorf("the record of a harness test is counted:\n%s", metrics)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "agent-sessions", "group", "usage.jsonl")); err != nil {
 		t.Errorf("the earlier agent session did not move: %v", err)
@@ -402,8 +412,8 @@ func TestCommand_RunFeedbackWithoutAccount(t *testing.T) {
 	id := s.createTask(t)
 	// The task is not waiting, so the answer is refused, by the task and not by
 	// the check of the caller.
-	if resp, body := s.do(t, http.MethodPost, "/api/tasks/"+id+"/feedback", `{"message":"go on"}`); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "waiting") {
-		t.Errorf("feedback without an account = %d %q, want 400 because the task is not waiting", resp.StatusCode, body)
+	if resp, body := s.do(t, http.MethodPost, "/api/tasks/"+id+"/feedback", `{"message":"go on"}`); resp.StatusCode != http.StatusConflict || !strings.Contains(body, "task_not_waiting") {
+		t.Errorf("feedback without an account = %d %q, want 409 because the task is not waiting", resp.StatusCode, body)
 	}
 	if resp, body := s.do(t, http.MethodGet, "/api/spec-comments", ""); resp.StatusCode != http.StatusUnauthorized || !strings.Contains(body, "sign_in_required") {
 		t.Errorf("spec comments without an account = %d %q, want 401 sign_in_required", resp.StatusCode, body)
