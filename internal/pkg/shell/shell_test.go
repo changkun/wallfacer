@@ -5,6 +5,7 @@ package shell_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -68,7 +69,7 @@ func TestRunStopsWhatTheCommandStarted(t *testing.T) {
 	begin := time.Now()
 	// The child holds the output open, so Run ends early only if it is stopped too.
 	_, err := shell.Run(ctx, t.TempDir(), "sleep 300 & sleep 300")
-	if err != context.DeadlineExceeded {
+	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("err = %v", err)
 	}
 	if took := time.Since(begin); took > 4*time.Second {

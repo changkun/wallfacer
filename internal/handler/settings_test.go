@@ -31,13 +31,6 @@ type settings struct {
 	OversightMinutes int    `json:"oversight_interval"`
 }
 
-func (a *api) settings(t *testing.T) settings {
-	t.Helper()
-	rec := a.do(http.MethodGet, "/api/env", "")
-	wantReply(t, rec, http.StatusOK, "")
-	return decode[settings](t, rec)
-}
-
 // A number that a setting cannot hold is refused with its range, and nothing of
 // the request is stored.
 func TestSettings_NumbersOutOfRangeAreRefused(t *testing.T) {
