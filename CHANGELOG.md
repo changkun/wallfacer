@@ -77,6 +77,9 @@ committed: the commit log already holds that.
 
 ### Fixed
 
+- With sign-in, a page received the changes of tasks that belong to other
+  people and organizations, which its list of tasks leaves out.
+
 - A routine runs an interval after its last run, also when the server was
   restarted in between; one that is overdue runs at once. Every restart began
   the interval again.

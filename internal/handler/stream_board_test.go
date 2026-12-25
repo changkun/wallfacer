@@ -18,7 +18,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"latere.ai/x/pkg/authkit"
 
+	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -60,6 +62,9 @@ func (a *api) connect(t *testing.T, query, lastEventID string) *boardClient {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks/stream"+query, nil).WithContext(ctx)
+	if a.user != nil {
+		req = req.WithContext(auth.WithIdentity(req.Context(), a.user))
+	}
 	if lastEventID != "" {
 		req.Header.Set("Last-Event-ID", lastEventID)
 	}
@@ -226,6 +231,31 @@ func TestTaskStream_SnapshotWhenTheGapIsUnknown(t *testing.T) {
 		a.rename(t, id, fmt.Sprint("title ", i))
 	}
 	a.connect(t, "", first).next(t, "snapshot")
+}
+
+// A person hears of the tasks of their organization only, as in the list.
+func TestTaskStream_OfAnotherOrganizationIsHidden(t *testing.T) {
+	a := newAPI(t)
+	create := func(org string) uuid.UUID {
+		t.Helper()
+		task, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: org, OrgID: org})
+		must(t, err)
+		return task.ID
+	}
+	theirs, own := create("acme"), create("globex")
+	a.user = &authkit.Identity{Sub: "bob", OrgID: "globex"}
+	c := a.connect(t, "", "")
+	event := c.next(t, "snapshot")
+	if got := event.tasks(t); len(got) != 1 || got[0].ID != own {
+		t.Errorf("the snapshot holds %+v, want only the own task", got)
+	}
+	a.rename(t, theirs, "secret")
+	a.rename(t, own, "open")
+	for _, c := range []*boardClient{c, a.connect(t, "", event.id)} {
+		if got := c.next(t, "task-updated").tasks(t)[0]; got.ID != own {
+			t.Errorf("sent %+v, want only the own task", got)
+		}
+	}
 }
 
 // The stream goes on with the workspace that is opened. A task of the one that

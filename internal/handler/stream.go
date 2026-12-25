@@ -60,7 +60,10 @@ func (h *Handler) StreamTasks(w http.ResponseWriter, r *http.Request) {
 		defer h.workspace.Unsubscribe(id)
 		switches = ch
 	}
-	s := boardStream{out: stream, h: h, includeArchived: query.Get("include_archived") == "true"}
+	s := boardStream{
+		out: stream, h: h, viewer: principalFromRequest(r),
+		includeArchived: query.Get("include_archived") == "true",
+	}
 	defer s.leave()
 	if err := s.resume(r.Context(), h.currentBoard(), lastEventID); err != nil {
 		return

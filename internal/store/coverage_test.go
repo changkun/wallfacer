@@ -1164,7 +1164,7 @@ func TestListTasksAndSeq_ExcludesArchived(t *testing.T) {
 	s.SetTaskArchived(bg(), task.ID, true)                 //nolint:errcheck
 
 	// Without includeArchived.
-	tasks, seq, err := s.ListTasksAndSeq(bg(), false)
+	tasks, seq, err := s.ListTasksAndSeq(bg(), nil, false)
 	if err != nil {
 		t.Fatalf("ListTasksAndSeq: %v", err)
 	}
@@ -1176,7 +1176,7 @@ func TestListTasksAndSeq_ExcludesArchived(t *testing.T) {
 	_ = seq
 
 	// With includeArchived.
-	tasks, _, err = s.ListTasksAndSeq(bg(), true)
+	tasks, _, err = s.ListTasksAndSeq(bg(), nil, true)
 	if err != nil {
 		t.Fatalf("ListTasksAndSeq: %v", err)
 	}

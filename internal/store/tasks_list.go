@@ -101,24 +101,12 @@ func (s *Store) ListTasks(_ context.Context, includeArchived bool) ([]Task, erro
 	return tasks, nil
 }
 
-// ListTasksAndSeq returns all tasks (same as ListTasks) together with the
-// current delta sequence number, both read under the same s.mu.RLock() so
-// the snapshot and the sequence ID are guaranteed to be consistent.
-// Callers use the returned seq as the SSE "id:" field on the snapshot event;
-// reconnecting clients replay only deltas with Seq > seq.
-func (s *Store) ListTasksAndSeq(_ context.Context, includeArchived bool) ([]Task, int64, error) {
+// ListTasksAndSeq returns the tasks that p may see together with the number of
+// the last change they contain, read under one lock.
+func (s *Store) ListTasksAndSeq(_ context.Context, p *Principal, includeArchived bool) ([]Task, int64, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-
-	tasks := make([]Task, 0, len(s.tasks))
-	for _, t := range s.tasks {
-		if !includeArchived && t.Archived {
-			continue
-		}
-		tasks = append(tasks, cloneTask(t))
-	}
-	slices.SortFunc(tasks, cmpTaskPositionCreatedAt)
-	return tasks, s.hub.LatestSeq(), nil
+	return s.tasksForPrincipal(p, includeArchived), s.hub.LatestSeq(), nil
 }
 
 // ListWaitingTasksWithSession returns all waiting tasks that have a non-nil

@@ -270,7 +270,7 @@ func TestListTasksAndSeq_ReturnsDeepCloneForNestedFields(t *testing.T) {
 	want := setTaskCloneFixture(t, s.tasks[task.ID])
 	s.mu.Unlock()
 
-	tasks, _, err := s.ListTasksAndSeq(bg(), false)
+	tasks, _, err := s.ListTasksAndSeq(bg(), nil, false)
 	if err != nil {
 		t.Fatalf("ListTasksAndSeq: %v", err)
 	}

@@ -58,6 +58,7 @@ func (b board) missed(eventID string) ([]pubsub.Sequenced[store.TaskDelta], bool
 type boardStream struct {
 	out             *sse.Writer
 	h               *Handler
+	viewer          *store.Principal // who sees the tasks; nil for all of them
 	includeArchived bool
 
 	board        board
@@ -119,7 +120,7 @@ func (s *boardStream) leave() {
 }
 
 func (s *boardStream) sendSnapshot(ctx context.Context) error {
-	tasks, seq, err := s.board.store.ListTasksAndSeq(ctx, s.includeArchived)
+	tasks, seq, err := s.board.store.ListTasksAndSeq(ctx, s.viewer, s.includeArchived)
 	if err != nil {
 		return err
 	}
@@ -143,6 +144,10 @@ func (s *boardStream) change(ctx context.Context, delta pubsub.Sequenced[store.T
 }
 
 func (s *boardStream) send(delta pubsub.Sequenced[store.TaskDelta]) error {
+	// A deleted task comes without its owner; its id alone says nothing.
+	if !delta.Value.Deleted && !s.viewer.Sees(delta.Value.Task) {
+		return nil
+	}
 	name, body := "task-updated", any(delta.Value.Task)
 	if delta.Value.Deleted {
 		name, body = "task-deleted", map[string]string{"id": delta.Value.Task.ID.String()}
