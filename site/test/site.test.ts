@@ -1,0 +1,97 @@
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { build } from '../build.ts';
+import { deadLinks } from '../src/links.ts';
+import { render } from '../src/markdown.ts';
+import { doerOf } from '../src/steps.ts';
+import { en, zh } from '../src/text.ts';
+
+const repo = resolve(import.meta.dir, '../..');
+let out: string;
+let pages: Map<string, string>;
+
+beforeAll(async () => {
+  out = await mkdtemp(join(tmpdir(), 'wallfacer-site-'));
+  pages = await build(out);
+});
+afterAll(() => rm(out, { recursive: true, force: true }));
+
+describe('the built site', () => {
+  // A new document that the reading order does not name would be missing here.
+  test('has a page for every document of the repository', async () => {
+    for (const [folder, path, index] of [['docs/guide', 'docs/', 'usage'], ['docs/internals', 'docs/internals/', 'internals']]) {
+      const names = (await readdir(join(repo, folder))).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3));
+      expect(names.filter((name) => !pages.has(name === index ? path : `${path}${name}/`))).toEqual([]);
+    }
+  });
+
+  test('can be served under any address', () => {
+    for (const [path, html] of pages) expect([path, html.match(/\s(?:href|src|poster|data-src-[a-z-]+)="\/[^"]*"/g)]).toEqual([path, null]);
+  });
+
+  // The cache in front of the server keeps these files for hours.
+  test('names every file beside the pages after its content', async () => {
+    const files = await readdir(join(out, 'a'));
+    expect(files.length).toBeGreaterThan(20);
+    expect(files.filter((f) => !/\.[a-z0-9]{8,}\.[a-z0-9]+$/.test(f))).toEqual([]);
+  });
+
+  test('keeps the English pages in English, but for the way to the other edition', () => {
+    for (const [path, html] of pages) {
+      if (path === zh.path) continue;
+      expect([path, html.replace(/<a [^>]*lang="zh[^>]*>[^<]*<\/a>/, '').match(/\p{Script=Han}+/gu)]).toEqual([path, null]);
+    }
+  });
+
+  test('lists the released versions and leaves out what is not released', () => {
+    const html = pages.get('changelog/')!;
+    expect(html).toContain('id="v0.7.0"');
+    expect(html).not.toContain('Unreleased');
+  });
+});
+
+describe('both languages', () => {
+  test('describe the same switches, steps and screens', () => {
+    const outline = (t: typeof en) => ({
+      switches: t.autonomy.switches.map((s) => s.id), steps: t.autonomy.steps.map((s) => s.id),
+      screens: t.screens.list.map((s) => [s.picture, s.page]), parts: t.film.parts.length, facts: t.facts.rows.length, first: t.install.first.steps.map((s) => s.command),
+    });
+    expect(outline(zh)).toEqual(outline(en));
+  });
+  test('have a switch behind every step that Wallfacer can take over', () => {
+    const idle = en.autonomy.switches.filter((s) => !en.autonomy.steps.some((step) => doerOf(step.id, [s.id]) === 'wallfacer'));
+    expect(idle).toEqual([]);
+  });
+  test('say that nobody checks a task when only Submit is on', () => {
+    expect([['submit'], ['submit', 'test'], ['submit', 'review'], []].map((on) => doerOf('check', on))).toEqual(['nobody', 'wallfacer', 'wallfacer', 'you']);
+  });
+});
+
+test('a link or a section that leads nowhere is found', () => {
+  const all = new Map([['', '<a href="docs/#one">'], ['docs/', '<h2 id="one"><a href="../#two"><a href="../gone/"><img src="../a/x.png"><img src="../a/y.png"><a href="https://example.com">']]);
+  expect(deadLinks(all, new Set(['a/x.png']))).toEqual(['docs/: ../#two', 'docs/: ../gone/', 'docs/: ../a/y.png']);
+});
+
+describe('a document', () => {
+  const page = (source: string) => render(source, {
+    file: 'docs/guide/board.md', pageOf: (file) => (file === 'docs/guide/plan.md' ? '../plan/' : undefined), pictureOf: (name) => `a/${name}`,
+  });
+  test('gives sections the names that the console gives them', () => {
+    expect(page('# Board\n\n## What `Done` does, and why\n\n## See also\n\n## See also').sections.map((s) => s.id)).toEqual(['what-done-does-and-why', 'see-also', 'see-also-1']);
+  });
+  test('leads to the pages of the site, and to GitHub for any other file', () => {
+    const { html } = page('[a](plan.md#states) [b](../../internal/runner/commit.go) [c](https://example.com) [d](#here)');
+    expect([...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual(['../plan/#states', 'https://github.com/changkun/wallfacer/blob/main/internal/runner/commit.go', 'https://example.com', '#here']);
+  });
+  test('shows a picture in both themes', () => {
+    const { html } = page('![The board](images/board.png)');
+    expect(html).toContain('src="a/images/board.png"');
+    expect(html).toContain('src="a/images/board-dark.png"');
+  });
+  test('shows HTML as text and does not mistake a file name for an address', () => {
+    const { html } = page('Run <b onclick="x()">install.sh</b>\n\n<!-- a note for editors -->');
+    expect(html).toBe('<p>Run &lt;b onclick=&quot;x()&quot;&gt;install.sh&lt;/b&gt;</p>\n');
+  });
+});

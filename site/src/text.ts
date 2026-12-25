@@ -1,0 +1,223 @@
+// The words of the start page and of the frame around every page, in both
+// languages. Names of buttons and switches stay as the console shows them.
+import type { Doer, StepId, SwitchId } from './steps.ts';
+
+export interface Text {
+  lang: 'en' | 'zh-Hans';
+  /** Where the start page is, and where the one in the other language is. */
+  path: string;
+  other: { path: string; name: string; label: string; start: string };
+  title: string;
+  description: string;
+  nav: { guide: string; changelog: string; github: string; theme: string; skip: string };
+  copy: { label: string; done: string; failed: string };
+  /** Stands behind a link to a page that is only in English. */
+  english: string;
+  hero: { title: string; text: string; guide: string; runs: string };
+  film: { title: string; note: string; play: string; pause: string; label: string; parts: { title: string; text: string }[] };
+  autonomy: {
+    title: string;
+    text: string;
+    switches: { id: SwitchId; name: string; text: string }[];
+    steps: { id: StepId; name: string }[];
+    by: Record<Doer, string>;
+    left: string;
+    /** What a person still does when every switch is on. */
+    leftAtLast: string;
+    between: string;
+  };
+  screens: { title: string; list: { picture: string; page: string; name: string; short: string; text: string; alt: string }[]; more: string; read: string; enlarge: string };
+  facts: { title: string; rows: { name: string; text: string }[] };
+  install: {
+    title: string;
+    command: { title: string; text: string };
+    files: { title: string; text: string; all: string };
+    needs: { title: string; list: string[] };
+    first: { title: string; steps: { command: string; text: string }[]; next: string };
+  };
+  footer: { by: string; author: string; guide: string; reference: string; changelog: string; releases: string; license: string };
+}
+
+export const REPOSITORY = 'https://github.com/changkun/wallfacer';
+export const INSTALL = 'curl -fsSL https://raw.githubusercontent.com/changkun/wallfacer/main/install.sh | sh';
+
+const newest = (file: string) => `${REPOSITORY}/releases/latest/download/${file}`;
+export const FILES = [
+  { name: 'Linux x86-64', url: newest('wallfacer-linux-amd64') },
+  { name: 'Linux ARM64', url: newest('wallfacer-linux-arm64') },
+  { name: 'Windows x86-64', url: newest('wallfacer-windows-amd64.exe') },
+];
+
+export const en: Text = {
+  lang: 'en',
+  path: '',
+  other: { path: 'zh/', name: '中文', label: 'Read this page in Chinese', start: 'Start page in Chinese' },
+  title: 'Wallfacer: run many coding agents from one board',
+  description: 'Wallfacer gives every task a coding agent and a copy of your project to work in. You see each step, each changed line and the cost, and decide what gets merged.',
+  nav: { guide: 'Guide', changelog: 'Changelog', github: 'Wallfacer on GitHub', theme: 'Light or dark', skip: 'Go to the content' },
+  english: '',
+  copy: { label: 'Copy', done: 'Copied', failed: 'Selected, copy it now' },
+  hero: {
+    title: 'Run many coding agents from one board',
+    text: 'Wallfacer gives every task a coding agent and its own copy of your project. You see each step, each changed line and the cost, and you decide what gets merged. It is open source and runs on your computer; you work in a console in your browser.',
+    guide: 'Read the guide',
+    runs: 'It runs the agents you already use:',
+  },
+  film: {
+    title: 'One task, from description to merge',
+    note: 'Recorded in the console, on the project of a small time tracker. The agent follows a script here, and waiting times are cut.',
+    play: 'Play the film', pause: 'Pause the film', label: 'A task is created, an agent works on it, a comment is written on its changes, and they are merged.',
+    parts: [
+      { title: 'Create a task', text: 'Say what should change and how to check it.' },
+      { title: 'An agent works on it', text: 'It has its own copy of the project, on its own branch. Several tasks can run at once; you set how many (one at first).' },
+      { title: 'Look at the result', text: 'Comment on a changed line, and the agent goes on from there.' },
+      { title: 'Accept it', text: 'Wallfacer commits the work and merges it into your branch.' },
+    ],
+  },
+  autonomy: {
+    title: 'Choose how much runs automatically',
+    text: 'Six switches each hand one step to Wallfacer. All of them are off at first, and you turn on the ones you want. Try them here, where two are on already:',
+    switches: [
+      { id: 'implement', name: 'Implement', text: 'Starts tasks from the backlog while fewer run than you allow' },
+      { id: 'test', name: 'Test', text: 'A second agent tests each result' },
+      { id: 'review', name: 'Review', text: 'One agent defends the change, others look for faults. Replaces Test; not on Windows yet' },
+      { id: 'submit', name: 'Submit', text: 'Merges finished tasks without asking you. With Test or Review on, only those that passed' },
+      { id: 'catchup', name: 'Catch up', text: 'Rebases waiting tasks when your branch has new commits, in repositories with a remote' },
+      { id: 'push', name: 'Push', text: 'Pushes the commits of merged tasks' },
+    ],
+    steps: [
+      { id: 'start', name: 'Start the task' }, { id: 'write', name: 'Write the change' }, { id: 'sync', name: 'Bring it up to date' },
+      { id: 'check', name: 'Check the result' }, { id: 'accept', name: 'Accept and merge' }, { id: 'push', name: 'Push' },
+    ],
+    by: { you: 'You', wallfacer: 'Wallfacer', agent: 'An agent', nobody: 'Nobody' },
+    left: 'Left to you:', leftAtLast: 'create the tasks, and look at what failed', between: ', ',
+  },
+  screens: {
+    title: 'What is in the console',
+    list: [
+      { picture: 'board', page: 'docs/board/', name: 'Board', short: 'Each task is in the column for its state', text: 'What is planned, what runs, what waits for you and what is done. Each card shows the agent, the cost and what the task waits for.', alt: 'The board with its four columns: Backlog, In progress, Waiting and Done' },
+      { picture: 'task-changes', page: 'docs/oversight/', name: 'Changes', short: 'Comment on any changed line', text: 'All changed lines of a task. Click one to write to the agent about it.', alt: 'The changed files of a task, line by line' },
+      { picture: 'plan', page: 'docs/plan/', name: 'Plan', short: 'Design documents that become tasks', text: 'A spec is a short design document, a Markdown file in your repository. Write it with an agent, split it, and send the parts to the board as tasks.', alt: 'An open spec beside the list of all specs' },
+      { picture: 'mission', page: 'docs/mission-control/', name: 'Mission Control', short: 'Which work waits for which, in one graph', text: 'All specs and tasks in one graph. The arrows show which work has to wait for which.', alt: 'A graph of specs and tasks, with the longest chain marked' },
+      { picture: 'agents', page: 'docs/agent-graph/', name: 'Agents', short: 'Your own agents, alone or in a group', text: 'An agent has instructions of its own, for example those of a tester. Write your own agents, choose the program each runs with, and let several work on one task.', alt: 'The list of agents, and a drawing of the group that works on a task' },
+      { picture: 'routines', page: 'docs/routines/', name: 'Routines', short: 'Tasks that repeat at an interval you set', text: 'Tasks that repeat at an interval you set, for example a check of the links in your documentation once a day.', alt: 'The list of routines, each with its interval and its next run' },
+      { picture: 'whiteboard', page: 'docs/whiteboard/', name: 'Whiteboard', short: 'A sheet to draw on', text: 'Each workspace, the folders that you work on together, has a sheet to draw on. It is kept with the tasks.', alt: 'A drawing on the whiteboard' },
+      { picture: 'analytics', page: 'docs/oversight/#the-workspace', name: 'Analytics', short: 'What the agents cost', text: 'Money and tokens by day, by kind of work and by folder, with the most expensive tasks. Money is shown for the agents that report it.', alt: 'The cost of the last 30 days as a chart and a table' },
+    ],
+    more: 'The console also has chats with an agent, a file editor and a terminal. One search finds tasks, specs, commands and pages of the guide.',
+    read: 'Read more in the guide', enlarge: 'Enlarge the picture',
+  },
+  facts: {
+    title: 'Your code, your computer, your costs',
+    rows: [
+      { name: 'Your code', text: 'Each task works in a git worktree, a second copy of the project with its own branch. Your own files stay as they are until a result is merged.' },
+      { name: 'Your computer', text: 'Wallfacer is a single program on your computer. It keeps tasks and history in a folder of your home directory. You need no Wallfacer account.' },
+      { name: 'Your agents', text: 'Claude Code, Codex, Cursor, OpenCode and Pi are the programs you installed. They use your own subscription or API key, and run with the rights of your user account.' },
+      { name: 'Your costs', text: 'Every task shows what it has cost, if its agent reports it. You can limit the time of a run, and the dollars or input tokens of a task.' },
+      { name: 'Your history', text: 'Every step of every agent is kept, so you can look up later what an agent did, how long it took and what it cost.' },
+      { name: 'Before 1.0', text: 'Commands, settings and stored files can still change from one release to the next. The changelog lists these changes.' },
+    ],
+  },
+  install: {
+    title: 'Install',
+    command: { title: 'macOS and Linux', text: 'The script puts the newest release into /usr/local/bin, or into ~/.local/bin if it has no permission to write there. It tells you if that folder is not on your PATH.' },
+    files: { title: 'Or download the file', text: 'The file is the whole program. Rename it to wallfacer (on Windows wallfacer.exe) and move it to a folder on your PATH. On Linux, make it executable with chmod +x.', all: 'All releases and checksums' },
+    needs: { title: 'Before you install', list: ['Claude Code, with a Claude subscription or an API key. Wallfacer needs it even if another agent does the work', 'Git'] },
+    first: {
+      title: 'Start it',
+      steps: [
+        { command: 'wallfacer run', text: 'opens the console in your browser, where you choose the folder to work in' },
+        { command: 'wallfacer doctor', text: 'checks the setup if something does not work' },
+      ],
+      next: 'Your first task, step by step',
+    },
+  },
+  footer: { by: 'Made by', author: 'Changkun Ou', guide: 'Guide', reference: 'Technical reference', changelog: 'Changelog', releases: 'Releases', license: 'MIT License' },
+};
+
+export const zh: Text = {
+  lang: 'zh-Hans',
+  path: 'zh/',
+  other: { path: '', name: 'English', label: '阅读英文版', start: '英文首页' },
+  title: 'Wallfacer：在一块看板上运行多个编程 agent',
+  description: 'Wallfacer 为每个任务分配一个编程 agent 和一份独立的项目副本。每一步操作、每一行改动和花费都能看到，是否合并由你决定。',
+  nav: { guide: '指南', changelog: '更新日志', github: 'GitHub 上的 Wallfacer', theme: '切换浅色与深色', skip: '跳到正文' },
+  english: '（英文）',
+  copy: { label: '复制', done: '已复制', failed: '已选中，请手动复制' },
+  hero: {
+    title: '在一块看板上运行多个编程 agent',
+    text: 'Wallfacer 为每个任务分配一个编程 agent 和一份独立的项目副本。每一步操作、每一行改动和花费你都能看到，是否合并由你决定。它是开源软件，在你自己的电脑上运行，通过浏览器里的控制台使用。',
+    guide: '阅读指南',
+    runs: '支持你已经在用的 agent：',
+  },
+  film: {
+    title: '一个任务，从创建到合并',
+    note: '画面录自真实的控制台，示例项目是一个记录工时的小工具。片中的 agent 按脚本演示，等待的时间已经剪掉。',
+    play: '播放', pause: '暂停', label: '创建一个任务，agent 开始工作，评论其中一行改动，最后合并。',
+    parts: [
+      { title: '创建任务', text: '说明要改什么，以及怎样检查。' },
+      { title: 'agent 开始工作', text: '它在自己的分支上，使用独立的项目副本。多个任务可以同时运行，数量由你设定（最初是一个）。' },
+      { title: '查看结果', text: '评论某一行改动，agent 会接着修改。' },
+      { title: '验收并合并', text: 'Wallfacer 提交这些改动，并合并到你的分支。' },
+    ],
+  },
+  autonomy: {
+    title: '自动化到什么程度，由你决定',
+    text: '六个开关各对应一个步骤，打开后由 Wallfacer 自动完成。最初全部关闭，需要哪个就打开哪个。可以在这里试一试，其中两个已经打开：',
+    switches: [
+      { id: 'implement', name: 'Implement', text: '运行中的任务未达到上限时，自动开始待办任务' },
+      { id: 'test', name: 'Test', text: '由另一个 agent 测试每个结果' },
+      { id: 'review', name: 'Review', text: '一个 agent 为改动辩护，其他 agent 挑错。代替 Test，暂不支持 Windows' },
+      { id: 'submit', name: 'Submit', text: '自动合并已完成的任务，不再询问你。打开 Test 或 Review 后，只合并通过的任务' },
+      { id: 'catchup', name: 'Catch up', text: '你的分支有新提交时，对等待中的任务执行 rebase。仓库需要有远程地址' },
+      { id: 'push', name: 'Push', text: '推送已合并任务的提交' },
+    ],
+    steps: [
+      { id: 'start', name: '开始任务' }, { id: 'write', name: '修改代码' }, { id: 'sync', name: '与你的分支同步' },
+      { id: 'check', name: '检查结果' }, { id: 'accept', name: '验收并合并' }, { id: 'push', name: '推送' },
+    ],
+    by: { you: '你', wallfacer: 'Wallfacer', agent: 'agent', nobody: '无人检查' },
+    left: '留给你的工作：', leftAtLast: '创建任务，处理失败的任务', between: '、',
+  },
+  screens: {
+    title: '控制台里有什么',
+    list: [
+      { picture: 'board', page: 'docs/board/', name: 'Board 看板', short: '每个任务都在对应状态的列中', text: '四列分别是计划中、运行中、等你处理和已完成的任务。卡片上标明由哪个 agent 执行、花费多少、在等什么。', alt: '看板的四列：Backlog、In progress、Waiting 和 Done' },
+      { picture: 'task-changes', page: 'docs/oversight/', name: 'Changes 改动', short: '可以评论任意一行改动', text: '一个任务改动的所有代码行。点击其中一行，就可以把意见写给 agent。', alt: '一个任务改动的文件，逐行显示' },
+      { picture: 'plan', page: 'docs/plan/', name: 'Plan 规划', short: '设计文档，拆分后成为任务', text: '设计文档（spec）是仓库里的 Markdown 文件。可以和 agent 一起写、拆分，拆出的各部分会成为看板上的任务。', alt: '一份打开的设计文档，旁边是全部文档的列表' },
+      { picture: 'mission', page: 'docs/mission-control/', name: 'Mission Control 总览图', short: '一张图看清依赖关系', text: '所有设计文档和任务画在一张图里，箭头表示哪项工作要等哪项工作完成。', alt: '设计文档和任务的关系图，最长的一条链已标出' },
+      { picture: 'agents', page: 'docs/agent-graph/', name: 'Agents', short: '自定义 agent，可单独或协作完成任务', text: '每个 agent 有自己的指令，例如专门负责测试。你可以编写自己的 agent，选择各自用哪个程序运行，也可以让几个 agent 协作完成一个任务。', alt: 'agent 列表，以及合作完成一个任务的一组 agent' },
+      { picture: 'routines', page: 'docs/routines/', name: 'Routines 定期任务', short: '按设定的间隔重复执行的任务', text: '按设定的间隔重复执行的任务，例如每天检查一次文档里的链接。', alt: '定期任务的列表，标明间隔和下一次执行的时间' },
+      { picture: 'whiteboard', page: 'docs/whiteboard/', name: 'Whiteboard 白板', short: '一张用来画图的画布', text: '每个工作区，也就是你一起处理的几个文件夹，都有一张画布，和任务保存在一起。', alt: '白板上的一张图' },
+      { picture: 'analytics', page: 'docs/oversight/#the-workspace', name: 'Analytics 统计', short: 'agent 花了多少钱', text: '按日期、工作类型和文件夹统计花费与 token，并列出花费最高的任务。只有会报告花费的 agent 才显示金额。', alt: '最近 30 天的花费，用图和表格显示' },
+    ],
+    more: '控制台里还有与 agent 的对话、文件编辑器和终端，并可以搜索任务、设计文档、命令和指南。控制台和指南目前只有英文。',
+    read: '在指南中阅读', enlarge: '放大图片',
+  },
+  facts: {
+    title: '你的代码、电脑和花费',
+    rows: [
+      { name: '代码', text: '每个任务都在独立的 git worktree 中进行，也就是项目的另一份副本，有自己的分支。合并结果之前，你自己的文件不会变。' },
+      { name: '电脑', text: 'Wallfacer 是在你电脑上运行的单个程序，任务和历史保存在用户目录下的一个文件夹里，不需要注册 Wallfacer 账号。' },
+      { name: 'agent', text: 'Claude Code、Codex、Cursor、OpenCode 和 Pi 都是你自己安装的程序，使用你自己的订阅或 API 密钥，并以你的用户权限运行。' },
+      { name: '花费', text: '每个任务都显示已经花了多少钱，前提是所用的 agent 会报告花费。可以限制每次运行的时间，以及每个任务的金额或输入 token。' },
+      { name: '历史', text: '每个 agent 的每一步都会保留，以后可以查到它做了什么、用了多少时间和花费。' },
+      { name: '版本', text: 'Wallfacer 还没有到 1.0。命令、设置和保存的文件在版本之间可能变化，更新日志会列出这些变化。' },
+    ],
+  },
+  install: {
+    title: '安装',
+    command: { title: 'macOS 和 Linux', text: '脚本把最新版本放到 /usr/local/bin；没有写入权限时，放到 ~/.local/bin。如果这个文件夹不在 PATH 中，脚本会提示。' },
+    files: { title: '或者下载文件', text: '下载的单个文件就是完整程序。把它改名为 wallfacer（Windows 上是 wallfacer.exe），放到 PATH 中的一个文件夹里。在 Linux 上请先用 chmod +x 加上执行权限。', all: '全部版本与校验和' },
+    needs: { title: '安装前需要', list: ['Claude Code，以及 Claude 订阅或 API 密钥。即使由其他 agent 完成任务，也需要它', 'Git'] },
+    first: {
+      title: '安装之后',
+      steps: [
+        { command: 'wallfacer run', text: '在浏览器中打开控制台，选择 agent 要处理的项目文件夹' },
+        { command: 'wallfacer doctor', text: '遇到问题时，检查安装和设置' },
+      ],
+      next: '一步步完成第一个任务',
+    },
+  },
+  footer: { by: '作者', author: '欧长坤', guide: '指南', reference: '技术文档', changelog: '更新日志', releases: '发布版本', license: 'MIT 许可证' },
+};
