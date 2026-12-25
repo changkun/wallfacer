@@ -19,6 +19,9 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
+// Path is where an instance connects at a server.
+const Path = "/api/coordination/ws"
+
 // Frame type discriminators. Every frame on the connection is a JSON object
 // whose "type" selects the payload. A peer ignores a type it does not know, so
 // a newer one does not break an older one.
