@@ -1,13 +1,17 @@
 <script setup lang="ts">
-// A branch that fails its checks: since when, and whose work can be the reason.
-import { computed } from 'vue';
+// A branch that fails its checks: since when, whose work can be the reason, and
+// what the checks say.
+import { computed, ref } from 'vue';
 import type { Full } from '../api/types';
 import type { ShippingFailure } from '../api/types.gen';
 import { dateTime, time } from '../lib/format';
 import { taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
+import CommitChecks from './CommitChecks.vue';
 
-const props = defineProps<{ branch: string; failure: Full<ShippingFailure> }>();
+const props = defineProps<{ branch: string; folder: string; failure: Full<ShippingFailure> }>();
+defineEmits<{ changed: [] }>();
+const open = ref(false);
 const now = useNow();
 const DAY = 24 * 60 * 60 * 1000;
 // Within a day the hour says enough.
@@ -27,7 +31,11 @@ const since = computed(() => (now.value - Date.parse(props.failure.since) < DAY 
         </template>
       </p>
     </div>
-    <div class="failure__actions"><slot /></div>
+    <div class="failure__actions">
+      <button type="button" class="btn quiet" :aria-expanded="open" @click="open = !open">Checks</button>
+      <slot />
+    </div>
+    <div v-if="open" class="failure__checks"><CommitChecks :folder="folder" :commit="failure.commit" @changed="$emit('changed')" /></div>
   </section>
 </template>
 
@@ -64,5 +72,9 @@ const since = computed(() => (now.value - Date.parse(props.failure.since) < DAY 
 .failure__actions {
   display: flex;
   gap: 6px;
+}
+.failure__checks {
+  flex: 1 1 100%;
+  min-width: 0;
 }
 </style>

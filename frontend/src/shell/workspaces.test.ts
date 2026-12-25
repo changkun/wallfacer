@@ -6,14 +6,17 @@ import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
 import { alerts, aWorkspace, connection, control, FakeStream, fill, gone, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { aRepository } from '../../tests/shipping';
+import type { Repository } from '../shipping/facts';
 import BranchMenu from './BranchMenu.vue';
 import WorkspaceBranches from './WorkspaceBranches.vue';
 import WorkspaceDialog from './WorkspaceDialog.vue';
 import WorkspaceMenu from './WorkspaceMenu.vue';
 
-const one = { id: 'one', name: 'app', folders: ['/Users/me/app'] } as Workspace;
-const two = { id: 'two', name: 'site', folders: ['/Users/me/site'] } as Workspace;
-const empty = { id: 'three', name: 'old', folders: [] as string[] } as Workspace;
+const named = (id: string, name: string, folders: string[]): Workspace => ({ ...aWorkspace(id, folders).workspace, name });
+const one = named('one', 'app', ['/Users/me/app']);
+const two = named('two', 'site', ['/Users/me/site']);
+const empty = named('three', 'old', []);
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
@@ -206,6 +209,26 @@ describe('the branches', () => {
     expect(toasts()).toEqual([expect.stringContaining('Commit your changes first.')]);
     expect(document.querySelector('.branch-panel')).not.toBeNull();
     expect(changed()).toBe(0);
+  });
+
+  it('has a dot while the branch that work lands on fails or is checked', async () => {
+    const folder = { path: '/srv/api', name: 'api', is_git_repo: true, branch: 'main', has_remote: false, ahead_count: 0, behind_count: 0 };
+    const failure = { commit: 'c1', subject: 'x', since: new Date().toISOString(), tasks: [], others: false };
+    const repository = aRepository({ folder: '/srv/api' });
+    let state: Partial<Repository> = { failure };
+    openWorkspace('one', ['/srv/api']);
+    serve({ 'GET /git/status': [folder], 'GET /shipping': () => ({ repositories: [{ ...repository, ...state }], coming: [], others: [], others_total: 0 }) });
+    await show(WorkspaceBranches, { pinia });
+    const dot = () => document.querySelector('.branch-button [role="img"]')?.getAttribute('aria-label');
+    expect(dot()).toBe('main fails');
+    state = { checks: 'running' };
+    document.dispatchEvent(new Event('visibilitychange'));
+    await settle();
+    expect(dot()).toBe('The checks of main run');
+    state = { checks: 'passed' };
+    document.dispatchEvent(new Event('visibilitychange'));
+    await settle();
+    expect(dot()).toBeUndefined();
   });
 
   it('says when the branches cannot be read', async () => {

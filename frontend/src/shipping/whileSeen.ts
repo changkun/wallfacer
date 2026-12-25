@@ -1,10 +1,8 @@
-// What happens on GitHub reaches this page only when it asks. It asks while
+// What happens on GitHub reaches the console only when it asks. It asks while
 // somebody looks at it, and at once when they come back.
 import { onMounted, onScopeDispose } from 'vue';
 
-const EVERY_MS = 30_000;
-
-export function useWhileSeen(reload: () => unknown, every = EVERY_MS) {
+export function useWhileSeen(reload: () => unknown, every: number) {
   let timer: ReturnType<typeof setInterval> | undefined;
   function follow() {
     clearInterval(timer);

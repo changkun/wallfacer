@@ -1,16 +1,20 @@
 <script setup lang="ts">
-// What a repository has on its branch and has not released, and its releases.
+// What a repository has on its branch and has not released, where it runs, and
+// its releases.
 import { computed, ref } from 'vue';
-import { ago, date, dateTime, plural } from '../lib/format';
+import { ago, dateTime, plural } from '../lib/format';
 import { taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
+import CommitChecks from './CommitChecks.vue';
+import DeployedPart from './DeployedPart.vue';
+import ReleasedPart from './ReleasedPart.vue';
 import ShippingRow from './ShippingRow.vue';
 import ShippingSection from './ShippingSection.vue';
 import StateDot from './StateDot.vue';
 import { CHECK, branchFact, waitingText, type Repository } from './facts';
 
 const props = defineProps<{ repository: Repository; /** It is the only one of the workspace. */ alone: boolean }>();
-defineEmits<{ release: [] }>();
+defineEmits<{ release: []; changed: [] }>();
 
 const FEW = 8;
 const now = useNow();
@@ -18,8 +22,12 @@ const state = computed(() => branchFact(props.repository));
 const all = ref(false);
 const waiting = computed(() => (all.value ? props.repository.waiting : props.repository.waiting.slice(0, FEW)));
 /** Some repositories make no releases, and what is on the branch is all there is. */
-const releases = computed(() => props.repository.releases.length > 0);
-const why = computed(() => (props.repository.releasable ? undefined : `No commit after ${props.repository.releases[0]?.tag ?? 'the first'} has passed its checks`));
+const releases = computed(() => props.repository.by_tag || props.repository.releases.length > 0);
+const why = computed(() => {
+  if (props.repository.releasable || props.repository.releasing) return undefined;
+  const last = props.repository.releases[0]?.tag;
+  return last ? `No commit after ${last} has passed its checks` : 'No commit has passed its checks';
+});
 </script>
 
 <template>
@@ -31,23 +39,24 @@ const why = computed(() => (props.repository.releasable ? undefined : `No commit
       <a v-if="repository.url" class="btn quiet" :href="repository.url" target="_blank" rel="noopener">Open on GitHub</a>
     </header>
     <ShippingSection v-if="repository.waiting.length" :title="releases ? 'Not released yet' : `On ${repository.branch}`" :about="releases ? waitingText(repository) : undefined">
-      <template v-if="repository.next.length" #action>
-        <button type="button" class="btn quiet lead" :disabled="!repository.releasable" :title="why" @click="$emit('release')">Release</button>
+      <template v-if="repository.by_tag" #action>
+        <button type="button" class="btn quiet lead" :disabled="!repository.releasable || repository.releasing" :title="why" @click="$emit('release')">
+          {{ repository.releasing ? 'Releasing…' : 'Release' }}
+        </button>
       </template>
       <ShippingRow
         v-for="change in waiting" :key="change.commit" :dot="change.checks ? CHECK[change.checks].dot : 'none'" :state="change.checks ? CHECK[change.checks].text : 'No checks'"
         :name="change.title" :to="change.task ? taskLink(change.task.id) : undefined" :mark="change.commit.slice(0, 8)" :fact="ago(change.at, now)" :hint="dateTime(change.at, now)"
-      />
+        :more="change.checks ? 'Checks' : undefined"
+      >
+        <template #below><CommitChecks :folder="repository.folder" :commit="change.commit" @changed="$emit('changed')" /></template>
+      </ShippingRow>
       <li v-if="repository.waiting.length > FEW" class="repository__more">
         <button type="button" class="btn quiet" @click="all = !all">{{ all ? 'Show fewer' : `Show ${plural(repository.waiting.length - FEW, 'more', 'more')}` }}</button>
       </li>
     </ShippingSection>
-    <ShippingSection v-if="releases" title="Released">
-      <ShippingRow
-        v-for="release in repository.releases" :key="release.tag" dot="ok" state="Released" :name="release.tag" :href="release.url || undefined"
-        :mark="date(release.at, now)" :fact="release.tasks ? plural(release.tasks, 'task') : ''" :hint="dateTime(release.at, now)"
-      />
-    </ShippingSection>
+    <DeployedPart :repository="repository" />
+    <ReleasedPart :repository="repository" />
   </section>
 </template>
 

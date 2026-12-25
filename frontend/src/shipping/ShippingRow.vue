@@ -1,31 +1,42 @@
 <script setup lang="ts">
 // One line of the shipping page: its state, its name, the number or commit it is
 // known by, and the one fact that matters now. A press on the name opens what it
-// is about.
+// is about, and one on the fact shows what is behind it, below the line.
+import { ref } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
+import AppIcon from '../ui/AppIcon.vue';
 import StateDot from './StateDot.vue';
 import type { Dot } from './facts';
 
-defineProps<{ dot: Dot; state?: string; name: string; to?: RouteLocationRaw; href?: string; mark?: string; /** Where its number leads, when the name leads to a task. */ markHref?: string; fact?: string; hint?: string }>();
+defineProps<{
+  dot: Dot; state?: string; name: string; to?: RouteLocationRaw; href?: string;
+  mark?: string; /** Where its number leads, when the name leads to a task. */ markHref?: string;
+  fact?: string; hint?: string; /** What the line has below it, as in "Checks". Without it there is nothing to open. */ more?: string;
+}>();
+const open = ref(false);
 </script>
 
 <template>
-  <li class="ship-row">
+  <li class="ship-row" :class="{ 'ship-row--open': open && more }">
     <StateDot class="ship-row__dot" :dot="dot" :label="state" />
     <RouterLink v-if="to" class="ship-row__name" :to="to" :title="name">{{ name }}</RouterLink>
     <a v-else-if="href" class="ship-row__name" :href="href" target="_blank" rel="noopener" :title="name">{{ name }}</a>
     <span v-else class="ship-row__name" :title="name">{{ name }}</span>
     <a v-if="markHref" class="ship-row__mark" :href="markHref" target="_blank" rel="noopener" :aria-label="`${mark} on GitHub`">{{ mark }}</a>
     <span v-else class="ship-row__mark">{{ mark }}</span>
-    <span class="ship-row__fact" :title="hint">{{ fact }}</span>
+    <button v-if="more" type="button" class="ship-row__fact ship-row__more" :title="hint" :aria-label="`${more} of ${name}: ${fact}`" :aria-expanded="open" @click="open = !open">
+      <span>{{ fact }}</span><AppIcon name="chevron-down" :size="13" />
+    </button>
+    <span v-else class="ship-row__fact" :title="hint">{{ fact }}</span>
     <span class="ship-row__action"><slot /></span>
+    <div v-if="open && more" class="ship-row__below"><slot name="below" /></div>
   </li>
 </template>
 
 <style scoped>
 .ship-row {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1.2fr) 72px minmax(0, 1.4fr) 72px;
+  grid-template-columns: 16px minmax(0, 1.2fr) 72px minmax(0, 1.4fr) auto;
   align-items: center;
   gap: 0 10px;
   min-height: 34px;
@@ -34,7 +45,7 @@ defineProps<{ dot: Dot; state?: string; name: string; to?: RouteLocationRaw; hre
   font-size: var(--fs-base);
   transition: background-color var(--dur-hover);
 }
-.ship-row:hover {
+.ship-row:hover:not(.ship-row--open) {
   background: var(--bg-hover);
 }
 .ship-row__dot {
@@ -69,8 +80,45 @@ a.ship-row__mark:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.ship-row__more {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 4px;
+  max-width: 100%;
+  min-height: 26px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ship-row__more:hover {
+  color: var(--ink);
+}
+.ship-row__more > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ship-row__more > svg {
+  flex: none;
+  color: var(--ink-4);
+  transition: transform var(--dur-hover);
+}
+.ship-row__more[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
 .ship-row__action {
+  display: flex;
   justify-self: end;
+  min-width: 72px;
+  justify-content: flex-end;
+}
+.ship-row__below {
+  grid-column: 2 / -1;
+  min-width: 0;
+  padding: 0 0 8px;
 }
 /* The number stands above the fact. */
 @media (max-width: 600px) {
@@ -88,6 +136,7 @@ a.ship-row__mark:hover {
   .ship-row__action {
     grid-column: 3;
     grid-row: 2;
+    min-width: 0;
   }
 }
 </style>

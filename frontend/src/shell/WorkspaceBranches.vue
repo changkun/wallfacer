@@ -10,6 +10,9 @@ import { useSse } from '../lib/useSse';
 import { useResource } from '../ui/resource';
 import BranchMenu from './BranchMenu.vue';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { branchFact } from '../shipping/facts';
+import { useShippingStore } from '../shipping/state';
+import { useWhileSeen } from '../shipping/whileSeen';
 
 /** One folder, as …/git/status reports it. */
 interface Folder {
@@ -29,6 +32,16 @@ const workspace = useOpenWorkspaceStore();
 const folders = useResource((signal) => api<Folder[] | null>('GET', inWorkspace('/git/status'), undefined, signal), { forgetOn: [() => workspace.id] });
 const repositories = computed(() => (folders.data.value ?? []).filter((f) => f.is_git_repo && f.branch));
 useSse({ url: () => inWorkspace('/git/stream'), listeners: { message: (data) => { folders.data.value = data as Folder[] | null; } } });
+
+// The checks of the branch that work lands on. A branch that passes needs no sign.
+const EVERY_MS = 120_000;
+const { page: shipping } = useShippingStore();
+useWhileSeen(shipping.reload, EVERY_MS);
+function stateOf(f: Folder) {
+  const repository = shipping.data.value?.repositories.find((r) => r.folder === f.path);
+  const fact = repository && branchFact(repository);
+  return fact?.dot === 'err' || fact?.dot === 'run' ? fact : undefined;
+}
 
 interface Operation { label: string; path: string; done: string; failed: string }
 const OPERATIONS = {
@@ -77,7 +90,7 @@ function withTasks(e: unknown): unknown {
     <li v-for="f in repositories" :key="f.path">
       <BranchMenu
         :folder="f.path" :branch="f.branch" :label="repositories.length > 1 ? `${f.name}: ${f.branch}` : f.branch"
-        @changed="folders.reload()"
+        :state="stateOf(f)" @changed="folders.reload()"
       />
       <span v-if="f.behind_count > 0" class="branch-count" :title="`${plural(f.behind_count, 'commit')} behind the remote`">
         <AppIcon name="down" :size="10" />{{ f.behind_count }}

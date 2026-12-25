@@ -2,10 +2,11 @@
 // Makes a release of what is on the branch. Everybody can see a tag and it is
 // never moved, so the dialog says what will happen and only a person presses.
 import { computed, ref } from 'vue';
-import { api } from '../api/client';
+import { api, ApiError } from '../api/client';
 import type { ReleaseRequest, ReleaseResult } from '../api/types.gen';
 import { ago, plural } from '../lib/format';
 import { useNow } from '../lib/useNow';
+import { inWorkspace } from '../stores/openWorkspace';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import AppSegments from '../ui/AppSegments.vue';
@@ -22,7 +23,8 @@ const now = useNow();
 const commit = ref(props.repository.releasable);
 const commits = releasable(props.repository).map((c) => ({ value: c.commit, label: `${c.commit.slice(0, 8)}  ${c.title}`, hint: ago(c.at, now.value) }));
 const choices = [...props.repository.next.map((v) => ({ value: v, label: v })), { value: OTHER, label: 'Another' }];
-const chosen = ref(props.repository.next[0]);
+// Before the first release nothing says what a version looks like here.
+const chosen = ref(props.repository.next[0] ?? OTHER);
 const typed = ref('');
 const version = computed(() => chosen.value || typed.value.trim());
 
@@ -30,9 +32,17 @@ const written = ref<string | null>(null);
 const notes = computed({ get: () => written.value ?? notesOf(props.repository, commit.value), set: (text) => { written.value = text; } });
 const work = computed(() => included(props.repository, commit.value));
 
-const releasing = useAction(() => {
+/** What git or the command said when it failed. */
+const said = ref('');
+const releasing = useAction(async () => {
+  said.value = '';
   const body: ReleaseRequest = { folder: props.repository.folder, commit: commit.value, version: version.value, notes: props.repository.command ? '' : notes.value };
-  return api<ReleaseResult>('POST', '/api/shipping/release', body);
+  try {
+    return await api<ReleaseResult>('POST', inWorkspace('/shipping/release'), body);
+  } catch (e) {
+    if (e instanceof ApiError && typeof e.details.output === 'string') said.value = e.details.output;
+    throw e;
+  }
 }, { failed: `${props.repository.name} was not released.`, inline: true, done: (made) => `${made.tag} is released` });
 async function release() {
   if (await releasing.run()) emit('released');
@@ -44,8 +54,8 @@ async function release() {
     <div class="release">
       <div class="release__field">
         <span class="release__label">Version</span>
-        <AppSegments v-model="chosen" label="Version" :options="choices" />
-        <input v-if="!chosen" v-model="typed" type="text" class="field" aria-label="Another version" placeholder="v1.0.0" autocomplete="off" spellcheck="false">
+        <AppSegments v-if="repository.next.length" v-model="chosen" label="Version" :options="choices" />
+        <input v-if="!chosen" v-model="typed" type="text" class="field" :aria-label="repository.next.length ? 'Another version' : 'Version'" placeholder="v1.0.0" autocomplete="off" spellcheck="false">
       </div>
       <div class="release__field">
         <span class="release__label">Commit</span>
@@ -65,7 +75,10 @@ async function release() {
       </div>
     </div>
     <template #foot>
-      <p v-if="releasing.error.value" class="release__error" role="alert">{{ releasing.error.value }}</p>
+      <div v-if="releasing.error.value" class="release__error" role="alert">
+        <p>{{ releasing.error.value }}</p>
+        <pre v-if="said" tabindex="0">{{ said }}</pre>
+      </div>
       <button type="button" class="btn ghost" :disabled="releasing.busy()" @click="emit('close')">Cancel</button>
       <button type="button" class="btn" :disabled="!isTag(version) || releasing.busy()" @click="release">{{ releasing.busy() ? 'Releasing…' : `Release ${version}` }}</button>
     </template>
@@ -101,9 +114,22 @@ async function release() {
 }
 .release__error {
   flex: 1 1 100%;
+  min-width: 0;
+  font-size: var(--fs-base);
+}
+.release__error p {
   margin: 0;
   color: var(--err-ink);
-  font-size: var(--fs-base);
+}
+.release__error pre {
+  max-height: 180px;
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border-radius: var(--r-sm);
+  background: var(--bg-sunk);
+  color: var(--ink-2);
+  font: var(--fs-sm) / 1.5 var(--font-mono);
   white-space: pre-wrap;
 }
 </style>

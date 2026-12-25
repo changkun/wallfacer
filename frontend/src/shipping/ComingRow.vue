@@ -3,20 +3,27 @@
 // wallfacer, in review, or in the merge queue of the host.
 import { computed } from 'vue';
 import { taskLink } from '../lib/links';
+import CommitChecks from './CommitChecks.vue';
+import MergeButton from './MergeButton.vue';
 import ShippingRow from './ShippingRow.vue';
-import { factOf, type Coming } from './facts';
+import { factOf, hasChecks, mergeable, type Coming, type Repository } from './facts';
 
-const props = defineProps<{ work: Coming; branch: string; /** Its name, when the workspace has several. */ repository?: string }>();
-const fact = computed(() => factOf(props.work, props.branch));
+const props = defineProps<{ work: Coming; repository: Repository; /** The workspace has several, so the row names its own. */ several: boolean }>();
+defineEmits<{ changed: [] }>();
+const fact = computed(() => factOf(props.work, props.repository.branch));
 const pull = computed(() => props.work.pull);
-const text = computed(() => [props.repository, !props.work.task && pull.value?.author, fact.value.text].filter(Boolean).join(' · '));
+const text = computed(() => [props.several && props.repository.name, !props.work.task && pull.value?.author, fact.value.text].filter(Boolean).join(' · '));
 </script>
 
 <template>
   <ShippingRow
     :dot="fact.dot" :name="work.task?.title || pull?.title || 'Untitled'" :to="work.task ? taskLink(work.task.id) : undefined" :href="pull?.url"
-    :mark="pull ? `#${pull.number}` : ''" :mark-href="work.task ? pull?.url : undefined" :fact="text"
+    :mark="pull ? `#${pull.number}` : ''" :mark-href="work.task ? pull?.url : undefined" :fact="text" :more="pull && hasChecks(pull.checks) ? 'Checks' : undefined"
   >
     <a v-if="pull?.waits_for_me" class="btn quiet" :href="`${pull.url}/files`" target="_blank" rel="noopener">Review</a>
+    <MergeButton v-else-if="pull && mergeable(pull)" :pull="pull" :folder="repository.folder" :branch="repository.branch" @merged="$emit('changed')" />
+    <template #below>
+      <CommitChecks v-if="pull" :folder="repository.folder" :commit="pull.head" :pull="pull.number" @changed="$emit('changed')" />
+    </template>
   </ShippingRow>
 </template>

@@ -11,8 +11,10 @@ import { usePlace } from '../ui/place';
 import { useResource } from '../ui/resource';
 import { isComposing } from '../ui/composing';
 import { inWorkspace } from '../stores/openWorkspace';
+import StateDot from '../shipping/StateDot.vue';
+import type { Fact } from '../shipping/facts';
 
-const props = defineProps<{ folder: string; branch: string; label: string }>();
+const props = defineProps<{ folder: string; branch: string; label: string; /** What is wrong or unfinished on the branch that work lands on. */ state?: Fact }>();
 const emit = defineEmits<{ changed: [] }>();
 
 const open = ref(false);
@@ -64,6 +66,7 @@ function onEnter(e: Event) {
     aria-haspopup="dialog" :aria-expanded="open" @click="open = !open"
   >
     <AppIcon name="branch" :size="12" /><span>{{ label }}</span>
+    <StateDot v-if="state" :dot="state.dot" :label="state.text" />
   </button>
   <Teleport to="body">
     <div v-if="open" ref="panel" class="branch-panel pop" role="dialog" aria-label="Branches" :style="style">
@@ -117,7 +120,7 @@ function onEnter(e: Event) {
   margin: 0 2px;
   color: var(--ink-3);
 }
-.branch-button > span,
+.branch-button > span:not([role='img']),
 .branch-item > span {
   min-width: 0;
   overflow: hidden;

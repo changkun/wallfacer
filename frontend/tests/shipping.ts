@@ -1,0 +1,41 @@
+// What the shipping page shows, for the tests about it.
+import type { Full } from '../src/api/types';
+import type { ShippingPull } from '../src/api/types.gen';
+import type { Coming, Page, Repository } from '../src/shipping/facts';
+import ShippingPage from '../src/shipping/ShippingPage.vue';
+import { useTaskStore } from '../src/stores/tasks';
+import ConfirmDialog from '../src/ui/ConfirmDialog.vue';
+import { serve, show, stores } from './page';
+
+export const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
+export const commit = (n: number) => String(n).repeat(40);
+
+type Pull = Full<ShippingPull>;
+export const aPull = (over: Partial<Pull> = {}): Pull => ({
+  number: 8, title: 'Quote in a reply', url: 'https://github.example/octo/tally/pull/8', author: 'anna', draft: false, head: commit(9),
+  checks: { state: 'passed', passed: 5, failed: 0, running: 0, no_result: 0 }, asked_by: [], waits_for_me: false, conflict: false, ready: false, auto: false, queue: null, ...over,
+});
+export const work = (title: string, over: Partial<Coming> = {}): Coming => ({ repository: 'tally', task: { id: title, title }, place: 0, pull: null, ...over });
+export const aRepository = (over: Partial<Repository> = {}): Repository => ({
+  folder: '/code/tally', name: 'tally', branch: 'main', url: 'https://github.example/octo/tally', known_at: minutesAgo(1), checks: 'passed', failure: null,
+  waiting: [
+    { task: { id: 't1', title: 'New logo' }, title: 'New logo', commit: commit(3), at: minutesAgo(5), checks: 'running' },
+    { task: null, title: 'fix a typo', commit: commit(2), at: minutesAgo(180), checks: 'passed' },
+    { task: { id: 't2', title: 'Smaller menus' }, title: 'Smaller menus', commit: commit(1), at: minutesAgo(200), checks: 'passed' },
+  ],
+  waiting_tasks: 2, waiting_total: 6, by_tag: true, releasing: false, next: ['v0.7.1', 'v0.8.0', 'v1.0.0'], releasable: commit(2), deployed: [],
+  releases: [{ tag: 'v0.7.0', at: '2026-10-02T10:00:00Z', tasks: 31, url: '' }], command: '', ...over,
+});
+export const aPage = (over: Partial<Page> = {}): Page => ({ repositories: [aRepository()], coming: [], others: [], others_total: 0, ...over });
+
+// With the questions that it asks, which the frame shows for every page.
+const Shown = { components: { ShippingPage, ConfirmDialog }, template: '<ShippingPage /><ConfirmDialog />' };
+
+/** Shows the page over a server that answers with page, and with answers to the rest. */
+export async function openShipping(page: unknown, answers: Parameters<typeof serve>[0] = {}) {
+  const pinia = stores();
+  const server = serve({ 'GET /shipping': page, 'GET /shipping/proposals': { proposals: [] }, 'GET /shipping/runs': { runs: [] }, ...answers });
+  useTaskStore().replace([]);
+  await show(Shown, { pinia, at: '/shipping' });
+  return server;
+}

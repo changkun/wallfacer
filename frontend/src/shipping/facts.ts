@@ -1,6 +1,6 @@
 // The one fact that a row of the shipping page tells: what holds the work up, or
 // how far it is. The first that is true counts, so the order is the message.
-import type { CheckCounts, CheckState, LandingStep, ShippingComing, ShippingPage, ShippingProblem, ShippingPull, ShippingRepository } from '../api/types.gen';
+import type { CheckCounts, CheckState, LandingStep, MergeWay, ShippingComing, ShippingDeployment, ShippingPage, ShippingProblem, ShippingPull, ShippingRepository, WorkflowRun } from '../api/types.gen';
 import type { Full } from '../api/types';
 import { duration, plural } from '../lib/format';
 
@@ -34,6 +34,7 @@ export const PROBLEM: Record<ShippingProblem, string> = {
   no_access: 'The connection to GitHub has no access to this repository.',
   limited: 'GitHub takes no more questions for a while. This is what it said last.',
   no_answer: 'GitHub does not answer. This is what it said last.',
+  not_read: 'Git could not read a repository, so this is not all of it.',
 };
 
 /** "1st", "2nd", "13th" */
@@ -74,6 +75,30 @@ export function factOf(work: Coming, branch: string): Fact {
   if (work.place === 1 && work.step) return { dot: 'run', text: STEP[work.step] };
   if (work.place) return { dot: 'none', text: `${nth(work.place)} in line` };
   return work.pull ? ofPull(work.pull, branch) : { dot: 'none', text: '' };
+}
+
+/** Whether a press can bring the pull request into its branch, and nothing else has to happen first. */
+export function mergeable(pull: Full<ShippingPull>): pull is Full<ShippingPull> & { merge: MergeWay } {
+  return !!pull.merge && !pull.checks.failed && pull.review !== 'changes_requested';
+}
+
+export const hasChecks = (checks: CheckCounts) => all(checks) > 0;
+
+/** How far that is what a tag started; nothing when it started nothing. */
+export function runsFact(runs: WorkflowRun[]): Fact | undefined {
+  if (!runs.length) return undefined;
+  const having = (state: CheckState) => runs.filter((r) => r.state === state);
+  const [failed, passed] = [having('failed'), having('passed')];
+  if (failed.length) return { dot: 'err', text: `${failed.map((r) => r.name).join(', ')} failed` };
+  if (having('running').length) return { dot: 'run', text: `${passed.length} of ${plural(runs.length, 'workflow')} finished` };
+  return passed.length ? { dot: 'ok', text: `${runs.length === 1 ? runs[0].name : plural(passed.length, 'workflow')} passed` } : { dot: 'none', text: 'The workflows have no result' };
+}
+
+/** What became of a deployment. */
+export function deployedFact(d: Pick<ShippingDeployment, 'state' | 'waits'>): Fact {
+  if (d.waits) return { dot: 'warn', text: 'Waits for an approval' };
+  if (d.state === 'failed') return { dot: 'err', text: 'Failed' };
+  return d.state === 'passed' ? { dot: 'ok', text: 'Deployed' } : { dot: 'run', text: 'Started' };
 }
 
 /** What the state of a branch is called, for the dot beside its name. */

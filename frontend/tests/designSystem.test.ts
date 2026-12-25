@@ -228,9 +228,11 @@ describe('primitives.css defines the shared classes', () => {
   it('the monospace font is for what is run, edited or compared, and for no part of the interface', () => {
     expect(where('--font-mono')).toEqual([
       'AnswerView.vue .answer__why > code',
+      'CheckLog.vue .check-log pre',
       'DiffFileView.vue .diff-lines',
       'OverviewTab.vue .overview__raw, .overview__problem > pre',
       'PullRequest.vue .pull__command > code',
+      'ReleaseDialog.vue .release__error pre',
       'StepList.vue .steps__line > code',
       'StepList.vue .steps__step > pre',
       'TranscriptView.vue .transcript__raw',
