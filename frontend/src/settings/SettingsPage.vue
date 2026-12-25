@@ -3,6 +3,7 @@ import PageFrame from '../ui/PageFrame.vue';
 import PageTabs from '../ui/PageTabs.vue';
 import AboutTab from './AboutTab.vue';
 import AppearanceTab from './AppearanceTab.vue';
+import CalendarsTab from './CalendarsTab.vue';
 import ExecutionTab from './ExecutionTab.vue';
 import GithubTab from './GithubTab.vue';
 import HarnessTab from './HarnessTab.vue';
@@ -14,9 +15,13 @@ const TABS = [
   { id: 'appearance', label: 'Appearance' },
   { id: 'notifications', label: 'Notifications' },
   { id: 'github', label: 'GitHub' },
+  { id: 'calendars', label: 'Calendars' },
   { id: 'about', label: 'About' },
 ] as const;
-const PANELS = { execution: ExecutionTab, harness: HarnessTab, appearance: AppearanceTab, notifications: NotificationsTab, github: GithubTab, about: AboutTab };
+const PANELS = {
+  execution: ExecutionTab, harness: HarnessTab, appearance: AppearanceTab, notifications: NotificationsTab,
+  github: GithubTab, calendars: CalendarsTab, about: AboutTab,
+};
 </script>
 
 <template>
