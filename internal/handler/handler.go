@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/oauth"
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -86,6 +87,10 @@ type Handler struct {
 
 	// github is the connection of the person to GitHub. Nil until SetGitHub.
 	github *github.Connection
+	// shipped keeps what GitHub said about the branches of repositories.
+	shipped *shipping.States
+	// releases are those that are being made.
+	releases releases
 
 	diffCache          *diffCache
 	commitsBehindCache *commitsBehindCache
@@ -119,6 +124,7 @@ func NewHandler(workspaces *workspace.Manager, r runner.Interface, configDir str
 		diffCache:          newDiffCache(),
 		commitsBehindCache: newCommitsBehindCache(constants.CommitsBehindCacheTTL),
 		fileIndex:          newFileIndex(),
+		shipped:            shipping.NewStates(nil),
 		startTime:          time.Now(),
 		reg:                reg,
 		sandboxTestPassed: map[harness.ID]bool{

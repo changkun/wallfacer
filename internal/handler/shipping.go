@@ -1,0 +1,268 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"net/http"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"golang.org/x/sync/errgroup"
+	"latere.ai/x/pkg/gitutil"
+	"latere.ai/x/pkg/httpjson"
+
+	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/gitremote"
+	"latere.ai/x/wallfacer/internal/release"
+	"latere.ai/x/wallfacer/internal/shipping"
+	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workspace"
+)
+
+const (
+	// shippingAge is how old an answer of the host may be on the page, which asks
+	// every 30 seconds.
+	shippingAge = 20 * time.Second
+	// releaseLimit ends a release command. It has time to build and to sign.
+	releaseLimit = 30 * time.Minute
+	// readAtOnce bounds the git commands that one page starts.
+	readAtOnce = 4
+)
+
+var (
+	failReleaseNotByTag = newFailure(http.StatusConflict, "release_not_by_tag",
+		"This repository makes no release with a tag. Choose that in the settings of the workspace first.")
+	failReleaseVersion = newFailure(http.StatusUnprocessableEntity, "release_version_invalid",
+		"This cannot be the name of a version. Use letters, digits, dots and dashes, such as v1.0.0.")
+	failReleaseExists = newFailure(http.StatusConflict, "release_exists",
+		"This version exists already. Choose another one.")
+	failReleaseCommit = newFailure(http.StatusConflict, "release_commit_not_on_branch",
+		"This commit is not on the branch any more. Close this window and choose again.")
+	failReleaseNotSent = newFailure(http.StatusConflict, "release_commit_not_pushed",
+		"The remote repository does not have this commit yet. Push the branch first.")
+	failReleaseChecks = newFailure(http.StatusConflict, "release_checks_failed",
+		"The checks of this commit failed, so it is not released.")
+	failReleaseFolder = newFailure(http.StatusConflict, "release_folder_not_ready",
+		"The command works in the folder of the repository. The folder has to be on this commit, without uncommitted changes.")
+	failReleaseRunning = newFailure(http.StatusConflict, "release_in_progress",
+		"A release of this repository is being made. Wait until it is finished.")
+	failReleaseRefused = newFailure(http.StatusConflict, "release_tag_refused",
+		"The remote repository did not take the tag, so nothing was released.")
+	failReleaseNoTag = newFailure(http.StatusConflict, "release_command_without_tag",
+		"The command ended without making the tag, so nothing was released.")
+	failReleaseTagHere = newFailure(http.StatusConflict, "release_tag_not_pushed",
+		"The command made the tag and did not push it. Push it yourself, or delete it and try again.")
+	failReleaseCommand = newFailure(http.StatusConflict, "release_command_failed",
+		"The command for the release failed. Look at what it did before you try again.")
+	failRelease = newFailure(http.StatusInternalServerError, "release_failed",
+		"The release could not be made. The server log has the reason.")
+)
+
+// GetShipping answers with where the accepted work of the workspace is.
+func (b *Board) GetShipping(w http.ResponseWriter, r *http.Request) {
+	ws := b.record()
+	folders := slices.DeleteFunc(b.folders(), func(folder string) bool { return !gitutil.HasCommits(folder) })
+	sources := make([]shipping.Source, len(folders))
+	var reads errgroup.Group
+	reads.SetLimit(readAtOnce)
+	for i, name := range repositoryNames(folders) {
+		reads.Go(func() error {
+			sources[i] = b.shippingOf(r.Context(), folders[i], ws.ShippingFor(folders[i]))
+			sources[i].Name = name
+			return nil
+		})
+	}
+	_ = reads.Wait() // a repository that cannot be read says so on the page
+	tasks := b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), true)
+	httpjson.Write(w, http.StatusOK, shipping.Build(sources, workOf(tasks)))
+}
+
+// shippingOf reads one repository of the workspace.
+func (b *Board) shippingOf(ctx context.Context, folder string, choice workspace.Shipping) shipping.Source {
+	source, err := b.shipped.Read(ctx, folder, b.remoteOf(folder), nil, shippingAge)
+	if err != nil {
+		if !errors.Is(err, context.Canceled) {
+			logger.Handler.WarnContext(ctx, "the state of a repository cannot be read", "folder", folder, "error", err)
+		}
+		source.Unread = true
+	}
+	source.Tags, source.Command = choice.Release == workspace.ReleaseTag, choice.Command
+	source.Releasing = b.releases.running(folder)
+	return source
+}
+
+// remoteOf returns where the repository in folder lives, or nil when it is on no
+// host that can be asked.
+func (h *Handler) remoteOf(folder string) *shipping.Remote {
+	if h.github == nil {
+		return nil
+	}
+	repo, ok := h.repoOnGitHub(folder)
+	if !ok {
+		return nil
+	}
+	return &shipping.Remote{Repo: repo, URL: h.github.Page(repo)}
+}
+
+// workOf returns what the tasks did in each repository.
+func workOf(tasks []store.Task) []shipping.Work {
+	var work []shipping.Work
+	for _, t := range tasks {
+		if t.IsRoutine() {
+			continue
+		}
+		name := shipping.TaskName{ID: t.ID, Title: t.Label()}
+		for folder := range t.WorktreePaths {
+			if t.CommitHashes[folder] == "" {
+				work = append(work, shipping.Work{Task: name, Folder: folder, Branch: t.BranchName})
+			}
+		}
+		for folder, tip := range t.CommitHashes {
+			work = append(work, shipping.Work{Task: name, Folder: folder, Branch: t.BranchName, Base: t.BaseCommitHashes[folder], Tip: tip})
+		}
+	}
+	return work
+}
+
+// repositoryNames gives each folder a name of its own: its last element, with as
+// many of those before it as it takes to tell it from the others.
+func repositoryNames(folders []string) []string {
+	names := make([]string, len(folders))
+	for i, folder := range folders {
+		parts := strings.Split(strings.Trim(filepath.ToSlash(folder), "/"), "/")
+		for n := 1; n <= len(parts); n++ {
+			names[i] = path.Join(parts[len(parts)-n:]...)
+			same := func(other string) bool {
+				return other != folder && strings.HasSuffix("/"+strings.Trim(filepath.ToSlash(other), "/"), "/"+names[i])
+			}
+			if !slices.ContainsFunc(folders, same) {
+				break
+			}
+		}
+	}
+	return names
+}
+
+// A releases knows which repositories a release is being made in.
+type releases struct {
+	mu sync.Mutex
+	in map[string]bool // by folder
+}
+
+// begin reports false when one is being made in folder already.
+func (l *releases) begin(folder string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.in[folder] {
+		return false
+	}
+	if l.in == nil {
+		l.in = map[string]bool{}
+	}
+	l.in[folder] = true
+	return true
+}
+
+func (l *releases) running(folder string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.in[folder]
+}
+
+func (l *releases) end(folder string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	delete(l.in, folder)
+}
+
+// MakeRelease makes a release of a commit that a person has chosen, with a tag or
+// with the command of the repository. It goes on when the person closes the page:
+// a release that is half made is worse than one that nobody waits for.
+func (b *Board) MakeRelease(w http.ResponseWriter, r *http.Request) {
+	req, ok := decodeBody[shipping.ReleaseRequest](w, r)
+	if !ok || !b.requireGitFolder(w, r, req.Folder) {
+		return
+	}
+	choice := b.record().ShippingFor(req.Folder)
+	if choice.Release != workspace.ReleaseTag {
+		fail(w, r, failReleaseNotByTag, nil)
+		return
+	}
+	if !b.releases.begin(req.Folder) {
+		fail(w, r, failReleaseRunning, nil)
+		return
+	}
+	defer b.releases.end(req.Folder)
+
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), releaseLimit)
+	defer cancel()
+	order := release.Order{Dir: req.Folder, Branch: shipping.BranchOf(req.Folder), Commit: req.Commit, Tag: req.Version}
+	if b.checksFailed(ctx, order) {
+		fail(w, r, failReleaseChecks, nil)
+		return
+	}
+	var output string
+	var err error
+	if choice.Command != "" {
+		output, err = release.Command(ctx, order, choice.Command)
+	} else {
+		err = release.Tag(ctx, order, req.Notes)
+	}
+	logger.Handler.InfoContext(ctx, "release", "folder", order.Dir, "tag", order.Tag, "commit", order.Commit, "error", err)
+	if remote := b.remoteOf(req.Folder); remote != nil {
+		b.shipped.Forget(shipping.Place{Repo: remote.Repo, Branch: order.Branch})
+	}
+	if err != nil {
+		failMakingRelease(w, r, err, output)
+		return
+	}
+	httpjson.Write(w, http.StatusOK, shipping.ReleaseResult{Tag: order.Tag, Output: output})
+}
+
+// checksFailed reports whether the host knows that the commit to release failed.
+// What the host does not say is no reason to refuse: the person was told.
+func (b *Board) checksFailed(ctx context.Context, order release.Order) bool {
+	source, err := b.shipped.Read(ctx, order.Dir, b.remoteOf(order.Dir), nil, shippingAge)
+	return err == nil && slices.ContainsFunc(source.Known.State.Commits, func(c github.Commit) bool {
+		return c.Hash == order.Commit && c.Checks.State == github.CheckFailed
+	})
+}
+
+// failMakingRelease answers a release that was not made. The output of the command,
+// or the answer of the remote, goes along.
+func failMakingRelease(w http.ResponseWriter, r *http.Request, err error, output string) {
+	for known, f := range map[error]failure{
+		release.ErrTagForm:     failReleaseVersion,
+		release.ErrTagExists:   failReleaseExists,
+		release.ErrNotOnBranch: failReleaseCommit,
+		release.ErrNotPushed:   failReleaseNotSent,
+		release.ErrNotReady:    failReleaseFolder,
+	} {
+		if errors.Is(err, known) {
+			fail(w, r, f, nil)
+			return
+		}
+	}
+	refused, isRefused := errors.AsType[*gitremote.Refused](err)
+	switch {
+	case isRefused:
+		failGit(w, r, failReleaseRefused, err, refused.Output)
+	case errors.Is(err, release.ErrNoTag):
+		failGit(w, r, failReleaseNoTag, err, output)
+	case errors.Is(err, release.ErrTagNotSent):
+		failGit(w, r, failReleaseTagHere, err, output)
+	case errors.Is(err, release.ErrCommand):
+		failGit(w, r, failReleaseCommand, err, cmp.Or(output, err.Error()))
+	default:
+		fail(w, r, failRelease, err)
+	}
+}

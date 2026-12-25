@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 152,
+  "route_count": 154,
   "routes": [
     {
       "method": "GET",
@@ -692,6 +692,24 @@
       "description": "Save the workspace's whiteboard scene JSON.",
       "tags": [
         "whiteboard"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/shipping",
+      "name": "GetShipping",
+      "description": "Where the accepted work is, for all repositories of the workspace: on its way to the branch, on it with its checks, and released.",
+      "tags": [
+        "shipping"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/shipping/release",
+      "name": "MakeRelease",
+      "description": "Make a release of a commit with a tag, or with the command of the repository. The answer comes when it is made.",
+      "tags": [
+        "shipping"
       ]
     },
     {

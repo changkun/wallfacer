@@ -13,6 +13,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/shipping"
 )
 
 var (
@@ -46,7 +47,9 @@ var (
 
 // SetGitHub gives the handler the connection to GitHub. Without one, nothing here
 // asks GitHub.
-func (h *Handler) SetGitHub(c *github.Connection) { h.github = c }
+func (h *Handler) SetGitHub(c *github.Connection) {
+	h.github, h.shipped = c, shipping.NewStates(c)
+}
 
 // GitHubConnection answers GET /api/github with the state of the connection. The
 // console asks again while a code waits for the person.

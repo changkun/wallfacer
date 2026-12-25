@@ -61,6 +61,8 @@ type place struct {
 	again time.Time // the host takes no question before
 	asked []string
 	tag   string
+	// missed is the last commit of the host that was not here.
+	missed string
 }
 
 // Get returns what is known about p, not older than age unless the host cannot
@@ -132,6 +134,10 @@ func (p *place) set(state github.State, err error, tag string, pulls []string) K
 		return p.known
 	}
 	p.known.Err = err
+	if errors.Is(err, github.ErrNotConnected) || errors.Is(err, github.ErrNoApp) {
+		// Nothing was asked, and a person who connects now looks at the page next.
+		p.tried = time.Time{}
+	}
 	if limit, ok := errors.AsType[*github.APIError](err); ok {
 		p.again = limit.Again
 	}

@@ -36,6 +36,9 @@ func (c *Connection) Repo(remote string) (Repo, bool) {
 	return Repo{Owner: owner, Name: name}, strings.EqualFold(host, c.app().host())
 }
 
+// Page returns the address at which a person sees repo.
+func (c *Connection) Page(repo Repo) string { return c.app().page(repo) }
+
 // path returns an address below that of the repository in the REST API.
 func (r Repo) path(format string, args ...any) string {
 	return "/repos/" + url.PathEscape(r.Owner) + "/" + url.PathEscape(r.Name) + fmt.Sprintf(format, args...)

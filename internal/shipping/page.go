@@ -105,15 +105,18 @@ type Repository struct {
 	Waiting      []Change `json:"waiting"`
 	WaitingTasks int      `json:"waiting_tasks"`
 	WaitingTotal int      `json:"waiting_total"` // in commits
-	// Next are the versions that can follow, and none when no release is made from
-	// here. Releasable is the commit to release, or empty when none has passed its
-	// checks.
+	// ByTag is true when a tag makes a release here. Next are the versions that can
+	// follow, and none before the first release. Releasable is the commit to
+	// release, or empty when none has passed its checks.
+	ByTag      bool       `json:"by_tag"`
 	Next       []string   `json:"next"`
 	Releasable string     `json:"releasable"`
 	Releases   []Released `json:"releases"`
 	// Command makes the release in place of wallfacer, and is empty when it only
 	// makes the tag.
 	Command string `json:"command"`
+	// Releasing is true while a release is being made.
+	Releasing bool `json:"releasing"`
 }
 
 // HostProblem is why the state of a host is missing or old.
@@ -129,6 +132,9 @@ const (
 	ProblemNoAccess     HostProblem = "no_access"
 	ProblemLimited      HostProblem = "limited"
 	ProblemNoAnswer     HostProblem = "no_answer"
+	// ProblemNotRead is not about the host: git here did not say what is on the
+	// branch.
+	ProblemNotRead HostProblem = "not_read"
 )
 
 func problemOf(err error) HostProblem {
@@ -190,11 +196,17 @@ type Source struct {
 	URL     string // of the page on the host
 	OnHost  bool   // the remote is on a host that can be asked
 	History release.History
-	Known   Known
+	// Sent is the newest commit of the branch that the remote has, as far as is
+	// known here. Without a remote it is the newest one.
+	Sent  string
+	Known Known
+	// Unread is true when git could not be read, and all else is empty.
+	Unread bool
 	// Tags is true when releases are made by a tag here, and Command is the one
 	// that makes them, or empty.
-	Tags    bool
-	Command string
+	Tags      bool
+	Command   string
+	Releasing bool
 }
 
 // Work is what a task did, or does, in one repository.
@@ -204,8 +216,9 @@ type Work struct {
 	// Base and Tip are the commits before and at the end of its work on the
 	// branch, once it is there.
 	Base, Tip string
-	// PullID is its open pull request, or empty.
-	PullID string
+	// Branch is its own branch, by which an open pull request is found, and PullID
+	// the pull request that it lands with. Both can be empty.
+	Branch, PullID string
 	// Place and Step are where it is in the line of this wallfacer.
 	Place int
 	Step  LandingStep
@@ -226,12 +239,15 @@ func Build(sources []Source, work []Work) Page {
 func repository(s Source, work []Work) Repository {
 	r := Repository{
 		Folder: s.Folder, Name: s.Name, Branch: s.Branch, URL: s.URL,
-		Next: []string{}, WaitingTotal: s.History.WaitingTotal, Releases: []Released{}, Command: s.Command,
+		Next: []string{}, WaitingTotal: s.History.WaitingTotal, Releases: []Released{}, Command: s.Command, Releasing: s.Releasing,
 	}
 	if s.Tags {
-		r.Next = append(r.Next, s.History.Next...)
+		r.ByTag, r.Next = true, append(r.Next, s.History.Next...)
 	}
-	if s.OnHost {
+	switch {
+	case s.Unread:
+		r.Problem = ProblemNotRead
+	case s.OnHost:
 		r.Problem = problemOf(s.Known.Err)
 	}
 	commits := s.Known.State.Commits
@@ -255,20 +271,16 @@ func repository(s Source, work []Work) Repository {
 }
 
 // releasable is the newest commit that waits and whose checks passed. Where
-// nothing is checked, there is nothing to wait for.
+// nothing is checked, it is enough that the remote has it.
 func releasable(s Source) string {
-	if len(s.History.Waiting) == 0 {
+	commit := s.Sent
+	if slices.ContainsFunc(s.Known.State.Commits, func(c github.Commit) bool { return c.Checks.State != "" }) {
+		commit = Releasable(s.Known.State.Commits)
+	}
+	if !slices.ContainsFunc(s.History.Waiting, func(c release.Commit) bool { return c.Hash == commit }) {
 		return ""
 	}
-	checked := slices.ContainsFunc(s.Known.State.Commits, func(c github.Commit) bool { return c.Checks.State != "" })
-	if !checked {
-		return s.History.Waiting[0].Hash
-	}
-	passed := Releasable(s.Known.State.Commits)
-	if !slices.ContainsFunc(s.History.Waiting, func(c release.Commit) bool { return c.Hash == passed }) {
-		return ""
-	}
-	return passed
+	return commit
 }
 
 // changes groups commits, newest first, by the task that made them.
@@ -358,15 +370,18 @@ func ownerOf(all []release.Commit, i int, work []Work) *Work {
 	return nil
 }
 
+// has reports whether an open pull request brings the work to the branch.
+func (w Work) has(p github.Pull) bool {
+	return p.State == github.PullOpen && (w.PullID != "" && p.ID == w.PullID || w.Branch != "" && p.Branch == w.Branch && !p.Fork)
+}
+
 func (p *Page) coming(s Source, work []Work) {
 	inTask := map[string]bool{}
 	for _, w := range work {
 		c := Coming{Repository: s.Name, Task: &w.Task, Place: w.Place, Step: w.Step}
-		if w.PullID != "" {
-			inTask[w.PullID] = true
-			if i := slices.IndexFunc(s.Known.State.Pulls, func(p github.Pull) bool { return p.ID == w.PullID }); i >= 0 && s.Known.State.Pulls[i].State == github.PullOpen {
-				c.Pull = pullOf(s.Known.State.Pulls[i])
-			}
+		if i := slices.IndexFunc(s.Known.State.Pulls, w.has); i >= 0 {
+			inTask[s.Known.State.Pulls[i].ID] = true
+			c.Pull = pullOf(s.Known.State.Pulls[i])
 		}
 		if c.Place > 0 || c.Pull != nil {
 			p.Coming = append(p.Coming, c)

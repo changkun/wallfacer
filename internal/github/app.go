@@ -69,6 +69,11 @@ func (a App) host() string {
 	return u.Hostname()
 }
 
+// page is the address of a repository for a person.
+func (a App) page(repo Repo) string {
+	return a.url() + "/" + url.PathEscape(repo.Owner) + "/" + url.PathEscape(repo.Name)
+}
+
 // installPage is where a person chooses the repositories that the app may reach.
 func (a App) installPage() string {
 	if a.Name == "" {

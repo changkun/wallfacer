@@ -192,6 +192,8 @@ func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs, cloudMo
 		"ExplorerTaskPrompts": {board: (*handler.Board).ExplorerTaskPrompts},
 
 		// Git workspace operations.
+		"GetShipping":      {board: (*handler.Board).GetShipping},
+		"MakeRelease":      {board: (*handler.Board).MakeRelease},
 		"GitStatus":        {board: (*handler.Board).GitStatus},
 		"GitStatusStream":  {board: (*handler.Board).GitStatusStream},
 		"GitPush":          {board: (*handler.Board).GitPush},

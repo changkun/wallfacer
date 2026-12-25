@@ -919,7 +919,7 @@ export interface ShippingPage {
 }
 
 /** HostProblem is why the state of a host is missing or old. */
-export type ShippingProblem = 'connection_ended' | 'limited' | 'no_access' | 'no_answer' | 'not_connected';
+export type ShippingProblem = 'connection_ended' | 'limited' | 'no_access' | 'no_answer' | 'not_connected' | 'not_read';
 
 /** Pull is a pull request as the console shows it. */
 export interface ShippingPull {
@@ -970,10 +970,11 @@ export interface ShippingRepository {
   /** in commits */
   waiting_total: number;
   /**
-   * Next are the versions that can follow, and none when no release is made from
-   * here. Releasable is the commit to release, or empty when none has passed its
-   * checks.
+   * ByTag is true when a tag makes a release here. Next are the versions that can
+   * follow, and none before the first release. Releasable is the commit to
+   * release, or empty when none has passed its checks.
    */
+  by_tag: boolean;
   next: string[] | null;
   releasable: string;
   releases: ShippingRelease[] | null;
@@ -982,6 +983,8 @@ export interface ShippingRepository {
    * makes the tag.
    */
   command: string;
+  /** Releasing is true while a release is being made. */
+  releasing: boolean;
 }
 
 /** A TaskName is enough of a task to show it and to open it. */

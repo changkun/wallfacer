@@ -25,6 +25,7 @@ var (
 	ErrNotOnBranch = errors.New("the commit is not on the branch that releases are made from")
 	ErrNotPushed   = errors.New("the commit is not on the remote yet")
 	ErrNotReady    = errors.New("the folder is on another commit or has uncommitted changes")
+	ErrCommand     = errors.New("the release command failed")
 	ErrNoTag       = errors.New("the command ended without making the tag")
 	ErrTagNotSent  = errors.New("the command made the tag and did not push it")
 )
@@ -104,7 +105,7 @@ func Command(ctx context.Context, o Order, command string) (output string, err e
 	}
 	output, err = shell.Run(ctx, o.Dir, strings.ReplaceAll(command, "{version}", o.Tag))
 	if err != nil {
-		return output, fmt.Errorf("the release command: %w", err)
+		return output, fmt.Errorf("%w: %w", ErrCommand, err)
 	}
 	if o.git(ctx, "rev-parse", "--verify", "--quiet", "refs/tags/"+o.Tag) != nil {
 		return output, ErrNoTag

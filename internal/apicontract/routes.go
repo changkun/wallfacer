@@ -484,6 +484,17 @@ var Routes = []Route{
 	// --- Git workspace operations ---
 
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/shipping", Name: "GetShipping",
+		Description: "Where the accepted work is, for all repositories of the workspace: on its way to the branch, on it with its checks, and released.",
+		Tags:        []string{"shipping"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/shipping/release", Name: "MakeRelease",
+		Description: "Make a release of a commit with a tag, or with the command of the repository. The answer comes when it is made.",
+		Tags:        []string{"shipping"},
+	},
+
+	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/git/status", Name: "GitStatus",
 		Description: "Git status for all mounted workspaces.",
 		Tags:        []string{"git"},
