@@ -1,226 +1,267 @@
 <script setup lang="ts">
-// ChatComposer — the message input. Self-contained: owns its draft text,
-// send-mode preference, and slash/mention autocomplete. Emits `send(text)` and
-// `interrupt()` so it stays decoupled from where it's mounted. The `variant`
-// prop sizes it for the entry-screen hero, the docked conversation, the legacy
-// panel, or the compact spec popup.
-import { ref, computed, watch, watchEffect } from 'vue';
-import { useAgentAutocomplete } from './useAgentAutocomplete';
-import { useConfigStore } from '../stores/config';
-import { supportedHarnesses } from '../harness/harness';
-import HarnessSelect from '../harness/HarnessSelect.vue';
+// Where a message is written. The text belongs to the chat: it is still there
+// when the person comes back to it.
+import { computed, nextTick, onMounted, ref, useId, watch } from 'vue';
+import { api } from '../api/client';
+import type { ChatCommand } from '../api/types';
+import { useAction } from '../ui/action';
+import AppIcon from '../ui/AppIcon.vue';
+import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
+import AppSelect from '../ui/AppSelect.vue';
+import { usePlace } from '../ui/place';
+import { isMac } from '../ui/shortcuts';
+import AboutLine from './AboutLine.vue';
+import { useAbout } from './about';
+import { useChatStore } from './chats';
+import { useChatPrefs, type SendWith } from './prefs';
+import { fileSource } from './useMentions';
+import { isComposing, useSuggestions, type Source } from './useSuggestions';
 
-withDefaults(defineProps<{
-  streaming: boolean;
-  variant?: 'panel' | 'hero' | 'docked' | 'compact';
-  placeholder?: string;
-}>(), {
-  variant: 'panel',
-  placeholder: 'Message…',
+const props = defineProps<{ chat: string }>();
+const emit = defineEmits<{ sent: [] }>();
+
+const chats = useChatStore();
+const prefs = useChatPrefs();
+const about = useAbout(() => props.chat);
+
+const field = ref<HTMLTextAreaElement | null>(null);
+const text = computed({
+  get: () => chats.kept(props.chat).text,
+  set: (to) => chats.keep(props.chat, { text: to }),
+});
+const answering = computed(() => chats.isAnswering(props.chat));
+
+function grow() {
+  const el = field.value;
+  if (!el) return;
+  el.style.height = 'auto';
+  el.style.height = `${el.scrollHeight}px`;
+}
+watch([text, () => props.chat], () => void nextTick(grow));
+onMounted(grow);
+
+// --- The menus for "/" and "@" -----------------------------------------------
+
+const COMMAND = /^\s*\/([\w-]*)$/;
+const commandSource: Source = {
+  at(all, caret) {
+    const word = COMMAND.exec(all.slice(0, caret));
+    return word && { query: word[1], from: caret - word[1].length - 1 };
+  },
+  load: async () => (await api<ChatCommand[] | null>('GET', '/api/agent/commands') ?? [])
+    .map((c) => ({ insert: `/${c.name} `, label: `/${c.name}`, hint: c.description })),
+  match: (all, query) => all.filter((c) => c.label.slice(1).startsWith(query.toLowerCase())),
+  failed: 'The commands could not be loaded.',
+};
+const menu = useSuggestions([commandSource, fileSource], (to) => { text.value = to; });
+const list = ref<HTMLElement | null>(null);
+const listId = useId();
+const place = usePlace(field, list, () => menu.open.value, { matchWidth: true });
+watch(menu.activeIndex, async (i) => {
+  await nextTick();
+  list.value?.children[i]?.scrollIntoView({ block: 'nearest' });
 });
 
-const emit = defineEmits<{ send: [text: string, harness?: string]; interrupt: [] }>();
-
-// Harness override for this composer. '' means "use the agent default". Only
-// installed harnesses are offered (from /api/config sandboxes), and the choice
-// persists across reloads so it sticks per browser.
-const config = useConfigStore();
-// Only offer harnesses that are installed AND activated (usable). A missing
-// usable flag is treated as usable so the picker degrades gracefully.
-const harnessOptions = computed(() =>
-  supportedHarnesses(config.server?.sandboxes).filter(
-    (id) => config.server?.sandbox_usable?.[id] !== false,
-  ),
-);
-const HARNESS_KEY = 'wallfacer-chat-harness';
-const harness = ref<string>(
-  (typeof localStorage !== 'undefined' && localStorage.getItem(HARNESS_KEY)) || '',
-);
-// Always run an explicit harness — never a vague "Default". If nothing is
-// chosen yet, adopt the server's configured default harness once config loads.
-watchEffect(() => {
-  const opts = harnessOptions.value;
-  // Adopt a usable harness when nothing is chosen, or when the saved choice is
-  // no longer installed/activated.
-  if (opts.length && (!harness.value || !opts.includes(harness.value))) {
-    harness.value = opts.includes(config.server?.default_sandbox ?? '')
-      ? (config.server?.default_sandbox as string)
-      : opts[0];
-  }
-});
-watch(harness, (v) => {
-  if (v && typeof localStorage !== 'undefined') localStorage.setItem(HARNESS_KEY, v);
-});
-
-const inputEl = ref<HTMLTextAreaElement | null>(null);
-const inputText = ref<string>('');
-
-const SEND_MODE_KEY = 'wallfacer-chat-send-mode';
-const sendMode = ref<'enter' | 'cmd-enter'>(
-  ((typeof localStorage !== 'undefined' && localStorage.getItem(SEND_MODE_KEY)) as 'enter' | 'cmd-enter') || 'enter',
-);
-
-const isMac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
-const sendHint = computed(() => {
-  const mod = isMac ? '⌘' : 'Ctrl';
-  return sendMode.value === 'cmd-enter' ? `${mod}+Return to send` : 'Shift+Return for new line';
-});
-
-function toggleSendMode() {
-  sendMode.value = sendMode.value === 'enter' ? 'cmd-enter' : 'enter';
-  if (typeof localStorage !== 'undefined') {
-    localStorage.setItem(SEND_MODE_KEY, sendMode.value);
-  }
+/** Puts a sign at the cursor, as if it were typed. */
+async function type(sign: '/' | '@') {
+  const el = field.value!;
+  const at = sign === '/' ? 0 : el.selectionStart;
+  const before = text.value.slice(0, at);
+  const put = at > 0 && !/\s$/.test(before) ? ` ${sign}` : sign;
+  text.value = before + put + text.value.slice(at);
+  await nextTick();
+  el.focus();
+  el.setSelectionRange(at + put.length, at + put.length);
+  void menu.onInput(el);
 }
 
-const autocomplete = useAgentAutocomplete({ inputEl, inputText });
-const {
-  slashOpen, slashFiltered, slashIndex,
-  mentionOpen, mentionFiltered, mentionIndex,
-  onInput, applySlash, applyMention, insertChar, autoGrow,
-} = autocomplete;
+// --- Sending -------------------------------------------------------------------
 
-function doSend() {
-  const text = inputText.value.trim();
-  if (!text) return;
-  emit('send', text, harness.value || undefined);
-  // Clear the draft after sending OR queuing. A message queued mid-stream is
-  // already committed (it emitted above and shows as a queued chip), so leaving
-  // its text in the box reads as "not sent" and invites a duplicate send.
-  inputText.value = '';
-  autoGrow();
-}
+const missing = ref('');
+watch([text, about.spec, () => props.chat], () => { missing.value = ''; });
 
-function onKeydown(ev: KeyboardEvent) {
-  if (autocomplete.handleKeydown(ev)) return;
+const sending = useAction(async (key: string, message: string) => {
+  const { spec } = about;
+  const out = { text: message, harness: prefs.harness, spec: spec.value };
+  chats.keep(key, { text: '' });
+  emit('sent');
+  await chats.send(key, out);
+}, { failed: 'The message was not sent.', inline: true, key: (key) => key });
+watch(() => props.chat, sending.clearError);
 
-  if (ev.key === 'Enter') {
-    let shouldSend = false;
-    if (sendMode.value === 'cmd-enter') {
-      shouldSend = ev.metaKey || ev.ctrlKey;
-    } else {
-      shouldSend = !ev.shiftKey || ev.metaKey || ev.ctrlKey;
-    }
-    if (shouldSend) {
-      ev.preventDefault();
-      doSend();
-    }
+function send() {
+  const message = text.value.trim();
+  if (!message) return;
+  // Every command but /create works on a spec.
+  const command = /^\/([\w-]+)/.exec(message)?.[1];
+  if (command && command !== 'create' && !about.spec.value && !about.task.value) {
+    missing.value = `/${command} works on a spec. Choose it under “About”, then send.`;
+    return;
   }
+  void sending.run(props.chat, message);
 }
+const stopping = useAction((id: string) => chats.stop(id), { failed: 'The answer was not stopped.' });
+
+function onKeydown(e: KeyboardEvent) {
+  if (isComposing(e) || menu.onKeydown(e, field.value!) || e.key !== 'Enter') return;
+  const mod = e.metaKey || e.ctrlKey;
+  if (!mod && (prefs.sendWith === 'cmd-enter' || e.shiftKey)) return;
+  e.preventDefault();
+  send();
+}
+
+const mod = isMac() ? '⌘↩' : 'Ctrl+Enter';
+const enter = isMac() ? '↩' : 'Enter';
+const sendKeys = computed(() => (prefs.sendWith === 'enter' ? enter : mod));
+const ways = computed<MenuItem<SendWith>[]>(() => [
+  { id: 'enter', label: `Send with ${enter}`, hint: `Shift+${enter} begins a new line`, checked: prefs.sendWith === 'enter' },
+  { id: 'cmd-enter', label: `Send with ${mod}`, hint: `${enter} begins a new line`, checked: prefs.sendWith === 'cmd-enter' },
+]);
 
 defineExpose({
-  setText(t: string) {
-    inputText.value = t;
-    void autoGrow();
-    inputEl.value?.focus();
-  },
-  focus() {
-    inputEl.value?.focus();
+  focus: () => field.value?.focus(),
+  /** Begins a message for the person to go on with. */
+  start(to: string) {
+    text.value = to;
+    void nextTick(() => { field.value?.focus(); field.value?.setSelectionRange(to.length, to.length); });
   },
 });
 </script>
 
 <template>
-  <div class="pcp-composer" :class="'pcp-composer--' + variant">
-    <div class="pcp-composer-input">
+  <div class="composer">
+    <AboutLine :chat="chat" />
+    <p v-if="missing || sending.error.value" class="composer__error" role="alert"><AppIcon name="alert" :size="14" /> {{ missing || sending.error.value }}</p>
+    <div class="composer__box">
       <textarea
-        ref="inputEl"
-        v-model="inputText"
-        class="pcp-textarea"
-        :placeholder="placeholder"
-        rows="1"
-        @input="onInput"
-        @keydown="onKeydown"
+        ref="field" v-model="text" class="composer__text" rows="1" aria-label="Message" placeholder="Message the agent…"
+        :aria-controls="menu.open.value ? listId : undefined" @input="menu.onInput(field!)" @keydown="onKeydown" @blur="menu.close()"
       />
-      <div v-if="slashOpen" class="pcp-dropdown">
+      <div class="composer__bar">
+        <button type="button" class="icon-btn sm composer__sign" aria-label="Commands (/)" title="Commands (/)" @mousedown.prevent @click="type('/')">/</button>
+        <button type="button" class="icon-btn sm composer__sign" aria-label="Name a file (@)" title="Name a file (@)" @mousedown.prevent @click="type('@')">@</button>
+        <span class="composer__space" />
+        <AppSelect v-model="prefs.harness" small class="composer__harness" :options="prefs.harnesses" aria-label="Harness for the next message" />
         <button
-          v-for="(c, i) in slashFiltered"
-          :key="c.name"
-          type="button"
-          class="pcp-dropdown-item"
-          :class="{ 'pcp-dropdown-item--active': i === slashIndex }"
-          @mousedown.prevent="applySlash(c)"
-        >
-          <span class="pcp-dropdown-name">/{{ c.name }}</span>
-          <span class="pcp-dropdown-desc">{{ c.description }}</span>
-        </button>
-      </div>
-      <div v-if="mentionOpen" class="pcp-dropdown">
-        <button
-          v-for="(f, i) in mentionFiltered"
-          :key="f"
-          type="button"
-          class="pcp-dropdown-item"
-          :class="{ 'pcp-dropdown-item--active': i === mentionIndex }"
-          @mousedown.prevent="applyMention(f)"
-        >
-          <span class="pcp-dropdown-name">{{ f.split('/').pop() }}</span>
-          <span class="pcp-dropdown-desc">{{ f }}</span>
+          v-if="answering" type="button" class="btn sm ghost" :disabled="stopping.busy() || chats.talk(chat).stopping" @click="stopping.run(chat)"
+        ><AppIcon name="stop" :size="12" /> Stop</button>
+        <AppMenu :items="ways" label="How to send" icon="keyboard" button-class="icon-btn sm" @select="(way) => { prefs.sendWith = way; }" />
+        <button type="button" class="btn sm" :disabled="!text.trim() || sending.busy(chat)" :title="`Send (${sendKeys})`" @click="send">
+          <AppIcon name="send" :size="12" /> Send
         </button>
       </div>
     </div>
-    <div class="pcp-composer-bar">
-      <div class="pcp-composer-actions">
-        <button
-          type="button"
-          class="pcp-composer-action"
-          title="Slash commands"
-          @mousedown.prevent="insertChar('/')"
-        >/</button>
-        <button
-          type="button"
-          class="pcp-composer-action"
-          title="Mention a file"
-          @mousedown.prevent="insertChar('@')"
-        >@</button>
-      </div>
-      <div class="pcp-composer-right">
-        <HarnessSelect
-          v-model="harness"
-          :options="harnessOptions"
-          :include-default="false"
-          aria-label="Harness for this chat"
-          class="pcp-harness"
-        />
-        <!-- The send affordance is hidden on an empty draft and springs in once
-             there is something to send (Slack-style). Interrupt is exempt: while
-             streaming it must always be reachable regardless of draft text. -->
-        <Transition name="pcp-send-pop">
-          <div v-if="streaming || inputText.trim()" class="pcp-send-wrap">
-            <span class="pcp-send-hint">{{ sendHint }}</span>
-            <div class="pcp-send-group">
-              <button
-                v-if="streaming"
-                type="button"
-                class="pcp-send pcp-interrupt"
-                title="Interrupt"
-                @click="emit('interrupt')"
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg>
-              </button>
-              <button
-                v-else
-                type="button"
-                class="pcp-send"
-                title="Send"
-                @click="doSend"
-              >
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="6 11 12 5 18 11"></polyline></svg>
-              </button>
-              <button
-                type="button"
-                class="pcp-send-toggle"
-                title="Toggle send shortcut"
-                @click="toggleSendMode"
-              >
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
-              </button>
-            </div>
-          </div>
-        </Transition>
-      </div>
-    </div>
+    <Teleport to="body">
+      <ul v-if="menu.open.value" :id="listId" ref="list" class="suggestions" role="listbox" aria-label="Suggestions" :style="place">
+        <li v-if="menu.error.value" class="suggestions__error" role="alert">{{ menu.error.value }}</li>
+        <template v-else>
+          <li
+            v-for="(item, i) in menu.items.value" :key="item.insert" role="option" :class="{ at: i === menu.activeIndex.value }"
+            :aria-selected="i === menu.activeIndex.value" @mousedown.prevent="menu.choose(field!, item)" @pointermove="menu.activeIndex.value = i"
+          ><b>{{ item.label }}</b> <span>{{ item.hint }}</span></li>
+        </template>
+      </ul>
+    </Teleport>
   </div>
 </template>
 
-<style scoped src="./ChatComposer.css"></style>
+<style scoped>
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.composer__error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--err-ink);
+}
+.composer__box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r-lg);
+  background: var(--bg-card);
+}
+.composer__box:focus-within {
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+.composer__text {
+  max-height: 200px;
+  padding: 4px 6px;
+  overflow-y: auto;
+  border: none;
+  outline: none;
+  resize: none;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-md);
+  line-height: 1.5;
+  color: var(--ink);
+}
+.composer__text::placeholder {
+  color: var(--ink-4);
+}
+.composer__bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.composer__sign {
+  font-family: var(--font-mono);
+}
+.composer__space {
+  flex: 1;
+}
+.composer__harness {
+  min-width: 0;
+}
+.suggestions {
+  z-index: var(--z-layer);
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--bg-card);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-pop);
+}
+.suggestions > li {
+  display: flex;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.suggestions > li.at {
+  background: var(--bg-sunk);
+}
+.suggestions b {
+  flex: none;
+  max-width: 50%;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.suggestions span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.suggestions > .suggestions__error {
+  color: var(--err-ink);
+  cursor: default;
+}
+</style>

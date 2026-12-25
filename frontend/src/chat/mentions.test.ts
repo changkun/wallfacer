@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mentionQueryAt, filterMentionFiles, applyMention } from './mentions';
+import { mentionQueryAt, filterMentionFiles } from './mentions';
 
 describe('mentionQueryAt', () => {
   it('detects @query at caret', () => {
@@ -31,30 +31,7 @@ describe('filterMentionFiles', () => {
     expect(r).toContain('docs/the-app.md'); // basename substring (score 2)
     expect(r).not.toContain('lib/readme.md');
   });
-  it('priorityPrefix floats matching files up', () => {
-    const r = filterMentionFiles(files, '', 'specs/');
-    expect(r[0]).toBe('specs/plan.md');
-  });
-  it('priorityPrefix matches the prefix anywhere, not just at path start', () => {
-    // Real paths carry a workspace-basename prefix (e.g. "repo/specs/...").
-    const data = ['repo/src/app.js', 'repo/specs/plan.md'];
-    const r = filterMentionFiles(data, '', 'specs/');
-    expect(r[0]).toBe('repo/specs/plan.md');
-  });
   it('respects the limit', () => {
-    expect(filterMentionFiles(files, '', '', 2)).toHaveLength(2);
-  });
-});
-
-describe('applyMention', () => {
-  it('replaces the @query span with "@file "', () => {
-    // "see @rea" caret at 8, choose src/README.md
-    const { text, caret } = applyMention('see @rea', 4, 8, 'src/README.md');
-    expect(text).toBe('see @src/README.md ');
-    expect(caret).toBe(text.length);
-  });
-  it('preserves text after the caret', () => {
-    const { text } = applyMention('a @r end', 2, 4, 'x.md');
-    expect(text).toBe('a @x.md  end');
+    expect(filterMentionFiles(files, '', 2)).toHaveLength(2);
   });
 });

@@ -1,0 +1,208 @@
+<script setup lang="ts">
+// The chats of the workspace by their last message, and the archived ones.
+import { computed, ref } from 'vue';
+import type { ChatSession } from '../api/types';
+import { dateTime } from '../lib/format';
+import { vScrollFade as vScrollfade } from '../lib/scrollFade';
+import { useNow } from '../lib/useNow';
+import { useAction } from '../ui/action';
+import AppIcon from '../ui/AppIcon.vue';
+import { useDialogStore } from '../ui/dialog';
+import LoadState from '../ui/LoadState.vue';
+import { byAge, newestFirst } from './chatList';
+import { useChatStore } from './chats';
+import RenameField from './RenameField.vue';
+import { NEW } from './talks';
+
+const emit = defineEmits<{ close: []; chosen: [] }>();
+
+const chats = useChatStore();
+const dialog = useDialogStore();
+const now = useNow();
+const groups = computed(() => byAge(chats.chats, now.value));
+
+function choose(id: string) {
+  chats.choose(id);
+  emit('chosen');
+}
+
+const renaming = ref('');
+const showArchive = ref(false);
+const archived = computed(() => newestFirst(chats.archived));
+
+const key = (chat: ChatSession) => chat.id;
+const archiving = useAction((chat: ChatSession) => chats.setArchived(chat.id, true), {
+  failed: 'The chat was not archived.', done: (_, chat) => `“${chats.nameOf(chat.id)}” is in the archive.`, undo: (_, chat) => chats.setArchived(chat.id, false), key,
+});
+const restoring = useAction(async (chat: ChatSession) => {
+  await chats.setArchived(chat.id, false);
+  choose(chat.id);
+}, { failed: 'The chat was not restored.', key });
+const deleting = useAction((chat: ChatSession) => chats.remove(chat.id), { failed: 'The chat was not deleted.', key });
+async function remove(chat: ChatSession) {
+  const sure = await dialog.confirm({
+    title: 'Delete this chat?', message: `“${chats.nameOf(chat.id)}” and its messages are deleted. This cannot be undone.`, confirmLabel: 'Delete', danger: true,
+  });
+  if (sure) void deleting.run(chat);
+}
+</script>
+
+<template>
+  <nav class="chats" aria-label="Chats">
+    <header class="chats__head">
+      <button type="button" class="btn sm ghost chats__new" :aria-current="chats.open === NEW || undefined" @click="choose(NEW)"><AppIcon name="add" :size="14" /> New chat</button>
+      <button type="button" class="icon-btn sm" aria-label="Hide the chats" title="Hide the chats" @click="emit('close')"><AppIcon name="sidebar" /></button>
+    </header>
+    <div v-scrollfade class="chats__scroll">
+      <LoadState :of="chats.list" failed="The chats could not be loaded." :is-empty="(l) => !l.chats.length">
+        <section v-for="group in groups" :key="group.label" :aria-label="group.label">
+          <h2 class="eyebrow chats__age">{{ group.label }}</h2>
+          <ul>
+            <li v-for="chat in group.chats" :key="chat.id" class="chats__row" :class="{ on: chat.id === chats.open }">
+              <RenameField v-if="renaming === chat.id" :chat="chat.id" @done="renaming = ''" />
+              <template v-else>
+                <button type="button" class="chats__name" :aria-current="chat.id === chats.open || undefined" :title="`${chats.nameOf(chat.id)}\n${dateTime(chat.updated, now)}`" @click="choose(chat.id)">
+                  <span>{{ chats.nameOf(chat.id) }}</span>
+                  <AppIcon v-if="chats.isAnswering(chat.id)" name="spinner" :size="13" /><span v-if="chats.isAnswering(chat.id)" class="chats__hidden">Answering</span>
+                  <span v-else-if="chats.known(chat.id)?.unread" class="chats__unread"><span class="chats__hidden">New answer</span></span>
+                </button>
+                <span class="chats__tools">
+                  <button type="button" class="icon-btn sm" :aria-label="`Rename “${chats.nameOf(chat.id)}”`" title="Rename" @click="renaming = chat.id"><AppIcon name="edit" :size="13" /></button>
+                  <button
+                    type="button" class="icon-btn sm" :aria-label="`Archive “${chats.nameOf(chat.id)}”`" :title="chats.isAnswering(chat.id) ? 'Stop the answer first' : 'Archive'"
+                    :disabled="chats.isAnswering(chat.id) || archiving.busy(chat.id)" @click="archiving.run(chat)"
+                  ><AppIcon name="archive" :size="13" /></button>
+                </span>
+              </template>
+            </li>
+          </ul>
+        </section>
+        <template #empty><p class="chats__none">No chats yet. The first message begins one.</p></template>
+      </LoadState>
+    </div>
+    <footer v-if="archived.length" class="chats__archive">
+      <button type="button" class="btn sm ghost" :aria-expanded="showArchive" @click="showArchive = !showArchive">
+        <AppIcon name="archive" :size="13" /> Archived <span class="count">{{ archived.length }}</span>
+      </button>
+      <ul v-if="showArchive">
+        <li v-for="chat in archived" :key="chat.id" class="chats__row">
+          <span class="chats__name chats__name--old" :title="chats.nameOf(chat.id)"><span>{{ chats.nameOf(chat.id) }}</span></span>
+          <button type="button" class="icon-btn sm" :aria-label="`Restore “${chats.nameOf(chat.id)}”`" title="Restore" :disabled="restoring.busy(chat.id)" @click="restoring.run(chat)"><AppIcon name="restore" :size="13" /></button>
+          <button type="button" class="icon-btn sm danger" :aria-label="`Delete “${chats.nameOf(chat.id)}”`" title="Delete" :disabled="deleting.busy(chat.id)" @click="remove(chat)"><AppIcon name="trash" :size="13" /></button>
+        </li>
+      </ul>
+    </footer>
+  </nav>
+</template>
+
+<style scoped>
+.chats {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  height: 100%;
+  background: var(--bg-sunk);
+}
+.chats__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 8px 0;
+}
+.chats__scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0 8px 8px;
+  overflow-y: auto;
+}
+.chats__age {
+  margin: 10px 8px 4px;
+}
+.chats ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chats__row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 30px;
+  padding-right: 4px;
+  border-radius: var(--r-row);
+}
+.chats__row:hover {
+  background: var(--bg-hover);
+}
+.chats__row.on {
+  background: var(--bg-active);
+}
+.chats__name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 4px 6px 10px;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-base);
+  color: var(--ink-2);
+  text-align: left;
+  cursor: pointer;
+}
+.on > .chats__name {
+  color: var(--ink);
+}
+.chats__name--old {
+  cursor: default;
+}
+.chats__name > span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chats__unread {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.chats__hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* Out of the way until the row is pointed at; always there for a finger. */
+@media (hover: hover) {
+  .chats__row:not(:hover, :focus-within) > .chats__tools {
+    position: absolute;
+    width: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+.chats__tools {
+  display: flex;
+  flex: none;
+}
+.chats__none {
+  margin: 12px 10px;
+  font-size: var(--fs-base);
+  color: var(--ink-3);
+}
+.chats__archive {
+  max-height: 40%;
+  padding: 6px 8px;
+  overflow-y: auto;
+  border-top: 1px solid var(--rule);
+}
+</style>

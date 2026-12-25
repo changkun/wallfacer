@@ -1,0 +1,247 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { nextTick } from 'vue';
+import { aChat, message, said, serveChats, used } from '../../tests/chat';
+import { alerts, control, fill, key, press, Refusal, settle, show, stores } from '../../tests/page';
+import type { ServerConfig } from '../api/types';
+import { useConfigStore } from '../stores/config';
+import { useSpecStore } from '../stores/specs';
+import { useDialogStore } from '../ui/dialog';
+import { useChatStore } from './chats';
+import ChatPage from './ChatPage.vue';
+
+const box = () => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
+const log = () => document.querySelector('[role="log"]')!.textContent!.replace(/\s+/g, ' ');
+const wait = (ms: number) => new Promise((r) => { setTimeout(r, ms); });
+
+let pinia: ReturnType<typeof stores>;
+beforeEach(() => {
+  pinia = stores();
+  useConfigStore().server = {
+    workspace_id: 'w', workspaces: ['/w/app'], default_sandbox: 'claude', sandboxes: ['claude', 'codex'], sandbox_usable: { claude: true, codex: true },
+  } as unknown as ServerConfig;
+});
+const page = (at = '/chat') => show(ChatPage, { pinia, at });
+async function write(text: string) {
+  await fill(box() as unknown as HTMLInputElement, text);
+}
+
+describe('writing a message', () => {
+  it('sends with Enter, and not while a word is composed', async () => {
+    const server = serveChats([aChat('a')]);
+    await page();
+    await write('nihao');
+    await key(box(), 'Enter', { isComposing: true });
+    await key(box(), 'Enter', { keyCode: 229 } as KeyboardEventInit);
+    await key(box(), 'Enter', { shiftKey: true });
+    expect(server.posted()).toEqual([]);
+    await key(box(), 'Enter');
+    expect(server.posted()).toMatchObject([{ thread: 'a', message: 'nihao', harness: 'claude' }]);
+    expect(box().value).toBe('');
+  });
+
+  it('can leave Enter to new lines', async () => {
+    const server = serveChats([aChat('a')]);
+    await page();
+    await write('Hello');
+    await press('How to send');
+    await press(/^Send with (⌘|Ctrl)/);
+    await key(box(), 'Enter');
+    expect(server.posted()).toEqual([]);
+    await key(box(), 'Enter', { metaKey: true });
+    expect(server.posted()).toHaveLength(1);
+  });
+
+  it('keeps the text of each chat', async () => {
+    serveChats([aChat('a', 'Rail'), aChat('b', 'Docs')]);
+    await page();
+    await write('for Rail');
+    await press('Docs');
+    expect(box().value).toBe('');
+    await press('Rail');
+    expect(box().value).toBe('for Rail');
+  });
+
+  it('gives the text back with the reason when it was refused', async () => {
+    serveChats([aChat('a')], { 'POST /api/agent/messages': new Refusal(409, 'The task has started.', 'chat_task_started') });
+    await page();
+    await write('Hello');
+    await press('Send');
+    expect(box().value).toBe('Hello');
+    expect(alerts()).toEqual(['The message was not sent. The task has started.']);
+  });
+
+  it('offers commands at the beginning only, and files anywhere', async () => {
+    serveChats([aChat('a')]);
+    await page();
+    await write('please look at /');
+    expect(document.querySelector('[role="listbox"][aria-label="Suggestions"]')).toBeNull();
+    await write('/');
+    await key(box(), 'ArrowDown');
+    await key(box(), 'Enter', { isComposing: true });
+    expect(box().value).toBe('/');
+    await key(box(), 'Enter');
+    expect(box().value).toBe('/break-down ');
+    await write('see @tok');
+    await key(box(), 'Tab');
+    expect(box().value).toBe('see @app/token.go ');
+  });
+
+  it('says why no commands are offered', async () => {
+    serveChats([aChat('a')], { 'GET /api/agent/commands': new Refusal(500, 'The disk is full.') });
+    await page();
+    await write('/');
+    expect(alerts()).toEqual(['The commands could not be loaded. The disk is full.']);
+  });
+});
+
+describe('what a message is about', () => {
+  const node = (path: string, title: string) => ({ path, spec: { title }, children: [], is_leaf: true, depth: 0 });
+  const tree = { nodes: [node('specs/x.md', 'Token rotation'), node('specs/y.md', 'Rails')], progress: {}, index: null };
+
+  it('is not the spec that was open on another page', async () => {
+    const server = serveChats([aChat('a')], { 'GET /api/specs/tree': tree });
+    useSpecStore().focusedSpecPath = 'specs/x.md';
+    await page();
+    await write('Hello');
+    await press('Send');
+    expect(server.posted()[0].focused_spec).toBeUndefined();
+  });
+
+  it('is chosen and shown, and a command that needs a spec asks for one', async () => {
+    const server = serveChats([aChat('a')], { 'GET /api/specs/tree': tree });
+    await page();
+    await write('/break-down');
+    await press('Send');
+    expect(server.posted()).toEqual([]);
+    expect(alerts()[0]).toContain('/break-down works on a spec.');
+    await press('What the message is about');
+    await press('Token rotation');
+    await press('Send');
+    expect(server.posted()).toMatchObject([{ message: '/break-down', focused_spec: 'specs/x.md' }]);
+    expect(log()).toContain('About “Token rotation”');
+  });
+});
+
+describe('an answer', () => {
+  it('says from the first moment what the agent does, and folds the steps at the end', async () => {
+    const server = serveChats([aChat('a')]);
+    await page();
+    await write('Hello');
+    await press('Send');
+    expect(log()).toContain('Starting Claude');
+    await server.print(used('Read', { file_path: '/w/app/auth/token.go' }));
+    await wait(150);
+    await nextTick();
+    expect(log()).toContain('Reading');
+    expect(log()).toContain('auth/token.go');
+    expect(control('Stop')).toBeTruthy();
+    const raw = [used('Read', { file_path: '/w/app/auth/token.go' }), said('All good.')].map((f) => JSON.stringify(f)).join('\n');
+    await server.finish('All good.', { raw_output: raw });
+    expect(log()).toContain('1 step: Read');
+    expect(log()).toContain('All good.');
+    expect(document.querySelector('details')!.open).toBe(false);
+    expect(() => control('Stop')).toThrow();
+  });
+
+  it('that failed names the cause, leads to the settings and can be asked for again', async () => {
+    const server = serveChats([aChat('a')]);
+    server.state.messages.a = [message('user', 'Hello', { focused_spec: 'specs/x.md' }), message('assistant', '', {
+      raw_output: JSON.stringify({ type: 'result', is_error: true, code: 'agent_launch_failed', result: 'The agent could not start.', detail: 'opencode binary not found' }),
+    })];
+    await page();
+    expect(alerts()[0]).toContain('OpenCode was not found on this computer.');
+    expect(control('Harness settings').getAttribute('href')).toBe('/settings?tab=harness');
+    expect(document.querySelector('details')).toBeNull();
+    await press('Try again');
+    expect(server.posted()).toMatchObject([{ thread: 'a', message: 'Hello', focused_spec: 'specs/x.md' }]);
+  });
+
+  it('can have its change taken back once, also after a reload', async () => {
+    const server = serveChats([aChat('a')], { 'POST /api/agent/undo': { round: 1, summary: 'x', files_reverted: [], workspace: '/w' } });
+    server.state.messages.a = [message('user', 'Hello'), message('assistant', 'Changed.', { plan_round: 1 })];
+    await page();
+    await press('Undo the changes');
+    expect(log()).toContain('Changes undone');
+    pinia = stores();
+    document.body.innerHTML = '';
+    await page();
+    expect(log()).toContain('Changes undone');
+    expect(() => control('Undo the changes')).toThrow();
+  });
+
+  it('is not an empty chat when the messages could not be loaded', async () => {
+    serveChats([aChat('a')], { 'GET /api/agent/messages': new Refusal(500, 'The disk is full.') });
+    await page();
+    expect(log()).toContain('The messages could not be loaded.');
+    expect(document.body.textContent).not.toContain('What should we work on?');
+  });
+});
+
+describe('messages that wait', () => {
+  it('say for whom, and can be changed and cancelled', async () => {
+    const server = serveChats([aChat('a', 'Rail'), aChat('b', 'Docs')]);
+    await page();
+    await write('first');
+    await press('Send');
+    await press('New chat');
+    await write('second');
+    await press('Send');
+    expect(document.querySelector('h1')!.textContent).toBe('second');
+    expect(document.querySelector('[aria-label="Messages that wait"]')!.textContent).toContain('Waiting for “Rail” to finish.');
+    expect(() => control('Stop')).toThrow();
+    await press('Edit the message');
+    await fill(document.querySelector<HTMLInputElement>('textarea[aria-label="The message that waits"]')!, 'better');
+    await press('Save');
+    expect(useChatStore().kept('made2').waiting[0].text).toBe('better');
+    await press('Cancel');
+    expect(box().value).toBe('better');
+    await server.finish();
+    expect(server.posted()).toHaveLength(1);
+  });
+});
+
+describe('the page', () => {
+  it('has the name of the chat as its heading, and keeps a name that was not saved', async () => {
+    serveChats([aChat('a', 'Rail')], { 'PATCH /api/agent/sessions/a': (b: { name?: string }) => (b.name ? new Refusal(500, 'The disk is full.') : aChat('a', 'Rail')) });
+    await page();
+    expect(document.querySelector('h1')!.textContent).toBe('Rail');
+    await press('More for “Rail”');
+    await press('Rename');
+    const field = document.querySelector<HTMLInputElement>('input[aria-label="Name of the chat"]')!;
+    field.value = 'Trains';
+    field.dispatchEvent(new Event('input'));
+    await key(field, 'Enter');
+    expect(document.querySelector<HTMLInputElement>('input[aria-label="Name of the chat"]')!.value).toBe('Trains');
+    expect(alerts()).toEqual(['The chat was not renamed. The disk is full.']);
+  });
+
+  it('asks before the messages are deleted', async () => {
+    const server = serveChats([aChat('a', 'Rail')], { 'DELETE /api/agent/messages': { status: 'ok' } });
+    server.state.messages.a = [message('user', 'Hello'), message('assistant', 'Hi')];
+    await page();
+    await press('More for “Rail”');
+    await press('Delete all messages');
+    expect(server.calls.some((c) => c.call.startsWith('DELETE'))).toBe(false);
+    useDialogStore().accept();
+    await settle();
+    expect(server.calls.some((c) => c.call.startsWith('DELETE'))).toBe(true);
+    expect(document.body.textContent).toContain('What should we work on?');
+  });
+
+  it('archives without a question, restores, and says when the list could not be loaded', async () => {
+    const server = serveChats([aChat('a', 'Rail'), aChat('b', 'Docs')]);
+    await page();
+    await press('Archive “Docs”');
+    expect(server.state.chats.find((c) => c.id === 'b')!.archived).toBe(true);
+    await press(/^Archived/);
+    await press('Restore “Docs”');
+    expect(document.querySelector('h1')!.textContent).toBe('Docs');
+  });
+
+  it('says that the chats could not be loaded', async () => {
+    serveChats([], { 'GET /api/agent/sessions': new Refusal(500, 'The disk is full.') });
+    await page();
+    expect(document.querySelector('nav[aria-label="Chats"]')!.textContent).toContain('The chats could not be loaded.');
+    expect(document.querySelector('nav[aria-label="Chats"]')!.textContent).not.toContain('No chats yet');
+  });
+});

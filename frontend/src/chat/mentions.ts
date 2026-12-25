@@ -1,15 +1,11 @@
-// Pure helpers for @-mention file autocomplete (ports ui/js/mention.js's query
-// detection + filtering). The reactive dropdown/keyboard lives in the
-// useMentions composable; the parsing logic is here so it's unit-testable.
+// Which file a word with "@" in front may mean.
 
 export interface MentionQuery {
   query: string;
   atIdx: number;
 }
 
-// Returns the active "@mention" query when the caret (caretPos) sits inside one,
-// else null. The "@" must be at the start of the text or preceded by whitespace,
-// and the query must not contain whitespace.
+/** The word at the cursor, when it has an "@" in front and a space or nothing before that. */
 export function mentionQueryAt(text: string, caretPos: number): MentionQuery | null {
   const before = text.slice(0, caretPos);
   const atIdx = before.lastIndexOf('@');
@@ -20,16 +16,13 @@ export function mentionQueryAt(text: string, caretPos: number): MentionQuery | n
   return { query, atIdx };
 }
 
-// Filter+rank files for a query. Files whose basename starts with the query
-// rank first, then path substring matches; a priorityPrefix (e.g. "specs/")
-// floats matching files to the top. The prefix matches anywhere in the path
-// (not just at the start), because file paths carry a workspace-basename
-// prefix like "repo/specs/foo.md" (mirrors ui/js/mention.js). Case-insensitive,
-// capped at `limit`.
+/**
+ * The files for a word: first those whose name begins with it, then those that
+ * have it in the name, then in the path.
+ */
 export function filterMentionFiles(
   files: string[],
   query: string,
-  priorityPrefix = '',
   limit = 20,
 ): string[] {
   const q = (query || '').toLowerCase();
@@ -43,26 +36,8 @@ export function filterMentionFiles(
     else if (base.includes(q)) score = 2;
     else if (lower.includes(q)) score = 1;
     else continue;
-    if (priorityPrefix) {
-      const pp = priorityPrefix.toLowerCase();
-      if (lower.startsWith(pp) || lower.includes('/' + pp)) score += 4;
-    }
     scored.push({ f, score });
   }
   scored.sort((a, b) => (b.score - a.score) || a.f.localeCompare(b.f));
   return scored.slice(0, limit).map((s) => s.f);
-}
-
-// Build the replacement when a file is chosen: replaces the "@query" span at
-// atIdx (up to caretPos) with "@file ". Returns the new text + caret position.
-export function applyMention(
-  text: string,
-  atIdx: number,
-  caretPos: number,
-  file: string,
-): { text: string; caret: number } {
-  const before = text.slice(0, atIdx);
-  const after = text.slice(caretPos);
-  const insert = `@${file} `;
-  return { text: before + insert + after, caret: before.length + insert.length };
 }

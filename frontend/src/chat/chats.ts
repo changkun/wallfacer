@@ -1,0 +1,186 @@
+// The chats of the open workspace. All that is said in one belongs to the chat,
+// not to the page that shows it: it goes on when the page is left, and two
+// pages show the same.
+import { defineStore } from 'pinia';
+import { computed, markRaw, onScopeDispose, reactive, ref, watch } from 'vue';
+import { api, ApiError } from '../api/client';
+import type { ChatAcknowledgement, ChatPromptUndoResult, ChatSession, ChatSessionList, ChatUndoResult } from '../api/types';
+import { getStored, removeStored, setStored } from '../lib/storage';
+import { useConfigStore } from '../stores/config';
+import { useTaskStore } from '../stores/tasks';
+import { taskName } from '../task/dependencies';
+import { useResource } from '../ui/resource';
+import { useToastStore } from '../ui/toast';
+import { isUnnamed, newestFirst, titleFrom } from './chatList';
+import { useSending } from './sending';
+import { isNew, messagesUrl, NEW, taskOfNew, useTalks } from './talks';
+
+/** Set while the person is in a new chat, for the next visit. */
+const AT_NEW = 'wallfacer-chat-at-new';
+const POLL_MS = 3000;
+const chatUrl = (id: string) => `/api/agent/sessions/${encodeURIComponent(id)}`;
+
+export const useChatStore = defineStore('chats', () => {
+  const config = useConfigStore();
+  const tasks = useTaskStore();
+  const toasts = useToastStore();
+  const talks = useTalks(() => config.workspaceId);
+  const { talk, kept, keep } = talks;
+
+  // --- The list -------------------------------------------------------------
+
+  const list = useResource(async (signal) => {
+    const asked = Date.now();
+    const answer = await api<ChatSessionList>('GET', '/api/agent/sessions?includeArchived=true', undefined, signal);
+    return { chats: answer.threads ?? [], active: answer.active_id, busy: answer.busy_thread_id, asked };
+  });
+  const all = computed(() => list.data.value?.chats ?? []);
+  const chats = computed(() => all.value.filter((c) => !c.archived));
+  const archived = computed(() => all.value.filter((c) => c.archived));
+  const find = (id: string) => all.value.find((c) => c.id === id);
+
+  function nameOf(key: string): string {
+    const chat = find(key);
+    if (!chat) return 'New chat';
+    return (isUnnamed(chat) && kept(key).title) || chat.name;
+  }
+
+  /** Shows a chat as the server has just answered it. */
+  function put(chat: ChatSession) {
+    const now = list.data.value;
+    if (now) list.data.value = { ...now, chats: [...now.chats.filter((c) => c.id !== chat.id), chat] };
+  }
+
+  // --- Which chat is on screen --------------------------------------------------
+
+  /** The one of the Chat page and of the window. */
+  const open = ref(NEW);
+  /** The one of the start page of Plan, which begins with a new one. */
+  const planning = ref(NEW);
+
+  const onScreen = reactive(new Map<symbol, string>());
+  const isShown = (key: string) => [...onScreen.values()].includes(key);
+  /** Says which chat a part of the console shows now; null when it is out of sight. */
+  function shows(part: symbol, key: string | null) {
+    if (key === null) { onScreen.delete(part); return; }
+    onScreen.set(part, key);
+    const known = talks.known(key);
+    if (known) known.unread = false;
+  }
+
+  function choose(key: string) {
+    open.value = key;
+    if (isNew(key)) { setStored(AT_NEW, config.workspaceId); return; }
+    removeStored(AT_NEW);
+    // Another tab may have gone on with it.
+    if (talks.known(key)) void talk(key).history.reload();
+    // Only remembers it for the next visit, so a failure is of no concern.
+    api('PATCH', chatUrl(key), { state: 'active' }).catch(() => {});
+  }
+
+  // --- Messages and answers -------------------------------------------------------
+
+  async function create(key: string, text: string): Promise<string> {
+    const id = taskOfNew(key);
+    const task = id && tasks.find(id);
+    const chat = await api<ChatSession>('POST', '/api/agent/sessions', id
+      ? { focused_task: id, ...(task && { name: titleFrom(`Prompt of ${taskName(task)}`) }) }
+      : {});
+    put(chat);
+    talks.title(chat.id, text);
+    // What was typed while the chat was made goes with it.
+    keep(chat.id, { text: kept(key).text });
+    keep(key, { text: '' });
+    if (planning.value === key) planning.value = chat.id;
+    if (open.value === key) choose(chat.id);
+    return chat.id;
+  }
+
+  const sending = useSending({
+    talks, create, isShown,
+    chats: () => chats.value,
+    ask: async () => {
+      await list.reload();
+      return list.error.value ? undefined : list.data.value?.busy;
+    },
+    refused: (id, why) => toasts.push(`A message in “${nameOf(id)}” was not sent. ${why}`, { kind: 'error' }),
+  });
+
+  // --- What a person does with a chat ----------------------------------------------
+
+  async function rename(id: string, name: string) {
+    put(await api<ChatSession>('PATCH', chatUrl(id), { name }));
+  }
+
+  async function setArchived(id: string, on: boolean) {
+    put(await api<ChatSession>('PATCH', chatUrl(id), { state: on ? 'archived' : 'visible' }));
+    if (!on) return;
+    if (open.value === id) choose(newestFirst(chats.value)[0]?.id ?? NEW);
+    if (planning.value === id) planning.value = NEW;
+  }
+
+  async function remove(id: string) {
+    await api('DELETE', chatUrl(id));
+    talks.forget(id);
+    await list.reload();
+  }
+
+  async function clear(id: string) {
+    await api<ChatAcknowledgement>('DELETE', messagesUrl(id));
+    talks.forget(id);
+  }
+
+  /** Takes back the last of the changes that a chat has made, and says what it was. */
+  async function undo(id: string, rounds: number[]): Promise<string> {
+    const taken = (from: number) => keep(id, { undone: [...new Set([...kept(id).undone, ...rounds.filter((r) => r >= from)])] });
+    try {
+      const done = await api<ChatUndoResult | ChatPromptUndoResult>('POST', `/api/agent/undo?thread=${encodeURIComponent(id)}`);
+      const prompt = 'reverted_round' in done;
+      taken(prompt ? done.reverted_round : done.round);
+      return prompt ? 'The task has its earlier prompt again.' : 'What this answer changed is as it was before.';
+    } catch (e) {
+      const code = e instanceof ApiError ? e.code : '';
+      if (code === 'chat_nothing_to_undo') taken(0);
+      if (code === 'chat_undo_edits_stashed') taken(Number((e as ApiError).details.round) || Math.max(...rounds));
+      throw e;
+    }
+  }
+
+  // --- Keeping up ---------------------------------------------------------------------
+
+  let begun = false;
+  watch(list.data, (now) => {
+    if (!now) return;
+    if (!begun) {
+      begun = true;
+      const known = chats.value.some((c) => c.id === now.active);
+      if (known && getStored(AT_NEW) !== config.workspaceId) open.value = now.active;
+      if (now.busy) planning.value = now.busy;
+    }
+    sending.learn(now.busy, now.asked);
+  }, { flush: 'sync', immediate: true });
+
+  watch([() => config.workspaceId, () => config.foldersKey], () => {
+    sending.reset();
+    talks.reset();
+    open.value = NEW;
+    planning.value = NEW;
+    begun = false;
+    list.data.value = undefined;
+    void list.reload();
+  }, { flush: 'sync' });
+
+  // Another tab may begin an answer, and the server names a chat after its first one.
+  const poll = setInterval(() => { if (onScreen.size && !document.hidden) void list.reload(); }, POLL_MS);
+  onScopeDispose(() => clearInterval(poll));
+
+  return {
+    list: markRaw(list), chats, archived, find, nameOf,
+    open, planning, choose, shows,
+    talk, kept, keep, known: talks.known,
+    running: sending.running, busy: sending.busy, isAnswering: sending.isAnswering,
+    send: sending.send, stop: sending.stop,
+    changeWaiting: sending.change, dropWaiting: sending.drop, sendWaiting: sending.sendWaiting,
+    rename, setArchived, remove, clear, undo,
+  };
+});

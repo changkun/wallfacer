@@ -1,0 +1,45 @@
+// The messages of a chat as the page shows them.
+import type { ChatMessage } from '../api/types';
+import { nothingYet, readTurn, type Turn } from './turn';
+
+export interface Entry {
+  key: string;
+  /** A note is what the server says about the chat, such as that an answer was stopped. */
+  who: 'person' | 'agent' | 'note';
+  text: string;
+  at: string;
+  /** The spec that the message is about, where it is another one than before. */
+  spec: string;
+  /** What the agent did, for an answer. */
+  turn: Turn | null;
+  /** The number of the change that came with the answer, or 0. */
+  round: number;
+  undone: boolean;
+}
+
+function turnOf(m: ChatMessage): Turn {
+  const turn = m.raw_output ? readTurn(m.raw_output) : nothingYet();
+  return turn.answer || turn.failure ? turn : { ...turn, answer: m.content };
+}
+
+export function entriesOf(messages: ChatMessage[], undone: number[]): Entry[] {
+  let spec = '';
+  return messages.map((m, i) => {
+    const who = m.role === 'user' ? 'person' : m.role === 'assistant' ? 'agent' : 'note';
+    const about = who === 'person' ? m.focused_spec ?? '' : spec;
+    const entry: Entry = {
+      key: `${i}:${m.timestamp}`, who, text: m.content, at: m.timestamp,
+      spec: about === spec ? '' : about,
+      turn: who === 'agent' ? turnOf(m) : null,
+      round: m.plan_round ?? 0,
+      undone: undone.includes(m.plan_round ?? 0),
+    };
+    spec = about;
+    return entry;
+  });
+}
+
+/** The last change that has not been taken back; only this one can be undone. */
+export function lastChange(entries: Entry[]): number {
+  return Math.max(0, ...entries.filter((e) => !e.undone).map((e) => e.round));
+}
