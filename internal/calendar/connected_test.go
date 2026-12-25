@@ -84,6 +84,7 @@ func running(t *testing.T, b *calendar.Book, a *calendar.Accounts, do func(calen
 func TestBook_HowOftenTheCalendarsAreRead(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
+		toMidnight()
 		w := newWorld(t)
 		s := w.serve("secret-1", eventAt("Review", 72))
 		a := w.open()
@@ -135,6 +136,7 @@ func TestBook_HowOftenTheCalendarsAreRead(t *testing.T) {
 func TestBook_RemindsOfWhatTheCalendarSaysNow(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
+		toMidnight()
 		w := newWorld(t)
 		s := w.serve("secret-1", eventAt("Review", 9), eventAt("Retro", 10))
 		a := w.open()
@@ -207,6 +209,7 @@ func TestBook_WhichPlansStay(t *testing.T) {
 			return with
 		}
 		time.Sleep(32 * 24 * time.Hour)
+		synctest.Wait() // for what is read at this moment, which still has what was there before
 		want(t, planned(), "Hidden", "Lost", "Yearly")
 		stop()
 	})

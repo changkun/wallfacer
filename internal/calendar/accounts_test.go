@@ -184,6 +184,10 @@ func (s *service) read() int {
 	return s.reads
 }
 
+// toMidnight waits for a day to begin on this computer. In a bubble it is midnight in UTC
+// at first, which can be the middle of a day.
+func toMidnight() { time.Sleep(time.Until(today(24))) }
+
 // today returns a time of today.
 func today(hour int) time.Time {
 	year, month, day := time.Now().Date()

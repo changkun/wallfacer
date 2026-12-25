@@ -249,9 +249,13 @@ func TestWhatHappensAtAnEvent(t *testing.T) {
 		plan(planning, false)
 		plan(made("Fair", 24*time.Hour, 48*time.Hour, true), true)
 		plan(calendar.Plan{Calendar: calendar.OwnCalendar, UID: made("Blank", 10*time.Hour, 11*time.Hour, false).UID, Task: " \n"}, false)
+		// The whole day is the one of this computer.
+		fair := func(hour, minute int, what string) string {
+			return time.Date(2000, 1, 2, hour, minute, 0, 0, time.Local).UTC().Format("Mon 15:04") + " " + what + " Fair"
+		}
 		want(t, follow(t, b, func() { time.Sleep(3 * 24 * time.Hour) }),
 			"Sat 09:40 prepare Planning", "Sat 10:00 notes Planning", "Sat 10:00 task Planning", "Sat 11:05 write_up Planning",
-			"Sun 08:40 prepare Fair", "Sun 09:00 notes Fair", "Sun 09:00 task Fair", "Mon 00:00 write_up Fair")
+			fair(8, 40, "prepare"), fair(9, 0, "notes"), fair(9, 0, "task"), fair(24, 0, "write_up"))
 
 		// The computer was closed from before the event until after it. What is of use is
 		// made up for.
