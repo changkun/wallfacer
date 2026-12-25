@@ -7,8 +7,10 @@ import (
 	"context"
 	"fmt"
 	"html"
+	"io"
 	"net"
 	"net/http"
+	"strconv"
 	"sync"
 )
 
@@ -80,14 +82,7 @@ func NewCallbackServer(ctx context.Context, port int, callbackPath string) (*Cal
 			ErrorDescription: q.Get("error_description"),
 		}
 
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		if result.Error != "" {
-			w.WriteHeader(http.StatusBadRequest)
-			_, _ = fmt.Fprintf(w, callbackPageHTML, html.EscapeString("Authorization failed: "+result.Error+". "+result.ErrorDescription))
-		} else {
-			_, _ = fmt.Fprintf(w, callbackPageHTML, "Authorization successful. You can close this tab.")
-		}
-
+		showEnd(w, result)
 		select {
 		case resultCh <- result:
 		default:
@@ -103,6 +98,22 @@ func NewCallbackServer(ctx context.Context, port int, callbackPath string) (*Cal
 	})
 
 	return cs, nil
+}
+
+// showEnd answers the browser with what came of the sign-in. The page has left as a whole
+// when it returns, because whoever waits for the result closes the connection.
+func showEnd(w http.ResponseWriter, result CallbackResult) {
+	status, words := http.StatusOK, "Authorization successful. You can close this tab."
+	if result.Error != "" {
+		status, words = http.StatusBadRequest, "Authorization failed: "+result.Error+". "+result.ErrorDescription
+	}
+	page := fmt.Sprintf(callbackPageHTML, html.EscapeString(words))
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Length", strconv.Itoa(len(page)))
+	w.WriteHeader(status)
+	// The sign-in is as good when the browser is gone.
+	_, _ = io.WriteString(w, page)
+	_ = http.NewResponseController(w).Flush()
 }
 
 // Port returns the port the callback server is listening on.
