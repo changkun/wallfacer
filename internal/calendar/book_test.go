@@ -212,6 +212,27 @@ func TestRemindersComeOnceAndInTime(t *testing.T) {
 	})
 }
 
+func TestPlanForTheSeriesCountsForEachOfIt(t *testing.T) {
+	b := calendar.NewBook(t.TempDir())
+	monday := at(t, "2027-01-04T09:00:00Z")
+	e := save(t, b, calendar.Entry{Title: "Standup", Start: monday, End: monday.Add(time.Hour), Repeat: &schedule.Daily{At: "09:00", Zone: "UTC"}})
+	for _, p := range []calendar.Plan{{Occurrence: &monday, Remind: new(30)}, {Remind: new(5)}} {
+		p.Calendar, p.UID = calendar.OwnCalendar, e.ID
+		if err := b.Plan(p, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, events, err := b.Read(t.Context(), monday, monday.AddDate(0, 0, 2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range events {
+		if e.Plan == nil || e.Plan.Remind == nil || *e.Plan.Remind != 5 {
+			t.Errorf("on %s is planned %+v", e.Start, e.Plan)
+		}
+	}
+}
+
 func TestMovedEventIsRemindedOfAgain(t *testing.T) {
 	dir := t.TempDir()
 	synctest.Test(t, func(t *testing.T) {

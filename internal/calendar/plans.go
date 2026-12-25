@@ -141,12 +141,13 @@ func (f planFile) forEvent(e Event) *Plan {
 }
 
 // set puts p in the place of the plan for the same event, or takes that away when
-// nothing is planned any more. For one occurrence of a series an empty plan stays:
-// it says that nothing happens there while the series has a plan.
+// nothing is planned any more. A plan for a series also counts for the occurrences
+// that had one of their own. An empty plan for one occurrence stays: it says that
+// nothing happens there while the series has a plan.
 func (ps *plans) set(p Plan, now time.Time) error {
 	return ps.file.change(func(f planFile) (planFile, error) {
 		f.Plans = slices.DeleteFunc(slices.Clone(f.Plans), func(old plannedFor) bool {
-			return old.isFor(p.Calendar, p.UID, p.Occurrence)
+			return old.isFor(p.Calendar, p.UID, p.Occurrence) || p.Occurrence == nil && old.isFor(p.Calendar, p.UID, old.Occurrence)
 		})
 		if !p.empty() || p.Occurrence != nil {
 			f.Plans = append(f.Plans, plannedFor{p, now})
