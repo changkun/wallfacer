@@ -641,6 +641,10 @@ you could do before you can still do.
   port the sign-in needs, and works again when the port is free. It answered with
   an internal error.
 
+- Cancelling a task whose agents run inside the server, on the `topos` harness
+  or a delegating fleet, stops them. They went on asking the model, at a cost,
+  until they were done.
+
 ## v0.6.1 - 2026-09-26
 
 ### Fixed

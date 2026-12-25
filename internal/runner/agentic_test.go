@@ -7,9 +7,14 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
+	"time"
 
 	"latere.ai/x/wallfacer/internal/agentgraph"
 	"latere.ai/x/wallfacer/internal/agentgraph/graphtest"
@@ -475,4 +480,55 @@ func TestAgenticModelConfigRejectsUnavailableSecret(t *testing.T) {
 // withFlows returns the flows that ship with the program and f.
 func withFlows(f flow.Flow) *catalog[flow.Registry] {
 	return catalogOf(flow.NewRegistry(append(flow.NewBuiltinRegistry().List(), f)...))
+}
+
+// TestRun_StopAgentsInProcess checks that agents that run in this process end
+// with their task: the call to the model is given up when the task is
+// cancelled, and nothing is committed.
+func TestRun_StopAgentsInProcess(t *testing.T) {
+	t.Parallel()
+	asked, gaveUp := make(chan struct{}, 8), make(chan struct{})
+	over := make(chan struct{})
+	var once sync.Once
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, req *http.Request) {
+		_, _ = io.Copy(io.Discard, req.Body) // the server sees a client leave once it has read the request
+		asked <- struct{}{}
+		select {
+		case <-req.Context().Done():
+			once.Do(func() { close(gaveUp) })
+		case <-over:
+		}
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { close(over) })
+
+	repo := NewRepo(t)
+	s, r := setupRunnerWithCmd(t, []string{repo}, program("echo"))
+	r.envFile = writeEnvFile(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+srv.URL+"\n")
+	task := newToposPinnedTask(t, s, "go")
+	if err := s.UpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+	r.RunBackground(task.ID, "go", "", false)
+	select {
+	case <-asked:
+	case <-time.After(20 * time.Second):
+		t.Fatal("the model was not asked")
+	}
+	if r.TaskLogReader(task.ID) != nil {
+		t.Error("the task has a live log, although its agents write none")
+	}
+	if err := s.CancelTask(t.Context(), task.ID); err != nil {
+		t.Fatal(err)
+	}
+	r.StopAgents(task.ID)
+	select {
+	case <-gaveUp:
+	case <-time.After(20 * time.Second):
+		t.Fatal("the agents went on after the task was cancelled")
+	}
+	r.backgroundWg.Wait()
+	if got, err := s.GetTask(t.Context(), task.ID); err != nil || got.Status != store.TaskStatusCancelled {
+		t.Errorf("status = %v, %v, want cancelled", got.Status, err)
+	}
 }

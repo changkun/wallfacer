@@ -189,6 +189,7 @@ func (x *taskRun) keepGraph(res agentgraph.Result) {
 }
 
 // runGraph runs the agents and puts their events on the task's timeline.
+// StopAgents ends it.
 func (x *taskRun) runGraph(ctx context.Context, cfg agentgraph.ModelConfig) (agentgraph.Result, error) {
 	// The agents must not wait for the store, so events that come faster than
 	// it takes them are dropped.
@@ -211,6 +212,14 @@ func (x *taskRun) runGraph(ctx context.Context, cfg agentgraph.ModelConfig) (age
 		case events <- ev:
 		default:
 		}
+	}
+	// What the agents do is on the timeline, not in the live log.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	_, leave := x.r.working.join(x.id, &workingAgent{stop: cancel, silent: true})
+	defer leave()
+	if x.r.isCancelled(x.id) {
+		return agentgraph.Result{}, errStopped
 	}
 	dir := x.r.homeOf(x.id).workDir(x.worktrees)
 	if x.flow.Agentic {
