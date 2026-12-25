@@ -122,7 +122,7 @@ describe('MapPage', () => {
     expect(open).toBeTruthy();
     open!.click();
     for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
-    expect(document.querySelector('.sheet')?.textContent).toContain('An archived task');
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('An archived task');
     app.unmount();
     host.remove();
   });
@@ -164,10 +164,10 @@ describe('MapPage', () => {
   });
 
   it('focuses the spec when "Refine / discuss" is clicked', async () => {
-    const { useAgentStore } = await import('../chat/agentSession');
+    const { useSpecStore } = await import('../stores/specs');
     const { app, host } = await mountMapPage();
-    const agent = useAgentStore();
-    const spy = vi.spyOn(agent, 'focusSpec');
+    const specs = useSpecStore();
+    const spy = vi.spyOn(specs, 'focusSpec');
     await selectNode(host, 0); // spec:a
     const btn = buttonByText(host, 'Refine / discuss');
     expect(btn).not.toBeNull();

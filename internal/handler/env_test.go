@@ -45,7 +45,6 @@ func newTestHandlerWithEnv(t *testing.T) (*Handler, string) {
 	// Cleanups run LIFO: remove store dir last, after compaction and background work finish.
 	t.Cleanup(func() { _ = os.RemoveAll(storeDir) })
 	t.Cleanup(s.WaitCompaction)
-	t.Cleanup(r.WaitBackground)
 	t.Cleanup(r.Shutdown)
 
 	h := newHandler(t, s, r, t.TempDir(), nil, nil)
@@ -67,7 +66,6 @@ func newTestHandlerWithEnvAndCodexAuth(t *testing.T) (*Handler, string, string) 
 		t.Fatal(err)
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{AgentNice: -1, EnvFile: envPath, CodexAuthPath: codexAuthDir})
-	t.Cleanup(r.WaitBackground)
 	t.Cleanup(r.Shutdown)
 	h := newHandler(t, s, r, t.TempDir(), nil, nil)
 	return h, envPath, codexAuthDir

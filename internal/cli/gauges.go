@@ -36,7 +36,7 @@ func registerMetrics(reg *metrics.Registry, wsMgr *workspace.Manager, r *runner.
 	reg.Gauge("wallfacer_running_containers",
 		"Number of wallfacer sandbox containers currently tracked by the container runtime.",
 		single(func() float64 {
-			containers, err := r.ListContainers()
+			containers, err := r.ListProcesses()
 			if err != nil {
 				return 0
 			}
@@ -48,7 +48,7 @@ func registerMetrics(reg *metrics.Registry, wsMgr *workspace.Manager, r *runner.
 	reg.Gauge("wallfacer_circuit_breaker_open",
 		"1 when the container launch circuit breaker is open (runtime unavailable), 0 when closed.",
 		single(func() float64 {
-			if r.ContainerCircuitOpen() {
+			if r.LaunchBreakerOpen() {
 				return 1
 			}
 			return 0

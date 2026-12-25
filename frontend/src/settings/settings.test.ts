@@ -1,0 +1,192 @@
+import { expect, it, vi } from 'vitest';
+import type { ServerConfig } from '../api/types';
+import { useConfigStore } from '../stores/config';
+import { usePrefsStore } from '../stores/prefs';
+import { useToastStore } from '../ui/toast';
+import { useUiStore } from '../stores/ui';
+import { alerts, control, fill, key, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import SettingsPage from './SettingsPage.vue';
+
+const ENV = {
+  secret_store: 'file', oauth_token: '', api_key: 'sk-a...1234', base_url: '', openai_api_key: '', openai_base_url: '', cursor_api_key: '',
+  default_model: '', title_model: '', codex_default_model: '', codex_title_model: '', default_sandbox: '',
+  sandbox_by_activity: { testing: 'codex' }, max_parallel_tasks: 7, max_test_parallel_tasks: 2, max_agents: 0, agent_nice: 10,
+  review_forks: 1, review_rounds: 3, review_cost_cap: 50000, oversight_interval: 0, archived_tasks_per_page: 20,
+  auto_push_enabled: false, auto_push_threshold: 1,
+};
+const CONFIG = { autoimplement: false, autotest: false, autosubmit: false, autosync: false, autopush: false, workspaces: [], sandboxes: [] };
+
+/** A server that keeps the settings it is sent. */
+async function open(at = '/settings', answers: Record<string, unknown> = {}) {
+  const env: Record<string, unknown> = { ...ENV };
+  const config: Record<string, unknown> = { ...CONFIG };
+  const server = serve({
+    'GET /api/env': () => ({ ...env }),
+    'PUT /api/env': (body: Record<string, unknown>) => { Object.assign(env, body); },
+    'GET /api/config': () => ({ ...config }),
+    'PUT /api/config': (body: Record<string, unknown>) => { Object.assign(config, body); },
+    ...answers,
+  });
+  const pinia = stores();
+  useConfigStore().server = { ...CONFIG } as unknown as ServerConfig;
+  const page = await show(SettingsPage, { pinia, at });
+  return { ...page, server, saved: () => server.sent('PUT /api/env') };
+}
+
+/** The field beside a label. */
+export function field(label: string) {
+  const row = [...document.querySelectorAll('label')].find((l) => l.textContent!.trim().startsWith(label));
+  if (!row) throw new Error(`no field ${label}`);
+  return row.querySelector('input')!;
+}
+
+it('shows an error and no values when the settings cannot be loaded', async () => {
+  let down = true;
+  await open('/settings', { 'GET /api/env': () => (down ? new Refusal(500, 'The settings file cannot be read.') : ENV) });
+  expect(alerts()[0]).toContain('The other settings could not be loaded. The settings file cannot be read.');
+  expect(document.querySelector('input')).toBeNull();
+  // The switches do not come from that file.
+  expect(control('Implement')).toBeTruthy();
+  down = false;
+  await press('Try again');
+  expect(field('Tasks at the same time').value).toBe('7');
+});
+
+it('saves a number by itself when the person leaves the field', async () => {
+  const { saved } = await open();
+  await fill(field('Tasks at the same time'), '9');
+  expect(saved()).toEqual([{ max_parallel_tasks: 9 }]);
+  expect(document.body.textContent).toContain('Saved');
+  // Leaving it again without a change sends nothing.
+  await fill(field('Tasks at the same time'), '9');
+  expect(saved()).toHaveLength(1);
+});
+
+it.each([
+  ['Minutes between summaries', '500', 'Not saved. Enter a whole number from 0 to 120.'],
+  ['Minutes between summaries', '-1', 'Not saved. Enter a whole number from 0 to 120.'],
+  ['Tasks at the same time', '0', 'Not saved. Enter a whole number of 1 or more.'],
+  ['Tasks at the same time', '2.7', 'Not saved. Enter a whole number of 1 or more.'],
+  ['Tasks at the same time', '', 'Not saved. Enter a whole number of 1 or more.'],
+])('refuses %s "%s" beside the field and keeps what was typed', async (label, typed, says) => {
+  const { saved } = await open();
+  await fill(field(label), typed);
+  expect(alerts()).toEqual([says]);
+  expect(field(label).value).toBe(typed);
+  expect(saved()).toEqual([]);
+  // The stored number takes the message away.
+  await fill(field(label), label.startsWith('Tasks') ? '7' : '0');
+  expect(alerts()).toEqual([]);
+});
+
+it('says the range that the server names, and why another save failed', async () => {
+  let answer = new Refusal(422, 'A number is outside the range of its setting.', 'settings_number_out_of_range', { field: 'max_parallel_tasks', min: 1, max: 40 });
+  await open('/settings', { 'PUT /api/env': () => answer });
+  await fill(field('Tasks at the same time'), '50');
+  expect(alerts()).toEqual(['Not saved. Enter a whole number from 1 to 40.']);
+  answer = new Refusal(500, 'The disk is full.');
+  await fill(field('Tasks at the same time'), '30');
+  expect(alerts()).toEqual(['Not saved. The disk is full.']);
+  expect(field('Tasks at the same time').value).toBe('30');
+});
+
+it('has one switch for the automatic push, which stays where it was when saving fails', async () => {
+  const { server } = await open('/settings', { 'PUT /api/config': new Refusal(500, 'The disk is full.') });
+  const switches = [...document.querySelectorAll('[role="switch"]')].map((s) => s.getAttribute('aria-label'));
+  expect(switches.filter((s) => /push/i.test(s!))).toEqual(['Push']);
+  await press('Push');
+  expect(server.sent('PUT /api/config')).toEqual([{ autopush: true }]);
+  expect(control('Push').getAttribute('aria-checked')).toBe('false');
+  expect(useToastStore().toasts.at(-1)!.message).toContain('The disk is full.');
+});
+
+it('says how many titles and summaries are being written, and asks for as many as chosen', async () => {
+  const { server } = await open('/settings', {
+    'POST /api/tasks/generate-titles': { queued: 2, total_without_title: 2, task_ids: [] },
+    'POST /api/tasks/generate-oversight': { queued: 5, total_without_oversight: 12, task_ids: [] },
+  });
+  await press('Write missing titles');
+  await press('Write missing summaries: for how many tasks');
+  await press('5 tasks');
+  await press('Write missing summaries');
+  expect(server.sent('POST /api/tasks/generate-titles')).toEqual([{ limit: 10 }]);
+  expect(server.sent('POST /api/tasks/generate-oversight')).toEqual([{ limit: 5 }]);
+  expect(useToastStore().toasts.map((t) => t.message)).toEqual([
+    'Titles are being written for 2 tasks.', 'Summaries are being written for 5 of 12 tasks.',
+  ]);
+});
+
+it('opens the system prompts', async () => {
+  await open();
+  await press('Edit the system prompts');
+  expect(useUiStore().showSystemPrompts).toBe(true);
+});
+
+it('opens the tab an earlier link names, and keeps what is typed while another is looked at', async () => {
+  await open('/settings?tab=sandbox');
+  await fill(field('Model'), 'claude-sonnet-5');
+  await press('Execution');
+  await press('Harness');
+  expect(field('Model').value).toBe('claude-sonnet-5');
+});
+
+it('changes the theme and the colors at once, in the one place that keeps them', async () => {
+  await open('/settings?tab=appearance');
+  const prefs = usePrefsStore();
+  await press('Dark');
+  expect(prefs.theme).toBe('dark');
+  // Changed elsewhere, such as in the account menu.
+  prefs.setTheme('auto');
+  await settle();
+  expect(control('System').getAttribute('aria-pressed')).toBe('true');
+  const paper = field('Paper');
+  paper.checked = true;
+  paper.dispatchEvent(new Event('change'));
+  expect(prefs.palette).toBe('paper');
+  prefs.setPalette('clay');
+});
+
+it('says what runs and where, and that no agent is started while starting them fails', async () => {
+  vi.stubGlobal('__WALLFACER__', { mode: 'local', serverApiKey: '', version: 'v1.2.3' });
+  await open('/settings?tab=about', {
+    'GET /api/debug/runtime': {
+      active_containers: 2, go_heap_alloc_bytes: 3 * 1024 * 1024, task_states: { waiting: 3, done: 2, failed: 0 },
+      container_circuit: { state: 'open', failures: 5 },
+    },
+  });
+  const text = document.body.textContent!.replace(/\s+/g, ' ');
+  expect(text).toContain('v1.2.3');
+  expect(text).toContain(window.location.origin);
+  expect(text).toContain('3 waiting, 2 done');
+  expect(text).toContain('Starting one failed 5 times in a row.');
+});
+
+it('leaves out nothing silently when the state of the server cannot be read', async () => {
+  await open('/settings?tab=about', { 'GET /api/debug/runtime': new Refusal(500, 'No answer.') });
+  expect(alerts()[0]).toContain('The state of the server could not be read. No answer.');
+});
+
+it('saves with the Enter key', async () => {
+  const { saved } = await open();
+  const input = field('Tests at the same time');
+  input.value = '4';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await key(input, 'Enter');
+  expect(saved()).toEqual([{ max_test_parallel_tasks: 4 }]);
+});
+
+it('counts the tasks of the workspace that is open, as of now', async () => {
+  let waiting = 3;
+  await open('/settings?tab=about', {
+    'GET /api/debug/runtime': () => ({ active_containers: 0, go_heap_alloc_bytes: 1, task_states: { waiting }, container_circuit: { state: 'closed', failures: 0 } }),
+  });
+  expect(document.body.textContent).toContain('3 waiting');
+  waiting = 8;
+  useConfigStore().server = { ...CONFIG, workspace_id: 'other' } as unknown as ServerConfig;
+  await settle();
+  expect(document.body.textContent).toContain('8 waiting');
+  waiting = 9;
+  await press('GitHub');
+  await press('About');
+  expect(document.body.textContent).toContain('9 waiting');
+});

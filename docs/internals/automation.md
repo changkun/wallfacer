@@ -208,16 +208,16 @@ The `routine` package is stateless about tasks and stores: it owns one `time.Aft
 
 ## Oversight Generation
 
-Oversight is generated asynchronously whenever a task transitions to `waiting`, `done`, or `failed`. It is also regenerated periodically during execution if `WALLFACER_OVERSIGHT_INTERVAL > 0` (minutes).
+Oversight is generated asynchronously when the agent of a task hands it to its user, that is, when the task goes to `waiting`. Going on to `done` keeps that summary. A test gets a summary of its own when it ends. A task that fails or that is cancelled gets none by itself. The summary is also regenerated periodically during execution if `WALLFACER_OVERSIGHT_INTERVAL > 0` (minutes).
 
-`POST /api/tasks/generate-oversight` triggers generation for tasks that are missing summaries.
+`POST /api/tasks/generate-oversight` makes the missing summaries of tasks that are waiting, done, failed or cancelled and have at least one turn.
 
 ```mermaid
 flowchart TD
-    Trigger["Task reaches<br/>waiting / done / failed"] --> BG["Background goroutine:<br/>GenerateOversight(taskID)"]
+    Trigger["Agent ends,<br/>task goes to waiting"] --> BG["Background goroutine:<br/>GenerateOversight(taskID)"]
     BG --> Status1["TaskOversight.Status<br/>= generating"]
-    Status1 --> Read["Read trace events<br/>from traces/NNNN.json"]
-    Read --> Send["Send to Claude with<br/>summarisation prompt"]
+    Status1 --> Read["Read the output of the turns<br/>from outputs/turn-NNNN.json"]
+    Read --> Send["Ask the oversight agent<br/>for phases"]
     Send --> Parse["Parse response into<br/>OversightPhase list"]
     Parse --> Status2["TaskOversight.Status<br/>= ready"]
     Status2 --> Store["SaveOversight → SaveBlob<br/>oversight.json"]
@@ -229,7 +229,7 @@ Served by:
 
 The UI renders phases in the Oversight tab and as an interactive flamegraph Timeline.
 
-The generator reads the task's trace events, passes them to the Claude API with a summarization prompt, and writes the result as a `TaskOversight` (`status`: `pending` → `generating` → `ready` | `failed`). `SaveOversight` persists it as a single blob via `SaveBlob`: the implementation summary lands in `oversight.json` and the test-agent summary in `oversight-test.json`, both directly under the task directory (`data/<uuid>/`), matching [Data & Storage](data-and-storage.md).
+The generator condenses the output of the task's turns, asks the oversight agent, on the harness set for it, for a summary in phases, and writes the result as a `TaskOversight` (`status`: `pending` → `generating` → `ready` | `failed`). `SaveOversight` persists it as a single blob via `SaveBlob`: the implementation summary lands in `oversight.json` and the test-agent summary in `oversight-test.json`, both directly under the task directory (`data/<uuid>/`), matching [Data & Storage](data-and-storage.md).
 
 `POST /api/tasks/generate-oversight` can be used to retroactively generate oversight for tasks that completed before this feature existed.
 

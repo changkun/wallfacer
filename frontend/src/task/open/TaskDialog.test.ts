@@ -1,0 +1,268 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { defineComponent, h, ref } from 'vue';
+import { Refusal, alerts, control, fill, key, press, serve, settle, show, stores } from '../../../tests/page';
+import { aTask } from '../../../tests/task';
+import type { TaskEvent, TaskRecord } from '../../api/types';
+import { useTaskStore } from '../../stores/tasks';
+import TaskDialogs from '../TaskDialogs.vue';
+import TaskDialog from './TaskDialog.vue';
+
+let pinia: ReturnType<typeof stores>;
+beforeEach(() => { pinia = stores(); });
+
+const says = () => document.body.textContent!.replace(/\s+/g, ' ');
+const tabs = () => [...document.querySelectorAll('[role="tab"]')].map((t) => `${t.getAttribute('aria-selected') === 'true' ? '*' : ''}${t.textContent!.trim()}`);
+const actions = () => [...document.querySelectorAll('.side__actions button')].map((b) => b.textContent!.trim());
+const fact = (name: string) => [...document.querySelectorAll('dt')].find((d) => d.textContent === name)?.nextElementSibling?.textContent?.replace(/\s+/g, ' ').trim();
+
+let id = 0;
+const event = (event_type: string, data: unknown, created_at = '2026-12-25T10:00:00Z') => ({ id: ++id, task_id: 't1', event_type, data, created_at }) as unknown as TaskEvent;
+const PATCH = 'diff --git a/greeting.go b/greeting.go\n--- a/greeting.go\n+++ b/greeting.go\n@@ -1,2 +1,2 @@\n package main\n-old\n+new\n';
+
+/** Shows the dialog as a page does, which keeps the tab. */
+async function open(over: Partial<TaskRecord> = {}, answers: Record<string, unknown> = {}, tab = '') {
+  const task = aTask({ status: 'waiting', turns: 1, session_id: 's', ...over } as never) as TaskRecord;
+  const store = useTaskStore();
+  store.put(task);
+  const at = `/api/tasks/${task.id}`;
+  const server = serve({
+    [`GET ${at}/events`]: [], [`GET ${at}/spans`]: { spans: [] }, [`GET ${at}/turn-usage`]: [], [`GET ${at}/commits`]: [],
+    [`GET ${at}/diff`]: { diff: '', behind_counts: {} }, [`GET ${at}/oversight`]: { status: 'pending' }, [`GET ${at}/pr`]: { repository: '', pull_request: null },
+    ...answers,
+  });
+  const close = vi.fn();
+  await show(defineComponent(() => {
+    const shown = ref(tab);
+    return () => [
+      h(TaskDialog, { task: (store.find(task.id) ?? task) as TaskRecord, tab: shown.value, 'onUpdate:tab': (t: string) => { shown.value = t; }, onClose: close }),
+      h(TaskDialogs),
+    ];
+  }), { pinia });
+  return { server, close, task };
+}
+
+describe('the open task', () => {
+  it('shows what goes on while an agent works, and what it said once it has stopped', async () => {
+    await open({ status: 'in_progress' });
+    expect(tabs()).toEqual(['Overview', '*Activity', 'Changes', 'Verification', 'History', 'Timeline']);
+    useTaskStore().put(aTask({ id: 't1', status: 'waiting', turns: 1 }));
+    await settle();
+    expect(tabs()[0]).toBe('*Overview');
+  });
+
+  it('stays on the tab that was asked for', async () => {
+    await open({ status: 'in_progress' }, {}, 'events');
+    expect(tabs()).toContain('*History');
+    useTaskStore().put(aTask({ id: 't1', status: 'waiting', turns: 1 }));
+    await settle();
+    expect(tabs()).toContain('*History');
+  });
+
+  it('has only two tabs while nobody has worked on it', async () => {
+    await open({ status: 'backlog', turns: 0 }, {}, 'changes');
+    expect(tabs()).toEqual(['*Overview', 'History']);
+  });
+
+  it('goes through its tabs with the arrow keys', async () => {
+    await open();
+    await key(document.querySelector('[aria-selected="true"]')!, 'ArrowRight');
+    expect(tabs()[1]).toBe('*Activity');
+    expect(document.activeElement?.textContent?.trim()).toBe('Activity');
+    await key(document.activeElement!, 'ArrowLeft');
+    await key(document.activeElement!, 'ArrowLeft');
+    expect(tabs()[5]).toBe('*Timeline');
+  });
+
+  it('says so when its history cannot be loaded', async () => {
+    await open({}, { 'GET /api/tasks/t1/events': new Refusal(500, 'The file is damaged.') });
+    expect(alerts()[0]).toContain('The history of the task could not be loaded, so parts of it may be missing here. The file is damaged.');
+  });
+
+  it('offers to take it out of the trash, and nothing else', async () => {
+    const { server } = await open({ status: 'done', deleted_at: '2026-12-20T10:00:00Z', purge_at: '2026-12-27T10:00:00Z' } as never, { 'PATCH /api/tasks/t1': aTask({ status: 'done' }) });
+    expect(says()).toMatch(/In the trash since Dec 20, .*, and gone for good after Dec 27/);
+    expect(actions()).toEqual(['Restore']);
+    await press('Restore');
+    expect(server.sent('PATCH /api/tasks/t1')).toEqual([{ deleted: false }]);
+  });
+});
+
+describe('what the agent said', () => {
+  const answered = [event('output', { result: 'It greets **you**.', stop_reason: 'end_turn' })];
+
+  it('stands above the reply, which goes to the agent', async () => {
+    const { server } = await open({}, { 'GET /api/tasks/t1/events': answered, 'POST /api/tasks/t1/feedback': aTask({ status: 'in_progress' }) });
+    expect(document.querySelector('.overview__answer strong')?.textContent).toBe('you');
+    expect((control('Send') as HTMLButtonElement).disabled).toBe(true);
+    await fill(document.querySelector('[aria-label="Reply to the agent"]')!, 'Shorter, please');
+    await press('Send');
+    expect(server.sent('POST /api/tasks/t1/feedback')).toEqual([{ message: 'Shorter, please' }]);
+  });
+
+  it('is not said twice when it is the error', async () => {
+    const error = 'API Error: overloaded';
+    await open({ status: 'failed', failure_category: 'agent_error' } as never, {
+      'GET /api/tasks/t1/events': [event('output', { result: error }), event('error', { error })],
+    });
+    expect(says()).toContain('The agent reported an error. Resume lets the agent go on where it was');
+    expect(says().split(error)).toHaveLength(2);
+  });
+});
+
+describe('the changes', () => {
+  it('take comments on lines, which go with the reply and lead back to their line', async () => {
+    const { server } = await open({}, {
+      'GET /api/tasks/t1/diff': { diff: PATCH, behind_counts: {} }, 'POST /api/tasks/t1/feedback': aTask({ status: 'in_progress' }),
+    }, 'changes');
+    await press('Comment on line 2');
+    await fill(document.querySelector('.diff-comment textarea')!, 'Not this word');
+    await press('OK', document.querySelector('.diff-comment')!);
+    await press('Overview');
+    expect(says()).toContain('Not this word');
+    await press('greeting.go:2');
+    expect(tabs()[2]).toBe('*Changes');
+    expect(document.querySelector('.diff-line.is-target')).toBeTruthy();
+    await press('Overview');
+    await press('Send with 1 comment');
+    const [{ message }] = server.sent('POST /api/tasks/t1/feedback') as { message: string }[];
+    expect(message).toContain('greeting.go');
+    expect(message).toContain('Not this word');
+  });
+
+  it('take none when nobody would read them', async () => {
+    await open({ status: 'done' }, { 'GET /api/tasks/t1/diff': { diff: PATCH, behind_counts: {} } }, 'changes');
+    expect(says()).toContain('greeting.go');
+    expect(document.querySelector('.diff-line__add')).toBeNull();
+  });
+});
+
+describe('the verification', () => {
+  it('shows what the test found', async () => {
+    await open({ last_test_result: 'fail', criteria: 'It greets' } as never, {
+      'GET /api/tasks/t1/events': [
+        event('span_start', { phase: 'agent_turn', label: 'implementation_1' }), event('output', { result: 'The work' }),
+        event('span_start', { phase: 'agent_turn', label: 'test_2' }), event('output', { result: 'It does not greet' }),
+      ],
+    }, 'verification');
+    expect(says()).toContain('Failed');
+    expect(says()).toContain('What it checks: It greets');
+    expect(document.querySelector('.verification__report')!.textContent).toContain('It does not greet');
+    expect(document.querySelector('.verification__report')!.textContent).not.toContain('The work');
+    expect(says()).toContain('The result has not been reviewed.');
+  });
+
+  it('shows how a review ended, and what was said in it', async () => {
+    await open({ review_outcome: 'attacks', review_unresolved: 1, review_headline: 'An empty name is not handled' } as never, {
+      'GET /api/tasks/t1/review/transcript': {
+        session_id: 'r', running: false, config: { forks: 1, max_rounds: 3, cost_cap: 0, proposer_model: '', critic_models: ['claude'] },
+        outcome: { termination: 'max-turn', total_attacks: 2, by_status: {}, wall_seconds: 90, tokens: 1200 },
+        forks: [{ index: 0, rounds: [{ round: 1, role: 'critic', body: 'What about no name?', ts: '2026-12-25T10:00:00Z' }] }],
+      },
+    }, 'verification');
+    expect(says()).toContain('1 problem still stands.');
+    expect(says()).toContain('An empty name is not handled');
+    expect(says()).toContain('1 critic (Claude Code) and a proposer, up to 3 rounds.');
+    expect(says()).toContain('All rounds were used. · 2 problems raised');
+    expect(says()).toContain('What about no name?');
+  });
+});
+
+describe('beside the task', () => {
+  it('stand its facts', async () => {
+    await open({
+      model_override: 'claude-opus-4-6', branch_name: 'task/1', worktree_paths: { '/home/me/greeting': '/w' }, max_cost_usd: 2, tags: ['priority:high'],
+      usage: { input_tokens: 1000, output_tokens: 2000, cache_read_input_tokens: 9000, cache_creation_input_tokens: 0, cost_usd: 1.5 },
+    } as never);
+    expect(fact('Harness')).toBe('Claude Code');
+    expect(fact('Model')).toBe('Opus 4.6');
+    expect(fact('Tokens')).toBe('10k in (9k cached), 2k out');
+    expect(fact('Cost')).toBe('$1.50 of $2.00');
+    expect(document.querySelector('.side__bar i')!.className).toBe('is-mid');
+    expect(fact('Folder')).toBe('greeting');
+    expect(fact('Tags')).toBe('priority:high');
+    expect(says()).not.toContain('Pull request');
+  });
+
+  const pull = { number: 7, title: 'Greet', state: 'open', html_url: 'https://github.com/o/r/pull/7' };
+
+  it('stands its pull request, which can be opened and commented', async () => {
+    const { server } = await open({ branch_name: 'task/1' }, {
+      'GET /api/tasks/t1/pr': { repository: 'o/r', pull_request: null }, 'POST /api/tasks/t1/pr': pull, 'POST /api/tasks/t1/pr/comment': {},
+    });
+    await press('Open a pull request');
+    expect(control(/#7 Greet/).getAttribute('href')).toBe(pull.html_url);
+    await fill(document.querySelector('[aria-label="Comment on the pull request"]')!, 'Ready');
+    await press('Post');
+    expect(server.sent('POST /api/tasks/t1/pr/comment')).toEqual([{ body: 'Ready' }]);
+  });
+
+  it('tells how to connect GitHub', async () => {
+    await open({ branch_name: 'task/1' }, { 'GET /api/tasks/t1/pr': new Refusal(401, 'Not connected', 'github_not_connected') });
+    expect(says()).toContain('Connect GitHub under Settings to open one from here.');
+    expect(alerts()).toEqual([]);
+  });
+
+  it('offers no pull request for what is merged already', async () => {
+    await open({ status: 'done', branch_name: 'task/1' }, { 'GET /api/tasks/t1/pr': { repository: 'o/r', pull_request: null } });
+    expect(says()).not.toContain('Pull request');
+  });
+});
+
+describe('a task at its limit', () => {
+  const field = () => document.querySelector<HTMLInputElement>('.limits input')!;
+
+  it('is given more money, and goes on', async () => {
+    const { server } = await open({
+      max_cost_usd: 1, failure_category: 'budget_exceeded', usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cost_usd: 1.2 },
+    } as never, { 'PATCH /api/tasks/t1': aTask({ status: 'waiting' }), 'POST /api/tasks/t1/resume': { status: 'resumed' } });
+    expect(says()).toContain('The agent stopped at its limit of $1.00.');
+    expect(actions()[0]).toBe('Raise the limit');
+    await press('Raise the limit');
+    expect(field().value).toBe('2.2');
+    await fill(field(), '1.1');
+    expect((control('Raise and resume') as HTMLButtonElement).disabled).toBe(true);
+    await fill(field(), '');
+    await press('Raise and resume');
+    expect(server.sent('PATCH /api/tasks/t1')).toEqual([{ max_cost_usd: 0, max_input_tokens: 0 }]);
+    expect(server.sent('POST /api/tasks/t1/resume')).toHaveLength(1);
+    expect(document.querySelector('.limits')).toBeNull();
+  });
+
+  it('is given more time, and says when that fails', async () => {
+    const { server } = await open({ status: 'failed', failure_category: 'timeout', timeout: 30 } as never, {
+      'PATCH /api/tasks/t1': aTask({ status: 'failed' }), 'POST /api/tasks/t1/resume': new Refusal(409, 'Too many tasks run.', 'parallel_limit'),
+    });
+    await press('Raise the limit');
+    await press('Raise and resume');
+    expect(server.sent('PATCH /api/tasks/t1')).toEqual([{ timeout: 60 }]);
+    expect(alerts().join()).toContain('The task does not go on. Too many tasks run.');
+    expect(document.querySelector('.limits')).toBeTruthy();
+  });
+});
+
+describe('the history', () => {
+  it('is told day by day, the latest first, with earlier attempts', async () => {
+    const now = new Date();
+    await open({ retry_history: [{ retired_at: now.toISOString(), prompt: 'P', status: 'failed', result: 'Half of it', turns: 2, cost_usd: 0.5, failure_category: 'timeout' }] } as never, {
+      'GET /api/tasks/t1/events': [
+        event('state_change', { from: '', to: 'backlog', trigger: 'user' }, `${now.getFullYear()}-12-01T10:00:00Z`),
+        event('feedback', { message: 'Shorter' }, `${now.getFullYear()}-12-03T10:00:00Z`),
+      ],
+    }, 'events');
+    expect([...document.querySelectorAll('.history__day')].map((d) => d.textContent)).toEqual(['Dec 3', 'Dec 1']);
+    expect([...document.querySelectorAll('.history li:not(.history__day) > div')].map((d) => d.textContent!.trim())).toEqual(['Reply to the agentShorter', 'Created']);
+    expect(says()).toMatch(/Attempt 1 ?Failed: .* ?2 turns · \$0.50/);
+  });
+});
+
+describe('the timeline', () => {
+  it('shows each step once, with what it cost', async () => {
+    const span = (phase: string, label: string, from: number, to: number) => ({ phase, label, started_at: new Date(from).toISOString(), ended_at: new Date(to).toISOString(), duration_ms: to - from });
+    await open({ status: 'done' }, {
+      'GET /api/tasks/t1/spans': { spans: [span('agent_turn', 'implementation_1', 1000, 61_000), span('commit', 'cleanup', 70_000, 71_000), span('worktree_cleanup', 'worktree_cleanup', 70_000, 71_000)] },
+      'GET /api/tasks/t1/turn-usage': [{ turn: 1, timestamp: new Date(61_000).toISOString(), cost_usd: 0.42, sub_agent: 'implementation' }],
+    }, 'timeline');
+    expect([...document.querySelectorAll('.timeline li')].map((li) => [...li.querySelectorAll('span')].map((s) => s.textContent!.trim()).filter(Boolean))).toEqual([['Turn 1', '1m', '$0.42'], ['Remove the working copy', '1s']]);
+    expect(fact('Worked for')).toBe('1m 1s');
+  });
+});

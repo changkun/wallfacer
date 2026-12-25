@@ -4,8 +4,8 @@
 // avatar, so the text uses the full width); user turns are right-aligned
 // high-contrast pills. Pure presentation over a ChatSession; mounted by the
 // Chat view, the docked panel, and the spec-mode popup alike.
-import { activityIcon, activitySummary } from '../task/agentBubble';
-import { formatTokens, formatCost } from '../task/agentUsage';
+import { activityIcon, activitySummary } from './agentBubble';
+import { formatTokens, formatCost } from './agentUsage';
 import { modelLabel } from '../harness/harness';
 import type { ChatSession } from './useChatSession';
 

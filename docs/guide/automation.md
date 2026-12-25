@@ -4,7 +4,7 @@ Wallfacer operates anywhere on the spectrum from fully manual to fully hands-off
 
 ## The automation toggles
 
-Five switches drive the pipeline. They live in the board's **Automation** popover (the lightning bolt in the header; a dot marks that at least one switch is on) and, together with the numeric execution knobs, on the Execution settings tab (`/settings?tab=execution`). Both surfaces read and write the same server-side state.
+Five switches drive the pipeline. They live in the board's **Automation** popover (the lightning bolt in the header; a dot marks that at least one switch is on) and, together with the limits, in Settings under Execution (`/settings?tab=execution`). Both places show and change the same switches.
 
 | Label | Config key | What it controls |
 |---|---|---|
@@ -61,7 +61,7 @@ Every 30 seconds, waiting tasks whose worktrees have fallen behind the default b
 
 ### Push: auto-push
 
-After the commit pipeline completes, each workspace repo whose local branch is at least the threshold number of commits ahead of upstream gets a `git push`. Configure with `WALLFACER_AUTO_PUSH` and `WALLFACER_AUTO_PUSH_THRESHOLD` (default threshold 1), or from the Execution settings tab. Push results land on the task timeline.
+After the commit pipeline completes, each workspace repo whose local branch is at least the threshold number of commits ahead of upstream gets a `git push`. Configure with `WALLFACER_AUTO_PUSH` and `WALLFACER_AUTO_PUSH_THRESHOLD` (default threshold 1), or in Settings under Execution, with the switch **Push** and the number **Commits before a push**. Push results land on the task timeline.
 
 ## Adversarial verification with Review
 

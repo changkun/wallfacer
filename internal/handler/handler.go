@@ -259,6 +259,7 @@ func NewHandler(s *store.Store, r runner.Interface, configDir string, workspaces
 	}
 	h := &Handler{
 		store:              s,
+		commandRegistry:    agentsession.NewCommandRegistry(),
 		workspace:          wsMgr,
 		runner:             r,
 		configDir:          configDir,
@@ -337,7 +338,6 @@ func NewHandler(s *store.Store, r runner.Interface, configDir string, workspaces
 // Called by the server after both the handler and runtime are constructed.
 func (h *Handler) SetAgentSession(p *agentsession.Runtime) {
 	h.agentSession = p
-	h.commandRegistry = agentsession.NewCommandRegistry()
 }
 
 // currentStore returns the active store, preferring the workspace manager's

@@ -17,6 +17,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 )
 
 // oneAttack is a critic reply that raises one attack the engine keeps: it
@@ -69,7 +70,7 @@ func TestEdge_VerifyReportsTheOpenAttack(t *testing.T) {
 	var prompt, cwd string
 	var sb harness.ID
 	var cwdExisted bool
-	mock := &runner.MockRunner{
+	mock := &runnertest.MockRunner{
 		RunCriticRoundFn: func(_ context.Context, p string, id harness.ID, dir string, _ time.Duration) (runner.CriticRoundResult, error) {
 			prompt, sb, cwd = p, id, dir
 			_, err := os.Stat(filepath.Join(dir, ".git"))
@@ -123,7 +124,7 @@ func TestEdge_VerifyFailures(t *testing.T) {
 	repo, siblings := taskWorktree(t)
 	criticErr := errors.New("critic crashed")
 	calls := 0
-	v := NewReviewVerifier(&runner.MockRunner{
+	v := NewReviewVerifier(&runnertest.MockRunner{
 		RunCriticRoundFn: func(context.Context, string, harness.ID, string, time.Duration) (runner.CriticRoundResult, error) {
 			calls++
 			return runner.CriticRoundResult{}, criticErr
@@ -176,7 +177,7 @@ func TestEdge_CriticRoundPassesDeadlineAndError(t *testing.T) {
 	wantErr := errors.New("launch refused")
 	for in, want := range map[time.Duration]time.Duration{0: 5 * time.Minute, time.Second: time.Second} {
 		var got time.Duration
-		c := NewHarnessCritic(&runner.MockRunner{
+		c := NewHarnessCritic(&runnertest.MockRunner{
 			RunCriticRoundFn: func(_ context.Context, _ string, _ harness.ID, _ string, d time.Duration) (runner.CriticRoundResult, error) {
 				got = d
 				return runner.CriticRoundResult{}, wantErr

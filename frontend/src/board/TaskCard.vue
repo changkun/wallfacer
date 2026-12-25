@@ -20,13 +20,14 @@ import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { STEPS, TASK_ACTIONS, actionsFor, mainActionFor, useTaskActions, type TaskAction } from '../task/actions';
 import { dependencies, taskName } from '../task/dependencies';
+import { notesOf, type Pull } from '../task/notes';
+import TaskNotes from '../task/TaskNotes.vue';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
 import MarkedText from '../ui/MarkedText.vue';
 import { matches, type ShortcutId } from '../ui/shortcuts';
 import { useBoardStore } from './board';
 import { moveFocus } from './cardFocus';
-import { notesOf, type Pull } from './notes';
 import { orderTags } from './tagBadge';
 
 const props = defineProps<{
@@ -130,13 +131,12 @@ onBeforeUnmount(() => clearTimeout(calm));
       </div>
     </div>
 
-    <ul v-if="notes.length || behind" class="task-card__notes">
-      <li v-for="note in notes" :key="note.text" class="task-card__note" :class="`task-card__note--${note.tone}`" :title="note.title">{{ note.text }}</li>
-      <li v-if="behind" class="task-card__note task-card__note--warn">
+    <TaskNotes v-if="notes.length || behind" :notes="notes">
+      <li v-if="behind" data-tone="warn">
         {{ plural(behind, 'commit') }} behind
         <button type="button" class="task-card__inline" :title="TASK_ACTIONS.sync.title" :disabled="actions.busy(task)" @click="actions.run(task, 'sync')">Sync</button>
       </li>
-    </ul>
+    </TaskNotes>
 
     <p v-if="excerpt" class="task-card__excerpt" :class="{ 'task-card__excerpt--err': task.status === 'failed' }">
       <MarkedText :text="excerpt.slice(0, 400)" :words="board.asked.words" />

@@ -17,7 +17,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
@@ -41,9 +41,8 @@ func newWorkspaceTestServer(t *testing.T) (*httptest.Server, *workspace.Manager,
 		t.Fatalf("NewManager: %v", err)
 	}
 	snap := mgr.Snapshot()
-	mock := &runner.MockRunner{
+	mock := &runnertest.MockRunner{
 		EnvFilePath:  envPath,
-		Cmd:          "true",
 		WtDir:        filepath.Join(configDir, "wt"),
 		WorkspaceMgr: mgr,
 	}
@@ -235,7 +234,7 @@ func TestWorkspaceMigrationE2E(t *testing.T) {
 		t.Fatalf("NewManager: %v", err)
 	}
 	snap := mgr.Snapshot()
-	mock := &runner.MockRunner{EnvFilePath: envPath, Cmd: "true", WtDir: filepath.Join(configDir, "wt"), WorkspaceMgr: mgr}
+	mock := &runnertest.MockRunner{EnvFilePath: envPath, WtDir: filepath.Join(configDir, "wt"), WorkspaceMgr: mgr}
 	h := handler.NewHandler(snap.Store, mock, configDir, snap.Workspaces, metrics.NewRegistry())
 	mux := BuildMux(h, metrics.NewRegistry(), IndexViewData{}, testFS(t), nil, false)
 	srv := httptest.NewServer(mux)

@@ -32,7 +32,7 @@ func TestHostKeyringCredentialsRefreshBetweenLaunches(t *testing.T) {
 	if err := envconfig.Update(path, envconfig.Updates{SecretStore: &mode}); err != nil {
 		t.Fatal(err)
 	}
-	spec := ContainerSpec{Name: "secret-refresh", EnvFile: path, Env: map[string]string{"WALLFACER_AGENT": "claude"}, Cmd: []string{"-p", "hi"}, WorkDir: t.TempDir()}
+	spec := Spec{Name: "secret-refresh", EnvFile: path, Env: map[string]string{"WALLFACER_AGENT": "claude"}, Cmd: []string{"-p", "hi"}, WorkDir: t.TempDir()}
 	for _, token := range []string{"first-secret", "second-secret"} {
 		if err := envconfig.Update(path, envconfig.Updates{APIKey: &token}); err != nil {
 			t.Fatal(err)

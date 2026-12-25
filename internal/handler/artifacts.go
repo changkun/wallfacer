@@ -67,12 +67,19 @@ func (h *Handler) artifactsRoot(ctx context.Context) string {
 }
 
 // ArtifactInfo describes one static artifact for the gallery listing.
+//
+//ts:export ArtifactInfo
 type ArtifactInfo struct {
 	Name     string    `json:"name"`     // base file name
 	Path     string    `json:"path"`     // slash path relative to the artifacts dir
 	URL      string    `json:"url"`      // ready-to-open URL: /artifact/<path>
 	Size     int64     `json:"size"`     // bytes
 	Modified time.Time `json:"modified"` // last modification time
+}
+
+//ts:export ArtifactList
+type artifactList struct {
+	Artifacts []ArtifactInfo `json:"artifacts"`
 }
 
 // ListArtifacts lists the servable web files under <workspace[0]>/artifacts/,
@@ -118,7 +125,7 @@ func (h *Handler) ListArtifacts(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	slices.SortFunc(out, func(a, b ArtifactInfo) int { return b.Modified.Compare(a.Modified) })
-	httpjson.Write(w, http.StatusOK, map[string]any{"artifacts": out})
+	httpjson.Write(w, http.StatusOK, artifactList{Artifacts: out})
 }
 
 // ServeArtifact serves one static artifact file from <workspace[0]>/artifacts/.

@@ -79,7 +79,7 @@ func TestEdge_CollectionRemovesFinishedWorktrees(t *testing.T) {
 	t.Setenv("WALLFACER_WORKTREE_GC_INTERVAL", "10ms")
 	for name, collect := range map[string]func(*testing.T, *bench) func(){
 		"periodic": func(t *testing.T, b *bench) func() { return start(t, b.StartWorktreeGC) },
-		"prune":    func(_ *testing.T, b *bench) func() { b.PruneUnknownWorktrees(); return func() {} },
+		"prune":    func(_ *testing.T, b *bench) func() { b.CollectWorktrees(); return func() {} },
 		"recovery": func(_ *testing.T, b *bench) func() {
 			b.RecoverOrphanedTasks(context.Background(), b.store)
 			return func() {}

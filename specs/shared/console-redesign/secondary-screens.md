@@ -4,10 +4,7 @@ status: complete
 depends_on:
   - specs/shared/console-redesign/shell.md
 affects:
-  - frontend/src/analytics/AnalyticsPage.vue
-  - frontend/src/analytics/AnalyticsTabCost.vue
-  - frontend/src/analytics/AnalyticsTabTiming.vue
-  - frontend/src/analytics/AnalyticsTabUsage.vue
+  - frontend/src/analytics/
   - frontend/src/routines/RoutinesPage.vue
   - frontend/src/styles/routines.css
   - frontend/src/mission/MapPage.vue
@@ -21,7 +18,7 @@ affects:
   - frontend/src/lib/mermaidRender.ts
 effort: large
 created: 2026-09-05
-updated: 2026-09-05
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
@@ -38,8 +35,6 @@ land as one child so the console has no old screen left after it.
 
 ## Current State
 
-- `AnalyticsPage.vue` with three tabs; `AnalyticsTabCost.vue` observes
-  `data-theme` for chart colors; tiles and tables inline.
 - `RoutinesPage.vue` (210 lines) + `routines.css` (175): routine rows,
   schedule, enable toggle, run now.
 - `MapPage.vue` (529 lines, 187 scoped, 21 hex), `map/GraphCanvas.vue` (16
@@ -53,12 +48,35 @@ land as one child so the console has no old screen left after it.
 
 ### Analytics
 
-The page keeps its tabs as `.tabs`. Stat tiles become two `.card`s in the
-replichai boundary-card shape (eyebrow, big `.tabular` number, one-line
-qualifier, a bar) rather than a row of counters; tables are `.rows` with mono
-`.tabular` values. Chart colors come from a `chartPalette()` helper that
-reads the ramp from computed style at mount and on `data-theme` change, so
-`AnalyticsTabCost` stops carrying its own color map.
+`AnalyticsPage.vue` is a `PageFrame` of reading width with two tabs, Cost and
+Time, and one period for everything on it. The period is in the address
+(`?days=`, 0 is all time) and starts as the server's
+`agent_session_window_days`. The names of earlier tabs (`usage`, `analytics`,
+`timing`) still open the tab that has their content.
+
+- **Cost** is drawn from one answer of `/api/stats`: six figures in a row, the
+  cost per day, tables by kind of work, by status and by folder, the ten most
+  expensive tasks, why tasks failed, and the chats of all workspaces.
+- **Time** is drawn from `/api/debug/spans`: how many tasks ended and how long
+  they took, the tasks done per day, and the steps of a task in the order in
+  which it goes through them.
+
+The rows of the three cost tables add up to the total below them. What cannot
+be attributed has a row of its own ("Not recorded", "Chats", "No folder"). Rows
+without any use are left out. All tables are `FigureTable.vue`: numbers at the
+right with digits of one width, and columns that line up from table to table.
+On a narrow screen the numbers scroll and the names stay.
+
+`DayChart.vue` draws the days as bars in HTML, without a library: an axis from
+zero with round marks, a day written below every few bars, the value on hover
+and with the arrow keys, and the same numbers as a table for a screen reader. A
+long period joins several days in a bar and says so. For all time the server
+sends the last 30 days, and the title says that. Days are the person's own
+calendar days, as the server names them.
+
+While another period loads, the numbers of the last one stay, fainter. When it
+cannot be loaded they are taken away. A period without use says so and leads to
+all time.
 
 ### Routines
 
@@ -68,8 +86,7 @@ next run `.muted`, enabled as the two-state `.seg`, Run now as
 
 ### Mission Control
 
-The map canvas reads every color from the ramp through the same
-`chartPalette()` helper (node fill `--bg-card`, stroke `--rule-2`, state
+The map canvas reads every color from the ramp (node fill `--bg-card`, stroke `--rule-2`, state
 color on the dot and edge, selected `--accent`). The node popup is a `.pop`
 with the task's state pill, title and a `.btn.sm` Open. The legend is `.rows`
 of dot plus label. The 48 hex literals go to zero.
@@ -95,12 +112,12 @@ the ramp and the surfaces.
 
 ## Testing Strategy
 
-- `lib/chartPalette.test.ts` (new): returns the ramp values from computed
-  style, updates on theme change. Existing `docsIndex.test.ts` stays.
+- `src/analytics/analytics.test.ts` drives the page as a person does, and
+  `days.test.ts` covers days, bars and marks. `docsIndex.test.ts` stays.
 - `tests/designSystem.test.ts`: every listed file has no hex literal; `.vue`
   guard turns on for all of them, which completes the app-wide `.vue`
   assertion.
-- `checks.mjs` scenes `analytics` (two boundary cards, tables aligned),
+- `checks.mjs` scenes `analytics` (figures, a chart with an axis, tables aligned),
   `routines` (rows, seg toggles), `mission` (canvas renders nodes, popup
   opens inside the viewport), `whiteboard` (Excalidraw mounts), `artifacts`
   (grid, empty state), `docs` (nav 260, prose ≤ 76ch). Screenshots for each,
@@ -109,14 +126,7 @@ the ramp and the surfaces.
 ## Outcome
 
 **What shipped** (`0d1c2b81`, `fab2d54a`, `b84aaff0`, `384240a1`, `92fb38b2`).
-Analytics is a 1040px column: the title and lede, the three tabs as `.tabs`,
-then per tab a grid of `.card` stat tiles (eyebrow, big tabular number,
-qualifier, the spend tile with a bar) and `.card` sections each holding a
-table whose numeric cells are mono tabular and whose status cells are
-pills. The daily spend canvas reads `lib/chartPalette.ts`, which returns the
-ramp and surfaces from computed style and re-fires on a theme or palette
-change; the timing tones and legend swatches are `--ok`, `--warn` and `--err`
-classes. Routines is an 860px column with a create card (the prompt as a
+Routines is an 860px column with a create card (the prompt as a
 `.field`, Every and Agent graph selects, the ink button) and a `.card` of
 rows: the title, an `every N min` pill, the agent graph, the countdown and
 the last fire, then the interval select, the Off / On switch, Run now and a
@@ -129,15 +139,14 @@ every state to a token expression on the ramp, applied through `style` so
 `color-mix` works on SVG. The whiteboard variables, the artifact viewer, the
 local docs (a 260px nav of tree rows, the article at 76ch as the shared
 `.prose-content`) and the mermaid theme read tokens only. Tests:
-`chartPalette.test.ts`, `routineTime.test.ts`, `RoutinesPage.test.ts`, the
+`routineTime.test.ts`, `RoutinesPage.test.ts`, the
 rewritten `nodeColors.test.ts`; the guard covers all sixteen files. Scenes
 `analytics`, `routines`, `mission`, `whiteboard`, `artifacts` and `docs`
 replace the analytics smoke; `make ui-test` passes twenty scenes.
 
 **Decisions made during implementation.**
-- Analytics tables stay `<table>` elements styled to the rows geometry
-  rather than `.rows` divs: six numeric columns need real column alignment,
-  which the scene asserts cell by cell.
+- Analytics tables are `<table>` elements and not `.rows`: columns of numbers
+  need real column alignment, which the scene asserts cell by cell.
 - The routine schedule edits inline in the row. The schedule endpoint accepts
   the interval and the enabled flag only, so a dialog would hold one field.
 - The map's color map keeps a distinct expression per state (mixes toward a

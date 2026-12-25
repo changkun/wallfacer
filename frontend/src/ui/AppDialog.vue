@@ -15,7 +15,10 @@ const props = withDefaults(defineProps<{
   /** One line under the title. */
   description?: string;
   size?: 'small' | 'wide' | 'full';
+  /** The content reaches the edges and scrolls by itself. */
+  flush?: boolean;
   beforeClose?: () => boolean | Promise<boolean>;
+  /** Where typing goes at first: by itself the first field, or in a full dialog the dialog. */
   initialFocus?: () => HTMLElement | null | undefined;
 }>(), { size: 'small' });
 const emit = defineEmits<{ close: [] }>();
@@ -28,7 +31,8 @@ async function close() {
   emit('close');
 }
 
-useLayer(panel, () => props.open, { modal: true, close, initialFocus: () => props.initialFocus?.() });
+const firstField = () => (props.size === 'full' ? null : panel.value?.querySelector<HTMLElement>('.dialog-body :is(input, textarea, select):not([disabled], [type="hidden"])'));
+useLayer(panel, () => props.open, { modal: true, close, initialFocus: () => props.initialFocus?.() ?? firstField() ?? panel.value });
 defineExpose({ close });
 </script>
 
@@ -43,14 +47,14 @@ defineExpose({ close });
         <header class="dialog-head">
           <div class="dialog-head__main">
             <slot name="above-title" />
-            <h2 :id="titleId" class="dialog-title">{{ title }}</h2>
+            <h2 :id="titleId" class="dialog-title" :title="title">{{ title }}</h2>
             <p v-if="description" class="dialog-sub">{{ description }}</p>
           </div>
           <slot name="head-actions" />
           <button type="button" class="icon-btn" aria-label="Close" @click="close"><AppIcon name="close" /></button>
         </header>
         <slot name="tabs" />
-        <div class="dialog-body"><slot /></div>
+        <div class="dialog-body" :class="{ 'app-dialog__flush': flush }"><slot /></div>
         <footer v-if="$slots.foot" class="dialog-foot"><slot name="foot" /></footer>
       </div>
     </div>
@@ -77,6 +81,17 @@ defineExpose({ close });
 }
 .dialog:focus {
   outline: none;
+}
+.app-dialog--full .dialog-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.app-dialog__flush {
+  padding: 0;
+  overflow: hidden;
 }
 @media (max-width: 720px) {
   .app-dialog {

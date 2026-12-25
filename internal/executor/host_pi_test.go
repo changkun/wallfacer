@@ -37,7 +37,7 @@ func buildFakePi(t *testing.T) string {
 
 // launchPiAndDrain runs Launch for pi, drains both streams, and returns
 // (all NDJSON records, final record).
-func launchPiAndDrain(t *testing.T, b *HostBackend, spec ContainerSpec) ([]map[string]any, map[string]any) {
+func launchPiAndDrain(t *testing.T, b *HostBackend, spec Spec) ([]map[string]any, map[string]any) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -97,7 +97,7 @@ func TestHostBackend_LaunchPi_ForcesWritePermission(t *testing.T) {
 		t.Fatalf("new: %v", err)
 	}
 
-	spec := ContainerSpec{
+	spec := Spec{
 		Name:    "wallfacer-pi-force",
 		Env:     map[string]string{"WALLFACER_AGENT": "pi"},
 		Cmd:     []string{"-p", "do the thing", "--verbose", "--output-format", "stream-json"},
@@ -121,7 +121,7 @@ func TestHostBackend_LaunchPi_RequiresPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new: %v", err)
 	}
-	_, lerr := b.Launch(context.Background(), ContainerSpec{
+	_, lerr := b.Launch(context.Background(), Spec{
 		Name:    "wallfacer-pi-noprompt",
 		Env:     map[string]string{"WALLFACER_AGENT": "pi"},
 		Cmd:     []string{"--verbose", "--output-format", "stream-json"},
@@ -139,7 +139,7 @@ func TestHostBackend_LaunchPi_UnresolvedBinary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("construction should be best-effort; got: %v", err)
 	}
-	_, lerr := b.Launch(context.Background(), ContainerSpec{
+	_, lerr := b.Launch(context.Background(), Spec{
 		Name:    "wallfacer-pi-missing",
 		Env:     map[string]string{"WALLFACER_AGENT": "pi"},
 		Cmd:     []string{"-p", "x"},

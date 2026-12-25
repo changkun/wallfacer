@@ -105,7 +105,7 @@ stateDiagram-v2
 | stale     | drafted, validated, archived         |
 | archived  | drafted                              |
 
-`validated → complete` is deliberately absent: completion runs through `testing`, where the drift pipeline compares the landed implementation against the spec and renders the verdict. `validated → stale` stays legal so `FanOutStale` can mark validated dependents stale when an upstream spec changes.
+`validated → complete` is deliberately absent: completion runs through `testing`, where the drift pipeline compares the landed implementation against the spec and renders the verdict. `validated → stale` stays legal so `SpreadStale` can mark validated dependents stale when an upstream spec changes.
 
 The machine is built atop `latere.ai/x/pkg/statemachine.New`; handlers validate transitions through `spec.StatusMachine.Validate(from, to)` and convert `ErrInvalidTransition` errors into HTTP 422 responses.
 
@@ -231,7 +231,7 @@ The runtime enforces a **global FIFO**: `IsBusy` is a single boolean guarding th
 
 ### Task-Mode Sessions
 
-A session is either **spec-mode** (pinned to a spec path via `FocusedSpec`) or **task-mode** (pinned to a board task via `FocusedTask`). Task-mode is the replacement for the old prompt-refinement flow: instead of dedicated `/api/tasks/{id}/refine*` routes, the user iterates a backlog task's prompt by chatting in a task-pinned session, and the agent calls back into the server to write the prompt (see `POST /api/agent/tool/update_task_prompt` under Handler Plumbing).
+A session is either **spec-mode** (pinned to a spec path via `FocusedSpec`) or **task-mode** (pinned to a board task via `FocusedTask`). In a task-mode session the user works on the prompt of the task by talking about it. The agent changes the prompt by marking a new one in its reply (see Task Prompts under Handler Plumbing).
 
 `Manager.CascadeArchiveForTask(taskID)` auto-archives every non-archived task-mode session pinned to a task once that task moves past backlog, stamping `AutoArchivedByTaskLifecycle` on the meta so the tool endpoint can return a precise error rather than a generic 404. The inverse, `CascadeUnarchiveForTask(taskID)`, unarchives those sessions if the task returns to backlog.
 
@@ -256,7 +256,7 @@ A session is either **spec-mode** (pinned to a spec path via `FocusedSpec`) or *
 
 `CommandRegistry.Expand(input, focusedSpec)` splits `/name args`, looks the command up, and executes the template with `expandData{FocusedSpec, Args, WordLimit, Title, State}`. Templates can call the exported `slugify` function (also exposed at package level as `Slugify`) which produces a URL-safe filename stem capped at 48 chars at a word boundary.
 
-`/spec-new` is NOT in this registry. It is a directive the agent emits, parsed server-side by `handler.DirectiveScanner` (see below). `/create` expands into a prompt that ends with a `/spec-new ...` line, which the handler intercepts and turns into a real `spec.Scaffold` call.
+`/spec-new` is NOT in this registry. It is a directive the agent emits, parsed server-side by the directive scanner of `internal/agentsession` (see below). `/create` expands into a prompt that ends with a `/spec-new ...` line, which the handler intercepts and turns into a real `spec.Scaffold` call.
 
 ## Handler Plumbing
 
@@ -264,30 +264,36 @@ A session is either **spec-mode** (pinned to a spec path via `FocusedSpec`) or *
 
 `internal/handler/specs.go`:
 
-- `GET /api/specs/tree`, calls `collectSpecTree()` which merges `BuildTree` output from every workspace, appends `ResolveIndex` as the roadmap pin, and serializes the whole thing as `spec.TreeResponse`.
-- `GET /api/specs/stream`, SSE. Emits one `event: snapshot` immediately, then polls `collectSpecTree` every 3 seconds and emits a new snapshot only when the JSON differs from the previous one. Keepalive heartbeats fire every `constants.SSEKeepaliveInterval`. Roadmap changes flow through this same path because `TreeResponse.Index` is part of the diffed payload, any mtime or title change drives a new event.
+- `GET /api/specs/tree` answers `specTree()`: the tree of every folder of the workspace, merged and once more per folder in `groups`. Each node names its folder in `workspace`, because two folders can have a spec at the same path. `dispatchable` and `blocked_by` say whether the spec can go to the board and which open dependencies have no task yet; dispatch follows the same rule (`Tree.CheckDispatch`).
+- `GET /api/specs/stream`, SSE. Emits one `event: snapshot` immediately, then reads the tree every 3 seconds and emits a new snapshot only when the JSON differs from the previous one. Keepalive heartbeats fire every `constants.SSEKeepaliveInterval`. A change of the roadmap's title or time is part of the snapshot too.
+
+### Spec Transitions
+
+`internal/spec` owns what happens to a spec file; it knows nothing of requests and is tested without them. `spec.Find(folders, path)` returns a `File`, and its methods `SetStatus`, `Archive`, `Unarchive`, `Assess` and the others each make one change and commit it. `internal/handler/specs_transition.go` decodes `POST /api/specs/transition`, picks the action and turns an error of the package into the answer. The body can name the folder in `workspace`; without it the first folder that has the path is used.
 
 ### Dispatch Pipeline
 
-`internal/handler/specs_dispatch.go` turns a set of validated specs into board tasks atomically. Either every spec is linked to a task or no spec is changed: the specs are written first, all or none, and put back as they were when a task cannot be created.
+`spec.PlanDispatch` and `internal/handler/specs_dispatch.go` turn a set of validated specs into board tasks. Either every spec is linked to a task or no spec is changed: the specs are written first, all or none, and put back as they were when a task cannot be created.
 
 ```mermaid
 flowchart LR
-    P1["Phase 1<br/>Resolve + validate paths<br/>status=validated, unarchived,<br/>leaf, not dispatched"] --> P2["Phase 2<br/>Pre-assign UUIDs<br/>resolve intra-batch deps<br/>fall back to dispatched IDs<br/>skip archived deps"]
-    P2 --> P3["Phase 3<br/>Write dispatched_task_id<br/>and status into every spec<br/>none is written on a failure"]
-    P3 --> P4["Phase 4<br/>CreateTaskWithOptions<br/>on a failure delete the tasks<br/>and restore the specs"]
-    P4 --> P5["Phase 5 (optional)<br/>if req.Run:<br/>UpdateTaskStatus → in_progress<br/>runner.RunBackground"]
+    P1["PlanDispatch<br/>find and check the specs,<br/>a parent becomes its leaves,<br/>assign task IDs,<br/>resolve dependencies"] --> P2["Link<br/>write dispatched_task_id<br/>and status into every spec<br/>none is written on a failure"]
+    P2 --> P3["store.CreateTasks<br/>all or none; on a failure<br/>the specs are put back"]
+    P3 --> P4["Commit<br/>the specs that changed"]
+    P4 --> P5["if run is set<br/>UpdateTaskStatus → in_progress<br/>runner.RunBackground"]
 ```
 
-Every task carries `SpecSourcePath` so the completion hook can find its way back. `SpecCompletionHook(workspaceFn)` returns a `func(store.Task)` wired into `store.OnDone`: when a dispatched task reaches `done`, the hook resolves the spec via `findSpecFile(workspaces, task.SpecSourcePath)` and flips its frontmatter to `status: complete` with an updated date. A nil `SpecSourcePath` is the no-op case for non-dispatched tasks.
+A path that cannot be dispatched is left out and listed under `errors` with a code and a message. When one of the paths is a parent, or no spec is left, nothing is dispatched and the list is in the `details` of the failure.
 
-`UndispatchSpecs` is the inverse: cancel the linked task (when cancellable), then clear `dispatched_task_id` and reset the spec to `validated`.
+Every task carries `SpecSourcePath` so the completion hook can find its way back. `SpecCompletionHook(folders, tester)` returns the callback for `store.OnDone`. It takes the spec that names the task, in whichever folder, and calls `File.Complete`, or `File.Assess` when there is a drift tester.
+
+Undispatch is the inverse: it cancels the linked task and stops its agent, clears `dispatched_task_id` and commits. A spec whose task cannot be cancelled keeps the link.
 
 ### Archive / Unarchive
 
-`ArchiveSpec` collects the primary spec plus every non-archived descendant under its companion directory (`collectArchiveTargets` walks the `foo/` subtree for a `foo.md` target). The whole cascade is rejected if any target has a live `dispatched_task_id` (409 Conflict) or an invalid status transition (422 Unprocessable Entity). On success, every target moves below `specs/.archive/`, its frontmatter is flipped to `archived`, and exactly the files that moved are recorded in a single commit with subject `<relPath>: archive` or `<relPath>: archive (1 + N descendants)`, the pinned subject prefix is what unarchive greps for.
+`File.Archive` takes the spec and every spec below it that is not archived. The whole cascade is refused if one of them has an open task (409) or cannot become archived from its status (422). Every file moves below `specs/.archive/` with the status `archived`, and exactly the files that moved are in one commit with the subject `<path>: archive` or `<path>: archive (1 + N descendants)`. Unarchive looks for that subject.
 
-`UnarchiveSpec` locates the archive commit via `git log --format=%H -1 --grep '^<relPath>: archive' -- <relPath>` and reverts it with `gitcommit.Revert`. A successful revert restores every descendant's pre-archive status losslessly. Uncommitted edits to the reverted files are put back on top; when they do not fit, the answer is 409 and they stay in the git stash. If the grep finds nothing (the spec was archived by hand, outside the UI) or the revert hits a conflict, the handler falls back to a single-spec `archived → drafted` transition, which moves the file back to its place.
+`File.Unarchive` finds the commit and reverts it with `gitcommit.Revert`, which brings back the status that every spec had. Uncommitted edits to the reverted files are put back on top; when they do not fit, the answer is 409 and they stay in the git stash. If there is no such commit (the spec was archived by hand) or the revert conflicts, the one spec moves back as `drafted`. The answer names the status that the spec has now.
 
 ### Commits of Specs
 
@@ -295,7 +301,7 @@ Every commit of specs the server makes goes through `internal/pkg/gitcommit` and
 
 ### Agent Session Chat
 
-`internal/handler/agentsession.go` exposes the chat endpoints. Every turn goes through `assembleAgentPrompt(workspaces, focusedSpec, base)` which layers three system prompts:
+`internal/handler/agentsession.go` and `agentsession_threads.go` expose the chat endpoints; `startTurn` in `agentsession_send.go` turns an accepted message into a turn. Every turn goes through `agentsession.AssemblePrompt(workspaces, focusedSpec, base)` which layers three system prompts:
 
 ```
 [spec_system][archivedSpecGuard][base]
@@ -310,28 +316,23 @@ After a successful round, the handler:
 
 1. Persists per-round usage via `persistAgentRoundUsage` (best-effort; errors logged).
 2. Scans the assistant-authored text for `/spec-new` directives (see below).
-3. Calls `commitPlanningRound` for each workspace, with the specs whose content changed since the turn began.
+3. Calls `SpecsSnapshot.CommitRound` for each workspace, which commits the specs whose content changed since the turn began.
 4. Appends the assistant message with `PlanRound = max(round)` so the UI can attach an "Undo" affordance.
 5. Touches the session so recent-activity sort works.
 
 Commits write scope-prefixed subjects `<primary-path>(plan): <imperative>` plus the `Plan-Round: N` and `Plan-Thread: <id>` trailers. `gitutil.GlobalIdentityOverrides` forces the host's global `user.name`/`user.email` so a sandbox-polluted repo-local config never poisons the author.
 
-### Task Prompt Tool
+### Task Prompts
 
-`internal/handler/agentsession_tool.go` exposes `POST /api/agent/tool/update_task_prompt`, the HTTP bridge the agent session calls (in task-mode) to write a backlog task's prompt. It is the prompt-refinement path that replaced the removed `/api/tasks/{id}/refine*` routes.
+In a task-mode session the agent gets the template `task_prompt_refine.tmpl` with the task, followed by `agentsession.TaskPromptRules`. The rules are not part of the template, which the user can replace: they ask for a new prompt between a line `<task-prompt>` and a line `</task-prompt>`. `agentsession.SplitTaskPrompt` finds the last such block in the reply. Its content becomes `task.Prompt`, and the message stored in the chat is the reply without the two lines, with the round in `plan_round`. A reply without a block is an answer: the prompt stays and `plan_round` is 0. The agent cannot edit files in these turns and calls no endpoint of the server.
 
-The request body is `{task_id, prompt, thread_id}`. The handler validates the chain before touching the store:
+Each change is one round. `store.UpdateTaskPromptDirect` replaces the prompt, and a `prompt_round` event records the session, the number of the round, the old and the new prompt. A task can be changed while it is in the backlog or waiting; when it has started in the meantime, a `system` message in the chat says that it kept its prompt.
 
-- `task_id` must parse as a UUID (400 otherwise).
-- `thread_id` must resolve to a live `ConversationStore` (404 otherwise).
-- If the session was auto-archived by task lifecycle (`Archived && AutoArchivedByTaskLifecycle`), it returns **422** with "task has moved past backlog; start a new task to refine a new prompt."
-- The session's resume state must be task-mode (`FocusedTask` non-empty) and its pinned task must equal `task_id`; either mismatch is **422**.
-
-On success it counts existing `EventTypePromptRound` events to derive the next round number, calls `store.UpdateTaskPromptDirect` to overwrite `task.Prompt` (returning the previous prompt and a resume hint), and inserts a `prompt_round` event built by `store.NewPromptRoundEvent(threadID, round, prevPrompt, newPrompt, resumeHint)`. The response is `{prev_prompt, round}`.
+`POST /api/agent/tool/update_task_prompt` makes the same change for a script. The body is `{task_id, prompt, thread_id}`, and the session must be pinned to that task. The answer is `{prev_prompt, round}`.
 
 ### spec-new Directive Scanner
 
-`internal/handler/planning_directive.go` implements a line-oriented, fence-aware scanner. `DirectiveScanner.ScanLine(line)` tracks a `inFence` toggle on lines whose trimmed prefix is ```` ``` ````, and only fires a directive when the first non-whitespace token on a non-fenced line is `/spec-new`. This means code samples that quote the grammar never trigger spurious scaffolds.
+`internal/agentsession/directive.go` implements a line-oriented, fence-aware scanner. `directiveScanner.scanLine(line)` tracks a `inFence` toggle on lines whose trimmed prefix is ```` ``` ````, and only fires a directive when the first non-whitespace token on a non-fenced line is `/spec-new`. This means code samples that quote the grammar never trigger spurious scaffolds.
 
 Each directive captures:
 
@@ -339,25 +340,25 @@ Each directive captures:
 - `Title`, `Status`, `Effort`, optional `key=value` attributes; quoted values (`title="two words"`) survive tokenization.
 - `Body`, every non-directive line emitted between this directive and the next (or the end of the turn) is appended as the spec's body.
 
-`processDirectives` runs each captured directive through `scaffoldDirective`, which writes the spec with its body in one step and gives it a row in the workspace roadmap with `spec.EnsureReadme`. A path that is already taken is refused, and a `system`-role chat message says so. When only the roadmap could not be updated, the message says that the spec was created and that its row is missing. A successful scaffold emits no chat message, the agent's original text flows through untouched.
+`CreateRequestedSpecs` creates each of them with `spec.Scaffold`, the one function that writes a new spec, also for `wallfacer spec new`, and gives it a row in the workspace roadmap with `spec.EnsureReadme`. A path that is already taken is refused, and a `system`-role chat message says so. When only the roadmap could not be updated, the message says that the spec was created and that its row is missing. A spec that was created and listed adds no message.
 
-`applySlashSpecNew` is the symmetric case on the user side: when a slash-expanded prompt begins with `/spec-new ...`, the handler scaffolds the file server-side immediately, strips the directive line from the prompt the agent sees, and threads the scaffolded path through as `FocusedSpec`. This prevents the agent from echoing the directive and re-triggering the scanner.
+`CreateNamedSpec` does the same for a message of the user that begins with `/spec-new ...`, as `/create` expands to. The spec exists before the agent sees the message, the line is taken out of the prompt, so that the agent does not repeat it, and the path becomes the `FocusedSpec` of the turn. A path that is taken gets a number.
 
 ### Planning Undo
 
-`internal/handler/planning_undo.go` reverses a prior planning round via `git revert` rather than `git reset --hard` so concurrent session activity is preserved.
+`agentsession.UndoRound` takes back the newest round of a chat with a `git revert`, so that commits of other chats stay in place. It finds the round by what its commit carries:
 
-Every planning round carries three commit attributes:
+- Subject: `<primary-path>(plan): <imperative>`.
+- `Plan-Round: N` trailer.
+- `Plan-Thread: <id>` trailer.
 
-- Subject: `<primary-path>(plan): <imperative>` (parsed by `planCommitSubject`).
-- `Plan-Round: N` trailer (parsed by `planRoundTrailer`).
-- `Plan-Thread: <id>` trailer (parsed by `planThreadTrailer`).
+`findRound` reads the commits with these trailers from the newest on and takes the first round of the chat that no later commit reverted. In a workspace with several folders, the round that was committed last is taken back, whichever folder it is in. The revert has the subject `planning(plan): revert round <N>`, by which a later undo recognizes it, and the trailers of the chat with a round number of its own.
 
-`findLatestThreadPlanCommit(ctx, ws, threadID)` greps commit bodies for `^Plan-Round:`, filters to matching `Plan-Thread:` entries, and uses a revert-aware walk (rounds toggled on/off by forward and revert commits) to pick the most recent commit of the caller's session that is still "applied". Critically, the caller's session is targeted even when another session committed after it, each session's rounds are independently revertible.
+`gitcommit.Revert` stashes the user's uncommitted edits to the files of that commit, reverts them, commits and puts the edits back. On a conflict nothing changes and the answer is 409. When the edits do not fit on the reverted files, the round is undone all the same, and the answer is 409 with the edits kept in the stash.
 
-`gitcommit.Revert` undoes the commit. It stashes the user's uncommitted edits to the files of that commit, reverts them, commits with a subject of the form `planning(plan): revert round <N>` (so that `revertedRoundFromSubject` can identify reverts on future walks) and the trailers `Plan-Round: <next>` and `Plan-Thread: <id>`, and puts the edits back. On a conflict nothing changes and the handler returns **409**.
+The handler (`planning_undo.go`) then cancels the tasks that the round had sent to the board, which `UndoRound` finds as added `dispatched_task_id` lines, and stops their agents. Missing and finished tasks are skipped.
 
-After the revert commits, `extractDispatchedTaskIDs(diff)` greps the reverted diff for added lines of the form `+dispatched_task_id: <uuid>`, and `cancelDispatchedTask` cancels each one (best-effort, missing or terminal tasks are logged and skipped). When the user's edits do not fit on the reverted files, the round is undone all the same, and the answer is 409 with the edits kept in the stash.
+In a task-mode chat there is no commit. The undo gives the task the prompt it had before the newest round of the chat and records a `prompt_round_revert` event.
 
 ## Frontend
 

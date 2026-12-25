@@ -1,0 +1,127 @@
+// What has happened to a task, in sentences. The server keeps a list of events;
+// this says what each one means to the person who reads the history.
+import type { Task, TaskEvent } from '../../api/types';
+import { instant } from '../../lib/format';
+import type { Tone } from '../../lib/labels';
+
+export interface Entry {
+  id: number;
+  at: string;
+  text: string;
+  /** What was said, in full: an answer, a reply, the reason of a failure. */
+  body?: string;
+  tone: Tone;
+}
+
+/** An answer of an agent, and whether it was testing. */
+export interface Answer {
+  id: number;
+  at: string;
+  text: string;
+  test: boolean;
+  /** The agent stopped before it was finished. */
+  cut: boolean;
+}
+
+type Data = Record<string, unknown>;
+const data = (e: TaskEvent): Data => (e.data && typeof e.data === 'object' ? e.data as Data : {});
+const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
+const BY_ITSELF: Record<string, string> = {
+  auto_promote: 'automation', auto_retry: 'automation', auto_test: 'automation', auto_submit: 'automation',
+};
+
+function change({ from, to, trigger }: Data): { text: string; tone: Tone } | null {
+  const by = BY_ITSELF[text(trigger)] ? ' by automation' : '';
+  switch (to) {
+    case 'in_progress':
+      if (trigger === 'sync') return { text: 'The working copy is being brought up to date', tone: 'run' };
+      if (trigger === 'feedback') return { text: 'Work went on with the reply', tone: 'run' };
+      if (trigger === 'auto_test') return { text: 'A test was started by automation', tone: 'run' };
+      return { text: from === 'backlog' ? `Started${by}` : `Work went on${by && ', started by automation'}`, tone: 'run' };
+    case 'waiting':
+      return { text: trigger === 'sync' || from === 'committing' ? 'Waits for you again' : 'The agent stopped and the task waits for you', tone: 'warn' };
+    case 'committing': return { text: `The commit was started${by}`, tone: 'run' };
+    case 'done': return { text: 'Done', tone: 'ok' };
+    case 'failed': return { text: 'Failed', tone: 'err' };
+    case 'cancelled': return { text: 'Cancelled', tone: 'pub' };
+    case 'backlog':
+      if (!from) return { text: 'Created', tone: 'neutral' };
+      return { text: trigger === 'auto_retry' ? 'Put back in the backlog by automation, to try again' : 'Put back in the backlog', tone: 'neutral' };
+    default: return null;
+  }
+}
+
+const ROUTINE: Record<string, string> = {
+  'routine:created': 'The routine was created',
+  'routine:fired': 'The routine started a task',
+  'routine:triggered': 'The routine was run by hand',
+  'routine:schedule_updated': 'The schedule was changed',
+  'routine:auto_disabled': 'The routine was paused, because its task was cancelled',
+};
+
+/** The span of an agent's turn names the turn, and whether it was a test. */
+const isTurn = (e: TaskEvent) => e.event_type === 'span_start' && data(e).phase === 'agent_turn';
+const isTest = (label: unknown) => text(label).startsWith('test_');
+
+/** The answers in the order they were given. Those inside an agent graph belong to the graph. */
+export function answersOf(events: TaskEvent[]): Answer[] {
+  const answers: Answer[] = [];
+  let test = false;
+  for (const e of events) {
+    const d = data(e);
+    if (isTurn(e)) test = isTest(d.label);
+    if (e.event_type !== 'output' || d.source === 'agentgraph' || !text(d.result)) continue;
+    answers.push({ id: e.id, at: e.created_at, text: text(d.result), test, cut: d.stop_reason === 'max_tokens' || d.stop_reason === 'pause_turn' });
+  }
+  return answers;
+}
+
+/** The history, the latest entry first. */
+export function entriesOf(events: TaskEvent[]): Entry[] {
+  const tests = new Set(answersOf(events).filter((a) => a.test).map((a) => a.id));
+  const entries: Entry[] = [];
+  const add = (e: TaskEvent, sentence: string, tone: Tone = 'neutral', body = '') => {
+    const last = entries.at(-1);
+    // A watcher may report the same thing again and again.
+    if (last && last.text === sentence && (last.body ?? '') === body) { last.at = e.created_at; return; }
+    entries.push({ id: e.id, at: e.created_at, text: sentence, tone, body: body || undefined });
+  };
+  for (const e of events) {
+    const d = data(e);
+    switch (e.event_type) {
+      case 'state_change': {
+        const said = change(d);
+        if (said) add(e, said.text, said.tone);
+        break;
+      }
+      case 'output':
+        if (d.source !== 'agentgraph' && text(d.result)) add(e, tests.has(e.id) ? 'The test agent answered' : 'The agent answered', 'neutral', text(d.result));
+        break;
+      case 'feedback': add(e, 'Reply to the agent', 'neutral', text(d.message)); break;
+      case 'error': add(e, 'A problem', 'err', text(d.error) || text(d.message)); break;
+      case 'system': {
+        const said = ROUTINE[text(d.kind)] ?? (text(d.result) || text(d.message));
+        if (said && d.source !== 'agentgraph') add(e, said);
+        break;
+      }
+      case 'prompt_round': add(e, 'The prompt was changed in a chat'); break;
+      case 'prompt_round_revert': add(e, 'A change of the prompt was taken back'); break;
+      // Spans are drawn as the timeline, and what a program wrote to its error
+      // output is part of the log.
+    }
+  }
+  return entries.reverse();
+}
+
+/** When the agent began what it is doing now, or NaN. */
+export function runStart(events: TaskEvent[]): number {
+  const start = events.findLast((e) => e.event_type === 'state_change' && data(e).to === 'in_progress');
+  return instant(start?.created_at);
+}
+
+/** When the present attempt began; an earlier one ended when the task was put back in the backlog. */
+export function attemptStart(task: Pick<Task, 'retry_history'>): number {
+  const retired = (task.retry_history ?? []).map((r) => instant(r.retired_at)).filter((at) => !Number.isNaN(at));
+  return retired.length ? Math.max(...retired) : 0;
+}

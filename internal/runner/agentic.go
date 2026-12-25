@@ -29,8 +29,7 @@ import (
 // Without an ANTHROPIC_API_KEY (no env file, an unreadable one, or one that
 // does not set the key) it returns agentgraph.ErrNoModelCredential, and a
 // secret-store failure returns envconfig.ErrSecretStore: either way the caller
-// has no config to run with. The one exception is a Runner whose allowTestModel
-// is set, which gets the deterministic test model instead of the refusal.
+// has no config to run with.
 func (r *Runner) agenticModelConfig() (agentgraph.ModelConfig, error) {
 	var cfg envconfig.Config
 	if r.envFile != "" {
@@ -43,9 +42,6 @@ func (r *Runner) agenticModelConfig() (agentgraph.ModelConfig, error) {
 		cfg = parsed
 	}
 	if cfg.APIKey == "" {
-		if r.allowTestModel {
-			return agentgraph.ModelConfig{Mode: agentgraph.ModelModeFake}, nil
-		}
 		return agentgraph.ModelConfig{}, agentgraph.ErrNoModelCredential
 	}
 	mode := agentgraph.ModelModeDirect
@@ -73,7 +69,7 @@ func inProcessFailure(err error) failure {
 }
 
 // gatewayRoot reduces the .env's ANTHROPIC_BASE_URL, which is shaped for the
-// container harness (Claude Code dials the gateway's anthropic-wire door, e.g.
+// CLIs (Claude Code dials the gateway's anthropic-wire door, e.g.
 // https://api.latere.ai/v1/models/anthropic), to the gateway root the
 // lux-native dialect (POST /lux/v1/generate) lives under, e.g.
 // https://api.latere.ai/v1/models. Only the trailing /anthropic door segment

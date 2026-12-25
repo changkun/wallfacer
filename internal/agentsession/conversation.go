@@ -5,6 +5,7 @@ package agentsession
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json/v2"
 	"errors"
 	"io"
@@ -23,6 +24,8 @@ import (
 )
 
 // Message is a single entry in the agent-session conversation log.
+//
+//ts:export ChatMessage
 type Message struct {
 	Role        string    `json:"role"`                   // "user" or "assistant"
 	Content     string    `json:"content"`                // message text
@@ -326,6 +329,19 @@ func ExtractResultText(raw []byte) string {
 		}
 	}
 	return text.String()
+}
+
+// HasResult reports whether raw holds the line that ends an agent's answer.
+func HasResult(raw []byte) bool {
+	for line := range bytes.Lines(raw) {
+		var obj struct {
+			Type string `json:"type"`
+		}
+		if json.Unmarshal(line, &obj, jsonopt.Read) == nil && obj.Type == "result" {
+			return true
+		}
+	}
+	return false
 }
 
 // IsStaleSessionError checks if the NDJSON error result indicates a missing

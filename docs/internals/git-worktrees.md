@@ -54,7 +54,7 @@ When a workspace is not a git repository (or is an empty git repo with no commit
 
 ### Broken Worktree Detection
 
-When `ensureTaskWorktrees()` finds a directory that exists but is not a valid git repo (e.g. the `.git` link was deleted or corrupted), it removes the directory entirely and recreates the worktree from scratch.
+When `ensureTaskWorktrees()` finds a directory whose `.git` link was deleted or no longer leads to the repository, it links the directory to the repository again. The files in it stay as they are.
 
 ## Workspace Access
 
@@ -76,7 +76,7 @@ Each task process runs with its git worktree as the working directory, so the ag
 
 ## Commit Pipeline
 
-Triggered automatically after `end_turn`, or manually when a user marks a `waiting` task as done. Runs three sequential phases in `runner.go`.
+Triggered automatically after `end_turn`, or manually when a user marks a `waiting` task as done. Runs three sequential phases in `internal/runner/commit.go`.
 
 ### Phase 1 -- Host-Side Stage & Commit
 
@@ -153,7 +153,7 @@ Additionally, siblings must share at least one workspace with the requesting tas
 
 `generateBoardContextAndMounts()` (`internal/runner/board.go`) produces both the `board.json` content and the sibling map in a single `ListTasks` call. For each eligible sibling, it records that sibling's host `WorktreePaths` keyed by short ID (first 8 chars of UUID).
 
-`writeSiblingManifest()` (`internal/runner/container.go`) serializes that map to `sibling_worktrees.json` in the board directory and the host process receives its path via `WALLFACER_SIBLING_WORKTREES_JSON`. The manifest maps each sibling's short ID to a `{repoPath: hostWorktreePath}` object, so the agent reads the sibling's files directly on the host filesystem:
+`writeSiblingManifest()` (`internal/runner/board.go`) serializes that map to `sibling_worktrees.json` in the board directory and the host process receives its path via `WALLFACER_SIBLING_WORKTREES_JSON`. The manifest maps each sibling's short ID to a `{repoPath: hostWorktreePath}` object, so the agent reads the sibling's files directly on the host filesystem:
 
 ```json
 {
@@ -204,7 +204,7 @@ The same guard is applied to `git sync`, `git push`, and `git rebase-on-main` op
 The worktrees of a task normally go when it is committed, cancelled or deleted. A collection (`collectWorktrees` in `internal/runner/worktree_gc.go`) removes what a crash or an interrupted cleanup left behind. It looks at every open workspace and runs:
 
 - when a store opens, as the last step of `RecoverOrphanedTasks`,
-- when a workspace is activated or deleted (`PruneUnknownWorktrees`),
+- when a workspace is activated or deleted (`CollectWorktrees`),
 - every 24 hours (`StartWorktreeGC`). `WALLFACER_WORKTREE_GC_INTERVAL` sets another interval, such as `"6h"`.
 
 | Task | Its worktrees and branches |

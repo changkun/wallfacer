@@ -67,19 +67,6 @@ func TestModelOptions_Mapping(t *testing.T) {
 		}
 	})
 
-	t.Run("test model named explicitly", func(t *testing.T) {
-		opts, err := agentgraph.ModelOptions(agentgraph.ModelConfig{Mode: agentgraph.ModelModeFake})
-		if err != nil {
-			t.Fatalf("ModelOptions: %v", err)
-		}
-		if got := string(opts.Kind); got != "fake" {
-			t.Errorf("Kind = %q, want fake", got)
-		}
-		if opts.APIKey != "" || opts.BaseURL != "" {
-			t.Errorf("test-model options carry no credential, got APIKey=%q BaseURL=%q", opts.APIKey, opts.BaseURL)
-		}
-	})
-
 	t.Run("unconfigured is refused", func(t *testing.T) {
 		opts, err := agentgraph.ModelOptions(agentgraph.ModelConfig{})
 		if !errors.Is(err, agentgraph.ErrNoModelCredential) {

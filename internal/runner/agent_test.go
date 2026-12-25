@@ -38,9 +38,9 @@ const happyHeadlessStdout = `{"type":"result","subtype":"success","is_error":fal
 const tokenLimitStdout = `{"type":"result","subtype":"error","is_error":true,"result":"rate limit exceeded","session_id":"s-1","stop_reason":"","total_cost_usd":0,"usage":{"input_tokens":0,"output_tokens":0}}
 `
 
-func TestRunAgent_ContainerNameHasUUIDSuffix(t *testing.T) {
+func TestRunAgent_AgentNameHasUUIDSuffix(t *testing.T) {
 	r, backend, _ := newAgentTestRunner(t)
-	backend.responses = []ContainerResponse{{Stdout: []byte(happyHeadlessStdout)}}
+	backend.responses = []LaunchResponse{{Stdout: []byte(happyHeadlessStdout)}}
 
 	role := agents.Role{Slug: "t-title"}
 	res, err := r.runAgent(context.Background(), role, nil, "hi", runAgentOpts{})
@@ -57,13 +57,13 @@ func TestRunAgent_ContainerNameHasUUIDSuffix(t *testing.T) {
 	}
 	re := regexp.MustCompile(`^wallfacer-t-title-[0-9a-f]{8}$`)
 	if !re.MatchString(calls[0].Name) {
-		t.Fatalf("container name = %q, want wallfacer-t-title-<uuid8>", calls[0].Name)
+		t.Fatalf("agent name = %q, want wallfacer-t-title-<uuid8>", calls[0].Name)
 	}
 }
 
 func TestRunAgent_HeadlessHappyPath(t *testing.T) {
 	r, backend, s := newAgentTestRunner(t)
-	backend.responses = []ContainerResponse{{Stdout: []byte(happyHeadlessStdout)}}
+	backend.responses = []LaunchResponse{{Stdout: []byte(happyHeadlessStdout)}}
 
 	task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
 		Prompt: "write a title please", Timeout: 10,
@@ -109,7 +109,7 @@ func TestRunAgent_HeadlessHappyPath(t *testing.T) {
 // "codex" should route there regardless of task / env settings.
 func TestRunAgent_HarnessPinOverridesTaskSandbox(t *testing.T) {
 	r, backend, s := newAgentTestRunner(t)
-	backend.responses = []ContainerResponse{{Stdout: []byte(happyHeadlessStdout)}}
+	backend.responses = []LaunchResponse{{Stdout: []byte(happyHeadlessStdout)}}
 
 	// Task pins itself to Claude; the agent role pins itself to Codex.
 	// The role pin must win.
@@ -133,11 +133,11 @@ func TestRunAgent_HarnessPinOverridesTaskSandbox(t *testing.T) {
 
 // TestRunAgent_PromptTmplPrepend verifies a user-authored agent
 // with a non-empty PromptTmpl prepends that body to the caller's
-// prompt before handing it to the container CLI. Built-in roles
+// prompt before handing it to the agent CLI. Built-in roles
 // leave PromptTmpl empty, so the default path is unaffected.
 func TestRunAgent_PromptTmplPrepend(t *testing.T) {
 	r, backend, _ := newAgentTestRunner(t)
-	backend.responses = []ContainerResponse{{Stdout: []byte(happyHeadlessStdout)}}
+	backend.responses = []LaunchResponse{{Stdout: []byte(happyHeadlessStdout)}}
 
 	role := agents.Role{Slug: "t-tmpl"}
 	role.PromptTmpl = "You are a terse reviewer.\nReply in bullet points."
@@ -157,7 +157,7 @@ func TestRunAgent_PromptTmplPrepend(t *testing.T) {
 		t.Fatalf("expected 1 Launch call, got %d", len(calls))
 	}
 	joined := strings.Join(calls[0].Args, " ")
-	// The preamble must reach the container verbatim, separated
+	// The preamble must reach the agent verbatim, separated
 	// from the user prompt by a blank line.
 	want := "You are a terse reviewer.\nReply in bullet points.\n\nreview this diff"
 	if !strings.Contains(joined, want) {
@@ -170,7 +170,7 @@ func TestRunAgent_PromptTmplPrepend(t *testing.T) {
 // pre-change behavior.
 func TestRunAgent_PromptTmplEmptyUnchanged(t *testing.T) {
 	r, backend, _ := newAgentTestRunner(t)
-	backend.responses = []ContainerResponse{{Stdout: []byte(happyHeadlessStdout)}}
+	backend.responses = []LaunchResponse{{Stdout: []byte(happyHeadlessStdout)}}
 
 	role := agents.Role{Slug: "t-tmpl-empty"}
 	// role.PromptTmpl left empty.
@@ -201,7 +201,7 @@ func TestRunAgent_PromptTmplEmptyUnchanged(t *testing.T) {
 // pick the task's sandbox, matching pre-pin behavior.
 func TestRunAgent_HarnessPinEmptyInherits(t *testing.T) {
 	r, backend, s := newAgentTestRunner(t)
-	backend.responses = []ContainerResponse{{Stdout: []byte(happyHeadlessStdout)}}
+	backend.responses = []LaunchResponse{{Stdout: []byte(happyHeadlessStdout)}}
 
 	task, _ := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
 		Prompt: "inherit", Timeout: 10, Sandbox: harness.Codex,
@@ -219,7 +219,7 @@ func TestRunAgent_HarnessPinEmptyInherits(t *testing.T) {
 
 func TestRunAgent_TokenLimitFallback(t *testing.T) {
 	r, backend, s := newAgentTestRunner(t)
-	backend.responses = []ContainerResponse{
+	backend.responses = []LaunchResponse{
 		{Stdout: []byte(tokenLimitStdout)},
 		{Stdout: []byte(happyHeadlessStdout)},
 	}
@@ -246,7 +246,7 @@ func TestRunAgent_TokenLimitFallback(t *testing.T) {
 
 func TestRunAgent_LaunchErrorNoFallbackOnNonTokenLimit(t *testing.T) {
 	r, backend, _ := newAgentTestRunner(t)
-	backend.responses = []ContainerResponse{
+	backend.responses = []LaunchResponse{
 		{Err: errors.New("some unrelated failure")},
 	}
 	role := agents.Role{Slug: "t-err"}

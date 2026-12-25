@@ -22,25 +22,15 @@ import (
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
 
-func doTransition(t *testing.T, fn http.HandlerFunc, path string) *httptest.ResponseRecorder {
-	t.Helper()
-	body, _ := json.Marshal(map[string]string{"path": path}, jsonopt.Write)
-	req := httptest.NewRequest(http.MethodPost, "/api/specs/archive", strings.NewReader(string(body)))
-	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	fn(w, req)
-	return w
-}
-
 func readStatus(t *testing.T, ws, relPath string) spec.Status {
 	t.Helper()
 	// Resolve by logical path so an archived spec relocated under .archive/ is
 	// still found.
-	abs := findSpecFile([]string{ws}, relPath)
-	if abs == "" {
+	f, found := spec.Find([]string{ws}, relPath)
+	if !found {
 		t.Fatalf("spec %q not found in %s", relPath, ws)
 	}
-	s, err := spec.ParseFile(abs)
+	s, err := f.Read()
 	if err != nil {
 		t.Fatalf("parse %q: %v", relPath, err)
 	}
@@ -52,7 +42,7 @@ func TestMigrateSpec_Success(t *testing.T) {
 	// A frontmatter-less file: renders as a doc node, eligible for migration.
 	writeTestSpec(t, ws, "specs/local/overview.md", "# Overview\n\nProse, no frontmatter.\n")
 
-	w := doTransition(t, h.MigrateSpec, "specs/local/overview.md")
+	w := transitionSpec(t, h, "migrate", "specs/local/overview.md")
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusOK, w.Body.String())
 	}
@@ -76,7 +66,7 @@ func TestMigrateSpec_AlreadyHasFrontmatter(t *testing.T) {
 	h, ws := newTestHandlerWithWorkspaces(t)
 	writeTestSpec(t, ws, "specs/local/managed.md", testSpecValidated)
 
-	w := doTransition(t, h.MigrateSpec, "specs/local/managed.md")
+	w := transitionSpec(t, h, "migrate", "specs/local/managed.md")
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusUnprocessableEntity, w.Body.String())
 	}
@@ -84,7 +74,7 @@ func TestMigrateSpec_AlreadyHasFrontmatter(t *testing.T) {
 
 func TestMigrateSpec_NotFound(t *testing.T) {
 	h, _ := newTestHandlerWithWorkspaces(t)
-	w := doTransition(t, h.MigrateSpec, "specs/local/missing.md")
+	w := transitionSpec(t, h, "migrate", "specs/local/missing.md")
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusNotFound, w.Body.String())
 	}
@@ -95,7 +85,7 @@ func TestArchiveSpec_Success(t *testing.T) {
 	drafted := strings.Replace(testSpecValidated, "status: validated", "status: drafted", 1)
 	writeTestSpec(t, ws, "specs/local/target.md", drafted)
 
-	w := doTransition(t, h.ArchiveSpec, "specs/local/target.md")
+	w := transitionSpec(t, h, "archive", "specs/local/target.md")
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusOK, w.Body.String())
 	}
@@ -109,12 +99,12 @@ func TestArchiveSpec_InvalidTransition(t *testing.T) {
 	// `validated → archived` is invalid (must route through complete or stale).
 	writeTestSpec(t, ws, "specs/local/validated.md", testSpecValidated)
 
-	w := doTransition(t, h.ArchiveSpec, "specs/local/validated.md")
+	w := transitionSpec(t, h, "archive", "specs/local/validated.md")
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusUnprocessableEntity, w.Body.String())
 	}
-	if !strings.Contains(w.Body.String(), "invalid transition") {
-		t.Errorf("body = %q, want mention of invalid transition", w.Body.String())
+	if !strings.Contains(w.Body.String(), "spec_status_not_allowed") {
+		t.Errorf("body = %q, want the status refused", w.Body.String())
 	}
 }
 
@@ -123,7 +113,7 @@ func TestValidateSpec_Success(t *testing.T) {
 	drafted := strings.Replace(testSpecValidated, "status: validated", "status: drafted", 1)
 	writeTestSpec(t, ws, "specs/local/draft.md", drafted)
 
-	w := doTransition(t, h.ValidateSpecTransition, "specs/local/draft.md")
+	w := transitionSpec(t, h, "validate", "specs/local/draft.md")
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusOK, w.Body.String())
 	}
@@ -137,7 +127,7 @@ func TestValidateSpec_InvalidFromComplete(t *testing.T) {
 	complete := strings.Replace(testSpecValidated, "status: validated", "status: complete", 1)
 	writeTestSpec(t, ws, "specs/local/done.md", complete)
 
-	w := doTransition(t, h.ValidateSpecTransition, "specs/local/done.md")
+	w := transitionSpec(t, h, "validate", "specs/local/done.md")
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusUnprocessableEntity, w.Body.String())
 	}
@@ -151,7 +141,7 @@ func TestValidateSpec_InvalidFromVague(t *testing.T) {
 	vague := strings.Replace(testSpecValidated, "status: validated", "status: vague", 1)
 	writeTestSpec(t, ws, "specs/local/idea.md", vague)
 
-	w := doTransition(t, h.ValidateSpecTransition, "specs/local/idea.md")
+	w := transitionSpec(t, h, "validate", "specs/local/idea.md")
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusUnprocessableEntity, w.Body.String())
 	}
@@ -159,7 +149,7 @@ func TestValidateSpec_InvalidFromVague(t *testing.T) {
 
 func TestValidateSpec_NotFound(t *testing.T) {
 	h, _ := newTestHandlerWithWorkspaces(t)
-	w := doTransition(t, h.ValidateSpecTransition, "specs/local/missing.md")
+	w := transitionSpec(t, h, "validate", "specs/local/missing.md")
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusNotFound, w.Body.String())
 	}
@@ -170,7 +160,7 @@ func TestMarkStale_FromComplete(t *testing.T) {
 	complete := strings.Replace(testSpecValidated, "status: validated", "status: complete", 1)
 	writeTestSpec(t, ws, "specs/local/done.md", complete)
 
-	w := doTransition(t, h.MarkStaleTransition, "specs/local/done.md")
+	w := transitionSpec(t, h, "stale", "specs/local/done.md")
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusOK, w.Body.String())
 	}
@@ -184,7 +174,7 @@ func TestMarkStale_RejectsVague(t *testing.T) {
 	vague := strings.Replace(testSpecValidated, "status: validated", "status: vague", 1)
 	writeTestSpec(t, ws, "specs/local/idea.md", vague)
 
-	w := doTransition(t, h.MarkStaleTransition, "specs/local/idea.md")
+	w := transitionSpec(t, h, "stale", "specs/local/idea.md")
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusUnprocessableEntity, w.Body.String())
 	}
@@ -195,7 +185,7 @@ func TestUnstaleSpec_Success(t *testing.T) {
 	stale := strings.Replace(testSpecValidated, "status: validated", "status: stale", 1)
 	writeTestSpec(t, ws, "specs/local/stale.md", stale)
 
-	w := doTransition(t, h.UnstaleSpec, "specs/local/stale.md")
+	w := transitionSpec(t, h, "unstale", "specs/local/stale.md")
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusOK, w.Body.String())
 	}
@@ -209,7 +199,7 @@ func TestUnstaleSpec_RejectsDrafted(t *testing.T) {
 	drafted := strings.Replace(testSpecValidated, "status: validated", "status: drafted", 1)
 	writeTestSpec(t, ws, "specs/local/draft.md", drafted)
 
-	w := doTransition(t, h.UnstaleSpec, "specs/local/draft.md")
+	w := transitionSpec(t, h, "unstale", "specs/local/draft.md")
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusUnprocessableEntity, w.Body.String())
 	}
@@ -223,7 +213,7 @@ func TestDismissStaleCandidate_BumpsUpdatedKeepsStatus(t *testing.T) {
 	complete := strings.Replace(testSpecValidated, "status: validated", "status: complete", 1)
 	writeTestSpec(t, ws, "specs/local/done.md", complete)
 
-	w := doTransition(t, h.DismissStaleCandidate, "specs/local/done.md")
+	w := transitionSpec(t, h, "dismiss-stale", "specs/local/done.md")
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusOK, w.Body.String())
 	}
@@ -255,7 +245,7 @@ func TestForceComplete_FromTesting(t *testing.T) {
 	h, ws := newTestHandlerWithWorkspaces(t)
 	writeTestSpec(t, ws, "specs/local/stuck.md", testSpecTesting)
 
-	w := doTransition(t, h.ForceCompleteSpec, "specs/local/stuck.md")
+	w := transitionSpec(t, h, "force-complete", "specs/local/stuck.md")
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusOK, w.Body.String())
 	}
@@ -278,7 +268,7 @@ func TestForceComplete_RejectsNonTesting(t *testing.T) {
 	h, ws := newTestHandlerWithWorkspaces(t)
 	writeTestSpec(t, ws, "specs/local/v.md", testSpecValidated)
 
-	w := doTransition(t, h.ForceCompleteSpec, "specs/local/v.md")
+	w := transitionSpec(t, h, "force-complete", "specs/local/v.md")
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusUnprocessableEntity, w.Body.String())
 	}
@@ -319,7 +309,7 @@ func TestArchiveSpec_BlockedByActiveTask(t *testing.T) {
 			taskID := seedTask(t, h.store, status)
 			writeDispatchedSpec(t, ws, "specs/local/dispatched.md", taskID)
 
-			w := doTransition(t, h.ArchiveSpec, "specs/local/dispatched.md")
+			w := transitionSpec(t, h, "archive", "specs/local/dispatched.md")
 			if w.Code != http.StatusConflict {
 				t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusConflict, w.Body.String())
 			}
@@ -346,7 +336,7 @@ func TestArchiveSpec_AllowedWhenTaskTerminal(t *testing.T) {
 			taskID := seedTask(t, h.store, status)
 			writeDispatchedSpec(t, ws, "specs/local/dispatched.md", taskID)
 
-			w := doTransition(t, h.ArchiveSpec, "specs/local/dispatched.md")
+			w := transitionSpec(t, h, "archive", "specs/local/dispatched.md")
 			if w.Code != http.StatusOK {
 				t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusOK, w.Body.String())
 			}
@@ -362,7 +352,7 @@ func TestArchiveSpec_AllowedWhenLinkStale(t *testing.T) {
 	// dispatched_task_id points at a task that does not exist in the store.
 	writeDispatchedSpec(t, ws, "specs/local/stale.md", "550e8400-e29b-41d4-a716-446655440000")
 
-	w := doTransition(t, h.ArchiveSpec, "specs/local/stale.md")
+	w := transitionSpec(t, h, "archive", "specs/local/stale.md")
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusOK, w.Body.String())
 	}
@@ -376,7 +366,7 @@ func TestArchiveSpec_AlreadyArchived(t *testing.T) {
 	archived := strings.Replace(testSpecValidated, "status: validated", "status: archived", 1)
 	writeTestSpec(t, ws, "specs/local/already.md", archived)
 
-	w := doTransition(t, h.ArchiveSpec, "specs/local/already.md")
+	w := transitionSpec(t, h, "archive", "specs/local/already.md")
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusUnprocessableEntity, w.Body.String())
 	}
@@ -387,7 +377,7 @@ func TestUnarchiveSpec_Success(t *testing.T) {
 	archived := strings.Replace(testSpecValidated, "status: validated", "status: archived", 1)
 	writeTestSpec(t, ws, "specs/local/arch.md", archived)
 
-	w := doTransition(t, h.UnarchiveSpec, "specs/local/arch.md")
+	w := transitionSpec(t, h, "unarchive", "specs/local/arch.md")
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusOK, w.Body.String())
 	}
@@ -401,7 +391,7 @@ func TestUnarchiveSpec_NotArchived(t *testing.T) {
 	complete := strings.Replace(testSpecValidated, "status: validated", "status: complete", 1)
 	writeTestSpec(t, ws, "specs/local/complete.md", complete)
 
-	w := doTransition(t, h.UnarchiveSpec, "specs/local/complete.md")
+	w := transitionSpec(t, h, "unarchive", "specs/local/complete.md")
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusUnprocessableEntity, w.Body.String())
 	}
@@ -469,7 +459,7 @@ func TestArchiveSpec_CascadeAndRevert(t *testing.T) {
 	}
 
 	// Archive the parent — should cascade to both children and produce one commit.
-	w := doTransition(t, h.ArchiveSpec, "specs/local/parent.md")
+	w := transitionSpec(t, h, "archive", "specs/local/parent.md")
 	if w.Code != http.StatusOK {
 		t.Fatalf("archive status = %d, body: %s", w.Code, w.Body.String())
 	}
@@ -487,7 +477,7 @@ func TestArchiveSpec_CascadeAndRevert(t *testing.T) {
 	}
 
 	// Unarchive should revert the archive commit and restore prior statuses.
-	w = doTransition(t, h.UnarchiveSpec, "specs/local/parent.md")
+	w = transitionSpec(t, h, "unarchive", "specs/local/parent.md")
 	if w.Code != http.StatusOK {
 		t.Fatalf("unarchive status = %d, body: %s", w.Code, w.Body.String())
 	}
@@ -525,7 +515,7 @@ func TestGetSpecTree_ReturnsIndexField(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body: %s", w.Code, w.Body.String())
 	}
-	var resp groupedTreeResponse
+	var resp specTreeResponse
 	if err := json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
@@ -559,7 +549,7 @@ func TestGetSpecTree_IndexNullWhenMissing(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", w.Code)
 	}
-	var resp groupedTreeResponse
+	var resp specTreeResponse
 	if err := json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
@@ -601,7 +591,7 @@ func newHandlerForFolders(t *testing.T, folders ...string) *Handler {
 		t.Fatal(err)
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{EnvFile: envPath, Workspaces: folders})
-	t.Cleanup(r.WaitBackground)
+	t.Cleanup(r.Shutdown)
 	return newHandler(t, s, r, configDir, folders, nil)
 }
 

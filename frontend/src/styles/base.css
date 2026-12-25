@@ -99,17 +99,3 @@ h6 {
     transform: rotate(360deg);
   }
 }
-
-/* --- Utility --- */
-.text-v-secondary {
-  color: var(--ink-2);
-}
-.text-v-muted {
-  color: var(--ink-3);
-}
-.section-title {
-  font-size: var(--fs-xl);
-  font-weight: 600;
-  color: var(--ink);
-  margin-bottom: 8px;
-}

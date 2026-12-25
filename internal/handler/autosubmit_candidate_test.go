@@ -7,7 +7,7 @@ import (
 	"context"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -17,7 +17,7 @@ import (
 // and force-marked the task done via ForceUpdateTaskStatus, bypassing the state
 // machine even though the task had already left waiting (e.g. user resumed it).
 func TestSubmitAutoSubmitCandidate_SkipsStaleNonWaiting(t *testing.T) {
-	h, s := newTestHandlerWithMockRunner(t, &runner.MockRunner{})
+	h, s := newTestHandlerWithMockRunner(t, &runnertest.MockRunner{})
 	ctx := context.Background()
 
 	task, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "stale", Timeout: 15})

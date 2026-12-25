@@ -1,33 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package handler implements all HTTP API route handlers for the wallfacer
-// task board server.
+// Package handler answers the HTTP API of the Wallfacer server and runs the
+// automation of the board.
 //
-// The [Handler] struct is the central dependency container, holding references
-// to the task store, runner, workspace manager, prompt manager, metrics registry,
-// and automation state (autoimplement, autotest, autosubmit, etc.). Each concern is
-// implemented in a separate file: tasks, configuration, git operations, streaming,
-// refinement, oversight, and more. The package uses stdlib net/http
-// (Go 1.22+ pattern routing) with no framework. Background automation watchers
-// (auto-promote, auto-test, auto-submit, auto-sync, auto-push) run as goroutines
-// managed by this package.
+// [Handler] has one method per route. The table of the routes is in package
+// apicontract, and package cli connects the two. A method reads the request,
+// calls the package that owns the data (store, runner, spec, agentsession,
+// workspace) and writes the answer. Every refused request goes through the
+// failures of failure.go, which give it a stable code and a sentence for the
+// person at the console.
 //
-// # Connected packages
-//
-// This is the HTTP API layer sitting between the browser and the execution engine.
-// Depends on [runner] for task orchestration, [store] for persistence, [workspace]
-// for workspace switching, [envconfig] for configuration, [instructions] for
-// AGENTS.md, [gitutil] (indirectly via runner), [constants], [logger], [metrics],
-// and several internal/pkg utilities ([circuitbreaker], [cache],
-// [watcher], [atomicfile]).
-// Consumed by [cli] which registers these handlers on the HTTP mux.
-// Changes to [store.Task] fields, [runner.Interface] methods, or [apicontract]
-// routes typically require corresponding handler updates.
-//
-// # Usage
-//
-//	h := handler.NewHandler(store, runner, configDir, metricsRegistry)
-//	mux.HandleFunc("GET /api/tasks", h.ListTasks)
-//	mux.HandleFunc("POST /api/tasks", h.CreateTask)
+// The watchers of the automation (Handler.StartAutoPromoter and the others with
+// that prefix) are goroutines that react to changes of the tasks.
 package handler

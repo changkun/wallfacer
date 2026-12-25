@@ -37,7 +37,7 @@ export function startStreamingFetch(opts: StreamingFetchOptions): StreamingFetch
         return;
       }
       if (!res.ok) {
-        opts.onError?.(new Error(`HTTP ${res.status}`));
+        opts.onError?.(new Error(`The server answered with an error (${res.status}).`));
         return;
       }
 
@@ -60,7 +60,8 @@ export function startStreamingFetch(opts: StreamingFetchOptions): StreamingFetch
       opts.onDone?.(hadData);
     } catch (err) {
       if (aborted) return;
-      opts.onError?.(err);
+      // The browser's own words for this differ and say nothing.
+      opts.onError?.(err instanceof TypeError ? new Error('The connection to Wallfacer was lost.') : err);
     }
   })();
 

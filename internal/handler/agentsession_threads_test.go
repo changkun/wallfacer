@@ -13,7 +13,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
-	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -25,7 +25,7 @@ func TestMaybeAutoTitleThread(t *testing.T) {
 	id := tm.List(false)[0].ID // default "Chat 1"
 
 	var gotMsg string
-	h.runner = &runner.MockRunner{
+	h.runner = &runnertest.MockRunner{
 		GenerateAgentSessionTitleFn: func(_ context.Context, msg string) (string, error) {
 			gotMsg = msg
 			return "Auth Refactor", nil
@@ -55,7 +55,7 @@ func TestMaybeAutoTitleThread_Skips(t *testing.T) {
 	id := tm.List(false)[0].ID
 
 	called := false
-	h.runner = &runner.MockRunner{
+	h.runner = &runnertest.MockRunner{
 		GenerateAgentSessionTitleFn: func(_ context.Context, _ string) (string, error) {
 			called = true
 			return "", nil // blank model response
@@ -80,7 +80,7 @@ func newAgentSessionHandlerWithThreads(t *testing.T) *Handler {
 	t.Helper()
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
-	_ = p.Start(context.Background())
+	p.Start()
 	h.agentSession = p
 	return h
 }
@@ -684,12 +684,7 @@ func TestUpdateTaskPromptTool_FailsOnCascadeArchivedThread(t *testing.T) {
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest("POST", "/api/agent/tool/update_task_prompt", strings.NewReader(body))
 	h.UpdateTaskPromptTool(rec, req)
-	if rec.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("status = %d, want 422; body = %s", rec.Code, rec.Body.String())
-	}
-	if !strings.Contains(rec.Body.String(), "moved past backlog") {
-		t.Errorf("unexpected error body: %s", rec.Body.String())
-	}
+	wantResponse(t, rec, http.StatusConflict, "chat_task_started")
 
 	// On the non-cascade-archived state it should work fine (restore first).
 	if err := tm.Unarchive(threadID); err != nil {
@@ -706,7 +701,7 @@ func TestUpdateTaskPromptTool_FailsOnCascadeArchivedThread(t *testing.T) {
 
 // seedPlanningCommitWithThread creates a planning commit carrying both
 // Plan-Round and Plan-Thread trailers. Mirrors the output of the
-// production commitPlanningRound path once the revert change landed.
+// production CommitRound path once the revert change landed.
 func seedPlanningCommitWithThread(t *testing.T, ws string, round int, summary, threadID string) {
 	t.Helper()
 	runGit(t, ws, "add", "specs/")

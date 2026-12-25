@@ -1,11 +1,16 @@
 <script setup lang="ts">
-// What the agent should do, in Markdown. "@" offers the files of the workspace.
-import { computed, nextTick, ref, useId } from 'vue';
+// A text for an agent, in Markdown. "@" offers the files of the workspace.
+import { nextTick, ref, useId } from 'vue';
 import { useMentions } from '../chat/useMentions';
-import { renderMarkdown } from '../lib/markdown';
+import MarkdownText from '../ui/MarkdownText.vue';
 import { usePlace } from '../ui/place';
 
-const props = withDefaults(defineProps<{ modelValue: string; rows?: number; placeholder?: string }>(), { rows: 7 });
+const props = withDefaults(defineProps<{
+  modelValue: string;
+  rows?: number;
+  placeholder?: string;
+  label?: string;
+}>(), { rows: 7, label: 'What the agent should do' });
 const emit = defineEmits<{ 'update:modelValue': [string] }>();
 
 const field = ref<HTMLTextAreaElement | null>(null);
@@ -15,7 +20,6 @@ const mentions = useMentions({ setValue: (v) => emit('update:modelValue', v) });
 const style = usePlace(field, list, () => mentions.open.value, { matchWidth: true });
 
 const reading = ref(false);
-const html = computed(() => (reading.value ? renderMarkdown(props.modelValue) : ''));
 
 async function mention() {
   const el = field.value;
@@ -38,9 +42,9 @@ defineExpose({ focus: () => field.value?.focus(), element: () => field.value });
 
 <template>
   <div class="prompt-field">
-    <div v-if="reading" class="field prompt-field__read prose-content" tabindex="0" aria-label="The prompt as it reads" v-html="html" />
+    <div v-if="reading" class="field prompt-field__read" tabindex="0" :aria-label="`${label}, as it reads`"><MarkdownText :text="modelValue" /></div>
     <textarea
-      v-else ref="field" class="field prompt-field__write" :rows="rows" :value="modelValue" :placeholder="placeholder" aria-label="What the agent should do"
+      v-else ref="field" class="field prompt-field__write" :rows="rows" :value="modelValue" :placeholder="placeholder" :aria-label="label"
       :aria-controls="mentions.open.value ? listId : undefined" @input="onInput" @keydown="mentions.onKeydown($event, field!)" @blur="mentions.close()"
     />
     <div class="prompt-field__tools">

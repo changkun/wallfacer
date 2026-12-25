@@ -396,8 +396,8 @@ func TestCommitPipelineNonGitWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// setupWorktrees creates a snapshot of ws.
-	wt, br, err := runner.setupWorktrees(task.ID)
+	// EnsureTaskWorktrees creates a snapshot of ws.
+	wt, br, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -408,7 +408,7 @@ func TestCommitPipelineNonGitWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Simulate Claude modifying files inside the snapshot (the "container").
+	// Simulate Claude modifying files inside the snapshot.
 	snapshotPath := wt[ws]
 	if err := os.WriteFile(filepath.Join(snapshotPath, "app.txt"), []byte("modified\n"), 0644); err != nil {
 		t.Fatal(err)
@@ -448,7 +448,7 @@ func TestCommitPipelineNonGitWorkspace(t *testing.T) {
 }
 
 // TestRunEndToEndNonGitWorkspace verifies that the full Run() → commit flow
-// works for a non-git workspace: the container (fake) triggers end_turn,
+// works for a non-git workspace: the agent (fake) triggers end_turn,
 // and the snapshot changes are extracted back to the original directory.
 func TestRunEndToEndNonGitWorkspace(t *testing.T) {
 	ws := t.TempDir() // non-git workspace
@@ -459,7 +459,6 @@ func TestRunEndToEndNonGitWorkspace(t *testing.T) {
 	cmd := fakeCmdScript(t, endTurnOutput, 0)
 	s, r := setupRunnerWithCmd(t, []string{ws}, cmd)
 	// Wait for background goroutines (e.g. oversight) before temp dir cleanup.
-	t.Cleanup(r.WaitBackground)
 	ctx := context.Background()
 
 	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Non-git E2E test", Timeout: 5})

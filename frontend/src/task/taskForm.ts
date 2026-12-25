@@ -49,7 +49,7 @@ export function formOf(task: Task): TaskForm {
   return {
     ...emptyForm(),
     prompt: task.prompt, criteria: task.criteria ?? '', tags: [...task.tags ?? []], dependsOn: [...task.depends_on ?? []],
-    begin: at ? 'at' : 'manual', at, harness: task.sandbox ?? '', model: task.model ?? '', timeout: task.timeout || null,
+    begin: at ? 'at' : 'manual', at, harness: task.sandbox ?? '', model: task.model_override ?? '', timeout: task.timeout || null,
     maxCost: task.max_cost_usd || '', maxTokens: task.max_input_tokens || '',
   };
 }

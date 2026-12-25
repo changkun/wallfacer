@@ -9,11 +9,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"latere.ai/x/pkg/relpath"
 
-	"latere.ai/x/wallfacer/internal/pkg/sse"
 	"latere.ai/x/wallfacer/internal/workspace"
 
 	"latere.ai/x/pkg/cmdexec"
@@ -74,59 +74,84 @@ func (h *Handler) coordinationToggle() CoordinationToggle {
 	return h.coordToggle
 }
 
-// GetCoordinationStatus reports whether coordination is opted in. The browser
-// uses it to render the settings switch and decide whether to show the comment
-// UI.
+// coordinationState is what a person has to know about the connection.
+//
+//ts:export CoordinationState
+type coordinationState string
+
+const (
+	coordinationSignedOut  coordinationState = "signed-out"
+	coordinationOptedOut   coordinationState = "opted-out"
+	coordinationConnected  coordinationState = "connected"
+	coordinationRefused    coordinationState = "unauthorized" // the user has to sign in again
+	coordinationConnecting coordinationState = "connecting"
+)
+
+// coordinationStatus has only Available when this server cannot share comments.
+//
+//ts:export CoordinationStatus
+type coordinationStatus struct {
+	Available    bool              `json:"available"`
+	OptedIn      bool              `json:"opted_in"`
+	SignedIn     bool              `json:"signed_in"`
+	Connected    bool              `json:"connected"`
+	AuthRejected bool              `json:"auth_rejected"`
+	State        coordinationState `json:"state,omitzero"`
+}
+
+// GetCoordinationStatus reports whether comments on specs are shared, and what
+// is missing when they are not.
 func (h *Handler) GetCoordinationStatus(w http.ResponseWriter, _ *http.Request) {
 	t := h.coordinationToggle()
 	if t == nil {
-		writeCommentJSON(w, map[string]any{"available": false})
+		writeCommentJSON(w, coordinationStatus{})
 		return
 	}
-	// state summarizes the connection for the UI: the precedence is what a human
-	// would want to see and act on (sign in, then opt in, then it connects).
-	var state string
-	switch {
-	case !t.SignedIn():
-		state = "signed-out"
-	case !t.OptedIn():
-		state = "opted-out"
-	case t.Connected():
-		state = "connected"
-	case t.AuthRejected():
-		// Opted in and a token exists, but the coordinator refuses it (expired or
-		// wrong audience). Distinct from "connecting" so the UI shows a fixable
-		// auth error instead of an endless spinner.
-		state = "unauthorized"
-	default:
-		state = "connecting"
+	status := coordinationStatus{
+		Available:    true,
+		OptedIn:      t.OptedIn(),
+		SignedIn:     t.SignedIn(),
+		Connected:    t.Connected(),
+		AuthRejected: t.AuthRejected(),
 	}
-	writeCommentJSON(w, map[string]any{
-		"available":     true,
-		"opted_in":      t.OptedIn(),
-		"signed_in":     t.SignedIn(),
-		"connected":     t.Connected(),
-		"auth_rejected": t.AuthRejected(),
-		"state":         state,
-	})
+	// The first thing the user has to do comes first.
+	switch {
+	case !status.SignedIn:
+		status.State = coordinationSignedOut
+	case !status.OptedIn:
+		status.State = coordinationOptedOut
+	case status.Connected:
+		status.State = coordinationConnected
+	case status.AuthRejected:
+		status.State = coordinationRefused
+	default:
+		status.State = coordinationConnecting
+	}
+	writeCommentJSON(w, status)
+}
+
+type coordinationOptInRequest struct {
+	Enabled bool `json:"enabled"`
+}
+
+//ts:export CoordinationOptIn
+type coordinationOptInResponse struct {
+	OptedIn bool `json:"opted_in"`
 }
 
 // SetCoordinationOptIn flips the coordination opt-in. Body {"enabled": bool}.
 func (h *Handler) SetCoordinationOptIn(w http.ResponseWriter, r *http.Request) {
 	t := h.coordinationToggle()
 	if t == nil {
-		http.Error(w, "coordination unavailable", http.StatusServiceUnavailable)
+		fail(w, r, failCommentsUnavailable, nil)
 		return
 	}
-	var req struct {
-		Enabled bool `json:"enabled"`
-	}
-	if err := json.UnmarshalRead(r.Body, &req, jsonopt.Read); err != nil {
-		http.Error(w, "bad request", http.StatusBadRequest)
+	req, ok := decodeBody[coordinationOptInRequest](w, r)
+	if !ok {
 		return
 	}
 	t.SetOptedIn(req.Enabled)
-	writeCommentJSON(w, map[string]any{"opted_in": req.Enabled})
+	writeCommentJSON(w, coordinationOptInResponse{OptedIn: req.Enabled})
 }
 
 func (h *Handler) relay() *CommentRelay {
@@ -139,11 +164,18 @@ func (h *Handler) relay() *CommentRelay {
 // current line its anchor resolves to in the live spec body, and whether the
 // anchor was lost (orphaned). Reposition runs instance-side on each load, the
 // portable content-hash path; the coordinator holds no source and never does it.
+//
+//ts:export SpecCommentThread
 type specCommentThread struct {
 	speccomment.Thread
 	Line     int  `json:"line"`     // 1-based current line, 0 when orphaned
 	Orphaned bool `json:"orphaned"` // anchor could not be resolved against the body
 	Outdated bool `json:"outdated"` // the spec file changed since the comment was made (advisory)
+}
+
+//ts:export SpecCommentList
+type specCommentList struct {
+	Threads []specCommentThread `json:"threads"`
 }
 
 // ListSpecComments returns the comment threads for every repo the visible
@@ -154,7 +186,7 @@ type specCommentThread struct {
 func (h *Handler) ListSpecComments(w http.ResponseWriter, r *http.Request) {
 	relay := h.relay()
 	if relay == nil {
-		writeCommentJSON(w, map[string]any{"threads": []specCommentThread{}})
+		writeCommentJSON(w, specCommentList{Threads: []specCommentThread{}})
 		return
 	}
 	repoToRoot := h.repoRoots(r)
@@ -164,7 +196,7 @@ func (h *Handler) ListSpecComments(w http.ResponseWriter, r *http.Request) {
 			out = append(out, repositionThread(t, root))
 		}
 	}
-	writeCommentJSON(w, map[string]any{"threads": out})
+	writeCommentJSON(w, specCommentList{Threads: out})
 }
 
 // writeCommentJSON writes v as a JSON 200 response.
@@ -174,13 +206,12 @@ func writeCommentJSON(w http.ResponseWriter, v any) {
 	_ = json.MarshalWrite(w, v, jsonopt.Write)
 }
 
-// submitSpecCommentReq is the browser's op. Spec is the spec path relative to
-// the workspace specs/ dir (the same identifier the spec tree uses); the handler
-// resolves the repo from it. For create, StartLine/EndLine are the selected
-// source line range; the handler reads the body and computes the anchor.
+// submitSpecCommentReq is the browser's op. A create names the spec, relative to
+// the workspace's specs directory, and the lines of its source that were
+// selected. Every other op names the thread and needs no spec.
 type submitSpecCommentReq struct {
 	Op        string `json:"op"`
-	Spec      string `json:"spec"`
+	Spec      string `json:"spec,omitempty"`
 	Body      string `json:"body,omitempty"`
 	ThreadID  string `json:"thread_id,omitempty"`
 	ParentID  string `json:"parent_id,omitempty"`
@@ -188,88 +219,95 @@ type submitSpecCommentReq struct {
 	EndLine   int    `json:"end_line,omitzero"`
 }
 
-var failSpecNotFound = newFailure(http.StatusNotFound, "spec_not_found",
-	"This spec does not exist or was moved.")
+var (
+	failCommentsUnavailable = newFailure(http.StatusServiceUnavailable, "spec_comments_unavailable",
+		"Comments on specs are not connected. Turn them on in the settings and sign in.")
+	failSpecCommentAction = newFailure(http.StatusBadRequest, "spec_comment_action_unknown",
+		"The request does not say what to do with the comment. Reload the page and try again.")
+	failSpecWithoutRemote = newFailure(http.StatusBadRequest, "spec_without_remote",
+		"Comments are shared through the git remote of the folder, and this folder has none. Add a remote to it first.")
+	failSpecCommentNotSent = newFailure(http.StatusBadGateway, "spec_comment_not_sent",
+		"The comment could not be sent. Wait a moment, then try again.")
+	failSpecCommentNotFound = newFailure(http.StatusNotFound, "spec_comment_not_found",
+		"This comment does not exist any more. Reload the comments and try again.")
+)
 
-// SubmitSpecComment forwards a browser-initiated op (create/reply/resolve/
-// reopen/outdated) up the coordination connection. The coordinator is authoritative: it
-// mints ids, stamps the principal, and echoes the result back down, which the
-// relay applies and streams to browsers. This handler builds the wire op only.
+// SubmitSpecComment sends an op of the browser to the coordinator, which decides:
+// it gives out the ids, adds who wrote the comment and sends the result back to
+// every instance. The answer 202 says that the op is on its way.
 func (h *Handler) SubmitSpecComment(w http.ResponseWriter, r *http.Request) {
 	relay := h.relay()
 	if relay == nil {
-		http.Error(w, "coordination unavailable", http.StatusServiceUnavailable)
+		fail(w, r, failCommentsUnavailable, nil)
 		return
 	}
-	var req submitSpecCommentReq
-	if err := json.UnmarshalRead(r.Body, &req, jsonopt.Read); err != nil {
-		http.Error(w, "bad request", http.StatusBadRequest)
-		return
-	}
-	if req.Spec == "" {
-		http.Error(w, "spec required", http.StatusBadRequest)
-		return
-	}
-	repo, root, ok := h.resolveSpecRepo(r, req.Spec)
+	req, ok := decodeBody[submitSpecCommentReq](w, r)
 	if !ok {
-		fail(w, r, failSpecNotFound, nil)
 		return
 	}
-	if repo == "" {
-		// Spec-comment threads are keyed by git remote (the cross-machine join
-		// key), so the spec's workspace folder must have one. Say so plainly:
-		// this is the honest boundary for a local-only checkout, not a transient
-		// failure the user can retry away.
-		http.Error(w, "spec comments need a git remote on the spec's workspace folder; none was found", http.StatusBadRequest)
+	event, refused := h.commentEvent(r, relay, *req)
+	if refused != nil {
+		refused.answer(w, r)
 		return
 	}
-
-	ev := speccomment.Event{Op: req.Op, Repo: repo}
-	switch req.Op {
-	case speccomment.OpCreate:
-		full, found := specFilePath(root, req.Spec)
-		if !found {
-			http.Error(w, "spec not found", http.StatusNotFound)
-			return
-		}
-		body, err := os.ReadFile(full)
-		if err != nil {
-			http.Error(w, "spec not found", http.StatusNotFound)
-			return
-		}
-		specBody, err := spec.BodyForAnchoring(body, req.Spec)
-		if err != nil {
-			http.Error(w, "spec parse failed", http.StatusUnprocessableEntity)
-			return
-		}
-		anchor := spec.ComputeAnchor(specBody, req.StartLine, req.EndLine)
-		// Advisory git metadata: the commit the body was at and the file's blob,
-		// for "view as of" and the outdated signal. Empty when not in git (the
-		// anchor still resolves on content hash).
-		anchor.CommitSHA, anchor.BlobSHA = gitObjectSHAs(root, req.Spec)
-		ev.Thread = &speccomment.Thread{
-			SpecPath: req.Spec,
-			Anchor:   anchor,
-			Comments: []speccomment.Comment{{Body: req.Body}},
-		}
-	case speccomment.OpReply:
-		ev.Comment = &speccomment.Comment{ThreadID: req.ThreadID, ParentID: req.ParentID, Body: req.Body}
-	case speccomment.OpResolve, speccomment.OpReopen, speccomment.OpOutdated:
-		ev.Thread = &speccomment.Thread{ID: req.ThreadID}
-	default:
-		http.Error(w, "unsupported op", http.StatusBadRequest)
+	if err := relay.Submit(event); errors.Is(err, ErrCoordinatorUnavailable) {
+		fail(w, r, failCommentsUnavailable, err)
 		return
-	}
-
-	if err := relay.Submit(ev); err != nil {
-		if errors.Is(err, ErrCoordinatorUnavailable) {
-			http.Error(w, "coordination unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		http.Error(w, "submit failed", http.StatusBadGateway)
+	} else if err != nil {
+		fail(w, r, failSpecCommentNotSent, err)
 		return
 	}
 	w.WriteHeader(http.StatusAccepted)
+}
+
+// commentEvent builds what is sent for an op.
+func (h *Handler) commentEvent(r *http.Request, relay *CommentRelay, req submitSpecCommentReq) (speccomment.Event, *refusal) {
+	event := speccomment.Event{Op: req.Op}
+	switch req.Op {
+	case speccomment.OpCreate:
+		return h.newThreadEvent(r, req)
+	case speccomment.OpReply:
+		event.Comment = &speccomment.Comment{ThreadID: req.ThreadID, ParentID: req.ParentID, Body: req.Body}
+	case speccomment.OpResolve, speccomment.OpReopen, speccomment.OpOutdated:
+		event.Thread = &speccomment.Thread{ID: req.ThreadID}
+	default:
+		return event, &refusal{failure: failSpecCommentAction}
+	}
+	// The spec of an existing thread may be deleted or moved.
+	if event.Repo = h.repoOfThread(r, relay, req.ThreadID); event.Repo == "" {
+		return event, &refusal{failure: failSpecCommentNotFound}
+	}
+	return event, nil
+}
+
+// newThreadEvent builds the op for a comment on lines of a spec.
+func (h *Handler) newThreadEvent(r *http.Request, req submitSpecCommentReq) (speccomment.Event, *refusal) {
+	if req.Spec == "" {
+		return speccomment.Event{}, &refusal{failure: failSpecPathMissing}
+	}
+	repo, root, ok := h.resolveSpecRepo(r, req.Spec)
+	if !ok {
+		return speccomment.Event{}, &refusal{failure: failSpecNotFound}
+	}
+	if repo == "" {
+		return speccomment.Event{}, &refusal{failure: failSpecWithoutRemote}
+	}
+	path, _ := specFilePath(root, req.Spec)
+	source, err := os.ReadFile(path)
+	if err != nil {
+		return speccomment.Event{}, &refusal{failure: failSpecNotFound, cause: err}
+	}
+	body, err := spec.BodyForAnchoring(source, req.Spec)
+	if err != nil {
+		return speccomment.Event{}, &refusal{failure: failSpecUnreadable, cause: err, details: map[string]any{"spec_path": req.Spec}}
+	}
+	anchor := spec.ComputeAnchor(body, req.StartLine, req.EndLine)
+	anchor.CommitSHA, anchor.BlobSHA = gitHead(root), gitBlobSHA(root, path)
+	return speccomment.Event{Op: req.Op, Repo: repo, Thread: &speccomment.Thread{
+		SpecPath: req.Spec,
+		Anchor:   anchor,
+		Comments: []speccomment.Comment{{Body: req.Body}},
+	}}, nil
 }
 
 // StreamSpecComments is the browser SSE stream for spec-comment events. The
@@ -278,11 +316,11 @@ func (h *Handler) SubmitSpecComment(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) StreamSpecComments(w http.ResponseWriter, r *http.Request) {
 	relay := h.relay()
 	if relay == nil {
-		http.Error(w, "stream unavailable", http.StatusServiceUnavailable)
+		fail(w, r, failCommentsUnavailable, nil)
 		return
 	}
-	stream := sse.NewWriter(w)
-	if stream == nil {
+	stream, ok := openStream(w, r)
+	if !ok {
 		return
 	}
 
@@ -317,6 +355,17 @@ func (h *Handler) repoRoots(r *http.Request) map[string]string {
 		}
 	}
 	return out
+}
+
+// repoOfThread returns the remote of the visible workspace that the thread
+// belongs to, or "" when no visible one has it.
+func (h *Handler) repoOfThread(r *http.Request, relay *CommentRelay, id string) string {
+	for repo := range h.repoRoots(r) {
+		if slices.ContainsFunc(relay.ThreadsForRepo(repo), func(t speccomment.Thread) bool { return t.ID == id }) {
+			return repo
+		}
+	}
+	return ""
 }
 
 // resolveSpecRepo finds the repo and workspace root for a spec path by locating
@@ -397,39 +446,24 @@ func specFilePath(root, specPath string) (string, bool) {
 // containedJoin joins root with parts and returns the cleaned path only when it
 // stays within root. A browser-supplied spec path is attacker-controlled, so a
 // "../" escape must not resolve to a file outside the workspace tree (matching
-// findSpecFile's guard); SubmitSpecComment reads the resolved file directly.
+// spec.Find); SubmitSpecComment reads the resolved file directly.
 func containedJoin(root string, parts ...string) (string, bool) {
 	p, err := relpath.Join(root, filepath.Join(parts...))
 	return p, err == nil
 }
 
-// gitBlobSHA returns the working-tree blob hash of an already-resolved spec file
-// path under root, for advisory anchor metadata. Empty when the path is not in a
-// git repo or the command fails. Unlike gitObjectSHAs it skips `git rev-parse
-// HEAD` and the path re-resolution, so the per-thread reposition loop (which
-// already holds full and only consumes the blob) avoids a wasted subprocess and
-// stat per thread on every list/reconcile.
-func gitBlobSHA(root, full string) string {
-	if out, err := cmdexec.Git(root, "hash-object", full).Output(); err == nil {
-		return strings.TrimSpace(out)
-	}
-	return ""
-}
+// gitHead returns the commit that the folder is at. Like gitBlobSHA it returns
+// nothing outside a repository; an anchor is found by its text and has the
+// hashes only to show whether the spec has changed.
+func gitHead(root string) string { return gitLine(root, "rev-parse", "HEAD") }
 
-// gitObjectSHAs returns the current HEAD commit and the working-tree blob hash
-// of the spec file under root, for advisory anchor metadata. Either is empty
-// when the path is not in a git repo or the command fails; the content-hash
-// anchor never depends on them.
-func gitObjectSHAs(root, specPath string) (commit, blob string) {
-	full, ok := specFilePath(root, specPath)
-	if !ok {
-		return "", ""
+// gitBlobSHA returns the hash of a file's present content.
+func gitBlobSHA(root, path string) string { return gitLine(root, "hash-object", path) }
+
+func gitLine(root string, args ...string) string {
+	out, err := cmdexec.Git(root, args...).Output()
+	if err != nil {
+		return ""
 	}
-	if out, err := cmdexec.Git(root, "rev-parse", "HEAD").Output(); err == nil {
-		commit = strings.TrimSpace(out)
-	}
-	if out, err := cmdexec.Git(root, "hash-object", full).Output(); err == nil {
-		blob = strings.TrimSpace(out)
-	}
-	return commit, blob
+	return strings.TrimSpace(out)
 }

@@ -46,6 +46,10 @@ describe('changing', () => {
     expect(changesOf(formOf(task), formOf(task))).toEqual({});
   });
 
+  it('begins with the model that the task has', () => {
+    expect(formOf(aTask({ model_override: 'opus' })).model).toBe('opus');
+  });
+
   it('sends the timeout in the minutes it is kept in', () => {
     expect(formOf(task).timeout).toBe(60);
     expect(changesOf(formOf(task), { ...formOf(task), timeout: 90 })).toEqual({ timeout: 90 });

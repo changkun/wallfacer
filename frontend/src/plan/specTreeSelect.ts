@@ -2,7 +2,7 @@
 // so the checkable/blocked predicates can be unit-tested without driving a
 // component (shiftKey events are awkward to simulate).
 
-import type { SpecNode } from '../chat/agentSession';
+import type { SpecNode } from '../stores/specs';
 
 /** A spec node is checkable for dispatch only when validated. */
 export function isNodeCheckable(node: SpecNode | undefined): boolean {

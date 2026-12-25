@@ -140,16 +140,7 @@ func (m *Manager) migrateOrInit() error {
 	}
 
 	now := time.Now().UTC()
-	m.manifest = threadManifest{
-		Version: threadManifestV1,
-		Threads: []SessionMeta{{
-			ID:      id,
-			Name:    "Chat 1",
-			Created: now,
-			Updated: now,
-		}},
-	}
-	if err := m.writeManifest(); err != nil {
+	if err := m.saveThreads([]SessionMeta{{ID: id, Name: "Chat 1", Created: now, Updated: now}}); err != nil {
 		return err
 	}
 	m.active = id
@@ -190,24 +181,23 @@ func (m *Manager) loadActive() error {
 	return nil
 }
 
-// ensureValidActive falls back to the first non-archived thread when
-// the stored active thread is missing or archived.
+// ensureValidActive falls back to the first visible thread when the stored one is
+// missing or archived.
 func (m *Manager) ensureValidActive() {
-	if m.active != "" {
-		for _, t := range m.manifest.Threads {
-			if t.ID == m.active && !t.Archived {
-				return
-			}
-		}
+	if i := m.indexOf(m.active); i < 0 || m.manifest.Threads[i].Archived {
+		m.activateFirstVisible()
 	}
-	for _, t := range m.manifest.Threads {
-		if !t.Archived {
-			m.active = t.ID
-			_ = m.writeActive()
-			return
-		}
-	}
+}
+
+// activateFirstVisible makes the first thread that is not archived the active
+// one, or none when all are.
+func (m *Manager) activateFirstVisible() {
 	m.active = ""
+	if i := slices.IndexFunc(m.manifest.Threads, func(t SessionMeta) bool { return !t.Archived }); i >= 0 {
+		m.active = m.manifest.Threads[i].ID
+	}
+	// Without the file the next start chooses in the same way.
+	_ = m.writeActive()
 }
 
 // List returns the threads in manifest order, optionally including
@@ -225,29 +215,30 @@ func (m *Manager) List(includeArchived bool) []SessionMeta {
 	return out
 }
 
-// Create adds a new thread with the given display name (default "Chat N")
-// and returns its metadata. The new thread is not automatically made
-// active — the caller chooses.
-func (m *Manager) Create(name string) (SessionMeta, error) {
+// Create adds a thread and returns its metadata. Without a name it is called
+// "Chat N". The session says what the thread is about; the zero value leaves that
+// to its first message. The new thread does not become the active one.
+func (m *Manager) Create(name string, session ResumeInfo) (SessionMeta, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if name == "" {
 		name = m.nextDefaultName()
 	}
 	now := time.Now().UTC()
-	meta := SessionMeta{
-		ID:      newThreadID(),
-		Name:    name,
-		Created: now,
-		Updated: now,
+	meta := SessionMeta{ID: newThreadID(), Name: name, Created: now, Updated: now}
+	conversation, err := NewConversationStore(m.threadDir(meta.ID))
+	if err == nil && session != (ResumeInfo{}) {
+		err = conversation.SaveSession(session)
 	}
-	if err := os.MkdirAll(m.threadDir(meta.ID), 0o755); err != nil {
+	if err == nil {
+		err = m.saveThreads(append(slices.Clone(m.manifest.Threads), meta))
+	}
+	if err != nil {
+		// A folder that no thread refers to is never read.
+		_ = os.RemoveAll(m.threadDir(meta.ID))
 		return SessionMeta{}, err
 	}
-	m.manifest.Threads = append(m.manifest.Threads, meta)
-	if err := m.writeManifest(); err != nil {
-		return SessionMeta{}, err
-	}
+	m.stores[meta.ID] = conversation
 	return meta, nil
 }
 
@@ -270,205 +261,123 @@ func IsDefaultThreadName(name string) bool {
 	return ok
 }
 
-// Rename updates a thread's display name.
+// Rename changes a thread's display name.
 func (m *Manager) Rename(id, name string) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		return errors.New("thread: name is required")
+		return ErrThreadNameMissing
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	for i := range m.manifest.Threads {
-		if m.manifest.Threads[i].ID == id {
-			m.manifest.Threads[i].Name = name
-			m.manifest.Threads[i].Updated = time.Now().UTC()
-			return m.writeManifest()
-		}
-	}
-	return ErrThreadNotFound
+	return m.change(id, func(t *SessionMeta) { t.Name = name })
 }
 
-// Archive marks a thread archived. Files on disk are retained.
+// Archive hides a thread and keeps its files.
 func (m *Manager) Archive(id string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	for i := range m.manifest.Threads {
-		if m.manifest.Threads[i].ID == id {
-			m.manifest.Threads[i].Archived = true
-			m.manifest.Threads[i].Updated = time.Now().UTC()
-			if err := m.writeManifest(); err != nil {
-				return err
-			}
-			if m.active == id {
-				// Pick the first non-archived thread as the new active.
-				m.active = ""
-				for _, t := range m.manifest.Threads {
-					if !t.Archived {
-						m.active = t.ID
-						break
-					}
-				}
-				_ = m.writeActive()
-			}
-			return nil
-		}
-	}
-	return ErrThreadNotFound
+	return m.archive(id, false)
 }
 
-// Unarchive returns a thread to the visible set. AutoArchivedByTaskLifecycle
-// is intentionally NOT cleared here: if the thread was cascade-archived and
-// the user manually unarchives it, we keep the flag set (Archived=false,
-// flag=true) so that a subsequent task re-archive will skip this thread and
-// respect the user's explicit intent. The flag is only cleared by
-// CascadeUnarchiveForTask (programmatic reversal of a cascade-archive).
+func (m *Manager) archive(id string, byTask bool) error {
+	err := m.change(id, func(t *SessionMeta) {
+		t.Archived = true
+		t.AutoArchivedByTaskLifecycle = t.AutoArchivedByTaskLifecycle || byTask
+	})
+	if err == nil && m.active == id {
+		m.activateFirstVisible()
+	}
+	return err
+}
+
+// Unarchive shows an archived thread again. It leaves AutoArchivedByTaskLifecycle
+// as it is: a thread that is visible and has the flag was brought back by the
+// user, and CascadeArchiveForTask does not hide it a second time.
 func (m *Manager) Unarchive(id string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	for i := range m.manifest.Threads {
-		if m.manifest.Threads[i].ID == id {
-			m.manifest.Threads[i].Archived = false
-			m.manifest.Threads[i].Updated = time.Now().UTC()
-			return m.writeManifest()
-		}
-	}
-	return ErrThreadNotFound
+	return m.change(id, func(t *SessionMeta) { t.Archived = false })
 }
 
-// Delete permanently removes a thread: its manifest entry and its on-disk
-// conversation directory. Only archived threads may be deleted, so a visible
-// or in-flight thread cannot be destroyed out from under a running turn. The
-// manifest entry is dropped first so a later failure to remove the directory
-// still hides the thread from the UI.
+// Delete removes an archived thread and its conversation for good. A visible one
+// is refused, because a turn may be running in it.
 func (m *Manager) Delete(id string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	idx := -1
-	for i := range m.manifest.Threads {
-		if m.manifest.Threads[i].ID == id {
-			idx = i
-			break
-		}
-	}
-	if idx == -1 {
+	i := m.indexOf(id)
+	if i < 0 {
 		return ErrThreadNotFound
 	}
-	if !m.manifest.Threads[idx].Archived {
+	if !m.manifest.Threads[i].Archived {
 		return ErrThreadNotArchived
 	}
-	m.manifest.Threads = slices.Delete(m.manifest.Threads, idx, idx+1)
-	if err := m.writeManifest(); err != nil {
+	if err := m.saveThreads(slices.Delete(slices.Clone(m.manifest.Threads), i, i+1)); err != nil {
 		return err
 	}
 	delete(m.stores, id)
+	// A folder that no thread refers to is never read.
 	_ = os.RemoveAll(m.threadDir(id))
 	return nil
 }
 
-// CascadeArchiveForTask archives every non-archived task-mode thread whose
-// pinned task matches taskID, setting AutoArchivedByTaskLifecycle=true on
-// each. Returns the list of thread IDs that were archived.
+// CascadeArchiveForTask archives the visible threads about a task that can no
+// longer change, and returns their ids. It leaves out the threads that the user
+// brought back after an earlier call.
 func (m *Manager) CascadeArchiveForTask(taskID string) ([]string, error) {
-	// Collect candidate thread IDs outside the manifest lock so that loading
-	// session.json (disk I/O) does not hold the manifest lock for long.
 	m.mu.Lock()
-	var candidates []string
-	for _, t := range m.manifest.Threads {
-		// Skip already-archived threads and threads the user has manually
-		// unarchived (flag=true, Archived=false); that combination means the
-		// user has expressed intent to keep the thread visible.
-		if !t.Archived && !t.AutoArchivedByTaskLifecycle {
-			candidates = append(candidates, t.ID)
-		}
-	}
-	m.mu.Unlock()
-
+	defer m.mu.Unlock()
 	var archived []string
-	for _, id := range candidates {
-		cs, err := m.Store(id)
-		if err != nil {
+	for _, t := range slices.Clone(m.manifest.Threads) {
+		if t.Archived || t.AutoArchivedByTaskLifecycle || !m.isAbout(t.ID, taskID) {
 			continue
 		}
-		sess, err := cs.LoadSession()
-		if err != nil || sess.FocusedTask != taskID {
-			continue
+		if err := m.archive(t.ID, true); err != nil {
+			return archived, err
 		}
-		// Mark archived with the cascade flag.
-		m.mu.Lock()
-		for i := range m.manifest.Threads {
-			if m.manifest.Threads[i].ID == id && !m.manifest.Threads[i].Archived {
-				m.manifest.Threads[i].Archived = true
-				m.manifest.Threads[i].AutoArchivedByTaskLifecycle = true
-				m.manifest.Threads[i].Updated = time.Now().UTC()
-				if m.active == id {
-					m.active = ""
-					for _, t := range m.manifest.Threads {
-						if !t.Archived {
-							m.active = t.ID
-							break
-						}
-					}
-					_ = m.writeActive()
-				}
-				if err := m.writeManifest(); err == nil {
-					archived = append(archived, id)
-				}
-				break
-			}
-		}
-		m.mu.Unlock()
+		archived = append(archived, t.ID)
 	}
 	return archived, nil
 }
 
-// CascadeUnarchiveForTask reverses a previous CascadeArchiveForTask call:
-// it unarchives every task-mode thread pinned to taskID whose
-// AutoArchivedByTaskLifecycle flag is still true (i.e. the user has not
-// manually unarchived it since).
+// CascadeUnarchiveForTask shows the threads again that CascadeArchiveForTask
+// archived for the task.
 func (m *Manager) CascadeUnarchiveForTask(taskID string) error {
 	m.mu.Lock()
-	var candidates []string
-	for _, t := range m.manifest.Threads {
-		if t.Archived && t.AutoArchivedByTaskLifecycle {
-			candidates = append(candidates, t.ID)
-		}
-	}
-	m.mu.Unlock()
-
-	for _, id := range candidates {
-		cs, err := m.Store(id)
-		if err != nil {
+	defer m.mu.Unlock()
+	for _, t := range slices.Clone(m.manifest.Threads) {
+		if !t.Archived || !t.AutoArchivedByTaskLifecycle || !m.isAbout(t.ID, taskID) {
 			continue
 		}
-		sess, err := cs.LoadSession()
-		if err != nil || sess.FocusedTask != taskID {
-			continue
+		if err := m.change(t.ID, func(t *SessionMeta) {
+			t.Archived = false
+			t.AutoArchivedByTaskLifecycle = false
+		}); err != nil {
+			return err
 		}
-		m.mu.Lock()
-		for i := range m.manifest.Threads {
-			if m.manifest.Threads[i].ID == id && m.manifest.Threads[i].AutoArchivedByTaskLifecycle {
-				m.manifest.Threads[i].Archived = false
-				m.manifest.Threads[i].AutoArchivedByTaskLifecycle = false
-				m.manifest.Threads[i].Updated = time.Now().UTC()
-				_ = m.writeManifest()
-				break
-			}
-		}
-		m.mu.Unlock()
 	}
 	return nil
+}
+
+// isAbout reports whether the thread was started for the task. A thread that
+// cannot be read is about none.
+func (m *Manager) isAbout(id, taskID string) bool {
+	conversation, err := m.storeLocked(id)
+	if err != nil {
+		return false
+	}
+	session, err := conversation.LoadSession()
+	return err == nil && session.FocusedTask == taskID
 }
 
 // Meta returns the metadata for a thread.
 func (m *Manager) Meta(id string) (SessionMeta, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	for _, t := range m.manifest.Threads {
-		if t.ID == id {
-			return t, nil
-		}
+	i := m.indexOf(id)
+	if i < 0 {
+		return SessionMeta{}, ErrThreadNotFound
 	}
-	return SessionMeta{}, ErrThreadNotFound
+	return m.manifest.Threads[i], nil
 }
 
 // Store returns the on-disk conversation store for a thread, creating
@@ -483,14 +392,7 @@ func (m *Manager) storeLocked(id string) (*ConversationStore, error) {
 	if s, ok := m.stores[id]; ok {
 		return s, nil
 	}
-	found := false
-	for _, t := range m.manifest.Threads {
-		if t.ID == id {
-			found = true
-			break
-		}
-	}
-	if !found {
+	if m.indexOf(id) < 0 {
 		return nil, ErrThreadNotFound
 	}
 	s, err := NewConversationStore(m.threadDir(id))
@@ -509,56 +411,69 @@ func (m *Manager) ActiveID() string {
 	return m.active
 }
 
-// SetActiveID records a new active thread. Rejects archived or unknown IDs.
+// SetActiveID records a new active thread.
 func (m *Manager) SetActiveID(id string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	for _, t := range m.manifest.Threads {
-		if t.ID == id {
-			if t.Archived {
-				return fmt.Errorf("thread: cannot activate archived thread")
-			}
-			m.active = id
-			return m.writeActive()
-		}
+	i := m.indexOf(id)
+	switch {
+	case i < 0:
+		return ErrThreadNotFound
+	case m.manifest.Threads[i].Archived:
+		return ErrThreadArchived
 	}
-	return ErrThreadNotFound
+	m.active = id
+	return m.writeActive()
 }
 
-// Touch marks a thread's Updated timestamp so the UI can sort by recent
-// activity. Call sites: after appending a message, after rename, etc.
+// Touch records that something happened in a thread, for a list by recent
+// activity.
 func (m *Manager) Touch(id string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	for i := range m.manifest.Threads {
-		if m.manifest.Threads[i].ID == id {
-			m.manifest.Threads[i].Updated = time.Now().UTC()
-			_ = m.writeManifest()
-			return
-		}
-	}
+	// Only the order of a list depends on it.
+	_ = m.change(id, func(*SessionMeta) {})
 }
 
-// ErrThreadNotFound is returned for any operation on an unknown thread ID.
-var ErrThreadNotFound = errors.New("thread: not found")
+// Why an operation on a thread was refused.
+var (
+	ErrThreadNotFound    = errors.New("thread: not found")
+	ErrThreadNotArchived = errors.New("thread: not archived")
+	ErrThreadArchived    = errors.New("thread: archived")
+	ErrThreadNameMissing = errors.New("thread: name is required")
+)
 
-// ErrThreadNotArchived is returned by Delete when the target thread is still
-// visible; only archived threads may be permanently deleted.
-var ErrThreadNotArchived = errors.New("thread: not archived")
+// indexOf returns the place of a thread in the manifest, or -1.
+func (m *Manager) indexOf(id string) int {
+	return slices.IndexFunc(m.manifest.Threads, func(t SessionMeta) bool { return t.ID == id })
+}
 
-// --- internal helpers ----------------------------------------------------
+// change applies apply to one thread and stores it as updated now. The thread
+// stays as it was when it cannot be stored.
+func (m *Manager) change(id string, apply func(*SessionMeta)) error {
+	i := m.indexOf(id)
+	if i < 0 {
+		return ErrThreadNotFound
+	}
+	threads := slices.Clone(m.manifest.Threads)
+	apply(&threads[i])
+	threads[i].Updated = time.Now().UTC()
+	return m.saveThreads(threads)
+}
 
 func (m *Manager) threadDir(id string) string {
 	return filepath.Join(m.root, threadsSubdir, id)
 }
 
-func (m *Manager) writeManifest() error {
-	// Sort for deterministic serialization: by Created timestamp.
-	slices.SortStableFunc(m.manifest.Threads, func(a, b SessionMeta) int {
-		return a.Created.Compare(b.Created)
-	})
-	m.manifest.Version = threadManifestV1
-	return atomicfile.WriteJSON(filepath.Join(m.root, threadsManifestFile), m.manifest, 0o644)
+// saveThreads replaces the threads, oldest first, once they are on disk.
+func (m *Manager) saveThreads(threads []SessionMeta) error {
+	slices.SortStableFunc(threads, func(a, b SessionMeta) int { return a.Created.Compare(b.Created) })
+	next := threadManifest{Version: threadManifestV1, Threads: threads}
+	if err := atomicfile.WriteJSON(filepath.Join(m.root, threadsManifestFile), next, 0o644); err != nil {
+		return err
+	}
+	m.manifest = next
+	return nil
 }
 
 func (m *Manager) writeActive() error {

@@ -105,7 +105,7 @@ describe('a workspace without a task', () => {
 });
 
 describe('the open task', () => {
-  const open = () => document.querySelector('.sheet')?.textContent ?? '';
+  const open = () => document.querySelector('[role="dialog"]')?.textContent ?? '';
 
   it('is the one in the address, and follows the server', async () => {
     serve({});

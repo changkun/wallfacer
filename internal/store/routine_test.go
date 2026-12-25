@@ -64,7 +64,7 @@ func TestCreateTaskWithOptions_NonRoutineIgnoresRoutineFields(t *testing.T) {
 		Timeout:                10,
 		RoutineIntervalSeconds: 999,
 		RoutineEnabled:         true,
-		RoutineSpawnKind:       TaskKindPlanning,
+		RoutineSpawnKind:       TaskKindRoutine,
 	})
 	if err != nil {
 		t.Fatalf("create: %v", err)

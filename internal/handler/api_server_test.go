@@ -34,7 +34,7 @@ import (
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -136,11 +136,11 @@ type agentRun struct{ prompt, session string }
 
 // stubRunner records what it is asked to do and never starts an agent.
 type stubRunner struct {
-	*runner.MockRunner
+	*runnertest.MockRunner
 
 	commitErr   error
 	ensureErr   error
-	containers  []executor.ContainerInfo
+	containers  []executor.Process
 	circuitOpen bool
 
 	// onStop and onCleanup, when set, see the state in which the agents of a
@@ -154,7 +154,7 @@ type stubRunner struct {
 
 func newStubRunner() *stubRunner {
 	return &stubRunner{
-		MockRunner: &runner.MockRunner{},
+		MockRunner: &runnertest.MockRunner{},
 		runs:       map[uuid.UUID]agentRun{},
 		synced:     map[uuid.UUID]string{},
 	}
@@ -192,11 +192,11 @@ func (r *stubRunner) syncedWith(id uuid.UUID) (string, bool) {
 	return session, ok
 }
 
-func (r *stubRunner) KillContainer(id uuid.UUID) {
+func (r *stubRunner) StopAgents(id uuid.UUID) {
 	if r.onStop != nil {
 		r.onStop(id)
 	}
-	r.MockRunner.KillContainer(id)
+	r.MockRunner.StopAgents(id)
 }
 
 func (r *stubRunner) CleanupWorktrees(id uuid.UUID, worktrees map[string]string, branch string) {
@@ -218,9 +218,9 @@ func (r *stubRunner) EnsureTaskWorktrees(id uuid.UUID, existing map[string]strin
 	return r.MockRunner.EnsureTaskWorktrees(id, existing, branch)
 }
 
-func (r *stubRunner) ListContainers() ([]executor.ContainerInfo, error) { return r.containers, nil }
+func (r *stubRunner) ListProcesses() ([]executor.Process, error) { return r.containers, nil }
 
-func (r *stubRunner) ContainerCircuitAllow() bool { return !r.circuitOpen }
+func (r *stubRunner) LaunchBreakerAllow() bool { return !r.circuitOpen }
 
 // started counts the agents and commits that were started.
 func (r *stubRunner) started() int { return len(r.RunCalls()) + len(r.CommitCallsSnapshot()) }

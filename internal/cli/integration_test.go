@@ -24,7 +24,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -32,7 +32,7 @@ import (
 // newTestServer creates an in-process HTTP server backed by a real store and a
 // MockRunner so that integration tests exercise the full mux→handler→store
 // path without launching containers.
-func newTestServer(t *testing.T) (*httptest.Server, *runner.MockRunner, *store.Store) {
+func newTestServer(t *testing.T) (*httptest.Server, *runnertest.MockRunner, *store.Store) {
 	t.Helper()
 
 	workdir := t.TempDir()
@@ -54,9 +54,8 @@ func newTestServer(t *testing.T) (*httptest.Server, *runner.MockRunner, *store.S
 	t.Cleanup(s.WaitCompaction)
 	t.Cleanup(func() { s.Close() })
 
-	mock := &runner.MockRunner{
+	mock := &runnertest.MockRunner{
 		EnvFilePath: envPath,
-		Cmd:         "true",
 		WtDir:       filepath.Join(workdir, "wt"),
 	}
 

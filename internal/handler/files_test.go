@@ -266,7 +266,7 @@ func newTestHandlerWithTwoWorkspaces(t *testing.T) (*Handler, string, string) {
 		EnvFile:    envPath,
 		Workspaces: []string{ws1, ws2},
 	})
-	t.Cleanup(r.WaitBackground)
+	t.Cleanup(r.Shutdown)
 	h := newHandler(t, s, r, configDir, []string{ws1, ws2}, nil)
 	return h, ws1, ws2
 }

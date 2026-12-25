@@ -14,8 +14,8 @@ import (
 	"latere.ai/x/wallfacer/internal/executor"
 )
 
-// ContainerResponse holds the pre-configured response for a single Launch invocation.
-type ContainerResponse struct {
+// LaunchResponse holds the pre-configured response for a single Launch invocation.
+type LaunchResponse struct {
 	Stdout []byte
 	Stderr []byte
 	Err    error
@@ -23,29 +23,29 @@ type ContainerResponse struct {
 	Panic bool
 }
 
-// ContainerCall records a single Launch invocation for later assertion.
+// LaunchCall records a single Launch invocation for later assertion.
 // Args is the agent argv (spec.Cmd); WorkDir is the resolved host cwd.
-type ContainerCall struct {
+type LaunchCall struct {
 	Name    string
 	Args    []string
 	WorkDir string
 }
 
 // MockSandboxBackend implements SandboxBackend for tests. It pops pre-configured
-// ContainerResponse entries from a queue and records all Launch calls so tests
-// can assert on the exact container spec and args passed.
+// LaunchResponse entries from a queue and records all Launch calls so tests
+// can assert on the exact agent spec and args passed.
 type MockSandboxBackend struct {
 	mu        sync.Mutex
-	responses []ContainerResponse
-	calls     []ContainerCall
+	responses []LaunchResponse
+	calls     []LaunchCall
 }
 
 // Launch pops the next response and returns a mockSandboxHandle that yields it.
-func (m *MockSandboxBackend) Launch(_ context.Context, spec executor.ContainerSpec) (executor.Handle, error) {
+func (m *MockSandboxBackend) Launch(_ context.Context, spec executor.Spec) (executor.Handle, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	m.calls = append(m.calls, ContainerCall{Name: spec.Name, Args: spec.Cmd, WorkDir: spec.WorkDir})
+	m.calls = append(m.calls, LaunchCall{Name: spec.Name, Args: spec.Cmd, WorkDir: spec.WorkDir})
 
 	if len(m.responses) == 0 {
 		return nil, fmt.Errorf("mock: no more responses queued")
@@ -72,13 +72,13 @@ func (m *MockSandboxBackend) Launch(_ context.Context, spec executor.ContainerSp
 	return h, nil
 }
 
-// List returns an empty container list.
-func (m *MockSandboxBackend) List(_ context.Context) ([]executor.ContainerInfo, error) {
+// List returns an empty agent list.
+func (m *MockSandboxBackend) List(_ context.Context) ([]executor.Process, error) {
 	return nil, nil
 }
 
 // RunArgsCalls returns a copy of all recorded Launch invocations.
-func (m *MockSandboxBackend) RunArgsCalls() []ContainerCall {
+func (m *MockSandboxBackend) RunArgsCalls() []LaunchCall {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return slices.Clone(m.calls)

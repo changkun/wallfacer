@@ -42,8 +42,8 @@ func TestUndoRoute_FailureLeavesTheWorkspace(t *testing.T) {
 		{"the spec was edited later", func(t *testing.T, ws string) {
 			writeTestSpec(t, ws, path, "third version\n")
 			runGit(t, ws, "commit", "-am", "edit by hand")
-		}, http.StatusConflict, "revert conflict; working tree left unchanged"},
-		{"a hook refuses the commit", rejectCommits, http.StatusInternalServerError, "git commit (revert)"},
+		}, http.StatusConflict, "chat_undo_conflict"},
+		{"a hook refuses the commit", rejectCommits, http.StatusInternalServerError, "chat_not_undone"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -122,14 +122,14 @@ func TestUndoRoute_KeepsFinishedTasks(t *testing.T) {
 // TestUndoRoute_TaskThatStarted refuses to rewind the prompt of a task that has
 // started since the round.
 func TestUndoRoute_TaskThatStarted(t *testing.T) {
-	f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{stdout: agentReply("s1", "Better prompt.")})
+	f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{stdout: agentReply("s1", markedPrompt("Better prompt."))})
 	id := seedTask(t, f.store, store.TaskStatusBacklog)
 	f.sendAccepted(t, map[string]any{"message": "refine it", "focused_task": id})
 	taskID := uuid.MustParse(id)
 	if err := f.store.ForceUpdateTaskStatus(t.Context(), taskID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	wantResponse(t, f.undo(t), http.StatusUnprocessableEntity, "failed to restore task prompt")
+	wantResponse(t, f.undo(t), http.StatusConflict, "chat_task_started")
 	task, err := f.store.GetTask(t.Context(), taskID)
 	if err != nil {
 		t.Fatal(err)
@@ -169,6 +169,15 @@ func TestAgentTurn_PlanningCommitMessage(t *testing.T) {
 		if got := msgs[len(msgs)-1].PlanRound; got != i+1 {
 			t.Errorf("%s: round = %d, want %d", tc.name, got, i+1)
 		}
+		if pushed := f.runner.AutoPushWorkspaceCalls(); len(pushed) != i+1 || pushed[i] != ws {
+			t.Errorf("%s: pushed %q, want the folder once more", tc.name, pushed)
+		}
+	}
+
+	f.agent.turns = []scriptedTurn{{stdout: agentReply("s1", "Nothing to change.")}}
+	f.sendAccepted(t, map[string]any{"message": "go on"})
+	if pushed := f.runner.AutoPushWorkspaceCalls(); len(pushed) != 3 {
+		t.Errorf("a turn without a commit pushed %q", pushed)
 	}
 }
 
@@ -194,8 +203,8 @@ func TestAgentTurn_InvalidDirectives(t *testing.T) {
 		}
 	}
 	want := []string{
-		`Couldn't create specs/local/a.md: invalid status "urgent"`,
-		`Couldn't create specs/local/b.md: invalid effort "huge"`,
+		`Couldn't create specs/local/a.md: invalid status "urgent" (want one of: vague, drafted, validated, testing, complete, stale, archived)`,
+		`Couldn't create specs/local/b.md: invalid effort "huge" (want one of: small, medium, large, xlarge)`,
 		"Couldn't create specs/blocked/c.md: the file could not be written",
 	}
 	if len(reported) != len(want) {

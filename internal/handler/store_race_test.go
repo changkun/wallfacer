@@ -43,7 +43,6 @@ func TestHandler_StoreFieldRaceWithApplySnapshot(t *testing.T) {
 
 	s1, s2 := newStore(), newStore()
 	r := runner.NewRunner(s1, runner.RunnerConfig{})
-	t.Cleanup(r.WaitBackground)
 	t.Cleanup(r.Shutdown)
 
 	h := &Handler{

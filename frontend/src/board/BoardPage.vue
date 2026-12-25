@@ -9,9 +9,8 @@ import ExplorerPanel from '../files/ExplorerPanel.vue';
 import FileEditor from '../files/FileEditor.vue';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
-import EditTaskDialog from '../task/EditTaskDialog.vue';
 import NewTaskDialog from '../task/NewTaskDialog.vue';
-import TaskDetail from '../task/TaskDetail.vue';
+import TaskDialog from '../task/open/TaskDialog.vue';
 import { reason } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
 import LoadState from '../ui/LoadState.vue';
@@ -62,6 +61,7 @@ function close() {
   const { task: _task, tab: _tab, ...rest } = route.query;
   void router.replace({ path: route.path, query: rest });
 }
+const showTab = (tab: string) => router.replace({ path: route.path, query: { ...route.query, tab } });
 watch(openId, async (id) => {
   if (!id) return;
   let problem = 'There is no such task in this workspace. It may have been deleted, or it belongs to another one.';
@@ -77,8 +77,6 @@ watch(openId, async (id) => {
 }, { immediate: true });
 // Deleted, or left behind in another workspace, while it was open.
 watch(openTask, (task, before) => { if (!task && before && before.id === openId.value) close(); });
-
-const edited = computed(() => (ui.editTaskId ? tasks.find(ui.editTaskId) : null));
 </script>
 
 <template>
@@ -96,9 +94,8 @@ const edited = computed(() => (ui.editTaskId ? tasks.find(ui.editTaskId) : null)
     <FileEditor v-for="tab in files.tabs" v-show="files.activeId === tab.path" :key="tab.path" :path="tab.path" />
   </div>
 
-  <TaskDetail v-if="openTask" :key="openTask.id" :task="openTask" :initial-tab="text(route.query.tab)" @close="close" />
+  <TaskDialog v-if="openTask" :key="openTask.id" :task="openTask" :tab="text(route.query.tab)" @update:tab="showTab" @close="close" />
   <NewTaskDialog :open="ui.newTask" @close="ui.newTask = false" />
-  <EditTaskDialog v-if="edited" :key="edited.id" :task="edited" @close="ui.editTaskId = null" />
   <TrashDialog :open="ui.showTrash" @close="ui.showTrash = false" />
 </template>
 

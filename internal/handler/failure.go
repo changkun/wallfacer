@@ -100,19 +100,31 @@ func decodeOptionalBody[T any](w http.ResponseWriter, r *http.Request) (*T, bool
 	return decode[T](w, r, true)
 }
 
-func decode[T any](w http.ResponseWriter, r *http.Request, optional bool) (*T, bool) {
+// readBody reads a body that is stored as it is. It answers the request when it
+// returns false.
+func readBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 	body, err := io.ReadAll(r.Body)
 	if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
 		fail(w, r, failBodyTooLarge, err)
 		return nil, false
 	}
+	if err != nil {
+		fail(w, r, failInvalidBody, err)
+		return nil, false
+	}
+	return body, true
+}
+
+func decode[T any](w http.ResponseWriter, r *http.Request, optional bool) (*T, bool) {
+	body, ok := readBody(w, r)
+	if !ok {
+		return nil, false
+	}
 	v := new(T)
-	if err == nil && len(body) == 0 && optional {
+	if len(body) == 0 && optional {
 		return v, true
 	}
-	if err == nil {
-		err = json.Unmarshal(body, v, jsonopt.Read, json.RejectUnknownMembers(true))
-	}
+	err := json.Unmarshal(body, v, jsonopt.Read, json.RejectUnknownMembers(true))
 	if err != nil {
 		fail(w, r, failInvalidBody, err)
 		return nil, false

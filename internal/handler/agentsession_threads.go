@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
@@ -94,256 +93,201 @@ func (h *Handler) lookupThreadStore(id string) *agentsession.ConversationStore {
 	return s
 }
 
-// threadSummary is the JSON shape returned by thread CRUD handlers.
-type threadSummary struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Created  string `json:"created"`
-	Updated  string `json:"updated"`
-	Archived bool   `json:"archived"`
-	Active   bool   `json:"active,omitzero"`
-	Mode     string `json:"mode"`              // "spec" or "task"
-	TaskID   string `json:"task_id,omitempty"` // set when Mode == "task"
+var (
+	failChatNotArchived = newFailure(http.StatusConflict, "chat_not_archived",
+		"Archive this chat before you delete it.")
+	failChatArchived = newFailure(http.StatusConflict, "chat_archived",
+		"This chat is archived. Take it out of the archive first.")
+	failChatNameMissing = newFailure(http.StatusBadRequest, "chat_name_missing",
+		"A chat needs a name. Write one and try again.")
+	failChatChangeMissing = newFailure(http.StatusBadRequest, "chat_change_missing",
+		"The request names no change to the chat. Give it a name or one of the states archived, visible and active.")
+)
+
+// chatRefusal tells the person why something was not done to a chat.
+func chatRefusal(err error) *refusal {
+	for _, known := range []struct {
+		err     error
+		failure failure
+	}{
+		{agentsession.ErrThreadNotFound, failChatNotFound},
+		{agentsession.ErrThreadNotArchived, failChatNotArchived},
+		{agentsession.ErrThreadArchived, failChatArchived},
+		{agentsession.ErrThreadNameMissing, failChatNameMissing},
+	} {
+		if errors.Is(err, known.err) {
+			return &refusal{failure: known.failure}
+		}
+	}
+	return &refusal{failure: failChatNotSaved, cause: err}
 }
 
-func toThreadSummary(m agentsession.SessionMeta, activeID, mode, taskID string) threadSummary {
+// chatMode is what a chat is about.
+//
+//ts:export ChatMode
+type chatMode string
+
+const (
+	modeSpec chatMode = "spec"
+	modeTask chatMode = "task"
+)
+
+//ts:export ChatSession
+type threadSummary struct {
+	ID       string    `json:"id"`
+	Name     string    `json:"name"`
+	Created  time.Time `json:"created"`
+	Updated  time.Time `json:"updated"`
+	Archived bool      `json:"archived"`
+	Active   bool      `json:"active,omitzero"` // the one opened last
+	Mode     chatMode  `json:"mode"`
+	TaskID   string    `json:"task_id,omitempty"` // with mode "task"
+}
+
+//ts:export ChatSessionList
+type threadList struct {
+	Threads      []threadSummary `json:"threads"`
+	ActiveID     string          `json:"active_id"`
+	BusyThreadID string          `json:"busy_thread_id"` // the one the agent answers in
+}
+
+func summarizeThread(chats *agentsession.Manager, m agentsession.SessionMeta) threadSummary {
+	mode, taskID := threadMode(chats, m.ID)
 	return threadSummary{
 		ID:       m.ID,
 		Name:     m.Name,
-		Created:  m.Created.UTC().Format(time.RFC3339Nano),
-		Updated:  m.Updated.UTC().Format(time.RFC3339Nano),
+		Created:  m.Created.UTC(),
+		Updated:  m.Updated.UTC(),
 		Archived: m.Archived,
-		Active:   m.ID == activeID,
+		Active:   m.ID == chats.ActiveID(),
 		Mode:     mode,
 		TaskID:   taskID,
 	}
 }
 
-// threadMode derives the mode and task ID from a thread's session.
-// Returns ("spec", "") when the session is absent or task-mode is not pinned.
-func threadMode(tm *agentsession.Manager, id string) (mode, taskID string) {
-	cs, err := tm.Store(id)
+// threadMode returns what a chat is about, with the task when it is one. A chat
+// that cannot be read counts as one about specs.
+func threadMode(chats *agentsession.Manager, id string) (mode chatMode, taskID string) {
+	if chats == nil {
+		return modeSpec, ""
+	}
+	chat, err := chats.Store(id)
 	if err != nil {
-		return "spec", ""
+		return modeSpec, ""
 	}
-	sess, err := cs.LoadSession()
-	if err != nil {
-		return "spec", ""
+	session, err := chat.LoadSession()
+	if err != nil || session.FocusedTask == "" {
+		return modeSpec, ""
 	}
-	if sess.FocusedTask != "" {
-		return "task", sess.FocusedTask
-	}
-	return "spec", ""
+	return modeTask, session.FocusedTask
 }
 
-// writeThreadErr maps a ThreadManager error to an HTTP status code.
-func writeThreadErr(w http.ResponseWriter, err error) {
-	switch {
-	case errors.Is(err, agentsession.ErrThreadNotFound):
-		http.Error(w, err.Error(), http.StatusNotFound)
-	case errors.Is(err, agentsession.ErrThreadNotArchived):
-		http.Error(w, err.Error(), http.StatusConflict)
-	default:
-		http.Error(w, err.Error(), http.StatusBadRequest)
-	}
-}
-
-// ListAgentSessions returns the set of agent sessions for the
-// current workspace group. Pass ?includeArchived=true to include
-// archived threads in the result.
+// ListAgentSessions lists the chats of the open workspace, with
+// ?includeArchived=true also the archived ones.
 func (h *Handler) ListAgentSessions(w http.ResponseWriter, r *http.Request) {
-	tm := h.threadsManager()
-	// Hidden workspace (org-scoped, not visible to this principal): present no
-	// threads, matching /api/config's "no workspace" state.
-	if tm == nil || h.workspaceHiddenFromRequest(r) {
-		httpjson.Write(w, http.StatusOK, map[string]any{"threads": []threadSummary{}, "active_id": ""})
+	list := threadList{Threads: []threadSummary{}}
+	chats := h.threadsManager()
+	// A hidden workspace looks like one without chats, as in /api/config.
+	if chats == nil || h.workspaceHiddenFromRequest(r) {
+		httpjson.Write(w, http.StatusOK, list)
 		return
 	}
-	includeArchived := r.URL.Query().Get("includeArchived") == "true"
-	metas := tm.List(includeArchived)
-	activeID := tm.ActiveID()
-	out := make([]threadSummary, 0, len(metas))
-	for _, m := range metas {
-		mode, taskID := threadMode(tm, m.ID)
-		out = append(out, toThreadSummary(m, activeID, mode, taskID))
+	for _, m := range chats.List(r.URL.Query().Get("includeArchived") == "true") {
+		list.Threads = append(list.Threads, summarizeThread(chats, m))
 	}
-	busyID := ""
-	if h.agentSession != nil {
-		busyID = h.agentSession.BusyThreadID()
-	}
-	httpjson.Write(w, http.StatusOK, map[string]any{
-		"threads":        out,
-		"active_id":      activeID,
-		"busy_thread_id": busyID,
-	})
+	list.ActiveID = chats.ActiveID()
+	list.BusyThreadID = h.agentSession.BusyThreadID()
+	httpjson.Write(w, http.StatusOK, list)
 }
 
-// CreateAgentSession creates a new agent session. Body is
-// optional; when `name` is empty, a default "Chat N" name is used.
-// When `focused_task` is set, the thread is pinned to task-mode immediately.
+type createThreadRequest struct {
+	Name        string `json:"name"`         // else "Chat N"
+	FocusedTask string `json:"focused_task"` // makes it a chat about this task
+}
+
+// CreateAgentSession creates a chat. The body is optional.
 func (h *Handler) CreateAgentSession(w http.ResponseWriter, r *http.Request) {
-	if !h.requireVisibleWorkspace(w, r) {
-		return
-	}
-	tm := h.threadsManager()
-	if tm == nil {
-		http.Error(w, "agent session not configured", http.StatusServiceUnavailable)
-		return
-	}
-	req, ok := httpjson.DecodeOptionalBody[struct {
-		Name        string `json:"name"`
-		FocusedTask string `json:"focused_task"`
-	}](w, r)
+	chats, ok := h.requireChats(w, r)
 	if !ok {
 		return
 	}
-
-	// Validate focused_task UUID and existence if provided.
-	var taskIDStr string
-	if ft := strings.TrimSpace(req.FocusedTask); ft != "" {
-		taskUUID, parseErr := uuid.Parse(ft)
-		if parseErr != nil {
-			http.Error(w, "focused_task: invalid UUID", http.StatusBadRequest)
-			return
-		}
-		if s, ok := h.currentStore(); ok {
-			if _, lookupErr := s.GetTask(r.Context(), taskUUID); lookupErr != nil {
-				http.Error(w, "focused_task: task not found", http.StatusNotFound)
-				return
-			}
-		}
-		taskIDStr = taskUUID.String()
+	req, ok := decodeOptionalBody[createThreadRequest](w, r)
+	if !ok {
+		return
 	}
-
-	meta, err := tm.Create(strings.TrimSpace(req.Name))
+	task, refused := h.findChatTask(r.Context(), req.FocusedTask)
+	if refused != nil {
+		refused.answer(w, r)
+		return
+	}
+	meta, err := chats.Create(strings.TrimSpace(req.Name), agentsession.ResumeInfo{FocusedTask: task})
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		fail(w, r, failChatNotSaved, err)
 		return
 	}
-
-	// Pin task-mode immediately by writing session.json before any exec.
-	mode, taskID := "spec", ""
-	if taskIDStr != "" {
-		cs, csErr := tm.Store(meta.ID)
-		if csErr == nil {
-			_ = cs.SaveSession(agentsession.ResumeInfo{FocusedTask: taskIDStr})
-		}
-		mode, taskID = "task", taskIDStr
-	}
-
-	httpjson.Write(w, http.StatusCreated, toThreadSummary(meta, tm.ActiveID(), mode, taskID))
+	httpjson.Write(w, http.StatusCreated, summarizeThread(chats, meta))
 }
 
-// PatchAgentSession mutates a single agent session. The body
-// carries exactly one mutation:
-//
-//	{"name": "New name"}     — rename the thread
-//	{"state": "archived"}    — hide from the tab bar (409 if busy)
-//	{"state": "visible"}     — restore from archive
-//	{"state": "active"}      — set the UI's active thread
-//
-// All variants return the refreshed threadSummary.
+type patchThreadRequest struct {
+	Name  *string `json:"name"`
+	State string  `json:"state"`
+}
+
+// PatchAgentSession changes one thing about a chat and returns it: its name, or
+// its state, which is "archived", "visible" or "active". A chat that the agent
+// answers in cannot be archived.
 func (h *Handler) PatchAgentSession(w http.ResponseWriter, r *http.Request) {
-	if !h.requireVisibleWorkspace(w, r) {
-		return
-	}
-	tm := h.threadsManager()
-	if tm == nil {
-		http.Error(w, "agent session not configured", http.StatusServiceUnavailable)
-		return
-	}
-	req, ok := httpjson.DecodeBody[struct {
-		Name  *string `json:"name"`
-		State string  `json:"state"`
-	}](w, r)
+	chats, ok := h.requireChats(w, r)
 	if !ok {
 		return
 	}
-
-	if req.Name != nil {
-		id := r.PathValue("id")
-		if err := tm.Rename(id, *req.Name); err != nil {
-			writeThreadErr(w, err)
-			return
-		}
-		h.writeThreadSummary(w, tm, id)
-		return
-	}
-
-	switch req.State {
-	case "archived":
-		h.mutateAgentSession(w, r,
-			"thread is busy; interrupt or wait before archiving",
-			(*agentsession.Manager).Archive,
-		)
-	case "visible":
-		h.mutateAgentSession(w, r, "", (*agentsession.Manager).Unarchive)
-	case "active":
-		h.mutateAgentSession(w, r, "", (*agentsession.Manager).SetActiveID)
-	default:
-		http.Error(w, "body must set name or state (archived|visible|active)", http.StatusBadRequest)
-	}
-}
-
-// DeleteAgentSession permanently removes an archived thread and its stored
-// conversation. A visible thread must be archived first (409), and a thread
-// with an in-flight turn cannot be deleted (409).
-func (h *Handler) DeleteAgentSession(w http.ResponseWriter, r *http.Request) {
-	if !h.requireVisibleWorkspace(w, r) {
-		return
-	}
-	tm := h.threadsManager()
-	if tm == nil {
-		http.Error(w, "agent session not configured", http.StatusServiceUnavailable)
+	req, ok := decodeBody[patchThreadRequest](w, r)
+	if !ok {
 		return
 	}
 	id := r.PathValue("id")
-	if h.agentSession != nil && h.agentSession.BusyThreadID() == id {
-		httpjson.Write(w, http.StatusConflict, map[string]any{"error": "thread is busy; interrupt or wait before deleting"})
+	var err error
+	switch {
+	case req.Name != nil:
+		err = chats.Rename(id, *req.Name)
+	case req.State == "archived" && h.agentSession.BusyThreadID() == id:
+		fail(w, r, failChatBusy, nil)
+		return
+	case req.State == "archived":
+		err = chats.Archive(id)
+	case req.State == "visible":
+		err = chats.Unarchive(id)
+	case req.State == "active":
+		err = chats.SetActiveID(id)
+	default:
+		fail(w, r, failChatChangeMissing, nil)
 		return
 	}
-	if err := tm.Delete(id); err != nil {
-		writeThreadErr(w, err)
+	var meta agentsession.SessionMeta
+	if err == nil {
+		meta, err = chats.Meta(id)
+	}
+	if err != nil {
+		chatRefusal(err).answer(w, r)
+		return
+	}
+	httpjson.Write(w, http.StatusOK, summarizeThread(chats, meta))
+}
+
+// DeleteAgentSession removes an archived chat and its messages for good.
+func (h *Handler) DeleteAgentSession(w http.ResponseWriter, r *http.Request) {
+	chats, ok := h.requireChats(w, r)
+	if !ok {
+		return
+	}
+	id := r.PathValue("id")
+	if h.agentSession.BusyThreadID() == id {
+		fail(w, r, failChatBusy, nil)
+		return
+	}
+	if err := chats.Delete(id); err != nil {
+		chatRefusal(err).answer(w, r)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// writeThreadSummary refreshes a thread's meta and writes its summary as
-// a 200 response, mapping ThreadManager errors to the right status.
-func (h *Handler) writeThreadSummary(w http.ResponseWriter, tm *agentsession.Manager, id string) {
-	meta, err := tm.Meta(id)
-	if err != nil {
-		writeThreadErr(w, err)
-		return
-	}
-	mode, taskID := threadMode(tm, id)
-	httpjson.Write(w, http.StatusOK, toThreadSummary(meta, tm.ActiveID(), mode, taskID))
-}
-
-// mutateAgentSession is the shared scaffold for the single-verb
-// agent-session state mutations (archive, unarchive, activate)
-// dispatched from PatchAgentSession. Each caller supplies its own
-// ThreadManager method; the require-configured, busy-check (archive
-// only), apply, and response shape stay identical across the trio.
-func (h *Handler) mutateAgentSession(
-	w http.ResponseWriter, r *http.Request,
-	busyConflict string,
-	apply func(*agentsession.Manager, string) error,
-) {
-	tm := h.threadsManager()
-	if tm == nil {
-		http.Error(w, "agent session not configured", http.StatusServiceUnavailable)
-		return
-	}
-	id := r.PathValue("id")
-	if busyConflict != "" && h.agentSession != nil && h.agentSession.BusyThreadID() == id {
-		httpjson.Write(w, http.StatusConflict, map[string]any{"error": busyConflict})
-		return
-	}
-	if err := apply(tm, id); err != nil {
-		writeThreadErr(w, err)
-		return
-	}
-	h.writeThreadSummary(w, tm, id)
 }

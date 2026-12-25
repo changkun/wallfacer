@@ -14,14 +14,16 @@ import (
 	"latere.ai/x/topos"
 
 	"latere.ai/x/wallfacer/internal/agentgraph"
+	"latere.ai/x/wallfacer/internal/agentgraph/graphtest"
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/flow"
 )
 
-// testModel names the runtime's deterministic test model. Tests that execute a
-// run pass it explicitly; a config that does not name it and carries no
-// credential is refused.
-var testModel = agentgraph.ModelConfig{Mode: agentgraph.ModelModeFake}
+// testModel is a model that answers without a provider.
+func testModel(t *testing.T) agentgraph.ModelConfig {
+	t.Helper()
+	return agentgraph.ModelConfig{Mode: agentgraph.ModelModeLux, BaseURL: graphtest.ServeModel(t), APIKey: "test-key", Model: "test"}
+}
 
 // twoAgentFixture builds a registry + a two-step agentic flow used across the
 // adapter tests.
@@ -112,7 +114,7 @@ func TestFromFlow_DynamicTopology(t *testing.T) {
 func TestRunOptions_MaxHandoffDepth(t *testing.T) {
 	_, f := twoAgentFixture()
 	f.MaxHandoffDepth = 5
-	opts, err := agentgraph.RunOptions("run-x", testModel, f)
+	opts, err := agentgraph.RunOptions("run-x", testModel(t), f)
 	if err != nil {
 		t.Fatalf("RunOptions: %v", err)
 	}
@@ -124,7 +126,7 @@ func TestRunOptions_MaxHandoffDepth(t *testing.T) {
 	}
 
 	f.MaxHandoffDepth = 0
-	opts, err = agentgraph.RunOptions("run-x", testModel, f)
+	opts, err = agentgraph.RunOptions("run-x", testModel(t), f)
 	if err != nil {
 		t.Fatalf("RunOptions: %v", err)
 	}
@@ -168,7 +170,7 @@ func TestRunFlowWithModel_ObserverReceivesEvents(t *testing.T) {
 	reg, f := twoAgentFixture()
 	var got []agentgraph.Event
 	res, err := agentgraph.RunFlowWithModel(
-		context.Background(), "run-obs", testModel, f, reg, "do the thing", "",
+		context.Background(), "run-obs", testModel(t), f, reg, "do the thing", "",
 		func(ev agentgraph.Event) { got = append(got, ev) },
 	)
 	if err != nil {
@@ -208,7 +210,7 @@ func TestRunFlowWithModel_ObserverReceivesEvents(t *testing.T) {
 func TestRunAgent_SingleNode(t *testing.T) {
 	var got []agentgraph.Event
 	res, err := agentgraph.RunAgent(
-		context.Background(), "run-native", testModel, "implement", "you implement", "do the thing", "",
+		context.Background(), "run-native", testModel(t), "implement", "you implement", "do the thing", "",
 		func(ev agentgraph.Event) { got = append(got, ev) },
 	)
 	if err != nil {
@@ -253,7 +255,7 @@ func TestRunAgent_SingleNode(t *testing.T) {
 func TestRunAgent_WithWorktreeExecutesInRepo(t *testing.T) {
 	worktree := t.TempDir()
 	_, err := agentgraph.RunAgent(
-		context.Background(), "run-wt", testModel, "implement", "", "hi > marker.txt", worktree, nil,
+		context.Background(), "run-wt", testModel(t), "implement", "", "hi > marker.txt", worktree, nil,
 	)
 	if err != nil {
 		t.Fatalf("RunAgent with worktree: %v", err)
@@ -271,7 +273,7 @@ func TestRunFlowWithModel_WithWorktreeExecutesInRepo(t *testing.T) {
 	worktree := t.TempDir()
 	reg, f := twoAgentFixture()
 	_, err := agentgraph.RunFlowWithModel(
-		context.Background(), "run-flow-wt", testModel, f, reg,
+		context.Background(), "run-flow-wt", testModel(t), f, reg,
 		"flow change > marker.txt", worktree, nil,
 	)
 	if err != nil {
@@ -289,7 +291,7 @@ func TestRunFlowWithModel_WithWorktreeExecutesInRepo(t *testing.T) {
 // TestRunAgent_DefaultName falls back to a stable node name when none is given,
 // and works with a nil observer.
 func TestRunAgent_DefaultName(t *testing.T) {
-	res, err := agentgraph.RunAgent(context.Background(), "run-x", testModel, "", "", "hi", "", nil)
+	res, err := agentgraph.RunAgent(context.Background(), "run-x", testModel(t), "", "", "hi", "", nil)
 	if err != nil {
 		t.Fatalf("RunAgent: %v", err)
 	}
@@ -298,14 +300,14 @@ func TestRunAgent_DefaultName(t *testing.T) {
 	}
 }
 
-// TestRunFlowFake exercises the full headless path with the deterministic test
+// TestRunFlowWithModel_Chain exercises the full headless path with the deterministic test
 // model: a two-agent pinned chain produces a trace with two nodes joined by a
 // single "next" edge, and a non-empty final text.
-func TestRunFlowFake(t *testing.T) {
+func TestRunFlowWithModel_Chain(t *testing.T) {
 	reg, f := twoAgentFixture()
-	res, err := agentgraph.RunFlowFake(context.Background(), "run-x", f, reg, "do the thing")
+	res, err := agentgraph.RunFlowWithModel(context.Background(), "run-x", testModel(t), f, reg, "do the thing", "", nil)
 	if err != nil {
-		t.Fatalf("RunFlowFake: %v", err)
+		t.Fatalf("RunFlowWithModel: %v", err)
 	}
 	if res.Final == "" {
 		t.Error("final text is empty")

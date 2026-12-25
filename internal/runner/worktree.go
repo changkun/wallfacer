@@ -28,12 +28,6 @@ import (
 // it could be rebuilt from.
 var errWorkLost = errors.New("the work of the task is gone")
 
-// setupWorktrees creates the worktrees of a task that has none yet, one for
-// each workspace, and returns them with the task's branch.
-func (r *Runner) setupWorktrees(taskID uuid.UUID) (map[string]string, string, error) {
-	return r.ensureTaskWorktrees(taskID, nil, "", true)
-}
-
 // EnsureTaskWorktrees makes the recorded worktrees of a task usable again. One
 // that is in order stays as it is, one that lost its link to the repository is
 // linked again with its files in place, and one whose folder is gone is

@@ -1,0 +1,221 @@
+<script setup lang="ts">
+// An open task: its state, what can be done with it, and all there is to know
+// about it, in tabs. Mounted for one task at a time.
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { api } from '../../api/client';
+import type { SpanResult, TaskEvent, TaskRecord, TurnUsageRecord } from '../../api/types';
+import { ago, dateTime, duration } from '../../lib/format';
+import { TASK_STATUS } from '../../lib/labels';
+import { useNow } from '../../lib/useNow';
+import { useTaskStore } from '../../stores/tasks';
+import AppDialog from '../../ui/AppDialog.vue';
+import AppIcon from '../../ui/AppIcon.vue';
+import { useResource } from '../../ui/resource';
+import { dependencies, taskName } from '../dependencies';
+import { notesOf } from '../notes';
+import TaskNotes from '../TaskNotes.vue';
+import ActivityTab from './ActivityTab.vue';
+import ChangesTab from './ChangesTab.vue';
+import { attemptStart, runStart } from './events';
+import HistoryTab from './HistoryTab.vue';
+import { isWorking, keepFresh } from './live';
+import OverviewTab from './OverviewTab.vue';
+import type { LineComment } from './reply';
+import { timelineOf } from './spans';
+import TaskSide from './TaskSide.vue';
+import TimelineTab from './TimelineTab.vue';
+import VerificationTab from './VerificationTab.vue';
+
+const props = defineProps<{
+  task: TaskRecord;
+  /** The tab that was asked for; without one, the task's state decides. */
+  tab?: string;
+}>();
+const emit = defineEmits<{ close: []; 'update:tab': [tab: string] }>();
+
+const tasks = useTaskStore();
+const now = useNow();
+
+const TABS = [
+  { id: 'overview', label: 'Overview' }, { id: 'activity', label: 'Activity' }, { id: 'changes', label: 'Changes' },
+  { id: 'verification', label: 'Verification' }, { id: 'events', label: 'History' }, { id: 'timeline', label: 'Timeline' },
+];
+// A task that no agent has worked on has nothing to show on the others.
+const untouched = computed(() => props.task.kind === 'routine'
+  || (props.task.status === 'backlog' && !props.task.turns && !props.task.retry_history?.length));
+const tabs = computed(() => (untouched.value ? TABS.filter((t) => t.id === 'overview' || t.id === 'events') : TABS));
+const current = computed(() => tabs.value.find((t) => t.id === props.tab)?.id
+  ?? (props.task.status === 'in_progress' ? 'activity' : 'overview'));
+
+const strip = ref<HTMLElement | null>(null);
+const selected = () => strip.value?.querySelector<HTMLElement>('[aria-selected="true"]');
+// On a phone the tabs are wider than the screen.
+const showSelected = () => selected()?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+onMounted(showSelected);
+watch(current, showSelected, { flush: 'post' });
+async function step(by: number) {
+  const at = tabs.value.findIndex((t) => t.id === current.value);
+  emit('update:tab', tabs.value[(at + by + tabs.value.length) % tabs.value.length].id);
+  await nextTick();
+  selected()?.focus();
+}
+
+const target = ref('');
+function goto(comment: LineComment) {
+  target.value = '';
+  void nextTick(() => { target.value = comment.at; });
+  if (current.value !== 'changes') emit('update:tab', 'changes');
+}
+
+const working = () => isWorking(props.task);
+const at = `/api/tasks/${props.task.id}`;
+const changed = [() => props.task.updated_at];
+const events = keepFresh(useResource(async (signal) => (await api<TaskEvent[] | null>('GET', `${at}/events`, undefined, signal)) ?? [], { reloadOn: changed }), working);
+const spans = keepFresh(useResource(async (signal) => (await api<{ spans: SpanResult[] | null }>('GET', `${at}/spans`, undefined, signal)).spans ?? [], { reloadOn: changed }), working);
+const usage = useResource(async (signal) => (await api<TurnUsageRecord[] | null>('GET', `${at}/turn-usage`, undefined, signal)) ?? [], { reloadOn: changed });
+
+const history = computed(() => events.data.value ?? []);
+const timeline = computed(() => timelineOf(spans.data.value ?? [], usage.data.value ?? [], {
+  now: working() ? now.value : 0, working: working(), since: attemptStart(props.task),
+}));
+
+const status = computed(() => TASK_STATUS[props.task.status]);
+const notes = computed(() => (props.task.deleted_at ? [] : notesOf(props.task, { now: now.value, dependencies: dependencies(props.task, tasks.find) })));
+const age = computed(() => {
+  const { task } = props;
+  if (task.deleted_at) return `In the trash since ${dateTime(task.deleted_at, now.value)}${task.purge_at ? `, and gone for good after ${dateTime(task.purge_at, now.value)}` : ''}`;
+  const began = working() ? runStart(history.value) : NaN;
+  if (!Number.isNaN(began)) return `Running for ${duration(Math.max(1000, Math.floor((now.value - began) / 1000) * 1000))}`;
+  if (task.status === 'backlog') return `Created ${ago(task.created_at, now.value)}`;
+  return `Last changed ${ago(task.updated_at, now.value)}`;
+});
+</script>
+
+<template>
+  <AppDialog open :title="taskName(task)" size="full" flush @close="emit('close')">
+    <template #above-title>
+      <div class="open-task__state">
+        <span class="pill" :class="[`pill-${task.deleted_at ? 'neutral' : status.tone}`, { pulse: working() }]"><span class="pill-dot" />{{ task.deleted_at ? 'Deleted' : task.archived ? `${status.label}, archived` : status.label }}</span>
+        <span class="open-task__age">{{ age }}</span>
+        <TaskNotes v-if="notes.length" class="open-task__notes" :notes="notes" />
+      </div>
+    </template>
+    <template #tabs>
+      <div ref="strip" class="tabs open-task__tabs" role="tablist" @keydown.right.prevent="step(1)" @keydown.left.prevent="step(-1)">
+        <button
+          v-for="t in tabs" :id="`open-task-${t.id}`" :key="t.id" type="button" class="tab" :class="{ on: t.id === current }" role="tab"
+          :aria-selected="t.id === current" :tabindex="t.id === current ? 0 : -1" aria-controls="open-task-panel" @click="emit('update:tab', t.id)"
+        >{{ t.label }}</button>
+      </div>
+    </template>
+    <div class="open-task">
+      <div id="open-task-panel" :key="current" class="open-task__main" role="tabpanel" :aria-labelledby="`open-task-${current}`">
+        <p v-if="events.error.value" class="open-task__problem" role="alert">
+          <AppIcon name="alert" /> <span>The history of the task could not be loaded, so parts of it may be missing here. {{ events.error.value }}</span>
+          <button type="button" class="btn sm ghost" :disabled="events.loading.value" @click="events.reload()">Try again</button>
+        </p>
+        <OverviewTab v-if="current === 'overview'" :task="task" :events="history" @goto="goto" />
+        <ActivityTab v-else-if="current === 'activity'" :task="task" :events="history" />
+        <ChangesTab v-else-if="current === 'changes'" :task="task" :target="target" @goto="goto" />
+        <VerificationTab v-else-if="current === 'verification'" :task="task" :events="history" />
+        <HistoryTab v-else-if="current === 'events'" :task="task" :events="history" />
+        <TimelineTab v-else :of="spans" :timeline="timeline" />
+      </div>
+      <TaskSide class="open-task__side" :task="task" :working="timeline.working" />
+    </div>
+  </AppDialog>
+</template>
+
+<style scoped>
+.open-task__state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-bottom: 6px;
+}
+.open-task__age {
+  font-size: 12px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.open-task__notes {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+.open-task__tabs {
+  flex: none;
+  padding: 0 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.open-task__tabs > .tab {
+  flex: none;
+}
+.open-task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  height: 100%;
+}
+.open-task__main,
+.open-task__side {
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.open-task__main {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 16px 20px 24px;
+}
+.open-task__side {
+  padding: 16px 20px 24px;
+  border-left: 1px solid var(--rule);
+}
+.open-task__side :deep(.side__rest) {
+  margin-top: 20px;
+}
+.open-task__problem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: var(--r-lg);
+  background: var(--tint-red);
+}
+.open-task__problem > svg {
+  color: var(--err);
+}
+.open-task__problem > span {
+  flex: 1;
+}
+/* One column: what can be done, the tab, then the facts. */
+@media (max-width: 900px) {
+  .open-task {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow-y: auto;
+  }
+  .open-task__main {
+    flex: none;
+    overflow: visible;
+  }
+  .open-task__side {
+    display: contents;
+  }
+  .open-task__side :deep(.side__actions) {
+    order: -1;
+    padding: 14px 20px 0;
+  }
+  .open-task__side :deep(.side__rest) {
+    margin: 0;
+    padding: 16px 20px 24px;
+    border-top: 1px solid var(--rule);
+  }
+}
+</style>

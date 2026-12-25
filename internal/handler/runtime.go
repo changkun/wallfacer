@@ -70,7 +70,7 @@ func (h *Handler) GetRuntimeStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Count running containers (errors treated as zero).
-	containers, _ := h.runner.ListContainers()
+	containers, _ := h.runner.ListProcesses()
 	activeContainers := 0
 	for _, c := range containers {
 		if c.State == "running" {
@@ -85,10 +85,10 @@ func (h *Handler) GetRuntimeStatus(w http.ResponseWriter, r *http.Request) {
 		TaskStates:       taskStates,
 		ActiveContainers: activeContainers,
 		ContainerCircuit: containerCircuitStatus{
-			State:    h.runner.ContainerCircuitState(),
-			Failures: h.runner.ContainerCircuitFailures(),
+			State:    h.runner.LaunchBreakerState(),
+			Failures: h.runner.LaunchBreakerFailures(),
 		},
-		WorkerStats: h.runner.WorkerStats(),
+		WorkerStats: executor.WorkerStatsInfo{},
 		Timestamp:   time.Now().UTC(),
 	})
 }

@@ -8,7 +8,6 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/handler"
@@ -51,7 +50,7 @@ func (e endpoint) guarded(h *handler.Handler) http.Handler {
 // id.
 func withID(fn func(http.ResponseWriter, *http.Request, uuid.UUID)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if id, ok := httpjson.PathUUID(w, r, "id"); ok {
+		if id, ok := handler.PathID(w, r); ok {
 			fn(w, r, id)
 		}
 	}

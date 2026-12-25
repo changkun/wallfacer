@@ -60,7 +60,29 @@ committed: the commit log already holds that.
 - The connection that shares spec comments no longer sends the name of the
   computer or an identifier of the workspace. The service never used them.
 
+- Settings send only what was changed, so a change made elsewhere at the same
+  time stays, and a harness can be saved without touching another. A number
+  outside its range is refused beside its field with the range. A key can be
+  tested before it is saved, and leaving the page with something unsaved asks
+  first. The limits of a review and of tests at the same time have fields. The
+  system prompts have an entry in Settings, are named by what they do, and are
+  not lost without a question. The number of archived tasks per page is gone
+  from the page, since nothing uses it.
+
+- Analytics has two tabs, Cost and Time, and one period for both, which the
+  address keeps. The rows of every cost table add up to its total. Tokens read
+  from the cache and written to it are counted apart. The chart of the cost per
+  day has an axis and shows the value of a day on hover and with the arrow keys.
+
 ### API
+
+- `GET /api/explorer/file` and `GET /api/whiteboard` answer the version of what
+  they return in `ETag`. A save that sends it back in `If-Match` is refused with
+  409 when somebody has changed the file or the whiteboard since. A save without
+  the header replaces it as before.
+
+- Each spec of `GET /api/specs/tree` says in `dispatchable` whether it can be
+  sent to the board, and in `blocked_by` which specs it waits for.
 
 - `GET /api/tasks?archived=true` answers a page of the archived tasks as
   `{"tasks", "next", "total"}`, the last changed first, with `limit`, `before`
@@ -280,12 +302,59 @@ committed: the commit log already holds that.
 - Sending specs to the board either creates every task or changes nothing. A
   failure halfway left specs linked to tasks that did not exist.
 
+- Sending a spec to the board, taking it back and finishing its task are
+  committed like every other change of a spec. Without that, undoing a chat
+  round could take the task out of the spec again.
+
+- In a workspace with several folders, undo takes back the newest round of the
+  chat. It took the newest one of the first folder that had any.
+
+- The list of prompts beside the files leaves out the tasks of other
+  organizations, as the board does.
+
+- The output of a task that cannot be read is reported. The console showed an
+  empty log.
+
+- Taking a spec back from the board stops the agent that works on its task.
+  Only the card changed, and the agent went on.
+
+- In a workspace with several folders, a spec opens, changes and is sent to
+  the board in the folder it was chosen in, also when another folder has a spec
+  at the same path. `GET /api/specs/tree` names the folder of each spec in
+  `workspace`, and `POST /api/specs/transition` takes it.
+
 - A task made from a spec carries the track of its spec as a tag.
 
 - A chat answers one message at a time. Two messages sent together could both
   start, and an answer that had to be asked for again ran without the limits
   of the first try. The answer is stored in the workspace the message was sent
   in, also after a switch to another one.
+
+- A chat reply that the user stops is kept as stopped. It said that the agent
+  had stopped by itself and to check the credentials.
+
+- A chat command that is refused leaves no message in the chat.
+
+- Taking a spec out of the archive answers the status that the spec has.
+
+- A comment on a spec that was deleted can be resolved.
+
+- Sending specs to the board that fails halfway leaves no tasks in the trash.
+
+- In a chat about a task, a reply changes the prompt of the task only when it
+  gives a new one. Every reply replaced the prompt, so a question the agent
+  asked back became the task.
+
+- `/create` in a chat about a task is refused. It created the spec and made the
+  chat one about a spec as well, after which it took no further message.
+
+- An agent can be set to every program that the console offers for it. All but
+  Claude Code and Codex were refused.
+
+- A chat, a spec or a file that cannot be read or saved says in a sentence what
+  happened and what to do, in place of the text of an internal error. Every
+  refused request answers `{"error": {"code", "message", "details"}}`; a script
+  that read `error` as a string reads `error.message` now.
 
 - A chat about a task whose prompt can no longer be changed says so. The reply
   looked as if it had been applied.
@@ -422,6 +491,15 @@ committed: the commit log already holds that.
   none when `NO_COLOR` is set. Escape codes no longer end up in a file or in the
   next command of a pipe, and `wallfacer status -watch` clears the screen only
   in a terminal.
+
+- Cursor, OpenCode and Pi are no longer started with the default model of
+  Claude. `CLAUDE_DEFAULT_MODEL` and `CLAUDE_TITLE_MODEL` were passed to every
+  harness but Codex; these three now choose their model themselves unless the
+  task names one.
+
+- The board that an agent reads names the real folder of another task's
+  worktree in `worktree_mount`. It named a path below `/workspace`, which does
+  not exist on the host.
 
 ## v0.6.1 - 2026-09-26
 

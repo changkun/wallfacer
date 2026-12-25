@@ -37,7 +37,7 @@ func buildFakeCursor(t *testing.T) string {
 
 // launchCursorAndDrain runs Launch for cursor, drains both streams, and
 // returns (all NDJSON records, final record).
-func launchCursorAndDrain(t *testing.T, b *HostBackend, spec ContainerSpec) ([]map[string]any, map[string]any) {
+func launchCursorAndDrain(t *testing.T, b *HostBackend, spec Spec) ([]map[string]any, map[string]any) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -97,7 +97,7 @@ func TestHostBackend_LaunchCursor_ForcesWritePermission(t *testing.T) {
 		t.Fatalf("new: %v", err)
 	}
 
-	spec := ContainerSpec{
+	spec := Spec{
 		Name:    "wallfacer-cursor-force",
 		Env:     map[string]string{"WALLFACER_AGENT": "cursor"},
 		Cmd:     []string{"-p", "do the thing", "--verbose", "--output-format", "stream-json"},
@@ -120,7 +120,7 @@ func TestHostBackend_LaunchCursor_UnresolvedBinary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("construction should be best-effort; got: %v", err)
 	}
-	_, lerr := b.Launch(context.Background(), ContainerSpec{
+	_, lerr := b.Launch(context.Background(), Spec{
 		Name:    "wallfacer-cursor-missing",
 		Env:     map[string]string{"WALLFACER_AGENT": "cursor"},
 		Cmd:     []string{"-p", "x"},

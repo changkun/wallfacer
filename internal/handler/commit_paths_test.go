@@ -42,7 +42,7 @@ func TestCommitPaths_SpecActions(t *testing.T) {
 	h, ws := newTestHandlerWithWorkspaces(t)
 	paths := seedActionSpecs(t, ws)
 	stageUserWork(t, ws)
-	for _, tc := range specActions {
+	for _, tc := range simpleActions {
 		t.Run(tc.action, func(t *testing.T) {
 			wantResponse(t, transitionSpec(t, h, tc.action, paths[tc.action]), http.StatusOK, "")
 			wantCommitOf(t, ws, paths[tc.action])

@@ -1,0 +1,232 @@
+<script setup lang="ts">
+// Beside the open task: what can be done with it, what it waits for, its pull
+// request, and its facts.
+import { computed, watch } from 'vue';
+import { RouterLink } from 'vue-router';
+import type { TaskRecord } from '../../api/types';
+import { orderTags } from '../../board/tagBadge';
+import { modelLabel } from '../../harness/harness';
+import { cost, count, dateTime, duration, exactCost, minutes, percent, tokens } from '../../lib/format';
+import { HARNESS, labelOf, type Tone } from '../../lib/labels';
+import { specLink, taskLink } from '../../lib/links';
+import { basename } from '../../lib/paths';
+import { useNow } from '../../lib/useNow';
+import { useConfigStore } from '../../stores/config';
+import { useTaskStore } from '../../stores/tasks';
+import AppIcon from '../../ui/AppIcon.vue';
+import CopyButton from '../../ui/CopyButton.vue';
+import { TASK_ACTIONS, actionsFor, mainActionFor, useTaskActions } from '../actions';
+import { dependencies, type Dependency } from '../dependencies';
+import PullRequest from './PullRequest.vue';
+
+const props = defineProps<{
+  task: TaskRecord;
+  /** How long agents and git have worked on it, in milliseconds. */
+  working: number;
+}>();
+
+const config = useConfigStore();
+const tasks = useTaskStore();
+const actions = useTaskActions();
+const now = useNow();
+
+const main = computed(() => mainActionFor(props.task));
+const offered = computed(() => actionsFor(props.task));
+
+watch(() => props.task.depends_on ?? [], (ids) => {
+  for (const id of ids) tasks.load(id).catch(() => { /* It stays unknown. */ });
+}, { immediate: true });
+const waitsFor = computed(() => dependencies(props.task, tasks.find));
+const STATE: Record<Dependency['state'], [string, Tone]> = {
+  done: ['Done', 'ok'], open: ['Not done', 'warn'], never: ['Will not be done', 'err'], unknown: ['Unknown', 'neutral'],
+};
+
+const harness = computed(() => props.task.sandbox || props.task.environment?.sandbox || config.server?.default_sandbox || 'claude');
+const model = computed(() => props.task.model_override || props.task.environment?.model_name || '');
+const usage = computed(() => {
+  const { input_tokens, output_tokens, cache_read_input_tokens, cache_creation_input_tokens, cost_usd } = props.task.usage;
+  return { input: input_tokens + cache_read_input_tokens + cache_creation_input_tokens, cached: cache_read_input_tokens, output: output_tokens, cost: cost_usd };
+});
+const limit = (spent: number, most: number | undefined) => {
+  if (!most || most <= 0) return null;
+  const share = Math.min(1, spent / most);
+  return { most, share, level: share >= 0.9 ? 'high' : share >= 0.7 ? 'mid' : 'low' };
+};
+const costLimit = computed(() => limit(usage.value.cost, props.task.max_cost_usd));
+const tokenLimit = computed(() => limit(props.task.usage.input_tokens, props.task.max_input_tokens));
+
+const repositories = computed(() => Object.keys(props.task.worktree_paths ?? {}).map((path) => ({ path, name: basename(path) })));
+const tags = computed(() => orderTags(props.task.tags ?? []));
+</script>
+
+<template>
+  <aside class="side">
+    <section v-if="offered.length" class="side__actions" aria-label="What can be done">
+      <button
+        v-for="id in offered" :key="id" type="button" class="btn" :class="id === main ? 'side__main' : TASK_ACTIONS[id].danger ? 'ghost is-danger' : 'ghost'"
+        :title="TASK_ACTIONS[id].title" :disabled="actions.busy(task)" @click="actions.run(task, id)"
+      ><AppIcon :name="TASK_ACTIONS[id].icon" :size="13" /> {{ TASK_ACTIONS[id].label }}</button>
+    </section>
+
+    <div class="side__rest">
+      <section v-if="waitsFor.length">
+        <h3>Waits for</h3>
+        <ul>
+          <li v-for="d in waitsFor" :key="d.id">
+            <RouterLink v-if="d.state !== 'never' || tasks.find(d.id)" class="link" :to="taskLink(d.id)">{{ d.name }}</RouterLink>
+            <span v-else>{{ d.name }}</span>
+            <span class="side__state" :data-tone="STATE[d.state][1]">{{ STATE[d.state][0] }}</span>
+          </li>
+        </ul>
+      </section>
+
+      <PullRequest :task="task" />
+
+      <section>
+        <h3>Details</h3>
+        <dl>
+          <dt>Harness</dt><dd>{{ labelOf(HARNESS, harness) }}</dd>
+          <template v-if="model"><dt>Model</dt><dd :title="model">{{ modelLabel(model) }}</dd></template>
+          <template v-if="task.flow_id && task.flow_id !== 'implement'"><dt>Fleet</dt><dd>{{ task.flow_id }}</dd></template>
+          <template v-if="working && task.turns"><dt>Worked for</dt><dd title="Without the time in which it waited">{{ duration(working) }}</dd></template>
+          <template v-if="task.turns"><dt>Turns</dt><dd>{{ count(task.turns) }}</dd></template>
+          <template v-if="usage.input || usage.output">
+            <dt>Tokens</dt>
+            <dd :title="`${count(usage.input)} in, of which ${count(usage.cached)} from the cache; ${count(usage.output)} out`">
+              {{ tokens(usage.input) }} in<template v-if="usage.cached"> ({{ tokens(usage.cached) }} cached)</template>, {{ tokens(usage.output) }} out
+            </dd>
+          </template>
+          <template v-if="usage.cost || costLimit">
+            <dt>Cost</dt>
+            <dd :title="exactCost(usage.cost)">
+              {{ cost(usage.cost) }}<template v-if="costLimit"> of {{ cost(costLimit.most) }}
+                <span class="side__bar" role="img" :aria-label="`${percent(costLimit.share)} spent`"><i :class="`is-${costLimit.level}`" :style="{ width: `${costLimit.share * 100}%` }" /></span>
+              </template>
+            </dd>
+          </template>
+          <template v-if="tokenLimit"><dt>Token limit</dt><dd>{{ tokens(tokenLimit.most) }} in, {{ percent(tokenLimit.share) }} used</dd></template>
+          <dt>Time limit</dt><dd>{{ minutes(task.timeout || 60) }} for a run</dd>
+          <template v-if="task.scheduled_at && task.status === 'backlog'"><dt>Not before</dt><dd>{{ dateTime(task.scheduled_at, now) }}</dd></template>
+          <template v-if="task.branch_name"><dt>Branch</dt><dd class="side__copy"><code :title="task.branch_name">{{ task.branch_name }}</code><CopyButton :text="task.branch_name" label="Copy the name of the branch" /></dd></template>
+          <template v-if="repositories.length"><dt>{{ repositories.length === 1 ? 'Folder' : 'Folders' }}</dt><dd><span v-for="r in repositories" :key="r.path" class="side__line" :title="r.path">{{ r.name }}</span></dd></template>
+          <template v-if="task.spec_source_path"><dt>Spec</dt><dd><RouterLink class="link" :to="specLink(task.spec_source_path)" :title="task.spec_source_path">{{ task.spec_source_path.split('/').at(-1)?.replace(/\.md$/, '') }}</RouterLink></dd></template>
+          <template v-if="tags.length"><dt>Tags</dt><dd><span v-for="t in tags" :key="t.rawTag" class="side__line" >{{ t.rawTag }}</span></dd></template>
+          <dt>Created</dt><dd>{{ dateTime(task.created_at, now) }}</dd>
+          <template v-if="task.started_at"><dt>First started</dt><dd>{{ dateTime(task.started_at, now) }}</dd></template>
+          <dt>Last changed</dt><dd>{{ dateTime(task.updated_at, now) }}</dd>
+          <dt>ID</dt><dd class="side__copy"><code :title="task.id">{{ task.id.slice(0, 8) }}</code><CopyButton :text="task.id" label="Copy the ID of the task" /></dd>
+        </dl>
+      </section>
+    </div>
+  </aside>
+</template>
+
+<style scoped>
+.side__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.side__actions > .side__main {
+  flex: 1 0 100%;
+}
+.side__actions > .is-danger:not(:disabled) {
+  color: var(--err);
+}
+.side__actions > .is-danger:hover {
+  background: var(--tint-red);
+  border-color: color-mix(in srgb, var(--err) 35%, transparent);
+  color: var(--err);
+}
+.side__rest {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 3px 0;
+}
+li > :first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.side__state {
+  flex: none;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.side__state[data-tone="ok"] { color: var(--ok); }
+.side__state[data-tone="warn"] { color: var(--warn); }
+.side__state[data-tone="err"] { color: var(--err); }
+dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 14px;
+  margin: 0;
+}
+dt,
+dd {
+  min-width: 0;
+  margin: 0;
+  padding: 4px 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+dt {
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+dd {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.side__line {
+  display: block;
+}
+.side__copy {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.side__copy > code {
+  min-width: 0;
+  overflow: hidden;
+  font: 11.5px / 1.5 var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.side__copy > button {
+  flex: none;
+  margin: -4px 0;
+}
+.side__bar {
+  display: block;
+  height: 3px;
+  margin-top: 5px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--rule-2);
+}
+.side__bar > i {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+}
+.side__bar > .is-mid { background: var(--warn); }
+.side__bar > .is-high { background: var(--err); }
+</style>

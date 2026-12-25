@@ -24,7 +24,7 @@ import (
 func newTestHandlerForOversight(t *testing.T) *Handler {
 	t.Helper()
 	h := newTestHandler(t)
-	// This cleanup is registered AFTER the TempDir and WaitBackground cleanups
+	// This cleanup is registered AFTER the TempDir and Shutdown cleanups
 	// so it runs FIRST (LIFO), giving goroutines time to finish before removal.
 	t.Cleanup(func() { time.Sleep(200 * time.Millisecond) })
 	return h

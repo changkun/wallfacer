@@ -274,7 +274,7 @@ func TestSendAgentMessage_AutoStarts(t *testing.T) {
 func TestSendAgentMessage_Busy(t *testing.T) {
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
-	_ = p.Start(context.Background())
+	p.Start()
 	defer beginTurn(t, p, "").End()
 	h.agentSession = p
 
@@ -287,19 +287,15 @@ func TestSendAgentMessage_Busy(t *testing.T) {
 		t.Errorf("status = %d, want %d (busy)", rec.Code, http.StatusConflict)
 	}
 
-	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
-		t.Fatalf("json decode: %v", err)
-	}
-	if resp["error"] != "agent is busy" {
-		t.Errorf("error = %v, want 'agent is busy'", resp["error"])
+	if got := decodeFailure(t, rec); got.Code != "chat_busy" {
+		t.Errorf("answer = %+v, want chat_busy", got)
 	}
 }
 
 func TestSendAgentMessage_EmptyMessage(t *testing.T) {
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
-	_ = p.Start(context.Background())
+	p.Start()
 	h.agentSession = p
 
 	rec := httptest.NewRecorder()
@@ -438,16 +434,12 @@ func TestGetAgentCommands(t *testing.T) {
 	}
 }
 
-func TestGetAgentCommands_NilRegistry(t *testing.T) {
-	h := newTestHandler(t)
-	// No agent session set — commandRegistry is nil.
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/agent/commands", nil)
-	h.GetAgentCommands(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+// TestGetAgentCommands_WithoutWorkspace lists the commands also before a
+// workspace is open.
+func TestGetAgentCommands_WithoutWorkspace(t *testing.T) {
+	rec := callRoute(t, newTestHandler(t).GetAgentCommands, http.MethodGet, "/api/agent/commands", "")
+	if commands := decodeResponse[[]agentsession.Command](t, rec); len(commands) == 0 {
+		t.Error("no commands were listed")
 	}
 }
 
@@ -471,7 +463,7 @@ func TestInterruptAgentMessage_NotBusy(t *testing.T) {
 func TestInterruptAgentMessage_Busy(t *testing.T) {
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
-	_ = p.Start(context.Background())
+	p.Start()
 	defer beginTurn(t, p, "").End()
 	h.agentSession = p
 
@@ -602,64 +594,6 @@ func TestAgentSessionHandler_FailedExecDoesNotPersist(t *testing.T) {
 	}
 }
 
-func TestArchivedSpecGuard(t *testing.T) {
-	ws := t.TempDir()
-
-	// Helper: write a spec file with a given status.
-	write := func(rel, status string) {
-		t.Helper()
-		body := "---\n" +
-			"title: T\n" +
-			"status: " + status + "\n" +
-			"depends_on: []\n" +
-			"affects: []\n" +
-			"effort: small\n" +
-			"created: 2026-01-01\n" +
-			"updated: 2026-01-01\n" +
-			"author: t\n" +
-			"dispatched_task_id: null\n" +
-			"---\n\n# T\n\nBody.\n"
-		abs := ws + "/" + rel
-		if err := os.MkdirAll(ws+"/specs/local", 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(abs, []byte(body), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	write("specs/local/arch.md", "archived")
-	write("specs/local/live.md", "validated")
-
-	tests := []struct {
-		name    string
-		focused string
-		want    bool // whether guard should be non-empty
-	}{
-		{"archived spec yields guard", "specs/local/arch.md", true},
-		{"validated spec yields no guard", "specs/local/live.md", false},
-		{"empty path yields no guard", "", false},
-		{"missing path yields no guard", "specs/local/missing.md", false},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			got := archivedSpecGuard([]string{ws}, tc.focused)
-			if tc.want && got == "" {
-				t.Errorf("expected non-empty guard for %q, got empty", tc.focused)
-			}
-			if !tc.want && got != "" {
-				t.Errorf("expected empty guard for %q, got %q", tc.focused, got)
-			}
-			if tc.want && !strings.Contains(got, "archived") {
-				t.Errorf("guard should mention 'archived', got %q", got)
-			}
-			if tc.want && !strings.Contains(got, "unarchive") {
-				t.Errorf("guard should instruct to unarchive, got %q", got)
-			}
-		})
-	}
-}
-
 func TestAgentSessionHandler_AppendErrorDoesNotFailRound(t *testing.T) {
 	ws := t.TempDir()
 	h := newStaticWorkspaceHandler(t, []string{ws})
@@ -748,12 +682,8 @@ func TestSendAgentMessage_ModeMismatch(t *testing.T) {
 		t.Errorf("status = %d, want %d (mode mismatch)", rec.Code, http.StatusConflict)
 	}
 
-	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
-		t.Fatalf("json decode: %v", err)
-	}
-	if errMsg, _ := resp["error"].(string); !strings.Contains(errMsg, "task-mode") {
-		t.Errorf("error = %q, want mention of task-mode", errMsg)
+	if got := decodeFailure(t, rec); got.Code != "chat_about_task" {
+		t.Errorf("answer = %+v, want chat_about_task", got)
 	}
 }
 

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Task } from '../api/types';
-import { useAgentStore } from '../chat/agentSession';
+import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { useDockStore } from '../terminal/dock';
@@ -24,7 +24,7 @@ beforeEach(() => {
     task('aaaaaaaa', 'Ship the sheet', 'backlog', 4),
     task('bbbbbbbb', 'Fix the rail', 'waiting', 5, { worktree_paths: { '/srv/app': '/w/app' } }),
   ]);
-  useAgentStore().tree = [{ path: 'specs/a.md', spec: { title: 'Alpha', status: 'drafted' } }] as never;
+  useSpecStore().tree = [{ path: 'specs/a.md', spec: { title: 'Alpha', status: 'drafted' } }] as never;
 });
 
 async function open() {

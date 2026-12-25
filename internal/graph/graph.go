@@ -99,7 +99,7 @@ func SpecID(path string) string { return "spec:" + path }
 func TaskID(id string) string { return "task:" + id }
 
 // Build assembles the unified graph from a spec tree (as returned by
-// spec.SerializeTree / Handler.collectSpecTree) and the task list. When
+// spec.SerializeTree / Handler.specTree) and the task list. When
 // includeArchived is false, archived specs and archived tasks are excluded
 // (matching the Map's "Show archived" toggle). Free-form doc nodes (no
 // lifecycle, no edges) are always excluded from the graph.

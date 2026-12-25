@@ -45,7 +45,7 @@ The `Task` struct (`internal/store/models.go`) is the core domain model. All fie
 | `SchemaVersion` | `int` | `schema_version` | On-disk schema version (currently `2`) |
 | `ID` | `uuid.UUID` | `id` | Unique task identifier |
 | `Title` | `string` | `title` | Display title (auto-generated or user-set) |
-| `Kind` | `TaskKind` | `kind` | Execution mode. `""` for a standard task, `"routine"` for routine cards, `"planning"` for the planning task mode. A historical `"idea-agent"` value may persist on old rows; with the idea-agent subsystem removed it plays no role in flow resolution. |
+| `Kind` | `TaskKind` | `kind` | Execution mode. `""` for a standard task, `"routine"` for routine cards. Old rows may hold `"planning"` or `"idea-agent"`, which are no longer written and play no role in flow resolution. |
 | `FlowID` | `string` | `flow_id` | Flow slug the runner dispatches this task against. Resolution (`flow.Registry.ResolveForTask`) uses `FlowID` when it names a registered flow and falls back to `implement` otherwise (empty, or pinned to a since-removed slug like `brainstorm`). The only built-in slug is `implement`. See [Agent Graph](../guide/agent-graph.md). |
 | `Tags` | `[]string` | `tags` | Labels for categorization (e.g. `"priority:1"`) |
 

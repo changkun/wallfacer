@@ -20,9 +20,8 @@ import (
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
-// Interface is the set of methods on *Runner that internal/handler/ calls. It
-// allows tests to substitute a lightweight mock without spinning up a real
-// container runtime.
+// Interface is the set of methods on *Runner that internal/handler/ calls. Tests
+// put a stand-in from runnertest in its place, which starts no agent.
 type Interface interface {
 	// Task execution.
 	RunBackground(taskID uuid.UUID, prompt, sessionID string, resumedFromWaiting bool)
@@ -32,24 +31,20 @@ type Interface interface {
 	// Worktree management.
 	EnsureTaskWorktrees(taskID uuid.UUID, existing map[string]string, branchName string) (map[string]string, string, error)
 	CleanupWorktrees(taskID uuid.UUID, worktreePaths map[string]string, branchName string)
-	PruneUnknownWorktrees()
+	CollectWorktrees()
 
-	// Container management.
-	ListContainers() ([]executor.ContainerInfo, error)
+	// The agents that run.
+	ListProcesses() ([]executor.Process, error)
 	TaskLogReader(taskID uuid.UUID) *livelog.Reader
-	KillContainer(taskID uuid.UUID)
-	StopTaskWorker(taskID uuid.UUID)
-	WorkerStats() executor.WorkerStatsInfo
+	StopAgents(taskID uuid.UUID)
 
-	// Container circuit breaker.
-	ContainerCircuitAllow() bool
-	ContainerCircuitState() string
-	ContainerCircuitFailures() int
-	RecordContainerFailure()
+	// The circuit breaker of launches.
+	LaunchBreakerAllow() bool
+	LaunchBreakerState() string
+	LaunchBreakerFailures() int
 
 	// Background goroutine tracking.
 	PendingGoroutines() []string
-	WaitBackground()
 
 	// Title & oversight generation.
 	GenerateTitleBackground(taskID uuid.UUID, prompt string)
@@ -93,8 +88,6 @@ type Interface interface {
 	ShutdownCtx() context.Context
 
 	// Configuration accessors.
-	Command() string
-	SandboxBackend() executor.Backend
 	WorktreesDir() string
 	TmpDir() string
 	EnvFile() string

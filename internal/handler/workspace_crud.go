@@ -244,7 +244,7 @@ func (h *Handler) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	h.reloadGroupLimits()
 	if snap.Store != nil {
-		h.runner.PruneUnknownWorktrees()
+		h.runner.CollectWorktrees()
 	}
 	httpjson.Write(w, http.StatusOK, h.buildConfigResponse(r.Context(), nil))
 }
@@ -263,7 +263,7 @@ func (h *Handler) ActivateWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if snap.Store != nil {
-		h.runner.PruneUnknownWorktrees()
+		h.runner.CollectWorktrees()
 	}
 	var cfg *envconfig.Config
 	if h.envFile != "" {

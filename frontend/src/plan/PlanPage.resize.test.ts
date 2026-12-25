@@ -50,7 +50,7 @@ vi.stubGlobal('localStorage', {
 });
 
 import PlanPage from './PlanPage.vue';
-import { useAgentStore } from '../chat/agentSession';
+import { useSpecStore } from '../stores/specs';
 import { useConfigStore } from '../stores/config';
 
 interface Mounted {
@@ -63,8 +63,8 @@ async function mountPage(): Promise<Mounted> {
   setActivePinia(createPinia());
   // Give the agent store a tree so the layout resolves to three-pane
   // (which is what renders the splitter and SpecTreePanel).
-  const agentStore = useAgentStore();
-  agentStore.applyTree({
+  const specs = useSpecStore();
+  specs.applyTree({
     nodes: [{ path: 'a', is_leaf: true, spec: { title: 'A', status: 'drafted' } } as never],
     index: null,
     progress: {},
@@ -103,7 +103,7 @@ function stpWidth(host: HTMLElement): string {
 describe('PlanPage sidebar resize', () => {
   it('explains the purpose and first action when no specs exist', async () => {
     const { host, app } = await mountPage();
-    useAgentStore().applyTree({ nodes: [], index: null, progress: {} });
+    useSpecStore().applyTree({ nodes: [], index: null, progress: {} });
     await nextTick();
     expect(host.textContent).toContain('Turn an idea into executable tasks');
     expect(host.textContent).toContain('/create');

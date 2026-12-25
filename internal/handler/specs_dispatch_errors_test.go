@@ -12,7 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/runner"
+	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -26,7 +28,7 @@ const unparseableSpec = "---\nstatus: [\n---\n"
 type dispatchFixture struct {
 	h      *Handler
 	store  *store.Store
-	runner *runner.MockRunner
+	runner *runnertest.MockRunner
 	ws     string
 }
 
@@ -41,7 +43,7 @@ func newDispatchFixture(t *testing.T) *dispatchFixture {
 
 func newDispatchFixtureWithStore(t *testing.T, s *store.Store) *dispatchFixture {
 	t.Helper()
-	f := &dispatchFixture{store: s, runner: &runner.MockRunner{}, ws: t.TempDir()}
+	f := &dispatchFixture{store: s, runner: &runnertest.MockRunner{}, ws: t.TempDir()}
 	f.h = newHandler(t, s, f.runner, t.TempDir(), []string{f.ws}, nil)
 	return f
 }
@@ -74,13 +76,22 @@ func (f *dispatchFixture) tasks(t *testing.T) []store.Task {
 	return tasks
 }
 
-// assertNothingDispatched checks that the board is empty and that the specs are
-// validated and linked to no task.
-func (f *dispatchFixture) assertNothingDispatched(t *testing.T, specs ...string) {
+// assertNoTasks checks that there is no task on the board or in the trash.
+func (f *dispatchFixture) assertNoTasks(t *testing.T) {
 	t.Helper()
 	if tasks := f.tasks(t); len(tasks) != 0 {
 		t.Errorf("%d tasks are on the board, want none", len(tasks))
 	}
+	if deleted, err := f.store.ListDeletedTasks(t.Context()); err != nil || len(deleted) != 0 {
+		t.Errorf("%d tasks are in the trash (%v), want none", len(deleted), err)
+	}
+}
+
+// assertNothingDispatched checks that the board is empty and that the specs are
+// validated and linked to no task.
+func (f *dispatchFixture) assertNothingDispatched(t *testing.T, specs ...string) {
+	t.Helper()
+	f.assertNoTasks(t)
 	for _, rel := range specs {
 		if s := readSpec(t, f.ws, rel); s.DispatchedTaskID != nil || s.Status != spec.StatusValidated {
 			t.Errorf("%s has status %q and task %v, want it validated and unlinked", rel, s.Status, s.DispatchedTaskID)
@@ -157,6 +168,54 @@ func TestDispatchRoute_DependencyOutsideTheBatch(t *testing.T) {
 	}
 }
 
+// TestDispatchRoute_TreeSaysWhatIsReady compares what the spec tree says about
+// each spec with what dispatching it does.
+func TestDispatchRoute_TreeSaysWhatIsReady(t *testing.T) {
+	f := newDispatchFixture(t)
+	finished := strings.Replace(dispatchedAs(uuid.NewString()), "status: validated", "status: complete", 1)
+	writeTestSpec(t, f.ws, "specs/local/finished.md", finished)
+	writeTestSpec(t, f.ws, "specs/local/draft.md", specInStatus(spec.StatusDrafted))
+	writeFanoutSpec(t, f.ws, "local/a.md", "validated", "A.", []string{"specs/local/finished.md"}, nil)
+	writeFanoutSpec(t, f.ws, "local/b.md", "validated", "B.", []string{"specs/local/draft.md"}, nil)
+
+	type node struct {
+		Path string `json:"path"`
+		spec.Readiness
+	}
+	tree := func() map[string]node {
+		nodes := map[string]node{}
+		rec := callRoute(t, f.h.GetSpecTree, http.MethodGet, "/api/specs/tree", "")
+		for _, n := range decodeResponse[struct {
+			Nodes []node `json:"nodes"`
+		}](t, rec).Nodes {
+			nodes[n.Path] = n
+		}
+		return nodes
+	}
+	for path, n := range tree() {
+		wantBlocked := []string{}
+		if path == "specs/local/b.md" {
+			wantBlocked = []string{"specs/local/draft.md"}
+		}
+		if !slices.Equal(n.BlockedBy, wantBlocked) {
+			t.Errorf("%s: blocked by %v, want %v", path, n.BlockedBy, wantBlocked)
+		}
+		if accepted := f.post(t, "dispatch", false, path).Code == http.StatusCreated; accepted != n.Dispatchable {
+			t.Errorf("%s: the tree says dispatchable %v, dispatching it was accepted: %v", path, n.Dispatchable, accepted)
+		}
+	}
+	for path, n := range tree() {
+		if n.Dispatchable {
+			t.Errorf("%s: dispatchable although it has a task or is not validated", path)
+		}
+	}
+	for _, task := range f.tasks(t) {
+		if len(task.DependsOn) != 0 {
+			t.Errorf("task of %s waits for %v, want nothing: one dependency is complete, the other has no task", task.SpecSourcePath, task.DependsOn)
+		}
+	}
+}
+
 // failOnUnsavableBackend refuses to save tasks whose prompt says so.
 type failOnUnsavableBackend struct{ store.StorageBackend }
 
@@ -184,7 +243,7 @@ func TestDispatchRoute_FailedBatchIsRolledBack(t *testing.T) {
 		f := newDispatchFixtureWithStore(t, s)
 		writeTestSpec(t, f.ws, first, testSpecValidated)
 		writeFanoutSpec(t, f.ws, "other/b.md", "validated", "unsavable", nil, nil)
-		wantResponse(t, f.post(t, "dispatch", false, first, second), http.StatusInternalServerError, "create task for "+second)
+		wantResponse(t, f.post(t, "dispatch", false, first, second), http.StatusInternalServerError, "task_not_saved")
 		f.assertNothingDispatched(t, first, second)
 	})
 	t.Run("spec cannot be written", func(t *testing.T) {
@@ -193,7 +252,7 @@ func TestDispatchRoute_FailedBatchIsRolledBack(t *testing.T) {
 		writeTestSpec(t, f.ws, second, testSpecValidated)
 		makeReadOnlyDir(t, filepath.Join(f.ws, "specs", "other"))
 		wantResponse(t, f.post(t, "dispatch", false, first, second),
-			http.StatusInternalServerError, "write the specs")
+			http.StatusInternalServerError, "spec_not_saved")
 		f.assertNothingDispatched(t, first, second)
 	})
 }
@@ -205,9 +264,9 @@ func TestDispatchRoute_FolderRefusals(t *testing.T) {
 	cases := []struct {
 		name, parent, child, want string
 	}{
-		{"the parent does not parse", unparseableSpec, testSpecValidated, "parse error"},
-		{"every child is archived", testSpecValidated, specInStatus(spec.StatusArchived), "no dispatchable leaves in subtree"},
-		{"a child is complete", testSpecValidated, specInStatus(spec.StatusComplete), `spec status is \"complete\"`},
+		{"the parent does not parse", unparseableSpec, testSpecValidated, "spec_unreadable"},
+		{"every child is archived", testSpecValidated, specInStatus(spec.StatusArchived), "spec_without_leaves"},
+		{"a child is complete", testSpecValidated, specInStatus(spec.StatusComplete), "spec_complete"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -263,9 +322,7 @@ func TestDispatchRoute_FailureLeavesEverySpecAsItWas(t *testing.T) {
 					t.Errorf("%s changed:\n%s\nwant:\n%s", path, got, want)
 				}
 			}
-			if tasks := f.tasks(t); len(tasks) != 0 {
-				t.Errorf("%d tasks are on the board, want none", len(tasks))
-			}
+			f.assertNoTasks(t)
 			if n := f.runner.RunCalls(); len(n) != 0 {
 				t.Errorf("the runner started %v", n)
 			}
@@ -293,13 +350,14 @@ func TestDispatchRoute_UnparseableSpec(t *testing.T) {
 	if len(resp.Dispatched) != 1 || resp.Dispatched[0].SpecPath != "specs/local/a.md" {
 		t.Errorf("dispatched = %+v, want the readable spec", resp.Dispatched)
 	}
-	if len(resp.Errors) != 1 || !strings.HasPrefix(resp.Errors[0].Error, "parse error") {
+	if len(resp.Errors) != 1 || resp.Errors[0].Code != "spec_unreadable" {
 		t.Errorf("errors = %+v, want the parse error of the other", resp.Errors)
 	}
 }
 
 // TestDispatchRoute_UndispatchErrors undispatches specs that cannot be released
-// next to one that can. The response lists each with its reason.
+// next to two that can, of which one names no real task. The response lists each
+// with its reason.
 func TestDispatchRoute_UndispatchErrors(t *testing.T) {
 	f := newDispatchFixture(t)
 	task := seedTask(t, f.store, store.TaskStatusDone)
@@ -310,19 +368,16 @@ func TestDispatchRoute_UndispatchErrors(t *testing.T) {
 	rec := f.post(t, "undispatch", false,
 		"specs/local/none.md", "specs/local/bad.md", "specs/local/odd.md", "specs/local/good.md")
 	wantResponse(t, rec, http.StatusOK, "")
-	resp := decodeResponse[struct {
-		Undispatched []undispatchResult `json:"undispatched"`
-		Errors       []dispatchError    `json:"errors"`
-	}](t, rec)
-	if want := []undispatchResult{{SpecPath: "specs/local/good.md", TaskID: task}}; !slices.Equal(resp.Undispatched, want) {
+	resp := decodeResponse[undispatchResponse](t, rec)
+	if want := []specTask{{SpecPath: "specs/local/odd.md", TaskID: "task-1"}, {SpecPath: "specs/local/good.md", TaskID: task}}; !slices.Equal(resp.Undispatched, want) {
 		t.Errorf("undispatched = %+v, want %+v", resp.Undispatched, want)
 	}
-	wantErrs := []string{"spec file not found", "parse error", "invalid dispatched_task_id"}
+	wantErrs := []string{"spec_not_found", "spec_unreadable"}
 	if len(resp.Errors) != len(wantErrs) {
 		t.Fatalf("errors = %+v, want %d", resp.Errors, len(wantErrs))
 	}
 	for i, want := range wantErrs {
-		if !strings.HasPrefix(resp.Errors[i].Error, want) {
+		if resp.Errors[i].Code != want {
 			t.Errorf("error %d = %+v, want %q", i, resp.Errors[i], want)
 		}
 	}
@@ -338,7 +393,7 @@ func TestDispatchRoute_UndispatchReadOnlySpec(t *testing.T) {
 	task := seedTask(t, f.store, store.TaskStatusDone)
 	writeTestSpec(t, f.ws, "specs/local/a.md", dispatchedAs(task))
 	makeReadOnlyDir(t, filepath.Join(f.ws, "specs", "local"))
-	wantResponse(t, f.post(t, "undispatch", false, "specs/local/a.md"), http.StatusBadRequest, "update frontmatter")
+	wantResponse(t, f.post(t, "undispatch", false, "specs/local/a.md"), http.StatusBadRequest, "spec_not_saved")
 	if s := readSpec(t, f.ws, "specs/local/a.md"); s.DispatchedTaskID == nil || *s.DispatchedTaskID != task {
 		t.Errorf("task link = %v, want %s", s.DispatchedTaskID, task)
 	}
@@ -354,16 +409,16 @@ func TestDispatchRoute_RefusedRequests(t *testing.T) {
 	writeTestSpec(t, noStore.ws, "specs/local/a.md", testSpecValidated)
 
 	for _, action := range []string{"dispatch", "undispatch"} {
-		wantResponse(t, f.post(t, action, false), http.StatusBadRequest, "paths must not be empty")
-		wantResponse(t, doSpecTransition(t, f.h, map[string]any{"action": action, "specs": "all"}), http.StatusBadRequest, "invalid JSON")
-		wantResponse(t, noWorkspace.post(t, action, false, "specs/local/a.md"), http.StatusInternalServerError, "no workspaces configured")
+		wantResponse(t, f.post(t, action, false), http.StatusBadRequest, "spec_path_missing")
+		wantResponse(t, doSpecTransition(t, f.h, map[string]any{"action": action, "specs": "all"}), http.StatusBadRequest, "invalid_body")
+		wantResponse(t, noWorkspace.post(t, action, false, "specs/local/a.md"), http.StatusServiceUnavailable, "no_workspace")
 		wantResponse(t, noStore.post(t, action, false, "specs/local/a.md"), http.StatusServiceUnavailable, "")
 	}
 
 	const target = "/api/specs/transition"
-	wantResponse(t, callRoute(t, f.h.SpecTransition, http.MethodPost, target, "{"), http.StatusBadRequest, "invalid JSON")
+	wantResponse(t, callRoute(t, f.h.SpecTransition, http.MethodPost, target, "{"), http.StatusBadRequest, "invalid_body")
 	wantResponse(t, callWithBrokenBody(f.h.SpecTransition, http.MethodPost, target, errors.New("connection reset")),
-		http.StatusBadRequest, "read body: connection reset")
+		http.StatusBadRequest, "invalid_body")
 	wantResponse(t, callWithBrokenBody(f.h.SpecTransition, http.MethodPost, target, &http.MaxBytesError{Limit: 1}),
-		http.StatusRequestEntityTooLarge, "request body too large")
+		http.StatusRequestEntityTooLarge, "body_too_large")
 }

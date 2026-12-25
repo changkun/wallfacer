@@ -79,9 +79,9 @@ Planning rounds that write spec files are committed per round and can be undone 
 
 Dispatching turns a validated leaf spec into a board task: press **d**, click **Dispatch** in the focused view, use `/dispatch` in chat, or multi-select specs in the explorer and dispatch the batch. Dispatching a validated non-leaf expands to its subtree's leaves.
 
-For each leaf, the server creates a task whose prompt is the spec body, tagged `spec-dispatched` plus the track name, wires `depends_on` relationships into task dependencies, and writes the task's ID back into the spec's `dispatched_task_id`. The whole batch is atomic: task creation and frontmatter writes either all succeed or all roll back. Drafted ancestors of a dispatched leaf are promoted along the way. Dispatching a spec that is not validated, or a non-leaf directly, fails without mutating anything.
+For each leaf, the server creates a task whose prompt is the spec body, tagged `spec-dispatched` plus the track name, wires `depends_on` relationships into task dependencies, and writes the task's ID back into the spec's `dispatched_task_id`. The whole batch is atomic: task creation and frontmatter writes either all succeed or all roll back. Drafted ancestors of a dispatched leaf are promoted along the way. A spec that is not validated is left out and named with the reason.
 
-**Undispatch** reverses the link: the linked task is cancelled if still live, `dispatched_task_id` is cleared, and the spec returns to `validated`.
+**Undispatch** reverses the link: the linked task is cancelled if it is not finished, with the agent that works on it, `dispatched_task_id` is cleared, and the spec returns to `validated`.
 
 ## Completion and the drift pipeline
 
@@ -104,7 +104,7 @@ A `specs/` directory of plain markdown files without frontmatter still renders: 
 
 ## Task prompts
 
-The explorer's **Task Prompts** section lists the board's backlog tasks (plus waiting tasks via the **W** toggle). Selecting one opens a task-mode focus: the task's prompt renders in the focused view, and the chat becomes a prompt-editing thread. Conversational rewrite requests ("make the error handling explicit") end with the agent writing the new prompt straight to the task through a bounded tool; each write is recorded on the task as a numbered prompt-round event.
+The explorer's **Task Prompts** section lists the board's backlog tasks (plus waiting tasks via the **W** toggle). Selecting one opens a task-mode focus: the task's prompt renders in the focused view, and the chat is about this prompt. A request for a change ("make the error handling explicit") ends with a new prompt on the task, and each change is recorded there as a numbered prompt-round event. A question gets an answer and leaves the prompt as it is, and so does a question the agent asks back.
 
 **Undo** in a task-mode thread rewinds the latest round by restoring the previous prompt and recording a revert event; no git operations are involved, since task prompts live in the task store rather than in files. Prompt editing locks as soon as the task leaves the backlog or waiting states and unlocks if it returns.
 

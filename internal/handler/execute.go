@@ -500,7 +500,7 @@ func (h *Handler) cancelTaskInternal(ctx context.Context, s *store.Store, id uui
 	if err != nil {
 		return nil, err
 	}
-	h.runner.KillContainer(id)
+	h.runner.StopAgents(id)
 	if task.Status == store.TaskStatusWaiting {
 		h.closeFeedbackWaitingSpan(ctx, id)
 	}
@@ -621,10 +621,6 @@ func (h *Handler) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 // task exists and (for archived=true) is in a done/cancelled status.
 // Invoked from the PATCH archived path (UpdateTask).
 func (h *Handler) applyArchive(ctx context.Context, s *store.Store, task store.Task, archived bool) error {
-	if archived {
-		// Safety net: stop any leaked worker containers.
-		h.runner.StopTaskWorker(task.ID)
-	}
 	if err := s.SetTaskArchived(ctx, task.ID, archived); err != nil {
 		return err
 	}

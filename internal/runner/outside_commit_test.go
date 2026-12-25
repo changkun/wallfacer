@@ -366,7 +366,7 @@ func TestEdge_SyncOfACancelledTask(t *testing.T) {
 			b.SyncWorktreesBackground(task.ID, "s0", store.TaskStatusWaiting)
 			waitUntil(t, "the resolver runs", func() bool { return len(b.launches()) == 1 })
 			steps := []func(){
-				func() { b.KillContainer(task.ID); b.settle() },
+				func() { b.StopAgents(task.ID); b.settle() },
 				func() {
 					if err := b.store.CancelTask(context.Background(), task.ID); err != nil {
 						t.Fatal(err)

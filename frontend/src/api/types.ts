@@ -2,7 +2,7 @@
 // written out to come from types.gen.ts; the rest is still kept by hand here.
 export type {
   ExecutionEnvironment, FailureCategory, HarnessID, RetryRecord, ReviewOutcome, SandboxActivity,
-  Task, TaskCommit, TaskEvent, TaskPage, TaskRecord, TaskStatus, TasksArchived, TasksUnarchived, TaskUsage,
+  SpanResult, Task, TaskCommit, TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskRecord, TaskStatus, TasksArchived, TasksUnarchived, TaskUsage, TurnUsageRecord,
 } from './types.gen';
 
 // --- Agent registry (GET /api/agents) ---
@@ -214,6 +214,8 @@ export interface ServerConfig {
   autosync: boolean;
   autopush: boolean;
   max_parallel: number;
+  /** The period Analytics opens with, in days; 0 is all time. */
+  agent_session_window_days?: number;
   sandboxes: string[];
   // Per-harness usability: id -> installed & activated. Absent = treat as usable.
   sandbox_usable?: Record<string, boolean>;

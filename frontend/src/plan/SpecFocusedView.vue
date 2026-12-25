@@ -7,18 +7,19 @@ import { renderDocument, renderMarkdown } from '../lib/markdown';
 import { enhanceMermaid } from '../lib/mermaidRender';
 import { parseSpecFrontmatter } from './specFrontmatter';
 import { useRouter } from 'vue-router';
-import { useAgentStore } from '../chat/agentSession';
+import { useSpecStore } from '../stores/specs';
 import { useConfigStore } from '../stores/config';
 import { useToastStore } from '../ui/toast';
-import { useGithubPrStore } from '../task/githubPr';
+import { loadPull } from '../task/pull';
 import { useDialogStore } from '../ui/dialog';
+import { useResource } from '../ui/resource';
 import FloatingToc from './FloatingToc.vue';
 import SpecCommentsLayer from './SpecCommentsLayer.vue';
 import { taskLink } from '../lib/links';
 
 const emit = defineEmits<{ focusSibling: [path: string]; sendChat: [text: string] }>();
 
-const agentStore = useAgentStore();
+const specs = useSpecStore();
 const config = useConfigStore();
 const toast = useToastStore();
 const dialog = useDialogStore();
@@ -26,7 +27,7 @@ const router = useRouter();
 const {
   focusedSpecPath, focusedIsIndex, focusedNode, tree, staleCandidates,
   focusedTaskId, focusedTaskTitle, focusedTaskPrompt,
-} = storeToRefs(agentStore);
+} = storeToRefs(specs);
 
 const staleCandidate = computed(() =>
   focusedSpecPath.value ? staleCandidates.value[focusedSpecPath.value] : undefined,
@@ -42,7 +43,7 @@ const affects = computed(() => focusedNode.value?.spec?.affects ?? []);
 const changedAffects = computed(() => new Set(staleCandidate.value?.files ?? []));
 
 function focusRelated(path: string) {
-  agentStore.focusSpec(path);
+  specs.focusSpec(path);
 }
 function shortSpecPath(p: string): string {
   return p.replace(/^specs\//, '').replace(/\.md$/, '');
@@ -188,12 +189,12 @@ function openDispatchedTask() {
 }
 
 // The spec's PR is the PR of its dispatched task; surface a link when present.
-const prStore = useGithubPrStore();
-const specPr = computed(() =>
-  dispatchedTaskId.value ? prStore.prFor(dispatchedTaskId.value) : undefined);
-watch(dispatchedTaskId, (id) => {
-  if (id && prStore.prFor(id) === undefined) void prStore.fetchTaskPR(id);
-}, { immediate: true });
+const pull = useResource(
+  async (signal) => (dispatchedTaskId.value ? (await loadPull(dispatchedTaskId.value, signal)).pull_request : null),
+  { forgetOn: [dispatchedTaskId] },
+);
+// Without one, or without GitHub, there is simply no link.
+const specPr = computed(() => pull.data.value);
 
 const metaParts = computed(() => {
   const out: string[] = [];
@@ -339,7 +340,7 @@ async function onStaleCandidateAction(action: 'stale' | 'dismiss-stale') {
   actionBusy.value = true;
   try {
     await api('POST', '/api/specs/transition', { action, path: focusedSpecPath.value });
-    await agentStore.fetchStaleCandidates();
+    await specs.fetchStaleCandidates();
     await loadCurrent();
     toast.push(action === 'stale' ? 'Spec marked stale' : 'Stale candidate dismissed', { kind: 'success' });
   } catch (e) {

@@ -1,0 +1,18 @@
+<script setup lang="ts">
+// The dialogs that change a task, over whatever page asked for them.
+import { computed } from 'vue';
+import { useTaskStore } from '../stores/tasks';
+import { useUiStore } from '../stores/ui';
+import EditTaskDialog from './EditTaskDialog.vue';
+import LimitsDialog from './LimitsDialog.vue';
+
+const tasks = useTaskStore();
+const ui = useUiStore();
+const edited = computed(() => (ui.editTaskId ? tasks.find(ui.editTaskId) : null));
+const limited = computed(() => (ui.limitsTaskId ? tasks.find(ui.limitsTaskId) : null));
+</script>
+
+<template>
+  <EditTaskDialog v-if="edited" :key="edited.id" :task="edited" @close="ui.editTaskId = null" />
+  <LimitsDialog v-if="limited" :key="limited.id" :task="limited" @close="ui.limitsTaskId = null" />
+</template>

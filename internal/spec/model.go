@@ -12,6 +12,8 @@ import (
 )
 
 // Status represents the lifecycle state of a spec document.
+//
+//ts:export SpecStatus
 type Status string
 
 // Status constants for the spec lifecycle state machine.
@@ -26,6 +28,8 @@ const (
 )
 
 // Effort is a rough size estimate for a spec's implementation work.
+//
+//ts:export SpecEffort
 type Effort string
 
 // Effort constants for spec sizing.
@@ -37,6 +41,9 @@ const (
 )
 
 // Date wraps time.Time for YAML frontmatter dates in YYYY-MM-DD format.
+//
+//ts:export SpecDate
+//ts:type string
 type Date struct {
 	time.Time
 }
@@ -63,6 +70,8 @@ func (d Date) MarshalJSON() ([]byte, error) {
 }
 
 // Spec represents a parsed spec document with its YAML frontmatter and body.
+//
+//ts:export SpecHeader
 type Spec struct {
 	Title            string   `yaml:"title" json:"title"`
 	Status           Status   `yaml:"status" json:"status"`

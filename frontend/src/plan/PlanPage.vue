@@ -3,7 +3,8 @@ import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { useAgentStore } from '../chat/agentSession';
-import type { SpecNode, SpecIndexMeta, SpecProgress, SpecGroup } from '../chat/agentSession';
+import { useSpecStore } from '../stores/specs';
+import type { SpecNode, SpecIndexMeta, SpecProgress, SpecGroup } from '../stores/specs';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useSse } from '../lib/useSse';
@@ -17,9 +18,10 @@ import { useShortcuts } from '../ui/shortcuts';
 const route = useRoute();
 const router = useRouter();
 const agentStore = useAgentStore();
+const specs = useSpecStore();
 const config = useConfigStore();
 const tasks = useTaskStore();
-const { tree, treeIndex, treeLoading, focusedSpecPath } = storeToRefs(agentStore);
+const { tree, treeIndex, treeLoading, focusedSpecPath } = storeToRefs(specs);
 
 // ── Layout state machine ───────────────────────────────────────────
 //
@@ -125,12 +127,12 @@ watch(focusedSpecPath, (path) => {
 function focusSibling(path: string) {
   // Match against the loaded tree; if unknown, ignore (could be a docs link
   // we don't render in the tree).
-  if (agentStore.tree.find(n => n.path === path)) {
-    agentStore.focusSpec(path);
+  if (specs.tree.find(n => n.path === path)) {
+    specs.focusSpec(path);
   } else {
     // Fall back to focusing anyway; loadCurrent will surface the error
     // state if the path is invalid.
-    agentStore.focusSpec(path);
+    specs.focusSpec(path);
   }
 }
 
@@ -148,7 +150,7 @@ onMounted(async () => {
   // SpecTreePanel only mounts under the three-pane layout but the layout
   // itself is gated on tree.length > 0 || treeIndex. Without an
   // unconditional initial fetch the page would deadlock on chat-first.
-  void agentStore.fetchTree();
+  void specs.fetchTree();
 
   // Translate legacy hash deep-link.
   const hashPath = readHashPath();
@@ -170,7 +172,7 @@ onMounted(async () => {
     const stop = watch(tree, (v) => {
       if (v.length === 0) return;
       if (v.find(n => n.path === focus)) {
-        agentStore.focusSpec(focus);
+        specs.focusSpec(focus);
       }
       stop();
     }, { immediate: true });
@@ -188,7 +190,7 @@ useSse({
           progress?: Record<string, SpecProgress>;
           groups?: SpecGroup[];
         };
-        agentStore.applyTree({
+        specs.applyTree({
           nodes: d.nodes ?? [],
           index: d.index ?? null,
           progress: d.progress ?? {},

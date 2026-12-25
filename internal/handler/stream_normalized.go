@@ -7,7 +7,7 @@ import (
 	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"net/http"
+	"io"
 
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -76,32 +76,13 @@ func toNormalized(evt harness.Event) normalizedEvent {
 	return out
 }
 
-// normalizingWriter wraps the log ResponseWriter and rewrites the raw,
-// harness-native NDJSON stream into normalized-event NDJSON on the fly. It
-// buffers across Write calls so a JSON line split across chunk boundaries is
-// still parsed exactly once; finish() flushes any trailing newline-less line.
-//
-// It is installed at the top of StreamLogs so every downstream serve path
-// (live relay, stored turns, phase filters) inherits normalization without
-// change. Lines the harness does not recognize (KindUnknown) and non-JSON
-// noise (stderr, blank lines) are dropped — the raw view still carries
-// them; the normalized view is events only.
+// normalizingWriter turns the output of a harness into one normalizedEvent per
+// line. A line may come in pieces; finish sends the last one when it has no end.
+// Lines that are no event of the harness, such as warnings, are left out.
 type normalizingWriter struct {
-	w   http.ResponseWriter
+	w   io.Writer
 	h   harness.Harness
 	buf []byte
-}
-
-func (nw *normalizingWriter) Header() http.Header { return nw.w.Header() }
-
-func (nw *normalizingWriter) WriteHeader(code int) { nw.w.WriteHeader(code) }
-
-// Flush satisfies http.Flusher so the live-stream path (which asserts
-// w.(http.Flusher)) keeps flushing through the wrapper to the client.
-func (nw *normalizingWriter) Flush() {
-	if f, ok := nw.w.(http.Flusher); ok {
-		f.Flush()
-	}
 }
 
 func (nw *normalizingWriter) Write(p []byte) (int, error) {

@@ -36,7 +36,7 @@ type Role struct {
 	// Capabilities is a declarative list of what the agent needs
 	// from its execution environment. Values are stable strings
 	// ("workspace.read", "workspace.write", "board.context"); the
-	// runner translates them into concrete container mounts and
+	// runner decides by them which folders the agent is given, and
 	// the Flow UI surfaces them to the user.
 	Capabilities []string
 

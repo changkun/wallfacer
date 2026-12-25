@@ -144,9 +144,8 @@ type TaskKind string
 
 // TaskKind constants.
 const (
-	TaskKindTask     TaskKind = ""         // default; regular implementation task
-	TaskKindPlanning TaskKind = "planning" // spec planning session task
-	TaskKindRoutine  TaskKind = "routine"  // scheduler template; spawns instance tasks on its interval
+	TaskKindTask    TaskKind = ""        // default; regular implementation task
+	TaskKindRoutine TaskKind = "routine" // scheduler template; spawns instance tasks on its interval
 )
 
 // SandboxActivity identifies which phase of a task a container run belongs to.
@@ -689,15 +688,14 @@ type TaskEvent struct {
 
 	// ActorSub is the principal ID (JWT `sub`) of the caller who caused
 	// this event. Empty for events written on anonymous calls, by the
-	// runner's background goroutines (see ActorType "system"), or on
+	// runner's background goroutines, or on
 	// pre-Phase-2 records deserialized from disk. Populated by
 	// InsertEvent when the context carries a resolved principal.
 	ActorSub string `json:"actor_sub,omitempty"`
 
 	// ActorType categorizes who caused the event. Values: "user" (a
-	// signed-in human), "service" (a service account JWT), "apikey" (a
-	// request gated only by WALLFACER_SERVER_API_KEY), "system" (the
-	// runner / a background goroutine with no request context), or
-	// empty (legacy / anonymous local deployment).
+	// signed-in human), "service" (a service account JWT), or empty
+	// (anonymous, which includes a request that carries only the server's
+	// API key, and the runner).
 	ActorType string `json:"actor_type,omitempty"`
 }

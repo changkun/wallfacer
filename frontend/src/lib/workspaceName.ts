@@ -1,9 +1,7 @@
 // How a workspace and its folders are named on screen. Paths come from the
 // server's machine and may be Windows paths.
 
-export function basename(path: string): string {
-  return path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path;
-}
+import { basename } from './paths';
 
 /** The path with the home directory as "~". */
 export function shortPath(path: string): string {

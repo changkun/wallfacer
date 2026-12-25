@@ -1,0 +1,47 @@
+<script setup lang="ts">
+// A part of the open task: a heading, what can be done with it, and its content.
+defineProps<{ title: string; note?: string }>();
+</script>
+
+<template>
+  <section class="open-section">
+    <header>
+      <h3>{{ title }}</h3>
+      <span v-if="note" class="open-section__note">{{ note }}</span>
+      <div class="open-section__tools"><slot name="tools" /></div>
+    </header>
+    <slot />
+  </section>
+</template>
+
+<style scoped>
+.open-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.open-section > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  min-height: 26px;
+}
+h3 {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--ink);
+}
+.open-section__note {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.open-section__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+</style>

@@ -483,7 +483,7 @@ func (h *Handler) DeleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	}
 	task, err := h.moveToTrash(r.Context(), s, id, req.Reason)
 	if task != nil && task.Status == store.TaskStatusInProgress {
-		h.runner.KillContainer(id) // also when only the cancellation was stored
+		h.runner.StopAgents(id) // also when only the cancellation was stored
 	}
 	switch {
 	case errors.Is(err, errCommitting):

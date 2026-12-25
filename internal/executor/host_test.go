@@ -52,7 +52,7 @@ func TestNewHostBackend_UnresolvedClaudeDefersToLaunch(t *testing.T) {
 		t.Fatal("expected non-nil backend")
 	}
 
-	_, lerr := b.Launch(context.Background(), ContainerSpec{
+	_, lerr := b.Launch(context.Background(), Spec{
 		Name:    "wallfacer-test-unresolved-claude",
 		Env:     map[string]string{"WALLFACER_AGENT": "claude"},
 		WorkDir: t.TempDir(),
@@ -94,7 +94,7 @@ func TestNewHostBackend_MissingCodexIsTolerated(t *testing.T) {
 
 // launchAndDrain runs Launch with a minimal spec and returns the parsed NDJSON
 // init record the fakeagent emits. Useful for asserting argv / env wiring.
-func launchAndDrain(t *testing.T, b *HostBackend, spec ContainerSpec) map[string]any {
+func launchAndDrain(t *testing.T, b *HostBackend, spec Spec) map[string]any {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -125,7 +125,7 @@ func TestHostBackend_Launch_Argv(t *testing.T) {
 		t.Fatalf("new: %v", err)
 	}
 
-	spec := ContainerSpec{
+	spec := Spec{
 		Name:    "wallfacer-test-argv",
 		Env:     map[string]string{"WALLFACER_AGENT": "claude"},
 		Cmd:     []string{"-p", "hello world", "--model", "sonnet-4-6"},
@@ -152,7 +152,7 @@ func TestHostBackend_Launch_NoFastPrompt(t *testing.T) {
 	bin := buildFakeAgent(t, "fakeagent")
 	b, _ := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, CodexBinary: bin})
 
-	spec := ContainerSpec{
+	spec := Spec{
 		Name:    "wallfacer-test-nofast",
 		Env:     map[string]string{"WALLFACER_AGENT": "claude"},
 		Cmd:     []string{"-p", "hi"},
@@ -168,7 +168,7 @@ func TestHostBackend_Launch_ResumeFlag(t *testing.T) {
 	bin := buildFakeAgent(t, "fakeagent")
 	b, _ := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, CodexBinary: bin})
 
-	spec := ContainerSpec{
+	spec := Spec{
 		Name:    "wallfacer-test-resume",
 		Env:     map[string]string{"WALLFACER_AGENT": "claude"},
 		Cmd:     []string{"-p", "continue", "--resume", "sess-42"},
@@ -190,7 +190,7 @@ func TestHostBackend_Launch_EnvMerge(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	spec := ContainerSpec{
+	spec := Spec{
 		Name:    "wallfacer-test-envmerge",
 		EnvFile: envFile,
 		Env: map[string]string{
@@ -227,7 +227,7 @@ func TestHostBackend_Launch_WorkDirIsUsed(t *testing.T) {
 		resolved = wd
 	}
 
-	spec := ContainerSpec{
+	spec := Spec{
 		Name:    "wallfacer-test-workdir",
 		Env:     map[string]string{"WALLFACER_AGENT": "claude"},
 		Cmd:     []string{"-p", "hi"},
@@ -245,7 +245,7 @@ func TestHostBackend_Launch_RejectsContainerPath(t *testing.T) {
 	bin := buildFakeAgent(t, "fakeagent")
 	b, _ := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, CodexBinary: bin})
 
-	spec := ContainerSpec{
+	spec := Spec{
 		Name:    "wallfacer-test-reject",
 		Env:     map[string]string{"WALLFACER_AGENT": "claude"},
 		Cmd:     []string{"-p", "hi"},
@@ -264,7 +264,7 @@ func TestHostBackend_Launch_MissingAgentEnv(t *testing.T) {
 	bin := buildFakeAgent(t, "fakeagent")
 	b, _ := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, CodexBinary: bin})
 
-	_, err := b.Launch(context.Background(), ContainerSpec{
+	_, err := b.Launch(context.Background(), Spec{
 		Name:    "wallfacer-test-noagent",
 		Cmd:     []string{"-p", "hi"},
 		WorkDir: t.TempDir(),
@@ -278,7 +278,7 @@ func TestHostBackend_Kill_Escalates(t *testing.T) {
 	bin := buildFakeAgent(t, "fakeagent")
 	b, _ := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, CodexBinary: bin})
 
-	spec := ContainerSpec{
+	spec := Spec{
 		Name: "wallfacer-test-kill",
 		Env: map[string]string{
 			"WALLFACER_AGENT": "claude",
@@ -333,7 +333,7 @@ func TestHostBackend_List(t *testing.T) {
 	b, _ := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, CodexBinary: bin})
 
 	// Use a sleeping fakeagent so List catches it mid-flight.
-	spec := ContainerSpec{
+	spec := Spec{
 		Name: "wallfacer-list-a",
 		Env: map[string]string{
 			"WALLFACER_AGENT": "claude",
@@ -400,7 +400,7 @@ func TestBuildChildEnv_ParsesEnvFile(t *testing.T) {
 	}
 
 	b := &HostBackend{}
-	env, err := b.buildChildEnv(ContainerSpec{
+	env, err := b.buildChildEnv(Spec{
 		EnvFile: path,
 		Env:     map[string]string{"A": "overlaid"}, // spec.Env wins on collision
 	})

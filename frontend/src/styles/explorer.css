@@ -174,9 +174,6 @@
 .explorer-node--file {
   font-weight: 400;
 }
-.explorer-node--hidden {
-  opacity: 0.55;
-}
 
 /* Disclosure chevron: an SVG mask in currentColor, matching the plan tree's
    .stp-chev so the two trees read as one component. Files render an empty
@@ -199,9 +196,6 @@
 .explorer-node__toggle.is-open {
   transform: rotate(90deg);
   background-color: var(--ink-2);
-}
-.explorer-node--loading .explorer-node__toggle {
-  animation: om-pulse-soft 1s infinite;
 }
 
 /* File/folder icon */

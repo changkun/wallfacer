@@ -21,7 +21,7 @@ import (
 )
 
 // setupRunnerWithCmd creates a Store and Runner for testing with a custom
-// container command. Useful when tests need to control container output.
+// agent command. Useful when tests need to control agent output.
 // Accepts testing.TB so it can be used from both *testing.T and *testing.B.
 func setupRunnerWithCmd(t testing.TB, workspaces []string, cmd string) (*store.Store, *Runner) {
 	t.Helper()
@@ -53,7 +53,6 @@ func setupRunnerWithCmd(t testing.TB, workspaces []string, cmd string) (*store.S
 	resolved := resolveTestCmd(cmd)
 	r := NewRunner(s, RunnerConfig{
 		AgentNice:        -1, // deterministic fake-process deadlines
-		Command:          cmd,
 		Workspaces:       workspaces,
 		WorktreesDir:     worktreesDir,
 		HostClaudeBinary: resolved,
@@ -63,7 +62,7 @@ func setupRunnerWithCmd(t testing.TB, workspaces []string, cmd string) (*store.S
 	return s, r
 }
 
-// JSON fixtures for container output tests.
+// JSON fixtures for agent output tests.
 const (
 	endTurnOutput   = `{"result":"task complete","session_id":"sess1","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.001}`
 	waitingOutput   = `{"result":"need feedback","session_id":"sess1","stop_reason":"","is_error":false,"total_cost_usd":0.001}`
@@ -76,7 +75,7 @@ const (
 // ---------------------------------------------------------------------------
 
 // TestRunEndTurnTransitionsToDone verifies that Run moves the task to "done"
-// when the container exits with stop_reason=end_turn.
+// when the agent exits with stop_reason=end_turn.
 func TestRunEndTurnTransitionsToDone(t *testing.T) {
 	repo := setupTestRepo(t)
 	cmd := fakeCmdScript(t, endTurnOutput, 0)
@@ -316,7 +315,7 @@ func TestSyncWorktreesAlreadyUpToDate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wt, br, err := runner.setupWorktrees(task.ID)
+	wt, br, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,7 +349,7 @@ func TestSyncWorktreesBehindMain(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wt, br, err := runner.setupWorktrees(task.ID)
+	wt, br, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -399,7 +398,7 @@ func TestSyncWorktreesNonGitWorkspaceSkipped(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wt, br, err := runner.setupWorktrees(task.ID)
+	wt, br, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -460,7 +459,7 @@ func TestRunWithPreexistingWorktrees(t *testing.T) {
 
 	// Pre-create worktrees and persist them in the store (simulates a task
 	// that already started and has existing worktrees).
-	wt, br, err := r.setupWorktrees(task.ID)
+	wt, br, err := r.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -492,7 +491,7 @@ func TestSyncWorktreesUnknownTask(t *testing.T) {
 	runner.SyncWorktrees(uuid.New(), "", "waiting")
 }
 
-// TestRunUsageAccumulation verifies that token usage returned by the container
+// TestRunUsageAccumulation verifies that token usage returned by the agent
 // is accumulated in the task store.
 func TestRunUsageAccumulation(t *testing.T) {
 	repo := setupTestRepo(t)
@@ -521,7 +520,7 @@ func TestRunUsageAccumulation(t *testing.T) {
 }
 
 // TestRunCostMultiTurn verifies that per-invocation cost and token values from
-// each container invocation are accumulated correctly. The agent's -p mode
+// each agent invocation are accumulated correctly. The agent's -p mode
 // reports per-invocation totals (not session-cumulative), so each turn's values
 // represent only that turn's consumption and should be summed directly.
 func TestRunCostMultiTurn(t *testing.T) {
@@ -561,7 +560,7 @@ func TestRunCostMultiTurn(t *testing.T) {
 
 // TestRunCostResumedFromWaiting verifies that cost/token values are summed
 // correctly when a task goes waiting → in_progress (feedback resume). Each
-// container invocation reports per-invocation values that are accumulated,
+// agent invocation reports per-invocation values that are accumulated,
 // including oversight sub-agent calls that are now also tracked.
 func TestRunCostResumedFromWaiting(t *testing.T) {
 	repo := setupTestRepo(t)
@@ -573,7 +572,7 @@ func TestRunCostResumedFromWaiting(t *testing.T) {
 	//   1 → call2: oversight for waiting  (synchronous)       +0.04, +150in, +70out
 	//   2 → call2: implementation turn 2  (→ done)            +0.04, +150in, +70out
 	//   3 → call2: commit message gen     (not accumulated)
-	//   4 → call2: oversight for done     (background goroutine, after WaitBackground)
+	//   4 → call2: oversight for done     (background goroutine)
 	//                                                          +0.04, +150in, +70out
 	// Grand total: 0.15, 550 input, 260 output.
 	call1 := `{"result":"need input","session_id":"s1","stop_reason":"","is_error":false,"total_cost_usd":0.03,"usage":{"input_tokens":100,"output_tokens":50}}`
@@ -604,7 +603,7 @@ func TestRunCostResumedFromWaiting(t *testing.T) {
 	r.Run(task.ID, "continue", *waiting.SessionID, false)
 	// Wait for all background goroutines (oversight) to finish so the
 	// cost totals are deterministic before we read the final values.
-	r.WaitBackground()
+	r.backgroundWg.Wait()
 	final, _ := s.GetTask(ctx, task.ID)
 	if final.Status != "waiting" {
 		t.Fatalf("expected waiting, got %q", final.Status)
@@ -653,7 +652,7 @@ func TestSyncWorktreesPrevStatusRestored(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wt, br, err := runner.setupWorktrees(task.ID)
+	wt, br, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -902,7 +901,7 @@ func TestRunTestRunFailVerdictWhenNoMarker(t *testing.T) {
 }
 
 // TestRunTestRunDefaultStopReasonSetsFail verifies that when the test
-// agent's container produces an empty stop_reason (the "default" case), the
+// agent produces an empty stop_reason (the "default" case), the
 // task is still correctly transitioned to "waiting" with last_test_result set
 // to "fail" — NOT left as "" ("unverified"). This covers the scenario where
 // the agent's --verbose flag appends extra JSON after the result message and
@@ -1127,7 +1126,7 @@ func TestSyncWorktreesBehindMainDirtyWorktree(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wt, br, err := runner.setupWorktrees(task.ID)
+	wt, br, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1191,7 +1190,7 @@ func TestSyncWorktreesConflictDirtyWorktreePreservesStash(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wt, br, err := runner.setupWorktrees(task.ID)
+	wt, br, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1262,7 +1261,7 @@ func TestSyncWorktreesConflictDirtyWorktreePreservesStash(t *testing.T) {
 func TestSyncWorktreesConflictHandedOffToAgent(t *testing.T) {
 	repo := setupTestRepo(t)
 
-	// First container invocation: resolver call — empty output causes an
+	// First agent invocation: resolver call — empty output causes an
 	// "empty output" error, simulating a resolver that cannot fix conflicts.
 	// Second invocation: Run() — returns waitingOutput so the task ends up
 	// in "waiting" (agent reviewed the conflict and needs user feedback).
@@ -1275,7 +1274,7 @@ func TestSyncWorktreesConflictHandedOffToAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wt, br, err := runner.setupWorktrees(task.ID)
+	wt, br, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1305,7 +1304,7 @@ func TestSyncWorktreesConflictHandedOffToAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// SyncWorktrees detects the conflict, the resolver fails (empty container
+	// SyncWorktrees detects the conflict, the resolver fails (empty agent
 	// output), and the new code hands off to Run() with a conflict prompt.
 	// Run() returns waitingOutput (stop_reason="") → task ends up in "waiting".
 	runner.SyncWorktrees(task.ID, "", "waiting")
@@ -1477,9 +1476,9 @@ func TestSyncWorktrees_PreservesTestVerdictAfterCleanSync(t *testing.T) {
 // Mock executor tests
 // ---------------------------------------------------------------------------
 
-// setupRunnerWithMockBackend creates a Store and Runner whose container calls
+// setupRunnerWithMockBackend creates a Store and Runner whose agent calls
 // are routed through the provided MockSandboxBackend instead of a real
-// container runtime. The runner still needs a real git workspace for worktree
+// process. The runner still needs a real git workspace for worktree
 // setup; pass a repo returned by setupTestRepo(t) (or nil for tasks that skip
 // worktree setup).
 func setupRunnerWithMockBackend(t testing.TB, workspaces []string, mock *MockSandboxBackend) (*store.Store, *Runner) {
@@ -1489,10 +1488,10 @@ func setupRunnerWithMockBackend(t testing.TB, workspaces []string, mock *MockSan
 	return s, r
 }
 
-// filterTaskCalls returns only Launch calls for task execution containers,
-// excluding oversight, title, and other background agent containers.
-func filterTaskCalls(calls []ContainerCall) []ContainerCall {
-	var filtered []ContainerCall
+// filterTaskCalls returns only Launch calls for task execution agents,
+// excluding oversight, title, and other background agents.
+func filterTaskCalls(calls []LaunchCall) []LaunchCall {
+	var filtered []LaunchCall
 	for _, c := range calls {
 		if strings.HasPrefix(c.Name, "wallfacer-oversight-") ||
 			strings.HasPrefix(c.Name, "wallfacer-title-") {
@@ -1509,7 +1508,7 @@ func filterTaskCalls(calls []ContainerCall) []ContainerCall {
 func TestMockMaxTokensAutoContinue(t *testing.T) {
 	repo := setupTestRepo(t)
 	mock := &MockSandboxBackend{
-		responses: []ContainerResponse{
+		responses: []LaunchResponse{
 			{Stdout: []byte(`{"result":"partial","session_id":"sess1","stop_reason":"max_tokens","is_error":false,"total_cost_usd":0.001}`)},
 			{Stdout: []byte(`{"result":"done","session_id":"sess1","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.001}`)},
 		},
@@ -1545,7 +1544,7 @@ func TestMockMaxTokensAutoContinue(t *testing.T) {
 func TestMockPauseTurnAutoContinue(t *testing.T) {
 	repo := setupTestRepo(t)
 	mock := &MockSandboxBackend{
-		responses: []ContainerResponse{
+		responses: []LaunchResponse{
 			{Stdout: []byte(`{"result":"paused","session_id":"sess2","stop_reason":"pause_turn","is_error":false,"total_cost_usd":0.001}`)},
 			{Stdout: []byte(`{"result":"done","session_id":"sess2","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.001}`)},
 		},
@@ -1580,7 +1579,7 @@ func TestMockPauseTurnAutoContinue(t *testing.T) {
 func TestAPanicFailsTheTask(t *testing.T) {
 	for _, flowID := range []string{"", "steps"} {
 		t.Run("flow "+flowID, func(t *testing.T) {
-			mock := &MockSandboxBackend{responses: []ContainerResponse{{Panic: true}}}
+			mock := &MockSandboxBackend{responses: []LaunchResponse{{Panic: true}}}
 			s, r := setupRunnerWithMockBackend(t, []string{setupTestRepo(t)}, mock)
 			r.flows = withFlows(flow.Flow{Slug: "steps", Steps: []flow.Step{{AgentSlug: "impl"}}})
 			ctx := t.Context()
@@ -1609,7 +1608,7 @@ func TestMockSessionIDPassedToResume(t *testing.T) {
 	repo := setupTestRepo(t)
 	const wantSession = "session-abc-123"
 	mock := &MockSandboxBackend{
-		responses: []ContainerResponse{
+		responses: []LaunchResponse{
 			// Turn 1: max_tokens so the loop continues; session_id is captured.
 			{Stdout: []byte(`{"result":"partial","session_id":"` + wantSession + `","stop_reason":"max_tokens","is_error":false,"total_cost_usd":0.001}`)},
 			// Turn 2: end_turn to terminate the loop.

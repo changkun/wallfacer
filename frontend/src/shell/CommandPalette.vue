@@ -5,12 +5,12 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
 import { useLayer } from '../ui/layers';
-import { useAgentStore } from '../chat/agentSession';
+import { useSpecStore } from '../stores/specs';
 import { useUiStore } from '../stores/ui';
 import { usePaletteRows, type PaletteRow } from './usePaletteRows';
 
 const ui = useUiStore();
-const plans = useAgentStore();
+const specs = useSpecStore();
 
 const query = ref('');
 const selected = ref('');
@@ -30,7 +30,7 @@ watch(() => ui.showPalette, (open) => {
   query.value = ui.paletteSeed;
   ui.paletteSeed = '';
   selected.value = '';
-  if (!plans.tree.length) void plans.fetchTree();
+  if (!specs.tree.length) void specs.fetchTree();
 }, { immediate: true });
 
 function run(what: { run: () => unknown } | undefined) {

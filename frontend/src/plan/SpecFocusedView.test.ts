@@ -19,7 +19,7 @@ import { createApp, nextTick, type App } from 'vue';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 import { createPinia, setActivePinia, type Pinia } from 'pinia';
 import SpecFocusedView from './SpecFocusedView.vue';
-import { useAgentStore } from '../chat/agentSession';
+import { useSpecStore } from '../stores/specs';
 import { useConfigStore } from '../stores/config';
 
 // vi.hoisted so the spy exists when the hoisted vi.mock factory runs.
@@ -67,10 +67,10 @@ describe('SpecFocusedView mermaid rendering', () => {
   it('enhances mermaid placeholders already rendered at mount', async () => {
     // Focused-task prompt populated before mount: renderedTaskPrompt is
     // non-empty at watcher registration and never changes afterward.
-    const agentStore = useAgentStore();
-    agentStore.focusedTaskId = 't1';
-    agentStore.focusedTaskTitle = 'Task';
-    agentStore.focusedTaskPrompt = PROMPT;
+    const specs = useSpecStore();
+    specs.focusedTaskId = 't1';
+    specs.focusedTaskTitle = 'Task';
+    specs.focusedTaskPrompt = PROMPT;
 
     router.push('/');
     await router.isReady();
@@ -98,9 +98,9 @@ describe('SpecFocusedView mermaid rendering', () => {
     ['archived', true, 'read-only'],
   ])('explains the next action for %s specs', async (status, isLeaf, expected) => {
     useConfigStore().server = { workspaces: ['/tmp/ws'] } as never;
-    const agentStore = useAgentStore();
-    agentStore.applyTree({ nodes: [{ path: 'specs/example.md', is_leaf: isLeaf, spec: { title: 'Example', status } } as never], index: null, progress: {} });
-    agentStore.focusedSpecPath = 'specs/example.md';
+    const specs = useSpecStore();
+    specs.applyTree({ nodes: [{ path: 'specs/example.md', is_leaf: isLeaf, spec: { title: 'Example', status } } as never], index: null, progress: {} });
+    specs.focusedSpecPath = 'specs/example.md';
     vi.stubGlobal('fetch', vi.fn(async () => new Response(`---\ntitle: Example\nstatus: ${status}\n---\nExample scope.\n`)));
     await router.push('/');
     await router.isReady();

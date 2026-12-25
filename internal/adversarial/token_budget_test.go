@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 )
 
 // Started as "claude", the test binary answers for the author of the work.
@@ -49,7 +50,7 @@ func TestVerify_CacheTokensAreNotInTheBudget(t *testing.T) {
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
-	mock := &runner.MockRunner{
+	mock := &runnertest.MockRunner{
 		RunCriticRoundFn: func(context.Context, string, harness.ID, string, time.Duration) (runner.CriticRoundResult, error) {
 			return runner.CriticRoundResult{Text: oneAttack, InputTokens: 10, OutputTokens: 5, CacheReadTokens: 9000}, nil
 		},

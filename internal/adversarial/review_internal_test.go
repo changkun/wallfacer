@@ -16,6 +16,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 )
 
 // TestHarnessCritic_RunsInThrowawayCwd proves the critic is invoked in the
@@ -24,7 +25,7 @@ import (
 func TestHarnessCritic_RunsInThrowawayCwd(t *testing.T) {
 	var gotCwd string
 	var gotSb harness.ID
-	mock := &runner.MockRunner{
+	mock := &runnertest.MockRunner{
 		RunCriticRoundFn: func(_ context.Context, _ string, sb harness.ID, cwd string, _ time.Duration) (runner.CriticRoundResult, error) {
 			gotCwd, gotSb = cwd, sb
 			return runner.CriticRoundResult{
@@ -60,7 +61,7 @@ func TestHarnessCritic_RunsInThrowawayCwd(t *testing.T) {
 // to CriticInput.Cwd (the patch-only / no-isolation path).
 func TestHarnessCritic_FallsBackToInputCwd(t *testing.T) {
 	var gotCwd string
-	mock := &runner.MockRunner{
+	mock := &runnertest.MockRunner{
 		RunCriticRoundFn: func(_ context.Context, _ string, _ harness.ID, cwd string, _ time.Duration) (runner.CriticRoundResult, error) {
 			gotCwd = cwd
 			return runner.CriticRoundResult{Text: "ok"}, nil
@@ -84,10 +85,6 @@ func TestCriticHarnessForFork_Rotates(t *testing.T) {
 		if got := v.criticHarnessForFork(fork); got != w {
 			t.Errorf("fork %d -> %q, want %q", fork, got, w)
 		}
-	}
-	// Empty rotation falls back to Claude rather than panicking on modulo-by-zero.
-	if got := (&ReviewVerifier{}).criticHarnessForFork(1); got != harness.Claude {
-		t.Errorf("empty rotation fork 1 -> %q, want claude", got)
 	}
 }
 
@@ -134,7 +131,7 @@ func TestNewCriticWorktree_CreatesAndCleansUp(t *testing.T) {
 // TestNewReviewVerifier_DefaultsToClaude proves the variadic constructor degrades
 // to a single Claude critic when no harnesses are supplied.
 func TestNewReviewVerifier_DefaultsToClaude(t *testing.T) {
-	v, ok := NewReviewVerifier(&runner.MockRunner{}).(*ReviewVerifier)
+	v, ok := NewReviewVerifier(&runnertest.MockRunner{}).(*ReviewVerifier)
 	if !ok {
 		t.Fatal("NewReviewVerifier did not return *ReviewVerifier")
 	}

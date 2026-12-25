@@ -1,22 +1,7 @@
-/* Shared progress affordances for incrementally-appearing / streaming content.
-   Reused across the task-detail activity stream, oversight phases, and other
-   live surfaces so "work is happening" reads consistently instead of content
-   popping in suddenly. The agent-session chat keeps its own scoped copy. */
-
-/* Each newly-arrived item eases in rather than popping. */
-@keyframes wf-content-in {
-  from { opacity: 0; transform: translateY(3px); }
-  to { opacity: 1; transform: none; }
-}
-
-/* A bright band sweeps the text left-to-right to signal in-progress work. */
+/* A bright band sweeps over the text while something is at work. */
 @keyframes wf-text-shimmer {
   from { background-position: -150% 0; }
   to { background-position: 150% 0; }
-}
-
-.wf-fade-in {
-  animation: wf-content-in 240ms ease-out both;
 }
 
 .wf-shimmer-text {
@@ -37,7 +22,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wf-fade-in { animation: none; }
   .wf-shimmer-text {
     animation: none;
     background: none;

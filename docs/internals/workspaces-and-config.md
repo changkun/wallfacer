@@ -107,7 +107,7 @@ The `internal/harness` package defines harness identities as `ID` constants and 
 - **`Pi`** (`"pi"`): execs the pi CLI; no credential fields.
 - **`Topos`** (`"topos"`): in-process, not a subprocess. Runs through the embedded topos runtime (`internal/agentgraph`); supports system prompts and usage reporting but not resume or MCP. Experimental/opt-in.
 
-Execution for the subprocess harnesses is host-process. The runner execs the selected CLI as a host process with the task's git worktree as CWD (`internal/runner/runner.go`, `HostBackend` in `internal/executor/host.go`); there is no container start, image pull, or bind-mount. The `WALLFACER_AGENT` env var the runner injects records which CLI was selected.
+Execution for the subprocess harnesses is host-process. The runner execs the selected CLI as a host process with the task's git worktree as CWD (`internal/runner/agent.go`, `HostBackend` in `internal/executor/host.go`); there is no container start, image pull, or bind-mount. The `WALLFACER_AGENT` env var the runner injects records which CLI was selected.
 
 `harness.DefaultFrom(value)` returns the parsed identity or falls back to `Claude` for unknown values.
 
@@ -122,9 +122,9 @@ Execution for the subprocess harnesses is host-process. The runner execs the sel
 5. **Env-file default** (`WALLFACER_DEFAULT_SANDBOX`).
 6. **Hardcoded fallback** (`Claude`).
 
-Tiers 2-6 live in `Runner.sandboxForTaskActivity()` (`internal/runner/container.go`); tier 1 sits above them in `harnessForRole`, so the pin short-circuits the per-task chain entirely. `Task.SandboxByActivity` is typed `map[SandboxActivity]harness.ID` (`internal/store/models.go`).
+Tiers 2-6 live in `Runner.sandboxForTaskActivity()` (`internal/runner/routing.go`); tier 1 sits above them in `harnessForRole`, so the pin short-circuits the per-task chain entirely. `Task.SandboxByActivity` is typed `map[SandboxActivity]harness.ID` (`internal/store/models.go`).
 
-Activities consulted by the env-file tier (`Runner.sandboxFromEnvForActivity()`, `internal/runner/container.go`):
+Activities consulted by the env-file tier (`Runner.sandboxFromEnvForActivity()`, `internal/runner/routing.go`):
 
 | Activity | Env variable | Purpose |
 |---|---|---|
@@ -134,7 +134,7 @@ Activities consulted by the env-file tier (`Runner.sandboxFromEnvForActivity()`,
 | `oversight` | `WALLFACER_SANDBOX_OVERSIGHT` | Oversight summary generation |
 | `commit_message` | `WALLFACER_SANDBOX_COMMIT_MESSAGE` | Commit message generation |
 
-The `SandboxActivity` constant set in `internal/store/models.go` also includes `refinement`, `agent-session`, `test`, and `oversight-test`. These are not switched on by the env-file tier (the resolution switch covers only the six rows above). `test` and `oversight-test` exist for usage attribution, and `refinement` is vestigial now that prompt refinement runs as the Plan task-mode chat rather than a dedicated routed agent.
+The `SandboxActivity` constant set in `internal/store/models.go` also includes `refinement`, `agent-session`, `test`, and `oversight-test`. These are not switched on by the env-file tier (the resolution switch covers only the five rows above). `test` and `oversight-test` exist for usage attribution, and `refinement` is vestigial now that prompt refinement runs as the Plan task-mode chat rather than a dedicated routed agent.
 
 ### Host CLI resolution
 
@@ -148,6 +148,7 @@ There is no `--image` flag and no container start. The host backend selects the 
 
 - Claude: `CLAUDE_DEFAULT_MODEL` (title generation uses `CLAUDE_TITLE_MODEL` with fallback to the default).
 - Codex: `CODEX_DEFAULT_MODEL` (title generation uses `CODEX_TITLE_MODEL` with fallback to the default).
+- Cursor, OpenCode, Pi: none; without a model on the task the CLI chooses.
 
 ### Credential gate
 
@@ -194,9 +195,9 @@ This design means that `PUT /api/env` can safely omit token fields, they are pre
 
 ### Propagation to Running Components
 
-The env file is re-read on every agent process launch (`r.modelFromEnvForSandbox`, etc.), so changes made via the UI take effect immediately for new tasks without a server restart. Already-running tasks are unaffected, they received their environment when the process was spawned.
+The env file is re-read on every agent process launch (`Runner.modelFromEnvForSandbox`, etc.), so changes made via the UI take effect immediately for new tasks without a server restart. Already-running tasks are unaffected, they received their environment when the process was spawned.
 
-The path handed to `--env-file` is resolved per-launch by `Runner.resolveEnvFile()`. When the configured env file (which may be overridden via `ENV_FILE` / `--env-file` to a transient location, e.g. a `mktemp` path under `/var/folders` that macOS's tmp-reaper purges after a few idle days) is missing at launch time, it falls back to the canonical default `~/.wallfacer/.env`. This keeps long-idle scheduled tasks from dying with an opaque `--env-file ... no such file` launch error (a failure mode inherited from the container-era backend). The fallback only redirects to a known-good default; an unrelated missing path is passed through unchanged so the backend still surfaces its own diagnostic. The host backend is independently resilient, `HostBackend.buildChildEnv` merely warns and continues when the env file cannot be read.
+The path handed to `--env-file` is resolved per-launch by `Runner.resolveEnvFile()`. When the configured env file (which may be overridden via `ENV_FILE` / `--env-file` to a transient location, e.g. a `mktemp` path under `/var/folders` that macOS's tmp-reaper purges after a few idle days) is missing at launch time, it falls back to the canonical default `~/.wallfacer/.env`. This keeps long-idle scheduled tasks from failing. When the default is missing as well, the path is passed on unchanged, and `HostBackend.buildChildEnv` refuses the launch with an error that names the file.
 
 Watchers (auto-promoter, auto-retrier, etc.) do not directly subscribe to env file changes. They read configuration values from in-memory state on the `Handler` or `Runner` structs, which are populated from the env file at startup. Some values (like `MaxParallelTasks`) are re-read from the env file whenever they are needed by the promoter logic.
 

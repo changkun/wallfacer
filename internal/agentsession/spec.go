@@ -13,8 +13,8 @@ import (
 // buildSpec creates a launch spec for the agent process. The
 // runtime runs the agent CLI as a host process in the first configured
 // workspace; specs/ is a normal writable subdirectory of that cwd.
-func (p *Runtime) buildSpec(name string, sb harness.ID) executor.ContainerSpec {
-	spec := executor.ContainerSpec{
+func (p *Runtime) buildSpec(name string, sb harness.ID) executor.Spec {
+	spec := executor.Spec{
 		Name: name,
 		Labels: map[string]string{
 			"wallfacer.task.id":       agentSessionTaskID,

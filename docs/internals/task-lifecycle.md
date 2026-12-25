@@ -144,7 +144,7 @@ A run that fails ends as `failed` with its `FailureCategory`. The auto-retry wat
 1. The category is `container_crash`, `sync_error` or `worktree_setup`.
 2. The task has retries left for that category. `AutoRetryBudget` starts at two for the first two and at one for the third, and each retry spends one.
 3. `AutoRetryCount`, the number of automatic retries in all, is below `constants.MaxAutoRetries` (3).
-4. After a crash, agents can be started at all (the container circuit breaker is closed).
+4. After a crash, agents can be started at all (the launch circuit breaker is closed).
 
 `Store.AutoRetryTask` checks and spends in one change. Automatic retries never grant new ones; a retry by a person does.
 
@@ -173,7 +173,7 @@ When a task is created, a background goroutine (`runner.GenerateTitle`) runs a l
 
 ## Prompt Refinement
 
-Prompt refinement is the Plan task-mode chat. There are no dedicated refine routes or background refinement jobs. The agent session converses with the user about the task, and when both agree on an improved prompt the agent calls the `update_task_prompt` tool, which the console forwards as `POST /api/agent/tool/update_task_prompt` (`internal/handler/agentsession_tool.go`). The handler moves the prior prompt into history and sets the task's prompt to the new text. See [Plan Mode](plan-mode.md) for the task-mode chat flow.
+The prompt of a task that has not started is worked on in a task-mode chat in Plan. The user talks about the task, and a reply that marks a new prompt replaces the one of the task. The `prompt_round` event keeps the old prompt, so that the round can be undone. See [Plan Mode](plan-mode.md) for how a reply marks the prompt.
 
 ## Test Verification
 
@@ -350,7 +350,7 @@ Each `BoardTask` entry includes:
 | `stop_reason` | Last stop reason |
 | `usage` | Token/cost usage |
 | `branch_name` | Git branch name |
-| `worktree_mount` | Sibling worktree path exposed to the agent (if eligible) |
+| `worktree_mount` | Folder of the first repository of an eligible sibling |
 | `created_at` / `updated_at` | Timestamps |
 
 `SessionID` is deliberately excluded from `BoardTask` to prevent session hijacking between tasks.
