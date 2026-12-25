@@ -60,7 +60,7 @@ const title = (path: string) => {
   gap: 6px;
   padding: 10px 12px;
   border: 1px solid var(--rule);
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
 }
 .lost p {
   margin: 0;

@@ -76,7 +76,7 @@ async function remove() {
   <AppDialog :open="workspace !== null" size="wide" title="Workspace settings" :description="workspace ? workspaces.nameOf(workspace.id) : ''" @close="close">
     <template v-if="workspace">
       <p v-if="saving.error.value" class="workspace-error" role="alert">{{ saving.error.value }}</p>
-      <div class="card compact">
+      <div class="card">
         <div class="rows">
           <label class="row">
             <span class="row-main"><span class="row-title">Name</span></span>

@@ -183,7 +183,7 @@ const domId = (r: PaletteRow | undefined) => (r ? `palette-${r.id}` : undefined)
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 500 var(--fs-10) / 1.4 var(--font-mono);
+  font-size: 12px;
   color: var(--ink-3);
 }
 .palette-none {

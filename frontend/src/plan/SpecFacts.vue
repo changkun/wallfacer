@@ -54,7 +54,7 @@ const pull = useResource(
       <span class="pill" :class="`pill-${status.tone}`"><span class="pill-dot" />{{ status.label }}</span>
       <template v-if="!header.doc"><span>{{ kind }}</span><span v-if="header.effort">{{ labelOf(EFFORT, header.effort) }} effort</span></template>
       <span v-if="folder" :title="spec.workspace">{{ folder }}</span>
-      <span class="facts__path"><code :title="spec.path">{{ shortened(spec.path, 60) }}</code><CopyButton :text="spec.path" label="Copy the path" /></span>
+      <span class="facts__path"><span :title="spec.path">{{ shortened(spec.path, 60) }}</span><CopyButton :text="spec.path" label="Copy the path" /></span>
     </p>
     <dl v-if="!header.doc">
       <template v-if="linked">
@@ -81,7 +81,7 @@ const pull = useResource(
       </template>
       <template v-if="header.affects?.length">
         <dt>Affects</dt>
-        <dd><span v-for="path in header.affects" :key="path" class="facts__chip" :title="path"><code>{{ shortened(path) }}</code><span v-if="changed.has(path)" class="facts__changed">Changed since</span></span></dd>
+        <dd><span v-for="path in header.affects" :key="path" class="facts__chip" :title="path"><span>{{ shortened(path) }}</span><span v-if="changed.has(path)" class="facts__changed">Changed since</span></span></dd>
       </template>
       <template v-if="header.author || header.created">
         <dt>Written</dt>
@@ -110,10 +110,6 @@ const pull = useResource(
   align-items: center;
   gap: 4px;
   min-width: 0;
-}
-code {
-  font-family: var(--font-mono);
-  font-size: 12px;
   color: var(--ink-3);
   overflow-wrap: anywhere;
 }

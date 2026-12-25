@@ -33,7 +33,7 @@ const restoring = useAction(async (task: TaskRecord) => {
   <AppDialog :open="open" title="Trash" description="Deleted tasks, which you can put back on the board." size="wide" @close="emit('close')">
     <LoadState :of="deleted" failed="The trash could not be loaded." :is-empty="(list) => !list.length">
       <template #default="{ value }">
-        <ul class="card compact rows trash">
+        <ul class="card rows trash">
           <li v-for="task in value" :key="task.id" class="row">
             <div class="row-main">
               <span class="row-title" :title="taskName(task)">{{ taskName(task) }}</span>

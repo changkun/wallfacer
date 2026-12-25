@@ -138,9 +138,9 @@ watch(() => props.target, async (at) => {
   gap: 6px;
   padding: 8px 6px;
   border: none;
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   background: none;
-  font: 600 12px / 1.4 var(--font-mono);
+  font: 600 12px / 1.4 var(--font-sans);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
@@ -165,7 +165,7 @@ watch(() => props.target, async (at) => {
 }
 .diff-file__sums {
   flex: none;
-  font: 11px / 1.4 var(--font-mono);
+  font: 500 var(--fs-10) / 1.4 var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
 .is-add { --side: var(--ok); }
@@ -282,7 +282,7 @@ watch(() => props.target, async (at) => {
   width: 100%;
   padding: 7px 12px;
   border: 1px solid var(--accent-line);
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   background: var(--accent-tint);
   font: var(--fs-base) / 1.5 var(--font-sans);
   color: var(--ink);

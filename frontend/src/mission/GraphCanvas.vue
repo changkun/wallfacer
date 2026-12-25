@@ -369,7 +369,7 @@ const describe = (n: GraphNode) => `${n.kind === 'spec' ? 'Spec' : n.status === 
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--rule);
-  border-radius: var(--r-pill);
+  border-radius: var(--r-sm);
   background: var(--bg-card);
   cursor: default;
 }

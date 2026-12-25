@@ -5,7 +5,7 @@ defineProps<{ title: string }>();
 </script>
 
 <template>
-  <section class="card compact" :aria-label="title">
+  <section class="card" :aria-label="title">
     <header class="card-head">
       <slot name="icon" />
       <h2 class="settings-card__title">{{ title }}</h2>

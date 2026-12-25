@@ -40,6 +40,14 @@ you update.
 
 ### Changed
 
+- The navigation has the search, Artifacts and Routines at the top, and the other
+  pages in a group below. Settings, Docs, the theme and the account are in the menu
+  at its foot.
+
+- Buttons have the same corners as the fields beside them, and cards and menus have
+  smaller ones. Headings, states, tags, paths and counts are set in the font of the
+  rest of the console; the monospace font is left to code, commands and output.
+
 - Archived specs and tasks can be told from the others. In Plan they stand below the
   other specs of their track, with a box in place of the dot; in Mission Control
   they are drawn as outlines.

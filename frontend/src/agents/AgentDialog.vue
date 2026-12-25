@@ -111,7 +111,7 @@ async function cancel() {
           <label><span>Name</span><input :value="form.title" type="text" class="field" autocomplete="off" @input="rename(($event.target as HTMLInputElement).value)"></label>
           <label v-if="isNew">
             <span>Short name</span>
-            <input v-model.trim="form.slug" type="text" class="field mono" autocomplete="off" spellcheck="false" @input="named = true">
+            <input v-model.trim="form.slug" type="text" class="field" autocomplete="off" spellcheck="false" @input="named = true">
             <small>Names its file, and cannot be changed later.</small>
           </label>
         </div>
@@ -127,7 +127,7 @@ async function cancel() {
         </div>
         <label>
           <span>Prompt</span>
-          <textarea v-model="form.prompt" class="field mono" rows="12" spellcheck="false" />
+          <textarea v-model="form.prompt" class="field" rows="12" spellcheck="false" />
           <small>Comes before the text of the task, or before the answer of another agent. It can stay empty.</small>
         </label>
       </div>
@@ -210,7 +210,7 @@ async function cancel() {
   overflow: auto;
   border-radius: var(--r-sm);
   background: var(--bg-sunk);
-  font: 12px / 1.55 var(--font-mono);
+  font: var(--fs-base) / 1.55 var(--font-sans);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

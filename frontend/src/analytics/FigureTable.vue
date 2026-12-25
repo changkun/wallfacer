@@ -26,7 +26,7 @@ defineProps<{
 </script>
 
 <template>
-  <section class="card compact" :aria-label="title">
+  <section class="card" :aria-label="title">
     <div class="card-head figures-head">
       <h2 class="figures-title">{{ title }}</h2>
       <span v-if="note" class="figures-note">{{ note }}</span>

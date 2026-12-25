@@ -111,7 +111,7 @@ summary::-webkit-details-marker {
 .summary__commands > pre {
   margin: 6px 0 0;
   padding: 8px 12px;
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   background: var(--bg-sunk);
   font: 11.5px / 1.55 var(--font-mono);
   white-space: pre-wrap;

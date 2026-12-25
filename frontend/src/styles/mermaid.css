@@ -50,7 +50,7 @@
 .mermaid-error .mermaid-src {
   background: var(--bg-sunk);
   border: 1px dashed var(--rule-2);
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   padding: 12px;
   overflow-x: auto;
 }
@@ -93,7 +93,7 @@
   height: 28px;
   padding: 0 12px;
   border: 1px solid var(--rule-2);
-  border-radius: var(--r-pill);
+  border-radius: var(--r-sm);
   background: var(--bg-sunk);
   color: var(--ink);
   font-size: 12px;

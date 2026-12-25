@@ -154,7 +154,7 @@ const frame = ref<InstanceType<typeof AppDialog> | null>(null);
   box-sizing: border-box;
   padding: 10px 14px;
   border: 1px solid var(--rule);
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   font-size: var(--fs-base);
 }
 .prompts-error {

@@ -33,7 +33,7 @@ const { typed, field, choose, enter, busy, error } = useFolderChoice(async (path
       <span role="status">{{ workspaces.folderWindow ? 'Or enter its path' : 'The folder window of the system cannot be opened here. Enter the path of the folder.' }}</span>
       <span class="folder-chooser-line">
         <input
-          ref="field" v-model="typed" class="field mono" type="text" placeholder="~/projects/my-app" :aria-invalid="error !== ''"
+          ref="field" v-model="typed" class="field" type="text" placeholder="~/projects/my-app" :aria-invalid="error !== ''"
           autocomplete="off" autocapitalize="off" spellcheck="false"
         >
         <button type="submit" class="btn" :class="{ ghost: workspaces.folderWindow || !primary }" :disabled="!typed.trim() || busy('path')">{{ verb }}</button>

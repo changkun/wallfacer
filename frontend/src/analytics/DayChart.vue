@@ -39,7 +39,7 @@ function onKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <section class="card compact" :aria-label="title">
+  <section class="card" :aria-label="title">
     <div class="card-head chart-head">
       <h2 class="chart-title">{{ title }}</h2>
       <span v-if="chart.each > 1" class="chart-note">{{ chart.each }} days in each bar</span>

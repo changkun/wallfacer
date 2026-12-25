@@ -218,7 +218,7 @@ defineExpose({
   gap: 4px;
 }
 .composer__sign {
-  font-family: var(--font-mono);
+  font-size: var(--fs-md);
 }
 .composer__space {
   flex: 1;

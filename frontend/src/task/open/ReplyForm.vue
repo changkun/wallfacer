@@ -100,7 +100,7 @@ function onKeydown(e: KeyboardEvent) {
   padding: 0;
   border: none;
   background: none;
-  font: 11px / 1.5 var(--font-mono);
+  font: 500 var(--fs-10) / 1.5 var(--font-sans);
   color: var(--accent-ink);
   text-overflow: ellipsis;
   white-space: nowrap;

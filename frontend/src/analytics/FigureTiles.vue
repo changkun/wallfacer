@@ -4,7 +4,7 @@ defineProps<{ tiles: { name: string; value: string; exact?: string }[] }>();
 </script>
 
 <template>
-  <dl class="card compact tiles">
+  <dl class="card tiles">
     <div v-for="t in tiles" :key="t.name" class="tile" :title="t.exact">
       <dt>{{ t.name }}</dt>
       <dd>{{ t.value }}</dd>

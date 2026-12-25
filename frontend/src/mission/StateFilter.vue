@@ -7,7 +7,7 @@ const emit = defineEmits<{ toggle: [status: string] }>();
 </script>
 
 <template>
-  <section class="card compact key">
+  <section class="card key">
     <h2>Shown</h2>
     <div class="key__states">
       <label v-for="s in states" :key="s.status" class="key__state">

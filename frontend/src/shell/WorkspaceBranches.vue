@@ -116,7 +116,8 @@ function withTasks(e: unknown): unknown {
   align-items: center;
   gap: 1px;
   flex: none;
-  font: 500 var(--fs-10) / 1 var(--font-mono);
+  font: 500 var(--fs-10) / 1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
   color: var(--ink-3);
 }
 .branches .btn {

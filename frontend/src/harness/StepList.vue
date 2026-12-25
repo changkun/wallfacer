@@ -151,7 +151,7 @@ summary.steps__line:hover .steps__what {
   margin: 4px 0 6px;
   padding: 8px 12px;
   overflow: auto;
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   background: var(--bg-sunk);
   font: 11.5px / 1.55 var(--font-mono);
   color: var(--ink-2);

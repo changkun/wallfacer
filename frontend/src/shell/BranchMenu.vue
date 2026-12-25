@@ -104,7 +104,7 @@ function onEnter(e: Event) {
   border-radius: var(--r-sm);
   background: none;
   color: var(--ink-2);
-  font: 500 var(--fs-10) / 1 var(--font-mono);
+  font: 500 12px / 1 var(--font-sans);
   cursor: pointer;
 }
 .branch-button:hover {

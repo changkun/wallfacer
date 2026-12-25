@@ -25,7 +25,7 @@ mark.search-highlight {
   min-height: 32px;
   padding: 5px 28px 5px 30px;
   border: 1px solid var(--rule);
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   background: var(--bg-sunk);
   color: var(--ink);
   font: inherit;

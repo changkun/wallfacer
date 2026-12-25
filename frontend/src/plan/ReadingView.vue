@@ -294,7 +294,7 @@ const send = (text: string) => comments.create(props.path!, text, writing.value!
 .reading__write {
   padding: 8px 10px;
   border: 1px solid var(--accent-line);
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   background: var(--bg-card);
 }
 .reading__write blockquote {

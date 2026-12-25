@@ -74,7 +74,7 @@
 
   /* Match wallfacer's tighter corner radius on the floating chrome. */
   --border-radius-lg: var(--r-lg) !important;
-  --border-radius-md: var(--r-md) !important;
+  --border-radius-md: var(--r-sm) !important;
 }
 
 /* The links to Excalidraw's own pages in its help; the list of keys stays. */

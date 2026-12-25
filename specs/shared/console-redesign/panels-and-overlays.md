@@ -33,14 +33,13 @@ describes.
 
 | Shape | Class | Used for |
 |---|---|---|
-| Popover, a lifted card near its button or at the top of the window | `.pop`; the menus and lists of `ui/` draw the same surface with a smaller radius | Search, menus, lists of a select, notices |
+| Popover, a lifted card near its button or at the top of the window | `.pop`; the menus and lists of `ui/` draw the same surface | Search, menus, lists of a select, notices |
 | Dialog, a card in the middle of the window | `.dialog` | Questions, forms, settings of a workspace, an open task |
 | Panel, a region at an edge of the page | `.dock-region`, `.explorer-panel` | Terminal, files |
 
 ## Popovers
 
-A popover has a border, the radius `--r-xl` (`--r-lg` for menus and lists) and
-the shadow `--sh-pop`. What does
+A popover has a border, the radius `--r-lg` and the shadow `--sh-pop`. What does
 not fit scrolls inside it.
 
 - **Search** (`CommandPalette.vue`, 680 px wide, near the top of the window): the

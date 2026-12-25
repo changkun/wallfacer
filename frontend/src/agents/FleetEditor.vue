@@ -64,7 +64,7 @@ defineExpose({ mayLeave });
       <label><span>Name</span><input v-model="draft.name" type="text" class="field" autocomplete="off"></label>
       <label v-if="draft.isNew">
         <span>Short name</span>
-        <input v-model.trim="draft.slug" type="text" class="field mono" autocomplete="off" spellcheck="false" @input="named = true">
+        <input v-model.trim="draft.slug" type="text" class="field" autocomplete="off" spellcheck="false" @input="named = true">
         <small>Names its file, and cannot be changed later.</small>
       </label>
     </div>

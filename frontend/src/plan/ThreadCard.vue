@@ -59,7 +59,7 @@ const settle = useAction(() => comments.file(props.thread, resolved.value ? 'reo
   gap: 6px;
   padding: 8px 10px;
   border: 1px solid var(--rule);
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   background: var(--bg-card);
   font-size: var(--fs-base);
 }

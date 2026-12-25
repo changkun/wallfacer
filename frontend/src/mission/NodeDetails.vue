@@ -51,7 +51,7 @@ const pull = useResource(async (signal) => (task.value?.branch_name ? (await loa
 </script>
 
 <template>
-  <section class="card compact node">
+  <section class="card node">
     <p class="node__state"><span class="node__dot" :class="{ 'node__dot--task': node.kind === 'task' }" :style="{ background: state.color }" /> {{ node.kind === 'spec' ? 'Spec' : 'Task' }}<template v-if="node.status !== 'routine'"> · {{ state.label }}</template><template v-else> that repeats</template><template v-if="node.archived && node.status !== 'archived'">, archived</template></p>
     <h2 class="node__name">{{ node.label }}</h2>
     <p v-if="task && node.status === 'routine'" class="node__quiet">{{ interval(intervalOf(task)) }}. {{ nextRun(task, now) }}.</p>

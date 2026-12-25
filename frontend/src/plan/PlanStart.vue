@@ -41,7 +41,6 @@ p {
   color: var(--ink-2);
 }
 code {
-  font-family: var(--font-mono);
   font-size: 12px;
 }
 .start__chat.start__chat {

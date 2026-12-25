@@ -32,7 +32,7 @@
   height: 24px;
   padding: 0 3px 0 9px;
   box-sizing: border-box;
-  border-radius: var(--r-pill);
+  border-radius: var(--r-xs);
   background: var(--tint-neutral);
   font-size: 12px;
 }

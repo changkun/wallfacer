@@ -22,7 +22,7 @@ defineProps<{ spec: Spec; stale?: SpecStaleCandidate; next: string; actions: Spe
         <AppIcon name="warning" :size="14" />
         <span class="notice__text">
           This spec may be stale. Changed since it was last updated:
-          <template v-for="(file, i) in stale.files" :key="file"><template v-if="i">, </template><code :title="file">{{ shortened(file) }}</code></template>.
+          <template v-for="(file, i) in stale.files" :key="file"><template v-if="i">, </template><span :title="file">{{ shortened(file) }}</span></template>.
         </span>
         <button type="button" class="btn sm ghost" :disabled="actions.busy()" @click="actions.markStale(spec)">Mark as stale</button>
         <button type="button" class="btn sm ghost" :disabled="actions.busy()" title="The spec still describes the code" @click="actions.keepAsIs(spec)">Dismiss</button>
@@ -49,7 +49,7 @@ defineProps<{ spec: Spec; stale?: SpecStaleCandidate; next: string; actions: Spe
   gap: 6px 10px;
   margin: 0;
   padding: 8px 12px;
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   background: var(--bg-sunk);
   font-size: var(--fs-base);
   line-height: 1.45;
@@ -66,9 +66,5 @@ defineProps<{ spec: Spec; stale?: SpecStaleCandidate; next: string; actions: Spe
 .notice strong {
   margin-right: 6px;
   color: var(--ink);
-}
-.notice code {
-  font-family: var(--font-mono);
-  font-size: 12px;
 }
 </style>

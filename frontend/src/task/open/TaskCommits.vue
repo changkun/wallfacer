@@ -30,7 +30,7 @@ const several = computed(() => new Set(commits.data.value?.map((c) => c.reposito
           <details v-for="c in value" :key="c.repository + c.hash" class="commit">
             <summary>
               <AppIcon name="chevron-right" :size="12" />
-              <code>{{ c.hash.slice(0, 7) }}</code>
+              <span class="commit__hash">{{ c.hash.slice(0, 7) }}</span>
               <span class="commit__subject" :title="c.subject">{{ c.subject }}</span>
               <span v-if="several" class="commit__quiet" :title="c.repository">{{ basename(c.repository) }}</span>
               <time class="commit__quiet" :title="`${c.author}, ${dateTime(c.authored_at, now)}`">{{ ago(c.authored_at, now) }}</time>
@@ -68,8 +68,9 @@ const several = computed(() => new Set(commits.data.value?.map((c) => c.reposito
 .commit[open] > summary > svg {
   rotate: 90deg;
 }
-.commit code {
-  font: 11.5px / 1.5 var(--font-mono);
+.commit__hash {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--ink-3);
 }
 .commit__subject {

@@ -60,7 +60,7 @@ async function ask() {
   gap: 6px;
   padding: 8px 10px;
   border: 1px solid var(--rule);
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   background: var(--bg-card);
 }
 .missing p {

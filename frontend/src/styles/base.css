@@ -58,10 +58,12 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 code,
-kbd,
 pre,
 samp {
   font-family: var(--font-mono);
+}
+kbd {
+  font-family: inherit;
 }
 pre {
   white-space: pre-wrap;

@@ -8,7 +8,7 @@ const route = useRoute();
 <template>
   <main class="unknown-page">
     <h1>Page not found</h1>
-    <p>Wallfacer has no page at <code>{{ route.path }}</code>.</p>
+    <p>Wallfacer has no page at {{ route.path }}.</p>
     <RouterLink :to="BOARD" class="btn">Go to the board</RouterLink>
   </main>
 </template>

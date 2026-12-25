@@ -143,7 +143,7 @@ watch([open, at], async () => {
   background: var(--bg-sunk);
   border: 1px solid var(--rule);
   color: var(--ink);
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   padding: 4px 10px;
   font: inherit;
   font-size: var(--fs-base);

@@ -58,6 +58,6 @@ const emit = defineEmits<{ remove: [path: string] }>();
 .workspace-folders li > span {
   flex: 1;
   min-width: 0;
-  font: 500 12px/1.4 var(--font-mono);
+  font-size: 12px;
 }
 </style>

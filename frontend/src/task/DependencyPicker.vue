@@ -106,7 +106,7 @@ function onKeydown(e: KeyboardEvent) {
   height: 24px;
   padding: 0 6px;
   border: none;
-  border-radius: var(--r-pill);
+  border-radius: var(--r-sm);
   background: none;
   color: var(--ink-3);
   font: inherit;

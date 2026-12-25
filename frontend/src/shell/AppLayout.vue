@@ -119,7 +119,7 @@ useShortcuts({
   margin: 8px 8px 8px 0;
   background: var(--bg);
   border: 1px solid var(--rule);
-  border-radius: var(--r-main);
+  border-radius: var(--r-xl);
   box-shadow: var(--sh-main);
   /* The card clips its corners; the page scrolls inside its own column. */
   overflow: hidden;

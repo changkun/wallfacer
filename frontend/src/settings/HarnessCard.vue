@@ -102,7 +102,7 @@ const signIn = useHarnessSignIn(props.of.signIn?.provider ?? '', async () => {
         <span v-else class="row-help">{{ f.help }}</span>
       </span>
       <input
-        class="row-end field mono" :type="f.kind === 'secret' ? 'password' : 'text'" :value="valueOf(f)" :placeholder="hintIn(f)"
+        class="row-end field" :type="f.kind === 'secret' ? 'password' : 'text'" :value="valueOf(f)" :placeholder="hintIn(f)"
         :list="f.kind === 'model' && models.length ? modelList : undefined" :aria-invalid="!!problem(f)"
         autocomplete="off" spellcheck="false" @input="type(f.id, ($event.target as HTMLInputElement).value)"
       >

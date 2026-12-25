@@ -9,7 +9,8 @@
 
 :root,
 [data-theme="light"] {
-  /* Typography — Inter for UI, the system monospace stack for data and code.
+  /* Typography — Inter for all of the interface. The monospace of the system is
+     for what is run, edited or compared: commands, output, files and diffs.
      Instrument Serif is for the names of the products only. */
   --font-sans:
     "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -25,18 +26,15 @@
   --fs-lg: 15px;
   --fs-xl: 17px;
   --fs-2xl: 22px;
-  --tracking-label: 0.14em; /* small capitals over a group */
 
-  /* Radii. Concentric: a control nested in a surface takes the surface radius
-     minus the padding between them (14px card, 8px padding, 6px control). */
-  --r-xs: 6px; /* controls nested in a 14px card with 8px padding */
-  --r-sm: 8px;
-  --r-md: 10px;
-  --r-row: 12px; /* nav rows and chips */
-  --r-lg: 14px;
-  --r-xl: 18px;
-  --r-main: 20px;
-  --r-pill: 999px;
+  /* Radii. A control has the same corners as the field beside it, and what lies
+     inside a surface takes the radius of the surface less the padding between
+     them: 12px card, 4px padding, 8px row; 8px track, 3px padding, 5px thumb. */
+  --r-xs: 5px; /* inside a control, and the small marks of a state */
+  --r-sm: 8px; /* controls, rows, notes */
+  --r-lg: 12px; /* cards and menus */
+  --r-xl: 14px; /* dialogs and the page */
+  --r-pill: 999px; /* switches and bars that measure something */
 
   /* Space */
   --sp-3: 8px;
@@ -138,47 +136,6 @@
   /* Terminal surface follows the active theme. */
   --terminal-bg: var(--bg-sunk);
   --terminal-fg: var(--ink);
-
-  /* The names that the shared latere-ui components read. Nothing in src/ uses
-     them. The glass is opaque and without blur, as the package describes it
-     for people who want less transparency. */
-  --text: var(--ink);
-  --text-secondary: var(--ink-2);
-  --text-muted: var(--ink-3);
-  --border: var(--rule);
-  --border-strong: var(--rule-2);
-  --bg-surface: var(--bg-card);
-  --bg-raised: var(--bg-sunk);
-  --accent-hover: var(--accent-2);
-  --accent-subtle: var(--accent-tint);
-  --shadow: var(--sh-2);
-  --shadow-lg: var(--sh-pop);
-  --fs-micro: var(--fs-10);
-  --fs-body-sm: var(--fs-base);
-  --fw-medium: 500;
-  --fw-semibold: 600;
-  --glass-bg: var(--bg-card);
-  --glass-bg-ultrathin: var(--bg-card);
-  --glass-bg-thin: var(--bg-card);
-  --glass-bg-thick: var(--bg-card);
-  --glass-smoke-strong: var(--ink);
-  --glass-smoke-ink: var(--bg);
-  --glass-blur: 0;
-  --glass-blur-ultrathin: 0;
-  --glass-blur-thin: 0;
-  --glass-blur-thick: 0;
-  --glass-saturate: 100%;
-  --glass-brightness: 1;
-  --glass-border: var(--rule);
-  --glass-highlight: transparent;
-  --glass-edge-top: none;
-  --glass-pill-fill: var(--bg-sunk);
-  --shadow-glass: var(--sh-pop);
-  --shadow-glass-hover: var(--sh-pop);
-  --glass-edge: var(--sh-pop);
-  --glass-edge-thick: var(--sh-pop);
-  --glass-radius: var(--r-xl);
-  --radius-pill: var(--r-pill);
 }
 
 [data-theme="dark"] {
@@ -228,8 +185,4 @@
   --tint-neutral: color-mix(in srgb, var(--ink) 8%, transparent);
 
   --terminal-bg: var(--bg-deep);
-}
-
-.mono {
-  font-family: var(--font-mono);
 }

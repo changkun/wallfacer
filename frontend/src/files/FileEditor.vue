@@ -122,7 +122,7 @@ watch(() => tabs.focusWanted === props.path && !!editor.value, async (wanted) =>
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 12px var(--font-mono);
+  font-size: 12px;
   color: var(--ink-3);
 }
 .file-editor__said {

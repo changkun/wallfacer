@@ -113,14 +113,6 @@ describe('material is matte', () => {
     expect(read('src/main.ts')).not.toContain('latere-ui/glass');
     expect(read('src/App.vue')).not.toContain('useLiquidGlass');
   });
-
-  it('glass tokens the shared components still read are pinned opaque', () => {
-    for (const k of ['--glass-blur', '--glass-blur-thin', '--glass-blur-thick']) {
-      expect(defaultLight.tokens[k]).toBe('0');
-    }
-    expect(defaultLight.tokens['--glass-bg']).toBe('var(--bg-card)');
-    expect(defaultLight.tokens['--glass-edge-top']).toBe('none');
-  });
 });
 
 // ---- 2. palettes derive -----------------------------------------------------
@@ -199,10 +191,41 @@ describe('primitives.css defines the shared classes', () => {
     expect(css).toMatch(new RegExp(`(^|[,\\s])${esc}(\\s|,|\\{)`, 'm'));
   });
 
-  it('the primary button is ink on canvas and the pill is mono uppercase', () => {
+  // The rules that name a token, as "file selector".
+  const where = (token: string) => [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.css')].map(rel).flatMap((file) => {
+    const whole = read(file);
+    const styles = (file.endsWith('.vue') ? whole.split(/<style[^>]*>/).slice(1).join('\n') : whole).replace(/\/\*[\s\S]*?\*\//g, '');
+    return [...styles.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, , does]) => does.includes(`var(${token})`)).map(([, on]) => `${file.split('/').at(-1)} ${on.trim().replace(/\s+/g, ' ')}`);
+  }).sort();
+
+  it('the monospace font is for what is run, edited or compared, and for no part of the interface', () => {
+    expect(where('--font-mono')).toEqual([
+      'AnswerView.vue .answer__why > code',
+      'DiffFileView.vue .diff-lines',
+      'OverviewTab.vue .overview__raw, .overview__problem > pre',
+      'PullRequest.vue .pull__command > code',
+      'StepList.vue .steps__line > code',
+      'StepList.vue .steps__step > pre',
+      'TranscriptView.vue .transcript__raw',
+      'WorkSummary.vue .summary__commands > pre',
+      'base.css code, pre, samp',
+      'primitives.css .field.mono',
+      'prose.css .prose-content code',
+    ]);
+  });
+
+  it('no control is a capsule: only switches and bars that measure something are round', () => {
+    expect(where('--r-pill')).toEqual([
+      'AppSwitch.vue .app-switch__track',
+      'TaskSide.vue .side__bar',
+      'TimelineTab.vue .timeline__axis',
+      'TimelineTab.vue .timeline__axis > i',
+      'card.css .task-card__budget',
+    ]);
+  });
+
+  it('the primary button is ink on canvas', () => {
     expect(css).toMatch(/\.btn \{[^}]*background: var\(--ink\);[^}]*color: var\(--bg\);/s);
-    expect(css).toMatch(/\.pill \{[^}]*text-transform: uppercase;/s);
-    expect(css).toMatch(/\.pill \{[^}]*var\(--font-mono\)/s);
   });
 
   // Color and geometry come from tokens in every stylesheet and component.
@@ -227,14 +250,12 @@ describe('primitives.css defines the shared classes', () => {
 describe('the styles hold what is used', () => {
   const code = [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.ts')].filter((f) => !f.endsWith('.test.ts')).map((f) => readFileSync(f, 'utf8'));
   const sheets = walk(resolve(root, 'src'), '.css').map((f) => ({ file: rel(f), css: readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '') }));
-  const shared = resolve(root, 'node_modules/latere-ui/src');
-  const theirs = [...walk(shared, '.vue'), ...walk(shared, '.ts'), ...walk(shared, '.css')].map((f) => readFileSync(f, 'utf8')).join('\n');
   const ours = [...code, ...sheets.map((s) => s.css)].join('\n');
   const readIn = (text: string) => new Set([...text.matchAll(/var\((--[\w-]+)|['"`](--[\w-]+)['"`]/g)].map((m) => m[1] ?? m[2]));
   const defined = new Set([...read('src/styles/tokens.css').matchAll(/^ {2}(--[\w-]+):/gm)].map((m) => m[1]));
 
-  it('every token is read, here or by the shared components', () => {
-    const used = new Set([...readIn(ours), ...readIn(theirs)]);
+  it('every token is read', () => {
+    const used = readIn(ours);
     expect([...defined].filter((t) => !used.has(t))).toEqual([]);
   });
 
@@ -244,9 +265,9 @@ describe('the styles hold what is used', () => {
     expect([...readIn(ours)].filter((t) => !known.has(t))).toEqual([]);
   });
 
-  // Classes that other code puts on the page: highlight.js, xterm, CodeMirror,
-  // Excalidraw, and the shared account menu.
-  const FOREIGN = /^(hljs|xterm|cm|excalidraw|lu|tc|js)(-|$)|^(class|function|language|inherited)_+$/;
+  // Classes that other code puts on the page: highlight.js, xterm, CodeMirror
+  // and Excalidraw.
+  const FOREIGN = /^(hljs|xterm|cm|excalidraw|tc|js)(-|$)|^(class|function|language|inherited)_+$/;
   it.each(sheets.filter((s) => s.file.startsWith('src/styles/')).map((s) => [s.file, s.css]))('%s has no class that nothing wears', (_, css) => {
     const classes = new Set([...css.replace(/url\([^)]*\)/g, '').matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1]));
     const worn = (name: string) => {
@@ -257,7 +278,8 @@ describe('the styles hold what is used', () => {
     expect([...classes].filter((c) => !FOREIGN.test(c) && !worn(c))).toEqual([]);
   });
 
-  it('the shared package brings no stylesheet of its own', () => {
-    for (const text of code) expect(text).not.toMatch(/ConsoleSidebar|latere-ui\/console|latere-ui\/glass|useLiquidGlass/);
+  it('the shared package gives the session and nothing that is seen', () => {
+    const taken = code.flatMap((text) => [...text.matchAll(/import (?!type)([^;]*?) from 'latere-ui([^']*)'/g)].map((m) => m[1] + m[2]));
+    expect(taken).toEqual(['{ createSessionStore }']);
   });
 });

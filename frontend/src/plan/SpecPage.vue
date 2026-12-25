@@ -85,7 +85,7 @@ useShortcuts({
         </SpecFacts>
         <SpecNotices :spec="spec" :stale="stale" :next="next?.text ?? ''" :actions="actions" />
       </template>
-      <code v-else class="spec-page__path">{{ path }}</code>
+      <span v-else class="spec-page__path">{{ path }}</span>
       <p v-if="unreadable" class="spec-page__broken" role="alert">
         <AppIcon name="alert" />
         <span>The header of this spec cannot be read, so the spec is missing in the list. {{ content.unclosed ? 'Its last line, “---”, is missing.' : 'Repair the lines between the two “---” at the top of the file.' }}</span>
@@ -110,7 +110,6 @@ useShortcuts({
   margin-bottom: 22px;
 }
 .spec-page__path {
-  font-family: var(--font-mono);
   font-size: 12px;
   color: var(--ink-3);
   overflow-wrap: anywhere;
@@ -121,7 +120,7 @@ useShortcuts({
   gap: 10px;
   margin: 0;
   padding: 10px 14px;
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   background: var(--tint-red);
 }
 .spec-page__none {

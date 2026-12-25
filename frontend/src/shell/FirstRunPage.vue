@@ -27,7 +27,7 @@ function open(id: string, folders: string[]) {
     <WorkspacesProblem />
     <template v-if="workspaces.workspaces.length">
       <h2>Recent</h2>
-      <div class="card compact">
+      <div class="card">
         <div class="rows">
           <button
             v-for="w in workspaces.workspaces" :key="w.id" type="button" class="row clickable first-run-row"

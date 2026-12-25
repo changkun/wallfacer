@@ -65,7 +65,7 @@ const connection = computed(() =>
   min-height: 34px;
   padding: 0 8px;
   border: 1px solid var(--rule);
-  border-radius: var(--r-row);
+  border-radius: var(--r-sm);
   background: var(--bg-card);
   box-shadow: var(--sh-card);
   color: var(--ink);

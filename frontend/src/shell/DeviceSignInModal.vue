@@ -54,8 +54,9 @@ const reason = computed(() => t(REASONS[props.error || 'failed']));
 .device-code {
   margin: 12px 0;
   padding: 14px;
-  font: 700 26px / 1 var(--font-mono);
-  letter-spacing: 0.12em;
+  font: 600 26px / 1 var(--font-sans);
+  font-variant-numeric: tabular-nums slashed-zero;
+  letter-spacing: 0.08em;
   text-align: center;
   background: var(--bg-sunk);
   border: 1px solid var(--rule);

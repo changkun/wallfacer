@@ -49,7 +49,7 @@ function chrome(dark: boolean): Extension {
     '.cm-tooltip': {
       backgroundColor: 'var(--bg-card)',
       border: '1px solid var(--rule)',
-      borderRadius: 'var(--r-md)',
+      borderRadius: 'var(--r-sm)',
       boxShadow: 'var(--sh-pop)',
       color: 'var(--ink)',
     },

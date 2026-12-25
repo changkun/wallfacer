@@ -72,12 +72,20 @@ where $L$ is the relative luminance of WCAG.
 
 | | Values |
 |---|---|
-| Type | 10, 11, **13**, 14, 15, 17, 22, 30px; Inter, and the system's monospace for data and code |
-| Radius | 6, 8, 10, 12, 14, 18, 20px, and round for buttons and pills |
+| Type | 10, 11, **13**, 14, 15, 17, 22, 30px |
+| Radius | `--r-xs` 5px inside a control and for the marks of a state, `--r-sm` 8px for controls and rows, `--r-lg` 12px for cards and menus, `--r-xl` 14px for dialogs and the page |
 | Shadow | `--sh-card` for cards, `--sh-main` for the page, `--sh-pop` for what floats |
 
-A control inside a surface takes the radius of the surface less the padding
-between them, so that the two curves run parallel.
+Everything that can be pressed or typed in has the same radius, so a button has
+the corners of the field beside it. What lies inside a surface takes the radius
+of the surface less the padding between them, so that the two curves run
+parallel. Only switches, avatars and bars that measure something are round.
+
+The interface is set in Inter: headings of groups, names, states, counts, tags,
+paths, branches and keys, all in sentence case and with figures of equal width
+where numbers stand in a column. The monospace font of the system is for what is
+run, edited or compared: commands, output, files, diffs, and a name inside a
+sentence that is typed exactly as it stands.
 
 ## Classes
 
@@ -86,9 +94,9 @@ other Latere products.
 
 | Class | What it is |
 |---|---|
-| `.btn` with `.ghost`, `.danger`, `.dashed`, `.sm`, `.lg`, `.block`, `.pending` | a button, 30px high and round |
+| `.btn` with `.ghost`, `.danger`, `.dashed`, `.sm`, `.lg`, `.block`, `.pending` | a button, 30px high |
 | `.icon-btn` | a button with an icon only, 30 by 30px, without a border |
-| `.pill` with `-neutral`, `-brand`, `-ok`, `-warn`, `-run`, `-err`, `-pub` | a state in a few letters, on a wash of its color |
+| `.pill` with `-neutral`, `-brand`, `-ok`, `-warn`, `-run`, `-err`, `-pub` | a state in a word or two, on a wash of its color |
 | `.card`, `.card-head`, `.card-pad`, `.card-foot` | a surface with a head and a foot |
 | `.rows`, `.row`, `.row-main`, `.row-title`, `.row-meta`, `.row-help`, `.row-end` | a list in a card |
 | `.field`, `.field-wrap` | a field to type in |
@@ -102,8 +110,9 @@ lists to choose from, switches.
 ## Tests
 
 `tests/designSystem.test.ts` reads the files. It computes the contrasts of every
-palette, and refuses a color or radius written in a component, a blur, and a
-palette that sets a derived value. `stores/prefs.palette.test.ts` holds the list
+palette, and refuses a color or radius written in a component, a blur, a palette
+that sets a derived value, and the monospace font or a round shape where this
+page does not name it. `stores/prefs.palette.test.ts` holds the list
 of palettes in step with the script in `index.html` that sets the palette before
 the first paint.
 
@@ -111,8 +120,7 @@ the first paint.
 
 - Radii and shadows belong to the system and not to a palette. A palette is a
   matter of taste, and the shape of a button is not.
-- The tokens that shared components of `latere-ui` read for glass are set to
-  opaque values. The package names them as its fallback for reduced transparency,
-  so its parts are matte here without a copy of them.
+- Buttons are not capsules. Beside a field with small corners a capsule looks
+  like a part of another product, and rows of them are restless.
 - Body text is 13px, one step below the reading pages of other products, because
   four columns of tasks stand side by side.

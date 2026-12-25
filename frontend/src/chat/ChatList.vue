@@ -132,7 +132,7 @@ async function remove(chat: ChatSession) {
   gap: 2px;
   min-height: 30px;
   padding-right: 4px;
-  border-radius: var(--r-row);
+  border-radius: var(--r-sm);
 }
 .chats__row:hover {
   background: var(--bg-hover);

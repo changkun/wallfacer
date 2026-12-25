@@ -8,7 +8,7 @@ const emit = defineEmits<{ select: [id: string] }>();
 </script>
 
 <template>
-  <section class="card compact">
+  <section class="card">
     <header class="nodes__head">
       <h2>{{ title }} <span class="nodes__quiet">{{ items.length }}</span></h2>
       <p class="nodes__quiet">{{ about }}</p>

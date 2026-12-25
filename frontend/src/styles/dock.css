@@ -129,7 +129,6 @@
   overflow: hidden;
   background: var(--terminal-bg);
   color: var(--terminal-fg);
-  font-family: var(--font-mono);
   font-size: 12px;
 }
 
