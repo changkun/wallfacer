@@ -326,6 +326,11 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 			return
 		}
 
+		if newStatus == store.TaskStatusInProgress && len(h.currentWorkspaces()) == 0 {
+			fail(w, r, failNoWorkspace, nil)
+			return
+		}
+
 		// A chat about the task may be changing its prompt.
 		if oldStatus != newStatus {
 			if locked, threadID := h.isTaskLockedByAgent(id.String()); locked {

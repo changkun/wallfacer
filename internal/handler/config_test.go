@@ -127,8 +127,9 @@ func newTestHandlerWithWorkspaces(t *testing.T) (*Handler, string) {
 	}
 
 	r := runner.NewRunner(s, runner.RunnerConfig{
-		EnvFile:    envPath,
-		Workspaces: []string{ws},
+		EnvFile:      envPath,
+		Workspaces:   []string{ws},
+		WorktreesDir: t.TempDir(),
 	})
 	t.Cleanup(r.Shutdown)
 	h := newHandler(t, s, r, configDir, []string{ws}, nil)
@@ -1388,7 +1389,7 @@ func newTestHandlerWithWorkspacesFromRepo(t *testing.T, repo string) (*Handler, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := runner.NewRunner(s, runner.RunnerConfig{Workspaces: []string{repo}})
+	r := runner.NewRunner(s, runner.RunnerConfig{Workspaces: []string{repo}, WorktreesDir: t.TempDir()})
 	t.Cleanup(r.Shutdown)
 	return newHandler(t, s, r, configDir, []string{repo}, nil), repo
 }

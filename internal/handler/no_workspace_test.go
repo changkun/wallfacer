@@ -8,79 +8,40 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/store"
 )
 
-// Before a workspace is chosen there is no store. Every endpoint that reads or
-// changes tasks says so with 503 instead of failing in its own way.
-func TestNoWorkspace_TaskEndpointsAnswer503(t *testing.T) {
+// A server without an open folder has a store, which may hold tasks from an
+// earlier version. None of them starts, and no other is made.
+func TestNoWorkspace_NothingIsMadeToWork(t *testing.T) {
 	t.Parallel()
-	a := newAPIWithoutStore(t)
-	task := taskPath(uuid.New())
-	routine := "/api/routines/" + uuid.NewString()
-	cases := []struct{ method, path, body string }{
-		{http.MethodGet, "/api/tasks", ""},
+	a := newAPIWithoutWorkspace(t)
+	old, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "x", Timeout: 5})
+	must(t, err)
+	task := taskPath(old.ID)
+	for _, tc := range []struct{ method, path, body string }{
 		{http.MethodPost, "/api/tasks", `{"prompt":"x"}`},
 		{http.MethodPost, "/api/tasks/batch", `{"tasks":[{"prompt":"x"}]}`},
-		{http.MethodPost, "/api/tasks/generate-titles", ""},
-		{http.MethodPost, "/api/tasks/generate-oversight", ""},
-		{http.MethodGet, "/api/tasks/search?q=parser", ""},
-		{http.MethodPost, "/api/tasks/archive-done", ""},
-		{http.MethodGet, "/api/tasks/deleted", ""},
-		{http.MethodPatch, task, `{"position":1}`},
-		{http.MethodDelete, task, ""},
-		{http.MethodGet, task + "/events", ""},
+		{http.MethodPatch, task, `{"status":"in_progress"}`},
 		{http.MethodPost, task + "/feedback", `{"message":"x"}`},
-		{http.MethodPost, task + "/done", ""},
 		{http.MethodPost, task + "/resume", ""},
 		{http.MethodPost, task + "/sync", ""},
 		{http.MethodPost, task + "/test", ""},
 		{http.MethodPost, task + "/review", ""},
-		{http.MethodGet, task + "/review/transcript", ""},
-		{http.MethodGet, task + "/trace", ""},
-		{http.MethodGet, task + "/commits", ""},
-		{http.MethodGet, task + "/diff", ""},
-		{http.MethodGet, task + "/pr", ""},
-		{http.MethodGet, task + "/turn-usage", ""},
-		{http.MethodGet, task + "/spans", ""},
-		{http.MethodGet, task + "/oversight", ""},
-		{http.MethodGet, "/api/debug/spans", ""},
-		{http.MethodGet, "/api/debug/runtime", ""},
-		{http.MethodGet, "/api/usage", ""},
-		{http.MethodGet, "/api/stats", ""},
-		{http.MethodGet, "/api/graph", ""},
-		{http.MethodGet, "/api/routines", ""},
 		{http.MethodPost, "/api/routines", `{"prompt":"x","interval_minutes":5}`},
-		{http.MethodPatch, routine, `{"title":"x"}`},
-		{http.MethodPatch, routine + "/schedule", `{"enabled":true}`},
-		{http.MethodPost, routine + "/trigger", ""},
-	}
-	for _, tc := range cases {
+		{http.MethodPost, "/api/routines/" + uuid.NewString() + "/trigger", ""},
+	} {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
 			wantReply(t, a.do(tc.method, tc.path, tc.body), http.StatusServiceUnavailable, `"code":"no_workspace"`)
 		})
 	}
+	wantReply(t, a.do(http.MethodPatch, task, `{"archived":false}`), http.StatusOK, `"status":"backlog"`)
+	if tasks, err := a.s.ListTasks(t.Context(), true); err != nil || len(tasks) != 1 {
+		t.Errorf("the store holds %d tasks (%v), want the one from before", len(tasks), err)
+	}
 	if n := a.r.started(); n != 0 {
-		t.Errorf("%d agents started without a store", n)
-	}
-}
-
-// Changing the local git state is refused as well: without a store it is
-// unknown whether a task still depends on it.
-func TestNoWorkspace_GitMutationsAreRefused(t *testing.T) {
-	t.Parallel()
-	repo := newRepo(t)
-	a := newAPIWithoutStore(t, repo)
-	for _, path := range []string{"sync", "rebase-on-main", "checkout", "create-branch"} {
-		t.Run(path, func(t *testing.T) {
-			body := map[string]string{"workspace": repo}
-			if path == "checkout" || path == "create-branch" {
-				body["branch"] = "topic"
-			}
-			wantReply(t, a.do(http.MethodPost, "/api/git/"+path, toJSON(t, body)), http.StatusServiceUnavailable, `"code":"no_workspace"`)
-		})
-	}
-	if got := git(t, repo, "branch", "--show-current"); got != "main" {
-		t.Errorf("current branch = %q, want main", got)
+		t.Errorf("%d agents started without a folder", n)
 	}
 }
 
@@ -88,7 +49,7 @@ func TestNoWorkspace_GitMutationsAreRefused(t *testing.T) {
 // do and stays healthy.
 func TestNoWorkspace_AutomationStaysHealthy(t *testing.T) {
 	t.Parallel()
-	a := newAPIWithoutStore(t)
+	a := newAPIWithoutWorkspace(t)
 	rec := a.do(http.MethodPut, "/api/config", `{"autoimplement":true,"autotest":true,"autosubmit":true,"autosync":true,"review":true}`)
 	wantReply(t, rec, http.StatusOK, `"autoimplement":true`)
 	health := decode[struct {
@@ -106,6 +67,6 @@ func TestNoWorkspace_AutomationStaysHealthy(t *testing.T) {
 		}
 	}
 	if n := a.r.started(); n != 0 {
-		t.Errorf("%d agents started without a store", n)
+		t.Errorf("%d agents started without a folder", n)
 	}
 }

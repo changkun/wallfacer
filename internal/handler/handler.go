@@ -535,16 +535,12 @@ func (h *Handler) countGlobalTestsInProgress(ctx context.Context) int {
 	return total
 }
 
-// hasStore reports whether the handler has a configured store.
-func (h *Handler) hasStore() bool {
-	_, ok := h.currentStore()
-	return ok
-}
-
-// RequireStoreMiddleware rejects requests with 503 when no store is configured.
-func (h *Handler) RequireStoreMiddleware(next http.Handler) http.Handler {
+// RequireFolderMiddleware refuses a request while no workspace is open. The
+// server has a store then too, so a task could be created that has no folder to
+// work in.
+func (h *Handler) RequireFolderMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !h.hasStore() {
+		if len(h.currentWorkspaces()) == 0 {
 			fail(w, r, failNoWorkspace, nil)
 			return
 		}

@@ -187,6 +187,10 @@ you could do before you can still do.
 
 ### API
 
+- Without an open workspace, creating a task or a routine and starting, resuming,
+  syncing, testing or reviewing a task answer 503 with the code `no_workspace`.
+  They made a task that had no folder to work in.
+
 - `POST /api/admin/rebuild-index` and `/api/coordination/ws` refuse a request in
   the form of every other error, `{"error":{"code","message"}}`, with the codes
   `sign_in_required` and `administrator_required`. They answered with the text

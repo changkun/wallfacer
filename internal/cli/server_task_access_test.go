@@ -23,6 +23,7 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // asker returns how a person asks the server. An empty name is nobody.
@@ -85,8 +86,11 @@ func TestBuildMux_TaskOfAnotherPerson(t *testing.T) {
 	}
 	t.Cleanup(turn.End)
 
+	if err := workspace.SaveGroups(dir, []workspace.Workspace{{Folders: []string{dir}}}); err != nil {
+		t.Fatal(err)
+	}
 	r := runner.NewRunner(s, runner.RunnerConfig{EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees")})
-	h := handler.NewHandler(s, r, dir, nil, nil)
+	h := handler.NewHandler(s, r, dir, []string{dir}, nil)
 	h.SetAgentSession(session)
 	ask := asker(t, h)
 
