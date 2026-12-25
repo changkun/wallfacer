@@ -14,7 +14,8 @@
 // The translation states what [latere.ai/x/wallfacer/internal/pkg/jsonopt]
 // puts on the wire. A field with omitempty or omitzero is optional. A pointer,
 // slice or map without either can be null. A named string type with constants
-// is the union of their values. Field comments are carried over, because units
+// is the union of their values. A struct that embeds an exported one extends its
+// interface. Field comments are carried over, because units
 // and meanings are what a reader of the console's code lacks.
 package tstypes
 
@@ -216,7 +217,8 @@ func exportName(t *goType) string {
 func (g *generator) declare(t *goType) string {
 	doc := comment(t.doc.Text(), "")
 	if st, ok := t.spec.Type.(*ast.StructType); ok {
-		return doc + "export interface " + t.ts + " " + g.object(t, st, "") + "\n"
+		own, extends := g.extended(t, st)
+		return doc + "export interface " + t.ts + extends + " " + g.object(t, own, "") + "\n"
 	}
 	if len(t.enum) > 0 && t.computed {
 		g.fail("%s.%s: a constant's value is computed; write it as a string, or the union would miss it", t.pkg, t.name)
@@ -229,6 +231,28 @@ func (g *generator) declare(t *goType) string {
 		return doc + "export type " + t.ts + " = " + strings.Join(values, " | ") + ";\n"
 	}
 	return doc + "export type " + t.ts + " = " + g.typeOf(t, t.spec.Type, "") + ";\n"
+}
+
+// extended takes the embedded structs that have an interface of their own out of
+// st, and returns the clause that names them.
+func (g *generator) extended(t *goType, st *ast.StructType) (*ast.StructType, string) {
+	var own []*ast.Field
+	var names []string
+	for _, f := range st.Fields.List {
+		if len(f.Names) == 0 && f.Tag == nil {
+			if inner := g.resolve(t, embedded(f)); inner != nil && exportName(inner) != "" {
+				if _, ok := inner.spec.Type.(*ast.StructType); ok {
+					names = append(names, inner.ts)
+					continue
+				}
+			}
+		}
+		own = append(own, f)
+	}
+	if len(names) == 0 {
+		return st, ""
+	}
+	return &ast.StructType{Fields: &ast.FieldList{List: own}}, " extends " + strings.Join(names, ", ")
 }
 
 func (g *generator) object(t *goType, st *ast.StructType, indent string) string {
@@ -276,19 +300,24 @@ func (g *generator) fields(b *strings.Builder, t *goType, st *ast.StructType, in
 	}
 }
 
-// embed writes the fields of an embedded struct in place, as JSON does.
+// embed writes the fields of an embedded struct in place, as JSON does, for one
+// that has no interface to extend.
 func (g *generator) embed(b *strings.Builder, t *goType, f *ast.Field, indent string) {
-	expr := f.Type
-	if star, ok := expr.(*ast.StarExpr); ok {
-		expr = star.X
-	}
-	if inner := g.resolve(t, expr); inner != nil && inner.spec != nil {
+	if inner := g.resolve(t, embedded(f)); inner != nil && inner.spec != nil {
 		if st, ok := inner.spec.Type.(*ast.StructType); ok {
 			g.fields(b, inner, st, indent)
 			return
 		}
 	}
 	g.fail("%s.%s: cannot embed %s", t.pkg, t.name, exprString(f.Type))
+}
+
+// embedded is the type an embedded field names, also through a pointer.
+func embedded(f *ast.Field) ast.Expr {
+	if star, ok := f.Type.(*ast.StarExpr); ok {
+		return star.X
+	}
+	return f.Type
 }
 
 func nullable(e ast.Expr) bool {

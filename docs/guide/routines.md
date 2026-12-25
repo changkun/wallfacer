@@ -12,9 +12,12 @@ Create routines from the Routines page. The form takes:
 
 - **Prompt**: what each spawned task should do. Write it as a self-contained task prompt; every instance starts fresh with no memory of previous runs.
 - **Interval**: the firing cadence, chosen from presets between 1 minute and 1440 minutes (24 hours). The API enforces a 1 minute minimum to keep instance-task churn reasonable.
+- **Title, criteria, model, agent and limits**: what else each spawned task is given. They work as on an ordinary task and can be changed later; tasks that already exist keep what they were given.
 - **Agent graph**: which fleet the spawned tasks execute against (see [Agent Graph](agent-graph.md)). Defaults to `implement`.
 
-New routines are enabled immediately and arm their first timer on creation.
+New routines are switched on, and run for the first time one interval after they were created.
+
+The next run is always one interval after the last one, also when the server was stopped in between. A routine whose time passed while the server was off, while another workspace was open, or while it was paused runs once as soon as it can.
 
 ## The routine card
 
@@ -37,7 +40,7 @@ Deleting a routine stops it permanently and removes the card.
 
 When a routine's timer elapses (or **Run now** is pressed):
 
-1. A fresh instance task is created in Backlog with the routine's prompt.
+1. A fresh instance task is created in Backlog with the routine's prompt, title, criteria, model, agent and limits.
 2. The instance is tagged `spawned-by:<routine-id>`, so all runs of one routine can be found together.
 3. The instance executes against the routine's agent graph. An unknown or since-removed fleet slug resolves to `implement`.
 4. The routine records its last-fired time and re-arms for the next interval.

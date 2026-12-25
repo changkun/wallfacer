@@ -49,6 +49,32 @@ committed: the commit log already holds that.
   Topos, Cella, Lux and Drive entries. Wallfacer's own footer rules, which
   overrode the shared layout, are removed.
 
+### API
+
+- `GET /api/tasks?archived=true` answers a page of the archived tasks as
+  `{"tasks", "next", "total"}`, the last changed first, with `limit`, `before`
+  and a search in `q`. It replaces `archived_page_size`, `archived_before` and
+  `archived_after`, which mixed the pages into the live list.
+
+- `GET /api/tasks/{id}` reads one task, also an archived or deleted one.
+  `GET /api/tasks/deleted` says for each task when it was deleted and until
+  when it can be restored.
+
+- `POST /api/tasks/{id}/move` puts a backlog task after another one or first.
+
+- `POST /api/tasks/archive-done` can be limited to some tasks with `ids` and
+  answers the ids it archived, no longer their number. `POST
+  /api/tasks/unarchive` takes several tasks out of the archive.
+
+- The task stream follows the workspace. After a switch it sends `workspace`
+  and the tasks of the workspace that is open now, on the same connection.
+
+- `POST /api/tasks` and `POST /api/tasks/batch` take the harness and the
+  dependencies of a task as well, and create it complete or not at all.
+
+- `POST /api/routines` keeps a title, criteria, model, harness and limits, and
+  gives them to the tasks the routine creates.
+
 ### Fixed
 
 - A task on several repositories is merged into all of them or into none.
@@ -159,6 +185,19 @@ committed: the commit log already holds that.
 
 - A `CLAUDE.md` or `AGENTS.md` that a task creates is committed. Until now it
   was deleted before the commit.
+
+- With sign-in, a page received the changes of tasks that belong to other
+  people and organizations, which its list of tasks leaves out.
+
+- A routine runs an interval after its last run, also when the server was
+  restarted in between; one that is overdue runs at once. Every restart began
+  the interval again.
+
+- After a switch to another workspace, a page that was open elsewhere kept
+  showing the tasks of the old one while an agent was still working there, and
+  a second tab never learned of the switch.
+
+- A page that reconnected after the server had restarted could miss changes.
 
 - Commits that Wallfacer makes in a workspace contain only the files it wrote.
   A chat round, a change of a spec's state and a spec saved in the explorer

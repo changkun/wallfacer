@@ -51,19 +51,35 @@ func (h *Handler) StartRoutineEngine(ctx context.Context) {
 	})
 }
 
-// scheduleForTask turns a routine card's persisted schedule fields into
-// a concrete routine.Schedule. Routines that are not in an active state
-// (cancelled, done, failed), disabled by the user, or have a non-positive
-// interval become routine.Disabled() so the engine still tracks the entry
-// (its next-run is reported as zero in the UI) but never fires it. In
-// practice the reconcile loop skips these entries entirely so the engine
-// drops them on the next pass — Disabled() is the belt to that
-// suspenders.
-func scheduleForTask(t store.Task) routine.Schedule {
-	if isRoutineStoppedStatus(t.Status) || !t.RoutineEnabled || t.RoutineIntervalSeconds <= 0 {
-		return routine.Disabled()
+// sinceLastRun runs a routine every interval, counted from its last run, or
+// from its creation when it has not run. One whose time has passed is started
+// by reconcileRoutines; Next then counts from now, because the engine asks for
+// the next time before the run that has just begun is recorded.
+type sinceLastRun struct {
+	last  time.Time
+	every time.Duration
+}
+
+func (s sinceLastRun) due() time.Time { return s.last.Add(s.every) }
+
+// Next implements [routine.Schedule].
+func (s sinceLastRun) Next(now time.Time) time.Time {
+	if due := s.due(); due.After(now) {
+		return due
 	}
-	return routine.FixedInterval{D: time.Duration(t.RoutineIntervalSeconds) * time.Second}
+	return now.Add(s.every)
+}
+
+// scheduleOf returns when a routine runs, and false when it does not.
+func scheduleOf(t store.Task) (sinceLastRun, bool) {
+	if !t.RoutineEnabled || t.RoutineIntervalSeconds <= 0 {
+		return sinceLastRun{}, false
+	}
+	last := t.CreatedAt
+	if t.RoutineLastFiredAt != nil {
+		last = *t.RoutineLastFiredAt
+	}
+	return sinceLastRun{last: last.Round(0).UTC(), every: time.Duration(t.RoutineIntervalSeconds) * time.Second}, true
 }
 
 // isRoutineStoppedStatus reports whether a routine card's status should
@@ -107,6 +123,7 @@ func (h *Handler) reconcileRoutines(ctx context.Context) {
 	}
 
 	seen := make(map[uuid.UUID]struct{})
+	armed := make(map[uuid.UUID]sinceLastRun)
 	for _, t := range tasks {
 		if !t.IsRoutine() {
 			continue
@@ -122,8 +139,20 @@ func (h *Handler) reconcileRoutines(ctx context.Context) {
 			continue
 		}
 		seen[t.ID] = struct{}{}
-		eng.Register(t.ID, scheduleForTask(t))
+		schedule, on := scheduleOf(t)
+		if !on {
+			eng.Register(t.ID, routine.Disabled())
+			continue
+		}
+		armed[t.ID] = schedule
+		eng.Register(t.ID, schedule)
+		// A schedule that was armed before is left to its timer: its run may
+		// have begun without being recorded yet.
+		if h.routineArmed[t.ID] != schedule && !schedule.due().After(time.Now()) {
+			eng.Trigger(t.ID)
+		}
 	}
+	h.routineArmed = armed
 
 	nextRuns := eng.NextRuns()
 	// Drop engine entries whose underlying routine card no longer exists.
@@ -226,16 +255,22 @@ func (h *Handler) fireRoutine(ctx context.Context, routineID uuid.UUID) {
 		logger.Handler.Warn("routine: record last-fired", "routine", routineID, "error", err)
 	}
 
-	prompt := h.buildRoutineInstancePrompt(*routineTask)
-	tags := append(slices.Clone(routineTask.Tags), "spawned-by:"+routineID.String())
-	spawnFlow := flowRegistry().ResolveRoutineFlow(routineTask)
-
+	prompt := routineTask.Prompt
 	instance, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt:  prompt,
-		Kind:    routineTask.RoutineSpawnKind,
-		FlowID:  spawnFlow,
-		Tags:    tags,
-		Timeout: routineTask.Timeout,
+		Title:              routineTask.Title,
+		Prompt:             prompt,
+		Criteria:           routineTask.Criteria,
+		Kind:               routineTask.RoutineSpawnKind,
+		FlowID:             h.flowsRegistry().ResolveRoutineFlow(routineTask),
+		Tags:               append(slices.Clone(routineTask.Tags), "spawned-by:"+routineID.String()),
+		Timeout:            routineTask.Timeout,
+		ModelOverride:      value(routineTask.ModelOverride),
+		Sandbox:            routineTask.Sandbox,
+		SandboxByActivity:  routineTask.SandboxByActivity,
+		MaxCostUSD:         routineTask.MaxCostUSD,
+		MaxInputTokens:     routineTask.MaxInputTokens,
+		CustomPassPatterns: routineTask.CustomPassPatterns,
+		CustomFailPatterns: routineTask.CustomFailPatterns,
 	})
 	if err != nil {
 		logger.Handler.Warn("routine: create instance", "routine", routineID, "error", err)
@@ -258,10 +293,4 @@ func (h *Handler) fireRoutine(ctx context.Context, routineID uuid.UUID) {
 
 	h.runner.RunBackground(instance.ID, prompt, "", false)
 	logger.Handler.Info("routine: fired", "routine", routineID, "instance", instance.ID)
-}
-
-// buildRoutineInstancePrompt decides what prompt the spawned instance
-// runs with: the routine card's own prompt verbatim.
-func (h *Handler) buildRoutineInstancePrompt(routineTask store.Task) string {
-	return routineTask.Prompt
 }

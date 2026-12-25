@@ -8,7 +8,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/google/uuid"
 
@@ -102,91 +101,12 @@ func (s *Store) ListTasks(_ context.Context, includeArchived bool) ([]Task, erro
 	return tasks, nil
 }
 
-// ListTasksAndSeq returns all tasks (same as ListTasks) together with the
-// current delta sequence number, both read under the same s.mu.RLock() so
-// the snapshot and the sequence ID are guaranteed to be consistent.
-// Callers use the returned seq as the SSE "id:" field on the snapshot event;
-// reconnecting clients replay only deltas with Seq > seq.
-func (s *Store) ListTasksAndSeq(_ context.Context, includeArchived bool) ([]Task, int64, error) {
+// ListTasksAndSeq returns the tasks that p may see together with the number of
+// the last change they contain, read under one lock.
+func (s *Store) ListTasksAndSeq(_ context.Context, p *Principal, includeArchived bool) ([]Task, int64, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-
-	tasks := make([]Task, 0, len(s.tasks))
-	for _, t := range s.tasks {
-		if !includeArchived && t.Archived {
-			continue
-		}
-		tasks = append(tasks, cloneTask(t))
-	}
-	slices.SortFunc(tasks, cmpTaskPositionCreatedAt)
-	return tasks, s.hub.LatestSeq(), nil
-}
-
-// ListArchivedTasksPage returns a single page of archived tasks ordered by
-// UpdatedAt DESC (newest first), with deterministic ID tie-breaking.
-//
-// Paging semantics:
-//   - beforeID: return older tasks after the referenced archived task.
-//   - afterID:  return newer tasks before the referenced archived task.
-//   - both nil: return the first page (newest archived tasks).
-//
-// Returns: (page, totalArchived, hasMoreBefore, hasMoreAfter, error).
-func (s *Store) ListArchivedTasksPage(_ context.Context, pageSize int, beforeID, afterID *uuid.UUID) ([]Task, int, bool, bool, error) {
-	if pageSize < 1 {
-		pageSize = 1
-	}
-
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	if beforeID != nil && afterID != nil {
-		return nil, 0, false, false, fmt.Errorf("before and after cursors are mutually exclusive")
-	}
-
-	archived := make([]Task, 0)
-	for _, t := range s.tasks {
-		if !t.Archived {
-			continue
-		}
-		archived = append(archived, cloneTask(t))
-	}
-	slices.SortFunc(archived, func(a, b Task) int {
-		if c := b.UpdatedAt.Compare(a.UpdatedAt); c != 0 {
-			return c
-		}
-		return strings.Compare(b.ID.String(), a.ID.String())
-	})
-
-	total := len(archived)
-	if total == 0 {
-		return []Task{}, 0, false, false, nil
-	}
-
-	start, end := 0, min(pageSize, total)
-	switch {
-	case beforeID != nil:
-		idx := slices.IndexFunc(archived, func(t Task) bool { return t.ID == *beforeID })
-		if idx == -1 {
-			return nil, total, false, false, fmt.Errorf("before cursor task not found")
-		}
-		start = min(idx+1, total)
-		end = min(start+pageSize, total)
-	case afterID != nil:
-		idx := slices.IndexFunc(archived, func(t Task) bool { return t.ID == *afterID })
-		if idx == -1 {
-			return nil, total, false, false, fmt.Errorf("after cursor task not found")
-		}
-		end = max(idx, 0)
-		start = max(0, end-pageSize)
-	}
-
-	page := make([]Task, 0, max(0, end-start))
-	if start < end {
-		page = append(page, archived[start:end]...)
-	}
-	hasMoreAfter := start > 0
-	hasMoreBefore := end < total
-	return page, total, hasMoreBefore, hasMoreAfter, nil
+	return s.tasksForPrincipal(p, includeArchived), s.hub.LatestSeq(), nil
 }
 
 // ListWaitingTasksWithSession returns all waiting tasks that have a non-nil

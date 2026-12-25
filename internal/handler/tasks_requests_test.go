@@ -18,27 +18,6 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// A page size outside 1 to 200 is moved to the nearest allowed size.
-func TestTaskRequest_ArchivedPageSizeIsClamped(t *testing.T) {
-	a := newAPI(t)
-	for range 201 {
-		task, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "old"})
-		must(t, err)
-		must(t, a.s.SetTaskArchived(t.Context(), task.ID, true))
-	}
-	for size, want := range map[string]int{"-5": 1, "0": 1, "7": 7, "5000": 200} {
-		rec := a.do(http.MethodGet, "/api/tasks?include_archived=true&archived_page_size="+size, "")
-		wantReply(t, rec, http.StatusOK, `"total_archived":201`)
-		page := decode[struct {
-			Tasks         []store.Task `json:"tasks"`
-			HasMoreBefore bool         `json:"has_more_before"`
-		}](t, rec)
-		if len(page.Tasks) != want || !page.HasMoreBefore {
-			t.Errorf("size %s: %d tasks, more = %v, want %d and more", size, len(page.Tasks), page.HasMoreBefore, want)
-		}
-	}
-}
-
 func TestTaskRequest_BatchRefusals(t *testing.T) {
 	a := newAPI(t)
 	many := `{"tasks":[` + strings.TrimSuffix(strings.Repeat(`{"prompt":"x"},`, 51), ",") + `]}`

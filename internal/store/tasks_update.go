@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -264,6 +265,66 @@ func (s *Store) AccumulateSubAgentUsage(_ context.Context, id uuid.UUID, agent S
 	})
 }
 
+// Why MoveTask refuses.
+var (
+	ErrMoveTask  = errors.New("the task to move is not in the backlog")
+	ErrMoveAfter = errors.New("the task to move after is not another one in the backlog")
+)
+
+// MoveTask puts a backlog task right after another one, or first when after is
+// nil. The backlog is numbered anew from the top, so that no two tasks share a
+// place; when one of the new places cannot be saved, all stay where they were.
+func (s *Store) MoveTask(_ context.Context, id uuid.UUID, after *uuid.UUID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var backlog []Task
+	for taskID := range s.tasksByStatus[TaskStatusBacklog] {
+		if t := s.tasks[taskID]; t != nil && !t.Archived {
+			backlog = append(backlog, deepCloneTask(t))
+		}
+	}
+	slices.SortFunc(backlog, cmpTaskPositionCreatedAt)
+	from := slices.IndexFunc(backlog, func(t Task) bool { return t.ID == id })
+	if from < 0 {
+		return ErrMoveTask
+	}
+	moved := backlog[from]
+	backlog = slices.Delete(backlog, from, from+1)
+	to := 0
+	if after != nil {
+		to = 1 + slices.IndexFunc(backlog, func(t Task) bool { return t.ID == *after })
+		if to == 0 {
+			return ErrMoveAfter
+		}
+	}
+	backlog = slices.Insert(backlog, to, moved)
+
+	now := time.Now()
+	var changed []*Task
+	for i := range backlog {
+		t := &backlog[i]
+		if t.Position == i {
+			continue
+		}
+		t.Position, t.UpdatedAt = i, now
+		if err := s.saveTask(t); err != nil {
+			for _, saved := range changed {
+				if undoErr := s.saveTask(s.tasks[saved.ID]); undoErr != nil {
+					logger.Store.Error("put a task back to its place", "task", saved.ID, "error", undoErr)
+				}
+			}
+			return err
+		}
+		changed = append(changed, t)
+	}
+	for _, t := range changed {
+		s.tasks[t.ID] = t
+		s.notify(t, false)
+	}
+	return nil
+}
+
 // UpdateTaskPosition updates the task board column sort position.
 func (s *Store) UpdateTaskPosition(_ context.Context, id uuid.UUID, position int) error {
 	return s.mutateTask(id, func(t *Task) error {
@@ -408,13 +469,8 @@ func (s *Store) UpdateTaskSandbox(_ context.Context, id uuid.UUID, sb harness.ID
 // UpdateTaskModelOverride replaces the task's per-task model pin;
 // empty string clears it.
 func (s *Store) UpdateTaskModelOverride(_ context.Context, id uuid.UUID, model string) error {
-	model = strings.TrimSpace(model)
 	return s.mutateTask(id, func(t *Task) error {
-		if model == "" {
-			t.ModelOverride = nil
-		} else {
-			t.ModelOverride = &model
-		}
+		t.ModelOverride = modelOverride(model)
 		return nil
 	})
 }
@@ -518,33 +574,6 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	}
 }
 
-// ArchiveAllDone archives all done and cancelled tasks in a single operation.
-// Returns the IDs of tasks that were archived.
-func (s *Store) ArchiveAllDone(_ context.Context) ([]uuid.UUID, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	var archived []uuid.UUID
-	for id, t := range s.tasks {
-		if t.Archived {
-			continue
-		}
-		if t.Status != TaskStatusDone && t.Status != TaskStatusCancelled {
-			continue
-		}
-		next, err := s.applyLocked(id, func(t *Task) error {
-			t.Archived = true
-			return nil
-		})
-		if err != nil {
-			return archived, err
-		}
-		archived = append(archived, id)
-		s.notify(next, false)
-	}
-	return archived, nil
-}
-
 // SetTaskArchived sets the archived flag on a task.
 func (s *Store) SetTaskArchived(_ context.Context, id uuid.UUID, archived bool) error {
 	return s.mutateTask(id, func(t *Task) error {
@@ -595,6 +624,70 @@ func (s *Store) UpdateRoutineEnabled(_ context.Context, id uuid.UUID, enabled bo
 		}
 		return nil
 	})
+}
+
+// RoutineEdit is a change to what a routine tells the tasks it makes. A nil
+// field stays as it is.
+type RoutineEdit struct {
+	Title              *string
+	Prompt             *string
+	Criteria           *string
+	Timeout            *int
+	Model              *string
+	Sandbox            *harness.ID
+	SandboxByActivity  *map[SandboxActivity]harness.ID
+	MaxCostUSD         *float64
+	MaxInputTokens     *int
+	CustomPassPatterns []string
+	CustomFailPatterns []string
+}
+
+// EditRoutine makes all the changes of e or, when they cannot be saved, none.
+func (s *Store) EditRoutine(_ context.Context, id uuid.UUID, e RoutineEdit) error {
+	return s.mutateTask(id, func(t *Task) error {
+		if !t.IsRoutine() {
+			return fmt.Errorf("task %s is not a routine", id)
+		}
+		set(&t.Title, e.Title)
+		set(&t.Prompt, e.Prompt)
+		set(&t.Criteria, e.Criteria)
+		set(&t.MaxCostUSD, e.MaxCostUSD)
+		set(&t.MaxInputTokens, e.MaxInputTokens)
+		if e.Timeout != nil {
+			t.Timeout = clampTimeout(*e.Timeout)
+		}
+		if e.Model != nil {
+			t.ModelOverride = modelOverride(*e.Model)
+		}
+		if e.Sandbox != nil {
+			t.Sandbox = harness.NormalizeID(string(*e.Sandbox))
+		}
+		if e.SandboxByActivity != nil {
+			t.SandboxByActivity = normalizeSandboxByActivity(*e.SandboxByActivity)
+		}
+		if e.CustomPassPatterns != nil {
+			t.CustomPassPatterns = slices.Clone(e.CustomPassPatterns)
+		}
+		if e.CustomFailPatterns != nil {
+			t.CustomFailPatterns = slices.Clone(e.CustomFailPatterns)
+		}
+		return nil
+	})
+}
+
+func set[T any](field, to *T) {
+	if to != nil {
+		*field = *to
+	}
+}
+
+// modelOverride is the stored form of a model that was asked for; nil means
+// the default.
+func modelOverride(model string) *string {
+	if model = strings.TrimSpace(model); model == "" {
+		return nil
+	}
+	return &model
 }
 
 // UpdateRoutineNextRun records the engine's computed next-fire time. nil

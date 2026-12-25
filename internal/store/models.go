@@ -291,17 +291,9 @@ type Task struct {
 	SessionID         *string             `json:"session_id"`
 	FreshStart        bool                `json:"fresh_start,omitzero"`
 	Result            *string             `json:"result"`
-	// Trace holds the JSON-marshaled agentgraph.Trace (nodes + edges),
-	// produced by an agentic-flow run through internal/agentgraph. Nil
-	// for every non-agentic task. Persisted as an opaque string so the
-	// store does not depend on the topos package; the graph endpoint
-	// (M5) unmarshals it. See specs/local/topos-runtime-integration.md.
+	// Trace is the record of an agentic run, a JSON object with nodes and edges.
 	Trace *string `json:"trace,omitzero"`
-	// Lineage is the pre-schema-3 name of Trace, kept only so a task.json
-	// written before the rename still loads. migrateTaskJSON folds it into
-	// Trace and clears it, so it is always nil on a migrated task.
-	//
-	// Deprecated: use Trace.
+	// Lineage is the old name of Trace in stored tasks, and nil once one is read.
 	Lineage           *string                        `json:"lineage,omitzero"`
 	StopReason        *string                        `json:"stop_reason"`
 	Turns             int                            `json:"turns"`
@@ -360,11 +352,7 @@ type Task struct {
 	// Empty string and "task" are equivalent: a standard implementation task.
 	Kind TaskKind `json:"kind,omitempty"`
 
-	// FlowID is the slug of the flow this task runs against (see
-	// internal/flow). Empty means the runner falls back to the legacy
-	// Kind→Flow resolver so pre-flow-migration task records keep
-	// working without data migration. Resolved at read-time via
-	// (*Task).ResolvedFlowID.
+	// FlowID is the flow the task runs; empty means the default for its Kind.
 	FlowID string `json:"flow_id,omitempty"`
 
 	// Tags are labels attached to a task for categorization (e.g.
@@ -433,19 +421,11 @@ type Task struct {
 	// RoutineLastFiredAt records when the routine most recently spawned an
 	// instance task (successful or not). Used by the UI to show "fired Xm ago".
 	RoutineLastFiredAt *time.Time `json:"routine_last_fired_at,omitempty"`
-	// RoutineSpawnKind is the legacy Kind assigned to tasks spawned by this
-	// routine. Kept for back-compat with records written before the Flow
-	// migration; new writers populate RoutineSpawnFlow instead and the
-	// runner resolves via ResolvedRoutineFlow. Whitelisted at the API
-	// boundary. Deprecated: use RoutineSpawnFlow.
+	// RoutineSpawnKind is the Kind of the tasks an older routine creates.
 	RoutineSpawnKind TaskKind `json:"routine_spawn_kind,omitempty"`
 
-	// RoutineSpawnFlow is the flow slug assigned to tasks spawned by this
-	// routine. When non-empty it takes precedence over RoutineSpawnKind;
-	// empty records continue to resolve via the legacy Kind mapper. The
-	// resolution helper is ResolvedRoutineFlow, which lives on
-	// *flow.Registry (the store package cannot import flow without a
-	// cycle).
+	// RoutineSpawnFlow is the flow of the tasks a routine creates; empty means
+	// the default for RoutineSpawnKind.
 	RoutineSpawnFlow string `json:"routine_spawn_flow,omitempty"`
 
 	// ReviewOutcome is what the last review of the task's work came to; empty

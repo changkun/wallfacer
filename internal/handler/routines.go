@@ -5,17 +5,35 @@ package handler
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
 	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
+)
+
+var (
+	failRoutineNotFound = newFailure(http.StatusNotFound, "routine_not_found",
+		"This routine does not exist or was deleted.")
+	failRoutineExpected = newFailure(http.StatusUnprocessableEntity, "routine_expected",
+		"This is a task and not a routine, so it has no schedule.")
+	failRoutineNotSaved = newFailure(http.StatusInternalServerError, "routine_not_saved",
+		"The routine could not be saved. Check that there is room on the disk, then try again.")
+	failRoutinePromptMissing = newFailure(http.StatusBadRequest, "routine_prompt_missing",
+		"The routine has no prompt. Write what its tasks should do.")
+	failRoutineInterval = newFailure(http.StatusUnprocessableEntity, "routine_interval_too_short",
+		"A routine can run once a minute at most. Choose a longer interval.")
+	failRoutineFlowUnknown = newFailure(http.StatusUnprocessableEntity, "routine_flow_unknown",
+		"The routine names a flow that does not exist. Choose one of those listed.")
+	failRoutineKind = newFailure(http.StatusUnprocessableEntity, "routine_kind_unknown",
+		"A routine cannot start tasks of this kind.")
 )
 
 // allowedRoutineSpawnKinds bounds what a user may set as a routine's
@@ -34,31 +52,49 @@ const minRoutineIntervalMinutes = 1
 // a deliberate subset of store.Task: only the fields the UI needs to
 // render a routine card.
 type RoutineResponse struct {
-	ID                     uuid.UUID      `json:"id"`
-	Prompt                 string         `json:"prompt"`
+	ID     uuid.UUID `json:"id"`
+	Title  string    `json:"title"` // empty when it was given none
+	Prompt string    `json:"prompt"`
+
+	// What the tasks of the routine are given besides the prompt.
+	Criteria           string                               `json:"criteria"`
+	Timeout            int                                  `json:"timeout"` // minutes
+	Model              string                               `json:"model"`   // empty for the default
+	Sandbox            harness.ID                           `json:"sandbox"` // empty for the default
+	SandboxByActivity  map[store.SandboxActivity]harness.ID `json:"sandbox_by_activity,omitempty"`
+	MaxCostUSD         float64                              `json:"max_cost_usd"`     // 0 for no limit
+	MaxInputTokens     int                                  `json:"max_input_tokens"` // 0 for no limit
+	CustomPassPatterns []string                             `json:"custom_pass_patterns,omitempty"`
+	CustomFailPatterns []string                             `json:"custom_fail_patterns,omitempty"`
+
 	Tags                   []string       `json:"tags,omitempty"`
 	Kind                   store.TaskKind `json:"kind"`
 	RoutineIntervalSeconds int            `json:"routine_interval_seconds"`
 	RoutineEnabled         bool           `json:"routine_enabled"`
 	RoutineNextRun         *time.Time     `json:"routine_next_run,omitempty"`
 	RoutineLastFiredAt     *time.Time     `json:"routine_last_fired_at,omitempty"`
-	// RoutineSpawnKind is the legacy Kind the routine spawns. Kept in
-	// the response for older UIs that still read it; new clients should
-	// read RoutineSpawnFlow instead.
+	// RoutineSpawnKind is the Kind of the tasks an older routine creates.
 	RoutineSpawnKind store.TaskKind `json:"routine_spawn_kind,omitempty"`
-	// RoutineSpawnFlow is the flow slug the routine spawns. When a
-	// record has no explicit RoutineSpawnFlow the response populates it
-	// via the legacy-Kind resolver so UIs can render "flow: implement"
-	// uniformly.
+	// RoutineSpawnFlow is the flow of the tasks the routine creates.
 	RoutineSpawnFlow string    `json:"routine_spawn_flow,omitempty"`
 	CreatedAt        time.Time `json:"created_at"`
 	UpdatedAt        time.Time `json:"updated_at"`
 }
 
-func toRoutineResponse(t store.Task) RoutineResponse {
+func (h *Handler) routineResponse(t *store.Task) RoutineResponse {
 	return RoutineResponse{
 		ID:                     t.ID,
+		Title:                  t.Title,
 		Prompt:                 t.Prompt,
+		Criteria:               t.Criteria,
+		Timeout:                t.Timeout,
+		Model:                  value(t.ModelOverride),
+		Sandbox:                t.Sandbox,
+		SandboxByActivity:      t.SandboxByActivity,
+		MaxCostUSD:             t.MaxCostUSD,
+		MaxInputTokens:         t.MaxInputTokens,
+		CustomPassPatterns:     t.CustomPassPatterns,
+		CustomFailPatterns:     t.CustomFailPatterns,
 		Tags:                   slices.Clone(t.Tags),
 		Kind:                   t.Kind,
 		RoutineIntervalSeconds: t.RoutineIntervalSeconds,
@@ -66,7 +102,7 @@ func toRoutineResponse(t store.Task) RoutineResponse {
 		RoutineNextRun:         t.RoutineNextRun,
 		RoutineLastFiredAt:     t.RoutineLastFiredAt,
 		RoutineSpawnKind:       t.RoutineSpawnKind,
-		RoutineSpawnFlow:       flowRegistry().ResolveRoutineFlow(&t),
+		RoutineSpawnFlow:       h.flowsRegistry().ResolveRoutineFlow(t),
 		CreatedAt:              t.CreatedAt,
 		UpdatedAt:              t.UpdatedAt,
 	}
@@ -82,13 +118,13 @@ func (h *Handler) ListRoutines(w http.ResponseWriter, r *http.Request) {
 	}
 	tasks, err := s.ListTasks(r.Context(), false)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		fail(w, r, failInternal, err)
 		return
 	}
 	out := make([]RoutineResponse, 0, 4)
-	for _, t := range tasks {
-		if t.IsRoutine() {
-			out = append(out, toRoutineResponse(t))
+	for i := range tasks {
+		if tasks[i].IsRoutine() {
+			out = append(out, h.routineResponse(&tasks[i]))
 		}
 	}
 	slices.SortFunc(out, func(a, b RoutineResponse) int {
@@ -101,42 +137,43 @@ func (h *Handler) ListRoutines(w http.ResponseWriter, r *http.Request) {
 // creation with routine-specific validation (whitelisted spawn kind,
 // minimum interval), then persists a card with Kind=TaskKindRoutine.
 func (h *Handler) CreateRoutine(w http.ResponseWriter, r *http.Request) {
-	req, ok := httpjson.DecodeBody[struct {
+	req, ok := decodeBody[struct {
+		taskSettings
+		Title           string   `json:"title"`
 		Prompt          string   `json:"prompt"`
+		Criteria        string   `json:"criteria"`
 		IntervalMinutes int      `json:"interval_minutes"`
 		SpawnKind       string   `json:"spawn_kind"`
 		SpawnFlow       string   `json:"spawn_flow"`
 		Enabled         *bool    `json:"enabled"`
-		Timeout         int      `json:"timeout"`
 		Tags            []string `json:"tags"`
 	}](w, r)
 	if !ok {
 		return
 	}
 
-	if req.Prompt == "" {
-		http.Error(w, "prompt is required", http.StatusBadRequest)
+	if strings.TrimSpace(req.Prompt) == "" {
+		fail(w, r, failRoutinePromptMissing, nil)
 		return
 	}
 	if req.IntervalMinutes < minRoutineIntervalMinutes {
-		http.Error(w, fmt.Sprintf("interval_minutes must be >= %d", minRoutineIntervalMinutes), http.StatusUnprocessableEntity)
+		fail(w, r, failRoutineInterval, nil)
+		return
+	}
+	if refused := h.checkSettings(req.taskSettings); refused != nil {
+		refused.answer(w, r)
 		return
 	}
 
-	// spawn_flow wins over spawn_kind when both are present. Validate
-	// the flow slug against the flow registry and, for back-compat,
-	// still validate any explicitly-provided spawn_kind against the
-	// allowlist.
-	spawnFlow := req.SpawnFlow
-	if spawnFlow != "" {
-		if _, known := flowRegistry().Get(spawnFlow); !known {
-			http.Error(w, fmt.Sprintf("spawn_flow %q is not a known flow", spawnFlow), http.StatusUnprocessableEntity)
+	// spawn_flow wins over spawn_kind, which only older clients send.
+	spawnKind := store.TaskKind(req.SpawnKind)
+	if req.SpawnFlow != "" {
+		if _, known := h.flowsRegistry().Get(req.SpawnFlow); !known {
+			failWith(w, r, failRoutineFlowUnknown, nil, map[string]any{"flow": req.SpawnFlow})
 			return
 		}
-	}
-	spawnKind := store.TaskKind(req.SpawnKind)
-	if spawnFlow == "" && !slices.Contains(allowedRoutineSpawnKinds, spawnKind) {
-		http.Error(w, fmt.Sprintf("spawn_kind %q is not allowed", req.SpawnKind), http.StatusUnprocessableEntity)
+	} else if !slices.Contains(allowedRoutineSpawnKinds, spawnKind) {
+		fail(w, r, failRoutineKind, nil)
 		return
 	}
 
@@ -150,18 +187,21 @@ func (h *Handler) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	task, err := s.CreateTaskWithOptions(r.Context(), store.TaskCreateOptions{
+	opts := store.TaskCreateOptions{
+		Title:                  strings.TrimSpace(req.Title),
 		Prompt:                 req.Prompt,
-		Timeout:                req.Timeout,
+		Criteria:               req.Criteria,
 		Kind:                   store.TaskKindRoutine,
 		Tags:                   req.Tags,
 		RoutineIntervalSeconds: req.IntervalMinutes * 60,
 		RoutineEnabled:         enabled,
 		RoutineSpawnKind:       spawnKind,
-		RoutineSpawnFlow:       spawnFlow,
-	})
+		RoutineSpawnFlow:       req.SpawnFlow,
+	}
+	req.apply(&opts)
+	task, err := s.CreateTaskWithOptions(r.Context(), opts)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		fail(w, r, failRoutineNotSaved, err)
 		return
 	}
 	h.insertEventOrLog(r.Context(), task.ID, store.EventTypeSystem, map[string]any{
@@ -171,19 +211,88 @@ func (h *Handler) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		"spawn_kind":       string(task.RoutineSpawnKind),
 		"spawn_flow":       task.RoutineSpawnFlow,
 	})
-	httpjson.Write(w, http.StatusCreated, toRoutineResponse(*task))
+	httpjson.Write(w, http.StatusCreated, h.routineResponse(task))
+}
+
+// requireRoutine returns the routine that the request is about, and answers the
+// request when it returns false.
+func (h *Handler) requireRoutine(w http.ResponseWriter, r *http.Request) (*store.Store, *store.Task, bool) {
+	id, ok := httpjson.PathUUID(w, r, "id")
+	if !ok {
+		return nil, nil, false
+	}
+	s, ok := h.requireStore(w, r)
+	if !ok {
+		return nil, nil, false
+	}
+	task, err := s.GetTask(r.Context(), id)
+	if err != nil {
+		fail(w, r, failRoutineNotFound, nil)
+		return nil, nil, false
+	}
+	if !task.IsRoutine() {
+		fail(w, r, failRoutineExpected, nil)
+		return nil, nil, false
+	}
+	return s, task, true
+}
+
+// UpdateRoutine handles PATCH /api/routines/{id}: what the routine is called and
+// what it gives the tasks it makes from now on. A field that is left out stays
+// as it is; the schedule has a request of its own.
+func (h *Handler) UpdateRoutine(w http.ResponseWriter, r *http.Request) {
+	s, task, ok := h.requireRoutine(w, r)
+	if !ok {
+		return
+	}
+	req, ok := decodeBody[struct {
+		taskSettings
+		Title    *string `json:"title"`
+		Prompt   *string `json:"prompt"`
+		Criteria *string `json:"criteria"`
+	}](w, r)
+	if !ok {
+		return
+	}
+	if req.Prompt != nil && strings.TrimSpace(*req.Prompt) == "" {
+		fail(w, r, failRoutinePromptMissing, nil)
+		return
+	}
+	if refused := h.checkSettings(req.taskSettings); refused != nil {
+		refused.answer(w, r)
+		return
+	}
+	if req.Title != nil {
+		*req.Title = strings.TrimSpace(*req.Title)
+	}
+	if err := s.EditRoutine(r.Context(), task.ID, store.RoutineEdit{
+		Title: req.Title, Prompt: req.Prompt, Criteria: req.Criteria,
+		Timeout: req.Timeout, Model: req.Model,
+		Sandbox: req.Sandbox, SandboxByActivity: req.SandboxByActivity,
+		MaxCostUSD: req.MaxCostUSD, MaxInputTokens: req.MaxInputTokens,
+		CustomPassPatterns: req.CustomPassPatterns, CustomFailPatterns: req.CustomFailPatterns,
+	}); err != nil {
+		fail(w, r, failRoutineNotSaved, err)
+		return
+	}
+	updated, err := s.GetTask(r.Context(), task.ID)
+	if err != nil {
+		fail(w, r, failRoutineNotFound, nil)
+		return
+	}
+	httpjson.Write(w, http.StatusOK, h.routineResponse(updated))
 }
 
 // UpdateRoutineSchedule handles PATCH /api/routines/{id}/schedule. Fields
 // omitted from the body are left unchanged so the UI can apply partial
 // updates (e.g. toggle enabled without re-sending the interval).
 func (h *Handler) UpdateRoutineSchedule(w http.ResponseWriter, r *http.Request) {
-	id, ok := httpjson.PathUUID(w, r, "id")
+	s, task, ok := h.requireRoutine(w, r)
 	if !ok {
 		return
 	}
-
-	req, ok := httpjson.DecodeBody[struct {
+	id := task.ID
+	req, ok := decodeBody[struct {
 		IntervalMinutes *int  `json:"interval_minutes"`
 		Enabled         *bool `json:"enabled"`
 	}](w, r)
@@ -191,42 +300,27 @@ func (h *Handler) UpdateRoutineSchedule(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
-
-	task, err := s.GetTask(r.Context(), id)
-	if err != nil {
-		http.Error(w, "routine not found", http.StatusNotFound)
-		return
-	}
-	if !task.IsRoutine() {
-		http.Error(w, "task is not a routine", http.StatusUnprocessableEntity)
-		return
-	}
-
 	if req.IntervalMinutes != nil {
 		mins := *req.IntervalMinutes
 		if mins < minRoutineIntervalMinutes {
-			http.Error(w, fmt.Sprintf("interval_minutes must be >= %d", minRoutineIntervalMinutes), http.StatusUnprocessableEntity)
+			fail(w, r, failRoutineInterval, nil)
 			return
 		}
 		if err := s.UpdateRoutineSchedule(r.Context(), id, mins*60); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			fail(w, r, failRoutineNotSaved, err)
 			return
 		}
 	}
 	if req.Enabled != nil {
 		if err := s.UpdateRoutineEnabled(r.Context(), id, *req.Enabled); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			fail(w, r, failRoutineNotSaved, err)
 			return
 		}
 	}
 
 	updated, err := s.GetTask(r.Context(), id)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		fail(w, r, failRoutineNotSaved, err)
 		return
 	}
 	h.insertEventOrLog(r.Context(), id, store.EventTypeSystem, map[string]any{
@@ -234,34 +328,17 @@ func (h *Handler) UpdateRoutineSchedule(w http.ResponseWriter, r *http.Request) 
 		"interval_seconds": updated.RoutineIntervalSeconds,
 		"enabled":          updated.RoutineEnabled,
 	})
-	httpjson.Write(w, http.StatusOK, toRoutineResponse(*updated))
+	httpjson.Write(w, http.StatusOK, h.routineResponse(updated))
 }
 
-// TriggerRoutine handles POST /api/routines/{id}/trigger. For this task it
-// only records the triggered event; the scheduler engine (next task) hooks
-// in here to actually spawn an instance. Returning 202 keeps the contract
-// stable across that transition.
+// TriggerRoutine handles POST /api/routines/{id}/trigger: the routine runs now,
+// and its next run is an interval from now.
 func (h *Handler) TriggerRoutine(w http.ResponseWriter, r *http.Request) {
-	id, ok := httpjson.PathUUID(w, r, "id")
+	_, task, ok := h.requireRoutine(w, r)
 	if !ok {
 		return
 	}
-
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
-
-	task, err := s.GetTask(r.Context(), id)
-	if err != nil {
-		http.Error(w, "routine not found", http.StatusNotFound)
-		return
-	}
-	if !task.IsRoutine() {
-		http.Error(w, "task is not a routine", http.StatusUnprocessableEntity)
-		return
-	}
-
+	id := task.ID
 	h.insertEventOrLog(r.Context(), id, store.EventTypeSystem, map[string]any{
 		"kind": "routine:triggered",
 	})

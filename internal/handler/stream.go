@@ -5,8 +5,8 @@ package handler
 
 import (
 	"bytes"
+	"cmp"
 	"context"
-	"encoding/json/v2"
 	"fmt"
 	"io"
 	"net/http"
@@ -20,164 +20,79 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/pkg/sse"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
-// StreamTasks streams task changes as SSE with typed events.
+// StreamTasks sends the tasks of the open workspace and every change to them as
+// server-sent events, and follows when another workspace is opened. While none
+// is open it waits for one.
 //
-// On first connect (no last_event_id) an initial "snapshot" event is sent
-// containing the full task list (filtered by ?include_archived) with an SSE
-// id: field set to the current delta sequence number.
+//	snapshot      all live tasks, with include_archived=true the archived ones
+//	              too; the first event of a workspace
+//	task-updated  a task as it is now: created, changed, archived, taken out of
+//	              the archive or restored
+//	task-deleted  {"id"} of a task that was deleted
+//	workspace     {"id"} of the workspace that is open now, empty for none; its
+//	              snapshot follows
+//	active_groups task counts of every workspace with an open store
+//	heartbeat     nothing has happened
 //
-// On reconnect the client passes the last received sequence via the
-// ?last_event_id=<seq> query parameter or the Last-Event-ID HTTP header.
-// If the store's replay buffer covers the gap, only missed delta events are
-// replayed. If the gap is too old the handler falls back to a full snapshot.
-//
-// Every SSE event carries an "id:" field so browsers can resume automatically.
-//
-//	event: snapshot      — full task list (data: []Task JSON)
-//	event: task-updated  — a single task was created or mutated (data: Task JSON)
-//	event: task-deleted  — a task was deleted (data: {"id":"<uuid>"})
-//	event: active_groups — task counts of every open workspace group, sent on
-//	                       connecting and after each change
+// A client that connects again with the id of the last event it received, in
+// last_event_id or the Last-Event-ID header, gets the changes since then, or a
+// snapshot when they are not known.
 func (h *Handler) StreamTasks(w http.ResponseWriter, r *http.Request) {
-	// Capture the store once so that all operations in this handler (subscribe,
-	// delta replay, snapshot) use the same workspace store. Without this, a
-	// workspace switch mid-handler could cause Subscribe to attach to workspace A
-	// while ListTasksAndSeq reads from workspace B, leaking cross-group tasks.
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	query := r.URL.Query()
+	lastEventID := cmp.Or(query.Get("last_event_id"), r.Header.Get("Last-Event-ID"))
 
 	stream := sse.NewWriter(w)
 	if stream == nil {
 		return
 	}
+	stream.Flush() // without an open workspace the first event may be long in coming
 
-	includeArchived := r.URL.Query().Get("include_archived") == "true"
-
-	// Subscribe BEFORE reading any state so we cannot miss events between the
-	// snapshot/replay phase and the live loop.
-	subID, ch := s.Subscribe()
-	defer s.Unsubscribe(subID)
-
-	// replayUpTo is the highest sequence number already written to the client.
-	// Live channel items with Seq <= replayUpTo are skipped to avoid duplicates.
-	var replayUpTo int64 = -1
-
-	// Try delta replay when the client provides a previous event ID.
-	lastEventIDStr := r.URL.Query().Get("last_event_id")
-	if lastEventIDStr == "" {
-		lastEventIDStr = r.Header.Get("Last-Event-ID")
+	// Before the open workspace is read, so that no switch falls in between.
+	var switches <-chan workspace.Snapshot
+	if h.workspace != nil {
+		id, ch := h.workspace.Subscribe()
+		defer h.workspace.Unsubscribe(id)
+		switches = ch
 	}
-
-	didReplay := false
-	if lastEventIDStr != "" {
-		if seq, err := strconv.ParseInt(lastEventIDStr, 10, 64); err == nil {
-			deltas, tooOld := s.DeltasSince(seq)
-			if !tooOld {
-				// Replay missed deltas; the client already has a consistent
-				// base state so no snapshot is required.
-				for _, d := range deltas {
-					payload, encErr := marshalDeltaPayload(d.Value)
-					if encErr != nil {
-						continue
-					}
-					if err := stream.EventID(strconv.FormatInt(d.Seq, 10), deltaEventType(d.Value), payload); err != nil {
-						return
-					}
-					replayUpTo = d.Seq
-				}
-				didReplay = true
-			}
-			// If tooOld == true, fall through to the full snapshot below.
-		}
+	s := boardStream{
+		out: stream, h: h, viewer: principalFromRequest(r),
+		includeArchived: query.Get("include_archived") == "true",
 	}
-
-	if !didReplay {
-		// Send the initial full snapshot so the client can bootstrap its local
-		// state. ListTasksAndSeq reads both the task list and the current
-		// sequence under the same read lock to guarantee consistency.
-		tasks, currentSeq, err := s.ListTasksAndSeq(r.Context(), includeArchived)
-		if err != nil {
-			return
-		}
-		if tasks == nil {
-			tasks = []store.Task{}
-		}
-		snapshot, err := json.Marshal(tasks, jsonopt.Write)
-		if err != nil {
-			return
-		}
-		replayUpTo = currentSeq
-		if err := stream.EventID(strconv.FormatInt(currentSeq, 10), "snapshot", snapshot); err != nil {
-			return
-		}
-	}
-	// The counts of the other groups are no part of the snapshot or the replay.
-	if err := stream.JSON("active_groups", h.activeGroupInfos(r.Context())); err != nil {
+	defer s.leave()
+	if err := s.resume(r.Context(), h.currentBoard(), lastEventID); err != nil {
 		return
 	}
 
 	keepalive := time.NewTicker(constants.SSEKeepaliveInterval)
 	defer keepalive.Stop()
-
 	for {
+		var err error
 		select {
 		case <-r.Context().Done():
 			return
-		case delta, ok := <-ch:
-			if !ok {
+		case <-switches:
+			// A changed folder of the same workspace is announced here as well.
+			if now := h.currentBoard(); now != s.board {
+				err = s.switchTo(r.Context(), now)
+			}
+		case delta, ok := <-s.changes:
+			if !ok { // too slow for the changes; the client connects again
 				return
 			}
-			// Skip deltas already covered by the replay or snapshot phase.
-			if delta.Seq <= replayUpTo {
-				continue
-			}
-			payload, err := marshalDeltaPayload(delta.Value)
-			if err != nil {
-				continue
-			}
-			if err := stream.EventID(strconv.FormatInt(delta.Seq, 10), deltaEventType(delta.Value), payload); err != nil {
-				return
-			}
-			// Emit cross-group task counts so the frontend can update
-			// workspace tab badges for background groups in real time.
-			if err := stream.JSON("active_groups", h.activeGroupInfos(r.Context())); err != nil {
-				return
-			}
+			err = s.change(r.Context(), delta)
 		case <-keepalive.C:
-			// SSE heartbeat event — prevents proxies and OS-level TCP
-			// idle timeouts from silently closing the connection. Sent as
-			// a real "heartbeat" event (not a comment) so the browser's
-			// EventSource dispatches it to JavaScript, allowing the client
-			// to detect stale connections and trigger a recovery fetch.
-			if err := stream.Heartbeat(); err != nil {
-				return
-			}
+			err = stream.Heartbeat()
+		}
+		if err != nil {
+			return
 		}
 	}
-}
-
-// deltaEventType returns the SSE event name for a TaskDelta.
-func deltaEventType(d store.TaskDelta) string {
-	if d.Deleted {
-		return "task-deleted"
-	}
-	return "task-updated"
-}
-
-// marshalDeltaPayload encodes the SSE data payload for a TaskDelta.
-func marshalDeltaPayload(d store.TaskDelta) ([]byte, error) {
-	if d.Deleted {
-		return json.Marshal(map[string]string{"id": d.Task.ID.String()}, jsonopt.Write)
-	}
-	return json.Marshal(d.Task, jsonopt.Write)
 }
 
 // StreamLogs streams live container logs for an in-progress task, or serves

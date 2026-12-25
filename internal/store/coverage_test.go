@@ -177,110 +177,6 @@ func TestPurgeTask_FailsForUnknownID(t *testing.T) {
 	}
 }
 
-func TestListArchivedTasksPage_EmptyStore(t *testing.T) {
-	s := newTestStore(t)
-	tasks, total, hasBefore, hasAfter, err := s.ListArchivedTasksPage(bg(), 10, nil, nil)
-	if err != nil {
-		t.Fatalf("ListArchivedTasksPage: %v", err)
-	}
-	if total != 0 || hasBefore || hasAfter || len(tasks) != 0 {
-		t.Errorf("expected empty result, got total=%d hasBefore=%v hasAfter=%v len=%d",
-			total, hasBefore, hasAfter, len(tasks))
-	}
-}
-
-func TestListArchivedTasksPage_FirstPage(t *testing.T) {
-	s := newTestStore(t)
-
-	for range 5 {
-		task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "task", Timeout: 5})
-		if err != nil {
-			t.Fatalf("CreateTask: %v", err)
-		}
-		s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusDone) //nolint:errcheck
-		s.SetTaskArchived(bg(), task.ID, true)                 //nolint:errcheck
-	}
-
-	tasks, total, _, _, err := s.ListArchivedTasksPage(bg(), 3, nil, nil)
-	if err != nil {
-		t.Fatalf("ListArchivedTasksPage: %v", err)
-	}
-	if total != 5 {
-		t.Errorf("total = %d, want 5", total)
-	}
-	if len(tasks) != 3 {
-		t.Errorf("len(tasks) = %d, want 3", len(tasks))
-	}
-}
-
-func TestListArchivedTasksPage_BeforeCursor(t *testing.T) {
-	s := newTestStore(t)
-
-	for range 4 {
-		task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "task", Timeout: 5})
-		if err != nil {
-			t.Fatalf("CreateTask: %v", err)
-		}
-		s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusDone) //nolint:errcheck
-		s.SetTaskArchived(bg(), task.ID, true)                 //nolint:errcheck
-	}
-
-	firstPage, total, _, _, err := s.ListArchivedTasksPage(bg(), 2, nil, nil)
-	if err != nil {
-		t.Fatalf("first page: %v", err)
-	}
-	if total != 4 {
-		t.Fatalf("total = %d, want 4", total)
-	}
-	if len(firstPage) == 0 {
-		t.Fatal("expected non-empty first page")
-	}
-
-	cursorID := firstPage[len(firstPage)-1].ID
-	nextPage, _, _, _, err := s.ListArchivedTasksPage(bg(), 2, &cursorID, nil)
-	if err != nil {
-		t.Fatalf("second page (beforeID): %v", err)
-	}
-	if len(nextPage) == 0 {
-		t.Error("expected non-empty second page")
-	}
-}
-
-func TestListArchivedTasksPage_MutuallyExclusiveCursors(t *testing.T) {
-	s := newTestStore(t)
-	id := uuid.New()
-	_, _, _, _, err := s.ListArchivedTasksPage(bg(), 10, &id, &id)
-	if err == nil {
-		t.Error("expected error when both before and after cursors are set, got nil")
-	}
-}
-
-func TestListArchivedTasksPage_InvalidBeforeCursor(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "t", Timeout: 5})
-	s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusDone) //nolint:errcheck
-	s.SetTaskArchived(bg(), task.ID, true)                 //nolint:errcheck
-
-	unknown := uuid.New()
-	_, _, _, _, err := s.ListArchivedTasksPage(bg(), 10, &unknown, nil)
-	if err == nil {
-		t.Error("expected error for unknown beforeID cursor, got nil")
-	}
-}
-
-func TestListArchivedTasksPage_InvalidAfterCursor(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "t", Timeout: 5})
-	s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusDone) //nolint:errcheck
-	s.SetTaskArchived(bg(), task.ID, true)                 //nolint:errcheck
-
-	unknown := uuid.New()
-	_, _, _, _, err := s.ListArchivedTasksPage(bg(), 10, nil, &unknown)
-	if err == nil {
-		t.Error("expected error for unknown afterID cursor, got nil")
-	}
-}
-
 func TestUpdateTaskBudget_SetAndClear(t *testing.T) {
 	s := newTestStore(t)
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "budget task", Timeout: 5})
@@ -433,55 +329,6 @@ func TestUpdateTaskCustomPatterns_UnknownID(t *testing.T) {
 	s := newTestStore(t)
 	if err := s.UpdateTaskCustomPatterns(bg(), uuid.New(), nil, nil); err == nil {
 		t.Error("expected error for unknown task ID")
-	}
-}
-
-func TestArchiveAllDone_ArchivesDoneAndCancelled(t *testing.T) {
-	s := newTestStore(t)
-
-	done1, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "done 1", Timeout: 5})
-	done2, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "done 2", Timeout: 5})
-	cancelled, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "cancelled", Timeout: 5})
-	backlog, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "still backlog", Timeout: 5})
-
-	s.ForceUpdateTaskStatus(bg(), done1.ID, TaskStatusDone)          //nolint:errcheck
-	s.ForceUpdateTaskStatus(bg(), done2.ID, TaskStatusDone)          //nolint:errcheck
-	s.ForceUpdateTaskStatus(bg(), cancelled.ID, TaskStatusDone)      //nolint:errcheck
-	s.ForceUpdateTaskStatus(bg(), cancelled.ID, TaskStatusCancelled) //nolint:errcheck
-
-	archived, err := s.ArchiveAllDone(bg())
-	if err != nil {
-		t.Fatalf("ArchiveAllDone: %v", err)
-	}
-	if len(archived) != 3 {
-		t.Errorf("expected 3 archived, got %d", len(archived))
-	}
-
-	got, _ := s.GetTask(bg(), backlog.ID)
-	if got != nil && got.Archived {
-		t.Error("backlog task should not be archived")
-	}
-
-	for _, id := range []uuid.UUID{done1.ID, done2.ID, cancelled.ID} {
-		got, _ := s.GetTask(bg(), id)
-		if got == nil || !got.Archived {
-			t.Errorf("task %s should be archived", id)
-		}
-	}
-}
-
-func TestArchiveAllDone_SkipsAlreadyArchived(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "done", Timeout: 5})
-	s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusDone) //nolint:errcheck
-	s.SetTaskArchived(bg(), task.ID, true)                 //nolint:errcheck
-
-	archived, err := s.ArchiveAllDone(bg())
-	if err != nil {
-		t.Fatalf("ArchiveAllDone: %v", err)
-	}
-	if len(archived) != 0 {
-		t.Errorf("expected 0 newly archived, got %d", len(archived))
 	}
 }
 
@@ -1308,34 +1155,6 @@ func TestUpdateTaskBacklog_FreshStartAndMount(t *testing.T) {
 
 // --- ListArchivedTasksPage: afterID cursor ---
 
-func TestListArchivedTasksPage_AfterCursor(t *testing.T) {
-	s := newTestStore(t)
-
-	for range 4 {
-		task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "task", Timeout: 5})
-		s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusDone) //nolint:errcheck
-		s.SetTaskArchived(bg(), task.ID, true)                 //nolint:errcheck
-	}
-
-	// Get the last page first.
-	firstPage, _, _, _, err := s.ListArchivedTasksPage(bg(), 2, nil, nil)
-	if err != nil {
-		t.Fatalf("first page: %v", err)
-	}
-	if len(firstPage) == 0 {
-		t.Fatal("expected non-empty first page")
-	}
-
-	// Get pages before the first item using afterID.
-	cursorID := firstPage[len(firstPage)-1].ID
-	_, _, hasBefore, hasAfter, err := s.ListArchivedTasksPage(bg(), 10, &cursorID, nil)
-	if err != nil {
-		t.Fatalf("afterID page: %v", err)
-	}
-	_ = hasBefore
-	_ = hasAfter
-}
-
 // --- ListTasksAndSeq: includeArchived ---
 
 func TestListTasksAndSeq_ExcludesArchived(t *testing.T) {
@@ -1345,7 +1164,7 @@ func TestListTasksAndSeq_ExcludesArchived(t *testing.T) {
 	s.SetTaskArchived(bg(), task.ID, true)                 //nolint:errcheck
 
 	// Without includeArchived.
-	tasks, seq, err := s.ListTasksAndSeq(bg(), false)
+	tasks, seq, err := s.ListTasksAndSeq(bg(), nil, false)
 	if err != nil {
 		t.Fatalf("ListTasksAndSeq: %v", err)
 	}
@@ -1357,7 +1176,7 @@ func TestListTasksAndSeq_ExcludesArchived(t *testing.T) {
 	_ = seq
 
 	// With includeArchived.
-	tasks, _, err = s.ListTasksAndSeq(bg(), true)
+	tasks, _, err = s.ListTasksAndSeq(bg(), nil, true)
 	if err != nil {
 		t.Fatalf("ListTasksAndSeq: %v", err)
 	}
@@ -1773,17 +1592,6 @@ func TestNormalizeSandboxByActivity_InvalidTypeCoverage(t *testing.T) {
 func TestNormalizeSandboxByActivity_InvalidActivityCoverage(t *testing.T) {
 	if r := normalizeSandboxByActivity(map[SandboxActivity]harness.ID{"bad": harness.Claude}); r != nil {
 		t.Errorf("expected nil, got %v", r)
-	}
-}
-
-func TestListArchivedTasksPage_PageSizeClampCoverage(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "clamp", Timeout: 5})
-	s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusDone) //nolint:errcheck
-	s.SetTaskArchived(bg(), task.ID, true)                 //nolint:errcheck
-	tasks, total, _, _, _ := s.ListArchivedTasksPage(bg(), 0, nil, nil)
-	if total != 1 || len(tasks) != 1 {
-		t.Errorf("total=%d len=%d, want 1,1", total, len(tasks))
 	}
 }
 

@@ -15,9 +15,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/wait/waittest"
 
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -209,6 +211,53 @@ func TestRoutineRequest_ScheduleFollowsTheSwitch(t *testing.T) {
 	waittest.For(t, waitLimit, func() bool { return a.routines(t)[0].NextRun == nil })
 }
 
+// A routine runs an interval after its last run, however often the server was
+// started since. One whose time has passed runs at once, and only once.
+func TestRoutineRequest_ScheduleSurvivesARestart(t *testing.T) {
+	a := newAPI(t)
+	routine := func(prompt string, last time.Time, enabled bool) uuid.UUID {
+		task, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{
+			Prompt: prompt, Kind: store.TaskKindRoutine, RoutineIntervalSeconds: 3600, RoutineEnabled: enabled,
+		})
+		must(t, err)
+		must(t, a.s.UpdateRoutineLastFiredAt(t.Context(), task.ID, &last))
+		return task.ID
+	}
+	waiting := time.Now().Add(-40 * time.Minute)
+	routine("not yet", waiting, true)
+	overdue := routine("overdue", time.Now().Add(-26*time.Hour), true)
+	routine("switched off", time.Now().Add(-26*time.Hour), false)
+
+	next := func(prompt string) *time.Time {
+		for _, r := range a.routines(t) {
+			if r.Prompt == prompt {
+				return r.NextRun
+			}
+		}
+		return nil
+	}
+	ctx, stop := context.WithCancel(t.Context())
+	t.Cleanup(stop)
+	a.h.StartRoutineEngine(ctx)
+
+	waittest.For(t, waitLimit, func() bool { return a.r.started() > 0 && next("not yet") != nil })
+	if got, want := *next("not yet"), waiting.Add(time.Hour); got.Sub(want).Abs() > time.Second {
+		t.Errorf("next run at %v, want an hour after the last one, %v", got, want)
+	}
+	waittest.For(t, waitLimit, func() bool {
+		last, at := a.task(t, overdue).RoutineLastFiredAt, next("overdue")
+		return at != nil && at.Sub(last.Add(time.Hour)).Abs() < time.Second && time.Until(*at) > 50*time.Minute
+	})
+	stop()
+	a.settle(t)
+	if n := a.r.started(); n != 1 {
+		t.Errorf("%d tasks were started, want one, of the overdue routine", n)
+	}
+	if next("switched off") != nil {
+		t.Error("a routine that is switched off has a next run")
+	}
+}
+
 // Running a routine now starts a task with its prompt.
 func TestRoutineRequest_RunNow(t *testing.T) {
 	a := newAPI(t)
@@ -236,12 +285,48 @@ func TestRoutineRequest_RunNow(t *testing.T) {
 	}
 }
 
+// A routine keeps what it was created with and gives it to its tasks.
+func TestRoutineRequest_SettingsReachTheTasks(t *testing.T) {
+	a := newAPI(t)
+	const settings = `"title":"Links","criteria":"none is broken","model":"opus","sandbox":"claude",` +
+		`"max_cost_usd":3,"max_input_tokens":2000,"timeout":15`
+	rec := a.do(http.MethodPost, "/api/routines", `{"prompt":"check links","interval_minutes":30,"flow":"x",`+settings+`}`)
+	wantReply(t, rec, http.StatusBadRequest, `"invalid_body"`)
+	rec = a.do(http.MethodPost, "/api/routines", `{"prompt":"check links","interval_minutes":30,`+settings+`}`)
+	wantReply(t, rec, http.StatusCreated, "")
+	id := decode[routineReply](t, rec).ID
+	list := a.do(http.MethodGet, "/api/routines", "").Body.String()
+	for field := range strings.SplitSeq(settings, ",") {
+		if !strings.Contains(rec.Body.String(), field) || !strings.Contains(list, field) {
+			t.Errorf("%s is missing in the answers:\n%s\n%s", field, rec.Body.String(), list)
+		}
+	}
+
+	wantReply(t, a.do(http.MethodPost, "/api/routines/"+id+"/trigger", ""), http.StatusAccepted, "")
+	waittest.For(t, waitLimit, func() bool { return a.r.started() == 1 })
+	a.settle(t)
+	tasks, err := a.s.ListTasksByStatus(t.Context(), store.TaskStatusInProgress)
+	must(t, err)
+	got := tasks[0]
+	if got.Title != "Links" || got.Criteria != "none is broken" || got.ModelOverride == nil || *got.ModelOverride != "opus" ||
+		got.Sandbox != harness.Claude || got.MaxCostUSD != 3 || got.MaxInputTokens != 2000 || got.Timeout != 15 {
+		t.Errorf("the task is %+v, want the settings of the routine", got)
+	}
+
+	for _, body := range []string{`"timeout":-5`, `"max_cost_usd":-1`, `"sandbox":"none"`} {
+		wantReply(t, a.do(http.MethodPost, "/api/routines", `{"prompt":"x","interval_minutes":30,`+body+`}`),
+			http.StatusUnprocessableEntity, `"task_`)
+	}
+}
+
 func TestRoutineRequest_Refusals(t *testing.T) {
 	a := newAPI(t)
 	ordinary := a.seed(t, store.TaskStatusBacklog, "").String()
-	wantReply(t, a.do(http.MethodPost, "/api/routines/"+ordinary+"/trigger", ""), http.StatusUnprocessableEntity, "task is not a routine")
+	wantReply(t, a.do(http.MethodPost, "/api/routines/"+ordinary+"/trigger", ""), http.StatusUnprocessableEntity, `"routine_expected"`)
 	wantReply(t, a.do(http.MethodPost, "/api/routines", `{`), http.StatusBadRequest, "")
-	wantReply(t, a.do(http.MethodPatch, "/api/routines/"+ordinary+"/schedule", `{`), http.StatusBadRequest, "")
+	rec := a.do(http.MethodPost, "/api/routines", `{"prompt":"x","interval_minutes":30}`)
+	wantReply(t, rec, http.StatusCreated, "")
+	wantReply(t, a.do(http.MethodPatch, "/api/routines/"+decode[routineReply](t, rec).ID+"/schedule", `{`), http.StatusBadRequest, `"invalid_body"`)
 	wantReply(t, a.do(http.MethodPatch, "/api/routines/none/schedule", `{}`), http.StatusBadRequest, "")
 	wantReply(t, a.do(http.MethodPost, "/api/routines/none/trigger", ""), http.StatusBadRequest, "")
 }
@@ -257,9 +342,9 @@ func TestRoutineRequest_StoreFailures(t *testing.T) {
 		if method == http.MethodPost {
 			body = `{"prompt":"x","interval_minutes":45}`
 		}
-		wantReply(t, a.do(method, path, body), http.StatusInternalServerError, errDiskFull.Error())
+		wantReply(t, a.do(method, path, body), http.StatusInternalServerError, `"routine_not_saved"`)
 	}
-	wantReply(t, a.do(http.MethodPatch, schedule, `{"enabled":false}`), http.StatusInternalServerError, errDiskFull.Error())
+	wantReply(t, a.do(http.MethodPatch, schedule, `{"enabled":false}`), http.StatusInternalServerError, `"routine_not_saved"`)
 }
 
 // The scheduler follows the workspace that is opened: a routine added there

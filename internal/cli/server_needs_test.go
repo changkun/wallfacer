@@ -52,7 +52,7 @@ func TestBuildMux_WithoutWorkspaceOrAccount(t *testing.T) {
 		"GetConfig", "UpdateConfig", "GetEnvConfig", "UpdateEnvConfig", "TestSandbox",
 		"BrowseWorkspaces", "PickFolder", "MkdirWorkspace", "RenameWorkspace",
 		"ListWorkspaces", "CreateWorkspace", "UpdateWorkspace", "DeleteWorkspace", "ActivateWorkspace",
-		"GitStatus", "GitStatusStream",
+		"GitStatus", "GitStatusStream", "StreamTasks",
 		"ListArtifacts", "ServeArtifact", "ListDocs", "GetDoc", "SearchDocs", "ServeDocAsset", "HandleTerminalWS",
 	}
 	withAccount := []string{"ListSpecComments", "SubmitSpecComment", "StreamSpecComments"}

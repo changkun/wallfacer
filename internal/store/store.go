@@ -72,6 +72,8 @@ type Store struct {
 	// hub is the generic pub/sub hub for task change notifications.
 	// Every mutation that persists a task also calls hub.Publish via notify().
 	hub *pubsub.Hub[TaskDelta]
+	// openID tells this opening of the store from every other.
+	openID string
 
 	// Payload pruning limits. A value of 0 disables pruning for that field.
 	// Configured at startup from environment variables with fallback to the
@@ -107,6 +109,7 @@ type Store struct {
 func NewStore(backend StorageBackend) (*Store, error) {
 	s := &Store{
 		backend:             backend,
+		openID:              uuid.NewString(),
 		tasks:               make(map[uuid.UUID]*Task),
 		deleted:             make(map[uuid.UUID]*Task),
 		events:              make(map[uuid.UUID][]TaskEvent),
@@ -119,6 +122,10 @@ func NewStore(backend StorageBackend) (*Store, error) {
 		refineSessionsLimit: envutil.Int("WALLFACER_REFINE_SESSIONS_LIMIT", constants.DefaultRefineSessionsLimit),
 		promptHistoryLimit:  envutil.Int("WALLFACER_PROMPT_HISTORY_LIMIT", constants.DefaultPromptHistoryLimit),
 		maxTurnOutputBytes:  envutil.Int("WALLFACER_MAX_TURN_OUTPUT_BYTES", constants.DefaultMaxTurnOutputBytes),
+	}
+
+	if b, ok := backend.(interface{ Dir() string }); ok {
+		s.dir = b.Dir()
 	}
 
 	if err := s.loadAll(); err != nil {
@@ -140,12 +147,7 @@ func NewFileStore(dir string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s, err := NewStore(backend)
-	if err != nil {
-		return nil, err
-	}
-	s.dir = dir
-	return s, nil
+	return NewStore(backend)
 }
 
 // Close marks the store as closed and drains any in-flight background

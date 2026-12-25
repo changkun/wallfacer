@@ -195,10 +195,7 @@ func newTask(opts TaskCreateOptions) *Task {
 		task.ScheduledAt = &ts
 	}
 
-	// ModelOverride: nil when empty so omitempty keeps JSON clean.
-	if model := strings.TrimSpace(opts.ModelOverride); model != "" {
-		task.ModelOverride = &model
-	}
+	task.ModelOverride = modelOverride(opts.ModelOverride)
 
 	// CustomPassPatterns / CustomFailPatterns: deep-copy.
 	if len(opts.CustomPassPatterns) > 0 {
@@ -396,6 +393,17 @@ func (s *Store) RestoreTask(_ context.Context, id uuid.UUID) error {
 	return nil
 }
 
+// readTombstone reads when a deleted task was deleted, and why.
+func (s *Store) readTombstone(id uuid.UUID) (Tombstone, error) {
+	raw, err := s.backend.ReadBlob(id, "tombstone.json")
+	if err != nil {
+		return Tombstone{}, err
+	}
+	var tomb Tombstone
+	err = json.Unmarshal(raw, &tomb, jsonopt.Read)
+	return tomb, err
+}
+
 // purgeTaskLocked permanently removes a tombstoned task's directory and all
 // in-memory state. It can only be called on tasks already in s.deleted, and
 // only while s.mu is held for writing, so the tombstone sweep in
@@ -426,14 +434,9 @@ func (s *Store) PurgeExpiredTombstones(retentionDays int) {
 	defer s.mu.Unlock()
 
 	for id := range s.deleted {
-		raw, err := s.backend.ReadBlob(id, "tombstone.json")
+		tomb, err := s.readTombstone(id)
 		if err != nil {
 			logger.Store.Warn("purge: read tombstone", "task", id, "error", err)
-			continue
-		}
-		var tomb Tombstone
-		if err := json.Unmarshal(raw, &tomb, jsonopt.Read); err != nil {
-			logger.Store.Warn("purge: parse tombstone", "task", id, "error", err)
 			continue
 		}
 		if tomb.DeletedAt.Before(threshold) {

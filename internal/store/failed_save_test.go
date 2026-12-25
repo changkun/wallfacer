@@ -62,10 +62,6 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 		{name: "ResetTaskForRetry", status: store.TaskStatusFailed, update: func(s *store.Store, id uuid.UUID) error {
 			return s.ResetTaskForRetry(ctx, id, text, true)
 		}},
-		{name: "ArchiveAllDone", status: store.TaskStatusDone, update: func(s *store.Store, _ uuid.UUID) error {
-			_, err := s.ArchiveAllDone(ctx)
-			return err
-		}},
 		{name: "SetTaskArchived", status: store.TaskStatusDone, update: func(s *store.Store, id uuid.UUID) error {
 			return s.SetTaskArchived(ctx, id, true)
 		}},
@@ -133,6 +129,9 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 		{name: "UpdateTaskPromptDirect", update: func(s *store.Store, id uuid.UUID) error {
 			_, _, err := s.UpdateTaskPromptDirect(ctx, id, text)
 			return err
+		}},
+		{name: "EditRoutine", routine: true, update: func(s *store.Store, id uuid.UUID) error {
+			return s.EditRoutine(ctx, id, store.RoutineEdit{Title: &text, Prompt: &text, MaxCostUSD: &cost})
 		}},
 		{name: "UpdateRoutineSchedule", routine: true, update: func(s *store.Store, id uuid.UUID) error {
 			return s.UpdateRoutineSchedule(ctx, id, number)

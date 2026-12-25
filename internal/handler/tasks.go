@@ -10,7 +10,6 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -67,77 +66,27 @@ func (h *Handler) ListSummaries(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusOK, summaries)
 }
 
-// ListTasks returns all tasks, optionally including archived ones.
+// ListTasks answers GET /api/tasks: the live tasks, in the order of the board.
+// With archived=true it answers a page of the archived tasks instead; before,
+// limit and q belong to that list. include_archived=true adds all archived tasks
+// to the live ones.
 func (h *Handler) ListTasks(w http.ResponseWriter, r *http.Request) {
-	// Capture the store once so all operations below are scoped to the same
-	// workspace group, regardless of concurrent workspace switches.
 	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
-	includeArchived := r.URL.Query().Get("include_archived") == "true"
-	pageSizeRaw := strings.TrimSpace(r.URL.Query().Get("archived_page_size"))
-	if pageSizeRaw != "" {
-		if !includeArchived {
-			http.Error(w, "include_archived=true is required with archived_page_size", http.StatusBadRequest)
-			return
-		}
-		pageSize, err := strconv.Atoi(pageSizeRaw)
-		if err != nil {
-			http.Error(w, "invalid archived_page_size", http.StatusBadRequest)
-			return
-		}
-		if pageSize < 1 {
-			pageSize = 1
-		}
-		if pageSize > 200 {
-			pageSize = 200
-		}
-		var beforeID *uuid.UUID
-		beforeRaw := strings.TrimSpace(r.URL.Query().Get("archived_before"))
-		if beforeRaw != "" {
-			parsed, err := uuid.Parse(beforeRaw)
-			if err != nil {
-				http.Error(w, "invalid archived_before", http.StatusBadRequest)
-				return
-			}
-			beforeID = &parsed
-		}
-		var afterID *uuid.UUID
-		afterRaw := strings.TrimSpace(r.URL.Query().Get("archived_after"))
-		if afterRaw != "" {
-			parsed, err := uuid.Parse(afterRaw)
-			if err != nil {
-				http.Error(w, "invalid archived_after", http.StatusBadRequest)
-				return
-			}
-			afterID = &parsed
-		}
-		page, total, hasMoreBefore, hasMoreAfter, err := s.ListArchivedTasksPage(r.Context(), pageSize, beforeID, afterID)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-		resp := struct {
-			Tasks         []store.Task `json:"tasks"`
-			TotalArchived int          `json:"total_archived"`
-			HasMoreBefore bool         `json:"has_more_before"`
-			HasMoreAfter  bool         `json:"has_more_after"`
-			BeforeCursor  string       `json:"before_cursor,omitempty"`
-			AfterCursor   string       `json:"after_cursor,omitempty"`
-		}{
-			Tasks:         page,
-			TotalArchived: total,
-			HasMoreBefore: hasMoreBefore,
-			HasMoreAfter:  hasMoreAfter,
-		}
-		if len(page) > 0 {
-			resp.AfterCursor = page[0].ID.String()
-			resp.BeforeCursor = page[len(page)-1].ID.String()
-		}
-		httpjson.Write(w, http.StatusOK, resp)
+	query := r.URL.Query()
+	if query.Get("archived") == "true" {
+		h.listArchived(w, r, s, query)
 		return
 	}
+	for _, field := range []string{"before", "limit", "q"} {
+		if query.Has(field) {
+			failWith(w, r, failTaskListQuery, nil, map[string]any{"field": field})
+			return
+		}
+	}
+	includeArchived := query.Get("include_archived") == "true"
 	// GET /api/tasks applies org-scoped filtering in cloud mode when the
 	// request carried JWT claims; local-mode callers (principal == nil)
 	// get the unfiltered list identical to today's behavior.
@@ -285,7 +234,7 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 			http.Error(w, "only done or cancelled tasks can be archived", http.StatusBadRequest)
 			return
 		}
-		if err := h.applyArchive(r.Context(), *task, *req.Archived); err != nil {
+		if err := h.applyArchive(r.Context(), s, *task, *req.Archived); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
@@ -561,23 +510,6 @@ func (h *Handler) DeleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	}
 	h.cascadeArchiveThreadsForTask(id.String())
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// ListDeletedTasks returns all soft-deleted (tombstoned) tasks.
-func (h *Handler) ListDeletedTasks(w http.ResponseWriter, r *http.Request) {
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
-	tasks, err := s.ListDeletedTasks(r.Context())
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	if tasks == nil {
-		tasks = []store.Task{}
-	}
-	httpjson.Write(w, http.StatusOK, tasks)
 }
 
 // applyRestore removes the tombstone from a soft-deleted task, making it

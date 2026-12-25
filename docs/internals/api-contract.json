@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 142,
+  "route_count": 145,
   "routes": [
     {
       "method": "GET",
@@ -780,7 +780,7 @@
       "method": "GET",
       "pattern": "/api/tasks",
       "name": "ListTasks",
-      "description": "List all tasks (optionally including archived).",
+      "description": "List the live tasks. With archived=true: a page of the archived ones (before, limit, q).",
       "tags": [
         "tasks"
       ]
@@ -789,7 +789,7 @@
       "method": "GET",
       "pattern": "/api/tasks/stream",
       "name": "StreamTasks",
-      "description": "SSE stream: full snapshot then incremental task-updated/task-deleted events.",
+      "description": "SSE stream of the open workspace's tasks: a snapshot of the live ones, then each change, and the switch to another workspace.",
       "tags": [
         "tasks"
       ],
@@ -844,7 +844,16 @@
       "method": "POST",
       "pattern": "/api/tasks/archive-done",
       "name": "ArchiveAllDone",
-      "description": "Archive all tasks in the done state.",
+      "description": "Archive finished tasks: all of them, or those among ids. Answers the ids it archived.",
+      "tags": [
+        "tasks"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/tasks/unarchive",
+      "name": "UnarchiveTasks",
+      "description": "Take the tasks named in ids out of the archive. Answers the ids it took out.",
       "tags": [
         "tasks"
       ]
@@ -863,7 +872,25 @@
       "method": "GET",
       "pattern": "/api/tasks/deleted",
       "name": "ListDeletedTasks",
-      "description": "List soft-deleted (tombstoned) tasks that are within the retention window.",
+      "description": "List deleted tasks that can still be restored, with deleted_at and purge_at.",
+      "tags": [
+        "tasks"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/tasks/{id}",
+      "name": "GetTask",
+      "description": "Read one task, whether it is live, archived or deleted.",
+      "tags": [
+        "tasks"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/tasks/{id}/move",
+      "name": "MoveTask",
+      "description": "Put a backlog task right after another one, or first when after is null.",
       "tags": [
         "tasks"
       ]

@@ -529,12 +529,12 @@ var Routes = []Route{
 
 	{
 		Method: http.MethodGet, Pattern: "/api/tasks", Name: "ListTasks",
-		Description: "List all tasks (optionally including archived).",
+		Description: "List the live tasks. With archived=true: a page of the archived ones (before, limit, q).",
 		Tags:        []string{"tasks"},
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/tasks/stream", Name: "StreamTasks",
-		Description: "SSE stream: full snapshot then incremental task-updated/task-deleted events.",
+		Description: "SSE stream of the open workspace's tasks: a snapshot of the live ones, then each change, and the switch to another workspace.",
 		Tags:        []string{"tasks"},
 		KeyInURL:    true,
 	},
@@ -565,7 +565,12 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodPost, Pattern: "/api/tasks/archive-done", Name: "ArchiveAllDone",
-		Description: "Archive all tasks in the done state.",
+		Description: "Archive finished tasks: all of them, or those among ids. Answers the ids it archived.",
+		Tags:        []string{"tasks"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/tasks/unarchive", Name: "UnarchiveTasks",
+		Description: "Take the tasks named in ids out of the archive. Answers the ids it took out.",
 		Tags:        []string{"tasks"},
 	},
 	{
@@ -575,12 +580,22 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/tasks/deleted", Name: "ListDeletedTasks",
-		Description: "List soft-deleted (tombstoned) tasks that are within the retention window.",
+		Description: "List deleted tasks that can still be restored, with deleted_at and purge_at.",
 		Tags:        []string{"tasks"},
 	},
 
 	// --- Task instance operations (require {id}) ---
 
+	{
+		Method: http.MethodGet, Pattern: "/api/tasks/{id}", Name: "GetTask",
+		Description: "Read one task, whether it is live, archived or deleted.",
+		Tags:        []string{"tasks"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/tasks/{id}/move", Name: "MoveTask",
+		Description: "Put a backlog task right after another one, or first when after is null.",
+		Tags:        []string{"tasks"},
+	},
 	{
 		Method: http.MethodPatch, Pattern: "/api/tasks/{id}", Name: "UpdateTask",
 		Description: "Update task fields: status (incl. status=cancelled, which kills the worker and cleans worktrees), prompt, timeout, sandbox, dependencies, fresh_start, archived (true/false), deleted=false (restore).",

@@ -224,11 +224,16 @@ type Handler struct {
 	agentSession    *agentsession.Runtime
 	commandRegistry *agentsession.CommandRegistry
 
+	retentionDays int // how long a deleted task is kept
+
 	// routineEngine multiplexes per-routine scheduled fires. Nil until
 	// StartRoutineEngine runs at server start; guarded by routineMu so
 	// tests that reinitialize the engine don't race with reconcile calls.
 	routineMu     sync.Mutex
 	routineEngine *routine.Engine
+	// routineArmed holds the schedules given to the engine; only
+	// reconcileRoutines, which runs one at a time, uses it.
+	routineArmed map[uuid.UUID]sinceLastRun
 
 	sandboxTestMu     sync.RWMutex
 	sandboxTestPassed map[harness.ID]bool
@@ -257,6 +262,7 @@ func NewHandler(s *store.Store, r runner.Interface, configDir string, workspaces
 		workspace:          wsMgr,
 		runner:             r,
 		configDir:          configDir,
+		retentionDays:      constants.DefaultTombstoneRetentionDays,
 		workspaces:         workspaces,
 		envFile:            r.EnvFile(),
 		diffCache:          newDiffCache(),

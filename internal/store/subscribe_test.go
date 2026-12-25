@@ -595,7 +595,7 @@ func TestListTasksAndSeq_ConsistentView(t *testing.T) {
 	s := newTestStore(t)
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "hi", Timeout: 5})
 
-	tasks, seq, err := s.ListTasksAndSeq(bg(), false)
+	tasks, seq, err := s.ListTasksAndSeq(bg(), nil, false)
 	if err != nil {
 		t.Fatalf("ListTasksAndSeq: %v", err)
 	}
@@ -607,7 +607,7 @@ func TestListTasksAndSeq_ConsistentView(t *testing.T) {
 	}
 
 	_ = s.UpdateTaskStatus(bg(), task.ID, "in_progress")
-	_, seq2, _ := s.ListTasksAndSeq(bg(), false)
+	_, seq2, _ := s.ListTasksAndSeq(bg(), nil, false)
 	if seq2 <= seq {
 		t.Errorf("expected seq2 (%d) > seq (%d) after status update", seq2, seq)
 	}

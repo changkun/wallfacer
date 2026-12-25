@@ -49,7 +49,11 @@ type Principal struct {
 func (s *Store) TasksForPrincipal(_ context.Context, p *Principal, includeArchived bool) []Task {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	return s.tasksForPrincipal(p, includeArchived)
+}
 
+// tasksForPrincipal is TasksForPrincipal for a caller that holds s.mu.
+func (s *Store) tasksForPrincipal(p *Principal, includeArchived bool) []Task {
 	tasks := make([]Task, 0, len(s.tasks))
 	for _, t := range s.tasks {
 		if t == nil {
@@ -58,7 +62,7 @@ func (s *Store) TasksForPrincipal(_ context.Context, p *Principal, includeArchiv
 		if !includeArchived && t.Archived {
 			continue
 		}
-		if !principalSeesTask(p, t) {
+		if !p.Sees(t) {
 			continue
 		}
 		tasks = append(tasks, cloneTask(t))
@@ -67,11 +71,8 @@ func (s *Store) TasksForPrincipal(_ context.Context, p *Principal, includeArchiv
 	return tasks
 }
 
-// principalSeesTask encodes the filter matrix in one place so both
-// TasksForPrincipal and any future per-task visibility check (e.g.
-// GetTask in cloud mode) share the same rules. See TasksForPrincipal
-// for the task-shape / visibility table.
-func principalSeesTask(p *Principal, t *Task) bool {
+// Sees reports whether t is visible to p, by the table above TasksForPrincipal.
+func (p *Principal) Sees(t *Task) bool {
 	if p == nil {
 		// Local mode / anonymous call: no filtering.
 		return true

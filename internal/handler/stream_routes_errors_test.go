@@ -170,6 +170,15 @@ func TestStreamRoute_EmptyBoard(t *testing.T) {
 	}
 }
 
+// TestStreamRoute_WithoutABoard stays open for a board to come.
+func TestStreamRoute_WithoutABoard(t *testing.T) {
+	rec := newSyncSSERecorder()
+	startStream(t, newDispatchFixtureWithStore(t, nil).h.StreamTasks, rec, "/api/tasks/stream")
+	if !waitForBody(rec, "event: active_groups\n", 10*time.Second) || strings.Contains(rec.body(), "event: snapshot") {
+		t.Errorf("sent %q, want only the counts", rec.body())
+	}
+}
+
 // TestStreamRoute_CountsAfterReplay reconnects with the last event seen. The
 // counts of the workspace groups may have changed while the client was away, so
 // they come without waiting for the next change.
@@ -177,7 +186,7 @@ func TestStreamRoute_CountsAfterReplay(t *testing.T) {
 	f := newDispatchFixture(t)
 	seedTask(t, f.store, store.TaskStatusWaiting)
 	rec := newSyncSSERecorder()
-	startStream(t, f.h.StreamTasks, rec, "/api/tasks/stream?last_event_id=0")
+	startStream(t, f.h.StreamTasks, rec, "/api/tasks/stream?last_event_id="+f.h.currentBoard().eventID(0))
 	if !waitForBody(rec, "event: active_groups\n", 10*time.Second) {
 		t.Errorf("sent %q, want the counts", rec.body())
 	}
@@ -196,7 +205,7 @@ func TestStreamRoute_TaskStreamClientLeaves(t *testing.T) {
 	for _, tc := range []struct{ name, after, query string }{
 		{"at the snapshot", "", ""},
 		{"after the snapshot", "]\n\n", ""},
-		{"at a replayed change", "", "?last_event_id=0"},
+		{"at a replayed change", "", "?last_event_id=" + f.h.currentBoard().eventID(0)},
 	} {
 		client := newDroppedClient(tc.after)
 		done, _ := startStream(t, f.h.StreamTasks, client, target+tc.query)
@@ -221,11 +230,10 @@ func TestStreamRoute_TaskStreamClientLeaves(t *testing.T) {
 	waitClosed(t, done)
 }
 
-// TestStreamRoute_Unavailable answers a log or task stream without a board and
+// TestStreamRoute_Unavailable answers a log without a board and a task stream
 // over a connection that cannot stream.
 func TestStreamRoute_Unavailable(t *testing.T) {
 	noStore := newDispatchFixtureWithStore(t, nil).h
-	wantResponse(t, callRoute(t, noStore.StreamTasks, http.MethodGet, "/api/tasks/stream", ""), http.StatusServiceUnavailable, "")
 	logs := func(w http.ResponseWriter, r *http.Request) { noStore.StreamLogs(w, r, uuid.New()) }
 	wantResponse(t, callRoute(t, logs, http.MethodGet, "/api/tasks/x/logs", ""), http.StatusServiceUnavailable, "")
 
