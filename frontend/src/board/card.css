@@ -58,6 +58,11 @@
   text-decoration: none;
   outline: none;
 }
+.task-card__naming {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .task-card__link::after {
   content: "";
   position: absolute;
