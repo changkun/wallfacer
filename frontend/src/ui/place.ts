@@ -11,6 +11,8 @@ export interface PlaceOptions {
   align?: 'start' | 'end';
   /** Makes the panel at least as wide as the anchor. */
   matchWidth?: boolean;
+  /** The panel scrolls beyond this height. */
+  maxHeight?: number;
 }
 
 interface Box { top: number; bottom: number; left: number; right: number; width: number }
@@ -19,14 +21,15 @@ interface Box { top: number; bottom: number; left: number; right: number; width:
 export function place(anchor: Box, panel: { width: number; height: number }, view: { width: number; height: number }, options: PlaceOptions = {}): CSSProperties {
   const below = view.height - anchor.bottom - GAP - EDGE;
   const above = anchor.top - GAP - EDGE;
-  const up = panel.height > below && above > below;
+  const wants = Math.min(panel.height, options.maxHeight ?? Infinity);
+  const up = wants > below && above > below;
   const wanted = options.align === 'end' ? anchor.right - panel.width : anchor.left;
   const left = Math.max(EDGE, Math.min(wanted, view.width - panel.width - EDGE));
   return {
     position: 'fixed',
     left: `${left}px`,
     ...(up ? { bottom: `${view.height - anchor.top + GAP}px` } : { top: `${anchor.bottom + GAP}px` }),
-    maxHeight: `${Math.max(up ? above : below, 80)}px`,
+    maxHeight: `${Math.min(Math.max(up ? above : below, 80), options.maxHeight ?? Infinity)}px`,
     maxWidth: `${view.width - 2 * EDGE}px`,
     transformOrigin: `${options.align === 'end' ? 'right' : 'left'} ${up ? 'bottom' : 'top'}`,
     animation: 'unfold var(--dur-in) var(--ease-fluid)',

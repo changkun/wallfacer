@@ -8,6 +8,12 @@ describe('place', () => {
   it('goes below the anchor, along its left edge', () => {
     expect(place(anchor(50, 100), { width: 200, height: 300 }, view)).toMatchObject({ left: '50px', top: '134px', maxHeight: '658px' });
   });
+  it('a panel with a height of its own goes below when that much fits there', () => {
+    const tall = { width: 200, height: 900 };
+    expect(place(anchor(50, 400), tall, view, { maxHeight: 260 })).toMatchObject({ top: '434px', maxHeight: '260px' });
+    expect(place(anchor(50, 700), tall, view, { maxHeight: 260 })).toMatchObject({ bottom: '104px', maxHeight: '260px' });
+  });
+
   it('goes above when only there it fits', () => {
     const style = place(anchor(50, 700), { width: 200, height: 300 }, view);
     expect(style).toMatchObject({ bottom: '104px', maxHeight: '688px' });
