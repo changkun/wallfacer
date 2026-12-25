@@ -50,7 +50,7 @@ export const SCENES = {
   'routine-new': { at: '/routines', open: steps(press('New routine'), press(/^More options/)) },
   'routine-edit': { at: '/routines', open: press(/^Edit “/) },
   mission: { at: '/mission' },
-  'mission-task': { at: '/mission', open: node('Task “Wire') },
+  'mission-task': { at: '/mission', open: node('Task “') },
   'mission-routine': { at: '/mission', open: node('Routine “') },
   'mission-spec': { at: '/mission', open: node('Spec “Platform-Native') },
   'mission-spec-text': { at: '/mission', open: steps(node('Spec “Platform-Native'), press('Open')) },

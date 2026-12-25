@@ -26,9 +26,7 @@ dispatched_task_id: null
 
 The six screens a session visits less often: Analytics, Routines, Mission
 Control, Whiteboard, Artifacts, and the local docs. Each is small on its own
-and none justifies its own spec, but together they carry 900 lines of scoped
-CSS and the largest hex count in the app (Mission Control alone has 48). They
-land as one child so the console has no old screen left after it.
+and none justifies its own spec.
 
 ## Current State
 
