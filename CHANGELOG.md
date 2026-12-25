@@ -272,6 +272,9 @@ committed: the commit log already holds that.
   changes are being committed can be deleted when that is done, and one that
   cannot be moved to the trash keeps its work.
 
+- A spec whose task is being committed can be taken back from the board when that
+  is done. The commit was cancelled halfway.
+
 - The changes of a task whose agent names no session are committed when the task
   is done. They were left behind in its working copy, and the task was shown as
   done.
