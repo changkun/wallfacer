@@ -77,6 +77,29 @@ func TestEdge_ANewStartHasTheBranchOfToday(t *testing.T) {
 	}
 }
 
+// TestEdge_ATaskOfAnEarlierVersion checks work without a stored target. It gets the
+// branch of its first landing, and keeps it when that has to be tried again.
+func TestEdge_ATaskOfAnEarlierVersion(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b := ships(t, workspace.Shipping{Land: workspace.LandHere, Check: "no-such-program-here"}, nil, repo)
+	task := b.addWork("work.txt", "edit")
+	if err := b.store.SetTargets(t.Context(), task.ID, map[string]string{repo: ""}); err != nil {
+		t.Fatal(err)
+	}
+	got := b.land(task)
+	wantStop(t, got, store.ProblemCheck, "no-such-program-here")
+	if got.Targets[repo] != "main" {
+		t.Errorf("the target is %q, want main", got.Targets[repo])
+	}
+	git(t, repo, "switch", "-q", "-c", "other")
+	b.choose(workspace.Shipping{Land: workspace.LandHere})
+	wantDone(t, b.land(got))
+	if last := history(t, repo, "main"); last[len(last)-1] != "change work.txt" {
+		t.Errorf("main has %q", last)
+	}
+}
+
 // TestEdge_BehindTheRemote checks which side counts: work that lands on this
 // computer is behind the local branch only, work that is pushed behind both.
 func TestEdge_BehindTheRemote(t *testing.T) {

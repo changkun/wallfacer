@@ -267,6 +267,9 @@ func TestPublish_ARuleOfTheRemote(t *testing.T) {
 	commit(t, task.WorktreePaths[closed], "work.txt", "edit")
 	got := b.land(task)
 	wantStop(t, got, store.ProblemRefused, "main is protected")
+	if strings.Contains(got.Landing.Stop.Text, "pull requests") {
+		t.Errorf("a remote that has none is said to take pull requests: %s", got.Landing.Stop.Text)
+	}
 	wantBoth(t, repos[open], open, "change work.txt")
 	if n := git(t, repos[closed], "rev-list", "--count", "main"); n != "1" {
 		t.Errorf("the closed remote has %s commits", n)

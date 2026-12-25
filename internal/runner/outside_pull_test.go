@@ -384,6 +384,40 @@ func TestPull_ClosedAfterAnotherChoice(t *testing.T) {
 	if len(h.proposed()) != 1 {
 		t.Error("the work is in another pull request")
 	}
+	if said := b.events(got, store.EventTypeSystem); strings.Contains(said, "without the pull request") {
+		t.Errorf("a closed pull request is called open: %s", said)
+	}
+}
+
+// TestPull_LandsInAnotherWay accepts work again whose pull request is open, after
+// the workspace has gone over to another way. The pull request stays, and the
+// person is told.
+func TestPull_LandsInAnotherWay(t *testing.T) {
+	t.Parallel()
+	for _, way := range []workspace.Land{workspace.LandPush, workspace.LandHere} {
+		t.Run(string(way), func(t *testing.T) {
+			t.Parallel()
+			repo := runner.NewRepo(t)
+			b, h := onHost(t, pull, nil, repo)
+			task := b.land(b.addWork("work.txt", "work"))
+			b.choose(workspace.Shipping{Land: way})
+			got := b.land(task)
+			wantDone(t, got)
+			if said := b.events(got, store.EventTypeSystem); !strings.Contains(said, "without the pull request #1 of") || len(h.proposed()) != 1 {
+				t.Errorf("told %q after %d pull requests", said, len(h.proposed()))
+			}
+		})
+	}
+}
+
+// TestPull_ARuleAgainstThePush has GitHub take no push to the branch. The person is
+// told of the way that it takes.
+func TestPull_ARuleAgainstThePush(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b, h := onHost(t, push, nil, repo)
+	inHook(t, h.origins[repo], "pre-receive", "echo 'main is protected' >&2; exit 1")
+	wantStop(t, b.land(b.addWork("work.txt", "work")), store.ProblemRefused, "If it only takes pull requests, choose them in the settings")
 }
 
 // TestPull_MergedAfterItWasClosed opens a pull request again that the task knows

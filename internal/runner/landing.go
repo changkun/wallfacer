@@ -282,6 +282,11 @@ func (l *landing) parts(task *store.Task) ([]*part, error) {
 			if p.target, err = Target(task, folder); err != nil {
 				return nil, forPerson(store.ProblemLost, err, "The branch of %s could not be found.", p.name())
 			}
+			if task.Targets[folder] == "" { // from before it was stored; from now on it stays the same
+				if err := l.store.SetTargets(l.taskRecord.ctx, l.id, map[string]string{folder: p.target}); err != nil {
+					return nil, err
+				}
+			}
 			at, err := readTips(l.ctx, folder, p.target)
 			if err != nil {
 				return nil, err
@@ -718,7 +723,11 @@ func (l *landing) send(ctx context.Context, p *part, onto string) error {
 	case isRefusal && refused.Moved:
 		return errMoved
 	case isRefusal:
-		return forPerson(store.ProblemRefused, errors.New(refused.Output), "The remote of %s does not take the push to %s.", p.name(), onto)
+		text := fmt.Sprintf("The remote of %s does not take the push to %s.", p.name(), onto)
+		if _, known := l.r.repoOnHost(p.folder); known && onto == p.target {
+			text += " If it only takes pull requests, choose them in the settings of the workspace and accept the work again."
+		}
+		return forPerson(store.ProblemRefused, errors.New(refused.Output), "%s", text)
 	case ctx.Err() != nil:
 		return err
 	default:
@@ -756,10 +765,20 @@ func (l *landing) moveHere(ctx context.Context, p *part) error {
 			return err
 		}
 		l.note(fmt.Sprintf("Merged into %s of %s as commit %s.", p.target, p.name(), short(p.tip)))
+		l.leavePull(p)
 	default:
 		l.follow(ctx, p)
+		l.leavePull(p)
 	}
 	return l.landedIn(p.folder, got)
+}
+
+// leavePull tells of a pull request that the work has landed without. It is left as
+// it is: others may talk about it there.
+func (l *landing) leavePull(p *part) {
+	if p.pull.IsOpen() {
+		l.note(fmt.Sprintf("The work is on %s without the pull request #%d of %s. Close it on GitHub if it is still open.", p.target, p.pull.Number, p.name()))
+	}
 }
 
 // followMerge is follow for a pull request, which somebody can have merged into
