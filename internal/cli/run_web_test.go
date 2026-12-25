@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -23,6 +24,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/speccomment"
+	"latere.ai/x/wallfacer/internal/workspace"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
 // startWeb starts `wallfacer web` against ids. Its API takes the tokens issued
@@ -244,16 +247,14 @@ func specRepo(t *testing.T, origin, specName string) string {
 }
 
 // startSignedInRun starts a board on a repository with one spec, signed in at
-// ids and pointed at the coordinator of web, or at none when web is nil. lines
-// are added to its env file.
-func startSignedInRun(t *testing.T, ids *identityService, web *liveServer, lines ...string) *liveServer {
+// ids and pointed at the coordinator of web, or at none when web is nil, and
+// returns it with the address of the workspace. lines are added to its env file.
+func startSignedInRun(t *testing.T, ids *identityService, web *liveServer, lines ...string) (_ *liveServer, in string) {
 	t.Helper()
 	repo, dir := specRepo(t, "git@github.com:acme/app.git", "a.md"), t.TempDir()
-	groups, err := json.Marshal([]map[string]any{{"workspaces": []string{repo}}}, jsonopt.Write)
-	if err != nil {
+	if err := workspace.SaveGroups(dir, []workspace.Workspace{{ID: workspacetest.ID, Folders: []string{repo}, DataKey: "tasks"}}); err != nil {
 		t.Fatal(err)
 	}
-	writeSpecFile(t, filepath.Join(dir, "workspace-groups.json"), string(groups))
 	if err := ownSignIn(t).Save(&oauth2.Token{AccessToken: "login-1", Expiry: time.Now().Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +264,7 @@ func startSignedInRun(t *testing.T, ids *identityService, web *liveServer, lines
 	}
 	s := startRun(t, dir, testDocsFS(), lines...)
 	s.key = ids.token(t, "wallfacer") // comments are for a signed-in user, the key alone does not open them
-	return s
+	return s, "/api/o/personal/w/" + workspacetest.ID
 }
 
 // TestCommand_SpecCommentRoundTrip posts a comment on one board and reads it
@@ -271,12 +272,12 @@ func startSignedInRun(t *testing.T, ids *identityService, web *liveServer, lines
 // stream and in the list. Opting out ends the connection.
 func TestCommand_SpecCommentRoundTrip(t *testing.T) {
 	ids := newIdentityService(t)
-	s := startSignedInRun(t, ids, startWeb(t, ids, ""))
+	s, in := startSignedInRun(t, ids, startWeb(t, ids, ""))
 	s.waitForCoordination(t, coordination{State: "connected", OptedIn: true, SignedIn: true})
-	events := s.commentStream(t)
+	events := s.commentStream(t, in)
 
 	const comment = `{"op":"create","spec":"specs/local/a.md","body":"why?","start_line":1,"end_line":1}`
-	if resp, body := s.do(t, http.MethodPost, "/api/spec-comments", comment); resp.StatusCode != http.StatusAccepted {
+	if resp, body := s.do(t, http.MethodPost, in+"/spec-comments", comment); resp.StatusCode != http.StatusAccepted {
 		t.Fatalf("post a comment: %d %s", resp.StatusCode, body)
 	}
 	if ev := nextEvent(t, events, speccomment.OpCreate); ev.Repo != "github.com/acme/app" || ev.Thread == nil || ev.Thread.AuthorSub != "u-1" {
@@ -291,7 +292,7 @@ func TestCommand_SpecCommentRoundTrip(t *testing.T) {
 			Comments []speccomment.Comment `json:"comments"`
 		} `json:"threads"`
 	}
-	s.getJSON(t, "/api/spec-comments", &list)
+	s.getJSON(t, in+"/spec-comments", &list)
 	if len(list.Threads) != 1 {
 		t.Fatalf("threads = %+v, want one", list.Threads)
 	}
@@ -301,7 +302,7 @@ func TestCommand_SpecCommentRoundTrip(t *testing.T) {
 	}
 
 	resolve := `{"op":"resolve","spec":"specs/local/a.md","thread_id":"` + list.Threads[0].ID + `"}`
-	if resp, body := s.do(t, http.MethodPost, "/api/spec-comments", resolve); resp.StatusCode != http.StatusAccepted {
+	if resp, body := s.do(t, http.MethodPost, in+"/spec-comments", resolve); resp.StatusCode != http.StatusAccepted {
 		t.Fatalf("resolve the thread: %d %s", resp.StatusCode, body)
 	}
 	if ev := nextEvent(t, events, speccomment.OpResolve); ev.Thread == nil || !ev.Thread.Resolved || ev.Thread.ResolvedBy != "u-1" {
@@ -312,7 +313,7 @@ func TestCommand_SpecCommentRoundTrip(t *testing.T) {
 		t.Fatalf("opt out: %d %s", resp.StatusCode, body)
 	}
 	waittest.For(t, 20*time.Second, func() bool {
-		resp, _ := s.do(t, http.MethodPost, "/api/spec-comments", resolve)
+		resp, _ := s.do(t, http.MethodPost, in+"/spec-comments", resolve)
 		return resp.StatusCode == http.StatusServiceUnavailable
 	})
 	s.waitForCoordination(t, coordination{State: "opted-out", SignedIn: true})
@@ -323,38 +324,53 @@ func TestCommand_SpecCommentRoundTrip(t *testing.T) {
 // added to the open workspace afterwards.
 func TestCommand_SpecCommentInAWorkspaceOpenedLater(t *testing.T) {
 	ids := newIdentityService(t)
-	s := startSignedInRun(t, ids, startWeb(t, ids, ""))
+	s, first := startSignedInRun(t, ids, startWeb(t, ids, ""))
 	s.waitForCoordination(t, coordination{State: "connected", OptedIn: true, SignedIn: true})
-	events := s.commentStream(t)
+	elsewhere := s.commentStream(t, first)
 
 	later := specRepo(t, "git@github.com:acme/later.git", "b.md")
-	id := s.openWorkspace(t, later)
-	s.commentComesBack(t, events, "specs/local/b.md", "github.com/acme/later")
+	in := s.createWorkspace(t, later)
+	in = strings.Replace(in, "/local/", "/personal/", 1)
+	events := s.commentStream(t, in)
+	s.commentComesBack(t, in, events, "specs/local/b.md", "github.com/acme/later")
 
 	added := specRepo(t, "git@github.com:acme/added.git", "c.md")
 	folders, err := json.Marshal(map[string]any{"folders": []string{later, added}}, jsonopt.Write)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resp, body := s.do(t, http.MethodPut, "/api/workspaces/"+id, string(folders)); resp.StatusCode != http.StatusOK {
+	if resp, body := s.do(t, http.MethodPut, "/api/workspaces/"+path.Base(in), string(folders)); resp.StatusCode != http.StatusOK {
 		t.Fatalf("add a folder: %d %s", resp.StatusCode, body)
 	}
-	s.commentComesBack(t, events, "specs/local/c.md", "github.com/acme/added")
+	s.commentComesBack(t, in, events, "specs/local/c.md", "github.com/acme/added")
+
+	// The workspace that was open before hears of its own repository alone.
+	s.commentComesBack(t, first, elsewhere, "specs/local/a.md", "github.com/acme/app")
 }
 
-// commentComesBack waits until the coordinator knows repo, comments on the
-// spec and waits for the comment on the live stream.
-func (s *liveServer) commentComesBack(t *testing.T, events <-chan speccomment.Event, spec, repo string) {
+// commentComesBack comments on the spec until the comment is on the live stream.
+// The coordinator drops those from before it knows the repository.
+func (s *liveServer) commentComesBack(t *testing.T, in string, events <-chan speccomment.Event, spec, repo string) {
 	t.Helper()
-	for known := false; !known; {
-		known = nextEvent(t, events, speccomment.OpSync).Repo == repo
-	}
 	comment := `{"op":"create","spec":"` + spec + `","body":"why?","start_line":1,"end_line":1}`
-	if resp, body := s.do(t, http.MethodPost, "/api/spec-comments", comment); resp.StatusCode != http.StatusAccepted {
-		t.Fatalf("comment on %s: %d %s", spec, resp.StatusCode, body)
-	}
-	if ev := nextEvent(t, events, speccomment.OpCreate); ev.Repo != repo || ev.Thread == nil || ev.Thread.SpecPath != spec {
-		t.Errorf("event = %+v, want the comment on %s of %s", ev, spec, repo)
+	var got speccomment.Event
+	waittest.For(t, 20*time.Second, func() bool {
+		if resp, body := s.do(t, http.MethodPost, in+"/spec-comments", comment); resp.StatusCode != http.StatusAccepted {
+			t.Fatalf("comment on %s: %d %s", spec, resp.StatusCode, body)
+		}
+		for {
+			select {
+			case got = <-events:
+				if got.Op == speccomment.OpCreate && got.Repo == repo {
+					return true
+				}
+			default:
+				return false
+			}
+		}
+	})
+	if got.Thread == nil || got.Thread.SpecPath != spec {
+		t.Errorf("event = %+v, want the comment on %s of %s", got, spec, repo)
 	}
 }
 
@@ -362,7 +378,7 @@ func (s *liveServer) commentComesBack(t *testing.T, events <-chan speccomment.Ev
 // coordinator refuses says so instead of connecting for ever.
 func TestCommand_CoordinatorRefusesTheToken(t *testing.T) {
 	ids := newIdentityService(t)
-	s := startSignedInRun(t, ids, startWeb(t, ids, "another-service"))
+	s, _ := startSignedInRun(t, ids, startWeb(t, ids, "another-service"))
 	s.waitForCoordination(t, coordination{State: "unauthorized", OptedIn: true, SignedIn: true})
 }
 
@@ -370,10 +386,10 @@ func TestCommand_CoordinatorRefusesTheToken(t *testing.T) {
 // comment server says so, and that nobody is asked for a token to show to one.
 func TestCommand_WithoutACommentServer(t *testing.T) {
 	ids := newIdentityService(t)
-	s := startSignedInRun(t, ids, nil)
+	s, in := startSignedInRun(t, ids, nil)
 	s.waitForCoordination(t, coordination{State: "no-server"})
 	const comment = `{"op":"create","spec":"specs/local/a.md","body":"why?","start_line":1,"end_line":1}`
-	if resp, body := s.do(t, http.MethodPost, "/api/spec-comments", comment); resp.StatusCode != http.StatusServiceUnavailable || !strings.Contains(body, "spec_comments_no_server") {
+	if resp, body := s.do(t, http.MethodPost, in+"/spec-comments", comment); resp.StatusCode != http.StatusServiceUnavailable || !strings.Contains(body, "spec_comments_no_server") {
 		t.Errorf("a comment without a server = %d %s, want 503 with spec_comments_no_server", resp.StatusCode, body)
 	}
 	if _, bearers := ids.asked("/actor-tokens"); len(bearers) != 0 {
@@ -385,15 +401,15 @@ func TestCommand_WithoutACommentServer(t *testing.T) {
 // env file as it does in the environment.
 func TestCommand_CoordinationOffInTheEnvFile(t *testing.T) {
 	ids := newIdentityService(t)
-	s := startSignedInRun(t, ids, startWeb(t, ids, ""), "WALLFACER_COORDINATION=0")
+	s, _ := startSignedInRun(t, ids, startWeb(t, ids, ""), "WALLFACER_COORDINATION=0")
 	s.waitForCoordination(t, coordination{State: "opted-out", SignedIn: true})
 }
 
-// commentStream reads the board's comment events until the test ends.
-func (s *liveServer) commentStream(t *testing.T) <-chan speccomment.Event {
+// commentStream reads the comment events of a workspace until the test ends.
+func (s *liveServer) commentStream(t *testing.T, in string) <-chan speccomment.Event {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.URL+"/api/spec-comments/stream", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.URL+in+"/spec-comments/stream", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

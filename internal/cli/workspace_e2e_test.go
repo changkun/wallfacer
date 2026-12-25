@@ -15,41 +15,30 @@ import (
 
 	"latere.ai/x/pkg/metrics"
 
-	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
-// newWorkspaceTestServer boots an in-process HTTP server backed by a REAL,
-// switchable workspace manager (not the static fallback), so workspace CRUD and
-// activate-by-id can be driven end to end over the mux→handler→manager→store
-// path. The MockRunner's Cmd is "true", so created tasks stay in backlog and
-// never run; no agent or trace compaction is involved.
-func newWorkspaceTestServer(t *testing.T) (*httptest.Server, *workspace.Manager, string) {
+// newWorkspaceTestServer boots an in-process HTTP server on the workspaces of
+// configDir, whose tasks are in its folder data, so workspace CRUD and what is in
+// a workspace can be driven end to end over the mux→handler→manager→store path.
+// The MockRunner's Cmd is "true", so created tasks stay in backlog and never run;
+// no agent or trace compaction is involved.
+func newWorkspaceTestServer(t *testing.T, configDir string) *httptest.Server {
 	t.Helper()
-	configDir := t.TempDir()
-	dataDir := filepath.Join(configDir, "data")
 	envPath := filepath.Join(configDir, ".env")
 	if err := os.WriteFile(envPath, []byte("ANTHROPIC_API_KEY=test\n"), 0o600); err != nil {
 		t.Fatalf("write env file: %v", err)
 	}
-
-	mgr, err := workspace.NewManager(configDir, dataDir, envPath, []string{})
-	if err != nil {
-		t.Fatalf("NewManager: %v", err)
-	}
-	snap := mgr.Snapshot()
-	mock := &runnertest.MockRunner{
-		EnvFilePath:  envPath,
-		WorkspaceMgr: mgr,
-	}
-	h := handler.NewHandler(snap.Store, mock, configDir, snap.Workspaces, metrics.NewRegistry())
+	mgr := workspace.NewManager(workspace.Config{ConfigDir: configDir, DataDir: filepath.Join(configDir, "data"), OpenStore: store.NewFileStore})
+	mock := &runnertest.MockRunner{EnvFilePath: envPath}
+	h := newHandler(t, mgr, mock, configDir)
 	mux := BuildMux(h, metrics.NewRegistry(), IndexViewData{}, testFS(t), nil, false)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return srv, mgr, configDir
+	return srv
 }
 
 func wsReq(t *testing.T, method, url, body string) *http.Response {
@@ -95,11 +84,12 @@ func decodeWS(t *testing.T, resp *http.Response) map[string]any {
 	return m
 }
 
-func countTasks(t *testing.T, srvURL string) int {
+// countTasks counts the tasks of the workspace with this address.
+func countTasks(t *testing.T, address string) int {
 	t.Helper()
-	resp, err := http.Get(srvURL + "/api/tasks")
+	resp, err := http.Get(address + "/tasks")
 	if err != nil {
-		t.Fatalf("GET /api/tasks: %v", err)
+		t.Fatalf("GET tasks: %v", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	var tasks []store.Task
@@ -110,89 +100,69 @@ func countTasks(t *testing.T, srvURL string) int {
 }
 
 // TestWorkspaceLifecycleE2E drives the whole workspace model over real HTTP and
-// proves the two properties that justify the redesign: a task created in a
-// workspace SURVIVES a folder edit (identity decoupled from membership), and a
-// second workspace over the same folders has INDEPENDENT, empty history.
+// proves the two properties that justify it: a task created in a workspace
+// SURVIVES a folder edit (identity decoupled from membership), and a second
+// workspace over the same folders has INDEPENDENT, empty history.
 func TestWorkspaceLifecycleE2E(t *testing.T) {
-	srv, _, _ := newWorkspaceTestServer(t)
+	srv := newWorkspaceTestServer(t, t.TempDir())
 	dirA, dirB := t.TempDir(), t.TempDir()
-
-	// Create workspace A.
-	createA := decodeWS(t, wsReq(t, http.MethodPost, srv.URL+"/api/workspaces",
-		mustJSON(t, map[string]any{"name": "A", "folders": []string{dirA}})))
-	idA, _ := createA["id"].(string)
-	if idA == "" {
-		t.Fatalf("create A returned no id: %v", createA)
+	create := func(name string, folders ...string) (id, address string) {
+		made := decodeWS(t, wsReq(t, http.MethodPost, srv.URL+"/api/workspaces", mustJSON(t, map[string]any{"name": name, "folders": folders})))
+		id, _ = made["id"].(string)
+		if id == "" {
+			t.Fatalf("create %s returned no id: %v", name, made)
+		}
+		return id, srv.URL + "/api/o/local/w/" + id
 	}
 
-	// Activate A; config reports it active.
-	actResp := wsReq(t, http.MethodPost, srv.URL+"/api/workspaces/"+idA+"/activate", "")
-	if actResp.StatusCode != http.StatusOK {
-		t.Fatalf("activate A: status %d", actResp.StatusCode)
-	}
-	cfg := decodeWS(t, actResp)
-	if cfg["workspace_id"] != idA {
-		t.Fatalf("after activate, workspace_id=%v want %q", cfg["workspace_id"], idA)
-	}
-
-	// Create a task in A's board.
-	if resp := postJSON(t, srv.URL+"/api/tasks", `{"prompt":"work in A"}`); resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
+	idA, a := create("A", dirA)
+	resp := postJSON(t, a+"/tasks", `{"prompt":"work in A"}`)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("create task: status %d", resp.StatusCode)
-	} else {
-		_ = resp.Body.Close()
 	}
-	if n := countTasks(t, srv.URL); n != 1 {
+	if n := countTasks(t, a); n != 1 {
 		t.Fatalf("expected 1 task in A, got %d", n)
 	}
 
 	// Edit A's folders (add dirB). The task must survive.
 	editResp := wsReq(t, http.MethodPut, srv.URL+"/api/workspaces/"+idA,
 		mustJSON(t, map[string]any{"folders": []string{dirA, dirB}}))
+	_ = editResp.Body.Close()
 	if editResp.StatusCode != http.StatusOK {
 		t.Fatalf("edit folders: status %d", editResp.StatusCode)
 	}
-	_ = editResp.Body.Close()
-	if n := countTasks(t, srv.URL); n != 1 {
+	if n := countTasks(t, a); n != 1 {
 		t.Fatalf("task lost after folder edit: got %d tasks, want 1 (history orphaned)", n)
 	}
-
-	// Config reflects the new folder set, same workspace id.
-	cfg2 := decodeWS(t, wsReq(t, http.MethodGet, srv.URL+"/api/config", ""))
-	if cfg2["workspace_id"] != idA {
-		t.Fatalf("workspace id changed after edit: %v", cfg2["workspace_id"])
-	}
-	if ws, ok := cfg2["workspaces"].([]any); !ok || len(ws) != 2 {
-		t.Fatalf("config folders not updated: %v", cfg2["workspaces"])
+	edited, _ := decodeWS(t, wsReq(t, http.MethodGet, a, ""))["workspace"].(map[string]any)
+	if folders, _ := edited["folders"].([]any); edited["id"] != idA || len(folders) != 2 {
+		t.Fatalf("after the edit the workspace is %v, want %s with two folders", edited, idA)
 	}
 
-	// Create workspace B over the SAME folder; activate it; its board is empty.
-	createB := decodeWS(t, wsReq(t, http.MethodPost, srv.URL+"/api/workspaces",
-		mustJSON(t, map[string]any{"name": "B", "folders": []string{dirA}})))
-	idB, _ := createB["id"].(string)
-	if idB == "" || idB == idA {
-		t.Fatalf("create B returned bad id %q (== A %q?)", idB, idA)
+	// Workspace B over the SAME folder has an empty board, and A keeps its own.
+	idB, b := create("B", dirA)
+	if idB == idA {
+		t.Fatalf("create B returned the id of A")
 	}
-	if resp := wsReq(t, http.MethodPost, srv.URL+"/api/workspaces/"+idB+"/activate", ""); resp.StatusCode != http.StatusOK {
-		t.Fatalf("activate B: status %d", resp.StatusCode)
-	} else {
-		_ = resp.Body.Close()
-	}
-	if n := countTasks(t, srv.URL); n != 0 {
+	if n := countTasks(t, b); n != 0 {
 		t.Fatalf("workspace B over the same folder inherited history: got %d tasks, want 0", n)
 	}
-
-	// Deleting a workspace returns 200 with the new config. The active one is
-	// deletable now (it wipes data + auto-switches): delete active B → the board
-	// switches to A; then delete A → 200 (no workspaces left).
-	delB := wsReq(t, http.MethodDelete, srv.URL+"/api/workspaces/"+idB, "")
-	_ = delB.Body.Close()
-	if delB.StatusCode != http.StatusOK {
-		t.Fatalf("delete active B: status %d, want 200", delB.StatusCode)
+	if n := countTasks(t, a); n != 1 {
+		t.Fatalf("A has %d tasks once B is open, want 1", n)
 	}
-	delA := wsReq(t, http.MethodDelete, srv.URL+"/api/workspaces/"+idA, "")
-	_ = delA.Body.Close()
-	if delA.StatusCode != http.StatusOK {
-		t.Fatalf("delete A: status %d, want 200", delA.StatusCode)
+
+	for id, address := range map[string]string{idB: b, idA: a} {
+		deleted := wsReq(t, http.MethodDelete, srv.URL+"/api/workspaces/"+id, "")
+		_ = deleted.Body.Close()
+		if deleted.StatusCode/100 != 2 {
+			t.Fatalf("delete %s: status %d", id, deleted.StatusCode)
+		}
+		gone := wsReq(t, http.MethodGet, address+"/tasks", "")
+		_ = gone.Body.Close()
+		if gone.StatusCode != http.StatusNotFound {
+			t.Errorf("the tasks of a deleted workspace: status %d, want 404", gone.StatusCode)
+		}
 	}
 }
 
@@ -203,10 +173,6 @@ func TestWorkspaceLifecycleE2E(t *testing.T) {
 func TestWorkspaceMigrationE2E(t *testing.T) {
 	configDir := t.TempDir()
 	dataDir := filepath.Join(configDir, "data")
-	envPath := filepath.Join(configDir, ".env")
-	if err := os.WriteFile(envPath, []byte("ANTHROPIC_API_KEY=test\n"), 0o600); err != nil {
-		t.Fatalf("write env: %v", err)
-	}
 	dirLive := t.TempDir()
 
 	// Legacy file with one live group.
@@ -228,17 +194,7 @@ func TestWorkspaceMigrationE2E(t *testing.T) {
 		t.Fatalf("migration: migrated=%v err=%v", migrated, err)
 	}
 
-	mgr, err := workspace.NewManager(configDir, dataDir, envPath, []string{})
-	if err != nil {
-		t.Fatalf("NewManager: %v", err)
-	}
-	snap := mgr.Snapshot()
-	mock := &runnertest.MockRunner{EnvFilePath: envPath, WorkspaceMgr: mgr}
-	h := handler.NewHandler(snap.Store, mock, configDir, snap.Workspaces, metrics.NewRegistry())
-	mux := BuildMux(h, metrics.NewRegistry(), IndexViewData{}, testFS(t), nil, false)
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-
+	srv := newWorkspaceTestServer(t, configDir)
 	resp := decodeWS(t, wsReq(t, http.MethodGet, srv.URL+"/api/workspaces", ""))
 	list, _ := resp["workspaces"].([]any)
 	var live, dormant int

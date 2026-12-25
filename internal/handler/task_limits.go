@@ -4,27 +4,39 @@
 package handler
 
 import (
+	"cmp"
+	"math"
 	"net/http"
 	"sync"
 )
 
-// maxConcurrentTasks returns the configured parallel task limit. Per-group
-// overrides (Group.MaxParallel in workspace-groups.json) take precedence
-// over the env-file default; a 0 override means "unlimited" for that group.
+// unlimitedTasks is the limit of a workspace that has none, which is stored as
+// 0: more tasks than can ever run.
+const unlimitedTasks = math.MaxInt32
+
+// maxConcurrentTasks returns how many tasks of the board may run at once: the
+// limit of the workspace, or else that of the settings.
 func (b *Board) maxConcurrentTasks() int {
-	if override, ok := b.currentGroupParallelLimit(false); ok {
-		return override
-	}
-	return b.cachedMaxParallel.Get()
+	return cmp.Or(ownLimit(b.record().MaxParallel), b.cachedMaxParallel.Get())
 }
 
-// maxTestConcurrentTasks returns the configured parallel test-run limit.
-// Same per-group override semantics as maxConcurrentTasks.
+// maxTestConcurrentTasks returns how many tasks of the board may be tested at
+// once, in the same way.
 func (b *Board) maxTestConcurrentTasks() int {
-	if override, ok := b.currentGroupParallelLimit(true); ok {
-		return override
+	return cmp.Or(ownLimit(b.record().MaxTestParallel), b.cachedMaxTestParallel.Get())
+}
+
+// ownLimit returns the limit that a workspace has of its own, 0 when it has none
+// of its own.
+func ownLimit(stored *int) int {
+	switch {
+	case stored == nil:
+		return 0
+	case *stored == 0:
+		return unlimitedTasks
+	default:
+		return *stored
 	}
-	return b.cachedMaxTestParallel.Get()
 }
 
 var (
@@ -40,5 +52,6 @@ var (
 // cannot both promote a task, exceeding the concurrency limit. It is shared
 // across tryAutoPromote, tryAutoTest, tryAutoSubmit, SubmitFeedback,
 // ResumeTask, SyncTask, and checkAndSyncWaitingTasks — any code path that
-// transitions a task to in_progress or committing.
+// transitions a task to in_progress or committing, on any board: the limit of the
+// server is that of all of them together.
 var promoteMu sync.Mutex

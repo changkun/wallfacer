@@ -31,7 +31,7 @@ type tasksBehind struct {
 // ListTasksBehind answers GET /api/tasks/behind for the live tasks that wait or
 // have failed and still have a worktree.
 func (b *Board) ListTasksBehind(w http.ResponseWriter, r *http.Request) {
-	s := b.currentStore()
+	s := b.store
 	var mu sync.Mutex
 	behind := map[uuid.UUID]int{}
 	var checks errgroup.Group

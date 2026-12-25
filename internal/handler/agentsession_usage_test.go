@@ -71,7 +71,7 @@ func TestSendAgentMessage_AttributesUsageToTheTurnHarness(t *testing.T) {
 			ws := t.TempDir()
 			h := newStaticWorkspaceHandler(t, []string{ws})
 			b := &usageSessionBackend{output: tc.output + "\n", agentCh: make(chan string, 2)}
-			h.agentSession = agentsession.New(agentsession.Config{Backend: b, ConfigDir: t.TempDir(), Fingerprint: "usage"})
+			h.agentSession = agentsession.New(agentsession.Config{Backend: b, Folders: h.folders, ConfigDir: t.TempDir(), Fingerprint: "usage"})
 
 			w := httptest.NewRecorder()
 			body := strings.NewReader(`{"message":"hello","harness":"` + string(tc.harness) + `"}`)

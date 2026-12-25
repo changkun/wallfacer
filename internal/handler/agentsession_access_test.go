@@ -17,12 +17,12 @@ import (
 func TestAgentSession_BusyForAnotherPerson(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	task, err := h.currentStore().CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "secret", CreatedBy: "alice"})
+	task, err := h.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "secret", CreatedBy: "alice"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	session := agentsession.New(agentsession.Config{Fingerprint: "open", ConfigDir: t.TempDir()})
-	h.SetAgentSession(session)
+	session := agentsession.New(agentsession.Config{Folders: h.folders, Fingerprint: "open", ConfigDir: t.TempDir()})
+	h.agentSession = session
 	hidden, err := session.Sessions().Create("a secret chat", agentsession.ResumeInfo{FocusedTask: task.ID.String()})
 	if err != nil {
 		t.Fatal(err)

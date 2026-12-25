@@ -45,7 +45,7 @@ func TestGenerateBoardContext_Basic(t *testing.T) {
 
 	// t3 stays in backlog.
 
-	data, _, err := r.generateBoardContextAndMounts(t2.ID, false)
+	data, _, err := r.generateBoardContextAndMounts(r.fixed, t2.ID, false)
 	if err != nil {
 		t.Fatalf("generateBoardContext: %v", err)
 	}
@@ -100,7 +100,7 @@ func TestGenerateBoardContext_Empty(t *testing.T) {
 	t.Parallel()
 	_, r := setupRunnerWithCmd(t, nil, program("echo"))
 
-	data, _, err := r.generateBoardContextAndMounts([16]byte{}, false)
+	data, _, err := r.generateBoardContextAndMounts(r.fixed, [16]byte{}, false)
 	if err != nil {
 		t.Fatalf("generateBoardContext: %v", err)
 	}
@@ -168,7 +168,7 @@ func TestBuildSiblingMounts(t *testing.T) {
 	// t3 stays in backlog (no worktrees).
 	_ = t3
 
-	_, mounts, err := r.generateBoardContextAndMounts(t1.ID, true)
+	_, mounts, err := r.generateBoardContextAndMounts(r.fixed, t1.ID, true)
 	if err != nil {
 		t.Fatalf("generateBoardContextAndMounts: %v", err)
 	}
@@ -226,7 +226,7 @@ func TestGenerateBoardContext_AllStatuses(t *testing.T) {
 		idByStatus[st] = task.ID.String()
 	}
 
-	data, _, err := r.generateBoardContextAndMounts([16]byte{}, false)
+	data, _, err := r.generateBoardContextAndMounts(r.fixed, [16]byte{}, false)
 	if err != nil {
 		t.Fatalf("generateBoardContext: %v", err)
 	}
@@ -286,7 +286,7 @@ func TestGenerateBoardContext_WorktreeMountPath(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	data, _, err := r.generateBoardContextAndMounts(self.ID, true)
+	data, _, err := r.generateBoardContextAndMounts(r.fixed, self.ID, true)
 	if err != nil {
 		t.Fatalf("generateBoardContext: %v", err)
 	}
@@ -332,7 +332,7 @@ func TestGenerateBoardContext_ArchivedTaskExcluded(t *testing.T) {
 		t.Fatalf("SetTaskArchived: %v", err)
 	}
 
-	data, _, err := r.generateBoardContextAndMounts([16]byte{}, false)
+	data, _, err := r.generateBoardContextAndMounts(r.fixed, [16]byte{}, false)
 	if err != nil {
 		t.Fatalf("generateBoardContext: %v", err)
 	}
@@ -435,7 +435,7 @@ func TestGenerateBoardContext_TruncationAndSizeLimit(t *testing.T) {
 
 	_ = s.UpdateTaskResult(ctx, selfTask.ID, longResult, "sess-self", "max_tokens", 7)
 
-	data, _, err := r.generateBoardContextAndMounts(selfTask.ID, false)
+	data, _, err := r.generateBoardContextAndMounts(r.fixed, selfTask.ID, false)
 	if err != nil {
 		t.Fatalf("generateBoardContext: %v", err)
 	}

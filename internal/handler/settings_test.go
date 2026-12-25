@@ -193,14 +193,14 @@ func TestConfig_AutoPushIsOneSwitch(t *testing.T) {
 	}
 }
 
-// A switch that cannot be saved is not turned, and neither are those sent along.
+// A switch that cannot be saved is not turned.
 func TestConfig_AutoPushThatCannotBeSaved(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
 	must(t, os.Remove(a.env))
 	must(t, os.Mkdir(a.env, 0o700))
-	wantReply(t, a.do(http.MethodPut, "/api/config", `{"autopush":true,"autotest":true}`), http.StatusInternalServerError, `"code":"settings_not_saved"`)
-	wantReply(t, a.do(http.MethodGet, "/api/config", ""), http.StatusOK, `"autotest":false`)
+	wantReply(t, a.do(http.MethodPut, "/api/config", `{"autopush":true}`), http.StatusInternalServerError, `"code":"settings_not_saved"`)
+	wantReply(t, a.do(http.MethodGet, "/api/config", ""), http.StatusOK, `"autopush":false`)
 }
 
 func TestConfig_HarnessChoicesAreShown(t *testing.T) {
@@ -266,21 +266,21 @@ func TestHarnessTest_AsksTheAgent(t *testing.T) {
 	wantReply(t, a.do(http.MethodPost, "/api/env/test", `{"timeout":0}`), http.StatusUnprocessableEntity, `"field":"timeout"`)
 }
 
-// The configuration names the parallel limit that holds for the open workspace:
-// its own, or else the one of the server.
-func TestConfig_MaxParallel(t *testing.T) {
+// A workspace names the parallel limit that holds for it: its own, or else the
+// one of the server.
+func TestWorkspace_ParallelLimit(t *testing.T) {
 	t.Parallel()
 	a := newManagedAPI(t, t.TempDir())
-	id := a.activeWorkspace(t)
+	id := a.ws
 	check := func(when string, want int) {
 		t.Helper()
-		rec := a.do(http.MethodGet, "/api/config", "")
-		wantReply(t, rec, http.StatusOK, `"max_parallel":`)
+		rec := a.do(http.MethodGet, "", "")
+		wantReply(t, rec, http.StatusOK, `"parallel_limit":`)
 		got := decode[struct {
-			MaxParallel int `json:"max_parallel"`
-		}](t, rec).MaxParallel
+			ParallelLimit int `json:"parallel_limit"`
+		}](t, rec).ParallelLimit
 		if got != want {
-			t.Errorf("%s: max_parallel = %d, want %d", when, got, want)
+			t.Errorf("%s: parallel_limit = %d, want %d", when, got, want)
 		}
 	}
 	set := func(path, body string) {
@@ -298,6 +298,4 @@ func TestConfig_MaxParallel(t *testing.T) {
 	check("a workspace without a limit", 0)
 	set("/api/workspaces/"+id, `{"max_parallel":null}`)
 	check("the limit of the workspace is taken back", 7)
-	wantReply(t, a.do(http.MethodDelete, "/api/workspaces/"+id, ""), http.StatusOK, "")
-	check("no open workspace", 0)
 }

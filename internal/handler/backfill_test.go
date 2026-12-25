@@ -15,8 +15,8 @@ import (
 func TestBackfill_LimitIsKept(t *testing.T) {
 	t.Parallel()
 	for path, total := range map[string]string{
-		"/api/tasks/generate-titles":    `"total_without_title":3`,
-		"/api/tasks/generate-oversight": `"total_without_oversight":3`,
+		"/tasks/generate-titles":    `"total_without_title":3`,
+		"/tasks/generate-oversight": `"total_without_oversight":3`,
 	} {
 		t.Run(path, func(t *testing.T) {
 			a := newAPI(t)

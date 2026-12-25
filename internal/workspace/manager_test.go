@@ -4,1198 +4,300 @@
 package workspace
 
 import (
-	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
-	"time"
 
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
 
-// TestManager_ConcurrentCreate_NoLostRecords asserts that concurrent Create
-// calls do not clobber each other. Each mints a distinct workspace, so all must
-// survive; an unserialized LoadGroups->SaveGroups cycle would lose all but the
-// last writer.
-func TestManager_ConcurrentCreate_NoLostRecords(t *testing.T) {
-	m, _ := newTestManager(t)
-	const n = 20
-	dirs := make([]string, n)
-	for i := range n {
-		dirs[i] = t.TempDir()
+// newCountingManager returns a manager with an empty list, the folder of the
+// list, and the number of stores that it has opened.
+func newCountingManager(t *testing.T) (m *Manager, configDir string, opens *atomic.Int32) {
+	t.Helper()
+	configDir, opens = t.TempDir(), &atomic.Int32{}
+	return NewManager(Config{ConfigDir: configDir, DataDir: t.TempDir(), OpenStore: func(dir string) (*store.Store, error) {
+		opens.Add(1)
+		return storetest.NewFileStore(t, dir)
+	}}), configDir, opens
+}
+
+func create(t *testing.T, m *Manager, name string, folders ...string) Workspace {
+	t.Helper()
+	ws, err := m.Create(name, folders, nil)
+	if err != nil {
+		t.Fatal(err)
 	}
+	return ws
+}
+
+func open(t *testing.T, m *Manager, id string) (Snapshot, func()) {
+	t.Helper()
+	snap, release, err := m.Open(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return snap, release
+}
+
+// openIDs returns the ids of the open workspaces, sorted.
+func openIDs(m *Manager) []string {
+	var ids []string
+	for _, snap := range m.Opened() {
+		ids = append(ids, snap.WorkspaceID)
+	}
+	slices.Sort(ids)
+	return ids
+}
+
+// Concurrent changes of the list do not lose each other's records.
+func TestManager_ConcurrentCreate_NoLostRecords(t *testing.T) {
+	m, _, _ := newCountingManager(t)
+	const n = 20
 	errs := make([]error, n)
 	var wg sync.WaitGroup
 	for i := range n {
-		wg.Go(func() {
-			_, errs[i] = m.Create(fmt.Sprintf("ws-%d", i), []string{dirs[i]}, nil)
-		})
-	}
-	wg.Wait()
-	for i, err := range errs {
-		if err != nil {
-			t.Fatalf("Create %d: %v", i, err)
-		}
-	}
-	got, err := m.ListWorkspaces(nil)
-	if err != nil {
-		t.Fatalf("ListWorkspaces: %v", err)
-	}
-	if len(got) != n {
-		t.Fatalf("after %d concurrent Create, got %d workspaces; records lost to unserialized read-modify-write", n, len(got))
-	}
-}
-
-// TestNewManagerWithoutWorkspacesCreatesScopedStore verifies that even with no
-// workspaces, a scoped store and key are still created (for the "empty" workspace set).
-func TestNewManagerWithoutWorkspacesCreatesScopedStore(t *testing.T) {
-	configDir := t.TempDir()
-	dataDir := t.TempDir()
-	envFile := t.TempDir() + "/.env"
-	if err := os.WriteFile(envFile, nil, 0o600); err != nil {
-		t.Fatalf("write env file: %v", err)
-	}
-
-	m, err := NewManager(configDir, dataDir, envFile, nil)
-	if err != nil {
-		t.Fatalf("NewManager: %v", err)
-	}
-
-	snap := m.Snapshot()
-	if snap.Store == nil {
-		t.Fatal("expected store for empty workspace set")
-	}
-	if snap.ScopedDataDir == "" {
-		t.Fatal("expected scoped data dir for empty workspace set")
-	}
-	if snap.Key == "" {
-		t.Fatal("expected workspace key for empty workspace set")
-	}
-}
-
-// TestNewManagerWithoutWorkspacesLoadsMostRecentWorkspaceGroup verifies session
-// restore: when no initial workspaces are provided (nil), the most recently used
-// group is loaded from disk.
-func TestNewManagerWithoutWorkspacesLoadsMostRecentWorkspaceGroup(t *testing.T) {
-	configDir := t.TempDir()
-	dataDir := t.TempDir()
-	envFile := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(envFile, nil, 0o600); err != nil {
-		t.Fatalf("write env file: %v", err)
-	}
-
-	wsA := t.TempDir()
-	wsB := t.TempDir()
-	if err := SaveGroups(configDir, []Workspace{
-		{Folders: []string{wsA, wsB}},
-	}); err != nil {
-		t.Fatalf("save workspace groups: %v", err)
-	}
-
-	m, err := NewManager(configDir, dataDir, envFile, nil)
-	if err != nil {
-		t.Fatalf("NewManager: %v", err)
-	}
-
-	snap := m.Snapshot()
-	if len(snap.Workspaces) != 2 || snap.Workspaces[0] != wsA || snap.Workspaces[1] != wsB {
-		t.Fatalf("expected saved workspace group to load, got %v", snap.Workspaces)
-	}
-	if snap.Store == nil {
-		t.Fatal("expected store for restored workspace group")
-	}
-}
-
-// TestNewManagerSkipsStaleSavedGroupAtStartup verifies that a saved group
-// whose directory was since deleted (e.g. a /tmp throwaway workspace) does
-// not fatal server startup: the manager skips the stale most-recent group
-// and restores the next group whose paths still validate.
-func TestNewManagerSkipsStaleSavedGroupAtStartup(t *testing.T) {
-	configDir := t.TempDir()
-	dataDir := t.TempDir()
-	envFile := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(envFile, nil, 0o600); err != nil {
-		t.Fatalf("write env file: %v", err)
-	}
-
-	stale := filepath.Join(t.TempDir(), "deleted-workspace") // never created
-	valid := t.TempDir()
-	// Most-recent group first (stale), valid group second.
-	if err := SaveGroups(configDir, []Workspace{
-		{Folders: []string{stale}},
-		{Folders: []string{valid}},
-	}); err != nil {
-		t.Fatalf("save workspace groups: %v", err)
-	}
-
-	m, err := NewManager(configDir, dataDir, envFile, nil)
-	if err != nil {
-		t.Fatalf("NewManager should tolerate a stale saved group, got: %v", err)
-	}
-	snap := m.Snapshot()
-	if len(snap.Workspaces) != 1 || snap.Workspaces[0] != valid {
-		t.Fatalf("expected restore to skip stale group and load %q, got %v", valid, snap.Workspaces)
-	}
-}
-
-// TestNewManagerAllSavedGroupsStaleStartsEmpty verifies that when every saved
-// group is invalid, startup falls back to no workspace (picker opens) instead
-// of failing.
-func TestNewManagerAllSavedGroupsStaleStartsEmpty(t *testing.T) {
-	configDir := t.TempDir()
-	dataDir := t.TempDir()
-	envFile := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(envFile, nil, 0o600); err != nil {
-		t.Fatalf("write env file: %v", err)
-	}
-
-	if err := SaveGroups(configDir, []Workspace{
-		{Folders: []string{filepath.Join(t.TempDir(), "gone-a")}},
-		{Folders: []string{filepath.Join(t.TempDir(), "gone-b")}},
-	}); err != nil {
-		t.Fatalf("save workspace groups: %v", err)
-	}
-
-	m, err := NewManager(configDir, dataDir, envFile, nil)
-	if err != nil {
-		t.Fatalf("NewManager should not fatal when all saved groups are stale, got: %v", err)
-	}
-	if snap := m.Snapshot(); len(snap.Workspaces) != 0 {
-		t.Fatalf("expected empty startup when all groups stale, got %v", snap.Workspaces)
-	}
-}
-
-// TestNewManagerExplicitEmptyWorkspacesDoesNotRestoreSavedGroup verifies that
-// passing an explicit empty slice (non-nil) suppresses session restore,
-// distinguishing "no workspaces requested" from "use last session".
-func TestNewManagerExplicitEmptyWorkspacesDoesNotRestoreSavedGroup(t *testing.T) {
-	configDir := t.TempDir()
-	dataDir := t.TempDir()
-	envFile := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(envFile, nil, 0o600); err != nil {
-		t.Fatalf("write env file: %v", err)
-	}
-
-	ws := t.TempDir()
-	if err := SaveGroups(configDir, []Workspace{
-		{Folders: []string{ws}},
-	}); err != nil {
-		t.Fatalf("save workspace groups: %v", err)
-	}
-
-	m, err := NewManager(configDir, dataDir, envFile, []string{})
-	if err != nil {
-		t.Fatalf("NewManager: %v", err)
-	}
-
-	snap := m.Snapshot()
-	if len(snap.Workspaces) != 0 {
-		t.Fatalf("expected no restored workspaces, got %v", snap.Workspaces)
-	}
-	if snap.Store == nil {
-		t.Fatal("expected store for explicit empty workspace set")
-	}
-}
-
-// newTestManager is a helper that creates a Manager with a writable env file
-// and returns the manager plus the env file path.
-func newTestManager(t *testing.T) (*Manager, string) {
-	t.Helper()
-	configDir := t.TempDir()
-	dataDir := t.TempDir()
-	envFile := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(envFile, nil, 0o600); err != nil {
-		t.Fatalf("write env file: %v", err)
-	}
-	m, err := NewManager(configDir, dataDir, envFile, nil)
-	if err != nil {
-		t.Fatalf("NewManager: %v", err)
-	}
-	return m, envFile
-}
-
-// --- Switch tests ---
-
-// TestSwitch_ToValidWorkspace verifies that switching to a valid directory
-// creates a store and populates the snapshot.
-func TestSwitch_ToValidWorkspace(t *testing.T) {
-	m, _ := newTestManager(t)
-	ws := t.TempDir()
-
-	snap, err := m.Switch([]string{ws})
-	if err != nil {
-		t.Fatalf("Switch: %v", err)
-	}
-	if len(snap.Workspaces) != 1 || snap.Workspaces[0] != ws {
-		t.Fatalf("expected workspace %q, got %v", ws, snap.Workspaces)
-	}
-	if snap.Store == nil {
-		t.Fatal("expected store after Switch")
-	}
-}
-
-// TestSwitch_ToEmptyWorkspaces verifies that switching to an empty set clears
-// workspaces while still maintaining a store.
-func TestSwitch_ToEmptyWorkspaces(t *testing.T) {
-	m, _ := newTestManager(t)
-	ws := t.TempDir()
-	if _, err := m.Switch([]string{ws}); err != nil {
-		t.Fatalf("first Switch: %v", err)
-	}
-
-	snap, err := m.Switch([]string{})
-	if err != nil {
-		t.Fatalf("Switch to empty: %v", err)
-	}
-	if len(snap.Workspaces) != 0 {
-		t.Fatalf("expected no workspaces after empty switch, got %v", snap.Workspaces)
-	}
-}
-
-// TestSwitch_InvalidPath_NonAbsolute verifies that relative paths are rejected.
-func TestSwitch_InvalidPath_NonAbsolute(t *testing.T) {
-	m, _ := newTestManager(t)
-	_, err := m.Switch([]string{"relative/path"})
-	if err == nil {
-		t.Fatal("expected error for non-absolute path")
-	}
-}
-
-// TestSwitch_InvalidPath_NonExistent verifies that non-existent paths are rejected.
-func TestSwitch_InvalidPath_NonExistent(t *testing.T) {
-	m, _ := newTestManager(t)
-	_, err := m.Switch([]string{"/nonexistent/workspace/path"})
-	if err == nil {
-		t.Fatal("expected error for non-existent path")
-	}
-}
-
-// TestSwitch_DeduplicatesPaths verifies that duplicate paths are collapsed.
-func TestSwitch_DeduplicatesPaths(t *testing.T) {
-	m, _ := newTestManager(t)
-	ws := t.TempDir()
-
-	snap, err := m.Switch([]string{ws, ws})
-	if err != nil {
-		t.Fatalf("Switch with duplicate: %v", err)
-	}
-	if len(snap.Workspaces) != 1 {
-		t.Fatalf("expected 1 workspace after dedup, got %d", len(snap.Workspaces))
-	}
-}
-
-// TestSwitch_IncrementsGeneration verifies the generation counter advances on switch.
-func TestSwitch_IncrementsGeneration(t *testing.T) {
-	m, _ := newTestManager(t)
-	initial := m.Snapshot()
-
-	ws := t.TempDir()
-	snap, err := m.Switch([]string{ws})
-	if err != nil {
-		t.Fatalf("Switch: %v", err)
-	}
-	if snap.Generation <= initial.Generation {
-		t.Fatalf("expected generation to increment: initial=%d after=%d", initial.Generation, snap.Generation)
-	}
-}
-
-// --- Store tests ---
-
-func TestStore_ReturnsCurrentStore(t *testing.T) {
-	m, _ := newTestManager(t)
-
-	s, ok := m.Store()
-	if !ok {
-		t.Fatal("expected ok=true from Store()")
-	}
-	if s == nil {
-		t.Fatal("expected non-nil store")
-	}
-}
-
-// --- Workspaces tests ---
-
-func TestWorkspaces_EmptyInitially(t *testing.T) {
-	m, _ := newTestManager(t)
-	if ws := m.Workspaces(); len(ws) != 0 {
-		t.Fatalf("expected no workspaces, got %v", ws)
-	}
-}
-
-func TestWorkspaces_ReturnsCurrentAfterSwitch(t *testing.T) {
-	m, _ := newTestManager(t)
-	ws := t.TempDir()
-	if _, err := m.Switch([]string{ws}); err != nil {
-		t.Fatalf("Switch: %v", err)
-	}
-	got := m.Workspaces()
-	if len(got) != 1 || got[0] != ws {
-		t.Fatalf("expected [%q], got %v", ws, got)
-	}
-}
-
-// --- Subscribe / Unsubscribe tests ---
-
-func TestSubscribe_ReceivesSnapshotOnSwitch(t *testing.T) {
-	m, _ := newTestManager(t)
-	ws := t.TempDir()
-
-	id, ch := m.Subscribe()
-	defer m.Unsubscribe(id)
-
-	if _, err := m.Switch([]string{ws}); err != nil {
-		t.Fatalf("Switch: %v", err)
-	}
-
-	select {
-	case snap := <-ch:
-		if len(snap.Workspaces) != 1 || snap.Workspaces[0] != ws {
-			t.Fatalf("expected workspace %q in snapshot, got %v", ws, snap.Workspaces)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("timed out waiting for snapshot from subscriber")
-	}
-}
-
-func TestUnsubscribe_ClosesChannel(t *testing.T) {
-	m, _ := newTestManager(t)
-	id, ch := m.Subscribe()
-	m.Unsubscribe(id)
-
-	// Channel should be closed.
-	select {
-	case _, ok := <-ch:
-		if ok {
-			t.Fatal("expected closed channel after Unsubscribe")
-		}
-	case <-time.After(100 * time.Millisecond):
-		t.Fatal("channel not closed after Unsubscribe")
-	}
-}
-
-func TestSubscribe_MultipleSubscribersAllReceive(t *testing.T) {
-	m, _ := newTestManager(t)
-	ws := t.TempDir()
-
-	id1, ch1 := m.Subscribe()
-	id2, ch2 := m.Subscribe()
-	defer m.Unsubscribe(id1)
-	defer m.Unsubscribe(id2)
-
-	if _, err := m.Switch([]string{ws}); err != nil {
-		t.Fatalf("Switch: %v", err)
-	}
-
-	for i, ch := range []<-chan Snapshot{ch1, ch2} {
-		select {
-		case snap := <-ch:
-			if len(snap.Workspaces) != 1 {
-				t.Fatalf("subscriber %d: expected 1 workspace, got %d", i, len(snap.Workspaces))
-			}
-		case <-time.After(time.Second):
-			t.Fatalf("subscriber %d: timed out waiting for snapshot", i)
-		}
-	}
-}
-
-// --- NewStatic tests ---
-
-func TestNewStatic_SnapshotReflectsInputs(t *testing.T) {
-	storeDir := t.TempDir()
-	s, err := storetest.NewFileStore(t, storeDir)
-	if err != nil {
-		t.Fatalf("NewStore: %v", err)
-	}
-	ws := []string{"/fake/ws"}
-	m := NewStatic(s, ws)
-
-	snap := m.Snapshot()
-	if snap.Store != s {
-		t.Fatal("expected store pointer to match")
-	}
-	if snap.Generation != 1 {
-		t.Fatalf("expected generation=1, got %d", snap.Generation)
-	}
-}
-
-// --- Transactional switch tests ---
-
-// TestSwitch_NoOpWhenWorkspacesMatch verifies that switching to the same
-// normalized workspace set does not increment the generation counter and does
-// not rewrite persisted workspace groups.
-func TestSwitch_NoOpWhenWorkspacesMatch(t *testing.T) {
-	configDir := t.TempDir()
-	dataDir := t.TempDir()
-	envFile := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(envFile, nil, 0o600); err != nil {
-		t.Fatalf("write env file: %v", err)
-	}
-
-	ws := t.TempDir()
-	m, err := NewManager(configDir, dataDir, envFile, []string{ws})
-	if err != nil {
-		t.Fatalf("NewManager: %v", err)
-	}
-
-	firstSnap := m.Snapshot()
-	if len(firstSnap.Workspaces) != 1 || firstSnap.Workspaces[0] != ws {
-		t.Fatalf("unexpected initial workspaces: %v", firstSnap.Workspaces)
-	}
-
-	// Record workspace groups state before the no-op switch.
-	groupsBefore, err := LoadGroups(configDir)
-	if err != nil {
-		t.Fatalf("load groups before: %v", err)
-	}
-
-	// Switch to the same workspace — should be a no-op.
-	snap, err := m.Switch([]string{ws})
-	if err != nil {
-		t.Fatalf("Switch (no-op): %v", err)
-	}
-
-	if snap.Generation != firstSnap.Generation {
-		t.Errorf("generation should not change on no-op switch: before=%d after=%d",
-			firstSnap.Generation, snap.Generation)
-	}
-	if m.Snapshot().Generation != firstSnap.Generation {
-		t.Errorf("manager generation should not change on no-op switch")
-	}
-
-	// Workspace groups file must not have been rewritten.
-	groupsAfter, err := LoadGroups(configDir)
-	if err != nil {
-		t.Fatalf("load groups after: %v", err)
-	}
-	if len(groupsBefore) != len(groupsAfter) {
-		t.Errorf("workspace groups count changed on no-op switch: before=%d after=%d",
-			len(groupsBefore), len(groupsAfter))
-	}
-}
-
-// TestSwitch_FailedEnvPersistenceRollsBack verifies that when the env-file
-// update fails the manager's current snapshot is not replaced.
-func TestSwitch_FailedEnvPersistenceRollsBack(t *testing.T) {
-	configDir := t.TempDir()
-	dataDir := t.TempDir()
-	envFile := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(envFile, nil, 0o600); err != nil {
-		t.Fatalf("write env file: %v", err)
-	}
-
-	// Start with a real workspace so there's something to roll back to.
-	wsA := t.TempDir()
-	m, err := NewManager(configDir, dataDir, envFile, []string{wsA})
-	if err != nil {
-		t.Fatalf("NewManager: %v", err)
-	}
-	previousSnap := m.Snapshot()
-
-	// Replace envFile with a directory so envconfig.Update fails at read time.
-	if err := os.Remove(envFile); err != nil {
-		t.Fatalf("remove env file: %v", err)
-	}
-	if err := os.Mkdir(envFile, 0o755); err != nil {
-		t.Fatalf("mkdir at env file path: %v", err)
-	}
-
-	wsB := t.TempDir()
-	_, err = m.Switch([]string{wsB})
-	if err == nil {
-		t.Fatal("expected Switch to fail when env file is unwritable")
-	}
-
-	// The snapshot must be identical to what it was before the failed switch.
-	snap := m.Snapshot()
-	if snap.Generation != previousSnap.Generation {
-		t.Errorf("generation changed after failed env update: before=%d after=%d",
-			previousSnap.Generation, snap.Generation)
-	}
-	if !slices.Equal(snap.Workspaces, previousSnap.Workspaces) {
-		t.Errorf("workspaces changed after failed env update: before=%v after=%v",
-			previousSnap.Workspaces, snap.Workspaces)
-	}
-	if snap.Store != previousSnap.Store {
-		t.Error("store pointer changed after failed env update")
-	}
-}
-
-// TestSwitch_SuccessClosesPreviousStore verifies that after a successful
-// workspace switch the store from the previous snapshot is closed.
-func TestSwitch_SuccessClosesPreviousStore(t *testing.T) {
-	m, _ := newTestManager(t)
-
-	// Capture the initial store before switching.
-	initialStore := m.Snapshot().Store
-	if initialStore == nil {
-		t.Fatal("expected non-nil initial store")
-	}
-
-	// Switch to a new workspace set.
-	ws := t.TempDir()
-	_, err := m.Switch([]string{ws})
-	if err != nil {
-		t.Fatalf("Switch: %v", err)
-	}
-
-	// The old store should now be closed.
-	if !initialStore.IsClosed() {
-		t.Error("expected previous store to be closed after successful Switch")
-	}
-
-	// The new snapshot should have a different (non-closed) store.
-	newSnap := m.Snapshot()
-	if newSnap.Store == nil {
-		t.Fatal("expected non-nil store in new snapshot")
-	}
-	if newSnap.Store.IsClosed() {
-		t.Error("expected new store to remain open")
-	}
-}
-
-// --- activeGroups tests ---
-
-// activeKeys lists the workspace keys of every group with an open store, the
-// set AllActiveSnapshots reports on.
-func activeKeys(m *Manager) []string {
-	snaps := m.AllActiveSnapshots()
-	keys := make([]string, 0, len(snaps))
-	for _, snap := range snaps {
-		keys = append(keys, snap.Key)
-	}
-	return keys
-}
-
-// TestActiveGroupsInitialization verifies that after NewManager, activeGroups
-// has exactly one entry matching the initial snapshot.
-func TestActiveGroupsInitialization(t *testing.T) {
-	m, _ := newTestManager(t)
-	keys := activeKeys(m)
-	if len(keys) != 1 {
-		t.Fatalf("expected 1 active group, got %d", len(keys))
-	}
-	snap := m.Snapshot()
-	if keys[0] != snap.Key {
-		t.Fatalf("active group key %q does not match snapshot key %q", keys[0], snap.Key)
-	}
-	s, ok := m.StoreForKey(snap.Key)
-	if !ok {
-		t.Fatal("StoreForKey returned false for the initial group")
-	}
-	if s != snap.Store {
-		t.Fatal("StoreForKey returned a different store than the snapshot")
-	}
-}
-
-// TestActiveGroupsInitializationStatic verifies that NewStatic also initializes
-// activeGroups with exactly one entry.
-func TestActiveGroupsInitializationStatic(t *testing.T) {
-	storeDir := t.TempDir()
-	s, err := storetest.NewFileStore(t, storeDir)
-	if err != nil {
-		t.Fatalf("NewFileStore: %v", err)
-	}
-	m := NewStatic(s, []string{"/fake/ws"})
-	keys := activeKeys(m)
-	if len(keys) != 1 {
-		t.Fatalf("expected 1 active group, got %d", len(keys))
-	}
-}
-
-// TestIncrementDecrementTaskCount verifies that incrementing and decrementing
-// task counts works, and that a non-viewed group is cleaned up when its count
-// reaches zero.
-func TestIncrementDecrementTaskCount(t *testing.T) {
-	m, _ := newTestManager(t)
-
-	// Insert a second active group to simulate a background group.
-	bgStoreDir := t.TempDir()
-	bgStore, err := storetest.NewFileStore(t, bgStoreDir)
-	if err != nil {
-		t.Fatalf("NewFileStore: %v", err)
-	}
-	bgKey := "background-group-key"
-	m.mu.Lock()
-	m.activeGroups[bgKey] = &activeGroup{
-		snapshot: Snapshot{
-			Key:   bgKey,
-			Store: bgStore,
-		},
-	}
-	m.mu.Unlock()
-
-	// Increment twice.
-	m.IncrementTaskCount(bgKey)
-	m.IncrementTaskCount(bgKey)
-
-	// Decrement once — group should still exist.
-	m.DecrementAndCleanup(bgKey)
-	if _, ok := m.StoreForKey(bgKey); !ok {
-		t.Fatal("expected background group to still exist after first decrement")
-	}
-	if bgStore.IsClosed() {
-		t.Fatal("expected background store to remain open")
-	}
-
-	// Decrement to zero — non-viewed group should be cleaned up.
-	m.DecrementAndCleanup(bgKey)
-	if _, ok := m.StoreForKey(bgKey); ok {
-		t.Fatal("expected background group to be removed after count reached zero")
-	}
-	if !bgStore.IsClosed() {
-		t.Fatal("expected background store to be closed after cleanup")
-	}
-}
-
-// TestDecrementViewedGroupNotRemoved verifies that the currently viewed group
-// is not removed from activeGroups even when its task count reaches zero.
-func TestDecrementViewedGroupNotRemoved(t *testing.T) {
-	m, _ := newTestManager(t)
-	snap := m.Snapshot()
-
-	// Increment and decrement on the viewed group.
-	m.IncrementTaskCount(snap.Key)
-	m.DecrementAndCleanup(snap.Key)
-
-	// The viewed group should still exist.
-	if _, ok := m.StoreForKey(snap.Key); !ok {
-		t.Fatal("expected viewed group to remain in activeGroups after count reached zero")
-	}
-	if snap.Store.IsClosed() {
-		t.Fatal("expected viewed group store to remain open")
-	}
-}
-
-// TestAllActiveSnapshots verifies that AllActiveSnapshots returns all groups.
-func TestAllActiveSnapshots(t *testing.T) {
-	m, _ := newTestManager(t)
-
-	// Insert a second active group.
-	bgStoreDir := t.TempDir()
-	bgStore, err := storetest.NewFileStore(t, bgStoreDir)
-	if err != nil {
-		t.Fatalf("NewFileStore: %v", err)
-	}
-	bgKey := "another-group"
-	m.mu.Lock()
-	m.activeGroups[bgKey] = &activeGroup{
-		snapshot: Snapshot{
-			Key:   bgKey,
-			Store: bgStore,
-		},
-	}
-	m.mu.Unlock()
-
-	snaps := m.AllActiveSnapshots()
-	if len(snaps) != 2 {
-		t.Fatalf("expected 2 active snapshots, got %d", len(snaps))
-	}
-
-	// Verify both keys are present.
-	keys := make(map[string]bool)
-	for _, s := range snaps {
-		keys[s.Key] = true
-	}
-	viewedKey := m.Snapshot().Key
-	if !keys[viewedKey] {
-		t.Fatalf("expected viewed group key %q in snapshots", viewedKey)
-	}
-	if !keys[bgKey] {
-		t.Fatalf("expected background group key %q in snapshots", bgKey)
-	}
-}
-
-// TestStoreForKey verifies correct store lookup and false for unknown keys.
-func TestStoreForKey(t *testing.T) {
-	m, _ := newTestManager(t)
-	snap := m.Snapshot()
-
-	// Known key returns the correct store.
-	s, ok := m.StoreForKey(snap.Key)
-	if !ok {
-		t.Fatal("expected ok=true for known key")
-	}
-	if s != snap.Store {
-		t.Fatal("expected store to match snapshot store")
-	}
-
-	// Unknown key returns false.
-	_, ok = m.StoreForKey("nonexistent-key")
-	if ok {
-		t.Fatal("expected ok=false for unknown key")
-	}
-}
-
-// TestIncrementUnknownKeyIsNoOp verifies that incrementing an unknown key
-// does not panic or create an entry.
-func TestIncrementUnknownKeyIsNoOp(t *testing.T) {
-	m, _ := newTestManager(t)
-	m.IncrementTaskCount("nonexistent")
-	// Should not panic or add an entry.
-	if len(activeKeys(m)) != 1 {
-		t.Fatal("expected no new group created for unknown key")
-	}
-}
-
-// TestDecrementUnknownKeyIsNoOp verifies that decrementing an unknown key
-// does not panic.
-func TestDecrementUnknownKeyIsNoOp(t *testing.T) {
-	m, _ := newTestManager(t)
-	m.DecrementAndCleanup("nonexistent")
-	// Should not panic.
-}
-
-// --- Switch multi-store lifecycle tests ---
-
-// TestSwitchKeepsStoreForRunningTasks verifies that switching away from a group
-// with running tasks keeps its store open and in activeGroups.
-func TestSwitchKeepsStoreForRunningTasks(t *testing.T) {
-	m, _ := newTestManager(t)
-	wsA := t.TempDir()
-	snapA, err := m.Switch([]string{wsA})
-	if err != nil {
-		t.Fatalf("Switch to A: %v", err)
-	}
-	storeA := snapA.Store
-
-	// Simulate a running task in group A.
-	m.IncrementTaskCount(snapA.Key)
-
-	// Switch to group B.
-	wsB := t.TempDir()
-	_, err = m.Switch([]string{wsB})
-	if err != nil {
-		t.Fatalf("Switch to B: %v", err)
-	}
-
-	// Workspace A's store should remain open and in activeGroups.
-	if storeA.IsClosed() {
-		t.Fatal("expected group A store to remain open (has running tasks)")
-	}
-	if _, ok := m.StoreForKey(snapA.Key); !ok {
-		t.Fatal("expected group A to remain in activeGroups")
-	}
-
-	// Should have 2 active groups now.
-	if len(activeKeys(m)) != 2 {
-		t.Fatalf("expected 2 active groups, got %d", len(activeKeys(m)))
-	}
-}
-
-// TestSwitchClosesIdleGroup verifies that switching away from a group with
-// no running tasks closes its store and removes it from activeGroups.
-func TestSwitchClosesIdleGroup(t *testing.T) {
-	m, _ := newTestManager(t)
-	wsA := t.TempDir()
-	snapA, err := m.Switch([]string{wsA})
-	if err != nil {
-		t.Fatalf("Switch to A: %v", err)
-	}
-	storeA := snapA.Store
-
-	// No tasks running in group A (taskCount == 0).
-	// Switch to group B.
-	wsB := t.TempDir()
-	_, err = m.Switch([]string{wsB})
-	if err != nil {
-		t.Fatalf("Switch to B: %v", err)
-	}
-
-	// Workspace A's store should be closed and removed.
-	if !storeA.IsClosed() {
-		t.Fatal("expected group A store to be closed (no running tasks)")
-	}
-	if _, ok := m.StoreForKey(snapA.Key); ok {
-		t.Fatal("expected group A to be removed from activeGroups")
-	}
-
-	// Should have only 1 active group (B).
-	if len(activeKeys(m)) != 1 {
-		t.Fatalf("expected 1 active group, got %d", len(activeKeys(m)))
-	}
-}
-
-// TestSwitchBackReusesStore verifies that switching A→B→A reuses A's store
-// if it is still in activeGroups (because of running tasks).
-func TestSwitchBackReusesStore(t *testing.T) {
-	m, _ := newTestManager(t)
-	wsA := t.TempDir()
-	snapA, err := m.Switch([]string{wsA})
-	if err != nil {
-		t.Fatalf("Switch to A: %v", err)
-	}
-	storeA := snapA.Store
-
-	// Simulate a running task so A's store stays alive.
-	m.IncrementTaskCount(snapA.Key)
-
-	// Switch to B.
-	wsB := t.TempDir()
-	_, err = m.Switch([]string{wsB})
-	if err != nil {
-		t.Fatalf("Switch to B: %v", err)
-	}
-
-	// Switch back to A — should reuse the same store.
-	snapA2, err := m.Switch([]string{wsA})
-	if err != nil {
-		t.Fatalf("Switch back to A: %v", err)
-	}
-
-	if snapA2.Store != storeA {
-		t.Fatal("expected switch-back to reuse the same store pointer")
-	}
-	if storeA.IsClosed() {
-		t.Fatal("expected reused store to remain open")
-	}
-}
-
-// TestSwitchToSameGroupActiveGroupsUnchanged verifies that switching to the
-// same workspace set is a no-op and does not modify activeGroups.
-func TestSwitchToSameGroupActiveGroupsUnchanged(t *testing.T) {
-	configDir := t.TempDir()
-	dataDir := t.TempDir()
-	envFile := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(envFile, nil, 0o600); err != nil {
-		t.Fatalf("write env file: %v", err)
-	}
-	ws := t.TempDir()
-	m, err := NewManager(configDir, dataDir, envFile, []string{ws})
-	if err != nil {
-		t.Fatalf("NewManager: %v", err)
-	}
-
-	keysBefore := activeKeys(m)
-	snapBefore := m.Snapshot()
-
-	// Switch to the same workspace — should be a no-op.
-	snapAfter, err := m.Switch([]string{ws})
-	if err != nil {
-		t.Fatalf("Switch (no-op): %v", err)
-	}
-	if snapAfter.Generation != snapBefore.Generation {
-		t.Errorf("generation changed on no-op switch: before=%d after=%d",
-			snapBefore.Generation, snapAfter.Generation)
-	}
-
-	keysAfter := activeKeys(m)
-	if len(keysBefore) != len(keysAfter) {
-		t.Fatalf("activeGroups count changed on no-op switch: before=%d after=%d",
-			len(keysBefore), len(keysAfter))
-	}
-}
-
-// TestSwitchKeepsStoreForWaitingTasks verifies that switching away from a group
-// with waiting tasks keeps its store open so watchers can still process them.
-func TestSwitchKeepsStoreForWaitingTasks(t *testing.T) {
-	m, _ := newTestManager(t)
-	wsA := t.TempDir()
-	snapA, err := m.Switch([]string{wsA})
-	if err != nil {
-		t.Fatalf("Switch to A: %v", err)
-	}
-	storeA := snapA.Store
-
-	// Create a task and move it to waiting (simulates a task that finished
-	// running but is waiting for user feedback).
-	ctx := context.Background()
-	task, err := storeA.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 5})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	if err := storeA.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatalf("UpdateTaskStatus to InProgress: %v", err)
-	}
-	if err := storeA.UpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting); err != nil {
-		t.Fatalf("UpdateTaskStatus to Waiting: %v", err)
-	}
-
-	// taskCount is 0 (no RunBackground active), but the store has a waiting task.
-	// Switch to group B — A's store should remain open.
-	wsB := t.TempDir()
-	_, err = m.Switch([]string{wsB})
-	if err != nil {
-		t.Fatalf("Switch to B: %v", err)
-	}
-
-	if storeA.IsClosed() {
-		t.Fatal("expected group A store to remain open (has waiting task)")
-	}
-	if _, ok := m.StoreForKey(snapA.Key); !ok {
-		t.Fatal("expected group A to remain in activeGroups")
-	}
-}
-
-// TestSwitchKeepsStoreForInProgressTasks verifies that switching away from a
-// group with in-progress tasks (detected by storeHasActiveTasks) keeps its
-// store open even when taskCount is 0.
-func TestSwitchKeepsStoreForInProgressTasks(t *testing.T) {
-	m, _ := newTestManager(t)
-	wsA := t.TempDir()
-	snapA, err := m.Switch([]string{wsA})
-	if err != nil {
-		t.Fatalf("Switch to A: %v", err)
-	}
-	storeA := snapA.Store
-
-	// Create a task and move it to in_progress.
-	ctx := context.Background()
-	task, err := storeA.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 5})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	if err := storeA.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatalf("UpdateTaskStatus: %v", err)
-	}
-
-	// Switch to B — A should stay open because of in-progress task.
-	wsB := t.TempDir()
-	if _, err := m.Switch([]string{wsB}); err != nil {
-		t.Fatalf("Switch to B: %v", err)
-	}
-
-	if storeA.IsClosed() {
-		t.Fatal("expected group A store to remain open (has in-progress task)")
-	}
-	if _, ok := m.StoreForKey(snapA.Key); !ok {
-		t.Fatal("expected group A to remain in activeGroups")
-	}
-}
-
-// TestSwitchKeepsStoreForCommittingTasks verifies that storeHasActiveTasks
-// detects committing tasks.
-func TestSwitchKeepsStoreForCommittingTasks(t *testing.T) {
-	m, _ := newTestManager(t)
-	wsA := t.TempDir()
-	snapA, err := m.Switch([]string{wsA})
-	if err != nil {
-		t.Fatalf("Switch to A: %v", err)
-	}
-	storeA := snapA.Store
-
-	ctx := context.Background()
-	task, err := storeA.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 5})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	// Transition path: backlog → in_progress → waiting → committing
-	if err := storeA.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatalf("UpdateTaskStatus to InProgress: %v", err)
-	}
-	if err := storeA.UpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting); err != nil {
-		t.Fatalf("UpdateTaskStatus to Waiting: %v", err)
-	}
-	if err := storeA.UpdateTaskStatus(ctx, task.ID, store.TaskStatusCommitting); err != nil {
-		t.Fatalf("UpdateTaskStatus to Committing: %v", err)
-	}
-
-	wsB := t.TempDir()
-	if _, err := m.Switch([]string{wsB}); err != nil {
-		t.Fatalf("Switch to B: %v", err)
-	}
-
-	if storeA.IsClosed() {
-		t.Fatal("expected group A store to remain open (has committing task)")
-	}
-}
-
-// TestStoreHasActiveTasks_NilStore verifies the nil guard in storeHasActiveTasks.
-func TestStoreHasActiveTasks_NilStore(t *testing.T) {
-	if storeHasActiveTasks(nil) {
-		t.Fatal("expected false for nil store")
-	}
-}
-
-// TestValidate_NormalizesUncleanPath verifies that unclean paths (redundant
-// "/." segments) are normalized to their clean form rather than rejected.
-func TestValidate_NormalizesUncleanPath(t *testing.T) {
-	ws := t.TempDir()
-	unclean := ws + "/."
-	result, err := validate([]string{unclean})
-	if err != nil {
-		t.Fatalf("validate: %v", err)
-	}
-	if len(result) != 1 || result[0] != ws {
-		t.Fatalf("expected [%q], got %v", ws, result)
-	}
-}
-
-// TestValidate_NormalizesTrailingSlash verifies that a directory path with a
-// trailing slash (as produced by a UI folder picker) is accepted and
-// normalized, rather than rejected as "must be clean".
-func TestValidate_NormalizesTrailingSlash(t *testing.T) {
-	ws := t.TempDir()
-	result, err := validate([]string{ws + "/"})
-	if err != nil {
-		t.Fatalf("validate: %v", err)
-	}
-	if len(result) != 1 || result[0] != ws {
-		t.Fatalf("expected [%q], got %v", ws, result)
-	}
-}
-
-// TestValidate_FileNotDir verifies that a file path (not a directory) is rejected.
-func TestValidate_FileNotDir(t *testing.T) {
-	f := filepath.Join(t.TempDir(), "file.txt")
-	if err := os.WriteFile(f, nil, 0o644); err != nil {
-		t.Fatalf("write: %v", err)
-	}
-	_, err := validate([]string{f})
-	if err == nil {
-		t.Fatal("expected error for file path (not directory)")
-	}
-}
-
-// TestNewManager_SwitchError verifies that NewManager returns an error when
-// the initial Switch fails (e.g., invalid workspace path).
-func TestNewManager_SwitchError(t *testing.T) {
-	configDir := t.TempDir()
-	dataDir := t.TempDir()
-	envFile := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(envFile, nil, 0o600); err != nil {
-		t.Fatalf("write env file: %v", err)
-	}
-	_, err := NewManager(configDir, dataDir, envFile, []string{"/nonexistent/path"})
-	if err == nil {
-		t.Fatal("expected NewManager to fail with invalid initial workspace")
-	}
-}
-
-// TestValidate_WhitespaceOnlyPathSkipped verifies that whitespace-only paths
-// are silently skipped during validation.
-func TestValidate_WhitespaceOnlyPathSkipped(t *testing.T) {
-	ws := t.TempDir()
-	result, err := validate([]string{"  ", ws, "\t"})
-	if err != nil {
-		t.Fatalf("validate: %v", err)
-	}
-	if len(result) != 1 || result[0] != ws {
-		t.Fatalf("expected [%q], got %v", ws, result)
-	}
-}
-
-// TestSwitch_NilNewStoreFallback verifies that Switch falls back to
-// store.NewFileStore when the newStore field is nil.
-func TestSwitch_NilNewStoreFallback(t *testing.T) {
-	m, _ := newTestManager(t)
-	m.newStore = nil // clear the factory
-
-	ws := t.TempDir()
-	snap, err := m.Switch([]string{ws})
-	if err != nil {
-		t.Fatalf("Switch with nil newStore: %v", err)
-	}
-	if snap.Store == nil {
-		t.Fatal("expected store after Switch with nil newStore fallback")
-	}
-}
-
-// TestSwitch_LoadGroupsError verifies that Switch returns an error and leaves
-// the manager's generation unchanged when LoadGroups fails while resolving the
-// workspace for the requested paths.
-func TestSwitch_LoadGroupsError(t *testing.T) {
-	configDir := t.TempDir()
-	dataDir := t.TempDir()
-	envFile := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(envFile, nil, 0o600); err != nil {
-		t.Fatalf("write env file: %v", err)
-	}
-
-	m, err := NewManager(configDir, dataDir, envFile, nil)
-	if err != nil {
-		t.Fatalf("NewManager: %v", err)
-	}
-	origSnap := m.Snapshot()
-
-	// Block LoadGroups by making workspaces.json unreadable (a directory).
-	if err := os.MkdirAll(workspacesFilePath(configDir), 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-
-	ws := t.TempDir()
-	_, err = m.Switch([]string{ws})
-	if err == nil {
-		t.Fatal("expected Switch to fail when LoadGroups fails")
-	}
-
-	snap := m.Snapshot()
-	if snap.Generation != origSnap.Generation {
-		t.Errorf("generation changed after LoadGroups failure: before=%d after=%d",
-			origSnap.Generation, snap.Generation)
-	}
-}
-
-// TestSwitch_StoreCreationError verifies that Switch returns an error and
-// does not mutate the manager when the store factory fails.
-func TestSwitch_StoreCreationError(t *testing.T) {
-	m, _ := newTestManager(t)
-	origSnap := m.Snapshot()
-
-	m.newStore = func(_ string) (*store.Store, error) {
-		return nil, errors.New("synthetic store error")
-	}
-
-	ws := t.TempDir()
-	_, err := m.Switch([]string{ws})
-	if err == nil {
-		t.Fatal("expected error when store creation fails")
-	}
-
-	snap := m.Snapshot()
-	if snap.Generation != origSnap.Generation {
-		t.Errorf("generation changed after failed store creation: before=%d after=%d",
-			origSnap.Generation, snap.Generation)
-	}
-}
-
-// TestManager_ConcurrentSwitches_NoLostRecords stores each switch from a caller
-// of its own while workspaces are created, and expects every record and every
-// switch afterwards.
-func TestManager_ConcurrentSwitches_NoLostRecords(t *testing.T) {
-	m, _ := newTestManager(t)
-	open, err := m.Create("open", []string{t.TempDir()}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	snap, err := m.SwitchByID(open.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	on := true
-	each := []Switches{{Autoimplement: &on}, {Autotest: &on}, {Autosubmit: &on}, {Autosync: &on}, {Review: &on}}
-	var wg sync.WaitGroup
-	for _, s := range each {
 		dir := t.TempDir()
 		wg.Go(func() {
-			if err := m.SetSwitches(s); err != nil {
-				t.Errorf("SetSwitches: %v", err)
-			}
+			ws, err := m.Create(fmt.Sprintf("ws-%d", i), []string{dir}, nil)
+			errs[i] = errors.Join(err, m.NoteOpened(ws.ID))
 		})
+	}
+	wg.Wait()
+	if err := errors.Join(errs...); err != nil {
+		t.Fatal(err)
+	}
+	if got := listed(t, m); len(got) != n {
+		t.Fatalf("%d workspaces after %d were created at once", len(got), n)
+	}
+}
+
+// Several workspaces are open at once, and each has one store however many open
+// it. It closes when the last one lets go, and not before.
+func TestOpen_StaysOpenWhileHeld(t *testing.T) {
+	m, _, opens := newCountingManager(t)
+	a, b := create(t, m, "a", t.TempDir()), create(t, m, "b", t.TempDir())
+	if got := m.Opened(); len(got) != 0 {
+		t.Fatalf("open before anybody asked: %v", got)
+	}
+
+	first, releaseFirst := open(t, m, a.ID)
+	second, releaseSecond := open(t, m, a.ID)
+	other, releaseOther := open(t, m, b.ID)
+	if first.Store != second.Store || first.Store == other.Store {
+		t.Fatal("want one store for each workspace")
+	}
+	if got := opens.Load(); got != 2 {
+		t.Errorf("%d stores were opened for 2 workspaces", got)
+	}
+	if first.WorkspaceID != a.ID || first.Key != a.DataKey || !slices.Equal(first.Workspaces, a.Folders) ||
+		first.ScopedDataDir != filepath.Join(m.DataDir, a.DataKey) {
+		t.Errorf("open workspace = %+v, want that of %+v", first, a)
+	}
+
+	releaseFirst()
+	releaseFirst() // twice counts once
+	if first.Store.IsClosed() {
+		t.Fatal("closed while somebody still has it open")
+	}
+	kept := m.Hold(a.DataKey)
+	releaseSecond()
+	if first.Store.IsClosed() || !slices.Contains(openIDs(m), a.ID) {
+		t.Fatal("closed while it is held")
+	}
+	kept()
+	if !first.Store.IsClosed() || !slices.Equal(openIDs(m), []string{b.ID}) {
+		t.Fatalf("still open after the last one let go: %v", openIDs(m))
+	}
+	releaseOther()
+
+	again, release := open(t, m, a.ID)
+	defer release()
+	if again.Store == first.Store || again.Store.IsClosed() {
+		t.Error("a workspace that is opened again needs a new store")
+	}
+	m.Hold("unknown")() // does nothing
+}
+
+func TestOpen_AtTheSameTime(t *testing.T) {
+	m, _, opens := newCountingManager(t)
+	ws := create(t, m, "a", t.TempDir())
+	var ready atomic.Bool
+	m.OnStoreOpen(func(Snapshot) { ready.Store(true) })
+	var wg sync.WaitGroup
+	for range 20 {
 		wg.Go(func() {
-			if _, err := m.Create("", []string{dir}, nil); err != nil {
-				t.Errorf("Create: %v", err)
+			_, release, err := m.Open(ws.ID)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			defer release()
+			if !ready.Load() {
+				t.Error("the store was seen before the functions of OnStoreOpen ran")
 			}
 		})
 	}
 	wg.Wait()
-
-	if all, err := m.ListWorkspaces(nil); err != nil || len(all) != len(each)+1 {
-		t.Errorf("%d workspaces (%v), want %d", len(all), err, len(each)+1)
+	if got := openIDs(m); len(got) != 0 {
+		t.Errorf("open after everybody let go: %v", got)
 	}
-	got, err := m.SwitchesOf(snap)
-	if err != nil {
+	if opens.Load() == 0 {
+		t.Error("no store was opened")
+	}
+}
+
+func TestOpen_Refused(t *testing.T) {
+	m, configDir, _ := newCountingManager(t)
+	folder := filepath.Join(t.TempDir(), "gone")
+	if err := os.Mkdir(folder, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for name, s := range map[string]*bool{
-		"autoimplement": got.Autoimplement, "autotest": got.Autotest, "autosubmit": got.Autosubmit, "autosync": got.Autosync, "review": got.Review,
+	ws := create(t, m, "a", folder)
+
+	if _, _, err := m.Open("unknown"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("unknown workspace: %v, want ErrNotFound", err)
+	}
+	m.OpenStore = func(string) (*store.Store, error) { return nil, errors.New("disk is broken") }
+	if _, _, err := m.Open(ws.ID); err == nil {
+		t.Error("opened without its tasks")
+	}
+	if got := m.Opened(); len(got) != 0 {
+		t.Errorf("open after a failure: %v", got)
+	}
+	m.OpenStore = store.NewFileStore
+	_, release := open(t, m, ws.ID) // the failure is not kept
+	release()
+
+	if err := os.Remove(folder); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := m.Open(ws.ID); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("workspace whose folder is gone: %v, want fs.ErrNotExist", err)
+	}
+	if err := os.Remove(workspacesFilePath(configDir)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(workspacesFilePath(configDir), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := m.Open(ws.ID); err == nil || errors.Is(err, ErrNotFound) {
+		t.Errorf("list that cannot be read: %v, want its own error", err)
+	}
+}
+
+// What is left of a list that was lost has no folder, and its history can be
+// looked at all the same.
+func TestOpen_WithoutFolder(t *testing.T) {
+	m, configDir, _ := newCountingManager(t)
+	if err := SaveGroups(configDir, []Workspace{{ID: "found", DataKey: "0123456789abcdef", Dormant: true}}); err != nil {
+		t.Fatal(err)
+	}
+	snap, release := open(t, m, "found")
+	defer release()
+	if len(snap.Workspaces) != 0 || snap.Store == nil {
+		t.Errorf("open workspace = %+v, want its tasks and no folder", snap)
+	}
+}
+
+// A record of an early version has no DataKey: its data is under a key made from
+// its folders, which must not change with them.
+func TestOpen_RecordWithoutDataKey(t *testing.T) {
+	m, configDir, _ := newCountingManager(t)
+	if err := SaveGroups(configDir, []Workspace{{ID: "old", Folders: []string{t.TempDir()}}}); err != nil {
+		t.Fatal(err)
+	}
+	before, release := open(t, m, "old")
+	release()
+	if _, err := m.UpdateFolders("old", []string{t.TempDir()}); err != nil {
+		t.Fatal(err)
+	}
+	after, release := open(t, m, "old")
+	defer release()
+	if before.Key == "" || after.Key != before.Key {
+		t.Errorf("key %q became %q with other folders", before.Key, after.Key)
+	}
+}
+
+func TestSubscribe_ToldOfOpenCloseAndFolders(t *testing.T) {
+	m, _, _ := newCountingManager(t)
+	ws := create(t, m, "a", t.TempDir())
+	one, changes := m.Subscribe()
+	two, others := m.Subscribe()
+	told := func(what string) {
+		t.Helper()
+		for _, ch := range []<-chan struct{}{changes, others} {
+			select {
+			case <-ch:
+			default:
+				t.Errorf("not told of %s", what)
+			}
+		}
+	}
+	_, release := open(t, m, ws.ID)
+	told("the opening")
+	if _, err := m.UpdateFolders(ws.ID, []string{t.TempDir()}); err != nil {
+		t.Fatal(err)
+	}
+	told("the folders")
+	release()
+	told("the closing")
+
+	m.Unsubscribe(one)
+	m.Unsubscribe(one)
+	if _, open := <-changes; open {
+		t.Error("the channel is open after Unsubscribe")
+	}
+	m.Unsubscribe(two)
+}
+
+func TestFoldersForKey(t *testing.T) {
+	m, _, _ := newCountingManager(t)
+	ws := create(t, m, "a", t.TempDir())
+	if got := m.FoldersForKey(ws.DataKey); !slices.Equal(got, ws.Folders) {
+		t.Errorf("folders of a workspace that is not open = %v, want %v", got, ws.Folders)
+	}
+	_, release := open(t, m, ws.ID)
+	defer release()
+	m.FoldersForKey(ws.DataKey)[0] = "changed"
+	if got := m.FoldersForKey(ws.DataKey); !slices.Equal(got, ws.Folders) {
+		t.Errorf("folders of an open workspace = %v, want %v", got, ws.Folders)
+	}
+	if got := m.FoldersForKey("unknown"); got != nil {
+		t.Errorf("folders of an unknown workspace = %v", got)
+	}
+}
+
+// Folders are stored in their clean form, sorted and once each.
+func TestCreate_CleansFolders(t *testing.T) {
+	m, _, _ := newCountingManager(t)
+	a, b := t.TempDir(), t.TempDir()
+	want := []string{a, b}
+	slices.Sort(want)
+	ws := create(t, m, "", b, "  ", a+"/", a+"/.", b, "\t")
+	if !slices.Equal(ws.Folders, want) {
+		t.Errorf("folders = %v, want %v", ws.Folders, want)
+	}
+
+	file := filepath.Join(a, "file.txt")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]error{
+		file: ErrNotAFolder, "relative": ErrPathNotAbsolute, filepath.Join(a, "missing"): fs.ErrNotExist, " ": ErrNoFolder,
 	} {
-		if s == nil || !*s {
-			t.Errorf("%s was lost", name)
+		if _, err := m.Create("", []string{path}, nil); !errors.Is(err, want) {
+			t.Errorf("Create(%q) = %v, want %v", path, err, want)
+		}
+		if _, err := m.UpdateFolders(ws.ID, []string{path}); !errors.Is(err, want) {
+			t.Errorf("UpdateFolders(%q) = %v, want %v", path, err, want)
 		}
 	}
 }

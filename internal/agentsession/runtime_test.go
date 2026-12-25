@@ -13,19 +13,9 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 )
 
-func TestRuntimeNew(t *testing.T) {
-	cfg := Config{
-		Workspaces:  []string{"/home/user/repo"},
-		EnvFile:     "/home/user/.env",
-		Fingerprint: "abc123def456",
-	}
-	p := New(cfg)
-	if len(p.workspaces) != 1 || p.workspaces[0] != "/home/user/repo" {
-		t.Errorf("workspaces = %v, want [/home/user/repo]", p.workspaces)
-	}
-	if p.fingerprint != cfg.Fingerprint {
-		t.Errorf("fingerprint = %q, want %q", p.fingerprint, cfg.Fingerprint)
-	}
+// folders is a workspace that keeps these folders.
+func folders(list ...string) func() []string {
+	return func() []string { return list }
 }
 
 func TestRuntimeIsRunningWhenNotStarted(t *testing.T) {
@@ -46,26 +36,6 @@ func TestRuntimeStartStop(t *testing.T) {
 	p.Stop()
 	if p.IsRunning() {
 		t.Error("IsRunning() = true after Stop")
-	}
-}
-
-func TestRuntimeUpdateWorkspaces(t *testing.T) {
-	p := New(Config{
-		Workspaces:  []string{"/old/path"},
-		Fingerprint: "old",
-	})
-
-	p.Start()
-
-	p.UpdateWorkspaces([]string{"/new/path"}, "new")
-	if len(p.workspaces) != 1 || p.workspaces[0] != "/new/path" {
-		t.Errorf("workspaces after update = %v, want [/new/path]", p.workspaces)
-	}
-	if p.fingerprint != "new" {
-		t.Errorf("fingerprint after update = %q, want %q", p.fingerprint, "new")
-	}
-	if p.IsRunning() {
-		t.Error("IsRunning() should be false after UpdateWorkspaces (calls Stop)")
 	}
 }
 
@@ -91,8 +61,8 @@ func TestBuildSpec_HostBackend(t *testing.T) {
 	}
 
 	p := New(Config{
-		Backend:    hb,
-		Workspaces: []string{tmpDir},
+		Backend: hb,
+		Folders: folders(tmpDir),
 	})
 	spec := p.buildSpec("wallfacer-agent-test", harness.Claude)
 
@@ -113,7 +83,7 @@ func TestBuildSpec(t *testing.T) {
 	}
 
 	p := New(Config{
-		Workspaces:  []string{tmpDir},
+		Folders:     folders(tmpDir),
 		EnvFile:     "/tmp/test.env",
 		Fingerprint: "abc123",
 	})
@@ -167,7 +137,7 @@ func TestBuildSpec_MultiWorkspaceUsesFirst(t *testing.T) {
 	first := t.TempDir()
 	second := t.TempDir()
 	p := New(Config{
-		Workspaces:  []string{first, second},
+		Folders:     folders(first, second),
 		Fingerprint: "multi",
 	})
 
@@ -177,9 +147,20 @@ func TestBuildSpec_MultiWorkspaceUsesFirst(t *testing.T) {
 	}
 }
 
+// An agent that is started after the folders of the workspace have changed runs in
+// the first of the new ones.
+func TestBuildSpec_FollowsTheFoldersOfTheWorkspace(t *testing.T) {
+	now := []string{"/before"}
+	p := New(Config{Folders: func() []string { return now }, Fingerprint: "fp"})
+	now = []string{"/after", "/before"}
+	if got := p.buildSpec("test", harness.Claude).WorkDir; got != "/after" {
+		t.Errorf("WorkDir = %q, want /after", got)
+	}
+}
+
 func TestBuildSpec_EmptyWorkspace(t *testing.T) {
 	p := New(Config{
-		Workspaces:  []string{"", "  "},
+		Folders:     folders("", "  "),
 		Fingerprint: "fp",
 	})
 
@@ -192,7 +173,7 @@ func TestBuildSpec_EmptyWorkspace(t *testing.T) {
 
 func TestBuildSpec_NoEnvFile(t *testing.T) {
 	p := New(Config{
-		Workspaces:  []string{t.TempDir()},
+		Folders:     folders(t.TempDir()),
 		Fingerprint: "fp",
 	})
 
@@ -202,35 +183,10 @@ func TestBuildSpec_NoEnvFile(t *testing.T) {
 	}
 }
 
-// TestRuntimeUpdateWorkspaces_NeverKeepsTheChatsBefore moves on to a workspace
-// whose chats cannot be opened, to none, and to one that has them.
-func TestRuntimeUpdateWorkspaces_NeverKeepsTheChatsBefore(t *testing.T) {
-	configDir := t.TempDir()
-	p := New(Config{ConfigDir: configDir, Fingerprint: "first"})
-	first := p.Sessions()
-	if first == nil || p.SessionsError() != nil {
-		t.Fatalf("the first workspace has chats %v and error %v", first, p.SessionsError())
-	}
-	if err := os.WriteFile(filepath.Join(configDir, sessionsDirName, "damaged"), nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	p.UpdateWorkspaces(nil, "damaged")
-	if got := p.Sessions(); got != nil {
-		t.Errorf("a workspace whose chats cannot be opened has chats, those of the first: %v", got == first)
-	}
-	if p.SessionsError() == nil {
-		t.Error("SessionsError() = nil, want why the chats cannot be opened")
-	}
-
-	p.UpdateWorkspaces(nil, "first")
-	if p.Sessions() == nil || p.SessionsError() != nil {
-		t.Errorf("back in the first workspace: chats %v, error %v", p.Sessions(), p.SessionsError())
-	}
-
-	p.UpdateWorkspaces(nil, "")
+func TestNew_WithoutAWorkspace(t *testing.T) {
+	p := New(Config{ConfigDir: t.TempDir()})
 	if p.Sessions() != nil || p.SessionsError() != nil {
-		t.Errorf("without a workspace: chats %v, error %v, want neither", p.Sessions(), p.SessionsError())
+		t.Errorf("chats %v, error %v, want neither", p.Sessions(), p.SessionsError())
 	}
 }
 

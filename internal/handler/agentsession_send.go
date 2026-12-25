@@ -103,7 +103,7 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, id s
 			turn.End()
 		}
 	}()
-	tasks := b.currentStore()
+	tasks := b.store
 	t := agentTurn{
 		Turn:         turn,
 		conversation: conversation,
@@ -114,8 +114,8 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, id s
 		focusedTask:  task,
 		store:        tasks,
 		threads:      chats,
-		workspaces:   b.currentWorkspaces(),
-		usageKey:     b.activeDataKey(),
+		workspaces:   b.folders(),
+		usageKey:     b.key,
 	}
 	if refused := b.prepareTurn(ctx, &t); refused != nil {
 		return refused
@@ -139,7 +139,7 @@ func (b *Board) findChatTask(ctx context.Context, named string) (string, *refusa
 	if err != nil {
 		return "", &refusal{failure: failInvalidID, cause: err}
 	}
-	tasks := b.currentStore()
+	tasks := b.store
 	if _, ok := tasks.FindTask(ctx, principalFrom(ctx), id); !ok {
 		return "", &refusal{failure: failTaskNotFound}
 	}

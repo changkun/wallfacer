@@ -7,25 +7,24 @@
 #   b,c,d,e,f,g: update test.md to '0','1','2','3','4','5' (all depend on a)
 #   h: delete test.md (depends on b,c,d,e,f,g)
 #
-# Enables autoimplement, autotest, autosubmit (not ideation or push).
+# Enables autoimplement, autotest, autosubmit (not push).
 # Verifies each task produces one commit and test.md is deleted at the end.
 # Reports the commit order at the end.
 #
 # Requires:
 #   - A running wallfacer server (default: http://localhost:8080)
-#   - The server's workspace pointed at a fresh git repo or empty directory
 #   - Valid credentials configured in the server (.env)
 #
 # Usage:
 #   # Scenario 1: fresh git repo
 #   WORKSPACE=$(mktemp -d) && git -C "$WORKSPACE" init -b main && git -C "$WORKSPACE" commit --allow-empty -m "init"
-#   # Start wallfacer with: WALLFACER_WORKSPACES=$WORKSPACE wallfacer run
-#   sh scripts/integration-test-deps.sh "$WORKSPACE"
+#   # Start wallfacer with: wallfacer run
+#   bash scripts/e2e-dependency-dag.sh "$WORKSPACE"
 #
 #   # Scenario 2: empty directory (no git)
 #   WORKSPACE=$(mktemp -d)
-#   # Start wallfacer with: WALLFACER_WORKSPACES=$WORKSPACE wallfacer run
-#   sh scripts/integration-test-deps.sh "$WORKSPACE"
+#   # Start wallfacer with: wallfacer run
+#   bash scripts/e2e-dependency-dag.sh "$WORKSPACE"
 #
 set -euo pipefail
 
@@ -64,7 +63,7 @@ wait_all_done() {
     local elapsed=0
     while [ "$elapsed" -lt "$TIMEOUT" ]; do
         local pending
-        pending=$(api GET "/api/tasks" | jq '[.[] | select(.status != "done" and .status != "failed" and .status != "cancelled")] | length')
+        pending=$(api GET "$WS/tasks" | jq '[.[] | select(.status != "done" and .status != "failed" and .status != "cancelled")] | length')
         if [ "$pending" = "0" ]; then
             return 0
         fi
@@ -79,7 +78,7 @@ section "preflight"
 
 if ! api GET "/api/debug/health" >/dev/null 2>&1; then
     echo "ERROR: cannot reach wallfacer at $BASE_URL"
-    echo "Start the server first: WALLFACER_WORKSPACES=$WORKSPACE wallfacer run"
+    echo "Start the server first: wallfacer run"
     exit 1
 fi
 pass "server reachable at $BASE_URL"
@@ -92,25 +91,24 @@ fi
 
 # --- Configure workspace ---
 section "setup"
-step "creating + activating workspace $WORKSPACE"
+step "creating a workspace for $WORKSPACE"
 WS_ID=$(api POST "/api/workspaces" -d "{\"name\":\"e2e\",\"folders\":[\"$WORKSPACE\"]}" | jq -r '.id')
-api POST "/api/workspaces/${WS_ID}/activate" >/dev/null
-sleep 2
-pass "workspace set (id ${WS_ID})"
+WS="/api/o/local/w/$WS_ID" # the address of everything about the workspace
+pass "workspace created (id ${WS_ID})"
 
 # Set max parallel tasks to 3.
 step "setting max parallel tasks to 3"
 api PUT "/api/env" -d '{"max_parallel_tasks": 3}' >/dev/null
 pass "max parallel tasks: 3"
 
-# Enable automation (autoimplement, autotest, autosubmit) but not ideation/push.
+# Enable automation (autoimplement, autotest, autosubmit) but not push.
 step "enabling automation"
-api PUT "/api/config" -d '{
+api PUT "/api/config" -d '{"autopush": false}' >/dev/null
+api PUT "$WS/automation" -d '{
     "autoimplement": true,
     "autotest": true,
     "autosubmit": true,
-    "autosync": true,
-    "autopush": false
+    "autosync": true
 }' >/dev/null
 pass "autoimplement, autotest, autosubmit, autosync enabled"
 
@@ -118,7 +116,7 @@ pass "autoimplement, autotest, autosubmit, autosync enabled"
 section "create tasks"
 step "creating 8 tasks with dependency DAG"
 
-batch_resp=$(api POST "/api/tasks/batch" -d '{
+batch_resp=$(api POST "$WS/tasks/batch" -d '{
     "tasks": [
         {"ref": "a", "prompt": "Create a file called test.md with the content: hello"},
         {"ref": "b", "prompt": "Update test.md: replace its entire content with exactly the single character: 0", "depends_on_refs": ["a"]},
@@ -156,7 +154,7 @@ section "execute"
 step "waiting for autoimplement to pick up task a (promote interval: 60s)"
 ap_elapsed=0
 while [ "$ap_elapsed" -lt 90 ]; do
-    task_a_status=$(api GET "/api/tasks" | jq -r --arg id "$task_a_id" '.[] | select(.id == $id) | .status')
+    task_a_status=$(api GET "$WS/tasks" | jq -r --arg id "$task_a_id" '.[] | select(.id == $id) | .status')
     if [ "$task_a_status" != "backlog" ]; then
         break
     fi
@@ -174,14 +172,14 @@ if wait_all_done; then
     pass "all tasks reached terminal state"
 else
     fail "timeout: some tasks still pending"
-    api GET "/api/tasks" | jq -r '.[] | "      \(.id[:8]) status=\(.status) \(.title // .prompt[:50])"'
+    api GET "$WS/tasks" | jq -r '.[] | "      \(.id[:8]) status=\(.status) \(.title // .prompt[:50])"'
 fi
 
 # --- Verify ---
 section "verify"
 
 # Check no tasks failed.
-failed_tasks=$(api GET "/api/tasks" | jq -r '.[] | select(.status == "failed") | .id[:8] + " " + (.prompt[:60])')
+failed_tasks=$(api GET "$WS/tasks" | jq -r '.[] | select(.status == "failed") | .id[:8] + " " + (.prompt[:60])')
 if [ -z "$failed_tasks" ]; then
     pass "no failed tasks"
 else
@@ -190,12 +188,12 @@ else
 fi
 
 # Check each task finished as done.
-done_count=$(api GET "/api/tasks" | jq '[.[] | select(.status == "done")] | length')
+done_count=$(api GET "$WS/tasks" | jq '[.[] | select(.status == "done")] | length')
 if [ "$done_count" = "8" ]; then
     pass "all 8 tasks are done"
 else
     fail "$done_count/8 tasks are done"
-    api GET "/api/tasks" | jq -r '.[] | "      \(.id[:8]) \(.status)"'
+    api GET "$WS/tasks" | jq -r '.[] | "      \(.id[:8]) \(.status)"'
 fi
 
 # Check test.md is deleted.
@@ -229,10 +227,10 @@ fi
 # --- Archive all done tasks ---
 section "cleanup"
 step "archiving all done tasks"
-api POST "/api/tasks/archive-done" -d '{}' >/dev/null
+api POST "$WS/tasks/archive-done" -d '{}' >/dev/null
 sleep 2
 
-archived_count=$(api GET "/api/tasks?include_archived=true" | jq '[.[] | select(.archived == true)] | length')
+archived_count=$(api GET "$WS/tasks?include_archived=true" | jq '[.[] | select(.archived == true)] | length')
 if [ "$archived_count" = "8" ]; then
     pass "all 8 tasks archived"
 else

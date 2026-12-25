@@ -26,12 +26,12 @@ func TestScheduledTaskPromotedOnTime(t *testing.T) {
 	ctx := t.Context()
 
 	// Create a backlog task scheduled 200ms from now.
-	task, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "scheduled soon", Timeout: 15})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "scheduled soon", Timeout: 15})
 	if err != nil {
 		t.Fatal(err)
 	}
 	due := time.Now().Add(200 * time.Millisecond)
-	if err := h.currentStore().EditTask(ctx, task.ID, store.TaskEdit{Schedule: &store.Schedule{At: &due}}); err != nil {
+	if err := h.store.EditTask(ctx, task.ID, store.TaskEdit{Schedule: &store.Schedule{At: &due}}); err != nil {
 		t.Fatalf("EditTask: %v", err)
 	}
 
@@ -39,7 +39,7 @@ func TestScheduledTaskPromotedOnTime(t *testing.T) {
 	// This also arms the precise timer.
 	h.tryAutoPromote(ctx)
 
-	got, err := h.currentStore().GetTask(ctx, task.ID)
+	got, err := h.store.GetTask(ctx, task.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func TestScheduledTaskPromotedOnTime(t *testing.T) {
 
 	// Poll until the timer fires and promotes the task out of backlog.
 	waittest.For(t, testwait.Limit, func() bool {
-		got, err := h.currentStore().GetTask(ctx, task.ID)
+		got, err := h.store.GetTask(ctx, task.ID)
 		return err == nil && got.Status != store.TaskStatusBacklog
 	})
 }
@@ -64,12 +64,12 @@ func TestScheduledTaskTimerCancelsOnContextDone(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 
 	// Create a backlog task scheduled 200ms from now.
-	task, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "cancel test", Timeout: 15})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "cancel test", Timeout: 15})
 	if err != nil {
 		t.Fatal(err)
 	}
 	due := time.Now().Add(200 * time.Millisecond)
-	if err := h.currentStore().EditTask(ctx, task.ID, store.TaskEdit{Schedule: &store.Schedule{At: &due}}); err != nil {
+	if err := h.store.EditTask(ctx, task.ID, store.TaskEdit{Schedule: &store.Schedule{At: &due}}); err != nil {
 		t.Fatalf("EditTask: %v", err)
 	}
 
@@ -84,7 +84,7 @@ func TestScheduledTaskTimerCancelsOnContextDone(t *testing.T) {
 	time.Sleep(350 * time.Millisecond)
 
 	// Task must still be in backlog because the timer was stopped.
-	got, err := h.currentStore().GetTask(context.Background(), task.ID)
+	got, err := h.store.GetTask(context.Background(), task.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestScheduledTaskTimerCancelsOnContextDone(t *testing.T) {
 func TestScheduledTask_SoonerOneReplacesTheTimer(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	s := h.currentStore()
+	s := h.store
 	h.SetAutoimplement(true)
 	t.Cleanup(h.stopScheduledPromote)
 	schedule := func(in time.Duration) uuid.UUID {

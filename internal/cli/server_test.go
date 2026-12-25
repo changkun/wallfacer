@@ -22,10 +22,11 @@ import (
 
 	"latere.ai/x/pkg/metrics"
 
-	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/apicontract"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
 // TestInitServer verifies that initServer returns valid components with a
@@ -158,7 +159,7 @@ func TestBuildMux_RoutesServeKnownPaths(t *testing.T) {
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},
 	})
-	h := handler.NewHandler(s, r, workdir, []string{workdir}, nil)
+	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
 	mux := BuildMux(h, reg, IndexViewData{}, testFS(t), stubVueFS(t), false)
 
@@ -170,13 +171,13 @@ func TestBuildMux_RoutesServeKnownPaths(t *testing.T) {
 		{http.MethodGet, "/", http.StatusOK},
 		{http.MethodGet, "/api/config", http.StatusOK},
 		{http.MethodGet, "/api/debug/health", http.StatusOK},
-		{http.MethodGet, "/api/debug/spans", http.StatusOK},
+		{http.MethodGet, inWorkspace + "/debug/spans", http.StatusOK},
 		{http.MethodGet, "/api/debug/runtime", http.StatusOK},
-		{http.MethodGet, "/api/files", http.StatusOK},
-		{http.MethodGet, "/api/tasks", http.StatusOK},
-		{http.MethodGet, "/api/tasks/stream", http.StatusOK},
-		{http.MethodGet, fmt.Sprintf("/api/tasks/%s/events", task.ID), http.StatusOK},
-		{http.MethodGet, fmt.Sprintf("/api/tasks/%s/outputs/missing.txt", task.ID), http.StatusNotFound},
+		{http.MethodGet, inWorkspace + "/files", http.StatusOK},
+		{http.MethodGet, inWorkspace + "/tasks", http.StatusOK},
+		{http.MethodGet, inWorkspace + "/tasks/stream", http.StatusOK},
+		{http.MethodGet, inWorkspace + "/tasks/" + task.ID.String() + "/events", http.StatusOK},
+		{http.MethodGet, inWorkspace + "/tasks/" + task.ID.String() + "/outputs/missing.txt", http.StatusNotFound},
 	}
 
 	for _, tc := range paths {
@@ -186,10 +187,10 @@ func TestBuildMux_RoutesServeKnownPaths(t *testing.T) {
 
 			// The SSE stream route never terminates on its own, so skip execution and
 			// only verify that it is registered in the mux.
-			if tc.path == "/api/tasks/stream" {
+			if tc.path == inWorkspace+"/tasks/stream" {
 				_, pattern := mux.Handler(req)
-				if pattern != "GET /api/tasks/stream" {
-					t.Fatalf("expected route %s to be registered, got %q", "GET /api/tasks/stream", pattern)
+				if pattern != "GET "+apicontract.InWorkspace+"/tasks/stream" {
+					t.Fatalf("expected route %s to be registered, got %q", tc.path, pattern)
 				}
 				return
 			}
@@ -219,7 +220,7 @@ func TestBuildMux_DocsEndpoints(t *testing.T) {
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},
 	})
-	h := handler.NewHandler(s, r, workdir, []string{workdir}, nil)
+	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
 	mux := BuildMux(h, reg, IndexViewData{}, testFS(t), nil, false)
 
@@ -278,7 +279,7 @@ func TestBuildMux_DocsAsset(t *testing.T) {
 		EnvFile:      filepath.Join(workdir, ".env"),
 		WorktreesDir: filepath.Join(workdir, "worktrees"), Workspaces: []string{workdir},
 	})
-	h := handler.NewHandler(s, r, workdir, []string{workdir}, nil)
+	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
 
 	pngBytes := []byte("\x89PNG\r\n\x1a\nfake-png-bytes")
@@ -352,7 +353,7 @@ func TestBuildMux_ArtifactRoute(t *testing.T) {
 		EnvFile:      filepath.Join(workdir, ".env"),
 		WorktreesDir: filepath.Join(workdir, "worktrees"), Workspaces: []string{workdir},
 	})
-	h := handler.NewHandler(s, r, workdir, []string{workdir}, nil)
+	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	mux := BuildMux(h, metrics.NewRegistry(), IndexViewData{}, testFS(t), nil, false)
 
 	get := func(p string) *httptest.ResponseRecorder {
@@ -361,7 +362,7 @@ func TestBuildMux_ArtifactRoute(t *testing.T) {
 		return rr
 	}
 
-	list := get("/api/artifacts")
+	list := get(inWorkspace + "/artifacts")
 	ticket := regexp.MustCompile(`"/artifact/[A-Z0-9]+/deck.html"`).FindString(list.Body.String())
 	if list.Code != http.StatusOK || ticket == "" {
 		t.Fatalf("list artifacts: status %d body %q", list.Code, list.Body.String())
@@ -404,12 +405,12 @@ func TestBuildMux_WithIDInvalidUUID(t *testing.T) {
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},
 	})
-	h := handler.NewHandler(s, r, workdir, []string{workdir}, nil)
+	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
 	mux := BuildMux(h, reg, IndexViewData{}, testFS(t), nil, false)
 
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/tasks/not-a-uuid/events", nil)
+	req := httptest.NewRequest(http.MethodGet, inWorkspace+"/tasks/not-a-uuid/events", nil)
 	mux.ServeHTTP(rr, req)
 	if rr.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for invalid UUID, got %d", rr.Code)
@@ -433,12 +434,12 @@ func TestBuildMux_ServeOutputInvalidUUID(t *testing.T) {
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},
 	})
-	h := handler.NewHandler(s, r, workdir, []string{workdir}, nil)
+	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
 	mux := BuildMux(h, reg, IndexViewData{}, testFS(t), nil, false)
 
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/tasks/bad-uuid/outputs/file.txt", nil)
+	req := httptest.NewRequest(http.MethodGet, inWorkspace+"/tasks/bad-uuid/outputs/file.txt", nil)
 	mux.ServeHTTP(rr, req)
 	if rr.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for invalid UUID in output, got %d", rr.Code)
@@ -462,7 +463,7 @@ func TestBuildMux_MetricsEndpoint(t *testing.T) {
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},
 	})
-	h := handler.NewHandler(s, r, workdir, []string{workdir}, nil)
+	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
 	mux := BuildMux(h, reg, IndexViewData{}, testFS(t), nil, false)
 
@@ -494,7 +495,7 @@ func TestBuildMux_DocsInternals(t *testing.T) {
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},
 	})
-	h := handler.NewHandler(s, r, workdir, []string{workdir}, nil)
+	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
 	mux := BuildMux(h, reg, IndexViewData{}, testFS(t), nil, false)
 
@@ -525,7 +526,7 @@ func TestBuildMux_ServesVueSPA(t *testing.T) {
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},
 	})
-	h := handler.NewHandler(s, r, workdir, []string{workdir}, nil)
+	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
 	mux := BuildMux(h, reg, IndexViewData{ServerAPIKey: "test-key"}, testFS(t), stubVueFS(t), false)
 

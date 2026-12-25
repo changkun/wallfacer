@@ -64,7 +64,7 @@ func TestForFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.SwitchByID(first.ID); err != nil {
+	if err := m.NoteOpened(first.ID); err != nil {
 		t.Fatal(err)
 	}
 	if got := find(app, nil); got.ID != first.ID {

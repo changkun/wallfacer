@@ -170,6 +170,13 @@ func cloneTask(t *Task) Task {
 	return deepCloneTask(t)
 }
 
+// Knows reports whether the store holds this task, deleted ones included.
+func (s *Store) Knows(id uuid.UUID) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.tasks[id] != nil || s.deleted[id] != nil
+}
+
 // GetTask returns a deep copy of the task with the given ID.  Every
 // mutable field (slices, maps, pointer-backed structs, and pointer-to-string
 // fields) is duplicated so that callers cannot mutate store-owned state

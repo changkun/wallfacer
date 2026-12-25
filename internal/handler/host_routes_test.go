@@ -110,7 +110,7 @@ func TestHostRoute_SwitchOrgFailures(t *testing.T) {
 // saved and a request body that cannot be read.
 func TestHostRoute_WhiteboardFailures(t *testing.T) {
 	t.Parallel()
-	h, dir := newWhiteboardHandler(t)
+	h := newTestHandler(t)
 	put := func(body string) *httptest.ResponseRecorder {
 		return callRoute(t, h.PutWhiteboard, http.MethodPut, "/api/whiteboard", body)
 	}
@@ -120,14 +120,14 @@ func TestHostRoute_WhiteboardFailures(t *testing.T) {
 	get := callRoute(t, h.GetWhiteboard, http.MethodGet, "/api/whiteboard", "")
 	wantResponse(t, get, http.StatusOK, `{"elements":[]}`)
 
-	replaceWithDir(t, filepath.Join(dir, "whiteboard.json"))
+	replaceWithDir(t, h.whiteboardFile())
 	if rec := callRoute(t, h.GetWhiteboard, http.MethodGet, "/api/whiteboard", ""); rec.Code != http.StatusInternalServerError {
 		t.Errorf("read status = %d, want 500", rec.Code)
 	}
 	if rec := put(`{}`); rec.Code != http.StatusInternalServerError {
 		t.Errorf("save status = %d, want 500", rec.Code)
 	}
-	replaceWithFile(t, dir)
+	replaceWithFile(t, filepath.Dir(h.whiteboardFile()))
 	if rec := put(`{}`); rec.Code != http.StatusInternalServerError {
 		t.Errorf("save status without a folder = %d, want 500", rec.Code)
 	}

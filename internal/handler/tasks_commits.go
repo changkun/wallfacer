@@ -18,7 +18,7 @@ var failTaskCommits = newFailure(http.StatusInternalServerError, "task_commits_u
 // TaskCommits serves the selected workspace's task history, including live
 // commits that have not reached an execution checkpoint yet.
 func (b *Board) TaskCommits(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s := b.currentStore()
+	s := b.store
 	if _, err := s.GetTask(r.Context(), id); err != nil {
 		fail(w, r, failTaskNotFound, nil)
 		return

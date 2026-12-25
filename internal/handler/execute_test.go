@@ -23,11 +23,11 @@ import (
 // createWaitingTask creates a task in the store and moves it to waiting status.
 func createWaitingTask(t *testing.T, h *Board, prompt string) uuid.UUID {
 	t.Helper()
-	task, err := h.currentStore().CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: prompt, Timeout: 15})
+	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: prompt, Timeout: 15})
 	if err != nil {
 		t.Fatalf("create task: %v", err)
 	}
-	if err := h.currentStore().ForceUpdateTaskStatus(context.Background(), task.ID, store.TaskStatusWaiting); err != nil {
+	if err := h.store.ForceUpdateTaskStatus(context.Background(), task.ID, store.TaskStatusWaiting); err != nil {
 		t.Fatalf("set waiting: %v", err)
 	}
 	return task.ID
@@ -41,7 +41,7 @@ func TestTestTask_StartsTestRunOnSameTask(t *testing.T) {
 	parentID := createWaitingTask(t, h, parentPrompt)
 
 	// Count tasks before — should be exactly 1.
-	tasksBefore := h.currentStore().ListTasks(context.Background(), false)
+	tasksBefore := h.store.ListTasks(context.Background(), false)
 	if len(tasksBefore) != 1 {
 		t.Fatalf("expected 1 task before test, got %d", len(tasksBefore))
 	}
@@ -65,13 +65,13 @@ func TestTestTask_StartsTestRunOnSameTask(t *testing.T) {
 	}
 
 	// No new task should have been created.
-	tasksAfter := h.currentStore().ListTasks(context.Background(), false)
+	tasksAfter := h.store.ListTasks(context.Background(), false)
 	if len(tasksAfter) != 1 {
 		t.Errorf("expected still 1 task after test start, got %d", len(tasksAfter))
 	}
 
 	// A state_change event (waiting → in_progress) and system event should exist on the same task.
-	events, err := h.currentStore().GetEvents(context.Background(), parentID)
+	events, err := h.store.GetEvents(context.Background(), parentID)
 	if err != nil {
 		t.Fatalf("get events: %v", err)
 	}
@@ -108,7 +108,7 @@ func TestSubmitFeedback_ClearsPreviousTestVerdict(t *testing.T) {
 	ctx := context.Background()
 	taskID := createWaitingTask(t, h, "resume after feedback")
 
-	if err := h.currentStore().UpdateTaskTestRun(ctx, taskID, false, "pass"); err != nil {
+	if err := h.store.UpdateTaskTestRun(ctx, taskID, false, "pass"); err != nil {
 		t.Fatalf("set previous test verdict: %v", err)
 	}
 
@@ -123,7 +123,7 @@ func TestSubmitFeedback_ClearsPreviousTestVerdict(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 
-	task, err := h.currentStore().GetTask(ctx, taskID)
+	task, err := h.store.GetTask(ctx, taskID)
 	if err != nil {
 		t.Fatalf("get task: %v", err)
 	}
@@ -154,7 +154,7 @@ func TestTestTask_IncludesCriteriaInTestPrompt(t *testing.T) {
 	}
 
 	// The test prompt (including criteria) should be recorded in a system event.
-	events, err := h.currentStore().GetEvents(context.Background(), parentID)
+	events, err := h.store.GetEvents(context.Background(), parentID)
 	if err != nil {
 		t.Fatalf("get events: %v", err)
 	}
@@ -180,7 +180,7 @@ func TestTestTask_LeavesOutBlankSections(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	id := createWaitingTask(t, h, "build a widget")
-	if err := h.currentStore().UpdateTaskResult(t.Context(), id, "  \n ", "sess-1", "end_turn", 1); err != nil {
+	if err := h.store.UpdateTaskResult(t.Context(), id, "  \n ", "sess-1", "end_turn", 1); err != nil {
 		t.Fatal(err)
 	}
 	w := httptest.NewRecorder()
@@ -188,7 +188,7 @@ func TestTestTask_LeavesOutBlankSections(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", w.Code, w.Body)
 	}
-	events, err := h.currentStore().GetEvents(t.Context(), id)
+	events, err := h.store.GetEvents(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +217,7 @@ func TestReviewTask_RejectsNonWaiting(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 
-	task, err := h.currentStore().CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "task", Timeout: 15})
+	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "task", Timeout: 15})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +239,7 @@ func TestReviewTask_Accepts202ForWaitingTaskWithSession(t *testing.T) {
 
 	id := createWaitingTask(t, h, "verify-me")
 	// Set a session ID on the task.
-	if err := h.currentStore().UpdateTaskResult(context.Background(), id, "done", "session-abc", "end_turn", 1); err != nil {
+	if err := h.store.UpdateTaskResult(context.Background(), id, "done", "session-abc", "end_turn", 1); err != nil {
 		t.Fatalf("UpdateTaskResult: %v", err)
 	}
 

@@ -6,7 +6,6 @@ package handler
 import (
 	"context"
 	"encoding/json/v2"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -21,24 +20,20 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// seedPlanningCommit stages all changes under specs/ and creates a
-// scope-prefixed planning commit carrying the Plan-Round trailer. Used by the
-// undo tests to hand-craft a history that matches what CommitRound
-// produces without going through the whole planning pipeline.
-func seedPlanningCommit(t *testing.T, ws string, n int, summary string) {
+// seedPlanningCommit stages all changes under specs/ and commits them with the
+// trailers of a round of the active chat, as CommitRound does.
+func seedPlanningCommit(t *testing.T, h *Board, ws string, n int, summary string) {
 	t.Helper()
-	runGit(t, ws, "add", "specs/")
-	msg := fmt.Sprintf("specs(plan): %s\n\nseeded by test\n\nPlan-Round: %d", summary, n)
-	runGit(t, ws, "commit", "-m", msg)
+	seedPlanningCommitWithThread(t, ws, n, summary, h.agentSession.Sessions().ActiveID())
 }
 
 func TestUndoPlanningRound_Success(t *testing.T) {
 	t.Parallel()
 	ws := initGitTestRepo(t)
-	writeSpec(t, ws, "foo.md", "# foo\n")
-	seedPlanningCommit(t, ws, 1, "drafted foo")
-
 	h := newStaticWorkspaceHandler(t, []string{ws})
+	writeSpec(t, ws, "foo.md", "# foo\n")
+	seedPlanningCommit(t, h, ws, 1, "drafted foo")
+
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/api/agent/undo", nil)
 	h.UndoPlanningRound(rec, req)
@@ -97,12 +92,12 @@ func TestUndoPlanningRound_Success(t *testing.T) {
 func TestUndoPlanningRound_RepeatedUndo(t *testing.T) {
 	t.Parallel()
 	ws := initGitTestRepo(t)
-	writeSpec(t, ws, "foo.md", "# foo\n")
-	seedPlanningCommit(t, ws, 1, "drafted foo")
-	writeSpec(t, ws, "bar.md", "# bar\n")
-	seedPlanningCommit(t, ws, 2, "drafted bar")
-
 	h := newStaticWorkspaceHandler(t, []string{ws})
+	writeSpec(t, ws, "foo.md", "# foo\n")
+	seedPlanningCommit(t, h, ws, 1, "drafted foo")
+	writeSpec(t, ws, "bar.md", "# bar\n")
+	seedPlanningCommit(t, h, ws, 2, "drafted bar")
+
 	undo := func() *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodPost, "/api/agent/undo", nil)
@@ -173,13 +168,13 @@ func TestUndoPlanningRound_NoPlanningCommits(t *testing.T) {
 func TestUndoPlanningRound_WithDirtyWorkingTree(t *testing.T) {
 	t.Parallel()
 	ws := initGitTestRepo(t)
+	h := newStaticWorkspaceHandler(t, []string{ws})
 	writeSpec(t, ws, "foo.md", "# foo initial\n")
-	seedPlanningCommit(t, ws, 1, "drafted foo")
+	seedPlanningCommit(t, h, ws, 1, "drafted foo")
 
 	// User hand-edits a different spec after the planning commit — NOT committed.
 	writeSpec(t, ws, "bar.md", "# bar user edit\n")
 
-	h := newStaticWorkspaceHandler(t, []string{ws})
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/api/agent/undo", nil)
 	h.UndoPlanningRound(rec, req)
@@ -213,7 +208,7 @@ func TestUndoPlanningRound_DispatchCancelledDespiteStashConflict(t *testing.T) {
 	ws := initGitTestRepo(t)
 	h := newStaticWorkspaceHandler(t, []string{ws})
 
-	task, err := h.currentStore().CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
+	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
 		Prompt:  "dispatched-by-planning",
 		Timeout: 60,
 	})
@@ -228,7 +223,7 @@ func TestUndoPlanningRound_DispatchCancelledDespiteStashConflict(t *testing.T) {
 
 	// Planning round adds the dispatched_task_id line.
 	writeSpec(t, ws, "foo.md", "---\ntitle: foo\ndispatched_task_id: "+task.ID.String()+"\n---\n")
-	seedPlanningCommit(t, ws, 1, "dispatch foo")
+	seedPlanningCommit(t, h, ws, 1, "dispatch foo")
 
 	// Uncommitted dirty edit that MODIFIES the dispatched_task_id line. The
 	// revert deletes that line, so the stash pop is a modify/delete conflict.
@@ -242,7 +237,7 @@ func TestUndoPlanningRound_DispatchCancelledDespiteStashConflict(t *testing.T) {
 		t.Fatalf("status = %d, want 409 (stash pop conflict)\nbody: %s", rec.Code, rec.Body.String())
 	}
 
-	got, err := h.currentStore().GetTask(context.Background(), task.ID)
+	got, err := h.store.GetTask(context.Background(), task.ID)
 	if err != nil {
 		t.Fatalf("GetTask after undo: %v", err)
 	}
@@ -258,7 +253,7 @@ func TestUndoPlanningRound_DispatchAware(t *testing.T) {
 	h := newStaticWorkspaceHandler(t, []string{ws})
 
 	// Seed a task in the store that will be "dispatched" by the planning commit.
-	task, err := h.currentStore().CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
+	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
 		Prompt:  "dispatched-by-planning",
 		Timeout: 60,
 	})
@@ -274,7 +269,7 @@ func TestUndoPlanningRound_DispatchAware(t *testing.T) {
 	// Planning round adds dispatched_task_id — this is the line the undo
 	// must detect and act on.
 	writeSpec(t, ws, "foo.md", "---\ntitle: foo\ndispatched_task_id: "+task.ID.String()+"\n---\n")
-	seedPlanningCommit(t, ws, 1, "dispatch foo")
+	seedPlanningCommit(t, h, ws, 1, "dispatch foo")
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/api/agent/undo", nil)
@@ -285,7 +280,7 @@ func TestUndoPlanningRound_DispatchAware(t *testing.T) {
 	}
 
 	// The task should now be cancelled.
-	got, err := h.currentStore().GetTask(context.Background(), task.ID)
+	got, err := h.store.GetTask(context.Background(), task.ID)
 	if err != nil {
 		t.Fatalf("GetTask after undo: %v", err)
 	}
@@ -299,12 +294,12 @@ func TestUndoPlanningRound_DispatchAware(t *testing.T) {
 func seedPromptRound(t *testing.T, h *Board, taskID uuid.UUID, threadID string, round int, newPrompt string) string {
 	t.Helper()
 	ctx := context.Background()
-	prev, _, err := h.currentStore().UpdateTaskPromptDirect(ctx, taskID, newPrompt)
+	prev, _, err := h.store.UpdateTaskPromptDirect(ctx, taskID, newPrompt)
 	if err != nil {
 		t.Fatalf("UpdateTaskPromptDirect: %v", err)
 	}
 	payload := store.NewPromptRoundEvent(threadID, round, prev, newPrompt, false)
-	_ = h.currentStore().InsertEvent(ctx, taskID, store.EventTypePromptRound, payload)
+	_ = h.store.InsertEvent(ctx, taskID, store.EventTypePromptRound, payload)
 	return prev
 }
 
@@ -316,7 +311,7 @@ func TestUndo_TaskMode_RewindsLastRound(t *testing.T) {
 	h.agentSession = p
 
 	ctx := context.Background()
-	tsk, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original", Timeout: 60})
+	tsk, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original", Timeout: 60})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)
 	}
@@ -351,7 +346,7 @@ func TestUndo_TaskMode_RewindsLastRound(t *testing.T) {
 	}
 
 	// Task prompt should be restored to round-2's prev (= "v1").
-	updated, err := h.currentStore().GetTask(ctx, tsk.ID)
+	updated, err := h.store.GetTask(ctx, tsk.ID)
 	if err != nil {
 		t.Fatalf("GetTask: %v", err)
 	}
@@ -360,7 +355,7 @@ func TestUndo_TaskMode_RewindsLastRound(t *testing.T) {
 	}
 
 	// A prompt_round_revert event for round 2 must exist.
-	events, _ := h.currentStore().GetEvents(ctx, tsk.ID)
+	events, _ := h.store.GetEvents(ctx, tsk.ID)
 	var foundRevert bool
 	for _, ev := range events {
 		if ev.EventType != store.EventTypePromptRoundRevert {
@@ -387,7 +382,7 @@ func TestUndo_TaskMode_RepeatedUndo(t *testing.T) {
 	h.agentSession = p
 
 	ctx := context.Background()
-	tsk, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original", Timeout: 60})
+	tsk, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original", Timeout: 60})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)
 	}
@@ -424,13 +419,13 @@ func TestUndo_TaskMode_RepeatedUndo(t *testing.T) {
 	}
 
 	// Prompt should be back to original.
-	updated, _ := h.currentStore().GetTask(ctx, tsk.ID)
+	updated, _ := h.store.GetTask(ctx, tsk.ID)
 	if updated.Prompt != "original" {
 		t.Errorf("task.Prompt = %q, want %q", updated.Prompt, "original")
 	}
 
 	// Two prompt_round_revert events must exist.
-	events, _ := h.currentStore().GetEvents(ctx, tsk.ID)
+	events, _ := h.store.GetEvents(ctx, tsk.ID)
 	var revertCount int
 	for _, ev := range events {
 		if ev.EventType == store.EventTypePromptRoundRevert {
@@ -450,7 +445,7 @@ func TestUndo_TaskMode_NothingToUndo(t *testing.T) {
 	h.agentSession = p
 
 	ctx := context.Background()
-	tsk, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original", Timeout: 60})
+	tsk, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original", Timeout: 60})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)
 	}
@@ -516,19 +511,18 @@ func TestUndo_FileMode_Unchanged(t *testing.T) {
 func TestUndo_TaskMode_DoesNotTouchGit(t *testing.T) {
 	t.Parallel()
 	ws := initGitTestRepo(t)
+	h := newStaticWorkspaceHandler(t, []string{ws})
 	// Seed a planning commit in the workspace so there is commit history.
 	writeSpec(t, ws, "existing.md", "# existing\n")
-	seedPlanningCommit(t, ws, 1, "existing spec")
+	seedPlanningCommit(t, h, ws, 1, "existing spec")
 	commitsBefore := gitLogSubjects(t, ws)
-
-	h := newStaticWorkspaceHandler(t, []string{ws})
 
 	p := newAgentSessionWithStore(t)
 	p.Start()
 	h.agentSession = p
 
 	ctx := context.Background()
-	tsk, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original", Timeout: 60})
+	tsk, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original", Timeout: 60})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)
 	}

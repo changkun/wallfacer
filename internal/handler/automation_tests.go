@@ -14,10 +14,11 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// StartAutoTester tests the work of waiting tasks when a task changed.
+// StartAutoTester tests the work of waiting tasks when a task changed, also one of
+// another board, see StartAutoPromoter.
 func (b *Board) StartAutoTester(ctx context.Context) {
 	b.startWatcher(ctx, "auto-test", watcher.Config{
-		Wake:        b.newResubscribingWakeSource(),
+		Wake:        b.boards.changed,
 		Interval:    constants.AutoTestInterval,
 		SettleDelay: constants.WatcherSettleDelay,
 		Action:      b.tryAutoTest,
@@ -33,7 +34,7 @@ func (b *Board) tryAutoTest(ctx context.Context) {
 	if !b.AutotestEnabled() || b.breakers["auto-test"].isOpen() {
 		return
 	}
-	s := b.currentStore()
+	s := b.store
 	prompts := map[uuid.UUID]string{}
 	var untested []uuid.UUID
 	for _, t := range s.ListTasksByStatus(ctx, store.TaskStatusWaiting) {
@@ -56,7 +57,7 @@ func (b *Board) tryAutoTest(ctx context.Context) {
 	defer promoteMu.Unlock()
 	started := 0
 	for _, id := range untested {
-		if s.CountTestsInProgress() >= b.maxTestConcurrentTasks() {
+		if s.CountTestsInProgress() >= b.maxTestConcurrentTasks() || !b.serverHasRoom() {
 			b.incAutoimplementAction("auto_tester", "skipped_capacity")
 			break
 		}

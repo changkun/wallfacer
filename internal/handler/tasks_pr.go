@@ -87,7 +87,7 @@ func githubRepo(repoPath string) (owner, name string, ok bool) {
 // taskForPR returns the task and where its pull request belongs. It answers the
 // request when it returns false.
 func (b *Board) taskForPR(w http.ResponseWriter, r *http.Request, id uuid.UUID) (task *store.Task, owner, name, base, head string, ok bool) {
-	s := b.currentStore()
+	s := b.store
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, nil)
@@ -104,7 +104,7 @@ func (b *Board) taskForPR(w http.ResponseWriter, r *http.Request, id uuid.UUID) 
 // TaskPRStatus answers GET /api/tasks/{id}/pr with the open pull request of the
 // task's branch. That there is none, or can be none, is an answer like any other.
 func (b *Board) TaskPRStatus(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s := b.currentStore()
+	s := b.store
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, nil)

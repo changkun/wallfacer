@@ -41,12 +41,9 @@ func TestListWorkspaces_LastOpenedFirst(t *testing.T) {
 	}
 
 	for _, id := range []string{"monday", "old-a"} { // also within one second
-		if _, err := m.SwitchByID(id); err != nil {
+		if err := m.NoteOpened(id); err != nil {
 			t.Fatal(err)
 		}
-	}
-	if _, err := m.SwitchByID("gone"); err == nil {
-		t.Fatal("a workspace whose folder is gone was opened")
 	}
 	if got, want := listed(t, m), []string{"old-a", "monday", "tuesday", "gone"}; !slices.Equal(got, want) {
 		t.Fatalf("list after opening monday and old-a = %v, want %v", got, want)

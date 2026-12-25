@@ -4,7 +4,6 @@
 package handler
 
 import (
-	"math"
 	"net/http"
 	"sync"
 	"time"
@@ -22,14 +21,13 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/oauth"
 	"latere.ai/x/wallfacer/internal/runner"
-	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // Handler holds dependencies for all HTTP API handlers.
 type Handler struct {
 	workspace *workspace.Manager
-	board     *Board // the open workspace
+	boards    *boards
 	runner    runner.Interface
 	configDir string
 	envFile   string
@@ -103,12 +101,6 @@ type Handler struct {
 	cachedMaxParallel     *lazy[int]
 	cachedMaxTestParallel *lazy[int]
 
-	// groupLimitsMu guards groupLimits, the in-memory cache of per-workspace-
-	// group concurrency overrides loaded from workspace-groups.json. Refreshed
-	// by reloadGroupLimits on startup and after each group save.
-	groupLimitsMu sync.RWMutex
-	groupLimits   map[string]groupLimitEntry
-
 	commandRegistry *agentsession.CommandRegistry
 
 	retentionDays int // how long a deleted task is kept
@@ -117,18 +109,13 @@ type Handler struct {
 	sandboxTestPassed map[harness.ID]bool
 }
 
-// NewHandler constructs a Handler with the given dependencies.
-func NewHandler(s *store.Store, r runner.Interface, configDir string, workspaces []string, reg *metrics.Registry) *Handler {
-	wsMgr := (*workspace.Manager)(nil)
-	if r != nil {
-		wsMgr = r.WorkspaceManager()
-	}
-	if wsMgr == nil {
-		wsMgr = workspace.NewStatic(s, workspaces)
-	}
+// NewHandler returns the handler of the workspaces that the manager has. It opens
+// none of them.
+func NewHandler(workspaces *workspace.Manager, r runner.Interface, configDir string, reg *metrics.Registry) *Handler {
 	h := &Handler{
 		commandRegistry:    agentsession.NewCommandRegistry(),
-		workspace:          wsMgr,
+		workspace:          workspaces,
+		boards:             newBoards(),
 		runner:             r,
 		configDir:          configDir,
 		retentionDays:      constants.DefaultTombstoneRetentionDays,
@@ -163,70 +150,9 @@ func NewHandler(s *store.Store, r runner.Interface, configDir string, workspaces
 	// Initialize the review verifier once; ReviewEnabled() is the runtime gate.
 	// Critics rotate the configured harnesses per fork for perspective diversity.
 	h.verifier = wadversarial.NewReviewVerifier(r, reviewCriticHarnessIDs...)
-	// Populate the per-group concurrency override cache from disk.
-	h.reloadGroupLimits()
-	// Initialize handler state from the current workspace snapshot.
-	h.board = newBoard(h)
-	h.board.applySnapshot(wsMgr.Snapshot())
-	h.board.followWorkspaces()
+	workspaces.OnDelete(h.closeBoard)
 	h.refreshCodexBootstrapAuthState()
 	return h
-}
-
-// Close stops following the open workspace. A change that was already made is
-// still applied, which creates the folder of its chats, so nothing is written
-// to the config folder on its behalf after Close returns. It can be called more
-// than once.
-func (h *Handler) Close() { h.board.stopFollowing() }
-
-// groupLimitEntry caches the optional concurrency overrides for a single
-// workspace group. nil means "inherit the env-file default"; 0 means
-// "unlimited for this group"; positive means "hard cap".
-type groupLimitEntry struct {
-	maxParallel     *int
-	maxTestParallel *int
-}
-
-// reloadGroupLimits re-reads workspace-groups.json and rebuilds the in-memory
-// groupLimits cache. Safe to call concurrently; a read error collapses the
-// cache to empty (so callers fall back to the env-file default). Called at
-// handler construction and whenever the list of workspaces was stored.
-func (h *Handler) reloadGroupLimits() {
-	groups, err := workspace.LoadGroups(h.configDir)
-	limits := make(map[string]groupLimitEntry, len(groups))
-	if err == nil {
-		for _, g := range groups {
-			if g.MaxParallel == nil && g.MaxTestParallel == nil {
-				continue
-			}
-			limits[workspace.GroupKey(g.Folders)] = groupLimitEntry{
-				maxParallel:     g.MaxParallel,
-				maxTestParallel: g.MaxTestParallel,
-			}
-		}
-	}
-	h.groupLimitsMu.Lock()
-	h.groupLimits = limits
-	h.groupLimitsMu.Unlock()
-}
-
-// unlimitedTasks is the limit of a workspace that has none, which is stored as
-// 0: more tasks than can ever run.
-const unlimitedTasks = math.MaxInt32
-
-// RequireFolderMiddleware refuses a request while no workspace is open that the
-// caller may see. The server has a store then too, so a task could be created
-// that has no folder to work in, or that works in the folders of somebody else.
-func (h *Handler) RequireFolderMiddleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if len(h.board.currentWorkspaces()) == 0 {
-			fail(w, r, failNoWorkspace, nil)
-			return
-		}
-		if h.board.requireVisibleWorkspace(w, r) {
-			next.ServeHTTP(w, r)
-		}
-	})
 }
 
 // RequirePrincipalMiddleware lets only a signed-in caller through, wherever

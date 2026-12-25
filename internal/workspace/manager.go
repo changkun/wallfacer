@@ -11,9 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"sync/atomic"
 
-	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
@@ -26,179 +24,186 @@ func FileExists(path string) bool {
 	return err == nil && !info.IsDir()
 }
 
-// Snapshot holds the immutable state of a workspace configuration at a point in time.
-// Callers receive copies (via cloneSnapshot) so they cannot mutate manager internals.
+// Snapshot is an open workspace: what it is, where its data is, and its tasks.
+// It is a copy, except for the store.
 type Snapshot struct {
-	WorkspaceID   string       // stable id of the active workspace (empty for ad-hoc/legacy path switches pre-migration)
-	Workspaces    []string     // sorted, deduplicated absolute paths (the active workspace's folders)
-	Store         *store.Store // scoped task store for this workspace set (may be shared across snapshots)
-	ScopedDataDir string       // per-workspace-key data directory under the global data dir
-	Key           string       // the active workspace's stable DataKey; addresses ScopedDataDir and agent-session storage
-	Generation    uint64       // monotonically increasing counter; incremented on each successful Switch
+	WorkspaceID   string
+	Workspaces    []string // its folders: absolute, sorted, without duplicates
+	Store         *store.Store
+	ScopedDataDir string // the folder of its tasks under the data folder
+	Key           string // its DataKey, which names ScopedDataDir and the folder of its chats
 }
 
-// activeGroup tracks a workspace group whose store is still open, either
-// because it is the currently viewed group or because it has active tasks.
-type activeGroup struct {
-	snapshot  Snapshot
-	taskCount atomic.Int32 // in-progress + committing tasks (managed by Runner)
+// openWorkspace is a workspace whose tasks are in memory.
+type openWorkspace struct {
+	snapshot Snapshot
+	holds    int           // how many need it; at 0 it closes
+	ready    chan struct{} // closed when the store is there or could not be opened
+	err      error         // why it could not be
 }
 
-// storeHasActiveTasks reports whether the store has any tasks in a non-terminal
-// state (in_progress, committing, waiting). Used alongside taskCount to decide
-// whether a store can be safely closed.
-func storeHasActiveTasks(s *store.Store) bool {
-	if s == nil {
-		return false
-	}
-	return s.CountByStatus(store.TaskStatusInProgress) > 0 ||
-		s.CountByStatus(store.TaskStatusCommitting) > 0 ||
-		s.CountByStatus(store.TaskStatusWaiting) > 0
+// Config says where a Manager keeps what it has.
+type Config struct {
+	ConfigDir string // the list of workspaces and the chats
+	DataDir   string // one folder of tasks for each workspace, named by its DataKey
+	// OpenStore opens the tasks of a workspace, which are in the folder dir.
+	OpenStore func(dir string) (*store.Store, error)
 }
 
-// pendingSwap carries the before/after snapshots and a cleanup callback
-// for an in-flight Switch operation. cleanup closes next.Store on failure
-// paths; it is cleared to a no-op once the swap commits successfully.
-type pendingSwap struct {
-	previous Snapshot
-	next     Snapshot
-	cleanup  func() // closes next.Store; set to a no-op after successful commit
-}
-
-// Manager coordinates workspace switching, store lifecycle, and change subscriptions.
-//
-// Lock ordering: mu must be acquired before subsMu. The two locks are kept
-// separate so that publishing to subscribers (which only needs subsMu) does not
-// block concurrent Snapshot reads (which only need mu.RLock).
+// Manager owns the list of workspaces and the stores of those that are open.
+// Several can be open at once. Each stays open as long as somebody holds it, so
+// a store is never closed under a request or an agent.
 type Manager struct {
-	configDir string // ~/.wallfacer/ — workspace groups and instructions live here
-	dataDir   string // per-workspace scoped data directories
-	envFile   string // .env file path for persisting WALLFACER_WORKSPACES
+	Config
 
-	mu           sync.RWMutex            // guards current, nextGen, and activeGroups
-	current      Snapshot                // the currently "viewed" workspace group
-	nextGen      uint64                  // next generation counter to assign
-	activeGroups map[string]*activeGroup // key = Snapshot.Key; groups with open stores
-
-	// persistMu serializes the read-modify-write cycle over workspaces.json so
-	// concurrent CRUD/Switch calls cannot clobber each other's records. It is
-	// always the outermost lock: nested manager calls (Switch, activate) run
-	// after it is released, so it never overlaps with mu.
+	// persistMu makes one read, change and write of the list at a time. It is
+	// never taken while mu is held.
 	persistMu sync.Mutex
 
-	subsMu    sync.Mutex // guards subs and nextSubID; separate from mu to avoid lock ordering issues
-	subs      map[int]chan Snapshot
+	mu   sync.RWMutex
+	open map[string]*openWorkspace // by data key
+
+	subsMu    sync.Mutex
+	subs      map[int]chan struct{}
 	nextSubID int
 
-	// newStore is the factory used to open scoped stores. It defaults to
-	// store.NewFileStore and can be replaced in tests to intercept created stores.
-	newStore func(dir string) (*store.Store, error)
-
-	storeOpenMu sync.Mutex // guards storeOpen and onDelete
-	storeOpen   []func(Snapshot)
-	onDelete    []func(*store.Store)
+	hooksMu   sync.Mutex
+	storeOpen []func(Snapshot)
+	onDelete  []func(id string, tasks *store.Store)
 }
 
-// NewManager creates a Manager and switches to the initial workspace set.
-func NewManager(configDir, dataDir, envFile string, initial []string) (*Manager, error) {
-	m := &Manager{
-		configDir:    configDir,
-		dataDir:      dataDir,
-		envFile:      envFile,
-		subs:         make(map[int]chan Snapshot),
-		activeGroups: make(map[string]*activeGroup),
-		newStore:     store.NewFileStore,
-	}
-	initial = m.startupWorkspaces(initial)
-	if _, err := m.Switch(initial); err != nil {
-		return nil, err
-	}
-	return m, nil
+// NewManager returns a manager with no workspace open.
+func NewManager(cfg Config) *Manager {
+	return &Manager{Config: cfg, open: map[string]*openWorkspace{}, subs: map[int]chan struct{}{}}
 }
 
-// startupWorkspaces determines the initial workspace set. The nil vs empty-slice
-// distinction is intentional: nil means "restore last session" (load from disk),
-// while an empty slice means "start with no workspaces" (suppress restore).
-func (m *Manager) startupWorkspaces(initial []string) []string {
-	if initial != nil {
-		return initial
+// Open opens the tasks of a workspace, or joins those who have it open already,
+// and keeps it open until release is called. A workspace whose folders are not
+// all there is refused with a [FolderError]. One without a folder, which is what
+// is left of a list that was lost, can be opened to see its history.
+func (m *Manager) Open(id string) (_ Snapshot, release func(), err error) {
+	ws, found, err := m.WorkspaceByID(id)
+	if err != nil {
+		return Snapshot{}, nil, err
 	}
-	groups, err := LoadGroups(m.configDir)
-	if err != nil || len(groups) == 0 {
-		return nil
+	if !found {
+		return Snapshot{}, nil, fmt.Errorf("%w: %s", ErrNotFound, id)
 	}
-	// Restore the most-recent group whose paths still validate. A saved
-	// group can reference a directory that was since deleted or moved (a
-	// /tmp throwaway workspace, an unmounted volume, a renamed repo); such
-	// a stale group must not fatal server startup. Skip invalid groups with
-	// a warning and fall through to the next; if none are valid, start with
-	// no workspace so the picker opens instead of crashing.
-	for _, g := range groups {
-		if _, verr := validate(g.Folders); verr != nil {
-			logger.Main.Warn("skipping invalid saved workspace at startup",
-				"folders", g.Folders, "error", verr)
-			continue
+	folders, err := validate(ws.Folders)
+	if err != nil {
+		return Snapshot{}, nil, err
+	}
+
+	m.mu.Lock()
+	o, isOpen := m.open[ws.DataKey]
+	if !isOpen {
+		o = &openWorkspace{ready: make(chan struct{}), snapshot: Snapshot{
+			WorkspaceID:   ws.ID,
+			Workspaces:    folders,
+			ScopedDataDir: filepath.Join(m.DataDir, ws.DataKey),
+			Key:           ws.DataKey,
+		}}
+		m.open[ws.DataKey] = o
+	}
+	o.holds++
+	m.mu.Unlock()
+
+	if !isOpen {
+		m.load(o)
+	}
+	<-o.ready
+	release = sync.OnceFunc(func() { m.release(o) })
+	if o.err != nil {
+		release()
+		return Snapshot{}, nil, o.err
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return cloneSnapshot(o.snapshot), release, nil
+}
+
+// load reads the tasks of a workspace. Everybody else who opens it meanwhile
+// waits for them, and nobody sees them before the OnStoreOpen functions have.
+func (m *Manager) load(o *openWorkspace) {
+	defer close(o.ready)
+	s, err := m.OpenStore(o.snapshot.ScopedDataDir)
+	if err != nil {
+		o.err = fmt.Errorf("open the tasks of the workspace: %w", err)
+		return
+	}
+	m.mu.RLock()
+	snap := cloneSnapshot(o.snapshot)
+	m.mu.RUnlock()
+	snap.Store = s
+
+	m.hooksMu.Lock()
+	fns := slices.Clone(m.storeOpen)
+	m.hooksMu.Unlock()
+	for _, fn := range fns {
+		fn(snap)
+	}
+	m.mu.Lock()
+	o.snapshot.Store = s
+	m.mu.Unlock()
+	m.changed()
+}
+
+// Hold keeps the open workspace with this data key open until release is
+// called. For a workspace that is not open it does nothing.
+func (m *Manager) Hold(key string) (release func()) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	o, ok := m.open[key]
+	if !ok {
+		return func() {}
+	}
+	o.holds++
+	return sync.OnceFunc(func() { m.release(o) })
+}
+
+func (m *Manager) release(o *openWorkspace) {
+	m.mu.Lock()
+	o.holds--
+	last := o.holds == 0 && m.open[o.snapshot.Key] == o
+	if last {
+		m.close(o)
+	}
+	m.mu.Unlock()
+	if last {
+		m.changed()
+	}
+}
+
+// close closes the store of a workspace. The caller holds mu, so that nobody
+// opens the same folder again before it is done.
+func (m *Manager) close(o *openWorkspace) {
+	delete(m.open, o.snapshot.Key)
+	if o.snapshot.Store != nil {
+		o.snapshot.Store.Close()
+	}
+}
+
+// Opened returns the open workspaces, in no order.
+func (m *Manager) Opened() []Snapshot {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	out := make([]Snapshot, 0, len(m.open))
+	for _, o := range m.open {
+		if o.snapshot.Store != nil {
+			out = append(out, cloneSnapshot(o.snapshot))
 		}
-		return cloneStrings(g.Folders)
 	}
-	return nil
+	return out
 }
 
-// NewStatic creates a Manager with a fixed workspace set that cannot be switched.
-// It bypasses path validation and env persistence — useful for testing and for
-// CLI subcommands that operate on a known workspace.
-func NewStatic(store *store.Store, workspaces []string) *Manager {
-	m := &Manager{
-		subs:         make(map[int]chan Snapshot),
-		activeGroups: make(map[string]*activeGroup),
-	}
-	ws := cloneStrings(workspaces)
-	m.current = Snapshot{
-		Workspaces: ws,
-		Store:      store,
-		Generation: 1,
-	}
-	if len(ws) > 0 {
-		m.current.Key = prompts.WorkspaceDataKey(ws)
-	}
-	if store != nil {
-		m.current.ScopedDataDir = store.DataDir()
-	}
-	m.nextGen = m.current.Generation
-	m.activeGroups[m.current.Key] = &activeGroup{snapshot: m.current}
-	return m
-}
-
-// Snapshot returns a copy of the current workspace state.
-func (m *Manager) Snapshot() Snapshot {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	return cloneSnapshot(m.current)
-}
-
-// Store returns the current scoped store, if any.
-func (m *Manager) Store() (*store.Store, bool) {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	return m.current.Store, m.current.Store != nil
-}
-
-// Workspaces returns a copy of the current workspace paths.
-func (m *Manager) Workspaces() []string {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	return cloneStrings(m.current.Workspaces)
-}
-
-// Subscribe returns a channel that receives snapshots on workspace changes.
-// The channel is buffered (capacity 8) so slow consumers do not block the
-// manager; if the buffer is full, the snapshot is silently dropped.
-func (m *Manager) Subscribe() (int, <-chan Snapshot) {
+// Subscribe returns a channel that tells when a workspace was opened or closed,
+// or got other folders. Several changes at once can be told once.
+func (m *Manager) Subscribe() (int, <-chan struct{}) {
 	m.subsMu.Lock()
 	defer m.subsMu.Unlock()
 	id := m.nextSubID
 	m.nextSubID++
-	ch := make(chan Snapshot, 8)
+	ch := make(chan struct{}, 1)
 	m.subs[id] = ch
 	return id, ch
 }
@@ -206,221 +211,41 @@ func (m *Manager) Subscribe() (int, <-chan Snapshot) {
 // Unsubscribe removes a subscription and closes its channel.
 func (m *Manager) Unsubscribe(id int) {
 	m.subsMu.Lock()
-	ch, ok := m.subs[id]
-	delete(m.subs, id)
-	m.subsMu.Unlock()
-	if ok {
+	defer m.subsMu.Unlock()
+	if ch, ok := m.subs[id]; ok {
+		delete(m.subs, id)
 		close(ch)
 	}
 }
 
-// Switch validates and normalizes paths, then transitions the manager to the
-// new workspace set. It short-circuits when the normalized set matches the
-// current workspaces. All external side effects (store creation, instructions,
-// workspace groups, env file) are applied before the atomic swap; every
-// failure path closes the candidate store so it does not accumulate.
-//
-// Multi-store lifecycle: if the previous group has running tasks
-// (taskCount > 0), its store is kept open in activeGroups. If switching to a
-// key that is already in activeGroups, the existing store is reused.
-func (m *Manager) Switch(paths []string) (Snapshot, error) {
-	validated, err := validate(paths)
-	if err != nil {
-		return Snapshot{}, err
+func (m *Manager) changed() {
+	m.subsMu.Lock()
+	defer m.subsMu.Unlock()
+	for _, ch := range m.subs {
+		select {
+		case ch <- struct{}{}:
+		default: // it has not looked since the last one
+		}
 	}
-
-	// Short-circuit: no-op when the normalized workspace set is unchanged.
-	// Only after the first successful Switch (generation > 0) so that the
-	// initial Switch call in NewManager always proceeds and creates the store.
-	m.mu.RLock()
-	sameSet := m.current.Generation > 0 && slices.Equal(validated, m.current.Workspaces)
-	m.mu.RUnlock()
-	if sameSet {
-		return m.Snapshot(), nil
-	}
-
-	// Resolve (or transitionally create) the workspace record backing these
-	// folders, assigning a stable id and DataKey if missing. This is what binds
-	// the active snapshot to a stable storage handle instead of a path hash.
-	ws, err := m.resolveWorkspaceForPaths(validated)
-	if err != nil {
-		return Snapshot{}, fmt.Errorf("resolve workspace: %w", err)
-	}
-	return m.activate(ws)
 }
 
-// activate installs `ws` as the current workspace: it opens or reuses the store
-// keyed by ws.DataKey (NOT by the folder paths), persists the active folder set
-// to the env file, performs the atomic snapshot swap, and publishes. ws.Folders
-// must already be validated/normalized and ws.DataKey must be non-empty.
-//
-// Because the store is keyed by DataKey, changing a workspace's folders (via
-// UpdateFolders) keeps pointing at the same store; only Switch/SwitchByID, which
-// move between distinct workspaces, route through here.
-func (m *Manager) activate(ws Workspace) (Snapshot, error) {
-	// Determine the factory to use (supports injection in tests).
-	newStoreFn := m.newStore
-	if newStoreFn == nil {
-		newStoreFn = store.NewFileStore
-	}
-
-	key := ws.DataKey
-	if key == "" {
-		// Defensive: resolve/SwitchByID guarantee a key, but never address
-		// data/<""> if a malformed record slips through.
-		key = prompts.WorkspaceDataKey(ws.Folders)
-	}
-	validated := ws.Folders
-
-	// Build the candidate snapshot. All external side effects happen here,
-	// before the atomic swap, so the manager is never left in a partial state.
-	swap := pendingSwap{
-		next: Snapshot{
-			WorkspaceID:   ws.ID,
-			Key:           key,
-			ScopedDataDir: filepath.Join(m.dataDir, key),
-		},
-	}
-
-	// Check if a store for this key is already active (e.g. switching back
-	// to a group that still has running tasks). Reuse it instead of creating
-	// a new one.
-	var reusedStore bool
-	m.mu.RLock()
-	if ag, ok := m.activeGroups[key]; ok && ag.snapshot.Store != nil && !ag.snapshot.Store.IsClosed() {
-		swap.next.Store = ag.snapshot.Store
-		reusedStore = true
-	}
-	m.mu.RUnlock()
-
-	if !reusedStore {
-		s, err := newStoreFn(swap.next.ScopedDataDir)
-		if err != nil {
-			return Snapshot{}, fmt.Errorf("open scoped store: %w", err)
-		}
-		swap.next.Store = s
-	}
-
-	// cleanup is idempotent; called on every failure path to release the
-	// candidate store. Cleared to a no-op after the swap commits. Reused
-	// stores must NOT be closed on failure — they belong to an active group.
-	closed := false
-	swap.cleanup = func() {
-		if !closed && !reusedStore {
-			closed = true
-			swap.next.Store.Close()
-		}
-	}
-
-	if m.envFile != "" {
-		encoded := envconfig.FormatWorkspaces(validated)
-		if err := envconfig.Update(m.envFile, envconfig.Updates{
-			Workspaces: &encoded,
-		}); err != nil {
-			swap.cleanup()
-			return Snapshot{}, fmt.Errorf("persist workspaces: %w", err)
-		}
-	}
-
-	if !reusedStore {
-		opened := swap.next
-		opened.Workspaces = validated
-		m.runStoreOpen(opened)
-	}
-
-	// All external effects succeeded: atomically install the new snapshot
-	// and update activeGroups. The write lock ensures no concurrent reader
-	// sees a partially updated state (e.g. current.Store pointing to the
-	// previous group while current.Key already identifies the new one).
-	m.mu.Lock()
-	m.nextGen++
-	swap.next.Generation = m.nextGen
-	swap.next.Workspaces = validated
-	swap.previous = m.current // capture actual current under write lock (not the earlier RLock copy)
-	m.current = swap.next
-
-	// Update activeGroups: add/update the new group's entry.
-	if ag, ok := m.activeGroups[key]; ok {
-		ag.snapshot = swap.next // update snapshot but preserve taskCount
-	} else {
-		m.activeGroups[key] = &activeGroup{snapshot: swap.next}
-	}
-
-	// Decide whether the previous group's store should be closed.
-	// Keep the store alive if it has running tasks (taskCount > 0) OR
-	// non-terminal tasks (waiting, in_progress, committing) that watchers
-	// need to process.
-	previousKey := swap.previous.Key
-	var closePrevious bool
-	var previousStore *store.Store
-	if previousKey != key {
-		if ag, ok := m.activeGroups[previousKey]; ok {
-			if ag.taskCount.Load() == 0 && !storeHasActiveTasks(ag.snapshot.Store) {
-				closePrevious = true
-				previousStore = ag.snapshot.Store
-				delete(m.activeGroups, previousKey)
-			}
-		}
-	}
-
-	snapshot := cloneSnapshot(m.current)
-	m.mu.Unlock()
-
-	// Mark the swap as committed so the cleanup no-op is safe, then publish.
-	swap.cleanup = func() {} // no-op: next.Store is now owned by m.current
-	m.publish(snapshot)
-
-	// Close the previous store outside the lock if it was marked for cleanup.
-	if closePrevious && previousStore != nil {
-		previousStore.Close()
-	}
-
-	return snapshot, nil
-}
-
-// AllActiveSnapshots returns cloned snapshots for all groups with open stores
-// (the viewed group plus any groups with running tasks).
-func (m *Manager) AllActiveSnapshots() []Snapshot {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	out := make([]Snapshot, 0, len(m.activeGroups))
-	for _, ag := range m.activeGroups {
-		out = append(out, cloneSnapshot(ag.snapshot))
-	}
-	return out
-}
-
-// OnStoreOpen registers fn to run once for every store the manager opens: at
-// once for the stores already open, and later for each new one before anything
-// else can reach it. A store that is closed and opened again counts as new.
-// fn must not call back into the manager to switch workspaces.
+// OnStoreOpen registers fn to run for every store that is opened from now on,
+// before anything else can reach it. A store that is closed and opened again
+// counts as new. fn must not open a workspace.
 func (m *Manager) OnStoreOpen(fn func(Snapshot)) {
-	m.storeOpenMu.Lock()
+	m.hooksMu.Lock()
+	defer m.hooksMu.Unlock()
 	m.storeOpen = append(m.storeOpen, fn)
-	m.storeOpenMu.Unlock()
-	for _, snap := range m.AllActiveSnapshots() {
-		if snap.Store != nil {
-			fn(snap)
-		}
-	}
 }
 
-// OnDelete registers fn to run when a workspace is deleted, with the store of
-// its tasks, right before the store is wiped. It clears away what the tasks have
-// outside the store.
-func (m *Manager) OnDelete(fn func(*store.Store)) {
-	m.storeOpenMu.Lock()
-	defer m.storeOpenMu.Unlock()
+// OnDelete registers fn to run when a workspace is deleted, with its id and the
+// store of its tasks, right before the store is wiped. It clears away what the
+// tasks have outside the store. What was registered last runs first, because it
+// may use what the others clear away.
+func (m *Manager) OnDelete(fn func(id string, tasks *store.Store)) {
+	m.hooksMu.Lock()
+	defer m.hooksMu.Unlock()
 	m.onDelete = append(m.onDelete, fn)
-}
-
-func (m *Manager) runStoreOpen(snap Snapshot) {
-	m.storeOpenMu.Lock()
-	fns := slices.Clone(m.storeOpen)
-	m.storeOpenMu.Unlock()
-	for _, fn := range fns {
-		fn(cloneSnapshot(snap))
-	}
 }
 
 // FoldersForKey returns the folders of the workspace whose data key is key. It
@@ -428,16 +253,16 @@ func (m *Manager) runStoreOpen(snap Snapshot) {
 // records, and returns nil for an unknown key.
 func (m *Manager) FoldersForKey(key string) []string {
 	m.mu.RLock()
-	ag, ok := m.activeGroups[key]
+	o, ok := m.open[key]
 	var folders []string
 	if ok {
-		folders = cloneStrings(ag.snapshot.Workspaces)
+		folders = cloneStrings(o.snapshot.Workspaces)
 	}
 	m.mu.RUnlock()
 	if ok {
 		return folders
 	}
-	groups, err := LoadGroups(m.configDir)
+	groups, err := LoadGroups(m.ConfigDir)
 	if err != nil {
 		logger.Main.Warn("read workspaces", "error", err)
 		return nil
@@ -448,70 +273,6 @@ func (m *Manager) FoldersForKey(key string) []string {
 		}
 	}
 	return nil
-}
-
-// StoreForKey returns the store for a workspace key, if it is still active.
-func (m *Manager) StoreForKey(key string) (*store.Store, bool) {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	ag, ok := m.activeGroups[key]
-	if !ok {
-		return nil, false
-	}
-	return ag.snapshot.Store, ag.snapshot.Store != nil
-}
-
-// IncrementTaskCount marks a new running task in the given workspace group.
-// RLock suffices because activeGroup.taskCount is an atomic.Int32, and the
-// activeGroups map entry is only deleted by DecrementAndCleanup (under write lock)
-// which waits until the count reaches zero first.
-func (m *Manager) IncrementTaskCount(key string) {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	if ag, ok := m.activeGroups[key]; ok {
-		ag.taskCount.Add(1)
-	}
-}
-
-// DecrementAndCleanup decrements the task count for the given workspace group.
-// If the count reaches zero and the group is not the currently viewed group,
-// the group's store is closed and the entry is removed from activeGroups.
-// A write lock is used to atomically check the count and remove the entry,
-// preventing a race where a new task could be created between decrement and cleanup.
-func (m *Manager) DecrementAndCleanup(key string) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	ag, ok := m.activeGroups[key]
-	if !ok {
-		return
-	}
-	newCount := ag.taskCount.Add(-1)
-	if newCount > 0 {
-		return
-	}
-	// Count reached zero. Clean up if this is not the viewed group AND the
-	// store has no non-terminal tasks. The write lock here is critical: it
-	// prevents a race where IncrementTaskCount (under RLock) could bump the
-	// count between our decrement and the delete below.
-	if key != m.current.Key && !storeHasActiveTasks(ag.snapshot.Store) {
-		if ag.snapshot.Store != nil {
-			ag.snapshot.Store.Close()
-		}
-		delete(m.activeGroups, key)
-	}
-}
-
-// publish sends the snapshot to all active subscribers. Non-blocking: if a
-// subscriber's channel buffer is full, that subscriber's notification is dropped.
-func (m *Manager) publish(snapshot Snapshot) {
-	m.subsMu.Lock()
-	defer m.subsMu.Unlock()
-	for _, ch := range m.subs {
-		select {
-		case ch <- cloneSnapshot(snapshot):
-		default:
-		}
-	}
 }
 
 var (
@@ -587,8 +348,7 @@ func validate(paths []string) ([]string, error) {
 	return validated, nil
 }
 
-// cloneSnapshot creates a shallow copy of s with the Workspaces slice cloned
-// so the caller cannot mutate the manager's internal state.
+// cloneSnapshot copies the folders too, so that the caller may change them.
 func cloneSnapshot(s Snapshot) Snapshot {
 	s.Workspaces = cloneStrings(s.Workspaces)
 	return s
@@ -600,4 +360,13 @@ func cloneStrings(in []string) []string {
 		return nil
 	}
 	return slices.Clone(in)
+}
+
+// dataKeyOf returns the key of a workspace's data. A record of an early version
+// has none, and its data is under the key made from its folders.
+func dataKeyOf(ws Workspace) string {
+	if ws.DataKey != "" {
+		return ws.DataKey
+	}
+	return prompts.WorkspaceDataKey(ws.Folders)
 }

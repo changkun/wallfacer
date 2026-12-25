@@ -124,15 +124,15 @@ var failTaskBoard = newFailure(http.StatusInternalServerError, "task_board_unrea
 	"The board as an agent sees it could not be put together. The server log has the reason.")
 
 // BoardManifest returns the board as a task that starts now would see it.
-func (h *Handler) BoardManifest(w http.ResponseWriter, r *http.Request) {
-	h.answerBoard(w, r, uuid.Nil, false)
+func (b *Board) BoardManifest(w http.ResponseWriter, r *http.Request) {
+	b.answerBoard(w, r, uuid.Nil, false)
 }
 
 // TaskBoardManifest returns the board as the task sees it, with its own entry
 // marked and, when it is set to, with the worktrees of the others. What the
 // caller may not see is left out.
 func (b *Board) TaskBoardManifest(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s := b.currentStore()
+	s := b.store
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, nil)
@@ -141,22 +141,22 @@ func (b *Board) TaskBoardManifest(w http.ResponseWriter, r *http.Request, id uui
 	b.answerBoard(w, r, id, task.MountWorktrees)
 }
 
-func (h *Handler) answerBoard(w http.ResponseWriter, r *http.Request, self uuid.UUID, worktrees bool) {
-	manifest, err := h.runner.GenerateBoardManifest(r.Context(), self, worktrees)
+func (b *Board) answerBoard(w http.ResponseWriter, r *http.Request, self uuid.UUID, worktrees bool) {
+	manifest, err := b.runner.GenerateBoardManifest(b.key, self, worktrees)
 	if err != nil {
 		fail(w, r, failTaskBoard, err)
 		return
 	}
 	if caller := principalFromRequest(r); caller != nil {
-		seen := h.namedTasks(r)
+		seen := b.namedTasks(r)
 		manifest.Tasks = slices.DeleteFunc(manifest.Tasks, func(t runner.BoardTask) bool { return !seen.has(t.ID) })
 	}
-	b, _ := json.Marshal(manifest, jsonopt.Write, jsonopt.Indent)
+	size, _ := json.Marshal(manifest, jsonopt.Write, jsonopt.Indent)
 	const maxBytes = 64 * 1024
 	httpjson.Write(w, http.StatusOK, boardManifestResponse{
 		Manifest:  manifest,
-		SizeBytes: len(b),
-		SizeWarn:  len(b) > maxBytes,
+		SizeBytes: len(size),
+		SizeWarn:  len(size) > maxBytes,
 	})
 }
 
@@ -170,7 +170,7 @@ func (b *Board) GetSpanStats(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	s := b.currentStore()
+	s := b.store
 	caller := principalFromRequest(r)
 	about := spanStatsKey{store: s, days: days, signedIn: caller != nil, caller: value(caller)}
 	b.spanCache.mu.Lock()
@@ -310,16 +310,15 @@ func failedAt(t store.Task, events []store.TaskEvent) time.Time {
 //   - how many agents run, and which
 //   - server uptime in seconds
 //
-// It covers the tasks that the caller may see. In cloud mode it counts all of
-// them for a caller who is not signed in, such as a liveness check, and names none.
+// It covers the tasks of all open workspaces that the caller may see. In cloud
+// mode it counts all of them for a caller who is not signed in, such as a
+// liveness check, and names none.
 func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
-	s := h.board.currentStore()
-
-	// Task counts by status.
-	tasks := s.TasksForPrincipal(r.Context(), principalFromRequest(r), false)
 	tasksByStatus := make(map[store.TaskStatus]int)
-	for _, t := range tasks {
-		tasksByStatus[t.Status]++
+	for _, open := range h.workspace.Opened() {
+		for _, t := range open.Store.TasksForPrincipal(r.Context(), principalFromRequest(r), false) {
+			tasksByStatus[t.Status]++
+		}
 	}
 
 	named := h.namedTasks(r)

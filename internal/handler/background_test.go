@@ -16,22 +16,36 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
-// newHandler is NewHandler for tests: when the test ends it stops the runner
+// newHandler returns the board of a workspace with these folders and tasks: when
+// the test ends it stops the runner, closes the board
 // and waits for the handler's own goroutines, so none of them writes to a
 // directory the test's cleanup has removed. Such a write would create the
 // directory again and leave it under TMPDIR.
 func newHandler(t testing.TB, s *store.Store, r runner.Interface, configDir string, workspaces []string, reg *metrics.Registry) *Board {
 	t.Helper()
-	h := NewHandler(s, r, configDir, workspaces, reg).Board()
+	return openTestBoard(t, NewHandler(workspacetest.One(t, configDir, s, workspaces...), r, configDir, reg), workspacetest.ID)
+}
+
+// openTestBoard returns the board of a workspace, which stays open until the test
+// ends.
+func openTestBoard(t testing.TB, h *Handler, workspace string) *Board {
+	t.Helper()
+	b, leave, err := h.openBoard(workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() {
-		if rr, ok := r.(*runner.Runner); ok {
-			rr.Shutdown()
+		if r, ok := h.runner.(*runner.Runner); ok {
+			r.Shutdown()
 		}
+		leave()
+		h.Close()
 		h.background.Wait()
 	})
-	return h
+	return b
 }
 
 func TestBackground_WaitsForWatchersAndGoroutines(t *testing.T) {

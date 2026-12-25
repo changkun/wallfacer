@@ -31,7 +31,7 @@ func TestGraph_TasksWithoutATitle(t *testing.T) {
 	next := create(store.TaskCreateOptions{Prompt: "Next", DependsOn: []string{finished.String()}})
 	check := create(store.TaskCreateOptions{Prompt: "Reply with PASS.", Tags: []string{"sandbox-test"}})
 
-	rec := a.do(http.MethodGet, "/api/graph", "")
+	rec := a.do(http.MethodGet, "/graph", "")
 	wantReply(t, rec, http.StatusOK, "")
 	g := decode[graph.Graph](t, rec)
 	node := func(id uuid.UUID) *graph.Node {

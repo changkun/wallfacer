@@ -15,12 +15,16 @@ import (
 // endpoint is what stands behind one route of apicontract.Routes: its handler
 // and what a request needs to reach it.
 type endpoint struct {
-	serve http.HandlerFunc
+	serve http.HandlerFunc // of a route about no workspace
+	// board answers a route about a workspace, whose address starts with
+	// apicontract.InWorkspace. Every such route has it and no other route does.
+	board func(*handler.Board, http.ResponseWriter, *http.Request)
+
 	// bodyLimit is how many bytes the request may carry, where
 	// handler.BodyLimitDefault does not fit.
 	bodyLimit int64
-	// needsFolder refuses the request while no workspace is open that the caller
-	// may see: it makes work run in the folders of one.
+	// needsFolder refuses the request while the workspace has no folder: it makes
+	// work run in one.
 	needsFolder bool
 	// principal asks for a signed-in caller where sign-in is configured, which
 	// it is by default in a local run too.
@@ -30,15 +34,19 @@ type endpoint struct {
 }
 
 // guarded returns the handler behind its checks. The sign-in is asked for
-// first, then the workspace.
+// first, then the workspace, then its folder.
 func (e endpoint) guarded(h *handler.Handler) http.Handler {
 	var next http.Handler = e.serve
-	if e.superadmin {
-		next = handler.RequireSuperadmin(next)
+	if e.board != nil {
+		board := e.board
+		if e.needsFolder {
+			board = handler.WithFolder(board)
+		}
+		next = h.InWorkspace(board)
 	}
 	next = handler.MaxBytesMiddleware(cmp.Or(e.bodyLimit, handler.BodyLimitDefault))(next)
-	if e.needsFolder {
-		next = h.RequireFolderMiddleware(next)
+	if e.superadmin {
+		next = handler.RequireSuperadmin(next)
 	}
 	if e.principal {
 		next = h.RequirePrincipalMiddleware(next)
@@ -54,20 +62,19 @@ func (e endpoint) guarded(h *handler.Handler) http.Handler {
 // endpoints returns the endpoint of every route in apicontract.Routes by the
 // route's name. all has the routes themselves, once they are mounted.
 func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs, cloudMode bool) map[string]endpoint {
-	b := h.Board()
 	return map[string]endpoint{
 		// Administration. A server without sign-in has nobody to tell apart.
-		"RebuildIndex": {serve: b.RebuildIndex, superadmin: h.HasAuth()},
+		"RebuildIndex": {board: (*handler.Board).RebuildIndex, superadmin: h.HasAuth()},
 
 		// Debug & monitoring.
 		"Health":            {serve: h.Health},
-		"GetSpanStats":      {serve: b.GetSpanStats},
+		"GetSpanStats":      {board: (*handler.Board).GetSpanStats},
 		"GetRuntimeStatus":  {serve: h.GetRuntimeStatus},
-		"BoardManifest":     {serve: h.BoardManifest},
-		"TaskBoardManifest": {serve: h.WithTask(b.TaskBoardManifest)},
+		"BoardManifest":     {board: (*handler.Board).BoardManifest},
+		"TaskBoardManifest": {board: handler.WithTask((*handler.Board).TaskBoardManifest)},
 
 		// File listing.
-		"GetFiles": {serve: b.GetFiles},
+		"GetFiles": {board: (*handler.Board).GetFiles},
 
 		// Server configuration.
 		"GetConfig":             {serve: h.GetConfig},
@@ -76,26 +83,28 @@ func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs, cloudMo
 		"OpenFolderAsWorkspace": {serve: h.OpenFolderAsWorkspace},
 
 		// Workspace management.
-		"ListWorkspaces":    {serve: h.ListWorkspaces},
-		"CreateWorkspace":   {serve: h.CreateWorkspace},
-		"UpdateWorkspace":   {serve: h.UpdateWorkspace},
-		"DeleteWorkspace":   {serve: h.DeleteWorkspace},
-		"ActivateWorkspace": {serve: h.ActivateWorkspace},
+		"ListWorkspaces":   {serve: h.ListWorkspaces},
+		"CreateWorkspace":  {serve: h.CreateWorkspace},
+		"UpdateWorkspace":  {serve: h.UpdateWorkspace},
+		"DeleteWorkspace":  {serve: h.DeleteWorkspace},
+		"OpenWorkspace":    {serve: h.OpenWorkspace},
+		"GetWorkspace":     {board: (*handler.Board).GetWorkspace},
+		"UpdateAutomation": {board: (*handler.Board).UpdateAutomation},
 
 		// Spec tree.
-		"GetSpecTree":               {serve: b.GetSpecTree},
-		"SpecTreeStream":            {serve: b.SpecTreeStream},
-		"GetGraph":                  {serve: b.GetGraph},
-		"SpecTransition":            {serve: b.SpecTransition},
-		"StaleCandidates":           {serve: b.StaleCandidates},
-		"DismissAllStaleCandidates": {serve: b.DismissAllStaleCandidates},
+		"GetSpecTree":               {board: (*handler.Board).GetSpecTree},
+		"SpecTreeStream":            {board: (*handler.Board).SpecTreeStream},
+		"GetGraph":                  {board: (*handler.Board).GetGraph},
+		"SpecTransition":            {board: (*handler.Board).SpecTransition},
+		"StaleCandidates":           {board: (*handler.Board).StaleCandidates},
+		"DismissAllStaleCandidates": {board: (*handler.Board).DismissAllStaleCandidates},
 
 		// Spec comments. They need a sign-in everywhere: they serve what other
 		// people wrote, from a relay that holds it whoever asks, so the console
 		// hiding them is not enough.
-		"ListSpecComments":   {serve: b.ListSpecComments, principal: true},
-		"SubmitSpecComment":  {serve: b.SubmitSpecComment, principal: true},
-		"StreamSpecComments": {serve: h.StreamSpecComments, principal: true},
+		"ListSpecComments":   {board: (*handler.Board).ListSpecComments, principal: true},
+		"SubmitSpecComment":  {board: (*handler.Board).SubmitSpecComment, principal: true},
+		"StreamSpecComments": {board: (*handler.Board).StreamSpecComments, principal: true},
 
 		// Connection to the coordinator.
 		"GetCoordinationStatus": {serve: h.GetCoordinationStatus},
@@ -118,14 +127,14 @@ func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs, cloudMo
 		"ListDefinitionProblems": {serve: h.ListDefinitionProblems},
 
 		// Routines.
-		"ListRoutines":          {serve: b.ListRoutines},
-		"CreateRoutine":         {serve: b.CreateRoutine, needsFolder: true},
-		"UpdateRoutine":         {serve: b.UpdateRoutine},
-		"UpdateRoutineSchedule": {serve: b.UpdateRoutineSchedule},
-		"TriggerRoutine":        {serve: b.TriggerRoutine, needsFolder: true},
+		"ListRoutines":          {board: (*handler.Board).ListRoutines},
+		"CreateRoutine":         {board: (*handler.Board).CreateRoutine, needsFolder: true},
+		"UpdateRoutine":         {board: (*handler.Board).UpdateRoutine},
+		"UpdateRoutineSchedule": {board: (*handler.Board).UpdateRoutineSchedule},
+		"TriggerRoutine":        {board: (*handler.Board).TriggerRoutine, needsFolder: true},
 
 		// Artifacts. Their files are not in the contract, see mountArtifacts.
-		"ListArtifacts": {serve: b.ListArtifacts},
+		"ListArtifacts": {board: (*handler.Board).ListArtifacts},
 
 		// The docs, which are embedded.
 		"ListDocs":      {serve: docs.ListDocs},
@@ -137,26 +146,26 @@ func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs, cloudMo
 		"OpenLive": {serve: handler.OpenLive(all)},
 
 		// The terminal.
-		"HandleTerminalWS": {serve: b.HandleTerminalWS},
+		"HandleTerminalWS": {board: (*handler.Board).HandleTerminalWS},
 
 		// The agent session and its messages.
-		"GetAgentSessionStatus": {serve: b.GetAgentSessionStatus},
-		"StartAgentSession":     {serve: b.StartAgentSession},
-		"StopAgentSession":      {serve: b.StopAgentSession},
-		"GetAgentMessages":      {serve: b.GetAgentMessages},
-		"SendAgentMessage":      {serve: b.SendAgentMessage},
-		"ClearAgentMessages":    {serve: b.ClearAgentMessages},
-		"StreamAgentMessages":   {serve: b.StreamAgentMessages},
-		"InterruptAgentMessage": {serve: b.InterruptAgentMessage},
-		"UndoPlanningRound":     {serve: b.UndoPlanningRound},
-		"GetAgentCommands":      {serve: h.GetAgentCommands},
-		"UpdateTaskPromptTool":  {serve: b.UpdateTaskPromptTool},
+		"GetAgentSessionStatus": {board: (*handler.Board).GetAgentSessionStatus},
+		"StartAgentSession":     {board: (*handler.Board).StartAgentSession},
+		"StopAgentSession":      {board: (*handler.Board).StopAgentSession},
+		"GetAgentMessages":      {board: (*handler.Board).GetAgentMessages},
+		"SendAgentMessage":      {board: (*handler.Board).SendAgentMessage},
+		"ClearAgentMessages":    {board: (*handler.Board).ClearAgentMessages},
+		"StreamAgentMessages":   {board: (*handler.Board).StreamAgentMessages},
+		"InterruptAgentMessage": {board: (*handler.Board).InterruptAgentMessage},
+		"UndoPlanningRound":     {board: (*handler.Board).UndoPlanningRound},
+		"GetAgentCommands":      {board: (*handler.Board).GetAgentCommands},
+		"UpdateTaskPromptTool":  {board: (*handler.Board).UpdateTaskPromptTool},
 
 		// The list of agent sessions.
-		"ListAgentSessions":  {serve: b.ListAgentSessions},
-		"CreateAgentSession": {serve: b.CreateAgentSession},
-		"PatchAgentSession":  {serve: b.PatchAgentSession},
-		"DeleteAgentSession": {serve: b.DeleteAgentSession},
+		"ListAgentSessions":  {board: (*handler.Board).ListAgentSessions},
+		"CreateAgentSession": {board: (*handler.Board).CreateAgentSession},
+		"PatchAgentSession":  {board: (*handler.Board).PatchAgentSession},
+		"DeleteAgentSession": {board: (*handler.Board).DeleteAgentSession},
 
 		// Environment configuration.
 		"GetEnvConfig":    {serve: h.GetEnvConfig},
@@ -170,80 +179,80 @@ func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs, cloudMo
 		"DeleteSystemPrompt": {serve: h.DeleteSystemPrompt},
 
 		// Whiteboard.
-		"GetWhiteboard": {serve: b.GetWhiteboard},
-		"PutWhiteboard": {serve: b.PutWhiteboard, bodyLimit: handler.BodyLimitWhiteboard},
+		"GetWhiteboard": {board: (*handler.Board).GetWhiteboard},
+		"PutWhiteboard": {board: (*handler.Board).PutWhiteboard, bodyLimit: handler.BodyLimitWhiteboard},
 
 		// File explorer.
-		"ExplorerTree":        {serve: b.ExplorerTree},
-		"ExplorerStream":      {serve: b.ExplorerStream},
-		"ExplorerReadFile":    {serve: b.ExplorerReadFile},
-		"ExplorerWriteFile":   {serve: b.ExplorerWriteFile, bodyLimit: handler.BodyLimitFile},
-		"ExplorerFileStream":  {serve: b.ExplorerFileStream},
-		"ExplorerTaskPrompts": {serve: b.ExplorerTaskPrompts},
+		"ExplorerTree":        {board: (*handler.Board).ExplorerTree},
+		"ExplorerStream":      {board: (*handler.Board).ExplorerStream},
+		"ExplorerReadFile":    {board: (*handler.Board).ExplorerReadFile},
+		"ExplorerWriteFile":   {board: (*handler.Board).ExplorerWriteFile, bodyLimit: handler.BodyLimitFile},
+		"ExplorerFileStream":  {board: (*handler.Board).ExplorerFileStream},
+		"ExplorerTaskPrompts": {board: (*handler.Board).ExplorerTaskPrompts},
 
 		// Git workspace operations.
-		"GitStatus":        {serve: b.GitStatus},
-		"GitStatusStream":  {serve: b.GitStatusStream},
-		"GitPush":          {serve: b.GitPush},
-		"GitSyncWorkspace": {serve: b.GitSyncWorkspace},
-		"GitRebaseOnMain":  {serve: b.GitRebaseOnMain},
-		"GitBranches":      {serve: b.GitBranches},
-		"GitCheckout":      {serve: b.GitCheckout},
-		"GitCreateBranch":  {serve: b.GitCreateBranch},
-		"OpenFolder":       {serve: b.OpenFolder},
+		"GitStatus":        {board: (*handler.Board).GitStatus},
+		"GitStatusStream":  {board: (*handler.Board).GitStatusStream},
+		"GitPush":          {board: (*handler.Board).GitPush},
+		"GitSyncWorkspace": {board: (*handler.Board).GitSyncWorkspace},
+		"GitRebaseOnMain":  {board: (*handler.Board).GitRebaseOnMain},
+		"GitBranches":      {board: (*handler.Board).GitBranches},
+		"GitCheckout":      {board: (*handler.Board).GitCheckout},
+		"GitCreateBranch":  {board: (*handler.Board).GitCreateBranch},
+		"OpenFolder":       {board: (*handler.Board).OpenFolder},
 
 		// Usage & statistics.
-		"GetUsageStats": {serve: b.GetUsageStats},
-		"GetStats":      {serve: b.GetStats},
+		"GetUsageStats": {board: (*handler.Board).GetUsageStats},
+		"GetStats":      {board: (*handler.Board).GetStats},
 
 		// All tasks.
-		"ListTasks":                {serve: b.ListTasks},
-		"StreamTasks":              {serve: b.StreamTasks},
-		"CreateTask":               {serve: b.CreateTask, needsFolder: true},
-		"BatchCreateTasks":         {serve: b.BatchCreateTasks, needsFolder: true},
-		"GenerateMissingTitles":    {serve: b.GenerateMissingTitles},
-		"GenerateMissingOversight": {serve: b.GenerateMissingOversight},
-		"SearchTasks":              {serve: b.SearchTasks},
-		"ArchiveAllDone":           {serve: b.ArchiveAllDone},
-		"UnarchiveTasks":           {serve: b.UnarchiveTasks},
-		"ListSummaries":            {serve: b.ListSummaries},
-		"ListDeletedTasks":         {serve: b.ListDeletedTasks},
-		"ListTasksBehind":          {serve: b.ListTasksBehind},
-		"ListTaskPulls":            {serve: b.ListTaskPulls},
+		"ListTasks":                {board: (*handler.Board).ListTasks},
+		"StreamTasks":              {board: (*handler.Board).StreamTasks},
+		"CreateTask":               {board: (*handler.Board).CreateTask, needsFolder: true},
+		"BatchCreateTasks":         {board: (*handler.Board).BatchCreateTasks, needsFolder: true},
+		"GenerateMissingTitles":    {board: (*handler.Board).GenerateMissingTitles},
+		"GenerateMissingOversight": {board: (*handler.Board).GenerateMissingOversight},
+		"SearchTasks":              {board: (*handler.Board).SearchTasks},
+		"ArchiveAllDone":           {board: (*handler.Board).ArchiveAllDone},
+		"UnarchiveTasks":           {board: (*handler.Board).UnarchiveTasks},
+		"ListSummaries":            {board: (*handler.Board).ListSummaries},
+		"ListDeletedTasks":         {board: (*handler.Board).ListDeletedTasks},
+		"ListTasksBehind":          {board: (*handler.Board).ListTasksBehind},
+		"ListTaskPulls":            {board: (*handler.Board).ListTaskPulls},
 
 		// One task.
-		"GetTask":    {serve: h.WithTask(b.GetTask)},
-		"MoveTask":   {serve: h.WithTask(b.MoveTask)},
-		"UpdateTask": {serve: h.WithTask(b.UpdateTask)},
-		"DeleteTask": {serve: h.WithTask(b.DeleteTask)},
-		"GetEvents":  {serve: h.WithTask(b.GetEvents)},
+		"GetTask":    {board: handler.WithTask((*handler.Board).GetTask)},
+		"MoveTask":   {board: handler.WithTask((*handler.Board).MoveTask)},
+		"UpdateTask": {board: handler.WithTask((*handler.Board).UpdateTask)},
+		"DeleteTask": {board: handler.WithTask((*handler.Board).DeleteTask)},
+		"GetEvents":  {board: handler.WithTask((*handler.Board).GetEvents)},
 		// Feedback needs a sign-in in cloud mode only. A local run belongs to its
 		// one user, who can create and start tasks without an account and must be
 		// able to answer them.
-		"SubmitFeedback":   {serve: h.WithTask(b.SubmitFeedback), bodyLimit: handler.BodyLimitFeedback, principal: cloudMode, needsFolder: true},
-		"CompleteTask":     {serve: h.WithTask(b.CompleteTask)},
-		"ResumeTask":       {serve: h.WithTask(b.ResumeTask), needsFolder: true},
-		"SyncTask":         {serve: h.WithTask(b.SyncTask), needsFolder: true},
-		"TestTask":         {serve: h.WithTask(b.TestTask), needsFolder: true},
-		"ReviewTask":       {serve: h.WithTask(b.ReviewTask), needsFolder: true},
-		"ReviewTranscript": {serve: h.WithTask(b.ReviewTranscript)},
-		"TaskTrace":        {serve: h.WithTask(b.TaskTrace)},
+		"SubmitFeedback":   {board: handler.WithTask((*handler.Board).SubmitFeedback), bodyLimit: handler.BodyLimitFeedback, principal: cloudMode, needsFolder: true},
+		"CompleteTask":     {board: handler.WithTask((*handler.Board).CompleteTask)},
+		"ResumeTask":       {board: handler.WithTask((*handler.Board).ResumeTask), needsFolder: true},
+		"SyncTask":         {board: handler.WithTask((*handler.Board).SyncTask), needsFolder: true},
+		"TestTask":         {board: handler.WithTask((*handler.Board).TestTask), needsFolder: true},
+		"ReviewTask":       {board: handler.WithTask((*handler.Board).ReviewTask), needsFolder: true},
+		"ReviewTranscript": {board: handler.WithTask((*handler.Board).ReviewTranscript)},
+		"TaskTrace":        {board: handler.WithTask((*handler.Board).TaskTrace)},
 
-		"TaskCommits":   {serve: h.WithTask(b.TaskCommits)},
-		"TaskDiff":      {serve: h.WithTask(b.TaskDiff)},
-		"TaskPRStatus":  {serve: h.WithTask(b.TaskPRStatus)},
-		"CreateTaskPR":  {serve: h.WithTask(b.CreateTaskPR)},
-		"TaskPRComment": {serve: h.WithTask(b.TaskPRComment)},
-		"StreamLogs":    {serve: h.WithTask(b.StreamLogs)},
-		"GetTurnUsage":  {serve: h.WithTask(b.GetTurnUsage)},
+		"TaskCommits":   {board: handler.WithTask((*handler.Board).TaskCommits)},
+		"TaskDiff":      {board: handler.WithTask((*handler.Board).TaskDiff)},
+		"TaskPRStatus":  {board: handler.WithTask((*handler.Board).TaskPRStatus)},
+		"CreateTaskPR":  {board: handler.WithTask((*handler.Board).CreateTaskPR)},
+		"TaskPRComment": {board: handler.WithTask((*handler.Board).TaskPRComment)},
+		"StreamLogs":    {board: handler.WithTask((*handler.Board).StreamLogs)},
+		"GetTurnUsage":  {board: handler.WithTask((*handler.Board).GetTurnUsage)},
 
-		"ServeOutput": {serve: h.WithTask(func(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+		"ServeOutput": {board: handler.WithTask(func(b *handler.Board, w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 			b.ServeOutput(w, r, id, r.PathValue("filename"))
 		})},
 
 		// Task span / oversight analytics.
-		"GetTaskSpans": {serve: h.WithTask(b.GetTaskSpans)},
-		"GetOversight": {serve: h.WithTask(b.GetOversight)},
+		"GetTaskSpans": {board: handler.WithTask((*handler.Board).GetTaskSpans)},
+		"GetOversight": {board: handler.WithTask((*handler.Board).GetOversight)},
 
 		// Sign-in to the agents' own accounts.
 		"StartOAuth":  {serve: h.StartOAuth},

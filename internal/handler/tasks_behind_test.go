@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/authkit"
 
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -45,12 +44,12 @@ func TestTasksBehind(t *testing.T) {
 	type reply struct {
 		Behind map[uuid.UUID]int `json:"behind"`
 	}
-	rec := a.do(http.MethodGet, "/api/tasks/behind", "")
+	rec := a.do(http.MethodGet, "/tasks/behind", "")
 	wantReply(t, rec, http.StatusOK, "")
 	if got, want := decode[reply](t, rec).Behind, (map[uuid.UUID]int{waiting: 3, failed: 2}); !maps.Equal(got, want) {
 		t.Errorf("behind = %v, want %v", got, want)
 	}
 
-	a.user = &authkit.Identity{Sub: "bob", OrgID: "globex"}
-	wantReply(t, a.do(http.MethodGet, "/api/tasks/behind", ""), http.StatusOK, `{"behind":{}}`)
+	a.signIn(t, "bob", "globex")
+	wantReply(t, a.do(http.MethodGet, "/tasks/behind", ""), http.StatusOK, `{"behind":{}}`)
 }

@@ -117,7 +117,7 @@ func TestSaveFile_ArchivedSpec(t *testing.T) {
 // board. The second save is refused until the tab has loaded the first drawing.
 func TestSaveFile_TwoWhiteboardTabs(t *testing.T) {
 	t.Parallel()
-	h, _ := newWhiteboardHandler(t)
+	h := newTestHandler(t)
 	get := func() *httptest.ResponseRecorder {
 		return callRoute(t, h.GetWhiteboard, http.MethodGet, "/api/whiteboard", "")
 	}

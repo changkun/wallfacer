@@ -44,7 +44,7 @@ func TestListSummaries_WithSavedSummary(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	task, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "summary task", Timeout: 15})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "summary task", Timeout: 15})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -56,7 +56,7 @@ func TestListSummaries_WithSavedSummary(t *testing.T) {
 		CompletedAt: time.Now(),
 		CreatedAt:   time.Now(),
 	}
-	if err := h.currentStore().SaveSummary(task.ID, summary); err != nil {
+	if err := h.store.SaveSummary(task.ID, summary); err != nil {
 		t.Fatalf("SaveSummary: %v", err)
 	}
 
@@ -85,16 +85,16 @@ func TestRestoreTask_Success(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	task, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "restore me", Timeout: 15})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "restore me", Timeout: 15})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
-	if err := h.currentStore().DeleteTask(ctx, task.ID, ""); err != nil {
+	if err := h.store.DeleteTask(ctx, task.ID, ""); err != nil {
 		t.Fatalf("DeleteTask: %v", err)
 	}
 
 	// Confirm it appears as deleted.
-	deleted, err := h.currentStore().ListDeletedTasks(ctx)
+	deleted, err := h.store.ListDeletedTasks(ctx)
 	if err != nil || len(deleted) != 1 {
 		t.Fatalf("expected 1 deleted task before restore, got %d (err=%v)", len(deleted), err)
 	}
@@ -105,7 +105,7 @@ func TestRestoreTask_Success(t *testing.T) {
 	}
 
 	// Task should now be active again.
-	tasks := h.currentStore().ListTasks(ctx, false)
+	tasks := h.store.ListTasks(ctx, false)
 	found := false
 	for _, tsk := range tasks {
 		if tsk.ID == task.ID {
@@ -118,7 +118,7 @@ func TestRestoreTask_Success(t *testing.T) {
 	}
 
 	// And it should no longer appear in deleted list.
-	deleted, err = h.currentStore().ListDeletedTasks(ctx)
+	deleted, err = h.store.ListDeletedTasks(ctx)
 	if err != nil {
 		t.Fatalf("ListDeletedTasks after restore: %v", err)
 	}
@@ -185,19 +185,19 @@ func TestFilterByFailureCategory_ViaListTasksHandler(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	task1, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "timeout task", Timeout: 15})
+	task1, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "timeout task", Timeout: 15})
 	if err != nil {
 		t.Fatal(err)
 	}
-	task2, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "budget task", Timeout: 15})
+	task2, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "budget task", Timeout: 15})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if err := h.currentStore().SetTaskFailureCategory(ctx, task1.ID, store.FailureCategoryTimeout); err != nil {
+	if err := h.store.SetTaskFailureCategory(ctx, task1.ID, store.FailureCategoryTimeout); err != nil {
 		t.Fatalf("SetTaskFailureCategory timeout: %v", err)
 	}
-	if err := h.currentStore().SetTaskFailureCategory(ctx, task2.ID, store.FailureCategoryBudget); err != nil {
+	if err := h.store.SetTaskFailureCategory(ctx, task2.ID, store.FailureCategoryBudget); err != nil {
 		t.Fatalf("SetTaskFailureCategory budget: %v", err)
 	}
 

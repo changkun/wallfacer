@@ -7,53 +7,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
-
-// newWhiteboardHandler returns a handler with an open workspace, and the folder
-// that its drawing is kept in.
-func newWhiteboardHandler(t *testing.T) (*Board, string) {
-	t.Helper()
-	h := newStaticWorkspaceHandler(t, []string{t.TempDir()})
-	return h, h.currentStore().DataDir()
-}
-
-// TestGetWhiteboard_NoWorkspace returns 503 when no workspace is configured
-// (empty ScopedDataDir).
-func TestGetWhiteboard_NoWorkspace(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-
-	req := httptest.NewRequest(http.MethodGet, "/api/whiteboard", nil)
-	w := httptest.NewRecorder()
-	h.GetWhiteboard(w, req)
-
-	if w.Code != http.StatusServiceUnavailable {
-		t.Fatalf("expected 503, got %d: %s", w.Code, w.Body.String())
-	}
-}
-
-// TestPutWhiteboard_NoWorkspace returns 503 when no workspace is configured.
-func TestPutWhiteboard_NoWorkspace(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-
-	req := httptest.NewRequest(http.MethodPut, "/api/whiteboard", strings.NewReader(`{"elements":[]}`))
-	w := httptest.NewRecorder()
-	h.PutWhiteboard(w, req)
-
-	if w.Code != http.StatusServiceUnavailable {
-		t.Fatalf("expected 503, got %d: %s", w.Code, w.Body.String())
-	}
-}
 
 // TestGetWhiteboard_MissingFile returns an empty 200 body when no scene has been
 // saved yet.
 func TestGetWhiteboard_MissingFile(t *testing.T) {
 	t.Parallel()
-	h, _ := newWhiteboardHandler(t)
+	h := newTestHandler(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/whiteboard", nil)
 	w := httptest.NewRecorder()
@@ -71,7 +33,7 @@ func TestGetWhiteboard_MissingFile(t *testing.T) {
 // existing scene.
 func TestPutWhiteboard_EmptyBody(t *testing.T) {
 	t.Parallel()
-	h, _ := newWhiteboardHandler(t)
+	h := newTestHandler(t)
 
 	req := httptest.NewRequest(http.MethodPut, "/api/whiteboard", strings.NewReader(""))
 	w := httptest.NewRecorder()
@@ -83,10 +45,10 @@ func TestPutWhiteboard_EmptyBody(t *testing.T) {
 }
 
 // TestWhiteboard_RoundTrip saves a scene and verifies a subsequent GET returns
-// the exact same bytes, and that the file lands in the scoped data dir.
+// the exact same bytes.
 func TestWhiteboard_RoundTrip(t *testing.T) {
 	t.Parallel()
-	h, dir := newWhiteboardHandler(t)
+	h := newTestHandler(t)
 
 	scene := `{"type":"excalidraw","elements":[{"id":"a"}],"appState":{}}`
 	putReq := httptest.NewRequest(http.MethodPut, "/api/whiteboard", strings.NewReader(scene))
@@ -97,8 +59,8 @@ func TestWhiteboard_RoundTrip(t *testing.T) {
 		t.Fatalf("PUT: expected 200, got %d: %s", putW.Code, putW.Body.String())
 	}
 
-	// The scene is persisted at <ScopedDataDir>/whiteboard.json verbatim.
-	saved, err := os.ReadFile(filepath.Join(dir, "whiteboard.json"))
+	// The scene is stored verbatim.
+	saved, err := os.ReadFile(h.whiteboardFile())
 	if err != nil {
 		t.Fatalf("read saved scene: %v", err)
 	}
@@ -121,31 +83,23 @@ func TestWhiteboard_RoundTrip(t *testing.T) {
 	}
 }
 
-// TestWhiteboard_IsTheOneOfTheOpenWorkspace saves a drawing in each of two
-// workspaces as soon as it is open, then goes back and forth and asks for the
-// drawing at once each time.
-func TestWhiteboard_IsTheOneOfTheOpenWorkspace(t *testing.T) {
+// TestWhiteboard_EachWorkspaceHasItsOwn saves a drawing in each of two workspaces
+// and reads both.
+func TestWhiteboard_EachWorkspaceHasItsOwn(t *testing.T) {
 	t.Parallel()
-	h, m, first := newTestHandlerWithRealWorkspaceManager(t)
-	folders := []string{first, t.TempDir()}
-	open := func(folder string) {
-		t.Helper()
-		if _, err := m.Switch([]string{folder}); err != nil {
-			t.Fatal(err)
-		}
+	first, m, _ := newTestHandlerWithRealWorkspaceManager(t)
+	other, err := m.Create("", []string{t.TempDir()}, nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-	drawing := func(folder string) string {
-		return `{"of":"` + filepath.Base(filepath.Dir(folder)) + filepath.Base(folder) + `"}`
+	boards := []*Board{first, openTestBoard(t, first.Handler, other.ID)}
+	drawing := func(b *Board) string { return `{"of":"` + b.id + `"}` }
+	for _, b := range boards {
+		wantResponse(t, callRoute(t, b.PutWhiteboard, http.MethodPut, "/api/whiteboard", drawing(b)), http.StatusOK, "")
 	}
-	for _, folder := range folders {
-		open(folder)
-		wantResponse(t, callRoute(t, h.PutWhiteboard, http.MethodPut, "/api/whiteboard", drawing(folder)), http.StatusOK, "")
-	}
-	for i := range 40 {
-		folder := folders[i%2]
-		open(folder)
-		if got := callRoute(t, h.GetWhiteboard, http.MethodGet, "/api/whiteboard", "").Body.String(); got != drawing(folder) {
-			t.Fatalf("after switch %d the whiteboard is %s, want %s", i, got, drawing(folder))
+	for _, b := range boards {
+		if got := callRoute(t, b.GetWhiteboard, http.MethodGet, "/api/whiteboard", "").Body.String(); got != drawing(b) {
+			t.Errorf("the whiteboard is %s, want %s", got, drawing(b))
 		}
 	}
 }

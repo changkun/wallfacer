@@ -74,7 +74,7 @@ func TestCreateRoutine_Valid(t *testing.T) {
 	}
 
 	// Card is materialized in the store.
-	got, err := h.currentStore().GetTask(context.Background(), resp.ID)
+	got, err := h.store.GetTask(context.Background(), resp.ID)
 	if err != nil {
 		t.Fatalf("GetTask: %v", err)
 	}
@@ -100,7 +100,7 @@ func TestCreateRoutine_AcceptsSpawnFlow(t *testing.T) {
 		t.Fatalf("spawn flow = %q, want implement", resp.RoutineSpawnFlow)
 	}
 	// Persisted task carries the flow slug.
-	got, err := h.currentStore().GetTask(context.Background(), resp.ID)
+	got, err := h.store.GetTask(context.Background(), resp.ID)
 	if err != nil {
 		t.Fatalf("GetTask: %v", err)
 	}
@@ -163,8 +163,8 @@ func TestListRoutines_FiltersByKind(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	_, _ = h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "normal", Timeout: 10})
-	routine, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+	_, _ = h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "normal", Timeout: 10})
+	routine, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt:                 "routine",
 		Timeout:                10,
 		Kind:                   store.TaskKindRoutine,
@@ -196,7 +196,7 @@ func TestUpdateRoutineSchedule_ChangesInterval(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	routine, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+	routine, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt:                 "r",
 		Timeout:                10,
 		Kind:                   store.TaskKindRoutine,
@@ -208,7 +208,7 @@ func TestUpdateRoutineSchedule_ChangesInterval(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body.String())
 	}
-	got, _ := h.currentStore().GetTask(ctx, routine.ID)
+	got, _ := h.store.GetTask(ctx, routine.ID)
 	if got.RoutineIntervalSeconds != 30*60 {
 		t.Fatalf("interval = %d, want %d", got.RoutineIntervalSeconds, 30*60)
 	}
@@ -219,7 +219,7 @@ func TestUpdateRoutineSchedule_TogglesEnabledClearsNextRun(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	routine, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+	routine, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt:                 "r",
 		Timeout:                10,
 		Kind:                   store.TaskKindRoutine,
@@ -228,13 +228,13 @@ func TestUpdateRoutineSchedule_TogglesEnabledClearsNextRun(t *testing.T) {
 	})
 	// Seed a next-run so we can observe it being cleared on disable.
 	future := routine.CreatedAt.Add(time.Hour)
-	_ = h.currentStore().UpdateRoutineNextRun(ctx, routine.ID, &future)
+	_ = h.store.UpdateRoutineNextRun(ctx, routine.ID, &future)
 
 	rec := patchRoutine(t, h, routine.ID, map[string]any{"enabled": false})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body.String())
 	}
-	got, _ := h.currentStore().GetTask(ctx, routine.ID)
+	got, _ := h.store.GetTask(ctx, routine.ID)
 	if got.RoutineEnabled {
 		t.Fatalf("expected disabled")
 	}
@@ -248,7 +248,7 @@ func TestUpdateRoutineSchedule_RejectsShortInterval(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	routine, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+	routine, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt: "r", Timeout: 10, Kind: store.TaskKindRoutine,
 		RoutineIntervalSeconds: 600, RoutineEnabled: true,
 	})
@@ -271,7 +271,7 @@ func TestUpdateRoutineSchedule_UnknownID(t *testing.T) {
 func TestUpdateRoutineSchedule_RejectsNonRoutine(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	normal, _ := h.currentStore().CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "x", Timeout: 5})
+	normal, _ := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "x", Timeout: 5})
 	rec := patchRoutine(t, h, normal.ID, map[string]any{"enabled": false})
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want 422; body=%s", rec.Code, rec.Body.String())
@@ -283,7 +283,7 @@ func TestTriggerRoutine_AcceptsAndWritesEvent(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	routine, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+	routine, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt: "r", Timeout: 10, Kind: store.TaskKindRoutine,
 		RoutineIntervalSeconds: 600, RoutineEnabled: true,
 	})
@@ -298,7 +298,7 @@ func TestTriggerRoutine_AcceptsAndWritesEvent(t *testing.T) {
 	}
 
 	// Event trail should contain a system:routine:triggered entry.
-	events, err := h.currentStore().GetEvents(ctx, routine.ID)
+	events, err := h.store.GetEvents(ctx, routine.ID)
 	if err != nil {
 		t.Fatalf("GetEvents: %v", err)
 	}

@@ -4,6 +4,7 @@
 #
 # Requires:
 #   - A running wallfacer server (default: http://localhost:8080)
+#   - A workspace on it; the tasks run in the one that was opened last
 #   - Valid credentials configured in the server (.env)
 #   - claude (and optionally codex / opencode) on $PATH; opencode also needs a
 #     provider configured via `opencode auth login`
@@ -56,7 +57,7 @@ wait_for_task() {
     local elapsed=0
     while [ "$elapsed" -lt "$TIMEOUT" ]; do
         local status
-        status=$(api GET "/api/tasks" | jq -r --arg id "$task_id" '.[] | select(.id == $id) | .status')
+        status=$(api GET "$WS/tasks" | jq -r --arg id "$task_id" '.[] | select(.id == $id) | .status')
         case "$status" in
             done|failed|cancelled|waiting)
                 echo "$status"
@@ -79,6 +80,13 @@ if ! api GET "/api/debug/health" >/dev/null 2>&1; then
 fi
 pass "server reachable at $BASE_URL"
 
+WS_ID=$(api GET "/api/workspaces" | jq -r '.workspaces[0].id // empty')
+if [ -z "$WS_ID" ]; then
+    echo "ERROR: the server has no workspace; create one in the console first"
+    exit 1
+fi
+WS="/api/o/local/w/$WS_ID" # the address of everything about the workspace
+
 # Preflight: tasks exec the agent CLIs directly, so they must be on $PATH (or
 # pointed at via WALLFACER_HOST_CLAUDE_BINARY / WALLFACER_HOST_CODEX_BINARY on
 # the server).
@@ -98,7 +106,7 @@ for sb in $SANDBOXES; do
 done
 # Run the lifecycle test for a given sandbox type.
 #
-# The harness is no longer settable on POST /api/tasks. The new workflow
+# The harness is no longer settable on POST …/tasks. The new workflow
 # creates the task, then PATCHes the per-task sandbox hint before moving it
 # to in_progress. The PATCH path still honours the codex readiness gate, so
 # unverified codex yields 400 the same way the old POST did. claude, cursor,
@@ -111,7 +119,7 @@ test_sandbox() {
     # 1. Create task (no sandbox on POST).
     step "creating task"
     local create_resp
-    create_resp=$(api POST "/api/tasks" \
+    create_resp=$(api POST "$WS/tasks" \
         -d '{"prompt":"who are you? answer in one sentence."}')
     local task_id
     task_id=$(echo "$create_resp" | jq -r '.id')
@@ -125,7 +133,7 @@ test_sandbox() {
     #    the runner's 4-tier resolver).
     step "pinning sandbox=$sb via PATCH"
     local pin_resp
-    pin_resp=$(api PATCH "/api/tasks/$task_id" -d "{\"sandbox\":\"$sb\"}")
+    pin_resp=$(api PATCH "$WS/tasks/$task_id" -d "{\"sandbox\":\"$sb\"}")
     local task_sandbox
     task_sandbox=$(echo "$pin_resp" | jq -r '.sandbox')
     if [ "$task_sandbox" = "$sb" ]; then
@@ -138,7 +146,7 @@ test_sandbox() {
     # 3. Trigger execution (move to in_progress).
     step "starting task"
     local patch_resp
-    patch_resp=$(api PATCH "/api/tasks/$task_id" -d '{"status":"in_progress"}')
+    patch_resp=$(api PATCH "$WS/tasks/$task_id" -d '{"status":"in_progress"}')
     local new_status
     new_status=$(echo "$patch_resp" | jq -r '.status')
     if [ "$new_status" = "in_progress" ]; then
@@ -158,19 +166,19 @@ test_sandbox() {
         # "waiting" means the agent finished but wants feedback.
         # Mark it as done.
         step "task is waiting, marking as done"
-        api POST "/api/tasks/$task_id/done" -d '{}' >/dev/null
+        api POST "$WS/tasks/$task_id/done" -d '{}' >/dev/null
         pass "task completed: waiting -> done"
     else
         fail "task ended with status: $final_status"
         # Print events for debugging.
         echo "    events:"
-        api GET "/api/tasks/$task_id/events" | jq -c '.[-5:][] | {type: .event_type, data: .data}' 2>/dev/null | sed 's/^/      /'
+        api GET "$WS/tasks/$task_id/events" | jq -c '.[-5:][] | {type: .event_type, data: .data}' 2>/dev/null | sed 's/^/      /'
         return
     fi
 
     # 5. Verify task result has output.
     local task_result
-    task_result=$(api GET "/api/tasks" | jq -r --arg id "$task_id" '.[] | select(.id == $id) | .result // empty')
+    task_result=$(api GET "$WS/tasks" | jq -r --arg id "$task_id" '.[] | select(.id == $id) | .result // empty')
     if [ -n "$task_result" ]; then
         pass "task has result: ${task_result:0:80}"
     else
@@ -183,7 +191,7 @@ test_sandbox() {
     local post_done_status
     local post_elapsed=0
     while [ "$post_elapsed" -lt 30 ]; do
-        post_done_status=$(api GET "/api/tasks" | jq -r --arg id "$task_id" '.[] | select(.id == $id) | .status')
+        post_done_status=$(api GET "$WS/tasks" | jq -r --arg id "$task_id" '.[] | select(.id == $id) | .status')
         if [ "$post_done_status" = "done" ]; then
             break
         fi
@@ -194,9 +202,9 @@ test_sandbox() {
     # 7. Archive the task.
     step "archiving task"
     local archive_resp
-    archive_resp=$(api PATCH "/api/tasks/$task_id" -d '{"archived":true}')
+    archive_resp=$(api PATCH "$WS/tasks/$task_id" -d '{"archived":true}')
     local archived
-    archived=$(api GET "/api/tasks?include_archived=true" | jq -r --arg id "$task_id" '.[] | select(.id == $id) | .archived')
+    archived=$(api GET "$WS/tasks?include_archived=true" | jq -r --arg id "$task_id" '.[] | select(.id == $id) | .archived')
     if [ "$archived" = "true" ]; then
         pass "task archived"
     else

@@ -111,20 +111,33 @@ func TestStatusLabel(t *testing.T) {
 	}
 }
 
+// serveWorkspaces answers like a server with the workspaces a and b, of which b
+// was opened last and has the given tasks.
+func serveWorkspaces(t *testing.T, tasks http.HandlerFunc) *httptest.Server {
+	t.Helper()
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/workspaces", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"workspaces":[{"id":"id-b","org":"local","name":"b"},{"id":"id-a","org":"local","name":"a"}]}`))
+	})
+	mux.HandleFunc("GET /api/o/local/w/id-a/tasks", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`[{"id":"22222222-of-a","status":"waiting"}]`))
+	})
+	mux.HandleFunc("GET /api/o/local/w/id-b/tasks", tasks)
+	ts := httptest.NewServer(mux)
+	t.Cleanup(ts.Close)
+	return ts
+}
+
 // TestFetchTasks validates successful task list fetching and error handling for
 // malformed JSON responses.
 func TestFetchTasks(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
-		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.URL.Path != "/api/tasks" {
-				t.Fatalf("unexpected path: %s", r.URL.Path)
-			}
+		ts := serveWorkspaces(t, func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`[{"id":"11111111-1111-1111-1111-111111111111","title":"A","status":"done","turns":1,"usage":{"cost_usd":1.23}}]`))
-		}))
-		defer ts.Close()
+		})
 
-		tasks, err := fetchTasks(t.Context(), ts.URL, "")
+		_, tasks, err := boardClient{addr: ts.URL}.board(t.Context())
 		if err != nil {
 			t.Fatalf("fetchTasks failed: %v", err)
 		}
@@ -137,13 +150,11 @@ func TestFetchTasks(t *testing.T) {
 	})
 
 	t.Run("invalid JSON", func(t *testing.T) {
-		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		ts := serveWorkspaces(t, func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = w.Write([]byte(`not-json`))
+		})
 
-		}))
-		defer ts.Close()
-
-		if _, err := fetchTasks(t.Context(), ts.URL, ""); err == nil {
+		if _, _, err := (boardClient{addr: ts.URL}).board(t.Context()); err == nil {
 			t.Fatal("expected error for invalid JSON")
 		}
 	})
@@ -159,7 +170,7 @@ func TestPrintBoard(t *testing.T) {
 	}
 
 	output := captureStdout(func() {
-		printBoard("http://localhost:8080", tasks)
+		printBoard("http://localhost:8080", "api", tasks)
 	})
 
 	for _, want := range []string{"Done", "Backlog", "Total:", "33333333", "$1.0000"} {
@@ -172,19 +183,13 @@ func TestPrintBoard(t *testing.T) {
 // TestRunStatus exercises both the formatted and --json output modes of the
 // status subcommand against a mock HTTP server.
 func TestRunStatus(t *testing.T) {
-	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/api/tasks":
-			if r.URL.Query().Get("include_archived") != "false" {
-				t.Fatalf("unexpected include_archived=%q", r.URL.Query().Get("include_archived"))
-			}
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`[{"id":"11111111-1111-1111-1111-111111111111","title":"A","status":"done","turns":1,"usage":{"cost_usd":0.1}}]`))
-		default:
-			http.NotFound(w, r)
+	ts := serveWorkspaces(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("include_archived") != "false" {
+			t.Errorf("unexpected include_archived=%q", r.URL.Query().Get("include_archived"))
 		}
-	}))
-	defer ts.Close()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`[{"id":"11111111-1111-1111-1111-111111111111","title":"A","status":"done","turns":1,"usage":{"cost_usd":0.1}}]`))
+	})
 
 	output := captureStdout(func() {
 		RunStatus("", []string{"--addr", ts.URL})
@@ -204,6 +209,21 @@ func TestRunStatus(t *testing.T) {
 	}
 }
 
+// TestRunStatus_NamedWorkspace checks that the command shows the board of the
+// workspace it is asked for, by name or by id, and not the one opened last.
+func TestRunStatus_NamedWorkspace(t *testing.T) {
+	ts := serveWorkspaces(t, func(http.ResponseWriter, *http.Request) { t.Error("the tasks of the workspace b were read") })
+	for _, name := range []string{"a", "id-a"} {
+		output := captureStdout(func() { RunStatus("", []string{"-addr", ts.URL, "-workspace", name}) })
+		if !strings.Contains(output, "22222222") || !strings.Contains(output, ts.URL+"  a ") {
+			t.Errorf("-workspace %s: %s, want the task of a", name, output)
+		}
+	}
+	if _, _, err := (boardClient{addr: ts.URL, workspace: "c"}).board(t.Context()); err == nil || !strings.Contains(err.Error(), `no workspace "c"`) {
+		t.Errorf("an unknown workspace: %v", err)
+	}
+}
+
 // TestFetchTasks_SendsBearer confirms the status command presents the
 // server API key: a local instance always has one (generated at startup
 // when none is configured), so an anonymous GET would 401.
@@ -214,18 +234,22 @@ func TestFetchTasks_SendsBearer(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/api/workspaces" {
+			_, _ = w.Write([]byte(`{"workspaces":[{"id":"w","org":"local"}]}`))
+			return
+		}
 		_, _ = w.Write([]byte(`[]`))
 	}))
 	defer ts.Close()
-	if _, err := fetchTasks(t.Context(), ts.URL, "k-123"); err != nil {
-		t.Fatalf("fetchTasks with key: %v", err)
+	if _, _, err := (boardClient{addr: ts.URL, key: "k-123"}).board(t.Context()); err != nil {
+		t.Fatalf("with key: %v", err)
 	}
-	if _, err := fetchTasks(t.Context(), ts.URL, ""); err == nil {
-		t.Fatal("fetchTasks without key decoded a 401 body as success")
+	if _, _, err := (boardClient{addr: ts.URL}).board(t.Context()); err == nil {
+		t.Fatal("without key a 401 was taken for a board")
 	}
 }
 
-// TestFetchTasks_ReadBodyError verifies that fetchTasks returns an error when
+// TestFetchTasks_ReadBodyError verifies that the client returns an error when
 // the response body cannot be read.
 func TestFetchTasks_ReadBodyError(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -244,16 +268,16 @@ func TestFetchTasks_ReadBodyError(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	_, err := fetchTasks(t.Context(), ts.URL, "")
+	_, _, err := boardClient{addr: ts.URL}.board(t.Context())
 	if err == nil {
 		t.Fatal("expected error when body read fails or JSON is truncated")
 	}
 }
 
-// TestFetchTasks_ServerDown verifies that fetchTasks returns an error when
+// TestFetchTasks_ServerDown verifies that the client returns an error when
 // the server is unreachable.
 func TestFetchTasks_ServerDown(t *testing.T) {
-	_, err := fetchTasks(t.Context(), "http://127.0.0.1:1", "")
+	_, _, err := boardClient{addr: "http://127.0.0.1:1"}.board(t.Context())
 	if err == nil {
 		t.Fatal("expected error for unreachable server")
 	}

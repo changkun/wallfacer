@@ -11,18 +11,16 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 )
 
-// StreamTasks sends the tasks of the open workspace and every change to them as
-// server-sent events, and follows when another workspace is opened. While none
-// is open it waits for one.
+// StreamTasks sends the tasks of the workspace and every change to them as
+// server-sent events. It ends when the workspace is deleted.
 //
 //	snapshot      all live tasks, with include_archived=true the archived ones
-//	              too; the first event of a workspace
+//	              too
 //	task-updated  a task as it is now: created, changed, archived, taken out of
 //	              the archive or restored
 //	task-deleted  {"id"} of a task that was deleted
-//	workspace     {"id"} of the workspace that is open now, empty for none; its
-//	              snapshot follows
-//	active_groups task counts of every workspace with an open store
+//	counts        how many tasks are at work and waiting in every workspace of
+//	              the viewer, this one included
 //	heartbeat     nothing has happened
 //
 // A client that connects again with the id of the last event it received, in
@@ -36,17 +34,20 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	stream.Flush() // without an open workspace the first event may be long in coming
+	// Before the tasks are read, so that no change falls in between.
+	subscription, changes := b.store.Subscribe()
+	defer b.store.Unsubscribe(subscription)
+	elsewhere, changed := b.boards.changed.SubscribeWake()
+	defer b.boards.changed.UnsubscribeWake(elsewhere)
 
-	// Before the open workspace is read, so that no switch falls in between.
-	id, switches := b.workspace.Subscribe()
-	defer b.workspace.Unsubscribe(id)
 	s := boardStream{
-		out: stream, b: b, viewer: principalFromRequest(r),
+		Board: b, out: stream, viewer: principalFromRequest(r),
 		includeArchived: query.Get("include_archived") == "true",
 	}
-	defer s.leave()
-	if err := s.resume(r.Context(), b.currentBoard(), lastEventID); err != nil {
+	if err := s.catchUp(r.Context(), lastEventID); err != nil {
+		return
+	}
+	if err := s.sendCounts(r.Context()); err != nil {
 		return
 	}
 
@@ -57,16 +58,13 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-r.Context().Done():
 			return
-		case <-switches:
-			// A changed folder of the same workspace is announced here as well.
-			if now := b.currentBoard(); now != s.board {
-				err = s.switchTo(r.Context(), now)
-			}
-		case delta, ok := <-s.changes:
+		case delta, ok := <-changes:
 			if !ok { // too slow for the changes; the client connects again
 				return
 			}
-			err = s.change(r.Context(), delta)
+			err = s.change(delta)
+		case <-changed:
+			err = s.sendCounts(r.Context())
 		case <-keepalive.C:
 			err = stream.Heartbeat()
 		}

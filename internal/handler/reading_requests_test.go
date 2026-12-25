@@ -141,9 +141,9 @@ func TestReadRequest_TranscriptWithDamagedLines(t *testing.T) {
 func TestReadRequest_StatsForTheLastDays(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
-	now := time.Now().UTC()
+	now, key := time.Now().UTC(), dataKey(t, a)
 	for _, age := range []int{1, 40} {
-		must(t, store.AppendAgentSessionUsage(a.config, "group", store.TurnUsageRecord{Timestamp: now.AddDate(0, 0, -age), CostUSD: 1}))
+		must(t, store.AppendAgentSessionUsage(a.config, key, store.TurnUsageRecord{Timestamp: now.AddDate(0, 0, -age), CostUSD: 1}))
 	}
 	type stats struct {
 		Sessions map[string]struct {
@@ -151,9 +151,9 @@ func TestReadRequest_StatsForTheLastDays(t *testing.T) {
 		} `json:"agent_sessions"`
 	}
 	for query, want := range map[string]int{"": 2, "?days=7": 1} {
-		rec := a.do(http.MethodGet, "/api/stats"+query, "")
+		rec := a.do(http.MethodGet, "/stats"+query, "")
 		wantReply(t, rec, http.StatusOK, "")
-		if got := decode[stats](t, rec).Sessions["group"].Rounds; got != want {
+		if got := decode[stats](t, rec).Sessions[key].Rounds; got != want {
 			t.Errorf("stats%s count %d rounds, want %d", query, got, want)
 		}
 	}

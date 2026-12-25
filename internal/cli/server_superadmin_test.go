@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
 // fakeAuthProvider is a sign-in for routes that only ask whether there is one.
@@ -44,7 +45,7 @@ func newSuperadminMuxHandler(t *testing.T, cloud bool) http.Handler {
 		WorktreesDir: workdir + "/worktrees",
 		Workspaces:   []string{workdir},
 	})
-	h := handler.NewHandler(s, r, workdir, []string{workdir}, nil)
+	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	if cloud {
 		h.SetAuth(fakeAuthProvider{})
 	}
@@ -57,7 +58,7 @@ func newSuperadminMuxHandler(t *testing.T, cloud bool) http.Handler {
 // returns a non-error status.
 func TestAdminRebuildIndex_CloudSuperadmin200(t *testing.T) {
 	mux := newSuperadminMuxHandler(t, true)
-	req := httptest.NewRequest(http.MethodPost, "/api/admin/rebuild-index", nil)
+	req := httptest.NewRequest(http.MethodPost, "/api/o/personal/w/"+workspacetest.ID+"/rebuild-index", nil)
 	req = req.WithContext(auth.WithIdentity(req.Context(), &authkit.Identity{Sub: "root", Roles: []string{authkit.RolePlatformAdmin}}))
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
@@ -80,7 +81,7 @@ func TestAdminRebuildIndex_Refused(t *testing.T) {
 		{"nobody", nil, http.StatusUnauthorized, "sign_in_required"},
 		{"alice", &authkit.Identity{Sub: "alice"}, http.StatusForbidden, "administrator_required"},
 	} {
-		req := httptest.NewRequest(http.MethodPost, "/api/admin/rebuild-index", nil)
+		req := httptest.NewRequest(http.MethodPost, inWorkspace+"/rebuild-index", nil)
 		if tt.id != nil {
 			req = req.WithContext(auth.WithIdentity(req.Context(), tt.id))
 		}
@@ -98,7 +99,7 @@ func TestAdminRebuildIndex_Refused(t *testing.T) {
 // behavior and the spec requires it.
 func TestAdminRebuildIndex_LocalMode200(t *testing.T) {
 	mux := newSuperadminMuxHandler(t, false)
-	req := httptest.NewRequest(http.MethodPost, "/api/admin/rebuild-index", nil)
+	req := httptest.NewRequest(http.MethodPost, inWorkspace+"/rebuild-index", nil)
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
 

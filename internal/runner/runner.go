@@ -126,6 +126,7 @@ type Runner struct {
 	oversightMu      syncmap.Map[string, *sync.Mutex] // per-task mutex for serializing oversight generation
 	launchCB         *circuitbreaker.Breaker          // circuit breaker for launches of task agents
 	backend          executor.Backend                 // starts the agents
+	maxAgents        int                              // how many of them run at once; the backend makes the others wait
 	backgroundWg     trackedwg.WaitGroup              // tracks fire-and-forget background goroutines
 	stopReasonMu     sync.RWMutex
 	onStopReason     func(taskID uuid.UUID, stopReason string)
@@ -353,6 +354,7 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 		MaxAgents:      cfg.MaxAgents,
 	})
 	r.backend = hb
+	r.maxAgents = cfg.MaxAgents
 	r.reg = cfg.Reg
 
 	if r.workspaceManager != nil {
@@ -400,11 +402,6 @@ func (r *Runner) ReloadFlows() error {
 	return r.flows.reload()
 }
 
-// WorkspaceManager returns the runner's workspace manager.
-func (r *Runner) WorkspaceManager() *workspace.Manager {
-	return r.workspaceManager
-}
-
 // EnvFile returns the path to the env file with the settings of agents.
 func (r *Runner) EnvFile() string {
 	return r.envFile
@@ -419,6 +416,10 @@ func (r *Runner) WorktreesDir() string {
 func (r *Runner) Prompts() *prompts.Manager {
 	return r.promptsMgr
 }
+
+// MaxAgents returns how many agents run at once in the whole server, 0 for any
+// number.
+func (r *Runner) MaxAgents() int { return r.maxAgents }
 
 // SandboxBackend returns the backend that starts the agents.
 func (r *Runner) SandboxBackend() executor.Backend {

@@ -22,11 +22,11 @@ import (
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/metrics"
 
-	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
 // newTestServer creates an in-process HTTP server backed by a real store and a
@@ -58,7 +58,7 @@ func newTestServer(t *testing.T) (*httptest.Server, *runnertest.MockRunner, *sto
 		EnvFilePath: envPath,
 	}
 
-	h := handler.NewHandler(s, mock, workdir, []string{workdir}, metrics.NewRegistry())
+	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), mock, workdir)
 	mux := BuildMux(h, metrics.NewRegistry(), IndexViewData{}, testFS(t), nil, false)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
@@ -111,7 +111,7 @@ func patchJSON(t *testing.T, url, body string) *http.Response {
 // mustCreateTask creates a task via the API and returns its ID.
 func mustCreateTask(t *testing.T, srvURL string) uuid.UUID {
 	t.Helper()
-	resp := postJSON(t, srvURL+"/api/tasks", `{"prompt":"test task"}`)
+	resp := postJSON(t, srvURL+inWorkspace+"/tasks", `{"prompt":"test task"}`)
 	defer func() {
 		_ = resp.Body.Close()
 	}()
@@ -132,7 +132,7 @@ func TestCreateAndListTask(t *testing.T) {
 	srv, _, _ := newTestServer(t)
 
 	// Create a task.
-	resp := postJSON(t, srv.URL+"/api/tasks", `{"prompt":"hello"}`)
+	resp := postJSON(t, srv.URL+inWorkspace+"/tasks", `{"prompt":"hello"}`)
 	defer func() {
 		_ = resp.Body.Close()
 	}()
@@ -152,15 +152,15 @@ func TestCreateAndListTask(t *testing.T) {
 	}
 
 	// List tasks and find the one we just created.
-	listResp, err := http.Get(srv.URL + "/api/tasks")
+	listResp, err := http.Get(srv.URL + inWorkspace + "/tasks")
 	if err != nil {
-		t.Fatalf("GET /api/tasks: %v", err)
+		t.Fatalf("GET /tasks: %v", err)
 	}
 	defer func() {
 		_ = listResp.Body.Close()
 	}()
 	if listResp.StatusCode != http.StatusOK {
-		t.Fatalf("GET /api/tasks: status %d", listResp.StatusCode)
+		t.Fatalf("GET /tasks: status %d", listResp.StatusCode)
 	}
 	var tasks []store.Task
 	if err := json.UnmarshalRead(listResp.Body, &tasks, jsonopt.Read); err != nil {
@@ -189,7 +189,7 @@ func TestPatchTaskToInProgress(t *testing.T) {
 
 	// PATCH status to in_progress.
 	req, _ := http.NewRequest(http.MethodPatch,
-		fmt.Sprintf("%s/api/tasks/%s", srv.URL, taskID),
+		fmt.Sprintf("%s%s/tasks/%s", srv.URL, inWorkspace, taskID),
 		bytes.NewBufferString(`{"status":"in_progress"}`))
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := http.DefaultClient.Do(req)
@@ -220,7 +220,7 @@ func TestCancelTask(t *testing.T) {
 	taskID := mustCreateTask(t, srv.URL)
 
 	// Cancel the task via PATCH (the dedicated /cancel POST was folded in).
-	resp := patchJSON(t, fmt.Sprintf("%s/api/tasks/%s", srv.URL, taskID), `{"status":"cancelled"}`)
+	resp := patchJSON(t, fmt.Sprintf("%s%s/tasks/%s", srv.URL, inWorkspace, taskID), `{"status":"cancelled"}`)
 	defer func() {
 		_ = resp.Body.Close()
 	}()
@@ -230,9 +230,9 @@ func TestCancelTask(t *testing.T) {
 	}
 
 	// Verify the status is now "cancelled".
-	listResp, err := http.Get(srv.URL + "/api/tasks")
+	listResp, err := http.Get(srv.URL + inWorkspace + "/tasks")
 	if err != nil {
-		t.Fatalf("GET /api/tasks: %v", err)
+		t.Fatalf("GET /tasks: %v", err)
 	}
 	defer func() {
 		_ = listResp.Body.Close()
@@ -258,7 +258,7 @@ func TestGetTaskEvents(t *testing.T) {
 	srv, _, _ := newTestServer(t)
 	taskID := mustCreateTask(t, srv.URL)
 
-	evResp, err := http.Get(fmt.Sprintf("%s/api/tasks/%s/events", srv.URL, taskID))
+	evResp, err := http.Get(fmt.Sprintf("%s%s/tasks/%s/events", srv.URL, inWorkspace, taskID))
 	if err != nil {
 		t.Fatalf("GET events: %v", err)
 	}
@@ -340,19 +340,19 @@ func TestSSETaskStream(t *testing.T) {
 	defer cancel()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
-		srv.URL+"/api/tasks/stream", nil)
+		srv.URL+inWorkspace+"/tasks/stream", nil)
 	if err != nil {
 		t.Fatalf("build request: %v", err)
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		t.Fatalf("GET /api/tasks/stream: %v", err)
+		t.Fatalf("GET /tasks/stream: %v", err)
 	}
 	defer func() {
 		_ = resp.Body.Close()
 	}()
 	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("GET /api/tasks/stream: status %d", resp.StatusCode)
+		t.Fatalf("GET /tasks/stream: status %d", resp.StatusCode)
 	}
 
 	data := readFirstSSEData(t, resp.Body)
@@ -368,7 +368,7 @@ func TestUnknownTaskID(t *testing.T) {
 	srv, _, _ := newTestServer(t)
 
 	nonExistent := uuid.MustParse("00000000-0000-0000-0000-000000000000")
-	resp := patchJSON(t, fmt.Sprintf("%s/api/tasks/%s", srv.URL, nonExistent), `{"status":"cancelled"}`)
+	resp := patchJSON(t, fmt.Sprintf("%s%s/tasks/%s", srv.URL, inWorkspace, nonExistent), `{"status":"cancelled"}`)
 	defer func() {
 		_ = resp.Body.Close()
 	}()
@@ -382,7 +382,7 @@ func TestUnknownTaskID(t *testing.T) {
 func TestInvalidJSON(t *testing.T) {
 	srv, _, _ := newTestServer(t)
 
-	resp := postJSON(t, srv.URL+"/api/tasks", `{bad json`)
+	resp := postJSON(t, srv.URL+inWorkspace+"/tasks", `{bad json`)
 	defer func() {
 		_ = resp.Body.Close()
 	}()

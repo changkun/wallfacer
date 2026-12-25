@@ -34,16 +34,6 @@ export interface AccountOrganization {
 }
 
 /**
- * activeGroupInfo describes a workspace group with open stores,
- * including per-status task counts for the frontend to display.
- */
-export interface ActiveGroup {
-  key: string;
-  in_progress: number;
-  waiting: number;
-}
-
-/**
  * AgentResponse is an agent as the console shows it. How the runner starts it,
  * such as its mounts and the parser of its output, is not part of it.
  */
@@ -86,16 +76,12 @@ export interface ArtifactList {
   artifacts: ArtifactInfo[] | null;
 }
 
-/**
- * automationSwitches says what the automation of the open workspace does by
- * itself.
- */
+/** automationSwitches says what the automation of a workspace does by itself. */
 export interface AutomationSwitches {
   autoimplement: boolean;
   autotest: boolean;
   autosubmit: boolean;
   autosync: boolean;
-  autopush: boolean;
   review: boolean;
 }
 
@@ -468,16 +454,6 @@ export type GraphNodeKind = 'spec' | 'task';
  */
 export type HarnessID = 'claude' | 'codex' | 'cursor' | 'opencode' | 'pi' | 'topos';
 
-/** keyedGroup is a workspace with the key that activeGroupInfo names it by. */
-export interface KeyedWorkspace {
-  id?: string;
-  name?: string;
-  workspaces: string[] | null;
-  key: string;
-  max_parallel?: number;
-  max_test_parallel?: number;
-}
-
 /** orgEntry is an organization of the signed-in user. */
 export interface Organization {
   id: string;
@@ -729,20 +705,10 @@ export interface Saved {
   status: string;
 }
 
-/**
- * configResponse is what the console needs to know about the server and the
- * open workspace.
- */
-export interface ServerSettings extends AutomationSwitches {
+/** configResponse is what the console needs to know about the server. */
+export interface ServerSettings {
   version: string;
   prompts_dir: string;
-  /** the folders of the open workspace */
-  workspaces: string[] | null;
-  workspace_id: string;
-  workspace_groups: KeyedWorkspace[] | null;
-  active_groups: ActiveGroup[] | null;
-  /** of the open workspace; 0 without a workspace or a limit */
-  max_parallel: number;
   sandbox_activities: SandboxActivity[] | null;
   sandboxes: HarnessID[] | null;
   /** works on a task that names none */
@@ -752,10 +718,10 @@ export interface ServerSettings extends AutomationSwitches {
   sandbox_reasons: Record<string, string> | null;
   activity_sandboxes: Record<string, HarnessID> | null;
   default_model: string;
+  /** whether what automation commits is pushed, in every workspace */
+  autopush: boolean;
   /** whether reviews run on this computer; not on Windows */
   review_supported: boolean;
-  watcher_health: WatcherHealth[] | null;
-  payload_limits: PayloadLimits;
   terminal_enabled: boolean;
   agent_session_window_days: number;
   auth_enabled: boolean;
@@ -1314,6 +1280,17 @@ export interface TaskCommit {
   patch_truncated?: boolean;
 }
 
+/**
+ * taskCounts says how many tasks of a workspace are at work and how many wait for
+ * a person. A workspace without either is not mentioned.
+ */
+export interface TaskCounts {
+  /** its id */
+  workspace: string;
+  in_progress: number;
+  waiting: number;
+}
+
 /** taskDiff is what a task changed, as one patch over all its repositories. */
 export interface TaskDiff {
   diff: string;
@@ -1613,23 +1590,35 @@ export interface WatcherHealth {
  */
 export interface WorkspaceList {
   workspaces: WorkspaceRecord[] | null;
-  /** empty without an open one */
-  active_id: string;
   /** whether POST /api/workspaces/pick-folder can open a window */
   folder_window: boolean;
 }
 
-/** workspaceDTO is the JSON shape of a workspace returned by the CRUD endpoints. */
+/** workspaceDTO is a workspace as the console sees it. */
 export interface WorkspaceRecord {
   id: string;
+  /** what its address names as the organization */
+  org: string;
   name: string;
   folders: string[] | null;
   dormant: boolean;
-  active: boolean;
   max_parallel?: number;
   max_test_parallel?: number;
-  /** when it was opened last, in RFC3339 */
+  /** when somebody went to it last, in RFC3339 */
   opened_at?: string;
+}
+
+/**
+ * workspaceState is what the console needs to know about the workspace that it
+ * shows, apart from its tasks.
+ */
+export interface WorkspaceState {
+  workspace: WorkspaceRecord;
+  /** how many of its tasks run at once, 0 for any number */
+  parallel_limit: number;
+  automation: AutomationSwitches;
+  watcher_health: WatcherHealth[] | null;
+  payload_limits: PayloadLimits;
 }
 
 export type deviceStatus = 'denied' | 'done' | 'expired' | 'failed' | 'idle' | 'pending';

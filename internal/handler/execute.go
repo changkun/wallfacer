@@ -122,7 +122,7 @@ func (b *Board) SubmitFeedback(w http.ResponseWriter, r *http.Request, id uuid.U
 		return
 	}
 
-	s := b.currentStore()
+	s := b.store
 
 	// The automatic submit changes a waiting task under the same lock. Without
 	// it, a commit could remove the worktrees that the agent is to go on in.
@@ -270,7 +270,7 @@ func (b *Board) runCommitTransition(s *store.Store, taskID uuid.UUID, sessionID 
 // CompleteTask accepts the work of a waiting task. What is in its worktrees is
 // committed in the background, and a task without any is done at once.
 func (b *Board) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s := b.currentStore()
+	s := b.store
 
 	// The automatic submit changes a waiting task under the same lock. Without
 	// it, both could start a commit of the same worktrees.
@@ -412,7 +412,7 @@ func (b *Board) cascadeDisableRoutineIfLastLiveInstance(ctx context.Context, can
 	if routineID == uuid.Nil {
 		return
 	}
-	s := b.currentStore()
+	s := b.store
 	routine, err := s.GetTask(ctx, routineID)
 	if err != nil || routine == nil || !routine.IsRoutine() {
 		return
@@ -489,7 +489,7 @@ func markCancelled(ctx context.Context, s *store.Store, id uuid.UUID) (*store.Ta
 // children — done, failed, cancelled — are left alone so their results remain
 // inspectable. Errors are logged but not returned; cascade is best-effort.
 func (b *Board) cascadeCancelRoutineChildren(ctx context.Context, routineID uuid.UUID) {
-	s := b.currentStore()
+	s := b.store
 	tasks := s.ListTasks(ctx, false)
 	wantTag := "spawned-by:" + routineID.String()
 	for _, t := range tasks {
@@ -518,7 +518,7 @@ func (b *Board) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		return
 	}
 
-	s := b.currentStore()
+	s := b.store
 
 	promoteMu.Lock()
 	defer promoteMu.Unlock()
@@ -616,7 +616,7 @@ func (b *Board) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 		return
 	}
 
-	s := b.currentStore()
+	s := b.store
 
 	// The automatic submit changes a waiting task under the same lock. Without
 	// it, the task could be committed while the test starts.
@@ -684,7 +684,7 @@ func (b *Board) ReviewTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		fail(w, r, failReviewUnsupported, nil)
 		return
 	}
-	s := b.currentStore()
+	s := b.store
 
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
@@ -763,7 +763,7 @@ func unfinishedInWorktrees(ctx context.Context, task *store.Task) (bool, error) 
 // SyncTask rebases the worktrees of a task onto its base branches. No agent runs
 // for it, so it does not wait for room.
 func (b *Board) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s := b.currentStore()
+	s := b.store
 
 	// The watchers change a waiting task under the same lock. Without it, a
 	// commit could start between the look at the task and its sync.

@@ -47,7 +47,7 @@ func openTerminal(t *testing.T, a *api) terminal {
 	t.Cleanup(srv.Close)
 	ctx, cancel := context.WithTimeout(t.Context(), waitLimit)
 	t.Cleanup(cancel)
-	conn, resp, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http")+"/api/terminal/ws?cols=wide&rows=-1", nil)
+	conn, resp, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http")+a.address("/terminal/ws?cols=wide&rows=-1"), nil)
 	must(t, err)
 	if resp.Body != nil {
 		t.Cleanup(func() { _ = resp.Body.Close() })

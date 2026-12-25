@@ -35,11 +35,11 @@ func TestTaskRequest_CreateTakesEverySetting(t *testing.T) {
 	a := newAPI(t)
 	first := a.seed(t, store.TaskStatusBacklog, "").String()
 
-	rec := a.do(http.MethodPost, "/api/tasks", `{`+completeTask+`,"depends_on":["`+first+`"]}`)
+	rec := a.do(http.MethodPost, "/tasks", `{`+completeTask+`,"depends_on":["`+first+`"]}`)
 	wantReply(t, rec, http.StatusCreated, "")
 	wantCompleteTask(t, a.task(t, decode[store.Task](t, rec).ID), first)
 
-	rec = a.do(http.MethodPost, "/api/tasks/batch", `{"tasks":[{`+completeTask+`,"depends_on":["`+first+`"]}]}`)
+	rec = a.do(http.MethodPost, "/tasks/batch", `{"tasks":[{`+completeTask+`,"depends_on":["`+first+`"]}]}`)
 	wantReply(t, rec, http.StatusCreated, "")
 	batch := decode[struct {
 		Tasks []store.Task `json:"tasks"`
@@ -71,13 +71,13 @@ func TestTaskRequest_EverySettingIsChecked(t *testing.T) {
 		"not a setting at all": {`"colour":"red"`, http.StatusBadRequest, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
-			wantReply(t, a.do(http.MethodPost, "/api/tasks", `{"prompt":"x",`+tc.field+`}`), tc.status, tc.code)
-			wantReply(t, a.do(http.MethodPost, "/api/tasks/batch",
+			wantReply(t, a.do(http.MethodPost, "/tasks", `{"prompt":"x",`+tc.field+`}`), tc.status, tc.code)
+			wantReply(t, a.do(http.MethodPost, "/tasks/batch",
 				`{"tasks":[{"prompt":"fine"},{"ref":"second","prompt":"x",`+tc.field+`}]}`), tc.status, tc.code)
 			wantReply(t, a.patch(id, `{`+tc.field+`}`), tc.status, tc.code)
 		})
 	}
-	wantReply(t, a.do(http.MethodPost, "/api/tasks", `{"prompt":"x","flow":"nowhere"}`),
+	wantReply(t, a.do(http.MethodPost, "/tasks", `{"prompt":"x","flow":"nowhere"}`),
 		http.StatusUnprocessableEntity, `"task_flow_unknown"`)
 
 	if tasks := a.s.ListTasks(t.Context(), true); len(tasks) != 1 {
@@ -93,7 +93,7 @@ func TestTaskRequest_BatchIsCreatedWholeOrNotAtAll(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
 	a.b.failSavesAfter(1)
-	rec := a.do(http.MethodPost, "/api/tasks/batch", `{"tasks":[{"prompt":"one"},{"prompt":"two"}]}`)
+	rec := a.do(http.MethodPost, "/tasks/batch", `{"tasks":[{"prompt":"one"},{"prompt":"two"}]}`)
 	wantReply(t, rec, http.StatusInternalServerError, `"task_not_saved"`)
 	if tasks := a.s.ListTasks(t.Context(), true); len(tasks) != 0 {
 		t.Errorf("%d tasks exist, want none", len(tasks))

@@ -4,7 +4,6 @@
 package handler
 
 import (
-	"context"
 	"io/fs"
 	"net/http"
 	"net/url"
@@ -61,13 +60,13 @@ func artifactContentType(name string) (string, bool) {
 // one; an artifact in such a window brings this policy with it again.
 const artifactPolicy = "sandbox allow-scripts allow-forms allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox"
 
-// artifactsRoot resolves the artifacts directory for the active workspace.
+// artifactsRoot resolves the artifacts directory for the workspace.
 // Artifacts are served from the first configured workspace folder only, which
 // is where chat and spec agents write (their CWD is workspaces[0]); this keeps
 // a path unambiguous even when a multi-folder workspace holds the same file
-// name twice. Returns "" when no workspace is active.
-func (b *Board) artifactsRoot(ctx context.Context) string {
-	ws := b.visibleWorkspaces(ctx)
+// name twice. Returns "" for a workspace without a folder.
+func (b *Board) artifactsRoot() string {
+	ws := b.folders()
 	if len(ws) == 0 {
 		return ""
 	}
@@ -94,7 +93,7 @@ type artifactList struct {
 // newest first. Non-web files and generated/dependency directories are omitted.
 func (b *Board) ListArtifacts(w http.ResponseWriter, r *http.Request) {
 	out := make([]ArtifactInfo, 0, 16)
-	root := b.artifactsRoot(r.Context())
+	root := b.artifactsRoot()
 	if root != "" {
 		ticket := b.artifactTickets.issue(root, time.Now())
 		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {

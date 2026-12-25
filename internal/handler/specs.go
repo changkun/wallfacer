@@ -4,7 +4,6 @@
 package handler
 
 import (
-	"context"
 	"encoding/json/v2"
 	"log/slog"
 	"maps"
@@ -42,14 +41,14 @@ type specTreeResponse struct {
 	Groups []specGroup `json:"groups"`
 }
 
-// specTree reads the spec trees of the visible workspace. A folder is left out
+// specTree reads the spec trees of the workspace. A folder is left out
 // when it has neither specs nor a roadmap (specs/README.md).
-func (b *Board) specTree(ctx context.Context) specTreeResponse {
+func (b *Board) specTree() specTreeResponse {
 	out := specTreeResponse{
 		Progress: map[string]spec.Progress{},
 		Groups:   []specGroup{},
 	}
-	for _, ws := range b.visibleWorkspaces(ctx) {
+	for _, ws := range b.folders() {
 		tree, err := spec.BuildTree(filepath.Join(ws, "specs"))
 		if err != nil {
 			continue // the folder has no specs
@@ -81,7 +80,7 @@ func (b *Board) specTree(ctx context.Context) specTreeResponse {
 // grouped per workspace folder (Groups), so the navigation can show specs from
 // different folders separately while older consumers keep working.
 func (b *Board) GetSpecTree(w http.ResponseWriter, r *http.Request) {
-	httpjson.Write(w, http.StatusOK, b.specTree(r.Context()))
+	httpjson.Write(w, http.StatusOK, b.specTree())
 }
 
 // SpecTreeStream sends SSE notifications when the spec tree changes.
@@ -107,7 +106,7 @@ func (b *Board) SpecTreeStream(w http.ResponseWriter, r *http.Request) {
 		return data, true
 	}
 
-	curData, ok := send(b.specTree(r.Context()))
+	curData, ok := send(b.specTree())
 	if !ok {
 		return
 	}
@@ -127,7 +126,7 @@ func (b *Board) SpecTreeStream(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-ticker.C:
-			nextData, err := json.Marshal(b.specTree(r.Context()), jsonopt.Write)
+			nextData, err := json.Marshal(b.specTree(), jsonopt.Write)
 			if err != nil {
 				continue
 			}

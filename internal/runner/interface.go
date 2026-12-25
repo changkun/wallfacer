@@ -17,7 +17,6 @@ import (
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // Interface is the set of methods on *Runner that internal/handler/ calls. Tests
@@ -37,6 +36,10 @@ type Interface interface {
 	ListProcesses() ([]executor.Process, error)
 	TaskLogReader(taskID uuid.UUID) *livelog.Reader
 	StopAgents(taskID uuid.UUID)
+	MaxAgents() int
+
+	// SandboxBackend starts the agents of the chats, which are about no task.
+	SandboxBackend() executor.Backend
 
 	// The circuit breaker of launches.
 	LaunchBreakerAllow() bool
@@ -50,7 +53,7 @@ type Interface interface {
 	// Title & oversight generation.
 	GenerateTitleBackground(taskID uuid.UUID, prompt string)
 	GenerateOversightBackground(taskID uuid.UUID)
-	GenerateBoardManifest(ctx context.Context, selfTaskID uuid.UUID, mountWorktrees bool) (*BoardManifest, error)
+	GenerateBoardManifest(workspaceKey string, selfTaskID uuid.UUID, mountWorktrees bool) (*BoardManifest, error)
 
 	// Commit-message generation (task-free flavor). Used by callers that do
 	// not have a task ID in scope, e.g. the plan commit pipeline.
@@ -90,7 +93,6 @@ type Interface interface {
 	// Configuration accessors.
 	EnvFile() string
 	Prompts() *prompts.Manager
-	WorkspaceManager() *workspace.Manager
 
 	// Agents catalog accessors (merged built-in + user-authored).
 	AgentsRegistry() *agents.Registry

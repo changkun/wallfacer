@@ -76,7 +76,7 @@ func (b *Board) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	if !ok {
 		return
 	}
-	s := b.currentStore()
+	s := b.store
 	if refused := b.changeTask(r.Context(), s, id, c); refused != nil {
 		refused.answer(w, r)
 		return
@@ -204,7 +204,7 @@ func (b *Board) checkMove(task *store.Task, to store.TaskStatus) *refusal {
 	if task.IsRoutine() {
 		return &refusal{failure: failTaskIsRoutine}
 	}
-	if to == store.TaskStatusInProgress && len(b.currentWorkspaces()) == 0 {
+	if to == store.TaskStatusInProgress && len(b.folders()) == 0 {
 		return &refusal{failure: failNoWorkspace}
 	}
 	if locked, thread := b.isTaskLockedByAgent(task.ID.String()); locked && to != task.Status {

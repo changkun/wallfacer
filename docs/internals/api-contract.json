@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 146,
+  "route_count": 148,
   "routes": [
     {
       "method": "GET",
@@ -13,7 +13,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/debug/spans",
+      "pattern": "/api/o/{org}/w/{workspace}/debug/spans",
       "name": "GetSpanStats",
       "description": "Aggregate span timing statistics across all tasks.",
       "tags": [
@@ -31,7 +31,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/debug/board",
+      "pattern": "/api/o/{org}/w/{workspace}/debug/board",
       "name": "BoardManifest",
       "description": "Board manifest as seen by a hypothetical new task (no self-task, no worktree mounts).",
       "tags": [
@@ -40,7 +40,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/tasks/{id}/board",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/board",
       "name": "TaskBoardManifest",
       "description": "Board manifest as it appeared to a specific task (is_self=true, MountWorktrees applied).",
       "tags": [
@@ -50,7 +50,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/files",
+      "pattern": "/api/o/{org}/w/{workspace}/files",
       "name": "GetFiles",
       "description": "File listing for @ mention autocomplete.",
       "tags": [
@@ -61,7 +61,7 @@
       "method": "GET",
       "pattern": "/api/config",
       "name": "GetConfig",
-      "description": "Get server configuration (workspaces, autoimplement flags, sandbox list).",
+      "description": "Get the settings of the server: its version, the agents that can be used, sign-in and GitHub.",
       "tags": [
         "config"
       ]
@@ -70,7 +70,7 @@
       "method": "PUT",
       "pattern": "/api/config",
       "name": "UpdateConfig",
-      "description": "Update server configuration (autoimplement, autotest, autosubmit, sandbox assignments).",
+      "description": "Change the settings of the server that the body has (autopush).",
       "tags": [
         "config"
       ]
@@ -97,7 +97,7 @@
       "method": "GET",
       "pattern": "/api/workspaces",
       "name": "ListWorkspaces",
-      "description": "List workspaces visible to the caller, the one opened last first, each flagged active or dormant.",
+      "description": "List workspaces visible to the caller, the one opened last first.",
       "tags": [
         "workspaces"
       ]
@@ -124,23 +124,41 @@
       "method": "DELETE",
       "pattern": "/api/workspaces/{id}",
       "name": "DeleteWorkspace",
-      "description": "Delete a workspace record (its data directory is left on disk).",
+      "description": "Delete a workspace with its tasks and chats. The requests about it that are still open end.",
       "tags": [
         "workspaces"
       ]
     },
     {
       "method": "POST",
-      "pattern": "/api/workspaces/{id}/activate",
-      "name": "ActivateWorkspace",
-      "description": "Activate a workspace by id and switch the scoped task board.",
+      "pattern": "/api/workspaces/{id}/open",
+      "name": "OpenWorkspace",
+      "description": "Open a workspace, remember it as the one opened last, and return what GetWorkspace does. Nobody else's window changes.",
       "tags": [
         "workspaces"
       ]
     },
     {
       "method": "GET",
-      "pattern": "/api/routines",
+      "pattern": "/api/o/{org}/w/{workspace}",
+      "name": "GetWorkspace",
+      "description": "Get a workspace: its folders, its limit of parallel tasks, its automation switches and the state of its watchers.",
+      "tags": [
+        "workspaces"
+      ]
+    },
+    {
+      "method": "PUT",
+      "pattern": "/api/o/{org}/w/{workspace}/automation",
+      "name": "UpdateAutomation",
+      "description": "Set the automation switches of a workspace that the body has (autoimplement, autotest, autosubmit, autosync, review).",
+      "tags": [
+        "workspaces"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/routines",
       "name": "ListRoutines",
       "description": "List routine task cards with their schedules and next-run times.",
       "tags": [
@@ -149,7 +167,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/routines",
+      "pattern": "/api/o/{org}/w/{workspace}/routines",
       "name": "CreateRoutine",
       "description": "Create a new routine card that spawns instance tasks on a fixed interval.",
       "tags": [
@@ -158,7 +176,7 @@
     },
     {
       "method": "PATCH",
-      "pattern": "/api/routines/{id}",
+      "pattern": "/api/o/{org}/w/{workspace}/routines/{id}",
       "name": "UpdateRoutine",
       "description": "Change the prompt of a routine or what its tasks are given; unset fields are left unchanged.",
       "tags": [
@@ -167,7 +185,7 @@
     },
     {
       "method": "PATCH",
-      "pattern": "/api/routines/{id}/schedule",
+      "pattern": "/api/o/{org}/w/{workspace}/routines/{id}/schedule",
       "name": "UpdateRoutineSchedule",
       "description": "Update a routine's interval or enabled flag; unset fields are left unchanged.",
       "tags": [
@@ -176,7 +194,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/routines/{id}/trigger",
+      "pattern": "/api/o/{org}/w/{workspace}/routines/{id}/trigger",
       "name": "TriggerRoutine",
       "description": "Fire a routine immediately, bypassing the schedule; the scheduled cycle continues.",
       "tags": [
@@ -285,7 +303,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/specs/tree",
+      "pattern": "/api/o/{org}/w/{workspace}/specs/tree",
       "name": "GetSpecTree",
       "description": "Get the full spec tree with metadata and progress.",
       "tags": [
@@ -294,7 +312,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/specs/stream",
+      "pattern": "/api/o/{org}/w/{workspace}/specs/stream",
       "name": "SpecTreeStream",
       "description": "SSE stream of spec tree change notifications.",
       "tags": [
@@ -304,7 +322,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/graph",
+      "pattern": "/api/o/{org}/w/{workspace}/graph",
       "name": "GetGraph",
       "description": "Get the unified spec+task dependency graph (nodes, typed edges, critical path, blocked set) for the Map.",
       "tags": [
@@ -314,7 +332,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/specs/stale-candidates",
+      "pattern": "/api/o/{org}/w/{workspace}/specs/stale-candidates",
       "name": "StaleCandidates",
       "description": "Advisory scan: complete specs whose affects files changed since the spec's updated date. No mutation; returns {candidates:[{path,files,reason}]}.",
       "tags": [
@@ -323,7 +341,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/specs/dismiss-stale-candidates",
+      "pattern": "/api/o/{org}/w/{workspace}/specs/dismiss-stale-candidates",
       "name": "DismissAllStaleCandidates",
       "description": "Bulk-dismiss every stale candidate by bumping its updated timestamp (status unchanged), one commit per workspace. Returns {dismissed:N}.",
       "tags": [
@@ -332,7 +350,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/specs/transition",
+      "pattern": "/api/o/{org}/w/{workspace}/specs/transition",
       "name": "SpecTransition",
       "description": "Spec lifecycle transition. Body {action, ...}: dispatch and undispatch take paths[] (dispatch also run) and return the specs with their tasks and those left out with a code and a message; validate, stale, unstale, dismiss-stale, force-complete, archive, unarchive and migrate take one path and return {path, status}. workspace names the folder that the paths are relative to.",
       "tags": [
@@ -341,7 +359,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/spec-comments",
+      "pattern": "/api/o/{org}/w/{workspace}/spec-comments",
       "name": "ListSpecComments",
       "description": "List cloud-resident spec comment threads for the visible repos, each repositioned against the current spec body (orphaned flag set when the anchor is lost).",
       "tags": [
@@ -350,7 +368,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/spec-comments",
+      "pattern": "/api/o/{org}/w/{workspace}/spec-comments",
       "name": "SubmitSpecComment",
       "description": "Forward a spec-comment op (create/reply/resolve/reopen) up the coordination connection. The coordinator is authoritative and echoes the result back over the SSE stream.",
       "tags": [
@@ -359,7 +377,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/spec-comments/stream",
+      "pattern": "/api/o/{org}/w/{workspace}/spec-comments/stream",
       "name": "StreamSpecComments",
       "description": "SSE stream of spec-comment events relayed from the coordinator (create/reply/resolve/reopen/sync).",
       "tags": [
@@ -387,7 +405,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/artifacts",
+      "pattern": "/api/o/{org}/w/{workspace}/artifacts",
       "name": "ListArtifacts",
       "description": "List the self-contained web files under artifacts/ in the workspace.",
       "tags": [
@@ -443,7 +461,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/terminal/ws",
+      "pattern": "/api/o/{org}/w/{workspace}/terminal/ws",
       "name": "HandleTerminalWS",
       "description": "WebSocket of the interactive host terminal; 403 when the terminal is disabled or the origin is another host.",
       "tags": [
@@ -453,7 +471,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/agent",
+      "pattern": "/api/o/{org}/w/{workspace}/agent",
       "name": "GetAgentSessionStatus",
       "description": "Get agent session status.",
       "tags": [
@@ -462,7 +480,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/agent",
+      "pattern": "/api/o/{org}/w/{workspace}/agent",
       "name": "StartAgentSession",
       "description": "Start the agent session.",
       "tags": [
@@ -471,7 +489,7 @@
     },
     {
       "method": "DELETE",
-      "pattern": "/api/agent",
+      "pattern": "/api/o/{org}/w/{workspace}/agent",
       "name": "StopAgentSession",
       "description": "Stop the agent session.",
       "tags": [
@@ -480,7 +498,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/agent/messages",
+      "pattern": "/api/o/{org}/w/{workspace}/agent/messages",
       "name": "GetAgentMessages",
       "description": "Retrieve conversation history.",
       "tags": [
@@ -489,7 +507,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/agent/messages",
+      "pattern": "/api/o/{org}/w/{workspace}/agent/messages",
       "name": "SendAgentMessage",
       "description": "Send a user message, triggers agent exec.",
       "tags": [
@@ -498,7 +516,7 @@
     },
     {
       "method": "DELETE",
-      "pattern": "/api/agent/messages",
+      "pattern": "/api/o/{org}/w/{workspace}/agent/messages",
       "name": "ClearAgentMessages",
       "description": "Clear conversation history.",
       "tags": [
@@ -507,7 +525,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/agent/messages/stream",
+      "pattern": "/api/o/{org}/w/{workspace}/agent/messages/stream",
       "name": "StreamAgentMessages",
       "description": "Stream the agent's response tokens.",
       "tags": [
@@ -516,7 +534,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/agent/messages/interrupt",
+      "pattern": "/api/o/{org}/w/{workspace}/agent/messages/interrupt",
       "name": "InterruptAgentMessage",
       "description": "Interrupt the current agent turn.",
       "tags": [
@@ -525,7 +543,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/agent/undo",
+      "pattern": "/api/o/{org}/w/{workspace}/agent/undo",
       "name": "UndoPlanningRound",
       "description": "Undo the last agent-session round (git reset --hard on the last commit carrying the Plan-Round trailer).",
       "tags": [
@@ -534,7 +552,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/agent/commands",
+      "pattern": "/api/o/{org}/w/{workspace}/agent/commands",
       "name": "GetAgentCommands",
       "description": "List available slash commands.",
       "tags": [
@@ -543,7 +561,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/agent/tool/update_task_prompt",
+      "pattern": "/api/o/{org}/w/{workspace}/agent/tool/update_task_prompt",
       "name": "UpdateTaskPromptTool",
       "description": "Change a task's prompt in the name of a task-mode agent session, for scripts.",
       "tags": [
@@ -552,16 +570,16 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/agent/sessions",
+      "pattern": "/api/o/{org}/w/{workspace}/agent/sessions",
       "name": "ListAgentSessions",
-      "description": "List agent sessions for the current workspace group.",
+      "description": "List agent sessions of the workspace.",
       "tags": [
         "agent"
       ]
     },
     {
       "method": "POST",
-      "pattern": "/api/agent/sessions",
+      "pattern": "/api/o/{org}/w/{workspace}/agent/sessions",
       "name": "CreateAgentSession",
       "description": "Create a new agent session.",
       "tags": [
@@ -570,7 +588,7 @@
     },
     {
       "method": "PATCH",
-      "pattern": "/api/agent/sessions/{id}",
+      "pattern": "/api/o/{org}/w/{workspace}/agent/sessions/{id}",
       "name": "PatchAgentSession",
       "description": "Mutate an agent session: {name} renames; {state: archived|visible|active} archives, restores, or activates it.",
       "tags": [
@@ -579,7 +597,7 @@
     },
     {
       "method": "DELETE",
-      "pattern": "/api/agent/sessions/{id}",
+      "pattern": "/api/o/{org}/w/{workspace}/agent/sessions/{id}",
       "name": "DeleteAgentSession",
       "description": "Permanently delete an archived agent session and its stored conversation.",
       "tags": [
@@ -651,25 +669,25 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/whiteboard",
+      "pattern": "/api/o/{org}/w/{workspace}/whiteboard",
       "name": "GetWhiteboard",
-      "description": "Load the active workspace's whiteboard scene JSON (empty body when none saved yet).",
+      "description": "Load the workspace's whiteboard scene JSON (empty body when none saved yet).",
       "tags": [
         "whiteboard"
       ]
     },
     {
       "method": "PUT",
-      "pattern": "/api/whiteboard",
+      "pattern": "/api/o/{org}/w/{workspace}/whiteboard",
       "name": "PutWhiteboard",
-      "description": "Save the active workspace's whiteboard scene JSON.",
+      "description": "Save the workspace's whiteboard scene JSON.",
       "tags": [
         "whiteboard"
       ]
     },
     {
       "method": "GET",
-      "pattern": "/api/git/status",
+      "pattern": "/api/o/{org}/w/{workspace}/git/status",
       "name": "GitStatus",
       "description": "Git status for all mounted workspaces.",
       "tags": [
@@ -678,7 +696,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/git/stream",
+      "pattern": "/api/o/{org}/w/{workspace}/git/stream",
       "name": "GitStatusStream",
       "description": "SSE stream of git status updates for all workspaces.",
       "tags": [
@@ -688,7 +706,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/git/push",
+      "pattern": "/api/o/{org}/w/{workspace}/git/push",
       "name": "GitPush",
       "description": "Push a workspace to its remote.",
       "tags": [
@@ -697,7 +715,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/git/sync",
+      "pattern": "/api/o/{org}/w/{workspace}/git/sync",
       "name": "GitSyncWorkspace",
       "description": "Fetch and rebase a workspace onto its upstream branch.",
       "tags": [
@@ -706,7 +724,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/git/rebase-on-main",
+      "pattern": "/api/o/{org}/w/{workspace}/git/rebase-on-main",
       "name": "GitRebaseOnMain",
       "description": "Fetch origin/\u003cmain\u003e and rebase the current branch on top.",
       "tags": [
@@ -715,7 +733,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/git/branches",
+      "pattern": "/api/o/{org}/w/{workspace}/git/branches",
       "name": "GitBranches",
       "description": "List branches for a workspace.",
       "tags": [
@@ -724,7 +742,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/git/checkout",
+      "pattern": "/api/o/{org}/w/{workspace}/git/checkout",
       "name": "GitCheckout",
       "description": "Switch a workspace to a different branch.",
       "tags": [
@@ -733,7 +751,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/git/create-branch",
+      "pattern": "/api/o/{org}/w/{workspace}/git/create-branch",
       "name": "GitCreateBranch",
       "description": "Create and check out a new branch in a workspace.",
       "tags": [
@@ -742,7 +760,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/git/open-folder",
+      "pattern": "/api/o/{org}/w/{workspace}/git/open-folder",
       "name": "OpenFolder",
       "description": "Open a workspace directory in the OS file manager.",
       "tags": [
@@ -751,7 +769,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/usage",
+      "pattern": "/api/o/{org}/w/{workspace}/usage",
       "name": "GetUsageStats",
       "description": "Aggregated token and cost usage statistics.",
       "tags": [
@@ -760,7 +778,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/stats",
+      "pattern": "/api/o/{org}/w/{workspace}/stats",
       "name": "GetStats",
       "description": "Task status and workspace cost statistics. Optional ?workspace=\u003crepo-root-path\u003e restricts aggregation to tasks for that workspace (400 if no tasks match).",
       "tags": [
@@ -769,7 +787,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/tasks",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks",
       "name": "ListTasks",
       "description": "List the live tasks. With archived=true: a page of the archived ones (before, limit, q).",
       "tags": [
@@ -778,7 +796,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/tasks/stream",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/stream",
       "name": "StreamTasks",
       "description": "SSE stream of the open workspace's tasks: a snapshot of the live ones, then each change, and the switch to another workspace.",
       "tags": [
@@ -788,7 +806,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/tasks",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks",
       "name": "CreateTask",
       "description": "Create a new task in the backlog.",
       "tags": [
@@ -797,7 +815,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/tasks/batch",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/batch",
       "name": "BatchCreateTasks",
       "description": "Create multiple tasks atomically with symbolic dependency wiring.",
       "tags": [
@@ -806,7 +824,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/tasks/generate-titles",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/generate-titles",
       "name": "GenerateMissingTitles",
       "description": "Bulk-generate titles for tasks that lack one.",
       "tags": [
@@ -815,7 +833,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/tasks/generate-oversight",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/generate-oversight",
       "name": "GenerateMissingOversight",
       "description": "Bulk-generate oversight summaries for eligible tasks.",
       "tags": [
@@ -824,7 +842,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/tasks/behind",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/behind",
       "name": "ListTasksBehind",
       "description": "How many commits the base branches are ahead of each waiting or failed task that is not up to date.",
       "tags": [
@@ -833,7 +851,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/tasks/pulls",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/pulls",
       "name": "ListTaskPulls",
       "description": "The open pull requests of all live tasks; none when GitHub is not connected.",
       "tags": [
@@ -842,7 +860,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/tasks/search",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/search",
       "name": "SearchTasks",
       "description": "Search tasks, archived ones included: #tag, #\"two words\", and words that all have to match.",
       "tags": [
@@ -851,7 +869,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/tasks/archive-done",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/archive-done",
       "name": "ArchiveAllDone",
       "description": "Archive finished tasks: all of them, or those among ids. Answers the ids it archived.",
       "tags": [
@@ -860,7 +878,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/tasks/unarchive",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/unarchive",
       "name": "UnarchiveTasks",
       "description": "Take the tasks named in ids out of the archive. Answers the ids it took out.",
       "tags": [
@@ -869,7 +887,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/tasks/summaries",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/summaries",
       "name": "ListSummaries",
       "description": "List immutable task summaries for completed tasks (cost dashboard, no full task.json read).",
       "tags": [
@@ -879,7 +897,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/tasks/deleted",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/deleted",
       "name": "ListDeletedTasks",
       "description": "List deleted tasks that can still be restored, with deleted_at and purge_at.",
       "tags": [
@@ -888,7 +906,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/tasks/{id}",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}",
       "name": "GetTask",
       "description": "Read one task, whether it is live, archived or deleted.",
       "tags": [
@@ -897,7 +915,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/tasks/{id}/move",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/move",
       "name": "MoveTask",
       "description": "Put a backlog task right after another one, or first when after is null.",
       "tags": [
@@ -906,7 +924,7 @@
     },
     {
       "method": "PATCH",
-      "pattern": "/api/tasks/{id}",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}",
       "name": "UpdateTask",
       "description": "Update task fields: status (incl. status=cancelled, which kills the worker and cleans worktrees), prompt, timeout, sandbox, dependencies, fresh_start, archived (true/false), deleted=false (restore).",
       "tags": [
@@ -915,7 +933,7 @@
     },
     {
       "method": "DELETE",
-      "pattern": "/api/tasks/{id}",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}",
       "name": "DeleteTask",
       "description": "Soft-delete a task (tombstone); data retained within retention window.",
       "tags": [
@@ -924,7 +942,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/tasks/{id}/events",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/events",
       "name": "GetEvents",
       "description": "Task event timeline (state changes, outputs, feedback, errors).",
       "tags": [
@@ -933,7 +951,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/tasks/{id}/feedback",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/feedback",
       "name": "SubmitFeedback",
       "description": "Submit a feedback message to a waiting task.",
       "tags": [
@@ -942,7 +960,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/tasks/{id}/done",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/done",
       "name": "CompleteTask",
       "description": "Mark a waiting task as done and trigger commit-and-push.",
       "tags": [
@@ -951,7 +969,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/tasks/{id}/resume",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/resume",
       "name": "ResumeTask",
       "description": "Resume a failed or waiting task using its existing session.",
       "tags": [
@@ -960,7 +978,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/tasks/{id}/sync",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/sync",
       "name": "SyncTask",
       "description": "Rebase task worktrees onto the latest default branch.",
       "tags": [
@@ -969,7 +987,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/tasks/{id}/test",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/test",
       "name": "TestTask",
       "description": "Trigger the test agent for a task.",
       "tags": [
@@ -978,7 +996,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/tasks/{id}/review",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/review",
       "name": "ReviewTask",
       "description": "Trigger adversarial review verification for a task.",
       "tags": [
@@ -987,7 +1005,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/tasks/{id}/review/transcript",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/review/transcript",
       "name": "ReviewTranscript",
       "description": "Read the review verification trajectory (per-fork, per-round transcripts).",
       "tags": [
@@ -996,7 +1014,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/tasks/{id}/trace",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/trace",
       "name": "TaskTrace",
       "description": "Read the agent-graph trace (nodes + edges) of an agentic-flow run.",
       "tags": [
@@ -1005,7 +1023,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/tasks/{id}/commits",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/commits",
       "name": "TaskCommits",
       "description": "Read preserved task commits and patches across feedback turns and retries.",
       "tags": [
@@ -1014,7 +1032,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/tasks/{id}/diff",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/diff",
       "name": "TaskDiff",
       "description": "Git diff of task worktrees versus the default branch.",
       "tags": [
@@ -1023,7 +1041,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/tasks/{id}/pr",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/pr",
       "name": "TaskPRStatus",
       "description": "The open GitHub pull request of the task's branch, or null; repository is empty when there can be none.",
       "tags": [
@@ -1033,7 +1051,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/tasks/{id}/pr",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/pr",
       "name": "CreateTaskPR",
       "description": "Create (or return the existing) GitHub pull request for the task's branch; repo and base derived from the workspace.",
       "tags": [
@@ -1043,7 +1061,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/tasks/{id}/pr/comment",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/pr/comment",
       "name": "TaskPRComment",
       "description": "Post a comment to the task's pull request.",
       "tags": [
@@ -1053,7 +1071,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/tasks/{id}/logs",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/logs",
       "name": "StreamLogs",
       "description": "Transcript of a task as text: the saved turns, then the running one live.",
       "tags": [
@@ -1063,7 +1081,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/tasks/{id}/outputs/{filename}",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/outputs/{filename}",
       "name": "ServeOutput",
       "description": "Raw Claude Code output file for a single agent turn.",
       "tags": [
@@ -1073,7 +1091,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/tasks/{id}/turn-usage",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/turn-usage",
       "name": "GetTurnUsage",
       "description": "Per-turn token usage breakdown for a task.",
       "tags": [
@@ -1082,7 +1100,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/tasks/{id}/spans",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/spans",
       "name": "GetTaskSpans",
       "description": "Span timing statistics for a task.",
       "tags": [
@@ -1091,7 +1109,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/tasks/{id}/oversight",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/oversight",
       "name": "GetOversight",
       "description": "Oversight summary for a task. ?phase=impl (default) or ?phase=test selects the implementation- or test-agent summary.",
       "tags": [
@@ -1100,7 +1118,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/admin/rebuild-index",
+      "pattern": "/api/o/{org}/w/{workspace}/rebuild-index",
       "name": "RebuildIndex",
       "description": "Rebuild the in-memory search index from disk; returns the number of repaired entries.",
       "tags": [
@@ -1109,7 +1127,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/explorer/tree",
+      "pattern": "/api/o/{org}/w/{workspace}/explorer/tree",
       "name": "ExplorerTree",
       "description": "List one level of a workspace directory.",
       "tags": [
@@ -1118,7 +1136,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/explorer/stream",
+      "pattern": "/api/o/{org}/w/{workspace}/explorer/stream",
       "name": "ExplorerStream",
       "description": "SSE stream of file tree change notifications for workspace directories.",
       "tags": [
@@ -1128,7 +1146,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/explorer/file",
+      "pattern": "/api/o/{org}/w/{workspace}/explorer/file",
       "name": "ExplorerReadFile",
       "description": "Read file contents from a workspace.",
       "tags": [
@@ -1137,7 +1155,7 @@
     },
     {
       "method": "PUT",
-      "pattern": "/api/explorer/file",
+      "pattern": "/api/o/{org}/w/{workspace}/explorer/file",
       "name": "ExplorerWriteFile",
       "description": "Write file contents to a workspace.",
       "tags": [
@@ -1146,7 +1164,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/explorer/file/stream",
+      "pattern": "/api/o/{org}/w/{workspace}/explorer/file/stream",
       "name": "ExplorerFileStream",
       "description": "SSE stream that notifies when a single watched file's contents change.",
       "tags": [
@@ -1156,7 +1174,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/explorer/task-prompts",
+      "pattern": "/api/o/{org}/w/{workspace}/explorer/task-prompts",
       "name": "ExplorerTaskPrompts",
       "description": "List backlog (and optionally waiting) tasks as virtual entries for the workspace explorer Task Prompts section.",
       "tags": [

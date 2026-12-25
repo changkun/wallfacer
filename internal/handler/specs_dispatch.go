@@ -97,7 +97,7 @@ func (b *Board) dispatchSpecs(w http.ResponseWriter, r *http.Request, folders []
 		failWith(w, r, failSpecsNotDispatched, nil, map[string]any{"errors": refused})
 		return
 	}
-	s := b.currentStore()
+	s := b.store
 	undo, err := plan.Link()
 	if err != nil {
 		fail(w, r, failSpecNotSaved, err)
@@ -167,7 +167,7 @@ func (b *Board) undispatchSpecs(w http.ResponseWriter, r *http.Request, folders 
 		fail(w, r, failSpecPathMissing, nil)
 		return
 	}
-	s := b.currentStore()
+	s := b.store
 	resp := undispatchResponse{Undispatched: []specTask{}, Errors: []specError{}}
 	var changed []spec.File
 	for _, path := range req.Paths {

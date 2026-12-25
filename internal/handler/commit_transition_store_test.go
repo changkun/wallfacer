@@ -9,53 +9,72 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
-	"latere.ai/x/wallfacer/internal/workspace"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
-// TestRunCommitTransition_UsesCapturedStoreAcrossSnapshotSwap verifies that the
-// commit-transition goroutine targets the store captured by the caller, even
-// when the workspace-switch subscription reassigns h.currentStore() concurrently. Before
-// the fix the goroutine read the lock-guarded h.currentStore() field directly: run with
-// -race it reported a data race, and a mid-flight workspace switch could point
-// the transition at the wrong group's store. Now the store is passed in.
-func TestRunCommitTransition_UsesCapturedStoreAcrossSnapshotSwap(t *testing.T) {
-	t.Parallel()
-	m := &runnertest.MockRunner{}
-	h, sA := newTestHandlerWithMockRunner(t, m)
-	ctx := context.Background()
+// slowCommits is a runner whose commits end when release is closed.
+type slowCommits struct {
+	*runnertest.MockRunner
+	release <-chan struct{}
+}
 
-	task, _ := sA.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 30})
-	if err := sA.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusCommitting); err != nil {
+func (r *slowCommits) Commit(id uuid.UUID, session string) error {
+	<-r.release
+	return r.MockRunner.Commit(id, session)
+}
+
+// TestRunCommitTransition_KeepsTheTasksOpen lets the workspace of a task be idle
+// for a long time while its commit runs. The workspace stays open, and the end of
+// the commit is stored.
+func TestRunCommitTransition_KeepsTheTasksOpen(t *testing.T) {
+	t.Parallel()
+	release := make(chan struct{})
+	m := &slowCommits{MockRunner: &runnertest.MockRunner{}, release: release}
+	s, err := storetest.NewFileStore(t, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := NewHandler(workspacetest.One(t, t.TempDir(), s), m, t.TempDir(), nil)
+	t.Cleanup(h.Close)
+	b, leave, err := h.openBoard(workspacetest.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+
+	task, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 30})
+	if err := s.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusCommitting); err != nil {
 		t.Fatal(err)
 	}
 	worktreeDir := t.TempDir()
 	_ = exec.Command("git", "init", worktreeDir).Run()
 	_ = exec.Command("git", "-C", worktreeDir, "commit", "--allow-empty", "-m", "init").Run()
-	_ = sA.UpdateTaskWorktrees(ctx, task.ID, map[string]string{worktreeDir: worktreeDir}, "task/branch")
+	_ = s.UpdateTaskWorktrees(ctx, task.ID, map[string]string{worktreeDir: worktreeDir}, "task/branch")
 
-	// A second store to swap h.currentStore() to mid-transition.
-	otherDir := t.TempDir()
-	sB, err := storetest.NewFileStore(t, otherDir)
-	if err != nil {
-		t.Fatal(err)
+	b.runCommitTransition(s, task.ID, "session-1", store.TriggerUser)
+	leave()
+	h.closeIdle(time.Now().Add(time.Hour))
+	if b.open.Err() != nil {
+		t.Error("the workspace was closed while a commit ran")
 	}
-	t.Cleanup(sB.Close)
-
-	// Launch the transition against sA, then immediately reassign h.currentStore() to sB,
-	// racing the goroutine just like the workspace subscription would.
-	h.runCommitTransition(sA, task.ID, "session-1", store.TriggerUser)
-	h.applySnapshot(workspace.Snapshot{Store: sB, Key: "b"})
-
+	close(release)
 	waittest.For(t, testwait.Limit, func() bool {
-		updated, err := sA.GetTask(ctx, task.ID)
+		updated, err := s.GetTask(ctx, task.ID)
 		return err == nil && updated.Status == store.TaskStatusDone
 	})
+	h.background.Wait()
+
+	h.closeIdle(time.Now().Add(time.Hour))
+	if b.open.Err() == nil {
+		t.Error("the workspace is still open although nothing is left to do")
+	}
 }
 
 // failOnWaitingBackend wraps a StorageBackend and fails SaveTask only when the
@@ -97,7 +116,7 @@ func TestRunCommitTransition_MissingWorktreesAndFailedRecoveryDoesNotCommit(t *t
 	if err != nil {
 		t.Fatalf("NewStore: %v", err)
 	}
-	h := &Board{Handler: &Handler{runner: m, workspace: workspace.NewStatic(s, nil)}}
+	h := newHandler(t, s, m, t.TempDir(), nil, nil)
 	ctx := context.Background()
 
 	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 30})

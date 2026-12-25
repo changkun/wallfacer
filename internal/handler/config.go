@@ -6,19 +6,14 @@ package handler
 import (
 	"context"
 	"net/http"
-	"slices"
 	"strings"
 
 	"latere.ai/x/pkg/httpjson"
 
 	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
-	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
-	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // availableSandboxes returns all sandbox types the UI should display,
@@ -64,100 +59,12 @@ func allSandboxesUsable() map[harness.ID]bool {
 	return usable
 }
 
-// workspaceVisible reports whether the active workspace set (by its group key)
-// is present in the principal-visible group list. Used to drop a cross-org
-// active workspace from the config so an org switch doesn't carry the previous
-// org's board over.
-func workspaceVisible(groups []workspace.Workspace, workspaces []string) bool {
-	key := workspace.GroupKey(workspaces)
-	for _, g := range groups {
-		if workspace.GroupKey(g.Folders) == key {
-			return true
-		}
-	}
-	return false
-}
-
-// workspaceVisibleTo reports whether the active workspace set is visible to the
-// request's principal. Local mode (no principal) always passes. Mirrors the
-// org/personal isolation buildConfigResponse applies, so every browser-facing
-// surface agrees on whether a workspace is active for this caller.
-func (h *Handler) workspaceVisibleTo(ctx context.Context, workspaces []string) bool {
-	if len(workspaces) == 0 {
-		return false
-	}
-	// Isolation is by principal presence, not deployment mode: an anonymous
-	// caller (no session — the local default, and cloud logged-out) sees every
-	// workspace; a signed-in caller sees only their personal/org scope. This
-	// matches the task filter (store.TasksForPrincipal), so a signed-in local
-	// run isolates projects the same way tasks are isolated.
-	c, ok := auth.PrincipalFromContext(ctx)
-	if !ok || c == nil {
-		return true
-	}
-	groups, _ := workspace.LoadGroups(h.configDir)
-	groups = workspace.WorkspacesForPrincipal(groups, &workspace.Principal{Sub: c.Sub, OrgID: c.OrgID})
-	return workspaceVisible(groups, workspaces)
-}
-
-// visibleWorkspaces returns the active workspaces, or nil when the active
-// workspace group is hidden from the request's principal. Browser-facing
-// read handlers (files, specs, plan, terminal) use this instead of
-// currentWorkspaces() so an org-scoped workspace does not leak into a
-// session that config.go reports as having "no workspace".
-func (b *Board) visibleWorkspaces(ctx context.Context) []string {
-	workspaces := b.currentWorkspaces()
-	if b.workspaceVisibleTo(ctx, workspaces) {
-		return workspaces
-	}
-	return nil
-}
-
-// activeGroupInfo describes a workspace group with open stores,
-// including per-status task counts for the frontend to display.
-//
-//ts:export ActiveGroup
-type activeGroupInfo struct {
-	Key        string `json:"key"`
-	InProgress int    `json:"in_progress"`
-	Waiting    int    `json:"waiting"`
-}
-
-// activeGroupInfos returns per-group task counts for all active workspace
-// groups (the viewed group plus any groups with running tasks). It counts the
-// tasks that the caller may see.
-func (h *Handler) activeGroupInfos(ctx context.Context) []activeGroupInfo {
-	var infos []activeGroupInfo
-	for _, snap := range h.workspace.AllActiveSnapshots() {
-		info := activeGroupInfo{Key: snap.Key}
-		if snap.Store != nil {
-			for _, t := range snap.Store.TasksForPrincipal(ctx, principalFrom(ctx), false) {
-				switch t.Status {
-				case store.TaskStatusInProgress, store.TaskStatusCommitting:
-					info.InProgress++
-				case store.TaskStatusWaiting:
-					info.Waiting++
-				}
-			}
-		}
-		infos = append(infos, info)
-	}
-	return infos
-}
-
-// configResponse is what the console needs to know about the server and the
-// open workspace.
+// configResponse is what the console needs to know about the server.
 //
 //ts:export ServerSettings
 type configResponse struct {
 	Version    string `json:"version"`
 	PromptsDir string `json:"prompts_dir"`
-
-	Workspaces      []string          `json:"workspaces"` // the folders of the open workspace
-	WorkspaceID     string            `json:"workspace_id"`
-	WorkspaceGroups []keyedGroup      `json:"workspace_groups"`
-	ActiveGroups    []activeGroupInfo `json:"active_groups"`
-	MaxParallel     int               `json:"max_parallel"` // of the open workspace; 0 without a workspace or a limit
 
 	SandboxActivities []store.SandboxActivity              `json:"sandbox_activities"`
 	Sandboxes         []harness.ID                         `json:"sandboxes"`
@@ -167,13 +74,10 @@ type configResponse struct {
 	ActivitySandboxes map[store.SandboxActivity]harness.ID `json:"activity_sandboxes"`
 	DefaultModel      string                               `json:"default_model"`
 
-	automationSwitches
-	ReviewSupported bool                 `json:"review_supported"` // whether reviews run on this computer; not on Windows
-	WatcherHealth   []watcherHealthEntry `json:"watcher_health"`
-
-	PayloadLimits          store.PayloadLimits `json:"payload_limits"`
-	TerminalEnabled        bool                `json:"terminal_enabled"`
-	AgentSessionWindowDays int                 `json:"agent_session_window_days"`
+	Autopush               bool `json:"autopush"`         // whether what automation commits is pushed, in every workspace
+	ReviewSupported        bool `json:"review_supported"` // whether reviews run on this computer; not on Windows
+	TerminalEnabled        bool `json:"terminal_enabled"`
+	AgentSessionWindowDays int  `json:"agent_session_window_days"`
 
 	AuthEnabled         bool             `json:"auth_enabled"`
 	AuthRedirectEnabled bool             `json:"auth_redirect_enabled"`
@@ -181,149 +85,20 @@ type configResponse struct {
 	GitHub              githubAuthStatus `json:"github"`
 }
 
-// automationSwitches says what the automation of the open workspace does by
-// itself.
-//
-//ts:export AutomationSwitches
-type automationSwitches struct {
-	Autoimplement bool `json:"autoimplement"`
-	Autotest      bool `json:"autotest"`
-	Autosubmit    bool `json:"autosubmit"`
-	Autosync      bool `json:"autosync"`
-	Autopush      bool `json:"autopush"`
-	Review        bool `json:"review"`
-}
-
-func (b *Board) automationSwitches() automationSwitches {
-	return automationSwitches{
-		Autoimplement: b.AutoimplementEnabled(),
-		Autotest:      b.AutotestEnabled(),
-		Autosubmit:    b.AutosubmitEnabled(),
-		Autosync:      b.AutosyncEnabled(),
-		Autopush:      b.AutopushEnabled(),
-		Review:        b.ReviewEnabled(),
-	}
-}
-
-// keyedGroup is a workspace with the key that activeGroupInfo names it by.
-//
-//ts:export KeyedWorkspace
-type keyedGroup struct {
-	ID              string   `json:"id,omitempty"`
-	Name            string   `json:"name,omitempty"`
-	Workspaces      []string `json:"workspaces"`
-	Key             string   `json:"key"`
-	MaxParallel     *int     `json:"max_parallel,omitzero"`
-	MaxTestParallel *int     `json:"max_test_parallel,omitzero"`
-}
-
-// buildConfigResponse assembles the full configuration payload returned by
-// GET /api/config and reused by UpdateWorkspaces after a workspace switch.
-// When cfg is nil (env file not readable), sandbox-related fields use safe defaults.
-func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config) configResponse {
-	promptsDir := h.runner.Prompts().PromptsDir()
-	workspaces := h.board.currentWorkspaces()
-
-	groups, _ := workspace.LoadGroups(h.configDir)
-	// Org / personal filtering by principal presence (local and cloud alike):
-	// a signed-in caller sees only groups their principal is allowed to see; an
-	// anonymous caller (no session) sees every group. We resolve the principal
-	// directly from ctx since buildConfigResponse doesn't take *Request.
-	if c, ok := auth.PrincipalFromContext(ctx); ok && c != nil {
-		groups = workspace.WorkspacesForPrincipal(groups, &workspace.Principal{Sub: c.Sub, OrgID: c.OrgID})
-		// The active workspace is global server state. After an org switch it
-		// may still point at the previous org's group; if this principal can't
-		// see that group, don't present it as active. They get their org's
-		// groups (or the picker), a clean per-org view rather than the prior
-		// org's board carried across the switch.
-		if len(workspaces) > 0 && !workspaceVisible(groups, workspaces) {
-			workspaces = nil
-		}
-	}
-
-	payloadLimits := h.board.currentStore().GetPayloadLimits()
-	if len(workspaces) > 0 {
-		key := workspace.GroupKey(workspaces)
-		found := false
-		for i, g := range groups {
-			if workspace.GroupKey(g.Folders) == key {
-				// Promote existing group to front, preserving its Name.
-				promoted := g
-				promoted.Folders = workspaces
-				rest := slices.Delete(groups, i, i+1)
-				groups = append([]workspace.Workspace{promoted}, rest...)
-				found = true
-				break
-			}
-		}
-		if !found {
-			groups = append([]workspace.Workspace{{Folders: workspaces}}, groups...)
-		}
-		groups = workspace.NormalizeGroups(groups)
-	}
-	keyedGroups := make([]keyedGroup, 0, len(groups))
-	for _, g := range groups {
-		// workspace_groups is the legacy path-switcher list. Dormant workspaces
-		// (recovered orphan history, often with no folders) are not
-		// path-switchable and would marshal a nil folder set to
-		// "workspaces": null, which the Sidebar popover renders and crashes on.
-		// They are surfaced through the /api/workspaces registry instead.
-		if g.Dormant {
-			continue
-		}
-		// Report the workspace's stable DataKey. Falling back to the path-seeded
-		// key keeps legacy records (no DataKey yet) correct until migration.
-		key := g.DataKey
-		if key == "" {
-			key = prompts.WorkspaceDataKey(g.Folders)
-		}
-		folders := g.Folders
-		if folders == nil {
-			folders = []string{} // never marshal null; the frontend joins this
-		}
-		keyedGroups = append(keyedGroups, keyedGroup{
-			ID:              g.ID,
-			Name:            g.Name,
-			Workspaces:      folders,
-			Key:             key,
-			MaxParallel:     g.MaxParallel,
-			MaxTestParallel: g.MaxTestParallel,
-		})
-	}
-
-	watcherNames := []string{"auto-promote", "auto-retry", "auto-test", "auto-submit", "auto-sync", "auto-review"}
-	watcherHealth := make([]watcherHealthEntry, 0, len(watcherNames))
-	for _, name := range watcherNames {
-		if wb, ok := h.board.breakers[name]; ok {
-			watcherHealth = append(watcherHealth, wb.healthEntry(name))
-		}
-	}
-
-	maxParallel := 0
-	if len(workspaces) > 0 {
-		if limit := h.board.maxConcurrentTasks(); limit != unlimitedTasks {
-			maxParallel = limit
-		}
-	}
-
+// serverSettings returns the settings of the server as they are now. Those of an
+// env file that cannot be read have their defaults.
+func (h *Handler) serverSettings(ctx context.Context) configResponse {
 	resp := configResponse{
 		Version:                h.version,
-		PromptsDir:             promptsDir,
-		Workspaces:             workspaces,
-		WorkspaceID:            h.activeWorkspaceID(),
-		WorkspaceGroups:        keyedGroups,
-		ActiveGroups:           h.activeGroupInfos(ctx),
-		MaxParallel:            maxParallel,
+		PromptsDir:             h.runner.Prompts().PromptsDir(),
 		SandboxActivities:      store.SandboxActivities,
 		Sandboxes:              harness.All(),
 		DefaultSandbox:         harness.Claude,
 		SandboxUsable:          allSandboxesUsable(),
 		SandboxReasons:         map[harness.ID]string{},
 		ActivitySandboxes:      map[store.SandboxActivity]harness.ID{},
-		automationSwitches:     h.board.automationSwitches(),
+		Autopush:               h.AutopushEnabled(),
 		ReviewSupported:        wadversarial.Supported.Load(),
-		WatcherHealth:          watcherHealth,
-		PayloadLimits:          payloadLimits,
 		TerminalEnabled:        true,
 		AgentSessionWindowDays: 30,
 		AuthEnabled:            h.auth != nil,
@@ -331,11 +106,12 @@ func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config
 		AuthURL:                h.authURL,
 		GitHub:                 h.githubStatus(ctx),
 	}
-	if cfg == nil {
+	cfg, err := envconfig.Parse(h.envFile)
+	if h.envFile == "" || err != nil {
 		return resp
 	}
 
-	resp.Sandboxes = availableSandboxes(*cfg)
+	resp.Sandboxes = availableSandboxes(cfg)
 	for _, id := range resp.Sandboxes {
 		if !resp.SandboxUsable[id] {
 			continue // no harness of this version
@@ -357,91 +133,25 @@ func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config
 // SetVersion names the version of the server in the configuration it answers.
 func (h *Handler) SetVersion(version string) { h.version = version }
 
-// GetConfig returns the server configuration (workspaces, instructions path).
+// GetConfig returns the settings of the server.
 func (h *Handler) GetConfig(w http.ResponseWriter, r *http.Request) {
-	var cfg *envconfig.Config
-	if h.envFile != "" {
-		if parsed, err := envconfig.Parse(h.envFile); err == nil {
-			cfg = &parsed
-		}
-	}
-	httpjson.Write(w, http.StatusOK, h.buildConfigResponse(r.Context(), cfg))
+	httpjson.Write(w, http.StatusOK, h.serverSettings(r.Context()))
 }
 
-// UpdateConfig handles PUT /api/config to update server-level settings.
+// UpdateConfig changes the settings of the server that the body has, and returns
+// all of them.
 func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
-		Autoimplement    *bool `json:"autoimplement"`
-		Autotest         *bool `json:"autotest"`
-		Autosubmit       *bool `json:"autosubmit"`
-		Autosync         *bool `json:"autosync"`
-		Autopush         *bool `json:"autopush"`
-		Review           *bool `json:"review"`
-		Ideation         *bool `json:"ideation"`          // retired; accepted for old clients but ignored
-		IdeationInterval *int  `json:"ideation_interval"` // retired; accepted for old clients but ignored
+		Autopush *bool `json:"autopush"`
 	}](w, r)
 	if !ok {
 		return
 	}
-	if value(req.Review) && !wadversarial.Supported.Load() {
-		fail(w, r, failReviewUnsupported, nil)
-		return
-	}
-	switches := workspace.Switches{
-		Autoimplement: req.Autoimplement, Autotest: req.Autotest,
-		Autosubmit: req.Autosubmit, Autosync: req.Autosync, Review: req.Review,
-	}
-	// They are the open workspace's, while automatic pushes are the server's.
-	if switches != (workspace.Switches{}) && !h.board.requireVisibleWorkspace(w, r) {
-		return
-	}
-	// First, because it is the only switch that can fail to be saved.
 	if req.Autopush != nil {
 		if err := envconfig.Update(h.envFile, envconfig.Updates{AutoPush: envBool(req.Autopush)}); err != nil {
 			fail(w, r, failSettingsNotSaved, err)
 			return
 		}
 	}
-	// All switches are set before the first pass starts: a pass that submits must
-	// know that the same request asks for reviews.
-	var passes []func(context.Context)
-	for _, sw := range []struct {
-		wanted *bool
-		set    func(bool)
-		pass   func(context.Context)
-	}{
-		{req.Autoimplement, h.board.SetAutoimplement, h.board.tryAutoPromote},
-		{req.Autotest, h.board.SetAutotest, h.board.tryAutoTest},
-		{req.Autosubmit, h.board.SetAutosubmit, h.board.tryAutoSubmit},
-		{req.Autosync, h.board.SetAutosync, h.board.checkAndSyncWaitingTasks},
-		{req.Review, h.board.SetReview, h.board.tryAutoReview},
-	} {
-		if sw.wanted == nil {
-			continue
-		}
-		sw.set(*sw.wanted)
-		if *sw.wanted {
-			passes = append(passes, sw.pass)
-		}
-	}
-	h.startPasses(passes)
-	if switches != (workspace.Switches{}) && len(h.board.currentWorkspaces()) > 0 {
-		// The switches are in force either way; only a restart or a change of the
-		// workspace loses them.
-		if err := h.workspace.SetSwitches(switches); err != nil {
-			logger.Handler.Warn("the automation switches could not be saved", "error", err)
-		}
-	}
-	httpjson.Write(w, http.StatusOK, h.board.automationSwitches())
-}
-
-// startPasses runs each pass of the automation once in the background. It has a
-// context of its own and not the request's: it outlives the request, and what it
-// records is the automation's doing and carries no caller.
-//
-//nolint:contextcheck // the passes outlive the request that switched them on
-func (h *Handler) startPasses(passes []func(context.Context)) {
-	for _, pass := range passes {
-		h.goBackground("automation-enabled", func() { pass(context.Background()) })
-	}
+	httpjson.Write(w, http.StatusOK, h.serverSettings(r.Context()))
 }

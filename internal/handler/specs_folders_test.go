@@ -71,7 +71,7 @@ func TestSpecFolders_UndispatchWaitsForTheCommit(t *testing.T) {
 	writeTestSpec(t, f.ws, path, testSpecValidated)
 	f.dispatch(t, true, path)
 	task := f.tasks(t)[0]
-	if err := f.h.currentStore().ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusCommitting); err != nil {
+	if err := f.h.store.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusCommitting); err != nil {
 		t.Fatal(err)
 	}
 	wantResponse(t, f.post(t, "undispatch", false, path), http.StatusBadRequest, "spec_task_committing")

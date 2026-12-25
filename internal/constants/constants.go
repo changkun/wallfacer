@@ -37,6 +37,10 @@ const WaitingSyncInterval = 30 * time.Second
 // AutoTestInterval is the polling interval for the auto-test watcher.
 const AutoTestInterval = 30 * time.Second
 
+// BoardIdleTimeout is how long the tasks of a workspace stay in memory after
+// somebody used it last, when it has nothing to do.
+const BoardIdleTimeout = time.Minute
+
 // AutoSubmitInterval is the polling interval for the auto-submit watcher.
 const AutoSubmitInterval = 30 * time.Second
 
@@ -91,6 +95,11 @@ const MaxTestFailRetries = 3
 // ~/.codex, and running several at once can go wrong there, so more than one is
 // for the user to choose.
 const DefaultMaxConcurrentTasks = 1
+
+// DefaultMaxAgents is how many agents run at once in the whole server when the
+// settings do not say. The automation of every workspace runs at the same time,
+// so the limits of the single workspaces do not bound their sum.
+const DefaultMaxAgents = 8
 
 // DefaultMaxTestConcurrentTasks is the default parallel test-run limit.
 const DefaultMaxTestConcurrentTasks = 2

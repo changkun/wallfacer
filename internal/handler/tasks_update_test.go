@@ -4,15 +4,19 @@
 package handler_test
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/agentsession"
+	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // To archive a task or to restore one is all that such a request does, whatever
@@ -49,15 +53,28 @@ func TestTaskChange_ZeroTimeClearsTheSchedule(t *testing.T) {
 	}
 }
 
-// chatAbout gives the server chats, one of them about the task, and returns them
-// with the id of that one.
-func chatAbout(t *testing.T, a *api, task uuid.UUID) (*agentsession.Runtime, string) {
+// chatAbout makes a chat about the task and returns its id, and a function that
+// tells whether it is archived.
+func chatAbout(t *testing.T, a *api, task uuid.UUID) (id string, archived func() bool) {
 	t.Helper()
-	chats := agentsession.New(agentsession.Config{Fingerprint: "chats", ConfigDir: t.TempDir()})
-	a.h.Board().SetAgentSession(chats)
-	chat, err := chats.Sessions().Create("about the task", agentsession.ResumeInfo{FocusedTask: task.String()})
-	must(t, err)
-	return chats, chat.ID
+	type chat struct {
+		ID       string `json:"id"`
+		Archived bool   `json:"archived"`
+	}
+	rec := a.do(http.MethodPost, "/agent/sessions", `{"name":"about the task","focused_task":"`+task.String()+`"}`)
+	wantReply(t, rec, http.StatusCreated, "")
+	id = decode[chat](t, rec).ID
+	return id, func() bool {
+		t.Helper()
+		list := decode[struct {
+			Threads []chat `json:"threads"`
+		}](t, a.do(http.MethodGet, "/agent/sessions?includeArchived=true", "")).Threads
+		at := slices.IndexFunc(list, func(c chat) bool { return c.ID == id })
+		if at < 0 {
+			t.Fatalf("the chat about the task is gone: %+v", list)
+		}
+		return list[at].Archived
+	}
 }
 
 // A chat about a task is archived when the task leaves the statuses in which
@@ -76,12 +93,10 @@ func TestTaskChange_ChatsFollowTheStatus(t *testing.T) {
 			t.Parallel()
 			a := newAPI(t)
 			id := a.seed(t, tc.from, "sess-1")
-			chats, chat := chatAbout(t, a, id)
+			_, archived := chatAbout(t, a, id)
 			wantReply(t, a.patch(id, `{"status":"`+string(tc.to)+`"}`), http.StatusOK, `"status":"`+string(tc.to)+`"`)
-			meta, err := chats.Sessions().Meta(chat)
-			must(t, err)
-			if meta.Archived != tc.archived {
-				t.Errorf("the chat is archived: %v, want %v", meta.Archived, tc.archived)
+			if got := archived(); got != tc.archived {
+				t.Errorf("the chat is archived: %v, want %v", got, tc.archived)
 			}
 		})
 	}
@@ -92,13 +107,7 @@ func TestTaskChange_RestoreBringsTheChatsBack(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
 	id := a.seed(t, store.TaskStatusDone, "sess-1")
-	chats, chat := chatAbout(t, a, id)
-	archived := func() bool {
-		t.Helper()
-		meta, err := chats.Sessions().Meta(chat)
-		must(t, err)
-		return meta.Archived
-	}
+	_, archived := chatAbout(t, a, id)
 	wantReply(t, a.do(http.MethodDelete, taskPath(id), ""), http.StatusNoContent, "")
 	if !archived() {
 		t.Error("the chat about a deleted task is not archived")
@@ -109,18 +118,30 @@ func TestTaskChange_RestoreBringsTheChatsBack(t *testing.T) {
 	}
 }
 
+// busyAgent is a backend whose agent runs until done is closed.
+type busyAgent struct {
+	executor.Backend
+	started, done chan struct{}
+}
+
+func (b busyAgent) Launch(context.Context, executor.Spec) (executor.Handle, error) {
+	close(b.started)
+	<-b.done
+	return nil, errors.New("the agent has ended")
+}
+
 // While a chat writes the prompt of a task, the task can be cancelled but not
 // moved. A request that would not move it is told so, and not to wait.
 func TestTaskChange_BusyChatHoldsTheTask(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
 	id := a.seed(t, store.TaskStatusBacklog, "")
-	chats, chat := chatAbout(t, a, id)
-	turn, free := chats.Begin(chat)
-	if !free {
-		t.Fatal("the agent is busy")
-	}
-	defer turn.End()
+	agent := busyAgent{started: make(chan struct{}), done: make(chan struct{})}
+	a.r.Backend = agent
+	defer close(agent.done)
+	chat, _ := chatAbout(t, a, id)
+	wantReply(t, a.do(http.MethodPost, "/agent/messages", toJSON(t, map[string]any{"message": "shorter", "thread": chat, "focused_task": id})), http.StatusAccepted, "")
+	testwait.Closed(t, agent.started)
 	wantReply(t, a.patch(id, `{"status":"in_progress"}`), http.StatusConflict, `"details":{"thread_id":"`+chat+`"}`)
 	wantReply(t, a.patch(id, `{"status":"backlog"}`), http.StatusConflict, `"code":"task_status_not_allowed"`)
 	wantReply(t, a.patch(id, `{"status":"cancelled"}`), http.StatusOK, `"status":"cancelled"`)

@@ -500,16 +500,15 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 	h.cachedMaxParallel.Invalidate()
 	h.cachedMaxTestParallel.Invalidate()
 
-	// When the parallel task limit changes, re-evaluate immediately so new
-	// capacity is filled without waiting for the next store event.
-	if req.MaxParallelTasks != nil {
-		//nolint:contextcheck // the pass outlives the request and stops with the server
-		h.goBackground("auto-promote", func() { h.board.tryAutoPromote(h.runner.ShutdownCtx()) })
-	}
-	if req.MaxTestParallelTasks != nil {
-		//nolint:contextcheck // the pass outlives the request and stops with the server
-		h.goBackground("auto-test", func() { h.board.tryAutoTest(h.runner.ShutdownCtx()) })
-	}
+	// More tasks may run now, in every workspace that has no limit of its own.
+	h.eachBoard(func(b *Board) {
+		if req.MaxParallelTasks != nil {
+			b.startPasses(b.tryAutoPromote) //nolint:contextcheck // the pass outlives the request
+		}
+		if req.MaxTestParallelTasks != nil {
+			b.startPasses(b.tryAutoTest) //nolint:contextcheck // the pass outlives the request
+		}
+	})
 
 	w.WriteHeader(http.StatusNoContent)
 }

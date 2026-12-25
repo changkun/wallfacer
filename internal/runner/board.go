@@ -5,7 +5,6 @@ package runner
 
 import (
 	"cmp"
-	"context"
 	"encoding/json/v2"
 	"fmt"
 	"maps"
@@ -97,8 +96,7 @@ func canMountWorktree(status store.TaskStatus, worktreePaths map[string]string) 
 //   - The self-task entry receives its full Prompt and Result.
 //   - Sibling task entries have Prompt truncated to 500 chars and Result to 1000.
 //   - After marshaling, if the manifest exceeds 64 KB a warning is logged.
-func (r *Runner) generateBoardContextAndMounts(selfTaskID uuid.UUID, mountWorktrees bool) ([]byte, map[string]map[string]string, error) {
-	h := r.homeOf(selfTaskID)
+func (r *Runner) generateBoardContextAndMounts(h home, selfTaskID uuid.UUID, mountWorktrees bool) ([]byte, map[string]map[string]string, error) {
 	if h.store == nil {
 		return nil, nil, nil
 	}
@@ -222,12 +220,12 @@ func (r *Runner) generateBoardContextAndMounts(selfTaskID uuid.UUID, mountWorktr
 	return jsonBytes, mounts, nil
 }
 
-// GenerateBoardManifest builds the board manifest for selfTaskID.
+// GenerateBoardManifest builds the board manifest of the open workspace with this
+// data key for selfTaskID.
 // Pass uuid.Nil when there is no self-task (e.g. the debug endpoint).
 // Pass mountWorktrees=false when worktree paths are not needed.
-func (r *Runner) GenerateBoardManifest(ctx context.Context, selfTaskID uuid.UUID, mountWorktrees bool) (*BoardManifest, error) {
-	_ = ctx // context not forwarded; generateBoardContextAndMounts uses background context internally
-	jsonBytes, _, err := r.generateBoardContextAndMounts(selfTaskID, mountWorktrees)
+func (r *Runner) GenerateBoardManifest(workspaceKey string, selfTaskID uuid.UUID, mountWorktrees bool) (*BoardManifest, error) {
+	jsonBytes, _, err := r.generateBoardContextAndMounts(r.homeAt(workspaceKey), selfTaskID, mountWorktrees)
 	if err != nil {
 		return nil, err
 	}

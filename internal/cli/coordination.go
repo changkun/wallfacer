@@ -180,9 +180,7 @@ func startCoordinationClient(ctx context.Context, configDir string, settings ser
 }
 
 // announceWorkspaceChanges sends the coordinator a new manifest whenever the
-// open workspaces or their folders change, until ctx ends. The manifest is
-// built from the manager's present state, so a notification the manager drops
-// for a full channel loses nothing.
+// open workspaces or their folders change, until ctx ends.
 func announceWorkspaceChanges(ctx context.Context, wsMgr *workspace.Manager, connector *client.Connector) {
 	id, changes := wsMgr.Subscribe()
 	defer wsMgr.Unsubscribe(id)
@@ -333,7 +331,7 @@ func coordinationMinter(oidcClient *oidc.Client, audience string) actorMinter {
 }
 
 // coordinationManifestFunc builds the registration manifest from the instance's
-// currently active workspaces. Each workspace path's git origin is resolved
+// open workspaces. Each workspace path's git origin is resolved
 // client-side and normalized to the canonical host/owner/repo cross-machine
 // join key; local folder paths never leave the machine. A folder with no remote
 // contributes no repo identity and never joins org collaboration.
@@ -343,7 +341,7 @@ func coordinationManifestFunc(instanceID, version string, wsMgr *workspace.Manag
 		var refs []coordinator.WorkspaceRef
 		seen := make(map[string]bool)
 		if wsMgr != nil {
-			for _, snap := range wsMgr.AllActiveSnapshots() {
+			for _, snap := range wsMgr.Opened() {
 				for _, path := range snap.Workspaces {
 					remote := coordinator.RepoKey(path)
 					if remote == "" || seen[remote] {

@@ -20,16 +20,16 @@ func TestTaskCommitsAreTaskScoped(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	a, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "a"})
+	a, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "a"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "b"})
+	b, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "b"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for id, patch := range map[uuid.UUID]string{a.ID: "+task a", b.ID: "+task b"} {
-		if err := h.currentStore().AppendTaskCommits(id, []store.TaskCommit{{Repository: "/repo", Hash: "123", Patch: patch, Turn: 1, Attempt: 1}}); err != nil {
+		if err := h.store.AppendTaskCommits(id, []store.TaskCommit{{Repository: "/repo", Hash: "123", Patch: patch, Turn: 1, Attempt: 1}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -55,7 +55,7 @@ func TestTaskCommitsAreTaskScoped(t *testing.T) {
 func TestTaskCommitsEmpty(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	task, err := h.currentStore().CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "empty"})
+	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "empty"})
 	if err != nil {
 		t.Fatal(err)
 	}

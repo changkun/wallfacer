@@ -186,7 +186,7 @@ func TestEdge_BoardShowsTheWorkspace(t *testing.T) {
 		return task
 	}
 	self, sibling, _ := add("repo-a", "self"), add("repo-a", strings.Repeat("long ", 1000)), add("repo-b", "elsewhere")
-	m, err := b.GenerateBoardManifest(t.Context(), self.ID, true)
+	m, err := b.GenerateBoardManifest("", self.ID, true)
 	if err != nil || len(m.Tasks) != 2 {
 		t.Fatalf("board = %+v, %v, want the two tasks of the workspace", m, err)
 	}
@@ -315,7 +315,7 @@ func TestEdge_BoardOfAPersonsTask(t *testing.T) {
 		alice:  {alice, nobody},
 		nobody: {alice, bob, nobody},
 	} {
-		m, err := b.GenerateBoardManifest(t.Context(), uuid.MustParse(self), true)
+		m, err := b.GenerateBoardManifest("", uuid.MustParse(self), true)
 		if err != nil {
 			t.Fatal(err)
 		}

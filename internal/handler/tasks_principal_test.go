@@ -93,7 +93,7 @@ func TestListTasks_OrgScopedFiltering(t *testing.T) {
 		{Prompt: "alice2", Timeout: 60, OrgID: "org-a", CreatedBy: "alice"},
 		{Prompt: "bob-orgB", Timeout: 60, OrgID: "org-b", CreatedBy: "bob"}, // other org (hidden)
 	} {
-		if _, err := h.currentStore().CreateTaskWithOptions(t.Context(), opts); err != nil {
+		if _, err := h.store.CreateTaskWithOptions(t.Context(), opts); err != nil {
 			t.Fatalf("CreateTaskWithOptions: %v", err)
 		}
 	}
@@ -132,7 +132,7 @@ func TestListTasks_LocalModeSeesEverything(t *testing.T) {
 		{Prompt: "orgA", Timeout: 60, OrgID: "org-a"},
 		{Prompt: "orgB", Timeout: 60, OrgID: "org-b"},
 	} {
-		if _, err := h.currentStore().CreateTaskWithOptions(t.Context(), opts); err != nil {
+		if _, err := h.store.CreateTaskWithOptions(t.Context(), opts); err != nil {
 			t.Fatalf("CreateTaskWithOptions: %v", err)
 		}
 	}

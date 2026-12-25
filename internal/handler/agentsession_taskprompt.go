@@ -177,7 +177,7 @@ func (b *Board) UpdateTaskPromptTool(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	s := b.currentStore()
+	s := b.store
 	if _, refused := b.findChatTask(r.Context(), req.TaskID); refused != nil {
 		refused.answer(w, r)
 		return

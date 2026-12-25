@@ -48,11 +48,11 @@ func analyticsDays(w http.ResponseWriter, r *http.Request, absent int) (days int
 	return days, true
 }
 
-// spent reports what the viewed workspace spent in a period: its tasks that the
+// spent reports what the workspace spent in a period: its tasks that the
 // caller may see, archived ones included, and its chats. With a folder, only the tasks that
 // worked in it count, and no chats, which belong to no folder.
 func (b *Board) spent(w http.ResponseWriter, r *http.Request, p analytics.Period, folder string) (report analytics.Report, ok bool) {
-	s := b.currentStore()
+	s := b.store
 	var tasks []analytics.Task
 	for _, t := range s.TasksForPrincipal(r.Context(), principalFromRequest(r), true) {
 		if _, in := t.WorktreePaths[folder]; folder != "" && !in {
@@ -69,11 +69,11 @@ func (b *Board) spent(w http.ResponseWriter, r *http.Request, p analytics.Period
 		fail(w, r, failAnalyticsWorkspace, nil)
 		return report, false
 	}
-	folders := b.visibleWorkspaces(r.Context())
+	folders := b.folders()
 	var chats []store.TurnUsageRecord
 	var err error
 	if folder == "" && len(folders) > 0 && b.configDir != "" {
-		if chats, err = store.ReadAgentSessionUsage(b.configDir, b.activeDataKey(), time.Time{}); err != nil {
+		if chats, err = store.ReadAgentSessionUsage(b.configDir, b.key, time.Time{}); err != nil {
 			fail(w, r, failInternal, err)
 			return report, false
 		}

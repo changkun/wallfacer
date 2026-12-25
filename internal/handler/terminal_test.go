@@ -696,7 +696,7 @@ func TestTerminalWS_SessionsList(t *testing.T) {
 func TestTerminalWS_CwdValidation(t *testing.T) {
 	t.Parallel()
 	srv, h := newTerminalTestServer(t, "", true)
-	workspaces := h.currentWorkspaces()
+	workspaces := h.folders()
 	if len(workspaces) == 0 {
 		t.Skip("no workspaces configured")
 	}
@@ -714,7 +714,7 @@ func TestTerminalWS_CwdValidation(t *testing.T) {
 
 	// The cwd query param was invalid, so the shell should start in the
 	// first workspace. Verify by checking resolveTerminalCwd directly.
-	resolved := h.resolveTerminalCwd(context.Background(), "/nonexistent/path")
+	resolved := h.resolveTerminalCwd("/nonexistent/path")
 	if resolved != workspaces[0] {
 		t.Errorf("resolveTerminalCwd returned %q; want %q", resolved, workspaces[0])
 	}
@@ -786,10 +786,10 @@ func TestResolveTerminalCwd_SymlinkedWorkspace(t *testing.T) {
 	}
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, link)
 
-	if got := h.resolveTerminalCwd(context.Background(), sub); got != sub {
+	if got := h.resolveTerminalCwd(sub); got != sub {
 		t.Errorf("resolveTerminalCwd(%q) = %q; want the real subdirectory", sub, got)
 	}
-	if got := h.resolveTerminalCwd(context.Background(), t.TempDir()); got != link {
+	if got := h.resolveTerminalCwd(t.TempDir()); got != link {
 		t.Errorf("cwd outside the workspace resolved to %q; want the workspace %q", got, link)
 	}
 }

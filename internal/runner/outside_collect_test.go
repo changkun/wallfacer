@@ -78,16 +78,14 @@ func TestEdge_CollectionKeepsUnsavedWork(t *testing.T) {
 }
 
 // TestEdge_UpkeepReachesEveryOpenWorkspace checks that worktrees are repaired
-// and collected for a workspace that is open but not on screen.
+// and collected for each workspace that is open.
 func TestEdge_UpkeepReachesEveryOpenWorkspace(t *testing.T) {
 	t.Setenv("WALLFACER_WORKTREE_GC_INTERVAL", "10ms")
-	b, mgr := newSwitchBench(t, runner.NewRepo(t), nil)
+	b, mgr, _ := newManagedBench(t, runner.NewRepo(t), nil)
 	broken, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	_, over := b.addWorktreeTask(store.TaskStatusCancelled)
 	remove(t, wt)
-	if _, err := mgr.Switch([]string{runner.NewRepo(t)}); err != nil {
-		t.Fatal(err)
-	}
+	openFolder(t, mgr, runner.NewRepo(t))
 	start(t, b.StartWorktreeHealthWatcher)
 	start(t, b.StartWorktreeGC)
 	runner.WaitUntil(t, "the worktree is back", func() bool {

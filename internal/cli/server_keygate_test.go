@@ -93,11 +93,11 @@ func TestInitServer_LocalKeyGate_IdentityDoesNotReplaceKeyFromAnotherHost(t *tes
 		want    int
 	}{
 		{"token, another host", "/api/config", keyGateRemotePeer, token, nil, http.StatusUnauthorized},
-		{"token, another host, terminal", "/api/terminal/ws", keyGateRemotePeer, token, nil, http.StatusUnauthorized},
-		{"token, another host, task stream", "/api/tasks/stream", keyGateRemotePeer, token, nil, http.StatusUnauthorized},
+		{"token, another host, terminal", inWorkspace + "/terminal/ws", keyGateRemotePeer, token, nil, http.StatusUnauthorized},
+		{"token, another host, task stream", inWorkspace + "/tasks/stream", keyGateRemotePeer, token, nil, http.StatusUnauthorized},
 		{"token, another host, live", "/api/live", keyGateRemotePeer, token, nil, http.StatusUnauthorized},
 		{"session, another host", "/api/config", keyGateRemotePeer, "", cookies, http.StatusUnauthorized},
-		{"session, another host, terminal", "/api/terminal/ws", keyGateRemotePeer, "", cookies, http.StatusUnauthorized},
+		{"session, another host, terminal", inWorkspace + "/terminal/ws", keyGateRemotePeer, "", cookies, http.StatusUnauthorized},
 		{"server key, another host", "/api/config", keyGateRemotePeer, key, nil, http.StatusOK},
 		{"server key and session, another host", "/api/config", keyGateRemotePeer, key, cookies, http.StatusOK},
 		{"token, this machine", "/api/config", keyGateLoopbackPeer, token, nil, http.StatusOK},
@@ -150,12 +150,12 @@ func TestInitServer_CloudWithoutKey_AsksWhoIsCalling(t *testing.T) {
 		html                 bool
 		want                 int
 	}{
-		{"tasks", "/api/tasks", "", false, http.StatusUnauthorized},
+		{"tasks", inWorkspace + "/tasks", "", false, http.StatusUnauthorized},
 		{"env file", "/api/env", "", false, http.StatusUnauthorized},
 		{"workspaces", "/api/workspaces", "", false, http.StatusUnauthorized},
 		{"configuration", "/api/config", "", false, http.StatusUnauthorized},
 		{"configuration asked for as a page", "/api/config", "", true, http.StatusUnauthorized},
-		{"an empty key in the address", "/api/tasks/stream?token=", "", false, http.StatusUnauthorized},
+		{"an empty key in the address", inWorkspace + "/tasks/stream?token=", "", false, http.StatusUnauthorized},
 		{"unknown address", "/api/nope", "", false, http.StatusUnauthorized},
 		{"configuration with an account", "/api/config", token, false, http.StatusOK},
 		{"page", "/plan", "", true, http.StatusFound},
@@ -273,17 +273,15 @@ func TestInitServer_CloudArtifactsAreForThoseWhoSeeTheWorkspace(t *testing.T) {
 	if id == nil {
 		t.Fatalf("create a workspace: %d %s", made.Code, made.Body.String())
 	}
-	if w := ask(http.MethodPost, "/api/workspaces/"+id[1]+"/activate", "", ada); w.Code/100 != 2 {
-		t.Fatalf("open the workspace: %d %s", w.Code, w.Body.String())
-	}
+	artifacts := "/api/o/personal/w/" + id[1] + "/artifacts"
 
-	if w := ask(http.MethodGet, "/api/artifacts", "", nil); w.Code != http.StatusUnauthorized {
+	if w := ask(http.MethodGet, artifacts, "", nil); w.Code != http.StatusUnauthorized {
 		t.Errorf("the list without an account = %d %s, want 401", w.Code, w.Body.String())
 	}
-	if w := ask(http.MethodGet, "/api/artifacts", "", bob); w.Code != http.StatusOK || strings.Contains(w.Body.String(), "/artifact/") {
-		t.Errorf("the list for a person of another workspace = %d %s, want no address", w.Code, w.Body.String())
+	if w := ask(http.MethodGet, artifacts, "", bob); w.Code != http.StatusNotFound || strings.Contains(w.Body.String(), "/artifact/") {
+		t.Errorf("the list for a person of another workspace = %d %s, want 404", w.Code, w.Body.String())
 	}
-	list := ask(http.MethodGet, "/api/artifacts", "", ada).Body.String()
+	list := ask(http.MethodGet, artifacts, "", ada).Body.String()
 	address := regexp.MustCompile(`/artifact/[A-Z0-9]+/deck\.html`).FindString(list)
 	if address == "" {
 		t.Fatalf("the list for its owner = %s, want the address of the deck", list)

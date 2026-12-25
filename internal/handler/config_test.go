@@ -15,63 +15,16 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
-	"github.com/google/uuid"
-	"latere.ai/x/pkg/authkit"
-
-	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
-	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workspace"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
-
-// TestBuildConfigResponse_HidesCrossOrgWorkspace guards the per-org active
-// workspace: the active set is global server state, so after an org switch it
-// can still point at the previous org's group. A principal that can't see that
-// group must not get it back as the active workspace (it would carry the prior
-// org's board across the switch).
-func TestBuildConfigResponse_HidesCrossOrgWorkspace(t *testing.T) {
-	t.Parallel()
-	h, ws := newTestHandlerWithWorkspaces(t)
-	h.SetCloudMode(true) // org isolation only applies to cloud deployments
-	if err := workspace.SaveGroups(h.configDir, []workspace.Workspace{
-		{Folders: []string{ws}, OrgID: "org-a"},
-	}); err != nil {
-		t.Fatal(err)
-	}
-
-	// Same org: the active workspace is presented.
-	ctxA := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "u", OrgID: "org-a"})
-	respA := h.buildConfigResponse(ctxA, nil)
-	if got := respA.Workspaces; len(got) != 1 || got[0] != ws {
-		t.Errorf("org-a workspaces = %v, want [%s]", respA.Workspaces, ws)
-	}
-
-	// Different org: the cross-org active workspace is hidden.
-	ctxB := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "u", OrgID: "org-b"})
-	respB := h.buildConfigResponse(ctxB, nil)
-	if got := respB.Workspaces; len(got) != 0 {
-		t.Errorf("org-b workspaces = %v, want empty (cross-org hidden)", respB.Workspaces)
-	}
-}
-
-// workspacesBody returns a JSON body for POST /api/workspaces containing the
-// provided paths. It uses json.Marshal so that path separators are escaped
-// correctly on Windows (backslashes would otherwise produce invalid JSON).
-func workspacesBody(t *testing.T, paths ...string) *bytes.Reader {
-	t.Helper()
-	b, err := json.Marshal(map[string][]string{"workspaces": paths}, jsonopt.Write)
-	if err != nil {
-		t.Fatalf("marshal workspaces body: %v", err)
-	}
-	return bytes.NewReader(b)
-}
 
 // syncResponseWriter wraps httptest.ResponseRecorder with a mutex so that
 // concurrent writes (from an SSE handler goroutine) and reads (from the test
@@ -139,368 +92,15 @@ func newTestHandlerWithWorkspaces(t *testing.T) (*Board, string) {
 
 // --- GetConfig ---
 
-func TestGetConfig_ReturnsWorkspaces(t *testing.T) {
-	t.Parallel()
-	h, ws := newTestHandlerWithWorkspaces(t)
-	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
-	w := httptest.NewRecorder()
-	h.GetConfig(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	workspaces, ok := resp["workspaces"].([]any)
-	if !ok || len(workspaces) == 0 {
-		t.Fatalf("expected workspaces array, got %v", resp["workspaces"])
-	}
-	if workspaces[0].(string) != ws {
-		t.Errorf("expected workspace %q, got %q", ws, workspaces[0])
-	}
-	groups, ok := resp["workspace_groups"].([]any)
-	if !ok || len(groups) == 0 {
-		t.Fatalf("expected workspace_groups array, got %#v", resp["workspace_groups"])
-	}
-}
-
-// TestGetConfig_ExcludesDormantFromWorkspaceGroups is the regression guard for
-// "the sidebar disappears after switching projects": a dormant workspace
-// (recovered orphan history, possibly with no folders) must NOT appear in
-// workspace_groups — that list is the legacy path-switcher, and a nil folder set
-// marshals to "workspaces": null, which the Sidebar popover renders with
-// g.workspaces.join(...) and crashes the whole layout. Every workspace_groups
-// entry must also carry a non-null workspaces array.
-func TestGetConfig_ExcludesDormantFromWorkspaceGroups(t *testing.T) {
-	t.Parallel()
-	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
-	if err := workspace.SaveGroups(h.configDir, []workspace.Workspace{
-		{Folders: []string{ws}, Name: "Live"},
-		{ID: "dormant-1", DataKey: "deadbeefdeadbeef", Dormant: true, Name: "Recovered"},
-	}); err != nil {
-		t.Fatalf("seed: %v", err)
-	}
-	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
-	w := httptest.NewRecorder()
-	h.GetConfig(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("status %d: %s", w.Code, w.Body.String())
-	}
-	var resp struct {
-		WorkspaceGroups []struct {
-			Name       string    `json:"name"`
-			Workspaces *[]string `json:"workspaces"` // pointer distinguishes null from []
-		} `json:"workspace_groups"`
-	}
-	if err := json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	for _, g := range resp.WorkspaceGroups {
-		if g.Name == "Recovered" {
-			t.Errorf("dormant workspace leaked into workspace_groups: %+v", g)
-		}
-		if g.Workspaces == nil {
-			t.Errorf("workspace_groups entry %q has null workspaces (crashes the Sidebar)", g.Name)
-		}
-	}
-}
-
-// TestGetConfig_PromotesActiveGroupToFront pins the promote-to-front rewrite in
-// buildConfigResponse: the group matching the active workspace moves to index 0
-// with its Name intact, every other group keeps its relative order, and the
-// promoted group is not duplicated by the in-place removal.
-func TestGetConfig_PromotesActiveGroupToFront(t *testing.T) {
-	t.Parallel()
-	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
-	other1, other2 := t.TempDir(), t.TempDir()
-	if err := workspace.SaveGroups(h.configDir, []workspace.Workspace{
-		{Folders: []string{other1}, Name: "First"},
-		{Folders: []string{ws}, Name: "Active"},
-		{Folders: []string{other2}, Name: "Last"},
-	}); err != nil {
-		t.Fatalf("seed: %v", err)
-	}
-	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
-	w := httptest.NewRecorder()
-	h.GetConfig(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("status %d: %s", w.Code, w.Body.String())
-	}
-	var resp struct {
-		WorkspaceGroups []struct {
-			Name       string   `json:"name"`
-			Workspaces []string `json:"workspaces"`
-		} `json:"workspace_groups"`
-	}
-	if err := json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	got := make([]string, 0, len(resp.WorkspaceGroups))
-	for _, g := range resp.WorkspaceGroups {
-		got = append(got, g.Name)
-	}
-	want := []string{"Active", "First", "Last"}
-	if !slices.Equal(got, want) {
-		t.Fatalf("group order = %v, want %v", got, want)
-	}
-	if fs := resp.WorkspaceGroups[0].Workspaces; !slices.Equal(fs, []string{ws}) {
-		t.Errorf("promoted group folders = %v, want %v", fs, []string{ws})
-	}
-}
-
-// TestUpdateWorkspaces_RoundTripsToConfig pins the picker "Activate" flow:
-// PUT /api/workspaces with a folder must make that folder visible on the very
-// next GET /api/config, so the board leaves the "Pick a workspace" empty state.
-func TestUpdateWorkspaces_RoundTripsToConfig(t *testing.T) {
-	t.Parallel()
-	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
-	pick := t.TempDir()
-
-	body, _ := json.Marshal(map[string]any{"workspaces": []string{pick}}, jsonopt.Write)
-	req := httptest.NewRequest(http.MethodPut, "/api/workspaces", bytes.NewReader(body))
-	w := httptest.NewRecorder()
-	switchWorkspacesViaConfig(h, w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("PUT /api/workspaces: expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-
-	cfgReq := httptest.NewRequest(http.MethodGet, "/api/config", nil)
-	cfgW := httptest.NewRecorder()
-	h.GetConfig(cfgW, cfgReq)
-	if cfgW.Code != http.StatusOK {
-		t.Fatalf("GET /api/config: expected 200, got %d", cfgW.Code)
-	}
-	var resp map[string]any
-	if err := json.UnmarshalRead(cfgW.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	workspaces, ok := resp["workspaces"].([]any)
-	if !ok || len(workspaces) == 0 {
-		t.Fatalf("expected activated workspace in config, got %#v", resp["workspaces"])
-	}
-	if workspaces[0].(string) != pick {
-		t.Errorf("expected workspace %q, got %q", pick, workspaces[0])
-	}
-}
-
-// TestUpdateWorkspaces_RoundTripsForOrgPrincipal pins the real create+activate
-// flow (what WorkspacePicker uses) for an org caller: creating a workspace
-// stamps it for the caller's org (ownerPrincipal), so activating it and the
-// very next GET /api/config keep it visible rather than dropping the board to
-// "Pick a workspace". Ownership is claimed at create, not activate — a raw
-// path-switch to an unowned folder is intentionally out-of-scope under strict
-// isolation.
-func TestUpdateWorkspaces_RoundTripsForOrgPrincipal(t *testing.T) {
-	t.Parallel()
-	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
-	pick := t.TempDir()
-	id := &authkit.Identity{Sub: "user-1", OrgID: "org-a"}
-	ctx := auth.WithIdentity(context.Background(), id)
-
-	// Create (stamps CreatedBy=user-1, OrgID=org-a).
-	createBody, _ := json.Marshal(map[string]any{"name": "w", "folders": []string{pick}}, jsonopt.Write)
-	createReq := httptest.NewRequest(http.MethodPost, "/api/workspaces", bytes.NewReader(createBody)).WithContext(ctx)
-	createW := httptest.NewRecorder()
-	h.CreateWorkspace(createW, createReq)
-	if createW.Code != http.StatusCreated {
-		t.Fatalf("create: %d %s", createW.Code, createW.Body.String())
-	}
-	var created struct {
-		ID string `json:"id"`
-	}
-	if err := json.Unmarshal(createW.Body.Bytes(), &created, jsonopt.Read); err != nil || created.ID == "" {
-		t.Fatalf("decode create: %v (%s)", err, createW.Body.String())
-	}
-
-	// Activate by id.
-	actReq := httptest.NewRequest(http.MethodPost, "/api/workspaces/"+created.ID+"/activate", nil).WithContext(ctx)
-	actReq.SetPathValue("id", created.ID)
-	actW := httptest.NewRecorder()
-	h.ActivateWorkspace(actW, actReq)
-	if actW.Code != http.StatusOK {
-		t.Fatalf("activate: %d %s", actW.Code, actW.Body.String())
-	}
-
-	// GET /api/config as the org principal: the activated org-owned workspace stays visible.
-	cfgReq := httptest.NewRequest(http.MethodGet, "/api/config", nil).WithContext(ctx)
-	cfgW := httptest.NewRecorder()
-	h.GetConfig(cfgW, cfgReq)
-	var resp map[string]any
-	if err := json.UnmarshalRead(cfgW.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	workspaces, ok := resp["workspaces"].([]any)
-	if !ok || len(workspaces) == 0 {
-		t.Fatalf("expected activated org-owned workspace visible to org principal, got %#v", resp["workspaces"])
-	}
-	if workspaces[0].(string) != pick {
-		t.Errorf("expected workspace %q, got %q", pick, workspaces[0])
-	}
-}
-
-// TestVisibleWorkspaces_HidesOrgWorkspaceFromMismatchedPrincipal is the
-// regression guard for the isolation leak: when the active workspace group is
-// stamped to org A, a personal (or org-B) caller must see no active workspace,
-// matching what buildConfigResponse already reports. Local callers (no
-// principal) and the owning org still see it.
-func TestVisibleWorkspaces_HidesOrgWorkspaceFromMismatchedPrincipal(t *testing.T) {
-	t.Parallel()
-	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
-	h.SetCloudMode(true) // org isolation only applies to cloud deployments
-	if err := workspace.SaveGroups(h.configDir, []workspace.Workspace{
-		{Folders: []string{ws}, CreatedBy: "owner", OrgID: "org-a"},
-	}); err != nil {
-		t.Fatal(err)
-	}
-
-	// Local mode (no principal): visible.
-	if got := h.visibleWorkspaces(context.Background()); len(got) != 1 || got[0] != ws {
-		t.Errorf("local visibleWorkspaces = %v, want [%s]", got, ws)
-	}
-	// Owning org: visible.
-	ctxA := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "u", OrgID: "org-a"})
-	if got := h.visibleWorkspaces(ctxA); len(got) != 1 || got[0] != ws {
-		t.Errorf("org-a visibleWorkspaces = %v, want [%s]", got, ws)
-	}
-	// Personal caller: hidden (org group not in personal view).
-	ctxPersonal := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "u", OrgID: ""})
-	if got := h.visibleWorkspaces(ctxPersonal); len(got) != 0 {
-		t.Errorf("personal visibleWorkspaces = %v, want empty", got)
-	}
-	// Different org: hidden.
-	ctxB := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "u", OrgID: "org-b"})
-	if got := h.visibleWorkspaces(ctxB); len(got) != 0 {
-		t.Errorf("org-b visibleWorkspaces = %v, want empty", got)
-	}
-}
-
-// configActiveWorkspaces GETs /api/config as ctx and returns the reported
-// active workspace folders.
-func configActiveWorkspaces(t *testing.T, ctx context.Context, h *Board) []string { //nolint:revive // testing.T conventionally precedes context in test helpers
-	t.Helper()
-	req := httptest.NewRequest(http.MethodGet, "/api/config", nil).WithContext(ctx)
-	w := httptest.NewRecorder()
-	h.GetConfig(w, req)
-	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode /api/config: %v", err)
-	}
-	raw, _ := resp["workspaces"].([]any)
-	out := make([]string, 0, len(raw))
-	for _, v := range raw {
-		out = append(out, v.(string))
-	}
-	return out
-}
-
-// TestConfig_OrgViewDropsLegacyActiveWorkspace is the reproducer for "can still
-// see the active workspace after switch": a legacy (unowned) active workspace —
-// the state of every project before per-account isolation — stays visible in
-// personal view but must NOT carry across into an org view. Switching to an org
-// gives a clean slate, not the previous personal board.
-func TestConfig_OrgViewDropsLegacyActiveWorkspace(t *testing.T) {
-	t.Parallel()
-	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
-	// Active workspace is legacy: no CreatedBy, no OrgID.
-	if err := workspace.SaveGroups(h.configDir, []workspace.Workspace{
-		{Folders: []string{ws}},
-	}); err != nil {
-		t.Fatal(err)
-	}
-
-	personal := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "u", OrgID: ""})
-	if got := configActiveWorkspaces(t, personal, h); len(got) != 1 || got[0] != ws {
-		t.Errorf("personal view: active workspaces = %v, want [%s]", got, ws)
-	}
-
-	org := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "u", OrgID: "org-a"})
-	if got := configActiveWorkspaces(t, org, h); len(got) != 0 {
-		t.Errorf("org view after switch: active workspaces = %v, want [] (clean slate)", got)
-	}
-}
-
-// TestGetSpecTree_HiddenForMismatchedPrincipal proves the leak fix reaches a
-// browser-facing read surface: the Plan spec tree must be empty for a caller
-// who cannot see the org-stamped active workspace, even though the workspace
-// has specs on disk.
-func TestGetSpecTree_HiddenForMismatchedPrincipal(t *testing.T) {
-	t.Parallel()
-	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
-	h.SetCloudMode(true) // org isolation only applies to cloud deployments
-	specsDir := filepath.Join(ws, "specs")
-	if err := os.MkdirAll(specsDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(specsDir, "README.md"), []byte("# Specs\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := workspace.SaveGroups(h.configDir, []workspace.Workspace{
-		{Folders: []string{ws}, CreatedBy: "owner", OrgID: "org-a"},
-	}); err != nil {
-		t.Fatal(err)
-	}
-
-	// Local caller sees the roadmap index.
-	if tree := h.specTree(context.Background()); tree.Index == nil {
-		t.Fatal("expected roadmap index for local caller, got nil")
-	}
-	// Personal caller (cannot see org workspace) gets an empty tree.
-	ctxPersonal := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "u", OrgID: ""})
-	if tree := h.specTree(ctxPersonal); tree.Index != nil || len(tree.Nodes) != 0 {
-		t.Errorf("expected empty spec tree for mismatched principal, got index=%v nodes=%d", tree.Index, len(tree.Nodes))
-	}
-}
-
-func TestGetConfig_AutoimplementFalseByDefault(t *testing.T) {
+func TestAutomationSwitches_OffByDefault(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
-	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	w := httptest.NewRecorder()
-	h.GetConfig(w, req)
+	h.GetWorkspace(w, req)
 
-	var resp map[string]any
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
-	if autoimplement, ok := resp["autoimplement"].(bool); !ok || autoimplement {
-		t.Errorf("expected autoimplement=false by default, got %v", resp["autoimplement"])
-	}
-}
-
-func TestGetConfig_OmitsRetiredIdeationSchedulerFields(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithWorkspaces(t)
-	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
-	w := httptest.NewRecorder()
-	h.GetConfig(w, req)
-
-	var resp map[string]any
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
-
-	for _, key := range []string{"ideation", "ideation_running", "ideation_interval", "ideation_next_run"} {
-		if _, ok := resp[key]; ok {
-			t.Fatalf("config response included retired key %q", key)
-		}
-	}
-}
-
-func TestUpdateConfig_AcceptsRetiredIdeationSchedulerFields(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithWorkspaces(t)
-	body := strings.NewReader(`{"ideation": true, "ideation_interval": 15}`)
-	req := httptest.NewRequest(http.MethodPut, "/api/config", body)
-	w := httptest.NewRecorder()
-	h.UpdateConfig(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-	var resp map[string]any
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
-	for _, key := range []string{"ideation", "ideation_running", "ideation_interval", "ideation_next_run"} {
-		if _, ok := resp[key]; ok {
-			t.Fatalf("update response included retired key %q", key)
-		}
+	if got := decodeResponse[workspaceState](t, w).Automation; got != (automationSwitches{}) {
+		t.Errorf("a new workspace has %+v, want every switch off", got)
 	}
 }
 
@@ -714,21 +314,21 @@ func TestGetConfig_SandboxActivities(t *testing.T) {
 	}
 }
 
-// --- UpdateConfig ---
+// --- UpdateAutomation ---
 
-func TestUpdateConfig_InvalidJSON(t *testing.T) {
+func TestUpdateAutomation_InvalidJSON(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	req := httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader("{bad"))
+	req := httptest.NewRequest(http.MethodPut, "/automation", strings.NewReader("{bad"))
 	w := httptest.NewRecorder()
-	h.UpdateConfig(w, req)
+	h.UpdateAutomation(w, req)
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("expected 400, got %d", w.Code)
 	}
 }
 
-func TestUpdateConfig_EnableAutoimplement(t *testing.T) {
+func TestUpdateAutomation_EnableAutoimplement(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	if h.AutoimplementEnabled() {
@@ -736,9 +336,9 @@ func TestUpdateConfig_EnableAutoimplement(t *testing.T) {
 	}
 
 	body := `{"autoimplement": true}`
-	req := httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(body))
+	req := httptest.NewRequest(http.MethodPut, "/automation", strings.NewReader(body))
 	w := httptest.NewRecorder()
-	h.UpdateConfig(w, req)
+	h.UpdateAutomation(w, req)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
@@ -755,15 +355,15 @@ func TestUpdateConfig_EnableAutoimplement(t *testing.T) {
 	}
 }
 
-func TestUpdateConfig_DisableAutoimplement(t *testing.T) {
+func TestUpdateAutomation_DisableAutoimplement(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutoimplement(true)
 
 	body := `{"autoimplement": false}`
-	req := httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(body))
+	req := httptest.NewRequest(http.MethodPut, "/automation", strings.NewReader(body))
 	w := httptest.NewRecorder()
-	h.UpdateConfig(w, req)
+	h.UpdateAutomation(w, req)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", w.Code)
@@ -773,16 +373,16 @@ func TestUpdateConfig_DisableAutoimplement(t *testing.T) {
 	}
 }
 
-func TestUpdateConfig_NoFieldChangesNothing(t *testing.T) {
+func TestUpdateAutomation_NoFieldChangesNothing(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutoimplement(true)
 
 	// Empty body — should not change autoimplement.
 	body := `{}`
-	req := httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(body))
+	req := httptest.NewRequest(http.MethodPut, "/automation", strings.NewReader(body))
 	w := httptest.NewRecorder()
-	h.UpdateConfig(w, req)
+	h.UpdateAutomation(w, req)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", w.Code)
@@ -910,9 +510,9 @@ func TestGetFiles_SkipsNodeModules(t *testing.T) {
 
 // --- GitStatus ---
 
-func TestGitStatus_NoWorkspaces(t *testing.T) {
+func TestGitStatus_NoFolder(t *testing.T) {
 	t.Parallel()
-	h := newTestHandler(t) // no workspaces configured
+	h := newStaticWorkspaceHandler(t, nil)
 	req := httptest.NewRequest(http.MethodGet, "/api/git/status", nil)
 	w := httptest.NewRecorder()
 	h.GitStatus(w, req)
@@ -924,7 +524,7 @@ func TestGitStatus_NoWorkspaces(t *testing.T) {
 	_ = json.UnmarshalRead(w.Body, &statuses, jsonopt.Read)
 
 	if len(statuses) != 0 {
-		t.Errorf("expected 0 statuses (no workspaces), got %d", len(statuses))
+		t.Errorf("expected 0 statuses (no folder), got %d", len(statuses))
 	}
 }
 
@@ -943,18 +543,18 @@ func TestGitStatus_WithWorkspace(t *testing.T) {
 
 // --- isAllowedWorkspace ---
 
-func TestIsAllowedWorkspace_AllowsConfigured(t *testing.T) {
+func TestHasFolder_AllowsConfigured(t *testing.T) {
 	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
-	if !h.isAllowedWorkspace(context.Background(), ws) {
+	if !h.hasFolder(ws) {
 		t.Errorf("expected %q to be allowed workspace", ws)
 	}
 }
 
-func TestIsAllowedWorkspace_RejectsUnknown(t *testing.T) {
+func TestHasFolder_RejectsUnknown(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
-	if h.isAllowedWorkspace(context.Background(), "/tmp/not-a-workspace") {
+	if h.hasFolder("/tmp/not-a-workspace") {
 		t.Error("expected /tmp/not-a-workspace to be rejected")
 	}
 }
@@ -1092,10 +692,10 @@ func TestGitCheckout_RejectsWhenTasksInProgress(t *testing.T) {
 	ctx := context.Background()
 
 	// Create a task and move it to in_progress.
-	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.currentStore().UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	_ = h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
 
-	_ = h.currentStore().UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: filepath.Join(t.TempDir(), "wt")}, "task-branch")
+	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: filepath.Join(t.TempDir(), "wt")}, "task-branch")
 
 	body := jsonObj("workspace", repo, "branch", "main")
 	req := httptest.NewRequest(http.MethodPost, "/api/git/checkout", strings.NewReader(body))
@@ -1155,10 +755,10 @@ func TestGitCreateBranch_RejectsWhenTasksInProgress(t *testing.T) {
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
 	ctx := context.Background()
 
-	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.currentStore().UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	_ = h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
 
-	_ = h.currentStore().UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: filepath.Join(t.TempDir(), "wt")}, "task-branch")
+	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: filepath.Join(t.TempDir(), "wt")}, "task-branch")
 
 	body := jsonObj("workspace", repo, "branch", "new-branch")
 	req := httptest.NewRequest(http.MethodPost, "/api/git/create-branch", strings.NewReader(body))
@@ -1240,302 +840,30 @@ func newTestHandlerWithWorkspacesFromRepo(t *testing.T, repo string) (*Board, st
 	return newHandler(t, s, r, configDir, []string{repo}, nil), repo
 }
 
-// --- UpdateWorkspaces ---
-
 // newTestHandlerWithRealWorkspaceManager creates a Handler backed by a real
-// workspace.Manager (not a static one) so that UpdateWorkspaces exercises the
-// full transactional switch pipeline.
+// workspace.Manager, which can have more workspaces than the open one.
 func newTestHandlerWithRealWorkspaceManager(t *testing.T) (*Board, *workspace.Manager, string) {
 	t.Helper()
 	configDir := t.TempDir()
-	dataDir := t.TempDir()
-
-	storeDir := t.TempDir()
-
-	s, err := storetest.NewFileStore(t, storeDir)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	envFile := filepath.Join(t.TempDir(), ".env")
 	if err := os.WriteFile(envFile, []byte{}, 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	ws := t.TempDir()
-	wsMgr, err := workspace.NewManager(configDir, dataDir, envFile, []string{ws})
+	folder := t.TempDir()
+	wsMgr := workspacetest.Manager(t, configDir)
+	ws, err := wsMgr.Create("", []string{folder}, nil)
 	if err != nil {
-		t.Fatalf("NewManager: %v", err)
+		t.Fatal(err)
 	}
 
-	r := runner.NewRunner(s, runner.RunnerConfig{
+	r := runner.NewRunner(nil, runner.RunnerConfig{
 		EnvFile:          envFile,
 		WorktreesDir:     t.TempDir(),
 		WorkspaceManager: wsMgr,
 	})
-	t.Cleanup(r.Shutdown)
-
-	h := newHandler(t, s, r, configDir, []string{ws}, nil)
-	return h, wsMgr, ws
-}
-
-// switchWorkspacesViaConfig performs the workspace switch the retired
-// PUT /api/workspaces handler used to do (decode {workspaces}, switch the
-// manager) and renders the config response via GetConfig, so the
-// buildConfigResponse behavior these tests assert is still exercised end to end.
-func switchWorkspacesViaConfig(h *Board, w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Workspaces []string `json:"workspaces"`
-	}
-	if r.Body != nil {
-		_ = json.UnmarshalRead(r.Body, &body, jsonopt.Read)
-	}
-	if _, err := h.workspace.Switch(body.Workspaces); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	getReq := httptest.NewRequest(http.MethodGet, "/api/config", nil).WithContext(r.Context())
-	h.GetConfig(w, getReq)
-}
-
-// TestUpdateWorkspaces_SwitchesToNewWorkspace verifies that POST /api/workspaces
-// with a valid new workspace switches the active workspace and returns a config
-// response that reflects the new workspace set.
-func TestUpdateWorkspaces_SwitchesToNewWorkspace(t *testing.T) {
-	t.Parallel()
-	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
-
-	newWS := t.TempDir()
-	type wsReq struct {
-		Workspaces []string `json:"workspaces"`
-	}
-	b, _ := json.Marshal(wsReq{Workspaces: []string{newWS}}, jsonopt.Write)
-	body := strings.NewReader(string(b))
-	req := httptest.NewRequest(http.MethodPost, "/api/workspaces", body)
-	w := httptest.NewRecorder()
-	switchWorkspacesViaConfig(h, w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-
-	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	workspaces, ok := resp["workspaces"].([]any)
-	if !ok || len(workspaces) == 0 {
-		t.Fatalf("expected workspaces in response, got %v", resp["workspaces"])
-	}
-	if workspaces[0].(string) != newWS {
-		t.Errorf("expected new workspace %q in response, got %q", newWS, workspaces[0])
-	}
-}
-
-// TestUpdateWorkspaces_AllowedDuringInProgress verifies that workspace switching
-// succeeds even when tasks are in progress (multi-store support keeps old stores alive).
-func TestUpdateWorkspaces_AllowedDuringInProgress(t *testing.T) {
-	t.Parallel()
-	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
-
-	// Create a task and move it to in_progress.
-	s := h.currentStore()
-	ctx := context.Background()
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task", Timeout: 15})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatalf("UpdateTaskStatus: %v", err)
-	}
-
-	newWS := t.TempDir()
-	type wsReq struct {
-		Workspaces []string `json:"workspaces"`
-	}
-	b, _ := json.Marshal(wsReq{Workspaces: []string{newWS}}, jsonopt.Write)
-	body := strings.NewReader(string(b))
-	req := httptest.NewRequest(http.MethodPost, "/api/workspaces", body)
-	w := httptest.NewRecorder()
-	switchWorkspacesViaConfig(h, w, req)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("expected 200 when switching with tasks in progress, got %d: %s", w.Code, w.Body.String())
-	}
-}
-
-// TestUpdateWorkspaces_InvalidWorkspaceReturns400 verifies that an invalid
-// (non-existent) workspace path causes a 400 response.
-func TestUpdateWorkspaces_InvalidWorkspaceReturns400(t *testing.T) {
-	t.Parallel()
-	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
-
-	body := strings.NewReader(`{"workspaces":["/does/not/exist/at/all"]}`)
-	req := httptest.NewRequest(http.MethodPost, "/api/workspaces", body)
-	w := httptest.NewRecorder()
-	switchWorkspacesViaConfig(h, w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for non-existent workspace, got %d: %s", w.Code, w.Body.String())
-	}
-}
-
-// Automation works on the open workspace. Another one keeps what runs in it, gets
-// nothing new, and its running tasks take no room here.
-func TestAutomation_LeavesOtherWorkspacesAlone(t *testing.T) {
-	t.Parallel()
-	h, wsMgr, _ := newTestHandlerWithRealWorkspaceManager(t)
-	if err := os.WriteFile(h.runner.EnvFile(), []byte("WALLFACER_MAX_PARALLEL=1\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	create := func(s *store.Store) uuid.UUID {
-		t.Helper()
-		task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Timeout: 15})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return task.ID
-	}
-	inBacklog := func(s *store.Store, id uuid.UUID) bool {
-		t.Helper()
-		task, err := s.GetTask(t.Context(), id)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return task.Status == store.TaskStatusBacklog
-	}
-	other := h.currentStore()
-	running, waits := create(other), create(other)
-	if err := other.UpdateTaskStatus(t.Context(), running, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := wsMgr.Switch([]string{t.TempDir()}); err != nil {
-		t.Fatal(err)
-	}
-	open := h.currentStore()
-	starts := create(open)
-
-	h.SetAutoimplement(true)
-	h.tryAutoPromote(t.Context())
-
-	if inBacklog(open, starts) {
-		t.Error("the task of the open workspace did not start")
-	}
-	if !inBacklog(other, waits) {
-		t.Error("a task of the other workspace started")
-	}
-}
-
-// TestAutomationToggles_ScopedPerWorkspaceGroup pins that automation
-// toggles (autoimplement, autotest, etc.) are stored per workspace group:
-// toggling autoimplement on in group A and switching to group B (which has
-// never been toggled) must leave autoimplement off in B. Switching back to
-// A must restore it. Autopush stays global and is deliberately excluded.
-func TestAutomationToggles_ScopedPerWorkspaceGroup(t *testing.T) {
-	t.Parallel()
-	h, wsMgr, wsA := newTestHandlerWithRealWorkspaceManager(t)
-
-	// Enable autoimplement and autotest in group A via the HTTP handler so
-	// the persistence side-effect matches production.
-	pilot := true
-	tst := true
-	b, _ := json.Marshal(struct {
-		Autoimplement *bool `json:"autoimplement"`
-		Autotest      *bool `json:"autotest"`
-	}{&pilot, &tst}, jsonopt.Write)
-	req := httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(string(b)))
-	w := httptest.NewRecorder()
-	h.UpdateConfig(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("enable in A: %d: %s", w.Code, w.Body.String())
-	}
-	if !h.AutoimplementEnabled() || !h.AutotestEnabled() {
-		t.Fatalf("toggles should be on in A")
-	}
-
-	// Switch to a fresh group B.
-	wsB := t.TempDir()
-	req = httptest.NewRequest(http.MethodPost, "/api/workspaces", workspacesBody(t, wsB))
-	w = httptest.NewRecorder()
-	switchWorkspacesViaConfig(h, w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("switch to B: %d: %s", w.Code, w.Body.String())
-	}
-	// Poll until the subscription goroutine has applied the B snapshot
-	// and cleared the toggles. The HTTP PUT completes before
-	// applySnapshot runs on the manager's subscription goroutine.
-	deadline := time.Now().Add(testwait.Limit)
-	for time.Now().Before(deadline) {
-		if !h.AutoimplementEnabled() && !h.AutotestEnabled() {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-
-	// Workspace B has never seen a toggle before — every automation must be
-	// off regardless of what A had on.
-	if h.AutoimplementEnabled() {
-		t.Errorf("autoimplement leaked into fresh group B")
-	}
-	if h.AutotestEnabled() {
-		t.Errorf("autotest leaked into fresh group B")
-	}
-
-	// Switch back to A and the toggles must return to their saved state.
-	req = httptest.NewRequest(http.MethodPost, "/api/workspaces", workspacesBody(t, wsA))
-	w = httptest.NewRecorder()
-	switchWorkspacesViaConfig(h, w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("switch back to A: %d: %s", w.Code, w.Body.String())
-	}
-	// Poll until the subscription goroutine has reapplied the A snapshot
-	// and the toggles have been restored — the workspace update returns
-	// before applySnapshot runs on the subscription goroutine.
-	deadline = time.Now().Add(testwait.Limit)
-	for time.Now().Before(deadline) {
-		if h.AutoimplementEnabled() && h.AutotestEnabled() {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	if !h.AutoimplementEnabled() || !h.AutotestEnabled() {
-		t.Errorf("toggles should be restored in A after round-trip (autoimplement=%v autotest=%v)",
-			h.AutoimplementEnabled(), h.AutotestEnabled())
-	}
-	_ = wsMgr
-}
-
-// TestAutomationSwitches_KeptOverARestart turns every switch of a workspace on
-// and reads the configuration of a server that starts afterwards on the same
-// files.
-func TestAutomationSwitches_KeptOverARestart(t *testing.T) {
-	t.Parallel()
-	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
-	w := httptest.NewRecorder()
-	h.UpdateConfig(w, httptest.NewRequest(http.MethodPut, "/api/config",
-		strings.NewReader(`{"autoimplement":true,"autotest":true,"autosubmit":true,"autosync":true,"review":true}`)))
-	if w.Code != http.StatusOK {
-		t.Fatalf("switch everything on: %d: %s", w.Code, w.Body)
-	}
-
-	wsMgr, err := workspace.NewManager(h.configDir, t.TempDir(), h.envFile, []string{ws})
-	if err != nil {
-		t.Fatal(err)
-	}
-	r := runner.NewRunner(nil, runner.RunnerConfig{EnvFile: h.envFile, WorkspaceManager: wsMgr})
-	t.Cleanup(r.Shutdown)
-	restarted := newHandler(t, wsMgr.Snapshot().Store, r, h.configDir, nil, nil)
-	w = httptest.NewRecorder()
-	restarted.GetConfig(w, httptest.NewRequest(http.MethodGet, "/api/config", nil))
-	var got map[string]any
-	if err := json.UnmarshalRead(w.Body, &got, jsonopt.Read); err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{"autoimplement", "autotest", "autosubmit", "autosync", "review"} {
-		if got[name] != true {
-			t.Errorf("after a restart %s = %v, want it on", name, got[name])
-		}
-	}
+	return openTestBoard(t, NewHandler(wsMgr, r, configDir, nil), ws.ID), wsMgr, folder
 }
 
 // --- strict JSON decoding ---
@@ -1544,7 +872,7 @@ func TestAutomationSwitches_KeptOverARestart(t *testing.T) {
 func TestUpdateConfig_RejectsUnknownFields(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
-	body := `{"autoimplement": true, "unknown_field": "surprise"}`
+	body := `{"autopush": true, "unknown_field": "surprise"}`
 	req := httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(body))
 	w := httptest.NewRecorder()
 	h.UpdateConfig(w, req)
@@ -1559,7 +887,7 @@ func TestUpdateConfig_RejectsUnknownFields(t *testing.T) {
 func TestUpdateConfig_RejectsTrailingContent(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
-	body := `{"autoimplement": true} trailing`
+	body := `{"autopush": true} trailing`
 	req := httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(body))
 	w := httptest.NewRecorder()
 	h.UpdateConfig(w, req)
@@ -1584,50 +912,14 @@ func TestConfig_DefaultHarnessIsTheOneThatRuns(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			env := filepath.Join(t.TempDir(), ".env")
-			if err := os.WriteFile(env, []byte(tc.env), 0o600); err != nil {
+			h, _ := newTestHandlerWithWorkspaces(t)
+			if err := os.WriteFile(h.envFile, []byte(tc.env), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			cfg, err := envconfig.Parse(env)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got := newTestHandler(t).buildConfigResponse(t.Context(), &cfg).DefaultSandbox; got != tc.want {
+			if got := h.serverSettings(t.Context()).DefaultSandbox; got != tc.want {
 				t.Errorf("default harness = %s, want %s", got, tc.want)
 			}
 		})
-	}
-}
-
-// --- activeGroupInfos tests ---
-
-// TestConfigResponseIncludesActiveGroups verifies that buildConfigResponse
-// includes the active_groups field with per-status task counts.
-func TestConfigResponseIncludesActiveGroups(t *testing.T) {
-	t.Parallel()
-	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
-	ctx := context.Background()
-
-	s := h.currentStore()
-	task1, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "p1", Timeout: 5})
-	_ = s.UpdateTaskStatus(ctx, task1.ID, store.TaskStatusInProgress)
-	task2, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "p2", Timeout: 5})
-	_ = s.UpdateTaskStatus(ctx, task2.ID, store.TaskStatusInProgress)
-
-	resp := h.buildConfigResponse(ctx, nil)
-	infos := resp.ActiveGroups
-	if len(infos) == 0 {
-		t.Fatal("expected at least one active group")
-	}
-	found := false
-	for _, info := range infos {
-		if info.InProgress == 2 {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Errorf("expected an active group with 2 in-progress tasks, got %+v", infos)
 	}
 }
 

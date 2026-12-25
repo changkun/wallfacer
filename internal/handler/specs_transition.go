@@ -100,9 +100,6 @@ func setSpecStatus(to spec.Status, from ...spec.Status) func(*Board, context.Con
 // SpecTransition is the one entry point for every step in the life of a spec
 // (POST /api/specs/transition).
 func (b *Board) SpecTransition(w http.ResponseWriter, r *http.Request) {
-	if !b.requireVisibleWorkspace(w, r) {
-		return
-	}
 	req, ok := decodeBody[specTransitionRequest](w, r)
 	if !ok {
 		return
@@ -138,7 +135,7 @@ func (b *Board) SpecTransition(w http.ResponseWriter, r *http.Request) {
 // requireSpecFolders returns the folders of the workspace to look for specs in:
 // the named one, or all of them. It answers the request when it returns false.
 func (b *Board) requireSpecFolders(w http.ResponseWriter, r *http.Request, named string) ([]string, bool) {
-	folders := b.currentWorkspaces()
+	folders := b.folders()
 	switch {
 	case len(folders) == 0:
 		fail(w, r, failNoWorkspace, nil)
@@ -172,7 +169,7 @@ func (b *Board) checkNoOpenTask(ctx context.Context, path string, s *spec.Spec) 
 	if err != nil {
 		return nil //nolint:nilerr // not a link to any task
 	}
-	tasks := b.currentStore()
+	tasks := b.store
 	task, err := tasks.GetTask(ctx, id)
 	if err != nil {
 		return nil //nolint:nilerr // the task was deleted

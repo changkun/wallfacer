@@ -33,11 +33,14 @@ func (p *Runtime) buildSpec(name string, sb harness.ID) executor.Spec {
 	return spec
 }
 
-// hostWorkDir returns the first configured workspace as an absolute host
-// path, used as the runtime process's CWD. Empty when no workspace is
-// configured (the host backend then inherits its own CWD).
+// hostWorkDir returns the first folder of the workspace as an absolute host
+// path, used as the runtime process's CWD. Empty when there is none (the host
+// backend then inherits its own CWD).
 func (p *Runtime) hostWorkDir() string {
-	for _, ws := range p.workspaces {
+	if p.folders == nil {
+		return ""
+	}
+	for _, ws := range p.folders() {
 		if ws = strings.TrimSpace(ws); ws != "" {
 			return ws
 		}

@@ -5,41 +5,71 @@ package cli
 
 import (
 	"context"
+	"encoding/json/v2"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/metrics"
 
-	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/apicontract"
 	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
-	"latere.ai/x/wallfacer/internal/workspace"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
-// asker returns how a person asks the server. An empty name is nobody.
+// asker returns how a person asks the server. An empty name is nobody. A target
+// that is an address or pattern in a workspace asks for the workspace of
+// [workspacetest.One].
 func asker(t *testing.T, h *handler.Handler) func(who, method, target, body string) *httptest.ResponseRecorder {
 	mux := BuildMux(h, metrics.NewRegistry(), IndexViewData{}, testDocsFS(), nil, false)
 	return func(who, method, target, body string) *httptest.ResponseRecorder {
 		// A stream that opens against the rule ends with the context.
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		defer cancel()
+		org := "local"
 		if who != "" {
 			ctx = auth.WithIdentity(ctx, &authkit.Identity{Sub: who})
+			org = "personal"
 		}
+		target = strings.NewReplacer("{org}", org, "{workspace}", workspacetest.ID).Replace(target)
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, httptest.NewRequestWithContext(ctx, method, target, strings.NewReader(body)))
 		return w
 	}
+}
+
+// chattingRunner has an agent of the test answer in the chats.
+type chattingRunner struct {
+	*runner.Runner
+	agent executor.Backend
+}
+
+func (r chattingRunner) SandboxBackend() executor.Backend { return r.agent }
+
+// busyAgent is a backend whose agent runs until done is closed.
+type busyAgent struct {
+	executor.Backend
+	started, done chan struct{}
+}
+
+func (b busyAgent) Launch(context.Context, executor.Spec) (executor.Handle, error) {
+	close(b.started)
+	<-b.done
+	return nil, errors.New("the agent has ended")
 }
 
 // TestBuildMux_TaskOfAnotherPerson asks every route that is about one task for a
@@ -66,33 +96,24 @@ func TestBuildMux_TaskOfAnotherPerson(t *testing.T) {
 	})
 	mine := create(store.TaskCreateOptions{Prompt: "my own plan", CreatedBy: "bob"})
 
-	session := agentsession.New(agentsession.Config{Fingerprint: "open", ConfigDir: dir})
-	chats := session.Sessions()
-	chat, err := chats.Create("a secret chat", agentsession.ResumeInfo{FocusedTask: theirs})
-	if err != nil {
-		t.Fatal(err)
+	r := runner.NewRunner(s, runner.RunnerConfig{EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees")})
+	agent := busyAgent{started: make(chan struct{}), done: make(chan struct{})}
+	h := newHandler(t, workspacetest.One(t, dir, s, dir), chattingRunner{r, agent}, dir)
+	t.Cleanup(sync.OnceFunc(func() { close(agent.done) })) // before the handler closes
+	ask := asker(t, h)
+
+	var chat struct {
+		ID string `json:"id"`
 	}
-	messages, err := chats.Store(chat.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := messages.AppendMessage(agentsession.Message{Role: "user", Content: "a secret message"}); err != nil {
-		t.Fatal(err)
+	made := ask("alice", http.MethodPost, apicontract.InWorkspace+"/agent/sessions", `{"name":"a secret chat","focused_task":"`+theirs+`"}`)
+	if err := json.Unmarshal(made.Body.Bytes(), &chat, jsonopt.Read); err != nil || chat.ID == "" {
+		t.Fatalf("create a chat: %d %s", made.Code, made.Body)
 	}
 	// The agent answers in the chat, which gives its live output something to show.
-	turn, free := session.Begin(chat.ID)
-	if !free {
-		t.Fatal("the agent is busy")
+	if w := ask("alice", http.MethodPost, apicontract.InWorkspace+"/agent/messages", `{"message":"a secret message","thread":"`+chat.ID+`"}`); w.Code != http.StatusAccepted {
+		t.Fatalf("write in the chat: %d %s", w.Code, w.Body)
 	}
-	t.Cleanup(turn.End)
-
-	if err := workspace.SaveGroups(dir, []workspace.Workspace{{Folders: []string{dir}}}); err != nil {
-		t.Fatal(err)
-	}
-	r := runner.NewRunner(s, runner.RunnerConfig{EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees")})
-	h := handler.NewHandler(s, r, dir, []string{dir}, nil)
-	h.Board().SetAgentSession(session)
-	ask := asker(t, h)
+	testwait.Closed(t, agent.started)
 
 	// What a route is asked with, where its address does not say it all, and
 	// what it answers. The answer of a route that is left out here is
@@ -138,20 +159,21 @@ func TestBuildMux_TaskOfAnotherPerson(t *testing.T) {
 	}
 
 	for _, route := range apicontract.Routes {
-		if !slices.ContainsFunc([]string{"/api/tasks", "/api/routines", "/api/agent"}, func(prefix string) bool {
+		if !slices.ContainsFunc([]string{"/tasks", "/routines", "/agent"}, func(about string) bool {
+			prefix := apicontract.InWorkspace + about
 			return route.Pattern == prefix || strings.HasPrefix(route.Pattern, prefix+"/")
 		}) || slices.Contains(withoutTask, route.Name) {
 			continue
 		}
 		id := theirs
 		switch {
-		case strings.HasPrefix(route.Pattern, "/api/routines/"):
+		case strings.HasPrefix(route.Pattern, apicontract.InWorkspace+"/routines/"):
 			id = routine
-		case strings.HasPrefix(route.Pattern, "/api/agent/sessions/"):
+		case strings.HasPrefix(route.Pattern, apicontract.InWorkspace+"/agent/sessions/"):
 			id = chat.ID
 		}
 		req, special := about[route.Name]
-		if !special && !strings.HasPrefix(route.Pattern, "/api/tasks/{id}") {
+		if !special && !strings.HasPrefix(route.Pattern, apicontract.InWorkspace+"/tasks/{id}") {
 			t.Errorf("%s is in neither list of this test", route.Name)
 			continue
 		}
@@ -171,16 +193,16 @@ func TestBuildMux_TaskOfAnotherPerson(t *testing.T) {
 		{http.MethodPost, "/move", `{"after":"` + theirs + `"}`, "task_move_after_gone"},
 		{http.MethodPatch, "", `{"depends_on":["` + theirs + `"]}`, "task_dependency_unknown"},
 	} {
-		if got := ask("bob", req.method, "/api/tasks/"+mine+req.path, req.body).Body.String(); !strings.Contains(got, req.want) {
+		if got := ask("bob", req.method, apicontract.InWorkspace+"/tasks/"+mine+req.path, req.body).Body.String(); !strings.Contains(got, req.want) {
 			t.Errorf("%s %s answers %s, want %s", req.method, req.path, got, req.want)
 		}
 	}
 	// The lists leave them out, and their owner still has them all.
-	for _, list := range []string{"/api/routines", "/api/agent/sessions", "/api/agent/messages?thread=" + chat.ID, "/api/tasks/" + theirs} {
-		if got := ask("bob", http.MethodGet, list, "").Body.String(); strings.Contains(got, "secret") {
+	for _, list := range []string{"/routines", "/agent/sessions", "/agent/messages?thread=" + chat.ID, "/tasks/" + theirs} {
+		if got := ask("bob", http.MethodGet, apicontract.InWorkspace+list, "").Body.String(); strings.Contains(got, "secret") {
 			t.Errorf("GET %s shows %s", list, got)
 		}
-		if got := ask("alice", http.MethodGet, list, "").Body.String(); !strings.Contains(got, "secret") {
+		if got := ask("alice", http.MethodGet, apicontract.InWorkspace+list, "").Body.String(); !strings.Contains(got, "secret") {
 			t.Errorf("GET %s hides from the owner what is theirs: %s", list, got)
 		}
 	}

@@ -14,7 +14,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // gitRun executes a git command in dir and returns trimmed stdout.
@@ -41,14 +40,6 @@ func gitRunMayFail(dir string, args ...string) (string, error) {
 // The agent command is a dummy since we're testing host-side operations.
 func setupTestRunner(t *testing.T, workspaces []string) (*store.Store, *Runner) {
 	t.Helper()
-	return setupTestRunnerWithManager(t, workspaces, nil)
-}
-
-// setupTestRunnerWithManager is like setupTestRunner but accepts an optional
-// workspace manager. Passing the manager at construction avoids data races
-// with the board subscription goroutine that reads workspaceManager.
-func setupTestRunnerWithManager(t *testing.T, workspaces []string, mgr *workspace.Manager) (*store.Store, *Runner) {
-	t.Helper()
 	// Use os.MkdirTemp so that late trace writes from background goroutines
 	// (which race with shutdown) don't cause TempDir cleanup failures on
 	// platforms that surface "directory not empty" errors (e.g. macOS).
@@ -72,11 +63,10 @@ func setupTestRunnerWithManager(t *testing.T, workspaces []string, mgr *workspac
 	}
 
 	runner := NewRunner(s, RunnerConfig{
-		AgentNice:        -1, // fake agents must not depend on OS background scheduling
-		EnvFile:          "",
-		Workspaces:       workspaces,
-		WorktreesDir:     worktreesDir,
-		WorkspaceManager: mgr,
+		AgentNice:    -1, // fake agents must not depend on OS background scheduling
+		EnvFile:      "",
+		Workspaces:   workspaces,
+		WorktreesDir: worktreesDir,
 	})
 	t.Cleanup(func() { runner.Shutdown() })
 	return s, runner

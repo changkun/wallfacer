@@ -16,7 +16,6 @@ import (
 	"path/filepath"
 	"time"
 
-	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/handler"
@@ -35,13 +34,12 @@ type ServerConfig struct {
 
 // ServerComponents holds the initialized server components returned by initServer.
 type ServerComponents struct {
-	Srv          *http.Server
-	Ln           net.Listener
-	Handler      *handler.Handler
-	Runner       *runner.Runner
-	AgentSession *agentsession.Runtime
-	Ctx          context.Context
-	Stop         context.CancelFunc
+	Srv     *http.Server
+	Ln      net.Listener
+	Handler *handler.Handler
+	Runner  *runner.Runner
+	Ctx     context.Context
+	Stop    context.CancelFunc
 
 	// ActualPort is the TCP port the listener is bound to.
 	ActualPort int
@@ -87,7 +85,7 @@ func (sc *ServerComponents) Serve() error {
 }
 
 // Shutdown performs a graceful shutdown: drains HTTP connections, waits for
-// the last change of the workspace and for background runner goroutines to
+// the automation of the workspaces and for background runner goroutines to
 // finish, and flushes telemetry.
 func (sc *ServerComponents) Shutdown() {
 	sc.Stop()
@@ -98,14 +96,8 @@ func (sc *ServerComponents) Shutdown() {
 	if err := sc.Srv.Shutdown(shutdownCtx); err != nil {
 		logger.Main.Error("http server shutdown", "error", err)
 	}
-	// Before the agent session stops, because a change of the workspace that is
-	// still on its way configures it.
+	logger.Main.Info("closing the workspaces")
 	sc.Handler.Close()
-
-	if sc.AgentSession != nil && sc.AgentSession.IsRunning() {
-		logger.Main.Info("stopping agent session")
-		sc.AgentSession.Stop()
-	}
 
 	logger.Main.Info("shutting down runner")
 	sc.Runner.Shutdown()

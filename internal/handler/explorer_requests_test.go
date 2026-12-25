@@ -28,7 +28,7 @@ func TestExplorerRequest_LargestFile(t *testing.T) {
 			"workspace": ws, "path": path, "content": strings.Repeat("\x01", size),
 		}, jsonopt.Write)
 		must(t, err)
-		rec := a.do(http.MethodPut, "/api/explorer/file", string(body))
+		rec := a.do(http.MethodPut, "/explorer/file", string(body))
 		return rec.Code, rec.Body.String()
 	}
 	if code, answer := save(largest); code != http.StatusOK {

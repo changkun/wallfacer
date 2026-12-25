@@ -28,7 +28,7 @@ func (a *api) switchOn(t *testing.T, names ...string) {
 	for _, name := range names {
 		fields[name] = true
 	}
-	wantReply(t, a.do(http.MethodPut, "/api/config", toJSON(t, fields)), http.StatusOK, "")
+	wantReply(t, a.do(http.MethodPut, "/automation", toJSON(t, fields)), http.StatusOK, "")
 	a.settle(t)
 }
 
@@ -41,7 +41,7 @@ func (a *api) pausedFor(t *testing.T, watcher string) (string, bool) {
 			Healthy    bool   `json:"healthy"`
 			LastReason string `json:"last_reason"`
 		} `json:"watcher_health"`
-	}](t, a.do(http.MethodGet, "/api/config", ""))
+	}](t, a.do(http.MethodGet, "", ""))
 	for _, w := range cfg.Watchers {
 		if w.Name == watcher {
 			return w.LastReason, !w.Healthy
@@ -508,7 +508,7 @@ func TestAutomation_RetriesPassingFailures(t *testing.T) {
 	passing := failed(store.FailureCategoryWorktree)
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
-	a.h.Board().StartAutoRetrier(ctx)
+	a.h.StartAutomation(ctx)
 	waittest.For(t, waitLimit, func() bool { return a.hasEvent(t, passing, store.EventTypeStateChange, string(store.TriggerAutoRetry)) })
 	cancel()
 	a.settle(t)
@@ -541,7 +541,7 @@ func TestAutomation_StopsRetryingAFailureThatStays(t *testing.T) {
 			id := a.seed(t, store.TaskStatusBacklog, "sess-1")
 			ctx, cancel := context.WithCancel(t.Context())
 			t.Cleanup(cancel)
-			a.h.Board().StartAutoRetrier(ctx)
+			a.h.StartAutomation(ctx)
 			fail := func(cat store.FailureCategory) {
 				t.Helper()
 				must(t, a.s.SetTaskFailureCategory(ctx, id, cat))
@@ -595,7 +595,7 @@ func TestAutomation_RetriesNoCrashWhileAgentsCannotRun(t *testing.T) {
 	must(t, a.s.SetTaskFailureCategory(t.Context(), unsynced, store.FailureCategorySyncError))
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
-	a.h.Board().StartAutoRetrier(ctx)
+	a.h.StartAutomation(ctx)
 	waittest.For(t, waitLimit, func() bool { return a.status(t, unsynced) == store.TaskStatusBacklog })
 	cancel()
 	a.settle(t)

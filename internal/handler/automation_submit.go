@@ -19,7 +19,7 @@ import (
 // StartAutoSubmitter finishes verified tasks when a task changed.
 func (b *Board) StartAutoSubmitter(ctx context.Context) {
 	b.startWatcher(ctx, "auto-submit", watcher.Config{
-		Wake:        b.newResubscribingWakeSource(),
+		Wake:        b.store,
 		Interval:    constants.AutoSubmitInterval,
 		SettleDelay: constants.WatcherSettleDelay,
 		Action:      b.tryAutoSubmit,
@@ -36,7 +36,7 @@ func (b *Board) tryAutoSubmit(ctx context.Context) {
 	if !b.AutosubmitEnabled() || b.breakers["auto-submit"].isOpen() {
 		return
 	}
-	s := b.currentStore()
+	s := b.store
 	var verified []uuid.UUID
 	for _, t := range s.ListTasksByStatus(ctx, store.TaskStatusWaiting) {
 		if ready, _ := b.readyToSubmit(&t); ready && b.upToDate(&t) && b.mergesCleanly(&t) {

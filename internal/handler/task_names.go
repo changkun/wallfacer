@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/executor"
-	"latere.ai/x/wallfacer/internal/store"
 )
 
 // taskNames are the tasks that an answer about the server may name to its caller.
@@ -27,13 +26,9 @@ func (h *Handler) namedTasks(r *http.Request) taskNames {
 	if p == nil {
 		return taskNames{all: !h.cloudMode}
 	}
-	stores := []*store.Store{h.board.currentStore()}
-	for _, snap := range h.workspace.AllActiveSnapshots() {
-		stores = append(stores, snap.Store)
-	}
 	names := taskNames{signedIn: true, ids: map[string]bool{}}
-	for _, s := range stores {
-		for _, t := range s.TasksForPrincipal(r.Context(), p, true) {
+	for _, open := range h.workspace.Opened() {
+		for _, t := range open.Store.TasksForPrincipal(r.Context(), p, true) {
 			names.ids[t.ID.String()], names.ids[t.ID.String()[:8]] = true, true
 		}
 	}

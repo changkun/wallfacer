@@ -12,11 +12,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/pkg/authkit"
-
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 func TestTaskRequest_BatchRefusals(t *testing.T) {
@@ -44,7 +41,7 @@ func TestTaskRequest_BatchRefusals(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			wantReply(t, a.do(http.MethodPost, "/api/tasks/batch", tc.body), tc.code, tc.text)
+			wantReply(t, a.do(http.MethodPost, "/tasks/batch", tc.body), tc.code, tc.text)
 		})
 	}
 	if tasks := a.s.ListTasks(t.Context(), true); len(tasks) != 0 {
@@ -56,17 +53,15 @@ func TestTaskRequest_BatchRefusals(t *testing.T) {
 // have dependencies of their own.
 func TestTaskRequest_BatchRecordsOwnerAndOuterDependencies(t *testing.T) {
 	t.Parallel()
-	folder := t.TempDir()
-	a := newAPI(t, folder)
-	must(t, workspace.SaveGroups(a.config, []workspace.Workspace{{Folders: []string{folder}, OrgID: "org-1"}}))
+	a := newAPI(t)
 	first := a.seed(t, store.TaskStatusBacklog, "")
 	second, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{
 		Prompt: "after first", DependsOn: []string{first.String()}, OrgID: "org-1",
 	})
 	must(t, err)
 	body := `{"tasks":[{"prompt":"last","depends_on_refs":["` + second.ID.String() + `"]}]}`
-	a.user = &authkit.Identity{Sub: "user-1", OrgID: "org-1"}
-	rec := a.do(http.MethodPost, "/api/tasks/batch", body)
+	a.signIn(t, "user-1", "org-1")
+	rec := a.do(http.MethodPost, "/tasks/batch", body)
 	wantReply(t, rec, http.StatusCreated, "")
 	got := decode[struct {
 		Tasks []store.Task `json:"tasks"`
@@ -83,7 +78,7 @@ func TestTaskRequest_InvalidFieldsAreRefused(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
 	id := a.seed(t, store.TaskStatusBacklog, "")
-	wantReply(t, a.do(http.MethodPost, "/api/tasks", `{"prompt":"x","custom_pass_patterns":["("]}`),
+	wantReply(t, a.do(http.MethodPost, "/tasks", `{"prompt":"x","custom_pass_patterns":["("]}`),
 		http.StatusBadRequest, `"task_pattern_invalid"`)
 	wantReply(t, a.patch(id, `{"scheduled_at":"tomorrow"}`),
 		http.StatusBadRequest, "task_schedule_invalid")

@@ -22,7 +22,6 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // MockRunner is a lightweight test double that implements [runner.Interface]. It records
@@ -34,11 +33,8 @@ type MockRunner struct {
 
 	// Configuration fields — set these before calling NewHandler.
 	EnvFilePath string
-
-	// WorkspaceMgr, when set, is returned by WorkspaceManager so integration
-	// tests can drive a real (switchable) workspace manager through the handler
-	// instead of the static fallback NewHandler builds when this is nil.
-	WorkspaceMgr *workspace.Manager
+	AgentLimit  int              // what MaxAgents returns
+	Backend     executor.Backend // starts the agents of the chats
 
 	// Recorded call arguments (mutex-protected for race-safety).
 	RunBackgroundCalls          []uuid.UUID
@@ -139,6 +135,12 @@ func (m *MockRunner) StopAgents(taskID uuid.UUID) {
 	m.mu.Unlock()
 }
 
+// MaxAgents returns AgentLimit.
+func (m *MockRunner) MaxAgents() int { return m.AgentLimit }
+
+// SandboxBackend returns Backend.
+func (m *MockRunner) SandboxBackend() executor.Backend { return m.Backend }
+
 // LaunchBreakerAllow always returns true in the mock.
 func (m *MockRunner) LaunchBreakerAllow() bool { return true }
 
@@ -165,7 +167,7 @@ func (m *MockRunner) GenerateTitleBackground(taskID uuid.UUID, _ string) {
 func (m *MockRunner) GenerateOversightBackground(_ uuid.UUID) {}
 
 // GenerateBoardManifest returns an empty manifest in the mock.
-func (m *MockRunner) GenerateBoardManifest(_ context.Context, _ uuid.UUID, _ bool) (*runner.BoardManifest, error) {
+func (m *MockRunner) GenerateBoardManifest(_ string, _ uuid.UUID, _ bool) (*runner.BoardManifest, error) {
 	return &runner.BoardManifest{}, nil
 }
 
@@ -242,10 +244,6 @@ func (m *MockRunner) AutoPushWorkspaceCalls() []string {
 	defer m.mu.Unlock()
 	return slices.Clone(m.MaybeAutoPushWorkspaceCalls)
 }
-
-// WorkspaceManager returns the injected manager (or nil, the default, which
-// makes NewHandler fall back to a static manager).
-func (m *MockRunner) WorkspaceManager() *workspace.Manager { return m.WorkspaceMgr }
 
 // AgentsRegistry returns the built-in catalog. Sufficient for handler
 // tests that need slug lookups without hitting the disk.

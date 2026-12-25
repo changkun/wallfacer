@@ -47,10 +47,10 @@ type undoPromptResponse struct {
 // commit of its specs, or the prompt of its task (POST /api/agent/undo).
 // ?thread= names the chat, else it is the active one.
 func (b *Board) UndoPlanningRound(w http.ResponseWriter, r *http.Request) {
-	if !b.requireVisibleWorkspace(w, r) || b.chatsNotOpened(w, r) {
+	if b.chatsNotOpened(w, r) {
 		return
 	}
-	s := b.currentStore()
+	s := b.store
 	threadID := b.threadIDFromRequest(r)
 	if b.chatHidden(r, threadID) {
 		fail(w, r, failChatNotFound, nil)
@@ -60,7 +60,7 @@ func (b *Board) UndoPlanningRound(w http.ResponseWriter, r *http.Request) {
 		b.undoPromptRound(w, r, s, threadID, task)
 		return
 	}
-	undone, err := agentsession.UndoRound(r.Context(), b.currentWorkspaces(), threadID)
+	undone, err := agentsession.UndoRound(r.Context(), b.folders(), threadID)
 	stashed := errors.Is(err, gitcommit.ErrEditsStashed)
 	if err == nil || stashed {
 		b.cancelTasksOfRound(r.Context(), s, undone.Tasks)
@@ -87,7 +87,7 @@ func (b *Board) UndoPlanningRound(w http.ResponseWriter, r *http.Request) {
 
 // taskOfChat returns the task that a chat is about.
 func (b *Board) taskOfChat(threadID string) (uuid.UUID, bool) {
-	mode, id := threadMode(b.threadsManager(), threadID)
+	mode, id := threadMode(b.agentSession.Sessions(), threadID)
 	task, err := uuid.Parse(id)
 	return task, mode == modeTask && err == nil
 }

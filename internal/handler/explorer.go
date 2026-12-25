@@ -123,11 +123,11 @@ type explorerPath struct {
 
 // findPath checks a path from a request and finds the file or folder it stands
 // for, which need not exist.
-func (b *Board) findPath(ctx context.Context, path, folder string) (explorerPath, *refusal) {
+func (b *Board) findPath(path, folder string) (explorerPath, *refusal) {
 	if path == "" || folder == "" {
 		return explorerPath{}, &refusal{failure: failFilePathMissing}
 	}
-	if !b.isAllowedWorkspace(ctx, folder) {
+	if !b.hasFolder(folder) {
 		return explorerPath{}, &refusal{failure: failFolderNotInWorkspace}
 	}
 	path = resolveSpecArchiveFallback(path, folder)
@@ -141,7 +141,7 @@ func (b *Board) findPath(ctx context.Context, path, folder string) (explorerPath
 // findFile returns the file that the query names with "path" and "workspace".
 func (b *Board) findFile(r *http.Request) (explorerPath, fs.FileInfo, *refusal) {
 	query := r.URL.Query()
-	path, refused := b.findPath(r.Context(), query.Get("path"), query.Get("workspace"))
+	path, refused := b.findPath(query.Get("path"), query.Get("workspace"))
 	if refused != nil {
 		return path, nil, refused
 	}
@@ -173,7 +173,7 @@ type explorerEntry struct {
 // ExplorerTree lists what is in a folder: folders first, each group by name.
 func (b *Board) ExplorerTree(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
-	path, refused := b.findPath(r.Context(), query.Get("path"), query.Get("workspace"))
+	path, refused := b.findPath(query.Get("path"), query.Get("workspace"))
 	if refused != nil {
 		refused.answer(w, r)
 		return
@@ -271,7 +271,7 @@ func (b *Board) ExplorerWriteFile(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	path, refused := b.findPath(r.Context(), req.Path, req.Workspace)
+	path, refused := b.findPath(req.Path, req.Workspace)
 	if refused != nil {
 		refused.answer(w, r)
 		return
@@ -332,7 +332,7 @@ func (b *Board) ExplorerTaskPrompts(w http.ResponseWriter, r *http.Request) {
 		}
 		statuses = append(statuses, status)
 	}
-	s := b.currentStore()
+	s := b.store
 	entries := []taskPromptEntry{}
 	for _, t := range s.TasksForPrincipal(r.Context(), principalFromRequest(r), false) {
 		if !slices.Contains(statuses, t.Status) {

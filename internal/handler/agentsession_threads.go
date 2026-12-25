@@ -20,16 +20,13 @@ import (
 // isTaskLockedByAgent reports whether any task-mode agent session currently
 // has an in-flight turn pinned to taskID. Returns (true, threadID) when locked.
 func (b *Board) isTaskLockedByAgent(taskID string) (bool, string) {
-	if b.agentSession == nil {
-		return false, ""
-	}
 	return b.agentSession.IsTaskLocked(taskID)
 }
 
 // cascadeArchiveThreadsForTask archives all non-archived task-mode threads
 // pinned to taskID and sets their AutoArchivedByTaskLifecycle flag.
 func (b *Board) cascadeArchiveThreadsForTask(taskID string) {
-	tm := b.threadsManager()
+	tm := b.agentSession.Sessions()
 	if tm == nil {
 		return
 	}
@@ -46,7 +43,7 @@ func (b *Board) cascadeArchiveThreadsForTask(taskID string) {
 // cascadeUnarchiveThreadsForTask reverses AutoArchivedByTaskLifecycle archiving
 // for threads pinned to taskID (only those still carrying the cascade flag).
 func (b *Board) cascadeUnarchiveThreadsForTask(taskID string) {
-	tm := b.threadsManager()
+	tm := b.agentSession.Sessions()
 	if tm == nil {
 		return
 	}
@@ -55,24 +52,14 @@ func (b *Board) cascadeUnarchiveThreadsForTask(taskID string) {
 	}
 }
 
-// threadsManager returns the runtime's session manager if both are
-// configured, else nil.
-func (b *Board) threadsManager() *agentsession.Manager {
-	if b.agentSession == nil {
-		return nil
-	}
-	return b.agentSession.Sessions()
-}
-
 // threadIDFromRequest returns the thread ID from the `?thread=` query
 // parameter, or the active thread's ID when none is supplied. Returns
-// an empty string if no thread manager is configured or no thread is
-// active.
+// an empty string if no thread is active or the chats could not be opened.
 func (b *Board) threadIDFromRequest(r *http.Request) string {
 	if q := strings.TrimSpace(r.URL.Query().Get("thread")); q != "" {
 		return q
 	}
-	tm := b.threadsManager()
+	tm := b.agentSession.Sessions()
 	if tm == nil {
 		return ""
 	}
@@ -95,7 +82,7 @@ func (b *Board) chatHiddenFrom(ctx context.Context, id string) bool {
 		return false
 	}
 	// The chat of a task that is gone stays with everyone, as before.
-	task, exists := b.currentStore().FindTask(ctx, nil, taskID)
+	task, exists := b.store.FindTask(ctx, nil, taskID)
 	return exists && !p.Sees(&task.Task)
 }
 
@@ -111,7 +98,7 @@ func (b *Board) runningChat(r *http.Request) (string, bool) {
 // empty / unknown (the latter so callers can return an empty response
 // for "no thread yet" rather than a 404).
 func (b *Board) lookupThreadStore(id string) *agentsession.ConversationStore {
-	tm := b.threadsManager()
+	tm := b.agentSession.Sessions()
 	if tm == nil || id == "" {
 		return nil
 	}
@@ -211,23 +198,14 @@ func threadMode(chats *agentsession.Manager, id string) (mode chatMode, taskID s
 	return modeTask, session.FocusedTask
 }
 
-// ListAgentSessions lists the chats of the open workspace, with
+// ListAgentSessions lists the chats of the workspace, with
 // ?includeArchived=true also the archived ones.
 func (b *Board) ListAgentSessions(w http.ResponseWriter, r *http.Request) {
 	list := threadList{Threads: []threadSummary{}}
-	// A hidden workspace looks like one without chats, as in /api/config.
-	if b.workspaceHiddenFromRequest(r) {
-		httpjson.Write(w, http.StatusOK, list)
-		return
-	}
 	if b.chatsNotOpened(w, r) {
 		return
 	}
-	chats := b.threadsManager()
-	if chats == nil {
-		httpjson.Write(w, http.StatusOK, list)
-		return
-	}
+	chats := b.agentSession.Sessions()
 	for _, m := range chats.List(r.URL.Query().Get("includeArchived") == "true") {
 		if b.chatHidden(r, m.ID) {
 			continue

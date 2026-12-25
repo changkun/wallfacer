@@ -30,19 +30,16 @@ func (b *Board) StartRoutineEngine(ctx context.Context) {
 	if b.routineEngine == nil {
 		b.routineEngine = routine.NewEngine(ctx, nil, func(ctx context.Context, id uuid.UUID) {
 			// The engine fires in a goroutine of its own.
-			if b.background.Add("routine") {
-				defer b.background.Done("routine")
-				b.fireRoutine(ctx, id)
-			}
+			defer b.stay()()
+			b.background.Add("routine")
+			defer b.background.Done("routine")
+			b.fireRoutine(ctx, id)
 		})
 	}
 	b.routineMu.Unlock()
 
 	b.startWatcher(ctx, "routine-reconcile", watcher.Config{
-		// The source follows the open workspace. The store of the first one
-		// would not tell of a routine archived in a later one, and the engine
-		// would go on starting it.
-		Wake:        b.newResubscribingWakeSource(),
+		Wake:        b.store,
 		Init:        b.reconcileRoutines,
 		Action:      b.reconcileRoutines,
 		SettleDelay: routineReconcileSettle,
@@ -109,7 +106,7 @@ func (b *Board) reconcileRoutines(ctx context.Context) {
 		return
 	}
 
-	s := b.currentStore()
+	s := b.store
 
 	tasks := s.ListTasks(ctx, false)
 
@@ -218,7 +215,7 @@ func (b *Board) unregisterRoutine(id uuid.UUID) {
 // the next timer tick self-cleans here. Bugs of the shape "cancelled
 // routine keeps firing" are prevented systemically, not per call site.
 func (b *Board) fireRoutine(ctx context.Context, routineID uuid.UUID) {
-	s := b.currentStore()
+	s := b.store
 	routineTask, err := s.GetTask(ctx, routineID)
 	if err != nil {
 		logger.Handler.Warn("routine: fire task not found", "routine", routineID, "error", err)

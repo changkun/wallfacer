@@ -4,10 +4,15 @@
 package cli
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
+
+	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
@@ -15,9 +20,8 @@ import (
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
-// A server serves more than one workspace in its lifetime: the one it starts
-// on and every one the user opens later. The tests below hold the later ones
-// to the same treatment as the first.
+// A server serves many workspaces at once, and opens each when it is needed. The
+// tests below hold the one opened last to the same treatment as the first.
 
 const workspaceTestSpec = "specs/local/feature.md"
 
@@ -38,130 +42,100 @@ dispatched_task_id: null
 Body.
 `
 
-// workspaceServer is a server that starts without a workspace.
+// workspaceServer is a server whose config folder a test fills before it starts.
 type workspaceServer struct {
-	t       *testing.T
-	dataDir string
-	manager *workspace.Manager
+	t         *testing.T
+	configDir string
+	list      []workspace.Workspace
+	sc        *ServerComponents
 }
 
 func newWorkspaceServer(t *testing.T) *workspaceServer {
-	t.Helper()
-	configDir := t.TempDir()
-	envFile := filepath.Join(configDir, ".env")
-	if err := os.WriteFile(envFile, []byte("# empty\n"), 0o600); err != nil {
-		t.Fatalf("write env file: %v", err)
-	}
-	dataDir := filepath.Join(configDir, "data")
-	sc := startServer(t, configDir, ServerConfig{
-		LogFormat: "text", Addr: "127.0.0.1:0", DataDir: dataDir, EnvFile: envFile,
-	}, testFS(t), testFS(t))
-	t.Cleanup(sc.Shutdown)
-	return &workspaceServer{t: t, dataDir: dataDir, manager: sc.Runner.WorkspaceManager()}
+	return &workspaceServer{t: t, configDir: t.TempDir()}
 }
 
-// folder returns a new workspace folder that holds one validated spec.
-func (s *workspaceServer) folder() string {
+// add adds a workspace whose folder holds one validated spec, with a task in this
+// status that was dispatched from the spec, and returns its folder and
+// the address of the task.
+func (s *workspaceServer) add(id string, status store.TaskStatus) (folder, task string) {
 	s.t.Helper()
-	dir := s.t.TempDir()
-	path := filepath.Join(dir, workspaceTestSpec)
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	folder = s.t.TempDir()
+	writeSpecFile(s.t, filepath.Join(folder, workspaceTestSpec), workspaceTestSpecBody)
+	s.list = append(s.list, workspace.Workspace{ID: id, Folders: []string{folder}, DataKey: "tasks-" + id})
+	st, err := storetest.NewFileStore(s.t, filepath.Join(s.configDir, "data", "tasks-"+id))
+	if err != nil {
 		s.t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte(workspaceTestSpecBody), 0o600); err != nil {
+	defer st.Close()
+	made, err := st.CreateTaskWithOptions(s.t.Context(), store.TaskCreateOptions{Prompt: "build it", Timeout: 5, SpecSourcePath: workspaceTestSpec})
+	if err != nil {
 		s.t.Fatal(err)
 	}
-	return dir
+	if err := st.ForceUpdateTaskStatus(s.t.Context(), made.ID, status); err != nil {
+		s.t.Fatal(err)
+	}
+	return folder, "/api/o/local/w/" + id + "/tasks/" + made.ID.String()
 }
 
-func (s *workspaceServer) open(folder string) *store.Store {
+func (s *workspaceServer) start() {
 	s.t.Helper()
-	snap, err := s.manager.Switch([]string{folder})
-	if err != nil {
-		s.t.Fatalf("open workspace: %v", err)
+	if err := workspace.SaveGroups(s.configDir, s.list); err != nil {
+		s.t.Fatal(err)
 	}
-	s.t.Cleanup(snap.Store.WaitCompaction)
-	return snap.Store
+	envFile := filepath.Join(s.configDir, ".env")
+	if err := os.WriteFile(envFile, []byte("WALLFACER_SERVER_API_KEY=key-1\n"), 0o600); err != nil {
+		s.t.Fatal(err)
+	}
+	s.sc = startServer(s.t, s.configDir, ServerConfig{
+		LogFormat: "text", Addr: "127.0.0.1:0", DataDir: filepath.Join(s.configDir, "data"), EnvFile: envFile,
+	}, testFS(s.t), testFS(s.t))
+	s.t.Cleanup(s.sc.Shutdown)
 }
 
-// task creates a task dispatched from the folder's spec, in the given status.
-func (s *workspaceServer) task(st *store.Store, status store.TaskStatus) *store.Task {
+func (s *workspaceServer) ask(method, target string) *httptest.ResponseRecorder {
 	s.t.Helper()
-	task, err := st.CreateTaskWithOptions(s.t.Context(), store.TaskCreateOptions{
-		Prompt: "build it", Timeout: 5, SpecSourcePath: workspaceTestSpec,
-	})
-	if err != nil {
-		s.t.Fatalf("create task: %v", err)
-	}
-	if err := st.ForceUpdateTaskStatus(s.t.Context(), task.ID, status); err != nil {
-		s.t.Fatalf("set status: %v", err)
-	}
-	return task
+	req := httptest.NewRequestWithContext(s.t.Context(), method, target, nil)
+	req.Header.Set("Authorization", "Bearer key-1")
+	w := httptest.NewRecorder()
+	s.sc.Srv.Handler.ServeHTTP(w, req)
+	return w
 }
 
 func (s *workspaceServer) waitForSpecStatus(folder string, want spec.Status) {
 	s.t.Helper()
-	var got spec.Status
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
-		parsed, err := spec.ParseFile(filepath.Join(folder, workspaceTestSpec))
-		if err != nil {
-			continue // the hook may be writing the file
-		}
-		if got = parsed.Status; got == want {
-			return
-		}
-	}
-	s.t.Fatalf("spec status = %q, want %q", got, want)
+	waittest.For(s.t, 5*time.Second, func() bool {
+		parsed, err := spec.ParseFile(filepath.Join(folder, workspaceTestSpec)) // it fails while the file is written
+		return err == nil && parsed.Status == want
+	})
 }
 
-func TestServer_SpecCompletesInAWorkspaceOpenedLater(t *testing.T) {
+func TestServer_SpecCompletesInTheWorkspaceOfTheTask(t *testing.T) {
 	s := newWorkspaceServer(t)
-	folder := s.folder()
+	first, firstTask := s.add("first", store.TaskStatusWaiting)
+	second, secondTask := s.add("second", store.TaskStatusWaiting)
+	s.start()
 
-	s.task(s.open(folder), store.TaskStatusDone)
-
-	s.waitForSpecStatus(folder, spec.StatusComplete)
-}
-
-func TestServer_SpecCompletesWhileAnotherWorkspaceIsShown(t *testing.T) {
-	s := newWorkspaceServer(t)
-	working, shown := s.folder(), s.folder()
-	st := s.open(working)
-	task := s.task(st, store.TaskStatusInProgress)
-
-	s.open(shown)
-	if err := st.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusDone); err != nil {
-		t.Fatal(err)
+	if w := s.ask(http.MethodPost, secondTask+"/done"); w.Code != http.StatusOK {
+		t.Fatalf("complete a task: %d %s", w.Code, w.Body)
 	}
-
-	s.waitForSpecStatus(working, spec.StatusComplete)
-	s.waitForSpecStatus(shown, spec.StatusValidated)
+	s.waitForSpecStatus(second, spec.StatusComplete)
+	s.waitForSpecStatus(first, spec.StatusValidated)
+	if w := s.ask(http.MethodPost, firstTask+"/done"); w.Code != http.StatusOK {
+		t.Fatalf("complete a task: %d %s", w.Code, w.Body)
+	}
+	s.waitForSpecStatus(first, spec.StatusComplete)
 }
 
 // A crash leaves a running task marked in_progress in whichever workspace it
 // belongs to, and nothing but recovery moves it on.
-func TestServer_RecoversInterruptedTasksInAWorkspaceOpenedLater(t *testing.T) {
+func TestServer_RecoversInterruptedTasksInEveryWorkspace(t *testing.T) {
 	s := newWorkspaceServer(t)
-	folder := s.folder()
-	st := s.open(folder)
-	dir := s.manager.Snapshot().ScopedDataDir
-	task := s.task(st, store.TaskStatusBacklog)
-	s.open(s.folder()) // closes the first store, as nothing in it is active
-
-	crashed, err := storetest.NewFileStore(t, dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := crashed.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
-	crashed.Close()
-
-	got, err := s.open(folder).GetTask(t.Context(), task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Status != store.TaskStatusWaiting {
-		t.Fatalf("status = %q, want %q", got.Status, store.TaskStatusWaiting)
+	_, first := s.add("first", store.TaskStatusInProgress)
+	_, second := s.add("second", store.TaskStatusInProgress)
+	s.start()
+	for _, task := range []string{first, second} {
+		if w := s.ask(http.MethodGet, task); !strings.Contains(w.Body.String(), `"status":"waiting"`) {
+			t.Errorf("after the restart the task is %s, want it waiting", w.Body)
+		}
 	}
 }

@@ -13,7 +13,7 @@ import (
 )
 
 // The whiteboard is a per-workspace infinite drawing canvas. Its scene is
-// persisted as a single opaque JSON file in the active workspace's scoped data
+// persisted as a single opaque JSON file in the workspace's scoped data
 // directory: ~/.wallfacer/data/<workspace-key>/whiteboard.json. This is
 // workspace-level (not task-level) data, so it lives directly under
 // ScopedDataDir rather than under a task UUID. The server stores the bytes
@@ -31,29 +31,15 @@ var (
 		"The whiteboard could not be saved. Check the free space on the disk, then try again.")
 )
 
-// requireWhiteboard returns the file with the drawing of the open workspace. It
-// answers the request when it returns false.
-func (b *Board) requireWhiteboard(w http.ResponseWriter, r *http.Request) (path string, ok bool) {
-	if !b.requireVisibleWorkspace(w, r) {
-		return "", false
-	}
-	open := b.workspace.Snapshot()
-	// There is a data folder also without a workspace.
-	if len(open.Workspaces) == 0 || open.ScopedDataDir == "" {
-		fail(w, r, failNoWorkspace, nil)
-		return "", false
-	}
-	return filepath.Join(open.ScopedDataDir, "whiteboard.json"), true
+// whiteboardFile returns the file with the drawing of the workspace.
+func (b *Board) whiteboardFile() string {
+	return filepath.Join(b.workspace.DataDir, b.key, "whiteboard.json")
 }
 
-// GetWhiteboard returns the drawing of the open workspace as it was saved, or an
+// GetWhiteboard returns the drawing of the workspace as it was saved, or an
 // empty body before the first save. The ETag names its version.
 func (b *Board) GetWhiteboard(w http.ResponseWriter, r *http.Request) {
-	path, ok := b.requireWhiteboard(w, r)
-	if !ok {
-		return
-	}
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(b.whiteboardFile())
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		fail(w, r, failWhiteboardUnreadable, err)
 		return
@@ -69,10 +55,7 @@ func (b *Board) GetWhiteboard(w http.ResponseWriter, r *http.Request) {
 // PutWhiteboard saves the drawing in the body. If-Match names the version that
 // it started from; the answer is 409 when another one was saved since.
 func (b *Board) PutWhiteboard(w http.ResponseWriter, r *http.Request) {
-	path, ok := b.requireWhiteboard(w, r)
-	if !ok {
-		return
-	}
+	path := b.whiteboardFile()
 	data, ok := readBody(w, r)
 	if !ok {
 		return

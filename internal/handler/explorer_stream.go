@@ -60,7 +60,7 @@ func (b *Board) ExplorerStream(w http.ResponseWriter, r *http.Request) {
 	// no longer see is not named.
 	open := r.URL.Query().Get("paths")
 	folders := func(ctx context.Context) []string {
-		return slices.Concat(b.visibleWorkspaces(ctx), b.validatedExpandedDirs(ctx, open))
+		return slices.Concat(b.folders(), b.validatedExpandedDirs(open))
 	}
 	watch := folderWatch{}
 	watch.changed(folders(r.Context()))
@@ -122,14 +122,14 @@ const maxExpandedDirs = 256
 
 // validatedExpandedDirs parses the comma-separated absolute directory paths the
 // explorer client reports as expanded and returns those that resolve inside a
-// currently-visible workspace, de-duplicated and capped at maxExpandedDirs.
-// Paths that escape every visible workspace (or no longer exist) are dropped;
+// folder of the workspace, de-duplicated and capped at maxExpandedDirs.
+// Paths that escape all of them (or no longer exist) are dropped;
 // their parent root or expanded ancestor still catches structural changes.
-func (b *Board) validatedExpandedDirs(ctx context.Context, raw string) []string {
+func (b *Board) validatedExpandedDirs(raw string) []string {
 	if raw == "" {
 		return nil
 	}
-	workspaces := b.visibleWorkspaces(ctx)
+	workspaces := b.folders()
 	seen := make(map[string]bool)
 	var out []string
 	for p := range strings.SplitSeq(raw, ",") {

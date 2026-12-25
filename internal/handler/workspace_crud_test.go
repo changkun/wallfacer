@@ -19,8 +19,8 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// TestWorkspaceCRUDLifecycle exercises create -> list -> activate -> edit
-// folders -> delete-guard end to end through the HTTP handlers.
+// TestWorkspaceCRUDLifecycle creates, lists, opens, changes and deletes a
+// workspace through the HTTP handlers.
 func TestWorkspaceCRUDLifecycle(t *testing.T) {
 	t.Parallel()
 	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
@@ -37,16 +37,15 @@ func TestWorkspaceCRUDLifecycle(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &created, jsonopt.Read); err != nil {
 		t.Fatalf("decode created: %v", err)
 	}
-	if created.ID == "" || created.Name != "proj" || created.Active {
+	if created.ID == "" || created.Name != "proj" || created.Org != "local" || created.OpenedAt != "" {
 		t.Fatalf("unexpected created workspace: %+v", created)
 	}
 
-	// List contains it, not yet active.
+	// List contains it.
 	lrec := httptest.NewRecorder()
 	h.ListWorkspaces(lrec, httptest.NewRequest(http.MethodGet, "/api/workspaces", nil))
 	var list struct {
 		Workspaces []workspaceDTO `json:"workspaces"`
-		ActiveID   string         `json:"active_id"`
 	}
 	if err := json.Unmarshal(lrec.Body.Bytes(), &list, jsonopt.Read); err != nil {
 		t.Fatalf("decode list: %v", err)
@@ -55,21 +54,19 @@ func TestWorkspaceCRUDLifecycle(t *testing.T) {
 		t.Fatal("list returned no workspaces")
 	}
 
-	// Activate by id; config carries the active id.
+	// Open it; the answer is its state, and it comes first in the list from now on.
 	arec := httptest.NewRecorder()
-	areq := httptest.NewRequest(http.MethodPost, "/api/workspaces/"+created.ID+"/activate", nil)
+	areq := httptest.NewRequest(http.MethodPost, "/api/workspaces/"+created.ID+"/open", nil)
 	areq.SetPathValue("id", created.ID)
-	h.ActivateWorkspace(arec, areq)
+	h.OpenWorkspace(arec, areq)
 	if arec.Code != http.StatusOK {
-		t.Fatalf("activate: got %d: %s", arec.Code, arec.Body.String())
+		t.Fatalf("open: got %d: %s", arec.Code, arec.Body.String())
 	}
-	var cfg map[string]any
-	_ = json.Unmarshal(arec.Body.Bytes(), &cfg, jsonopt.Read)
-	if cfg["workspace_id"] != created.ID {
-		t.Fatalf("config workspace_id = %v, want %q", cfg["workspace_id"], created.ID)
+	if got := decodeResponse[workspaceState](t, arec).Workspace; got.ID != created.ID || got.OpenedAt == "" {
+		t.Fatalf("opened %+v, want %q", got, created.ID)
 	}
 
-	// Edit folders (add ws2). Identity preserved, still active.
+	// Edit folders (add ws2). Identity preserved.
 	ubody, _ := json.Marshal(map[string]any{"folders": []string{ws, ws2}}, jsonopt.Write)
 	urec := httptest.NewRecorder()
 	ureq := httptest.NewRequest(http.MethodPut, "/api/workspaces/"+created.ID, bytes.NewReader(ubody))
@@ -80,25 +77,16 @@ func TestWorkspaceCRUDLifecycle(t *testing.T) {
 	}
 	var updated workspaceDTO
 	_ = json.Unmarshal(urec.Body.Bytes(), &updated, jsonopt.Read)
-	if updated.ID != created.ID || len(updated.Folders) != 2 || !updated.Active {
-		t.Fatalf("update did not preserve identity/activeness: %+v", updated)
+	if updated.ID != created.ID || len(updated.Folders) != 2 {
+		t.Fatalf("update did not preserve identity: %+v", updated)
 	}
 
-	// Deleting the active workspace is allowed; it returns 200 with the new
-	// config and (no other workspace exists) the empty active state.
 	drec := httptest.NewRecorder()
 	dreq := httptest.NewRequest(http.MethodDelete, "/api/workspaces/"+created.ID, nil)
 	dreq.SetPathValue("id", created.ID)
 	h.DeleteWorkspace(drec, dreq)
 	if drec.Code != http.StatusOK {
-		t.Fatalf("delete active: got %d, want 200: %s", drec.Code, drec.Body.String())
-	}
-	var delCfg map[string]any
-	_ = json.Unmarshal(drec.Body.Bytes(), &delCfg, jsonopt.Read)
-	// The active workspace must have switched away from the deleted one (to
-	// another workspace or the empty state) — never still point at it.
-	if delCfg["workspace_id"] == created.ID {
-		t.Fatalf("active workspace still points at the deleted one: %v", delCfg["workspace_id"])
+		t.Fatalf("delete: got %d, want 200: %s", drec.Code, drec.Body.String())
 	}
 	// The workspace is gone from the registry.
 	lrec2 := httptest.NewRecorder()

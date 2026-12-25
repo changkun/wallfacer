@@ -31,7 +31,7 @@ func (b *Board) runBackfillBatch(
 	queue func(store.Task),
 	answer func(started backfilled, total int) any,
 ) {
-	s := b.currentStore()
+	s := b.store
 
 	req, ok := decodeOptionalBody[struct {
 		Limit *int `json:"limit"`

@@ -28,7 +28,7 @@ func (b *Board) SearchTasks(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failSearchTooShort, nil)
 		return
 	}
-	s := b.currentStore()
+	s := b.store
 	results, err := s.SearchTasks(r.Context(), principalFromRequest(r), q)
 	if err != nil {
 		fail(w, r, failInternal, err)
@@ -42,7 +42,7 @@ func (b *Board) SearchTasks(w http.ResponseWriter, r *http.Request) {
 // full task.json, making it efficient for cost dashboards and analytics.
 // Tasks that completed before summary.json was introduced are omitted.
 func (b *Board) ListSummaries(w http.ResponseWriter, r *http.Request) {
-	s := b.currentStore()
+	s := b.store
 	summaries, err := s.ListSummaries(r.Context(), principalFromRequest(r))
 	if err != nil {
 		fail(w, r, failInternal, err)
@@ -59,7 +59,7 @@ func (b *Board) ListSummaries(w http.ResponseWriter, r *http.Request) {
 // limit and q belong to that list. include_archived=true adds all archived tasks
 // to the live ones.
 func (b *Board) ListTasks(w http.ResponseWriter, r *http.Request) {
-	s := b.currentStore()
+	s := b.store
 	query := r.URL.Query()
 	if query.Get("archived") == "true" {
 		b.listArchived(w, r, s, query)
@@ -116,7 +116,7 @@ func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request) {
 		refused.answer(w, r)
 		return
 	}
-	s := b.currentStore()
+	s := b.store
 	if refused := checkDependencies(r.Context(), s, uuid.Nil, req.DependsOn); refused != nil {
 		refused.answer(w, r)
 		return
@@ -155,7 +155,7 @@ func (b *Board) DeleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	if !ok {
 		return
 	}
-	s := b.currentStore()
+	s := b.store
 	if _, err := s.GetTask(r.Context(), id); err != nil {
 		fail(w, r, failTaskNotFound, nil)
 		return

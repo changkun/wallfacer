@@ -17,9 +17,9 @@ import (
 
 	"latere.ai/x/pkg/authkit/oidc"
 
-	"latere.ai/x/wallfacer/internal/workspace"
-
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
 // fakeTokenStore is an in-memory cli.TokenStore for exercising the token
@@ -233,7 +233,10 @@ func TestCoordinationGatePersistence(t *testing.T) {
 // machine: no folder and no host name.
 func TestCoordinationManifest_SaysNothingAboutTheMachine(t *testing.T) {
 	repo := specRepo(t, "git@github.com:acme/widgets.git", "a.md")
-	wsMgr := workspace.NewStatic(nil, []string{repo, repo, t.TempDir()})
+	wsMgr := workspacetest.One(t, t.TempDir(), store.None(), repo, repo, t.TempDir())
+	if _, _, err := wsMgr.Open(workspacetest.ID); err != nil {
+		t.Fatal(err)
+	}
 	b, err := json.Marshal(coordinationManifestFunc("inst_1", "dev", wsMgr)(), jsonopt.Write)
 	if err != nil {
 		t.Fatal(err)

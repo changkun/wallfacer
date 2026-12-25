@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
+	"strings"
 
 	"latere.ai/x/pkg/authkit/jwt"
 	"latere.ai/x/pkg/authkit/oidc"
@@ -50,13 +51,17 @@ func mountConsole(mux *http.ServeMux, vueDist fs.FS, serverAPIKey string) {
 }
 
 // mountContract mounts every route of the contract with its endpoint. It
-// panics on a route without an endpoint and on an endpoint without a route, so
-// neither gets past the first test or start.
+// panics on a route without an endpoint, on an endpoint without a route, and on a
+// route about a workspace that is not answered by its board, which would show the
+// workspace to everybody. None of them gets past the first test or start.
 func mountContract(mux *http.ServeMux, h *handler.Handler, table map[string]endpoint) {
 	for _, route := range apicontract.Routes {
 		e, ok := table[route.Name]
 		if !ok {
 			panic(fmt.Sprintf("cli: the route %s (%s) has no endpoint", route.Name, route.FullPattern()))
+		}
+		if about := strings.HasPrefix(route.Pattern, apicontract.InWorkspace); about != (e.board != nil) || about == (e.serve != nil) {
+			panic(fmt.Sprintf("cli: the route %s (%s) has to be answered by a board exactly when it is about a workspace", route.Name, route.FullPattern()))
 		}
 		mux.Handle(route.FullPattern(), e.guarded(h))
 		delete(table, route.Name)

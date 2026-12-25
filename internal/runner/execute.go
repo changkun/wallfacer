@@ -237,7 +237,7 @@ func (x *taskRun) launch(ctx context.Context) (*agentResult, error) {
 // can do without, so a board that cannot be written is only logged.
 func (x *taskRun) describeBoard() map[string]string {
 	defer x.span("board_context", "board_context_"+strconv.Itoa(x.turns))()
-	data, siblings, err := x.r.generateBoardContextAndMounts(x.id, x.task.MountWorktrees)
+	data, siblings, err := x.r.generateBoardContextAndMounts(x.r.homeOf(x.id), x.id, x.task.MountWorktrees)
 	switch {
 	case err != nil:
 	case x.boardDir == "":

@@ -29,7 +29,7 @@ import (
 func setTaskSessionID(t *testing.T, h *Board, id uuid.UUID, sessionID string) {
 	t.Helper()
 	ctx := context.Background()
-	if err := h.currentStore().UpdateTaskResult(ctx, id, "done", sessionID, "end_turn", 1); err != nil {
+	if err := h.store.UpdateTaskResult(ctx, id, "done", sessionID, "end_turn", 1); err != nil {
 		t.Fatalf("set session ID: %v", err)
 	}
 }
@@ -40,8 +40,8 @@ func TestSubmitFeedback_RejectsInvalidJSON(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
 
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/feedback", strings.NewReader("{bad"))
 	w := httptest.NewRecorder()
@@ -56,8 +56,8 @@ func TestSubmitFeedback_RejectsEmptyMessage(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
 
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/feedback",
 		strings.NewReader(`{"message": "   "}`))
@@ -87,8 +87,8 @@ func TestSubmitFeedback_Success(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
 
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/feedback",
 		strings.NewReader(`{"message": "please continue"}`))
@@ -106,7 +106,7 @@ func TestSubmitFeedback_Success(t *testing.T) {
 	}
 
 	// Task should now be in_progress.
-	updated, _ := h.currentStore().GetTask(ctx, task.ID)
+	updated, _ := h.store.GetTask(ctx, task.ID)
 	// SubmitFeedback transitions waiting -> in_progress synchronously, but the
 	// real runner starts in background and may fail quickly in tests (no runtime
 	// command configured), moving the task to failed.
@@ -115,7 +115,7 @@ func TestSubmitFeedback_Success(t *testing.T) {
 	}
 
 	// A feedback event should exist.
-	events, _ := h.currentStore().GetEvents(ctx, task.ID)
+	events, _ := h.store.GetEvents(ctx, task.ID)
 	found := false
 	for _, ev := range events {
 		if ev.EventType == store.EventTypeFeedback {
@@ -137,8 +137,8 @@ func TestSubmitFeedback_Success(t *testing.T) {
 func TestCompleteTask_AcquiresPromoteMu(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
 	// No session → CompleteTask takes the direct waiting→done branch (no
 	// background goroutine), keeping the post-release assertion race-free.
 
@@ -160,7 +160,7 @@ func TestCompleteTask_AcquiresPromoteMu(t *testing.T) {
 		// Expected: blocked on promoteMu.Lock().
 	}
 
-	if cur, _ := h.currentStore().GetTask(ctx, task.ID); cur.Status != store.TaskStatusWaiting {
+	if cur, _ := h.store.GetTask(ctx, task.ID); cur.Status != store.TaskStatusWaiting {
 		promoteMu.Unlock()
 		t.Fatalf("task should still be waiting while promoteMu held, got %s", cur.Status)
 	}
@@ -171,7 +171,7 @@ func TestCompleteTask_AcquiresPromoteMu(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200 after lock release, got %d: %s", w.Code, w.Body.String())
 	}
-	if cur, _ := h.currentStore().GetTask(ctx, task.ID); cur.Status != store.TaskStatusDone {
+	if cur, _ := h.store.GetTask(ctx, task.ID); cur.Status != store.TaskStatusDone {
 		t.Fatalf("expected done after lock release, got %s", cur.Status)
 	}
 }
@@ -204,7 +204,7 @@ func TestTestTask_AcquiresPromoteMu(t *testing.T) {
 	}
 
 	// Blocked before any write: the test-run flag must not be set yet.
-	if cur, _ := h.currentStore().GetTask(ctx, id); cur.Status != store.TaskStatusWaiting || cur.IsTestRun {
+	if cur, _ := h.store.GetTask(ctx, id); cur.Status != store.TaskStatusWaiting || cur.IsTestRun {
 		promoteMu.Unlock()
 		t.Fatalf("task should be untouched while promoteMu held: status=%s isTestRun=%v", cur.Status, cur.IsTestRun)
 	}
@@ -235,10 +235,10 @@ func TestCompleteTask_WithSession_GoesToCommitting(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 	repo := setupRepo(t)
-	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
 
-	_ = h.currentStore().UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "main")
+	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "main")
 
 	setTaskSessionID(t, h, task.ID, "sess-123")
 
@@ -252,7 +252,7 @@ func TestCompleteTask_WithSession_GoesToCommitting(t *testing.T) {
 
 	// After the request the task should be in committing (or possibly done/failed
 	// if the background goroutine ran fast — but committing is the initial state).
-	updated, _ := h.currentStore().GetTask(ctx, task.ID)
+	updated, _ := h.store.GetTask(ctx, task.ID)
 	if updated.Status != store.TaskStatusCommitting && updated.Status != store.TaskStatusDone && updated.Status != store.TaskStatusFailed {
 		t.Errorf("unexpected status %s", updated.Status)
 	}
@@ -268,10 +268,10 @@ func TestCompleteTask_WithSessionRestoresMissingWorktreeDir(t *testing.T) {
 	if err := os.RemoveAll(wt); err != nil {
 		t.Fatal(err)
 	}
-	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
 
-	_ = h.currentStore().UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
+	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
 
 	setTaskSessionID(t, h, task.ID, "sess-123")
 
@@ -284,7 +284,7 @@ func TestCompleteTask_WithSessionRestoresMissingWorktreeDir(t *testing.T) {
 	}
 
 	waittest.For(t, testwait.Limit, func() bool {
-		updated, err := h.currentStore().GetTask(ctx, task.ID)
+		updated, err := h.store.GetTask(ctx, task.ID)
 		return err == nil && updated.Status == store.TaskStatusDone
 	})
 }
@@ -297,15 +297,15 @@ func TestWaitingToDone_StateMachineBlocked(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
 
-	err := h.currentStore().UpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
+	err := h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
 	if err == nil {
 		t.Fatal("expected error for waiting→done via UpdateTaskStatus, got nil")
 	}
 
-	updated, _ := h.currentStore().GetTask(ctx, task.ID)
+	updated, _ := h.store.GetTask(ctx, task.ID)
 	if updated.Status != store.TaskStatusWaiting {
 		t.Errorf("task status changed to %s, want waiting", updated.Status)
 	}
@@ -319,10 +319,10 @@ func TestWaitingToDone_CompleteTaskCommits(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 	repo := setupRepo(t)
-	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
 
-	_ = h.currentStore().UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "main")
+	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "main")
 
 	setTaskSessionID(t, h, task.ID, "sess-abc")
 
@@ -337,7 +337,7 @@ func TestWaitingToDone_CompleteTaskCommits(t *testing.T) {
 	// Immediately after the handler returns, the task should be in committing
 	// (the commit goroutine runs in the background). It might also be done/failed
 	// if the goroutine completed very quickly.
-	updated, _ := h.currentStore().GetTask(ctx, task.ID)
+	updated, _ := h.store.GetTask(ctx, task.ID)
 	switch updated.Status {
 	case store.TaskStatusCommitting, store.TaskStatusDone, store.TaskStatusFailed:
 		// OK — commit pipeline was triggered.
@@ -378,10 +378,10 @@ func TestCompleteTask_CommitMessageFailureReturnsToWaiting(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
 
-	_ = h.currentStore().UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-commit-fail")
+	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-commit-fail")
 
 	setTaskSessionID(t, h, task.ID, "sess-fail")
 
@@ -392,9 +392,9 @@ func TestCompleteTask_CommitMessageFailureReturnsToWaiting(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 
-	waitReturned(t, h.currentStore(), task.ID)
+	waitReturned(t, h.store, task.ID)
 
-	updated, _ := h.currentStore().GetTask(ctx, task.ID)
+	updated, _ := h.store.GetTask(ctx, task.ID)
 	if updated == nil || updated.Status != store.TaskStatusWaiting {
 		t.Fatalf("expected task to return to waiting, got %v", updated.Status)
 	}
@@ -424,8 +424,8 @@ func TestCancelTask_RejectsDone(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
 
 	w := patchTaskAction(t, h, task.ID, `{"status":"cancelled"}`)
 
@@ -438,7 +438,7 @@ func TestCancelTask_BacklogTask(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
 
 	w := patchTaskAction(t, h, task.ID, `{"status":"cancelled"}`)
 
@@ -446,7 +446,7 @@ func TestCancelTask_BacklogTask(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 
-	updated, _ := h.currentStore().GetTask(ctx, task.ID)
+	updated, _ := h.store.GetTask(ctx, task.ID)
 	if updated.Status != store.TaskStatusCancelled {
 		t.Errorf("expected cancelled, got %s", updated.Status)
 	}
@@ -456,15 +456,15 @@ func TestCancelTask_WaitingTask(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
 
 	w := patchTaskAction(t, h, task.ID, `{"status":"cancelled"}`)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
-	updated, _ := h.currentStore().GetTask(ctx, task.ID)
+	updated, _ := h.store.GetTask(ctx, task.ID)
 	if updated.Status != store.TaskStatusCancelled {
 		t.Errorf("expected cancelled, got %s", updated.Status)
 	}
@@ -474,15 +474,15 @@ func TestCancelTask_FailedTask(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed)
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed)
 
 	w := patchTaskAction(t, h, task.ID, `{"status":"cancelled"}`)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
-	updated, _ := h.currentStore().GetTask(ctx, task.ID)
+	updated, _ := h.store.GetTask(ctx, task.ID)
 	if updated.Status != store.TaskStatusCancelled {
 		t.Errorf("expected cancelled, got %s", updated.Status)
 	}
@@ -492,13 +492,13 @@ func TestCancelTask_InsertsCancelledEvent(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
 
 	if w := patchTaskAction(t, h, task.ID, `{"status":"cancelled"}`); w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 
-	events, _ := h.currentStore().GetEvents(ctx, task.ID)
+	events, _ := h.store.GetEvents(ctx, task.ID)
 	found := false
 	for _, ev := range events {
 		if ev.EventType == store.EventTypeStateChange {
@@ -535,10 +535,10 @@ func TestResumeTask_AcceptsWaiting(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
 	setTaskSessionID(t, h, task.ID, "session-waiting")
-	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
 
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/resume", strings.NewReader(`{}`))
 	w := httptest.NewRecorder()
@@ -547,7 +547,7 @@ func TestResumeTask_AcceptsWaiting(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200 for waiting task, got %d: %s", w.Code, w.Body.String())
 	}
-	updated, _ := h.currentStore().GetTask(ctx, task.ID)
+	updated, _ := h.store.GetTask(ctx, task.ID)
 	if updated.Status != store.TaskStatusInProgress && updated.Status != store.TaskStatusFailed {
 		t.Errorf("expected in_progress or failed, got %s", updated.Status)
 	}
@@ -557,12 +557,12 @@ func TestResumeTask_Success(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed)
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed)
 
 	setTaskSessionID(t, h, task.ID, "session-xyz")
 	// ResumeTask requires status to be "failed" after session is set.
-	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed)
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed)
 
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/resume", strings.NewReader(`{}`))
 	w := httptest.NewRecorder()
@@ -579,7 +579,7 @@ func TestResumeTask_Success(t *testing.T) {
 	}
 
 	// Task should be in_progress.
-	updated, _ := h.currentStore().GetTask(ctx, task.ID)
+	updated, _ := h.store.GetTask(ctx, task.ID)
 	// ResumeTask transitions failed -> in_progress synchronously, but the
 	// real runner starts in background and may fail quickly in tests (no runtime
 	// command configured), moving the task back to failed.
@@ -594,11 +594,11 @@ func TestResumeTask_Success(t *testing.T) {
 func createInProgressTask(t *testing.T, h *Board, prompt string) uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
-	task, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: prompt, Timeout: 15})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: prompt, Timeout: 15})
 	if err != nil {
 		t.Fatalf("create task: %v", err)
 	}
-	if err := h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+	if err := h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatalf("set in_progress: %v", err)
 	}
 	return task.ID
@@ -609,16 +609,16 @@ func createInProgressTask(t *testing.T, h *Board, prompt string) uuid.UUID {
 func createFailedTaskWithSession(t *testing.T, h *Board, prompt, sessionID string) uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
-	task, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: prompt, Timeout: 15})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: prompt, Timeout: 15})
 	if err != nil {
 		t.Fatalf("create task: %v", err)
 	}
-	if err := h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed); err != nil {
+	if err := h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed); err != nil {
 		t.Fatalf("set failed: %v", err)
 	}
 	setTaskSessionID(t, h, task.ID, sessionID)
 	// UpdateTaskResult may change status; force it back to failed.
-	if err := h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed); err != nil {
+	if err := h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed); err != nil {
 		t.Fatalf("re-set failed: %v", err)
 	}
 	return task.ID
@@ -667,11 +667,11 @@ func TestSubmitFeedback_SucceedsAtFullCapacity(t *testing.T) {
 	createInProgressTask(t, h, "occupying slot")
 
 	// Create a waiting task that needs feedback.
-	task, err := h.currentStore().CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "needs feedback", Timeout: 15})
+	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "needs feedback", Timeout: 15})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.currentStore().ForceUpdateTaskStatus(context.Background(), task.ID, store.TaskStatusWaiting); err != nil {
+	if err := h.store.ForceUpdateTaskStatus(context.Background(), task.ID, store.TaskStatusWaiting); err != nil {
 		t.Fatal(err)
 	}
 
@@ -710,8 +710,8 @@ func TestArchiveTask_ArchivesDoneTask(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "done task", Timeout: 15})
-	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "done task", Timeout: 15})
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
 
 	w := patchTaskAction(t, h, task.ID, `{"archived":true}`)
 
@@ -720,7 +720,7 @@ func TestArchiveTask_ArchivesDoneTask(t *testing.T) {
 	}
 
 	// Archived tasks should not appear in the default list.
-	tasks := h.currentStore().ListTasks(ctx, false)
+	tasks := h.store.ListTasks(ctx, false)
 	if len(tasks) != 0 {
 		t.Errorf("expected 0 tasks after archive, got %d", len(tasks))
 	}
@@ -730,8 +730,8 @@ func TestArchiveTask_ArchivesCancelledTask(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "cancelled", Timeout: 15})
-	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusCancelled)
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "cancelled", Timeout: 15})
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusCancelled)
 
 	w := patchTaskAction(t, h, task.ID, `{"archived":true}`)
 
@@ -757,10 +757,10 @@ func TestUnarchiveTask_Success(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "done task", Timeout: 15})
-	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "done task", Timeout: 15})
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
 
-	_ = h.currentStore().SetTaskArchived(ctx, task.ID, true)
+	_ = h.store.SetTaskArchived(ctx, task.ID, true)
 
 	w := patchTaskAction(t, h, task.ID, `{"archived":false}`)
 
@@ -769,7 +769,7 @@ func TestUnarchiveTask_Success(t *testing.T) {
 	}
 
 	// Task should be visible in non-archived list.
-	tasks := h.currentStore().ListTasks(ctx, false)
+	tasks := h.store.ListTasks(ctx, false)
 	if len(tasks) != 1 {
 		t.Errorf("expected 1 task after unarchive, got %d", len(tasks))
 	}
@@ -779,16 +779,16 @@ func TestUnarchiveTask_InsertsEvent(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "done task", Timeout: 15})
-	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "done task", Timeout: 15})
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
 
-	_ = h.currentStore().SetTaskArchived(ctx, task.ID, true)
+	_ = h.store.SetTaskArchived(ctx, task.ID, true)
 
 	if w := patchTaskAction(t, h, task.ID, `{"archived":false}`); w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 
-	events, _ := h.currentStore().GetEvents(ctx, task.ID)
+	events, _ := h.store.GetEvents(ctx, task.ID)
 	found := false
 	for _, ev := range events {
 		if ev.EventType == store.EventTypeStateChange {
@@ -825,8 +825,8 @@ func TestSyncTask_InProgressReturnsAlreadySyncing(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
 
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/sync", nil)
 	w := httptest.NewRecorder()
@@ -845,11 +845,11 @@ func TestSyncTask_WaitingWithWorktrees(t *testing.T) {
 	repo := setupRepo(t)
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
 
 	// Provide a worktree path (repo itself, as a stand-in).
-	_ = h.currentStore().UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "main")
+	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "main")
 
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/sync", nil)
 	w := httptest.NewRecorder()
@@ -871,10 +871,10 @@ func TestSyncTask_FailedWithWorktrees(t *testing.T) {
 	repo := setupRepo(t)
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed)
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed)
 
-	_ = h.currentStore().UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "main")
+	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "main")
 
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/sync", nil)
 	w := httptest.NewRecorder()
@@ -903,14 +903,14 @@ func TestSyncTask_SucceedsAtFullCapacity(t *testing.T) {
 
 	createInProgressTask(t, h, "occupying slot")
 
-	task, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "sync me", Timeout: 15})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "sync me", Timeout: 15})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting); err != nil {
+	if err := h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.currentStore().UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "main"); err != nil {
+	if err := h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "main"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -967,7 +967,7 @@ func TestRunCommitTransition_SuccessWithMock(t *testing.T) {
 func makeRoutineWithChildren(t *testing.T, h *Board) (uuid.UUID, map[store.TaskStatus]uuid.UUID, uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
-	routineTask, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+	routineTask, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt:                 "hourly scan",
 		Timeout:                30,
 		Kind:                   store.TaskKindRoutine,
@@ -980,7 +980,7 @@ func makeRoutineWithChildren(t *testing.T, h *Board) (uuid.UUID, map[store.TaskS
 	tag := "spawned-by:" + routineTask.ID.String()
 
 	mk := func(status store.TaskStatus) uuid.UUID {
-		child, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+		child, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 			Prompt:  "spawned",
 			Timeout: 30,
 			Tags:    []string{tag},
@@ -988,7 +988,7 @@ func makeRoutineWithChildren(t *testing.T, h *Board) (uuid.UUID, map[store.TaskS
 		if err != nil {
 			t.Fatalf("create child: %v", err)
 		}
-		if err := h.currentStore().ForceUpdateTaskStatus(ctx, child.ID, status); err != nil {
+		if err := h.store.ForceUpdateTaskStatus(ctx, child.ID, status); err != nil {
 			t.Fatalf("force status: %v", err)
 		}
 		return child.ID
@@ -1001,11 +1001,11 @@ func makeRoutineWithChildren(t *testing.T, h *Board) (uuid.UUID, map[store.TaskS
 	}
 
 	// Sibling with no spawn tag — cascade must not touch it.
-	sibling, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "unrelated", Timeout: 30})
+	sibling, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "unrelated", Timeout: 30})
 	if err != nil {
 		t.Fatalf("create sibling: %v", err)
 	}
-	if err := h.currentStore().ForceUpdateTaskStatus(ctx, sibling.ID, store.TaskStatusBacklog); err != nil {
+	if err := h.store.ForceUpdateTaskStatus(ctx, sibling.ID, store.TaskStatusBacklog); err != nil {
 		t.Fatalf("force sibling status: %v", err)
 	}
 	return routineTask.ID, children, sibling.ID
@@ -1024,19 +1024,19 @@ func TestCancelTask_CascadesToLiveRoutineChildren(t *testing.T) {
 
 	// Backlog + waiting children must be cancelled.
 	for _, status := range []store.TaskStatus{store.TaskStatusBacklog, store.TaskStatusWaiting} {
-		got, _ := h.currentStore().GetTask(ctx, children[status])
+		got, _ := h.store.GetTask(ctx, children[status])
 		if got == nil || got.Status != store.TaskStatusCancelled {
 			t.Errorf("child in %q: expected cancelled, got %q", status, got.Status)
 		}
 	}
 	// Failed child must remain failed (user's chosen policy — terminal
 	// states are left for review).
-	got, _ := h.currentStore().GetTask(ctx, children[store.TaskStatusFailed])
+	got, _ := h.store.GetTask(ctx, children[store.TaskStatusFailed])
 	if got == nil || got.Status != store.TaskStatusFailed {
 		t.Errorf("failed child: expected unchanged, got %q", got.Status)
 	}
 	// Untagged sibling must not be touched.
-	sib, _ := h.currentStore().GetTask(ctx, siblingID)
+	sib, _ := h.store.GetTask(ctx, siblingID)
 	if sib == nil || sib.Status != store.TaskStatusBacklog {
 		t.Errorf("sibling: expected untouched backlog, got %q", sib.Status)
 	}
@@ -1053,7 +1053,7 @@ func TestCancelTask_DisablesRoutineCard(t *testing.T) {
 	ctx := context.Background()
 	routineID, _, _ := makeRoutineWithChildren(t, h)
 
-	if before, _ := h.currentStore().GetTask(ctx, routineID); before == nil || !before.RoutineEnabled {
+	if before, _ := h.store.GetTask(ctx, routineID); before == nil || !before.RoutineEnabled {
 		t.Fatalf("precondition: routine should start enabled")
 	}
 
@@ -1062,7 +1062,7 @@ func TestCancelTask_DisablesRoutineCard(t *testing.T) {
 		t.Fatalf("cancel routine: expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 
-	got, _ := h.currentStore().GetTask(ctx, routineID)
+	got, _ := h.store.GetTask(ctx, routineID)
 	if got == nil {
 		t.Fatalf("routine not found after cancel")
 	}
@@ -1097,7 +1097,7 @@ func TestArchiveTask_CascadesToLiveRoutineChildren(t *testing.T) {
 	routineID, children, _ := makeRoutineWithChildren(t, h)
 
 	// ArchiveTask requires the routine card to be in a terminal state.
-	if err := h.currentStore().ForceUpdateTaskStatus(ctx, routineID, store.TaskStatusCancelled); err != nil {
+	if err := h.store.ForceUpdateTaskStatus(ctx, routineID, store.TaskStatusCancelled); err != nil {
 		t.Fatalf("force routine cancelled: %v", err)
 	}
 
@@ -1108,7 +1108,7 @@ func TestArchiveTask_CascadesToLiveRoutineChildren(t *testing.T) {
 
 	// Live children (backlog, waiting) must be cancelled.
 	for _, status := range []store.TaskStatus{store.TaskStatusBacklog, store.TaskStatusWaiting} {
-		got, _ := h.currentStore().GetTask(ctx, children[status])
+		got, _ := h.store.GetTask(ctx, children[status])
 		if got == nil || got.Status != store.TaskStatusCancelled {
 			t.Errorf("child in %q after archive: expected cancelled, got %q", status, got.Status)
 		}
@@ -1116,7 +1116,7 @@ func TestArchiveTask_CascadesToLiveRoutineChildren(t *testing.T) {
 
 	// Archiving a routine must also clear its enabled flag so it can never
 	// resume firing once put away.
-	if got, _ := h.currentStore().GetTask(ctx, routineID); got == nil || got.RoutineEnabled {
+	if got, _ := h.store.GetTask(ctx, routineID); got == nil || got.RoutineEnabled {
 		t.Error("expected RoutineEnabled cleared after archive")
 	}
 }
@@ -1127,20 +1127,20 @@ func TestCancelTask_NonRoutineDoesNotCascade(t *testing.T) {
 	ctx := context.Background()
 	// A plain backlog task with a spawned-by tag pointing at some other id
 	// must not drag in siblings when cancelled — cascade is routine-only.
-	parent, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "parent", Timeout: 30})
-	child, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+	parent, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "parent", Timeout: 30})
+	child, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt:  "tagged",
 		Timeout: 30,
 		Tags:    []string{"spawned-by:" + parent.ID.String()},
 	})
-	_ = h.currentStore().ForceUpdateTaskStatus(ctx, child.ID, store.TaskStatusBacklog)
+	_ = h.store.ForceUpdateTaskStatus(ctx, child.ID, store.TaskStatusBacklog)
 
 	w := patchTaskAction(t, h, parent.ID, `{"status":"cancelled"}`)
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 
-	got, _ := h.currentStore().GetTask(ctx, child.ID)
+	got, _ := h.store.GetTask(ctx, child.ID)
 	if got == nil || got.Status != store.TaskStatusBacklog {
 		t.Errorf("non-routine cancel must not cascade; child status %q", got.Status)
 	}
@@ -1155,7 +1155,7 @@ func TestCancelTask_CascadeDisablesRoutineOnLastLiveInstance(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	routine, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+	routine, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt: "hourly scan", Timeout: 30,
 		Kind:                   store.TaskKindRoutine,
 		RoutineIntervalSeconds: 3600, RoutineEnabled: true,
@@ -1167,18 +1167,18 @@ func TestCancelTask_CascadeDisablesRoutineOnLastLiveInstance(t *testing.T) {
 
 	// One live instance + one already-failed sibling. Cancelling the live
 	// one should disable the routine because no live sibling remains.
-	live, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "live", Timeout: 30, Tags: []string{tag}})
+	live, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "live", Timeout: 30, Tags: []string{tag}})
 	if err != nil {
 		t.Fatalf("create live: %v", err)
 	}
-	if err := h.currentStore().ForceUpdateTaskStatus(ctx, live.ID, store.TaskStatusInProgress); err != nil {
+	if err := h.store.ForceUpdateTaskStatus(ctx, live.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatalf("force live in_progress: %v", err)
 	}
-	dead, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "dead", Timeout: 30, Tags: []string{tag}})
+	dead, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "dead", Timeout: 30, Tags: []string{tag}})
 	if err != nil {
 		t.Fatalf("create dead: %v", err)
 	}
-	if err := h.currentStore().ForceUpdateTaskStatus(ctx, dead.ID, store.TaskStatusFailed); err != nil {
+	if err := h.store.ForceUpdateTaskStatus(ctx, dead.ID, store.TaskStatusFailed); err != nil {
 		t.Fatalf("force dead failed: %v", err)
 	}
 
@@ -1187,7 +1187,7 @@ func TestCancelTask_CascadeDisablesRoutineOnLastLiveInstance(t *testing.T) {
 		t.Fatalf("cancel instance: expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 
-	got, err := h.currentStore().GetTask(ctx, routine.ID)
+	got, err := h.store.GetTask(ctx, routine.ID)
 	if err != nil || got == nil {
 		t.Fatalf("reload routine: %v", err)
 	}
@@ -1204,7 +1204,7 @@ func TestCancelTask_PreservesRoutineWhenSiblingStillLive(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	routine, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+	routine, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt: "hourly scan", Timeout: 30,
 		Kind:                   store.TaskKindRoutine,
 		RoutineIntervalSeconds: 3600, RoutineEnabled: true,
@@ -1214,18 +1214,18 @@ func TestCancelTask_PreservesRoutineWhenSiblingStillLive(t *testing.T) {
 	}
 	tag := "spawned-by:" + routine.ID.String()
 
-	a, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "a", Timeout: 30, Tags: []string{tag}})
+	a, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "a", Timeout: 30, Tags: []string{tag}})
 	if err != nil {
 		t.Fatalf("create a: %v", err)
 	}
-	if err := h.currentStore().ForceUpdateTaskStatus(ctx, a.ID, store.TaskStatusInProgress); err != nil {
+	if err := h.store.ForceUpdateTaskStatus(ctx, a.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatalf("force a: %v", err)
 	}
-	b, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "b", Timeout: 30, Tags: []string{tag}})
+	b, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "b", Timeout: 30, Tags: []string{tag}})
 	if err != nil {
 		t.Fatalf("create b: %v", err)
 	}
-	if err := h.currentStore().ForceUpdateTaskStatus(ctx, b.ID, store.TaskStatusInProgress); err != nil {
+	if err := h.store.ForceUpdateTaskStatus(ctx, b.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatalf("force b: %v", err)
 	}
 
@@ -1234,7 +1234,7 @@ func TestCancelTask_PreservesRoutineWhenSiblingStillLive(t *testing.T) {
 		t.Fatalf("cancel a: expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 
-	got, err := h.currentStore().GetTask(ctx, routine.ID)
+	got, err := h.store.GetTask(ctx, routine.ID)
 	if err != nil || got == nil {
 		t.Fatalf("reload routine: %v", err)
 	}

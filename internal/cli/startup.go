@@ -20,7 +20,6 @@ import (
 	"latere.ai/x/pkg/metrics"
 	"latere.ai/x/pkg/otel"
 
-	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/handler"
@@ -41,11 +40,7 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *S
 	}
 	migrateConfigDir(configDir, cfg.DataDir)
 
-	// Without a list of folders it opens the workspace that was open last.
-	wsMgr, err := workspace.NewManager(configDir, cfg.DataDir, cfg.EnvFile, nil)
-	if err != nil {
-		return nil, fmt.Errorf("workspace manager: %w", err)
-	}
+	wsMgr := workspace.NewManager(workspace.Config{ConfigDir: configDir, DataDir: cfg.DataDir, OpenStore: store.NewFileStore})
 	settings, err := readSettings(configDir, cfg.EnvFile)
 	if err != nil {
 		return nil, err
@@ -71,7 +66,7 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *S
 	go r.StartWorktreeGC(ctx)
 	go r.StartWorktreeHealthWatcher(ctx)
 
-	h := handler.NewHandler(wsMgr.Snapshot().Store, r, configDir, nil, reg)
+	h := handler.NewHandler(wsMgr, r, configDir, reg)
 	defer func() {
 		if err != nil {
 			h.Close()
@@ -89,9 +84,14 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *S
 		offerDeviceSignIn(h, signIn)
 	}
 
-	session := newAgentSession(configDir, cfg.EnvFile, wsMgr, r)
-	h.Board().SetAgentSession(session)
-	startAutomation(ctx, h.Board(), r)
+	// A task that used up its context will not get further on its own, so
+	// starting the next ones would spend the budget without progress.
+	r.SetStopReasonHandler(func(task uuid.UUID, stopReason string) {
+		if stopReason == "max_tokens" {
+			h.StopImplementing(task)
+		}
+	})
+	h.StartAutomation(ctx)
 	registerMetrics(reg, wsMgr, r)
 
 	ln, port, err := listen(ctx, cfg.Addr)
@@ -109,7 +109,6 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *S
 		Ln:                ln,
 		Handler:           h,
 		Runner:            r,
-		AgentSession:      session,
 		Ctx:               ctx,
 		Stop:              stop,
 		ActualPort:        port,
@@ -194,7 +193,7 @@ func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace
 	if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
 		codexAuthPath = filepath.Join(home, ".codex")
 	}
-	r := runner.NewRunner(wsMgr.Snapshot().Store, runner.RunnerConfig{
+	r := runner.NewRunner(nil, runner.RunnerConfig{
 		EnvFile:            envFile,
 		DefaultEnvFile:     filepath.Join(configDir, ".env"),
 		WorktreesDir:       worktreesDir,
@@ -236,34 +235,4 @@ func tombstoneRetentionDays() int {
 		return v
 	}
 	return constants.DefaultTombstoneRetentionDays
-}
-
-func newAgentSession(configDir, envFile string, wsMgr *workspace.Manager, r *runner.Runner) *agentsession.Runtime {
-	open := wsMgr.Snapshot()
-	return agentsession.New(agentsession.Config{
-		Backend:     r.SandboxBackend(),
-		Workspaces:  open.Workspaces,
-		EnvFile:     envFile,
-		Fingerprint: open.Key,
-		ConfigDir:   configDir,
-	})
-}
-
-// startAutomation starts the watchers that act on tasks without being asked,
-// until ctx ends.
-func startAutomation(ctx context.Context, b *handler.Board, r *runner.Runner) {
-	// A task that used up its context will not get further on its own, so
-	// starting the next ones would spend the budget without progress.
-	r.SetStopReasonHandler(func(_ uuid.UUID, stopReason string) {
-		if stopReason == "max_tokens" {
-			b.SetAutoimplement(false)
-		}
-	})
-	b.StartAutoPromoter(ctx)
-	b.StartAutoRetrier(ctx)
-	b.StartRoutineEngine(ctx)
-	b.StartWaitingSyncWatcher(ctx)
-	b.StartAutoTester(ctx)
-	b.StartAutoSubmitter(ctx)
-	b.StartAutoReview(ctx)
 }

@@ -4,6 +4,7 @@
 package handler_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -36,6 +37,7 @@ import (
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workspace"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
 // The tests in this package send requests through the server's own router and
@@ -242,12 +244,14 @@ type api struct {
 	b    *brittleBackend
 	r    *stubRunner
 	user *authkit.Identity // signed-in caller, if any
+	m    *workspace.Manager
+	ws   string // id of the workspace that the requests are about
 
 	env    string // path of the settings file
 	config string // folder of the workspace registry
 }
 
-// newAPI starts a server that has the given folders open, or an empty one.
+// newAPI starts a server with a workspace of the given folders, or of an empty one.
 func newAPI(t *testing.T, workspaces ...string) *api {
 	t.Helper()
 	if len(workspaces) == 0 {
@@ -256,9 +260,9 @@ func newAPI(t *testing.T, workspaces ...string) *api {
 	return newAPIOf(t, workspaces)
 }
 
-// newAPIWithoutWorkspace starts a server that has no folder open. It has a store
-// all the same.
-func newAPIWithoutWorkspace(t *testing.T) *api {
+// newAPIWithoutFolder starts a server with a workspace of which only the tasks
+// are left.
+func newAPIWithoutFolder(t *testing.T) *api {
 	t.Helper()
 	return newAPIOf(t, nil)
 }
@@ -280,34 +284,62 @@ func newAPIOf(t *testing.T, workspaces []string) *api {
 }
 
 // newManagedAPI starts a server whose workspaces can be created, changed,
-// opened and deleted. The given folders are opened first.
+// opened and deleted. The first one has the given folders; without any there is
+// none.
 func newManagedAPI(t *testing.T, folders ...string) *api {
 	t.Helper()
-	a := &api{r: newStubRunner(), config: t.TempDir(), env: filepath.Join(t.TempDir(), ".env")}
-	must(t, os.WriteFile(a.env, nil, 0o600))
-	m, err := workspace.NewManager(a.config, t.TempDir(), a.env, folders)
-	must(t, err)
-	a.r.WorkspaceMgr = m
-	a.s, _ = m.Store()
-	return a.start(t, folders)
-}
-
-func buildAPI(t *testing.T, s *store.Store, workspaces []string) *api {
-	t.Helper()
-	a := &api{s: s, r: newStubRunner(), config: t.TempDir(), env: filepath.Join(t.TempDir(), ".env")}
-	if err := os.WriteFile(a.env, nil, 0o600); err != nil {
-		t.Fatal(err)
+	a := &api{r: newStubRunner(), config: t.TempDir()}
+	a.start(t, workspacetest.Manager(t, a.config))
+	if len(folders) == 0 {
+		return a
 	}
-	return a.start(t, workspaces)
+	ws, err := a.m.Create("", folders, nil)
+	must(t, err)
+	opened, leave, err := a.m.Open(ws.ID)
+	must(t, err)
+	t.Cleanup(leave)
+	a.ws, a.s = ws.ID, opened.Store
+	return a
 }
 
-func (a *api) start(t *testing.T, workspaces []string) *api {
+// restart stops a server of newManagedAPI and starts another one that finds what
+// the first has left.
+func (a *api) restart(t *testing.T) *api {
 	t.Helper()
-	a.r.EnvFilePath = a.env
-	a.h = handler.NewHandler(a.s, a.r, a.config, workspaces, nil)
-	t.Cleanup(func() { a.settle(t) }) // before the test's files are removed
-	a.mux = cli.BuildMux(a.h, metrics.NewRegistry(), cli.IndexViewData{}, fstest.MapFS{}, nil, false)
+	a.h.Close()
+	a.settle(t)
+	next := &api{r: newStubRunner(), config: a.config, user: a.user, ws: a.ws}
+	next.start(t, workspacetest.Manager(t, a.config))
+	return next
+}
+
+// automate starts the automation of the server until the test ends.
+func (a *api) automate(t *testing.T) {
+	t.Helper()
+	ctx, stop := context.WithCancel(context.Background())
+	t.Cleanup(stop) // before the work in the background is waited for
+	a.h.StartAutomation(ctx)
+}
+
+func buildAPI(t *testing.T, s *store.Store, folders []string) *api {
+	t.Helper()
+	a := &api{s: s, ws: workspacetest.ID, r: newStubRunner(), config: t.TempDir()}
+	a.start(t, workspacetest.One(t, a.config, s, folders...))
 	return a
+}
+
+func (a *api) start(t *testing.T, workspaces *workspace.Manager) {
+	t.Helper()
+	a.m = workspaces
+	a.env = filepath.Join(t.TempDir(), ".env")
+	must(t, os.WriteFile(a.env, nil, 0o600))
+	a.r.EnvFilePath = a.env
+	a.h = handler.NewHandler(workspaces, a.r, a.config, nil)
+	t.Cleanup(func() { // before the test's files are removed
+		a.h.Close()
+		a.settle(t)
+	})
+	a.mux = cli.BuildMux(a.h, metrics.NewRegistry(), cli.IndexViewData{}, fstest.MapFS{}, nil, false)
 }
 
 // settle waits until nothing works in the background any more.
@@ -316,9 +348,35 @@ func (a *api) settle(t *testing.T) {
 	waittest.For(t, waitLimit, func() bool { return len(a.h.PendingBackground()) == 0 })
 }
 
-// do sends a request through the router.
+// address returns the full path of a request. One that does not start with /api/
+// is about the workspace a.ws, and an empty one is the workspace itself.
+func (a *api) address(path string) string {
+	if strings.HasPrefix(path, "/api/") || strings.HasPrefix(path, "/artifact/") {
+		return path
+	}
+	org := "local"
+	if a.user != nil {
+		org = cmp.Or(a.user.OrgID, "personal")
+	}
+	return "/api/o/" + org + "/w/" + a.ws + path
+}
+
+// signIn has somebody send the requests from now on, who works for the
+// organization that the workspaces belong to.
+func (a *api) signIn(t *testing.T, sub, org string) {
+	t.Helper()
+	list, err := workspace.LoadGroups(a.config)
+	must(t, err)
+	for i := range list {
+		list[i].OrgID = org
+	}
+	must(t, workspace.SaveGroups(a.config, list))
+	a.user = &authkit.Identity{Sub: sub, OrgID: org}
+}
+
+// do sends a request through the router, see address.
 func (a *api) do(method, path, body string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req := httptest.NewRequest(method, a.address(path), strings.NewReader(body))
 	if a.user != nil {
 		req = req.WithContext(auth.WithIdentity(req.Context(), a.user))
 	}
@@ -340,7 +398,7 @@ func (a *api) patch(id uuid.UUID, body string) *httptest.ResponseRecorder {
 	return a.do(http.MethodPatch, taskPath(id), body)
 }
 
-func taskPath(id uuid.UUID) string { return "/api/tasks/" + id.String() }
+func taskPath(id uuid.UUID) string { return "/tasks/" + id.String() }
 
 // seed creates a task and puts it into the given status. A non-empty session
 // is stored on it together with a result.

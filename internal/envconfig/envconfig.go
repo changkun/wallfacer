@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -27,7 +28,7 @@ type Config struct {
 	TitleModel             string // CLAUDE_TITLE_MODEL
 	MaxParallelTasks       int    // WALLFACER_MAX_PARALLEL (0 means use default)
 	MaxTestParallelTasks   int    // WALLFACER_MAX_TEST_PARALLEL (0 means use default)
-	MaxAgents              int    // WALLFACER_MAX_AGENTS global agent-process budget (0 means unlimited)
+	MaxAgents              int    // WALLFACER_MAX_AGENTS global agent-process budget (0 means unlimited, unset the default)
 	AgentNice              int    // WALLFACER_AGENT_NICE niceness for agent processes (0 means default, negative disables)
 	OversightInterval      int    // WALLFACER_OVERSIGHT_INTERVAL in minutes (0 = disabled)
 	ArchivedTasksPerPage   int    // WALLFACER_ARCHIVED_TASKS_PER_PAGE (0 means use default)
@@ -135,10 +136,14 @@ func Parse(path string) (Config, error) {
 	// AgentSessionWindowDays defaults to 30 so the agent-session cost period
 	// picker opens on a sensible "last month" view when the user hasn't
 	// configured anything. An explicit 0 in the file still means "all time".
+	//
+	// MaxAgents is bounded by default, because the automation of every
+	// workspace runs at the same time. An explicit 0 removes the bound.
 	cfg := Config{
 		SecretStore:            "file",
 		TerminalEnabled:        true,
 		AgentSessionWindowDays: 30,
+		MaxAgents:              constants.DefaultMaxAgents,
 	}
 	for line := range strings.SplitSeq(string(raw), "\n") {
 		k, v, ok := parseEnvLine(line)

@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/authkit"
 
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -36,7 +35,7 @@ type archivePage struct {
 
 func (a *api) archive(t *testing.T, query string) archivePage {
 	t.Helper()
-	rec := a.do(http.MethodGet, "/api/tasks?archived=true"+query, "")
+	rec := a.do(http.MethodGet, "/tasks?archived=true"+query, "")
 	wantReply(t, rec, http.StatusOK, "")
 	return decode[archivePage](t, rec)
 }
@@ -74,7 +73,7 @@ func TestArchivedTasks_PagesHoldEachOnce(t *testing.T) {
 	}
 	// The task the cursor was taken from leaves the archive; the rest follows
 	// all the same.
-	wantReply(t, a.do(http.MethodPost, "/api/tasks/unarchive", toJSON(t, map[string]any{"ids": []uuid.UUID{ids[3]}})),
+	wantReply(t, a.do(http.MethodPost, "/tasks/unarchive", toJSON(t, map[string]any{"ids": []uuid.UUID{ids[3]}})),
 		http.StatusOK, fmt.Sprintf(`{"unarchived":[%q]}`, ids[3]))
 	second := a.archive(t, "&limit=2&before="+url.QueryEscape(first.Next))
 	if got := promptsOf(second.Tasks); !slices.Equal(got, []string{"three", "two"}) || second.Total != 4 {
@@ -85,7 +84,7 @@ func TestArchivedTasks_PagesHoldEachOnce(t *testing.T) {
 		t.Fatalf("last page = %v, next %q, want one and no next", got, last.Next)
 	}
 
-	rec := a.do(http.MethodGet, "/api/tasks", "")
+	rec := a.do(http.MethodGet, "/tasks", "")
 	wantReply(t, rec, http.StatusOK, "")
 	board := decode[[]taskEntry](t, rec)
 	if len(board) != 2 || !slices.ContainsFunc(board, func(e taskEntry) bool { return e.ID == live }) {
@@ -105,7 +104,7 @@ func TestArchivedTasks_Search(t *testing.T) {
 	if got := promptsOf(page.Tasks); !slices.Equal(got, []string{"fix the parser"}) || page.Next != "" {
 		t.Errorf("then found %v, next %q, want the other one and no next", got, page.Next)
 	}
-	wantReply(t, a.do(http.MethodGet, "/api/tasks?archived=true&q=nothing", ""), http.StatusOK, `{"tasks":[],"next":"","total":0}`)
+	wantReply(t, a.do(http.MethodGet, "/tasks?archived=true&q=nothing", ""), http.StatusOK, `{"tasks":[],"next":"","total":0}`)
 }
 
 func TestTaskList_QueryRefusals(t *testing.T) {
@@ -120,7 +119,7 @@ func TestTaskList_QueryRefusals(t *testing.T) {
 		"q=parser":                  `"field":"q"`,
 		"limit=5":                   `"field":"limit"`,
 	} {
-		rec := a.do(http.MethodGet, "/api/tasks?"+query, "")
+		rec := a.do(http.MethodGet, "/tasks?"+query, "")
 		wantReply(t, rec, http.StatusBadRequest, "task_list_query_invalid")
 		wantReply(t, rec, http.StatusBadRequest, field)
 	}
@@ -151,7 +150,7 @@ func TestGetTask_LiveArchivedAndDeleted(t *testing.T) {
 	if got.DeletedAt == nil || got.DeletedAt.Before(before) || got.PurgeAt == nil || !got.PurgeAt.Equal(got.DeletedAt.AddDate(0, 0, 3)) {
 		t.Fatalf("a deleted task reads %+v, want when it was deleted and 3 days later", got)
 	}
-	rec := a.do(http.MethodGet, "/api/tasks/deleted", "")
+	rec := a.do(http.MethodGet, "/tasks/deleted", "")
 	wantReply(t, rec, http.StatusOK, "")
 	list := decode[[]taskEntry](t, rec)
 	if len(list) != 1 || list[0].ID != id || !list[0].DeletedAt.Equal(*got.DeletedAt) || !list[0].PurgeAt.Equal(*got.PurgeAt) {
@@ -165,7 +164,7 @@ func TestGetTask_LiveArchivedAndDeleted(t *testing.T) {
 func TestDeletedTasks_LastDeletedFirst(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
-	wantReply(t, a.do(http.MethodGet, "/api/tasks/deleted", ""), http.StatusOK, "[]")
+	wantReply(t, a.do(http.MethodGet, "/tasks/deleted", ""), http.StatusOK, "[]")
 	var ids []uuid.UUID
 	for range 3 {
 		ids = append(ids, a.seed(t, store.TaskStatusDone, ""))
@@ -174,7 +173,7 @@ func TestDeletedTasks_LastDeletedFirst(t *testing.T) {
 		wantReply(t, a.do(http.MethodDelete, taskPath(ids[i]), ""), http.StatusNoContent, "")
 		waitForClock(t)
 	}
-	rec := a.do(http.MethodGet, "/api/tasks/deleted", "")
+	rec := a.do(http.MethodGet, "/tasks/deleted", "")
 	var got []uuid.UUID
 	for _, task := range decode[[]taskEntry](t, rec) {
 		got = append(got, task.ID)
@@ -191,7 +190,7 @@ type archivedReply struct {
 
 func (a *api) archiveDone(t *testing.T, body string) []uuid.UUID {
 	t.Helper()
-	rec := a.do(http.MethodPost, "/api/tasks/archive-done", body)
+	rec := a.do(http.MethodPost, "/tasks/archive-done", body)
 	wantReply(t, rec, http.StatusOK, `"archived":[`)
 	return decode[archivedReply](t, rec).Archived
 }
@@ -219,7 +218,7 @@ func TestArchiveDone(t *testing.T) {
 	if a.task(t, waiting).Archived {
 		t.Error("a waiting task was archived")
 	}
-	wantReply(t, a.do(http.MethodPost, "/api/tasks/archive-done", `{"ids":["x"]}`), http.StatusBadRequest, "")
+	wantReply(t, a.do(http.MethodPost, "/tasks/archive-done", `{"ids":["x"]}`), http.StatusBadRequest, "")
 }
 
 func TestUnarchive(t *testing.T) {
@@ -227,13 +226,13 @@ func TestUnarchive(t *testing.T) {
 	a := newAPI(t)
 	archived := a.seedArchived(t, "one", "two")
 	live := a.seed(t, store.TaskStatusDone, "")
-	rec := a.do(http.MethodPost, "/api/tasks/unarchive", toJSON(t, map[string]any{"ids": append(archived, live)}))
+	rec := a.do(http.MethodPost, "/tasks/unarchive", toJSON(t, map[string]any{"ids": append(archived, live)}))
 	wantReply(t, rec, http.StatusOK, "")
 	if got := decode[archivedReply](t, rec).Unarchived; !slices.Equal(got, archived) {
 		t.Errorf("took %v out of the archive, want %v", got, archived)
 	}
 	for _, body := range []string{`{}`, `{"ids":[]}`} {
-		wantReply(t, a.do(http.MethodPost, "/api/tasks/unarchive", body), http.StatusBadRequest, "task_ids_missing")
+		wantReply(t, a.do(http.MethodPost, "/tasks/unarchive", body), http.StatusBadRequest, "task_ids_missing")
 	}
 }
 
@@ -243,7 +242,7 @@ func TestArchiveDone_NamesWhatWasDoneBeforeAFailure(t *testing.T) {
 	a := newAPI(t)
 	first, second := a.seed(t, store.TaskStatusDone, ""), a.seed(t, store.TaskStatusDone, "")
 	a.b.failSavesAfter(1)
-	rec := a.do(http.MethodPost, "/api/tasks/archive-done", toJSON(t, map[string]any{"ids": []uuid.UUID{first, second}}))
+	rec := a.do(http.MethodPost, "/tasks/archive-done", toJSON(t, map[string]any{"ids": []uuid.UUID{first, second}}))
 	wantReply(t, rec, http.StatusInternalServerError, fmt.Sprintf(`"archived":[%q]`, first))
 	if !a.task(t, first).Archived || a.task(t, second).Archived {
 		t.Error("the answer does not match what was archived")
@@ -259,7 +258,7 @@ func TestTaskRecords_OfAnotherOrganizationAreHidden(t *testing.T) {
 	must(t, err)
 	must(t, a.s.ForceUpdateTaskStatus(ctx, theirs.ID, store.TaskStatusDone))
 	ids := toJSON(t, map[string]any{"ids": []uuid.UUID{theirs.ID}})
-	a.user = &authkit.Identity{Sub: "bob", OrgID: "globex"}
+	a.signIn(t, "bob", "globex")
 
 	wantReply(t, a.get(theirs.ID, ""), http.StatusNotFound, "task_not_found")
 	wantReply(t, a.post(theirs.ID, "/move", `{"after":null}`), http.StatusNotFound, "task_not_found")
@@ -277,9 +276,9 @@ func TestTaskRecords_OfAnotherOrganizationAreHidden(t *testing.T) {
 	if page := a.archive(t, ""); page.Total != 0 {
 		t.Errorf("the archive holds %v of another organization", promptsOf(page.Tasks))
 	}
-	wantReply(t, a.do(http.MethodPost, "/api/tasks/unarchive", ids), http.StatusOK, `{"unarchived":[]}`)
+	wantReply(t, a.do(http.MethodPost, "/tasks/unarchive", ids), http.StatusOK, `{"unarchived":[]}`)
 	must(t, a.s.DeleteTask(ctx, theirs.ID, ""))
-	wantReply(t, a.do(http.MethodGet, "/api/tasks/deleted", ""), http.StatusOK, "[]")
+	wantReply(t, a.do(http.MethodGet, "/tasks/deleted", ""), http.StatusOK, "[]")
 }
 
 func TestMoveTask(t *testing.T) {
@@ -290,7 +289,7 @@ func TestMoveTask(t *testing.T) {
 	c, b, top := created[0].ID, created[1].ID, created[2].ID
 	board := func() []string {
 		t.Helper()
-		return promptsOf(decode[[]taskEntry](t, a.do(http.MethodGet, "/api/tasks", "")))
+		return promptsOf(decode[[]taskEntry](t, a.do(http.MethodGet, "/tasks", "")))
 	}
 	if got := board(); !slices.Equal(got, []string{"a", "b", "c"}) {
 		t.Fatalf("the board starts as %v", got)

@@ -83,7 +83,7 @@ func TestTryAutoReview_SkipsTaskWithoutSession(t *testing.T) {
 	h.SetReview(true)
 
 	ctx := context.Background()
-	s := h.currentStore()
+	s := h.store
 	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "no-session", Timeout: 15})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
@@ -107,7 +107,7 @@ func TestTryAutoReview_SkipsTaskWithReviewAlreadyRun(t *testing.T) {
 	h.SetReview(true)
 
 	ctx := context.Background()
-	s := h.currentStore()
+	s := h.store
 	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "already-run", Timeout: 15})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
@@ -230,7 +230,7 @@ func TestRunReview_PersistsWhenWaiting(t *testing.T) {
 	h.verifier = v
 
 	ctx := context.Background()
-	s := h.currentStore()
+	s := h.store
 	task := waitingTaskWithSession(t, s)
 
 	if err := h.runReview(ctx, s, task); err != nil {
@@ -257,7 +257,7 @@ func TestRunReview_AttributesCost(t *testing.T) {
 	h.verifier = v
 
 	ctx := context.Background()
-	s := h.currentStore()
+	s := h.store
 	task := waitingTaskWithSession(t, s)
 
 	if err := h.runReview(ctx, s, task); err != nil {
@@ -291,7 +291,7 @@ func TestRunReview_AttributesTokensFromEndJson(t *testing.T) {
 	h.verifier = v
 
 	ctx := context.Background()
-	s := h.currentStore()
+	s := h.store
 	task := waitingTaskWithSession(t, s)
 
 	if err := h.runReview(ctx, s, task); err != nil {
@@ -320,7 +320,7 @@ func TestRunReview_EmitsTimelineEvents(t *testing.T) {
 	h.verifier = v
 
 	ctx := context.Background()
-	s := h.currentStore()
+	s := h.store
 	task := waitingTaskWithSession(t, s)
 
 	if err := h.runReview(ctx, s, task); err != nil {
@@ -385,7 +385,7 @@ func TestRunReview_BlocksOnUnresolved(t *testing.T) {
 	h.verifier = v
 
 	ctx := context.Background()
-	s := h.currentStore()
+	s := h.store
 	task := waitingTaskWithSession(t, s)
 
 	// Unresolved attacks: verdict persisted, task stays waiting (the barrier).
@@ -429,7 +429,7 @@ func TestRunReview_ThreadsCriteria(t *testing.T) {
 	h.verifier = v
 
 	ctx := context.Background()
-	s := h.currentStore()
+	s := h.store
 	task := waitingTaskWithSession(t, s, "the /health endpoint returns 200")
 	fresh, err := s.GetTask(ctx, task.ID)
 	if err != nil {
@@ -454,7 +454,7 @@ func TestRunReview_SkipsPersistWhenNotWaiting(t *testing.T) {
 	h.verifier = v
 
 	ctx := context.Background()
-	s := h.currentStore()
+	s := h.store
 	task := waitingTaskWithSession(t, s)
 
 	// Task leaves waiting before the (mock, instantaneous) run completes.
@@ -507,7 +507,7 @@ func TestTryAutoReview_DedupesConcurrentTicks(t *testing.T) {
 	h.SetReview(true)
 
 	ctx := context.Background()
-	s := h.currentStore()
+	s := h.store
 	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "dedup", Timeout: 15})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
@@ -586,7 +586,7 @@ func TestReview_TellsItsStoryWhereItsTaskIs(t *testing.T) {
 	v := &blockingVerifier{entered: make(chan struct{}, 1), release: make(chan struct{})}
 	h.verifier = v
 	h.SetReview(true)
-	first := h.currentStore()
+	first := h.store
 	task, err := first.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Timeout: 15})
 	if err != nil {
 		t.Fatal(err)
@@ -605,12 +605,11 @@ func TestReview_TellsItsStoryWhereItsTaskIs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := wsMgr.Switch([]string{t.TempDir()}); err != nil {
+	other, err := wsMgr.Create("", []string{t.TempDir()}, nil)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if h.currentStore() == first {
-		t.Fatal("the first workspace is still open")
-	}
+	openTestBoard(t, h.Handler, other.ID)
 	close(v.release)
 	h.background.Wait()
 

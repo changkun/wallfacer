@@ -9,6 +9,11 @@ package cli
 
 import (
 	"io/fs"
+	"latere.ai/x/pkg/metrics"
+	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/workspace"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -55,6 +60,17 @@ func testDocsFS() fstest.MapFS {
 			"# Architecture\n\nThe server embeds a watcher engine for automation lifecycles.\n")},
 		"docs/guide/images/board.png": {Data: []byte("not markdown")},
 	}
+}
+
+// inWorkspace is the address of the workspace of [workspacetest.One] for
+// somebody who is not signed in.
+const inWorkspace = "/api/o/local/w/" + workspacetest.ID
+
+// newHandler returns the handler of these workspaces, which the test closes.
+func newHandler(t *testing.T, m *workspace.Manager, r runner.Interface, configDir string) *handler.Handler {
+	h := handler.NewHandler(m, r, configDir, metrics.NewRegistry())
+	t.Cleanup(h.Close)
+	return h
 }
 
 // startServer is initServer for a test, which it ends when that fails.

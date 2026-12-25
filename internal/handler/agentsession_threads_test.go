@@ -408,7 +408,7 @@ func TestCreateThread_TaskMode(t *testing.T) {
 	h := newAgentSessionHandlerWithThreads(t)
 
 	// Create a real task in the store so focused_task validation passes.
-	task, err := h.currentStore().CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
+	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
 		Prompt:  "test task for thread",
 		Timeout: 15,
 	})
@@ -534,7 +534,7 @@ func TestCascade_ArchiveOnTaskLeavesBacklog(t *testing.T) {
 	ctx := context.Background()
 
 	// Create a backlog task.
-	task, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "cascade test"})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "cascade test"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -577,11 +577,11 @@ func TestCascade_UnarchivesOnTaskUnarchive(t *testing.T) {
 	ctx := context.Background()
 
 	// Create a done task so we can archive it.
-	task, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "unarchive cascade"})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "unarchive cascade"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
-	if err := h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone); err != nil {
+	if err := h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone); err != nil {
 		t.Fatalf("ForceUpdateTaskStatus: %v", err)
 	}
 
@@ -631,11 +631,11 @@ func TestCascade_ManuallyUnarchivedThreadStaysAfterTaskReArchive(t *testing.T) {
 	h := newAgentSessionHandlerWithThreads(t)
 	ctx := context.Background()
 
-	task, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "re-archive test"})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "re-archive test"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
-	if err := h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone); err != nil {
+	if err := h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone); err != nil {
 		t.Fatalf("ForceUpdateTaskStatus: %v", err)
 	}
 
@@ -665,7 +665,7 @@ func TestCascade_ManuallyUnarchivedThreadStaysAfterTaskReArchive(t *testing.T) {
 	// Unarchive the task then archive it again — thread should NOT be
 	// re-cascade-archived because flag=true signals user intent to keep it
 	// visible.
-	if err := h.currentStore().SetTaskArchived(ctx, task.ID, false); err != nil {
+	if err := h.store.SetTaskArchived(ctx, task.ID, false); err != nil {
 		t.Fatalf("SetTaskArchived false: %v", err)
 	}
 	_ = patchTaskAction(t, h, task.ID, `{"archived":true}`)
@@ -682,7 +682,7 @@ func TestUpdateTaskPromptTool_FailsOnCascadeArchivedThread(t *testing.T) {
 	ctx := context.Background()
 
 	// Create a backlog task.
-	task, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "prompt tool test"})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "prompt tool test"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}

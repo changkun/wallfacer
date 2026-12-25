@@ -40,7 +40,7 @@ func TestInitServer_WithoutItsSettings(t *testing.T) {
 		},
 		"a file that cannot be read": {
 			write: func(path string) error { return os.Mkdir(path, 0o700) },
-			want:  "env file",
+			want:  "read the settings",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

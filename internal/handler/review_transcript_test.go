@@ -53,7 +53,7 @@ func writeReviewSession(t *testing.T, worktree, sessionID string, withEnd bool) 
 func TestReviewTranscript_ReturnsForkRounds(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	s := h.currentStore()
+	s := h.store
 	ctx := context.Background()
 	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "p", Timeout: 15})
 	if err != nil {
@@ -124,7 +124,7 @@ func TestReviewTranscript_ReturnsForkRounds(t *testing.T) {
 // session (two rounds in fork 1) and returns the task ID and the session dir.
 func reviewTaskWithSession(t *testing.T, h *Board) (uuid.UUID, string) {
 	t.Helper()
-	s := h.currentStore()
+	s := h.store
 	ctx := context.Background()
 	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "p", Timeout: 15})
 	if err != nil {

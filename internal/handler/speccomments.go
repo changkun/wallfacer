@@ -169,7 +169,7 @@ func (b *Board) ListSpecComments(w http.ResponseWriter, r *http.Request) {
 		writeCommentJSON(w, specCommentList{Threads: []specCommentThread{}})
 		return
 	}
-	repoToRoot := b.repoRoots(r)
+	repoToRoot := b.repoRoots()
 	out := []specCommentThread{}
 	for repo, root := range repoToRoot {
 		for _, t := range relay.ThreadsForRepo(repo) {
@@ -256,7 +256,7 @@ func (b *Board) commentEvent(r *http.Request, relay *CommentRelay, req submitSpe
 	event := speccomment.Event{Op: req.Op}
 	switch req.Op {
 	case speccomment.OpCreate:
-		return b.newThreadEvent(r, req)
+		return b.newThreadEvent(req)
 	case speccomment.OpReply:
 		event.Comment = &speccomment.Comment{ThreadID: req.ThreadID, ParentID: req.ParentID, Body: req.Body}
 	case speccomment.OpResolve, speccomment.OpReopen, speccomment.OpOutdated:
@@ -265,18 +265,18 @@ func (b *Board) commentEvent(r *http.Request, relay *CommentRelay, req submitSpe
 		return event, &refusal{failure: failSpecCommentAction}
 	}
 	// The spec of an existing thread may be deleted or moved.
-	if event.Repo = b.repoOfThread(r, relay, req.ThreadID); event.Repo == "" {
+	if event.Repo = b.repoOfThread(relay, req.ThreadID); event.Repo == "" {
 		return event, &refusal{failure: failSpecCommentNotFound}
 	}
 	return event, nil
 }
 
 // newThreadEvent builds the op for a comment on lines of a spec.
-func (b *Board) newThreadEvent(r *http.Request, req submitSpecCommentReq) (speccomment.Event, *refusal) {
+func (b *Board) newThreadEvent(req submitSpecCommentReq) (speccomment.Event, *refusal) {
 	if req.Spec == "" {
 		return speccomment.Event{}, &refusal{failure: failSpecPathMissing}
 	}
-	repo, root, ok := b.resolveSpecRepo(r, req.Spec)
+	repo, root, ok := b.resolveSpecRepo(req.Spec)
 	if !ok {
 		return speccomment.Event{}, &refusal{failure: failSpecNotFound}
 	}
@@ -301,11 +301,11 @@ func (b *Board) newThreadEvent(r *http.Request, req submitSpecCommentReq) (specc
 	}}, nil
 }
 
-// StreamSpecComments is the browser SSE stream for spec-comment events. The
-// relay broadcasts every coordinator op here, so a teammate's comment appears
-// without a reload.
-func (h *Handler) StreamSpecComments(w http.ResponseWriter, r *http.Request) {
-	relay := h.commentRelay
+// StreamSpecComments is the browser SSE stream for spec-comment events on the
+// repositories of the workspace. The relay broadcasts every coordinator op here,
+// so a teammate's comment appears without a reload.
+func (b *Board) StreamSpecComments(w http.ResponseWriter, r *http.Request) {
+	relay := b.commentRelay
 	if relay == nil {
 		fail(w, r, failCommentsUnavailable, nil)
 		return
@@ -333,6 +333,9 @@ func (h *Handler) StreamSpecComments(w http.ResponseWriter, r *http.Request) {
 			if !ok {
 				return
 			}
+			if _, here := b.repoRoots()[ev.Repo]; !here {
+				continue
+			}
 			if err := stream.JSON("spec-comment", ev); err != nil {
 				return
 			}
@@ -340,12 +343,11 @@ func (h *Handler) StreamSpecComments(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// repoRoots maps each visible workspace's normalized git remote to its root
-// folder. A workspace with no remote contributes nothing (local-only, never
-// joins collaboration).
-func (b *Board) repoRoots(r *http.Request) map[string]string {
+// repoRoots returns the folders of the workspace by their normalized git remote.
+// A folder without a remote is left out: nobody else can have comments on it.
+func (b *Board) repoRoots() map[string]string {
 	out := make(map[string]string)
-	for _, ws := range b.visibleWorkspaces(r.Context()) {
+	for _, ws := range b.folders() {
 		repo := coordinator.RepoKey(ws)
 		if repo != "" {
 			out[repo] = ws
@@ -354,10 +356,10 @@ func (b *Board) repoRoots(r *http.Request) map[string]string {
 	return out
 }
 
-// repoOfThread returns the remote of the visible workspace that the thread
-// belongs to, or "" when no visible one has it.
-func (b *Board) repoOfThread(r *http.Request, relay *CommentRelay, id string) string {
-	for repo := range b.repoRoots(r) {
+// repoOfThread returns the remote of the folder that the thread belongs to, or ""
+// when it belongs to none of the workspace.
+func (b *Board) repoOfThread(relay *CommentRelay, id string) string {
+	for repo := range b.repoRoots() {
 		if slices.ContainsFunc(relay.ThreadsForRepo(repo), func(t speccomment.Thread) bool { return t.ID == id }) {
 			return repo
 		}
@@ -365,17 +367,16 @@ func (b *Board) repoOfThread(r *http.Request, relay *CommentRelay, id string) st
 	return ""
 }
 
-// resolveSpecRepo finds the repo and workspace root for a spec path by locating
-// the visible workspace that contains the spec file (either path convention).
+// resolveSpecRepo finds the repo and the folder for a spec path by locating the
+// folder of the workspace that contains the spec file (either path convention).
 //
-// When several visible folders contain the same spec (a multi-folder workspace,
-// or a folder nested under a parent that is also a workspace), prefer the one
+// When several folders contain the same spec, such as one inside another, prefer the one
 // that has a git remote: spec-comment threads are keyed by remote, so the
 // remote-bearing folder is the collaboration identity. Matching the first folder
 // blindly can pick a remote-less checkout and reject every op with "no git
 // remote". Falls back to the first match (empty repo) only when none has one.
-func (b *Board) resolveSpecRepo(r *http.Request, specPath string) (repo, root string, ok bool) {
-	for _, ws := range b.visibleWorkspaces(r.Context()) {
+func (b *Board) resolveSpecRepo(specPath string) (repo, root string, ok bool) {
+	for _, ws := range b.folders() {
 		if _, found := specFilePath(ws, specPath); !found {
 			continue
 		}

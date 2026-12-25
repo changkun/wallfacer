@@ -1,0 +1,247 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler
+
+import (
+	"context"
+	"fmt"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+	"latere.ai/x/pkg/pubsub"
+
+	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/store"
+)
+
+// boards are the open boards of the server, one for each workspace that somebody
+// uses or that has work. A board opens when it is needed and closes when
+// nothing needs it any more, see closeIdle.
+type boards struct {
+	mu    sync.Mutex
+	slots map[string]*boardSlot // by the id of the workspace
+
+	// automation ends when the automation of all boards does. It is nil until
+	// StartAutomation.
+	automation context.Context
+	closed     bool // the server stops, and no board opens any more
+
+	// changed is told of every change of a task on any board.
+	changed *pubsub.Hub[struct{}]
+}
+
+// boardSlot is the place of one board. While it opens or closes, those who want
+// it wait at the slot and nobody waits for another board.
+type boardSlot struct {
+	opening sync.Mutex // guards board; taken before boards.mu, or with it for a slot without uses
+	board   *Board     // nil while it is closed
+
+	uses     int       // guarded by boards.mu: requests, streams and work in the background
+	lastUsed time.Time // guarded by boards.mu
+}
+
+func newBoards() *boards {
+	return &boards{slots: map[string]*boardSlot{}, changed: pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0))}
+}
+
+// openBoard returns the board of a workspace and opens it when it is not open.
+// It stays open until leave is called, and longer while it has work.
+func (h *Handler) openBoard(id string) (_ *Board, leave func(), err error) {
+	slot, leave, err := h.boards.enter(id)
+	if err != nil {
+		return nil, nil, err
+	}
+	slot.opening.Lock()
+	defer slot.opening.Unlock()
+	if slot.board == nil {
+		if slot.board, err = h.newBoard(id, slot); err != nil {
+			leave()
+			return nil, nil, err
+		}
+	}
+	return slot.board, leave, nil
+}
+
+// enter counts one more use of the board of a workspace, until leave is called.
+func (bs *boards) enter(id string) (_ *boardSlot, leave func(), err error) {
+	bs.mu.Lock()
+	defer bs.mu.Unlock()
+	if bs.closed {
+		return nil, nil, fmt.Errorf("open the board of %s: the server stops", id)
+	}
+	slot, ok := bs.slots[id]
+	if !ok {
+		slot = &boardSlot{}
+		bs.slots[id] = slot
+	}
+	return slot, bs.use(slot), nil
+}
+
+// use counts one more use of a slot, until leave is called. The caller holds mu.
+func (bs *boards) use(slot *boardSlot) (leave func()) {
+	slot.uses++
+	return sync.OnceFunc(func() {
+		bs.mu.Lock()
+		defer bs.mu.Unlock()
+		slot.uses--
+		slot.lastUsed = time.Now()
+	})
+}
+
+// eachBoard calls fn with every open board, one after the other.
+func (h *Handler) eachBoard(fn func(*Board)) {
+	type usedSlot struct {
+		*boardSlot
+		leave func()
+	}
+	h.boards.mu.Lock()
+	open := make([]usedSlot, 0, len(h.boards.slots))
+	for _, slot := range h.boards.slots {
+		open = append(open, usedSlot{slot, h.boards.use(slot)})
+	}
+	h.boards.mu.Unlock()
+	for _, slot := range open {
+		slot.opening.Lock()
+		b := slot.board
+		slot.opening.Unlock()
+		if b != nil {
+			fn(b)
+		}
+		slot.leave()
+	}
+}
+
+// StartAutomation has every workspace follow its own switches and routines until
+// ctx ends, also while nobody looks at it. The workspaces open in the
+// background, the one used last first, and those without anything to do close
+// again.
+func (h *Handler) StartAutomation(ctx context.Context) {
+	h.boards.mu.Lock()
+	h.boards.automation = ctx
+	h.boards.mu.Unlock()
+	h.eachBoard((*Board).automate)
+	h.background.Go("open-boards", func() { h.openAll(ctx) })
+	h.background.Go("close-idle-boards", func() {
+		tick := time.NewTicker(constants.BoardIdleTimeout)
+		defer tick.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case now := <-tick.C:
+				h.closeIdle(now)
+			}
+		}
+	})
+}
+
+// openAll opens every workspace once. One whose folder is gone, such as one on a
+// disk that is not connected, stays closed until somebody opens it.
+func (h *Handler) openAll(ctx context.Context) {
+	list, err := h.workspace.ListWorkspaces(nil)
+	if err != nil {
+		logger.Handler.Error("automation: the list of workspaces cannot be read", "error", err)
+		return
+	}
+	for _, ws := range list {
+		if ws.Dormant || ctx.Err() != nil {
+			continue
+		}
+		_, leave, err := h.openBoard(ws.ID)
+		if err != nil {
+			logger.Handler.Warn("the automation of a workspace does not run", "workspace", ws.ID, "error", err)
+			continue
+		}
+		leave()
+	}
+}
+
+// closeIdle closes the boards that nobody has used for a while and that have
+// nothing to do.
+func (h *Handler) closeIdle(now time.Time) {
+	h.boards.mu.Lock()
+	var idle []*boardSlot
+	for id, slot := range h.boards.slots {
+		if slot.uses > 0 || now.Sub(slot.lastUsed) < constants.BoardIdleTimeout {
+			continue
+		}
+		// Nobody holds it without a use, except for the moment after the last.
+		slot.opening.Lock()
+		switch {
+		case slot.board == nil:
+			delete(h.boards.slots, id)
+			slot.opening.Unlock()
+		case slot.board.busy():
+			slot.opening.Unlock()
+		default:
+			idle = append(idle, slot)
+		}
+	}
+	h.boards.mu.Unlock()
+	for _, slot := range idle {
+		slot.board.close()
+		slot.board = nil
+		slot.opening.Unlock()
+	}
+}
+
+// closeBoard closes the board of a workspace that is being deleted. The requests
+// about it end.
+func (h *Handler) closeBoard(id string, _ *store.Store) {
+	h.boards.mu.Lock()
+	slot, ok := h.boards.slots[id]
+	delete(h.boards.slots, id)
+	h.boards.mu.Unlock()
+	if ok {
+		slot.close()
+	}
+}
+
+func (s *boardSlot) close() {
+	s.opening.Lock()
+	defer s.opening.Unlock()
+	if s.board != nil {
+		s.board.close()
+		s.board = nil
+	}
+}
+
+// Close closes all boards. No board opens afterwards. It can be called more than
+// once.
+func (h *Handler) Close() {
+	h.boards.mu.Lock()
+	h.boards.closed = true
+	open := h.boards.slots
+	h.boards.slots = map[string]*boardSlot{}
+	h.boards.mu.Unlock()
+	for _, slot := range open {
+		slot.close()
+	}
+}
+
+// StopImplementing has the automation start no more tasks in the workspace of a
+// task, until somebody switches it on again.
+func (h *Handler) StopImplementing(task uuid.UUID) {
+	h.eachBoard(func(b *Board) {
+		if b.store.Knows(task) {
+			b.SetAutoimplement(false)
+		}
+	})
+}
+
+// serverHasRoom reports whether automation may start one more task when the
+// tasks of all workspaces are counted.
+func (h *Handler) serverHasRoom() bool {
+	limit := h.runner.MaxAgents()
+	if limit <= 0 {
+		return true
+	}
+	running := 0
+	for _, open := range h.workspace.Opened() {
+		running += open.Store.CountRegularInProgress() + open.Store.CountTestsInProgress()
+	}
+	return running < limit
+}

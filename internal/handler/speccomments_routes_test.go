@@ -16,6 +16,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/speccomment"
+	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
@@ -40,7 +41,7 @@ func newCommentFixture(t *testing.T) *commentFixture {
 		return nil
 	})
 	// The second folder has neither the specs nor a remote.
-	f.h = newHandler(t, nil, &runnertest.MockRunner{}, t.TempDir(), []string{t.TempDir(), f.ws}, nil)
+	f.h = newHandler(t, store.None(), &runnertest.MockRunner{}, t.TempDir(), []string{t.TempDir(), f.ws}, nil)
 	f.h.SetCommentRelay(f.relay)
 	return f
 }

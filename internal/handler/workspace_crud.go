@@ -13,7 +13,7 @@ import (
 
 	"latere.ai/x/pkg/httpjson"
 
-	"latere.ai/x/wallfacer/internal/envconfig"
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/workspace"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -96,74 +96,54 @@ func parseLimit(raw jsontext.Value) (limit *int, ok bool) {
 	return &n, true
 }
 
-// workspaceDTO is the JSON shape of a workspace returned by the CRUD endpoints.
+// workspaceDTO is a workspace as the console sees it.
 //
 //ts:export WorkspaceRecord
 type workspaceDTO struct {
 	ID              string   `json:"id"`
+	Org             string   `json:"org"` // what its address names as the organization
 	Name            string   `json:"name"`
 	Folders         []string `json:"folders"`
 	Dormant         bool     `json:"dormant"`
-	Active          bool     `json:"active"`
 	MaxParallel     *int     `json:"max_parallel,omitzero"`
 	MaxTestParallel *int     `json:"max_test_parallel,omitzero"`
-	OpenedAt        string   `json:"opened_at,omitzero"` // when it was opened last, in RFC3339
+	OpenedAt        string   `json:"opened_at,omitzero"` // when somebody went to it last, in RFC3339
 }
 
-func (h *Handler) workspaceDTO(ws workspace.Workspace) workspaceDTO {
-	// A dormant workspace may have no folders yet; serialize an empty array
-	// rather than null so the frontend can safely .map/.join over it.
-	folders := ws.Folders
-	if folders == nil {
-		folders = []string{}
-	}
+func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspaceDTO {
 	return workspaceDTO{
 		ID:              ws.ID,
+		Org:             orgOf(h.caller(r)),
 		Name:            ws.Name,
-		Folders:         folders,
+		Folders:         append([]string{}, ws.Folders...), // [] and not null for one without folders
 		Dormant:         ws.Dormant,
-		Active:          ws.ID != "" && ws.ID == h.activeWorkspaceID(),
 		MaxParallel:     ws.MaxParallel,
 		MaxTestParallel: ws.MaxTestParallel,
 		OpenedAt:        ws.OpenedAt,
 	}
 }
 
-// activeWorkspaceID returns the id of the currently active workspace, or "".
-func (h *Handler) activeWorkspaceID() string {
-	return h.workspace.Snapshot().WorkspaceID
-}
-
-// visibilityPrincipal returns the principal used to scope which workspaces a
-// caller may see. Scoping is by principal presence, not deployment mode: an
-// anonymous caller (no session) returns nil and sees everything; a signed-in
-// caller (local or cloud) is scoped to their personal/org view, matching the
-// task filter.
-func (h *Handler) visibilityPrincipal(r *http.Request) *workspace.Principal {
+// caller returns the person whose workspaces a request sees and who owns those
+// that it creates. It is nil for a caller who is not signed in, who sees all of
+// them, on this computer as well as on a server.
+func (h *Handler) caller(r *http.Request) *workspace.Principal {
 	if p := principalFromRequest(r); p != nil {
 		return &workspace.Principal{Sub: p.Sub, OrgID: p.OrgID}
 	}
 	return nil
 }
 
-// ownerPrincipal returns the principal to stamp as a new workspace's owner, or
-// nil when the request is unauthenticated.
-func (h *Handler) ownerPrincipal(r *http.Request) *workspace.Principal {
-	if p := principalFromRequest(r); p != nil {
-		return &workspace.Principal{Sub: p.Sub, OrgID: p.OrgID}
-	}
-	return nil
-}
-
-// visibleWorkspace returns the workspace with the given id when the request's
-// principal may see it. A missing or out-of-scope workspace is reported as not
-// visible so callers return 404 without leaking existence.
+// visibleWorkspace returns the workspace with this id, and false when there is
+// none that the caller may see.
 func (h *Handler) visibleWorkspace(r *http.Request, id string) (workspace.Workspace, bool) {
 	ws, found, err := h.workspace.WorkspaceByID(id)
-	if err != nil || !found {
+	if err != nil {
+		logger.Handler.ErrorContext(r.Context(), "the workspaces cannot be read", "error", err)
+	}
+	if !found {
 		return workspace.Workspace{}, false
 	}
-	return ws, len(workspace.WorkspacesForPrincipal([]workspace.Workspace{ws}, h.visibilityPrincipal(r))) == 1
+	return ws, len(workspace.WorkspacesForPrincipal([]workspace.Workspace{ws}, h.caller(r))) == 1
 }
 
 // workspaceList has the workspaces that the caller may see, the one opened last
@@ -172,29 +152,25 @@ func (h *Handler) visibleWorkspace(r *http.Request, id string) (workspace.Worksp
 //ts:export WorkspaceList
 type workspaceList struct {
 	Workspaces   []workspaceDTO `json:"workspaces"`
-	ActiveID     string         `json:"active_id"`     // empty without an open one
 	FolderWindow bool           `json:"folder_window"` // whether POST /api/workspaces/pick-folder can open a window
 }
 
-// ListWorkspaces returns the workspaces visible to the request's principal,
-// each flagged with whether it is the active one.
+// ListWorkspaces returns the workspaces that the caller may see.
 func (h *Handler) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
-	list, err := h.workspace.ListWorkspaces(h.visibilityPrincipal(r))
+	list, err := h.workspace.ListWorkspaces(h.caller(r))
 	if err != nil {
 		fail(w, r, failWorkspaceNotRead, err)
 		return
 	}
 	out := make([]workspaceDTO, 0, len(list))
 	for _, ws := range list {
-		out = append(out, h.workspaceDTO(ws))
+		out = append(out, h.workspaceDTO(r, ws))
 	}
-	httpjson.Write(w, http.StatusOK, workspaceList{
-		Workspaces: out, ActiveID: h.activeWorkspaceID(), FolderWindow: h.folderWindow(r) != nil,
-	})
+	httpjson.Write(w, http.StatusOK, workspaceList{Workspaces: out, FolderWindow: h.folderWindow(r) != nil})
 }
 
-// CreateWorkspace creates a new workspace owned by the request's principal. It
-// does not activate it; the caller activates via POST /api/workspaces/{id}/activate.
+// CreateWorkspace creates a workspace that belongs to the caller. It does not
+// open it, see OpenWorkspace.
 func (h *Handler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
 		Name    string   `json:"name"`
@@ -203,17 +179,17 @@ func (h *Handler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ws, err := h.workspace.Create(req.Name, req.Folders, h.ownerPrincipal(r))
+	ws, err := h.workspace.Create(req.Name, req.Folders, h.caller(r))
 	if err != nil {
 		failWorkspace(w, r, err, nil, failWorkspaceNotSaved)
 		return
 	}
-	httpjson.Write(w, http.StatusCreated, h.workspaceDTO(ws))
+	httpjson.Write(w, http.StatusCreated, h.workspaceDTO(r, ws))
 }
 
 // UpdateWorkspace renames a workspace and/or replaces its folder set. Replacing
 // folders is the membership edit: the workspace's identity and history are
-// preserved. When it is the active workspace, the live view updates in place.
+// preserved.
 func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	before, visible := h.visibleWorkspace(r, id)
@@ -286,43 +262,35 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		}
 		updated = true
 	}
-	if updated {
-		h.reloadGroupLimits() // they are kept by folders
-	} else {
+	if !updated {
 		var found bool
 		if ws, found, err = h.workspace.WorkspaceByID(id); err != nil || !found {
 			fail(w, r, failWorkspaceNotFound, nil)
 			return
 		}
 	}
-	httpjson.Write(w, http.StatusOK, h.workspaceDTO(ws))
+	httpjson.Write(w, http.StatusOK, h.workspaceDTO(r, ws))
 }
 
-// DeleteWorkspace permanently deletes a workspace and wipes all its session
-// data. Deleting the active workspace auto-switches the board to the next
-// usable workspace (or the empty state). Returns the resulting config so the
-// caller can refresh the sidebar and active board in one round-trip.
+// DeleteWorkspace deletes a workspace for good, with its tasks and its chats. The
+// requests about it that are still open end.
 func (h *Handler) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if _, visible := h.visibleWorkspace(r, id); !visible {
 		fail(w, r, failWorkspaceNotFound, nil)
 		return
 	}
-	snap, err := h.workspace.Delete(id)
-	if err != nil {
+	if err := h.workspace.Delete(id); err != nil {
 		failWorkspace(w, r, err, nil, failWorkspaceNotDeleted)
 		return
 	}
-	h.reloadGroupLimits()
-	if snap.Store != nil {
-		h.runner.CollectWorktrees()
-	}
-	httpjson.Write(w, http.StatusOK, h.buildConfigResponse(r.Context(), nil))
+	httpjson.Write(w, http.StatusOK, savedResponse{Status: "ok"})
 }
 
-// ActivateWorkspace switches the active workspace by id and returns the updated
-// config payload (mirroring the legacy path-based switch).
-func (h *Handler) ActivateWorkspace(w http.ResponseWriter, r *http.Request) {
+// OpenWorkspace opens a workspace and notes it as the one that was opened last,
+// which is where the console starts the next time. It changes nothing for others:
+// each window shows the workspace that its address names.
+func (h *Handler) OpenWorkspace(w http.ResponseWriter, r *http.Request) {
 	ws, visible := h.visibleWorkspace(r, r.PathValue("id"))
 	if !visible {
 		fail(w, r, failWorkspaceNotFound, nil)
@@ -332,7 +300,7 @@ func (h *Handler) ActivateWorkspace(w http.ResponseWriter, r *http.Request) {
 }
 
 // OpenFolderAsWorkspace opens the workspace that has the folder at a path and no other,
-// and makes one when there is none. The answer is that of ActivateWorkspace.
+// and makes one when there is none. The answer is that of OpenWorkspace.
 func (h *Handler) OpenFolderAsWorkspace(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
 		Path string `json:"path"` // may start with "~"
@@ -340,7 +308,7 @@ func (h *Handler) OpenFolderAsWorkspace(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	ws, err := h.workspace.ForFolder(req.Path, h.ownerPrincipal(r))
+	ws, err := h.workspace.ForFolder(req.Path, h.caller(r))
 	if err != nil {
 		failWorkspace(w, r, err, nil, failWorkspaceNotOpened)
 		return
@@ -349,19 +317,15 @@ func (h *Handler) OpenFolderAsWorkspace(w http.ResponseWriter, r *http.Request) 
 }
 
 func (h *Handler) openWorkspace(w http.ResponseWriter, r *http.Request, ws workspace.Workspace) {
-	snap, err := h.workspace.SwitchByID(ws.ID)
+	b, leave, err := h.openBoard(ws.ID)
 	if err != nil {
 		failWorkspace(w, r, err, ws.Folders, failWorkspaceNotOpened)
 		return
 	}
-	if snap.Store != nil {
-		h.runner.CollectWorktrees()
+	defer leave()
+	if err := h.workspace.NoteOpened(ws.ID); err != nil {
+		// Only the next start of the console goes to another one.
+		logger.Handler.WarnContext(r.Context(), "it could not be noted which workspace was opened last", "workspace", ws.ID, "error", err)
 	}
-	var cfg *envconfig.Config
-	if h.envFile != "" {
-		if parsed, err := envconfig.Parse(h.envFile); err == nil {
-			cfg = &parsed
-		}
-	}
-	httpjson.Write(w, http.StatusOK, h.buildConfigResponse(r.Context(), cfg))
+	b.GetWorkspace(w, r)
 }

@@ -49,9 +49,7 @@ func (h *Handler) GetRuntimeStatus(w http.ResponseWriter, r *http.Request) {
 	var m runtime.MemStats
 	runtime.ReadMemStats(&m)
 
-	// Task counts grouped by status (include archived tasks).
-	s := h.board.currentStore()
-	tasks := s.TasksForPrincipal(r.Context(), principalFromRequest(r), true)
+	// Task counts of all open workspaces grouped by status (include archived tasks).
 	taskStates := map[store.TaskStatus]int{
 		store.TaskStatusBacklog:    0,
 		store.TaskStatusInProgress: 0,
@@ -61,11 +59,12 @@ func (h *Handler) GetRuntimeStatus(w http.ResponseWriter, r *http.Request) {
 		store.TaskStatusCancelled:  0,
 		store.TaskStatusCommitting: 0,
 	}
-	for _, t := range tasks {
-		if t.IsHarnessTest() {
-			continue
+	for _, open := range h.workspace.Opened() {
+		for _, t := range open.Store.TasksForPrincipal(r.Context(), principalFromRequest(r), true) {
+			if !t.IsHarnessTest() {
+				taskStates[t.Status]++
+			}
 		}
-		taskStates[t.Status]++
 	}
 
 	httpjson.Write(w, http.StatusOK, runtimeStatusResponse{

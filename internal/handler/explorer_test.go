@@ -21,14 +21,10 @@ import (
 	"latere.ai/x/pkg/wait"
 	"latere.ai/x/pkg/wait/waittest"
 
-	"latere.ai/x/pkg/authkit"
-
-	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 func TestExplorerTree_Basic(t *testing.T) {
@@ -819,57 +815,6 @@ func TestExplorerStream_DetectsDeepChangeInExpandedDir(t *testing.T) {
 	testwait.Closed(t, done)
 }
 
-// TestExplorerStream_HiddenWorkspaceNoLeak verifies that in cloud mode a session
-// whose principal cannot see the active org-stamped workspace receives no refresh
-// events naming that workspace. ExplorerStream must fingerprint visibleWorkspaces,
-// not currentWorkspaces; before the fix the hidden workspace was fingerprinted and
-// its changes leaked via "refresh" events.
-func TestExplorerStream_HiddenWorkspaceNoLeak(t *testing.T) {
-	t.Parallel()
-	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
-	h.SetCloudMode(true)
-	if err := workspace.SaveGroups(h.configDir, []workspace.Workspace{
-		{Folders: []string{ws}, CreatedBy: "owner", OrgID: "org-a"},
-	}); err != nil {
-		t.Fatal(err)
-	}
-
-	// Personal caller (OrgID "") cannot see the org-a workspace.
-	ctx, cancel := context.WithCancel(auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "u", OrgID: ""}))
-	req := httptest.NewRequest(http.MethodGet, "/api/explorer/stream", nil).WithContext(ctx)
-	w := newSyncResponseWriter()
-
-	done := make(chan struct{})
-	go func() { defer close(done); h.ExplorerStream(w, req) }()
-
-	// Wait for the connected event.
-	deadline := time.After(testwait.Limit)
-	for !strings.Contains(w.bodyString(), "event: connected") {
-		select {
-		case <-deadline:
-			cancel()
-			testwait.Closed(t, done)
-			t.Fatal("timed out waiting for connected event")
-		default:
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-
-	// Mutate the hidden workspace, then wait past the 3s poll interval.
-	if err := os.WriteFile(filepath.Join(ws, "leak.txt"), []byte("secret"), 0644); err != nil {
-		cancel()
-		testwait.Closed(t, done)
-		t.Fatal(err)
-	}
-	time.Sleep(4 * time.Second)
-	cancel()
-	testwait.Closed(t, done)
-
-	if strings.Contains(w.bodyString(), "event: refresh") {
-		t.Errorf("hidden workspace leaked a refresh event:\n%s", w.bodyString())
-	}
-}
-
 func TestExplorerStream_NoRefreshWhenUnchanged(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
@@ -906,18 +851,18 @@ func TestTaskPromptsEndpoint_DefaultBacklog(t *testing.T) {
 	ctx := t.Context()
 
 	// Create one backlog task and one waiting task.
-	backlog, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task", Timeout: 15})
+	backlog, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task", Timeout: 15})
 	if err != nil {
 		t.Fatal(err)
 	}
-	waiting, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "waiting task", Timeout: 15})
+	waiting, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "waiting task", Timeout: 15})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.currentStore().ForceUpdateTaskStatus(ctx, waiting.ID, store.TaskStatusInProgress); err != nil {
+	if err := h.store.ForceUpdateTaskStatus(ctx, waiting.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.currentStore().ForceUpdateTaskStatus(ctx, waiting.ID, store.TaskStatusWaiting); err != nil {
+	if err := h.store.ForceUpdateTaskStatus(ctx, waiting.ID, store.TaskStatusWaiting); err != nil {
 		t.Fatal(err)
 	}
 
@@ -951,18 +896,18 @@ func TestTaskPromptsEndpoint_WithWaiting(t *testing.T) {
 	h, _ := newTestHandlerWithWorkspaces(t)
 	ctx := t.Context()
 
-	_, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task", Timeout: 15})
+	_, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task", Timeout: 15})
 	if err != nil {
 		t.Fatal(err)
 	}
-	waiting, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "waiting task", Timeout: 15})
+	waiting, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "waiting task", Timeout: 15})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.currentStore().ForceUpdateTaskStatus(ctx, waiting.ID, store.TaskStatusInProgress); err != nil {
+	if err := h.store.ForceUpdateTaskStatus(ctx, waiting.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.currentStore().ForceUpdateTaskStatus(ctx, waiting.ID, store.TaskStatusWaiting); err != nil {
+	if err := h.store.ForceUpdateTaskStatus(ctx, waiting.ID, store.TaskStatusWaiting); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1011,33 +956,33 @@ func TestTaskPromptsEndpoint_ExcludesArchivedAndTombstoned(t *testing.T) {
 	h, _ := newTestHandlerWithWorkspaces(t)
 	ctx := t.Context()
 
-	visible, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "visible backlog", Timeout: 15})
+	visible, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "visible backlog", Timeout: 15})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	// Create and soft-delete a task (tombstoned).
-	tombstoned, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "tombstoned task", Timeout: 15})
+	tombstoned, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "tombstoned task", Timeout: 15})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.currentStore().DeleteTask(ctx, tombstoned.ID, "test"); err != nil {
+	if err := h.store.DeleteTask(ctx, tombstoned.ID, "test"); err != nil {
 		t.Fatal(err)
 	}
 
 	// Archived tasks: only done/cancelled can be archived, so create a done task and archive it.
 	// (Backlog tasks cannot be archived per the API contract, but the store allows it.)
-	archived, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "archived done", Timeout: 15})
+	archived, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "archived done", Timeout: 15})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.currentStore().ForceUpdateTaskStatus(ctx, archived.ID, store.TaskStatusInProgress); err != nil {
+	if err := h.store.ForceUpdateTaskStatus(ctx, archived.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.currentStore().ForceUpdateTaskStatus(ctx, archived.ID, store.TaskStatusDone); err != nil {
+	if err := h.store.ForceUpdateTaskStatus(ctx, archived.ID, store.TaskStatusDone); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.currentStore().SetTaskArchived(ctx, archived.ID, true); err != nil {
+	if err := h.store.SetTaskArchived(ctx, archived.ID, true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1262,7 +1207,7 @@ func TestTaskPromptsEndpoint_TitleTruncationPreservesUTF8(t *testing.T) {
 
 	// 30 x U+6C49 is 90 bytes; an 80-byte cut falls inside the 27th rune.
 	prompt := strings.Repeat("汉", 30)
-	if _, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: prompt, Timeout: 15}); err != nil {
+	if _, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: prompt, Timeout: 15}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1298,7 +1243,7 @@ func TestTaskPromptsEndpoint_TitleTruncatesAtRuneBudget(t *testing.T) {
 	ctx := t.Context()
 
 	prompt := strings.Repeat("汉", 200)
-	if _, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: prompt, Timeout: 15}); err != nil {
+	if _, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: prompt, Timeout: 15}); err != nil {
 		t.Fatal(err)
 	}
 

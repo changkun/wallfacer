@@ -12,60 +12,55 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
+	"latere.ai/x/wallfacer/internal/prompts"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
+	"latere.ai/x/wallfacer/internal/store"
 )
 
-// TestThreadRoute_NoAgentSession answers every thread request without an agent
-// session: the list is empty, everything else is unavailable.
-func TestThreadRoute_NoAgentSession(t *testing.T) {
+// TestThreadRoute_NoFolder changes the chats of a workspace that has no folder
+// left.
+func TestThreadRoute_NoFolder(t *testing.T) {
 	t.Parallel()
-	h := newTestHandler(t)
-	list := decodeResponse[map[string]any](t, callRoute(t, h.ListAgentSessions, http.MethodGet, "/api/agent/sessions", ""))
-	if threads, ok := list["threads"].([]any); !ok || len(threads) != 0 {
-		t.Errorf("threads = %v, want an empty list", list["threads"])
-	}
-
+	h := newStaticWorkspaceHandler(t, nil)
 	const unavailable = "no_workspace"
 	wantResponse(t, callRoute(t, h.CreateAgentSession, http.MethodPost, "/api/agent/sessions", "{}"), http.StatusServiceUnavailable, unavailable)
 	wantResponse(t, callRoute(t, h.PatchAgentSession, http.MethodPatch, "/api/agent/sessions/x", `{"state":"archived"}`, "id", "x"), http.StatusServiceUnavailable, unavailable)
 	wantResponse(t, callRoute(t, h.DeleteAgentSession, http.MethodDelete, "/api/agent/sessions/x", "", "id", "x"), http.StatusServiceUnavailable, unavailable)
 }
 
-// TestThreadRoute_ChatsNotOpened switches to a workspace whose chats cannot be
-// opened. No request reaches the chats of the workspace before it, and none
-// looks as if there were no chats.
+// TestThreadRoute_ChatsNotOpened asks for the chats of a workspace whose chats
+// cannot be opened. No answer looks as if there were none.
 func TestThreadRoute_ChatsNotOpened(t *testing.T) {
 	t.Parallel()
-	f := newTurnFixture(t, nil)
-	before, conversation := f.thread(t)
-	if err := conversation.AppendMessage(agentsession.Message{Role: "user", Content: "of the first workspace"}); err != nil {
+	folders, configDir := []string{t.TempDir()}, t.TempDir()
+	chats := store.AgentSessionsRoot(configDir)
+	if err := os.MkdirAll(chats, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(filepath.Dir(f.dir), "damaged"), nil, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(chats, prompts.WorkspaceDataKey(folders)), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	f.session.UpdateWorkspaces(nil, "damaged")
+	h := newHandler(t, store.None(), &runnertest.MockRunner{}, configDir, folders, nil)
+	const before = "8d2b6f0e-6c0f-4a51-9d0a-3f2f7f0f7f01"
 
 	ofChat := "?thread=" + before
 	for name, rec := range map[string]*httptest.ResponseRecorder{
-		"list":     callRoute(t, f.h.ListAgentSessions, http.MethodGet, "/api/agent/sessions", ""),
-		"create":   callRoute(t, f.h.CreateAgentSession, http.MethodPost, "/api/agent/sessions", "{}"),
-		"rename":   callRoute(t, f.h.PatchAgentSession, http.MethodPatch, "/api/agent/sessions/"+before, `{"name":"New"}`, "id", before),
-		"send":     callRoute(t, f.h.SendAgentMessage, http.MethodPost, "/api/agent/messages", `{"message":"hi"}`),
-		"messages": callRoute(t, f.h.GetAgentMessages, http.MethodGet, "/api/agent/messages"+ofChat, ""),
-		"clear":    callRoute(t, f.h.ClearAgentMessages, http.MethodDelete, "/api/agent/messages"+ofChat, ""),
-		"undo":     callRoute(t, f.h.UndoPlanningRound, http.MethodPost, "/api/agent/undo"+ofChat, ""),
+		"list":     callRoute(t, h.ListAgentSessions, http.MethodGet, "/api/agent/sessions", ""),
+		"create":   callRoute(t, h.CreateAgentSession, http.MethodPost, "/api/agent/sessions", "{}"),
+		"rename":   callRoute(t, h.PatchAgentSession, http.MethodPatch, "/api/agent/sessions/"+before, `{"name":"New"}`, "id", before),
+		"send":     callRoute(t, h.SendAgentMessage, http.MethodPost, "/api/agent/messages", `{"message":"hi"}`),
+		"messages": callRoute(t, h.GetAgentMessages, http.MethodGet, "/api/agent/messages"+ofChat, ""),
+		"clear":    callRoute(t, h.ClearAgentMessages, http.MethodDelete, "/api/agent/messages"+ofChat, ""),
+		"undo":     callRoute(t, h.UndoPlanningRound, http.MethodPost, "/api/agent/undo"+ofChat, ""),
 	} {
 		t.Run(name, func(t *testing.T) { wantResponse(t, rec, http.StatusInternalServerError, "chats_not_opened") })
-	}
-	if kept, err := conversation.Messages(); err != nil || len(kept) != 1 {
-		t.Errorf("the chat of the first workspace holds %v, %v, want its one message", kept, err)
 	}
 }
 
 // TestThreadRoute_RefusedRequests lists the thread requests that change nothing.
 func TestThreadRoute_RefusedRequests(t *testing.T) {
 	t.Parallel()
-	f := newTurnFixture(t, nil)
+	f := newTurnFixture(t, []string{t.TempDir()})
 	h, tm := f.h, f.session.Sessions()
 	first := tm.ActiveID()
 	archived, err := tm.Create("Old", agentsession.ResumeInfo{})
@@ -110,7 +105,7 @@ func TestThreadRoute_RefusedRequests(t *testing.T) {
 // cannot be created is an error.
 func TestThreadRoute_DamagedStorage(t *testing.T) {
 	t.Parallel()
-	f := newTurnFixture(t, nil)
+	f := newTurnFixture(t, []string{t.TempDir()})
 	tm := f.session.Sessions()
 	badSession, _ := f.thread(t)
 	if err := os.WriteFile(filepath.Join(f.dir, "threads", badSession, "session.json"), []byte("{"), 0o644); err != nil {

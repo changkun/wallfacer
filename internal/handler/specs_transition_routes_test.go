@@ -146,7 +146,7 @@ func TestSpecRoute_TransitionRefusals(t *testing.T) {
 	h, ws := newTestHandlerWithWorkspaces(t)
 	const broken = "specs/local/broken.md"
 	writeTestSpec(t, ws, broken, unparseableSpec)
-	noWorkspace := newTestHandler(t)
+	noFolder := newStaticWorkspaceHandler(t, nil)
 
 	for _, action := range []string{"archive", "unarchive", "validate", "stale", "unstale", "dismiss-stale", "force-complete", "migrate"} {
 		t.Run(action, func(t *testing.T) {
@@ -154,7 +154,7 @@ func TestSpecRoute_TransitionRefusals(t *testing.T) {
 			wantResponse(t, extra, http.StatusBadRequest, "invalid_body")
 			wantResponse(t, transitionSpec(t, h, action, ""), http.StatusBadRequest, "spec_path_missing")
 			wantResponse(t, transitionSpec(t, h, action, "specs/local/none.md"), http.StatusNotFound, "spec_not_found")
-			wantResponse(t, transitionSpec(t, noWorkspace, action, broken), http.StatusServiceUnavailable, "no_workspace")
+			wantResponse(t, transitionSpec(t, noFolder, action, broken), http.StatusServiceUnavailable, "no_workspace")
 			if action != "migrate" { // migrate reads files that are not specs yet
 				wantResponse(t, transitionSpec(t, h, action, broken), http.StatusUnprocessableEntity, "spec_unreadable")
 			}
@@ -412,8 +412,8 @@ func TestSpecRoute_DismissAll(t *testing.T) {
 		runGit(t, ws, "commit", "-m", "seed")
 		return h, ws
 	}
-	t.Run("no workspace", func(t *testing.T) {
-		wantResponse(t, dismiss(newTestHandler(t)), http.StatusServiceUnavailable, "no_workspace")
+	t.Run("no folder", func(t *testing.T) {
+		wantResponse(t, dismiss(newStaticWorkspaceHandler(t, nil)), http.StatusServiceUnavailable, "no_workspace")
 	})
 	t.Run("index locked", func(t *testing.T) {
 		h, ws := seed(t)

@@ -14,10 +14,10 @@ import (
 
 	"latere.ai/x/wallfacer/internal/apicontract"
 	"latere.ai/x/wallfacer/internal/executor"
-	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
 // workingRunner has an agent and a job in the background that work on a task.
@@ -74,8 +74,9 @@ func TestBuildMux_TasksOfAnotherPerson(t *testing.T) {
 	mine := create(store.TaskCreateOptions{Prompt: "my own plan", CreatedBy: "bob"})
 
 	r := runner.NewRunner(s, runner.RunnerConfig{EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees")})
-	h := handler.NewHandler(s, workingRunner{r, waiting.String()}, dir, nil, nil)
+	h := newHandler(t, workspacetest.One(t, dir, s), workingRunner{r, waiting.String()}, dir)
 	ask := asker(t, h)
+	ask("alice", http.MethodGet, apicontract.InWorkspace, "") // what is about all open workspaces has this one from now on
 
 	// What a route is asked with, and what of the tasks its answer holds.
 	type request struct{ query, holds string }
@@ -100,13 +101,12 @@ func TestBuildMux_TasksOfAnotherPerson(t *testing.T) {
 		"OpenLive":            "TestLive_AsksAsTheOneWhoOpenedTheConnection",
 		"ListTasksBehind":     "TestTasksBehind",
 		"ListTaskPulls":       "TestTaskPulls_OfAnotherPersonAreHidden",
-		"GetConfig":           "TestActiveGroups_CountWhatTheCallerSees",
 		"ListAgentSessions":   "TestBuildMux_TaskOfAnotherPerson",
 		"GetAgentMessages":    "TestBuildMux_TaskOfAnotherPerson",
 		"StreamAgentMessages": "TestBuildMux_TaskOfAnotherPerson",
 	}
 	withoutTasks := []string{
-		"GetFiles", "ListWorkspaces",
+		"GetFiles", "GetConfig", "ListWorkspaces", "GetWorkspace",
 		"ListAgents", "GetAgent", "ListFlows", "GetFlow", "ListDefinitionProblems",
 		"GetSpecTree", "SpecTreeStream", "StaleCandidates", "ListSpecComments", "StreamSpecComments", "GetCoordinationStatus",
 		"ListArtifacts", "ServeArtifact", "ListDocs", "GetDoc", "SearchDocs", "ServeDocAsset",
@@ -118,7 +118,7 @@ func TestBuildMux_TasksOfAnotherPerson(t *testing.T) {
 	}
 
 	for _, route := range apicontract.Routes {
-		if route.Method != http.MethodGet || strings.HasPrefix(route.Pattern, "/api/tasks/{id}") ||
+		if route.Method != http.MethodGet || strings.HasPrefix(route.Pattern, apicontract.InWorkspace+"/tasks/{id}") ||
 			slices.Contains(withoutTasks, route.Name) || elsewhere[route.Name] != "" {
 			continue
 		}
@@ -149,7 +149,7 @@ func TestBuildMux_TasksOfAnotherPerson(t *testing.T) {
 	}
 
 	// The board of a task holds what its caller may see.
-	if got := ask("bob", http.MethodGet, "/api/tasks/"+mine.String()+"/board", "").Body.String(); strings.Contains(got, "secret") || !strings.Contains(got, mine.String()) {
+	if got := ask("bob", http.MethodGet, apicontract.InWorkspace+"/tasks/"+mine.String()+"/board", "").Body.String(); strings.Contains(got, "secret") || !strings.Contains(got, mine.String()) {
 		t.Errorf("the board of the own task is %s", got)
 	}
 

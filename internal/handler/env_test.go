@@ -76,7 +76,7 @@ func TestUpdateEnvConfig_TriggersAutoPromote(t *testing.T) {
 
 	// Create a backlog task.
 	ctx := context.Background()
-	_, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task", Timeout: 15})
+	_, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task", Timeout: 15})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestUpdateEnvConfig_TriggersAutoPromote(t *testing.T) {
 	promoted := false
 	deadline := time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
-		tasks := h.currentStore().ListTasks(ctx, false)
+		tasks := h.store.ListTasks(ctx, false)
 		if len(tasks) > 0 && tasks[0].Status != "backlog" {
 			promoted = true
 			break
@@ -107,7 +107,7 @@ func TestUpdateEnvConfig_TriggersAutoPromote(t *testing.T) {
 	}
 
 	if !promoted {
-		tasks := h.currentStore().ListTasks(ctx, false)
+		tasks := h.store.ListTasks(ctx, false)
 		status := store.TaskStatus("unknown")
 		if len(tasks) > 0 {
 			status = tasks[0].Status
@@ -124,7 +124,7 @@ func TestUpdateEnvConfig_NoAutoPromoteWhenAutoimplementOff(t *testing.T) {
 	// autoimplement is false by default.
 
 	ctx := context.Background()
-	_, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task", Timeout: 15})
+	_, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task", Timeout: 15})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +141,7 @@ func TestUpdateEnvConfig_NoAutoPromoteWhenAutoimplementOff(t *testing.T) {
 	// Wait long enough that a goroutine would have run.
 	time.Sleep(100 * time.Millisecond)
 
-	tasks := h.currentStore().ListTasks(ctx, false)
+	tasks := h.store.ListTasks(ctx, false)
 	if len(tasks) > 0 && tasks[0].Status == "in_progress" {
 		t.Errorf("expected task to remain in backlog when autoimplement is off, got in_progress")
 	}

@@ -125,10 +125,10 @@ type routineTriggered struct {
 }
 
 // ListRoutines handles GET /api/routines. Returns every routine card in
-// the active workspace store, sorted by creation time so the list order
+// the store of the workspace, sorted by creation time so the list order
 // is stable across reloads.
 func (b *Board) ListRoutines(w http.ResponseWriter, r *http.Request) {
-	s := b.currentStore()
+	s := b.store
 	tasks := s.TasksForPrincipal(r.Context(), principalFromRequest(r), false)
 	out := make([]RoutineResponse, 0, 4)
 	for i := range tasks {
@@ -191,7 +191,7 @@ func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		enabled = *req.Enabled
 	}
 
-	s := b.currentStore()
+	s := b.store
 
 	opts := store.TaskCreateOptions{
 		Title:                  strings.TrimSpace(req.Title),
@@ -228,7 +228,7 @@ func (b *Board) requireRoutine(w http.ResponseWriter, r *http.Request) (*store.S
 	if !ok {
 		return nil, nil, false
 	}
-	s := b.currentStore()
+	s := b.store
 	task, ok := s.FindTask(r.Context(), principalFromRequest(r), id)
 	if !ok || task.DeletedAt != nil {
 		fail(w, r, failRoutineNotFound, nil)

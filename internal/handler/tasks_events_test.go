@@ -23,7 +23,7 @@ func TestGetTurnUsage_NoRecords(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	task, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 30, Kind: store.TaskKindTask})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 30, Kind: store.TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -50,7 +50,7 @@ func TestGetTurnUsage_WithRecords(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	task, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 30, Kind: store.TaskKindTask})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 30, Kind: store.TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -63,7 +63,7 @@ func TestGetTurnUsage_WithRecords(t *testing.T) {
 		CostUSD:      0.01,
 		StopReason:   "end_turn",
 	}
-	if err := h.currentStore().AppendTurnUsage(task.ID, rec); err != nil {
+	if err := h.store.AppendTurnUsage(task.ID, rec); err != nil {
 		t.Fatalf("AppendTurnUsage: %v", err)
 	}
 
@@ -94,13 +94,13 @@ func TestGetEvents_Paged_DefaultLimit(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	task, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 30, Kind: store.TaskKindTask})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 30, Kind: store.TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
 	// Insert several events.
 	for i := range 5 {
-		if err := h.currentStore().InsertEvent(ctx, task.ID, store.EventTypeSystem, map[string]string{"i": fmt.Sprintf("%d", i)}); err != nil {
+		if err := h.store.InsertEvent(ctx, task.ID, store.EventTypeSystem, map[string]string{"i": fmt.Sprintf("%d", i)}); err != nil {
 			t.Fatalf("InsertEvent %d: %v", i, err)
 		}
 	}
@@ -131,13 +131,13 @@ func TestGetEvents_Paged_Limit2(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	task, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 30, Kind: store.TaskKindTask})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 30, Kind: store.TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
 	// Insert 5 events.
 	for i := range 5 {
-		if err := h.currentStore().InsertEvent(ctx, task.ID, store.EventTypeSystem, map[string]string{"i": fmt.Sprintf("%d", i)}); err != nil {
+		if err := h.store.InsertEvent(ctx, task.ID, store.EventTypeSystem, map[string]string{"i": fmt.Sprintf("%d", i)}); err != nil {
 			t.Fatalf("InsertEvent %d: %v", i, err)
 		}
 	}

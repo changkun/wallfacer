@@ -4,112 +4,141 @@
 package cli
 
 import (
+	"cmp"
+	"context"
 	"net/http"
-	"os"
+	"net/http/httptest"
 	"path/filepath"
-	"runtime"
-	"slices"
-	"strconv"
 	"strings"
 	"testing"
+	"time"
 
-	"latere.ai/x/wallfacer/internal/agentsession"
+	"latere.ai/x/pkg/authkit"
+	"latere.ai/x/pkg/metrics"
+
 	"latere.ai/x/wallfacer/internal/apicontract"
-	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/workspace"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
-// TestBuildMux_WorkspaceOfAnotherPerson asks every route that works in the open
-// workspace, as somebody who may not see that workspace. None lets them in, and
-// the owner is not refused. A new route that changes something has to be put
-// into one of the two lists.
-func TestBuildMux_WorkspaceOfAnotherPerson(t *testing.T) {
-	dir, folder := t.TempDir(), t.TempDir()
-	env := filepath.Join(dir, ".env")
-	if err := os.WriteFile(env, nil, 0o600); err != nil {
-		t.Fatal(err)
+// firstBytes is the answer to a request that ends with the first bytes of it, so
+// that a stream which opens does not keep the test waiting.
+type firstBytes struct {
+	*httptest.ResponseRecorder
+	end context.CancelFunc
+}
+
+func (w firstBytes) Write(p []byte) (int, error) {
+	defer w.end()
+	return w.ResponseRecorder.Write(p)
+}
+
+func (w firstBytes) Flush() {
+	defer w.end()
+	w.ResponseRecorder.Flush()
+}
+
+// aboutWorkspace returns the address of a route for one workspace, and false for
+// a route that is about none. There is no task, routine or chat with the id in
+// it.
+func aboutWorkspace(route apicontract.Route, org, id string) (string, bool) {
+	if action, ok := strings.CutPrefix(route.Pattern, "/api/workspaces/{id}"); ok {
+		return "/api/workspaces/" + id + action, true
 	}
-	m, err := workspace.NewManager(dir, filepath.Join(dir, "data"), env, nil)
-	if err != nil {
-		t.Fatal(err)
+	fill := strings.NewReplacer("{org}", org, "{workspace}", id, "{id}", "8d2b6f0e-6c0f-4a51-9d0a-3f2f7f0f7f01", "{filename}", "turn-0001.json")
+	return fill.Replace(route.Pattern), strings.HasPrefix(route.Pattern, apicontract.InWorkspace)
+}
+
+// orgInAddress is the organization in the addresses that the console of a person
+// asks for.
+func orgInAddress(who *authkit.Identity) string {
+	if who == nil {
+		return "local"
 	}
-	ws, err := m.Create("a secret project", []string{folder}, &workspace.Principal{Sub: "alice"})
-	if err != nil {
-		t.Fatal(err)
+	return cmp.Or(who.OrgID, "personal")
+}
+
+// TestBuildMux_WorkspaceOfOthers asks every route about a workspace, to read and
+// to write, as the people who may see it and as people who may not. The second
+// even administer the server, and get the answer for a workspace that does not
+// exist, whichever organization the address names.
+func TestBuildMux_WorkspaceOfOthers(t *testing.T) {
+	person := func(sub, org string) *authkit.Identity {
+		return &authkit.Identity{Sub: sub, OrgID: org, Roles: []string{authkit.RolePlatformAdmin}}
 	}
-	if _, err := m.SwitchByID(ws.ID); err != nil {
-		t.Fatal(err)
-	}
-	s, _ := m.Store()
-	r := runner.NewRunner(s, runner.RunnerConfig{EnvFile: env, WorktreesDir: filepath.Join(dir, "worktrees"), WorkspaceManager: m})
+	dir := t.TempDir()
+	m := workspacetest.Manager(t, dir)
+	r := runner.NewRunner(nil, runner.RunnerConfig{EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees"), WorkspaceManager: m})
 	t.Cleanup(r.Shutdown)
-	h := handler.NewHandler(s, r, dir, []string{folder}, nil)
-	t.Cleanup(h.Close)
-	h.Board().SetAgentSession(agentsession.New(agentsession.Config{Fingerprint: ws.ID, ConfigDir: dir}))
-	ask := asker(t, h)
+	h := newHandler(t, m, r, dir)
+	h.SetAuth(fakeAuthProvider{})
+	mux := BuildMux(h, metrics.NewRegistry(), IndexViewData{}, testDocsFS(), nil, false)
+	ask := func(who *authkit.Identity, method, target string) (int, string) {
+		ctx, end := context.WithTimeout(t.Context(), 5*time.Second)
+		defer end()
+		if who != nil {
+			ctx = auth.WithIdentity(ctx, who)
+		}
+		w := firstBytes{httptest.NewRecorder(), end}
+		mux.ServeHTTP(w, httptest.NewRequestWithContext(ctx, method, target, strings.NewReader("{}")))
+		return w.Code, w.Body.String()
+	}
+	const notFound = `"code":"workspace_not_found"`
 
-	inFolder := `"workspace":` + strconv.Quote(folder)
-	inWorkspace := map[string]string{ // the route and a request that would work
-		"UpdateConfig":              `{"autotest":true}`,
-		"CreateRoutine":             `{"prompt":"p","interval_minutes":60}`,
-		"DismissAllStaleCandidates": `{}`,
-		"SpecTransition":            `{"action":"archive","path":"specs/a.md"}`,
-		"SendAgentMessage":          `{"message":"m"}`,
-		"ClearAgentMessages":        ``,
-		"InterruptAgentMessage":     ``,
-		"UndoPlanningRound":         ``,
-		"CreateAgentSession":        `{}`,
-		"PutWhiteboard":             `{"elements":[]}`,
-		"GetWhiteboard":             ``,
-		"HandleTerminalWS":          ``,
-		"GitPush":                   `{` + inFolder + `}`,
-		"GitSyncWorkspace":          `{` + inFolder + `}`,
-		"GitRebaseOnMain":           `{` + inFolder + `}`,
-		"GitCheckout":               `{` + inFolder + `,"branch":"b"}`,
-		"GitCreateBranch":           `{` + inFolder + `,"branch":"b"}`,
-		"OpenFolder":                `{"path":` + strconv.Quote(folder) + `}`,
-		"ExplorerWriteFile":         `{` + inFolder + `,"path":` + strconv.Quote(filepath.Join(folder, "a.txt")) + `,"content":"c"}`,
-		"CreateTask":                `{"prompt":"p"}`,
-		"BatchCreateTasks":          `{"tasks":[{"ref":"a","prompt":"p"}]}`,
-	}
-	if runtime.GOOS == "windows" { // nobody has a terminal there
-		delete(inWorkspace, "HandleTerminalWS")
-	}
-	elsewhere := []string{
-		// The tasks, routines and chats of others: TestBuildMux_TaskOfAnotherPerson.
-		"UpdateRoutine", "UpdateRoutineSchedule", "TriggerRoutine", "UpdateTaskPromptTool", "PatchAgentSession", "DeleteAgentSession",
-		// They do something with the tasks that the caller may see.
-		"GenerateMissingTitles", "GenerateMissingOversight", "ArchiveAllDone", "UnarchiveTasks",
-		// They change no workspace, or name the one they change.
-		"PickFolder", "OpenFolderAsWorkspace", "CreateWorkspace", "UpdateWorkspace", "DeleteWorkspace", "ActivateWorkspace",
-		// They belong to the server or to the person.
-		"CreateAgent", "UpdateAgent", "DeleteAgent", "CreateFlow", "UpdateFlow", "DeleteFlow", "SubmitSpecComment",
-		"SetCoordinationOptIn", "StartAgentSession", "StopAgentSession", "UpdateEnvConfig", "TestSandbox", "UpdateSystemPrompt", "DeleteSystemPrompt",
-		"RebuildIndex", "StartOAuth", "CancelOAuth", "PatchAuthMe", "SwitchOrg", "AuthDeviceStart", "AuthDeviceCancel",
-		"GitHubAuthConnect", "GitHubAuthDisconnect", "GitHubCreatePull", "GitHubCreateComment",
-	}
-
-	refused := func(answer string) bool {
-		return strings.Contains(answer, `"workspace_hidden"`) || strings.Contains(answer, `folder_not_in_workspace"`)
-	}
-	for _, route := range apicontract.Routes {
-		body, listed := inWorkspace[route.Name]
-		if !listed {
-			if route.Method != http.MethodGet && !strings.HasPrefix(route.Pattern, "/api/tasks/{id}") && !slices.Contains(elsewhere, route.Name) {
-				t.Errorf("%s is in no list of this test", route.Name)
+	for name, tc := range map[string]struct {
+		owner   *workspace.Principal
+		in, out []*authkit.Identity
+	}{
+		"of a person": {
+			owner: &workspace.Principal{Sub: "alice"},
+			in:    []*authkit.Identity{person("alice", "")},
+			out:   []*authkit.Identity{person("bob", ""), person("alice", "acme")},
+		},
+		"of an organization": {
+			owner: &workspace.Principal{Sub: "alice", OrgID: "acme"},
+			in:    []*authkit.Identity{person("alice", "acme"), person("bob", "acme")},
+			out:   []*authkit.Identity{person("alice", ""), person("bob", "other")},
+		},
+		"of nobody": { // from before there were accounts
+			in:  []*authkit.Identity{nil, person("alice", "")},
+			out: []*authkit.Identity{person("alice", "acme")},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ws, err := m.Create("a secret project", []string{t.TempDir()}, tc.owner)
+			if err != nil {
+				t.Fatal(err)
 			}
-			continue
-		}
-		// A request that names a folder is told that no open workspace has it.
-		if w := ask("bob", route.Method, route.Pattern, body); !refused(w.Body.String()) {
-			t.Errorf("%s answers somebody who may not see the workspace with %d %s", route.Name, w.Code, w.Body)
-		}
-		if route.Name == "OpenFolder" { // it would open a window
-			continue
-		}
-		if w := ask("alice", route.Method, route.Pattern, body); refused(w.Body.String()) {
-			t.Errorf("%s refuses the owner with %d %s", route.Name, w.Code, w.Body)
-		}
+			for _, route := range apicontract.Routes {
+				if _, about := aboutWorkspace(route, "", ""); !about {
+					continue
+				}
+				for _, who := range tc.out {
+					for _, org := range []string{orgInAddress(who), orgInAddress(tc.in[0])} {
+						target, _ := aboutWorkspace(route, org, ws.ID)
+						nowhere, _ := aboutWorkspace(route, org, "none")
+						code, body := ask(who, route.Method, target)
+						_, want := ask(who, route.Method, nowhere)
+						if code != http.StatusNotFound || !strings.Contains(body, notFound) || body != want {
+							t.Errorf("%s %s answers %s of %q with %d %s, want 404 and %s", route.Method, target, who.Sub, who.OrgID, code, body, want)
+						}
+					}
+				}
+				if route.Name == "DeleteWorkspace" {
+					continue // it is asked last
+				}
+				for _, who := range tc.in {
+					target, _ := aboutWorkspace(route, orgInAddress(who), ws.ID)
+					if code, body := ask(who, route.Method, target); strings.Contains(body, notFound) {
+						t.Errorf("%s %s answers somebody who may see the workspace with %d %s", route.Method, target, code, body)
+					}
+				}
+			}
+			if code, body := ask(tc.in[0], http.MethodDelete, "/api/workspaces/"+ws.ID); code/100 != 2 {
+				t.Errorf("the workspace cannot be deleted by who may see it: %d %s", code, body)
+			}
+		})
 	}
 }

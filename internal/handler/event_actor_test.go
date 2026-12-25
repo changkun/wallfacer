@@ -20,15 +20,15 @@ import (
 func TestInsertEventOrLog_StampsActorFromClaims(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	task, err := h.currentStore().CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "p", Timeout: 60})
+	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "p", Timeout: 60})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	ctx := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "user-xyz", PrincipalType: "user"})
-	h.insertEventOrLog(ctx, h.currentStore(), task.ID, store.EventTypeSystem, map[string]string{"msg": "claim-derived"})
+	h.insertEventOrLog(ctx, h.store, task.ID, store.EventTypeSystem, map[string]string{"msg": "claim-derived"})
 
-	events, err := h.currentStore().GetEvents(context.Background(), task.ID)
+	events, err := h.store.GetEvents(context.Background(), task.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,15 +48,15 @@ func TestInsertEventOrLog_StampsActorFromClaims(t *testing.T) {
 func TestInsertEventOrLog_ServicePrincipalMapsToService(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	task, err := h.currentStore().CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "p", Timeout: 60})
+	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "p", Timeout: 60})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	ctx := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "svc-1", PrincipalType: "service"})
-	h.insertEventOrLog(ctx, h.currentStore(), task.ID, store.EventTypeSystem, map[string]string{"msg": "svc"})
+	h.insertEventOrLog(ctx, h.store, task.ID, store.EventTypeSystem, map[string]string{"msg": "svc"})
 
-	events, _ := h.currentStore().GetEvents(context.Background(), task.ID)
+	events, _ := h.store.GetEvents(context.Background(), task.ID)
 	last := events[len(events)-1]
 	if last.ActorType != "service" {
 		t.Errorf("ActorType = %q, want service", last.ActorType)
@@ -69,13 +69,13 @@ func TestInsertEventOrLog_ServicePrincipalMapsToService(t *testing.T) {
 func TestInsertEventOrLog_NoClaimsIsAnonymous(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	task, err := h.currentStore().CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "p", Timeout: 60})
+	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "p", Timeout: 60})
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.insertEventOrLog(context.Background(), h.currentStore(), task.ID, store.EventTypeSystem, map[string]string{"msg": "anon"})
+	h.insertEventOrLog(context.Background(), h.store, task.ID, store.EventTypeSystem, map[string]string{"msg": "anon"})
 
-	events, _ := h.currentStore().GetEvents(context.Background(), task.ID)
+	events, _ := h.store.GetEvents(context.Background(), task.ID)
 	last := events[len(events)-1]
 	if last.ActorSub != "" || last.ActorType != "" {
 		t.Errorf("anon write leaked actor: (%q,%q)", last.ActorSub, last.ActorType)

@@ -28,7 +28,7 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
-	"latere.ai/x/wallfacer/internal/workspace"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
 // scriptedTurn is what the agent does on one launch.
@@ -133,17 +133,16 @@ func newTurnFixture(t *testing.T, workspaces []string, turns ...scriptedTurn) *t
 
 func newTurnFixtureWithStore(t *testing.T, s *store.Store, workspaces []string, turns ...scriptedTurn) *turnFixture {
 	t.Helper()
-	configDir := t.TempDir()
-	f := &turnFixture{
-		store:  s,
-		agent:  &scriptedAgent{turns: turns},
-		runner: &runnertest.MockRunner{},
-		dir:    filepath.Join(configDir, "agent-sessions", "turns"),
+	agent := &scriptedAgent{turns: turns}
+	runner := &runnertest.MockRunner{Backend: agent}
+	return turnFixtureOf(newHandler(t, s, runner, t.TempDir(), workspaces, nil), agent, runner)
+}
+
+func turnFixtureOf(b *Board, agent *scriptedAgent, runner *runnertest.MockRunner) *turnFixture {
+	return &turnFixture{
+		h: b, store: b.store, session: b.agentSession, agent: agent, runner: runner,
+		dir: filepath.Join(b.configDir, "agent-sessions", b.key),
 	}
-	f.session = agentsession.New(agentsession.Config{Backend: f.agent, ConfigDir: configDir, Fingerprint: "turns"})
-	f.h = newHandler(t, s, f.runner, t.TempDir(), workspaces, nil)
-	f.h.SetAgentSession(f.session)
-	return f
 }
 
 // thread returns the active thread's id and conversation store.
@@ -730,9 +729,9 @@ func TestAgentTurn_MessagesSentTogether(t *testing.T) {
 	}
 }
 
-// TestAgentTurn_StaysInItsWorkspace switches to another workspace group while
-// the agent answers. The specs, the prompt, the reply and the usage of the turn
-// belong to the group the message was sent in.
+// TestAgentTurn_StaysInItsWorkspace opens another workspace while the agent
+// answers. The specs, the prompt, the reply and the usage of the turn belong to
+// the workspace the message was sent in.
 func TestAgentTurn_StaysInItsWorkspace(t *testing.T) {
 	t.Parallel()
 	for _, taskMode := range []bool{false, true} {
@@ -742,24 +741,24 @@ func TestAgentTurn_StaysInItsWorkspace(t *testing.T) {
 		}
 		t.Run(map[bool]string{false: "specs", true: "task"}[taskMode], func(t *testing.T) {
 			first, second := t.TempDir(), t.TempDir()
-			wsMgr, err := workspace.NewManager(t.TempDir(), t.TempDir(), "", []string{first})
+			configDir := t.TempDir()
+			wsMgr := workspacetest.Manager(t, configDir)
+			own, err := wsMgr.Create("", []string{first}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
-			opened := wsMgr.Snapshot()
 			other, err := wsMgr.Create("", []string{second}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
-			f := newTurnFixtureWithStore(t, opened.Store, []string{first}, scriptedTurn{
-				stdout: agentSays("/spec-new specs/local/flow.md title=\"Flow\"\nBody.") + agentReply("s1", reply),
-				onLaunch: func() {
-					if _, err := wsMgr.SwitchByID(other.ID); err != nil {
-						t.Errorf("open the other workspace: %v", err)
-					}
-				},
-			})
-			f.h.workspace = wsMgr
+			agent := &scriptedAgent{}
+			runner := &runnertest.MockRunner{Backend: agent}
+			h := NewHandler(wsMgr, runner, configDir, nil)
+			agent.turns = []scriptedTurn{{
+				stdout:   agentSays("/spec-new specs/local/flow.md title=\"Flow\"\nBody.") + agentReply("s1", reply),
+				onLaunch: func() { openTestBoard(t, h, other.ID) },
+			}}
+			f := turnFixtureOf(openTestBoard(t, h, own.ID), agent, runner)
 			_, conversation := f.thread(t)
 			body := map[string]any{"message": "write it"}
 			id := seedTask(t, f.store, store.TaskStatusBacklog)
@@ -782,7 +781,7 @@ func TestAgentTurn_StaysInItsWorkspace(t *testing.T) {
 			if msgs, err := conversation.Messages(); err != nil || len(msgs) != 2 {
 				t.Errorf("messages = %+v (err %v), want the message and its reply", msgs, err)
 			}
-			for group, want := range map[string]int{opened.Key: 1, other.DataKey: 0} {
+			for group, want := range map[string]int{own.DataKey: 1, other.DataKey: 0} {
 				if recs, err := store.ReadAgentSessionUsage(f.h.configDir, group, time.Time{}); err != nil || len(recs) != want {
 					t.Errorf("usage records of %q = %d (err %v), want %d", group, len(recs), err, want)
 				}
@@ -834,8 +833,8 @@ func TestAgentTurn_RefusedMessages(t *testing.T) {
 		t.Errorf("agent launched %d times, want 0", n)
 	}
 
-	unconfigured := newTestHandler(t)
-	rec := callRoute(t, unconfigured.SendAgentMessage, http.MethodPost, "/api/agent/messages", `{"message":"hi"}`)
+	history := newStaticWorkspaceHandler(t, nil)
+	rec := callRoute(t, history.SendAgentMessage, http.MethodPost, "/api/agent/messages", `{"message":"hi"}`)
 	wantResponse(t, rec, http.StatusServiceUnavailable, "no_workspace")
 }
 
@@ -876,7 +875,7 @@ func TestAgentTurn_FailureThatCannotBeStored(t *testing.T) {
 // a timestamp.
 func TestAgentTurn_MessagesBeforeNeedsATimestamp(t *testing.T) {
 	t.Parallel()
-	f := newTurnFixture(t, nil)
+	f := newTurnFixture(t, []string{t.TempDir()})
 	rec := callRoute(t, f.h.GetAgentMessages, http.MethodGet, "/api/agent/messages?before=yesterday", "")
 	wantResponse(t, rec, http.StatusBadRequest, "chat_time_invalid")
 }
@@ -886,7 +885,7 @@ func TestAgentTurn_MessagesBeforeNeedsATimestamp(t *testing.T) {
 // instead of blaming the agent.
 func TestAgentTurn_StoppedReply(t *testing.T) {
 	t.Parallel()
-	f := newTurnFixture(t, nil)
+	f := newTurnFixture(t, []string{t.TempDir()})
 	for name, stop := range map[string]func(){
 		"by an interrupt":        func() { f.session.Interrupt("") },
 		"with the whole session": f.session.Stop,
@@ -921,7 +920,7 @@ func TestAgentTurn_StoppedReply(t *testing.T) {
 // turn and stops the named thread's own.
 func TestAgentTurn_InterruptIsScopedToTheThread(t *testing.T) {
 	t.Parallel()
-	f := newTurnFixture(t, nil)
+	f := newTurnFixture(t, []string{t.TempDir()})
 	defer beginTurn(t, f.session, "t1").End()
 
 	rec := callRoute(t, f.h.InterruptAgentMessage, http.MethodPost, "/api/agent/messages/interrupt?thread=t2", "")
@@ -941,7 +940,7 @@ func TestAgentTurn_InterruptIsScopedToTheThread(t *testing.T) {
 // connection cannot stream.
 func TestAgentTurn_StreamWithoutATurn(t *testing.T) {
 	t.Parallel()
-	f := newTurnFixture(t, nil)
+	f := newTurnFixture(t, []string{t.TempDir()})
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	rec := httptest.NewRecorder()
@@ -966,7 +965,7 @@ func TestAgentTurn_TitleThatCannotBeUsed(t *testing.T) {
 		title string
 		err   error
 	}{{"", errors.New("model unavailable")}, {"", nil}, {"   ", nil}} {
-		f := newTurnFixture(t, nil, scriptedTurn{stdout: agentReply("s1", "ok")})
+		f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{stdout: agentReply("s1", "ok")})
 		f.runner.GenerateAgentSessionTitleFn = func(context.Context, string) (string, error) { return tc.title, tc.err }
 		f.sendAccepted(t, map[string]any{"message": "refactor auth"})
 		if meta, _ := f.session.Sessions().Meta(f.session.Sessions().ActiveID()); meta.Name != "Chat 1" {

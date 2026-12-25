@@ -46,6 +46,7 @@ func (e boardEvent) tasks(t *testing.T) []taskEntry {
 // boardClient is connected to the task stream.
 type boardClient struct {
 	events chan boardEvent
+	counts chan string // what the events said that count the tasks of all workspaces
 	hangUp func()
 }
 
@@ -62,7 +63,7 @@ func (w streamedResponse) Flush()              {}
 func (a *api) connect(t *testing.T, query, lastEventID string) *boardClient {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	req := httptest.NewRequest(http.MethodGet, "/api/tasks/stream"+query, nil).WithContext(ctx)
+	req := httptest.NewRequest(http.MethodGet, a.address("/tasks/stream"+query), nil).WithContext(ctx)
 	if a.user != nil {
 		req = req.WithContext(auth.WithIdentity(req.Context(), a.user))
 	}
@@ -76,7 +77,7 @@ func (a *api) connect(t *testing.T, query, lastEventID string) *boardClient {
 		a.mux.ServeHTTP(streamedResponse{http.Header{}, sent}, req)
 		_ = sent.Close()
 	}()
-	c := &boardClient{events: make(chan boardEvent, 1024)}
+	c := &boardClient{events: make(chan boardEvent, 1024), counts: make(chan string, 1024)}
 	go func() {
 		defer close(c.events)
 		var event boardEvent
@@ -92,7 +93,11 @@ func (a *api) connect(t *testing.T, query, lastEventID string) *boardClient {
 			case "data":
 				event.data = value
 			case "":
-				if event.name != "active_groups" && event.name != "heartbeat" {
+				switch event.name {
+				case "counts":
+					c.counts <- event.data
+				case "heartbeat":
+				default:
 					c.events <- event
 				}
 				event = boardEvent{}
@@ -128,15 +133,6 @@ func (a *api) rename(t *testing.T, id uuid.UUID, title string) {
 	must(t, a.s.UpdateTaskTitle(context.Background(), id, title))
 }
 
-func (a *api) activeWorkspace(t *testing.T) string {
-	t.Helper()
-	rec := a.do(http.MethodGet, "/api/workspaces", "")
-	wantReply(t, rec, http.StatusOK, "")
-	return decode[struct {
-		ActiveID string `json:"active_id"`
-	}](t, rec).ActiveID
-}
-
 // The snapshot holds the live tasks. Whatever happens to a task afterwards is
 // one event with the whole task, or with its id when it was deleted.
 func TestTaskStream_WhatHappensToATask(t *testing.T) {
@@ -157,8 +153,8 @@ func TestTaskStream_WhatHappensToATask(t *testing.T) {
 	}{
 		{"archived alone", http.MethodPatch, taskPath(id), `{"archived":true}`, "task-updated", true},
 		{"unarchived alone", http.MethodPatch, taskPath(id), `{"archived":false}`, "task-updated", false},
-		{"archived with others", http.MethodPost, "/api/tasks/archive-done", ids, "task-updated", true},
-		{"unarchived with others", http.MethodPost, "/api/tasks/unarchive", ids, "task-updated", false},
+		{"archived with others", http.MethodPost, "/tasks/archive-done", ids, "task-updated", true},
+		{"unarchived with others", http.MethodPost, "/tasks/unarchive", ids, "task-updated", false},
 		{"deleted", http.MethodDelete, taskPath(id), "", "task-deleted", false},
 		{"restored", http.MethodPatch, taskPath(id), `{"deleted":false}`, "task-updated", false},
 	}
@@ -249,7 +245,7 @@ func TestTaskStream_OfAnotherOrganizationIsHidden(t *testing.T) {
 		return task.ID
 	}
 	theirs, own := create("acme"), create("globex")
-	a.user = &authkit.Identity{Sub: "bob", OrgID: "globex"}
+	a.signIn(t, "bob", "globex")
 	c := a.connect(t, "", "")
 	event := c.next(t, "snapshot")
 	if got := event.tasks(t); len(got) != 1 || got[0].ID != own {
@@ -292,82 +288,7 @@ func TestTaskStream_OfAnotherPersonIsHidden(t *testing.T) {
 	}
 }
 
-// The stream goes on with the workspace that is opened. A task of the one that
-// was left keeps changing and is not heard of again.
-func TestTaskStream_FollowsTheWorkspace(t *testing.T) {
-	t.Parallel()
-	a := newManagedAPI(t, t.TempDir())
-	waiting := a.seed(t, store.TaskStatusWaiting, "") // keeps the first workspace's tasks open
-	other := a.createWorkspace(t, "other", t.TempDir())
-	first := a.activeWorkspace(t)
-	activate := func(id string) {
-		t.Helper()
-		wantReply(t, a.do(http.MethodPost, "/api/workspaces/"+id+"/activate", ""), http.StatusOK, "")
-	}
-	clients := []*boardClient{a.connect(t, "", ""), a.connect(t, "", "")}
-	var last string
-	for _, c := range clients {
-		last = c.next(t, "snapshot").id
-	}
-
-	activate(other.ID)
-	for _, c := range clients {
-		if got := c.next(t, "workspace"); got.data != fmt.Sprintf(`{"id":%q}`, other.ID) {
-			t.Errorf("sent %+v, want the id of the other workspace", got)
-		}
-		if got := c.next(t, "snapshot").tasks(t); len(got) != 0 {
-			t.Errorf("the other workspace has %+v, want no tasks", got)
-		}
-	}
-	a.rename(t, waiting, "changed after the switch")
-	rec := a.do(http.MethodPost, "/api/tasks", `{"prompt":"new work"}`)
-	wantReply(t, rec, http.StatusCreated, "")
-	created := decode[taskEntry](t, rec).ID
-	for _, c := range clients {
-		if got := c.next(t, "task-updated").tasks(t)[0]; got.ID != created {
-			t.Errorf("sent %+v, want only the new task", got)
-		}
-	}
-
-	// A client that was away meanwhile learns of the switch.
-	back := a.connect(t, "", last)
-	if got := back.next(t, "workspace"); !strings.Contains(got.data, other.ID) {
-		t.Errorf("sent %+v, want the id of the other workspace", got)
-	}
-	if got := back.next(t, "snapshot").tasks(t); len(got) != 1 || got[0].ID != created {
-		t.Errorf("the snapshot holds %+v, want the task of the open workspace", got)
-	}
-
-	// One that was cut off right after hearing of a switch has no tasks yet.
-	activate(first)
-	cut := clients[0].next(t, "workspace").id
-	if got := a.connect(t, "", cut).next(t, "snapshot").tasks(t); len(got) != 1 || got[0].ID != waiting {
-		t.Errorf("the snapshot holds %+v, want the task of the first workspace", got)
-	}
-}
-
-// The stream stays open while no workspace is, and starts with the first one.
-func TestTaskStream_WaitsForAWorkspace(t *testing.T) {
-	t.Parallel()
-	a := newManagedAPI(t)
-	c := a.connect(t, "", "")
-	if got := c.next(t, "snapshot").tasks(t); len(got) != 0 {
-		t.Errorf("without a workspace the stream sent %+v", got)
-	}
-	ws := a.createWorkspace(t, "tools", t.TempDir())
-	wantReply(t, a.do(http.MethodPost, "/api/workspaces/"+ws.ID+"/activate", ""), http.StatusOK, "")
-	if got := c.next(t, "workspace"); !strings.Contains(got.data, ws.ID) {
-		t.Errorf("sent %+v, want the id of the new workspace", got)
-	}
-	c.next(t, "snapshot")
-
-	wantReply(t, a.do(http.MethodDelete, "/api/workspaces/"+ws.ID, ""), http.StatusOK, "")
-	if got := c.next(t, "workspace"); got.data != `{"id":""}` {
-		t.Errorf("sent %+v, want no workspace", got)
-	}
-}
-
-// Adding a folder to the open workspace is no change of workspace.
+// A folder that is added to the workspace leaves its stream as it is.
 func TestTaskStream_AnotherFolder(t *testing.T) {
 	t.Parallel()
 	folder := t.TempDir()
@@ -376,7 +297,7 @@ func TestTaskStream_AnotherFolder(t *testing.T) {
 	c := a.connect(t, "", "")
 	c.next(t, "snapshot")
 	body := toJSON(t, map[string]any{"folders": []string{folder, t.TempDir()}})
-	wantReply(t, a.do(http.MethodPut, "/api/workspaces/"+a.activeWorkspace(t), body), http.StatusOK, "")
+	wantReply(t, a.do(http.MethodPut, "/api/workspaces/"+a.ws, body), http.StatusOK, "")
 	a.rename(t, id, "still here")
 	if got := c.next(t, "task-updated").tasks(t); !slices.ContainsFunc(got, func(e taskEntry) bool { return e.ID == id }) {
 		t.Errorf("sent %+v, want the changed task", got)

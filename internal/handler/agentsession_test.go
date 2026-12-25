@@ -23,10 +23,9 @@ import (
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
-func TestGetAgentSessionStatus_NilAgentSession(t *testing.T) {
+func TestGetAgentSessionStatus_NotStarted(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	// h.agentSession is nil by default — should return running: false.
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/api/agent", nil)
@@ -45,32 +44,9 @@ func TestGetAgentSessionStatus_NilAgentSession(t *testing.T) {
 	}
 }
 
-func TestGetAgentSessionStatus_WithAgentSession(t *testing.T) {
+func TestStartAgentSession_NoFolder(t *testing.T) {
 	t.Parallel()
-	h := newTestHandler(t)
-	h.agentSession = agentsession.New(agentsession.Config{})
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/agent", nil)
-	h.GetAgentSessionStatus(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
-	}
-
-	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
-		t.Fatalf("json decode: %v", err)
-	}
-	// Not started, so running should be false.
-	if resp["running"] != false {
-		t.Errorf("running = %v, want false", resp["running"])
-	}
-}
-
-func TestStartAgentSession_NilAgentSession(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
+	h := newStaticWorkspaceHandler(t, nil)
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/api/agent", nil)
@@ -81,7 +57,7 @@ func TestStartAgentSession_NilAgentSession(t *testing.T) {
 	}
 }
 
-func TestStopAgentSession_NilAgentSession(t *testing.T) {
+func TestStopAgentSession_NotStarted(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 
@@ -99,43 +75,6 @@ func TestStopAgentSession_NilAgentSession(t *testing.T) {
 	}
 	if resp["stopped"] != true {
 		t.Errorf("stopped = %v, want true", resp["stopped"])
-	}
-}
-
-func TestStopAgentSession_WithAgentSession(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	h.agentSession = agentsession.New(agentsession.Config{})
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodDelete, "/api/agent", nil)
-	h.StopAgentSession(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
-	}
-
-	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
-		t.Fatalf("json decode: %v", err)
-	}
-	if resp["stopped"] != true {
-		t.Errorf("stopped = %v, want true", resp["stopped"])
-	}
-}
-
-func TestSetAgentSession(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	if h.agentSession != nil {
-		t.Fatal("expected nil agent session by default")
-	}
-
-	p := agentsession.New(agentsession.Config{})
-	h.SetAgentSession(p)
-
-	if h.agentSession != p {
-		t.Error("SetAgentSession did not set the agent session field")
 	}
 }
 
@@ -251,7 +190,7 @@ func TestGetAgentMessages_Pagination(t *testing.T) {
 	}
 }
 
-func TestGetAgentMessages_NilAgentSession(t *testing.T) {
+func TestGetAgentMessages_NotStarted(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 
@@ -345,7 +284,7 @@ func TestClearAgentMessages(t *testing.T) {
 	}
 }
 
-func TestClearAgentMessages_NilAgentSession(t *testing.T) {
+func TestClearAgentMessages_NotStarted(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 
@@ -375,7 +314,7 @@ func TestStreamAgentMessages_NotBusy(t *testing.T) {
 	}
 }
 
-func TestStreamAgentMessages_NilAgentSession(t *testing.T) {
+func TestStreamAgentMessages_NotStarted(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 
@@ -416,7 +355,7 @@ func TestGetAgentCommands(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
-	h.SetAgentSession(p)
+	h.agentSession = p
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/api/agent/commands", nil)
@@ -506,19 +445,6 @@ func TestInterruptAgentMessage_Busy(t *testing.T) {
 	}
 }
 
-func TestInterruptAgentMessage_NilAgentSession(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/agent/messages/interrupt", nil)
-	h.InterruptAgentMessage(rec, req)
-
-	if rec.Code != http.StatusServiceUnavailable {
-		t.Errorf("status = %d, want %d", rec.Code, http.StatusServiceUnavailable)
-	}
-}
-
 // --- Agent-session round usage persistence ---
 
 // agentRoundStdout builds a stream-json result line with the supplied
@@ -548,7 +474,7 @@ func TestAgentSessionHandler_PersistsRoundUsage(t *testing.T) {
 	h := newStaticWorkspaceHandler(t, []string{ws})
 
 	raw := agentRoundStdout(120, 40, 15, 5, 0.0123)
-	h.persistAgentRoundUsage(h.activeDataKey(), raw, harness.Claude)
+	h.persistAgentRoundUsage(h.key, raw, harness.Claude)
 
 	key := prompts.WorkspaceDataKey([]string{ws})
 	recs, err := store.ReadAgentSessionUsage(h.configDir, key, time.Time{})
@@ -587,8 +513,8 @@ func TestAgentSessionHandler_IncrementsTurn(t *testing.T) {
 	ws := t.TempDir()
 	h := newStaticWorkspaceHandler(t, []string{ws})
 
-	h.persistAgentRoundUsage(h.activeDataKey(), agentRoundStdout(10, 5, 0, 0, 0.001), harness.Claude)
-	h.persistAgentRoundUsage(h.activeDataKey(), agentRoundStdout(20, 8, 0, 0, 0.002), harness.Claude)
+	h.persistAgentRoundUsage(h.key, agentRoundStdout(10, 5, 0, 0, 0.001), harness.Claude)
+	h.persistAgentRoundUsage(h.key, agentRoundStdout(20, 8, 0, 0, 0.002), harness.Claude)
 
 	key := prompts.WorkspaceDataKey([]string{ws})
 	recs, err := store.ReadAgentSessionUsage(h.configDir, key, time.Time{})
@@ -609,7 +535,7 @@ func TestAgentSessionHandler_FailedExecDoesNotPersist(t *testing.T) {
 	h := newStaticWorkspaceHandler(t, []string{ws})
 
 	errLine := []byte(`{"type":"result","stop_reason":"end_turn","result":"boom","session_id":"s1","is_error":true,"total_cost_usd":0.001}`)
-	h.persistAgentRoundUsage(h.activeDataKey(), errLine, harness.Claude)
+	h.persistAgentRoundUsage(h.key, errLine, harness.Claude)
 
 	key := prompts.WorkspaceDataKey([]string{ws})
 	recs, err := store.ReadAgentSessionUsage(h.configDir, key, time.Time{})
@@ -636,7 +562,7 @@ func TestAgentSessionHandler_AppendErrorDoesNotFailRound(t *testing.T) {
 	h.configDir = blocker
 
 	// Must not panic.
-	h.persistAgentRoundUsage(h.activeDataKey(), agentRoundStdout(10, 5, 0, 0, 0.001), harness.Claude)
+	h.persistAgentRoundUsage(h.key, agentRoundStdout(10, 5, 0, 0, 0.001), harness.Claude)
 }
 
 // TestSendAgentMessage_BothFocusedFields verifies that setting both
@@ -678,7 +604,7 @@ func TestSendAgentMessage_ModeMismatch(t *testing.T) {
 	h := newAgentSessionHandlerWithThreads(t)
 
 	// Create a task so we have a valid task ID.
-	task, err := h.currentStore().CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
+	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
 		Prompt:  "test task",
 		Timeout: 15,
 	})
@@ -724,7 +650,7 @@ func TestUpdateTaskPromptTool_WritesPrompt(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	h := newAgentSessionHandlerWithThreads(t)
-	created, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+	created, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt:  "original prompt",
 		Timeout: 15,
 	})
@@ -758,7 +684,7 @@ func TestUpdateTaskPromptTool_WritesPrompt(t *testing.T) {
 		t.Errorf("round = %v, want 1", resp["round"])
 	}
 
-	updated, err := h.currentStore().GetTask(ctx, created.ID)
+	updated, err := h.store.GetTask(ctx, created.ID)
 	if err != nil {
 		t.Fatalf("GetTask: %v", err)
 	}
@@ -766,7 +692,7 @@ func TestUpdateTaskPromptTool_WritesPrompt(t *testing.T) {
 		t.Errorf("task.Prompt = %q, want 'updated prompt'", updated.Prompt)
 	}
 
-	events, err := h.currentStore().GetEvents(ctx, created.ID)
+	events, err := h.store.GetEvents(ctx, created.ID)
 	if err != nil {
 		t.Fatalf("GetEvents: %v", err)
 	}
@@ -785,7 +711,7 @@ func TestUpdateTaskPromptTool_WrongThreadMode(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	h := newAgentSessionHandlerWithThreads(t)
-	created, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+	created, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt:  "original",
 		Timeout: 15,
 	})
@@ -814,11 +740,11 @@ func TestUpdateTaskPromptTool_MismatchedTaskID(t *testing.T) {
 
 	// Create task A (pinned in thread) and task B (sent in request).
 	h := newAgentSessionHandlerWithThreads(t)
-	taskA, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "A", Timeout: 15})
+	taskA, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "A", Timeout: 15})
 	if err != nil {
 		t.Fatalf("CreateTask A: %v", err)
 	}
-	taskB, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "B", Timeout: 15})
+	taskB, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "B", Timeout: 15})
 	if err != nil {
 		t.Fatalf("CreateTask B: %v", err)
 	}
@@ -850,14 +776,14 @@ func TestUpdateTaskPromptTool_ResumeHintOnWaiting(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	h := newAgentSessionHandlerWithThreads(t)
-	created, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+	created, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt:  "original",
 		Timeout: 15,
 	})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)
 	}
-	if err := h.currentStore().ForceUpdateTaskStatus(ctx, created.ID, store.TaskStatusWaiting); err != nil {
+	if err := h.store.ForceUpdateTaskStatus(ctx, created.ID, store.TaskStatusWaiting); err != nil {
 		t.Fatalf("ForceUpdateTaskStatus: %v", err)
 	}
 
@@ -882,7 +808,7 @@ func TestUpdateTaskPromptTool_ResumeHintOnWaiting(t *testing.T) {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
 	}
 
-	events, err := h.currentStore().GetEvents(ctx, created.ID)
+	events, err := h.store.GetEvents(ctx, created.ID)
 	if err != nil {
 		t.Fatalf("GetEvents: %v", err)
 	}

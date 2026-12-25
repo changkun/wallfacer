@@ -114,12 +114,12 @@ func TestStoreFailure_CollectionEndpointsAnswer500(t *testing.T) {
 		saves              int
 		method, path, body string
 	}{
-		{"create", 0, http.MethodPost, "/api/tasks", `{"prompt":"x"}`},
-		{"batch create", 0, http.MethodPost, "/api/tasks/batch", `{"tasks":[{"prompt":"x"}]}`},
-		{"archive done", 0, http.MethodPost, "/api/tasks/archive-done", ""},
-		{"create routine", 0, http.MethodPost, "/api/routines", `{"prompt":"x","interval_minutes":5}`},
-		{"routine interval", 0, http.MethodPatch, "/api/routines/ID/schedule", `{"interval_minutes":5}`},
-		{"routine enabled", 0, http.MethodPatch, "/api/routines/ID/schedule", `{"enabled":false}`},
+		{"create", 0, http.MethodPost, "/tasks", `{"prompt":"x"}`},
+		{"batch create", 0, http.MethodPost, "/tasks/batch", `{"tasks":[{"prompt":"x"}]}`},
+		{"archive done", 0, http.MethodPost, "/tasks/archive-done", ""},
+		{"create routine", 0, http.MethodPost, "/routines", `{"prompt":"x","interval_minutes":5}`},
+		{"routine interval", 0, http.MethodPatch, "/routines/ID/schedule", `{"interval_minutes":5}`},
+		{"routine enabled", 0, http.MethodPatch, "/routines/ID/schedule", `{"enabled":false}`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -127,7 +127,7 @@ func TestStoreFailure_CollectionEndpointsAnswer500(t *testing.T) {
 			a.seed(t, store.TaskStatusDone, "")
 			path := tc.path
 			if tc.method == http.MethodPatch {
-				path = "/api/routines/" + routine(t, a).String() + "/schedule"
+				path = "/routines/" + routine(t, a).String() + "/schedule"
 			}
 			a.b.failSavesAfter(tc.saves)
 			wantReply(t, a.do(tc.method, path, tc.body), http.StatusInternalServerError, "disk full")
@@ -149,7 +149,7 @@ func TestStoreFailure_UnreadableTaskFiles(t *testing.T) {
 
 	// A task whose oversight cannot be read is left out of the batch rather
 	// than being generated over the unreadable file.
-	wantReply(t, a.do(http.MethodPost, "/api/tasks/generate-oversight", ""), http.StatusOK, `"queued":0`)
+	wantReply(t, a.do(http.MethodPost, "/tasks/generate-oversight", ""), http.StatusOK, `"queued":0`)
 
 	// A directory in place of the usage log makes it unreadable on every system.
 	must(t, os.MkdirAll(filepath.Join(a.s.DataDir(), id.String(), "turn-usage.jsonl"), 0o750))

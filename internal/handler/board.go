@@ -4,6 +4,8 @@
 package handler
 
 import (
+	"context"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -20,9 +22,24 @@ import (
 
 // A Board is one open workspace with all that belongs to it alone: its tasks,
 // its chats, its routines, and the switches and watchers of its automation. What
-// all boards share is the Handler's.
+// all boards share is the Handler's, which also opens and closes them, see
+// openBoard.
 type Board struct {
 	*Handler
+
+	id    string       // of the workspace
+	key   string       // of its data; the folders of its tasks and of its chats have this name
+	store *store.Store // its tasks
+
+	slot *boardSlot
+	// open ends when the board closes, and with it the requests about it and its
+	// automation.
+	open  context.Context
+	shut  context.CancelFunc
+	leave func() // gives the tasks back to the manager
+
+	automates sync.Once
+	watchers  sync.WaitGroup // what runs until the board closes
 
 	autoimplement atomic.Bool
 	autotest      atomic.Bool
@@ -42,10 +59,7 @@ type Board struct {
 	// affect the user-controlled toggle flags.
 	breakers map[string]*watcherBreaker
 
-	agentSession *agentsession.Runtime
-
-	// stopFollowing ends followWorkspaces and waits for it.
-	stopFollowing func()
+	agentSession *agentsession.Runtime // its chats
 
 	spanCache spanStatsCache
 
@@ -64,9 +78,15 @@ type Board struct {
 	scheduledPromoteTimer *time.Timer
 }
 
-func newBoard(h *Handler) *Board {
-	return &Board{
-		Handler: h,
+// newBoard opens the workspace with this id. The board follows the switches that
+// are stored for it as soon as the server has started its automation.
+func (h *Handler) newBoard(id string, slot *boardSlot) (*Board, error) {
+	opened, leave, err := h.workspace.Open(id)
+	if err != nil {
+		return nil, err
+	}
+	b := &Board{
+		Handler: h, id: id, key: opened.Key, store: opened.Store, slot: slot, leave: leave,
 		breakers: map[string]*watcherBreaker{
 			"auto-promote": newWatcherBreaker(),
 			"auto-retry":   newWatcherBreaker(),
@@ -77,71 +97,101 @@ func newBoard(h *Handler) *Board {
 		},
 		reviewInFlight: make(map[uuid.UUID]struct{}),
 	}
+	b.agentSession = agentsession.New(agentsession.Config{
+		Backend:     h.runner.SandboxBackend(),
+		Folders:     b.folders,
+		EnvFile:     h.envFile,
+		Fingerprint: b.key,
+		ConfigDir:   h.configDir,
+	})
+	b.open, b.shut = context.WithCancel(context.Background())
+	b.restoreSwitches()
+	b.tellOfChanges()
+	h.boards.mu.Lock()
+	automation := h.boards.automation
+	h.boards.mu.Unlock()
+	if automation != nil {
+		b.automate()
+	}
+	return b, nil
 }
 
-// Board returns the open workspace.
-func (h *Handler) Board() *Board { return h.board }
+// close ends the requests about the board, its automation and its chat, and lets
+// go of the tasks. An agent that is at work keeps them open until it is done.
+func (b *Board) close() {
+	b.shut()
+	b.watchers.Wait()
+	b.agentSession.Stop()
+	b.leave()
+}
 
-// followWorkspaces applies every later change of the open workspace, until
-// Close.
-func (b *Board) followWorkspaces() {
-	id, changes := b.workspace.Subscribe()
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		for snap := range changes {
-			b.applySnapshot(snap)
+// tellOfChanges tells the streams of all boards that this one is open, and from
+// then on when one of its tasks changes, because they show how many tasks each
+// workspace has at work.
+func (b *Board) tellOfChanges() {
+	id, changes := b.store.SubscribeWake()
+	b.boards.changed.Publish(struct{}{})
+	b.watchers.Go(func() {
+		defer b.store.UnsubscribeWake(id)
+		for {
+			select {
+			case <-b.open.Done():
+				return
+			case <-changes:
+				b.boards.changed.Publish(struct{}{})
+			}
 		}
-	}()
-	b.stopFollowing = func() {
-		b.workspace.Unsubscribe(id)
-		<-done
+	})
+}
+
+// automate starts the watchers of the board, which act on its tasks without being
+// asked, as far as its switches allow. They run until the board closes or the
+// automation of the server ends.
+func (b *Board) automate() {
+	b.automates.Do(func() {
+		b.boards.mu.Lock()
+		ctx, stop := context.WithCancel(b.boards.automation)
+		b.boards.mu.Unlock()
+		context.AfterFunc(b.open, stop)
+		b.StartAutoPromoter(ctx)
+		b.StartAutoRetrier(ctx)
+		b.StartRoutineEngine(ctx)
+		b.StartWaitingSyncWatcher(ctx)
+		b.StartAutoTester(ctx)
+		b.StartAutoSubmitter(ctx)
+		b.StartAutoReview(ctx)
+	})
+}
+
+// busy reports whether the board has something to do while nobody looks at it: a
+// switch that is on, a routine that has a next time, or a task that is at work or
+// waits for a person, whose number stands next to the name of the workspace. Work
+// in the background is a use of the board and no matter of this.
+func (b *Board) busy() bool {
+	if b.AutoimplementEnabled() || b.AutotestEnabled() || b.AutosubmitEnabled() || b.AutosyncEnabled() || b.ReviewEnabled() {
+		return true
 	}
+	return slices.ContainsFunc(b.store.ListTasks(b.open, false), func(t store.Task) bool {
+		switch {
+		case t.IsRoutine():
+			_, armed := scheduleOf(t)
+			return armed && !isRoutineStoppedStatus(t.Status)
+		default:
+			return t.Status == store.TaskStatusInProgress || t.Status == store.TaskStatusCommitting || t.Status == store.TaskStatusWaiting
+		}
+	})
 }
 
-// SetAgentSession sets the agent-session runtime for agent-session operations.
-// Called by the server after both the handler and runtime are constructed.
-func (b *Board) SetAgentSession(p *agentsession.Runtime) {
-	b.agentSession = p
-}
+// folders returns the folders of the workspace as they are now. There are none
+// when only its history is left. The caller may change the slice.
+func (b *Board) folders() []string { return b.workspace.FoldersForKey(b.key) }
 
-// currentStore returns the store of the open workspace. Without an open
-// workspace it is a store all the same, one with no folder to work in.
-func (b *Board) currentStore() *store.Store {
-	return b.workspace.Snapshot().Store
-}
-
-// currentWorkspaces returns the folders of the open workspace, nil without one.
-// The caller may change the slice.
-func (b *Board) currentWorkspaces() []string {
-	return b.workspace.Workspaces()
-}
-
-// activeDataKey returns the key of the open workspace, which names the folders
-// of its data and of its chats, or "" without one. It stays the same when the
-// folders of the workspace change, so the chats and the usage stay with it.
-func (b *Board) activeDataKey() string {
-	return b.workspace.Snapshot().Key
-}
-
-// applySnapshot does what a change of the open workspace asks for: the chats and
-// the automation switches are those of the workspace.
-func (b *Board) applySnapshot(snap workspace.Snapshot) {
-	if b.agentSession != nil {
-		b.agentSession.UpdateWorkspaces(snap.Workspaces, snap.Key)
-	}
-	b.applySwitches(snap)
-}
-
-// applySwitches puts the automation switches into force that are stored for the
-// workspace of snap. A switch that was never set is off, so a new workspace
-// starts with a person doing every step. Whether the server pushes is a setting
-// for all workspaces and stays as it is.
-func (b *Board) applySwitches(snap workspace.Snapshot) {
-	stored, err := b.workspace.SwitchesOf(snap)
-	if err != nil {
-		logger.Handler.Warn("automation is off: its switches could not be read", "error", err)
-	}
+// restoreSwitches puts the switches into force that are stored for the
+// workspace. A switch that was never set is off, so a new workspace starts with a
+// person doing every step. Whether the server pushes is a setting for all
+// workspaces.
+func (b *Board) restoreSwitches() {
+	stored := b.record().Switches()
 	b.autoimplement.Store(value(stored.Autoimplement))
 	b.autotest.Store(value(stored.Autotest))
 	b.autosubmit.Store(value(stored.Autosubmit))
@@ -149,36 +199,14 @@ func (b *Board) applySwitches(snap workspace.Snapshot) {
 	b.reviewEnabled.Store(value(stored.Review))
 }
 
-// currentGroupParallelLimit returns the per-group concurrency override for
-// the currently viewed workspace group, if one is set. The second return
-// value reports whether an override applies; when false, callers should fall
-// back to the env-file default. testRun selects between the regular
-// (MaxParallel) and test-run (MaxTestParallel) overrides.
-func (b *Board) currentGroupParallelLimit(testRun bool) (int, bool) {
-	ws := b.currentWorkspaces()
-	if len(ws) == 0 {
-		return 0, false
+// record returns what is stored about the workspace, and an empty record when it
+// cannot be read or the workspace is being deleted.
+func (b *Board) record() workspace.Workspace {
+	ws, _, err := b.workspace.WorkspaceByID(b.id)
+	if err != nil {
+		logger.Handler.Warn("the workspace goes by the general settings: its own cannot be read", "workspace", b.id, "error", err)
 	}
-	key := workspace.GroupKey(ws)
-	b.groupLimitsMu.RLock()
-	entry, ok := b.groupLimits[key]
-	b.groupLimitsMu.RUnlock()
-	if !ok {
-		return 0, false
-	}
-	var v *int
-	if testRun {
-		v = entry.maxTestParallel
-	} else {
-		v = entry.maxParallel
-	}
-	if v == nil {
-		return 0, false
-	}
-	if *v == 0 {
-		return unlimitedTasks, true
-	}
-	return *v, true
+	return ws
 }
 
 // AutoimplementEnabled returns whether autoimplement mode is active.

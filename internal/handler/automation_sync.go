@@ -30,7 +30,7 @@ func (b *Board) checkAndSyncWaitingTasks(ctx context.Context) {
 	if !b.AutosyncEnabled() || b.breakers["auto-sync"].isOpen() {
 		return
 	}
-	s := b.currentStore()
+	s := b.store
 	var behind []store.Task
 	for _, t := range s.ListTasksByStatus(ctx, store.TaskStatusWaiting) {
 		if b.canSync(ctx, s, &t) {

@@ -32,7 +32,7 @@ func TestReadPatches_TaskMergedMeanwhile(t *testing.T) {
 	gitRun(t, wt, "commit", "-m", "merged")
 	gitRun(t, repo, "merge", "--ff-only", "task/x")
 
-	s := newTestHandler(t).currentStore()
+	s := newTestHandler(t).store
 	ctx := t.Context()
 	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "add a line", Timeout: 5})
 	must(err)

@@ -1,0 +1,91 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/workspace"
+)
+
+// The address of everything about a workspace starts with
+// /api/o/{org}/w/{workspace}. This file is the only place that reads it.
+
+const (
+	// localOrg is the organization in the address where nobody is signed in: all
+	// workspaces are those of the one person who uses the computer.
+	localOrg = "local"
+	// personalOrg is the organization in the address of a person who is signed in
+	// and works for none.
+	personalOrg = "personal"
+)
+
+// orgOf returns the organization whose workspaces a caller sees.
+func orgOf(caller *workspace.Principal) string {
+	switch {
+	case caller == nil:
+		return localOrg
+	case caller.OrgID == "":
+		return personalOrg
+	default:
+		return caller.OrgID
+	}
+}
+
+// InWorkspace hands a request to the board of the workspace that its address
+// names, and opens the board when it is not open. A workspace that the caller may
+// not see is answered like one that does not exist, for every method, so that no
+// route about a workspace has to ask. The context of the request ends when the
+// workspace is deleted.
+func (h *Handler) InWorkspace(serve func(*Board, http.ResponseWriter, *http.Request)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ws, visible := h.visibleWorkspace(r, r.PathValue("workspace"))
+		if !visible || r.PathValue("org") != orgOf(h.caller(r)) {
+			fail(w, r, failWorkspaceNotFound, nil)
+			return
+		}
+		b, leave, err := h.openBoard(ws.ID)
+		if err != nil {
+			failWorkspace(w, r, err, ws.Folders, failWorkspaceNotOpened)
+			return
+		}
+		defer leave()
+		ctx, end := context.WithCancel(r.Context())
+		defer end()
+		defer context.AfterFunc(b.open, end)()
+		serve(b, w, r.WithContext(ctx))
+	}
+}
+
+// WithTask hands a request to the board together with the id of the task that
+// its address names. It answers the request itself when the board has no such
+// task or the caller may not see it, so that no route about a task has to ask.
+func WithTask(serve func(*Board, http.ResponseWriter, *http.Request, uuid.UUID)) func(*Board, http.ResponseWriter, *http.Request) {
+	return func(b *Board, w http.ResponseWriter, r *http.Request) {
+		id, ok := PathID(w, r)
+		if !ok {
+			return
+		}
+		if _, ok := b.store.FindTask(r.Context(), principalFromRequest(r), id); !ok {
+			fail(w, r, failTaskNotFound, nil)
+			return
+		}
+		serve(b, w, r, id)
+	}
+}
+
+// WithFolder refuses a request about a workspace of which only the history is
+// left: work needs a folder.
+func WithFolder(serve func(*Board, http.ResponseWriter, *http.Request)) func(*Board, http.ResponseWriter, *http.Request) {
+	return func(b *Board, w http.ResponseWriter, r *http.Request) {
+		if len(b.folders()) == 0 {
+			fail(w, r, failNoWorkspace, nil)
+			return
+		}
+		serve(b, w, r)
+	}
+}

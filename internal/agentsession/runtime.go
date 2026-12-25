@@ -33,7 +33,7 @@ const sessionsDirName = "agent-sessions"
 // Config holds the configuration for a Runtime.
 type Config struct {
 	Backend     executor.Backend // execution backend (host; cloud later)
-	Workspaces  []string         // workspace directory paths
+	Folders     func() []string  // the folders of the workspace as they are now; nil when there is no workspace
 	EnvFile     string           // path to .env file for the agent process
 	Fingerprint string           // workspace fingerprint for keying the agent-session workspace
 	ConfigDir   string           // base config directory (~/.wallfacer/) for conversation persistence
@@ -41,18 +41,16 @@ type Config struct {
 
 // Runtime manages the singleton agent process for a workspace.
 type Runtime struct {
-	mu          sync.Mutex
 	backend     executor.Backend
-	workspaces  []string
+	folders     func() []string
 	envFile     string
 	fingerprint string
+	threads     *Manager // the chats of the workspace, nil without any
+	threadsErr  error    // why the chats of the workspace could not be opened
 
-	active     bool     // true after Start, false after Stop
-	turn       *Turn    // the running turn, nil when idle
-	threads    *Manager // the chats of the workspace, nil without any
-	threadsErr error    // why the chats of the workspace could not be opened
-
-	configDir string // root config directory; kept so UpdateWorkspaces can open a new ThreadManager
+	mu     sync.Mutex
+	active bool  // true after Start, false after Stop
+	turn   *Turn // the running turn, nil when idle
 }
 
 // New creates a Runtime from the given configuration. If ConfigDir and
@@ -62,48 +60,30 @@ type Runtime struct {
 func New(cfg Config) *Runtime {
 	p := &Runtime{
 		backend:     cfg.Backend,
-		workspaces:  cfg.Workspaces,
+		folders:     cfg.Folders,
 		envFile:     cfg.EnvFile,
 		fingerprint: cfg.Fingerprint,
-		configDir:   cfg.ConfigDir,
 	}
-	p.openThreads()
+	if cfg.ConfigDir == "" || cfg.Fingerprint == "" {
+		return p
+	}
+	threads, err := NewThreadManager(filepath.Join(cfg.ConfigDir, sessionsDirName, cfg.Fingerprint))
+	if err != nil {
+		p.threadsErr = fmt.Errorf("open the chats of the workspace: %w", err)
+		slog.Error("the workspace has no chats until it is opened again", "fingerprint", truncFingerprint(cfg.Fingerprint), "err", p.threadsErr)
+		return p
+	}
+	p.threads = threads
 	return p
 }
 
-// openThreads opens the chats of the workspace that fingerprint names. Without
-// a workspace, and when they cannot be opened, there are none: those of the
-// workspace before it must not take their place. The caller holds mu, or is the
-// only one to know p.
-func (p *Runtime) openThreads() {
-	p.threads, p.threadsErr = nil, nil
-	if p.configDir == "" || p.fingerprint == "" {
-		return
-	}
-	threads, err := NewThreadManager(filepath.Join(p.configDir, sessionsDirName, p.fingerprint))
-	if err != nil {
-		p.threadsErr = fmt.Errorf("open the chats of the workspace: %w", err)
-		slog.Error("the workspace has no chats until it is opened again", "fingerprint", truncFingerprint(p.fingerprint), "err", p.threadsErr)
-		return
-	}
-	p.threads = threads
-}
+// Sessions returns the chats of the workspace. It is nil without a workspace, and
+// when its chats could not be opened, see SessionsError.
+func (p *Runtime) Sessions() *Manager { return p.threads }
 
-// Sessions returns the chats of the workspace. It is nil when no workspace is
-// open, and when its chats could not be opened, see SessionsError.
-func (p *Runtime) Sessions() *Manager {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.threads
-}
-
-// SessionsError returns why the chats of the open workspace could not be
-// opened. It is nil when they were, and when no workspace is open.
-func (p *Runtime) SessionsError() error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.threadsErr
-}
+// SessionsError returns why the chats of the workspace could not be opened. It is
+// nil when they were, and without a workspace.
+func (p *Runtime) SessionsError() error { return p.threadsErr }
 
 // Start marks the runtime as active. The agent process is spawned lazily
 // by [Turn.Run].
@@ -198,21 +178,6 @@ func (p *Runtime) Interrupt(threadID string) bool {
 	}
 	log.Close()
 	return true
-}
-
-// UpdateWorkspaces stops the current agent process (if any),
-// stores new workspace configuration, and re-opens the thread manager
-// rooted at the new fingerprint's agent-session directory so thread CRUD,
-// messages, and undo target the right workspace group after a switch.
-// The next turn after a Start spawns a fresh process in the updated workspace.
-func (p *Runtime) UpdateWorkspaces(workspaces []string, fingerprint string) {
-	p.Stop()
-
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.workspaces = workspaces
-	p.fingerprint = fingerprint
-	p.openThreads()
 }
 
 // truncFingerprint returns the first 12 characters of a fingerprint string,

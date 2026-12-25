@@ -28,11 +28,11 @@ func registerMetrics(reg *metrics.Registry, wsMgr *workspace.Manager, r *runner.
 	reg.Gauge("wallfacer_store_subscribers",
 		"Number of active SSE subscribers listening for task state changes.",
 		single(func() float64 {
-			active, ok := wsMgr.Store()
-			if !ok {
-				return 0
+			n := 0
+			for _, open := range wsMgr.Opened() {
+				n += open.Store.SubscriberCount()
 			}
-			return float64(active.SubscriberCount())
+			return float64(n)
 		}))
 	reg.Gauge("wallfacer_running_containers",
 		"Number of agent processes that run now.",
@@ -66,7 +66,7 @@ func single(value func() float64) func() []metrics.LabeledValue {
 func tasksByStatus(wsMgr *workspace.Manager) []metrics.LabeledValue {
 	type key struct{ status, archived string }
 	counts := make(map[key]int)
-	for _, t := range activeTasks(wsMgr, true) {
+	for _, t := range openTasks(wsMgr, true) {
 		counts[key{string(t.Status), fmt.Sprintf("%v", t.Archived)}]++
 	}
 	vals := make([]metrics.LabeledValue, 0, len(counts))
@@ -81,7 +81,7 @@ func tasksByStatus(wsMgr *workspace.Manager) []metrics.LabeledValue {
 
 func failedTasksByCategory(wsMgr *workspace.Manager) []metrics.LabeledValue {
 	counts := make(map[string]int)
-	for _, t := range activeTasks(wsMgr, false) {
+	for _, t := range openTasks(wsMgr, false) {
 		if t.Status == store.TaskStatusFailed {
 			counts[cmp.Or(string(t.FailureCategory), "unknown")]++
 		}
@@ -96,14 +96,12 @@ func failedTasksByCategory(wsMgr *workspace.Manager) []metrics.LabeledValue {
 	return vals
 }
 
-// activeTasks returns the tasks of the workspace on screen without the records
-// of harness tests, or nil when there
-// is none or they cannot be listed.
-func activeTasks(wsMgr *workspace.Manager, archived bool) []store.Task {
-	active, ok := wsMgr.Store()
-	if !ok {
-		return nil
+// openTasks returns the tasks of the open workspaces, without the records of
+// harness tests.
+func openTasks(wsMgr *workspace.Manager, archived bool) []store.Task {
+	var tasks []store.Task
+	for _, open := range wsMgr.Opened() {
+		tasks = append(tasks, open.Store.ListTasks(context.Background(), archived)...)
 	}
-	tasks := active.ListTasks(context.Background(), archived)
 	return slices.DeleteFunc(tasks, func(t store.Task) bool { return t.IsHarnessTest() })
 }

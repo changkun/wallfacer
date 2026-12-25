@@ -12,31 +12,44 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
-// newSwitchBench builds a runner whose workspaces can be switched. The bench's
-// store is that of first, the workspace shown at the start.
-func newSwitchBench(t *testing.T, first string, rules []rule) (*bench, *workspace.Manager) {
+// newManagedBench builds a runner that works for the workspaces of the manager.
+// The bench's store is that of a workspace with the folder first, which is open
+// until close is called.
+func newManagedBench(t *testing.T, first string, rules []rule) (b *bench, mgr *workspace.Manager, close func()) {
 	t.Helper()
-	root := t.TempDir()
-	mgr, err := workspace.NewManager(root, filepath.Join(root, "data"), "", []string{first})
+	mgr = workspacetest.Manager(t, t.TempDir())
+	b = newBench(t, []string{first}, rules, func(c *runner.RunnerConfig) { c.WorkspaceManager = mgr })
+	b.store, close = openFolder(t, mgr, first)
+	return b, mgr, close
+}
+
+// openFolder opens a new workspace with one folder.
+func openFolder(t *testing.T, mgr *workspace.Manager, folder string) (s *store.Store, close func()) {
+	t.Helper()
+	ws, err := mgr.Create("", []string{folder}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := newBench(t, []string{first}, rules, func(c *runner.RunnerConfig) { c.WorkspaceManager = mgr })
-	b.store, _ = mgr.Store()
-	return b, mgr
+	snap, release, err := mgr.Open(ws.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(release)
+	return snap.Store, release
 }
 
-// TestEdge_ATaskStaysInItsWorkspace checks a task whose workspace is not the
-// one on screen any more: its turns run in its own worktree, and its status,
-// its result and what is generated after the run reach its own store.
+// TestEdge_ATaskStaysInItsWorkspace checks a task whose workspace nobody looks
+// at any more: its turns run in its own worktree, and its status, its result and
+// what is generated after the run reach its own store, which closes afterwards.
 func TestEdge_ATaskStaysInItsWorkspace(t *testing.T) {
 	t.Parallel()
 	mine, other := runner.NewRepo(t), runner.NewRepo(t)
 	first := ends("half", "max_tokens", false)
 	first.Hold = true
-	b, mgr := newSwitchBench(t, mine, []rule{
+	b, mgr, leave := newManagedBench(t, mine, []rule{
 		{Match: oversightPrompt, Replies: []reply{oversightReply}},
 		{Match: titlePrompt, Replies: []reply{says("Named later")}},
 		{Match: "", Replies: []reply{first, says("whole")}},
@@ -44,10 +57,9 @@ func TestEdge_ATaskStaysInItsWorkspace(t *testing.T) {
 	task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
 	b.RunBackground(task.ID, "go", "", false)
 	runner.WaitUntil(t, "the agent runs", func() bool { return len(b.launches()) == 1 })
-	if _, err := mgr.Switch([]string{other}); err != nil {
-		t.Fatal(err)
-	}
+	openFolder(t, mgr, other)
 	b.GenerateTitleBackground(task.ID, "go")
+	leave()
 	b.release()
 	b.settle()
 
@@ -58,6 +70,9 @@ func TestEdge_ATaskStaysInItsWorkspace(t *testing.T) {
 	if o, err := b.store.GetOversight(task.ID); err != nil || len(o.Phases) != 1 {
 		t.Errorf("oversight = %+v, %v, want the summary", o, err)
 	}
+	if !b.store.IsClosed() {
+		t.Error("the workspace is still open after the last work for it")
+	}
 	for _, l := range b.taskLaunches() {
 		if !strings.Contains(strings.Join(l.Args, " "), titlePrompt) && realPath(t, l.Dir) != realPath(t, got.WorktreePaths[mine]) {
 			t.Errorf("a turn ran in %s, want %s", l.Dir, got.WorktreePaths[mine])
@@ -66,15 +81,13 @@ func TestEdge_ATaskStaysInItsWorkspace(t *testing.T) {
 }
 
 // TestEdge_ATaskStartsInItsWorkspace checks a task that starts while another
-// workspace is on screen: it gets the folders of its own.
+// workspace is open as well: it gets the folders of its own.
 func TestEdge_ATaskStartsInItsWorkspace(t *testing.T) {
 	t.Parallel()
 	mine, other := runner.NewRepo(t), runner.NewRepo(t)
-	b, mgr := newSwitchBench(t, mine, taskRules(says("done")))
+	b, mgr, _ := newManagedBench(t, mine, taskRules(says("done")))
 	task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
-	if _, err := mgr.Switch([]string{other}); err != nil {
-		t.Fatal(err)
-	}
+	openFolder(t, mgr, other)
 	if got := b.run(task, "go", ""); got.Status != store.TaskStatusWaiting || got.WorktreePaths[mine] == "" || len(got.WorktreePaths) != 1 {
 		t.Errorf("status %s with worktrees %v, want one of %s", got.Status, got.WorktreePaths, mine)
 	}
@@ -106,25 +119,23 @@ func TestEdge_ConflictInAnotherRepository(t *testing.T) {
 
 // TestEdge_ADeletedWorkspaceLeavesNothing checks that the tasks of a deleted
 // workspace take their worktrees and branches with them, whether the workspace
-// is on screen or closed, and that an agent at work is stopped. The repository
+// is open or closed, and that an agent at work is stopped. The repository
 // and the tasks of other workspaces stay.
 func TestEdge_ADeletedWorkspaceLeavesNothing(t *testing.T) {
 	t.Parallel()
 	mine, other := runner.NewRepo(t), runner.NewRepo(t)
-	b, mgr := newSwitchBench(t, mine, taskRules(reply{Hold: true}))
-	first := mgr.Snapshot().WorkspaceID
+	b, mgr, leave := newManagedBench(t, mine, taskRules(reply{Hold: true}))
+	first := mgr.Opened()[0].WorkspaceID
 	b.addWorktreeTask(store.TaskStatusFailed)
-	if _, err := mgr.Switch([]string{other}); err != nil {
-		t.Fatal(err)
-	}
+	leave()
 	if !b.store.IsClosed() {
 		t.Fatal("the first workspace is still open")
 	}
-	second := mgr.Snapshot().WorkspaceID
-	b.store, _ = mgr.Store()
+	b.store, _ = openFolder(t, mgr, other)
+	second := mgr.Opened()[0].WorkspaceID
 	running, _ := b.addWorktreeTask(store.TaskStatusInProgress)
 
-	if _, err := mgr.Delete(first); err != nil {
+	if err := mgr.Delete(first); err != nil {
 		t.Fatal(err)
 	}
 	if got := git(t, mine, "worktree", "list") + git(t, mine, "branch"); strings.Contains(got, "task/") {
@@ -136,7 +147,7 @@ func TestEdge_ADeletedWorkspaceLeavesNothing(t *testing.T) {
 
 	b.RunBackground(running.ID, "go", "", false)
 	runner.WaitUntil(t, "the agent runs", func() bool { return len(b.launches()) == 1 })
-	if _, err := mgr.Delete(second); err != nil {
+	if err := mgr.Delete(second); err != nil {
 		t.Fatal(err)
 	}
 	runner.WaitUntil(t, "the agent has ended", func() bool { return len(b.running()) == 0 })

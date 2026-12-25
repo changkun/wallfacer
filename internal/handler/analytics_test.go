@@ -51,7 +51,7 @@ type statsReply struct {
 
 func (a *api) analytics(t *testing.T, query string) (usageReply, statsReply) {
 	t.Helper()
-	usage, stats := a.do(http.MethodGet, "/api/usage"+query, ""), a.do(http.MethodGet, "/api/stats"+query, "")
+	usage, stats := a.do(http.MethodGet, "/usage"+query, ""), a.do(http.MethodGet, "/stats"+query, "")
 	wantReply(t, usage, http.StatusOK, "")
 	wantReply(t, stats, http.StatusOK, "")
 	return decode[usageReply](t, usage), decode[statsReply](t, stats)
@@ -123,10 +123,10 @@ func TestAnalytics_PagesAgree(t *testing.T) {
 	if usage, _ := a.analytics(t, ""); usage.PeriodDays != 7 {
 		t.Errorf("usage without days covers %d days, want 7", usage.PeriodDays)
 	}
-	if rec := a.do(http.MethodGet, "/api/stats?workspace="+ws, ""); !same(decode[statsReply](t, rec).TotalCostUSD, 3.5) {
+	if rec := a.do(http.MethodGet, "/stats?workspace="+ws, ""); !same(decode[statsReply](t, rec).TotalCostUSD, 3.5) {
 		t.Errorf("stats of the folder = %s", rec.Body)
 	}
-	wantReply(t, a.do(http.MethodGet, "/api/stats?workspace=/elsewhere", ""), http.StatusBadRequest, `"code":"analytics_folder_without_tasks"`)
+	wantReply(t, a.do(http.MethodGet, "/stats?workspace=/elsewhere", ""), http.StatusBadRequest, `"code":"analytics_folder_without_tasks"`)
 }
 
 // The chats of the viewed workspace are part of what it spent, those of others
@@ -150,14 +150,14 @@ func TestAnalytics_Chats(t *testing.T) {
 func TestAnalytics_UnusableDays(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
-	for _, path := range []string{"/api/usage", "/api/stats", "/api/debug/spans"} {
+	for _, path := range []string{"/usage", "/stats", "/debug/spans"} {
 		for _, days := range []string{"x", "-1", "2.5", "100000"} {
 			wantReply(t, a.do(http.MethodGet, path+"?days="+days, ""), http.StatusUnprocessableEntity, `"code":"analytics_days_invalid"`)
 		}
 	}
 }
 
-// Timing follows the days that are asked for and the workspace that is open.
+// Timing follows the days that are asked for and the workspace.
 func TestAnalytics_Timing(t *testing.T) {
 	t.Parallel()
 	a := newManagedAPI(t, t.TempDir())
@@ -180,7 +180,7 @@ func TestAnalytics_Timing(t *testing.T) {
 	}
 	read := func(query string) timing {
 		t.Helper()
-		rec := a.do(http.MethodGet, "/api/debug/spans"+query, "")
+		rec := a.do(http.MethodGet, "/debug/spans"+query, "")
 		wantReply(t, rec, http.StatusOK, "")
 		return decode[timing](t, rec)
 	}
@@ -197,7 +197,7 @@ func TestAnalytics_Timing(t *testing.T) {
 
 	read("") // is kept for a while
 	other := a.createWorkspace(t, "other", t.TempDir())
-	wantReply(t, a.do(http.MethodPost, "/api/workspaces/"+other.ID+"/activate", ""), http.StatusOK, "")
+	a.ws = other.ID
 	if got := read(""); got.Scanned != 0 {
 		t.Errorf("another workspace shows the %d tasks of the first", got.Scanned)
 	}

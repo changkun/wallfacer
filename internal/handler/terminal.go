@@ -256,14 +256,10 @@ func (b *Board) HandleTerminalWS(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if !b.requireVisibleWorkspace(w, r) {
-		return
-	}
-
 	cols := parseIntParam(r, "cols", 80)
 	rows := parseIntParam(r, "rows", 24)
 	cwd := r.URL.Query().Get("cwd")
-	cwd = b.resolveTerminalCwd(r.Context(), cwd)
+	cwd = b.resolveTerminalCwd(cwd)
 
 	// A WebSocket upgrade is not covered by CORS: any page the developer has
 	// open could dial ws://localhost:<port>/api/terminal/ws and get a shell.
@@ -511,15 +507,15 @@ func (s *terminalSession) cleanup() {
 	_ = s.ptmx.Close()
 }
 
-// resolveTerminalCwd validates the requested cwd against active workspaces.
+// resolveTerminalCwd validates the requested cwd against the folders of the workspace.
 // Falls back to the first workspace, or os.TempDir() if none configured.
-func (b *Board) resolveTerminalCwd(ctx context.Context, cwd string) string {
-	workspaces := b.visibleWorkspaces(ctx)
+func (b *Board) resolveTerminalCwd(cwd string) string {
+	workspaces := b.folders()
 
 	if cwd != "" {
 		abs, err := filepath.Abs(cwd)
 		if err == nil {
-			// Accept if it's within any active workspace, resolving symlinks
+			// Accept if it's within any of them, resolving symlinks
 			// on both sides so a workspace under a symlinked root (macOS /tmp)
 			// matches the path the shell reports for it.
 			for _, ws := range workspaces {

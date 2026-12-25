@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"path"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -31,6 +32,8 @@ import (
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/workspace"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
 // liveServer is a server command running in this process.
@@ -406,34 +409,38 @@ func TestCommand_RunUnknownPage(t *testing.T) {
 func TestCommand_RunFeedbackWithoutAccount(t *testing.T) {
 	ownSignIn(t)
 	s := startRun(t, t.TempDir(), testDocsFS())
-	s.openWorkspace(t, t.TempDir())
-	id := s.createTask(t)
+	in := s.createWorkspace(t, t.TempDir())
+	id := s.createTask(t, in)
 	// The task is not waiting, so the answer is refused, by the task and not by
 	// the check of the caller.
-	if resp, body := s.do(t, http.MethodPost, "/api/tasks/"+id+"/feedback", `{"message":"go on"}`); resp.StatusCode != http.StatusConflict || !strings.Contains(body, "task_not_waiting") {
+	if resp, body := s.do(t, http.MethodPost, in+"/tasks/"+id+"/feedback", `{"message":"go on"}`); resp.StatusCode != http.StatusConflict || !strings.Contains(body, "task_not_waiting") {
 		t.Errorf("feedback without an account = %d %q, want 409 because the task is not waiting", resp.StatusCode, body)
 	}
-	if resp, body := s.do(t, http.MethodGet, "/api/spec-comments", ""); resp.StatusCode != http.StatusUnauthorized || !strings.Contains(body, "sign_in_required") {
+	if resp, body := s.do(t, http.MethodGet, in+"/spec-comments", ""); resp.StatusCode != http.StatusUnauthorized || !strings.Contains(body, "sign_in_required") {
 		t.Errorf("spec comments without an account = %d %q, want 401 sign_in_required", resp.StatusCode, body)
 	}
 }
 
-// TestCommand_RunWithoutWorkspace asks a server without an open workspace for
-// everything that makes work run in a folder, and for the board.
-func TestCommand_RunWithoutWorkspace(t *testing.T) {
+// TestCommand_RunWithoutFolder asks for everything that makes work run in a
+// folder, and for the board, in a workspace of which only the history is left.
+func TestCommand_RunWithoutFolder(t *testing.T) {
 	ownSignIn(t)
-	s := startRun(t, t.TempDir(), testDocsFS())
+	dir := t.TempDir()
+	if err := workspace.SaveGroups(dir, []workspace.Workspace{{ID: workspacetest.ID, DataKey: "history", Dormant: true}}); err != nil {
+		t.Fatal(err)
+	}
+	s := startRun(t, dir, testDocsFS())
 	const id = "8d2b6f0e-6c0f-4a51-9d0a-3f2f7f0f7f01"
 	for _, target := range []string{
-		"/api/tasks", "/api/tasks/batch",
-		"/api/tasks/" + id + "/feedback", "/api/tasks/" + id + "/resume", "/api/tasks/" + id + "/sync",
-		"/api/tasks/" + id + "/test", "/api/tasks/" + id + "/review",
-		"/api/routines", "/api/routines/" + id + "/trigger",
+		"/tasks", "/tasks/batch",
+		"/tasks/" + id + "/feedback", "/tasks/" + id + "/resume", "/tasks/" + id + "/sync",
+		"/tasks/" + id + "/test", "/tasks/" + id + "/review",
+		"/routines", "/routines/" + id + "/trigger",
 	} {
-		s.fails(t, http.MethodPost, target, http.StatusServiceUnavailable, "no_workspace")
+		s.fails(t, http.MethodPost, inWorkspace+target, http.StatusServiceUnavailable, "no_workspace")
 	}
-	if resp, body := s.do(t, http.MethodGet, "/api/tasks", ""); resp.StatusCode != http.StatusOK || strings.TrimSpace(body) != "[]" {
-		t.Errorf("GET /api/tasks = %d %q, want an empty board", resp.StatusCode, body)
+	if resp, body := s.do(t, http.MethodGet, inWorkspace+"/tasks", ""); resp.StatusCode != http.StatusOK || strings.TrimSpace(body) != "[]" {
+		t.Errorf("GET /tasks = %d %q, want an empty board", resp.StatusCode, body)
 	}
 }
 
@@ -443,11 +450,11 @@ func TestCommand_RunRefusesLargeRequests(t *testing.T) {
 	ownSignIn(t)
 	folder := t.TempDir()
 	s := startRun(t, t.TempDir(), testDocsFS())
-	id := s.openWorkspace(t, folder)
+	in := s.createWorkspace(t, folder)
 	tooLarge := `{"x":"` + strings.Repeat("a", 1<<20) + `"}`
 	for _, target := range []string{
-		"POST /api/tasks", "PUT /api/config", "PUT /api/env",
-		"POST /api/workspaces", "PUT /api/workspaces/" + id,
+		"POST " + in + "/tasks", "PUT " + in + "/automation", "PUT /api/config", "PUT /api/env",
+		"POST /api/workspaces", "PUT /api/workspaces/" + path.Base(in),
 		"POST /api/agents", "POST /api/flows", "PATCH /api/auth/me", "POST /api/me/switch-org", "POST /api/auth/device/start",
 		"POST /api/github/pulls", "POST /api/github/comments",
 	} {
@@ -462,7 +469,7 @@ func TestCommand_RunRefusesLargeRequests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resp, body := s.do(t, http.MethodPut, "/api/explorer/file", string(request)); resp.StatusCode != http.StatusOK {
+	if resp, body := s.do(t, http.MethodPut, in+"/explorer/file", string(request)); resp.StatusCode != http.StatusOK {
 		t.Errorf("save a file of two mebibytes = %d %q", resp.StatusCode, body)
 	}
 	if saved, err := os.ReadFile(name); err != nil || string(saved) != content {
@@ -470,10 +477,10 @@ func TestCommand_RunRefusesLargeRequests(t *testing.T) {
 	}
 }
 
-// createTask creates a task and returns its id.
-func (s *liveServer) createTask(t *testing.T) string {
+// createTask creates a task in the workspace with this address and returns its id.
+func (s *liveServer) createTask(t *testing.T, in string) string {
 	t.Helper()
-	resp, body := s.do(t, http.MethodPost, "/api/tasks", `{"prompt":"p","timeout":5}`)
+	resp, body := s.do(t, http.MethodPost, in+"/tasks", `{"prompt":"p","timeout":5}`)
 	var task struct {
 		ID string `json:"id"`
 	}
@@ -492,8 +499,8 @@ func TestCommand_RunOpensFilesInTheBrowser(t *testing.T) {
 	dir, folder := t.TempDir(), t.TempDir()
 	writeSpecFile(t, filepath.Join(folder, "artifacts", "deck.html"), "<h1>Deck</h1>")
 	s := startRun(t, dir, fstest.MapFS{"docs/guide/images/board.png": {Data: []byte("a picture")}})
-	s.openWorkspace(t, folder)
-	logs := "/api/tasks/" + s.createTask(t) + "/logs"
+	in := s.createWorkspace(t, folder)
+	logs := in + "/tasks/" + s.createTask(t, in) + "/logs"
 	if resp, body := s.do(t, http.MethodGet, logs, ""); resp.StatusCode/100 != 2 {
 		t.Errorf("transcript with the key in the header: %d %s", resp.StatusCode, body)
 	}
@@ -514,7 +521,7 @@ func TestCommand_RunOpensFilesInTheBrowser(t *testing.T) {
 	var list struct {
 		Artifacts []handler.ArtifactInfo `json:"artifacts"`
 	}
-	s.getJSON(t, "/api/artifacts", &list)
+	s.getJSON(t, in+"/artifacts", &list)
 	if len(list.Artifacts) != 1 || strings.Contains(list.Artifacts[0].URL, s.key) {
 		t.Fatalf("artifacts = %+v, want the deck at an address without the key", list.Artifacts)
 	}
@@ -533,7 +540,7 @@ func TestCommand_RunGitHubConnection(t *testing.T) {
 	var status struct {
 		Connected bool `json:"connected"`
 	}
-	s.openWorkspace(t, t.TempDir())
+	s.createWorkspace(t, t.TempDir())
 	s.getJSON(t, "/api/github/auth/status", &status)
 	if status.Connected {
 		t.Error("connected without a sign-in")
@@ -550,8 +557,8 @@ func TestCommand_RunGitHubConnection(t *testing.T) {
 	}
 }
 
-// openWorkspace creates a workspace of one folder, opens it and returns its id.
-func (s *liveServer) openWorkspace(t *testing.T, folder string) string {
+// createWorkspace creates a workspace of one folder and returns its address.
+func (s *liveServer) createWorkspace(t *testing.T, folder string) string {
 	t.Helper()
 	body := fmt.Sprintf(`{"name":"w","folders":[%q]}`, folder)
 	resp, got := s.do(t, http.MethodPost, "/api/workspaces", body)
@@ -561,8 +568,5 @@ func (s *liveServer) openWorkspace(t *testing.T, folder string) string {
 	if err := json.Unmarshal([]byte(got), &made, jsonopt.Read); err != nil || made.ID == "" || resp.StatusCode/100 != 2 {
 		t.Fatalf("create a workspace: %d %s", resp.StatusCode, got)
 	}
-	if resp, got := s.do(t, http.MethodPost, "/api/workspaces/"+made.ID+"/activate", ""); resp.StatusCode/100 != 2 {
-		t.Fatalf("open the workspace: %d %s", resp.StatusCode, got)
-	}
-	return made.ID
+	return "/api/o/local/w/" + made.ID
 }

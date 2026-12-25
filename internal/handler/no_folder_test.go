@@ -12,25 +12,25 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// A server without an open folder has a store, which may hold tasks from an
-// earlier version. None of them starts, and no other is made.
-func TestNoWorkspace_NothingIsMadeToWork(t *testing.T) {
+// A workspace without a folder still has its tasks. None of them starts, and no
+// other is made.
+func TestNoFolder_NothingIsMadeToWork(t *testing.T) {
 	t.Parallel()
-	a := newAPIWithoutWorkspace(t)
+	a := newAPIWithoutFolder(t)
 	old, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "x", Timeout: 5})
 	must(t, err)
 	task := taskPath(old.ID)
 	for _, tc := range []struct{ method, path, body string }{
-		{http.MethodPost, "/api/tasks", `{"prompt":"x"}`},
-		{http.MethodPost, "/api/tasks/batch", `{"tasks":[{"prompt":"x"}]}`},
+		{http.MethodPost, "/tasks", `{"prompt":"x"}`},
+		{http.MethodPost, "/tasks/batch", `{"tasks":[{"prompt":"x"}]}`},
 		{http.MethodPatch, task, `{"status":"in_progress"}`},
 		{http.MethodPost, task + "/feedback", `{"message":"x"}`},
 		{http.MethodPost, task + "/resume", ""},
 		{http.MethodPost, task + "/sync", ""},
 		{http.MethodPost, task + "/test", ""},
 		{http.MethodPost, task + "/review", ""},
-		{http.MethodPost, "/api/routines", `{"prompt":"x","interval_minutes":5}`},
-		{http.MethodPost, "/api/routines/" + uuid.NewString() + "/trigger", ""},
+		{http.MethodPost, "/routines", `{"prompt":"x","interval_minutes":5}`},
+		{http.MethodPost, "/routines/" + uuid.NewString() + "/trigger", ""},
 	} {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
 			wantReply(t, a.do(tc.method, tc.path, tc.body), http.StatusServiceUnavailable, `"code":"no_workspace"`)
@@ -45,25 +45,25 @@ func TestNoWorkspace_NothingIsMadeToWork(t *testing.T) {
 	}
 }
 
-// Automation can be switched on before a workspace is open. It finds nothing to
-// do and stays healthy.
-func TestNoWorkspace_AutomationStaysHealthy(t *testing.T) {
+// Automation can be switched on in a workspace without a folder. It finds nothing
+// to do and stays healthy.
+func TestNoFolder_AutomationStaysHealthy(t *testing.T) {
 	t.Parallel()
-	a := newAPIWithoutWorkspace(t)
-	rec := a.do(http.MethodPut, "/api/config", `{"autoimplement":true,"autotest":true,"autosubmit":true,"autosync":true,"review":true}`)
+	a := newAPIWithoutFolder(t)
+	rec := a.do(http.MethodPut, "/automation", `{"autoimplement":true,"autotest":true,"autosubmit":true,"autosync":true,"review":true}`)
 	wantReply(t, rec, http.StatusOK, `"autoimplement":true`)
 	health := decode[struct {
 		Watchers []struct {
 			Name    string `json:"name"`
 			Healthy bool   `json:"healthy"`
 		} `json:"watcher_health"`
-	}](t, a.do(http.MethodGet, "/api/config", ""))
+	}](t, a.do(http.MethodGet, "", ""))
 	if len(health.Watchers) == 0 {
-		t.Fatal("the configuration lists no watchers")
+		t.Fatal("the workspace lists no watchers")
 	}
 	for _, w := range health.Watchers {
 		if !w.Healthy {
-			t.Errorf("%s stopped itself because no workspace was open", w.Name)
+			t.Errorf("%s stopped itself because the workspace has no folder", w.Name)
 		}
 	}
 	if n := a.r.started(); n != 0 {

@@ -16,9 +16,9 @@ import (
 	"latere.ai/x/pkg/metrics"
 
 	"latere.ai/x/wallfacer/internal/apicontract"
-	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
 // TestContractRoutes_AllRegisteredInMux asks the server for every route of the
@@ -41,7 +41,7 @@ func TestContractRoutes_AllRegisteredInMux(t *testing.T) {
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},
 	})
-	h := handler.NewHandler(s, r, workdir, []string{workdir}, nil)
+	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
 
 	mux := BuildMux(h, reg, IndexViewData{}, testFS(t), nil, false)
@@ -100,7 +100,7 @@ func TestIdeateRoutesRemoved(t *testing.T) {
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},
 	})
-	h := handler.NewHandler(s, r, workdir, []string{workdir}, nil)
+	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
 	mux := BuildMux(h, reg, IndexViewData{}, testFS(t), nil, false)
 
@@ -148,7 +148,7 @@ func TestRefineRoutesRemoved(t *testing.T) {
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},
 	})
-	h := handler.NewHandler(s, r, workdir, []string{workdir}, nil)
+	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
 	mux := BuildMux(h, reg, IndexViewData{}, testFS(t), nil, false)
 

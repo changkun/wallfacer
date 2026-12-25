@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -96,51 +97,116 @@ func truncate(s string, n int) string {
 	return sanitize.Truncate(s, n)
 }
 
-// getTasks calls GET /api/tasks and returns the body of a successful answer. key
-// is the server key; it is sent when it is known, and a local instance always
-// has one. The error names the server and what went wrong.
-func getTasks(ctx context.Context, addr, key string) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, addr+"/api/tasks?include_archived=false", nil)
+// boardClient asks a server for the board of one of its workspaces.
+type boardClient struct {
+	addr string
+	key  string // the server key; a local instance always has one
+	// workspace is the name or the id of the workspace; empty for the one that was
+	// opened last.
+	workspace string
+}
+
+// get returns the body of a successful answer. The error names the server and
+// what went wrong.
+func (c boardClient) get(ctx context.Context, path string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.addr+path, nil)
 	if err != nil {
-		return nil, fmt.Errorf("server address %s: %w", addr, err)
+		return nil, fmt.Errorf("server address %s: %w", c.addr, err)
 	}
-	if key != "" {
-		req.Header.Set("Authorization", "Bearer "+key)
+	if c.key != "" {
+		req.Header.Set("Authorization", "Bearer "+c.key)
 	}
 	resp, err := otel.HTTPClient().Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("server not reachable at %s: %w", addr, err)
+		return nil, fmt.Errorf("server not reachable at %s: %w", c.addr, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("the server at %s answered %s", addr, resp.Status)
+		return nil, fmt.Errorf("the server at %s answered %s", c.addr, resp.Status)
 	}
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("read the answer of %s: %w", addr, err)
+		return nil, fmt.Errorf("read the answer of %s: %w", c.addr, err)
 	}
 	return body, nil
 }
 
-// fetchTasks returns the tasks of the server at addr.
-func fetchTasks(ctx context.Context, addr, key string) ([]taskSummary, error) {
-	body, err := getTasks(ctx, addr, key)
+func (c boardClient) decode(ctx context.Context, path string, into any) error {
+	body, err := c.get(ctx, path)
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal(body, into, jsonopt.Read); err != nil {
+		return fmt.Errorf("read the answer of %s: %w", c.addr, err)
+	}
+	return nil
+}
+
+// workspaceSummary is the part of a workspace that the command needs.
+type workspaceSummary struct {
+	ID      string   `json:"id"`
+	Org     string   `json:"org"`
+	Name    string   `json:"name"`
+	Folders []string `json:"folders"`
+}
+
+// label is the name of the workspace, or else its folders.
+func (ws workspaceSummary) label() string {
+	return cmp.Or(ws.Name, strings.Join(ws.Folders, ", "), ws.ID)
+}
+
+// tasksPath is the address of the tasks that are not archived.
+func (ws workspaceSummary) tasksPath() string {
+	return "/api/o/" + url.PathEscape(ws.Org) + "/w/" + url.PathEscape(ws.ID) + "/tasks?include_archived=false"
+}
+
+// find returns the workspace that c names.
+func (c boardClient) find(ctx context.Context) (workspaceSummary, error) {
+	var list struct {
+		Workspaces []workspaceSummary `json:"workspaces"` // the one opened last first
+	}
+	if err := c.decode(ctx, "/api/workspaces", &list); err != nil {
+		return workspaceSummary{}, err
+	}
+	for _, ws := range list.Workspaces {
+		if c.workspace == "" || c.workspace == ws.ID || c.workspace == ws.Name {
+			return ws, nil
+		}
+	}
+	if c.workspace == "" {
+		return workspaceSummary{}, fmt.Errorf("the server at %s has no workspace", c.addr)
+	}
+	return workspaceSummary{}, fmt.Errorf("the server at %s has no workspace %q", c.addr, c.workspace)
+}
+
+// board returns the workspace that c names and its tasks.
+func (c boardClient) board(ctx context.Context) (workspaceSummary, []taskSummary, error) {
+	ws, err := c.find(ctx)
+	if err != nil {
+		return ws, nil, err
+	}
+	var tasks []taskSummary
+	err = c.decode(ctx, ws.tasksPath(), &tasks)
+	return ws, tasks, err
+}
+
+// rawTasks returns the tasks of the workspace that c names as the server sent
+// them.
+func (c boardClient) rawTasks(ctx context.Context) ([]byte, error) {
+	ws, err := c.find(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var tasks []taskSummary
-	if err := json.Unmarshal(body, &tasks, jsonopt.Read); err != nil {
-		return nil, fmt.Errorf("read the answer of %s: %w", addr, err)
-	}
-	return tasks, nil
+	return c.get(ctx, ws.tasksPath())
 }
 
 // printBoard renders the formatted board to stdout.
-func printBoard(addr string, tasks []taskSummary) {
+func printBoard(addr, workspace string, tasks []taskSummary) {
 	colour := ansi.ColourFor(os.Stdout)
-	fmt.Printf("%s  %s   %s\n\n",
+	fmt.Printf("%s  %s  %s   %s\n\n",
 		colour.Paint(ansi.Bold, "Wallfacer"),
 		addr,
+		workspace,
 		time.Now().Format("2006-01-02 15:04:05"),
 	)
 
@@ -188,16 +254,17 @@ func RunStatus(configDir string, args []string) {
 	defaultAddr := cmp.Or(os.Getenv("ADDR"), "http://localhost:8080")
 	addr := fs.String("addr", defaultAddr, "wallfacer server address (or ADDR env var)")
 	watch := fs.Bool("watch", false, "re-render every 2 seconds until Ctrl-C")
-	jsonOut := fs.Bool("json", false, "emit raw JSON from /api/tasks for scripting")
+	jsonOut := fs.Bool("json", false, "print the tasks as the JSON that the server sends, for scripting")
+	workspace := fs.String("workspace", "", "name or id of the workspace (default: the one opened last)")
 	_ = fs.Parse(args)
 
 	serverAddr := strings.TrimRight(*addr, "/")
-	apiKey := readServerAPIKey(configDir)
+	client := boardClient{addr: serverAddr, key: readServerAPIKey(configDir), workspace: *workspace}
 	// The command's own root: Ctrl-C ends the process, so nothing cancels it.
 	ctx := context.Background()
 
 	if *jsonOut {
-		body, err := getTasks(ctx, serverAddr, apiKey)
+		body, err := client.rawTasks(ctx)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "wallfacer: %v\n", err)
 			os.Exit(1)
@@ -207,12 +274,12 @@ func RunStatus(configDir string, args []string) {
 	}
 
 	render := func() bool {
-		tasks, err := fetchTasks(ctx, serverAddr, apiKey)
+		ws, tasks, err := client.board(ctx)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "wallfacer: %v\n", err)
 			return false
 		}
-		printBoard(serverAddr, tasks)
+		printBoard(serverAddr, ws.label(), tasks)
 		return true
 	}
 

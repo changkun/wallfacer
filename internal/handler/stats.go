@@ -4,8 +4,9 @@
 package handler
 
 import (
+	"cmp"
+	"fmt"
 	"net/http"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -15,6 +16,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/analytics"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // StatsResponse is the JSON body returned by GET /api/stats. The rows of
@@ -35,13 +37,12 @@ type StatsResponse struct {
 	ByFailureCategory        map[store.FailureCategory]UsageStat `json:"by_failure_category"`
 	TopTasks                 []TaskCostEntry                     `json:"top_tasks"`
 	DailyUsage               []DayStat                           `json:"daily_usage"`
-	AgentSessions            map[string]AgentSessionGroupStat    `json:"agent_sessions"`
+	// AgentSessions are the chats of all workspaces that the caller may see, by
+	// data key. The tasks above are those of one workspace.
+	AgentSessions map[string]AgentSessionGroupStat `json:"agent_sessions"`
 }
 
-// AgentSessionGroupStat aggregates agent-session round usage for one workspace group.
-// The server resolves Paths and Label for the currently active group; stale
-// group keys (past groups no longer in use) are surfaced with Label == key
-// and Paths == nil so the UI can still render totals.
+// AgentSessionGroupStat is what the chats of one workspace have cost.
 type AgentSessionGroupStat struct {
 	Label      string       `json:"label"`
 	Paths      []string     `json:"paths"`
@@ -50,7 +51,7 @@ type AgentSessionGroupStat struct {
 	Timeline   []RoundPoint `json:"timeline"`
 }
 
-// RoundPoint is a single point on the per-group agent-session cost sparkline.
+// RoundPoint is a single point on the chat cost sparkline of a workspace.
 type RoundPoint struct {
 	Timestamp time.Time `json:"timestamp"`
 	CostUSD   float64   `json:"cost_usd"`
@@ -99,74 +100,56 @@ func usageStats[K comparable](rows map[K]analytics.Row) map[K]UsageStat {
 	return stats
 }
 
-// aggregateAgentSessionStats scans `<configDir>/agent-sessions/*/usage.jsonl` for per-
-// group agent-session round records and folds them into AgentSessionGroupStat values.
-// Only records whose Timestamp is strictly after since are included (zero
-// since means all records). The currently active workspace group is resolved
-// to a friendly label and path list; stale group keys are returned with
-// Label == key and Paths == nil.
-//
-// An empty or missing agent-session directory yields an empty map (never nil) so
-// the JSON response serializes as "agent_sessions":{} rather than "agent_sessions":null.
-func aggregateAgentSessionStats(configDir string, activeKey string, activeWorkspaces []string, since time.Time) map[string]AgentSessionGroupStat {
-	result := make(map[string]AgentSessionGroupStat)
-	if configDir == "" {
-		return result
-	}
-	agentSessionDir := store.AgentSessionsRoot(configDir)
-	entries, err := os.ReadDir(agentSessionDir)
+// chatSpending returns what the chats of the workspaces that the caller may see
+// have cost since then, by the data key of the workspace. A workspace without a
+// message since then is left out.
+func (h *Handler) chatSpending(r *http.Request, since time.Time) (map[string]AgentSessionGroupStat, error) {
+	list, err := h.workspace.ListWorkspaces(h.caller(r))
 	if err != nil {
-		return result
+		return nil, err
 	}
-
-	for _, e := range entries {
-		if !e.IsDir() {
-			continue
+	spent := map[string]AgentSessionGroupStat{}
+	for _, ws := range list {
+		rounds, err := store.ReadAgentSessionUsage(h.configDir, ws.DataKey, since)
+		if err != nil {
+			return nil, fmt.Errorf("read what the chats of the workspace %s have cost: %w", ws.ID, err)
 		}
-		key := e.Name()
-		recs, err := store.ReadAgentSessionUsage(configDir, key, since)
-		if err != nil || len(recs) == 0 {
-			continue
+		if len(rounds) > 0 {
+			spent[ws.DataKey] = spendingOfRounds(ws, rounds)
 		}
-		stat := AgentSessionGroupStat{RoundCount: len(recs)}
-		timeline := make([]RoundPoint, 0, len(recs))
-		for _, rec := range recs {
-			stat.Usage.CostUSD += rec.CostUSD
-			stat.Usage.InputTokens += rec.InputTokens
-			stat.Usage.OutputTokens += rec.OutputTokens
-			stat.Usage.CacheReadTokens += rec.CacheReadInputTokens
-			stat.Usage.CacheCreationTokens += rec.CacheCreationTokens
-			timeline = append(timeline, RoundPoint{
-				Timestamp: rec.Timestamp,
-				CostUSD:   rec.CostUSD,
-				Tokens:    rec.InputTokens + rec.OutputTokens,
-			})
-		}
-		stat.Usage.Count = len(recs)
-		slices.SortFunc(timeline, func(a, b RoundPoint) int {
-			return a.Timestamp.Compare(b.Timestamp)
-		})
-		stat.Timeline = timeline
-		if key == activeKey {
-			stat.Paths = slices.Clone(activeWorkspaces)
-			stat.Label = agentSessionGroupLabel(activeWorkspaces)
-		} else {
-			stat.Label = key
-		}
-		result[key] = stat
 	}
-	return result
+	return spent, nil
 }
 
-// agentSessionGroupLabel builds a human-readable label from a workspace group's
-// paths by joining their basenames. Empty input yields an empty string.
-func agentSessionGroupLabel(paths []string) string {
-	if len(paths) == 0 {
-		return ""
+func spendingOfRounds(ws workspace.Workspace, rounds []store.TurnUsageRecord) AgentSessionGroupStat {
+	stat := AgentSessionGroupStat{
+		Label:      cmp.Or(ws.Name, folderNames(ws.Folders)),
+		Paths:      ws.Folders,
+		RoundCount: len(rounds),
+		Usage:      UsageStat{Count: len(rounds)},
+		Timeline:   make([]RoundPoint, 0, len(rounds)),
 	}
-	names := make([]string, 0, len(paths))
-	for _, p := range paths {
-		names = append(names, filepath.Base(p))
+	for _, round := range rounds {
+		stat.Usage.CostUSD += round.CostUSD
+		stat.Usage.InputTokens += round.InputTokens
+		stat.Usage.OutputTokens += round.OutputTokens
+		stat.Usage.CacheReadTokens += round.CacheReadInputTokens
+		stat.Usage.CacheCreationTokens += round.CacheCreationTokens
+		stat.Timeline = append(stat.Timeline, RoundPoint{
+			Timestamp: round.Timestamp,
+			CostUSD:   round.CostUSD,
+			Tokens:    round.InputTokens + round.OutputTokens,
+		})
+	}
+	slices.SortFunc(stat.Timeline, func(a, b RoundPoint) int { return a.Timestamp.Compare(b.Timestamp) })
+	return stat
+}
+
+// folderNames joins the names of folders, for a workspace without a name.
+func folderNames(folders []string) string {
+	names := make([]string, 0, len(folders))
+	for _, folder := range folders {
+		names = append(names, filepath.Base(folder))
 	}
 	return strings.Join(names, ", ")
 }
@@ -189,6 +172,11 @@ func (b *Board) GetStats(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	chats, err := b.chatSpending(r, period.Since())
+	if err != nil {
+		fail(w, r, failInternal, err)
+		return
+	}
 	resp := StatsResponse{
 		TotalCostUSD:             report.Total.CostUSD,
 		TotalInputTokens:         report.Total.InputTokens,
@@ -204,6 +192,7 @@ func (b *Board) GetStats(w http.ResponseWriter, r *http.Request) {
 		ByFailureCategory:        usageStats(report.ByFailure),
 		TopTasks:                 make([]TaskCostEntry, 0, len(report.TopTasks)),
 		DailyUsage:               make([]DayStat, 0, len(report.Days)),
+		AgentSessions:            chats,
 	}
 	for _, top := range report.TopTasks {
 		resp.TopTasks = append(resp.TopTasks, TaskCostEntry{
@@ -216,11 +205,5 @@ func (b *Board) GetStats(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	vis := b.visibleWorkspaces(r.Context())
-	activeKey := ""
-	if len(vis) > 0 {
-		activeKey = b.activeDataKey()
-	}
-	resp.AgentSessions = aggregateAgentSessionStats(b.configDir, activeKey, vis, period.Since())
 	httpjson.Write(w, http.StatusOK, resp)
 }

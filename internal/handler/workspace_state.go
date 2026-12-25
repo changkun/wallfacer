@@ -1,0 +1,128 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler
+
+import (
+	"context"
+	"net/http"
+
+	"latere.ai/x/pkg/httpjson"
+
+	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
+	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workspace"
+)
+
+// workspaceState is what the console needs to know about the workspace that it
+// shows, apart from its tasks.
+//
+//ts:export WorkspaceState
+type workspaceState struct {
+	Workspace     workspaceDTO         `json:"workspace"`
+	ParallelLimit int                  `json:"parallel_limit"` // how many of its tasks run at once, 0 for any number
+	Automation    automationSwitches   `json:"automation"`
+	WatcherHealth []watcherHealthEntry `json:"watcher_health"`
+	PayloadLimits store.PayloadLimits  `json:"payload_limits"`
+}
+
+// GetWorkspace returns the workspace with its settings and the state of its
+// automation.
+func (b *Board) GetWorkspace(w http.ResponseWriter, r *http.Request) {
+	state := workspaceState{
+		Workspace:     b.workspaceDTO(r, b.record()),
+		Automation:    b.automationSwitches(),
+		WatcherHealth: make([]watcherHealthEntry, 0, len(b.breakers)),
+		PayloadLimits: b.store.GetPayloadLimits(),
+	}
+	if limit := b.maxConcurrentTasks(); limit != unlimitedTasks {
+		state.ParallelLimit = limit
+	}
+	for _, name := range []string{"auto-promote", "auto-retry", "auto-test", "auto-submit", "auto-sync", "auto-review"} {
+		state.WatcherHealth = append(state.WatcherHealth, b.breakers[name].healthEntry(name))
+	}
+	httpjson.Write(w, http.StatusOK, state)
+}
+
+// automationSwitches says what the automation of a workspace does by itself.
+//
+//ts:export AutomationSwitches
+type automationSwitches struct {
+	Autoimplement bool `json:"autoimplement"`
+	Autotest      bool `json:"autotest"`
+	Autosubmit    bool `json:"autosubmit"`
+	Autosync      bool `json:"autosync"`
+	Review        bool `json:"review"`
+}
+
+func (b *Board) automationSwitches() automationSwitches {
+	return automationSwitches{
+		Autoimplement: b.AutoimplementEnabled(),
+		Autotest:      b.AutotestEnabled(),
+		Autosubmit:    b.AutosubmitEnabled(),
+		Autosync:      b.AutosyncEnabled(),
+		Review:        b.ReviewEnabled(),
+	}
+}
+
+// UpdateAutomation sets the switches of the workspace that the body has, and
+// returns all of them. What was switched on starts at once.
+func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
+	req, ok := decodeBody[struct {
+		Autoimplement *bool `json:"autoimplement"`
+		Autotest      *bool `json:"autotest"`
+		Autosubmit    *bool `json:"autosubmit"`
+		Autosync      *bool `json:"autosync"`
+		Review        *bool `json:"review"`
+	}](w, r)
+	if !ok {
+		return
+	}
+	if value(req.Review) && !wadversarial.Supported.Load() {
+		fail(w, r, failReviewUnsupported, nil)
+		return
+	}
+	// All switches are set before the first pass starts: a pass that submits must
+	// know that the same request asks for reviews.
+	var passes []func(context.Context)
+	for _, sw := range []struct {
+		wanted *bool
+		set    func(bool)
+		pass   func(context.Context)
+	}{
+		{req.Autoimplement, b.SetAutoimplement, b.tryAutoPromote},
+		{req.Autotest, b.SetAutotest, b.tryAutoTest},
+		{req.Autosubmit, b.SetAutosubmit, b.tryAutoSubmit},
+		{req.Autosync, b.SetAutosync, b.checkAndSyncWaitingTasks},
+		{req.Review, b.SetReview, b.tryAutoReview},
+	} {
+		if sw.wanted == nil {
+			continue
+		}
+		sw.set(*sw.wanted)
+		if *sw.wanted {
+			passes = append(passes, sw.pass)
+		}
+	}
+	b.startPasses(passes...)
+	if err := b.workspace.SetSwitches(b.id, workspace.Switches{
+		Autoimplement: req.Autoimplement, Autotest: req.Autotest,
+		Autosubmit: req.Autosubmit, Autosync: req.Autosync, Review: req.Review,
+	}); err != nil {
+		// The switches are in force either way; only a restart loses them.
+		logger.Handler.WarnContext(r.Context(), "the automation switches could not be saved", "workspace", b.id, "error", err)
+	}
+	httpjson.Write(w, http.StatusOK, b.automationSwitches())
+}
+
+// startPasses runs each pass of the automation once in the background. It has a
+// context of its own and not the request's: it outlives the request, and what it
+// records is the automation's doing and carries no caller.
+//
+//nolint:contextcheck // the passes outlive the request that asked for them
+func (b *Board) startPasses(passes ...func(context.Context)) {
+	for _, pass := range passes {
+		b.goBackground("automation-pass", func() { pass(context.Background()) })
+	}
+}

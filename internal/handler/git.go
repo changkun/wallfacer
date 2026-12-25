@@ -32,7 +32,7 @@ import (
 
 var (
 	failGitFolder = newFailure(http.StatusBadRequest, "git_folder_not_in_workspace",
-		"This folder does not belong to the open workspace.")
+		"This folder does not belong to the workspace.")
 	failGitNoRepository = newFailure(http.StatusBadRequest, "git_no_repository",
 		"This folder is not a git repository.")
 	failGitBranchName = newFailure(http.StatusBadRequest, "git_branch_name_invalid",
@@ -138,7 +138,7 @@ func taskBlocksWorkspaceMutation(task store.Task, workspace string) bool {
 // refuseIfTasksDepend answers the request when tasks still need the folder's
 // git state as it is, and reports whether it did.
 func (b *Board) refuseIfTasksDepend(w http.ResponseWriter, r *http.Request, folder string) bool {
-	s := b.currentStore()
+	s := b.store
 	var blocking []store.Task
 	for _, status := range workspaceMutationGuardStatuses() {
 		for _, task := range s.ListTasksByStatus(r.Context(), status) {
@@ -166,7 +166,7 @@ func (b *Board) refuseIfTasksDepend(w http.ResponseWriter, r *http.Request, fold
 
 // GitStatus returns git status for every workspace visible to the caller.
 func (b *Board) GitStatus(w http.ResponseWriter, r *http.Request) {
-	httpjson.Write(w, http.StatusOK, collectWorkspaceStatuses(b.visibleWorkspaces(r.Context())))
+	httpjson.Write(w, http.StatusOK, collectWorkspaceStatuses(b.folders()))
 }
 
 // gitPollInterval is how often GitStatusStream asks git.
@@ -181,7 +181,7 @@ func (b *Board) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 	}
 	var sent []byte
 	sendChanged := func(ctx context.Context) error {
-		now, err := json.Marshal(collectWorkspaceStatuses(b.visibleWorkspaces(ctx)), jsonopt.Write)
+		now, err := json.Marshal(collectWorkspaceStatuses(b.folders()), jsonopt.Write)
 		if err != nil || bytes.Equal(now, sent) {
 			return err
 		}
@@ -215,7 +215,7 @@ func (b *Board) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 // requireGitFolder checks that a request may run git in a folder, and answers
 // it when it may not.
 func (b *Board) requireGitFolder(w http.ResponseWriter, r *http.Request, folder string) bool {
-	if !b.isAllowedWorkspace(r.Context(), folder) {
+	if !b.hasFolder(folder) {
 		fail(w, r, failGitFolder, nil)
 		return false
 	}
@@ -425,7 +425,7 @@ type taskDiff struct {
 // both only until the task changes. ETag and
 // Cache-Control headers are set so browsers can issue conditional requests.
 func (b *Board) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s := b.currentStore()
+	s := b.store
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, err)
@@ -594,7 +594,7 @@ func (b *Board) OpenFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := cmp.Or(req.Workspace, req.Path)
-	if !b.isAllowedWorkspace(r.Context(), folder) {
+	if !b.hasFolder(folder) {
 		fail(w, r, failGitFolder, nil)
 		return
 	}
@@ -616,10 +616,8 @@ func (b *Board) OpenFolder(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusOK, statusAnswer{Status: "ok"})
 }
 
-// isAllowedWorkspace checks that the workspace path is one the server was
-// started with AND is visible to the request's principal. The visibility
-// check keeps an org-scoped workspace from being read or mutated through a
-// session that config.go reports as having "no workspace".
-func (b *Board) isAllowedWorkspace(ctx context.Context, ws string) bool {
-	return slices.Contains(b.visibleWorkspaces(ctx), ws)
+// hasFolder reports whether a path is one of the folders of the workspace. A
+// request names the folder it is about, and may not name any other.
+func (b *Board) hasFolder(path string) bool {
+	return slices.Contains(b.folders(), path)
 }

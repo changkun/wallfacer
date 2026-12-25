@@ -25,16 +25,16 @@ func TestTaskOwner_RoutinesAndSpecs(t *testing.T) {
 	made := decode[struct {
 		ID string `json:"id"`
 	}](t, a.do(http.MethodPost, "/api/workspaces", `{"folders":["`+filepath.ToSlash(repo)+`"]}`))
-	wantReply(t, a.do(http.MethodPost, "/api/workspaces/"+made.ID+"/activate", ""), http.StatusOK, "")
+	a.ws = made.ID
 
 	routine := decode[struct {
 		ID string `json:"id"`
-	}](t, a.do(http.MethodPost, "/api/routines", `{"prompt":"look for broken links","interval_minutes":60}`))
-	wantReply(t, a.do(http.MethodPost, "/api/routines/"+routine.ID+"/trigger", ""), http.StatusAccepted, "")
+	}](t, a.do(http.MethodPost, "/routines", `{"prompt":"look for broken links","interval_minutes":60}`))
+	wantReply(t, a.do(http.MethodPost, "/routines/"+routine.ID+"/trigger", ""), http.StatusAccepted, "")
 	a.settle(t)
-	wantReply(t, a.do(http.MethodPost, "/api/specs/transition", `{"action":"dispatch","paths":["specs/local/links.md"]}`), http.StatusCreated, "")
+	wantReply(t, a.do(http.MethodPost, "/specs/transition", `{"action":"dispatch","paths":["specs/local/links.md"]}`), http.StatusCreated, "")
 
-	tasks := decode[[]store.Task](t, a.do(http.MethodGet, "/api/tasks", ""))
+	tasks := decode[[]store.Task](t, a.do(http.MethodGet, "/tasks", ""))
 	if len(tasks) != 3 {
 		t.Fatalf("the board has %d tasks, want the routine, its task and the task of the spec", len(tasks))
 	}

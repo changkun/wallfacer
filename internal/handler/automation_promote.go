@@ -19,12 +19,14 @@ import (
 )
 
 // StartAutoPromoter starts tasks of the backlog whenever a task changed and
-// there is room, and at the time that a task is scheduled for. The interval is
-// for what no change announces.
+// there is room, and at the time that a task is scheduled for. The task can be of
+// another board, because a task that ends makes room on the server for all of
+// them. The interval is for what no change announces.
 func (b *Board) StartAutoPromoter(ctx context.Context) {
 	b.startWatcher(ctx, "auto-promote", watcher.Config{
-		Wake:     b.newResubscribingWakeSource(),
+		Wake:     b.boards.changed,
 		Interval: constants.AutoPromoteInterval,
+		Init:     b.tryAutoPromote, // what is left in the backlog from before the server started
 		Action:   b.tryAutoPromote,
 		Shutdown: b.stopScheduledPromote,
 	})
@@ -39,7 +41,7 @@ func (b *Board) tryAutoPromote(ctx context.Context) {
 	if !b.AutoimplementEnabled() || b.breakers["auto-promote"].isOpen() {
 		return
 	}
-	s := b.currentStore()
+	s := b.store
 	failed := b.findFailedTests(ctx, s)
 	ready := b.findReadyTasks(ctx, s)
 	if len(failed)+len(ready) == 0 {
@@ -97,7 +99,7 @@ func (b *Board) replyToFailedTests(ctx context.Context, s *store.Store, tasks []
 	return started
 }
 
-// hasRoom reports whether one more task may run.
+// hasRoom reports whether one more task of the board may run.
 func (b *Board) hasRoom(s *store.Store) bool {
 	return s.CountRegularInProgress() < b.maxConcurrentTasks()
 }
@@ -150,11 +152,11 @@ func isDue(t *store.Task) bool {
 	return t.ScheduledAt == nil || !time.Now().Before(*t.ScheduledAt)
 }
 
-// startReadyTasks starts tasks until there is no more room, and returns how many
-// started. The caller holds promoteMu.
+// startReadyTasks starts tasks until there is no more room, on the board or on the
+// server, and returns how many started. The caller holds promoteMu.
 func (b *Board) startReadyTasks(ctx context.Context, s *store.Store, tasks []uuid.UUID) (started int) {
 	for _, id := range tasks {
-		if !b.hasRoom(s) {
+		if !b.hasRoom(s) || !b.serverHasRoom() {
 			b.incAutoimplementAction("auto_promoter", "skipped_capacity")
 			return started
 		}

@@ -22,11 +22,11 @@ import (
 // Query param: archived=1 (or true) includes archived specs and tasks,
 // matching the Map's "Show archived" toggle. Default excludes them.
 func (b *Board) GetGraph(w http.ResponseWriter, r *http.Request) {
-	s := b.currentStore()
+	s := b.store
 	archived := r.URL.Query().Get("archived")
 	includeArchived := archived == "1" || archived == "true"
 
-	tree := b.specTree(r.Context())
+	tree := b.specTree()
 	// Archived tasks are always read: one that is done satisfies those that wait
 	// for it, shown or not.
 	tasks := s.TasksForPrincipal(r.Context(), principalFromRequest(r), true)

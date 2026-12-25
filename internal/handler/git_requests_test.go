@@ -29,12 +29,12 @@ func TestGitRequest_FolderWithoutGitIsRefused(t *testing.T) {
 	folder := t.TempDir()
 	a := newAPI(t, folder)
 	for _, path := range []string{"push", "sync", "rebase-on-main"} {
-		wantReply(t, a.do(http.MethodPost, "/api/git/"+path, workspaceBody(t, folder)), http.StatusBadRequest, `"code":"git_no_repository"`)
+		wantReply(t, a.do(http.MethodPost, "/git/"+path, workspaceBody(t, folder)), http.StatusBadRequest, `"code":"git_no_repository"`)
 	}
 	for _, path := range []string{"checkout", "create-branch"} {
-		wantReply(t, a.do(http.MethodPost, "/api/git/"+path, workspaceBody(t, folder, "x")), http.StatusBadRequest, `"code":"git_no_repository"`)
+		wantReply(t, a.do(http.MethodPost, "/git/"+path, workspaceBody(t, folder, "x")), http.StatusBadRequest, `"code":"git_no_repository"`)
 	}
-	wantReply(t, a.do(http.MethodGet, "/api/git/branches?workspace="+queryEscape(folder), ""), http.StatusBadRequest, `"code":"git_no_repository"`)
+	wantReply(t, a.do(http.MethodGet, "/git/branches?workspace="+queryEscape(folder), ""), http.StatusBadRequest, `"code":"git_no_repository"`)
 }
 
 // Both ways of catching up move the local commits on top of the remote ones.
@@ -47,7 +47,7 @@ func TestGitRequest_CatchUpKeepsLocalCommits(t *testing.T) {
 			commitFile(t, repo, "local.txt", "local\n")
 
 			a := newAPI(t, repo)
-			wantReply(t, a.do(http.MethodPost, "/api/git/"+path, workspaceBody(t, repo)), http.StatusOK, "output")
+			wantReply(t, a.do(http.MethodPost, "/git/"+path, workspaceBody(t, repo)), http.StatusOK, "output")
 			if got := git(t, repo, "log", "--format=%s", "-2"); got != "write local.txt\nwrite remote.txt" {
 				t.Errorf("history = %q, want the local commit on top of the remote one", got)
 			}
@@ -64,7 +64,7 @@ func TestGitRequest_ConflictLeavesTheWorkspaceAsItWas(t *testing.T) {
 	head := git(t, repo, "rev-parse", "HEAD")
 
 	a := newAPI(t, repo)
-	wantReply(t, a.do(http.MethodPost, "/api/git/sync", workspaceBody(t, repo)), http.StatusConflict, `"code":"git_rebase_conflict"`)
+	wantReply(t, a.do(http.MethodPost, "/git/sync", workspaceBody(t, repo)), http.StatusConflict, `"code":"git_rebase_conflict"`)
 	if got := git(t, repo, "rev-parse", "HEAD"); got != head {
 		t.Errorf("HEAD moved from %s to %s", head, got)
 	}
@@ -88,9 +88,9 @@ func TestGitRequest_GitFailuresAreShown(t *testing.T) {
 	repo, origin := newClone(t)
 	must(t, os.RemoveAll(origin))
 	a := newAPI(t, repo)
-	wantReply(t, a.do(http.MethodPost, "/api/git/sync", workspaceBody(t, repo)), http.StatusInternalServerError, `"code":"git_fetch_failed"`)
-	wantReply(t, a.do(http.MethodPost, "/api/git/checkout", workspaceBody(t, repo, "nowhere")), http.StatusConflict, "nowhere")
-	wantReply(t, a.do(http.MethodPost, "/api/git/create-branch", workspaceBody(t, repo, "main")), http.StatusConflict, "already exists")
+	wantReply(t, a.do(http.MethodPost, "/git/sync", workspaceBody(t, repo)), http.StatusInternalServerError, `"code":"git_fetch_failed"`)
+	wantReply(t, a.do(http.MethodPost, "/git/checkout", workspaceBody(t, repo, "nowhere")), http.StatusConflict, "nowhere")
+	wantReply(t, a.do(http.MethodPost, "/git/create-branch", workspaceBody(t, repo, "main")), http.StatusConflict, "already exists")
 	if got := git(t, repo, "branch", "--show-current"); got != "main" {
 		t.Errorf("current branch = %q, want main", got)
 	}
@@ -102,7 +102,7 @@ func TestGitRequest_SyncWaitsForDependingTasks(t *testing.T) {
 	repo := newRepo(t)
 	a := newAPI(t, repo)
 	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, repo)
-	wantReply(t, a.do(http.MethodPost, "/api/git/sync", workspaceBody(t, repo)), http.StatusConflict, id.String())
+	wantReply(t, a.do(http.MethodPost, "/git/sync", workspaceBody(t, repo)), http.StatusConflict, id.String())
 }
 
 type taskDiff struct {
@@ -237,7 +237,7 @@ func TestGitRequest_UnfinishedOperationIsLeftAlone(t *testing.T) {
 				if path == "checkout" || path == "create-branch" {
 					branch = []string{"other"}
 				}
-				wantReply(t, a.do(http.MethodPost, "/api/git/"+path, workspaceBody(t, repo, branch...)),
+				wantReply(t, a.do(http.MethodPost, "/git/"+path, workspaceBody(t, repo, branch...)),
 					http.StatusConflict, `"code":"git_operation_in_progress"`)
 				if got := git(t, repo, "status"); got != state {
 					t.Fatalf("after %s git says\n%s\nwant\n%s", path, got, state)

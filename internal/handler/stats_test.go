@@ -1,152 +1,83 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package handler
+package handler_test
 
 import (
+	"net/http"
+	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
-	"latere.ai/x/wallfacer/internal/prompts"
+	"latere.ai/x/pkg/authkit"
+
+	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
-// --- Agent-session section ---
-
-func TestAggregateAgentSessionStats_EmptyDir(t *testing.T) {
-	t.Parallel()
-	configDir := t.TempDir()
-	got := aggregateAgentSessionStats(configDir, "", nil, time.Time{})
-	if got == nil {
-		t.Fatal("got nil, want non-nil empty map")
+// dataKey returns the name under which the chats of the workspace a.ws are kept.
+func dataKey(t *testing.T, a *api) string {
+	t.Helper()
+	list, err := workspace.LoadGroups(a.config)
+	must(t, err)
+	i := slices.IndexFunc(list, func(ws workspace.Workspace) bool { return ws.ID == a.ws })
+	if i < 0 {
+		t.Fatalf("there is no workspace %s", a.ws)
 	}
-	if len(got) != 0 {
-		t.Errorf("want empty map, got %d entries", len(got))
+	return list[i].DataKey
+}
+
+// TestStats_ChatsOfTheWorkspacesOfTheCaller asks what the chats have cost, where
+// the caller has a workspace with a name and one without, and somebody else has
+// one too.
+func TestStats_ChatsOfTheWorkspacesOfTheCaller(t *testing.T) {
+	t.Parallel()
+	a := newManagedAPI(t)
+	base := time.Now().UTC().Truncate(time.Second)
+	spend := func(rounds ...store.TurnUsageRecord) string {
+		key := dataKey(t, a)
+		for _, round := range rounds {
+			must(t, store.AppendAgentSessionUsage(a.config, key, round))
+		}
+		return key
+	}
+	a.user = &authkit.Identity{Sub: "bob"}
+	a.ws = a.createWorkspace(t, "a secret project", t.TempDir()).ID
+	spend(store.TurnUsageRecord{Timestamp: base, CostUSD: 7})
+	a.user = &authkit.Identity{Sub: "alice"}
+	folder := t.TempDir()
+	a.ws = a.createWorkspace(t, "", folder).ID
+	unnamed := spend(store.TurnUsageRecord{Timestamp: base, InputTokens: 100, OutputTokens: 40, CostUSD: 0.5})
+	a.createWorkspace(t, "without a message", t.TempDir())
+	a.ws = a.createWorkspace(t, "Parser", t.TempDir()).ID
+	named := spend( // written out of order
+		store.TurnUsageRecord{Timestamp: base.Add(2 * time.Minute), InputTokens: 20, OutputTokens: 8, CacheReadInputTokens: 3, CostUSD: 0.02},
+		store.TurnUsageRecord{Timestamp: base, InputTokens: 10, OutputTokens: 5, CacheCreationTokens: 2, CostUSD: 0.01},
+	)
+
+	rec := a.do(http.MethodGet, "/stats", "")
+	wantReply(t, rec, http.StatusOK, "")
+	chats := decode[handler.StatsResponse](t, rec).AgentSessions
+	if len(chats) != 2 {
+		t.Fatalf("the chats of %d workspaces are counted, want 2: %s", len(chats), rec.Body)
+	}
+	if got := chats[unnamed]; got.Label != filepath.Base(folder) || !slices.Equal(got.Paths, []string{folder}) || got.RoundCount != 1 || got.Usage.CostUSD != 0.5 {
+		t.Errorf("the workspace without a name has %+v", got)
+	}
+	got := chats[named]
+	if want := (handler.UsageStat{CostUSD: 0.03, InputTokens: 30, OutputTokens: 13, CacheReadTokens: 3, CacheCreationTokens: 2, Count: 2}); got.Usage != want || got.RoundCount != 2 || got.Label != "Parser" {
+		t.Errorf("the workspace has %+v, want %+v", got, want)
+	}
+	if len(got.Timeline) != 2 || !got.Timeline[0].Timestamp.Equal(base) || got.Timeline[0].Tokens != 15 {
+		t.Errorf("the rounds are %+v, want the oldest first", got.Timeline)
 	}
 }
 
-func TestAggregateAgentSessionStats_Aggregation(t *testing.T) {
+// A server on which nobody has written in a chat answers with an empty object,
+// which the console can list.
+func TestStats_WithoutChats(t *testing.T) {
 	t.Parallel()
-	configDir := t.TempDir()
-	base := time.Now().UTC().Truncate(time.Second)
-
-	wsA := []string{"/repo/a"}
-	wsB := []string{"/repo/b"}
-	keyA := prompts.WorkspaceDataKey(wsA)
-	keyB := prompts.WorkspaceDataKey(wsB)
-
-	for i, rec := range []store.TurnUsageRecord{
-		{Turn: 1, Timestamp: base, InputTokens: 10, OutputTokens: 5, CostUSD: 0.01},
-		{Turn: 2, Timestamp: base.Add(time.Minute), InputTokens: 20, OutputTokens: 8, CostUSD: 0.02},
-	} {
-		if err := store.AppendAgentSessionUsage(configDir, keyA, rec); err != nil {
-			t.Fatalf("append A[%d]: %v", i, err)
-		}
-	}
-	if err := store.AppendAgentSessionUsage(configDir, keyB, store.TurnUsageRecord{
-		Turn: 1, Timestamp: base, InputTokens: 100, OutputTokens: 40, CostUSD: 0.5,
-	}); err != nil {
-		t.Fatalf("append B: %v", err)
-	}
-
-	got := aggregateAgentSessionStats(configDir, prompts.WorkspaceDataKey(wsA), wsA, time.Time{})
-
-	if len(got) != 2 {
-		t.Fatalf("want 2 groups, got %d", len(got))
-	}
-
-	a := got[keyA]
-	if a.RoundCount != 2 {
-		t.Errorf("A.RoundCount = %d, want 2", a.RoundCount)
-	}
-	if a.Usage.CostUSD != 0.03 {
-		t.Errorf("A.Usage.CostUSD = %v, want 0.03", a.Usage.CostUSD)
-	}
-	if a.Usage.InputTokens != 30 || a.Usage.OutputTokens != 13 {
-		t.Errorf("A.Usage tokens = (%d,%d), want (30,13)", a.Usage.InputTokens, a.Usage.OutputTokens)
-	}
-	if len(a.Paths) != 1 || a.Paths[0] != "/repo/a" {
-		t.Errorf("A.Paths = %v, want [/repo/a] (active group should be resolved)", a.Paths)
-	}
-	if a.Label != "a" {
-		t.Errorf("A.Label = %q, want %q", a.Label, "a")
-	}
-
-	b := got[keyB]
-	if b.RoundCount != 1 {
-		t.Errorf("B.RoundCount = %d, want 1", b.RoundCount)
-	}
-	// B is a stale group (not the active workspaces) — Paths nil, Label is the key.
-	if b.Paths != nil {
-		t.Errorf("B.Paths = %v, want nil for stale group", b.Paths)
-	}
-	if b.Label != keyB {
-		t.Errorf("B.Label = %q, want key %q for stale group", b.Label, keyB)
-	}
-}
-
-func TestAggregateAgentSessionStats_RespectsSince(t *testing.T) {
-	t.Parallel()
-	configDir := t.TempDir()
-	base := time.Now().UTC().Truncate(time.Second)
-	ws := []string{"/repo/a"}
-	key := prompts.WorkspaceDataKey(ws)
-
-	records := []store.TurnUsageRecord{
-		{Turn: 1, Timestamp: base.Add(-2 * time.Hour), InputTokens: 10, CostUSD: 0.01},
-		{Turn: 2, Timestamp: base.Add(-1 * time.Hour), InputTokens: 20, CostUSD: 0.02},
-		{Turn: 3, Timestamp: base, InputTokens: 30, CostUSD: 0.03},
-	}
-	for i, rec := range records {
-		if err := store.AppendAgentSessionUsage(configDir, key, rec); err != nil {
-			t.Fatalf("append[%d]: %v", i, err)
-		}
-	}
-
-	since := base.Add(-30 * time.Minute)
-	got := aggregateAgentSessionStats(configDir, prompts.WorkspaceDataKey(ws), ws, since)
-
-	stat, ok := got[key]
-	if !ok {
-		t.Fatal("expected group in response")
-	}
-	if stat.RoundCount != 1 {
-		t.Errorf("RoundCount = %d, want 1 (only turn 3 post-cutoff)", stat.RoundCount)
-	}
-	if stat.Usage.CostUSD != 0.03 {
-		t.Errorf("Usage.CostUSD = %v, want 0.03", stat.Usage.CostUSD)
-	}
-	if len(stat.Timeline) != 1 {
-		t.Errorf("Timeline length = %d, want 1", len(stat.Timeline))
-	}
-}
-
-func TestAggregateAgentSessionStats_TimelineOrdered(t *testing.T) {
-	t.Parallel()
-	configDir := t.TempDir()
-	base := time.Now().UTC().Truncate(time.Second)
-	ws := []string{"/repo/a"}
-	key := prompts.WorkspaceDataKey(ws)
-
-	// Append out of chronological order (timestamps jump).
-	for i, rec := range []store.TurnUsageRecord{
-		{Turn: 2, Timestamp: base.Add(2 * time.Minute), CostUSD: 0.02, InputTokens: 20},
-		{Turn: 1, Timestamp: base, CostUSD: 0.01, InputTokens: 10},
-		{Turn: 3, Timestamp: base.Add(5 * time.Minute), CostUSD: 0.05, InputTokens: 50},
-	} {
-		if err := store.AppendAgentSessionUsage(configDir, key, rec); err != nil {
-			t.Fatalf("append[%d]: %v", i, err)
-		}
-	}
-
-	got := aggregateAgentSessionStats(configDir, prompts.WorkspaceDataKey(ws), ws, time.Time{})
-	tl := got[key].Timeline
-	if len(tl) != 3 {
-		t.Fatalf("Timeline length = %d, want 3", len(tl))
-	}
-	for i := 1; i < len(tl); i++ {
-		if tl[i].Timestamp.Before(tl[i-1].Timestamp) {
-			t.Errorf("Timeline not ascending at index %d: %v before %v", i, tl[i-1].Timestamp, tl[i].Timestamp)
-		}
-	}
+	wantReply(t, newAPI(t).do(http.MethodGet, "/stats", ""), http.StatusOK, `"agent_sessions":{}`)
 }

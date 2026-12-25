@@ -30,6 +30,11 @@ func (r Route) FullPattern() string {
 	return r.Method + " " + r.Pattern
 }
 
+// InWorkspace is how the address of every route about a workspace starts, and only
+// of those: such a route is answered by the board of the workspace, to those who
+// may see it.
+const InWorkspace = "/api/o/{org}/w/{workspace}"
+
 // Routes is the single source of truth for all HTTP API endpoints.
 // The order here determines the order in generated artifacts.
 var Routes = []Route{
@@ -42,7 +47,7 @@ var Routes = []Route{
 		Tags:        []string{"debug"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/debug/spans", Name: "GetSpanStats",
+		Method: http.MethodGet, Pattern: InWorkspace + "/debug/spans", Name: "GetSpanStats",
 		Description: "Aggregate span timing statistics across all tasks.",
 		Tags:        []string{"debug"},
 	},
@@ -52,12 +57,12 @@ var Routes = []Route{
 		Tags:        []string{"debug"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/debug/board", Name: "BoardManifest",
+		Method: http.MethodGet, Pattern: InWorkspace + "/debug/board", Name: "BoardManifest",
 		Description: "Board manifest as seen by a hypothetical new task (no self-task, no worktree mounts).",
 		Tags:        []string{"debug"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/tasks/{id}/board", Name: "TaskBoardManifest",
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/board", Name: "TaskBoardManifest",
 		Description: "Board manifest as it appeared to a specific task (is_self=true, MountWorktrees applied).",
 		Tags:        []string{"tasks", "debug"},
 	},
@@ -65,7 +70,7 @@ var Routes = []Route{
 	// --- File listing ---
 
 	{
-		Method: http.MethodGet, Pattern: "/api/files", Name: "GetFiles",
+		Method: http.MethodGet, Pattern: InWorkspace + "/files", Name: "GetFiles",
 		Description: "File listing for @ mention autocomplete.",
 		Tags:        []string{"files"},
 	},
@@ -74,12 +79,12 @@ var Routes = []Route{
 
 	{
 		Method: http.MethodGet, Pattern: "/api/config", Name: "GetConfig",
-		Description: "Get server configuration (workspaces, autoimplement flags, sandbox list).",
+		Description: "Get the settings of the server: its version, the agents that can be used, sign-in and GitHub.",
 		Tags:        []string{"config"},
 	},
 	{
 		Method: http.MethodPut, Pattern: "/api/config", Name: "UpdateConfig",
-		Description: "Update server configuration (autoimplement, autotest, autosubmit, sandbox assignments).",
+		Description: "Change the settings of the server that the body has (autopush).",
 		Tags:        []string{"config"},
 	},
 
@@ -97,7 +102,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/workspaces", Name: "ListWorkspaces",
-		Description: "List workspaces visible to the caller, the one opened last first, each flagged active or dormant.",
+		Description: "List workspaces visible to the caller, the one opened last first.",
 		Tags:        []string{"workspaces"},
 	},
 	{
@@ -112,39 +117,49 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodDelete, Pattern: "/api/workspaces/{id}", Name: "DeleteWorkspace",
-		Description: "Delete a workspace record (its data directory is left on disk).",
+		Description: "Delete a workspace with its tasks and chats. The requests about it that are still open end.",
 		Tags:        []string{"workspaces"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/workspaces/{id}/activate", Name: "ActivateWorkspace",
-		Description: "Activate a workspace by id and switch the scoped task board.",
+		Method: http.MethodPost, Pattern: "/api/workspaces/{id}/open", Name: "OpenWorkspace",
+		Description: "Open a workspace, remember it as the one opened last, and return what GetWorkspace does. Nobody else's window changes.",
+		Tags:        []string{"workspaces"},
+	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace, Name: "GetWorkspace",
+		Description: "Get a workspace: its folders, its limit of parallel tasks, its automation switches and the state of its watchers.",
+		Tags:        []string{"workspaces"},
+	},
+	{
+		Method: http.MethodPut, Pattern: InWorkspace + "/automation", Name: "UpdateAutomation",
+		Description: "Set the automation switches of a workspace that the body has (autoimplement, autotest, autosubmit, autosync, review).",
 		Tags:        []string{"workspaces"},
 	},
 
 	// --- Routines ---
 
 	{
-		Method: http.MethodGet, Pattern: "/api/routines", Name: "ListRoutines",
+		Method: http.MethodGet, Pattern: InWorkspace + "/routines", Name: "ListRoutines",
 		Description: "List routine task cards with their schedules and next-run times.",
 		Tags:        []string{"routines"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/routines", Name: "CreateRoutine",
+		Method: http.MethodPost, Pattern: InWorkspace + "/routines", Name: "CreateRoutine",
 		Description: "Create a new routine card that spawns instance tasks on a fixed interval.",
 		Tags:        []string{"routines"},
 	},
 	{
-		Method: http.MethodPatch, Pattern: "/api/routines/{id}", Name: "UpdateRoutine",
+		Method: http.MethodPatch, Pattern: InWorkspace + "/routines/{id}", Name: "UpdateRoutine",
 		Description: "Change the prompt of a routine or what its tasks are given; unset fields are left unchanged.",
 		Tags:        []string{"routines"},
 	},
 	{
-		Method: http.MethodPatch, Pattern: "/api/routines/{id}/schedule", Name: "UpdateRoutineSchedule",
+		Method: http.MethodPatch, Pattern: InWorkspace + "/routines/{id}/schedule", Name: "UpdateRoutineSchedule",
 		Description: "Update a routine's interval or enabled flag; unset fields are left unchanged.",
 		Tags:        []string{"routines"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/routines/{id}/trigger", Name: "TriggerRoutine",
+		Method: http.MethodPost, Pattern: InWorkspace + "/routines/{id}/trigger", Name: "TriggerRoutine",
 		Description: "Fire a routine immediately, bypassing the schedule; the scheduled cycle continues.",
 		Tags:        []string{"routines"},
 	},
@@ -214,50 +229,50 @@ var Routes = []Route{
 	// --- Spec tree ---
 
 	{
-		Method: http.MethodGet, Pattern: "/api/specs/tree", Name: "GetSpecTree",
+		Method: http.MethodGet, Pattern: InWorkspace + "/specs/tree", Name: "GetSpecTree",
 		Description: "Get the full spec tree with metadata and progress.",
 		Tags:        []string{"specs"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/specs/stream", Name: "SpecTreeStream",
+		Method: http.MethodGet, Pattern: InWorkspace + "/specs/stream", Name: "SpecTreeStream",
 		Description: "SSE stream of spec tree change notifications.",
 		Tags:        []string{"specs"},
 		KeyInURL:    true,
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/graph", Name: "GetGraph",
+		Method: http.MethodGet, Pattern: InWorkspace + "/graph", Name: "GetGraph",
 		Description: "Get the unified spec+task dependency graph (nodes, typed edges, critical path, blocked set) for the Map.",
 		Tags:        []string{"specs", "tasks"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/specs/stale-candidates", Name: "StaleCandidates",
+		Method: http.MethodGet, Pattern: InWorkspace + "/specs/stale-candidates", Name: "StaleCandidates",
 		Description: "Advisory scan: complete specs whose affects files changed since the spec's updated date. No mutation; returns {candidates:[{path,files,reason}]}.",
 		Tags:        []string{"specs"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/specs/dismiss-stale-candidates", Name: "DismissAllStaleCandidates",
+		Method: http.MethodPost, Pattern: InWorkspace + "/specs/dismiss-stale-candidates", Name: "DismissAllStaleCandidates",
 		Description: "Bulk-dismiss every stale candidate by bumping its updated timestamp (status unchanged), one commit per workspace. Returns {dismissed:N}.",
 		Tags:        []string{"specs"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/specs/transition", Name: "SpecTransition",
+		Method: http.MethodPost, Pattern: InWorkspace + "/specs/transition", Name: "SpecTransition",
 		Description: "Spec lifecycle transition. Body {action, ...}: dispatch and undispatch take paths[] (dispatch also run) and return the specs with their tasks and those left out with a code and a message; validate, stale, unstale, dismiss-stale, force-complete, archive, unarchive and migrate take one path and return {path, status}. workspace names the folder that the paths are relative to.",
 		Tags:        []string{"specs"},
 	},
 
 	// --- Spec comments (coordination plane) ---
 	{
-		Method: http.MethodGet, Pattern: "/api/spec-comments", Name: "ListSpecComments",
+		Method: http.MethodGet, Pattern: InWorkspace + "/spec-comments", Name: "ListSpecComments",
 		Description: "List cloud-resident spec comment threads for the visible repos, each repositioned against the current spec body (orphaned flag set when the anchor is lost).",
 		Tags:        []string{"spec-comments"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/spec-comments", Name: "SubmitSpecComment",
+		Method: http.MethodPost, Pattern: InWorkspace + "/spec-comments", Name: "SubmitSpecComment",
 		Description: "Forward a spec-comment op (create/reply/resolve/reopen) up the coordination connection. The coordinator is authoritative and echoes the result back over the SSE stream.",
 		Tags:        []string{"spec-comments"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/spec-comments/stream", Name: "StreamSpecComments",
+		Method: http.MethodGet, Pattern: InWorkspace + "/spec-comments/stream", Name: "StreamSpecComments",
 		Description: "SSE stream of spec-comment events relayed from the coordinator (create/reply/resolve/reopen/sync).",
 		Tags:        []string{"spec-comments"},
 		KeyInURL:    true,
@@ -276,7 +291,7 @@ var Routes = []Route{
 	// --- Artifacts ---
 
 	{
-		Method: http.MethodGet, Pattern: "/api/artifacts", Name: "ListArtifacts",
+		Method: http.MethodGet, Pattern: InWorkspace + "/artifacts", Name: "ListArtifacts",
 		Description: "List the self-contained web files under artifacts/ in the workspace.",
 		Tags:        []string{"artifacts"},
 	},
@@ -317,7 +332,7 @@ var Routes = []Route{
 	// --- Terminal ---
 
 	{
-		Method: http.MethodGet, Pattern: "/api/terminal/ws", Name: "HandleTerminalWS",
+		Method: http.MethodGet, Pattern: InWorkspace + "/terminal/ws", Name: "HandleTerminalWS",
 		Description: "WebSocket of the interactive host terminal; 403 when the terminal is disabled or the origin is another host.",
 		Tags:        []string{"terminal"},
 		KeyInURL:    true,
@@ -326,17 +341,17 @@ var Routes = []Route{
 	// --- Agent session ---
 
 	{
-		Method: http.MethodGet, Pattern: "/api/agent", Name: "GetAgentSessionStatus",
+		Method: http.MethodGet, Pattern: InWorkspace + "/agent", Name: "GetAgentSessionStatus",
 		Description: "Get agent session status.",
 		Tags:        []string{"agent"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/agent", Name: "StartAgentSession",
+		Method: http.MethodPost, Pattern: InWorkspace + "/agent", Name: "StartAgentSession",
 		Description: "Start the agent session.",
 		Tags:        []string{"agent"},
 	},
 	{
-		Method: http.MethodDelete, Pattern: "/api/agent", Name: "StopAgentSession",
+		Method: http.MethodDelete, Pattern: InWorkspace + "/agent", Name: "StopAgentSession",
 		Description: "Stop the agent session.",
 		Tags:        []string{"agent"},
 	},
@@ -344,42 +359,42 @@ var Routes = []Route{
 	// --- Agent messages ---
 
 	{
-		Method: http.MethodGet, Pattern: "/api/agent/messages", Name: "GetAgentMessages",
+		Method: http.MethodGet, Pattern: InWorkspace + "/agent/messages", Name: "GetAgentMessages",
 		Description: "Retrieve conversation history.",
 		Tags:        []string{"agent"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/agent/messages", Name: "SendAgentMessage",
+		Method: http.MethodPost, Pattern: InWorkspace + "/agent/messages", Name: "SendAgentMessage",
 		Description: "Send a user message, triggers agent exec.",
 		Tags:        []string{"agent"},
 	},
 	{
-		Method: http.MethodDelete, Pattern: "/api/agent/messages", Name: "ClearAgentMessages",
+		Method: http.MethodDelete, Pattern: InWorkspace + "/agent/messages", Name: "ClearAgentMessages",
 		Description: "Clear conversation history.",
 		Tags:        []string{"agent"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/agent/messages/stream", Name: "StreamAgentMessages",
+		Method: http.MethodGet, Pattern: InWorkspace + "/agent/messages/stream", Name: "StreamAgentMessages",
 		Description: "Stream the agent's response tokens.",
 		Tags:        []string{"agent"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/agent/messages/interrupt", Name: "InterruptAgentMessage",
+		Method: http.MethodPost, Pattern: InWorkspace + "/agent/messages/interrupt", Name: "InterruptAgentMessage",
 		Description: "Interrupt the current agent turn.",
 		Tags:        []string{"agent"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/agent/undo", Name: "UndoPlanningRound",
+		Method: http.MethodPost, Pattern: InWorkspace + "/agent/undo", Name: "UndoPlanningRound",
 		Description: "Undo the last agent-session round (git reset --hard on the last commit carrying the Plan-Round trailer).",
 		Tags:        []string{"agent"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/agent/commands", Name: "GetAgentCommands",
+		Method: http.MethodGet, Pattern: InWorkspace + "/agent/commands", Name: "GetAgentCommands",
 		Description: "List available slash commands.",
 		Tags:        []string{"agent"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/agent/tool/update_task_prompt", Name: "UpdateTaskPromptTool",
+		Method: http.MethodPost, Pattern: InWorkspace + "/agent/tool/update_task_prompt", Name: "UpdateTaskPromptTool",
 		Description: "Change a task's prompt in the name of a task-mode agent session, for scripts.",
 		Tags:        []string{"agent"},
 	},
@@ -387,22 +402,22 @@ var Routes = []Route{
 	// --- Agent sessions ---
 
 	{
-		Method: http.MethodGet, Pattern: "/api/agent/sessions", Name: "ListAgentSessions",
-		Description: "List agent sessions for the current workspace group.",
+		Method: http.MethodGet, Pattern: InWorkspace + "/agent/sessions", Name: "ListAgentSessions",
+		Description: "List agent sessions of the workspace.",
 		Tags:        []string{"agent"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/agent/sessions", Name: "CreateAgentSession",
+		Method: http.MethodPost, Pattern: InWorkspace + "/agent/sessions", Name: "CreateAgentSession",
 		Description: "Create a new agent session.",
 		Tags:        []string{"agent"},
 	},
 	{
-		Method: http.MethodPatch, Pattern: "/api/agent/sessions/{id}", Name: "PatchAgentSession",
+		Method: http.MethodPatch, Pattern: InWorkspace + "/agent/sessions/{id}", Name: "PatchAgentSession",
 		Description: "Mutate an agent session: {name} renames; {state: archived|visible|active} archives, restores, or activates it.",
 		Tags:        []string{"agent"},
 	},
 	{
-		Method: http.MethodDelete, Pattern: "/api/agent/sessions/{id}", Name: "DeleteAgentSession",
+		Method: http.MethodDelete, Pattern: InWorkspace + "/agent/sessions/{id}", Name: "DeleteAgentSession",
 		Description: "Permanently delete an archived agent session and its stored conversation.",
 		Tags:        []string{"agent"},
 	},
@@ -450,61 +465,61 @@ var Routes = []Route{
 	// --- Whiteboard ---
 
 	{
-		Method: http.MethodGet, Pattern: "/api/whiteboard", Name: "GetWhiteboard",
-		Description: "Load the active workspace's whiteboard scene JSON (empty body when none saved yet).",
+		Method: http.MethodGet, Pattern: InWorkspace + "/whiteboard", Name: "GetWhiteboard",
+		Description: "Load the workspace's whiteboard scene JSON (empty body when none saved yet).",
 		Tags:        []string{"whiteboard"},
 	},
 	{
-		Method: http.MethodPut, Pattern: "/api/whiteboard", Name: "PutWhiteboard",
-		Description: "Save the active workspace's whiteboard scene JSON.",
+		Method: http.MethodPut, Pattern: InWorkspace + "/whiteboard", Name: "PutWhiteboard",
+		Description: "Save the workspace's whiteboard scene JSON.",
 		Tags:        []string{"whiteboard"},
 	},
 
 	// --- Git workspace operations ---
 
 	{
-		Method: http.MethodGet, Pattern: "/api/git/status", Name: "GitStatus",
+		Method: http.MethodGet, Pattern: InWorkspace + "/git/status", Name: "GitStatus",
 		Description: "Git status for all mounted workspaces.",
 		Tags:        []string{"git"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/git/stream", Name: "GitStatusStream",
+		Method: http.MethodGet, Pattern: InWorkspace + "/git/stream", Name: "GitStatusStream",
 		Description: "SSE stream of git status updates for all workspaces.",
 		Tags:        []string{"git"},
 		KeyInURL:    true,
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/git/push", Name: "GitPush",
+		Method: http.MethodPost, Pattern: InWorkspace + "/git/push", Name: "GitPush",
 		Description: "Push a workspace to its remote.",
 		Tags:        []string{"git"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/git/sync", Name: "GitSyncWorkspace",
+		Method: http.MethodPost, Pattern: InWorkspace + "/git/sync", Name: "GitSyncWorkspace",
 		Description: "Fetch and rebase a workspace onto its upstream branch.",
 		Tags:        []string{"git"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/git/rebase-on-main", Name: "GitRebaseOnMain",
+		Method: http.MethodPost, Pattern: InWorkspace + "/git/rebase-on-main", Name: "GitRebaseOnMain",
 		Description: "Fetch origin/<main> and rebase the current branch on top.",
 		Tags:        []string{"git"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/git/branches", Name: "GitBranches",
+		Method: http.MethodGet, Pattern: InWorkspace + "/git/branches", Name: "GitBranches",
 		Description: "List branches for a workspace.",
 		Tags:        []string{"git"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/git/checkout", Name: "GitCheckout",
+		Method: http.MethodPost, Pattern: InWorkspace + "/git/checkout", Name: "GitCheckout",
 		Description: "Switch a workspace to a different branch.",
 		Tags:        []string{"git"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/git/create-branch", Name: "GitCreateBranch",
+		Method: http.MethodPost, Pattern: InWorkspace + "/git/create-branch", Name: "GitCreateBranch",
 		Description: "Create and check out a new branch in a workspace.",
 		Tags:        []string{"git"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/git/open-folder", Name: "OpenFolder",
+		Method: http.MethodPost, Pattern: InWorkspace + "/git/open-folder", Name: "OpenFolder",
 		Description: "Open a workspace directory in the OS file manager.",
 		Tags:        []string{"git"},
 	},
@@ -512,12 +527,12 @@ var Routes = []Route{
 	// --- Usage & statistics ---
 
 	{
-		Method: http.MethodGet, Pattern: "/api/usage", Name: "GetUsageStats",
+		Method: http.MethodGet, Pattern: InWorkspace + "/usage", Name: "GetUsageStats",
 		Description: "Aggregated token and cost usage statistics.",
 		Tags:        []string{"stats"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/stats", Name: "GetStats",
+		Method: http.MethodGet, Pattern: InWorkspace + "/stats", Name: "GetStats",
 		Description: "Task status and workspace cost statistics. Optional ?workspace=<repo-root-path> restricts aggregation to tasks for that workspace (400 if no tasks match).",
 		Tags:        []string{"stats"},
 	},
@@ -525,68 +540,68 @@ var Routes = []Route{
 	// --- Task collection (no {id}) ---
 
 	{
-		Method: http.MethodGet, Pattern: "/api/tasks", Name: "ListTasks",
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks", Name: "ListTasks",
 		Description: "List the live tasks. With archived=true: a page of the archived ones (before, limit, q).",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/tasks/stream", Name: "StreamTasks",
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/stream", Name: "StreamTasks",
 		Description: "SSE stream of the open workspace's tasks: a snapshot of the live ones, then each change, and the switch to another workspace.",
 		Tags:        []string{"tasks"},
 		KeyInURL:    true,
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/tasks", Name: "CreateTask",
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks", Name: "CreateTask",
 		Description: "Create a new task in the backlog.",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/tasks/batch", Name: "BatchCreateTasks",
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/batch", Name: "BatchCreateTasks",
 		Description: "Create multiple tasks atomically with symbolic dependency wiring.",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/tasks/generate-titles", Name: "GenerateMissingTitles",
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/generate-titles", Name: "GenerateMissingTitles",
 		Description: "Bulk-generate titles for tasks that lack one.",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/tasks/generate-oversight", Name: "GenerateMissingOversight",
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/generate-oversight", Name: "GenerateMissingOversight",
 		Description: "Bulk-generate oversight summaries for eligible tasks.",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/tasks/behind", Name: "ListTasksBehind",
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/behind", Name: "ListTasksBehind",
 		Description: "How many commits the base branches are ahead of each waiting or failed task that is not up to date.",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/tasks/pulls", Name: "ListTaskPulls",
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/pulls", Name: "ListTaskPulls",
 		Description: "The open pull requests of all live tasks; none when GitHub is not connected.",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/tasks/search", Name: "SearchTasks",
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/search", Name: "SearchTasks",
 		Description: "Search tasks, archived ones included: #tag, #\"two words\", and words that all have to match.",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/tasks/archive-done", Name: "ArchiveAllDone",
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/archive-done", Name: "ArchiveAllDone",
 		Description: "Archive finished tasks: all of them, or those among ids. Answers the ids it archived.",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/tasks/unarchive", Name: "UnarchiveTasks",
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/unarchive", Name: "UnarchiveTasks",
 		Description: "Take the tasks named in ids out of the archive. Answers the ids it took out.",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/tasks/summaries", Name: "ListSummaries",
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/summaries", Name: "ListSummaries",
 		Description: "List immutable task summaries for completed tasks (cost dashboard, no full task.json read).",
 		Tags:        []string{"tasks", "stats"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/tasks/deleted", Name: "ListDeletedTasks",
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/deleted", Name: "ListDeletedTasks",
 		Description: "List deleted tasks that can still be restored, with deleted_at and purge_at.",
 		Tags:        []string{"tasks"},
 	},
@@ -594,120 +609,120 @@ var Routes = []Route{
 	// --- Task instance operations (require {id}) ---
 
 	{
-		Method: http.MethodGet, Pattern: "/api/tasks/{id}", Name: "GetTask",
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}", Name: "GetTask",
 		Description: "Read one task, whether it is live, archived or deleted.",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/tasks/{id}/move", Name: "MoveTask",
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/move", Name: "MoveTask",
 		Description: "Put a backlog task right after another one, or first when after is null.",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodPatch, Pattern: "/api/tasks/{id}", Name: "UpdateTask",
+		Method: http.MethodPatch, Pattern: InWorkspace + "/tasks/{id}", Name: "UpdateTask",
 		Description: "Update task fields: status (incl. status=cancelled, which kills the worker and cleans worktrees), prompt, timeout, sandbox, dependencies, fresh_start, archived (true/false), deleted=false (restore).",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodDelete, Pattern: "/api/tasks/{id}", Name: "DeleteTask",
+		Method: http.MethodDelete, Pattern: InWorkspace + "/tasks/{id}", Name: "DeleteTask",
 		Description: "Soft-delete a task (tombstone); data retained within retention window.",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/tasks/{id}/events", Name: "GetEvents",
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/events", Name: "GetEvents",
 		Description: "Task event timeline (state changes, outputs, feedback, errors).",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/tasks/{id}/feedback", Name: "SubmitFeedback",
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/feedback", Name: "SubmitFeedback",
 		Description: "Submit a feedback message to a waiting task.",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/tasks/{id}/done", Name: "CompleteTask",
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/done", Name: "CompleteTask",
 		Description: "Mark a waiting task as done and trigger commit-and-push.",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/tasks/{id}/resume", Name: "ResumeTask",
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/resume", Name: "ResumeTask",
 		Description: "Resume a failed or waiting task using its existing session.",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/tasks/{id}/sync", Name: "SyncTask",
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/sync", Name: "SyncTask",
 		Description: "Rebase task worktrees onto the latest default branch.",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/tasks/{id}/test", Name: "TestTask",
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/test", Name: "TestTask",
 		Description: "Trigger the test agent for a task.",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/tasks/{id}/review", Name: "ReviewTask",
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/review", Name: "ReviewTask",
 		Description: "Trigger adversarial review verification for a task.",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/tasks/{id}/review/transcript", Name: "ReviewTranscript",
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/review/transcript", Name: "ReviewTranscript",
 		Description: "Read the review verification trajectory (per-fork, per-round transcripts).",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/tasks/{id}/trace", Name: "TaskTrace",
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/trace", Name: "TaskTrace",
 		Description: "Read the agent-graph trace (nodes + edges) of an agentic-flow run.",
 		Tags:        []string{"tasks"},
 	},
 
 	{
-		Method: http.MethodGet, Pattern: "/api/tasks/{id}/commits", Name: "TaskCommits",
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/commits", Name: "TaskCommits",
 		Description: "Read preserved task commits and patches across feedback turns and retries.",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/tasks/{id}/diff", Name: "TaskDiff",
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/diff", Name: "TaskDiff",
 		Description: "Git diff of task worktrees versus the default branch.",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/tasks/{id}/pr", Name: "TaskPRStatus",
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/pr", Name: "TaskPRStatus",
 		Description: "The open GitHub pull request of the task's branch, or null; repository is empty when there can be none.",
 		Tags:        []string{"tasks", "github"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/tasks/{id}/pr", Name: "CreateTaskPR",
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/pr", Name: "CreateTaskPR",
 		Description: "Create (or return the existing) GitHub pull request for the task's branch; repo and base derived from the workspace.",
 		Tags:        []string{"tasks", "github"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/tasks/{id}/pr/comment", Name: "TaskPRComment",
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/pr/comment", Name: "TaskPRComment",
 		Description: "Post a comment to the task's pull request.",
 		Tags:        []string{"tasks", "github"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/tasks/{id}/logs", Name: "StreamLogs",
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/logs", Name: "StreamLogs",
 		Description: "Transcript of a task as text: the saved turns, then the running one live.",
 		Tags:        []string{"tasks"},
 		KeyInURL:    true,
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/tasks/{id}/outputs/{filename}", Name: "ServeOutput",
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/outputs/{filename}", Name: "ServeOutput",
 		Description: "Raw Claude Code output file for a single agent turn.",
 		Tags:        []string{"tasks"},
 		KeyInURL:    true,
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/tasks/{id}/turn-usage", Name: "GetTurnUsage",
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/turn-usage", Name: "GetTurnUsage",
 		Description: "Per-turn token usage breakdown for a task.",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/tasks/{id}/spans", Name: "GetTaskSpans",
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/spans", Name: "GetTaskSpans",
 		Description: "Span timing statistics for a task.",
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/tasks/{id}/oversight", Name: "GetOversight",
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/oversight", Name: "GetOversight",
 		Description: "Oversight summary for a task. ?phase=impl (default) or ?phase=test selects the implementation- or test-agent summary.",
 		Tags:        []string{"tasks"},
 	},
@@ -715,7 +730,7 @@ var Routes = []Route{
 	// --- Admin operations ---
 
 	{
-		Method: http.MethodPost, Pattern: "/api/admin/rebuild-index", Name: "RebuildIndex",
+		Method: http.MethodPost, Pattern: InWorkspace + "/rebuild-index", Name: "RebuildIndex",
 		Description: "Rebuild the in-memory search index from disk; returns the number of repaired entries.",
 		Tags:        []string{"admin"},
 	},
@@ -723,34 +738,34 @@ var Routes = []Route{
 	// --- File explorer ---
 
 	{
-		Method: http.MethodGet, Pattern: "/api/explorer/tree", Name: "ExplorerTree",
+		Method: http.MethodGet, Pattern: InWorkspace + "/explorer/tree", Name: "ExplorerTree",
 		Description: "List one level of a workspace directory.",
 		Tags:        []string{"explorer"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/explorer/stream", Name: "ExplorerStream",
+		Method: http.MethodGet, Pattern: InWorkspace + "/explorer/stream", Name: "ExplorerStream",
 		Description: "SSE stream of file tree change notifications for workspace directories.",
 		Tags:        []string{"explorer"},
 		KeyInURL:    true,
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/explorer/file", Name: "ExplorerReadFile",
+		Method: http.MethodGet, Pattern: InWorkspace + "/explorer/file", Name: "ExplorerReadFile",
 		Description: "Read file contents from a workspace.",
 		Tags:        []string{"explorer"},
 	},
 	{
-		Method: http.MethodPut, Pattern: "/api/explorer/file", Name: "ExplorerWriteFile",
+		Method: http.MethodPut, Pattern: InWorkspace + "/explorer/file", Name: "ExplorerWriteFile",
 		Description: "Write file contents to a workspace.",
 		Tags:        []string{"explorer"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/explorer/file/stream", Name: "ExplorerFileStream",
+		Method: http.MethodGet, Pattern: InWorkspace + "/explorer/file/stream", Name: "ExplorerFileStream",
 		Description: "SSE stream that notifies when a single watched file's contents change.",
 		Tags:        []string{"explorer"},
 		KeyInURL:    true,
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/explorer/task-prompts", Name: "ExplorerTaskPrompts",
+		Method: http.MethodGet, Pattern: InWorkspace + "/explorer/task-prompts", Name: "ExplorerTaskPrompts",
 		Description: "List backlog (and optionally waiting) tasks as virtual entries for the workspace explorer Task Prompts section.",
 		Tags:        []string{"explorer"},
 	},
