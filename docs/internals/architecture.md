@@ -122,7 +122,7 @@ What happens when the server stops is in [Graceful Shutdown](api-and-transport.m
 - `lib` has functions without a screen, such as the formats of numbers and the words for states.
 - `ui` has the parts that all screens are built from: dialogs, menus, how something loads (`useResource`), and how something is sent (`useAction`).
 
-`stores` holds what several screens need from the server, such as the tasks and the open workspace. `shell` is the frame around the pages, and `harness` shows the output of agents. `router.ts` lists the pages: the console on the user's computer has one list, the public site in `site` has another, and the page that the server sends says which one counts.
+`stores` holds what several screens need from the server, such as the tasks and the open workspace. `shell` is the frame around the pages, and `harness` shows the output of agents. `router.ts` lists the pages. The build makes one `index.html` of it all, and the server hands that out, at every address that is no file. It writes its version into the page, and its key for a caller who may have it (`internal/webserver`, `internal/cli/console_page.go`).
 
 The board does not ask again and again for tasks. `shell/useLiveTasks.ts` opens one stream, which sends all tasks once and every change after that.
 

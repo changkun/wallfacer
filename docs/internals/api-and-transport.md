@@ -88,7 +88,7 @@ Then come the checks of the single route. `endpoint.guarded` in `internal/cli/en
 
 ## What a Page May Do
 
-### The Console and the Website
+### The Console
 
 `webserver.WritePage` sends every page with a `Content-Security-Policy` (`internal/webserver/policy.go`). Scripts come from the server only, and a script in the page itself is allowed by the hash of its text: the one that sets the theme, and the one with the configuration of the console. Text of an agent that ever got into the page as HTML could therefore not run. The policy also keeps the page out of any frame. The comment in the file says what is allowed beyond the server and for what.
 
