@@ -35,10 +35,16 @@ func acceptHarness(t *testing.T, sub, org string) (wsURL string, reg *coordinato
 	return "ws" + strings.TrimPrefix(srv.URL, "http"), reg
 }
 
+// testRemote is the repository the instances of these tests serve.
+const testRemote = "github.com/o/r"
+
+// connected counts the instances the coordinator knows.
+func connected(reg *coordinator.Registry) int { return len(reg.InstancesForRemote(testRemote)) }
+
 func manifestFor(id string) func() coordinator.Manifest {
 	return func() coordinator.Manifest {
 		return coordinator.NewManifest(id, "laptop", "wallfacer/test",
-			[]coordinator.WorkspaceRef{{Remote: "github.com/o/r"}}, []string{"presence"})
+			[]coordinator.WorkspaceRef{{Remote: testRemote}}, []string{"presence"})
 	}
 }
 
@@ -61,10 +67,9 @@ func TestConnectorRegistersWhenEnabled(t *testing.T) {
 		Manifest: manifestFor("inst_client"),
 	})
 
-	waittest.For(t, 3*time.Second, func() bool { return reg.Len() == 1 })
-	snap := reg.Snapshot("org_1")
-	if len(snap) != 1 || snap[0].ID() != "inst_client" {
-		t.Fatalf("registry = %+v, want one inst_client", snap)
+	waittest.For(t, 3*time.Second, func() bool { return connected(reg) == 1 })
+	if got := reg.InstancesForRemote(testRemote)[0]; got.ID() != "inst_client" || got.Principal.OrgID != "org_1" {
+		t.Fatalf("registered %+v, want inst_client of org_1", got)
 	}
 }
 
@@ -79,8 +84,8 @@ func TestConnectorGateBlocksWhenOptedOut(t *testing.T) {
 
 	// The gate must keep the connector from dialing at all.
 	time.Sleep(400 * time.Millisecond)
-	if reg.Len() != 0 {
-		t.Fatalf("opted-out connector dialed: registry Len = %d, want 0", reg.Len())
+	if connected(reg) != 0 {
+		t.Fatalf("opted-out connector dialed: %d connected, want 0", connected(reg))
 	}
 }
 
@@ -94,8 +99,8 @@ func TestConnectorGateBlocksWhenSignedOut(t *testing.T) {
 	})
 
 	time.Sleep(400 * time.Millisecond)
-	if reg.Len() != 0 {
-		t.Fatalf("signed-out connector dialed: registry Len = %d, want 0", reg.Len())
+	if connected(reg) != 0 {
+		t.Fatalf("signed-out connector dialed: %d connected, want 0", connected(reg))
 	}
 }
 
@@ -111,12 +116,12 @@ func TestConnectorTearsDownOnOptOut(t *testing.T) {
 		PingInterval: 100 * time.Millisecond,
 	})
 
-	waittest.For(t, 3*time.Second, func() bool { return reg.Len() == 1 })
+	waittest.For(t, 3*time.Second, func() bool { return connected(reg) == 1 })
 
 	// Flip the opt-in off: the live connection must tear down promptly and the
 	// instance leave the registry (clean close, not a 60 s liveness wait).
 	optedIn.Store(false)
-	waittest.For(t, 3*time.Second, func() bool { return reg.Len() == 0 })
+	waittest.For(t, 3*time.Second, func() bool { return connected(reg) == 0 })
 }
 
 // TestConnectorFlagsAuthRejection covers the silent-failure that hid the

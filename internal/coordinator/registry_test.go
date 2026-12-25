@@ -18,26 +18,20 @@ func inst(id, sub, org string, remotes ...string) Instance {
 	}
 }
 
-func TestRegistryJoinLeaveSnapshot(t *testing.T) {
+func TestRegistryJoinAndLeave(t *testing.T) {
 	r := NewRegistry()
-	r.Join(inst("i1", "alice", "org1", "github.com/a/b"))
-	reg2 := r.Join(inst("i2", "bob", "org1", "github.com/a/b"))
-	r.Join(inst("i3", "carol", "org2"))
-
-	if got := len(r.Snapshot("org1")); got != 2 {
-		t.Fatalf("org1 snapshot = %d, want 2", got)
+	r.Join(inst("i1", "alice", "org1", testRemote))
+	reg2 := r.Join(inst("i2", "bob", "org2", testRemote))
+	if got := serving(r); got != 2 {
+		t.Fatalf("%d instances after two joined", got)
 	}
-	if got := len(r.Snapshot("org2")); got != 1 {
-		t.Fatalf("org2 snapshot = %d, want 1", got)
-	}
-
 	r.LeaveRegistration(reg2)
-	if got := len(r.Snapshot("org1")); got != 1 {
-		t.Fatalf("after leave, org1 snapshot = %d, want 1", got)
+	if got := r.InstancesForRemote(testRemote); len(got) != 1 || got[0].ID() != "i1" {
+		t.Fatalf("instances after i2 left = %+v, want i1", got)
 	}
 	r.LeaveRegistration(Registration{InstanceID: "nonexistent"}) // no-op, no panic
-	if r.Len() != 2 {
-		t.Fatalf("Len = %d, want 2", r.Len())
+	if got := serving(r); got != 1 {
+		t.Fatalf("%d instances after an unknown one left, want 1", got)
 	}
 }
 
@@ -45,26 +39,26 @@ func TestRegistryReconnectReplacesSlot(t *testing.T) {
 	// A restart reuses the persisted instance_id and must re-take the same slot,
 	// not create a duplicate (no presence flap).
 	r := NewRegistry()
-	r.Join(inst("i1", "alice", "org1", "github.com/a/b"))
-	r.Join(inst("i1", "alice", "org1", "github.com/a/b")) // reconnect, same id
-	if r.Len() != 1 {
-		t.Fatalf("reconnect created a duplicate: Len = %d, want 1", r.Len())
+	r.Join(inst("i1", "alice", "org1", testRemote))
+	r.Join(inst("i1", "alice", "org1", testRemote)) // reconnect, same id
+	if serving(r) != 1 {
+		t.Fatalf("reconnect created a duplicate: %d instances, want 1", serving(r))
 	}
 }
 
 func TestRegistryStaleLeaveDoesNotRemoveReplacement(t *testing.T) {
 	r := NewRegistry()
-	oldReg := r.Join(inst("i1", "alice", "org1", "github.com/a/b"))
-	newReg := r.Join(inst("i1", "alice", "org1", "github.com/a/b"))
+	oldReg := r.Join(inst("i1", "alice", "org1", testRemote))
+	newReg := r.Join(inst("i1", "alice", "org1", testRemote))
 
 	r.LeaveRegistration(oldReg)
-	if r.Len() != 1 {
-		t.Fatalf("stale leave removed replacement: Len = %d, want 1", r.Len())
+	if serving(r) != 1 {
+		t.Fatalf("stale leave removed replacement: %d instances, want 1", serving(r))
 	}
 
 	r.LeaveRegistration(newReg)
-	if r.Len() != 0 {
-		t.Fatalf("current leave left instance registered: Len = %d, want 0", r.Len())
+	if serving(r) != 0 {
+		t.Fatalf("current leave left instance registered: %d instances, want 0", serving(r))
 	}
 }
 

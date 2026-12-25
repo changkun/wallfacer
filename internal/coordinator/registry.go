@@ -8,11 +8,7 @@ import (
 	"sync"
 )
 
-// Sender is the send side of a live instance connection. The accept handler
-// implements it over the WebSocket; the registry only stores the handle so
-// capability code (presence, projection, remote control, comments) can reach an
-// instance without touching socket plumbing. It is nil in unit tests that
-// exercise the registry alone.
+// Sender is the send side of a live instance connection.
 type Sender interface {
 	Send(v any) error
 }
@@ -39,23 +35,10 @@ type Registration struct {
 	generation uint64
 }
 
-// Registry is the coordinator-side, in-memory, ephemeral map of live instances.
-// It is rebuilt from reconnects and never persisted. It holds only registration
-// metadata (principal, org, instance id, host label, version, served workspace
-// remotes, capabilities), never task or content data.
-//
-// Scope: this is the SINGLE-REPLICA view plus this replica's local socket table.
-// Its queries (Snapshot, InstancesForRemote) cover only the
-// instances THIS replica terminates. wallfacerd runs multiple replicas, so under
-// horizontal scaling these whole-org queries must go through a Redis-backed
-// Directory (Valkey index + pub/sub) instead; see
-// specs/.../connection-and-presence/connection.md. This type is the
-// memDirectory (single-replica) impl plus the local socket table that every
-// replica keeps for delivery. Do not wire presence to these queries directly in
-// multi-replica mode, or each replica shows a partial org list.
-//
-// The indices are derived from a single source of truth (byInstance), correct
-// and simple at org scale (dozens of instances per org).
+// Registry holds the instances connected to this replica. It lives in memory and
+// fills again as instances reconnect. An instance connected to another replica
+// is not in it, so what is sent through it reaches only this replica's part of
+// an org.
 type Registry struct {
 	mu         sync.RWMutex
 	byInstance map[string]Instance // instance_id -> instance
@@ -108,21 +91,8 @@ func (r *Registry) LeaveRegistration(reg Registration) {
 	delete(r.byInstance, reg.InstanceID)
 }
 
-// Snapshot returns every instance currently registered in the given org.
-func (r *Registry) Snapshot(org string) []Instance {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	var out []Instance
-	for _, inst := range r.byInstance {
-		if inst.Principal.OrgID == org {
-			out = append(out, inst)
-		}
-	}
-	return out
-}
-
 // InstancesForRemote returns instances serving the given cross-machine workspace
-// key (canonical git remote URL). Used by collaboration fan-out (comments).
+// key (canonical git remote URL), of every tenant.
 func (r *Registry) InstancesForRemote(remote string) []Instance {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -135,18 +105,10 @@ func (r *Registry) InstancesForRemote(remote string) []Instance {
 	return out
 }
 
-// instance returns a single registered instance by id (for re-sync after a
-// manifest update). Unexported: capability code queries by org or remote.
+// instance returns a registered instance by id.
 func (r *Registry) instance(instanceID string) (Instance, bool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	inst, ok := r.byInstance[instanceID]
 	return inst, ok
-}
-
-// Len returns the number of registered instances.
-func (r *Registry) Len() int {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	return len(r.byInstance)
 }
