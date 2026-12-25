@@ -23,26 +23,26 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// containerSummary is a compact representation of a running container for the
-// health endpoint.
-type containerSummary struct {
+// runningAgent is an agent process that runs now.
+type runningAgent struct {
 	TaskID string `json:"task_id"`
 	Name   string `json:"name"`
 	State  string `json:"state"`
 }
 
-// runningContainerInfo bundles the count and list of running containers.
-type runningContainerInfo struct {
-	Count int                `json:"count"`
-	Items []containerSummary `json:"items"`
+// runningAgents holds how many agent processes run, and those among them that
+// the caller may know of.
+type runningAgents struct {
+	Count int            `json:"count"`
+	Items []runningAgent `json:"items"`
 }
 
 // healthResponse is the JSON shape returned by GET /api/debug/health.
 type healthResponse struct {
-	Goroutines        int                      `json:"goroutines"`
-	TasksByStatus     map[store.TaskStatus]int `json:"tasks_by_status"`
-	RunningContainers runningContainerInfo     `json:"running_containers"`
-	UptimeSeconds     float64                  `json:"uptime_seconds"`
+	Goroutines    int                      `json:"goroutines"`
+	TasksByStatus map[store.TaskStatus]int `json:"tasks_by_status"`
+	RunningAgents runningAgents            `json:"running_containers"`
+	UptimeSeconds float64                  `json:"uptime_seconds"`
 }
 
 // phaseStats holds aggregate latency statistics for a single execution phase.
@@ -307,7 +307,7 @@ func failedAt(t store.Task, events []store.TaskEvent) time.Time {
 // Health returns a lightweight operational health snapshot:
 //   - number of live goroutines
 //   - task counts grouped by status
-//   - running container count and IDs
+//   - how many agents run, and which
 //   - server uptime in seconds
 //
 // It covers the tasks that the caller may see. In cloud mode it counts all of
@@ -324,17 +324,17 @@ func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
 
 	named := h.namedTasks(r)
 	running := h.runningProcesses(named)
-	runningItems := make([]containerSummary, 0)
+	runningItems := make([]runningAgent, 0)
 	for _, c := range running {
 		if named.has(c.TaskID) {
-			runningItems = append(runningItems, containerSummary{TaskID: c.TaskID, Name: c.Name, State: c.State})
+			runningItems = append(runningItems, runningAgent{TaskID: c.TaskID, Name: c.Name, State: c.State})
 		}
 	}
 
 	resp := healthResponse{
 		Goroutines:    runtime.NumGoroutine(),
 		TasksByStatus: tasksByStatus,
-		RunningContainers: runningContainerInfo{
+		RunningAgents: runningAgents{
 			Count: len(running),
 			Items: runningItems,
 		},

@@ -31,7 +31,7 @@ import (
 // the way in, and the downstream static-key BearerAuthMiddleware honors
 // those claims as an identity source. The chain is replicated here
 // (rather than standing up initServer) because the real boot path needs
-// Podman, the store, runner goroutines, and env files; a direct
+// the store, runner goroutines, and env files; a direct
 // composition test is both faster and easier to reason about.
 
 // stackWithValidator returns the same handler chain initServer builds:

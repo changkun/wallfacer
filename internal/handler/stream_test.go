@@ -299,13 +299,13 @@ func TestStreamLogs_PhaseTestQueryParam(t *testing.T) {
 	}
 }
 
-// TestStreamLogs_InProgressNoContainerExitsOnContextCancel ends the
+// TestStreamLogs_InProgressNoAgentExitsOnContextCancel ends the
 // output of a running task without a live turn after what is stored.
-func TestStreamLogs_InProgressNoContainerExitsOnContextCancel(t *testing.T) {
+func TestStreamLogs_InProgressNoAgentExitsOnContextCancel(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "in progress no container", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "in progress no agent", Timeout: 15})
 	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/logs", nil)
@@ -330,8 +330,7 @@ func TestStreamLogs_InProgress_NoFlusher(t *testing.T) {
 }
 
 // TestStreamLogs_InProgress_NoLiveReader_ServesStoredLogs verifies that an
-// in-progress task with no live log reader serves stored turn output rather
-// than shelling out to a container runtime.
+// in-progress task with no live log reader serves stored turn output.
 func TestStreamLogs_InProgress_NoLiveReader_ServesStoredLogs(t *testing.T) {
 	t.Parallel()
 	mock := &runnertest.MockRunner{}

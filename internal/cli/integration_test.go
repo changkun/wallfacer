@@ -31,7 +31,7 @@ import (
 
 // newTestServer creates an in-process HTTP server backed by a real store and a
 // MockRunner so that integration tests exercise the full mux→handler→store
-// path without launching containers.
+// path without starting agents.
 func newTestServer(t *testing.T) (*httptest.Server, *runnertest.MockRunner, *store.Store) {
 	t.Helper()
 

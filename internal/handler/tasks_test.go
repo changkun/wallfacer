@@ -1410,7 +1410,7 @@ func TestCheckAndSyncWaitingTasks_SyncsWhenBehind(t *testing.T) {
 
 // TestCheckAndSyncWaitingTasks_SyncsAtFullCapacity verifies that sync proceeds
 // even when regular task capacity is fully saturated. Sync operations are
-// lightweight host-side git rebases and do not compete for container slots.
+// lightweight git rebases and do not take the place of an agent.
 func TestCheckAndSyncWaitingTasks_SyncsAtFullCapacity(t *testing.T) {
 	t.Parallel()
 	h, envPath := newTestHandlerWithEnv(t)
@@ -2485,7 +2485,7 @@ func TestTryAutoPromote_ConcurrentPhase1DoesNotBlock(t *testing.T) {
 	// backlog. We count "non-backlog" tasks rather than "in_progress"
 	// specifically because the real runner started by RunBackground may
 	// transition the task from in_progress to failed very quickly in
-	// environments without a container runtime (e.g. CI without podman/docker),
+	// environments without an agent installed (e.g. CI),
 	// which would make an "in_progress == 1" check flaky.
 	tasks, err := h.store.ListTasks(ctx, false)
 	if err != nil {

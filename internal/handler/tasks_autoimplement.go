@@ -422,7 +422,7 @@ func (h *Handler) tryAutoPromote(ctx context.Context) {
 				// trial, and no other starts next to it.
 				trial := h.runner.LaunchBreakerOpen()
 				if !h.runner.LaunchBreakerAllow() {
-					logger.Handler.Warn("auto-promote skipped: container circuit breaker open")
+					logger.Handler.Warn("auto-promote skipped: agents cannot be started")
 					break
 				}
 
@@ -519,8 +519,8 @@ func (h *Handler) StartWaitingSyncWatcher(ctx context.Context) {
 // task to in_progress and triggers SyncWorktrees, exactly as if the user had
 // clicked the "Sync" button.
 //
-// Sync operations are lightweight host-side git rebases — they do not launch
-// containers and therefore bypass the regular task capacity check. This ensures
+// Sync operations are lightweight git rebases — they start no agent
+// and therefore bypass the regular task capacity check. This ensures
 // waiting tasks stay up to date even when the board is running at full capacity.
 //
 // Shared cache design: this watcher, tryAutoTest, and tryAutoSubmit all call

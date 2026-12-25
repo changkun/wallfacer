@@ -279,7 +279,7 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		oldStatus := task.Status
 		newStatus := *req.Status
 
-		// Cancel is a side-effecting transition (kill container, clean
+		// Cancel is a side-effecting transition (stop the agent, clean
 		// worktrees, cascade to routine children) that bypasses the state
 		// machine. Intercept it before the routine guard and agent-session-lock
 		// check below so cancelling a routine card still runs its cascade,
