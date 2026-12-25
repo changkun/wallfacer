@@ -96,8 +96,16 @@ function onSwitch(id: string) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 6px 10px;
+  gap: 6px;
+  padding: 6px 6px 6px 12px;
   font-size: var(--fs-base);
+}
+/* The menu is as wide as the rail, which leaves little beside the word. */
+.account-theme .seg {
+  gap: 0;
+  padding: 2px;
+}
+.account-theme .seg-btn {
+  padding: 0 6px;
 }
 </style>
