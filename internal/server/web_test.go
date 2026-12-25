@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -80,13 +81,13 @@ func TestHome_IsTheConsoleOnceThereIsASignIn(t *testing.T) {
 	}
 }
 
-// The events of a person and what they are told stay on their computer. A server
-// for several people has no address for them, whoever asks.
+// The events and calendars of a person and what they are told stay on their computer. A
+// server for several people has no address for them, whoever asks.
 func TestWeb_HasNoSchedule(t *testing.T) {
 	mux, _ := webWith(t, company("https://wallfacer.example.com"))
 	asked := 0
 	for _, route := range apicontract.Routes {
-		if !strings.HasPrefix(route.Pattern, "/api/schedule") && !strings.HasPrefix(route.Pattern, "/api/notices") {
+		if !slices.ContainsFunc([]string{"/api/schedule", "/api/calendars", "/api/notices"}, func(p string) bool { return strings.HasPrefix(route.Pattern, p) }) {
 			continue
 		}
 		asked++
@@ -96,7 +97,7 @@ func TestWeb_HasNoSchedule(t *testing.T) {
 			t.Errorf("%s %s = %d %s", route.Method, route.Pattern, rec.Code, rec.Body)
 		}
 	}
-	if asked < 2 {
+	if asked < 3 {
 		t.Errorf("only %d routes of the schedule were asked for", asked)
 	}
 }
