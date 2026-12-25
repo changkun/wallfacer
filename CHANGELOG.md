@@ -104,6 +104,9 @@ committed: the commit log already holds that.
 - A task that has spent its limit on cost or tokens is not resumed until the limit
   is raised, 409 `task_budget_spent`. It started, and stopped again after one turn.
 
+- `GET /api/tasks/{id}/review/transcript` answers a task that had no review with an
+  empty transcript instead of 404.
+
 - `GET /api/tasks/{id}/pr` answers a task that can have no pull request with an
   empty `repository` and no longer with an error. All refusals of the GitHub
   routes have a code and a sentence that says what to do.
