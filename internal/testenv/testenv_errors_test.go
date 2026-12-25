@@ -37,6 +37,9 @@ func TestRunIsolatedRunsNoTestWithoutAHome(t *testing.T) {
 // A temporary directory that is named from the current one gives a home that is
 // another one as soon as a test changes the directory.
 func TestRunIsolatedRunsNoTestInARelativeHome(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows names the temporary directory from its drive, also when it is set to a relative one")
+	}
 	restoreEnvAfter(t)
 	presetGoEnv(t)
 	t.Chdir(t.TempDir())
