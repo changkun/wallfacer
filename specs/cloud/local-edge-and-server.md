@@ -31,9 +31,10 @@ agents on their code. On a server it brings people together. This spec gives eac
 its own part around a shared core, lets people sign in through any provider, and
 gives wallfacer organizations of its own.
 
-The first two [steps](#steps) are built: each workspace has a board and an address of
-its own, and the two parts are apart. Sign-in and organizations are built as packages
-that no command mounts yet.
+The first five [steps](#steps) are built and can be used: each workspace has a board and
+an address of its own, the two parts are apart, people sign in to `wallfacer web` and
+belong to organizations there, and their computers join it. The server shows nothing of a
+board yet; that is step 6.
 
 ## Problem
 
@@ -102,8 +103,8 @@ that part.
   repeated what another package knew.
 - **Who asks is an `auth.Identity`**: subject, organization, whether it is a program,
   whether it administers the installation. The part makes it from its sign-in. The
-  checks for latere.ai are in `internal/auth/latere` and go away when the edge joins a
-  server with a token of that server (step 5).
+  checks for latere.ai are in `internal/auth/latere`. They stay beside the tokens of the
+  server, because accounts at latere.ai go on working.
 - **The keyring stays in `internal/envconfig`**, which the core uses. A key can be in
   the settings file or in the keyring, and the runner reads both together at each
   start of an agent. A part of its own for it would take one reading apart. The test of
@@ -258,12 +259,49 @@ missing without harm.
 
 ## How an edge joins a server
 
-The connection exists: one outbound WebSocket from the edge
-([coordination plane](latere-integration/coordination-plane.md)). What changes is
-who the edge proves itself to. `wallfacer auth login --server <address>` opens
+The connection is one outbound WebSocket from the edge
+([coordination plane](latere-integration/coordination-plane.md)), and the edge proves
+itself to the server and not to Latere. `wallfacer auth login --server <address>` opens
 the server in a browser, the person confirms a code there, and the server gives
-the edge a token **of its own**. The coordinator then needs no actor token from
+the edge a token **of its own**. The coordinator needs no actor token from
 Latere, so comments work with each provider.
+
+### What was decided when it was built
+
+- **One server at a time, and the one that was joined comes first.** An edge that has
+  joined a server uses that one and not `WALLFACER_COORDINATION_URL`. Joining another one
+  leaves the first. Each token goes only to the server that it is for.
+- **Accounts at latere.ai keep working**, with an actor token as before, at each
+  `wallfacer web`. Their organizations are not those of the server, so the two kinds of
+  people do not see each other's comments.
+- **A login counts while the edge runs.** The edge reads what is kept and holds no copy.
+  With another login, or none, the connection ends and the comments that came with it are
+  dropped.
+- **The person at the console needs no sign-in** when the computer has joined. The key of
+  the edge is what lets them in, and the token is that of the computer.
+- **`wallfacer run` offers no sign-in without settings** ([question 4](#open-questions)).
+  One of the `AUTH_` variables or `WALLFACER_COORDINATION_URL` asks for one. A token of
+  latere.ai that is left on the computer does not, because the `latere` command puts one
+  there as well.
+- **Without a database the server keeps everything in memory** and logs an error, which is
+  enough to try it. With a database that is configured and cannot be used it does not
+  start, because it would take everybody for a new person and tell their computers that
+  they are no longer connected. Without a sign-in it goes on in memory, as before.
+- **Settings that do not fit together end the start**: a service without a client, an
+  address that is none, `WALLFACER_SIGNIN` without `WALLFACER_URL`. Without any service the
+  server starts as before and says what to set. The address is never taken from a request,
+  because whoever sends the request writes it.
+- **Ten wrong codes in ten minutes are the limit of a person.** The count is in memory, so
+  a restart begins it again. A code has eight letters of twenty and lasts ten minutes.
+- **An unanswered question ends no connection.** `Peer.Still` ends it only when the person
+  or the computer is gone, and a login that cannot be checked is answered 500 and not 401.
+
+### What is known to be missing
+
+- Comments carry the id of their author and no name, so others are "Person 1" and so on.
+- Whoever reaches the server can ask for codes without a sign-in. A thousand can wait at a
+  time; a stranger who takes them all keeps others from joining until they end.
+- Comments pass between the computers that are connected to the same process.
 
 ## Storage and scale
 
@@ -315,13 +353,13 @@ person's repositories is a connection of its own, kept on the edge:
    workspace is its board's. Useful on an edge alone: two workspaces in two tabs.
 2. **Two parts.** Built. `internal/edge` and `internal/server`; the flag is gone.
 3. **Sign-in** with `oidc` and `github`, and wallfacer's sessions. Built in
-   `internal/signin`, `internal/server` and `frontend/src/server`.
-4. **Organizations**, invitations and the switch. Built in the same places.
-5. **Edges join a server** with its token; comments work for all providers. The
-   server's half is built. The edge's half is not: `wallfacer auth login --server`,
-   and the token in place of that of Latere at the coordinator.
-
-   Steps 3 to 5 are not reachable yet. `wallfacer web` has to mount them.
+   `internal/signin`, `internal/server` and `frontend/src/server`, and served by
+   `wallfacer web` since 2026-12-25.
+4. **Organizations**, invitations and the switch. Built in the same places, with step 3.
+5. **Edges join a server** with its token; comments work for all providers. Built on
+   2026-12-25: the server's half in `internal/server`, the edge's in
+   `internal/joining/client`, `internal/cli/auth_server.go` and
+   `internal/edge/commentserver.go`.
 6. **The board of a team**, in the form that question 1 decides.
 
 ## Tests
@@ -359,5 +397,5 @@ person's repositories is a connection of its own, kept on the edge:
 3. **Are workspaces that nobody looks at automated?** Answered: yes. Each board follows
    its own switches, and [one limit](#one-limit-for-the-whole-server) keeps the number of
    agents in bounds.
-4. **What does `wallfacer run` offer without settings?** At present: sign in to latere.ai.
-   Suggested: nothing. An edge needs no sign-in until it joins a server.
+4. **What does `wallfacer run` offer without settings?** Answered: nothing. An edge needs
+   no sign-in until it joins a server, and then it is the computer that has a token.

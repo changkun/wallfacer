@@ -297,8 +297,10 @@ This plane is the one channel by which a **local instance phones home**.
 
 The **connection** (phase 1 transport) and **spec comments** (phase 4) are built:
 
-- One outbound WSS per signed-in, opted-in instance to `wf.latere.ai`
-  (`internal/edge/coordination.go`, `internal/coordinator/client`).
+- One outbound WSS per opted-in instance, to the server that its computer has
+  [joined](../local-edge-and-server.md#how-an-edge-joins-a-server), or with an account
+  at latere.ai to that of `WALLFACER_COORDINATION_URL` (`internal/edge/coordination.go`,
+  `internal/coordinator/client`).
 - A coordinator that is authoritative for comment threads, scoped to the
   organization and kept in Postgres (`internal/coordinator`).
 - A relay in each instance that hands the threads to its browsers over SSE
@@ -307,7 +309,7 @@ The **connection** (phase 1 transport) and **spec comments** (phase 4) are built
   resolve, and see comments whose place in the text is gone
   (`frontend/src/plan`).
 
-The opt-in is persisted and defaults to **on for a signed-in instance**; opt out
+The opt-in is persisted and defaults to **on for an instance with a login**; opt out
 with `WALLFACER_COORDINATION=0`. The gate governs each user's `wallfacer run`,
 not the `wallfacer web` coordinator.
 
