@@ -19,7 +19,6 @@ import "time"
 const (
 	StatusActive   = "active"   // anchor resolved; renders inline
 	StatusResolved = "resolved" // a human addressed it; hidden until "Show resolved"
-	StatusOrphaned = "orphaned" // anchor lost; leaves inline view, goes to triage
 	StatusOutdated = "outdated" // a human filed it away; terminal, archived
 )
 
