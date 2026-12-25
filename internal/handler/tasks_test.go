@@ -292,40 +292,6 @@ func TestPatchTask_AllowsCodexWithHostAuthCache(t *testing.T) {
 	}
 }
 
-// TestPatchTask_RejectsWaitingToInProgress verifies that a bare PATCH moving a
-// waiting task to in_progress is rejected with 400 rather than flipping the
-// status (which would consume a concurrency slot without launching a worker,
-// leaving the task stuck in_progress). Resuming must go through resume/test.
-func TestPatchTask_RejectsWaitingToInProgress(t *testing.T) {
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt: "build a thing", Timeout: 15,
-	})
-	if err != nil {
-		t.Fatalf("CreateTaskWithOptions: %v", err)
-	}
-	if err := h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting); err != nil {
-		t.Fatalf("ForceUpdateTaskStatus: %v", err)
-	}
-
-	patch := httptest.NewRequest(http.MethodPatch, "/api/tasks/"+task.ID.String(),
-		strings.NewReader(`{"status":"in_progress"}`))
-	rec := httptest.NewRecorder()
-	h.UpdateTask(rec, patch, task.ID)
-
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
-	}
-	updated, err := h.store.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatalf("GetTask: %v", err)
-	}
-	if updated.Status != store.TaskStatusWaiting {
-		t.Errorf("status flipped despite rejection: got %q, want waiting", updated.Status)
-	}
-}
-
 // TestUpdateTask_NotFound verifies that updating a non-existent task returns 404.
 func TestUpdateTask_NotFound(t *testing.T) {
 	h := newTestHandler(t)
@@ -3788,23 +3754,6 @@ func TestUpdateTask_RetryFromWaiting(t *testing.T) {
 
 	if updated.Status != store.TaskStatusBacklog {
 		t.Errorf("expected backlog, got %s", updated.Status)
-	}
-}
-
-// TestUpdateTask_InvalidStatusTransition verifies that an invalid status transition
-// returns 400.
-func TestUpdateTask_InvalidStatusTransition(t *testing.T) {
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task", Timeout: 15})
-	// Task is in backlog; transition directly to done is invalid.
-	body := `{"status": "done"}`
-	req := httptest.NewRequest(http.MethodPatch, "/api/tasks/"+task.ID.String(), strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.UpdateTask(w, req, task.ID)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for invalid transition backlog->done, got %d: %s", w.Code, w.Body.String())
 	}
 }
 

@@ -95,10 +95,10 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `PATCH /api/tasks/{id}` | Update task fields: status, prompt, timeout, harness, dependencies, fresh_start. Also absorbs the pure transitions: `status=cancelled` (kills the worker, discards worktrees, cascades to routine children), `archived=true`/`false` (archive/unarchive a done or cancelled task), and `deleted=false` (restore a soft-deleted task). Prompt, criteria, harness, model, patterns and schedule can be changed only in the backlog, the limits (`timeout`, `max_cost_usd`, `max_input_tokens`) also while the task waits or has failed; anything else answers 409 `task_not_in_backlog` and changes nothing. |
 | `DELETE /api/tasks/{id}` | Soft-delete a task (tombstone); data retained within retention window. A running task is cancelled first; one in `committing` answers 409 `task_committing` |
 | `GET /api/tasks/{id}/events` | Task event timeline; supports cursor pagination (`after`, `limit`) and type filtering (`types`) |
-| `POST /api/tasks/{id}/feedback` | Submit a feedback message to a waiting task |
+| `POST /api/tasks/{id}/feedback` | Submit a feedback message to a waiting task. In another state 409 `task_not_waiting`, as for `done`, `test` and `review` |
 | `POST /api/tasks/{id}/done` | Mark a waiting task as done and trigger commit-and-push |
 | `POST /api/tasks/{id}/resume` | Resume a failed or waiting task using its existing session |
-| `POST /api/tasks/{id}/sync` | Rebase task worktrees onto the latest default branch |
+| `POST /api/tasks/{id}/sync` | Rebase the worktrees of a waiting or failed task onto the latest default branch; 409 `task_not_stopped` otherwise |
 | `POST /api/tasks/{id}/test` | Trigger the test agent for a task |
 | `GET /api/tasks/{id}/commits` | Task commits and patches kept across feedback turns and retries |
 | `GET /api/tasks/{id}/diff` | Git diff of task worktrees versus the default branch |

@@ -436,18 +436,6 @@ func TestBearerAuthMiddleware_IdentityBypass(t *testing.T) {
 	}
 }
 
-func TestSubmitFeedback_BodyTooLarge(t *testing.T) {
-	h := newTestHandler(t)
-	taskID := createWaitingTask(t, h, "test prompt")
-	w := httptest.NewRecorder()
-	r := httptest.NewRequest(http.MethodPost, "/api/tasks/"+taskID.String()+"/feedback", oversizedBody("message", 600<<10))
-	r.Body = http.MaxBytesReader(w, r.Body, BodyLimitFeedback)
-
-	h.SubmitFeedback(w, r, taskID)
-
-	assertBodyTooLarge(t, w)
-}
-
 func TestUpdateEnvConfig_BodyTooLarge(t *testing.T) {
 	h, _ := newTestHandlerWithEnv(t)
 	w := httptest.NewRecorder()

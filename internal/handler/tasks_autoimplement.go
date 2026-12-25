@@ -51,6 +51,24 @@ func (h *Handler) maxTestConcurrentTasks() int {
 	return h.cachedMaxTestParallel.Get()
 }
 
+var (
+	failParallelLimit = newFailure(http.StatusConflict, "parallel_limit",
+		"As many tasks are running as may run at the same time. Wait for one to finish, or raise the limit.")
+	failTaskStatus = newFailure(http.StatusConflict, "task_status_not_allowed",
+		"The task cannot go there from its present state. Look at where it is now.")
+	failTaskStartByAction = newFailure(http.StatusConflict, "task_start_needs_action",
+		"Moving the task does not start its agent. Send feedback, resume or test it instead.")
+)
+
+// failStatusChange answers a change of status that the store did not make.
+func failStatusChange(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, statemachine.ErrInvalidTransition) {
+		fail(w, r, failTaskStatus, err)
+		return
+	}
+	fail(w, r, failTaskNotSaved, err)
+}
+
 // checkConcurrencyAndUpdateStatus acquires promoteMu, enforces the regular
 // in-progress concurrency limit, and calls store.UpdateTaskStatus. It writes
 // the appropriate HTTP error response and returns false on any failure;
@@ -61,7 +79,7 @@ func (h *Handler) checkConcurrencyAndUpdateStatus(w http.ResponseWriter, r *http
 
 	regularInProgress := h.countGlobalInProgress()
 	if regularInProgress >= h.maxConcurrentTasks() {
-		http.Error(w, fmt.Sprintf("max concurrent tasks (%d) reached", h.maxConcurrentTasks()), http.StatusConflict)
+		failWith(w, r, failParallelLimit, nil, map[string]any{"limit": h.maxConcurrentTasks()})
 		return false
 	}
 	s, ok := h.requireStore(w, r)
@@ -69,11 +87,7 @@ func (h *Handler) checkConcurrencyAndUpdateStatus(w http.ResponseWriter, r *http
 		return false
 	}
 	if err := s.UpdateTaskStatus(r.Context(), id, newStatus); err != nil {
-		if errors.Is(err, statemachine.ErrInvalidTransition) {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-		} else {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-		}
+		failStatusChange(w, r, err)
 		return false
 	}
 	return true

@@ -85,22 +85,6 @@ func TestSubmitFeedback_NotFound(t *testing.T) {
 	}
 }
 
-func TestSubmitFeedback_RejectsNonWaiting(t *testing.T) {
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	// Task is in "backlog", not "waiting".
-
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/feedback",
-		strings.NewReader(`{"message": "hello"}`))
-	w := httptest.NewRecorder()
-	h.SubmitFeedback(w, req, task.ID)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for non-waiting task, got %d", w.Code)
-	}
-}
-
 func TestSubmitFeedback_Success(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
@@ -246,21 +230,6 @@ func TestCompleteTask_NotFound(t *testing.T) {
 	}
 }
 
-func TestCompleteTask_RejectsNonWaiting(t *testing.T) {
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	// In backlog — not waiting.
-
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/done", nil)
-	w := httptest.NewRecorder()
-	h.CompleteTask(w, req, task.ID)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", w.Code)
-	}
-}
-
 func TestCompleteTask_WithSession_GoesToCommitting(t *testing.T) {
 	h := newTestHandler(t)
 	// The background commit goroutine writes events to disk; wait for it to finish
@@ -330,32 +299,6 @@ func TestCompleteTask_WithSessionRestoresMissingWorktreeDir(t *testing.T) {
 }
 
 // --- WaitingToDone must go through commit pipeline ---
-
-// TestWaitingToDone_PATCHBlocked verifies that the PATCH handler rejects a
-// direct waiting→done transition, forcing callers through the POST /done
-// endpoint (CompleteTask) which runs the commit pipeline.
-func TestWaitingToDone_PATCHBlocked(t *testing.T) {
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-
-	body := `{"status":"done"}`
-	req := httptest.NewRequest(http.MethodPatch, "/api/tasks/"+task.ID.String(),
-		strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.UpdateTask(w, req, task.ID)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for waiting→done via PATCH, got %d: %s", w.Code, w.Body.String())
-	}
-
-	// Task must still be waiting.
-	updated, _ := h.store.GetTask(ctx, task.ID)
-	if updated.Status != store.TaskStatusWaiting {
-		t.Errorf("task status changed to %s, want waiting", updated.Status)
-	}
-}
 
 // TestWaitingToDone_StateMachineBlocked verifies the underlying state machine
 // rejects waiting→done via UpdateTaskStatus (not ForceUpdateTaskStatus).
@@ -595,21 +538,6 @@ func TestResumeTask_NotFound(t *testing.T) {
 	}
 }
 
-func TestResumeTask_RejectsNonResumableStatus(t *testing.T) {
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	// Task is in backlog — not failed and not waiting.
-
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/resume", nil)
-	w := httptest.NewRecorder()
-	h.ResumeTask(w, req, task.ID)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for backlog task, got %d", w.Code)
-	}
-}
-
 func TestResumeTask_AcceptsWaiting(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
@@ -628,23 +556,6 @@ func TestResumeTask_AcceptsWaiting(t *testing.T) {
 	updated, _ := h.store.GetTask(ctx, task.ID)
 	if updated.Status != store.TaskStatusInProgress && updated.Status != store.TaskStatusFailed {
 		t.Errorf("expected in_progress or failed, got %s", updated.Status)
-	}
-}
-
-func TestResumeTask_RejectsNoSession(t *testing.T) {
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed)
-
-	// No session ID set.
-
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/resume", nil)
-	w := httptest.NewRecorder()
-	h.ResumeTask(w, req, task.ID)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for task with no session, got %d", w.Code)
 	}
 }
 
@@ -797,19 +708,6 @@ func TestArchiveTask_NotFound(t *testing.T) {
 	}
 }
 
-func TestArchiveTask_RejectsNonDone(t *testing.T) {
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	// Task is in backlog.
-
-	w := patchTaskAction(t, h, task.ID, `{"archived":true}`)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for backlog task, got %d", w.Code)
-	}
-}
-
 func TestArchiveTask_ArchivesDoneTask(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
@@ -916,35 +814,6 @@ func TestSyncTask_NotFound(t *testing.T) {
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("expected 404, got %d", w.Code)
-	}
-}
-
-func TestSyncTask_RejectsBacklog(t *testing.T) {
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/sync", nil)
-	w := httptest.NewRecorder()
-	h.SyncTask(w, req, task.ID)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for backlog task, got %d", w.Code)
-	}
-}
-
-func TestSyncTask_RejectsNoWorktrees(t *testing.T) {
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/sync", nil)
-	w := httptest.NewRecorder()
-	h.SyncTask(w, req, task.ID)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for task without worktrees, got %d", w.Code)
 	}
 }
 

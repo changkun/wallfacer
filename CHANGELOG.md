@@ -96,6 +96,11 @@ committed: the commit log already holds that.
 - `GET /api/tasks/behind` says for all waiting and failed tasks at once how many
   commits their base branches are ahead.
 
+- What cannot be done to a task in its present state is refused with a code and a
+  sentence that says what to do: feedback, done, resume, test, review, sync, a
+  move, archive and restore. A wrong state is 409 now where it was 400. Starting
+  a task while no more may run is 409 `parallel_limit` with the limit.
+
 - `GET /api/tasks/{id}/pr` answers a task that can have no pull request with an
   empty `repository` and no longer with an error. All refusals of the GitHub
   routes have a code and a sentence that says what to do.

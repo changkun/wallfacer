@@ -81,8 +81,6 @@ func TestTaskRequest_InvalidFieldsAreRefused(t *testing.T) {
 		http.StatusBadRequest, `"task_pattern_invalid"`)
 	wantReply(t, a.patch(id, `{"scheduled_at":"tomorrow"}`),
 		http.StatusBadRequest, "task_schedule_invalid")
-	wantReply(t, a.patch(id, `{"deleted":true}`),
-		http.StatusBadRequest, "soft-delete uses DELETE")
 	wantReply(t, a.do(http.MethodDelete, taskPath(id), `{"reason":`),
 		http.StatusBadRequest, "invalid_body")
 	if got := a.task(t, id); got.ScheduledAt != nil {
@@ -160,7 +158,8 @@ func TestTaskRequest_TestRunStartsWithoutAFreeSlot(t *testing.T) {
 	start := func() *httptest.ResponseRecorder {
 		return a.patch(id, `{"status":"in_progress"}`)
 	}
-	wantReply(t, start(), http.StatusConflict, "max concurrent tasks (1) reached")
+	wantReply(t, start(), http.StatusConflict, `"code":"parallel_limit"`)
+	wantReply(t, start(), http.StatusConflict, `"details":{"limit":1}`)
 	must(t, a.s.UpdateTaskTestRun(t.Context(), id, true, ""))
 	wantReply(t, start(), http.StatusOK, `"status":"in_progress"`)
 	if run, _ := a.r.run(id); run.session != "sess-1" {

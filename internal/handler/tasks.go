@@ -15,7 +15,6 @@ import (
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/httpjson"
-	"latere.ai/x/pkg/statemachine"
 
 	"latere.ai/x/wallfacer/internal/store"
 
@@ -57,7 +56,7 @@ func (h *Handler) ListSummaries(w http.ResponseWriter, r *http.Request) {
 	}
 	summaries, err := s.ListSummaries()
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		fail(w, r, failInternal, err)
 		return
 	}
 	if summaries == nil {
@@ -97,7 +96,7 @@ func (h *Handler) ListTasks(w http.ResponseWriter, r *http.Request) {
 	if q := r.URL.Query().Get("failure_category"); q != "" {
 		category, ok2 := store.ParseFailureCategory(q)
 		if !ok2 {
-			http.Error(w, "invalid failure_category", http.StatusBadRequest)
+			fail(w, r, failTaskFailureCategory, nil)
 			return
 		}
 		tasks = filterByFailureCategory(tasks, category)
@@ -159,7 +158,7 @@ func (h *Handler) afterCreate(ctx context.Context, task *store.Task) {
 
 // UpdateTask handles PATCH requests: status transitions, position, prompt, etc.
 func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	req, ok := httpjson.DecodeBody[struct {
+	req, ok := decodeBody[struct {
 		taskSettings
 		Status         *store.TaskStatus `json:"status"`
 		Position       *int              `json:"position"`
@@ -192,16 +191,19 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	// deleted=false is accepted; soft-delete uses DELETE /api/tasks/{id}.
 	if req.Deleted != nil {
 		if *req.Deleted {
-			http.Error(w, "soft-delete uses DELETE /api/tasks/{id}, not PATCH", http.StatusBadRequest)
+			fail(w, r, failTaskDeleteByChange, nil)
 			return
 		}
-		if err := h.applyRestore(r.Context(), id); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+		if err := h.applyRestore(r.Context(), id); errors.Is(err, store.ErrNotDeleted) {
+			fail(w, r, failTaskNotInTrash, nil)
+			return
+		} else if err != nil {
+			fail(w, r, failTaskNotSaved, err)
 			return
 		}
 		restored, err := s.GetTask(r.Context(), id)
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			fail(w, r, failTaskNotSaved, err)
 			return
 		}
 		httpjson.Write(w, http.StatusOK, restored)
@@ -210,7 +212,7 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
-		http.Error(w, "task not found", http.StatusNotFound)
+		fail(w, r, failTaskNotFound, nil)
 		return
 	}
 
@@ -231,16 +233,16 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	// standalone mutation, independent of status, so it short-circuits.
 	if req.Archived != nil {
 		if *req.Archived && task.Status != store.TaskStatusDone && task.Status != store.TaskStatusCancelled {
-			http.Error(w, "only done or cancelled tasks can be archived", http.StatusBadRequest)
+			fail(w, r, failTaskNotOver, nil)
 			return
 		}
 		if err := h.applyArchive(r.Context(), s, *task, *req.Archived); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			fail(w, r, failTaskNotSaved, err)
 			return
 		}
 		updated, err := s.GetTask(r.Context(), id)
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			fail(w, r, failTaskNotSaved, err)
 			return
 		}
 		httpjson.Write(w, http.StatusOK, updated)
@@ -269,21 +271,21 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 
 	if req.Position != nil {
 		if err := s.UpdateTaskPosition(r.Context(), id, *req.Position); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			fail(w, r, failTaskNotSaved, err)
 			return
 		}
 	}
 
 	if req.DependsOn != nil {
 		if err := s.UpdateTaskDependsOn(r.Context(), id, *req.DependsOn); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			fail(w, r, failTaskNotSaved, err)
 			return
 		}
 	}
 
 	if req.Tags != nil {
 		if err := s.UpdateTaskTags(r.Context(), id, *req.Tags); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			fail(w, r, failTaskNotSaved, err)
 			return
 		}
 	}
@@ -308,7 +310,7 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 			}
 			updated, err := s.GetTask(r.Context(), id)
 			if err != nil {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
+				fail(w, r, failTaskNotSaved, err)
 				return
 			}
 			httpjson.Write(w, http.StatusOK, updated)
@@ -320,7 +322,7 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		// attempt to move them via the generic PATCH is a programmer
 		// error on the client.
 		if task.IsRoutine() {
-			http.Error(w, "routine tasks cannot change status; use /api/routines endpoints", http.StatusUnprocessableEntity)
+			fail(w, r, failTaskIsRoutine, nil)
 			return
 		}
 
@@ -353,7 +355,7 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 				h.runner.CleanupWorktrees(id, task.WorktreePaths, task.BranchName)
 			}
 			if err := s.ResetTaskForRetry(r.Context(), id, newPrompt, freshStart); err != nil {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
+				fail(w, r, failTaskNotSaved, err)
 				return
 			}
 			h.insertEventOrLog(r.Context(), id, store.EventTypeStateChange,
@@ -362,7 +364,7 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 
 			updated, err := s.GetTask(r.Context(), id)
 			if err != nil {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
+				fail(w, r, failTaskNotSaved, err)
 				return
 			}
 			httpjson.Write(w, http.StatusOK, updated)
@@ -384,7 +386,7 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 			h.runner.RunBackground(id, task.Prompt, sessionID, false)
 			updated, err := s.GetTask(r.Context(), id)
 			if err != nil {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
+				fail(w, r, failTaskNotSaved, err)
 				return
 			}
 			httpjson.Write(w, http.StatusOK, updated)
@@ -398,16 +400,12 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		// waiting/failed task must go through ResumeTask/TestTask/SubmitFeedback,
 		// which pair the status flip with a RunBackground launch.
 		if newStatus == store.TaskStatusInProgress && !task.IsTestRun {
-			http.Error(w, "cannot move a task to in_progress via PATCH; use resume, test, or feedback to start a worker", http.StatusBadRequest)
+			fail(w, r, failTaskStartByAction, nil)
 			return
 		}
 
 		if err := s.UpdateTaskStatus(r.Context(), id, newStatus); err != nil {
-			if errors.Is(err, statemachine.ErrInvalidTransition) {
-				http.Error(w, err.Error(), http.StatusBadRequest)
-			} else {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
-			}
+			failStatusChange(w, r, err)
 			return
 		}
 		h.insertEventOrLog(r.Context(), id, store.EventTypeStateChange,
@@ -429,7 +427,7 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 
 	updated, err := s.GetTask(r.Context(), id)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		fail(w, r, failTaskNotSaved, err)
 		return
 	}
 	httpjson.Write(w, http.StatusOK, updated)
@@ -460,6 +458,16 @@ func parseSchedule(raw jsontext.Value) (*store.Schedule, error) {
 var (
 	failTaskNotCancellable = newFailure(http.StatusConflict, "task_not_cancellable",
 		"The task is over or its changes are being committed, so it cannot be cancelled. Look at its present state.")
+	failTaskNotInTrash = newFailure(http.StatusNotFound, "task_not_in_trash",
+		"This task is not in the trash. It was restored already or removed for good.")
+	failTaskNotOver = newFailure(http.StatusConflict, "task_not_over",
+		"Only a task that is done or cancelled can be archived.")
+	failTaskIsRoutine = newFailure(http.StatusUnprocessableEntity, "task_is_routine",
+		"This is a routine, which runs by its schedule. Change the schedule instead.")
+	failTaskDeleteByChange = newFailure(http.StatusBadRequest, "task_delete_by_change",
+		"A change of a task cannot delete it. There is a request of its own for that.")
+	failTaskFailureCategory = newFailure(http.StatusBadRequest, "task_failure_category_unknown",
+		"There is no such kind of failure to show the tasks of.")
 	failTaskCommitting = newFailure(http.StatusConflict, "task_committing",
 		"The changes of the task are being committed. Delete it when that is done.")
 )
