@@ -11,6 +11,8 @@ import (
 
 // A ProblemCode says why the calendars of an account cannot be read. The console has a
 // sentence for each.
+//
+//ts:export CalendarProblemCode
 type ProblemCode string
 
 // The problems.

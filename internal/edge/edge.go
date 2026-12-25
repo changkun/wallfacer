@@ -20,6 +20,9 @@ type Edge struct {
 	account accountRoutes
 	sharing *coordinationGate
 	agenda  agenda
+
+	// calendars are set by Start. Their routes are about nothing without it.
+	calendars connectedCalendars
 }
 
 // New puts the edge around the core. It has no sign-in and no server to share

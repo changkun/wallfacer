@@ -115,6 +115,29 @@ export interface Calendar {
   writable?: boolean;
 }
 
+/** An Account is a connection to calendars. */
+export interface CalendarAccount {
+  id: string;
+  kind: CalendarKind;
+  name: string;
+  /** the host of its address, or the person at Google */
+  of?: string;
+  calendars: Calendar[] | null;
+  /** when it was read last without a problem */
+  read_at?: string;
+  reading?: boolean;
+  problem?: CalendarProblem;
+}
+
+/** Connecting is an account that the person is about to connect. */
+export interface CalendarConnecting {
+  kind: CalendarKind;
+  /** Page is where the person allows it, when that is a page. */
+  page?: string;
+  /** Problem is why it did not work. It stays until the next try or [Accounts.Cancel]. */
+  problem?: CalendarProblemCode;
+}
+
 /**
  * An Event is something that takes place at a time. One of a series is one
  * occurrence of it.
@@ -146,6 +169,36 @@ export interface CalendarEvent {
   /** the page of the event in its calendar */
   link?: string;
   people?: EventPerson[];
+}
+
+/** A Kind is a way in which calendars are connected. */
+export type CalendarKind = 'address' | 'google' | 'mac';
+
+/** A Problem is an account whose calendars could not be read the last time. */
+export interface CalendarProblem {
+  /** its ID */
+  account: string;
+  /** of the account */
+  name: string;
+  code: CalendarProblemCode;
+  /** when it began */
+  since: string;
+}
+
+/**
+ * A ProblemCode says why the calendars of an account cannot be read. The console has a
+ * sentence for each.
+ */
+export type CalendarProblemCode = 'api_off' | 'bad_app' | 'denied' | 'ended' | 'failed' | 'limited' | 'local_network' | 'no_answer' | 'not_a_calendar' | 'not_asked' | 'not_kept' | 'not_permitted' | 'refused' | 'too_large' | 'unreachable' | 'write_only';
+
+/** calendarSettings is what is connected, and what can be. */
+export interface CalendarSettings {
+  accounts: CalendarAccount[] | null;
+  /** what the person is asked for now */
+  connecting?: CalendarConnecting;
+  /** this computer is one */
+  mac: boolean;
+  google: GoogleAppSettings;
 }
 
 export interface ChatAcknowledgement {
@@ -565,6 +618,13 @@ export interface GitHubConnection {
 /** gitReport is what git printed about an operation that went through. */
 export interface GitOutput {
   output: string;
+}
+
+/** googleAppSettings is the app of the person at Google, without its secret. */
+export interface GoogleAppSettings {
+  /** absent when no app is set */
+  client_id?: string;
+  has_secret: boolean;
 }
 
 /** Graph is the full serialized response for GET …/graph. */

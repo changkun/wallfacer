@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 185,
+  "route_count": 194,
   "routes": [
     {
       "method": "GET",
@@ -1642,6 +1642,87 @@
         "schedule"
       ],
       "key_in_url": true
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/calendars",
+      "name": "GetCalendars",
+      "description": "The calendars that the person has connected, with when they were read and why they could not be, and what is being connected.",
+      "tags": [
+        "calendars"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/calendars/addresses",
+      "name": "AddCalendarAddress",
+      "description": "Connect the calendar at an address (iCalendar). It is read first, and is not connected when that fails.",
+      "tags": [
+        "calendars"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/calendars/mac",
+      "name": "ConnectMacCalendars",
+      "description": "Have macOS ask whether the calendars of this Mac may be read. GetCalendars says what the person answered.",
+      "tags": [
+        "calendars"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/calendars/google",
+      "name": "ConnectGoogleCalendars",
+      "description": "Get the page on which the person connects a Google account. GetCalendars says when they did.",
+      "tags": [
+        "calendars"
+      ]
+    },
+    {
+      "method": "PUT",
+      "pattern": "/api/calendars/google/app",
+      "name": "SetGoogleApp",
+      "description": "Set the app at Google to connect through. Without a client ID there is none any more.",
+      "tags": [
+        "calendars"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "pattern": "/api/calendars/connecting",
+      "name": "CancelCalendars",
+      "description": "Give up what is being connected, or forget why it did not work.",
+      "tags": [
+        "calendars"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "pattern": "/api/calendars/accounts/{id}",
+      "name": "UpdateCalendarAccount",
+      "description": "Give an account another name, and say which of its calendars are hidden.",
+      "tags": [
+        "calendars"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "pattern": "/api/calendars/accounts/{id}",
+      "name": "RemoveCalendarAccount",
+      "description": "Forget an account with its events, and end its connection.",
+      "tags": [
+        "calendars"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/calendars/reload",
+      "name": "ReloadCalendars",
+      "description": "Read all calendars now. The answer comes when that is done.",
+      "tags": [
+        "calendars"
+      ]
     },
     {
       "method": "GET",

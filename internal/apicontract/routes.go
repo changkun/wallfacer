@@ -1032,6 +1032,51 @@ var Routes = []Route{
 		KeyInURL:    true,
 	},
 	{
+		Method: http.MethodGet, Pattern: "/api/calendars", Name: "GetCalendars",
+		Description: "The calendars that the person has connected, with when they were read and why they could not be, and what is being connected.",
+		Tags:        []string{"calendars"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/calendars/addresses", Name: "AddCalendarAddress",
+		Description: "Connect the calendar at an address (iCalendar). It is read first, and is not connected when that fails.",
+		Tags:        []string{"calendars"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/calendars/mac", Name: "ConnectMacCalendars",
+		Description: "Have macOS ask whether the calendars of this Mac may be read. GetCalendars says what the person answered.",
+		Tags:        []string{"calendars"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/calendars/google", Name: "ConnectGoogleCalendars",
+		Description: "Get the page on which the person connects a Google account. GetCalendars says when they did.",
+		Tags:        []string{"calendars"},
+	},
+	{
+		Method: http.MethodPut, Pattern: "/api/calendars/google/app", Name: "SetGoogleApp",
+		Description: "Set the app at Google to connect through. Without a client ID there is none any more.",
+		Tags:        []string{"calendars"},
+	},
+	{
+		Method: http.MethodDelete, Pattern: "/api/calendars/connecting", Name: "CancelCalendars",
+		Description: "Give up what is being connected, or forget why it did not work.",
+		Tags:        []string{"calendars"},
+	},
+	{
+		Method: http.MethodPatch, Pattern: "/api/calendars/accounts/{id}", Name: "UpdateCalendarAccount",
+		Description: "Give an account another name, and say which of its calendars are hidden.",
+		Tags:        []string{"calendars"},
+	},
+	{
+		Method: http.MethodDelete, Pattern: "/api/calendars/accounts/{id}", Name: "RemoveCalendarAccount",
+		Description: "Forget an account with its events, and end its connection.",
+		Tags:        []string{"calendars"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/calendars/reload", Name: "ReloadCalendars",
+		Description: "Read all calendars now. The answer comes when that is done.",
+		Tags:        []string{"calendars"},
+	},
+	{
 		Method: http.MethodGet, Pattern: "/api/github", Name: "GitHubConnection",
 		Description: "The connection to GitHub: whether an app is set, the connected account, and the code that waits for the person.",
 		Tags:        []string{"github"},

@@ -96,6 +96,18 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"PlanEvent":      {serve: e.agenda.PlanEvent},
 		"StreamNotices":  {serve: e.agenda.StreamNotices},
 
+		// The calendars that the person has connected. Their secrets are on this
+		// computer.
+		"GetCalendars":           {serve: e.calendars.GetCalendars},
+		"AddCalendarAddress":     {serve: e.calendars.AddCalendarAddress},
+		"ConnectMacCalendars":    {serve: e.calendars.ConnectMacCalendars},
+		"ConnectGoogleCalendars": {serve: e.calendars.ConnectGoogleCalendars},
+		"CancelCalendars":        {serve: e.calendars.CancelCalendars},
+		"SetGoogleApp":           {serve: e.calendars.SetGoogleApp},
+		"UpdateCalendarAccount":  {serve: e.calendars.UpdateCalendarAccount},
+		"RemoveCalendarAccount":  {serve: e.calendars.RemoveCalendarAccount},
+		"ReloadCalendars":        {serve: e.calendars.ReloadCalendars},
+
 		// Sign-in at latere.ai.
 		"Login":        {serve: e.account.Login},
 		"Callback":     {serve: e.account.Callback},

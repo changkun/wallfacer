@@ -23,6 +23,8 @@ import (
 	"latere.ai/x/pkg/otel"
 
 	"latere.ai/x/wallfacer/internal/calendar"
+	"latere.ai/x/wallfacer/internal/calendar/google"
+	"latere.ai/x/wallfacer/internal/calendar/mac"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/github"
@@ -94,6 +96,9 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	e := New(h, book)
 	h.SetCrier(e.agenda.crier.Say)
 	e.account = signIn.routes()
+	e.calendars = newConnectedCalendars(filepath.Join(configDir, "calendars"), func(name string) calendar.Keeper {
+		return envconfig.Secret{EnvFile: cfg.EnvFile, Name: name}
+	}, google.Public, mac.Here())
 	e.sharing = startCoordination(ctx, h, configDir, cfg.EnvFile, cmp.Or(cfg.Version, "dev"), wsMgr, signIn, settings)
 
 	// A task that used up its context will not get further on its own, so
@@ -105,6 +110,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	})
 	h.StartAutomation(ctx)
 	go e.agenda.follow(ctx)
+	go e.calendars.accounts.Run(ctx)
 	registerMetrics(reg, wsMgr, r)
 
 	ln, port, err := listen(ctx, cfg.Addr)
