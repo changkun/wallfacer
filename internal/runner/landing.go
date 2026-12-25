@@ -647,7 +647,8 @@ func (l *landing) runCheck(ctx context.Context, p *part, line string) error {
 }
 
 // cannotRun reports whether a command line failed without having run, because
-// there is no such program.
+// there is no such program. On Windows cmd ends the same way as a check that fails, so
+// there the agent is told what it said.
 func cannotRun(err error) bool {
 	exit, ok := errors.AsType[*exec.ExitError](err)
 	return !ok || exit.ExitCode() == 126 || exit.ExitCode() == 127

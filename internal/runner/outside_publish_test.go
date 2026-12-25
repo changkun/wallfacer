@@ -11,6 +11,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -98,8 +99,8 @@ func TestPublish_TheRemoteMoves(t *testing.T) {
 			origin := publish(t, repo)
 			other := filepath.ToSlash(clone(t, origin))
 			// The check runs in between.
-			b := ships(t, workspace.Shipping{Land: workspace.LandPush, Check: `cd '` + other + `' && [ $(git rev-list --count HEAD) -gt ` + times +
-				` ] || { git commit -q --allow-empty -m theirs && git push -q; }`}, nil, repo)
+			check := testrepo.Command(t, repo, `cd '`+other+`' && [ $(git rev-list --count HEAD) -gt `+times+` ] || { git commit -q --allow-empty -m theirs && git push -q; }`)
+			b := ships(t, workspace.Shipping{Land: workspace.LandPush, Check: check}, nil, repo)
 			got := b.land(b.addWork("work.txt", "edit"))
 			if name == "once" {
 				wantDone(t, got)

@@ -85,9 +85,9 @@ func TestARepositoryWhoseLineStandsStill(t *testing.T) {
 	wantReply(t, a.do(http.MethodGet, "/git/line-questions", ""), http.StatusOK, `{"questions":[]}`)
 	a.r.Questions = map[string]*runner.Question{repo: {Folder: repo, Branch: "main", Here: 2, Remote: 1}}
 	wantReply(t, a.do(http.MethodGet, "/git/line-questions", ""), http.StatusOK,
-		`{"questions":[{"folder":"`+repo+`","branch":"main","here":2,"remote":1}]}`)
+		`{"questions":[{"folder":`+toJSON(t, repo)+`,"branch":"main","here":2,"remote":1}]}`)
 
-	body := `{"folder":"` + repo + `"}`
+	body := `{"folder":` + toJSON(t, repo) + `}`
 	for _, tc := range []struct {
 		err  error
 		code int

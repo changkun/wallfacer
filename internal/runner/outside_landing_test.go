@@ -13,6 +13,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/workspace"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
@@ -293,7 +294,7 @@ func TestLine_TakingATaskOut(t *testing.T) {
 func TestLine_HoldingARepository(t *testing.T) {
 	t.Parallel()
 	repo, dir := runner.NewRepo(t), t.TempDir()
-	b := ships(t, workspace.Shipping{Land: workspace.LandHere, Check: waitFor(dir)}, nil, repo)
+	b := ships(t, workspace.Shipping{Land: workspace.LandHere, Check: testrepo.Command(t, repo, waitFor(dir))}, nil, repo)
 	first, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	second, wt2 := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(t, wt, "first.txt", "work")
@@ -485,7 +486,8 @@ func TestLine_LostWork(t *testing.T) {
 func TestLine_TheCheck(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	b := ships(t, workspace.Shipping{Land: workspace.LandHere, Check: "echo x > made.txt; echo changed > README.md; test -e other.txt && test -e fixed.txt || { echo 'fixed.txt is missing'; exit 1; }"},
+	check := testrepo.Command(t, repo, "echo x > made.txt; echo changed > README.md; test -e other.txt && test -e fixed.txt || { echo 'fixed.txt is missing'; exit 1; }")
+	b := ships(t, workspace.Shipping{Land: workspace.LandHere, Check: check},
 		taskRules(reply{Files: map[string]string{"fixed.txt": "yes"}, Git: [][]string{{"add", "fixed.txt"}, {"commit", "-m", "fix it"}}, Stdout: says("fixed").Stdout}), repo)
 	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(t, wt, "work.txt", "edit")
@@ -507,7 +509,7 @@ func TestLine_TheCheck(t *testing.T) {
 func TestLine_ACheckThatNeverPasses(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	b := ships(t, workspace.Shipping{Land: workspace.LandHere, Check: "echo 'fixed.txt is missing'; exit 1"},
+	b := ships(t, workspace.Shipping{Land: workspace.LandHere, Check: testrepo.Command(t, repo, "echo 'fixed.txt is missing'; exit 1")},
 		taskRules(says("no idea"), says("no idea"), says("no idea")), repo)
 	got := b.land(b.addWork("work.txt", "edit"))
 	wantStop(t, got, store.ProblemCheck, "The agent has tried 3 times.")
@@ -564,10 +566,10 @@ func TestLine_ATestIsOlderThanWhatCameIn(t *testing.T) {
 func TestLine_ACheckThatCannotRun(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	b := ships(t, workspace.Shipping{Land: workspace.LandHere, Check: "no-such-program-here"}, nil, repo)
+	b := ships(t, workspace.Shipping{Land: workspace.LandHere, Check: testrepo.Command(t, repo, "no-such-program-here")}, nil, repo)
 	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(t, wt, "work.txt", "edit")
-	wantStop(t, b.land(task), store.ProblemCheck, "no-such-program-here")
+	wantStop(t, b.land(task), store.ProblemCheck, "could not run")
 }
 
 // TestLine_AFolderWithoutHistory checks a folder that is no repository, in which

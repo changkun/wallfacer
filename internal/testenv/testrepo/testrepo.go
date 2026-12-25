@@ -37,6 +37,17 @@ func Init(t testing.TB, dir string) {
 	made(t, "", func(dir string) { initialize(t, dir) }).copyTo(t, dir)
 }
 
+// Command returns a command line that runs a script in the repository dir and in its
+// worktrees, with what follows the line as its arguments. A server gives such a line to
+// the shell of the system, which is cmd on Windows, while git runs the script with sh
+// everywhere. A repository has one at a time.
+func Command(t testing.TB, dir, script string) string {
+	t.Helper()
+	// In a worktree git tells the script which repository it works on.
+	git(t, dir, "config", "alias.from-test", "!f() { unset GIT_DIR GIT_WORK_TREE GIT_PREFIX; "+script+"; }; f")
+	return "git from-test"
+}
+
 // With the default of Git for Windows, a file comes back from the stash with
 // other line endings than the test wrote. After a commit git tidies up in a
 // process of its own, while the test already copies or removes the folder.

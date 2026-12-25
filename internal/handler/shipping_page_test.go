@@ -20,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/github/githubtest"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -403,13 +404,14 @@ func TestRelease_WithTheCommandOfTheRepository(t *testing.T) {
 		return workspace.Shipping{Land: workspace.LandPush, Release: workspace.ReleaseTag, Command: line}
 	}
 	f := newShippingFixture(t, command("echo making {version} && git tag {version} && git push -q origin {version}"))
+	fails := testrepo.Command(t, f.repo, "echo $1 is broken; exit 3") + " {version}"
 	commit := f.commit(t, "a.txt")
 	rec := f.do(http.MethodPost, "/shipping/release", toJSON(t, shipping.ReleaseRequest{Folder: f.repo, Commit: commit, Version: "v1.0.0"}))
 	wantReply(t, rec, http.StatusOK, "making v1.0.0")
 
 	for _, c := range []struct{ line, want string }{
 		{"echo thinking about {version}", "release_command_without_tag"},
-		{"echo {version} is broken; exit 3", "release_command_failed"},
+		{fails, "release_command_failed"},
 		{"git tag {version} && echo no push", "release_tag_not_pushed"},
 	} {
 		f.choose(t, command(c.line))
@@ -427,12 +429,15 @@ func TestRelease_WithTheCommandOfTheRepository(t *testing.T) {
 func TestRelease_OneAtATime(t *testing.T) {
 	t.Parallel()
 	flag := filepath.Join(t.TempDir(), "go")
-	f := newShippingFixture(t, workspace.Shipping{
+	f := newShippingFixture(t, byTag)
+	// It ends with the test as well, whatever that has found.
+	wait := fmt.Sprintf("until [ -e '%s' ] || [ ! -d '%s' ]; do sleep 0.01; done; ", filepath.ToSlash(flag), filepath.ToSlash(filepath.Dir(flag)))
+	f.choose(t, workspace.Shipping{
 		Land: workspace.LandPush, Release: workspace.ReleaseTag,
-		Command: "until [ -e " + flag + " ]; do sleep 0.01; done; git tag {version}; git push -q origin {version}",
+		Command: testrepo.Command(t, f.repo, wait+"git tag $1; git push -q origin $1") + " {version}",
 	})
 	commit := f.commit(t, "a.txt")
-	done := make(chan string)
+	done := make(chan string, 1)
 	go func() { done <- f.release(t, commit, "v1.0.0", "") }()
 	waittest.For(t, waitLimit, func() bool { return f.only(t).Releasing })
 	waittest.For(t, waitLimit, func() bool { return f.r.IsHeld(f.repo) }) // nothing lands beside the command

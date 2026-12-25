@@ -9,6 +9,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -82,13 +83,13 @@ func TestEdge_ANewStartHasTheBranchOfToday(t *testing.T) {
 func TestEdge_ATaskOfAnEarlierVersion(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	b := ships(t, workspace.Shipping{Land: workspace.LandHere, Check: "no-such-program-here"}, nil, repo)
+	b := ships(t, workspace.Shipping{Land: workspace.LandHere, Check: testrepo.Command(t, repo, "no-such-program-here")}, nil, repo)
 	task := b.addWork("work.txt", "edit")
 	if err := b.store.SetTargets(t.Context(), task.ID, map[string]string{repo: ""}); err != nil {
 		t.Fatal(err)
 	}
 	got := b.land(task)
-	wantStop(t, got, store.ProblemCheck, "no-such-program-here")
+	wantStop(t, got, store.ProblemCheck, "could not run")
 	if got.Targets[repo] != "main" {
 		t.Errorf("the target is %q, want main", got.Targets[repo])
 	}
