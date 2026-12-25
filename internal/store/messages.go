@@ -28,6 +28,9 @@ type Message struct {
 	Sent  time.Time    `json:"sent"`
 	// Turn is the turn that it was given to the agent in, 0 while it waits.
 	Turn int `json:"turn,omitzero"`
+	// News names what it tells of the work on its host, such as a failed check.
+	// The task keeps the names, so that nothing is told twice.
+	News []string `json:"news,omitempty"`
 }
 
 // Sender is who a message is from.
@@ -103,6 +106,7 @@ func (t *Task) put(m Message) {
 		t.dropWaiting(m.About)
 	}
 	t.Inbox = append(t.Inbox, m)
+	t.Told = append(t.Told, m.News...)
 }
 
 func (t *Task) dropWaiting(about MessageTopic) {
@@ -268,14 +272,16 @@ func (s *Store) MessagesRead(_ context.Context, id uuid.UUID) error {
 // that was taken back.
 var ErrMessageGone = errors.New("the message does not wait any more")
 
-// TakeBack removes a message that still waits.
+// TakeBack removes a message that still waits. What it told of is news again.
 func (s *Store) TakeBack(_ context.Context, id, message uuid.UUID) error {
 	return s.mutateTask(id, func(t *Task) error {
-		n := len(t.Inbox)
-		t.Inbox = slices.DeleteFunc(t.Inbox, func(m Message) bool { return m.ID == message && m.waits() })
-		if len(t.Inbox) == n {
+		i := slices.IndexFunc(t.Inbox, func(m Message) bool { return m.ID == message && m.waits() })
+		if i < 0 {
 			return ErrMessageGone
 		}
+		news := t.Inbox[i].News
+		t.Inbox = slices.Delete(t.Inbox, i, i+1)
+		t.Told = slices.DeleteFunc(t.Told, func(name string) bool { return slices.Contains(news, name) })
 		return nil
 	})
 }

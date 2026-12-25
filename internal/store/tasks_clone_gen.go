@@ -21,6 +21,7 @@ func deepCloneTask(t *Task) Task {
 	cp.PromptHistory = slices.Clone(t.PromptHistory)
 	cp.RetryHistory = slices.Clone(t.RetryHistory)
 	cp.RefineSessions = cloneRefinementSessionSlice(t.RefineSessions)
+	cp.Told = slices.Clone(t.Told)
 	cp.Inbox = slices.Clone(t.Inbox)
 	cp.CustomPassPatterns = slices.Clone(t.CustomPassPatterns)
 	cp.CustomFailPatterns = slices.Clone(t.CustomFailPatterns)
@@ -34,6 +35,7 @@ func deepCloneTask(t *Task) Task {
 	cp.CommitHashes = maps.Clone(t.CommitHashes)
 	cp.BaseCommitHashes = maps.Clone(t.BaseCommitHashes)
 	cp.SnapshotDiffs = maps.Clone(t.SnapshotDiffs)
+	cp.Pulls = maps.Clone(t.Pulls)
 	cp.AutoRetryBudget = maps.Clone(t.AutoRetryBudget)
 
 	if t.CurrentRefinement != nil {

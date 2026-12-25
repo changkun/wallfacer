@@ -68,6 +68,9 @@ type TaskCreateOptions struct {
 	// populated at the handler boundary from auth.PrincipalFromContext.
 	CreatedBy string
 	OrgID     string
+
+	// Told names what the prompt tells of work on its host, see Message.News.
+	Told []string
 }
 
 // CreateTaskWithOptions creates a new backlog task in a single atomic write.
@@ -206,6 +209,8 @@ func newTask(opts TaskCreateOptions) *Task {
 	if len(opts.CustomFailPatterns) > 0 {
 		task.CustomFailPatterns = append([]string(nil), opts.CustomFailPatterns...)
 	}
+
+	task.Told = slices.Clone(opts.Told)
 
 	// Principal / org attribution. Copied as-is; zero values (empty
 	// strings) remain empty and JSON round-trips via omitempty.

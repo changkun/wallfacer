@@ -342,10 +342,14 @@ type Task struct {
 	CommitHashes     map[string]string `json:"commit_hashes,omitempty"`      // host repoPath → commit hash after merge
 	BaseCommitHashes map[string]string `json:"base_commit_hashes,omitempty"` // host repoPath → defBranch HEAD before merge
 	SnapshotDiffs    map[string]string `json:"snapshot_diffs,omitempty"`     // repoPath → diff text (non-git workspaces only)
-	CommitMessage    string            `json:"commit_message,omitempty"`     // generated commit message from the commit pipeline
-	MountWorktrees   bool              `json:"mount_worktrees,omitzero"`
-	Model            string            `json:"model,omitempty"`         // deprecated: retained for migration compatibility
-	ModelOverride    *string           `json:"model_override,omitzero"` // per-task model override; nil means use global default
+	// Pulls are, by folder, the pull requests that the work is in.
+	Pulls map[string]PullRef `json:"pulls,omitempty"`
+	// Told names what the agent was told about the work on its host.
+	Told           []string `json:"told,omitempty"`
+	CommitMessage  string   `json:"commit_message,omitempty"` // generated commit message from the commit pipeline
+	MountWorktrees bool     `json:"mount_worktrees,omitzero"`
+	Model          string   `json:"model,omitempty"`         // deprecated: retained for migration compatibility
+	ModelOverride  *string  `json:"model_override,omitzero"` // per-task model override; nil means use global default
 
 	// Inbox holds what was said to the task and its agent has not answered yet,
 	// the first sent first. The timeline has the messages that were given to it.

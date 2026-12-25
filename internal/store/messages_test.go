@@ -359,6 +359,29 @@ func TestTakeBack(t *testing.T) {
 	}
 }
 
+// What was told once is remembered with the task, and is news again when the
+// message is taken back before the agent has it.
+func TestPost_RemembersTheNews(t *testing.T) {
+	b := newMailbox(t, store.TaskStatusInProgress)
+	told := func(want ...string) {
+		t.Helper()
+		task, err := b.GetTask(t.Context(), b.id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(task.Told, want) {
+			t.Errorf("told = %q, want %q", task.Told, want)
+		}
+	}
+	b.post(store.Message{From: store.Sender{Kind: store.FromPerson}, Text: "the lint failed", News: []string{"checks:c1"}})
+	second := b.post(store.Message{From: store.Sender{Kind: store.FromPerson}, Text: "anna asks for a map", News: []string{"review:1", "review:2"}})
+	told("checks:c1", "review:1", "review:2")
+	if err := b.TakeBack(t.Context(), b.id, second.Message.ID); err != nil {
+		t.Fatal(err)
+	}
+	told("checks:c1")
+}
+
 // A new attempt hears what people said and not what was wrong with the work that
 // is given up.
 func TestRetryKeepsWhatPeopleSaid(t *testing.T) {
