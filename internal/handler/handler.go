@@ -182,6 +182,7 @@ type Handler struct {
 	// isolated to their personal/org scope; anonymous sees everything) in both
 	// local and cloud runs. Wired via SetCloudMode from the CLI.
 	cloudMode bool
+	version   string // of this server, for /api/config
 	// authURL caches the auth service base URL for /api/config responses so
 	// handlers don't call back into AuthProvider for every config request.
 	authURL string

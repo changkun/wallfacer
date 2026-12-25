@@ -21,7 +21,7 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | **File listing** | |
 | `GET /api/files` | File listing for @ mention autocomplete |
 | **Server configuration** | |
-| `GET /api/config` | Get server configuration (workspaces, autoimplement flags, harness list, payload limits). `max_parallel` is how many tasks may run at the same time in the open workspace, 0 without a workspace or without a limit |
+| `GET /api/config` | Get server configuration (`version`, workspaces, autoimplement flags, harness list, payload limits). `max_parallel` is how many tasks may run at the same time in the open workspace, 0 without a workspace or without a limit |
 | `PUT /api/config` | Update server configuration (autoimplement, autotest, autosubmit, harness assignments) |
 | **Workspace management** | |
 | `GET /api/workspaces/browse` | List child directories for an absolute host path |

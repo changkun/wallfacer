@@ -272,6 +272,7 @@ func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config
 	}
 
 	resp := map[string]any{
+		"version":                   h.version,
 		"workspaces":                workspaces,
 		"workspace_id":              h.activeWorkspaceID(),
 		"workspace_browser_path":    workspaceBrowserPath,
@@ -333,6 +334,9 @@ func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config
 	resp["agent_session_window_days"] = cfg.AgentSessionWindowDays
 	return resp
 }
+
+// SetVersion names the version of the server in the configuration it answers.
+func (h *Handler) SetVersion(version string) { h.version = version }
 
 // GetConfig returns the server configuration (workspaces, instructions path).
 func (h *Handler) GetConfig(w http.ResponseWriter, r *http.Request) {

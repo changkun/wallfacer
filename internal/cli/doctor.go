@@ -28,11 +28,7 @@ func RunDoctor(configDir string, args []string) {
 	fs := flag.NewFlagSet("doctor", flag.ExitOnError)
 	_ = fs.Parse(args)
 
-	v := Version
-	if v == "" {
-		v = "dev"
-	}
-	fmt.Printf("wallfacer doctor (%s)\n\n", v)
+	fmt.Printf("wallfacer doctor (%s)\n\n", versionName())
 
 	issues := 0
 	envFile := cmp.Or(os.Getenv("ENV_FILE"), filepath.Join(configDir, ".env"))

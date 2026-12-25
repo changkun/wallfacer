@@ -111,6 +111,8 @@ committed: the commit log already holds that.
 - `GET /api/tasks/pulls` answers the open pull requests of all tasks, with one
   request to GitHub for each repository.
 
+- `GET /api/config` names the `version` of the server.
+
 - `GET /api/config` has `max_parallel`, the number of tasks that may run at the
   same time in the open workspace.
 
