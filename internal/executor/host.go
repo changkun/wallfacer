@@ -217,12 +217,12 @@ func (b *HostBackend) Launch(ctx context.Context, spec Spec) (Handle, error) {
 	if err != nil {
 		return nil, err
 	}
-	argv, reader, err := agentCommand(agent, spec, env)
+	argv, input, reader, err := agentCommand(agent, spec, env)
 	if err != nil {
 		release()
 		return nil, err
 	}
-	h, err := b.start(ctx, spec, bin, argv, env, reader, release)
+	h, err := b.start(ctx, spec, bin, argv, env, input, reader, release)
 	if err != nil {
 		if reader != nil {
 			reader.discard()
@@ -233,12 +233,12 @@ func (b *HostBackend) Launch(ctx context.Context, spec Spec) (Handle, error) {
 	return h, nil
 }
 
-// agentCommand returns the arguments of the agent's CLI for spec, and what
-// gathers the result of an agent that prints none.
-func agentCommand(agent harness.ID, spec Spec, env []string) ([]string, resultReader, error) {
+// agentCommand returns the arguments of the agent's CLI for spec, what it reads
+// from its input, and what gathers the result of an agent that prints none.
+func agentCommand(agent harness.ID, spec Spec, env []string) (argv []string, input io.Reader, reader resultReader, err error) {
 	req := requestFromClaudeSpec(spec)
 	if req.Prompt == "" && agent != harness.Claude {
-		return nil, nil, fmt.Errorf("host backend: %s launch requires a -p <prompt> argument in spec.Cmd", agent)
+		return nil, nil, nil, fmt.Errorf("host backend: %s launch requires a -p <prompt> argument in spec.Cmd", agent)
 	}
 	switch agent {
 	case harness.Codex:
@@ -253,23 +253,26 @@ func agentCommand(agent harness.ID, spec Spec, env []string) ([]string, resultRe
 	case harness.Cursor, harness.Pi:
 		req.Permission = harness.PermissionFull
 	}
+	if spec.AnswerOnly {
+		req.Permission = harness.PermissionNone
+	}
 	h, _ := harness.Lookup(agent)
-	argv, _, err := h.BuildArgv(req)
+	argv, input, err = h.BuildArgv(req)
 	if err != nil {
-		return nil, nil, fmt.Errorf("host backend: %s argv: %w", agent, err)
+		return nil, nil, nil, fmt.Errorf("host backend: %s argv: %w", agent, err)
 	}
 	switch agent {
 	case harness.Codex:
 		result, err := newCodexResult()
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		// The prompt is the last argument.
-		return slices.Insert(argv, len(argv)-1, "--output-last-message", result.lastMessageFile()), result, nil
+		return slices.Insert(argv, len(argv)-1, "--output-last-message", result.lastMessageFile()), input, result, nil
 	case harness.OpenCode:
-		return argv, newOpenCodeResult(), nil
+		return argv, input, newOpenCodeResult(), nil
 	}
-	return argv, nil, nil
+	return argv, input, nil, nil
 }
 
 // outputGrace is how long the output of an agent that has ended may stay open.
@@ -277,12 +280,12 @@ func agentCommand(agent harness.ID, spec Spec, env []string) ([]string, resultRe
 const outputGrace = 2 * time.Second
 
 // start runs bin and follows it to its end. release is called when it is over.
-func (b *HostBackend) start(ctx context.Context, spec Spec, bin string, argv, env []string, reader resultReader, release func()) (*hostHandle, error) {
+func (b *HostBackend) start(ctx context.Context, spec Spec, bin string, argv, env []string, input io.Reader, reader resultReader, release func()) (*hostHandle, error) {
 	h := &hostHandle{
 		name: spec.Name, taskID: spec.Labels["wallfacer.task.id"],
 		cmd: exec.CommandContext(ctx, bin, argv...), stdout: newStream(), stderr: newStream(), done: make(chan struct{}),
 	}
-	h.cmd.Env, h.cmd.Dir = env, spec.WorkDir
+	h.cmd.Env, h.cmd.Dir, h.cmd.Stdin = env, spec.WorkDir, input
 	h.cmd.Stdout, h.cmd.Stderr = h.stdout, h.stderr
 	h.cmd.WaitDelay = outputGrace
 	var result *resultWriter

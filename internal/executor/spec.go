@@ -17,4 +17,6 @@ type Spec struct {
 
 	// Writable are folders beside WorkDir that the agent has to write into.
 	Writable []string
+	// AnswerOnly gives the agent no tool, see PermissionNone in internal/harness.
+	AnswerOnly bool
 }

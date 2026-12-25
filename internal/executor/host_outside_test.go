@@ -35,8 +35,12 @@ const (
 	childVar  = "WALLFACER_OUTSIDE_CHILD"  // leave a child behind that holds the output open
 )
 
-// printArgs as the text to print makes the agent print its command line.
-const printArgs = "<args>"
+// These, as the text to print, make the agent print its command line, and its
+// command line with the length of what is on its input.
+const (
+	printArgs  = "<args>"
+	printInput = "<input>"
+)
 
 func init() {
 	out, isAgent := os.LookupEnv(stdoutVar)
@@ -70,8 +74,13 @@ func init() {
 		}
 		out = string(data)
 	}
-	if out == printArgs {
-		out = strings.Join(os.Args[1:], " ") + "\n"
+	if out == printArgs || out == printInput {
+		line := strings.Join(os.Args[1:], " ")
+		if out == printInput {
+			n, _ := io.Copy(io.Discard, os.Stdin)
+			line += fmt.Sprintf(" <%d", n)
+		}
+		out = line + "\n"
 	}
 	fmt.Print(out)
 	if os.Getenv(stayVar) != "" {
@@ -331,6 +340,32 @@ func TestEdge_LaunchFailureLeavesNothingBehind(t *testing.T) {
 	}
 	if left, _ := os.ReadDir(tmp); len(left) != 0 {
 		t.Errorf("left in the temp folder: %v", left)
+	}
+}
+
+// TestEdge_AnAgentThatOnlyAnswers checks that such an agent is started without
+// its tools, and that its prompt can be longer than an argument.
+func TestEdge_AnAgentThatOnlyAnswers(t *testing.T) {
+	b := newBackend(t)
+	prompt := strings.Repeat("They said something. ", 20_000)
+	for id, flag := range map[harness.ID]string{
+		harness.Claude: "--tools  --strict-mcp-config", harness.Codex: "--sandbox read-only", harness.OpenCode: "--agent plan",
+	} {
+		spec := agentSpec(t, id, printInput)
+		spec.AnswerOnly = true
+		spec.Cmd = []string{"-p", prompt}
+		h, err := b.Launch(context.Background(), spec)
+		if err != nil {
+			t.Fatalf("%s: %v", id, err)
+		}
+		out, _ := io.ReadAll(h.Stdout())
+		if code, err := h.Wait(); code != 0 || err != nil {
+			t.Fatalf("%s: Wait = %d, %v", id, code, err)
+		}
+		line, _, _ := strings.Cut(string(out), "\n")
+		if want := fmt.Sprintf("<%d", len(prompt)); !strings.Contains(line, flag) || !strings.HasSuffix(line, want) {
+			t.Errorf("%s got %q, want %q and %s", id, line, flag, want)
+		}
 	}
 }
 
