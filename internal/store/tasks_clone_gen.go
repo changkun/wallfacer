@@ -36,6 +36,7 @@ func deepCloneTask(t *Task) Task {
 	cp.BaseCommitHashes = maps.Clone(t.BaseCommitHashes)
 	cp.SnapshotDiffs = maps.Clone(t.SnapshotDiffs)
 	cp.Pulls = maps.Clone(t.Pulls)
+	cp.Tested = maps.Clone(t.Tested)
 	cp.AutoRetryBudget = maps.Clone(t.AutoRetryBudget)
 	cp.Landing = t.Landing.clone()
 

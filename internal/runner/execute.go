@@ -168,6 +168,9 @@ func (x *taskRun) setUp(ctx context.Context) (finish func(), ok bool) {
 		})
 		return nil, false
 	}
+	if x.testing {
+		x.check("what the test sees", x.store.SetTestedOn(x.ctx, x.id, x.r.builtOn(ctx, x.id)))
+	}
 	return func() {
 		stop()
 		if x.boardDir != "" {

@@ -119,8 +119,7 @@ func (t *Task) dropWaiting(about MessageTopic) {
 // of failed tests in a row begins again.
 func (t *Task) goOn() {
 	t.enter(TaskStatusInProgress)
-	t.IsTestRun = false
-	t.LastTestResult = ""
+	t.dropTest()
 	t.clearReview()
 	if slices.ContainsFunc(t.Inbox, func(m Message) bool { return m.waits() && m.From.Kind == FromPerson }) {
 		t.TestFailCount = 0

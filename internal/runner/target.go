@@ -7,8 +7,11 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/google/uuid"
 	"latere.ai/x/pkg/gitutil"
 
+	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -75,6 +78,41 @@ func ForkPoint(ctx context.Context, task *store.Task, repo string) (string, erro
 		return "", fmt.Errorf("%s has no branch %s any more", repo, branch)
 	}
 	return gitbranch.Fork(ctx, task.WorktreePaths[repo], all...)
+}
+
+// builtOn returns, by repository, the fork points of the work of a task. One that
+// git cannot tell is left out: a test is worth the same without it.
+func (r *Runner) builtOn(ctx context.Context, id uuid.UUID) map[string]string {
+	on := map[string]string{}
+	task, err := r.record(id).read()
+	if err != nil {
+		return on
+	}
+	for repo, worktree := range task.WorktreePaths {
+		if foldercopy.Is(worktree) {
+			continue
+		}
+		commit, err := ForkPoint(ctx, task, repo)
+		if err != nil {
+			logger.Runner.Warn("find what the tested work is built on", "task", id, "repo", repo, "error", err)
+			continue
+		}
+		on[repo] = commit
+	}
+	return on
+}
+
+// putOn records that the work of a task in repo was put on the commit base, for
+// its test: there may be commits in it that the test has not seen.
+func (t taskRecord) putOn(ctx context.Context, tested store.Tested, repo, base string) {
+	if tested.On == "" {
+		return
+	}
+	_, since, err := gitbranch.Apart(ctx, repo, tested.On, base)
+	if err == nil {
+		err = t.store.SetSinceTest(t.ctx, t.id, repo, since)
+	}
+	t.check("what came in since the test", err)
 }
 
 // Behind counts the commits that the target of a task has in repo and its work

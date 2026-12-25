@@ -1795,6 +1795,8 @@ export interface Task {
   last_test_result?: string;
   /** turn count when the test run started (implementation turn boundary) */
   test_run_start_turn?: number;
+  /** Tested is, by folder, what the test has seen of the target. */
+  tested?: Record<string, Tested>;
   /**
    * PendingTestFeedback is what a failed test said, in tasks stored before it
    * was a message, and empty once one is read.
@@ -2168,6 +2170,17 @@ export interface TasksBehind {
 /** tasksUnarchived names the tasks that a request has taken out of the archive. */
 export interface TasksUnarchived {
   unarchived: string[] | null;
+}
+
+/** Tested is what the test of a task has seen of the target in one folder. */
+export interface Tested {
+  /** On is the commit of the target that the tested work was built on. */
+  on: string;
+  /**
+   * Since counts the commits of others that the work was put on afterwards, so
+   * that no test has seen the two together.
+   */
+  since?: number;
 }
 
 /**

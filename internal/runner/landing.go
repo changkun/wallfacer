@@ -505,6 +505,7 @@ func (l *landing) putOnBase(ctx context.Context, task *store.Task, p *part) erro
 	if err := l.r.build(ctx, p, l.way(p)); err != nil {
 		return err
 	}
+	l.putOn(ctx, task.Tested[p.folder], p.folder, p.base)
 	var err error
 	p.tip, err = gitbranch.Tip(ctx, p.worktree, "HEAD")
 	return err

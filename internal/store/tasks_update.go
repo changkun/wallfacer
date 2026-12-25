@@ -463,8 +463,7 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	t.Turns = 0
 	t.CommitHashes = nil
 	t.BaseCommitHashes = nil
-	t.IsTestRun = false
-	t.LastTestResult = ""
+	t.dropTest()
 	// What people said is still to be read; the rest was about the work that is
 	// given up.
 	t.Inbox = slices.DeleteFunc(t.Inbox, func(m Message) bool { return !m.waits() || m.From.Kind == FromWallfacer })

@@ -358,6 +358,8 @@ type Task struct {
 	IsTestRun        bool   `json:"is_test_run,omitzero"`         // true while the task is running as a test verifier
 	LastTestResult   string `json:"last_test_result,omitempty"`   // "pass", "fail", "unknown" (the test gave no answer), or "" (not yet tested)
 	TestRunStartTurn int    `json:"test_run_start_turn,omitzero"` // turn count when the test run started (implementation turn boundary)
+	// Tested is, by folder, what the test has seen of the target.
+	Tested map[string]Tested `json:"tested,omitempty"`
 	// PendingTestFeedback is what a failed test said, in tasks stored before it
 	// was a message, and empty once one is read.
 	PendingTestFeedback string `json:"pending_test_feedback,omitempty"`

@@ -147,6 +147,7 @@ func (x *syncRun) syncRepo(ctx context.Context, task *store.Task, repo string) e
 	if err := x.rebase(ctx, &part{folder: repo, worktree: worktree, target: target, base: base, pull: task.Pulls[repo]}); err != nil {
 		return err
 	}
+	x.putOn(ctx, task.Tested[repo], repo, base)
 	x.note(fmt.Sprintf("Brought %s of %s into %s.", commits(behind), target, name))
 	return nil
 }

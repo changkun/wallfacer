@@ -483,6 +483,50 @@ func TestLine_TheCheck(t *testing.T) {
 	}
 }
 
+// A test has not seen what came in after it. The task says how much that was, once
+// its work is put on it: by a sync, by the landing, or by both.
+func TestLine_ATestIsOlderThanWhatCameIn(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b := newBench(t, []string{repo}, always(says("**PASS**")))
+	task, worktree := b.addWorktreeTask(store.TaskStatusWaiting)
+	commit(t, worktree, "mine.txt", "mine\n")
+	was := git(t, repo, "rev-parse", "main")
+	since := func() store.Tested { return b.task(task).Tested[repo] }
+
+	if err := errors.Join(b.store.UpdateTaskTestRun(t.Context(), task.ID, true, ""), b.store.UpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress)); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.test(task, "verify it"); got.LastTestResult != "pass" || since() != (store.Tested{On: was}) {
+		t.Fatalf("result %q, tested %+v, want it built on %s", got.LastTestResult, since(), was)
+	}
+
+	commit(t, repo, "b.txt", "of others\n")
+	commit(t, repo, "c.txt", "of others\n")
+	if err := b.store.UpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+	b.SyncWorktrees(task.ID, store.TaskStatusWaiting)
+	if since() != (store.Tested{On: was, Since: 2}) {
+		t.Errorf("after the sync: %+v, want 2 commits since", since())
+	}
+
+	commit(t, repo, "d.txt", "of others\n")
+	wantDone(t, b.land(task))
+	if got := b.task(task); got.LastTestResult != "pass" || since() != (store.Tested{On: was, Since: 3}) {
+		t.Errorf("after the landing: %q, %+v, want 3 commits since", got.LastTestResult, since())
+	}
+
+	// What a person says may change the work, so nothing is known about it.
+	again, _ := b.addWorktreeTask(store.TaskStatusWaiting)
+	if err := errors.Join(b.store.SetTestedOn(t.Context(), again.ID, map[string]string{repo: was}), b.store.UpdateTaskTestRun(t.Context(), again.ID, false, "pass")); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.tell(again, "also say goodbye"); got.LastTestResult != "" || len(got.Tested) != 0 {
+		t.Errorf("after a message: %q, %v", got.LastTestResult, got.Tested)
+	}
+}
+
 // TestLine_ACheckThatCannotRun is nothing that an agent could mend.
 func TestLine_ACheckThatCannotRun(t *testing.T) {
 	t.Parallel()
