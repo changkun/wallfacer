@@ -4,16 +4,13 @@ status: complete
 depends_on:
   - specs/shared/console-redesign/chat.md
 affects:
-  - frontend/src/plan/PlanPage.vue
-  - frontend/src/plan/SpecTreePanel.vue
-  - frontend/src/plan/SpecFocusedView.vue
-  - frontend/src/plan/SpecCommentsLayer.vue
-  - frontend/src/plan/FloatingToc.vue
-  - frontend/src/styles/spec-mode.css
-  - frontend/src/styles/docs.css
+  - frontend/src/plan/
+  - frontend/src/stores/specs.ts
+  - frontend/src/lib/links.ts
+  - frontend/src/styles/prose.css
 effort: large
 created: 2026-09-05
-updated: 2026-09-05
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
@@ -22,101 +19,81 @@ dispatched_task_id: null
 
 ## Overview
 
-The three-pane planning surface: spec tree, focused spec, agent chat. It
-carries 1,300 lines of scoped CSS across three components. Tree and reading
-pane get the primitives; the chat pane is the chat child's panel dropped in.
+A list beside a page. The list has everything that can be read in the plan; the
+page shows one of it: a spec, the roadmap of a folder, or the prompt of a task.
+The person reads, sees what comes next, and does it from the same place.
 
-## Current State
+## What a spec is known by
 
-- `PlanPage.vue` (393 lines, 58 scoped): `data-layout` three-pane or focused,
-  resizable tree width, collapsed tree rail button, chat panel right.
-- `SpecTreePanel.vue` (1,110 lines, 433 scoped): filter field, status select,
-  "Show archived" checkbox, "Rescan staleness" link, Task Prompts group,
-  Roadmap row, track folders with chevrons, spec rows with status dots,
-  context menus.
-- `SpecFocusedView.vue` (1,174 lines, 445 scoped): the rendered spec with
-  frontmatter header, status controls, lifecycle actions, comments anchors;
-  `FloatingToc.vue`.
-- `SpecCommentsLayer.vue` (1,138 lines, 417 scoped, 12 hex): anchored
-  comment threads, composer, resolve.
-- `spec-mode.css` (6 lines), `docs.css` (237 lines, prose styles shared with
-  local docs).
+A workspace has several folders, and two of them can hold the same path. A spec
+is its folder and its path, in the store (`stores/specs.ts`), in every request,
+and in the address: `/plan?spec=specs/a.md&folder=/home/ada/lib`. The folder is
+in the address only where the workspace has several. An address without one means
+the first folder that has the path. `/plan?task=<id>` opens a prompt.
 
-## Components
+The address decides what is open. Another page can move the focus in the store
+instead, and the address follows (`usePlanAddress.ts`).
 
-### Tree panel
+## What the server says
 
-Header: filter as `.field` with the search glyph, status as `.seg` when it is
-All / Active / Archived, otherwise `.field` select; Rescan as `.btn.sm.ghost`.
-Groups are `.eyebrow` rows with a chevron `.icon-btn`; spec rows are the
-rail's nav row geometry (34px, radius 12) with a 5px status dot from the ramp
-(drafted neutral, in progress run, blocked warn, complete ok, stale err,
-archived `--ink-4`), active row `--bg-card` + `--sh-card`. Task prompt rows
-are the same row with a `.pill-neutral` count. The collapsed rail is a 40px
-strip with an `.icon-btn`. The resize handle is 4px, `--rule` on hover
-`--accent-line`.
+The tree that the server sends holds the header of every spec, whether it can be
+dispatched, and what it waits for. The console reads no header and has no rules
+of its own about it. It cuts the header off the text at the same line as the
+server (`specText.ts`), because a comment is kept by its line in the text.
 
-### Focused view
+The tree and the open file are streamed, so both follow a change on disk. A tree
+that could not be loaded shows an error with **Try again**. Only a tree that was
+loaded and is empty shows the start page.
 
-A reading column max width 76ch on `--bg`, the spec's frontmatter as a
-`.card` with `.rows` (status pill, effort, dates, author, dispatched task
-link), lifecycle actions as one `.btn` for the next transition and
-`.btn.ghost` for the rest in the card's foot. `docs.css` prose: headings on
-the type ladder, code on `--bg-sunk`, tables with `--rule` hairlines, mermaid
-on the ramp. The floating TOC is a `.card` with `.rows` of `.link`s, active
-`--accent`.
+## List
 
-### Comments layer
+`SpecList.vue`, from the top: the search, the status, the check for stale specs,
+the offer to add missing headers, the task prompts, then the roadmap and the
+tree of each folder. `tree.ts` turns the specs into rows; a filter opens every
+branch with a match. `SpecTree.vue` is one stop for Tab. Arrow keys, Home and End
+move, Enter opens, Space selects what can be dispatched, and Shift extends the
+selection.
 
-Anchors are 18px `--accent` circles with the count; threads open as a `.card`
-with `--sh-pop` beside the anchor, replies as `.rows` with author `.eyebrow`
-and age `.muted`, composer as a `.field` textarea with `.btn.sm` post and
-`.btn.sm.ghost` resolve. All 12 hex literals resolve to tokens.
+The list is 200 to 520 px wide and folds to a strip of 30 px.
 
-## Testing Strategy
+## Page of a spec
 
-- Existing `plan/*` composable tests stay. Add `components/SpecTreePanel.test.ts`:
-  status dot class per status, filter narrows rows, archived toggle, collapse
-  emits; `components/SpecFocusedView.test.ts`: primary action per status.
-- `tests/designSystem.test.ts`: the three plan components and `docs.css` have
-  no hex literal, no `backdrop-filter`, no `border-radius` literal.
-- `checks.mjs` scene `plan`: tree width persists after reload, tree rows
-  height 34, reading column ≤ 76ch, chat panel present, collapse the tree
-  and the rail strip is 40px, open a comment thread and it stays in the
-  viewport. Screenshots `plan` light and dark, `plan-focused`,
-  `plan-comments`.
+`SpecPage.vue`: the title with the actions; the facts (`SpecFacts.vue`); what a
+person should know first (`SpecNotices.vue`); the text. One action is filled, the
+one that `next.ts` names as the next step, and the sentence beside "Next" says
+the same in words. A name is shown wherever there is one: the title of a
+dependency, the title and state of the task.
 
-## Outcome
+An action that reaches further than this spec asks first and names what it
+reaches: archiving with specs below, undispatching a task that runs, breaking
+down, dispatching before what should come first.
 
-**Status:** complete, 2026-09-05. Commit `906b8e77`.
+## Text
 
-**What shipped.** `SpecTreePanel.vue` is a sunk column of nav rows (34px,
-radius 12, the focused row on the card surface) with a 6px ramp dot per
-lifecycle status from `lib/specStatus.ts` in place of the emoji icons; the
-filter is a field, the collapse an icon button, Rescan and Adopt are ghost
-and ink buttons, group and track heads are eyebrows, and Dispatch is the
-block ink button. `SpecFocusedView.vue` shows status as a ramp pill, kind
-and relations as pills, actions as ghosts with Dispatch as the ink button,
-the title on the type scale, and a 76ch reading column; the comment marks,
-banners and toast are on tokens. `SpecCommentsLayer.vue` markers are accent
-capsules, the rail cards and triage dialog carry the card geometry and pop
-shadow, and every literal is gone. `FloatingToc.vue` is a small card with the
-active entry in accent. `checks.mjs` `plan` opens a track, asserts the 34px
-rows, the status pill, the reading width and the 28px folded rail; the smoke
-loop no longer overrides it. `specStatus.test.ts` pins the tone map.
+`ReadingView.vue` shows a text of any of the three pages. From 820 px on, a
+column beside it holds the contents or the comments, and stays in view. Below
+that, both are behind buttons above the text, the comments in a dialog. Nothing
+lies over the text or the header at any width. A link to another spec opens it
+in the plan. The place where a text was left is kept with each step of the
+history (`useKeptScroll.ts`).
 
-**Decisions made during implementation.**
-- The focused view keeps its header layout (chrome row, title, meta line,
-  relations) rebuilt on pills rather than becoming a frontmatter card: the
-  header already reads as one band and a card would push the prose down.
-- Lifecycle tones: vague and drafted are ink, validated is run, testing warn,
-  complete ok, stale err, archived and frontmatter-less docs muted (a hollow
-  dot).
-- The "My comment" avatar is accent-soft with accent text rather than a solid
-  accent disc, so the rail stays quiet.
+## Comments
 
-**Surprises.** The smoke-route loop in `checks.mjs` assigns scenes by name
-after the hand-written ones, so a scene named `plan` was silently replaced;
-`plan` left the smoke list.
+`comments.ts` holds the threads of the repository. Nothing is asked for while
+nobody is signed in to a server that has accounts. A thread belongs to lines, so
+the whole block is marked (`textLines.ts`), and its card stands at that height or
+under the card above it. A comment that was not sent stays in its field with the
+reason. Threads whose lines are gone are listed for a person to file away; the
+console guesses no new place for them.
 
-**Follow-ups.** None beyond the sibling specs.
+## Narrow window
+
+Below 900 px the list and the page take turns, by what the address names. The
+list stays alive behind the page, with its filter and its place.
+
+## Checks
+
+`PlanPage.test.ts` and `comments.test.ts` drive the page as a person does. The
+scenes `plan`, `plan-list`, `plan-prompt`, `plan-roadmap`, `plan-archived` and
+`plan-comments` of `frontend/scripts/ui-shots` open it in a browser in three
+widths and both themes.

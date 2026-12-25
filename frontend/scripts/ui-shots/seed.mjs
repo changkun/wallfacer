@@ -14,6 +14,7 @@
 // ISOLATED config home (default /tmp/wf-demo-home) containing:
 //   <home>/.wallfacer/workspace-groups.json   (restores the demo group)
 //   <home>/.wallfacer/.env                     (credentials placeholder)
+//   <home>/.wallfacer/agent-sessions/          (the chats)
 // The config dir is $HOME/.wallfacer (not overridable by a flag), so the boot
 // command must set HOME to the isolated home:
 //
@@ -461,6 +462,28 @@ const tracesFor = (t) => {
 if (existsSync(specsSrc)) {
   rmSync(join(wsDir, 'specs'), { recursive: true, force: true });
   cpSync(specsSrc, join(wsDir, 'specs'), { recursive: true });
+  // One that is on the board, which none of the real ones is.
+  writeFileSync(join(wsDir, 'specs', 'local', 'analytics-export.md'), `---
+title: Analytics export
+status: validated
+depends_on: []
+affects:
+  - internal/analytics/
+effort: small
+created: 2026-06-01
+updated: 2026-06-02
+author: ada
+dispatched_task_id: ${ID.waiting}
+---
+
+# Analytics export
+
+The numbers of the Analytics page can be downloaded as CSV.
+
+## Acceptance
+
+- The file has one row for each day.
+`);
 }
 
 // The artifact lives beside the specs in the workspace.
@@ -485,6 +508,59 @@ for (const t of tasks) {
     });
   }
 }
+
+// The chats of the workspace: one with an answer, one whose agent could not
+// start, and one whose answer has not come. The output of an answer is what
+// Claude Code prints.
+const said = (text) => ({ type: 'assistant', message: { model: 'claude-opus-4-8', content: [{ type: 'text', text }] } });
+const used = (name, input) => ({ type: 'assistant', message: { model: 'claude-opus-4-8', content: [{ type: 'tool_use', name, input }] } });
+const CHAT_ANSWER = `The code is asked for once and then polled:
+
+1. \`RequestDeviceAuth\` gets the code that the person types in.
+2. \`PollToken\` asks for the token every few seconds, and five seconds later after each \`slow_down\`.
+
+| Answer of the server | What happens |
+| --- | --- |
+| \`authorization_pending\` | asks again after the interval |
+| \`expired_token\` | ends with \`ErrAuthExpired\` |
+
+The three cases are tested in \`devicecode_test.go\`.`;
+const chats = [
+  {
+    id: 'c1111111-1111-4111-8111-111111111111', name: 'How the device sign-in polls', at: 30,
+    question: 'How does the device sign-in wait for the token, and where is it tested?', spec: 'specs/shared/console-redesign.md',
+    output: [
+      { type: 'system', subtype: 'init', model: 'claude-opus-4-8' },
+      said('I will read the code and its tests.'),
+      used('Read', { file_path: join(wsDir, 'internal/oauth/devicecode.go') }),
+      used('Grep', { pattern: 'slow_down', path: join(wsDir, 'internal/oauth') }),
+      used('Bash', { command: 'go test ./internal/oauth/...', description: 'Run the tests of the sign-in' }),
+      said(CHAT_ANSWER),
+      { type: 'result', result: CHAT_ANSWER, total_cost_usd: 0.21, usage: { input_tokens: 1400, output_tokens: 2100, cache_read_input_tokens: 64000, cache_creation_input_tokens: 5200 } },
+    ],
+    answer: CHAT_ANSWER,
+  },
+  {
+    id: 'c2222222-2222-4222-8222-222222222222', name: 'Rails of the docs', at: 90,
+    question: 'Is the list of pages in the docs complete?',
+    output: [{ type: 'result', is_error: true, code: 'agent_launch_failed', result: 'The agent could not start.', detail: 'opencode binary not resolved' }],
+    answer: 'The agent could not start.',
+  },
+  { id: 'c3333333-3333-4333-8333-333333333333', name: 'Export of the usage', at: 2 * 24 * 60, question: 'Which columns does the export have?' },
+];
+const chatDir = join(homeDir, '.wallfacer', 'agent-sessions', KEY);
+rmSync(chatDir, { recursive: true, force: true });
+for (const c of chats) {
+  const dir = join(chatDir, 'threads', c.id);
+  mkdirSync(dir, { recursive: true });
+  const messages = [{ role: 'user', content: c.question, timestamp: iso(c.at + 1), ...(c.spec && { focused_spec: c.spec }) }];
+  if (c.output) messages.push({ role: 'assistant', content: c.answer, timestamp: iso(c.at), raw_output: c.output.map((l) => JSON.stringify(l)).join('\n') });
+  writeFileSync(join(dir, 'messages.jsonl'), messages.map((m) => `${JSON.stringify(m)}\n`).join(''));
+}
+writeFileSync(join(chatDir, 'threads.json'), JSON.stringify({
+  version: 1, threads: chats.map((c) => ({ id: c.id, name: c.name, created: iso(c.at + 1), updated: iso(c.at) })),
+}, null, 2));
+writeFileSync(join(chatDir, 'active.json'), JSON.stringify({ active_thread_id: chats[0].id }));
 
 // Isolated config home: workspace-groups.json restores the demo group, and a
 // placeholder .env keeps startup happy. HOME=<homeDir> on boot selects this.

@@ -8,7 +8,17 @@ export function taskLink(id: string, tab?: string): RouteLocationPathRaw {
   return { path: BOARD, query: tab ? { task: id, tab } : { task: id } };
 }
 
-/** The plan with a spec open. */
-export function specLink(path: string): RouteLocationPathRaw {
-  return { path: '/plan', query: { spec: path } };
+export const PLAN = '/plan';
+
+/**
+ * The plan with a spec open. Two folders of a workspace can have a spec at the
+ * same path; without a folder, the first that has one is meant.
+ */
+export function specLink(path: string, folder?: string): RouteLocationPathRaw {
+  return { path: PLAN, query: folder ? { spec: path, folder } : { spec: path } };
+}
+
+/** The plan with the prompt of a task open. */
+export function promptLink(id: string): RouteLocationPathRaw {
+  return { path: PLAN, query: { task: id } };
 }

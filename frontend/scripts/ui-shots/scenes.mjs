@@ -1,15 +1,30 @@
-// The screens of the console: where each one is and what brings it up. The
-// pictures (snap.mjs) and the checks (checks.mjs) use the same list. Controls
+// The screens of the console: where each one is, what is set up before it is
+// opened (before), and what brings it up (open). The pictures (snap.mjs) and the checks (checks.mjs) use the same list. Controls
 // are found by the names a person sees.
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
 const press = (name) => (page) => button(page, name).first().click();
-const choose = (list, name) => async (page) => {
+const chooseIn = (list, name) => async (page) => {
   await page.getByLabel(list, { exact: true }).last().click();
   await page.getByRole('option', { name }).click();
 };
 const node = (name) => (page) => page.locator(`svg [aria-label^="${name}"]`).first().click();
+const choose = (name) => (page) => page.getByRole('combobox', { name }).click();
 const keys = (...all) => async (page) => { for (const k of all) await page.keyboard.press(k); };
 const steps = (...all) => async (page) => { for (const s of all) await s(page); };
+
+const write = (text) => (page) => page.getByRole('textbox', { name: 'Message', exact: true }).fill(text);
+
+// On a phone the list of the chats is behind a button.
+const chatList = async (page) => { const show = button(page, 'Show the chats'); if (await show.isVisible()) await show.click(); };
+// The server says that the agent is at work in this chat, and the answer never comes.
+const CHAT = 'c3333333-3333-4333-8333-333333333333';
+const answering = async (page) => {
+  await page.route('**/api/agent/sessions?*', async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, json: { ...await answer.json(), busy_thread_id: CHAT } });
+  });
+  await page.route('**/api/agent/messages/stream?*', () => {});
+};
 
 // The tasks that seed.mjs writes.
 const OAUTH = '11111111-1111-4111-8111-111111111111';
@@ -17,11 +32,42 @@ const WAITING = '44444444-4444-4444-8444-444444444444';
 const FAILED = '55555555-5555-4555-8555-555555555555';
 const BACKLOG = '66666666-6666-4666-8666-666666666666';
 const task = (id, tab) => `/board?task=${id}${tab ? `&tab=${tab}` : ''}`;
+const row = (name) => (page) => page.getByRole('treeitem', { name, exact: true }).first().click();
+const openFile = steps(press('Files'), row('specs'), row('README.md'));
+/** Writes into the open file, and into the same file on disk. */
+async function changeBoth(page) {
+  await page.locator('.cm-content').click();
+  await page.keyboard.type('mine ');
+  await page.evaluate(async () => {
+    const headers = { Authorization: `Bearer ${window.__WALLFACER__.serverApiKey}` };
+    const { workspaces } = await (await fetch('/api/config', { headers })).json();
+    const file = { workspace: workspaces[0], path: `${workspaces[0]}/specs/README.md` };
+    const text = await (await fetch(`/api/explorer/file?${new URLSearchParams(file)}`, { headers })).text();
+    await fetch('/api/explorer/file', { method: 'PUT', headers, body: JSON.stringify({ ...file, content: `${text}\n${Math.random()}\n` }) });
+  });
+  await page.getByText('This file was changed on disk').waitFor();
+}
 const SPEC = 'specs/shared/console-redesign.md';
+
+// Comments come from latere.ai, which the demo is not connected to, so the
+// answers of the server are given here.
+const withComments = async (page) => {
+  const comment = { id: 'c1', author_sub: 'a1b2c3d4', body: 'Is this still **needed**?', created_at: '2026-06-01T10:00:00Z' };
+  const thread = { id: 't1', spec_path: SPEC, anchor: {}, author_sub: 'a1b2c3d4', created_at: comment.created_at, resolved: false, resolved_at: '', status: 'active', line: 40, orphaned: false, outdated: false, comments: [comment] };
+  await page.route('**/api/config', async (route) => route.fulfill({ json: { ...await (await route.fetch()).json(), auth_enabled: false } }));
+  await page.route('**/api/coordination/status', (route) => route.fulfill({ json: { available: true, opted_in: true, signed_in: true, connected: true, state: 'connected' } }));
+  await page.route('**/api/spec-comments', (route) => route.fulfill({ json: { threads: [thread] } }));
+  await page.route('**/api/spec-comments/stream*', (route) => route.fulfill({ contentType: 'text/event-stream', body: '' }));
+  await page.reload();
+  await page.locator('mark').first().click();
+};
 
 export const SCENES = {
   board: { at: '/board' },
   'board-files': { at: '/board', open: press('Files') },
+  'file-open': { at: '/board', open: openFile },
+  'file-changed': { at: '/board', open: steps(openFile, changeBoth) },
+  'task-prompts': { at: '/board', open: steps(press('Files'), press(/^Task prompts/)) },
   'new-task': { at: '/board', open: steps(keys('n'), press(/^More options/)) },
   trash: { at: '/board', open: press('Trash') },
   automation: { at: '/board', open: press(/^Automation/) },
@@ -36,15 +82,29 @@ export const SCENES = {
   'task-backlog': { at: task(BACKLOG) },
 
   chat: { at: '/chat' },
-  plan: { at: `/plan?spec=${SPEC}` },
+  plan: { at: `/plan?spec=${SPEC}`, settle: 2000 },
+  'plan-list': { at: '/plan', open: async (page) => { await page.getByRole('treeitem', { name: /^shared/ }).click(); } },
+  'plan-prompt': { at: `/plan?task=${BACKLOG}` },
+  'plan-roadmap': { at: '/plan?spec=specs/README.md' },
+  'plan-archived': { at: '/plan?spec=specs/identity/authentication.md' },
+  'plan-dispatched': { at: '/plan?spec=specs/local/analytics-export.md' },
+  'plan-comments': { at: `/plan?spec=${SPEC}`, open: withComments },
+  'chat-new': { at: '/chat', open: steps(chatList, press('New chat')) },
+  'chat-steps': { at: '/chat', open: (page) => page.locator('summary').first().click() },
+  'chat-failed': { at: '/chat', open: steps(chatList, press('Rails of the docs')) },
+  'chat-running': { at: '/chat', before: answering, open: steps(chatList, press(/^Export of the usage/)) },
+  'chat-waiting': { at: '/chat', before: answering, open: steps(write('And who may read it?'), keys('Enter')) },
+  'chat-commands': { at: '/chat', open: write('/') },
+  'chat-list': { at: '/chat', open: press('Show the chats'), narrow: true },
   whiteboard: { at: '/whiteboard', settle: 1500, foreign: '.excalidraw' },
   artifacts: { at: '/artifacts' },
+  'artifacts-list': { at: '/artifacts', open: choose('Artifact') },
   agents: { at: '/agent-graph' },
   'agent-built-in': { at: '/agent-graph', open: press(/^Commit message/) },
   'agent-new': { at: '/agent-graph', open: press('New agent') },
   'fleet-new': { at: '/agent-graph', open: press('New fleet') },
   'fleet-edit': { at: '/agent-graph', open: press('Make a copy') },
-  'fleet-hands-on': { at: '/agent-graph', open: steps(press('Make a copy'), choose('How the agents share the work', /^Every agent/)) },
+  'fleet-hands-on': { at: '/agent-graph', open: steps(press('Make a copy'), chooseIn('How the agents share the work', /^Every agent/)) },
   'fleet-gone': { at: '/agent-graph?fleet=gone' },
   routines: { at: '/routines' },
   'routine-new': { at: '/routines', open: steps(press('New routine'), press(/^More options/)) },
@@ -58,6 +118,8 @@ export const SCENES = {
   'analytics-time': { at: '/analytics?tab=time' },
   docs: { at: '/docs' },
   'docs-page': { at: '/docs/guide/board' },
+  'docs-section': { at: '/docs/guide/configuration#sign-in-and-cloud-oidc', settle: 1200 },
+  'docs-list': { at: '/docs', open: choose('Page of the docs'), narrow: true },
   settings: { at: '/settings' },
   'settings-harness': { at: '/settings?tab=harness' },
   'settings-appearance': { at: '/settings?tab=appearance' },
@@ -108,6 +170,7 @@ export async function visit(browser, base, name, { width, height, theme = 'light
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.request().method()} ${new URL(r.url()).pathname} answered ${r.status()}`); });
   page.on('console', (m) => { if (m.type() === 'error' && !NO_FAULT.test(m.text())) errors.push(m.text()); });
+  await scene.before?.(page);
   await page.goto(base + scene.at, { waitUntil: 'load' });
   // The streams of the console stay open, so the page is never idle. It is
   // ready once the frame stands and nothing says that it is loading.

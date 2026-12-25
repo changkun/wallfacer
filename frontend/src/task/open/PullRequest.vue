@@ -5,17 +5,19 @@ import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { api, ApiError } from '../../api/client';
 import type { Task } from '../../api/types';
+import type { TaskPull, TaskPullRequest } from '../../api/types.gen';
 import { useAction } from '../../ui/action';
 import AppIcon from '../../ui/AppIcon.vue';
+import CopyButton from '../../ui/CopyButton.vue';
 import LoadState from '../../ui/LoadState.vue';
 import { useResource } from '../../ui/resource';
-import { loadPull, type PullState, type TaskPull } from '../pull';
+import { loadPull } from '../pull';
 
 const props = defineProps<{ task: Task }>();
 
-type Loaded = PullState | 'not connected';
-const pull = useResource<Loaded>(async (signal) => {
-  if (!props.task.branch_name) return { repository: '', pull_request: null };
+const NONE: TaskPullRequest = { repository: '', branch: '', branch_on_github: false, pull_request: null };
+const pull = useResource<TaskPullRequest | 'not connected'>(async (signal) => {
+  if (!props.task.branch_name) return NONE;
   try {
     return await loadPull(props.task.id, signal);
   } catch (e) {
@@ -35,8 +37,10 @@ const word = computed(() => (current.value?.draft && current.value.state === 'op
 
 const creating = useAction(async () => {
   const made = await api<TaskPull>('POST', `/api/tasks/${props.task.id}/pr`, {});
-  pull.data.value = { repository: state.value?.repository ?? '', pull_request: made };
+  pull.data.value = { ...(state.value ?? NONE), pull_request: made };
 }, { failed: 'No pull request was opened.', inline: true });
+
+const push = computed(() => `git push origin ${state.value?.branch}`);
 
 const comment = ref('');
 const commenting = useAction(
@@ -60,6 +64,11 @@ const problem = computed(() => creating.error.value || commenting.error.value);
           <span v-else>#{{ current.number }} {{ current.title }}</span>
           <textarea v-model="comment" class="field" rows="2" placeholder="Comment on the pull request" aria-label="Comment on the pull request" />
           <button type="button" class="btn sm ghost" :disabled="!comment.trim() || commenting.busy()" @click="post">{{ commenting.busy() ? 'Posting…' : 'Post' }}</button>
+        </template>
+        <template v-else-if="!state?.branch_on_github">
+          <p class="pull__quiet">To open one, push the branch of the task first, from the folder of the project:</p>
+          <div class="pull__command"><code>{{ push }}</code><CopyButton :text="push" label="Copy the command" /></div>
+          <button type="button" class="btn sm ghost" :disabled="pull.loading.value" @click="pull.reload()">{{ pull.loading.value ? 'Looking…' : 'Look again' }}</button>
         </template>
         <button v-else type="button" class="btn sm ghost" :disabled="creating.busy()" @click="creating.run()"><AppIcon name="pull" :size="12" /> {{ creating.busy() ? 'Opening…' : 'Open a pull request' }}</button>
       </template>
@@ -89,6 +98,20 @@ h3 {
   margin: 0;
   font-size: 12px;
   color: var(--ink-3);
+}
+.pull__command {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 4px 2px 8px;
+  border-radius: var(--r-xs);
+  background: var(--bg-raised);
+}
+.pull__command > code {
+  min-width: 0;
+  font: 11.5px / 1.5 var(--font-mono);
+  overflow-wrap: anywhere;
 }
 .pull__error {
   color: var(--err-ink);

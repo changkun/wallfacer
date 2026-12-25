@@ -100,6 +100,16 @@ A task never goes from `in_progress` to `done` directly. It always waits first, 
 
 A failed task says why on its card: it ran out of time or budget, the working copy could not be set up or brought up to date, the agent stopped unexpectedly or reported an error, or there was no access to the model. Some of these are tried again by themselves; see [Automation](automation.md).
 
+## The files of the workspace
+
+The button **Files** in the top bar, or `e`, opens the files beside the board. Every folder of the workspace is listed. One click shows a file in a tab in italics, whose place the next one takes; a double click, or a change to the file, keeps the tab. With the keyboard, the arrow keys move through the list, `Space` shows a file, and `Enter` opens it to write in.
+
+**Save**, or `⌘S` (`Ctrl+S`), writes the file. In a git repository each save also makes a commit. When an agent has changed the file while you were writing, nothing is overwritten: **See the differences** compares both texts, **Reload** takes the one on disk, and **Overwrite** keeps yours. A file that you have not changed follows the disk.
+
+The editor takes text files up to 2 MiB.
+
+**Task prompts**, below the files, lists the tasks of the backlog, and on request those that wait for you. A click opens the task.
+
 ## The open task
 
 A click on a card opens the task. On the left stand its state, the next step, the reply to the agent, the settings, what it waits for and its pull request. On the right are the tabs. The address of the page names the task and the tab, so you can send it to somebody or come back to it.

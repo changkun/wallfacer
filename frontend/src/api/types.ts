@@ -1,8 +1,13 @@
 // The types of what the server sends. Those that the server's Go types are
 // written out to come from types.gen.ts; the rest is still kept by hand here.
 export type {
-  AgentDefinition as Agent, DefinitionProblem, ExecutionEnvironment, FailureCategory, FlowDefinition as Flow, FlowStep, Graph, GraphEdge, GraphNode, HarnessID, RetryRecord, ReviewOutcome, SandboxActivity,
-  SpanResult, SpecDispatchResult, SpecNode, SpecRefusal, SpecStatus, SpecTree, SpecUndispatchResult, Task, TaskCommit, TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskRecord, TaskStatus, TasksArchived, TasksUnarchived, TaskUsage, TurnUsageRecord,
+  AgentDefinition as Agent, ArtifactInfo, ArtifactList, ChatAcknowledgement, ChatCommand, ChatMessage, ChatMode, ChatOutcome, ChatPromptUndoResult,
+  ChatSession, ChatSessionList, ChatUndoResult, CoordinationOptIn, CoordinationState, CoordinationStatus, DefinitionProblem, DocEntry,
+  ExecutionEnvironment, FailureCategory, FileEntry, FileSaved, FlowDefinition as Flow, FlowStep, FoldersChanged, Graph, GraphEdge, GraphNode, HarnessID,
+  RetryRecord, ReviewOutcome, SandboxActivity, SpanResult, SpecComment, SpecCommentList, SpecCommentThread, SpecDispatchResult, SpecGroup, SpecHeader,
+  SpecIndex, SpecNode, SpecProgress, SpecRefusal, SpecStaleCandidate, SpecStaleCandidates, SpecStaleDismissed, SpecStatus, SpecTransitionResult,
+  SpecTree, SpecUndispatchResult, Task, TaskCommit, TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskPromptEntry, TaskPulls, TaskRecord, TasksArchived,
+  TaskStatus, TasksUnarchived, TaskUsage, TurnUsageRecord,
 } from './types.gen';
 
 export interface Me {

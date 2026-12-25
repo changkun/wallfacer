@@ -11,7 +11,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -36,17 +35,24 @@ func runFakeCmd(mode string) {
 		os.Exit(exitCode)
 
 	case "stateful":
-		counterFile := filepath.Join(dir, "counter")
-		countData, _ := os.ReadFile(counterFile)
-		count, _ := strconv.Atoi(strings.TrimSpace(string(countData)))
-
-		outFile := filepath.Join(dir, fmt.Sprintf("out%d.txt", count))
-		if _, err := os.Stat(outFile); os.IsNotExist(err) {
-			outFile = filepath.Join(dir, "last.txt")
+		// Launches can overlap, and one that takes an output takes it from the
+		// others.
+		outFile := filepath.Join(dir, "last.txt")
+		for i := 0; ; i++ {
+			next, taken := filepath.Join(dir, fmt.Sprintf("out%d.txt", i)), filepath.Join(dir, fmt.Sprintf("taken%d.txt", i))
+			if _, err := os.Stat(taken); err == nil {
+				continue
+			}
+			if err := os.Rename(next, taken); err == nil {
+				outFile = taken
+				break
+			}
+			if _, err := os.Stat(taken); err != nil {
+				break // no output is left
+			}
 		}
 		data, _ := os.ReadFile(outFile)
 		_, _ = os.Stdout.Write(data)
-		_ = os.WriteFile(counterFile, []byte(strconv.Itoa(count+1)), 0644)
 		os.Exit(exitCode)
 
 	case "stderr":
@@ -138,7 +144,6 @@ func fakeCmdScript(t *testing.T, output string, exitCode int) agentCmd {
 func fakeStatefulCmd(t *testing.T, outputs []string) agentCmd {
 	t.Helper()
 	dir := t.TempDir()
-	writeFakeFile(t, dir, "counter", "0")
 	for i, o := range outputs {
 		writeFakeFile(t, dir, fmt.Sprintf("out%d.txt", i), o)
 	}

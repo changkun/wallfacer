@@ -1,23 +1,25 @@
 # Plan
 
-Plan is the spec-first design surface, reachable from the sidebar at `/plan` or by pressing **p**. Specs are markdown design documents that bridge ideas and executable tasks: each captures the why, the constraints, the dependencies, and the acceptance criteria of a piece of work, then dispatches to the [Board](board.md) when ready. See [Concepts](concepts.md) for where specs sit in the overall workflow.
+Plan is where work is written down before an agent does it. It is in the sidebar, at `/plan`, and **p** switches between it and the Board. A spec is a Markdown file that says why something is done, what limits it, what it depends on, and how to tell that it is done. When it is ready, it is dispatched to the [Board](board.md) as a task. [Concepts](concepts.md) shows where specs sit in the whole.
 
-![Plan mode with the spec tree, focused spec, and chat](images/plan.png)
+![Plan with the list of specs, an open spec and its contents](images/plan.png)
 
-## Layout
+## The page
 
-With specs present, Plan shows three surfaces: the **spec explorer** (file tree) on the left, the **focused view** (rendered markdown) in the center, and the **agent chat** as a floating, draggable, resizable popup toggled with **c** or the Chat button in the focused-view header. The popup's position and size persist across sessions, and it carries a compact thread switcher.
+On the left is the list, on the right what is open: a spec, the roadmap of a folder, or the prompt of a task. The address names it, so it can be bookmarked and sent, and Back returns to the spec before, at the place where you left it.
 
-A workspace with no specs and no roadmap opens in a **chat-first** layout instead: a single centered chat panel invites free-form planning, with `/create <title>` as the path to the first spec. The layout flips to three-pane automatically as soon as a spec appears (the tree updates over a live stream). The chat engine is identical to the dedicated [Chat](chat.md) surface, including the twelve slash commands; Plan adds the spec tree and the focused-spec context that gives those commands a target.
+- **The list** shows the prompts of the tasks in the backlog, then the roadmap and the specs of each folder of the workspace. Find a spec by its title or path, or choose a status. **Archived** also shows archived specs. In the list, the arrow keys move, Enter opens and Space selects. Drag the edge to change the width; draw it very narrow, or press the arrow at the top, to hide the list.
+- **A spec** starts with its title and what can be done with it, one step filled in as the next one. Below are its status, its task and pull request, the specs it depends on and the files it affects, then a line that says what comes next, then the text.
+- **The contents** of the text, and the comments on it, are in a column beside it. In a narrow window, both are behind a button above the text.
+- **The chat** opens above the page with **c**. It knows which spec is open, so `/refine` or `/validate` mean that one.
 
-Chat launch failures, interrupted agent processes, and provider errors appear
-in the conversation and remain available after reload. A launch or credential
-failure points to the selected harness and credential settings instead of
-leaving an empty reply.
+In a window narrower than 900 pixels, the list and the open page take turns: **All specs** leads back to the list.
 
-## Spec document model
+A workspace without specs and without a roadmap shows the chat in place of the list. Describe the idea there, or type `/create` and a title. The list appears with the first spec.
 
-A spec is a markdown file under `specs/` with YAML frontmatter. The tree in the explorer is derived from the filesystem: top-level directories under `specs/` are *tracks*, and a file with a same-named sibling directory is a non-leaf spec whose children live inside that directory. When `specs/README.md` exists, the explorer pins a **Roadmap** entry at the top that renders it as a plain document with no lifecycle.
+## What a spec is
+
+A spec is a Markdown file under `specs/` with a header in YAML. The list follows the folders: the first level under `specs/` groups the specs, and a file with a folder of the same name has the specs in that folder under it. `specs/README.md`, if there is one, is the **Roadmap**, a document without a status.
 
 ```yaml
 ---
@@ -35,9 +37,11 @@ dispatched_task_id: null   # leaf specs only; set on dispatch
 ---
 ```
 
-`title`, `status`, `effort`, `created`, `updated`, and `author` are required. `depends_on` declares prerequisite specs; the resulting graph must be a directed acyclic graph, and cycles are rejected. `dispatched_task_id` may only appear on leaf specs. Validation runs via the `/validate` slash command in chat or `wallfacer spec validate` on the command line; it checks required fields, enum values, date ordering, dependency existence and acyclicity, dispatch consistency, and non-empty bodies beyond the `vague` state.
+`title`, `status`, `effort`, `created`, `updated` and `author` are required. `depends_on` names the specs that come first; they must not form a circle. Only a spec without others under it can have a `dispatched_task_id`. The `/validate` command in the chat and `wallfacer spec validate` on the command line check the fields and their values, the order of the dates, the dependencies, the link to the task, and that every spec past `vague` has a text.
 
-Non-leaf specs roll up progress from their subtree (for example `4/6` leaves complete), shown next to the entry in the explorer.
+A spec with others under it shows how many of them are complete, such as `4/6`.
+
+A file whose header cannot be read is missing in the list. Opened by its address or by a link, it shows its text as it is in the file and says what is wrong.
 
 ## Lifecycle
 
@@ -63,54 +67,69 @@ Specs move through seven states. Only the transitions below are legal.
 | `stale` | `drafted`, `validated`, `archived` |
 | `archived` | `drafted` |
 
-`validated → complete` is deliberately not a legal edge: a spec reaches `complete` only through `testing`, where the drift check renders its verdict. `validated → stale` stays legal because stale propagation marks validated dependents when an upstream spec changes.
+A spec becomes complete only through `testing`, where the work is compared with it. A validated spec can become stale when a spec it depends on changes.
 
-In the focused view, the status renders as a badge and transitions happen through explicit buttons: **Validate** on a drafted spec, **Dispatch** on a validated one, **Archive** / **Unarchive**, **Reopen as Draft** on a stale spec, and **Mark Complete Without Drift Check** to force-complete. Stale-candidate banners offer **Mark Stale** or **Dismiss**. The `/status <state>` chat command drives the same state machine.
+The page offers the steps that fit the status:
+
+| Status | Steps |
+|---|---|
+| Vague | Open the chat, archive |
+| Drafted | **Validate**, break down, archive |
+| Validated | **Dispatch**, break down |
+| Validated, with a task | **Open task**, undispatch, break down |
+| Testing | **Open task**; mark as complete when the comparison failed |
+| Complete | Archive |
+| Stale | **Reopen as draft**, archive |
+| Archived | Unarchive |
+
+The `/status <state>` command in the chat follows the same rules.
 
 ## Working a spec in chat
 
 The typical progression maps to slash commands: `/create` a draft, `/refine` it against the codebase, `/validate` the structure, `/impact` to gauge blast radius, `/break-down` into children, `/review-breakdown` to sanity-check the decomposition, `/dispatch` to the board, then `/review-impl`, `/diff`, and `/wrapup` after implementation. The steps are not mandatory or strictly linear; small specs can go straight from creation to dispatch. The full command table is in [Chat](chat.md).
 
-`/break-down` picks its mode from the spec's state: **design mode** (sub-design specs with options and open questions) for `vague` or `drafted` specs, **tasks mode** (implementation-ready leaves with goal, steps, tests, and boundaries) for `validated` ones. Override with `/break-down design` or `/break-down tasks`, or press **b** with a spec focused. Children land in a subdirectory named after the parent file.
+`/break-down` picks its mode from the spec's state: **design mode** (sub-design specs with options and open questions) for `vague` or `drafted` specs, **tasks mode** (implementation-ready leaves with goal, steps, tests, and boundaries) for `validated` ones. Override with `/break-down design` or `/break-down tasks`. **Break down** on the page, or **b**, asks first and then sends `/break-down` to the chat. Children land in a subdirectory named after the parent file.
 
 Planning rounds that write spec files are committed per round and can be undone from the latest assistant response; the undo is a forward `git revert`, so history is preserved.
 
 ## Dispatch to the board
 
-Dispatching turns a validated leaf spec into a board task: press **d**, click **Dispatch** in the focused view, use `/dispatch` in chat, or multi-select specs in the explorer and dispatch the batch. Dispatching a validated non-leaf expands to its subtree's leaves.
+Dispatching makes a validated spec a task on the board. Press **Dispatch** or **d**, type `/dispatch` in the chat, or select several specs in the list and dispatch them together. A spec with others under it stands for all of those.
+
+The question before it names the specs that should come first and are neither complete nor on the board. You can dispatch anyway; the new task does not wait for them.
 
 For each leaf, the server creates a task whose prompt is the spec body, tagged `spec-dispatched` plus the track name, wires `depends_on` relationships into task dependencies, and writes the task's ID back into the spec's `dispatched_task_id`. The whole batch is atomic: task creation and frontmatter writes either all succeed or all roll back. Drafted ancestors of a dispatched leaf are promoted along the way. A spec that is not validated is left out and named with the reason.
 
-**Undispatch** reverses the link: the linked task is cancelled if it is not finished, with the agent that works on it, `dispatched_task_id` is cleared, and the spec returns to `validated`.
+**Undispatch** takes the spec back: its task is cancelled if it is not finished, with the agent that works on it, and the spec is validated and without a task again. When the task was deleted, **Clear the link** does the same for the spec.
 
 ## Completion and the drift pipeline
 
 What happens when a dispatched task finishes depends on the drift tester gate:
 
 - **Default** (`WALLFACER_DRIFT_TESTER` unset): the spec's status is written to `complete` directly when its task reaches `done`.
-- **With `WALLFACER_DRIFT_TESTER=1`** (experimental): the spec moves `validated → testing` and records the implementation commit range. A drift-assessment agent compares the implementation against the spec, and the verdict classifies the spec as `complete` or `stale`. A stale verdict fans out: dependent specs (via `depends_on` and overlapping `affects`) are marked stale as well. An **Outcome** section documenting the verdict is appended to the spec. Everything lands in a single commit, so one `git revert` undoes both the status changes and the fan-out. If the tester itself fails, the spec holds in `testing` with a `testing_pending` marker, surfaced as a banner in the focused view.
+- **With `WALLFACER_DRIFT_TESTER=1`** (experimental): the spec moves `validated → testing` and records the implementation commit range. A drift-assessment agent compares the implementation against the spec, and the verdict classifies the spec as `complete` or `stale`. A stale verdict fans out: dependent specs (via `depends_on` and overlapping `affects`) are marked stale as well. An **Outcome** section documenting the verdict is appended to the spec. Everything lands in a single commit, so one `git revert` undoes both the status changes and the fan-out. If the tester itself fails, the spec holds in `testing` with the reason in `testing_pending`. The page shows the reason and offers **Mark as complete**.
 
-Independent of the pipeline, the explorer offers staleness tooling: **Rescan staleness** flags specs whose `affects` paths changed since completion, flagged specs show a stale-candidate banner (**Mark Stale** / **Dismiss**), and **Dismiss all** clears the current candidates.
+Plan also looks for complete specs whose `affects` files have changed since. It does so when it opens, and again with **Check for stale specs**. A spec it finds has a sign in the list, and its page names the files: **Mark as stale** changes its status, **Dismiss** confirms that it still describes the code. **Dismiss all** confirms this for every spec found.
 
-## Spec comments
+## Comments
 
-Selecting text in a rendered spec (three or more characters) raises a **Comment** button that opens a composer anchored to the selection. Threads render as cards in a right-hand margin rail, aligned with their anchor lines; anchors that can no longer be located fall back to gutter markers, and a triage panel lists orphaned or outdated threads for resolution. Threads support reply, resolve, and reopen.
+Select some text of a spec and press **Comment**. A comment belongs to the lines you selected; its card is beside them, and the lines are marked. Threads can be answered, resolved and opened again. **Resolved** shows the resolved ones too.
 
-Comments are stored server-side and stream live to other open views. With a signed-in account and coordination enabled, comments sync across machines through the coordination connector; when signed out or with coordination off, the layer disables itself silently. See [Configuration](configuration.md) for sign-in.
+Comments are shared through latere.ai with everybody who works on the repository, once somebody has turned them on under the text of a spec. They need an account where the server has sign-in; see [Configuration](configuration.md). When the lines of a comment are no longer in your copy of the spec, **Review** under the text lists it, to be resolved or filed away.
 
-## Free-form specs
+## Documents without a header
 
-A `specs/` directory of plain markdown files without frontmatter still renders: each file appears as a read-only *doc node* with a muted title and no lifecycle controls. When doc nodes are present, a dismissible banner offers **Adopt frontmatter**, which prepends a `drafted` frontmatter block to each file (title taken from the first heading), preserving the prose and committing the change. Dismissal persists per browser; adoption is optional.
+A Markdown file under `specs/` without a header is shown as a document, without a status. **Add spec header** on its page makes it a draft, with the first heading as its title; the text stays as it is, and the change is committed. The list offers to do this for all such files at once, until you close the offer.
 
 ## Task prompts
 
-The explorer's **Task Prompts** section lists the board's backlog tasks (plus waiting tasks via the **W** toggle). Selecting one opens a task-mode focus: the task's prompt renders in the focused view, and the chat is about this prompt. A request for a change ("make the error handling explicit") ends with a new prompt on the task, and each change is recorded there as a numbered prompt-round event. A question gets an answer and leaves the prompt as it is, and so does a question the agent asks back.
+The list starts with the prompts of the tasks in the backlog; **Include waiting tasks** adds those that wait. A prompt opens like a spec, and looking at it changes nothing. In the chat you can then work on it: a request for a change ("make the error handling explicit") ends with a new prompt on the task, and each change is recorded there as a numbered event. A question gets an answer and leaves the prompt as it is, and so does a question the agent asks back.
 
-**Undo** in a task-mode thread rewinds the latest round by restoring the previous prompt and recording a revert event; no git operations are involved, since task prompts live in the task store rather than in files. Prompt editing locks as soon as the task leaves the backlog or waiting states and unlocks if it returns.
+**Undo** in the chat about a prompt rewinds the latest round by restoring the previous prompt and recording a revert event; no git operations are involved, since task prompts live in the task store rather than in files. Prompt editing locks as soon as the task leaves the backlog or waiting states and unlocks if it returns.
 
 ## Archive and unarchive
 
-Archiving takes a spec out of circulation without deleting it: the spec (and, cascading, all non-archived descendants) moves under `specs/.archive/` with statuses flipped, in a single commit. The cascade is rejected with a conflict error if any target still has a live dispatched task; cancel or finish the task first. Archived specs are hidden from the tree by default (**Show archived** reveals them) and are skipped by drift checks, staleness scans, and the empty-workspace detection, so archiving the last spec flips Plan back to the chat-first layout.
+Archiving takes a spec out of circulation without deleting it: the spec (and, cascading, all non-archived descendants) moves under `specs/.archive/` with statuses flipped, in a single commit. The cascade is rejected with a conflict error if any target still has a live dispatched task; cancel or finish the task first. The page names the specs that are archived along, and the message afterwards has an **Undo**. Archived specs can only be read, are left out of the list unless **Archived** is on, and are not checked. When every spec is archived, the list stays, so that they can be brought back.
 
 Unarchive prefers the lossless path: it locates the archive commit and runs `git revert`, restoring every descendant's prior status exactly. When the commit cannot be found or the revert conflicts, it falls back to moving the single spec back with status `drafted`.
 
@@ -118,16 +137,15 @@ Unarchive prefers the lossless path: it locates the archive commit and runs `git
 
 | Key | Action |
 |---|---|
-| `p` | Toggle between Board and Plan |
-| `e` | Toggle the explorer |
-| `c` | Toggle the chat popup (no-op in chat-first layout) |
-| `d` | Dispatch the focused spec |
-| `b` | Break down the focused spec |
+| `p` | Switch between Board and Plan |
+| `c` | Open or close the chat |
+| `d` | Dispatch the open spec |
+| `b` | Break the open spec down |
 
 ## See also
 
 - [Board](board.md): where dispatched specs execute
-- [Chat](chat.md): the same agent engine without the spec tree
+- [Chat](chat.md): the same chat on a page of its own
 - [Mission Control](mission-control.md): specs and tasks on one dependency graph
 - [Getting Started](getting-started.md): first workspace and first spec
 - [Configuration](configuration.md): sign-in, coordination, and the drift tester gate

@@ -1,8 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import { parseTurn } from './claudeOutput';
+import { createTurnParser } from './claudeOutput';
 
 function ndjson(...frames: unknown[]): string {
   return frames.map(f => JSON.stringify(f)).join('\n');
+}
+
+/** A turn that has arrived in one piece. */
+function parseTurn(raw: string) {
+  const reader = createTurnParser();
+  reader.push(raw);
+  reader.finalize();
+  return { rows: reader.rows(), answer: reader.answer() };
 }
 
 describe('the steps', () => {
@@ -95,7 +103,7 @@ describe('the steps', () => {
   });
 });
 
-describe('parseTurn', () => {
+describe('the answer', () => {
   it('interleaves narration before a step into the trajectory, trailing text is the answer', () => {
     const raw = ndjson(
       { type: 'assistant', message: { content: [{ type: 'text', text: 'Let me explore the structure.' }] } },
@@ -123,5 +131,37 @@ describe('parseTurn', () => {
     const { rows, answer } = parseTurn(ndjson(init, said('First.'), said('More.'), init, said('Second.')));
     expect(rows.map((r) => r.summary ?? r.label)).toEqual(['First.\n\nMore.', 'Turn 2']);
     expect(answer).toBe('Second.');
+  });
+
+  it('is what the last line says when the agent says nothing before it', () => {
+    const run = { type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: 'ls' } }] } };
+    expect(parseTurn(ndjson(run, { type: 'result', result: 'All done.' })).answer).toBe('All done.');
+    const said = { type: 'assistant', message: { content: [{ type: 'text', text: 'Said.' }] } };
+    expect(parseTurn(ndjson(run, said, { type: 'result', result: 'Something else.' })).answer).toBe('Said.');
+    expect(parseTurn(ndjson({ type: 'result', is_error: true, result: 'failed' })).answer).toBe('');
+  });
+
+  it('that only the last line of a turn gives stays when the next turn begins', () => {
+    const init = { type: 'system', subtype: 'init' };
+    const { rows, answer } = parseTurn(ndjson(init, { type: 'result', result: 'First.' }, init, { type: 'result', result: 'Second.' }));
+    expect(rows.map((r) => r.summary ?? r.label)).toEqual(['First.', 'Turn 2']);
+    expect(answer).toBe('Second.');
+  });
+});
+
+describe('the reader', () => {
+  it('names the file of a step in full', () => {
+    const { rows } = parseTurn(ndjson({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Read', input: { file_path: '/work/app/main.go' } }] } }));
+    expect(rows[0]).toMatchObject({ summary: 'main.go', path: '/work/app/main.go' });
+  });
+
+  it('reads each line once, however the output is cut, and passes it on', () => {
+    const seen: string[] = [];
+    const reader = createTurnParser((frame) => seen.push(frame.type!));
+    const raw = ndjson({ type: 'system' }, { type: 'assistant', message: { content: [{ type: 'text', text: 'Hi.' }] } }, { type: 'result', total_cost_usd: 1 });
+    for (const c of raw) reader.push(c);
+    reader.finalize();
+    expect(seen).toEqual(['system', 'assistant', 'result']);
+    expect(reader.answer()).toBe('Hi.');
   });
 });

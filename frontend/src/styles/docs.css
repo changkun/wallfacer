@@ -1,8 +1,7 @@
-/* --- Docs ---
-   Screenshot pairs inside rendered docs: the renderer (lib/markdown.ts) emits
-   a light and a dark image and the active theme shows one. The reading
-   column itself is .prose-content from spec-mode/prose-toc.css, shared with
-   the focused spec. See specs/shared/console-redesign/secondary-screens.md. */
+/* --- Pictures of the docs ---
+   lib/markdown.ts writes each picture of a file twice, for the light and the
+   dark theme; the one that fits is shown. Here and not in a page, because the
+   docs, Plan and Mission Control all show such files. */
 .doc-shot {
   display: block;
   margin: 20px 0;

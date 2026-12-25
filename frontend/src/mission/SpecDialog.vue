@@ -2,8 +2,9 @@
 // The text of a spec, over the graph.
 import { computed, nextTick, ref, watch } from 'vue';
 import { api } from '../api/client';
-import { renderDocument, stripFirstHeading } from '../lib/markdown';
+import { renderDocument } from '../lib/markdown';
 import { enhanceMermaid } from '../lib/mermaidRender';
+import { specText, withoutTitle } from '../plan/specText';
 import AppDialog from '../ui/AppDialog.vue';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
@@ -18,7 +19,7 @@ const text = useResource(async (signal) => {
   return api<string>('GET', `/api/explorer/file?${query}`, undefined, signal);
 });
 /** Without the fields at its head, and without the title, which the dialog has. */
-const body = computed(() => stripFirstHeading((text.data.value ?? '').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').trimStart()));
+const body = computed(() => withoutTitle(specText(text.data.value ?? '').body));
 
 const host = ref<HTMLElement | null>(null);
 watch(body, async () => {

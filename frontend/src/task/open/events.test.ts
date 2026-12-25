@@ -30,11 +30,11 @@ describe('the history of a task', () => {
 
   it('shows what the server says itself, a problem, and the runs of a routine', () => {
     expect(said([
-      event('system', { result: 'Test verification started', test_prompt: 'long' }), event('system', { message: 'cost budget exceeded' }),
+      event('system', { result: 'Test verification started', test_prompt: 'long' }), event('system', { message: 'The cost limit of $1.00 is reached: the task has cost $1.20.' }),
       event('error', { error: 'exit status 1' }), event('system', { kind: 'routine:fired', instance: 'x' }), event('prompt_round', { new_prompt: 'x' }),
       event('system', { source: 'agentgraph', agent: 'lead', result: 'delegated' }), event('system', { kind: 'something:new' }),
     ])).toEqual([
-      'Test verification started', 'cost budget exceeded', 'A problem: exit status 1', 'The routine started a task', 'The prompt was changed in a chat',
+      'Test verification started', 'The cost limit of $1.00 is reached: the task has cost $1.20.', 'A problem: exit status 1', 'The routine started a task', 'The prompt was changed in a chat',
     ]);
   });
 
