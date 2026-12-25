@@ -18,7 +18,7 @@ interface Around {
   /** Asks the server for the list again, and gives the chat that the agent answers in; undefined without an answer. */
   ask: () => Promise<string | undefined>;
   /** Makes the chat that a first message begins, and gives its ID. */
-  create: (key: string, text: string) => Promise<string>;
+  create: (key: string, message: Message) => Promise<string>;
   isShown: (key: string) => boolean;
   /** The number of the next thing that happens. */
   tick: () => number;
@@ -162,7 +162,7 @@ export function useSending({ talks, chats, ask, create, isShown, tick, refused }
   async function send(key: string, message: Message): Promise<string> {
     let id = key;
     try {
-      if (isNew(key)) id = await create(key, message.text);
+      if (isNew(key)) id = await create(key, message);
       if (busy.value || kept(id).waiting.length) {
         queue(id, message);
         void drain();

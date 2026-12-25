@@ -85,7 +85,7 @@ const sending = useAction(async (key: string, message: string) => {
   const out = { text: message, harness: prefs.harness, spec: spec.value };
   chats.keep(key, { text: '' });
   emit('sent');
-  await chats.send(key, out);
+  about.moved(key, await chats.send(key, out));
 }, { failed: 'The message was not sent.', inline: true, key: (key) => key });
 watch(() => props.chat, sending.clearError);
 
@@ -95,7 +95,9 @@ function send() {
   // Every command but /create works on a spec.
   const command = /^\/([\w-]+)/.exec(message)?.[1];
   if (command && command !== 'create' && !about.spec.value && !about.task.value) {
-    missing.value = `/${command} works on a spec. Choose it under “About”, then send.`;
+    missing.value = about.choices.value.length > 1
+      ? `/${command} works on a spec. Choose it under “About”, then send.`
+      : `/${command} works on a spec, and this workspace has none. /create writes one.`;
     return;
   }
   void sending.run(props.chat, message);

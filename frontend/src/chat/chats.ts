@@ -13,7 +13,7 @@ import { useResource } from '../ui/resource';
 import { useToastStore } from '../ui/toast';
 import { isUnnamed, newestFirst, titleFrom } from './chatList';
 import { useSending } from './sending';
-import { isNew, messagesUrl, NEW, taskOfNew, useTalks } from './talks';
+import { isNew, messagesUrl, NEW, taskOfNew, useTalks, type Message } from './talks';
 
 /** Set while the person is in a new chat, for the next visit. */
 const AT_NEW = 'wallfacer-chat-at-new';
@@ -84,7 +84,7 @@ export const useChatStore = defineStore('chats', () => {
 
   // --- Messages and answers -------------------------------------------------------
 
-  async function create(key: string, text: string): Promise<string> {
+  async function create(key: string, { text, spec }: Message): Promise<string> {
     const id = taskOfNew(key);
     const task = id && tasks.find(id);
     const chat = await api<ChatSession>('POST', '/api/agent/sessions', id
@@ -93,7 +93,7 @@ export const useChatStore = defineStore('chats', () => {
     put(chat);
     talks.title(chat.id, text);
     // What was typed while the chat was made goes with it.
-    keep(chat.id, { text: kept(key).text });
+    keep(chat.id, { text: kept(key).text, spec });
     keep(key, { text: '' });
     if (planning.value === key) planning.value = chat.id;
     if (open.value === key) choose(chat.id);
@@ -145,8 +145,10 @@ export const useChatStore = defineStore('chats', () => {
     } catch (e) {
       const code = e instanceof ApiError ? e.code : '';
       if (code === 'chat_nothing_to_undo') taken(0);
-      if (code === 'chat_undo_edits_stashed') taken(Number((e as ApiError).details.round) || Math.max(...rounds));
-      throw e;
+      if (code !== 'chat_undo_edits_stashed') throw e;
+      // The change is undone; what the server adds is where the person's own edits went.
+      taken(Number((e as ApiError).details.round) || Math.max(...rounds));
+      return (e as ApiError).message;
     }
   }
 

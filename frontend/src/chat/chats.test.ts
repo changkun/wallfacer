@@ -214,7 +214,7 @@ describe('the chats', () => {
     serveChats([aChat('a')], { 'POST /api/agent/undo': new Refusal(409, 'Your edits are in the stash.', 'chat_undo_edits_stashed', { round: 2 }) });
     const chats = open();
     await settle();
-    await expect(chats.undo('a', [1, 2])).rejects.toThrow('Your edits are in the stash.');
+    expect(await chats.undo('a', [1, 2])).toBe('Your edits are in the stash.');
     expect(chats.kept('a').undone).toEqual([2]);
   });
 

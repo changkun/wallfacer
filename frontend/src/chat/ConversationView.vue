@@ -71,7 +71,6 @@ onBeforeUnmount(() => sizes?.disconnect());
 const change = computed(() => lastChange(entries.value));
 const undoing = useAction((id: string) => chats.undo(id, entries.value.map((e) => e.round).filter((r) => r > 0)),
   { failed: 'The changes were not undone.', done: (what) => what });
-// The server undoes a change and says that edits of the person are in the stash; that is not a failure to undo.
 const last = computed(() => entries.value.at(-1));
 const lastSaid = computed(() => entries.value.findLast((e) => e.who === 'person'));
 const lastSpec = computed(() => (talk.value.history.data.value ?? []).findLast((m) => m.role === 'user')?.focused_spec ?? '');

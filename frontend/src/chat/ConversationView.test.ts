@@ -6,6 +6,7 @@ import type { ServerConfig } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import { useSpecStore } from '../stores/specs';
 import { useDialogStore } from '../ui/dialog';
+import { useToastStore } from '../ui/toast';
 import { useChatStore } from './chats';
 import ChatPage from './ChatPage.vue';
 
@@ -131,6 +132,60 @@ describe('what a message is about', () => {
   });
 });
 
+describe('the specs to choose from', () => {
+  const node = (path: string, title: string) => ({ path, spec: { title }, children: [], is_leaf: true, depth: 0 });
+
+  it('have a spec that an answer has just written', async () => {
+    const nodes = [node('specs/x.md', 'Token rotation')];
+    const server = serveChats([aChat('a')], { 'GET /api/specs/tree': () => ({ nodes, progress: {}, index: null }) });
+    await page();
+    await write('/create Rails');
+    await key(box(), 'Enter');
+    nodes.push(node('specs/y.md', 'Rails'));
+    await server.finish();
+    await press('What the message is about');
+    expect(control('Rails')).toBeTruthy();
+  });
+
+  it('are those of the workspace that is open now', async () => {
+    let nodes = [node('specs/x.md', 'Token rotation')];
+    serveChats([aChat('a')], { 'GET /api/specs/tree': () => ({ nodes, progress: {}, index: null }) });
+    await page();
+    await press('What the message is about');
+    await press('Token rotation');
+    nodes = [node('specs/z.md', 'Elsewhere')];
+    useConfigStore().server = { ...useConfigStore().server!, workspace_id: 'v', workspaces: ['/v'] };
+    await settle();
+    expect(control('What the message is about').textContent).toContain('The whole workspace');
+    await press('What the message is about');
+    expect(control('Elsewhere')).toBeTruthy();
+    expect(() => control('Token rotation')).toThrow();
+  });
+
+  it('are chosen for one new chat, not for the next', async () => {
+    const server = serveChats([aChat('a')], { 'GET /api/specs/tree': { nodes: [node('specs/x.md', 'Token rotation')], progress: {}, index: null } });
+    await page();
+    await press('New chat');
+    await press('What the message is about');
+    await press('Token rotation');
+    await write('Hello');
+    await press('Send');
+    expect(server.posted()).toMatchObject([{ focused_spec: 'specs/x.md' }]);
+    expect(control('What the message is about').textContent).toContain('Token rotation');
+    await press('New chat');
+    expect(control('What the message is about').textContent).toContain('The whole workspace');
+  });
+
+  it('are missed by name when there are none', async () => {
+    const server = serveChats([aChat('a')]);
+    await page();
+    await write('/dispatch now');
+    await press('Send');
+    expect(server.posted()).toEqual([]);
+    expect(alerts()).toEqual(['/dispatch works on a spec, and this workspace has none. /create writes one.']);
+  });
+});
+
 describe('an answer', () => {
   it('says from the first moment what the agent does, and folds the steps at the end', async () => {
     const server = serveChats([aChat('a')]);
@@ -176,6 +231,15 @@ describe('an answer', () => {
     await page();
     expect(log()).toContain('Changes undone');
     expect(() => control('Undo the changes')).toThrow();
+  });
+
+  it('says that a change was undone although edits of the person went aside', async () => {
+    const server = serveChats([aChat('a')], { 'POST /api/agent/undo': new Refusal(409, 'The change was undone. Your edits are in the stash.', 'chat_undo_edits_stashed', { round: 1 }) });
+    server.state.messages.a = [message('user', 'Hello'), message('assistant', 'Changed.', { plan_round: 1 })];
+    await page();
+    await press('Undo the changes');
+    expect(log()).toContain('Changes undone');
+    expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The change was undone. Your edits are in the stash.']);
   });
 
   it('is not an empty chat when the messages could not be loaded', async () => {

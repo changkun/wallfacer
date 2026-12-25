@@ -5,6 +5,7 @@
 import { defineStore } from 'pinia';
 import { computed, reactive, ref, watch, type ComputedRef } from 'vue';
 import { useRoute } from 'vue-router';
+import { useConfigStore } from '../stores/config';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
@@ -14,11 +15,17 @@ import { NEW, newAbout, taskOfNew } from './talks';
 
 const useChoice = defineStore('chatAbout', () => {
   const specs = useSpecStore();
+  const config = useConfigStore();
+  const chats = useChatStore();
   /** The specs that were chosen by hand; '' is the workspace. */
   const chosen = reactive(new Map<string, string>());
   /** The task with the focus whose chat the person has left for another one. */
   const left = ref('');
-  watch(() => [specs.focusedSpecPath, specs.focusedTaskId], () => { chosen.clear(); left.value = ''; }, { flush: 'sync' });
+  function forget() { chosen.clear(); left.value = ''; }
+  watch(() => [specs.focusedSpecPath, specs.focusedTaskId], forget, { flush: 'sync' });
+  watch([() => config.workspaceId, () => config.foldersKey], () => { forget(); void specs.fetchTree(); });
+  // An answer may have written a spec.
+  watch(() => chats.running, (_, before) => { if (before) void specs.fetchTree(); });
   return { chosen, left };
 });
 
@@ -70,6 +77,8 @@ export interface About {
   /** The specs to choose from, the workspace first. */
   choices: ComputedRef<{ value: string; label: string }[]>;
   choose: (spec: string) => void;
+  /** Hands the choice for a new chat to the chat that was made of it. */
+  moved: (from: string, to: string) => void;
 }
 
 const specName = (path: string) => (/(^|\/)README\.md$/.test(path) ? 'The roadmap' : 'A spec that is not in the list');
@@ -110,5 +119,11 @@ export function useAbout(key: () => string): About {
     if (spec.value && !names.value.has(spec.value)) all.unshift({ value: spec.value, label: nameOf(spec.value) });
     return [{ value: '', label: 'The whole workspace' }, ...all];
   });
-  return { spec, task, choices, choose: (path) => { choice.chosen.set(key(), path); } };
+  function moved(from: string, to: string) {
+    const chosen = choice.chosen.get(from);
+    if (from === to || chosen === undefined) return;
+    choice.chosen.delete(from);
+    choice.chosen.set(to, chosen);
+  }
+  return { spec, task, choices, choose: (path) => { choice.chosen.set(key(), path); }, moved };
 }
