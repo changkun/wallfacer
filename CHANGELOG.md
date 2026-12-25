@@ -133,6 +133,9 @@ you update.
 - The agent that resolves a conflict is told correctly which side of it is the
   task's. It was told the opposite.
 
+- On Windows, switching or changing a workspace no longer fails now and then
+  with "Access is denied".
+
 - A drawing that is saved right after a switch of the workspace goes to the
   workspace that is open. It could replace the drawing of the one before.
 

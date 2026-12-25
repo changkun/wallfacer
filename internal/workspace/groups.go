@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"latere.ai/x/pkg/atomicfile"
 
@@ -106,18 +107,18 @@ func legacyGroupsFilePath(configDir string) string {
 	return filepath.Join(configDir, "workspace-groups.json")
 }
 
+// fileMu keeps a read of the workspaces and a save apart. A save replaces the
+// file, which Windows refuses while the file is open.
+var fileMu sync.RWMutex
+
 // LoadGroups reads workspaces from the config directory. It prefers the
 // canonical workspaces.json and falls back to the legacy workspace-groups.json
 // (whose records the Workspace UnmarshalJSON still understands) so an
 // un-migrated install keeps working.
 func LoadGroups(configDir string) ([]Workspace, error) {
-	path := workspacesFilePath(configDir)
-	raw, err := os.ReadFile(path)
+	raw, err := readGroups(configDir)
 	if errors.Is(err, os.ErrNotExist) {
-		raw, err = os.ReadFile(legacyGroupsFilePath(configDir))
-		if errors.Is(err, os.ErrNotExist) {
-			return nil, nil
-		}
+		return nil, nil
 	}
 	if err != nil {
 		return nil, err
@@ -129,12 +130,25 @@ func LoadGroups(configDir string) ([]Workspace, error) {
 	return NormalizeGroups(groups), nil
 }
 
+// readGroups returns what is in the file of the workspaces.
+func readGroups(configDir string) ([]byte, error) {
+	fileMu.RLock()
+	defer fileMu.RUnlock()
+	raw, err := os.ReadFile(workspacesFilePath(configDir))
+	if errors.Is(err, os.ErrNotExist) {
+		return os.ReadFile(legacyGroupsFilePath(configDir))
+	}
+	return raw, err
+}
+
 // SaveGroups writes workspaces to the canonical workspaces.json atomically.
 func SaveGroups(configDir string, groups []Workspace) error {
 	path := workspacesFilePath(configDir)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
+	fileMu.Lock()
+	defer fileMu.Unlock()
 	return atomicfile.WriteJSON(path, NormalizeGroups(groups), 0o644)
 }
 

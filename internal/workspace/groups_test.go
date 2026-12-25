@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -178,6 +179,41 @@ func TestSaveGroups_AtomicWrite(t *testing.T) {
 
 // TestNormalizeGroups_SortsPaths verifies that workspace paths within a group
 // are sorted lexicographically after normalization.
+// The server reads the workspaces in the background while a person changes them.
+// Windows refuses to replace a file that is open.
+func TestSaveGroups_WhileTheyAreRead(t *testing.T) {
+	dir := t.TempDir()
+	groups := []Workspace{{ID: "a", Folders: []string{t.TempDir()}}}
+	if err := SaveGroups(dir, groups); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	var readers sync.WaitGroup
+	for range 4 {
+		readers.Go(func() {
+			for {
+				select {
+				case <-done:
+					return
+				default:
+				}
+				if got, err := LoadGroups(dir); err != nil || len(got) != 1 {
+					t.Errorf("read %v, %v; want the one workspace", got, err)
+					return
+				}
+			}
+		})
+	}
+	for range 100 {
+		if err := SaveGroups(dir, groups); err != nil {
+			t.Errorf("save: %v", err)
+			break
+		}
+	}
+	close(done)
+	readers.Wait()
+}
+
 func TestNormalizeGroups_SortsPaths(t *testing.T) {
 	// normalizeGroupPaths sorts paths; verify NormalizeGroups preserves this.
 	wsA := t.TempDir()
