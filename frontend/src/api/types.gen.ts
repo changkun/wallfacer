@@ -720,6 +720,8 @@ export interface PullReview {
 /** reviewList has the reviews of a pull request, oldest first. */
 export interface PullReviews {
   reviews: PullReview[] | null;
+  /** Told has the IDs of those that the agent of its task was sent. */
+  told: string[] | null;
 }
 
 /** PullState is whether a pull request is open. */
@@ -1210,7 +1212,7 @@ export interface ShippingStage {
 export type ShippingStageName = 'branch' | 'checks' | 'deployed' | 'pull' | 'pull_checks' | 'queue' | 'released' | 'review';
 
 /** StageState is how far a stage is. */
-export type ShippingStageState = '' | 'ahead' | 'done' | 'failed' | 'runs' | 'waits';
+export type ShippingStageState = 'ahead' | 'done' | 'failed' | 'runs' | 'waits';
 
 /** A TaskName is enough of a task to show it and to open it. */
 export interface ShippingTask {

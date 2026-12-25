@@ -68,13 +68,16 @@ type StageState string
 
 // The states of a stage. One that waits is next, and nothing works on it.
 const (
-	StageAhead   StageState = "ahead"
-	StageWaits   StageState = "waits"
-	StageRuns    StageState = "runs"
-	StageFailed  StageState = "failed"
-	StageDone    StageState = "done"
-	stageUnknown StageState = "" // and is left out
+	StageAhead  StageState = "ahead"
+	StageWaits  StageState = "waits"
+	StageRuns   StageState = "runs"
+	StageFailed StageState = "failed"
+	StageDone   StageState = "done"
 )
+
+// stageUnknown is the state of a stage that the repository does not have, or that
+// nothing is known about. It is left out.
+const stageUnknown = ""
 
 // Way returns how far the work has come. It is false for work that nobody has
 // accepted yet and that has no pull request.
@@ -174,6 +177,9 @@ func reviewOf(p *Pull) StageState {
 		return StageFailed
 	case github.ReviewNeeded:
 		return StageWaits
+	}
+	if p.Reviews > 0 {
+		return StageWaits // for whoever reads them
 	}
 	return stageUnknown
 }

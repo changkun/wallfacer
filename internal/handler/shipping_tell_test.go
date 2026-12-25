@@ -144,6 +144,7 @@ func TestTellOfPull_OnceForEachPieceOfNews(t *testing.T) {
 	tell(8, http.StatusOK, `"works":false`)
 	task, err = f.s.GetTask(context.Background(), id)
 	must(t, err)
+	wantReply(t, f.do(http.MethodGet, "/shipping/reviews?number=8&folder="+queryEscape(f.repo), ""), http.StatusOK, `"told":["R1"]`)
 	if len(task.Inbox) != 2 || !strings.Contains(task.Inbox[1].Text, "> Use a map") || strings.Contains(task.Inbox[1].Text, "TestSum") {
 		t.Errorf("the inbox is %+v", task.Inbox)
 	}

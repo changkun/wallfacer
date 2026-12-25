@@ -219,6 +219,8 @@ func (b *Board) openPull(w http.ResponseWriter, r *http.Request, place shipping.
 //ts:export PullReviews
 type reviewList struct {
 	Reviews []github.Review `json:"reviews"`
+	// Told has the IDs of those that the agent of its task was sent.
+	Told []string `json:"told"`
 }
 
 // ShippingReviews answers with what others wrote about a pull request.
@@ -238,7 +240,14 @@ func (b *Board) ShippingReviews(w http.ResponseWriter, r *http.Request) {
 		failGitHub(w, r, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, reviewList{Reviews: append([]github.Review{}, reviews...)})
+	answer := reviewList{Reviews: append([]github.Review{}, reviews...), Told: []string{}}
+	task, _ := taskOf(b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), true), q.Get("folder"), pull)
+	for _, review := range reviews {
+		if shipping.WasToldOf(task.Told, review.ID) {
+			answer.Told = append(answer.Told, review.ID)
+		}
+	}
+	httpjson.Write(w, http.StatusOK, answer)
 }
 
 // A reviewAnswer is written in the name of the person, in the thread of a comment

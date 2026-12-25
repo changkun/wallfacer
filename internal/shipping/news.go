@@ -21,6 +21,9 @@ func newsOfChecks(head string) string   { return "checks:" + head }
 func newsOfConflict(head string) string { return "conflict:" + head }
 func newsOfReview(id string) string     { return "review:" + id }
 
+// WasToldOf reports whether told, the news of a task, has the review with this ID.
+func WasToldOf(told []string, review string) bool { return slices.Contains(told, newsOfReview(review)) }
+
 // NewsOfFailure returns the name of the news that a branch fails.
 func NewsOfFailure(f Failure) string { return "fails:" + f.First }
 
