@@ -111,9 +111,7 @@ function discuss(path: string, folder?: string) {
 
 watch(() => config.foldersKey, (_now, before) => {
   selected.value = null;
-  if (!before) return;
-  specs.clear();
-  void specs.fetchTree();
+  if (before) void specs.fetchTree();
 });
 </script>
 
