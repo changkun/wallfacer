@@ -9,7 +9,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/handler"
 )
 
@@ -34,7 +33,7 @@ type endpoint struct {
 func (e endpoint) guarded(h *handler.Handler) http.Handler {
 	var next http.Handler = e.serve
 	if e.superadmin {
-		next = auth.RequireSuperadmin(next)
+		next = handler.RequireSuperadmin(next)
 	}
 	next = handler.MaxBytesMiddleware(cmp.Or(e.bodyLimit, handler.BodyLimitDefault))(next)
 	if !e.withoutStore {

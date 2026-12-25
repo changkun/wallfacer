@@ -187,6 +187,11 @@ you could do before you can still do.
 
 ### API
 
+- `POST /api/admin/rebuild-index` and `/api/coordination/ws` refuse a request in
+  the form of every other error, `{"error":{"code","message"}}`, with the codes
+  `sign_in_required` and `administrator_required`. They answered with the text
+  in `error` itself.
+
 - `GET /api/tasks/{id}/events` takes `prompt_round` and `prompt_round_revert` in
   `types`. Both kinds were in the history already and refused as a filter.
 

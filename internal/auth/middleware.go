@@ -87,22 +87,18 @@ func OptionalAuth(v *jwt.Validator, next http.Handler) http.Handler {
 	})
 }
 
-// Auth validates a Bearer JWT and rejects the request on failure with
-// 401. Use this on routes that strictly require an authenticated
-// principal. A nil validator returns next unchanged.
-func Auth(v *jwt.Validator, next http.Handler) http.Handler {
+// Auth validates a Bearer JWT and has refuse answer a request without a valid
+// one; cause says what is wrong with it. Use this on routes that strictly
+// require an authenticated principal. A nil validator returns next unchanged.
+func Auth(v *jwt.Validator, refuse func(w http.ResponseWriter, r *http.Request, cause error), next http.Handler) http.Handler {
 	if v == nil {
 		return next
 	}
 	bearerAuth := jwt.NewAuthenticator(v)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if _, ok := bearerToken(r); !ok {
-			writeUnauthorized(w, "missing bearer token")
-			return
-		}
 		id, err := bearerAuth.Authenticate(r)
 		if err != nil {
-			writeUnauthorized(w, err.Error())
+			refuse(w, r, err)
 			return
 		}
 		next.ServeHTTP(w, withIdentity(r, &id))
@@ -199,43 +195,4 @@ func BearerToken(header string) (string, bool) {
 		return "", false
 	}
 	return tok, true
-}
-
-// bearerToken is the request-scoped wrapper used by the middleware
-// helpers in this file.
-func bearerToken(r *http.Request) (string, bool) {
-	return BearerToken(r.Header.Get("Authorization"))
-}
-
-func writeUnauthorized(w http.ResponseWriter, msg string) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusUnauthorized)
-	_, _ = w.Write([]byte(`{"error":"unauthorized","message":` + quote(msg) + `}`))
-}
-
-// quote is a minimal JSON string-escape helper kept local to avoid
-// pulling encoding/json just for one error body.
-func quote(s string) string {
-	var b strings.Builder
-	b.WriteByte('"')
-	for _, r := range s {
-		switch r {
-		case '"', '\\':
-			b.WriteByte('\\')
-			b.WriteRune(r)
-		case '\n':
-			b.WriteString(`\n`)
-		case '\r':
-			b.WriteString(`\r`)
-		case '\t':
-			b.WriteString(`\t`)
-		default:
-			if r < 0x20 {
-				continue
-			}
-			b.WriteRune(r)
-		}
-	}
-	b.WriteByte('"')
-	return b.String()
 }

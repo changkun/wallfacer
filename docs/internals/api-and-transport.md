@@ -229,7 +229,7 @@ flowchart TD
     Mux --> Principal["RequirePrincipalMiddleware<br/>(per-route,<br/>handler/handler.go)"]
     Principal --> StoreGuard["RequireStoreMiddleware<br/>(per-route,<br/>handler/handler.go)"]
     StoreGuard --> BodyLimit["MaxBytesMiddleware<br/>(per-route,<br/>handler/middleware.go)"]
-    BodyLimit --> Admin["RequireSuperadmin<br/>(per-route,<br/>internal/auth)"]
+    BodyLimit --> Admin["RequireSuperadmin<br/>(per-route,<br/>handler/handler.go)"]
     Admin --> Handler["Handler method"]
 ```
 
@@ -249,7 +249,7 @@ The chain is assembled in `withMiddleware` (`internal/cli/middleware.go`), and t
 | **Body limits** | `handler/middleware.go` `MaxBytesMiddleware()` | On every route: 1 MiB, or the `bodyLimit` of its entry in `endpoints` (`cli/endpoints.go`). Feedback: 512 KiB. Saving a file: 13 MiB. Whiteboard: 32 MiB. Wraps `r.Body` with `http.MaxBytesReader` to reject oversized payloads. |
 | **Store guard** | `handler/handler.go` `RequireStoreMiddleware()` | Every route whose entry in `endpoints` does not say `withoutStore`. Returns 503 with the code `no_workspace` when no store is open. The exceptions are the configuration, the settings and the check of a harness, the folder picker, workspace management, the task stream, the git status, artifacts, the docs and the terminal. |
 | **Principal guard** | `handler/handler.go` `RequirePrincipalMiddleware()` | The routes whose entry in `endpoints` says `principal`. Where sign-in is configured, which it is by default in a local run too, `ListSpecComments`, `SubmitSpecComment` and `StreamSpecComments` require a signed-in principal. `SubmitFeedback` requires one in cloud mode only. It is asked before the store guard. |
-| **Administrator guard** | `internal/auth` `RequireSuperadmin()` | The routes whose entry in `endpoints` says `superadmin`: rebuilding the search index. It is asked last. |
+| **Administrator guard** | `handler/handler.go` `RequireSuperadmin()` | The routes whose entry in `endpoints` says `superadmin`: rebuilding the search index. It is asked last. |
 
 ## SSE Live Updates
 

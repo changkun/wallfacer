@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/circuitbreaker"
 	"latere.ai/x/pkg/metrics"
 	"latere.ai/x/pkg/routine"
@@ -21,6 +22,7 @@ import (
 
 	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/agentsession"
+	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/github"
@@ -560,6 +562,25 @@ func (h *Handler) RequirePrincipalMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if h.HasAuth() && principalFromRequest(r) == nil {
 			fail(w, r, failSignInRequired, nil)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+var failNotAdministrator = newFailure(http.StatusForbidden, "administrator_required",
+	"Only an administrator of the platform can do this.")
+
+// RequireSuperadmin lets only an administrator of the platform through.
+func RequireSuperadmin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, ok := auth.PrincipalFromContext(r.Context())
+		if !ok {
+			fail(w, r, failSignInRequired, nil)
+			return
+		}
+		if !c.Has(authkit.RolePlatformAdmin) {
+			fail(w, r, failNotAdministrator, nil)
 			return
 		}
 		next.ServeHTTP(w, r)

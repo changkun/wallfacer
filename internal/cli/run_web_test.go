@@ -60,13 +60,13 @@ func TestCommand_WebServesThePageAndProbes(t *testing.T) {
 		{"/favicon.ico", http.StatusNotFound, ""},
 		{"/livez", http.StatusOK, ""},
 		{"/readyz", http.StatusOK, ""},
-		{"/api/coordination/ws", http.StatusUnauthorized, ""},
 	} {
 		if resp, body := s.do(t, http.MethodGet, tt.path, ""); resp.StatusCode != tt.status || !strings.Contains(body, tt.body) {
 			t.Errorf("GET %s = %d %q, want %d %q", tt.path, resp.StatusCode, body, tt.status, tt.body)
 		}
 	}
 	s.fails(t, http.MethodGet, "/api/me", http.StatusUnauthorized, "sign_in_required")
+	s.fails(t, http.MethodGet, "/api/coordination/ws", http.StatusUnauthorized, "sign_in_required")
 }
 
 // TestCommand_WebPassesTheReleaseCheck runs the check that follows a deployment
