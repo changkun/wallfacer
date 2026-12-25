@@ -44,7 +44,7 @@ func TestContractRoutes_AllRegisteredInMux(t *testing.T) {
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
 
-	mux := BuildMux(h, reg, IndexViewData{}, testFS(t), nil, false)
+	mux := BuildMux(h, reg, IndexViewData{}, testFS(t), nil)
 
 	// Substitute path parameters with concrete values so the mux can match the
 	// pattern. We only need the matched pattern string — we do not execute handlers.
@@ -102,7 +102,7 @@ func TestIdeateRoutesRemoved(t *testing.T) {
 	})
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
-	mux := BuildMux(h, reg, IndexViewData{}, testFS(t), nil, false)
+	mux := BuildMux(h, reg, IndexViewData{}, testFS(t), nil)
 
 	retiredRoutes := []struct {
 		method string
@@ -150,7 +150,7 @@ func TestRefineRoutesRemoved(t *testing.T) {
 	})
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
-	mux := BuildMux(h, reg, IndexViewData{}, testFS(t), nil, false)
+	mux := BuildMux(h, reg, IndexViewData{}, testFS(t), nil)
 
 	dummyID := uuid.New().String()
 	retiredRoutes := []struct {

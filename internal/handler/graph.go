@@ -16,7 +16,7 @@ import (
 // GetGraph returns the unified spec+task dependency graph the Map renders and
 // drives. It composes the same principal-scoped sources the spec tree and task
 // list already use — specTree (workspace-visibility scoped) and
-// TasksForPrincipal (org scoped in cloud mode) — then defers all node/edge
+// TasksForPrincipal (what a signed-in caller may see) — then defers all node/edge
 // derivation to the pure internal/graph builder.
 //
 // Query param: archived=1 (or true) includes archived specs and tasks,

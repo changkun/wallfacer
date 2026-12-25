@@ -37,13 +37,17 @@ func TestInitServer_WithoutItsSettings(t *testing.T) {
 	}{
 		"credentials that cannot be resolved": {
 			write: func(path string) error {
-				return os.WriteFile(path, []byte("WALLFACER_CLOUD=true\nWALLFACER_SECRET_STORE=keyring\nWALLFACER_SECRET_BUNDLE=invalid\n"), 0o600)
+				return os.WriteFile(path, []byte("WALLFACER_SECRET_STORE=keyring\nWALLFACER_SECRET_BUNDLE=invalid\n"), 0o600)
 			},
 			want: "provider secret storage unavailable",
 		},
 		"a file that cannot be read": {
 			write: func(path string) error { return os.Mkdir(path, 0o700) },
 			want:  "read the settings",
+		},
+		"a server for several people": {
+			write: func(path string) error { return os.WriteFile(path, []byte("WALLFACER_CLOUD=true\n"), 0o600) },
+			want:  "WALLFACER_CLOUD is set",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

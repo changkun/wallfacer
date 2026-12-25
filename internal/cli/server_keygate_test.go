@@ -14,8 +14,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"golang.org/x/oauth2"
 )
 
 const (
@@ -24,8 +22,7 @@ const (
 )
 
 // isolateKeyGateEnv empties the shell variables that decide which bearer
-// tokens the instance accepts and whether it runs in cloud mode, and points
-// the home and config directories at a temporary one. Lookup prefers a
+// tokens the instance accepts, and points the home and config directories at a temporary one. Lookup prefers a
 // non-empty shell value over the env file, so without the first the
 // developer's shell would decide these tests. The server's session token
 // bridge writes a cookie's token into the token file under the user config
@@ -36,7 +33,7 @@ func isolateKeyGateEnv(t *testing.T) {
 	t.Helper()
 	for _, k := range []string{
 		"AUTH_URL", "AUTH_CLIENT_ID", "AUTH_AUDIENCE", "AUTH_ISSUER", "AUTH_JWKS_URL",
-		"WALLFACER_CLOUD", "WALLFACER_SERVER_API_KEY",
+		"WALLFACER_SERVER_API_KEY",
 	} {
 		t.Setenv(k, "")
 	}
@@ -113,70 +110,6 @@ func TestInitServer_LocalKeyGate_IdentityDoesNotReplaceKeyFromAnotherHost(t *tes
 	}
 }
 
-// TestInitServer_CloudKeyGate_IdentityPassesFromAnyHost covers cloud mode,
-// where sign-in is forced and data is scoped per principal: a valid token
-// carries a peer on another host past a configured server key, which stays
-// the credential for scripts.
-func TestInitServer_CloudKeyGate_IdentityPassesFromAnyHost(t *testing.T) {
-	signer, jwks := mintRSAKeyAndJWKS(t)
-	isolateKeyGateEnv(t)
-	const key = "cloud-script-key-0123456789abcdef0123456789abcdef"
-	sc, _ := runServerOn(t, 0, "WALLFACER_CLOUD=true\nWALLFACER_SERVER_API_KEY="+key+"\nAUTH_JWKS_URL="+jwks.URL+"\n")
-	token := signJWTFor(t, signer, "u-cloud", "wallfacer", time.Now().Add(time.Hour))
-
-	if w := serve(sc, keyGateRequest(t, "/api/config", keyGateRemotePeer, token, nil)); w.Code != http.StatusOK {
-		t.Errorf("GET /api/config with a token from another host: status = %d, want 200; body %s", w.Code, w.Body.String())
-	}
-	if w := serve(sc, keyGateRequest(t, "/api/config", keyGateRemotePeer, key, nil)); w.Code != http.StatusOK {
-		t.Errorf("GET /api/config with the server key from another host: status = %d, want 200; body %s", w.Code, w.Body.String())
-	}
-	if w := serve(sc, keyGateRequest(t, "/api/config", keyGateRemotePeer, "", nil)); w.Code != http.StatusUnauthorized {
-		t.Errorf("GET /api/config with nothing from another host: status = %d, want 401; body %s", w.Code, w.Body.String())
-	}
-}
-
-// TestInitServer_CloudWithoutKey_AsksWhoIsCalling covers a cloud instance
-// without a server key. Another host gets the sign-in, its pages and the health
-// check without an account, and the API only with one.
-func TestInitServer_CloudWithoutKey_AsksWhoIsCalling(t *testing.T) {
-	signer, jwks := mintRSAKeyAndJWKS(t)
-	isolateKeyGateEnv(t)
-	sc, _ := runServerOn(t, 0, "WALLFACER_CLOUD=true\nAUTH_URL=http://127.0.0.1:1\nAUTH_REDIRECT_URL=https://board.example/callback\nAUTH_ISSUER=https://auth.latere.ai\nAUTH_JWKS_URL="+jwks.URL+"\n")
-	token := signJWTFor(t, signer, "u-cloud", "wallfacer", time.Now().Add(time.Hour))
-
-	for _, tt := range []struct {
-		name, target, bearer string
-		html                 bool
-		want                 int
-	}{
-		{"tasks", inWorkspace + "/tasks", "", false, http.StatusUnauthorized},
-		{"env file", "/api/env", "", false, http.StatusUnauthorized},
-		{"workspaces", "/api/workspaces", "", false, http.StatusUnauthorized},
-		{"configuration", "/api/config", "", false, http.StatusUnauthorized},
-		{"configuration asked for as a page", "/api/config", "", true, http.StatusUnauthorized},
-		{"an empty key in the address", inWorkspace + "/tasks/stream?token=", "", false, http.StatusUnauthorized},
-		{"unknown address", "/api/nope", "", false, http.StatusUnauthorized},
-		{"configuration with an account", "/api/config", token, false, http.StatusOK},
-		{"page", "/plan", "", true, http.StatusFound},
-		{"sign-in", "/login", "", true, http.StatusFound},
-		{"end of the sign-in", "/callback", "", true, http.StatusFound},
-		{"sign-out", "/logout", "", true, http.StatusFound},
-		{"sign-out elsewhere", "/logout/notify", "", true, http.StatusOK},
-		{"health", "/api/debug/health", "", false, http.StatusOK},
-		{"metrics", "/metrics", "", false, http.StatusOK},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			req := keyGateRequest(t, tt.target, keyGateRemotePeer, tt.bearer, nil)
-			if tt.html {
-				req.Header.Set("Accept", "text/html")
-			}
-			if w := serve(sc, req); w.Code != tt.want {
-				t.Errorf("GET %s = %d %s, want %d", tt.target, w.Code, w.Body.String(), tt.want)
-			}
-		})
-	}
-}
-
 // TestInitServer_KeyLeavesTheSandboxProxyToItsOwnCheck holds that the token of
 // a sandbox gets past a server key to the proxy, which refuses any other caller.
 func TestInitServer_KeyLeavesTheSandboxProxyToItsOwnCheck(t *testing.T) {
@@ -205,43 +138,21 @@ func TestInitServer_KeyLeavesTheSandboxProxyToItsOwnCheck(t *testing.T) {
 	}
 }
 
-// TestInitServer_CloudKeepsPeopleApart holds that a server for several people
-// has no connection to GitHub, which would be that of one of them, and that the
-// login file of the machine is not changed by the people who use the server.
-func TestInitServer_CloudKeepsPeopleApart(t *testing.T) {
-	ids := newIdentityService(t)
-	isolateKeyGateEnv(t)
-	logins := ownSignIn(t)
-	if err := logins.Save(&oauth2.Token{AccessToken: "login-operator", Expiry: time.Now().Add(time.Hour)}); err != nil {
-		t.Fatal(err)
-	}
-	sc, configDir := runServerOn(t, 0, "WALLFACER_CLOUD=true\nWALLFACER_SERVER_API_KEY=key-1\nWALLFACER_GITHUB_CLIENT_ID=Iv1.a\nAUTH_URL="+ids.URL+"\n")
-	ada := sessionCookiesOf(t, 0, configDir, "u-ada", "login-ada")
-	if w := serve(sc, keyGateRequest(t, "/api/github", keyGateRemotePeer, "", ada)); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"available":false`) {
-		t.Errorf("GitHub connection = %d %s, want none", w.Code, w.Body.String())
-	}
-
-	serve(sc, keyGateRequest(t, "/logout", keyGateRemotePeer, "", ada))
-	if kept, err := logins.Load(); err != nil || kept == nil || kept.AccessToken != "login-operator" {
-		t.Errorf("the login file holds %+v (%v), want it untouched", kept, err)
-	}
-}
-
-// TestInitServer_CloudArtifactsAreForThoseWhoSeeTheWorkspace holds that the
+// TestInitServer_ArtifactsAreForThoseWhoSeeTheWorkspace holds that the
 // address of an artifact is given only to a person who may see its workspace.
 // The file itself is opened by the address alone, on a second page of the
 // artifact too, for which the browser sends no session.
-func TestInitServer_CloudArtifactsAreForThoseWhoSeeTheWorkspace(t *testing.T) {
+func TestInitServer_ArtifactsAreForThoseWhoSeeTheWorkspace(t *testing.T) {
 	_, jwks := mintRSAKeyAndJWKS(t)
 	isolateKeyGateEnv(t)
-	sc, configDir := runServerOn(t, 0, "WALLFACER_CLOUD=true\nAUTH_JWKS_URL="+jwks.URL+"\n")
+	sc, configDir := runServerOn(t, 0, "AUTH_JWKS_URL="+jwks.URL+"\n")
 	ada := sessionCookiesOf(t, 0, configDir, "u-ada", "login-ada")
 	bob := sessionCookiesOf(t, 0, configDir, "u-bob", "login-bob")
 	folder := t.TempDir()
 	writeSpecFile(t, filepath.Join(folder, "artifacts", "deck.html"), "<h1>Deck</h1>")
 
 	ask := func(method, target, body string, cookies []*http.Cookie) *httptest.ResponseRecorder {
-		req := keyGateRequest(t, target, keyGateRemotePeer, "", cookies)
+		req := keyGateRequest(t, target, keyGateLoopbackPeer, "", cookies)
 		req.Method, req.Body = method, io.NopCloser(strings.NewReader(body))
 		req.Header.Set("Accept", "text/html")
 		return serve(sc, req)

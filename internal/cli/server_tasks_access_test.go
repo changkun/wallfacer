@@ -155,14 +155,9 @@ func TestBuildMux_TasksOfAnotherPerson(t *testing.T) {
 		t.Errorf("the board of the own task is %s", got)
 	}
 
-	// A check of a server in cloud mode has no signed-in person. It learns how
-	// much there is and not what.
-	h.SetCloudMode(true)
-	got := ask("", http.MethodGet, "/api/debug/health", "").Body.String()
-	if !strings.Contains(got, `"waiting":1`) || !strings.Contains(got, `"count":1`) || strings.Contains(got, "secret") || strings.Contains(got, waiting.String()) {
-		t.Errorf("the health of a server in cloud mode is %s", got)
-	}
-	if got := ask("alice", http.MethodGet, "/api/debug/health", "").Body.String(); !strings.Contains(got, waiting.String()) {
-		t.Errorf("the health hides from the owner what is theirs: %s", got)
+	// Whoever is not signed in uses this computer, and the health hides nothing
+	// from them.
+	if got := ask("", http.MethodGet, "/api/debug/health", "").Body.String(); !strings.Contains(got, waiting.String()) || !strings.Contains(got, `"count":1`) {
+		t.Errorf("the health of the own computer is %s", got)
 	}
 }

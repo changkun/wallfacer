@@ -61,7 +61,7 @@ func (e endpoint) guarded(h *handler.Handler) http.Handler {
 
 // endpoints returns the endpoint of every route in apicontract.Routes by the
 // route's name. all has the routes themselves, once they are mounted.
-func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs, cloudMode bool) map[string]endpoint {
+func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map[string]endpoint {
 	return map[string]endpoint{
 		// Administration. A server without sign-in has nobody to tell apart.
 		"RebuildIndex": {board: (*handler.Board).RebuildIndex, superadmin: h.HasAuth()},
@@ -235,17 +235,14 @@ func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs, cloudMo
 		"ListTaskPulls":            {board: (*handler.Board).ListTaskPulls},
 
 		// One task.
-		"GetTask":    {board: handler.WithTask((*handler.Board).GetTask)},
-		"MoveTask":   {board: handler.WithTask((*handler.Board).MoveTask)},
-		"UpdateTask": {board: handler.WithTask((*handler.Board).UpdateTask)},
-		"DeleteTask": {board: handler.WithTask((*handler.Board).DeleteTask)},
-		"GetEvents":  {board: handler.WithTask((*handler.Board).GetEvents)},
-		// Feedback needs a sign-in in cloud mode only. A local run belongs to its
-		// one user, who can create and start tasks without an account and must be
-		// able to answer them.
-		"SubmitFeedback":   {board: handler.WithTask((*handler.Board).SubmitFeedback), bodyLimit: handler.BodyLimitFeedback, principal: cloudMode, needsFolder: true},
-		"TakeMessageBack":  {board: handler.WithTask((*handler.Board).TakeMessageBack), principal: cloudMode},
-		"StopTurn":         {board: handler.WithTask((*handler.Board).StopTurn), principal: cloudMode},
+		"GetTask":          {board: handler.WithTask((*handler.Board).GetTask)},
+		"MoveTask":         {board: handler.WithTask((*handler.Board).MoveTask)},
+		"UpdateTask":       {board: handler.WithTask((*handler.Board).UpdateTask)},
+		"DeleteTask":       {board: handler.WithTask((*handler.Board).DeleteTask)},
+		"GetEvents":        {board: handler.WithTask((*handler.Board).GetEvents)},
+		"SubmitFeedback":   {board: handler.WithTask((*handler.Board).SubmitFeedback), bodyLimit: handler.BodyLimitFeedback, needsFolder: true},
+		"TakeMessageBack":  {board: handler.WithTask((*handler.Board).TakeMessageBack)},
+		"StopTurn":         {board: handler.WithTask((*handler.Board).StopTurn)},
 		"CompleteTask":     {board: handler.WithTask((*handler.Board).CompleteTask)},
 		"TakeOutTask":      {board: handler.WithTask((*handler.Board).TakeOutTask)},
 		"ResumeTask":       {board: handler.WithTask((*handler.Board).ResumeTask), needsFolder: true},
@@ -286,8 +283,8 @@ func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs, cloudMo
 		"PatchAuthMe":  {serve: h.PatchAuthMe},
 		"SwitchOrg":    {serve: h.SwitchOrg},
 
-		// Sign-in with a device code (RFC 8628). In cloud mode it answers 503,
-		// which tells the console to use the redirect sign-in.
+		// Sign-in with a device code (RFC 8628). Where the token has no place to be
+		// kept it answers 503, which tells the console to use the redirect sign-in.
 		"AuthDeviceStart":  {serve: h.AuthDeviceStart},
 		"AuthDevicePoll":   {serve: h.AuthDevicePoll},
 		"AuthDeviceCancel": {serve: h.AuthDeviceCancel},

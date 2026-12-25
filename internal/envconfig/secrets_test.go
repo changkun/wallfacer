@@ -19,7 +19,7 @@ func secretFixture(t *testing.T) string {
 	t.Helper()
 	keyring.MockInit()
 	path := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(path, []byte("ANTHROPIC_API_KEY=original-secret\nWALLFACER_CLOUD=true\n"), 0600); err != nil {
+	if err := os.WriteFile(path, []byte("ANTHROPIC_API_KEY=original-secret\nWALLFACER_AGENT_NICE=7\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	return path
@@ -43,7 +43,7 @@ func TestKeyringUpdatesAndExplicitFileMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg, err := Parse(path)
-	if err != nil || cfg.APIKey != token || !cfg.Cloud {
+	if err != nil || cfg.APIKey != token || cfg.AgentNice != 7 {
 		t.Fatalf("update lost settings: %v", err)
 	}
 	mode = "file"

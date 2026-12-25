@@ -30,11 +30,11 @@ type IndexViewData struct {
 
 // BuildMux returns the routes of `wallfacer run`: the ones of the contract, the
 // console, and those that are no part of the API the console uses.
-func BuildMux(h *handler.Handler, reg *metrics.Registry, indexData IndexViewData, docsFS, vueDist fs.FS, cloudMode bool) *http.ServeMux {
+func BuildMux(h *handler.Handler, reg *metrics.Registry, indexData IndexViewData, docsFS, vueDist fs.FS) *http.ServeMux {
 	mux := http.NewServeMux()
 	failure.MountUnknown(mux)
 	mountConsole(mux, vueDist, indexData.ServerAPIKey)
-	mountContract(mux, h, endpoints(h, mux, handler.NewDocs(docsFS), cloudMode))
+	mountContract(mux, h, endpoints(h, mux, handler.NewDocs(docsFS)))
 	mountArtifacts(mux, h)
 	mountSandboxProxy(mux)
 	mountMetrics(mux, reg)

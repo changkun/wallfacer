@@ -35,7 +35,7 @@ import (
 // that is an address or pattern in a workspace asks for the workspace of
 // [workspacetest.One].
 func asker(t *testing.T, h *handler.Handler) func(who, method, target, body string) *httptest.ResponseRecorder {
-	mux := BuildMux(h, metrics.NewRegistry(), IndexViewData{}, testDocsFS(), nil, false)
+	mux := BuildMux(h, metrics.NewRegistry(), IndexViewData{}, testDocsFS(), nil)
 	return func(who, method, target, body string) *httptest.ResponseRecorder {
 		// A stream that opens against the rule ends with the context.
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)

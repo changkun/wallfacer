@@ -158,7 +158,7 @@ func TestBearerAuthMiddleware(t *testing.T) {
 		{name: "logs sse query token", method: http.MethodGet, target: "/api/o/local/w/one/tasks/123/logs?token=secret", want: http.StatusNoContent},
 	}
 
-	mw := BearerAuthMiddleware("secret", false)
+	mw := BearerAuthMiddleware("secret")
 	next := mw(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
@@ -193,7 +193,7 @@ func TestBearerAuthMiddleware(t *testing.T) {
 // marked ones do.
 func TestBearerAuthMiddleware_KeyInHeaderOrURL(t *testing.T) {
 	t.Parallel()
-	next := BearerAuthMiddleware("secret", false)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	next := BearerAuthMiddleware("secret")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	open := func(route apicontract.Route, header, token string) int {
@@ -281,7 +281,7 @@ func opensStream(body *ast.BlockStmt) bool {
 
 func TestBearerAuthMiddleware_PublicUIShell(t *testing.T) {
 	t.Parallel()
-	next := BearerAuthMiddleware("generated-local-key", false)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	next := BearerAuthMiddleware("generated-local-key")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	public := []string{
@@ -329,7 +329,7 @@ func TestBearerAuthMiddleware_SignInRoutes(t *testing.T) {
 		loopback = "127.0.0.1:52100"
 		remote   = "192.168.1.20:52100"
 	)
-	next := BearerAuthMiddleware("generated-local-key", false)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	next := BearerAuthMiddleware("generated-local-key")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	tests := []struct {
@@ -369,12 +369,10 @@ func TestBearerAuthMiddleware_SignInRoutes(t *testing.T) {
 
 // TestBearerAuthMiddleware_IdentityBypass covers a request whose context
 // already carries a validated principal (populated upstream by
-// auth.CookieAuth or auth.OptionalAuth). In cloud mode the identity stands in
-// for the static key from any peer, so cookie-only and JWT-bearer clients
-// work in a deployment that also sets WALLFACER_SERVER_API_KEY for scripts.
-// Outside cloud mode it does so only for a peer on this machine, which the
-// index page hands the key to anyway; a peer on another host needs the key
-// whatever identity it presents, on JSON routes and streaming paths alike.
+// auth.CookieAuth or auth.OptionalAuth). The identity stands in for the key only
+// for a peer on this machine, which the index page hands the key to anyway; a
+// peer on another host needs the key whatever identity it presents, on JSON
+// routes and streaming paths alike.
 func TestBearerAuthMiddleware_IdentityBypass(t *testing.T) {
 	t.Parallel()
 	const (
@@ -383,32 +381,26 @@ func TestBearerAuthMiddleware_IdentityBypass(t *testing.T) {
 	)
 	tests := []struct {
 		name     string
-		cloud    bool
 		peer     string
 		target   string
 		bearer   string
 		identity bool
 		want     int
 	}{
-		{"local, identity, this machine", false, loopback, "/api/config", "", true, http.StatusNoContent},
-		{"local, identity, this machine over IPv6", false, "[::1]:52100", "/api/config", "", true, http.StatusNoContent},
-		{"local, identity, this machine, stream", false, loopback, "/api/o/local/w/one/terminal/ws", "", true, http.StatusNoContent},
-		{"local, identity, another host", false, remote, "/api/config", "", true, http.StatusUnauthorized},
-		{"local, identity, another host, terminal", false, remote, "/api/o/local/w/one/terminal/ws", "", true, http.StatusUnauthorized},
-		{"local, identity, another host, task logs", false, remote, "/api/o/local/w/one/tasks/123/logs", "", true, http.StatusUnauthorized},
-		{"local, identity, another host, logout", false, remote, "/logout", "", true, http.StatusUnauthorized},
-		{"local, identity and key, another host", false, remote, "/api/config", "secret", true, http.StatusNoContent},
-		{"local, identity and query key, another host, terminal", false, remote, "/api/o/local/w/one/terminal/ws?token=secret", "", true, http.StatusNoContent},
-		{"local, no identity, this machine", false, loopback, "/api/config", "", false, http.StatusUnauthorized},
-		{"cloud, identity, another host", true, remote, "/api/config", "", true, http.StatusNoContent},
-		{"cloud, identity, another host, stream", true, remote, "/api/o/local/w/one/terminal/ws", "", true, http.StatusNoContent},
-		{"cloud, no identity, another host", true, remote, "/api/config", "", false, http.StatusUnauthorized},
-		{"cloud, no identity, another host, sign-in", true, remote, "/login?return_to=/plan", "", false, http.StatusNoContent},
-		{"cloud, key, another host", true, remote, "/api/config", "secret", false, http.StatusNoContent},
+		{"identity, this machine", loopback, "/api/config", "", true, http.StatusNoContent},
+		{"identity, this machine over IPv6", "[::1]:52100", "/api/config", "", true, http.StatusNoContent},
+		{"identity, this machine, stream", loopback, "/api/o/local/w/one/terminal/ws", "", true, http.StatusNoContent},
+		{"identity, another host", remote, "/api/config", "", true, http.StatusUnauthorized},
+		{"identity, another host, terminal", remote, "/api/o/local/w/one/terminal/ws", "", true, http.StatusUnauthorized},
+		{"identity, another host, task logs", remote, "/api/o/local/w/one/tasks/123/logs", "", true, http.StatusUnauthorized},
+		{"identity, another host, logout", remote, "/logout", "", true, http.StatusUnauthorized},
+		{"identity and key, another host", remote, "/api/config", "secret", true, http.StatusNoContent},
+		{"identity and query key, another host, terminal", remote, "/api/o/local/w/one/terminal/ws?token=secret", "", true, http.StatusNoContent},
+		{"no identity, this machine", loopback, "/api/config", "", false, http.StatusUnauthorized},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			next := BearerAuthMiddleware("secret", tc.cloud)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			next := BearerAuthMiddleware("secret")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(http.StatusNoContent)
 			}))
 			req := httptest.NewRequest(http.MethodGet, tc.target, nil)
@@ -422,10 +414,23 @@ func TestBearerAuthMiddleware_IdentityBypass(t *testing.T) {
 			rec := httptest.NewRecorder()
 			next.ServeHTTP(rec, req)
 			if rec.Code != tc.want {
-				t.Fatalf("GET %s from %s (cloud=%v, identity=%v): status = %d, want %d",
-					tc.target, tc.peer, tc.cloud, tc.identity, rec.Code, tc.want)
+				t.Fatalf("GET %s from %s (identity=%v): status = %d, want %d",
+					tc.target, tc.peer, tc.identity, rec.Code, tc.want)
 			}
 		})
+	}
+}
+
+// Without a key nobody holds one, and neither does the empty one of ?token=.
+func TestBearerAuthMiddleware_WithoutAKeyAdmitsNobody(t *testing.T) {
+	t.Parallel()
+	next := BearerAuthMiddleware(" ")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
+	for _, target := range []string{"/api/config", "/api/live", "/api/live?token=", "/api/live?token=%20"} {
+		rec := httptest.NewRecorder()
+		next.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("GET %s: status = %d, want 401", target, rec.Code)
+		}
 	}
 }
 

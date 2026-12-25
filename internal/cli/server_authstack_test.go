@@ -26,24 +26,24 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// The three tests below cover the middleware-composition contract the
-// server relies on in cloud mode: JWT OptionalAuth populates claims on
+// The two tests below cover the middleware-composition contract the
+// server relies on: JWT OptionalAuth populates claims on
 // the way in, and the downstream static-key BearerAuthMiddleware honors
-// those claims as an identity source. The chain is replicated here
+// those claims as an identity source for a caller on this machine. The chain is replicated here
 // (rather than standing up initServer) because the real boot path needs
 // the store, runner goroutines, and env files; a direct
 // composition test is both faster and easier to reason about.
 
 // stackWithValidator returns the same handler chain initServer builds:
 // BearerAuth wraps next, OptionalAuth wraps BearerAuth.
-func stackWithValidator(t *testing.T, v *jwt.Validator, apiKey string, cloudMode bool, captured **authkit.Identity) http.Handler {
+func stackWithValidator(t *testing.T, v *jwt.Validator, apiKey string, captured **authkit.Identity) http.Handler {
 	t.Helper()
 	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c, _ := auth.PrincipalFromContext(r.Context())
 		*captured = c
 		w.WriteHeader(http.StatusOK)
 	})
-	inner := handler.BearerAuthMiddleware(apiKey, cloudMode)(next)
+	inner := handler.BearerAuthMiddleware(apiKey)(next)
 	return auth.OptionalAuth(v, inner)
 }
 
@@ -106,35 +106,6 @@ func signJWTFor(t *testing.T, key *rsa.PrivateKey, sub, aud string, exp time.Tim
 	return in + "." + base64.RawURLEncoding.EncodeToString(sig)
 }
 
-// TestAPIRoutes_ClaimsContext_InCloudMode mirrors the spec's
-// cloud-mode happy path: a JWT in the Authorization header surfaces as
-// claims in the downstream handler's context.
-func TestAPIRoutes_ClaimsContext_InCloudMode(t *testing.T) {
-	key, jwks := mintRSAKeyAndJWKS(t)
-	v := auth.BuildValidator(
-		oidc.Config{AuthURL: jwks.URL, ClientID: "my-client"},
-		jwks.URL,
-		"https://auth.latere.ai",
-		"",
-	)
-
-	var captured *authkit.Identity
-	stack := stackWithValidator(t, v, "", true, &captured)
-
-	tok := signJWT(t, key, "user-abc", time.Now().Add(time.Hour))
-	req := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
-	req.Header.Set("Authorization", "Bearer "+tok)
-	rec := httptest.NewRecorder()
-	stack.ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", rec.Code)
-	}
-	if captured == nil || captured.Sub != "user-abc" {
-		t.Fatalf("handler saw claims = %+v, want sub=user-abc", captured)
-	}
-}
-
 // TestAPIRoutes_JWTWithStaticKeySet_BypassesKeyCheck confirms a JWT
 // authenticates the request even when WALLFACER_SERVER_API_KEY is set,
 // thanks to BearerAuth's claims bypass.
@@ -148,11 +119,12 @@ func TestAPIRoutes_JWTWithStaticKeySet_BypassesKeyCheck(t *testing.T) {
 	)
 
 	var captured *authkit.Identity
-	stack := stackWithValidator(t, v, "server-api-key-value", true, &captured)
+	stack := stackWithValidator(t, v, "server-api-key-value", &captured)
 
 	tok := signJWT(t, key, "user-abc", time.Now().Add(time.Hour))
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
-	// JWT only; no static key. BearerAuth must let this through.
+	// The token alone, from this machine, stands in for the key.
+	req.RemoteAddr = "127.0.0.1:5000"
 	req.Header.Set("Authorization", "Bearer "+tok)
 	rec := httptest.NewRecorder()
 	stack.ServeHTTP(rec, req)
@@ -160,29 +132,27 @@ func TestAPIRoutes_JWTWithStaticKeySet_BypassesKeyCheck(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200 (JWT bypass)", rec.Code)
 	}
-	if captured == nil {
-		t.Fatal("JWT claims should have reached handler")
+	if captured == nil || captured.Sub != "user-abc" {
+		t.Fatalf("handler saw claims = %+v, want sub=user-abc", captured)
 	}
 }
 
-// TestAPIRoutes_NoValidator_InLocalMode mirrors the spec's local-mode
-// behavior: a nil validator collapses OptionalAuth to the identity,
-// and requests behave exactly as today (no claims, BearerAuth gate
-// unchanged).
-func TestAPIRoutes_NoValidator_InLocalMode(t *testing.T) {
+// TestAPIRoutes_NoValidator holds that a nil validator leaves the check of the
+// key as it is and names nobody.
+func TestAPIRoutes_NoValidator(t *testing.T) {
 	var captured *authkit.Identity
-	stack := stackWithValidator(t, nil, "", false, &captured)
+	stack := stackWithValidator(t, nil, "server-api-key-value", &captured)
 
-	// Stray Bearer header. No validator -> no validation attempted.
+	// No validator, so the key is not taken for a token either.
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
-	req.Header.Set("Authorization", "Bearer junk")
+	req.Header.Set("Authorization", "Bearer server-api-key-value")
 	rec := httptest.NewRecorder()
 	stack.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200 (local mode no-op)", rec.Code)
+		t.Fatalf("status = %d, want 200", rec.Code)
 	}
 	if captured != nil {
-		t.Fatalf("local mode should not populate claims, got %+v", captured)
+		t.Fatalf("nobody is known without a validator, got %+v", captured)
 	}
 }

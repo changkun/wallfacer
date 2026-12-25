@@ -772,10 +772,6 @@ func TestLookup(t *testing.T) {
 	}
 }
 
-// TestParseBoolFlag matches the shell-env fallback used in the server boot
-// path: the same truthy set must hold whether the flag comes from the
-// `.env` file or from `os.Getenv`, so users can flip cloud mode via
-// `WALLFACER_CLOUD=true wallfacer run` without editing `.env`.
 func TestParseBoolFlag(t *testing.T) {
 	truthy := []string{"true", "TRUE", "True", "1", "yes", "YES", " true "}
 	for _, v := range truthy {
@@ -788,50 +784,5 @@ func TestParseBoolFlag(t *testing.T) {
 		if envconfig.ParseBoolFlag(v) {
 			t.Errorf("ParseBoolFlag(%q) = true; want false", v)
 		}
-	}
-}
-
-// TestParse_CloudUnset checks that a missing key defaults to false — cloud
-// mode is opt-in, not opt-out.
-func TestParse_CloudUnset(t *testing.T) {
-	path := writeEnvFile(t, "CLAUDE_CODE_OAUTH_TOKEN=tok\n")
-	cfg, err := envconfig.Parse(path)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	if cfg.Cloud {
-		t.Error("Cloud = true; want false when unset")
-	}
-}
-
-// TestParse_CloudTruthyVariants exercises the case-insensitive truthy set
-// ("true", "1", "yes"). Anything else must parse to false so typos like
-// "tru" fail closed rather than silently enabling cloud mode.
-func TestParse_CloudTruthyVariants(t *testing.T) {
-	truthy := []string{"true", "TRUE", "True", "1", "yes", "YES", "Yes"}
-	for _, v := range truthy {
-		t.Run("truthy/"+v, func(t *testing.T) {
-			path := writeEnvFile(t, "WALLFACER_CLOUD="+v+"\n")
-			cfg, err := envconfig.Parse(path)
-			if err != nil {
-				t.Fatalf("Parse: %v", err)
-			}
-			if !cfg.Cloud {
-				t.Errorf("Cloud = false; want true for %q", v)
-			}
-		})
-	}
-	falsy := []string{"", "false", "0", "no", "tru", "on"}
-	for _, v := range falsy {
-		t.Run("falsy/"+v, func(t *testing.T) {
-			path := writeEnvFile(t, "WALLFACER_CLOUD="+v+"\n")
-			cfg, err := envconfig.Parse(path)
-			if err != nil {
-				t.Fatalf("Parse: %v", err)
-			}
-			if cfg.Cloud {
-				t.Errorf("Cloud = true; want false for %q", v)
-			}
-		})
 	}
 }

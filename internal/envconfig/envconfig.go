@@ -68,12 +68,6 @@ type Config struct {
 	GitHubURL      string // WALLFACER_GITHUB_URL, of a GitHub Enterprise Server
 	GitHubClientID string // WALLFACER_GITHUB_CLIENT_ID
 	GitHubApp      string // WALLFACER_GITHUB_APP, the name in the address of its page
-
-	// Cloud marks a hosted deployment: sign-in is forced on every route
-	// and the SPA boots in cloud mode, which turns on its cloud-only
-	// surfaces. Sourced from WALLFACER_CLOUD; parsed here so the CLI
-	// entry point reads a single config surface.
-	Cloud bool // WALLFACER_CLOUD ("true"/"1"/"yes", case-insensitive)
 }
 
 // knownKeys is the ordered list of keys managed by this package.
@@ -116,7 +110,6 @@ var knownKeys = []string{
 	"WALLFACER_HOST_OPENCODE_BINARY",
 	"WALLFACER_HOST_PI_BINARY",
 	"WALLFACER_TERMINAL_ENABLED",
-	"WALLFACER_CLOUD",
 	"WALLFACER_GITHUB_URL",
 	"WALLFACER_GITHUB_CLIENT_ID",
 	"WALLFACER_GITHUB_APP",
@@ -254,8 +247,6 @@ func Parse(path string) (Config, error) {
 			cfg.HostPiBinary = v
 		case "WALLFACER_TERMINAL_ENABLED":
 			cfg.TerminalEnabled = v != "false"
-		case "WALLFACER_CLOUD":
-			cfg.Cloud = ParseBoolFlag(v)
 		}
 	}
 	cfg.OAuthToken = values["CLAUDE_CODE_OAUTH_TOKEN"]
@@ -280,7 +271,7 @@ func ReadRaw(path string) (map[string]string, error) {
 
 // Lookup returns the value for key from shell env (os.Getenv) when set,
 // otherwise the value from the .env file map. Used at server boot to
-// honor a user's expectation that `WALLFACER_CLOUD=foo wallfacer run`
+// honor a user's expectation that `AUTH_URL=foo wallfacer run`
 // takes precedence over the same key in ~/.wallfacer/.env while also
 // letting users drop the key in the file and leave the shell clean.
 func Lookup(envFile map[string]string, key string) string {
@@ -295,8 +286,6 @@ func Lookup(envFile map[string]string, key string) string {
 // else — including empty, "false", "0", "no" — parses as false. Used by
 // flags that are explicitly documented as accepting "true/1/yes", not
 // the older WALLFACER_* flags that use `v == "true"` or `v != "false"`.
-// Exported so callers can apply the same semantics to shell-env
-// overrides (e.g. `WALLFACER_CLOUD=true wallfacer run`).
 func ParseBoolFlag(v string) bool {
 	switch strings.ToLower(strings.TrimSpace(v)) {
 	case "true", "1", "yes":

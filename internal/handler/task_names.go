@@ -13,18 +13,16 @@ import (
 
 // taskNames are the tasks that an answer about the server may name to its caller.
 type taskNames struct {
-	signedIn bool
-	all      bool
+	signedIn bool            // a caller who is not may see all
 	ids      map[string]bool // in full and by their first eight characters
 }
 
 // namedTasks returns the tasks, of all open workspaces, that the caller may see.
-// A caller who is not signed in sees all of them, but on a server in cloud mode
-// they are not named to that caller.
+// A caller who is not signed in sees all of them.
 func (h *Handler) namedTasks(r *http.Request) taskNames {
 	p := principalFromRequest(r)
 	if p == nil {
-		return taskNames{all: !h.cloudMode}
+		return taskNames{}
 	}
 	names := taskNames{signedIn: true, ids: map[string]bool{}}
 	for _, open := range h.workspace.Opened() {
@@ -36,7 +34,7 @@ func (h *Handler) namedTasks(r *http.Request) taskNames {
 }
 
 // has reports whether the task may be named. An empty id is no task.
-func (n taskNames) has(id string) bool { return id == "" || n.all || n.ids[id] }
+func (n taskNames) has(id string) bool { return id == "" || !n.signedIn || n.ids[id] }
 
 // label takes the id of a task that may not be named off a label like
 // "run:1a2b3c4d".
@@ -53,6 +51,6 @@ func (n taskNames) label(label string) string {
 func (h *Handler) runningProcesses(named taskNames) []executor.Process {
 	processes, _ := h.runner.ListProcesses()
 	return slices.DeleteFunc(slices.Clone(processes), func(p executor.Process) bool {
-		return p.State != "running" || (named.signedIn && !named.has(p.TaskID))
+		return p.State != "running" || !named.has(p.TaskID)
 	})
 }

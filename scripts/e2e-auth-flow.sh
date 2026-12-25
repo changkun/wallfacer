@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# e2e-auth-flow.sh — drive the full cloud-mode auth chain interactively.
+# e2e-auth-flow.sh — drive the whole sign-in by redirect interactively.
 #
 # Walks through: wallfacer /login → auth /authorize → email OTP →
 # /callback → wallfacer session → /api/me → /api/auth/orgs.
 # Asserts every hop along the way.
 #
-# Prereq: a running local wallfacer with WALLFACER_CLOUD=true and
-# AUTH_URL pointing at a reachable auth service. Default:
+# Prereq: a wallfacer that runs on this machine, because /login is open to no
+# other one, and an AUTH_URL that can be reached. Default:
 #   http://localhost:8080  (wallfacer)
 #   the sign-in service that /login leads to
 #
@@ -63,7 +63,7 @@ jloc() { # follow location manually — returns Location header value or empty
 
 step "1. Without an account the API refuses, and /login leads to the sign-in service"
 status="$(jc "$WF_URL/api/config")" || { bad "can't reach $WF_URL"; exit 1; }
-[ "$status" = "401" ] && ok "/api/config: 401" || { bad "/api/config: want 401, got $status — set WALLFACER_CLOUD=true"; exit 1; }
+[ "$status" = "401" ] && ok "/api/config: 401" || { bad "/api/config: want 401, got $status"; exit 1; }
 # Fetch /login; wallfacer's HandleLogin sets __Host-latere-flow and 302s to authorize.
 auth_url="$(jloc "$WF_URL/login")"
 case "$auth_url" in

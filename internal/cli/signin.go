@@ -30,8 +30,7 @@ import (
 //
 // It is always there. The defaults name the public "wallfacer" client, which has
 // no secret, so a plain `wallfacer run` offers a sign-in without any setup, and
-// each AUTH_* variable overrides one of them. Cloud mode decides only whether a
-// sign-in is forced.
+// each AUTH_* variable overrides one of them.
 type account struct {
 	config oidc.Config
 	client *oidc.Client
@@ -42,9 +41,7 @@ type account struct {
 	audience  string
 	validator *jwt.Validator
 	// tokens keeps the login of this machine, which `wallfacer auth login` and
-	// the latere command line share. It is nil when no file can hold it, and in
-	// cloud mode, where a login belongs to the person who sent the request and
-	// is used for nobody else.
+	// the latere command line share. It is nil when no file can hold it.
 	tokens cli.TokenStore
 	// ownRedirect is set when the redirect URL was derived from the listen
 	// address. One that was configured names the address the server is reached
@@ -69,24 +66,19 @@ func newAccount(settings serverSettings, addr, configDir string) (account, error
 		return account{}, errors.New("auth: client construction failed; check AUTH_* configuration")
 	}
 	audience := cmp.Or(settings.lookup("AUTH_AUDIENCE"), config.ClientID)
-	a := account{
+	return account{
 		config:      config,
 		client:      client,
 		audience:    audience,
 		validator:   auth.BuildValidator(config, settings.lookup("AUTH_JWKS_URL"), settings.lookup("AUTH_ISSUER"), audience),
+		tokens:      newCoordinationTokenStore(),
 		ownRedirect: configured.RedirectURL == "",
-	}
-	if !settings.cloudMode {
-		a.tokens = newCoordinationTokenStore()
-	}
-	return a, nil
+	}, nil
 }
 
 // offerDeviceSignIn lets the console sign in with a device code (RFC 8628). The
 // session it ends in is encrypted by the same client as one from /callback, and
-// the token goes to the store the rest of this machine reads. In cloud mode it
-// is not offered: the browser is sent to /login there, and the server has no
-// place for one user's token.
+// the token goes to the store the rest of this machine reads.
 func offerDeviceSignIn(h *handler.Handler, a account) {
 	if a.tokens != nil {
 		h.SetDeviceAuth(&handler.DeviceAuth{OIDC: a.client, Store: a.tokens})

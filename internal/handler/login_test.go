@@ -145,8 +145,8 @@ func TestAuthMe_NilClient_Returns204(t *testing.T) {
 	}
 }
 
-// TestAuthMe_NoSession_Returns204 covers cloud mode with no cookie: the
-// auth provider exists but the user hasn't signed in.
+// TestAuthMe_NoSession_Returns204 covers a request with no cookie: the auth
+// provider exists but the user hasn't signed in.
 func TestAuthMe_NoSession_Returns204(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
@@ -335,10 +335,7 @@ func TestLogout_NilClient_RedirectsHome(t *testing.T) {
 	}
 }
 
-// TestGetConfig_CloudFlagFalse — no auth provider: response contains
-// cloud=false and omits auth_url entirely (omitempty keeps the wire small
-// for the common local-mode case).
-func TestGetConfig_CloudFlagFalse(t *testing.T) {
+func TestGetConfig_WithoutSignIn(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
@@ -353,13 +350,11 @@ func TestGetConfig_CloudFlagFalse(t *testing.T) {
 		t.Errorf("auth_enabled = true; want false")
 	}
 	if _, present := resp["auth_url"]; present {
-		t.Errorf("auth_url present in local-mode response; want omitted")
+		t.Errorf("auth_url present without a sign-in; want omitted")
 	}
 }
 
-// TestGetConfig_CloudFlagTrue — auth provider installed: cloud=true and
-// auth_url echoes the provider's AuthURL().
-func TestGetConfig_CloudFlagTrue(t *testing.T) {
+func TestGetConfig_WithSignIn(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	h.SetAuth(&fakeAuthProvider{})

@@ -59,24 +59,17 @@ type Handler struct {
 	// artifactTickets are the addresses under which artifacts can be read.
 	artifactTickets artifactTickets
 
-	// auth provides latere.ai OIDC sign-in when cloud mode is active. Nil
-	// (untyped) means auth is not configured; handlers short-circuit to 503
+	// auth provides latere.ai OIDC sign-in. Nil (untyped) means auth is not configured; handlers short-circuit to 503
 	// or 204 accordingly. Wired via SetAuth from the CLI boot path.
-	auth AuthProvider
-	// cloudMode is true for a multi-tenant cloud deployment (WALLFACER_CLOUD).
-	// It gates forced login and workspace data-path scoping — NOT project/task
-	// visibility, which is gated on principal presence (a signed-in caller is
-	// isolated to their personal/org scope; anonymous sees everything) in both
-	// local and cloud runs. Wired via SetCloudMode from the CLI.
-	cloudMode bool
-	version   string // of this server, for /api/config
+	auth    AuthProvider
+	version string // of this server, for /api/config
 	// authURL caches the auth service base URL for /api/config responses so
 	// handlers don't call back into AuthProvider for every config request.
 	authURL string
 	// deviceAuth, when non-nil, drives the local-mode RFC 8628 device-code
 	// sign-in via /api/auth/device/{start,poll,cancel}. Wired via
-	// SetDeviceAuth in local-mode wiring; nil for cloud-mode deployments
-	// (cloud mode uses /login + the OAuth code flow instead).
+	// SetDeviceAuth; nil where the token has no place to be kept, and the console
+	// then uses /login.
 	deviceAuth *DeviceAuth
 	// redirectSignInOff is true when the authorization-code sign-in behind
 	// /login cannot complete on this instance; redirectSignInDetails is the

@@ -19,7 +19,7 @@ import (
 )
 
 // withIdentity returns a request whose context carries the given identity,
-// as if cloud-mode JWT middleware had already validated the caller.
+// as if the middleware had already validated the caller.
 // Used in place of signing a real JWT for handler-level tests.
 func withIdentity(r *http.Request, c *authkit.Identity) *http.Request {
 	return r.WithContext(auth.WithIdentity(r.Context(), c))

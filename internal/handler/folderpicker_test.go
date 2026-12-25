@@ -4,8 +4,6 @@
 package handler
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -39,20 +37,4 @@ func TestFolderPickerArgs(t *testing.T) {
 			}
 		}
 	})
-}
-
-// TestPickFolder_CloudModeUnavailable ensures the endpoint never shells out to a
-// GUI on a shared host: cloud mode returns 501, and the console asks for the
-// path instead.
-func TestPickFolder_CloudModeUnavailable(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithWorkspaces(t)
-	h.SetCloudMode(true)
-	w := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/workspaces/pick-folder", nil)
-	req.RemoteAddr = "127.0.0.1:5000"
-	h.PickFolder(w, req)
-	if w.Code != http.StatusNotImplemented {
-		t.Fatalf("cloud mode: got %d, want 501", w.Code)
-	}
 }

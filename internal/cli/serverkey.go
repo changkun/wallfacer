@@ -36,8 +36,7 @@ func loadOrCreateServerAPIKey(configDir string) (string, error) {
 // generatedServerAPIKey returns the key of a local instance that has none
 // configured. Such an instance is never open: without a key the API would take
 // any request from any host that reaches the listener. The browser gets it with
-// the page (see indexKeyAllowed). In cloud mode the session is the credential,
-// and a configured key is for scripts only.
+// the page (see indexKeyAllowed).
 func generatedServerAPIKey(configDir string) (string, error) {
 	path := filepath.Join(configDir, serverAPIKeyFile)
 	_, statErr := os.Stat(path)
@@ -55,7 +54,7 @@ func generatedServerAPIKey(configDir string) (string, error) {
 
 // readServerAPIKey returns the key a same-machine client presents to the
 // local server: WALLFACER_SERVER_API_KEY from the environment when set, else
-// the generated key file, else "" (server started with no key, e.g. cloud).
+// the generated key file, else "" (no server has started here yet).
 func readServerAPIKey(configDir string) string {
 	if k := strings.TrimSpace(os.Getenv("WALLFACER_SERVER_API_KEY")); k != "" {
 		return k

@@ -178,13 +178,12 @@ func TestWorkspaceUpdate_UnusableLimit(t *testing.T) {
 	}
 }
 
-// TestWorkspaceUpdate_VisibilityIsolation verifies that in cloud mode a caller
+// TestWorkspaceUpdate_VisibilityIsolation verifies that a signed-in caller
 // who cannot see an org-stamped workspace gets 404 (not found, no leak) on a
 // mutation, while the owning org caller passes the guard.
 func TestWorkspaceUpdate_VisibilityIsolation(t *testing.T) {
 	t.Parallel()
 	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
-	h.SetCloudMode(true)
 	const id = "ws-fixed-1"
 	if err := workspace.SaveGroups(h.configDir, []workspace.Workspace{
 		{ID: id, Folders: []string{ws}, DataKey: "deadbeefdeadbeef", CreatedBy: "owner", OrgID: "org-a"},

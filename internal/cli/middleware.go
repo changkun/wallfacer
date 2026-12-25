@@ -22,14 +22,8 @@ import (
 
 // withMiddleware wraps the routes in what every request passes, from the inside
 // out in the order written here.
-func withMiddleware(routes http.Handler, h *handler.Handler, reg *metrics.Registry, settings serverSettings, a account, hostPort string) http.Handler {
-	next := routes
-	// A local board can be used without an account, so only cloud mode sends a
-	// visitor to the sign-in.
-	if settings.cloudMode {
-		next = h.ForceLogin(next)
-	}
-	next = handler.BearerAuthMiddleware(settings.ServerAPIKey, settings.cloudMode)(next)
+func withMiddleware(routes http.Handler, reg *metrics.Registry, settings serverSettings, a account, hostPort string) http.Handler {
+	next := handler.BearerAuthMiddleware(settings.ServerAPIKey)(routes)
 	// The two ways to say who is asking put the same identity into the request.
 	// CookieAuth runs first and OptionalAuth after it, so a token wins over a
 	// cookie. The server key is checked behind both, because an identity can

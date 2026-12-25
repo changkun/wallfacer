@@ -99,56 +99,36 @@ func CSRFMiddleware(serverHostPort string) func(http.Handler) http.Handler {
 // redirect sign-in that signInRoute admits. The sandbox proxy checks its callers
 // itself, by a token that is not the key (see SandboxProxy).
 //
-// A request that already carries an identity from the session cookie or a
-// bearer JWT (populated upstream by auth.CookieAuth and auth.OptionalAuth)
-// passes without the key in two cases only:
-//
-//   - cloudMode is set. Sign-in is forced there and data is scoped per
-//     principal, so the identity is the credential and the key stays an
-//     optional credential for scripts.
-//   - The TCP peer is loopback. The index page already hands such a peer the
-//     key (see indexKeyAllowed in internal/cli), so the identity grants it
-//     nothing it could not present anyway.
-//
-// On an instance that is not in cloud mode, a peer on another host therefore
-// needs the server key whatever identity it presents: an identity says who
-// the caller is, not that the operator admitted them, and a local instance
-// does not scope its data to the principal.
-//
-// Without an apiKey a local instance checks nothing. In cloud mode an identity
-// is then the only credential, and the health check stays open, because a
-// probe has nothing it could present.
-func BearerAuthMiddleware(apiKey string, cloudMode bool) func(http.Handler) http.Handler {
+// A request that already carries an identity, from the session cookie or a
+// token (see auth.CookieAuth and auth.OptionalAuth), passes without the key only
+// when its TCP peer is loopback. The index page already hands such a peer the
+// key (see indexKeyAllowed in internal/cli), so the identity grants it nothing
+// it could not present anyway. A peer on another host needs the key whatever
+// identity it presents: an identity says who the caller is, not that the owner
+// of this machine admitted them.
+func BearerAuthMiddleware(apiKey string) func(http.Handler) http.Handler {
 	key := strings.TrimSpace(apiKey)
-	if key == "" && !cloudMode {
-		return func(next http.Handler) http.Handler { return next }
-	}
+	// Constant-time compares: a plain == returns on the first differing byte and
+	// leaks how much of the key a probe got right. Without a key there is
+	// nothing to match, and not the empty ?token= either.
+	matches := func(token string) bool { return key != "" && bearer.Equal(token, key) }
 	keyInURL, isOpen := keyInURLMatcher(), openMatcher()
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if isOpen(r) || signInRoute(r, cloudMode) || (key == "" && healthProbe(r)) ||
-				strings.HasPrefix(r.URL.Path, sandboxProxyPrefix) {
+			if isOpen(r) || signInRoute(r) || strings.HasPrefix(r.URL.Path, sandboxProxyPrefix) {
 				next.ServeHTTP(w, r)
 				return
 			}
-			// An identity stands in for the key in cloud mode and for a
-			// peer on this machine; see the function comment.
-			if _, ok := auth.PrincipalFromContext(r.Context()); ok && (cloudMode || IsLoopbackPeer(r.RemoteAddr)) {
+			if _, ok := auth.PrincipalFromContext(r.Context()); ok && IsLoopbackPeer(r.RemoteAddr) {
 				next.ServeHTTP(w, r)
 				return
 			}
-			if key == "" {
-				fail(w, r, failUnauthorized, nil)
-				return
-			}
-			// Constant-time compares: a plain == returns on the first differing
-			// byte and leaks how much of the key a probe got right.
-			if keyInURL(r) && bearer.Equal(r.URL.Query().Get("token"), key) {
+			if keyInURL(r) && matches(r.URL.Query().Get("token")) {
 				next.ServeHTTP(w, r)
 				return
 			}
 			got, ok := auth.BearerToken(r.Header.Get("Authorization"))
-			if !ok || !bearer.Equal(got, key) {
+			if !ok || !matches(got) {
 				fail(w, r, failUnauthorized, nil)
 				return
 			}
@@ -178,32 +158,18 @@ func keyInURLMatcher() func(*http.Request) bool {
 // navigations, which cannot carry an Authorization header, and a signed-out
 // browser has no session to pass the key check with either.
 //
-// In cloud mode they pass from every host, since signing in is how anybody gets
-// in there. So do /logout and /logout/notify, which end only the session they
-// come with: the issuer calls the second in a frame that has no credential.
+// They pass only from a peer on this machine. A session passes the key check,
+// so a peer on another host that could reach both routes would sign in with an
+// account of its own and hold a session the key no longer stops. A loopback peer
+// is handed the key with the index page, so admitting it grants nothing it could
+// not already present.
 //
-// Elsewhere the first two pass only from a peer on this machine. A session
-// passes the key check, so a peer on another host that could reach both
-// routes would sign in with an account of its own and hold a session the key
-// no longer stops. A loopback peer is handed the key with the index page, so
-// admitting it grants nothing it could not already present. The other two sign
-// the whole machine out there, because they clear the token store shared with
-// the command line, and a signed-in browser reaches /logout through its session.
-func signInRoute(r *http.Request, cloudMode bool) bool {
-	if r.Method != http.MethodGet {
-		return false
-	}
-	switch r.URL.Path {
-	case "/login", "/callback":
-		return cloudMode || IsLoopbackPeer(r.RemoteAddr)
-	case "/logout", "/logout/notify":
-		return cloudMode
-	}
-	return false
-}
-
-func healthProbe(r *http.Request) bool {
-	return r.Method == http.MethodGet && r.URL.Path == "/api/debug/health"
+// The ways to sign out need a credential. They sign the whole machine out,
+// because they clear the token store shared with the command line, and a
+// signed-in browser reaches them through its session.
+func signInRoute(r *http.Request) bool {
+	return r.Method == http.MethodGet && (r.URL.Path == "/login" || r.URL.Path == "/callback") &&
+		IsLoopbackPeer(r.RemoteAddr)
 }
 
 // IsLoopbackPeer reports whether remoteAddr, a host:port TCP peer address as

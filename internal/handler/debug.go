@@ -310,9 +310,7 @@ func failedAt(t store.Task, events []store.TaskEvent) time.Time {
 //   - how many agents run, and which
 //   - server uptime in seconds
 //
-// It covers the tasks of all open workspaces that the caller may see. In cloud
-// mode it counts all of them for a caller who is not signed in, such as a
-// liveness check, and names none.
+// It covers the tasks of all open workspaces that the caller may see.
 func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
 	tasksByStatus := make(map[store.TaskStatus]int)
 	for _, open := range h.workspace.Opened() {

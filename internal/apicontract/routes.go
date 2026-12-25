@@ -874,7 +874,7 @@ var Routes = []Route{
 		Tags:        []string{"auth"},
 	},
 
-	// --- Latere.ai sign-in (cloud mode only; mounted when WALLFACER_CLOUD=true) ---
+	// --- Latere.ai sign-in ---
 
 	{
 		Method: http.MethodGet, Pattern: "/login", Name: "Login",

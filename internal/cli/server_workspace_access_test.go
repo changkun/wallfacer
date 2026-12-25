@@ -74,7 +74,7 @@ func TestBuildMux_WorkspaceOfOthers(t *testing.T) {
 	t.Cleanup(r.Shutdown)
 	h := newHandler(t, m, r, dir)
 	h.SetAuth(fakeAuthProvider{})
-	mux := BuildMux(h, metrics.NewRegistry(), IndexViewData{}, testDocsFS(), nil, false)
+	mux := BuildMux(h, metrics.NewRegistry(), IndexViewData{}, testDocsFS(), nil)
 	ask := func(who *authkit.Identity, method, target string) (int, string) {
 		ctx, end := context.WithTimeout(t.Context(), 5*time.Second)
 		defer end()

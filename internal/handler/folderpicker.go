@@ -49,10 +49,10 @@ type pickedFolder struct {
 
 // folderWindow returns the command that opens the folder chooser for the person
 // who sends r, or nil when there is none. The window opens on the machine that
-// Wallfacer runs on, so it is of no use in the cloud, to a browser on another
-// machine, or without a screen.
+// Wallfacer runs on, so it is of no use to a browser on another machine, or
+// without a screen.
 func (h *Handler) folderWindow(r *http.Request) []string {
-	if h.cloudMode || !IsLoopbackPeer(r.RemoteAddr) {
+	if !IsLoopbackPeer(r.RemoteAddr) {
 		return nil
 	}
 	if runtime.GOOS == "linux" && os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {

@@ -59,7 +59,7 @@ func newTestServer(t *testing.T) (*httptest.Server, *runnertest.MockRunner, *sto
 	}
 
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), mock, workdir)
-	mux := BuildMux(h, metrics.NewRegistry(), IndexViewData{}, testFS(t), nil, false)
+	mux := BuildMux(h, metrics.NewRegistry(), IndexViewData{}, testFS(t), nil)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 

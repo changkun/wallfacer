@@ -110,41 +110,20 @@ func TestWebHome_Address(t *testing.T) {
 	}
 }
 
-// startHostedRun starts `wallfacer run` in cloud mode, with nobody signed in.
-func startHostedRun(t *testing.T, ids *identityService) *liveServer {
-	t.Helper()
+// TestCommand_SignInReturnsToThePage signs in from a page and follows the
+// sign-in back: to that page with its query, and never to another host. Signed
+// in, the browser gets the console and what it asks for first.
+func TestCommand_SignInReturnsToThePage(t *testing.T) {
 	ownSignIn(t)
-	dir := t.TempDir()
-	env := filepath.Join(dir, ".env")
-	for k, v := range map[string]string{
-		"WALLFACER_CLOUD": "true", "AUTH_URL": ids.URL,
-		"AUTH_CLIENT_ID": "", "AUTH_CLIENT_SECRET": "", "AUTH_REDIRECT_URL": "", "AUTH_COOKIE_KEY": "", "AUTH_AUDIENCE": "", "ENV_FILE": "",
-	} {
-		t.Setenv(k, v)
-	}
-	writeSpecFile(t, env, "WALLFACER_HOST_CLAUDE_BINARY="+env+"\n")
-	return startCommand(t, func(addr string) {
-		RunServer(dir, []string{"-no-browser", "-addr", addr}, stubVueFS(t), testDocsFS())
-	})
-}
-
-// TestCommand_ForcedSignInReturnsToThePage opens a page of a hosted board while
-// signed out and follows the sign-in back: to that page with its query, and
-// never to another host. Signed in, the browser gets the console and what it
-// asks for first.
-func TestCommand_ForcedSignInReturnsToThePage(t *testing.T) {
-	s := startHostedRun(t, newIdentityService(t))
+	s := startRun(t, t.TempDir(), testDocsFS(), "AUTH_URL="+newIdentityService(t).URL)
+	s.key = "" // the session is all that the browser has
 	for _, tt := range []struct{ page, want string }{
 		{"/plan?spec=specs/local/a.md&tab=2", "/plan?spec=specs/local/a.md&tab=2"},
 		{"//evil.example/page", "/"},
 		{"/%5Cevil.example/page", "/%5Cevil.example/page"},
 	} {
-		resp, body := s.doWith(t, http.MethodGet, tt.page, "", http.Header{"Accept": {"text/html"}})
-		login := resp.Header.Get("Location")
-		if resp.StatusCode != http.StatusFound || !strings.HasPrefix(login, "/login") {
-			t.Fatalf("GET %s signed out = %d to %q, want the sign-in: %s", tt.page, resp.StatusCode, login, body)
-		}
-		resp, _ = s.do(t, http.MethodGet, login, "")
+		login := "/login?" + url.Values{"return_to": {tt.page}}.Encode()
+		resp, _ := s.do(t, http.MethodGet, login, "")
 		to, err := url.Parse(resp.Header.Get("Location"))
 		if err != nil {
 			t.Fatal(err)

@@ -74,8 +74,8 @@ func (h *Handler) SetAuth(p AuthProvider) {
 
 // SetDeviceAuth installs the local-mode RFC 8628 device-code driver that backs
 // /api/auth/device/{start,poll,cancel}. Pass nil (the default) to leave the
-// endpoints answering 503. Called from the local-mode CLI boot path; cloud
-// deployments use the /login + authorization-code flow instead.
+// endpoints answering 503. Without a token store there is no place for the
+// token, and the console uses /login instead.
 func (h *Handler) SetDeviceAuth(d *DeviceAuth) {
 	h.deviceAuth = d
 }
@@ -102,14 +102,6 @@ func (h *Handler) redirectSignInUnavailable(w http.ResponseWriter, r *http.Reque
 	}
 	failWith(w, r, failRedirectSignInOff, nil, h.redirectSignInDetails)
 	return true
-}
-
-// SetCloudMode marks the handler as serving a multi-tenant cloud deployment
-// (WALLFACER_CLOUD). It gates org/personal workspace isolation: only cloud
-// deployments hide workspaces a principal can't see. A local single-user run
-// (the default) keeps every workspace visible regardless of session org.
-func (h *Handler) SetCloudMode(enabled bool) {
-	h.cloudMode = enabled
 }
 
 // HasAuth reports whether the server has a sign-in, which a local one has too.

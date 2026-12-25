@@ -5,6 +5,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net"
@@ -55,12 +56,7 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *S
 		return nil, err
 	}
 	reg := metrics.NewRegistry()
-	// The connections to GitHub and to the comments are those of one person, so a
-	// server for several people has none.
-	var connection *github.Connection
-	if !settings.cloudMode {
-		connection = newGitHub(cfg.EnvFile)
-	}
+	connection := newGitHub(cfg.EnvFile)
 	r, err := newRunner(configDir, cfg.EnvFile, settings.Config, wsMgr, connection, reg)
 	if err != nil {
 		return nil, err
@@ -88,12 +84,9 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *S
 	h.SetVersion(versionName())
 	h.SetTombstoneRetention(tombstoneRetentionDays())
 	h.SetAuth(signIn.client)
-	h.SetCloudMode(settings.cloudMode)
-	if connection != nil {
-		h.SetGitHub(connection)
-		startCoordination(ctx, h, configDir, wsMgr, signIn, settings)
-		offerDeviceSignIn(h, signIn)
-	}
+	h.SetGitHub(connection)
+	startCoordination(ctx, h, configDir, wsMgr, signIn, settings)
+	offerDeviceSignIn(h, signIn)
 
 	// A task that used up its context will not get further on its own, so
 	// starting the next ones would spend the budget without progress.
@@ -111,10 +104,10 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *S
 	}
 	switchOffStrayRedirect(h, signIn, cfg.Addr, port)
 
-	mux := BuildMux(h, reg, IndexViewData{ServerAPIKey: settings.ServerAPIKey}, docsFS, vueDist, settings.cloudMode)
+	mux := BuildMux(h, reg, IndexViewData{ServerAPIKey: settings.ServerAPIKey}, docsFS, vueDist)
 	return &ServerComponents{
 		Srv: &http.Server{
-			Handler:     withMiddleware(mux, h, reg, settings, signIn, normalizeBrowserVisibleHostPort(cfg.Addr, ln.Addr())),
+			Handler:     withMiddleware(mux, reg, settings, signIn, normalizeBrowserVisibleHostPort(cfg.Addr, ln.Addr())),
 			BaseContext: func(net.Listener) context.Context { return ctx },
 		},
 		Ln:                ln,
@@ -132,15 +125,20 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *S
 // overridden for one run without editing the file.
 type serverSettings struct {
 	envconfig.Config
-	file      map[string]string
-	cloudMode bool
+	file map[string]string
 }
 
 func (s serverSettings) lookup(key string) string { return envconfig.Lookup(s.file, key) }
 
-// readSettings reads the env file and gives a local instance without a server
-// key the one generated for it. A file that cannot be read is an error, since a
-// server that goes on without it may be missing its key or its cloud mode.
+// errForSeveralPeople refuses the start of a server that was set up for several
+// people. Without the switch that this version no longer has, it would be a
+// server for one person, which hands its key to everybody who comes through a
+// proxy on the same machine.
+var errForSeveralPeople = errors.New("WALLFACER_CLOUD is set, but `wallfacer run` is for the one person who uses this computer; remove the variable to start it that way")
+
+// readSettings reads the env file and gives an instance without a server key
+// the one generated for it. A file that cannot be read is an error, since a
+// server that goes on without it may be missing its key.
 func readSettings(configDir, envFile string) (serverSettings, error) {
 	parsed, err := envconfig.Parse(envFile)
 	if err != nil {
@@ -151,8 +149,10 @@ func readSettings(configDir, envFile string) (serverSettings, error) {
 		return serverSettings{}, fmt.Errorf("read the settings: %w", err)
 	}
 	s := serverSettings{Config: parsed, file: file}
-	s.cloudMode = envconfig.ParseBoolFlag(s.lookup("WALLFACER_CLOUD"))
-	if !s.cloudMode && s.ServerAPIKey == "" {
+	if envconfig.ParseBoolFlag(s.lookup("WALLFACER_CLOUD")) {
+		return serverSettings{}, errForSeveralPeople
+	}
+	if strings.TrimSpace(s.ServerAPIKey) == "" {
 		if s.ServerAPIKey, err = generatedServerAPIKey(configDir); err != nil {
 			return serverSettings{}, err
 		}
@@ -225,10 +225,6 @@ func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace
 	if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
 		codexAuthPath = filepath.Join(home, ".codex")
 	}
-	var host runner.Host
-	if connection != nil {
-		host = shipping.GitHub{Connection: connection}
-	}
 	r := runner.NewRunner(nil, runner.RunnerConfig{
 		EnvFile:            envFile,
 		DefaultEnvFile:     filepath.Join(configDir, ".env"),
@@ -244,7 +240,7 @@ func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace
 		MaxAgents:          env.MaxAgents,
 		Prompts:            prompts.NewManager(filepath.Join(configDir, "prompts")),
 		WorkspaceManager:   wsMgr,
-		Host:               host,
+		Host:               shipping.GitHub{Connection: connection},
 		Reg:                reg,
 	})
 	return r, nil

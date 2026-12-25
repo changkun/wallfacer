@@ -365,7 +365,7 @@ func (a *api) start(t *testing.T, workspaces *workspace.Manager) {
 		a.h.Close()
 		a.settle(t)
 	})
-	a.mux = cli.BuildMux(a.h, metrics.NewRegistry(), cli.IndexViewData{}, fstest.MapFS{}, nil, false)
+	a.mux = cli.BuildMux(a.h, metrics.NewRegistry(), cli.IndexViewData{}, fstest.MapFS{}, nil)
 }
 
 // settle waits until nothing works in the background any more.

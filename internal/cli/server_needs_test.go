@@ -25,7 +25,7 @@ import (
 
 // muxWithoutFolder returns the routes of a server that has sign-in and a
 // workspace of which only the history is left.
-func muxWithoutFolder(t *testing.T, cloudMode bool) *http.ServeMux {
+func muxWithoutFolder(t *testing.T) *http.ServeMux {
 	t.Helper()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, ".env"), nil, 0o600); err != nil {
@@ -38,7 +38,7 @@ func muxWithoutFolder(t *testing.T, cloudMode bool) *http.ServeMux {
 	r := runner.NewRunner(s, runner.RunnerConfig{EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees")})
 	h := newHandler(t, workspacetest.One(t, dir, s), r, dir)
 	h.SetAuth(fakeAuthProvider{})
-	return BuildMux(h, metrics.NewRegistry(), IndexViewData{}, testDocsFS(), nil, cloudMode)
+	return BuildMux(h, metrics.NewRegistry(), IndexViewData{}, testDocsFS(), nil)
 }
 
 // errorCode sends a request without a sign-in and returns the code of the
@@ -63,32 +63,27 @@ func TestBuildMux_WithoutFolderOrAccount(t *testing.T) {
 		"SubmitFeedback": "no_workspace", "ResumeTask": "no_workspace", "SyncTask": "no_workspace", "TestTask": "no_workspace", "ReviewTask": "no_workspace",
 	}
 	fill := strings.NewReplacer(apicontract.InWorkspace, inWorkspace, "{id}", "8d2b6f0e-6c0f-4a51-9d0a-3f2f7f0f7f01")
-	for _, cloudMode := range []bool{false, true} {
-		mux := muxWithoutFolder(t, cloudMode)
-		for _, route := range apicontract.Routes {
-			want, needed := needs[route.Name]
-			if !needed {
-				continue
-			}
-			if cloudMode && route.Name == "SubmitFeedback" {
-				want = "sign_in_required"
-			}
-			if got := errorCode(mux, route.Method, fill.Replace(route.Pattern)); got != want {
-				t.Errorf("cloud mode %t: %s fails with the code %q, want %q", cloudMode, route.Name, got, want)
-			}
+	mux := muxWithoutFolder(t)
+	for _, route := range apicontract.Routes {
+		want, needed := needs[route.Name]
+		if !needed {
+			continue
 		}
-		for _, target := range []string{
-			inWorkspace + "/tasks", inWorkspace + "/routines", inWorkspace + "/usage", "/api/config", "/api/env", "/api/workspaces", inWorkspace + "/git/status", inWorkspace + "/artifacts",
-			"/artifact/none/none.html", "/api/docs-asset/guide/images/board.png", inWorkspace + "/terminal/ws",
-			"/api/docs", "/api/docs/guide/automation", "/api/docs-search?q=automation", "/metrics",
-		} {
-			got := errorCode(mux, http.MethodGet, target)
-			if target == inWorkspace+"/terminal/ws" && got == "terminal_unsupported" && runtime.GOOS == "windows" {
-				continue
-			}
-			if got != "" {
-				t.Errorf("cloud mode %t: GET %s fails with the code %q", cloudMode, target, got)
-			}
+		if got := errorCode(mux, route.Method, fill.Replace(route.Pattern)); got != want {
+			t.Errorf("%s fails with the code %q, want %q", route.Name, got, want)
+		}
+	}
+	for _, target := range []string{
+		inWorkspace + "/tasks", inWorkspace + "/routines", inWorkspace + "/usage", "/api/config", "/api/env", "/api/workspaces", inWorkspace + "/git/status", inWorkspace + "/artifacts",
+		"/artifact/none/none.html", "/api/docs-asset/guide/images/board.png", inWorkspace + "/terminal/ws",
+		"/api/docs", "/api/docs/guide/automation", "/api/docs-search?q=automation", "/metrics",
+	} {
+		got := errorCode(mux, http.MethodGet, target)
+		if target == inWorkspace+"/terminal/ws" && got == "terminal_unsupported" && runtime.GOOS == "windows" {
+			continue
+		}
+		if got != "" {
+			t.Errorf("GET %s fails with the code %q", target, got)
 		}
 	}
 }
