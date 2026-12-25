@@ -853,7 +853,7 @@
       "method": "GET",
       "pattern": "/api/tasks/search",
       "name": "SearchTasks",
-      "description": "Search tasks by keyword.",
+      "description": "Search tasks, archived ones included: #tag, #\"two words\", and words that all have to match.",
       "tags": [
         "tasks"
       ]

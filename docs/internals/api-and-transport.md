@@ -84,7 +84,7 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `POST /api/tasks/generate-oversight` | Bulk-generate oversight summaries for eligible tasks |
 | `GET /api/tasks/behind` | `{"behind": {"<task id>": n}}`: how many commits the base branches of each waiting or failed task have that it has not, over all its repositories. Tasks that are up to date are left out |
 | `GET /api/tasks/pulls` | `{"pulls": {"<task id>": {"number", "state", "url", "draft"}}}`: the open pull requests of all live tasks with a branch. One list is read per GitHub repository. Empty when GitHub is not connected |
-| `GET /api/tasks/search` | Search tasks by keyword |
+| `GET /api/tasks/search` | Search tasks, archived ones included; see [Task Search](#task-search) |
 | `POST /api/tasks/archive-done` | Archive finished tasks: all of them, or with `{"ids": […]}` those among the named ones. Answers `{"archived": [ids]}` |
 | `POST /api/tasks/unarchive` | Take the tasks named in `{"ids": […]}` out of the archive. Answers `{"unarchived": [ids]}` |
 | `GET /api/tasks/summaries` | List immutable task summaries for completed tasks (cost dashboard) |
@@ -461,7 +461,12 @@ In addition to the aggregate `TaskUsage`, each task records:
 
 ## Task Search
 
-`GET /api/tasks/search?q=<keyword>` searches across task titles, prompts, tags, and oversight text. Results are returned as `TaskSearchResult` objects with the matched field and a context snippet.
+`GET /api/tasks/search?q=<text>` and the `q` of `GET /api/tasks?archived=true` read a text the same way as the filter over the board in the console (`frontend/src/board/taskFilter.ts`); on the server it is `taskFilter` in `internal/store/task_filter.go`:
+
+- `#bug` and `#"needs review"` name tags. The task has to have each of them, as a whole and whatever the case.
+- Every other word has to be in the title, the prompt, the tags or the oversight, or begin the id.
+
+The search answers `TaskSearchResult` objects, the last changed first and at most 50, with the field in which the first word was found and a snippet around it.
 
 The search index is maintained in-memory and updated on task changes. Use `POST /api/admin/rebuild-index` to manually rebuild if needed.
 

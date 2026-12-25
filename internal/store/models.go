@@ -548,7 +548,7 @@ type TaskSummary struct {
 //ts:export
 type TaskSearchResult struct {
 	*Task
-	MatchedField string `json:"matched_field"` // "title" | "prompt" | "tags" | "oversight"
+	MatchedField string `json:"matched_field"` // "title" | "prompt" | "tags" | "oversight" | "id"
 	Snippet      string `json:"snippet"`       // HTML-escaped context around the match
 }
 

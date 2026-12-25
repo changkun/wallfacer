@@ -570,7 +570,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/tasks/search", Name: "SearchTasks",
-		Description: "Search tasks by keyword.",
+		Description: "Search tasks, archived ones included: #tag, #\"two words\", and words that all have to match.",
 		Tags:        []string{"tasks"},
 	},
 	{

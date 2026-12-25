@@ -195,6 +195,14 @@ committed: the commit log already holds that.
 - With sign-in, a page received the changes of tasks that belong to other
   people and organizations, which its list of tasks leaves out.
 
+- The task search and the list of archived tasks read a text like the filter
+  over the board: `#tag`, `#"two words"`, and every other word has to match.
+  They looked for the whole text in one piece.
+
+- With sign-in, the task search showed tasks of other people and organizations.
+  A search could also stop the request when a long text held letters that take
+  more room in lower case.
+
 - A routine runs an interval after its last run, also when the server was
   restarted in between; one that is overdue runs at once. Every restart began
   the interval again.

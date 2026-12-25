@@ -556,7 +556,7 @@ export interface TaskRecord extends Task {
 
 /** TaskSearchResult wraps a Task with search match metadata. */
 export interface TaskSearchResult extends Task {
-  /** "title" | "prompt" | "tags" | "oversight" */
+  /** "title" | "prompt" | "tags" | "oversight" | "id" */
   matched_field: string;
   /** HTML-escaped context around the match */
   snippet: string;

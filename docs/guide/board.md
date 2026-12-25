@@ -112,7 +112,7 @@ Set **Schedule start** in the backlog Edit panel to defer a task to a future dat
 
 ## Search and filtering
 
-The header search bar filters visible cards live by title, prompt, and tags. Use `#tagname` to filter by tag. Press `/` to focus the bar, Escape to clear. Prefixing a query with `@` hands it to the command palette's server-side search, which covers all tasks (including archived) by title, prompt, tags, and oversight summaries.
+The header search bar filters visible cards live by title, prompt, and tags. Every word you type has to match. Use `#tagname` to filter by tag, and `#"two words"` for a tag with spaces. Press `/` to focus the bar, Escape to clear. Prefixing a query with `@` hands it to the command palette's server-side search, which covers all tasks (including archived) and also looks into the oversight summaries. It reads the words and tags in the same way.
 
 ## Command palette
 
