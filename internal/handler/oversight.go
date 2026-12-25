@@ -19,6 +19,9 @@ type oversightResponse struct {
 	PhaseCount int `json:"phase_count"`
 }
 
+var failTaskOversight = newFailure(http.StatusInternalServerError, "task_oversight_unreadable",
+	"The summary of the task could not be read. The server log has the reason.")
+
 // GetOversight returns the oversight summary for a task. The `?phase=` query
 // parameter selects between the implementation-phase summary (default `impl`,
 // generated asynchronously when the task transitions to waiting or done) and
@@ -30,20 +33,18 @@ func (h *Handler) GetOversight(w http.ResponseWriter, r *http.Request, id uuid.U
 		return
 	}
 	if _, err := s.GetTask(r.Context(), id); err != nil {
-		http.Error(w, "task not found", http.StatusNotFound)
+		fail(w, r, failTaskNotFound, nil)
 		return
 	}
 
 	read := s.GetOversight
-	errMsg := "failed to read oversight"
 	if r.URL.Query().Get("phase") == "test" {
 		read = s.GetTestOversight
-		errMsg = "failed to read test oversight"
 	}
 
 	oversight, err := read(id)
 	if err != nil {
-		http.Error(w, errMsg, http.StatusInternalServerError)
+		fail(w, r, failTaskOversight, err)
 		return
 	}
 
@@ -51,6 +52,14 @@ func (h *Handler) GetOversight(w http.ResponseWriter, r *http.Request, id uuid.U
 		TaskOversight: *oversight,
 		PhaseCount:    len(oversight.Phases),
 	})
+}
+
+// summariesStarted says for which tasks a summary is being written.
+//
+//ts:export SummariesStarted
+type summariesStarted struct {
+	backfilled
+	Total int `json:"total_without_oversight"` // before the limit
 }
 
 // GenerateMissingOversight triggers background oversight generation for completed
@@ -68,7 +77,7 @@ func (h *Handler) GenerateMissingOversight(w http.ResponseWriter, r *http.Reques
 		store.TaskStatusFailed:    true,
 		store.TaskStatusCancelled: true,
 	}
-	h.runBackfillBatch(w, r, "total_without_oversight",
+	h.runBackfillBatch(w, r,
 		func(t store.Task) bool {
 			if !terminal[t.Status] || t.Turns == 0 {
 				return false
@@ -80,5 +89,6 @@ func (h *Handler) GenerateMissingOversight(w http.ResponseWriter, r *http.Reques
 			return o.Status != store.OversightStatusReady && o.Status != store.OversightStatusGenerating
 		},
 		func(t store.Task) { h.runner.GenerateOversightBackground(t.ID) },
+		func(started backfilled, total int) any { return summariesStarted{started, total} },
 	)
 }

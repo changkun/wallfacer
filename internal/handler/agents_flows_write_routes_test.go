@@ -67,6 +67,7 @@ func newDefinitionHandler(t *testing.T) (*Handler, string) {
 // TestRegistryRoute_Lifecycle creates, changes, reads and deletes one agent and
 // one flow. The slug in the address wins over the one in the body.
 func TestRegistryRoute_Lifecycle(t *testing.T) {
+	t.Parallel()
 	h, dir := newDefinitionHandler(t)
 	for _, k := range definitionKinds(h, dir) {
 		t.Run(k.kind, func(t *testing.T) {
@@ -95,6 +96,7 @@ func TestRegistryRoute_Lifecycle(t *testing.T) {
 // TestRegistryRoute_InvalidDefinitions lists what create and update refuse
 // alike. A refused update leaves the stored definition as it was.
 func TestRegistryRoute_InvalidDefinitions(t *testing.T) {
+	t.Parallel()
 	h, dir := newDefinitionHandler(t)
 	kinds := definitionKinds(h, dir)
 	invalid := map[string][]struct{ body, text string }{
@@ -132,6 +134,7 @@ func TestRegistryRoute_InvalidDefinitions(t *testing.T) {
 // TestRegistryRoute_AgentHarness stores an agent for every harness that can run
 // one.
 func TestRegistryRoute_AgentHarness(t *testing.T) {
+	t.Parallel()
 	h, _ := newDefinitionHandler(t)
 	for _, id := range harness.All() {
 		body := `{"slug":"on-` + string(id) + `","title":"T","harness":"` + string(id) + `"}`
@@ -142,6 +145,7 @@ func TestRegistryRoute_AgentHarness(t *testing.T) {
 // TestRegistryRoute_ParallelSteps accepts a step that runs next to a sibling
 // and returns the link.
 func TestRegistryRoute_ParallelSteps(t *testing.T) {
+	t.Parallel()
 	h, _ := newDefinitionHandler(t)
 	body := `{"slug":"both","name":"Both","steps":[{"agent_slug":"impl","run_in_parallel_with":["test"]},{"agent_slug":"test"}]}`
 	wantResponse(t, callRoute(t, h.CreateFlow, http.MethodPost, "/", body), http.StatusCreated, "")
@@ -151,6 +155,7 @@ func TestRegistryRoute_ParallelSteps(t *testing.T) {
 // TestRegistryRoute_StepsNameUserAgents gives the steps of a flow the title of
 // their agent, whoever wrote it, in every answer that has a flow.
 func TestRegistryRoute_StepsNameUserAgents(t *testing.T) {
+	t.Parallel()
 	h, _ := newDefinitionHandler(t)
 	wantResponse(t, callRoute(t, h.CreateAgent, http.MethodPost, "/", `{"slug":"poet","title":"The Poet"}`), http.StatusCreated, "")
 	body := `{"slug":"verse","name":"Verse","steps":[{"agent_slug":"poet"},{"agent_slug":"impl"}]}`
@@ -169,6 +174,7 @@ func TestRegistryRoute_StepsNameUserAgents(t *testing.T) {
 // TestRegistryRoute_AgentInUse keeps an agent as long as a flow has a step for
 // it, and names the flow.
 func TestRegistryRoute_AgentInUse(t *testing.T) {
+	t.Parallel()
 	h, _ := newDefinitionHandler(t)
 	wantResponse(t, callRoute(t, h.CreateAgent, http.MethodPost, "/", `{"slug":"poet","title":"The Poet"}`), http.StatusCreated, "")
 	wantResponse(t, callRoute(t, h.CreateFlow, http.MethodPost, "/", `{"slug":"verse","name":"Verse","steps":[{"agent_slug":"poet"}]}`), http.StatusCreated, "")
@@ -186,6 +192,7 @@ func TestRegistryRoute_AgentInUse(t *testing.T) {
 // else can be created, changed and deleted, the broken file is reported by name
 // and is not overwritten, and it can be deleted.
 func TestRegistryRoute_BrokenFile(t *testing.T) {
+	t.Parallel()
 	h, dir := newDefinitionHandler(t)
 	for _, k := range definitionKinds(h, dir) {
 		t.Run(k.kind, func(t *testing.T) {
@@ -220,6 +227,7 @@ func TestRegistryRoute_BrokenFile(t *testing.T) {
 // TestRegistryRoute_StorageFailures reports a definition that cannot be removed
 // and, once the folder is no folder at all, one that cannot be stored.
 func TestRegistryRoute_StorageFailures(t *testing.T) {
+	t.Parallel()
 	h, dir := newDefinitionHandler(t)
 	for _, k := range definitionKinds(h, dir) {
 		t.Run(k.kind, func(t *testing.T) {

@@ -89,6 +89,7 @@ func TestInsertEventOrLog_ErrorNoPanic(t *testing.T) {
 // TestInsertEventOrLog_SuccessNoCounter verifies that insertEventOrLog does
 // NOT increment the error counter when InsertEvent succeeds.
 func TestInsertEventOrLog_SuccessNoCounter(t *testing.T) {
+	t.Parallel()
 	h, reg := newTestHandlerWithRegistry(t)
 	ctx := context.Background()
 
@@ -109,6 +110,7 @@ func TestInsertEventOrLog_SuccessNoCounter(t *testing.T) {
 // handles a nil registry gracefully (incAutoimplementAction is a no-op when
 // h.reg == nil).
 func TestInsertEventOrLog_NilRegistryNoPanic(t *testing.T) {
+	t.Parallel()
 	// newTestHandler creates a Handler with a nil registry.
 	h := newTestHandler(t)
 	ctx := context.Background()

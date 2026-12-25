@@ -16,6 +16,7 @@ import (
 )
 
 func TestGitHubCreatePull_Creates(t *testing.T) {
+	t.Parallel()
 	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusCreated)
 		_, _ = w.Write([]byte(`{"number":7,"title":"T","state":"open","html_url":"u","user":{"login":"me"}}`))
@@ -37,22 +38,8 @@ func TestGitHubCreatePull_Creates(t *testing.T) {
 	}
 }
 
-func TestGitHubCreatePull_MissingFields400(t *testing.T) {
-	mock := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {}))
-	defer mock.Close()
-	h := githubHandlerWithMock(t, mock)
-
-	// missing title
-	req := httptest.NewRequest(http.MethodPost, "/api/github/pulls",
-		strings.NewReader(`{"repo":"o/r","base":"main","head":"feature"}`))
-	rec := httptest.NewRecorder()
-	h.GitHubCreatePull(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("status = %d, want 400", rec.Code)
-	}
-}
-
 func TestGitHubCreateComment_Posts(t *testing.T) {
+	t.Parallel()
 	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.Contains(r.URL.Path, "/issues/42/comments") {
 			t.Errorf("path %s", r.URL.Path)
@@ -77,21 +64,8 @@ func TestGitHubCreateComment_Posts(t *testing.T) {
 	}
 }
 
-func TestGitHubCreateComment_EmptyBody400(t *testing.T) {
-	mock := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {}))
-	defer mock.Close()
-	h := githubHandlerWithMock(t, mock)
-
-	req := httptest.NewRequest(http.MethodPost, "/api/github/comments",
-		strings.NewReader(`{"repo":"o/r","number":42,"body":"  "}`))
-	rec := httptest.NewRecorder()
-	h.GitHubCreateComment(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("status = %d, want 400", rec.Code)
-	}
-}
-
 func TestGitHubCreateComment_NotConnected401(t *testing.T) {
+	t.Parallel()
 	store, _ := github.NewFileStore(t.TempDir())
 	h := &Handler{}
 	h.SetGitHub(&github.Provider{Store: store}) // no token

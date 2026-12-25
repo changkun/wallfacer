@@ -18,6 +18,7 @@ import (
 // first folder blindly returns an empty repo and rejects every spec-comment op
 // with "spec workspace has no git remote".
 func TestResolveSpecRepo_PrefersRemoteBearingFolder(t *testing.T) {
+	t.Parallel()
 	git := func(dir string, args ...string) {
 		if err := exec.Command("git", append([]string{"-C", dir}, args...)...).Run(); err != nil {
 			t.Fatalf("git %v: %v", args, err)

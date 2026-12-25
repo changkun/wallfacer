@@ -30,6 +30,7 @@ func withIdentity(r *http.Request, c *authkit.Identity) *http.Request {
 // caller's sub and org_id. Anonymous creation leaves both empty,
 // matching today's on-disk layout.
 func TestCreateTask_PopulatesPrincipalFields(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	body := bytes.NewBufferString(`{"prompt":"hello","timeout":60}`)
@@ -57,6 +58,7 @@ func TestCreateTask_PopulatesPrincipalFields(t *testing.T) {
 // and Phase-1-cloud call paths that don't carry claims yet: the task
 // must be indistinguishable from a pre-Phase-2 record.
 func TestCreateTask_AnonymousLeavesPrincipalFieldsEmpty(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	body := bytes.NewBufferString(`{"prompt":"hello","timeout":60}`)
@@ -80,6 +82,7 @@ func TestCreateTask_AnonymousLeavesPrincipalFieldsEmpty(t *testing.T) {
 // claims in context shows legacy tasks + caller's org tasks, but
 // hides other orgs and other users' personal space.
 func TestListTasks_OrgScopedFiltering(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	// Pre-populate across the three shapes + cross-user personal.
@@ -122,6 +125,7 @@ func TestListTasks_OrgScopedFiltering(t *testing.T) {
 // TestListTasks_LocalModeSeesEverything confirms the local / anonymous
 // call path keeps today's behavior: no claims means no filtering.
 func TestListTasks_LocalModeSeesEverything(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	for _, opts := range []store.TaskCreateOptions{
 		{Prompt: "anon", Timeout: 60},

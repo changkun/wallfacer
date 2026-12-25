@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // endlessReader always yields a chunk and never observes ctx, so the only
@@ -22,6 +24,7 @@ func (endlessReader) ReadChunk(context.Context) ([]byte, error) {
 // channel buffer, the producer must still exit. Before the fix the unguarded
 // `ch <- data` blocked forever; the test would hang and fail.
 func TestPumpChunks_ExitsOnCancelWithFullBuffer(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 
 	ch := make(chan []byte, 4) // matches the production buffer size
@@ -39,7 +42,7 @@ func TestPumpChunks_ExitsOnCancelWithFullBuffer(t *testing.T) {
 	select {
 	case <-done:
 		// pumpChunks returned: the goroutine did not leak.
-	case <-time.After(2 * time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("pumpChunks did not exit after context cancel with a full buffer (goroutine leak)")
 	}
 }

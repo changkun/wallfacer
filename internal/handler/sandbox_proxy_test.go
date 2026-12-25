@@ -108,6 +108,7 @@ func proxyRequest(t *testing.T, mux *http.ServeMux, method, path, bearer string)
 
 // A disabled proxy 503s on every route before any JWT logic runs.
 func TestSandboxProxyDisabled503(t *testing.T) {
+	t.Parallel()
 	mux := proxyMux(NewSandboxProxy(SandboxProxyConfig{}, nil))
 	for _, tc := range []struct{ method, path string }{
 		{http.MethodPost, "/internal/sandbox-proxy/llm/anthropic/v1/messages"},
@@ -117,7 +118,7 @@ func TestSandboxProxyDisabled503(t *testing.T) {
 		if rec.Code != http.StatusServiceUnavailable {
 			t.Errorf("%s %s: status = %d, want 503", tc.method, tc.path, rec.Code)
 		}
-		if !strings.Contains(rec.Body.String(), "sandbox proxy disabled") {
+		if !strings.Contains(rec.Body.String(), "sandbox_proxy_disabled") {
 			t.Errorf("%s %s: body = %q, want disabled message", tc.method, tc.path, rec.Body.String())
 		}
 	}
@@ -127,6 +128,7 @@ func TestSandboxProxyDisabled503(t *testing.T) {
 // reject every route instead of treating requests as
 // anonymous-but-authorized.
 func TestSandboxProxyEnabledNilValidatorRejects(t *testing.T) {
+	t.Parallel()
 	cfg := SandboxProxyConfig{
 		Enabled:      true,
 		AnthropicKey: "sk-ant",
@@ -141,7 +143,7 @@ func TestSandboxProxyEnabledNilValidatorRejects(t *testing.T) {
 		if rec.Code != http.StatusServiceUnavailable {
 			t.Errorf("%s %s: status = %d, want 503 (fail closed)", tc.method, tc.path, rec.Code)
 		}
-		if !strings.Contains(rec.Body.String(), "validator not configured") {
+		if !strings.Contains(rec.Body.String(), "sandbox_proxy_without_sign_in") {
 			t.Errorf("%s %s: body = %q, want validator-not-configured message", tc.method, tc.path, rec.Body.String())
 		}
 	}
@@ -151,6 +153,7 @@ func TestSandboxProxyEnabledNilValidatorRejects(t *testing.T) {
 // key configured the request fails AFTER requireClaims with the
 // distinct provider-key 503, proving the JWT was accepted.
 func TestSandboxProxyLLMValidJWTPassesAuthGate(t *testing.T) {
+	t.Parallel()
 	key, jwks := proxyKeyAndJWKS(t)
 	cfg := SandboxProxyConfig{
 		Enabled: true,
@@ -163,7 +166,7 @@ func TestSandboxProxyLLMValidJWTPassesAuthGate(t *testing.T) {
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d, want 503 provider-key error (body %q)", rec.Code, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), "provider key not configured") {
+	if !strings.Contains(rec.Body.String(), "sandbox_proxy_without_key") {
 		t.Errorf("body = %q, want provider-key message (JWT gate must have passed)", rec.Body.String())
 	}
 }
@@ -174,6 +177,7 @@ func TestSandboxProxyLLMValidJWTPassesAuthGate(t *testing.T) {
 // before the provider-key check, so a valid sandbox token gains
 // nothing beyond inference.
 func TestSandboxProxyLLMEndpointAllowlist(t *testing.T) {
+	t.Parallel()
 	key, jwks := proxyKeyAndJWKS(t)
 	cfg := SandboxProxyConfig{
 		Enabled: true,
@@ -210,7 +214,7 @@ func TestSandboxProxyLLMEndpointAllowlist(t *testing.T) {
 			if rec.Code != tc.wantCode {
 				t.Fatalf("status = %d, want %d (body %q)", rec.Code, tc.wantCode, rec.Body.String())
 			}
-			if tc.wantCode == http.StatusNotFound && !strings.Contains(rec.Body.String(), "endpoint not proxied") {
+			if tc.wantCode == http.StatusNotFound && !strings.Contains(rec.Body.String(), "sandbox_proxy_endpoint_unknown") {
 				t.Errorf("body = %q, want allowlist refusal", rec.Body.String())
 			}
 		})
@@ -220,6 +224,7 @@ func TestSandboxProxyLLMEndpointAllowlist(t *testing.T) {
 // Rejection matrix through the real validator: missing bearer,
 // garbage token, wrong audience, wrong scope.
 func TestSandboxProxyRejections(t *testing.T) {
+	t.Parallel()
 	key, jwks := proxyKeyAndJWKS(t)
 	cfg := SandboxProxyConfig{
 		Enabled:      true,
@@ -233,17 +238,17 @@ func TestSandboxProxyRejections(t *testing.T) {
 		wantCode int
 		wantBody string
 	}{
-		{"missing bearer", "", http.StatusUnauthorized, "missing bearer"},
-		{"garbage token", "not-a-jwt", http.StatusUnauthorized, ""},
+		{"missing bearer", "", http.StatusUnauthorized, "sandbox_proxy_token_invalid"},
+		{"garbage token", "not-a-jwt", http.StatusUnauthorized, "sandbox_proxy_token_invalid"},
 		{
 			"wrong audience",
 			signProxyJWT(t, key, "user-42", "some-other-service", []string{"llm:proxy"}),
-			http.StatusForbidden, "aud mismatch",
+			http.StatusForbidden, "the audience is another",
 		},
 		{
 			"wrong scope",
 			signProxyJWT(t, key, "user-42", "wallfacer-sandbox-proxy", []string{"read:files"}),
-			http.StatusForbidden, "missing scope llm:proxy",
+			http.StatusForbidden, "the scope llm:proxy is missing",
 		},
 	}
 	for _, tc := range cases {
@@ -252,7 +257,7 @@ func TestSandboxProxyRejections(t *testing.T) {
 			if rec.Code != tc.wantCode {
 				t.Fatalf("status = %d, want %d (body %q)", rec.Code, tc.wantCode, rec.Body.String())
 			}
-			if tc.wantBody != "" && !strings.Contains(rec.Body.String(), tc.wantBody) {
+			if !strings.Contains(rec.Body.String(), tc.wantBody) {
 				t.Errorf("body = %q, want %q", rec.Body.String(), tc.wantBody)
 			}
 		})

@@ -16,6 +16,7 @@ import (
 )
 
 func TestStaleCandidates_FlagsChangedAffects(t *testing.T) {
+	t.Parallel()
 	repo := initGitTestRepo(t)
 	h, ws := newTestHandlerWithWorkspacesFromRepo(t, repo)
 
@@ -51,6 +52,7 @@ func TestStaleCandidates_FlagsChangedAffects(t *testing.T) {
 }
 
 func TestDismissAllStaleCandidates(t *testing.T) {
+	t.Parallel()
 	repo := initGitTestRepo(t)
 	h, ws := newTestHandlerWithWorkspacesFromRepo(t, repo)
 

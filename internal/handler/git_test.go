@@ -25,6 +25,7 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // patchTaskAction issues PATCH /api/tasks/{id} with the given JSON body
@@ -66,6 +67,7 @@ func gitRun(t *testing.T, dir string, args ...string) string {
 // leading-dash names that git would interpret as flags (the value is passed
 // positionally to `git checkout`/`checkout -b` with no "--" separator).
 func TestIsValidBranchName(t *testing.T) {
+	t.Parallel()
 	valid := []string{"main", "feature/x", "task/1234", "release-1.2", "a"}
 	for _, b := range valid {
 		if !isValidBranchName(b) {
@@ -83,39 +85,20 @@ func TestIsValidBranchName(t *testing.T) {
 // setupRepo creates a temporary git repo with an initial commit on "main".
 func setupRepo(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
-	gitRun(t, dir, "init", "-b", "main")
-	gitRun(t, dir, "config", "user.email", "test@example.com")
-	gitRun(t, dir, "config", "user.name", "Test")
-	gitRun(t, dir, "config", "core.autocrlf", "false")
-	if err := os.WriteFile(filepath.Join(dir, "file.txt"), []byte("initial\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	gitRun(t, dir, "add", ".")
-	gitRun(t, dir, "commit", "-m", "initial commit")
-	return dir
+	return testrepo.New(t, "file.txt", "initial\n")
 }
 
 // newTestHandler creates a Handler backed by a temp-dir store and minimal runner.
 func newTestHandler(t *testing.T) *Handler {
 	t.Helper()
-	// Use os.MkdirTemp instead of t.TempDir for the store directory so that
-	// late trace-file writes from background goroutines (which race with
-	// shutdown) don't cause TempDir cleanup failures.
-	storeDir, err := os.MkdirTemp("", "wallfacer-handler-test-*")
-	if err != nil {
-		t.Fatal(err)
-	}
+	storeDir := t.TempDir()
 	s, err := storetest.NewFileStore(t, storeDir)
 	if err != nil {
-		_ = os.RemoveAll(storeDir)
-
 		t.Fatal(err)
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{AgentNice: -1})
 	// Cleanups run in LIFO order (last registered runs first).
 	// Order: remove store dir → wait compaction → wait background → shutdown.
-	t.Cleanup(func() { _ = os.RemoveAll(storeDir) })
 	t.Cleanup(s.WaitCompaction)
 	t.Cleanup(r.Shutdown)
 
@@ -124,14 +107,9 @@ func newTestHandler(t *testing.T) *Handler {
 
 func newStaticWorkspaceHandler(t *testing.T, workspaces []string) *Handler {
 	t.Helper()
-	storeDir, err := os.MkdirTemp("", "wallfacer-ws-handler-test-*")
-	if err != nil {
-		t.Fatal(err)
-	}
+	storeDir := t.TempDir()
 	s, err := storetest.NewFileStore(t, storeDir)
 	if err != nil {
-		_ = os.RemoveAll(storeDir)
-
 		t.Fatal(err)
 	}
 	envPath := filepath.Join(t.TempDir(), ".env")
@@ -143,13 +121,10 @@ func newStaticWorkspaceHandler(t *testing.T, workspaces []string) *Handler {
 		EnvFile:    envPath,
 		Workspaces: workspaces,
 	})
-	// Cleanups run LIFO: remove store dir last, after compaction and background work finish.
-	t.Cleanup(func() { _ = os.RemoveAll(storeDir) })
 	t.Cleanup(s.WaitCompaction)
 	t.Cleanup(r.Shutdown)
 
 	return newHandler(t, s, r, t.TempDir(), workspaces, nil)
-
 }
 
 // diffResponse is the JSON shape returned by TaskDiff.
@@ -183,6 +158,7 @@ func callTaskDiff(t *testing.T, h *Handler, taskID uuid.UUID) diffResponse {
 }
 
 func TestTaskDiffShowsOnlyTaskChanges(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h := newTestHandler(t)
 	ctx := context.Background()
@@ -226,6 +202,7 @@ func TestTaskDiffShowsOnlyTaskChanges(t *testing.T) {
 }
 
 func TestTaskDiffIncludesUncommittedChanges(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h := newTestHandler(t)
 	ctx := context.Background()
@@ -247,6 +224,7 @@ func TestTaskDiffIncludesUncommittedChanges(t *testing.T) {
 }
 
 func TestTaskDiffIncludesUntrackedFiles(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h := newTestHandler(t)
 	ctx := context.Background()
@@ -273,6 +251,7 @@ func TestTaskDiffIncludesUntrackedFiles(t *testing.T) {
 // newlines, so naive concatenation would glue "diff --git" headers together
 // and break per-file splitting in the frontend.
 func TestTaskDiffUntrackedFileSeparation(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h := newTestHandler(t)
 	ctx := context.Background()
@@ -307,6 +286,7 @@ func TestTaskDiffUntrackedFileSeparation(t *testing.T) {
 }
 
 func TestTaskDiffEmptyWhenNoChanges(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h := newTestHandler(t)
 	ctx := context.Background()
@@ -325,6 +305,7 @@ func TestTaskDiffEmptyWhenNoChanges(t *testing.T) {
 }
 
 func TestTaskDiffFallbackToCommitHashes(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h := newTestHandler(t)
 	ctx := context.Background()
@@ -356,6 +337,7 @@ func TestTaskDiffFallbackToCommitHashes(t *testing.T) {
 }
 
 func TestTaskDiffFallbackBranchUseMergeBase(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h := newTestHandler(t)
 	ctx := context.Background()
@@ -396,6 +378,7 @@ func TestTaskDiffFallbackBranchUseMergeBase(t *testing.T) {
 // up worktrees. Specifically tests that the diff works when the original repo
 // is NOT on the default branch.
 func TestTaskDiffAfterCommitPipeline(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h := newTestHandler(t)
 	ctx := context.Background()
@@ -446,6 +429,7 @@ func TestTaskDiffAfterCommitPipeline(t *testing.T) {
 // TestTaskDiffNonGitWorkspaceStoredDiff verifies that TaskDiff returns stored
 // snapshot diffs for non-git workspaces after the commit pipeline has run.
 func TestTaskDiffNonGitWorkspaceStoredDiff(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -470,6 +454,7 @@ func TestTaskDiffNonGitWorkspaceStoredDiff(t *testing.T) {
 // TestTaskDiffNonGitWorkspaceLiveSnapshot verifies that TaskDiff computes a
 // live diff from the snapshot git repo when it still exists (active task).
 func TestTaskDiffNonGitWorkspaceLiveSnapshot(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -509,6 +494,7 @@ func TestTaskDiffNonGitWorkspaceLiveSnapshot(t *testing.T) {
 
 // TestGitPush_Success verifies that push succeeds when a bare remote is configured.
 func TestGitPush_Success(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	// Create a bare repo to serve as the local remote.
 	remoteDir := t.TempDir()
@@ -538,6 +524,7 @@ func TestGitPush_Success(t *testing.T) {
 
 // TestGitPush_FailsWithoutRemote verifies that push returns 500 when no remote is configured.
 func TestGitPush_FailsWithoutRemote(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
 	body := jsonObj("workspace", repo)
@@ -554,6 +541,7 @@ func TestGitPush_FailsWithoutRemote(t *testing.T) {
 // TestGitRebaseOnMain_RejectsWhenTasksInProgress verifies that rebase-on-main
 // is refused while any task is in_progress.
 func TestGitRebaseOnMain_RejectsWhenTasksInProgress(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
 	ctx := context.Background()
@@ -581,6 +569,7 @@ func TestGitRebaseOnMain_RejectsWhenTasksInProgress(t *testing.T) {
 }
 
 func TestGitSyncWorkspace_DoesNotBlockForUnrelatedWorkspaceTask(t *testing.T) {
+	t.Parallel()
 	repoA := setupRepo(t)
 	repoB := setupRepo(t)
 	h := newStaticWorkspaceHandler(t, []string{repoA, repoB})
@@ -608,6 +597,7 @@ func TestGitSyncWorkspace_DoesNotBlockForUnrelatedWorkspaceTask(t *testing.T) {
 }
 
 func TestGitCheckout_BlocksWaitingTaskWithWorkspaceWorktree(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
 	ctx := context.Background()
@@ -644,6 +634,7 @@ func TestGitCheckout_BlocksWaitingTaskWithWorkspaceWorktree(t *testing.T) {
 }
 
 func TestGitCreateBranch_DoesNotBlockFailedTaskWithoutWorktree(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
 	ctx := context.Background()
@@ -667,6 +658,7 @@ func TestGitCreateBranch_DoesNotBlockFailedTaskWithoutWorktree(t *testing.T) {
 }
 
 func TestGitCreateBranch_DoesNotBlockFailedTaskWithMissingWorktreeDir(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
 	ctx := context.Background()
@@ -694,6 +686,7 @@ func TestGitCreateBranch_DoesNotBlockFailedTaskWithMissingWorktreeDir(t *testing
 }
 
 func TestGitRebaseOnMain_BlocksOnlyTargetedWorkspace(t *testing.T) {
+	t.Parallel()
 	repoA := setupRepo(t)
 	repoB := setupRepo(t)
 	h := newStaticWorkspaceHandler(t, []string{repoA, repoB})
@@ -727,6 +720,7 @@ func TestGitRebaseOnMain_BlocksOnlyTargetedWorkspace(t *testing.T) {
 // TestGitBranches_IncludesMainBranch verifies that the main branch appears in
 // the branch list and is identified as current.
 func TestGitBranches_IncludesMainBranch(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
 
@@ -762,6 +756,7 @@ func TestGitBranches_IncludesMainBranch(t *testing.T) {
 
 // TestGitBranches_IncludesMultipleBranches verifies that extra branches are all returned.
 func TestGitBranches_IncludesMultipleBranches(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	gitRun(t, repo, "branch", "feature-a")
 	gitRun(t, repo, "branch", "feature-b")
@@ -794,6 +789,7 @@ func TestGitBranches_IncludesMultipleBranches(t *testing.T) {
 
 // TestGitCheckout_Success verifies that checking out an existing branch succeeds.
 func TestGitCheckout_Success(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	// Create an extra branch to switch to.
 	gitRun(t, repo, "branch", "other-branch")
@@ -823,6 +819,7 @@ func TestGitCheckout_Success(t *testing.T) {
 
 // TestGitCreateBranch_Success verifies that a new branch is created and checked out.
 func TestGitCreateBranch_Success(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
 
@@ -851,6 +848,7 @@ func TestGitCreateBranch_Success(t *testing.T) {
 // TestGitSyncWorkspace_FailsWithNoUpstream verifies sync returns 500 when the
 // workspace has no configured remote.
 func TestGitSyncWorkspace_FailsWithNoUpstream(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
 
@@ -868,6 +866,7 @@ func TestGitSyncWorkspace_FailsWithNoUpstream(t *testing.T) {
 // TestDiffCacheHit verifies that a second identical request with a matching
 // If-None-Match header receives HTTP 304 (served from cache, no git subprocess).
 func TestDiffCacheHit(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h := newTestHandler(t)
 	ctx := context.Background()
@@ -918,6 +917,7 @@ func TestDiffCacheHit(t *testing.T) {
 // TestDiffCacheImmutable verifies that done/cancelled tasks receive
 // Cache-Control: immutable and a populated ETag header.
 func TestDiffCacheImmutable(t *testing.T) {
+	t.Parallel()
 	for _, status := range []store.TaskStatus{store.TaskStatusDone, store.TaskStatusCancelled} {
 		t.Run(string(status), func(t *testing.T) {
 			repo := setupRepo(t)
@@ -984,6 +984,7 @@ func TestDiffCacheImmutable(t *testing.T) {
 // TestDiffCacheSkipsInProgress verifies that diff results for in_progress tasks
 // are not cached, preventing stale behind_counts from being served after sync.
 func TestDiffCacheSkipsInProgress(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h := newTestHandler(t)
 	ctx := context.Background()
@@ -1024,6 +1025,7 @@ func TestDiffCacheSkipsInProgress(t *testing.T) {
 // TestDiffCacheInvalidation verifies that a PATCH status change causes the next
 // diff request to be a cache miss (fresh git output) rather than stale data.
 func TestDiffCacheInvalidation(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h := newTestHandler(t)
 	ctx := context.Background()
@@ -1087,6 +1089,7 @@ func TestDiffCacheInvalidation(t *testing.T) {
 // TestDiffCacheTTLExpiry verifies that advancing time past the 10-second TTL
 // causes the next diff request for an active task to be a cache miss.
 func TestDiffCacheTTLExpiry(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h := newTestHandler(t)
 	ctx := context.Background()
@@ -1146,6 +1149,7 @@ func TestDiffCacheTTLExpiry(t *testing.T) {
 }
 
 func TestTaskDiffIsolationConcurrent(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h := newTestHandler(t)
 	ctx := context.Background()
@@ -1208,6 +1212,7 @@ func TestTaskDiffIsolationConcurrent(t *testing.T) {
 
 // TestGitPush_RejectsUnknownFields verifies that unknown JSON keys return 400.
 func TestGitPush_RejectsUnknownFields(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	body := `{"workspace": "/some/path", "unknown_field": true}`
 	req := httptest.NewRequest(http.MethodPost, "/api/git/push", strings.NewReader(body))
@@ -1221,6 +1226,7 @@ func TestGitPush_RejectsUnknownFields(t *testing.T) {
 
 // TestGitCheckout_RejectsUnknownFields verifies that unknown JSON keys return 400.
 func TestGitCheckout_RejectsUnknownFields(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	body := `{"workspace": "/some/path", "branch": "main", "unknown_field": true}`
 	req := httptest.NewRequest(http.MethodPost, "/api/git/checkout", strings.NewReader(body))
@@ -1234,6 +1240,7 @@ func TestGitCheckout_RejectsUnknownFields(t *testing.T) {
 
 // TestGitSyncWorkspace_RejectsUnknownFields verifies that unknown JSON keys return 400.
 func TestGitSyncWorkspace_RejectsUnknownFields(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	body := `{"workspace": "/some/path", "unknown_field": true}`
 	req := httptest.NewRequest(http.MethodPost, "/api/git/sync", strings.NewReader(body))
@@ -1248,6 +1255,7 @@ func TestGitSyncWorkspace_RejectsUnknownFields(t *testing.T) {
 // TestCollectWorkspaceStatuses_EmptySlice verifies that an empty input returns
 // an empty slice without panicking.
 func TestCollectWorkspaceStatuses_EmptySlice(t *testing.T) {
+	t.Parallel()
 	results := collectWorkspaceStatuses([]string{})
 	if len(results) != 0 {
 		t.Errorf("expected empty slice, got len=%d", len(results))
@@ -1257,6 +1265,7 @@ func TestCollectWorkspaceStatuses_EmptySlice(t *testing.T) {
 // TestCollectWorkspaceStatuses_NonGitDir verifies that a plain directory (not a
 // git repo) results in IsGitRepo=false and the slice length equals the input.
 func TestCollectWorkspaceStatuses_NonGitDir(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir() // plain directory, no git init
 	results := collectWorkspaceStatuses([]string{dir})
 	if len(results) != 1 {
@@ -1273,6 +1282,7 @@ func TestCollectWorkspaceStatuses_NonGitDir(t *testing.T) {
 // shared slice, so a mis-captured loop variable would land every status in one
 // slot (or in the wrong one) without failing to compile.
 func TestCollectWorkspaceStatuses_PreservesInputOrder(t *testing.T) {
+	t.Parallel()
 	const n = 8 // exceeds the collector's concurrency cap of 4
 	dirs := make([]string, n)
 	for i := range dirs {
@@ -1324,6 +1334,7 @@ func (m *minimalWriter) WriteHeader(code int)        { m.code = code }
 // TestGitStatusStream_NoFlusher verifies that GitStatusStream returns 500 when
 // the ResponseWriter does not implement http.Flusher.
 func TestGitStatusStream_NoFlusher(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	w := &minimalWriter{headers: make(http.Header)}
 	req := httptest.NewRequest(http.MethodGet, "/api/git/stream", nil)
@@ -1336,6 +1347,7 @@ func TestGitStatusStream_NoFlusher(t *testing.T) {
 // TestGitStatusStream_CancelledContext verifies that GitStatusStream exits
 // cleanly and sets SSE headers when the request context is already cancelled.
 func TestGitStatusStream_CancelledContext(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel() // cancel immediately so the stream loop exits after first send
@@ -1350,6 +1362,7 @@ func TestGitStatusStream_CancelledContext(t *testing.T) {
 // TestOpenFolder_InvalidJSON verifies that OpenFolder returns a non-200 status
 // when the request body is malformed JSON.
 func TestOpenFolder_InvalidJSON(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodPost, "/api/open-folder", strings.NewReader("{bad json"))
 	w := httptest.NewRecorder()
@@ -1362,6 +1375,7 @@ func TestOpenFolder_InvalidJSON(t *testing.T) {
 // TestOpenFolder_NotAllowedWorkspace verifies that OpenFolder returns 400 when
 // the requested path is not a configured workspace.
 func TestOpenFolder_NotAllowedWorkspace(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	body := `{"path":"/tmp/not-a-registered-workspace"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/open-folder", strings.NewReader(body))
@@ -1426,6 +1440,7 @@ func TestOpenFolder_AllowedWorkspace(t *testing.T) {
 // TestGitRebaseOnMain_FetchFails verifies that when `git fetch origin` fails
 // (no remote configured), the handler returns 500.
 func TestGitRebaseOnMain_FetchFails(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
 
@@ -1445,6 +1460,7 @@ func TestGitRebaseOnMain_FetchFails(t *testing.T) {
 // a failed task whose worktree directory exists on disk does block a workspace
 // mutation. This exercises the os.Stat success path in taskBlocksWorkspaceMutation.
 func TestTaskBlocksWorkspaceMutation_FailedTaskWithExistingWorktree(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
 	ctx := context.Background()
@@ -1522,6 +1538,7 @@ func setupRepoWithOrigin(t *testing.T, pathOnMain string) string {
 // entries in the index, so 409 would misdirect the client to conflict
 // resolution for a state that has no conflict to resolve.
 func TestGitRebaseOnMain_DirtyWorktreeFailureIsNotConflict(t *testing.T) {
+	t.Parallel()
 	const helperPath = "internal/gitutil/conflict.go"
 	repo := setupRepoWithOrigin(t, helperPath)
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
@@ -1548,6 +1565,7 @@ func TestGitRebaseOnMain_DirtyWorktreeFailureIsNotConflict(t *testing.T) {
 // TestGitSyncWorkspace_DirtyWorktreeFailureIsNotConflict is the sync-endpoint
 // peer of TestGitRebaseOnMain_DirtyWorktreeFailureIsNotConflict.
 func TestGitSyncWorkspace_DirtyWorktreeFailureIsNotConflict(t *testing.T) {
+	t.Parallel()
 	const helperPath = "internal/gitutil/conflict.go"
 	repo := setupRepoWithOrigin(t, helperPath)
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
@@ -1573,6 +1591,7 @@ func TestGitSyncWorkspace_DirtyWorktreeFailureIsNotConflict(t *testing.T) {
 // TestGitRebaseOnMain_RealConflictReturns409 guards the opposite direction: an
 // actual content conflict must still be surfaced as 409.
 func TestGitRebaseOnMain_RealConflictReturns409(t *testing.T) {
+	t.Parallel()
 	repo := setupRepoWithOrigin(t, "shared.txt")
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
 

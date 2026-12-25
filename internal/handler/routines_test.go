@@ -50,6 +50,7 @@ func postRoutine(t *testing.T, h *Handler, body any) *httptest.ResponseRecorder 
 }
 
 func TestCreateRoutine_Valid(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	rec := postRoutine(t, h, map[string]any{
 		"prompt":           "daily triage",
@@ -83,6 +84,7 @@ func TestCreateRoutine_Valid(t *testing.T) {
 }
 
 func TestCreateRoutine_AcceptsSpawnFlow(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	rec := postRoutine(t, h, map[string]any{
 		"prompt":           "implement routine",
@@ -108,6 +110,7 @@ func TestCreateRoutine_AcceptsSpawnFlow(t *testing.T) {
 }
 
 func TestCreateRoutine_RejectsUnknownSpawnFlow(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	rec := postRoutine(t, h, map[string]any{
 		"prompt":           "bogus",
@@ -120,6 +123,7 @@ func TestCreateRoutine_RejectsUnknownSpawnFlow(t *testing.T) {
 }
 
 func TestCreateRoutine_RejectsEmptyPrompt(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	rec := postRoutine(t, h, map[string]any{
 		"interval_minutes": 10,
@@ -130,6 +134,7 @@ func TestCreateRoutine_RejectsEmptyPrompt(t *testing.T) {
 }
 
 func TestCreateRoutine_RejectsShortInterval(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	rec := postRoutine(t, h, map[string]any{
 		"prompt":           "too fast",
@@ -141,6 +146,7 @@ func TestCreateRoutine_RejectsShortInterval(t *testing.T) {
 }
 
 func TestCreateRoutine_RejectsUnknownSpawnKind(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	rec := postRoutine(t, h, map[string]any{
 		"prompt":           "evil",
@@ -153,6 +159,7 @@ func TestCreateRoutine_RejectsUnknownSpawnKind(t *testing.T) {
 }
 
 func TestListRoutines_FiltersByKind(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -185,6 +192,7 @@ func TestListRoutines_FiltersByKind(t *testing.T) {
 }
 
 func TestUpdateRoutineSchedule_ChangesInterval(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -207,6 +215,7 @@ func TestUpdateRoutineSchedule_ChangesInterval(t *testing.T) {
 }
 
 func TestUpdateRoutineSchedule_TogglesEnabledClearsNextRun(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -235,6 +244,7 @@ func TestUpdateRoutineSchedule_TogglesEnabledClearsNextRun(t *testing.T) {
 }
 
 func TestUpdateRoutineSchedule_RejectsShortInterval(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -250,6 +260,7 @@ func TestUpdateRoutineSchedule_RejectsShortInterval(t *testing.T) {
 }
 
 func TestUpdateRoutineSchedule_UnknownID(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	rec := patchRoutine(t, h, uuid.New(), map[string]any{"enabled": false})
 	if rec.Code != http.StatusNotFound {
@@ -258,6 +269,7 @@ func TestUpdateRoutineSchedule_UnknownID(t *testing.T) {
 }
 
 func TestUpdateRoutineSchedule_RejectsNonRoutine(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	normal, _ := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "x", Timeout: 5})
 	rec := patchRoutine(t, h, normal.ID, map[string]any{"enabled": false})
@@ -267,6 +279,7 @@ func TestUpdateRoutineSchedule_RejectsNonRoutine(t *testing.T) {
 }
 
 func TestTriggerRoutine_AcceptsAndWritesEvent(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -305,6 +318,7 @@ func TestTriggerRoutine_AcceptsAndWritesEvent(t *testing.T) {
 }
 
 func TestTriggerRoutine_UnknownID(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodPost, "/api/routines/"+uuid.New().String()+"/trigger", nil)
 	req.SetPathValue("id", uuid.New().String())

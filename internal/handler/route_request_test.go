@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // callRoute runs one handler on a request with the given body and path values
@@ -186,7 +187,7 @@ func startStream(t *testing.T, fn http.HandlerFunc, w http.ResponseWriter, targe
 	}()
 	t.Cleanup(func() {
 		stop()
-		<-ended
+		testwait.Closed(t, ended)
 	})
 	return ended, stop
 }

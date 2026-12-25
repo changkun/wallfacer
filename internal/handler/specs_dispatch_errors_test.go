@@ -117,6 +117,7 @@ func dispatchedAs(id string) string {
 // TestDispatchRoute_RunStartsTheTask dispatches a spec and runs it at once: the
 // task is in progress, both state changes are recorded, and the runner got it.
 func TestDispatchRoute_RunStartsTheTask(t *testing.T) {
+	t.Parallel()
 	f := newDispatchFixture(t)
 	writeTestSpec(t, f.ws, "specs/local/a.md", testSpecValidated)
 	resp := f.dispatch(t, true, "specs/local/a.md")
@@ -150,6 +151,7 @@ func TestDispatchRoute_RunStartsTheTask(t *testing.T) {
 // a dependency dispatched earlier. A dependency that is missing or unreadable
 // is left out.
 func TestDispatchRoute_DependencyOutsideTheBatch(t *testing.T) {
+	t.Parallel()
 	f := newDispatchFixture(t)
 	earlier := seedTask(t, f.store, store.TaskStatusDone)
 	writeTestSpec(t, f.ws, "specs/local/earlier.md", dispatchedAs(earlier))
@@ -171,6 +173,7 @@ func TestDispatchRoute_DependencyOutsideTheBatch(t *testing.T) {
 // TestDispatchRoute_TreeSaysWhatIsReady compares what the spec tree says about
 // each spec with what dispatching it does.
 func TestDispatchRoute_TreeSaysWhatIsReady(t *testing.T) {
+	t.Parallel()
 	f := newDispatchFixture(t)
 	finished := strings.Replace(dispatchedAs(uuid.NewString()), "status: validated", "status: complete", 1)
 	writeTestSpec(t, f.ws, "specs/local/finished.md", finished)
@@ -230,6 +233,7 @@ func (b failOnUnsavableBackend) SaveTask(task *store.Task) error {
 // second fails, once when its task is created and once when its file is
 // written. No task stays on the board and no spec stays linked.
 func TestDispatchRoute_FailedBatchIsRolledBack(t *testing.T) {
+	t.Parallel()
 	const first, second = "specs/local/a.md", "specs/other/b.md"
 	t.Run("task cannot be created", func(t *testing.T) {
 		fs, err := store.NewFilesystemBackend(t.TempDir())
@@ -260,6 +264,7 @@ func TestDispatchRoute_FailedBatchIsRolledBack(t *testing.T) {
 // TestDispatchRoute_FolderRefusals dispatches a parent spec whose subtree
 // cannot be dispatched as a whole. Nothing is dispatched.
 func TestDispatchRoute_FolderRefusals(t *testing.T) {
+	t.Parallel()
 	const parent, child, other = "specs/local/p.md", "specs/local/p/c.md", "specs/local/other.md"
 	cases := []struct {
 		name, parent, child, want string
@@ -284,6 +289,7 @@ func TestDispatchRoute_FolderRefusals(t *testing.T) {
 // file cannot be written, and one whose last task cannot be created. Specs that
 // were drafted stay drafted.
 func TestDispatchRoute_FailureLeavesEverySpecAsItWas(t *testing.T) {
+	t.Parallel()
 	const parent, middle, leaf, last = "specs/local/p.md", "specs/local/p/q.md", "specs/local/p/q/leaf.md", "specs/local/p/q/z.md"
 	for _, tc := range []struct {
 		name string
@@ -332,6 +338,7 @@ func TestDispatchRoute_FailureLeavesEverySpecAsItWas(t *testing.T) {
 
 // TestDispatchRoute_TaskCarriesTheTrack finds the tasks of a track by its tag.
 func TestDispatchRoute_TaskCarriesTheTrack(t *testing.T) {
+	t.Parallel()
 	f := newDispatchFixture(t)
 	writeTestSpec(t, f.ws, "specs/local/a.md", testSpecValidated)
 	f.dispatch(t, false, "specs/local/a.md")
@@ -343,6 +350,7 @@ func TestDispatchRoute_TaskCarriesTheTrack(t *testing.T) {
 // TestDispatchRoute_UnparseableSpec reports a leaf that does not parse and
 // still dispatches the other.
 func TestDispatchRoute_UnparseableSpec(t *testing.T) {
+	t.Parallel()
 	f := newDispatchFixture(t)
 	writeTestSpec(t, f.ws, "specs/local/a.md", testSpecValidated)
 	writeTestSpec(t, f.ws, "specs/local/bad.md", unparseableSpec)
@@ -359,6 +367,7 @@ func TestDispatchRoute_UnparseableSpec(t *testing.T) {
 // next to two that can, of which one names no real task. The response lists each
 // with its reason.
 func TestDispatchRoute_UndispatchErrors(t *testing.T) {
+	t.Parallel()
 	f := newDispatchFixture(t)
 	task := seedTask(t, f.store, store.TaskStatusDone)
 	writeTestSpec(t, f.ws, "specs/local/good.md", dispatchedAs(task))
@@ -389,6 +398,7 @@ func TestDispatchRoute_UndispatchErrors(t *testing.T) {
 // TestDispatchRoute_UndispatchReadOnlySpec reports a spec file that cannot be
 // rewritten and keeps its link.
 func TestDispatchRoute_UndispatchReadOnlySpec(t *testing.T) {
+	t.Parallel()
 	f := newDispatchFixture(t)
 	task := seedTask(t, f.store, store.TaskStatusDone)
 	writeTestSpec(t, f.ws, "specs/local/a.md", dispatchedAs(task))
@@ -402,6 +412,7 @@ func TestDispatchRoute_UndispatchReadOnlySpec(t *testing.T) {
 // TestDispatchRoute_RefusedRequests lists requests refused before any spec is
 // read.
 func TestDispatchRoute_RefusedRequests(t *testing.T) {
+	t.Parallel()
 	f := newDispatchFixture(t)
 	writeTestSpec(t, f.ws, "specs/local/a.md", testSpecValidated)
 	noWorkspace := &dispatchFixture{h: newTestHandler(t)}

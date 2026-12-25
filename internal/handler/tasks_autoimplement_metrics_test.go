@@ -6,7 +6,6 @@ package handler
 import (
 	"context"
 	"fmt"
-	"os"
 	"strings"
 	"testing"
 
@@ -21,22 +20,12 @@ import (
 // a minimal runner, and a real metrics registry for counter assertions.
 func newTestHandlerWithRegistry(t *testing.T) (*Handler, *metrics.Registry) {
 	t.Helper()
-	// Use os.MkdirTemp instead of t.TempDir for the store directory so that
-	// late trace-file writes from background goroutines don't cause TempDir
-	// cleanup failures.
-	storeDir, err := os.MkdirTemp("", "wallfacer-handler-test-*")
-	if err != nil {
-		t.Fatal(err)
-	}
+	storeDir := t.TempDir()
 	s, err := storetest.NewFileStore(t, storeDir)
 	if err != nil {
-		_ = os.RemoveAll(storeDir)
-
 		t.Fatal(err)
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{})
-	// Cleanups run LIFO: remove store dir last, after compaction and background work finish.
-	t.Cleanup(func() { _ = os.RemoveAll(storeDir) })
 	t.Cleanup(s.WaitCompaction)
 	t.Cleanup(r.Shutdown)
 
@@ -88,6 +77,7 @@ func autoimplementCounterValue(t *testing.T, reg *metrics.Registry, watcher, out
 // wallfacer_autoimplement_actions_total{watcher="auto_promoter",outcome="promoted"}
 // counter by exactly 1.
 func TestTryAutoPromote_PromotedCounterIncrements(t *testing.T) {
+	t.Parallel()
 	h, reg := newTestHandlerWithRegistry(t)
 	h.SetAutoimplement(true)
 	ctx := context.Background()

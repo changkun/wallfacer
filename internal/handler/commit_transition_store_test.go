@@ -5,7 +5,6 @@ package handler
 
 import (
 	"context"
-	"os"
 	"os/exec"
 	"testing"
 	"time"
@@ -23,6 +22,7 @@ import (
 // -race it reported a data race, and a mid-flight workspace switch could point
 // the transition at the wrong group's store. Now the store is passed in.
 func TestRunCommitTransition_UsesCapturedStoreAcrossSnapshotSwap(t *testing.T) {
+	t.Parallel()
 	m := &runnertest.MockRunner{}
 	h, sA := newTestHandlerWithMockRunner(t, m)
 	ctx := context.Background()
@@ -37,11 +37,7 @@ func TestRunCommitTransition_UsesCapturedStoreAcrossSnapshotSwap(t *testing.T) {
 	_ = sA.UpdateTaskWorktrees(ctx, task.ID, map[string]string{worktreeDir: worktreeDir}, "task/branch")
 
 	// A second store to swap h.store to mid-transition.
-	otherDir, err := os.MkdirTemp("", "wallfacer-commit-other-*")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(otherDir) })
+	otherDir := t.TempDir()
 	sB, err := storetest.NewFileStore(t, otherDir)
 	if err != nil {
 		t.Fatal(err)
@@ -94,6 +90,7 @@ func (e errInjected) Error() string { return string(e) }
 // mock) returns nil and drove the task to done. With the fix it returns early
 // and leaves the task in committing for the next reconcile.
 func TestRunCommitTransition_MissingWorktreesAndFailedRecoveryDoesNotCommit(t *testing.T) {
+	t.Parallel()
 	m := &runnertest.MockRunner{}
 
 	fsBackend, err := store.NewFilesystemBackend(t.TempDir())

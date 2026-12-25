@@ -30,6 +30,7 @@ func newWhiteboardHandler(t *testing.T) (*Handler, string) {
 // TestGetWhiteboard_NoWorkspace returns 503 when no workspace is configured
 // (empty ScopedDataDir).
 func TestGetWhiteboard_NoWorkspace(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/whiteboard", nil)
@@ -43,6 +44,7 @@ func TestGetWhiteboard_NoWorkspace(t *testing.T) {
 
 // TestPutWhiteboard_NoWorkspace returns 503 when no workspace is configured.
 func TestPutWhiteboard_NoWorkspace(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	req := httptest.NewRequest(http.MethodPut, "/api/whiteboard", strings.NewReader(`{"elements":[]}`))
@@ -57,6 +59,7 @@ func TestPutWhiteboard_NoWorkspace(t *testing.T) {
 // TestGetWhiteboard_MissingFile returns an empty 200 body when no scene has been
 // saved yet.
 func TestGetWhiteboard_MissingFile(t *testing.T) {
+	t.Parallel()
 	h, _ := newWhiteboardHandler(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/whiteboard", nil)
@@ -74,6 +77,7 @@ func TestGetWhiteboard_MissingFile(t *testing.T) {
 // TestPutWhiteboard_EmptyBody returns 400 so a malformed save cannot clobber an
 // existing scene.
 func TestPutWhiteboard_EmptyBody(t *testing.T) {
+	t.Parallel()
 	h, _ := newWhiteboardHandler(t)
 
 	req := httptest.NewRequest(http.MethodPut, "/api/whiteboard", strings.NewReader(""))
@@ -88,6 +92,7 @@ func TestPutWhiteboard_EmptyBody(t *testing.T) {
 // TestWhiteboard_RoundTrip saves a scene and verifies a subsequent GET returns
 // the exact same bytes, and that the file lands in the scoped data dir.
 func TestWhiteboard_RoundTrip(t *testing.T) {
+	t.Parallel()
 	h, dir := newWhiteboardHandler(t)
 
 	scene := `{"type":"excalidraw","elements":[{"id":"a"}],"appState":{}}`
@@ -126,6 +131,7 @@ func TestWhiteboard_RoundTrip(t *testing.T) {
 // TestWhiteboard_WorkspaceIsolation verifies that switching the scoped data dir
 // (as a workspace switch does) isolates each workspace's scene.
 func TestWhiteboard_WorkspaceIsolation(t *testing.T) {
+	t.Parallel()
 	h := newStaticWorkspaceHandler(t, []string{t.TempDir()})
 
 	dirA := t.TempDir()

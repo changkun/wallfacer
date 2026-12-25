@@ -14,6 +14,7 @@ import (
 // A change that a task cannot take any more is refused as a whole; it was
 // answered with 200 and dropped.
 func TestTaskEdit_RefusedOutsideTheBacklog(t *testing.T) {
+	t.Parallel()
 	const limits = `{"max_cost_usd":9,"max_input_tokens":9000,"timeout":90}`
 	settings := []string{
 		`{"prompt":"other"}`, `{"criteria":"other"}`, `{"model":"opus"}`, `{"sandbox":"claude"}`,
@@ -44,6 +45,7 @@ func TestTaskEdit_RefusedOutsideTheBacklog(t *testing.T) {
 
 // A task that stopped at a limit goes on with a higher one.
 func TestTaskEdit_RaisedLimitsHoldForTheNextRun(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	for _, status := range []store.TaskStatus{store.TaskStatusWaiting, store.TaskStatusFailed} {
 		id := a.seed(t, status, "sess-1")
@@ -57,6 +59,7 @@ func TestTaskEdit_RaisedLimitsHoldForTheNextRun(t *testing.T) {
 
 // What a person changes while they send a task back is the text of its retry.
 func TestTaskEdit_RetryTakesANewPrompt(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	id := a.seed(t, store.TaskStatusDone, "sess-1")
 	wantReply(t, a.patch(id, `{"status":"backlog","model":"opus"}`), http.StatusConflict, "task_not_in_backlog")

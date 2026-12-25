@@ -17,6 +17,7 @@ import (
 )
 
 func TestEnvKeyringSettingsAndTestIsolation(t *testing.T) {
+	t.Parallel()
 	keyring.MockInit()
 	h, path := newTestHandlerWithEnv(t)
 	h.envFile = path
@@ -55,6 +56,12 @@ func TestEnvKeyringSettingsAndTestIsolation(t *testing.T) {
 	if err != nil || cfg.OAuthToken != "oauth-secret" || cfg.APIKey != "provider-secret-value" {
 		t.Fatal("OAuth did not preserve provider storage")
 	}
+	if err := newOAuthTokenWriter(path)("OTHER_TOKEN", "other-secret"); err == nil {
+		t.Fatal("a token without a setting was stored")
+	}
+	if cfg, err = envconfig.Parse(path); err != nil || cfg.OAuthToken != "oauth-secret" {
+		t.Fatal("a token without a setting replaced the Claude token")
+	}
 	raw, _ = os.ReadFile(path)
 	if strings.Contains(string(raw), "oauth-secret") {
 		t.Fatal("OAuth wrote plaintext")
@@ -68,6 +75,7 @@ func TestEnvKeyringSettingsAndTestIsolation(t *testing.T) {
 }
 
 func TestEnvRejectsUnknownSecretStore(t *testing.T) {
+	t.Parallel()
 	h, path := newTestHandlerWithEnv(t)
 	h.envFile = path
 	w := httptest.NewRecorder()

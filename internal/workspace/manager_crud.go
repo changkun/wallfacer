@@ -110,7 +110,7 @@ func (m *Manager) Create(name string, folders []string, p *Principal) (Workspace
 		return Workspace{}, err
 	}
 	if len(validated) == 0 {
-		return Workspace{}, fmt.Errorf("workspace requires at least one folder")
+		return Workspace{}, ErrNoFolder
 	}
 	now := nowStamp()
 	ws := Workspace{
@@ -144,13 +144,13 @@ func (m *Manager) UpdateFolders(id string, folders []string) (Workspace, error) 
 		return Workspace{}, err
 	}
 	if len(validated) == 0 {
-		return Workspace{}, fmt.Errorf("workspace requires at least one folder; delete it instead")
+		return Workspace{}, ErrNoFolder
 	}
 	var ws Workspace
 	if err := m.mutateGroups(func(groups []Workspace) ([]Workspace, error) {
 		i := findByID(groups, id)
 		if i < 0 {
-			return nil, fmt.Errorf("workspace not found: %s", id)
+			return nil, fmt.Errorf("%w: %s", ErrNotFound, id)
 		}
 		ws = groups[i]
 		// Heal the DataKey from the CURRENT folders before changing them, so a
@@ -198,7 +198,7 @@ func (m *Manager) UpdateFolders(id string, folders []string) (Workspace, error) 
 // no-op.
 func (m *Manager) SwitchByID(id string) (Snapshot, error) {
 	if id == "" {
-		return Snapshot{}, fmt.Errorf("workspace id required")
+		return Snapshot{}, fmt.Errorf("%w: no id given", ErrNotFound)
 	}
 	m.mu.RLock()
 	same := m.current.Generation > 0 && m.current.WorkspaceID == id
@@ -210,7 +210,7 @@ func (m *Manager) SwitchByID(id string) (Snapshot, error) {
 	if err := m.mutateGroups(func(groups []Workspace) ([]Workspace, error) {
 		i := findByID(groups, id)
 		if i < 0 {
-			return nil, fmt.Errorf("workspace not found: %s", id)
+			return nil, fmt.Errorf("%w: %s", ErrNotFound, id)
 		}
 		ws = groups[i]
 		// A non-dormant workspace must point at valid folders; a dormant one may
@@ -243,7 +243,7 @@ func (m *Manager) Rename(id, name string) (Workspace, error) {
 	if err := m.mutateGroups(func(groups []Workspace) ([]Workspace, error) {
 		i := findByID(groups, id)
 		if i < 0 {
-			return nil, fmt.Errorf("workspace not found: %s", id)
+			return nil, fmt.Errorf("%w: %s", ErrNotFound, id)
 		}
 		groups[i].Name = name
 		groups[i].UpdatedAt = nowStamp()
@@ -263,7 +263,7 @@ func (m *Manager) SetLimits(id string, maxParallel, maxTestParallel *int) (Works
 	if err := m.mutateGroups(func(groups []Workspace) ([]Workspace, error) {
 		i := findByID(groups, id)
 		if i < 0 {
-			return nil, fmt.Errorf("workspace not found: %s", id)
+			return nil, fmt.Errorf("%w: %s", ErrNotFound, id)
 		}
 		groups[i].MaxParallel = maxParallel
 		groups[i].MaxTestParallel = maxTestParallel

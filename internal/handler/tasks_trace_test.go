@@ -25,6 +25,7 @@ const storedTraceJSON = `{"Nodes":[` +
 // TestTaskTrace_WithTrace verifies the handler reparses the opaque stored
 // trace into the thin lowercase-keyed nodes/edges the UI consumes.
 func TestTaskTrace_WithTrace(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -69,6 +70,7 @@ func TestTaskTrace_WithTrace(t *testing.T) {
 // TestTaskTrace_NoTrace verifies a non-agentic task (nil Trace) returns
 // 200 with empty, non-nil nodes and edges arrays.
 func TestTaskTrace_NoTrace(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 

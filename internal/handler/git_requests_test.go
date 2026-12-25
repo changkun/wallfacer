@@ -25,6 +25,7 @@ func workspaceBody(t *testing.T, workspace string, branch ...string) string {
 }
 
 func TestGitRequest_FolderWithoutGitIsRefused(t *testing.T) {
+	t.Parallel()
 	folder := t.TempDir()
 	a := newAPI(t, folder)
 	for _, path := range []string{"push", "sync", "rebase-on-main"} {
@@ -38,6 +39,7 @@ func TestGitRequest_FolderWithoutGitIsRefused(t *testing.T) {
 
 // Both ways of catching up move the local commits on top of the remote ones.
 func TestGitRequest_CatchUpKeepsLocalCommits(t *testing.T) {
+	t.Parallel()
 	for _, path := range []string{"sync", "rebase-on-main"} {
 		t.Run(path, func(t *testing.T) {
 			repo, origin := newClone(t)
@@ -55,6 +57,7 @@ func TestGitRequest_CatchUpKeepsLocalCommits(t *testing.T) {
 
 // A conflict is reported and the workspace is left as it was.
 func TestGitRequest_ConflictLeavesTheWorkspaceAsItWas(t *testing.T) {
+	t.Parallel()
 	repo, origin := newClone(t)
 	pushFrom(t, origin, "file.txt", "remote\n")
 	commitFile(t, repo, "file.txt", "local\n")
@@ -81,6 +84,7 @@ func pushFrom(t *testing.T, origin, name, content string) {
 }
 
 func TestGitRequest_GitFailuresAreShown(t *testing.T) {
+	t.Parallel()
 	repo, origin := newClone(t)
 	must(t, os.RemoveAll(origin))
 	a := newAPI(t, repo)
@@ -94,6 +98,7 @@ func TestGitRequest_GitFailuresAreShown(t *testing.T) {
 
 // The sync of a workspace is refused while a task still needs its local state.
 func TestGitRequest_SyncWaitsForDependingTasks(t *testing.T) {
+	t.Parallel()
 	repo := newRepo(t)
 	a := newAPI(t, repo)
 	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, repo)
@@ -108,6 +113,7 @@ type taskDiff struct {
 // Once the worktree is gone, the change is rebuilt from what the repository
 // still knows about the task.
 func TestGitRequest_DiffAfterTheWorktreeIsGone(t *testing.T) {
+	t.Parallel()
 	repo := newRepo(t)
 	base := git(t, repo, "rev-parse", "HEAD")
 	git(t, repo, "checkout", "-q", "-b", "task/kept")
@@ -164,6 +170,7 @@ func TestGitRequest_DiffAfterTheWorktreeIsGone(t *testing.T) {
 // A task over several repositories names each of them, and an unrelated history
 // is compared with the default branch.
 func TestGitRequest_DiffOverSeveralRepositories(t *testing.T) {
+	t.Parallel()
 	repo, other := newRepo(t), newRepo(t)
 	wt := addWorktree(t, repo, "task/a")
 	commitFile(t, wt, "parser.go", "package parser\n")
@@ -219,6 +226,7 @@ func stopIn(t *testing.T, folder string, operation []string) string {
 
 // What the user has started in the folder and not finished stays theirs.
 func TestGitRequest_UnfinishedOperationIsLeftAlone(t *testing.T) {
+	t.Parallel()
 	for name, operation := range unfinished {
 		t.Run(name, func(t *testing.T) {
 			repo := conflicted(t)
@@ -241,6 +249,7 @@ func TestGitRequest_UnfinishedOperationIsLeftAlone(t *testing.T) {
 
 // The same holds for the worktree of a task, whoever asks for the sync.
 func TestGitRequest_UnfinishedOperationInAWorktreeIsLeftAlone(t *testing.T) {
+	t.Parallel()
 	repo := conflicted(t)
 	wt := addWorktree(t, repo, "task/x")
 	git(t, repo, "reset", "-q", "--hard", "origin/main")

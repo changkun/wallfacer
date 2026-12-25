@@ -19,6 +19,7 @@ import (
 
 // TestDocsTitle holds that the listing and the search call a page the same.
 func TestDocsTitle(t *testing.T) {
+	t.Parallel()
 	files := fstest.MapFS{
 		"docs/guide/late.md":   {Data: []byte("<!--" + strings.Repeat("\n", 40) + "-->\n#  A late heading \nneedle\n")},
 		"docs/guide/spaced.md": {Data: []byte("# Spaced  \r\nneedle\n")},
@@ -50,6 +51,7 @@ func TestDocsTitle(t *testing.T) {
 // TestDocsNotFound holds what a page or picture that is not served is answered
 // with, one outside the documentation included.
 func TestDocsNotFound(t *testing.T) {
+	t.Parallel()
 	files := fstest.MapFS{
 		"secret.md":               {Data: []byte("outside")},
 		"secret.png":              {Data: []byte("outside")},

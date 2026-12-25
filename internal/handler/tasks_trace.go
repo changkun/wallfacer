@@ -44,6 +44,9 @@ type taskTraceResp struct {
 	Edges []traceEdge `json:"edges"`
 }
 
+var failTaskTrace = newFailure(http.StatusInternalServerError, "task_trace_unreadable",
+	"The run of the fleet could not be read. The server log has the reason.")
+
 // TaskTrace returns the trace sub-graph of an agentic-flow run for a task.
 // The stored trace is an opaque JSON string written by the runner from the
 // topos result (capitalized keys, no json tags); this handler reparses it into
@@ -59,14 +62,14 @@ func (h *Handler) TaskTrace(w http.ResponseWriter, r *http.Request, id uuid.UUID
 	}
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
-		http.Error(w, "task not found", http.StatusNotFound)
+		fail(w, r, failTaskNotFound, nil)
 		return
 	}
 
 	resp := taskTraceResp{Nodes: []traceNode{}, Edges: []traceEdge{}}
 	if task.Trace != nil && *task.Trace != "" {
 		if err := json.Unmarshal([]byte(*task.Trace), &resp, jsonopt.Read); err != nil {
-			http.Error(w, "trace parse error", http.StatusInternalServerError)
+			fail(w, r, failTaskTrace, err)
 			return
 		}
 		if resp.Nodes == nil {

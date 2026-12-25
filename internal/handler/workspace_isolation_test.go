@@ -19,7 +19,6 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -27,6 +26,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -62,11 +62,11 @@ func newStaleStoreHandler(t *testing.T, storeA, storeB *store.Store) *Handler {
 //
 // Expected: ListTasks must return storeA's task — NOT the stale empty storeB.
 func TestListTasks_WorkspaceIsolation_StaleCache(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	// storeA: the "current" workspace — has one task.
-	dirA, _ := os.MkdirTemp("", "ws-isolation-a-*")
-	t.Cleanup(func() { _ = os.RemoveAll(dirA) })
+	dirA := t.TempDir()
 	storeA, err := storetest.NewFileStore(t, dirA)
 	if err != nil {
 		t.Fatal(err)
@@ -83,8 +83,7 @@ func TestListTasks_WorkspaceIsolation_StaleCache(t *testing.T) {
 
 	// storeB: the "stale cache" — empty (simulates the old workspace's store
 	// still sitting in h.store after the workspace switch hasn't propagated yet).
-	dirB, _ := os.MkdirTemp("", "ws-isolation-b-*")
-	t.Cleanup(func() { _ = os.RemoveAll(dirB) })
+	dirB := t.TempDir()
 	storeB, err := storetest.NewFileStore(t, dirB)
 	if err != nil {
 		t.Fatal(err)
@@ -117,10 +116,10 @@ func TestListTasks_WorkspaceIsolation_StaleCache(t *testing.T) {
 // Same setup as the ListTasks test. The SSE snapshot must be taken from
 // storeA (workspace manager's current store), not from storeB (stale cache).
 func TestStreamTasks_WorkspaceIsolation_StaleCache(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
-	dirA, _ := os.MkdirTemp("", "ws-isolation-stream-a-*")
-	t.Cleanup(func() { _ = os.RemoveAll(dirA) })
+	dirA := t.TempDir()
 	storeA, err := storetest.NewFileStore(t, dirA)
 	if err != nil {
 		t.Fatal(err)
@@ -135,8 +134,7 @@ func TestStreamTasks_WorkspaceIsolation_StaleCache(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	dirB, _ := os.MkdirTemp("", "ws-isolation-stream-b-*")
-	t.Cleanup(func() { _ = os.RemoveAll(dirB) })
+	dirB := t.TempDir()
 	storeB, err := storetest.NewFileStore(t, dirB)
 	if err != nil {
 		t.Fatal(err)
@@ -159,7 +157,7 @@ func TestStreamTasks_WorkspaceIsolation_StaleCache(t *testing.T) {
 	// Allow the snapshot event to be written.
 	time.Sleep(30 * time.Millisecond)
 	cancel()
-	<-done
+	testwait.Closed(t, done)
 
 	body := w.Body.String()
 	if !strings.Contains(body, "event: snapshot") {
@@ -201,10 +199,10 @@ func TestStreamTasks_WorkspaceIsolation_StaleCache(t *testing.T) {
 //   - A mutation in storeA (the correct store) should produce a delta event.
 //   - A mutation in storeB (the stale store) must NOT produce a delta event.
 func TestStreamTasks_WorkspaceIsolation_SubscriptionMatchesSnapshot(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
-	dirA, _ := os.MkdirTemp("", "ws-isolation-sub-a-*")
-	t.Cleanup(func() { _ = os.RemoveAll(dirA) })
+	dirA := t.TempDir()
 	storeA, err := storetest.NewFileStore(t, dirA)
 	if err != nil {
 		t.Fatal(err)
@@ -219,8 +217,7 @@ func TestStreamTasks_WorkspaceIsolation_SubscriptionMatchesSnapshot(t *testing.T
 		t.Fatal(err)
 	}
 
-	dirB, _ := os.MkdirTemp("", "ws-isolation-sub-b-*")
-	t.Cleanup(func() { _ = os.RemoveAll(dirB) })
+	dirB := t.TempDir()
 	storeB, err := storetest.NewFileStore(t, dirB)
 	if err != nil {
 		t.Fatal(err)
@@ -263,7 +260,7 @@ func TestStreamTasks_WorkspaceIsolation_SubscriptionMatchesSnapshot(t *testing.T
 
 	time.Sleep(30 * time.Millisecond)
 	cancel()
-	<-done
+	testwait.Closed(t, done)
 
 	body := w.Body.String()
 

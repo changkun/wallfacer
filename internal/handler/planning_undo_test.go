@@ -33,6 +33,7 @@ func seedPlanningCommit(t *testing.T, ws string, n int, summary string) {
 }
 
 func TestUndoPlanningRound_Success(t *testing.T) {
+	t.Parallel()
 	ws := initGitTestRepo(t)
 	writeSpec(t, ws, "foo.md", "# foo\n")
 	seedPlanningCommit(t, ws, 1, "drafted foo")
@@ -94,6 +95,7 @@ func TestUndoPlanningRound_Success(t *testing.T) {
 // aborted with a 409 conflict and spec-mode undo could never walk back past the
 // first round.
 func TestUndoPlanningRound_RepeatedUndo(t *testing.T) {
+	t.Parallel()
 	ws := initGitTestRepo(t)
 	writeSpec(t, ws, "foo.md", "# foo\n")
 	seedPlanningCommit(t, ws, 1, "drafted foo")
@@ -152,6 +154,7 @@ func TestUndoPlanningRound_RepeatedUndo(t *testing.T) {
 }
 
 func TestUndoPlanningRound_NoPlanningCommits(t *testing.T) {
+	t.Parallel()
 	ws := initGitTestRepo(t)
 
 	h := newStaticWorkspaceHandler(t, []string{ws})
@@ -168,6 +171,7 @@ func TestUndoPlanningRound_NoPlanningCommits(t *testing.T) {
 }
 
 func TestUndoPlanningRound_WithDirtyWorkingTree(t *testing.T) {
+	t.Parallel()
 	ws := initGitTestRepo(t)
 	writeSpec(t, ws, "foo.md", "# foo initial\n")
 	seedPlanningCommit(t, ws, 1, "drafted foo")
@@ -205,6 +209,7 @@ func TestUndoPlanningRound_WithDirtyWorkingTree(t *testing.T) {
 // dispatched_task_id line the revert removes, forcing a modify/delete conflict
 // on stash pop; the task must still be cancelled.
 func TestUndoPlanningRound_DispatchCancelledDespiteStashConflict(t *testing.T) {
+	t.Parallel()
 	ws := initGitTestRepo(t)
 	h := newStaticWorkspaceHandler(t, []string{ws})
 
@@ -247,6 +252,7 @@ func TestUndoPlanningRound_DispatchCancelledDespiteStashConflict(t *testing.T) {
 }
 
 func TestUndoPlanningRound_DispatchAware(t *testing.T) {
+	t.Parallel()
 	ws := initGitTestRepo(t)
 
 	h := newStaticWorkspaceHandler(t, []string{ws})
@@ -303,6 +309,7 @@ func seedPromptRound(t *testing.T, h *Handler, taskID uuid.UUID, threadID string
 }
 
 func TestUndo_TaskMode_RewindsLastRound(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
 	p.Start()
@@ -373,6 +380,7 @@ func TestUndo_TaskMode_RewindsLastRound(t *testing.T) {
 }
 
 func TestUndo_TaskMode_RepeatedUndo(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
 	p.Start()
@@ -435,6 +443,7 @@ func TestUndo_TaskMode_RepeatedUndo(t *testing.T) {
 }
 
 func TestUndo_TaskMode_NothingToUndo(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
 	p.Start()
@@ -465,6 +474,7 @@ func TestUndo_TaskMode_NothingToUndo(t *testing.T) {
 }
 
 func TestUndo_FileMode_Unchanged(t *testing.T) {
+	t.Parallel()
 	ws := initGitTestRepo(t)
 	writeSpec(t, ws, "foo.md", "# foo\n")
 	// Seed a planning commit with an explicit thread trailer so the lookup
@@ -504,6 +514,7 @@ func TestUndo_FileMode_Unchanged(t *testing.T) {
 }
 
 func TestUndo_TaskMode_DoesNotTouchGit(t *testing.T) {
+	t.Parallel()
 	ws := initGitTestRepo(t)
 	// Seed a planning commit in the workspace so there is commit history.
 	writeSpec(t, ws, "existing.md", "# existing\n")

@@ -13,6 +13,7 @@ import (
 )
 
 func TestSearchRoute_HidesTheTasksOfOthers(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	_, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "their parser", OrgID: "acme"})
 	must(t, err)

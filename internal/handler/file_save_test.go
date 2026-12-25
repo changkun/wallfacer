@@ -33,6 +33,7 @@ func save(t *testing.T, fn http.HandlerFunc, body, startedFrom string) *httptest
 // server answered. A save from a version that an agent has replaced since is
 // refused, and one that names no version is not.
 func TestSaveFile_VersionsOfAnExplorerFile(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	h := newStaticWorkspaceHandler(t, []string{ws})
 	path := filepath.Join(ws, "run.sh")
@@ -73,6 +74,7 @@ func TestSaveFile_VersionsOfAnExplorerFile(t *testing.T) {
 // TestSaveFile_ExactText reads files whose text looks like something else, and
 // refuses to replace a file that is not text.
 func TestSaveFile_ExactText(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	h := newStaticWorkspaceHandler(t, []string{ws})
 	for name, content := range map[string]string{
@@ -98,6 +100,7 @@ func TestSaveFile_ExactText(t *testing.T) {
 // TestSaveFile_ArchivedSpec saves the archived spec that a read of its old path
 // shows, and makes no second copy at the old path.
 func TestSaveFile_ArchivedSpec(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	h := newStaticWorkspaceHandler(t, []string{ws})
 	writeTestSpec(t, ws, "specs/.archive/local/a.md", specInStatus(spec.StatusArchived))
@@ -113,6 +116,7 @@ func TestSaveFile_ArchivedSpec(t *testing.T) {
 // TestSaveFile_TwoWhiteboardTabs draws in two tabs that opened the same empty
 // board. The second save is refused until the tab has loaded the first drawing.
 func TestSaveFile_TwoWhiteboardTabs(t *testing.T) {
+	t.Parallel()
 	h, _ := newWhiteboardHandler(t)
 	get := func() *httptest.ResponseRecorder {
 		return callRoute(t, h.GetWhiteboard, http.MethodGet, "/api/whiteboard", "")

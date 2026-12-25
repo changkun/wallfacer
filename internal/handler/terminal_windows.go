@@ -5,13 +5,12 @@
 
 package handler
 
-import (
-	"net/http"
+import "net/http"
 
-	"latere.ai/x/pkg/httpjson"
-)
+var failTerminalUnsupported = newFailure(http.StatusNotImplemented, "terminal_unsupported",
+	"The terminal does not run on Windows. Use a terminal of your own in the folder.")
 
-// HandleTerminalWS is not supported on Windows.
-func (h *Handler) HandleTerminalWS(w http.ResponseWriter, _ *http.Request) {
-	httpjson.Write(w, http.StatusNotImplemented, map[string]string{"error": "terminal not supported on windows"})
+// HandleTerminalWS refuses, because there is no terminal on Windows.
+func (h *Handler) HandleTerminalWS(w http.ResponseWriter, r *http.Request) {
+	fail(w, r, failTerminalUnsupported, nil)
 }

@@ -17,6 +17,7 @@ import (
 // generation), so a reachable CLI would run those prompts for real.
 // TestMain hides the CLIs through testenv.RunIsolated.
 func TestGuardNoAgentCLIOnPath(t *testing.T) {
+	t.Parallel()
 	if found := testenv.AgentCLIsOnPath(); len(found) > 0 {
 		t.Fatalf("agent CLIs resolve from PATH in the handler tests, so a handler can launch them: %s", strings.Join(found, ", "))
 	}

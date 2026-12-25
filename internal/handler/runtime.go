@@ -38,10 +38,8 @@ type runtimeStatusResponse struct {
 // goroutine counts, task counts by status, and the number of running containers.
 func (h *Handler) GetRuntimeStatus(w http.ResponseWriter, r *http.Request) {
 	// In-flight background goroutine labels.
-	goroutines := h.runner.PendingGoroutines()
-	if goroutines == nil {
-		goroutines = []string{}
-	}
+	goroutines := append([]string{}, h.PendingBackground()...)
+	goroutines = append(goroutines, h.runner.PendingGoroutines()...)
 
 	// Go runtime stats.
 	var m runtime.MemStats

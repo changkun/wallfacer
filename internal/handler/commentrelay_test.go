@@ -22,6 +22,7 @@ func frame(ev speccomment.Event) []byte {
 }
 
 func TestCommentRelaySyncAndUpsert(t *testing.T) {
+	t.Parallel()
 	r := NewCommentRelay()
 	const repo = "github.com/acme/widgets"
 
@@ -56,6 +57,7 @@ func TestCommentRelaySyncAndUpsert(t *testing.T) {
 }
 
 func TestCommentRelaySubmitForwards(t *testing.T) {
+	t.Parallel()
 	r := NewCommentRelay()
 
 	// Without a send-up wired, Submit reports the coordinator unavailable.
@@ -74,6 +76,7 @@ func TestCommentRelaySubmitForwards(t *testing.T) {
 }
 
 func TestCommentRelayBroadcast(t *testing.T) {
+	t.Parallel()
 	r := NewCommentRelay()
 	id, ch := r.Subscribe()
 	defer r.Unsubscribe(id)

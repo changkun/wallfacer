@@ -17,6 +17,7 @@ import (
 )
 
 func TestTaskCommitsAreTaskScoped(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	a, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "a"})
@@ -52,6 +53,7 @@ func TestTaskCommitsAreTaskScoped(t *testing.T) {
 }
 
 func TestTaskCommitsEmptyAndNoWorkspace(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "empty"})
 	if err != nil {

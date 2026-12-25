@@ -4,6 +4,7 @@
 package workspace
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -503,6 +504,23 @@ func (m *Manager) publish(snapshot Snapshot) {
 	}
 }
 
+var (
+	// ErrNotFound is returned for a workspace that does not exist.
+	ErrNotFound = errors.New("workspace not found")
+	// ErrNoFolder is returned when a workspace would be left without a folder.
+	ErrNoFolder = errors.New("a workspace needs at least one folder")
+)
+
+// FolderError is returned for a folder that a workspace cannot have, because
+// its path is not absolute or names no folder that can be read.
+type FolderError struct {
+	Path string
+	Err  error
+}
+
+func (e *FolderError) Error() string { return fmt.Sprintf("folder %s: %v", e.Path, e.Err) }
+func (e *FolderError) Unwrap() error { return e.Err }
+
 // validate checks that all workspace paths are absolute, existing directories,
 // normalizes each to its lexically clean form, and returns a deduplicated,
 // sorted slice. Returns an error for any invalid path.
@@ -518,17 +536,17 @@ func validate(paths []string) ([]string, error) {
 			continue
 		}
 		if !filepath.IsAbs(path) {
-			return nil, fmt.Errorf("workspace path must be absolute: %s", path)
+			return nil, &FolderError{path, errors.New("the path is not absolute")}
 		}
 		// Normalize to the lexically clean form so callers may pass paths with a
 		// trailing slash or redundant separators (e.g. from a UI folder picker).
 		path = filepath.Clean(path)
 		info, err := os.Stat(path)
 		if err != nil {
-			return nil, fmt.Errorf("workspace path invalid: %w", err)
+			return nil, &FolderError{path, err}
 		}
 		if !info.IsDir() {
-			return nil, fmt.Errorf("workspace path is not a directory: %s", path)
+			return nil, &FolderError{path, errors.New("not a folder")}
 		}
 		if _, ok := seen[path]; ok {
 			continue

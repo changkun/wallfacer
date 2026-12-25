@@ -1,0 +1,121 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+// Package testrepo makes git repositories for tests. The first of each kind is
+// made with git and the others are copies of its files, because the calls of git
+// would take most of the time of a test.
+package testrepo
+
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sync"
+	"testing"
+)
+
+// New returns a repository on the branch main with one commit, "init", of a
+// single file.
+func New(t testing.TB, name, content string) string {
+	t.Helper()
+	dir := t.TempDir()
+	made(t, name+"\x00"+content, func(dir string) {
+		initialize(t, dir)
+		must(t, os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644))
+		git(t, dir, "add", ".")
+		git(t, dir, "commit", "-q", "-m", "init")
+	}).copyTo(t, dir)
+	return dir
+}
+
+// Init makes dir a repository on the branch main without a commit. The files in
+// it stay.
+func Init(t testing.TB, dir string) {
+	t.Helper()
+	made(t, "", func(dir string) { initialize(t, dir) }).copyTo(t, dir)
+}
+
+func initialize(t testing.TB, dir string) {
+	t.Helper()
+	// Without the sample hooks a copy is a dozen small files.
+	git(t, dir, "init", "-q", "--template=", "-b", "main")
+	f, err := os.OpenFile(filepath.Join(dir, ".git", "config"), os.O_APPEND|os.O_WRONLY, 0)
+	must(t, err)
+	// With the default of Git for Windows, a file comes back from the stash
+	// with other line endings than the test wrote.
+	_, err = f.WriteString("[user]\n\tname = Test\n\temail = test@example.com\n[commit]\n\tgpgsign = false\n[core]\n\tautocrlf = false\n")
+	must(t, errors.Join(err, f.Close()))
+}
+
+func git(t testing.TB, dir string, args ...string) {
+	t.Helper()
+	if out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+}
+
+func must(t testing.TB, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// entry is a file, or a folder when content is nil.
+type entry struct {
+	path    string
+	content []byte
+}
+
+// template holds the files of a repository, each folder before what is in it.
+type template []entry
+
+var (
+	mu        sync.Mutex
+	templates = map[string]template{}
+)
+
+// made returns the repository of that kind and makes it the first time.
+func made(t testing.TB, kind string, fill func(dir string)) template {
+	t.Helper()
+	mu.Lock()
+	defer mu.Unlock()
+	if found, ok := templates[kind]; ok {
+		return found
+	}
+	dir := t.TempDir()
+	fill(dir)
+	var files template
+	must(t, filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(dir, path)
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			files = append(files, entry{path: rel})
+			return nil
+		}
+		content, err := os.ReadFile(path)
+		files = append(files, entry{path: rel, content: append([]byte{}, content...)})
+		return err
+	}))
+	templates[kind] = files
+	return files
+}
+
+func (files template) copyTo(t testing.TB, dir string) {
+	t.Helper()
+	for _, f := range files {
+		path := filepath.Join(dir, f.path)
+		if f.content == nil {
+			must(t, os.MkdirAll(path, 0o755))
+		} else {
+			must(t, os.WriteFile(path, f.content, 0o644))
+		}
+	}
+}

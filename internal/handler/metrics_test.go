@@ -14,6 +14,7 @@ import (
 	"latere.ai/x/pkg/metrics"
 
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // ---------------------------------------------------------------------------
@@ -23,6 +24,7 @@ import (
 // TestMetricsExposition_CounterFamilyFormat verifies that a registered counter
 // produces correct HELP, TYPE, and sample lines.
 func TestMetricsExposition_CounterFamilyFormat(t *testing.T) {
+	t.Parallel()
 	reg := metrics.NewRegistry()
 	c := reg.Counter("wallfacer_http_requests_total", "Total HTTP requests.")
 	c.Inc(map[string]string{"method": "GET", "route": "/api/tasks", "status": "200"})
@@ -52,6 +54,7 @@ func TestMetricsExposition_CounterFamilyFormat(t *testing.T) {
 // TestMetricsExposition_HistogramFamilyFormat verifies that a registered
 // histogram produces correct HELP, TYPE, bucket, sum, and count lines.
 func TestMetricsExposition_HistogramFamilyFormat(t *testing.T) {
+	t.Parallel()
 	reg := metrics.NewRegistry()
 	h := reg.Histogram(
 		"wallfacer_http_request_duration_seconds",
@@ -86,6 +89,7 @@ func TestMetricsExposition_HistogramFamilyFormat(t *testing.T) {
 
 // TestMetricsExposition_GaugeFamilyFormat verifies scrape-time gauge output.
 func TestMetricsExposition_GaugeFamilyFormat(t *testing.T) {
+	t.Parallel()
 	reg := metrics.NewRegistry()
 	reg.Gauge("wallfacer_tasks_total", "Number of tasks.", func() []metrics.LabeledValue {
 		return []metrics.LabeledValue{
@@ -116,6 +120,7 @@ func TestMetricsExposition_GaugeFamilyFormat(t *testing.T) {
 // metric families for production monitoring are present in the registry output
 // after a round of instrumentation.
 func TestMetricsExposition_AllWallfacerFamiliesPresent(t *testing.T) {
+	t.Parallel()
 	reg := metrics.NewRegistry()
 
 	// Register all required metric families.
@@ -167,6 +172,7 @@ func TestMetricsExposition_AllWallfacerFamiliesPresent(t *testing.T) {
 // TestMetricsHandler_ReturnsCorrectContentType verifies that the /metrics
 // endpoint returns the Prometheus text content type.
 func TestMetricsHandler_ReturnsCorrectContentType(t *testing.T) {
+	t.Parallel()
 	reg := metrics.NewRegistry()
 
 	w := httptest.NewRecorder()
@@ -186,6 +192,7 @@ func TestMetricsHandler_ReturnsCorrectContentType(t *testing.T) {
 // TestMetricsGauge_TasksTotal verifies that the wallfacer_tasks_total gauge
 // reflects actual task counts from the store.
 func TestMetricsGauge_TasksTotal(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -231,6 +238,7 @@ func TestMetricsGauge_TasksTotal(t *testing.T) {
 
 // TestMetricsGauge_SubscriberCount verifies the store subscriber gauge.
 func TestMetricsGauge_SubscriberCount(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	// The runner's board-cache subscription goroutine calls Subscribe()
@@ -261,7 +269,7 @@ func TestMetricsGauge_SubscriberCount(t *testing.T) {
 // board-cache loop) have attached before the caller records a baseline.
 func waitForSubscriberBaseline(t *testing.T, s *store.Store) int {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(testwait.Limit)
 	stableFor := 50 * time.Millisecond
 	last := s.SubscriberCount()
 	lastChange := time.Now()

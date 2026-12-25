@@ -36,6 +36,13 @@ func PathID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 	return id, true
 }
 
+// statusAnswer says in a word what a request set off.
+//
+//ts:export StatusAnswer
+type statusAnswer struct {
+	Status string `json:"status"`
+}
+
 // openStream starts a stream of events. It answers the request when it
 // returns false.
 func openStream(w http.ResponseWriter, r *http.Request) (*sse.Writer, bool) {

@@ -20,6 +20,7 @@ import (
 // TestListSummaries_Empty verifies that ListSummaries returns an empty JSON
 // array when no tasks have summary.json files.
 func TestListSummaries_Empty(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks/summaries", nil)
 	w := httptest.NewRecorder()
@@ -39,6 +40,7 @@ func TestListSummaries_Empty(t *testing.T) {
 // TestListSummaries_WithSavedSummary verifies that ListSummaries returns a
 // summary that was written to disk via Store.SaveSummary.
 func TestListSummaries_WithSavedSummary(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -79,6 +81,7 @@ func TestListSummaries_WithSavedSummary(t *testing.T) {
 // TestRestoreTask_Success verifies that RestoreTask removes the tombstone and
 // makes the task reappear in the active task list.
 func TestRestoreTask_Success(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -131,6 +134,7 @@ func TestRestoreTask_Success(t *testing.T) {
 // filterByFailureCategory returns only tasks whose FailureCategory matches the
 // requested category.
 func TestFilterByFailureCategory_MatchesCorrectly(t *testing.T) {
+	t.Parallel()
 	tasks := []store.Task{
 		{ID: uuid.New(), FailureCategory: store.FailureCategoryTimeout},
 		{ID: uuid.New(), FailureCategory: store.FailureCategoryBudget},
@@ -152,6 +156,7 @@ func TestFilterByFailureCategory_MatchesCorrectly(t *testing.T) {
 // TestFilterByFailureCategory_EmptyInput verifies that a nil input returns a
 // non-nil empty slice.
 func TestFilterByFailureCategory_EmptyInput(t *testing.T) {
+	t.Parallel()
 	got := filterByFailureCategory(nil, store.FailureCategoryTimeout)
 	if got == nil {
 		t.Error("expected non-nil slice from nil input")
@@ -164,6 +169,7 @@ func TestFilterByFailureCategory_EmptyInput(t *testing.T) {
 // TestFilterByFailureCategory_NoMatch verifies that no tasks are returned when
 // none match the requested category.
 func TestFilterByFailureCategory_NoMatch(t *testing.T) {
+	t.Parallel()
 	tasks := []store.Task{
 		{ID: uuid.New(), FailureCategory: store.FailureCategoryBudget},
 		{ID: uuid.New(), FailureCategory: store.FailureCategoryWorktree},
@@ -178,6 +184,7 @@ func TestFilterByFailureCategory_NoMatch(t *testing.T) {
 // failure_category query parameter on ListTasks correctly filters tasks through
 // the full handler path, covering the filterByFailureCategory call site.
 func TestFilterByFailureCategory_ViaListTasksHandler(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 

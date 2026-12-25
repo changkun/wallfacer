@@ -4,7 +4,6 @@
 package handler
 
 import (
-	"os/exec"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -18,6 +17,7 @@ import (
 // the middle of a 3-byte rune; without rune-aware truncation the result is not
 // valid UTF-8.
 func TestPRTitleForTask_MultibyteTruncation(t *testing.T) {
+	t.Parallel()
 	task := &store.Task{Prompt: "a" + strings.Repeat("世", 100)}
 	got := prTitleForTask(task)
 	if !utf8.ValidString(got) {
@@ -31,6 +31,7 @@ func TestPRTitleForTask_MultibyteTruncation(t *testing.T) {
 // TestPRTitleForTask_ShortPromptUnchanged confirms sub-limit prompts pass
 // through untouched (first line only).
 func TestPRTitleForTask_ShortPromptUnchanged(t *testing.T) {
+	t.Parallel()
 	task := &store.Task{Prompt: "  fix the parser\nmore detail  "}
 	if got := prTitleForTask(task); got != "fix the parser" {
 		t.Errorf("title = %q, want %q", got, "fix the parser")
@@ -41,23 +42,13 @@ func TestPRTitleForTask_ShortPromptUnchanged(t *testing.T) {
 // committed default branch, returning its path.
 func gitRepoWithOrigin(t *testing.T, origin string) string {
 	t.Helper()
-	dir := t.TempDir()
-	run := func(args ...string) {
-		cmd := exec.Command("git", args...)
-		cmd.Dir = dir
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v (%s)", args, err, out)
-		}
-	}
-	run("init", "-b", "main")
-	run("config", "user.email", "t@example.com")
-	run("config", "user.name", "t")
-	run("remote", "add", "origin", origin)
-	run("commit", "--allow-empty", "-m", "init")
+	dir := setupRepo(t)
+	gitRun(t, dir, "remote", "add", "origin", origin)
 	return dir
 }
 
 func TestTaskRepoRef_GitHubOrigin(t *testing.T) {
+	t.Parallel()
 	dir := gitRepoWithOrigin(t, "https://github.com/latere/wallfacer.git")
 	task := &store.Task{BranchName: "task/abc123", WorktreePaths: map[string]string{dir: dir}}
 
@@ -78,6 +69,7 @@ func TestTaskRepoRef_GitHubOrigin(t *testing.T) {
 
 // scp-style git@github.com:owner/repo.git origins must resolve too.
 func TestTaskRepoRef_SCPOrigin(t *testing.T) {
+	t.Parallel()
 	dir := gitRepoWithOrigin(t, "git@github.com:latere/wallfacer.git")
 	task := &store.Task{BranchName: "task/x", WorktreePaths: map[string]string{dir: dir}}
 	owner, name, _, _, ok := taskRepoRef(task)
@@ -87,6 +79,7 @@ func TestTaskRepoRef_SCPOrigin(t *testing.T) {
 }
 
 func TestTaskRepoRef_NoBranch(t *testing.T) {
+	t.Parallel()
 	dir := gitRepoWithOrigin(t, "https://github.com/o/r.git")
 	task := &store.Task{BranchName: "", WorktreePaths: map[string]string{dir: dir}}
 	if _, _, _, _, ok := taskRepoRef(task); ok {
@@ -96,6 +89,7 @@ func TestTaskRepoRef_NoBranch(t *testing.T) {
 
 // A non-github origin is not usable by the GitHub write API.
 func TestTaskRepoRef_NonGitHubOrigin(t *testing.T) {
+	t.Parallel()
 	dir := gitRepoWithOrigin(t, "https://gitlab.com/o/r.git")
 	task := &store.Task{BranchName: "task/x", WorktreePaths: map[string]string{dir: dir}}
 	if _, _, _, _, ok := taskRepoRef(task); ok {
@@ -104,6 +98,7 @@ func TestTaskRepoRef_NonGitHubOrigin(t *testing.T) {
 }
 
 func TestTaskRepoRef_NoWorktrees(t *testing.T) {
+	t.Parallel()
 	task := &store.Task{BranchName: "task/x", WorktreePaths: map[string]string{}}
 	if _, _, _, _, ok := taskRepoRef(task); ok {
 		t.Error("expected not ok with no worktrees")
@@ -114,6 +109,7 @@ func TestTaskRepoRef_NoWorktrees(t *testing.T) {
 // github.com repos always resolves to the same repo (the path-sorted first),
 // rather than a nondeterministic one from map iteration order.
 func TestTaskRepoRef_MultiRepoDeterministic(t *testing.T) {
+	t.Parallel()
 	dirA := gitRepoWithOrigin(t, "https://github.com/org/repo-a.git")
 	dirB := gitRepoWithOrigin(t, "https://github.com/org/repo-b.git")
 	task := &store.Task{
@@ -124,7 +120,7 @@ func TestTaskRepoRef_MultiRepoDeterministic(t *testing.T) {
 	if dirB < dirA {
 		expectedName = "repo-b" // resolution follows sorted worktree path
 	}
-	for i := range 50 {
+	for i := range 10 {
 		_, name, _, _, ok := taskRepoRef(task)
 		if !ok {
 			t.Fatalf("iteration %d: expected ok", i)

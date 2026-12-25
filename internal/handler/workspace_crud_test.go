@@ -22,6 +22,7 @@ import (
 // TestWorkspaceCRUDLifecycle exercises create -> list -> activate -> edit
 // folders -> delete-guard end to end through the HTTP handlers.
 func TestWorkspaceCRUDLifecycle(t *testing.T) {
+	t.Parallel()
 	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
 	ws2 := t.TempDir()
 
@@ -117,6 +118,7 @@ func TestWorkspaceCRUDLifecycle(t *testing.T) {
 // a present field is applied, an absent field is left unchanged, and a present
 // null clears the override.
 func TestWorkspaceUpdate_Limits(t *testing.T) {
+	t.Parallel()
 	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
 	body, _ := json.Marshal(map[string]any{"name": "A", "folders": []string{ws}}, jsonopt.Write)
 	rec := httptest.NewRecorder()
@@ -157,6 +159,7 @@ func TestWorkspaceUpdate_Limits(t *testing.T) {
 // TestWorkspaceUpdate_UnusableLimit verifies that a limit that is not a whole
 // number of at least 0 is refused, and that the request changes nothing then.
 func TestWorkspaceUpdate_UnusableLimit(t *testing.T) {
+	t.Parallel()
 	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
 	created, err := h.workspace.Create("A", []string{ws}, nil)
 	if err != nil {
@@ -190,6 +193,7 @@ func TestWorkspaceUpdate_UnusableLimit(t *testing.T) {
 // who cannot see an org-stamped workspace gets 404 (not found, no leak) on a
 // mutation, while the owning org caller passes the guard.
 func TestWorkspaceUpdate_VisibilityIsolation(t *testing.T) {
+	t.Parallel()
 	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
 	h.SetCloudMode(true)
 	const id = "ws-fixed-1"

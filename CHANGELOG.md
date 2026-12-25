@@ -34,6 +34,9 @@ committed: the commit log already holds that.
 
 ### Changed
 
+- `GET /api/debug/runtime` lists the work that the server itself has in the
+  background next to that of the agents.
+
 - The history of a task has one line for each thing that happened, in plain
   words and with the names of folders instead of full paths. A commit, a merge
   or a sync used to leave up to six lines each.
@@ -181,7 +184,8 @@ you could do before you can still do.
   is raised, 409 `task_budget_spent`. It started, and stopped again after one turn.
 
 - On Windows a review and its switch are refused with 501 `review_unsupported`, and
-  tasks are tested instead. Every review ended there with an error.
+  tasks are tested instead. Every review ended there with an error. `GET /api/config`
+  says in `review_supported` whether reviews run on the computer.
 
 - `GET /api/tasks/{id}/review/transcript` answers a task that had no review with an
   empty transcript instead of 404.
@@ -462,6 +466,19 @@ you could do before you can still do.
   happened and what to do, in place of the text of an internal error. Every
   refused request answers `{"error": {"code", "message", "details"}}`; a script
   that read `error` as a string reads `error.message` now.
+
+- A sign-in that did not work says why in a sentence. A token from a provider
+  that Wallfacer has no setting for is refused; it replaced the Claude token.
+
+- A workspace or a folder that cannot be opened, created or changed says why
+  in a sentence. A change that could not be stored answers 500 and no longer 400,
+  and a folder that may not be read 403 and no longer 500.
+
+- Every refused request answers with a code and a sentence, the last of them in
+  the settings, the terminal, the history and outputs of a task and the proxy
+  for models. A test of an unknown harness answers 422 like the settings, and
+  no longer 400. A task that a chat is changing is refused with
+  `task_chat_busy` and the chat in `details.thread_id`.
 
 - A chat about a task whose prompt can no longer be changed says so. The reply
   looked as if it had been applied.

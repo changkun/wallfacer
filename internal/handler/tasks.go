@@ -326,13 +326,10 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 			return
 		}
 
-		// Reject status changes on tasks that have an in-flight plan turn.
+		// A chat about the task may be changing its prompt.
 		if oldStatus != newStatus {
 			if locked, threadID := h.isTaskLockedByAgent(id.String()); locked {
-				httpjson.Write(w, http.StatusConflict, map[string]string{
-					"error":     "task is locked by an in-flight plan turn",
-					"thread_id": threadID,
-				})
+				failWith(w, r, failTaskChatBusy, nil, map[string]any{"thread_id": threadID})
 				return
 			}
 		}
@@ -462,6 +459,8 @@ var (
 		"This task is not in the trash. It was restored already or removed for good.")
 	failTaskNotOver = newFailure(http.StatusConflict, "task_not_over",
 		"Only a task that is done or cancelled can be archived.")
+	failTaskChatBusy = newFailure(http.StatusConflict, "task_chat_busy",
+		"A chat about this task is at work and may change it. Wait until it is done, or stop it.")
 	failTaskIsRoutine = newFailure(http.StatusUnprocessableEntity, "task_is_routine",
 		"This is a routine, which runs by its schedule. Change the schedule instead.")
 	failTaskDeleteByChange = newFailure(http.StatusBadRequest, "task_delete_by_change",

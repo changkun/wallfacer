@@ -16,6 +16,7 @@ import (
 )
 
 func TestTasksBehind(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	worktree := func(repo string) string {
 		t.Helper()

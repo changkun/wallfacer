@@ -19,6 +19,7 @@ import (
 // it is stored as not finished with its reason, submits nothing, and runs again
 // only when a person asks for it.
 func TestReviewOutcome_UnfinishedReviewSubmitsNothing(t *testing.T) {
+	t.Parallel()
 	adversarialtest.NeedEngine(t)
 	repo := newRepo(t)
 	for name, tc := range map[string]struct {
@@ -74,6 +75,7 @@ func TestReviewOutcome_UnfinishedReviewSubmitsNothing(t *testing.T) {
 
 // Attacks that stand are reported as such even when the review was cut short.
 func TestReviewOutcome_OpenAttacksOutweighAnUnfinishedReview(t *testing.T) {
+	t.Parallel()
 	adversarialtest.NeedEngine(t)
 	repo := newRepo(t)
 	a := newAPI(t)

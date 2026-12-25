@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // newHandler is NewHandler for tests: when the test ends it stops the runner
@@ -34,6 +35,7 @@ func newHandler(t testing.TB, s *store.Store, r runner.Interface, configDir stri
 }
 
 func TestWaitBackgroundWaitsForWatchersAndGoroutines(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -61,7 +63,7 @@ func TestWaitBackgroundWaitsForWatchersAndGoroutines(t *testing.T) {
 	}
 	cancel()
 	close(release)
-	<-done
+	testwait.Closed(t, done)
 	if !stopped.Load() || !ran.Load() {
 		t.Errorf("after WaitBackground: watcher stopped = %v, goroutine ran = %v; want both", stopped.Load(), ran.Load())
 	}

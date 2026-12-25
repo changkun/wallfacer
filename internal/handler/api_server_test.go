@@ -7,16 +7,12 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
-	"io/fs"
-	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -37,6 +33,8 @@ import (
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -45,7 +43,7 @@ import (
 // on how a handler is built inside.
 
 // waitLimit bounds every wait. It is only reached when something is wrong.
-const waitLimit = 5 * time.Second
+const waitLimit = testwait.Limit
 
 // errDiskFull is what a brittleBackend returns once it fails.
 var errDiskFull = errors.New("disk full")
@@ -237,8 +235,6 @@ type api struct {
 
 	env    string // path of the settings file
 	config string // folder of the workspace registry
-
-	settle func(t *testing.T) // waits for the goroutines the handler started
 }
 
 // newAPI starts a server that has the given workspace folders open.
@@ -290,54 +286,16 @@ func buildAPI(t *testing.T, s *store.Store, workspaces []string) *api {
 func (a *api) start(t *testing.T, workspaces []string) *api {
 	t.Helper()
 	a.r.EnvFilePath = a.env
-	a.settle = handlerWaiter()
-	t.Cleanup(func() { a.settle(t) }) // before the test's files are removed
 	a.h = handler.NewHandler(a.s, a.r, a.config, workspaces, nil)
+	t.Cleanup(func() { a.settle(t) }) // before the test's files are removed
 	a.mux = cli.BuildMux(a.h, metrics.NewRegistry(), cli.IndexViewData{}, fstest.MapFS{}, nil, false)
 	return a
 }
 
-// handlerWaiter returns a function that waits for every goroutine a handler
-// has started since this call.
-func handlerWaiter() func(t *testing.T) {
-	before := handlerGoroutines()
-	return func(t *testing.T) {
-		t.Helper()
-		waittest.For(t, waitLimit, func() bool {
-			for id := range handlerGoroutines() {
-				if _, old := before[id]; !old {
-					return false
-				}
-			}
-			return true
-		})
-	}
-}
-
-// handlerGoroutines returns the goroutines that run code of the handler package
-// or were started by it. The one that follows workspace changes is left out: it
-// lives as long as its handler.
-func handlerGoroutines() map[string]struct{} {
-	buf := make([]byte, 1<<20)
-	for {
-		n := runtime.Stack(buf, true)
-		if n < len(buf) {
-			buf = buf[:n]
-			break
-		}
-		buf = make([]byte, 2*len(buf))
-	}
-	found := map[string]struct{}{}
-	for stack := range strings.SplitSeq(string(buf), "\n\n") {
-		_, creator, _ := strings.Cut(stack, "\ncreated by ")
-		handlers := strings.Contains(stack, "internal/handler.") ||
-			strings.Contains(creator, "trackedwg.(*WaitGroup).Go") // not yet at the handler's code
-		if handlers && !strings.Contains(creator, "internal/handler.NewHandler") {
-			id, _, _ := strings.Cut(stack, " [")
-			found[id] = struct{}{}
-		}
-	}
-	return found
+// settle waits until nothing works in the background any more.
+func (a *api) settle(t *testing.T) {
+	t.Helper()
+	waittest.For(t, waitLimit, func() bool { return len(a.h.PendingBackground()) == 0 })
 }
 
 // do sends a request through the router.
@@ -456,57 +414,10 @@ func gitCommand(dir string, args ...string) *exec.Cmd {
 	return exec.Command("git", append([]string{"-C", dir}, args...)...)
 }
 
-// firstRepo holds the files of the repository newRepo hands out. They are made
-// once, because the many calls of git would take most of the tests' time.
-var firstRepo struct {
-	once  sync.Once
-	files map[string][]byte
-}
-
 // newRepo creates a git repository with one commit of file.txt on main.
 func newRepo(t *testing.T) string {
 	t.Helper()
-	firstRepo.once.Do(func() {
-		dir := t.TempDir()
-		git(t, dir, "init", "-q", "-b", "main")
-		setIdentity(t, dir)
-		commitFile(t, dir, "file.txt", "initial\n")
-		files := map[string][]byte{}
-		must(t, filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			name, err := filepath.Rel(dir, path)
-			if err != nil {
-				return err
-			}
-			if entry.IsDir() {
-				files[name] = nil
-				return nil
-			}
-			files[name], err = os.ReadFile(path)
-			return err
-		}))
-		firstRepo.files = files
-	})
-	dir := t.TempDir()
-	writeFirstRepo(t, dir)
-	return dir
-}
-
-func writeFirstRepo(t *testing.T, dir string) {
-	t.Helper()
-	if firstRepo.files == nil {
-		t.Fatal("the repository could not be made")
-	}
-	for _, name := range slices.Sorted(maps.Keys(firstRepo.files)) { // a folder comes before its files
-		path := filepath.Join(dir, name)
-		if content := firstRepo.files[name]; content != nil {
-			must(t, os.WriteFile(path, content, 0o600))
-		} else {
-			must(t, os.MkdirAll(path, 0o700))
-		}
-	}
+	return testrepo.New(t, "file.txt", "initial\n")
 }
 
 // newClone creates a repository whose main branch follows the one of the

@@ -6,7 +6,6 @@ package handler
 import (
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"sync"
 	"testing"
 
@@ -27,16 +26,13 @@ import (
 // static manager, but the field write in applySnapshot still happens on every
 // switch.
 func TestHandler_StoreFieldRaceWithApplySnapshot(t *testing.T) {
+	t.Parallel()
 	newStore := func() *store.Store {
-		dir, err := os.MkdirTemp("", "wallfacer-race-*")
-		if err != nil {
-			t.Fatal(err)
-		}
+		dir := t.TempDir()
 		s, err := storetest.NewFileStore(t, dir)
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { _ = os.RemoveAll(dir) })
 		t.Cleanup(s.WaitCompaction)
 		return s
 	}

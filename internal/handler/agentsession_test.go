@@ -20,9 +20,11 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 func TestGetAgentSessionStatus_NilAgentSession(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	// h.agentSession is nil by default — should return running: false.
 
@@ -44,6 +46,7 @@ func TestGetAgentSessionStatus_NilAgentSession(t *testing.T) {
 }
 
 func TestGetAgentSessionStatus_WithAgentSession(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.agentSession = agentsession.New(agentsession.Config{})
 
@@ -66,6 +69,7 @@ func TestGetAgentSessionStatus_WithAgentSession(t *testing.T) {
 }
 
 func TestStartAgentSession_NilAgentSession(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	rec := httptest.NewRecorder()
@@ -78,6 +82,7 @@ func TestStartAgentSession_NilAgentSession(t *testing.T) {
 }
 
 func TestStopAgentSession_NilAgentSession(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	rec := httptest.NewRecorder()
@@ -98,6 +103,7 @@ func TestStopAgentSession_NilAgentSession(t *testing.T) {
 }
 
 func TestStopAgentSession_WithAgentSession(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.agentSession = agentsession.New(agentsession.Config{})
 
@@ -119,6 +125,7 @@ func TestStopAgentSession_WithAgentSession(t *testing.T) {
 }
 
 func TestSetAgentSession(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	if h.agentSession != nil {
 		t.Fatal("expected nil agent session by default")
@@ -143,6 +150,7 @@ func newAgentSessionWithStore(t *testing.T) *agentsession.Runtime {
 }
 
 func TestGetAgentMessages_Empty(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.agentSession = newAgentSessionWithStore(t)
 
@@ -179,6 +187,7 @@ func activeThreadStore(t *testing.T, p *agentsession.Runtime) *agentsession.Conv
 }
 
 func TestGetAgentMessages_WithHistory(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
 	h.agentSession = p
@@ -211,6 +220,7 @@ func TestGetAgentMessages_WithHistory(t *testing.T) {
 }
 
 func TestGetAgentMessages_Pagination(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
 	h.agentSession = p
@@ -242,6 +252,7 @@ func TestGetAgentMessages_Pagination(t *testing.T) {
 }
 
 func TestGetAgentMessages_NilAgentSession(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	rec := httptest.NewRecorder()
@@ -254,6 +265,7 @@ func TestGetAgentMessages_NilAgentSession(t *testing.T) {
 }
 
 func TestSendAgentMessage_AutoStarts(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
 	h.agentSession = p
@@ -272,6 +284,7 @@ func TestSendAgentMessage_AutoStarts(t *testing.T) {
 }
 
 func TestSendAgentMessage_Busy(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
 	p.Start()
@@ -293,6 +306,7 @@ func TestSendAgentMessage_Busy(t *testing.T) {
 }
 
 func TestSendAgentMessage_EmptyMessage(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
 	p.Start()
@@ -309,6 +323,7 @@ func TestSendAgentMessage_EmptyMessage(t *testing.T) {
 }
 
 func TestClearAgentMessages(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
 	h.agentSession = p
@@ -331,6 +346,7 @@ func TestClearAgentMessages(t *testing.T) {
 }
 
 func TestClearAgentMessages_NilAgentSession(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	rec := httptest.NewRecorder()
@@ -345,6 +361,7 @@ func TestClearAgentMessages_NilAgentSession(t *testing.T) {
 // --- Stream ---
 
 func TestStreamAgentMessages_NotBusy(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
 	h.agentSession = p
@@ -359,6 +376,7 @@ func TestStreamAgentMessages_NotBusy(t *testing.T) {
 }
 
 func TestStreamAgentMessages_NilAgentSession(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	rec := httptest.NewRecorder()
@@ -371,6 +389,7 @@ func TestStreamAgentMessages_NilAgentSession(t *testing.T) {
 }
 
 func TestStreamAgentMessages_LiveData(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
 	h.agentSession = p
@@ -380,7 +399,7 @@ func TestStreamAgentMessages_LiveData(t *testing.T) {
 
 	client := newDroppedClient("the client stays")
 	done, _ := startStream(t, h.StreamAgentMessages, client, "/api/agent/messages/stream")
-	waittest.For(t, 10*time.Second, func() bool { return strings.Contains(client.text(), `{"result":"hello"}`) })
+	waittest.For(t, testwait.Limit, func() bool { return strings.Contains(client.text(), `{"result":"hello"}`) })
 	turn.End()
 	waitClosed(t, done)
 
@@ -394,6 +413,7 @@ func TestStreamAgentMessages_LiveData(t *testing.T) {
 // --- Commands ---
 
 func TestGetAgentCommands(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
 	h.SetAgentSession(p)
@@ -437,6 +457,7 @@ func TestGetAgentCommands(t *testing.T) {
 // TestGetAgentCommands_WithoutWorkspace lists the commands also before a
 // workspace is open.
 func TestGetAgentCommands_WithoutWorkspace(t *testing.T) {
+	t.Parallel()
 	rec := callRoute(t, newTestHandler(t).GetAgentCommands, http.MethodGet, "/api/agent/commands", "")
 	if commands := decodeResponse[[]agentsession.Command](t, rec); len(commands) == 0 {
 		t.Error("no commands were listed")
@@ -446,6 +467,7 @@ func TestGetAgentCommands_WithoutWorkspace(t *testing.T) {
 // --- Interrupt ---
 
 func TestInterruptAgentMessage_NotBusy(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
 	h.agentSession = p
@@ -461,6 +483,7 @@ func TestInterruptAgentMessage_NotBusy(t *testing.T) {
 }
 
 func TestInterruptAgentMessage_Busy(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
 	p.Start()
@@ -484,6 +507,7 @@ func TestInterruptAgentMessage_Busy(t *testing.T) {
 }
 
 func TestInterruptAgentMessage_NilAgentSession(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	rec := httptest.NewRecorder()
@@ -519,6 +543,7 @@ func agentRoundStdout(input, output, cacheRead, cacheCreation int, cost float64)
 }
 
 func TestAgentSessionHandler_PersistsRoundUsage(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	h := newStaticWorkspaceHandler(t, []string{ws})
 
@@ -558,6 +583,7 @@ func TestAgentSessionHandler_PersistsRoundUsage(t *testing.T) {
 }
 
 func TestAgentSessionHandler_IncrementsTurn(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	h := newStaticWorkspaceHandler(t, []string{ws})
 
@@ -578,6 +604,7 @@ func TestAgentSessionHandler_IncrementsTurn(t *testing.T) {
 }
 
 func TestAgentSessionHandler_FailedExecDoesNotPersist(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	h := newStaticWorkspaceHandler(t, []string{ws})
 
@@ -595,6 +622,7 @@ func TestAgentSessionHandler_FailedExecDoesNotPersist(t *testing.T) {
 }
 
 func TestAgentSessionHandler_AppendErrorDoesNotFailRound(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	h := newStaticWorkspaceHandler(t, []string{ws})
 
@@ -614,6 +642,7 @@ func TestAgentSessionHandler_AppendErrorDoesNotFailRound(t *testing.T) {
 // TestSendAgentMessage_BothFocusedFields verifies that setting both
 // focused_spec and focused_task in a single message is rejected with 422.
 func TestSendAgentMessage_BothFocusedFields(t *testing.T) {
+	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
 
 	body := strings.NewReader(`{"message":"hi","focused_spec":"specs/foo.md","focused_task":"11111111-1111-1111-1111-111111111111"}`)
@@ -629,6 +658,7 @@ func TestSendAgentMessage_BothFocusedFields(t *testing.T) {
 // TestSendAgentMessage_UnknownFocusedTask verifies that a focused_task
 // pointing to a non-existent task returns 404.
 func TestSendAgentMessage_UnknownFocusedTask(t *testing.T) {
+	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
 
 	body := strings.NewReader(`{"message":"hi","focused_task":"00000000-0000-0000-0000-000000000001"}`)
@@ -644,6 +674,7 @@ func TestSendAgentMessage_UnknownFocusedTask(t *testing.T) {
 // TestSendAgentMessage_ModeMismatch verifies that sending a spec-mode
 // message to a task-mode thread (and vice versa) returns 409.
 func TestSendAgentMessage_ModeMismatch(t *testing.T) {
+	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
 
 	// Create a task so we have a valid task ID.
@@ -690,6 +721,7 @@ func TestSendAgentMessage_ModeMismatch(t *testing.T) {
 // --- UpdateTaskPromptTool ---
 
 func TestUpdateTaskPromptTool_WritesPrompt(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	h := newAgentSessionHandlerWithThreads(t)
 	created, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
@@ -750,6 +782,7 @@ func TestUpdateTaskPromptTool_WritesPrompt(t *testing.T) {
 }
 
 func TestUpdateTaskPromptTool_WrongThreadMode(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	h := newAgentSessionHandlerWithThreads(t)
 	created, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
@@ -776,6 +809,7 @@ func TestUpdateTaskPromptTool_WrongThreadMode(t *testing.T) {
 }
 
 func TestUpdateTaskPromptTool_MismatchedTaskID(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	// Create task A (pinned in thread) and task B (sent in request).
@@ -813,6 +847,7 @@ func TestUpdateTaskPromptTool_MismatchedTaskID(t *testing.T) {
 }
 
 func TestUpdateTaskPromptTool_ResumeHintOnWaiting(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	h := newAgentSessionHandlerWithThreads(t)
 	created, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
@@ -870,6 +905,7 @@ func TestUpdateTaskPromptTool_ResumeHintOnWaiting(t *testing.T) {
 }
 
 func TestTaskPromptRefine_TemplateFieldsPopulated(t *testing.T) {
+	t.Parallel()
 	mgr := prompts.NewManager(t.TempDir())
 	d := prompts.RefinementData{
 		CreatedAt: "2026-01-01 00:00:00",
@@ -890,6 +926,7 @@ func TestTaskPromptRefine_TemplateFieldsPopulated(t *testing.T) {
 }
 
 func TestIsTaskLocked_TrueDuringTurn(t *testing.T) {
+	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
 	tm := h.agentSession.Sessions()
 	threads := tm.List(false)

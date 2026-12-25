@@ -17,6 +17,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/adversarial/adversarialtest"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // switchOn turns an automation on and waits for the pass that this starts.
@@ -58,16 +59,13 @@ func (a *api) status(t *testing.T, id uuid.UUID) store.TaskStatus {
 // newUnrelated creates a repository that shares no commit with any other.
 func newUnrelated(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
-	git(t, dir, "init", "-q", "-b", "main")
-	setIdentity(t, dir)
-	commitFile(t, dir, "other.txt", dir)
-	return dir
+	return testrepo.New(t, "other.txt", "other\n")
 }
 
 // With one free slot the task that holds up others goes first, then the lower
 // position, then the older one.
 func TestAutomation_StartsTheMostBlockingTaskFirst(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	create := func(position int, deps ...string) uuid.UUID {
 		t.Helper()
@@ -92,6 +90,7 @@ func TestAutomation_StartsTheMostBlockingTaskFirst(t *testing.T) {
 }
 
 func TestAutomation_StartContinuesASession(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	id := a.seed(t, store.TaskStatusBacklog, "sess-1")
 	a.switchOn(t, "autoimplement")
@@ -106,6 +105,7 @@ func TestAutomation_StartContinuesASession(t *testing.T) {
 // While agents cannot be started at all, tasks stay in the backlog instead of
 // failing one after the other.
 func TestAutomation_StartsNothingWhileAgentsCannotRun(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	a.r.circuitOpen = true
 	id := a.seed(t, store.TaskStatusBacklog, "")
@@ -118,6 +118,7 @@ func TestAutomation_StartsNothingWhileAgentsCannotRun(t *testing.T) {
 // A task whose test failed goes on with the test's feedback, even when no slot
 // is free, until it has failed too often in a row.
 func TestAutomation_FailedTestSendsTheTaskBack(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	a.seed(t, store.TaskStatusInProgress, "")
 	failed := func(session string, times int) uuid.UUID {
@@ -149,6 +150,7 @@ func TestAutomation_FailedTestSendsTheTaskBack(t *testing.T) {
 // An automation that cannot store its change pauses, says why, and leaves the
 // next task alone.
 func TestAutomation_PausesWhenItsChangeCannotBeStored(t *testing.T) {
+	t.Parallel()
 	repo := newRepo(t)
 	cases := []struct {
 		toggle, watcher string
@@ -189,6 +191,7 @@ func TestAutomation_PausesWhenItsChangeCannotBeStored(t *testing.T) {
 // The test agent is started for finished work that is up to date. Work that is
 // behind, or cannot be compared, is left for later.
 func TestAutomation_TestsWorkThatIsUpToDate(t *testing.T) {
+	t.Parallel()
 	repo, _ := newClone(t)
 	ready, behind := addWorktree(t, repo, "task/ready"), addWorktree(t, repo, "task/behind")
 	commitFile(t, repo, "new.txt", "new\n")
@@ -226,6 +229,7 @@ func TestAutomation_TestsWorkThatIsUpToDate(t *testing.T) {
 // Finished work is committed without a person once it is up to date and free of
 // conflicts.
 func TestAutomation_SubmitsFinishedWork(t *testing.T) {
+	t.Parallel()
 	t.Run("in a session", func(t *testing.T) { submitsFinishedWork(t, "sess-1") })
 	t.Run("without a session", func(t *testing.T) { submitsFinishedWork(t, "") })
 }
@@ -265,6 +269,7 @@ func submitsFinishedWork(t *testing.T, session string) {
 // A test that ended without an answer says nothing about the work. No
 // automation acts on it, while each acts on the task beside it.
 func TestAutomation_LeavesATestWithoutAnAnswerToThePerson(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ toggle, verdict string }{
 		{"autotest", ""}, {"autosubmit", "pass"}, {"autoimplement", "fail"},
 	} {
@@ -300,6 +305,7 @@ func mergeWithConflict(t *testing.T, dir, branch string) {
 
 // A commit that fails while no one is watching pauses the automation.
 func TestAutomation_FailedCommitPausesSubmitting(t *testing.T) {
+	t.Parallel()
 	repo := newRepo(t)
 	a := newAPI(t)
 	a.r.commitErr = errDiskFull
@@ -319,6 +325,7 @@ func TestAutomation_FailedCommitPausesSubmitting(t *testing.T) {
 // With reviews on, only a review without open attacks lets work be submitted,
 // and the test agent is not used for the same work.
 func TestAutomation_ReviewDecidesWhatIsSubmitted(t *testing.T) {
+	t.Parallel()
 	adversarialtest.NeedEngine(t)
 	repo := newRepo(t)
 	clean, attacked := addWorktree(t, repo, "task/clean"), addWorktree(t, repo, "task/attacked")
@@ -346,6 +353,7 @@ func TestAutomation_ReviewDecidesWhatIsSubmitted(t *testing.T) {
 }
 
 func TestAutomation_ReviewPausesAfterAFailure(t *testing.T) {
+	t.Parallel()
 	adversarialtest.NeedEngine(t)
 	repo := newRepo(t)
 	a := newAPI(t)
@@ -366,6 +374,7 @@ func TestAutomation_ReviewPausesAfterAFailure(t *testing.T) {
 // Work that cannot be compared is skipped, and an origin that cannot be reached
 // is noted on the task.
 func TestAutomation_SyncsWorkThatFellBehind(t *testing.T) {
+	t.Parallel()
 	repo, _ := newClone(t)
 	behind, current := addWorktree(t, repo, "task/behind"), addWorktree(t, repo, "task/current")
 	commitFile(t, repo, "new.txt", "new\n")
@@ -404,6 +413,7 @@ func TestAutomation_SyncsWorkThatFellBehind(t *testing.T) {
 }
 
 func TestAutomation_SyncPausesWhenItCannotBeStored(t *testing.T) {
+	t.Parallel()
 	repo, _ := newClone(t)
 	wt := addWorktree(t, repo, "task/behind")
 	commitFile(t, repo, "new.txt", "new\n")
@@ -422,6 +432,7 @@ func TestAutomation_SyncPausesWhenItCannotBeStored(t *testing.T) {
 // Failures that are known to pass by themselves are tried again, others are
 // left for a person.
 func TestAutomation_RetriesPassingFailures(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	failed := func(cat store.FailureCategory) uuid.UUID {
 		t.Helper()
@@ -448,6 +459,7 @@ func TestAutomation_RetriesPassingFailures(t *testing.T) {
 // A failure that keeps coming back is retried a few times and then left for a
 // person, whose own retry grants the task a new round.
 func TestAutomation_StopsRetryingAFailureThatStays(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name     string
 		failures []store.FailureCategory // one for each run
@@ -510,6 +522,7 @@ func TestAutomation_StopsRetryingAFailureThatStays(t *testing.T) {
 
 // Crashes are not retried while no agent can be started at all.
 func TestAutomation_RetriesNoCrashWhileAgentsCannotRun(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	a.r.circuitOpen = true
 	crashed := a.seed(t, store.TaskStatusFailed, "")

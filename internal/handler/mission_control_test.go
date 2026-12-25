@@ -15,6 +15,7 @@ import (
 )
 
 func TestGraph_TasksWithoutATitle(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	create := func(o store.TaskCreateOptions) uuid.UUID {
 		t.Helper()

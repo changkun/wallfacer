@@ -43,6 +43,7 @@ func (a *api) settings(t *testing.T) settings {
 // A number that a setting cannot hold is refused with its range, and nothing of
 // the request is stored.
 func TestSettings_NumbersOutOfRangeAreRefused(t *testing.T) {
+	t.Parallel()
 	for field, tc := range map[string]struct {
 		good, bad []string
 		limits    string
@@ -96,6 +97,7 @@ func TestSettings_NumbersOutOfRangeAreRefused(t *testing.T) {
 
 // A harness or an activity that does not exist is refused.
 func TestSettings_UnknownHarnessIsRefused(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	for _, body := range []string{
 		`{"default_sandbox":"cluade"}`,
@@ -109,6 +111,7 @@ func TestSettings_UnknownHarnessIsRefused(t *testing.T) {
 }
 
 func TestSettings_SwitchesAreStored(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	for _, on := range []string{"true", "false"} {
 		wantReply(t, a.do(http.MethodPut, "/api/env", `{"auto_push_enabled":`+on+`,"terminal_enabled":`+on+`}`), http.StatusNoContent, "")
@@ -121,6 +124,7 @@ func TestSettings_SwitchesAreStored(t *testing.T) {
 
 // A saved key is answered in part only, and an empty one leaves it alone.
 func TestSettings_KeysAreMaskedAndNotClearedByAccident(t *testing.T) {
+	t.Parallel()
 	const key = "sk-ant-0123456789abcdefghij"
 	a := newAPI(t)
 	wantReply(t, a.do(http.MethodPut, "/api/env", `{"api_key":"`+key+`","default_sandbox":"codex"}`), http.StatusNoContent, "")
@@ -142,6 +146,7 @@ func TestSettings_KeysAreMaskedAndNotClearedByAccident(t *testing.T) {
 }
 
 func TestSettings_UnusableAddressIsRefused(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	for _, address := range []string{"http://example.com", "https://", "https://localhost", "https://10.0.0.1", "https://exa mple.com"} {
 		for field, path := range map[string]string{"base_url": "/api/env", "openai_base_url": "/api/env/test"} {
@@ -149,7 +154,7 @@ func TestSettings_UnusableAddressIsRefused(t *testing.T) {
 			if path == "/api/env/test" {
 				method = http.MethodPost
 			}
-			wantReply(t, a.do(method, path, toJSON(t, map[string]string{field: address})), http.StatusUnprocessableEntity, "invalid "+field)
+			wantReply(t, a.do(method, path, toJSON(t, map[string]string{field: address})), http.StatusUnprocessableEntity, `"field":"`+field+`"`)
 		}
 	}
 	if tasks, err := a.s.ListTasks(t.Context(), true); err != nil || len(tasks) != 0 {
@@ -158,15 +163,17 @@ func TestSettings_UnusableAddressIsRefused(t *testing.T) {
 }
 
 func TestSettings_FileThatCannotBeReadOrWritten(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	must(t, os.Remove(a.env))
 	must(t, os.Mkdir(a.env, 0o700))
-	wantReply(t, a.do(http.MethodGet, "/api/env", ""), http.StatusInternalServerError, "failed to read env file")
-	wantReply(t, a.do(http.MethodPut, "/api/env", `{"max_agents":2}`), http.StatusInternalServerError, "failed to update env file")
+	wantReply(t, a.do(http.MethodGet, "/api/env", ""), http.StatusInternalServerError, `"code":"settings_not_read"`)
+	wantReply(t, a.do(http.MethodPut, "/api/env", `{"max_agents":2}`), http.StatusInternalServerError, `"code":"settings_not_saved"`)
 }
 
 // Auto-push is one setting: what one screen writes the other one shows.
 func TestConfig_AutoPushIsOneSwitch(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	check := func(on bool) {
 		t.Helper()
@@ -188,6 +195,7 @@ func TestConfig_AutoPushIsOneSwitch(t *testing.T) {
 
 // A switch that cannot be saved is not turned, and neither are those sent along.
 func TestConfig_AutoPushThatCannotBeSaved(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	must(t, os.Remove(a.env))
 	must(t, os.Mkdir(a.env, 0o700))
@@ -196,6 +204,7 @@ func TestConfig_AutoPushThatCannotBeSaved(t *testing.T) {
 }
 
 func TestConfig_HarnessChoicesAreShown(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	must(t, os.WriteFile(a.env, []byte("WALLFACER_DEFAULT_SANDBOX=codex\nWALLFACER_SANDBOX_TITLE=cursor\n"), 0o600))
 	rec := a.do(http.MethodGet, "/api/config", "")
@@ -219,6 +228,7 @@ func TestConfig_HarnessChoicesAreShown(t *testing.T) {
 // Testing a harness asks its agent with the settings that were sent, and leaves
 // no task behind.
 func TestHarnessTest_AsksTheAgent(t *testing.T) {
+	t.Parallel()
 	const key = "sk-ant-from-the-form-0123456789"
 	a := newAPI(t)
 	for _, tc := range []struct {
@@ -259,6 +269,7 @@ func TestHarnessTest_AsksTheAgent(t *testing.T) {
 // The configuration names the parallel limit that holds for the open workspace:
 // its own, or else the one of the server.
 func TestConfig_MaxParallel(t *testing.T) {
+	t.Parallel()
 	a := newManagedAPI(t, t.TempDir())
 	id := a.activeWorkspace(t)
 	check := func(when string, want int) {

@@ -82,6 +82,7 @@ func doSpecTransition(t *testing.T, h *Handler, body map[string]any) *httptest.R
 // TestSpecTransition_DispatchDelegates confirms action=dispatch reaches
 // DispatchSpecs through the unified endpoint and creates a board task.
 func TestSpecTransition_DispatchDelegates(t *testing.T) {
+	t.Parallel()
 	h, ws := newDispatchTestHandler(t)
 	writeTestSpec(t, ws, "specs/local/test.md", testSpecValidated)
 
@@ -104,6 +105,7 @@ func TestSpecTransition_DispatchDelegates(t *testing.T) {
 // and action=unarchive reach the single-path handlers and return the
 // specTransitionResponse envelope.
 func TestSpecTransition_ArchiveUnarchiveDelegates(t *testing.T) {
+	t.Parallel()
 	h, ws := newDispatchTestHandler(t)
 	writeTestSpec(t, ws, "specs/local/test.md", testSpecDrafted)
 
@@ -125,6 +127,7 @@ func TestSpecTransition_ArchiveUnarchiveDelegates(t *testing.T) {
 
 // TestSpecTransition_UnknownAction rejects an unrecognized action with 400.
 func TestSpecTransition_UnknownAction(t *testing.T) {
+	t.Parallel()
 	h, _ := newDispatchTestHandler(t)
 	w := doSpecTransition(t, h, map[string]any{"action": "frobnicate", "paths": []string{"x"}})
 	if w.Code != http.StatusBadRequest {
@@ -133,6 +136,7 @@ func TestSpecTransition_UnknownAction(t *testing.T) {
 }
 
 func TestDispatchSpecs_SingleSpec(t *testing.T) {
+	t.Parallel()
 	h, ws := newDispatchTestHandler(t)
 	writeTestSpec(t, ws, "specs/local/test.md", testSpecValidated)
 
@@ -178,6 +182,7 @@ func TestDispatchSpecs_SingleSpec(t *testing.T) {
 }
 
 func TestDispatchSpecs_BatchWithDependencies(t *testing.T) {
+	t.Parallel()
 	h, ws := newDispatchTestHandler(t)
 
 	specA := `---
@@ -246,6 +251,7 @@ Depends on A.
 }
 
 func TestDispatchSpecs_RejectsNonValidated(t *testing.T) {
+	t.Parallel()
 	h, ws := newDispatchTestHandler(t)
 	writeTestSpec(t, ws, "specs/local/draft.md", testSpecDrafted)
 
@@ -264,6 +270,7 @@ func TestDispatchSpecs_RejectsNonValidated(t *testing.T) {
 }
 
 func TestDispatchSpecs_RejectsAlreadyDispatched(t *testing.T) {
+	t.Parallel()
 	h, ws := newDispatchTestHandler(t)
 
 	alreadyDispatched := `---
@@ -296,6 +303,7 @@ dispatched_task_id: 550e8400-e29b-41d4-a716-446655440000
 }
 
 func TestDispatchSpecs_FolderDispatch(t *testing.T) {
+	t.Parallel()
 	h, ws := newDispatchTestHandler(t)
 	// A validated non-leaf parent with two leaves: one drafted, one validated.
 	writeTestSpec(t, ws, "specs/local/parent.md", testSpecValidated)
@@ -330,6 +338,7 @@ func TestDispatchSpecs_FolderDispatch(t *testing.T) {
 }
 
 func TestDispatchSpecs_FolderDispatch_PromotesDraftedNonLeaf(t *testing.T) {
+	t.Parallel()
 	h, ws := newDispatchTestHandler(t)
 	// Validated root, a drafted intermediate non-leaf, and a leaf under it.
 	writeTestSpec(t, ws, "specs/local/root.md", testSpecValidated)
@@ -348,6 +357,7 @@ func TestDispatchSpecs_FolderDispatch_PromotesDraftedNonLeaf(t *testing.T) {
 }
 
 func TestDispatchSpecs_FolderDispatch_RejectsUnvalidatedParent(t *testing.T) {
+	t.Parallel()
 	h, ws := newDispatchTestHandler(t)
 	// A drafted (not validated) non-leaf must be validated before folder dispatch.
 	writeTestSpec(t, ws, "specs/local/parent.md", testSpecDrafted)
@@ -368,6 +378,7 @@ func TestDispatchSpecs_FolderDispatch_RejectsUnvalidatedParent(t *testing.T) {
 }
 
 func TestDispatchSpecs_SpecSourcePath(t *testing.T) {
+	t.Parallel()
 	h, ws := newDispatchTestHandler(t)
 	writeTestSpec(t, ws, "specs/local/source.md", testSpecValidated)
 
@@ -388,6 +399,7 @@ func TestDispatchSpecs_SpecSourcePath(t *testing.T) {
 }
 
 func TestDispatchSpecs_EmptyPaths(t *testing.T) {
+	t.Parallel()
 	h, _ := newDispatchTestHandler(t)
 
 	w, _ := doDispatch(t, h, []string{}, false)
@@ -398,6 +410,7 @@ func TestDispatchSpecs_EmptyPaths(t *testing.T) {
 }
 
 func TestDispatchSpecs_SpecNotFound(t *testing.T) {
+	t.Parallel()
 	h, _ := newDispatchTestHandler(t)
 
 	w, resp := doDispatch(t, h, []string{"specs/nonexistent.md"}, false)
@@ -414,6 +427,7 @@ func TestDispatchSpecs_SpecNotFound(t *testing.T) {
 }
 
 func TestDispatchSpecs_Tags(t *testing.T) {
+	t.Parallel()
 	h, ws := newDispatchTestHandler(t)
 	writeTestSpec(t, ws, "specs/local/tagged.md", testSpecValidated)
 
@@ -450,6 +464,7 @@ func doUndispatch(t *testing.T, h *Handler, paths []string) (*httptest.ResponseR
 }
 
 func TestUndispatchSpecs_CancelsBacklogTask(t *testing.T) {
+	t.Parallel()
 	h, ws := newDispatchTestHandler(t)
 	writeTestSpec(t, ws, "specs/local/cancel.md", testSpecValidated)
 
@@ -494,6 +509,7 @@ func TestUndispatchSpecs_CancelsBacklogTask(t *testing.T) {
 }
 
 func TestUndispatchSpecs_DoneTask(t *testing.T) {
+	t.Parallel()
 	h, ws := newDispatchTestHandler(t)
 	writeTestSpec(t, ws, "specs/local/done.md", testSpecValidated)
 
@@ -534,6 +550,7 @@ func TestUndispatchSpecs_DoneTask(t *testing.T) {
 }
 
 func TestUndispatchSpecs_NotDispatched(t *testing.T) {
+	t.Parallel()
 	h, ws := newDispatchTestHandler(t)
 	writeTestSpec(t, ws, "specs/local/notdispatched.md", testSpecValidated)
 
@@ -550,6 +567,7 @@ func TestUndispatchSpecs_NotDispatched(t *testing.T) {
 }
 
 func TestUndispatchSpecs_SpecReturnsToValidated(t *testing.T) {
+	t.Parallel()
 	h, ws := newDispatchTestHandler(t)
 	writeTestSpec(t, ws, "specs/local/revalidate.md", testSpecValidated)
 
@@ -581,6 +599,7 @@ func TestUndispatchSpecs_SpecReturnsToValidated(t *testing.T) {
 // --- SpecCompletionHook tests ---
 
 func TestCompletionHook_UpdatesSpecStatus(t *testing.T) {
+	t.Parallel()
 	_, ws := newDispatchTestHandler(t)
 	writeTestSpec(t, ws, "specs/local/hooktest.md", testSpecValidated)
 
@@ -599,11 +618,13 @@ func TestCompletionHook_UpdatesSpecStatus(t *testing.T) {
 }
 
 func TestCompletionHook_NoSpecPath(t *testing.T) {
+	t.Parallel()
 	hook := SpecCompletionHook(func() []string { return []string{t.TempDir()} }, nil)
 	hook(store.Task{}) // no-op, no crash
 }
 
 func TestCompletionHook_SpecFileNotFound(t *testing.T) {
+	t.Parallel()
 	hook := SpecCompletionHook(func() []string { return []string{t.TempDir()} }, nil)
 	hook(store.Task{
 		SpecSourcePath: "specs/nonexistent.md",
@@ -611,6 +632,7 @@ func TestCompletionHook_SpecFileNotFound(t *testing.T) {
 }
 
 func TestDispatch_ArchivedSpecRejectedWithMessage(t *testing.T) {
+	t.Parallel()
 	h, ws := newDispatchTestHandler(t)
 	archivedSpec := strings.Replace(testSpecValidated, "status: validated", "status: archived", 1)
 	writeTestSpec(t, ws, "specs/local/archived.md", archivedSpec)
@@ -629,6 +651,7 @@ func TestDispatch_ArchivedSpecRejectedWithMessage(t *testing.T) {
 }
 
 func TestDispatch_ArchivedDependencyTreatedAsSatisfied(t *testing.T) {
+	t.Parallel()
 	h, ws := newDispatchTestHandler(t)
 
 	archivedDep := strings.Replace(testSpecValidated, "status: validated", "status: archived", 1)
@@ -673,6 +696,7 @@ Depends on an archived spec, should still dispatch without blocker edge.
 }
 
 func TestDispatch_ArchivedDependencyInBatch(t *testing.T) {
+	t.Parallel()
 	h, ws := newDispatchTestHandler(t)
 
 	archivedSpec := strings.Replace(testSpecValidated, "status: validated", "status: archived", 1)
@@ -702,6 +726,7 @@ func TestDispatch_ArchivedDependencyInBatch(t *testing.T) {
 }
 
 func TestCompletionHook_AlreadyComplete(t *testing.T) {
+	t.Parallel()
 	_, ws := newDispatchTestHandler(t)
 	completeSpec := strings.Replace(testSpecValidated, "status: validated", "status: complete", 1)
 	writeTestSpec(t, ws, "specs/local/already.md", completeSpec)
@@ -741,6 +766,7 @@ func (b *failOnInProgressBackend) SaveTask(t *store.Task) error {
 // discarded and RunBackground was called for a task the store still believed
 // was in backlog.
 func TestDispatchSpecs_RunStatusWriteFailureSkipsRunner(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	configDir := t.TempDir()
 
@@ -791,6 +817,7 @@ func (b *failOnCancelledBackend) SaveTask(t *store.Task) error {
 // to while the event trail claimed it had been cancelled. The spec must keep
 // its linkage when the cancel does not land.
 func TestUndispatchSpecs_KeepsLinkageWhenCancelFails(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 
 	fsBackend, err := store.NewFilesystemBackend(t.TempDir())
