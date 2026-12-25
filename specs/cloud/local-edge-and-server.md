@@ -1,0 +1,284 @@
+---
+title: "Local Edge and Server: Any Sign-In, Organizations, Separate Work"
+status: drafted
+depends_on:
+  - specs/cloud/latere-integration/coordination-plane.md
+affects:
+  - internal/cli/
+  - internal/handler/
+  - internal/workspace/
+  - internal/store/
+  - internal/auth/
+  - internal/coordinator/
+  - internal/apicontract/
+  - frontend/src/shell/
+  - frontend/src/stores/
+  - docs/
+effort: xlarge
+created: 2026-12-25
+updated: 2026-12-25
+author: changkun
+dispatched_task_id: null
+---
+
+# Local Edge and Server: Any Sign-In, Organizations, Separate Work
+
+Wallfacer has two jobs that need different things. On a person's computer it runs
+agents on their code. On a server it brings people together. Today one set of
+handlers does both and asks a flag which one it is. This spec gives each its own
+part around a shared core, lets people sign in through any provider, and gives
+wallfacer organizations of its own.
+
+## Problem
+
+- **One open workspace for the whole process.** `workspace.Manager` has one
+  current workspace. When one person opens another one, everybody who uses that
+  server is moved. The automation switches, the breakers, the chat and the
+  routines exist once as well.
+- **The mode is spread out.** `WALLFACER_CLOUD` is asked in about nine places, from
+  the start of the program to the names of tasks.
+- **Sign-in works with latere.ai only.** The client has fixed paths instead of
+  reading the provider's discovery document, needs an access token that is a JWT,
+  takes organizations from `/me/orgs`, and mints tokens at `/actor-tokens`. Google,
+  Keycloak and Auth0 lack some or all of these. GitHub signs people in with OAuth 2
+  and gives no ID token at all.
+- **An organization is a word in a token.** Wallfacer has no members and no
+  invitations. Going to another organization ends the session and signs the person
+  in again.
+- **Requests reach past what they may see.** Found while reading the code, not
+  tried on a running server:
+
+  | Where | What happens |
+  |---|---|
+  | `CreateTask`, `CreateRoutine` | Write into the open workspace, also when it is hidden from the caller |
+  | `PUT /api/config` with `workspace_groups` | Replaces the workspaces of all organizations |
+  | `PUT /api/config` with a switch | Changes the automation of a hidden workspace |
+  | Whiteboard | Is read and written without a look at who asks |
+  | Terminal | Gives a shell with the server's environment to a caller who sees no workspace |
+
+## The two parts
+
+| | Edge | Server |
+|---|---|---|
+| Started with | `wallfacer run` | `wallfacer web` |
+| Is | Where the code is | Where people meet |
+| Owns | Checkouts, worktrees, agent processes, the commit queue, git and model credentials, the terminal | People, sessions, organizations, members, comments, messages, what a team sees of a board |
+| People | One | Up to about 50 in an organization |
+| Works offline and signed out | Yes, with everything it owns | No |
+| Storage | Files | Postgres |
+| Never | Listens to the network without a key | Runs an agent, opens a shell, or holds code |
+
+The last row is the important one. A server that runs agents for many people runs
+code of strangers next to each other, which needs isolation that wallfacer does
+not have. As long as agents run on edges, the server needs none, and code stays
+where it is. Runs on a remote machine stay the subject of the
+[hosted executor](latere-integration/topos-remote-executor.md).
+
+It stays one program. The two commands put different parts around the same core:
+
+```
+internal/edge     folder window, terminal, server key, keyring, connection to a server
+internal/server   sign-in, sessions, organizations, members, invitations
+        \            /
+         the core    boards, tasks, chats, specs, comments; takes a scope, knows no mode
+```
+
+The core imports neither of the others and no library for sign-in. A test checks
+the imports, as one does for `internal/agentgraph` today. `WALLFACER_CLOUD` goes
+away: a route that only one part has is registered by that part.
+
+## Scope: what a request is about
+
+```go
+// A Scope is who asks, and for which board. Each handler is given one.
+type Scope struct {
+	Person Person
+	Org    OrgID
+	Role   Role
+	Board  *Board // nil for requests that are about no workspace
+}
+
+// A Board is one open workspace with all that belongs to it alone.
+type Board struct {
+	Store    *store.Store
+	Folders  []string
+	Switches Switches // and the breakers of its watchers, its limits,
+	Chats    *agentsession.Runtime // its chats and its routines
+}
+```
+
+The scope is made in one place, before the handler, from the address:
+`/api/o/{org}/w/{workspace}/tasks/…`. That place looks up the membership and the
+workspace and answers 404 when the person may not see it. A handler cannot forget
+the check, because it has no other way to a store. This closes the table above as
+a whole and not case by case.
+
+Two tabs can then show two workspaces, or two organizations. On an edge without a
+sign-in there is one organization, `local`, and one person, its owner, so the
+core has no special case for "nobody".
+
+## Sign-in
+
+```go
+// A Provider signs a person in through another service.
+type Provider interface {
+	// Start sends the browser to the service. The state comes back unchanged.
+	Start(w http.ResponseWriter, r *http.Request, state string)
+	// Finish reads the answer that the browser brings back.
+	Finish(r *http.Request) (Identity, error)
+}
+
+// An Identity is what a provider says about a person. Issuer and Subject name
+// them for good; the others can change.
+type Identity struct {
+	Issuer, Subject      string
+	Name, Email, Picture string
+}
+```
+
+Two implementations are enough:
+
+- **`oidc`** for each service that has a discovery document: latere.ai, Google,
+  Keycloak, Entra ID, Okta, Authelia. It checks the ID token and asks for nothing
+  that is not in the standard.
+- **`github`**, where the person is read from `GET /user` with the token that the
+  sign-in gives, and the subject is their numeric id.
+
+**Everything after `Finish` is wallfacer's own.** The session is a random id in a
+cookie and a row in the database. The provider's tokens are not kept. This makes
+a session independent of how long a provider's token lives, lets an owner end
+sessions, and lets a person change the organization without signing in again.
+
+A person can have several identities. They add one while they are signed in with
+another. Wallfacer **never joins two by their email address**: a provider that does
+not check addresses would let one person take the account of another.
+
+Latere is a provider like the others. What only Latere has (runs on the platform,
+its models) is a connection of a person to that platform, made separately and
+missing without harm.
+
+## Organizations
+
+| Table | Holds |
+|---|---|
+| `people` | Name, picture |
+| `identities` | Issuer and subject, unique together, and the person |
+| `sessions` | The hash of the id, the person, the end |
+| `organizations` | Name, short name for the address |
+| `memberships` | Organization, person, role |
+| `invitations` | The hash of the link, the organization, the end, who used it |
+
+- **Two roles.** An *owner* manages members, invitations and the organization. A
+  *member* does everything else. A third role is added when somebody needs it.
+- **The personal account is an organization with one member**, made at the first
+  sign-in. Work without an owner no longer exists, and neither does the rule that
+  shows it to some and not to others.
+- **An invitation is a link** that works once and for seven days. No mail server
+  is needed.
+- **Membership is read for each request.** Somebody who is removed is out at once,
+  not when a token ends.
+
+| Belongs to | What |
+|---|---|
+| The organization | Workspaces, tasks, routines, chats, comments, messages, limits, agents and fleets |
+| The person | Name, sessions, appearance, language |
+| The edge | Folders, credentials, processes, settings of the machine |
+
+## How an edge joins a server
+
+The connection exists: one outbound WebSocket from the edge
+([coordination plane](latere-integration/coordination-plane.md)). What changes is
+who the edge proves itself to. `wallfacer auth login --server <address>` opens
+the server in a browser, the person confirms a code there, and the server gives
+the edge a token **of its own**. The coordinator then needs no actor token from
+Latere, so comments work with each provider.
+
+## Storage and scale
+
+- `store.StorageBackend` is the seam. The edge keeps the files. The server gets a
+  Postgres implementation in which each key begins with the organization and the
+  workspace.
+- A board stays in memory while it is open, as today. For the assumed size that is
+  cheap: 10,000 tasks of one organization are some tens of megabytes.
+- **One server process at first.** Live updates and the commit order live in it.
+  For a second process each board needs one process that owns it (a lease in the
+  database) and requests that are passed on to it. The design leaves room for that
+  because nothing outside a `Board` holds its state. It is not built before it is
+  needed.
+
+## Assumptions
+
+- Organizations are teams: up to about 50 people, 10,000 tasks and 100 agents at
+  the same time. A server has up to about 100 organizations.
+- Members of an organization trust each other with everything in it, except for
+  managing members.
+- Everybody who runs agents has a computer or a machine of their team on which an
+  edge runs.
+
+## Constraints
+
+- An edge without a network and without a sign-in keeps every function it has.
+- The [data boundary](data-boundary-enforcement.md) stays: code, changes and output
+  of agents do not go to the server.
+- Tasks, workspaces and chats that exist are kept. Records with an organization of
+  Latere are given to the matching organization when a person of it signs in for
+  the first time.
+
+## What this changes in earlier decisions
+
+| Spec | It said | Now |
+|---|---|---|
+| [third-party-oidc](../identity/third-party-oidc.md) | GitHub is out of scope; gaps are closed in `authkit` | GitHub is a provider. This spec replaces that one |
+| [multi-user-collaboration](../identity/multi-user-collaboration.md) | No people or organizations in wallfacer; one process per organization | Wallfacer has both; one process for all |
+| [latere-integration](latere-integration.md) | Identity is Latere's | Sign-in is any provider's. The platform's features still need Latere |
+| [platform-native](../shared/platform-native.md) | A hosted board is no goal | Stays. The server runs no agents |
+
+Removing the [GitHub integration](../shared/platform-native/remove-github-integration.md)
+is about pull requests and tokens, not about signing in with GitHub. Both can be
+true.
+
+## Steps
+
+1. **Close the gaps** in the table above, each with a test. This waits for nothing.
+2. **Scope and board.** The workspace is in the address, and what belongs to one
+   workspace leaves `Handler`. Useful on an edge alone: two workspaces in two tabs.
+3. **Two parts.** `internal/edge` and `internal/server`; the flag goes away.
+4. **Sign-in** with `oidc` and `github`, and wallfacer's sessions.
+5. **Organizations**, invitations and the switch.
+6. **Edges join a server** with its token; comments work for all providers.
+7. **The board of a team**, in the form that question 1 decides.
+
+## Tests
+
+- For each route: somebody outside the organization gets 404, for a read and for a
+  write. The test goes through the table of routes, so a new one cannot be missed.
+- Two people with two workspaces open do not see each other's changes.
+- Sign-in against a stand-in for a provider that has only what the standard
+  requires: an access token that is no JWT, no list of organizations.
+- Two identities with the same email address are two people.
+- A member who is removed gets 404 at the next request.
+- An edge with no network passes the tests it passes today.
+
+## Open questions
+
+1. **Where is the truth about a task of a team?**
+
+   | | On the edge that runs it | On the server |
+   |---|---|---|
+   | The server has | A copy of chosen fields | The task |
+   | Others can | Look, comment, send messages | Also create, start and edit |
+   | Without a network | Everything works | Agents finish what runs; nothing new starts |
+   | Prompts leave the computer | No | Yes, which changes the data boundary |
+   | Fits earlier decisions | Yes: "relay, never a mirror" | No |
+
+   Suggested: the edge first. It is enough for seeing and discussing each other's
+   work, and it can grow into the other one.
+2. **Organizations of its own, or those of the provider?** GitHub, Latere and
+   Keycloak each have groups of their own shape, and Google has none. Suggested:
+   wallfacer's own. Taking over members from a provider can be added.
+3. **Are workspaces that nobody looks at automated?** Today only the open one is.
+   With several boards at once there is no such one. Suggested: each board follows
+   its own switches, and a limit for the whole edge keeps the number of agents in
+   bounds.
+4. **What does `wallfacer run` offer without settings?** Today: sign in to latere.ai.
+   Suggested: nothing. An edge needs no sign-in until it joins a server.

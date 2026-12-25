@@ -16,6 +16,10 @@ dispatched_task_id: null
 
 # Third-Party OIDC
 
+> [Local edge and server](../cloud/local-edge-and-server.md) proposes to replace
+> this spec: any provider with a discovery document, GitHub, and sessions and
+> organizations of wallfacer's own. This page stays until that is decided.
+
 > The bring-your-own-cloud posture for the Latere identity and sandbox
 > services is defined platform-side; align this spec with it when picked up.
 
