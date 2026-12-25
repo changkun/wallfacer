@@ -8,7 +8,7 @@ affects:
   - go.mod
   - internal/agentgraph/
   - internal/adversarial/
-  - internal/handler/tasks_autoimplement.go
+  - internal/handler/review.go
   - internal/runner/
   - internal/agentsession/
   - internal/harness/

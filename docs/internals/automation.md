@@ -54,7 +54,7 @@ In addition, the working copies must exist. Those of repositories with a remote 
 
 ## Review
 
-A review lets agents argue about a change. One agent, the proposer, defends it, and one or more critics attack it in rounds. The proposer is always Claude Code and continues a copy of the session that wrote the change. The critics take turns between Claude Code and Codex. The debate itself is in `internal/adversarial`, the watcher and the storing of the result in `runReview` in `internal/handler/tasks_autoimplement.go`.
+A review lets agents argue about a change. One agent, the proposer, defends it, and one or more critics attack it in rounds. The proposer is always Claude Code and continues a copy of the session that wrote the change. The critics take turns between Claude Code and Codex. The debate itself is in `internal/adversarial`, the watcher and the storing of the result in `runReview` in `internal/handler/review.go`.
 
 When the switch is on, a review takes the place of the test for every task with a session. A task without one is tested instead. At most two reviews run at once.
 

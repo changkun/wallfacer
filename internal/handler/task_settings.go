@@ -220,3 +220,30 @@ func checkDependencies(ctx context.Context, s *store.Store, id uuid.UUID, depend
 	}
 	return nil
 }
+
+// taskReachable reports whether target is reachable from start by following
+// DependsOn edges (i.e., target is a transitive dependency of start).
+// Used to detect cycles before accepting a new dependency edge.
+func taskReachable(taskList []store.Task, start, target uuid.UUID) bool {
+	adj := make(map[uuid.UUID][]uuid.UUID, len(taskList))
+	for _, t := range taskList {
+		for _, s := range t.DependsOn {
+			if id, err := uuid.Parse(s); err == nil {
+				adj[t.ID] = append(adj[t.ID], id)
+			}
+		}
+	}
+	visited := make(map[uuid.UUID]bool)
+	var dfs func(uuid.UUID) bool
+	dfs = func(cur uuid.UUID) bool {
+		if cur == target {
+			return true
+		}
+		if visited[cur] {
+			return false
+		}
+		visited[cur] = true
+		return slices.ContainsFunc(adj[cur], dfs)
+	}
+	return dfs(start)
+}
