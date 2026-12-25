@@ -263,8 +263,8 @@ All variables live in `~/.wallfacer/.env` unless set in the shell environment, w
 | `WALLFACER_PROMPT_HISTORY_LIMIT` | | Cap on retained prompt revisions per task |
 | `WALLFACER_RETRY_HISTORY_LIMIT` | | Cap on retained retry records per task |
 | `WALLFACER_REFINE_SESSIONS_LIMIT` | | Cap on retained refine sessions per task |
-| `WALLFACER_COORDINATION` | on | Set `0` to disable the coordination connector when signed in |
-| `WALLFACER_COORDINATION_URL` | derived | Override the coordination endpoint for staging or self-hosted deployments |
+| `WALLFACER_COORDINATION_URL` | | Address of the comment server that shares [comments on specs](plan.md#comments), `wss://<host>/api/coordination/ws`. Without it there are no comments, and Wallfacer connects to no such server |
+| `WALLFACER_COORDINATION` | on | Set `0` to keep a signed-in Wallfacer from connecting to the comment server until somebody turns comments on in Plan |
 | `WALLFACER_DATABASE_URL` | | Postgres DSN for cloud-mode spec comment storage |
 
 ### Sign-in and cloud (OIDC)

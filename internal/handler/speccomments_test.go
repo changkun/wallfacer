@@ -247,9 +247,10 @@ func TestGitHeadAndBlobSHA(t *testing.T) {
 
 // stubToggle is a CoordinationToggle whose state the test sets directly.
 type stubToggle struct {
-	optedIn, signedIn, connected, authRejected bool
+	noServer, optedIn, signedIn, connected, authRejected bool
 }
 
+func (s *stubToggle) HasServer() bool    { return !s.noServer }
 func (s *stubToggle) OptedIn() bool      { return s.optedIn }
 func (s *stubToggle) SetOptedIn(v bool)  { s.optedIn = v }
 func (s *stubToggle) Connected() bool    { return s.connected }
@@ -266,6 +267,8 @@ func TestCoordinationStatusUnauthorized(t *testing.T) {
 		toggle    *stubToggle
 		wantState string
 	}{
+		{"no server comes before what else is missing", &stubToggle{noServer: true}, "no-server"},
+		{"no server, signed in", &stubToggle{noServer: true, optedIn: true, signedIn: true}, "no-server"},
 		{"unauthorized", &stubToggle{optedIn: true, signedIn: true, authRejected: true}, "unauthorized"},
 		{"connecting", &stubToggle{optedIn: true, signedIn: true}, "connecting"},
 		{"connected wins over auth flag", &stubToggle{optedIn: true, signedIn: true, connected: true, authRejected: true}, "connected"},

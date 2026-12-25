@@ -1,6 +1,7 @@
 // The comments that the people of a repository leave on its specs. They are
-// shared through latere.ai, once a person has turned that on. A change is sent
-// off and comes back over the stream, so the list always is what the server has.
+// shared through a comment server, which the person who runs Wallfacer names,
+// once a person has turned that on. A change is sent off and comes back over
+// the stream, so the list always is what the server has.
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { api } from '../api/client';
@@ -20,6 +21,8 @@ export const useCommentStore = defineStore('specComments', () => {
   // knows accounts at all.
   const signedOut = computed(() => !!config.server?.auth_enabled && auth.loaded && !auth.me);
   const allowed = computed(() => !!config.server && (!config.server.auth_enabled || !!auth.me));
+  /** No comment server is set up, so signing in or turning comments on changes nothing. */
+  const noServer = computed(() => status.value?.state === 'no-server');
   const available = computed(() => allowed.value && !!status.value?.available);
   const on = computed(() => available.value && !!status.value?.opted_in);
   const failed = ref('');
@@ -39,6 +42,8 @@ export const useCommentStore = defineStore('specComments', () => {
       failed.value = `The comments could not be loaded. ${reason(e)}`;
     }
   }
+  /** Whether the status can become another one while Wallfacer runs. */
+  const mayChange = computed(() => allowed.value && status.value?.available !== false);
   async function loadStatus() {
     status.value = await api<CoordinationStatus>('GET', '/api/coordination/status');
   }
@@ -59,7 +64,7 @@ export const useCommentStore = defineStore('specComments', () => {
 
   const send = (body: Record<string, unknown>) => api('POST', '/api/spec-comments', body);
   return {
-    threads, status, signedOut, allowed, available, on, trouble, authorOf, load, loadStatus, turnOn,
+    threads, status, signedOut, noServer, available, mayChange, on, trouble, authorOf, load, loadStatus, turnOn,
     create: (path: string, body: string, from: number, to: number) => send({ op: 'create', spec: path, body, start_line: from, end_line: to }),
     reply: (t: SpecCommentThread, body: string) => send({ op: 'reply', spec: t.spec_path, thread_id: t.id, body }),
     file: (t: SpecCommentThread, op: 'resolve' | 'reopen' | 'outdated') => send({ op, spec: t.spec_path, thread_id: t.id }),
@@ -68,8 +73,9 @@ export const useCommentStore = defineStore('specComments', () => {
 
 const TROUBLE: Record<CoordinationState, string> = {
   connected: '',
-  connecting: 'Connecting to latere.ai…',
+  connecting: 'Connecting to the comment server…',
+  'no-server': '',
   'opted-out': '',
   'signed-out': 'Not connected: Wallfacer is not signed in to latere.ai.',
-  unauthorized: 'Not connected: the sign-in to latere.ai has expired. Sign in again.',
+  unauthorized: 'Not connected: the comment server refuses your sign-in. Sign in again, or ask whoever runs the server.',
 };

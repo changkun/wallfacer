@@ -153,9 +153,12 @@ export interface CoordinationOptIn {
 }
 
 /** coordinationState is what a person has to know about the connection. */
-export type CoordinationState = 'connected' | 'connecting' | 'opted-out' | 'signed-out' | 'unauthorized';
+export type CoordinationState = 'connected' | 'connecting' | 'no-server' | 'opted-out' | 'signed-out' | 'unauthorized';
 
-/** coordinationStatus has only Available when this server cannot share comments. */
+/**
+ * coordinationStatus has nothing but State when no comment server is
+ * configured, and nothing at all when this server never shares comments.
+ */
 export interface CoordinationStatus {
   available: boolean;
   opted_in: boolean;

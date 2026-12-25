@@ -13,7 +13,6 @@ import { useConfigStore } from '../stores/config';
 import { useSpecStore } from '../stores/specs';
 import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
-import { useCommentStore } from './comments';
 import CommentNotices from './CommentNotices.vue';
 import LiveComments from './LiveComments.vue';
 import PlanStart from './PlanStart.vue';
@@ -27,7 +26,6 @@ import { usePlanAddress } from './usePlanAddress';
 const auth = useAuthStore();
 const config = useConfigStore();
 const specs = useSpecStore();
-const comments = useCommentStore();
 
 usePlanAddress();
 const { width, folded, fold, resize, drag } = usePaneWidth();
@@ -63,7 +61,7 @@ const folder = computed(() => specs.focusedSpecFolder || config.folders[0] || ''
 </script>
 
 <template>
-  <LiveComments v-if="comments.allowed" />
+  <LiveComments />
   <PlanStart v-if="empty" />
   <div v-else class="plan" :class="{ 'has-page': open }">
     <SpecList v-show="!folded" class="plan__list" :style="{ '--list-width': `${width}px` }" @fold="fold(true)" />

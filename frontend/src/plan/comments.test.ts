@@ -48,9 +48,9 @@ async function write(text: string, within: ParentNode = card()) {
 }
 
 describe('who can comment', () => {
-  it('nothing is asked for while nobody is signed in', async () => {
+  it('no comment is asked for while nobody is signed in', async () => {
     await open({ auth: true });
-    expect(asked()).toEqual([]);
+    expect(asked()).toEqual(['GET /api/coordination/status']);
     expect(FakeEventSource.all.some((s) => s.url.includes('spec-comments'))).toBe(false);
     expect(document.body.textContent).toContain('Sign in to comment on specs.');
     expect(() => control(/^Comments/)).toThrow();
@@ -59,18 +59,37 @@ describe('who can comment', () => {
     await open({ auth: true, me: { principal_id: 'me', name: 'Ada' } });
     expect(card().textContent).toContain('Why is that?');
   });
+  it.each([['signed out', { auth: true }], ['signed in', { auth: true, me: { principal_id: 'me', name: 'Ada' } }]])('without a comment server, says what is missing to somebody who is %s', async (_, who) => {
+    status = { available: false, opted_in: false, signed_in: false, connected: false, state: 'no-server' };
+    await open(who);
+    const page = document.body.textContent!;
+    expect(page).toContain('Comments on specs need a comment server');
+    expect(page).toContain('WALLFACER_COORDINATION_URL');
+    expect(page).not.toMatch(/Connecting|Sign in to comment/);
+    expect(control('How to run a comment server').getAttribute('href')).toBe('/docs/guide/plan#running-a-comment-server');
+    expect(() => control('Turn on')).toThrow();
+    // No stream is opened either, which would be tried again and again.
+    expect(asked()).toEqual(['GET /api/coordination/status']);
+    expect(FakeEventSource.all.some((s) => s.url.includes('spec-comments'))).toBe(false);
+  });
+  it('a server that never shares comments shows none and opens no stream', async () => {
+    status = { available: false, opted_in: false, signed_in: false, connected: false };
+    await open({ auth: true, me: { principal_id: 'me', name: 'Ada' } });
+    expect(document.body.textContent).not.toMatch(/comment/i);
+    expect(FakeEventSource.all.some((s) => s.url.includes('spec-comments'))).toBe(false);
+  });
   it('comments that are off can be turned on, and say what that means', async () => {
     status.opted_in = false;
     await open();
     answers['POST /api/coordination/opt-in'] = () => { status.opted_in = true; return {}; };
-    expect(document.body.textContent).toContain('shared through latere.ai');
+    expect(document.body.textContent).toContain('the comment server shares them with everybody in your organization');
     await press('Turn on');
     expect(card().textContent).toContain('Why is that?');
   });
-  it('a lost connection is told', async () => {
-    status = { ...status, connected: false, state: 'unauthorized' };
+  it.each([['unauthorized', 'the comment server refuses your sign-in'], ['connecting', 'Connecting to the comment server…']])('a connection that is %s is told', async (state, text) => {
+    status = { ...status, connected: false, state };
     await open();
-    expect(document.body.textContent).toContain('the sign-in to latere.ai has expired');
+    expect(document.body.textContent).toContain(text);
   });
 });
 
@@ -93,10 +112,10 @@ describe('a thread', () => {
   });
   it('keeps an answer that was not sent, and says why', async () => {
     await open();
-    answers[POST] = new Refusal(502, 'latere.ai does not answer.');
+    answers[POST] = new Refusal(502, 'The comment server does not answer.');
     await press(/^P1 ?Person 1/);
     await write('My answer');
-    expect(alerts()[0]).toBe('This was not sent. latere.ai does not answer.');
+    expect(alerts()[0]).toBe('This was not sent. The comment server does not answer.');
     expect(card().querySelector('textarea')!.value).toBe('My answer');
   });
   it('is resolved, and comes back when resolved ones are shown', async () => {

@@ -4,7 +4,6 @@
 package cli
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -29,11 +28,6 @@ import (
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
-// defaultCoordinationURL is the wallfacerd coordinator endpoint a local instance
-// dials. Overridable with WALLFACER_COORDINATION_URL for staging or self-hosted
-// deployments.
-const defaultCoordinationURL = "wss://wf.latere.ai/api/coordination/ws"
-
 // coordinationGate holds the runtime opt-in switch. It is the data-boundary
 // gate: while it is closed, the connector dials nothing and emits
 // nothing. The settings UI flips it without restarting the connector, which
@@ -42,6 +36,11 @@ const defaultCoordinationURL = "wss://wf.latere.ai/api/coordination/ws"
 type coordinationGate struct {
 	optedIn atomic.Bool
 	path    string // persistence file; empty disables persistence
+	// server is the address of the comment server from
+	// WALLFACER_COORDINATION_URL. There is no default: the connector shows the
+	// server a token of the person, and no name is known to be held by somebody
+	// whom that person trusts.
+	server string
 
 	// connected and signedIn report live state for the status surface, set once
 	// the connector exists. Nil-safe: a disabled connector reports false for both.
@@ -49,6 +48,9 @@ type coordinationGate struct {
 	signedIn     func() bool
 	authRejected func() bool
 }
+
+// HasServer reports whether there is a comment server to connect to.
+func (g *coordinationGate) HasServer() bool { return g.server != "" }
 
 func (g *coordinationGate) OptedIn() bool { return g.optedIn.Load() }
 
@@ -92,8 +94,8 @@ func loadOptIn(path, configured string) bool {
 }
 
 // startCoordination connects the instance to the coordinator, over which people
-// share spec comments. Nothing is dialed before there is a login and the user
-// has not opted out.
+// share spec comments. Nothing is dialed unless one is configured, there is a
+// login and the user has not opted out.
 func startCoordination(ctx context.Context, h *handler.Handler, configDir string, wsMgr *workspace.Manager, a account, settings serverSettings) {
 	relay := handler.NewCommentRelay()
 	h.SetCommentRelay(relay)
@@ -116,11 +118,19 @@ func startCoordination(ctx context.Context, h *handler.Handler, configDir string
 // startCoordinationClient wires and runs the outbound coordination connector in
 // a goroutine. It returns the gate so the settings layer can toggle opt-in. The
 // connector self-gates on sign-in (a stored token) and opt-in, so calling this
-// unconditionally is safe: nothing dials until both hold.
+// unconditionally is safe: nothing dials until both hold. Without a comment
+// server there is no connector.
 func startCoordinationClient(ctx context.Context, configDir string, settings serverSettings, wsMgr *workspace.Manager, relay *handler.CommentRelay, tokenStore cli.TokenStore, authCfg authConfigForRefresh, logger *slog.Logger) *coordinationGate {
-	gate := &coordinationGate{path: filepath.Join(configDir, "coordination-opt-in")}
+	gate := &coordinationGate{
+		path:   filepath.Join(configDir, "coordination-opt-in"),
+		server: settings.lookup("WALLFACER_COORDINATION_URL"),
+	}
 	gate.optedIn.Store(loadOptIn(gate.path, settings.lookup("WALLFACER_COORDINATION")))
 
+	if !gate.HasServer() {
+		logger.Info("coordination: no comment server; WALLFACER_COORDINATION_URL is not set")
+		return gate
+	}
 	if tokenStore == nil {
 		logger.Warn("coordination: token store unavailable; connector disabled")
 		return gate
@@ -135,12 +145,10 @@ func startCoordinationClient(ctx context.Context, configDir string, settings ser
 	// token, so a long-running instance stays connected past token expiry.
 	oidcClient := oidc.New(oidc.Config{AuthURL: authCfg.AuthURL, ClientID: authCfg.ClientID})
 
-	url := cmp.Or(settings.lookup("WALLFACER_COORDINATION_URL"), defaultCoordinationURL)
-
 	tokenFunc := coordinationTokenFunc(ctx, tokenStore, oidcClient, coordinationMinter(oidcClient, authCfg.Audience))
 	gate.signedIn = func() bool { _, ok := tokenFunc(); return ok }
 	cfg := client.Config{
-		URL:      url,
+		URL:      gate.server,
 		Token:    tokenFunc,
 		OptedIn:  gate.OptedIn,
 		Manifest: coordinationManifestFunc(instanceID, versionName(), wsMgr),

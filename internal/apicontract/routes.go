@@ -274,7 +274,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/coordination/status", Name: "GetCoordinationStatus",
-		Description: "Report whether the coordination opt-in is enabled (and available).",
+		Description: "Report what stands between this server and shared comments: state is no-server without WALLFACER_COORDINATION_URL, signed-out, opted-out, connecting, unauthorized or connected.",
 		Tags:        []string{"spec-comments"},
 	},
 	{

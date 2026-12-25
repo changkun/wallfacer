@@ -39,6 +39,7 @@ func (h *Handler) SetCommentRelay(r *CommentRelay) {
 // settings endpoints read and flip it; the connector re-reads it every cycle.
 // Connected and SignedIn surface live state for the status indicator.
 type CoordinationToggle interface {
+	HasServer() bool // a comment server is configured; without one nothing connects
 	OptedIn() bool
 	SetOptedIn(bool)
 	Connected() bool    // the outbound WebSocket to the coordinator is live
@@ -82,6 +83,7 @@ func (h *Handler) coordinationToggle() CoordinationToggle {
 type coordinationState string
 
 const (
+	coordinationNoServer   coordinationState = "no-server" // WALLFACER_COORDINATION_URL is not set
 	coordinationSignedOut  coordinationState = "signed-out"
 	coordinationOptedOut   coordinationState = "opted-out"
 	coordinationConnected  coordinationState = "connected"
@@ -89,7 +91,8 @@ const (
 	coordinationConnecting coordinationState = "connecting"
 )
 
-// coordinationStatus has only Available when this server cannot share comments.
+// coordinationStatus has nothing but State when no comment server is
+// configured, and nothing at all when this server never shares comments.
 //
 //ts:export CoordinationStatus
 type coordinationStatus struct {
@@ -107,6 +110,12 @@ func (h *Handler) GetCoordinationStatus(w http.ResponseWriter, _ *http.Request) 
 	t := h.coordinationToggle()
 	if t == nil {
 		writeCommentJSON(w, coordinationStatus{})
+		return
+	}
+	// Whether somebody is signed in is not asked: that costs a request to the
+	// identity service for a token with nowhere to go.
+	if !t.HasServer() {
+		writeCommentJSON(w, coordinationStatus{State: coordinationNoServer})
 		return
 	}
 	status := coordinationStatus{
@@ -223,7 +232,9 @@ type submitSpecCommentReq struct {
 
 var (
 	failCommentsUnavailable = newFailure(http.StatusServiceUnavailable, "spec_comments_unavailable",
-		"Comments on specs are not connected. Turn them on in the settings and sign in.")
+		"Comments on specs are not connected. Turn them on in Plan, below a spec, and sign in.")
+	failCommentServerMissing = newFailure(http.StatusServiceUnavailable, "spec_comments_no_server",
+		"Comments on specs need a comment server, and none is set up. The guide says how to add one, on the page about Plan.")
 	failSpecCommentAction = newFailure(http.StatusBadRequest, "spec_comment_action_unknown",
 		"The request does not say what to do with the comment. Reload the page and try again.")
 	failSpecWithoutRemote = newFailure(http.StatusBadRequest, "spec_without_remote",
@@ -233,6 +244,15 @@ var (
 	failSpecCommentNotFound = newFailure(http.StatusNotFound, "spec_comment_not_found",
 		"This comment does not exist any more. Reload the comments and try again.")
 )
+
+// notConnected is the failure of a comment that cannot be sent for want of a
+// connection.
+func (h *Handler) notConnected() failure {
+	if t := h.coordinationToggle(); t != nil && !t.HasServer() {
+		return failCommentServerMissing
+	}
+	return failCommentsUnavailable
+}
 
 // SubmitSpecComment sends an op of the browser to the coordinator, which decides:
 // it gives out the ids, adds who wrote the comment and sends the result back to
@@ -253,7 +273,7 @@ func (h *Handler) SubmitSpecComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := relay.Submit(event); errors.Is(err, ErrCoordinatorUnavailable) {
-		fail(w, r, failCommentsUnavailable, err)
+		fail(w, r, h.notConnected(), err)
 		return
 	} else if err != nil {
 		fail(w, r, failSpecCommentNotSent, err)

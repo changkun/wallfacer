@@ -67,7 +67,8 @@ Wallfacer has no GitHub sign-in of its own. A person connects GitHub to their la
 
 People who work on the same repository can comment on each other's specs from their own computers. A central server, the coordinator, passes the comments on. A local server holds one outgoing WebSocket connection to it.
 
-- The connection is on by default for a signed-in person. `WALLFACER_COORDINATION=0` changes the default, and a choice made in the console is kept in `~/.wallfacer/coordination-opt-in` and wins. Without a sign-in nothing is ever sent.
+- `WALLFACER_COORDINATION_URL` names the coordinator. There is no default, because the server presents a token of the person to whatever answers there. Without the variable nothing is dialed and no token is asked for; `GET /api/coordination/status` answers with the state `no-server`, and the console names the variable below a spec.
+- With a coordinator, the connection is on by default for a signed-in person. `WALLFACER_COORDINATION=0` changes the default, and a choice made in the console is kept in `~/.wallfacer/coordination-opt-in` and wins. Without a sign-in nothing is ever sent.
 - The server tells the coordinator a random id of the installation, its version and the Git remotes of the open workspaces, in the form `host/owner/repo`. Local paths stay on the computer. A folder without a remote takes no part.
 - It presents an actor token and renews the sign-in when it has expired.
 - Comments are kept by the coordinator only. It stamps the author from the token, and passes a comment on within the same organization, or, for a person without one, between that person's own computers.

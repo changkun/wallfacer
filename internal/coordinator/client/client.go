@@ -64,7 +64,7 @@ const (
 // picked up on the next cycle without restarting Run. A change of the
 // workspaces is sent at once by Announce.
 type Config struct {
-	// URL is the coordinator WebSocket endpoint (wss://wf.latere.ai/api/coordination/ws).
+	// URL is the coordinator WebSocket endpoint (wss://<host>/api/coordination/ws).
 	URL string
 	// Token returns the current bearer JWT and whether the instance is signed in.
 	Token func() (string, bool)

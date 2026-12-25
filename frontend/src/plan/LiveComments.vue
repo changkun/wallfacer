@@ -1,19 +1,17 @@
 <script setup lang="ts">
-// Keeps the comments in step with the server. Mounted while they may be asked
-// for, and draws nothing.
+// Finds out whether comments can be shared and keeps them in step while they
+// can. Mounted with the plan, and draws nothing.
 import { onBeforeUnmount } from 'vue';
-import { useSse } from '../lib/useSse';
+import CommentStream from './CommentStream.vue';
 import { useCommentStore } from './comments';
 
 const comments = useCommentStore();
 // Without an answer there are no comments to show, and the text needs none.
-const load = () => { comments.load().catch(() => {}); };
-load();
-// The answer says where in the text each comment belongs now, the event does not.
-useSse({ url: '/api/spec-comments/stream', listeners: { 'spec-comment': load }, onStaleRestart: load });
-// The stream does not tell when the connection to latere.ai comes or goes.
-const timer = setInterval(() => { comments.loadStatus().catch(() => {}); }, 5000);
+const ask = () => { comments.loadStatus().catch(() => {}); };
+ask();
+// The stream does not tell when the connection to the comment server comes or goes.
+const timer = setInterval(() => { if (comments.mayChange) ask(); }, 5000);
 onBeforeUnmount(() => clearInterval(timer));
 </script>
 
-<template><slot /></template>
+<template><CommentStream v-if="comments.available" /></template>

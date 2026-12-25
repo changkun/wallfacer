@@ -100,8 +100,8 @@ func startCommand(t *testing.T, run func(addr string)) *liveServer {
 
 // startRun starts `wallfacer run` with the config directory dir. lines are
 // added to its env file. Nothing it does reaches past this machine: the agent
-// CLI is a file that is never run, and the sign-in service and the coordinator
-// are closed ports unless lines or the environment say otherwise.
+// CLI is a file that is never run, the sign-in service is a closed port unless
+// lines name another, and there is no coordinator unless they name one.
 func startRun(t *testing.T, dir string, docs fs.FS, lines ...string) *liveServer {
 	t.Helper()
 	for _, k := range []string{
@@ -111,7 +111,7 @@ func startRun(t *testing.T, dir string, docs fs.FS, lines ...string) *liveServer
 		t.Setenv(k, "")
 	}
 	env := filepath.Join(dir, ".env")
-	lines = append([]string{"WALLFACER_HOST_CLAUDE_BINARY=" + env, "AUTH_URL=http://127.0.0.1:1", "WALLFACER_COORDINATION_URL=ws://127.0.0.1:1/", "WALLFACER_SERVER_API_KEY=key-1"}, lines...)
+	lines = append([]string{"WALLFACER_HOST_CLAUDE_BINARY=" + env, "AUTH_URL=http://127.0.0.1:1", "WALLFACER_SERVER_API_KEY=key-1"}, lines...)
 	if err := os.WriteFile(env, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

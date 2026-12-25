@@ -114,7 +114,7 @@ func TestCommand_ForcedSignInReturnsToThePage(t *testing.T) {
 	dir := t.TempDir()
 	env := filepath.Join(dir, ".env")
 	for k, v := range map[string]string{
-		"WALLFACER_CLOUD": "true", "AUTH_URL": ids.URL, "WALLFACER_COORDINATION_URL": "ws://127.0.0.1:1/",
+		"WALLFACER_CLOUD": "true", "AUTH_URL": ids.URL,
 		"AUTH_CLIENT_ID": "", "AUTH_CLIENT_SECRET": "", "AUTH_REDIRECT_URL": "", "AUTH_COOKIE_KEY": "", "AUTH_AUDIENCE": "", "ENV_FILE": "",
 	} {
 		t.Setenv(k, v)
@@ -238,7 +238,8 @@ func specRepo(t *testing.T, origin, specName string) string {
 }
 
 // startSignedInRun starts a board on a repository with one spec, signed in at
-// ids and pointed at the coordinator of web. lines are added to its env file.
+// ids and pointed at the coordinator of web, or at none when web is nil. lines
+// are added to its env file.
 func startSignedInRun(t *testing.T, ids *identityService, web *liveServer, lines ...string) *liveServer {
 	t.Helper()
 	repo, dir := specRepo(t, "git@github.com:acme/app.git", "a.md"), t.TempDir()
@@ -250,7 +251,10 @@ func startSignedInRun(t *testing.T, ids *identityService, web *liveServer, lines
 	if err := ownSignIn(t).Save(&oauth2.Token{AccessToken: "login-1", Expiry: time.Now().Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
-	lines = append([]string{"AUTH_URL=" + ids.URL, "WALLFACER_COORDINATION_URL=ws" + strings.TrimPrefix(web.URL, "http") + "/api/coordination/ws"}, lines...)
+	lines = append(lines, "AUTH_URL="+ids.URL)
+	if web != nil {
+		lines = append(lines, "WALLFACER_COORDINATION_URL=ws"+strings.TrimPrefix(web.URL, "http")+"/api/coordination/ws")
+	}
 	s := startRun(t, dir, testDocsFS(), lines...)
 	s.key = ids.token(t, "wallfacer") // comments are for a signed-in user, the key alone does not open them
 	return s
@@ -354,6 +358,21 @@ func TestCommand_CoordinatorRefusesTheToken(t *testing.T) {
 	ids := newIdentityService(t)
 	s := startSignedInRun(t, ids, startWeb(t, ids, "another-service"))
 	s.waitForCoordination(t, coordination{State: "unauthorized", OptedIn: true, SignedIn: true})
+}
+
+// TestCommand_WithoutACommentServer holds that a board without a configured
+// comment server says so, and that nobody is asked for a token to show to one.
+func TestCommand_WithoutACommentServer(t *testing.T) {
+	ids := newIdentityService(t)
+	s := startSignedInRun(t, ids, nil)
+	s.waitForCoordination(t, coordination{State: "no-server"})
+	const comment = `{"op":"create","spec":"specs/local/a.md","body":"why?","start_line":1,"end_line":1}`
+	if resp, body := s.do(t, http.MethodPost, "/api/spec-comments", comment); resp.StatusCode != http.StatusServiceUnavailable || !strings.Contains(body, "spec_comments_no_server") {
+		t.Errorf("a comment without a server = %d %s, want 503 with spec_comments_no_server", resp.StatusCode, body)
+	}
+	if _, bearers := ids.asked("/actor-tokens"); len(bearers) != 0 {
+		t.Errorf("asked for %d tokens for a comment server that does not exist", len(bearers))
+	}
 }
 
 // TestCommand_CoordinationOffInTheEnvFile holds that the switch counts in the

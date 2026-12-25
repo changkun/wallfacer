@@ -389,7 +389,7 @@
       "method": "GET",
       "pattern": "/api/coordination/status",
       "name": "GetCoordinationStatus",
-      "description": "Report whether the coordination opt-in is enabled (and available).",
+      "description": "Report what stands between this server and shared comments: state is no-server without WALLFACER_COORDINATION_URL, signed-out, opted-out, connecting, unauthorized or connected.",
       "tags": [
         "spec-comments"
       ]
