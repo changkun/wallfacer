@@ -5,6 +5,7 @@ package spec
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -47,8 +48,8 @@ func TestScaffold_HappyPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Scaffold: %v", err)
 	}
-	if got != path {
-		t.Errorf("returned path = %q, want %q", got, path)
+	if want := filepath.FromSlash(path); got != want {
+		t.Errorf("returned path = %q, want %q", got, want)
 	}
 
 	data, err := os.ReadFile(path)

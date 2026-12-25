@@ -6,6 +6,7 @@ package runner
 import "testing"
 
 func TestParseDriftVerdict(t *testing.T) {
+	t.Parallel()
 	t.Run("plain json", func(t *testing.T) {
 		raw := `{"unexpected":["a.go"],"criteria":{"satisfied":5,"total":6},"drift_level":"moderate","summary":"ok"}`
 		v, err := parseDriftVerdict(raw)

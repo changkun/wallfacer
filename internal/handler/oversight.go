@@ -79,6 +79,6 @@ func (h *Handler) GenerateMissingOversight(w http.ResponseWriter, r *http.Reques
 			}
 			return o.Status != store.OversightStatusReady && o.Status != store.OversightStatusGenerating
 		},
-		func(t store.Task) { go h.runner.GenerateOversight(t.ID) },
+		func(t store.Task) { h.runner.GenerateOversightBackground(t.ID) },
 	)
 }

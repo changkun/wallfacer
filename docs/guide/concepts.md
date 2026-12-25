@@ -1,109 +1,64 @@
 # Concepts
 
-Most AI coding tools pin work to one interaction mode: a chatbot that needs constant steering, or a fire-and-forget agent that surfaces hours later with unpredictable results. Wallfacer offers a spectrum between those extremes. Work happens at four levels, and moving between them is free in both directions.
+This page explains the words that the rest of the guide uses, and how the parts fit together.
 
-## The four working levels
+```mermaid
+flowchart LR
+  C["Chat<br/>find out what to do"] --> P["Plan<br/>write it down as a spec"]
+  P -->|dispatch| B["Board<br/>agents do it, you decide"]
+  C --> B
+  B --> G["Your branch"]
+```
 
-### Chat: conversational exploration
+Work can start in any of the three places. A small fix is a task on the board from the beginning. A large change is a talk first, then a spec, then several tasks.
 
-The [Chat](chat.md) page runs a persistent agent session against the active workspace. Describe a problem, explore trade-offs, and let the agent read code and answer questions before anything is committed to a plan. Sessions stream live, survive reloads, and can be reattached or retried. This is the entry point when the shape of the work is still unknown.
+## Workspace
 
-### Plan: structured design
+A workspace is one or more folders that belong together, with one board, its chats, its whiteboard and its costs. Usually it is one git repository, or a few that change together. Its tasks stay with it when you rename it or change its folders. One workspace is open at a time; agents in the others go on working. See [Workspaces](workspaces.md).
 
-On the [Plan](plan.md) page, ideas crystallize into specs: structured markdown documents with lifecycle states, effort estimates, and dependencies. Agents iterate on design rather than code, driven by slash commands (`/create`, `/refine`, `/validate`, `/break-down`, `/dispatch`, and others). The output is a blueprint, not a diff. A validated spec dispatches to the board as a task with one command.
+## Task
 
-### Board: managed execution
+A task is one piece of work for an agent: a text that says what to do, and a result that you accept or not. It is a card on the [board](board.md) and moves from **Backlog** through **In progress** and **Waiting** to **Done**.
 
-The [Board](board.md) is where most day-to-day work happens. Each card is a concrete, trackable task. Starting a task runs the built-in Implement pipeline in an isolated worktree; results wait for review before landing. Diff comments, verification runs, and pull requests all attach to the card.
+Each task has its own copy of the project, a git worktree on a branch named `task/` and the first eight letters of its ID. Many tasks can therefore work on the same project at once, and none of them changes your files before its result is accepted. Then its changes are committed and merged, and the copy is removed. In a folder without git, Wallfacer keeps track of the changes with a snapshot instead.
 
-### Autopilot: automation
+## Spec
 
-With the [automation toggles](automation.md) enabled, the board runs itself: backlog tasks promote as capacity opens, finished work is tested automatically, passing work is submitted, and commits are pushed. [Routines](routines.md) add a schedule, firing recurring tasks without anyone at the keyboard. Attention shifts from managing tasks to monitoring outcomes through [oversight and analytics](oversight.md) and [Mission Control](mission-control.md).
+A spec is a Markdown file under `specs/` in the project. It says why something is built, how, and when it is right. A large spec has smaller ones below it, and specs can depend on each other. Its state goes from **vague** over **drafted** and **validated** to **testing** and **complete**; one that no longer fits the code is **stale**. When a validated spec is dispatched, each part of it becomes a task on the board, in the right order. See [Plan](plan.md).
 
-The levels are access points, not a pipeline. Start a task directly when the fix is obvious; start in chat when it is not. A failing automated task can be pulled down to manual review, debugged in the built-in terminal, and resumed with feedback.
+## Chat
 
-## The primitives
+A chat is a conversation with an agent that knows the open workspace. It reads the code, answers, and writes specs, which it can turn into tasks. See [Chat](chat.md).
 
-### Workspace
+## Agent, fleet and harness
 
-A workspace is a named set of project folders with a stable identity. The identity survives renames and folder changes, so task history stays attached when the folder set evolves. Each workspace can carry its own parallelism cap. Workspaces are created, switched, and edited from the sidebar switcher; see [Workspaces](workspaces.md).
+- An **agent** is a role with instructions of its own. Wallfacer comes with five: one writes the change, one tests it, and three find the title, summarize the work and write the commit message. You can add your own.
+- A **fleet** is a group of agents that work on one task, one after the other or together. Every task has one; **Implement** is the usual one.
+- A **harness** is the program that runs an agent: Claude Code, Codex, Cursor, OpenCode or Pi. It is installed on your computer and uses your account with its provider. A harness can be chosen for everything, for one kind of work, for an agent or for a single task.
 
-### Task
+See [Agents and fleets](agent-graph.md), and [Configuration](configuration.md#harness-tab) for the harnesses.
 
-A task is a card on the board: a prompt, an optional title, a harness selection, and dependencies. Tasks move through seven lifecycle states:
+## Routine
 
-| State | Meaning |
-|---|---|
-| `backlog` | Created, not yet started |
-| `in progress` | An agent is working in the task's worktree |
-| `waiting` | Work finished, awaiting review or verification |
-| `committing` | Accepted, the commit message agent is writing the commit |
-| `done` | Committed and complete |
-| `failed` | Stopped with a failure category (timeout, agent error, worktree setup, and others) |
-| `cancelled` | Abandoned; can be revived to backlog |
+A routine makes the same task again and again, for example an audit of the dependencies once a day. See [Routines](routines.md).
 
-Transitions are enforced by a state machine: backlog starts into in progress; in progress can pause back to backlog, finish into waiting, fail, or be cancelled; waiting resumes, commits, or cancels; committing lands in done or failed; failed retries to backlog. Failed tasks carry a category that automation uses to decide retry eligibility.
+## How much happens by itself
 
-### Spec
+At first, nothing does: you start each task and decide on each result. Six switches hand over the steps one by one, in any combination.
 
-A spec is a design document with a lifecycle of its own: `vague`, `drafted`, `validated`, `testing`, `complete`, plus the off-axis states `stale` (reality has drifted from the design) and `archived`. The main axis runs vague to drafted to validated; a validated spec cannot jump straight to complete, it must pass through testing. By default, completion of the dispatched task marks the spec complete directly; with the experimental drift tester enabled (`WALLFACER_DRIFT_TESTER`), an assessment agent compares the implementation against the spec first and classifies the result as complete or stale. Specs carry an effort estimate (small, medium, large, xlarge) and form a dependency graph. See [Plan](plan.md).
+| With | Wallfacer | You |
+|---|---|---|
+| nothing on | waits for you | start, check, accept, push |
+| **Implement** | starts tasks when there is room | check, accept, push |
+| **Implement**, **Test** | also tests each result | look at what passed, accept, push |
+| **Implement**, **Test**, **Submit** | also merges what passed | push, and look at what failed |
+| all six | does everything up to the pushed commit | write tasks and specs |
 
-### Agent roles
+Whatever is on, you can step in at any time: stop a task, answer the agent, change its files yourself, or accept a result yourself. [Automation](automation.md) explains each switch and what makes it stop. [Oversight](oversight.md) shows what was done and what it cost.
 
-Five built-in agent roles cover the task pipeline:
+## Where to go on
 
-- **Implementation**: the multi-turn coding agent with write access to the worktree.
-- **Testing**: verifies finished work and produces a pass/fail verdict.
-- **Title**: names the task from its prompt.
-- **Oversight**: writes a review summary of what the agent did.
-- **Commit message**: writes the final commit.
-
-Custom agents can be defined, cloned, given custom system prompts, and pinned to a specific harness on the [Agent Graph](agent-graph.md) page.
-
-### Fleet and agent graph
-
-The Agent Graph page is the composition surface: it defines agents and wires them into flows. One built-in flow exists, **Implement**: implementation, then testing, then a parallel finishing step (commit message, title, oversight). Every task runs a flow; unknown or legacy flow names resolve to Implement. Custom flows built on the canvas can be selected per task or per routine.
-
-An experimental in-process execution path (Topos) can run agent graphs natively without spawning a subprocess harness. It is opt-in, currently API-key only, and does not support session resume; treat it as a preview. See [Agent Graph](agent-graph.md).
-
-### Routine
-
-A routine is a scheduled card: a prompt, an interval, and an agent graph to spawn. The routine itself stays in the backlog and is excluded from automation and archiving; each time it fires, it spawns a fresh instance task that runs the chosen flow. See [Routines](routines.md).
-
-### Harness
-
-A harness is the coding CLI that executes an agent turn. Five subprocess harnesses are supported: **Claude** (default), **Codex**, **Cursor**, **OpenCode**, and **Pi**, plus the experimental in-process **Topos**. Harness selection is layered: a task-level or per-activity setting wins over the per-activity environment override, which wins over the global default, which falls back to Claude. Agent definitions can also pin a harness. Credentials and routing are covered in [Configuration](configuration.md#harness-tab).
-
-### Worktree isolation
-
-Every task runs in its own git worktree under `~/.wallfacer/worktrees`, on a branch named `task/<id>` (the first eight characters of the task id). The worktree is what contains the work: an agent can edit freely without touching the main checkout, and the diff stays reviewable until accepted. Worktrees are garbage collected after tasks finish, and a health watcher prunes orphans. Non-git folders fall back to snapshot-based diffs without branch isolation.
-
-## The autonomy dial
-
-Automation is not a single switch but a set of composable toggles, reachable from the board header and **Settings > Execution**:
-
-- **Autoimplement** promotes backlog tasks as capacity opens, respecting dependencies and schedules.
-- **Autotest** runs the testing agent on finished work.
-- **Autosubmit** accepts work whose verification passed.
-- **Autosync** rebases waiting tasks onto the default branch as it moves.
-- **Autopush** pushes accepted commits to the remote.
-
-A sixth, separate toggle enables **Review**, an adversarial verification mode where critic forks debate the change before it is accepted. Enable any subset: autotest without autosubmit means automatic verification with manual acceptance; everything on means the board runs itself. Details and guard rails (retry budgets, circuit breakers, parallelism caps) are in [Automation](automation.md).
-
-## Moving between levels
-
-Work flows up and down the spectrum:
-
-- **Up (more autonomy):** a chat conversation produces a spec; the spec is broken into tasks; tasks execute and verify automatically.
-- **Down (more control):** a failing task surfaces a problem; inspect the diff, open the terminal in the worktree, fix the issue by hand, and let the agent continue from the corrected state.
-
-The value of the spectrum is spending attention where it matters and delegating the rest.
-
-## See also
-
-- [Getting Started](getting-started.md): installation and the first task
-- [Board](board.md), [Chat](chat.md), [Plan](plan.md): the three main working surfaces
-- [Agent Graph](agent-graph.md): custom agents and flows
-- [Automation](automation.md) and [Routines](routines.md): the autopilot level
-- [Configuration](configuration.md): settings, environment variables, shortcuts
-- [Architecture](../internals/architecture.md): how the pieces fit together internally
+- [Getting Started](getting-started.md): install Wallfacer and finish a first task
+- [Board](board.md): everything about tasks
+- [Mission Control](mission-control.md): specs and tasks in one graph
+- [Architecture](../internals/architecture.md): how it is built

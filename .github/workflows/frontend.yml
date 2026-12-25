@@ -26,8 +26,8 @@ jobs:
       - name: UTF-8 truncation guardrail
         run: make lint-truncate
 
-  # The browser gate: boot the built app against seeded demo data and assert
-  # the geometry every console surface promises (frontend/scripts/ui-shots).
+  # Opens every screen of the console on demo data in a browser and checks it,
+  # see frontend/scripts/ui-shots/README.md.
   # Runs beside the unit suite because it needs a Go build and Chromium.
   ui-test:
     runs-on: ubuntu-latest
@@ -43,9 +43,9 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
-            /tmp/ui-shots-pw/node_modules
+            /tmp/wallfacer-ui-tools/node_modules
             ~/.cache/ms-playwright
-          key: ui-shots-pw-${{ runner.os }}-${{ hashFiles('frontend/scripts/ui-shots/ui-test.sh') }}
+          key: ui-tools-${{ runner.os }}-${{ hashFiles('frontend/scripts/ui-shots/package.json') }}
       - name: UI regression checks
         env:
           PW_WITH_DEPS: "1"

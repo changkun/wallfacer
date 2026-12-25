@@ -42,6 +42,7 @@ func TestExtractSnapshotCreatesMissingWorkspaceWithoutExternalTools(t *testing.T
 // workspace files (including nested directories) into the snapshot path and
 // initializes a git repo there.
 func TestSetupNonGitSnapshotCopiesFiles(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	if err := os.WriteFile(filepath.Join(ws, "file.txt"), []byte("hello"), 0644); err != nil {
 		t.Fatal(err)
@@ -76,6 +77,7 @@ func TestSetupNonGitSnapshotCopiesFiles(t *testing.T) {
 // the "wallfacer: initial snapshot" commit so Phase 1 of the pipeline has a
 // clean base to diff against.
 func TestSetupNonGitSnapshotHasInitialCommit(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	if err := os.WriteFile(filepath.Join(ws, "app.txt"), []byte("app content"), 0644); err != nil {
 		t.Fatal(err)
@@ -98,6 +100,7 @@ func TestSetupNonGitSnapshotHasInitialCommit(t *testing.T) {
 // TestSetupNonGitSnapshotEmptyWorkspace verifies that setupNonGitSnapshot
 // handles an empty workspace without error (uses --allow-empty commit).
 func TestSetupNonGitSnapshotEmptyWorkspace(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir() // deliberately empty
 	snapshotPath := filepath.Join(t.TempDir(), "snapshot")
 	if err := setupNonGitSnapshot(ws, snapshotPath); err != nil {
@@ -115,6 +118,7 @@ func TestSetupNonGitSnapshotEmptyWorkspace(t *testing.T) {
 // TestExtractSnapshotToWorkspace verifies that files from the snapshot are
 // copied to the target directory.
 func TestExtractSnapshotToWorkspace(t *testing.T) {
+	t.Parallel()
 	snapshot := t.TempDir()
 	target := t.TempDir()
 
@@ -148,6 +152,7 @@ func TestExtractSnapshotToWorkspace(t *testing.T) {
 // the snapshot is not extracted to the target workspace. Both the rsync path
 // and the Go fallback exclude it from the copy.
 func TestExtractSnapshotDoesNotLeakGitDir(t *testing.T) {
+	t.Parallel()
 	snapshot := t.TempDir()
 	target := t.TempDir()
 
@@ -269,6 +274,7 @@ func TestExtractSnapshotKeepsWorkspaceGit(t *testing.T) {
 // already holds the symlink the snapshot carries: os.Symlink refuses an
 // existing name, so the fallback replaces the link instead of failing.
 func TestCopySnapshotWithoutGitReplacesExistingSymlink(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("creating symlinks needs elevated privileges on Windows")
 	}
@@ -309,6 +315,7 @@ func TestCopySnapshotWithoutGitReplacesExistingSymlink(t *testing.T) {
 // TestComputeSnapshotDiff verifies that computeSnapshotDiff returns a diff
 // showing changes relative to the initial snapshot commit.
 func TestComputeSnapshotDiff(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	if err := os.WriteFile(filepath.Join(ws, "file.txt"), []byte("original\n"), 0644); err != nil {
 		t.Fatal(err)
@@ -355,6 +362,7 @@ func TestComputeSnapshotDiff(t *testing.T) {
 // TestComputeSnapshotDiffEmpty verifies that computeSnapshotDiff returns an
 // empty string when no changes were made.
 func TestComputeSnapshotDiffEmpty(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	if err := os.WriteFile(filepath.Join(ws, "file.txt"), []byte("hello\n"), 0644); err != nil {
 		t.Fatal(err)
@@ -380,6 +388,7 @@ func TestComputeSnapshotDiffEmpty(t *testing.T) {
 // handles a non-git workspace: Phase 1 commits changes in the snapshot, and
 // Phase 2 extracts the changes back to the original workspace directory.
 func TestCommitPipelineNonGitWorkspace(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir() // non-git workspace
 
 	// Create an original file in the workspace.
@@ -451,6 +460,7 @@ func TestCommitPipelineNonGitWorkspace(t *testing.T) {
 // works for a non-git workspace: the agent (fake) triggers end_turn,
 // and the snapshot changes are extracted back to the original directory.
 func TestRunEndToEndNonGitWorkspace(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir() // non-git workspace
 	if err := os.WriteFile(filepath.Join(ws, "init.txt"), []byte("initial\n"), 0644); err != nil {
 		t.Fatal(err)

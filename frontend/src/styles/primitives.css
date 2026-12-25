@@ -1,14 +1,6 @@
-/* =======================================================================
-   Wallfacer — Primitives
-   The shared classes every surface is composed from. Styled through tokens
-   only; the geometry table lives in specs/shared/console-redesign.md. Class
-   names follow replichai so a reader can move between the two codebases.
-
-   The compatibility block at the end maps the class names older templates
-   still use (.badge-*, .btn-accent, .tag-chip, .select) onto these
-   primitives. Surface specs swap templates to the primitives and delete the
-   aliases they no longer need; the verification spec deletes what is left.
-   ======================================================================= */
+/* The shared classes every screen is made of, on tokens only. Their names are
+   those of the other Latere products. See
+   specs/shared/console-redesign/tokens-and-primitives.md. */
 
 /* ---- reset: a bare <button> matches an <a> ---- */
 button {
