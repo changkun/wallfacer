@@ -219,8 +219,9 @@ func (a *Accounts) readDue(ctx context.Context, now time.Time) {
 		period = often
 	}
 	for _, s := range saved {
-		if a.reader(s).due(now, period) {
-			a.running.Go(func() { a.refresh(ctx, s.ID) })
+		// It begins here and not beside, or it would still be due for the next look.
+		if r := a.reader(s); r.due(now, period) && r.begin() == nil {
+			a.running.Go(func() { a.readOnce(ctx, r, s.ID) })
 		}
 	}
 }
@@ -255,6 +256,12 @@ func (a *Accounts) refresh(ctx context.Context, id string) {
 		}
 		return
 	}
+	a.readOnce(ctx, r, id)
+}
+
+// readOnce reads an account with r, which the caller has begun, and says so before and
+// after.
+func (a *Accounts) readOnce(ctx context.Context, r *reader, id string) {
 	a.tell()
 	at, err := a.readNow(ctx, r, id)
 	if askedAgain := r.done(at, err); askedAgain {
