@@ -274,6 +274,27 @@ Before you update:
   `POST …/routines` and `PATCH …/routines/{id}` take `daily` with `at`, `days` and
   `zone` in place of `interval_minutes`. `POST …/tasks` takes a `title`.
 
+### Notes
+
+- **Notes** is new in the navigation. A note keeps what was said in a meeting or what you
+  thought of. You type it, or paste the transcript that Zoom, Google Meet, Teams or
+  another program wrote, also as a `.vtt` or `.srt` file.
+
+- An agent writes a note up when you ask for it: a summary, the decisions, the open
+  questions and what there is to do. It has no tools, or on Codex, Cursor and OpenCode
+  only those that read. What you typed stays below.
+
+- What it proposes becomes a task, a chat or a spec when you say so. The note shows how far
+  each of them is, and the task says which note it comes from.
+
+- The agents of a workspace are told where its notes are. **Agents know the notes** in the
+  settings of the workspace switches that off.
+
+- API: `…/notes` has the notes of a workspace, `…/notes/{id}/transcript` who said what,
+  `POST …/notes/{id}/write-up` has one written up, and `POST
+  …/notes/{id}/proposals/{proposal}/task` makes a task of a proposal. `GET /api/config` has
+  `toolless`, the harnesses whose agents can work without tools.
+
 ### Changed
 
 - The navigation has the search, Artifacts and Schedule at the top, and the other

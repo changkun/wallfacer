@@ -30,6 +30,10 @@ A spec is a Markdown file under `specs/` in the project. It says why something i
 
 A chat is a conversation with an agent that knows the open workspace. It reads the code, answers, and writes specs, which it can turn into tasks. See [Chat](chat.md).
 
+## Note
+
+A note keeps what was said in a meeting or what you thought of. An agent can write it up and propose tasks and specs, and you decide which of them are made. See [Notes](notes.md).
+
 ## Agent, fleet and harness
 
 - An **agent** is a role with instructions of its own. Wallfacer comes with five: one writes the change, one tests it, and three find the title, summarize the work and write the commit message. You can add your own.

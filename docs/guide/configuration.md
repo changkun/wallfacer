@@ -385,7 +385,7 @@ Where a variable is read from depends on what it is for:
 | Path | Contents |
 |---|---|
 | `~/.wallfacer/.env` | Credentials and runtime settings |
-| `~/.wallfacer/data/` | Task board state and events |
+| `~/.wallfacer/data/` | Task board state and events, and the [notes](notes.md) |
 | `~/.wallfacer/workspaces.json` | Workspace definitions |
 | `~/.wallfacer/worktrees/` | Per-task git worktrees |
 | `~/.wallfacer/prompts/` | System prompt template overrides |

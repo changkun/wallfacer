@@ -25,6 +25,7 @@ Start here for the full reading order.
 - [Agents and fleets](agent-graph.md). Define agents and put them together into fleets.
 - [Schedule](schedule.md). What is coming, reminders, and work that starts at a time.
 - [Routines](routines.md). Tasks that start again and again.
+- [Notes](notes.md). What was said in a meeting, and the tasks and specs that come of it.
 - [Whiteboard](whiteboard.md). A canvas to draw on, for each workspace.
 - [Artifacts](artifacts.md). Pages that agents have made, to look at in the console.
 

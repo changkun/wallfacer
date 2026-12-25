@@ -30,9 +30,10 @@ The gear beside a workspace in the menu opens its settings. Every change is save
 | **Tasks at the same time** | How many tasks may run here. Without a number, the one under Settings › Execution holds. |
 | **Tests at the same time** | The same for tests. |
 | **Turns without you** | How often in a row a task goes on because another task has written to it. Then it waits for you. Without a number it is 5; 0 is no limit. See [Messages between tasks](board.md#messages-between-tasks). |
+| **Agents know the notes** | Whether the agents of its tasks and chats are told where its [notes](notes.md) are. |
 | **Folders** | Add folders, with the folder window or by their path, or remove them. The tasks stay, whatever you change. |
 | **Shipping** | How accepted work gets onto its branch and to the people who use it. See [Shipping](shipping.md). |
-| **Delete the workspace…** | Deletes its tasks, with their working copies and branches, their history and its chats for good. The files in its folders stay as they are. |
+| **Delete the workspace…** | Deletes its tasks, with their working copies and branches, their history, its chats and its notes for good. The files in its folders stay as they are. |
 
 A workspace that says **needs a folder** was found in the stored data of an older version, without knowing where its project is now. Open its settings and add the folder to use it again.
 
