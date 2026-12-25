@@ -54,8 +54,11 @@ const showSelected = () => selected()?.scrollIntoView?.({ block: 'nearest', inli
 onMounted(showSelected);
 // The tab is in the address, which changes a moment after the key.
 let byKeys = false;
+const body = ref<HTMLElement | null>(null);
 watch(current, () => {
   showSelected();
+  // On a phone the tabs share one scrolling pane, which starts again with each.
+  if (body.value) body.value.scrollTop = 0;
   if (byKeys) selected()?.focus();
   byKeys = false;
 }, { flush: 'post' });
@@ -114,7 +117,7 @@ const age = computed(() => {
         >{{ t.label }}</button>
       </div>
     </template>
-    <div class="open-task">
+    <div ref="body" class="open-task">
       <div id="open-task-panel" :key="current" class="open-task__main" role="tabpanel" :aria-labelledby="`open-task-${current}`">
         <p v-if="events.error.value" class="open-task__problem" role="alert">
           <AppIcon name="alert" /> <span>The history of the task could not be loaded, so parts of it may be missing here. {{ events.error.value }}</span>

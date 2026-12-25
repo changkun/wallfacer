@@ -63,6 +63,14 @@ describe('the open task', () => {
     expect(tabs()[0]).toBe('*Overview');
   });
 
+  it('begins each tab at its top, also where all share one scrolling pane', async () => {
+    await open();
+    const pane = document.querySelector('.open-task')!;
+    pane.scrollTop = 300;
+    await press('Changes');
+    expect(pane.scrollTop).toBe(0);
+  });
+
   it('keeps the focus on the selected tab when the page takes a moment to change it', async () => {
     useTaskStore().put(aTask({ status: 'waiting', turns: 1 }));
     serve({});
