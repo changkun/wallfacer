@@ -6,7 +6,7 @@ package store
 import "latere.ai/x/pkg/pubsub"
 
 // TaskDelta carries the payload for a single task change notification.
-// Deleted is true when the task was removed; Task.ID holds the affected task's ID.
+// Deleted is true when the task was removed; Task then holds its ID and its owner.
 // For non-delete events, Task is a standalone clone of the mutated task.
 type TaskDelta struct {
 	Task    *Task
@@ -47,7 +47,7 @@ func (s *Store) UnsubscribeWake(id int) {
 func (s *Store) notify(task *Task, deleted bool) {
 	var td TaskDelta
 	if deleted {
-		td = TaskDelta{Task: &Task{ID: task.ID}, Deleted: true}
+		td = TaskDelta{Task: &Task{ID: task.ID, CreatedBy: task.CreatedBy, OrgID: task.OrgID}, Deleted: true}
 	} else {
 		td = TaskDelta{Task: copyTask(task), Deleted: false}
 	}
