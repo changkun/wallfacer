@@ -130,13 +130,6 @@ func (p *Runtime) IsTaskLocked(taskID string) (bool, string) {
 	return true, threadID
 }
 
-// IsBusy reports whether a turn is running.
-func (p *Runtime) IsBusy() bool {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.turn != nil
-}
-
 // BusyThreadID returns the thread of the running turn, or the empty string if
 // nothing is running.
 func (p *Runtime) BusyThreadID() string {

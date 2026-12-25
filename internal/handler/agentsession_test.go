@@ -498,7 +498,7 @@ func TestInterruptAgentMessage_Busy(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 
-	if p.IsBusy() {
+	if p.BusyThreadID() != "" {
 		t.Error("agent session should not be busy after interrupt")
 	}
 	if p.LogReader("") != nil {
