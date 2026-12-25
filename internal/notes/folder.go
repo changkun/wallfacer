@@ -108,8 +108,8 @@ func (f Folder) begin(id string, n New) error {
 }
 
 // ForEvent returns the note of an event, and makes one with its title, its time and its
-// people when there is none. A note that is there already follows the event until it is
-// written up: it can have been made for a brief, before the event was moved.
+// people when there is none. A note that is there already follows the event until it has
+// something of it: it can have been made for a brief, before the event was moved.
 func (f Folder) ForEvent(e calendar.Event) (Note, error) {
 	changing.Lock()
 	defer changing.Unlock()
@@ -125,7 +125,8 @@ func (f Folder) ForEvent(e calendar.Event) (Note, error) {
 
 // follow gives a note the event as it is now.
 func (f Folder) follow(n Note, e calendar.Event) (Note, error) {
-	if n.WriteUp.State != NotWritten || n.Transcript || reflect.DeepEqual(*n.Event, e) {
+	happened := n.WriteUp.State != NotWritten || n.Transcript || n.Sound.State != NoSound
+	if happened || reflect.DeepEqual(*n.Event, e) {
 		return n, nil
 	}
 	n.At, n.Event, n.People = e.Start.Truncate(time.Second), &e, withPeople(n.People, namesOf(e.People)...)

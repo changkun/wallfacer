@@ -15,6 +15,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/notes"
 	"latere.ai/x/wallfacer/internal/speech"
 	"latere.ai/x/wallfacer/internal/speech/speechtest"
@@ -290,5 +291,40 @@ func TestPlay(t *testing.T) {
 				t.Fatalf("from %d to %d: %v, %v", from, to, got[:k], err)
 			}
 		}
+	}
+}
+
+// TestForEvent_Recorded checks that a note stays with the event at which it was recorded,
+// also while nothing of that is in a transcript.
+func TestForEvent_Recorded(t *testing.T) {
+	f := notes.In(t.TempDir())
+	event := calendar.Event{Calendar: "work", UID: "1", Title: "Planning", Start: monday}
+	n, err := f.ForEvent(event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved := event
+	moved.Start = monday.Add(5 * time.Hour)
+	stays := func(when string) {
+		t.Helper()
+		if got, err := f.ForEvent(moved); err != nil || got.ID != n.ID || !got.At.Equal(monday) {
+			t.Errorf("%s the note is at %v, %v", when, got.At, err)
+		}
+	}
+	_, recording, err := f.Record(n.ID, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stays("while it is recorded")
+	add(t, f, n.ID, recording, notes.Me, 0, turns(second, 300))
+	if _, err := f.EndRecording(n.ID, recording); err != nil {
+		t.Fatal(err)
+	}
+	stays("when it was recorded")
+	if _, err := f.DeleteSound(n.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := f.ForEvent(moved); err != nil || !got.At.Equal(moved.Start) {
+		t.Errorf("without its sound it is at %v, %v", got.At, err)
 	}
 }
