@@ -2,14 +2,16 @@
 // written out to come from types.gen.ts, here under the names the console uses.
 export type {
   Account, AgentDefinition as Agent, ArtifactInfo, ArtifactList, ChatAcknowledgement, ChatCommand, ChatMessage, ChatMode, ChatOutcome, ChatPromptUndoResult,
-  ChatSession, ChatSessionList, ChatUndoResult, CoordinationOptIn, CoordinationState, CoordinationStatus, DefinitionProblem,
+  ChatSession, ChatSessionList, ChatUndoResult, Computer, CoordinationOptIn, CoordinationState, CoordinationStatus, DefinitionProblem,
   DeviceSignInProgress as DevicePollResponse, DeviceSignIn as DeviceStartResponse, DocEntry, EnvConfig, ExecutionEnvironment, FailureCategory,
-  FileEntry, FileSaved, FlowDefinition as Flow, FlowStep, FoldersChanged, GitHubApp, GitHubConnection, Graph, GraphEdge, GraphNode, HarnessID, Message, OrganizationSwitch, RetryRecord, ReviewOutcome,
-  SandboxActivity, SandboxTestResponse, ServerSettings as ServerConfig, SignInPage, SpanResult, SpecComment, SpecCommentList, SpecCommentThread,
+  FileEntry, FileSaved, FlowDefinition as Flow, FlowStep, FoldersChanged, GitHubApp, GitHubConnection, Graph, GraphEdge, GraphNode, HarnessID,
+  Invitation, Message, OrganizationChoice, OrganizationMember, OrganizationPlace, OrganizationSwitch, Profile, RetryRecord, ReviewOutcome, Role,
+  SandboxActivity, SandboxTestResponse, ServerSettings as ServerConfig, SignInAddress, SignInFailure, SignInIdentity, SignInPage, SignInService,
+  SpanResult, SpecComment, SpecCommentList, SpecCommentThread,
   SpecDispatchResult, SpecGroup, SpecHeader, SpecIndex, SpecNode, SpecProgress, SpecRefusal, SpecStaleCandidate, SpecStaleCandidates,
   SpecStaleDismissed, SpecStatus, SpecTransitionResult, SpecTree, SpecUndispatchResult, SystemPrompt as SystemPromptTemplate, Task, TaskCommit, TaskCounts,
   TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskPromptEntry, TaskPulls, TaskRecord, TasksArchived, TaskStatus, TasksUnarchived, TaskUsage,
-  TurnUsageRecord, WaitingChatMessage,
+  TurnUsageRecord, WaitingChatMessage, WaitingComputer,
 } from './types.gen';
 import type { EnvConfig, HarnessID, ReviewTranscript as Transcript, TaskTrace as Trace, WorkspaceRecord, WorkspaceState as OpenWorkspace } from './types.gen';
 

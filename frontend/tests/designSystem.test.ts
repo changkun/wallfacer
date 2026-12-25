@@ -100,7 +100,7 @@ describe('only bars are glass', () => {
     const users = walk(resolve(root, 'src'), '.vue').filter((f) => /\bfrost\b/.test(read(rel(f)).split(/<style[^>]*>/)[0])).map((f) => f.split('/').at(-1)).sort();
     expect(users).toEqual([
       'AppLayout.vue', // the line that says the server cannot be reached
-      'BoardColumn.vue', 'ChatList.vue', 'ChatPage.vue', 'ChatWindow.vue', 'ConversationView.vue', 'ReadingView.vue', 'Topbar.vue',
+      'BoardColumn.vue', 'ChatList.vue', 'ChatPage.vue', 'ChatWindow.vue', 'ConversationView.vue', 'ReadingView.vue', 'ServerApp.vue', 'Topbar.vue',
     ]);
   });
 
@@ -267,6 +267,7 @@ describe('primitives.css defines the shared classes', () => {
       'FirstRunPage.vue .first-run h1, .first-run h2',
       'FleetEditor.vue .fleet-editor > h2, .fleet-editor > h3',
       'FleetView.vue .fleet__name > h2',
+      'NarrowPage.vue h1',
       'PageFrame.vue .page__title',
       'PlanPage.vue .plan__none h1',
       'PlanStart.vue h1',

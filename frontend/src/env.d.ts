@@ -9,7 +9,9 @@ declare module '*.vue' {
 declare const __WALLFACER_VERSION__: string;
 
 interface WallfacerBootConfig {
-  serverApiKey: string;
+  serverApiKey?: string;
+  /** The page comes from the server where people meet, and not from one that runs agents. */
+  server?: boolean;
   version: string;
 }
 

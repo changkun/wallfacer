@@ -1,0 +1,56 @@
+<script setup lang="ts">
+// The computers that act for a person on this server.
+import type { Computer } from '../api/types';
+import { ago, dateTime } from '../lib/format';
+import { useNow } from '../lib/useNow';
+import SettingsCard from '../ui/SettingsCard.vue';
+import LoadState from '../ui/LoadState.vue';
+import { useAction } from '../ui/action';
+import { useDialogStore } from '../ui/dialog';
+import { useResource } from '../ui/resource';
+import { useProfileStore } from './profile';
+
+const profile = useProfileStore();
+const dialog = useDialogStore();
+const now = useNow();
+const computers = useResource((signal) => profile.ask<Computer[]>('GET', '/api/me/computers', undefined, signal));
+const command = `wallfacer auth login --server ${window.location.origin}`;
+
+const removing = useAction(async (c: Computer) => {
+  await profile.ask('DELETE', `/api/me/computers/${c.id}`);
+  await computers.reload();
+}, { failed: 'The computer is still connected.', key: (c) => c.id });
+
+async function remove(c: Computer) {
+  const sure = await dialog.confirm({
+    title: `Disconnect ${c.name}?`, message: 'Wallfacer goes on working there, without this server.', confirmLabel: 'Disconnect', danger: true,
+  });
+  if (sure) await removing.run(c);
+}
+</script>
+
+<template>
+  <SettingsCard title="Computers">
+    <LoadState :of="computers" failed="The computers could not be loaded." :is-empty="(list) => !list.length">
+      <template #default="{ value }">
+        <div v-for="c in value" :key="c.id" class="row">
+          <div class="row-main">
+            <span class="row-title">{{ c.name }}</span>
+            <span class="row-help">{{ c.organization }} · <span :title="dateTime(c.seen, now)">connected {{ ago(c.seen, now) }}</span></span>
+          </div>
+          <button type="button" class="btn quiet danger" :disabled="removing.busy(c.id)" @click="remove(c)">Disconnect</button>
+        </div>
+      </template>
+      <template #empty>
+        <p class="row row-help none"><span>To connect a computer, run <code>{{ command }}</code> on it.</span></p>
+      </template>
+    </LoadState>
+  </SettingsCard>
+</template>
+
+<style scoped>
+.none {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+</style>

@@ -2,8 +2,6 @@ import { createApp } from 'vue';
 import { createPinia } from 'pinia';
 import { createHead } from '@unhead/vue/client';
 import { createRouter, createWebHistory } from 'vue-router';
-import App from './App.vue';
-import { routes } from './router';
 import { rememberRoute } from './shell/home';
 import './styles/tokens.css';
 import './styles/palettes.css';
@@ -24,10 +22,15 @@ import './styles/syntax.css';
 import './styles/scroll-fade.css';
 import { vScrollFade } from './lib/scrollFade';
 
-const router = createRouter({ history: createWebHistory(), routes });
-router.afterEach(rememberRoute);
-
-const app = createApp(App).use(createPinia()).use(router).use(createHead()).directive('scrollfade', vScrollFade);
-// Until the first page is loaded the address reads as "/", and the frame would
-// go on from there to the board.
-void router.isReady().then(() => app.mount('#app'));
+async function start() {
+  const onServer = window.__WALLFACER__?.server;
+  const { default: App, routes } = onServer ? await import('./server') : await import('./edge');
+  const router = createRouter({ history: createWebHistory(), routes });
+  if (!onServer) router.afterEach(rememberRoute);
+  const app = createApp(App).use(createPinia()).use(router).use(createHead()).directive('scrollfade', vScrollFade);
+  // Until the first page is loaded the address reads as "/", and the frame would
+  // go on from there to the board.
+  await router.isReady();
+  app.mount('#app');
+}
+void start();

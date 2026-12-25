@@ -1,0 +1,74 @@
+<script setup lang="ts">
+// The people of an organization. An owner manages them, and everybody can leave.
+import { useRouter } from 'vue-router';
+import type { OrganizationMember, Role } from '../api/types';
+import { labelOf, ROLE } from '../lib/labels';
+import SettingsCard from '../ui/SettingsCard.vue';
+import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
+import LoadState from '../ui/LoadState.vue';
+import PersonMark from '../ui/PersonMark.vue';
+import { useAction } from '../ui/action';
+import { useDialogStore } from '../ui/dialog';
+import { useResource } from '../ui/resource';
+import { useProfileStore } from './profile';
+
+const props = defineProps<{ org: string; organization: string; owner: boolean }>();
+
+const profile = useProfileStore();
+const dialog = useDialogStore();
+const router = useRouter();
+const members = useResource((signal) => profile.ask<OrganizationMember[]>('GET', `/api/o/${props.org}/members`, undefined, signal));
+
+const isMe = (m: OrganizationMember) => m.id === profile.me?.id;
+const address = (m: OrganizationMember) => `/api/o/${props.org}/members/${m.id}`;
+
+const changing = useAction(async (m: OrganizationMember, role: Role) => {
+  await profile.ask('PATCH', address(m), { role });
+  // Whoever gives their own role up sees another page.
+  await Promise.all([members.reload(), isMe(m) ? profile.loaded.reload() : undefined]);
+}, { failed: 'The role was not changed.', key: (m) => m.id });
+
+const removing = useAction(async (m: OrganizationMember) => {
+  await profile.ask('DELETE', address(m));
+  if (!isMe(m)) return members.reload();
+  await router.push('/');
+  await profile.loaded.reload();
+}, { failed: 'The member was not removed.', key: (m) => m.id });
+
+type Command = 'owner' | 'member' | 'remove';
+function commands(m: OrganizationMember): MenuItem<Command>[] {
+  const role: MenuItem<Command> = m.role === 'owner'
+    ? { id: 'member', label: 'Make a member', hint: 'No longer manages members' }
+    : { id: 'owner', label: 'Make an owner', hint: 'Can manage members and invitations' };
+  return [...(props.owner ? [role] : []), { id: 'remove', label: isMe(m) ? 'Leave…' : 'Remove…', danger: true }];
+}
+
+async function run(m: OrganizationMember, command: Command) {
+  if (command !== 'remove') return void changing.run(m, command);
+  const sure = await dialog.confirm(isMe(m)
+    ? { title: `Leave ${props.organization}?`, message: 'You need a new invitation to come back. Your computers there are disconnected.', confirmLabel: 'Leave', danger: true }
+    : { title: `Remove ${m.name}?`, message: 'They lose access at once, and their computers are disconnected.', confirmLabel: 'Remove', danger: true });
+  if (sure) await removing.run(m);
+}
+</script>
+
+<template>
+  <SettingsCard title="Members">
+    <LoadState v-slot="{ value }" :of="members" failed="The members could not be loaded.">
+      <div v-for="m in value" :key="m.id" class="row">
+        <PersonMark :name="m.name" :picture="m.picture" :size="26" />
+        <div class="row-main">
+          <span class="row-title">{{ m.name }}<span v-if="isMe(m)" class="row-help"> · you</span></span>
+          <span v-if="m.email" class="row-help">{{ m.email }}</span>
+        </div>
+        <div class="row-end">
+          <span class="row-help">{{ labelOf(ROLE, m.role) }}</span>
+          <AppMenu
+            v-if="owner || isMe(m)" :items="commands(m)" :label="`Actions for ${m.name}`"
+            :disabled="changing.busy(m.id) || removing.busy(m.id)" @select="run(m, $event)"
+          />
+        </div>
+      </div>
+    </LoadState>
+  </SettingsCard>
+</template>

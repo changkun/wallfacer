@@ -217,6 +217,17 @@ export interface CheckLog {
 /** A CheckState is how a check stands, in the words of the console. */
 export type CheckState = 'failed' | 'no_result' | 'passed' | 'running';
 
+/** A Computer is one on which a person runs Wallfacer. */
+export interface Computer {
+  id: string;
+  name: string;
+  /** Organization is the name of the one it was joined to. */
+  organization: string;
+  created: string;
+  /** Seen is when it last connected, to the hour. */
+  seen: string;
+}
+
 export interface CoordinationOptIn {
   opted_in: boolean;
 }
@@ -515,11 +526,23 @@ export type GraphNodeKind = 'spec' | 'task';
  */
 export type HarnessID = 'claude' | 'codex' | 'cursor' | 'opencode' | 'pi' | 'topos';
 
+/** An Invitation is a link that lets one person join an organization. */
+export interface Invitation {
+  id: string;
+  /** Link is there once, in the answer to the request that made it. */
+  link?: string;
+  /** Organization is its name. */
+  organization: string;
+  by: string;
+  created: string;
+  ends: string;
+}
+
 /**
  * A Landing is the way of accepted work onto its targets. A task has one from
  * the moment that its work is accepted until all of it is there, also while its
- * agent resolves a conflict. The tasks that are TaskStatusCommitting are the
- * line, in the order of AcceptedAt.
+ * agent resolves a conflict or answers what the host says. The tasks that are
+ * TaskStatusCommitting are the line, in the order of AcceptedAt.
  */
 export interface Landing {
   accepted_at: string;
@@ -531,6 +554,12 @@ export interface Landing {
   message?: string;
   /** Returned is how often the agent was told that the work does not land. */
   returned?: number;
+  /**
+   * OnHost is set when the work is in pull requests, and the host has the last
+   * word. The task waits until they are merged. When its agent has changed the
+   * work after that, it goes there again without being accepted anew.
+   */
+  on_host?: boolean;
   /**
    * Stop is why the work has left the line for a person to decide. The task
    * waits then, and has no place in the line.
@@ -559,7 +588,7 @@ export interface LandingIn {
 }
 
 /** LandingProblem tells the reasons apart why work does not land. */
-export type LandingProblem = 'check' | 'commit' | 'conflict' | 'in_the_way' | 'lost' | 'message' | 'other' | 'refused';
+export type LandingProblem = 'check' | 'closed' | 'commit' | 'conflict' | 'host' | 'in_the_way' | 'lost' | 'merged' | 'message' | 'other' | 'refused';
 
 /** LandingStep is what is done with accepted work. */
 export type LandingStep = 'base' | 'check' | 'commit' | 'here' | 'publish' | 'rebase';
@@ -640,6 +669,11 @@ export interface Message {
 /** MessageTopic is what a message of Wallfacer is about. */
 export type MessageTopic = 'check' | 'conflict' | 'test';
 
+/** A NamePatch gives a person or an organization another name. */
+export interface NamePatch {
+  name: string;
+}
+
 /** orgEntry is an organization of the signed-in user. */
 export interface Organization {
   id: string;
@@ -647,10 +681,33 @@ export interface Organization {
   slug?: string;
 }
 
+/** An OrganizationChoice names an organization by its slug. */
+export interface OrganizationChoice {
+  organization: string;
+}
+
 /** orgsResponse lists the organizations and names the one in use. */
 export interface OrganizationList {
   orgs: Organization[] | null;
   current_id: string;
+}
+
+/** An OrganizationMember is a person as the others in an organization see them. */
+export interface OrganizationMember {
+  id: string;
+  name: string;
+  email?: string;
+  picture?: string;
+  role: Role;
+  since: string;
+}
+
+/** An OrganizationPlace is an organization as one of its members sees it. */
+export interface OrganizationPlace {
+  /** Slug names it in addresses and never changes. */
+  slug: string;
+  name: string;
+  role: Role;
 }
 
 export interface OrganizationSwitch {
@@ -691,12 +748,38 @@ export interface PickedFolder {
   cancelled?: boolean;
 }
 
+/** A Profile is who is signed in, and where they belong. */
+export interface Profile {
+  id: string;
+  name: string;
+  email?: string;
+  picture?: string;
+  organizations: OrganizationPlace[] | null;
+  /**
+   * Open is the slug of the organization they had open last. It is empty when
+   * they belong to none.
+   */
+  open: string;
+}
+
 /** A PullRef names the pull request that the work of a task is in. */
 export interface PullRef {
   /** what the host calls it in its API */
   id: string;
   number: number;
   url: string;
+  /**
+   * Head is the last commit that a landing has pushed to it, or empty when
+   * somebody else has opened it. Once it is merged, it is the last commit that
+   * was merged.
+   */
+  head?: string;
+  /** Merged is the commit as which it was merged, and empty before. */
+  merged?: string;
+  /** Closed is set when it was closed without a merge. */
+  closed?: boolean;
+  /** Asked is the last commit that the host was asked to merge. */
+  asked?: string;
 }
 
 /** A Review is what one person said about a pull request at one time. */
@@ -892,6 +975,14 @@ export interface ReviewTranscript {
   outcome?: ReviewTally;
   forks: ReviewFork[] | null;
   truncated?: boolean;
+}
+
+/** A Role is what a member may do. */
+export type Role = 'member' | 'owner';
+
+/** A RolePatch gives a member another role. */
+export interface RolePatch {
+  role: Role;
 }
 
 /**
@@ -1244,9 +1335,45 @@ export interface ShippingWay {
 /** Release is what makes a release of the work that is on the branch. */
 export type ShippingWhen = 'landing' | 'none' | 'tag';
 
+/** A SignInAddress is where the browser goes to sign in. */
+export interface SignInAddress {
+  address: string;
+}
+
+/**
+ * A SignInChoice names a sign-in service by its id, and the page to come back
+ * to.
+ */
+export interface SignInChoice {
+  service: string;
+  return: string;
+}
+
+/**
+ * A SignInFailure is why the browser came back from a service without being
+ * signed in. The page it comes back to has it as ?failed=.
+ */
+export type SignInFailure = 'declined' | 'failed' | 'over' | 'taken';
+
+/** A SignInIdentity is one way in which a person signs in. */
+export interface SignInIdentity {
+  id: string;
+  /** Service is the name of the service, as its button has it. */
+  service: string;
+  name?: string;
+  email?: string;
+  added: string;
+}
+
 /** oauthStarted names the page of the provider to sign in on. */
 export interface SignInPage {
   authorize_url: string;
+}
+
+/** A SignInService is a way to sign in to this server. */
+export interface SignInService {
+  id: string;
+  name: string;
 }
 
 /**
@@ -2132,6 +2259,11 @@ export interface WaitingChatMessage {
   sent: string;
   /** why it holds back its chat */
   refused?: string;
+}
+
+/** A WaitingComputer is one whose code nobody has confirmed yet. */
+export interface WaitingComputer {
+  name: string;
 }
 
 /** watcherHealthEntry is the per-watcher health state returned by GET /api/config. */

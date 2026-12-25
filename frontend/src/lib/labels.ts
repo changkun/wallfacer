@@ -1,7 +1,7 @@
 // The words the console shows for the values the server sends. A screen never
 // prints a value itself. Each table must name every value of its type, so the
 // type check fails when the server gains one.
-import type { FailureCategory, HarnessID, SandboxActivity, TaskStatus } from '../api/types.gen';
+import type { FailureCategory, HarnessID, Role, SandboxActivity, SignInFailure, TaskStatus } from '../api/types.gen';
 
 export type Tone = 'neutral' | 'run' | 'warn' | 'ok' | 'err' | 'pub';
 
@@ -47,6 +47,15 @@ export const ACTIVITY: Record<SandboxActivity, string> = {
   'oversight-test': 'Summary of the test',
   commit_message: 'Commit message',
   'agent-session': 'Chat',
+};
+
+export const ROLE: Record<Role, string> = { owner: 'Owner', member: 'Member' };
+
+export const SIGN_IN_FAILURE: Record<SignInFailure, string> = {
+  declined: 'The sign-in was cancelled.',
+  over: 'This sign-in is no longer valid. Start again.',
+  failed: 'The sign-in did not work. Try again. If it goes on, tell whoever runs this server.',
+  taken: 'Somebody else already signs in with this account.',
 };
 
 /** The word for a value that may be newer than this page: never the raw value. */
