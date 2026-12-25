@@ -35,7 +35,7 @@ const agentDirVar = "WALLFACER_OUTSIDE_AGENT_DIR"
 // reply is what one launch of the fake agent does, in the order of the fields.
 type reply struct {
 	Hold   bool              // wait until the test calls release
-	Files  map[string]string // files to write in the working folder
+	Files  map[string]string // files to write in the working folder, or at a path with a variable
 	Git    [][]string        // git commands to run there
 	Stdout string
 	Stderr string
@@ -105,7 +105,7 @@ func runFakeAgent(dir string) int {
 		}
 	}
 	for name, content := range rep.Files {
-		if err := os.WriteFile(name, []byte(content), 0o600); err != nil {
+		if err := os.WriteFile(os.ExpandEnv(name), []byte(content), 0o600); err != nil {
 			return fail(err)
 		}
 	}
@@ -184,11 +184,7 @@ type bench struct {
 func newBench(t *testing.T, workspaces []string, rules []rule, configure ...func(*runner.RunnerConfig)) *bench {
 	t.Helper()
 	b := &bench{t: t, dir: t.TempDir()}
-	script, err := json.Marshal(rules, jsonopt.Write)
-	if err != nil {
-		t.Fatal(err)
-	}
-	writeFile(t, filepath.Join(b.dir, "script.json"), string(script))
+	b.follow(rules)
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -221,6 +217,27 @@ func newBench(t *testing.T, workspaces []string, rules []rule, configure ...func
 		b.store.WaitCompaction()
 	})
 	return b
+}
+
+// follow has the agents that start from now on follow rules, for one that needs to
+// know the tasks.
+func (b *bench) follow(rules []rule) {
+	b.t.Helper()
+	script, err := json.Marshal(rules, jsonopt.Write)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	// None of the new replies has been given.
+	given, err := filepath.Glob(filepath.Join(b.dir, "rule-*"))
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	for _, name := range given {
+		if err := os.Remove(name); err != nil {
+			b.t.Fatal(err)
+		}
+	}
+	writeFile(b.t, filepath.Join(b.dir, "script.json"), string(script))
 }
 
 // withEnv adds lines to the env file of the runner.

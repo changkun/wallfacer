@@ -30,10 +30,12 @@ func (r *Runner) RecoverOrphanedTasks(ctx context.Context, s *store.Store) {
 			recoverRun(ctx, r.recordIn(s, task.ID), task)
 		}
 	}
+	r.sendWhatIsLeft(tasks, s)
 	r.collectWorktrees(ctx, s)
 }
 
 func recoverRun(ctx context.Context, t taskRecord, task store.Task) {
+	t.check("that an agent was cut off", t.store.CutOff(t.ctx, t.id))
 	if missing := missingWorktrees(task); len(missing) > 0 {
 		t.failsFor(store.FailureCategoryWorktree)
 		t.event(store.EventTypeError, map[string]string{"error": "The server was restarted, and the working copy of the task is gone for " + strings.Join(missing, ", ") + "."})

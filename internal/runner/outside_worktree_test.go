@@ -5,6 +5,7 @@ package runner_test
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -70,7 +71,9 @@ func TestEdge_ABrokenLinkKeepsTheWork(t *testing.T) {
 				if tc.repo && (git(t, wt, "branch", "--show-current") != task.BranchName || git(t, wt, "log", "-1", "--format=%s") != "change work.txt") {
 					t.Error("the worktree is not on the task's branch")
 				}
-				if left, _ := filepath.Glob(filepath.Join(filepath.Dir(wt), "*")); len(left) != 1 {
+				left, _ := filepath.Glob(filepath.Join(filepath.Dir(wt), "*"))
+				left = slices.DeleteFunc(left, func(path string) bool { return filepath.Base(path) == ".task" })
+				if len(left) != 1 {
 					t.Errorf("the task's folder holds %v", left)
 				}
 			})

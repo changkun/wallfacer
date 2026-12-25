@@ -96,10 +96,11 @@ type worktreeMade struct {
 }
 
 // planWorktrees names a folder for the worktree of each workspace. Workspaces
-// that share their last name are told apart by a number.
+// that share their last name are told apart by a number, and so is one that is
+// called like the folder of the task itself.
 func (r *Runner) planWorktrees(taskID uuid.UUID, workspaces []string) map[string]string {
 	planned := make(map[string]string, len(workspaces))
-	taken := map[string]bool{}
+	taken := map[string]bool{taskFolderName: true}
 	for _, ws := range workspaces {
 		if _, again := planned[ws]; again {
 			continue

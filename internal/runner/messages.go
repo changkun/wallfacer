@@ -5,7 +5,11 @@ package runner
 
 import (
 	"context"
+	"fmt"
+	"slices"
 	"strings"
+
+	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
@@ -16,11 +20,12 @@ const goOnPrompt = "Continue where you stopped."
 
 // promptsFor returns what the agent of a task is told in its next turn. The
 // first one is for an agent that knows the conversation. The second one is for
-// one that does not: it holds the task, how its last turn ended, and what is new.
-func promptsFor(task *store.Task, messages []store.Message) (prompt, fresh string) {
+// one that does not: it holds the task, what tasks there are beside it, how its
+// last turn ended, and what is new.
+func promptsFor(task *store.Task, others string, messages []store.Message) (prompt, fresh string) {
 	news := sayMessages(messages)
 	if task.Turns == 0 && task.Result == nil {
-		first := paragraphs(task.Prompt, news)
+		first := paragraphs(task.Prompt, others, news)
 		return first, first
 	}
 	if news == "" {
@@ -30,27 +35,70 @@ func promptsFor(task *store.Task, messages []store.Message) (prompt, fresh strin
 	if task.Result != nil && strings.TrimSpace(*task.Result) != "" {
 		last = "You have worked on this before. Your last turn ended with:\n\n" + strings.TrimSpace(*task.Result)
 	}
-	return news, paragraphs(task.Prompt, last, news)
+	return news, paragraphs(task.Prompt, others, last, news)
 }
 
-// sayMessages puts messages into words. One alone speaks for itself; of several
-// the agent has to know who says what.
+// tellOfOthers tells an agent where it finds the other tasks and how it writes to
+// them. It is empty as long as there is nobody to write to.
+func (r *Runner) tellOfOthers(t taskRecord) string {
+	if !slices.ContainsFunc(neighbours(t.ctx, t.store, t.id, false), func(other store.Task) bool {
+		return other.ID != t.id && !other.IsRoutine() &&
+			other.Status != store.TaskStatusDone && other.Status != store.TaskStatusCancelled
+	}) {
+		return ""
+	}
+	return fmt.Sprintf(`Other agents work on other tasks of this workspace, some of them right now. The folder %s connects you:
+
+- board.json lists the tasks, with their state and the files that each one has changed. Look at it before you change something that another task may change too.
+- inbox/ has the messages to you. You are also given them at the start of a turn.
+- outbox/ is for messages to other tasks. Write a file such as outbox/question.md:
+
+to: <short_id of the task in board.json>
+asks: yes
+
+<your message>
+
+Write "asks: yes" only when you cannot go on without the answer, and then end your turn: the answer starts the next one. If you cannot write to the folder, put the same lines at the end of your last answer, after a line that says only %q. Write only what another task needs to know, and never to thank or to confirm.`,
+		r.folderOf(t.id), letterMark)
+}
+
+// sayMessages puts messages into words. One of a person or of Wallfacer speaks for
+// itself when it is alone. Of several, and of one from another task, the agent has
+// to know who says it.
 func sayMessages(messages []store.Message) string {
-	if len(messages) == 1 {
+	if len(messages) == 1 && messages[0].From.Kind != store.FromTask {
 		return messages[0].Text
 	}
 	said := make([]string, len(messages))
 	for i, m := range messages {
-		said[i] = "Message from " + senderName(m.From) + ":\n\n" + strings.TrimSpace(m.Text)
+		said[i] = introduce(m) + "\n\n" + strings.TrimSpace(m.Text)
 	}
 	return paragraphs(said...)
 }
 
-func senderName(s store.Sender) string {
-	if s.Kind == store.FromPerson {
-		return "the person you work for"
+func introduce(m store.Message) string {
+	from := "Message from " + senderName(m.From)
+	switch {
+	case m.From.Kind != store.FromTask:
+		return from + ":"
+	case m.Asks:
+		return from + ". It waits for your answer, and gets the text that you end this turn with:"
+	case m.Answers != uuid.Nil:
+		return from + ", in answer to your question:"
+	default:
+		return from + ". It needs no answer:"
 	}
-	return "Wallfacer, which runs you"
+}
+
+func senderName(s store.Sender) string {
+	switch s.Kind {
+	case store.FromPerson:
+		return "the person you work for"
+	case store.FromTask:
+		return fmt.Sprintf("the agent of the task %q (%s)", s.Name, s.Task.String()[:8])
+	default:
+		return "Wallfacer, which runs you"
+	}
 }
 
 // paragraphs joins the texts that are not empty.

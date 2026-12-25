@@ -4,6 +4,7 @@
 package runner
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -65,7 +66,7 @@ func (x *taskRun) runSteps(ctx context.Context) {
 
 	err = flow.Execute(ctx, x.flow, x.fresh, run)
 	if err != nil && run.history == nil {
-		run.history = run.keep() // of a stage that did not come to its end
+		run.history = run.keep(ctx) // of a stage that did not come to its end
 	}
 	if _, reported := errors.AsType[*agentError](err); reported && run.spent == "" {
 		run.spent = x.overBudget()
@@ -80,6 +81,9 @@ func (x *taskRun) runSteps(ctx context.Context) {
 	case err != nil:
 		x.r.failTask(x.taskRecord, failure{err: err, session: x.session, turns: x.turns})
 	default:
+		_, out := run.outcome()
+		x.mail.endTurn(ctx, x.turns, cmp.Or(out, &agentOutput{})) // no step has to have an answer
+		x.messagesRead()
 		x.wait()
 	}
 }
@@ -150,7 +154,7 @@ func (x *stepsRun) launch(ctx context.Context, role AgentRole, prompt, session s
 	turn := x.turns
 	opts.Turn = turn
 	if inFolders {
-		opts.Env = x.describeBoard()
+		x.connect(&opts)
 	}
 	end := x.span("agent_turn", "agent_turn_"+strconv.Itoa(turn))
 	x.mu.Unlock()
@@ -180,7 +184,7 @@ func (x *stepsRun) launch(ctx context.Context, role AgentRole, prompt, session s
 // StageDone keeps what the steps of a stage did, and ends the run when the task
 // is cancelled or has spent its limit.
 func (x *stepsRun) StageDone() error {
-	if x.history = x.keep(); x.history != nil {
+	if x.history = x.keep(x.ctx); x.history != nil {
 		return x.history
 	}
 	if x.stopped || x.r.isCancelled(x.id) {
@@ -193,12 +197,11 @@ func (x *stepsRun) StageDone() error {
 }
 
 // keep stores the outcome so far and the commits. No step runs meanwhile.
-func (x *stepsRun) keep() error {
+func (x *stepsRun) keep(ctx context.Context) error {
 	session, out := x.outcome()
 	x.session = session
 	if out != nil {
-		x.setResult(out.Result, session, out.StopReason, x.turns)
-		x.messagesRead()
+		x.keepResult(ctx, out)
 	} else {
 		x.setTurns(x.turns)
 	}

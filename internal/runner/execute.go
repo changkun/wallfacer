@@ -7,20 +7,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
+	"maps"
+	"slices"
 	"strconv"
 	"time"
 
 	"github.com/google/uuid"
-
-	"latere.ai/x/pkg/atomicfile"
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/gittree"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -40,9 +39,12 @@ type taskRun struct {
 	turns   int
 	goesOn  bool // messages came during the run, and the task did not stop
 
+	given  []store.Message // to the agent, at the start of the run
+	mail   *mail           // nil for a test, which has nothing to say to other tasks
+	aside  bool            // the run is about something else than the work, until files change
+	before trees           // the files at the start of a run aside
+
 	worktrees map[string]string
-	boardDir  string // where the board is described to the agent; empty without one
-	siblings  map[string]map[string]string
 }
 
 // Run works on a task that is in progress until it is not any more. The agent
@@ -128,7 +130,9 @@ func (r *Runner) newTaskRun(t taskRecord, testPrompt string) (*taskRun, error) {
 	if err != nil {
 		return nil, fmt.Errorf("give the agent its messages: %w", err)
 	}
-	run.prompt, run.fresh = promptsFor(task, messages)
+	run.given = messages
+	run.aside = task.Result != nil && len(messages) > 0 && !slices.ContainsFunc(messages, func(m store.Message) bool { return !m.Aside })
+	run.prompt, run.fresh = promptsFor(task, r.tellOfOthers(t), messages)
 	if task.SessionID != nil && (task.Turns > 0 || !task.FreshStart) {
 		run.session = *task.SessionID
 	}
@@ -172,12 +176,15 @@ func (x *taskRun) setUp(ctx context.Context) (finish func(), ok bool) {
 	}
 	if x.testing {
 		x.testedOn(x.r.builtOn(ctx, x.id))
+		return stop, true
 	}
+	if x.aside {
+		x.before = readTrees(ctx, x.worktrees)
+	}
+	closeMail := x.openMail(ctx)
 	return func() {
 		stop()
-		if x.boardDir != "" {
-			_ = os.RemoveAll(x.boardDir) // a copy in the temporary folder
-		}
+		closeMail()
 	}, true
 }
 
@@ -231,8 +238,15 @@ func (x *taskRun) turn(ctx context.Context) (goOn bool) {
 	// A failure that the agent reported is an answer as well.
 	_, reported := errors.AsType[*agentError](err)
 	answered := err == nil || reported
+	if x.mail != nil {
+		final := (*agentOutput)(nil)
+		if err == nil && !cut(res.Output) {
+			final = res.Output
+		}
+		x.mail.endTurn(ctx, x.turns, final)
+	}
 	if answered {
-		x.keepAnswer(res.Output)
+		x.keepAnswer(ctx, res.Output)
 	}
 	if err := x.keepCommits(x.turns); err != nil {
 		x.r.failTask(x.taskRecord, commitHistoryFailure(err))
@@ -263,33 +277,37 @@ func (x *taskRun) launch(ctx context.Context) (*agentResult, error) {
 	if x.testing {
 		role, label = agents.Testing, "test_"+strconv.Itoa(x.turns)
 	}
-	board := x.describeBoard()
+	opts := runAgentOpts{
+		Session: x.session, Fresh: x.fresh, Model: x.task.EffectiveModel(), Turn: x.turns, Worktrees: x.worktrees,
+	}
+	x.connect(&opts)
 	defer x.span("agent_turn", label)()
-	return x.r.runTaskAgent(ctx, role, x.task, x.prompt, runAgentOpts{
-		Session: x.session, Fresh: x.fresh, Model: x.task.EffectiveModel(), Turn: x.turns,
-		Worktrees: x.worktrees, Env: board,
-	})
+	return x.r.runTaskAgent(ctx, role, x.task, x.prompt, opts)
 }
 
-// describeBoard writes the current board to a file for the agent. The agent
-// can do without, so a board that cannot be written is only logged.
-func (x *taskRun) describeBoard() map[string]string {
+// connect tells an agent where the other tasks are described and, unless it tests,
+// where it writes to them.
+func (x *taskRun) connect(opts *runAgentOpts) {
 	defer x.span("board_context", "board_context_"+strconv.Itoa(x.turns))()
-	data, siblings, err := x.r.generateBoardContextAndMounts(x.r.homeOf(x.id), x.id, x.task.MountWorktrees)
-	switch {
-	case err != nil:
-	case x.boardDir == "":
-		x.boardDir, err = writeBoardDir(data, x.r.tmpDir)
-	default:
-		// An agent that runs beside this one may be reading it.
-		err = atomicfile.Write(filepath.Join(x.boardDir, "board.json"), data, 0o644)
+	folder := x.r.folderOf(x.id)
+	opts.Env = boardEnv(folder, x.writeBoard())
+	if x.mail != nil {
+		opts.Env["WALLFACER_TASK_DIR"], opts.Writable = string(folder), string(folder)
+	}
+}
+
+// writeBoard writes the tasks of the workspace as they are now into the folder of
+// the task, and returns the worktrees that the agent may read. The agent can do
+// without, so a board that cannot be written is only logged.
+func (x *taskRun) writeBoard() (siblings map[string]map[string]string) {
+	board, siblings, err := x.r.generateBoardContextAndMounts(x.r.homeOf(x.id), x.id, x.task.MountWorktrees)
+	if err == nil {
+		err = x.r.folderOf(x.id).writeBoard(board)
 	}
 	if err != nil {
 		logger.Runner.Warn("describe the board", "task", x.id, "error", err)
-	} else {
-		x.siblings = siblings
 	}
-	return boardEnv(x.boardDir, x.siblings)
+	return siblings
 }
 
 // keepOutput stores what the agent printed.
@@ -308,7 +326,7 @@ func (x *taskRun) keepCommits(turn int) error {
 
 // keepAnswer stores the agent's answer, with the session it can be resumed in.
 // A test leaves the answer and the session of the work that it verifies.
-func (x *taskRun) keepAnswer(out *agentOutput) {
+func (x *taskRun) keepAnswer(ctx context.Context, out *agentOutput) {
 	x.event(store.EventTypeOutput, map[string]string{
 		"result": out.Result, "stop_reason": out.StopReason, "session_id": out.SessionID,
 	})
@@ -318,8 +336,7 @@ func (x *taskRun) keepAnswer(out *agentOutput) {
 	if x.testing {
 		x.setTurns(x.turns)
 	} else {
-		x.setResult(out.Result, x.session, out.StopReason, x.turns)
-		x.messagesRead()
+		x.keepResult(ctx, out)
 	}
 	// The harness may have chosen the model itself.
 	if out.ObservedModel != "" && out.ObservedModel != x.env.ModelName {
@@ -327,6 +344,44 @@ func (x *taskRun) keepAnswer(out *agentOutput) {
 		x.check("the environment", x.store.UpdateTaskEnvironment(x.ctx, x.id, x.env))
 	}
 }
+
+// keepResult stores what the task has come to. What an agent answers to another task
+// is not that, unless it has changed files: then nobody has judged the work as it
+// is now.
+func (x *taskRun) keepResult(ctx context.Context, out *agentOutput) {
+	if x.aside && readTrees(ctx, x.worktrees).same(x.before) {
+		x.check("the session", x.store.UpdateTaskSession(x.ctx, x.id, x.session, x.turns))
+	} else {
+		if x.aside {
+			x.check("that the work has changed", x.store.WorkChanged(x.ctx, x.id))
+		}
+		x.aside = false
+		x.setResult(out.Result, x.session, out.StopReason, x.turns)
+	}
+	if x.mail == nil || !x.mail.owes() {
+		x.messagesRead()
+	}
+}
+
+// trees are the files of the worktrees of a task, by folder. It is nil when git
+// could not read them.
+type trees map[string]string
+
+func readTrees(ctx context.Context, worktrees map[string]string) trees {
+	t := trees{}
+	for folder, worktree := range worktrees {
+		tree, err := gittree.Of(ctx, worktree)
+		if err != nil {
+			logger.Runner.Warn("read the files of a worktree", "worktree", worktree, "error", err)
+			return nil
+		}
+		t[folder] = tree
+	}
+	return t
+}
+
+// same reports whether the files are known to be the same.
+func (t trees) same(other trees) bool { return t != nil && other != nil && maps.Equal(t, other) }
 
 // startOver drops a conversation that the agent cannot go on with.
 func (x *taskRun) startOver(why error) {
@@ -384,6 +439,11 @@ func (x *taskRun) wait() {
 	}
 }
 
+// endTurn stores that the agent has ended, and returns what the task does next.
+func (x *taskRun) endTurn() (store.TaskStatus, error) {
+	return x.store.EndTurn(x.ctx, x.id, x.r.choicesOf(x.r.homeOf(x.id)).TurnsAlone())
+}
+
 // end does what follows after the work of a run ended: another turn, or the
 // landing of work that was accepted before the agent had to touch it again.
 func (x *taskRun) end(next store.TaskStatus, err error) {
@@ -429,7 +489,7 @@ func (x *taskRun) stop(res *agentResult) {
 		x.session = res.Output.SessionID
 	}
 	x.check("the session", x.store.UpdateTaskSession(x.ctx, x.id, x.session, x.turns))
-	if h, ok := harness.Lookup(x.r.sandboxForTask(x.task)); ok && h.Resumes() && x.session != "" {
+	if h, ok := harness.Lookup(x.r.sandboxForTask(x.task)); ok && h.Resumes() && x.session != "" && !x.mail.owes() {
 		x.messagesRead() // they are in the conversation that it goes on with
 	}
 	x.wait()

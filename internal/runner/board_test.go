@@ -7,8 +7,6 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -525,67 +523,5 @@ func TestLogBoardManifestSizeWarning_Sorted(t *testing.T) {
 	}
 	if sizes[1].id != "medium" {
 		t.Errorf("expected medium entry second, got %q", sizes[1].id)
-	}
-}
-
-// ---------------------------------------------------------------------------
-// writeBoardDir
-// ---------------------------------------------------------------------------
-
-// TestWriteBoardDir_CreatesFileWithContent verifies that writeBoardDir creates
-// a temp directory containing board.json with the exact bytes provided.
-func TestWriteBoardDir_CreatesFileWithContent(t *testing.T) {
-	t.Parallel()
-	data := []byte(`{"tasks":[], "generated_at":"2024-01-01T00:00:00Z"}`)
-	dir, err := writeBoardDir(data, "")
-	if err != nil {
-		t.Fatalf("writeBoardDir: %v", err)
-	}
-	defer func() {
-		_ = os.RemoveAll(dir)
-	}()
-
-	content, err := os.ReadFile(filepath.Join(dir, "board.json"))
-	if err != nil {
-		t.Fatalf("read board.json: %v", err)
-	}
-	if string(content) != string(data) {
-		t.Errorf("content mismatch: got %q, want %q", string(content), string(data))
-	}
-}
-
-// TestWriteBoardDir_EmptyData verifies that writeBoardDir works with minimal data.
-func TestWriteBoardDir_EmptyData(t *testing.T) {
-	t.Parallel()
-	dir, err := writeBoardDir([]byte("{}"), "")
-	if err != nil {
-		t.Fatalf("writeBoardDir empty: %v", err)
-	}
-	defer func() {
-		_ = os.RemoveAll(dir)
-	}()
-	if _, err := os.Stat(filepath.Join(dir, "board.json")); err != nil {
-		t.Fatalf("board.json should exist: %v", err)
-	}
-}
-
-// TestWriteBoardDir_ReturnsDirPath verifies that the returned path is a valid
-// directory that contains board.json.
-func TestWriteBoardDir_ReturnsDirPath(t *testing.T) {
-	t.Parallel()
-	dir, err := writeBoardDir([]byte(`{"ok":true}`), "")
-	if err != nil {
-		t.Fatalf("writeBoardDir: %v", err)
-	}
-	defer func() {
-		_ = os.RemoveAll(dir)
-	}()
-
-	info, err := os.Stat(dir)
-	if err != nil {
-		t.Fatalf("returned path not accessible: %v", err)
-	}
-	if !info.IsDir() {
-		t.Errorf("expected a directory, got a file at %q", dir)
 	}
 }

@@ -54,6 +54,8 @@ type runAgentOpts struct {
 	Scratch string
 	// Env is passed to the agent.
 	Env map[string]string
+	// Writable is a folder outside of the worktrees that the agent writes into.
+	Writable string
 	// Live gets the output while the agent prints it.
 	Live io.Writer
 	// Launched is called with every process that is started.
@@ -105,6 +107,9 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 		live:     opts.Live,
 		launched: opts.Launched,
 		breaker:  opts.Breaker,
+	}
+	if opts.Writable != "" {
+		run.writable = []string{opts.Writable}
 	}
 	if opts.Fresh != "" {
 		run.fresh = preamble + opts.Fresh
@@ -208,9 +213,10 @@ type agentRun struct {
 	name     string // of the process
 	prompt   string
 	session  string
-	fresh    string // see runAgentOpts; empty: prompt serves every harness
-	dir      string // the folder to work in; empty for an agent that only reads its prompt
-	anywhere bool   // dir is only a place to be
+	fresh    string   // see runAgentOpts; empty: prompt serves every harness
+	dir      string   // the folder to work in; empty for an agent that only reads its prompt
+	anywhere bool     // dir is only a place to be
+	writable []string // see executor.Spec
 	env      map[string]string
 	labels   map[string]string
 	model    func(harness.ID) string
@@ -322,8 +328,8 @@ func (r *Runner) processSpec(sb harness.ID, run agentRun) executor.Spec {
 		EnvFile: r.resolveEnvFile(),
 		Env:     map[string]string{"WALLFACER_AGENT": string(sb)},
 		Labels:  maps.Clone(run.labels),
-		WorkDir: run.dir,
-		Cmd:     []string{"-p", run.prompt, "--verbose", "--output-format", "stream-json"},
+		WorkDir: run.dir, Writable: run.writable,
+		Cmd: []string{"-p", run.prompt, "--verbose", "--output-format", "stream-json"},
 	}
 	maps.Copy(spec.Env, run.env)
 	if model != "" {

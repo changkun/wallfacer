@@ -24,17 +24,22 @@ type home struct {
 	folders []string
 }
 
-// shippingFor returns how the work in a folder gets to others. A workspace that
-// is not known any more has no choice of its own.
-func (r *Runner) shippingFor(h home, folder string) workspace.Shipping {
-	var w workspace.Workspace
-	if r.workspaceManager != nil {
-		var err error
-		if w, _, err = r.workspaceManager.WorkspaceByID(h.id); err != nil {
-			logger.Runner.Error("read the choices of a workspace; its work lands on this computer", "workspace", h.id, "error", err)
-		}
+// choicesOf returns what is chosen for a workspace. One that is not known any more
+// has no choice of its own.
+func (r *Runner) choicesOf(h home) workspace.Workspace {
+	if r.workspaceManager == nil {
+		return workspace.Workspace{}
 	}
-	return w.ShippingFor(folder)
+	w, _, err := r.workspaceManager.WorkspaceByID(h.id)
+	if err != nil {
+		logger.Runner.Error("read the choices of a workspace; the defaults count, and its work lands on this computer", "workspace", h.id, "error", err)
+	}
+	return w
+}
+
+// shippingFor returns how the work in a folder gets to others.
+func (r *Runner) shippingFor(h home, folder string) workspace.Shipping {
+	return r.choicesOf(h).ShippingFor(folder)
 }
 
 // homes returns every open workspace.

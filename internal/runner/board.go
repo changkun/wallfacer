@@ -5,6 +5,7 @@ package runner
 
 import (
 	"cmp"
+	"context"
 	"encoding/json/v2"
 	"fmt"
 	"maps"
@@ -47,9 +48,57 @@ type BoardTask struct {
 	BranchName string           `json:"branch_name,omitempty"`
 	// WorktreeMount is the folder of the sibling's first repository. All of them
 	// are in the list of sibling worktrees that the agent gets as well.
-	WorktreeMount *string   `json:"worktree_mount"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	WorktreeMount *string `json:"worktree_mount"`
+	// WaitsFor are the short ids of the tasks that have to be done first, or that
+	// this one has asked something.
+	WaitsFor []string `json:"waits_for,omitempty"`
+	// Files are those that the task has changed and that are not merged, up to
+	// maxBoardFiles of them. MoreFiles is the number of the others.
+	Files     []string `json:"files,omitempty"`
+	MoreFiles int      `json:"more_files,omitzero"`
+	// Merged is, by the name of the folder, the last commit of the work that has
+	// landed.
+	Merged    map[string]string `json:"merged,omitempty"`
+	CreatedAt time.Time         `json:"created_at"`
+	UpdatedAt time.Time         `json:"updated_at"`
+}
+
+// maxBoardFiles is how many files of a task the board names.
+const maxBoardFiles = 100
+
+// neighbours returns the tasks that the owner of a task may see, itself included.
+// A task without an owner was made while nobody was signed in.
+func neighbours(ctx context.Context, s *store.Store, self uuid.UUID, archived bool) []store.Task {
+	var owner *store.Principal
+	if t, ok := s.FindTask(ctx, nil, self); ok && (t.CreatedBy != "" || t.OrgID != "") {
+		owner = &store.Principal{Sub: t.CreatedBy, OrgID: t.OrgID}
+	}
+	return s.TasksForPrincipal(ctx, owner, archived)
+}
+
+// waitsFor returns the short ids of the tasks that a task waits for.
+func waitsFor(t *store.Task, all []store.Task) (ids []string) {
+	if t.Status == store.TaskStatusBacklog {
+		for _, id := range t.DependsOn {
+			if !slices.ContainsFunc(all, func(t store.Task) bool { return t.ID.String() == id && t.Status == store.TaskStatusDone }) {
+				ids = append(ids, id[:min(8, len(id))]) // utf8-safe: a UUID
+			}
+		}
+	}
+	for _, q := range t.Asked {
+		ids = append(ids, q.Task.String()[:8])
+	}
+	return ids
+}
+
+// merged returns the commits of the work that has landed, by the name of the
+// folder.
+func merged(t *store.Task) map[string]string {
+	commits := map[string]string{}
+	for folder, commit := range t.CommitHashes {
+		commits[filepath.Base(folder)] = commit
+	}
+	return commits
 }
 
 // sharesWorkspace reports whether a task's worktree paths overlap with any of
@@ -100,13 +149,7 @@ func (r *Runner) generateBoardContextAndMounts(h home, selfTaskID uuid.UUID, mou
 	if h.store == nil {
 		return nil, nil, nil
 	}
-	// The board belongs to its task, so it shows what the owner of that may see.
-	// A task without an owner was made while nobody was signed in.
-	var owner *store.Principal
-	if self, ok := h.store.FindTask(r.shutdownCtx, nil, selfTaskID); ok && (self.CreatedBy != "" || self.OrgID != "") {
-		owner = &store.Principal{Sub: self.CreatedBy, OrgID: self.OrgID}
-	}
-	tasks := h.store.TasksForPrincipal(r.shutdownCtx, owner, false)
+	tasks := neighbours(r.shutdownCtx, h.store, selfTaskID, false)
 
 	// Build the set of workspace repo paths the self task is operating on.
 	// Siblings are only visible if they share at least one workspace.
@@ -133,7 +176,8 @@ func (r *Runner) generateBoardContextAndMounts(h home, selfTaskID uuid.UUID, mou
 
 	boardTasks := make([]BoardTask, 0, len(tasks))
 	mounts := make(map[string]map[string]string)
-	for _, t := range tasks {
+	for i := range tasks {
+		t := &tasks[i]
 		isSelf := t.ID == selfTaskID
 		shortID := t.ID.String()[:8]
 
@@ -166,6 +210,10 @@ func (r *Runner) generateBoardContextAndMounts(h home, selfTaskID uuid.UUID, mou
 			turns = 0
 		}
 
+		files, more := r.filesOf(r.shutdownCtx, h, t, false), 0
+		if len(files) > maxBoardFiles {
+			files, more = files[:maxBoardFiles], len(files)-maxBoardFiles // utf8-safe: element slice, not a string
+		}
 		boardTasks = append(boardTasks, BoardTask{
 			ID:            t.ID.String(),
 			ShortID:       shortID,
@@ -179,6 +227,10 @@ func (r *Runner) generateBoardContextAndMounts(h home, selfTaskID uuid.UUID, mou
 			Usage:         t.Usage,
 			BranchName:    t.BranchName,
 			WorktreeMount: worktreeMount,
+			WaitsFor:      waitsFor(t, tasks),
+			Files:         files,
+			MoreFiles:     more,
+			Merged:        merged(t),
 			CreatedAt:     t.CreatedAt,
 			UpdatedAt:     t.UpdatedAt,
 		})
@@ -263,34 +315,15 @@ func logBoardManifestSizeWarning(sizes []struct {
 	logger.Runner.Warn("board manifest is large", args...)
 }
 
-// writeBoardDir writes board.json to a new temp directory under baseDir and
-// returns the directory path. The caller must defer os.RemoveAll(dir).
-// When baseDir is empty, os.TempDir() is used as the fallback.
-func writeBoardDir(data []byte, baseDir string) (string, error) {
-	dir, err := os.MkdirTemp(baseDir, "wallfacer-board-*")
-	if err != nil {
-		return "", err
-	}
-	if err := os.WriteFile(filepath.Join(dir, "board.json"), data, 0644); err != nil {
-		_ = os.RemoveAll(dir)
-
-		return "", err
-	}
-	return dir, nil
-}
-
 // boardEnv tells an agent where the board and the worktrees of the other tasks
-// are described. dir is the folder of the board; without one there is neither.
-func boardEnv(dir string, siblings map[string]map[string]string) map[string]string {
+// are described, as far as they are.
+func boardEnv(f taskFolder, siblings map[string]map[string]string) map[string]string {
 	env := map[string]string{}
-	if dir == "" {
+	if _, err := os.Stat(f.board()); err != nil {
 		return env
 	}
-	board := filepath.Join(dir, "board.json")
-	if _, err := os.Stat(board); err == nil {
-		env["WALLFACER_BOARD_JSON"] = board
-	}
-	manifest, err := writeSiblingManifest(dir, siblings)
+	env["WALLFACER_BOARD_JSON"] = f.board()
+	manifest, err := writeSiblingManifest(string(f), siblings)
 	if err != nil {
 		logger.Runner.Warn("write the list of sibling worktrees", "error", err)
 	}

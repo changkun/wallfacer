@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"latere.ai/x/wallfacer/internal/agentgraph"
 	"latere.ai/x/wallfacer/internal/agentgraph/graphtest"
 	"latere.ai/x/wallfacer/internal/agents"
@@ -124,6 +126,54 @@ func TestAgenticModelConfig(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestRun_InProcessWorkWaitsForAnAnswer checks that work which lands by itself does
+// not do so while one of its agents waits for another task.
+func TestRun_InProcessWorkWaitsForAnAnswer(t *testing.T) {
+	t.Parallel()
+	r, _, s := newAgentTestRunner(t)
+	r.envFile = writeEnvFile(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+graphtest.ServeModel(t)+"\n")
+	add := func(prompt string) *store.Task {
+		task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: prompt, Timeout: 5, Sandbox: harness.Topos})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return task
+	}
+	task, other := add("native topos task"), add("another one")
+	folder := r.folderOf(task.ID)
+	if err := folder.make(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder.outbox(), "q.md"), []byte("to: "+other.ID.String()[:8]+"\nasks: yes\n\nWhich name?"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+	r.Run(task.ID) // the background takes no more work once it was waited for
+	got, err := s.GetTask(t.Context(), task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != store.TaskStatusWaiting || len(got.Asked) != 1 {
+		t.Fatalf("status %s, open questions %+v, want the work to wait", got.Status, got.Asked)
+	}
+
+	id := got.Asked[0].ID
+	if err := s.Send(t.Context(), other.ID, task.ID, store.Message{ID: uuid.New(), Text: "Find", Answers: id}); err != nil {
+		t.Fatal(err)
+	}
+	if goesOn, err := s.Wake(t.Context(), task.ID, func(t *store.Task) bool { return t.IsAsked(5) }); err != nil || !goesOn {
+		t.Fatalf("the task goes on: %v, %v", goesOn, err)
+	}
+	r.Run(task.ID)
+	r.backgroundWg.Wait()
+	s.WaitCompaction()
+	if got, err = s.GetTask(t.Context(), task.ID); err != nil || got.Status != store.TaskStatusDone {
+		t.Errorf("status %v, %v, want the work to land after the answer", got.Status, err)
+	}
 }
 
 // TestRun_AgenticFlowReachesDoneWithTrace dispatches a task whose resolved

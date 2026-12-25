@@ -124,6 +124,7 @@ type Runner struct {
 	promptsMgr       *prompts.Manager                 // prompt template manager
 	worktreeMu       sync.Mutex                       // serializes all worktree filesystem operations on worktreesDir
 	line             line                             // the accepted work and its turn to land
+	changed          changedFiles                     // what the tasks have changed
 	working          workingAgents                    // the agents that work on a task right now
 	oversightMu      syncmap.Map[string, *sync.Mutex] // per-task mutex for serializing oversight generation
 	launchCB         *circuitbreaker.Breaker          // circuit breaker for launches of task agents

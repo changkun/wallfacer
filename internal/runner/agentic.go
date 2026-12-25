@@ -142,7 +142,8 @@ func agenticEvent(ev agentgraph.Event) (store.EventType, map[string]string, bool
 // runInProcess does the task with agents that run in this process: those of an
 // agentic flow, or a single one. They work in the task's worktree. What they do
 // is on the task's timeline as it happens, and what they changed is committed
-// and merged at the end, without a stop for review and without a test.
+// and merged at the end, without a stop for review and without a test. Only when
+// they have asked another task something, the work waits for the answer.
 func (x *taskRun) runInProcess(ctx context.Context) {
 	// Without a model nothing is set up on behalf of the task.
 	cfg, err := x.r.agenticModelConfig()
@@ -154,6 +155,8 @@ func (x *taskRun) runInProcess(ctx context.Context) {
 		x.r.failTask(x.taskRecord, failure{err: err, category: store.FailureCategoryWorktree, session: x.session})
 		return
 	}
+	closeMail := x.openMail(ctx)
+	defer closeMail()
 	res, runErr := x.runGraph(ctx, cfg)
 	if err := x.keepCommits(x.turns + 1); err != nil {
 		x.r.failTask(x.taskRecord, commitHistoryFailure(err))
@@ -168,10 +171,11 @@ func (x *taskRun) runInProcess(ctx context.Context) {
 		return
 	}
 
+	x.mail.endTurn(ctx, x.turns+1, &agentOutput{Result: res.Final})
 	x.keepGraph(res)
 	x.messagesRead()
 	next, err := x.endTurn()
-	if next == store.TaskStatusWaiting {
+	if next == store.TaskStatusWaiting && !x.waitsForAnswer() {
 		x.accept()
 		next = store.TaskStatusCommitting
 	}
