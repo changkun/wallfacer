@@ -471,7 +471,7 @@ func (h *Handler) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		return
 	}
 
-	patches, err := taskPatches(r.Context(), task)
+	task, patches, err := readPatches(r.Context(), s, task)
 	if err != nil {
 		fail(w, r, failTaskDiff, err)
 		return

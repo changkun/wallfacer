@@ -1,0 +1,60 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"latere.ai/x/wallfacer/internal/store"
+)
+
+// A task that is merged while its changes are read is read again: the worktree
+// that git was reading is gone, and what was merged is recorded by then.
+func TestReadPatches_TaskMergedMeanwhile(t *testing.T) {
+	t.Parallel()
+	repo := setupRepo(t)
+	base := gitRun(t, repo, "rev-parse", "HEAD")
+	wt := filepath.Join(t.TempDir(), "wt")
+	gitRun(t, repo, "worktree", "add", "-b", "task/x", wt)
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(os.WriteFile(filepath.Join(wt, "merged.txt"), []byte("merged line\n"), 0o600))
+	gitRun(t, wt, "add", ".")
+	gitRun(t, wt, "commit", "-m", "merged")
+	gitRun(t, repo, "merge", "--ff-only", "task/x")
+
+	s := newTestHandler(t).currentStore()
+	ctx := t.Context()
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "add a line", Timeout: 5})
+	must(err)
+	must(s.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task/x"))
+	must(s.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusCommitting))
+	before, err := s.GetTask(ctx, task.ID)
+	must(err)
+
+	must(os.Remove(filepath.Join(wt, ".git")))
+	if _, _, err := readPatches(ctx, s, before); err == nil {
+		t.Fatal("no error for a worktree that git cannot read")
+	}
+
+	time.Sleep(time.Millisecond) // the clock of the store may be a coarse one
+	must(s.UpdateTaskBaseCommitHashes(ctx, task.ID, map[string]string{repo: base}))
+	must(s.UpdateTaskCommitHashes(ctx, task.ID, map[string]string{repo: gitRun(t, repo, "rev-parse", "HEAD")}))
+	now, patches, err := readPatches(ctx, s, before)
+	must(err)
+	if len(patches) != 1 || !strings.Contains(patches[0].diff, "+merged line") {
+		t.Errorf("patches = %v, want the merged line", patches)
+	}
+	if !now.UpdatedAt.After(before.UpdatedAt) {
+		t.Error("the task is the one from before the merge")
+	}
+}

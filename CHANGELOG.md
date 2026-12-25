@@ -38,6 +38,17 @@ you update.
   `folder_window`. The routes `browse`, `mkdir` and `rename` under
   `/api/workspaces` and `workspace_browser_path` in `GET /api/config` are removed.
 
+### Search
+
+- `Cmd+K` opens a larger panel. Before anything is typed it shows the tasks and chats
+  that wait for you, those at work, the recent ones, and how to begin something new.
+
+- Tasks, chats, specs, artifacts, routines and docs can each be searched alone. The
+  arrow keys to the left and right change the type. Artifacts are new in the search.
+
+- A task has a menu with its next steps, its changes and its timeline, which
+  `Alt+Enter` opens for the selected row.
+
 ### Changed
 
 - The navigation has the search, Artifacts and Routines at the top, and the other
@@ -71,8 +82,8 @@ you update.
   Only the area under the pointer gives way now.
 
 - The changes of a task are up to date when an agent finishes a short turn, the
-  cards say how far they are behind after a merge, and the list of commits no longer
-  fails for a moment while a task is merged.
+  cards say how far they are behind after a merge, and the changes and the commits
+  no longer fail or go missing for a moment while a task is merged.
 
 - On a phone, each tab of a task begins at its top.
 

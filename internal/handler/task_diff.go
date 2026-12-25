@@ -55,13 +55,13 @@ func taskPatches(ctx context.Context, task *store.Task) ([]taskPatch, error) {
 }
 
 func workspaceDiff(ctx context.Context, task *store.Task, workspace, worktree string) (string, error) {
-	_, statErr := os.Stat(worktree)
-	switch isRepo := gitutil.IsGitRepo(workspace); {
-	case statErr != nil && isRepo:
+	info, _ := os.Stat(worktree)
+	switch exists, isRepo := info != nil, gitutil.IsGitRepo(workspace); {
+	case isRepo && (!exists || hasLanded(ctx, task, workspace, worktree)):
 		return diffFromStoredRefs(ctx, workspace, task), nil
 	case isRepo:
 		return worktreeDiff(ctx, worktree, taskBase(workspace, worktree))
-	case statErr == nil && gitutil.IsGitRepo(worktree):
+	case exists && gitutil.IsGitRepo(worktree):
 		// The worktree is a copy of a plain folder, and its first commit is
 		// the folder as the task found it.
 		base, err := cmdexec.Git(worktree, "rev-list", "--max-parents=0", "HEAD").WithContext(ctx).Output()
@@ -72,6 +72,19 @@ func workspaceDiff(ctx context.Context, task *store.Task, workspace, worktree st
 	default:
 		return task.SnapshotDiffs[workspace], nil
 	}
+}
+
+// hasLanded reports whether the work in a worktree is merged and recorded. The
+// worktree is of no use from then on: nothing in it differs from the default
+// branch, and it is about to be removed or already half gone.
+func hasLanded(ctx context.Context, task *store.Task, workspace, worktree string) bool {
+	hash := task.CommitHashes[workspace]
+	if hash == "" || task.Status != store.TaskStatusCommitting && task.Status != store.TaskStatusDone {
+		return false
+	}
+	err := cmdexec.Git(worktree, "merge-base", "--is-ancestor", "HEAD", hash).WithContext(ctx).Run()
+	exit := (*exec.ExitError)(nil)
+	return !errors.As(err, &exit) || exit.ExitCode() != 1 // 1: it holds work that is not merged
 }
 
 // taskBase returns the commit a task's worktree began from, or the default
@@ -123,6 +136,23 @@ func worktreeDiff(ctx context.Context, worktree, base string) (string, error) {
 		out.Write(added)
 	}
 	return out.String(), nil
+}
+
+// readPatches is taskPatches for a task that may be changed meanwhile: its
+// worktree can go while git reads it. It returns the task that the patches are
+// of.
+func readPatches(ctx context.Context, s *store.Store, task *store.Task) (*store.Task, []taskPatch, error) {
+	for {
+		patches, err := taskPatches(ctx, task)
+		if err == nil {
+			return task, patches, nil
+		}
+		now, getErr := s.GetTask(ctx, task.ID)
+		if getErr != nil || now.UpdatedAt.Equal(task.UpdatedAt) {
+			return task, nil, err
+		}
+		task = now
+	}
 }
 
 // taskDiffForAgent returns the changes of a task for a prompt, cut to the length

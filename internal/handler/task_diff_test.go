@@ -137,3 +137,37 @@ func TestTaskDiff_FailureIsNotAnEmptyDiff(t *testing.T) {
 		t.Errorf("the review found %d attacks in work it could not read", *got)
 	}
 }
+
+// The changes of a task stay readable while it is merged: between the merge
+// and the removal of the worktree, and while the worktree is being removed.
+func TestTaskDiff_WhileTheTaskIsMerged(t *testing.T) {
+	t.Parallel()
+	repo := newRepo(t)
+	wt := addWorktree(t, repo, "task/a")
+	base := git(t, repo, "rev-parse", "HEAD")
+	commitFile(t, wt, "committed.txt", "committed line\n")
+	git(t, repo, "merge", "--ff-only", "task/a")
+	hash := git(t, repo, "rev-parse", "HEAD")
+	a := newAPI(t, repo)
+	id := a.seedWith(t, store.TaskStatusCommitting, "sess-1", repo, wt)
+	must(t, a.s.UpdateTaskBaseCommitHashes(t.Context(), id, map[string]string{repo: base}))
+	must(t, a.s.UpdateTaskCommitHashes(t.Context(), id, map[string]string{repo: hash}))
+
+	wantReply(t, a.get(id, "/diff"), http.StatusOK, "+committed line")
+	must(t, os.Remove(filepath.Join(wt, ".git")))
+	must(t, os.Remove(filepath.Join(wt, "committed.txt")))
+	must(t, a.s.UpdateTaskTitle(t.Context(), id, "another title")) // the answer before is not used again
+	wantReply(t, a.get(id, "/diff"), http.StatusOK, "+committed line")
+}
+
+// What a retry does after an earlier merge is not hidden by that merge.
+func TestTaskDiff_WorkAfterAnEarlierMerge(t *testing.T) {
+	t.Parallel()
+	repo := newRepo(t)
+	wt := addWorktree(t, repo, "task/a")
+	a := newAPI(t, repo)
+	id := a.seedWith(t, store.TaskStatusCommitting, "sess-1", repo, wt)
+	must(t, a.s.UpdateTaskCommitHashes(t.Context(), id, map[string]string{repo: git(t, repo, "rev-parse", "HEAD")}))
+	commitFile(t, wt, "second.txt", "second line\n")
+	wantReply(t, a.get(id, "/diff"), http.StatusOK, "+second line")
+}
