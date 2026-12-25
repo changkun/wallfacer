@@ -20,6 +20,12 @@ committed: the commit log already holds that.
   included; files keep the harmless part of theirs; diagrams run no scripts. A
   picture in an agent's text is a link and is not loaded.
 
+- On a server with several accounts, a request about one task answers only for
+  someone who may see the task. The board hid the tasks of others, but whoever
+  knew an id could still read the logs, the diff and the outputs, and start,
+  change or delete the task. The same holds for routines and for chats about a
+  task.
+
 - Built with Go 1.27.5, golang.org/x/net v0.64.0 and OpenTelemetry 1.47.0,
   past every known vulnerability in the standard library and the Go modules
   that this code can reach. Among them are a flaw in certificate verification

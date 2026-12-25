@@ -36,6 +36,27 @@ func PathID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 	return id, true
 }
 
+// WithTask gives fn the id of the task that the address of a request names. It
+// answers the request itself when there is no such task or the caller may not
+// see it, so that no route about a task has to ask.
+func (h *Handler) WithTask(fn func(http.ResponseWriter, *http.Request, uuid.UUID)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := PathID(w, r)
+		if !ok {
+			return
+		}
+		s, ok := h.requireStore(w, r)
+		if !ok {
+			return
+		}
+		if _, ok := s.FindTask(r.Context(), principalFromRequest(r), id); !ok {
+			fail(w, r, failTaskNotFound, nil)
+			return
+		}
+		fn(w, r, id)
+	}
+}
+
 // statusAnswer says in a word what a request set off.
 //
 //ts:export StatusAnswer

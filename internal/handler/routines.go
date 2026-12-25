@@ -132,11 +132,7 @@ func (h *Handler) ListRoutines(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	tasks, err := s.ListTasks(r.Context(), false)
-	if err != nil {
-		fail(w, r, failInternal, err)
-		return
-	}
+	tasks := s.TasksForPrincipal(r.Context(), principalFromRequest(r), false)
 	out := make([]RoutineResponse, 0, 4)
 	for i := range tasks {
 		if tasks[i].IsRoutine() {
@@ -242,8 +238,8 @@ func (h *Handler) requireRoutine(w http.ResponseWriter, r *http.Request) (*store
 	if !ok {
 		return nil, nil, false
 	}
-	task, err := s.GetTask(r.Context(), id)
-	if err != nil {
+	task, ok := s.FindTask(r.Context(), principalFromRequest(r), id)
+	if !ok || task.DeletedAt != nil {
 		fail(w, r, failRoutineNotFound, nil)
 		return nil, nil, false
 	}
@@ -251,7 +247,7 @@ func (h *Handler) requireRoutine(w http.ResponseWriter, r *http.Request) (*store
 		fail(w, r, failRoutineExpected, nil)
 		return nil, nil, false
 	}
-	return s, task, true
+	return s, &task.Task, true
 }
 
 // UpdateRoutine handles PATCH /api/routines/{id}: what the routine is called and

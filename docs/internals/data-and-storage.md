@@ -478,6 +478,8 @@ In multi-tenant cloud deployments the store filters task reads by the calling pr
 
 Legacy tasks (created before the cloud/org concept) have no recorded owner and are treated as deployment-shared, so single-user upgrades to cloud mode keep their history. A `nil` principal (local mode or anonymous call) bypasses filtering entirely and sees all tasks. Sort order matches `ListTasks` (position, then creation time).
 
+A request about one task applies the same table through `FindTask`, for live, archived and deleted tasks. `Handler.WithTask` (`internal/handler/request.go`) wraps every route under `/api/tasks/{id}` with it and answers 404 `task_not_found`, so that a task somebody may not see looks like one that does not exist. Routines and tasks named in a request body are looked up the same way, and a chat about a hidden task is hidden with it.
+
 ## Event Sourcing
 
 ### Trace Files

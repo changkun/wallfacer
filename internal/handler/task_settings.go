@@ -203,7 +203,7 @@ func checkDependencies(ctx context.Context, s *store.Store, id uuid.UUID, depend
 		if depID == id {
 			return about(failTaskDependencyCycle, dep)
 		}
-		if _, err := s.GetTask(ctx, depID); err != nil {
+		if _, ok := s.FindTask(ctx, principalFrom(ctx), depID); !ok {
 			return about(failTaskDependencyUnknown, dep)
 		}
 		ids = append(ids, depID)
