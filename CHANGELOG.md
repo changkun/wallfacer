@@ -672,6 +672,10 @@ you could do before you can still do.
   Codex while Claude ran, and it did not regard the harness set for
   implementation.
 
+- Changed prompts apply everywhere. The test of a task, started by hand or by
+  the automation, and the chat about specs or a task used the built-in prompts,
+  whatever was changed in Settings or in `~/.wallfacer/prompts/`.
+
 ## v0.6.1 - 2026-09-26
 
 ### Fixed

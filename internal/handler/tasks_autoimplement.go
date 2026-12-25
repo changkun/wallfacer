@@ -771,7 +771,7 @@ func (h *Handler) tryAutoTest(ctx context.Context) {
 						logger.Handler.Warn("auto-test: read the changes", "task", t.ID, "error", err)
 						continue
 					}
-					testPrompt := buildTestPrompt(t.Prompt, t.Criteria, implResult, diff)
+					testPrompt := buildTestPrompt(h.runner.Prompts(), t.Prompt, t.Criteria, implResult, diff)
 					candidates = append(candidates, autoTestCandidate{task: *t, store: s, testPrompt: testPrompt})
 				}
 			})

@@ -26,7 +26,8 @@ var fs embed.FS // embedded template filesystem, compiled into the binary
 // It is populated once during init and shared (read-only) by all Manager instances.
 var embeddedTmpl *template.Template
 
-// Default is set in init() after embeddedTmpl is populated.
+// Default renders the built-in templates alone. Whatever a person can replace is
+// rendered by the Manager of the runner.
 var Default *Manager
 
 func init() {
@@ -380,19 +381,3 @@ func (m *Manager) SpecSystemEmpty() string {
 func (m *Manager) SpecSystemNonempty() string {
 	return m.render("spec_system_nonempty.tmpl", nil)
 }
-
-// --- Package-level functions (delegate to Default) ---
-
-// TaskPromptRefine renders the task-mode spec-mode agent system prompt.
-func TaskPromptRefine(d RefinementData) string { return Default.TaskPromptRefine(d) }
-
-// TestVerification renders the test verification agent prompt.
-func TestVerification(d TestData) string { return Default.TestVerification(d) }
-
-// SpecSystemEmpty renders the spec-mode prompt prefix used
-// when the workspace spec tree is empty.
-func SpecSystemEmpty() string { return Default.SpecSystemEmpty() }
-
-// SpecSystemNonempty renders the spec-mode prompt prefix used
-// when at least one non-archived spec exists.
-func SpecSystemNonempty() string { return Default.SpecSystemNonempty() }

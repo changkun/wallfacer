@@ -701,7 +701,7 @@ func (h *Handler) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	if criteria == "" {
 		criteria = task.Criteria
 	}
-	testPrompt := buildTestPrompt(task.Prompt, criteria, implResult, diff)
+	testPrompt := buildTestPrompt(h.runner.Prompts(), task.Prompt, criteria, implResult, diff)
 
 	h.closeFeedbackWaitingSpan(r.Context(), id)
 
@@ -796,8 +796,8 @@ func (h *Handler) ReviewTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 // buildTestPrompt constructs a prompt for the test verification agent.
 // implResult is the implementation agent's self-reported summary (may be empty).
 // diff is a git diff of the changes made (may be empty).
-func buildTestPrompt(originalPrompt, criteria, implResult, diff string) string {
-	return prompts.TestVerification(prompts.TestData{
+func buildTestPrompt(templates *prompts.Manager, originalPrompt, criteria, implResult, diff string) string {
+	return templates.TestVerification(prompts.TestData{
 		OriginalPrompt: originalPrompt,
 		Criteria:       strings.TrimSpace(criteria),
 		ImplResult:     strings.TrimSpace(implResult),

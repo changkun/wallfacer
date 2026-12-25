@@ -217,8 +217,8 @@ func (h *Handler) buildPrompt(ctx context.Context, t *agentTurn) (notice *agents
 	}
 
 	if t.pinnedTask == "" {
-		t.prompt = agentsession.AssemblePrompt(t.workspaces, t.focusedSpec, t.prompt)
-	} else if about := taskInstructions(ctx, t.store, t.pinnedTask); about != "" {
+		t.prompt = agentsession.AssemblePrompt(h.runner.Prompts(), t.workspaces, t.focusedSpec, t.prompt)
+	} else if about := taskInstructions(ctx, h.runner.Prompts(), t.store, t.pinnedTask); about != "" {
 		t.prompt = about + "\n\n" + t.prompt
 	}
 	return notice, nil
