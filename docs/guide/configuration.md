@@ -164,7 +164,7 @@ wallfacer spec validate [flags] [paths...]
 
 ### wallfacer doctor
 
-Check prerequisites and configuration: config paths, the `.env` file, the Claude credential (required), optional Codex and Cursor credentials, harness binaries with their versions, and git. `wallfacer env` is an alias.
+Check prerequisites and configuration: config paths, the `.env` file, the credentials of Claude, Codex and Cursor, harness binaries with their versions, and git. `wallfacer env` is an alias.
 
 ```
 wallfacer doctor

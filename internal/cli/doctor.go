@@ -42,9 +42,7 @@ func RunDoctor(configDir string, args []string) {
 
 	// --- Config directory ---
 	if info, err := os.Stat(configDir); err != nil {
-		fmt.Printf("[!] Config directory missing: %s\n", configDir)
-		fmt.Printf("    Run 'wallfacer run' once to auto-create it.\n")
-		issues++
+		fmt.Printf("[ ] No config directory yet; 'wallfacer run' makes it\n")
 	} else if !info.IsDir() {
 		fmt.Printf("[!] %s exists but is not a directory\n", configDir)
 		issues++
@@ -56,9 +54,7 @@ func RunDoctor(configDir string, args []string) {
 	vals, err := envconfig.ReadRaw(envFile)
 	switch {
 	case os.IsNotExist(err):
-		fmt.Printf("[!] Env file not found: %s\n", envFile)
-		fmt.Printf("    Run 'wallfacer run' once to auto-create it.\n")
-		issues++
+		fmt.Printf("[ ] No env file yet; 'wallfacer run' makes it\n")
 	case err != nil:
 		fmt.Printf("[!] Cannot read env configuration: %v\n", err)
 		issues++
@@ -77,9 +73,9 @@ func RunDoctor(configDir string, args []string) {
 	case apiKey != "":
 		fmt.Printf("[ok] ANTHROPIC_API_KEY is set (%s)\n", envconfig.MaskToken(apiKey))
 	default:
-		fmt.Printf("[!] No Claude credential (CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY)\n")
-		fmt.Printf("    Set one in the console under Settings › Harness.\n")
-		issues++
+		// Without one the program claude uses its own sign-in, which only it can check.
+		fmt.Printf("[ ] No Claude credential set; Claude Code uses its own sign-in on this computer\n")
+		fmt.Printf("    A token or an API key can be set in the console under Settings › Harness, and tested there.\n")
 	}
 	printOptionalVar(vals, "ANTHROPIC_BASE_URL", "using default")
 	printOptionalVar(vals, "CLAUDE_DEFAULT_MODEL", "using Claude Code default")

@@ -65,7 +65,7 @@ func TestRunDoctor_MissingEnvFile(t *testing.T) {
 	out := captureStdout(func() {
 		RunDoctor(configDir, nil)
 	})
-	for _, want := range []string{"Config directory:  " + configDir, "Env file:          " + envFile, "[!] Env file not found"} {
+	for _, want := range []string{"Config directory:  " + configDir, "Env file:          " + envFile, "[ ] No env file yet"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("expected output to contain %q, got: %s", want, out)
 		}

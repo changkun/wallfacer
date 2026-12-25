@@ -34,8 +34,8 @@ func TestRunDoctor_AllGood(t *testing.T) {
 	}
 }
 
-// TestRunDoctor_MissingConfigDir verifies doctor warns about a non-existent
-// config directory and reports an issue count.
+// TestRunDoctor_MissingConfigDir verifies that nothing is wrong before the
+// first start, which makes the config directory and the env file.
 func TestRunDoctor_MissingConfigDir(t *testing.T) {
 	configDir := filepath.Join(t.TempDir(), "nonexistent")
 
@@ -43,16 +43,11 @@ func TestRunDoctor_MissingConfigDir(t *testing.T) {
 		RunDoctor(configDir, nil)
 	})
 
-	if !strings.Contains(out, "[!] Config directory missing") {
-		t.Errorf("expected config dir warning, got:\n%s", out)
-	}
-	if !strings.Contains(out, "issue(s) found") {
-		t.Errorf("expected issues summary, got:\n%s", out)
-	}
+	wantInReport(t, out, "[ ] No config directory yet", "[ ] No env file yet")
 }
 
-// TestRunDoctor_NoCredentials verifies doctor warns when no Claude credential
-// is configured in the .env file.
+// TestRunDoctor_NoCredentials verifies that a missing Claude credential is
+// named and is no fault: Claude Code has a sign-in of its own.
 func TestRunDoctor_NoCredentials(t *testing.T) {
 	configDir := t.TempDir()
 	envFile := filepath.Join(configDir, ".env")
@@ -64,8 +59,8 @@ func TestRunDoctor_NoCredentials(t *testing.T) {
 		RunDoctor(configDir, nil)
 	})
 
-	if !strings.Contains(out, "[!] No Claude credential") {
-		t.Errorf("expected no-credential warning, got:\n%s", out)
+	if !strings.Contains(out, "[ ] No Claude credential") {
+		t.Errorf("expected a line about the credential, got:\n%s", out)
 	}
 }
 
@@ -82,7 +77,7 @@ func TestRunDoctor_PlaceholderTokenIgnored(t *testing.T) {
 		RunDoctor(configDir, nil)
 	})
 
-	if !strings.Contains(out, "[!] No Claude credential") {
+	if !strings.Contains(out, "[ ] No Claude credential") {
 		t.Errorf("expected placeholder to be treated as missing, got:\n%s", out)
 	}
 }

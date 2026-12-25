@@ -80,8 +80,8 @@ func TestCommand_DoctorUnreadableEnvFile(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("ENV_FILE", dir) // a directory, which no read succeeds on
 	out := captureStdout(func() { RunDoctor(dir, nil) })
-	wantInReport(t, out, "[!] Cannot read env configuration", "[!] No Claude credential")
-	if strings.Contains(out, "Env file not found") {
+	wantInReport(t, out, "[!] Cannot read env configuration", "[ ] No Claude credential")
+	if strings.Contains(out, "No env file yet") {
 		t.Errorf("an unreadable env file is reported as absent:\n%s", out)
 	}
 }
