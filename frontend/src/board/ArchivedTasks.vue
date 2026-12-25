@@ -1,15 +1,17 @@
 <script setup lang="ts">
 // The archive, below the tasks that are done. The server gives it in pages, the
 // latest first, and only while it is open here.
-import { computed, ref, watch } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import { api } from '../api/client';
 import type { TaskPage } from '../api/types';
+import { onReturn } from '../lib/connection';
 import { count, plural } from '../lib/format';
 import { getStored, setStored } from '../lib/storage';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { reason } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
+import LoadState from '../ui/LoadState.vue';
 import { useBoardStore } from './board';
 import TaskCard from './TaskCard.vue';
 
@@ -24,7 +26,7 @@ const config = useConfigStore();
 const open = ref(getStored(OPEN_KEY) === 'true');
 watch(open, (on) => setStored(OPEN_KEY, String(on)));
 
-const page = ref<TaskPage | null>(null);
+const page = shallowRef<TaskPage>();
 const loading = ref(false);
 const error = ref('');
 const shown = computed(() => page.value?.tasks ?? []);
@@ -33,7 +35,6 @@ let asked = 0;
 async function load(more = false) {
   const mine = ++asked;
   loading.value = true;
-  error.value = '';
   // A reload brings as many as are on the screen.
   const limit = more ? PAGE : Math.min(200, Math.max(PAGE, shown.value.length));
   const query = new URLSearchParams({ archived: 'true', limit: String(limit) });
@@ -43,6 +44,7 @@ async function load(more = false) {
     const got = await api<TaskPage>('GET', `/api/tasks?${query}`);
     if (mine !== asked) return;
     page.value = more ? { ...got, tasks: [...shown.value, ...(got.tasks ?? [])] } : got;
+    error.value = '';
   } catch (e) {
     if (mine === asked) error.value = reason(e);
   } finally {
@@ -52,9 +54,12 @@ async function load(more = false) {
 
 watch(() => config.workspaceId, () => {
   asked++; // what is on its way belongs to the other workspace
-  page.value = null;
+  page.value = undefined;
+  error.value = '';
   loading.value = false;
 });
+onReturn(() => { if (open.value && error.value) void load(); });
+const archive = { data: page, error, loading, reload: () => load() };
 watch([open, () => config.workspaceId, () => board.filter.trim(), () => tasks.archiveChanges], ([on], before, onCleanup) => {
   if (!on) return;
   // Several tasks may be archived at once, and the filter follows every key.
@@ -70,12 +75,10 @@ watch([open, () => config.workspaceId, () => board.filter.trim(), () => tasks.ar
       Archived tasks<template v-if="open && page"> · {{ count(page.total) }}</template>
     </button>
     <template v-if="open">
-      <p v-if="error" class="archived__say" role="alert">
-        The archive could not be loaded. {{ error }} <button type="button" class="btn sm ghost" @click="load()">Try again</button>
-      </p>
-      <p v-else-if="!page" class="archived__say" role="status"><AppIcon name="spinner" :size="12" /> Loading…</p>
-      <p v-else-if="!shown.length" class="archived__say">{{ board.filtered ? 'No archived task matches the filter.' : 'No task is archived.' }}</p>
-      <TaskCard v-for="task in shown" :key="task.id" :task="task" />
+      <LoadState :of="archive" failed="The archive could not be loaded." :is-empty="(p) => !p.tasks?.length">
+        <TaskCard v-for="task in shown" :key="task.id" :task="task" />
+        <template #empty><p class="archived__say">{{ board.filtered ? 'No archived task matches the filter.' : 'No task is archived.' }}</p></template>
+      </LoadState>
       <button v-if="page?.next" type="button" class="btn sm ghost" :disabled="loading" @click="load(true)">
         {{ loading ? 'Loading…' : `Show more (${plural(page.total - shown.length, 'task')} left)` }}
       </button>

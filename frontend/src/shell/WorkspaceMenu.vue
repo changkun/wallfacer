@@ -6,15 +6,16 @@ import { storeToRefs } from 'pinia';
 import AppIcon from '../ui/AppIcon.vue';
 import { useLayer } from '../ui/layers';
 import { usePlace } from '../ui/place';
-import type { ConnState } from '../lib/useSse';
+import { useConnection } from '../lib/connection';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import WorkspaceList from './WorkspaceList.vue';
 
-const props = defineProps<{ collapsed: boolean; connState: ConnState }>();
+defineProps<{ collapsed: boolean }>();
 
 const ui = useUiStore();
 const workspaces = useWorkspacesStore();
+const link = useConnection();
 
 const { showWorkspaces: open } = storeToRefs(ui);
 const button = ref<HTMLElement | null>(null);
@@ -33,7 +34,7 @@ watch(() => workspaces.activeId, (id, before) => {
 const name = computed(() => workspaces.activeName || 'No workspace');
 const initial = computed(() => [...name.value][0]?.toUpperCase());
 const connection = computed(() =>
-  ({ ok: 'Connected', reconnecting: 'Connecting…', closed: 'Not connected' })[props.connState]);
+  ({ ok: 'Connected', reconnecting: 'Connecting…', closed: 'Not connected' })[link.state]);
 </script>
 
 <template>
@@ -44,7 +45,7 @@ const connection = computed(() =>
   >
     <span class="workspace-initial" aria-hidden="true">{{ initial }}</span>
     <span v-if="!collapsed" class="workspace-name">{{ name }}</span>
-    <span class="workspace-conn" :class="`workspace-conn--${connState}`" :data-conn="connState" />
+    <span class="workspace-conn" :class="`workspace-conn--${link.state}`" :data-conn="link.state" />
     <AppIcon v-if="!collapsed" name="chevron-down" :size="12" />
   </button>
 

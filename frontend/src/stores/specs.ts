@@ -6,6 +6,7 @@ import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { api } from '../api/client';
 import type { SpecGroup, SpecHeader, SpecIndex, SpecNode, SpecProgress, SpecStaleCandidate, SpecStaleCandidates, SpecTree } from '../api/types';
+import { onReturn } from '../lib/connection';
 import { reason } from '../ui/action';
 import { useToastStore } from '../ui/toast';
 import { useConfigStore } from './config';
@@ -90,6 +91,8 @@ export const useSpecStore = defineStore('specs', () => {
     }
     if (mine === asked) loading.value = false;
   }
+
+  onReturn(() => { if (error.value) void fetchTree(); });
 
   // Another workspace has other specs, whichever page is shown.
   watch(() => useConfigStore().foldersKey, (_now, before) => { if (before) clear(); }, { flush: 'sync' });

@@ -1,11 +1,12 @@
 // The controls around workspaces: changing, setting up, and their branches.
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ServerConfig, Workspace } from '../api/types';
+import { useConnection } from '../lib/connection';
 import { useConfigStore } from '../stores/config';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
-import { FakeEventSource, Refusal, alerts, control, fill, press, serve, settle, show, stores } from '../../tests/page';
+import { FakeEventSource, Refusal, alerts, connection, control, fill, gone, press, serve, settle, show, stores } from '../../tests/page';
 import BranchMenu from './BranchMenu.vue';
 import WorkspaceBranches from './WorkspaceBranches.vue';
 import WorkspaceDialog from './WorkspaceDialog.vue';
@@ -26,7 +27,8 @@ const toasts = () => useToastStore().toasts.map((t) => t.message);
 
 describe('the list of workspaces', () => {
   const menu = async () => {
-    const page = await show(WorkspaceMenu, { pinia, props: { collapsed: false, connState: 'reconnecting' } });
+    useConnection().now('reconnecting');
+    const page = await show(WorkspaceMenu, { pinia, props: { collapsed: false } });
     await press(/^Workspace: app/);
     return page;
   };
@@ -69,13 +71,24 @@ describe('the list of workspaces', () => {
     expect(alerts().join()).toContain('The workspaces could not be loaded. The disk is full.');
   });
 
+  it('is loaded without a press when the server is back', async () => {
+    let up = false;
+    serve({ 'GET /api/workspaces': () => (up ? { workspaces: [one, { ...two, name: 'shop' }], active_id: 'one' } : gone()) });
+    await connection('away');
+    await menu();
+    expect(alerts()).toEqual([]);
+    up = true;
+    await connection('back');
+    expect(control(/^shop/)).toBeTruthy();
+  });
+
   it('is asked for when a workspace is open that is not in it', async () => {
     const server = serve({ 'GET /api/workspaces': { workspaces: [one, { ...two, id: 'four', name: 'new here' }], active_id: 'four' } });
-    await show(WorkspaceMenu, { pinia, props: { collapsed: false, connState: 'ok' } });
+    await show(WorkspaceMenu, { pinia, props: { collapsed: false } });
     expect(server.calls).toEqual([]);
     useConfigStore().server = { workspace_id: 'four', workspaces: two.folders } as ServerConfig;
     await settle();
-    expect(control('Workspace: new here. Connected.')).toBeTruthy();
+    expect(control('Workspace: new here. Not connected.')).toBeTruthy();
   });
 
   it('says when it was not opened, and stays', async () => {
@@ -97,7 +110,7 @@ describe('the list of workspaces', () => {
 
   it('is asked for again when another one was opened, which then comes first', async () => {
     const server = serve({ 'GET /api/workspaces': { workspaces: [two, one, empty] } });
-    await show(WorkspaceMenu, { pinia, props: { collapsed: false, connState: 'ok' } });
+    await show(WorkspaceMenu, { pinia, props: { collapsed: false } });
     useConfigStore().server = { workspace_id: 'two', workspaces: two.folders } as ServerConfig;
     await settle();
     expect(server.calls.map((c) => c.call)).toEqual(['GET /api/workspaces']);

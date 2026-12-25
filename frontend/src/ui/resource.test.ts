@@ -1,5 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, effectScope, h, nextTick, ref } from 'vue';
+import { createPinia, setActivePinia } from 'pinia';
+import { ApiError } from '../api/client';
+import { connection } from '../../tests/page';
 import { useResource } from './resource';
 import LoadState from './LoadState.vue';
 
@@ -9,6 +12,7 @@ function scoped<T>(f: () => T): T {
   scopes.push(s);
   return s.run(f)!;
 }
+beforeEach(() => { setActivePinia(createPinia()); });
 afterEach(() => { scopes.splice(0).forEach((s) => s.stop()); document.body.innerHTML = ''; });
 
 describe('useResource', () => {
@@ -36,6 +40,27 @@ describe('useResource', () => {
     id.value = 3;
     await nextTick();
     expect(r.data.value).toBeUndefined(); // it belonged to 2
+  });
+});
+
+const noAnswer = () => new ApiError(0, null, 'Wallfacer does not answer.', 'unreachable');
+describe('a server that was away', () => {
+  it('is asked again for what it did not answer, and only for that', async () => {
+    await connection('back');
+    const load = vi.fn().mockRejectedValueOnce(noAnswer()).mockResolvedValue(['a']);
+    const refused = vi.fn().mockRejectedValue(new ApiError(500, null, 'It broke.'));
+    const missed = scoped(() => useResource<string[]>(load));
+    const broken = scoped(() => useResource<string[]>(refused));
+    await vi.waitFor(() => expect(broken.error.value).toBe('It broke.'));
+    await connection('away');
+    expect(load).toHaveBeenCalledTimes(1);
+    await connection('back');
+    await vi.waitFor(() => expect(missed.data.value).toEqual(['a']));
+    expect(missed.error.value).toBe('');
+    await connection('away');
+    await connection('back');
+    await nextTick();
+    expect([load.mock.calls.length, refused.mock.calls.length]).toEqual([2, 1]);
   });
 });
 
@@ -67,5 +92,36 @@ describe('LoadState', () => {
     answer = async () => [];
     document.querySelector('button')!.click();
     await vi.waitFor(() => expect(text()).toBe('No routines yet.'));
+  });
+
+  it('leaves it to the bar over the page to say that the server is away', async () => {
+    await connection('back');
+    let answer: () => Promise<string[]> = async () => { throw noAnswer(); };
+    await draw(() => answer());
+    await vi.waitFor(() => expect(text()).toContain('The routines could not be loaded. Wallfacer does not answer.'));
+    await connection('away');
+    expect(text()).toBe('The routines could not be loaded.');
+    expect(document.querySelector('button, [role="alert"]')).toBeNull();
+    answer = async () => ['a'];
+    await connection('back');
+    await vi.waitFor(() => expect(text()).toBe('a'));
+  });
+
+  it('shows what was loaded before as it was while the server is away', async () => {
+    await connection('back');
+    let of!: ReturnType<typeof useResource<string[]>>;
+    const load = vi.fn().mockResolvedValueOnce(['a']).mockRejectedValue(noAnswer());
+    const app = createApp({
+      setup() {
+        of = useResource<string[]>(load);
+        return () => h(LoadState as never, { of, failed: 'The routines could not be loaded.' }, { default: ({ value }: { value: string[] }) => value.join() });
+      },
+    });
+    app.mount(document.body.appendChild(document.createElement('div')));
+    await vi.waitFor(() => expect(text()).toBe('a'));
+    await connection('away');
+    await of.reload();
+    await nextTick();
+    expect(text()).toBe('a');
   });
 });

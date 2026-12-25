@@ -15,8 +15,8 @@ beforeEach(() => {
   pinia = stores();
   serve({ 'GET /api/git/status': [] });
 });
-const rail = (props: { collapsed: boolean; connState?: string }, at = '/board') =>
-  show(AppRail, { pinia, props: { connState: 'ok', ...props }, at });
+const rail = (props: { collapsed: boolean }, at = '/board') =>
+  show(AppRail, { pinia, props, at });
 
 describe('the rail', () => {
   it('has the search first, then Artifacts and Routines, and the other pages in a group below', async () => {

@@ -4,6 +4,7 @@ import { afterEach, vi } from 'vitest';
 import { createApp, h, nextTick, type App, type Component } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
+import { useConnection } from '../src/lib/connection';
 
 type Answer = unknown | ((body: never, url: URL) => unknown);
 
@@ -37,6 +38,16 @@ export function serve(answers: Record<string, Answer>) {
     /** The bodies sent to one address. */
     sent: (call: string) => calls.filter((c) => c.call === call).map((c) => c.body),
   };
+}
+
+/** What the server answers when it is not there; see serve. */
+export const gone = () => { throw new TypeError('fetch failed'); };
+
+/** The server goes away for longer than a moment, or comes back. */
+export async function connection(is: 'away' | 'back') {
+  useConnection().now(is === 'away' ? 'reconnecting' : 'ok');
+  if (is === 'away') useConnection().offline = true;
+  await settle();
 }
 
 /** The live streams the page has opened, to send events on them. */

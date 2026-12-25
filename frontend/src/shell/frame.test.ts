@@ -5,6 +5,7 @@ import { createHead } from '@unhead/vue/client';
 import { h, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import type { ServerConfig, Task, Workspace } from '../api/types';
+import { useConnection } from '../lib/connection';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
@@ -66,22 +67,52 @@ describe('the live tasks', () => {
   it('are out of date only once the stream has been away for a moment', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     try {
-      let got!: ReturnType<typeof useLiveTasks>;
-      void show({ setup() { got = useLiveTasks(); return () => null; } }, { pinia });
+      void show({ setup() { useLiveTasks(); return () => null; } }, { pinia });
       await vi.advanceTimersByTimeAsync(20);
+      const connection = useConnection();
       const stream = FakeEventSource.of('/api/tasks/stream');
       stream.onopen?.();
       stream.onerror?.();
       await vi.advanceTimersByTimeAsync(400);
-      expect(got.offline.value).toBe(false);
+      expect(connection.offline).toBe(false);
       await vi.advanceTimersByTimeAsync(700);
-      expect(got.offline.value).toBe(true);
+      expect(connection.offline).toBe(true);
       FakeEventSource.of('/api/tasks/stream').onopen?.();
       await vi.advanceTimersByTimeAsync(1);
-      expect(got.offline.value).toBe(false);
+      expect(connection.offline).toBe(false);
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('come back within seconds of the server, however long it was away', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      void show({ setup() { useLiveTasks(); return () => null; } }, { pinia });
+      await vi.advanceTimersByTimeAsync(20);
+      let waited = 0;
+      for (let tries = 1; tries <= 10; tries++) {
+        const from = Date.now();
+        FakeEventSource.of('/api/tasks/stream').onerror?.();
+        while (FakeEventSource.all.length === tries) await vi.advanceTimersByTimeAsync(100);
+        waited = Math.max(waited, Date.now() - from);
+      }
+      expect(waited).toBeLessThan(8000);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('come with the settings of the server that was started again', async () => {
+    const server = serve({ 'GET /api/config': { workspace_id: 'one', workspaces: ['/srv/app'] } });
+    await use(useLiveTasks);
+    FakeEventSource.of('/api/tasks/stream').onopen?.();
+    await settle();
+    expect(server.calls).toEqual([]);
+    useConnection().now('reconnecting');
+    useConnection().now('ok');
+    await settle();
+    expect(server.calls.map((c) => c.call)).toEqual(['GET /api/config']);
   });
 });
 

@@ -25,7 +25,7 @@ beforeEach(() => {
   useConfigStore().server = { workspace_id: 'one', workspaces: all[0].folders } as ServerConfig;
   useWorkspacesStore().workspaces = [...all];
 });
-const showMenu = () => show(WorkspaceMenu, { pinia, props: { collapsed: false, connState: 'ok' } });
+const showMenu = () => show(WorkspaceMenu, { pinia, props: { collapsed: false } });
 const openMenu = async () => { await showMenu(); await press(/^Workspace: app/); };
 const field = () => document.querySelector<HTMLInputElement>('[role="combobox"]')!;
 const rows = () => [...document.querySelectorAll('[role="option"]')].map((el) => el.textContent!.replace(/\s+/g, ' ').trim());

@@ -10,7 +10,6 @@ import { useLayer } from '../ui/layers';
 import { hint } from '../ui/shortcuts';
 import { useChatStore } from '../chat/chats';
 import { BOARD } from '../lib/links';
-import type { ConnState } from '../lib/useSse';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
@@ -23,7 +22,7 @@ import { TOP_PAGES, WORK_PAGES, pageOf } from './nav';
 import { derivePresence } from './presence';
 import { useNewTasks } from './useNewTasks';
 
-const props = defineProps<{ collapsed: boolean; connState: ConnState }>();
+const props = defineProps<{ collapsed: boolean }>();
 const emit = defineEmits<{ toggle: [] }>();
 
 const route = useRoute();
@@ -71,7 +70,7 @@ watch(() => route.fullPath, closeDrawer);
     </div>
 
     <div class="rail-workspace">
-      <WorkspaceMenu :collapsed="collapsed && !ui.railOpen" :conn-state="connState" />
+      <WorkspaceMenu :collapsed="collapsed && !ui.railOpen" />
       <WorkspaceBranches v-if="!collapsed || ui.railOpen" />
     </div>
 

@@ -4,6 +4,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { api } from '../api/client';
 import type { SpecStaleDismissed } from '../api/types';
+import { onReturn, useConnection } from '../lib/connection';
 import { plural } from '../lib/format';
 import { useConfigStore } from '../stores/config';
 import { useSpecStore } from '../stores/specs';
@@ -13,6 +14,7 @@ import { useDialogStore } from '../ui/dialog';
 const config = useConfigStore();
 const specs = useSpecStore();
 const dialog = useDialogStore();
+const connection = useConnection();
 
 // Finding nothing is worth a word only when somebody asked.
 const asked = ref(false);
@@ -32,11 +34,12 @@ async function check() {
 }
 onMounted(check);
 watch(() => config.foldersKey, check);
+onReturn(() => { if (failed.value) void check(); });
 
 const found = computed(() => specs.stale.length);
 const result = computed(() => {
   if (checking.value) return '';
-  if (failed.value) return failed.value;
+  if (failed.value) return connection.offline ? '' : failed.value;
   if (found.value) return `${plural(found.value, 'spec')} may be stale: files they affect have changed.`;
   return asked.value ? 'No complete spec is stale.' : '';
 });

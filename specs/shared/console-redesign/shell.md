@@ -129,8 +129,15 @@ While an input method composes a word, the keys belong to it.
 
 `useWorkspaceAddress.ts` keeps the workspace in the address, so a copied link
 opens the same one. `useLiveTasks.ts` follows the stream of the server: tasks,
-and a workspace that another tab has opened. When the connection is away for
-more than a second, a bar says that the page may be out of date.
+and a workspace that another tab has opened.
+
+`lib/connection.ts` knows whether the server answers, from the same stream. When
+it is away for more than a second, a bar over the page says so and why the page
+may be out of date. The bar is the only place that says it: a panel that could
+not be loaded gives one quiet line without a reason or a button (`LoadState`),
+and one that has content keeps it. The stream is tried again at least every eight
+seconds, in all tabs of the browser at once, and whatever failed for lack of an
+answer is loaded when it is back, without a press (`onReturn`).
 
 Without a workspace, pages that need one show the first steps
 (`FirstRunPage.vue`); Settings and Docs stay open.

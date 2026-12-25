@@ -4,7 +4,7 @@ import { useChatWindowStore } from '../chat/chatWindow';
 import { useConfigStore } from '../stores/config';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
-import { FakeEventSource, Refusal, alerts, control, fill, key, press, serve, settle, show, stores } from '../../tests/page';
+import { FakeEventSource, Refusal, alerts, connection, control, fill, gone, key, press, serve, settle, show, stores } from '../../tests/page';
 import { aSpec, aTree } from '../../tests/specs';
 import { aTask } from '../../tests/task';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
@@ -332,6 +332,22 @@ describe('what comes next', () => {
     expect(text()).toContain('src/cart.ts');
     await press('Mark as stale');
     expect(server.sent(TRANSITION)).toEqual([{ action: 'stale', workspace: WS, path: 'specs/a.md' }]);
+  });
+
+  it('everything that was missing is loaded when the server is back', async () => {
+    let up = false;
+    const whenUp = (answer: unknown) => () => (up ? answer : gone());
+    await open(one({ status: 'complete' }), at, {
+      'GET /api/specs/tree': whenUp(aTree(one({ status: 'complete' }))),
+      'GET /api/specs/stale-candidates': whenUp({ candidates: [{ path: 'specs/a.md', title: 'Alpha', files: ['src/cart.ts'] }] }),
+    });
+    await connection('away');
+    expect(document.body.textContent).toContain('The specs could not be loaded.');
+    expect(alerts()).toEqual([]);
+    up = true;
+    await connection('back');
+    expect(rows()).toHaveLength(1);
+    expect(text()).toContain('src/cart.ts');
   });
 
   it('a document can get a spec header', async () => {

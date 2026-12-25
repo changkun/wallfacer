@@ -8,6 +8,7 @@ import ConfirmDialog from '../ui/ConfirmDialog.vue';
 import Toaster from '../ui/Toaster.vue';
 import { useShortcuts } from '../ui/shortcuts';
 import { BOARD } from '../lib/links';
+import { useConnection } from '../lib/connection';
 import { getStored, setStored } from '../lib/storage';
 import ChatWindow from '../chat/ChatWindow.vue';
 import { useChatWindowStore } from '../chat/chatWindow';
@@ -40,7 +41,8 @@ const dock = useDockStore();
 const folded = ref(getStored(FOLDED_KEY) === '1');
 watch(folded, (on) => setStored(FOLDED_KEY, on ? '1' : '0'));
 
-const { connState, offline } = useLiveTasks();
+useLiveTasks();
+const connection = useConnection();
 const { openAsked, opening } = useWorkspaceAddress();
 usePageTitle();
 usePageLoading();
@@ -74,11 +76,11 @@ useShortcuts({
 
 <template>
   <div class="app-shell">
-    <AppRail :collapsed="folded" :conn-state="connState" @toggle="folded = !folded" />
+    <AppRail :collapsed="folded" @toggle="folded = !folded" />
     <div v-if="ui.railOpen" class="rail-scrim" aria-hidden="true" @click="ui.railOpen = false" />
     <div class="app-main">
       <Topbar />
-      <p v-if="offline" class="app-offline" role="status">
+      <p v-if="connection.offline" class="app-offline" role="status">
         <AppIcon name="warning" /> No connection to Wallfacer. What you see may be out of date. Trying again…
       </p>
       <DockWorkspace><slot v-if="!opening" /></DockWorkspace>

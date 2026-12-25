@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
-import { Refusal, alerts, press, serve, settle, show, stores } from '../../tests/page';
+import { Refusal, alerts, connection, gone, press, serve, settle, show, stores } from '../../tests/page';
 import { useConfigStore } from '../stores/config';
 import { useUiStore } from '../stores/ui';
 import { hasOther, versionsOf, withoutDeleted, type Shape } from './merge';
@@ -290,6 +290,21 @@ describe('the whiteboard', () => {
     expect(Board.last).toBe(before);
     answers['GET /api/whiteboard'] = () => new Response('');
     await press('Try again');
+    await vi.waitFor(() => { if (Board.last === before) throw new Error('not opened'); });
+  });
+
+  it('opens by itself when the server is back', async () => {
+    const answers = { 'GET /api/whiteboard': (): unknown => gone() };
+    serve(answers);
+    shown.value = true;
+    const before = Board.last;
+    await show(Page, { pinia });
+    await connection('away');
+    await quiet();
+    expect(document.body.textContent).toContain('The whiteboard could not be loaded.');
+    expect(alerts()).toEqual([]);
+    answers['GET /api/whiteboard'] = () => new Response('');
+    await connection('back');
     await vi.waitFor(() => { if (Board.last === before) throw new Error('not opened'); });
   });
 

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Refusal, alerts, press, serve, settle, show, stores } from '../../tests/page';
+import { Refusal, alerts, connection, gone, press, serve, settle, show, stores } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import type { ServerConfig } from '../api/types';
 import { useConfigStore } from '../stores/config';
@@ -70,6 +70,19 @@ describe('the archive', () => {
     await later(() => expect(alerts().join()).toContain('The archive could not be loaded. The disk is full.'));
     up = true;
     await press('Try again');
+    expect(says()).toContain('Old 1');
+  });
+
+  it('is loaded without a press when the server is back', async () => {
+    let up = false;
+    opened(() => (up ? { tasks: [old(1)], next: '', total: 1 } : gone()));
+    await show(ArchivedTasks, { pinia });
+    await connection('away');
+    await press('Archived tasks');
+    await later(() => expect(says()).toContain('The archive could not be loaded.'));
+    expect(alerts()).toEqual([]);
+    up = true;
+    await connection('back');
     expect(says()).toContain('Old 1');
   });
 });

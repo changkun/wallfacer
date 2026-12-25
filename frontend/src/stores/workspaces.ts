@@ -7,6 +7,7 @@ import { api, ApiError } from '../api/client';
 import { useConfigStore } from './config';
 import { useTaskStore } from './tasks';
 import { useUiStore } from './ui';
+import { onReturn } from '../lib/connection';
 import { workspaceLabel, workspaceNames } from '../lib/workspaceName';
 import type { ServerConfig, Workspace } from '../api/types';
 import type { PickedFolder } from '../api/types.gen';
@@ -68,6 +69,8 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
       loading.value = false;
     }
   }
+
+  onReturn(() => { if (error.value) void list(); });
 
   // pickFolder opens the folder window of the system and gives the path of the
   // folder chosen in it, or '' for none. Where it turns out that there is no

@@ -2,12 +2,14 @@
 // The whiteboard of one workspace. The top bar says whether it is saved; a
 // failed save has its reason above the canvas.
 import { h, markRaw, onBeforeUnmount, onMounted, ref } from 'vue';
+import { onReturn, useConnection } from '../lib/connection';
 import { useUiStore } from '../stores/ui';
 import AppIcon from '../ui/AppIcon.vue';
 import { useDrawing } from './drawing';
 
 const props = defineProps<{ workspace: string }>();
 const ui = useUiStore();
+const connection = useConnection();
 const host = ref<HTMLElement | null>(null);
 const { phase, problem, state, open, save } = useDrawing(host, props.workspace);
 
@@ -17,6 +19,7 @@ onMounted(() => {
   ui.setTopbarActions(status);
   void open();
 });
+onReturn(() => { if (phase.value === 'failed') void open(); });
 onBeforeUnmount(() => ui.clearTopbarActions(status));
 </script>
 
@@ -30,6 +33,7 @@ onBeforeUnmount(() => ui.clearTopbarActions(status));
     <div class="whiteboard__place">
       <div ref="host" class="whiteboard__canvas" />
       <p v-if="phase === 'loading'" class="whiteboard__state" role="status"><AppIcon name="spinner" /> Loading…</p>
+      <p v-else-if="phase === 'failed' && connection.offline" class="whiteboard__state">The whiteboard could not be loaded.</p>
       <div v-else-if="phase === 'failed'" class="whiteboard__state" role="alert">
         <p>The whiteboard could not be loaded. {{ problem }}</p>
         <button type="button" class="btn ghost sm" @click="open()">Try again</button>
