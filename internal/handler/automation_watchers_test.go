@@ -48,23 +48,23 @@ func TestTryAutoTest_Phase2StoreError_OpensOnlyAutoTestBreaker(t *testing.T) {
 	repo := setupRepo(t)
 
 	// Create and advance the task to waiting status.
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "auto-test candidate", Timeout: 15})
+	task, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "auto-test candidate", Timeout: 15})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
-	if err := h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+	if err := h.currentStore().UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatalf("UpdateTaskStatus in_progress: %v", err)
 	}
-	if err := h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting); err != nil {
+	if err := h.currentStore().UpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting); err != nil {
 		t.Fatalf("UpdateTaskStatus waiting: %v", err)
 	}
 	// Set worktree paths so Phase1 finds the task as an eligible candidate.
-	if err := h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "task-branch"); err != nil {
+	if err := h.currentStore().UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "task-branch"); err != nil {
 		t.Fatalf("UpdateTaskWorktrees: %v", err)
 	}
 
 	// Make the task directory read-only so Phase2 store writes fail.
-	taskDir := filepath.Join(h.store.DataDir(), task.ID.String())
+	taskDir := filepath.Join(h.currentStore().DataDir(), task.ID.String())
 	makeReadOnlyDir(t, taskDir)
 
 	h.tryAutoTest(ctx)
@@ -277,9 +277,9 @@ func TestAutoTester_SettleDelayDefersTrigger(t *testing.T) {
 	wt := filepath.Join(t.TempDir(), "wt")
 	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task", Timeout: 15})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
+	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task", Timeout: 15})
+	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
+	_ = h.currentStore().UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
 
 	// Start the watcher. The goroutine subscribes to the store wake channel
 	// asynchronously, so we must ensure it is subscribed before we trigger.
@@ -292,7 +292,7 @@ func TestAutoTester_SettleDelayDefersTrigger(t *testing.T) {
 	wakes.Go(func() {
 		for i := range 20 {
 			time.Sleep(25 * time.Millisecond)
-			_ = h.store.UpdateTaskTitle(ctx, task.ID, fmt.Sprintf("trigger wake %d", i))
+			_ = h.currentStore().UpdateTaskTitle(ctx, task.ID, fmt.Sprintf("trigger wake %d", i))
 		}
 	})
 	t.Cleanup(wakes.Wait) // the writes end before the store directory is removed
@@ -300,7 +300,7 @@ func TestAutoTester_SettleDelayDefersTrigger(t *testing.T) {
 	// During the settle delay (300ms) the task should remain in waiting
 	// even after the first wake signal.
 	time.Sleep(50 * time.Millisecond)
-	got, _ := h.store.GetTask(ctx, task.ID)
+	got, _ := h.currentStore().GetTask(ctx, task.ID)
 	if got.Status != store.TaskStatusWaiting {
 		t.Fatalf("task should still be waiting during settle delay, got %s", got.Status)
 	}
@@ -309,7 +309,7 @@ func TestAutoTester_SettleDelayDefersTrigger(t *testing.T) {
 	// In the test environment no agent is installed, so the
 	// task may end up in "failed" — the important thing is it left "waiting".
 	waittest.For(t, testwait.Limit, func() bool {
-		got, _ := h.store.GetTask(ctx, task.ID)
+		got, _ := h.currentStore().GetTask(ctx, task.ID)
 		return got.Status != store.TaskStatusWaiting
 	})
 }
@@ -332,10 +332,10 @@ func TestAutoSubmitter_SettleDelayDefersTrigger(t *testing.T) {
 	wt := filepath.Join(t.TempDir(), "wt")
 	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task", Timeout: 15})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
-	_ = h.store.UpdateTaskTestRun(ctx, task.ID, false, "pass")
+	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task", Timeout: 15})
+	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
+	_ = h.currentStore().UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
+	_ = h.currentStore().UpdateTaskTestRun(ctx, task.ID, false, "pass")
 
 	h.StartAutoSubmitter(ctx)
 
@@ -345,21 +345,21 @@ func TestAutoSubmitter_SettleDelayDefersTrigger(t *testing.T) {
 	wakes.Go(func() {
 		for i := range 20 {
 			time.Sleep(25 * time.Millisecond)
-			_ = h.store.UpdateTaskTitle(ctx, task.ID, fmt.Sprintf("trigger wake %d", i))
+			_ = h.currentStore().UpdateTaskTitle(ctx, task.ID, fmt.Sprintf("trigger wake %d", i))
 		}
 	})
 	t.Cleanup(wakes.Wait) // the writes end before the store directory is removed
 
 	// During the settle delay the task must remain in waiting.
 	time.Sleep(50 * time.Millisecond)
-	got, _ := h.store.GetTask(ctx, task.ID)
+	got, _ := h.currentStore().GetTask(ctx, task.ID)
 	if got.Status != store.TaskStatusWaiting {
 		t.Fatalf("task should still be waiting during settle delay, got %s", got.Status)
 	}
 
 	// Poll until auto-submit transitions the task out of waiting.
 	waittest.For(t, testwait.Limit, func() bool {
-		got, _ := h.store.GetTask(ctx, task.ID)
+		got, _ := h.currentStore().GetTask(ctx, task.ID)
 		return got.Status != store.TaskStatusWaiting
 	})
 }
@@ -519,30 +519,30 @@ func TestTryAutoSubmit_SkipsTaskWithRecentFetchError(t *testing.T) {
 	gitRun(t, repo, "remote", "add", "origin", origin)
 	gitRun(t, repo, "push", "-u", "origin", "main")
 
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "fetch-error guard test", Timeout: 15})
+	task, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "fetch-error guard test", Timeout: 15})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
-	if err := h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting); err != nil {
+	if err := h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting); err != nil {
 		t.Fatalf("ForceUpdateTaskStatus waiting: %v", err)
 	}
 	// Mark as passing verification.
-	if err := h.store.UpdateTaskTestRun(ctx, task.ID, false, "pass"); err != nil {
+	if err := h.currentStore().UpdateTaskTestRun(ctx, task.ID, false, "pass"); err != nil {
 		t.Fatalf("UpdateTaskTestRun pass: %v", err)
 	}
 	// Set worktree paths so the task passes the worktree eligibility checks.
-	if err := h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "task-branch"); err != nil {
+	if err := h.currentStore().UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "task-branch"); err != nil {
 		t.Fatalf("UpdateTaskWorktrees: %v", err)
 	}
 
 	// Simulate a recent git fetch failure on this task.
-	if err := h.store.RecordFetchFailure(ctx, task.ID, "dial tcp: connection refused"); err != nil {
+	if err := h.currentStore().RecordFetchFailure(ctx, task.ID, "dial tcp: connection refused"); err != nil {
 		t.Fatalf("RecordFetchFailure: %v", err)
 	}
 
 	h.tryAutoSubmit(ctx)
 
-	got, err := h.store.GetTask(ctx, task.ID)
+	got, err := h.currentStore().GetTask(ctx, task.ID)
 	if err != nil {
 		t.Fatalf("GetTask: %v", err)
 	}
@@ -568,29 +568,29 @@ func TestTryAutoSubmit_LocalRepoIgnoresStaleFetchError(t *testing.T) {
 	// Local-only git repo: no origin remote configured.
 	repo := setupRepo(t)
 
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "local repo stale fetch test", Timeout: 15})
+	task, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "local repo stale fetch test", Timeout: 15})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
-	if err := h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting); err != nil {
+	if err := h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting); err != nil {
 		t.Fatalf("ForceUpdateTaskStatus waiting: %v", err)
 	}
-	if err := h.store.UpdateTaskTestRun(ctx, task.ID, false, "pass"); err != nil {
+	if err := h.currentStore().UpdateTaskTestRun(ctx, task.ID, false, "pass"); err != nil {
 		t.Fatalf("UpdateTaskTestRun pass: %v", err)
 	}
-	if err := h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "task-branch"); err != nil {
+	if err := h.currentStore().UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "task-branch"); err != nil {
 		t.Fatalf("UpdateTaskWorktrees: %v", err)
 	}
 
 	// Simulate a stale fetch failure (from before the HasOriginRemote fix).
-	if err := h.store.RecordFetchFailure(ctx, task.ID, "fatal: 'origin' does not appear to be a git repository"); err != nil {
+	if err := h.currentStore().RecordFetchFailure(ctx, task.ID, "fatal: 'origin' does not appear to be a git repository"); err != nil {
 		t.Fatalf("RecordFetchFailure: %v", err)
 	}
 
 	h.tryAutoSubmit(ctx)
 	h.background.Wait()
 
-	got, err := h.store.GetTask(ctx, task.ID)
+	got, err := h.currentStore().GetTask(ctx, task.ID)
 	if err != nil {
 		t.Fatalf("GetTask: %v", err)
 	}
@@ -626,7 +626,7 @@ func TestTryAutoPromote_PromotesMultipleTasks(t *testing.T) {
 	// Create 3 backlog tasks.
 	var taskIDs []uuid.UUID
 	for i := range 3 {
-		task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+		task, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 			Prompt:  fmt.Sprintf("task %d", i),
 			Timeout: 15,
 		})
@@ -640,7 +640,7 @@ func TestTryAutoPromote_PromotesMultipleTasks(t *testing.T) {
 	h.tryAutoPromote(ctx)
 
 	for i, id := range taskIDs {
-		got, err := h.store.GetTask(ctx, id)
+		got, err := h.currentStore().GetTask(ctx, id)
 		if err != nil {
 			t.Fatalf("GetTask[%d]: %v", i, err)
 		}
@@ -670,9 +670,9 @@ func TestCheckAndSyncWaitingTasks_SkipsAlreadyPromotedTask(t *testing.T) {
 	wt := filepath.Join(t.TempDir(), "wt")
 	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "sync race test", Timeout: 15})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
+	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "sync race test", Timeout: 15})
+	_ = h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
+	_ = h.currentStore().UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
 
 	// Add a commit to main so the worktree is behind (sync watcher would want to sync).
 	_ = os.WriteFile(filepath.Join(repo, "upstream.txt"), []byte("upstream\n"), 0644)
@@ -681,7 +681,7 @@ func TestCheckAndSyncWaitingTasks_SkipsAlreadyPromotedTask(t *testing.T) {
 
 	// Simulate another watcher promoting the task to in_progress before the
 	// sync watcher's Phase 2 runs.
-	_ = h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
+	_ = h.currentStore().UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
 
 	// Run the sync watcher — it should see the task as in_progress under the
 	// lock and skip it, NOT trip the circuit breaker.
@@ -706,30 +706,30 @@ func TestTryAutoSubmit_AllowsTaskAfterFetchErrorCleared(t *testing.T) {
 
 	repo := setupRepo(t)
 
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "fetch-error cleared test", Timeout: 15})
+	task, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "fetch-error cleared test", Timeout: 15})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
-	if err := h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting); err != nil {
+	if err := h.currentStore().ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting); err != nil {
 		t.Fatalf("ForceUpdateTaskStatus waiting: %v", err)
 	}
-	if err := h.store.UpdateTaskTestRun(ctx, task.ID, false, "pass"); err != nil {
+	if err := h.currentStore().UpdateTaskTestRun(ctx, task.ID, false, "pass"); err != nil {
 		t.Fatalf("UpdateTaskTestRun pass: %v", err)
 	}
-	if err := h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "task-branch"); err != nil {
+	if err := h.currentStore().UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "task-branch"); err != nil {
 		t.Fatalf("UpdateTaskWorktrees: %v", err)
 	}
 
 	// Record then clear the fetch failure to simulate a successful subsequent fetch.
-	if err := h.store.RecordFetchFailure(ctx, task.ID, "network unreachable"); err != nil {
+	if err := h.currentStore().RecordFetchFailure(ctx, task.ID, "network unreachable"); err != nil {
 		t.Fatalf("RecordFetchFailure: %v", err)
 	}
-	if err := h.store.ClearFetchFailure(ctx, task.ID); err != nil {
+	if err := h.currentStore().ClearFetchFailure(ctx, task.ID); err != nil {
 		t.Fatalf("ClearFetchFailure: %v", err)
 	}
 
 	// Confirm the failure fields are nil after clearing.
-	snapshot, err := h.store.GetTask(ctx, task.ID)
+	snapshot, err := h.currentStore().GetTask(ctx, task.ID)
 	if err != nil {
 		t.Fatalf("GetTask after clear: %v", err)
 	}
@@ -741,7 +741,7 @@ func TestTryAutoSubmit_AllowsTaskAfterFetchErrorCleared(t *testing.T) {
 	h.tryAutoSubmit(ctx)
 	h.background.Wait()
 
-	got, err := h.store.GetTask(ctx, task.ID)
+	got, err := h.currentStore().GetTask(ctx, task.ID)
 	if err != nil {
 		t.Fatalf("GetTask after tryAutoSubmit: %v", err)
 	}
@@ -757,7 +757,7 @@ func TestAutoPromoter_SkipsLockedTask(t *testing.T) {
 
 	ctx := context.Background()
 
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "locked task"})
+	task, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "locked task"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -776,7 +776,7 @@ func TestAutoPromoter_SkipsLockedTask(t *testing.T) {
 	// tryAutoPromote must skip the locked task even though there is capacity.
 	h.tryAutoPromote(ctx)
 
-	got, err := h.store.GetTask(ctx, task.ID)
+	got, err := h.currentStore().GetTask(ctx, task.ID)
 	if err != nil {
 		t.Fatalf("GetTask: %v", err)
 	}

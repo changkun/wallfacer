@@ -1092,10 +1092,10 @@ func TestGitCheckout_RejectsWhenTasksInProgress(t *testing.T) {
 	ctx := context.Background()
 
 	// Create a task and move it to in_progress.
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
+	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	_ = h.currentStore().UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
 
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: filepath.Join(t.TempDir(), "wt")}, "task-branch")
+	_ = h.currentStore().UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: filepath.Join(t.TempDir(), "wt")}, "task-branch")
 
 	body := jsonObj("workspace", repo, "branch", "main")
 	req := httptest.NewRequest(http.MethodPost, "/api/git/checkout", strings.NewReader(body))
@@ -1155,10 +1155,10 @@ func TestGitCreateBranch_RejectsWhenTasksInProgress(t *testing.T) {
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
 	ctx := context.Background()
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
+	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	_ = h.currentStore().UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
 
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: filepath.Join(t.TempDir(), "wt")}, "task-branch")
+	_ = h.currentStore().UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: filepath.Join(t.TempDir(), "wt")}, "task-branch")
 
 	body := jsonObj("workspace", repo, "branch", "new-branch")
 	req := httptest.NewRequest(http.MethodPost, "/api/git/create-branch", strings.NewReader(body))
@@ -1377,59 +1377,6 @@ func TestUpdateWorkspaces_InvalidWorkspaceReturns400(t *testing.T) {
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("expected 400 for non-existent workspace, got %d: %s", w.Code, w.Body.String())
-	}
-}
-
-// TestUpdateWorkspaces_SubscriptionUpdatesHandlerStore verifies that after a
-// successful workspace switch the handler's mirrored store field is updated via
-// the workspace subscription goroutine (not via a direct assignment).
-func TestUpdateWorkspaces_SubscriptionUpdatesHandlerStore(t *testing.T) {
-	t.Parallel()
-	h, wsMgr, _ := newTestHandlerWithRealWorkspaceManager(t)
-
-	// Record the store pointer before the switch.
-	storeBefore := h.currentStore()
-
-	newWS := t.TempDir()
-	type wsReq struct {
-		Workspaces []string `json:"workspaces"`
-	}
-	b, _ := json.Marshal(wsReq{Workspaces: []string{newWS}}, jsonopt.Write)
-	body := strings.NewReader(string(b))
-	req := httptest.NewRequest(http.MethodPost, "/api/workspaces", body)
-	w := httptest.NewRecorder()
-	switchWorkspacesViaConfig(h, w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-
-	// The workspace manager's snapshot should already reflect the new workspace.
-	snap := wsMgr.Snapshot()
-	if len(snap.Workspaces) != 1 || snap.Workspaces[0] != newWS {
-		t.Errorf("workspace manager snapshot not updated: got %v", snap.Workspaces)
-	}
-
-	// The subscription goroutine runs asynchronously; give it a short window to
-	// propagate the new snapshot into h.store.
-	mirroredStore := func() *store.Store {
-		h.snapshotMu.RLock()
-		defer h.snapshotMu.RUnlock()
-		return h.store
-	}
-	deadline := time.Now().Add(testwait.Limit)
-	for time.Now().Before(deadline) {
-		if mirroredStore() != storeBefore {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-
-	if mirroredStore() == storeBefore {
-		t.Error("expected h.store to be updated by the subscription goroutine after workspace switch")
-	}
-	if mirroredStore() == nil {
-		t.Error("expected h.store to be non-nil after workspace switch")
 	}
 }
 
@@ -1681,17 +1628,6 @@ func TestConfigResponseIncludesActiveGroups(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("expected an active group with 2 in-progress tasks, got %+v", infos)
-	}
-}
-
-// TestActiveGroupInfosNilManager verifies that activeGroupInfos returns
-// an empty slice when the workspace manager is nil.
-func TestActiveGroupInfosNilManager(t *testing.T) {
-	t.Parallel()
-	h := &Handler{workspace: nil}
-	infos := h.activeGroupInfos(context.Background())
-	if infos != nil {
-		t.Fatalf("expected nil, got %+v", infos)
 	}
 }
 

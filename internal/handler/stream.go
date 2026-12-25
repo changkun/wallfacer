@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/constants"
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // StreamTasks sends the tasks of the open workspace and every change to them as
@@ -40,12 +39,8 @@ func (h *Handler) StreamTasks(w http.ResponseWriter, r *http.Request) {
 	stream.Flush() // without an open workspace the first event may be long in coming
 
 	// Before the open workspace is read, so that no switch falls in between.
-	var switches <-chan workspace.Snapshot
-	if h.workspace != nil {
-		id, ch := h.workspace.Subscribe()
-		defer h.workspace.Unsubscribe(id)
-		switches = ch
-	}
+	id, switches := h.workspace.Subscribe()
+	defer h.workspace.Unsubscribe(id)
 	s := boardStream{
 		out: stream, h: h, viewer: principalFromRequest(r),
 		includeArchived: query.Get("include_archived") == "true",

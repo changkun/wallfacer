@@ -29,11 +29,7 @@ import (
 
 // SetCommentRelay attaches the instance-side spec-comment relay. Without it the
 // comment endpoints report coordination unavailable (the feature is off).
-func (h *Handler) SetCommentRelay(r *CommentRelay) {
-	h.snapshotMu.Lock()
-	h.commentRelay = r
-	h.snapshotMu.Unlock()
-}
+func (h *Handler) SetCommentRelay(r *CommentRelay) { h.commentRelay = r }
 
 // CoordinationToggle is the runtime opt-in gate, set once at startup. The
 // settings endpoints read and flip it; the connector re-reads it every cycle.
@@ -48,34 +44,13 @@ type CoordinationToggle interface {
 }
 
 // SetCoordinationToggle attaches the coordination opt-in gate.
-func (h *Handler) SetCoordinationToggle(t CoordinationToggle) {
-	h.snapshotMu.Lock()
-	h.coordToggle = t
-	h.snapshotMu.Unlock()
-}
+func (h *Handler) SetCoordinationToggle(t CoordinationToggle) { h.coordToggle = t }
 
 // SetCoordinationLogout attaches the sign-out hook that clears the coordination
 // token, so logging out of the board stops the connector (the WebSocket drops on
 // the next gate recheck and never re-dials without a token). Without it, logout
 // clears only the browser cookie and the connector keeps pulling into the relay.
-func (h *Handler) SetCoordinationLogout(fn func()) {
-	h.snapshotMu.Lock()
-	h.coordLogout = fn
-	h.snapshotMu.Unlock()
-}
-
-// coordinationLogout returns the configured sign-out hook, or nil.
-func (h *Handler) coordinationLogout() func() {
-	h.snapshotMu.RLock()
-	defer h.snapshotMu.RUnlock()
-	return h.coordLogout
-}
-
-func (h *Handler) coordinationToggle() CoordinationToggle {
-	h.snapshotMu.RLock()
-	defer h.snapshotMu.RUnlock()
-	return h.coordToggle
-}
+func (h *Handler) SetCoordinationLogout(fn func()) { h.coordLogout = fn }
 
 // coordinationState is what a person has to know about the connection.
 //
@@ -107,7 +82,7 @@ type coordinationStatus struct {
 // GetCoordinationStatus reports whether comments on specs are shared, and what
 // is missing when they are not.
 func (h *Handler) GetCoordinationStatus(w http.ResponseWriter, _ *http.Request) {
-	t := h.coordinationToggle()
+	t := h.coordToggle
 	if t == nil {
 		writeCommentJSON(w, coordinationStatus{})
 		return
@@ -152,7 +127,7 @@ type coordinationOptInResponse struct {
 
 // SetCoordinationOptIn flips the coordination opt-in. Body {"enabled": bool}.
 func (h *Handler) SetCoordinationOptIn(w http.ResponseWriter, r *http.Request) {
-	t := h.coordinationToggle()
+	t := h.coordToggle
 	if t == nil {
 		fail(w, r, failCommentsUnavailable, nil)
 		return
@@ -163,12 +138,6 @@ func (h *Handler) SetCoordinationOptIn(w http.ResponseWriter, r *http.Request) {
 	}
 	t.SetOptedIn(req.Enabled)
 	writeCommentJSON(w, coordinationOptInResponse{OptedIn: req.Enabled})
-}
-
-func (h *Handler) relay() *CommentRelay {
-	h.snapshotMu.RLock()
-	defer h.snapshotMu.RUnlock()
-	return h.commentRelay
 }
 
 // specCommentThread is a thread plus its display-time reposition result: the
@@ -195,7 +164,7 @@ type specCommentList struct {
 // the triage list. Repo identity is resolved here (instance-side), never sent by
 // the browser.
 func (h *Handler) ListSpecComments(w http.ResponseWriter, r *http.Request) {
-	relay := h.relay()
+	relay := h.commentRelay
 	if relay == nil {
 		writeCommentJSON(w, specCommentList{Threads: []specCommentThread{}})
 		return
@@ -248,7 +217,7 @@ var (
 // notConnected is the failure of a comment that cannot be sent for want of a
 // connection.
 func (h *Handler) notConnected() failure {
-	if t := h.coordinationToggle(); t != nil && !t.HasServer() {
+	if t := h.coordToggle; t != nil && !t.HasServer() {
 		return failCommentServerMissing
 	}
 	return failCommentsUnavailable
@@ -258,7 +227,7 @@ func (h *Handler) notConnected() failure {
 // it gives out the ids, adds who wrote the comment and sends the result back to
 // every instance. The answer 202 says that the op is on its way.
 func (h *Handler) SubmitSpecComment(w http.ResponseWriter, r *http.Request) {
-	relay := h.relay()
+	relay := h.commentRelay
 	if relay == nil {
 		fail(w, r, failCommentsUnavailable, nil)
 		return
@@ -336,7 +305,7 @@ func (h *Handler) newThreadEvent(r *http.Request, req submitSpecCommentReq) (spe
 // relay broadcasts every coordinator op here, so a teammate's comment appears
 // without a reload.
 func (h *Handler) StreamSpecComments(w http.ResponseWriter, r *http.Request) {
-	relay := h.relay()
+	relay := h.commentRelay
 	if relay == nil {
 		fail(w, r, failCommentsUnavailable, nil)
 		return

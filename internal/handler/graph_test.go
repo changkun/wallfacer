@@ -51,7 +51,7 @@ func nodeID(g graph.Graph, id string) bool {
 func TestGetGraph_Shape(t *testing.T) {
 	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
-	taskID := seedTask(t, h.store, store.TaskStatusBacklog)
+	taskID := seedTask(t, h.currentStore(), store.TaskStatusBacklog)
 	writeDispatchedSpec(t, ws, "specs/local/dispatched.md", taskID)
 
 	g := getGraph(t, h, httptest.NewRequest(http.MethodGet, "/api/graph", nil))
@@ -153,8 +153,8 @@ func TestGetGraph_HiddenForMismatchedPrincipal(t *testing.T) {
 func TestGetGraph_ArchivedToggle(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
-	taskID := seedTask(t, h.store, store.TaskStatusDone)
-	if err := h.store.SetTaskArchived(context.Background(), uuid.MustParse(taskID), true); err != nil {
+	taskID := seedTask(t, h.currentStore(), store.TaskStatusDone)
+	if err := h.currentStore().SetTaskArchived(context.Background(), uuid.MustParse(taskID), true); err != nil {
 		t.Fatalf("archive task: %v", err)
 	}
 

@@ -203,7 +203,7 @@ func TestExplorerRoute_FileStreamEndsOnChange(t *testing.T) {
 func TestExplorerRoute_TaskPromptsOfOthers(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	if _, err := h.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "secret", Timeout: 5, OrgID: "org-a"}); err != nil {
+	if _, err := h.currentStore().CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "secret", Timeout: 5, OrgID: "org-a"}); err != nil {
 		t.Fatal(err)
 	}
 	for org, want := range map[string]string{"org-a": "secret", "org-b": "[]"} {

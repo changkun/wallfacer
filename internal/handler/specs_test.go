@@ -325,7 +325,7 @@ func TestArchiveSpec_BlockedByActiveTask(t *testing.T) {
 	} {
 		t.Run(string(status), func(t *testing.T) {
 			h, ws := newTestHandlerWithWorkspaces(t)
-			taskID := seedTask(t, h.store, status)
+			taskID := seedTask(t, h.currentStore(), status)
 			writeDispatchedSpec(t, ws, "specs/local/dispatched.md", taskID)
 
 			w := transitionSpec(t, h, "archive", "specs/local/dispatched.md")
@@ -353,7 +353,7 @@ func TestArchiveSpec_AllowedWhenTaskTerminal(t *testing.T) {
 	} {
 		t.Run(string(status), func(t *testing.T) {
 			h, ws := newTestHandlerWithWorkspaces(t)
-			taskID := seedTask(t, h.store, status)
+			taskID := seedTask(t, h.currentStore(), status)
 			writeDispatchedSpec(t, ws, "specs/local/dispatched.md", taskID)
 
 			w := transitionSpec(t, h, "archive", "specs/local/dispatched.md")

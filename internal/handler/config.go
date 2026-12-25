@@ -128,9 +128,6 @@ type activeGroupInfo struct {
 // tasks that the caller may see.
 func (h *Handler) activeGroupInfos(ctx context.Context) []activeGroupInfo {
 	var infos []activeGroupInfo
-	if h.workspace == nil {
-		return infos
-	}
 	for _, snap := range h.workspace.AllActiveSnapshots() {
 		info := activeGroupInfo{Key: snap.Key}
 		if snap.Store != nil {

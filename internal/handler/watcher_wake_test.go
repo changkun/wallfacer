@@ -24,7 +24,7 @@ func TestResubscribingWakeSourceForwardsSignals(t *testing.T) {
 	t.Cleanup(func() { s.Close() })
 
 	mgr := workspace.NewStatic(s, nil)
-	h := &Handler{workspace: mgr, store: s}
+	h := &Handler{workspace: mgr}
 
 	src := h.newResubscribingWakeSource()
 	defer src.UnsubscribeWake(0)
@@ -55,7 +55,7 @@ func TestResubscribingWakeSourceCancelCleanup(t *testing.T) {
 	t.Cleanup(func() { s.Close() })
 
 	mgr := workspace.NewStatic(s, nil)
-	h := &Handler{workspace: mgr, store: s}
+	h := &Handler{workspace: mgr}
 
 	src := h.newResubscribingWakeSource()
 

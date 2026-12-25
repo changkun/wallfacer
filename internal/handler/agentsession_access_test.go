@@ -17,7 +17,7 @@ import (
 func TestAgentSession_BusyForAnotherPerson(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	task, err := h.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "secret", CreatedBy: "alice"})
+	task, err := h.currentStore().CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "secret", CreatedBy: "alice"})
 	if err != nil {
 		t.Fatal(err)
 	}

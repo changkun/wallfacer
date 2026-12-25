@@ -678,7 +678,7 @@ func TestSendAgentMessage_ModeMismatch(t *testing.T) {
 	h := newAgentSessionHandlerWithThreads(t)
 
 	// Create a task so we have a valid task ID.
-	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
+	task, err := h.currentStore().CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
 		Prompt:  "test task",
 		Timeout: 15,
 	})
@@ -724,7 +724,7 @@ func TestUpdateTaskPromptTool_WritesPrompt(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	h := newAgentSessionHandlerWithThreads(t)
-	created, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+	created, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt:  "original prompt",
 		Timeout: 15,
 	})
@@ -758,7 +758,7 @@ func TestUpdateTaskPromptTool_WritesPrompt(t *testing.T) {
 		t.Errorf("round = %v, want 1", resp["round"])
 	}
 
-	updated, err := h.store.GetTask(ctx, created.ID)
+	updated, err := h.currentStore().GetTask(ctx, created.ID)
 	if err != nil {
 		t.Fatalf("GetTask: %v", err)
 	}
@@ -766,7 +766,7 @@ func TestUpdateTaskPromptTool_WritesPrompt(t *testing.T) {
 		t.Errorf("task.Prompt = %q, want 'updated prompt'", updated.Prompt)
 	}
 
-	events, err := h.store.GetEvents(ctx, created.ID)
+	events, err := h.currentStore().GetEvents(ctx, created.ID)
 	if err != nil {
 		t.Fatalf("GetEvents: %v", err)
 	}
@@ -785,7 +785,7 @@ func TestUpdateTaskPromptTool_WrongThreadMode(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	h := newAgentSessionHandlerWithThreads(t)
-	created, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+	created, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt:  "original",
 		Timeout: 15,
 	})
@@ -814,11 +814,11 @@ func TestUpdateTaskPromptTool_MismatchedTaskID(t *testing.T) {
 
 	// Create task A (pinned in thread) and task B (sent in request).
 	h := newAgentSessionHandlerWithThreads(t)
-	taskA, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "A", Timeout: 15})
+	taskA, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "A", Timeout: 15})
 	if err != nil {
 		t.Fatalf("CreateTask A: %v", err)
 	}
-	taskB, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "B", Timeout: 15})
+	taskB, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "B", Timeout: 15})
 	if err != nil {
 		t.Fatalf("CreateTask B: %v", err)
 	}
@@ -850,14 +850,14 @@ func TestUpdateTaskPromptTool_ResumeHintOnWaiting(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	h := newAgentSessionHandlerWithThreads(t)
-	created, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+	created, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt:  "original",
 		Timeout: 15,
 	})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)
 	}
-	if err := h.store.ForceUpdateTaskStatus(ctx, created.ID, store.TaskStatusWaiting); err != nil {
+	if err := h.currentStore().ForceUpdateTaskStatus(ctx, created.ID, store.TaskStatusWaiting); err != nil {
 		t.Fatalf("ForceUpdateTaskStatus: %v", err)
 	}
 
@@ -882,7 +882,7 @@ func TestUpdateTaskPromptTool_ResumeHintOnWaiting(t *testing.T) {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
 	}
 
-	events, err := h.store.GetEvents(ctx, created.ID)
+	events, err := h.currentStore().GetEvents(ctx, created.ID)
 	if err != nil {
 		t.Fatalf("GetEvents: %v", err)
 	}

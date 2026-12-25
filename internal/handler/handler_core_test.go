@@ -66,11 +66,11 @@ func TestPauseWatcher_LeavesTheOthersAndTheSwitches(t *testing.T) {
 	h.SetAutotest(true)
 	h.SetAutosubmit(true)
 
-	task, err := h.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Timeout: 15})
+	task, err := h.currentStore().CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Timeout: 15})
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.pauseWatcher("auto-submit", h.store, task.ID, "boom")
+	h.pauseWatcher("auto-submit", h.currentStore(), task.ID, "boom")
 
 	// The circuit breaker for the failing watcher should be open.
 	if !h.breakers["auto-submit"].isOpen() {
@@ -298,7 +298,7 @@ func TestTryAutoPromote_NoPromotionWhenAutoimplementOff(t *testing.T) {
 	h := newTestHandler(t)
 	h.SetAutoimplement(false)
 
-	ctx := h.store // use store indirectly
+	ctx := h.currentStore() // use store indirectly
 	_ = ctx
 	h.tryAutoPromote(httptest.NewRequest(http.MethodGet, "/", nil).Context())
 
@@ -314,14 +314,14 @@ func TestTryAutoPromote_PromotesIdeaAgentTaggedTasks(t *testing.T) {
 	ctx := context.Background()
 
 	// Create a task tagged "idea-agent" (created by brainstorm, Kind=TaskKindTask).
-	ideaTask, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "brainstorm idea", Timeout: 30, Kind: store.TaskKindTask, Tags: []string{"idea-agent"}})
+	ideaTask, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "brainstorm idea", Timeout: 30, Kind: store.TaskKindTask, Tags: []string{"idea-agent"}})
 	if err != nil {
 		t.Fatalf("CreateTask (idea-agent tagged): %v", err)
 	}
 
 	h.tryAutoPromote(ctx)
 
-	tasks := h.store.ListTasks(ctx, false)
+	tasks := h.currentStore().ListTasks(ctx, false)
 
 	taskMap := make(map[string]store.TaskStatus)
 	for _, task := range tasks {

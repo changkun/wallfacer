@@ -46,7 +46,7 @@ func TestOwnPrompts(t *testing.T) {
 	id := createWaitingTask(t, h, "build a widget")
 	w := httptest.NewRecorder()
 	h.TestTask(w, httptest.NewRequest(http.MethodPost, "/", strings.NewReader("{}")), id)
-	events, err := h.store.GetEvents(t.Context(), id)
+	events, err := h.currentStore().GetEvents(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestOwnPrompts(t *testing.T) {
 		t.Errorf("the test (%d) was started without the person's prompt: %s", w.Code, recorded.String())
 	}
 
-	task, err := h.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "a parser"})
+	task, err := h.currentStore().CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "a parser"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestOwnPrompts(t *testing.T) {
 		"MY OTHER SPECS":   {workspaces: []string{withSpec}},
 		"MY TASK a parser": {pinnedTask: task.ID.String()},
 	} {
-		turn.message, turn.store = "hello", h.store
+		turn.message, turn.store = "hello", h.currentStore()
 		if _, refused := h.buildPrompt(t.Context(), turn); refused != nil || !strings.HasPrefix(turn.prompt, want) || !strings.HasSuffix(turn.prompt, "hello") {
 			t.Errorf("the agent is asked %q (%v), want it to start with %q", turn.prompt, refused, want)
 		}

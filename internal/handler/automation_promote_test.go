@@ -88,7 +88,7 @@ func TestTryAutoPromote_PromotedCounterIncrements(t *testing.T) {
 	ctx := context.Background()
 
 	// Create a single backlog task.
-	if _, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task", Timeout: 30, Kind: store.TaskKindTask}); err != nil {
+	if _, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task", Timeout: 30, Kind: store.TaskKindTask}); err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
 

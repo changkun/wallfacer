@@ -14,39 +14,6 @@ import (
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
-// --- currentWorkspaces fallback path ---
-
-// TestCurrentWorkspaces_WorkspaceManagerNil exercises the h.workspace == nil
-// code paths in currentWorkspaces.  These paths are unreachable through
-// NewHandler normally, so we reach them by setting h.workspace to nil after
-// construction – valid because the test lives in the same package.
-func TestCurrentWorkspaces_WorkspaceManagerNil(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	h.workspace = nil
-	h.workspaces = nil
-
-	ws := h.currentWorkspaces()
-	if ws != nil {
-		t.Errorf("expected nil when h.workspace==nil and h.workspaces==nil, got %v", ws)
-	}
-}
-
-func TestCurrentWorkspaces_WorkspaceManagerNil_WithWorkspaces(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	h.workspace = nil
-	h.workspaces = []string{"/tmp/ws1", "/tmp/ws2"}
-
-	ws := h.currentWorkspaces()
-	if len(ws) != 2 {
-		t.Fatalf("expected 2 workspaces, got %d: %v", len(ws), ws)
-	}
-	if ws[0] != "/tmp/ws1" || ws[1] != "/tmp/ws2" {
-		t.Errorf("unexpected workspace values: %v", ws)
-	}
-}
-
 // --- incAutoimplementPhase2Miss ---
 
 // TestIncAutoimplementPhase2Miss_NilRegistry verifies that incAutoimplementPhase2Miss

@@ -39,11 +39,9 @@ func (h *Handler) StartRoutineEngine(ctx context.Context) {
 	h.routineMu.Unlock()
 
 	h.startWatcher(ctx, "routine-reconcile", watcher.Config{
-		// A resubscribing wake source follows the active workspace group
-		// across switches. Using h.store here would pin the watcher to
-		// the initial store forever — archives/deletes in later groups
-		// would never wake the reconciler and the engine would keep
-		// firing stale routine entries.
+		// The source follows the open workspace. The store of the first one
+		// would not tell of a routine archived in a later one, and the engine
+		// would go on starting it.
 		Wake:        h.newResubscribingWakeSource(),
 		Init:        h.reconcileRoutines,
 		Action:      h.reconcileRoutines,

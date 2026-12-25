@@ -196,16 +196,16 @@ func TestMetricsGauge_TasksTotal(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	if _, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task one", Timeout: 15, Kind: store.TaskKindTask}); err != nil {
+	if _, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task one", Timeout: 15, Kind: store.TaskKindTask}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task two", Timeout: 15, Kind: store.TaskKindTask}); err != nil {
+	if _, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task two", Timeout: 15, Kind: store.TaskKindTask}); err != nil {
 		t.Fatal(err)
 	}
 
 	reg := metrics.NewRegistry()
 	reg.Gauge("wallfacer_tasks_total", "Task count.", func() []metrics.LabeledValue {
-		tasks := h.store.ListTasks(ctx, false)
+		tasks := h.currentStore().ListTasks(ctx, false)
 		counts := make(map[string]int)
 		for _, task := range tasks {
 			counts[string(task.Status)]++
@@ -241,14 +241,14 @@ func TestMetricsGauge_SubscriberCount(t *testing.T) {
 	// The runner's board-cache subscription goroutine calls Subscribe()
 	// asynchronously, so wait until it has attached before capturing the
 	// baseline — otherwise we race and record a too-low count.
-	baseline := waitForSubscriberBaseline(t, h.store)
+	baseline := waitForSubscriberBaseline(t, h.currentStore())
 
-	subID, _ := h.store.Subscribe()
-	defer h.store.Unsubscribe(subID)
+	subID, _ := h.currentStore().Subscribe()
+	defer h.currentStore().Unsubscribe(subID)
 
 	reg := metrics.NewRegistry()
 	reg.Gauge("wallfacer_store_subscribers", "SSE subscribers.", func() []metrics.LabeledValue {
-		return []metrics.LabeledValue{{Value: float64(h.store.SubscriberCount())}}
+		return []metrics.LabeledValue{{Value: float64(h.currentStore().SubscriberCount())}}
 	})
 
 	var sb strings.Builder

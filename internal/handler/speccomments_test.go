@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/speccomment"
+	"latere.ai/x/wallfacer/internal/workspace"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
@@ -165,7 +166,7 @@ func TestSubmitSpecComment_FreeFormSpec(t *testing.T) {
 	var captured speccomment.Event
 	relay := NewCommentRelay()
 	relay.SetSendUp(func(ev speccomment.Event) error { captured = ev; return nil })
-	h := &Handler{workspaces: []string{root}}
+	h := &Handler{workspace: workspace.NewStatic(nil, []string{root})}
 	h.SetCommentRelay(relay)
 
 	// The exact POST the browser sent: select line 3, comment "ok".

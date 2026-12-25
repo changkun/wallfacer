@@ -147,7 +147,7 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 	// Clear the coordination token first so the connector stops dialing and
 	// drops its live connection: signing out must also stop pulling comments.
-	if fn := h.coordinationLogout(); fn != nil {
+	if fn := h.coordLogout; fn != nil {
 		fn()
 	}
 	if h.auth == nil {
@@ -168,7 +168,7 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) LogoutNotify(w http.ResponseWriter, r *http.Request) {
 	// Central sign-out must also stop the connector: clear the coordination token
 	// so it drops the connection and never re-dials without a token.
-	if fn := h.coordinationLogout(); fn != nil {
+	if fn := h.coordLogout; fn != nil {
 		fn()
 	}
 	if h.auth != nil {

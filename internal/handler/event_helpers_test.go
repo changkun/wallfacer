@@ -56,11 +56,11 @@ func TestInsertEventOrLog_ErrorNoPanic(t *testing.T) {
 
 	// Create a task so we have a valid ID, then delete it to force
 	// InsertEvent to return "task not found".
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "probe", Timeout: 30, Kind: store.TaskKindTask})
+	task, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "probe", Timeout: 30, Kind: store.TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
-	if err := h.store.DeleteTask(ctx, task.ID, "test teardown"); err != nil {
+	if err := h.currentStore().DeleteTask(ctx, task.ID, "test teardown"); err != nil {
 		t.Fatalf("DeleteTask: %v", err)
 	}
 
@@ -72,7 +72,7 @@ func TestInsertEventOrLog_ErrorNoPanic(t *testing.T) {
 	t.Cleanup(func() { logger.Handler = orig })
 
 	// Must not panic.
-	h.insertEventOrLog(ctx, h.store, task.ID, store.EventTypeSystem, map[string]string{"msg": "probe"})
+	h.insertEventOrLog(ctx, h.currentStore(), task.ID, store.EventTypeSystem, map[string]string{"msg": "probe"})
 
 	// (b) The error counter must have been incremented.
 	got := autoimplementCounterValue(t, reg, "event_write", "error")
@@ -93,12 +93,12 @@ func TestInsertEventOrLog_SuccessNoCounter(t *testing.T) {
 	h, reg := newTestHandlerWithRegistry(t)
 	ctx := context.Background()
 
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "probe", Timeout: 30, Kind: store.TaskKindTask})
+	task, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "probe", Timeout: 30, Kind: store.TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
 
-	h.insertEventOrLog(ctx, h.store, task.ID, store.EventTypeSystem, map[string]string{"msg": "ok"})
+	h.insertEventOrLog(ctx, h.currentStore(), task.ID, store.EventTypeSystem, map[string]string{"msg": "ok"})
 
 	got := autoimplementCounterValue(t, reg, "event_write", "error")
 	if got != 0 {
@@ -117,5 +117,5 @@ func TestInsertEventOrLog_NilRegistryNoPanic(t *testing.T) {
 
 	missingID := uuid.New()
 	// Must not panic even with nil registry and a missing task ID.
-	h.insertEventOrLog(ctx, h.store, missingID, store.EventTypeSystem, map[string]string{"msg": "probe"})
+	h.insertEventOrLog(ctx, h.currentStore(), missingID, store.EventTypeSystem, map[string]string{"msg": "probe"})
 }

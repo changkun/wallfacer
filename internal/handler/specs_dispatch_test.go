@@ -156,7 +156,7 @@ func TestDispatchSpecs_SingleSpec(t *testing.T) {
 	}
 
 	// Verify task was created with correct prompt.
-	tasks := h.store.ListTasks(context.Background(), false)
+	tasks := h.currentStore().ListTasks(context.Background(), false)
 	if len(tasks) != 1 {
 		t.Fatalf("task count = %d, want 1", len(tasks))
 	}
@@ -232,7 +232,7 @@ Depends on A.
 
 	// Find task B and verify it depends on task A.
 	taskAID := resp.Dispatched[0].TaskID
-	tasks := h.store.ListTasks(context.Background(), false)
+	tasks := h.currentStore().ListTasks(context.Background(), false)
 	var taskB *struct {
 		DependsOn []string
 	}
@@ -371,7 +371,7 @@ func TestDispatchSpecs_FolderDispatch_RejectsUnvalidatedParent(t *testing.T) {
 		t.Fatalf("errors = %+v, want the parent as not validated", resp.Errors)
 	}
 	// Nothing dispatched — atomic rejection.
-	tasks := h.store.ListTasks(context.Background(), false)
+	tasks := h.currentStore().ListTasks(context.Background(), false)
 	if len(tasks) != 0 {
 		t.Errorf("task count = %d, want 0 (atomic rejection)", len(tasks))
 	}
@@ -388,7 +388,7 @@ func TestDispatchSpecs_SpecSourcePath(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusCreated, w.Body.String())
 	}
 
-	tasks := h.store.ListTasks(context.Background(), false)
+	tasks := h.currentStore().ListTasks(context.Background(), false)
 	if len(tasks) != 1 {
 		t.Fatalf("task count = %d, want 1", len(tasks))
 	}
@@ -437,7 +437,7 @@ func TestDispatchSpecs_Tags(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusCreated, w.Body.String())
 	}
 
-	tasks := h.store.ListTasks(context.Background(), false)
+	tasks := h.currentStore().ListTasks(context.Background(), false)
 	if len(tasks) != 1 {
 		t.Fatalf("task count = %d, want 1", len(tasks))
 	}
@@ -490,7 +490,7 @@ func TestUndispatchSpecs_CancelsBacklogTask(t *testing.T) {
 	}
 
 	// Task should be cancelled.
-	task, err := h.store.GetTask(context.Background(), uuid.MustParse(taskID))
+	task, err := h.currentStore().GetTask(context.Background(), uuid.MustParse(taskID))
 	if err != nil {
 		t.Fatalf("GetTask: %v", err)
 	}
@@ -519,7 +519,7 @@ func TestUndispatchSpecs_DoneTask(t *testing.T) {
 		t.Fatalf("dispatch failed: %d %s", dw.Code, dw.Body.String())
 	}
 	taskID := uuid.MustParse(dresp.Dispatched[0].TaskID)
-	_ = h.store.ForceUpdateTaskStatus(context.Background(), taskID, "done")
+	_ = h.currentStore().ForceUpdateTaskStatus(context.Background(), taskID, "done")
 
 	// Undispatch — should clear spec but NOT cancel task.
 	uw, uresp := doUndispatch(t, h, []string{"specs/local/done.md"})
@@ -531,7 +531,7 @@ func TestUndispatchSpecs_DoneTask(t *testing.T) {
 	}
 
 	// Task should still be done.
-	task, err := h.store.GetTask(context.Background(), taskID)
+	task, err := h.currentStore().GetTask(context.Background(), taskID)
 	if err != nil {
 		t.Fatalf("GetTask: %v", err)
 	}
@@ -686,7 +686,7 @@ Depends on an archived spec, should still dispatch without blocker edge.
 	}
 
 	// Verify no blocker edge was added for the archived dep.
-	tasks := h.store.ListTasks(context.Background(), false)
+	tasks := h.currentStore().ListTasks(context.Background(), false)
 	if len(tasks) != 1 {
 		t.Fatalf("task count = %d, want 1", len(tasks))
 	}

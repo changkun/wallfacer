@@ -6,8 +6,6 @@ package handler
 import (
 	"math"
 	"net/http"
-	"path/filepath"
-	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -34,24 +32,12 @@ import (
 
 // Handler holds dependencies for all HTTP API handlers.
 type Handler struct {
-	// snapshotMu guards the store and workspaces mirror fields, which are
-	// written by the workspace subscription goroutine (via applySnapshot) and
-	// read by HTTP handler goroutines. All other fields are either set once at
-	// construction time or protected by their own mutex.
-	snapshotMu sync.RWMutex
-	store      *store.Store
-	workspace  *workspace.Manager
-	runner     runner.Interface
-	configDir  string
-	workspaces []string
-	// scopedDataDir mirrors the active workspace snapshot's per-workspace-key
-	// data directory (~/.wallfacer/data/<key>/). Empty when no workspace is
-	// configured. Used by workspace-level (non-task) blob storage such as the
-	// whiteboard scene.
-	scopedDataDir string
-	envFile       string
-	startTime     time.Time
-	reg           *metrics.Registry
+	workspace *workspace.Manager
+	runner    runner.Interface
+	configDir string
+	envFile   string
+	startTime time.Time
+	reg       *metrics.Registry
 
 	// background tracks the goroutines the handler starts and does not wait
 	// for; see goBackground.
@@ -59,14 +45,13 @@ type Handler struct {
 
 	// commentRelay is the instance side of the spec-comment relay (cache + SSE
 	// fan-out + forward-up). Nil until SetCommentRelay; the comment endpoints
-	// then report coordination unavailable. Guarded by snapshotMu.
+	// then report coordination unavailable.
 	commentRelay *CommentRelay
 	// coordToggle is the coordination opt-in gate. Nil until SetCoordinationToggle.
-	// Guarded by snapshotMu.
 	coordToggle CoordinationToggle
 	// coordLogout clears the coordination token on sign-out so the connector
 	// stops dialing and drops its live connection (nothing pulled while signed
-	// out). Nil until SetCoordinationLogout. Guarded by snapshotMu.
+	// out). Nil until SetCoordinationLogout.
 	coordLogout func()
 
 	autoimplement atomic.Bool
@@ -181,13 +166,11 @@ func NewHandler(s *store.Store, r runner.Interface, configDir string, workspaces
 		wsMgr = workspace.NewStatic(s, workspaces)
 	}
 	h := &Handler{
-		store:              s,
 		commandRegistry:    agentsession.NewCommandRegistry(),
 		workspace:          wsMgr,
 		runner:             r,
 		configDir:          configDir,
 		retentionDays:      constants.DefaultTombstoneRetentionDays,
-		workspaces:         workspaces,
 		envFile:            r.EnvFile(),
 		diffCache:          newDiffCache(),
 		commitsBehindCache: newCommitsBehindCache(constants.CommitsBehindCacheTTL),
@@ -272,56 +255,25 @@ func (h *Handler) currentStore() *store.Store {
 	return h.workspace.Snapshot().Store
 }
 
-// currentWorkspaces returns the active workspace directory paths. Returns nil
-// when no workspaces are configured. The returned slice is a clone.
+// currentWorkspaces returns the folders of the open workspace, nil without one.
+// The caller may change the slice.
 func (h *Handler) currentWorkspaces() []string {
-	if h.workspace != nil {
-		return h.workspace.Workspaces()
-	}
-	h.snapshotMu.RLock()
-	ws := h.workspaces
-	h.snapshotMu.RUnlock()
-	if len(ws) == 0 {
-		return nil
-	}
-	return slices.Clone(ws)
+	return h.workspace.Workspaces()
 }
 
-// activeDataKey returns the active workspace's stable storage key (DataKey),
-// which addresses both data/<key>/ and the agent-session storage directory.
-// Unlike recomputing the key from the current folder paths, this stays stable
-// when a workspace's folders are edited, so transcripts and usage stay attached.
-// Returns "" when no workspace is active.
+// activeDataKey returns the key of the open workspace, which names the folders
+// of its data and of its chats, or "" without one. It stays the same when the
+// folders of the workspace change, so the chats and the usage stay with it.
 func (h *Handler) activeDataKey() string {
-	if h.workspace == nil {
-		h.snapshotMu.RLock()
-		dir := h.scopedDataDir
-		h.snapshotMu.RUnlock()
-		if dir == "" {
-			return ""
-		}
-		return filepath.Base(dir)
-	}
 	return h.workspace.Snapshot().Key
 }
 
-// applySnapshot updates all handler fields that mirror the active workspace
-// snapshot. It is the single place where snapshot-derived state is written
-// into the handler, called both at construction time and from the workspace
-// subscription goroutine so that every workspace switch is reflected
-// consistently.
+// applySnapshot does what a change of the open workspace asks for: the chats and
+// the automation switches are those of the workspace.
 func (h *Handler) applySnapshot(snap workspace.Snapshot) {
-	h.snapshotMu.Lock()
-	h.store = snap.Store
-	h.workspaces = snap.Workspaces
-	h.scopedDataDir = snap.ScopedDataDir
-	h.snapshotMu.Unlock()
-
-	// Update the agent session's workspaces when the workspace group changes.
 	if h.agentSession != nil {
 		h.agentSession.UpdateWorkspaces(snap.Workspaces, snap.Key)
 	}
-
 	h.applySwitches(snap)
 }
 

@@ -25,7 +25,7 @@ func TestTryAutoPromote_SkipsRoutineCards(t *testing.T) {
 	h.SetAutoimplement(true)
 	ctx := context.Background()
 
-	routine, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+	routine, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt:                 "daily triage",
 		Timeout:                30,
 		Kind:                   store.TaskKindRoutine,
@@ -38,7 +38,7 @@ func TestTryAutoPromote_SkipsRoutineCards(t *testing.T) {
 
 	h.tryAutoPromote(ctx)
 
-	got, err := h.store.GetTask(ctx, routine.ID)
+	got, err := h.currentStore().GetTask(ctx, routine.ID)
 	if err != nil {
 		t.Fatalf("GetTask: %v", err)
 	}
@@ -56,7 +56,7 @@ func TestPatchRoutineTask_RejectsStatusChange(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	routine, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+	routine, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt:                 "pause me",
 		Timeout:                30,
 		Kind:                   store.TaskKindRoutine,
@@ -78,7 +78,7 @@ func TestPatchRoutineTask_RejectsStatusChange(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body=%s", rec.Code, http.StatusUnprocessableEntity, rec.Body.String())
 	}
 
-	got, _ := h.store.GetTask(ctx, routine.ID)
+	got, _ := h.currentStore().GetTask(ctx, routine.ID)
 	if got.Status != store.TaskStatusBacklog {
 		t.Fatalf("routine status drifted to %q", got.Status)
 	}

@@ -44,14 +44,14 @@ func TestActiveGroups_CountWhatTheCallerSees(t *testing.T) {
 func TestRefuseIfTasksDepend_TaskOfAnotherPerson(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	task, err := h.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "secret", CreatedBy: "alice"})
+	task, err := h.currentStore().CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "secret", CreatedBy: "alice"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.UpdateTaskWorktrees(t.Context(), task.ID, map[string]string{"/repo": "/tree"}, "task/x"); err != nil {
+	if err := h.currentStore().UpdateTaskWorktrees(t.Context(), task.ID, map[string]string{"/repo": "/tree"}, "task/x"); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusWaiting); err != nil {
+	if err := h.currentStore().ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusWaiting); err != nil {
 		t.Fatal(err)
 	}
 	refuse := func(w http.ResponseWriter, r *http.Request) { h.refuseIfTasksDepend(w, r, "/repo") }

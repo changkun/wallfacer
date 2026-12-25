@@ -131,9 +131,6 @@ func (h *Handler) workspaceDTO(ws workspace.Workspace) workspaceDTO {
 
 // activeWorkspaceID returns the id of the currently active workspace, or "".
 func (h *Handler) activeWorkspaceID() string {
-	if h.workspace == nil {
-		return ""
-	}
 	return h.workspace.Snapshot().WorkspaceID
 }
 

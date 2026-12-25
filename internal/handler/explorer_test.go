@@ -906,18 +906,18 @@ func TestTaskPromptsEndpoint_DefaultBacklog(t *testing.T) {
 	ctx := t.Context()
 
 	// Create one backlog task and one waiting task.
-	backlog, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task", Timeout: 15})
+	backlog, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task", Timeout: 15})
 	if err != nil {
 		t.Fatal(err)
 	}
-	waiting, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "waiting task", Timeout: 15})
+	waiting, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "waiting task", Timeout: 15})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.ForceUpdateTaskStatus(ctx, waiting.ID, store.TaskStatusInProgress); err != nil {
+	if err := h.currentStore().ForceUpdateTaskStatus(ctx, waiting.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.ForceUpdateTaskStatus(ctx, waiting.ID, store.TaskStatusWaiting); err != nil {
+	if err := h.currentStore().ForceUpdateTaskStatus(ctx, waiting.ID, store.TaskStatusWaiting); err != nil {
 		t.Fatal(err)
 	}
 
@@ -951,18 +951,18 @@ func TestTaskPromptsEndpoint_WithWaiting(t *testing.T) {
 	h, _ := newTestHandlerWithWorkspaces(t)
 	ctx := t.Context()
 
-	_, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task", Timeout: 15})
+	_, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task", Timeout: 15})
 	if err != nil {
 		t.Fatal(err)
 	}
-	waiting, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "waiting task", Timeout: 15})
+	waiting, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "waiting task", Timeout: 15})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.ForceUpdateTaskStatus(ctx, waiting.ID, store.TaskStatusInProgress); err != nil {
+	if err := h.currentStore().ForceUpdateTaskStatus(ctx, waiting.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.ForceUpdateTaskStatus(ctx, waiting.ID, store.TaskStatusWaiting); err != nil {
+	if err := h.currentStore().ForceUpdateTaskStatus(ctx, waiting.ID, store.TaskStatusWaiting); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1011,33 +1011,33 @@ func TestTaskPromptsEndpoint_ExcludesArchivedAndTombstoned(t *testing.T) {
 	h, _ := newTestHandlerWithWorkspaces(t)
 	ctx := t.Context()
 
-	visible, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "visible backlog", Timeout: 15})
+	visible, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "visible backlog", Timeout: 15})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	// Create and soft-delete a task (tombstoned).
-	tombstoned, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "tombstoned task", Timeout: 15})
+	tombstoned, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "tombstoned task", Timeout: 15})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.DeleteTask(ctx, tombstoned.ID, "test"); err != nil {
+	if err := h.currentStore().DeleteTask(ctx, tombstoned.ID, "test"); err != nil {
 		t.Fatal(err)
 	}
 
 	// Archived tasks: only done/cancelled can be archived, so create a done task and archive it.
 	// (Backlog tasks cannot be archived per the API contract, but the store allows it.)
-	archived, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "archived done", Timeout: 15})
+	archived, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "archived done", Timeout: 15})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.ForceUpdateTaskStatus(ctx, archived.ID, store.TaskStatusInProgress); err != nil {
+	if err := h.currentStore().ForceUpdateTaskStatus(ctx, archived.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.ForceUpdateTaskStatus(ctx, archived.ID, store.TaskStatusDone); err != nil {
+	if err := h.currentStore().ForceUpdateTaskStatus(ctx, archived.ID, store.TaskStatusDone); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.SetTaskArchived(ctx, archived.ID, true); err != nil {
+	if err := h.currentStore().SetTaskArchived(ctx, archived.ID, true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1262,7 +1262,7 @@ func TestTaskPromptsEndpoint_TitleTruncationPreservesUTF8(t *testing.T) {
 
 	// 30 x U+6C49 is 90 bytes; an 80-byte cut falls inside the 27th rune.
 	prompt := strings.Repeat("汉", 30)
-	if _, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: prompt, Timeout: 15}); err != nil {
+	if _, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: prompt, Timeout: 15}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1298,7 +1298,7 @@ func TestTaskPromptsEndpoint_TitleTruncatesAtRuneBudget(t *testing.T) {
 	ctx := t.Context()
 
 	prompt := strings.Repeat("汉", 200)
-	if _, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: prompt, Timeout: 15}); err != nil {
+	if _, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: prompt, Timeout: 15}); err != nil {
 		t.Fatal(err)
 	}
 

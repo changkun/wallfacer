@@ -10,6 +10,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // TestResolveSpecRepo_PrefersRemoteBearingFolder proves that when several
@@ -42,7 +44,7 @@ func TestResolveSpecRepo_PrefersRemoteBearingFolder(t *testing.T) {
 	git(withRemote, "remote", "add", "origin", "git@github.com:acme/repo.git")
 
 	// noRemote is listed FIRST; the remote-bearing folder must still win.
-	h := &Handler{workspaces: []string{noRemote, withRemote}}
+	h := &Handler{workspace: workspace.NewStatic(nil, []string{noRemote, withRemote})}
 	req := httptest.NewRequest(http.MethodGet, "/api/spec-comments", nil)
 
 	repo, root, ok := h.resolveSpecRepo(req, "specs/x.md")
