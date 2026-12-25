@@ -1034,7 +1034,7 @@
       "method": "GET",
       "pattern": "/api/tasks/{id}/pr",
       "name": "TaskPRStatus",
-      "description": "The GitHub pull request for the task's branch, or null.",
+      "description": "The open GitHub pull request of the task's branch, or null; repository is empty when there can be none.",
       "tags": [
         "tasks",
         "github"

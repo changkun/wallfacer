@@ -674,7 +674,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/tasks/{id}/pr", Name: "TaskPRStatus",
-		Description: "The GitHub pull request for the task's branch, or null.",
+		Description: "The open GitHub pull request of the task's branch, or null; repository is empty when there can be none.",
 		Tags:        []string{"tasks", "github"},
 	},
 	{

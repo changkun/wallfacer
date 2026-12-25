@@ -96,6 +96,10 @@ committed: the commit log already holds that.
 - `GET /api/tasks/behind` says for all waiting and failed tasks at once how many
   commits their base branches are ahead.
 
+- `GET /api/tasks/{id}/pr` answers a task that can have no pull request with an
+  empty `repository` and no longer with an error. All refusals of the GitHub
+  routes have a code and a sentence that says what to do.
+
 - `GET /api/tasks/pulls` answers the open pull requests of all tasks, with one
   request to GitHub for each repository.
 

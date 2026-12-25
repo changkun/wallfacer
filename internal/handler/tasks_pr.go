@@ -19,16 +19,25 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// Task-scoped GitHub PR surface (spec: github-integration, task-centric redesign):
+var (
+	failTaskNotOnGitHub = newFailure(http.StatusConflict, "task_not_on_github",
+		"The task has no branch in a repository on GitHub, so it can have no pull request.")
+	failTaskWithoutPull = newFailure(http.StatusConflict, "task_no_pull_request",
+		"The branch of the task has no open pull request. Open one first.")
+	failPullCommentEmpty = newFailure(http.StatusBadRequest, "github_comment_empty",
+		"The comment is empty. Write something first.")
+)
+
+// taskPullRequest answers for the branch of a task.
 //
-//	GET  /api/tasks/pulls            -> the open PRs of all tasks
-//	GET  /api/tasks/{id}/pr          -> the task branch's PR, or null
-//	POST /api/tasks/{id}/pr          -> create (or return existing) PR for the branch
-//	POST /api/tasks/{id}/pr/comment  -> comment on the task's PR
-//
-// Everything is derived from the task: the repo from its workspace git origin,
-// the head from its branch, the base from the repo's default branch. There is
-// no repo picker -- a task is a branch in a repo.
+//ts:export TaskPullRequest
+type taskPullRequest struct {
+	// Repository is "owner/name", or empty when there can be no pull request:
+	// the task has no branch, or none of its folders comes from GitHub.
+	Repository string `json:"repository"`
+	// PullRequest is the open pull request, if there is one.
+	PullRequest *github.PullRequest `json:"pull_request"`
+}
 
 // taskRepoRef resolves the GitHub owner/name, base, and head branch for a task
 // from its primary git worktree. ok is false when the task has no branch or no
@@ -67,42 +76,53 @@ func githubRepo(repoPath string) (owner, name string, ok bool) {
 	return parts[1], parts[2], true
 }
 
-// taskForPR loads the task and resolves its repo ref, writing the appropriate
-// error response when the task is missing or has no GitHub branch.
-func (h *Handler) taskForPR(w http.ResponseWriter, r *http.Request, id uuid.UUID) (*store.Task, string, string, string, string, bool) {
+// taskForPR returns the task and where its pull request belongs. It answers the
+// request when it returns false.
+func (h *Handler) taskForPR(w http.ResponseWriter, r *http.Request, id uuid.UUID) (task *store.Task, owner, name, base, head string, ok bool) {
 	s, ok := h.requireStore(w, r)
 	if !ok {
 		return nil, "", "", "", "", false
 	}
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
-		http.Error(w, "task not found", http.StatusNotFound)
+		fail(w, r, failTaskNotFound, nil)
 		return nil, "", "", "", "", false
 	}
-	owner, name, base, head, ok := taskRepoRef(task)
+	owner, name, base, head, ok = taskRepoRef(task)
 	if !ok {
-		http.Error(w, "task has no GitHub branch (needs a pushed branch on a github.com repo)", http.StatusBadRequest)
+		fail(w, r, failTaskNotOnGitHub, nil)
 		return nil, "", "", "", "", false
 	}
 	return task, owner, name, base, head, true
 }
 
-// TaskPRStatus returns the open PR for the task's branch, or {pull_request:null}.
+// TaskPRStatus answers GET /api/tasks/{id}/pr with the open pull request of the
+// task's branch. That there is none, or can be none, is an answer like any other.
 func (h *Handler) TaskPRStatus(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	_, owner, name, _, head, ok := h.taskForPR(w, r, id)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
-	tok, ok := h.githubToken(w, r)
-	if !ok {
-		return
-	}
-	pr, err := github.PullForBranch(r.Context(), h.github.APIClient(), tok, owner, name, head)
+	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
-		mapGitHubAPIError(w, err)
+		fail(w, r, failTaskNotFound, nil)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, map[string]any{"pull_request": pr})
+	owner, name, _, head, ok := taskRepoRef(task)
+	if !ok || h.github == nil {
+		httpjson.Write(w, http.StatusOK, taskPullRequest{})
+		return
+	}
+	token, ok := h.githubToken(w, r)
+	if !ok {
+		return
+	}
+	pull, err := github.PullForBranch(r.Context(), h.github.APIClient(), token, owner, name, head)
+	if err != nil {
+		failGitHub(w, r, err)
+		return
+	}
+	httpjson.Write(w, http.StatusOK, taskPullRequest{Repository: owner + "/" + name, PullRequest: pull})
 }
 
 // CreateTaskPR creates (or returns the existing) PR for the task's branch.
@@ -136,7 +156,7 @@ func (h *Handler) CreateTaskPR(w http.ResponseWriter, r *http.Request, id uuid.U
 		Title: title, Body: prBody, Head: head, Base: base, Draft: body.Draft,
 	})
 	if err != nil {
-		mapGitHubAPIError(w, err)
+		failGitHub(w, r, err)
 		return
 	}
 	httpjson.Write(w, http.StatusOK, pr)
@@ -148,14 +168,14 @@ func (h *Handler) TaskPRComment(w http.ResponseWriter, r *http.Request, id uuid.
 	if !ok {
 		return
 	}
-	body, ok := httpjson.DecodeBody[struct {
+	body, ok := decodeBody[struct {
 		Body string `json:"body"`
 	}](w, r)
 	if !ok {
 		return
 	}
 	if strings.TrimSpace(body.Body) == "" {
-		http.Error(w, "body is required", http.StatusBadRequest)
+		fail(w, r, failPullCommentEmpty, nil)
 		return
 	}
 	tok, ok := h.githubToken(w, r)
@@ -164,16 +184,16 @@ func (h *Handler) TaskPRComment(w http.ResponseWriter, r *http.Request, id uuid.
 	}
 	pr, err := github.PullForBranch(r.Context(), h.github.APIClient(), tok, owner, name, head)
 	if err != nil {
-		mapGitHubAPIError(w, err)
+		failGitHub(w, r, err)
 		return
 	}
 	if pr == nil {
-		http.Error(w, "no pull request for this task yet", http.StatusNotFound)
+		fail(w, r, failTaskWithoutPull, nil)
 		return
 	}
 	cm, err := github.CreateComment(r.Context(), h.github.APIClient(), tok, owner, name, pr.Number, body.Body)
 	if err != nil {
-		mapGitHubAPIError(w, err)
+		failGitHub(w, r, err)
 		return
 	}
 	httpjson.Write(w, http.StatusOK, cm)

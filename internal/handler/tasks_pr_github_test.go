@@ -101,8 +101,12 @@ func TestTaskPR_StatusReturnsTheOpenPull(t *testing.T) {
 	rec := f.get(f.id, "/pr")
 	wantReply(t, rec, http.StatusOK, "")
 	got := decode[struct {
+		Repository  string              `json:"repository"`
 		PullRequest *github.PullRequest `json:"pull_request"`
 	}](t, rec)
+	if got.Repository != "o/r" {
+		t.Errorf("repository = %q, want o/r", got.Repository)
+	}
 	if got.PullRequest == nil || got.PullRequest.Number != 7 {
 		t.Errorf("pull_request = %+v, want number 7", got.PullRequest)
 	}
@@ -112,7 +116,22 @@ func TestTaskPR_StatusReturnsTheOpenPull(t *testing.T) {
 func TestTaskPR_StatusWithoutPullIsNull(t *testing.T) {
 	f := newTaskPRFixture(t, map[string]http.HandlerFunc{"GET /repos/o/r/pulls": reply(http.StatusOK, `[]`)})
 	rec := f.get(f.id, "/pr")
-	wantReply(t, rec, http.StatusOK, `"pull_request":null`)
+	wantReply(t, rec, http.StatusOK, `{"repository":"o/r","pull_request":null}`)
+}
+
+// Where there can be no pull request, the answer names no repository, and
+// GitHub is not asked. The person needs no connection to learn that.
+func TestTaskPR_StatusWhereThereCanBeNone(t *testing.T) {
+	f := newTaskPRFixture(t, nil)
+	f.h.SetGitHub(&github.Provider{Store: savedToken{}})
+	fresh := f.seed(t, store.TaskStatusBacklog, "")
+	elsewhere := f.onBranch(t, newRepo(t), "task/x")
+	noBranch := f.onBranch(t, githubClone(t, "o/r"), "")
+	for _, id := range []uuid.UUID{fresh, elsewhere, noBranch} {
+		wantReply(t, f.get(id, "/pr"), http.StatusOK, `{"repository":"","pull_request":null}`)
+	}
+	f.h.SetGitHub(nil)
+	wantReply(t, f.get(f.id, "/pr"), http.StatusOK, `{"repository":"","pull_request":null}`)
 }
 
 func TestTaskPR_CreateFillsMissingFieldsFromTheTask(t *testing.T) {
@@ -174,12 +193,12 @@ func TestTaskPR_CommentRefusals(t *testing.T) {
 		code          int
 		text          string
 	}{
-		{"malformed body", `{`, nil, http.StatusBadRequest, "invalid JSON"},
-		{"blank comment", `{"body":"  "}`, nil, http.StatusBadRequest, "body is required"},
+		{"malformed body", `{`, nil, http.StatusBadRequest, `"invalid_body"`},
+		{"blank comment", `{"body":"  "}`, nil, http.StatusBadRequest, `"github_comment_empty"`},
 		{
 			"no pull request yet", `{"body":"x"}`,
 			map[string]http.HandlerFunc{"GET /repos/o/r/pulls": reply(http.StatusOK, `[]`)},
-			http.StatusNotFound, "no pull request for this task yet",
+			http.StatusConflict, `"task_no_pull_request"`,
 		},
 		{
 			"comment rejected", `{"body":"x"}`,
@@ -187,7 +206,7 @@ func TestTaskPR_CommentRefusals(t *testing.T) {
 				"GET /repos/o/r/pulls":              reply(http.StatusOK, openPull),
 				"POST /repos/o/r/issues/7/comments": reply(http.StatusNotFound, `{}`),
 			},
-			http.StatusNotFound, "github not found",
+			http.StatusNotFound, `"github_not_found"`,
 		},
 	}
 	f := newTaskPRFixture(t, nil)
@@ -199,8 +218,8 @@ func TestTaskPR_CommentRefusals(t *testing.T) {
 	}
 }
 
-// Every pull request endpoint needs a known task with a GitHub branch and a
-// connected account, and asks GitHub for nothing otherwise.
+// The pull request routes need a known task and a connected account, and the ones
+// that change something a GitHub branch. They ask GitHub for nothing otherwise.
 func TestTaskPR_Preconditions(t *testing.T) {
 	endpoints := []struct {
 		name, method, path, body string
@@ -216,14 +235,15 @@ func TestTaskPR_Preconditions(t *testing.T) {
 			call := func(id uuid.UUID) *httptest.ResponseRecorder {
 				return f.do(ep.method, taskPath(id)+ep.path, ep.body)
 			}
-			wantReply(t, call(uuid.New()), http.StatusNotFound, "task not found")
-			wantReply(t, call(f.seed(t, store.TaskStatusWaiting, "")), http.StatusBadRequest, "task has no GitHub branch")
-
+			wantReply(t, call(uuid.New()), http.StatusNotFound, `"task_not_found"`)
 			f.h.SetGitHub(&github.Provider{Store: savedToken{}})
-			wantReply(t, call(f.id), http.StatusUnauthorized, "github not connected")
+			wantReply(t, call(f.id), http.StatusUnauthorized, `"github_not_connected"`)
 
-			f.h.SetGitHub(nil)
-			wantReply(t, call(f.id), http.StatusServiceUnavailable, "github not configured")
+			if ep.method == http.MethodPost {
+				wantReply(t, call(f.seed(t, store.TaskStatusWaiting, "")), http.StatusConflict, `"task_not_on_github"`)
+				f.h.SetGitHub(nil)
+				wantReply(t, call(f.id), http.StatusServiceUnavailable, `"github_not_set_up"`)
+			}
 
 			if len(f.seen) != 0 {
 				t.Errorf("GitHub received %v, want nothing", f.seen)
@@ -241,12 +261,13 @@ func TestTaskPR_GitHubErrorsKeepTheirMeaning(t *testing.T) {
 		code      int
 		text      string
 	}{
-		{"expired token", http.StatusUnauthorized, "", http.StatusUnauthorized, "github unauthorized"},
-		{"too many requests", http.StatusTooManyRequests, "", http.StatusTooManyRequests, "github rate limited"},
-		{"budget used up", http.StatusForbidden, "0", http.StatusTooManyRequests, "github rate limited"},
-		{"outside the organization", http.StatusForbidden, "10", http.StatusForbidden, "github forbidden"},
-		{"unknown repository", http.StatusNotFound, "", http.StatusNotFound, "github not found"},
-		{"GitHub is down", http.StatusInternalServerError, "", http.StatusBadGateway, "github request failed"},
+		{"expired token", http.StatusUnauthorized, "", http.StatusUnauthorized, `"github_connection_ended"`},
+		{"too many requests", http.StatusTooManyRequests, "", http.StatusTooManyRequests, `"github_rate_limit"`},
+		{"budget used up", http.StatusForbidden, "0", http.StatusTooManyRequests, `"github_rate_limit"`},
+		{"outside the organization", http.StatusForbidden, "10", http.StatusForbidden, `"github_forbidden"`},
+		{"unknown repository", http.StatusNotFound, "", http.StatusNotFound, `"github_not_found"`},
+		{"nothing to propose", http.StatusUnprocessableEntity, "", http.StatusConflict, `"github_refused"`},
+		{"GitHub is down", http.StatusInternalServerError, "", http.StatusBadGateway, `"github_unavailable"`},
 	}
 	f := newTaskPRFixture(t, nil)
 	for _, tc := range cases {

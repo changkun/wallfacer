@@ -83,7 +83,7 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `POST /api/tasks/generate-titles` | Bulk-generate titles for tasks that lack one |
 | `POST /api/tasks/generate-oversight` | Bulk-generate oversight summaries for eligible tasks |
 | `GET /api/tasks/behind` | `{"behind": {"<task id>": n}}`: how many commits the base branches of each waiting or failed task have that it has not, over all its repositories. Tasks that are up to date are left out |
-| `GET /api/tasks/pulls` | `{"pulls": {"<task id>": {"number", "state", "url", "draft"}}}`: the open pull requests of all live tasks with a branch. One list is read per GitHub repository. Empty when GitHub is not connected |
+| `GET /api/tasks/pulls` | `{"pulls": {"<task id>": <pull request>}}`: the open pull requests of all live tasks with a branch, in the form of `/api/tasks/{id}/pr` without their text. One list is read per GitHub repository. Empty when GitHub is not connected |
 | `GET /api/tasks/search` | Search tasks, archived ones included; see [Task Search](#task-search) |
 | `POST /api/tasks/archive-done` | Archive finished tasks: all of them, or with `{"ids": […]}` those among the named ones. Answers `{"archived": [ids]}` |
 | `POST /api/tasks/unarchive` | Take the tasks named in `{"ids": […]}` out of the archive. Answers `{"unarchived": [ids]}` |
@@ -110,7 +110,7 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `POST /api/tasks/{id}/review` | Trigger an adversarial review verification run for a waiting task |
 | `GET /api/tasks/{id}/review/transcript` | Review run transcript. `truncated: true` when the transcript file could not be read to its end (an I/O error, or a record over the line cap `maxReviewTranscriptLineBytes` in `internal/handler/review_transcript.go`); `forks` then holds the rounds before that point, and the server logs the error with the session directory |
 | `GET /api/tasks/{id}/trace` | Agent trace graph recorded by an agentic (topos) run |
-| `GET /api/tasks/{id}/pr` | Pull-request status for the task branch |
+| `GET /api/tasks/{id}/pr` | `{"repository": "owner/name", "pull_request": {…} \| null}`: the open pull request of the task's branch. `repository` is empty when there can be none, because the task has no branch or no folder from github.com |
 | `POST /api/tasks/{id}/pr` | Create a pull request from the task branch (brokered GitHub credential) |
 | `POST /api/tasks/{id}/pr/comment` | Comment on the task's pull request |
 | **File Explorer** | |
