@@ -42,7 +42,11 @@ watch(linked, (id) => { if (id && tasks.find(id) === undefined) tasks.load(id).c
 const unfinished = computed(() => !!task.value && !['done', 'cancelled'].includes(task.value.status));
 
 const stale = computed(() => (spec.value ? specs.staleOf(spec.value) : undefined));
-const next = computed(() => (spec.value ? nextFor(spec.value, task.value) : null));
+const waitsFor = computed(() => (spec.value?.blocked_by ?? []).map((path) => {
+  const other = specs.find(path, props.folder);
+  return other ? nameOf(other) : path;
+}));
+const next = computed(() => (spec.value ? nextFor(spec.value, task.value, waitsFor.value) : null));
 
 const STEPS: Record<Step, { label: string; run: () => unknown }> = {
   validate: { label: 'Validate', run: () => actions.validate(spec.value!) },

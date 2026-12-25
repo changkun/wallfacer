@@ -2,13 +2,13 @@
 // What the header of a spec says about it, with the task that does the work.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
-import type { SpecStaleCandidate, TaskRecord } from '../api/types';
+import type { SpecStaleCandidate, TaskPulls, TaskRecord } from '../api/types';
+import { api } from '../api/client';
 import { date } from '../lib/format';
 import { labelOf, TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { useSpecStore, type Spec } from '../stores/specs';
 import { taskName } from '../task/dependencies';
-import { loadPull } from '../task/pull';
 import AppIcon from '../ui/AppIcon.vue';
 import CopyButton from '../ui/CopyButton.vue';
 import { useResource } from '../ui/resource';
@@ -36,11 +36,12 @@ const dependencies = computed(() => (header.value.depends_on ?? []).map((path) =
 const day = (value: string) => date(`${value.slice(0, 10)}T12:00:00`);
 const changed = computed(() => new Set(props.stale?.files ?? []));
 
-// Without one, or without GitHub, there is no line for it.
 const linked = computed(() => header.value.dispatched_task_id ?? '');
+const branched = computed(() => (props.task?.branch_name ? `${props.task.id} ${props.task.status}` : ''));
 const pull = useResource(
-  async (signal) => (linked.value ? (await loadPull(linked.value, signal)).pull_request : null),
-  { forgetOn: [linked] },
+  // Without a branch there can be none. This answer also is no error where GitHub is not used.
+  async (signal) => (branched.value ? (await api<TaskPulls>('GET', '/api/tasks/pulls', undefined, signal)).pulls?.[linked.value] ?? null : null),
+  { reloadOn: [branched] },
 );
 </script>
 
@@ -62,7 +63,7 @@ const pull = useResource(
       </template>
       <template v-if="pull.data.value">
         <dt>Pull request</dt>
-        <dd><a class="link" :href="pull.data.value.html_url" target="_blank" rel="noopener noreferrer">#{{ pull.data.value.number }} {{ pull.data.value.title }} <AppIcon name="external" :size="11" /></a></dd>
+        <dd><a class="link" :href="pull.data.value.url" target="_blank" rel="noopener noreferrer">#{{ pull.data.value.number }}{{ pull.data.value.draft ? ', a draft' : '' }} <AppIcon name="external" :size="11" /></a></dd>
       </template>
       <template v-if="dependencies.length">
         <dt>Depends on</dt>

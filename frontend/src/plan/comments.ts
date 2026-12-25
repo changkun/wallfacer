@@ -47,9 +47,19 @@ export const useCommentStore = defineStore('specComments', () => {
     await load();
   }
 
+  // The server knows people only by an ID, which says nothing to a person.
+  const people = computed(() => {
+    const said = threads.value.flatMap((t) => [t, ...t.comments ?? []]).sort((a, b) => a.created_at.localeCompare(b.created_at));
+    return [...new Set(said.map((s) => s.author_sub))].filter((id) => id !== auth.me?.principal_id);
+  });
+  function authorOf(id: string): { name: string; me: boolean } {
+    if (id && id === auth.me?.principal_id) return { name: auth.me.display_name || auth.me.name || 'You', me: true };
+    return { name: `Person ${people.value.indexOf(id) + 1}`, me: false };
+  }
+
   const send = (body: Record<string, unknown>) => api('POST', '/api/spec-comments', body);
   return {
-    threads, status, signedOut, allowed, available, on, trouble, load, loadStatus, turnOn,
+    threads, status, signedOut, allowed, available, on, trouble, authorOf, load, loadStatus, turnOn,
     create: (path: string, body: string, from: number, to: number) => send({ op: 'create', spec: path, body, start_line: from, end_line: to }),
     reply: (t: SpecCommentThread, body: string) => send({ op: 'reply', spec: t.spec_path, thread_id: t.id, body }),
     file: (t: SpecCommentThread, op: 'resolve' | 'reopen' | 'outdated') => send({ op, spec: t.spec_path, thread_id: t.id }),

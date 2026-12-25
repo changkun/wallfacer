@@ -11,7 +11,7 @@ defineProps<{ spec: Spec; stale?: SpecStaleCandidate; next: string; actions: Spe
 
 <template>
   <div class="notices">
-    <p v-if="next" class="notice" role="status"><span class="notice__text"><strong>Next</strong> {{ next }}</span></p>
+    <p v-if="next" class="notice" role="status"><span class="notice__text"><strong v-if="!spec.spec.doc">Next</strong> {{ next }}</span></p>
     <div v-if="spec.spec.status === 'archived'" class="notice" role="status">
       <AppIcon name="archive" :size="14" />
       <span class="notice__text">Archived: it can only be read, and is left out of the list and of the checks.</span>

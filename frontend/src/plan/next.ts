@@ -2,6 +2,7 @@
 // first. Whether it can be dispatched is what the server says.
 import type { TaskRecord } from '../api/types';
 import type { Spec } from '../stores/specs';
+import { listed } from './dispatch';
 
 export type Step = 'validate' | 'dispatch' | 'reopen' | 'open-task' | 'open-chat' | 'add-header';
 
@@ -10,8 +11,11 @@ export interface Next {
   step?: Step;
 }
 
-/** The task is null when it was deleted, and undefined while that is not known. */
-export function nextFor(spec: Spec, task: TaskRecord | null | undefined): Next | null {
+/**
+ * The task is null when it was deleted, and undefined while that is not known.
+ * waitsFor holds the titles of the specs that the server says come first.
+ */
+export function nextFor(spec: Spec, task: TaskRecord | null | undefined, waitsFor: string[]): Next | null {
   const { status, doc, dispatched_task_id: linked } = spec.spec;
   if (doc) return { text: 'This file has no spec header, so it is shown as a document. With one it can be validated and dispatched.', step: 'add-header' };
   switch (status) {
@@ -25,9 +29,8 @@ export function nextFor(spec: Spec, task: TaskRecord | null | undefined): Next |
   }
   if (linked && task === null) return { text: 'Clear the link to the deleted task, then dispatch the spec again.' };
   if (linked) return { text: 'Follow the work on its task.', step: 'open-task' };
-  const open = spec.blocked_by?.length ?? 0;
-  if (spec.dispatchable && open) {
-    return { text: `Dispatch ${open === 1 ? 'the spec' : `the ${open} specs`} it waits for first. ${open === 1 ? 'It is' : 'They are'} not complete and ${open === 1 ? 'has' : 'have'} no task.`, step: 'dispatch' };
+  if (spec.dispatchable && waitsFor.length) {
+    return { text: `${listed(waitsFor)} should come first, and ${waitsFor.length === 1 ? 'is' : 'are'} neither complete nor on the board.`, step: 'dispatch' };
   }
   if (spec.dispatchable) return { text: spec.is_leaf ? 'Dispatch the spec to make it a task on the board.' : 'Dispatch the specs under this one to make them tasks on the board.', step: 'dispatch' };
   return { text: 'Follow the specs under this one. They cannot be dispatched together, because some are started, finished or not ready.' };

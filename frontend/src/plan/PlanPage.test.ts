@@ -40,6 +40,7 @@ async function open(folders: Record<string, SpecNode[]>, at = '/plan', more: Rec
     'GET /api/explorer/task-prompts': [],
     'GET /api/explorer/file': (_b: never, url: URL) => files[url.searchParams.get('path')!] ?? `${HEADER}# x\n\nThe text of ${url.searchParams.get('path')}.\n`,
     'GET /api/auth/me': null,
+    'GET /api/tasks/pulls': { pulls: {} },
     ...more,
   };
   server = serve(answers);
@@ -176,6 +177,22 @@ describe('the text', () => {
     expect([...document.querySelectorAll('[role^="menuitem"]')].map((i) => i.textContent!.trim())).toEqual(['One', 'Two']);
   });
 
+  it('has its contents beside it where there is room, until they are hidden for good', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1000);
+    files[`${WS}/specs/a.md`] = `${HEADER}Words.\n\n## One\n\n## Two\n`;
+    files[`${WS}/specs/b.md`] = `${HEADER}Words.\n\n## One\n\n## Two\n`;
+    const { router } = await open({ [WS]: [aSpec('specs/a.md'), aSpec('specs/b.md')] }, '/plan?spec=specs/a.md');
+    const contents = () => document.querySelector('nav[aria-label="Contents"]')?.textContent;
+    expect(contents()).toBe('OneTwo');
+    await press('Hide this column');
+    await router.push('/plan?spec=specs/b.md');
+    await settle();
+    expect(contents()).toBeUndefined();
+    await press('Contents');
+    expect(contents()).toBe('OneTwo');
+    vi.restoreAllMocks();
+  });
+
   it('says what is wrong when the file is gone', async () => {
     files[`${WS}/specs/gone.md`] = new Refusal(404, 'This file or folder does not exist any more. Reload the list of files.', 'file_not_found');
     await open({ [WS]: [aSpec('specs/a.md')] }, '/plan?spec=specs/gone.md');
@@ -218,7 +235,7 @@ describe('what comes next', () => {
     await open({
       [WS]: [aSpec('specs/a.md', { title: 'Alpha', status: 'validated', depends_on: ['specs/b.md'] }, { dispatchable: true, blocked_by: ['specs/b.md'] }), aSpec('specs/b.md', { title: 'Beta' })],
     }, at, { [TRANSITION]: { dispatched: [{ spec_path: 'specs/a.md', task_id: 't9' }], errors: [] } });
-    expect(text()).toContain('Dispatch the spec it waits for first.');
+    expect(text()).toContain('Next “Beta” should come first');
     await press('Dispatch');
     expect(dialog().textContent).toContain('“Beta” has to come first');
     await press('Dispatch anyway');
@@ -246,6 +263,24 @@ describe('what comes next', () => {
     expect(dialog().textContent).toContain('Its task is cancelled');
     await press('Cancel the task');
     expect(server.sent(TRANSITION)).toEqual([{ action: 'undispatch', workspace: WS, paths: ['specs/a.md'] }]);
+  });
+
+  it('a dispatched spec shows the open pull request of its task', async () => {
+    const task = aTask({ id: 't1', title: 'Build it', status: 'waiting', branch_name: 'task/1' });
+    await open(one({ status: 'validated', dispatched_task_id: 't1' }), at, {
+      'GET /api/tasks/t1': task, 'GET /api/tasks/pulls': { pulls: { t1: { number: 7, state: 'open', url: 'https://github.com/a/b/pull/7', draft: true } } },
+    });
+    expect(control(/^#7/).getAttribute('href')).toBe('https://github.com/a/b/pull/7');
+    expect(server.calls.some((c) => c.call.endsWith('/pr'))).toBe(false);
+  });
+
+  it('pressing Validate twice asks once', async () => {
+    await open(one({ status: 'drafted' }), at, { [TRANSITION]: {} });
+    const button = control('Validate');
+    button.click();
+    button.click();
+    await settle();
+    expect(server.sent(TRANSITION)).toHaveLength(1);
   });
 
   it('a link to a deleted task can be cleared', async () => {
@@ -295,6 +330,8 @@ describe('what comes next', () => {
   it('a document can get a spec header', async () => {
     await open(one({ doc: true }), at, { [TRANSITION]: {} });
     expect(text()).not.toContain('Drafted');
+    expect(text()).toContain('This file has no spec header');
+    expect(text()).not.toContain('Next');
     await press('Add spec header');
     expect(server.sent(TRANSITION)).toEqual([{ action: 'migrate', workspace: WS, path: 'specs/a.md' }]);
   });
@@ -344,6 +381,23 @@ describe('the list', () => {
     expect(control('Dispatch 1 spec')).toBeTruthy();
     await key(row('Alpha'), ' ', { shiftKey: true });
     expect(control('Dispatch 2 specs')).toBeTruthy();
+  });
+
+  it('selects everything up to the row that is clicked with Shift', async () => {
+    await open({ [WS]: ['a', 'b', 'c', 'd', 'e'].map((n) => aSpec(`specs/${n}.md`, { title: n }, { dispatchable: true })) });
+    const box = (i: number) => rows()[i].querySelector('input')!;
+    box(0).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    await settle();
+    box(4).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: true }));
+    await settle();
+    expect(control('Dispatch 5 specs')).toBeTruthy();
+  });
+
+  it('stays when all specs are archived, so that they can be brought back', async () => {
+    await open({ [WS]: [aSpec('specs/a.md', { title: 'Alpha', status: 'archived' })] });
+    expect(document.querySelector('aside')!.textContent).toMatch(/[Aa]rchived/);
+    await press('Archived');
+    expect(row('Alpha')).toBeTruthy();
   });
 
   it('dispatches the selection with one request for each folder', async () => {

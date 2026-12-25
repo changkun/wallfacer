@@ -5,7 +5,6 @@ import { computed } from 'vue';
 import type { SpecCommentThread } from '../api/types';
 import { ago, dateTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
-import { useAuthStore } from '../stores/auth';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
@@ -16,16 +15,13 @@ import { conversation, initials, isResolved } from './threads';
 const props = defineProps<{ thread: SpecCommentThread; open: boolean }>();
 const emit = defineEmits<{ toggle: [] }>();
 
-const auth = useAuthStore();
 const comments = useCommentStore();
 const now = useNow();
 
 const said = computed(() => conversation(props.thread));
 const resolved = computed(() => isResolved(props.thread));
 
-// The server knows the others only by an ID, so theirs is shown short.
-const isMe = (id: string) => !!id && auth.me?.principal_id === id;
-const nameOf = (id: string) => (isMe(id) ? auth.me?.display_name || auth.me?.name || 'You' : `Person ${id.slice(0, 6)}`);
+const starter = computed(() => comments.authorOf(props.thread.author_sub));
 
 const settle = useAction(() => comments.file(props.thread, resolved.value ? 'reopen' : 'resolve'), {
   failed: 'The thread was not changed.',
@@ -35,8 +31,8 @@ const settle = useAction(() => comments.file(props.thread, resolved.value ? 'reo
 <template>
   <article class="thread" :class="{ 'is-open': open, 'is-resolved': resolved }">
     <button type="button" class="thread__head" :aria-expanded="open" @click="emit('toggle')">
-      <span class="thread__face" :class="{ 'is-me': isMe(thread.author_sub) }" aria-hidden="true">{{ initials(nameOf(thread.author_sub)) }}</span>
-      <span class="thread__who">{{ nameOf(thread.author_sub) }}</span>
+      <span class="thread__face" :class="{ 'is-me': starter.me }" aria-hidden="true">{{ initials(starter.name) }}</span>
+      <span class="thread__who">{{ starter.name }}</span>
       <span v-if="resolved" class="thread__note">Resolved</span>
       <span v-if="!open && said.length > 1" class="thread__note" :title="`${said.length} comments`">{{ said.length }}</span>
       <AppIcon name="chevron-down" :size="12" />
@@ -44,7 +40,7 @@ const settle = useAction(() => comments.file(props.thread, resolved.value ? 'reo
     <MarkdownText v-if="!open" class="thread__start" :text="said[0]?.body ?? ''" @click="emit('toggle')" />
     <template v-else>
       <div v-for="(comment, i) in said" :key="comment.id" class="thread__said">
-        <p v-if="i > 0" class="thread__who">{{ nameOf(comment.author_sub) }}</p>
+        <p v-if="i > 0" class="thread__who">{{ comments.authorOf(comment.author_sub).name }}</p>
         <MarkdownText :text="comment.body" />
         <time :datetime="comment.created_at" :title="dateTime(comment.created_at, now)">{{ ago(comment.created_at, now) }}</time>
       </div>

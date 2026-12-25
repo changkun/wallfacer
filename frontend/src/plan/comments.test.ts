@@ -75,6 +75,12 @@ describe('who can comment', () => {
 });
 
 describe('a thread', () => {
+  it('tells people apart without showing their IDs', async () => {
+    threads = [aThread({ id: 'a', line: 1, author_sub: 'x-1', comments: null }), aThread({ id: 'b', line: 3, author_sub: 'y-2', comments: null }), aThread({ id: 'c', line: 5, author_sub: 'x-1', comments: null })];
+    await open();
+    expect([...document.querySelectorAll('article')].map((a) => a.querySelector('.thread__who')!.textContent)).toEqual(['Person 1', 'Person 2', 'Person 1']);
+    expect(document.body.textContent).not.toContain('x-1');
+  });
   it('opens at its card, shows its place, and is answered', async () => {
     await open();
     expect(document.querySelector('mark')!.textContent).toBe('The cart is emptied.');
@@ -88,14 +94,14 @@ describe('a thread', () => {
   it('keeps an answer that was not sent, and says why', async () => {
     await open();
     answers[POST] = new Refusal(502, 'latere.ai does not answer.');
-    await press(/Person someon/);
+    await press(/^P1 ?Person 1/);
     await write('My answer');
     expect(alerts()[0]).toBe('This was not sent. latere.ai does not answer.');
     expect(card().querySelector('textarea')!.value).toBe('My answer');
   });
   it('is resolved, and comes back when resolved ones are shown', async () => {
     await open();
-    await press(/Person someon/);
+    await press(/^P1 ?Person 1/);
     await press('Resolve');
     expect(server.sent(POST)).toEqual([{ op: 'resolve', spec: 'specs/a.md', thread_id: 't' }]);
     threads = [aThread({ line: 3, resolved: true, status: 'resolved' })];
