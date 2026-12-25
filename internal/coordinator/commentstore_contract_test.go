@@ -5,12 +5,12 @@ package coordinator
 
 import (
 	"context"
-	"os"
 	"testing"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/speccomment"
 	"latere.ai/x/wallfacer/internal/store/postgres"
+	"latere.ai/x/wallfacer/internal/store/postgres/postgrestest"
 )
 
 // storeFactory builds a fresh CommentStore for one subtest run.
@@ -20,28 +20,24 @@ type storeFactory struct {
 }
 
 // commentStores returns the stores under contract test: memStore always, and
-// the Postgres store when WALLFACER_TEST_DATABASE_URL points at a throwaway
-// database (skipped otherwise, the same shape latere's other pg stores use).
+// the Postgres store when there is a server to test with.
 func commentStores(_ *testing.T) []storeFactory {
 	out := []storeFactory{{
 		name: "mem",
 		make: func(*testing.T) CommentStore { return NewMemCommentStore() },
 	}}
-	if dsn := os.Getenv("WALLFACER_TEST_DATABASE_URL"); dsn != "" {
+	if postgrestest.Available() {
 		out = append(out, storeFactory{
 			name: "postgres",
 			make: func(t *testing.T) CommentStore {
+				dsn := postgrestest.URL(t)
 				// The shared store owns the pool and runs the migrations; the
 				// comment store borrows the pool.
 				st, err := postgres.New(context.Background(), dsn, dsn)
 				if err != nil {
 					t.Fatalf("open pg store: %v", err)
 				}
-				// Isolate each run by clearing the tables.
-				if _, err := st.Pool().Exec(context.Background(),
-					"TRUNCATE spec_comments, spec_comment_threads"); err != nil {
-					t.Fatalf("truncate: %v", err)
-				}
+				t.Cleanup(st.Close)
 				return NewPostgresCommentStore(st.Pool())
 			},
 		})

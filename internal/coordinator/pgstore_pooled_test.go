@@ -4,8 +4,6 @@
 package coordinator
 
 import (
-	"context"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +12,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/speccomment"
 	"latere.ai/x/wallfacer/internal/store/postgres"
+	"latere.ai/x/wallfacer/internal/store/postgres/postgrestest"
 )
 
 // TestPutThreadUnderExecMode pins how the anchor encoding reaches
@@ -32,19 +31,10 @@ import (
 // under every mode, whichever one a deployment's DSN carries. Migrations stay
 // on the plain DSN, which is the split the production wiring uses.
 //
-// The test needs a real server, so it reads WALLFACER_TEST_DATABASE_URL and
-// skips when it is unset, the same gate the store's own migration tests use.
+// The test needs a real server and is skipped without one.
 func TestPutThreadUnderExecMode(t *testing.T) {
-	dsn := os.Getenv("WALLFACER_TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("WALLFACER_TEST_DATABASE_URL unset")
-	}
-	sep := "?"
-	if strings.Contains(dsn, "?") {
-		sep = "&"
-	}
-
-	st, err := postgres.New(t.Context(), dsn+sep+"default_query_exec_mode=exec", dsn)
+	dsn := postgrestest.URL(t)
+	st, err := postgres.New(t.Context(), postgrestest.Pooled(t, dsn), dsn)
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
@@ -55,19 +45,6 @@ func TestPutThreadUnderExecMode(t *testing.T) {
 	}
 
 	const id = "thr_exec_mode"
-	// context.Background, because the test's own context is already cancelled
-	// by the time a cleanup runs.
-	t.Cleanup(func() {
-		for _, stmt := range []string{
-			`DELETE FROM spec_comments WHERE thread_id = $1`,
-			`DELETE FROM spec_comment_threads WHERE id = $1`,
-		} {
-			if _, err := pool.Exec(context.Background(), stmt, id); err != nil {
-				t.Errorf("clean up the thread: %v", err)
-			}
-		}
-	})
-
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	thread := speccomment.Thread{
 		ID: id, OrgID: "org-exec", WorkspaceID: "github.com/example/repo",
