@@ -4,20 +4,14 @@ status: complete
 depends_on:
   - specs/shared/console-redesign/shell.md
 affects:
+  - frontend/src/ui/AppDialog.vue
+  - frontend/src/ui/AppMenu.vue
+  - frontend/src/ui/AppSelect.vue
+  - frontend/src/ui/ConfirmDialog.vue
+  - frontend/src/ui/Toaster.vue
   - frontend/src/shell/CommandPalette.vue
-  - frontend/src/shell/WorkspacePicker.vue
-  - frontend/src/shell/WorkspaceEditModal.vue
-  - frontend/src/shell/WorkspaceRequired.vue
-  - frontend/src/components/ConfirmDialog.vue
-  - frontend/src/components/Toaster.vue
-  - frontend/src/shell/KeyboardShortcutsModal.vue
-  - frontend/src/shell/DeviceSignInModal.vue
-  - frontend/src/board/TrashModal.vue
-  - frontend/src/terminal/DockWorkspace.vue
-  - frontend/src/terminal/TerminalPanel.vue
+  - frontend/src/terminal/
   - frontend/src/files/
-  - frontend/src/styles/command-palette.css
-  - frontend/src/styles/workspace-picker.css
   - frontend/src/styles/dock.css
   - frontend/src/styles/modal.css
 effort: large
@@ -31,57 +25,71 @@ dispatched_task_id: null
 
 ## Overview
 
-Everything that floats over or docks beside a page: the command palette, the
-workspace picker and editor, confirm dialogs, toasts, the shortcuts and
-device sign-in and trash modals, and the dock workspace with its terminal,
-explorer and file editor. They share three shapes: a popover `.card`, a
-centered dialog, and a docked panel. This child defines those three once and
-moves every overlay onto them.
+What lies over a page or stands beside it: dialogs, menus, the search, notices,
+the terminal, the files of the workspace and the editor. There are three shapes,
+and each has its class in the style sheets, so that all of them look and behave
+alike. The keys and the focus of what lies over the page belong to the stack of
+layers, which the [shell](shell.md) describes.
 
-## Current State
+| Shape | Class | Used for |
+|---|---|---|
+| Popover, a lifted card near its button or at the top of the window | `.pop` | Search, menus, lists of a select, notices |
+| Dialog, a card in the middle of the window | `.dialog` | Questions, forms, settings of a workspace, an open task |
+| Panel, a region at an edge of the page | `.dock-region`, `.explorer-panel` | Terminal, files |
 
-- `CommandPalette.vue` (597 lines, `command-palette.css` 210 with 5
-  `backdrop-filter`): input, grouped results, kbd hints.
-- `WorkspacePicker.vue` (702 lines, 127 scoped, `workspace-picker.css` 459):
-  folder browser, group composition, limits. `WorkspaceEditModal.vue`,
-  `WorkspaceRequired.vue`.
-- `ConfirmDialog.vue` (5 hex), `Toaster.vue` (2 hex),
-  `KeyboardShortcutsModal.vue`, `DeviceSignInModal.vue` (3 hex),
-  `TrashModal.vue`.
-- `DockWorkspace.vue` + `dock.css` (163): regions, gutters, maximize;
-  `TerminalPanel.vue` (xterm theme from `--terminal-*` tokens).
-- `modal.css` overlay and `.modal-card` (the wide variant is owned by the
-  task-detail child).
+## Popovers
 
-## Components
+A popover has a border, the radius `--r-xl` and the shadow `--sh-pop`. What does
+not fit scrolls inside it.
 
-### Popover
+- **Search** (`CommandPalette.vue`, 680 px wide, near the top of the window): the
+  field, groups of rows under small titles, and a foot with what else can be done
+  with the chosen row. The chosen row lies on `--bg-sunk`. How it finds things is
+  part of the [shell](shell.md).
+- **Menus and lists** (`AppMenu.vue` for commands, `AppSelect.vue` for a value):
+  `ui/place.ts` puts them beside their button and keeps them inside the window.
+- **Notices** (`Toaster.vue`): at the bottom right, at most five, each with a dot
+  in the color of its kind. A notice may carry one button. It goes by itself
+  after six seconds unless its sender says otherwise.
 
-`.pop`: `.card` with `--sh-pop`, radius `--r-xl`, `--bg-card`, max height and
-internal scroll, `.rows` content. Used by the command palette (centered top,
-640px, the input as a borderless `.field` in `.card-head`, results as `.rows`
-with a group `.eyebrow`, selected row `--bg-sunk`, kbd hints `.pill-neutral`),
-mention and select popovers from other children, and the toaster (bottom
-right stack of `.pop` rows with a state dot and an `.icon-btn` dismiss).
+## Dialogs
 
-### Dialog
+`AppDialog.vue` draws the ground behind the dialog, the title with the close
+button, the body that scrolls, and the foot with the buttons. Its content owns
+the rest.
 
-`.dialog`: `--glass-dim` scrim without blur, `.card` centered at 440px
-(confirm, shortcuts, device sign-in) or 720px (workspace picker and editor,
-trash), radius `--r-main`, `--sh-pop`, `.card-head` title with `.icon-btn`
-close, body, foot with `.btn` primary and `.btn.ghost` cancel, danger confirm
-as `.btn.ghost.danger`. The workspace picker's folder browser is `.rows` with
-chevrons; limits are `.rows` with `.field` numbers. The shortcuts modal is a
-two-column `.rows` list with `.pill-neutral` keys. The trash modal lists
-tasks as `.rows` with a Restore `.btn.sm.ghost`.
+| Size | Width | Used for |
+|---|---|---|
+| small | 440 px | Signing in with a code, the comments of a spec on a narrow screen |
+| wide | 720 px | A new task, the trash, a workspace, the shortcuts, the system prompts |
+| full | up to 1440 px | An open task |
 
-### Docked panel
+Escape, the close button and a press beside the dialog all ask the content first.
+A dialog that holds text which the person typed asks before the text is lost. At
+720 px or less, a dialog lies at the bottom of the window, and the wide and full
+ones fill it.
 
-`.dock-region` on `--bg-sunk` with a 1px `--rule` toward the editor; gutters
-4px, `--accent-line` on hover; the maximized state fills the main card. Panel
-headers are `.tabs`. The terminal reads the `--terminal-*` tokens.
+`ConfirmDialog.vue` draws one question at a time: a confirmation, a message or a
+prompt for one line of text. It stands above every other layer. The button that
+goes on has the focus, except when the action destroys something: then Cancel
+has it, and the other button is drawn in the color of danger.
 
-### Files
+## Terminal
+
+`DockWorkspace.vue` holds the page in the middle and a region at each edge. The
+terminal can be docked at any of them, by its buttons or by dragging its head,
+and can fill the whole page card. The line between a region and the page sets
+the size, 120 px at least. Edge, size and state are remembered
+(`terminal/layout.ts`, `terminal/dock.ts`).
+
+The terminal has one tab for each shell, over a single connection
+(`terminal/connection.ts`). The last 100,000 bytes of each shell are kept, so its
+text can be drawn again when its tab is chosen. After a lost connection the text
+stays and the console connects again. The panel is mounted once and moved
+between the edges, so a move or a close ends no shell. The ground, the text and
+the cursor have the colors of the console (`terminal/theme.ts`).
+
+## Files
 
 `ExplorerPanel.vue` stands beside the board and lists every folder of the
 workspace as one tree, each folder under its name, open at first. `fileTree.ts`
@@ -98,10 +106,11 @@ changed. It is closed until the person opens it and takes less than half of the
 height, so that the files keep theirs.
 
 The edge of the panel sets its width, with the pointer and with the arrow keys,
-between 200 px and half of the window; the width is remembered. A window of 720
+between 200 px and half of the window; the width is remembered, and drawing the
+panel narrower than 150 px closes it. A window of 720
 px or less shows the panel in place of the board, until a file is chosen.
 
-### Editor
+## Editor
 
 Open files are tabs above the board (`EditorTabStrip.vue`), with the board as the
 first; without an open file there is no strip. The strip stands beside the panel,
@@ -109,8 +118,8 @@ so the list does not move when the first file is opened. A file that was only
 looked at has its name in italics, and the next one takes its place. A dot marks
 text that is not saved, and closing such a file asks first.
 
-`editorTabs.ts` holds the text of each file, and not the editor, so that nothing
-is lost when another page is opened. A file belongs to a folder of a workspace;
+`editorTabs.ts` holds the text of each file, so that nothing is lost when the
+editor is taken away and another page is opened. A file belongs to a folder of a workspace;
 while another workspace is open its tab is hidden and its text is kept.
 
 The editor shows the text exactly as it is on disk: its line ends, a mark at its
@@ -136,66 +145,32 @@ because a browser has only six connections to a server. It rests while the page
 is out of sight; when it begins again, everything is read again. A file is read
 when a folder that holds it has changed, and its version tells whether it is new.
 
-## Testing Strategy
+## Tests
 
-- Existing `stores/dock.test.ts`, `dialog.test.ts`, `toast.test.ts`,
-  `useDeviceSignIn.test.ts` stay. `files/files.test.ts` drives the tree, the
-  tabs and the editor as a person does, against a server that checks versions;
-  `files/compare.test.ts` covers the differences of two texts. Add
-  `components/CommandPalette.test.ts`: groups render, arrow keys move the
-  selected row, Enter navigates; `components/ConfirmDialog.test.ts`: danger
-  variant class.
-- `tests/designSystem.test.ts`: all listed components and styles have no hex
-  literal and no `backdrop-filter`; `FileEditor.vue` does not import
-  `@codemirror/theme-one-dark`.
-- `checks.mjs` scenes `palette` (opens on ⌘K, 640 wide, inside the viewport,
-  first row selected), `picker` (existing scene kept, dialog 720), `dock`
-  (toggle terminal, region on the bottom edge of the main card, gutter drag
-  changes height, maximize fills the main card). Screenshots `palette`,
-  `picker`, `terminal`, `explorer`, light and dark.
+- `ui/layers.test.ts`, `ui/AppDialog.test.ts`, `ui/AppMenu.test.ts`,
+  `ui/AppSelect.test.ts`, `ui/ConfirmDialog.test.ts` and `ui/toast.test.ts`: the
+  keys, the focus, and what may refuse to close.
+- `shell/CommandPalette.test.ts` and `shell/palette.test.ts`: the search.
+- `terminal/*.test.ts`: the arrangement, the drag to an edge, and the connection
+  with several shells.
+- `files/files.test.ts` uses the tree, the tabs and the editor as a person does,
+  against a server that checks versions. `files/compare.test.ts` covers the
+  differences between two texts, `files/editorTheme.test.ts` the colors of the
+  editor.
+- `tests/designSystem.test.ts`: no blur, and colors only from the tokens.
+- The browser checks (`frontend/scripts/ui-shots/`) open `search`, `shortcuts`,
+  `trash`, `workspaces`, `workspace-settings`, `new-workspace`, `terminal`,
+  `board-files`, `task-prompts`, `file-open` and `file-changed`.
 
-## Outcome
+## Decisions
 
-**What shipped** (`6d45e5ac`, `a47db930`, `fdc3daad`, `53ebaac8`). `modal.css`
-defines the two floating shapes beside the sheet: `.pop` (a lifted card with
-`--sh-pop`, radius `--r-xl`) and `.dialog` (centered, 440 wide, `.dialog--wide`
-720, with `.dialog-head`, `.dialog-body` and `.dialog-foot`). The command
-palette is a 640px `.pop` at the top of the viewport: a borderless field with
-an `esc` key in the head, sections under `.eyebrow` titles, rows at the row
-radius with the selected one on `--bg-sunk`, task actions as small ghost
-buttons and a key legend in the foot. Toasts are `.pop` rows with a tone dot.
-Confirm, keyboard shortcuts and device sign-in are 440 dialogs; the trash and
-the workspace picker and editor are 720 dialogs of `.rows` cards. The folder
-browser the picker and editor duplicated is one `FolderBrowser.vue` fed the
-parent's `useFolderBrowser` state. The dock regions sit on `--bg-sunk` with a
-hairline toward the editor and accent gutters; the terminal tab bar is the
-underline tab strip; `files/editorTheme.ts` is a CodeMirror theme and highlight
-style on the tokens, and `@codemirror/theme-one-dark` is gone. `lib/statusPill.ts` is the one status to pill map for the sheet, the
-palette, the trash and the explorer. Tests: `CommandPalette.test.ts`,
-`ConfirmDialog.test.ts`, `editorTheme.test.ts`, `statusPill.test.ts`; the
-guard covers every listed file. Scenes `palette` and `dock` are new, `picker`
-asserts the 720 width, and every scene now runs in its own browser context.
-Snapshots gain `picker`, `terminal` and `explorer`.
-
-**Decisions made during implementation.**
-- The kbd hints are `kbd.key` from the primitives rather than `.pill-neutral`:
-  a key cap is a glyph, not a state.
-- The confirm dialog keeps no head when the request carries no title; the
-  message is then the first thing in the card.
-- The scene runner isolates every scene in a fresh browser context. The dock
-  scene had failed only after the chat scene, whose persisted popup covered
-  the terminal controls. Isolation is the root fix rather than closing that
-  popup.
-- The `e` shortcut is guarded by focus, so the explorer snapshot clicks the
-  collapsed explorer rail instead.
-
-**Deviations from the spec.** `WorkspaceEditModal` stays at the wide dialog
-with cards of rows, as specified, but the picker's list view keeps its rows
-in a card rather than bare `.rows` so it reads like the editor beside it.
-
-**Surprises.** An untracked `frontend/package-lock.json` left on the machine
-from before the bun switch still pinned latere-ui 1.9.12; running `npm`
-against it downgraded `node_modules/latere-ui` and broke the typecheck until
-`bun install` restored it. The file is ignored by git and was deleted locally.
-
-**Follow-ups.** None.
+- **Keys are drawn as key caps** (`kbd.key`). A pill stands for a state, and a
+  key is none.
+- **A question without a title has no head.** The message is then the first thing
+  in the card.
+- **The ground behind a dialog is a tint and has no blur**, for the reasons in the
+  [console redesign](../console-redesign.md).
+- **The editor has a theme of its own** (`files/editorTheme.ts`), made of the
+  tokens, so that code follows the palette and light or dark like everything else.
+- **Each browser check has its own browser context.** What one screen remembers,
+  for instance an open chat window, cannot cover the controls of the next.
