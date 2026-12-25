@@ -80,7 +80,7 @@ func neighbours(ctx context.Context, s *store.Store, self uuid.UUID, archived bo
 func waitsFor(t *store.Task, all []store.Task) (ids []string) {
 	if t.Status == store.TaskStatusBacklog {
 		for _, id := range t.DependsOn {
-			if !slices.ContainsFunc(all, func(t store.Task) bool { return t.ID.String() == id && t.Status == store.TaskStatusDone }) {
+			if !slices.ContainsFunc(all, func(t store.Task) bool { return t.ID.String() == id && t.HasLanded() }) {
 				ids = append(ids, id[:min(8, len(id))]) // utf8-safe: a UUID
 			}
 		}
@@ -95,7 +95,7 @@ func waitsFor(t *store.Task, all []store.Task) (ids []string) {
 // folder.
 func merged(t *store.Task) map[string]string {
 	commits := map[string]string{}
-	for folder, commit := range t.CommitHashes {
+	for folder, commit := range t.LandedCommits() {
 		commits[filepath.Base(folder)] = commit
 	}
 	return commits

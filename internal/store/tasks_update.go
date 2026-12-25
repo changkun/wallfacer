@@ -373,8 +373,8 @@ func (s *Store) UpdateTaskTags(_ context.Context, id uuid.UUID, tags []string) e
 	})
 }
 
-// AreDependenciesSatisfied reports whether every task listed in t.DependsOn has
-// status TaskStatusDone. A missing or malformed dependency UUID is treated as
+// AreDependenciesSatisfied reports whether the work of every task listed in
+// t.DependsOn has landed, also when that task goes on with more. A missing or malformed dependency UUID is treated as
 // unsatisfied to avoid silent unblocking.
 func (s *Store) AreDependenciesSatisfied(_ context.Context, id uuid.UUID) (bool, error) {
 	s.mu.RLock()
@@ -397,7 +397,7 @@ func (s *Store) AreDependenciesSatisfied(_ context.Context, id uuid.UUID) (bool,
 			// fires for race conditions or data corruption.
 			return false, nil
 		}
-		if dep.Status != TaskStatusDone {
+		if !dep.HasLanded() {
 			return false, nil
 		}
 	}

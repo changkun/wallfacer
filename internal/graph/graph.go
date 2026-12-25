@@ -118,7 +118,7 @@ func Build(specs []spec.NodeResponse, tasks []store.Task, includeArchived bool) 
 	taskDone := func(id string) bool {
 		for _, t := range tasks {
 			if t.ID.String() == id {
-				return t.Status == store.TaskStatusDone
+				return t.HasLanded()
 			}
 		}
 		return false // unknown / absent prerequisite is unmet

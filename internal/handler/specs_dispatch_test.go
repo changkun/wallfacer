@@ -617,6 +617,24 @@ func TestCompletionHook_UpdatesSpecStatus(t *testing.T) {
 	}
 }
 
+// A finished task that goes on lands again. Its spec was completed by the first time
+// and may have been changed since.
+func TestCompletionHook_OnlyTheFirstLanding(t *testing.T) {
+	t.Parallel()
+	_, ws := newDispatchTestHandler(t)
+	writeTestSpec(t, ws, "specs/local/hooktest.md", testSpecValidated)
+	SpecCompletionHook(func() []string { return []string{ws} }, nil)(store.Task{
+		SpecSourcePath: "specs/local/hooktest.md", Merges: make([]store.Merge, 2),
+	})
+	s, err := spec.ParseFile(filepath.Join(ws, "specs/local/hooktest.md"))
+	if err != nil {
+		t.Fatalf("parse spec: %v", err)
+	}
+	if s.Status != spec.StatusValidated {
+		t.Errorf("status = %q, want it as it was", s.Status)
+	}
+}
+
 func TestCompletionHook_NoSpecPath(t *testing.T) {
 	t.Parallel()
 	hook := SpecCompletionHook(func() []string { return []string{t.TempDir()} }, nil)

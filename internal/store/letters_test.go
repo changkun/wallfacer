@@ -126,6 +126,19 @@ func TestSend_ToATaskThatIsOver(t *testing.T) {
 	}
 }
 
+// A task that goes on after its work has landed can be cancelled. That takes nothing
+// back.
+func TestSend_ToATaskThatWasCancelledLater(t *testing.T) {
+	n := newNeighbours(t, store.TaskStatusInProgress, store.TaskStatusDone)
+	must(t, n.UpdateTaskCommitHashes(t.Context(), n.other, map[string]string{"/a/repo": "abc123"}))
+	_, err := n.Post(t.Context(), n.other, fromPerson("and the docs"))
+	must(t, err, n.CancelTask(t.Context(), n.other))
+	n.ask("Do you still rename Store.Get?")
+	if got := n.task().Inbox; len(got) != 1 || !strings.Contains(got[0].Text, "What it had merged before stays, as commit abc123 in repo.") {
+		t.Errorf("messages = %+v, want what became of the work", got)
+	}
+}
+
 // Whoever wrote to a task that ended before it had read that hears of it, once.
 func TestSettleLetters(t *testing.T) {
 	for name, end := range map[string]func(n *neighbours) error{
@@ -291,8 +304,13 @@ func TestPost_ToATaskThatIsDone(t *testing.T) {
 	first := land(map[string]string{"/a": "a1", "/b": "b1"})
 	must(t, b.SetTaskArchived(t.Context(), b.id, true))
 
+	after, err := b.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "use it", DependsOn: []string{b.id.String()}})
+	must(t, err)
 	posted := b.post(fromPerson("and the docs"))
 	got := b.task()
+	if ready, err := b.AreDependenciesSatisfied(t.Context(), after.ID); err != nil || !ready || got.LandedCommits()["/a"] != "a1" {
+		t.Errorf("a task that waited for the work may start: %v, %v; landed is %v", ready, err, got.LandedCommits())
+	}
 	if !posted.Starts || got.Status != store.TaskStatusInProgress || got.Archived || len(got.WorktreePaths) != 0 || len(got.CommitHashes) != 0 {
 		t.Fatalf("starts %v, status %q, archived %v, worktrees %v, commits %v", posted.Starts, got.Status, got.Archived, got.WorktreePaths, got.CommitHashes)
 	}

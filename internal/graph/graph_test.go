@@ -200,6 +200,12 @@ func TestBuild_Blocked(t *testing.T) {
 	if len(g.Blocked) != 0 {
 		t.Errorf("blocked = %v, want empty after prereq done", g.Blocked)
 	}
+
+	// It goes on with more, and what it had done stays on the branch.
+	tasks[0].Status, tasks[0].Merges = store.TaskStatusInProgress, make([]store.Merge, 1)
+	if g := Build(nil, tasks, false); len(g.Blocked) != 0 {
+		t.Errorf("blocked = %v, want empty when prereq goes on", g.Blocked)
+	}
 	n, _ := nodeByID(g, TaskID(t2.String()))
 	if !reflect.DeepEqual(n.AvailableActions, []string{ActionStart}) {
 		t.Errorf("t2 actions = %v, want [start] after prereq done", n.AvailableActions)

@@ -125,19 +125,28 @@ func (t *Task) howItEnded() string {
 	case TaskStatusFailed:
 		return name + " has failed."
 	case TaskStatusCancelled:
+		if merged := t.mergedAs(); len(t.Merges) > 0 && merged != "" {
+			return name + " was cancelled. What it had merged before stays, as commit " + merged + "."
+		}
 		return name + " was cancelled, and its work is not kept."
 	case TaskStatusDone:
 	default:
 		return name + " has no agent."
 	}
+	if merged := t.mergedAs(); merged != "" {
+		return name + " is merged, as commit " + merged + "."
+	}
+	return name + " is done, and has changed nothing."
+}
+
+// mergedAs names the last commits of the task on its branches, or is empty.
+func (t *Task) mergedAs() string {
+	landed := t.LandedCommits()
 	var commits []string
-	for _, folder := range slices.Sorted(maps.Keys(t.CommitHashes)) {
-		commits = append(commits, fmt.Sprintf("%.12s in %s", t.CommitHashes[folder], filepath.Base(folder)))
+	for _, folder := range slices.Sorted(maps.Keys(landed)) {
+		commits = append(commits, fmt.Sprintf("%.12s in %s", landed[folder], filepath.Base(folder)))
 	}
-	if len(commits) == 0 {
-		return name + " is done, and has changed nothing."
-	}
-	return name + " is merged, as commit " + strings.Join(commits, " and ") + "."
+	return strings.Join(commits, " and ")
 }
 
 // SettleLetters answers for the tasks that are over: whoever has asked them

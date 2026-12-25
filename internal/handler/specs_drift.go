@@ -38,7 +38,8 @@ func (t runnerDriftTester) AssessDrift(ctx context.Context, in spec.DriftTestInp
 // there is a tester.
 func SpecCompletionHook(folders func() []string, tester spec.DriftTester) func(store.Task) {
 	return func(task store.Task) {
-		if task.SpecSourcePath == "" {
+		// What a finished task does afterwards is more than its spec asked for.
+		if task.SpecSourcePath == "" || len(task.Merges) > 1 {
 			return
 		}
 		ctx := context.Background()

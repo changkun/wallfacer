@@ -520,6 +520,10 @@ func TestEdge_AFinishedTaskGoesOn(t *testing.T) {
 	if got.Status != store.TaskStatusDone || len(got.Merges) != 2 || got.Merges[0].Commits[repo] == got.Merges[1].Commits[repo] {
 		t.Fatalf("status %s, merges %+v: %s", got.Status, got.Merges, b.events(task, store.EventTypeError))
 	}
+	commits, err := runner.TaskCommits(t.Context(), b.store, task.ID)
+	if err != nil || len(commits) != 2 {
+		t.Errorf("%d commits on record (%v), want those of both landings", len(commits), err)
+	}
 	for _, file := range []string{"find.go", "find.md"} {
 		if git(t, repo, "ls-tree", "--name-only", main, file) != file {
 			t.Errorf("%s is not on %s", file, main)

@@ -23,6 +23,20 @@ type Merge struct {
 	Pulls map[string]PullRef `json:"pulls,omitempty"`
 }
 
+// HasLanded reports whether work of the task is on its branch: it is done, or was
+// and goes on. That stays so when the further work is given up.
+func (t *Task) HasLanded() bool { return t.Status == TaskStatusDone || len(t.Merges) > 0 }
+
+// LandedCommits returns the last commit of the task on its branch, by folder.
+func (t *Task) LandedCommits() map[string]string {
+	landed := map[string]string{}
+	for _, m := range t.Merges {
+		maps.Copy(landed, m.Commits)
+	}
+	maps.Copy(landed, t.CommitHashes)
+	return landed
+}
+
 // keepMerge adds the work that has landed to the merges. A folder that got nothing
 // new this time keeps what it got before.
 func (t *Task) keepMerge(at time.Time) {
