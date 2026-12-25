@@ -164,11 +164,52 @@ type meBuilder interface {
 	BuildMe(http.ResponseWriter, *http.Request) (*oidc.Me, error)
 }
 
-// AuthMe returns the current signed-in principal for the account menu. 204 No
-// Content means "no session" (not an error). 200 returns the latere-ui
-// Principal shape (identity, avatar/initials, active org, org list) so the
-// shared AccountMenu renders the avatar and org switcher, the same payload
-// the other latere.ai products serve.
+// signedInAccount is who is signed in, as the console shows them: the person,
+// the organization they act for and those they can change to.
+//
+//ts:export Account
+type signedInAccount struct {
+	Sub         string `json:"sub"`
+	PrincipalID string `json:"principal_id"` // the same value as sub
+	Email       string `json:"email"`
+	Name        string `json:"name"`       // empty when the sign-in service did not say it
+	AvatarURL   string `json:"avatar_url"` // empty when there is no picture
+	Initials    string `json:"initials"`
+	OrgID       string `json:"org_id"` // empty for the personal account
+	OrgName     string `json:"org_name"`
+	// Orgs is null when the sign-in service did not say it.
+	Orgs []accountOrganization `json:"orgs"`
+	// Roles are for display only. What a person may do is decided from their token.
+	Roles   []string `json:"roles"`
+	AuthURL string   `json:"auth_url,omitempty"` // address of the sign-in service
+}
+
+// accountOrganization is an organization the person belongs to.
+//
+//ts:export AccountOrganization
+type accountOrganization struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Slug  string `json:"slug,omitempty"`
+	Owner bool   `json:"owner"`
+}
+
+func newSignedInAccount(me *oidc.Me, authURL string) signedInAccount {
+	var orgs []accountOrganization
+	if me.Orgs != nil {
+		orgs = make([]accountOrganization, len(me.Orgs))
+	}
+	for i, o := range me.Orgs {
+		orgs[i] = accountOrganization(o)
+	}
+	return signedInAccount{
+		Sub: me.Sub, PrincipalID: me.Sub, Email: me.Email, Name: me.Name, AvatarURL: me.AvatarURL, Initials: me.Initials,
+		OrgID: me.OrgID, OrgName: me.OrgName, Orgs: orgs, Roles: me.Roles, AuthURL: authURL,
+	}
+}
+
+// AuthMe returns the signed-in person for the account menu. 204 No Content
+// means "no session" (not an error).
 func (h *Handler) AuthMe(w http.ResponseWriter, r *http.Request) {
 	if h.auth == nil {
 		w.WriteHeader(http.StatusNoContent)
@@ -185,11 +226,7 @@ func (h *Handler) AuthMe(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
-		_ = json.MarshalWrite(w, struct {
-			*oidc.Me
-			PrincipalID string `json:"principal_id"`
-			AuthURL     string `json:"auth_url,omitempty"`
-		}{Me: me, PrincipalID: me.Sub, AuthURL: h.authURL}, jsonopt.Write)
+		_ = json.MarshalWrite(w, newSignedInAccount(me, h.authURL), jsonopt.Write)
 		return
 	}
 

@@ -5,10 +5,12 @@ package handler
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -30,9 +32,9 @@ func (f *fakeMeAuth) BuildMe(http.ResponseWriter, *http.Request) (*oidc.Me, erro
 }
 
 // TestAuthMe_BuildMe_IncludesOrgs guards the account-menu contract: /api/me must
-// serialize the org list (and principal_id) from BuildMe so the shared
-// AccountMenu can render the org switcher. Empty orgs was the "no orgs showing"
-// bug after the stale-token fetch was replaced with BuildMe.
+// serialize the org list (and principal_id) from BuildMe so the account menu
+// can render the org switcher. Empty orgs was the "no orgs showing" bug after
+// the stale-token fetch was replaced with BuildMe.
 func TestAuthMe_BuildMe_IncludesOrgs(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
@@ -68,6 +70,43 @@ func TestAuthMe_BuildMe_IncludesOrgs(t *testing.T) {
 	}
 	if got["org_id"] != "o1" {
 		t.Errorf("org_id = %v, want o1", got["org_id"])
+	}
+}
+
+// TestAuthMe_SaysEverythingTheSignInLibraryKnows holds the whole answer: every
+// field of the library under its name, and the two that are added. It fails
+// when a later version of the library says more, which is then passed on or left
+// out on purpose.
+func TestAuthMe_SaysEverythingTheSignInLibraryKnows(t *testing.T) {
+	t.Parallel()
+	for name, me := range map[string]*oidc.Me{
+		"a member of organizations": {
+			Sub: "u-1", Email: "a@b.com", Name: "Alice", AvatarURL: "https://cdn/a.png", Initials: "A", OrgID: "o1", OrgName: "Acme",
+			Orgs: []oidc.OrgEntry{{ID: "o1", Name: "Acme", Slug: "acme", Owner: true}, {ID: "o2", Name: "Beta"}}, Roles: []string{"platform_admin"},
+		},
+		"a person without an organization":       {Sub: "u-1", Orgs: []oidc.OrgEntry{}, Roles: []string{}},
+		"a person of whom only the token speaks": {Sub: "u-1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			h, _ := newTestHandlerWithWorkspaces(t)
+			h.SetAuth(&fakeMeAuth{me: me})
+			w := httptest.NewRecorder()
+			h.AuthMe(w, httptest.NewRequest(http.MethodGet, "/api/me", nil))
+
+			known, err := json.Marshal(me, jsonopt.Write)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got, want map[string]any
+			if err := errors.Join(json.Unmarshal(w.Body.Bytes(), &got, jsonopt.Read), json.Unmarshal(known, &want, jsonopt.Read)); err != nil {
+				t.Fatal(err)
+			}
+			want["principal_id"], want["auth_url"] = "u-1", "https://auth.latere.ai"
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("GET /api/me = %v, want %v", got, want)
+			}
+		})
 	}
 }
 

@@ -1247,7 +1247,7 @@
       "method": "POST",
       "pattern": "/api/me/switch-org",
       "name": "SwitchOrg",
-      "description": "Switch the active organization (latere-ui session convention). Validates membership, clears the session, and returns {redirect} to /login?org_id=\u003ctarget\u003e.",
+      "description": "Switch the active organization. Validates membership, clears the session, and returns {redirect} to /login?org_id=\u003ctarget\u003e.",
       "tags": [
         "login"
       ]

@@ -803,7 +803,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodPost, Pattern: "/api/me/switch-org", Name: "SwitchOrg",
-		Description: "Switch the active organization (latere-ui session convention). Validates membership, clears the session, and returns {redirect} to /login?org_id=<target>.",
+		Description: "Switch the active organization. Validates membership, clears the session, and returns {redirect} to /login?org_id=<target>.",
 		Tags:        []string{"login"},
 	},
 	{
