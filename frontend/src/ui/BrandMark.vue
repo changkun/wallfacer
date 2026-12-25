@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// BrandMark — the wallfacer pixel logo, sized on demand. Used on the chat entry
-// screen, so the brand mark (not a generic avatar or another product's glyph)
-// carries identity.
+// The mark of Wallfacer in the colors of the palette. No working screen shows it.
 withDefaults(defineProps<{ size?: number }>(), { size: 16 });
 </script>
 
