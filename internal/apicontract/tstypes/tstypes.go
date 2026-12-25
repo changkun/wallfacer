@@ -15,7 +15,11 @@
 // puts on the wire. A field with omitempty or omitzero is optional. A pointer,
 // slice or map without either can be null. A named string type with constants
 // is the union of their values. A struct that embeds an exported one extends its
-// interface. Field comments are carried over, because units
+// interface. A type that writes its own JSON says what it writes:
+//
+//	//ts:type string
+//
+// Field comments are carried over, because units
 // and meanings are what a reader of the console's code lacks.
 package tstypes
 
@@ -36,6 +40,9 @@ import (
 
 // directive marks a type for export.
 const directive = "//ts:export"
+
+// wireDirective gives the TypeScript form of a type with a MarshalJSON method.
+const wireDirective = "//ts:type "
 
 // module is the import path of the repository root.
 const module = "latere.ai/x/wallfacer/"
@@ -214,8 +221,24 @@ func exportName(t *goType) string {
 	return ""
 }
 
+// wireForm returns the form that the type states for itself, if it does.
+func wireForm(t *goType) string {
+	if t.doc == nil {
+		return ""
+	}
+	for _, c := range t.doc.List {
+		if form, ok := strings.CutPrefix(c.Text, wireDirective); ok {
+			return strings.TrimSpace(form)
+		}
+	}
+	return ""
+}
+
 func (g *generator) declare(t *goType) string {
 	doc := comment(t.doc.Text(), "")
+	if wire := wireForm(t); wire != "" {
+		return doc + "export type " + t.ts + " = " + wire + ";\n"
+	}
 	if st, ok := t.spec.Type.(*ast.StructType); ok {
 		own, extends := g.extended(t, st)
 		return doc + "export interface " + t.ts + extends + " " + g.object(t, own, "") + "\n"
