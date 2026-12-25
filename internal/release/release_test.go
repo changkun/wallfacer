@@ -1,0 +1,328 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package release_test
+
+import (
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"testing"
+
+	"latere.ai/x/wallfacer/internal/pkg/gitremote"
+	"latere.ai/x/wallfacer/internal/release"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+)
+
+// repo is a repository on the branch main with helpers that end the test.
+type repo struct {
+	t   *testing.T
+	dir string
+}
+
+func newRepo(t *testing.T) repo { return repo{t, testrepo.New(t, "a.txt", "a\n")} }
+
+func (r repo) git(args ...string) string {
+	r.t.Helper()
+	out, err := exec.CommandContext(r.t.Context(), "git", append([]string{"-C", r.dir}, args...)...).CombinedOutput()
+	if err != nil {
+		r.t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func (r repo) commit(subject string) string {
+	r.t.Helper()
+	r.git("commit", "-q", "--allow-empty", "-m", subject)
+	return r.git("rev-parse", "HEAD")
+}
+
+// withRemote gives r a remote that has its branch main.
+func (r repo) withRemote() (remote string) {
+	r.t.Helper()
+	remote = r.t.TempDir()
+	r.git("init", "-q", "--bare", "-b", "main", remote)
+	r.git("remote", "add", "origin", remote)
+	r.git("push", "-q", "-u", "origin", "main")
+	return remote
+}
+
+func (r repo) read(n int) release.History {
+	r.t.Helper()
+	h, err := release.Read(r.t.Context(), r.dir, "main", n)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return h
+}
+
+func (r repo) order(tag string) release.Order {
+	return release.Order{Dir: r.dir, Branch: "main", Commit: r.git("rev-parse", "HEAD"), Tag: tag}
+}
+
+func (r repo) hasTag(tag string) bool {
+	return exec.CommandContext(r.t.Context(), "git", "-C", r.dir, "rev-parse", "--verify", "-q", "refs/tags/"+tag).Run() == nil
+}
+
+func subjects(commits []release.Commit) string {
+	var s []string
+	for _, c := range commits {
+		s = append(s, c.Subject)
+	}
+	return strings.Join(s, ", ")
+}
+
+func TestVersions(t *testing.T) {
+	for tag, next := range map[string]string{
+		"v0.7.0":        "v0.7.1 v0.8.0 v1.0.0",
+		"1.2.3":         "1.2.4 1.3.0 2.0.0",
+		"release-1.9.9": "release-1.9.10 release-1.10.0 release-2.0.0",
+		"v2.0.0-rc.1":   "v2.0.1 v2.1.0 v3.0.0",
+	} {
+		v, ok := release.ParseVersion(tag)
+		if !ok || v.String() != tag {
+			t.Errorf("%s was read as %v, %v", tag, v, ok)
+			continue
+		}
+		var got []string
+		for _, n := range v.Next() {
+			got = append(got, n.String())
+		}
+		if strings.Join(got, " ") != next {
+			t.Errorf("after %s: %v, want %s", tag, got, next)
+		}
+	}
+	for _, tag := range []string{"", "nightly", "v1.2", "2026-10-02", "v1.2.3 ", "v1.2.99999999999999999999"} {
+		if v, ok := release.ParseVersion(tag); ok {
+			t.Errorf("%q was read as %+v", tag, v)
+		}
+	}
+	if v, ok := release.ParseVersion("v1.2.3.4"); ok && v.Suffix == "" {
+		t.Errorf("a tag with four numbers was read as the release %+v", v)
+	}
+}
+
+func TestReadBeforeTheFirstRelease(t *testing.T) {
+	r := newRepo(t)
+	r.commit("one")
+	h := r.read(5)
+	if got := subjects(h.Waiting); got != "one, init" || h.WaitingTotal != 2 {
+		t.Errorf("waiting: %s (%d)", got, h.WaitingTotal)
+	}
+	if len(h.Releases) != 0 || len(h.Next) != 0 {
+		t.Errorf("releases %v, next %v", h.Releases, h.Next)
+	}
+}
+
+func TestReadSplitsTheCommitsByRelease(t *testing.T) {
+	r := newRepo(t)
+	r.commit("one")
+	r.git("tag", "v0.1.0")
+	r.commit("two")
+	r.commit("three")
+	r.git("tag", "-a", "v0.2.0", "-m", "second")
+	r.git("tag", "nightly")
+	r.commit("four")
+	r.git("tag", "v0.3.0-rc.1")
+	r.commit("five")
+
+	h := r.read(5)
+	if got := subjects(h.Waiting); got != "five, four" || h.WaitingTotal != 2 {
+		t.Errorf("waiting: %s (%d); a try such as rc.1 is no release", got, h.WaitingTotal)
+	}
+	if got := strings.Join(h.Next, " "); got != "v0.2.1 v0.3.0 v1.0.0" {
+		t.Errorf("next: %s", got)
+	}
+	var got []string
+	for _, rel := range h.Releases {
+		got = append(got, rel.Tag+": "+subjects(rel.Commits))
+	}
+	if want := []string{"v0.2.0: three, two", "v0.1.0: one, init"}; !slices.Equal(got, want) {
+		t.Errorf("releases: %q, want %q", got, want)
+	}
+	if h.Releases[0].Commit != r.git("rev-parse", "v0.2.0^{commit}") || h.Releases[0].At.IsZero() {
+		t.Errorf("the commit or the time of an annotated tag is wrong: %+v", h.Releases[0])
+	}
+	if h := r.read(1); len(h.Releases) != 1 || subjects(h.Releases[0].Commits) != "three, two" {
+		t.Errorf("read(1) = %+v", h.Releases)
+	}
+}
+
+func TestReadLeavesOutTagsOfOtherBranches(t *testing.T) {
+	r := newRepo(t)
+	r.git("tag", "v1.0.0")
+	r.git("switch", "-q", "-c", "next")
+	r.commit("breaking")
+	r.git("tag", "v2.0.0")
+	r.git("switch", "-q", "main")
+	r.commit("fix")
+	if h := r.read(5); len(h.Releases) != 1 || h.Next[0] != "v1.0.1" || subjects(h.Waiting) != "fix" {
+		t.Errorf("history = %+v", h)
+	}
+}
+
+func TestFirstReleaseWithACommit(t *testing.T) {
+	r := newRepo(t)
+	one := r.commit("one")
+	r.git("tag", "v0.1.0")
+	r.commit("two")
+	r.git("tag", "v0.2.0")
+	three := r.commit("three")
+	r.git("tag", "v0.3.0-rc.1")
+	for commit, want := range map[string]string{one: "v0.1.0", three: ""} {
+		if got, err := release.First(t.Context(), r.dir, commit); err != nil || got != want {
+			t.Errorf("First(%s) = %q, %v; want %q", commit[:8], got, err, want)
+		}
+	}
+}
+
+func TestTagIsMadeAndPushed(t *testing.T) {
+	r := newRepo(t)
+	remote := r.withRemote()
+	message := "Two tasks\n\n# not a comment\n- New logo"
+	if err := release.Tag(t.Context(), r.order("v0.1.0"), message); err != nil {
+		t.Fatal(err)
+	}
+	there := repo{t, remote}
+	if got := there.git("rev-parse", "v0.1.0^{commit}"); got != r.git("rev-parse", "HEAD") {
+		t.Errorf("the tag of the remote is on %s", got)
+	}
+	if got := there.git("tag", "-l", "--format=%(contents)", "v0.1.0"); got != message {
+		t.Errorf("message = %q", got)
+	}
+}
+
+func TestTagWithoutARemote(t *testing.T) {
+	r := newRepo(t)
+	if err := release.Tag(t.Context(), r.order("v0.1.0"), "first"); err != nil {
+		t.Fatal(err)
+	}
+	if h := r.read(1); len(h.Releases) != 1 || h.WaitingTotal != 0 {
+		t.Errorf("history = %+v", h)
+	}
+}
+
+func TestARefusedTagIsNoRelease(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the hook is written for sh")
+	}
+	r := newRepo(t)
+	remote := r.withRemote()
+	hook := "#!/bin/sh\necho 'tags are made by the release team' >&2\nexit 1\n"
+	if err := os.WriteFile(filepath.Join(remote, "hooks", "pre-receive"), []byte(hook), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	err := release.Tag(t.Context(), r.order("v0.1.0"), "first")
+	refused, ok := errors.AsType[*gitremote.Refused](err)
+	if !ok || !strings.Contains(refused.Output, "release team") {
+		t.Fatalf("err = %v", err)
+	}
+	if r.hasTag("v0.1.0") {
+		t.Error("the tag stayed here, and the history would call it released")
+	}
+}
+
+func TestATagIsNeverMoved(t *testing.T) {
+	r := newRepo(t)
+	r.withRemote()
+	if err := release.Tag(t.Context(), r.order("v0.1.0"), "first"); err != nil {
+		t.Fatal(err)
+	}
+	was := r.git("rev-parse", "v0.1.0")
+	r.commit("later")
+	r.git("push", "-q", "origin", "main")
+	if err := release.Tag(t.Context(), r.order("v0.1.0"), "again"); !errors.Is(err, release.ErrTagExists) {
+		t.Errorf("err = %v", err)
+	}
+	if got := r.git("rev-parse", "v0.1.0"); got != was {
+		t.Error("the tag was changed")
+	}
+
+	// It exists on the remote only, as after a release from another computer.
+	r.git("tag", "-d", "v0.1.0")
+	err := release.Tag(t.Context(), r.order("v0.1.0"), "again")
+	if _, ok := errors.AsType[*gitremote.Refused](err); !ok {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestWhatCannotBeReleased(t *testing.T) {
+	r := newRepo(t)
+	r.withRemote()
+	r.commit("not pushed")
+	if err := release.Tag(t.Context(), r.order("v0.1.0"), "x"); !errors.Is(err, release.ErrNotPushed) {
+		t.Errorf("a commit that is only here: %v", err)
+	}
+	r.git("switch", "-q", "-c", "side")
+	r.commit("side")
+	if err := release.Tag(t.Context(), r.order("v0.1.0"), "x"); !errors.Is(err, release.ErrNotOnBranch) {
+		t.Errorf("a commit of another branch: %v", err)
+	}
+	for _, tag := range []string{"", "-d", "v1 0", "v1;rm", "a..b", "$(id)", "v1.lock"} {
+		if err := release.Tag(t.Context(), r.order(tag), "x"); !errors.Is(err, release.ErrTagForm) {
+			t.Errorf("the tag %q: %v", tag, err)
+		}
+	}
+	if got := r.git("tag"); got != "" {
+		t.Errorf("tags were made: %s", got)
+	}
+}
+
+func TestCommandMakesTheRelease(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the commands are written for sh")
+	}
+	const notes = "echo {version} > notes.txt && git add notes.txt && git commit -q -m 'notes of {version}' && git tag {version} && echo made"
+	for _, c := range []struct {
+		name, command, output string
+		want                  error
+	}{
+		{"makes and pushes it", notes + " && git push -q origin main {version}", "made", nil},
+		{"forgets to push", notes, "made", release.ErrTagNotSent},
+		{"makes no tag", "echo skipped", "skipped", release.ErrNoTag},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := newRepo(t)
+			r.withRemote()
+			out, err := release.Command(t.Context(), r.order("v0.1.0"), c.command)
+			if !errors.Is(err, c.want) || c.want == nil && err != nil {
+				t.Errorf("err = %v, want %v", err, c.want)
+			}
+			if out != c.output {
+				t.Errorf("output = %q", out)
+			}
+		})
+	}
+
+	t.Run("fails", func(t *testing.T) {
+		r := newRepo(t)
+		out, err := release.Command(t.Context(), r.order("v0.1.0"), "echo checks are red && exit 1")
+		if err == nil || out != "checks are red" {
+			t.Errorf("output %q, err %v", out, err)
+		}
+	})
+}
+
+func TestCommandNeedsAFolderThatIsReady(t *testing.T) {
+	r := newRepo(t)
+	before := r.order("v0.1.0")
+	if err := os.WriteFile(filepath.Join(r.dir, "a.txt"), []byte("changed\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := release.Command(t.Context(), before, "echo ran"); !errors.Is(err, release.ErrNotReady) {
+		t.Errorf("with uncommitted changes: %v", err)
+	}
+	r.git("commit", "-q", "-a", "-m", "later")
+	if _, err := release.Command(t.Context(), before, "echo ran"); !errors.Is(err, release.ErrNotReady) {
+		t.Errorf("on a later commit: %v", err)
+	}
+	now := r.order("v0.1.0")
+	r.git("switch", "-q", "-c", "side")
+	if _, err := release.Command(t.Context(), now, "echo ran"); !errors.Is(err, release.ErrNotReady) {
+		t.Errorf("on another branch: %v", err)
+	}
+}
