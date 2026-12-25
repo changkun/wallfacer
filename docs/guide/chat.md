@@ -69,11 +69,13 @@ Every command except `/create` works on a spec. Without one the message is not s
 
 A line says what the agent is doing now and for how long. Its steps are listed below: a press on a step shows its details, a press on a file name opens the file. When the answer is complete, the steps are folded into one line. **Stop** ends the answer and keeps what has arrived. You can reload the page; the answer goes on.
 
-The agent answers one message at a time in a workspace. A message that you send meanwhile, in the same chat or another one, waits above the field. It says what it waits for, and you can change or cancel it. The messages go out in the order in which you sent them, each with the spec and the harness it was sent with. They survive a reload. If no answer is running when you come back, they wait until you press **Send now**.
+The agent answers one message at a time in a workspace. A message that you send meanwhile, in the same chat or another one, waits above the field. It says what it waits for, and you can cancel it. The pencil puts it back into the field, where you can change it and send it again. The messages are answered in the order in which you sent them, each with the spec and the harness it was sent with. The server keeps them: you can close the page, and after a restart of the server they are answered too.
+
+If a message cannot be answered when its turn comes, for example because the task it is about was started meanwhile, it stays above the field with the reason, and the ones after it in this chat wait until you cancel or change it.
 
 If the agent cannot start or ends with an error, the chat shows the reason. **Try again** sends your last message once more, with the harness that is chosen now.
 
-Opening another workspace stops the running answer.
+Opening another workspace stops the running answer. Messages that wait are answered when their workspace is open again.
 
 ## Taking a change back
 

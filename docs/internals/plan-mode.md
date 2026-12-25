@@ -138,17 +138,26 @@ Comments are not in the repository. They are shared through a server, see [Coord
 
 A chat is a conversation with an agent that works in the first folder of the workspace and can read and change files there. The agent has no working copy of its own: what it writes is in the user's folders at once. Chats are called threads in the code and are stored in `~/.wallfacer/agent-sessions/<data key>/threads/<id>/`.
 
-`Runtime` holds the agent of each open workspace. **One message is answered at a time in a workspace.** `Runtime.Begin` claims the turn before anything is read or written, and while it runs, other messages get 409. An answer belongs to the workspace in which the message was sent, also when another is opened meanwhile.
+`Runtime` holds the agent of each open workspace. **One message is answered at a time in a workspace.** `Runtime.Begin` claims the turn before anything is read or written. An answer belongs to the workspace in which the message was sent, also when another is opened meanwhile.
 
 What happens with a message (`agentsession_send.go`, `agentsession_turn.go`):
 
-1. The server answers 202. The reply comes on `GET /api/agent/messages/stream`.
+1. The server answers 202 with `accepted`. The reply comes on `GET /api/agent/messages/stream`. While another message is being answered, the answer is `waits`, see below.
 2. If the message starts with `/`, the command is replaced by its template from `internal/agentsession/commands_templates`.
 3. `AssemblePrompt` puts the instructions in front of it. There is one version for a workspace without specs and one for a workspace with specs. For an archived spec, a rule is added that nothing may be written.
 4. A new process of the harness runs, with the session of the chat. If the harness lost the session, it is asked again with the last 20 messages in the prompt.
 5. After the reply, the specs that changed during the turn are committed, and the reply is stored.
 
 A person can stop the agent. The part of the reply that was there is kept.
+
+### Messages That Wait
+
+`internal/agentsession/waiting.go` keeps the messages that were sent while the agent was busy, in `waiting.json` beside the list of chats, with who sent each one. `answerNext` in `agentsession_send.go` runs whenever the agent has become free and hands over the one that was sent first in the whole workspace. It also runs when a workspace is opened, so the messages survive a restart.
+
+- A message is written to its chat first and taken off the list after that. Both have the same id, so a message that is in both after a crash is known to be given and is not answered twice.
+- A message that is refused when its turn comes stays in the list with the sentence for the person. It holds back its chat, because what comes after it may depend on it, but no other chat.
+- An archived chat keeps its messages. They go on when the chat is brought back.
+- `GET /api/agent/sessions` lists them in `waiting` of each chat, and `DELETE /api/agent/sessions/{id}/messages/{message}` takes one back until the agent has it.
 
 ### Creating Specs
 

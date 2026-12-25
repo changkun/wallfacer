@@ -71,7 +71,9 @@ type sessionStoppedResponse struct {
 type chatOutcome string
 
 const (
-	chatAccepted    chatOutcome = "accepted"
+	chatAccepted    chatOutcome = "accepted" // the agent answers it now
+	chatWaits       chatOutcome = "waits"    // until the agent has answered others
+	chatTakenBack   chatOutcome = "taken_back"
 	chatCleared     chatOutcome = "cleared"
 	chatInterrupted chatOutcome = "interrupted"
 )
@@ -173,8 +175,8 @@ func (b *Board) StreamAgentMessages(w http.ResponseWriter, r *http.Request) {
 	relayLiveChunks(r.Context(), w, flusher, output)
 }
 
-// ClearAgentMessages removes the messages of a chat and what the agent remembers
-// of it. ?thread= names the chat, else it is the active one.
+// ClearAgentMessages removes the messages of a chat, those that wait too, and
+// what the agent remembers of it. ?thread= names the chat, else it is the active one.
 func (b *Board) ClearAgentMessages(w http.ResponseWriter, r *http.Request) {
 	if b.chatsNotOpened(w, r) {
 		return
@@ -184,8 +186,8 @@ func (b *Board) ClearAgentMessages(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failChatNotFound, nil)
 		return
 	}
-	if chat := b.lookupThreadStore(id); chat != nil {
-		if err := chat.Clear(); err != nil {
+	if b.lookupThreadStore(id) != nil {
+		if err := b.agentSession.Sessions().Clear(id); err != nil {
 			fail(w, r, failChatNotSaved, err)
 			return
 		}

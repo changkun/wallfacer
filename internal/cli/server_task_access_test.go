@@ -142,6 +142,7 @@ func TestBuildMux_TaskOfAnotherPerson(t *testing.T) {
 		"CreateAgentSession":    {body: `{"focused_task":"` + theirs + `"}`},
 		"PatchAgentSession":     {body: `{"name":"x"}`, want: noChat},
 		"DeleteAgentSession":    {want: noChat},
+		"TakeChatMessageBack":   {want: noChat},
 		"GetAgentMessages":      {query: "?thread=" + chat.ID, want: "[]"},
 		"SendAgentMessage":      {body: `{"message":"x","thread":"` + chat.ID + `"}`, want: noChat},
 		"ClearAgentMessages":    {query: "?thread=" + chat.ID, want: noChat},

@@ -28,6 +28,7 @@ type agentTurn struct {
 	*agentsession.Turn
 	conversation *agentsession.ConversationStore
 	threadID     string
+	messageID    string
 	message      string // what the user typed
 	prompt       string // what the agent is asked, built from message
 	harness      harness.ID

@@ -79,6 +79,12 @@ you update.
   command, what a message is about, the harness and Send. The key that sends is now
   chosen in Settings › Appearance.
 
+- Chat messages that wait until the agent is free are kept by the server and no
+  longer by the browser. They are answered in their turn when the page is closed,
+  and after a restart. The pencil puts one back into the field to change it. API:
+  `POST /api/agent/messages` answers `waits` where it refused with `chat_busy`, and
+  `GET /api/agent/sessions` lists what waits in each chat.
+
 - New colors. The console is grey, light or dark, and its buttons and switches are
   too. Color is left for states and names: each workspace and each tag has a color of
   its own. Links are underlined. The orange is gone. Under Settings › Appearance, **Graphite**

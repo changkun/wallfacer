@@ -61,9 +61,9 @@ describe('the chat window', () => {
     await show(ChatWindow, { pinia });
     store.say('second');
     await settle();
-    expect(server.posted().map((m) => m.message)).toEqual(['first']);
+    expect(server.asked.map((m) => m.text)).toEqual(['first']);
     await server.finish();
-    expect(server.posted().map((m) => m.message)).toEqual(['first', 'second']);
+    expect(server.asked.map((m) => m.text)).toEqual(['first', 'second']);
     expect(store.outbox).toEqual([]);
   });
 

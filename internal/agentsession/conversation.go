@@ -27,6 +27,7 @@ import (
 //
 //ts:export ChatMessage
 type Message struct {
+	ID          string    `json:"id,omitempty"`           // of what a person sent
 	Role        string    `json:"role"`                   // "user" or "assistant"
 	Content     string    `json:"content"`                // message text
 	Timestamp   time.Time `json:"timestamp"`              // when the message was recorded

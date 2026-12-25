@@ -14,6 +14,7 @@ import (
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 )
 
@@ -116,6 +117,8 @@ var (
 		"This chat is archived. Take it out of the archive first.")
 	failChatNameMissing = newFailure(http.StatusBadRequest, "chat_name_missing",
 		"A chat needs a name. Write one and try again.")
+	failChatMessageGone = newFailure(http.StatusConflict, "chat_message_gone",
+		"The agent has this message already, or it was taken back.")
 	failChatChangeMissing = newFailure(http.StatusBadRequest, "chat_change_missing",
 		"The request names no change to the chat. Give it a name or one of the states archived, visible and active.")
 )
@@ -130,6 +133,7 @@ func chatRefusal(err error) *refusal {
 		{agentsession.ErrThreadNotArchived, failChatNotArchived},
 		{agentsession.ErrThreadArchived, failChatArchived},
 		{agentsession.ErrThreadNameMissing, failChatNameMissing},
+		{agentsession.ErrNotWaiting, failChatMessageGone},
 	} {
 		if errors.Is(err, known.err) {
 			return &refusal{failure: known.failure}
@@ -158,6 +162,20 @@ type threadSummary struct {
 	Active   bool      `json:"active,omitzero"` // the one opened last
 	Mode     chatMode  `json:"mode"`
 	TaskID   string    `json:"task_id,omitempty"` // with mode "task"
+
+	Waiting []waitingMessage `json:"waiting,omitempty"` // the first sent first
+}
+
+// waitingMessage is one that was sent while the agent answered another.
+//
+//ts:export WaitingChatMessage
+type waitingMessage struct {
+	ID          string     `json:"id"`
+	Text        string     `json:"text"`
+	Harness     harness.ID `json:"harness,omitempty"`
+	FocusedSpec string     `json:"focused_spec,omitempty"`
+	Sent        time.Time  `json:"sent"`
+	Refused     string     `json:"refused,omitempty"` // why it holds back its chat
 }
 
 //ts:export ChatSessionList
@@ -169,6 +187,12 @@ type threadList struct {
 
 func summarizeThread(chats *agentsession.Manager, m agentsession.SessionMeta) threadSummary {
 	mode, taskID := threadMode(chats, m.ID)
+	var waiting []waitingMessage
+	for _, o := range chats.Waiting(m.ID) {
+		waiting = append(waiting, waitingMessage{
+			ID: o.ID, Text: o.Text, Harness: o.Harness, FocusedSpec: o.FocusedSpec, Sent: o.Sent, Refused: o.Refused,
+		})
+	}
 	return threadSummary{
 		ID:       m.ID,
 		Name:     m.Name,
@@ -178,6 +202,7 @@ func summarizeThread(chats *agentsession.Manager, m agentsession.SessionMeta) th
 		Active:   m.ID == chats.ActiveID(),
 		Mode:     mode,
 		TaskID:   taskID,
+		Waiting:  waiting,
 	}
 }
 
@@ -296,6 +321,7 @@ func (b *Board) PatchAgentSession(w http.ResponseWriter, r *http.Request) {
 		chatRefusal(err).answer(w, r)
 		return
 	}
+	b.answerNext() // what waits in an archived chat goes on when it is back
 	httpjson.Write(w, http.StatusOK, summarizeThread(chats, meta))
 }
 

@@ -365,7 +365,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/agent/messages", Name: "SendAgentMessage",
-		Description: "Send a user message, triggers agent exec.",
+		Description: "Send a message to the agent of a chat. It is answered at once or, while the agent answers another, after that.",
 		Tags:        []string{"agent"},
 	},
 	{
@@ -419,6 +419,12 @@ var Routes = []Route{
 	{
 		Method: http.MethodDelete, Pattern: InWorkspace + "/agent/sessions/{id}", Name: "DeleteAgentSession",
 		Description: "Permanently delete an archived agent session and its stored conversation.",
+		Tags:        []string{"agent"},
+	},
+
+	{
+		Method: http.MethodDelete, Pattern: InWorkspace + "/agent/sessions/{id}/messages/{message}", Name: "TakeChatMessageBack",
+		Description: "Take back a message that waits for its turn in an agent session.",
 		Tags:        []string{"agent"},
 	},
 

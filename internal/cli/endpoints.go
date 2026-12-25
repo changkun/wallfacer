@@ -162,10 +162,11 @@ func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs, cloudMo
 		"UpdateTaskPromptTool":  {board: (*handler.Board).UpdateTaskPromptTool},
 
 		// The list of agent sessions.
-		"ListAgentSessions":  {board: (*handler.Board).ListAgentSessions},
-		"CreateAgentSession": {board: (*handler.Board).CreateAgentSession},
-		"PatchAgentSession":  {board: (*handler.Board).PatchAgentSession},
-		"DeleteAgentSession": {board: (*handler.Board).DeleteAgentSession},
+		"ListAgentSessions":   {board: (*handler.Board).ListAgentSessions},
+		"CreateAgentSession":  {board: (*handler.Board).CreateAgentSession},
+		"PatchAgentSession":   {board: (*handler.Board).PatchAgentSession},
+		"TakeChatMessageBack": {board: (*handler.Board).TakeChatMessageBack},
+		"DeleteAgentSession":  {board: (*handler.Board).DeleteAgentSession},
 
 		// Environment configuration.
 		"GetEnvConfig":    {serve: h.GetEnvConfig},

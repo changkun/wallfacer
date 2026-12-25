@@ -9,10 +9,12 @@ import { getStored, removeStored, setStored } from '../lib/storage';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
+import { reason } from '../ui/action';
 import { useResource } from '../ui/resource';
 import { useToastStore } from '../ui/toast';
 import { isUnnamed, newestFirst, titleFrom } from './chatList';
 import { useSending } from './sending';
+import { readKept } from './kept';
 import { isNew, messagesUrl, NEW, taskOfNew, useTalks, type Message } from './talks';
 
 /** Set while the person is in a new chat, for the next visit. */
@@ -104,12 +106,37 @@ export const useChatStore = defineStore('chats', () => {
   const sending = useSending({
     talks, create, isShown, tick,
     chats: () => chats.value,
-    ask: async () => {
-      await list.reload();
-      return list.error.value ? undefined : list.data.value?.busy;
-    },
-    refused: (id, why) => toasts.push(`A message in “${nameOf(id)}” was not sent. ${why}`, { kind: 'error' }),
+    ask: () => list.reload(),
   });
+
+  /** Says once that a message which had waited was refused, where the chat does not show it. */
+  const told = new Set<string>();
+  function tellRefused(quiet: boolean) {
+    for (const chat of chats.value) {
+      for (const { id, refused } of chat.waiting ?? []) {
+        if (!refused || told.has(id)) continue;
+        told.add(id);
+        if (!quiet && !isShown(chat.id)) toasts.push(`A message in “${nameOf(chat.id)}” was not sent. ${refused}`, { kind: 'error' });
+      }
+    }
+  }
+
+  /** Hands the server what an earlier version of the console let wait in the browser. */
+  async function handOver() {
+    const old = chats.value.filter((c) => kept(c.id).waiting?.length).flatMap(({ id }) => {
+      // Another tab may have done it.
+      const { waiting = [] } = readKept(id);
+      keep(id, { waiting: undefined });
+      return waiting.map((message) => ({ id, message }));
+    }).sort((a, b) => a.message.at - b.message.at);
+    for (const { id, message } of old) {
+      try {
+        await sending.send(id, message);
+      } catch (e) {
+        toasts.push(`A message in “${nameOf(id)}” was not sent. ${reason(e)}`, { kind: 'error' });
+      }
+    }
+  }
 
   // --- What a person does with a chat ----------------------------------------------
 
@@ -133,6 +160,7 @@ export const useChatStore = defineStore('chats', () => {
   async function clear(id: string) {
     await api<ChatAcknowledgement>('DELETE', messagesUrl(id));
     talks.forget(id);
+    await list.reload();
   }
 
   /** Takes back the last of the changes that a chat has made, and says what it was. */
@@ -158,6 +186,7 @@ export const useChatStore = defineStore('chats', () => {
   let begun = false;
   watch(list.data, (now) => {
     if (!now) return;
+    tellRefused(!begun);
     if (!begun) {
       begun = true;
       const known = chats.value.some((c) => c.id === now.active);
@@ -165,6 +194,7 @@ export const useChatStore = defineStore('chats', () => {
       if (now.busy) planning.value = now.busy;
     }
     sending.learn(now.busy, now.asked);
+    void handOver();
   }, { flush: 'sync', immediate: true });
 
   watch([() => workspace.id, () => workspace.foldersKey], () => {
@@ -177,8 +207,9 @@ export const useChatStore = defineStore('chats', () => {
     void list.reload();
   }, { flush: 'sync' });
 
-  // Another tab may begin an answer, and the server names a chat after its first one.
-  const poll = setInterval(() => { if (onScreen.size && !document.hidden) void list.reload(); }, POLL_MS);
+  // Another tab may begin an answer, the server names a chat after its first one, and what waits is answered in its turn.
+  const waits = () => chats.value.some((c) => c.waiting?.some((m) => !m.refused));
+  const poll = setInterval(() => { if ((onScreen.size || waits()) && !document.hidden) void list.reload(); }, POLL_MS);
   onScopeDispose(() => clearInterval(poll));
 
   return {
@@ -187,7 +218,7 @@ export const useChatStore = defineStore('chats', () => {
     talk, kept, keep, known: talks.known,
     running: sending.running, busy: sending.busy, isAnswering: sending.isAnswering,
     send: sending.send, stop: sending.stop,
-    changeWaiting: sending.change, dropWaiting: sending.drop, holdWaiting: sending.hold, sendWaiting: sending.sendWaiting,
+    waiting: sending.waiting, takeBack: sending.takeBack,
     rename, setArchived, remove, clear, undo,
   };
 });

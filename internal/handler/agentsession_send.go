@@ -13,9 +13,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
+	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/spec"
 )
@@ -46,7 +48,8 @@ type sendMessageRequest struct {
 }
 
 // SendAgentMessage hands a message to the agent and answers 202. The reply is
-// written in the background, see StreamAgentMessages.
+// written in the background, see StreamAgentMessages. While the agent answers
+// another message, this one waits for its turn.
 func (b *Board) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 	chats, ok := b.requireChats(w, r)
 	if !ok {
@@ -61,58 +64,172 @@ func (b *Board) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failChatNotFound, nil)
 		return
 	}
-	if refused := b.startTurn(r.Context(), chats, id, req); refused != nil {
+	message, refused := b.checkMessage(r.Context(), chats, id, req)
+	if refused != nil {
 		refused.answer(w, r)
 		return
 	}
-	httpjson.Write(w, http.StatusAccepted, chatOutcomeResponse{Status: chatAccepted})
+	outcome, refused := b.sendOrWait(r.Context(), chats, message)
+	if refused != nil {
+		refused.answer(w, r)
+		return
+	}
+	httpjson.Write(w, http.StatusAccepted, chatOutcomeResponse{Status: outcome})
 }
 
-// startTurn stores the message and has the agent answer it in the background.
-// Nothing is stored when it returns a refusal.
-func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, id string, req *sendMessageRequest) *refusal {
+// checkMessage refuses what no chat could answer, now or later.
+func (b *Board) checkMessage(ctx context.Context, chats *agentsession.Manager, id string, req *sendMessageRequest) (agentsession.Outgoing, *refusal) {
 	switch {
 	case strings.TrimSpace(req.Message) == "":
-		return &refusal{failure: failChatMessageEmpty}
+		return agentsession.Outgoing{}, &refusal{failure: failChatMessageEmpty}
 	case req.FocusedSpec != "" && req.FocusedTask != "":
-		return &refusal{failure: failChatTwoSubjects}
+		return agentsession.Outgoing{}, &refusal{failure: failChatTwoSubjects}
 	case harness.InProcess(harness.ID(req.Harness)):
-		return &refusal{failure: failChatHarness}
+		return agentsession.Outgoing{}, &refusal{failure: failChatHarness}
 	}
 	task, refused := b.findChatTask(ctx, req.FocusedTask)
 	if refused != nil {
-		return refused
+		return agentsession.Outgoing{}, refused
 	}
-	conversation, err := chats.Store(id)
-	if err != nil {
-		return chatRefusal(err)
+	if _, err := chats.Meta(id); err != nil {
+		return agentsession.Outgoing{}, chatRefusal(err)
 	}
+	message := agentsession.NewOutgoing(id, req.Message)
+	message.Harness = harness.ID(req.Harness)
+	message.FocusedSpec, message.FocusedTask = req.FocusedSpec, task
+	message.Sender = senderOf(ctx)
+	return message, nil
+}
 
-	// What follows reads and changes the chat, so it needs the turn first.
-	turn, free := b.agentSession.Begin(id)
-	if !free {
-		busy := &refusal{failure: failChatBusy}
-		if other := b.agentSession.BusyThreadID(); !b.chatHiddenFrom(ctx, other) {
-			busy.details = map[string]any{"thread_id": other}
+// sendOrWait has the agent answer a message at once or, when it is busy or the
+// chat has others that wait, after those.
+func (b *Board) sendOrWait(ctx context.Context, chats *agentsession.Manager, message agentsession.Outgoing) (chatOutcome, *refusal) {
+	b.agentSession.Start()
+	if len(chats.Waiting(message.Thread)) == 0 {
+		if turn, free := b.agentSession.Begin(message.Thread); free {
+			refused := b.startTurn(ctx, chats, turn, message)
+			if refused != nil {
+				b.answerNext() // one may have come while this was looked at
+			}
+			return chatAccepted, refused
 		}
-		return busy
 	}
+	if err := chats.Wait(message); err != nil {
+		return "", chatRefusal(err)
+	}
+	b.answerNext() // the agent may have become free just before
+	return chatWaits, nil
+}
+
+// answerNext has the agent answer the message that has waited longest. It is
+// called whenever the agent has become free, and does nothing while it is busy
+// or stopped.
+func (b *Board) answerNext() {
+	for b.agentSession.IsRunning() {
+		chats := b.agentSession.Sessions()
+		if chats == nil {
+			return
+		}
+		next, waits := chats.Next()
+		if !waits {
+			return
+		}
+		turn, free := b.agentSession.Begin(next.Thread)
+		if !free {
+			return // the end of that turn comes here again
+		}
+		if !chats.Give(next.ID) {
+			turn.End()
+			continue
+		}
+		if refused := b.startTurn(contextOf(next.Sender), chats, turn, next); refused != nil {
+			slog.Warn("chat: a message that waited cannot be answered", "thread", next.Thread, "reason", refused.failure.code, "err", refused.cause)
+			if err := chats.Refuse(next.ID, refused.failure.message); err != nil {
+				slog.Error("chat: store why a message was refused", "thread", next.Thread, "err", err)
+				return // it would be tried again at once
+			}
+		}
+	}
+}
+
+// answerWaiting has the agent go on with the messages that waited when the
+// workspace was closed or the server stopped.
+func (b *Board) answerWaiting() {
+	chats := b.agentSession.Sessions()
+	if chats == nil {
+		return
+	}
+	if _, waits := chats.Next(); waits {
+		b.agentSession.Start()
+		b.answerNext()
+	}
+}
+
+// senderOf and contextOf keep who sent a message while it waits, so that it is
+// answered with their rights and in their name.
+func senderOf(ctx context.Context) agentsession.Sender {
+	who, ok := auth.PrincipalFromContext(ctx)
+	if !ok {
+		return agentsession.Sender{}
+	}
+	return agentsession.Sender{Sub: who.Sub, Org: who.OrgID, Type: string(who.PrincipalType)}
+}
+
+func contextOf(s agentsession.Sender) context.Context {
+	ctx := context.Background()
+	if s == (agentsession.Sender{}) {
+		return ctx
+	}
+	return auth.WithIdentity(ctx, &authkit.Identity{Sub: s.Sub, OrgID: s.Org, PrincipalType: authkit.PrincipalType(s.Type)})
+}
+
+// TakeChatMessageBack removes a message that waits.
+func (b *Board) TakeChatMessageBack(w http.ResponseWriter, r *http.Request) {
+	chats, ok := b.requireChats(w, r)
+	if !ok {
+		return
+	}
+	chat := r.PathValue("id")
+	if b.chatHidden(r, chat) {
+		fail(w, r, failChatNotFound, nil)
+		return
+	}
+	if err := chats.TakeBack(chat, r.PathValue("message")); err != nil {
+		chatRefusal(err).answer(w, r)
+		return
+	}
+	b.answerNext() // it may have held back those behind it
+	httpjson.Write(w, http.StatusOK, chatOutcomeResponse{Status: chatTakenBack})
+}
+
+// startTurn stores the message in its chat and has the agent answer it in the
+// background. Nothing is stored when it returns a refusal, and the turn is over.
+func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn *agentsession.Turn, message agentsession.Outgoing) *refusal {
 	accepted := false
 	defer func() {
 		if !accepted {
 			turn.End()
 		}
 	}()
-	tasks := b.store
+	// The chat may have become one about the task of another person while the
+	// message waited.
+	if b.chatHiddenFrom(ctx, message.Thread) {
+		return &refusal{failure: failChatNotFound}
+	}
+	conversation, err := chats.Store(message.Thread)
+	if err != nil {
+		return chatRefusal(err)
+	}
 	t := agentTurn{
 		Turn:         turn,
 		conversation: conversation,
-		threadID:     id,
-		message:      req.Message,
-		harness:      harness.DefaultFrom(req.Harness),
-		focusedSpec:  req.FocusedSpec,
-		focusedTask:  task,
-		store:        tasks,
+		threadID:     message.Thread,
+		messageID:    message.ID,
+		message:      message.Text,
+		harness:      harness.DefaultFrom(string(message.Harness)),
+		focusedSpec:  message.FocusedSpec,
+		focusedTask:  message.FocusedTask,
+		store:        b.store,
 		threads:      chats,
 		workspaces:   b.folders(),
 		usageKey:     b.key,
@@ -124,7 +241,10 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, id s
 	accepted = true
 	// The turn outlives the request, whose context ends with the response.
 	turnCtx := context.WithoutCancel(ctx)
-	b.goBackground("agent-turn", func() { b.runAgentTurn(turnCtx, t) })
+	b.goBackground("agent-turn", func() {
+		b.runAgentTurn(turnCtx, t)
+		b.answerNext()
+	})
 	return nil
 }
 
@@ -166,8 +286,8 @@ func (b *Board) prepareTurn(ctx context.Context, t *agentTurn) *refusal {
 		}
 	}
 
-	b.agentSession.Start()
 	message := agentsession.Message{
+		ID:          t.messageID,
 		Role:        "user",
 		Content:     t.message,
 		Timestamp:   time.Now().UTC(),
@@ -190,6 +310,10 @@ func (b *Board) prepareTurn(ctx context.Context, t *agentTurn) *refusal {
 	}
 	if err := t.conversation.AppendMessage(message); err != nil {
 		return &refusal{failure: failChatNotSaved, cause: err}
+	}
+	if err := t.threads.Given(t.messageID); err != nil {
+		// The next start finds the message in its chat and drops the other one.
+		slog.Warn("chat: a message that was given to the agent is still listed as waiting", "thread", t.threadID, "err", err)
 	}
 	t.threads.Touch(t.threadID)
 	if notice != nil {

@@ -34,6 +34,8 @@ export interface Answer {
   /** When its last step began. */
   stepSince: number;
   harness: string;
+  /** How many messages there are up to the one it answers; 0 while that is not known. */
+  asked: number;
 }
 
 export interface Talk {
@@ -84,7 +86,7 @@ export function useTalks(workspace: () => string) {
 
   /** Empties a chat whose messages the server has deleted. */
   function forget(id: string) {
-    keep(id, { text: '', waiting: [], undone: [], spec: '', title: '' });
+    keep(id, { text: '', undone: [], spec: '', title: '' });
     const known = talks.get(id);
     if (!known) return;
     Object.assign(known, { sent: null, answer: null, unread: false });

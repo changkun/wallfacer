@@ -1,13 +1,11 @@
 // Sends the messages and follows the answers. The agent answers one message at
-// a time in a workspace. What is sent meanwhile waits here and goes out in
-// order, the oldest of all chats first. One reader follows the answer for the
-// whole console, whichever page shows the chat.
+// a time in a workspace; the server keeps what is sent meanwhile until its turn
+// comes. One reader follows the answer for the whole console, whichever page
+// shows the chat.
 import { computed, onScopeDispose, ref } from 'vue';
 import { api, ApiError } from '../api/client';
-import type { ChatAcknowledgement, ChatSession } from '../api/types';
-import { reason } from '../ui/action';
+import type { ChatAcknowledgement, ChatSession, WaitingChatMessage } from '../api/types';
 import { followTurn } from './follow';
-import { readKept, type Waiting } from './kept';
 import { isNew, messagesUrl, type Message, type Talks } from './talks';
 import { nothingYet } from './turn';
 import { inWorkspace } from '../stores/openWorkspace';
@@ -16,22 +14,18 @@ interface Around {
   talks: Talks;
   /** The chats that are not archived. */
   chats: () => ChatSession[];
-  /** Asks the server for the list again, and gives the chat that the agent answers in; undefined without an answer. */
-  ask: () => Promise<string | undefined>;
+  /** Asks the server for the list again; learn() is told what it says. */
+  ask: () => Promise<void>;
   /** Makes the chat that a first message begins, and gives its ID. */
   create: (key: string, message: Message) => Promise<string>;
   isShown: (key: string) => boolean;
   /** The number of the next thing that happens. */
   tick: () => number;
-  /** Tells the person that a message which had waited was refused. */
-  refused: (id: string, why: string) => void;
 }
 
-/** The chat in which the agent is busy, when this is why a message was refused. */
-const busyWith = (e: unknown) => (e instanceof ApiError && e.code === 'chat_busy' ? String(e.details.thread_id ?? '') : null);
 const pause = (ms: number) => new Promise((r) => { setTimeout(r, ms); });
 
-export function useSending({ talks, chats, ask, create, isShown, tick, refused }: Around) {
+export function useSending({ talks, chats, ask, create, isShown, tick }: Around) {
   const { talk, kept, keep, title } = talks;
 
   /** The chat that the agent answers in, or ''. */
@@ -40,6 +34,8 @@ export function useSending({ talks, chats, ask, create, isShown, tick, refused }
   const posting = ref('');
   const busy = computed(() => running.value || posting.value);
   const isAnswering = (key: string) => busy.value === key;
+  const find = (id: string) => chats().find((c) => c.id === id);
+  const waiting = (id: string) => find(id)?.waiting ?? [];
 
   let unfollow: (() => void) | null = null;
   let changed = 0; // the last change of who is busy
@@ -60,7 +56,7 @@ export function useSending({ talks, chats, ask, create, isShown, tick, refused }
     running.value = id;
     changed = tick();
     const mine = talk(id);
-    mine.answer = { turn: nothingYet(), since: now, stepSince: now, harness };
+    mine.answer = { turn: nothingYet(), since: now, stepSince: now, harness, asked: 0 };
     unfollow = followTurn(id, {
       onTurn(turn) {
         const { answer } = mine;
@@ -72,12 +68,20 @@ export function useSending({ talks, chats, ask, create, isShown, tick, refused }
     });
   }
 
-  /** Follows an answer that was asked for elsewhere, in another tab for instance. */
+  /** Loads the messages, of which the last one that a person sent is the one being answered. */
+  async function showAsked(id: string) {
+    const mine = talk(id);
+    await mine.history.reload();
+    const { answer } = mine;
+    const { value: messages } = mine.history.data;
+    if (answer && !answer.asked && messages) answer.asked = messages.findLastIndex((m) => m.role === 'user') + 1;
+  }
+
+  /** Follows an answer that did not begin here: one that waited, or one of another tab. */
   function join(id: string) {
     if (running.value === id) return;
-    const known = talks.known(id);
     begin(id);
-    void known?.history.reload();
+    void showAsked(id);
   }
 
   async function end(id: string) {
@@ -92,18 +96,21 @@ export function useSending({ talks, chats, ask, create, isShown, tick, refused }
     unfollow = null;
     running.value = '';
     changed = tick();
-    void ask();
-    void drain();
+    void ask(); // what waited may be answered now
   }
 
-  /** Waits until the answer is among the messages. One that was stopped is stored a moment later. */
+  /**
+   * Waits until the answer is among the messages. One that was stopped is stored
+   * a moment later. The next message may be there already.
+   */
   async function settled(id: string): Promise<boolean> {
     const mine = talk(id);
+    const asked = mine.answer?.asked ?? 0;
     for (let tries = 1; ; tries++) {
       await mine.history.reload();
-      const last = mine.history.data.value?.at(-1)?.role;
-      const there = !mine.history.error.value && !!last && last !== 'user';
-      if ((there && !(mine.stopping && last !== 'system')) || tries === 5) return there;
+      const after = (mine.history.data.value ?? []).slice(asked);
+      const there = !mine.history.error.value && after.some((m) => m.role === 'system' || (m.role !== 'user' && !mine.stopping));
+      if (there || tries === 5) return there;
       await pause(300);
     }
   }
@@ -122,119 +129,76 @@ export function useSending({ talks, chats, ask, create, isShown, tick, refused }
 
   // --- Sending --------------------------------------------------------------------
 
-  /** Hands a message to the server. The agent answers when this returns. */
-  async function post(id: string, { text, harness, spec }: Message) {
+  /** Hands a message to the server, which has it answered at once or lets it wait. */
+  async function post(id: string, message: Message) {
+    const { text, harness, spec } = message;
     const mine = talk(id);
-    const task = chats().find((c) => c.id === id)?.task_id;
-    Object.assign(mine, { sent: { text, harness, spec }, answer: null });
+    const task = find(id)?.task_id;
+    // One that will wait is not shown as said.
+    if (!busy.value && !waiting(id).length) Object.assign(mine, { sent: message, answer: null });
     posting.value = id;
+    let status: ChatAcknowledgement['status'];
     try {
-      await api<ChatAcknowledgement>('POST', inWorkspace('/agent/messages'), {
+      ({ status } = await api<ChatAcknowledgement>('POST', inWorkspace('/agent/messages'), {
         thread: id,
         message: text,
         ...(harness && { harness }),
         ...(task ? { focused_task: task } : spec && { focused_spec: spec }),
-      });
+      }));
     } catch (e) {
       mine.sent = null;
       posting.value = '';
-      const other = busyWith(e);
-      if (other) join(other);
       throw e;
     }
     if (!talks.holds(id, mine)) return;
     posting.value = '';
     keep(id, { spec });
     title(id, text);
-    begin(id, harness);
-    await mine.history.reload();
-    if (!mine.history.error.value) mine.sent = null;
+    if (status === 'waits') {
+      await ask();
+    } else {
+      begin(id, harness);
+      await showAsked(id);
+      if (mine.history.error.value) return;
+    }
+    mine.sent = null;
   }
 
   /**
-   * Sends a message, or lets it wait while the agent answers another one, and
-   * gives the chat it is in. Fails when the server refuses it; then it becomes
-   * the unsent text of the chat.
+   * Sends a message and gives the chat it is in. Fails when the server refuses
+   * it; then it becomes the unsent text of the chat.
    */
   async function send(key: string, message: Message): Promise<string> {
     let id = key;
     try {
       if (isNew(key)) id = await create(key, message);
-      if (busy.value || kept(id).waiting.length) {
-        queue(id, message);
-        void drain();
-      } else {
-        await post(id, message);
-      }
+      await post(id, message);
     } catch (e) {
-      if (busyWith(e) === null) {
-        const { text } = kept(id);
-        keep(id, { text: text ? `${message.text}\n\n${text}` : message.text });
-        throw e;
-      }
-      queue(id, message);
-      if (!busy.value) void ask();
+      giveBack(id, message.text);
+      throw e;
     }
     return id;
   }
 
+  /** Puts a message before what is in the field. */
+  function giveBack(id: string, message: string) {
+    const { text } = kept(id);
+    keep(id, { text: text ? `${message}\n\n${text}` : message });
+  }
+
   // --- The messages that wait ---------------------------------------------------------
 
-  /** The message that a person is changing. It holds back its chat until they are done. */
-  let held = '';
-  let missed = false; // its turn came meanwhile
-  function hold(item: string) {
-    held = item;
-    if (!item && missed) void drain();
-    missed = false;
-  }
-
-  let queued = 0;
-  function queue(id: string, message: Message) {
-    title(id, message.text);
-    queued = Math.max(Date.now(), queued + 1); // no two at the same time
-    keep(id, { spec: message.spec, waiting: [...kept(id).waiting, { ...message, id: crypto.randomUUID(), at: queued }] });
-  }
-
-  function change(id: string, item: string, to: Partial<Waiting>) {
-    keep(id, { waiting: kept(id).waiting.map((w) => (w.id === item ? { ...w, ...to } : w)) });
-  }
-
-  function drop(id: string, item: string) {
-    keep(id, { waiting: kept(id).waiting.filter((w) => w.id !== item) });
-  }
-
-  /** Sends the message that has waited longest. One that was refused holds back its chat. */
-  async function drain(): Promise<void> {
-    if (busy.value) return;
-    const [next] = chats().flatMap((c) => {
-      const [first] = kept(c.id).waiting;
-      if (first && first.id === held) missed = true;
-      return first && !first.refused && first.id !== held ? [{ id: c.id, first }] : [];
-    }).sort((a, b) => a.first.at - b.first.at);
-    if (!next) return;
-    // Another tab may have sent it. What is on its way is no longer kept, so
-    // that no two of them send it.
-    const { waiting } = readKept(next.id);
-    const rest = waiting.filter((w) => w.id !== next.first.id);
-    keep(next.id, { waiting: rest });
-    if (rest.length === waiting.length) return drain();
+  /** Takes a message back before the agent has it; with `edit` into the field. */
+  async function takeBack(id: string, { id: item, text }: WaitingChatMessage, edit: boolean) {
     try {
-      await post(next.id, next.first);
-    } catch (e) {
-      const why = busyWith(e) === null ? reason(e) : undefined;
-      keep(next.id, { waiting: [{ ...next.first, refused: why }, ...kept(next.id).waiting] });
-      if (!why) { if (!busy.value) void ask(); return; }
-      refused(next.id, why);
-      return drain();
+      await api<ChatAcknowledgement>('DELETE', inWorkspace(`/agent/sessions/${encodeURIComponent(id)}/messages/${encodeURIComponent(item)}`));
+    } finally {
+      await ask();
     }
-  }
-
-  /** Sends what waits in a chat, although no answer has just ended. */
-  function sendWaiting(id: string) {
-    const [first] = kept(id).waiting;
-    if (first) change(id, first.id, { refused: undefined, at: 0 });
-    return drain();
+    // Without its first message the chat would be left with nothing.
+    const { history } = talk(id);
+    const only = !history.data.value?.length && !waiting(id).some((m) => m.id !== item) && !kept(id).text;
+    if (edit || only) giveBack(id, text);
   }
 
   function reset() {
@@ -246,5 +210,5 @@ export function useSending({ talks, chats, ask, create, isShown, tick, refused }
   }
   onScopeDispose(reset);
 
-  return { running, busy, isAnswering, learn, send, stop, change, drop, hold, sendWaiting, reset };
+  return { running, busy, isAnswering, waiting, learn, send, stop, takeBack, reset };
 }

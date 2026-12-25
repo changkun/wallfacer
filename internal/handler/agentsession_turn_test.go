@@ -693,16 +693,14 @@ func TestAgentTurn_RetryKeepsTheRestrictions(t *testing.T) {
 	}
 }
 
-// TestAgentTurn_MessagesSentTogether posts messages at the same moment. One
-// starts a turn; the others are refused and leave no trace in the thread.
+// TestAgentTurn_MessagesSentTogether posts messages at the same moment. The
+// agent answers one after the other, and each of them once.
 func TestAgentTurn_MessagesSentTogether(t *testing.T) {
 	t.Parallel()
 	const n = 8
 	answered := make(chan struct{})
-	f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{
-		stdout:   agentReply("s1", "ok"),
-		onLaunch: func() { <-answered },
-	})
+	turns := slices.Repeat([]scriptedTurn{{stdout: agentReply("s1", "ok"), onLaunch: func() { <-answered }}}, n)
+	f := newTurnFixture(t, []string{t.TempDir()}, turns...)
 	start := make(chan struct{})
 	codes := make([]int, n)
 	var wg sync.WaitGroup
@@ -715,17 +713,23 @@ func TestAgentTurn_MessagesSentTogether(t *testing.T) {
 	close(start)
 	wg.Wait()
 	close(answered)
-	waittest.For(t, testwait.Limit, func() bool { return f.session.BusyThreadID() == "" })
+	waittest.For(t, testwait.Limit, func() bool { return len(f.messages(t)) == 2*n })
 
-	slices.Sort(codes)
-	if codes[0] != http.StatusAccepted || codes[1] != http.StatusConflict || codes[n-1] != http.StatusConflict {
-		t.Errorf("answers = %v, want one 202 and the others 409", codes)
+	if want := slices.Repeat([]int{http.StatusAccepted}, n); !slices.Equal(codes, want) {
+		t.Errorf("answers = %v, want %v", codes, want)
 	}
-	if got := len(f.agent.commands()); got != 1 {
-		t.Errorf("agent launched %d times, want 1", got)
+	seen := map[string]bool{}
+	for i, m := range f.messages(t) {
+		if want := []string{"user", "assistant"}[i%2]; m.Role != want {
+			t.Errorf("message %d is of the %s, want the %s", i, m.Role, want)
+		}
+		if m.Role == "user" && seen[m.ID] {
+			t.Errorf("message %s was answered twice", m.ID)
+		}
+		seen[m.ID] = true
 	}
-	if msgs := f.messages(t); len(msgs) != 2 {
-		t.Errorf("stored %+v, want one message and its reply", msgs)
+	if got := len(f.agent.commands()); got != n {
+		t.Errorf("agent launched %d times, want %d", got, n)
 	}
 }
 

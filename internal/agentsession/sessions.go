@@ -67,6 +67,8 @@ type Manager struct {
 	manifest threadManifest
 	active   string
 	stores   map[string]*ConversationStore
+	waiting  []Outgoing // the first sent first
+	giving   string     // the one that is being handed to the agent
 }
 
 // NewThreadManager opens (or creates) a thread manager rooted at root.
@@ -112,7 +114,7 @@ func (m *Manager) loadOrMigrate() error {
 		return err
 	}
 	m.ensureValidActive()
-	return nil
+	return m.loadWaiting()
 }
 
 // migrateOrInit handles the first-load case: either there's a legacy
@@ -315,6 +317,8 @@ func (m *Manager) Delete(id string) error {
 		return err
 	}
 	delete(m.stores, id)
+	// A message without its thread is dropped at the next start.
+	_ = m.dropWaiting(func(o Outgoing) bool { return o.Thread == id })
 	// A folder that no thread refers to is never read.
 	_ = os.RemoveAll(m.threadDir(id))
 	return nil

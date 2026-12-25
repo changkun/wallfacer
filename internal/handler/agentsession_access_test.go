@@ -13,7 +13,7 @@ import (
 )
 
 // A reply in a chat about somebody else's task goes on when another person
-// stops the agent or writes to it. Neither answer names the chat or the task.
+// stops the agent or writes to it. No answer names the chat or the task.
 func TestAgentSession_BusyForAnotherPerson(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
@@ -43,7 +43,7 @@ func TestAgentSession_BusyForAnotherPerson(t *testing.T) {
 		method, target, body, want string
 	}{
 		{h.StopAgentSession, http.MethodDelete, "/api/agent", "", `"chat_agent_elsewhere"`},
-		{h.SendAgentMessage, http.MethodPost, "/api/agent/messages", send, `"chat_busy"`},
+		{h.SendAgentMessage, http.MethodPost, "/api/agent/messages", send, `"waits"`},
 		{h.ListAgentSessions, http.MethodGet, "/api/agent/sessions", "", `"busy_thread_id":""`},
 	} {
 		got := askAs("bob", ask.fn, ask.method, ask.target, ask.body).Body.String()
@@ -55,7 +55,7 @@ func TestAgentSession_BusyForAnotherPerson(t *testing.T) {
 		t.Error("the reply was stopped")
 	}
 
-	if got := askAs("alice", h.SendAgentMessage, http.MethodPost, "/api/agent/messages", send).Body.String(); !strings.Contains(got, hidden.ID) {
+	if got := askAs("alice", h.ListAgentSessions, http.MethodGet, "/api/agent/sessions", "").Body.String(); !strings.Contains(got, `"busy_thread_id":"`+hidden.ID) {
 		t.Errorf("the owner is not told which chat is busy: %s", got)
 	}
 	if got := askAs("alice", h.StopAgentSession, http.MethodDelete, "/api/agent", "").Body.String(); !strings.Contains(got, `"stopped":true`) {

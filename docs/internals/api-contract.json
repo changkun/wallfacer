@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 150,
+  "route_count": 151,
   "routes": [
     {
       "method": "GET",
@@ -509,7 +509,7 @@
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/agent/messages",
       "name": "SendAgentMessage",
-      "description": "Send a user message, triggers agent exec.",
+      "description": "Send a message to the agent of a chat. It is answered at once or, while the agent answers another, after that.",
       "tags": [
         "agent"
       ]
@@ -600,6 +600,15 @@
       "pattern": "/api/o/{org}/w/{workspace}/agent/sessions/{id}",
       "name": "DeleteAgentSession",
       "description": "Permanently delete an archived agent session and its stored conversation.",
+      "tags": [
+        "agent"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "pattern": "/api/o/{org}/w/{workspace}/agent/sessions/{id}/messages/{message}",
+      "name": "TakeChatMessageBack",
+      "description": "Take back a message that waits for its turn in an agent session.",
       "tags": [
         "agent"
       ]

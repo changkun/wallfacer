@@ -105,6 +105,8 @@ export interface ChatCommand {
 
 /** Message is a single entry in the agent-session conversation log. */
 export interface ChatMessage {
+  /** of what a person sent */
+  id?: string;
   /** "user" or "assistant" */
   role: string;
   /** message text */
@@ -131,7 +133,7 @@ export interface ChatMessage {
 export type ChatMode = 'spec' | 'task';
 
 /** chatOutcome is what a request did. */
-export type ChatOutcome = 'accepted' | 'cleared' | 'interrupted';
+export type ChatOutcome = 'accepted' | 'cleared' | 'interrupted' | 'taken_back' | 'waits';
 
 export interface ChatPromptUndoResult {
   reverted_round: number;
@@ -151,6 +153,8 @@ export interface ChatSession {
   mode: ChatMode;
   /** with mode "task" */
   task_id?: string;
+  /** the first sent first */
+  waiting?: WaitingChatMessage[];
 }
 
 export interface ChatSessionList {
@@ -1612,6 +1616,17 @@ export interface TurnUsageRecord {
   stop_reason?: string;
   sandbox?: HarnessID;
   sub_agent?: SandboxActivity;
+}
+
+/** waitingMessage is one that was sent while the agent answered another. */
+export interface WaitingChatMessage {
+  id: string;
+  text: string;
+  harness?: HarnessID;
+  focused_spec?: string;
+  sent: string;
+  /** why it holds back its chat */
+  refused?: string;
 }
 
 /** watcherHealthEntry is the per-watcher health state returned by GET /api/config. */

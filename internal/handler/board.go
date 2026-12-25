@@ -113,6 +113,7 @@ func (h *Handler) newBoard(id string, slot *boardSlot) (*Board, error) {
 	if automation != nil {
 		b.automate()
 	}
+	b.answerWaiting()
 	return b, nil
 }
 

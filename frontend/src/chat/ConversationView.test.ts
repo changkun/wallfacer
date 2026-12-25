@@ -7,7 +7,6 @@ import { useConfigStore } from '../stores/config';
 import { useSpecStore } from '../stores/specs';
 import { useDialogStore } from '../ui/dialog';
 import { useToastStore } from '../ui/toast';
-import { useChatStore } from './chats';
 import ChatPage from './ChatPage.vue';
 import { useChatPrefs } from './prefs';
 
@@ -288,6 +287,7 @@ describe('an answer', () => {
 });
 
 describe('messages that wait', () => {
+  const waits = () => document.querySelector('[aria-label="Messages that wait"]')?.textContent ?? '';
   it('say for whom, and can be changed and cancelled', async () => {
     const server = serveChats([aChat('a', 'Rail'), aChat('b', 'Docs')]);
     await page();
@@ -297,32 +297,44 @@ describe('messages that wait', () => {
     await write('second');
     await press('Send');
     expect(document.querySelector('h1')!.textContent).toBe('second');
-    expect(document.querySelector('[aria-label="Messages that wait"]')!.textContent).toContain('Waiting for “Rail” to finish.');
+    expect(waits()).toContain('Waiting for “Rail” to finish.');
     expect(() => control('Stop')).toThrow();
     await press('Edit the message');
-    await fill(field('The message that waits'), 'better');
-    await press('Save');
-    expect(useChatStore().kept('made2').waiting[0].text).toBe('better');
+    expect(waits()).toBe('');
+    expect(textIn(box())).toBe('second');
+    await write('better');
+    await press('Send');
+    expect(waits()).toContain('better');
     await press('Cancel');
     expect(textIn(box())).toBe('better');
     await server.finish();
-    expect(server.posted()).toHaveLength(1);
+    expect(server.asked.map((m) => m.text)).toEqual(['first']);
   });
 
-  it('are not sent while they are being changed', async () => {
+  it('are about the same spec again after they were changed', async () => {
+    const server = serveChats([aChat('a')], { 'GET /api/specs/tree': specTree(aSpec('specs/x.md', 'Rails'), aSpec('specs/y.md', 'Docs')) });
+    server.state.messages.a = [message('user', 'Hello', { focused_spec: 'specs/x.md' })];
+    server.state.busy = 'a';
+    server.state.waiting = [{ id: 'w', thread: 'a', text: 'shorten it', focused_spec: 'specs/y.md', sent: '' }];
+    await page();
+    await press('Edit the message');
+    await press('Send');
+    expect(server.posted()).toMatchObject([{ message: 'shorten it', focused_spec: 'specs/y.md' }]);
+  });
+
+  it('say why one was refused', async () => {
     const server = serveChats([aChat('a', 'Rail')]);
     await page();
     await write('first');
     await press('Send');
     await write('second');
     await press('Send');
-    await press('Edit the message');
-    await fill(field('The message that waits'), 'better');
+    expect(waits()).toContain('Sent when this answer is complete.');
+    server.state.refuse.second = 'The task has started.';
     await server.finish();
-    expect(server.posted()).toHaveLength(1);
-    expect(textIn(field('The message that waits'))).toBe('better');
-    await press('Save');
-    expect(server.posted().slice(1)).toMatchObject([{ thread: 'a', message: 'better' }]);
+    expect(waits()).toContain('Not sent.');
+    expect(waits()).toContain('The task has started.');
+    expect(useToastStore().toasts).toEqual([]);
   });
 });
 

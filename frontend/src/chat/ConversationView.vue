@@ -43,7 +43,7 @@ onBeforeUnmount(() => chats.shows(part, null));
 const talk = computed(() => chats.talk(props.chat));
 const entries = computed(() => entriesOf(talk.value.history.data.value ?? [], chats.kept(props.chat).undone));
 const model = computed(() => entries.value.find((e) => e.turn?.startedWith)?.turn!.startedWith ?? talk.value.answer?.turn.startedWith ?? '');
-const empty = computed(() => !entries.value.length && !talk.value.sent && !talk.value.answer && !chats.kept(props.chat).waiting.length
+const empty = computed(() => !entries.value.length && !talk.value.sent && !talk.value.answer && !chats.waiting(props.chat).length
   && !talk.value.history.error.value && (talk.value.history.data.value !== undefined));
 
 // --- Going along with what is written ----------------------------------------
@@ -117,7 +117,7 @@ defineExpose({ focus: () => composer.value?.focus() });
     </div>
     <div ref="foot" data-field="write" class="talk__foot" :class="{ 'frost frost--foot': !empty }">
       <div class="talk__line talk__write">
-        <WaitingList :chat="chat" />
+        <WaitingList :chat="chat" @edit="composer?.focus()" />
         <ChatComposer ref="composer" :chat="chat" @sent="follow" />
       </div>
     </div>

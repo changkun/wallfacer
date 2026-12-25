@@ -222,7 +222,7 @@ func TestSendAgentMessage_AutoStarts(t *testing.T) {
 	}
 }
 
-func TestSendAgentMessage_Busy(t *testing.T) {
+func TestSendAgentMessage_BusyWaits(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
@@ -235,13 +235,7 @@ func TestSendAgentMessage_Busy(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/agent/messages", body)
 	h.SendAgentMessage(rec, req)
 
-	if rec.Code != http.StatusConflict {
-		t.Errorf("status = %d, want %d (busy)", rec.Code, http.StatusConflict)
-	}
-
-	if got := decodeFailure(t, rec); got.Code != "chat_busy" {
-		t.Errorf("answer = %+v, want chat_busy", got)
-	}
+	wantResponse(t, rec, http.StatusAccepted, `"waits"`)
 }
 
 func TestSendAgentMessage_EmptyMessage(t *testing.T) {

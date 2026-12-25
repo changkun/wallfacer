@@ -49,7 +49,7 @@ In cloud mode every call to the API needs one of them, also on a server without 
 
 A task belongs to a person or to an organization, and [Tenant Filtering](data-and-storage.md#tenant-filtering) says who sees it. Lists and streams leave out the others. `Handler.WithTask` in `internal/handler/request.go` stands before every route under `/api/tasks/{id}`: a task that the caller may not see gets 404 `task_not_found`, as if there were none.
 
-The chat keeps the same rule. While the agent answers in a chat about such a task, a new message is refused with `chat_busy`, but without `thread_id` in `details`. Stopping the agent with `DELETE /api/agent` is refused with 409 `chat_agent_elsewhere`.
+The chat keeps the same rule. While the agent answers in a chat about such a task, `busy_thread_id` in `GET /api/agent/sessions` is empty. A message that waited is checked again when its turn comes, with the rights of who sent it. Stopping the agent with `DELETE /api/agent` is refused with 409 `chat_agent_elsewhere`.
 
 ## The Way of a Request
 
