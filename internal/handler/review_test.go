@@ -286,7 +286,7 @@ func TestRunReview_AttributesTokensFromEndJson(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(sessionDir, "end.json"), []byte(endJSON), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	v := &mockVerifier{result: &wadversarial.VerifyResult{Unresolved: 0, USD: 0.91, SessionDir: sessionDir}}
+	v := &mockVerifier{result: &wadversarial.VerifyResult{Unresolved: 0, USD: 0.91, SessionDir: sessionDir, Unbudgeted: wadversarial.CacheTokens{Read: 50, Creation: 6}}}
 	h.verifier = v
 
 	ctx := context.Background()
@@ -304,8 +304,8 @@ func TestRunReview_AttributesTokensFromEndJson(t *testing.T) {
 		t.Fatalf("GetTask: %v", err)
 	}
 	bd := got.UsageBreakdown[store.SandboxActivityReview]
-	if bd.InputTokens != 1500 || bd.OutputTokens != 300 || bd.CacheReadInputTokens != 900 || bd.CacheCreationTokens != 40 {
-		t.Errorf("review token breakdown = %+v, want input=1500 output=300 cacheRead=900 cacheCreate=40", bd)
+	if bd.InputTokens != 1500 || bd.OutputTokens != 300 || bd.CacheReadInputTokens != 950 || bd.CacheCreationTokens != 46 {
+		t.Errorf("review token breakdown = %+v, want input=1500 output=300 cacheRead=950 cacheCreate=46", bd)
 	}
 	if bd.CostUSD != 0.91 {
 		t.Errorf("review CostUSD = %v, want 0.91", bd.CostUSD)

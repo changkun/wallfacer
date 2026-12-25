@@ -1336,11 +1336,13 @@ func (h *Handler) runReview(ctx context.Context, s *store.Store, t store.Task) e
 
 	// Attribute the run's complete usage to the task so review spend shows in the
 	// usage breakdown instead of being untracked. Tokens come from review's
-	// session end.json (the aggregate over proposer + critics); cost is the USD
+	// session end.json, except the proposer's cache tokens; cost is the USD
 	// review reports. This runs before the still-waiting guard because the spend
 	// happened regardless of whether the result is persisted below.
 	usage := readReviewUsage(result.SessionDir)
 	usage.CostUSD = result.USD
+	usage.CacheReadInputTokens += result.Unbudgeted.Read
+	usage.CacheCreationTokens += result.Unbudgeted.Creation
 	if reviewUsageNonZero(usage) {
 		if uErr := s.AccumulateSubAgentUsage(ctx, t.ID, store.SandboxActivityReview, usage); uErr != nil {
 			logger.Handler.Warn("review: accumulate usage", "task", t.ID, "error", uErr)

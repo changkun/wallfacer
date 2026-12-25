@@ -254,6 +254,10 @@ committed: the commit log already holds that.
   is done. They were left behind in its working copy, and the task was shown as
   done.
 
+- The token budget of a review counts new tokens only, for the author of the work
+  as for its critics. The author reads its long session from the cache in every
+  round, which used the budget up and left many reviews unfinished.
+
 - A task that is cancelled between two turns of its agent does not start the
   next one.
 

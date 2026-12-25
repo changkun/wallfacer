@@ -40,7 +40,13 @@ type VerifyResult struct {
 	Headline   string // markdown claim of highest-contention unresolved attack
 	SessionDir string // absolute path to the session folder
 	USD        float64
+	// Unbudgeted is what the author of the work used of the cache. The records
+	// of the session do not have it.
+	Unbudgeted CacheTokens
 }
+
+// CacheTokens are tokens that an agent read from the cache or wrote into it.
+type CacheTokens struct{ Read, Creation int }
 
 // StopReason is why a review ended before the critics were done.
 type StopReason string

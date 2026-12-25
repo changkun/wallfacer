@@ -81,7 +81,7 @@ Depth knobs, as environment variables:
 |---|---|---|
 | `WALLFACER_REVIEW_FORKS` | 1 | Independent critic forks per run |
 | `WALLFACER_REVIEW_ROUNDS` | 3 | Round cap per fork (attack, rebuttal, re-assessment) |
-| `WALLFACER_REVIEW_COST_CAP` | 50000 | Soft token budget per run |
+| `WALLFACER_REVIEW_COST_CAP` | 50000 | Soft token budget per run. Tokens read from or written to the cache do not count |
 
 The defaults are a minimum-cost floor, not a recommended depth; fewer than 3 rounds would end a debate before the critic sees the rebuttal.
 
