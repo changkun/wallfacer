@@ -137,8 +137,16 @@ func TestAutomation_FailedTestSendsTheTaskBack(t *testing.T) {
 	if run, _ := a.r.run(resumed); run != (agentRun{"signs are not read", "sess-1"}) {
 		t.Errorf("run = %+v, want the feedback in sess-1", run)
 	}
-	if !a.hasEvent(t, resumed, store.EventTypeFeedback, "signs are not read") {
-		t.Error("the feedback is not recorded")
+	if !a.hasEvent(t, resumed, store.EventTypeFeedback, "signs are not read") ||
+		!a.hasEvent(t, resumed, store.EventTypeSystem, "The reply came from automation") {
+		t.Error("the feedback is not recorded as one of the automation")
+	}
+	// The watcher looks at the task again, and says it only once.
+	a.switchOn(t, "autoimplement")
+	events, err := a.s.GetEvents(t.Context(), tooOften)
+	must(t, err)
+	if len(events) != 1 || !strings.Contains(string(events[0].Data), "The test failed 3 times in a row") {
+		t.Errorf("the history of the task that failed too often has %d entries, want one with the reason", len(events))
 	}
 	for name, id := range map[string]uuid.UUID{"without a session": noSession, "that failed too often": tooOften} {
 		if got := a.status(t, id); got != store.TaskStatusWaiting {
@@ -314,8 +322,8 @@ func TestAutomation_FailedCommitPausesSubmitting(t *testing.T) {
 	if got := a.status(t, id); got != store.TaskStatusFailed {
 		t.Errorf("status = %s, want failed", got)
 	}
-	if !a.hasEvent(t, id, store.EventTypeError, "auto-submit: commit failed: disk full") {
-		t.Error("the failure is not recorded with its cause")
+	if !a.hasEvent(t, id, store.EventTypeSystem, "Automation pauses because of this problem") {
+		t.Error("the history does not say that the automation pauses")
 	}
 	if reason, paused := a.pausedFor(t, "auto-submit"); !paused || reason != "disk full" {
 		t.Errorf("paused = %v for %q, want a pause with the cause", paused, reason)
