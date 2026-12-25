@@ -6,6 +6,7 @@ import { computed, ref } from 'vue';
 import { api } from '../api/client';
 import type { Flow } from '../api/types';
 import { coordinationOf } from '../agents/flowDraft';
+import { fileSource } from '../chat/mentions';
 import { harnessChoicesWithDefault } from '../harness/choices';
 import { CLAUDE_MODELS, CODEX_MODELS } from '../harness/knownModels';
 import { minutes, plural } from '../lib/format';
@@ -14,9 +15,9 @@ import { useConfigStore } from '../stores/config';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import MinutesField from '../ui/MinutesField.vue';
+import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import { useResource } from '../ui/resource';
 import DependencyPicker from './DependencyPicker.vue';
-import PromptField from './PromptField.vue';
 import TagField from './TagField.vue';
 import { paragraphs, type Beginning, type TaskForm } from './taskForm';
 
@@ -58,7 +59,7 @@ const models = computed(() => ({ claude: CLAUDE_MODELS, codex: CODEX_MODELS }[fo
 const { harness, model, timeout, maxCost, maxTokens, criteria } = form.value;
 const more = ref(!!(harness || model || (timeout && timeout !== 60) || maxCost || maxTokens || criteria));
 
-const prompt = ref<InstanceType<typeof PromptField> | null>(null);
+const prompt = ref<InstanceType<typeof MarkdownField> | null>(null);
 defineExpose({ focus: () => prompt.value?.focus(), prompt: () => prompt.value?.element() });
 
 function onKeydown(e: KeyboardEvent) {
@@ -71,12 +72,12 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <div class="task-form" @keydown="onKeydown">
-    <PromptField ref="prompt" v-model="form.prompt" placeholder="Describe the task, in Markdown if you like.">
+    <MarkdownField ref="prompt" v-model="form.prompt" :rows="6" label="What the agent should do" placeholder="Describe the task" :sources="[fileSource]">
       <label v-if="!taskId && !repeats" class="task-form__check">
         <input v-model="form.split" type="checkbox"> One task for each paragraph
         <span v-if="form.split" class="task-form__quiet">({{ plural(paragraphs(form.prompt).length, 'task') }})</span>
       </label>
-    </PromptField>
+    </MarkdownField>
 
     <div class="task-form__grid">
       <div v-if="!taskId" class="task-form__cell">
@@ -110,10 +111,10 @@ function onKeydown(e: KeyboardEvent) {
       <AppIcon :name="more ? 'chevron-down' : 'chevron-right'" :size="12" /> More options
     </button>
     <template v-if="more">
-      <label class="task-form__cell">
+      <div class="task-form__cell">
         <span class="task-form__label">What a test should check</span>
-        <textarea v-model="form.criteria" class="field task-form__criteria" rows="2" placeholder="All unit tests pass" />
-      </label>
+        <MarkdownField v-model="form.criteria" :rows="2" small label="What a test should check" placeholder="All unit tests pass" :sources="[fileSource]" />
+      </div>
       <div class="task-form__grid">
         <div class="task-form__cell">
           <span class="task-form__label">Harness</span>
@@ -191,8 +192,5 @@ function onKeydown(e: KeyboardEvent) {
 }
 .task-form__more {
   align-self: flex-start;
-}
-.task-form__criteria {
-  min-height: 0;
 }
 </style>

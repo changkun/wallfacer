@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { h, ref } from 'vue';
-import { Refusal, alerts, control, press, serve, settle, show, stores } from '../../tests/page';
+import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import type { ServerConfig, Task } from '../api/types';
 import { useConfigStore } from '../stores/config';
@@ -113,10 +113,7 @@ describe('a workspace without a task', () => {
     const server = serve({ 'POST /api/tasks': aTask({ id: 'n' }) });
     await board([]);
     expect((control(/^Add the task/) as HTMLButtonElement).disabled).toBe(true);
-    const field = document.querySelector('textarea')!;
-    field.value = 'Say hello';
-    field.dispatchEvent(new Event('input', { bubbles: true }));
-    await settle();
+    await fill(field('What the agent should do'), 'Say hello');
     await press('Add the task');
     expect(server.sent('POST /api/tasks')).toEqual([{ prompt: 'Say hello', flow: 'implement' }]);
   });

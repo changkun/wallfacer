@@ -4,10 +4,11 @@
 import { computed } from 'vue';
 import type { Task } from '../../api/types';
 import { plural } from '../../lib/format';
+import { fileSource } from '../../chat/mentions';
 import { useAction } from '../../ui/action';
 import AppIcon from '../../ui/AppIcon.vue';
+import MarkdownField from '../../ui/markdown/MarkdownField.vue';
 import { hint, matches } from '../../ui/shortcuts';
-import PromptField from '../PromptField.vue';
 import { isWorking } from './live';
 import { useReplyStore, type LineComment } from './reply';
 
@@ -38,11 +39,11 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <div class="reply" @keydown="onKeydown">
-    <PromptField v-model="text" :rows="3" label="Reply to the agent" placeholder="Tell the agent what to change, or answer its question.">
+    <MarkdownField v-model="text" :rows="2" :sources="[fileSource]" label="Reply to the agent" placeholder="Tell the agent what to change, or answer its question.">
       <button type="button" class="btn sm reply__send" :disabled="!!problem || sending.busy()" :title="problem || hint('submit')" @click="send">
         <AppIcon name="send" :size="12" /> {{ sending.busy() ? 'Sending…' : written.length ? `Send with ${plural(written.length, 'comment')}` : 'Send' }}
       </button>
-    </PromptField>
+    </MarkdownField>
     <p v-if="sending.error.value" class="reply__error" role="alert">{{ sending.error.value }}</p>
     <p v-else-if="task.status !== 'waiting'" class="reply__quiet">{{ problem }}</p>
     <ul v-if="reply.comments.length" class="reply__comments" aria-label="Comments that go with the reply">

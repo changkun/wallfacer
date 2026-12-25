@@ -3,13 +3,14 @@
 import { onMounted, ref } from 'vue';
 import { useUiStore } from '../stores/ui';
 import { useNewTaskStore } from '../task/newTask';
-import PromptField from '../task/PromptField.vue';
+import { fileSource } from '../chat/mentions';
+import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import { hint } from '../ui/shortcuts';
 
 const emit = defineEmits<{ dismiss: [] }>();
 const ui = useUiStore();
 const task = useNewTaskStore();
-const field = ref<InstanceType<typeof PromptField> | null>(null);
+const field = ref<InstanceType<typeof MarkdownField> | null>(null);
 onMounted(() => field.value?.focus());
 </script>
 
@@ -18,7 +19,7 @@ onMounted(() => field.value?.focus());
     <form class="empty-board__form" @submit.prevent="task.add()" @keydown.meta.enter.prevent="task.add()" @keydown.ctrl.enter.prevent="task.add()">
       <h1 class="empty-board__title">What do you want to work on?</h1>
       <p class="empty-board__hint">Describe it. The task goes to the backlog, and an agent works on it once you press Start.</p>
-      <PromptField ref="field" v-model="task.form.prompt" :rows="5" placeholder="Add a dark theme to the settings page…" />
+      <MarkdownField ref="field" v-model="task.form.prompt" :rows="4" label="What the agent should do" :sources="[fileSource]" placeholder="Add a dark theme to the settings page…" />
       <p v-if="task.error" class="empty-board__error" role="alert">{{ task.error }}</p>
       <div class="empty-board__foot">
         <button type="button" class="btn ghost" @click="emit('dismiss')">Show the empty board</button>

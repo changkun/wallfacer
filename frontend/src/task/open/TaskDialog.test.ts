@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
-import { Refusal, alerts, control, fill, key, press, serve, settle, show, stores } from '../../../tests/page';
+import { alerts, control, field, fill, key, press, Refusal, serve, settle, show, stores } from '../../../tests/page';
 import { aTask } from '../../../tests/task';
 import type { TaskEvent, TaskRecord } from '../../api/types';
 import { useConfigStore } from '../../stores/config';
@@ -193,7 +193,7 @@ describe('the changes', () => {
       'GET /api/tasks/t1/diff': { diff: PATCH, behind_counts: {} }, 'POST /api/tasks/t1/feedback': aTask({ status: 'in_progress' }),
     }, 'changes');
     await press('Comment on line 2');
-    await fill(document.querySelector('.diff-comment textarea')!, 'Not this word');
+    await fill(field('Comment on line 2'), 'Not this word');
     await press('OK', document.querySelector('.diff-comment')!);
     await press('Overview');
     expect(says()).toContain('Not this word');
@@ -299,7 +299,7 @@ describe('beside the task', () => {
 });
 
 describe('a task at its limit', () => {
-  const field = () => document.querySelector<HTMLInputElement>('.limits input')!;
+  const limit = () => document.querySelector<HTMLInputElement>('.limits input')!;
 
   it('is given more money, and goes on', async () => {
     const { server } = await open({
@@ -308,10 +308,10 @@ describe('a task at its limit', () => {
     expect(says()).toContain('The agent stopped at its limit of $1.00.');
     expect(actions()[0]).toBe('Raise the limit');
     await press('Raise the limit');
-    expect(field().value).toBe('2.2');
-    await fill(field(), '1.1');
+    expect(limit().value).toBe('2.2');
+    await fill(limit(), '1.1');
     expect((control('Raise and resume') as HTMLButtonElement).disabled).toBe(true);
-    await fill(field(), '');
+    await fill(limit(), '');
     await press('Raise and resume');
     expect(server.sent('PATCH /api/tasks/t1')).toEqual([{ max_cost_usd: 0, max_input_tokens: 0 }]);
     expect(server.sent('POST /api/tasks/t1/resume')).toHaveLength(1);
@@ -323,8 +323,8 @@ describe('a task at its limit', () => {
       max_input_tokens: 1000, failure_category: 'budget_exceeded', usage: { input_tokens: 100, output_tokens: 1, cache_read_input_tokens: 800, cache_creation_input_tokens: 200, cost_usd: 0.1 },
     } as never);
     await press('Raise the limit');
-    expect(field().value).toBe('2100');
-    await fill(field(), '1100');
+    expect(limit().value).toBe('2100');
+    await fill(limit(), '1100');
     expect((control('Raise and resume') as HTMLButtonElement).disabled).toBe(true);
   });
 

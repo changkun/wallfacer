@@ -10,6 +10,7 @@ import { useAction } from '../../ui/action';
 import AppIcon from '../../ui/AppIcon.vue';
 import CopyButton from '../../ui/CopyButton.vue';
 import LoadState from '../../ui/LoadState.vue';
+import MarkdownField from '../../ui/markdown/MarkdownField.vue';
 import { useResource } from '../../ui/resource';
 import { loadPull } from '../pull';
 
@@ -62,8 +63,9 @@ const problem = computed(() => creating.error.value || commenting.error.value);
         <template v-if="current">
           <a v-if="current.html_url" class="link pull__link" :href="current.html_url" target="_blank" rel="noopener">#{{ current.number }} {{ current.title }} <AppIcon name="external" :size="11" /></a>
           <span v-else>#{{ current.number }} {{ current.title }}</span>
-          <textarea v-model="comment" class="field" rows="2" placeholder="Comment on the pull request" aria-label="Comment on the pull request" />
-          <button type="button" class="btn quiet" :disabled="!comment.trim() || commenting.busy()" @click="post">{{ commenting.busy() ? 'Posting…' : 'Post' }}</button>
+          <MarkdownField v-model="comment" class="pull__comment" :rows="2" small label="Comment on the pull request" placeholder="Comment on the pull request">
+            <button type="button" class="btn sm pull__post" :disabled="!comment.trim() || commenting.busy()" @click="post">{{ commenting.busy() ? 'Posting…' : 'Post' }}</button>
+          </MarkdownField>
         </template>
         <template v-else-if="!state?.branch_on_github">
           <p class="pull__quiet">To open one, push the branch of the task first, from the folder of the project:</p>
@@ -119,7 +121,10 @@ h3 {
 .pull__link {
   overflow-wrap: anywhere;
 }
-textarea {
-  min-height: 0;
+.pull__comment {
+  width: 100%;
+}
+.pull__post {
+  margin-left: auto;
 }
 </style>

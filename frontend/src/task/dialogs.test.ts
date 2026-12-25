@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { Refusal, alerts, control, fill, key, press, serve, settle, show, stores } from '../../tests/page';
+import { alerts, control, field, fill, key, press, Refusal, serve, settle, show, stores, textIn } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import type { ServerConfig } from '../api/types';
 import { useConfigStore } from '../stores/config';
@@ -23,9 +23,8 @@ const flows = [
   { slug: 'crew', name: 'Crew', builtin: true, agentic: true, dynamic: true, topology: { shape: 'supervised' } },
 ];
 const says = () => document.body.textContent!.replace(/\s+/g, ' ');
-const prompt = () => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="What the agent should do"]')!;
+const prompt = () => field('What the agent should do');
 const options = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')];
-const field = (name: string) => [...document.querySelectorAll('label')].find((l) => l.textContent!.includes(name))!.querySelector<HTMLInputElement>('input, textarea')!;
 
 describe('a new task', () => {
   const open = () => show(NewTaskDialog, { pinia, props: { open: true, onClose: () => { closed++; } } });
@@ -34,12 +33,12 @@ describe('a new task', () => {
   it('is sent with everything that was set, and the form is empty afterwards', async () => {
     const s = server();
     await open();
-    await fill(prompt() as never, 'Greet');
+    await fill(prompt(), 'Greet');
     const tag = document.querySelector<HTMLInputElement>('[aria-label="Add a tag"]')!;
     await fill(tag, 'ui, docs');
     tag.dispatchEvent(new Event('blur'));
     await press(/^More options/);
-    await fill(field('Cost limit'), '2.5');
+    await fill(field('Cost limit, in US dollars'), '2.5');
     await fill(field('Model'), 'opus');
     await key(prompt(), 'Enter', { metaKey: true });
     expect(s.sent('POST /api/tasks')).toEqual([{ prompt: 'Greet', flow: 'implement', tags: ['ui', 'docs'], max_cost_usd: 2.5, model: 'opus' }]);
@@ -82,7 +81,7 @@ describe('a new task', () => {
   it('keeps what was written when it is closed, and when the server refuses', async () => {
     server({ 'POST /api/tasks': new Refusal(400, 'The model is not known.') });
     await open();
-    await fill(prompt() as never, 'Greet');
+    await fill(prompt(), 'Greet');
     await press('Add the task');
     expect(alerts().join()).toContain('Nothing was added. The model is not known.');
     expect(closed).toBe(0);
@@ -90,14 +89,14 @@ describe('a new task', () => {
     expect(useNewTaskStore().form.prompt).toBe('Greet');
     expect(localStorage.getItem('wallfacer-new-task-draft')).toContain('Greet');
     await press('Clear');
-    expect(prompt().value).toBe('');
+    expect(textIn(prompt())).toBe('');
     expect(localStorage.getItem('wallfacer-new-task-draft')).toBeNull();
   });
 
   it('may be several, one for each paragraph', async () => {
     const s = server({ 'POST /api/tasks/batch': { tasks: [] } });
     await open();
-    await fill(prompt() as never, 'One\n\nTwo');
+    await fill(prompt(), 'One\n\nTwo');
     const split = document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     split.click();
     await settle();
@@ -133,7 +132,7 @@ describe('a new task', () => {
     const s = server();
     useTaskStore().replace([aTask({ id: 'a', title: 'First' }), aTask({ id: 'r', title: 'Nightly', kind: 'routine' }), aTask({ id: 'b', title: 'Second', status: 'in_progress' })]);
     await open();
-    await fill(prompt() as never, 'Greet');
+    await fill(prompt(), 'Greet');
     await press('Choose tasks');
     expect(options().map((o) => o.textContent!.trim())).toEqual(['SecondIn progress', 'FirstBacklog']);
     options()[1].click();
@@ -155,7 +154,7 @@ describe('a task in the backlog', () => {
     const s = serve({ 'PATCH /api/tasks/a': aTask({ ...task, prompt: 'Wave' }) });
     await open();
     expect((control('Save') as HTMLButtonElement).disabled).toBe(true);
-    await fill(prompt() as never, 'Wave');
+    await fill(prompt(), 'Wave');
     await press('Save');
     expect(s.sent('PATCH /api/tasks/a')).toEqual([{ prompt: 'Wave' }]);
     expect(useTaskStore().find('a')?.prompt).toBe('Wave');
@@ -165,7 +164,7 @@ describe('a task in the backlog', () => {
   it('asks before changes are lost', async () => {
     serve({});
     await open();
-    await fill(prompt() as never, 'Wave');
+    await fill(prompt(), 'Wave');
     await press('Cancel');
     expect(says()).toContain('Leave without saving?');
     await press('Go on writing');
@@ -178,7 +177,7 @@ describe('a task in the backlog', () => {
   it('stays open with the reason when the server refuses', async () => {
     serve({ 'PATCH /api/tasks/a': new Refusal(409, 'It has left the backlog.') });
     await open();
-    await fill(prompt() as never, 'Wave');
+    await fill(prompt(), 'Wave');
     await press('Save');
     expect(alerts().join()).toContain('The task was not changed. It has left the backlog.');
     expect(closed).toBe(0);

@@ -1,4 +1,7 @@
-// Which file a word with "@" in front may mean.
+// The files of the workspace, offered while a word with "@" in front is typed.
+import { api } from '../api/client';
+import { basename } from '../lib/paths';
+import type { Source, Suggestion } from '../ui/markdown/useSuggestions';
 
 export interface MentionQuery {
   query: string;
@@ -41,3 +44,18 @@ export function filterMentionFiles(
   scored.sort((a, b) => (b.score - a.score) || a.f.localeCompare(b.f));
   return scored.slice(0, limit).map((s) => s.f);
 }
+
+const suggest = (file: string): Suggestion => ({ insert: `@${file} `, label: basename(file), hint: file });
+
+export const fileSource: Source = {
+  sign: '@',
+  icon: 'at',
+  name: 'Name a file',
+  at(text, caret) {
+    const word = mentionQueryAt(text, caret);
+    return word && { query: word.query, from: word.atIdx };
+  },
+  load: async () => ((await api<{ files: string[] | null }>('GET', '/api/files')).files ?? []).map(suggest),
+  match: (all, query) => filterMentionFiles(all.map((s) => s.hint), query).map(suggest),
+  failed: 'The files could not be loaded.',
+};

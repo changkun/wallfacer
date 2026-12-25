@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
-import { alerts, control, fill, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import type { Task } from '../api/types';
 import { useTaskStore } from '../stores/tasks';
@@ -27,8 +27,6 @@ async function open(routines: Task[], answers: Parameters<typeof serve>[0] = {})
   return { ...page, server, tasks };
 }
 const row = (name: string) => [...document.querySelectorAll('li')].find((el) => el.textContent!.includes(name))!;
-const field = (label: string) => [...document.querySelectorAll<HTMLInputElement>('input, textarea')].find((el) =>
-  (el.getAttribute('aria-label') ?? el.closest('label')?.textContent ?? '').trim().startsWith(label))!;
 
 test('a routine shows its name, its fleet, and when it runs', async () => {
   await open([aRoutine(), aRoutine({ id: 'r2', title: '', prompt: 'Sum up the week\nfor everybody', routine_enabled: false }), aTask({ title: 'An ordinary task' })]);
@@ -106,7 +104,7 @@ test('a refused change stays in the dialog with its reason', async () => {
   await fill(field('Name'), 'Yearly cleanup');
   await press('Save');
   expect(alerts()).toContain('The routine was not changed. This routine does not exist or was deleted.');
-  expect(field('Name').value).toBe('Yearly cleanup');
+  expect(textIn(field('Name'))).toBe('Yearly cleanup');
 });
 
 test('closing the dialog asks before the changes are lost', async () => {
@@ -116,7 +114,7 @@ test('closing the dialog asks before the changes are lost', async () => {
   const question = useDialogStore();
   await press('Cancel');
   expect(JSON.stringify(question.$state)).toContain('Leave without saving?');
-  expect(field('Name').value).toBe('Other');
+  expect(textIn(field('Name'))).toBe('Other');
 });
 
 test('it asks before the page is left with a routine that is not saved', async () => {
@@ -128,5 +126,5 @@ test('it asks before the page is left with a routine that is not saved', async (
   useDialogStore().dismiss();
   await leaving;
   expect(router.currentRoute.value.path).toBe('/routines');
-  expect(field('Name').value).toBe('Three ideas');
+  expect(textIn(field('Name'))).toBe('Three ideas');
 });

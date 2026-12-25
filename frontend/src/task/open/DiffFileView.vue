@@ -3,7 +3,10 @@
 // opens a field below it; what is written there goes with the next reply.
 import { computed, nextTick, ref, watch } from 'vue';
 import { plural } from '../../lib/format';
+import { fileSource } from '../../chat/mentions';
 import AppIcon from '../../ui/AppIcon.vue';
+import MarkdownField from '../../ui/markdown/MarkdownField.vue';
+import MarkdownText from '../../ui/MarkdownText.vue';
 import type { DiffFile, DiffLine } from './diff';
 import { highlight } from './highlight';
 import { placeOf, useReplyStore } from './reply';
@@ -21,6 +24,7 @@ const replies = useReplyStore();
 const open = ref(props.file.lines.length <= LONG);
 const writing = ref('');
 const root = ref<HTMLElement | null>(null);
+const field = ref<InstanceType<typeof MarkdownField>[]>([]);
 
 // Colours take time on a long file, and are not needed while it is closed.
 const colours = computed(() => (open.value ? highlight(props.file) : null));
@@ -36,7 +40,7 @@ async function write(line: DiffLine) {
   if (!comments.value.has(place(line))) replies.comment(props.taskId, props.file, line, '');
   writing.value = place(line);
   await nextTick();
-  root.value?.querySelector<HTMLElement>('.diff-comment textarea')?.focus();
+  field.value[0]?.focus();
 }
 /** Leaves the field; a comment without words goes away. */
 function finish(at: string) {
@@ -91,18 +95,19 @@ watch(() => props.target, async (at) => {
             <span v-else class="diff-line__code">{{ line.text }}</span>
           </div>
           <div v-if="taskId && comments.has(place(line))" class="diff-comment">
-            <template v-if="writing === place(line)">
-              <textarea
-                class="field" rows="2" :value="comments.get(place(line))!.text" :aria-label="`Comment on line ${line.newLine ?? line.oldLine}`" placeholder="What should be different here?"
-                @input="replies.comment(taskId, file, line, ($event.target as HTMLTextAreaElement).value)" @keydown="onKeydown($event, place(line))"
-              />
-              <div class="diff-comment__tools">
-                <span class="diff-file__quiet">Goes with your next reply.</span>
-                <button type="button" class="btn quiet" @click="replies.remove(taskId, place(line))">Remove</button>
-                <button type="button" class="btn sm" @click="finish(place(line))">OK</button>
-              </div>
-            </template>
-            <button v-else type="button" class="diff-comment__text" title="Change the comment" @click="write(line)">{{ comments.get(place(line))!.text || 'Nothing written yet' }}</button>
+            <MarkdownField
+              v-if="writing === place(line)" ref="field" :model-value="comments.get(place(line))!.text" :rows="2" small :sources="[fileSource]"
+              :label="`Comment on line ${line.newLine ?? line.oldLine}`" placeholder="What should be different here?"
+              @update:model-value="replies.comment(taskId, file, line, $event)" @keydown="onKeydown($event, place(line))"
+            >
+              <span class="diff-file__quiet diff-comment__note">Goes with your next reply.</span>
+              <button type="button" class="btn quiet" @click="replies.remove(taskId, place(line))">Remove</button>
+              <button type="button" class="btn sm" @click="finish(place(line))">OK</button>
+            </MarkdownField>
+            <div v-else class="diff-comment__text">
+              <MarkdownText typed :text="comments.get(place(line))!.text || 'Nothing written yet'" @click="write(line)" />
+              <button type="button" class="icon-btn sm" aria-label="Change the comment" title="Change the comment" @click="write(line)"><AppIcon name="edit" :size="13" /></button>
+            </div>
           </div>
         </template>
       </template>
@@ -266,30 +271,22 @@ watch(() => props.target, async (at) => {
   margin: 4px 14px 6px calc(var(--margin) + 106px);
   font-family: var(--font-sans);
 }
-.diff-comment > textarea {
-  min-height: 0;
-  background: var(--bg-card);
-}
-.diff-comment__tools {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-}
-.diff-comment__tools > span {
-  margin-right: auto;
+.diff-comment__note {
+  margin-left: auto;
 }
 .diff-comment__text {
-  width: 100%;
-  padding: 7px 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 6px 6px 12px;
   border: 1px solid var(--rule-2);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-lg);
   background: var(--bg-card);
-  font: var(--fs-base) / 1.5 var(--font-sans);
-  color: var(--ink);
-  text-align: left;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+}
+.diff-comment__text > .markdown-text {
+  flex: 1;
+  font-size: var(--fs-base);
+  line-height: 1.5;
   cursor: pointer;
 }
 @media (max-width: 720px) {
