@@ -29,6 +29,8 @@ import (
 	"latere.ai/x/pkg/cmdexec"
 	"latere.ai/x/pkg/dircp"
 	"latere.ai/x/pkg/gitutil"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // An entry is a file, a link or a folder, as far as it counts as changed.
@@ -95,7 +97,7 @@ func FirstCommit(dir string) (string, error) {
 func recordFile(dir string) string { return filepath.Join(dir, ".git", "wallfacer-folder.json") }
 
 func remember(dir string, was tree) error {
-	raw, err := json.Marshal(was)
+	raw, err := json.Marshal(was, jsonopt.Write)
 	if err != nil {
 		return err
 	}
@@ -115,7 +117,7 @@ func recall(dir string) (tree, error) {
 		return nil, err
 	}
 	was := tree{}
-	if err := json.Unmarshal(raw, &was); err != nil {
+	if err := json.Unmarshal(raw, &was, jsonopt.Read); err != nil {
 		return nil, fmt.Errorf("%s: %w", recordFile(dir), err)
 	}
 	return was, nil
