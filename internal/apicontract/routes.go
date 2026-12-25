@@ -534,6 +534,11 @@ var Routes = []Route{
 		Tags:        []string{"shipping", "github"},
 	},
 	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/shipping/continue", Name: "ContinuePull",
+		Description: "Make a task that goes on with the pull request of somebody else: failed checks, a conflict, reviews",
+		Tags:        []string{"shipping", "github"},
+	},
+	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/shipping/repair", Name: "RepairBranch",
 		Description: "Have an agent repair a branch whose checks fail, in the task it comes from or in a new one",
 		Tags:        []string{"shipping", "github"},

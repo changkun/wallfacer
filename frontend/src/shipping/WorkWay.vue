@@ -46,7 +46,7 @@ const problem = computed(() => {
     </ol>
     <p v-if="problem" class="way__problem">{{ problem }}</p>
     <div v-if="pull" class="way__actions">
-      <AgentButton v-if="pull.tell" class="quiet" :of="{ folder: way.folder, number: pull.number }" @told="$emit('changed')">Send to the agent</AgentButton>
+      <AgentButton v-if="pull.tell" to="tell" class="quiet" :of="{ folder: way.folder, number: pull.number }" @told="$emit('changed')">Send to the agent</AgentButton>
       <MergeButton v-else-if="mergeable(pull)" :pull="pull" :folder="way.folder" :branch="way.branch" @merged="$emit('changed')" />
       <UpdateButton v-else-if="pull.update && needsUpdate(way)" :task="task" :branch="way.branch" @updated="$emit('changed')" />
       <button v-if="!commenting" type="button" class="btn quiet" @click="commenting = true">Comment</button>

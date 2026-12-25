@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 166,
+  "route_count": 167,
   "routes": [
     {
       "method": "GET",
@@ -787,6 +787,16 @@
       "pattern": "/api/o/{org}/w/{workspace}/shipping/tell",
       "name": "TellOfPull",
       "description": "Tell the agent of a task what its pull request needs: failed checks, a conflict, reviews",
+      "tags": [
+        "shipping",
+        "github"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/shipping/continue",
+      "name": "ContinuePull",
+      "description": "Make a task that goes on with the pull request of somebody else: failed checks, a conflict, reviews",
       "tags": [
         "shipping",
         "github"

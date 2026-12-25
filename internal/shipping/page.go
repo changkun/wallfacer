@@ -81,6 +81,9 @@ type Pull struct {
 	Tell bool `json:"tell"`
 	// Update is true when it is behind and a sync of its task changes that.
 	Update bool `json:"update"`
+	// Continue is true for one without a task when there is something to do in it that
+	// a new task could do.
+	Continue bool `json:"continue"`
 }
 
 // Repository is one repository of the workspace, with its branch.
@@ -448,7 +451,10 @@ func (p *Page) coming(s Source, work []Work) {
 		case inTask[pull.ID]:
 			mine++
 		default:
-			p.Others = append(p.Others, Coming{Repository: s.Name, Pull: s.pull(pull)})
+			shown := s.pull(pull)
+			// Its reviews are only known when it was asked for.
+			shown.Continue = !pull.Fork && (len(NewsOf(pull, nil)) > 0 || len(pull.AskedBy) > 0)
+			p.Others = append(p.Others, Coming{Repository: s.Name, Pull: shown})
 		}
 	}
 	p.OthersTotal += max(s.Known.State.PullsTotal-mine, 0)

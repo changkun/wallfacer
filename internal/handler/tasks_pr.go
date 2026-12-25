@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"cmp"
 	"errors"
 	"maps"
 	"net/http"
@@ -83,7 +84,7 @@ func (h *Handler) branchOnGitHub(task *store.Task) (githubBranch, bool) {
 		if onto == "" {
 			onto = "main"
 		}
-		return githubBranch{folder: folder, repo: repo, name: task.BranchName, onto: onto}, true
+		return githubBranch{folder: folder, repo: repo, name: cmp.Or(task.Pulls[folder].Branch, task.BranchName), onto: onto}, true
 	}
 	return githubBranch{}, false
 }

@@ -105,6 +105,16 @@ test('what a pull request needs is sent to the agent of its task', async () => {
   expect(useToastStore().toasts.map((t) => t.message)).toEqual(['“Faster search” has it, and works on it later']);
 });
 
+test('an agent goes on with the pull request of somebody else', async () => {
+  const theirs = (over = {}) => ({ repository: 'tally', task: null, place: 0, pull: aPull({ title: 'Newer tools', author: 'bob', ...over }) });
+  const page = aPage({ others: [theirs({ continue: true }), theirs({ number: 9, title: 'Typo' })], others_total: 2 });
+  const server = await open(page, { 'POST /shipping/continue': { task: { id: 't9', title: 'Newer tools' }, works: true } });
+  expect(rows('By others')[1]).not.toContain('Continue');
+  await press('Continue in a task');
+  expect(server.sent('POST /shipping/continue')).toEqual([{ folder: '/code/tally', number: 8 }]);
+  expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The agent of “Newer tools” works on it']);
+});
+
 test('a pull request that is behind is updated by a press', async () => {
   const behind = (over = {}) => aPull({ behind: true, update: true, ...over });
   const server = await open(aPage({

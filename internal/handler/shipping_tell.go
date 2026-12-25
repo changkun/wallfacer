@@ -154,13 +154,16 @@ func (b *Board) send(ctx context.Context, id uuid.UUID, letter shipping.Letter, 
 	return works, err
 }
 
+// pullName names a pull request in a request.
+type pullName struct {
+	Folder string `json:"folder"`
+	Number int    `json:"number"`
+}
+
 // TellOfPull tells the agent of a task what its pull request needs: checks that
 // failed, a conflict, and what reviews ask for.
 func (b *Board) TellOfPull(w http.ResponseWriter, r *http.Request) {
-	req, ok := decodeBody[struct {
-		Folder string `json:"folder"`
-		Number int    `json:"number"`
-	}](w, r)
+	req, ok := decodeBody[pullName](w, r)
 	if !ok {
 		return
 	}

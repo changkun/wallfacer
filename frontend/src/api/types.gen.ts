@@ -774,6 +774,11 @@ export interface PullRef {
   number: number;
   url: string;
   /**
+   * Branch is the one that it has on the host, and empty when that is the branch
+   * of the task.
+   */
+  branch?: string;
+  /**
    * Head is the last commit that a landing has pushed to it, or empty when
    * somebody else has opened it. Once it is merged, it is the last commit that
    * was merged.
@@ -1244,6 +1249,11 @@ export interface ShippingPull {
   tell: boolean;
   /** Update is true when it is behind and a sync of its task changes that. */
   update: boolean;
+  /**
+   * Continue is true for one without a task when there is something to do in it that
+   * a new task could do.
+   */
+  continue: boolean;
 }
 
 /** A Reason is what was found in a repository that speaks for a choice. */

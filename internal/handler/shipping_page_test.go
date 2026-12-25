@@ -6,6 +6,7 @@ package handler_test
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -100,6 +101,12 @@ func (f *shippingFixture) state(t *testing.T, asked []any) any {
 		}
 		commits = append(commits, commit)
 	}
+	var pulls []map[string]any // without the reviews, which only those have that are asked for
+	for _, pull := range f.pulls {
+		pull = maps.Clone(pull)
+		delete(pull, "reviews")
+		pulls = append(pulls, pull)
+	}
 	return map[string]any{"data": map[string]any{
 		"asked":  slices.DeleteFunc(slices.Clone(f.pulls), func(p map[string]any) bool { return !slices.Contains(asked, p["id"]) }),
 		"viewer": map[string]any{"login": "me"},
@@ -108,7 +115,7 @@ func (f *shippingFixture) state(t *testing.T, asked []any) any {
 			"mergeQueue":       f.queue,
 			"deployments":      map[string]any{"nodes": f.deploys},
 			"ref":              map[string]any{"target": map[string]any{"history": map[string]any{"nodes": commits}}},
-			"pullRequests":     map[string]any{"totalCount": len(f.pulls), "nodes": f.pulls},
+			"pullRequests":     map[string]any{"totalCount": len(pulls), "nodes": pulls},
 		},
 	}}
 }
