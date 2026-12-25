@@ -5,6 +5,7 @@ package runner_test
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -112,5 +113,30 @@ func TestTakeOver_AnotherPullForTheBranch(t *testing.T) {
 	wantOnHost(t, got, repo, 2)
 	if all := h.proposed(); len(all) != 1 || all[0].Branch != "typo" || got.Pulls[repo].Branch != "typo" {
 		t.Errorf("opened %+v, stored %+v", all, got.Pulls[repo])
+	}
+}
+
+// TestTakeOver_NotThere has nothing left of a pull request that cannot be taken over.
+func TestTakeOver_NotThere(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b, h := onHost(t, pull, nil, repo)
+	theirs := h.byAnother(repo, "typo")
+	id := uuid.New()
+	git(t, repo, "branch", "task/"+id.String()[:8]) // in the way of the one that is made
+	deleted := github.Pull{ID: "P7", Number: 7, Branch: "gone", Head: strings.Repeat("7", 40)}
+	for what, of := range map[string]struct {
+		id   uuid.UUID
+		pull github.Pull
+	}{
+		"its commits are not on the remote": {uuid.New(), deleted},
+		"git makes no branch for it":        {id, theirs},
+	} {
+		if work, err := b.TakeOver(t.Context(), of.id, repo, "main", of.pull); err == nil || work.Branch != "" {
+			t.Errorf("%s: %+v, %v", what, work, err)
+		}
+	}
+	if trees := git(t, repo, "worktree", "list", "--porcelain"); strings.Count(trees, "worktree ") != 1 {
+		t.Errorf("a working copy is left:\n%s", trees)
 	}
 }
