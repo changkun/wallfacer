@@ -101,14 +101,18 @@ type Proposal struct {
 	// Source is the sentence that it is about, and Found whether it was said.
 	Source string `json:"source"`
 	Found  bool   `json:"found"`
-	// Same is what has this purpose already.
-	Same      *Same  `json:"same,omitzero"`
+	// Same is what had this purpose before.
+	Same      *Link  `json:"same,omitzero"`
 	Dismissed bool   `json:"dismissed,omitzero"`
 	Task      string `json:"task,omitempty"` // the ID of the task that it became
+	Spec      *Link  `json:"spec,omitzero"`  // the spec that was written for it
 }
 
 // Open reports whether nobody has decided about the proposal.
-func (p Proposal) Open() bool { return !p.Dismissed && p.Task == "" }
+func (p Proposal) Open() bool { return !p.Dismissed && p.Task == "" && p.Spec == nil }
+
+// WantsSpec reports whether a spec may be written for the proposal, which has none yet.
+func (p Proposal) WantsSpec() bool { return p.Open() && (p.Same == nil || p.Same.Kind != KindSpec) }
 
 // A Kind is what something to do should become.
 //
@@ -121,10 +125,10 @@ const (
 	KindSpec Kind = "spec"
 )
 
-// A Same is a task or a spec that was there before a proposal.
+// A Link names a task or a spec of the workspace.
 //
-//ts:export NoteSame
-type Same struct {
+//ts:export NoteLink
+type Link struct {
 	Kind   Kind   `json:"kind"`
 	ID     string `json:"id"`               // of the task, or the path of the spec
 	Folder string `json:"folder,omitempty"` // of the spec

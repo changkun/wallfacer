@@ -70,7 +70,7 @@ func answer(t *testing.T, summary string, items ...todo) string {
 }
 
 // writeUp begins and ends the write-up of a note.
-func writeUp(t *testing.T, f notes.Folder, id string, a *answers, known ...notes.Same) notes.Note {
+func writeUp(t *testing.T, f notes.Folder, id string, a *answers, known ...notes.Link) notes.Note {
 	t.Helper()
 	if n, err := f.Begin(id); err != nil || n.WriteUp.State != notes.Writing {
 		t.Fatalf("Begin = %+v, %v", n.WriteUp, err)
@@ -94,7 +94,7 @@ func TestWriteUp(t *testing.T) {
 		Transcript: []notes.Line{{Speaker: "Anna", Text: "We ship on Friday."}},
 	})
 	a := &answers{texts: []string{answer(t, "It was about version 2.", todo{Title: "Ship", For: "Ben", Source: "We ship on Friday."})}}
-	n = writeUp(t, f, n.ID, a, notes.Same{Kind: notes.KindTask, ID: "1", Title: "Fix the login"})
+	n = writeUp(t, f, n.ID, a, notes.Link{Kind: notes.KindTask, ID: "1", Title: "Fix the login"})
 	const text = `## Summary
 
 It was about version 2.
@@ -207,8 +207,8 @@ func TestWriteUp_Sources(t *testing.T) {
 // TestWriteUp_Same checks that a proposal names what has its purpose already, by the word
 // of the agent or by its title.
 func TestWriteUp_Same(t *testing.T) {
-	task := notes.Same{Kind: notes.KindTask, ID: "1", Title: "Repair the sign-in"}
-	spec := notes.Same{Kind: notes.KindSpec, ID: "specs/a.md", Folder: "/code", Title: "Dark mode"}
+	task := notes.Link{Kind: notes.KindTask, ID: "1", Title: "Repair the sign-in"}
+	spec := notes.Link{Kind: notes.KindSpec, ID: "specs/a.md", Folder: "/code", Title: "Dark mode"}
 	f, _, n := newNote(t, notes.New{Text: "Fix the login. Dark mode. Rename."})
 	n = writeUp(t, f, n.ID, &answers{texts: []string{answer(t, "S.",
 		todo{Title: "Fix the login", Source: "Fix the login.", Same: "T1"}, todo{Title: "dark-mode", Source: "Dark mode.", Kind: "spec"}, todo{Title: "Rename", Source: "Rename."},

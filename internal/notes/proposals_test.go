@@ -98,3 +98,21 @@ func TestDismiss(t *testing.T) {
 		t.Errorf("no proposal gives %v", err)
 	}
 }
+
+// TestFindSpecs checks that a proposal is linked to a spec that was written for it, and
+// not to one that was there before.
+func TestFindSpecs(t *testing.T) {
+	old := notes.Link{Kind: notes.KindSpec, ID: "specs/old.md", Folder: "/code", Title: "Dark mode"}
+	written := notes.Link{Kind: notes.KindSpec, ID: "specs/ship.md", Folder: "/code", Title: "ship IT"}
+	f, _, n := newNote(t, notes.New{Text: "Ship it. Dark mode."})
+	n = writeUp(t, f, n.ID, &answers{texts: []string{answer(t, "S.", todo{Title: "Ship it", Source: "Ship it.", Kind: "spec"}, todo{Title: "Dark mode", Source: "Dark mode.", Kind: "spec"})}}, old)
+	if n, err := f.FindSpecs(n.ID, []notes.Link{old}); err != nil || n.Proposals[0].Spec != nil || n.Proposals[1].Spec != nil {
+		t.Errorf("before a spec is written: %+v, %v", n.Proposals, err)
+	}
+	if n, err := f.FindSpecs(n.ID, []notes.Link{old, written}); err != nil || n.Proposals[0].Spec == nil || *n.Proposals[0].Spec != written || n.Proposals[0].Open() || n.Proposals[1].Spec != nil {
+		t.Errorf("after it was written: %+v, %v", n.Proposals, err)
+	}
+	if n, err := f.FindSpecs(n.ID, nil); err != nil || n.Proposals[0].Spec == nil {
+		t.Errorf("after it got another title: %+v, %v", n.Proposals, err)
+	}
+}

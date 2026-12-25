@@ -97,7 +97,7 @@ func (f Folder) failed(id string, why Problem) error {
 // workspace, so that nothing is proposed twice.
 //
 // When it fails, the note says why, and the error is for the log.
-func (f Folder) WriteUp(ctx context.Context, id string, agent Agent, known []Same) error {
+func (f Folder) WriteUp(ctx context.Context, id string, agent Agent, known []Link) error {
 	n, err := f.Read(id)
 	if err != nil {
 		return err
@@ -118,10 +118,10 @@ func (f Folder) WriteUp(ctx context.Context, id string, agent Agent, known []Sam
 }
 
 // labelsOf names what there is already, for an agent that answers with one of the names.
-func labelsOf(known []Same) []string {
+func labelsOf(known []Link) []string {
 	labels := make([]string, len(known))
-	for i, same := range known {
-		labels[i] = fmt.Sprintf("%s%d", map[Kind]string{KindTask: "T", KindSpec: "S"}[same.Kind], i+1)
+	for i, link := range known {
+		labels[i] = fmt.Sprintf("%s%d", map[Kind]string{KindTask: "T", KindSpec: "S"}[link.Kind], i+1)
 	}
 	return labels
 }
@@ -164,7 +164,7 @@ func eventText(e *calendar.Event) string {
 type writer struct {
 	agent Agent
 	event string
-	known []Same
+	known []Link
 	mark  string
 }
 
@@ -219,7 +219,7 @@ func (w writer) ask(ctx context.Context, d prompts.NoteData) (answer, error) {
 }
 
 // finish puts an answer into the note. heard is how many lines the agent knew.
-func (f Folder) finish(id string, heard int, a answer, known []Same) error {
+func (f Folder) finish(id string, heard int, a answer, known []Link) error {
 	changing.Lock()
 	defer changing.Unlock()
 	n, err := f.read(id)
@@ -253,7 +253,7 @@ func (f Folder) finish(id string, heard int, a answer, known []Same) error {
 
 // proposalsOf makes proposals of what there is to do, without those that the note has.
 // said is the letters of everything that was said.
-func proposalsOf(todo []toDo, said string, has []Proposal, known []Same) []Proposal {
+func proposalsOf(todo []toDo, said string, has []Proposal, known []Link) []Proposal {
 	labels := labelsOf(known)
 	var all []Proposal
 	for _, t := range todo {
@@ -265,7 +265,7 @@ func proposalsOf(todo []toDo, said string, has []Proposal, known []Same) []Propo
 		p.Found = isIn(said, p.Source)
 		k := slices.Index(labels, t.Same)
 		if k < 0 {
-			k = slices.IndexFunc(known, func(s Same) bool { return letters(s.Title) == title })
+			k = slices.IndexFunc(known, func(l Link) bool { return letters(l.Title) == title })
 		}
 		if k >= 0 {
 			p.Same = &known[k]
