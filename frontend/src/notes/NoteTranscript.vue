@@ -5,12 +5,13 @@ import { playTime } from '../lib/format';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
 import { readTranscript, type Note } from './server';
+import SoundPlayer from './SoundPlayer.vue';
 import TranscriptDialog from './TranscriptDialog.vue';
 
 const props = defineProps<{ note: Note }>();
 const emit = defineEmits<{ change: [Note] }>();
 
-const transcript = useResource((signal) => readTranscript(props.note.id, signal), { reloadOn: [() => props.note.transcript] });
+const transcript = useResource((signal) => readTranscript(props.note.id, signal), { reloadOn: [() => props.note.transcript, () => props.note.sound?.heard] });
 // The name stands once over what somebody says in one go.
 const lines = computed(() => (transcript.data.value ?? []).map((line, i, all) => ({ ...line, goesOn: i > 0 && all[i - 1].speaker === line.speaker })));
 
@@ -22,6 +23,7 @@ function added(note: Note) {
 </script>
 
 <template>
+  <SoundPlayer v-if="note.sound?.state && note.sound.state !== 'recording'" :note="note" @change="emit('change', $event)" />
   <LoadState :of="transcript" failed="The transcript could not be loaded." :is-empty="(all) => !all.length">
     <template #default>
       <ol class="said">

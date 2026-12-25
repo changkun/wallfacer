@@ -100,7 +100,9 @@ describe('only bars are glass', () => {
     const users = walk(resolve(root, 'src'), '.vue').filter((f) => /\bfrost\b/.test(read(rel(f)).split(/<style[^>]*>/)[0])).map((f) => f.split('/').at(-1)).sort();
     expect(users).toEqual([
       'AppLayout.vue', // the line that says the server cannot be reached
-      'BoardColumn.vue', 'ChatList.vue', 'ChatPage.vue', 'ChatWindow.vue', 'ConversationView.vue', 'ReadingView.vue', 'ServerApp.vue', 'Topbar.vue',
+      'BoardColumn.vue', 'ChatList.vue', 'ChatPage.vue', 'ChatWindow.vue', 'ConversationView.vue', 'ReadingView.vue',
+      'RecordingLine.vue', // the line that says that this window records
+      'ServerApp.vue', 'Topbar.vue',
     ]);
   });
 

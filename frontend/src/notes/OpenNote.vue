@@ -15,8 +15,10 @@ import { titleOf } from './facts';
 import NoteBrief from './NoteBrief.vue';
 import NoteConflict from './NoteConflict.vue';
 import NoteSide from './NoteSide.vue';
+import NoteSound from './NoteSound.vue';
 import { useNoteText } from './noteText';
 import NoteTranscript from './NoteTranscript.vue';
+import RecordButton from './RecordButton.vue';
 import { deleteNote, type Note } from './server';
 import WriteUpLine from './WriteUpLine.vue';
 
@@ -41,7 +43,7 @@ const deleting = useAction(async () => {
 }, { failed: 'The note was not deleted.', done: 'The note was deleted.' });
 async function remove() {
   const sure = await dialog.confirm({
-    title: `Delete “${titleOf(props.note)}”?`, message: 'Its text and its transcript are deleted for good. Tasks and specs that came of it stay.',
+    title: `Delete “${titleOf(props.note)}”?`, message: 'Its text, its transcript and its recording are deleted for good. Tasks and specs that came of it stay.',
     confirmLabel: 'Delete the note', danger: true,
   });
   if (sure) void deleting.run();
@@ -51,6 +53,7 @@ async function remove() {
 <template>
   <header class="note__head">
     <input v-model="title" class="note__title" type="text" aria-label="Title" placeholder="Title" autocomplete="off">
+    <RecordButton :note="note" />
     <AppMenu :items="[{ id: 'delete', label: 'Delete note', icon: 'trash', danger: true }]" label="More for this note" button-class="icon-btn" :disabled="deleting.busy()" @select="remove" />
   </header>
   <p class="note__when">
@@ -60,6 +63,7 @@ async function remove() {
   <p v-if="error" class="note__error" role="alert">{{ error }} <button type="button" class="btn quiet" @click="typed.save()">Try again</button></p>
   <p v-if="note.broken" class="note__error" role="alert">The file note.json of this note cannot be read, so its time, its people and what there is to do are missing. The text is complete.</p>
   <NoteConflict v-if="other" :mine="{ title, text }" :other="other" @mine="typed.keepMine()" @other="typed.keepOther()" />
+  <NoteSound :note="note" @change="emit('change', $event)" />
   <WriteUpLine :note="note" :something="something" :before="typed.save" @change="emit('change', $event)" />
 
   <div class="note__columns">

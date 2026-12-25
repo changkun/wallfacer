@@ -1,17 +1,30 @@
 <script setup lang="ts">
 // One note, as the server has it now.
+import { watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { NOTES } from '../lib/links';
+import { useRecorder } from '../recording/recorder';
 import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
+import { titleOf } from './facts';
 import { useKeptUp } from './keptUp';
 import OpenNote from './OpenNote.vue';
-import { readNote, type Note } from './server';
+import { addressOf, readNote, type Note } from './server';
 
 const props = defineProps<{ id: string }>();
 const note = useResource((signal) => readNote(props.id, signal));
-useKeptUp(note.reload, () => [note.data.value?.write_up, note.data.value?.brief].some((written) => written?.state === 'writing'));
+useKeptUp(note.reload, () => [note.data.value?.write_up, note.data.value?.brief].some((written) => written?.state === 'writing')
+  || ['waiting', 'listening'].includes(note.data.value?.sound?.state ?? ''));
+const recorder = useRecorder();
+watch(() => recorder.state, (is) => {
+  const { ended } = recorder;
+  if (is === 'idle' && ended?.address === addressOf(props.id)) put(ended.note);
+  else void note.reload();
+});
+watch([() => recorder.note?.address, () => note.data.value?.title], () => {
+  if (note.data.value) recorder.renamed(addressOf(note.data.value.id), titleOf(note.data.value));
+});
 /** Shows the note as an action left it. What was asked for before that is dropped. */
 function put(now: Note) {
   note.data.value = now;

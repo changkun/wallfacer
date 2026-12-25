@@ -36,3 +36,6 @@ export function noteIn(path: string): string | undefined {
   if (page !== NOTES) return undefined;
   try { return decodeURIComponent(id); } catch { return id; }
 }
+
+/** Where the person chooses what writes down what is said. */
+export const SETTINGS_RECORDING: RouteLocationPathRaw = { path: '/settings', query: { tab: 'recording' } };

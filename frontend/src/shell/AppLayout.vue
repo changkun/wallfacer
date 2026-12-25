@@ -22,6 +22,7 @@ import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import AppRail from './AppRail.vue';
 import CommandPalette from './CommandPalette.vue';
+import RecordingLine from './RecordingLine.vue';
 import ShortcutsDialog from './ShortcutsDialog.vue';
 import Topbar from './Topbar.vue';
 import WorkspaceDialog from './WorkspaceDialog.vue';
@@ -86,6 +87,7 @@ useShortcuts({
       <p v-if="connection.offline" class="app-offline frost" role="status">
         <AppIcon name="warning" /> No connection to Wallfacer. What you see may be out of date. Trying again…
       </p>
+      <RecordingLine />
       <DockWorkspace><slot v-if="ready" /></DockWorkspace>
       <div v-if="ui.switchingWorkspace" class="app-switching" role="status">
         <AppIcon name="spinner" :size="24" /> Opening the workspace…
