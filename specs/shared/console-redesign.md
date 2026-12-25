@@ -125,10 +125,17 @@ size that a finger can hit.
 - **No logo on a working screen.** The person knows which program is open; the
   first line of the navigation is for what changes, the workspace. The mark is in
   the browser tab and under Settings › About.
-- **The mark is someone who faces a wall**: a dot in the accent and a tall bar in
-  ink, two shapes that can still be told apart at 16px. Pressed under Settings ›
-  About, the dot runs at the wall, bounces off it and comes to rest. The browser
-  tab, the icon of the app and the website still have the earlier wall of bricks.
+- **The mark is a wall with a person in it**: three courses of bricks on a dark
+  tile that make room for a deep blue circle, so that the gap is the same on every
+  side and as wide as a joint. No corner is sharp, also where a brick gives way. One
+  gradient goes through the whole wall, from a dull blue to a dull red. The bricks
+  are duller than the circle, which is the brightest thing in the tile; white ones
+  stood out more than it did, and a flat color for each course looked like a flag.
+  The colors are its own, and no palette changes them. Pressed under Settings ›
+  About, the bricks leave and are laid again from the ground up.
+- **The mark is drawn once**, in `ui/brand.svg`. The console shows that file, and
+  `ui-shots/regen.sh` makes the icon of the app from it, which the browser tab and
+  the website use.
 - **The accent is not the color of the main button.** The button that starts work
   is ink in every palette, and so is a switch that is on. The accent marks links,
   the focus and what is new. With five colors for states beside it, a colored button

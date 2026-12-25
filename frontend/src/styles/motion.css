@@ -91,18 +91,14 @@ details[open] > :not(summary) {
 }
 
 /* ---- the mark ----
-   In units of its drawing, in which the dot is 2.5 away from the wall. */
-@keyframes run-at-wall {
-  0% { transform: none; animation-timing-function: ease-out; }
-  22% { transform: translateX(-2.4px) scale(0.94, 1.04); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
-  36% { transform: translateX(2.5px) scale(1.04, 0.98); animation-timing-function: ease-out; }
-  41% { transform: translateX(2.5px) scale(0.74, 1.14); animation-timing-function: ease-out; }
-  62% { transform: translateX(-1.5px); animation-timing-function: ease-in-out; }
-  82% { transform: translateX(0.5px); animation-timing-function: ease-in-out; }
+   In units of its drawing, which is 100 wide. --x and --y are the way a brick leaves. */
+@keyframes lay-again {
+  0% { transform: none; animation-timing-function: ease-in; }
+  28%, 50% { opacity: 0; transform: translate(calc(var(--x) * 12), calc(var(--y) * 12)) scale(0.8); animation-timing-function: cubic-bezier(0.3, 1.3, 0.5, 1); }
+  100% { opacity: 1; transform: none; }
 }
-@keyframes take-hit {
-  36% { transform: none; animation-timing-function: ease-out; }
-  44% { transform: rotate(5deg); animation-timing-function: ease-in-out; }
-  60% { transform: rotate(-2deg); animation-timing-function: ease-in-out; }
-  76% { transform: rotate(0.8deg); animation-timing-function: ease-in-out; }
+@keyframes wait-inside {
+  12% { transform: none; }
+  34%, 52% { transform: scale(1.2); }
+  80% { transform: scale(0.95); }
 }

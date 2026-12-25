@@ -5,7 +5,7 @@ These scripts start the console on demo data, open every screen of it in a real 
 | Command | What it does |
 |---|---|
 | `make ui-test` | Checks every screen. CI runs it as the job `ui-test` of [frontend.yml](../../../.github/workflows/frontend.yml). |
-| `frontend/scripts/ui-shots/regen.sh` | Takes all pictures of the guide and the README again, in light and dark. |
+| `frontend/scripts/ui-shots/regen.sh` | Takes all pictures of the guide and the README again, in light and dark, and makes the icon of the app from the drawing of the mark. |
 | `frontend/scripts/ui-shots/demo.sh bash` | Starts the console on the demo data and leaves it running until the shell is closed. |
 
 `SKIP_BUILD=1` uses the `./wallfacer` that is there, and `PORT` chooses the port (8097 at first). Nothing here calls a model or touches your own data: the demo has a home folder of its own, its agents are a stand-in, and its clock says that it is afternoon.
@@ -18,6 +18,7 @@ These scripts start the console on demo data, open every screen of it in a real 
 | `inspect.mjs` | The rules that hold for every screen. |
 | `checks.mjs` | Opens the scenes in four windows: desktop, desktop in dark, tablet and phone. |
 | `snap.mjs` | Takes pictures of chosen scenes. |
+| `icon.mjs` | Makes the icon of the app from `frontend/src/ui/brand.svg`. |
 | `seed.mjs`, `seed/` | Write the demo data: a day of work on tally, a small time tracker. The head of `seed.mjs` says which file writes what. |
 | `ids.mjs` | The tasks, routines and chats that the demo data and the scenes both name. |
 | `agent.mjs` | The stand-in for Claude Code and Codex. It answers at once, except for the task about signing out, on which it works until the server stops. |
