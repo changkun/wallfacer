@@ -26,10 +26,15 @@ func at(t *testing.T, s string) time.Time {
 	return v
 }
 
+// bookIn returns the book in a folder of a person who has connected no calendar.
+func bookIn(dir string) *calendar.Book {
+	return calendar.NewBook(dir, calendar.NewAccounts(dir, nil, nil))
+}
+
 // starts are the events between two times, as the person reads them.
 func starts(t *testing.T, b *calendar.Book, from, to string) []string {
 	t.Helper()
-	_, events, err := b.Read(t.Context(), at(t, from), at(t, to))
+	_, events, _, err := b.Read(t.Context(), at(t, from), at(t, to))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +71,7 @@ func want(t *testing.T, got []string, want ...string) {
 
 func TestEventsOfOnesOwn(t *testing.T) {
 	dir := t.TempDir()
-	b := calendar.NewBook(dir)
+	b := bookIn(dir)
 	hour := func(s string) (time.Time, time.Time) { return at(t, s), at(t, s).Add(time.Hour) }
 
 	dentist := calendar.Entry{Title: " Dentist "}
@@ -98,7 +103,7 @@ func TestEventsOfOnesOwn(t *testing.T) {
 	}
 	planning.Title, planning.Until = "Weekly planning", new(at(t, "2027-01-11T23:59:00+01:00"))
 	save(t, b, planning)
-	b = calendar.NewBook(dir) // the server starts again
+	b = bookIn(dir) // the server starts again
 	want(t, starts(t, b, "2026-12-31T12:00:00+01:00", "2027-02-01T00:00:00+01:00"), "Mon 11 Jan 09:30 Weekly planning")
 
 	if err := b.Remove(planning.ID, nil); err != nil {
@@ -111,7 +116,7 @@ func TestEventsOfOnesOwn(t *testing.T) {
 }
 
 func TestEntryIsRefused(t *testing.T) {
-	b := calendar.NewBook(t.TempDir())
+	b := bookIn(t.TempDir())
 	now := time.Now()
 	for name, c := range map[string]struct {
 		entry calendar.Entry
@@ -137,7 +142,7 @@ func TestDamagedFileIsKept(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`[{"id":`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	b := calendar.NewBook(dir)
+	b := bookIn(dir)
 	if _, err := b.Save(calendar.Entry{Title: "a", Start: time.Now(), End: time.Now()}); err == nil {
 		t.Error("an event is saved over a file that cannot be read")
 	}
@@ -171,7 +176,7 @@ func follow(t *testing.T, b *calendar.Book, fn func()) []string {
 func TestRemindersComeOnceAndInTime(t *testing.T) {
 	dir := t.TempDir()
 	synctest.Test(t, func(t *testing.T) {
-		b := calendar.NewBook(dir)
+		b := bookIn(dir)
 		now := time.Now().UTC()
 		standup := save(t, b, calendar.Entry{
 			Title: "Standup", Start: now, End: now.Add(15 * time.Minute),
@@ -199,21 +204,21 @@ func TestRemindersComeOnceAndInTime(t *testing.T) {
 
 		// The server starts again: nothing is repeated.
 		time.Sleep(time.Until(at(t, "2000-01-10T08:55:00Z")))
-		b = calendar.NewBook(dir)
+		b = bookIn(dir)
 		got = follow(t, b, func() { time.Sleep(time.Hour) })
 		want(t, got, "Mon 08:55 remind Standup") // It was off at 8:50, and the event has not begun.
-		b = calendar.NewBook(dir)
+		b = bookIn(dir)
 		want(t, follow(t, b, func() { time.Sleep(time.Hour) }))
 
 		// It was off until long after the start.
 		time.Sleep(time.Until(at(t, "2000-01-11T09:05:00Z")))
-		b = calendar.NewBook(dir)
+		b = bookIn(dir)
 		want(t, follow(t, b, func() { time.Sleep(time.Hour) }))
 	})
 }
 
 func TestPlanForTheSeriesCountsForEachOfIt(t *testing.T) {
-	b := calendar.NewBook(t.TempDir())
+	b := bookIn(t.TempDir())
 	monday := at(t, "2027-01-04T09:00:00Z")
 	e := save(t, b, calendar.Entry{Title: "Standup", Start: monday, End: monday.Add(time.Hour), Repeat: &schedule.Daily{At: "09:00", Zone: "UTC"}})
 	for _, p := range []calendar.Plan{{Occurrence: &monday, Remind: new(30)}, {Remind: new(5)}} {
@@ -222,7 +227,7 @@ func TestPlanForTheSeriesCountsForEachOfIt(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	_, events, err := b.Read(t.Context(), monday, monday.AddDate(0, 0, 2))
+	_, events, _, err := b.Read(t.Context(), monday, monday.AddDate(0, 0, 2))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +241,7 @@ func TestPlanForTheSeriesCountsForEachOfIt(t *testing.T) {
 func TestMovedEventIsRemindedOfAgain(t *testing.T) {
 	dir := t.TempDir()
 	synctest.Test(t, func(t *testing.T) {
-		b := calendar.NewBook(dir)
+		b := bookIn(dir)
 		now := time.Now().UTC()
 		e := save(t, b, calendar.Entry{Title: "Review", Start: now.Add(2 * time.Hour), End: now.Add(3 * time.Hour)})
 		if err := b.Plan(calendar.Plan{Calendar: calendar.OwnCalendar, UID: e.ID, Remind: new(0)}, false); err != nil {
@@ -262,7 +267,7 @@ func TestMovedEventIsRemindedOfAgain(t *testing.T) {
 func TestReminderComesOnceWhenItCannotBeNoted(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "calendars")
 	synctest.Test(t, func(t *testing.T) {
-		b := calendar.NewBook(dir)
+		b := bookIn(dir)
 		now := time.Now()
 		for _, title := range []string{"Review", "Lunch"} {
 			e := save(t, b, calendar.Entry{Title: title, Start: now.Add(time.Minute), End: now.Add(time.Hour)})
@@ -289,12 +294,12 @@ func TestReminderComesOnceWhenItCannotBeNoted(t *testing.T) {
 }
 
 func TestPlans(t *testing.T) {
-	b := calendar.NewBook(t.TempDir())
+	b := bookIn(t.TempDir())
 	now := time.Now()
 	e := save(t, b, calendar.Entry{Title: "Review", Start: now, End: now.Add(time.Hour)})
 	planned := func() *calendar.Plan {
 		t.Helper()
-		_, events, err := b.Read(t.Context(), now.Add(-time.Minute), now.Add(time.Minute))
+		_, events, _, err := b.Read(t.Context(), now.Add(-time.Minute), now.Add(time.Minute))
 		if err != nil || len(events) != 1 {
 			t.Fatalf("%d events, %v", len(events), err)
 		}

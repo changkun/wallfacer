@@ -365,7 +365,8 @@ func (a *api) start(t *testing.T, workspaces *workspace.Manager) {
 		a.h.Close()
 		a.settle(t)
 	})
-	a.mux = edge.New(a.h, calendar.NewBook(t.TempDir())).Routes(metrics.NewRegistry(), edge.IndexViewData{}, fstest.MapFS{}, nil)
+	folder := t.TempDir()
+	a.mux = edge.New(a.h, calendar.NewBook(folder, calendar.NewAccounts(folder, nil, nil))).Routes(metrics.NewRegistry(), edge.IndexViewData{}, fstest.MapFS{}, nil)
 }
 
 // settle waits until nothing works in the background any more.

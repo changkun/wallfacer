@@ -7,9 +7,10 @@ import (
 	"context"
 	"path/filepath"
 	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
-
-	"latere.ai/x/pkg/pubsub"
 
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/schedule"
@@ -18,30 +19,54 @@ import (
 // A Book has everything that is coming for the person whose computer this is, and
 // what they planned for it.
 type Book struct {
-	own   *Own
-	plans *plans
+	own      *Own
+	accounts *Accounts
+	plans    *plans
 
-	// changed is told of every change of what Read returns.
-	changed *pubsub.Hub[struct{}]
+	viewers atomic.Int32 // who waits for changes to show them
 }
 
-// NewBook returns the book that is kept in a folder.
-func NewBook(dir string) *Book {
-	return &Book{
-		own:     &Own{file: kept[[]Entry]{path: filepath.Join(dir, "own.json")}},
-		plans:   &plans{file: kept[planFile]{path: filepath.Join(dir, "plans.json")}},
-		changed: pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0)),
+// NewBook returns the book that is kept in a folder, with the events of accounts. It
+// decides how often those are read.
+func NewBook(dir string, accounts *Accounts) *Book {
+	b := &Book{
+		own:      &Own{file: kept[[]Entry]{path: filepath.Join(dir, "own.json")}},
+		accounts: accounts,
+		plans:    &plans{file: kept[planFile]{path: filepath.Join(dir, "plans.json")}},
 	}
+	accounts.Watch(b.looked)
+	return b
 }
 
 // Changes returns a channel that says when Read would answer something else, until
-// stop is called.
+// stop is called. Meanwhile the calendars are read more often, because somebody looks
+// at them.
 func (b *Book) Changes() (_ <-chan struct{}, stop func()) {
-	id, wake := b.changed.SubscribeWake()
-	return wake, func() { b.changed.UnsubscribeWake(id) }
+	b.viewers.Add(1)
+	b.accounts.lookNow()
+	changes, end := b.accounts.Changes()
+	return changes, sync.OnceFunc(func() {
+		end()
+		b.viewers.Add(-1)
+	})
 }
 
-func (b *Book) tell() { b.changed.Publish(struct{}{}) }
+// tell says that Read would answer something else. Whoever waits for that hears of the
+// accounts in the same way.
+func (b *Book) tell() { b.accounts.tell() }
+
+// looked reports whether the calendars are to be read often: somebody looks at them, or
+// something will be done at an event that is moved perhaps.
+func (b *Book) looked(ctx context.Context) bool {
+	if b.viewers.Load() > 0 {
+		return true
+	}
+	now := schedule.Clock{}.Now()
+	_, events, _, err := b.Read(ctx, now, now.AddDate(0, 0, 1))
+	return err == nil && slices.ContainsFunc(events, func(e PlannedEvent) bool {
+		return e.Calendar != OwnCalendar && e.Plan != nil && !e.Plan.empty()
+	})
+}
 
 // A PlannedEvent is an event with what is planned for it.
 //
@@ -51,25 +76,31 @@ type PlannedEvent struct {
 	Plan *Plan `json:"plan,omitzero"`
 }
 
-// Read returns the calendars of the person, and the events between two times.
-func (b *Book) Read(ctx context.Context, from, to time.Time) ([]Calendar, []PlannedEvent, error) {
+// Read returns the calendars of the person, the events between two times, and the
+// accounts that could not be read. Of those it has what was read last.
+func (b *Book) Read(ctx context.Context, from, to time.Time) ([]Calendar, []PlannedEvent, []Problem, error) {
 	calendars, err := b.own.Calendars(ctx)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	events, err := b.own.Events(ctx, OwnCalendar, from, to)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	planned, err := b.plans.file.view()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
+	// The whole days are those of this computer, whoever asks: a step that was done is
+	// known by the start of its event.
+	others, theirs, problems := b.accounts.Read(from.In(time.Local), to)
+	events = append(events, theirs...)
+	sortEvents(events)
 	all := make([]PlannedEvent, 0, len(events))
 	for _, e := range events {
 		all = append(all, PlannedEvent{Event: e, Plan: planned.forEvent(e)})
 	}
-	return calendars, all, nil
+	return append(calendars, others...), all, problems, nil
 }
 
 // Entry returns an event that the person made here.
@@ -116,7 +147,7 @@ const (
 	// lookAhead is how far ahead Follow looks for events. A reminder can come a week
 	// before its event.
 	lookAhead = earliestReminder*time.Minute + time.Hour
-	// lookAgain is after how long Follow looks again when nothing changes.
+	// lookAgain is after how long Follow looks again when nothing changes, and tidies up.
 	lookAgain = time.Hour
 )
 
@@ -124,12 +155,18 @@ const (
 // ends. What was due while the server was off is done when it is still of use.
 // do must not wait for anything long: what comes next waits for it.
 func (b *Book) Follow(ctx context.Context, do func(context.Context, Step)) {
-	changes, stop := b.Changes()
+	changes, stop := b.accounts.Changes()
 	defer stop()
 	clock := schedule.Clock{}
 	var notKept []did
+	tidy := clock.Now().Add(lookAgain)
 	for {
-		again := clock.Now().Add(lookAgain)
+		// Not only when nothing changes: calendars are read all the time.
+		if now := clock.Now(); !now.Before(tidy) {
+			b.tidy(ctx, now)
+			tidy = now.Add(lookAgain)
+		}
+		again := tidy
 		for _, s := range b.wanted(ctx, clock.Now()) {
 			if slices.ContainsFunc(notKept, s.did().equal) {
 				continue
@@ -154,7 +191,6 @@ func (b *Book) Follow(ctx context.Context, do func(context.Context, Step)) {
 		case <-changes:
 			timer.Stop()
 		case <-due:
-			b.tidy(ctx, clock.Now())
 		}
 	}
 }
@@ -169,7 +205,7 @@ func earlier(a, b time.Time) time.Time {
 // wanted returns the steps that are not taken and still of use, in the order of
 // their time.
 func (b *Book) wanted(ctx context.Context, now time.Time) []Step {
-	_, events, err := b.Read(ctx, now.AddDate(0, 0, -1), now.Add(lookAhead))
+	_, events, _, err := b.Read(ctx, now.AddDate(0, 0, -1), now.Add(lookAhead))
 	if err != nil {
 		logger.Main.Error("calendar: what is planned cannot be read", "error", err)
 		return nil
@@ -195,13 +231,13 @@ func (b *Book) wanted(ctx context.Context, now time.Time) []Step {
 
 // tidy drops the plans whose event is gone.
 func (b *Book) tidy(ctx context.Context, now time.Time) {
-	_, events, err := b.Read(ctx, now.AddDate(0, 0, -1), now.AddDate(0, 0, 60))
+	calendars, events, problems, err := b.Read(ctx, now.AddDate(0, 0, -daysBack), now.AddDate(0, 0, daysAhead))
 	if err == nil {
 		err = b.plans.tidy(now, func(p Plan) bool {
 			if _, err := b.own.find(p.UID); err == nil && p.Occurrence == nil {
 				return true // Its next occurrence can be further ahead.
 			}
-			return slices.ContainsFunc(events, func(e PlannedEvent) bool {
+			return unknown(p.Calendar, calendars, problems) || slices.ContainsFunc(events, func(e PlannedEvent) bool {
 				return e.Calendar == p.Calendar && e.UID == p.UID && (p.Occurrence == nil || p.isFor(e.Calendar, e.UID, e.Occurrence))
 			})
 		})
@@ -209,4 +245,13 @@ func (b *Book) tidy(ctx context.Context, now time.Time) {
 	if err != nil {
 		logger.Main.Warn("calendar: old plans were not tidied up", "error", err)
 	}
+}
+
+// unknown reports whether an event of a calendar can be there although it was not read:
+// the calendar is hidden, or its account or all of them cannot be read.
+func unknown(calendar string, calendars []Calendar, problems []Problem) bool {
+	return slices.ContainsFunc(calendars, func(c Calendar) bool { return c.ID == calendar && c.Hidden }) ||
+		calendar != OwnCalendar && slices.ContainsFunc(problems, func(p Problem) bool {
+			return p.Account == "" || strings.HasPrefix(calendar, p.Account+"/")
+		})
 }

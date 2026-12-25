@@ -89,6 +89,13 @@ func wantResponse(t *testing.T, rec *httptest.ResponseRecorder, code int, text s
 	}
 }
 
+// emptyBook returns the schedule of a person who has connected no calendar.
+func emptyBook(t *testing.T) *calendar.Book {
+	t.Helper()
+	dir := t.TempDir()
+	return calendar.NewBook(dir, calendar.NewAccounts(dir, nil, nil))
+}
+
 // edgeOver returns the edge around a core that has one workspace with this folder.
 func edgeOver(t *testing.T, folder string) *Edge {
 	t.Helper()
@@ -99,7 +106,7 @@ func edgeOver(t *testing.T, folder string) *Edge {
 		t.Fatal(err)
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees")})
-	return New(newHandler(t, workspacetest.One(t, dir, s, folder), r, dir), calendar.NewBook(t.TempDir()))
+	return New(newHandler(t, workspacetest.One(t, dir, s, folder), r, dir), emptyBook(t))
 }
 
 // routes returns the routes of an edge without a build of the console.

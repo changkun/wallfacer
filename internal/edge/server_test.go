@@ -23,7 +23,6 @@ import (
 	"latere.ai/x/pkg/metrics"
 
 	"latere.ai/x/wallfacer/internal/apicontract"
-	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/edge/edgetest"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
@@ -163,7 +162,7 @@ func TestRoutes_RoutesServeKnownPaths(t *testing.T) {
 	})
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
-	mux := New(h, calendar.NewBook(t.TempDir())).Routes(reg, IndexViewData{}, testFS(t), edgetest.Console())
+	mux := New(h, emptyBook(t)).Routes(reg, IndexViewData{}, testFS(t), edgetest.Console())
 
 	paths := []struct {
 		method string
@@ -224,7 +223,7 @@ func TestRoutes_DocsEndpoints(t *testing.T) {
 	})
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
-	mux := New(h, calendar.NewBook(t.TempDir())).Routes(reg, IndexViewData{}, testFS(t), nil)
+	mux := New(h, emptyBook(t)).Routes(reg, IndexViewData{}, testFS(t), nil)
 
 	// GET /api/docs should return a JSON array.
 	rr := httptest.NewRecorder()
@@ -289,7 +288,7 @@ func TestRoutes_DocsAsset(t *testing.T) {
 		"docs/guide/images/board.png": {Data: pngBytes},
 		"docs/guide/board.md":         {Data: []byte("# Board\n")},
 	}
-	mux := New(h, calendar.NewBook(t.TempDir())).Routes(reg, IndexViewData{}, docsFS, nil)
+	mux := New(h, emptyBook(t)).Routes(reg, IndexViewData{}, docsFS, nil)
 
 	// The path goes in the URL so the mux populates {path...} itself (a
 	// pre-set PathValue would be overwritten during routing).
@@ -356,7 +355,7 @@ func TestRoutes_ArtifactRoute(t *testing.T) {
 		WorktreesDir: filepath.Join(workdir, "worktrees"), Workspaces: []string{workdir},
 	})
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
-	mux := New(h, calendar.NewBook(t.TempDir())).Routes(metrics.NewRegistry(), IndexViewData{}, testFS(t), nil)
+	mux := New(h, emptyBook(t)).Routes(metrics.NewRegistry(), IndexViewData{}, testFS(t), nil)
 
 	get := func(p string) *httptest.ResponseRecorder {
 		rr := httptest.NewRecorder()
@@ -409,7 +408,7 @@ func TestRoutes_WithIDInvalidUUID(t *testing.T) {
 	})
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
-	mux := New(h, calendar.NewBook(t.TempDir())).Routes(reg, IndexViewData{}, testFS(t), nil)
+	mux := New(h, emptyBook(t)).Routes(reg, IndexViewData{}, testFS(t), nil)
 
 	rr := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, workspacetest.Address+"/tasks/not-a-uuid/events", nil)
@@ -438,7 +437,7 @@ func TestRoutes_ServeOutputInvalidUUID(t *testing.T) {
 	})
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
-	mux := New(h, calendar.NewBook(t.TempDir())).Routes(reg, IndexViewData{}, testFS(t), nil)
+	mux := New(h, emptyBook(t)).Routes(reg, IndexViewData{}, testFS(t), nil)
 
 	rr := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, workspacetest.Address+"/tasks/bad-uuid/outputs/file.txt", nil)
@@ -467,7 +466,7 @@ func TestRoutes_MetricsEndpoint(t *testing.T) {
 	})
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
-	mux := New(h, calendar.NewBook(t.TempDir())).Routes(reg, IndexViewData{}, testFS(t), nil)
+	mux := New(h, emptyBook(t)).Routes(reg, IndexViewData{}, testFS(t), nil)
 
 	rr := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/metrics", nil)
@@ -499,7 +498,7 @@ func TestRoutes_DocsInternals(t *testing.T) {
 	})
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
-	mux := New(h, calendar.NewBook(t.TempDir())).Routes(reg, IndexViewData{}, testFS(t), nil)
+	mux := New(h, emptyBook(t)).Routes(reg, IndexViewData{}, testFS(t), nil)
 
 	// GET /api/docs/internals/internals should return the internals index.
 	rr := httptest.NewRecorder()
@@ -530,7 +529,7 @@ func TestRoutes_ServesVueSPA(t *testing.T) {
 	})
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
-	mux := New(h, calendar.NewBook(t.TempDir())).Routes(reg, IndexViewData{ServerAPIKey: "test-key"}, testFS(t), edgetest.Console())
+	mux := New(h, emptyBook(t)).Routes(reg, IndexViewData{ServerAPIKey: "test-key"}, testFS(t), edgetest.Console())
 
 	// "/" serves the injected SPA index. The key is released to a loopback
 	// peer (httptest's default RemoteAddr is not loopback).

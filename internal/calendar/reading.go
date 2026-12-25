@@ -171,7 +171,7 @@ func (a *Accounts) lookNow() {
 // Watch says how to find out whether somebody looks at the calendars, or something is
 // planned for an event that is near. They are read every 5 minutes then, and else every
 // hour. looked is called about once a minute.
-func (a *Accounts) Watch(looked func() bool) {
+func (a *Accounts) Watch(looked func(context.Context) bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.watched = looked
@@ -215,7 +215,7 @@ func (a *Accounts) readDue(ctx context.Context, now time.Time) {
 	watched := a.watched
 	a.mu.Unlock()
 	period := seldom
-	if len(saved) > 0 && watched() {
+	if len(saved) > 0 && watched(ctx) {
 		period = often
 	}
 	for _, s := range saved {

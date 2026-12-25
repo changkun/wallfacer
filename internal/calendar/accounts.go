@@ -73,7 +73,7 @@ type Accounts struct {
 
 	mu         sync.Mutex
 	readers    map[string]*reader // by the ID of their account
-	watched    func() bool
+	watched    func(context.Context) bool
 	connecting *connecting
 	ended      bool           // Run has
 	running    sync.WaitGroup // what Run waits for then
@@ -101,7 +101,7 @@ func NewAccounts(dir string, secrets func(name string) Keeper, kinds map[Kind]Ac
 		changed: pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0)),
 		look:    make(chan struct{}, 1),
 		readers: map[string]*reader{},
-		watched: func() bool { return false },
+		watched: func(context.Context) bool { return false },
 	}
 }
 
@@ -180,7 +180,7 @@ func (a *Accounts) Read(from, to time.Time) ([]Calendar, []Event, []Problem) {
 	}
 	var calendars []Calendar
 	var events []Event
-	var problems []Problem
+	problems := []Problem{} // no null for the console
 	for _, s := range saved {
 		c := a.reader(s).content()
 		mine := s.calendars(c)
@@ -203,19 +203,20 @@ func (a *Accounts) Read(from, to time.Time) ([]Calendar, []Event, []Problem) {
 }
 
 // in returns the event as it is in a zone. The person can have gone to another one
-// since it was read, where the whole days begin at another time.
+// since it was read, where the whole days begin at another time. What names such a day in
+// a series is the same everywhere, or a plan for it would be lost on the way.
 func (e Event) in(here *time.Location) Event {
-	move := func(t time.Time) time.Time {
-		if !e.AllDay {
-			return t.In(here)
-		}
-		year, month, day := t.Date()
-		return time.Date(year, month, day, 0, 0, 0, 0, here)
+	if !e.AllDay {
+		e.Start, e.End = e.Start.In(here), e.End.In(here)
+		return e
 	}
-	e.Start, e.End = move(e.Start), move(e.End)
+	dayIn := func(t time.Time, zone *time.Location) time.Time {
+		year, month, day := t.Date()
+		return time.Date(year, month, day, 0, 0, 0, 0, zone)
+	}
+	e.Start, e.End = dayIn(e.Start, here), dayIn(e.End, here)
 	if e.Occurrence != nil {
-		at := move(*e.Occurrence)
-		e.Occurrence = &at
+		e.Occurrence = new(dayIn(*e.Occurrence, time.UTC))
 	}
 	return e
 }

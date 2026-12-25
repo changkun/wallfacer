@@ -45,6 +45,7 @@ func newCalendarConsole(t *testing.T, run mac.Runner) *calendarConsole {
 		return envconfig.Secret{EnvFile: envFile, Name: name}
 	}, c.google.Service, run)
 	c.accounts = e.calendars.accounts
+	e.agenda.book = calendar.NewBook(filepath.Join(c.dir, "calendars"), c.accounts)
 	c.Server = httptest.NewServer(routes(e))
 	t.Cleanup(c.Close)
 	t.Cleanup(c.accounts.Cancel)
@@ -276,6 +277,32 @@ func TestCalendars_ThatCannotBeReadFromTheDisk(t *testing.T) {
 	writeFile(t, filepath.Join(c.dir, "calendars", "accounts.json"), "[{")
 	c.wantRefusal(t, http.MethodGet, "", nil, http.StatusInternalServerError, "calendars_not_read")
 	c.wantRefusal(t, http.MethodPost, "/reload", nil, http.StatusInternalServerError, "calendars_not_saved")
+}
+
+func TestSchedule_HasTheCalendarsThatAreConnected(t *testing.T) {
+	t.Parallel()
+	gone := false
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if gone {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		today := time.Now().UTC().Format("20060102")
+		_, _ = fmt.Fprint(w, strings.Replace(calendarFile, "20261225", today, 1))
+	}))
+	t.Cleanup(service.Close)
+	c := newCalendarConsole(t, nil)
+	c.settings(t, http.MethodPost, "/addresses", map[string]string{"address": service.URL})
+	now := time.Now().UTC().Truncate(24 * time.Hour)
+	if s := scheduleOf(t, c.Server, now, now.AddDate(0, 0, 1)); len(s.Events) != 1 || s.Events[0].Title != "Standup" || len(s.Calendars) != 2 || s.Problems == nil || len(s.Problems) != 0 {
+		t.Errorf("got %+v", s)
+	}
+	gone = true
+	c.settings(t, http.MethodPost, "/reload", nil)
+	s := scheduleOf(t, c.Server, now, now.AddDate(0, 0, 1))
+	if len(s.Events) != 1 || len(s.Problems) != 1 || s.Problems[0].Code != calendar.Refused || s.Problems[0].Name != "Work" {
+		t.Errorf("got %+v when the calendar is gone", s)
+	}
 }
 
 // A server reads what was connected before it started, without being asked.

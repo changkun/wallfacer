@@ -444,7 +444,8 @@ func TestRead_WholeDaysInAnotherZone(t *testing.T) {
 	for _, zone := range []*time.Location{time.FixedZone("", 14*3600), time.FixedZone("", -11*3600)} {
 		from := time.Date(year, month, day, 0, 0, 0, 0, zone)
 		_, events, _ := a.Read(from, from.AddDate(0, 0, 1))
-		if len(events) != 1 || !events[0].Start.Equal(from) || !events[0].End.Equal(from.AddDate(0, 0, 1)) || !events[0].Occurrence.Equal(from) {
+		// What names it in its series is the same in each zone, and a plan for it stays.
+		if len(events) != 1 || !events[0].Start.Equal(from) || !events[0].End.Equal(from.AddDate(0, 0, 1)) || !events[0].Occurrence.Equal(time.Date(year, month, day, 0, 0, 0, 0, time.UTC)) {
 			t.Errorf("%s: got %+v", from, events)
 		}
 		if _, events, _ = a.Read(from.AddDate(0, 0, 1), from.AddDate(0, 0, 2)); len(events) != 0 {
@@ -548,7 +549,7 @@ func TestRun_HowOftenIsRead(t *testing.T) {
 		add(t, a, "secret-1")
 		var mu sync.Mutex
 		looks := false
-		a.Watch(func() bool { mu.Lock(); defer mu.Unlock(); return looks })
+		a.Watch(func(context.Context) bool { mu.Lock(); defer mu.Unlock(); return looks })
 		look := func(now bool) { mu.Lock(); defer mu.Unlock(); looks = now }
 		ctx, cancel := context.WithCancel(t.Context())
 		ended := make(chan struct{})

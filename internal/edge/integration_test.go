@@ -22,7 +22,6 @@ import (
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/metrics"
 
-	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
@@ -60,7 +59,7 @@ func newTestServer(t *testing.T) (*httptest.Server, *runnertest.MockRunner, *sto
 	}
 
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), mock, workdir)
-	mux := New(h, calendar.NewBook(t.TempDir())).Routes(metrics.NewRegistry(), IndexViewData{}, testFS(t), nil)
+	mux := New(h, emptyBook(t)).Routes(metrics.NewRegistry(), IndexViewData{}, testFS(t), nil)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 

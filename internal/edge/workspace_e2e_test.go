@@ -15,7 +15,6 @@ import (
 
 	"latere.ai/x/pkg/metrics"
 
-	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
@@ -36,7 +35,7 @@ func newWorkspaceTestServer(t *testing.T, configDir string) *httptest.Server {
 	mgr := workspace.NewManager(workspace.Config{ConfigDir: configDir, DataDir: filepath.Join(configDir, "data"), OpenStore: store.NewFileStore})
 	mock := &runnertest.MockRunner{EnvFilePath: envPath}
 	h := newHandler(t, mgr, mock, configDir)
-	mux := New(h, calendar.NewBook(t.TempDir())).Routes(metrics.NewRegistry(), IndexViewData{}, testFS(t), nil)
+	mux := New(h, emptyBook(t)).Routes(metrics.NewRegistry(), IndexViewData{}, testFS(t), nil)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return srv

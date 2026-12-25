@@ -16,7 +16,6 @@ import (
 	"latere.ai/x/pkg/metrics"
 
 	"latere.ai/x/wallfacer/internal/apicontract"
-	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
@@ -45,7 +44,7 @@ func TestContractRoutes_AllRegisteredInMux(t *testing.T) {
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
 
-	mux := New(h, calendar.NewBook(t.TempDir())).Routes(reg, IndexViewData{}, testFS(t), nil)
+	mux := New(h, emptyBook(t)).Routes(reg, IndexViewData{}, testFS(t), nil)
 
 	// Substitute path parameters with concrete values so the mux can match the
 	// pattern. We only need the matched pattern string — we do not execute handlers.
@@ -103,7 +102,7 @@ func TestIdeateRoutesRemoved(t *testing.T) {
 	})
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
-	mux := New(h, calendar.NewBook(t.TempDir())).Routes(reg, IndexViewData{}, testFS(t), nil)
+	mux := New(h, emptyBook(t)).Routes(reg, IndexViewData{}, testFS(t), nil)
 
 	retiredRoutes := []struct {
 		method string
@@ -151,7 +150,7 @@ func TestRefineRoutesRemoved(t *testing.T) {
 	})
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
-	mux := New(h, calendar.NewBook(t.TempDir())).Routes(reg, IndexViewData{}, testFS(t), nil)
+	mux := New(h, emptyBook(t)).Routes(reg, IndexViewData{}, testFS(t), nil)
 
 	dummyID := uuid.New().String()
 	retiredRoutes := []struct {

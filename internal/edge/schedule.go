@@ -114,7 +114,8 @@ func midnight(t time.Time) time.Time {
 //ts:export Schedule
 type scheduleAnswer struct {
 	Calendars []calendar.Calendar     `json:"calendars"`
-	Events    []calendar.PlannedEvent `json:"events"` // in the order in which they begin
+	Events    []calendar.PlannedEvent `json:"events"`   // in the order in which they begin
+	Problems  []calendar.Problem      `json:"problems"` // the accounts that could not be read
 }
 
 // GetSchedule handles GET /api/schedule: the calendars of the person and the events
@@ -132,12 +133,12 @@ func (a agenda) GetSchedule(w http.ResponseWriter, r *http.Request) {
 		failScheduleRange.Answer(w, r, nil)
 		return
 	}
-	calendars, events, err := a.book.Read(r.Context(), *from, *to)
+	calendars, events, problems, err := a.book.Read(r.Context(), *from, *to)
 	if err != nil {
 		failScheduleNotRead.Answer(w, r, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, scheduleAnswer{Calendars: calendars, Events: events})
+	httpjson.Write(w, http.StatusOK, scheduleAnswer{Calendars: calendars, Events: events, Problems: problems})
 }
 
 // timeOf reads a time of the query, which is nil when it has none. It answers the

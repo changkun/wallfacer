@@ -87,7 +87,11 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	h.SetVersion(cmp.Or(cfg.Version, "dev"))
 	h.SetTombstoneRetention(tombstoneRetentionDays())
 	h.SetGitHub(connection)
-	book := calendar.NewBook(filepath.Join(configDir, "calendars"))
+	calendarDir := filepath.Join(configDir, "calendars")
+	connected := newConnectedCalendars(calendarDir, func(name string) calendar.Keeper {
+		return envconfig.Secret{EnvFile: cfg.EnvFile, Name: name}
+	}, google.Public, mac.Here())
+	book := calendar.NewBook(calendarDir, connected.accounts)
 	wsMgr.OnDelete(func(id string, _ *store.Store) {
 		if err := book.ForgetWorkspace(id); err != nil {
 			logger.Main.Warn("what was planned for a deleted workspace is still there", "workspace", id, "error", err)
@@ -96,9 +100,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	e := New(h, book)
 	h.SetCrier(e.agenda.crier.Say)
 	e.account = signIn.routes()
-	e.calendars = newConnectedCalendars(filepath.Join(configDir, "calendars"), func(name string) calendar.Keeper {
-		return envconfig.Secret{EnvFile: cfg.EnvFile, Name: name}
-	}, google.Public, mac.Here())
+	e.calendars = connected
 	e.sharing = startCoordination(ctx, h, configDir, cfg.EnvFile, cmp.Or(cfg.Version, "dev"), wsMgr, signIn, settings)
 
 	// A task that used up its context will not get further on its own, so
@@ -110,7 +112,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	})
 	h.StartAutomation(ctx)
 	go e.agenda.follow(ctx)
-	go e.calendars.accounts.Run(ctx)
+	go connected.accounts.Run(ctx)
 	registerMetrics(reg, wsMgr, r)
 
 	ln, port, err := listen(ctx, cfg.Addr)

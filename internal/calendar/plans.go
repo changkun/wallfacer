@@ -121,6 +121,9 @@ const (
 	// planOutlives is how long a plan stays after its event was there last. A
 	// calendar that cannot be read for some days loses none.
 	planOutlives = 30 * 24 * time.Hour
+	// seriesOutlives is that for a plan that can be for a series of a connected
+	// calendar. The next of it can be too far ahead to be read, up to a year.
+	seriesOutlives = 400 * 24 * time.Hour
 	// didOutlives is how long it is known what was done. No step is wanted for
 	// longer after the start of its event, except in one of many days.
 	didOutlives = 60 * 24 * time.Hour
@@ -180,7 +183,11 @@ func (ps *plans) tidy(now time.Time, there func(Plan) bool) error {
 			if there(p.Plan) {
 				p.Seen = now
 			}
-			if now.Sub(p.Seen) < planOutlives {
+			outlives := planOutlives
+			if p.Occurrence == nil && p.Calendar != OwnCalendar {
+				outlives = seriesOutlives
+			}
+			if now.Sub(p.Seen) < outlives {
 				kept = append(kept, p)
 			}
 		}

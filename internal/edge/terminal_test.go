@@ -23,7 +23,6 @@ import (
 
 	"github.com/coder/websocket"
 
-	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/pty"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -63,7 +62,7 @@ func newTerminalTestServer(t *testing.T, apiKey string, terminalEnabled bool) (s
 	t.Cleanup(s.WaitCompaction)
 	t.Cleanup(r.Shutdown)
 
-	mux := routes(New(newHandler(t, workspacetest.One(t, t.TempDir(), s, ws), r, t.TempDir()), calendar.NewBook(t.TempDir())))
+	mux := routes(New(newHandler(t, workspacetest.One(t, t.TempDir(), s, ws), r, t.TempDir()), emptyBook(t)))
 	if apiKey != "" {
 		mux = requireKey(apiKey)(mux)
 	}

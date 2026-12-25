@@ -1447,6 +1447,8 @@ export interface Schedule {
   calendars: Calendar[] | null;
   /** in the order in which they begin */
   events: PlannedEvent[] | null;
+  /** the accounts that could not be read */
+  problems: CalendarProblem[] | null;
 }
 
 /** Sender is who a message is from. */
