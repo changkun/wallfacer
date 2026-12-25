@@ -1,307 +1,156 @@
-# Git Operations & Worktree Lifecycle
+# Working Copies and Git
 
-## Core Principle
+This page says how each task gets a copy of the code to work in, how that work reaches the user's folders, and when the copies are removed. Read it before you change anything that runs git.
 
-Every task gets its own isolated copy of each workspace. Git repositories use git worktrees; non-git directories use snapshot copies. The agent operates in an isolated copy of each repository on a dedicated branch, leaving the main working tree untouched and allowing multiple tasks to run concurrently without interfering with each other.
+A **folder** is a directory of the user that belongs to the workspace. A **working copy** is what a task has in its place, so that several tasks can run at once and the user's files stay as they are until the task is done. For a git repository the working copy is a git worktree: a second checkout of the same repository with its own branch. The code calls all working copies worktrees.
 
 ```mermaid
 graph LR
-    subgraph Main["Main repo (~/projects/myapp)"]
-        MB["branch: main<br/>working tree: clean"]
+    subgraph Main["The user's folder (~/projects/myapp)"]
+        MB["branch: main"]
     end
-    subgraph Worktree["Task worktree (~/.wallfacer/worktrees/uuid/myapp)"]
-        TB["branch: task/a1b2c3d4<br/>agent CWD (host process)"]
+    subgraph Worktree["The working copy (~/.wallfacer/worktrees/&lt;task id&gt;/myapp)"]
+        TB["branch: task/a1b2c3d4<br/>the agent runs here"]
     end
-    Main -.->|"git worktree add"| Worktree
+    Main -->|"git worktree add"| Worktree
+    Worktree -->|"rebase, then fast-forward"| Main
 ```
 
-## Worktree Setup
+The code is in `internal/runner`: `worktree.go` (create and repair), `commit.go` (commit and merge), `sync.go` (bring a working copy up to date) and `worktree_gc.go` (repair and removal in the background). The git commands themselves are in the shared package `latere.ai/x/pkg/gitutil`.
 
-A run starts with `prepareWorktrees()` (`internal/runner/execute.go`), which calls `ensureTaskWorktrees()` (`internal/runner/worktree.go`) unless the worktrees of an earlier run are in order. It is idempotent: if the worktree directory already exists and is a valid git repo, it is reused unchanged (e.g. when resuming a `waiting` task).
+## Creating a Working Copy
 
-For each configured workspace:
+A run begins with `EnsureTaskWorktrees`. For each folder it creates `~/.wallfacer/worktrees/<task id>/<folder name>` on the branch `task/<first 8 characters of the task id>`. Two folders with the same name get a number, such as `api-2`. The paths and the branch are stored on the task, and later runs use the same copies.
 
-```mermaid
-flowchart TD
-    A["git rev-parse --git-dir<br/>verify path is a git repo"] --> B["git worktree add -b task/uuid8<br/>~/.wallfacer/worktrees/task-uuid/repo-basename"]
-    B --> C["Store worktree path + branch name<br/>on the Task struct"]
-```
+When a stored working copy is not in order, the function repairs it and never replaces it with an empty one:
 
-Branch naming uses the first 8 characters of the task UUID: `task/a1b2c3d4`.
+| What it finds | What it does |
+|---|---|
+| A usable checkout | Leaves it as it is |
+| A folder without its link to the repository | Links it again. The files in it stay |
+| No folder, but the branch | Checks the branch out again |
+| Neither folder nor branch | Fails, because the work is lost. A task that starts from its first turn gets a new copy |
 
-Multiple workspaces produce multiple worktrees, all grouped under `~/.wallfacer/worktrees/<task-uuid>/`:
+If one folder fails, the copies that this call created are removed, and the others stay.
 
-```
-~/.wallfacer/worktrees/
-└── <task-uuid>/
-    ├── myapp/       # worktree for ~/projects/myapp
-    └── mylib/       # worktree for ~/projects/mylib
-```
+### Folders That Are Not Git Repositories
 
-### Non-Git Workspaces
+A folder without git, or a repository without a commit, is copied in full. The copy becomes a small git repository of its own, so that changes can be shown and committed in the same way. When the task is done, `rsync` copies the files back and also deletes what the agent deleted. A `.git` in the folder is never touched. Where `rsync` is missing, as on Windows, files that the agent deleted stay in the folder.
 
-When a workspace is not a git repository (or is an empty git repo with no commits), `setupNonGitSnapshot()` (`internal/runner/snapshot.go`) creates a snapshot copy instead:
-
-1. `cp -a ws/. snapshotPath` copies all files including hidden ones.
-2. `git init` + `git add -A` + `git commit --allow-empty` initializes a local git repo for change tracking.
-3. The standard commit pipeline (Phase 1) can then commit changes within the snapshot.
-4. Before extraction, `gitutil.SnapshotDiff()` captures a unified diff of all changes relative to the initial snapshot commit. This diff is stored in `Task.SnapshotDiffs` so the diff view works even after the snapshot is cleaned up.
-5. `extractSnapshotToWorkspace()` copies changes back using `rsync --delete --exclude=.git`. Where rsync is missing (Windows), `copySnapshotWithoutGit()` walks the snapshot instead and skips every entry named `.git` at any depth, of any type, the way `--exclude=.git` does; it deletes nothing in the workspace, so the workspace keeps its own `.git` and deletions made inside the snapshot do not propagate.
-
-### Stale Branch Recovery
-
-`CreateWorktree()` (`latere.ai/x/pkg/gitutil/worktree.go`) handles the case where the branch already exists but the worktree directory was lost (e.g. after a server crash). If `git worktree add -b` fails because the branch or worktree entry already exists, it retries with `git worktree add --force <path> <branch>` to reattach the existing branch. `CreateWorktreeAt()` follows the same pattern but accepts an explicit base commit.
-
-### Broken Worktree Detection
-
-When `ensureTaskWorktrees()` finds a directory whose `.git` link was deleted or no longer leads to the repository, it links the directory to the repository again. The files in it stay as they are.
-
-## Workspace Access
-
-The agent runs as a host process with the task's git worktree as its working directory. There are no bind-mounts and no path translation: the agent reads and writes the worktree files directly on the host filesystem. Every edit lands on `task/<uuid8>` and never touches `main`.
-
-Supporting context is surfaced to the host process via environment variables rather than mounts:
-
-- `WALLFACER_BOARD_JSON` points at the host path of the board manifest.
-- `WALLFACER_SIBLING_WORKTREES_JSON` points at the sibling worktree manifest (see [Sibling Worktree Access](#sibling-worktree-access)).
-- The `.env` file is passed to the backend as an env-file path.
-
-### Git Directory
-
-Git worktrees use a `.git` file (not a directory) that references the main repo's `.git/worktrees/<name>/` via an absolute host path. Because each task runs as a host process, that path resolves natively -- no bind-mount or path translation is needed for git operations to work inside the worktree.
-
-### Working Directory
-
-Each task process runs with its git worktree as the working directory, so the agent starts directly in the repo. The host backend rejects any non-host (`/workspace/...`) working directory to fail fast on path-translation bugs.
+The files are copied back over whatever is in the folder at that time. There is no merge, so changes that the user made in the meantime are overwritten.
 
 ## Commit Pipeline
 
-Triggered automatically after `end_turn`, or manually when a user marks a `waiting` task as done. Runs three sequential phases in `internal/runner/commit.go`.
-
-### Phase 1 -- Host-Side Stage & Commit
-
-Staging and committing happen on the host. A host-process agent run generates the commit message, which the host-side `git commit` then uses.
-
-### Phase 2 -- Rebase & Merge (host-side, `latere.ai/x/pkg/gitutil/ops.go`)
+`Runner.Commit` brings the work of a task into the user's folders. It runs when the user marks the task as done, when auto-submit does it, and at the end of a run inside the Wallfacer process (see [Agent Graph Runtime](agent-graph-runtime.md)). The end of an agent's turn alone commits nothing.
 
 ```mermaid
 flowchart TD
-    Rebase["git rebase default-branch"] --> Check{"Conflicts?"}
-    Check -->|no| Merge["git merge --ff-only task-branch<br/>into default branch"]
-    Check -->|yes| Resolve["Invoke agent with conflict details<br/>(same session ID)"]
-    Resolve --> Continue["git rebase --continue"]
-    Continue --> Retry{"Still<br/>failing?"}
-    Retry -->|"no"| Merge
-    Retry -->|"yes (< 3 attempts)"| Resolve
-    Retry -->|"yes (exhausted)"| Failed["Task marked failed"]
-    Merge --> Hashes["Collect resulting commit hashes"]
+    Check["Check and stage every working copy"] --> Message["An agent writes one commit message"]
+    Message --> Commit["Commit in every working copy"]
+    Commit --> Rebase["Rebase every task branch onto its target"]
+    Rebase -->|conflict| Resolve["An agent resolves it, at most 3 attempts"]
+    Resolve --> Rebase
+    Rebase -->|all ready| Merge["Fast-forward every target branch"]
+    Merge --> Cleanup["Remove the working copies and branches"]
+    Cleanup --> Push["Push, if automatic push is on"]
 ```
 
-`DefaultBranch()` (`latere.ai/x/pkg/gitutil/repo.go`) resolves the target branch by checking, in order:
-1. Current local HEAD branch (so tasks merge back to whatever branch the user is working on)
-2. `origin/HEAD` (remote default)
-3. Falls back to `"main"`
+The **target branch** is the branch that is checked out in the user's folder. When none is checked out, it is the default branch of `origin`, or `main`.
 
-**Stale rebase recovery:** Before starting a new rebase, `recoverRebaseState()` checks for leftover `REBASE_HEAD`, `MERGE_HEAD`, or `CHERRY_PICK_HEAD` refs. If found, it aborts the stale operation (`git rebase --abort`, `git merge --abort`) and clears conflicted paths via `git reset --merge`, falling back to `git restore` or `git reset --hard HEAD`.
+What always holds:
 
-**Conflict resolution loop:** If `git rebase` exits non-zero, Wallfacer invokes the agent again -- using the original task's session ID -- passing it the conflict details. The agent resolves the conflicts and stages the result. The rebase is then continued and retried. Up to 3 attempts are made before the task is marked `failed`.
+- **No target moves before all branches are ready.** A conflict in one repository leaves the others as they were. If a merge fails after others went through, the error names the repositories that have the work.
+- **One task at a time lands in a repository.** The locks of all its repositories are held from the first rebase to the last merge, and are taken in sorted order so that two tasks cannot block each other.
+- **The working copies go last.** They are removed only when every repository has the work.
+- **The commit has the user's identity.** The name and address come from the global git configuration, even if the agent set others in the working copy.
+- **The task branch is what gets merged.** If the agent switched to a branch of its own, the task branch is moved to its commit. If the task branch has commits that the agent's branch lacks, the commit fails.
 
-**Stash operations:** `StashIfDirty()` and `StashPop()` (`latere.ai/x/pkg/gitutil/stash.go`) are used during conflict resolution to preserve uncommitted changes. A failed `StashPop` aborts via `git checkout -- .` + `git clean -fd` to restore a clean state, preserving the stash entry for manual recovery.
+The resulting commits, the commits before them and the diffs of folders without git are stored on the task, because the diff view needs them after the working copies are gone.
 
-### Phase 3 -- Cleanup
+A conflict is resolved by an agent that runs in the working copy, in the session of the task. This is a turn of the task, and its tokens are counted under `commit_message`.
 
-```
-git worktree remove --force   <- remove worktree directory
-git branch -D task/<uuid8>    <- delete task branch
-rm -rf ~/.wallfacer/worktrees/<uuid>/   <- remove task worktree directory
-```
+### When It Fails
 
-`RemoveWorktree()` (`latere.ai/x/pkg/gitutil/worktree.go`) handles edge cases: if the directory is already gone, it runs `git worktree prune` and continues to the branch deletion. Branch deletion is best-effort and always attempted.
+| What failed | The task | The working copies |
+|---|---|---|
+| The commit message, or a working copy is missing | Waits again | Stay |
+| Anything else | Fails | Stay |
+| The push | Stays done, with an error on the timeline | Already removed |
 
-Note: `data/<uuid>/` (task record, traces, outputs, oversights, summary) is **preserved** after cleanup so execution history remains accessible in the UI.
+A pushed branch is not part of the result: the commits are in the user's folder and can be pushed by hand. Automatic push needs `WALLFACER_AUTO_PUSH` and a remote, and waits until `WALLFACER_AUTO_PUSH_THRESHOLD` commits (1 if unset) are ahead of it.
 
-Cleanup is idempotent and safe to call multiple times (errors are logged, not fatal). Span events (`worktree_cleanup`) are recorded in the task's audit trail.
+## Sync
 
-> **Workspace management** has moved. See [Workspaces & Configuration](workspaces-and-config.md) for workspace management.
+`POST /api/tasks/{id}/sync` brings the commits of the target branch into the working copies of a task that waits or has failed. Nothing is merged. [Automation](automation.md) does the same for waiting tasks when auto-sync is on.
 
-> **AGENTS.md lifecycle** has moved. See [Workspaces & Configuration](workspaces-and-config.md) for AGENTS.md lifecycle.
+The task is in progress for that time. For each repository, `SyncWorktrees` does this:
+
+1. It fetches from `origin`. If that fails, the sync goes on with the commits on this computer.
+2. It puts uncommitted changes into git's stash.
+3. It rebases the task branch. An agent resolves conflicts, as in the commit pipeline.
+4. It takes the changes out of the stash again.
+
+Afterwards the task waits again. The timeline has one entry for each repository, also for one that was skipped: a folder without git, a missing copy, or one that cannot be compared with its target.
+
+If the conflict remains after three attempts, or the stashed changes do not fit any more, the task's own agent gets a turn with a prompt about it. The repositories after that one are not synced. Any other error fails the task with the category `sync_error`.
+
+A test result is dropped when a conflict was resolved, because no test has seen that code. After a rebase without conflicts it stays.
+
+A sync is refused while a rebase, merge, cherry-pick or revert is unfinished in a working copy.
+
+## Repair and Removal
+
+A working copy is removed when its task is committed, cancelled or deleted, and when a retry asks for a fresh start. Processes that still run in it are stopped first. The records of the task stay (see [Data and Storage](data-and-storage.md)).
+
+Two background jobs cover what a crash or a stray command leaves behind.
+
+**The health watcher** runs at start and every 2 minutes. It repairs damaged working copies of tasks that are in progress, waiting or committing, in every open workspace, and notes it on the timeline. If the work cannot be found, it changes nothing, and the next run or commit of the task fails with the reason.
+
+**The collection** removes working copies that nobody needs. It runs when a workspace is opened or deleted, and once a day. `WALLFACER_WORKTREE_GC_INTERVAL` sets another interval, such as `6h`.
+
+| Task | Its working copies and branches |
+|---|---|
+| Cancelled or deleted | Removed |
+| Done, and the work is on another branch, on a remote, or copied back | Removed |
+| Done, with work that is nowhere else | Kept, with a warning in the log |
+| Any other status, archived or not | Kept |
+| Of a workspace that is not open | Kept |
+
+Creating, repairing and removing all hold `worktreeMu`, and the collection reads the task under that lock. A task that starts again at that moment keeps its copies.
 
 ## Sibling Worktree Access
 
-Tasks can optionally see the host worktree paths of other active tasks, surfaced as a read-only JSON manifest.
-
-### MountWorktrees Flag
-
-The `MountWorktrees` boolean field on the `Task` model controls whether sibling worktrees are exposed to this task. It is set at task creation time (via `TaskCreateOptions.MountWorktrees`) and can be toggled on backlog tasks via `PATCH /api/tasks/{id}`.
-
-### Eligibility
-
-`canMountWorktree()` (`internal/runner/board.go`) determines which sibling tasks are eligible to expose:
-
-| Sibling status | Eligible? | Reason |
-|---|---|---|
-| `waiting` | Yes | Worktree exists, not actively being modified |
-| `failed` | Yes | Worktree exists, not actively being modified |
-| `done` | Only if worktree directory still exists on disk | Worktrees may have been cleaned up already |
-| `in_progress` | No | Actively being modified by another agent |
-| `backlog` | No | No worktree exists yet |
-| `cancelled` / `archived` | No | Worktrees have been cleaned up |
-
-Additionally, siblings must share at least one workspace with the requesting task (checked by `sharesWorkspace()`).
-
-### Sibling Manifest
-
-`generateBoardContextAndMounts()` (`internal/runner/board.go`) produces both the `board.json` content and the sibling map in a single `ListTasks` call. For each eligible sibling, it records that sibling's host `WorktreePaths` keyed by short ID (first 8 chars of UUID).
-
-`writeSiblingManifest()` (`internal/runner/board.go`) serializes that map to `sibling_worktrees.json` in the board directory and the host process receives its path via `WALLFACER_SIBLING_WORKTREES_JSON`. The manifest maps each sibling's short ID to a `{repoPath: hostWorktreePath}` object, so the agent reads the sibling's files directly on the host filesystem:
+A task can be allowed to read the working copies of other tasks. This is the field `MountWorktrees`, set when the task is created or while it is in the backlog. The agent then gets a second file beside the [board](task-lifecycle.md#board-context), whose path is in `WALLFACER_SIBLING_WORKTREES_JSON`:
 
 ```json
 {
   "abcd1234": {
-    "/Users/me/projects/myapp": "/Users/me/.wallfacer/worktrees/<uuid>/myapp",
-    "/Users/me/projects/mylib": "/Users/me/.wallfacer/worktrees/<uuid>/mylib"
-  },
-  "ef567890": {
-    "/Users/me/projects/myapp": "/Users/me/.wallfacer/worktrees/<uuid2>/myapp"
+    "/Users/me/projects/myapp": "/Users/me/.wallfacer/worktrees/<task id>/myapp"
   }
 }
 ```
 
-## Branch Management Internals
+It lists the tasks that share a folder with this one and wait or have failed, and those that are done while their copies still exist. A task in progress is left out, because its files change all the time. Nothing prevents the agent from writing to these paths. It is only told that they exist.
 
-### Default Branch Detection
+## The Diff of a Task
 
-`DefaultBranch()` (`latere.ai/x/pkg/gitutil/repo.go`) prefers the currently checked-out branch so tasks merge back to whatever branch the user is working on (e.g. `develop`), not necessarily the remote's default:
+`GET /api/tasks/{id}/diff` compares each working copy with the commit it began from, including files that git does not track yet. When the copy is gone, it uses the commits stored on the task. The answer also says how many commits each repository is behind its target.
 
-1. `git branch --show-current` -- returns the local HEAD branch
-2. `git symbolic-ref --short refs/remotes/origin/HEAD` -- remote default (strips `origin/` prefix)
-3. Falls back to `"main"`
+The diff is kept in memory: without a limit of time for tasks that are done, cancelled or archived, and for 10 seconds for others. The diff of a task in progress is computed for each request.
 
-`RemoteDefaultBranch()` is a separate function that only considers the remote, used for the git status UI. It checks `origin/HEAD`, then probes `origin/main` and `origin/master`.
+## Git Commands for the User's Folders
 
-### Safety Guards for Branch Switching
+The console can fetch, rebase, push, switch and create branches in a folder of the workspace. The routes are under [`/api/git/`](api-and-transport.md), the code in `internal/handler/git.go`.
 
-Both `GitCheckout()` and `GitCreateBranch()` (`internal/handler/git.go`) call `refuseIfTasksDepend()` before modifying the workspace. This function checks for tasks in `in_progress`, `waiting`, `committing`, or `failed` status that have worktree paths pointing to the target workspace.
+Everything that moves the checked-out branch (sync, rebase, switch, create) is refused with 409 in two cases:
 
-A task blocks workspace mutation if:
-- It has a `WorktreePaths` entry for the workspace, AND
-- Its status is not `failed`, OR its worktree directory still exists on disk
+- An unfinished rebase, merge, cherry-pick or revert is in the folder.
+- A task depends on the folder: it is in progress, waiting or committing, or it has failed and its working copy exists. The answer lists these tasks. The target branch would otherwise change under them.
 
-When blocking tasks exist, the handler returns `409 Conflict` with the list of blocking task IDs, titles, and statuses, so the UI can display which tasks must be completed or cancelled first.
-
-The same guard is applied to `git sync`, `git push`, and `git rebase-on-main` operations.
-
-### Branch Creation Flow
-
-`POST /api/git/create-branch` validates the branch name (no `..`, spaces, or control characters), checks the workspace mutation guard, then runs `git checkout -b <branch>` on the workspace. All future task worktrees branch from the new HEAD.
-
-### Branch Switching
-
-`POST /api/git/checkout` follows the same validation and guard pattern, then runs `git checkout <branch>`. The UI header displays a branch switcher dropdown per workspace.
-
-## Worktree Garbage Collection
-
-The worktrees of a task normally go when it is committed, cancelled or deleted. A collection (`collectWorktrees` in `internal/runner/worktree_gc.go`) removes what a crash or an interrupted cleanup left behind. It looks at every open workspace and runs:
-
-- when a store opens, as the last step of `RecoverOrphanedTasks`,
-- when a workspace is activated or deleted (`CollectWorktrees`),
-- every 24 hours (`StartWorktreeGC`). `WALLFACER_WORKTREE_GC_INTERVAL` sets another interval, such as `"6h"`.
-
-| Task | Its worktrees and branches |
-|---|---|
-| `cancelled` or deleted | removed |
-| `done`, and all its work is on another branch, on a remote, or copied back into the folder | removed |
-| `done`, with uncommitted changes or commits that only its own branch has | kept, with a warning in the log |
-| any other status, archived or not | kept |
-| not in an open workspace | kept |
-
-The collection holds `worktreeMu` while it reads and cleans up one task, so a task that starts again keeps its worktrees. It never runs a blanket `git worktree prune`: an entry in `.git/worktrees/` can have the name of another task's worktree.
-
-## Worktree Health Watcher
-
-`StartWorktreeHealthWatcher(ctx)` (`internal/runner/worktree_gc.go`) repairs the worktrees of tasks in `in_progress`, `waiting` and `committing`, in every open workspace. It runs at startup and then every 2 minutes (`constants.DefaultWorktreeHealthInterval`).
-
-A worktree that is missing, or whose `.git` link no longer leads to its repository, is restored from the task's branch with `EnsureTaskWorktrees`. Files in an unlinked worktree stay as they are. Each repair adds a `system` event, "worktree restored by health watcher", and increments `wallfacer_worktree_restorations_total`. When the work cannot be found, nothing is created in its place; the next run or commit of the task fails and names the repository.
-
-## Worktree Sync (Rebase Without Merge)
-
-Tasks in `waiting` or `failed` status can be synced with the latest default branch via `POST /api/tasks/{id}/sync`. This rebases the task worktree onto the current default branch HEAD without merging, keeping the task's changes on top.
-
-```mermaid
-flowchart TD
-    Sync["POST /api/tasks/{id}/sync"] --> InProgress["Task status<br/>to in_progress (temporarily)"]
-    InProgress --> Fetch["For each worktree:<br/>git fetch origin"]
-    Fetch --> Rebase["git rebase default-branch"]
-    Rebase --> Result{"Rebase<br/>succeeded?"}
-    Result -->|yes| Restore["Task back to waiting"]
-    Result -->|no| Resolve["Invoke agent<br/>(same session)<br/>to resolve conflicts"]
-    Resolve --> Retry{"Resolved<br/>within 3 attempts?"}
-    Retry -->|yes| Restore
-    Retry -->|no| RunAgent["Invoke agent (Run)<br/>with conflict prompt<br/>task stays in_progress"]
-    RunAgent --> AgentResult["Agent resolves conflict<br/>task to waiting or done"]
-```
-
-This is useful when other tasks have merged changes to the default branch and the current task has to pick them up before it continues.
-
-The last event of a sync names every repository: rebased, already up to date, or not synced, with the reason. A repository is skipped when its worktree is gone, when it is no git repository, or when it cannot be compared with its default branch. A failed fetch is an event, and the sync goes on with the commits on this machine. When the agent takes over a conflict, the repositories that come after it are not synced. A task that is cancelled during a sync stays cancelled and gets no further agent.
-
-## Task Diff
-
-`GET /api/tasks/{id}/diff` returns the diff of a task's changes against the default branch. It handles multiple scenarios:
-
-- **Active worktrees** -- uses `merge-base` to diff only the task's changes since it diverged, including untracked files (via `git diff --no-index /dev/null <file>`)
-- **Merged tasks** (worktree cleaned up) -- falls back to stored `CommitHashes` / `BaseCommitHashes` or branch names to reconstruct the diff
-- Returns `behind_counts` per repo indicating how many commits the default branch has advanced since the task branched off
-- **Non-git workspaces** -- for active tasks, the diff is computed live from the snapshot's git repo; for terminal tasks, the stored `SnapshotDiffs` captured at commit time are returned
-- **Caching** -- terminal tasks (done/cancelled/archived) are cached with `immutable` Cache-Control; active tasks are cached for 10 seconds with ETag support for conditional requests
-
-## Git Helper Functions (`latere.ai/x/pkg/gitutil/`)
-
-Git operations are organized in the `latere.ai/x/pkg/gitutil` package:
-
-| File | Purpose |
-|---|---|
-| `repo.go` | Repository queries: `IsGitRepo`, `HasCommits`, `DefaultBranch`, `RemoteDefaultBranch`, `GetCommitHash`, `GetCommitHashForRef` |
-| `worktree.go` | Worktree lifecycle: `CreateWorktree`, `CreateWorktreeAt`, `RemoveWorktree`, `ResolveHead` |
-| `ops.go` | Git operations: `RebaseOntoDefault`, `FFMerge`, `HasCommitsAheadOf`, `CommitsBehind`, `MergeBase`, `BranchTipCommit`, `FetchOrigin`, `IsConflictOutput`, `HasConflicts` |
-| `stash.go` | Stash operations: `StashIfDirty`, `StashPop` |
-| `status.go` | Workspace git status: `WorkspaceStatus`, `WorkspaceGitStatus` struct |
-
-### Conflict Detection Helpers
-
-`repo.go` includes several conflict detection functions:
-- `IsConflictOutput(s)` -- checks for `CONFLICT`, `Merge conflict`, `conflict` substrings
-- `IsRebaseNeedsMergeOutput(s)` -- detects blocked rebase states ("needs merge", "rebase in progress", "cannot rebase" with dirty index, etc.)
-- `HasConflicts(worktreePath)` -- parses `git status --porcelain` for unmerged status codes (`UU`, `AA`, `DD`, `AU`, `UA`, `DU`, `UD`)
-- `parseConflictedFiles(output)` -- extracts file paths from `CONFLICT (...)` lines via regex
-
-## Git Status & Branch Management API
-
-The server exposes git status and branch management for the UI header bar. See [API & Transport](api-and-transport.md) for the full API route list.
-
-- `GET /api/git/status` -- current branch, remote tracking, ahead/behind counts per workspace
-- `GET /api/git/stream` -- SSE endpoint pushing git status updates (5-second poll interval)
-- `POST /api/git/push` -- run `git push` on a workspace
-- `POST /api/git/sync` -- fetch from remote and rebase workspace onto upstream
-- `GET /api/git/branches?workspace=<path>` -- list all local branches for a workspace; returns `{branches: [...], current: "main"}`
-- `POST /api/git/checkout` -- switch the active branch (`{workspace, branch}`); refuses while tasks are in progress
-- `POST /api/git/create-branch` -- create and checkout a new branch (`{workspace, branch}`); refuses while tasks are in progress
-- `POST /api/git/rebase-on-main` -- fetch origin/main and rebase the current branch on top
-- `POST /api/git/open-folder` -- open a workspace directory in the OS file manager
-
-All git mutation endpoints (`push`, `sync`, `rebase-on-main`, `checkout`, `create-branch`) return a 400 error for non-git workspaces and a 409 error when blocking tasks exist.
-
-### Branch Switching
-
-The UI header displays a branch switcher dropdown for each workspace. Users can:
-
-1. **Switch branches** -- select an existing branch from the dropdown. The server runs `git checkout` on the workspace. All future task worktrees branch from the new HEAD.
-2. **Create branches** -- type a new branch name in the search field and select "Create branch". The server runs `git checkout -b` on the workspace.
-
-Both operations are blocked while any task is `in_progress`, `waiting`, `committing`, or `failed` (with existing worktrees) to prevent worktree conflicts.
+A rebase that fails is undone. A push has neither check.
 
 ## See Also
 
-- [Workspaces & Configuration](workspaces-and-config.md) -- workspace manager, DataKey scoping, hot-swap, repository instructions
-- [API & Transport](api-and-transport.md) -- HTTP routes, SSE, metrics, middleware
-- [Task Lifecycle](task-lifecycle.md) -- task state machine and execution loop
+- [Task Lifecycle](task-lifecycle.md): what happens before and after a commit
+- [Automation](automation.md): automatic sync, test and submit
+- [Workspaces and Configuration](workspaces-and-config.md): how folders are chosen
