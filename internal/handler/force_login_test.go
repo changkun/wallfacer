@@ -108,7 +108,7 @@ func TestForceLogin_AllowlistPaths(t *testing.T) {
 
 	cases := []string{"/login", "/callback", "/logout", "/logout/notify",
 		"/api/config", "/api/me", "/favicon.ico", "/css/app.css",
-		"/js/main.js", "/assets/logo.svg", "/static/foo.png"}
+		"/js/main.js", "/assets/logo.svg", "/static/foo.png", "/artifact/ticket/deck.html"}
 	for _, path := range cases {
 		t.Run(path, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, path, nil)

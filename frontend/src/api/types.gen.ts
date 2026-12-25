@@ -41,7 +41,7 @@ export interface ArtifactInfo {
   name: string;
   /** slash path relative to the artifacts dir */
   path: string;
-  /** ready-to-open URL: /artifact/<path> */
+  /** address to open, good for some hours: /artifact/<ticket>/<path> */
   url: string;
   /** bytes */
   size: number;

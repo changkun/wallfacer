@@ -19,7 +19,7 @@ type Route struct {
 	// Tags are logical group labels used for documentation and filtering.
 	Tags []string
 	// KeyInURL marks an address that a browser opens without being able to set
-	// a header: an event stream, a WebSocket, a frame, an image or a download.
+	// a header: an event stream, a WebSocket, an image or a download.
 	// The server key is accepted there as ?token= too.
 	KeyInURL bool
 }
@@ -289,13 +289,6 @@ var Routes = []Route{
 		Method: http.MethodGet, Pattern: "/api/artifacts", Name: "ListArtifacts",
 		Description: "List the self-contained web files under artifacts/ in the workspace.",
 		Tags:        []string{"artifacts"},
-	},
-	{
-		// Singular, so it never collides with the console page at /artifacts.
-		Method: http.MethodGet, Pattern: "/artifact/{path...}", Name: "ServeArtifact",
-		Description: "Serve one artifact.",
-		Tags:        []string{"artifacts"},
-		KeyInURL:    true,
 	},
 
 	// --- Documentation ---

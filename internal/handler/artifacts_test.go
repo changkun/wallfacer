@@ -43,7 +43,9 @@ func writeArtifactFixture(t *testing.T) string {
 
 func serveArtifact(t *testing.T, h *Handler, relPath string) *httptest.ResponseRecorder {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodGet, "/artifact/"+relPath, nil)
+	ticket := h.artifactTickets.issue(h.artifactsRoot(t.Context()), time.Now())
+	req := httptest.NewRequest(http.MethodGet, "/artifact/"+ticket+"/"+relPath, nil)
+	req.SetPathValue("ticket", ticket)
 	req.SetPathValue("path", relPath)
 	rec := httptest.NewRecorder()
 	h.ServeArtifact(rec, req)
@@ -62,6 +64,19 @@ func TestServeArtifact_ServesHTMLWithType(t *testing.T) {
 	}
 	if cc := rec.Header().Get("Cache-Control"); cc != "no-store" {
 		t.Errorf("cache-control = %q, want no-store", cc)
+	}
+	for name, want := range map[string]string{
+		"X-Content-Type-Options":      "nosniff",
+		"Referrer-Policy":             "no-referrer",
+		"Access-Control-Allow-Origin": "*",
+	} {
+		if got := rec.Header().Get(name); got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
+	policy := rec.Header().Get("Content-Security-Policy")
+	if !strings.HasPrefix(policy, "sandbox allow-scripts") || strings.Contains(policy, "allow-same-origin") {
+		t.Errorf("policy = %q, want a sandbox without the origin of the console", policy)
 	}
 	if !strings.Contains(rec.Body.String(), "DECK") {
 		t.Errorf("body missing artifact contents: %q", rec.Body.String())
@@ -144,8 +159,9 @@ func TestListArtifacts_ListsWebFilesOnly(t *testing.T) {
 	if _, ok := paths["notes.go"]; ok {
 		t.Error("non-web notes.go should not be listed")
 	}
-	if a := paths["deck.html"]; a.URL != "/artifact/deck.html" {
-		t.Errorf("deck url = %q, want /artifact/deck.html", a.URL)
+	ticket, path, _ := strings.Cut(strings.TrimPrefix(paths["deck.html"].URL, "/artifact/"), "/")
+	if got := h.artifactTickets.folder(ticket, time.Now()); path != "deck.html" || got != h.artifactsRoot(t.Context()) {
+		t.Errorf("deck url = %q, whose ticket reads %q", paths["deck.html"].URL, got)
 	}
 }
 
@@ -209,4 +225,49 @@ func TestListArtifacts_EmptyWhenNoDir(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), `"artifacts":[]`) {
 		t.Errorf("expected empty artifacts array, got %q", rec.Body.String())
 	}
+}
+
+// TestArtifactTickets holds what a ticket opens and for how long, and that the
+// addresses in a list stay the same while a ticket is young.
+func TestArtifactTickets(t *testing.T) {
+	t.Parallel()
+	var tickets artifactTickets
+	start := time.Now()
+	first := tickets.issue("/w/a/artifacts", start)
+	if again := tickets.issue("/w/a/artifacts", start.Add(artifactTicketLife/2-time.Second)); again != first {
+		t.Error("a young ticket was replaced")
+	}
+	if other := tickets.issue("/w/b/artifacts", start); other == first {
+		t.Error("two folders share a ticket")
+	}
+	next := tickets.issue("/w/a/artifacts", start.Add(artifactTicketLife/2))
+	if next == first {
+		t.Error("an old ticket was given out again")
+	}
+	for _, tt := range []struct {
+		name, ticket string
+		at           time.Duration
+		want         string
+	}{
+		{"the first one, just before its end", first, artifactTicketLife - time.Second, "/w/a/artifacts"},
+		{"the first one, at its end", first, artifactTicketLife, ""},
+		{"the next one, at the same time", next, artifactTicketLife, "/w/a/artifacts"},
+		{"an invented one", "deck.html", 0, ""},
+		{"none", "", 0, ""},
+	} {
+		if got := tickets.folder(tt.ticket, start.Add(tt.at)); got != tt.want {
+			t.Errorf("%s reads %q, want %q", tt.name, got, tt.want)
+		}
+	}
+	tickets.issue("/w/c/artifacts", start.Add(2*artifactTicketLife))
+	if len(tickets.open) != 1 {
+		t.Errorf("%d tickets are kept, want only the one that is valid", len(tickets.open))
+	}
+}
+
+// TestServeArtifact_WithoutATicket holds that nothing but a ticket opens a file.
+func TestServeArtifact_WithoutATicket(t *testing.T) {
+	t.Parallel()
+	h := &Handler{workspaces: []string{writeArtifactFixture(t)}}
+	wantResponse(t, callRoute(t, h.ServeArtifact, http.MethodGet, "/", "", "ticket", "invented", "path", "deck.html"), http.StatusNotFound, "not valid any more")
 }

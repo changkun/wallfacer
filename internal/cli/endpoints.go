@@ -123,7 +123,6 @@ func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[strin
 
 		// Artifacts. Without a workspace there are none.
 		"ListArtifacts": {serve: h.ListArtifacts, withoutStore: true},
-		"ServeArtifact": {serve: h.ServeArtifact, withoutStore: true},
 
 		// The docs, which are embedded.
 		"ListDocs":      {serve: docs.ListDocs, withoutStore: true},

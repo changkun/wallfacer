@@ -205,8 +205,9 @@ func IsLoopbackPeer(remoteAddr string) bool {
 // openMatcher returns a function that reports whether a request needs no key:
 // a GET that no route of the table and nothing under /api/ or /internal/ takes.
 // What is left is the console, which must load before it can show anything, an
-// address it does not know included, and /metrics, whose scraper cannot present
-// a key and which holds no user data.
+// address it does not know included; /metrics, whose scraper cannot present a
+// key and which holds no user data; and the files of the artifacts, which the
+// ticket in their address opens (see ServeArtifact).
 func openMatcher() func(*http.Request) bool {
 	closed := http.NewServeMux()
 	for _, pattern := range []string{"GET /api/", "GET /internal/"} {

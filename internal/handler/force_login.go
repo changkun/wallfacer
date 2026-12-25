@@ -40,12 +40,15 @@ var unprotectedPaths = map[string]struct{}{
 // Asset routes fall in this bucket so browsers can load CSS / JS
 // chunks even before the user is authenticated. (In cloud mode the
 // initial HTML request does redirect; once the user is signed in,
-// the assets for the real page load through freely.)
+// the assets for the real page load through freely.) An artifact is
+// opened by the ticket in its address, and what its page loads comes
+// without the session.
 var unprotectedPrefixes = []string{
 	"/css/",
 	"/js/",
 	"/assets/",
 	"/static/",
+	"/artifact/",
 }
 
 // ForceLogin returns a middleware that redirects unauthenticated

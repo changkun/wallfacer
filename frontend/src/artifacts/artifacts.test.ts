@@ -9,7 +9,7 @@ Object.assign((window as unknown as { happyDOM: { settings: object } }).happyDOM
 
 let pinia: ReturnType<typeof stores>;
 let files: ArtifactInfo[] | Refusal | null;
-const file = (path: string, modified = '2026-01-02T10:00:00Z'): ArtifactInfo => ({ name: path.split('/').at(-1)!, path, url: `/artifact/${path}`, size: 2048, modified });
+const file = (path: string, modified = '2026-01-02T10:00:00Z'): ArtifactInfo => ({ name: path.split('/').at(-1)!, path, url: `/artifact/TICKET/${path}`, size: 2048, modified });
 
 beforeEach(() => {
   pinia = stores();
@@ -28,9 +28,21 @@ const says = () => document.body.textContent!.replace(/\s+/g, ' ');
 describe('the artifacts', () => {
   it('open with the newest page, and the address names it', async () => {
     const { router } = await at();
-    expect(frame()!.getAttribute('src')).toBe('/artifact/deck.html');
+    expect(frame()!.getAttribute('src')).toBe('/artifact/TICKET/deck.html');
     expect(router.currentRoute.value.query.file).toBe('deck.html');
     expect(says()).toContain('Web pages from the folder app/artifacts');
+  });
+
+  it('open without the key of the server and without the rights of the console', async () => {
+    window.__WALLFACER__ = { mode: 'local', serverApiKey: 'k3', version: '' };
+    try {
+      await at();
+      expect(document.documentElement.outerHTML).not.toContain('k3');
+      expect(frame()!.getAttribute('sandbox')!.split(' ')).toContain('allow-scripts');
+      expect(frame()!.getAttribute('sandbox')).not.toContain('allow-same-origin');
+    } finally {
+      delete window.__WALLFACER__;
+    }
   });
 
   it('list the pages before the files they are made of, with size and age', async () => {
@@ -41,7 +53,7 @@ describe('the artifacts', () => {
     expect(options[0]).toContain('2 KB');
     await press(/^report/, document.querySelector('[role="listbox"]')!);
     expect(frame()!.title).toBe('report/index.html');
-    expect(control(/^Open in a new tab/).getAttribute('href')).toBe('/artifact/report/index.html');
+    expect(control(/^Open in a new tab/).getAttribute('href')).toBe('/artifact/TICKET/report/index.html');
   });
 
   it('keep the open one when the list cannot be loaded again', async () => {

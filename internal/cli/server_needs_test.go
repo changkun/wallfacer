@@ -57,7 +57,7 @@ func TestBuildMux_WithoutWorkspaceOrAccount(t *testing.T) {
 		"BrowseWorkspaces", "PickFolder", "MkdirWorkspace", "RenameWorkspace",
 		"ListWorkspaces", "CreateWorkspace", "UpdateWorkspace", "DeleteWorkspace", "ActivateWorkspace",
 		"GitStatus", "GitStatusStream", "StreamTasks",
-		"ListArtifacts", "ServeArtifact", "ListDocs", "GetDoc", "SearchDocs", "ServeDocAsset", "HandleTerminalWS",
+		"ListArtifacts", "ListDocs", "GetDoc", "SearchDocs", "ServeDocAsset", "HandleTerminalWS",
 	}
 	withAccount := []string{"ListSpecComments", "SubmitSpecComment", "StreamSpecComments"}
 	fill := strings.NewReplacer("{id}", "8d2b6f0e-6c0f-4a51-9d0a-3f2f7f0f7f01", "{path...}", "guide/images/board.png")
@@ -77,7 +77,7 @@ func TestBuildMux_WithoutWorkspaceOrAccount(t *testing.T) {
 		}
 		for _, target := range []string{
 			"/api/config", "/api/env", "/api/workspaces", "/api/workspaces/browse", "/api/git/status", "/api/artifacts",
-			"/artifact/none.html", "/api/docs-asset/guide/images/board.png", "/api/terminal/ws",
+			"/artifact/none/none.html", "/api/docs-asset/guide/images/board.png", "/api/terminal/ws",
 			"/api/docs", "/api/docs/guide/automation", "/api/docs-search?q=automation", "/metrics",
 		} {
 			if got := errorCode(mux, http.MethodGet, target); got != "" {
