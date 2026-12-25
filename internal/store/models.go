@@ -84,6 +84,9 @@ func (r TurnUsageRecord) Usage() TaskUsage {
 	}
 }
 
+// The Refinement types hold how older versions reworked the prompt of a task.
+// Nothing writes them any more. They are here so that a file keeps what it has.
+
 // RefinementMessage is a single turn in a refinement chat session.
 // Kept for backward compatibility with older chat-based refinement sessions.
 type RefinementMessage struct {
@@ -129,18 +132,14 @@ const (
 	RefinementJobStatusFailed  RefinementJobStatus = "failed"
 )
 
-// RefinementJob tracks the state of an active or recently completed
-// sandbox refinement run for a backlog task.
+// RefinementJob is a run that reworked the prompt of a task in the backlog.
 type RefinementJob struct {
 	ID        string              `json:"id"`
 	CreatedAt time.Time           `json:"created_at"`
 	Status    RefinementJobStatus `json:"status"`
 	Result    string              `json:"result,omitempty"`
 	Error     string              `json:"error,omitempty"`
-	// source indicates who created the job. "runner" jobs originate from the
-	// UI-triggered refinement flow and may be briefly treated as in-flight while
-	// async startup/failure races settle.
-	Source string `json:"source,omitempty"`
+	Source    string              `json:"source,omitempty"` // who created it, such as "runner"
 }
 
 // TaskKind identifies the execution mode for a task.
@@ -222,6 +221,9 @@ const (
 	FailureCategoryContainerCrash FailureCategory = "container_crash"
 	FailureCategoryAgentError     FailureCategory = "agent_error"
 	FailureCategorySyncError      FailureCategory = "sync_error"
+	// FailureCategoryCommit marks work that could not be committed or merged. A
+	// person has to look at the repository, so it has no auto-retry budget.
+	FailureCategoryCommit FailureCategory = "commit_error"
 	// FailureCategoryModelCredential marks an in-process run that was refused
 	// because no model credential is configured. Nothing ran, and a retry
 	// cannot succeed until a credential is set, so it has no auto-retry budget.
@@ -239,6 +241,7 @@ func ParseFailureCategory(raw string) (FailureCategory, bool) {
 		FailureCategoryContainerCrash,
 		FailureCategoryAgentError,
 		FailureCategorySyncError,
+		FailureCategoryCommit,
 		FailureCategoryModelCredential,
 		FailureCategoryUnknown:
 		return category, true
@@ -368,6 +371,10 @@ type Task struct {
 	// directly on the board. Enables reverse navigation from task → spec.
 	SpecSourcePath string `json:"spec_source_path,omitempty"`
 
+	// SpecSourceFolder is the workspace folder that SpecSourcePath is relative
+	// to. Empty when the task does not say it.
+	SpecSourceFolder string `json:"spec_source_folder,omitempty"`
+
 	// DependsOn lists UUIDs of tasks that must all reach TaskStatusDone
 	// before this task is eligible for auto-promotion.
 	// Nil/empty means no dependencies (backward-compatible default).
@@ -378,9 +385,9 @@ type Task struct {
 	// capacity" (the existing default behavior).
 	ScheduledAt *time.Time `json:"scheduled_at,omitempty"`
 
-	// FailureCategory records the machine-readable root cause of the last
-	// failure transition. Set automatically by the runner at every
-	// TaskStatusFailed transition. Empty when the task has not failed.
+	// FailureCategory is why the task failed last. It is set before the task
+	// becomes TaskStatusFailed, because a retry is decided by it at that moment.
+	// Empty when the task has not failed.
 	FailureCategory FailureCategory `json:"failure_category,omitempty"`
 
 	// TruncatedTurns records turn numbers whose stdout or stderr was truncated

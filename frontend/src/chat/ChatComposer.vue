@@ -8,6 +8,7 @@ import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
 import AppSelect from '../ui/AppSelect.vue';
+import { isComposing } from '../ui/composing';
 import { usePlace } from '../ui/place';
 import { isMac } from '../ui/shortcuts';
 import AboutLine from './AboutLine.vue';
@@ -15,7 +16,7 @@ import { useAbout } from './about';
 import { useChatStore } from './chats';
 import { useChatPrefs, type SendWith } from './prefs';
 import { fileSource } from './useMentions';
-import { isComposing, useSuggestions, type Source } from './useSuggestions';
+import { useSuggestions, type Source } from './useSuggestions';
 
 const props = defineProps<{ chat: string }>();
 const emit = defineEmits<{ sent: [] }>();

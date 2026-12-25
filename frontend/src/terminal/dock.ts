@@ -10,7 +10,6 @@ import {
   ensurePanel,
   closePanel as closePanelOp,
   resizeRegion,
-  activatePanel,
   toggleMaximize as toggleMaximizeOp,
   restorePanel,
   findPanelRegion,
@@ -89,9 +88,6 @@ export const useDockStore = defineStore('dock', () => {
     layout.value = dockPanel(layout.value, panel, region);
     lastRegion.value[panel] = region;
   }
-  function activate(panel: PanelId) {
-    layout.value = activatePanel(layout.value, panel);
-  }
 
   // Viewport-derived ceiling for a region drag: 80% of the relevant axis.
   function regionMax(region: DockRegion): number {
@@ -119,7 +115,7 @@ export const useDockStore = defineStore('dock', () => {
   return {
     layout, maximized,
     isOpen, regionOf, sizeOf, regionMax,
-    openPanel, closePanel, togglePanel, dockTo, activate, resize,
+    openPanel, closePanel, togglePanel, dockTo, resize,
     toggleMaximize, restore,
     terminalOpen, openTerminal, closeTerminal, toggleTerminal,
   };

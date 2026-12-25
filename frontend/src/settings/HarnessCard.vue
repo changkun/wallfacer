@@ -33,17 +33,22 @@ const wrong = computed(() => props.of.fields.some(problem));
 
 const valueOf = (f: HarnessField) => drafts.value[f.id] ?? (f.kind === 'secret' ? '' : props.env[f.id] ?? '');
 const hintIn = (f: HarnessField) => (f.kind === 'secret' ? (props.env[f.id] ? `Saved: ${props.env[f.id]}` : 'Not set') : f.placeholder ?? '');
-const type = (id: HarnessField['id'], text: string) => { drafts.value = { ...drafts.value, [id]: text }; };
-function forget() {
-  const rest = { ...drafts.value };
-  for (const f of props.of.fields) delete rest[f.id];
-  drafts.value = rest;
+// The result of a test holds for what was in the fields when it ran.
+function type(id: HarnessField['id'], text: string) {
+  drafts.value = { ...drafts.value, [id]: text };
+  result.value = null;
+}
+/** Empties the drafts of this card, but keeps what differs from those that are given. */
+function forget(those = drafts.value) {
+  const mine = new Set<string>(props.of.fields.map((f) => f.id));
+  drafts.value = Object.fromEntries(Object.entries(drafts.value).filter(([id, text]) => !mine.has(id) || those[id as HarnessField['id']] !== text));
+  result.value = null;
 }
 
 const saving = useAction(async () => {
+  const sent = drafts.value;
   await props.save(changes.value);
-  forget();
-  result.value = null;
+  forget(sent);
 }, { failed: 'The changes were not saved.', inline: true });
 function discard() {
   forget();
@@ -54,7 +59,9 @@ const result = ref<SandboxTestResponse | null>(null);
 const passed = computed(() => result.value?.status === 'done');
 const testing = useAction(async () => {
   result.value = null;
-  result.value = await api<SandboxTestResponse>('POST', '/api/env/test', { sandbox: props.of.id, ...changes.value });
+  const tested = JSON.stringify(changes.value);
+  const answer = await api<SandboxTestResponse>('POST', '/api/env/test', { sandbox: props.of.id, ...changes.value });
+  if (JSON.stringify(changes.value) === tested) result.value = answer;
   // A harness that had to be tested first can be used from now on.
   await config.load();
 }, { failed: 'The test did not run.', inline: true });

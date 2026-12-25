@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Task } from '../api/types';
+import type { ServerConfig, Task } from '../api/types';
+import { useConfigStore } from '../stores/config';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
@@ -45,6 +46,14 @@ describe('the search', () => {
     expect(selected()).toBe('Fix the rail');
     expect(document.activeElement).toBe(field());
     expect(document.getElementById(field().getAttribute('aria-activedescendant')!)?.textContent).toContain('Fix the rail');
+  });
+
+  it('offers what needs a workspace only while one is open', async () => {
+    await open();
+    expect(titles()).not.toContain('Settings of this workspace');
+    useConfigStore().server = { workspace_id: 'one', workspaces: ['/srv/app'] } as ServerConfig;
+    await settle();
+    expect(titles()).toContain('Settings of this workspace');
   });
 
   it('goes through the rows with the arrows, round the ends', async () => {

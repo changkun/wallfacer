@@ -115,6 +115,25 @@ func TestAutomation_StartsNothingWhileAgentsCannotRun(t *testing.T) {
 	}
 }
 
+// The first agent after such a time is a trial, and only one task is its.
+func TestAutomation_StartsOneTaskAsATrial(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	must(t, os.WriteFile(a.env, []byte("WALLFACER_MAX_PARALLEL=3\n"), 0o600))
+	a.r.circuitTry = true
+	a.seed(t, store.TaskStatusBacklog, "")
+	a.seed(t, store.TaskStatusBacklog, "")
+	a.switchOn(t, "autoimplement")
+	if n := a.r.started(); n != 1 {
+		t.Errorf("%d tasks were started, want one", n)
+	}
+	a.r.circuitTry = false
+	a.switchOn(t, "autoimplement")
+	if n := a.r.started(); n != 2 {
+		t.Errorf("%d tasks were started, want both once agents can run again", n)
+	}
+}
+
 // A task whose test failed goes on with the test's feedback, even when no slot
 // is free, until it has failed too often in a row.
 func TestAutomation_FailedTestSendsTheTaskBack(t *testing.T) {

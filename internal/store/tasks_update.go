@@ -39,9 +39,13 @@ func (s *Store) ForceUpdateTaskStatus(_ context.Context, id uuid.UUID, status Ta
 }
 
 // enter sets the status and, when the task runs for the first time, the time
-// it started.
+// it started. A task that runs again has left behind why it stopped, unless its
+// limit is still reached.
 func (t *Task) enter(status TaskStatus) {
 	t.Status = status
+	if status == TaskStatusInProgress && !t.CostSpent() && !t.TokensSpent() {
+		t.FailureCategory = ""
+	}
 	if status == TaskStatusInProgress && t.StartedAt == nil {
 		now := time.Now()
 		t.StartedAt = &now
@@ -452,6 +456,7 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	t.LastTestResult = ""
 	t.PendingTestFeedback = ""
 	t.TestFailCount = 0
+	t.clearReview()
 	t.CurrentRefinement = nil
 	if freshStart {
 		t.WorktreePaths = nil

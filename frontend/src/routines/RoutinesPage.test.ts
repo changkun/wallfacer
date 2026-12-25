@@ -118,3 +118,15 @@ test('closing the dialog asks before the changes are lost', async () => {
   expect(JSON.stringify(question.$state)).toContain('Leave without saving?');
   expect(field('Name').value).toBe('Other');
 });
+
+test('it asks before the page is left with a routine that is not saved', async () => {
+  const { router } = await open([]);
+  await press('New routine');
+  await fill(field('Name'), 'Three ideas');
+  const leaving = router.push('/board');
+  await settle();
+  useDialogStore().dismiss();
+  await leaving;
+  expect(router.currentRoute.value.path).toBe('/routines');
+  expect(field('Name').value).toBe('Three ideas');
+});

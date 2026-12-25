@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { nextTick } from 'vue';
 import type { Task } from '../api/types';
+import { useChatStore } from '../chat/chats';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { control, serve, settle, show, stores } from '../../tests/page';
@@ -41,6 +42,29 @@ describe('the rail', () => {
     const count = host.querySelector('[data-nav="board"] .nav-count')!;
     expect(count.textContent).toBe('3');
     expect(count.getAttribute('aria-label')).toBe('1 running, 1 waiting, 1 failed');
+  });
+
+  it('opens the task of an agent at work, also when it is folded', async () => {
+    useTaskStore().replace([task('a', 'in_progress'), task('b', 'waiting')]);
+    const { host, router } = await rail({ collapsed: true }, '/plan');
+    const work = [...host.querySelectorAll<HTMLElement>('.rail-presence-item')];
+    expect(work.map((a) => a.title)).toEqual(['a\nImplementing · Claude Code']);
+    work[0].click();
+    await settle();
+    expect(router.currentRoute.value.fullPath).toBe('/board?task=a');
+  });
+
+  it('opens the chat in which an agent answers', async () => {
+    serve({
+      'GET /api/git/status': [],
+      'GET /api/agent/sessions': { threads: [{ id: 'c1', name: 'Release plan' }], active_id: '', busy_thread_id: 'c1' },
+      'GET /api/agent/messages': [], 'PATCH /api/agent/sessions/c1': {},
+    });
+    const { router } = await rail({ collapsed: false }, '/plan');
+    control(/^Chat\. Answering in “Release plan”/).click();
+    await settle();
+    expect(router.currentRoute.value.path).toBe('/chat');
+    expect(useChatStore().open).toBe('c1');
   });
 
   it('marks new tasks until the board was on screen', async () => {

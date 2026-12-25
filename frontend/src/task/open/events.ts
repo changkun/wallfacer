@@ -101,6 +101,12 @@ export function entriesOf(events: TaskEvent[]): Entry[] {
       case 'feedback': add(e, 'Reply to the agent', 'neutral', text(d.message)); break;
       case 'error': add(e, 'A problem', 'err', text(d.error) || text(d.message)); break;
       case 'system': {
+        if (d.test_prompt) {
+          // The server reports the change of the state first, and only here what it was for.
+          if (entries.at(-1)?.text === 'Work went on') entries.pop();
+          if (entries.at(-1)?.text !== 'A test was started by automation') add(e, 'A test was started', 'run');
+          break;
+        }
         const said = ROUTINE[text(d.kind)] ?? (text(d.result) || text(d.message));
         if (said && d.source !== 'agentgraph') add(e, said);
         break;
@@ -118,6 +124,12 @@ export function entriesOf(events: TaskEvent[]): Entry[] {
 export function runStart(events: TaskEvent[]): number {
   const start = events.findLast((e) => e.event_type === 'state_change' && data(e).to === 'in_progress');
   return instant(start?.created_at);
+}
+
+/** The events of the present attempt. */
+export function presentOf(events: TaskEvent[], task: Pick<Task, 'retry_history'>): TaskEvent[] {
+  const since = attemptStart(task);
+  return since ? events.filter((e) => instant(e.created_at) >= since) : events;
 }
 
 /** When the present attempt began; an earlier one ended when the task was put back in the backlog. */

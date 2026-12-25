@@ -39,6 +39,7 @@ h3 {
   color: var(--ink-3);
 }
 .open-section__tools {
+  align-items: center;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;

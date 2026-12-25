@@ -365,16 +365,6 @@ func TestTestVerification_ReturnsNonEmptyRendered(t *testing.T) {
 	}
 }
 
-// Package-level delegation functions — each verifies that the package-level
-// convenience function delegates to Default and produces non-empty output.
-
-func TestPackageLevelTestVerification_NonEmpty(t *testing.T) {
-	got := prompts.TestVerification(prompts.TestData{OriginalPrompt: "build widget"})
-	if strings.TrimSpace(got) == "" {
-		t.Error("prompts.TestVerification() returned empty string")
-	}
-}
-
 // TestTestVerification_NoCriteria verifies that the test verification template
 // renders when only the required OriginalPrompt is set and all optional fields
 // (Criteria, ImplResult, Diff) are empty.
@@ -476,15 +466,6 @@ func TestRenderSpecSystemNonempty_PrefersExisting(t *testing.T) {
 		if !strings.Contains(got, phrase) {
 			t.Errorf("missing expected phrase %q in non-empty prompt", phrase)
 		}
-	}
-}
-
-func TestPackageLevelSpecSystemPrompts(t *testing.T) {
-	if prompts.SpecSystemEmpty() == "" {
-		t.Error("prompts.SpecSystemEmpty() returned empty")
-	}
-	if prompts.SpecSystemNonempty() == "" {
-		t.Error("prompts.SpecSystemNonempty() returned empty")
 	}
 }
 

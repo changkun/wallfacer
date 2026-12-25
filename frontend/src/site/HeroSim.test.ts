@@ -5,6 +5,7 @@
 
 import { describe, it, expect, afterEach } from 'vitest';
 import { createApp, h, type App } from 'vue';
+import { createPinia } from 'pinia';
 import HeroSim from './HeroSim.vue';
 
 let app: App | null = null;
@@ -13,6 +14,7 @@ function render(): HTMLElement {
   const host = document.createElement('div');
   document.body.appendChild(host);
   app = createApp({ render: () => h(HeroSim) });
+  app.use(createPinia());
   app.mount(host);
   return host;
 }

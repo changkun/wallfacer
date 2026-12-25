@@ -40,7 +40,7 @@ At start, the server opens the first workspace in the list whose folders all exi
 
 Changing the folders of the open workspace does not reopen its store. Tasks that have a working copy keep it, and tasks that start later get the new folders.
 
-`DELETE /api/workspaces/{id}` removes the record, the tasks and the chats for good. The user's folders are not touched. If the workspace was open, the server opens the next usable one.
+`DELETE /api/workspaces/{id}` removes the record, the tasks and the chats for good. Agents that work on its tasks are stopped, and the working copies and task branches are removed, also when they hold work that was never committed to the main branch. The files in the user's folders are not touched. If the workspace was open, the server opens the next usable one.
 
 Every change of the records goes through `mutateGroups`, which holds a lock while it reads, changes and writes the file. The file is written to a temporary file first and then renamed.
 

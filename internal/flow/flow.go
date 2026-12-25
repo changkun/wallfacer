@@ -34,8 +34,7 @@ type Flow struct {
 	// flow engine. The runner dispatch builds a topos.Region from the
 	// flow's steps + the agents registry, runs it, and persists the
 	// resulting trace on the task. Default false keeps every existing
-	// flow on its current execution path. See
-	// specs/local/topos-runtime-integration.md (M2).
+	// flow on its current execution path.
 	Agentic bool
 
 	// Dynamic, on an agentic flow, opts the region into model-driven
@@ -43,7 +42,7 @@ type Flow struct {
 	// pinned chain: the entry agent gets a delegate tool over the peers
 	// directory and the model decides whom to hand off to. Default false
 	// keeps the pinned chain (Autonomy: Pinned). Ignored for non-agentic
-	// flows. See specs/local/topos-runtime-integration.md (M3).
+	// flows.
 	Dynamic bool
 
 	// Topology, on a dynamic flow, decides whom an agent may delegate to:

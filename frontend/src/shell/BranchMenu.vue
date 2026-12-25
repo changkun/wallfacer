@@ -9,6 +9,7 @@ import { useAction } from '../ui/action';
 import { useLayer } from '../ui/layers';
 import { usePlace } from '../ui/place';
 import { useResource } from '../ui/resource';
+import { isComposing } from '../ui/composing';
 
 const props = defineProps<{ folder: string; branch: string; label: string }>();
 const emit = defineEmits<{ changed: [] }>();
@@ -49,7 +50,8 @@ function switchTo(branch: string) {
   if (branch === props.branch) close();
   else void change.run('/api/git/checkout', branch);
 }
-function onEnter() {
+function onEnter(e: Event) {
+  if (e instanceof KeyboardEvent && isComposing(e)) return;
   if (isNew.value) void change.run('/api/git/create-branch', wanted.value);
   else if (matching.value[0]) switchTo(matching.value[0]);
 }

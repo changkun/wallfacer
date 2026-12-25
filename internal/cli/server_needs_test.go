@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -80,7 +81,11 @@ func TestBuildMux_WithoutWorkspaceOrAccount(t *testing.T) {
 			"/artifact/none/none.html", "/api/docs-asset/guide/images/board.png", "/api/terminal/ws",
 			"/api/docs", "/api/docs/guide/automation", "/api/docs-search?q=automation", "/metrics",
 		} {
-			if got := errorCode(mux, http.MethodGet, target); got != "" {
+			got := errorCode(mux, http.MethodGet, target)
+			if target == "/api/terminal/ws" && got == "terminal_unsupported" && runtime.GOOS == "windows" {
+				continue
+			}
+			if got != "" {
 				t.Errorf("cloud mode %t: GET %s fails with the code %q", cloudMode, target, got)
 			}
 		}

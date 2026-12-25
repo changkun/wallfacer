@@ -675,96 +675,6 @@ func TestUpdateTaskTestRun(t *testing.T) {
 	}
 }
 
-func TestUpdateRefinementJob_UpdatesAndClears(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
-
-	job := &RefinementJob{ID: "job-1", Status: "running", Result: "draft"}
-	if err := s.UpdateRefinementJob(bg(), task.ID, job); err != nil {
-		t.Fatalf("UpdateRefinementJob: %v", err)
-	}
-	got, _ := s.GetTask(bg(), task.ID)
-	if got.CurrentRefinement == nil || got.CurrentRefinement.ID != "job-1" {
-		t.Fatalf("CurrentRefinement = %#v, want running job", got.CurrentRefinement)
-	}
-
-	if err := s.UpdateRefinementJob(bg(), task.ID, nil); err != nil {
-		t.Fatalf("UpdateRefinementJob clear: %v", err)
-	}
-	got, _ = s.GetTask(bg(), task.ID)
-	if got.CurrentRefinement != nil {
-		t.Fatalf("expected CurrentRefinement to clear, got %#v", got.CurrentRefinement)
-	}
-}
-
-func TestStartRefinementJobIfIdle(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
-
-	if err := s.StartRefinementJobIfIdle(bg(), task.ID, &RefinementJob{ID: "job-1", Status: "running"}); err != nil {
-		t.Fatalf("StartRefinementJobIfIdle first start: %v", err)
-	}
-
-	if err := s.StartRefinementJobIfIdle(bg(), task.ID, &RefinementJob{ID: "job-2", Status: "running"}); err == nil {
-		t.Fatal("expected ErrRefinementAlreadyRunning when existing job is running")
-	} else if !errors.Is(err, ErrRefinementAlreadyRunning) {
-		t.Fatalf("expected ErrRefinementAlreadyRunning, got %v", err)
-	}
-
-	// Mark existing job as done then start a new one.
-	if err := s.UpdateRefinementJob(bg(), task.ID, &RefinementJob{ID: "job-1", Status: "done"}); err != nil {
-		t.Fatalf("UpdateRefinementJob: %v", err)
-	}
-	if err := s.StartRefinementJobIfIdle(bg(), task.ID, &RefinementJob{ID: "job-2", Status: "running"}); err != nil {
-		t.Fatalf("StartRefinementJobIfIdle after done: %v", err)
-	}
-
-	got, _ := s.GetTask(bg(), task.ID)
-	if got.CurrentRefinement == nil || got.CurrentRefinement.ID != "job-2" {
-		t.Fatalf("CurrentRefinement after restart = %#v", got.CurrentRefinement)
-	}
-}
-
-func TestApplyRefinement(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "old prompt", Timeout: 5})
-
-	session := RefinementSession{ID: "session-1", Result: "suggested", StartPrompt: "old prompt"}
-	if err := s.ApplyRefinement(bg(), task.ID, "new prompt", session); err != nil {
-		t.Fatalf("ApplyRefinement: %v", err)
-	}
-
-	got, _ := s.GetTask(bg(), task.ID)
-	if got.Prompt != "new prompt" {
-		t.Fatalf("Prompt = %q, want %q", got.Prompt, "new prompt")
-	}
-	if got.CurrentRefinement != nil {
-		t.Fatalf("expected CurrentRefinement cleared, got %#v", got.CurrentRefinement)
-	}
-	if len(got.PromptHistory) != 1 || got.PromptHistory[0] != "old prompt" {
-		t.Fatalf("PromptHistory = %#v, want ['old prompt']", got.PromptHistory)
-	}
-	if len(got.RefineSessions) != 1 || got.RefineSessions[0].Result != "suggested" {
-		t.Fatalf("RefineSessions = %#v", got.RefineSessions)
-	}
-}
-
-func TestDismissRefinement(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
-	if err := s.UpdateRefinementJob(bg(), task.ID, &RefinementJob{ID: "job-1", Status: "running"}); err != nil {
-		t.Fatalf("seed refinement job: %v", err)
-	}
-
-	if err := s.DismissRefinement(bg(), task.ID); err != nil {
-		t.Fatalf("DismissRefinement: %v", err)
-	}
-	got, _ := s.GetTask(bg(), task.ID)
-	if got.CurrentRefinement != nil {
-		t.Fatalf("expected CurrentRefinement to clear, got %#v", got.CurrentRefinement)
-	}
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // UpdateTaskPosition
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1074,6 +984,25 @@ func TestResumeTask_SetsInProgress(t *testing.T) {
 	got, _ := s.GetTask(bg(), task.ID)
 	if got.Status != TaskStatusInProgress {
 		t.Errorf("Status = %q, want 'in_progress'", got.Status)
+	}
+}
+
+// A limit that was raised no longer holds the task, and one that is still
+// reached does.
+func TestResumeTask_ForgetsWhyTheTaskStopped(t *testing.T) {
+	for limit, want := range map[float64]FailureCategory{9: "", 0.2: FailureCategoryBudget} {
+		s := newTestStore(t)
+		task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", MaxCostUSD: limit})
+		_ = s.AccumulateSubAgentUsage(bg(), task.ID, SandboxActivityImplementation, TaskUsage{CostUSD: 0.4})
+		_ = s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusWaiting)
+		_ = s.SetTaskFailureCategory(bg(), task.ID, FailureCategoryBudget)
+		if err := s.ResumeTask(bg(), task.ID, nil); err != nil {
+			t.Fatalf("ResumeTask: %v", err)
+		}
+		got, _ := s.GetTask(bg(), task.ID)
+		if got.FailureCategory != want {
+			t.Errorf("limit %v: FailureCategory = %q, want %q", limit, got.FailureCategory, want)
+		}
 	}
 }
 

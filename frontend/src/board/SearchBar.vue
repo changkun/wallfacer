@@ -12,10 +12,13 @@ const ui = useUiStore();
 const field = ref<HTMLInputElement | null>(null);
 
 function onInput(e: Event) {
-  const text = (e.target as HTMLInputElement).value;
+  const input = e.target as HTMLInputElement;
+  const text = input.value;
   const wanted = text.trim();
   if (wanted.length > 1 && wanted.startsWith('@')) {
     board.filter = '';
+    // Vue leaves the field alone when the filter was empty before.
+    input.value = '';
     ui.openPaletteWith(wanted.slice(1));
   } else {
     board.filter = text;

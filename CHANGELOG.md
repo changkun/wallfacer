@@ -36,6 +36,13 @@ committed: the commit log already holds that.
   knew an id could still read the logs, the diff and the outputs, and start,
   change or delete the task. The same holds for routines and for chats about a
   task.
+- Summaries, costs, timings, counts and the debug pages cover only the tasks
+  that the person who asks may see, and the live board no longer reports the
+  deletion of a hidden task. An agent sees the tasks that the owner of its own
+  task may see. Without a signed-in person, the health check of a server in
+  cloud mode counts the tasks and names none.
+- Taking a spec off the board no longer cancels a task of somebody else, and
+  stopping the agent no longer stops its reply in a chat about one.
 
 - When a sign-in to an agent's account ends without a token, the log names only
   the fields of the provider's answer. It had the whole answer, which can hold
@@ -266,6 +273,9 @@ you could do before you can still do.
   12 MB larger for it, most of it for Chinese handwriting. An embedded post
   from X or a gist stays empty now, since it needs scripts of that website;
   videos and other embedded pages are shown.
+
+- A task that goes on after its limit was raised is no longer marked as having
+  used up its budget.
 
 - A task on several repositories is merged into all of them or into none.
   When one repository refused the commit, could not be staged or had lost its
@@ -684,6 +694,62 @@ you could do before you can still do.
 - Signing in to Claude or Codex from Settings says when another program holds the
   port the sign-in needs, and works again when the port is free. It answered with
   an internal error.
+
+- The website describes Wallfacer as it is, in English and in Chinese, and
+  gives the install command of the README. Its titles, descriptions and the
+  page for an unknown address follow the language, and the copy button says
+  when the browser does not let it copy.
+
+- A cost reads the same on every screen, "$15.08". Only one below a cent has
+  more digits, "$0.0042". Tables wrote "$15.0800" beside a total of "$18.79".
+
+- Cancelling a task whose agents run inside the server, on the `topos` harness
+  or a delegating fleet, stops them. They went on asking the model, at a cost,
+  until they were done.
+
+- After agents could not be started several times in a row, tasks start again
+  once the cause is gone. The automation took the single trial for itself, and
+  nothing started until the server was restarted. While that trial is open, only
+  one task is started for it.
+
+- The verdict of a review is dropped when a task is retried, and when an agent
+  resolves a conflict while the task is synced. Changed work could be submitted
+  automatically on the strength of the review of an earlier version.
+
+- Syncing two tasks of one repository at the same time, or syncing one while
+  another is committed, no longer mixes up their uncommitted changes. One waits
+  for the other now, because all working copies of a repository share one git
+  stash.
+
+- Changes that a task makes to `AGENTS.md` or `CLAUDE.md` are in its diff, and
+  in what the test and the review are shown. They were left out, and were
+  committed unseen.
+
+- Deleting a workspace also removes the working copies and the branches of its
+  tasks, and stops the agents that work on them. They stayed on the disk and in
+  the repositories, where nothing would remove them any more.
+
+- The harness that the console names for a task without one of its own is the
+  one that runs it. With only a default model for Codex in the settings it named
+  Codex while Claude ran, and it did not regard the harness set for
+  implementation.
+
+- Changed prompts apply everywhere. The test of a task, started by hand or by
+  the automation, and the chat about specs or a task used the built-in prompts,
+  whatever was changed in Settings or in `~/.wallfacer/prompts/`.
+
+- A task whose work could not be committed or merged says so on its card. It has
+  the new category `commit_error`, where it had none or `unknown` before. It is
+  not tried again by itself.
+
+- Settings show the number of tasks that run at the same time as it is. Without
+  a value of its own it said 5, while one task ran at a time.
+
+- Two folders of a workspace can have a spec at the same path. Mission Control
+  gave both the same place in its graph, with the lines of both, and a task made
+  from the second opened the spec of the first. Each now stands for itself, and
+  a task keeps the folder of its spec. `GET /api/graph` names the folder of a
+  spec in `workspace`, and a task has it in `spec_source_folder`.
 
 ## v0.6.1 - 2026-09-26
 

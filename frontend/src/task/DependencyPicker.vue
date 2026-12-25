@@ -7,6 +7,7 @@ import { useTaskStore } from '../stores/tasks';
 import AppIcon from '../ui/AppIcon.vue';
 import { useLayer } from '../ui/layers';
 import { usePlace } from '../ui/place';
+import { isComposing } from '../ui/composing';
 import { dependencies, taskName } from './dependencies';
 
 const props = defineProps<{
@@ -51,6 +52,7 @@ function toggle(id: string | undefined) {
   emit('update:modelValue', rest.length < props.modelValue.length ? rest : [...props.modelValue, id]);
 }
 function onKeydown(e: KeyboardEvent) {
+  if (isComposing(e)) return;
   const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
   if (step && found.value.length) {
     at.value = (at.value + step + found.value.length) % found.value.length;

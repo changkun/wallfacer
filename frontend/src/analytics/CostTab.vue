@@ -2,7 +2,7 @@
 // What the open workspace spent in the period, and on what.
 import { computed } from 'vue';
 import { labelOf, TASK_STATUS } from '../lib/labels';
-import { cost, count, exactCost, tokens } from '../lib/format';
+import { cost, count, tokens } from '../lib/format';
 import { taskLink } from '../lib/links';
 import LoadState from '../ui/LoadState.vue';
 import type { Spending } from './answers';
@@ -18,9 +18,8 @@ const props = defineProps<{ days: number }>();
 
 const spending = useOfPeriod<Spending>('/api/stats', () => props.days);
 
-const amount = (usd: number) => (usd > 0 && usd < 0.01 ? exactCost(usd) : cost(usd));
 const tilesOf = (s: Spending) => [
-  { name: 'Cost', value: cost(s.total_cost_usd), exact: exactCost(s.total_cost_usd) },
+  { name: 'Cost', value: cost(s.total_cost_usd) },
   { name: 'Input tokens', value: tokens(s.total_input_tokens), exact: count(s.total_input_tokens) },
   { name: 'Output tokens', value: tokens(s.total_output_tokens), exact: count(s.total_output_tokens) },
   { name: 'Cache read', value: tokens(s.total_cache_read_tokens), exact: count(s.total_cache_read_tokens) },
@@ -36,7 +35,7 @@ const breakdowns = computed(() => {
   ] : [];
 });
 const costly = (s: Spending): FigureRow[] => s.top_tasks.filter((t) => t.cost_usd > 0).map((t) => ({
-  key: t.id, name: t.title, about: t.title, to: taskLink(t.id), cells: [labelOf(STATUS_NAMES, t.status), exactCost(t.cost_usd)],
+  key: t.id, name: t.title, about: t.title, to: taskLink(t.id), cells: [labelOf(STATUS_NAMES, t.status), cost(t.cost_usd)],
 }));
 const STATUS_NAMES = Object.fromEntries(Object.entries(TASK_STATUS).map(([key, s]) => [key, s.label]));
 const toneOf = (label: string) => Object.values(TASK_STATUS).find((s) => s.label === label)?.tone ?? 'neutral';
@@ -50,7 +49,7 @@ const nothing = (s: Spending) => usedNothing(totalOf(s)) && !chats(s).length;
       <div class="figures-page" :class="{ stale: spending.loading.value }" :aria-busy="spending.loading.value">
         <FigureTiles :tiles="tilesOf(value)" />
         <DayChart
-          :title="of ? 'Cost per day' : 'Cost per day, last 30 days'" unit="Cost" :format="amount"
+          :title="of ? 'Cost per day' : 'Cost per day, last 30 days'" unit="Cost" :format="cost"
           :days="value.daily_usage.map((d) => ({ date: d.date, value: d.cost_usd }))" none="Nothing was spent on these days."
         />
         <FigureTable

@@ -20,6 +20,24 @@ beforeEach(() => {
   apiMock.mockResolvedValue({});
 });
 
+describe('the configuration', () => {
+  it('is not set back by an answer that a later one or a change of the workspace has overtaken', async () => {
+    const answers: ((config: unknown) => void)[] = [];
+    apiMock.mockImplementation(() => new Promise((resolve) => { answers.push(resolve); }));
+    const config = useConfigStore();
+    const loads = [config.load(), config.load()];
+    answers[1]({ workspace_id: 'w1', autotest: true });
+    answers[0]({ workspace_id: 'w1', autotest: false });
+    await Promise.all(loads);
+    expect(config.server?.autotest).toBe(true);
+    const late = config.load();
+    config.server = { workspace_id: 'w2' } as never;
+    answers[2]({ workspace_id: 'w1' });
+    await late;
+    expect(config.workspaceId).toBe('w2');
+  });
+});
+
 describe('workspaces store list', () => {
   it('populates workspaces; active derives from the config workspace_id', async () => {
     apiMock.mockResolvedValueOnce({

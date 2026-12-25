@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The workspace at the top of the rail, with the state of the connection, and
 // the list to change to another one, set one up or add one.
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
 import { useAction } from '../ui/action';
 import { useLayer } from '../ui/layers';
@@ -25,6 +25,10 @@ const panel = ref<HTMLElement | null>(null);
 const close = () => { open.value = false; };
 const style = usePlace(button, panel, () => open.value, { matchWidth: true });
 useLayer(panel, () => open.value, { modal: false, anchor: button, close });
+
+// Another window may have added, renamed or deleted one.
+watch(open, (on) => { if (on) void workspaces.list(); });
+watch(() => workspaces.activeId, (id) => { if (id && !workspaces.workspaces.some((w) => w.id === id)) void workspaces.list(); });
 
 const name = computed(() => workspaces.activeName || 'No workspace');
 const initial = computed(() => [...name.value][0]?.toUpperCase());
@@ -71,6 +75,10 @@ function add() {
 
   <Teleport to="body">
     <div v-if="open" ref="panel" class="workspace-panel pop" role="dialog" aria-label="Workspaces" :style="style">
+      <p v-if="workspaces.error" class="workspace-problem" role="alert">
+        The workspaces could not be loaded. {{ workspaces.error }}
+        <button type="button" class="btn sm ghost" :disabled="workspaces.loading" @click="workspaces.list()">Try again</button>
+      </p>
       <ul>
         <li v-for="w in workspaces.workspaces" :key="w.id" class="workspace-row">
           <button
@@ -204,6 +212,12 @@ function add() {
 }
 .workspace-unchecked {
   visibility: hidden;
+}
+.workspace-problem {
+  margin: 0;
+  padding: 6px 8px;
+  font-size: 12px;
+  color: var(--err-ink);
 }
 .workspace-note {
   flex: none;

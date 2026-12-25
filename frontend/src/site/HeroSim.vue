@@ -7,13 +7,16 @@
 // journey with a -10s phase offset so something is always moving). No JS
 // animation loop: the markup is static, so vite-ssg prerenders a complete
 // scene and prefers-reduced-motion simply freezes it.
+import { useT } from '../i18n';
+
+const t = useT();
 </script>
 
 <template>
-  <div class="hero-sim" role="img" aria-label="Animated preview of the Wallfacer task board driving an agent pipeline">
+  <div class="hero-sim" role="img" :aria-label="t('wf.sim.label')">
     <div class="hs-chrome">
       <span class="hs-dot" /><span class="hs-dot" /><span class="hs-dot" />
-      <span class="hs-title">wallfacer — autonomous board</span>
+      <span class="hs-title">wallfacer</span>
       <span class="hs-live"><span class="hs-live-dot" />live</span>
     </div>
     <div class="hs-body">
@@ -328,6 +331,7 @@
 @media (max-width: 720px) {
   .hs-body { grid-template-columns: 1fr; }
   .hs-board { border-right: none; border-bottom: 1px solid var(--rule); }
+  .hs-col-head { padding: 0 6px; letter-spacing: 0; white-space: nowrap; }
 }
 
 /* Reduced motion: freeze everything on the complete static scene. */

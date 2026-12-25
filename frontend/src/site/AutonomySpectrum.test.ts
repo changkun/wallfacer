@@ -34,7 +34,7 @@ describe('AutonomySpectrum', () => {
     const stops = host.querySelectorAll('.spectrum-stop');
     expect(stops).toHaveLength(4);
     expect(stops[1].classList.contains('spectrum-stop--active')).toBe(true);
-    expect(host.querySelector('.spectrum-desc')?.textContent).toContain('specs');
+    expect(host.querySelector('.spectrum-desc')?.textContent).toContain('spec');
   });
 
   it('activates a stop on click and updates the slider state', async () => {

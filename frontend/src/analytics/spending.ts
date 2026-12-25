@@ -1,6 +1,6 @@
 // The rows of the cost tables.
 import { ACTIVITY, FAILURE, labelOf, TASK_STATUS } from '../lib/labels';
-import { count, exactCost } from '../lib/format';
+import { cost, count } from '../lib/format';
 import { UNATTRIBUTED, type ChatGroup, type Spending, type Usage } from './answers';
 import type { FigureRow } from './FigureTable.vue';
 
@@ -9,7 +9,7 @@ export const USAGE_COLUMNS = ['Cost', 'Input', 'Output', 'Cache read', 'Cache wr
 export const CHAT_COLUMNS = [...USAGE_COLUMNS, 'Rounds', 'Trend'] as const;
 
 export const usageCells = (u: Usage): string[] => [
-  exactCost(u.cost_usd), count(u.input_tokens), count(u.output_tokens), count(u.cache_read_tokens), count(u.cache_creation_tokens),
+  cost(u.cost_usd), count(u.input_tokens), count(u.output_tokens), count(u.cache_read_tokens), count(u.cache_creation_tokens),
 ];
 
 export const totalOf = (s: Spending): Usage => ({
@@ -42,7 +42,7 @@ export const byFolder = (s: Spending) => rows(s.by_workspace, (key) => (key === 
 export function failures(s: Spending): FigureRow[] {
   return Object.entries(s.by_failure_category)
     .sort(([, x], [, y]) => y.count - x.count)
-    .map(([key, u]) => ({ key, name: labelOf(FAILURE, key), cells: [count(u.count), exactCost(u.cost_usd)] }));
+    .map(([key, u]) => ({ key, name: labelOf(FAILURE, key), cells: [count(u.count), cost(u.cost_usd)] }));
 }
 
 export interface ChatRow extends FigureRow { costs: number[] }

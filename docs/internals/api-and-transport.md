@@ -152,9 +152,9 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | **Agent session** | |
 | `GET /api/agent` | Agent session status (running or not) |
 | `POST /api/agent` | Start the agent session (idempotent) |
-| `DELETE /api/agent` | Stop the agent session |
+| `DELETE /api/agent` | Stop the agent session. Refused with 409 `chat_agent_elsewhere` while the reply is in a session about a task that the caller may not see. |
 | `GET /api/agent/messages` | Retrieve conversation history. `?thread=<id>` selects the session; defaults to the active session. |
-| `POST /api/agent/messages` | Send user message (triggers agent execution). Body `thread` field (or `?thread=`) selects the session. Refused with 409 while another turn runs (`chat_busy`, with `details.thread_id`), when the session is about a task and the message about a spec or the other way round (`chat_about_task`, `chat_about_specs`), and when the task the session refines has started or is gone (`chat_task_started`, `chat_task_gone`). A refused message is not stored. |
+| `POST /api/agent/messages` | Send user message (triggers agent execution). Body `thread` field (or `?thread=`) selects the session. Refused with 409 while another turn runs (`chat_busy`, with `details.thread_id` unless that session is about a task the caller may not see), when the session is about a task and the message about a spec or the other way round (`chat_about_task`, `chat_about_specs`), and when the task the session refines has started or is gone (`chat_task_started`, `chat_task_gone`). A refused message is not stored. |
 | `DELETE /api/agent/messages` | Clear a session's conversation history and resume state (`?thread=<id>`). |
 | `GET /api/agent/messages/stream` | Stream agent response tokens for the in-flight session. Returns 204 when `?thread=<id>` does not match the session that owns the exec. |
 | `POST /api/agent/messages/interrupt` | Interrupt current agent turn. `?thread=<id>` must match the in-flight session, else 409 `chat_not_running`. |

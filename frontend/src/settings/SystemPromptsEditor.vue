@@ -12,6 +12,7 @@ import AppSelect from '../ui/AppSelect.vue';
 import { useDialogStore } from '../ui/dialog';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
+import { useUnsaved } from './unsaved';
 
 const emit = defineEmits<{ close: [] }>();
 
@@ -52,9 +53,11 @@ const asText = (markdown: string) => markdown.replace(/<(?=[a-z/!?])/gi, '<\u206
 const field = ref<HTMLTextAreaElement | null>(null);
 
 const saving = useAction(async (name: string) => {
-  await api('PUT', `/api/system-prompts/${encodeURIComponent(name)}`, { content: text.value });
+  const sent = text.value;
+  await api('PUT', `/api/system-prompts/${encodeURIComponent(name)}`, { content: sent });
   await prompts.reload();
-  draft.value = null;
+  // What was typed meanwhile is a change of its own.
+  if (draft.value === sent) draft.value = null;
 }, { failed: 'The prompt was not saved.', done: 'The prompt is saved. Agents that start from now on get it.', inline: true });
 
 const restoring = useAction(async (name: string) => {
@@ -63,8 +66,10 @@ const restoring = useAction(async (name: string) => {
   draft.value = null;
 }, { failed: 'The prompt was not restored.', done: 'The prompt is the original one again.', inline: true });
 
+const lost = 'The changes to this prompt are lost.';
+useUnsaved(() => draft.value !== null, lost);
 const mayLeave = () => draft.value === null || dialog.confirm({
-  title: 'Leave without saving?', message: 'The changes to this prompt are lost.', confirmLabel: 'Leave', cancelLabel: 'Go on writing', danger: true,
+  title: 'Leave without saving?', message: lost, confirmLabel: 'Leave', cancelLabel: 'Go on writing', danger: true,
 });
 async function choose(name: string) {
   if (!(await mayLeave())) return;

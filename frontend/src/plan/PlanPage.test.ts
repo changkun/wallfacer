@@ -112,6 +112,13 @@ describe('the address and what is open', () => {
     expect(text()).toContain('Roadmap of lib');
   });
 
+  it('two folders of one name are told apart, in the list and on the page', async () => {
+    const other = '/home/bo/shop';
+    await open({ [WS]: [aSpec('specs/a.md', { title: 'Alpha' })], [other]: [aSpec('specs/a.md', { title: 'Alpha' })] }, `/plan?spec=specs/a.md&folder=${other}`);
+    expect([...document.querySelectorAll('aside h2')].map((h) => h.textContent!.trim())).toEqual(['ada/shop', 'bo/shop']);
+    expect(document.querySelector('.facts')!.textContent).toContain('bo/shop');
+  });
+
   it('a link in the text to another spec opens it here', async () => {
     files[`${WS}/specs/local/a.md`] = `${HEADER}See [the other](../b.md) and [the web](https://example.com/).\n`;
     const { router } = await open({ [WS]: [aSpec('specs/local/a.md'), aSpec('specs/b.md', { title: 'Beta' })] }, '/plan?spec=specs/local/a.md');

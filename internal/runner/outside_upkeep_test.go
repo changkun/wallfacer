@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -299,4 +300,33 @@ func TestEdge_ReloadWhileRead(t *testing.T) {
 	}
 	close(done)
 	readers.Wait()
+}
+
+// TestEdge_BoardOfAPersonsTask checks that the board an agent reads leaves out
+// the tasks that the owner of its task may not see, with their worktrees.
+func TestEdge_BoardOfAPersonsTask(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, nil, nil)
+	add := func(owner string) string {
+		return b.addTask(store.TaskStatusWaiting, store.TaskCreateOptions{CreatedBy: owner}).ID.String()
+	}
+	alice, bob, nobody := add("alice"), add("bob"), add("")
+	for self, want := range map[string][]string{
+		alice:  {alice, nobody},
+		nobody: {alice, bob, nobody},
+	} {
+		m, err := b.GenerateBoardManifest(t.Context(), uuid.MustParse(self), true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, task := range m.Tasks {
+			got = append(got, task.ID)
+		}
+		slices.Sort(got)
+		slices.Sort(want)
+		if !slices.Equal(got, want) {
+			t.Errorf("the board of %s holds %v, want %v", self, got, want)
+		}
+	}
 }

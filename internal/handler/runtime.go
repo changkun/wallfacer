@@ -37,9 +37,13 @@ type runtimeStatusResponse struct {
 // debugging: in-flight background goroutine labels, Go runtime memory and
 // goroutine counts, task counts by status, and the number of running containers.
 func (h *Handler) GetRuntimeStatus(w http.ResponseWriter, r *http.Request) {
+	named := h.namedTasks(r)
+
 	// In-flight background goroutine labels.
 	goroutines := append([]string{}, h.PendingBackground()...)
-	goroutines = append(goroutines, h.runner.PendingGoroutines()...)
+	for _, label := range h.runner.PendingGoroutines() {
+		goroutines = append(goroutines, named.label(label))
+	}
 
 	// Go runtime stats.
 	var m runtime.MemStats
@@ -50,7 +54,7 @@ func (h *Handler) GetRuntimeStatus(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	tasks, _ := s.ListTasks(r.Context(), true)
+	tasks := s.TasksForPrincipal(r.Context(), principalFromRequest(r), true)
 	taskStates := map[store.TaskStatus]int{
 		store.TaskStatusBacklog:    0,
 		store.TaskStatusInProgress: 0,
@@ -67,21 +71,12 @@ func (h *Handler) GetRuntimeStatus(w http.ResponseWriter, r *http.Request) {
 		taskStates[t.Status]++
 	}
 
-	// Count running containers (errors treated as zero).
-	containers, _ := h.runner.ListProcesses()
-	activeContainers := 0
-	for _, c := range containers {
-		if c.State == "running" {
-			activeContainers++
-		}
-	}
-
 	httpjson.Write(w, http.StatusOK, runtimeStatusResponse{
 		Goroutines:       goroutines,
 		GoGoroutineCount: runtime.NumGoroutine(),
 		GoHeapAllocBytes: m.HeapAlloc,
 		TaskStates:       taskStates,
-		ActiveContainers: activeContainers,
+		ActiveContainers: len(h.runningProcesses(named)),
 		ContainerCircuit: containerCircuitStatus{
 			State:    h.runner.LaunchBreakerState(),
 			Failures: h.runner.LaunchBreakerFailures(),

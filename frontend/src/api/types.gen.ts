@@ -239,7 +239,7 @@ export interface ExecutionEnvironment {
 }
 
 /** FailureCategory identifies the root cause of a task failure. */
-export type FailureCategory = 'agent_error' | 'budget_exceeded' | 'container_crash' | 'model_credential_missing' | 'sync_error' | 'timeout' | 'unknown' | 'worktree_setup';
+export type FailureCategory = 'agent_error' | 'budget_exceeded' | 'commit_error' | 'container_crash' | 'model_credential_missing' | 'sync_error' | 'timeout' | 'unknown' | 'worktree_setup';
 
 export interface FileChanged {
   path: string;
@@ -390,7 +390,7 @@ export type GraphEdgeKind = 'containment' | 'dispatch' | 'spec_dep' | 'task_dep'
 
 /** Node is one vertex of the unified graph. */
 export interface GraphNode {
-  /** "spec:<path>" or "task:<uuid>" */
+  /** "spec:<path>" or "task:<uuid>"; see SpecID */
   id: string;
   /** spec | task */
   kind: GraphNodeKind;
@@ -400,6 +400,8 @@ export interface GraphNode {
   status: string;
   /** spec path or task id, for deep-jumps + actions */
   ref: string;
+  /** the folder that the path of a spec is relative to */
+  workspace?: string;
   /** tree depth hint (specs); 0 for tasks */
   depth: number;
   available_actions?: string[];
@@ -475,21 +477,14 @@ export interface PickedFolder {
   cancelled?: boolean;
 }
 
-/**
- * RefinementJob tracks the state of an active or recently completed
- * sandbox refinement run for a backlog task.
- */
+/** RefinementJob is a run that reworked the prompt of a task in the backlog. */
 export interface RefinementJob {
   id: string;
   created_at: string;
   status: RefinementJobStatus;
   result?: string;
   error?: string;
-  /**
-   * source indicates who created the job. "runner" jobs originate from the
-   * UI-triggered refinement flow and may be briefly treated as in-flight while
-   * async startup/failure races settle.
-   */
+  /** who created it, such as "runner" */
   source?: string;
 }
 
@@ -632,6 +627,7 @@ export interface ServerSettings extends AutomationSwitches {
   max_parallel: number;
   sandbox_activities: SandboxActivity[] | null;
   sandboxes: HarnessID[] | null;
+  /** works on a task that names none */
   default_sandbox: HarnessID;
   sandbox_usable: Record<string, boolean> | null;
   /** why one cannot be used */
@@ -1086,6 +1082,11 @@ export interface Task {
    */
   spec_source_path?: string;
   /**
+   * SpecSourceFolder is the workspace folder that SpecSourcePath is relative
+   * to. Empty when the task does not say it.
+   */
+  spec_source_folder?: string;
+  /**
    * DependsOn lists UUIDs of tasks that must all reach TaskStatusDone
    * before this task is eligible for auto-promotion.
    * Nil/empty means no dependencies (backward-compatible default).
@@ -1098,9 +1099,9 @@ export interface Task {
    */
   scheduled_at?: string;
   /**
-   * FailureCategory records the machine-readable root cause of the last
-   * failure transition. Set automatically by the runner at every
-   * TaskStatusFailed transition. Empty when the task has not failed.
+   * FailureCategory is why the task failed last. It is set before the task
+   * becomes TaskStatusFailed, because a retry is decided by it at that moment.
+   * Empty when the task has not failed.
    */
   failure_category?: FailureCategory;
   /**

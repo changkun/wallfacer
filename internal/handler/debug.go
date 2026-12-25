@@ -60,9 +60,16 @@ type phaseStats struct {
 type spanStatsCache struct {
 	mu        sync.Mutex
 	resp      *spanStatsResponse
-	store     *store.Store // of the workspace that resp is about
-	days      int
+	about     spanStatsKey
 	expiresAt time.Time
+}
+
+// spanStatsKey is what a cached answer is about.
+type spanStatsKey struct {
+	store    *store.Store // of the workspace
+	days     int
+	signedIn bool
+	caller   store.Principal
 }
 
 // DayCount holds the number of completed tasks for a single local calendar day.
@@ -122,7 +129,8 @@ func (h *Handler) BoardManifest(w http.ResponseWriter, r *http.Request) {
 }
 
 // TaskBoardManifest returns the board as the task sees it, with its own entry
-// marked and, when it is set to, with the worktrees of the others.
+// marked and, when it is set to, with the worktrees of the others. What the
+// caller may not see is left out.
 func (h *Handler) TaskBoardManifest(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	s, ok := h.requireStore(w, r)
 	if !ok {
@@ -142,6 +150,10 @@ func (h *Handler) answerBoard(w http.ResponseWriter, r *http.Request, self uuid.
 		fail(w, r, failTaskBoard, err)
 		return
 	}
+	if caller := principalFromRequest(r); caller != nil {
+		seen := h.namedTasks(r)
+		manifest.Tasks = slices.DeleteFunc(manifest.Tasks, func(t runner.BoardTask) bool { return !seen.has(t.ID) })
+	}
 	b, _ := json.Marshal(manifest, jsonopt.Write, jsonopt.Indent)
 	const maxBytes = 64 * 1024
 	httpjson.Write(w, http.StatusOK, boardManifestResponse{
@@ -151,7 +163,7 @@ func (h *Handler) answerBoard(w http.ResponseWriter, r *http.Request, self uuid.
 	})
 }
 
-// GetSpanStats aggregates span timing data across all tasks (including archived)
+// GetSpanStats aggregates span timing data across the tasks that the caller may see (including archived)
 // and returns per-phase latency statistics (count, sum, min, p50, p95, p99, max).
 // Query param: days=N, for the spans that began and the tasks that ended in the
 // last N days (0 or omitted = all time).
@@ -165,19 +177,17 @@ func (h *Handler) GetSpanStats(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	caller := principalFromRequest(r)
+	about := spanStatsKey{store: s, days: days, signedIn: caller != nil, caller: value(caller)}
 	h.spanCache.mu.Lock()
 	defer h.spanCache.mu.Unlock()
-	if c := &h.spanCache; c.resp != nil && c.store == s && c.days == days && time.Now().Before(c.expiresAt) {
+	if c := &h.spanCache; c.resp != nil && c.about == about && time.Now().Before(c.expiresAt) {
 		httpjson.Write(w, http.StatusOK, c.resp)
 		return
 	}
 	period := analytics.Last(days, time.Now())
 
-	tasks, err := s.ListTasks(r.Context(), true)
-	if err != nil {
-		fail(w, r, failInternal, err)
-		return
-	}
+	tasks := s.TasksForPrincipal(r.Context(), caller, true)
 	tasks = slices.DeleteFunc(tasks, func(t store.Task) bool { return t.IsHarnessTest() })
 	durations := make(map[string][]int64) // phase → []durationMs
 	spansTotal := 0
@@ -281,7 +291,7 @@ func (h *Handler) GetSpanStats(w http.ResponseWriter, r *http.Request) {
 			DailyCompletions: dailyCompletions,
 		},
 	}
-	h.spanCache.resp, h.spanCache.store, h.spanCache.days = resp, s, days
+	h.spanCache.resp, h.spanCache.about = resp, about
 	h.spanCache.expiresAt = time.Now().Add(60 * time.Second)
 	httpjson.Write(w, http.StatusOK, resp)
 }
@@ -305,6 +315,9 @@ func failedAt(t store.Task, events []store.TaskEvent) time.Time {
 //   - task counts grouped by status
 //   - running container count and IDs
 //   - server uptime in seconds
+//
+// It covers the tasks that the caller may see. In cloud mode it counts all of
+// them for a caller who is not signed in, such as a liveness check, and names none.
 func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
 	s, ok := h.requireStore(w, r)
 	if !ok {
@@ -312,22 +325,18 @@ func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Task counts by status.
-	tasks, _ := s.ListTasks(r.Context(), false)
+	tasks := s.TasksForPrincipal(r.Context(), principalFromRequest(r), false)
 	tasksByStatus := make(map[store.TaskStatus]int)
 	for _, t := range tasks {
 		tasksByStatus[t.Status]++
 	}
 
-	// Running containers (errors treated as empty list).
-	containers, _ := h.runner.ListProcesses()
+	named := h.namedTasks(r)
+	running := h.runningProcesses(named)
 	runningItems := make([]containerSummary, 0)
-	for _, c := range containers {
-		if c.State == "running" {
-			runningItems = append(runningItems, containerSummary{
-				TaskID: c.TaskID,
-				Name:   c.Name,
-				State:  c.State,
-			})
+	for _, c := range running {
+		if named.has(c.TaskID) {
+			runningItems = append(runningItems, containerSummary{TaskID: c.TaskID, Name: c.Name, State: c.State})
 		}
 	}
 
@@ -335,7 +344,7 @@ func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
 		Goroutines:    runtime.NumGoroutine(),
 		TasksByStatus: tasksByStatus,
 		RunningContainers: runningContainerInfo{
-			Count: len(runningItems),
+			Count: len(running),
 			Items: runningItems,
 		},
 		UptimeSeconds: time.Since(h.startTime).Seconds(),

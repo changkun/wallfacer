@@ -46,6 +46,7 @@ html:has(.page-shell) {
   line-height: 1.1;
   color: var(--ink);
   letter-spacing: -0.025em;
+  text-wrap: balance;
 }
 
 :where(.page-shell) h1 {
@@ -99,5 +100,5 @@ html:has(.page-shell) {
   color: var(--accent-ink);
   margin-bottom: 12px;
   text-align: center;
-  font-family: ui-monospace, 'SF Mono', 'Fira Code', Menlo, monospace;
+  font-family: var(--font-mono);
 }

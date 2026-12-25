@@ -1611,3 +1611,32 @@ func TestGitRebaseOnMain_RealConflictReturns409(t *testing.T) {
 		t.Fatalf("expected 409 for a real rebase conflict, got %d: %s", w.Code, w.Body.String())
 	}
 }
+
+// The instruction files belong to the repository like any other file, so what an
+// agent changes in them is part of its work.
+func TestTaskDiffIncludesInstructionFiles(t *testing.T) {
+	t.Parallel()
+	repo := setupRepo(t)
+	h := newTestHandler(t)
+	wtDir := filepath.Join(t.TempDir(), "wt")
+	gitRun(t, repo, "worktree", "add", "-b", "task", wtDir, "HEAD")
+	for name, content := range map[string]string{"AGENTS.md": "agents\n", "CLAUDE.md": "claude\n"} {
+		if err := os.WriteFile(filepath.Join(wtDir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gitRun(t, wtDir, "add", "AGENTS.md")
+	gitRun(t, wtDir, "commit", "-m", "instructions")
+	task, err := h.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "test", Timeout: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.store.UpdateTaskWorktrees(t.Context(), task.ID, map[string]string{repo: wtDir}, "task"); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"+agents", "+claude"} {
+		if diff := callTaskDiff(t, h, task.ID).Diff; !strings.Contains(diff, want) {
+			t.Errorf("the diff lacks %q:\n%s", want, diff)
+		}
+	}
+}

@@ -123,12 +123,9 @@ export const usePrefsStore = defineStore('prefs', () => {
     else mediaQuery.addListener(onOSChange);
   }
 
-  function toggleTheme() {
-    theme.value = theme.value === 'light' ? 'dark' : theme.value === 'dark' ? 'auto' : 'light';
-  }
   function setTheme(t: Theme) { theme.value = t; }
   function setPalette(p: PaletteName) { palette.value = p; }
   function setLocale(l: Locale) { locale.value = l; }
 
-  return { theme, palette, locale, toggleTheme, setTheme, setPalette, setLocale };
+  return { theme, palette, locale, setTheme, setPalette, setLocale };
 });

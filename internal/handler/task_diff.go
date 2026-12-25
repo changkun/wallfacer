@@ -19,7 +19,6 @@ import (
 	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/constants"
-	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -89,20 +88,18 @@ func taskBase(repo, worktree string) string {
 }
 
 // worktreeDiff returns the difference between base and the files of the
-// worktree, untracked ones included. The instruction files are left out,
-// because they are put there for the agent and are not its work.
+// worktree, untracked ones included.
 func worktreeDiff(ctx context.Context, worktree, base string) (string, error) {
-	files := []string{"--", ".", ":!" + prompts.ClaudeInstructionsFilename, ":!" + prompts.CodexInstructionsFilename}
 	diff := func(args ...string) ([]byte, error) {
 		return cmdexec.Git(worktree, append([]string{"diff", "--no-color", "--no-ext-diff"}, args...)...).
 			WithContext(ctx).OutputBytes()
 	}
-	tracked, err := diff(append([]string{base}, files...)...)
+	tracked, err := diff(base, "--")
 	if err != nil {
 		return "", fmt.Errorf("git diff: %w", err)
 	}
 	// Separated by NUL, because git quotes unusual names in a list by line.
-	untracked, err := cmdexec.Git(worktree, append([]string{"ls-files", "-z", "--others", "--exclude-standard"}, files...)...).
+	untracked, err := cmdexec.Git(worktree, "ls-files", "-z", "--others", "--exclude-standard").
 		WithContext(ctx).OutputBytes()
 	if err != nil {
 		return "", fmt.Errorf("git ls-files: %w", err)
