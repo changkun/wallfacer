@@ -33,6 +33,7 @@ On each screen and in each window:
 - Every control has a name, lies inside the window, and is not covered by something else.
 - The window does not scroll, and a pane that is pulled beyond its end moves alone.
 - Text has enough contrast with what is behind it.
+- Text is set in one of the three weights of the design.
 - Text that is cut off can be read in full somewhere, for example in a tooltip.
 - No id is used twice, and nothing is blurred.
 

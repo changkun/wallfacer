@@ -91,6 +91,7 @@ export function inspect({ foreign }) {
     const text = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.data).join('').trim();
     if (!text || !shown(el) || el.closest('svg, [aria-hidden="true"], :disabled, [aria-disabled="true"], .shiki, .hljs')) continue;
     const s = style(el);
+    if (!['400', '500', '590'].includes(s.fontWeight) && !el.closest('.cm-editor, .excalidraw, .xterm')) say('a weight that the design does not have', el, `(${s.fontWeight})`);
     const ground = behind(el);
     if (ground) {
       const faint = [el, ...parents(el)].reduce((o, p) => o * Number(style(p).opacity), 1);
