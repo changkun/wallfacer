@@ -3,7 +3,7 @@
 // is also the way to the other chats.
 import { computed, nextTick, ref, watch } from 'vue';
 import { modelLabel } from '../harness/harness';
-import { cost, count, exactCost, percent, plural, tokens } from '../lib/format';
+import { cost, count, percent, plural, tokens } from '../lib/format';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
@@ -39,7 +39,7 @@ const usedLong = computed(() => [
   `${count(used.value.cacheRead)} input tokens from the cache (${percent(used.value.cached)})`,
   `${count(used.value.cacheWrite)} written to the cache`,
   `${count(used.value.output)} output tokens, thinking included`,
-  exactCost(used.value.cost),
+  cost(used.value.cost),
 ].join('\n'));
 
 const renaming = ref(false);

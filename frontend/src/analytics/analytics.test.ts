@@ -62,8 +62,8 @@ it('names the rows in words and leaves out those without use', async () => {
   expect(rowsOf('By kind of work').map((r) => r[0])).toEqual(['Implementation', 'Summary of the test', 'Not recorded', 'Total']);
   expect(rowsOf('By status of the task').map((r) => r[0])).toEqual(['Done', 'Chats', 'Total']);
   expect(rowsOf('By folder').map((r) => r[0])).toEqual(['shop', 'No folder', 'Total']);
-  expect(rowsOf('Why tasks failed')).toEqual([['The agent reported an error', '1', '$0.2500']]);
-  expect(rowsOf('Most expensive tasks')).toEqual([['Add a cart', 'Done', '$1.2500']]);
+  expect(rowsOf('Why tasks failed')).toEqual([['The agent reported an error', '1', '$0.25']]);
+  expect(rowsOf('Most expensive tasks')).toEqual([['Add a cart', 'Done', '$1.25']]);
   expect(control('Add a cart').getAttribute('href')).toContain('task=task-1');
 });
 
@@ -74,7 +74,7 @@ it('tells what was read from the cache from what was written to it', async () =>
 
 it('puts the chats of workspaces without a name in one row, and shows no key', async () => {
   await open();
-  expect(rowsOf('Chats').map((r) => [r[0], r[1], r[6]])).toEqual([['shop', '$0.7500', '2'], ['Other workspaces', '$0.3000', '2']]);
+  expect(rowsOf('Chats').map((r) => [r[0], r[1], r[6]])).toEqual([['shop', '$0.75', '2'], ['Other workspaces', '$0.30', '2']]);
   expect(words()).not.toMatch(/9f8e7d|1a2b3c/);
 });
 

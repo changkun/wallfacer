@@ -6,7 +6,7 @@ import { RouterLink } from 'vue-router';
 import type { TaskRecord } from '../../api/types';
 import { orderTags } from '../../board/tagBadge';
 import { modelLabel } from '../../harness/harness';
-import { cost, count, dateTime, duration, exactCost, minutes, percent, tokens } from '../../lib/format';
+import { cost, count, dateTime, duration, minutes, percent, tokens } from '../../lib/format';
 import { HARNESS, labelOf, type Tone } from '../../lib/labels';
 import { specLink, taskLink } from '../../lib/links';
 import { basename } from '../../lib/paths';
@@ -100,7 +100,7 @@ const tags = computed(() => orderTags(props.task.tags ?? []));
           </template>
           <template v-if="usage.cost || costLimit">
             <dt>Cost</dt>
-            <dd :title="exactCost(usage.cost)">
+            <dd>
               {{ cost(usage.cost) }}<template v-if="costLimit"> of {{ cost(costLimit.most) }}
                 <span class="side__bar" role="img" :aria-label="`${percent(costLimit.share)} spent`"><i :class="`is-${costLimit.level}`" :style="{ width: `${costLimit.share * 100}%` }" /></span>
               </template>
