@@ -236,6 +236,7 @@ describe('primitives.css defines the shared classes', () => {
       'ShippingSentence.vue .sentence__command',
       'StepList.vue .steps__line > code',
       'StepList.vue .steps__step > pre',
+      'TaskLanding.vue .landing pre',
       'TranscriptView.vue .transcript__raw',
       'WorkSummary.vue .summary__commands > pre',
       'base.css code, pre, samp',

@@ -45,6 +45,9 @@ export const LANDING_PROBLEM: Record<LandingProblem, string> = {
   check: 'The check fails',
   in_the_way: 'Your changes are in the way',
   refused: 'The remote refused it',
+  host: 'No pull request could be opened',
+  closed: 'The pull request was closed',
+  merged: 'Merged without the last changes',
   lost: 'The branch or the working copy is gone',
   other: 'Did not land',
 };
