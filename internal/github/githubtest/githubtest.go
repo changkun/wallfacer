@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // Server is a GitHub with one app. Its tokens end when Expire is called.
@@ -107,7 +108,7 @@ func (s *Server) Connected(login string) *Kept {
 	value, err := json.Marshal(map[string]any{
 		"url": s.App.URL, "client_id": s.App.ClientID, "login": login,
 		"access_token": access, "refresh_token": refresh, "expiry": time.Now().Add(8 * time.Hour),
-	})
+	}, jsonopt.Write)
 	if err != nil {
 		panic(err) // strings and a time
 	}
@@ -166,7 +167,7 @@ func (s *Server) Graph(answer func(field, query string, vars map[string]any) any
 			Query     string         `json:"query"`
 			Variables map[string]any `json:"variables"`
 		}
-		if err := json.UnmarshalRead(r.Body, &in); err != nil {
+		if err := json.UnmarshalRead(r.Body, &in, jsonopt.Read); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}

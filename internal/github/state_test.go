@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/github/githubtest"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 var tally = github.Repo{Owner: "octo", Name: "tally"}
@@ -33,7 +34,7 @@ func graph(t *testing.T, answers map[string]string) (c *github.Connection, asked
 			t.Errorf("GitHub was asked for %s", field)
 		}
 		var v any
-		if err := json.Unmarshal([]byte(answer), &v); err != nil {
+		if err := json.Unmarshal([]byte(answer), &v, jsonopt.Read); err != nil {
 			t.Errorf("the answer for %s: %v", field, err)
 		}
 		return v
@@ -234,7 +235,7 @@ func TestProposeOpensOrFindsAPullRequest(t *testing.T) {
 			return
 		}
 		var in map[string]any
-		if err := json.UnmarshalRead(r.Body, &in); err != nil {
+		if err := json.UnmarshalRead(r.Body, &in, jsonopt.Read); err != nil {
 			t.Error(err)
 		}
 		if in["head"] != "task/logo" || in["base"] != "main" || in["title"] != "New logo" || in["body"] != "Tested." || in["draft"] != true {
