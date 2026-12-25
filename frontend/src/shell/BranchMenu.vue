@@ -188,6 +188,7 @@ function onEnter(e: Event) {
 .branch-line {
   max-height: 160px;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   border-top: 1px solid var(--rule);
 }
 .branch-line h3 {
