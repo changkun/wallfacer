@@ -34,6 +34,7 @@ func createWaitingTask(t *testing.T, h *Handler, prompt string) uuid.UUID {
 }
 
 func TestTestTask_StartsTestRunOnSameTask(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	parentPrompt := "implement a login form with email and password fields"
@@ -108,6 +109,7 @@ func TestTestTask_StartsTestRunOnSameTask(t *testing.T) {
 }
 
 func TestSubmitFeedback_ClearsPreviousTestVerdict(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	taskID := createWaitingTask(t, h, "resume after feedback")
@@ -140,6 +142,7 @@ func TestSubmitFeedback_ClearsPreviousTestVerdict(t *testing.T) {
 }
 
 func TestTestTask_IncludesCriteriaInTestPrompt(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	parentID := createWaitingTask(t, h, "build a widget")
@@ -178,6 +181,7 @@ func TestTestTask_IncludesCriteriaInTestPrompt(t *testing.T) {
 }
 
 func TestBuildTestPrompt(t *testing.T) {
+	t.Parallel()
 	t.Run("without criteria", func(t *testing.T) {
 		p := buildTestPrompt("build a widget", "", "", "")
 		if !strings.Contains(p, "build a widget") {
@@ -262,6 +266,7 @@ func TestBuildTestPrompt(t *testing.T) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 func TestReviewTask_RejectsNonWaiting(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "task", Timeout: 15})
@@ -280,6 +285,7 @@ func TestReviewTask_RejectsNonWaiting(t *testing.T) {
 }
 
 func TestReviewTask_Accepts202ForWaitingTaskWithSession(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.verifier = &mockVerifier{result: &wadversarial.VerifyResult{Unresolved: 0}}
 

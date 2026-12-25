@@ -100,7 +100,7 @@
   gap: 6px;
   padding: 10px 14px;
   border-bottom: 1px solid var(--rule);
-  background: var(--bg-sidebar);
+  background: var(--bg-deep);
 }
 .hs-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--rule-2); }
 .hs-title { margin-left: 8px; font-size: 11px; color: var(--ink-3); letter-spacing: 0.02em; }
@@ -112,7 +112,7 @@
   font-size: 10px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--ok);
+  color: var(--ok-ink);
 }
 .hs-live-dot {
   width: 6px; height: 6px; border-radius: 50%;
@@ -210,7 +210,7 @@
   top: 7px;
   right: 8px;
   font-size: 9px;
-  color: var(--ok);
+  color: var(--ok-ink);
   opacity: 0;
 }
 
@@ -270,7 +270,7 @@
   background: var(--bg-card);
   font-size: 10px;
   color: var(--ink-2);
-  box-shadow: var(--sh-1);
+  box-shadow: var(--sh-card);
   white-space: nowrap;
 }
 .hs-node--task { border-style: dashed; color: var(--ink-3); }
@@ -283,13 +283,13 @@
 
 /* A node "runs": indigo ring + lift, then settles. */
 @keyframes hs-active {
-  0%, 18% { border-color: var(--rule-2); box-shadow: var(--sh-1); color: var(--ink-2); }
+  0%, 18% { border-color: var(--rule-2); box-shadow: var(--sh-card); color: var(--ink-2); }
   26%, 48% {
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-tint), var(--sh-2);
-    color: var(--accent);
+    color: var(--accent-ink);
   }
-  60%, 100% { border-color: var(--rule-2); box-shadow: var(--sh-1); color: var(--ink-2); }
+  60%, 100% { border-color: var(--rule-2); box-shadow: var(--sh-card); color: var(--ink-2); }
 }
 
 @keyframes hs-blink {

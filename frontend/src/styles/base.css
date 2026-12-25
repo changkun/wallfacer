@@ -53,6 +53,10 @@ pre,
 samp {
   font-family: var(--font-mono);
 }
+pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
 /* Color and decoration are inherited by default: a link looks like a link
  * because it opted in (.link), never because an author forgot a class. */
 a {
@@ -86,7 +90,7 @@ h6 {
 
 /* --- Spinner --- */
 .spinner {
-  border: 2px solid var(--border);
+  border: 2px solid var(--rule);
   border-top-color: var(--accent);
   border-radius: 50%;
   width: 16px;

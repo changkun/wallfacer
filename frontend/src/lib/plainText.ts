@@ -1,6 +1,8 @@
 // The words of a Markdown text, for a place that has room for a few lines only.
 
 const RULES: [RegExp, string][] = [
+  // The source of a diagram says nothing to a reader.
+  [/```mermaid\b[\s\S]*?(?:```|$)/g, ''],
   [/```[^\n]*\n([\s\S]*?)(?:```|$)/g, '$1'],
   [/^\s*(?:[-*_]\s*){3,}$/gm, ''],
   [/^\s*\|?[\s:|-]+\|[\s:|-]*$/gm, ''],

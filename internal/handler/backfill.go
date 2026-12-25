@@ -15,25 +15,21 @@ import (
 var failBackfillLimit = newFailure(http.StatusUnprocessableEntity, "task_backfill_limit_invalid",
 	"The number of tasks has to be a whole number. Enter 0 for all of them.")
 
-// runBackfillBatch is the shared scaffolding for "scan all tasks, queue
-// background work for those missing X" endpoints (GenerateMissingTitles,
-// GenerateMissingOversight, and any future backfills with the same
-// shape).
-//
-// limit comes from ?limit=N or {"limit": N} with a default of 10 and 0 meaning
-// "no cap".
-// eligible decides which tasks qualify (consulted after the full task
-// list is loaded); queue performs the side effect for each accepted
-// task — typically a background goroutine that calls the runner.
-//
-// totalKey names the response field that carries the unfiltered eligible
-// count, e.g. "total_without_title" or "total_without_oversight", so the
-// JSON envelope stays callable from the existing frontend.
+// backfilled says which tasks the work was started for.
+type backfilled struct {
+	Queued  int      `json:"queued"`
+	TaskIDs []string `json:"task_ids"`
+}
+
+// runBackfillBatch starts queue for the tasks that eligible picks, at most as
+// many as the request says in ?limit= or in "limit": 10 when it says nothing,
+// and all of them with 0. The answer is what answer makes of the tasks started
+// and of the number of all eligible ones.
 func (h *Handler) runBackfillBatch(
 	w http.ResponseWriter, r *http.Request,
-	totalKey string,
 	eligible func(store.Task) bool,
 	queue func(store.Task),
+	answer func(started backfilled, total int) any,
 ) {
 	s, ok := h.requireStore(w, r)
 	if !ok {
@@ -86,9 +82,5 @@ func (h *Handler) runBackfillBatch(
 		queue(t)
 	}
 
-	httpjson.Write(w, http.StatusOK, map[string]any{
-		"queued":   len(picked),
-		totalKey:   total,
-		"task_ids": taskIDs,
-	})
+	httpjson.Write(w, http.StatusOK, answer(backfilled{Queued: len(picked), TaskIDs: taskIDs}, total))
 }

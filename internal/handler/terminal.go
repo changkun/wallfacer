@@ -27,7 +27,6 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -285,6 +284,9 @@ func isLoopbackHost(host string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
+var failTerminalDisabled = newFailure(http.StatusForbidden, "terminal_disabled",
+	"The terminal is switched off on this server. Switch it on in the settings file to use it.")
+
 // HandleTerminalWS upgrades to a WebSocket connection and relays I/O
 // between the client and a host shell via a PTY.
 func (h *Handler) HandleTerminalWS(w http.ResponseWriter, r *http.Request) {
@@ -292,7 +294,7 @@ func (h *Handler) HandleTerminalWS(w http.ResponseWriter, r *http.Request) {
 	if h.envFile != "" {
 		cfg, err := envconfig.Parse(h.envFile)
 		if err == nil && !cfg.TerminalEnabled {
-			httpjson.Write(w, http.StatusForbidden, map[string]string{"error": "terminal disabled"})
+			fail(w, r, failTerminalDisabled, nil)
 			return
 		}
 	}
@@ -309,7 +311,7 @@ func (h *Handler) HandleTerminalWS(w http.ResponseWriter, r *http.Request) {
 	// AcceptOptions.OriginPatterns because that matcher is filepath.Match,
 	// which reads the brackets in "[::1]:8080" as a character class.
 	if !sameHostOrigin(r.Header.Get("Origin"), r.Host) {
-		httpjson.Write(w, http.StatusForbidden, map[string]string{"error": "forbidden: invalid origin"})
+		fail(w, r, failForeignOrigin, nil)
 		return
 	}
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{

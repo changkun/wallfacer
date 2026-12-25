@@ -60,6 +60,7 @@ func (fakeAuthProvider) AuthURL() string { return "https://auth.latere.ai" }
 // contract: cloud mode + anonymous HTML GET → 302 to /login with
 // the original path preserved in ?return_to=.
 func TestForceLogin_AnonymousBrowserRedirectsToLogin(t *testing.T) {
+	t.Parallel()
 	h := newAuthHandler(t)
 	mw := h.ForceLogin(neverReached(t))
 
@@ -84,6 +85,7 @@ func TestForceLogin_AnonymousBrowserRedirectsToLogin(t *testing.T) {
 // a /api/tasks GET with Accept: application/json gets through, so
 // the JWT middleware downstream can emit 401 cleanly.
 func TestForceLogin_AnonymousAPIGetsThrough(t *testing.T) {
+	t.Parallel()
 	h := newAuthHandler(t)
 	mw := h.ForceLogin(ok204())
 
@@ -100,6 +102,7 @@ func TestForceLogin_AnonymousAPIGetsThrough(t *testing.T) {
 // TestForceLogin_AllowlistPaths confirms every unprotected path and
 // prefix reaches the inner handler even when anonymous + HTML.
 func TestForceLogin_AllowlistPaths(t *testing.T) {
+	t.Parallel()
 	h := newAuthHandler(t)
 	mw := h.ForceLogin(ok204())
 
@@ -123,6 +126,7 @@ func TestForceLogin_AllowlistPaths(t *testing.T) {
 // a claim set in context, even on a protected HTML GET, still
 // reaches the inner handler.
 func TestForceLogin_AuthenticatedPassesThrough(t *testing.T) {
+	t.Parallel()
 	h := newAuthHandler(t)
 	mw := h.ForceLogin(ok204())
 
@@ -141,6 +145,7 @@ func TestForceLogin_AuthenticatedPassesThrough(t *testing.T) {
 // no-op when h.HasAuth() is false, matching today's anonymous local
 // deployment behavior.
 func TestForceLogin_LocalModeIsIdentity(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t) // no SetAuth
 	mw := h.ForceLogin(ok204())
 
@@ -158,6 +163,7 @@ func TestForceLogin_LocalModeIsIdentity(t *testing.T) {
 // guard: a crafted request path that looks like an absolute URL
 // must not survive into the ?return_to= parameter.
 func TestForceLogin_RejectsAbsoluteNext(t *testing.T) {
+	t.Parallel()
 	h := newAuthHandler(t)
 	mw := h.ForceLogin(neverReached(t))
 
@@ -180,6 +186,7 @@ func TestForceLogin_RejectsAbsoluteNext(t *testing.T) {
 // state-changing methods are never redirected, even if anonymous
 // and HTML-shaped. They land at the upstream 401 path.
 func TestForceLogin_NonGETPassesThrough(t *testing.T) {
+	t.Parallel()
 	h := newAuthHandler(t)
 	mw := h.ForceLogin(ok204())
 

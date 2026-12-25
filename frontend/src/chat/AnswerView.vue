@@ -86,7 +86,7 @@ function openFile(file: Inside) {
         <AppIcon v-if="live" name="spinner" :size="13" /><AppIcon v-else class="answer__fold" name="chevron-right" :size="13" />
         <span role="status">{{ line }}</span><span v-if="time" class="answer__time">{{ time }}</span>
       </summary>
-      <StepList :rows="turn.steps" :folders="config.folders" @open="openFile" />
+      <StepList opens :rows="turn.steps" :folders="config.folders" @open="openFile" />
     </details>
     <p v-else-if="live" class="answer__line"><AppIcon name="spinner" :size="13" /> <span role="status">{{ line }}</span><span v-if="time" class="answer__time">{{ time }}</span></p>
 

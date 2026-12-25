@@ -15,6 +15,7 @@ import (
 // freshness check (!mtime.After(entry.rootMTime)) never hold, forcing a
 // rebuild on every read.
 func TestBuildFiles_BrokenWorkspace(t *testing.T) {
+	t.Parallel()
 	// Use a path guaranteed not to exist so os.Stat returns an error.
 	ws := filepath.Join(t.TempDir(), "nonexistent")
 

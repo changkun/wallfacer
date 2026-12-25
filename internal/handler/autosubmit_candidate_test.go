@@ -17,6 +17,7 @@ import (
 // and force-marked the task done via ForceUpdateTaskStatus, bypassing the state
 // machine even though the task had already left waiting (e.g. user resumed it).
 func TestSubmitAutoSubmitCandidate_SkipsStaleNonWaiting(t *testing.T) {
+	t.Parallel()
 	h, s := newTestHandlerWithMockRunner(t, &runnertest.MockRunner{})
 	ctx := context.Background()
 

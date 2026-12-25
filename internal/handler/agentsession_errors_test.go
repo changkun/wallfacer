@@ -11,10 +11,10 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 type errorSessionBackend struct {
@@ -49,6 +49,7 @@ func (*errorSessionHandle) Kill() error          { return nil }
 func (*errorSessionHandle) Name() string         { return "test-error-session" }
 
 func TestAgentSessionFailuresAreStreamedAndPersisted(t *testing.T) {
+	t.Parallel()
 	for _, scenario := range []string{"launch", "nonzero-exit", "provider-error"} {
 		t.Run(scenario, func(t *testing.T) {
 			h := newTestHandler(t)
@@ -67,7 +68,7 @@ func TestAgentSessionFailuresAreStreamedAndPersisted(t *testing.T) {
 			if w.Code != 202 {
 				t.Fatalf("send: %d %s", w.Code, w.Body.String())
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 			defer cancel()
 			select {
 			case <-b.ready:

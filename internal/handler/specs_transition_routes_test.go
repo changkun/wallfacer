@@ -18,6 +18,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // specInStatus returns a spec document in the given status.
@@ -118,6 +119,7 @@ func TestSpecRoute_TransitionSurvivesFailedCommit(t *testing.T) {
 // TestSpecRoute_TransitionNeedsAWritableFolder answers 500 and leaves the spec
 // as it was when the file cannot be replaced.
 func TestSpecRoute_TransitionNeedsAWritableFolder(t *testing.T) {
+	t.Parallel()
 	const path = "specs/local/a.md"
 	for _, tc := range simpleActions {
 		t.Run(tc.action, func(t *testing.T) {
@@ -140,6 +142,7 @@ func TestSpecRoute_TransitionNeedsAWritableFolder(t *testing.T) {
 
 // TestSpecRoute_TransitionRefusals sends each action the same broken requests.
 func TestSpecRoute_TransitionRefusals(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	const broken = "specs/local/broken.md"
 	writeTestSpec(t, ws, broken, unparseableSpec)
@@ -236,6 +239,7 @@ func TestSpecRoute_ArchiveSkipsArchivedChildren(t *testing.T) {
 // TestSpecRoute_ArchiveRefusals leaves the spec where it is when a child cannot
 // be read or the archive folder cannot be made.
 func TestSpecRoute_ArchiveRefusals(t *testing.T) {
+	t.Parallel()
 	const path = "specs/local/p.md"
 	cases := []struct {
 		name  string
@@ -336,6 +340,7 @@ func TestSpecRoute_UnarchiveAfterLaterEdits(t *testing.T) {
 // TestSpecRoute_UnarchiveIntoABlockedFolder keeps the archived copy when the
 // spec's own folder cannot be made.
 func TestSpecRoute_UnarchiveIntoABlockedFolder(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	writeTestSpec(t, ws, "specs/.archive/local/p.md", specInStatus(spec.StatusArchived))
 	replaceWithFile(t, filepath.Join(ws, "specs", "local"))
@@ -348,6 +353,7 @@ func TestSpecRoute_UnarchiveIntoABlockedFolder(t *testing.T) {
 // TestSpecRoute_ArchiveIgnoresAnUnknownTask archives a spec whose task link
 // names no task on the board.
 func TestSpecRoute_ArchiveIgnoresAnUnknownTask(t *testing.T) {
+	t.Parallel()
 	for _, link := range []string{"task-1", uuid.NewString()} {
 		h, ws := newTestHandlerWithWorkspaces(t)
 		writeDispatchedSpec(t, ws, "specs/local/a.md", link)
@@ -358,6 +364,7 @@ func TestSpecRoute_ArchiveIgnoresAnUnknownTask(t *testing.T) {
 // TestSpecRoute_TreeSkipsAnUnreadableFolder serves the specs of one workspace
 // folder when the other has a file in place of specs/.
 func TestSpecRoute_TreeSkipsAnUnreadableFolder(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("a file in place of specs/ reads as a missing folder on Windows")
 	}
@@ -467,7 +474,7 @@ func setKeepalive(t *testing.T, d time.Duration) {
 // waitClosed fails the test when a streaming handler does not return in time.
 func waitClosed(t *testing.T, done <-chan struct{}) {
 	t.Helper()
-	waittest.For(t, 10*time.Second, func() bool {
+	waittest.For(t, testwait.Limit, func() bool {
 		select {
 		case <-done:
 			return true

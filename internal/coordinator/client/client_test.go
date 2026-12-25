@@ -5,6 +5,7 @@ package client
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -71,6 +72,36 @@ func TestConnectorRegistersWhenEnabled(t *testing.T) {
 	if got := reg.InstancesForRemote(testRemote)[0]; got.ID() != "inst_client" || got.Principal.OrgID != "org_1" {
 		t.Fatalf("registered %+v, want inst_client of org_1", got)
 	}
+}
+
+func TestConnectorAnnouncesTheWorkspacesOfNow(t *testing.T) {
+	const second = "github.com/o/second"
+	url, reg := acceptHarness(t, "u_1", "org_1")
+	var remote atomic.Value
+	remote.Store(testRemote)
+	c := NewConnector(Config{
+		URL:     url,
+		Token:   func() (string, bool) { return "tok", true },
+		OptedIn: func() bool { return true },
+		Manifest: func() coordinator.Manifest {
+			return coordinator.NewManifest("inst_client", "wallfacer/test",
+				[]coordinator.WorkspaceRef{{Remote: remote.Load().(string)}}, []string{"presence"})
+		},
+	})
+
+	// Without a connection there is nobody to tell.
+	c.Announce()
+	if err := c.Send(c.cfg.Manifest()); !errors.Is(err, ErrNotConnected) {
+		t.Fatalf("Send without a connection = %v, want ErrNotConnected", err)
+	}
+
+	go c.Run(t.Context())
+	waittest.For(t, 3*time.Second, c.Connected)
+	remote.Store(second)
+	c.Announce()
+	waittest.For(t, 3*time.Second, func() bool {
+		return len(reg.InstancesForRemote(second)) == 1 && connected(reg) == 0
+	})
 }
 
 func TestConnectorGateBlocksWhenOptedOut(t *testing.T) {

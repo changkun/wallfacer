@@ -8,7 +8,7 @@ package agents
 var Title = Role{
 	Slug:               "title",
 	Title:              "Title",
-	Description:        "Generates a short 2–5 word summary of a task's goal.",
+	Description:        "Names a task in two to five words.",
 	PromptTemplateName: "title",
 }
 
@@ -17,7 +17,7 @@ var Title = Role{
 var Oversight = Role{
 	Slug:               "oversight",
 	Title:              "Oversight",
-	Description:        "Summarizes an agent run's activity into a structured phase list.",
+	Description:        "Sums up what an agent did, as a list of its phases.",
 	PromptTemplateName: "oversight",
 }
 
@@ -26,6 +26,6 @@ var Oversight = Role{
 var CommitMessage = Role{
 	Slug:               "commit-msg",
 	Title:              "Commit message",
-	Description:        "Produces a descriptive git commit message from the task prompt and diff.",
+	Description:        "Writes the commit message from the task and its changes.",
 	PromptTemplateName: "commit_message",
 }

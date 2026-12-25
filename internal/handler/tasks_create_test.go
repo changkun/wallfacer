@@ -31,6 +31,7 @@ func wantCompleteTask(t *testing.T, got *store.Task, dependsOn string) {
 
 // One request creates a task with every setting it can have.
 func TestTaskRequest_CreateTakesEverySetting(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	first := a.seed(t, store.TaskStatusBacklog, "").String()
 
@@ -49,6 +50,7 @@ func TestTaskRequest_CreateTakesEverySetting(t *testing.T) {
 // A value that cannot be used is refused the same way by every request that
 // sets it, and nothing is created or changed.
 func TestTaskRequest_EverySettingIsChecked(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	id := a.seed(t, store.TaskStatusBacklog, "")
 	before := toJSON(t, a.task(t, id))
@@ -88,6 +90,7 @@ func TestTaskRequest_EverySettingIsChecked(t *testing.T) {
 
 // When one task of a batch cannot be saved, none is created.
 func TestTaskRequest_BatchIsCreatedWholeOrNotAtAll(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	a.b.failSavesAfter(1)
 	rec := a.do(http.MethodPost, "/api/tasks/batch", `{"tasks":[{"prompt":"one"},{"prompt":"two"}]}`)

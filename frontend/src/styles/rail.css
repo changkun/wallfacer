@@ -251,6 +251,13 @@
 .app-rail .lu-am-id {
   display: flex;
 }
+/* The menus of latere-ui are as matte as the others here. */
+.app-rail .lu-am-dd,
+.app-rail .lu-ps-panel {
+  background: var(--bg-card);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 .app-rail--fold .lu-am-id,
 .app-rail--fold .lu-am-chev {
   display: none;

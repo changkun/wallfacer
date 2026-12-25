@@ -32,6 +32,9 @@ func (h *Handler) startWatcher(ctx context.Context, label string, cfg watcher.Co
 	watcher.Start(ctx, cfg)
 }
 
+// PendingBackground names the work in the background that has not ended.
+func (h *Handler) PendingBackground() []string { return h.background.Pending() }
+
 // WaitBackground blocks until every watcher and every goroutine the handler
 // started has ended, and keeps new ones from starting. Watchers end with the
 // context they were started under. Intended for tests, which remove the store

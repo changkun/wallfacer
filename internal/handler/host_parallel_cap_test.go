@@ -17,6 +17,7 @@ import (
 // shared ~/.claude and ~/.codex state (session dir, settings SQLite, statsig
 // telemetry).
 func TestMaxConcurrentTasks_DefaultsToOne(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 
 	// Swap the real runner for a mock. The cache.Lazy value closes over h.runner
@@ -34,6 +35,7 @@ func TestMaxConcurrentTasks_DefaultsToOne(t *testing.T) {
 // WALLFACER_MAX_PARALLEL value in the env file wins over the cap, so users who
 // have verified their CLI tolerates parallel runs can opt back into it.
 func TestMaxConcurrentTasks_ExplicitOverride(t *testing.T) {
+	t.Parallel()
 	h, envPath := newTestHandlerWithEnv(t)
 	if err := os.WriteFile(envPath, []byte("WALLFACER_MAX_PARALLEL=3\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -51,6 +53,7 @@ func TestMaxConcurrentTasks_ExplicitOverride(t *testing.T) {
 // cap is gated on a live runner, so a nil runner must fall back to the global
 // default rather than the cap.
 func TestMaxConcurrentTasks_NilRunner_DefaultUnchanged(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 
 	h.runner = nil

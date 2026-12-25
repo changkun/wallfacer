@@ -18,6 +18,7 @@ import (
 // characters that take six bytes each in the request, and refuses one byte more
 // because of the file and not because of the request.
 func TestExplorerRequest_LargestFile(t *testing.T) {
+	t.Parallel()
 	const largest = 2 << 20
 	ws := t.TempDir()
 	a := newAPI(t, ws)

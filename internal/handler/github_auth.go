@@ -53,6 +53,8 @@ func (h *Handler) githubPrincipal(ctx context.Context) github.Principal {
 
 // githubAuthStatus is the connection state surfaced to the UI and mirrored into
 // /api/config. available is false when the GitHub surface is not wired at all.
+//
+//ts:export GitHubStatus
 type githubAuthStatus struct {
 	Available   bool       `json:"available"`
 	Connected   bool       `json:"connected"`
@@ -118,12 +120,26 @@ func (h *Handler) GitHubAuthStatus(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusOK, st)
 }
 
+var (
+	failGitHubConnect = newFailure(http.StatusServiceUnavailable, "github_connect_unavailable",
+		"This server cannot connect an account to GitHub, because it has no Latere sign-in.")
+	failGitHubNotDisconnected = newFailure(http.StatusInternalServerError, "github_not_disconnected",
+		"The connection to GitHub could not be removed. The server log has the reason.")
+)
+
+// githubInstall names the page to connect GitHub on.
+//
+//ts:export GitHubConnectPage
+type githubInstall struct {
+	InstallURL string `json:"install_url"`
+}
+
 // GitHubAuthConnect starts the brokered install + grant flow. Gated on the
 // identity-service broker; until it is wired the endpoint reports the flow
 // unavailable (503) so the UI shows a clear state rather than a server error.
 func (h *Handler) GitHubAuthConnect(w http.ResponseWriter, r *http.Request) {
 	if h.github == nil || h.github.Broker == nil || h.authURL == "" {
-		http.Error(w, "github connect not available", http.StatusServiceUnavailable)
+		fail(w, r, failGitHubConnect, nil)
 		return
 	}
 	// The brokered install + grant flow lives on the Latere identity service;
@@ -134,17 +150,17 @@ func (h *Handler) GitHubAuthConnect(w http.ResponseWriter, r *http.Request) {
 	if ret := strings.TrimSpace(r.URL.Query().Get("return_to")); ret != "" {
 		install += "?return_to=" + url.QueryEscape(ret)
 	}
-	httpjson.Write(w, http.StatusOK, map[string]string{"install_url": install})
+	httpjson.Write(w, http.StatusOK, githubInstall{InstallURL: install})
 }
 
 // GitHubAuthDisconnect clears the stored token for the principal.
 func (h *Handler) GitHubAuthDisconnect(w http.ResponseWriter, r *http.Request) {
 	if h.github == nil || h.github.Store == nil {
-		http.Error(w, "github not configured", http.StatusServiceUnavailable)
+		fail(w, r, failGitHubNotSetUp, nil)
 		return
 	}
 	if err := h.github.Store.Clear(r.Context(), h.githubPrincipal(r.Context())); err != nil {
-		http.Error(w, "github disconnect failed", http.StatusInternalServerError)
+		fail(w, r, failGitHubNotDisconnected, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

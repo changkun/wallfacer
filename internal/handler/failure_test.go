@@ -27,6 +27,7 @@ func decodeFailure(t *testing.T, w *httptest.ResponseRecorder) httpjson.Error {
 }
 
 func TestFailSeparatesTheSentenceFromTheReason(t *testing.T) {
+	t.Parallel()
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/api/tasks/x", nil)
 
@@ -46,6 +47,7 @@ func TestFailSeparatesTheSentenceFromTheReason(t *testing.T) {
 
 // Every declared sentence is read by a person, so it has the form of one.
 func TestFailuresReadAsSentences(t *testing.T) {
+	t.Parallel()
 	code := regexp.MustCompile(`^[a-z0-9]+(_[a-z0-9]+)*$`)
 	for _, f := range failures {
 		if !code.MatchString(f.code) {
@@ -67,6 +69,7 @@ func TestFailuresReadAsSentences(t *testing.T) {
 }
 
 func TestNewFailureRefusesACodeInUse(t *testing.T) {
+	t.Parallel()
 	defer func() {
 		if recover() == nil {
 			t.Error("the code of another failure was accepted")
@@ -76,6 +79,7 @@ func TestNewFailureRefusesACodeInUse(t *testing.T) {
 }
 
 func TestDecodeBody(t *testing.T) {
+	t.Parallel()
 	type body struct {
 		Name string `json:"name"`
 	}

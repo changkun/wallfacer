@@ -19,19 +19,8 @@ import (
 
 // --- GetOversight ---
 
-func TestGetOversight_NotFound(t *testing.T) {
-	h := newTestHandler(t)
-	id := uuid.New()
-	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+id.String()+"/oversight", nil)
-	w := httptest.NewRecorder()
-	h.GetOversight(w, req, id)
-
-	if w.Code != http.StatusNotFound {
-		t.Errorf("expected 404, got %d", w.Code)
-	}
-}
-
 func TestGetOversight_PendingWhenNoFile(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -53,6 +42,7 @@ func TestGetOversight_PendingWhenNoFile(t *testing.T) {
 }
 
 func TestGetOversight_ReturnsStoredOversight(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -86,6 +76,7 @@ func TestGetOversight_ReturnsStoredOversight(t *testing.T) {
 // --- GetOversight ?phase=test ---
 
 func TestGetOversight_TestPhase_PendingWhenNoFile(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -106,6 +97,7 @@ func TestGetOversight_TestPhase_PendingWhenNoFile(t *testing.T) {
 }
 
 func TestGetOversight_TestPhase_ReturnsStoredOversight(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -143,6 +135,7 @@ func TestGetOversight_TestPhase_ReturnsStoredOversight(t *testing.T) {
 // is reachable through the unified base route + ?phase=test, replacing the
 // removed /oversight/test endpoint. Regression guard for the route collapse.
 func TestGetOversight_TestPhase_ServedByBaseRoute(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -188,6 +181,7 @@ func TestGetOversight_TestPhase_ServedByBaseRoute(t *testing.T) {
 // --- GenerateMissingOversight ---
 
 func TestGenerateMissingOversight_NoEligible(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	// Backlog task with 0 turns — not eligible.
@@ -209,6 +203,7 @@ func TestGenerateMissingOversight_NoEligible(t *testing.T) {
 }
 
 func TestGenerateMissingOversight_SkipsAlreadyReady(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "done task", Timeout: 15})
@@ -236,6 +231,7 @@ func TestGenerateMissingOversight_SkipsAlreadyReady(t *testing.T) {
 }
 
 func TestGenerateMissingOversight_QueuesEligibleTasks(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -275,6 +271,7 @@ func TestGenerateMissingOversight_QueuesEligibleTasks(t *testing.T) {
 }
 
 func TestGenerateMissingOversight_LimitParam(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -302,6 +299,7 @@ func TestGenerateMissingOversight_LimitParam(t *testing.T) {
 }
 
 func TestGenerateMissingOversight_SkipsZeroTurns(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 

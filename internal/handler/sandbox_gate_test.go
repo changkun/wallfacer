@@ -19,6 +19,7 @@ import (
 // is reported unusable, with the fixed sentence, until the env file carries the
 // model credential the harness reads, and usable once it does.
 func TestSandboxUsable_ToposRequiresModelCredential(t *testing.T) {
+	t.Parallel()
 	const wantReason = harness.ToposCredentialRequired
 
 	h, envPath := newTestHandlerWithEnv(t)
@@ -49,6 +50,7 @@ func TestSandboxUsable_ToposRequiresModelCredential(t *testing.T) {
 // TestGetConfig_ReportsToposUnusableWithoutModelCredential asserts the config
 // response the harness pickers read carries the same verdict and sentence.
 func TestGetConfig_ReportsToposUnusableWithoutModelCredential(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 
 	w := httptest.NewRecorder()

@@ -51,6 +51,7 @@ func writeReviewSession(t *testing.T, worktree, sessionID string, withEnd bool) 
 }
 
 func TestReviewTranscript_ReturnsForkRounds(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	s, ok := h.currentStore()
 	if !ok {
@@ -181,6 +182,7 @@ func roundCount(t *testing.T, resp map[string]any) int {
 // incomplete instead of presenting the rounds before the line as the whole
 // debate.
 func TestReviewTranscript_LineOverCapIsReportedTruncated(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	id, sessionDir := reviewTaskWithSession(t, h)
 
@@ -210,6 +212,7 @@ func TestReviewTranscript_LineOverCapIsReportedTruncated(t *testing.T) {
 // TestReviewTranscript_CompleteIsNotTruncated pins the wire shape of the common
 // case: a transcript read to its end carries no truncated field.
 func TestReviewTranscript_CompleteIsNotTruncated(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	id, _ := reviewTaskWithSession(t, h)
 
@@ -226,6 +229,7 @@ func TestReviewTranscript_CompleteIsNotTruncated(t *testing.T) {
 // reason other than the line cap: the error comes back with the path, and a
 // transcript that does not exist yet is not an error.
 func TestReadReviewTranscript_ReadErrorIsReturned(t *testing.T) {
+	t.Parallel()
 	missing := t.TempDir()
 	if forks, err := readReviewTranscript(missing); err != nil || len(forks) != 0 {
 		t.Errorf("no transcript yet: forks = %v, err = %v, want none", forks, err)

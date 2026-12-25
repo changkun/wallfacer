@@ -18,10 +18,20 @@ import (
 
 // workspaceBrowseEntry describes a single directory entry returned by
 // BrowseWorkspaces, including whether it is a git repository.
+//
+//ts:export FolderEntry
 type workspaceBrowseEntry struct {
 	Name      string `json:"name"`
 	Path      string `json:"path"`
 	IsGitRepo bool   `json:"is_git_repo"`
+}
+
+// folderListing has the folders inside the one at Path.
+//
+//ts:export FolderListing
+type folderListing struct {
+	Path    string                 `json:"path"`
+	Entries []workspaceBrowseEntry `json:"entries"`
 }
 
 // BrowseWorkspaces lists directories at a given path for workspace selection.
@@ -33,18 +43,18 @@ func (h *Handler) BrowseWorkspaces(w http.ResponseWriter, r *http.Request) {
 		path = home
 	}
 	if !filepath.IsAbs(path) {
-		http.Error(w, "path must be an absolute clean directory", http.StatusBadRequest)
+		fail(w, r, failFolderPath, nil)
 		return
 	}
 	path = filepath.Clean(path)
 	info, err := os.Stat(path)
 	if err != nil || !info.IsDir() {
-		http.Error(w, "path must be an existing directory", http.StatusBadRequest)
+		fail(w, r, failFolderNotFound, nil)
 		return
 	}
 	entries, err := os.ReadDir(path)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		fail(w, r, failFolderNotReadable, err)
 		return
 	}
 	resp := make([]workspaceBrowseEntry, 0, len(entries))
@@ -65,14 +75,38 @@ func (h *Handler) BrowseWorkspaces(w http.ResponseWriter, r *http.Request) {
 	slices.SortFunc(resp, func(a, b workspaceBrowseEntry) int {
 		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
 	})
-	httpjson.Write(w, http.StatusOK, map[string]any{
-		"path":    path,
-		"entries": resp,
-	})
+	httpjson.Write(w, http.StatusOK, folderListing{Path: path, Entries: resp})
 }
 
-var failWorkspaceFolder = newFailure(http.StatusForbidden, "workspace_folder_out_of_reach",
-	"Folders can be created and renamed only in your home folder and inside the folders of a workspace. Choose one there.")
+var (
+	failWorkspaceFolder = newFailure(http.StatusForbidden, "workspace_folder_out_of_reach",
+		"Folders can be created and renamed only in your home folder and inside the folders of a workspace. Choose one there.")
+	failFolderPath = newFailure(http.StatusBadRequest, "folder_path_invalid",
+		"Enter the full path of the folder, from the root of the drive.")
+	failFolderNotFound = newFailure(http.StatusBadRequest, "folder_not_found",
+		"There is no such folder on this computer. Choose another one.")
+	failFolderNotReadable = newFailure(http.StatusForbidden, "folder_not_readable",
+		"This folder cannot be read. Choose another one, or allow Wallfacer to read it.")
+	failFolderName = newFailure(http.StatusBadRequest, "folder_name_invalid",
+		"A folder needs a name without a slash. Enter another one.")
+	failFolderExists = newFailure(http.StatusConflict, "folder_exists",
+		"The name is already taken in this folder. Enter another one.")
+	failFolderNotChanged = newFailure(http.StatusInternalServerError, "folder_not_changed",
+		"The folder could not be created or renamed. Check that you may write there.")
+)
+
+// folderPath is where a folder is.
+//
+//ts:export FolderPath
+type folderPath struct {
+	Path string `json:"path"`
+}
+
+// isFolderName reports whether name can be given to a folder. It must not lead
+// to another place.
+func isFolderName(name string) bool {
+	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, "/\\")
+}
 
 // folderInReach reports whether the folder picker may change what is in path:
 // the home folder, where the picker opens, and the folders of the workspaces the
@@ -99,7 +133,7 @@ func (h *Handler) folderInReach(r *http.Request, path string) bool {
 
 // MkdirWorkspace creates a new directory under an absolute host path.
 func (h *Handler) MkdirWorkspace(w http.ResponseWriter, r *http.Request) {
-	req, ok := httpjson.DecodeBody[struct {
+	req, ok := decodeBody[struct {
 		Path string `json:"path"`
 		Name string `json:"name"`
 	}](w, r)
@@ -107,7 +141,7 @@ func (h *Handler) MkdirWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !filepath.IsAbs(req.Path) {
-		http.Error(w, "path must be absolute", http.StatusBadRequest)
+		fail(w, r, failFolderPath, nil)
 		return
 	}
 	if !h.folderInReach(r, req.Path) {
@@ -116,29 +150,28 @@ func (h *Handler) MkdirWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	info, err := os.Stat(req.Path)
 	if err != nil || !info.IsDir() {
-		http.Error(w, "path must be an existing directory", http.StatusBadRequest)
+		fail(w, r, failFolderNotFound, nil)
 		return
 	}
-	if req.Name == "" || req.Name == "." || req.Name == ".." ||
-		strings.ContainsAny(req.Name, "/\\") {
-		http.Error(w, "invalid folder name", http.StatusBadRequest)
+	if !isFolderName(req.Name) {
+		fail(w, r, failFolderName, nil)
 		return
 	}
 	target := filepath.Join(req.Path, req.Name)
 	if _, err := os.Stat(target); err == nil {
-		http.Error(w, "directory already exists", http.StatusConflict)
+		fail(w, r, failFolderExists, nil)
 		return
 	}
 	if err := os.Mkdir(target, 0755); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		fail(w, r, failFolderNotChanged, err)
 		return
 	}
-	httpjson.Write(w, http.StatusCreated, map[string]string{"path": target})
+	httpjson.Write(w, http.StatusCreated, folderPath{Path: target})
 }
 
 // RenameWorkspace renames a directory at an absolute host path.
 func (h *Handler) RenameWorkspace(w http.ResponseWriter, r *http.Request) {
-	req, ok := httpjson.DecodeBody[struct {
+	req, ok := decodeBody[struct {
 		Path string `json:"path"`
 		Name string `json:"name"`
 	}](w, r)
@@ -146,7 +179,7 @@ func (h *Handler) RenameWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !filepath.IsAbs(req.Path) {
-		http.Error(w, "path must be absolute", http.StatusBadRequest)
+		fail(w, r, failFolderPath, nil)
 		return
 	}
 	// Renaming changes the folder that holds the one renamed.
@@ -155,22 +188,21 @@ func (h *Handler) RenameWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := os.Stat(req.Path); err != nil {
-		http.Error(w, "path does not exist", http.StatusBadRequest)
+		fail(w, r, failFolderNotFound, nil)
 		return
 	}
-	if req.Name == "" || req.Name == "." || req.Name == ".." ||
-		strings.ContainsAny(req.Name, "/\\") {
-		http.Error(w, "invalid folder name", http.StatusBadRequest)
+	if !isFolderName(req.Name) {
+		fail(w, r, failFolderName, nil)
 		return
 	}
 	target := filepath.Join(filepath.Dir(req.Path), req.Name)
 	if _, err := os.Stat(target); err == nil {
-		http.Error(w, "target already exists", http.StatusConflict)
+		fail(w, r, failFolderExists, nil)
 		return
 	}
 	if err := os.Rename(req.Path, target); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		fail(w, r, failFolderNotChanged, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, map[string]string{"path": target})
+	httpjson.Write(w, http.StatusOK, folderPath{Path: target})
 }

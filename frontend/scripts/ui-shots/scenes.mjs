@@ -3,6 +3,11 @@
 // are found by the names a person sees.
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
 const press = (name) => (page) => button(page, name).first().click();
+const chooseIn = (list, name) => async (page) => {
+  await page.getByLabel(list, { exact: true }).last().click();
+  await page.getByRole('option', { name }).click();
+};
+const node = (name) => (page) => page.locator(`svg [aria-label^="${name}"]`).first().click();
 const choose = (name) => (page) => page.getByRole('combobox', { name }).click();
 const keys = (...all) => async (page) => { for (const k of all) await page.keyboard.press(k); };
 const steps = (...all) => async (page) => { for (const s of all) await s(page); };
@@ -95,8 +100,20 @@ export const SCENES = {
   artifacts: { at: '/artifacts' },
   'artifacts-list': { at: '/artifacts', open: choose('Artifact') },
   agents: { at: '/agent-graph' },
+  'agent-built-in': { at: '/agent-graph', open: press(/^Commit message/) },
+  'agent-new': { at: '/agent-graph', open: press('New agent') },
+  'fleet-new': { at: '/agent-graph', open: press('New fleet') },
+  'fleet-edit': { at: '/agent-graph', open: press('Make a copy') },
+  'fleet-hands-on': { at: '/agent-graph', open: steps(press('Make a copy'), chooseIn('How the agents share the work', /^Every agent/)) },
+  'fleet-gone': { at: '/agent-graph?fleet=gone' },
   routines: { at: '/routines' },
+  'routine-new': { at: '/routines', open: steps(press('New routine'), press(/^More options/)) },
+  'routine-edit': { at: '/routines', open: press(/^Edit “/) },
   mission: { at: '/mission' },
+  'mission-task': { at: '/mission', open: node('Task “') },
+  'mission-routine': { at: '/mission', open: node('Routine “') },
+  'mission-spec': { at: '/mission', open: node('Spec “Platform-Native') },
+  'mission-spec-text': { at: '/mission', open: steps(node('Spec “Platform-Native'), press('Open')) },
   analytics: { at: '/analytics' },
   'analytics-time': { at: '/analytics?tab=time' },
   docs: { at: '/docs' },
@@ -117,6 +134,8 @@ export const SCENES = {
   workspaces: { at: '/board', open: press(/^Workspace:/), wide: true },
   'workspace-settings': { at: '/board', open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
   'new-workspace': { at: '/board', open: steps(press(/^Workspace:/), press('New workspace')), wide: true },
+  products: { at: '/board', open: (page) => page.locator('.rail-products button').click(), wide: true },
+  account: { at: '/board', open: press(/Sign in via/), wide: true },
   folded: { at: '/board', open: press('Narrow the navigation'), wide: true },
   navigation: { at: '/board', open: press('Open the navigation'), narrow: true },
 };

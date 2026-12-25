@@ -106,7 +106,7 @@ h3 {
   max-width: 100%;
   padding: 2px 4px 2px 8px;
   border-radius: var(--r-xs);
-  background: var(--bg-raised);
+  background: var(--bg-sunk);
 }
 .pull__command > code {
   min-width: 0;

@@ -24,6 +24,8 @@ const form = defineModel<TaskForm>({ required: true });
 const props = defineProps<{
   /** The task that is changed; without one, the form makes a new task. */
   taskId?: string;
+  /** It is a routine, which always repeats. One that exists keeps its fleet and its tags. */
+  routine?: boolean;
 }>();
 const emit = defineEmits<{ submit: [] }>();
 
@@ -84,13 +86,13 @@ function onKeydown(e: KeyboardEvent) {
         <span class="task-form__label">Fleet</span>
         <AppSelect v-model="form.fleet" :options="fleets" aria-label="The fleet of agents that works on it" block />
       </div>
-      <div class="task-form__cell">
+      <div v-if="!routine || !taskId" class="task-form__cell">
         <span class="task-form__label">Tags</span>
         <TagField v-model="form.tags" />
       </div>
       <div class="task-form__cell">
-        <span class="task-form__label">Starts</span>
-        <AppSelect v-model="form.begin" :options="beginnings" aria-label="When it starts" block />
+        <span class="task-form__label">{{ routine ? 'Runs' : 'Starts' }}</span>
+        <AppSelect v-if="!routine" v-model="form.begin" :options="beginnings" aria-label="When it starts" block />
         <input v-if="form.begin === 'at'" v-model="form.at" type="datetime-local" class="field" aria-label="Not before">
         <MinutesField v-else-if="repeats" v-model="form.every" :presets="INTERVALS" :describe="interval" label="How often" block />
         <p v-if="form.begin === 'at' && !config.server?.autoimplement" class="task-form__quiet">

@@ -13,6 +13,7 @@ import (
 // Before a workspace is chosen there is no store. Every endpoint that reads or
 // changes tasks says so with 503 instead of failing in its own way.
 func TestNoWorkspace_TaskEndpointsAnswer503(t *testing.T) {
+	t.Parallel()
 	a := newAPIWithoutStore(t)
 	task := taskPath(uuid.New())
 	routine := "/api/routines/" + uuid.NewString()
@@ -66,6 +67,7 @@ func TestNoWorkspace_TaskEndpointsAnswer503(t *testing.T) {
 // Changing the local git state is refused as well: without a store it is
 // unknown whether a task still depends on it.
 func TestNoWorkspace_GitMutationsAreRefused(t *testing.T) {
+	t.Parallel()
 	repo := newRepo(t)
 	a := newAPIWithoutStore(t, repo)
 	for _, path := range []string{"sync", "rebase-on-main", "checkout", "create-branch"} {
@@ -85,6 +87,7 @@ func TestNoWorkspace_GitMutationsAreRefused(t *testing.T) {
 // Automation can be switched on before a workspace is open. It finds nothing to
 // do and stays healthy.
 func TestNoWorkspace_AutomationStaysHealthy(t *testing.T) {
+	t.Parallel()
 	a := newAPIWithoutStore(t)
 	rec := a.do(http.MethodPut, "/api/config", `{"autoimplement":true,"autotest":true,"autosubmit":true,"autosync":true,"review":true}`)
 	wantReply(t, rec, http.StatusOK, `"autoimplement":true`)

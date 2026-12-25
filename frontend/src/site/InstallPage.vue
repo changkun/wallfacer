@@ -225,9 +225,9 @@ wallfacer auth whoami              # Print saved principal</code></pre>
 
 /* ===== Recommended panel ===== */
 .install-rec {
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--rule-2);
   border-radius: 12px;
-  background: var(--bg-surface);
+  background: var(--bg-card);
   padding: 24px;
   text-align: center;
 }
@@ -236,7 +236,7 @@ wallfacer auth whoami              # Print saved principal</code></pre>
   align-items: center;
   gap: 8px;
   margin-bottom: 16px;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .install-rec__glyph {
   display: inline-flex;
@@ -256,8 +256,8 @@ wallfacer auth whoami              # Print saved principal</code></pre>
   align-items: stretch;
   justify-content: space-between;
   gap: 8px;
-  background: var(--bg-raised);
-  border: 1px solid var(--border-strong);
+  background: var(--bg-sunk);
+  border: 1px solid var(--rule-2);
   border-radius: 8px;
   padding: 10px 10px 10px 14px;
   text-align: left;
@@ -265,7 +265,7 @@ wallfacer auth whoami              # Print saved principal</code></pre>
 .install-cmd code {
   font-family: ui-monospace, 'SF Mono', 'Fira Code', Menlo, monospace;
   font-size: 13px;
-  color: var(--text);
+  color: var(--ink);
   align-self: center;
   overflow-x: auto;
   white-space: nowrap;
@@ -280,18 +280,18 @@ wallfacer auth whoami              # Print saved principal</code></pre>
   font-weight: 500;
   padding: 4px 10px;
   border-radius: 6px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-surface);
-  color: var(--text-secondary);
+  border: 1px solid var(--rule-2);
+  background: var(--bg-card);
+  color: var(--ink-2);
   cursor: pointer;
   transition: color 0.15s, border-color 0.15s;
 }
-.install-cmd__copy:hover { color: var(--text); border-color: var(--accent); }
-.install-cmd__copy.is-copied { color: var(--accent); border-color: var(--accent); }
+.install-cmd__copy:hover { color: var(--ink); border-color: var(--accent); }
+.install-cmd__copy.is-copied { color: var(--accent-ink); border-color: var(--accent); }
 
 .install-rec__caption {
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--ink-3);
   line-height: 1.6;
   margin: 12px auto 0;
   max-width: 56ch;
@@ -299,7 +299,7 @@ wallfacer auth whoami              # Print saved principal</code></pre>
 .install-rec__caption :deep(code) {
   font-family: ui-monospace, 'SF Mono', 'Fira Code', Menlo, monospace;
   font-size: 11px;
-  background: var(--bg-raised);
+  background: var(--bg-sunk);
   padding: 1px 5px;
   border-radius: 4px;
 }
@@ -311,27 +311,27 @@ wallfacer auth whoami              # Print saved principal</code></pre>
   gap: 10px;
   margin-top: 20px;
   padding-top: 20px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--rule);
 }
 .install-rec__alt {
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--ink-3);
 }
-.install-rec__alt:hover { color: var(--text); }
+.install-rec__alt:hover { color: var(--ink); }
 .install-rec__note {
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--ink-3);
   margin-top: 16px;
   font-family: ui-monospace, 'SF Mono', 'Fira Code', Menlo, monospace;
 }
-.install-rec__note a { color: var(--text-muted); }
-.install-rec__note a:hover { color: var(--text); }
+.install-rec__note a { color: var(--ink-3); }
+.install-rec__note a:hover { color: var(--ink); }
 
 /* ===== All platforms ===== */
 .install-all__sub {
   text-align: center;
   font-size: 14px;
-  color: var(--text-secondary);
+  color: var(--ink-2);
   margin-bottom: 24px;
 }
 .platform-grid {
@@ -342,17 +342,17 @@ wallfacer auth whoami              # Print saved principal</code></pre>
   margin: 0 auto;
 }
 .platform-col {
-  border: 1px solid var(--border);
+  border: 1px solid var(--rule);
   border-radius: 10px;
   padding: 18px;
-  background: var(--bg-surface);
+  background: var(--bg-card);
 }
 .platform-col.is-detected { border-color: var(--accent); }
 .platform-col__head {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--text);
+  color: var(--ink);
   margin-bottom: 12px;
 }
 .platform-col__head h3 { font-size: 14px; }
@@ -362,21 +362,21 @@ wallfacer auth whoami              # Print saved principal</code></pre>
   gap: 1px;
   padding: 8px 10px;
   border-radius: 6px;
-  color: var(--text);
+  color: var(--ink);
   transition: background 0.15s;
 }
 .platform-dl + .platform-dl { margin-top: 4px; }
-.platform-dl:hover { background: var(--bg-raised); color: var(--text); }
+.platform-dl:hover { background: var(--bg-sunk); color: var(--ink); }
 .platform-dl__arch { font-size: 13px; font-weight: 500; }
 .platform-dl__file {
   font-family: ui-monospace, 'SF Mono', 'Fira Code', Menlo, monospace;
   font-size: 11px;
-  color: var(--text-muted);
+  color: var(--ink-3);
 }
 .install-all__note {
   text-align: center;
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--ink-3);
   line-height: 1.6;
   margin: 24px auto 0;
   max-width: 60ch;
@@ -384,7 +384,7 @@ wallfacer auth whoami              # Print saved principal</code></pre>
 .install-all__note :deep(code) {
   font-family: ui-monospace, 'SF Mono', 'Fira Code', Menlo, monospace;
   font-size: 11px;
-  background: var(--bg-raised);
+  background: var(--bg-sunk);
   padding: 1px 5px;
   border-radius: 4px;
 }
@@ -403,7 +403,7 @@ wallfacer auth whoami              # Print saved principal</code></pre>
   top: 12px;
   bottom: 12px;
   width: 1px;
-  background: var(--border-strong);
+  background: var(--rule-2);
 }
 .install-flow__step {
   position: relative;
@@ -422,21 +422,21 @@ wallfacer auth whoami              # Print saved principal</code></pre>
   font-family: ui-monospace, 'SF Mono', 'Fira Code', Menlo, monospace;
   font-size: 12px;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--accent-ink);
   background: var(--bg);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--rule-2);
   border-radius: 50%;
 }
 .install-flow__body h3 { font-size: 14px; margin-bottom: 8px; }
 .install-flow__body p {
   font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--ink-2);
   line-height: 1.6;
   margin-bottom: 4px;
 }
 .install-flow__body pre {
-  background: var(--bg-raised);
-  border: 1px solid var(--border-strong);
+  background: var(--bg-sunk);
+  border: 1px solid var(--rule-2);
   border-radius: 6px;
   padding: 10px 14px;
   margin: 8px 0;
@@ -445,19 +445,19 @@ wallfacer auth whoami              # Print saved principal</code></pre>
 .install-flow__body pre code {
   font-family: ui-monospace, 'SF Mono', 'Fira Code', Menlo, monospace;
   font-size: 13px;
-  color: var(--text);
+  color: var(--ink);
 }
 .install-flow__body ul { padding-left: 1.4em; margin: 8px 0 0; }
 .install-flow__body li {
   font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--ink-2);
   line-height: 1.6;
   margin-bottom: 4px;
 }
 .install-flow__body :deep(code) {
   font-family: ui-monospace, 'SF Mono', 'Fira Code', Menlo, monospace;
   font-size: 12px;
-  background: var(--bg-raised);
+  background: var(--bg-sunk);
   padding: 1px 5px;
   border-radius: 4px;
 }
@@ -468,8 +468,8 @@ wallfacer auth whoami              # Print saved principal</code></pre>
   margin: 0 auto;
 }
 .install-cliref pre {
-  background: var(--bg-raised);
-  border: 1px solid var(--border-strong);
+  background: var(--bg-sunk);
+  border: 1px solid var(--rule-2);
   border-radius: 8px;
   padding: 14px 16px;
   overflow-x: auto;
@@ -478,19 +478,19 @@ wallfacer auth whoami              # Print saved principal</code></pre>
 .install-cliref pre code {
   font-family: ui-monospace, 'SF Mono', 'Fira Code', Menlo, monospace;
   font-size: 13px;
-  color: var(--text);
+  color: var(--ink);
   line-height: 1.7;
 }
 .install-cliref > p {
   font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--ink-2);
   margin-bottom: 8px;
 }
 .install-cliref :deep(p code),
 .install-cliref table :deep(code) {
   font-family: ui-monospace, 'SF Mono', 'Fira Code', Menlo, monospace;
   font-size: 12px;
-  background: var(--bg-raised);
+  background: var(--bg-sunk);
   padding: 1px 5px;
   border-radius: 4px;
 }
@@ -502,8 +502,8 @@ wallfacer auth whoami              # Print saved principal</code></pre>
 .install-cliref td {
   text-align: left;
   padding: 7px 10px;
-  border-bottom: 1px solid var(--border);
-  color: var(--text-secondary);
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink-2);
   vertical-align: top;
 }
 .install-cliref tr:last-child td { border-bottom: none; }

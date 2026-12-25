@@ -11,6 +11,7 @@ import (
 )
 
 func TestFolderPickerArgs(t *testing.T) {
+	t.Parallel()
 	t.Run("darwin uses osascript choose folder", func(t *testing.T) {
 		name, args, ok := folderPickerArgs("darwin", "Pick one")
 		if !ok || name != "osascript" {
@@ -44,6 +45,7 @@ func TestFolderPickerArgs(t *testing.T) {
 // GUI on a shared host: cloud mode returns 501 so the frontend falls back to the
 // in-app directory browser.
 func TestPickFolder_CloudModeUnavailable(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	h.SetCloudMode(true)
 	w := httptest.NewRecorder()

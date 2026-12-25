@@ -6,7 +6,6 @@ package handler
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -86,8 +85,15 @@ func (h *Handler) AuthDeviceCancel(w http.ResponseWriter, r *http.Request) {
 	h.deviceAuth.cancel(w, r)
 }
 
-func deviceUnavailable(w http.ResponseWriter, _ *http.Request) {
-	http.Error(w, "device-code auth not configured", http.StatusServiceUnavailable)
+var (
+	failSignInCodeUnavailable = newFailure(http.StatusServiceUnavailable, "sign_in_code_unavailable",
+		"This server does not offer to sign in with a code.")
+	failSignInCodeNotGiven = newFailure(http.StatusBadGateway, "sign_in_code_not_given",
+		"The sign-in service gave no code. Check the network, then try again.")
+)
+
+func deviceUnavailable(w http.ResponseWriter, r *http.Request) {
+	fail(w, r, failSignInCodeUnavailable, nil)
 }
 
 type startRequest struct {
@@ -95,15 +101,18 @@ type startRequest struct {
 	Personal bool   `json:"personal,omitzero"`
 }
 
+// startResponse has the code and the page to enter it on.
+//
+//ts:export DeviceSignIn
 type startResponse struct {
 	VerificationURI         string `json:"verification_uri"`
 	VerificationURIComplete string `json:"verification_uri_complete,omitempty"`
 	UserCode                string `json:"user_code"`
-	ExpiresIn               int    `json:"expires_in"`
+	ExpiresIn               int    `json:"expires_in"` // seconds
 }
 
 func (d *DeviceAuth) start(w http.ResponseWriter, r *http.Request) {
-	body, ok := httpjson.DecodeOptionalBody[startRequest](w, r)
+	body, ok := decodeOptionalBody[startRequest](w, r)
 	if !ok {
 		return
 	}
@@ -121,7 +130,7 @@ func (d *DeviceAuth) start(w http.ResponseWriter, r *http.Request) {
 		client = d.NewClient()
 	}
 	if client == nil {
-		http.Error(w, "device-code auth not configured", http.StatusServiceUnavailable)
+		deviceUnavailable(w, r)
 		return
 	}
 
@@ -136,7 +145,7 @@ func (d *DeviceAuth) start(w http.ResponseWriter, r *http.Request) {
 	da, err := client.DeviceAuth(ctx, extra)
 	if err != nil {
 		cancel()
-		http.Error(w, fmt.Sprintf("device authorization: %v", err), http.StatusBadGateway)
+		fail(w, r, failSignInCodeNotGiven, err)
 		return
 	}
 
@@ -189,9 +198,38 @@ func (d *DeviceAuth) start(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// pollResponse says how far a sign-in with a code is. Error is a sentence for
+// the person who signs in.
+//
+//ts:export DeviceSignInProgress
 type pollResponse struct {
-	Status string `json:"status"`
-	Error  string `json:"error,omitempty"`
+	Status deviceStatus `json:"status"`
+	Error  string       `json:"error,omitempty"`
+}
+
+type deviceStatus string
+
+const (
+	deviceIdle    deviceStatus = "idle" // no sign-in is under way
+	devicePending deviceStatus = "pending"
+	deviceDone    deviceStatus = "done"
+	deviceDenied  deviceStatus = "denied"
+	deviceExpired deviceStatus = "expired"
+	deviceFailed  deviceStatus = "failed"
+)
+
+// signInFailed says why a sign-in did not work. Only what the sign-in service
+// says counts as denied or expired.
+func signInFailed(err error) pollResponse {
+	if refused, ok := errors.AsType[*oauth2.RetrieveError](err); ok {
+		switch refused.ErrorCode {
+		case "expired_token":
+			return pollResponse{Status: deviceExpired, Error: "The code was not entered in time. Start again."}
+		case "access_denied":
+			return pollResponse{Status: deviceDenied, Error: "The sign-in was refused."}
+		}
+	}
+	return pollResponse{Status: deviceFailed, Error: "The sign-in did not work. The server log has the reason."}
 }
 
 func (d *DeviceAuth) poll(w http.ResponseWriter, _ *http.Request) {
@@ -200,7 +238,7 @@ func (d *DeviceAuth) poll(w http.ResponseWriter, _ *http.Request) {
 	d.mu.Unlock()
 
 	if flow == nil {
-		httpjson.Write(w, http.StatusOK, pollResponse{Status: "idle"})
+		httpjson.Write(w, http.StatusOK, pollResponse{Status: deviceIdle})
 		return
 	}
 	select {
@@ -216,19 +254,8 @@ func (d *DeviceAuth) poll(w http.ResponseWriter, _ *http.Request) {
 		// resource release, not a cancellation.
 		flow.cancel()
 		if err != nil {
-			// Default to a generic failure. Only an explicit OAuth denial or
-			// expiry maps to those user-facing reasons; a token-store Save error
-			// or any other server-side failure must not be reported as "denied".
-			status := "failed"
-			if rerr, ok := errors.AsType[*oauth2.RetrieveError](err); ok {
-				switch rerr.ErrorCode {
-				case "expired_token":
-					status = "expired"
-				case "access_denied":
-					status = "denied"
-				}
-			}
-			httpjson.Write(w, http.StatusOK, pollResponse{Status: status, Error: err.Error()})
+			slog.Warn("device-auth: sign-in failed", "error", err)
+			httpjson.Write(w, http.StatusOK, signInFailed(err))
 			return
 		}
 		// Mint the session cookie on this response so /api/me reflects the
@@ -241,9 +268,9 @@ func (d *DeviceAuth) poll(w http.ResponseWriter, _ *http.Request) {
 				slog.Warn("device-auth: set session cookie", "error", serr)
 			}
 		}
-		httpjson.Write(w, http.StatusOK, pollResponse{Status: "done"})
+		httpjson.Write(w, http.StatusOK, pollResponse{Status: deviceDone})
 	default:
-		httpjson.Write(w, http.StatusOK, pollResponse{Status: "pending"})
+		httpjson.Write(w, http.StatusOK, pollResponse{Status: devicePending})
 	}
 }
 

@@ -11,12 +11,14 @@ import (
 	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // TestScheduledTaskPromotedOnTime verifies that a backlog task with a
 // ScheduledAt in the future is NOT promoted immediately, but IS promoted
 // after its due time via the precise timer set by ensureScheduledPromoteTrigger.
 func TestScheduledTaskPromotedOnTime(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	h.autoimplement.Store(true)
 
@@ -45,7 +47,7 @@ func TestScheduledTaskPromotedOnTime(t *testing.T) {
 	}
 
 	// Poll until the timer fires and promotes the task out of backlog.
-	waittest.For(t, 5*time.Second, func() bool {
+	waittest.For(t, testwait.Limit, func() bool {
 		got, err := h.store.GetTask(ctx, task.ID)
 		return err == nil && got.Status != store.TaskStatusBacklog
 	})
@@ -54,6 +56,7 @@ func TestScheduledTaskPromotedOnTime(t *testing.T) {
 // TestScheduledTaskTimerCancelsOnContextDone verifies that cancelling the
 // context prevents the timer from promoting a scheduled task.
 func TestScheduledTaskTimerCancelsOnContextDone(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	h.autoimplement.Store(true)
 
@@ -98,6 +101,7 @@ func TestScheduledTaskTimerCancelsOnContextDone(t *testing.T) {
 // ensureScheduledPromoteTrigger is a no-op when the due time is in the past,
 // leaving any existing timer untouched.
 func TestEnsureScheduledPromoteTrigger_AlreadyDue(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	ctx := context.Background()
 
@@ -116,6 +120,7 @@ func TestEnsureScheduledPromoteTrigger_AlreadyDue(t *testing.T) {
 // TestEnsureScheduledPromoteTrigger_ReplacesLaterTimer verifies that setting a
 // sooner due time replaces an existing timer with a later deadline.
 func TestEnsureScheduledPromoteTrigger_ReplacesLaterTimer(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	ctx := context.Background()
 

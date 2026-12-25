@@ -83,6 +83,8 @@ func (wb *watcherBreaker) recordSuccess() {
 }
 
 // watcherHealthEntry is the per-watcher health state returned by GET /api/config.
+//
+//ts:export WatcherHealth
 type watcherHealthEntry struct {
 	Name       string     `json:"name"`
 	Healthy    bool       `json:"healthy"`

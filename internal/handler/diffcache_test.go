@@ -16,6 +16,7 @@ import (
 
 // TestDiffCacheGetMiss verifies that get returns (zero, false) for an unknown key.
 func TestDiffCacheGetMiss(t *testing.T) {
+	t.Parallel()
 	c := newDiffCache()
 	entry, ok := c.get(uuid.New())
 	if ok {
@@ -28,6 +29,7 @@ func TestDiffCacheGetMiss(t *testing.T) {
 
 // TestDiffCacheSetGetImmutable verifies round-trip set/get for immutable (permanent) entries.
 func TestDiffCacheSetGetImmutable(t *testing.T) {
+	t.Parallel()
 	c := newDiffCache()
 	id := uuid.New()
 	want := diffCacheEntry{
@@ -56,6 +58,7 @@ func TestDiffCacheSetGetImmutable(t *testing.T) {
 // far past the TTL (simulated 100 years), ensuring done/cancelled task diffs
 // are cached indefinitely.
 func TestDiffCacheImmutableNeverExpires(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	clock := func() time.Time { return now }
 	c := &diffCache{
@@ -84,6 +87,7 @@ func TestDiffCacheImmutableNeverExpires(t *testing.T) {
 // TestDiffCacheTTLExpiryDirect verifies that volatile (non-immutable) entries
 // expire after the configured TTL.
 func TestDiffCacheTTLExpiryDirect(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	clock := func() time.Time { return now }
 	c := &diffCache{
@@ -113,6 +117,7 @@ func TestDiffCacheTTLExpiryDirect(t *testing.T) {
 // TestDiffCacheTTLNotYetExpired verifies that volatile entries are still
 // returned just before the TTL elapses.
 func TestDiffCacheTTLNotYetExpired(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	clock := func() time.Time { return now }
 	c := &diffCache{
@@ -136,6 +141,7 @@ func TestDiffCacheTTLNotYetExpired(t *testing.T) {
 }
 
 func TestDiffCacheInvalidate(t *testing.T) {
+	t.Parallel()
 	c := newDiffCache()
 	id := uuid.New()
 	c.set(id, diffCacheEntry{
@@ -155,6 +161,7 @@ func TestDiffCacheInvalidate(t *testing.T) {
 }
 
 func TestDiffCacheInvalidateIsolation(t *testing.T) {
+	t.Parallel()
 	c := newDiffCache()
 	id1 := uuid.New()
 	id2 := uuid.New()
@@ -175,6 +182,7 @@ func TestDiffCacheInvalidateIsolation(t *testing.T) {
 // TestDiffETag verifies that diffETag is deterministic, produces 16-char output,
 // and yields different tags for different payloads.
 func TestDiffETag(t *testing.T) {
+	t.Parallel()
 	payload := []byte(`{"diff":"test payload"}`)
 
 	tag1 := diffETag(payload)
@@ -197,6 +205,7 @@ func TestDiffETag(t *testing.T) {
 // TestDiffCacheLRUEviction verifies that the cache evicts the least recently
 // used immutable entry when MaxImmutableDiffEntries is exceeded.
 func TestDiffCacheLRUEviction(t *testing.T) {
+	t.Parallel()
 	c := newDiffCache()
 
 	ids := make([]uuid.UUID, constants.MaxImmutableDiffEntries+1)
@@ -221,6 +230,7 @@ func TestDiffCacheLRUEviction(t *testing.T) {
 }
 
 func TestDiffCacheLRUResetOnDuplicateSet(t *testing.T) {
+	t.Parallel()
 	c := newDiffCache()
 	id := uuid.New()
 

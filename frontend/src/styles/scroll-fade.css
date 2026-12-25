@@ -13,7 +13,7 @@
 
 .scrollfade.is-scrolling,
 .scrollfade:hover {
-  scrollbar-color: var(--scrollfade-thumb, color-mix(in oklab, var(--ink) 22%, transparent)) transparent;
+  scrollbar-color: color-mix(in oklab, var(--ink) 22%, transparent) transparent;
 }
 
 /* WebKit/Blink: the thumb is present but transparent; background-color animates
@@ -37,11 +37,11 @@
 
 .scrollfade.is-scrolling::-webkit-scrollbar-thumb,
 .scrollfade:hover::-webkit-scrollbar-thumb {
-  background-color: var(--scrollfade-thumb, color-mix(in oklab, var(--ink) 22%, transparent));
+  background-color: color-mix(in oklab, var(--ink) 22%, transparent);
 }
 
 .scrollfade:hover::-webkit-scrollbar-thumb:hover {
-  background-color: var(--scrollfade-thumb-hover, color-mix(in oklab, var(--ink) 36%, transparent));
+  background-color: color-mix(in oklab, var(--ink) 36%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

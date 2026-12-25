@@ -41,6 +41,7 @@ func searchDocs(t *testing.T, files fs.FS, query string) []docSearchHit {
 }
 
 func TestSearchDocsTitleMatchRanksFirst(t *testing.T) {
+	t.Parallel()
 	// "automation" matches the title of automation.md AND the body of
 	// architecture.md; the title hit must come first.
 	hits := searchDocs(t, testDocsFS(), "automation")
@@ -62,6 +63,7 @@ func TestSearchDocsTitleMatchRanksFirst(t *testing.T) {
 }
 
 func TestSearchDocsBodyOnlyMatch(t *testing.T) {
+	t.Parallel()
 	// "directory" appears only in the body of workspaces.md, never a title.
 	hits := searchDocs(t, testDocsFS(), "directory")
 	if len(hits) != 1 {
@@ -79,6 +81,7 @@ func TestSearchDocsBodyOnlyMatch(t *testing.T) {
 }
 
 func TestSearchDocsShortQueryFindsNothing(t *testing.T) {
+	t.Parallel()
 	for _, query := range []string{"a", "   ", ""} {
 		if hits := searchDocs(t, testDocsFS(), query); len(hits) != 0 {
 			t.Errorf("search %q found %+v", query, hits)
@@ -87,12 +90,14 @@ func TestSearchDocsShortQueryFindsNothing(t *testing.T) {
 }
 
 func TestSearchDocsCaseInsensitive(t *testing.T) {
+	t.Parallel()
 	if hits := searchDocs(t, testDocsFS(), "WORKSPACE"); len(hits) == 0 {
 		t.Error("search should be case-insensitive")
 	}
 }
 
 func TestSearchDocsReturnsTwentyAtMost(t *testing.T) {
+	t.Parallel()
 	files := fstest.MapFS{}
 	for i := range 25 {
 		files[fmt.Sprintf("docs/guide/page-%02d.md", i)] = &fstest.MapFile{Data: []byte("# Page\n\nThe needle.\n")}

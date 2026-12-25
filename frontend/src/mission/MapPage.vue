@@ -1,479 +1,238 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue';
+// Mission Control: every spec and task of the workspace, in the order in which
+// they depend on each other, and what the person can do next.
+import { computed, ref, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { useConfigStore } from '../stores/config';
-import { useTaskStore } from '../stores/tasks';
-import { reason } from '../ui/action';
-import { useDialogStore } from '../ui/dialog';
-import { useToastStore } from '../ui/toast';
-import { useSpecStore } from '../stores/specs';
 import { api } from '../api/client';
-import GraphCanvas from './GraphCanvas.vue';
-import MapNodePopup from './MapNodePopup.vue';
-import { stateColor } from './nodeColors';
-import { ACTION_LABELS, hasPrimaryAction, primaryActions } from './actions';
+import type { Graph as Answer, GraphNode, SpecTree } from '../api/types';
 import { useChatWindowStore } from '../chat/chatWindow';
+import { getStored, setStored } from '../lib/storage';
+import { useSse } from '../lib/useSse';
+import { useSpecLink } from '../plan/useSpecLink';
+import { useConfigStore } from '../stores/config';
+import { useSpecStore, type Spec } from '../stores/specs';
+import { useTaskStore } from '../stores/tasks';
 import TaskDialog from '../task/open/TaskDialog.vue';
-import type { Graph, GraphNode, GraphAction, Task } from '../api/types';
-import { taskLink } from '../lib/links';
-
-// MapPage renders the unified spec+task graph served authoritatively by
-// GET /api/graph (internal/graph). The legacy vendored depgraph renderer and
-// its window-shim bridge are gone; the graph is fetched data, drawn by the
-// hand-rolled GraphCanvas component.
+import { reason } from '../ui/action';
+import AppIcon from '../ui/AppIcon.vue';
+import { useDialogStore } from '../ui/dialog';
+import LoadState from '../ui/LoadState.vue';
+import PageFrame from '../ui/PageFrame.vue';
+import { useResource } from '../ui/resource';
+import { graphOf, narrowed, nextStep, stateOf, statesIn } from './graph';
+import GraphCanvas from './GraphCanvas.vue';
+import NodeDetails from './NodeDetails.vue';
+import NodeList from './NodeList.vue';
+import SpecDialog from './SpecDialog.vue';
+import StateFilter from './StateFilter.vue';
 
 const config = useConfigStore();
-const store = useTaskStore();
-const toast = useToastStore();
-const dialog = useDialogStore();
+const tasks = useTaskStore();
 const specs = useSpecStore();
+const chat = useChatWindowStore();
+const dialog = useDialogStore();
 const router = useRouter();
-const chatWindow = useChatWindowStore();
+const specLink = useSpecLink();
 
-const graph = ref<Graph>({ nodes: [], edges: [], critical_path: [], blocked: [] });
-const loadError = ref(false);
-const showArchived = ref(false);
-const mapSearch = ref('');
-const selectedId = ref<string | null>(null);
-const canvas = ref<InstanceType<typeof GraphCanvas> | null>(null);
+const archived = ref(false);
+useSse({
+  url: '/api/specs/stream',
+  listeners: { snapshot: (data) => specs.applyTree(data as SpecTree) },
+  onStaleRestart: () => { void specs.fetchTree(); },
+});
+void specs.fetchTree();
+// The server works the graph out from the specs and the tasks. What the streams
+// tell of them is a reason to ask again.
+const answer = useResource((signal) => api<Answer>('GET', `/api/graph${archived.value ? '?archived=1' : ''}`, undefined, signal), {
+  reloadOn: [
+    archived, () => specs.tree.map((s) => [s.path, s.spec.title, s.spec.status, s.spec.dispatched_task_id, s.spec.depends_on].join()).join(),
+    () => tasks.tasks.map((t) => [t.id, t.status, t.title, t.depends_on].join()).join(),
+  ],
+  forgetOn: [() => config.foldersKey],
+});
+const graph = computed(() => graphOf(answer.data.value ?? { nodes: [], edges: [], critical_path: [], blocked: [] }, tasks.find));
+const states = computed(() => statesIn(graph.value));
 
-// State filter. done + cancelled are noise on a pipeline overview, so they are
-// hidden by default; the legend rows (right panel) act as the toggles.
-const hiddenStatuses = ref<Set<string>>(new Set(['done', 'cancelled']));
-// All statuses present in the current graph, for the legend/filter.
-const allStatuses = computed(() =>
-  [...new Set(graph.value.nodes.map((n) => n.status))].sort(),
-);
-function toggleStatus(s: string) {
-  const next = new Set(hiddenStatuses.value);
-  if (next.has(s)) next.delete(s);
-  else next.add(s);
-  hiddenStatuses.value = next;
+// What is finished is of no use for what comes next, so it is hidden at first.
+const HIDDEN = 'wallfacer-mission-hidden-states';
+const hidden = ref(new Set((getStored(HIDDEN) ?? 'done,cancelled').split(',').filter(Boolean)));
+function hide(next: Set<string>) {
+  hidden.value = next;
+  setStored(HIDDEN, [...next].join());
 }
+const toggle = (status: string) => hide(new Set(hidden.value.has(status) ? [...hidden.value].filter((s) => s !== status) : [...hidden.value, status]));
+const showAllStates = () => hide(new Set());
 
-// Spec popup opened by double-clicking a spec node.
-const popup = ref<{ path: string; title: string } | null>(null);
+const words = ref('');
+const shown = computed(() => narrowed(graph.value, words.value, hidden.value));
+const hiddenNodes = computed(() => states.value.filter((s) => hidden.value.has(s.status)));
 
-async function loadGraph() {
+const next = computed(() => graph.value.nodes.flatMap((node) => {
+  const note = nextStep(node, graph.value, tasks.find);
+  return note ? [{ node, note }] : [];
+}).sort((a, b) => Number(a.node.kind === 'spec') - Number(b.node.kind === 'spec')));
+const ready = computed(() => new Set(next.value.map((n) => n.node.id)));
+const critical = computed(() => graph.value.critical.flatMap((id) => {
+  const node = graph.value.nodes.find((n) => n.id === id);
+  return node ? [{ node, note: stateOf(node.status).label }] : [];
+}));
+
+const selected = ref<string | null>(null);
+const selectedNode = computed(() => graph.value.nodes.find((n) => n.id === selected.value) ?? null);
+
+/** The graph does not name the folder of a spec, so it is the first that has the path. */
+const specOf = (node: GraphNode) => (node.kind === 'spec' ? specs.find(node.ref) : undefined);
+const openSpec = shallowRef<Spec | null>(null);
+const openTaskId = ref<string | null>(null);
+const openTask = computed(() => (openTaskId.value ? tasks.find(openTaskId.value) ?? null : null));
+const tab = ref('');
+async function open(node: GraphNode) {
+  if (node.kind === 'spec') {
+    openSpec.value = specOf(node) ?? null;
+    if (!openSpec.value) await dialog.alert(specs.error || 'It is not among the specs any more.', 'The spec cannot be opened');
+    return;
+  }
+  tab.value = '';
+  openTaskId.value = node.ref;
   try {
-    const q = showArchived.value ? '?archived=1' : '';
-    graph.value = await api<Graph>('GET', '/api/graph' + q);
-    loadError.value = false;
+    if (!await tasks.load(node.ref)) await dialog.alert('It was deleted.', 'The task cannot be opened');
   } catch (e) {
-    console.error('MapPage: graph load failed', e);
-    loadError.value = true;
+    await dialog.alert(reason(e), 'The task cannot be opened');
   }
 }
-
-onMounted(async () => {
-  if (!config.server) await config.load(); // workspaces, for the spec popup
-  await loadGraph();
-});
-
-// Apply label-substring search and the status filter; keep only edges whose
-// endpoints both survive. Pruning critical_path/blocked to surviving nodes
-// keeps the inspector consistent with what's drawn.
-const filteredGraph = computed<Graph>(() => {
-  const q = mapSearch.value.trim().toLowerCase();
-  const hidden = hiddenStatuses.value;
-  const nodes = graph.value.nodes.filter(
-    (n) => !hidden.has(n.status) && (!q || n.label.toLowerCase().includes(q)),
-  );
-  if (nodes.length === graph.value.nodes.length) return graph.value;
-  const keep = new Set(nodes.map((n) => n.id));
-  const edges = graph.value.edges.filter((e) => keep.has(e.from) && keep.has(e.to));
-  const critical_path = graph.value.critical_path.filter((id) => keep.has(id));
-  const blocked = graph.value.blocked.filter((id) => keep.has(id));
-  return { nodes, edges, critical_path, blocked };
-});
-
-const selectedNode = computed<GraphNode | null>(
-  () => graph.value.nodes.find((n) => n.id === selectedId.value) ?? null,
-);
-// A selected task node resolves to a live Task that can be opened.
-const selectedTask = computed<Task | null>(() => {
-  const n = selectedNode.value;
-  if (!n || n.kind !== 'task') return null;
-  return store.find(n.ref) ?? null;
-});
-// Archived tasks are on the map and not among those of the board.
-watch(selectedNode, (n) => {
-  if (n?.kind === 'task') store.load(n.ref).catch(() => { /* Then it is not offered to open it. */ });
-});
-const detailTaskId = ref<string | null>(null);
-const detailTab = ref('');
-const detailTask = computed<Task | null>(() =>
-  detailTaskId.value ? store.find(detailTaskId.value) ?? null : null,
-);
-
-function onSelect(id: string) {
-  selectedId.value = id;
-}
-// Double-click: open the spec in a popup (task nodes open their Board detail).
-function onOpen(id: string) {
-  const n = graph.value.nodes.find((x) => x.id === id);
-  if (!n) return;
-  if (n.kind === 'spec') popup.value = { path: n.ref, title: n.label };
-  else openInBoard(n.ref);
-}
-function openInPlan(path: string) {
-  void router.push({ path: '/plan', query: { spec: path } });
-}
+const openById = (id: string) => { const node = graph.value.nodes.find((n) => n.id === id); if (node) void open(node); };
+const plan = (path: string, folder?: string) => router.push(specLink(path, folder));
 // The chat talks about the spec that has the focus.
-function discussSpec(specPath: string) {
-  specs.focusSpec(specPath);
-  chatWindow.show();
-}
-function openInBoard(taskId: string) {
-  detailTaskId.value = taskId;
-  detailTab.value = '';
-  store.load(taskId).catch((e) => dialog.alert(reason(e), 'The task cannot be opened'));
+function discuss(path: string, folder?: string) {
+  openSpec.value = null;
+  specs.focusSpec(path, folder);
+  chat.show();
 }
 
-// --- inline actions: drive the pipeline from the graph ---
-// The server's available_actions is the source of truth; after any action we
-// refetch the graph so the affordances re-sync (a failed action never leaves a
-// stale button claiming something is possible).
-const actionBusy = ref(false);
-
-// runAction fires one node action against the real API and re-syncs the graph.
-// 'start' promotes a task; every other verb is a spec transition. The server's
-// available_actions stays the source of truth — a failure re-fetches so a stale
-// button can't linger.
-async function runAction(node: GraphNode, action: GraphAction) {
-  if (actionBusy.value) return;
-  actionBusy.value = true;
-  try {
-    if (action === 'start') {
-      await api('PATCH', `/api/tasks/${node.ref}`, { status: 'in_progress' });
-      toast.push('Task started', { kind: 'success' });
-    } else {
-      const resp = await api<{ dispatched?: { task_id: string }[] }>('POST', '/api/specs/transition', {
-        action,
-        paths: [node.ref],
-        run: false,
-      });
-      const taskId = action === 'dispatch' ? resp.dispatched?.[0]?.task_id : undefined;
-      if (taskId) {
-        toast.pushWithAction('Spec dispatched to the board', 'View on Board →', () => {
-          router.push(taskLink(taskId));
-        }, { kind: 'success' });
-      } else {
-        toast.push(`${ACTION_LABELS[action]} done`, { kind: 'success' });
-      }
-    }
-  } catch (e) {
-    toast.push(`${ACTION_LABELS[action]} failed: ` + (e instanceof Error ? e.message : String(e)), { kind: 'error' });
-  } finally {
-    actionBusy.value = false;
-    await loadGraph();
-  }
-}
-
-// Nodes the operator can act on right now — surfaced as an inspector list so
-// "what's actionable" is legible without hunting the canvas.
-const readyNodes = computed(() => graph.value.nodes.filter((n) => hasPrimaryAction(n.available_actions)));
-function onResetClick() {
-  mapSearch.value = '';
-  canvas.value?.resetView();
-}
-
-const criticalNodes = computed(() =>
-  graph.value.critical_path
-    .map((id) => graph.value.nodes.find((n) => n.id === id))
-    .filter((n): n is GraphNode => !!n),
-);
-
-// Re-sync the graph when the drawn task set changes (SSE deltas mutate tasks in
-// place), when the workspace switches, or when the archived toggle flips.
-watch(
-  () => store.tasks.map((t) => `${t.id}:${t.status}:${t.archived ? 1 : 0}:${(t.depends_on || []).join('|')}`).join(','),
-  () => void loadGraph(),
-);
-watch(() => config.foldersKey, () => void loadGraph());
-watch(showArchived, () => void loadGraph());
+watch(() => config.foldersKey, (_now, before) => {
+  selected.value = null;
+  if (!before) return;
+  specs.clear();
+  void specs.fetchTree();
+});
 </script>
 
 <template>
-  <div class="depgraph-mode-container mission">
-    <div class="mission__inner">
-      <header class="mission__head">
-        <div class="mission__titles">
-          <h1 class="mission__title">Mission Control</h1>
-          <p class="mission__lede">
-            Specs and tasks by dependency. Click a node to inspect and act,
-            double-click a spec to open it, drag to reposition. Hold
-            <kbd class="key">Space</kbd> and drag to pan;
-            <kbd class="key">Ctrl</kbd> or <kbd class="key">&#8984;</kbd> + scroll to zoom.
-          </p>
-        </div>
-        <div class="mission__actions">
-          <div class="field-wrap mission__search">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16.5" y2="16.5"></line></svg>
-            <input
-              v-model="mapSearch"
-              type="search"
-              class="field"
-              placeholder="Filter nodes…"
-              aria-label="Filter graph nodes"
-            />
-          </div>
-          <label class="mission__option" title="Include archived specs and tasks">
-            <input type="checkbox" v-model="showArchived" />
-            Show archived
-          </label>
-          <button type="button" class="btn sm ghost" title="Clear filter and reset view" @click="onResetClick">
-            Reset layout
-          </button>
-        </div>
-      </header>
-      <div class="mission__body">
-        <div class="mission__mount">
-          <div v-if="loadError" class="mission__empty">
-            <p>Couldn't load the graph. <button type="button" class="btn sm ghost" @click="loadGraph">Retry</button></p>
-          </div>
-          <div v-else-if="!graph.nodes.length" class="mission__empty">
-            <p>
-              No specs or tasks yet. Create a spec in Plan or add a task on the
-              Board to see the pipeline graph.
+  <PageFrame title="Mission Control" description="The specs and tasks of this workspace, each after what it depends on." width="full">
+    <template #actions>
+      <div class="field-wrap mission__search">
+        <AppIcon name="search" :size="14" />
+        <input v-model="words" type="search" class="field" placeholder="Find by name" aria-label="Find by name" autocomplete="off" @keydown.escape.prevent="words = ''">
+      </div>
+      <label class="mission__option"><input v-model="archived" type="checkbox"> Show archived</label>
+    </template>
+
+    <LoadState :of="answer" failed="The graph could not be loaded." :is-empty="() => !graph.nodes.length">
+      <div class="mission">
+        <div class="card mission__graph">
+          <GraphCanvas :graph="shown" :selected="selected" :ready="ready" @select="selected = $event" @open="openById">
+            <p v-if="!shown.nodes.length" class="mission__note mission__note--none">
+              <template v-if="words.trim()">Nothing that is shown has “{{ words.trim() }}” in its name. <button type="button" class="btn sm ghost" @click="words = ''">Clear</button></template>
+              <template v-else>Every state is hidden.</template>
             </p>
-          </div>
-          <GraphCanvas
-            v-else
-            ref="canvas"
-            :graph="filteredGraph"
-            :selected-id="selectedId"
-            @select="onSelect"
-            @open="onOpen"
+            <p v-if="hiddenNodes.length" class="mission__note">
+              {{ hiddenNodes.reduce((n, s) => n + s.nodes, 0) }} hidden: {{ hiddenNodes.map((s) => s.label.toLowerCase()).join(', ') }}.
+              <button type="button" class="mission__all" @click="showAllStates">Show all</button>
+            </p>
+          </GraphCanvas>
+        </div>
+        <aside class="mission__side" aria-label="Details">
+          <NodeDetails
+            v-if="selectedNode" :key="selectedNode.id" :node="selectedNode" :graph="graph" :spec="specOf(selectedNode)" @select="selected = $event"
+            @open="open(selectedNode)" @plan="plan(selectedNode.ref, specOf(selectedNode)?.workspace)" @discuss="discuss(selectedNode.ref, specOf(selectedNode)?.workspace)" @changed="answer.reload()"
           />
-        </div>
-        <aside class="depgraph-inspector mission__inspector" aria-label="Graph inspector">
-          <section class="card compact">
-            <div class="card-head"><span class="eyebrow">Selection</span></div>
-            <div v-if="selectedNode" class="card-pad mc-sel">
-              <div class="mc-sel__pills">
-                <span class="pill pill-neutral"><span class="pill-dot mc-dot" :style="{ background: stateColor(selectedNode.status) }"></span>{{ selectedNode.status.replace('_', ' ') }}</span>
-                <span class="pill pill-neutral">{{ selectedNode.kind }}</span>
-              </div>
-              <p class="mc-sel__title">{{ selectedNode.label }}</p>
-              <div class="mc-actions">
-                <button
-                  v-for="act in (selectedNode.available_actions || [])"
-                  :key="act"
-                  type="button"
-                  class="btn sm mc-btn mc-btn--primary"
-                  :disabled="actionBusy"
-                  @click="runAction(selectedNode, act)"
-                >
-                  {{ ACTION_LABELS[act] }}
-                </button>
-                <button v-if="selectedNode.kind === 'spec'" type="button" class="btn sm ghost mc-btn" @click="discussSpec(selectedNode.ref)">
-                  Refine / discuss
-                </button>
-                <button v-if="selectedNode.kind === 'spec'" type="button" class="btn sm ghost mc-btn" @click="openInPlan(selectedNode.ref)">
-                  Open in Plan
-                </button>
-                <button
-                  v-if="selectedNode.kind === 'task' && selectedTask"
-                  type="button"
-                  class="btn sm ghost mc-btn"
-                  @click="openInBoard(selectedNode.ref)"
-                >
-                  Open in Board
-                </button>
-              </div>
-            </div>
-            <p v-else class="card-pad mission__muted">Click a node to inspect it.</p>
-          </section>
-          <section v-if="readyNodes.length" class="card compact">
-            <div class="card-head"><span class="eyebrow">Ready to act</span><span class="count mc-count">{{ readyNodes.length }}</span></div>
-            <ul class="rows mc-list">
-              <li v-for="n in readyNodes" :key="n.id">
-                <button type="button" class="row clickable mc-row" @click="onSelect(n.id)">
-                  <span class="mc-dot" :style="{ background: stateColor(n.status) }"></span>
-                  <span class="mc-row__label">{{ n.label }}</span>
-                  <span class="mc-row__verbs">
-                    <span v-for="a in primaryActions(n.available_actions)" :key="a" class="pill pill-brand mc-chip">{{ ACTION_LABELS[a] }}</span>
-                  </span>
-                </button>
-              </li>
-            </ul>
-          </section>
-          <section class="card compact">
-            <div class="card-head"><span class="eyebrow">Critical path</span></div>
-            <ol v-if="criticalNodes.length" class="rows mc-list mc-crit">
-              <li v-for="n in criticalNodes" :key="n.id">
-                <button type="button" class="row clickable mc-row" @click="onSelect(n.id)">
-                  <span class="mc-dot" :style="{ background: stateColor(n.status) }"></span>
-                  <span class="mc-row__label">{{ n.label }}</span>
-                </button>
-              </li>
-            </ol>
-            <p v-else class="card-pad mission__muted">
-              No dependency chain yet. Add depends-on links between specs or tasks.
-            </p>
-          </section>
-          <section v-if="allStatuses.length" class="card compact">
-            <div class="card-head"><span class="eyebrow">Legend</span><span class="mission__muted map-legend__hint">Click a state to hide it</span></div>
-            <ul class="map-legend">
-              <li v-for="s in allStatuses" :key="s">
-                <button
-                  type="button"
-                  class="map-legend__item"
-                  :class="{ 'map-legend__item--off': hiddenStatuses.has(s) }"
-                  :aria-pressed="!hiddenStatuses.has(s)"
-                  @click="toggleStatus(s)"
-                >
-                  <span class="mc-dot map-legend__dot" :style="{ background: stateColor(s) }"></span>
-                  <span class="map-legend__label">{{ s.replace('_', ' ') }}</span>
-                </button>
-              </li>
-            </ul>
-          </section>
+          <p v-else class="mission__hint">Select a spec or a task to see what it depends on and what can be done with it.</p>
+          <StateFilter :states="states" :hidden="hidden" @toggle="toggle" />
+          <NodeList v-if="critical.length" title="Critical path" about="The longest chain in which each has to wait for the one before." :items="critical" :selected="selected" @select="selected = $event" />
+          <NodeList v-if="next.length" title="Next steps" about="What waits for you, tasks first." :items="next" :selected="selected" @select="selected = $event" />
         </aside>
       </div>
-    </div>
+      <template #empty>
+        <p class="mission__hint">There are no specs and no tasks yet. Write a spec in Plan, or add a task on the Board.</p>
+      </template>
+    </LoadState>
 
-    <TaskDialog v-if="detailTask" :key="detailTask.id" v-model:tab="detailTab" :task="detailTask" @close="detailTaskId = null" />
-    <MapNodePopup
-      v-if="popup"
-      :path="popup.path"
-      :title="popup.title"
-      :workspaces="config.folders"
-      @discuss="popup && discussSpec(popup.path)"
-      @close="popup = null"
-    />
-  </div>
+    <SpecDialog v-if="openSpec" :spec="openSpec" @close="openSpec = null" @plan="plan(openSpec.path, openSpec.workspace)" @discuss="discuss(openSpec.path, openSpec.workspace)" />
+    <TaskDialog v-if="openTask" :key="openTask.id" v-model:tab="tab" :task="openTask" @close="openTaskId = null" />
+  </PageFrame>
 </template>
 
 <style scoped>
-/* Inspector cards: the selection, the ready and critical lists, the legend.
-   Rows are the primitive at a tighter padding; the state dot carries the
-   color so the list and the canvas never disagree. */
-.mc-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  flex: 0 0 auto;
-  display: inline-block;
+.mission__search > .field {
+  width: 200px;
 }
-.pill .mc-dot {
-  width: 6px;
-  height: 6px;
-}
-.mc-sel {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.mc-sel__pills {
-  display: flex;
-  flex-wrap: wrap;
+.mission__option {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
-}
-.mc-sel__title {
-  margin: 0;
-  font-size: var(--fs-md);
-  font-weight: 600;
-  color: var(--ink);
-  line-height: 1.35;
-}
-.mc-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.mc-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.mc-crit {
-  counter-reset: mc-crit;
-}
-.mc-row {
-  width: 100%;
-  padding: 8px 14px;
-  gap: 8px;
-  border-left: none;
-  border-right: none;
-  border-bottom: none;
-  background: none;
-  text-align: left;
-  font: inherit;
   font-size: var(--fs-base);
   color: var(--ink-2);
+  cursor: pointer;
 }
-.mc-list > li:first-child .mc-row {
-  border-top: none;
-}
-.mc-row:hover {
-  color: var(--ink);
-}
-.mc-crit .mc-row::before {
-  counter-increment: mc-crit;
-  content: counter(mc-crit);
-  flex: 0 0 auto;
-  width: 14px;
-  font: 500 var(--fs-10) / 1 var(--font-mono);
-  color: var(--ink-4);
-  font-variant-numeric: tabular-nums;
-}
-.mc-row__label {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.mc-row__verbs {
-  display: flex;
-  gap: 4px;
-  flex: 0 0 auto;
-}
-.map-legend {
-  list-style: none;
+.mission__option > input {
   margin: 0;
-  padding: 6px 8px 8px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px 6px;
+  accent-color: var(--accent);
 }
-.map-legend__item {
+/* On a wide screen the graph and the panel fill the window and the panel scrolls. */
+.mission {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 14px;
+  height: max(480px, calc(100dvh - 190px));
+}
+.mission__side {
   display: flex;
-  align-items: center;
-  gap: 7px;
-  width: 100%;
-  min-height: 28px;
-  padding: 0 8px;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  overflow-y: auto;
+}
+.mission__side > * {
+  flex: none;
+}
+.mission__hint {
+  margin: 0;
+  font-size: var(--fs-base);
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+.mission__note {
+  width: fit-content;
+  margin: 0 0 4px;
+  padding: 1px 6px;
+  border-radius: var(--r-xs);
+  background: color-mix(in srgb, var(--bg-card) 85%, transparent);
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.mission__note--none {
+  font-size: var(--fs-base);
+}
+.mission__all {
+  padding: 0;
   border: none;
   background: none;
-  border-radius: var(--r-sm);
-  font: inherit;
-  font-size: var(--fs-10);
   color: var(--ink-2);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
   cursor: pointer;
-  text-align: left;
-  transition: background var(--dur-hover);
 }
-.map-legend__item:hover {
-  background: var(--bg-sunk);
-}
-/* A filtered-out state reads as muted and struck through. */
-.map-legend__item--off {
-  opacity: 0.45;
-}
-.map-legend__item--off .map-legend__label {
-  text-decoration: line-through;
-}
-.map-legend__item--off .map-legend__dot {
-  outline: 1px solid var(--rule-2);
-  background: transparent !important;
-}
-.map-legend__label {
-  text-transform: capitalize;
-}
-.map-legend__hint {
-  font-size: var(--fs-9);
+@media (max-width: 1180px) {
+  .mission {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+  .mission__graph {
+    height: clamp(340px, 56dvh, 620px);
+  }
+  .mission__side {
+    overflow: visible;
+  }
 }
 </style>

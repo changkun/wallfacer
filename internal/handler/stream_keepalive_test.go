@@ -20,6 +20,7 @@ import (
 // several keepalives, and once more after it. The line arrives in one piece,
 // raw or normalized, and the client got newlines while nothing else came.
 func TestRelayLiveChunks_KeepaliveBetweenLines(t *testing.T) {
+	t.Parallel()
 	const first, second = `{"type":"item.completed","item":{"type":"agent_`, `message","text":"whole"}}` + "\n"
 	codex, _ := harness.Lookup(harness.Codex)
 	for name, tc := range map[string]struct {

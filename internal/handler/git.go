@@ -644,7 +644,7 @@ func (h *Handler) OpenFolder(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failGitOpenFolder, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, map[string]string{"status": "ok"})
+	httpjson.Write(w, http.StatusOK, statusAnswer{Status: "ok"})
 }
 
 // isAllowedWorkspace checks that the workspace path is one the server was

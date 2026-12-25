@@ -51,6 +51,8 @@ const minRoutineIntervalMinutes = 1
 // RoutineResponse is the JSON shape returned by the routines API. It is
 // a deliberate subset of store.Task: only the fields the UI needs to
 // render a routine card.
+//
+//ts:export Routine
 type RoutineResponse struct {
 	ID     uuid.UUID `json:"id"`
 	Title  string    `json:"title"` // empty when it was given none
@@ -108,6 +110,20 @@ func (h *Handler) routineResponse(t *store.Task) RoutineResponse {
 	}
 }
 
+// routineList has the routines of the workspace, oldest first.
+//
+//ts:export RoutineList
+type routineList struct {
+	Routines []RoutineResponse `json:"routines"`
+}
+
+// routineTriggered says that the routine runs as soon as it can.
+//
+//ts:export RoutineTriggered
+type routineTriggered struct {
+	Queued bool `json:"queued"`
+}
+
 // ListRoutines handles GET /api/routines. Returns every routine card in
 // the active workspace store, sorted by creation time so the list order
 // is stable across reloads.
@@ -130,7 +146,7 @@ func (h *Handler) ListRoutines(w http.ResponseWriter, r *http.Request) {
 	slices.SortFunc(out, func(a, b RoutineResponse) int {
 		return a.CreatedAt.Compare(b.CreatedAt)
 	})
-	httpjson.Write(w, http.StatusOK, map[string]any{"routines": out})
+	httpjson.Write(w, http.StatusOK, routineList{Routines: out})
 }
 
 // CreateRoutine handles POST /api/routines. It wraps the generic store
@@ -217,7 +233,7 @@ func (h *Handler) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 // requireRoutine returns the routine that the request is about, and answers the
 // request when it returns false.
 func (h *Handler) requireRoutine(w http.ResponseWriter, r *http.Request) (*store.Store, *store.Task, bool) {
-	id, ok := httpjson.PathUUID(w, r, "id")
+	id, ok := PathID(w, r)
 	if !ok {
 		return nil, nil, false
 	}
@@ -352,5 +368,5 @@ func (h *Handler) TriggerRoutine(w http.ResponseWriter, r *http.Request) {
 		eng.Trigger(id)
 	}
 	logger.Handler.Info("routine: trigger requested", "routine", id)
-	httpjson.Write(w, http.StatusAccepted, map[string]any{"queued": true})
+	httpjson.Write(w, http.StatusAccepted, routineTriggered{Queued: true})
 }

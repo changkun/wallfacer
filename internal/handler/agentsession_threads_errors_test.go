@@ -17,6 +17,7 @@ import (
 // TestThreadRoute_NoAgentSession answers every thread request without an agent
 // session: the list is empty, everything else is unavailable.
 func TestThreadRoute_NoAgentSession(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	list := decodeResponse[map[string]any](t, callRoute(t, h.ListAgentSessions, http.MethodGet, "/api/agent/sessions", ""))
 	if threads, ok := list["threads"].([]any); !ok || len(threads) != 0 {
@@ -31,6 +32,7 @@ func TestThreadRoute_NoAgentSession(t *testing.T) {
 
 // TestThreadRoute_RefusedRequests lists the thread requests that change nothing.
 func TestThreadRoute_RefusedRequests(t *testing.T) {
+	t.Parallel()
 	f := newTurnFixture(t, nil)
 	h, tm := f.h, f.session.Sessions()
 	first := tm.ActiveID()
@@ -75,6 +77,7 @@ func TestThreadRoute_RefusedRequests(t *testing.T) {
 // whose files cannot be read is listed as a spec thread, and a thread that
 // cannot be created is an error.
 func TestThreadRoute_DamagedStorage(t *testing.T) {
+	t.Parallel()
 	f := newTurnFixture(t, nil)
 	tm := f.session.Sessions()
 	badSession, _ := f.thread(t)

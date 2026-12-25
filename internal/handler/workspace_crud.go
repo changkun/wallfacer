@@ -6,6 +6,7 @@ package handler
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"net/http"
 
 	"latere.ai/x/pkg/httpjson"
@@ -16,8 +17,41 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-var failWorkspaceLimit = newFailure(http.StatusUnprocessableEntity, "workspace_limit_out_of_range",
-	"A limit has to be a whole number, 0 or more. Leave it empty to use the limit of the settings.")
+var (
+	failWorkspaceLimit = newFailure(http.StatusUnprocessableEntity, "workspace_limit_out_of_range",
+		"A limit has to be a whole number, 0 or more. Leave it empty to use the limit of the settings.")
+	failWorkspaceNotFound = newFailure(http.StatusNotFound, "workspace_not_found",
+		"This workspace does not exist or was deleted.")
+	failWorkspaceNoFolder = newFailure(http.StatusBadRequest, "workspace_without_folder",
+		"A workspace needs at least one folder. Choose one.")
+	failWorkspaceFolderGone = newFailure(http.StatusBadRequest, "workspace_folder_invalid",
+		"A folder of the workspace is not on this computer, or its path is not complete. Choose another folder.")
+	failWorkspaceNotRead = newFailure(http.StatusInternalServerError, "workspace_not_read",
+		"The workspaces could not be read. The server log has the reason.")
+	failWorkspaceNotSaved = newFailure(http.StatusInternalServerError, "workspace_not_saved",
+		"The change to the workspace could not be saved. The server log has the reason.")
+	failWorkspaceNotOpened = newFailure(http.StatusInternalServerError, "workspace_not_opened",
+		"The workspace could not be opened. The server log has the reason.")
+	failWorkspaceNotDeleted = newFailure(http.StatusInternalServerError, "workspace_not_deleted",
+		"The workspace could not be deleted. The server log has the reason.")
+)
+
+// failWorkspace answers a request whose change to a workspace was refused.
+// other is the failure when the request was not at fault.
+func failWorkspace(w http.ResponseWriter, r *http.Request, err error, other failure) {
+	if folder, ok := errors.AsType[*workspace.FolderError](err); ok {
+		failWith(w, r, failWorkspaceFolderGone, err, map[string]any{"folder": folder.Path})
+		return
+	}
+	switch {
+	case errors.Is(err, workspace.ErrNotFound):
+		fail(w, r, failWorkspaceNotFound, nil)
+	case errors.Is(err, workspace.ErrNoFolder):
+		fail(w, r, failWorkspaceNoFolder, nil)
+	default:
+		fail(w, r, other, err)
+	}
+}
 
 // parseLimit decodes a limit of a workspace that a request holds: null clears it
 // (nil), a whole number of at least 0 sets it, and anything else is not a limit.
@@ -33,6 +67,8 @@ func parseLimit(raw jsontext.Value) (limit *int, ok bool) {
 }
 
 // workspaceDTO is the JSON shape of a workspace returned by the CRUD endpoints.
+//
+//ts:export WorkspaceRecord
 type workspaceDTO struct {
 	ID              string   `json:"id"`
 	Name            string   `json:"name"`
@@ -105,28 +141,33 @@ func (h *Handler) workspaceVisibleByID(r *http.Request, id string) bool {
 	return len(workspace.WorkspacesForPrincipal([]workspace.Workspace{ws}, p)) == 1
 }
 
+// workspaceList has the workspaces that the caller may see.
+//
+//ts:export WorkspaceList
+type workspaceList struct {
+	Workspaces []workspaceDTO `json:"workspaces"`
+	ActiveID   string         `json:"active_id"` // empty without an open one
+}
+
 // ListWorkspaces returns the workspaces visible to the request's principal,
 // each flagged with whether it is the active one.
 func (h *Handler) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
 	list, err := h.workspace.ListWorkspaces(h.visibilityPrincipal(r))
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		fail(w, r, failWorkspaceNotRead, err)
 		return
 	}
 	out := make([]workspaceDTO, 0, len(list))
 	for _, ws := range list {
 		out = append(out, h.workspaceDTO(ws))
 	}
-	httpjson.Write(w, http.StatusOK, map[string]any{
-		"workspaces": out,
-		"active_id":  h.activeWorkspaceID(),
-	})
+	httpjson.Write(w, http.StatusOK, workspaceList{Workspaces: out, ActiveID: h.activeWorkspaceID()})
 }
 
 // CreateWorkspace creates a new workspace owned by the request's principal. It
 // does not activate it; the caller activates via POST /api/workspaces/{id}/activate.
 func (h *Handler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
-	req, ok := httpjson.DecodeBody[struct {
+	req, ok := decodeBody[struct {
 		Name    string   `json:"name"`
 		Folders []string `json:"folders"`
 	}](w, r)
@@ -135,7 +176,7 @@ func (h *Handler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	ws, err := h.workspace.Create(req.Name, req.Folders, h.ownerPrincipal(r))
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		failWorkspace(w, r, err, failWorkspaceNotSaved)
 		return
 	}
 	httpjson.Write(w, http.StatusCreated, h.workspaceDTO(ws))
@@ -147,10 +188,10 @@ func (h *Handler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if !h.workspaceVisibleByID(r, id) {
-		http.Error(w, "workspace not found", http.StatusNotFound)
+		fail(w, r, failWorkspaceNotFound, nil)
 		return
 	}
-	req, ok := httpjson.DecodeBody[struct {
+	req, ok := decodeBody[struct {
 		Name    *string  `json:"name"`
 		Folders []string `json:"folders"`
 		// RawMessage so a present-but-null value (clear the override) is
@@ -182,14 +223,14 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 	updated := false
 	if req.Folders != nil {
 		if ws, err = h.workspace.UpdateFolders(id, req.Folders); err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+			failWorkspace(w, r, err, failWorkspaceNotSaved)
 			return
 		}
 		updated = true
 	}
 	if req.Name != nil {
 		if ws, err = h.workspace.Rename(id, *req.Name); err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+			failWorkspace(w, r, err, failWorkspaceNotSaved)
 			return
 		}
 		updated = true
@@ -199,7 +240,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		// while a present (incl. null) field is applied.
 		cur, found, cerr := h.workspace.WorkspaceByID(id)
 		if cerr != nil || !found {
-			http.Error(w, "workspace not found", http.StatusNotFound)
+			fail(w, r, failWorkspaceNotFound, nil)
 			return
 		}
 		mp, mtp := cur.MaxParallel, cur.MaxTestParallel
@@ -210,7 +251,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 			mtp = limit
 		}
 		if ws, err = h.workspace.SetLimits(id, mp, mtp); err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+			failWorkspace(w, r, err, failWorkspaceNotSaved)
 			return
 		}
 		updated = true
@@ -220,7 +261,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 	} else {
 		var found bool
 		if ws, found, err = h.workspace.WorkspaceByID(id); err != nil || !found {
-			http.Error(w, "workspace not found", http.StatusNotFound)
+			fail(w, r, failWorkspaceNotFound, nil)
 			return
 		}
 	}
@@ -234,12 +275,12 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if !h.workspaceVisibleByID(r, id) {
-		http.Error(w, "workspace not found", http.StatusNotFound)
+		fail(w, r, failWorkspaceNotFound, nil)
 		return
 	}
 	snap, err := h.workspace.Delete(id)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		failWorkspace(w, r, err, failWorkspaceNotDeleted)
 		return
 	}
 	h.reloadGroupLimits()
@@ -254,12 +295,12 @@ func (h *Handler) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) ActivateWorkspace(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if !h.workspaceVisibleByID(r, id) {
-		http.Error(w, "workspace not found", http.StatusNotFound)
+		fail(w, r, failWorkspaceNotFound, nil)
 		return
 	}
 	snap, err := h.workspace.SwitchByID(id)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		failWorkspace(w, r, err, failWorkspaceNotOpened)
 		return
 	}
 	if snap.Store != nil {

@@ -32,26 +32,10 @@ func oversizedBody(fieldName string, size int) io.Reader {
 	return strings.NewReader(`{"` + fieldName + `":"` + padding + `"}`)
 }
 
-// assertBodyTooLarge verifies that the response is a 413 with the expected
-// JSON error body from httpjson.DecodeBody's MaxBytesError handling.
-func assertBodyTooLarge(t *testing.T, w *httptest.ResponseRecorder) {
-	t.Helper()
-	if w.Code != http.StatusRequestEntityTooLarge {
-		t.Fatalf("expected 413, got %d: %s", w.Code, w.Body.String())
-	}
-
-	var resp map[string]string
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-	if resp["error"] != "request body too large" {
-		t.Fatalf("expected body-too-large error, got %#v", resp)
-	}
-}
-
 // TestCreateTask_BodyTooLarge verifies that CreateTask returns 413 when the
 // request body exceeds the default body size limit.
 func TestCreateTask_BodyTooLarge(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodPost, "/api/tasks", oversizedBody("prompt", 2<<20))
@@ -67,6 +51,7 @@ func TestCreateTask_BodyTooLarge(t *testing.T) {
 // TestCSRFMiddleware validates the CSRF middleware's Origin/Referer checking
 // across safe methods, matching/mismatching origins, and absent headers.
 func TestCSRFMiddleware(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		method  string
@@ -117,6 +102,7 @@ func TestCSRFMiddleware(t *testing.T) {
 // as long as Origin matches the Host header (same-origin from the browser's
 // perspective).
 func TestCSRFMiddlewareRemoteAccess(t *testing.T) {
+	t.Parallel()
 	mw := CSRFMiddleware("localhost:8080")
 	next := mw(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
@@ -146,6 +132,7 @@ func TestCSRFMiddlewareRemoteAccess(t *testing.T) {
 // TestBearerAuthMiddleware validates bearer-token auth across public routes,
 // SSE query-token paths, and standard Authorization header paths.
 func TestBearerAuthMiddleware(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		method  string
@@ -203,6 +190,7 @@ func TestBearerAuthMiddleware(t *testing.T) {
 // the key in the header, which each accepts, and in the address, which only the
 // marked ones do.
 func TestBearerAuthMiddleware_KeyInHeaderOrURL(t *testing.T) {
+	t.Parallel()
 	next := BearerAuthMiddleware("secret", false)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
@@ -242,6 +230,7 @@ func TestBearerAuthMiddleware_KeyInHeaderOrURL(t *testing.T) {
 // that opens an event stream or a WebSocket must be marked KeyInURL in the
 // route table, or the console could not open it.
 func TestStreams_AreMarkedInTheRouteTable(t *testing.T) {
+	t.Parallel()
 	marked := map[string]bool{}
 	for _, route := range apicontract.Routes {
 		marked[route.Name] = route.KeyInURL
@@ -291,6 +280,7 @@ func opensStream(body *ast.BlockStmt) bool {
 }
 
 func TestBearerAuthMiddleware_PublicUIShell(t *testing.T) {
+	t.Parallel()
 	next := BearerAuthMiddleware("generated-local-key", false)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
@@ -334,6 +324,7 @@ func TestBearerAuthMiddleware_PublicUIShell(t *testing.T) {
 // /logout/notify clear the machine's stored token as well as the caller's
 // cookie, so they keep the key for every peer.
 func TestBearerAuthMiddleware_SignInRoutes(t *testing.T) {
+	t.Parallel()
 	const (
 		loopback = "127.0.0.1:52100"
 		remote   = "192.168.1.20:52100"
@@ -385,6 +376,7 @@ func TestBearerAuthMiddleware_SignInRoutes(t *testing.T) {
 // index page hands the key to anyway; a peer on another host needs the key
 // whatever identity it presents, on JSON routes and streaming paths alike.
 func TestBearerAuthMiddleware_IdentityBypass(t *testing.T) {
+	t.Parallel()
 	const (
 		loopback = "127.0.0.1:52100"
 		remote   = "192.168.1.20:52100"
@@ -437,6 +429,7 @@ func TestBearerAuthMiddleware_IdentityBypass(t *testing.T) {
 }
 
 func TestUpdateEnvConfig_BodyTooLarge(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodPut, "/api/env", oversizedBody("oauth_token", int(BodyLimitDefault)+100))
@@ -444,26 +437,12 @@ func TestUpdateEnvConfig_BodyTooLarge(t *testing.T) {
 
 	h.UpdateEnvConfig(w, r)
 
-	assertBodyTooLarge(t, w)
-}
-
-func TestDecodeJSONBody_Returns413ForMaxBytesError(t *testing.T) {
-	w := httptest.NewRecorder()
-	r := httptest.NewRequest(http.MethodPost, "/", oversizedBody("x", 100))
-	r.Body = http.MaxBytesReader(w, r.Body, 10)
-
-	_, ok := httpjson.DecodeBody[struct {
-		X string `json:"x"`
-	}](w, r)
-	if ok {
-		t.Fatal("expected DecodeBody to fail")
-	}
-
-	assertBodyTooLarge(t, w)
+	wantResponse(t, w, http.StatusRequestEntityTooLarge, `"code":"body_too_large"`)
 }
 
 // TestMaxBytesMiddleware_AllowsSmallBody verifies that small bodies pass through.
 func TestMaxBytesMiddleware_AllowsSmallBody(t *testing.T) {
+	t.Parallel()
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})

@@ -170,7 +170,7 @@ The button in the top bar opens six switches: **Implement**, **Test**, **Review*
 - [Plan](plan.md): author and dispatch specs that become board tasks
 - [Chat](chat.md): conversational planning with the same agent engine
 - [Mission Control](mission-control.md): the combined spec and task dependency graph
-- [Agent Graph](agent-graph.md): define agents and compose the graphs tasks run
+- [Agents and fleets](agent-graph.md): define agents and put together the fleets that tasks run with
 - [Automation](automation.md): watchers, retry budgets, and circuit breakers
 - [Oversight](oversight.md): summaries, usage, cost, and timing analytics
 - [Workspaces](workspaces.md): folders, worktrees, and per-workspace settings

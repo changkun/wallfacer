@@ -34,6 +34,7 @@ func makeSpanEvent(eventType store.EventType, phase, label string, ts time.Time)
 // --- GetTaskSpans HTTP handler tests ---
 
 func TestGetTaskSpans_NotFound(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	id := uuid.New()
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+id.String()+"/spans", nil)
@@ -46,6 +47,7 @@ func TestGetTaskSpans_NotFound(t *testing.T) {
 }
 
 func TestGetTaskSpans_EmptyWhenNoSpanEvents(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -67,6 +69,7 @@ func TestGetTaskSpans_EmptyWhenNoSpanEvents(t *testing.T) {
 }
 
 func TestGetTaskSpans_PairsSingleSpan(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -102,6 +105,7 @@ func TestGetTaskSpans_PairsSingleSpan(t *testing.T) {
 }
 
 func TestGetTaskSpans_MultipleSpansSortedByStartTime(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -164,6 +168,7 @@ func TestGetTaskSpans_MultipleSpansSortedByStartTime(t *testing.T) {
 }
 
 func TestGetTaskSpans_DurationMSCorrect(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -193,6 +198,7 @@ func TestGetTaskSpans_DurationMSCorrect(t *testing.T) {
 }
 
 func TestGetTaskSpans_UnclosedSpanIncluded(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -223,6 +229,7 @@ func TestGetTaskSpans_UnclosedSpanIncluded(t *testing.T) {
 // TestComputeSpans_AllSandboxActivities verifies that container_run spans for
 // all SandboxActivity constants are correctly paired and returned.
 func TestComputeSpans_AllSandboxActivities(t *testing.T) {
+	t.Parallel()
 	t0 := time.Now()
 	activities := store.SandboxActivities
 	var events []store.TaskEvent
@@ -253,6 +260,7 @@ func TestComputeSpans_AllSandboxActivities(t *testing.T) {
 }
 
 func TestGetTaskSpans_NonSpanEventsIgnored(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})

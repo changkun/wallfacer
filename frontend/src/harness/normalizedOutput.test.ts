@@ -46,7 +46,7 @@ describe('parseNormalized', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].kind).toBe('tool');
     expect(rows[0].label).toBe('edit');
-    expect(rows[0].summary).toBe('c.ts'); // basename of file_path
+    expect(rows[0]).toMatchObject({ summary: 'c.ts', path: '/a/b/c.ts' });
   });
 
   it('emits an error row when a paired tool_end carries an error', () => {

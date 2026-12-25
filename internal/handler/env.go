@@ -100,6 +100,19 @@ func validateBaseURL(ctx context.Context, u string) error {
 	return nil
 }
 
+// settingsURL checks the address of a provider that a request sets, if any. It
+// answers the request when it returns false.
+func settingsURL(w http.ResponseWriter, r *http.Request, field string, address *string) bool {
+	if value(address) == "" {
+		return true
+	}
+	if err := validateBaseURL(r.Context(), *address); err != nil {
+		failWith(w, r, failSettingsURL, err, map[string]any{"field": field})
+		return false
+	}
+	return true
+}
+
 // envConfigResponse is the JSON representation of the env config sent to the UI.
 // Sensitive tokens are masked so they are never exposed in full over HTTP.
 type envConfigResponse struct {
@@ -160,10 +173,10 @@ type sandboxTestRequest struct {
 }
 
 // GetEnvConfig returns the current env configuration with tokens masked.
-func (h *Handler) GetEnvConfig(w http.ResponseWriter, _ *http.Request) {
+func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 	cfg, err := envconfig.Parse(h.envFile)
 	if err != nil {
-		http.Error(w, "failed to read env file: "+err.Error(), http.StatusInternalServerError)
+		fail(w, r, failSettingsNotRead, err)
 		return
 	}
 	maxParallel := cfg.MaxParallelTasks
@@ -232,7 +245,7 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, _ *http.Request) {
 // credentials and models or the saved ones, and answers whether it works. No
 // task is made for it.
 func (h *Handler) TestSandbox(w http.ResponseWriter, r *http.Request) {
-	req, ok := httpjson.DecodeBody[sandboxTestRequest](w, r)
+	req, ok := decodeBody[sandboxTestRequest](w, r)
 	if !ok {
 		return
 	}
@@ -240,7 +253,7 @@ func (h *Handler) TestSandbox(w http.ResponseWriter, r *http.Request) {
 	sb := harness.Claude
 	if req.Sandbox != nil {
 		if !req.Sandbox.IsValid() {
-			http.Error(w, "invalid sandbox: unknown harness", http.StatusBadRequest)
+			fail(w, r, failSettingsHarness, nil)
 			return
 		}
 		sb = *req.Sandbox
@@ -260,18 +273,8 @@ func (h *Handler) TestSandbox(w http.ResponseWriter, r *http.Request) {
 		req.CursorAPIKey = nil
 	}
 
-	// Validate base URLs (same checks as regular env updates).
-	if req.BaseURL != nil && *req.BaseURL != "" {
-		if err := validateBaseURL(r.Context(), *req.BaseURL); err != nil {
-			http.Error(w, "invalid base_url: "+err.Error(), http.StatusUnprocessableEntity)
-			return
-		}
-	}
-	if req.OpenAIBaseURL != nil && *req.OpenAIBaseURL != "" {
-		if err := validateBaseURL(r.Context(), *req.OpenAIBaseURL); err != nil {
-			http.Error(w, "invalid openai_base_url: "+err.Error(), http.StatusUnprocessableEntity)
-			return
-		}
+	if !settingsURL(w, r, "base_url", req.BaseURL) || !settingsURL(w, r, "openai_base_url", req.OpenAIBaseURL) {
+		return
 	}
 
 	if !knownHarnesses(req.DefaultSandbox, req.SandboxByActivity) {
@@ -289,7 +292,7 @@ func (h *Handler) TestSandbox(w http.ResponseWriter, r *http.Request) {
 
 	tempEnvFile, err := h.buildTestEnvFile(req)
 	if err != nil {
-		http.Error(w, "failed to prepare test env: "+err.Error(), http.StatusInternalServerError)
+		fail(w, r, failSettingsNotTested, err)
 		return
 	}
 	defer envconfig.RemoveTestFile(tempEnvFile)
@@ -378,7 +381,7 @@ func (h *Handler) buildTestEnvFile(req *sandboxTestRequest) (string, error) {
 // For token fields (oauth_token, api_key, openai_api_key), an empty value is treated
 // as "no change" to prevent accidental token deletion.
 func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
-	req, ok := httpjson.DecodeBody[struct {
+	req, ok := decodeBody[struct {
 		SecretStore          *string                              `json:"secret_store"`
 		OAuthToken           *string                              `json:"oauth_token"`
 		APIKey               *string                              `json:"api_key"`
@@ -460,27 +463,17 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Validate the base URL if provided to prevent SSRF.
-	if req.BaseURL != nil && *req.BaseURL != "" {
-		if err := validateBaseURL(r.Context(), *req.BaseURL); err != nil {
-			http.Error(w, "invalid base_url: "+err.Error(), http.StatusUnprocessableEntity)
-			return
-		}
-	}
-	if req.OpenAIBaseURL != nil && *req.OpenAIBaseURL != "" {
-		if err := validateBaseURL(r.Context(), *req.OpenAIBaseURL); err != nil {
-			http.Error(w, "invalid openai_base_url: "+err.Error(), http.StatusUnprocessableEntity)
-			return
-		}
+	if !settingsURL(w, r, "base_url", req.BaseURL) || !settingsURL(w, r, "openai_base_url", req.OpenAIBaseURL) {
+		return
 	}
 
 	if req.SecretStore != nil && *req.SecretStore != "file" && *req.SecretStore != "keyring" {
-		http.Error(w, "secret_store must be file or keyring", http.StatusUnprocessableEntity)
+		fail(w, r, failSettingsSecretStore, nil)
 		return
 	}
 
 	if err := envconfig.Update(h.envFile, updates); err != nil {
-		http.Error(w, "failed to update env file: "+err.Error(), http.StatusInternalServerError)
+		fail(w, r, failSettingsNotSaved, err)
 		return
 	}
 
@@ -494,7 +487,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		req.DefaultSandbox,
 		req.SandboxByActivity,
 	); err != nil {
-		http.Error(w, "failed to update env file: "+err.Error(), http.StatusInternalServerError)
+		fail(w, r, failSettingsNotSaved, err)
 		return
 	}
 
@@ -522,6 +515,14 @@ var (
 		"A number is outside the range of its setting. Enter a whole number within the range.")
 	failSettingsHarness = newFailure(http.StatusUnprocessableEntity, "settings_harness_unknown",
 		"The settings name an agent or an activity that does not exist. Choose one of those listed.")
+	failSettingsURL = newFailure(http.StatusUnprocessableEntity, "settings_url_invalid",
+		"This address cannot be used. Enter the full address of a public server, starting with https://.")
+	failSettingsSecretStore = newFailure(http.StatusUnprocessableEntity, "settings_secret_store_unknown",
+		"Keys are kept in the settings file or in the keychain of your system. Choose one of the two.")
+	failSettingsNotRead = newFailure(http.StatusInternalServerError, "settings_not_read",
+		"The settings could not be read. Check that the file can be read and, if your keys are in the keychain of your system, that it is unlocked.")
+	failSettingsNotTested = newFailure(http.StatusInternalServerError, "settings_not_tested",
+		"The test could not be prepared. The server log has the reason.")
 	failSettingsNotSaved = newFailure(http.StatusInternalServerError, "settings_not_saved",
 		"The settings could not be saved. Check that the settings file can be written, then try again.")
 )

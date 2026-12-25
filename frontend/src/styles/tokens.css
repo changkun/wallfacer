@@ -14,7 +14,6 @@
      the cloud landing. */
   --font-sans:
     "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-display: var(--font-sans);
   --font-serif: "Instrument Serif", Georgia, serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
@@ -27,7 +26,7 @@
   --fs-lg: 15px;
   --fs-xl: 17px;
   --fs-2xl: 22px;
-  --fs-3xl: 30px;
+  --tracking-label: 0.14em; /* small capitals over a group */
 
   /* Radii. Concentric: a control nested in a surface takes the surface radius
      minus the padding between them (14px card, 8px padding, 6px control). */
@@ -41,13 +40,9 @@
   --r-pill: 999px;
 
   /* Space */
-  --sp-1: 4px;
-  --sp-2: 6px;
   --sp-3: 8px;
   --sp-4: 12px;
   --sp-5: 16px;
-  --sp-6: 20px;
-  --sp-7: 28px;
   /* Row rhythm: --gap-row separates the two sides of a row (a label from its
      value), --gap-inline separates things that sit together on one side. */
   --gap-row: 18px;
@@ -66,8 +61,6 @@
   /* Chrome geometry */
   --rail-w: 236px;
   --rail-w-fold: 64px;
-  --sb-w: var(--rail-w);
-  --sb-w-icon: var(--rail-w-fold);
   --h-topbar: 52px;
 
   /* Surfaces (neutral canvas) */
@@ -76,11 +69,8 @@
   --bg-sunk: #f3f2ef; /* inputs, ghost buttons, wells */
   --bg-elevated: #fdfdfc; /* hover rows, raised fills */
   --bg-card: #ffffff; /* cards, popovers, the active nav row */
-  --bg-sidebar: var(--bg-deep);
   --bg-hover: rgba(20, 19, 17, 0.05);
   --bg-active: rgba(20, 19, 17, 0.08);
-  --bg-raised: var(--bg-sunk);
-  --bg-input: var(--bg-sunk);
 
   /* Ink. --ink, --ink-2 and --ink-3 are for text and clear WCAG AA on every
      surface of every palette (the design-system test holds them to it).
@@ -113,7 +103,6 @@
   --run: #0f766e;
   --err: #a9373b;
   --purple: #6b4fa8;
-  --info: var(--run);
 
   /* Status column chips read the ramp. */
   --col-backlog: #8a8780;
@@ -127,9 +116,7 @@
   --sh-main:
     0 1px 2px rgba(20, 19, 17, 0.04), 0 18px 40px -30px rgba(20, 19, 17, 0.3);
   --sh-pop: 0 10px 30px rgba(20, 19, 17, 0.13), 0 1px 2px rgba(20, 19, 17, 0.06);
-  --sh-1: var(--sh-card);
   --sh-2: 0 1px 2px rgba(20, 19, 17, 0.05), 0 3px 8px -1px rgba(20, 19, 17, 0.09);
-  --sh-3: 0 2px 4px rgba(20, 19, 17, 0.05), 0 10px 24px -6px rgba(20, 19, 17, 0.14);
 
   /* Overlay scrim behind dialogs and the command palette. Tint only, no blur. */
   --glass-dim: rgba(20, 19, 17, 0.28);
@@ -150,53 +137,37 @@
   --err-ink: color-mix(in srgb, var(--err) 70%, var(--ink));
   --purple-ink: color-mix(in srgb, var(--purple) 70%, var(--ink));
 
-  /* Legacy aliases consumed by existing CSS */
+  /* The website */
+  --accent-glow: rgba(196, 90, 51, 0.15);
+  --accent-glow-strong: rgba(196, 90, 51, 0.3);
+  --grid-color: rgba(0, 0, 0, 0.035);
+
+  /* Terminal surface follows the active theme. */
+  --terminal-bg: var(--bg-sunk);
+  --terminal-fg: var(--ink);
+
+  /* The names that the shared latere-ui components read. Nothing in src/ uses
+     them. The glass is opaque and without blur, as the package describes it
+     for people who want less transparency. */
   --text: var(--ink);
   --text-secondary: var(--ink-2);
   --text-muted: var(--ink-3);
   --border: var(--rule);
   --border-strong: var(--rule-2);
+  --bg-surface: var(--bg-card);
+  --bg-raised: var(--bg-sunk);
   --accent-hover: var(--accent-2);
+  --accent-subtle: var(--accent-tint);
   --shadow: var(--sh-2);
   --shadow-lg: var(--sh-pop);
-  --shadow-pop: var(--sh-pop);
-
-  /* Cloud-page tokens (landing/docs styles in app.css) */
-  --bg-surface: var(--bg-card);
-  --bg-sunken: var(--bg-sunk);
-  --accent-subtle: var(--accent-tint);
-  --accent-glow: rgba(196, 90, 51, 0.15);
-  --accent-glow-strong: rgba(196, 90, 51, 0.3);
-  --grid-color: rgba(0, 0, 0, 0.035);
-
-  /* Typography helpers */
-  --fs-eyebrow: 10px;
-  --fs-micro: 11px;
-  --fs-body-sm: 13px;
-  --fs-body: 14px;
-  --fw-regular: 400;
+  --fs-micro: var(--fs-10);
+  --fs-body-sm: var(--fs-base);
   --fw-medium: 500;
   --fw-semibold: 600;
-  --fw-bold: 700;
-  --tracking-label: 0.14em;
-
-  /* Terminal surface follows the active theme. */
-  --terminal-bg: var(--bg-sunk);
-  --terminal-fg: var(--ink);
-  --terminal-rule: var(--rule);
-  --terminal-ink-muted: rgba(20, 19, 17, 0.55);
-  --terminal-ink-dim: rgba(20, 19, 17, 0.45);
-  --terminal-tab-hover: var(--bg-elevated);
-  --terminal-tab-active: var(--bg-card);
-
-  /* Shared latere-ui components (AccountMenu, SiteFooter) still read the
-     glass ladder. Pinned to opaque, blur-free values so they render matte:
-     the package documents these as its reduce-transparency fallback. */
   --glass-bg: var(--bg-card);
   --glass-bg-ultrathin: var(--bg-card);
   --glass-bg-thin: var(--bg-card);
   --glass-bg-thick: var(--bg-card);
-  --glass-smoke: var(--ink);
   --glass-smoke-strong: var(--ink);
   --glass-smoke-ink: var(--bg);
   --glass-blur: 0;
@@ -215,8 +186,6 @@
   --glass-edge-thick: var(--sh-pop);
   --glass-radius: var(--r-xl);
   --radius-pill: var(--r-pill);
-  --canvas: var(--bg);
-  --canvas-gradient: none;
 }
 
 [data-theme="dark"] {
@@ -260,7 +229,6 @@
   --sh-main: 0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -30px rgba(0, 0, 0, 0.8);
   --sh-pop: 0 14px 38px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.38);
   --sh-2: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 10px -2px rgba(0, 0, 0, 0.5);
-  --sh-3: 0 2px 4px rgba(0, 0, 0, 0.4), 0 12px 28px -8px rgba(0, 0, 0, 0.6);
 
   --glass-dim: rgba(0, 0, 0, 0.55);
 
@@ -271,8 +239,6 @@
   --grid-color: rgba(255, 255, 255, 0.025);
 
   --terminal-bg: var(--bg-deep);
-  --terminal-ink-muted: rgba(233, 232, 228, 0.55);
-  --terminal-ink-dim: rgba(233, 232, 228, 0.45);
 }
 
 .mono {

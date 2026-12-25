@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/coordinator"
 	coordclient "latere.ai/x/wallfacer/internal/coordinator/client"
 	"latere.ai/x/wallfacer/internal/speccomment"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // TestCommentRoundTripThroughCoordinator exercises the full instance<->coordinator
@@ -28,6 +29,7 @@ import (
 // the round trip that "I posted a comment but it never appears" hinges on, and the
 // existing relay tests skip it by calling HandleInbound/Submit directly.
 func TestCommentRoundTripThroughCoordinator(t *testing.T) {
+	t.Parallel()
 	const (
 		repo = "github.com/changkun/wallfacer"
 		org  = "8ef527d8"
@@ -69,7 +71,7 @@ func TestCommentRoundTripThroughCoordinator(t *testing.T) {
 
 	// Wait until the instance has registered (the connector dialed and sent its
 	// manifest) before submitting; Send needs a live connection.
-	waittest.For(t, 3*time.Second, func() bool { return len(reg.InstancesForRemote(repo)) == 1 })
+	waittest.For(t, testwait.Limit, func() bool { return len(reg.InstancesForRemote(repo)) == 1 })
 
 	// Browser create op for a spec in the served repo.
 	if err := relay.Submit(speccomment.Event{
@@ -84,7 +86,7 @@ func TestCommentRoundTripThroughCoordinator(t *testing.T) {
 	}
 
 	// The authoritative thread must echo back down and land in the cache.
-	waittest.For(t, 3*time.Second, func() bool { return len(relay.ThreadsForRepo(repo)) == 1 })
+	waittest.For(t, testwait.Limit, func() bool { return len(relay.ThreadsForRepo(repo)) == 1 })
 
 	got := relay.ThreadsForRepo(repo)
 	if len(got) != 1 {

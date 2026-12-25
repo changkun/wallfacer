@@ -11,12 +11,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/speccomment"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 const commentRepo = "github.com/acme/widgets"
@@ -132,6 +132,7 @@ func TestCommentRoute_ThreadFollowsItsLine(t *testing.T) {
 // TestCommentRoute_ReplyNamesItsThread forwards a reply with the thread and the
 // comment it answers.
 func TestCommentRoute_ReplyNamesItsThread(t *testing.T) {
+	t.Parallel()
 	f := newCommentFixture(t)
 	f.receive("t1")
 	wantResponse(t, f.submit(t, `{"op":"reply","spec":"specs/a.md","thread_id":"t1","parent_id":"c1","body":"Agreed."}`), http.StatusAccepted, "")
@@ -146,6 +147,7 @@ func TestCommentRoute_ReplyNamesItsThread(t *testing.T) {
 // TestCommentRoute_ThreadOfADeletedSpec closes and reopens a thread whose spec
 // is gone.
 func TestCommentRoute_ThreadOfADeletedSpec(t *testing.T) {
+	t.Parallel()
 	f := newCommentFixture(t)
 	f.receive("t1")
 	for i, op := range []string{speccomment.OpResolve, speccomment.OpReopen, speccomment.OpOutdated} {
@@ -192,6 +194,7 @@ func TestCommentRoute_RefusedSubmissions(t *testing.T) {
 // TestCommentRoute_StreamSendsEvents delivers an inbound event to a browser
 // that listens, and ends when the browser is gone.
 func TestCommentRoute_StreamSendsEvents(t *testing.T) {
+	t.Parallel()
 	f := newCommentFixture(t)
 	event := frame(speccomment.Event{
 		Op: speccomment.OpCreate, Repo: commentRepo, Thread: &speccomment.Thread{ID: "t9", Status: speccomment.StatusActive},
@@ -199,7 +202,7 @@ func TestCommentRoute_StreamSendsEvents(t *testing.T) {
 
 	rec := newSyncSSERecorder()
 	done, cancel := startStream(t, f.h.StreamSpecComments, rec, "/api/spec-comments/stream")
-	waittest.For(t, 10*time.Second, func() bool {
+	waittest.For(t, testwait.Limit, func() bool {
 		f.relay.HandleInbound(event) // the stream may not listen yet
 		return strings.Contains(rec.body(), "event: spec-comment") && strings.Contains(rec.body(), `"t9"`)
 	})
@@ -207,7 +210,7 @@ func TestCommentRoute_StreamSendsEvents(t *testing.T) {
 	waitClosed(t, done)
 
 	gone, _ := startStream(t, f.h.StreamSpecComments, newDroppedClient(""), "/api/spec-comments/stream")
-	waittest.For(t, 10*time.Second, func() bool {
+	waittest.For(t, testwait.Limit, func() bool {
 		f.relay.HandleInbound(event)
 		select {
 		case <-gone:
@@ -228,6 +231,7 @@ func TestCommentRoute_StreamSendsEvents(t *testing.T) {
 // repository of its event, ignores frames it cannot use, and never waits for a
 // browser that does not read.
 func TestCommentRoute_RelayInput(t *testing.T) {
+	t.Parallel()
 	relay := NewCommentRelay()
 	id, ch := relay.Subscribe()
 	defer relay.Unsubscribe(id)
@@ -257,6 +261,7 @@ func TestCommentRoute_RelayInput(t *testing.T) {
 // TestCommentRoute_WithoutCoordination answers every request when the server
 // has no connection to a coordinator.
 func TestCommentRoute_WithoutCoordination(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	wantResponse(t, callRoute(t, h.GetCoordinationStatus, http.MethodGet, "/api/coordination/status", ""), http.StatusOK, `"available":false`)
 	wantResponse(t, callRoute(t, h.SetCoordinationOptIn, http.MethodPost, "/api/coordination/opt-in", `{"enabled":true}`), http.StatusServiceUnavailable, "spec_comments_unavailable")
@@ -268,6 +273,7 @@ func TestCommentRoute_WithoutCoordination(t *testing.T) {
 // TestCommentRoute_OptIn switches coordination on and off and reports the state
 // that follows from it and from the sign-in.
 func TestCommentRoute_OptIn(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	toggle := &stubToggle{}
 	h.SetCoordinationToggle(toggle)

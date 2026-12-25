@@ -18,6 +18,7 @@ import (
 // authkit.Identity produces an event stamped with the caller's sub and
 // "user" actor type.
 func TestInsertEventOrLog_StampsActorFromClaims(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "p", Timeout: 60})
 	if err != nil {
@@ -45,6 +46,7 @@ func TestInsertEventOrLog_StampsActorFromClaims(t *testing.T) {
 // accounts calling the API). The helper picks ActorService, not
 // ActorUser.
 func TestInsertEventOrLog_ServicePrincipalMapsToService(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "p", Timeout: 60})
 	if err != nil {
@@ -65,6 +67,7 @@ func TestInsertEventOrLog_ServicePrincipalMapsToService(t *testing.T) {
 // claims in context, event stamps with empty attribution (matches
 // today's on-disk shape).
 func TestInsertEventOrLog_NoClaimsIsAnonymous(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "p", Timeout: 60})
 	if err != nil {

@@ -1,83 +1,38 @@
-import { describe, it, expect } from 'vitest';
-import { computeLayout } from './layout';
-import type { Graph, GraphNode } from '../api/types';
+import { expect, test } from 'vitest';
+import { layersOf, layout } from './layout';
 
-function node(id: string): GraphNode {
-  return { id, kind: 'spec', label: id, status: 'drafted', ref: id, depth: 0 };
-}
+const nodes = (...ids: string[]) => ids.map((id) => ({ id }));
+const edge = (from: string, to: string) => ({ from, to });
 
-// a → b, a → c, b → d : d depends (transitively) on a, so it must sit in a
-// later column than a and b.
-function diamondish(): Graph {
-  return {
-    nodes: ['a', 'b', 'c', 'd'].map(node),
-    edges: [
-      { from: 'a', to: 'b', kind: 'spec_dep' },
-      { from: 'a', to: 'c', kind: 'spec_dep' },
-      { from: 'b', to: 'd', kind: 'spec_dep' },
-    ],
-    critical_path: [],
-    blocked: [],
+test('a node comes after everything it waits for, and what nothing depends on stands apart', () => {
+  const { layers, alone } = layersOf(nodes('alone', 'c', 'b', 'a'), [edge('a', 'b'), edge('b', 'c'), edge('a', 'c')]);
+  expect(layers).toEqual([['a'], ['b'], ['c']]);
+  expect(alone).toEqual(['alone']);
+});
+
+test('nodes that wait for each other in a circle are still placed', () => {
+  expect(layout(nodes('a', 'b', 'c'), [edge('a', 'b'), edge('b', 'a'), edge('c', 'c')], { width: 600, height: 400 }).size).toBe(3);
+});
+
+test('a node stands beside the one it comes from', () => {
+  const { layers } = layersOf(nodes('a', 'b', 'c', 'z', 'y', 'x'), [edge('a', 'x'), edge('b', 'y'), edge('c', 'z')]);
+  expect(layers[1]).toEqual(['x', 'y', 'z']);
+});
+
+test('many nodes fill the shape of the area, and none covers another', () => {
+  const many = nodes(...Array.from({ length: 60 }, (_, i) => `n${i}`));
+  const shape = (width: number, height: number) => {
+    const at = [...layout(many, [], { width, height }).values()];
+    expect(new Set(at.map((p) => `${p.x},${p.y}`)).size).toBe(60);
+    return Math.max(...at.map((p) => p.x)) / (Math.max(...at.map((p) => p.y)) || 1);
   };
-}
+  expect(shape(1000, 500)).toBeGreaterThan(1.3);
+  expect(shape(350, 500)).toBeLessThan(1);
+});
 
-describe('computeLayout', () => {
-  it('places every node at a distinct position (no overlap)', () => {
-    const pos = computeLayout(diamondish());
-    const slots = new Set([...pos.values()].map((p) => `${p.x},${p.y}`));
-    expect(slots.size).toBe(pos.size);
-    expect(pos.size).toBe(4);
-  });
-
-  it('orders nodes left→right by dependency layer', () => {
-    const pos = computeLayout(diamondish());
-    const x = (id: string) => pos.get(id)!.x;
-    // a is a root (col 0); b,c depend on a; d depends on b.
-    expect(x('a')).toBeLessThan(x('b'));
-    expect(x('a')).toBeLessThan(x('c'));
-    expect(x('b')).toBeLessThan(x('d'));
-    // b and c share a layer → same column.
-    expect(x('b')).toBe(x('c'));
-  });
-
-  it('grid-wraps a wide layer instead of stacking one tall column', () => {
-    // One root with 40 children: without wrapping this is a 40-node column
-    // (~3500px). Wrapping must cap any single column at maxRows nodes.
-    const root = node('root');
-    const children = Array.from({ length: 40 }, (_, i) => node(`c${i}`));
-    const g: Graph = {
-      nodes: [root, ...children],
-      edges: children.map((c) => ({ from: 'root', to: c.id, kind: 'spec_dep' as const })),
-      critical_path: [],
-      blocked: [],
-    };
-    const pos = computeLayout(g, { maxRows: 16, rowHeight: 90, originY: 50 });
-
-    // Count how many nodes share each x (i.e. each sub-column).
-    const perColumn = new Map<number, number>();
-    let maxY = -Infinity;
-    for (const p of pos.values()) {
-      perColumn.set(p.x, (perColumn.get(p.x) ?? 0) + 1);
-      maxY = Math.max(maxY, p.y);
-    }
-    expect(Math.max(...perColumn.values())).toBeLessThanOrEqual(16);
-    expect(maxY).toBeLessThanOrEqual(50 + 15 * 90); // bounded height
-    // 40 children → ceil(40/16) = 3 sub-columns within the layer.
-    const childXs = new Set(children.map((c) => pos.get(c.id)!.x));
-    expect(childXs.size).toBe(3);
-  });
-
-  it('terminates on a cycle instead of recursing forever', () => {
-    const g: Graph = {
-      nodes: ['x', 'y'].map(node),
-      edges: [
-        { from: 'x', to: 'y', kind: 'task_dep' },
-        { from: 'y', to: 'x', kind: 'task_dep' },
-      ],
-      critical_path: [],
-      blocked: [],
-    };
-    const pos = computeLayout(g);
-    expect(pos.size).toBe(2);
-  });
+test('in a high area, what stands alone goes under the others', () => {
+  const alone = Array.from({ length: 12 }, (_, i) => `n${i}`);
+  const at = layout(nodes('a', 'b', 'c', 'd', ...alone), [edge('a', 'b'), edge('b', 'c'), edge('c', 'd')], { width: 300, height: 500 });
+  expect(Math.min(...alone.map((id) => at.get(id)!.y))).toBeGreaterThan(at.get('a')!.y);
+  expect(new Set([...at.values()].map((p) => `${p.x},${p.y}`)).size).toBe(16);
 });

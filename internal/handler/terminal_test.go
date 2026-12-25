@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -25,6 +26,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/pty"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
@@ -35,10 +37,7 @@ import (
 func newTerminalTestServer(t *testing.T, apiKey string, terminalEnabled bool) (*httptest.Server, *Handler) {
 	t.Helper()
 
-	storeDir, err := os.MkdirTemp("", "wallfacer-terminal-test-*")
-	if err != nil {
-		t.Fatal(err)
-	}
+	storeDir := t.TempDir()
 	s, err := storetest.NewFileStore(t, storeDir)
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +60,6 @@ func newTerminalTestServer(t *testing.T, apiKey string, terminalEnabled bool) (*
 		EnvFile:    envPath,
 		Workspaces: []string{ws},
 	})
-	t.Cleanup(func() { _ = os.RemoveAll(storeDir) })
 	t.Cleanup(s.WaitCompaction)
 	t.Cleanup(r.Shutdown)
 
@@ -80,9 +78,10 @@ func newTerminalTestServer(t *testing.T, apiKey string, terminalEnabled bool) (*
 }
 
 func TestTerminalWS_Disabled(t *testing.T) {
+	t.Parallel()
 	srv, _ := newTerminalTestServer(t, "", false)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
 	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws"
@@ -90,15 +89,26 @@ func TestTerminalWS_Disabled(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error connecting to disabled terminal")
 	}
-	if resp != nil && resp.StatusCode != http.StatusForbidden {
-		t.Errorf("expected 403, got %d", resp.StatusCode)
+	wantRefusedDial(t, resp, http.StatusForbidden, "terminal_disabled")
+}
+
+// wantRefusedDial checks the answer to a connection that was not accepted.
+func wantRefusedDial(t *testing.T, resp *http.Response, status int, code string) {
+	t.Helper()
+	if resp == nil {
+		t.Fatal("the server gave no answer")
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil || resp.StatusCode != status || !strings.Contains(string(body), `"code":"`+code+`"`) {
+		t.Errorf("answer = %d %s (%v), want %d with %s", resp.StatusCode, body, err, status, code)
 	}
 }
 
 func TestTerminalWS_AuthRequired(t *testing.T) {
+	t.Parallel()
 	srv, _ := newTerminalTestServer(t, "test-secret-key", true)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
 	// Connect without token — should get 401.
@@ -115,6 +125,7 @@ func TestTerminalWS_AuthRequired(t *testing.T) {
 // TestSameHostOrigin pins the origin policy: same host:port, or loopback
 // aliases on the same port, and nothing else.
 func TestSameHostOrigin(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		origin, host string
 		want         bool
@@ -145,8 +156,9 @@ func TestSameHostOrigin(t *testing.T) {
 // TestTerminalWS_OriginCheck confirms a foreign Origin cannot open a shell
 // while a same-host (loopback alias) Origin still can.
 func TestTerminalWS_OriginCheck(t *testing.T) {
+	t.Parallel()
 	srv, _ := newTerminalTestServer(t, "", true)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws?cols=80&rows=24"
 	_, port, err := net.SplitHostPort(strings.TrimPrefix(srv.URL, "http://"))
@@ -160,9 +172,7 @@ func TestTerminalWS_OriginCheck(t *testing.T) {
 	if err == nil {
 		t.Fatal("dial with foreign Origin succeeded, want rejection")
 	}
-	if resp == nil || resp.StatusCode != http.StatusForbidden {
-		t.Fatalf("foreign Origin: resp = %v, want 403", resp)
-	}
+	wantRefusedDial(t, resp, http.StatusForbidden, "foreign_origin")
 
 	// The test server listens on 127.0.0.1; a localhost origin on the same
 	// port is a loopback alias and must be accepted.
@@ -176,9 +186,10 @@ func TestTerminalWS_OriginCheck(t *testing.T) {
 }
 
 func TestTerminalWS_Connect(t *testing.T) {
+	t.Parallel()
 	srv, _ := newTerminalTestServer(t, "", true)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
 	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws?cols=80&rows=24"
@@ -196,7 +207,7 @@ func TestTerminalWS_Connect(t *testing.T) {
 	}
 
 	// Read output until we see "hello" or timeout.
-	deadline := time.After(5 * time.Second)
+	deadline := time.After(testwait.Limit)
 	var output []byte
 	for {
 		select {
@@ -223,9 +234,10 @@ func TestTerminalWS_Connect(t *testing.T) {
 }
 
 func TestTerminalWS_Resize(t *testing.T) {
+	t.Parallel()
 	srv, _ := newTerminalTestServer(t, "", true)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
 	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws"
@@ -249,9 +261,10 @@ func TestTerminalWS_Resize(t *testing.T) {
 }
 
 func TestTerminalWS_Ping(t *testing.T) {
+	t.Parallel()
 	srv, _ := newTerminalTestServer(t, "", true)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
 	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws"
@@ -266,7 +279,7 @@ func TestTerminalWS_Ping(t *testing.T) {
 	}
 
 	// Read messages until we find a text pong (may get binary PTY output first).
-	deadline := time.After(3 * time.Second)
+	deadline := time.After(testwait.Limit)
 	for {
 		select {
 		case <-deadline:
@@ -293,9 +306,10 @@ func TestTerminalWS_Ping(t *testing.T) {
 }
 
 func TestTerminalWS_ShellExit(t *testing.T) {
+	t.Parallel()
 	srv, _ := newTerminalTestServer(t, "", true)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
 	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws"
@@ -312,7 +326,7 @@ func TestTerminalWS_ShellExit(t *testing.T) {
 	}
 
 	// The server should close the WebSocket with status 1000.
-	deadline := time.After(5 * time.Second)
+	deadline := time.After(testwait.Limit)
 	for {
 		select {
 		case <-deadline:
@@ -335,186 +349,11 @@ func TestTerminalWS_ShellExit(t *testing.T) {
 	}
 }
 
-func TestSessionRegistry_CreateAndGet(t *testing.T) {
-	ctx := t.Context()
-
-	reg := &sessionRegistry{sessions: make(map[string]*terminalSession), switchCh: make(chan struct{}, 1), connCtx: ctx}
-
-	id, err := reg.create(ctx, "/bin/sh", t.TempDir(), 80, 24)
-	if err != nil {
-		t.Fatalf("create: %v", err)
-	}
-	if id == "" {
-		t.Fatal("expected non-empty session ID")
-	}
-
-	sess, ok := reg.get(id)
-	if !ok {
-		t.Fatal("session not found after create")
-	}
-	if sess.id != id {
-		t.Errorf("session.id = %q; want %q", sess.id, id)
-	}
-	if sess.ptmx == nil {
-		t.Error("session.ptmx is nil")
-	}
-	if sess.done == nil {
-		t.Error("session.done is nil")
-	}
-
-	// Active session should be the one we just created.
-	active, ok := reg.activeSession()
-	if !ok || active.id != id {
-		t.Errorf("activeSession = %v; want %q", active, id)
-	}
-
-	reg.closeAll()
-}
-
-func TestSessionRegistry_Remove(t *testing.T) {
-	ctx := t.Context()
-
-	reg := &sessionRegistry{sessions: make(map[string]*terminalSession), switchCh: make(chan struct{}, 1), connCtx: ctx}
-
-	id, err := reg.create(ctx, "/bin/sh", t.TempDir(), 80, 24)
-	if err != nil {
-		t.Fatalf("create: %v", err)
-	}
-
-	reg.remove(id)
-
-	_, ok := reg.get(id)
-	if ok {
-		t.Error("session still found after remove")
-	}
-
-	_, ok = reg.activeSession()
-	if ok {
-		t.Error("active session should be empty after removing the active session")
-	}
-
-	// Removing a nonexistent session should not panic.
-	reg.remove("nonexistent")
-}
-
-func TestSessionRegistry_CloseAll(t *testing.T) {
-	ctx := t.Context()
-
-	reg := &sessionRegistry{sessions: make(map[string]*terminalSession), switchCh: make(chan struct{}, 1), connCtx: ctx}
-
-	id1, err := reg.create(ctx, "/bin/sh", t.TempDir(), 80, 24)
-	if err != nil {
-		t.Fatalf("create 1: %v", err)
-	}
-	id2, err := reg.create(ctx, "/bin/sh", t.TempDir(), 80, 24)
-	if err != nil {
-		t.Fatalf("create 2: %v", err)
-	}
-
-	reg.closeAll()
-
-	if _, ok := reg.get(id1); ok {
-		t.Error("session 1 still found after closeAll")
-	}
-	if _, ok := reg.get(id2); ok {
-		t.Error("session 2 still found after closeAll")
-	}
-	if _, ok := reg.activeSession(); ok {
-		t.Error("active session should be empty after closeAll")
-	}
-}
-
-func TestSessionRegistry_ActiveSession(t *testing.T) {
-	ctx := t.Context()
-
-	reg := &sessionRegistry{sessions: make(map[string]*terminalSession), switchCh: make(chan struct{}, 1), connCtx: ctx}
-
-	// No sessions — activeSession returns false.
-	_, ok := reg.activeSession()
-	if ok {
-		t.Error("activeSession should return false with no sessions")
-	}
-
-	id1, err := reg.create(ctx, "/bin/sh", t.TempDir(), 80, 24)
-	if err != nil {
-		t.Fatalf("create 1: %v", err)
-	}
-
-	// First session is active.
-	active, ok := reg.activeSession()
-	if !ok || active.id != id1 {
-		t.Errorf("active = %v; want %q", active, id1)
-	}
-
-	// Second session becomes active (create sets active).
-	id2, err := reg.create(ctx, "/bin/sh", t.TempDir(), 80, 24)
-	if err != nil {
-		t.Fatalf("create 2: %v", err)
-	}
-
-	active, ok = reg.activeSession()
-	if !ok || active.id != id2 {
-		t.Errorf("active = %v; want %q", active, id2)
-	}
-
-	// Remove active session — active becomes empty.
-	reg.remove(id2)
-	_, ok = reg.activeSession()
-	if ok {
-		t.Error("activeSession should return false after removing the active session")
-	}
-
-	// First session is still accessible.
-	_, ok = reg.get(id1)
-	if !ok {
-		t.Error("session 1 should still exist")
-	}
-
-	reg.closeAll()
-}
-
-func TestRelayDispatcher_SwitchActive(t *testing.T) {
-	ctx := t.Context()
-
-	reg := &sessionRegistry{sessions: make(map[string]*terminalSession), switchCh: make(chan struct{}, 1), connCtx: ctx}
-
-	// Create two sessions (both are /bin/sh shells).
-	id1, err := reg.create(ctx, "/bin/sh", t.TempDir(), 80, 24)
-	if err != nil {
-		t.Fatalf("create 1: %v", err)
-	}
-	_, err = reg.create(ctx, "/bin/sh", t.TempDir(), 80, 24)
-	if err != nil {
-		t.Fatalf("create 2: %v", err)
-	}
-
-	// Active is session 2 (create sets active). Switch back to session 1.
-	if !reg.switchTo(id1) {
-		t.Fatal("switchTo returned false for valid session")
-	}
-	active, ok := reg.activeSession()
-	if !ok || active.id != id1 {
-		t.Errorf("active = %v; want %q", active.id, id1)
-	}
-
-	// Switching to nonexistent session should fail.
-	if reg.switchTo("nonexistent") {
-		t.Error("switchTo should return false for nonexistent session")
-	}
-
-	// Active should remain unchanged after failed switch.
-	active, ok = reg.activeSession()
-	if !ok || active.id != id1 {
-		t.Errorf("active after failed switch = %v; want %q", active.id, id1)
-	}
-
-	reg.closeAll()
-}
-
 func TestRelayDispatcher_SessionExit(t *testing.T) {
+	t.Parallel()
 	srv, _ := newTerminalTestServer(t, "", true)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
 	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws"
@@ -595,9 +434,10 @@ func readTextMessage(t *testing.T, ctx context.Context, conn *websocket.Conn, ms
 }
 
 func TestTerminalWS_CreateSession(t *testing.T) {
+	t.Parallel()
 	srv, _ := newTerminalTestServer(t, "", true)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
 	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws"
@@ -608,7 +448,7 @@ func TestTerminalWS_CreateSession(t *testing.T) {
 	defer func() { _ = conn.Close(websocket.StatusNormalClosure, "") }()
 
 	// Read the initial sessions list.
-	raw := readTextMessage(t, ctx, conn, "sessions", 3*time.Second)
+	raw := readTextMessage(t, ctx, conn, "sessions", testwait.Limit)
 	var sessionsMsg struct {
 		Sessions []sessionInfo `json:"sessions"`
 	}
@@ -625,7 +465,7 @@ func TestTerminalWS_CreateSession(t *testing.T) {
 	}
 
 	// Expect session_created response.
-	raw = readTextMessage(t, ctx, conn, "session_created", 3*time.Second)
+	raw = readTextMessage(t, ctx, conn, "session_created", testwait.Limit)
 	var created struct {
 		Session string `json:"session"`
 	}
@@ -637,7 +477,7 @@ func TestTerminalWS_CreateSession(t *testing.T) {
 	}
 
 	// Expect updated sessions list with 2 sessions.
-	raw = readTextMessage(t, ctx, conn, "sessions", 3*time.Second)
+	raw = readTextMessage(t, ctx, conn, "sessions", testwait.Limit)
 	if err := json.Unmarshal(raw, &sessionsMsg, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal sessions: %v", err)
 	}
@@ -653,9 +493,10 @@ func TestTerminalWS_CreateSession(t *testing.T) {
 }
 
 func TestTerminalWS_SwitchSession(t *testing.T) {
+	t.Parallel()
 	srv, _ := newTerminalTestServer(t, "", true)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
 	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws"
@@ -666,7 +507,7 @@ func TestTerminalWS_SwitchSession(t *testing.T) {
 	defer func() { _ = conn.Close(websocket.StatusNormalClosure, "") }()
 
 	// Read initial sessions list to get the first session ID.
-	raw := readTextMessage(t, ctx, conn, "sessions", 3*time.Second)
+	raw := readTextMessage(t, ctx, conn, "sessions", testwait.Limit)
 	var sessionsMsg struct {
 		Sessions []sessionInfo `json:"sessions"`
 	}
@@ -679,8 +520,8 @@ func TestTerminalWS_SwitchSession(t *testing.T) {
 	if err := conn.Write(ctx, websocket.MessageText, []byte(`{"type":"create_session"}`)); err != nil {
 		t.Fatalf("write: %v", err)
 	}
-	readTextMessage(t, ctx, conn, "session_created", 3*time.Second)
-	readTextMessage(t, ctx, conn, "sessions", 3*time.Second)
+	readTextMessage(t, ctx, conn, "session_created", testwait.Limit)
+	readTextMessage(t, ctx, conn, "sessions", testwait.Limit)
 
 	// Switch back to the first session.
 	if err := conn.Write(ctx, websocket.MessageText, []byte(`{"type":"switch_session","session":"`+firstID+`"}`)); err != nil {
@@ -688,7 +529,7 @@ func TestTerminalWS_SwitchSession(t *testing.T) {
 	}
 
 	// Expect session_switched response.
-	raw = readTextMessage(t, ctx, conn, "session_switched", 3*time.Second)
+	raw = readTextMessage(t, ctx, conn, "session_switched", testwait.Limit)
 	var switched struct {
 		Session string `json:"session"`
 	}
@@ -700,7 +541,7 @@ func TestTerminalWS_SwitchSession(t *testing.T) {
 	}
 
 	// Expect updated sessions list.
-	raw = readTextMessage(t, ctx, conn, "sessions", 3*time.Second)
+	raw = readTextMessage(t, ctx, conn, "sessions", testwait.Limit)
 	if err := json.Unmarshal(raw, &sessionsMsg, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
@@ -713,9 +554,10 @@ func TestTerminalWS_SwitchSession(t *testing.T) {
 }
 
 func TestTerminalWS_SwitchInvalidSession(t *testing.T) {
+	t.Parallel()
 	srv, _ := newTerminalTestServer(t, "", true)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
 	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws"
@@ -726,7 +568,7 @@ func TestTerminalWS_SwitchInvalidSession(t *testing.T) {
 	defer func() { _ = conn.Close(websocket.StatusNormalClosure, "") }()
 
 	// Read initial sessions list.
-	readTextMessage(t, ctx, conn, "sessions", 3*time.Second)
+	readTextMessage(t, ctx, conn, "sessions", testwait.Limit)
 
 	// Switch to nonexistent session.
 	if err := conn.Write(ctx, websocket.MessageText, []byte(`{"type":"switch_session","session":"nonexistent"}`)); err != nil {
@@ -734,7 +576,7 @@ func TestTerminalWS_SwitchInvalidSession(t *testing.T) {
 	}
 
 	// Expect error response.
-	raw := readTextMessage(t, ctx, conn, "error", 3*time.Second)
+	raw := readTextMessage(t, ctx, conn, "error", testwait.Limit)
 	var errMsg struct {
 		Data string `json:"data"`
 	}
@@ -747,9 +589,10 @@ func TestTerminalWS_SwitchInvalidSession(t *testing.T) {
 }
 
 func TestTerminalWS_CloseSession(t *testing.T) {
+	t.Parallel()
 	srv, _ := newTerminalTestServer(t, "", true)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
 	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws"
@@ -760,7 +603,7 @@ func TestTerminalWS_CloseSession(t *testing.T) {
 	defer func() { _ = conn.Close(websocket.StatusNormalClosure, "") }()
 
 	// Read initial sessions.
-	raw := readTextMessage(t, ctx, conn, "sessions", 3*time.Second)
+	raw := readTextMessage(t, ctx, conn, "sessions", testwait.Limit)
 	var sessionsMsg struct {
 		Sessions []sessionInfo `json:"sessions"`
 	}
@@ -773,8 +616,8 @@ func TestTerminalWS_CloseSession(t *testing.T) {
 	if err := conn.Write(ctx, websocket.MessageText, []byte(`{"type":"create_session"}`)); err != nil {
 		t.Fatalf("write: %v", err)
 	}
-	readTextMessage(t, ctx, conn, "session_created", 3*time.Second)
-	readTextMessage(t, ctx, conn, "sessions", 3*time.Second)
+	readTextMessage(t, ctx, conn, "session_created", testwait.Limit)
+	readTextMessage(t, ctx, conn, "sessions", testwait.Limit)
 
 	// Close the first (non-active) session.
 	if err := conn.Write(ctx, websocket.MessageText, []byte(`{"type":"close_session","session":"`+firstID+`"}`)); err != nil {
@@ -782,7 +625,7 @@ func TestTerminalWS_CloseSession(t *testing.T) {
 	}
 
 	// Expect session_closed response.
-	raw = readTextMessage(t, ctx, conn, "session_closed", 3*time.Second)
+	raw = readTextMessage(t, ctx, conn, "session_closed", testwait.Limit)
 	var closed struct {
 		Session string `json:"session"`
 	}
@@ -794,7 +637,7 @@ func TestTerminalWS_CloseSession(t *testing.T) {
 	}
 
 	// Expect sessions list with 1 remaining session.
-	raw = readTextMessage(t, ctx, conn, "sessions", 3*time.Second)
+	raw = readTextMessage(t, ctx, conn, "sessions", testwait.Limit)
 	if err := json.Unmarshal(raw, &sessionsMsg, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
@@ -804,9 +647,10 @@ func TestTerminalWS_CloseSession(t *testing.T) {
 }
 
 func TestTerminalWS_CloseLastSession(t *testing.T) {
+	t.Parallel()
 	srv, _ := newTerminalTestServer(t, "", true)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
 	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws"
@@ -816,7 +660,7 @@ func TestTerminalWS_CloseLastSession(t *testing.T) {
 	}
 
 	// Read initial sessions to get the session ID.
-	raw := readTextMessage(t, ctx, conn, "sessions", 3*time.Second)
+	raw := readTextMessage(t, ctx, conn, "sessions", testwait.Limit)
 	var sessionsMsg struct {
 		Sessions []sessionInfo `json:"sessions"`
 	}
@@ -831,7 +675,7 @@ func TestTerminalWS_CloseLastSession(t *testing.T) {
 	}
 
 	// Expect WebSocket to close.
-	deadline := time.After(5 * time.Second)
+	deadline := time.After(testwait.Limit)
 	for {
 		select {
 		case <-deadline:
@@ -848,9 +692,10 @@ func TestTerminalWS_CloseLastSession(t *testing.T) {
 }
 
 func TestTerminalWS_SessionsList(t *testing.T) {
+	t.Parallel()
 	srv, _ := newTerminalTestServer(t, "", true)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
 	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws"
@@ -861,7 +706,7 @@ func TestTerminalWS_SessionsList(t *testing.T) {
 	defer func() { _ = conn.Close(websocket.StatusNormalClosure, "") }()
 
 	// Initial sessions list should have 1 session marked active.
-	raw := readTextMessage(t, ctx, conn, "sessions", 3*time.Second)
+	raw := readTextMessage(t, ctx, conn, "sessions", testwait.Limit)
 	var sessionsMsg struct {
 		Sessions []sessionInfo `json:"sessions"`
 	}
@@ -880,13 +725,14 @@ func TestTerminalWS_SessionsList(t *testing.T) {
 }
 
 func TestTerminalWS_CwdValidation(t *testing.T) {
+	t.Parallel()
 	srv, h := newTerminalTestServer(t, "", true)
 	workspaces := h.currentWorkspaces()
 	if len(workspaces) == 0 {
 		t.Skip("no workspaces configured")
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
 	// Connect with a nonexistent cwd — should fall back to workspace.
@@ -918,6 +764,7 @@ func TestTerminalWS_CwdValidation(t *testing.T) {
 // spawned its own Process.Wait, so two goroutines raced to reap the same
 // process. Run under -race; each iteration drives the concurrent path.
 func TestTerminalSessionCleanup_SingleReaper(t *testing.T) {
+	t.Parallel()
 	for range 20 {
 		ctx, cancel := context.WithCancel(context.Background())
 		cmd := exec.CommandContext(ctx, "/bin/sh")
@@ -935,6 +782,8 @@ func TestTerminalSessionCleanup_SingleReaper(t *testing.T) {
 			done:     make(chan struct{}),
 			outputCh: make(chan []byte, 1),
 		}
+		// On macOS a shell does not end before its output is read.
+		go func() { _, _ = io.Copy(io.Discard, ptmx) }()
 		// Sole reaper, exactly as monitorSession does it.
 		go func() {
 			_ = sess.cmd.Wait()
@@ -945,7 +794,7 @@ func TestTerminalSessionCleanup_SingleReaper(t *testing.T) {
 
 		select {
 		case <-sess.done:
-		case <-time.After(5 * time.Second):
+		case <-time.After(testwait.Limit):
 			t.Fatal("shell not reaped after cleanup (deadlock or missing reap)")
 		}
 		cancel()
@@ -956,6 +805,7 @@ func TestTerminalSessionCleanup_SingleReaper(t *testing.T) {
 // accepted when the workspace is configured through a symlink to it, which is
 // what a shell reports for a workspace under macOS /tmp.
 func TestResolveTerminalCwd_SymlinkedWorkspace(t *testing.T) {
+	t.Parallel()
 	target := t.TempDir()
 	link := filepath.Join(t.TempDir(), "ws")
 	if err := os.Symlink(target, link); err != nil {

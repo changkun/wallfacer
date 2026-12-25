@@ -1,143 +1,69 @@
-import { describe, it, expect } from 'vitest';
-import {
-  buildDraftFromFlow,
-  appendStep,
-  removeStep,
-  coordinationOf,
-  setCoordination,
-  promoteToLead,
-  draftToFlow,
-  draftToPayload,
-  suggestCloneSlug,
-} from './flowDraft';
-import type { Flow } from '../api/types';
+import { expect, test } from 'vitest';
+import type { Flow, FlowStep } from '../api/types';
+import { added, bodyOf, changedStep, copyOf, draftOf, joined, leading, moved, newFleet, problemOf, removed, sourcesFor, stagesOf, type Step } from './flowDraft';
 
-const implementFlow: Flow = {
-  slug: 'implement',
-  name: 'Implement',
-  description: 'Implement, test, commit.',
-  builtin: true,
-  steps: [
-    { agent_slug: 'impl', agent_name: 'Implementation' },
-    { agent_slug: 'test', agent_name: 'Testing' },
-  ],
-};
+const step = (agent_slug: string, over: Partial<FlowStep> = {}): FlowStep => ({ agent_slug, agent_name: agent_slug.toUpperCase(), ...over });
+const flow = (over: Partial<Flow> = {}): Flow => ({ slug: 'mine', name: 'Mine', builtin: false, steps: [step('a'), step('b'), step('c')], ...over });
+/** "a b,c" for a first and then b beside c. */
+const plain = (stages: Step[][]) => stages.map((stage) => stage.map((s) => s.agent).join()).join(' ');
+const stages = (text: string) => text.split(' ').map((stage) => stage.split(',').map((agent) => ({ agent, name: agent, optional: false, from: '' })));
 
-describe('flowDraft', () => {
-  it('clones a built-in into a fresh user-flow draft', () => {
-    const d = buildDraftFromFlow(implementFlow, { clone: true });
-    expect(d.isClone).toBe(true);
-    expect(d.sourceSlug).toBe('implement');
-    expect(d.slug).toBe('implement-copy'); // suggested, distinct from the built-in
-    expect(d.name).toBe('Implement (copy)');
-    expect(d.steps.map((s) => s.agent_slug)).toEqual(['impl', 'test']);
-    // Each step gets a stable id so the canvas can track it across reorders.
-    expect(d.steps[0].id).toBeTruthy();
-    expect(d.steps[0].id).not.toBe(d.steps[1].id);
-  });
+test('steps are one stage when one of them names the other, also over a third', () => {
+  expect(plain(stagesOf([step('a'), step('b'), step('c', { run_in_parallel_with: ['b'] })]))).toBe('a b,c');
+  expect(plain(stagesOf([step('a', { run_in_parallel_with: ['c'] }), step('b'), step('c', { run_in_parallel_with: ['d'] }), step('d')]))).toBe('a,c,d b');
+  expect(stagesOf(null)).toEqual([]);
+});
 
-  it('edits a user flow in place (no clone)', () => {
-    const user: Flow = { ...implementFlow, slug: 'my-flow', name: 'My Flow', builtin: false };
-    const d = buildDraftFromFlow(user, { clone: false });
-    expect(d.isClone).toBe(false);
-    expect(d.slug).toBe('my-flow');
-    expect(d.name).toBe('My Flow');
-  });
+test('a fleet that is saved as it was keeps everything it had', () => {
+  const body = bodyOf(draftOf(flow({
+    description: 'Finds and mends',
+    steps: [step('a'), step('b', { optional: true, input_from: 'a', run_in_parallel_with: ['c'] }), step('c')],
+  })));
+  expect(body).toMatchObject({ slug: 'mine', name: 'Mine', description: 'Finds and mends', agentic: false, dynamic: false });
+  expect(body.steps).toEqual([
+    { agent_slug: 'a', optional: false, input_from: '', run_in_parallel_with: [] },
+    { agent_slug: 'b', optional: true, input_from: 'a', run_in_parallel_with: ['c'] },
+    { agent_slug: 'c', optional: false, input_from: '', run_in_parallel_with: ['b'] },
+  ]);
+});
 
-  it('appends a step for a new agent and refuses a duplicate', () => {
-    const d = buildDraftFromFlow(implementFlow, { clone: true });
-    const added = appendStep(d, 'oversight', 'Oversight');
-    expect(added).not.toBeNull();
-    expect(d.steps.map((s) => s.agent_slug)).toEqual(['impl', 'test', 'oversight']);
+test('a fleet that goes back to a fixed order no longer runs inside the server', () => {
+  const draft = draftOf(flow({ agentic: true, dynamic: true, topology: 'mesh', max_handoff_depth: 5 }));
+  expect(draft).toMatchObject({ how: 'mesh', depth: 5 });
+  expect(bodyOf(draft)).toMatchObject({ agentic: true, dynamic: true, topology: 'mesh', max_handoff_depth: 5 });
+  expect(bodyOf({ ...draft, how: 'lead' })).toMatchObject({ agentic: true, dynamic: true, topology: 'orchestrator-worker', max_handoff_depth: 0 });
+  expect(bodyOf({ ...draft, how: 'sequence' })).toMatchObject({ agentic: false, dynamic: false });
+});
 
-    // The backend rejects two steps on the same agent; appendStep guards it.
-    const dup = appendStep(d, 'impl', 'Implementation');
-    expect(dup).toBeNull();
-    expect(d.steps).toHaveLength(3);
+test('a step gets the answer only of one that is done before it', () => {
+  const list = changedStep(stages('a b,c'), 'c', { from: 'b' });
+  expect(sourcesFor(list, 'c').map((s) => s.agent)).toEqual(['a']);
+  expect(bodyOf({ ...newFleet(), stages: list }).steps[2].input_from).toBe('');
+  expect(removed(changedStep(stages('a b'), 'b', { from: 'a' }), 'a')).toEqual(stages('b'));
+});
 
-    // An empty slug is a no-op.
-    expect(appendStep(d, '')).toBeNull();
-  });
+test('agents are added once, removed, moved, joined and made the first', () => {
+  expect(plain(added(stages('a'), { slug: 'b', title: 'B' }))).toBe('a b');
+  expect(plain(added(stages('a,b'), { slug: 'b', title: 'B' }))).toBe('a,b');
+  expect(plain(removed(stages('a b,c'), 'b'))).toBe('a c');
+  expect(plain(moved(stages('a b,c'), 'a', 1))).toBe('b,c a');
+  expect(plain(moved(stages('a b,c'), 'c', -1))).toBe('a c b');
+  expect(plain(moved(stages('a b,c'), 'b', 1))).toBe('a c b');
+  expect(plain(moved(stages('a b'), 'a', -1))).toBe('a b');
+  expect(plain(joined(stages('a b c'), 'c'))).toBe('a b,c');
+  expect(plain(joined(stages('a b'), 'a'))).toBe('a b');
+  expect(plain(leading(stages('a b,c'), 'c'))).toBe('c a b');
+});
 
-  it('removes a step and prunes parallel references to it', () => {
-    const fan: Flow = {
-      slug: 'fan',
-      name: 'Fan',
-      builtin: false,
-      steps: [
-        { agent_slug: 'a', run_in_parallel_with: ['b'] },
-        { agent_slug: 'b', run_in_parallel_with: ['a'] },
-        { agent_slug: 'c' },
-      ],
-    };
-    const d = buildDraftFromFlow(fan, { clone: false });
-    expect(removeStep(d, 'b')).toBe(true);
-    expect(d.steps.map((s) => s.agent_slug)).toEqual(['a', 'c']);
-    // 'a' no longer references the removed 'b' (else the backend rejects it).
-    expect(d.steps[0].run_in_parallel_with).toEqual([]);
-    // Removing an absent agent is a no-op.
-    expect(removeStep(d, 'zzz')).toBe(false);
-    expect(d.steps).toHaveLength(2);
-  });
-
-  it('reads and writes the coordination mode', () => {
-    expect(coordinationOf({ dynamic: false })).toBe('sequence');
-    expect(coordinationOf({ dynamic: true, topology: 'orchestrator-worker' })).toBe('lead');
-    expect(coordinationOf({ dynamic: true, topology: 'mesh' })).toBe('mesh');
-
-    const d = buildDraftFromFlow(implementFlow, { clone: true });
-    setCoordination(d, 'mesh');
-    expect(d).toMatchObject({ agentic: true, dynamic: true, topology: 'mesh' });
-    expect(coordinationOf(d)).toBe('mesh');
-
-    setCoordination(d, 'lead');
-    expect(d).toMatchObject({ dynamic: true, topology: 'orchestrator-worker' });
-    expect(coordinationOf(d)).toBe('lead');
-
-    setCoordination(d, 'sequence');
-    expect(d.dynamic).toBe(false);
-    expect(coordinationOf(d)).toBe('sequence');
-  });
-
-  it('promotes a member to lead by moving it to the front', () => {
-    const d = buildDraftFromFlow(implementFlow, { clone: true }); // [impl, test]
-    expect(promoteToLead(d, 'test')).toBe(true);
-    expect(d.steps.map((s) => s.agent_slug)).toEqual(['test', 'impl']);
-    // Already-lead and unknown are no-ops.
-    expect(promoteToLead(d, 'test')).toBe(false);
-    expect(promoteToLead(d, 'nope')).toBe(false);
-  });
-
-  it('projects a draft into the Flow shape the canvas renders', () => {
-    const d = buildDraftFromFlow(implementFlow, { clone: true });
-    d.agentic = true;
-    d.dynamic = true;
-    d.topology = 'mesh';
-    const f = draftToFlow(d);
-    expect(f.builtin).toBe(false);
-    expect(f.steps?.map((s) => s.agent_slug)).toEqual(['impl', 'test']);
-    expect(f.agentic).toBe(true);
-    expect(f.topology).toBe('mesh');
-  });
-
-  it('serializes a draft to the CRUD payload including agentic fields', () => {
-    const d = buildDraftFromFlow(implementFlow, { clone: true });
-    d.agentic = true;
-    d.dynamic = true;
-    d.topology = 'mesh';
-    d.max_handoff_depth = 4;
-    const p = draftToPayload(d);
-    expect(p.slug).toBe('implement-copy');
-    expect(p.steps).toEqual([
-      { agent_slug: 'impl', optional: false, run_in_parallel_with: [] },
-      { agent_slug: 'test', optional: false, run_in_parallel_with: [] },
-    ]);
-    expect(p).toMatchObject({ agentic: true, dynamic: true, topology: 'mesh', max_handoff_depth: 4 });
-  });
-
-  it('bounds a suggested clone slug to 40 chars', () => {
-    const long = 'a'.repeat(45);
-    expect(suggestCloneSlug(long).length).toBeLessThanOrEqual(40);
-    expect(suggestCloneSlug('short')).toBe('short-copy');
-  });
+test('what keeps a fleet from being saved is said', () => {
+  const taken = new Set(['mine']);
+  const draft = { ...copyOf(flow()), slug: 'mine-copy' };
+  expect(draft.name).toBe('Mine (copy)');
+  expect(problemOf(draft, taken)).toBe('');
+  expect(problemOf({ ...draft, name: ' ' }, taken)).toBe('Give the fleet a name.');
+  expect(problemOf({ ...draft, slug: 'mine' }, taken)).toBe('This short name is already in use.');
+  expect(problemOf({ ...draft, stages: [] }, taken)).toBe('Add at least one agent.');
+  expect(problemOf({ ...draft, stages: changedStep(draft.stages, 'b', { name: '' }) }, taken)).toBe('There is no agent “b” any more. Remove it from the fleet.');
+  // The fleet that is changed has its name already.
+  expect(problemOf(draftOf(flow()), taken)).toBe('');
 });

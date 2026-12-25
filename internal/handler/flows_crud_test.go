@@ -24,6 +24,7 @@ func postFlowJSON(t *testing.T, h *Handler, body map[string]any) *httptest.Respo
 }
 
 func TestCreateFlow_WritesUserAuthoredFlow(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 	rec := postFlowJSON(t, h, map[string]any{
 		"slug": "tdd-loop",
@@ -42,6 +43,7 @@ func TestCreateFlow_WritesUserAuthoredFlow(t *testing.T) {
 }
 
 func TestCreateFlow_RejectsBuiltinShadow(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 	rec := postFlowJSON(t, h, map[string]any{
 		"slug":  "implement",
@@ -54,6 +56,7 @@ func TestCreateFlow_RejectsBuiltinShadow(t *testing.T) {
 }
 
 func TestCreateFlow_RejectsUnknownAgentSlug(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 	rec := postFlowJSON(t, h, map[string]any{
 		"slug":  "bad",
@@ -66,6 +69,7 @@ func TestCreateFlow_RejectsUnknownAgentSlug(t *testing.T) {
 }
 
 func TestCreateFlow_RejectsSelfParallel(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 	rec := postFlowJSON(t, h, map[string]any{
 		"slug": "self-par",
@@ -80,6 +84,7 @@ func TestCreateFlow_RejectsSelfParallel(t *testing.T) {
 }
 
 func TestCreateFlow_RejectsDuplicateAgentSlug(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 	rec := postFlowJSON(t, h, map[string]any{
 		"slug": "dup",
@@ -95,6 +100,7 @@ func TestCreateFlow_RejectsDuplicateAgentSlug(t *testing.T) {
 }
 
 func TestUpdateFlow_BuiltinReturns409(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 	body, _ := json.Marshal(map[string]any{
 		"name":  "Tamper",
@@ -110,6 +116,7 @@ func TestUpdateFlow_BuiltinReturns409(t *testing.T) {
 }
 
 func TestDeleteFlow_UserAuthoredRoundTrip(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 	rec := postFlowJSON(t, h, map[string]any{
 		"slug":  "tmp-flow",

@@ -19,6 +19,7 @@ import (
 // execution fields (agentic/dynamic/topology/max_handoff_depth), and that an
 // ordinary flow omits them so its response stays byte-identical.
 func TestDescribeFlow_AgenticFields(t *testing.T) {
+	t.Parallel()
 	resp := describeFlow(flow.Flow{
 		Slug: "mesh", Name: "Mesh", Agentic: true, Dynamic: true,
 		Topology: flow.TopologyMesh, MaxHandoffDepth: 4,
@@ -41,6 +42,7 @@ func TestDescribeFlow_AgenticFields(t *testing.T) {
 // agentic execution knobs onto the flow (so the editor can persist them), and
 // that a topology has to exist and a depth cannot be negative.
 func TestFlowWrite_AgenticFieldsRoundTrip(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 
 	req := flowWriteRequest{
@@ -76,6 +78,7 @@ func TestFlowWrite_AgenticFieldsRoundTrip(t *testing.T) {
 // with a non-empty slug/name, declares builtin=true, and that the
 // "implement" flow includes the terminal parallel triple.
 func TestListFlows_ReturnsBuiltins(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/flows", nil)
 	w := httptest.NewRecorder()
@@ -132,6 +135,7 @@ func TestListFlows_ReturnsBuiltins(t *testing.T) {
 // TestGetFlow_ResolvesAgentNames asserts every step in a fetched flow
 // has its AgentName populated via the agents registry lookup.
 func TestGetFlow_ResolvesAgentNames(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/flows/implement", nil)
 	req.SetPathValue("slug", "implement")
@@ -163,6 +167,7 @@ func TestGetFlow_ResolvesAgentNames(t *testing.T) {
 
 // TestGetFlow_UnknownReturns404 guards the 404 path.
 func TestGetFlow_UnknownReturns404(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/flows/does-not-exist", nil)
 	req.SetPathValue("slug", "does-not-exist")

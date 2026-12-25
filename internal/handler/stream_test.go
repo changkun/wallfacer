@@ -21,11 +21,13 @@ import (
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // --- parseTurnNumber ---
 
 func TestParseTurnNumber_ValidJSON(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		filename string
@@ -49,6 +51,7 @@ func TestParseTurnNumber_ValidJSON(t *testing.T) {
 }
 
 func TestParseTurnNumber_Invalid(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		filename string
@@ -71,6 +74,7 @@ func TestParseTurnNumber_Invalid(t *testing.T) {
 // TestStreamLogs_StoredTurns sends the stored turns of the phase that was asked
 // for, without empty ones and without other files.
 func TestStreamLogs_StoredTurns(t *testing.T) {
+	t.Parallel()
 	f := newDispatchFixture(t)
 	id := uuid.MustParse(seedTask(t, f.store, store.TaskStatusDone))
 	outputs := filepath.Join(f.store.DataDir(), id.String(), "outputs")
@@ -112,6 +116,7 @@ func TestStreamLogs_StoredTurns(t *testing.T) {
 
 // TestStreamLogs_UnreadableOutput reports output that cannot be listed.
 func TestStreamLogs_UnreadableOutput(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("Windows reports a file in place of the folder as a missing folder")
 	}
@@ -172,6 +177,7 @@ func newTestHandlerWithMockRunner(t *testing.T, mock *runnertest.MockRunner) (*H
 
 // TestStreamLogs_UnknownTask verifies that StreamLogs returns 404 for unknown task IDs.
 func TestStreamLogs_UnknownTask(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+uuid.New().String()+"/logs", nil)
 	w := httptest.NewRecorder()
@@ -184,6 +190,7 @@ func TestStreamLogs_UnknownTask(t *testing.T) {
 // TestStreamLogs_DoneTaskServesStoredLogs sends the stored turns of a finished
 // task.
 func TestStreamLogs_DoneTaskServesStoredLogs(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -209,6 +216,7 @@ func TestStreamLogs_DoneTaskServesStoredLogs(t *testing.T) {
 // TestStreamLogs_CancelledTaskServesStoredLogs says that a cancelled task
 // has no output.
 func TestStreamLogs_CancelledTaskServesStoredLogs(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "cancel test", Timeout: 15})
@@ -229,6 +237,7 @@ func TestStreamLogs_CancelledTaskServesStoredLogs(t *testing.T) {
 // TestStreamLogs_PhaseImplQueryParam sends all turns with ?phase=impl
 // when the task was never tested.
 func TestStreamLogs_PhaseImplQueryParam(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "impl phase test", Timeout: 15})
@@ -260,6 +269,7 @@ func TestStreamLogs_PhaseImplQueryParam(t *testing.T) {
 // TestStreamLogs_PhaseTestQueryParam sends all turns with ?phase=test
 // when no turn is known as the start of the test.
 func TestStreamLogs_PhaseTestQueryParam(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test phase test", Timeout: 15})
@@ -291,6 +301,7 @@ func TestStreamLogs_PhaseTestQueryParam(t *testing.T) {
 // TestStreamLogs_InProgressNoContainerExitsOnContextCancel ends the
 // output of a running task without a live turn after what is stored.
 func TestStreamLogs_InProgressNoContainerExitsOnContextCancel(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "in progress no container", Timeout: 15})
@@ -308,6 +319,7 @@ func TestStreamLogs_InProgressNoContainerExitsOnContextCancel(t *testing.T) {
 // TestStreamLogs_InProgress_NoFlusher refuses the live output of a running task
 // over a connection that cannot send it piece by piece.
 func TestStreamLogs_InProgress_NoFlusher(t *testing.T) {
+	t.Parallel()
 	task := newRunningTask(t, harness.Claude, "")
 	w := newNonFlushingWriter()
 	task.logs(w, httptest.NewRequest(http.MethodGet, "/api/tasks/x/logs", nil))
@@ -320,6 +332,7 @@ func TestStreamLogs_InProgress_NoFlusher(t *testing.T) {
 // in-progress task with no live log reader serves stored turn output rather
 // than shelling out to a container runtime.
 func TestStreamLogs_InProgress_NoLiveReader_ServesStoredLogs(t *testing.T) {
+	t.Parallel()
 	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
 
@@ -356,6 +369,7 @@ func TestStreamLogs_InProgress_NoLiveReader_ServesStoredLogs(t *testing.T) {
 // TestStreamLogs_PhaseTest_InProgress leaves out no turn of a task that
 // is running.
 func TestStreamLogs_PhaseTest_InProgress(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "phase-test in-progress", Timeout: 15})
@@ -373,6 +387,7 @@ func TestStreamLogs_PhaseTest_InProgress(t *testing.T) {
 // TestStreamLogs_Committing_ServesStoredLogs verifies that a task in the
 // "committing" status is treated as non-running and falls back to stored logs.
 func TestStreamLogs_Committing_ServesStoredLogs(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "committing test", Timeout: 15})
@@ -420,7 +435,7 @@ func TestStreamTasks_Keepalive(t *testing.T) {
 	// Wait long enough for at least one heartbeat to fire.
 	time.Sleep(80 * time.Millisecond)
 	cancel()
-	<-done
+	testwait.Closed(t, done)
 
 	body := w.Body.String()
 	if !strings.Contains(body, "event: heartbeat") {

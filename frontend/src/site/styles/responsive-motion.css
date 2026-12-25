@@ -1,6 +1,6 @@
 /* ===== Latere wordmark ===== */
 :where(.page-shell) .logo-text {
-  font-family: var(--font-display) !important;
+  font-family: var(--font-sans) !important;
   font-weight: 600 !important;
 }
 

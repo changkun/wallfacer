@@ -101,7 +101,7 @@ func (h *Handler) ReviewTranscript(w http.ResponseWriter, r *http.Request, id uu
 	}
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
-		http.Error(w, "task not found", http.StatusNotFound)
+		fail(w, r, failTaskNotFound, nil)
 		return
 	}
 

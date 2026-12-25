@@ -5,6 +5,7 @@ package handler
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 
 	"latere.ai/x/pkg/httpjson"
@@ -20,6 +21,13 @@ var (
 		"The sign-in needs a port that another program on this computer uses. End that program, for example an agent that is signing in, and try again.")
 )
 
+// oauthStarted names the page of the provider to sign in on.
+//
+//ts:export SignInPage
+type oauthStarted struct {
+	AuthorizeURL string `json:"authorize_url"`
+}
+
 // StartOAuth begins an OAuth authorization flow for the given provider.
 func (h *Handler) StartOAuth(w http.ResponseWriter, r *http.Request) {
 	authorizeURL, err := h.oauthManager.Start(r.Context(), r.PathValue("provider"))
@@ -31,7 +39,7 @@ func (h *Handler) StartOAuth(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		fail(w, r, failInternal, err)
 	default:
-		httpjson.Write(w, http.StatusOK, map[string]string{"authorize_url": authorizeURL})
+		httpjson.Write(w, http.StatusOK, oauthStarted{AuthorizeURL: authorizeURL})
 	}
 }
 
@@ -59,8 +67,7 @@ func newOAuthTokenWriter(envFile string) oauth.TokenWriter {
 		case "OPENAI_API_KEY":
 			u.OpenAIAPIKey = &token
 		default:
-			// Unknown key — write via OAuthToken as a generic fallback.
-			u.OAuthToken = &token
+			return fmt.Errorf("no setting holds the token %s", envKey)
 		}
 		return envconfig.Update(envFile, u)
 	}

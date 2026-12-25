@@ -15,13 +15,13 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | **Debug & monitoring** | |
 | `GET /api/debug/health` | Operational health check: goroutine count, task counts, uptime |
 | `GET /api/debug/spans` | Aggregate span timing statistics across all tasks; optional `?days=N` |
-| `GET /api/debug/runtime` | Live server internals: pending goroutines, memory, task states, running processes |
+| `GET /api/debug/runtime` | Live server internals: background work that has not ended (of the agents and of the server itself), memory, task states, running processes |
 | `GET /api/debug/board` | Board manifest as seen by a hypothetical new task (no self-task, no worktree mounts) |
 | `GET /api/tasks/{id}/board` | Board manifest as it appeared to a specific task (is_self=true, MountWorktrees applied) |
 | **File listing** | |
 | `GET /api/files` | File listing for @ mention autocomplete |
 | **Server configuration** | |
-| `GET /api/config` | Get server configuration (`version`, workspaces, autoimplement flags, harness list, payload limits). `max_parallel` is how many tasks may run at the same time in the open workspace, 0 without a workspace or without a limit |
+| `GET /api/config` | Get server configuration (`version`, workspaces, autoimplement flags, harness list, payload limits). `max_parallel` is how many tasks may run at the same time in the open workspace, 0 without a workspace or without a limit. `review_supported` is false where reviews do not run, which is on Windows |
 | `PUT /api/config` | Update server configuration (autoimplement, autotest, autosubmit, harness assignments). `review: true` answers 501 `review_unsupported` on Windows |
 | **Workspace management** | |
 | `GET /api/workspaces/browse` | List child directories for an absolute host path |

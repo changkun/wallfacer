@@ -87,18 +87,18 @@ func NewCommandRegistry() *CommandRegistry {
 	defs := []struct {
 		name, desc, usage, tmpl string
 	}{
-		{"summarize", "Produce a structured summary of the focused spec", "/summarize [words]", "summarize.tmpl"},
-		{"create", "Create a new spec file with proper frontmatter", "/create <title>", "create.tmpl"},
-		{"refine", "Update the spec against the current codebase state", "/refine [feedback]", "refine.tmpl"},
-		{"validate", "Check the focused spec against document model rules", "/validate", "validate.tmpl"},
-		{"impact", "Analyze what code and specs would be affected", "/impact", "impact.tmpl"},
-		{"status", "Update the focused spec's status", "/status <state>", "status.tmpl"},
-		{"break-down", "Decompose the focused spec into sub-specs or tasks", "/break-down [design|tasks]", "breakdown.tmpl"},
-		{"review-breakdown", "Validate a task breakdown for correctness", "/review-breakdown", "review-breakdown.tmpl"},
-		{"dispatch", "Dispatch the focused spec to the task board", "/dispatch", "dispatch.tmpl"},
-		{"review-impl", "Review implementation against the spec's criteria", "/review-impl [commit-range]", "review-impl.tmpl"},
-		{"diff", "Compare completed implementation against spec", "/diff [commit-range]", "diff.tmpl"},
-		{"wrapup", "Finalize a completed spec with outcome and status", "/wrapup", "wrapup.tmpl"},
+		{"summarize", "Summarize the spec", "/summarize [words]", "summarize.tmpl"},
+		{"create", "Write a new spec", "/create <title>", "create.tmpl"},
+		{"refine", "Bring the spec in step with the code", "/refine [feedback]", "refine.tmpl"},
+		{"validate", "Check the form of the spec", "/validate", "validate.tmpl"},
+		{"impact", "Find the code and the specs that a change would touch", "/impact", "impact.tmpl"},
+		{"status", "Change the status of the spec", "/status <state>", "status.tmpl"},
+		{"break-down", "Divide the spec into smaller specs or tasks", "/break-down [design|tasks]", "breakdown.tmpl"},
+		{"review-breakdown", "Check how the spec was divided", "/review-breakdown", "review-breakdown.tmpl"},
+		{"dispatch", "Make a task of the spec and put it on the board", "/dispatch", "dispatch.tmpl"},
+		{"review-impl", "Check the finished work against the criteria of the spec", "/review-impl [commit-range]", "review-impl.tmpl"},
+		{"diff", "Compare the finished work with the text of the spec", "/diff [commit-range]", "diff.tmpl"},
+		{"wrapup", "Finish the spec: write what came of it and set its status", "/wrapup", "wrapup.tmpl"},
 	}
 
 	for _, d := range defs {

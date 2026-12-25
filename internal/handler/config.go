@@ -131,6 +131,8 @@ func (h *Handler) visibleWorkspaces(ctx context.Context) []string {
 
 // activeGroupInfo describes a workspace group with open stores,
 // including per-status task counts for the frontend to display.
+//
+//ts:export ActiveGroup
 type activeGroupInfo struct {
 	Key        string `json:"key"`
 	InProgress int    `json:"in_progress"`
@@ -163,10 +165,83 @@ func (h *Handler) activeGroupInfos(ctx context.Context) []activeGroupInfo {
 	return infos
 }
 
+// configResponse is what the console needs to know about the server and the
+// open workspace.
+//
+//ts:export ServerSettings
+type configResponse struct {
+	Version              string `json:"version"`
+	WorkspaceBrowserPath string `json:"workspace_browser_path"` // where the folder browser starts
+	PromptsDir           string `json:"prompts_dir"`
+
+	Workspaces      []string          `json:"workspaces"` // the folders of the open workspace
+	WorkspaceID     string            `json:"workspace_id"`
+	WorkspaceGroups []keyedGroup      `json:"workspace_groups"`
+	ActiveGroups    []activeGroupInfo `json:"active_groups"`
+	MaxParallel     int               `json:"max_parallel"` // of the open workspace; 0 without a workspace or a limit
+
+	SandboxActivities []store.SandboxActivity              `json:"sandbox_activities"`
+	Sandboxes         []harness.ID                         `json:"sandboxes"`
+	DefaultSandbox    harness.ID                           `json:"default_sandbox"`
+	SandboxUsable     map[harness.ID]bool                  `json:"sandbox_usable"`
+	SandboxReasons    map[harness.ID]string                `json:"sandbox_reasons"` // why one cannot be used
+	ActivitySandboxes map[store.SandboxActivity]harness.ID `json:"activity_sandboxes"`
+	DefaultModel      string                               `json:"default_model"`
+
+	automationSwitches
+	ReviewSupported bool                 `json:"review_supported"` // whether reviews run on this computer; not on Windows
+	WatcherHealth   []watcherHealthEntry `json:"watcher_health"`
+
+	PayloadLimits          store.PayloadLimits `json:"payload_limits"`
+	TerminalEnabled        bool                `json:"terminal_enabled"`
+	AgentSessionWindowDays int                 `json:"agent_session_window_days"`
+
+	AuthEnabled         bool             `json:"auth_enabled"`
+	AuthRedirectEnabled bool             `json:"auth_redirect_enabled"`
+	AuthURL             string           `json:"auth_url,omitempty"`
+	GitHub              githubAuthStatus `json:"github"`
+}
+
+// automationSwitches says what the automation of the open workspace does by
+// itself.
+//
+//ts:export AutomationSwitches
+type automationSwitches struct {
+	Autoimplement bool `json:"autoimplement"`
+	Autotest      bool `json:"autotest"`
+	Autosubmit    bool `json:"autosubmit"`
+	Autosync      bool `json:"autosync"`
+	Autopush      bool `json:"autopush"`
+	Review        bool `json:"review"`
+}
+
+func (h *Handler) automationSwitches() automationSwitches {
+	return automationSwitches{
+		Autoimplement: h.AutoimplementEnabled(),
+		Autotest:      h.AutotestEnabled(),
+		Autosubmit:    h.AutosubmitEnabled(),
+		Autosync:      h.AutosyncEnabled(),
+		Autopush:      h.AutopushEnabled(),
+		Review:        h.ReviewEnabled(),
+	}
+}
+
+// keyedGroup is a workspace with the key that activeGroupInfo names it by.
+//
+//ts:export KeyedWorkspace
+type keyedGroup struct {
+	ID              string   `json:"id,omitempty"`
+	Name            string   `json:"name,omitempty"`
+	Workspaces      []string `json:"workspaces"`
+	Key             string   `json:"key"`
+	MaxParallel     *int     `json:"max_parallel,omitzero"`
+	MaxTestParallel *int     `json:"max_test_parallel,omitzero"`
+}
+
 // buildConfigResponse assembles the full configuration payload returned by
 // GET /api/config and reused by UpdateWorkspaces after a workspace switch.
 // When cfg is nil (env file not readable), sandbox-related fields use safe defaults.
-func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config) map[string]any {
+func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config) configResponse {
 	promptsDir := h.runner.Prompts().PromptsDir()
 	workspaces := h.currentWorkspaces()
 
@@ -216,17 +291,6 @@ func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config
 		}
 		groups = workspace.NormalizeGroups(groups)
 	}
-	// Enrich groups with their deterministic keys so the frontend can match
-	// them against activeGroupInfos entries. Per-group concurrency overrides
-	// ride along so the In-Progress column editor can show the current value.
-	type keyedGroup struct {
-		ID              string   `json:"id,omitempty"`
-		Name            string   `json:"name,omitempty"`
-		Workspaces      []string `json:"workspaces"`
-		Key             string   `json:"key"`
-		MaxParallel     *int     `json:"max_parallel,omitzero"`
-		MaxTestParallel *int     `json:"max_test_parallel,omitzero"`
-	}
 	keyedGroups := make([]keyedGroup, 0, len(groups))
 	for _, g := range groups {
 		// workspace_groups is the legacy path-switcher list. Dormant workspaces
@@ -272,67 +336,52 @@ func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config
 		}
 	}
 
-	resp := map[string]any{
-		"version":                   h.version,
-		"workspaces":                workspaces,
-		"workspace_id":              h.activeWorkspaceID(),
-		"workspace_browser_path":    workspaceBrowserPath,
-		"workspace_groups":          keyedGroups,
-		"prompts_dir":               promptsDir,
-		"sandbox_activities":        store.SandboxActivities,
-		"sandboxes":                 harness.All(),
-		"default_sandbox":           harness.Claude,
-		"sandbox_usable":            allSandboxesUsable(),
-		"sandbox_reasons":           map[string]string{},
-		"activity_sandboxes":        map[string]string{},
-		"autoimplement":             h.AutoimplementEnabled(),
-		"autotest":                  h.AutotestEnabled(),
-		"autosubmit":                h.AutosubmitEnabled(),
-		"autosync":                  h.AutosyncEnabled(),
-		"autopush":                  h.AutopushEnabled(),
-		"review":                    h.ReviewEnabled(),
-		"default_model":             "",
-		"payload_limits":            payloadLimits,
-		"watcher_health":            watcherHealth,
-		"active_groups":             h.activeGroupInfos(ctx),
-		"max_parallel":              maxParallel, // of the open workspace; 0 without a workspace or a limit
-		"terminal_enabled":          true,
-		"agent_session_window_days": 30,
-		"auth_enabled":              h.auth != nil,
-		"auth_redirect_enabled":     h.auth != nil && !h.redirectSignInOff,
-		"github":                    h.githubStatus(ctx),
-	}
-	if h.authURL != "" {
-		resp["auth_url"] = h.authURL
+	resp := configResponse{
+		Version:                h.version,
+		WorkspaceBrowserPath:   workspaceBrowserPath,
+		PromptsDir:             promptsDir,
+		Workspaces:             workspaces,
+		WorkspaceID:            h.activeWorkspaceID(),
+		WorkspaceGroups:        keyedGroups,
+		ActiveGroups:           h.activeGroupInfos(ctx),
+		MaxParallel:            maxParallel,
+		SandboxActivities:      store.SandboxActivities,
+		Sandboxes:              harness.All(),
+		DefaultSandbox:         harness.Claude,
+		SandboxUsable:          allSandboxesUsable(),
+		SandboxReasons:         map[harness.ID]string{},
+		ActivitySandboxes:      map[store.SandboxActivity]harness.ID{},
+		automationSwitches:     h.automationSwitches(),
+		ReviewSupported:        wadversarial.Supported.Load(),
+		WatcherHealth:          watcherHealth,
+		PayloadLimits:          payloadLimits,
+		TerminalEnabled:        true,
+		AgentSessionWindowDays: 30,
+		AuthEnabled:            h.auth != nil,
+		AuthRedirectEnabled:    h.auth != nil && !h.redirectSignInOff,
+		AuthURL:                h.authURL,
+		GitHub:                 h.githubStatus(ctx),
 	}
 	if cfg == nil {
 		return resp
 	}
 
-	sandboxes := availableSandboxes(*cfg)
-	sandboxUsable := allSandboxesUsable()
-	sandboxReasons := map[string]string{}
-
-	// Credential checks.
-	for _, sbox := range sandboxes {
-		if !sandboxUsable[sbox] {
-			continue
+	resp.Sandboxes = availableSandboxes(*cfg)
+	for _, id := range resp.Sandboxes {
+		if !resp.SandboxUsable[id] {
+			continue // no harness of this version
 		}
-		ok, reason := h.sandboxUsable(sbox)
-		sandboxUsable[sbox] = ok
+		ok, reason := h.sandboxUsable(id)
+		resp.SandboxUsable[id] = ok
 		if reason != "" {
-			sandboxReasons[string(sbox)] = reason
+			resp.SandboxReasons[id] = reason
 		}
 	}
-
-	resp["sandboxes"] = sandboxes
-	resp["default_sandbox"] = defaultSandbox(*cfg)
-	resp["sandbox_usable"] = sandboxUsable
-	resp["sandbox_reasons"] = sandboxReasons
-	resp["activity_sandboxes"] = cfg.SandboxByActivity()
-	resp["default_model"] = cfg.DefaultModel
-	resp["terminal_enabled"] = cfg.TerminalEnabled
-	resp["agent_session_window_days"] = cfg.AgentSessionWindowDays
+	resp.DefaultSandbox = defaultSandbox(*cfg)
+	resp.ActivitySandboxes = cfg.SandboxByActivity()
+	resp.DefaultModel = cfg.DefaultModel
+	resp.TerminalEnabled = cfg.TerminalEnabled
+	resp.AgentSessionWindowDays = cfg.AgentSessionWindowDays
 	return resp
 }
 
@@ -352,7 +401,7 @@ func (h *Handler) GetConfig(w http.ResponseWriter, r *http.Request) {
 
 // UpdateConfig handles PUT /api/config to update server-level settings.
 func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
-	req, ok := httpjson.DecodeBody[struct {
+	req, ok := decodeBody[struct {
 		Autoimplement    *bool                 `json:"autoimplement"`
 		Autotest         *bool                 `json:"autotest"`
 		Autosubmit       *bool                 `json:"autosubmit"`
@@ -379,7 +428,7 @@ func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.WorkspaceGroups != nil {
 		if err := workspace.SaveGroups(h.configDir, req.WorkspaceGroups); err != nil {
-			http.Error(w, "save workspace groups: "+err.Error(), http.StatusInternalServerError)
+			fail(w, r, failWorkspaceNotSaved, err)
 			return
 		}
 		h.reloadGroupLimits()
@@ -397,15 +446,7 @@ func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 		req.Autosubmit != nil || req.Autosync != nil {
 		h.persistCurrentGroupToggles()
 	}
-	resp := map[string]any{
-		"autoimplement": h.AutoimplementEnabled(),
-		"autotest":      h.AutotestEnabled(),
-		"autosubmit":    h.AutosubmitEnabled(),
-		"autosync":      h.AutosyncEnabled(),
-		"autopush":      h.AutopushEnabled(),
-		"review":        h.ReviewEnabled(),
-	}
-	httpjson.Write(w, http.StatusOK, resp)
+	httpjson.Write(w, http.StatusOK, h.automationSwitches())
 }
 
 // applyBoolToggle applies a tri-state bool field from a config update: when

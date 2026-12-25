@@ -39,6 +39,7 @@ var allChanges = []string{
 // Whoever looks at the work of a task sees the same: what it changed since it
 // began, committed or not, and nothing that others did meanwhile.
 func TestTaskDiff_IsTheSameForEveryReader(t *testing.T) {
+	t.Parallel()
 	repo := newRepo(t)
 	wt := changedWorktree(t, repo)
 	status := git(t, wt, "status", "--porcelain")
@@ -98,6 +99,7 @@ func TestTaskDiff_IsTheSameForEveryReader(t *testing.T) {
 
 // The automatic test gets the same diff as one that a person starts.
 func TestTaskDiff_AutomaticTestSeesUncommittedWork(t *testing.T) {
+	t.Parallel()
 	repo := newRepo(t)
 	a := newAPI(t, repo)
 	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, changedWorktree(t, repo))
@@ -115,6 +117,7 @@ func TestTaskDiff_AutomaticTestSeesUncommittedWork(t *testing.T) {
 
 // A diff that cannot be made is not an empty one: nothing is judged by it.
 func TestTaskDiff_FailureIsNotAnEmptyDiff(t *testing.T) {
+	t.Parallel()
 	repo := newRepo(t)
 	wt := changedWorktree(t, repo)
 	index := filepath.Join(git(t, wt, "rev-parse", "--absolute-git-dir"), "index")

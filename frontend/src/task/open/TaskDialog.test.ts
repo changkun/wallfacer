@@ -175,7 +175,7 @@ describe('beside the task', () => {
     } as never);
     expect(fact('Harness')).toBe('Claude Code');
     expect(fact('Model')).toBe('Opus 4.6');
-    expect(fact('Tokens')).toBe('10k in (9k cached), 2k out');
+    expect(fact('Tokens')).toMatch(/^10k in, 9k cached\s*2k out$/);
     expect(fact('Cost')).toBe('$1.50 of $2.00');
     expect(document.querySelector('.side__bar i')!.className).toBe('is-mid');
     expect(fact('Folder')).toBe('greeting');

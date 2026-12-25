@@ -44,6 +44,7 @@ func newTestHandlerWithPrompts(t *testing.T) (*Handler, *prompts.Manager) {
 // --- ListSystemPrompts ---
 
 func TestListSystemPrompts_ReturnsAll(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/system-prompts", nil)
 	w := httptest.NewRecorder()
@@ -73,6 +74,7 @@ func TestListSystemPrompts_ReturnsAll(t *testing.T) {
 }
 
 func TestListSystemPrompts_NoOverrideByDefault(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/system-prompts", nil)
 	w := httptest.NewRecorder()
@@ -91,6 +93,7 @@ func TestListSystemPrompts_NoOverrideByDefault(t *testing.T) {
 // --- GetSystemPrompt ---
 
 func TestGetSystemPrompt_KnownName(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/system-prompts/title", nil)
 	req.SetPathValue("name", "title")
@@ -109,6 +112,7 @@ func TestGetSystemPrompt_KnownName(t *testing.T) {
 }
 
 func TestGetSystemPrompt_UnknownName(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/system-prompts/nonexistent", nil)
 	req.SetPathValue("name", "nonexistent")
@@ -123,6 +127,7 @@ func TestGetSystemPrompt_UnknownName(t *testing.T) {
 // --- UpdateSystemPrompt ---
 
 func TestUpdateSystemPrompt_ValidTemplate(t *testing.T) {
+	t.Parallel()
 	h, mgr := newTestHandlerWithPrompts(t)
 
 	body, _ := json.Marshal(map[string]string{"content": "Custom: {{.Prompt}}"}, jsonopt.Write)
@@ -146,6 +151,7 @@ func TestUpdateSystemPrompt_ValidTemplate(t *testing.T) {
 // TestUpdateSystemPrompt_InvalidTemplate verifies that an invalid Go template
 // is rejected with status 422 Unprocessable Entity.
 func TestUpdateSystemPrompt_InvalidTemplate(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 
 	body, _ := json.Marshal(map[string]string{"content": "{{broken"}, jsonopt.Write)
@@ -165,6 +171,7 @@ func TestUpdateSystemPrompt_InvalidTemplate(t *testing.T) {
 // a typed struct context) is rejected with status 422 and the error body
 // contains "execution" so callers can distinguish it from a parse error.
 func TestUpdateSystemPrompt_ExecutionError(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 
 	// {{.FieldThatDoesNotExist}} parses fine but fails on execution against
@@ -185,6 +192,7 @@ func TestUpdateSystemPrompt_ExecutionError(t *testing.T) {
 }
 
 func TestUpdateSystemPrompt_UnknownName(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 
 	body, _ := json.Marshal(map[string]string{"content": "some content"}, jsonopt.Write)
@@ -202,6 +210,7 @@ func TestUpdateSystemPrompt_UnknownName(t *testing.T) {
 // --- DeleteSystemPrompt ---
 
 func TestDeleteSystemPrompt_ExistingOverride(t *testing.T) {
+	t.Parallel()
 	h, mgr := newTestHandlerWithPrompts(t)
 
 	// Create an override first.
@@ -225,6 +234,7 @@ func TestDeleteSystemPrompt_ExistingOverride(t *testing.T) {
 }
 
 func TestDeleteSystemPrompt_MissingOverride(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 
 	req := httptest.NewRequest(http.MethodDelete, "/api/system-prompts/title", nil)
@@ -238,6 +248,7 @@ func TestDeleteSystemPrompt_MissingOverride(t *testing.T) {
 }
 
 func TestDeleteSystemPrompt_UnknownName(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 
 	req := httptest.NewRequest(http.MethodDelete, "/api/system-prompts/nonexistent", nil)
@@ -253,6 +264,7 @@ func TestDeleteSystemPrompt_UnknownName(t *testing.T) {
 // TestUpdateSystemPrompt_DiskFailure answers a valid prompt that cannot be
 // stored with a fault of the server, not of the prompt.
 func TestUpdateSystemPrompt_DiskFailure(t *testing.T) {
+	t.Parallel()
 	h, mgr := newTestHandlerWithPrompts(t)
 	replaceWithDir(t, filepath.Join(mgr.PromptsDir(), "title.tmpl"))
 	rec := callRoute(t, h.UpdateSystemPrompt, http.MethodPut, "/", `{"content":"Custom: {{.Prompt}}"}`, "name", "title")

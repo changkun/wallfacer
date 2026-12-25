@@ -90,6 +90,7 @@ func reply(code int, body string) http.HandlerFunc {
 }
 
 func TestTaskPR_StatusReturnsTheOpenPull(t *testing.T) {
+	t.Parallel()
 	f := newTaskPRFixture(t, map[string]http.HandlerFunc{
 		"GET /repos/o/r/pulls": func(w http.ResponseWriter, r *http.Request) {
 			if got := r.URL.Query().Get("head"); got != "o:task/parser" {
@@ -116,6 +117,7 @@ func TestTaskPR_StatusReturnsTheOpenPull(t *testing.T) {
 // A branch without a pull request is a normal answer, not an error. It says
 // whether one can be opened, for which the branch has to be on GitHub.
 func TestTaskPR_StatusWithoutPull(t *testing.T) {
+	t.Parallel()
 	const branch = "GET /repos/o/r/branches/task/parser"
 	f := newTaskPRFixture(t, nil)
 	for status, want := range map[int]string{
@@ -132,6 +134,7 @@ func TestTaskPR_StatusWithoutPull(t *testing.T) {
 // A pull request for a branch that GitHub does not have is refused with that
 // reason. Another reason of GitHub stays what it is.
 func TestTaskPR_CreateNeedsThePushedBranch(t *testing.T) {
+	t.Parallel()
 	f := newTaskPRFixture(t, nil)
 	for status, want := range map[int]string{
 		http.StatusNotFound:            `"task_branch_not_pushed"`,
@@ -154,6 +157,7 @@ func TestTaskPR_CreateNeedsThePushedBranch(t *testing.T) {
 // Where there can be no pull request, the answer names no repository, and
 // GitHub is not asked. The person needs no connection to learn that.
 func TestTaskPR_StatusWhereThereCanBeNone(t *testing.T) {
+	t.Parallel()
 	f := newTaskPRFixture(t, nil)
 	f.h.SetGitHub(&github.Provider{Store: savedToken{}})
 	fresh := f.seed(t, store.TaskStatusBacklog, "")
@@ -167,6 +171,7 @@ func TestTaskPR_StatusWhereThereCanBeNone(t *testing.T) {
 }
 
 func TestTaskPR_CreateFillsMissingFieldsFromTheTask(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name, request, taskTitle string
 		title, body              string
@@ -200,6 +205,7 @@ func TestTaskPR_CreateFillsMissingFieldsFromTheTask(t *testing.T) {
 
 // A request that cannot be read creates nothing.
 func TestTaskPR_CreateRefusesABrokenBody(t *testing.T) {
+	t.Parallel()
 	f := newTaskPRFixture(t, nil)
 	for _, body := range []string{"{", `{"draft":"yes"}`} {
 		wantReply(t, f.post(f.id, "/pr", body), http.StatusBadRequest, `"code":"invalid_body"`)
@@ -207,6 +213,7 @@ func TestTaskPR_CreateRefusesABrokenBody(t *testing.T) {
 }
 
 func TestTaskPR_CommentGoesToTheOpenPull(t *testing.T) {
+	t.Parallel()
 	f := newTaskPRFixture(t, map[string]http.HandlerFunc{
 		"GET /repos/o/r/pulls":              reply(http.StatusOK, openPull),
 		"POST /repos/o/r/issues/7/comments": reply(http.StatusCreated, `{"body":"ready","user":{"login":"me"}}`),
@@ -219,6 +226,7 @@ func TestTaskPR_CommentGoesToTheOpenPull(t *testing.T) {
 }
 
 func TestTaskPR_CommentRefusals(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name, request string
 		routes        map[string]http.HandlerFunc
@@ -253,6 +261,7 @@ func TestTaskPR_CommentRefusals(t *testing.T) {
 // The pull request routes need a known task and a connected account, and the ones
 // that change something a GitHub branch. They ask GitHub for nothing otherwise.
 func TestTaskPR_Preconditions(t *testing.T) {
+	t.Parallel()
 	endpoints := []struct {
 		name, method, path, body string
 	}{
@@ -286,6 +295,7 @@ func TestTaskPR_Preconditions(t *testing.T) {
 
 // A GitHub failure keeps its meaning on the way to the browser.
 func TestTaskPR_GitHubErrorsKeepTheirMeaning(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name      string
 		github    int

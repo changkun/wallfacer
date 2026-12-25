@@ -63,6 +63,7 @@ func promptsOf(tasks []taskEntry) (list []string) {
 }
 
 func TestArchivedTasks_PagesHoldEachOnce(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	ids := a.seedArchived(t, "one", "two", "three", "four", "five")
 	live := a.seed(t, store.TaskStatusDone, "")
@@ -93,6 +94,7 @@ func TestArchivedTasks_PagesHoldEachOnce(t *testing.T) {
 }
 
 func TestArchivedTasks_Search(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	a.seedArchived(t, "fix the parser", "write docs", "test the Parser")
 	page := a.archive(t, "&q=PARSER&limit=1")
@@ -107,6 +109,7 @@ func TestArchivedTasks_Search(t *testing.T) {
 }
 
 func TestTaskList_QueryRefusals(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	for query, field := range map[string]string{
 		"archived=true&limit=0":     `"field":"limit"`,
@@ -124,6 +127,7 @@ func TestTaskList_QueryRefusals(t *testing.T) {
 }
 
 func TestGetTask_LiveArchivedAndDeleted(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	a.h.SetTombstoneRetention(3)
 	id := a.seed(t, store.TaskStatusDone, "")
@@ -159,6 +163,7 @@ func TestGetTask_LiveArchivedAndDeleted(t *testing.T) {
 }
 
 func TestDeletedTasks_LastDeletedFirst(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	wantReply(t, a.do(http.MethodGet, "/api/tasks/deleted", ""), http.StatusOK, "[]")
 	var ids []uuid.UUID
@@ -192,6 +197,7 @@ func (a *api) archiveDone(t *testing.T, body string) []uuid.UUID {
 }
 
 func TestArchiveDone(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	first, second := a.seed(t, store.TaskStatusDone, ""), a.seed(t, store.TaskStatusDone, "")
 	cancelled := a.seed(t, store.TaskStatusCancelled, "")
@@ -217,6 +223,7 @@ func TestArchiveDone(t *testing.T) {
 }
 
 func TestUnarchive(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	archived := a.seedArchived(t, "one", "two")
 	live := a.seed(t, store.TaskStatusDone, "")
@@ -232,6 +239,7 @@ func TestUnarchive(t *testing.T) {
 
 // When saving fails halfway, the answer names the tasks that were archived.
 func TestArchiveDone_NamesWhatWasDoneBeforeAFailure(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	first, second := a.seed(t, store.TaskStatusDone, ""), a.seed(t, store.TaskStatusDone, "")
 	a.b.failSavesAfter(1)
@@ -244,6 +252,7 @@ func TestArchiveDone_NamesWhatWasDoneBeforeAFailure(t *testing.T) {
 
 // A person sees and changes only the tasks of their organization.
 func TestTaskRecords_OfAnotherOrganizationAreHidden(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	ctx := t.Context()
 	theirs, err := a.s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "secret", OrgID: "acme"})
@@ -274,6 +283,7 @@ func TestTaskRecords_OfAnotherOrganizationAreHidden(t *testing.T) {
 }
 
 func TestMoveTask(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	created, err := a.s.CreateTasks(t.Context(), []store.TaskCreateOptions{{Prompt: "c"}, {Prompt: "b"}, {Prompt: "a"}})
 	must(t, err)

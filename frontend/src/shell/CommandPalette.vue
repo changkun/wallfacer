@@ -211,8 +211,12 @@ const domId = (r: PaletteRow | undefined) => (r ? `palette-${r.id}` : undefined)
   .palette {
     padding: 12px 8px;
   }
-  .palette-meta {
+  .palette-meta,
+  .palette-keys {
     display: none;
+  }
+  .palette-foot {
+    flex-wrap: wrap;
   }
 }
 </style>

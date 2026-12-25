@@ -54,6 +54,7 @@ func writeExplorerFile(t *testing.T, ws, relPath, content string) {
 }
 
 func TestCommitExplorerEdit_NewFile(t *testing.T) {
+	t.Parallel()
 	ws := initGitTestRepo(t)
 	writeExplorerFile(t, ws, "specs/foo.md", "# Foo\n")
 
@@ -78,6 +79,7 @@ func TestCommitExplorerEdit_NewFile(t *testing.T) {
 // makes an explorer edit revertible by the same mechanism the planning path
 // uses (git log --grep + git revert).
 func TestCommitExplorerEdit_TrailerGrepQueryable(t *testing.T) {
+	t.Parallel()
 	ws := initGitTestRepo(t)
 	writeExplorerFile(t, ws, "specs/foo.md", "# Foo\n")
 	if err := commitExplorerEdit(context.Background(), ws, "specs/foo.md"); err != nil {
@@ -97,6 +99,7 @@ func TestCommitExplorerEdit_TrailerGrepQueryable(t *testing.T) {
 // save must commit only the saved file, never sweeping in unrelated staged or
 // working-tree changes from a concurrent task or planning round.
 func TestCommitExplorerEdit_IsolatesUnrelatedChanges(t *testing.T) {
+	t.Parallel()
 	ws := initGitTestRepo(t)
 
 	// An unrelated change staged in the index, plus an unrelated dirty file.
@@ -125,6 +128,7 @@ func TestCommitExplorerEdit_IsolatesUnrelatedChanges(t *testing.T) {
 }
 
 func TestCommitExplorerEdit_NonGitWorkspace(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	writeExplorerFile(t, ws, "specs/foo.md", "# Foo\n")
 
@@ -137,6 +141,7 @@ func TestCommitExplorerEdit_NonGitWorkspace(t *testing.T) {
 }
 
 func TestCommitExplorerEdit_IdenticalContentNoOp(t *testing.T) {
+	t.Parallel()
 	ws := initGitTestRepo(t)
 	writeExplorerFile(t, ws, "specs/foo.md", "# Foo\n")
 	if err := commitExplorerEdit(context.Background(), ws, "specs/foo.md"); err != nil {
@@ -154,6 +159,7 @@ func TestCommitExplorerEdit_IdenticalContentNoOp(t *testing.T) {
 }
 
 func TestBuildExplorerCommitMessage(t *testing.T) {
+	t.Parallel()
 	got := buildExplorerCommitMessage("specs/intent/intent-commits.md")
 	want := "specs/intent/intent-commits.md(edit): update intent-commits.md\n\nEdit-Source: explorer"
 	if got != want {
@@ -162,6 +168,7 @@ func TestBuildExplorerCommitMessage(t *testing.T) {
 }
 
 func TestCommitExplorerEdit_LiteralPathspec(t *testing.T) {
+	t.Parallel()
 	for _, saved := range []string{"*.md", ":(glob)*.md", "[ab].md", "nested/[ab].md", "-a.md"} {
 		t.Run(saved, func(t *testing.T) {
 			if runtime.GOOS == "windows" && strings.ContainsAny(saved, ":*") {

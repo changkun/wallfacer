@@ -23,6 +23,7 @@ import (
 )
 
 func TestTaskAction_CompleteCommitsTheWork(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name      string
 		commitErr error
@@ -57,6 +58,7 @@ func TestTaskAction_CompleteCommitsTheWork(t *testing.T) {
 // The worktrees say whether there is work to commit. Some agents, and fleets
 // that work in a fixed sequence, name no session.
 func TestTaskAction_CompleteCommitsWhatHasWorktrees(t *testing.T) {
+	t.Parallel()
 	repo := newRepo(t)
 	for _, session := range []string{"", "sess-1"} {
 		a := newAPI(t)
@@ -76,6 +78,7 @@ func TestTaskAction_CompleteCommitsWhatHasWorktrees(t *testing.T) {
 
 // Work can only be committed from worktrees that are there.
 func TestTaskAction_CompleteNeedsWorktrees(t *testing.T) {
+	t.Parallel()
 	repo := newRepo(t)
 	cases := []struct {
 		name, worktree string
@@ -107,6 +110,7 @@ func TestTaskAction_CompleteNeedsWorktrees(t *testing.T) {
 // The test agent starts in a session of its own and is told what was asked,
 // what was reported and what changed.
 func TestTaskAction_TestPromptDescribesTheWork(t *testing.T) {
+	t.Parallel()
 	repo := newRepo(t)
 	wt := addWorktree(t, repo, "task/a")
 	commitFile(t, wt, "parser.go", "package parser\n")
@@ -156,6 +160,7 @@ func TestTaskAction_TestPromptDescribesTheWork(t *testing.T) {
 }
 
 func TestTaskAction_SyncContinuesTheSession(t *testing.T) {
+	t.Parallel()
 	repo := newRepo(t)
 	a := newAPI(t)
 	id := a.seedWith(t, store.TaskStatusFailed, "sess-1", repo, repo)
@@ -171,6 +176,7 @@ func TestTaskAction_SyncContinuesTheSession(t *testing.T) {
 // Cancelling the last live run of a routine stops the routine. Runs of other
 // routines and tasks that merely carry the tag have no such effect.
 func TestTaskAction_CancelStopsOnlyItsOwnRoutine(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	create := func(opts store.TaskCreateOptions) uuid.UUID {
 		t.Helper()
@@ -232,6 +238,7 @@ const (
 )
 
 func TestTaskAction_ReviewStoresTheVerdict(t *testing.T) {
+	t.Parallel()
 	adversarialtest.NeedEngine(t)
 	cases := []struct {
 		name, answer string
@@ -274,6 +281,7 @@ func TestTaskAction_ReviewStoresTheVerdict(t *testing.T) {
 // A review that fails leaves no verdict and can be asked for again, and
 // a second one is refused while the first still runs.
 func TestTaskAction_ReviewFailureAndSecondRequest(t *testing.T) {
+	t.Parallel()
 	adversarialtest.NeedEngine(t)
 	repo := newRepo(t)
 	a := newAPI(t)

@@ -133,6 +133,7 @@ func TestAuthOrgs_MultiOrgReturns200(t *testing.T) {
 // no session cookie means no access token to forward, so we match
 // /api/auth/me's 204-for-anonymous behavior.
 func TestAuthOrgs_NoSessionReturns204(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAuth(&fakeAuthClientWithSession{sess: nil, err: http.ErrNoCookie})
 
@@ -148,6 +149,7 @@ func TestAuthOrgs_NoSessionReturns204(t *testing.T) {
 // TestAuthOrgs_LocalModeReturns204 covers the local-mode path: no auth
 // client configured at all.
 func TestAuthOrgs_LocalModeReturns204(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/auth/orgs", nil)
 	w := httptest.NewRecorder()
@@ -217,6 +219,7 @@ func TestPatchAuthMe_NonMemberReturns403(t *testing.T) {
 
 // TestPatchAuthMe_Unauthenticated401 covers the no-session case.
 func TestPatchAuthMe_Unauthenticated401(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAuth(&fakeAuthClientWithSession{sess: nil, err: http.ErrNoCookie})
 
@@ -236,6 +239,7 @@ func TestPatchAuthMe_Unauthenticated401(t *testing.T) {
 // /login?org_id= which the auth service reads as "clear
 // active_org on this SSO session".
 func TestPatchAuthMe_EmptyOrgIDSwitchesToPersonal(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAuth(&fakeAuthClientWithSession{sess: &oidc.Session{AccessToken: "tok"}})
 
@@ -273,6 +277,7 @@ func TestPatchAuthMe_EmptyOrgIDSwitchesToPersonal(t *testing.T) {
 // that cookie, not the prefixed default. A cookie jar stands in for the
 // browser, so the assertion is on the session it still presents afterwards.
 func TestOrgSwitch_PlainHTTP_ClearsTheSessionTheBrowserHolds(t *testing.T) {
+	t.Parallel()
 	endpoints := map[string]func(*Handler, http.ResponseWriter, *http.Request){
 		"SwitchOrg":   (*Handler).SwitchOrg,
 		"PatchAuthMe": (*Handler).PatchAuthMe,
@@ -346,6 +351,7 @@ func TestOrgSwitch_PlainHTTP_ClearsTheSessionTheBrowserHolds(t *testing.T) {
 // end in a /login that cannot complete, so it is refused with the same error
 // as /login and the session cookie is left in place.
 func TestOrgSwitch_RedirectSignInOff_KeepsSession(t *testing.T) {
+	t.Parallel()
 	endpoints := map[string]func(*Handler, http.ResponseWriter, *http.Request){
 		"SwitchOrg":   (*Handler).SwitchOrg,
 		"PatchAuthMe": (*Handler).PatchAuthMe,

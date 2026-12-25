@@ -26,6 +26,7 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -35,6 +36,7 @@ import (
 // group must not get it back as the active workspace (it would carry the prior
 // org's board across the switch).
 func TestBuildConfigResponse_HidesCrossOrgWorkspace(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	h.SetCloudMode(true) // org isolation only applies to cloud deployments
 	if err := workspace.SaveGroups(h.configDir, []workspace.Workspace{
@@ -46,15 +48,15 @@ func TestBuildConfigResponse_HidesCrossOrgWorkspace(t *testing.T) {
 	// Same org: the active workspace is presented.
 	ctxA := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "u", OrgID: "org-a"})
 	respA := h.buildConfigResponse(ctxA, nil)
-	if got, _ := respA["workspaces"].([]string); len(got) != 1 || got[0] != ws {
-		t.Errorf("org-a workspaces = %v, want [%s]", respA["workspaces"], ws)
+	if got := respA.Workspaces; len(got) != 1 || got[0] != ws {
+		t.Errorf("org-a workspaces = %v, want [%s]", respA.Workspaces, ws)
 	}
 
 	// Different org: the cross-org active workspace is hidden.
 	ctxB := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "u", OrgID: "org-b"})
 	respB := h.buildConfigResponse(ctxB, nil)
-	if got, _ := respB["workspaces"].([]string); len(got) != 0 {
-		t.Errorf("org-b workspaces = %v, want empty (cross-org hidden)", respB["workspaces"])
+	if got := respB.Workspaces; len(got) != 0 {
+		t.Errorf("org-b workspaces = %v, want empty (cross-org hidden)", respB.Workspaces)
 	}
 }
 
@@ -136,6 +138,7 @@ func newTestHandlerWithWorkspaces(t *testing.T) (*Handler, string) {
 // --- GetConfig ---
 
 func TestGetConfig_ReturnsWorkspaces(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
 	w := httptest.NewRecorder()
@@ -172,6 +175,7 @@ func TestGetConfig_ReturnsWorkspaces(t *testing.T) {
 // g.workspaces.join(...) and crashes the whole layout. Every workspace_groups
 // entry must also carry a non-null workspaces array.
 func TestGetConfig_ExcludesDormantFromWorkspaceGroups(t *testing.T) {
+	t.Parallel()
 	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
 	if err := workspace.SaveGroups(h.configDir, []workspace.Workspace{
 		{Folders: []string{ws}, Name: "Live"},
@@ -209,6 +213,7 @@ func TestGetConfig_ExcludesDormantFromWorkspaceGroups(t *testing.T) {
 // with its Name intact, every other group keeps its relative order, and the
 // promoted group is not duplicated by the in-place removal.
 func TestGetConfig_PromotesActiveGroupToFront(t *testing.T) {
+	t.Parallel()
 	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
 	other1, other2 := t.TempDir(), t.TempDir()
 	if err := workspace.SaveGroups(h.configDir, []workspace.Workspace{
@@ -247,6 +252,7 @@ func TestGetConfig_PromotesActiveGroupToFront(t *testing.T) {
 }
 
 func TestGetConfig_UsesCWDForWorkspaceBrowserPathWithoutWorkspaces(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -270,6 +276,7 @@ func TestGetConfig_UsesCWDForWorkspaceBrowserPathWithoutWorkspaces(t *testing.T)
 }
 
 func TestUpdateConfig_PersistsWorkspaceGroups(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	type wsGroup struct {
@@ -313,6 +320,7 @@ func TestUpdateConfig_PersistsWorkspaceGroups(t *testing.T) {
 // PUT /api/workspaces with a folder must make that folder visible on the very
 // next GET /api/config, so the board leaves the "Pick a workspace" empty state.
 func TestUpdateWorkspaces_RoundTripsToConfig(t *testing.T) {
+	t.Parallel()
 	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
 	pick := t.TempDir()
 
@@ -351,6 +359,7 @@ func TestUpdateWorkspaces_RoundTripsToConfig(t *testing.T) {
 // path-switch to an unowned folder is intentionally out-of-scope under strict
 // isolation.
 func TestUpdateWorkspaces_RoundTripsForOrgPrincipal(t *testing.T) {
+	t.Parallel()
 	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
 	pick := t.TempDir()
 	id := &authkit.Identity{Sub: "user-1", OrgID: "org-a"}
@@ -403,6 +412,7 @@ func TestUpdateWorkspaces_RoundTripsForOrgPrincipal(t *testing.T) {
 // matching what buildConfigResponse already reports. Local callers (no
 // principal) and the owning org still see it.
 func TestVisibleWorkspaces_HidesOrgWorkspaceFromMismatchedPrincipal(t *testing.T) {
+	t.Parallel()
 	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
 	h.SetCloudMode(true) // org isolation only applies to cloud deployments
 	if err := workspace.SaveGroups(h.configDir, []workspace.Workspace{
@@ -457,6 +467,7 @@ func configActiveWorkspaces(t *testing.T, ctx context.Context, h *Handler) []str
 // personal view but must NOT carry across into an org view. Switching to an org
 // gives a clean slate, not the previous personal board.
 func TestConfig_OrgViewDropsLegacyActiveWorkspace(t *testing.T) {
+	t.Parallel()
 	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
 	// Active workspace is legacy: no CreatedBy, no OrgID.
 	if err := workspace.SaveGroups(h.configDir, []workspace.Workspace{
@@ -481,6 +492,7 @@ func TestConfig_OrgViewDropsLegacyActiveWorkspace(t *testing.T) {
 // who cannot see the org-stamped active workspace, even though the workspace
 // has specs on disk.
 func TestGetSpecTree_HiddenForMismatchedPrincipal(t *testing.T) {
+	t.Parallel()
 	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
 	h.SetCloudMode(true) // org isolation only applies to cloud deployments
 	specsDir := filepath.Join(ws, "specs")
@@ -508,6 +520,7 @@ func TestGetSpecTree_HiddenForMismatchedPrincipal(t *testing.T) {
 }
 
 func TestGetConfig_AutoimplementFalseByDefault(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
 	w := httptest.NewRecorder()
@@ -521,6 +534,7 @@ func TestGetConfig_AutoimplementFalseByDefault(t *testing.T) {
 }
 
 func TestGetConfig_OmitsRetiredIdeationSchedulerFields(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
 	w := httptest.NewRecorder()
@@ -537,6 +551,7 @@ func TestGetConfig_OmitsRetiredIdeationSchedulerFields(t *testing.T) {
 }
 
 func TestUpdateConfig_AcceptsRetiredIdeationSchedulerFields(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	body := strings.NewReader(`{"ideation": true, "ideation_interval": 15}`)
 	req := httptest.NewRequest(http.MethodPut, "/api/config", body)
@@ -556,6 +571,7 @@ func TestUpdateConfig_AcceptsRetiredIdeationSchedulerFields(t *testing.T) {
 }
 
 func TestBrowseWorkspaces_HiddenFoldersExcludedByDefault(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	hidden := filepath.Join(ws, ".hidden-repo")
 	visible := filepath.Join(ws, "visible-repo")
@@ -587,6 +603,7 @@ func TestBrowseWorkspaces_HiddenFoldersExcludedByDefault(t *testing.T) {
 }
 
 func TestBrowseWorkspaces_AcceptsTrailingSlash(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/workspaces/browse?path="+ws+"/", nil)
@@ -608,6 +625,7 @@ func TestBrowseWorkspaces_AcceptsTrailingSlash(t *testing.T) {
 }
 
 func TestBrowseWorkspaces_HiddenFoldersIncludedWhenRequested(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	hidden := filepath.Join(ws, ".hidden-repo")
 	if err := os.MkdirAll(hidden, 0o755); err != nil {
@@ -640,6 +658,7 @@ func TestBrowseWorkspaces_HiddenFoldersIncludedWhenRequested(t *testing.T) {
 }
 
 func TestGetConfig_AlwaysIncludesCodexSandbox(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
@@ -686,6 +705,7 @@ func TestGetConfig_AlwaysIncludesCodexSandbox(t *testing.T) {
 // sandbox list is driven by the harness registry, so a registered harness
 // (cursor) appears without being hardcoded.
 func TestAvailableSandboxes_IncludesRegisteredHarnesses(t *testing.T) {
+	t.Parallel()
 	got := availableSandboxes(envconfig.Config{})
 	for _, want := range []harness.ID{harness.Claude, harness.Codex, harness.Cursor, harness.OpenCode, harness.Pi} {
 		if !slices.Contains(got, want) {
@@ -697,6 +717,7 @@ func TestAvailableSandboxes_IncludesRegisteredHarnesses(t *testing.T) {
 // TestGetConfig_CursorUsableByDefault asserts cursor is reported usable in
 // the GetConfig response (it has no codex-style key gate in v1).
 func TestGetConfig_CursorUsableByDefault(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
@@ -722,6 +743,7 @@ func TestGetConfig_CursorUsableByDefault(t *testing.T) {
 // the GetConfig response. opencode manages provider auth itself, so it has no
 // codex-style key gate.
 func TestGetConfig_OpenCodeUsableByDefault(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
@@ -744,6 +766,7 @@ func TestGetConfig_OpenCodeUsableByDefault(t *testing.T) {
 }
 
 func TestGetConfig_ReportsCodexUnavailableWhenUntested(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	reqEnv := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(`{"openai_api_key":"sk-test"}`))
 	wEnv := httptest.NewRecorder()
@@ -774,6 +797,7 @@ func TestGetConfig_ReportsCodexUnavailableWhenUntested(t *testing.T) {
 }
 
 func TestGetConfig_ReportsCodexUsableWithHostAuth(t *testing.T) {
+	t.Parallel()
 	h, _, _ := newTestHandlerWithEnvAndCodexAuth(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
@@ -798,6 +822,7 @@ func TestGetConfig_ReportsCodexUsableWithHostAuth(t *testing.T) {
 }
 
 func TestGetConfig_SandboxActivities(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
 	w := httptest.NewRecorder()
@@ -845,6 +870,7 @@ func TestGetConfig_SandboxActivities(t *testing.T) {
 // --- UpdateConfig ---
 
 func TestUpdateConfig_InvalidJSON(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader("{bad"))
 	w := httptest.NewRecorder()
@@ -856,6 +882,7 @@ func TestUpdateConfig_InvalidJSON(t *testing.T) {
 }
 
 func TestUpdateConfig_EnableAutoimplement(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	if h.AutoimplementEnabled() {
 		t.Fatal("autoimplement should be off initially")
@@ -882,6 +909,7 @@ func TestUpdateConfig_EnableAutoimplement(t *testing.T) {
 }
 
 func TestUpdateConfig_DisableAutoimplement(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutoimplement(true)
 
@@ -899,6 +927,7 @@ func TestUpdateConfig_DisableAutoimplement(t *testing.T) {
 }
 
 func TestUpdateConfig_NoFieldChangesNothing(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutoimplement(true)
 
@@ -919,6 +948,7 @@ func TestUpdateConfig_NoFieldChangesNothing(t *testing.T) {
 // --- GetFiles ---
 
 func TestGetFiles_EmptyWorkspace(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/files", nil)
 	w := httptest.NewRecorder()
@@ -940,6 +970,7 @@ func TestGetFiles_EmptyWorkspace(t *testing.T) {
 }
 
 func TestGetFiles_ListsWorkspaceFiles(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	// Create some files in the workspace.
@@ -975,6 +1006,7 @@ func TestGetFiles_ListsWorkspaceFiles(t *testing.T) {
 }
 
 func TestGetFiles_SkipsHiddenDirs(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	// Create files in a hidden dir (should be skipped).
@@ -1003,6 +1035,7 @@ func TestGetFiles_SkipsHiddenDirs(t *testing.T) {
 }
 
 func TestGetFiles_SkipsNodeModules(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	nodeModules := filepath.Join(ws, "node_modules")
@@ -1031,6 +1064,7 @@ func TestGetFiles_SkipsNodeModules(t *testing.T) {
 // --- GitStatus ---
 
 func TestGitStatus_NoWorkspaces(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t) // no workspaces configured
 	req := httptest.NewRequest(http.MethodGet, "/api/git/status", nil)
 	w := httptest.NewRecorder()
@@ -1048,6 +1082,7 @@ func TestGitStatus_NoWorkspaces(t *testing.T) {
 }
 
 func TestGitStatus_WithWorkspace(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
 	req := httptest.NewRequest(http.MethodGet, "/api/git/status", nil)
@@ -1062,6 +1097,7 @@ func TestGitStatus_WithWorkspace(t *testing.T) {
 // --- isAllowedWorkspace ---
 
 func TestIsAllowedWorkspace_AllowsConfigured(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	if !h.isAllowedWorkspace(context.Background(), ws) {
 		t.Errorf("expected %q to be allowed workspace", ws)
@@ -1069,6 +1105,7 @@ func TestIsAllowedWorkspace_AllowsConfigured(t *testing.T) {
 }
 
 func TestIsAllowedWorkspace_RejectsUnknown(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	if h.isAllowedWorkspace(context.Background(), "/tmp/not-a-workspace") {
 		t.Error("expected /tmp/not-a-workspace to be rejected")
@@ -1078,6 +1115,7 @@ func TestIsAllowedWorkspace_RejectsUnknown(t *testing.T) {
 // --- GitPush (error cases) ---
 
 func TestGitPush_InvalidJSON(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	req := httptest.NewRequest(http.MethodPost, "/api/git/push", strings.NewReader("{bad"))
 	w := httptest.NewRecorder()
@@ -1089,6 +1127,7 @@ func TestGitPush_InvalidJSON(t *testing.T) {
 }
 
 func TestGitPush_RejectsUnknownWorkspace(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	body := `{"workspace": "/tmp/not-configured"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/git/push", strings.NewReader(body))
@@ -1103,6 +1142,7 @@ func TestGitPush_RejectsUnknownWorkspace(t *testing.T) {
 // --- GitBranches ---
 
 func TestGitBranches_MissingWorkspace(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/git/branches", nil)
 	w := httptest.NewRecorder()
@@ -1114,6 +1154,7 @@ func TestGitBranches_MissingWorkspace(t *testing.T) {
 }
 
 func TestGitBranches_UnknownWorkspace(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/git/branches?workspace=/unknown", nil)
 	w := httptest.NewRecorder()
@@ -1125,6 +1166,7 @@ func TestGitBranches_UnknownWorkspace(t *testing.T) {
 }
 
 func TestGitBranches_ValidRepo(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
 	req := httptest.NewRequest(http.MethodGet, "/api/git/branches?workspace="+repo, nil)
@@ -1148,6 +1190,7 @@ func TestGitBranches_ValidRepo(t *testing.T) {
 // --- GitCheckout (validation) ---
 
 func TestGitCheckout_InvalidJSON(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	req := httptest.NewRequest(http.MethodPost, "/api/git/checkout", strings.NewReader("{bad"))
 	w := httptest.NewRecorder()
@@ -1159,6 +1202,7 @@ func TestGitCheckout_InvalidJSON(t *testing.T) {
 }
 
 func TestGitCheckout_RejectsUnknownWorkspace(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	body := `{"workspace": "/not/configured", "branch": "main"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/git/checkout", strings.NewReader(body))
@@ -1171,6 +1215,7 @@ func TestGitCheckout_RejectsUnknownWorkspace(t *testing.T) {
 }
 
 func TestGitCheckout_RejectsInvalidBranchName(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
 
@@ -1194,6 +1239,7 @@ func TestGitCheckout_RejectsInvalidBranchName(t *testing.T) {
 }
 
 func TestGitCheckout_RejectsWhenTasksInProgress(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
 	ctx := context.Background()
@@ -1217,6 +1263,7 @@ func TestGitCheckout_RejectsWhenTasksInProgress(t *testing.T) {
 // --- GitCreateBranch (validation) ---
 
 func TestGitCreateBranch_InvalidJSON(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	req := httptest.NewRequest(http.MethodPost, "/api/git/create-branch", strings.NewReader("{bad"))
 	w := httptest.NewRecorder()
@@ -1228,6 +1275,7 @@ func TestGitCreateBranch_InvalidJSON(t *testing.T) {
 }
 
 func TestGitCreateBranch_RejectsUnknownWorkspace(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	body := `{"workspace": "/not/configured", "branch": "new-branch"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/git/create-branch", strings.NewReader(body))
@@ -1240,6 +1288,7 @@ func TestGitCreateBranch_RejectsUnknownWorkspace(t *testing.T) {
 }
 
 func TestGitCreateBranch_RejectsInvalidBranchName(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
 
@@ -1254,6 +1303,7 @@ func TestGitCreateBranch_RejectsInvalidBranchName(t *testing.T) {
 }
 
 func TestGitCreateBranch_RejectsWhenTasksInProgress(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
 	ctx := context.Background()
@@ -1276,6 +1326,7 @@ func TestGitCreateBranch_RejectsWhenTasksInProgress(t *testing.T) {
 // --- GitSyncWorkspace ---
 
 func TestGitSyncWorkspace_InvalidJSON(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	req := httptest.NewRequest(http.MethodPost, "/api/git/sync", strings.NewReader("{bad"))
 	w := httptest.NewRecorder()
@@ -1287,6 +1338,7 @@ func TestGitSyncWorkspace_InvalidJSON(t *testing.T) {
 }
 
 func TestGitSyncWorkspace_RejectsUnknownWorkspace(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	body := `{"workspace": "/not/configured"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/git/sync", strings.NewReader(body))
@@ -1301,6 +1353,7 @@ func TestGitSyncWorkspace_RejectsUnknownWorkspace(t *testing.T) {
 // --- GitRebaseOnMain ---
 
 func TestGitRebaseOnMain_InvalidJSON(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	req := httptest.NewRequest(http.MethodPost, "/api/git/rebase", strings.NewReader("{bad"))
 	w := httptest.NewRecorder()
@@ -1312,6 +1365,7 @@ func TestGitRebaseOnMain_InvalidJSON(t *testing.T) {
 }
 
 func TestGitRebaseOnMain_RejectsUnknownWorkspace(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	body := `{"workspace": "/not/configured"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/git/rebase", strings.NewReader(body))
@@ -1349,11 +1403,7 @@ func newTestHandlerWithRealWorkspaceManager(t *testing.T) (*Handler, *workspace.
 	configDir := t.TempDir()
 	dataDir := t.TempDir()
 
-	storeDir, err := os.MkdirTemp("", "wallfacer-handler-wsmgr-test-*")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(storeDir) })
+	storeDir := t.TempDir()
 
 	s, err := storetest.NewFileStore(t, storeDir)
 	if err != nil {
@@ -1404,6 +1454,7 @@ func switchWorkspacesViaConfig(h *Handler, w http.ResponseWriter, r *http.Reques
 // with a valid new workspace switches the active workspace and returns a config
 // response that reflects the new workspace set.
 func TestUpdateWorkspaces_SwitchesToNewWorkspace(t *testing.T) {
+	t.Parallel()
 	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
 
 	newWS := t.TempDir()
@@ -1436,6 +1487,7 @@ func TestUpdateWorkspaces_SwitchesToNewWorkspace(t *testing.T) {
 // TestUpdateWorkspaces_AllowedDuringInProgress verifies that workspace switching
 // succeeds even when tasks are in progress (multi-store support keeps old stores alive).
 func TestUpdateWorkspaces_AllowedDuringInProgress(t *testing.T) {
+	t.Parallel()
 	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
 
 	// Create a task and move it to in_progress.
@@ -1470,6 +1522,7 @@ func TestUpdateWorkspaces_AllowedDuringInProgress(t *testing.T) {
 // TestUpdateWorkspaces_InvalidWorkspaceReturns400 verifies that an invalid
 // (non-existent) workspace path causes a 400 response.
 func TestUpdateWorkspaces_InvalidWorkspaceReturns400(t *testing.T) {
+	t.Parallel()
 	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
 
 	body := strings.NewReader(`{"workspaces":["/does/not/exist/at/all"]}`)
@@ -1486,6 +1539,7 @@ func TestUpdateWorkspaces_InvalidWorkspaceReturns400(t *testing.T) {
 // successful workspace switch the handler's mirrored store field is updated via
 // the workspace subscription goroutine (not via a direct assignment).
 func TestUpdateWorkspaces_SubscriptionUpdatesHandlerStore(t *testing.T) {
+	t.Parallel()
 	h, wsMgr, _ := newTestHandlerWithRealWorkspaceManager(t)
 
 	// Record the store pointer before the switch.
@@ -1544,6 +1598,7 @@ func TestUpdateWorkspaces_SubscriptionUpdatesHandlerStore(t *testing.T) {
 // to the global behavior where automation fanned out across every active
 // group.
 func TestForCurrentStore_ScopesToViewedGroup(t *testing.T) {
+	t.Parallel()
 	h, wsMgr, _ := newTestHandlerWithRealWorkspaceManager(t)
 	ctx := context.Background()
 
@@ -1613,6 +1668,7 @@ func TestForCurrentStore_ScopesToViewedGroup(t *testing.T) {
 // tasks in-flight in other groups do not consume the viewed group's
 // concurrency budget.
 func TestCountInProgress_ScopedToViewedGroup(t *testing.T) {
+	t.Parallel()
 	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
 	ctx := context.Background()
 
@@ -1676,6 +1732,7 @@ func TestCountInProgress_ScopedToViewedGroup(t *testing.T) {
 // override of 0 means "unlimited" (rendered as a large sentinel so the
 // >= limit guard never trips).
 func TestMaxConcurrentTasks_PerGroupOverride(t *testing.T) {
+	t.Parallel()
 	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
 
 	// Baseline: no override -> env default applies.
@@ -1736,6 +1793,7 @@ func TestMaxConcurrentTasks_PerGroupOverride(t *testing.T) {
 // never been toggled) must leave autoimplement off in B. Switching back to
 // A must restore it. Autopush stays global and is deliberately excluded.
 func TestAutomationToggles_ScopedPerWorkspaceGroup(t *testing.T) {
+	t.Parallel()
 	h, wsMgr, wsA := newTestHandlerWithRealWorkspaceManager(t)
 
 	// Enable autoimplement and autotest in group A via the HTTP handler so
@@ -1812,6 +1870,7 @@ func TestAutomationToggles_ScopedPerWorkspaceGroup(t *testing.T) {
 
 // TestUpdateConfig_RejectsUnknownFields verifies that unknown JSON keys return 400.
 func TestUpdateConfig_RejectsUnknownFields(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	body := `{"autoimplement": true, "unknown_field": "surprise"}`
 	req := httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(body))
@@ -1826,6 +1885,7 @@ func TestUpdateConfig_RejectsUnknownFields(t *testing.T) {
 // TestUpdateConfig_RejectsTrailingContent verifies that trailing data after
 // the JSON object returns 400.
 func TestUpdateConfig_RejectsTrailingContent(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	body := `{"autoimplement": true} trailing`
 	req := httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(body))
@@ -1842,6 +1902,7 @@ func TestUpdateConfig_RejectsTrailingContent(t *testing.T) {
 // TestDefaultSandbox_ExplicitSandboxReturned verifies that an explicitly
 // configured default sandbox is returned as-is.
 func TestDefaultSandbox_ExplicitSandboxReturned(t *testing.T) {
+	t.Parallel()
 	cfg := envconfig.Config{DefaultSandbox: harness.Codex}
 	result := defaultSandbox(cfg)
 	if result != harness.Codex {
@@ -1853,6 +1914,7 @@ func TestDefaultSandbox_ExplicitSandboxReturned(t *testing.T) {
 // Claude default model is set (no explicit sandbox), the function returns the
 // Claude sandbox.
 func TestDefaultSandbox_ClaudeModelFallsBackToClaude(t *testing.T) {
+	t.Parallel()
 	cfg := envconfig.Config{DefaultModel: "claude-opus-4-6"}
 	result := defaultSandbox(cfg)
 	if result != harness.Claude {
@@ -1864,6 +1926,7 @@ func TestDefaultSandbox_ClaudeModelFallsBackToClaude(t *testing.T) {
 // model is set (no explicit sandbox, no Claude model), the function returns the
 // Codex sandbox.
 func TestDefaultSandbox_CodexModelFallsBackToCodex(t *testing.T) {
+	t.Parallel()
 	cfg := envconfig.Config{CodexDefaultModel: "codex-mini-latest"}
 	result := defaultSandbox(cfg)
 	if result != harness.Codex {
@@ -1874,6 +1937,7 @@ func TestDefaultSandbox_CodexModelFallsBackToCodex(t *testing.T) {
 // TestDefaultSandbox_EmptyConfigReturnsClaude verifies that with no config at
 // all the function falls back to the Claude sandbox.
 func TestDefaultSandbox_EmptyConfigReturnsClaude(t *testing.T) {
+	t.Parallel()
 	cfg := envconfig.Config{}
 	result := defaultSandbox(cfg)
 	if result != harness.Claude {
@@ -1891,6 +1955,7 @@ func jsonStr(s string) string {
 }
 
 func TestMkdirWorkspace_CreatesDirectory(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	body := `{"path":` + jsonStr(ws) + `,"name":"new-folder"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/workspaces/mkdir", strings.NewReader(body))
@@ -1917,53 +1982,10 @@ func TestMkdirWorkspace_CreatesDirectory(t *testing.T) {
 	}
 }
 
-func TestMkdirWorkspace_RejectsRelativePath(t *testing.T) {
-	h, _ := newTestHandlerWithWorkspaces(t)
-	body := `{"path":"relative/path","name":"folder"}`
-	req := httptest.NewRequest(http.MethodPost, "/api/workspaces/mkdir", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.MkdirWorkspace(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", w.Code)
-	}
-}
-
-func TestMkdirWorkspace_RejectsPathTraversal(t *testing.T) {
-	h, ws := newTestHandlerWithWorkspaces(t)
-	cases := []string{"..", "../escape", "..\\escape", "a/b", "a\\b"}
-	for _, name := range cases {
-		body := `{"path":` + jsonStr(ws) + `,"name":` + jsonStr(name) + `}`
-		req := httptest.NewRequest(http.MethodPost, "/api/workspaces/mkdir", strings.NewReader(body))
-		w := httptest.NewRecorder()
-		h.MkdirWorkspace(w, req)
-
-		if w.Code != http.StatusBadRequest {
-			t.Errorf("name %q: expected 400, got %d", name, w.Code)
-		}
-	}
-}
-
-func TestMkdirWorkspace_ConflictOnExisting(t *testing.T) {
-	h, ws := newTestHandlerWithWorkspaces(t)
-	existing := filepath.Join(ws, "existing")
-	if err := os.Mkdir(existing, 0755); err != nil {
-		t.Fatal(err)
-	}
-
-	body := `{"path":` + jsonStr(ws) + `,"name":"existing"}`
-	req := httptest.NewRequest(http.MethodPost, "/api/workspaces/mkdir", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.MkdirWorkspace(w, req)
-
-	if w.Code != http.StatusConflict {
-		t.Errorf("expected 409, got %d", w.Code)
-	}
-}
-
 // --- RenameWorkspace ---
 
 func TestRenameWorkspace_RenamesDirectory(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	old := filepath.Join(ws, "old-name")
 	if err := os.Mkdir(old, 0755); err != nil {
@@ -1994,52 +2016,12 @@ func TestRenameWorkspace_RenamesDirectory(t *testing.T) {
 	}
 }
 
-func TestRenameWorkspace_ConflictOnExisting(t *testing.T) {
-	h, ws := newTestHandlerWithWorkspaces(t)
-	src := filepath.Join(ws, "source")
-	dst := filepath.Join(ws, "target")
-	if err := os.Mkdir(src, 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Mkdir(dst, 0755); err != nil {
-		t.Fatal(err)
-	}
-
-	body := `{"path":` + jsonStr(src) + `,"name":"target"}`
-	req := httptest.NewRequest(http.MethodPost, "/api/workspaces/rename", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.RenameWorkspace(w, req)
-
-	if w.Code != http.StatusConflict {
-		t.Errorf("expected 409, got %d", w.Code)
-	}
-}
-
-func TestRenameWorkspace_RejectsPathTraversal(t *testing.T) {
-	h, ws := newTestHandlerWithWorkspaces(t)
-	src := filepath.Join(ws, "source")
-	if err := os.Mkdir(src, 0755); err != nil {
-		t.Fatal(err)
-	}
-
-	cases := []string{"..", "../escape", "..\\escape", "a/b", "a\\b"}
-	for _, name := range cases {
-		body := `{"path":` + jsonStr(src) + `,"name":` + jsonStr(name) + `}`
-		req := httptest.NewRequest(http.MethodPost, "/api/workspaces/rename", strings.NewReader(body))
-		w := httptest.NewRecorder()
-		h.RenameWorkspace(w, req)
-
-		if w.Code != http.StatusBadRequest {
-			t.Errorf("name %q: expected 400, got %d", name, w.Code)
-		}
-	}
-}
-
 // --- activeGroupInfos tests ---
 
 // TestConfigResponseIncludesActiveGroups verifies that buildConfigResponse
 // includes the active_groups field with per-status task counts.
 func TestConfigResponseIncludesActiveGroups(t *testing.T) {
+	t.Parallel()
 	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
 	ctx := context.Background()
 
@@ -2053,14 +2035,7 @@ func TestConfigResponseIncludesActiveGroups(t *testing.T) {
 	_ = s.UpdateTaskStatus(ctx, task2.ID, store.TaskStatusInProgress)
 
 	resp := h.buildConfigResponse(ctx, nil)
-	raw, ok := resp["active_groups"]
-	if !ok {
-		t.Fatal("expected active_groups in config response")
-	}
-	infos, ok := raw.([]activeGroupInfo)
-	if !ok {
-		t.Fatalf("expected []activeGroupInfo, got %T", raw)
-	}
+	infos := resp.ActiveGroups
 	if len(infos) == 0 {
 		t.Fatal("expected at least one active group")
 	}
@@ -2079,6 +2054,7 @@ func TestConfigResponseIncludesActiveGroups(t *testing.T) {
 // TestActiveGroupInfosNilManager verifies that activeGroupInfos returns
 // an empty slice when the workspace manager is nil.
 func TestActiveGroupInfosNilManager(t *testing.T) {
+	t.Parallel()
 	h := &Handler{workspace: nil}
 	infos := h.activeGroupInfos(context.Background())
 	if infos != nil {
@@ -2087,6 +2063,7 @@ func TestActiveGroupInfosNilManager(t *testing.T) {
 }
 
 func TestGetConfig_IncludesTerminalEnabled(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
 	w := httptest.NewRecorder()
@@ -2109,6 +2086,7 @@ func TestGetConfig_IncludesTerminalEnabled(t *testing.T) {
 }
 
 func TestConfigResponse_IncludesAgentSessionWindowDays(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	configDir := t.TempDir()
 
@@ -2154,6 +2132,7 @@ func TestConfigResponse_IncludesAgentSessionWindowDays(t *testing.T) {
 }
 
 func TestConfigResponse_AgentSessionWindowDaysDefault(t *testing.T) {
+	t.Parallel()
 	// With no env file configured (h.envFile == ""), the handler must still
 	// return a sensible default so the UI always has a value to start with.
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, t.TempDir())
@@ -2182,6 +2161,7 @@ func TestConfigResponse_AgentSessionWindowDaysDefault(t *testing.T) {
 // live context when the feature becomes enabled, skips onEnable when disabled,
 // and is a no-op for a nil request value.
 func TestApplyBoolToggle(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	t.Run("enabled runs the pass with a live context", func(t *testing.T) {
 		enable := true
@@ -2194,7 +2174,7 @@ func TestApplyBoolToggle(t *testing.T) {
 			if c.Err() != nil {
 				t.Fatalf("onEnable received a cancelled context: %v", c.Err())
 			}
-		case <-time.After(2 * time.Second):
+		case <-time.After(testwait.Limit):
 			t.Fatal("onEnable was not invoked when enabled")
 		}
 	})

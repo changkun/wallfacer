@@ -24,6 +24,7 @@ import (
 // active workspace is org-stamped and the caller's principal cannot see it,
 // rather than mutating a workspace /api/config reports as absent.
 func TestArchiveSpec_ForbiddenForHiddenWorkspace(t *testing.T) {
+	t.Parallel()
 	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
 	// cloudMode left false: isolation is by principal presence, not deployment
 	// mode, so a signed-in local caller is scoped the same as in the cloud.
@@ -62,6 +63,7 @@ func TestArchiveSpec_ForbiddenForHiddenWorkspace(t *testing.T) {
 // the local default) still sees everything. Before the fix, local mode showed
 // the workspace to every principal.
 func TestVisibleWorkspaces_LocalIsolatesByPrincipal(t *testing.T) {
+	t.Parallel()
 	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
 	// cloudMode left at its default (false) — this is a local run.
 	if err := workspace.SaveGroups(h.configDir, []workspace.Workspace{
