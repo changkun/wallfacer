@@ -402,8 +402,8 @@ func TestCommand_RunFeedbackWithoutAccount(t *testing.T) {
 	id := s.createTask(t)
 	// The task is not waiting, so the answer is refused, by the task and not by
 	// the check of the caller.
-	if resp, body := s.do(t, http.MethodPost, "/api/tasks/"+id+"/feedback", `{"message":"go on"}`); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "waiting") {
-		t.Errorf("feedback without an account = %d %q, want 400 because the task is not waiting", resp.StatusCode, body)
+	if resp, body := s.do(t, http.MethodPost, "/api/tasks/"+id+"/feedback", `{"message":"go on"}`); resp.StatusCode != http.StatusConflict || !strings.Contains(body, "task_not_waiting") {
+		t.Errorf("feedback without an account = %d %q, want 409 because the task is not waiting", resp.StatusCode, body)
 	}
 	if resp, body := s.do(t, http.MethodGet, "/api/spec-comments", ""); resp.StatusCode != http.StatusUnauthorized || !strings.Contains(body, "sign_in_required") {
 		t.Errorf("spec comments without an account = %d %q, want 401 sign_in_required", resp.StatusCode, body)
