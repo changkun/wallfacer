@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 197,
+  "route_count": 198,
   "routes": [
     {
       "method": "GET",
@@ -1601,7 +1601,7 @@
       "method": "GET",
       "pattern": "/api/schedule/events/{id}",
       "name": "GetEvent",
-      "description": "An event that the person made here, with how it repeats.",
+      "description": "An event as it can be changed, with how it repeats: one that the person made here or one of ?calendar=, and the whole series of it with ?series=true.",
       "tags": [
         "schedule"
       ]
@@ -1610,7 +1610,7 @@
       "method": "POST",
       "pattern": "/api/schedule/events",
       "name": "CreateEvent",
-      "description": "Make an event of the person's own, once or at a time of day again and again.",
+      "description": "Make an event, once or at a time of day again and again, here or in a connected calendar that can be written to.",
       "tags": [
         "schedule"
       ]
@@ -1619,7 +1619,7 @@
       "method": "PUT",
       "pattern": "/api/schedule/events/{id}",
       "name": "UpdateEvent",
-      "description": "Change an event of the person's own.",
+      "description": "Change an event that was made here or one of a connected calendar, unless it was changed elsewhere since it was read.",
       "tags": [
         "schedule"
       ]
@@ -1628,7 +1628,7 @@
       "method": "DELETE",
       "pattern": "/api/schedule/events/{id}",
       "name": "DeleteEvent",
-      "description": "Delete an event of the person's own, or with ?occurrence= take one out of a series.",
+      "description": "Delete an event that was made here, or with ?occurrence= take one out of its series. One of ?calendar= has to be in the state ?version=.",
       "tags": [
         "schedule"
       ]
@@ -1739,6 +1739,15 @@
       "pattern": "/api/calendars/accounts/{id}",
       "name": "RemoveCalendarAccount",
       "description": "Forget an account with its events, and end its connection.",
+      "tags": [
+        "calendars"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/calendars/accounts/{id}/changes",
+      "name": "AllowCalendarChanges",
+      "description": "Get the page on which the person allows changes in a Google account that is only read. GetCalendars says when they did.",
       "tags": [
         "calendars"
       ]

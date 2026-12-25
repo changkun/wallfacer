@@ -1007,22 +1007,22 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/schedule/events/{id}", Name: "GetEvent",
-		Description: "An event that the person made here, with how it repeats.",
+		Description: "An event as it can be changed, with how it repeats: one that the person made here or one of ?calendar=, and the whole series of it with ?series=true.",
 		Tags:        []string{"schedule"},
 	},
 	{
 		Method: http.MethodPost, Pattern: "/api/schedule/events", Name: "CreateEvent",
-		Description: "Make an event of the person's own, once or at a time of day again and again.",
+		Description: "Make an event, once or at a time of day again and again, here or in a connected calendar that can be written to.",
 		Tags:        []string{"schedule"},
 	},
 	{
 		Method: http.MethodPut, Pattern: "/api/schedule/events/{id}", Name: "UpdateEvent",
-		Description: "Change an event of the person's own.",
+		Description: "Change an event that was made here or one of a connected calendar, unless it was changed elsewhere since it was read.",
 		Tags:        []string{"schedule"},
 	},
 	{
 		Method: http.MethodDelete, Pattern: "/api/schedule/events/{id}", Name: "DeleteEvent",
-		Description: "Delete an event of the person's own, or with ?occurrence= take one out of a series.",
+		Description: "Delete an event that was made here, or with ?occurrence= take one out of its series. One of ?calendar= has to be in the state ?version=.",
 		Tags:        []string{"schedule"},
 	},
 	{
@@ -1084,6 +1084,11 @@ var Routes = []Route{
 	{
 		Method: http.MethodDelete, Pattern: "/api/calendars/accounts/{id}", Name: "RemoveCalendarAccount",
 		Description: "Forget an account with its events, and end its connection.",
+		Tags:        []string{"calendars"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/calendars/accounts/{id}/changes", Name: "AllowCalendarChanges",
+		Description: "Get the page on which the person allows changes in a Google account that is only read. GetCalendars says when they did.",
 		Tags:        []string{"calendars"},
 	},
 	{

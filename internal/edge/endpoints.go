@@ -108,6 +108,7 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"SetGoogleApp":           {serve: e.calendars.SetGoogleApp},
 		"UpdateCalendarAccount":  {serve: e.calendars.UpdateCalendarAccount},
 		"RemoveCalendarAccount":  {serve: e.calendars.RemoveCalendarAccount},
+		"AllowCalendarChanges":   {serve: e.calendars.AllowCalendarChanges},
 		"ReloadCalendars":        {serve: e.calendars.ReloadCalendars},
 
 		// Sign-in at latere.ai.

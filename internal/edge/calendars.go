@@ -196,16 +196,32 @@ func (c connectedCalendars) ConnectMacCalendars(w http.ResponseWriter, r *http.R
 // ConnectGoogleCalendars handles POST /api/calendars/google. The answer has the page on
 // which the person allows it.
 func (c connectedCalendars) ConnectGoogleCalendars(w http.ResponseWriter, r *http.Request) {
+	if c.hasApp(w, r) {
+		c.answer(w, r, c.accounts.Connect(r.Context(), calendar.KindGoogle))
+	}
+}
+
+// AllowCalendarChanges handles POST /api/calendars/accounts/{id}/changes for an account at
+// Google that is only read. The answer has the page on which the person allows changes.
+func (c connectedCalendars) AllowCalendarChanges(w http.ResponseWriter, r *http.Request) {
+	if c.hasApp(w, r) {
+		c.answer(w, r, c.accounts.Allow(r.Context(), r.PathValue("id")))
+	}
+}
+
+// hasApp reports whether the person can be asked by Google. It answers the request when
+// it returns false.
+func (c connectedCalendars) hasApp(w http.ResponseWriter, r *http.Request) bool {
 	app, err := c.googleApp()
 	if err != nil {
 		failCalendarsNotRead.Answer(w, r, err)
-		return
+		return false
 	}
 	if app.ClientID == "" {
 		failCalendarNoApp.Answer(w, r, nil)
-		return
+		return false
 	}
-	c.answer(w, r, c.accounts.Connect(r.Context(), calendar.KindGoogle))
+	return true
 }
 
 // CancelCalendars handles DELETE /api/calendars/connecting: the person does not want to
