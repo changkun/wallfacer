@@ -238,7 +238,6 @@ describe('primitives.css defines the shared classes', () => {
       'base.css code, pre, samp',
       'markdown-field.css .md-code',
       'markdown-field.css .md-field .cm-line.md-block',
-      'primitives.css .field.mono',
       'prose.css .prose-content code',
     ]);
   });

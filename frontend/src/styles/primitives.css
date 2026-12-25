@@ -437,20 +437,9 @@ button {
   font-size: var(--fs-base);
   line-height: 18px;
   outline: none;
-  resize: none;
   transition:
     border-color var(--dur-hover),
     background var(--dur-hover);
-}
-textarea.field {
-  min-height: 84px;
-  overflow-y: auto;
-  resize: vertical;
-}
-.field.mono {
-  font-family: var(--font-mono);
-  font-size: var(--fs-sm);
-  letter-spacing: 0;
 }
 .field::placeholder {
   color: var(--ink-4);
@@ -534,8 +523,8 @@ kbd.key {
 }
 
 /* ---- the box in which a person writes to an agent ----
-   The text and what concerns it have one frame: the field has none of its own, and
-   the line below it holds the controls. */
+   The text and what concerns it have one frame, MarkdownField: the tools are above
+   the text, and the line below it holds the controls. */
 .prompt-box {
   display: flex;
   flex-direction: column;
@@ -548,22 +537,6 @@ kbd.key {
 }
 .prompt-box:focus-within {
   border-color: var(--ink-4);
-}
-.prompt-box > textarea {
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  padding: 14px 16px 8px;
-  border: none;
-  outline: none;
-  resize: none;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--fs-lg);
-  line-height: 1.5;
-}
-.prompt-box > textarea::placeholder {
-  color: var(--ink-4);
 }
 .prompt-box__bar {
   display: flex;
