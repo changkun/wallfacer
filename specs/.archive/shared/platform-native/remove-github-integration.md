@@ -1,6 +1,6 @@
 ---
 title: Remove the GitHub Integration
-status: drafted
+status: archived
 depends_on:
   - specs/shared/platform-native.md
 affects:
@@ -22,7 +22,12 @@ dispatched_task_id: null
 
 # Remove the GitHub Integration
 
-Decision 4 of [platform-native](../platform-native.md). A removal, not a
+> **Archived 2026-12-25. Dropped, nothing of it was done.** The maintainer decided
+> to keep GitHub and to go deeper: [GitHub](../../../intent/github.md) gives wallfacer
+> a connection of its own and lands work through pull requests. The text below is kept
+> as it was.
+
+Decision 4 of [platform-native](../../../shared/platform-native.md). A removal, not a
 rewrite.
 
 ## Goal
@@ -163,22 +168,22 @@ connector exists.
 
 ## Bookkeeping
 
-- [github-integration](../../.archive/intent/github-integration.md),
-  [pull-request](../../.archive/intent/github-integration/pull-request.md) and
-  [cloud-remote-fix](../../.archive/intent/github-integration/cloud-remote-fix.md):
+- [github-integration](../../intent/github-integration.md),
+  [pull-request](../../intent/github-integration/pull-request.md) and
+  [cloud-remote-fix](../../intent/github-integration/cloud-remote-fix.md):
   retired and archived with this spec. The already archived token-store,
   repository-selection and read-surface specs each get one line pointing
   here.
-- [repo-identity](../../cloud/latere-integration/coordination-plane/repo-identity.md):
+- [repo-identity](../../../cloud/latere-integration/coordination-plane/repo-identity.md):
   its upgrade tier (a server-authoritative check through the account's GitHub
   connection) loses its input and is struck. The default tier (proof with the
   user's own git credentials) never depended on it.
-- [platform integration](../../cloud/latere-integration.md) and the
-  [hosted executor](../../cloud/latere-integration/topos-remote-executor.md):
+- [platform integration](../../../cloud/latere-integration.md) and the
+  [hosted executor](../../../cloud/latere-integration/topos-remote-executor.md):
   where they point at cloud-remote-fix for repositories outside the
   platform's git host, they say instead that such repositories are out of
   scope until a platform connector exists.
-- The Git Workflow track keeps [task-revert](../../intent/task-revert.md) and
+- The Git Workflow track keeps [task-revert](../../../intent/task-revert.md) and
   the archived intent-commits. It no longer has a GitHub half.
 
 ## Out of scope

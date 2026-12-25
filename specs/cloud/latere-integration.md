@@ -251,6 +251,5 @@ and tests. It is listed here so the removal is a decision, not an oversight.
    and cannot push to it. The executor spec states the v1 answer (a
    repository on the platform's git host). A repository on another host is
    out of scope until the platform offers a connector for it: wallfacer's own
-   GitHub integration, which opens pull requests for local tasks, is to be
-   removed
-   ([remove-github-integration](../shared/platform-native/remove-github-integration.md)).
+   connection to [GitHub](../intent/github.md) stays on the person's computer and
+   serves the tasks that run there.

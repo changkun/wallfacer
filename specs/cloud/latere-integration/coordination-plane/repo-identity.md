@@ -120,8 +120,8 @@ dependency.
 ### Not in the model: a check by the coordinator itself
 
 The coordinator does not check access with the git host itself. That would need a
-token for each user, and wallfacer's own GitHub connection is to be removed
-([remove-github-integration](../../../shared/platform-native/remove-github-integration.md)).
+token for each user, and the tokens of [GitHub](../../../intent/github.md) stay on
+the edge of the person they belong to.
 A server-side check returns when the platform offers a connector for the git
 host, and is specified then.
 

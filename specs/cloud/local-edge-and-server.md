@@ -228,9 +228,9 @@ Latere, so comments work with each provider.
 | [latere-integration](latere-integration.md) | Identity is Latere's | Sign-in is any provider's. The platform's features still need Latere |
 | [platform-native](../shared/platform-native.md) | A hosted board is no goal | Stays. The server runs no agents |
 
-Removing the [GitHub integration](../shared/platform-native/remove-github-integration.md)
-is about pull requests and tokens, not about signing in with GitHub. Both can be
-true.
+Signing in with GitHub gives access to nothing. What wallfacer may do in a
+person's repositories is a connection of its own, kept on the edge:
+[GitHub](../intent/github.md).
 
 ## Steps
 

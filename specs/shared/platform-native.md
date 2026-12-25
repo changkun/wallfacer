@@ -1,5 +1,5 @@
 ---
-title: "Platform-Native Wallfacer: One Harness, No Fleets, No GitHub"
+title: "Platform-Native Wallfacer: One Harness, No Fleets"
 status: drafted
 depends_on:
   - specs/cloud/latere-integration.md
@@ -10,7 +10,6 @@ affects:
   - internal/agentgraph/
   - internal/flow/
   - internal/agents/
-  - internal/github/
   - frontend/src/agents/
   - frontend/src/harness/
   - frontend/src/settings/
@@ -22,14 +21,18 @@ author: changkun
 dispatched_task_id: null
 ---
 
-# Platform-Native Wallfacer: One Harness, No Fleets, No GitHub
+# Platform-Native Wallfacer: One Harness, No Fleets
 
-Umbrella for four decisions the maintainer made on 2026-10-02, after the spec
+Umbrella for three decisions the maintainer made on 2026-10-02, after the spec
 tree was reviewed against the code. Together they change what wallfacer is:
 from a board that drives third-party coding CLIs through user-authored agent
 pipelines, to an application on the Latere platform that runs one harness and
-lets agents organize themselves at run time. None of the four is built: the
-code has the fleets, the five CLI harnesses and the GitHub integration.
+lets agents organize themselves at run time. None of them is built: the code
+has the fleets and the five CLI harnesses.
+
+A fourth decision of that day, to remove GitHub until the platform has a
+connector, was dropped on 2026-12-25. [GitHub](../intent/github.md) says what
+comes instead.
 
 ## The decisions
 
@@ -38,7 +41,6 @@ code has the fleets, the five CLI harnesses and the GitHub integration.
 | 1 | **Retire fleets.** No user-authored agents or fleets. | Wallfacer becomes "some sort of application later that can spawn or create agents on the fly, like Claude Code's workflow". | [retire-agent-fleets](platform-native/retire-agent-fleets.md) |
 | 2 | **One harness.** Migrate to the rebuilt Topos harness and make it the only one. | "Clean use of the Latere platform and the Topos harness. No Claude Code, no Codex, but just allow model switches." | [topos-native-harness](topos-native-harness.md) |
 | 3 | **Rethink the board before hosting it.** | A hosted board "is something we need to think about how to make this scale". An execution board "is nice but has some problems such as sharing context, messages, awareness to each other"; in Claude Code "an agent can spawn a subagent, can fork itself to inherit the entire context thread". | [sessions-that-spawn-and-fork](platform-native/sessions-that-spawn-and-fork.md) |
-| 4 | **Remove GitHub.** No GitHub connection in wallfacer for now. | "Once the whole Latere platform is more stable and mature, GitHub connection is more or less just connected by a connector." | [remove-github-integration](platform-native/remove-github-integration.md) |
 
 ## Before and after
 
@@ -49,7 +51,6 @@ code has the fleets, the five CLI harnesses and the GitHub integration.
 | Credentials | Per-CLI sign-in, provider keys in the keyring | A Latere sign-in, or a provider sign-in whose credential goes to the one harness |
 | Orchestration | Built-in `implement` pipeline, user-authored fleets on two other engines | One agent per task that spawns what it needs at run time |
 | Authoring surface | An agent and fleet editor | None. Instructions come from the repository's instruction files and the task |
-| GitHub | A brokered token, a pull request per task | Nothing. A push to a remote is plain git |
 | Remote execution | Drafted: a hosted session, as a mode of the native harness | The same harness, the same events, another place |
 
 What does not change: wallfacer runs on the user's machine by default; a task
@@ -64,7 +65,6 @@ the platform or the harness owns.
 - An agent editor beside the platform's agent builder.
 - Five process adapters, each with its own sign-in, event format and failure
   modes, beside one harness whose session log is the same locally and hosted.
-- A GitHub token broker beside what will be a platform connector.
 - A fleet topology drawn in advance beside a harness that can spawn and fork
   when the work calls for it.
 
@@ -78,15 +78,13 @@ the same events, and wallfacer keeps one mapping for both.
 ```mermaid
 graph LR
   F[Retire fleets] --> H[Topos as the only harness]
-  G[Remove GitHub] --> H
   H --> S[Sessions that spawn and fork]
   H --> X[Hosted executor]
   S --> B[Hosted board]
 ```
 
-1. **Retire fleets** and **remove GitHub** first. Both are removals with no
-   design dependency, and both shrink the surface the harness migration has to
-   carry.
+1. **Retire fleets** first. It is a removal with no design dependency, and it
+   shrinks the surface the harness migration has to carry.
 2. **Topos as the only harness.** The large one: move the in-process seam to
    the rebuilt module, route every role through it, then remove the CLI
    adapters, the subprocess executor and the per-CLI credential flows.
@@ -115,10 +113,6 @@ Recorded so nobody reads the old statements as current.
   [antigravity](../.archive/cloud/antigravity.md)) are archived as outdated.
 - **The agent-graph design.** [agent-graph-e2e-design](../.archive/local/agent-graph-e2e-design.md)
   is withdrawn by decision 1.
-- **The Git workflow track's GitHub half.** The
-  [github-integration](../.archive/intent/github-integration.md) umbrella and
-  its children are retired by decision 4. Task revert and commit attribution
-  are local git and stay.
 - **The platform integration's first design rule.** It says the default build
   with no sign-in runs a host agent process with no network dependency on
   Latere. With models coming from the platform, running an agent needs a
