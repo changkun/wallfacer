@@ -765,6 +765,25 @@ export interface ServerSettings {
   github: GitHubStatus;
 }
 
+/** Shipping is how the work in a repository gets to its users. */
+export interface Shipping {
+  land: ShippingLand;
+  /** Check is a command that has to pass before work lands, or empty. */
+  check: string;
+  release: ShippingWhen;
+  /**
+   * Command makes the release in place of wallfacer, and is empty where a plain
+   * tag is enough. It contains VersionWord.
+   */
+  command: string;
+}
+
+/** Land is the way in which accepted work gets onto its branch. */
+export type ShippingLand = 'here' | 'pull' | 'push' | 'queue';
+
+/** Release is what makes a release of the work that is on the branch. */
+export type ShippingWhen = 'landing' | 'none' | 'tag';
+
 /** oauthStarted names the page of the provider to sign in on. */
 export interface SignInPage {
   authorize_url: string;
@@ -1660,6 +1679,12 @@ export interface WorkspaceRecord {
   max_test_parallel?: number;
   /** when somebody went to it last, in RFC3339 */
   opened_at?: string;
+  /**
+   * Shipping is how the work of all repositories gets to its users. ShippingOf
+   * has the choices of those that differ, by folder.
+   */
+  shipping: Shipping;
+  shipping_of: Record<string, Shipping> | null;
 }
 
 /**

@@ -8,7 +8,7 @@ import { useTaskStore } from './tasks';
 import { useUiStore } from './ui';
 import { useWorkspacesStore } from './workspaces';
 
-const ws = (id: string, over: Partial<Workspace> = {}): Workspace => ({ id, org: 'local', name: id, folders: [`/${id}`], dormant: false, ...over });
+const ws = (id: string, over: Partial<Workspace> = {}): Workspace => ({ ...aWorkspace(id, [`/${id}`]).workspace, name: id, ...over });
 const list = (...workspaces: Workspace[]) => ({ 'GET /api/workspaces': { workspaces, folder_window: true } });
 /** An answer that is given later. */
 function later<T>() {

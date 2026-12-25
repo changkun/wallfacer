@@ -139,8 +139,8 @@ func folderName(path string) string {
 	return filepath.Base(path)
 }
 
-// Update changes the settings of a workspace: edit sets its name, its folders
-// or its limits on the record. The record is stored when it is valid,
+// Update changes the settings of a workspace: edit sets its name, its folders,
+// its limits or its choices on the record. The record is stored when it is valid,
 // and stays as it was otherwise. Its identity and its history are never touched.
 func (m *Manager) Update(id string, edit func(*Workspace)) (Workspace, error) {
 	moved := false
@@ -152,9 +152,11 @@ func (m *Manager) Update(id string, edit func(*Workspace)) (Workspace, error) {
 		edit(ws)
 		moved = !slices.Equal(before, ws.Folders)
 		if moved {
-			return ws.goTo(ws.Folders)
+			if err := ws.goTo(ws.Folders); err != nil {
+				return err
+			}
 		}
-		return nil
+		return ws.checkShipping(before)
 	})
 	if err != nil {
 		return Workspace{}, err

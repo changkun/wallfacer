@@ -44,14 +44,18 @@ type Workspace struct {
 	// not carry an "autoimplement on" state into a workspace the user expected
 	// to operate manually. Pointers so that absent fields in on-disk JSON
 	// deserialize to nil (meaning "unset, default off"), distinguishable
-	// from an explicit false the user saved. Autopush is intentionally
-	// NOT per-workspace: push credentials / remote setup are global, so the
-	// auto-push flag continues to live in the env file.
+	// from an explicit false the user saved.
 	Autoimplement *bool `json:"autoimplement,omitzero"`
 	Autotest      *bool `json:"autotest,omitzero"`
 	Autosubmit    *bool `json:"autosubmit,omitzero"`
 	Autosync      *bool `json:"autosync,omitzero"`
 	Review        *bool `json:"review,omitzero"`
+
+	// Shipping is how the work of all repositories gets to its users, and
+	// ShippingOf has the choices of those that differ, by folder. ShippingFor says
+	// which counts.
+	Shipping   Shipping            `json:"shipping,omitzero"`
+	ShippingOf map[string]Shipping `json:"shipping_of,omitempty"`
 
 	// CreatedBy records the principal sub of the user who first owned
 	// this workspace in cloud mode. Empty on workspaces created pre-cloud or in

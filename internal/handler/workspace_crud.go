@@ -28,6 +28,12 @@ var (
 		"A workspace needs at least one folder. Choose one.")
 	failWorkspaceFolderGone = newFailure(http.StatusBadRequest, "workspace_folder_invalid",
 		"A folder of the workspace is not on this computer, or its path is not complete. Choose another folder.")
+	failShippingChoice = newFailure(http.StatusUnprocessableEntity, "shipping_choice_invalid",
+		"There is no such way to land or to release. Choose one of those that are offered.")
+	failShippingCommand = newFailure(http.StatusUnprocessableEntity, "shipping_command_without_version",
+		"The command for a release needs {version} where the version goes.")
+	failShippingFolder = newFailure(http.StatusUnprocessableEntity, "shipping_folder_not_in_workspace",
+		"This repository is not in the workspace any more, so it has no choices of its own.")
 	failFolderPath = newFailure(http.StatusBadRequest, "folder_path_invalid",
 		"Enter the full path of the folder. It starts with /, with ~ or with the letter of a drive.")
 	failFolderNotFound = newFailure(http.StatusBadRequest, "folder_not_found",
@@ -51,6 +57,10 @@ var (
 // that has disappeared from one that the request names. other is the failure
 // when the request was not at fault.
 func failWorkspace(w http.ResponseWriter, r *http.Request, err error, had []string, other failure) {
+	if f, ok := shippingFailure(err); ok {
+		fail(w, r, f, err)
+		return
+	}
 	if folder, ok := errors.AsType[*workspace.FolderError](err); ok {
 		f := failWorkspaceFolderGone
 		if !slices.Contains(had, folder.Path) {
@@ -67,6 +77,20 @@ func failWorkspace(w http.ResponseWriter, r *http.Request, err error, had []stri
 	default:
 		fail(w, r, other, err)
 	}
+}
+
+// shippingFailure says what is wrong with a choice of how work ships, and reports
+// false when err is about something else.
+func shippingFailure(err error) (failure, bool) {
+	switch {
+	case errors.Is(err, workspace.ErrLand), errors.Is(err, workspace.ErrRelease):
+		return failShippingChoice, true
+	case errors.Is(err, workspace.ErrReleaseCommand):
+		return failShippingCommand, true
+	case errors.Is(err, workspace.ErrFolderNotOf):
+		return failShippingFolder, true
+	}
+	return failure{}, false
 }
 
 // folderFailure says what is wrong with the path of a folder.
@@ -108,9 +132,17 @@ type workspaceDTO struct {
 	MaxParallel     *int     `json:"max_parallel,omitzero"`
 	MaxTestParallel *int     `json:"max_test_parallel,omitzero"`
 	OpenedAt        string   `json:"opened_at,omitzero"` // when somebody went to it last, in RFC3339
+	// Shipping is how the work of all repositories gets to its users. ShippingOf
+	// has the choices of those that differ, by folder.
+	Shipping   workspace.Shipping            `json:"shipping"`
+	ShippingOf map[string]workspace.Shipping `json:"shipping_of"`
 }
 
 func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspaceDTO {
+	of := make(map[string]workspace.Shipping, len(ws.ShippingOf))
+	for folder := range ws.ShippingOf {
+		of[folder] = ws.ShippingFor(folder)
+	}
 	return workspaceDTO{
 		ID:              ws.ID,
 		Org:             orgOf(h.caller(r)),
@@ -120,6 +152,8 @@ func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspac
 		MaxParallel:     ws.MaxParallel,
 		MaxTestParallel: ws.MaxTestParallel,
 		OpenedAt:        ws.OpenedAt,
+		Shipping:        ws.ShippingFor(""), // no folder has this name, so it has no choice of its own
+		ShippingOf:      of,
 	}
 }
 
@@ -203,6 +237,9 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		// distinguishable from an absent key (leave the override unchanged).
 		MaxParallel     jsontext.Value `json:"max_parallel"`
 		MaxTestParallel jsontext.Value `json:"max_test_parallel"`
+		// ShippingOf replaces the choices of all repositories that differ.
+		Shipping   *workspace.Shipping           `json:"shipping"`
+		ShippingOf map[string]workspace.Shipping `json:"shipping_of"`
 	}](w, r)
 	if !ok {
 		return
@@ -233,6 +270,12 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		}
 		if limit, sent := limits["max_test_parallel"]; sent {
 			ws.MaxTestParallel = limit
+		}
+		if req.Shipping != nil {
+			ws.Shipping = *req.Shipping
+		}
+		if req.ShippingOf != nil {
+			ws.ShippingOf = req.ShippingOf
 		}
 	})
 	if err != nil {
