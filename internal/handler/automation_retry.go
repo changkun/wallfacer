@@ -40,26 +40,33 @@ func (b *Board) StartAutoRetrier(ctx context.Context) {
 	})
 }
 
+// retries reports whether a failed task is tried again by itself. When it is not,
+// although its failure is of a passing kind, suppressed says why.
+func (b *Board) retries(task *store.Task) (yes bool, suppressed string) {
+	switch {
+	case !retryableCategories[task.FailureCategory] || b.breakers["auto-retry"].isOpen():
+		return false, ""
+	case task.AutoRetryCount >= constants.MaxAutoRetries:
+		return false, "suppressed_max_count"
+	case !store.IsAutoRetryEligible(*task, task.FailureCategory):
+		return false, "suppressed_budget"
+	case task.FailureCategory == store.FailureCategoryContainerCrash && !b.runner.LaunchBreakerAllow():
+		return false, "suppressed_circuit"
+	}
+	return true, ""
+}
+
 // tryAutoRetry puts a failed task back in the backlog when a retry can help:
 // its failure is of a passing kind, retries are left, and, after a crash,
 // agents can be started at all.
 func (b *Board) tryAutoRetry(ctx context.Context, s *store.Store, task store.Task) {
-	if !retryableCategories[task.FailureCategory] || b.breakers["auto-retry"].isOpen() {
-		return
-	}
-	suppressed := ""
-	switch {
-	case task.AutoRetryCount >= constants.MaxAutoRetries:
-		suppressed = "suppressed_max_count"
-	case !store.IsAutoRetryEligible(task, task.FailureCategory):
-		suppressed = "suppressed_budget"
-	case task.FailureCategory == store.FailureCategoryContainerCrash && !b.runner.LaunchBreakerAllow():
-		suppressed = "suppressed_circuit"
-	}
+	retries, suppressed := b.retries(&task)
 	if suppressed != "" {
 		logger.Handler.Info("failed task is not retried", "task", task.ID, "reason", suppressed,
 			"category", task.FailureCategory, "auto_retry_count", task.AutoRetryCount)
 		b.incAutoimplementAction("auto_retrier", suppressed)
+	}
+	if !retries {
 		return
 	}
 	if err := s.AutoRetryTask(ctx, task.ID); err != nil {
