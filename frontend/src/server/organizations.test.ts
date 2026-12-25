@@ -2,7 +2,7 @@
 // how others get in.
 import { expect, it } from 'vitest';
 import type { Invitation, OrganizationMember, Profile } from '../api/types';
-import { alerts, control, field, fill, press, Refusal, textIn } from '../../tests/page';
+import { alerts, control, field, fill, press, Refusal, settle, textIn } from '../../tests/page';
 import { ADA, open, words } from '../../tests/server';
 
 const MEMBERS: OrganizationMember[] = [
@@ -48,6 +48,16 @@ it('makes a new organization for somebody who is in none', async () => {
 it('says that there is no page for an organization one is not in', async () => {
   await open('/o/other');
   expect(words()).toContain('This organization does not exist, or you have no access to it.');
+});
+
+it('shows the letter of somebody whose picture cannot be had', async () => {
+  await open('/o/acme', { 'GET /api/o/acme/members': [MEMBERS[0], { ...MEMBERS[1], picture: 'https://pictures.test/bo' }] });
+  const picture = document.querySelector('img[src="https://pictures.test/bo"]')!;
+  const mark = picture.parentElement!;
+  picture.dispatchEvent(new Event('error'));
+  await settle();
+  expect(mark.querySelector('img')).toBeNull();
+  expect(mark.textContent).toBe('B');
 });
 
 it('lets an owner give a member another role', async () => {
