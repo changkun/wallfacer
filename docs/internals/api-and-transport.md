@@ -167,7 +167,7 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `POST /api/agent/sessions` | Create a new session. Body `{name?, focused_task?}`; an omitted name becomes `Chat N`, a task makes it a session about that task. |
 | `PATCH /api/agent/sessions/{id}` | Mutate a session. Body `{name}` renames; `{state}` transitions it; `archived` hides it from the tab bar (409 `chat_busy` if in-flight), `visible` restores it, `active` records the UI's active session (409 `chat_archived` for an archived one). |
 | `DELETE /api/agent/sessions/{id}` | Delete an archived session and its stored conversation; 409 `chat_not_archived` for a visible one |
-| **Principal & sign-in** (available by default against `auth.latere.ai`; a local board works without it, and [cloud mode](auth-and-identity.md#cloud-mode) sends every visitor to the sign-in) | |
+| **Principal & sign-in** (available by default against `auth.latere.ai`; `WALLFACER_CLOUD=true` only forces login, anonymous local use stays first-class) | |
 | `GET /login` | Begin the hosted sign-in flow. Answers 503 with the error `redirect_sign_in_unavailable` on an instance bound to a port its default redirect URL does not name; the org switch below answers the same error there, before clearing the session |
 | `GET /callback` | OAuth2 authorization-code callback; sets the session cookie |
 | `GET /logout` | Clear the session cookie and redirect to the sign-in page |
@@ -229,7 +229,8 @@ flowchart TD
     Mux --> Principal["RequirePrincipalMiddleware<br/>(per-route,<br/>handler/handler.go)"]
     Principal --> StoreGuard["RequireStoreMiddleware<br/>(per-route,<br/>handler/handler.go)"]
     StoreGuard --> BodyLimit["MaxBytesMiddleware<br/>(per-route,<br/>handler/middleware.go)"]
-    BodyLimit --> Handler["Handler method"]
+    BodyLimit --> Admin["RequireSuperadmin<br/>(per-route,<br/>internal/auth)"]
+    Admin --> Handler["Handler method"]
 ```
 
 The chain is assembled in `withMiddleware` (`internal/cli/middleware.go`), and the checks of a single route in `endpoint.guarded` (`internal/cli/endpoints.go`). `CSRFMiddleware` is unconditional. `ForceLogin` is only inserted in cloud mode.
@@ -246,8 +247,9 @@ The chain is assembled in `withMiddleware` (`internal/cli/middleware.go`), and t
 | **BearerAuth** | `handler/middleware.go` `BearerAuthMiddleware()` | When `WALLFACER_SERVER_API_KEY` is configured, requires `Authorization: Bearer <key>` on all requests except: the console, which is every `GET`/`HEAD` that no route takes and that is not under `/api/` or `/internal/` (see `openMatcher`), `GET /metrics`, the two requests of the redirect sign-in (`GET /login`, `GET /callback`) when the TCP peer is loopback, and routes marked `KeyInURL` in `internal/apicontract/routes.go` (streams, the terminal, artifacts, pictures of the docs, raw outputs), which also accept the key as `?token=<key>`, because a browser opens them without a way to set a header. An identity already populated by CookieAuth or OptionalAuth stands in for the key in two cases only: in cloud mode, from any peer, so cookie-only browser requests succeed alongside script clients; and outside cloud mode, from a loopback TCP peer, which the index page hands the key to anyway. Outside cloud mode a peer on another host needs the key whatever identity it presents. `/logout` and `/logout/notify` are not exempt: a signed-in browser on this machine, or on any host in cloud mode, reaches `/logout` through its session. No-op when no API key is configured. |
 | **ForceLogin** | `handler/force_login.go` `ForceLogin()` | Cloud-mode only: redirects unauthenticated browser requests for the app shell to `/login`. It leaves API routes alone: a request to one without a session gets 401 from **BearerAuth** when a server key is set, and is let through when none is. Not inserted in local mode. |
 | **Body limits** | `handler/middleware.go` `MaxBytesMiddleware()` | On every route: 1 MiB, or the `bodyLimit` of its entry in `endpoints` (`cli/endpoints.go`). Feedback: 512 KiB. Saving a file: 13 MiB. Whiteboard: 32 MiB. Wraps `r.Body` with `http.MaxBytesReader` to reject oversized payloads. |
-| **Store guard** | `handler/handler.go` `RequireStoreMiddleware()` | Every route whose entry in `endpoints` does not say `withoutStore`. Returns 503 with the code `no_workspace` when no store is open. The exceptions are the configuration, the folder picker, workspace management, the task stream, the git status, artifacts, the docs and the terminal. |
+| **Store guard** | `handler/handler.go` `RequireStoreMiddleware()` | Every route whose entry in `endpoints` does not say `withoutStore`. Returns 503 with the code `no_workspace` when no store is open. The exceptions are the configuration, the settings and the check of a harness, the folder picker, workspace management, the task stream, the git status, artifacts, the docs and the terminal. |
 | **Principal guard** | `handler/handler.go` `RequirePrincipalMiddleware()` | The routes whose entry in `endpoints` says `principal`. Where sign-in is configured, which it is by default in a local run too, `ListSpecComments`, `SubmitSpecComment` and `StreamSpecComments` require a signed-in principal. `SubmitFeedback` requires one in cloud mode only. It is asked before the store guard. |
+| **Administrator guard** | `internal/auth` `RequireSuperadmin()` | The routes whose entry in `endpoints` says `superadmin`: rebuilding the search index. It is asked last. |
 
 ## SSE Live Updates
 
@@ -428,6 +430,8 @@ All metrics are served at `GET /metrics` in Prometheus text exposition format vi
 |---|---|---|
 | `wallfacer_http_requests_total` | `method`, `route`, `status` | Total HTTP requests. Route uses `r.Pattern` (Go 1.22+) to collapse parameterised paths. |
 | `wallfacer_autoimplement_actions_total` | `watcher`, `outcome` | Autonomous actions taken by autoimplement watchers (e.g. promote, retry, test, submit). |
+| `wallfacer_autoimplement_phase2_miss_total` | `watcher` | Times a watcher found a task to act on, and the second look before acting found that it no longer qualified. |
+| `wallfacer_worktree_restorations_total` |, | Working copies that were damaged or missing and were restored. |
 
 ### Histograms
 

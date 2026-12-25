@@ -10,11 +10,11 @@ Wallfacer is one program written in Go. `wallfacer run` starts a server on the u
 
 **Each task has a working copy.** An agent works in a git worktree, a second folder of the same repository on a branch of its own. So tasks can run side by side without touching each other or the user's files. Their changes meet only when a task is committed, and conflicts are handled there.
 
-**Files are the database.** Every task is a folder with JSON files, a spec is a Markdown file in the user's repository, and settings are in one `.env` file. A person can read and repair all of it, and a copy of the folder is a backup. The server keeps the tasks of open workspaces in memory and writes each change to disk before anybody sees it.
+**Files are the database.** Every task is a folder with JSON files, a spec is a Markdown file in the user's repository, and settings are in one `.env` file. A person can read and repair all of it, and a copy of the folder is a backup. The server keeps the tasks of open workspaces in memory and writes each change to disk before anybody sees it. Only the server for shared comments on specs uses a database, see [Data and Storage](data-and-storage.md).
 
 ## The Words of the User and of the Code
 
-The guide and the console use some words that the code does not. This table is the only place that lists them all.
+[Concepts](../guide/concepts.md) explains the words of the guide. The code has other names for some of them:
 
 | In the guide | In the code and the API |
 |---|---|
@@ -22,7 +22,9 @@ The guide and the console use some words that the code does not. This table is t
 | agent | role: `agents.Role`; `/api/agents`. In `/api/agent/…`, without the s, it is the chat |
 | chat | agent session: `internal/agentsession`, `/api/agent/…` |
 | harness | `harness` in the code, `sandbox` in the fields of tasks and in settings |
+| workspace | workspace, and in older names group: `active_groups`, `GroupKey` |
 | working copy | worktree |
+| summary of a run | oversight |
 | review | review in the settings, `internal/adversarial` for the debate |
 | Implement, the switch | `autoimplement`; the watcher is the auto-promoter |
 | budget | `max_cost_usd`, `max_input_tokens` |
@@ -68,7 +70,7 @@ flowchart TB
 
 An arrow means that one part uses another. Three directions are worth knowing:
 
-- `store` knows nothing of agents, git or HTTP. It checks which state may follow which, writes, and tells its subscribers.
+- `store` starts no agent and knows nothing of git or HTTP. It checks which state may follow which, writes, and tells its subscribers.
 - `runner` works on tasks that somebody else has started. Who starts them, and when, is decided in `handler`, by a request or by a watcher of the [automation](automation.md).
 - `cli` puts the parts together. `initServer` in `internal/cli/startup.go` shows how they are connected, in the order of the start.
 
@@ -94,7 +96,7 @@ Steps 2 to 5 are on [Task Lifecycle](task-lifecycle.md), step 6 is on [Working C
 - **A state changes only through the store**, which refuses a change that its table does not allow. A run that was overtaken, for example by a cancel, notices it there.
 - **What a person sees is on disk.** After a crash the next start reads it and settles every task that was in the middle of something, see [Crash Recovery](task-lifecycle.md#crash-recovery).
 - **The store tells of every change of a task**, and whoever needs to know subscribes. Watchers also look at fixed intervals, in case a change was missed.
-- **An answer to a failed request** has a stable code, one sentence for the person, and the cause for a developer. `internal/handler/failure.go` writes it.
+- **An answer to a failed request** has a stable code, one sentence for the person, and the cause for a developer. `internal/handler/failure.go` writes it. The check for an administrator in `internal/auth` answers in a form of its own.
 
 ### What Runs at the Same Time
 
@@ -116,7 +118,7 @@ What happens when the server stops is in [Graceful Shutdown](api-and-transport.m
 
 `frontend/src` has one folder for each screen or feature: `board`, `task`, `chat`, `plan`, `files`, `mission`, `routines`, `analytics`, `settings` and more. Each holds its components, functions and tests. Under them are three folders that know no feature, which a test checks:
 
-- `api` talks to the server. The types of the answers come from the Go code (`types.gen.ts`).
+- `api` talks to the server. The types of most answers are written from the Go code into `types.gen.ts`; `types.ts` has the ones that are kept by hand.
 - `lib` has functions without a screen, such as the formats of numbers and the words for states.
 - `ui` has the parts that all screens are built from: dialogs, menus, how something loads (`useResource`), and how something is sent (`useAction`).
 
