@@ -1,20 +1,33 @@
 <script setup lang="ts">
 import { useHead } from '@unhead/vue';
 import DefaultLayout from './DefaultLayout.vue';
-import { useReveal } from './useReveal';
+import { useT } from '../i18n';
 
-useReveal();
-useHead({ title: '404 | Wallfacer' });
+const t = useT();
+// The server cannot know that no page has the address, and answers with 200.
+useHead({
+  title: () => `${t.value('site.missing.title')} | Wallfacer`,
+  meta: [{ name: 'robots', content: 'noindex' }],
+});
 </script>
 
 <template>
   <DefaultLayout>
-    <div class="wallfacer-page">
-      <div class="section" style="text-align:center;padding-top:120px;">
-        <h1>404</h1>
-        <p style="margin-top:16px;color:var(--ink-2)">Page not found.</p>
-        <p style="margin-top:24px"><router-link to="/" style="text-decoration:underline">Back to home</router-link></p>
-      </div>
-    </div>
+    <section class="missing">
+      <h1>{{ t('site.missing.title') }}</h1>
+      <p>{{ t('site.missing.text') }}</p>
+      <router-link to="/" class="btn lg">{{ t('site.missing.home') }}</router-link>
+    </section>
   </DefaultLayout>
 </template>
+
+<style scoped>
+.missing {
+  padding: 120px 20px;
+  text-align: center;
+}
+.missing p {
+  margin: 16px 0 24px;
+  color: var(--ink-2);
+}
+</style>

@@ -116,6 +116,7 @@ function onKeydown(e: KeyboardEvent) {
   font-family: var(--font-mono);
   font-size: 11px;
   letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 .spectrum-dot {
   width: 16px;
@@ -142,6 +143,7 @@ function onKeydown(e: KeyboardEvent) {
 .spectrum-desc {
   margin: 0 auto;
   max-width: 52ch;
+  text-wrap: balance;
   font-size: 15px;
   line-height: 1.6;
   color: var(--ink-2);
@@ -173,7 +175,6 @@ function onKeydown(e: KeyboardEvent) {
   .spectrum-swap-leave-active { transition: none; }
 }
 @media (max-width: 560px) {
-  .spectrum-track { margin: 0 6%; }
-  .spectrum-stop-name { font-size: 9px; }
+  .spectrum-stop { letter-spacing: 0; }
 }
 </style>

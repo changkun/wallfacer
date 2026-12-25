@@ -6,7 +6,14 @@
 
 const REPO = 'changkun/wallfacer';
 
-export type OS = 'darwin' | 'windows' | 'linux' | 'unknown';
+export const REPOSITORY_URL = `https://github.com/${REPO}`;
+export const RELEASES_URL = `${REPOSITORY_URL}/releases/latest`;
+
+/** What the README and the guide tell people to run. */
+export const INSTALL_COMMAND = `curl -fsSL https://raw.githubusercontent.com/${REPO}/main/install.sh | sh`;
+
+export type System = 'darwin' | 'windows' | 'linux';
+export type OS = System | 'unknown';
 export type Arch = 'arm64' | 'amd64';
 
 export interface Platform {
@@ -15,7 +22,7 @@ export interface Platform {
 }
 
 export interface PlatformMeta {
-  id: OS;
+  id: System;
   label: string;
   // archs lists the architectures we publish a binary for, recommended first.
   archs: Arch[];
@@ -49,7 +56,7 @@ export function assetName(os: OS, arch: Arch): string {
 // downloadURL returns the GitHub "latest release" direct-download URL for an
 // os/arch pair, so the link never goes stale across releases.
 export function downloadURL(os: OS, arch: Arch): string {
-  return `https://github.com/${REPO}/releases/latest/download/${assetName(os, arch)}`;
+  return `${RELEASES_URL}/download/${assetName(os, arch)}`;
 }
 
 // defaultArch returns the most likely architecture when high-entropy data is
