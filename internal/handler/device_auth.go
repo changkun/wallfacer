@@ -33,10 +33,12 @@ import (
 //
 // One concurrent device flow at a time; an in-flight flow is overwritten
 // when /start is called again (the previous flow is cancelled).
+//
+// Both fields are required. A server that offers no sign-in with a code has no
+// DeviceAuth.
 type DeviceAuth struct {
-	OIDC      *oidc.Client
-	Store     cli.TokenStore
-	NewClient func() *oidc.Client // optional override for tests
+	OIDC  *oidc.Client
+	Store cli.TokenStore
 
 	mu   sync.Mutex
 	flow *deviceFlowState
@@ -125,15 +127,6 @@ func (d *DeviceAuth) start(w http.ResponseWriter, r *http.Request) {
 	}
 	d.mu.Unlock()
 
-	client := d.OIDC
-	if d.NewClient != nil {
-		client = d.NewClient()
-	}
-	if client == nil {
-		deviceUnavailable(w, r)
-		return
-	}
-
 	// The sign-in is completed on another device after this request has been
 	// answered, so the flow drops the request's cancellation.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 15*time.Minute)
@@ -142,7 +135,7 @@ func (d *DeviceAuth) start(w http.ResponseWriter, r *http.Request) {
 		extra["org_id"] = []string{body.OrgID}
 	}
 
-	da, err := client.DeviceAuth(ctx, extra)
+	da, err := d.OIDC.DeviceAuth(ctx, extra)
 	if err != nil {
 		cancel()
 		fail(w, r, failSignInCodeNotGiven, err)
@@ -171,7 +164,7 @@ func (d *DeviceAuth) start(w http.ResponseWriter, r *http.Request) {
 
 	go func() {
 		defer close(flow.done)
-		tok, perr := client.DeviceAccessToken(flow.ctx, da)
+		tok, perr := d.OIDC.DeviceAccessToken(flow.ctx, da)
 		if perr != nil {
 			d.mu.Lock()
 			flow.finalErr = perr
@@ -263,10 +256,8 @@ func (d *DeviceAuth) poll(w http.ResponseWriter, _ *http.Request) {
 		// coordination connector), but /api/me reads the cookie session. A
 		// cookie-write failure is non-fatal: the login still succeeded and the
 		// file-store consumers work; the SPA's fetchMe just falls back to 204.
-		if d.OIDC != nil && tok != nil {
-			if serr := d.OIDC.SetSession(w, oidc.SessionFromToken(tok, 0)); serr != nil {
-				slog.Warn("device-auth: set session cookie", "error", serr)
-			}
+		if err := d.OIDC.SetSession(w, oidc.SessionFromToken(tok, 0)); err != nil {
+			slog.Warn("device-auth: set session cookie", "error", err)
 		}
 		httpjson.Write(w, http.StatusOK, pollResponse{Status: deviceDone})
 	default:
