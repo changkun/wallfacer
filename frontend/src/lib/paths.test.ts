@@ -24,7 +24,7 @@ describe('paths', () => {
 
 describe('basename', () => {
   it('returns the last path segment', () => {
-    expect(basename('/Users/changkun/dev/latere.ai/wallfacer')).toBe('wallfacer');
+    expect(basename('/home/ada/code/wallfacer')).toBe('wallfacer');
   });
   it('ignores trailing slashes', () => {
     expect(basename('/tmp/wf-playground/')).toBe('wf-playground');
