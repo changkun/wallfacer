@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -24,6 +25,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/apicontract"
 	"latere.ai/x/wallfacer/internal/edge/edgetest"
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -102,6 +104,26 @@ func TestLoggingMiddleware_LogsForApiAndUiRoutes(t *testing.T) {
 	}), reg).ServeHTTP(uiRR, uiReq)
 	if uiRR.Code != http.StatusOK {
 		t.Fatalf("expected UI middleware to preserve default status, got %d", uiRR.Code)
+	}
+}
+
+// TestLoggingMiddleware_Sound checks that a recording, which sends something every few
+// seconds, does not fill the log, and that what fails is in it.
+func TestLoggingMiddleware_Sound(t *testing.T) {
+	var log bytes.Buffer
+	before := logger.Handler
+	logger.Handler = slog.New(slog.NewTextHandler(&log, nil)) // from "info" on
+	t.Cleanup(func() { logger.Handler = before })
+	h := loggingMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("at") == "" {
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	}), metrics.NewRegistry())
+	for _, query := range []string{"?at=0", "?at=80000", ""} {
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPut, "/api/o/local/w/1/notes/n/sound/me"+query, nil))
+	}
+	if lines := strings.Count(log.String(), "\n"); lines != 1 || !strings.Contains(log.String(), "status=400") {
+		t.Errorf("the log has %s", log.String())
 	}
 }
 

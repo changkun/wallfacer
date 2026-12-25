@@ -111,6 +111,14 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"AllowCalendarChanges":   {serve: e.calendars.AllowCalendarChanges},
 		"ReloadCalendars":        {serve: e.calendars.ReloadCalendars},
 
+		// What writes down what is said. It is a program of this computer, or its key is
+		// here.
+		"GetSpeech":           {serve: e.speech.GetSpeech},
+		"UpdateSpeech":        {serve: e.speech.UpdateSpeech},
+		"SetSpeechService":    {serve: e.speech.SetSpeechService},
+		"ForgetSpeechService": {serve: e.speech.ForgetSpeechService},
+		"Dictate":             {serve: e.speech.Dictate, bodyLimit: constants.BodyLimitDictation},
+
 		// Sign-in at latere.ai.
 		"Login":        {serve: e.account.Login},
 		"Callback":     {serve: e.account.Callback},

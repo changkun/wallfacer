@@ -81,6 +81,12 @@ func isArtifact(r *http.Request) bool {
 	return strings.HasPrefix(r.URL.Path, "/artifact/")
 }
 
+// isSound reports whether r has a part of a recording, which there is every few seconds
+// as long as somebody records.
+func isSound(r *http.Request) bool {
+	return r.Method == http.MethodPut && strings.Contains(r.URL.Path, "/sound/")
+}
+
 // loggingMiddleware logs each HTTP request and records Prometheus metrics. An
 // artifact is only counted, for its address is a credential.
 // It uses r.Pattern (set by ServeMux in Go 1.22+) as the route label so that
@@ -122,7 +128,7 @@ func loggingMiddleware(next http.Handler, reg *metrics.Registry) http.Handler {
 			"route":  route,
 		}, dur.Seconds())
 
-		if strings.HasPrefix(r.URL.Path, "/api/") {
+		if strings.HasPrefix(r.URL.Path, "/api/") && (!isSound(r) || sw.status >= http.StatusBadRequest) {
 			logger.Handler.Info(r.Method+" "+r.URL.Path, "status", sw.status, "dur", dur.Round(time.Millisecond))
 		} else if !isArtifact(r) {
 			logger.Handler.Debug(r.Method+" "+r.URL.Path, "status", sw.status, "dur", dur.Round(time.Millisecond))

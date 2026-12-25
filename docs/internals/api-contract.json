@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 204,
+  "route_count": 209,
   "routes": [
     {
       "method": "GET",
@@ -1814,6 +1814,51 @@
       "description": "Read all calendars now. The answer comes when that is done.",
       "tags": [
         "calendars"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/speech",
+      "name": "GetSpeech",
+      "description": "What the person chose to write down what is said, what there is on this computer for it, and why it does not work.",
+      "tags": [
+        "speech"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "pattern": "/api/speech",
+      "name": "UpdateSpeech",
+      "description": "Choose who writes down what is said, in which language, and how long sound is kept. What is left out stays.",
+      "tags": [
+        "speech"
+      ]
+    },
+    {
+      "method": "PUT",
+      "pattern": "/api/speech/service",
+      "name": "SetSpeechService",
+      "description": "Set the address, the model and the key of a service that writes down what is said. Without a key, the one of the same address stays.",
+      "tags": [
+        "speech"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "pattern": "/api/speech/service",
+      "name": "ForgetSpeechService",
+      "description": "Forget the service with its key.",
+      "tags": [
+        "speech"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/speech",
+      "name": "Dictate",
+      "description": "The text of what somebody says: samples of 16 bits, 16,000 a second, for at most 5 minutes. Nothing of it is kept.",
+      "tags": [
+        "speech"
       ]
     },
     {

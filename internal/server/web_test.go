@@ -84,7 +84,7 @@ func TestHome_IsTheConsoleOnceThereIsASignIn(t *testing.T) {
 // their computer. A server for several people has no address for them, whoever asks.
 func TestWeb_HasNothingOfAPerson(t *testing.T) {
 	mux, _ := webWith(t, company("https://wallfacer.example.com"))
-	for of, atLeast := range map[string]int{"/api/schedule": 1, "/api/calendars": 1, "/api/notices": 1, "/notes/{note}": 10, "/notes/{note}/sound": 6} {
+	for of, atLeast := range map[string]int{"/api/schedule": 1, "/api/calendars": 1, "/api/notices": 1, "/api/speech": 5, "/notes/{note}": 10, "/notes/{note}/sound": 6} {
 		asked := 0
 		for _, route := range apicontract.Routes {
 			if !strings.Contains(route.Pattern, of) {

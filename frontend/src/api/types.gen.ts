@@ -434,6 +434,11 @@ export interface DeviceSignInProgress {
   error?: string;
 }
 
+/** dictation is what somebody said. */
+export interface Dictation {
+  text: string;
+}
+
 /** docEntry is a page in the listing of the docs. */
 export interface DocEntry {
   slug: string;
@@ -2238,6 +2243,38 @@ export interface SpeechModel {
 
 /** A Problem is why nothing was written down. */
 export type SpeechProblem = 'failed' | 'limited' | 'no_model' | 'no_program' | 'nobody' | 'not_there' | 'refused' | 'silent' | 'too_long' | 'unfit' | 'unreachable';
+
+/** speechProgram is whisper-cli on this computer. */
+export interface SpeechProgram {
+  /** empty for the one that is found */
+  path: string;
+  /** empty when there is none */
+  found: string;
+  /** the file that is chosen */
+  model: string;
+  /** that are found */
+  models: SpeechModel[] | null;
+}
+
+/** speechService is a service without its key. */
+export interface SpeechService {
+  /** empty when there is none */
+  address: string;
+  model: string;
+  has_key: boolean;
+}
+
+/** speechSettings is what is chosen, and what can be. */
+export interface SpeechSettings {
+  by: SpeechBy;
+  /** as in "en"; empty when it is found out */
+  language: string;
+  keep: SoundKeep;
+  program: SpeechProgram;
+  service: SpeechService;
+  /** Problem is why nothing can be written down as it is chosen now. */
+  problem?: SpeechProblem;
+}
 
 /** statusAnswer says in a word what a request set off. */
 export interface StatusAnswer {

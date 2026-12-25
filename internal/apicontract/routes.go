@@ -1126,8 +1126,31 @@ var Routes = []Route{
 		Method: http.MethodPost, Pattern: "/api/calendars/reload", Name: "ReloadCalendars",
 		Description: "Read all calendars now. The answer comes when that is done.",
 		Tags:        []string{"calendars"},
+	}, {
+		Method: http.MethodGet, Pattern: "/api/speech", Name: "GetSpeech",
+		Description: "What the person chose to write down what is said, what there is on this computer for it, and why it does not work.",
+		Tags:        []string{"speech"},
 	},
 	{
+		Method: http.MethodPatch, Pattern: "/api/speech", Name: "UpdateSpeech",
+		Description: "Choose who writes down what is said, in which language, and how long sound is kept. What is left out stays.",
+		Tags:        []string{"speech"},
+	},
+	{
+		Method: http.MethodPut, Pattern: "/api/speech/service", Name: "SetSpeechService",
+		Description: "Set the address, the model and the key of a service that writes down what is said. Without a key, the one of the same address stays.",
+		Tags:        []string{"speech"},
+	},
+	{
+		Method: http.MethodDelete, Pattern: "/api/speech/service", Name: "ForgetSpeechService",
+		Description: "Forget the service with its key.",
+		Tags:        []string{"speech"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/speech", Name: "Dictate",
+		Description: "The text of what somebody says: samples of 16 bits, 16,000 a second, for at most 5 minutes. Nothing of it is kept.",
+		Tags:        []string{"speech"},
+	}, {
 		Method: http.MethodGet, Pattern: "/api/github", Name: "GitHubConnection",
 		Description: "The connection to GitHub: whether an app is set, the connected account, and the code that waits for the person.",
 		Tags:        []string{"github"},

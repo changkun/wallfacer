@@ -33,6 +33,7 @@ import (
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping"
+	"latere.ai/x/wallfacer/internal/speech"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
@@ -87,6 +88,8 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	h.SetVersion(cmp.Or(cfg.Version, "dev"))
 	h.SetTombstoneRetention(tombstoneRetentionDays())
 	h.SetGitHub(connection)
+	choice := speech.New(filepath.Join(configDir, "recording.json"), envconfig.Secret{EnvFile: cfg.EnvFile, Name: "speech-service"}, filepath.Join(configDir, "tmp", "speech"))
+	h.SetSpeech(choice)
 	calendarDir := filepath.Join(configDir, "calendars")
 	connected := newConnectedCalendars(calendarDir, func(name string) calendar.Keeper {
 		return envconfig.Secret{EnvFile: cfg.EnvFile, Name: name}
@@ -101,6 +104,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	h.SetCrier(e.agenda.crier.Say)
 	e.account = signIn.routes()
 	e.calendars = connected
+	e.speech = speechRoutes{choice}
 	e.sharing = startCoordination(ctx, h, configDir, cfg.EnvFile, cmp.Or(cfg.Version, "dev"), wsMgr, signIn, settings)
 
 	// A task that used up its context will not get further on its own, so
@@ -114,6 +118,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	go e.agenda.follow(ctx)
 	go e.agenda.mornings(ctx)
 	go connected.accounts.Run(ctx)
+	go h.DeleteDueSound(ctx)
 	registerMetrics(reg, wsMgr, r)
 
 	ln, port, err := listen(ctx, cfg.Addr)
