@@ -3,9 +3,6 @@
 // backlog. The prompt comes first; what most tasks need is below it, and the
 // rest opens on demand.
 import { computed, ref } from 'vue';
-import { api } from '../api/client';
-import type { Flow } from '../api/types';
-import { coordinationOf } from '../agents/flowDraft';
 import { fileSource } from '../chat/mentions';
 import { harnessChoicesWithDefault } from '../harness/choices';
 import { CLAUDE_MODELS, CODEX_MODELS } from '../harness/knownModels';
@@ -17,8 +14,8 @@ import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import MinutesField from '../ui/MinutesField.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
-import { useResource } from '../ui/resource';
 import DependencyPicker from './DependencyPicker.vue';
+import FleetField from './FleetField.vue';
 import TagField from './TagField.vue';
 import { paragraphs, type Beginning, type TaskForm } from './taskForm';
 
@@ -34,16 +31,6 @@ const emit = defineEmits<{ submit: [] }>();
 const config = useConfigStore();
 const workspace = useOpenWorkspaceStore();
 
-const flows = useResource((signal) => api<Flow[] | null>('GET', '/api/flows', undefined, signal));
-const HOW = {
-  sequence: 'Its agents work one after the other.',
-  lead: 'Its lead agent hands the work out. This is experimental.',
-  mesh: 'Its agents hand work to each other. This is experimental.',
-};
-const fleets = computed(() => {
-  const all = (flows.data.value ?? []).map((f) => ({ value: f.slug, label: f.name || f.slug, hint: HOW[coordinationOf(f)] }));
-  return all.some((f) => f.value === form.value.fleet) ? all : [{ value: form.value.fleet, label: form.value.fleet }, ...all];
-});
 const beginnings = computed(() => {
   const all: { value: Beginning; label: string; hint?: string }[] = [
     { value: 'manual', label: 'When it is started' },
@@ -84,11 +71,7 @@ function onKeydown(e: KeyboardEvent) {
     <div class="task-form__grid">
       <div v-if="!taskId" class="task-form__cell">
         <span class="task-form__label">Fleet</span>
-        <AppSelect v-model="form.fleet" :options="fleets" aria-label="The fleet of agents that works on it" block />
-        <p v-if="flows.error.value" class="task-form__error" role="alert">
-          The fleets could not be loaded. {{ flows.error.value }}
-          <button type="button" class="btn quiet" :disabled="flows.loading.value" @click="flows.reload()">Try again</button>
-        </p>
+        <FleetField v-model="form.fleet" />
       </div>
       <div v-if="!routine || !taskId" class="task-form__cell">
         <span class="task-form__label">Tags</span>
@@ -174,11 +157,6 @@ function onKeydown(e: KeyboardEvent) {
   margin: 0;
   font-size: var(--fs-sm);
   color: var(--ink-3);
-}
-.task-form__error {
-  margin: 0;
-  font-size: var(--fs-sm);
-  color: var(--err-ink);
 }
 .task-form__check {
   display: inline-flex;
