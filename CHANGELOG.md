@@ -10,6 +10,8 @@ committed: the commit log already holds that.
 
 ## Unreleased
 
+## v0.7.0 - 2026-12-25
+
 If you use v0.6.1 or earlier, update: a file or a web page that an agent read
 could run scripts in the console and start programs on your computer. This release
 closes that, and every screen of the console was gone through.
