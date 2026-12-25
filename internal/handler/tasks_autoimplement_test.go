@@ -24,7 +24,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/constants"
@@ -945,7 +945,7 @@ func TestTryAutoPromote_PromotesMultipleTasks(t *testing.T) {
 	if err := envconfig.Update(envPath, envconfig.Updates{MaxParallel: &limit}); err != nil {
 		t.Fatalf("envconfig.Update: %v", err)
 	}
-	h.runner = &runner.MockRunner{}
+	h.runner = &runnertest.MockRunner{}
 	h.cachedMaxParallel.Invalidate()
 	h.SetAutoimplement(true)
 

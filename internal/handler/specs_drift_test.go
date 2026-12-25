@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -156,7 +156,7 @@ func TestDriftPipeline_ThroughRunnerAdapter(t *testing.T) {
 	runGit(t, ws, "add", "specs/")
 	runGit(t, ws, "commit", "-m", "seed")
 
-	mock := &runner.MockRunner{
+	mock := &runnertest.MockRunner{
 		AssessDriftFn: func(_ context.Context, _ string, _, _ []string, _ string) (spec.DriftVerdict, error) {
 			return spec.DriftVerdict{Criteria: spec.DriftCriteria{Satisfied: 6, Total: 6}}, nil
 		},

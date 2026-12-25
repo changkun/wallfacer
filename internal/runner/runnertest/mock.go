@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package runner
+// Package runnertest has a stand-in for the runner, for the tests of packages
+// that use one.
+package runnertest
 
 import (
 	"context"
@@ -17,19 +19,16 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/prompts"
+	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
-// MockRunner is a lightweight test double that implements Interface. It records
+// MockRunner is a lightweight test double that implements [runner.Interface]. It records
 // calls to the most useful methods so tests can assert that handlers triggered
 // the expected side-effects (e.g. RunBackground, KillContainer). All other
 // methods are no-ops that return safe zero values.
-//
-// MockRunner is intentionally placed in a non-_test.go file so that it can be
-// imported from integration tests in package main_test (or any other package).
-// It is not intended for production use.
 type MockRunner struct {
 	mu sync.Mutex
 
@@ -66,11 +65,11 @@ type MockRunner struct {
 	AssessDriftFn func(ctx context.Context, specBody string, affects, changedFiles []string, diff string) (spec.DriftVerdict, error)
 
 	// CheckHarnessFn answers CheckHarness when it is set.
-	CheckHarnessFn func(ctx context.Context, sb harness.ID, envFile, prompt string) (HarnessCheck, error)
+	CheckHarnessFn func(ctx context.Context, sb harness.ID, envFile, prompt string) (runner.HarnessCheck, error)
 
 	// RunCriticRoundFn lets tests stub review critic invocations and assert the
 	// working directory the critic is run in.
-	RunCriticRoundFn func(ctx context.Context, prompt string, sb harness.ID, cwd string, deadline time.Duration) (CriticRoundResult, error)
+	RunCriticRoundFn func(ctx context.Context, prompt string, sb harness.ID, cwd string, deadline time.Duration) (runner.CriticRoundResult, error)
 
 	// GenerateAgentSessionTitleFn lets tests stub the task-free agent-session
 	// thread title generation. When nil, the method returns ("", nil).
@@ -78,7 +77,7 @@ type MockRunner struct {
 }
 
 // compile-time assertion.
-var _ Interface = (*MockRunner)(nil)
+var _ runner.Interface = (*MockRunner)(nil)
 
 // RunCalls returns a race-safe snapshot of the RunBackground call IDs.
 func (m *MockRunner) RunCalls() []uuid.UUID {
@@ -191,8 +190,8 @@ func (m *MockRunner) GenerateTitleBackground(taskID uuid.UUID, _ string) {
 func (m *MockRunner) GenerateOversight(_ uuid.UUID) {}
 
 // GenerateBoardManifest returns an empty manifest in the mock.
-func (m *MockRunner) GenerateBoardManifest(_ context.Context, _ uuid.UUID, _ bool) (*BoardManifest, error) {
-	return &BoardManifest{}, nil
+func (m *MockRunner) GenerateBoardManifest(_ context.Context, _ uuid.UUID, _ bool) (*runner.BoardManifest, error) {
+	return &runner.BoardManifest{}, nil
 }
 
 // HostCodexAuthStatus returns false in the mock.
@@ -246,19 +245,19 @@ func (m *MockRunner) AssessDrift(ctx context.Context, specBody string, affects, 
 
 // RunCriticRound delegates to RunCriticRoundFn when set; otherwise it returns
 // a zero result so callers that do not exercise the critic path are unaffected.
-func (m *MockRunner) RunCriticRound(ctx context.Context, prompt string, sb harness.ID, cwd string, deadline time.Duration) (CriticRoundResult, error) {
+func (m *MockRunner) RunCriticRound(ctx context.Context, prompt string, sb harness.ID, cwd string, deadline time.Duration) (runner.CriticRoundResult, error) {
 	if m.RunCriticRoundFn != nil {
 		return m.RunCriticRoundFn(ctx, prompt, sb, cwd, deadline)
 	}
-	return CriticRoundResult{}, nil
+	return runner.CriticRoundResult{}, nil
 }
 
 // CheckHarness delegates to CheckHarnessFn when set; otherwise every harness works.
-func (m *MockRunner) CheckHarness(ctx context.Context, sb harness.ID, envFile, prompt string) (HarnessCheck, error) {
+func (m *MockRunner) CheckHarness(ctx context.Context, sb harness.ID, envFile, prompt string) (runner.HarnessCheck, error) {
 	if m.CheckHarnessFn != nil {
 		return m.CheckHarnessFn(ctx, sb, envFile, prompt)
 	}
-	return HarnessCheck{Answer: "PASS", Verdict: "pass"}, nil
+	return runner.HarnessCheck{Answer: "PASS", Verdict: "pass"}, nil
 }
 
 // GenerateAgentSessionTitle delegates to GenerateAgentSessionTitleFn when

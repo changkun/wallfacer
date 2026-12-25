@@ -34,7 +34,7 @@ import (
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -121,7 +121,7 @@ type agentRun struct{ prompt, session string }
 
 // stubRunner records what it is asked to do and never starts an agent.
 type stubRunner struct {
-	*runner.MockRunner
+	*runnertest.MockRunner
 
 	commitErr   error
 	ensureErr   error
@@ -135,7 +135,7 @@ type stubRunner struct {
 
 func newStubRunner() *stubRunner {
 	return &stubRunner{
-		MockRunner: &runner.MockRunner{},
+		MockRunner: &runnertest.MockRunner{},
 		runs:       map[uuid.UUID]agentRun{},
 		synced:     map[uuid.UUID]string{},
 	}

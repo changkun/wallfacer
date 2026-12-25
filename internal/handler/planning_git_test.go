@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/prompts"
-	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/spec"
 )
 
@@ -582,7 +582,7 @@ func TestPlanningCommit_AutoPushCalledAfterSuccessfulCommit(t *testing.T) {
 	ws := initGitTestRepo(t)
 	writeSpec(t, ws, "local/foo.md", "# Foo\n")
 
-	mock := &runner.MockRunner{}
+	mock := &runnertest.MockRunner{}
 
 	// Simulate the per-workspace loop inside SendAgentMessage.
 	ctx := context.Background()
@@ -613,7 +613,7 @@ func TestPlanningCommit_AutoPushCalledAfterSuccessfulCommit(t *testing.T) {
 func TestPlanningCommit_AutoPushNotCalledWhenNoCommit(t *testing.T) {
 	ws := initGitTestRepo(t) // clean repo, no spec changes
 
-	mock := &runner.MockRunner{}
+	mock := &runnertest.MockRunner{}
 
 	ctx := context.Background()
 	n, err := commitPlanningRound(ctx, ws, dirtySpecs(t, ws), "noop", "nothing changed", nil, "")

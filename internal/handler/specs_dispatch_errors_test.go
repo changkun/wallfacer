@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -26,7 +26,7 @@ const unparseableSpec = "---\nstatus: [\n---\n"
 type dispatchFixture struct {
 	h      *Handler
 	store  *store.Store
-	runner *runner.MockRunner
+	runner *runnertest.MockRunner
 	ws     string
 }
 
@@ -41,7 +41,7 @@ func newDispatchFixture(t *testing.T) *dispatchFixture {
 
 func newDispatchFixtureWithStore(t *testing.T, s *store.Store) *dispatchFixture {
 	t.Helper()
-	f := &dispatchFixture{store: s, runner: &runner.MockRunner{}, ws: t.TempDir()}
+	f := &dispatchFixture{store: s, runner: &runnertest.MockRunner{}, ws: t.TempDir()}
 	f.h = newHandler(t, s, f.runner, t.TempDir(), []string{f.ws}, nil)
 	return f
 }

@@ -25,6 +25,7 @@ import (
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 
@@ -1278,7 +1279,7 @@ func TestTryAutoPromote_SkipsBlockedTask(t *testing.T) {
 	if err := envconfig.Update(envPath, envconfig.Updates{MaxParallel: &limit}); err != nil {
 		t.Fatalf("envconfig.Update: %v", err)
 	}
-	h.runner = &runner.MockRunner{}
+	h.runner = &runnertest.MockRunner{}
 	h.cachedMaxParallel.Invalidate()
 	h.autoimplement.Store(true)
 

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/constants"
-	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 )
 
 // TestMaxConcurrentTasks_DefaultsToOne verifies that with a live runner and no
@@ -22,7 +22,7 @@ func TestMaxConcurrentTasks_DefaultsToOne(t *testing.T) {
 	// Swap the real runner for a mock. The cache.Lazy value closes over h.runner
 	// at construction time via a method call, so replacing the field before
 	// the first Get() is sufficient.
-	h.runner = &runner.MockRunner{}
+	h.runner = &runnertest.MockRunner{}
 	h.cachedMaxParallel.Invalidate()
 
 	if got := h.maxConcurrentTasks(); got != 1 {
@@ -39,7 +39,7 @@ func TestMaxConcurrentTasks_ExplicitOverride(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	h.runner = &runner.MockRunner{}
+	h.runner = &runnertest.MockRunner{}
 	h.cachedMaxParallel.Invalidate()
 
 	if got := h.maxConcurrentTasks(); got != 3 {

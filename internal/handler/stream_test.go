@@ -16,7 +16,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/constants"
-	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -254,7 +254,7 @@ func (w *nonFlushingWriter) Body() string                { return w.body.String(
 // newTestHandlerWithMockRunner creates a Handler backed by a temp-dir store and
 // a MockRunner (not a real Runner), so individual fields like ContainerNameFn
 // can be configured per-test.
-func newTestHandlerWithMockRunner(t *testing.T, mock *runner.MockRunner) (*Handler, *store.Store) {
+func newTestHandlerWithMockRunner(t *testing.T, mock *runnertest.MockRunner) (*Handler, *store.Store) {
 	t.Helper()
 	// t.TempDir registers its removal first, so it runs after the compaction
 	// wait below (cleanups run last-in first-out), and it fails the test if
@@ -417,7 +417,7 @@ func TestStreamLogs_InProgressNoContainerExitsOnContextCancel(t *testing.T) {
 // with a live container name. Uses nonFlushingWriter which deliberately omits
 // the http.Flusher interface.
 func TestStreamLogs_InProgress_NoFlusher(t *testing.T) {
-	mock := &runner.MockRunner{
+	mock := &runnertest.MockRunner{
 		Cmd:             "echo",
 		ContainerNameFn: func(_ uuid.UUID) string { return "test-container" },
 	}
@@ -448,7 +448,7 @@ func TestStreamLogs_InProgress_NoFlusher(t *testing.T) {
 // log to stream, so the runner's Cmd (a nonexistent binary here) must never be
 // exec'd — a 200 with the stored output proves the container fallback is gone.
 func TestStreamLogs_InProgress_NoLiveReader_ServesStoredLogs(t *testing.T) {
-	mock := &runner.MockRunner{
+	mock := &runnertest.MockRunner{
 		Cmd:             "/nonexistent-binary-that-must-not-run",
 		ContainerNameFn: func(_ uuid.UUID) string { return "ignored-name" },
 	}

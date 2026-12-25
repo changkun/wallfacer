@@ -14,7 +14,7 @@ import (
 
 	"latere.ai/x/pkg/routine"
 
-	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -32,7 +32,7 @@ func installRoutineEngine(h *Handler, clock routine.Clock, fire routine.FireFunc
 }
 
 func TestReconcileRoutines_RegistersNewRoutines(t *testing.T) {
-	mock := &runner.MockRunner{}
+	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
 	installRoutineEngine(h, nil, h.fireRoutine)
 
@@ -66,7 +66,7 @@ func TestReconcileRoutines_RegistersNewRoutines(t *testing.T) {
 }
 
 func TestReconcileRoutines_UnregistersDeletedRoutines(t *testing.T) {
-	mock := &runner.MockRunner{}
+	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
 	installRoutineEngine(h, nil, h.fireRoutine)
 
@@ -91,7 +91,7 @@ func TestReconcileRoutines_UnregistersDeletedRoutines(t *testing.T) {
 }
 
 func TestReconcileRoutines_DisabledHasZeroNextRun(t *testing.T) {
-	mock := &runner.MockRunner{}
+	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
 	installRoutineEngine(h, nil, h.fireRoutine)
 
@@ -113,7 +113,7 @@ func TestReconcileRoutines_DisabledHasZeroNextRun(t *testing.T) {
 }
 
 func TestFireRoutine_CreatesAndRunsInstanceTask(t *testing.T) {
-	mock := &runner.MockRunner{}
+	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
 	installRoutineEngine(h, nil, h.fireRoutine)
 
@@ -192,7 +192,7 @@ func TestFireRoutine_CreatesAndRunsInstanceTask(t *testing.T) {
 // the idea-agent removal: routines fire against ordinary flows with no
 // idea-agent special-casing.
 func TestFireRoutine_SpawnsOrdinaryInstance(t *testing.T) {
-	mock := &runner.MockRunner{}
+	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
 	installRoutineEngine(h, nil, h.fireRoutine)
 
@@ -232,7 +232,7 @@ func TestFireRoutine_SpawnsOrdinaryInstance(t *testing.T) {
 }
 
 func TestFireRoutine_UnknownRoutineIsNoop(t *testing.T) {
-	mock := &runner.MockRunner{}
+	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
 	installRoutineEngine(h, nil, h.fireRoutine)
 
@@ -252,7 +252,7 @@ func TestFireRoutine_UnknownRoutineIsNoop(t *testing.T) {
 // a user cancels a routine card but the engine keeps firing it because the
 // reconcile loop only checked Kind, not Status.
 func TestReconcileRoutines_UnregistersCancelledRoutines(t *testing.T) {
-	mock := &runner.MockRunner{}
+	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
 	installRoutineEngine(h, nil, h.fireRoutine)
 
@@ -291,7 +291,7 @@ func TestReconcileRoutines_UnregistersCancelledRoutines(t *testing.T) {
 // pins the invariant at the engine level so no future handler needs to
 // remember.
 func TestFireRoutine_StoppedRoutineSelfUnregisters(t *testing.T) {
-	mock := &runner.MockRunner{}
+	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
 	installRoutineEngine(h, nil, h.fireRoutine)
 
@@ -345,7 +345,7 @@ func TestFireRoutine_StoppedRoutineSelfUnregisters(t *testing.T) {
 // concurrently cancels the routine card. The fire must bail out without
 // creating an instance task.
 func TestFireRoutine_CancelledRoutineDoesNotSpawn(t *testing.T) {
-	mock := &runner.MockRunner{}
+	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
 	installRoutineEngine(h, nil, h.fireRoutine)
 
@@ -376,7 +376,7 @@ func TestFireRoutine_CancelledRoutineDoesNotSpawn(t *testing.T) {
 // out of ListTasks(false) so reconcile eventually unregisters it, but a
 // pre-archive in-flight fire could still slip through without this guard.
 func TestFireRoutine_ArchivedRoutineDoesNotSpawn(t *testing.T) {
-	mock := &runner.MockRunner{}
+	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
 	installRoutineEngine(h, nil, h.fireRoutine)
 
@@ -425,7 +425,7 @@ func walkRoutineToDone(ctx context.Context, s *store.Store, id uuid.UUID) error 
 // sitting in the Done column stops firing. Moving it back to Backlog is
 // the only way to resume — this test only covers the stop direction.
 func TestReconcileRoutines_UnregistersDoneRoutines(t *testing.T) {
-	mock := &runner.MockRunner{}
+	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
 	installRoutineEngine(h, nil, h.fireRoutine)
 
@@ -456,7 +456,7 @@ func TestReconcileRoutines_UnregistersDoneRoutines(t *testing.T) {
 // (Done → Cancelled → Backlog is the closest valid sequence); Failed →
 // Backlog exercises the same scheduleForTask / reconcile branches.
 func TestReconcileRoutines_BacklogReregistersFailedRoutine(t *testing.T) {
-	mock := &runner.MockRunner{}
+	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
 	installRoutineEngine(h, nil, h.fireRoutine)
 
@@ -491,7 +491,7 @@ func TestReconcileRoutines_BacklogReregistersFailedRoutine(t *testing.T) {
 // the card to Done before the dispatched goroutine ran. The fire must
 // bail out without spawning an instance task.
 func TestFireRoutine_DoneRoutineDoesNotSpawn(t *testing.T) {
-	mock := &runner.MockRunner{}
+	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
 	installRoutineEngine(h, nil, h.fireRoutine)
 
@@ -517,7 +517,7 @@ func TestFireRoutine_DoneRoutineDoesNotSpawn(t *testing.T) {
 }
 
 func TestTriggerRoutine_WithEngine_SpawnsInstance(t *testing.T) {
-	mock := &runner.MockRunner{}
+	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
 	installRoutineEngine(h, nil, h.fireRoutine)
 
