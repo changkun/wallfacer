@@ -180,14 +180,20 @@ func (s *Server) signedIn(r *http.Request) (directory.Person, error) {
 }
 
 // takeAttempt returns the attempt that the browser holds, and removes it there.
-// The same answer of a service, sent a second time, then finds none.
+// The same answer of a service, sent a second time, then finds none. Without TLS
+// another server on the same host can write the cookie, so where it leads is
+// checked again.
 func (s *Server) takeAttempt(w http.ResponseWriter, r *http.Request) (a attempt, ok bool) {
 	text, err := base64.RawURLEncoding.DecodeString(s.cookie(r, attemptCookie))
 	if err != nil || len(text) == 0 {
 		return attempt{}, false
 	}
 	s.setCookie(w, attemptCookie, "", -1)
-	return a, json.Unmarshal(text, &a, jsonopt.Read) == nil
+	if err := json.Unmarshal(text, &a, jsonopt.Read); err != nil {
+		return attempt{}, false
+	}
+	a.Return = localPage(a.Return)
+	return a, true
 }
 
 const (

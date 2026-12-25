@@ -4,12 +4,15 @@
 package server
 
 import (
+	"encoding/base64"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/server/directory"
 	"latere.ai/x/wallfacer/internal/signin"
 	"latere.ai/x/wallfacer/internal/signin/signintest"
@@ -33,8 +36,6 @@ func TestSignIn(t *testing.T) {
 	b.ask("GET", "/api/me", nil).refused(http.StatusUnauthorized, "sign_in_required")
 }
 
-// A new sign-in ends the session that the browser had, so that none is left
-// behind that nobody can end.
 func TestServices_AreListedInTheirOrder(t *testing.T) {
 	services := []signin.Service{{ID: "google", Name: "Google"}, {ID: "company", Name: "Example Inc."}}
 	for name, test := range map[string]struct {
@@ -60,6 +61,8 @@ func TestServices_AreListedInTheirOrder(t *testing.T) {
 	}
 }
 
+// A new sign-in ends the session that the browser had, so that none is left
+// behind that nobody can end.
 func TestSignIn_EndsTheSessionBefore(t *testing.T) {
 	w := newWorld(t)
 	b := w.arrive(t, "ada")
@@ -185,6 +188,22 @@ func TestSignIn_LeadsToNoOtherWebsite(t *testing.T) {
 	}
 }
 
+// On a server without TLS another one on the same host can write its cookies.
+func TestSignIn_LeadsToNoOtherWebsiteByACookie(t *testing.T) {
+	w := newWorld(t)
+	b := w.browser(t)
+	planted, err := json.Marshal(attempt{Attempt: signin.NewAttempt(), Service: "company", Return: "https://evil.example.com/"}, jsonopt.Write)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	req := request(t, "GET", w.url+"/signin/company/callback?state=x&code=y", nil)
+	req.AddCookie(&http.Cookie{Name: "wallfacer_signin", Value: base64.RawURLEncoding.EncodeToString(planted)})
+	if got := send(t, &b.Client, req).header.Get("Location"); got != "/signin?failed=over&return=%2F" {
+		t.Errorf("it leads to %q", got)
+	}
+}
+
 func TestCookies(t *testing.T) {
 	service := signintest.New(t)
 	for address, want := range map[string]struct {
@@ -255,8 +274,6 @@ func TestIdentities(t *testing.T) {
 	w.other.Down(true)
 }
 
-// A way to sign in goes to the person who asked for it, also when somebody else
-// signs in with the same browser before it is there.
 func TestIdentities_WhenTheServiceIsDown(t *testing.T) {
 	w := newWorld(t)
 	ada := w.arrive(t, "ada")
@@ -265,6 +282,8 @@ func TestIdentities_WhenTheServiceIsDown(t *testing.T) {
 	ada.ask("POST", "/api/me/identities", SignInChoice{Service: "nobody"}).refused(http.StatusNotFound, "sign_in_service_unknown")
 }
 
+// A way to sign in goes to the person who asked for it, also when somebody else
+// signs in with the same browser before it is there.
 func TestIdentities_ForWhoAskedForIt(t *testing.T) {
 	w := newWorld(t)
 	b := w.arrive(t, "ada")
