@@ -71,6 +71,7 @@ same source and uses the tokens, but has styles of its own.
 | [secondary-screens](console-redesign/secondary-screens.md) | Analytics, Routines, Mission Control, Whiteboard, Artifacts, Docs |
 | [settings](console-redesign/settings.md) | Settings |
 | [panels-and-overlays](console-redesign/panels-and-overlays.md) | Dialogs, menus, files, editor and terminal |
+| [text-fields](console-redesign/text-fields.md) | Fields in which Markdown is written |
 | [verification-and-docs](console-redesign/verification-and-docs.md) | Tests, browser checks and pictures |
 
 ## The page

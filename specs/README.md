@@ -318,6 +318,7 @@ Specs that serve both tracks. These define interfaces and behaviors that local p
 | ↳ [console-redesign/settings.md](shared/console-redesign/settings.md) | **Complete** | Both | One page with the tabs Execution, Harness, Appearance, GitHub and About: what each holds, and when a change is saved. |
 | ↳ [console-redesign/agent-graph.md](shared/console-redesign/agent-graph.md) | **Complete** | Both | The page of agents and fleets: what a fleet does when a task runs with it, its drawing, and the editors of both. |
 | ↳ [console-redesign/panels-and-overlays.md](shared/console-redesign/panels-and-overlays.md) | **Complete** | Both | What lies over a page or stands beside it: dialogs, menus, search, notices, the terminal, the files and the editor. |
+| ↳ [console-redesign/text-fields.md](shared/console-redesign/text-fields.md) | Drafted | Both | Every field in which Markdown is written shows it styled while it is typed, with a row of tools above the text. The stored text stays the Markdown as typed. |
 | ↳ [console-redesign/secondary-screens.md](shared/console-redesign/secondary-screens.md) | **Complete** | Both | Analytics, Routines, Mission Control, Whiteboard, Artifacts and Docs: what each page shows and what can be done there. |
 | ↳ [console-redesign/verification-and-docs.md](shared/console-redesign/verification-and-docs.md) | **Complete** | Both | Tests of the source, of components and in a browser; how the pictures and the guide stay true. |
 
