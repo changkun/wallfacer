@@ -78,3 +78,14 @@ func TestOf_NoRepository(t *testing.T) {
 		t.Errorf("tree = %q, want an error for a folder without a repository", tree)
 	}
 }
+
+// What git says is part of the error, so that a person can repair the repository.
+func TestOf_DamagedIndex(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	git(t, dir, "init", "-q")
+	write(t, filepath.Join(dir, ".git", "index"), "this is no index")
+	if tree, err := gittree.Of(t.Context(), dir); err == nil || !strings.Contains(err.Error(), "index") {
+		t.Errorf("tree = %q, error %v, want what git says about the index", tree, err)
+	}
+}
