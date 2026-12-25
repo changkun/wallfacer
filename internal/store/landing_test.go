@@ -33,7 +33,6 @@ func accepted(t *testing.T) *mailbox {
 // without a second acceptance and also over a restart.
 func TestReturnToAgent(t *testing.T) {
 	b := accepted(t)
-	before := b.task().Landing
 	must(t, b.SetLandingStep(t.Context(), b.id, store.StepRebase),
 		b.ReturnToAgent(t.Context(), b.id, fromWallfacer(store.AboutConflict, "it does not fit"), true))
 	if task := b.task(); task.Status != store.TaskStatusInProgress || task.Landing.Step != "" || len(b.Line(t.Context())) != 0 {
@@ -47,7 +46,7 @@ func TestReturnToAgent(t *testing.T) {
 	}
 
 	b = accepted(t)
-	before = b.task().Landing
+	before := b.task().Landing
 	must(t, b.ReturnToAgent(t.Context(), b.id, fromWallfacer(store.AboutConflict, "it does not fit"), true))
 	if _, err := b.GiveMessages(t.Context(), b.id, 3); err != nil {
 		t.Fatal(err)

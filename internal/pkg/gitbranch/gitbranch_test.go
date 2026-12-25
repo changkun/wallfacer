@@ -378,7 +378,6 @@ func TestForward_InTheWay(t *testing.T) {
 func TestForward_InAnUnfinishedRebase(t *testing.T) {
 	t.Parallel()
 	repo, work := withWork(t)
-	tip := commit(t, work, "mine.txt", "mine\n")
 	git(t, repo, "branch", "topic")
 	commit(t, repo, "b.txt", "of main\n")
 	git(t, repo, "switch", "-q", "topic")
@@ -388,7 +387,7 @@ func TestForward_InAnUnfinishedRebase(t *testing.T) {
 		t.Fatal("no conflict")
 	}
 	git(t, work, "reset", "-q", "--hard", "main")
-	tip = commit(t, work, "mine.txt", "mine\n")
+	tip := commit(t, work, "mine.txt", "mine\n")
 	for _, err := range []error{gitbranch.CanForward(t.Context(), repo, "main", tip), gitbranch.Forward(t.Context(), repo, "main", tip)} {
 		if blocked, ok := errors.AsType[*gitbranch.InTheWay](err); !ok || !blocked.Busy {
 			t.Errorf("err = %#v, want the rebase to be in the way", err)
@@ -496,5 +495,109 @@ func TestUpstream(t *testing.T) {
 	git(t, repo, "config", "branch.main.merge", "refs/heads/trunk")
 	if got := gitbranch.Upstream(t.Context(), repo, "main"); got != "trunk" {
 		t.Errorf("it is %q, want the one that is set", got)
+	}
+}
+
+// Whoever asks about a folder that is no repository gets an error with its name,
+// and never an answer such as "nothing is missing".
+func TestNoRepository(t *testing.T) {
+	t.Parallel()
+	dir, ctx := t.TempDir(), t.Context()
+	for what, ask := range map[string]func() error{
+		"Tip":        func() error { _, err := gitbranch.Tip(ctx, dir, "HEAD"); return err },
+		"Has":        func() error { _, err := gitbranch.Has(ctx, dir, "main", "HEAD"); return err },
+		"Apart":      func() error { _, _, err := gitbranch.Apart(ctx, dir, "main", "HEAD"); return err },
+		"Fork":       func() error { _, err := gitbranch.Fork(ctx, dir, "main"); return err },
+		"Missing":    func() error { _, err := gitbranch.Missing(ctx, dir, "main"); return err },
+		"Subjects":   func() error { _, err := gitbranch.Subjects(ctx, dir, "main", "HEAD", 3); return err },
+		"Unfinished": func() error { _, err := gitbranch.Unfinished(ctx, dir); return err },
+		"Forward":    func() error { return gitbranch.Forward(ctx, dir, "main", "HEAD") },
+		"CanForward": func() error { return gitbranch.CanForward(ctx, dir, "main", "HEAD") },
+		"Reapply":    func() error { return gitbranch.Reapply(ctx, dir, "main", "main") },
+		"Rebase":     func() error { return gitbranch.Rebase(ctx, dir, "main") },
+		"Unlock":     func() error { return gitbranch.Unlock(ctx, dir) },
+		"Abandon":    func() error { return gitbranch.Abandon(ctx, dir) },
+		"Park":       func() error { return gitbranch.Park(ctx, dir) },
+		"Unpark":     func() error { return gitbranch.Unpark(ctx, dir) },
+	} {
+		if err := ask(); err == nil || !strings.Contains(err.Error(), dir) {
+			t.Errorf("%s = %v, want an error about %s", what, err, dir)
+		}
+	}
+}
+
+// A branch or a commit that is not there is told apart from one that has moved.
+func TestForward_NothingThere(t *testing.T) {
+	t.Parallel()
+	repo, work := withWork(t)
+	tip := commit(t, work, "mine.txt", "mine\n")
+	stopped, stop := context.WithCancelCause(t.Context())
+	reason := errors.New("the task is taken out")
+	stop(reason)
+	for what, move := range map[string]func(context.Context, string, string, string) error{"Forward": gitbranch.Forward, "CanForward": gitbranch.CanForward} {
+		if err := move(t.Context(), repo, "gone", tip); err == nil || !strings.Contains(err.Error(), "no branch gone") {
+			t.Errorf("%s of a branch that is gone = %v", what, err)
+		}
+		if err := move(t.Context(), repo, "main", "0123456789012345678901234567890123456789"); err == nil || errors.Is(err, gitbranch.ErrMoved) {
+			t.Errorf("%s to a commit that is not there = %v", what, err)
+		}
+		if err := move(stopped, repo, "main", tip); !errors.Is(err, reason) && !errors.Is(err, context.Canceled) {
+			t.Errorf("%s after the end = %v", what, err)
+		}
+	}
+	if got := git(t, repo, "rev-parse", "main"); got == tip {
+		t.Error("main has moved")
+	}
+}
+
+// Another git command may hold a lock for a moment. That is neither a branch that
+// has moved nor a conflict, and what git said is kept.
+func TestLocked(t *testing.T) {
+	t.Parallel()
+	repo, work := withWork(t)
+	tip := commit(t, work, "mine.txt", "mine\n")
+	was := git(t, repo, "rev-parse", "main")
+
+	write(t, repo, ".git/index.lock", "")
+	err := gitbranch.Forward(t.Context(), repo, "main", tip)
+	if blocked, ok := errors.AsType[*gitbranch.InTheWay](err); !ok || len(blocked.Files) != 0 || !strings.Contains(blocked.Said, "index.lock") {
+		t.Errorf("Forward with a lock in the folder = %v", err)
+	}
+	if err := os.Remove(filepath.Join(repo, ".git/index.lock")); err != nil {
+		t.Fatal(err)
+	}
+
+	git(t, repo, "switch", "-q", "--detach")
+	write(t, repo, ".git/refs/heads/main.lock", "")
+	if err := gitbranch.Forward(t.Context(), repo, "main", tip); err == nil || errors.Is(err, gitbranch.ErrMoved) || !strings.Contains(err.Error(), "main.lock") {
+		t.Errorf("Forward with a lock on the branch = %v", err)
+	}
+	if got := git(t, repo, "rev-parse", "main"); got != was {
+		t.Error("main has moved")
+	}
+
+	other := commit(t, repo, "b.txt", "other\n")
+	write(t, repo, ".git/worktrees/work/index.lock", "")
+	err = gitbranch.Rebase(t.Context(), work, other)
+	if _, conflict := errors.AsType[*gitbranch.Conflict](err); err == nil || conflict {
+		t.Errorf("Rebase with a lock in the working copy = %v", err)
+	}
+	if got := git(t, work, "rev-parse", "HEAD"); got != tip {
+		t.Error("the work has moved")
+	}
+}
+
+// What stops a branch or a rebase is said with the files, for the log.
+func TestErrors(t *testing.T) {
+	t.Parallel()
+	for err, want := range map[error]string{
+		&gitbranch.InTheWay{Folder: "/repo", Busy: true}:                    "in use by git in /repo",
+		&gitbranch.InTheWay{Folder: "/repo", Files: []string{"a", "b"}}:     "uncommitted changes in /repo: a, b",
+		&gitbranch.InTheWay{Folder: "/repo", Said: "the index is not free"}: "/repo: the index is not free",
+		&gitbranch.Conflict{Files: []string{"a", "b"}}:                      "a, b",
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("%q does not say %q", err, want)
+		}
 	}
 }

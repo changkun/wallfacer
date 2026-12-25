@@ -466,11 +466,9 @@ func (l *landing) putOnBase(ctx context.Context, task *store.Task, p *part) erro
 	}
 	if err := returnToBranch(ctx, p.folder, p.worktree, task.BranchName); errors.Is(err, errLeftBranch) {
 		return &toAgent{
-			Message: store.Message{
-				From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict,
-				Text: fmt.Sprintf("Your work was accepted, but %s is not on the branch %s, and that branch has commits which your working copy does not have. "+
-					"Only this branch lands. Bring all of your work onto it and check it out.", p.worktree, task.BranchName),
-			},
+			From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict,
+			Text: fmt.Sprintf("Your work was accepted, but %s is not on the branch %s, and that branch has commits which your working copy does not have. "+
+				"Only this branch lands. Bring all of your work onto it and check it out.", p.worktree, task.BranchName),
 			note: fmt.Sprintf("The agent has left the branch of the task in %s.", p.name()),
 		}
 	} else if err != nil {
@@ -498,12 +496,10 @@ func (r *Runner) conflictMessage(ctx context.Context, folder, worktree, target, 
 		return err
 	}
 	return &toAgent{
-		Message: store.Message{
-			From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict,
-			Text: r.promptsMgr.ConflictResolution(prompts.ConflictData{
-				ContainerPath: worktree, DefaultBranch: target, Commit: base, Files: files, CameIn: came,
-			}),
-		},
+		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict,
+		Text: r.promptsMgr.ConflictResolution(prompts.ConflictData{
+			ContainerPath: worktree, DefaultBranch: target, Commit: base, Files: files, CameIn: came,
+		}),
 		note: fmt.Sprintf("The work conflicts with %s of %s in %s.", target, filepath.Base(folder), few(files)),
 	}
 }
@@ -544,11 +540,9 @@ func (l *landing) compareCopy(ctx context.Context, p *part) error {
 		fmt.Fprintf(&list, "- `%s`: %s\n", t.Path, at)
 	}
 	return &toAgent{
-		Message: store.Message{
-			From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict,
-			Text: fmt.Sprintf("Somebody has changed files in %s that you have changed as well. Bring both changes together in your files. "+
-				"Do not change anything below `.git`. Their version of each file, relative to %s:\n\n%s", p.folder, p.worktree, list.String()),
-		},
+		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict,
+		Text: fmt.Sprintf("Somebody has changed files in %s that you have changed as well. Bring both changes together in your files. "+
+			"Do not change anything below `.git`. Their version of each file, relative to %s:\n\n%s", p.folder, p.worktree, list.String()),
 		note:   fmt.Sprintf("Files in %s were changed by somebody else as well: %s. The agent brings both together; look at the result and accept it again.", p.name(), few(p.changes.Clash)),
 		looked: true,
 	}
@@ -572,11 +566,9 @@ func (l *landing) runCheck(ctx context.Context, p *part, line string) error {
 		onto = p.target + " of " + p.name()
 	}
 	return &toAgent{
-		Message: store.Message{
-			From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutCheck,
-			Text: fmt.Sprintf("Your work was accepted and put onto %s, and `%s` fails on the result (%v). Find out why, and change your work so that it passes. "+
-				"You can run the command yourself. It ended with:\n\n```\n%s\n```", onto, line, err, lastPart(output, constants.LandingOutputLimit)),
-		},
+		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutCheck,
+		Text: fmt.Sprintf("Your work was accepted and put onto %s, and `%s` fails on the result (%v). Find out why, and change your work so that it passes. "+
+			"You can run the command yourself. It ended with:\n\n```\n%s\n```", onto, line, err, lastPart(output, constants.LandingOutputLimit)),
 		note: fmt.Sprintf("`%s` fails with the work on %s.", line, onto),
 	}
 }

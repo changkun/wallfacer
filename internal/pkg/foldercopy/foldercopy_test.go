@@ -286,3 +286,100 @@ func TestCopyWithoutARecord(t *testing.T) {
 	}
 	want(t, "the folder", folder, files{"a": "work", "new": "work", "ü n": "work", "person-new": "person"})
 }
+
+// A folder that cannot be read is an error, and not a folder without files: every
+// file would count as removed.
+func TestWhatCannotBeRead(t *testing.T) {
+	gone := filepath.Join(t.TempDir(), "gone")
+	copied := filepath.Join(t.TempDir(), "copy")
+	if err := foldercopy.Make(gone, copied); err == nil {
+		t.Error("made a copy of a folder that is gone")
+	}
+	if _, err := os.Lstat(copied); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("half a copy is left: %v", err)
+	}
+
+	files{"a": "1"}.write(t, filepath.Dir(copied))
+	if err := foldercopy.Make(t.TempDir(), filepath.Join(filepath.Dir(copied), "a", "copy")); err == nil {
+		t.Error("made a copy below a file")
+	}
+
+	folder, copied := made(t, files{"a": "1"})
+	if _, err := foldercopy.Compare(copied, gone); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("compared with a folder that is gone: %v", err)
+	}
+	if _, err := foldercopy.Compare(gone, folder); err == nil {
+		t.Error("compared a copy that is gone")
+	}
+	if _, err := foldercopy.FirstCommit(folder); err == nil || !strings.Contains(err.Error(), folder) {
+		t.Errorf("the first commit of a folder that is no copy: %v", err)
+	}
+	files{".git/wallfacer-folder.json": `{"a":`}.write(t, copied)
+	if _, err := foldercopy.Compare(copied, folder); err == nil || !strings.Contains(err.Error(), "wallfacer-folder.json") {
+		t.Errorf("compared with half a record: %v", err)
+	}
+	remove(t, copied, ".git/wallfacer-folder.json")
+	files{".git/wallfacer-folder.json/x": ""}.write(t, copied)
+	if _, err := foldercopy.Compare(copied, folder); err == nil || !strings.Contains(err.Error(), "wallfacer-folder.json") {
+		t.Errorf("compared with a record that cannot be read: %v", err)
+	}
+	remove(t, copied, ".git/wallfacer-folder.json", ".git/HEAD")
+	if _, err := foldercopy.Compare(copied, folder); err == nil {
+		t.Error("compared a copy without a record and without a repository")
+	}
+	want(t, "the folder", folder, files{"a": "1"})
+}
+
+// Work that cannot be brought back stays in the copy, and the folder keeps whole
+// files only.
+func TestApplyThatFails(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		spoil func(t *testing.T, folder, copied string)
+	}{
+		{"the file of the copy is gone", func(t *testing.T, _, copied string) { remove(t, copied, "b") }},
+		{"something of the person is where the file is prepared", func(t *testing.T, folder, _ string) {
+			files{".wallfacer-b/theirs": "person"}.write(t, folder)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			folder, copied := made(t, files{"a": "1", "b": "1"})
+			files{"a": "work", "b": "work"}.write(t, copied)
+			c := compare(t, copied, folder)
+			tc.spoil(t, folder, copied)
+			if err := c.Apply(); err == nil || !strings.Contains(err.Error(), "bring back b") {
+				t.Errorf("Apply = %v", err)
+			}
+			if got := contents(t, folder); got["a"] != "work" || got["b"] != "1" {
+				t.Errorf("the folder has %q", got)
+			}
+		})
+	}
+}
+
+// The other version of a file is asked for again when the folder is read, and one
+// that cannot be copied is no answer.
+func TestTakeTheirsThatFails(t *testing.T) {
+	folder, copied := made(t, files{"both": "1"})
+	files{"both": "work", ".git/theirs": "in the way"}.write(t, copied)
+	files{"both": "person"}.write(t, folder)
+	c := compare(t, copied, folder)
+	if _, err := c.TakeTheirs(); err == nil || !strings.Contains(err.Error(), "both") {
+		t.Errorf("TakeTheirs = %v", err)
+	}
+	if again := compare(t, copied, folder); !slices.Equal(again.Clash, []string{"both"}) {
+		t.Errorf("clash = %q after the other version could not be copied", again.Clash)
+	}
+	remove(t, copied, ".git/theirs")
+	files{".git/wallfacer-folder.json.new/x": ""}.write(t, copied)
+	if _, err := c.TakeTheirs(); err == nil || !strings.Contains(err.Error(), "record") {
+		t.Errorf("TakeTheirs = %v although it could not record what it took", err)
+	}
+	if again := compare(t, copied, folder); !slices.Equal(again.Clash, []string{"both"}) {
+		t.Errorf("clash = %q after the other version could not be recorded", again.Clash)
+	}
+	remove(t, folder, ".")
+	if _, err := c.TakeTheirs(); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("TakeTheirs of a folder that is gone = %v", err)
+	}
+}

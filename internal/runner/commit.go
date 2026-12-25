@@ -88,11 +88,9 @@ func (l *landing) putInOrder(ctx context.Context, p *part, before store.LandingS
 		return err
 	}
 	return &toAgent{
-		Message: store.Message{
-			From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict,
-			Text: fmt.Sprintf("Your work was accepted, but `git %[1]s` is not finished in %[2]s. Finish it, or take it back with `git %[1]s --abort`, "+
-				"so that your branch has all of your work.", command, p.worktree),
-		},
+		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict,
+		Text: fmt.Sprintf("Your work was accepted, but `git %[1]s` is not finished in %[2]s. Finish it, or take it back with `git %[1]s --abort`, "+
+			"so that your branch has all of your work.", command, p.worktree),
 		note: fmt.Sprintf("The agent has left an unfinished git %s in %s.", command, p.name()),
 	}
 }

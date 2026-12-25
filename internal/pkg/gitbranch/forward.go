@@ -49,20 +49,9 @@ func Forward(ctx context.Context, repo, branch, commit string) error {
 		return context.Cause(ctx)
 	}
 	ctx = context.WithoutCancel(ctx)
-	old, err := Tip(ctx, repo, Local(branch))
-	if err != nil {
+	old, there, err := behind(ctx, repo, branch, commit)
+	if err != nil || there {
 		return err
-	}
-	if old == "" {
-		return fmt.Errorf("%s has no branch %s any more", repo, branch)
-	}
-	if there, err := Has(ctx, repo, old, commit); err != nil || there {
-		return err
-	}
-	if builds, err := Has(ctx, repo, commit, old); err != nil {
-		return err
-	} else if !builds {
-		return ErrMoved
 	}
 	if err := move(ctx, repo, branch, old, commit, func(folder string) error {
 		// The branch is not named here, but git refuses when another one that
@@ -80,19 +69,31 @@ func Forward(ctx context.Context, repo, branch, commit string) error {
 	return nil
 }
 
+// behind returns the commit of a branch that the given one builds on, or reports
+// that the branch has the commit already.
+func behind(ctx context.Context, repo, branch, commit string) (old string, there bool, err error) {
+	old, err = Tip(ctx, repo, Local(branch))
+	if err != nil {
+		return "", false, err
+	}
+	if old == "" {
+		return "", false, fmt.Errorf("%s has no branch %s any more", repo, branch)
+	}
+	if there, err = Has(ctx, repo, old, commit); err != nil || there {
+		return old, there, err
+	}
+	builds, err := Has(ctx, repo, commit, old)
+	if err == nil && !builds {
+		err = ErrMoved
+	}
+	return old, false, err
+}
+
 // CanForward returns the error that Forward would have now, and moves nothing.
 func CanForward(ctx context.Context, repo, branch, commit string) error {
-	old, err := Tip(ctx, repo, Local(branch))
-	if err != nil {
+	old, there, err := behind(ctx, repo, branch, commit)
+	if err != nil || there {
 		return err
-	}
-	if there, err := Has(ctx, repo, old, commit); err != nil || there {
-		return err
-	}
-	if builds, err := Has(ctx, repo, commit, old); err != nil {
-		return err
-	} else if !builds {
-		return ErrMoved
 	}
 	folder, busy, err := holder(ctx, repo, branch)
 	if err != nil || folder == "" {

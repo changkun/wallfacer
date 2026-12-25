@@ -17,17 +17,17 @@ import (
 
 // newManagedBench builds a runner that works for the workspaces of the manager.
 // The bench's store is that of a workspace with the folder first, which is open
-// until close is called.
-func newManagedBench(t *testing.T, first string, rules []rule) (b *bench, mgr *workspace.Manager, close func()) {
+// until leave is called.
+func newManagedBench(t *testing.T, first string, rules []rule) (b *bench, mgr *workspace.Manager, leave func()) {
 	t.Helper()
 	mgr = workspacetest.Manager(t, t.TempDir())
 	b = newBench(t, []string{first}, rules, func(c *runner.RunnerConfig) { c.WorkspaceManager = mgr })
-	b.store, close = openFolder(t, mgr, first)
-	return b, mgr, close
+	b.store, leave = openFolder(t, mgr, first)
+	return b, mgr, leave
 }
 
 // openFolder opens a new workspace with one folder.
-func openFolder(t *testing.T, mgr *workspace.Manager, folder string) (s *store.Store, close func()) {
+func openFolder(t *testing.T, mgr *workspace.Manager, folder string) (s *store.Store, leave func()) {
 	t.Helper()
 	ws, err := mgr.Create("", []string{folder}, nil)
 	if err != nil {

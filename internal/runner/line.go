@@ -349,8 +349,8 @@ func repositoryOf(ctx context.Context, folder string) string {
 	if common, err := cmdexec.Git(folder, "rev-parse", "--path-format=absolute", "--git-common-dir").WithContext(ctx).Output(); err == nil {
 		dir = common
 	}
-	if real, err := filepath.EvalSymlinks(dir); err == nil {
-		return real
+	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+		return resolved
 	}
 	return filepath.Clean(dir)
 }
