@@ -126,6 +126,9 @@ committed: the commit log already holds that.
 - `POST /api/tasks` and `POST /api/tasks/batch` take the harness and the
   dependencies of a task as well, and create it complete or not at all.
 
+- `PATCH /api/routines/{id}` changes the prompt of a routine and what its tasks are
+  given. It was in the documentation and answered 405.
+
 - `POST /api/routines` keeps a title, criteria, model, harness and limits, and
   gives them to the tasks the routine creates.
 

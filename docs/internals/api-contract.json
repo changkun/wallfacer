@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 147,
+  "route_count": 148,
   "routes": [
     {
       "method": "GET",
@@ -170,6 +170,15 @@
       "pattern": "/api/routines",
       "name": "CreateRoutine",
       "description": "Create a new routine card that spawns instance tasks on a fixed interval.",
+      "tags": [
+        "routines"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "pattern": "/api/routines/{id}",
+      "name": "UpdateRoutine",
+      "description": "Change the prompt of a routine or what its tasks are given; unset fields are left unchanged.",
       "tags": [
         "routines"
       ]

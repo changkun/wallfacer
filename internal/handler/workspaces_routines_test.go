@@ -319,6 +319,35 @@ func TestRoutineRequest_SettingsReachTheTasks(t *testing.T) {
 	}
 }
 
+// What a routine gives its tasks can be changed, and the rest stays as it was.
+func TestRoutineRequest_Change(t *testing.T) {
+	a := newAPI(t)
+	rec := a.do(http.MethodPost, "/api/routines", `{"prompt":"check links","criteria":"all answer","interval_minutes":30}`)
+	wantReply(t, rec, http.StatusCreated, "")
+	path := "/api/routines/" + decode[routineReply](t, rec).ID
+
+	rec = a.do(http.MethodPatch, path, `{"title":" Links ","prompt":"check all links","timeout":20,"max_cost_usd":3}`)
+	wantReply(t, rec, http.StatusOK, `"title":"Links"`)
+	got := decode[store.Task](t, rec)
+	if got.Prompt != "check all links" || got.Criteria != "all answer" || got.Timeout != 20 || got.MaxCostUSD != 3 || got.RoutineIntervalSeconds != 1800 {
+		t.Errorf("routine = %+v, want the four changes and the rest as before", got)
+	}
+
+	for body, code := range map[string]string{
+		`{"prompt":" "}`:          "routine_prompt_missing",
+		`{"timeout":-1}`:          "task_setting_out_of_range",
+		`{"interval_minutes":10}`: "invalid_body",
+	} {
+		rec := a.do(http.MethodPatch, path, body)
+		if rec.Code/100 != 4 || !strings.Contains(rec.Body.String(), code) {
+			t.Errorf("%s: answer = %d %s, want %s", body, rec.Code, rec.Body, code)
+		}
+	}
+	if r := a.routines(t)[0]; r.Prompt != "check all links" || r.Interval != 1800 {
+		t.Errorf("a refused change was kept: %+v", r)
+	}
+}
+
 func TestRoutineRequest_Refusals(t *testing.T) {
 	a := newAPI(t)
 	ordinary := a.seed(t, store.TaskStatusBacklog, "").String()
