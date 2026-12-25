@@ -6,8 +6,12 @@ What is coming for the person whose computer this is, what they planned for it, 
 |---|---|
 | `internal/schedule` | A time of day with its days and zone (`Daily`), and timers that follow the clock on the wall (`Clock`) |
 | `internal/calendar` | The events, the plans for them, and the time at which something has to be done (`Book`) |
+| `internal/calendar/ical` | Reads a calendar file and the address that has it, and computes the repetitions |
+| `internal/calendar/mac` | Reads the calendars of a Mac through a script for `osascript` |
+| `internal/calendar/google` | Signs in to a Google account and reads its calendars; `googletest` is a Google for tests |
 | `internal/notice` | Brings a message to the person, over the console or over the system (`Crier`) |
-| `internal/edge/schedule.go` | The routes, and what connects the two |
+| `internal/edge/schedule.go` | The routes of the schedule, and what connects `Book` and `Crier` |
+| `internal/edge/calendars.go` | The routes with which a person connects calendars |
 
 Only the server for one person has a schedule. A calendar belongs to a person and not to a workspace, so its routes have [no workspace in their address](api-and-transport.md#the-address-of-a-workspace).
 
@@ -26,7 +30,42 @@ Two files in `~/.wallfacer/calendars/` keep them:
 
 A file that cannot be read is an error each time and is never taken for an empty one, because the next change would write over it.
 
-What is planned for a workspace goes when that workspace is deleted. The plan of an event that no longer exists goes after 30 days, so that a calendar that cannot be reached for a while loses none.
+What is planned for a workspace goes when that workspace is deleted. The plan of an event that no longer exists goes after 30 days. One for the series of a connected calendar stays for 400 days, because the next of a yearly series is further ahead than what is read. While a calendar is hidden or cannot be read, its plans stay.
+
+## Connected Calendars
+
+`Accounts` has the calendars that the person connected. `Book.Read` merges their events with those made here and names the accounts that could not be read, so the rest of the program knows one kind of event. Both tell of a change over the same hub.
+
+A connected account is a `Source`, which lists its calendars and reads the events of one. `Access` says for each kind how to open a source from its secret and, where a person has to allow it, how to ask them. An account is stored after it was read once, so a wrong address is refused while the person looks at it. Connecting an account that has ended keeps its ID, its name and the hidden calendars, and with them the plans.
+
+- **`Read` never waits for a network.** It answers from what was read last. `Run` reads again every 5 minutes while a page waits for changes or something is planned for a connected event within a day, and every hour otherwise. After a failure the time doubles, up to an hour.
+- **Read are 1 day back and 60 days ahead**, of the calendars that are not hidden.
+- **An event in two calendars is there once**, known by UID and start. The one that can be written wins, then the one that says more. Cancelled events are left out, and declined ones where the calendar says which of the people it belongs to.
+- **A whole day is a date.** It begins at midnight where the person is, but the occurrence that names it is midnight UTC, so a plan is found again in another zone.
+
+| File in `~/.wallfacer/calendars/` | What it has |
+|---|---|
+| `accounts.json` | The accounts with their names and hidden calendars, and no secret |
+| `read-<id>.json` | What was read from one last. A damaged one is read again from its source |
+
+The secret of an account is `calendar-<id>` in `envconfig.Secret`, and the app at Google `calendar-google-app`.
+
+### What Others Wrote
+
+What a calendar says was written by somebody else, and it is treated so:
+
+- **The address of a file is a secret.** It is in no log, no trace, no error and no answer; the console gets the host.
+- **It must not lead into the local network.** The dialer checks the address that is really dialled, after the name was looked up and for each redirect. So no proxy is used, which would do both in its place. Only `https` is allowed, except on this computer.
+- **A file and a series have limits**: 20 MiB, 30 seconds, and a number of computed times. A rule that cannot be computed within them shows its first occurrence.
+- **A description becomes plain text** (`PlainText`), and only an address that `FindCall` knows by its host becomes the button **Join**: that of a call service, or of a server of one's own whose name begins with `meet.` or `jitsi.`.
+
+### The Mac
+
+There is no cgo, so `script.js` calls EventKit from `osascript`. The process that asks for the permission can wait for a window that nobody sees. A second one therefore looks at the state each second, and the question ends after two minutes. Reading never asks: it looks at the state first. macOS gives the permission to the program that is responsible for the process, such as Terminal.
+
+### Google
+
+The sign-in is that of an app for a computer: a port of `127.0.0.1` for the answer, PKCE and a state. The tokens are kept with the app that they belong to, so another app in the settings ends no connection. A connection that Google has ended says so (`invalid_grant`), and is not asked again as if it could not be reached. Removing an account revokes the grant, which ends all connections of that person with the app; connecting it again does not.
 
 ## Doing What Was Planned
 
