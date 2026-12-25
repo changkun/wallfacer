@@ -243,28 +243,32 @@ type ndjsonContent struct {
 }
 
 type ndjsonItem struct {
-	ID               string         `json:"id"`
-	Type             string         `json:"type"`
-	Text             string         `json:"text"`
-	Command          string         `json:"command"`
-	Name             string         `json:"name"`
-	Tool             string         `json:"tool"`
-	ToolName         string         `json:"tool_name"`
-	Input            jsontext.Value `json:"input"`
-	AggregatedOutput string         `json:"aggregated_output"`
-	ExitCode         *int           `json:"exit_code"`
+	ID       string         `json:"id"`
+	Type     string         `json:"type"`
+	Text     string         `json:"text"`
+	Command  string         `json:"command"`
+	Name     string         `json:"name"`
+	Tool     string         `json:"tool"`
+	ToolName string         `json:"tool_name"`
+	Input    jsontext.Value `json:"input"`
 }
 
 // parseTurnActivity extracts tool calls and text snippets from a raw turn NDJSON file.
 // The function handles two NDJSON formats:
 //   - Claude format: {"type":"assistant","message":{"content":[...]}} messages
 //   - Codex format: {"type":"item.started"/"item.completed","item":{...}} events
-//
-// seenCodexCommands deduplicates Codex items that emit both started and completed
-// events for the same command ID.
 func parseTurnActivity(raw []byte, turnNum int) turnActivity {
 	act := turnActivity{Turn: turnNum}
-	seenCodexCommands := map[string]bool{}
+	seen := map[string]bool{}
+	// call records a tool call of Codex once, when its item starts or, if that
+	// line is missing, when it completes.
+	call := func(id, text string) {
+		if id != "" && seen[id] {
+			return
+		}
+		act.ToolCalls = append(act.ToolCalls, text)
+		seen[id] = true
+	}
 
 	for line := range strings.SplitSeq(string(raw), "\n") {
 		line = strings.TrimSpace(line)
@@ -284,48 +288,18 @@ func parseTurnActivity(raw []byte, turnNum int) turnActivity {
 					act.TextNotes = append(act.TextNotes, t)
 				}
 			case "command_execution", "bash":
-				command := normalizeCodexCommand(item.Command)
-				command = truncate(command, 120)
-				if command != "" {
-					if msg.Type == "item.started" {
-						if item.ID != "" && seenCodexCommands[item.ID] {
-							break
-						}
-						act.ToolCalls = append(act.ToolCalls, inferCodexToolName(command)+"("+command+")")
-						if item.ID != "" {
-							seenCodexCommands[item.ID] = true
-						}
-					} else if item.ID == "" || !seenCodexCommands[item.ID] {
-						act.ToolCalls = append(act.ToolCalls, inferCodexToolName(command)+"("+command+")")
-						if item.ID != "" {
-							seenCodexCommands[item.ID] = true
-						}
-					}
+				if command := truncate(normalizeCodexCommand(item.Command), 120); command != "" {
+					call(item.ID, inferCodexToolName(command)+"("+command+")")
 				}
 			default:
 				tool, input := codexToolFromItem(item)
 				if tool == "" {
 					continue
 				}
-				input = truncate(input, 120)
-				call := tool
 				if input != "" {
-					call += "(" + input + ")"
+					tool += "(" + truncate(input, 120) + ")"
 				}
-				if msg.Type == "item.started" {
-					if item.ID != "" && seenCodexCommands[item.ID] {
-						break
-					}
-					act.ToolCalls = append(act.ToolCalls, call)
-					if item.ID != "" {
-						seenCodexCommands[item.ID] = true
-					}
-				} else if item.ID == "" || !seenCodexCommands[item.ID] {
-					act.ToolCalls = append(act.ToolCalls, call)
-					if item.ID != "" {
-						seenCodexCommands[item.ID] = true
-					}
-				}
+				call(item.ID, tool)
 			}
 			continue
 		}
@@ -430,20 +404,7 @@ func codexToolFromItem(item *ndjsonItem) (string, string) {
 // based on the first word (cat→Read, git commit→Write, etc.). Used when
 // Codex items report commands without an explicit tool type.
 func inferCodexToolName(command string) string {
-	cmd := strings.ToLower(strings.TrimSpace(command))
-	if cmd == "" {
-		return "Bash"
-	}
-	trim := func(s string) string {
-		s = strings.TrimSpace(s)
-		if s == "" {
-			return s
-		}
-		s = strings.TrimPrefix(s, "sudo ")
-		s = strings.TrimSpace(s)
-		return s
-	}
-	command = trim(cmd)
+	command = strings.TrimSpace(strings.TrimPrefix(strings.ToLower(strings.TrimSpace(command)), "sudo "))
 	if strings.Contains(command, "| tee ") || strings.Contains(command, " > ") || strings.Contains(command, ">>") || strings.HasPrefix(command, "cat >") || strings.HasPrefix(command, "cat>>") {
 		return "Write"
 	}
@@ -472,7 +433,7 @@ func inferCodexToolName(command string) string {
 }
 
 // extractToolInputGo returns a short representative string for a tool call
-// given the tool name and its input map. Mirrors the logic in modal.js.
+// given the tool name and its input map.
 func extractToolInputGo(name string, input map[string]any) string {
 	name = canonicalizeToolName(name)
 	if input == nil {
@@ -489,25 +450,16 @@ func extractToolInputGo(name string, input map[string]any) string {
 	switch name {
 	case "Bash":
 		return str("command")
-	case "Read":
+	case "Read", "Write", "Edit":
 		return str("file_path")
-	case "Write":
-		return str("file_path")
-	case "Edit":
-		return str("file_path")
-	case "Glob":
-		return str("pattern")
-	case "Grep":
+	case "Glob", "Grep":
 		return str("pattern")
 	case "WebFetch":
 		return str("url")
 	case "WebSearch":
 		return str("query")
 	case "Task":
-		if p := str("prompt"); p != "" {
-			return truncate(p, 120)
-		}
-		return ""
+		return truncate(str("prompt"), 120)
 	default:
 		for _, key := range []string{"file_path", "command", "pattern", "query", "path"} {
 			if v := str(key); v != "" {
