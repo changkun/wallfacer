@@ -1,12 +1,14 @@
 <script setup lang="ts">
 // The branch of each folder of the workspace that is a git repository, how far
 // it is from its remote, and what brings them together again.
-import { computed, onMounted, ref } from 'vue';
+import { computed } from 'vue';
 import { api, ApiError } from '../api/client';
 import AppIcon from '../ui/AppIcon.vue';
 import { useAction } from '../ui/action';
 import { plural } from '../lib/format';
 import { useSse } from '../lib/useSse';
+import { useConfigStore } from '../stores/config';
+import { useResource } from '../ui/resource';
 import BranchMenu from './BranchMenu.vue';
 
 /** One folder, as GET /api/git/status reports it. */
@@ -22,21 +24,14 @@ interface Folder {
   behind_main_count?: number;
 }
 
-const folders = ref<Folder[]>([]);
-const repositories = computed(() => folders.value.filter((f) => f.is_git_repo && f.branch));
-
-async function refresh() {
-  try {
-    folders.value = await api<Folder[]>('GET', '/api/git/status') ?? [];
-  } catch {
-    // The stream below brings the same list every few seconds.
-  }
-}
+const config = useConfigStore();
+// A failure is not shown: the stream below brings the same list every few seconds.
+const folders = useResource((signal) => api<Folder[] | null>('GET', '/api/git/status', undefined, signal), { forgetOn: [() => config.workspaceId] });
+const repositories = computed(() => (folders.data.value ?? []).filter((f) => f.is_git_repo && f.branch));
 useSse({
   url: '/api/git/stream',
-  onMessage: (e) => { folders.value = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; },
+  onMessage: (e) => { folders.data.value = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; },
 });
-onMounted(refresh);
 
 interface Operation { label: string; path: string; done: string; failed: string }
 const OPERATIONS = {
@@ -63,7 +58,7 @@ const operation = useAction(async (f: Folder, id: keyof typeof OPERATIONS) => {
   } catch (e) {
     throw withTasks(e);
   } finally {
-    await refresh();
+    await folders.reload();
   }
 }, {
   failed: 'Git changed nothing.',
@@ -85,7 +80,7 @@ function withTasks(e: unknown): unknown {
     <li v-for="f in repositories" :key="f.path">
       <BranchMenu
         :folder="f.path" :branch="f.branch" :label="repositories.length > 1 ? `${f.name}: ${f.branch}` : f.branch"
-        @changed="refresh"
+        @changed="folders.reload()"
       />
       <span v-if="f.behind_count > 0" class="branch-count" :title="`${plural(f.behind_count, 'commit')} behind the remote`">
         <AppIcon name="down" :size="10" />{{ f.behind_count }}

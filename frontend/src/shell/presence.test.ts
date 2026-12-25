@@ -2,11 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { derivePresence } from './presence';
 
 describe('derivePresence', () => {
-  it('maps in-progress tasks to agent entries', () => {
-    const r = derivePresence([{ id: 'b4e13ac4-xxxx' }, { id: 'deadbeef-yyyy' }], null);
+  it('names an agent by the task it works on', () => {
+    const r = derivePresence([{ id: 'b4e13ac4-xxxx', title: 'Greet', prompt: 'Say hello' }, { id: 'deadbeef-yyyy', prompt: 'Wave\nto all' }], null);
     expect(r).toEqual([
-      { id: 'b4e13ac4-xxxx', label: 'agent-b4e1', kind: 'agent' },
-      { id: 'deadbeef-yyyy', label: 'agent-dead', kind: 'agent' },
+      { id: 'b4e13ac4-xxxx', label: 'Greet', kind: 'agent' },
+      { id: 'deadbeef-yyyy', label: 'Wave', kind: 'agent' },
     ]);
   });
 
@@ -17,7 +17,7 @@ describe('derivePresence', () => {
   });
 
   it('no self entry when not signed in', () => {
-    expect(derivePresence([{ id: 'a-1' }], null)).toHaveLength(1);
+    expect(derivePresence([{ id: 'a-1', prompt: 'x' }], null)).toHaveLength(1);
   });
 
   it('empty when no agents and no user', () => {

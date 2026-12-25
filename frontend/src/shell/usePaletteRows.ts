@@ -111,14 +111,14 @@ export function usePaletteRows(query: Ref<string>, open: () => boolean) {
     const command = (id: string, title: string, icon: IconName, run: () => unknown, key?: ShortcutId): PaletteRow =>
       ({ id: `command-${id}`, title, icon, run, meta: key && hint(key) });
     return [
-      command('new-task', 'New task', 'add', () => { ui.newTask = true; return router.push(BOARD); }, 'newTask'),
+      ...(workspaces.activeId ? [command('new-task', 'New task', 'add', () => { ui.newTask = true; return router.push(BOARD); }, 'newTask')] : []),
       ...NAV_GROUPS.flatMap((g) => g.items).map((p) => command(`page-${p.id}`, p.label, p.icon, () => router.push(p.to))),
       command('terminal', dock.terminalOpen ? 'Close the terminal' : 'Open the terminal', 'terminal', () => dock.toggleTerminal(), 'terminal'),
       ...(chat.pageHasChat ? [] : [command('chat', chat.open ? 'Close the chat window' : 'Open the chat window', 'chat', () => chat.toggle(), 'chat')]),
       ...workspaces.workspaces.filter((w) => !workspaces.isActive(w.id) && w.folders.length)
         .map((w) => command(`workspace-${w.id}`, `Open the workspace ${workspaces.nameOf(w.id)}`, 'folder', () => opening.run(w.id))),
       command('new-workspace', 'New workspace', 'folder', () => { ui.showNewWorkspace = true; }),
-      command('workspace-settings', 'Settings of this workspace', 'settings', () => { ui.editWorkspaceId = workspaces.activeId; }),
+      ...(workspaces.activeId ? [command('workspace-settings', 'Settings of this workspace', 'settings', () => { ui.editWorkspaceId = workspaces.activeId; })] : []),
       command('system-prompts', 'System prompts', 'edit', () => { ui.showSystemPrompts = true; }),
       command('shortcuts', 'Keyboard shortcuts', 'keyboard', () => { ui.showShortcuts = true; }, 'help'),
     ];

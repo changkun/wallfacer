@@ -22,6 +22,7 @@ beforeEach(() => {
   pinia = stores();
   useConfigStore().server = { workspace_id: 'one', workspaces: one.folders } as ServerConfig;
   useWorkspacesStore().workspaces = [{ ...one }, { ...two }, { ...empty }];
+  serve({ 'GET /api/workspaces': { workspaces: [one, two, empty], active_id: 'one' } });
 });
 const toasts = () => useToastStore().toasts.map((t) => t.message);
 
@@ -52,9 +53,31 @@ describe('the list of workspaces', () => {
     const server = serve({ 'POST /api/workspaces/two/activate': { workspace_id: 'two', workspaces: two.folders }, 'GET /api/tasks': [] });
     await menu();
     await press(/^site/);
-    expect(server.calls[0].call).toBe('POST /api/workspaces/two/activate');
+    expect(server.calls.map((c) => c.call)).toContain('POST /api/workspaces/two/activate');
     expect(useWorkspacesStore().activeId).toBe('two');
     expect(document.querySelector('.workspace-panel')).toBeNull();
+  });
+
+  it('is asked for anew when it is opened, since another window may have changed it', async () => {
+    serve({ 'GET /api/workspaces': { workspaces: [one, { ...two, name: 'shop' }], active_id: 'one' } });
+    await menu();
+    expect(control(/^shop/)).toBeTruthy();
+    expect(document.querySelector('.workspace-panel')!.textContent).not.toContain('old');
+  });
+
+  it('says when it could not be loaded', async () => {
+    serve({ 'GET /api/workspaces': new Refusal(500, 'The disk is full.') });
+    await menu();
+    expect(alerts().join()).toContain('The workspaces could not be loaded. The disk is full.');
+  });
+
+  it('is asked for when a workspace is open that is not in it', async () => {
+    const server = serve({ 'GET /api/workspaces': { workspaces: [one, { ...two, id: 'four', name: 'new here' }], active_id: 'four' } });
+    await show(WorkspaceMenu, { pinia, props: { collapsed: false, connState: 'ok' } });
+    expect(server.calls).toEqual([]);
+    useConfigStore().server = { workspace_id: 'four', workspaces: two.folders } as ServerConfig;
+    await settle();
+    expect(control('Workspace: new here. Connected.')).toBeTruthy();
   });
 
   it('says when it was not opened, and stays', async () => {
@@ -94,6 +117,17 @@ describe('the branches', () => {
     FakeEventSource.of('/api/git/stream').send('message', [{ ...folder, branch: 'next' }]);
     await settle();
     expect(host.textContent).toContain('next');
+  });
+
+  it('shows those of a workspace as soon as it is opened', async () => {
+    let status = [folder];
+    serve({ 'GET /api/git/status': () => status });
+    const { host } = await show(WorkspaceBranches, { pinia });
+    status = [{ ...folder, path: '/Users/me/site', name: 'site', branch: 'release' }];
+    useConfigStore().server = { workspace_id: 'two', workspaces: two.folders } as ServerConfig;
+    await settle();
+    expect(host.textContent).toContain('release');
+    expect(host.textContent).not.toContain('topic');
   });
 
   it('names the tasks that stand in the way', async () => {

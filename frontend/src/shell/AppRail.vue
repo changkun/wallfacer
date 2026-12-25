@@ -99,7 +99,7 @@ watch(() => route.fullPath, closeDrawer);
         <div class="eyebrow rail-eyebrow">At work</div>
         <div v-for="p in presence" :key="p.id" class="rail-presence-item" :class="'rail-presence-item--' + p.kind">
           <span class="pill-dot" aria-hidden="true" />
-          <span class="rail-presence-name">{{ p.label }}</span>
+          <span class="rail-presence-name" :title="p.label">{{ p.label }}</span>
         </div>
       </div>
     </nav>
