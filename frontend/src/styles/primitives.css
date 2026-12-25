@@ -73,11 +73,6 @@ button {
     border-color var(--dur-hover),
     opacity 0.14s;
 }
-@media (max-width: 720px) {
-  .btn {
-    min-height: 36px;
-  }
-}
 .btn:hover {
   background: var(--accent);
   color: var(--accent-fg);
@@ -152,6 +147,15 @@ button {
   height: 26px;
   padding: 0 11px;
   font-size: var(--fs-10);
+}
+/* A finger needs more room than a pointer. */
+@media (max-width: 720px) {
+  .btn,
+  .btn.sm {
+    height: 34px;
+    padding: 0 14px;
+    font-size: 12.5px;
+  }
 }
 .btn.block {
   width: 100%;

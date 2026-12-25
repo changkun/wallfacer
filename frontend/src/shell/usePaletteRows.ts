@@ -3,16 +3,19 @@
 import { computed, ref, watch, type Ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '../api/client';
+import type { TaskSearchResult } from '../api/types.gen';
 import type { Task } from '../api/types';
 import { useAction } from '../ui/action';
 import type { IconName } from '../ui/icons';
 import { hint, type ShortcutId } from '../ui/shortcuts';
 import { ago, instant } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
-import { BOARD, specLink, taskLink } from '../lib/links';
+import { orderTags } from '../board/tagBadge';
+import { BOARD, taskLink } from '../lib/links';
 import { useSpecStore } from '../stores/specs';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { specStatusPill } from '../plan/specStatus';
+import { useSpecLink } from '../plan/useSpecLink';
 import { docIndex } from '../site/docs';
 import { STEPS, TASK_ACTIONS, actionsFor, useTaskActions } from '../task/actions';
 import { taskName } from '../task/dependencies';
@@ -38,7 +41,7 @@ export interface PaletteRow {
 }
 export interface PaletteGroup { title: string; rows: PaletteRow[] }
 
-type FoundTask = Task & { snippet?: string };
+type FoundTask = Task & Partial<Pick<TaskSearchResult, 'snippet' | 'matched_field'>>;
 interface FoundDoc { slug: string; title: string; snippet?: string }
 
 const WAIT_MS = 200;
@@ -47,6 +50,7 @@ export function usePaletteRows(query: Ref<string>, open: () => boolean) {
   const router = useRouter();
   const tasks = useTaskStore();
   const specStore = useSpecStore();
+  const specLink = useSpecLink();
   const workspaces = useWorkspacesStore();
   const ui = useUiStore();
   const chat = useChatWindowStore();
@@ -79,15 +83,17 @@ export function usePaletteRows(query: Ref<string>, open: () => boolean) {
   });
 
   function taskRow(task: FoundTask): PaletteRow {
-    const { label, tone } = TASK_STATUS[task.status];
+    const { label, tone } = task.kind === 'routine' ? { label: 'Routine', tone: 'neutral' } : TASK_STATUS[task.status];
+    // Tags are stored in a form that is not for reading.
+    const byTag = task.matched_field === 'tags';
     const tabs = task.status === 'backlog' ? [] : [{ id: 'changes', label: 'Changes' }, { id: 'timeline', label: 'Timeline' }];
     return {
       id: `task-${task.id}`,
       title: taskName(task),
       pill: { label: task.archived ? 'Archived' : label, class: `pill-${tone}` },
       meta: `${task.id.slice(0, 8)} · ${ago(task.updated_at || task.created_at, Date.now())}`,
-      snippetHtml: task.snippet,
-      snippet: task.title ? task.prompt?.slice(0, 180) : undefined,
+      snippetHtml: byTag ? undefined : task.snippet,
+      snippet: byTag ? orderTags(task.tags ?? []).map((t) => t.label).join(', ') : task.title ? task.prompt?.slice(0, 180) : undefined,
       run: () => router.push(taskLink(task.id)),
       more: [
         ...actionsFor(task).filter((id) => STEPS.has(id) || id === 'sync').map((id) => ({
@@ -132,7 +138,7 @@ export function usePaletteRows(query: Ref<string>, open: () => boolean) {
       {
         title: 'Specs',
         rows: specs.map((n): PaletteRow => ({
-          id: `spec-${n.path}`, title: n.spec.title || n.path, meta: n.path, run: () => router.push(specLink(n.path)),
+          id: `spec-${n.workspace}-${n.path}`, title: n.spec.title || n.path, meta: n.path, run: () => router.push(specLink(n.path, n.workspace)),
           pill: n.spec.status ? { label: n.spec.status, class: specStatusPill(n.spec.status) } : undefined,
         })),
       },
