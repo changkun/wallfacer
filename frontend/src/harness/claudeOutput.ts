@@ -16,6 +16,8 @@ export interface ActivityRow {
    *  full file path) shown under the friendly title — helps skim what's
    *  actually running without expanding the full detail. */
   preview?: string;
+  /** The file that the step is about, as the agent named it. */
+  path?: string;
   /** Optional full body, only set when summary alone is truncated. */
   detail?: string;
   /** True for entries that should default to expanded (errors). */
@@ -42,6 +44,17 @@ export interface Frame {
   message?: { model?: string; content?: ContentBlock[] };
   is_error?: boolean;
   result?: string;
+  /** What the server says beside the result of an agent that failed. */
+  code?: string;
+  detail?: string;
+  stop_reason?: string;
+  total_cost_usd?: number;
+  usage?: {
+    input_tokens?: number;
+    output_tokens?: number;
+    cache_read_input_tokens?: number;
+    cache_creation_input_tokens?: number;
+  };
 }
 
 // frameModel returns the model a frame reports, or '' when it reports none.
@@ -107,6 +120,11 @@ function toolPreview(input: Record<string, unknown> | undefined): string | undef
   return undefined;
 }
 
+function toolPath(input: Record<string, unknown> | undefined): string | undefined {
+  const path = input?.file_path ?? input?.path;
+  return typeof path === 'string' && path ? path : undefined;
+}
+
 function toolResultText(block: ContentBlock): string {
   if (typeof block.content === 'string') return block.content;
   if (Array.isArray(block.content)) {
@@ -124,7 +142,12 @@ export interface TurnAccumulator {
   /** Narration seen since the last flushed step — becomes the answer if no
    *  further step arrives. */
   pending: string;
+  /** What the last line of a turn gives as the answer, for an agent that says
+   *  nothing before it. */
+  result?: string;
 }
+
+const answerOf = (acc: TurnAccumulator) => acc.pending.trim() || acc.result?.trim() || '';
 
 function flushPending(acc: TurnAccumulator): void {
   const t = acc.pending.trim();
@@ -142,6 +165,8 @@ export function nextTurn(acc: TurnAccumulator): void {
 /** Adds one line of the output. */
 export function accumulateFrame(frame: Frame, acc: TurnAccumulator): void {
   if (frame.type === 'system' && frame.subtype === 'init') {
+    acc.pending = answerOf(acc);
+    acc.result = '';
     nextTurn(acc);
   } else if (frame.type === 'assistant') {
     for (const block of frame.message?.content ?? []) {
@@ -166,6 +191,7 @@ export function accumulateFrame(frame: Frame, acc: TurnAccumulator): void {
           label: block.name ?? 'tool',
           summary: summariseToolInput(block.input),
           preview: toolPreview(block.input),
+          path: toolPath(block.input),
           detail: block.input ? JSON.stringify(block.input, null, 2) : undefined,
         });
       }
@@ -180,6 +206,8 @@ export function accumulateFrame(frame: Frame, acc: TurnAccumulator): void {
         detail: frame.result.length > MAX_SUMMARY ? frame.result : undefined,
         defaultOpen: true,
       });
+    } else {
+      acc.result = frame.result;
     }
   } else if (frame.type === 'user') {
     for (const block of frame.message?.content ?? []) {
@@ -198,26 +226,8 @@ export function accumulateFrame(frame: Frame, acc: TurnAccumulator): void {
   }
 }
 
-export interface ParsedTurn {
-  /** Trajectory: steps and any narration between them, in order. */
-  rows: ActivityRow[];
-  /** Trailing narration — the conclusion, rendered as the answer. */
-  answer: string;
-}
-
-/** One-shot timeline parse over a full raw_output buffer. */
-export function parseTurn(raw: string): ParsedTurn {
-  const acc: TurnAccumulator = { rows: [], pending: '' };
-  for (const line of raw.split('\n')) {
-    const frame = parseFrameLine(line);
-    if (frame) accumulateFrame(frame, acc);
-  }
-  return { rows: acc.rows, answer: acc.pending.trim() };
-}
-
-// parseLine trims and JSON-parses one NDJSON line into a Frame, or null when
-// the line is blank, not a JSON object, or malformed. Shared by the one-shot
-// parsers and the incremental stream parser so they skip identical lines.
+// parseFrameLine trims and JSON-parses one NDJSON line into a Frame, or null when
+// the line is blank, not a JSON object, or malformed.
 export function parseFrameLine(line: string): Frame | null {
   const trimmed = line.trim();
   if (!trimmed || trimmed[0] !== '{') return null;
@@ -236,12 +246,15 @@ export interface OutputReader {
   answer(): string;
 }
 
-export function createTurnParser(): OutputReader {
+/** onFrame sees each line too, for what is neither a step nor the answer. */
+export function createTurnParser(onFrame?: (frame: Frame) => void): OutputReader {
   const acc: TurnAccumulator = { rows: [], pending: '' };
   let buf = '';
   const consume = (line: string) => {
     const frame = parseFrameLine(line);
-    if (frame) accumulateFrame(frame, acc);
+    if (!frame) return;
+    accumulateFrame(frame, acc);
+    onFrame?.(frame);
   };
   return {
     push(chunk: string) {
@@ -263,7 +276,15 @@ export function createTurnParser(): OutputReader {
       return acc.rows;
     },
     answer() {
-      return acc.pending.trim();
+      return answerOf(acc);
     },
   };
+}
+
+/** Reads an output that is there in full. */
+export function parseTurn(raw: string): { rows: ActivityRow[]; answer: string } {
+  const reader = createTurnParser();
+  reader.push(raw);
+  reader.finalize();
+  return { rows: reader.rows(), answer: reader.answer() };
 }
