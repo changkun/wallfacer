@@ -112,7 +112,8 @@ committed: the commit log already holds that.
   is raised, 409 `task_budget_spent`. It started, and stopped again after one turn.
 
 - On Windows a review and its switch are refused with 501 `review_unsupported`, and
-  tasks are tested instead. Every review ended there with an error.
+  tasks are tested instead. Every review ended there with an error. `GET /api/config`
+  says in `review_supported` whether reviews run on the computer.
 
 - `GET /api/tasks/{id}/review/transcript` answers a task that had no review with an
   empty transcript instead of 404.

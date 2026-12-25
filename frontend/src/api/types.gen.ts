@@ -540,6 +540,8 @@ export interface ServerSettings extends AutomationSwitches {
   sandbox_reasons: Record<string, string> | null;
   activity_sandboxes: Record<string, HarnessID> | null;
   default_model: string;
+  /** whether reviews run on this computer; not on Windows */
+  review_supported: boolean;
   watcher_health: WatcherHealth[] | null;
   payload_limits: PayloadLimits;
   terminal_enabled: boolean;

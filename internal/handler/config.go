@@ -189,7 +189,8 @@ type configResponse struct {
 	DefaultModel      string                               `json:"default_model"`
 
 	automationSwitches
-	WatcherHealth []watcherHealthEntry `json:"watcher_health"`
+	ReviewSupported bool                 `json:"review_supported"` // whether reviews run on this computer; not on Windows
+	WatcherHealth   []watcherHealthEntry `json:"watcher_health"`
 
 	PayloadLimits          store.PayloadLimits `json:"payload_limits"`
 	TerminalEnabled        bool                `json:"terminal_enabled"`
@@ -351,6 +352,7 @@ func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config
 		SandboxReasons:         map[harness.ID]string{},
 		ActivitySandboxes:      map[store.SandboxActivity]harness.ID{},
 		automationSwitches:     h.automationSwitches(),
+		ReviewSupported:        wadversarial.Supported.Load(),
 		WatcherHealth:          watcherHealth,
 		PayloadLimits:          payloadLimits,
 		TerminalEnabled:        true,
