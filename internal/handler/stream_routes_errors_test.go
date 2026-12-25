@@ -176,16 +176,6 @@ func TestStreamRoute_EmptyBoard(t *testing.T) {
 	}
 }
 
-// TestStreamRoute_WithoutABoard stays open for a board to come.
-func TestStreamRoute_WithoutABoard(t *testing.T) {
-	t.Parallel()
-	rec := newSyncSSERecorder()
-	startStream(t, newDispatchFixtureWithStore(t, nil).h.StreamTasks, rec, "/api/tasks/stream")
-	if !waitForBody(rec, "event: active_groups\n", testwait.Limit) || strings.Contains(rec.body(), "event: snapshot") {
-		t.Errorf("sent %q, want only the counts", rec.body())
-	}
-}
-
 // TestStreamRoute_CountsAfterReplay reconnects with the last event seen. The
 // counts of the workspace groups may have changed while the client was away, so
 // they come without waiting for the next change.
@@ -238,14 +228,10 @@ func TestStreamRoute_TaskStreamClientLeaves(t *testing.T) {
 	waitClosed(t, done)
 }
 
-// TestStreamRoute_Unavailable answers a log without a board and a task stream
-// over a connection that cannot stream.
+// TestStreamRoute_Unavailable answers a task stream over a connection that
+// cannot stream.
 func TestStreamRoute_Unavailable(t *testing.T) {
 	t.Parallel()
-	noStore := newDispatchFixtureWithStore(t, nil).h
-	logs := func(w http.ResponseWriter, r *http.Request) { noStore.StreamLogs(w, r, uuid.New()) }
-	wantResponse(t, callRoute(t, logs, http.MethodGet, "/api/tasks/x/logs", ""), http.StatusServiceUnavailable, "")
-
 	w := newNonFlushingWriter()
 	newTestHandler(t).StreamTasks(w, httptest.NewRequest(http.MethodGet, "/api/tasks/stream", nil))
 	if w.code != http.StatusInternalServerError {

@@ -143,7 +143,7 @@ func Build(specs []spec.NodeResponse, tasks []store.Task, includeArchived bool) 
 	}
 	specID := func(folder, path string) string {
 		if len(foldersOf[path]) > 1 {
-			return SpecID(filepath.Join(folder, path))
+			return SpecID(filepath.ToSlash(folder) + "/" + path)
 		}
 		return SpecID(path)
 	}

@@ -65,33 +65,3 @@ func TestResubscribingWakeSourceCancelCleanup(t *testing.T) {
 	// Calling it again should not panic.
 	src.UnsubscribeWake(0)
 }
-
-// TestResubscribingWakeSourceNilWorkspaceManager verifies that the source
-// works when the workspace manager is nil (no re-subscription, just forwards
-// from the initial store).
-func TestResubscribingWakeSourceNilWorkspaceManager(t *testing.T) {
-	t.Parallel()
-	s, err := storetest.NewFileStore(t, t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { s.Close() })
-
-	h := &Handler{workspace: nil, store: s}
-
-	src := h.newResubscribingWakeSource()
-	defer src.UnsubscribeWake(0)
-
-	_, ch := src.SubscribeWake()
-
-	// Trigger a wake signal.
-	if _, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "test", Timeout: 5}); err != nil {
-		t.Fatal(err)
-	}
-
-	select {
-	case <-ch:
-	case <-time.After(testwait.Limit):
-		t.Fatal("timed out waiting for wake signal with nil manager")
-	}
-}

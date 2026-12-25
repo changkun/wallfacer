@@ -29,22 +29,11 @@ func (h *Handler) newResubscribingWakeSource() *resubscribingWakeSource {
 	}
 
 	// Subscribe to workspace changes from the manager.
-	var wsSubID int
-	var wsCh <-chan workspace.Snapshot
-	if h.workspace != nil {
-		wsSubID, wsCh = h.workspace.Subscribe()
-	}
+	wsSubID, wsCh := h.workspace.Subscribe()
 
 	// Subscribe to the current store's wake channel.
-	var storeWakeID int
-	var storeWakeCh <-chan struct{}
-	currentStore, ok := h.currentStore()
-	if !ok {
-		currentStore = nil
-	}
-	if currentStore != nil {
-		storeWakeID, storeWakeCh = currentStore.SubscribeWake()
-	}
+	currentStore := h.currentStore()
+	storeWakeID, storeWakeCh := currentStore.SubscribeWake()
 
 	go s.run(h, currentStore, storeWakeID, storeWakeCh, wsSubID, wsCh)
 	return s
@@ -62,13 +51,9 @@ func (s *resubscribingWakeSource) run(
 ) {
 	defer func() {
 		// Unsubscribe from the current store wake.
-		if currentStore != nil {
-			currentStore.UnsubscribeWake(storeWakeID)
-		}
+		currentStore.UnsubscribeWake(storeWakeID)
 		// Unsubscribe from workspace changes.
-		if h.workspace != nil {
-			h.workspace.Unsubscribe(wsSubID)
-		}
+		h.workspace.Unsubscribe(wsSubID)
 	}()
 
 	for {
@@ -88,16 +73,10 @@ func (s *resubscribingWakeSource) run(
 				return // workspace manager shut down
 			}
 			// Unsubscribe from the old store.
-			if currentStore != nil {
-				currentStore.UnsubscribeWake(storeWakeID)
-			}
+			currentStore.UnsubscribeWake(storeWakeID)
 			// Subscribe to the new store.
 			currentStore = snap.Store
-			if currentStore != nil {
-				storeWakeID, storeWakeCh = currentStore.SubscribeWake()
-			} else {
-				storeWakeCh = nil
-			}
+			storeWakeID, storeWakeCh = currentStore.SubscribeWake()
 			// Signal the watcher so it re-scans with the new store.
 			select {
 			case s.wakeCh <- struct{}{}:

@@ -14,9 +14,9 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// containerCircuitStatus is the JSON shape for the container circuit breaker
-// snapshot inside runtimeStatusResponse.
-type containerCircuitStatus struct {
+// launchBreakerStatus tells whether agents can be started: the breaker opens
+// after several starts in a row have failed.
+type launchBreakerStatus struct {
 	State    string `json:"state"`
 	Failures int    `json:"failures"`
 }
@@ -27,15 +27,15 @@ type runtimeStatusResponse struct {
 	GoGoroutineCount int                      `json:"go_goroutine_count"`
 	GoHeapAllocBytes uint64                   `json:"go_heap_alloc_bytes"`
 	TaskStates       map[store.TaskStatus]int `json:"task_states"`
-	ActiveContainers int                      `json:"active_containers"`
-	ContainerCircuit containerCircuitStatus   `json:"container_circuit"`
+	ActiveAgents     int                      `json:"active_containers"`
+	LaunchBreaker    launchBreakerStatus      `json:"container_circuit"`
 	WorkerStats      executor.WorkerStatsInfo `json:"worker_stats"`
 	Timestamp        time.Time                `json:"timestamp"`
 }
 
 // GetRuntimeStatus returns a live snapshot of server internals for operational
 // debugging: in-flight background goroutine labels, Go runtime memory and
-// goroutine counts, task counts by status, and the number of running containers.
+// goroutine counts, task counts by status, and the number of running agents.
 func (h *Handler) GetRuntimeStatus(w http.ResponseWriter, r *http.Request) {
 	named := h.namedTasks(r)
 
@@ -50,10 +50,7 @@ func (h *Handler) GetRuntimeStatus(w http.ResponseWriter, r *http.Request) {
 	runtime.ReadMemStats(&m)
 
 	// Task counts grouped by status (include archived tasks).
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	tasks := s.TasksForPrincipal(r.Context(), principalFromRequest(r), true)
 	taskStates := map[store.TaskStatus]int{
 		store.TaskStatusBacklog:    0,
@@ -76,8 +73,8 @@ func (h *Handler) GetRuntimeStatus(w http.ResponseWriter, r *http.Request) {
 		GoGoroutineCount: runtime.NumGoroutine(),
 		GoHeapAllocBytes: m.HeapAlloc,
 		TaskStates:       taskStates,
-		ActiveContainers: len(h.runningProcesses(named)),
-		ContainerCircuit: containerCircuitStatus{
+		ActiveAgents:     len(h.runningProcesses(named)),
+		LaunchBreaker: launchBreakerStatus{
 			State:    h.runner.LaunchBreakerState(),
 			Failures: h.runner.LaunchBreakerFailures(),
 		},

@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"testing"
 
@@ -21,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/store/storetest"
 )
 
 // muxWithoutWorkspace returns the routes of a server that has sign-in but no
@@ -31,8 +31,12 @@ func muxWithoutWorkspace(t *testing.T, cloudMode bool) *http.ServeMux {
 	if err := os.WriteFile(filepath.Join(dir, ".env"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	r := runner.NewRunner(nil, runner.RunnerConfig{EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees")})
-	h := handler.NewHandler(nil, r, dir, nil, nil)
+	s, err := storetest.NewFileStore(t, filepath.Join(dir, "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := runner.NewRunner(s, runner.RunnerConfig{EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees")})
+	h := handler.NewHandler(s, r, dir, nil, nil)
 	h.SetAuth(fakeAuthProvider{})
 	return BuildMux(h, metrics.NewRegistry(), IndexViewData{}, testDocsFS(), nil, cloudMode)
 }
@@ -49,27 +53,24 @@ func errorCode(mux http.Handler, method, target string) string {
 	return failure.Error.Code
 }
 
-// TestBuildMux_WithoutWorkspaceOrAccount asks every route without a sign-in on
-// a server that has no workspace open. The sign-in is asked for before the
-// workspace, and only the routes named here answer without one.
+// TestBuildMux_WithoutWorkspaceOrAccount asks for what needs an account or a
+// folder on a server that has neither, and for what needs none. The sign-in is
+// asked for before the folder.
 func TestBuildMux_WithoutWorkspaceOrAccount(t *testing.T) {
-	withoutWorkspace := []string{
-		"GetConfig", "UpdateConfig", "GetEnvConfig", "UpdateEnvConfig", "TestSandbox",
-		"BrowseWorkspaces", "PickFolder", "MkdirWorkspace", "RenameWorkspace",
-		"ListWorkspaces", "CreateWorkspace", "UpdateWorkspace", "DeleteWorkspace", "ActivateWorkspace",
-		"GitStatus", "GitStatusStream", "StreamTasks",
-		"ListArtifacts", "ListDocs", "GetDoc", "SearchDocs", "ServeDocAsset", "HandleTerminalWS",
+	needs := map[string]string{
+		"ListSpecComments": "sign_in_required", "SubmitSpecComment": "sign_in_required", "StreamSpecComments": "sign_in_required",
+		"CreateTask": "no_workspace", "BatchCreateTasks": "no_workspace", "CreateRoutine": "no_workspace", "TriggerRoutine": "no_workspace",
+		"SubmitFeedback": "no_workspace", "ResumeTask": "no_workspace", "SyncTask": "no_workspace", "TestTask": "no_workspace", "ReviewTask": "no_workspace",
 	}
-	withAccount := []string{"ListSpecComments", "SubmitSpecComment", "StreamSpecComments"}
-	fill := strings.NewReplacer("{id}", "8d2b6f0e-6c0f-4a51-9d0a-3f2f7f0f7f01", "{path...}", "guide/images/board.png")
+	fill := strings.NewReplacer("{id}", "8d2b6f0e-6c0f-4a51-9d0a-3f2f7f0f7f01")
 	for _, cloudMode := range []bool{false, true} {
 		mux := muxWithoutWorkspace(t, cloudMode)
 		for _, route := range apicontract.Routes {
-			want := "no_workspace"
-			switch {
-			case slices.Contains(withoutWorkspace, route.Name):
-				continue // asked below, without those that open a window
-			case slices.Contains(withAccount, route.Name), cloudMode && route.Name == "SubmitFeedback":
+			want, needed := needs[route.Name]
+			if !needed {
+				continue
+			}
+			if cloudMode && route.Name == "SubmitFeedback" {
 				want = "sign_in_required"
 			}
 			if got := errorCode(mux, route.Method, fill.Replace(route.Pattern)); got != want {
@@ -77,7 +78,7 @@ func TestBuildMux_WithoutWorkspaceOrAccount(t *testing.T) {
 			}
 		}
 		for _, target := range []string{
-			"/api/config", "/api/env", "/api/workspaces", "/api/workspaces/browse", "/api/git/status", "/api/artifacts",
+			"/api/tasks", "/api/routines", "/api/usage", "/api/config", "/api/env", "/api/workspaces", "/api/workspaces/browse", "/api/git/status", "/api/artifacts",
 			"/artifact/none/none.html", "/api/docs-asset/guide/images/board.png", "/api/terminal/ws",
 			"/api/docs", "/api/docs/guide/automation", "/api/docs-search?q=automation", "/metrics",
 		} {

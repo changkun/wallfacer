@@ -1152,3 +1152,50 @@ func TestSwitch_StoreCreationError(t *testing.T) {
 			origSnap.Generation, snap.Generation)
 	}
 }
+
+// TestManager_ConcurrentSwitches_NoLostRecords stores each switch from a caller
+// of its own while workspaces are created, and expects every record and every
+// switch afterwards.
+func TestManager_ConcurrentSwitches_NoLostRecords(t *testing.T) {
+	m, _ := newTestManager(t)
+	open, err := m.Create("open", []string{t.TempDir()}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, err := m.SwitchByID(open.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	on := true
+	each := []Switches{{Autoimplement: &on}, {Autotest: &on}, {Autosubmit: &on}, {Autosync: &on}, {Review: &on}}
+	var wg sync.WaitGroup
+	for _, s := range each {
+		dir := t.TempDir()
+		wg.Go(func() {
+			if err := m.SetSwitches(s); err != nil {
+				t.Errorf("SetSwitches: %v", err)
+			}
+		})
+		wg.Go(func() {
+			if _, err := m.Create("", []string{dir}, nil); err != nil {
+				t.Errorf("Create: %v", err)
+			}
+		})
+	}
+	wg.Wait()
+
+	if all, err := m.ListWorkspaces(nil); err != nil || len(all) != len(each)+1 {
+		t.Errorf("%d workspaces (%v), want %d", len(all), err, len(each)+1)
+	}
+	got, err := m.SwitchesOf(snap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, s := range map[string]*bool{
+		"autoimplement": got.Autoimplement, "autotest": got.Autotest, "autosubmit": got.Autosubmit, "autosync": got.Autosync, "review": got.Review,
+	} {
+		if s == nil || !*s {
+			t.Errorf("%s was lost", name)
+		}
+	}
+}

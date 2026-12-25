@@ -33,10 +33,7 @@ func (h *Handler) SearchTasks(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failSearchTooShort, nil)
 		return
 	}
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	results, err := s.SearchTasks(r.Context(), principalFromRequest(r), q)
 	if err != nil {
 		fail(w, r, failInternal, err)
@@ -50,10 +47,7 @@ func (h *Handler) SearchTasks(w http.ResponseWriter, r *http.Request) {
 // full task.json, making it efficient for cost dashboards and analytics.
 // Tasks that completed before summary.json was introduced are omitted.
 func (h *Handler) ListSummaries(w http.ResponseWriter, r *http.Request) {
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	summaries, err := s.ListSummaries(r.Context(), principalFromRequest(r))
 	if err != nil {
 		fail(w, r, failInternal, err)
@@ -70,10 +64,7 @@ func (h *Handler) ListSummaries(w http.ResponseWriter, r *http.Request) {
 // limit and q belong to that list. include_archived=true adds all archived tasks
 // to the live ones.
 func (h *Handler) ListTasks(w http.ResponseWriter, r *http.Request) {
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	query := r.URL.Query()
 	if query.Get("archived") == "true" {
 		h.listArchived(w, r, s, query)
@@ -130,10 +121,7 @@ func (h *Handler) CreateTask(w http.ResponseWriter, r *http.Request) {
 		refused.answer(w, r)
 		return
 	}
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	if refused := checkDependencies(r.Context(), s, uuid.Nil, req.DependsOn); refused != nil {
 		refused.answer(w, r)
 		return
@@ -181,10 +169,7 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		return
 	}
 
-	s, ok2 := h.requireStore(w, r)
-	if !ok2 {
-		return
-	}
+	s := h.currentStore()
 
 	// Restore (deleted=false) operates on a tombstoned task, which the
 	// GetTask lookup below would not find. Handle it up front. Only
@@ -294,7 +279,7 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		oldStatus := task.Status
 		newStatus := *req.Status
 
-		// Cancel is a side-effecting transition (kill container, clean
+		// Cancel is a side-effecting transition (stop the agent, clean
 		// worktrees, cascade to routine children) that bypasses the state
 		// machine. Intercept it before the routine guard and agent-session-lock
 		// check below so cancelling a routine card still runs its cascade,
@@ -323,6 +308,11 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		// error on the client.
 		if task.IsRoutine() {
 			fail(w, r, failTaskIsRoutine, nil)
+			return
+		}
+
+		if newStatus == store.TaskStatusInProgress && len(h.currentWorkspaces()) == 0 {
+			fail(w, r, failNoWorkspace, nil)
 			return
 		}
 
@@ -480,10 +470,7 @@ func (h *Handler) DeleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	if !ok {
 		return
 	}
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	if _, err := s.GetTask(r.Context(), id); err != nil {
 		fail(w, r, failTaskNotFound, nil)
 		return
@@ -537,10 +524,7 @@ func (h *Handler) moveToTrash(ctx context.Context, s *store.Store, id uuid.UUID,
 // active again, and reverses the lifecycle-cascade thread archiving.
 // Invoked from the PATCH deleted=false path (UpdateTask).
 func (h *Handler) applyRestore(ctx context.Context, id uuid.UUID) error {
-	s, ok := h.currentStore()
-	if !ok {
-		return errors.New("no workspaces configured")
-	}
+	s := h.currentStore()
 	if err := s.RestoreTask(ctx, id); err != nil {
 		return err
 	}

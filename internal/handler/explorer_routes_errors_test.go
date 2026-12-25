@@ -108,14 +108,12 @@ func TestExplorerRoute_WriteIsCommitted(t *testing.T) {
 }
 
 // TestExplorerRoute_TaskPromptsWhenEmpty returns an empty list for a board
-// without tasks and 503 when there is no board.
+// without tasks.
 func TestExplorerRoute_TaskPromptsWhenEmpty(t *testing.T) {
 	t.Parallel()
 	const target = "/api/explorer/task-prompts"
 	rec := callRoute(t, newTestHandler(t).ExplorerTaskPrompts, http.MethodGet, target, "")
 	wantResponse(t, rec, http.StatusOK, "[]")
-	noStore := newDispatchFixtureWithStore(t, nil).h
-	wantResponse(t, callRoute(t, noStore.ExplorerTaskPrompts, http.MethodGet, target, ""), http.StatusServiceUnavailable, "")
 }
 
 // TestExplorerRoute_StreamsEnd covers how both explorer streams end without a

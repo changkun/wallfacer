@@ -225,9 +225,9 @@ export type EventType = 'error' | 'feedback' | 'output' | 'prompt_round' | 'prom
  * reproducibility auditing and debugging when results differ between runs.
  */
 export interface ExecutionEnvironment {
-  /** e.g. "wallfacer-sandbox" */
+  /** set by earlier versions only */
   container_image: string;
-  /** sha256 of image, empty if unavailable */
+  /** set by earlier versions only */
   container_digest: string;
   /** e.g. "claude-opus-4-6" */
   model_name: string;
@@ -593,7 +593,7 @@ export interface RoutineTriggered {
 }
 
 /**
- * SandboxActivity identifies which phase of a task a container run belongs to.
+ * SandboxActivity identifies which phase of a task a run of an agent belongs to.
  * The routing constants (Implementation through AgentSession) are used for
  * sandbox-per-activity configuration. Test and OversightTest are
  * usage-attribution-only values that appear in UsageBreakdown and turn logs.
@@ -1369,7 +1369,7 @@ export interface TaskSummary {
 
 /**
  * TaskUsage tracks token consumption and cost for a task across all turns.
- * Each container invocation in -p mode reports per-invocation totals (not
+ * Each run of an agent in -p mode reports the totals of that run (not
  * session-cumulative), so values are accumulated directly without deltas.
  */
 export interface TaskUsage {

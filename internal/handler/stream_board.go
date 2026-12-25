@@ -24,12 +24,8 @@ type board struct {
 }
 
 func (h *Handler) currentBoard() board {
-	if h.workspace != nil {
-		snap := h.workspace.Snapshot()
-		return board{workspaceID: snap.WorkspaceID, key: snap.Key, store: snap.Store}
-	}
-	s, _ := h.currentStore()
-	return board{key: h.activeDataKey(), store: s}
+	snap := h.workspace.Snapshot()
+	return board{workspaceID: snap.WorkspaceID, key: snap.Key, store: snap.Store}
 }
 
 // eventID names a change of the board's tasks. The numbers of a store start
@@ -59,7 +55,7 @@ type boardStream struct {
 	includeArchived bool
 
 	board        board
-	changes      <-chan pubsub.Sequenced[store.TaskDelta] // nil while no board is open
+	changes      <-chan pubsub.Sequenced[store.TaskDelta] // nil once left
 	subscription int
 	sent         int64 // number of the last change the client knows
 }
@@ -93,21 +89,19 @@ func (s *boardStream) switchTo(ctx context.Context, b board) error {
 func (s *boardStream) follow(ctx context.Context, b board, lastEventID string) error {
 	s.leave()
 	s.board = b
-	if b.store != nil {
-		// Before the tasks are read, so that no change falls in between.
-		s.subscription, s.changes = b.store.Subscribe()
-		if missed, ok := b.missed(lastEventID); ok {
-			for _, delta := range missed {
-				if !s.viewer.Sees(delta.Value.Task) {
-					continue
-				}
-				if err := s.send(delta); err != nil {
-					return err
-				}
+	// Before the tasks are read, so that no change falls in between.
+	s.subscription, s.changes = b.store.Subscribe()
+	if missed, ok := b.missed(lastEventID); ok {
+		for _, delta := range missed {
+			if !s.viewer.Sees(delta.Value.Task) {
+				continue
 			}
-		} else if err := s.sendSnapshot(ctx); err != nil {
-			return err
+			if err := s.send(delta); err != nil {
+				return err
+			}
 		}
+	} else if err := s.sendSnapshot(ctx); err != nil {
+		return err
 	}
 	return s.sendCounts(ctx)
 }

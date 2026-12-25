@@ -9,7 +9,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/handler"
 )
 
@@ -20,8 +19,9 @@ type endpoint struct {
 	// bodyLimit is how many bytes the request may carry, where
 	// handler.BodyLimitDefault does not fit.
 	bodyLimit int64
-	// withoutStore lets the route answer while no workspace is open.
-	withoutStore bool
+	// needsFolder refuses the request while no workspace is open: it makes work
+	// run in the folders of one.
+	needsFolder bool
 	// principal asks for a signed-in caller where sign-in is configured, which
 	// it is by default in a local run too.
 	principal bool
@@ -34,11 +34,11 @@ type endpoint struct {
 func (e endpoint) guarded(h *handler.Handler) http.Handler {
 	var next http.Handler = e.serve
 	if e.superadmin {
-		next = auth.RequireSuperadmin(next)
+		next = handler.RequireSuperadmin(next)
 	}
 	next = handler.MaxBytesMiddleware(cmp.Or(e.bodyLimit, handler.BodyLimitDefault))(next)
-	if !e.withoutStore {
-		next = h.RequireStoreMiddleware(next)
+	if e.needsFolder {
+		next = h.RequireFolderMiddleware(next)
 	}
 	if e.principal {
 		next = h.RequirePrincipalMiddleware(next)
@@ -69,20 +69,19 @@ func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[strin
 		"GetFiles": {serve: h.GetFiles},
 
 		// Server configuration.
-		"GetConfig":        {serve: h.GetConfig, withoutStore: true},
-		"UpdateConfig":     {serve: h.UpdateConfig, withoutStore: true},
-		"BrowseWorkspaces": {serve: h.BrowseWorkspaces, withoutStore: true},
-		"PickFolder":       {serve: h.PickFolder, withoutStore: true},
-		"MkdirWorkspace":   {serve: h.MkdirWorkspace, withoutStore: true},
-		"RenameWorkspace":  {serve: h.RenameWorkspace, withoutStore: true},
+		"GetConfig":        {serve: h.GetConfig},
+		"UpdateConfig":     {serve: h.UpdateConfig},
+		"BrowseWorkspaces": {serve: h.BrowseWorkspaces},
+		"PickFolder":       {serve: h.PickFolder},
+		"MkdirWorkspace":   {serve: h.MkdirWorkspace},
+		"RenameWorkspace":  {serve: h.RenameWorkspace},
 
-		// Workspace management. The picker lists, creates and opens workspaces
-		// before one is open.
-		"ListWorkspaces":    {serve: h.ListWorkspaces, withoutStore: true},
-		"CreateWorkspace":   {serve: h.CreateWorkspace, withoutStore: true},
-		"UpdateWorkspace":   {serve: h.UpdateWorkspace, withoutStore: true},
-		"DeleteWorkspace":   {serve: h.DeleteWorkspace, withoutStore: true},
-		"ActivateWorkspace": {serve: h.ActivateWorkspace, withoutStore: true},
+		// Workspace management.
+		"ListWorkspaces":    {serve: h.ListWorkspaces},
+		"CreateWorkspace":   {serve: h.CreateWorkspace},
+		"UpdateWorkspace":   {serve: h.UpdateWorkspace},
+		"DeleteWorkspace":   {serve: h.DeleteWorkspace},
+		"ActivateWorkspace": {serve: h.ActivateWorkspace},
 
 		// Spec tree.
 		"GetSpecTree":               {serve: h.GetSpecTree},
@@ -121,22 +120,22 @@ func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[strin
 
 		// Routines.
 		"ListRoutines":          {serve: h.ListRoutines},
-		"CreateRoutine":         {serve: h.CreateRoutine},
+		"CreateRoutine":         {serve: h.CreateRoutine, needsFolder: true},
 		"UpdateRoutine":         {serve: h.UpdateRoutine},
 		"UpdateRoutineSchedule": {serve: h.UpdateRoutineSchedule},
-		"TriggerRoutine":        {serve: h.TriggerRoutine},
+		"TriggerRoutine":        {serve: h.TriggerRoutine, needsFolder: true},
 
-		// Artifacts. Without a workspace there are none.
-		"ListArtifacts": {serve: h.ListArtifacts, withoutStore: true},
+		// Artifacts. Their files are not in the contract, see mountArtifacts.
+		"ListArtifacts": {serve: h.ListArtifacts},
 
 		// The docs, which are embedded.
-		"ListDocs":      {serve: docs.ListDocs, withoutStore: true},
-		"GetDoc":        {serve: docs.GetDoc, withoutStore: true},
-		"SearchDocs":    {serve: docs.SearchDocs, withoutStore: true},
-		"ServeDocAsset": {serve: docs.ServeDocAsset, withoutStore: true},
+		"ListDocs":      {serve: docs.ListDocs},
+		"GetDoc":        {serve: docs.GetDoc},
+		"SearchDocs":    {serve: docs.SearchDocs},
+		"ServeDocAsset": {serve: docs.ServeDocAsset},
 
-		// The terminal opens in the temporary directory when no workspace is open.
-		"HandleTerminalWS": {serve: h.HandleTerminalWS, withoutStore: true},
+		// The terminal.
+		"HandleTerminalWS": {serve: h.HandleTerminalWS},
 
 		// The agent session and its messages.
 		"GetAgentSessionStatus": {serve: h.GetAgentSessionStatus},
@@ -158,9 +157,9 @@ func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[strin
 		"DeleteAgentSession": {serve: h.DeleteAgentSession},
 
 		// Environment configuration.
-		"GetEnvConfig":    {serve: h.GetEnvConfig, withoutStore: true},
-		"UpdateEnvConfig": {serve: h.UpdateEnvConfig, withoutStore: true},
-		"TestSandbox":     {serve: h.TestSandbox, withoutStore: true},
+		"GetEnvConfig":    {serve: h.GetEnvConfig},
+		"UpdateEnvConfig": {serve: h.UpdateEnvConfig},
+		"TestSandbox":     {serve: h.TestSandbox},
 
 		// System prompt templates.
 		"ListSystemPrompts":  {serve: h.ListSystemPrompts},
@@ -181,8 +180,8 @@ func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[strin
 		"ExplorerTaskPrompts": {serve: h.ExplorerTaskPrompts},
 
 		// Git workspace operations.
-		"GitStatus":        {serve: h.GitStatus, withoutStore: true},
-		"GitStatusStream":  {serve: h.GitStatusStream, withoutStore: true},
+		"GitStatus":        {serve: h.GitStatus},
+		"GitStatusStream":  {serve: h.GitStatusStream},
 		"GitPush":          {serve: h.GitPush},
 		"GitSyncWorkspace": {serve: h.GitSyncWorkspace},
 		"GitRebaseOnMain":  {serve: h.GitRebaseOnMain},
@@ -197,9 +196,9 @@ func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[strin
 
 		// All tasks.
 		"ListTasks":                {serve: h.ListTasks},
-		"StreamTasks":              {serve: h.StreamTasks, withoutStore: true},
-		"CreateTask":               {serve: h.CreateTask},
-		"BatchCreateTasks":         {serve: h.BatchCreateTasks},
+		"StreamTasks":              {serve: h.StreamTasks},
+		"CreateTask":               {serve: h.CreateTask, needsFolder: true},
+		"BatchCreateTasks":         {serve: h.BatchCreateTasks, needsFolder: true},
 		"GenerateMissingTitles":    {serve: h.GenerateMissingTitles},
 		"GenerateMissingOversight": {serve: h.GenerateMissingOversight},
 		"SearchTasks":              {serve: h.SearchTasks},
@@ -219,12 +218,12 @@ func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[strin
 		// Feedback needs a sign-in in cloud mode only. A local run belongs to its
 		// one user, who can create and start tasks without an account and must be
 		// able to answer them.
-		"SubmitFeedback":   {serve: h.WithTask(h.SubmitFeedback), bodyLimit: handler.BodyLimitFeedback, principal: cloudMode},
+		"SubmitFeedback":   {serve: h.WithTask(h.SubmitFeedback), bodyLimit: handler.BodyLimitFeedback, principal: cloudMode, needsFolder: true},
 		"CompleteTask":     {serve: h.WithTask(h.CompleteTask)},
-		"ResumeTask":       {serve: h.WithTask(h.ResumeTask)},
-		"SyncTask":         {serve: h.WithTask(h.SyncTask)},
-		"TestTask":         {serve: h.WithTask(h.TestTask)},
-		"ReviewTask":       {serve: h.WithTask(h.ReviewTask)},
+		"ResumeTask":       {serve: h.WithTask(h.ResumeTask), needsFolder: true},
+		"SyncTask":         {serve: h.WithTask(h.SyncTask), needsFolder: true},
+		"TestTask":         {serve: h.WithTask(h.TestTask), needsFolder: true},
+		"ReviewTask":       {serve: h.WithTask(h.ReviewTask), needsFolder: true},
 		"ReviewTranscript": {serve: h.WithTask(h.ReviewTranscript)},
 		"TaskTrace":        {serve: h.WithTask(h.TaskTrace)},
 

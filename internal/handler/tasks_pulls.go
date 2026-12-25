@@ -32,10 +32,7 @@ type githubRepoID struct{ owner, name string }
 // branch. A repository that the connected account cannot see has no pull
 // requests to show.
 func (h *Handler) ListTaskPulls(w http.ResponseWriter, r *http.Request) {
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	answer := taskPulls{Pulls: map[uuid.UUID]github.PullRequest{}}
 	branches := tasksByBranch(s.TasksForPrincipal(r.Context(), principalFromRequest(r), false))
 	if h.github == nil || len(branches) == 0 {

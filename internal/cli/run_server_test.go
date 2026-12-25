@@ -421,6 +421,25 @@ func TestCommand_RunFeedbackWithoutAccount(t *testing.T) {
 	}
 }
 
+// TestCommand_RunWithoutWorkspace asks a server without an open workspace for
+// everything that makes work run in a folder, and for the board.
+func TestCommand_RunWithoutWorkspace(t *testing.T) {
+	ownSignIn(t)
+	s := startRun(t, t.TempDir(), testDocsFS())
+	const id = "8d2b6f0e-6c0f-4a51-9d0a-3f2f7f0f7f01"
+	for _, target := range []string{
+		"/api/tasks", "/api/tasks/batch",
+		"/api/tasks/" + id + "/feedback", "/api/tasks/" + id + "/resume", "/api/tasks/" + id + "/sync",
+		"/api/tasks/" + id + "/test", "/api/tasks/" + id + "/review",
+		"/api/routines", "/api/routines/" + id + "/trigger",
+	} {
+		s.fails(t, http.MethodPost, target, http.StatusServiceUnavailable, "no_workspace")
+	}
+	if resp, body := s.do(t, http.MethodGet, "/api/tasks", ""); resp.StatusCode != http.StatusOK || strings.TrimSpace(body) != "[]" {
+		t.Errorf("GET /api/tasks = %d %q, want an empty board", resp.StatusCode, body)
+	}
+}
+
 // TestCommand_RunRefusesLargeRequests sends each kind of request that carries
 // JSON more than the board takes, and a file of an ordinary size.
 func TestCommand_RunRefusesLargeRequests(t *testing.T) {

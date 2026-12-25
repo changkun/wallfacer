@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/circuitbreaker"
 	"latere.ai/x/pkg/metrics"
 	"latere.ai/x/pkg/routine"
@@ -21,6 +22,7 @@ import (
 
 	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/agentsession"
+	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/github"
@@ -334,27 +336,10 @@ func (h *Handler) SetAgentSession(p *agentsession.Runtime) {
 	h.agentSession = p
 }
 
-// currentStore returns the active store, preferring the workspace manager's
-// store when available. Returns (nil, false) when no store is configured.
-func (h *Handler) currentStore() (*store.Store, bool) {
-	if h.workspace != nil {
-		return h.workspace.Store()
-	}
-	h.snapshotMu.RLock()
-	s := h.store
-	h.snapshotMu.RUnlock()
-	return s, s != nil
-}
-
-// requireStore returns the active store. It answers the request with
-// failNoWorkspace when it returns false.
-func (h *Handler) requireStore(w http.ResponseWriter, r *http.Request) (*store.Store, bool) {
-	s, ok := h.currentStore()
-	if !ok || s == nil {
-		fail(w, r, failNoWorkspace, nil)
-		return nil, false
-	}
-	return s, true
+// currentStore returns the store of the open workspace. Without an open
+// workspace it is a store all the same, one with no folder to work in.
+func (h *Handler) currentStore() *store.Store {
+	return h.workspace.Snapshot().Store
 }
 
 // currentWorkspaces returns the active workspace directory paths. Returns nil
@@ -407,95 +392,23 @@ func (h *Handler) applySnapshot(snap workspace.Snapshot) {
 		h.agentSession.UpdateWorkspaces(snap.Workspaces, snap.Key)
 	}
 
-	// Switching groups must also swap the automation toggle state so a
-	// group the user expected to operate manually does not inherit an
-	// autoimplement-on flag from the previous group. Autopush is a global
-	// env-file flag and is not touched here.
-	h.applyGroupToggles(snap.Workspaces)
+	h.applySwitches(snap)
 }
 
-// applyGroupToggles syncs the in-memory automation toggle atomics to the
-// values persisted for the given workspace group. A group whose fields
-// are nil (never configured or saved pre-migration) resets every toggle
-// to off, which matches the user expectation that a brand-new group
-// starts fully manual.
-func (h *Handler) applyGroupToggles(ws []string) {
-	var g *workspace.Workspace
-	if len(ws) > 0 {
-		groups, err := workspace.LoadGroups(h.configDir)
-		if err == nil {
-			key := workspace.GroupKey(ws)
-			for i := range groups {
-				if workspace.GroupKey(groups[i].Folders) == key {
-					g = &groups[i]
-					break
-				}
-			}
-		}
-	}
-	pick := func(v *bool) bool {
-		if v == nil {
-			return false
-		}
-		return *v
-	}
-	if g == nil {
-		h.autoimplement.Store(false)
-		h.autotest.Store(false)
-		h.autosubmit.Store(false)
-		h.autosync.Store(false)
-		return
-	}
-	h.autoimplement.Store(pick(g.Autoimplement))
-	h.autotest.Store(pick(g.Autotest))
-	h.autosubmit.Store(pick(g.Autosubmit))
-	h.autosync.Store(pick(g.Autosync))
-}
-
-// persistCurrentGroupToggles writes the current in-memory toggle state
-// into the workspace-groups.json entry for the currently viewed group,
-// creating a new entry if the group is not yet persisted. Called from
-// UpdateConfig after the user flips any automation toggle so switching
-// to another group and back restores their choice.
-func (h *Handler) persistCurrentGroupToggles() {
-	ws := h.currentWorkspaces()
-	if len(ws) == 0 {
-		return
-	}
-	groups, err := workspace.LoadGroups(h.configDir)
+// applySwitches puts the automation switches into force that are stored for the
+// workspace of snap. A switch that was never set is off, so a new workspace
+// starts with a person doing every step. Whether the server pushes is a setting
+// for all workspaces and stays as it is.
+func (h *Handler) applySwitches(snap workspace.Snapshot) {
+	stored, err := h.workspace.SwitchesOf(snap)
 	if err != nil {
-		logger.Handler.Warn("persist group toggles: load groups", "error", err)
-		return
+		logger.Handler.Warn("automation is off: its switches could not be read", "error", err)
 	}
-	key := workspace.GroupKey(ws)
-	b := func(v bool) *bool { x := v; return &x }
-	autoimplement := b(h.autoimplement.Load())
-	autotest := b(h.autotest.Load())
-	autosubmit := b(h.autosubmit.Load())
-	autosync := b(h.autosync.Load())
-	found := false
-	for i := range groups {
-		if workspace.GroupKey(groups[i].Folders) == key {
-			groups[i].Autoimplement = autoimplement
-			groups[i].Autotest = autotest
-			groups[i].Autosubmit = autosubmit
-			groups[i].Autosync = autosync
-			found = true
-			break
-		}
-	}
-	if !found {
-		groups = append([]workspace.Workspace{{
-			Folders:       ws,
-			Autoimplement: autoimplement,
-			Autotest:      autotest,
-			Autosubmit:    autosubmit,
-			Autosync:      autosync,
-		}}, groups...)
-	}
-	if err := workspace.SaveGroups(h.configDir, groups); err != nil {
-		logger.Handler.Warn("persist group toggles: save groups", "error", err)
-	}
+	h.autoimplement.Store(value(stored.Autoimplement))
+	h.autotest.Store(value(stored.Autotest))
+	h.autosubmit.Store(value(stored.Autosubmit))
+	h.autosync.Store(value(stored.Autosync))
+	h.reviewEnabled.Store(value(stored.Review))
 }
 
 // groupLimitEntry caches the optional concurrency overrides for a single
@@ -509,7 +422,7 @@ type groupLimitEntry struct {
 // reloadGroupLimits re-reads workspace-groups.json and rebuilds the in-memory
 // groupLimits cache. Safe to call concurrently; a read error collapses the
 // cache to empty (so callers fall back to the env-file default). Called at
-// handler construction and from UpdateConfig after each SaveGroups.
+// handler construction and whenever the list of workspaces was stored.
 func (h *Handler) reloadGroupLimits() {
 	groups, err := workspace.LoadGroups(h.configDir)
 	limits := make(map[string]groupLimitEntry, len(groups))
@@ -571,12 +484,7 @@ func (h *Handler) currentGroupParallelLimit(testRun bool) (int, bool) {
 // running in other groups finish as normal, but no new automation fires on
 // their backlogs.
 func (h *Handler) forCurrentStore(fn func(s *store.Store, ws []string)) {
-	s, ok := h.currentStore()
-	if !ok || s == nil {
-		return
-	}
-	ws := h.currentWorkspaces()
-	fn(s, ws)
+	fn(h.currentStore(), h.currentWorkspaces())
 }
 
 // countGlobalInProgress returns the number of non-test in-progress tasks in
@@ -608,16 +516,12 @@ func (h *Handler) countGlobalTestsInProgress(ctx context.Context) int {
 	return total
 }
 
-// hasStore reports whether the handler has a configured store.
-func (h *Handler) hasStore() bool {
-	_, ok := h.currentStore()
-	return ok
-}
-
-// RequireStoreMiddleware rejects requests with 503 when no store is configured.
-func (h *Handler) RequireStoreMiddleware(next http.Handler) http.Handler {
+// RequireFolderMiddleware refuses a request while no workspace is open. The
+// server has a store then too, so a task could be created that has no folder to
+// work in.
+func (h *Handler) RequireFolderMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !h.hasStore() {
+		if len(h.currentWorkspaces()) == 0 {
 			fail(w, r, failNoWorkspace, nil)
 			return
 		}
@@ -635,6 +539,25 @@ func (h *Handler) RequirePrincipalMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if h.HasAuth() && principalFromRequest(r) == nil {
 			fail(w, r, failSignInRequired, nil)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+var failNotAdministrator = newFailure(http.StatusForbidden, "administrator_required",
+	"Only an administrator of the platform can do this.")
+
+// RequireSuperadmin lets only an administrator of the platform through.
+func RequireSuperadmin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, ok := auth.PrincipalFromContext(r.Context())
+		if !ok {
+			fail(w, r, failSignInRequired, nil)
+			return
+		}
+		if !c.Has(authkit.RolePlatformAdmin) {
+			fail(w, r, failNotAdministrator, nil)
 			return
 		}
 		next.ServeHTTP(w, r)

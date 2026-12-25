@@ -60,6 +60,16 @@ committed: the commit log already holds that.
   markdown-it among them, which fix published vulnerabilities in what the
   console renders and in the tools that build and test it.
 
+- `wallfacer run` in cloud mode answers an API request only with an account or
+  the server key. Without a configured key, anyone who reached the server could
+  read and change all tasks, workspaces and settings. The sign-in now works from
+  other computers when a server key is set as well; it was refused there.
+
+- In cloud mode an action on GitHub uses the sign-in of the person who asked for
+  it. The server kept the sign-in of the last visitor and used it for everyone.
+  Comments on specs went out under that sign-in too, over one connection for the
+  whole server, so they are not available in cloud mode.
+
 ### Changed
 
 - A routine, the tasks it makes and the tasks made from specs belong to the
@@ -188,6 +198,18 @@ you could do before you can still do.
 
 ### API
 
+- Without an open workspace, creating a task or a routine and starting, resuming,
+  syncing, testing or reviewing a task answer 503 with the code `no_workspace`.
+  They made a task that had no folder to work in.
+
+- `POST /api/admin/rebuild-index` and `/api/coordination/ws` refuse a request in
+  the form of every other error, `{"error":{"code","message"}}`, with the codes
+  `sign_in_required` and `administrator_required`. They answered with the text
+  in `error` itself.
+
+- `GET /api/tasks/{id}/events` takes `prompt_round` and `prompt_round_revert` in
+  `types`. Both kinds were in the history already and refused as a filter.
+
 - `GET /api/explorer/file` and `GET /api/whiteboard` answer the version of what
   they return in `ETag`. A save that sends it back in `If-Match` is refused with
   409 when somebody has changed the file or the whiteboard since. A save without
@@ -276,6 +298,18 @@ you could do before you can still do.
 
 - A task that goes on after its limit was raised is no longer marked as having
   used up its budget.
+- The **Review** switch is kept with its workspace, like the other switches of
+  the automation. It was off again after a restart, and stayed on when another
+  workspace was opened.
+
+- Changing a switch of the automation no longer undoes a change to the list of
+  workspaces that is made at the same moment.
+
+- The check of the live site after a release asks for addresses that the site
+  has. It asked for one of the board, got 404 and stopped the release.
+
+- The sandbox proxy works on a server that has a server key. The key was asked
+  for first, so the token of a sandbox was refused before the proxy saw it.
 
 - A task on several repositories is merged into all of them or into none.
   When one repository refused the commit, could not be staged or had lost its

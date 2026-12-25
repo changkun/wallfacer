@@ -306,7 +306,7 @@ func TestBearerAuthMiddleware_PublicUIShell(t *testing.T) {
 			})
 		}
 	}
-	for _, target := range []string{"/api/config", "/api/tasks", "/api/docs/guide", "/internal/sandbox-proxy/llm/anthropic/v1/messages", "/assets/../api/config", "//api/config", "/%61pi/config", "/api", "/api/", "/api/nope", "/logout"} {
+	for _, target := range []string{"/api/config", "/api/tasks", "/api/docs/guide", "/internal/other", "/internal/sandbox-proxy/../other", "/assets/../api/config", "//api/config", "/%61pi/config", "/api", "/api/", "/api/nope", "/logout"} {
 		t.Run("protected"+target, func(t *testing.T) {
 			rec := httptest.NewRecorder()
 			next.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
@@ -404,6 +404,7 @@ func TestBearerAuthMiddleware_IdentityBypass(t *testing.T) {
 		{"cloud, identity, another host", true, remote, "/api/config", "", true, http.StatusNoContent},
 		{"cloud, identity, another host, stream", true, remote, "/api/terminal/ws", "", true, http.StatusNoContent},
 		{"cloud, no identity, another host", true, remote, "/api/config", "", false, http.StatusUnauthorized},
+		{"cloud, no identity, another host, sign-in", true, remote, "/login?return_to=/plan", "", false, http.StatusNoContent},
 		{"cloud, key, another host", true, remote, "/api/config", "secret", false, http.StatusNoContent},
 	}
 	for _, tc := range tests {

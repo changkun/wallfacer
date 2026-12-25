@@ -1,6 +1,7 @@
 name: Release
 
-# Self-contained release pipeline. Pushing a version tag (v*) verifies the
+# Self-contained release pipeline. `go tool lateregate release` commits the
+# notes, tags and pushes. The pushed version tag (v*) starts this: it verifies the
 # build, produces the CLI binaries, builds and pushes the wallfacerd image,
 # deploys the kustomize deploy/prod/ overlay to the shared `latere` namespace,
 # smokes the live surface, and only then publishes the GitHub release carrying
@@ -23,7 +24,7 @@ permissions:
   packages: write
 
 jobs:
-  # Gate: tag pushes are not covered by test.yml (main/PR only), so the
+  # Gate: tag pushes are not covered by ci.yml (main/PR only), so the
   # build/deploy must not run unchecked.
   verify:
     runs-on: ubuntu-latest

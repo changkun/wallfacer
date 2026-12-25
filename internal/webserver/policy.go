@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"regexp"
+	"strings"
 )
 
 // policy is the Content-Security-Policy of every page, without the scripts that
@@ -39,12 +40,13 @@ var script = regexp.MustCompile(`(?is)<script(\s[^>]*)?>(.*?)</script>`)
 // policyFor returns the policy of page. A script in the page itself is allowed
 // by the hash of its text, so any other that gets into the page is not.
 func policyFor(page string) string {
-	scripts := "script-src 'self'"
+	var scripts strings.Builder
+	scripts.WriteString("script-src 'self'")
 	for _, found := range script.FindAllStringSubmatch(page, -1) {
 		if text := found[2]; text != "" {
 			sum := sha256.Sum256([]byte(text))
-			scripts += " 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
+			scripts.WriteString(" 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'")
 		}
 	}
-	return scripts + "; " + policy
+	return scripts.String() + "; " + policy
 }

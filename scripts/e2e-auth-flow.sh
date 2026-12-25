@@ -2,13 +2,13 @@
 # e2e-auth-flow.sh — drive the full cloud-mode auth chain interactively.
 #
 # Walks through: wallfacer /login → auth /authorize → email OTP →
-# /callback → wallfacer session → /api/auth/me → /api/auth/orgs.
+# /callback → wallfacer session → /api/me → /api/auth/orgs.
 # Asserts every hop along the way.
 #
 # Prereq: a running local wallfacer with WALLFACER_CLOUD=true and
 # AUTH_URL pointing at a reachable auth service. Default:
 #   http://localhost:8080  (wallfacer)
-#   https://auth.latere.ai (auth; read from wallfacer's /api/config)
+#   the sign-in service that /login leads to
 #
 # Usage:
 #   sh scripts/e2e-auth-flow.sh
@@ -61,22 +61,17 @@ jloc() { # follow location manually — returns Location header value or empty
     awk 'tolower($1) == "location:" { sub(/^[^:]*:[[:space:]]*/,"",$0); sub(/\r$/,"",$0); print; exit }'
 }
 
-step "0. Read wallfacer config"
-cfg="$(curl -sS "$WF_URL/api/config")" || { bad "can't reach $WF_URL"; exit 1; }
-cloud="$(printf '%s' "$cfg" | jq -r '.cloud // false')"
-[ "$cloud" = "true" ] && ok "cloud mode is on" || { bad "cloud=false — set WALLFACER_CLOUD=true"; exit 1; }
-AUTH_URL="$(printf '%s' "$cfg" | jq -r '.auth_url // empty')"
-[ -n "$AUTH_URL" ] || AUTH_URL="https://auth.latere.ai"
-info "wallfacer: $WF_URL"
-info "auth:      $AUTH_URL"
-
-step "1. wallfacer /login → auth /authorize (chase redirect)"
+step "1. Without an account the API refuses, and /login leads to the sign-in service"
+status="$(jc "$WF_URL/api/config")" || { bad "can't reach $WF_URL"; exit 1; }
+[ "$status" = "401" ] && ok "/api/config: 401" || { bad "/api/config: want 401, got $status — set WALLFACER_CLOUD=true"; exit 1; }
 # Fetch /login; wallfacer's HandleLogin sets __Host-latere-flow and 302s to authorize.
 auth_url="$(jloc "$WF_URL/login")"
 case "$auth_url" in
-  "$AUTH_URL/authorize"*) ok "302 to $AUTH_URL/authorize";;
+  http*/authorize\?*) AUTH_URL="${auth_url%%/authorize\?*}"; ok "302 to $AUTH_URL/authorize";;
   *) bad "unexpected redirect: $auth_url"; exit 1;;
 esac
+info "wallfacer: $WF_URL"
+info "auth:      $AUTH_URL"
 
 step "2. /authorize (no auth session yet) → /login"
 # Capture both status and Location so we can see what auth actually said.
@@ -162,8 +157,8 @@ case "$home_url" in
   *) bad "unexpected callback redirect: $home_url";;
 esac
 
-step "8. /api/auth/me (signed-in shape)"
-jcb body status "$WF_URL/api/auth/me"
+step "8. /api/me (signed-in shape)"
+jcb body status "$WF_URL/api/me"
 case "$status" in
   200)
     ok "200 OK"

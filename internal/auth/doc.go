@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package auth finds out who sent a request, and refuses requests from callers
-// who may not send them.
+// Package auth finds out who sent a request.
 //
 // A caller is known by a bearer token, which is checked against the public keys
 // of the sign-in service ([OptionalAuth], [Auth]), or by the session cookie of

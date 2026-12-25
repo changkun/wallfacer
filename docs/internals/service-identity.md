@@ -34,4 +34,4 @@ The checks run in this order, and each one that fails ends the request:
 
 A proxy that cannot check a caller refuses everyone. The provider keys are read from the environment only, not from the env file. `SANDBOX_PROXY_AUTH_URL` is the address of the service whose signatures count; `SANDBOX_PROXY_AUTH_JWKS_URL` and `SANDBOX_PROXY_AUTH_ISSUER` replace what follows from it.
 
-The [check of the server key](auth-and-identity.md#two-credentials) comes before all of these. On a server with a key, which every local server is, the token of a sandbox is not that key and the request gets 401. The proxy can therefore be used only in cloud mode without a server key.
+The [check of the server key](auth-and-identity.md#two-credentials) does not apply to these routes, since the token of a sandbox is not that key.

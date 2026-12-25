@@ -245,7 +245,7 @@ All variables live in `~/.wallfacer/.env` unless set in the shell environment, w
 | `WALLFACER_HOST_CLAUDE_BINARY` | `$PATH` lookup | Explicit path to the `claude` binary; likewise `_CODEX_`, `_CURSOR_`, `_OPENCODE_`, `_PI_` variants |
 | `WALLFACER_TERMINAL_ENABLED` | `true` | Integrated host terminal panel; set `false` to disable |
 | `WALLFACER_WORKSPACES` | | Active workspace folders (colon-separated on Unix, semicolon on Windows) |
-| `WALLFACER_CLOUD` | `false` | Forces sign-in for HTML navigation; sign-in stays available either way |
+| `WALLFACER_CLOUD` | `false` | Makes `wallfacer run` a server for several people: opening a page leads to the sign-in, and an API request needs an account or the server key. Sign-in is available either way |
 
 ### Operational
 

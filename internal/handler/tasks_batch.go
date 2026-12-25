@@ -66,10 +66,7 @@ func (h *Handler) BatchCreateTasks(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failTaskBatchSize, nil)
 		return
 	}
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 
 	order, refused := h.checkBatch(r, s, req.Tasks)
 	if refused != nil {

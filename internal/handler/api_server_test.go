@@ -230,7 +230,7 @@ func (r *stubRunner) started() int { return len(r.RunCalls()) + len(r.CommitCall
 type api struct {
 	h    *handler.Handler
 	mux  http.Handler
-	s    *store.Store // nil without a workspace
+	s    *store.Store
 	b    *brittleBackend
 	r    *stubRunner
 	user *authkit.Identity // signed-in caller, if any
@@ -239,8 +239,23 @@ type api struct {
 	config string // folder of the workspace registry
 }
 
-// newAPI starts a server that has the given workspace folders open.
+// newAPI starts a server that has the given folders open, or an empty one.
 func newAPI(t *testing.T, workspaces ...string) *api {
+	t.Helper()
+	if len(workspaces) == 0 {
+		workspaces = []string{t.TempDir()}
+	}
+	return newAPIOf(t, workspaces)
+}
+
+// newAPIWithoutWorkspace starts a server that has no folder open. It has a store
+// all the same.
+func newAPIWithoutWorkspace(t *testing.T) *api {
+	t.Helper()
+	return newAPIOf(t, nil)
+}
+
+func newAPIOf(t *testing.T, workspaces []string) *api {
 	t.Helper()
 	fs, err := store.NewFilesystemBackend(t.TempDir())
 	if err != nil {
@@ -254,13 +269,6 @@ func newAPI(t *testing.T, workspaces ...string) *api {
 	a := buildAPI(t, s, workspaces)
 	a.b = b
 	return a
-}
-
-// newAPIWithoutStore starts a server on which no workspace has been opened.
-// The folders are known to it all the same.
-func newAPIWithoutStore(t *testing.T, workspaces ...string) *api {
-	t.Helper()
-	return buildAPI(t, nil, workspaces)
 }
 
 // newManagedAPI starts a server whose workspaces can be created, changed,

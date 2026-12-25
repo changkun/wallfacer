@@ -29,11 +29,7 @@ import (
 // test run, auto-submit, etc.) so the timeline doesn't show an ever-growing
 // "Waiting for Feedback" bar.
 func (h *Handler) closeFeedbackWaitingSpan(ctx context.Context, taskID uuid.UUID) {
-	s, ok := h.currentStore()
-	if !ok {
-		return
-	}
-	_ = s.InsertEvent(ctx, taskID, store.EventTypeSpanEnd,
+	_ = h.currentStore().InsertEvent(ctx, taskID, store.EventTypeSpanEnd,
 		store.SpanData{Phase: "feedback_waiting", Label: "feedback_waiting"})
 }
 
@@ -123,10 +119,7 @@ func (h *Handler) SubmitFeedback(w http.ResponseWriter, r *http.Request, id uuid
 		return
 	}
 
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 
 	// Acquire promoteMu BEFORE reading/modifying the task to prevent races
 	// with tryAutoSubmit (which also holds promoteMu in Phase 2). Without
@@ -175,10 +168,7 @@ func (h *Handler) SubmitFeedback(w http.ResponseWriter, r *http.Request, id uuid
 // the background. Must be called with promoteMu held to prevent races
 // with tryAutoSubmit.
 func (h *Handler) resumeWaitingTaskWithFeedbackLocked(ctx context.Context, task *store.Task, message string, trigger store.Trigger, systemMessage string) error {
-	s, ok := h.currentStore()
-	if !ok {
-		return nil
-	}
+	s := h.currentStore()
 	if err := s.UpdateTaskTestRun(ctx, task.ID, false, ""); err != nil {
 		return err
 	}
@@ -232,10 +222,6 @@ func (h *Handler) resumeWaitingTaskWithFeedbackLocked(ctx context.Context, task 
 //nolint:contextcheck // the commit pipeline outlives the request that started it
 func (h *Handler) runCommitTransition(s *store.Store, taskID uuid.UUID, sessionID string, trigger store.Trigger) {
 	h.goBackground("commit-transition", func() {
-		if s == nil {
-			logger.Handler.Error("commit transition skipped: no store", "task", taskID)
-			return
-		}
 		bgCtx := h.runner.ShutdownCtx()
 		task, err := s.GetTask(bgCtx, taskID)
 		if err == nil && task != nil {
@@ -302,10 +288,7 @@ func (h *Handler) runCommitTransition(s *store.Store, taskID uuid.UUID, sessionI
 // CompleteTask accepts the work of a waiting task. What is in its worktrees is
 // committed in the background, and a task without any is done at once.
 func (h *Handler) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 
 	// The automatic submit changes a waiting task under the same lock. Without
 	// it, both could start a commit of the same worktrees.
@@ -435,10 +418,7 @@ func (h *Handler) cascadeDisableRoutineIfLastLiveInstance(ctx context.Context, c
 	if routineID == uuid.Nil {
 		return
 	}
-	s, ok := h.currentStore()
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	routine, err := s.GetTask(ctx, routineID)
 	if err != nil || routine == nil || !routine.IsRoutine() {
 		return
@@ -519,10 +499,7 @@ func markCancelled(ctx context.Context, s *store.Store, id uuid.UUID) (*store.Ta
 // children — done, failed, cancelled — are left alone so their results remain
 // inspectable. Errors are logged but not returned; cascade is best-effort.
 func (h *Handler) cascadeCancelRoutineChildren(ctx context.Context, routineID uuid.UUID) {
-	s, ok := h.currentStore()
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	tasks, err := s.ListTasks(ctx, false)
 	if err != nil {
 		logger.Handler.Warn("cascade cancel: list tasks", "routine", routineID, "error", err)
@@ -555,10 +532,7 @@ func (h *Handler) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		return
 	}
 
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 
 	promoteMu.Lock()
 	defer promoteMu.Unlock()
@@ -656,10 +630,7 @@ func (h *Handler) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		return
 	}
 
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 
 	// Hold promoteMu across the read-check-write so a concurrent tryAutoSubmit
 	// cannot move the task to committing between our status check and the
@@ -744,10 +715,7 @@ func (h *Handler) ReviewTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		fail(w, r, failReviewUnsupported, nil)
 		return
 	}
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
@@ -822,10 +790,7 @@ func unfinishedInWorktrees(ctx context.Context, task *store.Task) (bool, error) 
 
 // SyncTask rebases task worktrees onto the latest default branch without merging.
 func (h *Handler) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, nil)
