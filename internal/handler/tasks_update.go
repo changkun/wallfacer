@@ -14,6 +14,7 @@ import (
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/httpjson"
+	"latere.ai/x/pkg/statemachine"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
@@ -34,286 +35,251 @@ var (
 		"A change of a task cannot delete it. There is a request of its own for that.")
 )
 
-// UpdateTask handles PATCH requests: status transitions, position, prompt, etc.
+// taskRefusal is why the store did not change a task, and nil when it did.
+func taskRefusal(err error) *refusal {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, store.ErrNotDeleted):
+		return &refusal{failure: failTaskNotInTrash}
+	case errors.Is(err, store.ErrEditTask):
+		return &refusal{failure: failTaskNotInBacklog}
+	case errors.Is(err, errNotCancellable):
+		return &refusal{failure: failTaskNotCancellable}
+	case errors.Is(err, statemachine.ErrInvalidTransition):
+		return &refusal{failure: failTaskStatus, cause: err}
+	default:
+		return &refusal{failure: failTaskNotSaved, cause: err}
+	}
+}
+
+// taskChange is what a request to change a task asks for. What it leaves out
+// stays as it is.
+type taskChange struct {
+	taskSettings
+	Prompt         *string           `json:"prompt"`
+	Criteria       *string           `json:"criteria"`
+	FreshStart     *bool             `json:"fresh_start"`
+	MountWorktrees *bool             `json:"mount_worktrees"`
+	ScheduledAt    jsontext.Value    `json:"scheduled_at"` // null takes the schedule away
+	Position       *int              `json:"position"`
+	DependsOn      *[]string         `json:"depends_on"`
+	Tags           *[]string         `json:"tags"`
+	Status         *store.TaskStatus `json:"status"`
+	Archived       *bool             `json:"archived"`
+	Deleted        *bool             `json:"deleted"` // only false, which restores the task
+}
+
+// UpdateTask answers PATCH /api/tasks/{id} with the task after the change.
 func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	req, ok := decodeBody[struct {
-		taskSettings
-		Status         *store.TaskStatus `json:"status"`
-		Position       *int              `json:"position"`
-		Prompt         *string           `json:"prompt"`
-		Criteria       *string           `json:"criteria"`
-		FreshStart     *bool             `json:"fresh_start"`
-		MountWorktrees *bool             `json:"mount_worktrees"`
-		DependsOn      *[]string         `json:"depends_on"`
-		Tags           *[]string         `json:"tags"`
-		// Archived flips the archived flag (replaces POST /archive,/unarchive).
-		Archived *bool `json:"archived"`
-		// Deleted=false restores a soft-deleted task (replaces POST /restore).
-		// Soft-delete itself uses DELETE /api/tasks/{id}, not PATCH.
-		Deleted *bool `json:"deleted"`
-		// ScheduledAt uses json.RawMessage so we can distinguish "absent" (nil)
-		// from explicitly-sent "null" (clear the schedule) or a valid time (set it).
-		ScheduledAt jsontext.Value `json:"scheduled_at"`
-	}](w, r)
+	c, ok := decodeBody[taskChange](w, r)
 	if !ok {
 		return
 	}
-
 	s := h.currentStore()
-
-	// Restore (deleted=false) operates on a tombstoned task, which the
-	// GetTask lookup below would not find. Handle it up front. Only
-	// deleted=false is accepted; soft-delete uses DELETE /api/tasks/{id}.
-	if req.Deleted != nil {
-		if *req.Deleted {
-			fail(w, r, failTaskDeleteByChange, nil)
-			return
-		}
-		if err := h.applyRestore(r.Context(), id); errors.Is(err, store.ErrNotDeleted) {
-			fail(w, r, failTaskNotInTrash, nil)
-			return
-		} else if err != nil {
-			fail(w, r, failTaskNotSaved, err)
-			return
-		}
-		restored, err := s.GetTask(r.Context(), id)
-		if err != nil {
-			fail(w, r, failTaskNotSaved, err)
-			return
-		}
-		httpjson.Write(w, http.StatusOK, restored)
+	if refused := h.changeTask(r.Context(), s, id, c); refused != nil {
+		refused.answer(w, r)
 		return
 	}
-
 	task, err := s.GetTask(r.Context(), id)
-	if err != nil {
-		fail(w, r, failTaskNotFound, nil)
-		return
-	}
-
-	if refused := h.checkSettings(req.taskSettings); refused != nil {
-		refused.answer(w, r)
-		return
-	}
-	if req.Prompt != nil && strings.TrimSpace(*req.Prompt) == "" {
-		fail(w, r, failTaskPromptMissing, nil)
-		return
-	}
-	if refused := checkDependencies(r.Context(), s, id, value(req.DependsOn)); refused != nil {
-		refused.answer(w, r)
-		return
-	}
-
-	// Archived flag flip (replaces POST /archive and /unarchive). It is a
-	// standalone mutation, independent of status, so it short-circuits.
-	if req.Archived != nil {
-		if *req.Archived && task.Status != store.TaskStatusDone && task.Status != store.TaskStatusCancelled {
-			fail(w, r, failTaskNotOver, nil)
-			return
-		}
-		if err := h.applyArchive(r.Context(), s, *task, *req.Archived); err != nil {
-			fail(w, r, failTaskNotSaved, err)
-			return
-		}
-		updated, err := s.GetTask(r.Context(), id)
-		if err != nil {
-			fail(w, r, failTaskNotSaved, err)
-			return
-		}
-		httpjson.Write(w, http.StatusOK, updated)
-		return
-	}
-
-	edit := req.edit()
-	edit.Prompt, edit.Criteria = req.Prompt, req.Criteria
-	edit.FreshStart, edit.MountWorktrees = req.FreshStart, req.MountWorktrees
-	if edit.Schedule, err = parseSchedule(req.ScheduledAt); err != nil {
-		fail(w, r, failTaskSchedule, err)
-		return
-	}
-	if value(req.Status) == store.TaskStatusBacklog && retryableStatuses[task.Status] {
-		edit.Prompt, edit.FreshStart = nil, nil // part of the retry below
-	}
-	if !edit.Empty() {
-		if err := s.EditTask(r.Context(), id, edit); errors.Is(err, store.ErrEditTask) {
-			fail(w, r, failTaskNotInBacklog, nil)
-			return
-		} else if err != nil {
-			fail(w, r, failTaskNotSaved, err)
-			return
-		}
-	}
-
-	if req.Position != nil {
-		if err := s.UpdateTaskPosition(r.Context(), id, *req.Position); err != nil {
-			fail(w, r, failTaskNotSaved, err)
-			return
-		}
-	}
-
-	if req.DependsOn != nil {
-		if err := s.UpdateTaskDependsOn(r.Context(), id, *req.DependsOn); err != nil {
-			fail(w, r, failTaskNotSaved, err)
-			return
-		}
-	}
-
-	if req.Tags != nil {
-		if err := s.UpdateTaskTags(r.Context(), id, *req.Tags); err != nil {
-			fail(w, r, failTaskNotSaved, err)
-			return
-		}
-	}
-
-	if req.Status != nil {
-		oldStatus := task.Status
-		newStatus := *req.Status
-
-		// Cancel is a side-effecting transition (stop the agent, clean
-		// worktrees, cascade to routine children) that bypasses the state
-		// machine. Intercept it before the routine guard and agent-session-lock
-		// check below so cancelling a routine card still runs its cascade,
-		// matching the old POST /api/tasks/{id}/cancel behavior.
-		if newStatus == store.TaskStatusCancelled {
-			switch err := h.applyCancel(r.Context(), s, id); {
-			case errors.Is(err, errNotCancellable):
-				fail(w, r, failTaskNotCancellable, nil)
-				return
-			case err != nil:
-				fail(w, r, failTaskNotSaved, err)
-				return
-			}
-			updated, err := s.GetTask(r.Context(), id)
-			if err != nil {
-				fail(w, r, failTaskNotSaved, err)
-				return
-			}
-			httpjson.Write(w, http.StatusOK, updated)
-			return
-		}
-
-		// Routine cards are schedule templates, not executable work. They
-		// live outside the normal lifecycle and must stay in backlog; any
-		// attempt to move them via the generic PATCH is a programmer
-		// error on the client.
-		if task.IsRoutine() {
-			fail(w, r, failTaskIsRoutine, nil)
-			return
-		}
-
-		if newStatus == store.TaskStatusInProgress && len(h.currentWorkspaces()) == 0 {
-			fail(w, r, failNoWorkspace, nil)
-			return
-		}
-
-		// A chat about the task may be changing its prompt.
-		if oldStatus != newStatus {
-			if locked, threadID := h.isTaskLockedByAgent(id.String()); locked {
-				failWith(w, r, failTaskChatBusy, nil, map[string]any{"thread_id": threadID})
-				return
-			}
-		}
-
-		// Handle retry: done/failed/waiting/cancelled → backlog
-		if newStatus == store.TaskStatusBacklog && retryableStatuses[oldStatus] {
-			newPrompt := task.Prompt
-			if req.Prompt != nil {
-				newPrompt = *req.Prompt
-			}
-			// Default to resuming the previous session; the client can opt out by sending fresh_start=true.
-			freshStart := false
-			if req.FreshStart != nil {
-				freshStart = *req.FreshStart
-			}
-			// Only delete the worktree directory and branch on fresh_start.
-			// For normal retries the branch holds Claude's committed work;
-			// ensureTaskWorktrees will reattach it on the next run.
-			if freshStart && len(task.WorktreePaths) > 0 {
-				h.runner.CleanupWorktrees(id, task.WorktreePaths, task.BranchName)
-			}
-			if err := s.ResetTaskForRetry(r.Context(), id, newPrompt, freshStart); err != nil {
-				fail(w, r, failTaskNotSaved, err)
-				return
-			}
-			h.insertEventOrLog(r.Context(), s, id, store.EventTypeStateChange,
-				store.NewStateChangeData(oldStatus, store.TaskStatusBacklog, store.TriggerUser, nil))
-			h.diffCache.invalidate(id)
-
-			updated, err := s.GetTask(r.Context(), id)
-			if err != nil {
-				fail(w, r, failTaskNotSaved, err)
-				return
-			}
-			httpjson.Write(w, http.StatusOK, updated)
-			return
-		}
-		// Enforce concurrency limit for manual backlog → in_progress transitions.
-		if newStatus == store.TaskStatusInProgress && oldStatus == store.TaskStatusBacklog && !task.IsTestRun {
-			if !h.checkConcurrencyAndUpdateStatus(w, r, id, newStatus) {
-				return
-			}
-			h.insertEventOrLog(r.Context(), s, id, store.EventTypeStateChange,
-				store.NewStateChangeData(oldStatus, newStatus, store.TriggerUser, nil))
-			h.diffCache.invalidate(id)
-			h.cascadeArchiveThreadsForTask(id.String())
-			sessionID := ""
-			if !task.FreshStart && task.SessionID != nil {
-				sessionID = *task.SessionID
-			}
-			h.runner.RunBackground(id, task.Prompt, sessionID, false)
-			updated, err := s.GetTask(r.Context(), id)
-			if err != nil {
-				fail(w, r, failTaskNotSaved, err)
-				return
-			}
-			httpjson.Write(w, http.StatusOK, updated)
-			return
-		}
-
-		// Reject any other direct PATCH to in_progress (i.e. from waiting or
-		// failed; backlog is handled above). These transitions only flip the
-		// status and consume a concurrency slot — they do NOT launch an agent
-		// worker, leaving the task stuck in_progress with no worker. Resuming a
-		// waiting/failed task must go through ResumeTask/TestTask/SubmitFeedback,
-		// which pair the status flip with a RunBackground launch.
-		if newStatus == store.TaskStatusInProgress && !task.IsTestRun {
-			fail(w, r, failTaskStartByAction, nil)
-			return
-		}
-
-		if err := s.UpdateTaskStatus(r.Context(), id, newStatus); err != nil {
-			failStatusChange(w, r, err)
-			return
-		}
-		h.insertEventOrLog(r.Context(), s, id, store.EventTypeStateChange,
-			store.NewStateChangeData(oldStatus, newStatus, store.TriggerUser, nil))
-		h.diffCache.invalidate(id)
-		if oldStatus == store.TaskStatusBacklog || oldStatus == store.TaskStatusWaiting {
-			h.cascadeArchiveThreadsForTask(id.String())
-		}
-
-		if newStatus == store.TaskStatusInProgress && oldStatus == store.TaskStatusBacklog {
-			sessionID := ""
-			if !task.FreshStart && task.SessionID != nil {
-				sessionID = *task.SessionID
-			}
-			h.runner.RunBackground(id, task.Prompt, sessionID, false)
-		}
-
-	}
-
-	updated, err := s.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotSaved, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, updated)
+	httpjson.Write(w, http.StatusOK, task)
+}
+
+// changeTask makes the change, or returns why it was not made. To restore a task
+// and to archive one are changes of their own: the rest of c is then not made.
+func (h *Handler) changeTask(ctx context.Context, s *store.Store, id uuid.UUID, c *taskChange) *refusal {
+	if c.Deleted != nil {
+		return h.restoreTask(ctx, s, id, *c.Deleted)
+	}
+	task, err := s.GetTask(ctx, id)
+	if err != nil {
+		return &refusal{failure: failTaskNotFound}
+	}
+	if refused := h.checkChange(ctx, s, id, c); refused != nil {
+		return refused
+	}
+	if c.Archived != nil {
+		return h.archiveTask(ctx, s, task, *c.Archived)
+	}
+	if refused := editTask(ctx, s, task, c); refused != nil || c.Status == nil {
+		return refused
+	}
+	return h.changeStatus(ctx, s, task, c)
+}
+
+// restoreTask takes a task out of the trash, with the chats about it.
+func (h *Handler) restoreTask(ctx context.Context, s *store.Store, id uuid.UUID, deleted bool) *refusal {
+	if deleted {
+		return &refusal{failure: failTaskDeleteByChange}
+	}
+	if err := s.RestoreTask(ctx, id); err != nil {
+		return taskRefusal(err)
+	}
+	h.cascadeUnarchiveThreadsForTask(id.String())
+	return nil
+}
+
+// checkChange returns why a value in c cannot be used, or nil.
+func (h *Handler) checkChange(ctx context.Context, s *store.Store, id uuid.UUID, c *taskChange) *refusal {
+	if refused := h.checkSettings(c.taskSettings); refused != nil {
+		return refused
+	}
+	if c.Prompt != nil && strings.TrimSpace(*c.Prompt) == "" {
+		return &refusal{failure: failTaskPromptMissing}
+	}
+	return checkDependencies(ctx, s, id, value(c.DependsOn))
+}
+
+// archiveTask puts a task that is over into the archive, or takes one out of it.
+func (h *Handler) archiveTask(ctx context.Context, s *store.Store, task *store.Task, archived bool) *refusal {
+	if archived && task.Status != store.TaskStatusDone && task.Status != store.TaskStatusCancelled {
+		return &refusal{failure: failTaskNotOver}
+	}
+	return taskRefusal(h.applyArchive(ctx, s, *task, archived))
+}
+
+// editTask stores what c changes besides the status.
+func editTask(ctx context.Context, s *store.Store, task *store.Task, c *taskChange) *refusal {
+	edit, err := c.edit(task)
+	if err != nil {
+		return &refusal{failure: failTaskSchedule, cause: err}
+	}
+	if !edit.Empty() {
+		err = s.EditTask(ctx, task.ID, edit)
+	}
+	if err == nil && c.Position != nil {
+		err = s.UpdateTaskPosition(ctx, task.ID, *c.Position)
+	}
+	if err == nil && c.DependsOn != nil {
+		err = s.UpdateTaskDependsOn(ctx, task.ID, *c.DependsOn)
+	}
+	if err == nil && c.Tags != nil {
+		err = s.UpdateTaskTags(ctx, task.ID, *c.Tags)
+	}
+	return taskRefusal(err)
+}
+
+// edit is the part of c that only a task in the backlog takes, except for its
+// limits. It fails when the schedule cannot be read.
+func (c *taskChange) edit(task *store.Task) (store.TaskEdit, error) {
+	edit := c.taskSettings.edit()
+	edit.Criteria, edit.MountWorktrees = c.Criteria, c.MountWorktrees
+	if !c.retries(task) { // a retry takes these two itself
+		edit.Prompt, edit.FreshStart = c.Prompt, c.FreshStart
+	}
+	schedule, err := parseSchedule(c.ScheduledAt)
+	edit.Schedule = schedule
+	return edit, err
+}
+
+// retries reports whether c sends a task that has run back to the backlog.
+func (c *taskChange) retries(task *store.Task) bool {
+	return value(c.Status) == store.TaskStatusBacklog && retryableStatuses[task.Status]
 }
 
 // retryableStatuses are those from which a task can go back to the backlog.
 var retryableStatuses = map[store.TaskStatus]bool{
 	store.TaskStatusDone: true, store.TaskStatusFailed: true,
 	store.TaskStatusCancelled: true, store.TaskStatusWaiting: true,
+}
+
+// changeStatus moves a task to the status that c asks for, and starts or stops
+// its agent where that belongs to the move.
+func (h *Handler) changeStatus(ctx context.Context, s *store.Store, task *store.Task, c *taskChange) *refusal {
+	to := *c.Status
+	if to == store.TaskStatusCancelled { // a routine can be cancelled, but not moved
+		return taskRefusal(h.applyCancel(ctx, s, task.ID))
+	}
+	if refused := h.checkMove(task, to); refused != nil {
+		return refused
+	}
+	switch {
+	case c.retries(task):
+		return h.retryTask(ctx, s, task, c)
+	case to == store.TaskStatusInProgress && task.Status == store.TaskStatusBacklog:
+		return h.startTask(ctx, s, task)
+	case to == store.TaskStatusInProgress && !task.IsTestRun:
+		// Feedback, resume and test start an agent. This would not, and the task
+		// would stay in progress with nobody at work.
+		return &refusal{failure: failTaskStartByAction}
+	}
+	if err := s.UpdateTaskStatus(ctx, task.ID, to); err != nil {
+		return taskRefusal(err)
+	}
+	h.recordMove(ctx, s, task, to)
+	return nil
+}
+
+// checkMove returns what stands in the way of moving the task, or nil. Whether
+// there is a way from its status to the other is not asked here.
+func (h *Handler) checkMove(task *store.Task, to store.TaskStatus) *refusal {
+	if task.IsRoutine() {
+		return &refusal{failure: failTaskIsRoutine}
+	}
+	if to == store.TaskStatusInProgress && len(h.currentWorkspaces()) == 0 {
+		return &refusal{failure: failNoWorkspace}
+	}
+	if locked, thread := h.isTaskLockedByAgent(task.ID.String()); locked && to != task.Status {
+		return &refusal{failure: failTaskChatBusy, details: map[string]any{"thread_id": thread}}
+	}
+	return nil
+}
+
+// retryTask puts a task that has run back in the backlog, with a new prompt if c
+// has one. Its next run goes on where the last one stopped, unless c asks for a
+// fresh start: the branch with the work so far is removed only then.
+func (h *Handler) retryTask(ctx context.Context, s *store.Store, task *store.Task, c *taskChange) *refusal {
+	prompt, fresh := task.Prompt, value(c.FreshStart)
+	if c.Prompt != nil {
+		prompt = *c.Prompt
+	}
+	if fresh && len(task.WorktreePaths) > 0 {
+		h.runner.CleanupWorktrees(task.ID, task.WorktreePaths, task.BranchName)
+	}
+	if err := s.ResetTaskForRetry(ctx, task.ID, prompt, fresh); err != nil {
+		return taskRefusal(err)
+	}
+	h.recordMove(ctx, s, task, store.TaskStatusBacklog)
+	return nil
+}
+
+// startTask starts the agent of a task in the backlog if one more may run. Tests
+// have a limit of their own. The agent goes on in the session it had, unless the
+// task is to start afresh.
+func (h *Handler) startTask(ctx context.Context, s *store.Store, task *store.Task) *refusal {
+	// The watchers count and start tasks under the same lock. Without it, both
+	// could take the last place.
+	promoteMu.Lock()
+	defer promoteMu.Unlock()
+	if !task.IsTestRun && !h.hasRoom(s) {
+		return &refusal{failure: failParallelLimit, details: map[string]any{"limit": h.maxConcurrentTasks()}}
+	}
+	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+		return taskRefusal(err)
+	}
+	h.recordMove(ctx, s, task, store.TaskStatusInProgress)
+	session := value(task.SessionID)
+	if task.FreshStart {
+		session = ""
+	}
+	h.runner.RunBackground(task.ID, task.Prompt, session, false)
+	return nil
+}
+
+// recordMove does what every change of status needs once it is stored. task is
+// as it was before. The chats about it are archived when its prompt can no longer
+// be changed, which it can in the backlog and while it waits.
+func (h *Handler) recordMove(ctx context.Context, s *store.Store, task *store.Task, to store.TaskStatus) {
+	h.insertEventOrLog(ctx, s, task.ID, store.EventTypeStateChange,
+		store.NewStateChangeData(task.Status, to, store.TriggerUser, nil))
+	h.diffCache.invalidate(task.ID)
+	if to != store.TaskStatusBacklog && (task.Status == store.TaskStatusBacklog || task.Status == store.TaskStatusWaiting) {
+		h.cascadeArchiveThreadsForTask(task.ID.String())
+	}
 }
 
 // parseSchedule reads the scheduled_at of a request: absent for no change, null
@@ -330,16 +296,4 @@ func parseSchedule(raw jsontext.Value) (*store.Schedule, error) {
 		at = nil
 	}
 	return &store.Schedule{At: at}, nil
-}
-
-// applyRestore removes the tombstone from a soft-deleted task, making it
-// active again, and reverses the lifecycle-cascade thread archiving.
-// Invoked from the PATCH deleted=false path (UpdateTask).
-func (h *Handler) applyRestore(ctx context.Context, id uuid.UUID) error {
-	s := h.currentStore()
-	if err := s.RestoreTask(ctx, id); err != nil {
-		return err
-	}
-	h.cascadeUnarchiveThreadsForTask(id.String())
-	return nil
 }
