@@ -1,0 +1,4 @@
+@font-face { font-family: Text; src: url(text.woff2) format('woff2'); }
+body { margin: 48px; font: 18px/1.5 Text, sans-serif; background: #f4f2ee; color: #1b1916; }
+h1 { font-size: 32px; }
+img { width: 28px; vertical-align: -4px; }
