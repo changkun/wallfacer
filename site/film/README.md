@@ -22,6 +22,9 @@ the port.
 The results are in `site/public/film`: for each version an `.mp4` (H.264), a
 smaller `.webm` (AV1) and a poster as `.webp`, and `film.json` with the width,
 the height, the length in seconds and the second at which each part starts.
+A page names the `.webm` first: its ten bits keep the warm grey of the light
+console, which the eight bits of the `.mp4` turn slightly pink.
+
 Look at the whole film after a recording, in all versions.
 
 ## The four parts
