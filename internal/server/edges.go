@@ -122,12 +122,13 @@ type WaitingComputer struct {
 	Name string `json:"name"`
 }
 
-func (s *Server) showWaitingComputer(w http.ResponseWriter, r *http.Request, _ directory.Person) {
+func (s *Server) showWaitingComputer(w http.ResponseWriter, r *http.Request, who directory.Person) {
 	name, err := s.dir.Waiting(r.Context(), r.PathValue("code"))
 	if err != nil {
 		refuse(w, r, err, failCodeOver)
 		return
 	}
+	s.codes.right(who.ID)
 	httpjson.Write(w, http.StatusOK, WaitingComputer{Name: name})
 }
 
@@ -140,5 +141,6 @@ func (s *Server) confirmComputer(w http.ResponseWriter, r *http.Request, who dir
 		refuse(w, r, err, failCodeOver)
 		return
 	}
+	s.codes.right(who.ID)
 	w.WriteHeader(http.StatusNoContent)
 }

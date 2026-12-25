@@ -28,6 +28,7 @@ type Server struct {
 	base     string // address of this server, without a slash at the end
 	secure   bool   // the browser reaches it over TLS
 	sites    *http.CrossOriginProtection
+	codes    codeTries
 }
 
 // New returns a server that people reach at address and that signs them in
@@ -82,8 +83,8 @@ func (s *Server) routes() map[string]http.HandlerFunc {
 		"DELETE /api/me/identities/{id}": s.person(s.removeIdentity),
 		"GET /api/me/computers":          s.person(s.listComputers),
 		"DELETE /api/me/computers/{id}":  s.person(s.removeComputer),
-		"GET /api/connect/{code}":        s.person(s.showWaitingComputer),
-		"POST /api/connect/{code}":       s.person(s.confirmComputer),
+		"GET /api/connect/{code}":        s.person(s.enteringCode(s.showWaitingComputer)),
+		"POST /api/connect/{code}":       s.person(s.enteringCode(s.confirmComputer)),
 		"GET /api/invitations/{secret}":  s.person(s.showInvitation),
 		"POST /api/invitations/{secret}": s.person(s.acceptInvitation),
 

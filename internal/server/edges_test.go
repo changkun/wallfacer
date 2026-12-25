@@ -5,10 +5,16 @@ package server
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"latere.ai/x/wallfacer/internal/joining"
+	"latere.ai/x/wallfacer/internal/server/directory"
+	"latere.ai/x/wallfacer/internal/signin"
 )
 
 // An edge is a program and no browser: it has no cookies and names no page that
@@ -101,4 +107,60 @@ func TestEdges_AreNoPerson(t *testing.T) {
 	w := newWorld(t)
 	_, bob, org := w.found(t)
 	w.join(t, bob, org).ask("GET", "/api/me", nil).refused(http.StatusUnauthorized, "sign_in_required")
+}
+
+// Whoever hits upon the code of somebody else gets their computer, so nobody can
+// go through many. Nobody else is held up by it, and it passes.
+func TestEdges_CodesCannotBeGuessed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		dir := directory.NewMemory()
+		s, err := New(dir, nil, "http://localhost:8080")
+		if err != nil {
+			t.Fatal(err)
+		}
+		mux := http.NewServeMux()
+		s.Mount(mux)
+		arrive := func(name string) string {
+			secret, err := dir.SignIn(t.Context(), "company", signin.Identity{Issuer: "https://login.example.com", Subject: name, Name: name})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return secret
+		}
+		enter := func(session, method, code string) answer {
+			req := httptest.NewRequest(method, "http://localhost:8080/api/connect/"+code, strings.NewReader(`{"organization": "bob"}`))
+			req.AddCookie(&http.Cookie{Name: "wallfacer_session", Value: session})
+			w := httptest.NewRecorder()
+			mux.ServeHTTP(w, req)
+			return answer{t: t, what: method + " " + code, status: w.Code, body: w.Body.Bytes()}
+		}
+		wait := func() string {
+			code, _, err := dir.AskToJoin(t.Context(), "laptop")
+			if err != nil {
+				t.Fatal(err)
+			}
+			return code
+		}
+		ada, bob := arrive("ada"), arrive("bob")
+
+		code := wait()
+		for range 2 * mostWrongCodes {
+			enter(ada, "GET", code).ok() // a code that works is no guess
+		}
+		for i := range mostWrongCodes {
+			if i == mostWrongCodes/2 {
+				time.Sleep(directory.JoinLife / 2)
+				code = wait()
+				enter(ada, "GET", code).ok() // it takes back none of the wrong ones
+			}
+			enter(ada, []string{"GET", "POST"}[i%2], "BBBB-BBBB").refused(http.StatusNotFound, "join_code_over")
+		}
+		for _, method := range []string{"GET", "POST"} {
+			enter(ada, method, code).refused(http.StatusTooManyRequests, "too_many_codes")
+		}
+		enter(bob, "POST", code).ok()
+
+		time.Sleep(directory.JoinLife / 2) // half of them are over
+		enter(ada, "GET", wait()).ok()
+	})
 }

@@ -32,6 +32,8 @@ var (
 		"This invitation was used, withdrawn or is older than seven days. Ask for a new one.")
 	failCodeOver = failure.New(http.StatusNotFound, "join_code_over",
 		"No computer waits with this code. A code works for ten minutes. Start again on the computer.")
+	failTooManyCodes = failure.New(http.StatusTooManyRequests, "too_many_codes",
+		"You entered too many codes that do not work. Try again in ten minutes.")
 	failJoinOver = failure.New(http.StatusGone, "join_over",
 		"Nobody confirmed the code in time. Start again.")
 	failTooManyJoins = failure.New(http.StatusServiceUnavailable, "too_many_joins",
