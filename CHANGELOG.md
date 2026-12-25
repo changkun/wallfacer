@@ -250,6 +250,10 @@ committed: the commit log already holds that.
   changes are being committed can be deleted when that is done, and one that
   cannot be moved to the trash keeps its work.
 
+- The changes of a task whose agent names no session are committed when the task
+  is done. They were left behind in its working copy, and the task was shown as
+  done.
+
 - A task that is cancelled between two turns of its agent does not start the
   next one.
 

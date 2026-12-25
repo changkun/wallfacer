@@ -333,7 +333,7 @@ func (h *Handler) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.U
 
 	h.closeFeedbackWaitingSpan(r.Context(), id)
 
-	if task.SessionID != nil && *task.SessionID != "" {
+	if len(task.WorktreePaths) > 0 {
 		task, err = h.restoreTaskWorktreesForCommit(r.Context(), s, task)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -356,10 +356,10 @@ func (h *Handler) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.U
 		}
 		h.insertEventOrLogTo(r.Context(), s, id, store.EventTypeStateChange,
 			store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusCommitting, store.TriggerUser, nil))
-		h.runCommitTransition(s, id, *task.SessionID, store.TriggerUser, "commit failed: ")
+		h.runCommitTransition(s, id, value(task.SessionID), store.TriggerUser, "commit failed: ")
 	} else {
-		// No session to commit — go directly to done (bypasses state machine
-		// since waiting→done is deliberately blocked to protect the commit pipeline).
+		// There is no work to commit. The state machine knows no way from
+		// waiting to done, so that no work is left behind.
 		if err := s.ForceUpdateTaskStatus(r.Context(), id, store.TaskStatusDone); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return

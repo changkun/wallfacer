@@ -1010,15 +1010,12 @@ func (h *Handler) tryAutoSubmit(ctx context.Context) {
 }
 
 // submitAutoSubmitCandidate re-reads the candidate's fresh state and, if it is
-// still an eligible waiting task with present worktrees, submits it (commit
-// pipeline when a session exists, otherwise direct to done). It returns true
-// only when it actually submitted.
+// still an eligible waiting task with present worktrees, commits its work. It
+// returns true only when it actually submitted.
 //
 // The re-fetch is essential: Phase 1 runs without promoteMu while doing slow
 // git I/O, so a candidate may have left waiting in the meantime (user resume,
-// auto-test promotion). Acting on the stale Phase-1 snapshot could force a
-// no-longer-waiting task to done via ForceUpdateTaskStatus, which bypasses the
-// state machine. This mirrors the auto-promote / auto-test watchers, which also
+// auto-test promotion). This mirrors the auto-promote / auto-test watchers, which also
 // re-read fresh state before acting.
 func (h *Handler) submitAutoSubmitCandidate(ctx context.Context, c autoSubmitCandidate) bool {
 	ft, err := c.store.GetTask(ctx, c.task.ID)
@@ -1039,26 +1036,14 @@ func (h *Handler) submitAutoSubmitCandidate(ctx context.Context, c autoSubmitCan
 	})
 	h.closeFeedbackWaitingSpan(ctx, t.ID)
 
-	if t.SessionID != nil && *t.SessionID != "" {
-		if err := c.store.UpdateTaskStatus(ctx, t.ID, store.TaskStatusCommitting); err != nil {
-			logger.Handler.Error("auto-submit: update task status", "task", t.ID, "error", err)
-			h.breakers["auto-submit"].recordFailure(&t.ID, err.Error())
-			return false
-		}
-		h.insertEventOrLog(ctx, t.ID, store.EventTypeStateChange,
-			store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusCommitting, store.TriggerAutoSubmit, nil))
-		h.runCommitTransition(c.store, t.ID, *t.SessionID, store.TriggerAutoSubmit, "auto-submit: commit failed: ")
-	} else {
-		// No session — skip commit pipeline. Stop the worker directly.
-		h.runner.StopTaskWorker(t.ID)
-		if err := c.store.ForceUpdateTaskStatus(ctx, t.ID, store.TaskStatusDone); err != nil {
-			logger.Handler.Error("auto-submit: update task status to done", "task", t.ID, "error", err)
-			h.breakers["auto-submit"].recordFailure(&t.ID, err.Error())
-			return false
-		}
-		h.insertEventOrLog(ctx, t.ID, store.EventTypeStateChange,
-			store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusDone, store.TriggerAutoSubmit, nil))
+	if err := c.store.UpdateTaskStatus(ctx, t.ID, store.TaskStatusCommitting); err != nil {
+		logger.Handler.Error("auto-submit: update task status", "task", t.ID, "error", err)
+		h.breakers["auto-submit"].recordFailure(&t.ID, err.Error())
+		return false
 	}
+	h.insertEventOrLog(ctx, t.ID, store.EventTypeStateChange,
+		store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusCommitting, store.TriggerAutoSubmit, nil))
+	h.runCommitTransition(c.store, t.ID, value(t.SessionID), store.TriggerAutoSubmit, "auto-submit: commit failed: ")
 	h.incAutoimplementAction("auto_submitter", "submitted")
 	return true
 }

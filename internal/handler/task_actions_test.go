@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -49,6 +50,26 @@ func TestTaskAction_CompleteCommitsTheWork(t *testing.T) {
 				t.Error("the move to committing is not recorded")
 			}
 		})
+	}
+}
+
+// The worktrees say whether there is work to commit. Some agents, and fleets
+// that work in a fixed sequence, name no session.
+func TestTaskAction_CompleteCommitsWhatHasWorktrees(t *testing.T) {
+	repo := newRepo(t)
+	for _, session := range []string{"", "sess-1"} {
+		a := newAPI(t)
+		worked := a.seedWith(t, store.TaskStatusWaiting, session, repo, repo)
+		wantReply(t, a.post(worked, "/done", ""), http.StatusOK, `"ok"`)
+		a.settle(t)
+		idle := a.seed(t, store.TaskStatusWaiting, session)
+		wantReply(t, a.post(idle, "/done", ""), http.StatusOK, `"ok"`)
+		if got := a.r.CommitCallsSnapshot(); !slices.Equal(got, []uuid.UUID{worked}) {
+			t.Errorf("session %q: committed %v, want only the task with a worktree", session, got)
+		}
+		if a.status(t, worked) != store.TaskStatusDone || a.status(t, idle) != store.TaskStatusDone {
+			t.Errorf("session %q: %s and %s, want both done", session, a.status(t, worked), a.status(t, idle))
+		}
 	}
 }
 

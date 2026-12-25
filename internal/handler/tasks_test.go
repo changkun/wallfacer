@@ -2101,6 +2101,7 @@ func TestTryAutoSubmit_ProcessesOnlyWaitingTasks(t *testing.T) {
 	_ = h.store.UpdateTaskTestRun(ctx, doneTask.ID, false, "pass")
 
 	h.tryAutoSubmit(ctx)
+	h.WaitBackground()
 
 	gotWaiting, _ := h.store.GetTask(ctx, waitingTask.ID)
 	if gotWaiting.Status != store.TaskStatusDone {
@@ -2266,8 +2267,8 @@ func TestTryAutoSubmit_SkipsBehindTip(t *testing.T) {
 }
 
 // TestTryAutoSubmit_SubmitsEligibleTaskNoSession verifies that a verified, up-to-date,
-// conflict-free waiting task with no session is moved directly to done and
-// that a summary.json is written so the task appears in cost dashboards.
+// conflict-free waiting task with no session is committed and done, and that a
+// summary.json is written so the task appears in cost dashboards.
 func TestTryAutoSubmit_SubmitsEligibleTaskNoSession(t *testing.T) {
 	h := newTestHandler(t)
 	h.SetAutosubmit(true)
@@ -2284,9 +2285,8 @@ func TestTryAutoSubmit_SubmitsEligibleTaskNoSession(t *testing.T) {
 
 	_ = h.store.UpdateTaskTestRun(ctx, task.ID, false, "pass")
 
-	// No session ID — task goes directly to done.
-
 	h.tryAutoSubmit(ctx)
+	h.WaitBackground()
 
 	got, _ := h.store.GetTask(ctx, task.ID)
 	if got.Status != store.TaskStatusDone {

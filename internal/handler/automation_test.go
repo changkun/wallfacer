@@ -225,6 +225,11 @@ func TestAutomation_TestsWorkThatIsUpToDate(t *testing.T) {
 // Finished work is committed without a person once it is up to date and free of
 // conflicts.
 func TestAutomation_SubmitsFinishedWork(t *testing.T) {
+	t.Run("in a session", func(t *testing.T) { submitsFinishedWork(t, "sess-1") })
+	t.Run("without a session", func(t *testing.T) { submitsFinishedWork(t, "") })
+}
+
+func submitsFinishedWork(t *testing.T, session string) {
 	repo, _ := newClone(t)
 	ready, conflict, unreadable := addWorktree(t, repo, "task/ready"), addWorktree(t, repo, "task/conflict"), addWorktree(t, repo, "task/unreadable")
 	commitFile(t, conflict, "file.txt", "mine\n")
@@ -237,7 +242,8 @@ func TestAutomation_SubmitsFinishedWork(t *testing.T) {
 	must(t, os.WriteFile(index, []byte("no index"), 0o600))
 
 	a := newAPI(t)
-	want := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, ready)
+	want := a.seedWith(t, store.TaskStatusWaiting, session, repo, ready)
+	must(t, a.s.UpdateTaskResult(t.Context(), want, "parser added", session, "end_turn", 1))
 	waiting := map[string]uuid.UUID{
 		"with a conflict":       a.seedWith(t, store.TaskStatusWaiting, "sess-2", repo, conflict),
 		"in an unreadable tree": a.seedWith(t, store.TaskStatusWaiting, "sess-3", repo, unreadable),

@@ -53,7 +53,7 @@ Verified waiting tasks move to done automatically. The gate depends on the verif
 - **Test gate** (default): the task's last test result is `pass`. As a shortcut, a task that ended naturally (`end_turn` stop reason) and was never tested qualifies, but only while auto-test is off; with auto-test on, testing runs first.
 - **Review gate**: when Review supersedes the test agent for a task, the gate is a clean Review verdict: the critics finished and nothing they raised stands. The test-pass and natural-completion shortcuts do not apply.
 
-In addition, every worktree must be up to date with the default branch and free of merge conflicts. Tasks with a session go through the commit pipeline (committing state, commit message generation); sessionless tasks move straight to done. Tasks that failed testing are never auto-submitted.
+In addition, every worktree must be up to date with the default branch and free of merge conflicts. The task then goes through the commit pipeline (committing state, commit message generation). Tasks that failed testing are never auto-submitted.
 
 ### Catch up: the waiting-sync watcher
 
