@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/notice"
@@ -17,19 +18,27 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// A task that fails while its person looks elsewhere reaches the page that they have
-// open.
-func TestNeedReachesAnOpenPage(t *testing.T) {
+// withoutAgents hides the programs of all agents from the server.
+func withoutAgents(t *testing.T) {
+	t.Helper()
 	git, err := exec.LookPath("git")
 	if err != nil {
 		t.Skip("git is not installed")
 	}
-	bin := t.TempDir() // no agent can be found
-	if err := os.Symlink(git, filepath.Join(bin, "git")); err != nil {
-		t.Skipf("the folder for commands cannot be made: %v", err)
+	bin := filepath.Dir(git)
+	if runtime.GOOS != "windows" { // There, git finds its own parts beside itself only.
+		bin = t.TempDir()
+		if err := os.Symlink(git, filepath.Join(bin, "git")); err != nil {
+			t.Fatal(err)
+		}
 	}
 	t.Setenv("PATH", bin)
+}
 
+// A task that fails while its person looks elsewhere reaches the page that they have
+// open.
+func TestNeedReachesAnOpenPage(t *testing.T) {
+	withoutAgents(t)
 	s := newWorkspaceServer(t)
 	_, task := s.add("parser", store.TaskStatusBacklog)
 	s.start()

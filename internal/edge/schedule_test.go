@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/schedule"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // scheduleServer is the server of a computer that shows no messages by itself.
@@ -171,7 +172,9 @@ func TestScheduleRefuses(t *testing.T) {
 // time.
 func listenTo(t *testing.T, address, name string) (next func() []byte) {
 	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, address, nil)
+	ctx, stop := context.WithTimeout(t.Context(), testwait.Limit)
+	t.Cleanup(stop)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
