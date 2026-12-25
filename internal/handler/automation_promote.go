@@ -35,16 +35,20 @@ func (b *Board) StartAutoPromoter(ctx context.Context) {
 
 // tryAutoPromote starts what can run: first the tasks whose test failed, which
 // hear what the test said, then tasks of the backlog as long as there is room.
+// While the switch is off, these are only the ones whose date has come.
 //
 // Finding them can read the disk, so promoteMu is taken only afterwards. Each
 // task is looked at again under the lock, because it can have changed meanwhile.
 func (b *Board) tryAutoPromote(ctx context.Context) {
-	if !b.AutoimplementEnabled() || b.breakers["auto-promote"].isOpen() {
+	if b.breakers["auto-promote"].isOpen() {
 		return
 	}
-	b.deliver(ctx) // before the backlog, so that no conversation waits for new work
 	s := b.store
-	failed := b.findFailedTests(ctx, s)
+	var failed []uuid.UUID
+	if b.AutoimplementEnabled() {
+		b.deliver(ctx) // before the backlog, so that no conversation waits for new work
+		failed = b.findFailedTests(ctx, s)
+	}
 	ready := b.findReadyTasks(ctx, s)
 	if len(failed)+len(ready) == 0 {
 		return
@@ -53,7 +57,7 @@ func (b *Board) tryAutoPromote(ctx context.Context) {
 	promoteMu.Lock()
 	defer promoteMu.Unlock()
 	started := b.replyToFailedTests(ctx, s, failed) + b.startReadyTasks(ctx, s, ready)
-	if started == 0 {
+	if started == 0 && b.AutoimplementEnabled() {
 		b.incAutoimplementPhase2Miss("auto_promoter")
 	}
 }
@@ -142,6 +146,9 @@ func (b *Board) canStart(ctx context.Context, s *store.Store, t *store.Task) boo
 		b.incAutoimplementAction("auto_promoter", "skipped_scheduled")
 		return false
 	}
+	if !b.AutoimplementEnabled() && !dateCounts(t) {
+		return false
+	}
 	if ok, err := s.AreDependenciesSatisfied(ctx, t.ID); err != nil || !ok {
 		b.incAutoimplementAction("auto_promoter", "skipped_dependency")
 		return false
@@ -157,6 +164,16 @@ func (b *Board) canStart(ctx context.Context, s *store.Store, t *store.Task) boo
 
 func isDue(t *store.Task) bool {
 	return t.ScheduledAt == nil || !time.Now().Before(*t.ScheduledAt)
+}
+
+// dateLasts is how long a task still starts by itself after its date, for a computer
+// that was off then. Later, nobody expects it.
+const dateLasts = 12 * time.Hour
+
+// dateCounts reports whether a task has a date that starts it, now or later, without
+// the switch: who gave it the date has decided that it starts.
+func dateCounts(t *store.Task) bool {
+	return t.ScheduledAt != nil && time.Since(*t.ScheduledAt) < dateLasts
 }
 
 // startReadyTasks starts tasks until there is no more room, on the board or on the

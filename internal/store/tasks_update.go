@@ -41,13 +41,17 @@ func (s *Store) ForceUpdateTaskStatus(_ context.Context, id uuid.UUID, status Ta
 
 // enter sets the status and, when the task runs for the first time, the time
 // it started. A task that runs again has left behind why it stopped, unless its
-// limit is still reached.
+// limit is still reached. The date of a task is used up when the task starts, so that
+// one that is put back into the backlog does not start again.
 func (t *Task) enter(status TaskStatus) {
 	if t.Status == TaskStatusDone && status == TaskStatusInProgress {
 		t.beginAgain()
 	}
 	t.Status = status
 	t.followLanding()
+	if status == TaskStatusInProgress {
+		t.ScheduledAt = nil
+	}
 	switch status {
 	case TaskStatusCommitting, TaskStatusDone, TaskStatusFailed, TaskStatusCancelled:
 		t.Asked = nil // nobody waits for the answers any more

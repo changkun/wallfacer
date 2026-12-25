@@ -413,9 +413,9 @@ type Task struct {
 	// Nil/empty means no dependencies (backward-compatible default).
 	DependsOn []string `json:"depends_on,omitempty"`
 
-	// ScheduledAt is an optional future time before which the task will not
-	// be auto-promoted from backlog. Nil means "run as soon as there is
-	// capacity" (the existing default behavior).
+	// ScheduledAt is when the task starts by itself, once there is room and what it
+	// depends on has landed. Without one it starts as soon as that is so, and only
+	// while the workspace starts tasks. It is nil once the task has started.
 	ScheduledAt *time.Time `json:"scheduled_at,omitempty"`
 
 	// FailureCategory is why the task failed last. It is set before the task

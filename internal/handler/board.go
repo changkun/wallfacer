@@ -190,8 +190,8 @@ func (b *Board) automate() {
 }
 
 // busy reports whether the board has something to do while nobody looks at it: a
-// switch that is on, a routine that has a next time, or a task that is at work or
-// waits for a person, whose number stands next to the name of the workspace. Work
+// switch that is on, a routine that has a next time, a task that starts at a date, or
+// one that is at work or waits for a person, whose number stands next to the name of the workspace. Work
 // that has just landed counts too while the person wants to know whether the branch
 // fails. Work in the background is a use of the board and no matter of this.
 func (b *Board) busy() bool {
@@ -207,6 +207,8 @@ func (b *Board) busy() bool {
 			return false
 		case t.IsRoutine():
 			return timesOf(t) != nil && !isRoutineStoppedStatus(t.Status)
+		case t.Status == store.TaskStatusBacklog:
+			return dateCounts(&t)
 		default:
 			return t.Status == store.TaskStatusInProgress || t.Status == store.TaskStatusCommitting || t.Status == store.TaskStatusWaiting
 		}
