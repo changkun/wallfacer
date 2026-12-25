@@ -1,24 +1,8 @@
-/* =======================================================================
-   Whiteboard: console theming for the embedded Excalidraw island.
-
-   Excalidraw is themed entirely through CSS custom properties. Here those
-   variables are remapped onto wallfacer design tokens (tokens.css), which
-   already resolve to the correct light/dark value via [data-theme] on <html> —
-   so a single mapping covers both themes.
-
-   Scope + specificity: rules target `.excalidraw` globally (not the mount
-   container) because Excalidraw portals dialogs/popovers into an
-   `.excalidraw-modal-container` appended outside the mount div — a
-   `.wb-canvas`-scoped rule would miss them. This file is only loaded on the
-   whiteboard route, so global `.excalidraw` selectors are safe. `!important` is
-   used on the variable values so they beat Excalidraw's own
-   `.excalidraw.theme--dark` rules regardless of stylesheet load order
-   (Excalidraw's CSS is imported dynamically, after this file).
-
-   Coupled to @excalidraw/excalidraw@0.18 variable + class names. Excalidraw's
-   dark-mode `--theme-filter` (canvas / color-swatch inversion) is intentionally
-   left untouched, and it is not applied to the panels these variables drive.
-   ======================================================================= */
+/* The colors, letters and corners of the console for Excalidraw, which takes
+   them from CSS variables. The rules are global, because its dialogs are put
+   outside the page, and !important, because its own stylesheet is loaded after
+   this one. The names are those of Excalidraw 0.18. Its --theme-filter, which
+   turns the colors of the drawing in the dark, is left alone. */
 
 .excalidraw,
 .excalidraw.theme--dark {
@@ -93,7 +77,11 @@
   --border-radius-md: var(--r-md) !important;
 }
 
-/* Drop the external links (Documentation / blog / GitHub / YouTube) from the
-   Help dialog. The dialog is portaled outside the mount container, so this is
-   global; the keyboard-shortcut reference below the header stays. */
+/* The links to Excalidraw's own pages in its help; the list of keys stays. */
 .HelpDialog__header { display: none !important; }
+
+/* In the top bar. */
+.whiteboard-status {
+  font-size: 12px;
+  color: var(--ink-3);
+}
