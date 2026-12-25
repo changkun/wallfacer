@@ -212,6 +212,26 @@ failed, or work cannot land), and a branch fails. A task counts only when nothin
 move it, so somebody whose workspaces test and submit by themselves hears of the
 exceptions alone. Several at once are one message.
 
+## The day
+
+Whoever sits down in the morning asks four things: what is on today, what waits for me, what
+have we said that we would do, and what became of yesterday. The agenda answers the first.
+The others are beside it, over all workspaces, because the day of a person has only one list:
+
+| Group | What is in it |
+|---|---|
+| Waits for you | Tasks and landings that go no further without the person |
+| To decide | Notes with a proposal that nobody has accepted or put aside; what was promised in a meeting is one |
+| Landed since yesterday | Tasks whose work landed since the start of yesterday |
+
+**No agent writes it.** Each line is a fact and leads to the page on which it is. A text
+about them would cost money each morning, would have to be checked against the list, and
+would say the same with more words.
+
+**It can be told once a day**, at a time and on days of the week that the person chooses.
+The notice counts, and the page has the lines. It is off at first, comes up to four hours
+late after the computer was off, and stays away when there is nothing.
+
 ## Tests
 
 - The rule: each weekday, both changes of the clock, a computer that moved to another zone,
@@ -225,6 +245,8 @@ exceptions alone. Several at once are one message.
   results, a limit that was reached.
 - An address that leads to the local network is refused, also after a redirect.
 - A plan survives a moved event and ends with a cancelled one.
+- The day: several workspaces, one that cannot be read, tasks of somebody else, a restart
+  between two mornings, a day without anything.
 
 ## Open questions
 

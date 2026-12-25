@@ -275,9 +275,13 @@ Before you update:
 - A reminder is shown in the page, as a notification of the browser when you allow it,
   and by macOS or Linux while no page is open.
 
+- Beside the agenda is what waits for you in all your workspaces, notes with something
+  to decide, and what has landed since yesterday. **Your day** in Settings →
+  Notifications tells you of it once a day, at a time that you choose.
+
 - **Settings → Notifications** is new. You can be told, in the same way, when work needs
   you, because a task waits or failed or accepted work cannot land, and when a branch
-  begins to fail on GitHub. Both are off at first and cover all workspaces.
+  begins to fail on GitHub. All are off at first and cover all workspaces.
 
 - A routine can run at a time of day, on every day or on the days that you choose. The
   time stays the same when the clocks change. A run that was missed is made up for once,
@@ -290,6 +294,7 @@ Before you update:
 - API: `GET /api/schedule?from=…&to=…` has the events, `/api/schedule/events` makes,
   changes and deletes your own, and `PUT /api/schedule/plan` sets what happens at one.
   `/api/calendars` has the connected calendars and the ways to connect more.
+  `GET /api/day` has what waits, what is to decide and what has landed.
   `POST …/routines` and `PATCH …/routines/{id}` take `daily` with `at`, `days` and
   `zone` in place of `interval_minutes`. `POST …/tasks` takes a `title`.
 

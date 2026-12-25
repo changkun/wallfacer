@@ -11,6 +11,7 @@ What is coming for the person whose computer this is, what they planned for it, 
 | `internal/calendar/google` | Signs in to a Google account and reads its calendars; `googletest` is a Google for tests |
 | `internal/notice` | Brings a message to the person, over the console or over the system (`Crier`) |
 | `internal/edge/schedule.go` | The routes of the schedule, and what connects `Book` and `Crier` |
+| `internal/edge/day.go` | Tells the person of their day |
 | `internal/edge/calendars.go` | The routes with which a person connects calendars |
 
 Only the server for one person has a schedule. A calendar belongs to a person and not to a workspace, so its routes have [no workspace in their address](api-and-transport.md#the-address-of-a-workspace).
@@ -26,7 +27,7 @@ Two files in `~/.wallfacer/calendars/` keep them:
 | File | What it has |
 |---|---|
 | `own.json` | The events that the person made here. A series has its days, its time zone, and the occurrences that were taken out |
-| `plans.json` | The plans, and what was done already |
+| `plans.json` | The plans, what was done already, and when the person was told of their day last |
 
 A file that cannot be read is an error each time and is never taken for an empty one, because the next change would write over it.
 
@@ -91,6 +92,14 @@ At an event of whole days, "the start" is nine in the morning. `Since` of a plan
 The edge does `remind` itself. Everything else is work in the workspace of the plan, so it opens that one and hands the step to [`Board.AtEvent`](notes.md#work-that-no-request-asked-for). When a step cannot be done, the person is told so with a sentence, because nobody waits for an answer.
 
 The task of an event gets the text of the plan and nothing of the event. Others can write into an event, and the agent of a task has tools.
+
+## The Day
+
+`GET /api/day` (`Handler.Day` in `internal/handler/day.go`) has what the person should look at besides their events. It asks no agent: each line is a fact with the page on which it is. It opens every workspace of the person in turn, so while somebody looks at the agenda, which asks again each minute, none of them closes. One that cannot be read is named in `unread` and does not keep the others from the answer.
+
+What waits is found by the same function as for the [notices](automation.md#telling-the-person), among the tasks that the person may see. There a need has to last for ten minutes since the server saw it. Here it has to last as long since the task was changed, or since the first work of the line was accepted, because no watcher has to run for the answer.
+
+The notice about the day (`internal/edge/day.go`) is no plan of an event, so it is not a step of `Follow`. A loop looks every half minute at the time that the settings name, by the clock of the computer. `Book.TellDay` stores that time before the notice goes out, so it comes once also after a restart. It counts the events of today that are not over, and it says nothing on a day without anything.
 
 ## Bringing a Message to the Person
 

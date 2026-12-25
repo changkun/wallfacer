@@ -123,7 +123,8 @@ Each one is useful without those after it.
    that become tasks and specs. Agents of the workspace can read them.
 4. **What happens at an event**: prepare, take notes, do.
 5. **Recording** and transcription.
-6. **The day**: a brief in the morning about what is due, what waits and what was promised.
+6. **The day**: what is due, what waits, what is to decide and what landed, as a list and
+   as a notice in the morning. See [The day](before-the-prompt/schedule.md#the-day).
 7. **Writing into calendars**, and speaking in place of typing in every text field.
 
 ## What this changes in earlier decisions

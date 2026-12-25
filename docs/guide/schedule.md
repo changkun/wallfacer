@@ -12,6 +12,18 @@ It has three tabs:
 
 Your events are the same in every workspace. The tasks and routines are those of the workspace that is open.
 
+## What else needs you
+
+Beside the agenda is what you should look at besides your events. It covers all your workspaces, and each line opens in its own:
+
+- **Waits for you**: a task that waits for you or has failed, and accepted work that cannot land. What usually goes on by itself appears after ten minutes.
+- **To decide**: [notes](notes.md) with a proposal that you have not decided on.
+- **Landed since yesterday**: the work of tasks that has landed today or yesterday.
+
+A part with nothing in it is not there, and an open event takes the place of all three.
+
+To be told of this once a day, together with the number of your events, switch on **Your day** in [Settings › Notifications](configuration.md#notifications-tab).
+
 ## Adding something
 
 Press **New entry**, say what it is and when, and choose what should happen:
