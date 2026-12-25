@@ -35,6 +35,31 @@ func TestSignIn(t *testing.T) {
 
 // A new sign-in ends the session that the browser had, so that none is left
 // behind that nobody can end.
+func TestServices_AreListedInTheirOrder(t *testing.T) {
+	services := []signin.Service{{ID: "google", Name: "Google"}, {ID: "company", Name: "Example Inc."}}
+	for name, test := range map[string]struct {
+		services []signin.Service
+		want     string
+	}{
+		"two":  {services, `[{"id":"google","name":"Google"},{"id":"company","name":"Example Inc."}]`},
+		"none": {nil, `[]`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, err := New(directory.NewMemory(), test.services, "http://localhost:8080")
+			if err != nil {
+				t.Fatal(err)
+			}
+			mux := http.NewServeMux()
+			s.Mount(mux)
+			w := httptest.NewRecorder()
+			mux.ServeHTTP(w, httptest.NewRequest("GET", "http://localhost:8080/api/signin", nil))
+			if got := strings.TrimSpace(w.Body.String()); got != test.want {
+				t.Errorf("got  %s\nwant %s", got, test.want)
+			}
+		})
+	}
+}
+
 func TestSignIn_EndsTheSessionBefore(t *testing.T) {
 	w := newWorld(t)
 	b := w.arrive(t, "ada")
@@ -232,6 +257,14 @@ func TestIdentities(t *testing.T) {
 
 // A way to sign in goes to the person who asked for it, also when somebody else
 // signs in with the same browser before it is there.
+func TestIdentities_WhenTheServiceIsDown(t *testing.T) {
+	w := newWorld(t)
+	ada := w.arrive(t, "ada")
+	w.other.Down(true)
+	ada.ask("POST", "/api/me/identities", SignInChoice{Service: "other"}).refused(http.StatusBadGateway, "sign_in_service_unavailable")
+	ada.ask("POST", "/api/me/identities", SignInChoice{Service: "nobody"}).refused(http.StatusNotFound, "sign_in_service_unknown")
+}
+
 func TestIdentities_ForWhoAskedForIt(t *testing.T) {
 	w := newWorld(t)
 	b := w.arrive(t, "ada")

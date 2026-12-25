@@ -5,8 +5,13 @@ package server
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"latere.ai/x/wallfacer/internal/server/directory"
 )
 
 // found has ada make an organization and bob join it by a link.
@@ -44,6 +49,50 @@ func TestRoutes_NeedASignIn(t *testing.T) {
 		if got := b.ask(method, fill(path, "team"), nil); got.status != http.StatusUnauthorized {
 			t.Errorf("%s: %d %s", pattern, got.status, got.body)
 		}
+	}
+}
+
+// Without its database a server knows nobody, and says so. It must not tell a
+// person that they are signed out, or that something of theirs is gone.
+func TestRoutes_WithoutTheDatabase(t *testing.T) {
+	pool, err := pgxpool.New(t.Context(), "postgres://nobody@127.0.0.1:1/none?connect_timeout=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	s, err := New(directory.NewPostgres(pool), nil, "http://localhost:8080")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	s.Mount(mux)
+	for pattern := range s.routes() {
+		if strings.Contains(pattern, "signin") {
+			continue // these begin at a service
+		}
+		method, path, _ := strings.Cut(pattern, " ")
+		body := `{"name": "laptop"}`
+		if strings.HasSuffix(path, "/token") {
+			body = `{"secret": "x"}`
+		}
+		req := httptest.NewRequest(method, "http://localhost:8080"+fill(path, "team"), strings.NewReader(body))
+		req.AddCookie(&http.Cookie{Name: "wallfacer_session", Value: "x"})
+		req.Header.Set("Authorization", "Bearer x")
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, req)
+		answer{t: t, what: pattern, status: w.Code, body: w.Body.Bytes()}.refused(http.StatusInternalServerError, "internal")
+	}
+}
+
+func TestRoutes_RefuseABodyThatIsNone(t *testing.T) {
+	w := newWorld(t)
+	ada, _, org := w.found(t)
+	for _, call := range []string{
+		"PATCH /api/me", "PUT /api/me/organization", "POST /api/me/identities", "POST /api/connect/x", "POST /api/o",
+		"PATCH /api/o/{org}", "PATCH /api/o/{org}/members/{person}", "POST /api/edge/join", "POST /api/edge/token",
+	} {
+		method, path, _ := strings.Cut(call, " ")
+		ada.ask(method, fill(path, org), "no object").refused(http.StatusBadRequest, "invalid_body")
 	}
 }
 
