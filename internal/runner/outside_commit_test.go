@@ -243,9 +243,9 @@ func TestEdge_PushAfterACommit(t *testing.T) {
 		typ       store.EventType
 		event     string
 	}{
-		{"default threshold", "", false, true, store.EventTypeSystem, "Auto-push succeeded"},
+		{"default threshold", "", false, true, store.EventTypeSystem, "Pushed "},
 		{"below the threshold", "WALLFACER_AUTO_PUSH_THRESHOLD=2", false, false, store.EventTypeError, ""},
-		{"remote gone", "", true, false, store.EventTypeError, "auto-push failed"},
+		{"remote gone", "", true, false, store.EventTypeError, "could not be pushed"},
 		{"switched off", "WALLFACER_AUTO_PUSH=false", false, false, store.EventTypeError, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -364,18 +364,19 @@ func TestEdge_SyncSaysWhatItDid(t *testing.T) {
 		t.Errorf("status = %s, want waiting", got)
 	}
 	notes := strings.Split(strings.TrimSpace(b.events(task, store.EventTypeSystem)), "\n")
-	last := notes[len(notes)-1]
-	for _, want := range []string{
-		"Rebased onto the default branch: behind.", "Already up to date: current.",
-		"broken (it could not be compared with main", "gone (its worktree no longer exists on disk)", "plainfolder (not a git repository)",
-	} {
-		if !strings.Contains(last, want) {
-			t.Errorf("the last note is %s, want %q in it", last, want)
-		}
+	wants := []string{
+		"behind could not be fetched from its remote", "Brought 1 commit of main into behind.", "current was already up to date with main.",
+		"broken is not synced: it could not be compared with main", "gone is not synced: its working copy no longer exists.",
+		"plainfolder is not synced: it is not a git repository.",
 	}
 	all := strings.Join(notes, "\n")
-	if strings.Contains(all, "broken is already up to date") || !strings.Contains(all, "Could not fetch behind") || strings.Contains(all, "Could not fetch current") {
-		t.Errorf("the timeline says:\n%s", all)
+	for _, want := range wants {
+		if !strings.Contains(all, want) {
+			t.Errorf("the history does not say %q:\n%s", want, all)
+		}
+	}
+	if len(notes) != len(wants) {
+		t.Errorf("%d entries, want one for each fact:\n%s", len(notes), all)
 	}
 	if !exists(filepath.Join(task.WorktreePaths[behind], "other.txt")) {
 		t.Error("the repository that was behind has not been synced")
@@ -397,7 +398,7 @@ func TestEdge_SyncNamesWhatIsLeft(t *testing.T) {
 	commit(t, second, "other.txt", "meanwhile")
 	b.SyncWorktreesBackground(task.ID, "s0", store.TaskStatusWaiting)
 	b.settle()
-	if got := b.events(task, store.EventTypeSystem); !strings.Contains(got, "Not synced: b-second.") {
+	if got := b.events(task, store.EventTypeSystem); !strings.Contains(got, "b-second is not synced: the sync stopped before it") {
 		t.Errorf("the timeline does not name the repository that is left:\n%s", got)
 	}
 }
@@ -514,8 +515,8 @@ func TestEdge_CommitOfSeveralRepositoriesIsAllOrNothing(t *testing.T) {
 			if got := b.events(task, store.EventTypeError); !strings.Contains(got, filepath.Base(bad)) || !strings.Contains(got, tc.says) {
 				t.Errorf("error events = %s, want the repository and %q", got, tc.says)
 			}
-			if got := b.events(task, store.EventTypeSystem); strings.Contains(got, "Commit pipeline completed") {
-				t.Errorf("a success is on record: %s", got)
+			if got := b.events(task, store.EventTypeSystem); strings.Contains(got, "of "+filepath.Base(bad)+" as commit") {
+				t.Errorf("a merge that did not happen is on record: %s", got)
 			}
 			if !exists(filepath.Join(task.WorktreePaths[good], "work.txt")) {
 				t.Error("the worktree of the other repository is gone")

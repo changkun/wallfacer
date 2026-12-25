@@ -45,7 +45,7 @@ func (r *Runner) RecoverOrphanedTasks(ctx context.Context, s *store.Store) {
 func recoverRun(t taskRecord, task store.Task) {
 	if missing := missingWorktrees(task); len(missing) > 0 {
 		t.check("the failure category", t.store.SetTaskFailureCategory(t.ctx, task.ID, store.FailureCategoryWorktree))
-		t.event(store.EventTypeError, map[string]string{"error": "task worktree missing for: " + strings.Join(missing, ", ")})
+		t.event(store.EventTypeError, map[string]string{"error": "The server was restarted, and the working copy of the task is gone for " + strings.Join(missing, ", ") + "."})
 		_ = t.force(store.TaskStatusFailed, store.TriggerRecovery) // logged; the next start tries again
 		return
 	}
@@ -54,20 +54,20 @@ func recoverRun(t taskRecord, task store.Task) {
 		t.check("the end of a test", t.store.UpdateTaskTestRun(t.ctx, task.ID, false, ""))
 	}
 	if t.force(store.TaskStatusWaiting, store.TriggerRecovery) == nil {
-		t.note("Server restarted while task was running. The agent is no longer active — please review the output and decide whether to continue or mark as done.")
+		t.note("The server was restarted while the agent worked. The agent has ended; read what it did, then reply to it or finish the task.")
 	}
 }
 
 func recoverCommit(t taskRecord, task store.Task) {
 	for _, repo := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
 		if err := checkLanded(task, repo); err != nil {
-			t.event(store.EventTypeError, map[string]string{"error": "server restarted during commit: " + err.Error()})
+			t.event(store.EventTypeError, map[string]string{"error": "The server was restarted during the commit: " + err.Error()})
 			_ = t.force(store.TaskStatusFailed, store.TriggerRecovery) // logged; the next start tries again
 			return
 		}
 	}
 	if t.force(store.TaskStatusDone, store.TriggerRecovery) == nil {
-		t.note("server restarted after commit completed; auto-recovered to done")
+		t.note("The server was restarted after the work was merged.")
 	}
 }
 

@@ -52,7 +52,7 @@ func TestEdge_ABrokenLinkKeepsTheWork(t *testing.T) {
 				if by == "watcher" {
 					stop := start(t, b.StartWorktreeHealthWatcher)
 					runner.WaitUntil(t, "the restore is on record", func() bool {
-						return strings.Contains(b.events(task, store.EventTypeSystem), "worktree restored")
+						return strings.Contains(b.events(task, store.EventTypeSystem), "is restored")
 					})
 					stop()
 				} else if err := b.store.UpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress); err != nil {

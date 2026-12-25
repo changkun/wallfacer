@@ -161,7 +161,7 @@ func TestResolveConflictsSuccess(t *testing.T) {
 	repoPath := t.TempDir()
 	worktreePath := t.TempDir()
 
-	if err := r.resolveConflicts(ctx, task.ID, repoPath, worktreePath, "", "main", ConflictResolverTriggerCommit, 1, 3); err != nil {
+	if err := r.resolveConflicts(ctx, task.ID, repoPath, worktreePath, "", "main", []string{"a.go"}, ConflictResolverTriggerCommit, 1, 3); err != nil {
 		t.Fatalf("expected no error, got: %v", err)
 	}
 	events, err := s.GetEvents(ctx, task.ID)
