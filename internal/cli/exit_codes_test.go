@@ -13,6 +13,8 @@ import (
 	"testing"
 
 	"latere.ai/x/pkg/authkit/cli"
+
+	"latere.ai/x/wallfacer/internal/edge/edgetest"
 )
 
 // exitArgsVar carries a command line, one argument per line, to the child
@@ -39,7 +41,7 @@ func TestCommand_ExitHelper(t *testing.T) {
 	case "web":
 		RunWeb(rest)
 	case "run":
-		RunServer("config", rest, stubVueFS(t), testDocsFS())
+		RunServer("config", rest, edgetest.Console(), edgetest.Docs())
 	}
 }
 
@@ -72,7 +74,7 @@ func TestCommand_ExitCodes(t *testing.T) {
 	writeSpecFile(t, filepath.Join(dir, "unparsed", "local", "bad.md"), "---\ntitle: [\n---\n")
 	writeSpecFile(t, filepath.Join(dir, "specs", "local", "there.md"), validSpec("There"))
 	writeSpecFile(t, filepath.Join(dir, "env"), "WALLFACER_HOST_CLAUDE_BINARY="+filepath.Join(dir, "env")+"\n")
-	writeSpecFile(t, filepath.Join(dir, "config", serverAPIKeyFile, "occupied"), "")
+	writeSpecFile(t, filepath.Join(dir, "config", "server-api-key", "occupied"), "")
 	occupied, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

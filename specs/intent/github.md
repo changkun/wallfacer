@@ -10,7 +10,7 @@ affects:
   - internal/runner/
   - internal/store/
   - internal/handler/
-  - internal/cli/signin.go
+  - internal/edge/signin.go
   - internal/apicontract/routes.go
   - frontend/src/settings/
   - frontend/src/task/

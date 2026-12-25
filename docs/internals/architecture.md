@@ -72,11 +72,11 @@ An arrow means that one part uses another. Three directions are worth knowing:
 
 - `store` starts no agent and knows nothing of git or HTTP. It checks which state may follow which, writes, and tells its subscribers.
 - `runner` works on tasks that somebody else has started. Who starts them, and when, is decided in `handler`, by a request or by a watcher of the [automation](automation.md).
-- `cli` puts the parts together. `initServer` in `internal/cli/startup.go` shows how they are connected, in the order of the start.
+- `edge` puts the parts together. `Start` in `internal/edge/startup.go` shows how they are connected, in the order of the start.
 
 Every package says at its top what it is for: `go doc ./internal/runner` prints it. What other projects of latere.ai use as well, such as git commands, sign-in and the hub that passes changes on, is in the module `latere.ai/x/pkg`. Small helpers of this project alone are in `internal/pkg`.
 
-Beside this server, the same program contains the coordinator for shared comments (`wallfacer web`), and small commands that check the setup, create spec files and sign in.
+Beside this server, the same program contains one for several people, over which they share comments (`wallfacer web`, in `internal/server`), and small commands that check the setup, create spec files and sign in.
 
 ## A Task From the First Click to the Merge
 
@@ -122,7 +122,7 @@ What happens when the server stops is in [Graceful Shutdown](api-and-transport.m
 - `lib` has functions without a screen, such as the formats of numbers and the words for states.
 - `ui` has the parts that all screens are built from: dialogs, menus, how something loads (`useResource`), and how something is sent (`useAction`).
 
-`stores` holds what several screens need from the server, such as the tasks and the open workspace. `shell` is the frame around the pages, and `harness` shows the output of agents. `router.ts` lists the pages. The build makes one `index.html` of it all, and the server hands that out, at every address that is no file. It writes its version into the page, and its key for a caller who may have it (`internal/webserver`, `internal/cli/console_page.go`).
+`stores` holds what several screens need from the server, such as the tasks and the open workspace. `shell` is the frame around the pages, and `harness` shows the output of agents. `router.ts` lists the pages. The build makes one `index.html` of it all, and the server hands that out, at every address that is no file. It writes its version into the page, and its key for a caller who may have it (`internal/webserver`, `internal/edge/console_page.go`).
 
 A server on which people meet has a console of its own in `server`: the sign-in, the account, and the members and invitations of organizations. The page says which one it is for (`server: true` in its configuration), and `main.ts` loads that one only. `edge.ts` is the way into the console of a computer, `server/index.ts` into the other.
 
@@ -139,7 +139,7 @@ The board does not ask again and again for tasks. `shell/useLiveTasks.ts` opens 
 
 | To change | Begin at |
 |---|---|
-| a route | `internal/apicontract/routes.go` and the table in `internal/cli/endpoints.go`, then `make api-contract` |
+| a route | `internal/apicontract/routes.go` and the table in `internal/edge/endpoints.go`, then `make api-contract` |
 | a field of a task | `internal/store/models.go`, then `go generate ./internal/store/`; a new meaning of old files needs a [migration](data-and-storage.md#migration-system) |
 | what a run does | `Run` and `takeTurns` in `internal/runner/execute.go` |
 | the commit | `internal/runner/commit.go` |
@@ -148,6 +148,6 @@ The board does not ask again and again for tasks. `shell/useLiveTasks.ts` opens 
 | a harness | [Adding one](agent-graph-runtime.md#adding-one) |
 | a prompt | `internal/prompts`, see [Prompts](workspaces-and-config.md#prompts) |
 | a setting | `internal/envconfig`, see [Settings](workspaces-and-config.md#settings) |
-| the sign-in | `internal/cli/signin.go`, `internal/cli/middleware.go`, `internal/auth` |
+| the sign-in | `internal/edge/signin.go`, `internal/edge/middleware.go`, `internal/auth` |
 | the people and organizations of a server | `internal/server`, see [People and organizations](auth-and-identity.md#people-and-organizations) |
 | a screen | its folder in `frontend/src` |

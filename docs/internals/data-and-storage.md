@@ -183,7 +183,7 @@ Everything that answers about many tasks at once follows the rule too: lists, su
 - The board that an agent reads while it works shows what the owner of its task may see.
 - In cloud mode `GET /api/debug/health` counts all tasks for a caller who is not signed in, and names none, so that it still serves as a liveness check.
 
-`TestBuildMux_TaskOfAnotherPerson` and `TestBuildMux_TasksOfAnotherPerson` in `internal/cli` ask the routes and fail for a new one that is in none of their lists.
+`TestBuildMux_TaskOfAnotherPerson` and `TestBuildMux_TasksOfAnotherPerson` in `internal/edge` ask the routes and fail for a new one that is in none of their lists.
 
 ## Task Search
 

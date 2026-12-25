@@ -5,8 +5,8 @@ depends_on:
   - specs/cloud/latere-integration/coordination-plane/connection-and-presence.md
 affects:
   - internal/coordinator/
-  - internal/cli/web.go
-  - internal/cli/coordination.go
+  - internal/server/web.go
+  - internal/edge/coordination.go
   - internal/auth/
 effort: large
 created: 2026-06-14
@@ -29,7 +29,7 @@ relay-not-mirror); this leaf is their implementation contract.
 ## What exists today
 
 Built, single replica: the outbound connector and its opt-in gate
-(`internal/cli/coordination.go`, `internal/coordinator/client`), the accept
+(`internal/edge/coordination.go`, `internal/coordinator/client`), the accept
 side with JWT-derived principal and ping-based liveness
 (`internal/coordinator/accept.go`), the manifest and wire codec
 (`internal/coordinator/wire.go`), the persisted instance id, canonical remote
@@ -45,11 +45,11 @@ yet, and its only capability is `comments`.
 ## Package layout
 
 - `internal/coordinator/`: the accept side, mounted on the wf.latere.ai
-  front-end server (`internal/cli/web.go`, `RunWeb`, service `wallfacer-web`). It
+  front-end server (`internal/server/web.go`, `RunWeb`, service `wallfacer-web`). It
   has one handler, `GET /api/coordination/ws`, behind that server's auth path. It
   owns the registry (below) and a wire codec shared with the client.
 - `internal/coordinator/client`: the dial side, started by `startCoordination`
-  (`internal/cli/coordination.go`) when `wallfacer run` comes up. Shares the wire
+  (`internal/edge/coordination.go`) when `wallfacer run` comes up. Shares the wire
   types with the accept side. A hosted shared instance runs both: it serves
   browsers and dials the coordinator.
 
@@ -102,7 +102,7 @@ what each instance currently serves.
 ### Instance id (persisted)
 
 `instance_id` is generated once and stored at `<configDir>/instance-id`, the same
-load-or-create pattern as `loadOrCreateCookieKey` (`internal/cli/signin.go`). It
+load-or-create pattern as `loadOrCreateCookieKey` (`internal/edge/signin.go`). It
 survives restart, so a reconnect re-takes the same registry slot. Two instances
 with different `--data` dirs are to get different ids; today they share the one in
 the config folder. Two sharing a data dir is unsupported.

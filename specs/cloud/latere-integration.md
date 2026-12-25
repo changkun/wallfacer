@@ -120,7 +120,7 @@ is addressed to no service. For each service it calls, wallfacer mints a
 short-lived **actor token** from that session, addressed to the service's
 audience (`oidc.Client.ActorToken`). The coordination connector already works
 this way for the coordinator's audience
-(`coordinationMinter` in `internal/cli/coordination.go`). A platform call
+(`coordinationMinter` in `internal/edge/coordination.go`). A platform call
 mints for the audience `api.latere.ai`.
 
 Consequences:

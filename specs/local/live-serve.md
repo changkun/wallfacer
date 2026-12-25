@@ -487,7 +487,7 @@ The fingerprint is `prompts.WorkspaceDataKey(workspaces)`. Cached configs are re
 |------|--------|
 | `internal/apicontract/routes.go` | Register the 9 new routes above |
 | `internal/handler/serve.go` (new) | `GetServe`, `StartServe`, `StopServe`, `UpdateServe`, `ServeDiscover`, `CancelDiscover`, `ServeLogs`, `GetServeEnv`, `UpdateServeEnv` handlers |
-| `internal/cli/endpoints.go` | Name the handler and the body limit of each route |
+| `internal/edge/endpoints.go` | Name the handler and the body limit of each route |
 | `internal/handler/serve_test.go` (new) | Handler tests per endpoint |
 
 **Effort:** Medium. Follows existing handler patterns (`oversight.go`, `stream.go`, `env.go`).

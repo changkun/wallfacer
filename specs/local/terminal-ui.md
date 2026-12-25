@@ -7,7 +7,7 @@ affects:
   - internal/cli/tui.go
   - main.go
   - internal/cli/cli.go
-  - internal/cli/server.go
+  - internal/edge/server.go
 effort: xlarge
 created: 2026-03-30
 updated: 2026-12-25
@@ -37,12 +37,12 @@ Beyond environment constraints, many power users simply prefer terminal interfac
 
 - **Web UI**: A Vue SPA under `frontend/src/`, built to `frontend/dist/` and embedded into the binary via `//go:embed all:frontend/dist` in `main.go`. It has one folder per feature (`board/`, `task/`, `chat/`, `plan/`, `files/`, `terminal/`, `shell/` and others), with what several of them need in the Pinia stores under `frontend/src/stores/` (`tasks.ts`, `workspaces.ts`, `specs.ts` and others). The SPA is a pure API client; the server holds no per-page render logic.
 - **CLI subcommands** (dispatched from `main.go`):
-  - `wallfacer run` - starts the embedded task board server (`internal/cli/server.go`) and, unless `-no-browser` is passed, opens the Vue SPA in a browser.
+  - `wallfacer run` - starts the embedded task board server (`internal/edge/server.go`) and, unless `-no-browser` is passed, opens the Vue SPA in a browser.
   - `wallfacer status` - prints a static board snapshot to the terminal; `wallfacer status -watch` clears and reprints every 2 seconds until Ctrl-C.
   - `wallfacer spec` - spec document tools (new, validate).
   - `wallfacer doctor` / `wallfacer env` - prerequisite and config checks.
   - `wallfacer auth` - sign in to latere.ai (login, logout, whoami).
-  - `wallfacer web` - separate public OIDC frontend server (`internal/cli/web.go`); not the local task board. Out of scope here.
+  - `wallfacer web` - separate public OIDC frontend server (`internal/server/web.go`); not the local task board. Out of scope here.
 - **Runtime**: tasks run host-only in dedicated git worktrees via `internal/executor/` (the `executor.Backend` interface). The native harness runs inside the server process. A task's configured harness is stored as `Sandbox harness.ID` ("claude", "codex", etc.) on `store.Task`.
 - **HTTP API**: all operations are exposed via REST, declared in `internal/apicontract/routes.go`. The web UI is a pure API client.
 - **SSE streams**: `GET /api/tasks/stream` pushes a full snapshot then incremental task-updated/task-deleted events; `GET /api/git/stream` pushes git status updates; `GET /api/tasks/{id}/logs` streams the output of a task as plain text while its agent works.
@@ -407,7 +407,7 @@ The `tasks` slice can decode the server's task JSON directly or use a local mirr
 | File | Change |
 |------|--------|
 | `internal/cli/tui.go` | Start server in-process on ephemeral port when `--addr` not given |
-| `internal/cli/server.go` | Reuse the existing `initServer` setup (already used by `run`); start it without the browser-open step |
+| `internal/edge/server.go` | Reuse the existing `initServer` setup (already used by `run`); start it without the browser-open step |
 
 **Deliverable:** `wallfacer tui` works with zero flags: starts server internally, no browser.
 
@@ -435,7 +435,7 @@ The `tasks` slice can decode the server's task JSON directly or use a local mirr
 | Log streaming | `frontend/src/task/open/TranscriptView.vue` | Log viewer with auto-scroll |
 | Diff rendering | `frontend/src/task/open/DiffFileView.vue` | Diff viewer with color highlighting |
 | API client patterns | `internal/apicontract/routes.go` (route catalog) | Go HTTP client for all endpoints |
-| Server startup | `internal/cli/server.go` (`initServer`) | Embedded server for standalone mode |
+| Server startup | `internal/edge/server.go` (`initServer`) | Embedded server for standalone mode |
 | Status display | `internal/cli/status.go` (`statusOrder`, ANSI colors) | Base patterns for terminal task display |
 
 ---

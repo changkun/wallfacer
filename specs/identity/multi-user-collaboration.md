@@ -411,7 +411,7 @@ The current-user lookup (`GET /api/me`) and org switching (`GET /api/auth/orgs`,
 
 ### Implementation
 
-A scope-aware HTTP middleware beside `auth.RequireSuperadmin` (internal/auth/authorize.go), applied per route where the router is built (`internal/cli/endpoints.go`). The identity is read from the validated principal in context once per request (`auth.PrincipalFromContext`). `self`-scoped routes run the role check first, then a `RequireSelf(ctx, resourceOwnerID)` that lets through when the caller is the owner (`Sub`) or holds `platform_admin`/admin-scoped. Tests hit the matrix table-driven to catch regressions.
+A scope-aware HTTP middleware beside `auth.RequireSuperadmin` (internal/auth/authorize.go), applied per route where the router is built (`internal/edge/endpoints.go`). The identity is read from the validated principal in context once per request (`auth.PrincipalFromContext`). `self`-scoped routes run the role check first, then a `RequireSelf(ctx, resourceOwnerID)` that lets through when the caller is the owner (`Sub`) or holds `platform_admin`/admin-scoped. Tests hit the matrix table-driven to catch regressions.
 
 ---
 

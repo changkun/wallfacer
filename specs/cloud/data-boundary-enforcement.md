@@ -4,7 +4,7 @@ status: drafted
 depends_on:
   - specs/cloud/latere-integration/coordination-plane.md
 affects:
-  - internal/cli/coordination.go
+  - internal/edge/coordination.go
   - internal/coordinator/client/
 effort: medium
 created: 2026-04-12
@@ -33,7 +33,7 @@ console itself sends no measurements to anybody.
 Built:
 
 - The coordination opt-in gate (`coordinationGate` in
-  `internal/cli/coordination.go`), on by default for a signed-in instance and
+  `internal/edge/coordination.go`), on by default for a signed-in instance and
   without effect for an anonymous one or without a coordinator. The console can switch it on (under Plan,
   beside a spec's comments). Switching it off takes `WALLFACER_COORDINATION=0`
   or `POST /api/coordination/opt-in` with `{"enabled": false}`. What crosses the
@@ -119,7 +119,7 @@ A test of two invariants:
 
 ## Implementation
 
-- `internal/cli/coordination.go`: the gates (present; covered by the test).
+- `internal/edge/coordination.go`: the gates (present; covered by the test).
 - `internal/coordinator/client`: the one place where payloads are built, held to
   the allow-list.
 - Documentation in `docs/internals/auth-and-identity.md` of what leaves the

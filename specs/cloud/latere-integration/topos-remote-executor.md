@@ -11,7 +11,7 @@ affects:
   - internal/handler/config.go
   - internal/handler/env.go
   - internal/envconfig/envconfig.go
-  - internal/cli/startup.go
+  - internal/edge/startup.go
   - frontend/src/task/TaskForm.vue
   - frontend/src/harness/choices.ts
   - frontend/src/settings/

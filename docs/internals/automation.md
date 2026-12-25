@@ -6,7 +6,7 @@ Wallfacer has no job queue. Every run of a task and every background job is a go
 
 ## The Watchers
 
-A **watcher** is a loop that looks at the board and acts on what it finds. `startAutomation` in `internal/cli/startup.go` starts all of them, after the stores are open and [interrupted tasks are settled](task-lifecycle.md#crash-recovery).
+A **watcher** is a loop that looks at the board and acts on what it finds. `startAutomation` in `internal/edge/startup.go` starts all of them, after the stores are open and [interrupted tasks are settled](task-lifecycle.md#crash-recovery).
 
 | Watcher | Looks at | Does | Switch |
 |---|---|---|---|

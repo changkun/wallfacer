@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/auth/latere/lateretest"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
@@ -33,7 +34,7 @@ type identityService struct {
 
 func newIdentityService(t *testing.T) *identityService {
 	t.Helper()
-	key, jwks := mintRSAKeyAndJWKS(t)
+	key, jwks := lateretest.Keys(t)
 	s := &identityService{key: key, refuse: map[string]bool{}, forms: map[string][]url.Values{}, bearers: map[string][]string{}}
 	reply := func(w http.ResponseWriter, v map[string]any) {
 		w.Header().Set("Content-Type", "application/json")
@@ -86,7 +87,7 @@ func newIdentityService(t *testing.T) *identityService {
 
 // token returns a token for the user u-1 that audience accepts.
 func (s *identityService) token(t *testing.T, audience string) string {
-	return signJWTFor(t, s.key, "u-1", audience, time.Now().Add(time.Hour))
+	return lateretest.Token(t, s.key, "u-1", audience, time.Now().Add(time.Hour))
 }
 
 // refuses makes the service refuse every request to path.

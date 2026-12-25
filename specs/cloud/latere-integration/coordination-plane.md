@@ -5,7 +5,7 @@ depends_on:
   - specs/identity/auth-by-default.md
 affects:
   - internal/coordinator/
-  - internal/cli/web.go
+  - internal/server/web.go
   - internal/auth/
   - internal/handler/
   - internal/store/
@@ -298,7 +298,7 @@ This plane is the one channel by which a **local instance phones home**.
 The **connection** (phase 1 transport) and **spec comments** (phase 4) are built:
 
 - One outbound WSS per signed-in, opted-in instance to `wf.latere.ai`
-  (`internal/cli/coordination.go`, `internal/coordinator/client`).
+  (`internal/edge/coordination.go`, `internal/coordinator/client`).
 - A coordinator that is authoritative for comment threads, scoped to the
   organization and kept in Postgres (`internal/coordinator`).
 - A relay in each instance that hands the threads to its browsers over SSE

@@ -53,7 +53,7 @@ The chat keeps the same rule. While the agent answers in a chat about such a tas
 
 ## The Way of a Request
 
-Every request passes the same layers. `withMiddleware` in `internal/cli/middleware.go` puts them together:
+Every request passes the same layers. `withMiddleware` in `internal/edge/middleware.go` puts them together:
 
 ```mermaid
 flowchart LR
@@ -70,7 +70,7 @@ flowchart LR
 | Key | asks for the server key or for an identity that stands in for it; the console, `/metrics`, the sign-in, the sandbox proxy and the files of artifacts pass without |
 | Sign-in for pages | sends an anonymous browser that opens a page to the sign-in, in cloud mode; the files of artifacts are left out, because their address holds a ticket |
 
-Then come the checks of the single route. `endpoint.guarded` in `internal/cli/endpoints.go` applies them in this order, and the table in the same file says which ones a route has:
+Then come the checks of the single route. `endpoint.guarded` in `internal/edge/endpoints.go` applies them in this order, and the table in the same file says which ones a route has:
 
 1. `principal`: somebody is signed in, where sign-in is possible. This is for comments on specs, and in cloud mode for messages to a task.
 2. `needsFolder`: a workspace is open, otherwise 503 `no_workspace`. This is for what makes work run in its folders: creating tasks and routines, running a routine, and messages, resume, sync, test and review of a task. Starting a task with `PATCH /api/tasks/{id}` asks the same in its handler. Every other route also answers without a workspace, with an empty board.
@@ -79,7 +79,7 @@ Then come the checks of the single route. `endpoint.guarded` in `internal/cli/en
 
 ### Routes Outside the Contract
 
-`BuildMux` in `internal/cli/routes.go` also mounts what is no part of the API of the console:
+`BuildMux` in `internal/edge/routes.go` also mounts what is no part of the API of the console:
 
 - `GET /` is the console. A file of the build is sent as it is, and an address without a file extension gets the page, so that a link into the console works.
 - `GET /artifact/{ticket}/{path...}` is a file of an [artifact](#artifacts). The ticket in the address opens it.
@@ -214,7 +214,7 @@ The console imports types from `frontend/src/api/types.ts`, which passes the gen
 
 1. Add it to `Routes` in `internal/apicontract/routes.go`.
 2. Write its handler as a method of `Handler` in `internal/handler`. Read the body with `decodeBody`, refuse with `fail`, answer with `httpjson.Write`, open a stream with `openStream`.
-3. Add it to the table in `internal/cli/endpoints.go`, under the same name, with what a request needs. `withID` reads the `{id}` of a task. The server does not start with a route that has no entry, nor with an entry that has no route.
+3. Add it to the table in `internal/edge/endpoints.go`, under the same name, with what a request needs. `withID` reads the `{id}` of a task. The server does not start with a route that has no entry, nor with an entry that has no route.
 4. Mark the types of the body and of the answer with `//ts:export`, and run `make api-contract`.
 5. Test it with a request, and test each refusal by its code.
 
@@ -225,11 +225,11 @@ The console imports types from `frontend/src/api/types.ts`, which passes the gen
 - `wallfacer_autoimplement_phase2_miss_total`, by `watcher`: a [watcher](automation.md#what-always-holds) found a task to act on, and the second look found that it no longer fitted.
 - `wallfacer_worktree_restorations_total`: a working copy was missing or damaged and was made again.
 
-Gauges are computed when somebody asks (`internal/cli/gauges.go`). Counters are raised where the thing happens.
+Gauges are computed when somebody asks (`internal/edge/gauges.go`). Counters are raised where the thing happens.
 
 ## Graceful Shutdown
 
-`SIGTERM` and `SIGINT` stop the server. `ServerComponents.Shutdown` in `internal/cli/server.go` does it in this order:
+`SIGTERM` and `SIGINT` stop the server. `ServerComponents.Shutdown` in `internal/edge/server.go` does it in this order:
 
 1. The context that all requests and watchers share is cancelled. The streams and the watchers end.
 2. The server takes no new connections and gives open requests 5 seconds.

@@ -68,7 +68,7 @@ The Go checks are a tool of their own, `lateregate`, which several projects shar
 
 ### Tests never touch your account
 
-A test must not read your sign-in, your settings or `~/.wallfacer`, and must not start a real agent, which could spend money on your account. `testenv.RunIsolated` in `internal/testenv` takes care of both. It points the home folder at a temporary one and removes every folder from `PATH` that holds an agent program. A package whose tests could reach either calls it from `TestMain`. Tests in `internal/testenv`, `internal/handler` and `internal/cli` fail when the protection is missing. A test that needs an agent gives the path of a stand-in. One that needs a git repository gets it from `testrepo`, and one that waits for something uses the limit of `testwait`, both in `internal/testenv`.
+A test must not read your sign-in, your settings or `~/.wallfacer`, and must not start a real agent, which could spend money on your account. `testenv.RunIsolated` in `internal/testenv` takes care of both. It points the home folder at a temporary one and removes every folder from `PATH` that holds an agent program. A package whose tests could reach either calls it from `TestMain`. Tests in `internal/testenv`, `internal/handler`, `internal/edge` and `internal/cli` fail when the protection is missing. A test that needs an agent gives the path of a stand-in. One that needs a git repository gets it from `testrepo`, and one that waits for something uses the limit of `testwait`, both in `internal/testenv`.
 
 ### Tests that do not run by themselves
 

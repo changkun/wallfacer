@@ -181,7 +181,7 @@ func TestDeviceAuth_SaveFailureReportsFailedNotDenied(t *testing.T) {
 }
 
 // deviceMux wires the device-code endpoints the way the apicontract-driven
-// registry in internal/cli/endpoints.go does, so these tests drive the same
+// registry in internal/edge/endpoints.go does, so these tests drive the same
 // handlers production serves.
 func deviceMux(d *DeviceAuth) *http.ServeMux {
 	mux := http.NewServeMux()

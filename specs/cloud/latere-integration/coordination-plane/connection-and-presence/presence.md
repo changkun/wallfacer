@@ -6,7 +6,7 @@ depends_on:
 affects:
   - internal/coordinator/
   - internal/handler/
-  - internal/cli/web.go
+  - internal/server/web.go
   - frontend/src/shell/
   - frontend/src/board/
 effort: large

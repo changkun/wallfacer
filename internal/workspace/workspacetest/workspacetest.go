@@ -17,6 +17,10 @@ import (
 // ID is the id of the workspace of [One].
 const ID = "one"
 
+// Address is where the API has the workspace of [One] for somebody who is not
+// signed in.
+const Address = "/api/o/local/w/" + ID
+
 // Manager returns a manager that keeps its list in configDir and its tasks in the
 // folder data there, as the server does, so that a second one goes on where the
 // first has ended.

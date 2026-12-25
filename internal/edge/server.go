@@ -1,0 +1,106 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package edge
+
+import (
+	"context"
+	"errors"
+	"net"
+	"net/http"
+	"time"
+
+	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/runner"
+)
+
+// ServerConfig is what the command line says about the server to start.
+type ServerConfig struct {
+	LogFormat string
+	Addr      string
+	DataDir   string
+	EnvFile   string
+	Version   string // of this program, empty in a development build
+}
+
+// ServerComponents holds the initialized server components returned by Start.
+type ServerComponents struct {
+	Srv     *http.Server
+	Ln      net.Listener
+	Handler *handler.Handler
+	Runner  *runner.Runner
+	Ctx     context.Context
+	Stop    context.CancelFunc
+
+	// ActualPort is the TCP port the listener is bound to.
+	ActualPort int
+	// URL is where a browser on this computer opens the console.
+	URL string
+
+	// TelemetryShutdown flushes traces, metrics, and buffered log records.
+	// Always non-nil; it is a noop when OTEL_EXPORTER_OTLP_ENDPOINT is unset.
+	TelemetryShutdown func(context.Context) error
+}
+
+// shutdownTimeout is the budget for draining HTTP connections and stopping
+// background workers before the process gives up and exits.
+const shutdownTimeout = 5 * time.Second
+
+// Serve runs the HTTP server on the already-bound listener until sc.Ctx is
+// cancelled, then shuts everything down within shutdownTimeout. It returns nil
+// on a clean stop; http.ErrServerClosed is the normal stop signal.
+//
+// This mirrors otel.RunServer's contract, which wallfacer cannot call directly:
+// otel.RunServer owns the listen call (srv.ListenAndServe), while wallfacer
+// binds its listener up front so it can fall back to a free port and feed the
+// resolved host:port into the CSRF middleware and the browser it opens.
+func (sc *ServerComponents) Serve() error {
+	srvErr := make(chan error, 1)
+	go func() {
+		err := sc.Srv.Serve(sc.Ln)
+		if errors.Is(err, http.ErrServerClosed) {
+			err = nil
+		}
+		srvErr <- err
+	}()
+
+	logger.Main.Info("listening", "addr", sc.Ln.Addr().String())
+
+	select {
+	case err := <-srvErr:
+		// The server stopped on its own (accept failure or an early close).
+		return err
+	case <-sc.Ctx.Done():
+		logger.Main.Info("received shutdown signal, shutting down gracefully")
+	}
+	sc.Shutdown()
+	return nil
+}
+
+// Shutdown performs a graceful shutdown: drains HTTP connections, waits for
+// the automation of the workspaces and for background runner goroutines to
+// finish, and flushes telemetry.
+func (sc *ServerComponents) Shutdown() {
+	sc.Stop()
+
+	logger.Main.Info("shutting down http server")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	if err := sc.Srv.Shutdown(shutdownCtx); err != nil {
+		logger.Main.Error("http server shutdown", "error", err)
+	}
+	logger.Main.Info("closing the workspaces")
+	sc.Handler.Close()
+
+	logger.Main.Info("shutting down runner")
+	sc.Runner.Shutdown()
+	logger.Main.Info("shutdown complete")
+
+	// Flush telemetry last so the shutdown diagnostics above are exported too.
+	if sc.TelemetryShutdown != nil {
+		if err := sc.TelemetryShutdown(shutdownCtx); err != nil {
+			logger.Main.Error("telemetry shutdown", "error", err)
+		}
+	}
+}

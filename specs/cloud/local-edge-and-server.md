@@ -50,7 +50,7 @@ wallfacer organizations of its own.
   routes did not ask: somebody else could create tasks and routines in a hidden
   workspace, change its automation, read and draw on its whiteboard, and get a shell.
   They do now, and a test asks every route
-  (`internal/cli/server_workspace_access_test.go`). The next one can still forget.
+  (`internal/edge/server_workspace_access_test.go`). The next one can still forget.
 
 ## The two parts
 

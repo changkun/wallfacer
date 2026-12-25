@@ -25,6 +25,7 @@ import (
 
 	"latere.ai/x/pkg/wait/waittest"
 
+	"latere.ai/x/wallfacer/internal/edge/edgetest"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/github/githubtest"
 	"latere.ai/x/wallfacer/internal/handler"
@@ -119,7 +120,7 @@ func startRun(t *testing.T, dir string, docs fs.FS, lines ...string) *liveServer
 		t.Fatal(err)
 	}
 	s := startCommand(t, func(addr string) {
-		RunServer(dir, []string{"-no-browser", "-addr", addr}, stubVueFS(t), docs)
+		RunServer(dir, []string{"-no-browser", "-addr", addr}, edgetest.Console(), docs)
 	})
 	s.key = "key-1"
 	return s
@@ -184,7 +185,7 @@ func TestCommand_RunOpensTheBoard(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := startCommand(t, func(addr string) {
-		RunServer(dir, []string{"-addr", addr, "-env-file", env, "-data", filepath.Join(dir, "tasks")}, stubVueFS(t), testDocsFS())
+		RunServer(dir, []string{"-addr", addr, "-env-file", env, "-data", filepath.Join(dir, "tasks")}, edgetest.Console(), edgetest.Docs())
 	})
 
 	var got []byte
@@ -247,7 +248,7 @@ func TestCommand_RunKeepsEarlierState(t *testing.T) {
 	}
 	tasks.Close()
 
-	s := startRun(t, dir, testDocsFS())
+	s := startRun(t, dir, edgetest.Docs())
 	_, metrics := s.do(t, http.MethodGet, "/metrics", "")
 	for _, want := range []string{
 		`wallfacer_tasks_total{archived="false",status="failed"} 3`,
@@ -395,7 +396,7 @@ func TestCommand_RunDocsSearchInAnyText(t *testing.T) {
 // console for an address nobody knows, so the console can say so itself.
 func TestCommand_RunUnknownPage(t *testing.T) {
 	ownSignIn(t)
-	browser := &liveServer{URL: startRun(t, t.TempDir(), testDocsFS()).URL}
+	browser := &liveServer{URL: startRun(t, t.TempDir(), edgetest.Docs()).URL}
 	if resp, body := browser.do(t, http.MethodGet, "/nope", ""); resp.StatusCode != http.StatusOK || !strings.Contains(body, `id="app"`) {
 		t.Errorf("GET /nope = %d %q, want the console", resp.StatusCode, body)
 	}
@@ -408,7 +409,7 @@ func TestCommand_RunUnknownPage(t *testing.T) {
 // run can answer a task, while the comments of other people stay closed.
 func TestCommand_RunFeedbackWithoutAccount(t *testing.T) {
 	ownSignIn(t)
-	s := startRun(t, t.TempDir(), testDocsFS())
+	s := startRun(t, t.TempDir(), edgetest.Docs())
 	in := s.createWorkspace(t, t.TempDir())
 	id := s.createTask(t, in)
 	// The task is in the backlog, so the message waits for its first turn.
@@ -428,7 +429,7 @@ func TestCommand_RunWithoutFolder(t *testing.T) {
 	if err := workspace.SaveGroups(dir, []workspace.Workspace{{ID: workspacetest.ID, DataKey: "history", Dormant: true}}); err != nil {
 		t.Fatal(err)
 	}
-	s := startRun(t, dir, testDocsFS())
+	s := startRun(t, dir, edgetest.Docs())
 	const id = "8d2b6f0e-6c0f-4a51-9d0a-3f2f7f0f7f01"
 	for _, target := range []string{
 		"/tasks", "/tasks/batch",
@@ -436,9 +437,9 @@ func TestCommand_RunWithoutFolder(t *testing.T) {
 		"/tasks/" + id + "/test", "/tasks/" + id + "/review",
 		"/routines", "/routines/" + id + "/trigger",
 	} {
-		s.fails(t, http.MethodPost, inWorkspace+target, http.StatusServiceUnavailable, "no_workspace")
+		s.fails(t, http.MethodPost, workspacetest.Address+target, http.StatusServiceUnavailable, "no_workspace")
 	}
-	if resp, body := s.do(t, http.MethodGet, inWorkspace+"/tasks", ""); resp.StatusCode != http.StatusOK || strings.TrimSpace(body) != "[]" {
+	if resp, body := s.do(t, http.MethodGet, workspacetest.Address+"/tasks", ""); resp.StatusCode != http.StatusOK || strings.TrimSpace(body) != "[]" {
 		t.Errorf("GET /tasks = %d %q, want an empty board", resp.StatusCode, body)
 	}
 }
@@ -448,7 +449,7 @@ func TestCommand_RunWithoutFolder(t *testing.T) {
 func TestCommand_RunRefusesLargeRequests(t *testing.T) {
 	ownSignIn(t)
 	folder := t.TempDir()
-	s := startRun(t, t.TempDir(), testDocsFS())
+	s := startRun(t, t.TempDir(), edgetest.Docs())
 	in := s.createWorkspace(t, folder)
 	tooLarge := `{"x":"` + strings.Repeat("a", 1<<20) + `"}`
 	for _, target := range []string{
@@ -536,7 +537,7 @@ func TestCommand_RunOpensFilesInTheBrowser(t *testing.T) {
 func TestCommand_RunGitHubConnection(t *testing.T) {
 	gh, dir := githubtest.New(t), t.TempDir()
 	start := func(t *testing.T) *liveServer {
-		return startRun(t, dir, testDocsFS(), "WALLFACER_COORDINATION=0", "WALLFACER_GITHUB_URL="+gh.App.URL, "WALLFACER_GITHUB_CLIENT_ID="+gh.App.ClientID, "WALLFACER_GITHUB_APP="+gh.App.Name)
+		return startRun(t, dir, edgetest.Docs(), "WALLFACER_COORDINATION=0", "WALLFACER_GITHUB_URL="+gh.App.URL, "WALLFACER_GITHUB_CLIENT_ID="+gh.App.ClientID, "WALLFACER_GITHUB_APP="+gh.App.Name)
 	}
 	borrowed := filepath.Join(dir, "github", "1f3a.json")
 	if err := os.MkdirAll(filepath.Dir(borrowed), 0o700); err != nil {

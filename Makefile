@@ -31,7 +31,7 @@ server:
 # The route registration test verifies every contract route has a handler in BuildMux.
 api-contract:
 	go run scripts/gen-api-contract.go
-	go test ./internal/cli/ -run TestContractRoutes_AllRegisteredInMux -count=1
+	go test ./internal/edge/ -run TestContractRoutes_AllRegisteredInMux -count=1
 
 # Build the Vue frontend SPA into frontend/dist/ for embedding. The binary
 # embeds all:frontend/dist, so the tracked frontend/dist/PLACEHOLDER.txt keeps

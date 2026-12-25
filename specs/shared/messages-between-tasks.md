@@ -61,7 +61,7 @@ Two ways are ruled out by this table and by a rule that exists:
 
 - **Calls to the server** (HTTP, a command that uses it, or MCP) fail in a sandbox
   without a network. They also need the server's key, which must not reach agents
-  (`internal/cli/serverkey.go`), because it opens the whole server.
+  (`internal/edge/serverkey.go`), because it opens the whole server.
 - **Reading each other's sessions.** Every harness writes its log in its own form.
   Claude's text and tools do not even reach our own events today. An agent would
   also read thousands of lines to learn one thing.

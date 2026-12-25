@@ -8,7 +8,6 @@ import (
 	"context"
 	"encoding/json/v2"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"os/exec"
 	"path"
@@ -18,10 +17,10 @@ import (
 	"time"
 
 	"golang.org/x/oauth2"
-
 	"latere.ai/x/pkg/httpjson"
 	"latere.ai/x/pkg/wait/waittest"
 
+	"latere.ai/x/wallfacer/internal/edge/edgetest"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/speccomment"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -91,31 +90,12 @@ func TestCommand_WebTakesItsOwnTokens(t *testing.T) {
 	}
 }
 
-// TestWebHome_Address holds which address the page names: the one that the
-// request came to, with TLS where a proxy ends it, and as text only.
-func TestWebHome_Address(t *testing.T) {
-	for _, tt := range []struct{ host, proto, want string }{
-		{"comments.example", "", "WALLFACER_COORDINATION_URL=ws://comments.example/api/coordination/ws<"},
-		{"comments.example", "https", "WALLFACER_COORDINATION_URL=wss://comments.example/api/coordination/ws<"},
-		{"x<script>alert(1)</script>", "", "ws://x&lt;script&gt;alert(1)&lt;/script&gt;/api/coordination/ws<"},
-	} {
-		r := httptest.NewRequest(http.MethodGet, "/", nil)
-		r.Host = tt.host
-		r.Header.Set("X-Forwarded-Proto", tt.proto)
-		rec := httptest.NewRecorder()
-		serveWebHome(rec, r)
-		if body := rec.Body.String(); !strings.Contains(body, tt.want) {
-			t.Errorf("the page for %s (%s) lacks %q:\n%s", tt.host, tt.proto, tt.want, body)
-		}
-	}
-}
-
 // TestCommand_SignInReturnsToThePage signs in from a page and follows the
 // sign-in back: to that page with its query, and never to another host. Signed
 // in, the browser gets the console and what it asks for first.
 func TestCommand_SignInReturnsToThePage(t *testing.T) {
 	ownSignIn(t)
-	s := startRun(t, t.TempDir(), testDocsFS(), "AUTH_URL="+newIdentityService(t).URL)
+	s := startRun(t, t.TempDir(), edgetest.Docs(), "AUTH_URL="+newIdentityService(t).URL)
 	s.key = "" // the session is all that the browser has
 	for _, tt := range []struct{ page, want string }{
 		{"/plan?spec=specs/local/a.md&tab=2", "/plan?spec=specs/local/a.md&tab=2"},
@@ -153,7 +133,7 @@ func TestCommand_UnknownAPIAddress(t *testing.T) {
 	}{
 		{"run", func(t *testing.T) *liveServer {
 			ownSignIn(t)
-			return startRun(t, t.TempDir(), testDocsFS())
+			return startRun(t, t.TempDir(), edgetest.Docs())
 		}, "/api/env", "GET, HEAD, PUT"},
 		{"web", func(t *testing.T) *liveServer { return startWeb(t, newIdentityService(t), "") }, "/api/coordination/ws", "GET, HEAD"},
 	}
@@ -241,7 +221,7 @@ func startSignedInRun(t *testing.T, ids *identityService, web *liveServer, lines
 	if web != nil {
 		lines = append(lines, "WALLFACER_COORDINATION_URL=ws"+strings.TrimPrefix(web.URL, "http")+"/api/coordination/ws")
 	}
-	s := startRun(t, dir, testDocsFS(), lines...)
+	s := startRun(t, dir, edgetest.Docs(), lines...)
 	s.key = ids.token(t, "wallfacer") // comments are for a signed-in user, the key alone does not open them
 	return s, "/api/o/personal/w/" + workspacetest.ID
 }

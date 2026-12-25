@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/pkg/otel"
 	"latere.ai/x/pkg/sanitize"
 
+	"latere.ai/x/wallfacer/internal/edge"
 	"latere.ai/x/wallfacer/internal/pkg/ansi"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
@@ -259,7 +260,7 @@ func RunStatus(configDir string, args []string) {
 	_ = fs.Parse(args)
 
 	serverAddr := strings.TrimRight(*addr, "/")
-	client := boardClient{addr: serverAddr, key: readServerAPIKey(configDir), workspace: *workspace}
+	client := boardClient{addr: serverAddr, key: edge.ReadServerAPIKey(configDir), workspace: *workspace}
 	// The command's own root: Ctrl-C ends the process, so nothing cancels it.
 	ctx := context.Background()
 

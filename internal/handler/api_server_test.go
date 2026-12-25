@@ -26,7 +26,7 @@ import (
 	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/auth"
-	"latere.ai/x/wallfacer/internal/cli"
+	"latere.ai/x/wallfacer/internal/edge"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -364,7 +364,7 @@ func (a *api) start(t *testing.T, workspaces *workspace.Manager) {
 		a.h.Close()
 		a.settle(t)
 	})
-	a.mux = cli.BuildMux(a.h, metrics.NewRegistry(), cli.IndexViewData{}, fstest.MapFS{}, nil)
+	a.mux = edge.BuildMux(a.h, metrics.NewRegistry(), edge.IndexViewData{}, fstest.MapFS{}, nil)
 }
 
 // settle waits until nothing works in the background any more.

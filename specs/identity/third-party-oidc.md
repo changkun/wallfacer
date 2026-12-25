@@ -28,7 +28,7 @@ dispatched_task_id: null
 Wallfacer's login flow is composed from the platform package
 `latere.ai/x/pkg/authkit/oidc`, whose client is the relying party (RP), the
 side that sends the user to an identity provider and takes the answer. The
-client wallfacer builds (`oidc.New`, in `internal/cli/signin.go`) is wired for
+client wallfacer builds (`oidc.New`, in `internal/edge/signin.go`) is wired for
 latere.ai: the session and flow cookie names (`__Host-latere-session-v2`,
 `__Host-latere-flow`), the endpoint paths, and the claim layout are those of
 `auth.latere.ai`.

@@ -7,7 +7,7 @@ affects:
   - internal/runner/interface.go
   - internal/runner/runnertest/mock.go
   - internal/handler/tasks_revert.go
-  - internal/cli/endpoints.go
+  - internal/edge/endpoints.go
   - internal/apicontract/routes.go
   - internal/store/models.go
   - internal/prompts/revert.tmpl
@@ -143,7 +143,7 @@ The task's own status does not change. A reverted task stays `done`.
 ### API
 
 Two routes in `internal/apicontract/routes.go`, wired in the handler table in
-`internal/cli/endpoints.go`, implemented in a new file,
+`internal/edge/endpoints.go`, implemented in a new file,
 `internal/handler/tasks_revert.go`:
 
 | Method | Path | Name | Description |

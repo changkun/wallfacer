@@ -29,9 +29,9 @@ There are three ways, and all of them end with a token in the same file, `latere
 | Redirect | the console in cloud mode, or when codes are not available | The browser goes to `/login`, on to latere.ai and back to `/callback`. `internal/handler/login.go` |
 | Command | `wallfacer auth login` | The same code, in the terminal. `internal/cli/auth.go` |
 
-Only one code sign-in runs at a time; a second one ends the first. The poll that sees the sign-in finished also sets the session cookie, because the request that started it was answered long before. After a redirect, the token reaches the file through the session token bridge, a middleware in `internal/cli/coordination.go` that copies the token of a session there whenever it has changed.
+Only one code sign-in runs at a time; a second one ends the first. The poll that sees the sign-in finished also sets the session cookie, because the request that started it was answered long before. After a redirect, the token reaches the file through the session token bridge, a middleware in `internal/edge/coordination.go` that copies the token of a session there whenever it has changed.
 
-Sign-in needs no setup. Every `AUTH_*` variable has a default that names latere.ai and a public client without a secret (`resolveAuthConfig` in `internal/cli/signin.go`). The key that encrypts the session cookie is generated once and kept in `~/.wallfacer/cookie-key`, so sessions outlive a restart.
+Sign-in needs no setup. Every `AUTH_*` variable has a default that names latere.ai and a public client without a secret (`resolveAuthConfig` in `internal/edge/signin.go`). The key that encrypts the session cookie is generated once and kept in `~/.wallfacer/cookie-key`, so sessions outlive a restart.
 
 The redirect can only come back to an address that latere.ai knows, `http://localhost:<port>/callback` for the port that was asked for. When that port is taken, the server listens on a free one and the redirect would reach whatever program holds the first. `switchOffStrayRedirect` then switches this way off: `/login` and the switch of organization answer `redirect_sign_in_unavailable`, and `/api/config` says so to the console. The code works on any port. A redirect address that was configured is trusted as it is.
 
@@ -57,13 +57,13 @@ New tasks and workspaces carry the person and the organization (`created_by`, `o
 
 To switch the organization, the server checks that the person is a member, ends the session, and returns the address of a new sign-in for that organization (`internal/handler/orgs.go`).
 
-A few routes refuse an anonymous caller although the server is local. Reading and writing spec comments needs a person, since the server keeps the comments it fetched with the last sign-in and must not show them to a browser that is signed out. Rebuilding the search index needs a platform administrator. Both are marked in the table in `internal/cli/endpoints.go`.
+A few routes refuse an anonymous caller although the server is local. Reading and writing spec comments needs a person, since the server keeps the comments it fetched with the last sign-in and must not show them to a browser that is signed out. Rebuilding the search index needs a platform administrator. Both are marked in the table in `internal/edge/endpoints.go`.
 
 ## GitHub
 
 The connection to GitHub is apart from every sign-in. It belongs to the person at the computer, and `github.Connection` holds it.
 
-- **Connecting** uses GitHub's device flow. `Connect` gets a code, the person enters it on GitHub, and `Status` finds out that they did, as often as GitHub allows it to be asked. The flow needs the client ID of a GitHub App and no secret. The app comes from the settings each time it is needed (`connectGitHub` in `internal/cli/signin.go`), so a change needs no restart. A connection counts only for the app and the server that it was made with.
+- **Connecting** uses GitHub's device flow. `Connect` gets a code, the person enters it on GitHub, and `Status` finds out that they did, as often as GitHub allows it to be asked. The flow needs the client ID of a GitHub App and no secret. The app comes from the settings each time it is needed (`connectGitHub` in `internal/edge/signin.go`), so a change needs no restart. A connection counts only for the app and the server that it was made with.
 - **The tokens** are valid for some hours. A request that finds them ended renews them. Each renewal ends the pair before it, so it happens once at a time, and the new pair is kept before it is used. When a second server on the same computer has renewed them, the pair that it kept is read instead.
 - **Where they are kept** is up to `envconfig.Secret`: in the keyring or in `~/.wallfacer/github.secret`, wherever the person keeps the keys of the model providers. They are not in the settings file, because its values reach the environment of every agent.
 - **Which repository** a folder belongs to follows from its remote. `Connection.Repo` accepts only remotes on the GitHub of the connection.
@@ -84,7 +84,7 @@ People who work on the same repository can comment on each other's specs from th
 
 `internal/coordinator/client` is the local end, `internal/coordinator` the central one, and `internal/handler/commentrelay.go` stands between the connection and the console.
 
-The coordinator is what `wallfacer web` runs (`internal/cli/web.go`). Beside `/api/coordination/ws` the server has the probes and one page at `/` that names the address to connect to; it has no console, no sign-in of its own and none of the task API. It checks the token of a connection like the API of `wallfacer run` does, against the audience in `AUTH_AUDIENCE`, else `AUTH_CLIENT_ID`, else `wallfacer`, which is what a local server asks for by default. An audience is always required, because a token that was made out to another service would otherwise open the comments of its owner. It keeps comments in PostgreSQL when `WALLFACER_DATABASE_URL` is set. Without it, or when the database cannot be reached at the start, it keeps them in memory, where a restart loses them, and logs an error. `WALLFACER_DATABASE_POOL_URL` can name a connection pooler for the queries; migrations always use the direct address, because they hold a lock on one connection.
+The coordinator is what `wallfacer web` runs (`internal/server/web.go`). Beside `/api/coordination/ws` the server has the probes and one page at `/` that names the address to connect to; it has no console, no sign-in of its own and none of the task API. It checks the token of a connection like the API of `wallfacer run` does, against the audience in `AUTH_AUDIENCE`, else `AUTH_CLIENT_ID`, else `wallfacer`, which is what a local server asks for by default. An audience is always required, because a token that was made out to another service would otherwise open the comments of its owner. It keeps comments in PostgreSQL when `WALLFACER_DATABASE_URL` is set. Without it, or when the database cannot be reached at the start, it keeps them in memory, where a restart loses them, and logs an error. `WALLFACER_DATABASE_POOL_URL` can name a connection pooler for the queries; migrations always use the direct address, because they hold a lock on one connection.
 
 ## Cloud mode
 

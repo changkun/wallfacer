@@ -6,7 +6,7 @@ depends_on:
 affects:
   - internal/store/
   - internal/coordinator/
-  - internal/cli/web.go
+  - internal/server/web.go
   - frontend/src/analytics/
 effort: large
 created: 2026-06-14

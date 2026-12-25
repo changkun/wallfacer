@@ -5,8 +5,8 @@ depends_on:
   - specs/cloud/latere-integration/coordination-plane.md
 affects:
   - internal/coordinator/
-  - internal/cli/web.go
-  - internal/cli/coordination.go
+  - internal/server/web.go
+  - internal/edge/coordination.go
   - internal/auth/
   - internal/handler/
   - frontend/src/shell/
@@ -63,13 +63,13 @@ does not learn that there is a second wire.
 ### Where the code lives
 
 - **Coordinator (accept side):** the package `internal/coordinator/`, mounted
-  on the server of `wallfacer web` (`internal/cli/web.go`, `RunWeb`, service
+  on the server of `wallfacer web` (`internal/server/web.go`, `RunWeb`, service
   `wallfacer-web`), which has no pages and no sign-in of its own. The
   coordinator has one handler, `GET /api/coordination/ws`, which checks the actor
   token of the instance.
 - **Client (dial side):** a connector in `internal/coordinator/client`, which
   shares the wire types with the accept side. `startCoordination`
-  (`internal/cli/coordination.go`) starts it when `wallfacer run` comes up. A
+  (`internal/edge/coordination.go`) starts it when `wallfacer run` comes up. A
   hosted shared instance runs **both**: it serves browsers and dials the
   coordinator.
 
@@ -335,7 +335,7 @@ carries its own slice.
 re-takes the same registry slot and does not cause a presence flap or a dangling
 remote-control target. It is generated once and stored at
 `<configDir>/instance-id`, the same load-or-create pattern as the public-client
-cookie key (`loadOrCreateCookieKey`, `internal/cli/signin.go`). The `host_label`
+cookie key (`loadOrCreateCookieKey`, `internal/edge/signin.go`). The `host_label`
 travels alongside for the picker UI but is not the identity.
 
 The coordinator is to key the registry on `(principal, instance_id)`; it keys it
