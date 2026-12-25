@@ -71,11 +71,11 @@ A fleet either runs its agents in a fixed order or lets the lead delegate to mem
 - **Lead delegates** (experimental): the fleet runs through the in-process topos runtime. Only the lead agent may delegate to members; the model decides whom to hand off to.
 - **Open mesh** (experimental): also topos-backed. Any agent may delegate to a peer recursively, bounded by the configurable handoff depth (default 3).
 
-The delegating modes are experimental: they do not yet produce durable commits or run verification. Use Fixed sequence for real task runs.
+The delegating modes are experimental: their work is committed and merged as soon as the run ends, without a test and without waiting for review. Use Fixed sequence for real task runs.
 
 #### What happens in a fixed sequence
 
-- An agent with the `workspace.read` or `workspace.write` capability works in the task's worktrees. An agent with neither gets an empty temporary folder. The folders of the workspace change only when the task is committed.
+- An agent with the `workspace.read` or `workspace.write` capability works in the task's worktrees. An agent with neither gets an empty temporary folder. The two capabilities only decide whether an agent gets the task's folder. They do not limit what it does there: an agent with `workspace.read` alone can still write files, and what it writes becomes part of the task. The folders of the workspace change only when the task is committed.
 - Each agent gets the task's prompt, or the answer of an earlier agent when the YAML file of the fleet names one with `input_from`. The built-in **Testing** agent is asked to verify what the agents before it did.
 - Every step is a turn of the task, with its output, tokens and cost. The answer of the last agent becomes the result of the task. An agent that is cut off at the length limit of an answer goes on in another turn.
 - The task's budget is checked after every step. Once it is spent, no further agent starts and the task waits. Cancelling the task stops all agents that work on it.
@@ -100,7 +100,7 @@ Current limitations, stated plainly:
 - **Credentials**: only a static `ANTHROPIC_API_KEY` is wired. With `ANTHROPIC_BASE_URL` set, calls route through the configured gateway; without it, directly to the provider. OAuth and bearer tokens (`CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_AUTH_TOKEN`) are not yet supported on this path.
 - **A key is required**: without an `ANTHROPIC_API_KEY`, a topos run is refused before it starts. The task fails with the `model_credential_missing` category, nothing runs in the worktree, and the `topos` harness is reported unusable until a key is set under Settings > Harness.
 - **Capabilities**: system prompts and token usage reporting are supported; session resume and MCP are not.
-- **No durable output for delegating fleets**: delegating runs do not make commits or run verification yet.
+- **No review**: when a topos run ends, its work is committed and merged at once. There is no test, no oversight summary and no stop in waiting.
 
 What a topos run does provide:
 

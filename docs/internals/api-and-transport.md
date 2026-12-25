@@ -404,7 +404,7 @@ wallfacer.task.id=<uuid>
 wallfacer.task.prompt=<first 80 chars>
 ```
 
-These labels are set by the runner (`internal/runner/container.go`). The host backend records them per running process and surfaces them via `ContainerInfo.TaskID` on `List()`; `ListContainers()` uses this to correlate running processes to tasks. (The `Container*` Go names are legacy vocabulary; the behavior is host-process tracking, not container runtime.)
+These labels are set by the runner (`internal/runner/agent.go`). The host backend keeps them for each running process and reports the task in `Process.TaskID` on `List()`, which `Runner.ListProcesses()` passes on.
 
 ## Metrics Reference
 
