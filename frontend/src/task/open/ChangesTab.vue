@@ -79,7 +79,7 @@ const comments = computed(() => replies.of(props.task.id).comments.length);
   background: var(--tint-amber);
 }
 .changes__behind > svg {
-  color: var(--warn);
+  color: var(--warn-ink);
 }
 .changes__behind > span {
   flex: 1;

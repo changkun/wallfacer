@@ -184,7 +184,7 @@
 }
 .nav-btn.active .nav-ico {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .nav-label {
   flex: 1;

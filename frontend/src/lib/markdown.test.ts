@@ -92,6 +92,16 @@ describe('files', () => {
     ]);
   });
 
+  it('ask for their pictures with the key of the server', () => {
+    window.__WALLFACER__ = { ...window.__WALLFACER__, serverApiKey: 'k 1' } as typeof window.__WALLFACER__;
+    try {
+      expect(pictures('![x](a.png)', 'guide')[0][0]).toBe('/api/docs-asset/guide/a.png?token=k%201');
+      expect(pictures('![e](https://example.com/a.png)')[0][0]).toBe('https://example.com/a.png');
+    } finally {
+      delete window.__WALLFACER__;
+    }
+  });
+
   it('show a picture with a full address as it is', () => {
     expect(pictures('![e](https://example.com/a.png)', 'guide')).toEqual([['https://example.com/a.png', 'e']]);
     expect(pictures('![a](/static/x.png)', 'guide')).toEqual([['/static/x.png', 'a']]);

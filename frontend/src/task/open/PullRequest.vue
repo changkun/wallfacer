@@ -91,7 +91,7 @@ h3 {
   color: var(--ink-3);
 }
 .pull__error {
-  color: var(--err);
+  color: var(--err-ink);
 }
 .pull__link {
   overflow-wrap: anywhere;

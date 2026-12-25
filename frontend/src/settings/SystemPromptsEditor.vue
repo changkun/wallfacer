@@ -154,7 +154,7 @@ const frame = ref<InstanceType<typeof AppDialog> | null>(null);
 }
 .prompts-error {
   margin: 10px 0 0;
-  color: var(--err);
+  color: var(--err-ink);
 }
 .prompts-restore {
   margin-right: auto;

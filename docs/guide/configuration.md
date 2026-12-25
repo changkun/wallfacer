@@ -213,7 +213,7 @@ All variables live in `~/.wallfacer/.env` unless set in the shell environment, w
 | `WALLFACER_AUTO_PUSH_THRESHOLD` | `1` | Minimum commits ahead of upstream before auto-push fires |
 | `WALLFACER_REVIEW_FORKS` | `1` | Independent critic forks per Review verification run |
 | `WALLFACER_REVIEW_ROUNDS` | `3` | Per-fork debate round cap |
-| `WALLFACER_REVIEW_COST_CAP` | `50000` | Soft token budget per Review run |
+| `WALLFACER_REVIEW_COST_CAP` | `50000` | Soft token budget per Review run. Tokens read from or written to the cache do not count |
 | `WALLFACER_AGENT_SESSION_WINDOW_DAYS` | `30` | Default window for session cost analytics; 0 = all time. `WALLFACER_PLANNING_WINDOW_DAYS` is a deprecated alias |
 | `WALLFACER_DEFAULT_SANDBOX` | `claude` | Default harness for all activities |
 | `WALLFACER_SANDBOX_IMPLEMENTATION` | | Harness override for implementation |

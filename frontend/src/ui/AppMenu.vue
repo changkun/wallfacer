@@ -158,7 +158,7 @@ function typeahead(key: string, all: HTMLElement[], at: number): HTMLElement | u
 }
 .app-menu__item--danger,
 .app-menu__item--danger > svg {
-  color: var(--err);
+  color: var(--err-ink);
 }
 .app-menu__item[aria-disabled] {
   color: var(--ink-3);

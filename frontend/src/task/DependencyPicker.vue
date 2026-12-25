@@ -112,7 +112,7 @@ function onKeydown(e: KeyboardEvent) {
   cursor: pointer;
 }
 .dependency-add:hover {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .dependency-list {
   z-index: var(--z-layer);

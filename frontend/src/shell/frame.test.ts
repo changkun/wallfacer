@@ -38,6 +38,29 @@ describe('the live tasks', () => {
     expect(useTaskStore().tasks).toEqual([]);
   });
 
+  it('give way to those of a workspace that another tab has opened', async () => {
+    const server = serve({ 'GET /api/config': { workspace_id: 'two', workspaces: ['/srv/site'] } });
+    useConfigStore().server = { workspace_id: 'one', workspaces: ['/srv/app'] } as ServerConfig;
+    await use(useLiveTasks);
+    const stream = FakeEventSource.of('/api/tasks/stream');
+    stream.send('snapshot', [task]);
+    stream.send('workspace', { id: 'one' });
+    expect(useTaskStore().tasks).toHaveLength(1);
+    stream.send('workspace', { id: 'two' });
+    expect(useTaskStore().tasks).toEqual([]);
+    await settle();
+    expect(useConfigStore().workspaceId).toBe('two');
+    expect(server.calls.map((c) => c.call)).toEqual(['GET /api/config']);
+  });
+
+  it('come with what goes on in the other workspaces', async () => {
+    useConfigStore().server = { workspace_id: 'one', workspaces: ['/srv/app'] } as ServerConfig;
+    await use(useLiveTasks);
+    const groups = [{ key: 'k2', in_progress: 1, waiting: 0 }];
+    FakeEventSource.of('/api/tasks/stream').send('active_groups', groups);
+    expect(useConfigStore().server?.active_groups).toEqual(groups);
+  });
+
   it('are out of date only once the stream has been away for a moment', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     try {

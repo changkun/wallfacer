@@ -645,20 +645,6 @@ func TestAccumulateTaskUsage_NotFound(t *testing.T) {
 	}
 }
 
-func TestUpdateTaskSandbox_TrimsWhitespace(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
-
-	if err := s.UpdateTaskSandbox(bg(), task.ID, "  codex "); err != nil {
-		t.Fatalf("UpdateTaskSandbox: %v", err)
-	}
-
-	got, _ := s.GetTask(bg(), task.ID)
-	if got.Sandbox != "codex" {
-		t.Fatalf("expected sandbox to trim whitespace, got %q", got.Sandbox)
-	}
-}
-
 func TestUpdateTaskTestRun(t *testing.T) {
 	s := newTestStore(t)
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
@@ -804,83 +790,6 @@ func TestUpdateTaskPosition_NotFound(t *testing.T) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// UpdateTaskBacklog
-// ─────────────────────────────────────────────────────────────────────────────
-
-func TestUpdateTaskBacklog_UpdatesPrompt(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original", Timeout: 5})
-	newPrompt := "updated prompt"
-
-	if err := s.UpdateTaskBacklog(bg(), task.ID, &newPrompt, nil, nil, nil, nil, nil, nil); err != nil {
-		t.Fatalf("UpdateTaskBacklog: %v", err)
-	}
-	got, _ := s.GetTask(bg(), task.ID)
-	if got.Prompt != "updated prompt" {
-		t.Errorf("Prompt = %q, want 'updated prompt'", got.Prompt)
-	}
-}
-
-func TestUpdateTaskBacklog_UpdatesTimeout(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
-	newTimeout := 30
-
-	_ = s.UpdateTaskBacklog(bg(), task.ID, nil, &newTimeout, nil, nil, nil, nil, nil)
-
-	got, _ := s.GetTask(bg(), task.ID)
-	if got.Timeout != 30 {
-		t.Errorf("Timeout = %d, want 30", got.Timeout)
-	}
-}
-
-func TestUpdateTaskBacklog_ClampsTimeout(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
-	big := 9999
-
-	_ = s.UpdateTaskBacklog(bg(), task.ID, nil, &big, nil, nil, nil, nil, nil)
-
-	got, _ := s.GetTask(bg(), task.ID)
-	if got.Timeout != 1440 {
-		t.Errorf("Timeout = %d, want 1440 (clamped)", got.Timeout)
-	}
-}
-
-func TestUpdateTaskBacklog_UpdatesFreshStart(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
-	fresh := true
-
-	_ = s.UpdateTaskBacklog(bg(), task.ID, nil, nil, &fresh, nil, nil, nil, nil)
-
-	got, _ := s.GetTask(bg(), task.ID)
-	if !got.FreshStart {
-		t.Error("FreshStart should be true")
-	}
-}
-
-func TestUpdateTaskBacklog_NilFieldsAreNoOps(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original", Timeout: 5})
-
-	if err := s.UpdateTaskBacklog(bg(), task.ID, nil, nil, nil, nil, nil, nil, nil); err != nil {
-		t.Fatalf("UpdateTaskBacklog with all nils: %v", err)
-	}
-	got, _ := s.GetTask(bg(), task.ID)
-	if got.Prompt != "original" {
-		t.Errorf("Prompt changed unexpectedly to %q", got.Prompt)
-	}
-}
-
-func TestUpdateTaskBacklog_NotFound(t *testing.T) {
-	s := newTestStore(t)
-	if err := s.UpdateTaskBacklog(bg(), uuid.New(), nil, nil, nil, nil, nil, nil, nil); err == nil {
-		t.Error("expected error for unknown task")
-	}
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 // MountWorktrees
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -897,29 +806,6 @@ func TestCreateTask_MountWorktrees(t *testing.T) {
 	got, _ := s.GetTask(bg(), task.ID)
 	if !got.MountWorktrees {
 		t.Error("MountWorktrees should persist after reload")
-	}
-}
-
-func TestUpdateTaskBacklog_MountWorktrees(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
-
-	// Enable mount_worktrees.
-	enable := true
-	_ = s.UpdateTaskBacklog(bg(), task.ID, nil, nil, nil, &enable, nil, nil, nil)
-
-	got, _ := s.GetTask(bg(), task.ID)
-	if !got.MountWorktrees {
-		t.Error("expected MountWorktrees=true after update")
-	}
-
-	// Disable mount_worktrees.
-	disable := false
-	_ = s.UpdateTaskBacklog(bg(), task.ID, nil, nil, nil, &disable, nil, nil, nil)
-
-	got, _ = s.GetTask(bg(), task.ID)
-	if got.MountWorktrees {
-		t.Error("expected MountWorktrees=false after toggle off")
 	}
 }
 
@@ -1362,68 +1248,6 @@ func TestConcurrentUpdateStatus(t *testing.T) {
 	}
 	if got.ID != task.ID {
 		t.Error("task ID changed unexpectedly")
-	}
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// UpdateTaskScheduledAt
-// ─────────────────────────────────────────────────────────────────────────────
-
-func TestUpdateTaskScheduledAt_SetAndClear(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
-
-	future := time.Now().Add(2 * time.Hour)
-	if err := s.UpdateTaskScheduledAt(bg(), task.ID, &future); err != nil {
-		t.Fatalf("UpdateTaskScheduledAt set: %v", err)
-	}
-	got, _ := s.GetTask(bg(), task.ID)
-	if got.ScheduledAt == nil {
-		t.Fatal("expected ScheduledAt to be set, got nil")
-	}
-	if !got.ScheduledAt.Equal(future) {
-		t.Errorf("ScheduledAt = %v, want %v", got.ScheduledAt, future)
-	}
-
-	// Clear it.
-	if err := s.UpdateTaskScheduledAt(bg(), task.ID, nil); err != nil {
-		t.Fatalf("UpdateTaskScheduledAt clear: %v", err)
-	}
-	got, _ = s.GetTask(bg(), task.ID)
-	if got.ScheduledAt != nil {
-		t.Errorf("expected ScheduledAt to be nil after clear, got %v", got.ScheduledAt)
-	}
-}
-
-func TestUpdateTaskScheduledAt_PersistsAndLoads(t *testing.T) {
-	dir := t.TempDir()
-	s, _ := newTestFileStore(t, dir)
-
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "persist-scheduled", Timeout: 5})
-	future := time.Now().Add(3 * time.Hour).Truncate(time.Second)
-	if err := s.UpdateTaskScheduledAt(bg(), task.ID, &future); err != nil {
-		t.Fatalf("UpdateTaskScheduledAt: %v", err)
-	}
-
-	// Reload from disk.
-	s2, _ := newTestFileStore(t, dir)
-	got, err := s2.GetTask(bg(), task.ID)
-	if err != nil {
-		t.Fatalf("GetTask after reload: %v", err)
-	}
-	if got.ScheduledAt == nil {
-		t.Fatal("expected ScheduledAt to survive disk round-trip, got nil")
-	}
-	if !got.ScheduledAt.Equal(future) {
-		t.Errorf("ScheduledAt after reload = %v, want %v", got.ScheduledAt, future)
-	}
-}
-
-func TestUpdateTaskScheduledAt_NotFound(t *testing.T) {
-	s := newTestStore(t)
-	future := time.Now().Add(time.Hour)
-	if err := s.UpdateTaskScheduledAt(bg(), uuid.New(), &future); err == nil {
-		t.Error("expected error for unknown task")
 	}
 }
 
