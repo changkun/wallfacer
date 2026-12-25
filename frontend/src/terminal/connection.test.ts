@@ -20,16 +20,17 @@ const decoder = new TextDecoder();
 function start() {
   let drawn = '';
   const onEnd = vi.fn();
+  const focus = vi.fn();
   const connection = useTerminalConnection({
     size: () => ({ cols: 80, rows: 24 }),
     write: (data) => { drawn += typeof data === 'string' ? data : decoder.decode(data); },
     clear: () => { drawn = ''; },
-    focus: () => {},
+    focus,
   }, onEnd);
   connection.connect();
   const socket = () => FakeSocket.all.at(-1)!;
   socket().onopen?.();
-  return { connection, socket, onEnd, drawn: () => drawn };
+  return { connection, socket, onEnd, focus, drawn: () => drawn };
 }
 const list = (...ids: string[]) => ({
   type: 'sessions', sessions: ids.map((id) => ({ id: id.replace('*', ''), active: id.endsWith('*') })),
@@ -89,6 +90,21 @@ describe('the terminal connection', () => {
     socket().prints('new');
     expect(drawn()).toMatch(/work[\s\S]*new/);
     expect(connection.tabs.value).toEqual([{ id: 'c', label: 'Shell 2', active: true }]);
+  });
+
+  it('takes the focus when it is opened, and not when it comes back by itself', () => {
+    const { socket, focus, connection } = start();
+    socket().says(list('a*'));
+    expect(focus).toHaveBeenCalled();
+    socket().onclose?.({ code: 1006 });
+    focus.mockClear();
+    vi.advanceTimersByTime(1000);
+    socket().onopen?.();
+    socket().says(list('c*'));
+    expect(focus).not.toHaveBeenCalled();
+    connection.add();
+    socket().says(list('c', 'd*'));
+    expect(focus).toHaveBeenCalled();
   });
 
   it('ends with the last shell and does not connect again', () => {
