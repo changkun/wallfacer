@@ -33,6 +33,7 @@ type Record struct {
 	Event     *calendar.Event `json:"event,omitzero"` // the one it comes from, as it was then
 	Brief     Brief           `json:"brief,omitzero"`
 	WriteUp   WriteUp         `json:"write_up"`
+	Sound     Sound           `json:"sound,omitzero"`
 	Proposals []Proposal      `json:"proposals"`
 }
 
@@ -58,6 +59,14 @@ type WriteUp struct {
 	// and with what it wrote.
 	Before string `json:"before,omitempty"`
 	After  string `json:"after,omitempty"`
+}
+
+// wantsMore lets a note that is written up be written up once more, because there is
+// something in it that the agent did not know.
+func (w *WriteUp) wantsMore() {
+	if w.State == Written {
+		w.State = NotWritten
+	}
 }
 
 // A WriteUpState says whether a note was written up.

@@ -35,9 +35,7 @@ func (f Folder) AddTranscript(id string, lines []Line) (Note, error) {
 	if err := f.addLines(id, &n.Record, lines); err != nil {
 		return Note{}, err
 	}
-	if n.WriteUp.State == Written {
-		n.WriteUp.State = NotWritten
-	}
+	n.WriteUp.wantsMore()
 	if err := f.writeRecord(id, n.Record); err != nil {
 		return Note{}, err
 	}
