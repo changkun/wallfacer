@@ -22,6 +22,7 @@ export const FAILURE: Record<FailureCategory, string> = {
   container_crash: 'The agent stopped unexpectedly',
   agent_error: 'The agent reported an error',
   sync_error: 'Could not be brought up to date with the base branch',
+  commit_error: 'The changes could not be committed',
   model_credential_missing: 'No access to the model',
   unknown: 'Unknown reason',
 };

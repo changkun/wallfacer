@@ -222,6 +222,9 @@ const (
 	FailureCategoryContainerCrash FailureCategory = "container_crash"
 	FailureCategoryAgentError     FailureCategory = "agent_error"
 	FailureCategorySyncError      FailureCategory = "sync_error"
+	// FailureCategoryCommit marks work that could not be committed or merged. A
+	// person has to look at the repository, so it has no auto-retry budget.
+	FailureCategoryCommit FailureCategory = "commit_error"
 	// FailureCategoryModelCredential marks an in-process run that was refused
 	// because no model credential is configured. Nothing ran, and a retry
 	// cannot succeed until a credential is set, so it has no auto-retry budget.
@@ -239,6 +242,7 @@ func ParseFailureCategory(raw string) (FailureCategory, bool) {
 		FailureCategoryContainerCrash,
 		FailureCategoryAgentError,
 		FailureCategorySyncError,
+		FailureCategoryCommit,
 		FailureCategoryModelCredential,
 		FailureCategoryUnknown:
 		return category, true

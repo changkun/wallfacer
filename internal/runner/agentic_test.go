@@ -532,3 +532,27 @@ func TestRun_StopAgentsInProcess(t *testing.T) {
 		t.Errorf("status = %v, %v, want cancelled", got.Status, err)
 	}
 }
+
+// TestRun_FailedCommitInProcess checks that a task whose work could not be
+// merged says so in its category, and keeps its answer.
+func TestRun_FailedCommitInProcess(t *testing.T) {
+	t.Parallel()
+	repo := NewRepo(t)
+	s, r := setupTestRunner(t, []string{repo})
+	r.envFile = writeEnvFile(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+graphtest.ServeModel(t)+"\n")
+	enableCommitMessageGeneration(t, r)
+	task := newToposPinnedTask(t, s, "change > marker.txt")
+	if err := s.UpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+	writeFakeFile(t, filepath.Join(repo, ".git"), "index.lock", "")
+	r.Run(task.ID, task.Prompt, "", false)
+	r.backgroundWg.Wait()
+	got, err := s.GetTask(t.Context(), task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != store.TaskStatusFailed || got.FailureCategory != store.FailureCategoryCommit || got.Result == nil || *got.Result == "" {
+		t.Errorf("status %s, category %q, result %v, want a failed commit and the answer", got.Status, got.FailureCategory, got.Result)
+	}
+}

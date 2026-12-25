@@ -78,6 +78,7 @@ Some failures pass by themselves. Such a task goes back to the backlog and is tr
 | The agent stopped unexpectedly | `container_crash` | twice |
 | Could not be brought up to date with the base branch | `sync_error` | twice |
 | The working copy could not be set up | `worktree_setup` | once |
+| The changes could not be committed | `commit_error` | no |
 | Ran out of time | `timeout` | no |
 | Budget used up | `budget_exceeded` | no |
 | The agent reported an error | `agent_error` | no |

@@ -30,6 +30,7 @@ func TestParseFailureCategory_KnownValues(t *testing.T) {
 		FailureCategoryContainerCrash,
 		FailureCategoryAgentError,
 		FailureCategorySyncError,
+		FailureCategoryCommit,
 		FailureCategoryModelCredential,
 		FailureCategoryUnknown,
 	}

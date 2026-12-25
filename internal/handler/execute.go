@@ -275,6 +275,10 @@ func (h *Handler) runCommitTransition(s *store.Store, taskID uuid.UUID, sessionI
 					return
 				}
 			}
+			// The status comes last, because others react to it.
+			if saveErr := s.SetTaskFailureCategory(bgCtx, taskID, store.FailureCategoryCommit); saveErr != nil {
+				logger.Handler.Error("save why the commit failed", "task", taskID, "error", saveErr)
+			}
 			if statusErr := s.UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed); statusErr != nil {
 				logger.Handler.Error("update task status to failed after commit error", "task", taskID, "error", statusErr)
 			}

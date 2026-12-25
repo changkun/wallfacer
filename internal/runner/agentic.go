@@ -170,7 +170,7 @@ func (x *taskRun) runInProcess(ctx context.Context) {
 	// A task without a workspace has no worktree, and nothing to commit.
 	if len(x.worktrees) > 0 {
 		if err := x.r.Commit(x.id, ""); err != nil {
-			x.r.failTask(x.taskRecord, failure{err: err, keep: true})
+			x.r.failTask(x.taskRecord, failure{err: err, category: store.FailureCategoryCommit, keep: true})
 			return
 		}
 	}

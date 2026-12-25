@@ -676,6 +676,10 @@ you could do before you can still do.
   the automation, and the chat about specs or a task used the built-in prompts,
   whatever was changed in Settings or in `~/.wallfacer/prompts/`.
 
+- A task whose work could not be committed or merged says so on its card. It has
+  the new category `commit_error`, where it had none or `unknown` before. It is
+  not tried again by itself.
+
 ## v0.6.1 - 2026-09-26
 
 ### Fixed
