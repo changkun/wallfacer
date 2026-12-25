@@ -21,8 +21,12 @@ describe('the addresses of the console', () => {
 
   // The board of a server in cloud mode was at /dashboard.
   it('leads from the former address of the board to the board', async () => {
+    // Stopped on the way, since the page itself takes seconds to load.
+    const ways: string[] = [];
+    const stop = router.beforeEach((to) => { ways.push(to.fullPath); return false; });
     await router.push('/dashboard?task=1');
-    expect(router.currentRoute.value.fullPath).toBe('/board?task=1');
+    stop();
+    expect(ways).toEqual(['/board?task=1']);
   });
 
   it('says so when no page has the address', () => {
