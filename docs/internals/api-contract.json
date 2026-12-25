@@ -789,7 +789,7 @@
       "method": "GET",
       "pattern": "/api/tasks/stream",
       "name": "StreamTasks",
-      "description": "SSE stream: full snapshot then incremental task-updated/task-deleted events.",
+      "description": "SSE stream of the open workspace's tasks: a snapshot of the live ones, then each change, and the switch to another workspace.",
       "tags": [
         "tasks"
       ],

@@ -61,6 +61,10 @@ func (s *Store) DeltasSince(seq int64) ([]pubsub.Sequenced[TaskDelta], bool) {
 	return s.hub.Since(seq)
 }
 
+// OpenID identifies this opening of the store. The numbers of its changes start
+// again with each, so a number means something only together with this id.
+func (s *Store) OpenID() string { return s.openID }
+
 // copyTask returns a standalone clone of t.
 func copyTask(t *Task) *Task {
 	cp := deepCloneTask(t)

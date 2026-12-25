@@ -203,7 +203,7 @@ func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[strin
 
 		// All tasks.
 		"ListTasks":                {serve: h.ListTasks},
-		"StreamTasks":              {serve: h.StreamTasks},
+		"StreamTasks":              {serve: h.StreamTasks, withoutStore: true},
 		"CreateTask":               {serve: h.CreateTask},
 		"BatchCreateTasks":         {serve: h.BatchCreateTasks},
 		"GenerateMissingTitles":    {serve: h.GenerateMissingTitles},

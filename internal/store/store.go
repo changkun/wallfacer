@@ -72,6 +72,8 @@ type Store struct {
 	// hub is the generic pub/sub hub for task change notifications.
 	// Every mutation that persists a task also calls hub.Publish via notify().
 	hub *pubsub.Hub[TaskDelta]
+	// openID tells this opening of the store from every other.
+	openID string
 
 	// Payload pruning limits. A value of 0 disables pruning for that field.
 	// Configured at startup from environment variables with fallback to the
@@ -107,6 +109,7 @@ type Store struct {
 func NewStore(backend StorageBackend) (*Store, error) {
 	s := &Store{
 		backend:             backend,
+		openID:              uuid.NewString(),
 		tasks:               make(map[uuid.UUID]*Task),
 		deleted:             make(map[uuid.UUID]*Task),
 		events:              make(map[uuid.UUID][]TaskEvent),

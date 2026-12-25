@@ -534,7 +534,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/tasks/stream", Name: "StreamTasks",
-		Description: "SSE stream: full snapshot then incremental task-updated/task-deleted events.",
+		Description: "SSE stream of the open workspace's tasks: a snapshot of the live ones, then each change, and the switch to another workspace.",
 		Tags:        []string{"tasks"},
 		KeyInURL:    true,
 	},
