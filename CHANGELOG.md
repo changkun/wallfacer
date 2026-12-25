@@ -60,6 +60,20 @@ committed: the commit log already holds that.
 - The connection that shares spec comments no longer sends the name of the
   computer or an identifier of the workspace. The service never used them.
 
+- Settings send only what was changed, so a change made elsewhere at the same
+  time stays, and a harness can be saved without touching another. A number
+  outside its range is refused beside its field with the range. A key can be
+  tested before it is saved, and leaving the page with something unsaved asks
+  first. The limits of a review and of tests at the same time have fields. The
+  system prompts have an entry in Settings, are named by what they do, and are
+  not lost without a question. The number of archived tasks per page is gone
+  from the page, since nothing uses it.
+
+- Analytics has two tabs, Cost and Time, and one period for both, which the
+  address keeps. The rows of every cost table add up to its total. Tokens read
+  from the cache and written to it are counted apart. The chart of the cost per
+  day has an axis and shows the value of a day on hover and with the arrow keys.
+
 ### API
 
 - `GET /api/explorer/file` and `GET /api/whiteboard` answer the version of what

@@ -1,88 +1,60 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue';
+// What the open workspace spent and how long its tasks took. One period holds
+// for everything on the page, and the address keeps it.
+import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import AnalyticsTabUsage from './AnalyticsTabUsage.vue';
-import AnalyticsTabCost from './AnalyticsTabCost.vue';
-import AnalyticsTabTiming from './AnalyticsTabTiming.vue';
+import { plural } from '../lib/format';
+import { useConfigStore } from '../stores/config';
+import AppSelect from '../ui/AppSelect.vue';
+import PageFrame from '../ui/PageFrame.vue';
+import PageTabs from '../ui/PageTabs.vue';
+import CostTab from './CostTab.vue';
+import TimeTab from './TimeTab.vue';
 
-type TabKey = 'usage' | 'analytics' | 'timing';
-
-const VALID_TABS: TabKey[] = ['usage', 'analytics', 'timing'];
+const TABS = [
+  { id: 'cost', label: 'Cost', also: ['usage', 'analytics'] },
+  { id: 'time', label: 'Time', also: ['timing'] },
+] as const;
 
 const route = useRoute();
 const router = useRouter();
+const config = useConfigStore();
 
-function normalizeTab(raw: unknown): TabKey {
-  const v = Array.isArray(raw) ? raw[0] : raw;
-  if (typeof v === 'string' && (VALID_TABS as string[]).includes(v)) {
-    return v as TabKey;
-  }
-  return 'usage';
-}
-
-const activeTab = computed<TabKey>(() => normalizeTab(route.query.tab));
-
-function selectTab(tab: TabKey) {
-  if (tab === activeTab.value) return;
-  router.replace({ query: { ...route.query, tab } });
-}
-
-onMounted(() => {
-  if (!route.query.tab) {
-    router.replace({ query: { ...route.query, tab: 'usage' } });
-  }
+const LONGEST = 3650;
+/** In days; 0 is all time. */
+const days = computed(() => {
+  const asked = route.query.days;
+  if (typeof asked === 'string' && /^\d+$/.test(asked) && Number(asked) <= LONGEST) return Number(asked);
+  return config.server?.agent_session_window_days ?? 30;
 });
-
-// Re-validate on direct URL edits.
-watch(() => route.query.tab, (raw) => {
-  const v = Array.isArray(raw) ? raw[0] : raw;
-  if (typeof v !== 'string' || !(VALID_TABS as string[]).includes(v)) {
-    router.replace({ query: { ...route.query, tab: 'usage' } });
-  }
+const periods = computed(() => {
+  const usual = [7, 30, 90, 365];
+  const all = usual.includes(days.value) || !days.value ? usual : [...usual, days.value].sort((a, b) => a - b);
+  return [...all.map((n) => ({ value: n, label: n === 1 ? 'Today' : `Last ${plural(n, 'day')}` })), { value: 0, label: 'All time' }];
 });
+const choose = (n: number) => router.replace({ query: { ...route.query, days: String(n) } });
 </script>
 
 <template>
-  <div class="analytics-page">
-    <div class="analytics-page__inner">
-      <div class="an-head">
-        <div>
-          <h1 class="an-title">Analytics</h1>
-          <p class="an-lede">Usage, spend, and execution timing across the workspace.</p>
-        </div>
-        <div class="tabs an-tabs" role="tablist">
-          <button
-            type="button"
-            class="tab"
-            :class="{ on: activeTab === 'usage' }"
-            role="tab"
-            :aria-selected="activeTab === 'usage'"
-            data-tab="usage"
-            @click="selectTab('usage')"
-          >Usage</button>
-          <button
-            type="button"
-            class="tab"
-            :class="{ on: activeTab === 'analytics' }"
-            role="tab"
-            :aria-selected="activeTab === 'analytics'"
-            data-tab="analytics"
-            @click="selectTab('analytics')"
-          >Tokens &amp; cost</button>
-          <button
-            type="button"
-            class="tab"
-            :class="{ on: activeTab === 'timing' }"
-            role="tab"
-            :aria-selected="activeTab === 'timing'"
-            data-tab="timing"
-            @click="selectTab('timing')"
-          >Execution timing</button>
-        </div>
-      </div>
-      <AnalyticsTabUsage v-if="activeTab === 'usage'" />
-      <AnalyticsTabCost v-else-if="activeTab === 'analytics'" />
-      <AnalyticsTabTiming v-else-if="activeTab === 'timing'" />
-    </div>
-  </div>
+  <PageFrame title="Analytics">
+    <template #actions>
+      <AppSelect :model-value="days" :options="periods" aria-label="Period" @update:model-value="choose" />
+    </template>
+    <PageTabs v-slot="{ tab }" label="Analytics" :tabs="TABS">
+      <CostTab v-if="tab === 'cost'" :days="days" />
+      <TimeTab v-else :days="days" />
+    </PageTabs>
+  </PageFrame>
 </template>
+
+<style scoped>
+:deep(.figures-page) {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+/* The numbers of the last period stay, fainter, until those of the new one come. */
+:deep(.stale) {
+  opacity: 0.55;
+}
+</style>

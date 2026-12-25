@@ -4,20 +4,11 @@ status: complete
 depends_on:
   - specs/shared/console-redesign/shell.md
 affects:
-  - frontend/src/settings/SettingsPage.vue
-  - frontend/src/settings/SettingsTabExecution.vue
-  - frontend/src/settings/SettingsTabAppearance.vue
-  - frontend/src/settings/SettingsTabSandbox.vue
-  - frontend/src/settings/SettingsTabGithub.vue
-  - frontend/src/settings/SettingsTabAbout.vue
-  - frontend/src/components/AppSelect.vue
-  - frontend/src/harness/HarnessSelect.vue
-  - frontend/src/styles/settings-page.css
-  - frontend/src/styles/settings-modal.css
-  - frontend/src/styles/forms.css
+  - frontend/src/settings/
+  - frontend/src/ui/PageTabs.vue
 effort: medium
 created: 2026-09-05
-updated: 2026-09-05
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
@@ -26,97 +17,97 @@ dispatched_task_id: null
 
 ## Overview
 
-Settings becomes the replichai settings shape: a title, underline tabs, and
-one `.card` per section with `.rows` of label, help text and control. The
-Appearance tab is where the new palette roster is picked, so this child also
-owns the `paper` preset's UI.
+One page for what holds for the whole installation. It has a tab for each
+subject, and each tab is a column of cards whose rows pair a name and a
+sentence with one control.
 
-## Current State
+## Page
 
-- `SettingsPage.vue`: eyebrow, title, `.set-grid` with a left `.set-side`
-  tab list and `.set-body`; `settings-page.css` (164) and
-  `settings-modal.css` (110, a leftover from when settings was a modal).
-- Tabs: Execution (452 lines: harness defaults, parallelism, timeouts,
-  budgets), Appearance (mode `.seg`, palette swatch grid), Sandbox (874
-  lines: Cella/host config, credentials), GitHub (74, 8 hex), About (293:
-  version, diagnostics, links).
-- `AppSelect.vue`, `HarnessSelect.vue` custom selects; `forms.css` inputs.
+`SettingsPage.vue` is a `PageFrame` of reading width with `PageTabs`:
+Execution, Harness, Appearance, GitHub, About. The address names the open tab
+(`?tab=`). `sandbox`, an earlier name of Harness, still opens it. An unknown
+name opens the first tab. A tab that was opened stays alive while another is
+looked at, so text that was typed is still there.
 
-## Components
+`SettingsCard.vue` is the card: a title with an optional icon and state, the
+rows, and an optional foot. Rows are the shared `.row`: name, sentence, and the
+control at the right edge.
 
-### Page
+## Saving
 
-Centered column max width 760px: `h1` on `--fs-2xl`, `.tabs` underline row
-(Execution, Appearance, Sandbox, GitHub, About) replacing the side list, and
-the active tab's cards below with `--gap-row` between cards.
-`settings-modal.css` is deleted; `settings-page.css` keeps only the column.
+`env.ts` holds the settings file as the server answers it, and sends a change
+as a patch with nothing but the changed fields. A field that is left out keeps
+its value on the server, and an empty model or address goes back to the default.
+After a change both the file and `/api/config` are read again.
 
-### Rows
+- **Numbers** (`NumberSetting.vue`) save when the person leaves the field or
+  presses Enter. A number outside its range is refused beside the field with
+  the range, and the typed text stays. The ranges are those of the server. When
+  the server refuses with another range, that one is shown.
+- **Switches and lists** save at once and show the stored value until the
+  server has taken the new one.
+- **Harness cards** save on a button, because a new key is tested before it
+  replaces one that works. Leaving the page with something unsaved asks first.
 
-Every setting is a `.row`: a 22px tinted glyph square, label `--ink` 13px 500,
-help text `.muted` 12px under it, control right-aligned. Controls: `.seg` for
-two to four states, `.field` for text and numbers, `AppSelect`/`HarnessSelect`
-restyled as `.field` triggers with a `.card` `--sh-pop` popover of `.rows`,
-toggles as the two-state `.seg`. Destructive rows (revoke, clear) use
-`.btn.sm.ghost.danger` and sit last in their card.
+A setting that is also shown elsewhere has one source. The automation switches
+are the ones of the board, the theme and the colors come from the `prefs`
+store.
 
-### Appearance
+When the settings cannot be loaded, the page says so and shows no values.
 
-Mode as `.seg` Auto / Light / Dark with glyphs. Palette as a row of swatch
-buttons: each a 44px `.card` showing the four swatches from `PALETTES`, name
-under it, selected with an `--accent-line` border and `--accent-soft` fill.
-The roster comes from the prefs store so `paper` appears without a template
-change.
+## Execution
 
-### About
+Automation (the five switches, and how many commits a push waits for), Limits
+(tasks and tests at the same time, minutes between summaries), Review (critics,
+rounds, tokens), System prompts, and the two actions for older tasks, which
+write missing titles and summaries.
 
-Version and build as a `.card` with `.rows` (mono values, copy `.icon-btn`),
-diagnostics as `.rows` with state pills, links as `.link`s.
+## System prompts
 
-## Testing Strategy
+`SystemPromptsEditor.vue` is a dialog that Settings and the command palette
+open. A list names each prompt by what it does and marks the changed ones; a
+sentence says when it is used. The text can be edited and previewed. The
+preview shows the tags in a prompt as text. A prompt that is no valid template
+is refused beside the text. Restoring the original, choosing another prompt
+with unsaved text, and closing with unsaved text each ask first.
 
-- `components/settings/SettingsTabAppearance.test.ts`: swatch list equals
-  `PALETTES`, click sets `prefs.palette`, mode seg sets `prefs.theme`.
-- `views/SettingsPage.test.ts`: tab from the route query, one tab body at a
-  time.
-- `tests/designSystem.test.ts`: `SettingsTabGithub.vue` and the settings
-  styles have no hex literal; `settings-modal.css` and `forms.css` no longer
-  exist.
-- `checks.mjs` scene `settings`: column width ≤ 760, tabs row present, every
-  `.row` control right edge aligned within 1px, switch each tab without page
-  errors, Appearance shows six swatches. Screenshots `settings` light and
-  dark, `settings-appearance`.
+## Harness
 
-## Outcome
+The first card has the default harness and where keys are kept. Then there is a
+card per harness (`HarnessCard.vue`), described by a table in
+`harnessFields.ts`: its fields, its sign-in, and what it does without a key. A
+card shows why the server cannot use the harness. A stored key is never sent
+back: the field is empty and names the masked key as its placeholder. Test runs
+with what is typed, and shows its result in the card.
 
-**Status:** complete, 2026-09-05. Commit `7ca61208`.
+## Appearance
 
-**What shipped.** `SettingsPage.vue` is a 760px column with a title, the
-`.tab` strip and one tab body at a time; the side tab list and
-`settings-modal.css` are gone (the trash banner rules it held moved to
-`modal.css` on tokens). Every tab is cards of `.set-row`s: label, help and
-a right-aligned control. Execution groups Automation (a `SettingToggle`
-per watcher), Limits, Auto push and Maintenance. Appearance is one card: the
-mode as a `.seg` with glyphs and the six-palette roster as 44px swatch cards
-read from the prefs store, so `paper` appears without a template change.
-Harness is one card per harness with mono `.field`s, the sign-in as the ink
-button (a ghost once credentials exist), Test in the card foot, a routing
-card and a Save / Revert foot. GitHub and About are cards with rows and
-pills. `AppSelect` and `HarnessSelect` triggers are fields with popover-card
-menus. `SettingsTabAppearance.test.ts` and `SettingsPage.test.ts` cover the
-roster, the picks, the query-driven tab and the single body; the `settings`
-scene asserts the column width, the active tab, control alignment, every tab
-without errors and six swatches. `make ui-test` passes thirteen scenes.
+The theme (Light, Dark, System) as a segmented control, and the palettes of the
+`prefs` store as a group of radio buttons that each show their colors.
 
-**Decisions made during implementation.**
-- Rows carry no per-setting glyph: 30 settings would need 30 icons for a
-  cue the label already gives.
-- A two-state toggle is a segmented Off / On with `role="switch"`, in
-  `SettingToggle.vue`, rather than a checkbox or a custom switch.
-- The harness cards keep every field id (`env-*`) so nothing that targets
-  them by id changes.
+## GitHub
 
-**Deviations from the spec.** None material; the glyph column is dropped as
-above.
+GitHub is connected in the latere.ai account. The tab signs in to it, shows the
+connected account, and leads to the page that manages it. When the connection
+cannot be read, it says that and not that there is none.
 
-**Follow-ups.** None beyond the sibling specs.
+## About
+
+The version, address, source and license, and what the server answers about the
+present: agents running, tasks by status, memory, and a row while the starting
+of agents is suspended.
+
+## Tests
+
+The tests in `src/settings/` drive the page as a person does and look at what
+the server was sent: `settings.test.ts`, `harness.test.ts`, `github.test.ts`,
+`systemPrompts.test.ts`. `src/ui/PageTabs.test.ts` covers the tabs. The scene
+`settings` in `scripts/ui-shots/checks.mjs` opens every tab in a browser.
+
+## Decisions
+
+- Rows have no icon. The name already says what an icon would.
+- Names of environment variables are in the guide and not on the page.
+- A model name with a space is refused, because no provider has one.
+- The language of the console is not a setting, since its text is in English
+  only.

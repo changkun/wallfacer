@@ -1,15 +1,11 @@
-// Known model identifiers shown in the SettingsTabSandbox datalists.
-//
-// The legacy UI listed the same names hardcoded; we keep them in one place
-// so the Claude and Codex tabs can re-import without duplication. Lists are
-// ordered "newest first" so the most likely choice appears at the top of
-// the suggestion popover.
-//
-// `default_for_base_url` returns the list to surface for a given base URL —
-// custom (self-hosted) endpoints get an empty list so the user can type any
-// model name without the suggestion being misleading.
+// Names of models that the model fields suggest, newest first. Another address
+// than the vendor's own has models of its own, so nothing is suggested for it.
 
 export const CLAUDE_MODELS = [
+  'claude-opus-5-6',
+  'claude-fable-5-2',
+  'claude-sonnet-5-6',
+  'claude-haiku-5-5',
   'claude-opus-5',
   'claude-sonnet-5',
   'claude-opus-4-8',

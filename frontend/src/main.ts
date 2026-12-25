@@ -13,8 +13,6 @@ import './styles/topbar.css';
 import './styles/dock.css';
 import './styles/primitives.css';
 import './styles/modal.css';
-import './styles/analytics.css';
-import './styles/settings-page.css';
 import './styles/task-detail.css';
 import './styles/mermaid.css';
 import './styles/search.css';

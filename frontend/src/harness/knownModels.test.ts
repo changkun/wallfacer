@@ -28,7 +28,7 @@ describe('CLAUDE_MODELS', () => {
     // name here becomes a 404 from the API. IDs are claude-<tier>-<major>
     // with an optional minor, nothing else.
     for (const id of CLAUDE_MODELS) {
-      expect(id).toMatch(/^claude-(opus|sonnet|haiku)-\d(-\d)?$/);
+      expect(id).toMatch(/^claude-(opus|fable|sonnet|haiku)-\d(-\d)?$/);
     }
   });
 });

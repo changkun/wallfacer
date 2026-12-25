@@ -214,6 +214,8 @@ export interface ServerConfig {
   autosync: boolean;
   autopush: boolean;
   max_parallel: number;
+  /** The period Analytics opens with, in days; 0 is all time. */
+  agent_session_window_days?: number;
   sandboxes: string[];
   // Per-harness usability: id -> installed & activated. Absent = treat as usable.
   sandbox_usable?: Record<string, boolean>;
