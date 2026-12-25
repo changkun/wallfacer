@@ -100,6 +100,37 @@ func (r *Runner) collectAllWorktrees(ctx context.Context) {
 	}
 }
 
+// discardWork stops the agents of all tasks of a store and removes their
+// worktrees and branches, for a workspace that is deleted. The commit of a task
+// that is being merged goes on, and removes its worktrees itself.
+func (r *Runner) discardWork(s *store.Store) {
+	ctx := context.WithoutCancel(r.shutdownCtx)
+	tasks, err := s.ListTasks(ctx, true)
+	if err != nil {
+		logger.Runner.Warn("discard work: list tasks", "error", err)
+	}
+	deleted, err := s.ListDeletedTasks(ctx)
+	if err != nil {
+		logger.Runner.Warn("discard work: list deleted tasks", "error", err)
+	}
+	for _, task := range append(tasks, deleted...) {
+		switch task.Status {
+		case store.TaskStatusCommitting:
+			continue
+		case store.TaskStatusInProgress:
+			if err := s.CancelTask(ctx, task.ID); err != nil {
+				logger.Runner.Warn("discard work: cancel the task", "task", task.ID, "error", err)
+			}
+			r.StopAgents(task.ID)
+		}
+		if len(task.WorktreePaths) > 0 {
+			r.worktreeMu.Lock()
+			r.cleanupWorktrees(r.recordIn(s, task.ID), task.WorktreePaths, task.BranchName)
+			r.worktreeMu.Unlock()
+		}
+	}
+}
+
 // collectWorktrees removes the worktrees of the tasks of one store that are
 // over: cancelled and deleted ones, whose work was given up, and those done,
 // unless a worktree holds work that is nowhere else. An archived task that

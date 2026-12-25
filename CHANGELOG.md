@@ -663,6 +663,10 @@ you could do before you can still do.
   in what the test and the review are shown. They were left out, and were
   committed unseen.
 
+- Deleting a workspace also removes the working copies and the branches of its
+  tasks, and stops the agents that work on them. They stayed on the disk and in
+  the repositories, where nothing would remove them any more.
+
 ## v0.6.1 - 2026-09-26
 
 ### Fixed

@@ -362,6 +362,9 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 	r.backend = hb
 	r.reg = cfg.Reg
 
+	if r.workspaceManager != nil {
+		r.workspaceManager.OnDelete(r.discardWork)
+	}
 	return r
 }
 
