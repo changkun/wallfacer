@@ -224,52 +224,6 @@ func TestTaskPR_CreateRefusesABrokenBody(t *testing.T) {
 	}
 }
 
-func TestTaskPR_CommentGoesToTheOpenPull(t *testing.T) {
-	t.Parallel()
-	f := newTaskPRFixture(t, map[string]http.HandlerFunc{
-		"GET /repos/o/r/pulls":              reply(http.StatusOK, openPull),
-		"POST /repos/o/r/issues/7/comments": reply(http.StatusCreated, `{"html_url":"https://github.com/o/r/pull/7#issuecomment-1"}`),
-	})
-	rec := f.post(f.id, "/pr/comment", `{"body":"ready"}`)
-	wantReply(t, rec, http.StatusOK, `{"html_url":"https://github.com/o/r/pull/7#issuecomment-1"}`)
-	if f.sent["body"] != "ready" {
-		t.Errorf("comment sent to GitHub = %v, want ready", f.sent["body"])
-	}
-}
-
-func TestTaskPR_CommentRefusals(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		name, request string
-		routes        map[string]http.HandlerFunc
-		code          int
-		text          string
-	}{
-		{"malformed body", `{`, nil, http.StatusBadRequest, `"invalid_body"`},
-		{"blank comment", `{"body":"  "}`, nil, http.StatusBadRequest, `"github_comment_empty"`},
-		{
-			"no pull request yet", `{"body":"x"}`,
-			map[string]http.HandlerFunc{"GET /repos/o/r/pulls": reply(http.StatusOK, `[]`)},
-			http.StatusConflict, `"task_no_pull_request"`,
-		},
-		{
-			"comment rejected", `{"body":"x"}`,
-			map[string]http.HandlerFunc{
-				"GET /repos/o/r/pulls":              reply(http.StatusOK, openPull),
-				"POST /repos/o/r/issues/7/comments": reply(http.StatusNotFound, `{}`),
-			},
-			http.StatusNotFound, `"github_not_found"`,
-		},
-	}
-	f := newTaskPRFixture(t, nil)
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			f.routes = tc.routes
-			wantReply(t, f.post(f.id, "/pr/comment", tc.request), tc.code, tc.text)
-		})
-	}
-}
-
 // The pull request routes need a known task and a connected account, and the ones
 // that change something a GitHub branch. They ask GitHub for nothing otherwise.
 func TestTaskPR_Preconditions(t *testing.T) {
@@ -279,7 +233,6 @@ func TestTaskPR_Preconditions(t *testing.T) {
 	}{
 		{"status", http.MethodGet, "/pr", ""},
 		{"create", http.MethodPost, "/pr", ""},
-		{"comment", http.MethodPost, "/pr/comment", `{"body":"x"}`},
 	}
 	f := newTaskPRFixture(t, nil)
 	for _, ep := range endpoints {
@@ -350,7 +303,6 @@ func TestTaskPR_GitHubErrorsKeepTheirMeaning(t *testing.T) {
 			wantReply(t, f.get(f.id, "/pr"), tc.code, tc.text)
 			if tc.github == http.StatusNotFound {
 				wantReply(t, f.post(f.id, "/pr", ""), tc.code, tc.text)
-				wantReply(t, f.post(f.id, "/pr/comment", `{"body":"x"}`), tc.code, tc.text)
 			}
 		})
 	}

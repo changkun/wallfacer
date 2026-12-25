@@ -27,10 +27,6 @@ var (
 		"The task has no branch in a repository on GitHub, so it can have no pull request.")
 	failTaskBranchNotPushed = newFailure(http.StatusConflict, "task_branch_not_pushed",
 		"The branch of the task is not on GitHub. Push it first, then open the pull request.")
-	failTaskWithoutPull = newFailure(http.StatusConflict, "task_no_pull_request",
-		"The branch of the task has no open pull request. Open one first.")
-	failPullCommentEmpty = newFailure(http.StatusBadRequest, "github_comment_empty",
-		"The comment is empty. Write something first.")
 )
 
 // taskPullRequest answers for the branch of a task.
@@ -195,39 +191,6 @@ func (b *Board) CreateTaskPR(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		logger.Handler.WarnContext(r.Context(), "the pull request of a task is not stored", "task", id, "error", err)
 	}
 	httpjson.Write(w, http.StatusOK, newTaskPull(pull))
-}
-
-// TaskPRComment posts a comment to the task's PR.
-func (b *Board) TaskPRComment(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	_, branch, ok := b.taskForPR(w, r, id)
-	if !ok {
-		return
-	}
-	body, ok := decodeBody[struct {
-		Body string `json:"body"`
-	}](w, r)
-	if !ok {
-		return
-	}
-	if strings.TrimSpace(body.Body) == "" {
-		fail(w, r, failPullCommentEmpty, nil)
-		return
-	}
-	pull, err := b.github.PullOf(r.Context(), branch.repo, branch.name)
-	if err != nil {
-		failGitHub(w, r, err)
-		return
-	}
-	if pull == nil {
-		fail(w, r, failTaskWithoutPull, nil)
-		return
-	}
-	address, err := b.github.Comment(r.Context(), branch.repo, pull.Number, body.Body)
-	if err != nil {
-		failGitHub(w, r, err)
-		return
-	}
-	httpjson.Write(w, http.StatusOK, pullComment{URL: address})
 }
 
 // prTitleForTask derives a PR title from the task, preferring its title, then a

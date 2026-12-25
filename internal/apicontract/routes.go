@@ -786,11 +786,6 @@ var Routes = []Route{
 		Tags:        []string{"tasks", "github"},
 	},
 	{
-		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/pr/comment", Name: "TaskPRComment",
-		Description: "Post a comment to the task's pull request.",
-		Tags:        []string{"tasks", "github"},
-	},
-	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/logs", Name: "StreamLogs",
 		Description: "Transcript of a task as text: the saved turns, then the running one live.",
 		Tags:        []string{"tasks"},

@@ -255,14 +255,13 @@ func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs, cloudMo
 		"ReviewTranscript": {board: handler.WithTask((*handler.Board).ReviewTranscript)},
 		"TaskTrace":        {board: handler.WithTask((*handler.Board).TaskTrace)},
 
-		"TaskCommits":   {board: handler.WithTask((*handler.Board).TaskCommits)},
-		"TaskDiff":      {board: handler.WithTask((*handler.Board).TaskDiff)},
-		"TaskShipping":  {board: handler.WithTask((*handler.Board).TaskShipping)},
-		"TaskPRStatus":  {board: handler.WithTask((*handler.Board).TaskPRStatus)},
-		"CreateTaskPR":  {board: handler.WithTask((*handler.Board).CreateTaskPR)},
-		"TaskPRComment": {board: handler.WithTask((*handler.Board).TaskPRComment)},
-		"StreamLogs":    {board: handler.WithTask((*handler.Board).StreamLogs)},
-		"GetTurnUsage":  {board: handler.WithTask((*handler.Board).GetTurnUsage)},
+		"TaskCommits":  {board: handler.WithTask((*handler.Board).TaskCommits)},
+		"TaskDiff":     {board: handler.WithTask((*handler.Board).TaskDiff)},
+		"TaskShipping": {board: handler.WithTask((*handler.Board).TaskShipping)},
+		"TaskPRStatus": {board: handler.WithTask((*handler.Board).TaskPRStatus)},
+		"CreateTaskPR": {board: handler.WithTask((*handler.Board).CreateTaskPR)},
+		"StreamLogs":   {board: handler.WithTask((*handler.Board).StreamLogs)},
+		"GetTurnUsage": {board: handler.WithTask((*handler.Board).GetTurnUsage)},
 
 		"ServeOutput": {board: handler.WithTask(func(b *handler.Board, w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 			b.ServeOutput(w, r, id, r.PathValue("filename"))

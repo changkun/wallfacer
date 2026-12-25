@@ -19,6 +19,8 @@ var (
 		"A pull request needs a title, its branch and the branch to merge it into.")
 	failGitHubCommentNumber = newFailure(http.StatusBadRequest, "github_comment_number_missing",
 		"Give the number of the pull request or issue to comment on.")
+	failPullCommentEmpty = newFailure(http.StatusBadRequest, "github_comment_empty",
+		"The comment is empty. Write something first.")
 )
 
 // splitRepo parses "owner/name". It answers the request when it returns false.
@@ -77,8 +79,6 @@ type createCommentRequest struct {
 }
 
 // pullComment is a comment that was written.
-//
-//ts:export TaskPullComment
 type pullComment struct {
 	URL string `json:"html_url"`
 }

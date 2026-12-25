@@ -128,7 +128,6 @@ func TestBuildMux_TaskOfAnotherPerson(t *testing.T) {
 		"MoveTask":       {body: `{"after":null}`},
 		"UpdateTask":     {body: `{"tags":["x"]}`},
 		"SubmitFeedback": {body: `{"message":"go on"}`},
-		"TaskPRComment":  {body: `{"body":"done"}`},
 
 		"UpdateRoutine":         {body: `{"title":"x"}`, want: noRoutine},
 		"UpdateRoutineSchedule": {body: `{"enabled":false}`, want: noRoutine},

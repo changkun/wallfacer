@@ -1915,11 +1915,6 @@ export interface TaskPull {
   html_url: string;
 }
 
-/** pullComment is a comment that was written. */
-export interface TaskPullComment {
-  html_url: string;
-}
-
 /** taskPullRequest answers for the branch of a task. */
 export interface TaskPullRequest {
   /**
