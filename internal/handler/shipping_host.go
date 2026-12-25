@@ -91,6 +91,9 @@ func jobOf(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	return job, true
 }
 
+// logShown is how much of a log the page gets, in bytes.
+const logShown = 16 << 10
+
 // ShippingCheckLog answers with the end of the log of a check, up to its last
 // error.
 func (b *Board) ShippingCheckLog(w http.ResponseWriter, r *http.Request) {
@@ -102,7 +105,7 @@ func (b *Board) ShippingCheckLog(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	log, err := b.github.Log(r.Context(), place.Repo, job)
+	log, err := b.github.Log(r.Context(), place.Repo, job, logShown)
 	if err != nil {
 		failGitHub(w, r, err)
 		return
@@ -178,8 +181,8 @@ func (b *Board) MergePull(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	known := b.shipped.Get(r.Context(), place, "", nil, shippingAge)
-	i := slices.IndexFunc(known.State.Pulls, func(p github.Pull) bool { return p.Number == req.Number && p.State == github.PullOpen })
-	if i < 0 {
+	pull, open := openPull(known.State, req.Number)
+	if !open {
 		if known.Err != nil {
 			failGitHub(w, r, known.Err)
 			return
@@ -187,12 +190,20 @@ func (b *Board) MergePull(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failPullGone, nil)
 		return
 	}
-	if err := b.github.Merge(r.Context(), known.State.Pulls[i].ID, req.Head, req.Way); err != nil {
+	if err := b.github.Merge(r.Context(), pull.ID, req.Head, req.Way); err != nil {
 		failSaid(w, r, failMerge, err)
 		return
 	}
 	b.shipped.Forget(place)
 	httpjson.Write(w, http.StatusOK, savedResponse{Status: "ok"})
+}
+
+func openPull(s github.State, number int) (github.Pull, bool) {
+	i := slices.IndexFunc(s.Pulls, func(p github.Pull) bool { return p.Number == number && p.State == github.PullOpen })
+	if i < 0 {
+		return github.Pull{}, false
+	}
+	return s.Pulls[i], true
 }
 
 // failSaid answers with f and with the reason that GitHub gives in its own words.

@@ -40,6 +40,16 @@ type Pull struct {
 	Auto       bool // GitHub merges it when it is ready
 	Queue      *Place
 	UpdatedAt  time.Time
+	// Reviews are the newest reviews that say something about the code, oldest
+	// first. They are only known of a pull request that was asked for.
+	Reviews []ReviewMark
+}
+
+// A ReviewMark names a review without what it says.
+type ReviewMark struct {
+	ID string
+	// Known reports that its author may write to the repository.
+	Known bool
 }
 
 // PullState is whether a pull request is open.
@@ -89,6 +99,12 @@ const pullFields = `fragment pull on PullRequest {
 	` + rollupFields + `
 }`
 
+// askedFields are what is only read of the pull requests of tasks: 50 others with
+// their reviews would make the query cost four times as much.
+const askedFields = `fragment asked on PullRequest {
+	reviews(last: 20) { nodes { id state body authorCanPushToRepository comments(first: 1) { nodes { replyTo { id } } } } }
+}`
+
 type account struct {
 	Login string `json:"login"`
 }
@@ -128,7 +144,49 @@ type pullNode struct {
 			Reviewer *account `json:"requestedReviewer"`
 		} `json:"nodes"`
 	} `json:"reviewRequests"`
-	Rollup *rollup `json:"statusCheckRollup"`
+	Rollup *rollup      `json:"statusCheckRollup"`
+	Said   *reviewMarks `json:"reviews"`
+}
+
+type reviewMarks struct {
+	Nodes []struct {
+		ID       string `json:"id"`
+		State    string `json:"state"`
+		Body     string `json:"body"`
+		CanPush  bool   `json:"authorCanPushToRepository"`
+		Comments struct {
+			Nodes []struct {
+				ReplyTo *struct{} `json:"replyTo"`
+			} `json:"nodes"`
+		} `json:"comments"`
+	} `json:"nodes"`
+}
+
+// marks returns the reviews that have to be answered with a change. GitHub also
+// makes a review of each reply in a thread, which only goes on talking.
+func (r *reviewMarks) marks() []ReviewMark {
+	var marks []ReviewMark
+	for _, n := range r.Nodes {
+		comments := len(n.Comments.Nodes) > 0 && n.Comments.Nodes[0].ReplyTo == nil
+		if wants(n.State, n.Body, comments) {
+			marks = append(marks, ReviewMark{ID: n.ID, Known: n.CanPush})
+		}
+	}
+	return marks
+}
+
+// wants reports whether a review says something about the code. An approval with
+// a friendly word does not.
+func wants(state, body string, comments bool) bool {
+	switch state {
+	case "CHANGES_REQUESTED":
+		return true
+	case "APPROVED":
+		return comments
+	case "COMMENTED":
+		return comments || strings.TrimSpace(body) != ""
+	}
+	return false
 }
 
 // ghost is the name GitHub shows for an account that was deleted.
@@ -172,6 +230,9 @@ func (n pullNode) pull(me string) Pull {
 		p.Review = ReviewChanges
 	case n.Review == "REVIEW_REQUIRED":
 		p.Review = ReviewNeeded
+	}
+	if n.Said != nil {
+		p.Reviews = n.Said.marks()
 	}
 	for _, r := range n.Requests.Nodes {
 		p.WaitsForMe = p.WaitsForMe || r.Reviewer != nil && r.Reviewer.Login == me

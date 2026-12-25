@@ -80,7 +80,15 @@ func TestStateOfARepository(t *testing.T) {
 			"release": {"url": "https://example.com/v0.7.0", "isDraft": false}
 		},
 		"asked": [
-			{"id": "PR_8", "number": 8, "state": "OPEN"},
+			{"id": "PR_8", "number": 8, "state": "OPEN", "reviews": {"nodes": [
+				{"id": "R1", "state": "CHANGES_REQUESTED", "authorCanPushToRepository": true},
+				{"id": "R2", "state": "COMMENTED", "body": "Why not a set?"},
+				{"id": "R3", "state": "COMMENTED", "comments": {"nodes": [{"replyTo": {"id": "C1"}}]}},
+				{"id": "R4", "state": "COMMENTED", "comments": {"nodes": [{"replyTo": null}]}},
+				{"id": "R5", "state": "APPROVED", "body": "Nice"},
+				{"id": "R6", "state": "APPROVED", "comments": {"nodes": [{"replyTo": null}]}},
+				{"id": "R7", "state": "DISMISSED", "body": "No"}
+			]}},
 			{"id": "PR_3", "number": 3, "state": "MERGED", "headRefOid": "h3", "mergeCommit": {"oid": "c2"}},
 			null
 		]
@@ -111,6 +119,7 @@ func TestStateOfARepository(t *testing.T) {
 			ID: "PR_8", Number: 8, Title: "New logo", URL: "u8", Author: "octo", Branch: "task/logo", Head: "h8", State: github.PullOpen,
 			Checks: github.Checks{State: github.CheckPassed, Passed: 5}, Review: github.ReviewApproved, Ready: true,
 			Queue: &github.Place{Position: 1, Seconds: 360}, UpdatedAt: time.Date(2026, 12, 25, 10, 0, 0, 0, time.UTC),
+			Reviews: []github.ReviewMark{{ID: "R1", Known: true}, {ID: "R2"}, {ID: "R4"}, {ID: "R6"}},
 		},
 		{
 			ID: "PR_11", Number: 11, Title: "Faster search", Author: "ghost", State: github.PullOpen, Fork: true, Conflict: true, Auto: true,
@@ -193,14 +202,14 @@ func TestLogEndsWithTheError(t *testing.T) {
 			line("\x1b[31m--- FAIL: TestCode\x1b[0m") + line("    code_test.go:88: still works") + line("##[error]Process completed with exit code 1.") +
 			line("Post job cleanup.")))
 	})
-	log, err := open(gh, gh.Connected("octo")).Log(t.Context(), tally, 74)
+	log, err := open(gh, gh.Connected("octo")).Log(t.Context(), tally, 74, 16<<10)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := "--- FAIL: TestCode\n    code_test.go:88: still works\nProcess completed with exit code 1."; !strings.HasSuffix(log, want) {
 		t.Errorf("the log ends with %q", log[max(0, len(log)-200):])
 	}
-	if len(log) > github.LogLimit || !strings.HasPrefix(log, "ok  \tpackage 日本語\n") {
+	if len(log) > 16<<10 || !strings.HasPrefix(log, "ok  \tpackage 日本語\n") {
 		t.Errorf("%d bytes that begin with %q", len(log), log[:40])
 	}
 }

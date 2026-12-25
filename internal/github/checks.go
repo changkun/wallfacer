@@ -214,17 +214,14 @@ func (n checkNode) check() Check {
 	return c
 }
 
-// LogLimit is how much of a log is given, in bytes.
-const LogLimit = 16 << 10
-
-// Log returns the end of the log of a job in Actions, up to the last error. What
-// follows it is only the tidying up.
-func (c *Connection) Log(ctx context.Context, repo Repo, job int64) (string, error) {
+// Log returns the end of the log of a job in Actions, up to the last error, in at
+// most limit bytes. What follows the error is only the tidying up.
+func (c *Connection) Log(ctx context.Context, repo Repo, job int64, limit int) (string, error) {
 	var log []byte
 	if err := c.rest(ctx, http.MethodGet, repo.path("/actions/jobs/%d/logs", job), nil, &log); err != nil {
 		return "", fmt.Errorf("read the log of the job %d: %w", job, err)
 	}
-	return endOfLog(string(log)), nil
+	return endOfLog(string(log), limit), nil
 }
 
 // Each line of a log begins with its time.
@@ -233,7 +230,7 @@ var logTime = regexp.MustCompile(`(?m)^\x{FEFF}?\d{4}-\d\d-\d\dT[\d:.]+Z ?`)
 // A color, or another command to a terminal.
 var logColor = regexp.MustCompile(`\x1b\[[0-9;]*[A-Za-z]`)
 
-func endOfLog(log string) string {
+func endOfLog(log string, limit int) string {
 	log = logColor.ReplaceAllString(logTime.ReplaceAllString(strings.ReplaceAll(log, "\r\n", "\n"), ""), "")
 	if at := strings.LastIndex(log, "##[error]"); at >= 0 {
 		line, _, _ := strings.Cut(log[at:], "\n")
@@ -248,7 +245,7 @@ func endOfLog(log string) string {
 		line = strings.TrimPrefix(line, "##[group]")
 		kept.WriteString(strings.TrimPrefix(line, "##[error]"))
 	}
-	return lastLines(strings.TrimSpace(kept.String()), LogLimit)
+	return lastLines(strings.TrimSpace(kept.String()), limit)
 }
 
 // lastLines returns the whole lines at the end of s that have at most n bytes

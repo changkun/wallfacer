@@ -118,9 +118,9 @@ const stateQuery = `query($owner: String!, $name: String!, $branch: String!, $re
 		}
 		release(tagName: $tag) @include(if: $ofTag) { url isDraft }
 	}
-	asked: nodes(ids: $asked) { ...pull }
+	asked: nodes(ids: $asked) { ...pull ...asked }
 }
-` + pullFields
+` + pullFields + "\n" + askedFields
 
 type stateAnswer struct {
 	Viewer struct {
@@ -240,8 +240,14 @@ func (c *Connection) State(ctx context.Context, repo Repo, branch, tag string, a
 		s.Pulls = append(s.Pulls, n.pull(s.Login))
 	}
 	for _, n := range answer.Asked {
-		if n != nil && n.ID != "" && !slices.ContainsFunc(s.Pulls, func(p Pull) bool { return p.ID == n.ID }) {
-			s.Pulls = append(s.Pulls, n.pull(s.Login))
+		if n == nil || n.ID == "" {
+			continue
+		}
+		asked := n.pull(s.Login)
+		if i := slices.IndexFunc(s.Pulls, func(p Pull) bool { return p.ID == n.ID }); i >= 0 {
+			s.Pulls[i].Reviews = asked.Reviews
+		} else {
+			s.Pulls = append(s.Pulls, asked)
 		}
 	}
 	for _, n := range r.Deployments.Nodes {
