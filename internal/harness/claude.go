@@ -40,9 +40,6 @@ func (claudeHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
 	if req.SessionID != "" {
 		argv = append(argv, "--resume", req.SessionID)
 	}
-	if req.SystemPrompt != "" {
-		argv = append(argv, "--append-system-prompt", req.SystemPrompt)
-	}
 	return argv, nil, nil
 }
 
@@ -84,14 +81,13 @@ type claudeStreamLine struct {
 }
 
 // ParseEvent maps one NDJSON line of claude output to a canonical Event.
-// Lines that do not match a known schema yield Event{Kind: KindUnknown}
-// with Raw populated, so callers can record but not crash on schema drift.
+// Lines that do not match a known schema yield Event{Kind: KindUnknown}.
 func (claudeHarness) ParseEvent(raw []byte) (Event, error) {
-	evt := Event{Raw: append([]byte(nil), raw...)}
+	var evt Event
 
 	var line claudeStreamLine
 	if err := json.Unmarshal(raw, &line, jsonopt.Read); err != nil {
-		//nolint:nilerr // a line that does not parse is an unknown event, kept in Raw
+		//nolint:nilerr // a line that does not parse is an unknown event
 		return evt, nil
 	}
 
@@ -124,7 +120,7 @@ func (claudeHarness) ParseEvent(raw []byte) (Event, error) {
 	// stop_reason and must still be recognized as the terminal event.
 	var res claudeResultLine
 	if err := json.Unmarshal(raw, &res, jsonopt.Read); err != nil {
-		//nolint:nilerr // a line that does not parse is an unknown event, kept in Raw
+		//nolint:nilerr // a line that does not parse is an unknown event
 		return evt, nil
 	}
 	if line.Type != "result" && res.SessionID == "" && res.StopReason == "" &&
@@ -161,28 +157,5 @@ func (claudeHarness) ParseEvent(raw []byte) (Event, error) {
 	return evt, nil
 }
 
-// AuthEnv populates the env vars claude reads at startup. Either
-// CLAUDE_CODE_OAUTH_TOKEN (long-lived subscription token) or
-// ANTHROPIC_API_KEY is sufficient; both are surfaced when present so the
-// caller can decide which takes precedence.
-func (claudeHarness) AuthEnv(cfg AuthConfig) (map[string]string, error) {
-	env := map[string]string{}
-	if cfg.ClaudeOAuthToken != "" {
-		env["CLAUDE_CODE_OAUTH_TOKEN"] = cfg.ClaudeOAuthToken
-	}
-	if cfg.AnthropicAPIKey != "" {
-		env["ANTHROPIC_API_KEY"] = cfg.AnthropicAPIKey
-	}
-	return env, nil
-}
-
-// Capabilities reports claude's optional-feature matrix.
-func (claudeHarness) Capabilities() Capabilities {
-	return Capabilities{
-		SupportsResume:       true,
-		SupportsMCP:          true,
-		SupportsSystemPrompt: true,
-		EmitsUsage:           true,
-		EmitsCost:            true,
-	}
-}
+// Resumes implements [Harness].
+func (claudeHarness) Resumes() bool { return true }

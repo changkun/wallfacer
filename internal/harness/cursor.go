@@ -7,7 +7,6 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"io"
-	"os"
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -33,16 +32,13 @@ func (cursorHarness) ID() ID { return Cursor }
 //	             [--force --trust --approve-mcps]   (Permission Full)
 //	             [--mode agent --force]             (Permission Edit)
 //	             [--mode plan]                      (Permission ReadOnly)
-//	             [--mcp-config <tmpfile>]
 //
-// SystemPrompt is prepended into the -p value because cursor-agent has no
-// append-system-prompt flag. `--force` is mandatory for headless edits:
+// `--force` is mandatory for headless edits:
 // without it cursor only *proposes* edits and exits without writing, so it
 // is injected for both Edit and Full permission. `--sandbox enabled`
 // matches cursor's default OS sandbox.
 func (cursorHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
 	prompt := req.Prompt
-	prompt = prependSystemPrompt(prompt, req.SystemPrompt)
 
 	argv := []string{
 		"-p", prompt,
@@ -70,53 +66,7 @@ func (cursorHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
 		argv = append(argv, "--mode", "plan")
 	}
 
-	if len(req.MCPServers) > 0 {
-		path, err := writeCursorMCPConfig(req.MCPServers)
-		if err != nil {
-			return nil, nil, err
-		}
-		argv = append(argv, "--mcp-config", path)
-	}
-
 	return argv, nil, nil
-}
-
-// writeCursorMCPConfig writes the MCP server set to a temp JSON file in the
-// shape cursor-agent's --mcp-config expects ({"mcpServers": {...}}) and
-// returns its path. The file is not cleaned up; it is small and lives in
-// the OS temp dir. MCP is not yet populated on the production run path, so
-// this is exercised only by unit tests for now.
-func writeCursorMCPConfig(servers []MCPServer) (string, error) {
-	type entry struct {
-		Command string            `json:"command,omitempty"`
-		Args    []string          `json:"args,omitempty"`
-		Env     map[string]string `json:"env,omitempty"`
-		URL     string            `json:"url,omitempty"`
-	}
-	cfg := struct {
-		MCPServers map[string]entry `json:"mcpServers"`
-	}{MCPServers: make(map[string]entry, len(servers))}
-	for _, s := range servers {
-		cfg.MCPServers[s.Name] = entry{
-			Command: s.Command,
-			Args:    s.Args,
-			Env:     s.Env,
-			URL:     s.URL,
-		}
-	}
-	data, err := json.Marshal(cfg, jsonopt.Write, jsonopt.Indent)
-	if err != nil {
-		return "", err
-	}
-	f, err := os.CreateTemp("", "wallfacer-cursor-mcp-*.json")
-	if err != nil {
-		return "", err
-	}
-	defer func() { _ = f.Close() }()
-	if _, err := f.Write(data); err != nil {
-		return "", err
-	}
-	return f.Name(), nil
 }
 
 // cursorContent is one block of a cursor message's content array.
@@ -156,14 +106,13 @@ type cursorLine struct {
 }
 
 // ParseEvent maps one NDJSON line of cursor-agent output to a canonical
-// Event. Unrecognised lines yield Event{Kind: KindUnknown} with Raw set so
-// callers record but do not crash on schema drift.
+// Event. Unrecognised lines yield Event{Kind: KindUnknown}.
 func (cursorHarness) ParseEvent(raw []byte) (Event, error) {
-	evt := Event{Raw: append([]byte(nil), raw...)}
+	var evt Event
 
 	var line cursorLine
 	if err := json.Unmarshal(raw, &line, jsonopt.Read); err != nil {
-		//nolint:nilerr // a line that does not parse is an unknown event, kept in Raw
+		//nolint:nilerr // a line that does not parse is an unknown event
 		return evt, nil
 	}
 	evt.SessionID = line.SessionID
@@ -258,25 +207,5 @@ func cursorToolName(raw jsontext.Value) string {
 	return fallback
 }
 
-// AuthEnv populates the env vars cursor-agent reads at startup.
-// CURSOR_API_KEY is the headless credential; `cursor-agent login` is
-// interactive and not triggered here.
-func (cursorHarness) AuthEnv(cfg AuthConfig) (map[string]string, error) {
-	env := map[string]string{}
-	if cfg.CursorAPIKey != "" {
-		env["CURSOR_API_KEY"] = cfg.CursorAPIKey
-	}
-	return env, nil
-}
-
-// Capabilities reports cursor's optional-feature matrix.
-func (cursorHarness) Capabilities() Capabilities {
-	return Capabilities{
-		SupportsResume:       true,
-		SupportsMCP:          true,
-		SupportsSystemPrompt: false, // no append-system-prompt flag; we prepend
-		EmitsUsage:           true,
-		EmitsCost:            false, // not surfaced in result event
-		NeedsTTY:             false,
-	}
-}
+// Resumes implements [Harness].
+func (cursorHarness) Resumes() bool { return true }

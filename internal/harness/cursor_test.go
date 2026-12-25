@@ -86,52 +86,6 @@ func TestCursor_BuildArgv_PermissionReadOnly(t *testing.T) {
 	}
 }
 
-func TestCursor_BuildArgv_SystemPromptPrepended(t *testing.T) {
-	argv, _, _ := cursorHarness{}.BuildArgv(Request{Prompt: "do it", SystemPrompt: "be careful"})
-	// SystemPrompt has no native flag; it is prepended into the -p value.
-	var promptVal string
-	for i := 0; i < len(argv)-1; i++ {
-		if argv[i] == "-p" {
-			promptVal = argv[i+1]
-		}
-	}
-	if !strings.Contains(promptVal, "be careful") || !strings.Contains(promptVal, "do it") {
-		t.Errorf("system prompt should be prepended into -p value; got %q", promptVal)
-	}
-	if strings.Contains(strings.Join(argv, " "), "--append-system-prompt") {
-		t.Errorf("cursor has no append-system-prompt flag: %v", argv)
-	}
-}
-
-func TestCursor_BuildArgv_MCPConfig(t *testing.T) {
-	argv, _, err := cursorHarness{}.BuildArgv(Request{
-		Prompt:     "x",
-		MCPServers: []MCPServer{{Name: "fs", Command: "mcp-fs", Args: []string{"--root", "/"}}},
-	})
-	if err != nil {
-		t.Fatalf("BuildArgv: %v", err)
-	}
-	var cfgPath string
-	for i := 0; i < len(argv)-1; i++ {
-		if argv[i] == "--mcp-config" {
-			cfgPath = argv[i+1]
-		}
-	}
-	if cfgPath == "" {
-		t.Fatalf("argv missing --mcp-config: %v", argv)
-	}
-	defer func() { _ = os.Remove(cfgPath) }()
-	data, err := os.ReadFile(cfgPath)
-	if err != nil {
-		t.Fatalf("read mcp config: %v", err)
-	}
-	for _, want := range []string{"mcpServers", "fs", "mcp-fs"} {
-		if !strings.Contains(string(data), want) {
-			t.Errorf("mcp config missing %q: %s", want, data)
-		}
-	}
-}
-
 func TestCursor_BuildArgv_NoMCPConfigWhenEmpty(t *testing.T) {
 	argv, _, _ := cursorHarness{}.BuildArgv(Request{Prompt: "x"})
 	if strings.Contains(strings.Join(argv, " "), "--mcp-config") {
@@ -302,42 +256,6 @@ func TestCursor_ParseEvent_Fixture(t *testing.T) {
 	}
 	if resultUsage == nil || resultUsage.InputTokens == 0 {
 		t.Errorf("terminal result carried no usage: %+v", resultUsage)
-	}
-}
-
-func TestCursor_AuthEnv(t *testing.T) {
-	env, err := cursorHarness{}.AuthEnv(AuthConfig{CursorAPIKey: "key-test"})
-	if err != nil {
-		t.Fatalf("AuthEnv: %v", err)
-	}
-	if env["CURSOR_API_KEY"] != "key-test" {
-		t.Errorf("AuthEnv = %v", env)
-	}
-}
-
-func TestCursor_AuthEnv_Empty(t *testing.T) {
-	env, _ := cursorHarness{}.AuthEnv(AuthConfig{})
-	if _, ok := env["CURSOR_API_KEY"]; ok {
-		t.Errorf("empty key should not set CURSOR_API_KEY: %v", env)
-	}
-}
-
-func TestCursor_Capabilities(t *testing.T) {
-	caps := cursorHarness{}.Capabilities()
-	if !caps.SupportsResume {
-		t.Error("Cursor should advertise resume")
-	}
-	if !caps.SupportsMCP {
-		t.Error("Cursor should advertise MCP")
-	}
-	if caps.SupportsSystemPrompt {
-		t.Error("Cursor has no append-system-prompt flag; should be false")
-	}
-	if !caps.EmitsUsage {
-		t.Error("Cursor should advertise usage")
-	}
-	if caps.EmitsCost {
-		t.Error("Cursor does not surface cost")
 	}
 }
 

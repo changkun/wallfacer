@@ -69,37 +69,6 @@ func TestToposParseEventUnknown(t *testing.T) {
 	if ev.Kind != KindUnknown {
 		t.Errorf("ParseEvent kind = %v, want KindUnknown", ev.Kind)
 	}
-	if string(ev.Raw) != `{"x":1}` {
-		t.Errorf("ParseEvent raw = %q, want preserved", ev.Raw)
-	}
-}
-
-// TestToposCapabilities pins the declared capability matrix.
-func TestToposCapabilities(t *testing.T) {
-	h, _ := Lookup(Topos)
-	caps := h.Capabilities()
-	if !caps.SupportsSystemPrompt {
-		t.Error("want SupportsSystemPrompt true")
-	}
-	if !caps.EmitsUsage {
-		t.Error("want EmitsUsage true")
-	}
-	if caps.NeedsTTY {
-		t.Error("want NeedsTTY false (in-process)")
-	}
-}
-
-// TestToposAuthEnvEmpty verifies the native harness injects no subprocess env
-// (credentials are resolved in-process through the model gateway).
-func TestToposAuthEnvEmpty(t *testing.T) {
-	h, _ := Lookup(Topos)
-	env, err := h.AuthEnv(AuthConfig{AnthropicAPIKey: "sk-test"})
-	if err != nil {
-		t.Fatalf("AuthEnv err = %v", err)
-	}
-	if len(env) != 0 {
-		t.Errorf("AuthEnv = %v, want empty", env)
-	}
 }
 
 // TestToposCredentialRequiredIsOneSentence holds the user-facing refusal to

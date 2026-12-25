@@ -48,23 +48,9 @@ func (toposHarness) BuildArgv(Request) ([]string, io.Reader, error) {
 // from the topos observer in the runner, not parsed from NDJSON stdout). It
 // returns KindUnknown so any accidental subprocess-path call records rather
 // than crashes, mirroring the contract the CLI harnesses follow on schema drift.
-func (toposHarness) ParseEvent(raw []byte) (Event, error) {
-	return Event{Kind: KindUnknown, Raw: raw}, nil
+func (toposHarness) ParseEvent([]byte) (Event, error) {
+	return Event{Kind: KindUnknown}, nil
 }
 
-// AuthEnv returns no environment variables: Topos resolves model credentials
-// in-process through wallfacer's configured model gateway (Lux) inside the
-// agent-graph seam, not via subprocess env injection.
-func (toposHarness) AuthEnv(AuthConfig) (map[string]string, error) {
-	return map[string]string{}, nil
-}
-
-// Capabilities reports what the native harness supports. Topos agents carry a
-// system prompt and the runtime reports token usage; resume and MCP are not yet
-// wired through the in-process seam.
-func (toposHarness) Capabilities() Capabilities {
-	return Capabilities{
-		SupportsSystemPrompt: true,
-		EmitsUsage:           true,
-	}
-}
+// Resumes implements [Harness]. A run in the server cannot be continued.
+func (toposHarness) Resumes() bool { return false }

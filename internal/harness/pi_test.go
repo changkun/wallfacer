@@ -84,17 +84,6 @@ func TestPi_BuildArgv_PermissionFull(t *testing.T) {
 	}
 }
 
-func TestPi_BuildArgv_SystemPromptPrepended(t *testing.T) {
-	argv, _, _ := piHarness{}.BuildArgv(Request{Prompt: "do it", SystemPrompt: "be careful"})
-	prompt := argv[len(argv)-1]
-	if !strings.Contains(prompt, "be careful") || !strings.Contains(prompt, "do it") {
-		t.Errorf("system prompt should be prepended into the positional prompt; got %q", prompt)
-	}
-	if strings.Contains(strings.Join(argv, " "), "--system-prompt") {
-		t.Errorf("pi harness should not emit --system-prompt in v1: %v", argv)
-	}
-}
-
 func TestPi_ParseEvent_SessionInit(t *testing.T) {
 	raw := []byte(`{"type":"session","version":3,"id":"sess-1","cwd":"/tmp"}`)
 	evt, _ := piHarness{}.ParseEvent(raw)
@@ -242,7 +231,7 @@ func TestPi_ParseEvent_Unknown(t *testing.T) {
 }
 
 func TestPi_ParseEvent_MalformedJSON(t *testing.T) {
-	// A non-JSON line is recorded as KindUnknown with Raw preserved, never an
+	// A non-JSON line is recorded as KindUnknown, never an
 	// error, so the runner tolerates schema drift / stray stderr bleed.
 	evt, err := piHarness{}.ParseEvent([]byte(`not json at all`))
 	if err != nil {
@@ -250,9 +239,6 @@ func TestPi_ParseEvent_MalformedJSON(t *testing.T) {
 	}
 	if evt.Kind != KindUnknown {
 		t.Errorf("Kind = %v, want KindUnknown", evt.Kind)
-	}
-	if len(evt.Raw) == 0 {
-		t.Error("Raw should be preserved even for unparseable lines")
 	}
 }
 
@@ -322,33 +308,6 @@ func TestPi_ParseEvent_Fixture(t *testing.T) {
 	}
 	if resultUsage == nil || resultUsage.InputTokens == 0 {
 		t.Errorf("terminal result carried no usage: %+v", resultUsage)
-	}
-}
-
-func TestPi_AuthEnv_Empty(t *testing.T) {
-	// Provider keys come from the inherited env; the harness adds none.
-	env, err := piHarness{}.AuthEnv(AuthConfig{PiAPIKey: "reserved", AnthropicAPIKey: "k"})
-	if err != nil {
-		t.Fatalf("AuthEnv: %v", err)
-	}
-	if len(env) != 0 {
-		t.Errorf("AuthEnv should be empty in v1; got %v", env)
-	}
-}
-
-func TestPi_Capabilities(t *testing.T) {
-	caps := piHarness{}.Capabilities()
-	if !caps.SupportsResume {
-		t.Error("Pi should advertise resume")
-	}
-	if caps.SupportsSystemPrompt {
-		t.Error("Pi has no system-prompt pass-through in v1; should be false")
-	}
-	if !caps.EmitsUsage {
-		t.Error("Pi should advertise usage")
-	}
-	if caps.EmitsCost {
-		t.Error("Pi does not surface cost")
 	}
 }
 

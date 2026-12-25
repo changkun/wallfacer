@@ -30,8 +30,7 @@ func (codexHarness) ID() ID { return Codex }
 //	           [--model <model>]
 //	           <prompt>
 //
-// SystemPrompt is prepended into the prompt since codex's exec subcommand
-// has no append-system-prompt equivalent. SessionID is ignored because
+// SessionID is ignored because
 // codex exec does not support session resume via a stable flag.
 func (codexHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
 	argv := []string{
@@ -46,10 +45,7 @@ func (codexHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
 		argv = append(argv, "--model", req.Model)
 	}
 
-	prompt := req.Prompt
-	prompt = prependSystemPrompt(prompt, req.SystemPrompt)
-	argv = append(argv, prompt)
-	return argv, nil, nil
+	return append(argv, req.Prompt), nil, nil
 }
 
 type codexUsageLine struct {
@@ -104,11 +100,11 @@ type codexItem struct {
 // message text from --output-last-message). Unrecognised lines fall
 // through to KindUnknown.
 func (codexHarness) ParseEvent(raw []byte) (Event, error) {
-	evt := Event{Raw: append([]byte(nil), raw...)}
+	var evt Event
 
 	var line codexEventLine
 	if err := json.Unmarshal(raw, &line, jsonopt.Read); err != nil {
-		//nolint:nilerr // a line that does not parse is an unknown event, kept in Raw
+		//nolint:nilerr // a line that does not parse is an unknown event
 		return evt, nil
 	}
 
@@ -195,7 +191,7 @@ func (codexHarness) ParseEvent(raw []byte) (Event, error) {
 //   - error → KindError
 //
 // An unrecognised item with text degrades to assistant text; otherwise it is
-// left KindUnknown (dropped from the normalized view, preserved in Raw).
+// left KindUnknown (dropped from the normalized view).
 func codexParseItem(evt *Event, rawItem jsontext.Value) {
 	var it codexItem
 	if err := json.Unmarshal(rawItem, &it, jsonopt.Read); err != nil {
@@ -241,24 +237,5 @@ func codexParseItem(evt *Event, rawItem jsontext.Value) {
 	}
 }
 
-// AuthEnv populates the env vars codex reads at startup. OPENAI_API_KEY
-// is the primary credential; OPENAI_BASE_URL is left to the caller's env
-// passthrough since it is not stored on AuthConfig.
-func (codexHarness) AuthEnv(cfg AuthConfig) (map[string]string, error) {
-	env := map[string]string{}
-	if cfg.OpenAIAPIKey != "" {
-		env["OPENAI_API_KEY"] = cfg.OpenAIAPIKey
-	}
-	return env, nil
-}
-
-// Capabilities reports codex's optional-feature matrix.
-func (codexHarness) Capabilities() Capabilities {
-	return Capabilities{
-		SupportsResume:       false, // codex exec has no resume flag yet
-		SupportsMCP:          true,
-		SupportsSystemPrompt: false, // prepended into prompt instead
-		EmitsUsage:           true,
-		EmitsCost:            false, // surfaced via Anthropic-style total_cost_usd only when present
-	}
-}
+// Resumes implements [Harness]. codex exec cannot continue a session.
+func (codexHarness) Resumes() bool { return false }

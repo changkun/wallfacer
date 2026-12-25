@@ -46,11 +46,8 @@ func (piHarness) ID() ID { return Pi }
 // two-flag split: a "provider/model" Request.Model is cut on the first "/"
 // into `--provider <provider> --model <model>`; a bare value (no "/") is
 // passed as `--model` alone, letting pi resolve the provider itself.
-// SystemPrompt has no native pass-through (Capabilities reports
-// SupportsSystemPrompt=false); it is prepended into the prompt.
 func (piHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
 	prompt := req.Prompt
-	prompt = prependSystemPrompt(prompt, req.SystemPrompt)
 
 	argv := []string{"-p", "--mode", "json"}
 
@@ -128,14 +125,13 @@ type piLine struct {
 }
 
 // ParseEvent maps one JSON line of pi's --mode json output to a canonical
-// Event. Unrecognised lines yield Event{Kind: KindUnknown} with Raw set so
-// callers record but do not crash on schema drift.
+// Event. Unrecognised lines yield Event{Kind: KindUnknown}.
 func (piHarness) ParseEvent(raw []byte) (Event, error) {
-	evt := Event{Raw: append([]byte(nil), raw...)}
+	var evt Event
 
 	var line piLine
 	if err := json.Unmarshal(raw, &line, jsonopt.Read); err != nil {
-		//nolint:nilerr // a line that does not parse is an unknown event, kept in Raw
+		//nolint:nilerr // a line that does not parse is an unknown event
 		return evt, nil
 	}
 
@@ -219,22 +215,5 @@ func piLastAssistant(msgs []piMessage) *piMessage {
 	return nil
 }
 
-// AuthEnv returns no env vars. Provider keys (ANTHROPIC_API_KEY,
-// OPENAI_API_KEY, etc.) are read by pi directly from the inherited process
-// environment. AuthConfig.PiAPIKey is reserved for a future Pi-specific
-// subscription provider and is unused in v1.
-func (piHarness) AuthEnv(AuthConfig) (map[string]string, error) {
-	return map[string]string{}, nil
-}
-
-// Capabilities reports pi's optional-feature matrix.
-func (piHarness) Capabilities() Capabilities {
-	return Capabilities{
-		SupportsResume:       true,
-		SupportsMCP:          true,
-		SupportsSystemPrompt: false, // no system-prompt pass-through here; we prepend
-		EmitsUsage:           true,
-		EmitsCost:            false, // cost object not surfaced
-		NeedsTTY:             false,
-	}
-}
+// Resumes implements [Harness].
+func (piHarness) Resumes() bool { return true }

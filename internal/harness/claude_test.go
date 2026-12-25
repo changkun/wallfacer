@@ -31,20 +31,18 @@ func TestClaude_BuildArgv_Basic(t *testing.T) {
 	}
 }
 
-func TestClaude_BuildArgv_ModelResumeSystemPrompt(t *testing.T) {
+func TestClaude_BuildArgv_ModelResume(t *testing.T) {
 	h := claudeHarness{}
 	argv, _, _ := h.BuildArgv(Request{
-		Prompt:       "task",
-		Model:        "claude-sonnet-4-6",
-		SessionID:    "sess-abc",
-		SystemPrompt: "be careful",
+		Prompt:    "task",
+		Model:     "claude-sonnet-4-6",
+		SessionID: "sess-abc",
 	})
 
 	joined := strings.Join(argv, " ")
 	for _, want := range []string{
 		"--model claude-sonnet-4-6",
 		"--resume sess-abc",
-		"--append-system-prompt be careful",
 	} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("argv missing %q: %v", want, argv)
@@ -135,31 +133,6 @@ func TestClaude_ParseEvent_Unknown(t *testing.T) {
 	}
 	if evt.Kind != KindUnknown {
 		t.Errorf("Kind = %v, want KindUnknown", evt.Kind)
-	}
-	if len(evt.Raw) == 0 {
-		t.Error("Raw should be preserved for unknown lines")
-	}
-}
-
-func TestClaude_AuthEnv(t *testing.T) {
-	h := claudeHarness{}
-	env, err := h.AuthEnv(AuthConfig{
-		ClaudeOAuthToken: "oauth-tok",
-		AnthropicAPIKey:  "sk-ant-k",
-	})
-	if err != nil {
-		t.Fatalf("AuthEnv: %v", err)
-	}
-	if env["CLAUDE_CODE_OAUTH_TOKEN"] != "oauth-tok" || env["ANTHROPIC_API_KEY"] != "sk-ant-k" {
-		t.Errorf("AuthEnv = %v", env)
-	}
-}
-
-func TestClaude_Capabilities(t *testing.T) {
-	caps := claudeHarness{}.Capabilities()
-	if !caps.SupportsResume || !caps.SupportsMCP || !caps.SupportsSystemPrompt ||
-		!caps.EmitsUsage || !caps.EmitsCost {
-		t.Errorf("expected all-true capabilities, got %+v", caps)
 	}
 }
 

@@ -222,7 +222,7 @@ type agentRun struct {
 // runOn runs the agent on one harness and returns when it has ended. The error
 // is one of those in failures.go, the context's, or that of a launch.
 func (r *Runner) runOn(ctx context.Context, sb harness.ID, run agentRun) (*agentResult, error) {
-	if h, ok := harness.Lookup(sb); ok && !h.Capabilities().SupportsResume && run.fresh != "" {
+	if h, ok := harness.Lookup(sb); ok && !h.Resumes() && run.fresh != "" {
 		run.prompt, run.session = run.fresh, ""
 	}
 	if harness.InProcess(sb) {
