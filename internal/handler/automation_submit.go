@@ -7,6 +7,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/google/uuid"
 	"latere.ai/x/pkg/gitutil"
 	"latere.ai/x/pkg/watcher"
 
@@ -15,9 +16,7 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// StartAutoSubmitter subscribes to store change notifications and automatically
-// moves waiting tasks to done when they are verified (LastTestResult == "pass"),
-// not behind the default branch tip, and have no unresolved worktree conflicts.
+// StartAutoSubmitter finishes verified tasks when a task changed.
 func (h *Handler) StartAutoSubmitter(ctx context.Context) {
 	h.startWatcher(ctx, "auto-submit", watcher.Config{
 		Wake:        h.newResubscribingWakeSource(),
@@ -27,11 +26,41 @@ func (h *Handler) StartAutoSubmitter(ctx context.Context) {
 	})
 }
 
-// autoSubmitCandidate holds a waiting task that has passed all eligibility checks
-// and is ready for auto-submission.
-type autoSubmitCandidate struct {
-	task  store.Task
-	store *store.Store
+// tryAutoSubmit commits the work of waiting tasks that is verified, up to date
+// and free of conflicts.
+//
+// Git is asked before promoteMu is taken, and each task is looked at again
+// under the lock. A person who replies to a task holds the same lock, so their
+// reply never meets a commit that removes the worktrees.
+func (h *Handler) tryAutoSubmit(ctx context.Context) {
+	if !h.AutosubmitEnabled() || h.breakers["auto-submit"].isOpen() {
+		return
+	}
+	s := h.currentStore()
+	var verified []uuid.UUID
+	for _, t := range s.ListTasksByStatus(ctx, store.TaskStatusWaiting) {
+		if ready, _ := h.readyToSubmit(&t); ready && h.upToDate(&t) && h.mergesCleanly(&t) {
+			verified = append(verified, t.ID)
+		}
+	}
+	if len(verified) == 0 {
+		return
+	}
+
+	promoteMu.Lock()
+	defer promoteMu.Unlock()
+	submitted := 0
+	for _, id := range verified {
+		if h.submit(ctx, s, id) {
+			submitted++
+		}
+	}
+	if submitted == 0 {
+		h.incAutoimplementPhase2Miss("auto_submitter")
+	}
+	if !h.breakers["auto-submit"].isOpen() {
+		h.breakers["auto-submit"].recordSuccess()
+	}
 }
 
 // readyToSubmit reports whether automation may finish the task, and whether it
@@ -39,6 +68,9 @@ type autoSubmitCandidate struct {
 // Otherwise the test has to pass, or, with tests switched off as well, the agent
 // has to have ended its turn by itself.
 func (h *Handler) readyToSubmit(t *store.Task) (ready, untested bool) {
+	if t.Status != store.TaskStatusWaiting || t.IsTestRun || len(t.WorktreePaths) == 0 || len(missingTaskWorktrees(t)) > 0 {
+		return false, false
+	}
 	if h.reviewSupersedesTest(t) {
 		return t.ReviewOutcome == store.ReviewClean, false
 	}
@@ -48,183 +80,49 @@ func (h *Handler) readyToSubmit(t *store.Task) (ready, untested bool) {
 	return t.LastTestResult == "pass", false
 }
 
-// tryAutoSubmit scans all waiting tasks and moves any that are verified
-// (LastTestResult == "pass"), not behind the default branch, and free of
-// worktree conflicts directly to done (via the commit pipeline if a session
-// exists). Does nothing when auto-submit is disabled.
-//
-// Uses the two-phase protocol via runTwoPhase with promoteMu to coordinate
-// with SubmitFeedback and other operations that transition waiting tasks.
-// Without this lock, auto-submit can race with feedback: auto-submit moves
-// the task to committing and the commit pipeline cleans up worktrees while
-// the user believes they are sending feedback to a still-waiting task.
-//
-// Phase 1 (no lock): perform the slow git I/O (CommitsBehind, HasConflicts)
-// for every eligible waiting task and collect the candidates.
-//
-// Phase 2 (under promoteMu): execute the status transitions for all collected candidates.
-func (h *Handler) tryAutoSubmit(ctx context.Context) {
-	if !h.AutosubmitEnabled() {
-		return
+// mergesCleanly reports whether no file of a task is in conflict, and whether
+// the remotes answered lately: without them a task only looks up to date.
+func (h *Handler) mergesCleanly(t *store.Task) bool {
+	remote := worktreesWithRemote(t)
+	for _, worktree := range remote {
+		conflict, err := gitutil.HasConflicts(worktree)
+		if err != nil {
+			logger.Handler.Warn("a task is not submitted, because its conflicts cannot be read", "task", t.ID, "worktree", worktree, "error", err)
+			return false
+		}
+		if conflict {
+			h.incAutoimplementAction("auto_submitter", "skipped_conflict")
+			return false
+		}
 	}
-	if h.breakers["auto-submit"].isOpen() {
-		return
+	if len(remote) > 0 && t.LastFetchErrorAt != nil && time.Since(*t.LastFetchErrorAt) < constants.FetchErrorGracePeriod {
+		h.incAutoimplementAction("auto_submitter", "skipped_stale_fetch")
+		return false
 	}
-
-	// candidates is populated by Phase1 and consumed by Phase2 via closure.
-	var candidates []autoSubmitCandidate
-
-	runTwoPhase(ctx, &promoteMu, TwoPhaseWatcherConfig{
-		Name: "auto-submit",
-		OnPhase1Error: func(err error) {
-			h.breakers["auto-submit"].recordFailure(nil, err.Error())
-		},
-		OnPhase2Miss: func(_ *store.Task) {
-			h.incAutoimplementPhase2Miss("auto_submitter")
-		},
-		Phase1: func(ctx context.Context) (*store.Task, error) {
-			// Scan the currently viewed workspace group's store for
-			// auto-submit candidates. Other groups are left alone so their
-			// in-flight tasks finish without triggering new automation.
-			var allTasks []struct {
-				task  store.Task
-				store *store.Store
-			}
-			h.forCurrentStore(func(s *store.Store, _ []string) {
-				tasks := s.ListTasks(ctx, false)
-				for i := range tasks {
-					allTasks = append(allTasks, struct {
-						task  store.Task
-						store *store.Store
-					}{task: tasks[i], store: s})
-				}
-			})
-
-			for i := range allTasks {
-				t := &allTasks[i].task
-				if t.Status != store.TaskStatusWaiting {
-					continue
-				}
-				if ready, _ := h.readyToSubmit(t); !ready {
-					continue
-				}
-				// Skip while the test agent is still running.
-				if t.IsTestRun {
-					continue
-				}
-				if len(t.WorktreePaths) == 0 || len(missingTaskWorktrees(t)) > 0 {
-					continue
-				}
-
-				// Check that all worktrees are up to date and conflict-free.
-				skip := false
-				hasRemoteRepo := false
-				for repoPath, worktreePath := range t.WorktreePaths {
-					if !gitutil.IsGitRepo(repoPath) || !gitutil.HasOriginRemote(repoPath) {
-						// Non-git workspace or local-only repo: no remote to be behind, no conflicts.
-						continue
-					}
-					hasRemoteRepo = true
-					if !gitutil.IsGitRepo(worktreePath) {
-						skip = true
-						break
-					}
-					n, err := h.commitsBehindCache.cachedCommitsBehind(repoPath, worktreePath)
-					if err != nil {
-						logger.Handler.Warn("auto-submit: check commits behind",
-							"task", t.ID, "repo", repoPath, "error", err)
-						skip = true
-						break
-					}
-					if n > 0 {
-						skip = true
-						break
-					}
-					hasConflict, err := gitutil.HasConflicts(worktreePath)
-					if err != nil {
-						logger.Handler.Warn("auto-submit: check conflicts",
-							"task", t.ID, "worktree", worktreePath, "error", err)
-						skip = true
-						break
-					}
-					if hasConflict {
-						h.incAutoimplementAction("auto_submitter", "skipped_conflict")
-						skip = true
-						break
-					}
-				}
-				if skip {
-					continue
-				}
-
-				// Only apply the stale-fetch guard when the task has repos
-				// with remotes. Local-only and non-git repos can never be
-				// behind and don't need fetch protection.
-				if hasRemoteRepo && t.LastFetchErrorAt != nil && time.Since(*t.LastFetchErrorAt) < constants.FetchErrorGracePeriod {
-					h.incAutoimplementAction("auto_submitter", "skipped_stale_fetch")
-					continue
-				}
-
-				candidates = append(candidates, autoSubmitCandidate{task: *t, store: allTasks[i].store})
-			}
-
-			if len(candidates) == 0 {
-				return nil, nil
-			}
-			first := &candidates[0].task
-			return first, nil
-		},
-		Phase2: func(ctx context.Context, _ *store.Task) (bool, error) {
-			submitted := false
-			for _, c := range candidates {
-				if h.submitAutoSubmitCandidate(ctx, c) {
-					submitted = true
-				}
-			}
-			if !h.breakers["auto-submit"].isOpen() {
-				h.breakers["auto-submit"].recordSuccess()
-			}
-			return submitted, nil
-		},
-	})
+	return true
 }
 
-// submitAutoSubmitCandidate re-reads the candidate's fresh state and, if it is
-// still an eligible waiting task with present worktrees, commits its work. It
-// returns true only when it actually submitted.
-//
-// Phase 1 runs without promoteMu while it asks git, so in the meantime the task
-// may have left waiting, lost its verdict, or come under a switch that was
-// changed.
-func (h *Handler) submitAutoSubmitCandidate(ctx context.Context, c autoSubmitCandidate) bool {
-	ft, err := c.store.GetTask(ctx, c.task.ID)
-	if err != nil || ft == nil || ft.Status != store.TaskStatusWaiting || ft.IsTestRun {
-		return false
+// submit commits the work of a task if it is still ready, and reports whether it
+// did. The caller holds promoteMu.
+func (h *Handler) submit(ctx context.Context, s *store.Store, id uuid.UUID) bool {
+	t, err := s.GetTask(ctx, id)
+	if err != nil {
+		return false // it was deleted
 	}
-	t := *ft
-	if len(t.WorktreePaths) == 0 || len(missingTaskWorktrees(&t)) > 0 {
-		return false
-	}
-	ready, untested := h.readyToSubmit(&t)
+	ready, untested := h.readyToSubmit(t)
 	if !ready {
 		return false
 	}
-	logger.Handler.Info("auto-submit: completing verified waiting task", "task", t.ID)
 	if untested {
-		h.insertEventOrLog(ctx, c.store, t.ID, store.EventTypeSystem, map[string]string{
+		h.insertEventOrLog(ctx, s, id, store.EventTypeSystem, map[string]string{
 			"result": "Automation finishes the task without a test, because tests are switched off.",
 		})
 	}
-	h.closeFeedbackWaitingSpan(ctx, c.store, t.ID)
-
-	if err := c.store.UpdateTaskStatus(ctx, t.ID, store.TaskStatusCommitting); err != nil {
-		logger.Handler.Error("auto-submit: update task status", "task", t.ID, "error", err)
-		h.breakers["auto-submit"].recordFailure(&t.ID, err.Error())
+	if err := h.startCommit(ctx, s, t, store.TriggerAutoSubmit); err != nil {
+		logger.Handler.Error("automation could not submit a task", "task", id, "error", err)
+		h.breakers["auto-submit"].recordFailure(&id, err.Error())
 		return false
 	}
-	h.insertEventOrLog(ctx, c.store, t.ID, store.EventTypeStateChange,
-		store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusCommitting, store.TriggerAutoSubmit, nil))
-	h.runCommitTransition(c.store, t.ID, value(t.SessionID), store.TriggerAutoSubmit)
 	h.incAutoimplementAction("auto_submitter", "submitted")
 	return true
 }

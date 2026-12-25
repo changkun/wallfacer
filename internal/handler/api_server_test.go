@@ -54,7 +54,8 @@ type brittleBackend struct {
 	*store.FilesystemBackend
 
 	mu        sync.Mutex
-	savesLeft int // task saves that still succeed; negative means all of them
+	savesLeft int  // task saves that still succeed; negative means all of them
+	failsOnce bool // saves succeed again after the first that failed
 	blobReads bool
 	blobs     bool
 	events    bool
@@ -63,7 +64,14 @@ type brittleBackend struct {
 // failSavesAfter lets n more task saves succeed and fails every later one.
 func (b *brittleBackend) failSavesAfter(n int) {
 	b.mu.Lock()
-	b.savesLeft = n
+	b.savesLeft, b.failsOnce = n, false
+	b.mu.Unlock()
+}
+
+// failOneSaveAfter lets n more task saves succeed and fails the one after them.
+func (b *brittleBackend) failOneSaveAfter(n int) {
+	b.mu.Lock()
+	b.savesLeft, b.failsOnce = n, true
 	b.mu.Unlock()
 }
 
@@ -92,7 +100,7 @@ func (b *brittleBackend) failEvents() {
 func (b *brittleBackend) SaveTask(t *store.Task) error {
 	b.mu.Lock()
 	fail := b.savesLeft == 0
-	if b.savesLeft > 0 {
+	if b.savesLeft > 0 || fail && b.failsOnce {
 		b.savesLeft--
 	}
 	b.mu.Unlock()

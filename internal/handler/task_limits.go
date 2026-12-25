@@ -4,7 +4,6 @@
 package handler
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"sync"
@@ -60,12 +59,11 @@ func (h *Handler) checkConcurrencyAndUpdateStatus(w http.ResponseWriter, r *http
 	promoteMu.Lock()
 	defer promoteMu.Unlock()
 
-	regularInProgress := h.countGlobalInProgress()
-	if regularInProgress >= h.maxConcurrentTasks() {
-		failWith(w, r, failParallelLimit, nil, map[string]any{"limit": h.maxConcurrentTasks()})
+	s := h.currentStore()
+	if limit := h.maxConcurrentTasks(); s.CountRegularInProgress() >= limit {
+		failWith(w, r, failParallelLimit, nil, map[string]any{"limit": limit})
 		return false
 	}
-	s := h.currentStore()
 	if err := s.UpdateTaskStatus(r.Context(), id, newStatus); err != nil {
 		failStatusChange(w, r, err)
 		return false
@@ -79,32 +77,3 @@ func (h *Handler) checkConcurrencyAndUpdateStatus(w http.ResponseWriter, r *http
 // ResumeTask, SyncTask, and checkAndSyncWaitingTasks — any code path that
 // transitions a task to in_progress or committing.
 var promoteMu sync.Mutex
-
-// countGlobalInProgress returns the number of non-test in-progress tasks in
-// the currently viewed workspace group. Parallel limits
-// (WALLFACER_MAX_PARALLEL) are scoped per group so each group has its own
-// independent concurrency budget; tasks still running in other groups after
-// a switch do not consume this budget.
-func (h *Handler) countGlobalInProgress() int {
-	total := 0
-	h.forCurrentStore(func(s *store.Store, _ []string) {
-		total += s.CountRegularInProgress()
-	})
-	return total
-}
-
-// countGlobalTestsInProgress returns the number of test-run in-progress tasks
-// in the currently viewed workspace group. Scoped per-group for the same
-// reason as countGlobalInProgress.
-func (h *Handler) countGlobalTestsInProgress(ctx context.Context) int {
-	total := 0
-	h.forCurrentStore(func(s *store.Store, _ []string) {
-		inProgress := s.ListTasksByStatus(ctx, store.TaskStatusInProgress)
-		for i := range inProgress {
-			if inProgress[i].IsTestRun {
-				total++
-			}
-		}
-	})
-	return total
-}

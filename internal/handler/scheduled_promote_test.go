@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/store"
@@ -16,7 +17,7 @@ import (
 
 // TestScheduledTaskPromotedOnTime verifies that a backlog task with a
 // ScheduledAt in the future is NOT promoted immediately, but IS promoted
-// after its due time via the precise timer set by ensureScheduledPromoteTrigger.
+// after its due time by a timer.
 func TestScheduledTaskPromotedOnTime(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
@@ -77,12 +78,7 @@ func TestScheduledTaskTimerCancelsOnContextDone(t *testing.T) {
 
 	// Cancel the context and stop the timer manually (as StartAutoPromoter would).
 	cancel()
-	h.scheduledPromoteMu.Lock()
-	if h.scheduledPromoteTimer != nil {
-		h.scheduledPromoteTimer.Stop()
-		h.scheduledPromoteTimer = nil
-	}
-	h.scheduledPromoteMu.Unlock()
+	h.stopScheduledPromote()
 
 	// Wait past the due time.
 	time.Sleep(350 * time.Millisecond)
@@ -97,59 +93,35 @@ func TestScheduledTaskTimerCancelsOnContextDone(t *testing.T) {
 	}
 }
 
-// TestEnsureScheduledPromoteTrigger_AlreadyDue verifies that
-// ensureScheduledPromoteTrigger is a no-op when the due time is in the past,
-// leaving any existing timer untouched.
-func TestEnsureScheduledPromoteTrigger_AlreadyDue(t *testing.T) {
+// A task that is due sooner than the one a timer waits for has it wait for the
+// sooner one.
+func TestScheduledTask_SoonerOneReplacesTheTimer(t *testing.T) {
 	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-	ctx := context.Background()
-
-	// Past due time should not set a timer.
-	h.ensureScheduledPromoteTrigger(ctx, time.Now().Add(-1*time.Second))
-
-	h.scheduledPromoteMu.Lock()
-	timerSet := h.scheduledPromoteTimer != nil
-	h.scheduledPromoteMu.Unlock()
-
-	if timerSet {
-		t.Error("expected no timer to be set for a past due time")
+	h := newTestHandler(t)
+	s := h.store
+	h.SetAutoimplement(true)
+	t.Cleanup(h.stopScheduledPromote)
+	schedule := func(in time.Duration) uuid.UUID {
+		t.Helper()
+		task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Timeout: 15})
+		if err != nil {
+			t.Fatal(err)
+		}
+		due := time.Now().Add(in)
+		if err := s.EditTask(t.Context(), task.ID, store.TaskEdit{Schedule: &store.Schedule{At: &due}}); err != nil {
+			t.Fatal(err)
+		}
+		h.tryAutoPromote(t.Context())
+		return task.ID
 	}
-}
+	later := schedule(time.Hour)
+	sooner := schedule(50 * time.Millisecond)
 
-// TestEnsureScheduledPromoteTrigger_ReplacesLaterTimer verifies that setting a
-// sooner due time replaces an existing timer with a later deadline.
-func TestEnsureScheduledPromoteTrigger_ReplacesLaterTimer(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-	ctx := context.Background()
-
-	// Arm a timer 10 seconds out.
-	h.ensureScheduledPromoteTrigger(ctx, time.Now().Add(10*time.Second))
-	h.scheduledPromoteMu.Lock()
-	first := h.scheduledPromoteTimer
-	h.scheduledPromoteMu.Unlock()
-	if first == nil {
-		t.Fatal("expected timer to be set")
+	waittest.For(t, testwait.Limit, func() bool {
+		task, err := s.GetTask(t.Context(), sooner)
+		return err == nil && task.Status != store.TaskStatusBacklog
+	})
+	if task, err := s.GetTask(t.Context(), later); err != nil || task.Status != store.TaskStatusBacklog {
+		t.Errorf("the later task: %v, %v, want it in the backlog", task, err)
 	}
-
-	// Replace with a sooner timer (500ms).
-	h.ensureScheduledPromoteTrigger(ctx, time.Now().Add(500*time.Millisecond))
-	h.scheduledPromoteMu.Lock()
-	second := h.scheduledPromoteTimer
-	h.scheduledPromoteMu.Unlock()
-
-	if second == nil {
-		t.Fatal("expected replacement timer to be set")
-	}
-	if second == first {
-		t.Error("expected a new timer instance after replacement")
-	}
-
-	// Clean up.
-	h.scheduledPromoteMu.Lock()
-	if h.scheduledPromoteTimer != nil {
-		h.scheduledPromoteTimer.Stop()
-	}
-	h.scheduledPromoteMu.Unlock()
 }

@@ -93,15 +93,6 @@ func (wb *watcherBreaker) healthEntry(name string) watcherHealthEntry {
 	return entry
 }
 
-// forCurrentStore calls fn only for the currently viewed workspace group's
-// store. This scopes automation actions (auto-promote, auto-retry, auto-test,
-// auto-submit, auto-sync) to the viewed group: tasks already
-// running in other groups finish as normal, but no new automation fires on
-// their backlogs.
-func (h *Handler) forCurrentStore(fn func(s *store.Store, ws []string)) {
-	fn(h.currentStore(), h.currentWorkspaces())
-}
-
 // incAutoimplementAction increments the autoimplement action counter for the given
 // watcher and outcome. It is a no-op when no registry is configured.
 func (h *Handler) incAutoimplementAction(watcher, outcome string) {
@@ -114,7 +105,8 @@ func (h *Handler) incAutoimplementAction(watcher, outcome string) {
 	})
 }
 
-// incAutoimplementPhase2Miss increments the phase-2 miss counter for the named watcher.
+// incAutoimplementPhase2Miss counts a pass in which nothing that a watcher had
+// found could still be started once it held the lock.
 func (h *Handler) incAutoimplementPhase2Miss(watcher string) {
 	if h.reg == nil {
 		return

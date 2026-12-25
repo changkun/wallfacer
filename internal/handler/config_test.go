@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"latere.ai/x/pkg/authkit"
 
 	"latere.ai/x/wallfacer/internal/auth"
@@ -1310,6 +1311,7 @@ func newTestHandlerWithRealWorkspaceManager(t *testing.T) (*Handler, *workspace.
 
 	r := runner.NewRunner(s, runner.RunnerConfig{
 		EnvFile:          envFile,
+		WorktreesDir:     t.TempDir(),
 		WorkspaceManager: wsMgr,
 	})
 	t.Cleanup(r.Shutdown)
@@ -1472,135 +1474,49 @@ func TestUpdateWorkspaces_SubscriptionUpdatesHandlerStore(t *testing.T) {
 	}
 }
 
-// TestForCurrentStore_ScopesToViewedGroup verifies that automation actions
-// (auto-promote, auto-retry, auto-test, auto-submit, auto-sync)
-// see only the currently viewed workspace group's store, even when other
-// groups have active stores holding backlog tasks. Pinned against regressing
-// to the global behavior where automation fanned out across every active
-// group.
-func TestForCurrentStore_ScopesToViewedGroup(t *testing.T) {
+// Automation works on the open workspace. Another one keeps what runs in it, gets
+// nothing new, and its running tasks take no room here.
+func TestAutomation_LeavesOtherWorkspacesAlone(t *testing.T) {
 	t.Parallel()
 	h, wsMgr, _ := newTestHandlerWithRealWorkspaceManager(t)
-	ctx := context.Background()
-
-	// Create a backlog task in the initial group (A).
-	sA := h.currentStore()
-	taskA, err := sA.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task in group A", Timeout: 15})
-	if err != nil {
-		t.Fatalf("CreateTask A: %v", err)
+	if err := os.WriteFile(h.runner.EnvFile(), []byte("WALLFACER_MAX_PARALLEL=1\n"), 0o600); err != nil {
+		t.Fatal(err)
 	}
-	// Keep the store alive across the switch by pinning an in-progress task.
-	if err := sA.UpdateTaskStatus(ctx, taskA.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatalf("UpdateTaskStatus A: %v", err)
-	}
-
-	// Switch to a second workspace group (B).
-	newWS := t.TempDir()
-	req := httptest.NewRequest(http.MethodPost, "/api/workspaces", workspacesBody(t, newWS))
-	w := httptest.NewRecorder()
-	switchWorkspacesViaConfig(h, w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("switch group: expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-
-	// Wait for the subscription goroutine to propagate the snapshot.
-	deadline := time.Now().Add(testwait.Limit)
-	for time.Now().Before(deadline) {
-		if s := h.currentStore(); s != sA {
-			break
+	create := func(s *store.Store) uuid.UUID {
+		t.Helper()
+		task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Timeout: 15})
+		if err != nil {
+			t.Fatal(err)
 		}
-		time.Sleep(5 * time.Millisecond)
+		return task.ID
 	}
-	sB := h.currentStore()
-	if sB == sA {
-		t.Fatal("the store of group A is still open")
-	}
-	if _, err := sB.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task in group B", Timeout: 15}); err != nil {
-		t.Fatalf("CreateTask B: %v", err)
-	}
-
-	// Workspace A stays active while it has an in-progress task pinning it.
-	if snaps := wsMgr.AllActiveSnapshots(); len(snaps) < 2 {
-		t.Fatalf("both groups should stay active while A has in-progress work; saw %d", len(snaps))
-	}
-
-	// forCurrentStore must visit only the viewed group (B). Workspace A, though
-	// still active, is out of scope for automation.
-	var seenByCurrent []*store.Store
-	h.forCurrentStore(func(s *store.Store, _ []string) {
-		seenByCurrent = append(seenByCurrent, s)
-	})
-	if len(seenByCurrent) != 1 {
-		t.Fatalf("forCurrentStore should visit exactly 1 store (the viewed group); got %d", len(seenByCurrent))
-	}
-	if seenByCurrent[0] != sB {
-		t.Errorf("forCurrentStore should visit group B's store; got a different store")
-	}
-	if seenByCurrent[0] == sA {
-		t.Error("forCurrentStore leaked group A's store into scope")
-	}
-}
-
-// TestCountInProgress_ScopedToViewedGroup pins that parallel budgets
-// (WALLFACER_MAX_PARALLEL / WALLFACER_MAX_TEST_PARALLEL) are per-group:
-// tasks in-flight in other groups do not consume the viewed group's
-// concurrency budget.
-func TestCountInProgress_ScopedToViewedGroup(t *testing.T) {
-	t.Parallel()
-	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
-	ctx := context.Background()
-
-	sA := h.currentStore()
-	// Create one regular in-progress task and one test in-progress task in A.
-	tA, err := sA.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "regular A", Timeout: 15})
-	if err != nil {
-		t.Fatalf("CreateTask regular A: %v", err)
-	}
-	if err := sA.UpdateTaskStatus(ctx, tA.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatalf("UpdateTaskStatus regular A: %v", err)
-	}
-	tAT, err := sA.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test A", Timeout: 15})
-	if err != nil {
-		t.Fatalf("CreateTask test A: %v", err)
-	}
-	if err := sA.UpdateTaskTestRun(ctx, tAT.ID, true, ""); err != nil {
-		t.Fatalf("UpdateTaskTestRun A: %v", err)
-	}
-	if err := sA.UpdateTaskStatus(ctx, tAT.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatalf("UpdateTaskStatus test A: %v", err)
-	}
-
-	// Sanity: viewed group is A; counts reflect A.
-	if got := h.countGlobalInProgress(); got != 1 {
-		t.Fatalf("viewing A: countGlobalInProgress = %d, want 1", got)
-	}
-	if got := h.countGlobalTestsInProgress(ctx); got != 1 {
-		t.Fatalf("viewing A: countGlobalTestsInProgress = %d, want 1", got)
-	}
-
-	// Switch to group B (A stays active via its in-progress tasks).
-	newWS := t.TempDir()
-	req := httptest.NewRequest(http.MethodPost, "/api/workspaces", workspacesBody(t, newWS))
-	w := httptest.NewRecorder()
-	switchWorkspacesViaConfig(h, w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("switch group: %d: %s", w.Code, w.Body.String())
-	}
-	deadline := time.Now().Add(testwait.Limit)
-	for time.Now().Before(deadline) {
-		if s := h.currentStore(); s != sA {
-			break
+	inBacklog := func(s *store.Store, id uuid.UUID) bool {
+		t.Helper()
+		task, err := s.GetTask(t.Context(), id)
+		if err != nil {
+			t.Fatal(err)
 		}
-		time.Sleep(5 * time.Millisecond)
+		return task.Status == store.TaskStatusBacklog
 	}
+	other := h.currentStore()
+	running, waits := create(other), create(other)
+	if err := other.UpdateTaskStatus(t.Context(), running, store.TaskStatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wsMgr.Switch([]string{t.TempDir()}); err != nil {
+		t.Fatal(err)
+	}
+	open := h.currentStore()
+	starts := create(open)
 
-	// Workspace B is empty; its concurrency budget must be fresh (0), even
-	// though group A still has a regular + test task running.
-	if got := h.countGlobalInProgress(); got != 0 {
-		t.Errorf("viewing empty B: countGlobalInProgress = %d, want 0 (A's in-flight must not consume B's budget)", got)
+	h.SetAutoimplement(true)
+	h.tryAutoPromote(t.Context())
+
+	if inBacklog(open, starts) {
+		t.Error("the task of the open workspace did not start")
 	}
-	if got := h.countGlobalTestsInProgress(ctx); got != 0 {
-		t.Errorf("viewing empty B: countGlobalTestsInProgress = %d, want 0", got)
+	if !inBacklog(other, waits) {
+		t.Error("a task of the other workspace started")
 	}
 }
 

@@ -5,7 +5,6 @@ package handler
 
 import (
 	"context"
-	"os"
 
 	"latere.ai/x/pkg/gitutil"
 	"latere.ai/x/pkg/watcher"
@@ -15,9 +14,8 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// StartWaitingSyncWatcher starts a background goroutine that periodically
-// checks all waiting tasks and automatically syncs any whose worktrees have
-// fallen behind the default branch.
+// StartWaitingSyncWatcher looks at regular intervals for waiting tasks whose
+// base branch moved on.
 func (h *Handler) StartWaitingSyncWatcher(ctx context.Context) {
 	h.startWatcher(ctx, "waiting-sync", watcher.Config{
 		Interval: constants.WaitingSyncInterval,
@@ -25,136 +23,78 @@ func (h *Handler) StartWaitingSyncWatcher(ctx context.Context) {
 	})
 }
 
-// checkAndSyncWaitingTasks inspects every waiting task that has worktrees. If
-// any worktree is behind the default branch it automatically transitions the
-// task to in_progress and triggers SyncWorktrees, exactly as if the user had
-// clicked the "Sync" button.
-//
-// Sync operations are lightweight git rebases — they start no agent
-// and therefore bypass the regular task capacity check. This ensures
-// waiting tasks stay up to date even when the board is running at full capacity.
-//
-// Shared cache design: this watcher, tryAutoTest, and tryAutoSubmit all call
-// CommitsBehind for every waiting task on 30-second tickers. h.commitsBehindCache
-// deduplicates those calls (TTL=20s) so all three watchers share a single
-// post-fetch result per (repoPath, worktreePath) within each polling window.
-// checkAndSyncWaitingTasks always invalidates the cache entry before calling
-// CommitsBehind so the result reflects the just-fetched remote refs.
+// checkAndSyncWaitingTasks rebases the waiting tasks that are behind their base
+// branch, as if a person had pressed "Sync". No agent runs for it, so it does
+// not wait for room.
 func (h *Handler) checkAndSyncWaitingTasks(ctx context.Context) {
-	if !h.AutosyncEnabled() {
+	if !h.AutosyncEnabled() || h.breakers["auto-sync"].isOpen() {
 		return
 	}
-	if h.breakers["auto-sync"].isOpen() {
-		return
+	s := h.currentStore()
+	var behind []store.Task
+	for _, t := range s.ListTasksByStatus(ctx, store.TaskStatusWaiting) {
+		if h.canSync(ctx, s, &t) {
+			behind = append(behind, t)
+		}
 	}
-
-	type syncCandidate struct {
-		task  store.Task
-		store *store.Store
-	}
-	var syncCandidates []syncCandidate
-
-	h.forCurrentStore(func(s *store.Store, _ []string) {
-		tasks := s.ListTasksByStatus(ctx, store.TaskStatusWaiting)
-		for i := range tasks {
-			t := &tasks[i]
-			if len(t.WorktreePaths) == 0 {
-				continue
-			}
-
-			behind := false
-			fetchFailed := false
-			for repoPath, worktreePath := range t.WorktreePaths {
-				if !gitutil.IsGitRepo(repoPath) || !gitutil.HasOriginRemote(repoPath) {
-					continue
-				}
-				if _, err := os.Stat(worktreePath); err != nil {
-					continue
-				}
-				if !gitutil.IsGitRepo(worktreePath) {
-					continue
-				}
-				if fetchErr := gitutil.FetchOrigin(repoPath); fetchErr != nil {
-					logger.Handler.Warn("auto-sync: git fetch failed; skipping CommitsBehind for this task",
-						"task", t.ID, "repo", repoPath, "error", fetchErr)
-					if recErr := s.RecordFetchFailure(ctx, t.ID, fetchErr.Error()); recErr != nil {
-						logger.Handler.Warn("auto-sync: record fetch failure",
-							"task", t.ID, "error", recErr)
-					}
-					fetchFailed = true
-					break
-				}
-				h.commitsBehindCache.invalidate(repoPath, worktreePath)
-				n, err := h.commitsBehindCache.cachedCommitsBehind(repoPath, worktreePath)
-				if err != nil {
-					logger.Handler.Warn("auto-sync: check commits behind",
-						"task", t.ID, "repo", repoPath, "error", err)
-					continue
-				}
-				if n > 0 {
-					behind = true
-					break
-				}
-			}
-			if fetchFailed {
-				continue
-			}
-			if err := s.ClearFetchFailure(ctx, t.ID); err != nil {
-				logger.Handler.Warn("auto-sync: clear fetch failure", "task", t.ID, "error", err)
-			}
-			if behind {
-				unfinished, err := unfinishedInWorktrees(ctx, t)
-				if err != nil {
-					logger.Handler.Warn("auto-sync: check for an unfinished git operation", "task", t.ID, "error", err)
-				}
-				if err != nil || unfinished {
-					continue
-				}
-				syncCandidates = append(syncCandidates, syncCandidate{task: *t, store: s})
-			}
-		}
-	})
-
-	for _, sc := range syncCandidates {
-		t := &sc.task
-		logger.Handler.Info("auto-sync: waiting task behind default branch, syncing",
-			"task", t.ID)
-
-		promoteMu.Lock()
-		freshTask, freshErr := sc.store.GetTask(ctx, t.ID)
-		if freshErr != nil || freshTask == nil || freshTask.Status != store.TaskStatusWaiting {
-			promoteMu.Unlock()
-			continue
-		}
-		if err := sc.store.UpdateTaskStatus(ctx, t.ID, store.TaskStatusInProgress); err != nil {
-			promoteMu.Unlock()
-			logger.Handler.Error("auto-sync: update task status", "task", t.ID, "error", err)
-			h.breakers["auto-sync"].recordFailure(&t.ID, err.Error())
-			continue
-		}
-		h.incAutoimplementAction("sync_watcher", "synced")
-		h.insertEventOrLog(ctx, sc.store, t.ID, store.EventTypeStateChange,
-			store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusInProgress, store.TriggerSync, nil))
-
-		sessionID := ""
-		if t.SessionID != nil {
-			sessionID = *t.SessionID
-		}
-		h.diffCache.invalidate(t.ID)
-		for repoPath, worktreePath := range t.WorktreePaths {
-			h.commitsBehindCache.invalidate(repoPath, worktreePath)
-		}
-		taskID := t.ID
-		worktreePaths := t.WorktreePaths
-		promoteMu.Unlock()
-		h.runner.SyncWorktreesBackground(taskID, sessionID, store.TaskStatusWaiting, func() {
-			h.diffCache.invalidate(taskID)
-			for repoPath, worktreePath := range worktreePaths {
-				h.commitsBehindCache.invalidate(repoPath, worktreePath)
-			}
-		})
+	for i := range behind {
+		h.syncWaitingTask(ctx, s, &behind[i])
 	}
 	if !h.breakers["auto-sync"].isOpen() {
 		h.breakers["auto-sync"].recordSuccess()
 	}
+}
+
+// canSync fetches the base branches of a task, and reports whether they moved on
+// and no unfinished git operation of the agent is in the way.
+func (h *Handler) canSync(ctx context.Context, s *store.Store, t *store.Task) bool {
+	if len(t.WorktreePaths) == 0 || !h.fetchBases(ctx, s, t) {
+		return false
+	}
+	behind, err := h.commitsBehind(t)
+	if err != nil {
+		logger.Handler.Warn("a base branch cannot be compared", "task", t.ID, "error", err)
+	}
+	if behind == 0 {
+		return false
+	}
+	unfinished, err := unfinishedInWorktrees(ctx, t)
+	if err != nil {
+		logger.Handler.Warn("a task is not synced, because the state of its worktrees cannot be read", "task", t.ID, "error", err)
+	}
+	return err == nil && !unfinished
+}
+
+// fetchBases fetches the repositories of a task and reports whether all of them
+// answered. The task remembers when one did not, see mergesCleanly.
+func (h *Handler) fetchBases(ctx context.Context, s *store.Store, t *store.Task) bool {
+	for repo, worktree := range worktreesWithRemote(t) {
+		if err := gitutil.FetchOrigin(repo); err != nil {
+			logger.Handler.Warn("a repository could not be fetched", "task", t.ID, "repo", repo, "error", err)
+			if err := s.RecordFetchFailure(ctx, t.ID, err.Error()); err != nil {
+				logger.Handler.Warn("remember that a repository could not be fetched", "task", t.ID, "error", err)
+			}
+			return false
+		}
+		h.commitsBehindCache.invalidate(repo, worktree)
+	}
+	if err := s.ClearFetchFailure(ctx, t.ID); err != nil {
+		logger.Handler.Warn("forget that a repository could not be fetched", "task", t.ID, "error", err)
+	}
+	return true
+}
+
+func (h *Handler) syncWaitingTask(ctx context.Context, s *store.Store, t *store.Task) {
+	promoteMu.Lock()
+	defer promoteMu.Unlock()
+	fresh, err := s.GetTask(ctx, t.ID)
+	if err != nil || fresh.Status != store.TaskStatusWaiting {
+		return
+	}
+	if err := h.startSync(ctx, s, fresh, store.TriggerSync); err != nil {
+		logger.Handler.Error("automation could not sync a task", "task", t.ID, "error", err)
+		h.breakers["auto-sync"].recordFailure(&t.ID, err.Error())
+		return
+	}
+	h.incAutoimplementAction("sync_watcher", "synced")
 }

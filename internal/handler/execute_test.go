@@ -15,7 +15,6 @@ import (
 	"github.com/google/uuid"
 
 	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
-	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -175,85 +174,39 @@ func TestTestTask_IncludesCriteriaInTestPrompt(t *testing.T) {
 	}
 }
 
-func TestBuildTestPrompt(t *testing.T) {
+// Blank criteria and a blank report are none, so the prompt has no section for
+// them.
+func TestTestTask_LeavesOutBlankSections(t *testing.T) {
 	t.Parallel()
-	t.Run("without criteria", func(t *testing.T) {
-		p := buildTestPrompt(prompts.Default, "build a widget", "", "", "")
-		if !strings.Contains(p, "build a widget") {
-			t.Error("prompt should contain original task text")
+	h := newTestHandler(t)
+	id := createWaitingTask(t, h, "build a widget")
+	if err := h.store.UpdateTaskResult(t.Context(), id, "  \n ", "sess-1", "end_turn", 1); err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	h.TestTask(w, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"criteria":"  \n\t "}`)), id)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", w.Code, w.Body)
+	}
+	events, err := h.store.GetEvents(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prompt := ""
+	for _, e := range events {
+		var data map[string]string
+		if e.EventType == store.EventTypeSystem && json.Unmarshal(e.Data, &data, jsonopt.Read) == nil {
+			prompt += data["test_prompt"]
 		}
-		if strings.Contains(p, "Acceptance Criteria") {
-			t.Error("prompt should not contain Acceptance Criteria section when criteria is empty")
+	}
+	if !strings.Contains(prompt, "build a widget") {
+		t.Fatalf("test prompt = %q, want the task in it", prompt)
+	}
+	for _, section := range []string{"Acceptance Criteria", "Implementation Summary"} {
+		if strings.Contains(prompt, section) {
+			t.Errorf("the prompt has a section %q without a text", section)
 		}
-	})
-
-	t.Run("with criteria", func(t *testing.T) {
-		p := buildTestPrompt(prompts.Default, "build a widget", "must render in 100ms", "", "")
-		if !strings.Contains(p, "build a widget") {
-			t.Error("prompt should contain original task text")
-		}
-		if !strings.Contains(p, "must render in 100ms") {
-			t.Error("prompt should contain acceptance criteria")
-		}
-		if !strings.Contains(p, "Acceptance Criteria") {
-			t.Error("prompt should contain Acceptance Criteria section header")
-		}
-	})
-
-	t.Run("whitespace-only criteria treated as empty", func(t *testing.T) {
-		p := buildTestPrompt(prompts.Default, "build a widget", "   \n\t  ", "", "")
-		if strings.Contains(p, "Acceptance Criteria") {
-			t.Error("whitespace-only criteria should not produce Acceptance Criteria section")
-		}
-	})
-
-	t.Run("prompt instructs not to modify code", func(t *testing.T) {
-		p := buildTestPrompt(prompts.Default, "build a widget", "", "", "")
-		if !strings.Contains(p, "Do not modify") {
-			t.Error("prompt should instruct test agent not to modify code")
-		}
-	})
-
-	t.Run("with implementation result", func(t *testing.T) {
-		p := buildTestPrompt(prompts.Default, "build a widget", "", "I added widget.go with a Widget struct", "")
-		if !strings.Contains(p, "Implementation Summary") {
-			t.Error("prompt should contain Implementation Summary section when implResult is set")
-		}
-		if !strings.Contains(p, "I added widget.go with a Widget struct") {
-			t.Error("prompt should contain the implementation result text")
-		}
-	})
-
-	t.Run("whitespace-only implResult treated as empty", func(t *testing.T) {
-		p := buildTestPrompt(prompts.Default, "build a widget", "", "   \n  ", "")
-		if strings.Contains(p, "Implementation Summary") {
-			t.Error("whitespace-only implResult should not produce Implementation Summary section")
-		}
-	})
-
-	t.Run("with diff", func(t *testing.T) {
-		fakeDiff := "+func Widget() {}\n-old code"
-		p := buildTestPrompt(prompts.Default, "build a widget", "", "", fakeDiff)
-		if !strings.Contains(p, "Changes Made") {
-			t.Error("prompt should contain Changes Made section when diff is set")
-		}
-		if !strings.Contains(p, fakeDiff) {
-			t.Error("prompt should contain the diff text")
-		}
-		if !strings.Contains(p, "The diff above is the change set") {
-			t.Error("prompt should point the agent at the diff as the change set when diff is present")
-		}
-	})
-
-	t.Run("without diff uses git diff fallback", func(t *testing.T) {
-		p := buildTestPrompt(prompts.Default, "build a widget", "", "", "")
-		if strings.Contains(p, "Changes Made") {
-			t.Error("prompt should not contain Changes Made section when diff is empty")
-		}
-		if !strings.Contains(p, "git diff") {
-			t.Error("prompt should fall back to git diff instruction when no diff provided")
-		}
-	})
+	}
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

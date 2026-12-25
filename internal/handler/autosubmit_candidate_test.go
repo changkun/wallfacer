@@ -16,7 +16,7 @@ import (
 
 // While automation asks git about a task that is ready, the task or a switch can
 // change. What counts is how they are when the work would be committed.
-func TestSubmitAutoSubmitCandidate_LooksAgain(t *testing.T) {
+func TestSubmit_LooksAgain(t *testing.T) {
 	t.Parallel()
 	repo := setupRepo(t)
 	for name, change := range map[string]func(*Handler, *store.Store, uuid.UUID) error{
@@ -57,7 +57,7 @@ func TestSubmitAutoSubmitCandidate_LooksAgain(t *testing.T) {
 			if err := errors.Join(err, readErr); err != nil {
 				t.Fatal(err)
 			}
-			if h.submitAutoSubmitCandidate(t.Context(), autoSubmitCandidate{task: *waiting, store: s}) {
+			if h.submit(t.Context(), s, task.ID) {
 				t.Error("the task was submitted")
 			}
 			if after, err := s.GetTask(t.Context(), task.ID); err != nil || after.Status != before.Status {

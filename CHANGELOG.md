@@ -112,6 +112,11 @@ you update.
 - The timeline of a task tells how its review ended, also when you opened another
   workspace while the review ran.
 
+- A task that automation starts gets the prompt you saved last, also when you
+  saved it at that very moment.
+
+- A task whose test could not be started can be tested again.
+
 ### Servers
 
 - No address of a comment server is built in any more. Comments on specs still

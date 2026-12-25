@@ -47,15 +47,19 @@ func (s *Store) CountByStatus(status TaskStatus) int {
 	return len(s.tasksByStatus[status])
 }
 
-// CountRegularInProgress returns the count of in-progress tasks that are not
-// test runs. This is O(k) where k is the number of in-progress tasks, not O(n)
-// over all tasks. Must not be called while s.mu is held.
-func (s *Store) CountRegularInProgress() int {
+// CountRegularInProgress returns how many tasks are in progress, without those
+// that are being tested. They have a limit of their own.
+func (s *Store) CountRegularInProgress() int { return s.countInProgress(false) }
+
+// CountTestsInProgress returns how many tasks are being tested.
+func (s *Store) CountTestsInProgress() int { return s.countInProgress(true) }
+
+func (s *Store) countInProgress(tests bool) int {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	count := 0
 	for id := range s.tasksByStatus[TaskStatusInProgress] {
-		if t := s.tasks[id]; t != nil && !t.IsTestRun {
+		if t := s.tasks[id]; t != nil && t.IsTestRun == tests {
 			count++
 		}
 	}

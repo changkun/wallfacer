@@ -28,12 +28,10 @@ var retryableCategories = map[store.FailureCategory]bool{
 // may have been missed while the server was down.
 func (h *Handler) StartAutoRetrier(ctx context.Context) {
 	retryAll := func(ctx context.Context) {
-		h.forCurrentStore(func(s *store.Store, _ []string) {
-			failed := s.ListTasksByStatus(ctx, store.TaskStatusFailed)
-			for _, t := range failed {
-				h.tryAutoRetry(ctx, s, t)
-			}
-		})
+		s := h.currentStore()
+		for _, t := range s.ListTasksByStatus(ctx, store.TaskStatusFailed) {
+			h.tryAutoRetry(ctx, s, t)
+		}
 	}
 	h.startWatcher(ctx, "auto-retry", watcher.Config{
 		Wake:   h.newResubscribingWakeSource(),

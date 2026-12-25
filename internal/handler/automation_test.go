@@ -89,6 +89,22 @@ func TestAutomation_StartsTheMostBlockingTaskFirst(t *testing.T) {
 	}
 }
 
+// Automation starts as many tasks as may run at once, in one pass.
+func TestAutomation_FillsTheLimitAndNoMore(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	must(t, os.WriteFile(a.env, []byte("WALLFACER_MAX_PARALLEL=2\n"), 0o600))
+	for range 5 {
+		a.seed(t, store.TaskStatusBacklog, "")
+	}
+	for range 2 {
+		a.switchOn(t, "autoimplement")
+		if n := a.r.started(); n != 2 {
+			t.Fatalf("%d tasks were started, want 2", n)
+		}
+	}
+}
+
 func TestAutomation_StartContinuesASession(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
@@ -211,6 +227,27 @@ func TestAutomation_PausesWhenItsChangeCannotBeStored(t *testing.T) {
 			if got := a.status(t, next); got != before || a.r.started() != 0 {
 				t.Errorf("status = %s with %d runs, want nothing to happen during the pause", got, a.r.started())
 			}
+		})
+	}
+}
+
+// A task whose test could not be started waits as before, and can be tested.
+func TestTest_ThatDidNotStartCanStartLater(t *testing.T) {
+	t.Parallel()
+	repo := newRepo(t)
+	for name, start := range map[string]func(*api, uuid.UUID){
+		"by a person":   func(a *api, id uuid.UUID) { a.post(id, "/test", "") },
+		"by automation": func(a *api, _ uuid.UUID) { a.switchOn(t, "autotest") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := newAPI(t)
+			id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, repo)
+			a.b.failOneSaveAfter(1)
+			start(a, id)
+			if task := a.task(t, id); task.Status != store.TaskStatusWaiting || task.IsTestRun || a.r.started() != 0 {
+				t.Fatalf("status = %s, tested = %v, want a task that waits as before", task.Status, task.IsTestRun)
+			}
+			wantReply(t, a.post(id, "/test", ""), http.StatusOK, "testing")
 		})
 	}
 }

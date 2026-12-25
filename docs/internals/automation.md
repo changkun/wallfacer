@@ -24,8 +24,8 @@ All switches are off at first and are changed with `PUT /api/config`. `autoimple
 
 ### What Always Holds
 
-- **Only the open workspace is automated.** `forCurrentStore` gives a watcher the store of the workspace that is on screen. Tasks that run elsewhere finish, and nothing more happens to them until their workspace is opened again.
-- **A watcher checks twice.** The first check may be slow, because it runs git, and holds no lock. The second reads the task again under `promoteMu` and then changes its state. Every path that starts or commits a task takes this lock, by hand or not, so two of them cannot act on the same state. The helper is `runTwoPhase` in `internal/handler/watcher.go`.
+- **Only the open workspace is automated.** A watcher takes the store of the workspace that is on screen, once per pass. Tasks that run elsewhere finish, and nothing more happens to them until their workspace is opened again.
+- **A watcher checks twice.** The first check may be slow, because it runs git, and holds no lock. The second reads the task again under `promoteMu` and then changes its state. Every path that starts or commits a task takes this lock, by hand or not, so two of them cannot act on the same state. By hand or not, the change itself is one function: `startTest`, `startCommit` and `startSync` in `internal/handler/execute.go`.
 - **A watcher never misses work for good.** Most wake up when the store changes and also at a fixed interval, because a change can be missed and because dates and commits on a remote do not change the store. The intervals are in `internal/constants`: 60 seconds for auto-promote and 30 for auto-test, auto-submit, auto-review and waiting-sync.
 
 ### Starting Tasks
@@ -99,7 +99,7 @@ A breaker stops something that keeps failing, and lets it try again later. There
 
 ## Adding a Watcher
 
-Start it in `startAutomation` through `Handler.startWatcher`, which stops it with the server. Give it `newResubscribingWakeSource`, or it stays with the workspace that was open at the start. Take candidates from `forCurrentStore`, use `runTwoPhase` when the check is slow, and add a breaker to the list in `NewHandler`.
+Start it in `startAutomation` through `Handler.startWatcher`, which stops it with the server. Give it `newResubscribingWakeSource`, or it stays with the workspace that was open at the start. Take the store once per pass and give it to everything that acts on a task of it. When the check is slow, do it without `promoteMu` and look at the task again under the lock, as `tryAutoTest` does. Add a breaker to the list in `NewHandler`.
 
 ## See Also
 

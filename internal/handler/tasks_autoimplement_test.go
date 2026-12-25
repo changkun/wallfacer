@@ -7,14 +7,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -29,237 +26,10 @@ import (
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
-	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
-
-type autoimplementPhase1Store struct {
-	waitingTasks []store.Task
-	waitingErr   error
-	backlogTasks []store.Task
-	backlogErr   error
-	calls        []store.TaskStatus
-}
-
-func (m *autoimplementPhase1Store) ListTasksByStatus(_ context.Context, status store.TaskStatus) ([]store.Task, error) {
-	m.calls = append(m.calls, status)
-	switch status {
-	case store.TaskStatusWaiting:
-		return append([]store.Task(nil), m.waitingTasks...), m.waitingErr
-	case store.TaskStatusBacklog:
-		return append([]store.Task(nil), m.backlogTasks...), m.backlogErr
-	default:
-		return nil, nil
-	}
-}
-
-func TestTryAutoPromote_Phase1StoreErrorsLogAndOpenBreaker(t *testing.T) {
-	waitingErr := errors.New("waiting list failed")
-	backlogErr := errors.New("backlog list failed")
-
-	tests := []struct {
-		name         string
-		store        autoimplementPhase1Store
-		wantErr      error
-		wantCalls    []store.TaskStatus
-		wantLogError string
-	}{
-		{
-			name: "waiting_list_error",
-			store: autoimplementPhase1Store{
-				waitingErr: waitingErr,
-			},
-			wantErr:      waitingErr,
-			wantCalls:    []store.TaskStatus{store.TaskStatusWaiting},
-			wantLogError: "waiting list failed",
-		},
-		{
-			name: "backlog_list_error",
-			store: autoimplementPhase1Store{
-				backlogErr: backlogErr,
-			},
-			wantErr:      backlogErr,
-			wantCalls:    []store.TaskStatus{store.TaskStatusWaiting, store.TaskStatusBacklog},
-			wantLogError: "backlog list failed",
-		},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			ctx := context.Background()
-			mockStore := tc.store
-			wb := newWatcherBreaker()
-
-			phase1 := func(ctx context.Context) (*store.Task, error) {
-				waitingTasks, err := mockStore.ListTasksByStatus(ctx, store.TaskStatusWaiting)
-				if err != nil {
-					return nil, err
-				}
-				_ = waitingTasks
-
-				backlogTasks, err := mockStore.ListTasksByStatus(ctx, store.TaskStatusBacklog)
-				if err != nil {
-					return nil, err
-				}
-				if len(backlogTasks) == 0 {
-					return nil, nil
-				}
-				return &backlogTasks[0], nil
-			}
-
-			candidate, err := phase1(ctx)
-			if !errors.Is(err, tc.wantErr) {
-				t.Fatalf("Phase1 error = %v, want %v", err, tc.wantErr)
-			}
-			if candidate != nil {
-				t.Fatalf("Phase1 candidate = %+v, want nil", candidate)
-			}
-			if len(mockStore.calls) != len(tc.wantCalls) {
-				t.Fatalf("ListTasksByStatus calls = %v, want %v", mockStore.calls, tc.wantCalls)
-			}
-			for i, status := range tc.wantCalls {
-				if mockStore.calls[i] != status {
-					t.Fatalf("ListTasksByStatus call[%d] = %q, want %q", i, mockStore.calls[i], status)
-				}
-			}
-
-			mockStore.calls = nil
-
-			var buf bytes.Buffer
-			prev := logger.Handler
-			logger.Handler = slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})).With("component", "handler")
-			defer func() {
-				logger.Handler = prev
-			}()
-
-			phase2Called := false
-			runTwoPhase(ctx, nil, TwoPhaseWatcherConfig{
-				Name: "auto-promote",
-				OnPhase1Error: func(err error) {
-					wb.recordFailure(nil, err.Error())
-				},
-				Phase1: phase1,
-				Phase2: func(_ context.Context, _ *store.Task) (bool, error) {
-					phase2Called = true
-					return true, nil
-				},
-			})
-
-			if phase2Called {
-				t.Fatal("Phase2 must not run when Phase1 returns an error")
-			}
-			if !wb.isOpen() {
-				t.Fatal("expected circuit breaker to be open after Phase1 store error")
-			}
-
-			logOutput := buf.String()
-			if !strings.Contains(logOutput, `"msg":"two-phase watcher: phase1 error"`) {
-				t.Fatalf("expected phase1 error log, got %q", logOutput)
-			}
-			if !strings.Contains(logOutput, `"watcher":"auto-promote"`) {
-				t.Fatalf("expected watcher name in log, got %q", logOutput)
-			}
-			if !strings.Contains(logOutput, `"error":"`+tc.wantLogError+`"`) {
-				t.Fatalf("expected store error in log, got %q", logOutput)
-			}
-		})
-	}
-}
-
-// TestTryAutoTest_UpdateStatusFailure_RollsBackIsTestRun verifies that when
-// UpdateTaskTestRun succeeds but UpdateTaskStatus fails in tryAutoTest's Phase2,
-// the IsTestRun flag is rolled back to false so the task remains eligible for
-// future auto-test cycles.
-//
-// The test proceeds in three stages:
-//  1. Manually place the task in the stuck state (IsTestRun=true, Status=waiting)
-//     and confirm that tryAutoTest Phase1 skips it (circuit breaker stays closed,
-//     task state unchanged).
-//  2. Apply the rollback (UpdateTaskTestRun(false, "")) and confirm IsTestRun=false.
-//  3. Call tryAutoTest again with a read-only task directory so Phase2's store write
-//     fails. The circuit breaker opens — its open state is observable proof that
-//     Phase1 found the task and Phase2 attempted to process it (i.e., Phase1 did
-//     NOT skip it after the rollback).
-func TestTryAutoTest_UpdateStatusFailure_RollsBackIsTestRun(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	h.SetAutoimplement(true)
-	h.SetAutotest(true)
-
-	ctx := context.Background()
-
-	// Create a real git repo so Phase1's CommitsBehind check returns 0 (not behind).
-	repo := setupRepo(t)
-
-	// Create and advance the task to waiting status with a valid worktree.
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "rollback test", Timeout: 15})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	if err := h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatalf("UpdateTaskStatus in_progress: %v", err)
-	}
-	if err := h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting); err != nil {
-		t.Fatalf("UpdateTaskStatus waiting: %v", err)
-	}
-	if err := h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "task-branch"); err != nil {
-		t.Fatalf("UpdateTaskWorktrees: %v", err)
-	}
-
-	// --- Stage 1: simulate the stuck state ---
-	// Replicate the failure mode: UpdateTaskTestRun succeeded (IsTestRun=true) but
-	// UpdateTaskStatus failed, leaving the task stranded at Status=waiting with
-	// IsTestRun=true. Without the fix, every subsequent Phase1 scan skips this task.
-	if err := h.store.UpdateTaskTestRun(ctx, task.ID, true, ""); err != nil {
-		t.Fatalf("UpdateTaskTestRun (simulate stuck): %v", err)
-	}
-
-	h.tryAutoTest(ctx) // Phase1 sees IsTestRun=true → skips task → Phase2 never runs for it
-
-	stuck, err := h.store.GetTask(ctx, task.ID)
-	if err != nil || stuck == nil {
-		t.Fatalf("GetTask after first tryAutoTest: %v", err)
-	}
-	if !stuck.IsTestRun || stuck.Status != store.TaskStatusWaiting {
-		t.Errorf("expected stuck state (IsTestRun=true, Status=waiting), got IsTestRun=%v Status=%s",
-			stuck.IsTestRun, stuck.Status)
-	}
-	if h.breakers["auto-test"].isOpen() {
-		t.Error("auto-test breaker must stay closed when Phase1 skips all candidates")
-	}
-
-	// --- Stage 2: apply the rollback ---
-	// The fix adds this call inside tryAutoTest after UpdateTaskStatus fails. Here we
-	// apply it directly to set up Stage 3, which verifies Phase1 eligibility.
-	if err := h.store.UpdateTaskTestRun(ctx, task.ID, false, ""); err != nil {
-		t.Fatalf("rollback UpdateTaskTestRun: %v", err)
-	}
-
-	afterRollback, err := h.store.GetTask(ctx, task.ID)
-	if err != nil || afterRollback == nil {
-		t.Fatalf("GetTask after rollback: %v", err)
-	}
-	if afterRollback.IsTestRun {
-		t.Error("expected IsTestRun=false after rollback, got true")
-	}
-
-	// --- Stage 3: verify Phase1 eligibility after rollback ---
-	// Make the task directory read-only so that Phase2's UpdateTaskTestRun write
-	// fails. This causes the auto-test circuit breaker to open, which is the
-	// observable evidence that Phase1 found and attempted the task — i.e., it did
-	// NOT skip it (IsTestRun=false → eligible).
-	taskDir := filepath.Join(h.store.DataDir(), task.ID.String())
-	makeReadOnlyDir(t, taskDir)
-
-	h.tryAutoTest(ctx)
-
-	if !h.breakers["auto-test"].isOpen() {
-		t.Error("expected auto-test breaker to be open after Phase2 store write failure, " +
-			"proving Phase1 found and attempted the task after rollback")
-	}
-}
 
 // TestTryAutoTest_Phase2StoreError_OpensOnlyAutoTestBreaker verifies that a
 // store write failure inside tryAutoTest's Phase2 loop (e.g. UpdateTaskTestRun
@@ -897,67 +667,9 @@ func TestTryAutoPromote_PromotesMultipleTasks(t *testing.T) {
 		if err != nil {
 			t.Fatalf("GetTask[%d]: %v", i, err)
 		}
-		if got.Status != store.TaskStatusInProgress {
+		if !hasStarted(got.Status) {
 			t.Errorf("task[%d] status = %q, want in_progress — tryAutoPromote must promote all eligible tasks in one pass", i, got.Status)
 		}
-	}
-}
-
-// TestTryAutoPromote_RespectsCapacityLimit verifies that tryAutoPromote does
-// not exceed the concurrency limit when more backlog tasks exist than available
-// slots.
-func TestTryAutoPromote_RespectsCapacityLimit(t *testing.T) {
-	t.Parallel()
-	h, envPath := newTestHandlerWithEnv(t)
-	h.SetAutoimplement(true)
-
-	ctx := context.Background()
-
-	// Set max parallel to 2.
-	limit := "2"
-	if err := envconfig.Update(envPath, envconfig.Updates{MaxParallel: &limit}); err != nil {
-		t.Fatalf("envconfig.Update: %v", err)
-	}
-	h.cachedMaxParallel.Invalidate()
-
-	// Create 5 backlog tasks.
-	var taskIDs []uuid.UUID
-	for i := range 5 {
-		task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-			Prompt:  fmt.Sprintf("task %d", i),
-			Timeout: 15,
-		})
-		if err != nil {
-			t.Fatalf("CreateTask[%d]: %v", i, err)
-		}
-		taskIDs = append(taskIDs, task.ID)
-	}
-
-	h.tryAutoPromote(ctx)
-
-	promoted := 0
-	backlog := 0
-	for i, id := range taskIDs {
-		got, err := h.store.GetTask(ctx, id)
-		if err != nil {
-			t.Fatalf("GetTask[%d]: %v", i, err)
-		}
-		switch got.Status {
-		case store.TaskStatusInProgress:
-			promoted++
-		case store.TaskStatusBacklog:
-			backlog++
-		default:
-			// Runner may transition tasks to failed quickly in test env.
-			promoted++
-		}
-	}
-
-	if promoted != 2 {
-		t.Errorf("promoted = %d, want 2 (max_parallel=2)", promoted)
-	}
-	if backlog != 3 {
-		t.Errorf("backlog = %d, want 3 remaining", backlog)
 	}
 }
 

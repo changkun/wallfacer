@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -41,18 +42,20 @@ func missingTaskWorktrees(task *store.Task) []string {
 	}
 
 	var missing []string
-	for repoPath, worktreePath := range task.WorktreePaths {
-		if worktreePath == "" {
-			missing = append(missing, repoPath)
-			continue
-		}
-		if _, err := os.Stat(worktreePath); err != nil {
-			missing = append(missing, repoPath)
-		} else if !gitutil.IsGitRepo(worktreePath) {
-			missing = append(missing, repoPath)
+	for repo, worktree := range task.WorktreePaths {
+		if worktreeMissing(worktree) {
+			missing = append(missing, repo)
 		}
 	}
 	return missing
+}
+
+func worktreeMissing(path string) bool {
+	if path == "" {
+		return true // git would look at the folder the server runs in
+	}
+	_, err := os.Stat(path)
+	return err != nil || !gitutil.IsGitRepo(path)
 }
 
 // restoreTaskWorktreesForCommit re-creates any missing worktree directories
@@ -121,45 +124,26 @@ func (h *Handler) SubmitFeedback(w http.ResponseWriter, r *http.Request, id uuid
 
 	s := h.currentStore()
 
-	// Acquire promoteMu BEFORE reading/modifying the task to prevent races
-	// with tryAutoSubmit (which also holds promoteMu in Phase 2). Without
-	// this, auto-submit can transition the task to committing between our
-	// status check and the UpdateTaskStatus call, causing the feedback to
-	// fail while the commit pipeline cleans up the worktree.
+	// The automatic submit changes a waiting task under the same lock. Without
+	// it, a commit could remove the worktrees that the agent is to go on in.
 	promoteMu.Lock()
+	defer promoteMu.Unlock()
 
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
-		promoteMu.Unlock()
 		fail(w, r, failTaskNotFound, nil)
 		return
 	}
 	if task.Status != store.TaskStatusWaiting {
-		promoteMu.Unlock()
 		fail(w, r, failTaskNotWaiting, nil)
 		return
 	}
-
-	// Any further implementation work invalidates prior test verification.
-	// This must happen AFTER the status check to avoid clearing test state
-	// when the transition will fail (e.g. task already moved to committing).
-	if err := s.UpdateTaskTestRun(r.Context(), id, false, ""); err != nil {
-		promoteMu.Unlock()
-		fail(w, r, failTaskNotSaved, err)
-		return
-	}
-
-	// Submitting feedback to a waiting task is always allowed even when max
-	// concurrent tasks is reached. The task was previously in_progress and
-	// paused for user input — blocking it would leave it stuck when autoimplement
-	// fills all slots.
+	// There is no limit for this: the task had its place before it asked, and
+	// automation could keep all places taken.
 	if err := h.resumeWaitingTaskWithFeedbackLocked(r.Context(), s, task, req.Message, store.TriggerFeedback, ""); err != nil {
-		promoteMu.Unlock()
 		fail(w, r, failTaskNotSaved, err)
 		return
 	}
-	promoteMu.Unlock()
-
 	httpjson.Write(w, http.StatusOK, statusAnswer{Status: "resumed"})
 }
 
@@ -283,7 +267,6 @@ func (h *Handler) runCommitTransition(s *store.Store, taskID uuid.UUID, sessionI
 	})
 }
 
-// CompleteTask marks a waiting task as done and triggers the commit pipeline.
 // CompleteTask accepts the work of a waiting task. What is in its worktrees is
 // committed in the background, and a task without any is done at once.
 func (h *Handler) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
@@ -303,10 +286,9 @@ func (h *Handler) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.U
 		fail(w, r, failTaskNotWaiting, nil)
 		return
 	}
-
-	h.closeFeedbackWaitingSpan(r.Context(), s, id)
-
-	if len(task.WorktreePaths) > 0 {
+	if len(task.WorktreePaths) == 0 {
+		err = h.finishWithoutCommit(r.Context(), s, id)
+	} else {
 		task, err = h.restoreTaskWorktreesForCommit(r.Context(), s, task)
 		if err != nil {
 			fail(w, r, failTaskWorktreeRestore, err)
@@ -316,28 +298,41 @@ func (h *Handler) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.U
 			failWith(w, r, failTaskWorktreeMissing, nil, map[string]any{"repositories": missing})
 			return
 		}
-		// Transition to "committing" while auto-commit runs in the background.
-		// Use ForceUpdateTaskStatus since waiting → committing is a legitimate
-		// user-initiated flow not in the automated state machine.
-		if err := s.ForceUpdateTaskStatus(r.Context(), id, store.TaskStatusCommitting); err != nil {
-			fail(w, r, failTaskNotSaved, err)
-			return
-		}
-		h.insertEventOrLog(r.Context(), s, id, store.EventTypeStateChange,
-			store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusCommitting, store.TriggerUser, nil))
-		h.runCommitTransition(s, id, value(task.SessionID), store.TriggerUser)
-	} else {
-		// There is no work to commit. The state machine knows no way from
-		// waiting to done, so that no work is left behind.
-		if err := s.ForceUpdateTaskStatus(r.Context(), id, store.TaskStatusDone); err != nil {
-			fail(w, r, failTaskNotSaved, err)
-			return
-		}
-		h.insertEventOrLog(r.Context(), s, id, store.EventTypeStateChange,
-			store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusDone, store.TriggerUser, nil))
+		err = h.startCommit(r.Context(), s, task, store.TriggerUser)
 	}
-
+	if err != nil {
+		fail(w, r, failTaskNotSaved, err)
+		return
+	}
 	httpjson.Write(w, http.StatusOK, statusAnswer{Status: "ok"})
+}
+
+// finishWithoutCommit ends a waiting task that has no work to commit. The state
+// machine knows no way from waiting to done, so that no work is left behind.
+func (h *Handler) finishWithoutCommit(ctx context.Context, s *store.Store, id uuid.UUID) error {
+	if err := s.ForceUpdateTaskStatus(ctx, id, store.TaskStatusDone); err != nil {
+		return err
+	}
+	h.leftWaiting(ctx, s, id, store.TaskStatusDone, store.TriggerUser)
+	return nil
+}
+
+// startCommit commits the work of a waiting task in the background. The caller
+// holds promoteMu.
+func (h *Handler) startCommit(ctx context.Context, s *store.Store, t *store.Task, trigger store.Trigger) error {
+	if err := s.UpdateTaskStatus(ctx, t.ID, store.TaskStatusCommitting); err != nil {
+		return err
+	}
+	h.leftWaiting(ctx, s, t.ID, store.TaskStatusCommitting, trigger)
+	h.runCommitTransition(s, t.ID, value(t.SessionID), trigger)
+	return nil
+}
+
+// leftWaiting records that a task no longer waits for a person.
+func (h *Handler) leftWaiting(ctx context.Context, s *store.Store, id uuid.UUID, to store.TaskStatus, trigger store.Trigger) {
+	h.closeFeedbackWaitingSpan(ctx, s, id)
+	h.insertEventOrLog(ctx, s, id, store.EventTypeStateChange,
+		store.NewStateChangeData(store.TaskStatusWaiting, to, trigger, nil))
 }
 
 // cancellableStatuses lists the statuses a task may be cancelled from.
@@ -623,11 +618,8 @@ func (h *Handler) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 
 	s := h.currentStore()
 
-	// Hold promoteMu across the read-check-write so a concurrent tryAutoSubmit
-	// cannot move the task to committing between our status check and the
-	// status/test-run writes (which would otherwise leave IsTestRun set on a task
-	// now in the commit pipeline and return a confusing 500). Mirrors
-	// SubmitFeedback; RunBackground below runs under the lock as it does there.
+	// The automatic submit changes a waiting task under the same lock. Without
+	// it, the task could be committed while the test starts.
 	promoteMu.Lock()
 	defer promoteMu.Unlock()
 
@@ -640,53 +632,39 @@ func (h *Handler) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		fail(w, r, failTaskNotWaiting, nil)
 		return
 	}
-
-	// Include the implementation agent's result as context so the test agent
-	// knows what was reported as done without re-reading the whole codebase.
-	implResult := ""
-	if task.Result != nil {
-		implResult = *task.Result
-	}
-
-	// The diff lets the test agent go straight to the changed files.
-	diff, err := taskDiffForAgent(r.Context(), task)
+	prompt, err := h.testPrompt(r.Context(), task, cmp.Or(strings.TrimSpace(req.Criteria), task.Criteria))
 	if err != nil {
 		fail(w, r, failTaskDiff, err)
 		return
 	}
-
-	// Resolve criteria: an explicit per-run override wins; otherwise fall back
-	// to the criteria persisted on the task (the unattended path's source).
-	criteria := strings.TrimSpace(req.Criteria)
-	if criteria == "" {
-		criteria = task.Criteria
-	}
-	testPrompt := buildTestPrompt(h.runner.Prompts(), task.Prompt, criteria, implResult, diff)
-
-	h.closeFeedbackWaitingSpan(r.Context(), s, id)
-
-	// Mark task as a test run and clear any previous verdict.
-	if err := s.UpdateTaskTestRun(r.Context(), id, true, ""); err != nil {
+	if err := h.startTest(r.Context(), s, id, prompt, store.TriggerUser); err != nil {
 		fail(w, r, failTaskNotSaved, err)
 		return
 	}
-
-	// Transition waiting → in_progress.
-	if err := s.UpdateTaskStatus(r.Context(), id, store.TaskStatusInProgress); err != nil {
-		fail(w, r, failTaskNotSaved, err)
-		return
-	}
-	h.insertEventOrLog(r.Context(), s, id, store.EventTypeStateChange,
-		store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusInProgress, store.TriggerUser, nil))
-	h.insertEventOrLog(r.Context(), s, id, store.EventTypeSystem, map[string]string{
-		"result":      "A test of the work was started.",
-		"test_prompt": testPrompt,
-	})
-
-	// Run the test agent in a fresh session so it doesn't continue the implementation session.
-	h.runner.RunBackground(id, testPrompt, "", false)
-
 	httpjson.Write(w, http.StatusOK, statusAnswer{Status: "testing"})
+}
+
+// startTest has an agent of its own judge the work of a waiting task. The caller
+// holds promoteMu.
+func (h *Handler) startTest(ctx context.Context, s *store.Store, id uuid.UUID, prompt string, trigger store.Trigger) error {
+	if err := s.UpdateTaskTestRun(ctx, id, true, ""); err != nil {
+		return err
+	}
+	if err := s.UpdateTaskStatus(ctx, id, store.TaskStatusInProgress); err != nil {
+		// A task that waits and is marked as being tested would never be tested.
+		if undoErr := s.UpdateTaskTestRun(ctx, id, false, ""); undoErr != nil {
+			logger.Handler.Error("take back the mark of a test that did not start", "task", id, "error", undoErr)
+		}
+		return err
+	}
+	h.leftWaiting(ctx, s, id, store.TaskStatusInProgress, trigger)
+	h.insertEventOrLog(ctx, s, id, store.EventTypeSystem, map[string]string{
+		"result":      "A test of the work was started.",
+		"test_prompt": prompt,
+	})
+	// Without a session, so that the agent does not go on with the work.
+	h.runner.RunBackground(id, prompt, "", false)
+	return nil
 }
 
 // reviewStarted names the folder that the review writes to.
@@ -750,16 +728,19 @@ func (h *Handler) ReviewTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	})
 }
 
-// buildTestPrompt constructs a prompt for the test verification agent.
-// implResult is the implementation agent's self-reported summary (may be empty).
-// diff is a git diff of the changes made (may be empty).
-func buildTestPrompt(templates *prompts.Manager, originalPrompt, criteria, implResult, diff string) string {
-	return templates.TestVerification(prompts.TestData{
-		OriginalPrompt: originalPrompt,
+// testPrompt asks an agent to judge the work of a task. It holds what the first
+// agent reported and changed, so that the second starts at the right files.
+func (h *Handler) testPrompt(ctx context.Context, t *store.Task, criteria string) (string, error) {
+	diff, err := taskDiffForAgent(ctx, t)
+	if err != nil {
+		return "", err
+	}
+	return h.runner.Prompts().TestVerification(prompts.TestData{
+		OriginalPrompt: t.Prompt,
 		Criteria:       strings.TrimSpace(criteria),
-		ImplResult:     strings.TrimSpace(implResult),
+		ImplResult:     strings.TrimSpace(value(t.Result)),
 		Diff:           strings.TrimSpace(diff),
-	})
+	}), nil
 }
 
 var failTaskGitUnfinished = newFailure(http.StatusConflict, "task_git_operation_in_progress",
@@ -779,9 +760,16 @@ func unfinishedInWorktrees(ctx context.Context, task *store.Task) (bool, error) 
 	return false, nil
 }
 
-// SyncTask rebases task worktrees onto the latest default branch without merging.
+// SyncTask rebases the worktrees of a task onto its base branches. No agent runs
+// for it, so it does not wait for room.
 func (h *Handler) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	s := h.currentStore()
+
+	// The watchers change a waiting task under the same lock. Without it, a
+	// commit could start between the look at the task and its sync.
+	promoteMu.Lock()
+	defer promoteMu.Unlock()
+
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, nil)
@@ -799,7 +787,6 @@ func (h *Handler) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		fail(w, r, failTaskWithoutWorktrees, nil)
 		return
 	}
-
 	unfinished, err := unfinishedInWorktrees(r.Context(), task)
 	if err != nil {
 		fail(w, r, failInternal, err)
@@ -809,38 +796,29 @@ func (h *Handler) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		fail(w, r, failTaskGitUnfinished, nil)
 		return
 	}
-
-	oldStatus := task.Status
-	// Use ForceUpdateTaskStatus to handle failed → in_progress which is a
-	// valid operational flow not in the automated state machine.
-	// Syncing a waiting/failed task must not be blocked by the regular
-	// in-progress capacity limit. Like resume/feedback, this is follow-up work
-	// on an existing task, and rejecting it when autoimplement has filled all slots
-	// leaves the user unable to recover or update the task.
-	promoteMu.Lock()
-	if err := s.ForceUpdateTaskStatus(r.Context(), id, store.TaskStatusInProgress); err != nil {
-		promoteMu.Unlock()
+	if err := h.startSync(r.Context(), s, task, store.TriggerUser); err != nil {
 		fail(w, r, failTaskNotSaved, err)
 		return
 	}
-	promoteMu.Unlock()
-	h.insertEventOrLog(r.Context(), s, id, store.EventTypeStateChange,
-		store.NewStateChangeData(oldStatus, store.TaskStatusInProgress, store.TriggerUser, nil))
-
-	sessionID := ""
-	if task.SessionID != nil {
-		sessionID = *task.SessionID
-	}
-	h.diffCache.invalidate(id)
-	for repoPath, worktreePath := range task.WorktreePaths {
-		h.commitsBehindCache.invalidate(repoPath, worktreePath)
-	}
-	worktreePaths := task.WorktreePaths
-	h.runner.SyncWorktreesBackground(id, sessionID, oldStatus, func() {
-		h.diffCache.invalidate(id)
-		for repoPath, worktreePath := range worktreePaths {
-			h.commitsBehindCache.invalidate(repoPath, worktreePath)
-		}
-	})
 	httpjson.Write(w, http.StatusOK, statusAnswer{Status: "syncing"})
+}
+
+// startSync rebases the worktrees of a task that waits or has failed, and puts
+// the task back to that status when it is done. The caller holds promoteMu.
+func (h *Handler) startSync(ctx context.Context, s *store.Store, t *store.Task, trigger store.Trigger) error {
+	// The state machine knows no way from failed to in progress.
+	if err := s.ForceUpdateTaskStatus(ctx, t.ID, store.TaskStatusInProgress); err != nil {
+		return err
+	}
+	h.insertEventOrLog(ctx, s, t.ID, store.EventTypeStateChange,
+		store.NewStateChangeData(t.Status, store.TaskStatusInProgress, trigger, nil))
+	forget := func() {
+		h.diffCache.invalidate(t.ID)
+		for repo, worktree := range t.WorktreePaths {
+			h.commitsBehindCache.invalidate(repo, worktree)
+		}
+	}
+	forget()
+	h.runner.SyncWorktreesBackground(t.ID, value(t.SessionID), t.Status, forget)
+	return nil
 }

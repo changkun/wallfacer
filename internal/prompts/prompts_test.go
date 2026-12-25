@@ -537,3 +537,43 @@ func TestPromptRegistry_SpecOverridable(t *testing.T) {
 		})
 	}
 }
+
+// TestTestVerification_Sections: a section of the prompt is there when there is
+// something to say in it.
+func TestTestVerification_Sections(t *testing.T) {
+	const task, diff = "build a widget", "+func Widget() {}\n-old code"
+	for name, tc := range map[string]struct {
+		data            prompts.TestData
+		wants, wantsNot []string
+	}{
+		"the task alone": {
+			prompts.TestData{OriginalPrompt: task},
+			[]string{task, "Do not modify", "git diff"},
+			[]string{"Acceptance Criteria", "Implementation Summary", "Changes Made"},
+		},
+		"criteria": {
+			prompts.TestData{OriginalPrompt: task, Criteria: "must render in 100ms"},
+			[]string{task, "Acceptance Criteria", "must render in 100ms"}, nil,
+		},
+		"what the agent reported": {
+			prompts.TestData{OriginalPrompt: task, ImplResult: "I added widget.go"},
+			[]string{"Implementation Summary", "I added widget.go"}, nil,
+		},
+		"the changes": {
+			prompts.TestData{OriginalPrompt: task, Diff: diff},
+			[]string{"Changes Made", diff, "The diff above is the change set"}, nil,
+		},
+	} {
+		got := prompts.NewManager(t.TempDir()).TestVerification(tc.data)
+		for _, want := range tc.wants {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s: the prompt has no %q", name, want)
+			}
+		}
+		for _, not := range tc.wantsNot {
+			if strings.Contains(got, not) {
+				t.Errorf("%s: the prompt has %q", name, not)
+			}
+		}
+	}
+}

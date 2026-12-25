@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 	"os"
 	"sync"
@@ -64,4 +65,41 @@ func (h *Handler) ListTasksBehind(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = checks.Wait() // no check returns an error
 	httpjson.Write(w, http.StatusOK, tasksBehind{behind})
+}
+
+// worktreesWithRemote returns the worktrees of a task, by repository, whose base
+// branch can move on elsewhere. The others have nothing to fetch.
+func worktreesWithRemote(t *store.Task) map[string]string {
+	found := map[string]string{}
+	for repo, worktree := range t.WorktreePaths {
+		if gitutil.HasOriginRemote(repo) && !worktreeMissing(worktree) {
+			found[repo] = worktree
+		}
+	}
+	return found
+}
+
+// commitsBehind counts the commits that the base branches of a task have and its
+// worktrees have not, as of the last fetch. It counts what it can: with an error
+// comes the number for the other repositories.
+func (h *Handler) commitsBehind(t *store.Task) (behind int, err error) {
+	for repo, worktree := range worktreesWithRemote(t) {
+		n, countErr := h.commitsBehindCache.cachedCommitsBehind(repo, worktree)
+		if countErr != nil {
+			err = errors.Join(err, countErr)
+			continue
+		}
+		behind += n
+	}
+	return behind, err
+}
+
+// upToDate reports whether a task is known to have all that its base branches
+// have.
+func (h *Handler) upToDate(t *store.Task) bool {
+	n, err := h.commitsBehind(t)
+	if err != nil {
+		logger.Handler.Warn("automation leaves a task alone, because its base branch cannot be compared", "task", t.ID, "error", err)
+	}
+	return err == nil && n == 0
 }
