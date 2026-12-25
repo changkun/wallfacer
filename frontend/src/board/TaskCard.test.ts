@@ -10,14 +10,9 @@ vi.mock('../api/client', () => ({ api: vi.fn(async () => ({})), ApiError: class 
 
 import TaskCard from './TaskCard.vue';
 import type { Task } from '../api/types';
+import { aTask } from '../../tests/task';
 
-function task(over: Partial<Task>): Task {
-  return {
-    id: 't1', title: 'Wire dependency badges', prompt: 'Show a badge', status: 'backlog',
-    created_at: new Date().toISOString(), updated_at: new Date().toISOString(), timeout: 60, turns: 0,
-    tags: [], ...over,
-  } as Task;
-}
+const task = (over: Partial<Task>) => aTask({ title: 'Wire dependency badges', prompt: 'Show a badge', ...over });
 
 async function mountCard(t: Task, rank?: number) {
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div />' } }, { path: '/:rest(.*)', component: { template: '<div />' } }] });

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { actionsFor, canSync, mainActionFor } from './actions';
 
 type T = Parameters<typeof actionsFor>[0];
-const task = (over: Partial<T>): T => ({ status: 'backlog', archived: false, kind: 'task', session_id: null, ...over });
+const task = (over: Partial<T>): T => ({ status: 'backlog', archived: false, session_id: null, ...over });
 
 describe('actionsFor', () => {
   it('backlog → Plan, Start', () => {

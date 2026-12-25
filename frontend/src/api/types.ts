@@ -1,3 +1,10 @@
+// The types of what the server sends. Those that the server's Go types are
+// written out to come from types.gen.ts; the rest is still kept by hand here.
+export type {
+  ExecutionEnvironment, FailureCategory, HarnessID, RetryRecord, ReviewOutcome, SandboxActivity,
+  Task, TaskCommit, TaskEvent, TaskStatus, TaskUsage,
+} from './types.gen';
+
 // --- Agent registry (GET /api/agents) ---
 // The merged built-in + user-authored agent catalog. Mirrors the handler's
 // agent response shape; the agent-graph palette renders these as nodes.
@@ -67,8 +74,6 @@ export interface DevicePollResponse {
   error?: string;
 }
 
-export type TaskStatus = 'backlog' | 'in_progress' | 'waiting' | 'committing' | 'done' | 'failed' | 'cancelled';
-
 // --- Unified spec+task graph (GET /api/graph) ---
 // Mirrors internal/graph.Graph. The Map renders and drives this.
 
@@ -104,73 +109,6 @@ export interface Graph {
   edges: GraphEdge[];
   critical_path: string[];
   blocked: string[];
-}
-
-export interface TaskUsage {
-  input_tokens: number;
-  output_tokens: number;
-  cache_read_input_tokens: number;
-  cache_creation_input_tokens: number;
-  cost_usd: number;
-}
-
-export interface Task {
-  id: string;
-  title: string;
-  title_generating?: boolean;
-  prompt: string;
-  criteria?: string;
-  status: TaskStatus;
-  archived: boolean;
-  result: string | null;
-  stop_reason: string | null;
-  turns: number;
-  timeout: number;
-  usage: TaskUsage;
-  sandbox: string;
-  position: number;
-  created_at: string;
-  updated_at: string;
-  branch_name: string;
-  commit_message: string;
-  model: string;
-  kind: string;
-  tags: string[];
-  impact_score?: number;
-  depends_on: string[];
-  failure_category: string;
-  fresh_start: boolean;
-  is_test_run: boolean;
-  last_test_result: string;
-  session_id: string | null;
-  worktree_paths: Record<string, string>;
-  usage_breakdown: Record<string, TaskUsage>;
-  routine_interval_seconds?: number;
-  routine_enabled?: boolean;
-  routine_next_run?: string | null;
-  routine_last_fired_at?: string | null;
-  routine_spawn_kind?: string;
-  routine_spawn_flow?: string;
-  // flow_id is the fleet (flow slug) this task ran against; used by the
-  // agent-graph run overlay to find a fleet's runs.
-  flow_id?: string;
-  // Budget guardrails — 0 / missing means unlimited.
-  max_cost_usd?: number;
-  max_input_tokens?: number;
-  test_run_start_turn?: number;
-  scheduled_at?: string | null;
-  prompt_history?: string[];
-  retry_history?: RetryRecord[];
-  parent_task_id?: string | null;
-  spec_source_path?: string;
-  environment?: ExecutionEnvironment | null;
-  // Review adversarial-verification results. Absent = not yet run.
-  review_unresolved?: number;
-  review_headline?: string;
-  // Present (non-empty string) only for tasks run via the agentic flow kind;
-  // the opaque JSON of the run's agent-graph trace. The thin parsed shape is
-  // served by GET /api/tasks/{id}/trace (see AgentTrace).
-  trace?: string | null;
 }
 
 // Agent-graph trace of an agentic-flow run (GET /api/tasks/{id}/trace).
@@ -213,7 +151,7 @@ export interface ReviewRunConfig {
   proposer_model: string;
   critic_models: string[];
 }
-export interface ReviewOutcome {
+export interface ReviewTally {
   termination: string;
   total_attacks: number;
   by_status: Record<string, number>;
@@ -224,33 +162,11 @@ export interface ReviewTranscript {
   session_id: string;
   running: boolean;
   config?: ReviewRunConfig;
-  outcome?: ReviewOutcome;
+  outcome?: ReviewTally;
   forks: ReviewFork[];
   // Set when the server could not read the transcript to its end; forks then
   // holds only the rounds before that point.
   truncated?: boolean;
-}
-
-// Runtime environment captured at the start of a task run (reproducibility
-// provenance). Mirrors store.ExecutionEnvironment.
-export interface ExecutionEnvironment {
-  container_image?: string;
-  container_digest?: string;
-  model_name?: string;
-  api_base_url?: string;
-  sandbox?: string;
-  recorded_at?: string;
-}
-
-export interface RetryRecord {
-  retired_at: string;
-  prompt: string;
-  status: string;
-  result?: string;
-  session_id?: string;
-  turns: number;
-  cost_usd: number;
-  failure_category?: string;
 }
 
 // --- Workspace registry (GET/POST/PUT/DELETE /api/workspaces) ---
@@ -381,14 +297,3 @@ export interface SandboxTestResponse {
   reauth_available?: boolean;
 }
 
-export interface TaskCommit {
- repository: string;
- hash: string;
- subject: string;
- author: string;
- authored_at: string;
- attempt: number;
- turn: number;
- patch: string;
- patch_truncated?: boolean;
-}

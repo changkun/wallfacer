@@ -15,39 +15,9 @@ import BoardPage from './BoardPage.vue';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import type { Task } from '../api/types';
+import { aTask } from '../../tests/task';
 
-function makeTask(id: string, overrides: Partial<Task> = {}): Task {
-  return {
-    id,
-    title: `Task ${id}`,
-    prompt: '',
-    status: 'backlog',
-    archived: false,
-    result: null,
-    stop_reason: null,
-    turns: 0,
-    timeout: 0,
-    usage: { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cost_usd: 0 },
-    sandbox: '',
-    position: 0,
-    created_at: '',
-    updated_at: '',
-    branch_name: '',
-    commit_message: '',
-    model: '',
-    kind: '',
-    tags: [],
-    depends_on: [],
-    failure_category: '',
-    fresh_start: false,
-    is_test_run: false,
-    last_test_result: '',
-    session_id: null,
-    worktree_paths: {},
-    usage_breakdown: {},
-    ...overrides,
-  };
-}
+const makeTask = (id: string, over: Partial<Task> = {}) => aTask({ id, title: `Task ${id}`, ...over });
 
 interface Mounted {
   app: App;
