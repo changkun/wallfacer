@@ -2,7 +2,7 @@
 // The review of the task's work: critics look for problems, a proposer defends
 // it, and what still stands at the end is the outcome.
 import { computed } from 'vue';
-import { api, ApiError } from '../../api/client';
+import { api } from '../../api/client';
 import type { ReviewTranscript, Task } from '../../api/types';
 import { cost, count, duration, plural, time } from '../../lib/format';
 import { HARNESS, labelOf } from '../../lib/labels';
@@ -17,15 +17,10 @@ import OpenSection from './OpenSection.vue';
 const props = defineProps<{ task: Task }>();
 const actions = useTaskActions();
 
-const debate = keepFresh(useResource(async (signal) => {
-  try {
-    return await api<ReviewTranscript>('GET', `/api/tasks/${props.task.id}/review/transcript`, undefined, signal);
-  } catch (e) {
-    // There has been no review, or its record went with the working copy.
-    if (e instanceof ApiError && e.status === 404) return null;
-    throw e;
-  }
-}, { reloadOn: [() => props.task.updated_at] }), () => !isWorking(props.task) && props.task.status === 'waiting');
+const debate = keepFresh(useResource(
+  (signal) => api<ReviewTranscript>('GET', `/api/tasks/${props.task.id}/review/transcript`, undefined, signal),
+  { reloadOn: [() => props.task.updated_at] },
+), () => !isWorking(props.task) && props.task.status === 'waiting');
 
 const running = computed(() => !!debate.data.value?.running);
 const verdict = computed(() => {
