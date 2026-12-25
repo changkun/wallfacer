@@ -1,53 +1,33 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Org listing + switching endpoints. Both are cloud-only; local mode
-// mounts no handler (same pattern as the other Phase 1 auth routes).
+// The organizations of the signed-in person: GET /api/auth/orgs lists them, and
+// POST /api/me/switch-org changes the one they act for.
 //
-// Listing (GET /api/auth/orgs) proxies to the auth service's /me/orgs
-// using the session's access token, so the user only sees orgs they
-// are a member of.
-//
-// Switching (PATCH /api/auth/me) clears the wallfacer session
-// cookie and returns a 303 redirect to /login?org_id=<target>. The
-// browser follows; oidc.HandleLogin forwards org_id to /authorize;
-// the auth service persists the choice on the SSO session and issues
-// a new token scoped to the chosen org; wallfacer's /callback lands
-// a fresh session cookie.
+// A session is for one organization, so a change ends it and leads through the
+// sign-in again: the console opens the address it is answered with,
+// /login?org_id=<organization>, and comes back with a session for the other one.
+// The person is still signed in at the sign-in service and is not asked for
+// anything there.
 
 package handler
 
 import (
 	"context"
-	"encoding/json/v2"
-	"errors"
-	"fmt"
-	"io"
 	"net/http"
 	"slices"
 	"strings"
 	"time"
 
-	"latere.ai/x/pkg/otel"
-
+	"latere.ai/x/pkg/authkit/oidc"
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/auth"
-	"latere.ai/x/wallfacer/internal/logger"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// authHTTPClient calls the auth service with the otel transport so the
-// hop joins the caller's trace. The auth service is a same-cluster
-// call so even 10s is liberal.
-var authHTTPClient = &http.Client{Timeout: 10 * time.Second, Transport: otel.Transport(nil)}
-
-// httpGet is a package-level indirection so tests can substitute a
-// fixed response without a full HTTP server stand-up.
-var httpGet = func(req *http.Request) (*http.Response, error) {
-	return authHTTPClient.Do(req)
-}
+// orgsTimeout is how long a request about the organizations waits for the
+// sign-in service.
+const orgsTimeout = 10 * time.Second
 
 var (
 	failOrgsUnavailable = newFailure(http.StatusBadGateway, "organizations_unavailable",
@@ -73,56 +53,33 @@ type orgsResponse struct {
 	CurrentID string     `json:"current_id"`
 }
 
-// AuthOrgs returns the signed-in user's org list, or 204 when single-
-// org or unauthenticated.
+// AuthOrgs lists the organizations of the signed-in person. It answers 204 when
+// there is nothing to show: nobody is signed in, they are in no organization, or
+// the sign-in service did not give the list, which the provider has logged.
 func (h *Handler) AuthOrgs(w http.ResponseWriter, r *http.Request) {
 	if h.auth == nil {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	// Pull the session to get the access token we forward to the auth
-	// service. Without a session we have no Bearer to present to
-	// /me/orgs, so 204 (matches the unauthenticated branch of
-	// /api/auth/me).
-	//
-	// Force a refresh first. Otherwise an expired access token would
-	// produce a 401 from /me/orgs, which fetchOrgs would surface as a
-	// 502 — confusing "network error" signal for what is actually "your
-	// session needs to refresh". UserFromRequest internally calls RefreshToken with
-	// the stored refresh_token and updates the session cookie. The
-	// subsequent GetSession read picks up the freshly-minted token.
-	_ = h.auth.UserFromRequest(w, r)
-	sess, err := h.auth.GetSession(r)
-	if err != nil || sess == nil || sess.AccessToken == "" {
+	me, _ := h.accountWithOrgs(w, r)
+	if me == nil || len(me.Orgs) == 0 {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-
-	orgs, err := fetchOrgs(r.Context(), h.authURL, sess.AccessToken)
-	if err != nil {
-		// Treat upstream auth errors as "no orgs to show" rather
-		// than surfacing a 502 to the frontend. The status-bar
-		// renderer bails cleanly on 204, matching the behavior when
-		// the user isn't in any org. The specific error lands in
-		// the server log so operators can diagnose.
-		logger.Handler.Warn("AuthOrgs: /me/orgs fetch failed", "error", err)
-		w.WriteHeader(http.StatusNoContent)
-		return
+	orgs := make([]orgEntry, len(me.Orgs))
+	for i, o := range me.Orgs {
+		orgs[i] = orgEntry{ID: o.ID, Name: o.Name, Slug: o.Slug}
 	}
-	// No org memberships at all → 204. This is the one case where
-	// there is genuinely nothing to render: the user isn't in any
-	// org, the cloud tenant boundary doesn't apply to them, and the
-	// status-bar renderer should bail. For 1+ orgs we return 200 so
-	// the frontend can always surface the active org — even single-
-	// org users get a visible label, which doubles as operator-
-	// visible confirmation that /api/auth/orgs is wired correctly.
-	if len(orgs) == 0 {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-
 	currentID, _ := claimsOrgFromContext(r.Context())
 	httpjson.Write(w, http.StatusOK, orgsResponse{Orgs: orgs, CurrentID: currentID})
+}
+
+// accountWithOrgs is BuildMe of the provider for a request that cannot be
+// answered without the organizations, and so does not wait for them forever.
+func (h *Handler) accountWithOrgs(w http.ResponseWriter, r *http.Request) (*oidc.Me, error) {
+	ctx, cancel := context.WithTimeout(r.Context(), orgsTimeout)
+	defer cancel()
+	return h.auth.BuildMe(w, r.WithContext(ctx))
 }
 
 type switchOrgRequest struct {
@@ -140,8 +97,8 @@ type patchAuthMeResponse struct {
 }
 
 // switchOrg ends the session and returns the address that signs the user in to
-// the organization they chose. It answers the request when it returns false; the
-// browser then keeps the session it has.
+// the organization they chose. It answers the request when it returns false; a
+// person who is signed in then stays so.
 //
 // The auth service issues a token for the org_id of /login. An empty org_id is
 // the personal account, while an address without one would keep the last
@@ -159,9 +116,8 @@ func (h *Handler) switchOrg(w http.ResponseWriter, r *http.Request) (redirect st
 		return "", false
 	}
 	target := strings.TrimSpace(req.OrgID)
-	_ = h.auth.UserFromRequest(w, r) // the session tells below whether there is a user
 	if target != "" {
-		if refused := h.membershipRefusal(r, target); refused != nil {
+		if refused := h.membershipRefusal(w, r, target); refused != nil {
 			refused.answer(w, r)
 			return "", false
 		}
@@ -173,16 +129,14 @@ func (h *Handler) switchOrg(w http.ResponseWriter, r *http.Request) (redirect st
 // membershipRefusal returns why the user cannot switch to the organization, or
 // nil when they are a member. The auth service would ignore another one without
 // a word.
-func (h *Handler) membershipRefusal(r *http.Request, target string) *refusal {
-	session, err := h.auth.GetSession(r)
-	if err != nil || session == nil || session.AccessToken == "" {
-		return &refusal{failure: failSignInRequired, cause: err}
-	}
-	orgs, err := fetchOrgs(r.Context(), h.authURL, session.AccessToken)
-	if err != nil {
+func (h *Handler) membershipRefusal(w http.ResponseWriter, r *http.Request, target string) *refusal {
+	me, err := h.accountWithOrgs(w, r)
+	switch {
+	case me == nil:
+		return &refusal{failure: failSignInRequired}
+	case me.Orgs == nil && err != nil:
 		return &refusal{failure: failOrgsUnavailable, cause: err}
-	}
-	if !slices.ContainsFunc(orgs, func(o orgEntry) bool { return o.ID == target }) {
+	case !slices.ContainsFunc(me.Orgs, func(o oidc.OrgEntry) bool { return o.ID == target }):
 		return &refusal{failure: failNotInOrg}
 	}
 	return nil
@@ -202,36 +156,6 @@ func (h *Handler) PatchAuthMe(w http.ResponseWriter, r *http.Request) {
 	if redirect, ok := h.switchOrg(w, r); ok {
 		httpjson.Write(w, http.StatusOK, patchAuthMeResponse{RedirectURL: redirect})
 	}
-}
-
-// fetchOrgs calls auth.latere.ai/me/orgs with the given access token
-// and returns the parsed org list. Non-2xx responses become errors so
-// the caller can surface 502 to the frontend.
-func fetchOrgs(ctx context.Context, authURL, accessToken string) ([]orgEntry, error) {
-	if authURL == "" {
-		return nil, errors.New("auth url not configured")
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(authURL, "/")+"/me/orgs", nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bearer "+accessToken)
-
-	resp, err := httpGet(req)
-	if err != nil {
-		return nil, fmt.Errorf("call /me/orgs: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
-		return nil, fmt.Errorf("/me/orgs returned %d: %s", resp.StatusCode, string(body))
-	}
-	var out []orgEntry
-	if err := json.UnmarshalRead(resp.Body, &out, jsonopt.Read); err != nil {
-		return nil, fmt.Errorf("decode /me/orgs: %w", err)
-	}
-	return out, nil
 }
 
 // claimsOrgFromContext reads the current org claim from a validated

@@ -12,29 +12,21 @@ import (
 	"latere.ai/x/wallfacer/internal/oteltest"
 )
 
-// The outbound clients in this package must carry the otel transport so each
-// hop records a client span and sends W3C trace context downstream. These tests
-// issue a real request and assert on both, rather than on the transport's type:
-// a type assertion passes just as well against an inert transport in a process
-// that never registered a TracerProvider or a propagator.
+// What a request asks of another service must record a client span and send W3C
+// trace context along. These tests issue a real request and assert on both,
+// rather than on the transport's type: a type assertion passes just as well
+// against an inert transport in a process that never registered a
+// TracerProvider or a propagator.
 
-func TestAuthHTTPClientPropagatesTraceContext(t *testing.T) {
+func TestSignInServicePropagatesTraceContext(t *testing.T) {
 	rec := oteltest.Install(t)
-	srv := oteltest.NewServer(t, nil)
+	b := signedInBrowser(t, newTestHandler(t), &signInService{orgs: `[{"id":"org-a"}]`})
 
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, nil)
-	if err != nil {
-		t.Fatalf("new request: %v", err)
-	}
-	resp, err := httpGet(req)
-	if err != nil {
-		t.Fatalf("auth client request: %v", err)
-	}
-	_ = resp.Body.Close()
+	wantResponse(t, b.getOrgs(), http.StatusOK, `"id":"org-a"`)
 
-	srv.RequireTraceparent(t)
+	b.service.RequireTraceparent(t)
 	if names := oteltest.SpanNames(rec, trace.SpanKindClient); len(names) == 0 {
-		t.Fatal("auth client recorded no client span")
+		t.Fatal("the request to the sign-in service recorded no client span")
 	}
 }
 

@@ -51,18 +51,11 @@ type AuthProvider interface {
 	// the sign-in service the person stays signed in.
 	ClearSession(http.ResponseWriter)
 
-	// GetSession returns the session that came with the request, as it is.
-	GetSession(*http.Request) (*oidc.Session, error)
-
-	// UserFromRequest returns the person who is signed in, or nil. It renews a
-	// session that has run out.
-	UserFromRequest(http.ResponseWriter, *http.Request) *oidc.User
-
 	// BuildMe returns the person who is signed in and their organizations. Both
 	// results are nil when nobody is. It renews a session that has run out. An
 	// error beside a person means that the service did not tell everything, which
-	// the provider has logged. The organizations are nil when they are unknown
-	// and empty when there are none.
+	// the provider has logged: without a list, the organizations are then
+	// unknown.
 	BuildMe(http.ResponseWriter, *http.Request) (*oidc.Me, error)
 
 	// AuthURL returns the address of the sign-in service, which is always the

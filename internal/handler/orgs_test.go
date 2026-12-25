@@ -20,13 +20,13 @@ import (
 	"latere.ai/x/pkg/authkit/oidc"
 
 	"latere.ai/x/wallfacer/internal/auth"
-
+	"latere.ai/x/wallfacer/internal/oteltest"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // signInService is a sign-in service that knows one person. It accepts only the
 // access token it has for them, and gives that token for the refresh token
-// "refresh".
+// "refresh". It does not tell their profile, which no test here needs.
 type signInService struct {
 	status int    // of the answer about the organizations, 200 when it is zero
 	orgs   string // the answer about the organizations
@@ -44,7 +44,7 @@ func (s *signInService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(cmp.Or(s.status, http.StatusOK))
 		_, _ = io.WriteString(w, s.orgs)
 	default:
-		_, _ = io.WriteString(w, "{}")
+		w.WriteHeader(http.StatusNotFound)
 	}
 }
 
@@ -55,7 +55,7 @@ type browser struct {
 	h       *Handler
 	jar     *cookiejar.Jar
 	client  *oidc.Client
-	service *httptest.Server
+	service *oteltest.Server
 }
 
 var browserOrigin = &url.URL{Scheme: "http", Host: "localhost:8080", Path: "/"}
@@ -65,8 +65,7 @@ var browserOrigin = &url.URL{Scheme: "http", Host: "localhost:8080", Path: "/"}
 func openBrowser(t *testing.T, h *Handler, service *signInService) *browser {
 	t.Helper()
 	service.token = fakeJWT(t, "u-1", "a@b.com", time.Now().Add(time.Hour))
-	server := httptest.NewServer(service)
-	t.Cleanup(server.Close)
+	server := oteltest.NewServer(t, service)
 	client := oidc.New(oidc.Config{
 		AuthURL:         server.URL,
 		ClientID:        "wallfacer",
@@ -195,6 +194,27 @@ func TestAuthOrgs_NoSessionReturns204(t *testing.T) {
 	b := openBrowser(t, h, &signInService{orgs: `[{"id":"org-a","name":"Alice Inc"}]`})
 
 	wantResponse(t, b.getOrgs(), http.StatusNoContent, "")
+}
+
+// TestOrgs_WithASessionThatRanOut covers a person who comes back after the access
+// token has expired. It is renewed for the request, which goes on with the new
+// one.
+func TestOrgs_WithASessionThatRanOut(t *testing.T) {
+	t.Parallel()
+	service := &signInService{orgs: `[{"id":"org-a","name":"Alice Inc"}]`}
+	b := openBrowser(t, newTestHandler(t), service)
+	ranOut := &oidc.Session{AccessToken: "old", RefreshToken: "refresh", Expiry: time.Now().Add(-time.Hour)}
+
+	b.keep(ranOut)
+	wantResponse(t, b.getOrgs(), http.StatusOK, `"id":"org-a"`)
+	b.keep(ranOut)
+	wantResponse(t, b.switchOrg("org-a"), http.StatusOK, `{"redirect_url":"/login?org_id=org-a"}`)
+	if b.signedIn() {
+		t.Error("the renewed session was left in the browser")
+	}
+
+	b.keep(&oidc.Session{AccessToken: "old", RefreshToken: "revoked", Expiry: time.Now().Add(-time.Hour)})
+	wantResponse(t, b.switchOrg("org-a"), http.StatusUnauthorized, `"code":"sign_in_required"`)
 }
 
 // TestAuthOrgs_LocalModeReturns204 covers the local-mode path: no auth
