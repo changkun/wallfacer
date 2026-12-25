@@ -57,6 +57,23 @@ func TestSpecFolders_SamePathInTwoFolders(t *testing.T) {
 		http.StatusBadRequest, "folder_not_in_workspace")
 }
 
+// TestSpecFolders_UndispatchWaitsForTheCommit takes back a spec while the changes
+// of its task are being committed. The spec keeps the task until that is over.
+func TestSpecFolders_UndispatchWaitsForTheCommit(t *testing.T) {
+	const path = "specs/local/a.md"
+	f := newDispatchFixture(t)
+	writeTestSpec(t, f.ws, path, testSpecValidated)
+	f.dispatch(t, true, path)
+	task := f.tasks(t)[0]
+	if err := f.h.store.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusCommitting); err != nil {
+		t.Fatal(err)
+	}
+	wantResponse(t, f.post(t, "undispatch", false, path), http.StatusBadRequest, "spec_task_committing")
+	if got := f.tasks(t)[0].Status; got != store.TaskStatusCommitting || readSpec(t, f.ws, path).DispatchedTaskID == nil {
+		t.Errorf("the task is %s and the spec does not name it any more", got)
+	}
+}
+
 // TestSpecFolders_UndispatchStopsTheAgent takes back a spec while an agent works
 // on its task. The agent is stopped, not only the card.
 func TestSpecFolders_UndispatchStopsTheAgent(t *testing.T) {

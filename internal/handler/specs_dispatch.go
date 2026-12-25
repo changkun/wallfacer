@@ -36,6 +36,8 @@ var (
 		"There is no spec below this one that can become a task.")
 	failSpecNotDispatched = newFailure(http.StatusUnprocessableEntity, "spec_not_dispatched",
 		"This spec has no task on the board.")
+	failSpecTaskCommitting = newFailure(http.StatusConflict, "spec_task_committing",
+		"The changes of this spec's task are being committed. Take the spec back when that is done.")
 	failSpecTaskNotCancelled = newFailure(http.StatusInternalServerError, "spec_task_not_cancelled",
 		"The task of this spec could not be cancelled, so the spec keeps it. Try again.")
 	failSpecTaskNotStarted = newFailure(http.StatusInternalServerError, "spec_task_not_started",
@@ -204,7 +206,9 @@ func (h *Handler) undispatchSpec(ctx context.Context, s *store.Store, folders []
 		return f, "", &refusal{failure: failSpecNotDispatched}
 	}
 	id := *parsed.DispatchedTaskID
-	if err := h.cancelLinkedTask(ctx, s, id); err != nil {
+	if err := h.cancelLinkedTask(ctx, s, id); errors.Is(err, errNotCancellable) {
+		return f, "", &refusal{failure: failSpecTaskCommitting, cause: err}
+	} else if err != nil {
 		return f, "", &refusal{failure: failSpecTaskNotCancelled, cause: err}
 	}
 	if err := f.Unlink(); err != nil {
