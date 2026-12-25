@@ -32,7 +32,7 @@ export function usePlanAddress() {
   function followAddress() {
     if (task.value) {
       const known = tasks.find(task.value);
-      if (specs.focusedTaskId !== task.value || known) specs.focusTask(task.value, known ? taskName(known) : '', known?.prompt ?? '');
+      if (specs.focusedTaskId !== task.value || known) specs.focusTask(task.value, known ? taskName(known) : '');
       return;
     }
     const same = specs.focusedSpecPath === spec.value && (!folder.value || specs.focusedSpecFolder === folder.value);

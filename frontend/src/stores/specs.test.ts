@@ -50,8 +50,8 @@ describe('the specs of a workspace with two folders', () => {
 
   it('lets a task take the focus', () => {
     specs.focusSpec(same, '/b');
-    specs.focusTask('t1', 'Fix it', 'Fix the thing');
-    expect([specs.focusedSpecPath, specs.focusedSpecFolder, specs.focusedTaskId, specs.focusedTaskPrompt]).toEqual(['', '', 't1', 'Fix the thing']);
+    specs.focusTask('t1', 'Fix it');
+    expect([specs.focusedSpecPath, specs.focusedSpecFolder, specs.focusedTaskId]).toEqual(['', '', 't1']);
   });
 });
 
