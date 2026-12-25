@@ -20,6 +20,17 @@ committed: the commit log already holds that.
   included; files keep the harmless part of theirs; diagrams run no scripts. A
   picture in an agent's text is a link and is not loaded.
 
+- A page under **Artifacts** can no longer act in the console. It ran with the
+  rights of the console, and its address held the key of the server, so a
+  script in it could start tasks and use the terminal. It now has neither, in
+  the frame and in a tab of its own. Such a page can no longer use
+  `localStorage` or cookies. The address of the tab is good for at least six
+  hours; one that was saved before no longer works.
+
+- The browser runs only the scripts that belong to the console and the website,
+  whatever else gets into a page, and no other page can show the console in a
+  frame.
+
 - On a server with several accounts, a request about one task answers only for
   someone who may see the task. The board hid the tasks of others, but whoever
   knew an id could still read the logs, the diff and the outputs, and start,
@@ -245,6 +256,16 @@ you could do before you can still do.
   still 401.
 
 ### Fixed
+
+- An artifact can be made of several files. The styles, scripts, pictures and
+  further pages next to an HTML file were refused, because the browser asked
+  for them without the key of the server.
+
+- The whiteboard takes its fonts from the program and not from the internet, so
+  that a drawing looks the same without a connection. The program is about
+  12 MB larger for it, most of it for Chinese handwriting. An embedded post
+  from X or a gist stays empty now, since it needs scripts of that website;
+  videos and other embedded pages are shown.
 
 - A task on several repositories is merged into all of them or into none.
   When one repository refused the commit, could not be staged or had lost its

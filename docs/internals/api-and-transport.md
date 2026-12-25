@@ -140,8 +140,7 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `GET /api/coordination/status` | Report whether the coordination opt-in is enabled (and available) |
 | `POST /api/coordination/opt-in` | Flip the coordination opt-in (the data-boundary gate). Body `{enabled}` |
 | **Artifacts** | |
-| `GET /api/artifacts` | List the web files under `artifacts/` in the workspace |
-| `GET /artifact/{path...}` | Serve one artifact |
+| `GET /api/artifacts` | List the web files under `artifacts/` in the workspace, each with the address that opens it for some hours (see [Artifacts](#artifacts)) |
 | **Documentation** (embedded in the binary; no workspace needed) | |
 | `GET /api/docs` | List the pages (`{slug, title, category, section, order}`) in reading order |
 | `GET /api/docs/{slug...}` | Serve one page as `text/markdown` |
@@ -203,6 +202,7 @@ Feedback, resuming, testing and committing work in the same way.
 
 | Method + Path | Purpose |
 |---|---|
+| `GET /artifact/{ticket}/{path...}` | One file of the artifacts, opened by the ticket in the address (see [Artifacts](#artifacts)) |
 | `GET /metrics` | Prometheus text exposition (see [Metrics Reference](#metrics-reference)). Outside the contract because its routes need the server key, which a scraper cannot present |
 | `/internal/sandbox-proxy/llm/anthropic/` | Trust-plane LLM proxy (Anthropic). Forwards only `POST /v1/messages` and `POST /v1/messages/count_tokens`; every other path 404s |
 | `/internal/sandbox-proxy/llm/openai/` | Trust-plane LLM proxy (OpenAI). Forwards only `POST /v1/chat/completions`, `POST /v1/responses`, `POST /v1/embeddings`, `GET /v1/models`; every other path 404s |
@@ -244,12 +244,33 @@ The chain is assembled in `withMiddleware` (`internal/cli/middleware.go`), and t
 | **Session token bridge** | `cli/coordination.go` `sessionTokenBridge` | Writes the tokens of a signed-in browser session to the token file of the machine, so that signing in through the console signs in the server's own calls to latere.ai as well. |
 | **CookieAuth** | `internal/auth` `CookieAuth(authClient, next)` | Resolves the session cookie into a principal (user + org claims) and injects it into the request context. No-op when the request has no cookie. Takes the auth client and the next handler (no JWT validator). |
 | **OptionalAuth** | `internal/auth` `OptionalAuth(jwtValidator, next)` | If a `Bearer` JWT is present, validates it against the configured JWKS and puts the caller (`*authkit.Identity`) into the request context. JWT wins over the cookie when both are present; missing tokens pass through. |
-| **BearerAuth** | `handler/middleware.go` `BearerAuthMiddleware()` | When `WALLFACER_SERVER_API_KEY` is configured, requires `Authorization: Bearer <key>` on all requests except: the console, which is every `GET`/`HEAD` that no route takes and that is not under `/api/` or `/internal/` (see `openMatcher`), `GET /metrics`, the two requests of the redirect sign-in (`GET /login`, `GET /callback`) when the TCP peer is loopback, and routes marked `KeyInURL` in `internal/apicontract/routes.go` (streams, the terminal, artifacts, pictures of the docs, raw outputs), which also accept the key as `?token=<key>`, because a browser opens them without a way to set a header. An identity already populated by CookieAuth or OptionalAuth stands in for the key in two cases only: in cloud mode, from any peer, so cookie-only browser requests succeed alongside script clients; and outside cloud mode, from a loopback TCP peer, which the index page hands the key to anyway. Outside cloud mode a peer on another host needs the key whatever identity it presents. `/logout` and `/logout/notify` are not exempt: a signed-in browser on this machine, or on any host in cloud mode, reaches `/logout` through its session. No-op when no API key is configured. |
-| **ForceLogin** | `handler/force_login.go` `ForceLogin()` | Cloud-mode only: redirects unauthenticated browser requests for the app shell to `/login`. It leaves API routes alone: a request to one without a session gets 401 from **BearerAuth** when a server key is set, and is let through when none is. Not inserted in local mode. |
+| **BearerAuth** | `handler/middleware.go` `BearerAuthMiddleware()` | When `WALLFACER_SERVER_API_KEY` is configured, requires `Authorization: Bearer <key>` on all requests except: the console, which is every `GET`/`HEAD` that no route takes and that is not under `/api/` or `/internal/` (see `openMatcher`), `GET /metrics`, the files of the artifacts, which a ticket opens, the two requests of the redirect sign-in (`GET /login`, `GET /callback`) when the TCP peer is loopback, and routes marked `KeyInURL` in `internal/apicontract/routes.go` (streams, the terminal, pictures of the docs, raw outputs), which also accept the key as `?token=<key>`, because a browser opens them without a way to set a header. An identity already populated by CookieAuth or OptionalAuth stands in for the key in two cases only: in cloud mode, from any peer, so cookie-only browser requests succeed alongside script clients; and outside cloud mode, from a loopback TCP peer, which the index page hands the key to anyway. Outside cloud mode a peer on another host needs the key whatever identity it presents. `/logout` and `/logout/notify` are not exempt: a signed-in browser on this machine, or on any host in cloud mode, reaches `/logout` through its session. No-op when no API key is configured. |
+| **ForceLogin** | `handler/force_login.go` `ForceLogin()` | Cloud-mode only: redirects unauthenticated browser requests for the app shell to `/login`. It lets the files of the artifacts through, which come without a session. It leaves API routes alone: a request to one without a session gets 401 from **BearerAuth** when a server key is set, and is let through when none is. Not inserted in local mode. |
 | **Body limits** | `handler/middleware.go` `MaxBytesMiddleware()` | On every route: 1 MiB, or the `bodyLimit` of its entry in `endpoints` (`cli/endpoints.go`). Feedback: 512 KiB. Saving a file: 13 MiB. Whiteboard: 32 MiB. Wraps `r.Body` with `http.MaxBytesReader` to reject oversized payloads. |
 | **Store guard** | `handler/handler.go` `RequireStoreMiddleware()` | Every route whose entry in `endpoints` does not say `withoutStore`. Returns 503 with the code `no_workspace` when no store is open. The exceptions are the configuration, the settings and the check of a harness, the folder picker, workspace management, the task stream, the git status, artifacts, the docs and the terminal. |
 | **Principal guard** | `handler/handler.go` `RequirePrincipalMiddleware()` | The routes whose entry in `endpoints` says `principal`. Where sign-in is configured, which it is by default in a local run too, `ListSpecComments`, `SubmitSpecComment` and `StreamSpecComments` require a signed-in principal. `SubmitFeedback` requires one in cloud mode only. It is asked before the store guard. |
 | **Administrator guard** | `internal/auth` `RequireSuperadmin()` | The routes whose entry in `endpoints` says `superadmin`: rebuilding the search index. It is asked last. |
+
+## What a page may do
+
+### The console and the website
+
+`webserver.WritePage` sends every page with a `Content-Security-Policy` (`internal/webserver/policy.go`). Scripts come from the server only, and a script in the page itself is allowed by the hash of its text: the one that sets the theme, and the one with the configuration of the console. Text of an agent that ever got into the page as HTML could therefore not run. The policy also keeps the page out of any frame. The comment in the file says what is allowed beyond the server and for what.
+
+`Referrer-Policy: same-origin` keeps the address of the console, which can hold the key, from other websites. Answers of the API carry `X-Content-Type-Options: nosniff`, so that a file of the workspace is never taken for a script of the server.
+
+Three things in the libraries do not fit the policy, and `frontend/vite.config.ts` changes them in the build: text that is run as a script to find the global object, the address of esm.sh for the fonts of Excalidraw, which the build carries in `/fonts/`, and the worker in which Excalidraw cuts the fonts of an exported drawing. `make ui-test` fails when the browser refuses something.
+
+### Artifacts
+
+A page in `artifacts/` was written by an agent, so it gets no rights in the console:
+
+- Its address has a ticket in the path, `/artifact/<ticket>/report/index.html`, and no key. `GET /api/artifacts` gives the addresses. A ticket reads one folder of artifacts and nothing else (`internal/handler/artifact_tickets.go`). It is valid for 12 hours and is replaced in the list after 6, so an address works for at least 6 hours. Tickets are in memory and end with the server.
+- Every answer carries the policy `sandbox` without `allow-same-origin`, and the frame of the console has the same sandbox. The page therefore has no origin, in the frame and in a tab of its own. It cannot read an answer of the API or the console around it, `CSRFMiddleware` refuses what it sends, and the terminal refuses its connection.
+- Because the ticket is in the path, relative addresses in the page lead to its own files with the same ticket. A page without an origin asks for modules, fonts and data as a stranger, so the answers allow every origin to read them.
+- `Referrer-Policy: no-referrer` keeps the ticket from other websites. The address is neither logged nor traced.
+
+A cookie on the path `/artifact/` would not do. A browser takes what a page without an origin loads for a request of another site and sends no cookie with it. With an origin the page could read the key in the page of the console.
 
 ## SSE Live Updates
 
