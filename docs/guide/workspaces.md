@@ -21,22 +21,19 @@ When the startup migration finds task history on disk that no longer matches any
 
 ### Switching
 
-The workspace chip at the top of the sidebar names the active workspace and shows its connection state; open it to list every workspace. The active one is marked; rows show running and waiting task counts so workspaces with live work stand out. Click a row to switch: the board, streams, and stores swap over within a few seconds. Tasks in the previous workspace keep running in the background. The chip also lists the workspace's branches with Sync, Push, and Rebase actions.
+The workspace chip at the top of the sidebar names the active workspace and shows its connection state; open it to list every workspace. The active one is marked; rows show running and waiting task counts so workspaces with live work stand out. Click a row to switch. Tasks in the previous workspace keep running in the background. Below the chip stand the folders with their branches and the actions **Pull**, **Push** and **Rebase**.
 
 ### Creating
 
-Click **Add workspace** in the switcher to open the picker, a two-step wizard:
-
-1. **Choose folders**: browse the filesystem with breadcrumb navigation, a direct path input, a name filter, and a hidden-folders toggle. Git repositories carry a badge. Add one or more folders to the selection.
-2. **Name and activate**: give the workspace an optional name, review the folder list, and activate.
+Click **New workspace** in that list. Browse to a folder, or write its path, and press **Add**; a workspace can have several folders. The name is optional. **Create the workspace** also opens it.
 
 ### Editing
 
-Open the edit control on a workspace row (in the switcher or the picker list) to open the workspace settings popup. It edits the name, the folder set (via the same folder browser), and the parallel caps, and offers deletion. Name changes save on confirm; folder and cap changes persist immediately.
+The gear beside a workspace in the list opens its settings: the name, the folders, and how many tasks and tests may run at the same time. Changes are saved as you make them.
 
 ### Deleting
 
-Deleting a workspace permanently removes it and wipes its session data; tasks and history do not survive. Deleting the active workspace switches the board to the next usable workspace (or the empty state).
+**Delete the workspace…** in its settings permanently removes it and wipes its session data; tasks and history do not survive. Deleting the active workspace switches the board to the next usable workspace (or the empty state).
 
 ### Environment variable
 
@@ -54,19 +51,19 @@ Every task on a git workspace runs in an isolated git worktree so parallel tasks
 
 See [Git Worktrees](../internals/git-worktrees.md) for the commit pipeline and conflict-resolution internals.
 
-### Status, sync, and push
+### Status, pull, and push
 
-For git workspaces, the header shows a status chip per repository: name, current branch, and ahead/behind counts, refreshed by a server-sent stream every few seconds.
+Below the workspace chip in the sidebar stands each repository with its branch and how many commits it is ahead and behind. The numbers are read again every few seconds.
 
 - **Push** appears when local commits are ahead of the upstream and runs `git push`.
-- **Sync** appears when the workspace is behind and runs a fetch plus rebase onto the upstream.
-- **Rebase on main** appears on feature branches and rebases the current branch onto the remote default branch.
+- **Pull** appears when the workspace is behind and runs a fetch plus rebase onto the upstream.
+- **Rebase** appears on feature branches and rebases the current branch onto the remote default branch.
 
-Sync, rebase, branch switching, and branch creation are refused (with the list of blocking tasks) while active tasks still hold worktrees in the workspace, since rewriting the base under a running task would corrupt its rebase later. A rebase that hits conflicts is aborted and reported for manual resolution.
+Pull, rebase, branch switching, and branch creation are refused (with the list of blocking tasks) while active tasks still hold worktrees in the workspace, since rewriting the base under a running task would corrupt its rebase later. A rebase that hits conflicts is aborted and reported for manual resolution.
 
 ### Branches
 
-Click the branch name in a workspace chip to open the branch dropdown: switch to an existing branch, filter by name, or type a new name and confirm to create a branch.
+Click the name of a branch to see the others: choose one, look for one by its name, or write a new name to create a branch.
 
 ### Open folder
 
@@ -101,10 +98,10 @@ The API mirrors this: `GET /api/github/auth/status` reports availability, connec
 
 ### What it enables
 
-With a connection in place, the task detail modal shows a PR panel for tasks whose branch was pushed to a github.com repository:
+With a connection in place, an open task has the part **Pull request** when its branch was pushed to a github.com repository:
 
-- **Create PR** opens a pull request for the task branch; the title defaults from the task and the body from its commit message.
-- The panel shows the PR's link and state, and posts comments to the PR from the task view.
+- **Open a pull request** opens one for the task branch; the title defaults from the task and the body from its commit message.
+- Then the link and the state are shown there, and **Post** adds a comment.
 
 Repository-level endpoints for creating pulls and comments exist for automation (`POST /api/github/pulls`, `POST /api/github/comments`).
 

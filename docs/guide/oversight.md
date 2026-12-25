@@ -29,7 +29,7 @@ By default a summary is generated only when the task starts to wait for review. 
 
 ### Backfilling missing summaries
 
-Tasks that failed, tasks completed before oversight existed, and tasks whose generation failed can be backfilled. In **Settings > Execution**, set a limit and click **Generate Missing**, or call the API directly:
+Tasks that failed, tasks completed before oversight existed, and tasks whose generation failed can be backfilled. In **Settings > Execution**, press **Write** beside **Write missing summaries**, or call the API directly:
 
 ```
 POST /api/tasks/generate-oversight?limit=10
@@ -81,28 +81,24 @@ A filter box above the rows narrows the transcript to matching entries. The brow
 
 The **Changes** tab shows the task's diff against the default branch. While a task is waiting for review, the diff supports an inline comment flow:
 
-1. Click the gutter button on a line to open a comment box anchored beneath it. Press Cmd/Ctrl+Enter to save, Escape to cancel.
-2. Add as many comments as needed, across any number of files. Lines with comments show a filled gutter marker.
-3. The **Review comments** panel collects all comments grouped by file, each editable and deletable, alongside an optional general feedback field. Click a line reference to scroll back to the anchored diff line.
-4. Click **Submit** to send everything as one batched feedback message. Comments are serialized with their file and line anchors so the agent can locate each one, and the task resumes with the feedback.
+1. Point at a line and press the button in front of it to write a comment. `Cmd+Enter` or `Ctrl+Enter` keeps it, `Escape` leaves the field.
+2. Comment on as many lines and files as you need. A file names how many comments it has.
+3. The comments are listed in the reply to the agent, where you can also write something about the whole. The reply is on the left of the open task.
+4. All of it is sent as one message, with the file and the line of each comment, and the agent goes on.
 
 A local run takes feedback without an account. In cloud mode, submitting feedback requires a sign-in.
 
 ## Analytics
 
-Open **Analytics** from the sidebar (or navigate to `/analytics`). The page has three tabs; the active tab is kept in the URL, so views can be bookmarked.
+Open **Analytics** from the sidebar. The page has two tabs, **Cost** and **Time**, and one period for both. The address names the tab and the period, so you can keep or send a link.
 
 ![Analytics page with cost tiles, daily spend chart, and per-activity tables](images/analytics.png)
 
-A cost belongs to the day of the turn that spent it, in the time zone of the machine Wallfacer runs on, and a period of seven days is today and the six days before. What the workspace's chats spent is part of the totals. The rows of a table add up to its total; what no activity, folder, or status accounts for is a row of its own, *unattributed*. A task that works in several folders is counted once, under the first of them.
+A cost belongs to the day of the turn that spent it, in the time zone of the machine Wallfacer runs on, and a period of seven days is today and the six days before. What the workspace's chats spent is part of the totals. The rows of a table add up to its total; what no activity, folder, or status accounts for is a row of its own. A task that works in several folders is counted once, under the first of them.
 
-### Usage
+### Cost
 
-Token and cost accounting over a selectable period (last 7, 30, or 90 days, or all time): total cost and task count, plus **By Status** and **By Sub-Agent** tables. Sub-agents cover implementation, test, refinement, title generation, oversight, testing oversight, and agent sessions.
-
-### Tokens & cost
-
-The cost dashboard: summary tiles for total cost, input, output, and cache tokens; a daily spend chart over the last 30 days; tables by status, by activity, and by workspace; agent-session usage with a trend sparkline; and the top 10 tasks by cost, each clickable to open the task.
+Six figures for the whole period, the cost per day, and tables by kind of work, by status and by folder. Below them stand the most expensive tasks, which you can open from there, why tasks failed, and the chats of all workspaces.
 
 Summaries of completed tasks, written once when a task reaches done with its final cost, per-activity usage, duration, and turn count, are served for external dashboards:
 
@@ -110,9 +106,9 @@ Summaries of completed tasks, written once when a task reaches done with its fin
 GET /api/tasks/summaries
 ```
 
-### Execution timing
+### Time
 
-Per-phase latency aggregated across all tasks: completed and failed counts, success rate, median and P95 execution time, a daily-completions chart, and a per-phase table (worktree setup, agent turn, harness run, commit pipeline) with min, median, mean, P95, P99, and max durations. Duration cells are color-coded: green under 5 seconds, amber between 5 and 30 seconds, red over 30 seconds.
+How many tasks ended and how long they took, the tasks done per day, and the steps of a task in the order in which it goes through them, each with how often it ran and how long it took.
 
 ### Per-turn usage
 
