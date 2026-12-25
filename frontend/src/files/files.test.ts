@@ -427,4 +427,21 @@ describe('the width', () => {
     await drag(200, 40);
     expect(closed).toBe(1);
   });
+  it('is let go when the browser takes the finger for itself', async () => {
+    start();
+    await show(ExplorerPanel, { pinia });
+    const edge = document.querySelector('[role="separator"]')!;
+    const before = edge.getAttribute('aria-valuenow');
+    edge.dispatchEvent(new MouseEvent('pointerdown', { clientX: 260, bubbles: true }));
+    window.dispatchEvent(new MouseEvent('pointercancel'));
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: 360 }));
+    await settle();
+    expect(edge.getAttribute('aria-valuenow')).toBe(before);
+  });
+  it('is at most half the window, also when it was chosen in a larger one', async () => {
+    localStorage.setItem('wallfacer-explorer-width', '5000');
+    start();
+    await show(ExplorerPanel, { pinia });
+    expect(document.querySelector('[role="separator"]')!.getAttribute('aria-valuenow')).toBe(String(window.innerWidth / 2));
+  });
 });
