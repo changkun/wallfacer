@@ -68,6 +68,7 @@ export function problemOf(form: TaskForm): string {
     return `At most ${MOST_AT_ONCE} tasks can be added at once.`;
   }
   if (Number(form.maxCost) < 0 || Number(form.maxTokens) < 0) return 'A limit cannot be below zero.';
+  if (!Number.isInteger(Number(form.maxTokens))) return 'The limit of input tokens must be a whole number.';
   return '';
 }
 

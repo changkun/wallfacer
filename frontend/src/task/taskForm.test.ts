@@ -69,6 +69,7 @@ describe('a form that cannot be sent', () => {
     expect(problemOf(form({ begin: 'repeat', every: null }))).toMatch(/how often/);
     expect(problemOf(form({ prompt: 'a\n\n'.repeat(51), split: true }))).toMatch(/At most 50/);
     expect(problemOf(form({ maxCost: -1 }))).toMatch(/below zero/);
+    expect(problemOf(form({ maxTokens: 1.5 }))).toMatch(/whole number/);
   });
 });
 

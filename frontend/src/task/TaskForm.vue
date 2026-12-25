@@ -31,10 +31,7 @@ const emit = defineEmits<{ submit: [] }>();
 
 const config = useConfigStore();
 
-const flows = useResource(async () => {
-  const got = await api<Flow[] | { flows: Flow[] | null } | null>('GET', '/api/flows');
-  return (Array.isArray(got) ? got : got?.flows) ?? [];
-});
+const flows = useResource((signal) => api<Flow[] | null>('GET', '/api/flows', undefined, signal));
 const HOW = {
   sequence: 'Its agents work one after the other.',
   lead: 'Its lead agent hands the work out. This is experimental.',
@@ -85,6 +82,10 @@ function onKeydown(e: KeyboardEvent) {
       <div v-if="!taskId" class="task-form__cell">
         <span class="task-form__label">Fleet</span>
         <AppSelect v-model="form.fleet" :options="fleets" aria-label="The fleet of agents that works on it" block />
+        <p v-if="flows.error.value" class="task-form__error" role="alert">
+          The fleets could not be loaded. {{ flows.error.value }}
+          <button type="button" class="btn sm ghost" :disabled="flows.loading.value" @click="flows.reload()">Try again</button>
+        </p>
       </div>
       <div v-if="!routine || !taskId" class="task-form__cell">
         <span class="task-form__label">Tags</span>
@@ -170,6 +171,11 @@ function onKeydown(e: KeyboardEvent) {
   margin: 0;
   font-size: 12px;
   color: var(--ink-3);
+}
+.task-form__error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--err-ink);
 }
 .task-form__check {
   display: inline-flex;
