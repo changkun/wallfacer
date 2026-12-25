@@ -255,6 +255,7 @@ func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs, cloudMo
 
 		"TaskCommits":   {board: handler.WithTask((*handler.Board).TaskCommits)},
 		"TaskDiff":      {board: handler.WithTask((*handler.Board).TaskDiff)},
+		"TaskShipping":  {board: handler.WithTask((*handler.Board).TaskShipping)},
 		"TaskPRStatus":  {board: handler.WithTask((*handler.Board).TaskPRStatus)},
 		"CreateTaskPR":  {board: handler.WithTask((*handler.Board).CreateTaskPR)},
 		"TaskPRComment": {board: handler.WithTask((*handler.Board).TaskPRComment)},

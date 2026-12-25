@@ -1128,10 +1128,45 @@ export interface ShippingRepository {
   releasing: boolean;
 }
 
+/** A Stage is one part of a Way. */
+export interface ShippingStage {
+  name: ShippingStageName;
+  state: ShippingStageState;
+  /** Of is the version of a release, or the environment of a deployment. */
+  of?: string;
+}
+
+/** StageName says what a stage is about. */
+export type ShippingStageName = 'branch' | 'checks' | 'deployed' | 'pull' | 'pull_checks' | 'queue' | 'released' | 'review';
+
+/** StageState is how far a stage is. */
+export type ShippingStageState = '' | 'ahead' | 'done' | 'failed' | 'runs' | 'waits';
+
 /** A TaskName is enough of a task to show it and to open it. */
 export interface ShippingTask {
   id: string;
   title: string;
+}
+
+/**
+ * A Way is how far the work of a task has come in one repository. Each of its
+ * stages is known from git or from the host, so what somebody does in a terminal
+ * counts as well.
+ */
+export interface ShippingWay {
+  folder: string;
+  /** its name */
+  repository: string;
+  branch: string;
+  /** Commit is the one as which the work is on the branch, or empty. */
+  commit: string;
+  stages: ShippingStage[] | null;
+  /** Place and Step are where it is in the line, as in Coming. */
+  place: number;
+  step?: LandingStep;
+  /** Pull is the open pull request, or null. */
+  pull: ShippingPull | null;
+  problem?: ShippingProblem;
 }
 
 /** Release is what makes a release of the work that is on the branch. */
@@ -1856,6 +1891,14 @@ export interface TaskSearchResult extends Task {
   matched_field: string;
   /** HTML-escaped context around the match */
   snippet: string;
+}
+
+/**
+ * taskShipping is how far the work of a task has come, in each repository that it
+ * changed. There is nothing before it is accepted.
+ */
+export interface TaskShipping {
+  ways: ShippingWay[] | null;
 }
 
 /** taskSpans has the spans of a task by their start. */

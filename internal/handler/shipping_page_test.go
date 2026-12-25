@@ -30,10 +30,11 @@ type shippingFixture struct {
 	repo, origin string
 	// checks has the state of a commit that GitHub answers with, by its hash, and
 	// pulls are the open pull requests.
-	checks map[string]string
-	pulls  []map[string]any
-	queue  map[string]any // of the branch, nil without one
-	asked  int            // how often GitHub was asked for the state of the branch
+	checks  map[string]string
+	pulls   []map[string]any
+	queue   map[string]any // of the branch, nil without one
+	deploys []map[string]any
+	asked   int // how often GitHub was asked for the state of the branch
 	// answers are those to other questions, by their first field.
 	answers map[string]any
 	sent    []map[string]any // with the variables of those questions
@@ -99,6 +100,7 @@ func (f *shippingFixture) state(t *testing.T, asked []any) any {
 		"viewer": map[string]any{"login": "me"},
 		"repository": map[string]any{
 			"mergeQueue":   f.queue,
+			"deployments":  map[string]any{"nodes": f.deploys},
 			"ref":          map[string]any{"target": map[string]any{"history": map[string]any{"nodes": commits}}},
 			"pullRequests": map[string]any{"totalCount": len(f.pulls), "nodes": f.pulls},
 		},

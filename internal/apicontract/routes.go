@@ -761,6 +761,11 @@ var Routes = []Route{
 		Tags:        []string{"tasks"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/shipping", Name: "TaskShipping",
+		Description: "How far the work of a task has come in each repository, from its pull request to its release.",
+		Tags:        []string{"tasks", "shipping"},
+	},
+	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/pr", Name: "TaskPRStatus",
 		Description: "The open GitHub pull request of the task's branch, or null; repository is empty when there can be none.",
 		Tags:        []string{"tasks", "github"},
