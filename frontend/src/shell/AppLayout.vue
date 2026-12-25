@@ -12,6 +12,7 @@ import { useConnection } from '../lib/connection';
 import { getStored, setStored } from '../lib/storage';
 import ChatWindow from '../chat/ChatWindow.vue';
 import { useChatWindowStore } from '../chat/chatWindow';
+import { offerDictation } from '../recording/dictation';
 import SystemPromptsManager from '../settings/SystemPromptsManager.vue';
 import TaskDialogs from '../task/TaskDialogs.vue';
 import DockWorkspace from '../terminal/DockWorkspace.vue';
@@ -44,6 +45,7 @@ watch(folded, (on) => setStored(FOLDED_KEY, on ? '1' : '0'));
 
 useLiveTasks();
 useNotices();
+offerDictation();
 const connection = useConnection();
 const ready = useWorkspaceAddress();
 usePageTitle();

@@ -53,7 +53,7 @@ export function serve(answers: Record<string, Answer>) {
     const call = `${init.method ?? 'GET'} ${fromHere(url.pathname)}`;
     // The connection of the page asks this before it tries again.
     if (call === 'GET /api/debug/health') return FakeSocket.there ? Response.json({}) : gone();
-    const body = typeof init.body === 'string' ? JSON.parse(init.body) : undefined;
+    const body = typeof init.body === 'string' ? JSON.parse(init.body) : init.body;
     calls.push({ call, body, query: Object.fromEntries(url.searchParams), headers: { ...init.headers as Record<string, string> } });
     if (!(call in answers)) return Response.json({ error: { code: 'unknown', message: `no answer for ${call}` } }, { status: 404 });
     const answer = answers[call];

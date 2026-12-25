@@ -60,6 +60,7 @@ export const ICONS = {
   link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
   mission: '<circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M5 8l7 8M19 8l-7 8"/>',
   menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
+  microphone: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/>',
   minus: '<path d="M5 12h14"/>',
   more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
   notes: '<rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4M12 2v4M16 2v4M8 11h8M8 15.5h5"/>',

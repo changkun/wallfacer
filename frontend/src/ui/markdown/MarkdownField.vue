@@ -14,10 +14,12 @@ import { Transaction } from '@codemirror/state';
 import { EditorView, type ViewUpdate } from '@codemirror/view';
 import { onBeforeUnmount, onMounted, ref, shallowRef, useId, watch, nextTick } from 'vue';
 import AppIcon from '../AppIcon.vue';
+import { useDictationStore } from '../dictation';
 import { usePlace } from '../place';
 import { stateOf } from './editor';
 import FormatBar from './FormatBar.vue';
 import { formatsAt, toggle, type Format } from './formats';
+import SpeakButton from './SpeakButton.vue';
 import { useSuggestions, type Source } from './useSuggestions';
 
 const props = withDefaults(defineProps<{
@@ -40,6 +42,8 @@ const emit = defineEmits<{
 const box = ref<HTMLElement | null>(null);
 const host = ref<HTMLElement | null>(null);
 const list = ref<HTMLElement | null>(null);
+const speaker = ref<InstanceType<typeof SpeakButton> | null>(null);
+const dictation = useDictationStore();
 const listId = useId();
 const formats = shallowRef<Format[]>([]);
 let view: EditorView;
@@ -110,6 +114,20 @@ function type({ sign, first }: Source) {
   view.focus();
   view.dispatch({ changes: { from: at, insert }, selection: { anchor: at + insert.length }, scrollIntoView: true, userEvent: 'input.type' });
 }
+/** Puts what somebody said at the cursor, as words of its own. */
+function say(words: string) {
+  const { from, to } = view.state.selection.main;
+  const beside = (at: number, side: -1 | 1) => view.state.sliceDoc(Math.min(at, at + side), Math.max(at, at + side));
+  const insert = `${/\S/.test(beside(from, -1)) ? ' ' : ''}${words}${/\w/.test(beside(to, 1)) ? ' ' : ''}`;
+  view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, scrollIntoView: true, userEvent: 'input.dictate' });
+  view.focus();
+}
+/** Before the text or what is around the field uses the key. */
+function giveUpSpeaking(e: KeyboardEvent) {
+  if (!speaker.value?.giveUp()) return;
+  e.preventDefault();
+  e.stopPropagation();
+}
 function showTools() {
   tools.value = !tools.value;
   setStored(TOOLS, tools.value ? 'on' : 'off');
@@ -119,12 +137,13 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
 </script>
 
 <template>
-  <div ref="box" class="prompt-box md-field" :class="{ 'md-field--small': small }">
+  <div ref="box" class="prompt-box md-field" :class="{ 'md-field--small': small }" @keydown.esc.capture="giveUpSpeaking">
     <FormatBar v-if="tools" class="md-field__tools" :on="formats" @use="use" />
     <div ref="host" class="md-field__text" :style="{ '--rows': rows }" />
     <div class="prompt-box__bar">
       <button type="button" class="icon-btn sm" :class="{ on: tools }" aria-label="Formatting" :aria-pressed="tools" :title="tools ? 'Hide formatting' : 'Show formatting'" @mousedown.prevent @click="showTools"><AppIcon name="text-style" :size="16" /></button>
       <button v-for="source in sources" :key="source.sign" type="button" class="icon-btn sm" :aria-label="source.name" :title="`${source.name} (${source.sign})`" @mousedown.prevent @click="type(source)"><AppIcon :name="source.icon" :size="15" /></button>
+      <SpeakButton v-if="dictation.listen" ref="speaker" @text="say" />
       <slot />
     </div>
     <Teleport to="body">
