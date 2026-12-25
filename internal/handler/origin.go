@@ -7,6 +7,8 @@ import (
 	"net"
 	"net/url"
 	"strings"
+
+	"latere.ai/x/wallfacer/internal/pkg/loopback"
 )
 
 // SameHostOrigin reports whether a browser Origin belongs to this server:
@@ -29,7 +31,7 @@ func SameHostOrigin(origin, host string) bool {
 	}
 	originHost, originPort := splitHostPortDefault(u.Host, u.Scheme)
 	reqHost, reqPort := splitHostPortDefault(host, "http")
-	return isLoopbackHost(originHost) && isLoopbackHost(reqHost) && originPort == reqPort
+	return loopback.Host(originHost) && loopback.Host(reqHost) && originPort == reqPort
 }
 
 // splitHostPortDefault splits host[:port], filling the scheme's default port
@@ -47,14 +49,4 @@ func splitHostPortDefault(hostport, scheme string) (host, port string) {
 		}
 	}
 	return host, port
-}
-
-// isLoopbackHost reports whether host names the local machine: the literal
-// "localhost" or a loopback IP.
-func isLoopbackHost(host string) bool {
-	if strings.EqualFold(host, "localhost") {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
 }

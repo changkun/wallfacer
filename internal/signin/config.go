@@ -7,10 +7,11 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"net"
 	"net/url"
 	"regexp"
 	"strings"
+
+	"latere.ai/x/wallfacer/internal/pkg/loopback"
 )
 
 // known are the services that need no address and no name from whoever sets the
@@ -103,13 +104,8 @@ func checkIssuer(address string) error {
 	if err != nil {
 		return err
 	}
-	if u.Host == "" || u.Scheme != "https" && (u.Scheme != "http" || !onThisMachine(u.Hostname())) {
+	if u.Host == "" || u.Scheme != "https" && (u.Scheme != "http" || !loopback.Host(u.Hostname())) {
 		return fmt.Errorf("%q does not begin with https://", address)
 	}
 	return nil
-}
-
-func onThisMachine(host string) bool {
-	ip := net.ParseIP(host)
-	return host == "localhost" || ip != nil && ip.IsLoopback()
 }
