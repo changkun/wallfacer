@@ -34,18 +34,16 @@ import (
 // Podman, the store, runner goroutines, and env files; a direct
 // composition test is both faster and easier to reason about.
 
-// stackWithValidator returns the same handler chain initServer builds
-// when WALLFACER_CLOUD is on: BearerAuth wraps next, OptionalAuth wraps
-// BearerAuth. apiKey="" disables the static-key check (local cloud
-// deployment without a key).
-func stackWithValidator(t *testing.T, v *jwt.Validator, apiKey string, captured **authkit.Identity) http.Handler {
+// stackWithValidator returns the same handler chain initServer builds:
+// BearerAuth wraps next, OptionalAuth wraps BearerAuth.
+func stackWithValidator(t *testing.T, v *jwt.Validator, apiKey string, cloudMode bool, captured **authkit.Identity) http.Handler {
 	t.Helper()
 	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c, _ := auth.PrincipalFromContext(r.Context())
 		*captured = c
 		w.WriteHeader(http.StatusOK)
 	})
-	inner := handler.BearerAuthMiddleware(apiKey, true)(next)
+	inner := handler.BearerAuthMiddleware(apiKey, cloudMode)(next)
 	return auth.OptionalAuth(v, inner)
 }
 
@@ -121,7 +119,7 @@ func TestAPIRoutes_ClaimsContext_InCloudMode(t *testing.T) {
 	)
 
 	var captured *authkit.Identity
-	stack := stackWithValidator(t, v, "", &captured)
+	stack := stackWithValidator(t, v, "", true, &captured)
 
 	tok := signJWT(t, key, "user-abc", time.Now().Add(time.Hour))
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
@@ -150,7 +148,7 @@ func TestAPIRoutes_JWTWithStaticKeySet_BypassesKeyCheck(t *testing.T) {
 	)
 
 	var captured *authkit.Identity
-	stack := stackWithValidator(t, v, "server-api-key-value", &captured)
+	stack := stackWithValidator(t, v, "server-api-key-value", true, &captured)
 
 	tok := signJWT(t, key, "user-abc", time.Now().Add(time.Hour))
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
@@ -173,7 +171,7 @@ func TestAPIRoutes_JWTWithStaticKeySet_BypassesKeyCheck(t *testing.T) {
 // unchanged).
 func TestAPIRoutes_NoValidator_InLocalMode(t *testing.T) {
 	var captured *authkit.Identity
-	stack := stackWithValidator(t, nil, "", &captured)
+	stack := stackWithValidator(t, nil, "", false, &captured)
 
 	// Stray Bearer header. No validator -> no validation attempted.
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)

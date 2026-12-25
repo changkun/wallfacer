@@ -403,6 +403,7 @@ func TestBearerAuthMiddleware_IdentityBypass(t *testing.T) {
 		{"cloud, identity, another host", true, remote, "/api/config", "", true, http.StatusNoContent},
 		{"cloud, identity, another host, stream", true, remote, "/api/terminal/ws", "", true, http.StatusNoContent},
 		{"cloud, no identity, another host", true, remote, "/api/config", "", false, http.StatusUnauthorized},
+		{"cloud, no identity, another host, sign-in", true, remote, "/login?return_to=/plan", "", false, http.StatusNoContent},
 		{"cloud, key, another host", true, remote, "/api/config", "secret", false, http.StatusNoContent},
 	}
 	for _, tc := range tests {

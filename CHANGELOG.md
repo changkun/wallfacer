@@ -49,6 +49,11 @@ committed: the commit log already holds that.
   markdown-it among them, which fix published vulnerabilities in what the
   console renders and in the tools that build and test it.
 
+- `wallfacer run` in cloud mode answers an API request only with an account or
+  the server key. Without a configured key, anyone who reached the server could
+  read and change all tasks, workspaces and settings. The sign-in now works from
+  other computers when a server key is set as well; it was refused there.
+
 ### Changed
 
 - A routine, the tasks it makes and the tasks made from specs belong to the

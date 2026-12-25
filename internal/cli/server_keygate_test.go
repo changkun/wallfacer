@@ -127,3 +127,45 @@ func TestInitServer_CloudKeyGate_IdentityPassesFromAnyHost(t *testing.T) {
 		t.Errorf("GET /api/config with nothing from another host: status = %d, want 401; body %s", w.Code, w.Body.String())
 	}
 }
+
+// TestInitServer_CloudWithoutKey_AsksWhoIsCalling covers a cloud instance
+// without a server key. Another host gets the sign-in, its pages and the health
+// check without an account, and the API only with one.
+func TestInitServer_CloudWithoutKey_AsksWhoIsCalling(t *testing.T) {
+	signer, jwks := mintRSAKeyAndJWKS(t)
+	isolateKeyGateEnv(t)
+	sc, _ := runServerOn(t, 0, "WALLFACER_CLOUD=true\nAUTH_URL=http://127.0.0.1:1\nAUTH_REDIRECT_URL=https://board.example/callback\nAUTH_ISSUER=https://auth.latere.ai\nAUTH_JWKS_URL="+jwks.URL+"\n")
+	token := signJWTFor(t, signer, "u-cloud", "wallfacer", time.Now().Add(time.Hour))
+
+	for _, tt := range []struct {
+		name, target, bearer string
+		html                 bool
+		want                 int
+	}{
+		{"tasks", "/api/tasks", "", false, http.StatusUnauthorized},
+		{"env file", "/api/env", "", false, http.StatusUnauthorized},
+		{"workspaces", "/api/workspaces", "", false, http.StatusUnauthorized},
+		{"configuration", "/api/config", "", false, http.StatusUnauthorized},
+		{"configuration asked for as a page", "/api/config", "", true, http.StatusUnauthorized},
+		{"an empty key in the address", "/api/tasks/stream?token=", "", false, http.StatusUnauthorized},
+		{"unknown address", "/api/nope", "", false, http.StatusUnauthorized},
+		{"configuration with an account", "/api/config", token, false, http.StatusOK},
+		{"page", "/plan", "", true, http.StatusFound},
+		{"sign-in", "/login", "", true, http.StatusFound},
+		{"end of the sign-in", "/callback", "", true, http.StatusFound},
+		{"sign-out", "/logout", "", true, http.StatusFound},
+		{"sign-out elsewhere", "/logout/notify", "", true, http.StatusOK},
+		{"health", "/api/debug/health", "", false, http.StatusOK},
+		{"metrics", "/metrics", "", false, http.StatusOK},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			req := keyGateRequest(t, tt.target, keyGateRemotePeer, tt.bearer, nil)
+			if tt.html {
+				req.Header.Set("Accept", "text/html")
+			}
+			if w := serve(sc, req); w.Code != tt.want {
+				t.Errorf("GET %s = %d %s, want %d", tt.target, w.Code, w.Body.String(), tt.want)
+			}
+		})
+	}
+}
