@@ -232,32 +232,8 @@ export function resizeRegion(
 }
 
 // ---------------------------------------------------------------------------
-// Tab activation / maximize
+// Maximize
 // ---------------------------------------------------------------------------
-
-// Make `panel` the visible tab in its group. Returns a fresh layout (or the same
-// if the panel is absent or already active).
-export function activatePanel(layout: DockLayout, panel: PanelId): DockLayout {
-  const region = findPanelRegion(layout, panel);
-  if (!region) return layout;
-  const node = layout.regions[region]!;
-  let changed = false;
-  const rewrite = (n: DockNode): DockNode => {
-    if (n.kind === 'group') {
-      if (n.tabs.includes(panel) && n.active !== panel) {
-        changed = true;
-        return { ...n, active: panel };
-      }
-      return n;
-    }
-    return { ...n, children: n.children.map(rewrite) };
-  };
-  const rewritten = rewrite(node);
-  if (!changed) return layout;
-  const next = clone(layout);
-  next.regions[region] = rewritten;
-  return next;
-}
 
 export function maximizePanel(layout: DockLayout, panel: PanelId): DockLayout {
   if (!isPanelPresent(layout, panel) || layout.maximized === panel) return layout;

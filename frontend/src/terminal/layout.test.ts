@@ -8,7 +8,6 @@ import {
   isPanelPresent,
   resizeRegion,
   clampRegionSize,
-  activatePanel,
   maximizePanel,
   restorePanel,
   toggleMaximize,
@@ -142,20 +141,6 @@ describe('resize', () => {
     expect(l.sizes.bottom).toBe(REGION_MIN_SIZE);
     const before = resizeRegion(l, 'top', 300);
     expect(before.sizes.top).toBeUndefined(); // top region does not exist
-  });
-});
-
-describe('activatePanel', () => {
-  it('switches the active tab', () => {
-    let l = dockPanel(defaultLayout(), 'terminal', 'left');
-    l = dockPanel(l, 'explorer', 'left');
-    l = activatePanel(l, 'terminal');
-    expect(groupNode(l.regions.left).active).toBe('terminal');
-  });
-  it('returns the same reference when already active or absent', () => {
-    const l = dockPanel(defaultLayout(), 'terminal', 'left');
-    expect(activatePanel(l, 'terminal')).toBe(l);
-    expect(activatePanel(l, 'ghost')).toBe(l);
   });
 });
 
