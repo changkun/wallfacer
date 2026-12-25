@@ -64,7 +64,7 @@ if (faults.length) throw new Error(`something went wrong in the page:\n${faults.
 
 /** The board as the film finds it: room for a second agent, a remote that main can be ahead of, and nothing that has failed. */
 async function prepare() {
-  const key = /serverApiKey:\s*"([^"]*)"/.exec(await (await fetch(base)).text())?.[1];
+  const key = /"serverApiKey":"([^"]*)"/.exec(await (await fetch(base)).text())?.[1];
   const ask = async (method, path, body) => {
     const answer = await fetch(base + path, { method, headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
     if (!answer.ok) throw new Error(`${method} ${path} answered ${answer.status}: ${await answer.text()}`);

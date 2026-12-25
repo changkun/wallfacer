@@ -4,7 +4,7 @@
 import { TASK } from './ids.mjs';
 
 const base = process.env.BASE;
-const key = /serverApiKey:\s*"([^"]*)"/.exec(await (await fetch(base)).text())?.[1];
+const key = /"serverApiKey":"([^"]*)"/.exec(await (await fetch(base)).text())?.[1];
 const headers = { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
 const { workspaces: [{ org, id }] } = await (await fetch(`${base}/api/workspaces`, { headers })).json();
 const url = `${base}/api/o/${org}/w/${id}/tasks/${TASK.signOut}`;
