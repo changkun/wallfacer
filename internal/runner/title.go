@@ -11,7 +11,6 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/agents"
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 )
 
@@ -71,11 +70,7 @@ func (r *Runner) GenerateAgentSessionTitle(ctx context.Context, firstUserMessage
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
 
-	sb := r.sandboxFromEnvForActivity(activityTitle)
-	if sb == "" {
-		sb = harness.Claude
-	}
-	out, err := r.ask(ctx, sb, agentRun{
+	out, err := r.ask(ctx, r.sandboxFromEnvForActivity(activityTitle), agentRun{
 		role:   "planttitle",
 		prompt: r.promptsMgr.Title(firstUserMessage),
 		labels: map[string]string{"wallfacer.task.activity": "title_planning"},

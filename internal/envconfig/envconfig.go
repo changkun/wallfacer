@@ -4,6 +4,7 @@
 package envconfig
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -353,6 +354,13 @@ func (c Config) SandboxByActivity() map[store.SandboxActivity]harness.ID {
 		return nil
 	}
 	return out
+}
+
+// HarnessFor returns the harness that does the activity for a task that names
+// none itself: that of the activity, else the default one of the settings, else
+// the one Wallfacer comes with.
+func (c Config) HarnessFor(activity store.SandboxActivity) harness.ID {
+	return cmp.Or(c.SandboxByActivity()[activity], c.DefaultSandbox, harness.Default())
 }
 
 // parseEnvLine parses a single .env line in a permissive way:

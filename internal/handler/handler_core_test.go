@@ -197,9 +197,9 @@ func TestGetEnvConfig_DefaultMaxParallel(t *testing.T) {
 	var resp envConfigResponse
 	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
-	// When not configured, should fall back to constants.DefaultMaxConcurrentTasks.
-	if resp.MaxParallelTasks != constants.DefaultMaxConcurrentTasks {
-		t.Errorf("expected default %d, got %d", constants.DefaultMaxConcurrentTasks, resp.MaxParallelTasks)
+	// The settings show the limit that holds.
+	if got := h.maxConcurrentTasks(); resp.MaxParallelTasks != got || got != 1 {
+		t.Errorf("the settings say %d, the limit is %d, want 1", resp.MaxParallelTasks, got)
 	}
 }
 

@@ -40,6 +40,7 @@ type Interface interface {
 
 	// The circuit breaker of launches.
 	LaunchBreakerAllow() bool
+	LaunchBreakerOpen() bool
 	LaunchBreakerState() string
 	LaunchBreakerFailures() int
 

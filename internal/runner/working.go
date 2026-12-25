@@ -29,6 +29,8 @@ type taskAgents struct {
 
 // workingAgent is one of them, and how it is stopped at the moment.
 type workingAgent struct {
+	silent bool // writes nothing to the live log
+
 	mu      sync.Mutex
 	stop    func()
 	stopped bool
@@ -59,11 +61,12 @@ func (w *workingAgents) join(taskID uuid.UUID, a *workingAgent) (log *livelog.Lo
 	}
 }
 
-// log returns a reader of the task's live log, or nil when no agent works.
+// log returns a reader of the task's live log, or nil when no agent writes it.
 func (w *workingAgents) log(taskID uuid.UUID) *livelog.Reader {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if t := w.tasks[taskID]; t != nil {
+	t := w.tasks[taskID]
+	if t != nil && slices.ContainsFunc(t.agents, func(a *workingAgent) bool { return !a.silent }) {
 		return t.log.NewReader()
 	}
 	return nil

@@ -155,15 +155,6 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 		{name: "UpdateTaskSnapshotDiffs", update: func(s *store.Store, id uuid.UUID) error {
 			return s.UpdateTaskSnapshotDiffs(ctx, id, map[string]string{"/repo": text})
 		}},
-		{name: "UpdateRefinementJob", update: func(s *store.Store, id uuid.UUID) error {
-			return s.UpdateRefinementJob(ctx, id, &store.RefinementJob{ID: text})
-		}},
-		{name: "StartRefinementJobIfIdle", update: func(s *store.Store, id uuid.UUID) error {
-			return s.StartRefinementJobIfIdle(ctx, id, &store.RefinementJob{ID: text})
-		}},
-		{name: "ApplyRefinement", update: func(s *store.Store, id uuid.UUID) error {
-			return s.ApplyRefinement(ctx, id, text, store.RefinementSession{ID: text})
-		}},
 		{name: "MarkTurnTruncated", update: func(s *store.Store, id uuid.UUID) error {
 			return s.MarkTurnTruncated(ctx, id, number)
 		}},

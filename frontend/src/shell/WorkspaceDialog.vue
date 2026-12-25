@@ -58,7 +58,7 @@ async function remove() {
   if (!w) return;
   const sure = await dialog.confirm({
     title: `Delete ${workspaces.nameOf(w.id)}?`,
-    message: 'This permanently deletes the tasks of this workspace with their history, transcripts and chats. The files in its folders stay as they are.',
+    message: 'This permanently deletes the tasks of this workspace with their history, transcripts, chats and working copies. Changes that are not in a main branch yet are lost. The files in its folders stay as they are.',
     confirmLabel: 'Delete the workspace',
     danger: true,
   });
