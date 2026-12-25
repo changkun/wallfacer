@@ -2160,7 +2160,8 @@ export interface TaskSearchResult extends Task {
 
 /**
  * taskShipping is how far the work of a task has come, in each repository that it
- * changed. There is nothing before it is accepted.
+ * changed. There is nothing before it is accepted, and while a finished task goes on
+ * it is about the work that has landed.
  */
 export interface TaskShipping {
   ways: ShippingWay[] | null;

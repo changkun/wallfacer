@@ -71,6 +71,15 @@ func TestCommitsAreShownAsTheirTask(t *testing.T) {
 	}
 }
 
+func TestATaskThatLandedTwiceIsOneTask(t *testing.T) {
+	logo := task("New logo")
+	r := one(t, shipping.Source{Sent: "e", History: release.History{Waiting: commits("e d c b"), WaitingTotal: 4}},
+		shipping.Work{Task: logo, Base: "d", Tip: "e"}, shipping.Work{Task: logo, Base: "b", Tip: "c"})
+	if got := titles(r.Waiting); got != "New logo@e, subject of d@d, New logo@c, subject of b@b" || r.WaitingTasks != 1 {
+		t.Errorf("%d tasks wait: %s", r.WaitingTasks, got)
+	}
+}
+
 func TestAFailureNamesTheTasksThatCanBeTheReason(t *testing.T) {
 	logo, menus, old := task("New logo"), task("Smaller menus"), task("Old")
 	work := []shipping.Work{{Task: logo, Base: "c", Tip: "e"}, {Task: menus, Base: "b", Tip: "c"}, {Task: old, Base: "0", Tip: "a"}}

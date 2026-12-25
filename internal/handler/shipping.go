@@ -163,6 +163,20 @@ func workOf(tasks []store.Task) []shipping.Work {
 		if len(t.WorktreePaths)+len(t.CommitHashes) == 0 {
 			work = append(work, workIn(t, name, ""))
 		}
+		work = append(work, landedBefore(t, name)...)
+	}
+	return work
+}
+
+// landedBefore returns the work of a task that had landed before it went on, the
+// newest first.
+func landedBefore(t store.Task, name shipping.TaskName) (work []shipping.Work) {
+	for _, m := range slices.Backward(t.Landings()) {
+		for folder, commit := range m.Commits {
+			if commit != t.CommitHashes[folder] {
+				work = append(work, shipping.Work{Task: name, Folder: folder, Base: m.Bases[folder], Tip: commit, PullID: m.Pulls[folder].ID})
+			}
+		}
 	}
 	return work
 }

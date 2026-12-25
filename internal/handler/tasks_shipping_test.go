@@ -134,6 +134,34 @@ func TestTaskShipping_ByAPullRequestToAnEnvironment(t *testing.T) {
 	f.wantWay(t, id, "pull done, branch done, deployed done production")
 }
 
+// A finished task goes on. What it has landed stays where it is, on the page and in the
+// task, until the new work is accepted.
+func TestTaskShipping_OfATaskThatGoesOn(t *testing.T) {
+	t.Parallel()
+	f, ctx := newShippingFixture(t, byTag), context.Background()
+	start := git(t, f.repo, "rev-parse", "HEAD")
+	first := f.commit(t, "a.txt")
+	id := f.landed(t, start, first)
+	git(t, f.repo, "tag", "v0.1.0", first)
+	between := f.commit(t, "of-others.txt")
+
+	must(t, f.s.ForceUpdateTaskStatus(ctx, id, store.TaskStatusInProgress))
+	must(t, f.s.UpdateTaskWorktrees(ctx, id, map[string]string{f.repo: addWorktree(t, f.repo, "task/again")}, "task/again"))
+	f.wantWay(t, id, "branch done, released done v0.1.0")
+	if r := f.only(t); len(r.Releases) != 1 || r.Releases[0].Tasks != 1 || r.WaitingTasks != 0 {
+		t.Errorf("while it goes on: %+v, %d tasks wait", r.Releases, r.WaitingTasks)
+	}
+
+	second := f.commit(t, "b.txt")
+	must(t, f.s.UpdateTaskBaseCommitHashes(ctx, id, map[string]string{f.repo: between}))
+	must(t, f.s.UpdateTaskCommitHashes(ctx, id, map[string]string{f.repo: second}))
+	must(t, f.s.ForceUpdateTaskStatus(ctx, id, store.TaskStatusDone))
+	f.wantWay(t, id, "branch done, released waits")
+	if r := f.only(t); r.Releases[0].Tasks != 1 || r.WaitingTasks != 1 || r.Waiting[0].Task == nil || r.Waiting[0].Task.ID != id {
+		t.Errorf("after both: %+v, waiting %+v", r.Releases, r.Waiting)
+	}
+}
+
 func TestTaskShipping_OnThisComputer(t *testing.T) {
 	t.Parallel()
 	f := newShippingFixture(t, workspace.Shipping{Land: workspace.LandHere, Release: workspace.ReleaseNone})

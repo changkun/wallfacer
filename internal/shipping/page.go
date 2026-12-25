@@ -349,14 +349,15 @@ func changes(commits []release.Commit, work []Work, checked []github.Commit) []C
 	return list
 }
 
+// tasksIn counts the tasks that made the changes. One that landed twice is one.
 func tasksIn(changes []Change) int {
-	n := 0
+	tasks := map[uuid.UUID]bool{}
 	for _, c := range changes {
 		if c.Task != nil {
-			n++
+			tasks[c.Task.ID] = true
 		}
 	}
-	return n
+	return len(tasks)
 }
 
 func checksOf(commits []github.Commit, hash string) github.CheckState {

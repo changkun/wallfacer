@@ -17,7 +17,8 @@ import (
 )
 
 // taskShipping is how far the work of a task has come, in each repository that it
-// changed. There is nothing before it is accepted.
+// changed. There is nothing before it is accepted, and while a finished task goes on
+// it is about the work that has landed.
 //
 //ts:export TaskShipping
 type taskShipping struct {
@@ -31,15 +32,12 @@ func (b *Board) TaskShipping(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		fail(w, r, failTaskNotFound, nil)
 		return
 	}
-	folders := map[string]bool{}
-	for folder := range task.WorktreePaths {
-		folders[folder] = true
+	parts := map[string][]shipping.Work{} // by folder, the newest first
+	for _, work := range workOf([]store.Task{*task}) {
+		parts[work.Folder] = append(parts[work.Folder], work)
 	}
-	for folder := range task.CommitHashes {
-		folders[folder] = true
-	}
-	maps.DeleteFunc(folders, func(folder string, _ bool) bool { return !gitutil.HasCommits(folder) })
-	names := slices.Sorted(maps.Keys(folders))
+	maps.DeleteFunc(parts, func(folder string, _ []shipping.Work) bool { return folder == "" || !gitutil.HasCommits(folder) })
+	names := slices.Sorted(maps.Keys(parts))
 	shown, record := repositoryNames(names), b.record()
 
 	answer := taskShipping{Ways: []shipping.Way{}}
@@ -48,9 +46,11 @@ func (b *Board) TaskShipping(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		source := b.shippingOf(r.Context(), folder, chosen)
 		source.Name = shown[i]
 		b.followPulls(r.Context(), []shipping.Source{source}, []store.Task{*task})
-		work := workIn(*task, shipping.TaskName{ID: task.ID, Title: task.Label()}, folder)
-		if way, accepted := source.Way(r.Context(), work, chosen); accepted {
-			answer.Ways = append(answer.Ways, way)
+		for _, work := range parts[folder] {
+			if way, accepted := source.Way(r.Context(), work, chosen); accepted {
+				answer.Ways = append(answer.Ways, way)
+				break
+			}
 		}
 	}
 	httpjson.Write(w, http.StatusOK, answer)
