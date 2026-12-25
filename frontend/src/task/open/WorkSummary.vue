@@ -6,8 +6,8 @@ import type { Task, TaskOversight } from '../../api/types';
 import { plural, time } from '../../lib/format';
 import AppIcon from '../../ui/AppIcon.vue';
 import MarkdownText from '../../ui/MarkdownText.vue';
+import { keepFresh } from '../../ui/keepFresh';
 import { useResource } from '../../ui/resource';
-import { keepFresh } from './live';
 import OpenSection from './OpenSection.vue';
 import { inWorkspace } from '../../stores/openWorkspace';
 

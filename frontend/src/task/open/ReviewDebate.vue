@@ -9,9 +9,10 @@ import { HARNESS, labelOf } from '../../lib/labels';
 import AppIcon from '../../ui/AppIcon.vue';
 import LoadState from '../../ui/LoadState.vue';
 import MarkdownText from '../../ui/MarkdownText.vue';
+import { keepFresh } from '../../ui/keepFresh';
 import { useResource } from '../../ui/resource';
 import { TASK_ACTIONS, useTaskActions } from '../actions';
-import { isWorking, keepFresh } from './live';
+import { isWorking } from './live';
 import OpenSection from './OpenSection.vue';
 import { inWorkspace } from '../../stores/openWorkspace';
 
