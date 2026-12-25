@@ -34,37 +34,6 @@ func TestThePullRequestOfABranch(t *testing.T) {
 	}
 }
 
-func TestThePullRequestsOfManyBranchesAreOneList(t *testing.T) {
-	gh := githubtest.New(t)
-	c := open(gh, gh.Connected("octo"))
-	const address = "GET /api/v3/repos/octo/tally/pulls"
-	gh.Handle(address, func(w http.ResponseWriter, r *http.Request) {
-		page := make([]string, 100)
-		for i := range page {
-			page[i] = listed(100+i, "bob:task/logo")
-		}
-		page[7] = listed(1, "octo:task/logo")
-		if r.URL.Query().Get("page") == "2" {
-			page = []string{listed(2, "octo:task/menus")}
-		}
-		_, _ = w.Write([]byte("[" + strings.Join(page, ",") + "]"))
-	})
-	pulls := func(branches ...string) map[string]github.Pull {
-		t.Helper()
-		found, err := c.PullsOf(t.Context(), tally, branches)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return found
-	}
-	if got := pulls("task/logo"); len(got) != 1 || got["task/logo"].Number != 1 || gh.Requests(address) != 1 {
-		t.Errorf("one branch: %+v after %d requests", got, gh.Requests(address))
-	}
-	if got := pulls("task/logo", "task/menus", "task/none"); len(got) != 2 || got["task/menus"].Number != 2 || gh.Requests(address) != 3 {
-		t.Errorf("three branches: %+v after %d requests", got, gh.Requests(address))
-	}
-}
-
 func TestTheRepositoryOfARemote(t *testing.T) {
 	enterprise := github.NewConnection(func() github.App { return github.App{URL: "https://git.example.com:8443", ClientID: "x"} }, nil)
 	public := github.NewConnection(func() github.App { return github.Public }, nil)

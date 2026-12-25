@@ -647,11 +647,6 @@ var Routes = []Route{
 		Tags:        []string{"tasks"},
 	},
 	{
-		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/pulls", Name: "ListTaskPulls",
-		Description: "The open pull requests of all live tasks; none when GitHub is not connected.",
-		Tags:        []string{"tasks"},
-	},
-	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/search", Name: "SearchTasks",
 		Description: "Search tasks, archived ones included: #tag, #\"two words\", and words that all have to match.",
 		Tags:        []string{"tasks"},

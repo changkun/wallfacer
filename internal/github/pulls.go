@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
 	"time"
 )
@@ -313,35 +312,6 @@ func (c *Connection) Pull(ctx context.Context, id string) (Pull, error) {
 // Ref returns the name under which git can fetch the last commit of a pull
 // request, also after its branch was deleted.
 func (p Pull) Ref() string { return fmt.Sprintf("refs/pull/%d/head", p.Number) }
-
-// How much of a repository's list of open pull requests is read.
-const (
-	pullPages    = 10
-	pullsPerPage = 100 // the most that GitHub allows
-)
-
-// PullsOf returns the open pull requests of the given branches of repo, by
-// branch. It reads the list of the repository, the last changed first, until
-// each branch has its pull request, and so asks once however many there are.
-func (c *Connection) PullsOf(ctx context.Context, repo Repo, branches []string) (map[string]Pull, error) {
-	found := map[string]Pull{}
-	for page := 1; page <= pullPages && len(found) < len(branches); page++ {
-		var listed []pullREST
-		if err := c.rest(ctx, http.MethodGet, repo.path("/pulls?state=open&sort=updated&direction=desc&per_page=%d&page=%d", pullsPerPage, page), nil, &listed); err != nil {
-			return nil, err
-		}
-		for _, p := range listed {
-			owner, branch, _ := strings.Cut(p.Head.Label, ":")
-			if _, known := found[branch]; !known && strings.EqualFold(owner, repo.Owner) && slices.Contains(branches, branch) {
-				found[branch] = p.pull()
-			}
-		}
-		if len(listed) < pullsPerPage {
-			break
-		}
-	}
-	return found, nil
-}
 
 // pullREST is a pull request as the REST API has it. It has fewer facts, and the
 // next question about the state has the rest.

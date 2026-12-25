@@ -116,7 +116,6 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"MergePull":            {board: (*handler.Board).MergePull},
 		"TellOfPull":           {board: (*handler.Board).TellOfPull},
 		"RepairBranch":         {board: (*handler.Board).RepairBranch},
-		"ListTaskPulls":        {board: (*handler.Board).ListTaskPulls},
 		"TaskShipping":         {board: handler.WithTask((*handler.Board).TaskShipping)},
 		"TaskPRStatus":         {board: handler.WithTask((*handler.Board).TaskPRStatus)},
 		"CreateTaskPR":         {board: handler.WithTask((*handler.Board).CreateTaskPR)},

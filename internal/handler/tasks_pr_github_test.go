@@ -92,6 +92,14 @@ func (f *taskPRFixture) clone(t *testing.T, name string) string {
 	return repo
 }
 
+// onBranch creates a task with a branch in a clone of the GitHub repository.
+func (f *taskPRFixture) onBranch(t *testing.T, repo, branch string) uuid.UUID {
+	t.Helper()
+	id := f.seed(t, store.TaskStatusDone, "")
+	must(t, f.s.UpdateTaskWorktrees(context.Background(), id, map[string]string{repo: repo}, branch))
+	return id
+}
+
 // reply answers with a status code and a JSON body.
 func reply(code int, body string) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
@@ -266,9 +274,6 @@ func TestTaskPR_WithoutAnApp(t *testing.T) {
 	app.ClientID = ""
 	f.h.SetGitHub(github.NewConnection(func() github.App { return app }, &githubtest.Kept{}))
 	wantReply(t, f.get(f.id, "/pr"), http.StatusConflict, `"github_no_app"`)
-	if got := f.pulls(t); len(got) != 0 {
-		t.Errorf("pulls = %v, want none", got)
-	}
 }
 
 // A GitHub failure keeps its meaning on the way to the browser.

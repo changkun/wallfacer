@@ -2070,14 +2070,6 @@ export interface TaskPullRequest {
 }
 
 /**
- * taskPulls holds the open pull requests of the tasks, by task id. Tasks without
- * one are left out.
- */
-export interface TaskPulls {
-  pulls: Record<string, TaskPull> | null;
-}
-
-/**
  * taskRecord is a task that is live, archived (archived is true) or deleted
  * (deleted_at is set).
  */

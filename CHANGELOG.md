@@ -177,7 +177,8 @@ Before you update:
   gives a code, `DELETE /api/github` ends the connection and `PUT /api/github/app` sets
   the app. They replace the routes under `/api/github/auth`, and `github` in
   `GET /api/config` is gone. A pull request of a task has no `body` any more, and a
-  comment is answered with its address alone.
+  comment is answered with its address alone. `GET …/shipping` has the pull requests of
+  all tasks, with their checks and reviews, in place of `GET /api/tasks/pulls`.
 
 ### Changed
 
