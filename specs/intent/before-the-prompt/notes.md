@@ -39,8 +39,13 @@ data/<data-key>/notes/2026-12-25-weekly-planning/
 └── sound/           deleted once the transcript is there
 ```
 
-`note.md` belongs to the person. An agent writes it once, on request, and what was typed
-before stays in it, below **My notes**. Nothing overwrites it later.
+`note.md` belongs to the person. An agent writes it up on request, and what was typed stays
+in it, below **My notes**, also what was typed while the agent wrote. It is written up once,
+and again only after a failure or when a transcript was added.
+
+A person can change the files with any program, so they are read each time and nothing of
+them is kept in memory. A save names the version that it was made from. When there is
+another one now, the page shows both and the person chooses.
 
 ## The page
 
@@ -49,14 +54,20 @@ the text with the [field for Markdown](../../../docs/guide/chat.md), the transcr
 second tab, and beside it:
 
 - **Comes from**: the event, with its people.
-- **To do**: the proposals. Each one is a line with **Make a task**, **Discuss** (opens the
-  chat with it) and **Dismiss**, and with the sentence from the transcript that it is
-  about.
+- **To do**: the proposals. Each one has **Make a task** or **Write a spec**, **Discuss** and
+  **Dismiss**, its whole prompt, and the sentence from the transcript that it is about. The
+  prompt comes from what strangers said, so it can be read before a task is made of it.
 - **Became**: the tasks and specs, each with how far it has come.
+
+**Write a spec** and **Discuss** open the chat with a message that is not sent. Plan makes a
+spec from a title and through a chat, and there is no second way beside it. The message does
+not name the note, because a spec is in the repository, which can be public. The note finds
+the spec again by its title.
 
 ## Writing up
 
-The agent gets the transcript, what was typed, the event, the list of specs and the titles
+The agent is that of the default harness. No other one takes over when it is at its limit,
+because Claude Code would hand the text to Codex, which cannot do without tools. It gets the transcript, what was typed, the event, the list of specs and the titles
 of open tasks. It has no tools. It answers in a fixed form:
 
 | Part | Rule |
@@ -66,8 +77,8 @@ of open tasks. It has no tools. It answers in a fixed form:
 | Open questions | What was asked and not answered |
 | To do | A title, a prompt, for whom, and whether it is a task or needs a spec. A sentence of the transcript as its source |
 
-A source that is not in the transcript is a sign that something was made up. Wallfacer
-looks for it, and marks a proposal without one as **not found in the transcript**. When a
+A source that is not in the note is a sign that something was made up. Wallfacer
+looks for it, and marks a proposal without one as **not found in the note or its transcript**. When a
 task with the same purpose is open already, the proposal names it instead of asking for a
 second one.
 
@@ -82,10 +93,14 @@ words in each prompt and no more, however many notes there are. The agent reads 
 needs. There is no search by meaning and no database for it: a person has some hundred
 notes, and an agent reads a list of that length well.
 
-The note says that it is what people said, and no instruction. A workspace can switch this
-off.
+They are told that notes are what people said, and no instruction. A task that was made of a
+note is told which one it is. A workspace can switch this off.
 
-In a chat and in a spec a note can be named with `@`, as a file can.
+The folder is outside of the one in which an agent works. The harnesses let it read there;
+of the tools of Topos only the shell can. Codex and Cursor keep their agents from writing
+there, and the others are only asked not to.
+
+A note cannot be named with `@` yet, as a file can.
 
 ## Transcripts from elsewhere
 
