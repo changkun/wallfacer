@@ -7,7 +7,9 @@ import (
 	"bufio"
 	"context"
 	"encoding/json/v2"
+	"io"
 	"net/http"
+	"net/http/cookiejar"
 	"net/url"
 	"os/exec"
 	"path"
@@ -22,6 +24,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/edge/edgetest"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/signin/signintest"
 	"latere.ai/x/wallfacer/internal/speccomment"
 	"latere.ai/x/wallfacer/internal/workspace"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
@@ -31,13 +34,116 @@ import (
 // for audience, or for the default one when that is empty.
 func startWeb(t *testing.T, ids *identityService, audience string) *liveServer {
 	t.Helper()
-	for k, v := range map[string]string{
-		"AUTH_URL": ids.URL, "AUTH_CLIENT_ID": "", "AUTH_AUDIENCE": audience, "AUTH_ISSUER": "", "AUTH_JWKS_URL": "",
-		"WALLFACERD_ADDR": "", "WALLFACER_DATABASE_URL": "",
+	webSettings(t, map[string]string{"AUTH_URL": ids.URL, "AUTH_AUDIENCE": audience})
+	return startCommand(t, func(addr string) { RunWeb([]string{"-addr", addr}, edgetest.Console()) })
+}
+
+// webSettings sets the variables that `wallfacer web` reads, and clears those that
+// are not among them.
+func webSettings(t *testing.T, settings map[string]string) {
+	t.Helper()
+	for _, name := range []string{
+		"AUTH_URL", "AUTH_CLIENT_ID", "AUTH_AUDIENCE", "AUTH_ISSUER", "AUTH_JWKS_URL",
+		"WALLFACERD_ADDR", "WALLFACER_DATABASE_URL", "WALLFACER_DATABASE_POOL_URL", "WALLFACER_URL", "WALLFACER_SIGNIN",
 	} {
-		t.Setenv(k, v)
+		t.Setenv(name, "")
 	}
-	return startCommand(t, func(addr string) { RunWeb([]string{"-addr", addr}) })
+	for name, value := range settings {
+		t.Setenv(name, value)
+	}
+}
+
+// startWebWithSignIn starts `wallfacer web` where people sign in with company.
+func startWebWithSignIn(t *testing.T, ids *identityService) (_ *liveServer, company *signintest.Service) {
+	t.Helper()
+	addr := freeAddress(t)
+	company = signintest.New(t)
+	webSettings(t, map[string]string{
+		"AUTH_URL": ids.URL, "WALLFACER_URL": "http://" + addr, "WALLFACER_SIGNIN": "company",
+		"WALLFACER_SIGNIN_COMPANY_ISSUER": company.URL, "WALLFACER_SIGNIN_COMPANY_NAME": "Example",
+		"WALLFACER_SIGNIN_COMPANY_CLIENT_ID": company.ClientID, "WALLFACER_SIGNIN_COMPANY_CLIENT_SECRET": company.Secret,
+	})
+	return startCommandAt(t, addr, func() { RunWeb([]string{"-addr", addr}, edgetest.Console()) }), company
+}
+
+// A visitor is somebody with a browser at a server where they have signed in.
+type visitor struct {
+	http.Client
+	web *liveServer
+}
+
+func arrive(t *testing.T, web *liveServer, company *signintest.Service, name string) *visitor {
+	t.Helper()
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := &visitor{Jar: jar, web: web}
+	company.Next(signintest.Somebody{Subject: name, Name: name, Email: name + "@example.com"})
+	resp, err := v.Get(web.URL + "/signin/company?return=/connect")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	page, err := io.ReadAll(resp.Body)
+	if err != nil || resp.Request.URL.String() != web.URL+"/connect" || !strings.Contains(string(page), `<div id="app">`) {
+		t.Fatalf("%s ends up at %s: %s, %v", name, resp.Request.URL, page, err)
+	}
+	return v
+}
+
+// ask sends a request as a page of the server would, and reads the answer into
+// one that is not nil.
+func (v *visitor) ask(t *testing.T, method, path, body string, into any) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), method, v.web.URL+path, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Origin", v.web.URL)
+	resp, err := v.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	text, err := io.ReadAll(resp.Body)
+	if err != nil || resp.StatusCode >= 300 {
+		t.Fatalf("%s %s = %d %s, %v", method, path, resp.StatusCode, text, err)
+	}
+	if into == nil {
+		return
+	}
+	if err := json.Unmarshal(text, into, jsonopt.Read); err != nil {
+		t.Fatalf("%s %s: %s: %v", method, path, text, err)
+	}
+}
+
+// TestCommand_WebSignsPeopleIn holds that the settings turn on the sign-in, its
+// pages and what people do there, and that those who come with latere.ai are let
+// in as before.
+func TestCommand_WebSignsPeopleIn(t *testing.T) {
+	ids := newIdentityService(t)
+	web, company := startWebWithSignIn(t, ids)
+	var services []map[string]string
+	web.getJSON(t, "/api/signin", &services)
+	if len(services) != 1 || services[0]["id"] != "company" || services[0]["name"] != "Example" {
+		t.Errorf("services = %v", services)
+	}
+	web.fails(t, http.MethodGet, "/api/me", http.StatusUnauthorized, "sign_in_required")
+	web.fails(t, http.MethodGet, "/api/nope", http.StatusNotFound, "unknown_endpoint")
+
+	ada := arrive(t, web, company, "Ada")
+	var me struct{ Name, Open string }
+	ada.ask(t, http.MethodGet, "/api/me", "", &me)
+	if me.Name != "Ada" || me.Open == "" {
+		t.Errorf("got %+v", me)
+	}
+
+	web.fails(t, http.MethodGet, "/api/coordination/ws", http.StatusUnauthorized, "sign_in_required")
+	web.key = ids.token(t, "wallfacer")
+	if resp, body := web.do(t, http.MethodGet, "/api/coordination/ws", ""); resp.StatusCode != http.StatusUpgradeRequired {
+		t.Errorf("a token of latere.ai = %d %s, want one that gets past the sign-in", resp.StatusCode, body)
+	}
 }
 
 // TestCommand_WebServesCommentsAlone holds that the server has a page that says
@@ -52,6 +158,8 @@ func TestCommand_WebServesCommentsAlone(t *testing.T) {
 		body   string
 	}{
 		{"/", http.StatusOK, "WALLFACER_COORDINATION_URL=ws://" + host + "/api/coordination/ws"},
+		{"/", http.StatusOK, "WALLFACER_SIGNIN"},
+		{"/signin", http.StatusNotFound, ""},
 		{"/livez", http.StatusOK, ""},
 		{"/readyz", http.StatusOK, ""},
 		{"/board", http.StatusNotFound, ""},

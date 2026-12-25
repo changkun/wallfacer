@@ -7,42 +7,44 @@ import (
 	"bytes"
 	"encoding/json/v2"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/server/directory"
 	"latere.ai/x/wallfacer/internal/signin"
 	"latere.ai/x/wallfacer/internal/signin/signintest"
 )
 
-// A world is a server with two services to sign in with.
+// A world is the server of `wallfacer web` with two services to sign in with.
 type world struct {
 	url            string
 	company, other *signintest.Service
+	kept           storage
 }
+
+// console is a build of the frontend with nothing but its page.
+var console = fstest.MapFS{"frontend/dist/index.html": {Data: []byte("<!doctype html><head></head><body>a page</body>")}}
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
 	front := httptest.NewUnstartedServer(nil)
-	w := &world{url: "http://" + front.Listener.Addr().String(), company: signintest.New(t), other: signintest.New(t)}
+	w := &world{url: "http://" + front.Listener.Addr().String(), company: signintest.New(t), other: signintest.New(t), kept: inMemory()}
 	var services []signin.Service
 	for id, service := range map[string]*signintest.Service{"company": w.company, "other": w.other} {
 		services = append(services, signin.Service{ID: id, Name: strings.ToUpper(id), Provider: signin.NewOpenID(service.URL, signin.Client{
 			ID: service.ClientID, Secret: service.Secret, Callback: signin.CallbackAddress(w.url, id),
 		})})
 	}
-	s, err := New(directory.NewMemory(), services, w.url)
+	mux, err := newMux(t.Context(), slog.New(slog.DiscardHandler), signIn{services, w.url}, w.kept, "v1.2.3", console)
 	if err != nil {
 		t.Fatal(err)
 	}
-	mux := http.NewServeMux()
-	s.Mount(mux)
-	mux.HandleFunc("GET /", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "a page") })
 	front.Config.Handler = mux
 	front.Start()
 	t.Cleanup(front.Close)

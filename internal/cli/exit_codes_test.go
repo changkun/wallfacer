@@ -39,7 +39,7 @@ func TestCommand_ExitHelper(_ *testing.T) {
 	case "status":
 		RunStatus("", rest)
 	case "web":
-		RunWeb(rest)
+		RunWeb(rest, edgetest.Console())
 	case "run":
 		RunServer("config", rest, edgetest.Console(), edgetest.Docs())
 	}
@@ -104,6 +104,7 @@ func TestCommand_ExitCodes(t *testing.T) {
 		{name: "login without a client", args: []string{"auth", "login", "-no-browser", "-client-id="}, code: 1, want: "wallfacer auth login: oidc: missing AuthURL or ClientID"},
 		{name: "login for two contexts", args: []string{"auth", "login", "--no-browser", "--auth-url=http://127.0.0.1:1", "--personal", "--org=org-1"}, code: 1, want: "--personal and --org"},
 		{name: "web on a taken address", args: []string{"web", "-addr", occupied.Addr().String()}, env: []string{"WALLFACERD_ADDR=", "WALLFACER_DATABASE_URL=", "AUTH_CLIENT_ID="}, code: 1, want: "server error"},
+		{name: "web with a sign-in that is not set up", args: []string{"web", "-addr", "127.0.0.1:0"}, env: []string{"WALLFACER_URL=", "WALLFACER_SIGNIN=company"}, code: 1, want: "WALLFACER_SIGNIN_COMPANY_ISSUER"},
 		{name: "run with a key it cannot keep", args: []string{"run", "-no-browser", "-addr", "127.0.0.1:0", "-env-file", filepath.Join(dir, "env")}, env: []string{"WALLFACER_SERVER_API_KEY="}, code: 1, want: "fatal: server api key: persist server api key"},
 		{name: "run without the claude CLI", args: []string{"run", "-no-browser", "-addr", "127.0.0.1:0", "-env-file", filepath.Join(dir, "none")}, code: 1, want: "claude binary not found in PATH; install it with"},
 	}
@@ -126,7 +127,7 @@ func TestCommand_WebLogsInOneFormat(t *testing.T) {
 	}
 	defer func() { _ = occupied.Close() }()
 	_, out := runCommand(t, t.TempDir(), []string{"WALLFACERD_ADDR=", "WALLFACER_DATABASE_URL=", "AUTH_CLIENT_ID="}, "web", "-addr", occupied.Addr().String())
-	if !strings.Contains(out, "NON-DURABLE") {
+	if !strings.Contains(out, "in memory") {
 		t.Errorf("the log lacks the warning about the comments:\n%s", out)
 	}
 	for line := range strings.Lines(out) {

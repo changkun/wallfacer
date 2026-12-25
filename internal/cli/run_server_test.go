@@ -48,9 +48,13 @@ type liveServer struct {
 // operator stops it, with SIGTERM, and must return before the test ends.
 func startCommand(t *testing.T, run func(addr string)) *liveServer {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("a process cannot send itself the signal that stops the server")
-	}
+	addr := freeAddress(t)
+	return startCommandAt(t, addr, func() { run(addr) })
+}
+
+// freeAddress returns an address of this machine that nobody listens on.
+func freeAddress(t *testing.T) string {
+	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -59,12 +63,22 @@ func startCommand(t *testing.T, run func(addr string)) *liveServer {
 	if err := ln.Close(); err != nil {
 		t.Fatal(err)
 	}
+	return addr
+}
+
+// startCommandAt is startCommand for one that has to know its address before it
+// starts.
+func startCommandAt(t *testing.T, addr string, run func()) *liveServer {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("a process cannot send itself the signal that stops the server")
+	}
 	// While this channel is registered, a SIGTERM the command does not catch
 	// does not end the test process.
 	caught := make(chan os.Signal, 1)
 	signal.Notify(caught, syscall.SIGTERM)
 	done := make(chan struct{})
-	go func() { defer close(done); run(addr) }()
+	go func() { defer close(done); run() }()
 	t.Cleanup(func() {
 		defer signal.Stop(caught)
 		// A signal reaches every server in the process, so another one's may

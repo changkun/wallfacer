@@ -1,0 +1,164 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package server
+
+import (
+	"context"
+	"encoding/json/v2"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"latere.ai/x/wallfacer/internal/coordinator"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/server/directory"
+	"latere.ai/x/wallfacer/internal/speccomment"
+)
+
+const repo = "example.com/acme/app"
+
+// sharing is a computer that is connected to share the comments of repo.
+type sharing struct {
+	t    *testing.T
+	conn *websocket.Conn
+}
+
+// connect opens the connection of a computer, and reads the comments that are
+// there.
+func (e *edge) connect() *sharing {
+	e.t.Helper()
+	conn, resp, err := e.dial()
+	if err != nil {
+		e.t.Fatalf("the computer cannot connect: %v (%v)", err, resp)
+	}
+	s := &sharing{e.t, conn}
+	e.t.Cleanup(func() { _ = conn.CloseNow() })
+	s.send(coordinator.NewManifest("inst-"+e.token, "v1", []coordinator.WorkspaceRef{{Remote: repo}}, []string{"comments"}))
+	if ev := s.next(); ev.Op != speccomment.OpSync {
+		e.t.Fatalf("the first event is %+v", ev)
+	}
+	return s
+}
+
+func (e *edge) dial() (*websocket.Conn, *http.Response, error) {
+	e.t.Helper()
+	ctx, cancel := context.WithTimeout(e.t.Context(), 10*time.Second)
+	defer cancel()
+	//nolint:bodyclose // Dial closes the body itself and hands back one that is safe to drop
+	return websocket.Dial(ctx, coordinator.Address(e.base), &websocket.DialOptions{HTTPHeader: http.Header{"Authorization": {"Bearer " + e.token}}})
+}
+
+func (s *sharing) send(frame any) {
+	s.t.Helper()
+	text, err := json.Marshal(frame, jsonopt.Write)
+	if err == nil {
+		err = s.conn.Write(s.t.Context(), websocket.MessageText, text)
+	}
+	if err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+func (s *sharing) comment(text string) {
+	s.t.Helper()
+	s.send(speccomment.Event{Type: coordinator.FrameSpecComment, Op: speccomment.OpCreate, Repo: repo, Thread: &speccomment.Thread{
+		SpecPath: "local/a.md", Comments: []speccomment.Comment{{Body: text}},
+	}})
+}
+
+func (s *sharing) read() (ev speccomment.Event, err error) {
+	ctx, cancel := context.WithTimeout(s.t.Context(), 10*time.Second)
+	defer cancel()
+	_, text, err := s.conn.Read(ctx)
+	if err != nil {
+		return ev, err
+	}
+	return ev, json.Unmarshal(text, &ev, jsonopt.Read)
+}
+
+func (s *sharing) next() speccomment.Event {
+	s.t.Helper()
+	ev, err := s.read()
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	return ev
+}
+
+// says expects the next event to be a comment with a text, by a person.
+func (s *sharing) says(who, text string) {
+	s.t.Helper()
+	ev := s.next()
+	if ev.Thread == nil || len(ev.Thread.Comments) != 1 || ev.Thread.Comments[0].Body != text || ev.Thread.Comments[0].AuthorSub != who {
+		s.t.Errorf("got %+v, want %q by %s", ev, text, who)
+	}
+}
+
+func TestCoordination_SharesCommentsInAnOrganization(t *testing.T) {
+	w := newWorld(t)
+	ada, bob, org := w.found(t)
+	carol := w.arrive(t, "carol")
+	hers := w.join(t, carol, carol.me().Open).connect()
+	first, second := w.join(t, ada, org).connect(), w.join(t, bob, org).connect()
+
+	first.comment("why?")
+	first.says(ada.me().ID, "why?")
+	second.says(ada.me().ID, "why?")
+
+	// The same repository in another organization is another conversation. Had
+	// she got the comment of Ada, it would have come before her own.
+	hers.comment("mine")
+	hers.says(carol.me().ID, "mine")
+}
+
+func TestCoordination_EndsWithTheMembership(t *testing.T) {
+	w := newWorld(t)
+	ada, bob, org := w.found(t)
+	first, laptop := w.join(t, ada, org).connect(), w.join(t, bob, org)
+	open := laptop.connect()
+	ada.ask("DELETE", "/api/o/"+org+"/members/"+bob.me().ID, nil).ok()
+
+	open.comment("too late")
+	if ev, err := open.read(); websocket.CloseStatus(err) != websocket.StatusPolicyViolation {
+		t.Errorf("the connection of somebody who was removed goes on: %+v, %v", ev, err)
+	}
+	first.comment("they are gone")
+	first.says(ada.me().ID, "they are gone")
+	if _, resp, err := laptop.dial(); err == nil || resp == nil || resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("they connect again: %v, %v", resp, err)
+	}
+}
+
+// A database that is away for a moment says nothing about who belongs here. A
+// connection goes on, and a new one is a fault of the server: a computer that
+// was told that its token is not good would ask its person to sign in again.
+func TestCoordination_OutlastsTheDatabase(t *testing.T) {
+	w := newWorld(t)
+	ada, _, org := w.found(t)
+	who, laptop := ada.me().ID, w.join(t, ada, org)
+	open := laptop.connect()
+
+	pool, err := pgxpool.New(t.Context(), "postgres://nobody@127.0.0.1:1/none")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	*w.kept.people = *directory.NewPostgres(pool)
+
+	open.comment("still here")
+	open.says(who, "still here")
+	if _, resp, err := laptop.dial(); err == nil || resp == nil || resp.StatusCode != http.StatusInternalServerError {
+		t.Errorf("a new connection: %v, %v", resp, err)
+	}
+}
+
+func TestCoordination_NeedsAToken(t *testing.T) {
+	w := newWorld(t)
+	for _, token := range []string{"", "guessed"} {
+		(&edge{t: t, base: w.url, token: token}).ask("GET", coordinator.Path, nil).refused(http.StatusUnauthorized, "sign_in_required")
+	}
+}

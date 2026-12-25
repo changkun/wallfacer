@@ -5,8 +5,11 @@ package server
 
 import (
 	"context"
+	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/http"
+	"os"
 	"os/signal"
 	"syscall"
 	"time"
@@ -14,34 +17,77 @@ import (
 	"latere.ai/x/pkg/health"
 	"latere.ai/x/pkg/otel"
 
+	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/webserver"
 )
 
-// Run serves `wallfacer web` at addr until the program is told to stop. It passes
-// comments on specs between the people whose Wallfacer connects to it. version is
-// that of this program, empty in a development build.
-func Run(addr, version string) error {
+// Run serves `wallfacer web` at addr until the program is told to stop. People
+// sign in there when a sign-in service is configured, and their computers join
+// it. It passes comments on specs between the instances that connect. console
+// holds the built frontend. version is that of this program, empty in a
+// development build.
+func Run(addr, version string, console fs.FS) error {
 	logger, shutdown, logsErr := otel.Bootstrap(context.Background(), otel.Config{ServiceName: "wallfacer-web", Version: version})
 	if logsErr != nil {
 		logger.Warn("otlp logs init failed; continuing on stdout", "err", logsErr)
 	}
 	defer func() { _ = shutdown(context.Background()) }()
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", serveWebHome)
-	mountCoordinator(mux, logger)
-	mountWebProbes(mux, version)
-	failure.MountUnknown(mux)
-
-	// otel.Handler wraps the mux with server-request tracing/metrics and the
-	// X-Trace-Id response header.
-	srv := &http.Server{Addr: addr, Handler: otel.Handler(mux, "wallfacer-web")}
-
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	how, err := readSignIn(os.Getenv)
+	if err != nil {
+		return err
+	}
+	kept, err := openStorage(ctx, logger, how.offered())
+	if err != nil {
+		return err
+	}
+	defer kept.close()
+	mux, err := newMux(ctx, logger, how, kept, version, console)
+	if err != nil {
+		return err
+	}
+
+	// otel.Handler wraps the mux with server-request tracing/metrics and the
+	// X-Trace-Id response header. A sender who never ends the head of a request
+	// would hold its connection for good.
+	srv := &http.Server{Addr: addr, Handler: otel.Handler(mux, "wallfacer-web"), ReadHeaderTimeout: 10 * time.Second}
+
 	slog.Info("wallfacer web started", "addr", addr)
 	return otel.RunServer(ctx, srv, 10*time.Second, nil)
+}
+
+// newMux returns the routes of the server. Without a way to sign in it has a page
+// that says what to set, and passes on the comments of whoever shows a token of
+// latere.ai. That works beside every other way to sign in as well.
+func newMux(ctx context.Context, log *slog.Logger, how signIn, kept storage, version string, console fs.FS) (*http.ServeMux, error) {
+	mux := http.NewServeMux()
+	failure.MountUnknown(mux)
+	mountWebProbes(mux, version)
+	coord := newCoordinator(kept.comments)
+	connect := withLatere(coord)
+	if how.offered() {
+		how.warn(ctx, log)
+		s, err := New(kept.people, how.services, how.address)
+		if err != nil {
+			return nil, err
+		}
+		s.Mount(mux)
+		connect = s.withOwnToken(coord, connect)
+		if err := webserver.Mount(mux, console, func(*http.Request) webserver.Settings {
+			return webserver.Settings{Server: true, Version: version}
+		}); err != nil {
+			return nil, fmt.Errorf("the pages to sign in are missing: %w", err)
+		}
+	} else {
+		log.WarnContext(ctx, "nobody can sign in here: set WALLFACER_URL to the address of this server and WALLFACER_SIGNIN to the services to sign in with")
+		mux.Handle("GET /{$}", webHome(how.address))
+	}
+	mux.Handle("GET "+coordinator.Path, connect)
+	return mux, nil
 }
 
 // mountWebProbes mounts the fleet's probe paths (pkg/health) on the web mux.

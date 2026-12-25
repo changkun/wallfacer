@@ -56,9 +56,9 @@ func accountOf(e directory.Edge) joining.Account {
 	return joining.Account{ID: e.ID, Computer: e.Name, PersonID: e.Person.ID, Person: e.Person.Name, Organization: e.Org.Name}
 }
 
-// Edge returns the computer that sent a request, by the token in its header. The
+// edge returns the computer that sent a request, by the token in its header. The
 // error is directory.ErrNotFound when it is none, or no longer one.
-func (s *Server) Edge(r *http.Request) (directory.Edge, error) {
+func (s *Server) edge(r *http.Request) (directory.Edge, error) {
 	token, ok := auth.BearerToken(r.Header.Get("Authorization"))
 	if !ok {
 		return directory.Edge{}, directory.ErrNotFound
@@ -67,7 +67,7 @@ func (s *Server) Edge(r *http.Request) (directory.Edge, error) {
 }
 
 func (s *Server) showEdge(w http.ResponseWriter, r *http.Request) {
-	e, err := s.Edge(r)
+	e, err := s.edge(r)
 	if err != nil {
 		refuse(w, r, err, failTokenInvalid)
 		return
@@ -77,7 +77,7 @@ func (s *Server) showEdge(w http.ResponseWriter, r *http.Request) {
 
 // leaveAsEdge takes the computer that asks away, for a sign-out there.
 func (s *Server) leaveAsEdge(w http.ResponseWriter, r *http.Request) {
-	e, err := s.Edge(r)
+	e, err := s.edge(r)
 	if err != nil {
 		refuse(w, r, err, failTokenInvalid)
 		return

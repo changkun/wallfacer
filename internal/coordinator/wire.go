@@ -15,12 +15,17 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // Path is where an instance connects at a server.
 const Path = "/api/coordination/ws"
+
+// Address returns where an instance connects at a server, whose own address
+// begins with http:// or https://.
+func Address(server string) string { return "ws" + strings.TrimPrefix(server, "http") + Path }
 
 // Frame type discriminators. Every frame on the connection is a JSON object
 // whose "type" selects the payload. A peer ignores a type it does not know, so
