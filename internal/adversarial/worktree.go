@@ -5,19 +5,15 @@ package adversarial
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io/fs"
-	"os"
-	"os/exec"
 	"path/filepath"
-	"strings"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/cmdexec"
 	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/gittree"
 )
 
 // newCriticWorktree creates a throwaway git worktree with the content of
@@ -51,51 +47,18 @@ func newCriticWorktree(ctx context.Context, srcWorktree string) (path string, cl
 }
 
 // commitOfContent returns a commit on top of HEAD that holds the files of the
-// worktree as they are. It is made with an index of its own, so that neither
-// the branch nor what is staged in the worktree changes.
+// worktree as they are. Neither the branch nor what is staged in the worktree
+// changes.
 func commitOfContent(ctx context.Context, worktree string) (string, error) {
-	gitDir, err := cmdexec.Git(worktree, "rev-parse", "--absolute-git-dir").WithContext(ctx).Output()
-	if err != nil {
-		return "", fmt.Errorf("find the git folder of %s: %w", worktree, err)
-	}
-	tmp, err := os.MkdirTemp("", "wallfacer-review-")
+	tree, err := gittree.Of(ctx, worktree)
 	if err != nil {
 		return "", err
 	}
-	defer func() { _ = os.RemoveAll(tmp) }() // a leftover in the temporary folder harms nobody
-
-	// Starting from the real index spares git reading every unchanged file.
-	index := filepath.Join(tmp, "index")
-	content, err := os.ReadFile(filepath.Join(gitDir, "index"))
-	switch {
-	case err == nil:
-		err = os.WriteFile(index, content, 0o600)
-	case errors.Is(err, fs.ErrNotExist):
-		err = nil // nothing was ever added
-	}
+	const name, email = "wallfacer", "wallfacer@localhost"
+	commit, err := cmdexec.Git(worktree, "-c", "user.name="+name, "-c", "user.email="+email,
+		"commit-tree", "--no-gpg-sign", "-p", "HEAD", "-m", "wallfacer: work under review", tree).WithContext(ctx).Output()
 	if err != nil {
-		return "", fmt.Errorf("copy the index of %s: %w", worktree, err)
+		return "", fmt.Errorf("make a commit of the files of %s: %w", worktree, err)
 	}
-
-	git := func(args ...string) (string, error) {
-		cmd := exec.CommandContext(ctx, "git", append([]string{"-C", worktree}, args...)...)
-		cmd.Env = append(os.Environ(), "GIT_INDEX_FILE="+index,
-			"GIT_AUTHOR_NAME=wallfacer", "GIT_AUTHOR_EMAIL=wallfacer@localhost",
-			"GIT_COMMITTER_NAME=wallfacer", "GIT_COMMITTER_EMAIL=wallfacer@localhost")
-		var stderr strings.Builder
-		cmd.Stderr = &stderr
-		out, err := cmd.Output()
-		if err != nil {
-			return "", fmt.Errorf("git %s in %s: %w: %s", args[0], worktree, err, strings.TrimSpace(stderr.String()))
-		}
-		return strings.TrimSpace(string(out)), nil
-	}
-	if _, err := git("add", "-A"); err != nil {
-		return "", err
-	}
-	tree, err := git("write-tree")
-	if err != nil {
-		return "", err
-	}
-	return git("commit-tree", "--no-gpg-sign", "-p", "HEAD", "-m", "wallfacer: work under review", tree)
+	return commit, nil
 }
