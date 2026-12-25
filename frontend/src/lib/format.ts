@@ -119,6 +119,13 @@ export function daily({ at, days, zone }: Daily): string {
   return `${which} at ${time(new Date(2026, 0, 1, hours, minutes).getTime())}${where}`;
 }
 
+/** "0:07", "12:05", "1:02:03": how far into a recording. */
+export function playTime(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  const [h, m, s] = [Math.floor(whole / 3600), Math.floor(whole / 60) % 60, whole % 60].map(String);
+  return `${h === '0' ? m : `${h}:${m.padStart(2, '0')}`}:${s.padStart(2, '0')}`;
+}
+
 /** "every 5 minutes", "every hour", "every day", "every 1h 30m". */
 export function every(seconds: number): string {
   if (!(seconds > 0)) return '';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ago, bytes, cost, count, daily, date, dateTime, dayName, duration, elapsed, every, minutes, percent, plural, time, tokens, until } from './format';
+import { ago, bytes, cost, count, daily, date, dateTime, dayName, duration, elapsed, every, minutes, percent, playTime, plural, time, tokens, until } from './format';
 import { zoneHere } from './days';
 
 const S = 1000, M = 60 * S, H = 60 * M, D = 24 * H;
@@ -55,6 +55,10 @@ describe('format', () => {
     // Below one cent, two digits would say nothing.
     expect([0.0042, 0.005, 0.00999, 0.00001].map(cost)).toEqual(['$0.0042', '$0.005', '$0.01', '<$0.0001']);
     expect([0, 0.004, 0.5, 1].map(percent)).toEqual(['0%', '<1%', '50%', '100%']);
+  });
+
+  it('says how far into a recording something is', () => {
+    expect([0, 7.9, 725, 3723, 36_000, -1].map(playTime)).toEqual(['0:00', '0:07', '12:05', '1:02:03', '10:00:00', '0:00']);
   });
 
   it('scales large numbers', () => {
