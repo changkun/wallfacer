@@ -58,10 +58,6 @@ var SSEKeepaliveInterval = 15 * time.Second
 // calling the action. Tests can lower this for faster verification.
 var WatcherSettleDelay = 1500 * time.Millisecond
 
-// RefinementRecentCompleteWindow is the grace window for clearing a refinement
-// job that has just finished, allowing async startup/failure races to settle.
-const RefinementRecentCompleteWindow = 500 * time.Millisecond
-
 // ---------------------------------------------------------------------------
 // Cache TTLs
 // ---------------------------------------------------------------------------

@@ -84,6 +84,9 @@ func (r TurnUsageRecord) Usage() TaskUsage {
 	}
 }
 
+// The Refinement types hold how older versions reworked the prompt of a task.
+// Nothing writes them any more. They are here so that a file keeps what it has.
+
 // RefinementMessage is a single turn in a refinement chat session.
 // Kept for backward compatibility with older chat-based refinement sessions.
 type RefinementMessage struct {
@@ -129,18 +132,14 @@ const (
 	RefinementJobStatusFailed  RefinementJobStatus = "failed"
 )
 
-// RefinementJob tracks the state of an active or recently completed
-// sandbox refinement run for a backlog task.
+// RefinementJob is a run that reworked the prompt of a task in the backlog.
 type RefinementJob struct {
 	ID        string              `json:"id"`
 	CreatedAt time.Time           `json:"created_at"`
 	Status    RefinementJobStatus `json:"status"`
 	Result    string              `json:"result,omitempty"`
 	Error     string              `json:"error,omitempty"`
-	// source indicates who created the job. "runner" jobs originate from the
-	// UI-triggered refinement flow and may be briefly treated as in-flight while
-	// async startup/failure races settle.
-	Source string `json:"source,omitempty"`
+	Source    string              `json:"source,omitempty"` // who created it, such as "runner"
 }
 
 // TaskKind identifies the execution mode for a task.
@@ -382,9 +381,9 @@ type Task struct {
 	// capacity" (the existing default behavior).
 	ScheduledAt *time.Time `json:"scheduled_at,omitempty"`
 
-	// FailureCategory records the machine-readable root cause of the last
-	// failure transition. Set automatically by the runner at every
-	// TaskStatusFailed transition. Empty when the task has not failed.
+	// FailureCategory is why the task failed last. It is set before the task
+	// becomes TaskStatusFailed, because a retry is decided by it at that moment.
+	// Empty when the task has not failed.
 	FailureCategory FailureCategory `json:"failure_category,omitempty"`
 
 	// TruncatedTurns records turn numbers whose stdout or stderr was truncated

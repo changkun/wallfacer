@@ -475,21 +475,14 @@ export interface PickedFolder {
   cancelled?: boolean;
 }
 
-/**
- * RefinementJob tracks the state of an active or recently completed
- * sandbox refinement run for a backlog task.
- */
+/** RefinementJob is a run that reworked the prompt of a task in the backlog. */
 export interface RefinementJob {
   id: string;
   created_at: string;
   status: RefinementJobStatus;
   result?: string;
   error?: string;
-  /**
-   * source indicates who created the job. "runner" jobs originate from the
-   * UI-triggered refinement flow and may be briefly treated as in-flight while
-   * async startup/failure races settle.
-   */
+  /** who created it, such as "runner" */
   source?: string;
 }
 
@@ -1099,9 +1092,9 @@ export interface Task {
    */
   scheduled_at?: string;
   /**
-   * FailureCategory records the machine-readable root cause of the last
-   * failure transition. Set automatically by the runner at every
-   * TaskStatusFailed transition. Empty when the task has not failed.
+   * FailureCategory is why the task failed last. It is set before the task
+   * becomes TaskStatusFailed, because a retry is decided by it at that moment.
+   * Empty when the task has not failed.
    */
   failure_category?: FailureCategory;
   /**
