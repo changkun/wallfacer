@@ -1,0 +1,46 @@
+{
+  "desktop": {
+    "width": 1920,
+    "height": 1200,
+    "seconds": 37.4,
+    "parts": {
+      "write": 0,
+      "work": 8.37,
+      "look": 18.9,
+      "accept": 30.93
+    }
+  },
+  "desktop-dark": {
+    "width": 1920,
+    "height": 1200,
+    "seconds": 37.4,
+    "parts": {
+      "write": 0,
+      "work": 8.37,
+      "look": 18.9,
+      "accept": 30.93
+    }
+  },
+  "phone": {
+    "width": 780,
+    "height": 1520,
+    "seconds": 32.93,
+    "parts": {
+      "write": 0,
+      "work": 6.67,
+      "look": 16.53,
+      "accept": 27.03
+    }
+  },
+  "phone-dark": {
+    "width": 780,
+    "height": 1520,
+    "seconds": 32.93,
+    "parts": {
+      "write": 0,
+      "work": 6.67,
+      "look": 16.53,
+      "accept": 27.03
+    }
+  }
+}
