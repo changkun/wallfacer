@@ -131,7 +131,7 @@ onMounted(() => { first = isWorking(props.task); });
   background: var(--tint-red);
 }
 .transcript__error > svg {
-  color: var(--err);
+  color: var(--err-ink);
 }
 .transcript__error > span {
   flex: 1;
@@ -223,7 +223,7 @@ summary.transcript__line:hover .transcript__what {
 }
 .is-problem .transcript__label,
 .is-problem svg {
-  color: var(--err);
+  color: var(--err-ink);
 }
 .transcript__step > pre,
 .transcript__raw {

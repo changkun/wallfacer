@@ -131,12 +131,12 @@ const tags = computed(() => orderTags(props.task.tags ?? []));
   flex: 1 0 100%;
 }
 .side__actions > .is-danger:not(:disabled) {
-  color: var(--err);
+  color: var(--err-ink);
 }
 .side__actions > .is-danger:hover {
   background: var(--tint-red);
   border-color: color-mix(in srgb, var(--err) 35%, transparent);
-  color: var(--err);
+  color: var(--err-ink);
 }
 .side__rest {
   display: flex;
@@ -170,9 +170,9 @@ li > :first-child {
   font-size: 12px;
   color: var(--ink-3);
 }
-.side__state[data-tone="ok"] { color: var(--ok); }
-.side__state[data-tone="warn"] { color: var(--warn); }
-.side__state[data-tone="err"] { color: var(--err); }
+.side__state[data-tone="ok"] { color: var(--ok-ink); }
+.side__state[data-tone="warn"] { color: var(--warn-ink); }
+.side__state[data-tone="err"] { color: var(--err-ink); }
 dl {
   display: grid;
   grid-template-columns: auto 1fr;

@@ -62,7 +62,7 @@ const creation = useAction(async () => {
 }
 .new-workspace-error {
   margin: 0;
-  color: var(--err);
+  color: var(--err-ink);
 }
 .new-workspace-foot {
   display: flex;

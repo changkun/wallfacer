@@ -87,7 +87,7 @@
   background: none;
   font: inherit;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-ink);
   cursor: pointer;
 }
 .task-card__inline:hover {
@@ -110,7 +110,7 @@
   color: var(--ink-3);
 }
 .task-card__excerpt--err {
-  color: var(--err);
+  color: var(--err-ink);
 }
 
 .task-card__tags {
@@ -141,12 +141,12 @@
   cursor: pointer;
 }
 .task-card__tag:hover {
-  color: var(--accent);
+  color: var(--accent-ink);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.task-card__tag--warn { color: var(--warn); }
-.task-card__tag--err { color: var(--err); }
+.task-card__tag--warn { color: var(--warn-ink); }
+.task-card__tag--err { color: var(--err-ink); }
 
 .task-card__budget {
   position: relative;

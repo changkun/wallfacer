@@ -55,7 +55,7 @@ onMounted(() => field.value?.focus());
   color: var(--ink-3);
 }
 .empty-board__error {
-  color: var(--err);
+  color: var(--err-ink);
 }
 .empty-board__foot {
   display: flex;

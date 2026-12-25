@@ -112,8 +112,8 @@ const usage = computed(() => Object.entries(props.task.usage_breakdown ?? {}).ma
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
-.history > [data-tone="err"] > div > span { color: var(--err); }
-.history > [data-tone="ok"] > div > span { color: var(--ok); }
+.history > [data-tone="err"] > div > span { color: var(--err-ink); }
+.history > [data-tone="ok"] > div > span { color: var(--ok-ink); }
 .history > li > div {
   min-width: 0;
 }

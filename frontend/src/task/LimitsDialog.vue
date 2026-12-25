@@ -92,6 +92,6 @@ async function go() {
   color: var(--ink-3);
 }
 .limits__error {
-  color: var(--err);
+  color: var(--err-ink);
 }
 </style>
