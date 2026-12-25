@@ -1404,6 +1404,11 @@ export interface ServerSettings {
   sandbox_usable: Record<string, boolean> | null;
   /** why one cannot be used */
   sandbox_reasons: Record<string, string> | null;
+  /**
+   * Toolless are those that can answer a prompt without any tool, as the write-up of a
+   * note asks for. The others keep the tools that read.
+   */
+  toolless: HarnessID[] | null;
   activity_sandboxes: Record<string, HarnessID> | null;
   default_model: string;
   /** whether reviews run on this computer; not on Windows */

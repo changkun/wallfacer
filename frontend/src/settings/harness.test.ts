@@ -15,7 +15,7 @@ const SANDBOXES = ['claude', 'codex', 'cursor', 'opencode', 'pi', 'topos'];
 
 async function open(answers: Record<string, unknown> = {}, over: Record<string, unknown> = {}) {
   const env: Record<string, unknown> = { ...ENV, ...over };
-  const config = { sandboxes: SANDBOXES, sandbox_usable: { codex: false }, sandbox_reasons: { codex: 'Codex has no key.' }, default_sandbox: 'claude' };
+  const config = { sandboxes: SANDBOXES, sandbox_usable: { codex: false }, sandbox_reasons: { codex: 'Codex has no key.' }, toolless: ['claude', 'pi', 'topos'], default_sandbox: 'claude' };
   const server = serve({
     'GET /api/env': () => ({ ...env }),
     'PUT /api/env': (body: Record<string, unknown>) => { Object.assign(env, body); },
@@ -42,6 +42,12 @@ it('has a card for every harness and says why one cannot be used', async () => {
   expect(text(card('Codex'))).toContain('Not ready');
   expect(text(card('Codex'))).toContain('Codex has no key.');
   expect(text(card('Topos'))).not.toContain('Not ready');
+});
+
+it('says which harnesses can read files while they write up a note', async () => {
+  await open();
+  const reading = ['Claude Code', 'Codex', 'Cursor', 'OpenCode', 'Pi', 'Topos'].filter((name) => text(card(name)).includes('can read files on this computer'));
+  expect(reading).toEqual(['Codex', 'Cursor', 'OpenCode']);
 });
 
 it('sends only what was changed', async () => {

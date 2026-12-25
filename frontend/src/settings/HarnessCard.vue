@@ -22,6 +22,7 @@ const name = HARNESS[props.of.id];
 
 const usable = computed(() => config.server?.sandbox_usable?.[props.of.id] !== false);
 const whyNot = computed(() => config.server?.sandbox_reasons?.[props.of.id] ?? 'It is not set up on this computer.');
+const reads = computed(() => config.server?.toolless?.includes(props.of.id) === false);
 
 const changes = computed(() => Object.fromEntries(props.of.fields.flatMap((f) => {
   const change = changeOf(f, props.env, drafts.value);
@@ -83,6 +84,7 @@ const signIn = useHarnessSignIn(props.of.signIn?.provider ?? '', async () => {
       <span class="row-main">
         <span v-if="!usable" class="harness-why">{{ whyNot }}</span>
         <span class="row-help">{{ of.about }}</span>
+        <span v-if="reads" class="row-help">It has no way to work without tools: while it writes up a note, its agent can read files on this computer, but change none.</span>
         <span v-if="signIn.state.value === 'waiting'" class="row-help" role="status">
           Sign in on the page that was opened.
           <a class="link" :href="signIn.address.value" target="_blank" rel="noopener">Open it again</a>

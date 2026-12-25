@@ -5,6 +5,7 @@ package handler
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 
 	"latere.ai/x/pkg/httpjson"
@@ -65,11 +66,14 @@ type configResponse struct {
 	Version    string `json:"version"`
 	PromptsDir string `json:"prompts_dir"`
 
-	SandboxActivities []store.SandboxActivity              `json:"sandbox_activities"`
-	Sandboxes         []harness.ID                         `json:"sandboxes"`
-	DefaultSandbox    harness.ID                           `json:"default_sandbox"` // works on a task that names none
-	SandboxUsable     map[harness.ID]bool                  `json:"sandbox_usable"`
-	SandboxReasons    map[harness.ID]string                `json:"sandbox_reasons"` // why one cannot be used
+	SandboxActivities []store.SandboxActivity `json:"sandbox_activities"`
+	Sandboxes         []harness.ID            `json:"sandboxes"`
+	DefaultSandbox    harness.ID              `json:"default_sandbox"` // works on a task that names none
+	SandboxUsable     map[harness.ID]bool     `json:"sandbox_usable"`
+	SandboxReasons    map[harness.ID]string   `json:"sandbox_reasons"` // why one cannot be used
+	// Toolless are those that can answer a prompt without any tool, as the write-up of a
+	// note asks for. The others keep the tools that read.
+	Toolless          []harness.ID                         `json:"toolless"`
 	ActivitySandboxes map[store.SandboxActivity]harness.ID `json:"activity_sandboxes"`
 	DefaultModel      string                               `json:"default_model"`
 
@@ -80,6 +84,13 @@ type configResponse struct {
 	AuthEnabled         bool   `json:"auth_enabled"`
 	AuthRedirectEnabled bool   `json:"auth_redirect_enabled"`
 	AuthURL             string `json:"auth_url,omitempty"`
+}
+
+func toollessHarnesses() []harness.ID {
+	return slices.DeleteFunc(harness.All(), func(id harness.ID) bool {
+		h, _ := harness.Lookup(id)
+		return !h.Toolless()
+	})
 }
 
 // serverSettings returns the settings of the server as they are now. Those of an
@@ -94,6 +105,7 @@ func (h *Handler) serverSettings() configResponse {
 		DefaultSandbox:         harness.Claude,
 		SandboxUsable:          allSandboxesUsable(),
 		SandboxReasons:         map[harness.ID]string{},
+		Toolless:               toollessHarnesses(),
 		ActivitySandboxes:      map[store.SandboxActivity]harness.ID{},
 		ReviewSupported:        wadversarial.Supported.Load(),
 		TerminalEnabled:        true,

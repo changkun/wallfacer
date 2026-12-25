@@ -186,6 +186,21 @@ func TestGetConfig_CursorUsableByDefault(t *testing.T) {
 	}
 }
 
+// TestGetConfig_Toolless checks that the settings can say whose agents have no tool at all.
+func TestGetConfig_Toolless(t *testing.T) {
+	t.Parallel()
+	h, _ := newTestHandlerWithEnv(t)
+	w := httptest.NewRecorder()
+	h.GetConfig(w, httptest.NewRequest(http.MethodGet, "/api/config", nil))
+	var resp configResponse
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if want := []harness.ID{harness.Claude, harness.Pi, harness.Topos}; !slices.Equal(resp.Toolless, want) {
+		t.Errorf("without tools are %v, want %v", resp.Toolless, want)
+	}
+}
+
 // TestGetConfig_OpenCodeUsableByDefault asserts opencode is reported usable in
 // the GetConfig response. opencode manages provider auth itself, so it has no
 // codex-style key gate.
