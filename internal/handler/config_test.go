@@ -250,47 +250,6 @@ func TestGetConfig_PromotesActiveGroupToFront(t *testing.T) {
 	}
 }
 
-func TestUpdateConfig_PersistsWorkspaceGroups(t *testing.T) {
-	t.Parallel()
-	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
-
-	type wsGroup struct {
-		Workspaces []string `json:"workspaces"`
-	}
-	type wsGroupReq struct {
-		WorkspaceGroups []wsGroup `json:"workspace_groups"`
-	}
-	b, _ := json.Marshal(wsGroupReq{WorkspaceGroups: []wsGroup{{Workspaces: []string{ws, ws + "/../" + filepath.Base(ws)}}}}, jsonopt.Write)
-	body := strings.NewReader(string(b))
-	req := httptest.NewRequest(http.MethodPut, "/api/config", body)
-	w := httptest.NewRecorder()
-	h.UpdateConfig(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-
-	cfgReq := httptest.NewRequest(http.MethodGet, "/api/config", nil)
-	cfgW := httptest.NewRecorder()
-	h.GetConfig(cfgW, cfgReq)
-	var resp map[string]any
-	if err := json.UnmarshalRead(cfgW.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	groups, ok := resp["workspace_groups"].([]any)
-	if !ok || len(groups) != 1 {
-		t.Fatalf("expected 1 workspace group, got %#v", resp["workspace_groups"])
-	}
-	group, ok := groups[0].(map[string]any)
-	if !ok {
-		t.Fatalf("expected group object, got %#v", groups[0])
-	}
-	workspaces, ok := group["workspaces"].([]any)
-	if !ok || len(workspaces) != 1 || workspaces[0] != ws {
-		t.Fatalf("expected normalized workspace group [%q], got %#v", ws, group["workspaces"])
-	}
-}
-
 // TestUpdateWorkspaces_RoundTripsToConfig pins the picker "Activate" flow:
 // PUT /api/workspaces with a folder must make that folder visible on the very
 // next GET /api/config, so the board leaves the "Pick a workspace" empty state.
@@ -1517,67 +1476,6 @@ func TestAutomation_LeavesOtherWorkspacesAlone(t *testing.T) {
 	}
 	if !inBacklog(other, waits) {
 		t.Error("a task of the other workspace started")
-	}
-}
-
-// TestMaxConcurrentTasks_PerGroupOverride pins that setting a per-group
-// limit via workspace_groups in PUT /api/config overrides
-// WALLFACER_MAX_PARALLEL only for the viewed group, and that a stored
-// override of 0 means "unlimited" (rendered as a large sentinel so the
-// >= limit guard never trips).
-func TestMaxConcurrentTasks_PerGroupOverride(t *testing.T) {
-	t.Parallel()
-	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
-
-	// Baseline: no override -> env default applies.
-	baseline := h.maxConcurrentTasks()
-	if baseline <= 0 {
-		t.Fatalf("baseline maxConcurrentTasks should be positive, got %d", baseline)
-	}
-
-	// Save a group entry with MaxParallel=2 for the viewed workspace.
-	type reqBody struct {
-		WorkspaceGroups []workspace.Workspace `json:"workspace_groups"`
-	}
-	two := 2
-	body := reqBody{WorkspaceGroups: []workspace.Workspace{{Folders: []string{ws}, MaxParallel: &two}}}
-	b, _ := json.Marshal(body, jsonopt.Write)
-	req := httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(string(b)))
-	w := httptest.NewRecorder()
-	h.UpdateConfig(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("UpdateConfig: %d: %s", w.Code, w.Body.String())
-	}
-
-	if got := h.maxConcurrentTasks(); got != 2 {
-		t.Errorf("per-group override: maxConcurrentTasks = %d, want 2", got)
-	}
-
-	// Stored override of 0 means unlimited (sentinel huge value).
-	zero := 0
-	body = reqBody{WorkspaceGroups: []workspace.Workspace{{Folders: []string{ws}, MaxParallel: &zero}}}
-	b, _ = json.Marshal(body, jsonopt.Write)
-	req = httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(string(b)))
-	w = httptest.NewRecorder()
-	h.UpdateConfig(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("UpdateConfig unlimited: %d: %s", w.Code, w.Body.String())
-	}
-	if got := h.maxConcurrentTasks(); got < 1_000_000 {
-		t.Errorf("unlimited override: expected large sentinel, got %d", got)
-	}
-
-	// Removing the override (nil pointer) falls back to the env default.
-	body = reqBody{WorkspaceGroups: []workspace.Workspace{{Folders: []string{ws}}}}
-	b, _ = json.Marshal(body, jsonopt.Write)
-	req = httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(string(b)))
-	w = httptest.NewRecorder()
-	h.UpdateConfig(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("UpdateConfig reset: %d: %s", w.Code, w.Body.String())
-	}
-	if got := h.maxConcurrentTasks(); got != baseline {
-		t.Errorf("after clearing override: maxConcurrentTasks = %d, want baseline %d", got, baseline)
 	}
 }
 

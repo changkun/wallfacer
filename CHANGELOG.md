@@ -129,6 +129,9 @@ you update.
 
 ### Servers
 
+- API: `PUT /api/config` takes no `workspace_groups` any more. It replaced the
+  workspaces of everybody. Use the routes under `/api/workspaces`.
+
 - No address of a comment server is built in any more. Comments on specs still
   went to the public server that was switched off in October 2026, so Plan only
   said that the connection was down. Without `WALLFACER_COORDINATION_URL`

@@ -374,15 +374,14 @@ func (h *Handler) GetConfig(w http.ResponseWriter, r *http.Request) {
 // UpdateConfig handles PUT /api/config to update server-level settings.
 func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
-		Autoimplement    *bool                 `json:"autoimplement"`
-		Autotest         *bool                 `json:"autotest"`
-		Autosubmit       *bool                 `json:"autosubmit"`
-		Autosync         *bool                 `json:"autosync"`
-		Autopush         *bool                 `json:"autopush"`
-		Review           *bool                 `json:"review"`
-		Ideation         *bool                 `json:"ideation"`          // retired; accepted for old clients but ignored
-		IdeationInterval *int                  `json:"ideation_interval"` // retired; accepted for old clients but ignored
-		WorkspaceGroups  []workspace.Workspace `json:"workspace_groups"`
+		Autoimplement    *bool `json:"autoimplement"`
+		Autotest         *bool `json:"autotest"`
+		Autosubmit       *bool `json:"autosubmit"`
+		Autosync         *bool `json:"autosync"`
+		Autopush         *bool `json:"autopush"`
+		Review           *bool `json:"review"`
+		Ideation         *bool `json:"ideation"`          // retired; accepted for old clients but ignored
+		IdeationInterval *int  `json:"ideation_interval"` // retired; accepted for old clients but ignored
 	}](w, r)
 	if !ok {
 		return
@@ -391,19 +390,16 @@ func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failReviewUnsupported, nil)
 		return
 	}
+	switches := workspace.Switches{
+		Autoimplement: req.Autoimplement, Autotest: req.Autotest,
+		Autosubmit: req.Autosubmit, Autosync: req.Autosync, Review: req.Review,
+	}
 	// First, because it is the only switch that can fail to be saved.
 	if req.Autopush != nil {
 		if err := envconfig.Update(h.envFile, envconfig.Updates{AutoPush: envBool(req.Autopush)}); err != nil {
 			fail(w, r, failSettingsNotSaved, err)
 			return
 		}
-	}
-	if req.WorkspaceGroups != nil {
-		if err := h.workspace.ReplaceWorkspaces(req.WorkspaceGroups); err != nil {
-			fail(w, r, failWorkspaceNotSaved, err)
-			return
-		}
-		h.reloadGroupLimits()
 	}
 	// All switches are set before the first pass starts: a pass that submits must
 	// know that the same request asks for reviews.
@@ -428,10 +424,6 @@ func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	h.startPasses(passes)
-	switches := workspace.Switches{
-		Autoimplement: req.Autoimplement, Autotest: req.Autotest,
-		Autosubmit: req.Autosubmit, Autosync: req.Autosync, Review: req.Review,
-	}
 	if switches != (workspace.Switches{}) && len(h.currentWorkspaces()) > 0 {
 		// The switches are in force either way; only a restart or a change of the
 		// workspace loses them.

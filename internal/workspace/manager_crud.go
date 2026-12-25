@@ -392,13 +392,6 @@ func (m *Manager) SetSwitches(s Switches) error {
 	})
 }
 
-// ReplaceWorkspaces stores list in place of all workspaces.
-func (m *Manager) ReplaceWorkspaces(list []Workspace) error {
-	return m.mutateGroups(func([]Workspace) ([]Workspace, error) {
-		return append([]Workspace{}, list...), nil
-	})
-}
-
 // findShown returns the index of the workspace that snap shows, or -1. One that
 // was stored without an id is found by its folders.
 func findShown(groups []Workspace, snap Snapshot) int {
