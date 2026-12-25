@@ -91,7 +91,7 @@ func TestEdge_UpkeepReachesEveryOpenWorkspace(t *testing.T) {
 	start(t, b.StartWorktreeHealthWatcher)
 	start(t, b.StartWorktreeGC)
 	runner.WaitUntil(t, "the worktree is back", func() bool {
-		return strings.Contains(b.events(broken, store.EventTypeSystem), "worktree restored") && exists(wt)
+		return strings.Contains(b.events(broken, store.EventTypeSystem), "is restored") && exists(wt)
 	})
 	runner.WaitUntil(t, "the cancelled task's worktree is gone", func() bool { return !exists(filepath.Dir(over)) })
 }

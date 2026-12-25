@@ -97,11 +97,11 @@ func TestEdge_HowATurnEnds(t *testing.T) {
 		},
 		{
 			name: "lost session", session: "old", replies: []reply{ends("No conversation found", "", true), says("done")},
-			status: store.TaskStatusWaiting, launches: "claude claude", last: "-p do the work", event: "Retrying with fresh session",
+			status: store.TaskStatusWaiting, launches: "claude claude", last: "-p do the work", event: "starts again in a new one",
 		},
 		{
 			name: "no answer to a resume", session: "old", replies: []reply{{}, says("done")},
-			status: store.TaskStatusWaiting, launches: "claude claude", last: "-p do the work", event: "Retrying with fresh session",
+			status: store.TaskStatusWaiting, launches: "claude claude", last: "-p do the work", event: "starts again in a new one",
 		},
 		{
 			name: "crash on the way", replies: []reply{{Stdout: started, Stderr: "segfault", Exit: 3}},
@@ -122,11 +122,11 @@ func TestEdge_HowATurnEnds(t *testing.T) {
 		},
 		{
 			name: "limit on stderr", replies: []reply{{Stderr: "rate limit exceeded", Exit: 1}, codexSays("done")},
-			status: store.TaskStatusWaiting, launches: "claude codex", event: "claude → codex",
+			status: store.TaskStatusWaiting, launches: "claude codex", event: "so Codex takes over",
 		},
 		{
 			name: "limit in the result", replies: []reply{ends("rate limit exceeded", "", true), codexSays("done")},
-			status: store.TaskStatusWaiting, launches: "claude codex", event: "claude → codex",
+			status: store.TaskStatusWaiting, launches: "claude codex", event: "so Codex takes over",
 		},
 		{
 			name: "cost budget used up", opts: store.TaskCreateOptions{MaxCostUSD: 0.1}, replies: []reply{ends("part", "max_tokens", false)},
