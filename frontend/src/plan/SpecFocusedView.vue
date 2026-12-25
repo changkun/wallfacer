@@ -3,7 +3,7 @@ import { ref, computed, watch, onUnmounted, nextTick } from 'vue';
 import { specStatusPill } from './specStatus';
 import { storeToRefs } from 'pinia';
 import { api, authHeaders, withAuthToken } from '../api/client';
-import { renderMarkdown, renderMarkdownWithSourceLines } from '../lib/markdown';
+import { renderDocument, renderMarkdown } from '../lib/markdown';
 import { enhanceMermaid } from '../lib/mermaidRender';
 import { parseSpecFrontmatter } from './specFrontmatter';
 import { useRouter } from 'vue-router';
@@ -209,7 +209,7 @@ const renderedBody = computed(() => {
   // Source-line stamping so the spec-comments layer can map a selection (and a
   // server-resolved thread line) onto rendered DOM. Other bodies (task prompt,
   // docs) keep the unstamped render.
-  let html = renderMarkdownWithSourceLines(parsed.value.body);
+  let html = renderDocument(parsed.value.body, { sourceLines: true });
   // Strip the leading <h1> and <hr> so they don't duplicate the title bar.
   html = html.replace(/^\s*<h1\b[^>]*>[\s\S]*?<\/h1>\s*/, '');
   html = html.replace(/^\s*<hr\s*\/?>\s*/, '');

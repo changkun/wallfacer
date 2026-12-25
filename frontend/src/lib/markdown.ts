@@ -1,98 +1,95 @@
+// Markdown to HTML. What an agent, a repository or another person wrote is not
+// to be trusted: the page holds the key of a server that starts programs on
+// this computer. So the HTML that goes into the page is made here and nowhere
+// else, in two ways:
+//
+//   - renderMarkdown is for what people and agents say: prompts, answers,
+//     messages, comments. HTML in it is shown as it was written.
+//   - renderDocument is for files, whose authors do use HTML. It keeps the
+//     harmless part of it.
 import MarkdownIt from 'markdown-it';
 import anchor from 'markdown-it-anchor';
-
+import DOMPurify from 'dompurify';
 import { escapeHtml } from './html';
 
+function markdown(html: boolean): MarkdownIt {
+  const md = new MarkdownIt({ html, linkify: true });
 
-const md = new MarkdownIt({
-  html: true,
-  linkify: true,
-  typographer: false,
-}).use(anchor, {
+  // A diagram is drawn later, from the source in the page; see mermaidRender.ts.
+  const fence = md.renderer.rules.fence!;
+  md.renderer.rules.fence = (tokens, i, options, env, self) => {
+    if (tokens[i].info.trim() !== 'mermaid') return fence(tokens, i, options, env, self);
+    return `<div class="mermaid-block"><pre class="mermaid-src"><code>${escapeHtml(tokens[i].content)}</code></pre></div>\n`;
+  };
+
+  // A link that leaves the console opens beside it.
+  md.renderer.rules.link_open = (tokens, i, options, _env, self) => {
+    if (/^https?:/i.test(tokens[i].attrGet('href') ?? '')) {
+      tokens[i].attrSet('target', '_blank');
+      tokens[i].attrSet('rel', 'noopener noreferrer');
+    }
+    return self.renderToken(tokens, i, options);
+  };
+  return md;
+}
+
+const said = markdown(false);
+// A picture is a link: loading it would tell its server what the agent put in
+// the address.
+said.renderer.rules.image = (tokens, i, options, env, self) => {
+  const href = tokens[i].attrGet('src') ?? '';
+  const name = self.renderInlineAsText(tokens[i].children ?? [], options, env) || href;
+  return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(name)}</a>`;
+};
+
+const files = markdown(true).use(anchor, {
   permalink: false,
   slugify: (s: string) =>
     s.toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').trim(),
 });
 
-// Source-line stamping (opt-in via env.sourceLines). When enabled, every block
-// token that knows its source position gets a `data-source-line` attribute set
-// to the 1-based line where that block starts (token.map[0] + 1). This matches
-// the server's 1-based thread.line so the spec-comments layer can map both
-// directions (selection to line on create, server line to element on placement)
-// against the same convention. Default callers (docs, task prompts, chat) pass
-// no flag and get unchanged output. This is the standard VS-Code-preview
-// technique, scoped here so it never perturbs the shared render path.
-md.core.ruler.push('source_line', (state) => {
-  if (!(state.env as { sourceLines?: boolean })?.sourceLines) return;
-  // state.tokens is the flat stream of every block token at every depth (only
-  // inline content nests in .children), so stamping all non-inline tokens with
-  // a source map reaches list items, blockquote contents, and table rows, not
-  // just top-level blocks. Mapping a selection inside a list to the <li>'s own
-  // line (not the list's start line) is what keeps create/placement accurate.
-  // Closers have map === null and are skipped.
+interface DocumentOptions {
+  /** The folder of the docs that the file is in; its pictures are next to it. */
+  baseDir?: string;
+  /**
+   * Marks each block with the line it starts on, counted from 1, in
+   * data-source-line. The comments on a spec find their place by it.
+   */
+  sourceLines?: boolean;
+}
+
+files.core.ruler.push('source_line', (state) => {
+  if (!(state.env as DocumentOptions).sourceLines) return;
+  // Blocks at every depth, so that an item of a list has a line of its own.
   for (const token of state.tokens) {
-    if (token.map && token.type !== 'inline') {
-      token.attrSet('data-source-line', String(token.map[0] + 1));
-    }
+    if (token.map && token.type !== 'inline') token.attrSet('data-source-line', String(token.map[0] + 1));
   }
 });
 
-// Custom fence renderer: mermaid fences become a placeholder div consumed
-// by enhanceMarkdown(); other fences get the standard <pre><code class="language-X">.
-const defaultFence = md.renderer.rules.fence!;
-md.renderer.rules.fence = (tokens, idx, options, env, self) => {
-  const token = tokens[idx];
-  const lang = (token.info ?? '').trim();
-  if (lang === 'mermaid') {
-    return (
-      '<div class="mermaid-block" data-mermaid="' +
-      escapeHtml(token.content) +
-      '"><pre class="mermaid-src"><code>' +
-      escapeHtml(token.content) +
-      '</code></pre></div>\n'
-    );
-  }
-  return defaultFence(tokens, idx, options, env, self);
+// The pictures of the docs come in pairs, one for each theme: board.png and
+// board-dark.png. The stylesheet shows the one that fits.
+const image = files.renderer.rules.image!;
+files.renderer.rules.image = (tokens, i, options, env, self) => {
+  const src = tokens[i].attrGet('src') ?? '';
+  if (/^(https?:)?\/\/|^\/|^data:/.test(src)) return image(tokens, i, options, env, self);
+  const folder = ((env as DocumentOptions).baseDir ?? '').replace(/\/+$/, '');
+  const name = src.replace(/^\.?\//, '');
+  const alt = escapeHtml(self.renderInlineAsText(tokens[i].children ?? [], options, env));
+  const one = (theme: 'light' | 'dark', path: string) => {
+    const address = escapeHtml(`/api/docs-asset/${folder ? `${folder}/` : ''}${path}`);
+    return `<img class="doc-shot__img doc-shot__img--${theme}" src="${address}" alt="${alt}" loading="lazy">`;
+  };
+  return `<span class="doc-shot">${one('light', name)}${one('dark', name.replace(/(\.[a-z0-9]+)$/i, '-dark$1'))}</span>`;
 };
 
-// Image renderer: doc-relative images (e.g. ![](images/board.png)) are rewritten
-// to the /api/docs-asset/<baseDir>/ route and emitted as a light+dark pair so
-// screenshots track the active theme. The dark variant is the same path with a
-// `-dark` suffix before the extension. External/absolute/data URLs render
-// normally. baseDir is passed via env from the docs viewer (the doc's category
-// dir, e.g. "guide").
-const defaultImage = md.renderer.rules.image;
-md.renderer.rules.image = (tokens, idx, options, env, self) => {
-  const token = tokens[idx];
-  const src = token.attrGet('src') ?? '';
-  const external = /^(https?:)?\/\//.test(src) || src.startsWith('/') || src.startsWith('data:');
-  if (external) {
-    return defaultImage
-      ? defaultImage(tokens, idx, options, env, self)
-      : self.renderToken(tokens, idx, options);
-  }
-  const base = String((env as { baseDir?: string })?.baseDir ?? '').replace(/\/+$/, '');
-  const rel = src.replace(/^\.?\//, '');
-  const url = (p: string) => `/api/docs-asset/${base ? base + '/' : ''}${p}`;
-  const dark = rel.replace(/(\.[a-z0-9]+)$/i, '-dark$1');
-  const alt = escapeHtml(self.renderInlineAsText(token.children ?? [], options, env));
-  return (
-    '<span class="doc-shot">' +
-    `<img class="doc-shot__img doc-shot__img--light" src="${url(rel)}" alt="${alt}" loading="lazy">` +
-    `<img class="doc-shot__img doc-shot__img--dark" src="${url(dark)}" alt="${alt}" loading="lazy">` +
-    '</span>'
-  );
-};
-
-export function renderMarkdown(src: string, baseDir = ''): string {
-  return md.render(src, { baseDir });
+/** What a person or an agent wrote, as HTML that is safe to put in the page. */
+export function renderMarkdown(text: string): string {
+  return said.render(text);
 }
 
-// renderMarkdownWithSourceLines renders with the source-line plugin enabled, so
-// block elements carry `data-source-line`. Used by the spec viewer to map a
-// text selection (and a server-resolved thread line) onto rendered DOM.
-export function renderMarkdownWithSourceLines(src: string, baseDir = ''): string {
-  return md.render(src, { baseDir, sourceLines: true });
+/** A file, as HTML that is safe to put in the page. */
+export function renderDocument(text: string, options: DocumentOptions = {}): string {
+  return DOMPurify.sanitize(files.render(text, options), { ADD_ATTR: ['target'], FORBID_TAGS: ['style', 'form'], FORBID_ATTR: ['style'] });
 }
 
 export function stripFirstHeading(src: string): string {

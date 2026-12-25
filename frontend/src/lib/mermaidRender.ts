@@ -2,8 +2,8 @@
 // ui/js/lib/markdown-render.js behavior:
 //   - Lazy-load mermaid v11 (already a dependency).
 //   - Read CSS custom properties so diagrams adopt the active theme.
-//   - Render `.mermaid-block[data-mermaid]` placeholders emitted by our
-//     markdown-it fence renderer.
+//   - Draw the diagram beside its source, which the renderer in markdown.ts
+//     puts in `.mermaid-block > .mermaid-src`; the stylesheet then hides it.
 //   - Fix node-label contrast when authors specify light fills via
 //     `style fill:#xxx`.
 //   - Click on a diagram opens a fullscreen overlay with zoom + pan +
@@ -17,7 +17,7 @@ async function loadMermaid() {
   if (!mermaidPromise) {
     mermaidPromise = import('mermaid').then((m) => {
       const lib = m.default;
-      lib.initialize({ startOnLoad: false, securityLevel: 'loose', ...themeConfig() });
+      lib.initialize({ startOnLoad: false, securityLevel: 'strict', ...themeConfig() });
       return lib;
     });
   }
@@ -122,7 +122,7 @@ export async function enhanceMermaid(container: HTMLElement | null): Promise<voi
   const mermaid = await loadMermaid();
 
   for (const block of blocks) {
-    const code = block.getAttribute('data-mermaid');
+    const code = block.querySelector('.mermaid-src')?.textContent;
     if (!code) continue;
     const id = 'mermaid-diagram-' + Date.now() + '-' + ++renderSeq;
     // Validate before rendering. mermaid.render() injects a "Syntax error"
@@ -147,7 +147,6 @@ export async function enhanceMermaid(container: HTMLElement | null): Promise<voi
       div.title = 'Click to expand';
       div.innerHTML = svg;
       div.addEventListener('click', () => expandDiagram(div));
-      block.innerHTML = '';
       block.appendChild(div);
       block.classList.add('mermaid-rendered');
       fixNodeContrast(div);
@@ -168,17 +167,12 @@ export async function enhanceMermaid(container: HTMLElement | null): Promise<voi
 export async function reinitMermaidTheme(): Promise<void> {
   if (!mermaidPromise) return;
   const mermaid = await mermaidPromise;
-  mermaid.initialize({ startOnLoad: false, securityLevel: 'loose', ...themeConfig() });
+  mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', ...themeConfig() });
   if (typeof document === 'undefined') return;
-  // Reset all rendered blocks back to placeholders so enhanceMermaid runs again.
   const rendered = document.querySelectorAll<HTMLElement>('.mermaid-block.mermaid-rendered');
   for (const block of rendered) {
-    const code = block.getAttribute('data-mermaid') ?? '';
     block.classList.remove('mermaid-rendered');
-    block.innerHTML =
-      '<pre class="mermaid-src"><code>' +
-      code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') +
-      '</code></pre>';
+    block.querySelector('.mermaid-diagram')?.remove();
   }
   // Re-enhance any container that has placeholders. Walking the whole
   // document is OK — enhanceMermaid is a no-op when nothing matches.

@@ -37,6 +37,9 @@
 }
 
 /* Fallback source display */
+.mermaid-rendered > .mermaid-src {
+  display: none;
+}
 .mermaid-src {
   text-align: left;
 }

@@ -10,19 +10,18 @@ vi.mock('mermaid', () => ({
 }));
 
 import mermaid from 'mermaid';
-import { enhanceMermaid } from './mermaidRender';
+import { enhanceMermaid, reinitMermaidTheme } from './mermaidRender';
 
 // makeBlock builds the placeholder the markdown fence renderer emits: a
-// .mermaid-block carrying the source in data-mermaid plus the .mermaid-src
-// <pre> fallback shown until (and if) rendering succeeds.
+// .mermaid-block with the source in a .mermaid-src <pre>, which is shown until
+// (and if) rendering succeeds.
 function makeBlock(code: string): HTMLElement {
   const wrap = document.createElement('div');
   const inner = document.createElement('div');
   inner.className = 'mermaid-block';
-  inner.setAttribute('data-mermaid', code);
   const pre = document.createElement('pre');
   pre.className = 'mermaid-src';
-  pre.innerHTML = '<code></code>';
+  pre.appendChild(document.createElement('code')).textContent = code;
   inner.appendChild(pre);
   wrap.appendChild(inner);
   document.body.appendChild(wrap);
@@ -64,9 +63,29 @@ describe('enhanceMermaid', () => {
     await enhanceMermaid(wrap);
 
     expect(mermaid.render).toHaveBeenCalledTimes(1);
+    expect((mermaid.render as ReturnType<typeof vi.fn>).mock.calls[0][1]).toBe('graph TD; A-->B');
     const block = wrap.querySelector('.mermaid-block')!;
     expect(block.classList.contains('mermaid-rendered')).toBe(true);
     expect(block.classList.contains('mermaid-error')).toBe(false);
     expect(block.querySelector('svg')).toBeTruthy();
+  });
+
+  it('draws a diagram again in the colors of a new theme', async () => {
+    (mermaid.parse as ReturnType<typeof vi.fn>).mockResolvedValue({});
+    (mermaid.render as ReturnType<typeof vi.fn>).mockResolvedValue({ svg: '<svg></svg>' });
+    const wrap = makeBlock('graph TD; A-->B');
+    await enhanceMermaid(wrap);
+    await reinitMermaidTheme();
+    expect((mermaid.render as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[1])).toEqual(['graph TD; A-->B', 'graph TD; A-->B']);
+    expect(wrap.querySelectorAll('svg')).toHaveLength(1);
+  });
+
+  it('lets no diagram run scripts', async () => {
+    (mermaid.parse as ReturnType<typeof vi.fn>).mockResolvedValue({});
+    (mermaid.render as ReturnType<typeof vi.fn>).mockResolvedValue({ svg: '<svg></svg>' });
+    await enhanceMermaid(makeBlock('graph TD; A-->B'));
+    await reinitMermaidTheme();
+    for (const [config] of (mermaid.initialize as ReturnType<typeof vi.fn>).mock.calls) expect(config.securityLevel).toBe('strict');
+    expect(mermaid.initialize).toHaveBeenCalled();
   });
 });

@@ -1,58 +1,99 @@
-import { describe, it, expect } from 'vitest';
-import { renderMarkdown, renderMarkdownWithSourceLines } from './markdown';
+// @vitest-environment jsdom
+// The sanitizer walks the document in a way that happy-dom does not support.
+import { describe, expect, it } from 'vitest';
+import { renderDocument, renderMarkdown } from './markdown';
 
-describe('renderMarkdownWithSourceLines', () => {
-  it('stamps the 1-based start line on top-level blocks', () => {
-    const html = renderMarkdownWithSourceLines('# Title\n\nFirst para.\n\n## Heading');
-    // First para is on source line 3, the ## heading on line 5.
-    expect(html).toContain('data-source-line="3"');
-    expect(html).toContain('data-source-line="5"');
-  });
+const page = (html: string) => {
+  const root = document.createElement('div');
+  root.innerHTML = html;
+  return root;
+};
 
-  it('stamps nested list items at their own line, not the list start', () => {
-    // The bug: a level filter stamps only the <ul>, so a selection inside the
-    // second item maps to line 1 instead of line 2.
-    const html = renderMarkdownWithSourceLines('- one\n- two\n- three');
-    // The list opens on line 1; the items are on lines 1, 2, 3.
-    expect(html).toMatch(/<li[^>]*data-source-line="2"/);
-    expect(html).toMatch(/<li[^>]*data-source-line="3"/);
-  });
+const ATTACKS = [
+  '<img src=x onerror="alert(1)">',
+  '<script>alert(1)</script>',
+  '<svg onload="alert(1)"></svg>',
+  '<a href="javascript:alert(1)">open</a>',
+  '[open](javascript:alert(1))',
+  '<iframe srcdoc="<script>alert(1)</script>"></iframe>',
+  '![a](x" onerror="alert(1))',
+  '```mermaid\n"><img src=x onerror=alert(1)>\n```',
+];
 
-  it('leaves the default render path free of source-line attrs', () => {
-    expect(renderMarkdown('# Title\n\n- a\n- b')).not.toContain('data-source-line');
+function dangers(root: HTMLElement): string[] {
+  return [...root.querySelectorAll('*')].flatMap((el) => [
+    ...(['SCRIPT', 'IFRAME', 'OBJECT', 'EMBED', 'STYLE', 'FORM'].includes(el.tagName.toUpperCase()) ? [el.tagName] : []),
+    ...[...el.attributes].filter((a) => a.name.startsWith('on') || /^\s*javascript:/i.test(a.value)).map((a) => `${el.tagName} ${a.name}`),
+  ]);
+}
+
+describe('text from outside runs nothing in the page', () => {
+  it.each(ATTACKS)('%s', (text) => {
+    expect(dangers(page(renderMarkdown(text)))).toEqual([]);
+    expect(dangers(page(renderDocument(text)))).toEqual([]);
   });
 });
 
-describe('renderMarkdown doc images', () => {
-  it('emits a light/dark pair for doc-relative images, rewritten to the asset route', () => {
-    const html = renderMarkdown('![The board](images/board.png)', 'guide');
-    // Light variant: original path under /api/docs-asset/<baseDir>/.
-    expect(html).toContain(
-      '<img class="doc-shot__img doc-shot__img--light" src="/api/docs-asset/guide/images/board.png"',
-    );
-    // Dark variant: -dark suffix before the extension.
-    expect(html).toContain(
-      '<img class="doc-shot__img doc-shot__img--dark" src="/api/docs-asset/guide/images/board-dark.png"',
-    );
-    // Alt text is preserved on both.
-    expect(html.match(/alt="The board"/g)).toHaveLength(2);
-    expect(html).toContain('<span class="doc-shot">');
+describe('what people and agents say', () => {
+  it('shows HTML as it was written', () => {
+    expect(page(renderMarkdown('A List<String> and a <br> tag')).textContent!.trim()).toBe('A List<String> and a <br> tag');
   });
 
-  it('handles a nested category baseDir and a leading ./', () => {
-    const html = renderMarkdown('![x](./shots/a.webp)', 'guide/sub');
-    expect(html).toContain('src="/api/docs-asset/guide/sub/shots/a.webp"');
-    expect(html).toContain('src="/api/docs-asset/guide/sub/shots/a-dark.webp"');
+  it('loads no picture, and links to it instead', () => {
+    const root = page(renderMarkdown('![the plan](https://example.com/a.png?secret=1)'));
+    expect(root.querySelector('img')).toBeNull();
+    expect(root.querySelector('a')!.textContent).toBe('the plan');
   });
 
-  it('leaves external and absolute images untouched (no asset rewrite, single img)', () => {
-    const ext = renderMarkdown('![e](https://example.com/a.png)', 'guide');
-    expect(ext).toContain('src="https://example.com/a.png"');
-    expect(ext).not.toContain('/api/docs-asset');
-    expect(ext).not.toContain('doc-shot__img--dark');
+  it('opens a link to another site beside the console, and one inside it in place', () => {
+    const [out, inside] = page(renderMarkdown('[a](https://example.com) [b](/plan)')).querySelectorAll('a');
+    expect([out.target, out.rel]).toEqual(['_blank', 'noopener noreferrer']);
+    expect(inside.target).toBe('');
+  });
 
-    const abs = renderMarkdown('![a](/static/x.png)', 'guide');
-    expect(abs).toContain('src="/static/x.png"');
-    expect(abs).not.toContain('/api/docs-asset');
+  it('gives headings no address, which another message on the page may have too', () => {
+    expect(page(renderMarkdown('# Result')).querySelector('h1')!.id).toBe('');
+  });
+});
+
+describe('files', () => {
+  it('keep the harmless part of their HTML', () => {
+    const root = page(renderDocument('<details><summary>More</summary>\n\n**bold**\n\n</details>\n\nPress <kbd>K</kbd>'));
+    expect(root.querySelector('details summary')!.textContent).toBe('More');
+    expect(root.querySelector('details strong')!.textContent).toBe('bold');
+    expect(root.querySelector('kbd')!.textContent).toBe('K');
+  });
+
+  it('keep the source of a diagram and the address of a heading', () => {
+    const root = page(renderDocument('## The board\n\n```mermaid\ngraph TD; A-->B\n```'));
+    expect(root.querySelector('h2')!.id).toBe('the-board');
+    expect(root.querySelector('.mermaid-block .mermaid-src')!.textContent).toBe('graph TD; A-->B\n');
+  });
+
+  const lines = (text: string) =>
+    [...page(renderDocument(text, { sourceLines: true })).querySelectorAll('[data-source-line]')]
+      .map((el) => `${el.tagName.toLowerCase()} ${el.getAttribute('data-source-line')}`);
+
+  it('name the line of every block, and of every item of a list', () => {
+    expect(lines('# Title\n\nFirst.\n\n## Heading')).toEqual(['h1 1', 'p 3', 'h2 5']);
+    expect(lines('- one\n- two\n- three')).toEqual(expect.arrayContaining(['li 1', 'li 2', 'li 3']));
+    expect(renderDocument('# Title')).not.toContain('data-source-line');
+  });
+
+  const pictures = (text: string, baseDir?: string) =>
+    [...page(renderDocument(text, { baseDir })).querySelectorAll('img')].map((img) => [img.getAttribute('src'), img.alt]);
+
+  it('show a picture beside them once for each theme', () => {
+    expect(pictures('![The board](images/board.png)', 'guide')).toEqual([
+      ['/api/docs-asset/guide/images/board.png', 'The board'], ['/api/docs-asset/guide/images/board-dark.png', 'The board'],
+    ]);
+    expect(pictures('![x](./shots/a.webp)', 'guide/sub').map(([src]) => src)).toEqual([
+      '/api/docs-asset/guide/sub/shots/a.webp', '/api/docs-asset/guide/sub/shots/a-dark.webp',
+    ]);
+  });
+
+  it('show a picture with a full address as it is', () => {
+    expect(pictures('![e](https://example.com/a.png)', 'guide')).toEqual([['https://example.com/a.png', 'e']]);
+    expect(pictures('![a](/static/x.png)', 'guide')).toEqual([['/static/x.png', 'a']]);
   });
 });

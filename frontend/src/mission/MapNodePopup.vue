@@ -5,7 +5,7 @@
 // each configured workspace until one resolves the workspace-relative path.
 import { ref, reactive, computed, watch, onMounted } from 'vue';
 import { authHeaders } from '../api/client';
-import { renderMarkdown } from '../lib/markdown';
+import { renderDocument } from '../lib/markdown';
 
 const props = defineProps<{
   path: string; // workspace-relative spec path, e.g. specs/local/foo.md
@@ -28,7 +28,7 @@ function stripFrontmatter(src: string): string {
   const nl = src.indexOf('\n', close + 1);
   return nl === -1 ? '' : src.slice(nl + 1);
 }
-const rendered = computed(() => (content.value ? renderMarkdown(stripFrontmatter(content.value)) : ''));
+const rendered = computed(() => (content.value ? renderDocument(stripFrontmatter(content.value)) : ''));
 
 async function load() {
   loading.value = true;

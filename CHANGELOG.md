@@ -12,6 +12,14 @@ committed: the commit log already holds that.
 
 ### Security
 
+- The console no longer runs scripts that come in with a text. It put the HTML
+  in an agent's answer, a prompt, a chat message, a comment, a spec or a doc
+  into the page as it was, so that a prepared file or web page an agent read
+  could act in the console with the key of the server, which starts programs on
+  the computer. What people and agents write is now shown as written, HTML
+  included; files keep the harmless part of theirs; diagrams run no scripts. A
+  picture in an agent's text is a link and is not loaded.
+
 - Built with Go 1.27.5, golang.org/x/net v0.64.0 and OpenTelemetry 1.47.0,
   past every known vulnerability in the standard library and the Go modules
   that this code can reach. Among them are a flaw in certificate verification

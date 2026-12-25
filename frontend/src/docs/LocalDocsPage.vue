@@ -2,7 +2,7 @@
 import { computed, ref, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, authHeaders } from '../api/client';
-import { renderMarkdown, stripFirstHeading } from '../lib/markdown';
+import { renderDocument, stripFirstHeading } from '../lib/markdown';
 import { enhanceMermaid, watchThemeReinit } from '../lib/mermaidRender';
 
 interface DocEntry {
@@ -143,7 +143,7 @@ async function loadDoc(slug: string) {
     // baseDir is the doc's category dir (e.g. "guide" from "guide/board-and-tasks")
     // so doc-relative image src resolves under /api/docs-asset/<baseDir>/.
     const baseDir = slug.includes('/') ? slug.slice(0, slug.lastIndexOf('/')) : '';
-    articleHtml.value = renderMarkdown(stripFirstHeading(md), baseDir);
+    articleHtml.value = renderDocument(stripFirstHeading(md), { baseDir });
     // Reveal the body before querying it: the rendered markdown lives behind
     // v-else of articleLoading, so rewriteLinks/buildToc need it mounted.
     articleLoading.value = false;
