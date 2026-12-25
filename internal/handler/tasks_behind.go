@@ -38,29 +38,32 @@ func (h *Handler) ListTasksBehind(w http.ResponseWriter, r *http.Request) {
 	behind := map[uuid.UUID]int{}
 	var checks errgroup.Group
 	checks.SetLimit(8) // each runs git
+	count := func(task uuid.UUID, repo, worktree string) {
+		if _, err := os.Stat(worktree); err != nil || !gitutil.IsGitRepo(repo) {
+			return
+		}
+		n, err := h.commitsBehindCache.cachedCommitsBehind(repo, worktree)
+		if err != nil {
+			logger.Handler.Warn("count the commits a task is behind", "task", task, "repo", repo, "error", err)
+			return
+		}
+		if n > 0 {
+			mu.Lock()
+			behind[task] += n
+			mu.Unlock()
+		}
+	}
 	for _, task := range s.TasksForPrincipal(r.Context(), principalFromRequest(r), false) {
 		if task.Status != store.TaskStatusWaiting && task.Status != store.TaskStatusFailed {
 			continue
 		}
 		for repo, worktree := range task.WorktreePaths {
 			checks.Go(func() error {
-				if _, err := os.Stat(worktree); err != nil || !gitutil.IsGitRepo(repo) {
-					return nil
-				}
-				n, err := h.commitsBehindCache.cachedCommitsBehind(repo, worktree)
-				if err != nil {
-					logger.Handler.Warn("count the commits a task is behind", "task", task.ID, "repo", repo, "error", err)
-					return nil
-				}
-				if n > 0 {
-					mu.Lock()
-					behind[task.ID] += n
-					mu.Unlock()
-				}
+				count(task.ID, repo, worktree)
 				return nil
 			})
 		}
 	}
-	_ = checks.Wait() // none returns an error
+	_ = checks.Wait() // no check returns an error
 	httpjson.Write(w, http.StatusOK, tasksBehind{behind})
 }

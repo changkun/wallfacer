@@ -17,7 +17,6 @@ import (
 
 func TestTasksBehind(t *testing.T) {
 	a := newAPI(t)
-	ctx := t.Context()
 	worktree := func(repo string) string {
 		t.Helper()
 		path := filepath.Join(t.TempDir(), "tree")
@@ -28,7 +27,7 @@ func TestTasksBehind(t *testing.T) {
 	add := func(status store.TaskStatus, trees map[string]string) uuid.UUID {
 		t.Helper()
 		id := a.seed(t, status, "")
-		must(t, a.s.UpdateTaskWorktrees(ctx, id, trees, "task/x"))
+		must(t, a.s.UpdateTaskWorktrees(t.Context(), id, trees, "task/x"))
 		return id
 	}
 	waiting := add(store.TaskStatusWaiting, map[string]string{repo: worktree(repo), second: worktree(second), plain: plain})
@@ -36,7 +35,7 @@ func TestTasksBehind(t *testing.T) {
 	add(store.TaskStatusInProgress, map[string]string{repo: worktree(repo)})
 	add(store.TaskStatusFailed, map[string]string{repo: filepath.Join(t.TempDir(), "gone")})
 	archived := add(store.TaskStatusFailed, map[string]string{repo: worktree(repo)})
-	must(t, a.s.SetTaskArchived(ctx, archived, true))
+	must(t, a.s.SetTaskArchived(t.Context(), archived, true))
 	commitFile(t, repo, "one.txt", "1\n")
 	commitFile(t, repo, "two.txt", "2\n")
 	commitFile(t, second, "three.txt", "3\n")
