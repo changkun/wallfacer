@@ -29,6 +29,9 @@ type connecting struct {
 //ts:export CalendarConnecting
 type Connecting struct {
 	Kind Kind `json:"kind"`
+	// Account is the ID of the account whose events the person wants to change, and absent
+	// for one that they connect.
+	Account string `json:"account,omitempty"`
 	// Page is where the person allows it, when that is a page.
 	Page string `json:"page,omitempty"`
 	// Problem is why it did not work. It stays until the next try or [Accounts.Cancel].
@@ -50,25 +53,49 @@ func (a *Accounts) Connecting() *Connecting {
 // returns once they are asked, and goes on until they have answered, which Connecting
 // and State then show. An account that is connected already gets a new connection.
 func (a *Accounts) Connect(ctx context.Context, kind Kind) error {
-	access, ok := a.kinds[kind]
+	// Google does not say which account it will be. When the person allowed changes in one
+	// of them, a new connection to it must not take that away.
+	return a.ask(ctx, Connecting{Kind: kind}, Want{Changes: a.changes(kind)})
+}
+
+// Allow has the person asked whether the events of an account can be changed too, as
+// Connect does for a new one. When they say no, the connection that there is goes on.
+func (a *Accounts) Allow(ctx context.Context, id string) error {
+	s, err := a.find(id)
+	if err != nil {
+		return err
+	}
+	return a.ask(ctx, Connecting{Kind: s.Kind, Account: s.ID}, Want{Changes: true, Of: s.Of})
+}
+
+// changes reports whether the person allowed changes in an account of a kind.
+func (a *Accounts) changes(kind Kind) bool {
+	saved, err := a.list.view()
+	return err == nil && slices.ContainsFunc(saved, func(s savedAccount) bool {
+		return s.Kind == kind && slices.ContainsFunc(a.reader(s).content().Calendars, func(c Calendar) bool { return c.Writable })
+	})
+}
+
+func (a *Accounts) ask(ctx context.Context, about Connecting, want Want) error {
+	access, ok := a.kinds[about.Kind]
 	if !ok || access.Ask == nil {
 		return ErrNoSuchKind
 	}
 	a.Cancel()
 	asking, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	c := &connecting{Kind: kind, cancel: cancel, done: make(chan struct{})}
+	c := &connecting{Connecting: about, cancel: cancel, done: make(chan struct{})}
 	asked := make(chan struct{})
 	tellAsked := sync.OnceFunc(func() { close(asked) })
 	started := a.start(c, func() {
 		defer cancel()
-		secret, err := access.Ask(asking, func(page string) {
+		secret, err := access.Ask(asking, want, func(page string) {
 			a.mu.Lock()
 			c.Page = page
 			a.mu.Unlock()
 			tellAsked()
 		})
 		if err == nil {
-			err = a.allowed(asking, kind, secret)
+			err = a.allowed(asking, about, secret)
 		}
 		a.finish(c, err)
 	})
@@ -171,14 +198,18 @@ func (a *Accounts) Add(ctx context.Context, kind Kind, secret, of, name string) 
 }
 
 // allowed adds the account that the person has allowed, or renews it.
-func (a *Accounts) allowed(ctx context.Context, kind Kind, secret string) error {
+func (a *Accounts) allowed(ctx context.Context, about Connecting, secret string) error {
 	a.adding.Lock()
 	defer a.adding.Unlock()
+	kind := about.Kind
 	mine := held(secret)
 	source := a.kinds[kind].Open(&mine)
 	calendars, err := source.Calendars(ctx)
 	if err != nil {
 		return err
+	}
+	if about.Account != "" && !slices.ContainsFunc(calendars, func(c Calendar) bool { return c.Writable }) {
+		return &Error{Code: Denied, Err: errors.New("calendar: the person did not allow changes")}
 	}
 	s := savedAccount{ID: uuid.NewString(), Kind: kind, Name: "Calendar of this Mac"}
 	if kind != KindMac { // which has the calendars of many accounts

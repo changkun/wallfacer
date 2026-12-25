@@ -5,7 +5,7 @@
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '../api/client';
-import type { EventPlan, OwnEvent, Task } from '../api/types';
+import type { EventPlan, EditableEvent, Task } from '../api/types';
 import { addDays, dateField, startOfDay, startOfWeek } from '../lib/days';
 import { date, instant } from '../lib/format';
 import { CALENDAR_PROBLEM } from '../lib/labels';
@@ -68,10 +68,10 @@ function open({ event, task }: Entry) {
 }
 
 /** The dialog for a new entry, for one that is changed, or null. */
-const writing = ref<{ at?: number; event?: OwnEvent; plan?: EventPlan } | null>(null);
+const writing = ref<{ at?: number; event?: EditableEvent; plan?: EventPlan } | null>(null);
 const editing = useAction(async () => {
   const { uid, plan } = chosen.value!;
-  const event = await api<OwnEvent>('GET', `/api/schedule/events/${uid}`);
+  const event = await api<EditableEvent>('GET', `/api/schedule/events/${uid}`);
   writing.value = { event, plan: plan?.occurrence ? undefined : plan };
 }, { failed: 'The event was not opened.' });
 </script>

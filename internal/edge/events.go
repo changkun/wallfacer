@@ -4,6 +4,7 @@
 package edge
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
@@ -29,7 +30,7 @@ var (
 // GetEvent handles GET /api/schedule/events/{id}: an event that the person made here,
 // with how it repeats.
 func (a agenda) GetEvent(w http.ResponseWriter, r *http.Request) {
-	entry, err := a.book.Entry(r.PathValue("id"))
+	entry, err := a.book.Load(r.Context(), calendar.OwnCalendar, r.PathValue("id"), true)
 	if err != nil {
 		failEvent(w, r, err)
 		return
@@ -39,22 +40,22 @@ func (a agenda) GetEvent(w http.ResponseWriter, r *http.Request) {
 
 // CreateEvent handles POST /api/schedule/events.
 func (a agenda) CreateEvent(w http.ResponseWriter, r *http.Request) {
-	a.saveEvent(w, r, "", http.StatusCreated)
+	a.saveEvent(w, r, "", a.book.Add, http.StatusCreated)
 }
 
 // UpdateEvent handles PUT /api/schedule/events/{id}. The occurrences that were taken
 // out of a series stay out.
 func (a agenda) UpdateEvent(w http.ResponseWriter, r *http.Request) {
-	a.saveEvent(w, r, r.PathValue("id"), http.StatusOK)
+	a.saveEvent(w, r, r.PathValue("id"), a.book.Change, http.StatusOK)
 }
 
-func (a agenda) saveEvent(w http.ResponseWriter, r *http.Request, id string, status int) {
+func (a agenda) saveEvent(w http.ResponseWriter, r *http.Request, id string, save func(context.Context, calendar.Entry) (calendar.Entry, error), status int) {
 	entry, ok := failure.Decode[calendar.Entry](w, r)
 	if !ok {
 		return
 	}
-	entry.ID = id
-	saved, err := a.book.Save(*entry)
+	entry.ID, entry.Calendar = id, calendar.OwnCalendar
+	saved, err := save(r.Context(), *entry)
 	if err != nil {
 		failEvent(w, r, err)
 		return

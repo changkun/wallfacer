@@ -113,6 +113,8 @@ export interface Calendar {
   /** the person does not want to see it */
   hidden?: boolean;
   writable?: boolean;
+  /** it could be written to if the person allowed it */
+  only_read?: boolean;
 }
 
 /** An Account is a connection to calendars. */
@@ -132,6 +134,11 @@ export interface CalendarAccount {
 /** Connecting is an account that the person is about to connect. */
 export interface CalendarConnecting {
   kind: CalendarKind;
+  /**
+   * Account is the ID of the account whose events the person wants to change, and absent
+   * for one that they connect.
+   */
+  account?: string;
   /** Page is where the person allows it, when that is a page. */
   page?: string;
   /** Problem is why it did not work. It stays until the next try or [Accounts.Cancel]. */
@@ -147,6 +154,12 @@ export interface CalendarEvent {
   calendar: string;
   /** the same for each occurrence of a series */
   uid: string;
+  /**
+   * ID is what a [Writer] finds this occurrence by. It is absent when the event cannot
+   * be changed here, and Fixed says why when its calendar can be written to.
+   */
+  id?: string;
+  fixed?: EventFixed;
   /**
    * Occurrence is when a series has it, and stays the same when only this one is
    * moved. It is absent for an event that takes place once.
@@ -442,6 +455,46 @@ export interface DocSearchHit {
 }
 
 /**
+ * An Entry is an event as the person writes it down, once or again and again. It was
+ * made here, or is one of a connected calendar that can be changed.
+ */
+export interface EditableEvent {
+  id: string;
+  /** [OwnCalendar] when it is absent */
+  calendar?: string;
+  /** what a [Plan] calls it */
+  uid?: string;
+  /**
+   * Version is the state of an event of a connected calendar. One that is in another
+   * state by now was changed elsewhere, and is not written over.
+   */
+  version?: string;
+  /** Occurrence is set for one of a series alone. */
+  occurrence?: string;
+  title: string;
+  place?: string;
+  text?: string;
+  /**
+   * Of a whole day only the date counts, as the time zone in Start and End shows
+   * it. End is the midnight after the last day.
+   */
+  start: string;
+  end: string;
+  all_day?: boolean;
+  /** Repeat is when it takes place again. Start is the first time then. */
+  repeat?: Daily;
+  /** it takes place no more after that */
+  until?: string;
+  /** the occurrences that were taken out */
+  except?: string[];
+  /**
+   * OtherRepeat is set for a series that takes place in a way that Repeat cannot say. It
+   * keeps that way when it is changed.
+   */
+  other_repeat?: boolean;
+}
+
+/**
  * envConfigResponse is the JSON representation of the env config sent to the UI.
  * Sensitive tokens are masked so they are never exposed in full over HTTP.
  */
@@ -479,6 +532,9 @@ export interface EnvConfig {
   /** and of their day, at this time */
   notify_day: Morning;
 }
+
+/** Fixed says why an event cannot be changed here. */
+export type EventFixed = 'others' | 'special';
 
 /** A Person takes part in an event. */
 export interface EventPerson {
@@ -1139,27 +1195,6 @@ export interface OversightPhase {
 
 /** OversightStatus represents the generation state of a task's aggregated oversight summary. */
 export type OversightStatus = 'failed' | 'generating' | 'pending' | 'ready';
-
-/** An Entry is an event that the person made here, once or again and again. */
-export interface OwnEvent {
-  id: string;
-  title: string;
-  place?: string;
-  text?: string;
-  /**
-   * Of a whole day only the date counts, as the time zone in Start and End shows
-   * it. End is the midnight after the last day.
-   */
-  start: string;
-  end: string;
-  all_day?: boolean;
-  /** Repeat is when it takes place again. Start is the first time then. */
-  repeat?: Daily;
-  /** it takes place no more after that */
-  until?: string;
-  /** the occurrences that were taken out */
-  except?: string[];
-}
 
 /**
  * PayloadLimits holds the effective pruning limits for the three

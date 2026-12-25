@@ -55,7 +55,11 @@ func starts(t *testing.T, b *calendar.Book, from, to string) []string {
 
 func save(t *testing.T, b *calendar.Book, e calendar.Entry) calendar.Entry {
 	t.Helper()
-	e, err := b.Save(e)
+	how := b.Add
+	if e.ID != "" {
+		how = b.Change
+	}
+	e, err := how(t.Context(), e)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,16 +126,24 @@ func TestEntryIsRefused(t *testing.T) {
 		entry calendar.Entry
 		err   error
 	}{
-		"no title":           {calendar.Entry{Title: " ", Start: now, End: now}, calendar.ErrNoTitle},
-		"no time":            {calendar.Entry{Title: "a"}, calendar.ErrEndsEarly},
-		"ends early":         {calendar.Entry{Title: "a", Start: now, End: now.Add(-1)}, calendar.ErrEndsEarly},
-		"a day of no length": {calendar.Entry{Title: "a", Start: now, End: now, AllDay: true}, calendar.ErrEndsEarly},
-		"no such time":       {calendar.Entry{Title: "a", Start: now, End: now, Repeat: &schedule.Daily{At: "9", Zone: "UTC"}}, calendar.ErrBadRepeat},
+		"no title":           {calendar.Entry{ID: "x", Title: " ", Start: now, End: now}, calendar.ErrNoTitle},
+		"no time":            {calendar.Entry{ID: "x", Title: "a"}, calendar.ErrEndsEarly},
+		"ends early":         {calendar.Entry{ID: "x", Title: "a", Start: now, End: now.Add(-1)}, calendar.ErrEndsEarly},
+		"a day of no length": {calendar.Entry{ID: "x", Title: "a", Start: now, End: now, AllDay: true}, calendar.ErrEndsEarly},
+		"no such time":       {calendar.Entry{ID: "x", Title: "a", Start: now, End: now, Repeat: &schedule.Daily{At: "9", Zone: "UTC"}}, calendar.ErrBadRepeat},
+		"new":                {calendar.Entry{Title: "a", Start: now, End: now}, calendar.ErrNoSuchEntry},
 		"unknown":            {calendar.Entry{ID: "x", Title: "a", Start: now, End: now}, calendar.ErrNoSuchEntry},
 	} {
-		if _, err := b.Save(c.entry); !errors.Is(err, c.err) {
+		if _, err := b.Change(t.Context(), c.entry); !errors.Is(err, c.err) {
 			t.Errorf("%s: %v, want %v", name, err, c.err)
 		}
+	}
+	if _, err := b.Add(t.Context(), calendar.Entry{Title: " ", Start: now, End: now}); !errors.Is(err, calendar.ErrNoTitle) {
+		t.Errorf("a new one without a title: %v", err)
+	}
+	// The console names a new event for calendars that take a name.
+	if e, err := b.Add(t.Context(), calendar.Entry{ID: "x", Title: "a", Start: now, End: now}); err != nil || e.ID == "x" {
+		t.Errorf("a new one with an ID is %+v, %v", e, err)
 	}
 }
 
@@ -143,7 +155,7 @@ func TestDamagedFileIsKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := bookIn(dir)
-	if _, err := b.Save(calendar.Entry{Title: "a", Start: time.Now(), End: time.Now()}); err == nil {
+	if _, err := b.Add(t.Context(), calendar.Entry{Title: "a", Start: time.Now(), End: time.Now()}); err == nil {
 		t.Error("an event is saved over a file that cannot be read")
 	}
 	if raw, err := os.ReadFile(path); err != nil || string(raw) != `[{"id":` {

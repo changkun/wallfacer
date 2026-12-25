@@ -27,11 +27,20 @@ var (
 	ErrNoSuchEntry = errors.New("calendar: there is no such event")
 )
 
-// An Entry is an event that the person made here, once or again and again.
+// An Entry is an event as the person writes it down, once or again and again. It was
+// made here, or is one of a connected calendar that can be changed.
 //
-//ts:export OwnEvent
+//ts:export EditableEvent
 type Entry struct {
-	ID    string `json:"id"`
+	ID       string `json:"id"`
+	Calendar string `json:"calendar,omitempty"` // [OwnCalendar] when it is absent
+	UID      string `json:"uid,omitempty"`      // what a [Plan] calls it
+	// Version is the state of an event of a connected calendar. One that is in another
+	// state by now was changed elsewhere, and is not written over.
+	Version string `json:"version,omitempty"`
+	// Occurrence is set for one of a series alone.
+	Occurrence *time.Time `json:"occurrence,omitempty"`
+
 	Title string `json:"title"`
 	Place string `json:"place,omitempty"`
 	Text  string `json:"text,omitempty"`
@@ -46,11 +55,14 @@ type Entry struct {
 	Repeat *schedule.Daily `json:"repeat,omitzero"`
 	Until  *time.Time      `json:"until,omitempty"`  // it takes place no more after that
 	Except []time.Time     `json:"except,omitempty"` // the occurrences that were taken out
+	// OtherRepeat is set for a series that takes place in a way that Repeat cannot say. It
+	// keeps that way when it is changed.
+	OtherRepeat bool `json:"other_repeat,omitzero"`
 }
 
 // checked returns e as it is saved, or why it cannot be.
 func (e Entry) checked() (Entry, error) {
-	e.Title = strings.TrimSpace(e.Title)
+	e.Title, e.Place, e.Text = strings.TrimSpace(e.Title), strings.TrimSpace(e.Place), strings.TrimSpace(e.Text)
 	if e.Title == "" {
 		return e, ErrNoTitle
 	}
@@ -102,7 +114,7 @@ func (e Entry) between(from, to time.Time) []Event {
 // at returns the event as it takes place at a time.
 func (e Entry) at(start time.Time, occurrence *time.Time) Event {
 	ev := Event{
-		Calendar: OwnCalendar, UID: e.ID, Occurrence: occurrence,
+		Calendar: OwnCalendar, UID: e.ID, ID: e.ID, Occurrence: occurrence,
 		Start: start, End: start.Add(e.End.Sub(e.Start)), AllDay: e.AllDay,
 		Title: e.Title, Place: e.Place, Text: e.Text, Call: FindCall(e.Place, e.Text),
 	}
@@ -168,7 +180,7 @@ func (o *Own) find(id string) (Entry, error) {
 		return Entry{}, err
 	}
 	if i := indexOf(entries, id); i >= 0 {
-		return entries[i], nil
+		return entries[i].named(), nil
 	}
 	return Entry{}, ErrNoSuchEntry
 }
@@ -177,12 +189,19 @@ func indexOf(entries []Entry, id string) int {
 	return slices.IndexFunc(entries, func(e Entry) bool { return e.ID == id })
 }
 
+// named returns an entry of the file with what is the same for all of them.
+func (e Entry) named() Entry {
+	e.Calendar, e.UID = OwnCalendar, e.ID
+	return e
+}
+
 // save adds e, or puts it in the place of the one with its ID.
 func (o *Own) save(e Entry) (Entry, error) {
 	e, err := e.checked()
 	if err != nil {
 		return Entry{}, err
 	}
+	e.Calendar, e.UID, e.Version, e.Occurrence, e.OtherRepeat = "", "", "", nil, false
 	err = o.file.change(func(entries []Entry) ([]Entry, error) {
 		entries = slices.Clone(entries)
 		if e.ID == "" {
@@ -201,7 +220,7 @@ func (o *Own) save(e Entry) (Entry, error) {
 		entries[i] = e
 		return entries, nil
 	})
-	return e, err
+	return e.named(), err
 }
 
 // remove deletes the entry with an ID, or takes one occurrence out of it.

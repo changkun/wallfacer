@@ -3,7 +3,7 @@
 // entry at a time.
 import { computed, ref } from 'vue';
 import { api } from '../api/client';
-import type { EventPlan, OwnEvent } from '../api/types';
+import type { EventPlan, EditableEvent } from '../api/types';
 import { fileSource } from '../chat/mentions';
 import { askToNotify } from '../lib/notifications';
 import { useUnsaved } from '../settings/unsaved';
@@ -23,7 +23,7 @@ import { NO_REMINDER, reminders, usualReminder } from './reminders';
 
 const props = defineProps<{
   /** The event that is changed, with what is planned for all of its series; without one, the dialog makes a new entry. */
-  event?: OwnEvent;
+  event?: EditableEvent;
   plan?: EventPlan;
   /** When a new entry begins. */
   at?: number;
@@ -56,7 +56,7 @@ const saving = useAction(async () => {
     return api('POST', inWorkspace(path), body);
   }
   const event = eventOf(form.value, props.event && { form: before, event: props.event });
-  const saved = id.value ? await api<OwnEvent>('PUT', `/api/schedule/events/${id.value}`, event) : await api<OwnEvent>('POST', '/api/schedule/events', event);
+  const saved = id.value ? await api<EditableEvent>('PUT', `/api/schedule/events/${id.value}`, event) : await api<EditableEvent>('POST', '/api/schedule/events', event);
   id.value = saved.id;
   const { remind, allDay } = form.value;
   if (props.event && remind === before.remind && allDay === before.allDay) return;

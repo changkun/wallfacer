@@ -22,7 +22,10 @@ var emptyLines = regexp.MustCompile(`\n{3,}`)
 
 // PlainText returns the text of a description as a person reads it. Calendars keep it
 // as plain text or as HTML, and do not say which.
-func PlainText(s string) string {
+func PlainText(s string) string { return sanitize.Truncate(wholeText(s), maxText) }
+
+// wholeText is PlainText without its limit.
+func wholeText(s string) string {
 	s = strings.ReplaceAll(s, "\r\n", "\n")
 	if markup.MatchString(s) {
 		s = withoutMarkup(s)
@@ -32,7 +35,7 @@ func PlainText(s string) string {
 		lines[i] = strings.TrimRight(line, " \t")
 	}
 	s = strings.Trim(strings.Join(lines, "\n"), " \t\n")
-	return sanitize.Truncate(emptyLines.ReplaceAllString(s, "\n\n"), maxText)
+	return emptyLines.ReplaceAllString(s, "\n\n")
 }
 
 func withoutMarkup(s string) string {

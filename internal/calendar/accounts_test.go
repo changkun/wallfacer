@@ -30,7 +30,8 @@ type world struct {
 	secrets  map[string]string
 	broken   error // of the place for the secrets
 	// ask is what happens when the person is asked to allow Google or the Mac.
-	ask func(ctx context.Context, show func(string)) (string, error)
+	ask    func(ctx context.Context, show func(string)) (string, error)
+	wanted calendar.Want // what they were asked for last
 }
 
 type service struct {
@@ -43,6 +44,10 @@ type service struct {
 	from, to  time.Time        // what was asked for last
 	ended     bool
 	wait      chan struct{} // it does not answer until this is closed
+
+	refuse  error            // of every change
+	version int              // of every event, one more with each change
+	saved   []calendar.Entry // what was to be saved
 }
 
 func newWorld(t *testing.T) *world {
@@ -53,9 +58,13 @@ func newWorld(t *testing.T) *world {
 // open returns the accounts of the world, as wallfacer does when it starts.
 func (w *world) open() *calendar.Accounts {
 	open := func(k calendar.Keeper) calendar.Source { return source{w, k} }
-	ask := func(ctx context.Context, show func(string)) (string, error) { return w.ask(ctx, show) }
+	write := func(k calendar.Keeper) calendar.Source { return writer{source{w, k}} }
+	ask := func(ctx context.Context, want calendar.Want, show func(string)) (string, error) {
+		w.wanted = want
+		return w.ask(ctx, show)
+	}
 	return calendar.NewAccounts(w.dir, func(name string) calendar.Keeper { return keeper{w, name} }, map[calendar.Kind]calendar.Access{
-		calendar.KindAddress: {Open: open}, calendar.KindGoogle: {Open: open, Ask: ask}, calendar.KindMac: {Open: open, Ask: ask},
+		calendar.KindAddress: {Open: open}, calendar.KindGoogle: {Open: write, Ask: ask}, calendar.KindMac: {Open: write, Ask: ask},
 	})
 }
 

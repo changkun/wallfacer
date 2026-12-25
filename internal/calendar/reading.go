@@ -340,9 +340,7 @@ func read(ctx context.Context, source Source, s savedAccount, before content, no
 		return failed(before, err)
 	}
 	next := content{ReadAt: now, Calendars: make([]Calendar, 0, len(calendars)), Events: map[string][]Event{}}
-	year, month, day := now.Date()
-	from := time.Date(year, month, day-daysBack, 0, 0, 0, 0, now.Location())
-	to := time.Date(year, month, day+daysAhead+1, 0, 0, 0, 0, now.Location())
+	from, to := whatIsRead(now)
 	var first error
 	for _, c := range calendars {
 		inside := c.ID
@@ -359,7 +357,7 @@ func read(ctx context.Context, source Source, s savedAccount, before content, no
 		if err := first; err == nil || CodeOf(err) == Refused { // the others can still be there
 			events, err = source.Events(ctx, inside, from, to)
 			if err == nil {
-				next.Events[c.ID] = attended(events, c.ID)
+				next.Events[c.ID] = asKept(events, c)
 				continue
 			}
 			first = cmp.Or(first, err)
@@ -373,14 +371,26 @@ func read(ctx context.Context, source Source, s savedAccount, before content, no
 	return next, nil
 }
 
-// attended returns the events of a calendar without those that the person declined.
-func attended(events []Event, calendar string) []Event {
+// whatIsRead returns the times between which events are read.
+func whatIsRead(now time.Time) (from, to time.Time) {
+	year, month, day := now.Date()
+	return time.Date(year, month, day-daysBack, 0, 0, 0, 0, now.Location()),
+		time.Date(year, month, day+daysAhead+1, 0, 0, 0, 0, now.Location())
+}
+
+// asKept returns the events of a calendar without those that the person declined. A source
+// does not know for each event whether its calendar can be written to.
+func asKept(events []Event, of Calendar) []Event {
 	all := make([]Event, 0, len(events))
 	for _, e := range events {
-		if !e.Declined() {
-			e.Calendar = calendar
-			all = append(all, e)
+		if e.Declined() {
+			continue
 		}
+		e.Calendar = of.ID
+		if !of.Writable {
+			e.ID, e.Fixed = "", ""
+		}
+		all = append(all, e)
 	}
 	return all
 }

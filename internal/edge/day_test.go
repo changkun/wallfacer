@@ -67,7 +67,7 @@ func TestMorning(t *testing.T) {
 			if day == 4 { // On Wednesday there is nothing.
 				continue
 			}
-			if _, err := e.agenda.book.Save(calendar.Entry{Title: "Review", Start: start, End: start.Add(time.Hour)}); err != nil {
+			if _, err := e.agenda.book.Add(t.Context(), calendar.Entry{Title: "Review", Start: start, End: start.Add(time.Hour)}); err != nil {
 				t.Fatal(err)
 			}
 		}

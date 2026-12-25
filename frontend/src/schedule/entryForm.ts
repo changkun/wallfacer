@@ -1,7 +1,7 @@
 // What a person puts on the schedule, as the form holds it, and what is sent for
 // it. An event with a reminder is one of their own; a task is a task with a start
 // time, or a routine when it is to be done again and again.
-import type { Daily, OwnEvent } from '../api/types';
+import type { Daily, EditableEvent } from '../api/types';
 import { addDays, dateField, dayNamedBy, timeField, withOffset, zoneHere } from '../lib/days';
 import { instant } from '../lib/format';
 import { NO_REMINDER, usualReminder } from './reminders';
@@ -40,7 +40,7 @@ export function emptyEntry(now: number, at?: number): EntryForm {
   };
 }
 
-export function entryFormOf(event: OwnEvent, remind: number | undefined): EntryForm {
+export function entryFormOf(event: EditableEvent, remind: number | undefined): EntryForm {
   const [start, end] = event.all_day ? [dayNamedBy(event.start), addDays(dayNamedBy(event.end), -1)] : [instant(event.start), instant(event.end)];
   return {
     ...emptyEntry(start, start), title: event.title, allDay: !!event.all_day, day: dateField(start), lastDay: dateField(event.all_day ? end : start),
@@ -70,7 +70,7 @@ export function problemOfEntry(form: EntryForm, now: number): string {
 const times = ({ day, lastDay, allDay, from, to, again, days }: EntryForm) => JSON.stringify([day, lastDay, allDay, from, to, again, days]);
 
 /** The event that the form describes. One whose times were not touched keeps them, also when they are those of another time zone. */
-export function eventOf(form: EntryForm, before?: { form: EntryForm; event: OwnEvent }): Omit<OwnEvent, 'id'> {
+export function eventOf(form: EntryForm, before?: { form: EntryForm; event: EditableEvent }): Omit<EditableEvent, 'id'> {
   const same = before && times(before.form) === times(form);
   return {
     title: form.title.trim(), place: form.place.trim(), text: form.text.trim(),
@@ -79,9 +79,9 @@ export function eventOf(form: EntryForm, before?: { form: EntryForm; event: OwnE
   };
 }
 
-const timesOfEvent = ({ start, end, all_day, repeat }: OwnEvent) => ({ start, end, all_day, repeat });
+const timesOfEvent = ({ start, end, all_day, repeat }: EditableEvent) => ({ start, end, all_day, repeat });
 
-function newTimes(form: EntryForm): Pick<OwnEvent, 'start' | 'end' | 'all_day' | 'repeat'> {
+function newTimes(form: EntryForm): Pick<EditableEvent, 'start' | 'end' | 'all_day' | 'repeat'> {
   if (form.allDay) {
     const last = form.again ? form.day : form.lastDay;
     return {

@@ -50,9 +50,9 @@ func clean(e Event) Event {
 	return e
 }
 
-func oneLine(s string) string {
-	return sanitize.Truncate(strings.Join(strings.Fields(s), " "), maxLine)
-}
+func oneLine(s string) string { return sanitize.Truncate(inOneLine(s), maxLine) }
+
+func inOneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 func isWeb(address string, schemes ...string) bool {
 	u, err := url.Parse(address)

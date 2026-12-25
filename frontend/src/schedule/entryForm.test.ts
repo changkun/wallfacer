@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { OwnEvent } from '../api/types';
+import type { EditableEvent } from '../api/types';
 import { withOffset, zoneHere } from '../lib/days';
 import { emptyEntry, entryFormOf, eventOf, problemOfEntry, workOf, type EntryForm } from './entryForm';
 import { NO_REMINDER } from './reminders';
@@ -31,7 +31,7 @@ describe('an event', () => {
 
   // Somebody who travels and corrects the title does not move the meeting.
   it('keeps its times and their time zone while they are not touched', () => {
-    const event: OwnEvent = {
+    const event: EditableEvent = {
       id: 'a', title: 'Standup', start: '2027-01-04T09:00:00+09:00', end: '2027-01-04T09:30:00+09:00', repeat: { at: '09:00', days: [1], zone: 'Asia/Tokyo' },
     };
     const before = entryFormOf(event, 10);

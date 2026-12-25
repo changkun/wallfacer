@@ -40,7 +40,13 @@ type Access struct {
 	// calls show as soon as the person is asked, with the page on which they answer, or
 	// with "" when they are asked in another way. It is nil when the person has the
 	// secret already, as with an address.
-	Ask func(ctx context.Context, show func(page string)) (secret string, err error)
+	Ask func(ctx context.Context, want Want, show func(page string)) (secret string, err error)
+}
+
+// Want is what the person is asked to allow.
+type Want struct {
+	Changes bool   // to change events too, and not only to read them
+	Of      string // the account of which they are asked, as in [Account], when it is known
 }
 
 // Ender is a [Source] whose service can be told that its connection is not used any
@@ -222,20 +228,20 @@ func (e Event) in(here *time.Location) Event {
 }
 
 // once returns the events in their order, and of those that are the same only the best:
-// one in a calendar that the person can write to, or else the one that says the most.
+// one in a calendar of the person's own, or else the one that says the most.
 func once(events []Event, calendars []Calendar) []Event {
 	type same struct {
 		uid    string
 		start  int64
 		allDay bool
 	}
-	writable := map[string]bool{}
+	mine := map[string]bool{}
 	for _, c := range calendars {
-		writable[c.ID] = c.Writable
+		mine[c.ID] = c.Writable || c.OnlyRead
 	}
 	better := func(a, b Event) bool {
-		if writable[a.Calendar] != writable[b.Calendar] {
-			return writable[a.Calendar]
+		if mine[a.Calendar] != mine[b.Calendar] {
+			return mine[a.Calendar]
 		}
 		return a.says() > b.says()
 	}

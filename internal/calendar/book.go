@@ -117,11 +117,39 @@ func (b *Book) Event(ctx context.Context, calendar, uid string, start time.Time)
 	return Event{}, ErrNoSuchEntry
 }
 
-// Entry returns an event that the person made here.
-func (b *Book) Entry(id string) (Entry, error) { return b.own.find(id) }
+// IsOwn reports whether a calendar is the one with the events that were made here.
+func IsOwn(calendar string) bool { return calendar == "" || calendar == OwnCalendar }
 
-// Save adds an event of the person's own, or changes the one with its ID.
-func (b *Book) Save(e Entry) (Entry, error) {
+// Load returns an event as it can be changed. With series it is the whole series to which
+// the event belongs, as it always is for one that was made here.
+func (b *Book) Load(ctx context.Context, calendar, id string, series bool) (Entry, error) {
+	if IsOwn(calendar) {
+		return b.own.find(id)
+	}
+	return b.accounts.LoadEvent(ctx, calendar, id, series)
+}
+
+// Add puts a new event into the calendar that it names.
+func (b *Book) Add(ctx context.Context, e Entry) (Entry, error) {
+	if !IsOwn(e.Calendar) {
+		return b.accounts.AddEvent(ctx, e)
+	}
+	e.ID = ""
+	return b.saveOwn(e)
+}
+
+// Change makes the event with the ID of e what e says.
+func (b *Book) Change(ctx context.Context, e Entry) (Entry, error) {
+	if !IsOwn(e.Calendar) {
+		return b.accounts.ChangeEvent(ctx, e)
+	}
+	if e.ID == "" {
+		return Entry{}, ErrNoSuchEntry
+	}
+	return b.saveOwn(e)
+}
+
+func (b *Book) saveOwn(e Entry) (Entry, error) {
 	e, err := b.own.save(e)
 	if err != nil {
 		return Entry{}, err
@@ -130,8 +158,15 @@ func (b *Book) Save(e Entry) (Entry, error) {
 	return e, nil
 }
 
-// Remove deletes an event of the person's own with what was planned for it, or
-// takes one occurrence out of a series.
+// RemoveFrom deletes an event of a connected calendar that is in the state version. What
+// was planned for it stays for as long as for any event that is gone, because it can come
+// back: Google, for example, has a bin.
+func (b *Book) RemoveFrom(ctx context.Context, calendar, id, version string) error {
+	return b.accounts.RemoveEvent(ctx, calendar, id, version)
+}
+
+// Remove deletes an event that was made here with what was planned for it, or takes one
+// occurrence out of a series.
 func (b *Book) Remove(id string, occurrence *time.Time) error {
 	if err := b.own.remove(id, occurrence); err != nil {
 		return err

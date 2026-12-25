@@ -67,7 +67,7 @@ func newConnectedCalendars(dir string, secrets func(name string) calendar.Keeper
 		calendar.KindAddress: {Open: func(kept calendar.Keeper) calendar.Source { return ical.NewAddress(kept) }},
 		calendar.KindGoogle: {
 			Open: func(kept calendar.Keeper) calendar.Source { return google.New(service, kept) },
-			Ask: func(ctx context.Context, show func(string)) (string, error) {
+			Ask: func(ctx context.Context, _ calendar.Want, show func(string)) (string, error) {
 				app, err := c.googleApp()
 				if err != nil {
 					return "", err
@@ -79,7 +79,8 @@ func newConnectedCalendars(dir string, secrets func(name string) calendar.Keeper
 	if c.onMac {
 		kinds[calendar.KindMac] = calendar.Access{
 			Open: func(calendar.Keeper) calendar.Source { return mac.New(run) },
-			Ask: func(ctx context.Context, show func(string)) (string, error) {
+			// Whoever may read the calendars of a Mac may change them too.
+			Ask: func(ctx context.Context, _ calendar.Want, show func(string)) (string, error) {
 				show("") // macOS asks in a window of its own.
 				return "", mac.New(run).Allow(ctx)
 			},

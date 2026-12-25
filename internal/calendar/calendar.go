@@ -25,6 +25,29 @@ type Source interface {
 	Events(ctx context.Context, calendar string, from, to time.Time) ([]Event, error)
 }
 
+// A Writer is a [Source] whose events can be changed: those that the person organizes
+// and that invite nobody, so that nobody gets a mail for it. It asks for the event as it
+// is now before it changes it, and answers with [ErrFixed] when that is not such a one,
+// and with [ErrNoSuchEntry] when there is none any more.
+//
+// A calendar and an event have the IDs that the source gave them. A request that can have
+// been carried out although nothing says so ends with [ErrUnknown] and is not repeated.
+type Writer interface {
+	Source
+	// Load returns an event as it can be changed. With series it is the whole series to
+	// which the event belongs.
+	Load(ctx context.Context, calendar, id string, series bool) (Entry, error)
+	// Add puts a new event into a calendar, and returns it with the UID that it has
+	// there. Where a service lets others choose the ID of an event, it is the one of e, so
+	// that a second try does not make a second event.
+	Add(ctx context.Context, calendar string, e Entry) (Entry, error)
+	// Change makes the event with the ID of e what e says, and returns it as it is then.
+	// It ends with [ErrChanged] when the event is not in the state e.Version any more.
+	Change(ctx context.Context, calendar string, e Entry) (Entry, error)
+	// Remove deletes an event, as Change changes one.
+	Remove(ctx context.Context, calendar, id, version string) error
+}
+
 // A Calendar is one list of events with a name and a color.
 //
 //ts:export
@@ -35,6 +58,7 @@ type Calendar struct {
 	Color    string `json:"color,omitempty"` // as in "#0b8043", where the source gives one
 	Hidden   bool   `json:"hidden,omitzero"` // the person does not want to see it
 	Writable bool   `json:"writable,omitzero"`
+	OnlyRead bool   `json:"only_read,omitzero"` // it could be written to if the person allowed it
 }
 
 // An Event is something that takes place at a time. One of a series is one
@@ -44,6 +68,10 @@ type Calendar struct {
 type Event struct {
 	Calendar string `json:"calendar"` // the ID of its calendar
 	UID      string `json:"uid"`      // the same for each occurrence of a series
+	// ID is what a [Writer] finds this occurrence by. It is absent when the event cannot
+	// be changed here, and Fixed says why when its calendar can be written to.
+	ID    string `json:"id,omitempty"`
+	Fixed Fixed  `json:"fixed,omitempty"`
 	// Occurrence is when a series has it, and stays the same when only this one is
 	// moved. It is absent for an event that takes place once.
 	Occurrence *time.Time `json:"occurrence,omitempty"`
@@ -61,6 +89,17 @@ type Event struct {
 	Link   string   `json:"link,omitempty"` // the page of the event in its calendar
 	People []Person `json:"people,omitempty"`
 }
+
+// Fixed says why an event cannot be changed here.
+//
+//ts:export EventFixed
+type Fixed string
+
+// The reasons.
+const (
+	WithOthers  Fixed = "others"  // somebody else organizes it or takes part
+	SpecialKind Fixed = "special" // its service has rules of its own for it, as for a birthday
+)
 
 // A Person takes part in an event.
 //
