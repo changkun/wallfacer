@@ -23,13 +23,13 @@ describe('docs index generation', () => {
     expect(slugs.length).toBeGreaterThanOrEqual(10);
     const files = readdirSync(resolve(root, 'docs/guide'))
       .filter((f) => f.endsWith('.md'))
-      .map((f) => f.replace(/\.md$/, ''));
+      .map((f) => `guide/${f.replace(/\.md$/, '')}`);
     for (const slug of slugs) {
       expect(files, `reading order links ${slug}.md`).toContain(slug);
     }
     for (const file of files) {
-      if (file === 'usage') continue; // the index document itself
-      expect(slugs, `docs/guide/${file}.md is orphaned from the reading order`).toContain(file);
+      if (file === 'guide/usage') continue; // the index document itself
+      expect(slugs, `docs/${file}.md is orphaned from the reading order`).toContain(file);
     }
   });
 });

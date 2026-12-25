@@ -42,7 +42,7 @@ export function parseReadingOrder(md) {
     const link = trimmed.match(/\[([^\]]+)\]\(([\w-]+)\.md\)\.?\s*(.*)$/);
     if (link) {
       entries.push({
-        slug: link[2],
+        slug: `guide/${link[2]}`,
         title: link[1],
         section,
         desc: link[3].trim(),
@@ -55,7 +55,7 @@ export function parseReadingOrder(md) {
 // usage.md is the index document itself: it never appears in its own
 // Reading Order, but it is a real doc page, so it leads the index.
 export const USAGE_ENTRY = {
-  slug: 'usage',
+  slug: 'guide/usage',
   title: 'Usage Guide',
   section: 'Get Started',
   desc: 'Reading order and common workflows.',

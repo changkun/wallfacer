@@ -42,6 +42,9 @@ update. For everybody else little changes.
   `AUTH_AUDIENCE` nor `AUTH_CLIENT_ID` set, it took a sign-in that was made for any
   other service of latere.ai.
 
+- A page of the docs that the search finds by its title opens. It led to an address
+  that does not exist.
+
 - The console of a server in cloud mode no longer sends measurements of the browser
   to an address that does not exist.
 

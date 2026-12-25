@@ -86,6 +86,13 @@ describe('the search', () => {
     expect(useDockStore().terminalOpen).toBe(true);
   });
 
+  it('opens a page of the guide by its title', async () => {
+    const { router } = await open();
+    await fill(field(), 'mission control');
+    await press('Mission Control', document.querySelector('[aria-label="Docs"]')!);
+    expect(router.currentRoute.value.path).toBe('/docs/guide/mission-control');
+  });
+
   it('syncs the selected task, not the workspace', async () => {
     await open();
     await press('Sync');
