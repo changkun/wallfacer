@@ -5,7 +5,7 @@ import { defineStore } from 'pinia';
 import { computed, reactive, watch } from 'vue';
 import type { FileEntry } from '../api/types';
 import { api } from '../api/client';
-import { basename, parentOf } from '../lib/paths';
+import { basename, folderNames } from '../lib/paths';
 import { useConfigStore } from '../stores/config';
 import { reason } from '../ui/action';
 
@@ -65,12 +65,7 @@ export const useFileTreeStore = defineStore('fileTree', () => {
     }
   }, { immediate: true });
 
-  /** The name of each folder of the workspace, after its parent when two have the same. */
-  const names = computed(() => new Map(config.folders.map((root) => {
-    const name = basename(root);
-    const alone = config.folders.filter((other) => basename(other) === name).length === 1;
-    return [root, alone ? name : `${basename(parentOf(root))}/${name}`];
-  })));
+  const names = computed(() => folderNames(config.folders));
 
   const rows = computed(() => {
     const list: FileRow[] = [];
