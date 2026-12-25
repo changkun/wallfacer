@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"latere.ai/x/wallfacer/internal/pkg/gittree"
 )
@@ -69,6 +70,36 @@ func TestOf(t *testing.T) {
 	}
 	if of() != empty {
 		t.Error("a removed file does not show")
+	}
+}
+
+// Git tells by the times of a file and of the index whether it has to read the file. A
+// file that was changed in the same second as the index has the time that it had, so
+// the time of the index counts, and not that of a copy.
+func TestOf_ChangedInTheSameSecond(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	git(t, dir, "init", "-q")
+	git(t, dir, "config", "core.trustctime", "false") // a test cannot set that time
+	file, second := filepath.Join(dir, "a.txt"), time.Now().Add(-time.Hour).Truncate(time.Second)
+	at := func(path string) {
+		t.Helper()
+		if err := os.Chtimes(path, second, second); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, file, "one")
+	at(file)
+	git(t, dir, "add", "-A")
+	at(filepath.Join(dir, ".git", "index"))
+	one, err := gittree.Of(t.Context(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, file, "two")
+	at(file)
+	if two, err := gittree.Of(t.Context(), dir); err != nil || two == one {
+		t.Errorf("tree = %q, error %v, want another one than before the change", two, err)
 	}
 }
 
