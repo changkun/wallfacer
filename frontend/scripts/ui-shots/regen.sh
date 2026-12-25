@@ -17,14 +17,14 @@ for name in $GUIDE; do
   done
 done
 
-# The site and the README name four of them differently. The README shows light only.
-publish() { # <picture> <name on the site> <name in the README>
+# The site names four of them differently. The README shows two, light only.
+publish() { # <picture> <name on the site> [<name in the README>]
   cp "$shots/$1.png" "frontend/public/static/$2.png"
   cp "$shots/$1-dark.png" "frontend/public/static/$2-dark.png"
-  cp "$shots/$1.png" "assets/$3.png"
+  if [ $# -gt 2 ]; then cp "$shots/$1.png" "assets/$3.png"; fi
 }
 publish board overview-kanban overview-board
 publish plan overview-spec overview-spec
-publish task-changes oversight1 oversight1
-publish analytics usage usage
+publish task-changes oversight1
+publish analytics usage
 echo "Look at them with: git diff --stat docs/guide/images frontend/public/static assets"
