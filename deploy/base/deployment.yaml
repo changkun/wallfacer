@@ -53,13 +53,11 @@ spec:
                 secretKeyRef:
                   name: wallfacerd-cookie
                   key: AUTH_COOKIE_KEY
-            # Cloud coordination plane (presence, remote control, metadata
-            # projection, spec comments). REDIS is the shared latere-valkey for
-            # cross-replica ephemeral state; DATABASE_URL is the wallfacer
-            # Postgres for authoritative comments + projection rollups. Both are
-            # inert until the coordinator ships. Bumping `replicas` past 1 is
-            # gated on that code landing and on verifying the login/SSE paths are
-            # multi-replica-safe.
+            # What local instances share through this server. The comments on
+            # specs are kept in Postgres. The list of connected instances lives
+            # in the memory of the pod, so more than one replica would each see
+            # a part of them. REDIS_URL is meant for that list, and the server
+            # does not read it yet.
             - name: WALLFACER_REDIS_URL
               valueFrom:
                 secretKeyRef:

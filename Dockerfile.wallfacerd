@@ -10,9 +10,7 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN rm -rf frontend/dist
-# main.go's `//go:embed all:frontend/dist` must be satisfied for `go build .`;
-# the directory is otherwise empty in a clean build context.
+# main.go embeds frontend/dist, which .dockerignore keeps out of the context.
 COPY --from=frontend /src/dist frontend/dist/
 ARG VERSION=dev
 RUN CGO_ENABLED=0 go build -trimpath \
