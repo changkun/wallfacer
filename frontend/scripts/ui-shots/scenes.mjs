@@ -3,6 +3,7 @@
 // are found by the names a person sees.
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
 const press = (name) => (page) => button(page, name).first().click();
+const choose = (name) => (page) => page.getByRole('combobox', { name }).click();
 const keys = (...all) => async (page) => { for (const k of all) await page.keyboard.press(k); };
 const steps = (...all) => async (page) => { for (const s of all) await s(page); };
 
@@ -12,11 +13,29 @@ const WAITING = '44444444-4444-4444-8444-444444444444';
 const FAILED = '55555555-5555-4555-8555-555555555555';
 const BACKLOG = '66666666-6666-4666-8666-666666666666';
 const task = (id, tab) => `/board?task=${id}${tab ? `&tab=${tab}` : ''}`;
+const row = (name) => (page) => page.getByRole('treeitem', { name, exact: true }).first().click();
+const openFile = steps(press('Files'), row('specs'), row('README.md'));
+/** Writes into the open file, and into the same file on disk. */
+async function changeBoth(page) {
+  await page.locator('.cm-content').click();
+  await page.keyboard.type('mine ');
+  await page.evaluate(async () => {
+    const headers = { Authorization: `Bearer ${window.__WALLFACER__.serverApiKey}` };
+    const { workspaces } = await (await fetch('/api/config', { headers })).json();
+    const file = { workspace: workspaces[0], path: `${workspaces[0]}/specs/README.md` };
+    const text = await (await fetch(`/api/explorer/file?${new URLSearchParams(file)}`, { headers })).text();
+    await fetch('/api/explorer/file', { method: 'PUT', headers, body: JSON.stringify({ ...file, content: `${text}\n${Math.random()}\n` }) });
+  });
+  await page.getByText('This file was changed on disk').waitFor();
+}
 const SPEC = 'specs/shared/console-redesign.md';
 
 export const SCENES = {
   board: { at: '/board' },
   'board-files': { at: '/board', open: press('Files') },
+  'file-open': { at: '/board', open: openFile },
+  'file-changed': { at: '/board', open: steps(openFile, changeBoth) },
+  'task-prompts': { at: '/board', open: steps(press('Files'), press(/^Task prompts/)) },
   'new-task': { at: '/board', open: steps(keys('n'), press(/^More options/)) },
   trash: { at: '/board', open: press('Trash') },
   automation: { at: '/board', open: press(/^Automation/) },
@@ -34,6 +53,7 @@ export const SCENES = {
   plan: { at: `/plan?spec=${SPEC}` },
   whiteboard: { at: '/whiteboard', settle: 1500, foreign: '.excalidraw' },
   artifacts: { at: '/artifacts' },
+  'artifacts-list': { at: '/artifacts', open: choose('Artifact') },
   agents: { at: '/agent-graph' },
   routines: { at: '/routines' },
   mission: { at: '/mission' },
@@ -41,6 +61,8 @@ export const SCENES = {
   'analytics-time': { at: '/analytics?tab=time' },
   docs: { at: '/docs' },
   'docs-page': { at: '/docs/guide/board' },
+  'docs-section': { at: '/docs/guide/configuration#sign-in-and-cloud-oidc', settle: 1200 },
+  'docs-list': { at: '/docs', open: choose('Page of the docs'), narrow: true },
   settings: { at: '/settings' },
   'settings-harness': { at: '/settings?tab=harness' },
   'settings-appearance': { at: '/settings?tab=appearance' },
