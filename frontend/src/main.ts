@@ -26,19 +26,4 @@ export const createApp = ViteSSG(App, { routes }, ({ app, router, isClient }) =>
   app.directive('scrollfade', vScrollFade);
 
   if (isClient && isLocal) router.afterEach(rememberRoute);
-
-  // Browser RUM: only enable in cloud mode — that's the only deployment
-  // where the backend exposes /v1/telemetry/* (TelemetryProxy). Local-mode
-  // binaries (and dev) have no proxy, so initializing here would spam the
-  // console with 405s from every OTLP batch.
-  if (
-    isClient &&
-    import.meta.env.PROD &&
-    typeof window !== 'undefined' &&
-    window.__WALLFACER__?.mode === 'cloud'
-  ) {
-    // Lazy: otel + zone.js (~130 kB) would otherwise bloat the eager entry
-    // chunk for every user, including local mode where telemetry never runs.
-    void import('./telemetry').then(({ initTelemetry }) => initTelemetry('wallfacer-spa'));
-  }
 });
