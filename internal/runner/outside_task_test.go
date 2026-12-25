@@ -476,7 +476,7 @@ func TestRun_EndsWithItsTask(t *testing.T) {
 			b := newBench(t, []string{t.TempDir()}, taskRules(first, says("too late")))
 			task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
 			b.RunBackground(task.ID, "go", "", false)
-			waitUntil(t, "the agent works", func() bool { return len(b.taskLaunches()) == 1 })
+			runner.WaitUntil(t, "the agent works", func() bool { return len(b.taskLaunches()) == 1 })
 			if err := end(b.store, task.ID); err != nil {
 				t.Fatal(err)
 			}
