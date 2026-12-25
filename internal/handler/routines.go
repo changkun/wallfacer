@@ -215,6 +215,7 @@ func (h *Handler) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		RoutineSpawnFlow:       req.SpawnFlow,
 	}
 	req.apply(&opts)
+	setOwner(r, &opts)
 	task, err := s.CreateTaskWithOptions(r.Context(), opts)
 	if err != nil {
 		fail(w, r, failRoutineNotSaved, err)

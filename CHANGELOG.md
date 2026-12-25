@@ -34,6 +34,10 @@ committed: the commit log already holds that.
 
 ### Changed
 
+- A routine, the tasks it makes and the tasks made from specs belong to the
+  person who made them. They had no owner, so that members of an organization
+  did not find them on their board.
+
 - `GET /api/debug/runtime` lists the work that the server itself has in the
   background next to that of the agents.
 

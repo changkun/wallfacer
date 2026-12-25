@@ -271,6 +271,8 @@ func (h *Handler) fireRoutine(ctx context.Context, routineID uuid.UUID) {
 		MaxInputTokens:     routineTask.MaxInputTokens,
 		CustomPassPatterns: routineTask.CustomPassPatterns,
 		CustomFailPatterns: routineTask.CustomFailPatterns,
+		CreatedBy:          routineTask.CreatedBy,
+		OrgID:              routineTask.OrgID,
 	})
 	if err != nil {
 		logger.Handler.Warn("routine: create instance", "routine", routineID, "error", err)
