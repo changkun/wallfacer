@@ -115,7 +115,32 @@ Plan also looks for complete specs whose `affects` files have changed since. It 
 
 Select some text of a spec and press **Comment**. A comment belongs to the lines you selected; its card is beside them, and the lines are marked. Threads can be answered, resolved and opened again. **Resolved** shows the resolved ones too.
 
-Comments are shared with everybody who works on the repository, through a server that passes them on. The public one was switched off in October 2026, so comments need a server of your own, named in `WALLFACER_COORDINATION_URL`, and an account; see [Configuration](configuration.md). They are turned on under the text of a spec. When the lines of a comment are no longer in your copy of the spec, **Review** under the text lists it, to be resolved or filed away.
+They are turned on under the text of a spec. When the lines of a comment are no longer in your copy of the spec, **Review** under the text lists it, to be resolved or filed away.
+
+Comments are not kept in the repository. A comment server passes them on to everybody in your organization at latere.ai who works on the same repository, that is, whose folder has the same git remote. Without an organization, they reach only your own computers. To write and read comments you need:
+
+- a comment server, named in the variable `WALLFACER_COORDINATION_URL`, for example in `~/.wallfacer/.env`. There is no public one, so somebody in your team has to run it. Until the variable is set, the line under a spec says so.
+- a [sign-in](getting-started.md#signing-in) to latere.ai.
+
+### Running a comment server
+
+The same program is the server. On a computer that all of you can reach:
+
+```bash
+WALLFACER_DATABASE_URL='postgres://user:password@localhost:5432/wallfacer' wallfacer web -addr :8080
+```
+
+Without `WALLFACER_DATABASE_URL` it keeps the comments in memory, and a restart loses them. That is enough to try it out.
+
+Open the address of the server in a browser. The page shows the line that everybody adds to `~/.wallfacer/.env` before starting Wallfacer again:
+
+```bash
+WALLFACER_COORDINATION_URL=wss://comments.example.com/api/coordination/ws
+```
+
+Wallfacer presents your sign-in to this address. Outside your own network, put the server behind a proxy that adds HTTPS and lets WebSocket connections through; the address then begins with `wss://`. Name only a server whose owner you trust.
+
+Anyone with an account at latere.ai who can reach the server can connect to it. They see the comments of their own organization only. All variables of the server are in [Configuration](configuration.md#wallfacer-web).
 
 ## Documents without a header
 

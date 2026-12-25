@@ -6,9 +6,8 @@ package cli
 import (
 	"cmp"
 	"context"
-	"encoding/json/v2"
 	"flag"
-	"io/fs"
+	"html/template"
 	"log/slog"
 	"net/http"
 	"os"
@@ -16,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"latere.ai/x/pkg/authkit/jwt"
 	"latere.ai/x/pkg/authkit/oidc"
 	"latere.ai/x/pkg/health"
 	"latere.ai/x/pkg/otel"
@@ -23,20 +23,18 @@ import (
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/handler"
-	"latere.ai/x/wallfacer/internal/webserver"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// RunWeb starts the wallfacer web frontend server with OIDC authentication.
-func RunWeb(args []string, frontendFS fs.FS) {
-	if err := runWeb(args, frontendFS); err != nil {
+// RunWeb implements `wallfacer web`, the server that passes comments on specs
+// between people.
+func RunWeb(args []string) {
+	if err := runWeb(args); err != nil {
 		slog.Error("server error", "error", err)
 		os.Exit(1)
 	}
 }
 
-func runWeb(args []string, frontendFS fs.FS) error {
+func runWeb(args []string) error {
 	logger, shutdown, logsErr := otel.Bootstrap(context.Background(), otel.Config{ServiceName: "wallfacer-web", Version: Version})
 	if logsErr != nil {
 		logger.Warn("otlp logs init failed; continuing on stdout", "err", logsErr)
@@ -51,79 +49,11 @@ func runWeb(args []string, frontendFS fs.FS) error {
 		*addr = env
 	}
 
-	authCfg := oidc.Config{
-		AuthURL:      os.Getenv("AUTH_URL"),
-		ClientID:     os.Getenv("AUTH_CLIENT_ID"),
-		ClientSecret: os.Getenv("AUTH_CLIENT_SECRET"),
-		RedirectURL:  os.Getenv("AUTH_REDIRECT_URL"),
-		CookieKey:    os.Getenv("AUTH_COOKIE_KEY"),
-	}
-	if authCfg.AuthURL == "" {
-		authCfg.AuthURL = "https://auth.latere.ai"
-	}
-	// The login requests no audience: the session token is the issuer's and
-	// opens nothing here. What the API below takes is the actor token auth
-	// mints for this service's audience, AUTH_AUDIENCE (default: the client
-	// id), which a local instance mints from its session for every call.
-	authClient := oidc.New(authCfg)
-	apiAudience := cmp.Or(os.Getenv("AUTH_AUDIENCE"), authCfg.ClientID)
-
-	// JWT validator for the coordination WebSocket: a local instance dials with
-	// Authorization: Bearer <jwt>, validated on the same internal/auth path as
-	// every API request. Issuer/JWKS fall back to AuthURL derivatives.
-	jwtValidator := auth.BuildValidator(authCfg, os.Getenv("AUTH_JWKS_URL"), os.Getenv("AUTH_ISSUER"), apiAudience)
-
 	mux := http.NewServeMux()
-
-	// Coordination plane (accept side): terminate the one outbound WebSocket
-	// each signed-in, opted-in local instance dials. The registry it feeds is
-	// in-memory and ephemeral (the single-replica view); capability code reads
-	// it. Behind Auth so the principal is the validated JWT, never the manifest.
-	coordReg := coordinator.NewRegistry()
-	coord := coordinator.NewCoordinator(coordReg)
-	// Spec comments are cloud-authoritative (the one relay-not-mirror exception).
-	// The durable store is Postgres when WALLFACER_DATABASE_URL is set; otherwise
-	// an in-memory store (single-replica dev). Either way the capability mints
-	// ids, stamps the principal, and fans out per org+repo.
-	commentStore := newCommentStore(context.Background(), logger)
-	coord.SetCommentService(coordinator.NewCommentService(commentStore, coordReg))
-	mux.Handle("GET /api/coordination/ws", auth.Auth(jwtValidator, handler.RefuseSignedOut, http.HandlerFunc(coord.HandleWS)))
-
-	// Same-origin RUM ingest for the SPA; forwards browser OTLP to the
-	// in-cluster collector. POST-scoped to avoid a ServeMux conflict with the
-	// SPA's GET / fallback.
-	mux.Handle("POST /v1/telemetry/", otel.TelemetryProxy("/v1/telemetry"))
-
+	mux.HandleFunc("GET /{$}", serveWebHome)
+	mountCoordinator(mux, logger)
 	mountWebProbes(mux)
-
-	if authClient != nil {
-		mux.HandleFunc("GET /login", authClient.HandleLogin)
-		mux.HandleFunc("GET /callback", authClient.HandleCallback)
-		mux.HandleFunc("GET /logout", authClient.HandleLogout)
-		mux.HandleFunc("GET /logout/notify", authClient.HandleLogoutNotify)
-		mux.HandleFunc("GET /api/me", func(w http.ResponseWriter, r *http.Request) {
-			user := authClient.UserFromRequest(w, r)
-			if user == nil {
-				handler.RefuseSignedOut(w, r, nil)
-				return
-			}
-			w.Header().Set("Content-Type", "application/json")
-			w.Header().Set("Cache-Control", "no-store")
-			resp := struct {
-				*oidc.User
-				AuthURL string `json:"auth_url,omitempty"`
-			}{User: user, AuthURL: authClient.AuthURL()}
-			_ = json.MarshalWrite(w, resp, jsonopt.Write)
-		})
-		slog.Info("auth: OIDC enabled", "auth_url", authCfg.AuthURL)
-	} else {
-		slog.Info("auth: disabled (no AUTH_CLIENT_ID)")
-	}
-
 	handler.MountUnknownAPI(mux)
-	if err := webserver.Mount(mux, frontendFS, true, webserver.WritePage); err != nil {
-		slog.Warn("the frontend is not served", "error", err)
-	}
 
 	// otel.Handler wraps the mux with server-request tracing/metrics and the
 	// X-Trace-Id response header.
@@ -136,11 +66,76 @@ func runWeb(args []string, frontendFS fs.FS) error {
 	return otel.RunServer(ctx, srv, 10*time.Second, nil)
 }
 
-// mountWebProbes mounts the fleet's probe paths (pkg/health) on the web
-// mux, path by path because the SPA fallback owns the rest of it. The web
-// server has no dependency a probe should gate on, so readiness is always
-// ready. /healthz stays an alias of /livez for one release while the
-// manifest moves.
+// coordinatorPath is where a local instance connects.
+const coordinatorPath = "/api/coordination/ws"
+
+// mountCoordinator mounts the accept side of the coordination plane: it
+// terminates the one outbound WebSocket each signed-in, opted-in local instance
+// dials. The registry it feeds is in-memory and ephemeral (the single-replica
+// view). It stands behind Auth, so the principal is the validated JWT, never
+// the manifest.
+//
+// Comments are the one thing the coordinator keeps instead of passing on. They
+// are in Postgres when WALLFACER_DATABASE_URL is set and in memory otherwise.
+// Either way it mints the ids, stamps the principal, and fans out per org and
+// repository.
+func mountCoordinator(mux *http.ServeMux, logger *slog.Logger) {
+	registry := coordinator.NewRegistry()
+	coord := coordinator.NewCoordinator(registry)
+	coord.SetCommentService(coordinator.NewCommentService(newCommentStore(context.Background(), logger), registry))
+	mux.Handle("GET "+coordinatorPath, auth.Auth(webValidator(), handler.RefuseSignedOut, http.HandlerFunc(coord.HandleWS)))
+}
+
+// webValidator checks the tokens that local instances present. Such a token is
+// an actor token, which the sign-in service mints for one audience. An instance
+// asks for "wallfacer" unless it is configured otherwise, and so does this
+// server: without an audience, a token that a person gave to any other service
+// would open the comments here.
+func webValidator() *jwt.Validator {
+	return auth.BuildValidator(
+		oidc.Config{AuthURL: cmp.Or(os.Getenv("AUTH_URL"), "https://auth.latere.ai")},
+		os.Getenv("AUTH_JWKS_URL"),
+		os.Getenv("AUTH_ISSUER"),
+		cmp.Or(os.Getenv("AUTH_AUDIENCE"), os.Getenv("AUTH_CLIENT_ID"), "wallfacer"),
+	)
+}
+
+// webHome is all that this server shows in a browser.
+var webHome = template.Must(template.New("home").Parse(`<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wallfacer comment server</title>
+<h1>Wallfacer comment server</h1>
+<p>This server shares comments on specs between people who run Wallfacer. It has no console.</p>
+<p>To connect to it, start Wallfacer with this variable, or add the line to <code>~/.wallfacer/.env</code>, and sign in:</p>
+<pre>WALLFACER_COORDINATION_URL={{.}}</pre>
+</html>
+`))
+
+// serveWebHome says what this server is and how to connect to it.
+func serveWebHome(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = webHome.Execute(w, coordinatorAddress(r)) // the browser went away
+}
+
+// coordinatorAddress is the address of the coordinator as the sender of r
+// reaches this server. TLS usually ends at a proxy, which says so in
+// X-Forwarded-Proto.
+func coordinatorAddress(r *http.Request) string {
+	scheme := "ws"
+	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+		scheme = "wss"
+	}
+	return scheme + "://" + r.Host + coordinatorPath
+}
+
+// mountWebProbes mounts the fleet's probe paths (pkg/health) on the web mux.
+// The web server has no dependency a probe should gate on, so readiness is
+// always ready. /healthz is the former name of /livez.
 func mountWebProbes(mux *http.ServeMux) {
 	probes := health.Handler(health.Options{Version: Version, LegacyHealthz: true})
 	for _, p := range []string{"GET /livez", "GET /readyz", "GET /version", "GET /healthz"} {

@@ -76,7 +76,7 @@ An arrow means that one part uses another. Three directions are worth knowing:
 
 Every package says at its top what it is for: `go doc ./internal/runner` prints it. What other projects of latere.ai use as well, such as git commands, sign-in and the hub that passes changes on, is in the module `latere.ai/x/pkg`. Small helpers of this project alone are in `internal/pkg`.
 
-Beside this server, the same program contains the public site with the coordinator for shared comments (`wallfacer web`), and small commands that check the setup, create spec files and sign in.
+Beside this server, the same program contains the coordinator for shared comments (`wallfacer web`), and small commands that check the setup, create spec files and sign in.
 
 ## A Task From the First Click to the Merge
 

@@ -12,7 +12,7 @@ import (
 )
 
 //go:embed all:frontend/dist
-var vueDist embed.FS // vueDist holds the Vue SPA dist served by the web server.
+var vueDist embed.FS // vueDist holds the built console.
 
 //go:embed docs
 var docsFiles embed.FS // docsFiles holds the user-facing documentation served at /docs.
@@ -46,7 +46,7 @@ func main() {
 	case "auth":
 		cli.RunAuth(configDir, args)
 	case "web":
-		cli.RunWeb(args, vueDist)
+		cli.RunWeb(args)
 	case "-help", "--help", "-h":
 		cli.PrintUsage()
 	default:

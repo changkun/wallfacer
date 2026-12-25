@@ -8,7 +8,7 @@
 //	doctor   what is missing before tasks can run
 //	spec     creating and checking spec files
 //	auth     signing in to latere.ai
-//	web      wallfacerd, the public site and the coordinator of signed-in boards
+//	web      the coordinator, over which signed-in boards share comments on specs
 //
 // run and web put a server together from the other packages; what a request
 // does is in [latere.ai/x/wallfacer/internal/handler]. The table endpoints says

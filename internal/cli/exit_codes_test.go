@@ -37,7 +37,7 @@ func TestCommand_ExitHelper(t *testing.T) {
 	case "status":
 		RunStatus("", rest)
 	case "web":
-		RunWeb(rest, stubVueFS(t))
+		RunWeb(rest)
 	case "run":
 		RunServer("config", rest, stubVueFS(t), testDocsFS())
 	}

@@ -10,8 +10,7 @@ import (
 )
 
 // The web server serves the fleet's probe paths through pkg/health, with
-// /healthz kept as an alias of /livez for one release while the manifest
-// moves to the new paths.
+// /healthz as the former name of /livez.
 func TestWebProbes(t *testing.T) {
 	mux := http.NewServeMux()
 	mountWebProbes(mux)

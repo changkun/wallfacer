@@ -8,12 +8,12 @@ import (
 	"context"
 	"encoding/json/v2"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
-	"testing/fstest"
 	"time"
 
 	"golang.org/x/oauth2"
@@ -25,83 +25,85 @@ import (
 	"latere.ai/x/wallfacer/internal/speccomment"
 )
 
-// startWeb starts `wallfacer web` against ids. The tokens its API takes are
-// the ones issued for audience.
+// startWeb starts `wallfacer web` against ids. Its API takes the tokens issued
+// for audience, or for the default one when that is empty.
 func startWeb(t *testing.T, ids *identityService, audience string) *liveServer {
 	t.Helper()
 	for k, v := range map[string]string{
-		"AUTH_URL": ids.URL, "AUTH_CLIENT_ID": "web-client", "AUTH_CLIENT_SECRET": "web-secret", "AUTH_AUDIENCE": audience,
-		"AUTH_ISSUER": "", "AUTH_JWKS_URL": "", "AUTH_REDIRECT_URL": "https://web.example/callback", "AUTH_COOKIE_KEY": "cookie-key",
+		"AUTH_URL": ids.URL, "AUTH_CLIENT_ID": "", "AUTH_AUDIENCE": audience, "AUTH_ISSUER": "", "AUTH_JWKS_URL": "",
 		"WALLFACERD_ADDR": "", "WALLFACER_DATABASE_URL": "",
 	} {
 		t.Setenv(k, v)
 	}
-	const page = `<html><title>Wallfacer</title><script src="/assets/app-1a.js"></script></html>`
-	frontend := fstest.MapFS{
-		"frontend/dist/index.html":       {Data: []byte(page)},
-		"frontend/dist/app.html":         {Data: []byte(page)},
-		"frontend/dist/assets/app-1a.js": {Data: []byte("app()")},
-	}
-	return startCommand(t, func(addr string) { RunWeb([]string{"-addr", addr}, frontend) })
+	return startCommand(t, func(addr string) { RunWeb([]string{"-addr", addr}) })
 }
 
-func TestCommand_WebServesThePageAndProbes(t *testing.T) {
-	s := startWeb(t, newIdentityService(t), "wallfacer")
+// TestCommand_WebServesCommentsAlone holds that the server has a page that says
+// how to connect to it, the probes and the coordinator, and nothing else: no
+// console, no sign-in of its own, no telemetry proxy.
+func TestCommand_WebServesCommentsAlone(t *testing.T) {
+	s := startWeb(t, newIdentityService(t), "")
+	host := strings.TrimPrefix(s.URL, "http://")
 	for _, tt := range []struct {
 		path   string
 		status int
 		body   string
 	}{
-		{"/", http.StatusOK, "<title>Wallfacer</title>"},
-		{"/board/some/route", http.StatusOK, "<title>Wallfacer</title>"},
-		{"/assets/app-1a.js", http.StatusOK, "app()"},
-		{"/assets/gone.js", http.StatusNotFound, ""},
-		{"/favicon.ico", http.StatusNotFound, ""},
+		{"/", http.StatusOK, "WALLFACER_COORDINATION_URL=ws://" + host + "/api/coordination/ws"},
 		{"/livez", http.StatusOK, ""},
 		{"/readyz", http.StatusOK, ""},
+		{"/board", http.StatusNotFound, ""},
+		{"/install", http.StatusNotFound, ""},
+		{"/login", http.StatusNotFound, ""},
+		{"/callback", http.StatusNotFound, ""},
+		{"/logout", http.StatusNotFound, ""},
+		{"/logout/notify", http.StatusNotFound, ""},
+		{"/favicon.ico", http.StatusNotFound, ""},
 	} {
 		if resp, body := s.do(t, http.MethodGet, tt.path, ""); resp.StatusCode != tt.status || !strings.Contains(body, tt.body) {
 			t.Errorf("GET %s = %d %q, want %d %q", tt.path, resp.StatusCode, body, tt.status, tt.body)
 		}
 	}
-	s.fails(t, http.MethodGet, "/api/me", http.StatusUnauthorized, "sign_in_required")
+	if resp, _ := s.do(t, http.MethodPost, "/v1/telemetry/v1/traces", "{}"); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("POST /v1/telemetry/v1/traces = %d, want 404", resp.StatusCode)
+	}
+	s.fails(t, http.MethodGet, "/api/me", http.StatusNotFound, "unknown_endpoint")
 	s.fails(t, http.MethodGet, "/api/coordination/ws", http.StatusUnauthorized, "sign_in_required")
 }
 
-// TestCommand_WebSignIn follows a browser through the sign-in: to the sign-in
-// service, back with a code, and to the page it came from as a known user.
-func TestCommand_WebSignIn(t *testing.T) {
+// TestCommand_WebTakesItsOwnTokens holds that a server on which no audience is
+// configured takes the tokens that `wallfacer run` asks for by default, and
+// none that was issued for another service.
+func TestCommand_WebTakesItsOwnTokens(t *testing.T) {
 	ids := newIdentityService(t)
-	s := startWeb(t, ids, "wallfacer")
+	s := startWeb(t, ids, "")
+	for audience, want := range map[string]int{
+		"wallfacer":       http.StatusUpgradeRequired, // past the sign-in; this is no WebSocket
+		"another-service": http.StatusUnauthorized,
+	} {
+		s.key = ids.token(t, audience)
+		if resp, body := s.do(t, http.MethodGet, "/api/coordination/ws", ""); resp.StatusCode != want {
+			t.Errorf("a token for %s = %d %s, want %d", audience, resp.StatusCode, body, want)
+		}
+	}
+}
 
-	resp, _ := s.do(t, http.MethodGet, "/login?return_to=/docs", "")
-	to, err := url.Parse(resp.Header.Get("Location"))
-	if err != nil || resp.StatusCode != http.StatusFound || !strings.HasPrefix(to.String(), ids.URL+"/") {
-		t.Fatalf("login = %d to %q (%v), want a redirect to the sign-in service", resp.StatusCode, to, err)
-	}
-	if q := to.Query(); q.Get("client_id") != "web-client" || q.Get("redirect_uri") != "https://web.example/callback" {
-		t.Errorf("sign-in request = %v, want this client and its return address", q)
-	}
-
-	resp, body := s.withCookies(t, "/callback?code=c-1&state="+url.QueryEscape(to.Query().Get("state")), resp.Cookies())
-	if resp.StatusCode != http.StatusFound || resp.Header.Get("Location") != "/docs" {
-		t.Fatalf("callback = %d to %q: %s; want a redirect to /docs", resp.StatusCode, resp.Header.Get("Location"), body)
-	}
-
-	resp, body = s.withCookies(t, "/api/me", resp.Cookies())
-	var me struct {
-		Sub     string `json:"sub"`
-		Name    string `json:"name"`
-		AuthURL string `json:"auth_url"`
-	}
-	if err := json.Unmarshal([]byte(body), &me, jsonopt.Read); err != nil || resp.StatusCode != http.StatusOK {
-		t.Fatalf("/api/me = %d %s (%v)", resp.StatusCode, body, err)
-	}
-	if me.Sub != "u-1" || me.Name != "Ada" || me.AuthURL != ids.URL {
-		t.Errorf("/api/me = %+v, want u-1, Ada and the sign-in service", me)
-	}
-	if got := resp.Header.Get("Cache-Control"); got != "no-store" {
-		t.Errorf("Cache-Control of /api/me = %q, want no-store", got)
+// TestWebHome_Address holds which address the page names: the one that the
+// request came to, with TLS where a proxy ends it, and as text only.
+func TestWebHome_Address(t *testing.T) {
+	for _, tt := range []struct{ host, proto, want string }{
+		{"comments.example", "", "WALLFACER_COORDINATION_URL=ws://comments.example/api/coordination/ws<"},
+		{"comments.example", "https", "WALLFACER_COORDINATION_URL=wss://comments.example/api/coordination/ws<"},
+		{"x<script>alert(1)</script>", "", "ws://x&lt;script&gt;alert(1)&lt;/script&gt;/api/coordination/ws<"},
+	} {
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		r.Host = tt.host
+		r.Header.Set("X-Forwarded-Proto", tt.proto)
+		rec := httptest.NewRecorder()
+		serveWebHome(rec, r)
+		if body := rec.Body.String(); !strings.Contains(body, tt.want) {
+			t.Errorf("the page for %s (%s) lacks %q:\n%s", tt.host, tt.proto, tt.want, body)
+		}
 	}
 }
 
@@ -146,8 +148,8 @@ func TestCommand_ForcedSignInReturnsToThePage(t *testing.T) {
 }
 
 // TestCommand_UnknownAPIAddress holds that an address under /api/ that a server
-// does not know is a failure a client can read, on either server and with or
-// without a sign-in, and never the page.
+// does not know is a failure a client can read, on either server, and never the
+// page.
 func TestCommand_UnknownAPIAddress(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -159,15 +161,7 @@ func TestCommand_UnknownAPIAddress(t *testing.T) {
 			ownSignIn(t)
 			return startRun(t, t.TempDir(), testDocsFS())
 		}, "/api/config", "GET, HEAD, PUT"},
-		{"web", func(t *testing.T) *liveServer { return startWeb(t, newIdentityService(t), "wallfacer") }, "/api/me", "GET, HEAD"},
-		{"web without a sign-in", func(t *testing.T) *liveServer {
-			for _, k := range []string{"AUTH_CLIENT_ID", "WALLFACERD_ADDR", "WALLFACER_DATABASE_URL"} {
-				t.Setenv(k, "")
-			}
-			s := startCommand(t, func(addr string) { RunWeb([]string{"-addr", addr}, stubVueFS(t)) })
-			s.fails(t, http.MethodGet, "/api/me", http.StatusNotFound, "unknown_endpoint")
-			return s
-		}, "/api/coordination/ws", "GET, HEAD"},
+		{"web", func(t *testing.T) *liveServer { return startWeb(t, newIdentityService(t), "") }, "/api/coordination/ws", "GET, HEAD"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -265,7 +259,7 @@ func startSignedInRun(t *testing.T, ids *identityService, web *liveServer, lines
 // stream and in the list. Opting out ends the connection.
 func TestCommand_SpecCommentRoundTrip(t *testing.T) {
 	ids := newIdentityService(t)
-	s := startSignedInRun(t, ids, startWeb(t, ids, "wallfacer"))
+	s := startSignedInRun(t, ids, startWeb(t, ids, ""))
 	s.waitForCoordination(t, coordination{State: "connected", OptedIn: true, SignedIn: true})
 	events := s.commentStream(t)
 
@@ -317,7 +311,7 @@ func TestCommand_SpecCommentRoundTrip(t *testing.T) {
 // added to the open workspace afterwards.
 func TestCommand_SpecCommentInAWorkspaceOpenedLater(t *testing.T) {
 	ids := newIdentityService(t)
-	s := startSignedInRun(t, ids, startWeb(t, ids, "wallfacer"))
+	s := startSignedInRun(t, ids, startWeb(t, ids, ""))
 	s.waitForCoordination(t, coordination{State: "connected", OptedIn: true, SignedIn: true})
 	events := s.commentStream(t)
 
@@ -379,7 +373,7 @@ func TestCommand_WithoutACommentServer(t *testing.T) {
 // env file as it does in the environment.
 func TestCommand_CoordinationOffInTheEnvFile(t *testing.T) {
 	ids := newIdentityService(t)
-	s := startSignedInRun(t, ids, startWeb(t, ids, "wallfacer"), "WALLFACER_COORDINATION=0")
+	s := startSignedInRun(t, ids, startWeb(t, ids, ""), "WALLFACER_COORDINATION=0")
 	s.waitForCoordination(t, coordination{State: "opted-out", SignedIn: true})
 }
 

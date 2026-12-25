@@ -186,7 +186,7 @@ Login flags: `-auth-url` (default `https://auth.latere.ai`), `-client-id` (defau
 
 ### wallfacer web
 
-Start the cloud-mode server (`wallfacerd`): OIDC-authenticated SPA, coordination WebSocket acceptor, and spec comment store (Postgres via `WALLFACER_DATABASE_URL`, falling back to memory).
+Start a comment server. It shares [comments on specs](plan.md#comments) between people who work on the same repository, each with a Wallfacer of their own, and does nothing else: it has no console and runs no tasks. How to set one up is in [Plan](plan.md#running-a-comment-server).
 
 ```
 wallfacer web [flags]
@@ -196,7 +196,18 @@ wallfacer web [flags]
 |---|---|---|---|
 | `-addr` | `WALLFACERD_ADDR` | `:8080` | Listen address |
 
-Cloud deployment is documented in [Auth & Identity](../internals/auth-and-identity.md).
+It reads its settings from the environment only, not from `~/.wallfacer/.env`:
+
+| Variable | Default | Description |
+|---|---|---|
+| `WALLFACER_DATABASE_URL` | | PostgreSQL database for the comments. Without it, or when it cannot be reached at the start, comments are kept in memory and lost with a restart |
+| `WALLFACER_DATABASE_POOL_URL` | | Address of a connection pooler in front of that database, if there is one |
+| `AUTH_AUDIENCE` | `AUTH_CLIENT_ID`, or `wallfacer` | Whom a sign-in has to be meant for. It has to be the value that the connecting Wallfacers use, which is `wallfacer` unless they set `AUTH_AUDIENCE` or `AUTH_CLIENT_ID` |
+| `AUTH_URL` | `https://auth.latere.ai` | Service that signs people in |
+| `AUTH_JWKS_URL` | derived from `AUTH_URL` | Address of the public keys of that service |
+| `AUTH_ISSUER` | | Issuer a sign-in must come from; not checked when empty |
+
+`GET /` shows the value of `WALLFACER_COORDINATION_URL` that leads to the server. Behind a proxy it is right when the proxy passes on `Host` and sets `X-Forwarded-Proto`. `/livez` and `/readyz` are for health checks.
 
 ## Environment variables
 
@@ -265,11 +276,10 @@ All variables live in `~/.wallfacer/.env` unless set in the shell environment, w
 | `WALLFACER_REFINE_SESSIONS_LIMIT` | | Cap on retained refine sessions per task |
 | `WALLFACER_COORDINATION_URL` | | Address of the comment server that shares [comments on specs](plan.md#comments), `wss://<host>/api/coordination/ws`. Without it there are no comments, and Wallfacer connects to no such server |
 | `WALLFACER_COORDINATION` | on | Set `0` to keep a signed-in Wallfacer from connecting to the comment server until somebody turns comments on in Plan |
-| `WALLFACER_DATABASE_URL` | | Postgres DSN for cloud-mode spec comment storage |
 
 ### Sign-in and cloud (OIDC)
 
-A plain `wallfacer run` fills these with the public secret-less client against `https://auth.latere.ai`; explicit values take precedence. `AUTH_URL`, `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`, `AUTH_REDIRECT_URL`, `AUTH_COOKIE_KEY` (auto-generated at `~/.wallfacer/cookie-key` for the public client), `AUTH_ISSUER`, and `AUTH_JWKS_URL`. `WALLFACERD_ADDR` sets the cloud server address. Cloud deployment details are in [Auth & Identity](../internals/auth-and-identity.md).
+A plain `wallfacer run` fills these with the public secret-less client against `https://auth.latere.ai`; explicit values take precedence. `AUTH_URL`, `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`, `AUTH_REDIRECT_URL`, `AUTH_COOKIE_KEY` (auto-generated at `~/.wallfacer/cookie-key` for the public client), `AUTH_ISSUER`, and `AUTH_JWKS_URL`. How a server for several people behaves is in [Auth & Identity](../internals/auth-and-identity.md#cloud-mode).
 
 `AUTH_REDIRECT_URL` defaults to `http://localhost:<port>/callback` for the requested listen port. When that port is taken, for instance by another Wallfacer instance on the same machine, `wallfacer run` starts on a free port and the default callback URL no longer leads to it. Sign-in by browser redirect is off on such an instance: the server logs a warning at startup, `/login` and organization switching answer the error `redirect_sign_in_unavailable`, and the account menu shows the reason. Device-code sign-in from the account menu and `wallfacer auth login` work on any port. An explicitly set `AUTH_REDIRECT_URL` is used as given, whatever port the server is on.
 

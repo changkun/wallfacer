@@ -108,9 +108,9 @@ endif
 ui-test:
 	bash frontend/scripts/ui-shots/ui-test.sh
 
-# ---- wallfacerd (wf.latere.ai) ----
+# ---- wallfacer web, the comment server ----
 
-web-run: frontend-build                                                  ## Run wallfacerd locally (embedded SPA)
+web-run:                                                                 ## Run the comment server locally
 	go run . web -addr :8080
 
 web-dev:                                                                 ## Run wallfacerd dev stack (Go :8080 + Vite :5173)
