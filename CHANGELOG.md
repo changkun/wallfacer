@@ -721,6 +721,12 @@ you could do before you can still do.
 - Settings show the number of tasks that run at the same time as it is. Without
   a value of its own it said 5, while one task ran at a time.
 
+- Two folders of a workspace can have a spec at the same path. Mission Control
+  gave both the same place in its graph, with the lines of both, and a task made
+  from the second opened the spec of the first. Each now stands for itself, and
+  a task keeps the folder of its spec. `GET /api/graph` names the folder of a
+  spec in `workspace`, and a task has it in `spec_source_folder`.
+
 ## v0.6.1 - 2026-09-26
 
 ### Fixed

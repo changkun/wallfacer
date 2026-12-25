@@ -2,6 +2,8 @@
 // the address and the title of the browser's tab.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHead } from '@unhead/vue/client';
+import { h, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import type { ServerConfig, Task, Workspace } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
@@ -104,6 +106,26 @@ describe('the address', () => {
     await settle();
     expect(server.calls[0].call).toBe('POST /api/workspaces/two/activate');
     expect(router.currentRoute.value.fullPath).toBe('/board?task=a&ws=two');
+  });
+
+  it('keeps what a link names, although a page empties itself for another workspace', async () => {
+    serve({ 'POST /api/workspaces/two/activate': config('two'), 'GET /api/tasks': [] });
+    const page = { setup() {
+      const router = useRouter();
+      watch(() => useConfigStore().foldersKey, (_now, before) => { if (before) void router.push('/plan'); });
+      return () => null;
+    } };
+    let got!: ReturnType<typeof useWorkspaceAddress>;
+    const { router } = await show({ setup() {
+      got = useWorkspaceAddress();
+      return () => (got.opening.value ? null : h(page));
+    } }, { pinia, at: '/plan?spec=specs/a.md&ws=two' });
+    useConfigStore().server = config('one');
+    await settle();
+    await got.openAsked();
+    await settle();
+    expect(router.currentRoute.value.query).toEqual({ spec: 'specs/a.md', ws: 'two' });
+    expect(got.opening.value).toBe(false);
   });
 
   it('says when a link names a workspace that is not here', async () => {

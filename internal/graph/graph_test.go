@@ -317,3 +317,42 @@ func TestBuild_DanglingEdgesDropped(t *testing.T) {
 		t.Errorf("dangling edges should be dropped, got %+v", g.Edges)
 	}
 }
+
+// Two folders of a workspace can have a spec at the same path. Each is a node of
+// its own, and what it depends on is the one in its own folder.
+func TestBuild_SamePathInTwoFolders(t *testing.T) {
+	at := func(folder, path string, s spec.Spec) spec.NodeResponse {
+		s.Status = spec.StatusValidated
+		return spec.NodeResponse{Path: path, Workspace: folder, IsLeaf: true, Spec: &s}
+	}
+	after := spec.Spec{DependsOn: []string{"specs/a.md"}}
+	g := Build([]spec.NodeResponse{
+		at("/api", "specs/a.md", spec.Spec{}),
+		at("/api", "specs/b.md", after),
+		at("/web", "specs/a.md", spec.Spec{DispatchedTaskID: new(t1.String())}),
+		at("/web", "specs/c.md", after),
+		at("/docs", "specs/d.md", after),
+	}, []store.Task{{ID: t1, Status: store.TaskStatusBacklog}}, false)
+
+	var folders []string
+	seen := map[string]bool{}
+	for _, n := range g.Nodes {
+		if seen[n.ID] {
+			t.Errorf("two nodes have the ID %q", n.ID)
+		}
+		seen[n.ID] = true
+		folders = append(folders, n.Workspace)
+	}
+	if want := []string{"/api", "/api", "/web", "/web", "/docs", ""}; !reflect.DeepEqual(folders, want) {
+		t.Errorf("folders = %v, want %v", folders, want)
+	}
+	want := []Edge{
+		{From: "spec:/api/specs/a.md", To: SpecID("specs/b.md"), Kind: EdgeSpecDep},
+		{From: "spec:/web/specs/a.md", To: TaskID(t1.String()), Kind: EdgeDispatch},
+		{From: "spec:/web/specs/a.md", To: SpecID("specs/c.md"), Kind: EdgeSpecDep},
+		{From: "spec:/api/specs/a.md", To: SpecID("specs/d.md"), Kind: EdgeSpecDep},
+	}
+	if !reflect.DeepEqual(g.Edges, want) {
+		t.Errorf("edges = %v, want %v", g.Edges, want)
+	}
+}

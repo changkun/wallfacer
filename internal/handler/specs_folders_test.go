@@ -50,7 +50,11 @@ func TestSpecFolders_SamePathInTwoFolders(t *testing.T) {
 	wantStatus(second, spec.StatusValidated)
 
 	wantResponse(t, doSpecTransition(t, f.h, map[string]any{"action": "dispatch", "paths": []string{path}, "workspace": second}), http.StatusCreated, "")
-	SpecCompletionHook(func() []string { return folders }, nil)(f.tasks(t)[0])
+	task := f.tasks(t)[0]
+	if task.SpecSourcePath != path || task.SpecSourceFolder != second {
+		t.Errorf("the task is from %q in %q, want %q in %q", task.SpecSourcePath, task.SpecSourceFolder, path, second)
+	}
+	SpecCompletionHook(func() []string { return folders }, nil)(task)
 	wantStatus(f.ws, spec.StatusDrafted)
 	wantStatus(second, spec.StatusComplete)
 

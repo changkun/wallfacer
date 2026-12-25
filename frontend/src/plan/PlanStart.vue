@@ -27,7 +27,7 @@ import AgentChatPanel from '../chat/AgentChatPanel.vue';
   margin: 0 auto;
 }
 header {
-  padding: 24px 24px 16px;
+  padding: 24px 16px 16px;
 }
 h1 {
   margin: 0 0 8px;

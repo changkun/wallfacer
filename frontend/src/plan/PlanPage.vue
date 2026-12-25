@@ -44,9 +44,7 @@ onMounted(() => {
   void specs.fetchTree();
 });
 watch(() => config.foldersKey, (_now, before) => {
-  if (!before) return;
-  specs.clear();
-  void specs.fetchTree();
+  if (before) void specs.fetchTree();
 });
 
 const list = {

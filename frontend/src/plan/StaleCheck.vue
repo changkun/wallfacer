@@ -18,17 +18,17 @@ const dialog = useDialogStore();
 const asked = ref(false);
 const checking = ref(false);
 const failed = ref('');
+let last = 0;
 async function check() {
-  if (checking.value) return;
+  const mine = ++last;
   checking.value = true;
   failed.value = '';
   try {
     await specs.findStale();
   } catch (e) {
-    failed.value = `The specs were not checked. ${reason(e)}`;
-  } finally {
-    checking.value = false;
+    if (mine === last) failed.value = `The specs were not checked. ${reason(e)}`;
   }
+  if (mine === last) checking.value = false;
 }
 onMounted(check);
 watch(() => config.foldersKey, check);

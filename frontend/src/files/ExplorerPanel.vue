@@ -20,10 +20,11 @@ const LEAST = 200;
 // Drawn narrower than this, the panel closes.
 const CLOSES = 150;
 const most = () => Math.floor(window.innerWidth / 2);
-const width = ref(Number(getStored(WIDTH_KEY)) || USUAL);
+const fit = (to: number) => Math.min(most(), Math.max(LEAST, to));
+const width = ref(fit(Number(getStored(WIDTH_KEY)) || USUAL));
 
 function resize(to: number) {
-  width.value = Math.min(most(), Math.max(LEAST, to));
+  width.value = fit(to);
   setStored(WIDTH_KEY, String(width.value));
 }
 
@@ -41,11 +42,13 @@ function startDrag(e: PointerEvent) {
   drag.value = { x: e.clientX, width: width.value };
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
 }
 function endDrag() {
   drag.value = null;
   window.removeEventListener('pointermove', onMove);
   window.removeEventListener('pointerup', endDrag);
+  window.removeEventListener('pointercancel', endDrag);
 }
 onScopeDispose(endDrag);
 </script>
