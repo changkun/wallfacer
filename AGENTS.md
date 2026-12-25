@@ -18,6 +18,10 @@ commit what was left as it was.
   description below. Moving code and changing what it does are two commits.
 - Push to `main` directly once a full batch of work is complete and verified.
   This repository uses no pull requests.
+- Commit as the person you work for: author and committer are the maintainer as
+  `git log` names them, set with `git config user.name` and `user.email` before
+  the first commit. No commit names an agent, neither as its author nor in a line
+  such as `Co-Authored-By`, and none links to a session.
 - Clean up leftovers in follow-up commits: code without a caller, replaced
   files, documents that describe what is gone.
 - For a big feature, write the spec first, then implement.
