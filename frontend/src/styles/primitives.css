@@ -30,19 +30,8 @@ button {
   text-transform: uppercase;
   color: var(--ink-3);
 }
-.eyebrow-ico {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.eyebrow-ico svg {
-  flex: none;
-}
 .muted {
   color: var(--ink-3);
-}
-.tabular {
-  font-variant-numeric: tabular-nums;
 }
 .link {
   display: inline-flex;
@@ -91,6 +80,11 @@ button {
     color var(--dur-hover),
     border-color var(--dur-hover),
     opacity 0.14s;
+}
+@media (max-width: 720px) {
+  .btn {
+    min-height: 36px;
+  }
 }
 .btn:hover {
   background: var(--accent);
@@ -292,16 +286,6 @@ button {
   gap: 8px;
   padding: 11px 14px;
   border-top: 1px solid var(--rule);
-}
-.head-ico {
-  display: flex;
-  width: 22px;
-  height: 22px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--r-xs);
-  background: color-mix(in srgb, currentColor 13%, transparent);
 }
 .rows {
   display: flex;

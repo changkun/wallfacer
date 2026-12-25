@@ -12,16 +12,5 @@
 
 /* Z-index */
 .z-50 { z-index: 50; }
-
-/* Spacing */
-.gap-1\.5 { gap: 6px; }
-.gap-2 { gap: 8px; }
 .p-4 { padding: 16px; }
 .p-6 { padding: 24px; }
-.mt-2 { margin-top: 8px; }
-.mb-4 { margin-bottom: 16px; }
-
-/* Typography */
-.text-xs { font-size: var(--fs-10); }
-.text-v-muted { color: var(--ink-3); }
-.text-v-secondary { color: var(--ink-2); }

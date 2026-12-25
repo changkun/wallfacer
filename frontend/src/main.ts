@@ -17,8 +17,6 @@ import './styles/analytics.css';
 import './styles/settings-page.css';
 import './styles/task-detail.css';
 import './styles/mermaid.css';
-import './styles/diffs.css';
-import './styles/multi-turn.css';
 import './styles/search.css';
 import './styles/explorer.css';
 import './styles/spec-mode.css';

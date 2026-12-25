@@ -164,7 +164,7 @@ describe('primitives.css defines the shared classes', () => {
     '.pill', '.pill-neutral', '.pill-brand', '.pill-ok', '.pill-warn', '.pill-run', '.pill-err', '.pill-pub', '.pill-dot',
     '.card', '.card-pad', '.card-head', '.rows', '.row',
     '.seg', '.seg-btn', '.seg-btn.on',
-    '.field', '.eyebrow', '.link', '.muted', '.tabular', '.tabs', '.tab',
+    '.field', '.eyebrow', '.link', '.muted', '.tabs', '.tab',
   ])('defines %s', (sel) => {
     const esc = sel.replace(/[.:]/g, (c) => '\\' + c);
     expect(css).toMatch(new RegExp(`(^|[,\\s])${esc}(\\s|,|\\{)`, 'm'));
