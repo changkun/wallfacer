@@ -159,9 +159,6 @@ func TestGetConfig_ReturnsWorkspaces(t *testing.T) {
 	if workspaces[0].(string) != ws {
 		t.Errorf("expected workspace %q, got %q", ws, workspaces[0])
 	}
-	if got, ok := resp["workspace_browser_path"].(string); !ok || got != ws {
-		t.Fatalf("expected workspace_browser_path %q, got %#v", ws, resp["workspace_browser_path"])
-	}
 	groups, ok := resp["workspace_groups"].([]any)
 	if !ok || len(groups) == 0 {
 		t.Fatalf("expected workspace_groups array, got %#v", resp["workspace_groups"])
@@ -249,30 +246,6 @@ func TestGetConfig_PromotesActiveGroupToFront(t *testing.T) {
 	}
 	if fs := resp.WorkspaceGroups[0].Workspaces; !slices.Equal(fs, []string{ws}) {
 		t.Errorf("promoted group folders = %v, want %v", fs, []string{ws})
-	}
-}
-
-func TestGetConfig_UsesCWDForWorkspaceBrowserPathWithoutWorkspaces(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	cwd, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
-	w := httptest.NewRecorder()
-	h.GetConfig(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if got, ok := resp["workspace_browser_path"].(string); !ok || got != cwd {
-		t.Fatalf("expected workspace_browser_path %q, got %#v", cwd, resp["workspace_browser_path"])
 	}
 }
 
@@ -568,93 +541,6 @@ func TestUpdateConfig_AcceptsRetiredIdeationSchedulerFields(t *testing.T) {
 		if _, ok := resp[key]; ok {
 			t.Fatalf("update response included retired key %q", key)
 		}
-	}
-}
-
-func TestBrowseWorkspaces_HiddenFoldersExcludedByDefault(t *testing.T) {
-	t.Parallel()
-	h, ws := newTestHandlerWithWorkspaces(t)
-	hidden := filepath.Join(ws, ".hidden-repo")
-	visible := filepath.Join(ws, "visible-repo")
-	if err := os.MkdirAll(hidden, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(visible, 0o755); err != nil {
-		t.Fatal(err)
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/api/workspaces/browse?path="+ws, nil)
-	w := httptest.NewRecorder()
-	h.BrowseWorkspaces(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-
-	var resp struct {
-		Entries []workspaceBrowseEntry `json:"entries"`
-	}
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	for _, entry := range resp.Entries {
-		if entry.Name == ".hidden-repo" {
-			t.Fatal("expected hidden folder to be excluded by default")
-		}
-	}
-}
-
-func TestBrowseWorkspaces_AcceptsTrailingSlash(t *testing.T) {
-	t.Parallel()
-	h, ws := newTestHandlerWithWorkspaces(t)
-
-	req := httptest.NewRequest(http.MethodGet, "/api/workspaces/browse?path="+ws+"/", nil)
-	w := httptest.NewRecorder()
-	h.BrowseWorkspaces(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-
-	var resp struct {
-		Path string `json:"path"`
-	}
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if resp.Path != ws {
-		t.Fatalf("expected normalized path %q, got %q", ws, resp.Path)
-	}
-}
-
-func TestBrowseWorkspaces_HiddenFoldersIncludedWhenRequested(t *testing.T) {
-	t.Parallel()
-	h, ws := newTestHandlerWithWorkspaces(t)
-	hidden := filepath.Join(ws, ".hidden-repo")
-	if err := os.MkdirAll(hidden, 0o755); err != nil {
-		t.Fatal(err)
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/api/workspaces/browse?path="+ws+"&include_hidden=true", nil)
-	w := httptest.NewRecorder()
-	h.BrowseWorkspaces(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-
-	var resp struct {
-		Entries []workspaceBrowseEntry `json:"entries"`
-	}
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	found := false
-	for _, entry := range resp.Entries {
-		if entry.Name == ".hidden-repo" {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Fatal("expected hidden folder to be included when include_hidden=true")
 	}
 }
 
@@ -1949,77 +1835,6 @@ func TestConfig_DefaultHarnessIsTheOneThatRuns(t *testing.T) {
 				t.Errorf("default harness = %s, want %s", got, tc.want)
 			}
 		})
-	}
-}
-
-// --- MkdirWorkspace ---
-
-// jsonStr returns the JSON-encoded form of s (with surrounding quotes).
-// Needed for Windows paths that contain backslashes.
-func jsonStr(s string) string {
-	b, _ := json.Marshal(s, jsonopt.Write)
-	return string(b)
-}
-
-func TestMkdirWorkspace_CreatesDirectory(t *testing.T) {
-	t.Parallel()
-	h, ws := newTestHandlerWithWorkspaces(t)
-	body := `{"path":` + jsonStr(ws) + `,"name":"new-folder"}`
-	req := httptest.NewRequest(http.MethodPost, "/api/workspaces/mkdir", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.MkdirWorkspace(w, req)
-
-	if w.Code != http.StatusCreated {
-		t.Fatalf("expected 201, got %d: %s", w.Code, w.Body.String())
-	}
-	target := filepath.Join(ws, "new-folder")
-	info, err := os.Stat(target)
-	if err != nil {
-		t.Fatalf("expected directory to exist: %v", err)
-	}
-	if !info.IsDir() {
-		t.Fatal("expected a directory")
-	}
-	var resp map[string]string
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if resp["path"] != target {
-		t.Errorf("expected path %q, got %q", target, resp["path"])
-	}
-}
-
-// --- RenameWorkspace ---
-
-func TestRenameWorkspace_RenamesDirectory(t *testing.T) {
-	t.Parallel()
-	h, ws := newTestHandlerWithWorkspaces(t)
-	old := filepath.Join(ws, "old-name")
-	if err := os.Mkdir(old, 0755); err != nil {
-		t.Fatal(err)
-	}
-
-	body := `{"path":` + jsonStr(old) + `,"name":"new-name"}`
-	req := httptest.NewRequest(http.MethodPost, "/api/workspaces/rename", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.RenameWorkspace(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-	newPath := filepath.Join(ws, "new-name")
-	if _, err := os.Stat(old); !os.IsNotExist(err) {
-		t.Error("expected old directory to be gone")
-	}
-	if _, err := os.Stat(newPath); err != nil {
-		t.Fatalf("expected new directory to exist: %v", err)
-	}
-	var resp map[string]string
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if resp["path"] != newPath {
-		t.Errorf("expected path %q, got %q", newPath, resp["path"])
 	}
 }
 

@@ -105,7 +105,7 @@ func TestBuildMux_TasksOfAnotherPerson(t *testing.T) {
 		"StreamAgentMessages": "TestBuildMux_TaskOfAnotherPerson",
 	}
 	withoutTasks := []string{
-		"GetFiles", "BrowseWorkspaces", "ListWorkspaces",
+		"GetFiles", "ListWorkspaces",
 		"ListAgents", "GetAgent", "ListFlows", "GetFlow", "ListDefinitionProblems",
 		"GetSpecTree", "SpecTreeStream", "StaleCandidates", "ListSpecComments", "StreamSpecComments", "GetCoordinationStatus",
 		"ListArtifacts", "ServeArtifact", "ListDocs", "GetDoc", "SearchDocs", "ServeDocAsset",

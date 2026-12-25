@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 148,
+  "route_count": 145,
   "routes": [
     {
       "method": "GET",
@@ -76,15 +76,6 @@
       ]
     },
     {
-      "method": "GET",
-      "pattern": "/api/workspaces/browse",
-      "name": "BrowseWorkspaces",
-      "description": "List child directories for an absolute host path.",
-      "tags": [
-        "workspaces"
-      ]
-    },
-    {
       "method": "POST",
       "pattern": "/api/workspaces/pick-folder",
       "name": "PickFolder",
@@ -98,24 +89,6 @@
       "pattern": "/api/workspaces/open",
       "name": "OpenFolderAsWorkspace",
       "description": "Open the workspace that has exactly the folder at a path (\"~\" is the home folder), and create one when there is none.",
-      "tags": [
-        "workspaces"
-      ]
-    },
-    {
-      "method": "POST",
-      "pattern": "/api/workspaces/mkdir",
-      "name": "MkdirWorkspace",
-      "description": "Create a new directory under an absolute host path.",
-      "tags": [
-        "workspaces"
-      ]
-    },
-    {
-      "method": "POST",
-      "pattern": "/api/workspaces/rename",
-      "name": "RenameWorkspace",
-      "description": "Rename a directory at an absolute host path.",
       "tags": [
         "workspaces"
       ]

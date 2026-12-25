@@ -6,7 +6,6 @@ package handler
 import (
 	"context"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 
@@ -154,9 +153,8 @@ func (h *Handler) activeGroupInfos(ctx context.Context) []activeGroupInfo {
 //
 //ts:export ServerSettings
 type configResponse struct {
-	Version              string `json:"version"`
-	WorkspaceBrowserPath string `json:"workspace_browser_path"` // where the folder browser starts
-	PromptsDir           string `json:"prompts_dir"`
+	Version    string `json:"version"`
+	PromptsDir string `json:"prompts_dir"`
 
 	Workspaces      []string          `json:"workspaces"` // the folders of the open workspace
 	WorkspaceID     string            `json:"workspace_id"`
@@ -246,12 +244,6 @@ func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config
 		}
 	}
 
-	workspaceBrowserPath := ""
-	if len(workspaces) > 0 {
-		workspaceBrowserPath = workspaces[0]
-	} else if cwd, err := os.Getwd(); err == nil {
-		workspaceBrowserPath = cwd
-	}
 	payloadLimits := h.currentStore().GetPayloadLimits()
 	if len(workspaces) > 0 {
 		key := workspace.GroupKey(workspaces)
@@ -319,7 +311,6 @@ func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config
 
 	resp := configResponse{
 		Version:                h.version,
-		WorkspaceBrowserPath:   workspaceBrowserPath,
 		PromptsDir:             promptsDir,
 		Workspaces:             workspaces,
 		WorkspaceID:            h.activeWorkspaceID(),

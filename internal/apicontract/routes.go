@@ -86,11 +86,6 @@ var Routes = []Route{
 	// --- Workspace selection ---
 
 	{
-		Method: http.MethodGet, Pattern: "/api/workspaces/browse", Name: "BrowseWorkspaces",
-		Description: "List child directories for an absolute host path.",
-		Tags:        []string{"workspaces"},
-	},
-	{
 		Method: http.MethodPost, Pattern: "/api/workspaces/pick-folder", Name: "PickFolder",
 		Description: "Open the folder window of the operating system on the server's machine and return the chosen absolute path. 501 where it cannot be opened; folder_window of GET /api/workspaces says so beforehand.",
 		Tags:        []string{"workspaces"},
@@ -98,16 +93,6 @@ var Routes = []Route{
 	{
 		Method: http.MethodPost, Pattern: "/api/workspaces/open", Name: "OpenFolderAsWorkspace",
 		Description: "Open the workspace that has exactly the folder at a path (\"~\" is the home folder), and create one when there is none.",
-		Tags:        []string{"workspaces"},
-	},
-	{
-		Method: http.MethodPost, Pattern: "/api/workspaces/mkdir", Name: "MkdirWorkspace",
-		Description: "Create a new directory under an absolute host path.",
-		Tags:        []string{"workspaces"},
-	},
-	{
-		Method: http.MethodPost, Pattern: "/api/workspaces/rename", Name: "RenameWorkspace",
-		Description: "Rename a directory at an absolute host path.",
 		Tags:        []string{"workspaces"},
 	},
 	{

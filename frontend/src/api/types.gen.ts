@@ -320,27 +320,6 @@ export interface FlowStep {
   run_in_parallel_with?: string[];
 }
 
-/**
- * workspaceBrowseEntry describes a single directory entry returned by
- * BrowseWorkspaces, including whether it is a git repository.
- */
-export interface FolderEntry {
-  name: string;
-  path: string;
-  is_git_repo: boolean;
-}
-
-/** folderListing has the folders inside the one at Path. */
-export interface FolderListing {
-  path: string;
-  entries: FolderEntry[] | null;
-}
-
-/** folderPath is where a folder is. */
-export interface FolderPath {
-  path: string;
-}
-
 /** Events of the two streams. */
 export interface FoldersChanged {
   paths: string[] | null;
@@ -723,8 +702,6 @@ export interface Saved {
  */
 export interface ServerSettings extends AutomationSwitches {
   version: string;
-  /** where the folder browser starts */
-  workspace_browser_path: string;
   prompts_dir: string;
   /** the folders of the open workspace */
   workspaces: string[] | null;

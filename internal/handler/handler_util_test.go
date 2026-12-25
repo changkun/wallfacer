@@ -4,11 +4,6 @@
 package handler
 
 import (
-	"encoding/json/v2"
-	"net/http"
-	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -17,8 +12,6 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // --- currentWorkspaces fallback path ---
@@ -83,127 +76,6 @@ func TestIncAutoimplementPhase2Miss_WithRegistry(t *testing.T) {
 	h := newHandler(t, s, r, t.TempDir(), nil, reg)
 	// Should not panic and should increment the counter.
 	h.incAutoimplementPhase2Miss("auto-promote")
-}
-
-// --- BrowseWorkspaces ---
-
-func TestBrowseWorkspaces_ValidDir(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	dir := t.TempDir()
-	// Create a visible subdirectory.
-	if err := os.MkdirAll(filepath.Join(dir, "myrepo"), 0755); err != nil {
-		t.Fatal(err)
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/api/workspaces/browse?path="+dir, nil)
-	w := httptest.NewRecorder()
-	h.BrowseWorkspaces(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-	entries, ok := resp["entries"].([]any)
-	if !ok {
-		t.Fatalf("entries is not an array: %v", resp["entries"])
-	}
-	if len(entries) != 1 {
-		t.Errorf("expected 1 entry, got %d: %v", len(entries), entries)
-	}
-}
-
-func TestBrowseWorkspaces_HiddenFilesFiltering(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	dir := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(dir, ".hidden"), 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Join(dir, "visible"), 0755); err != nil {
-		t.Fatal(err)
-	}
-
-	// Without include_hidden – hidden dirs should be excluded.
-	req := httptest.NewRequest(http.MethodGet, "/api/workspaces/browse?path="+dir, nil)
-	w := httptest.NewRecorder()
-	h.BrowseWorkspaces(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", w.Code)
-	}
-	var resp1 map[string]any
-	_ = json.UnmarshalRead(w.Body, &resp1, jsonopt.Read)
-
-	entries1 := resp1["entries"].([]any)
-	if len(entries1) != 1 {
-		t.Errorf("expected 1 entry without hidden, got %d: %v", len(entries1), entries1)
-	}
-
-	// With include_hidden=true – both dirs should appear.
-	req2 := httptest.NewRequest(http.MethodGet, "/api/workspaces/browse?path="+dir+"&include_hidden=true", nil)
-	w2 := httptest.NewRecorder()
-	h.BrowseWorkspaces(w2, req2)
-	if w2.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", w2.Code)
-	}
-	var resp2 map[string]any
-	_ = json.UnmarshalRead(w2.Body, &resp2, jsonopt.Read)
-
-	entries2 := resp2["entries"].([]any)
-	if len(entries2) != 2 {
-		t.Errorf("expected 2 entries with hidden, got %d: %v", len(entries2), entries2)
-	}
-}
-
-func TestBrowseWorkspaces_FilesNotIncluded(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	dir := t.TempDir()
-	// Create a file and a directory – only directories should appear.
-	if err := os.WriteFile(filepath.Join(dir, "somefile.txt"), []byte("hello"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Join(dir, "subdir"), 0755); err != nil {
-		t.Fatal(err)
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/api/workspaces/browse?path="+dir, nil)
-	w := httptest.NewRecorder()
-	h.BrowseWorkspaces(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-	var resp map[string]any
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
-
-	entries := resp["entries"].([]any)
-	if len(entries) != 1 {
-		t.Errorf("expected only directory entry, got %d entries", len(entries))
-	}
-}
-
-func TestBrowseWorkspaces_EmptyDirReturnsEmptyEntries(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	dir := t.TempDir()
-
-	req := httptest.NewRequest(http.MethodGet, "/api/workspaces/browse?path="+dir, nil)
-	w := httptest.NewRecorder()
-	h.BrowseWorkspaces(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-	var resp map[string]any
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
-
-	if resp["path"] != dir {
-		t.Errorf("expected path=%q in response, got %q", dir, resp["path"])
-	}
 }
 
 // settle waits until the runner has no work in the background.
