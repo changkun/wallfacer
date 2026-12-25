@@ -34,6 +34,28 @@ func TestRunIsolatedRunsNoTestWithoutAHome(t *testing.T) {
 	}
 }
 
+// A temporary directory that is named from the current one gives a home that is
+// another one as soon as a test changes the directory.
+func TestRunIsolatedRunsNoTestInARelativeHome(t *testing.T) {
+	restoreEnvAfter(t)
+	presetGoEnv(t)
+	t.Chdir(t.TempDir())
+	for _, k := range []string{"TMPDIR", "TMP", "TEMP"} {
+		t.Setenv(k, ".")
+	}
+	var stderr bytes.Buffer
+	code := runIsolated(func() int {
+		t.Error("the run function was called")
+		return 0
+	}, &stderr)
+	if code != 1 || !strings.Contains(stderr.String(), "no test ran") {
+		t.Errorf("exit code = %d, diagnostics = %q; want 1 and the reason", code, stderr.String())
+	}
+	if left, err := os.ReadDir("."); err != nil || len(left) != 0 {
+		t.Errorf("left behind: %v, %v", left, err)
+	}
+}
+
 // TestRunIsolatedReportsAHomeItCannotRemove leaves a file in a directory that
 // refuses removal. The run keeps its own exit code and names what is left.
 func TestRunIsolatedReportsAHomeItCannotRemove(t *testing.T) {
