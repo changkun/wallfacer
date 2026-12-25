@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 175,
+  "route_count": 185,
   "routes": [
     {
       "method": "GET",
@@ -683,6 +683,96 @@
       "description": "Save the workspace's whiteboard scene JSON.",
       "tags": [
         "whiteboard"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/notes",
+      "name": "ListNotes",
+      "description": "The notes of the workspace, the latest first. q keeps those that have every word of it.",
+      "tags": [
+        "notes"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/notes",
+      "name": "CreateNote",
+      "description": "Make a note with a title, a text and a transcript, each of which can be left out.",
+      "tags": [
+        "notes"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/notes/{note}",
+      "name": "GetNote",
+      "description": "A note with what was proposed in it and what became of that.",
+      "tags": [
+        "notes"
+      ]
+    },
+    {
+      "method": "PUT",
+      "pattern": "/api/o/{org}/w/{workspace}/notes/{note}",
+      "name": "SaveNote",
+      "description": "Replace the title and the text of a note, unless it is not the named version any more.",
+      "tags": [
+        "notes"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "pattern": "/api/o/{org}/w/{workspace}/notes/{note}",
+      "name": "DeleteNote",
+      "description": "Delete a note with its files.",
+      "tags": [
+        "notes"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/transcript",
+      "name": "GetNoteTranscript",
+      "description": "Who said what in a note.",
+      "tags": [
+        "notes"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/transcript",
+      "name": "AddNoteTranscript",
+      "description": "Add a transcript to a note: plain text, .vtt or .srt.",
+      "tags": [
+        "notes"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/write-up",
+      "name": "WriteUpNote",
+      "description": "Have an agent without tools write a note up. The answer comes at once.",
+      "tags": [
+        "notes"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/proposals/{proposal}/task",
+      "name": "AcceptProposal",
+      "description": "Make a task in the backlog of what a note proposes, once.",
+      "tags": [
+        "notes"
+      ]
+    },
+    {
+      "method": "PUT",
+      "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/proposals/{proposal}",
+      "name": "DismissProposal",
+      "description": "Put aside what a note proposes, or take it back.",
+      "tags": [
+        "notes"
       ]
     },
     {

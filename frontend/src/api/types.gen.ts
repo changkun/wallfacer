@@ -809,6 +809,122 @@ export interface NamePatch {
   name: string;
 }
 
+/** A Note is what its folder has, apart from the transcript. */
+export interface Note {
+  /** the name of its folder */
+  id: string;
+  /** empty when it has none */
+  title: string;
+  /** Markdown, without the title */
+  text: string;
+  /** of the title and the text, see [Folder.Save] */
+  version: string;
+  /** Transcript is whether there is one, see [Folder.Lines]. */
+  transcript: boolean;
+  /** Broken is a note.json that cannot be read. What it has is missing here. */
+  broken?: boolean;
+  /** when it was said, or written down */
+  at: string;
+  people: string[] | null;
+  /** the one it comes from, as it was then */
+  event?: CalendarEvent;
+  write_up: NoteWriteUp;
+  proposals: NoteProposal[] | null;
+}
+
+/** An Entry is a note in a list. */
+export interface NoteEntry {
+  id: string;
+  title: string;
+  at: string;
+  people: string[] | null;
+  /** its first sentence */
+  about: string;
+  state: NoteWriteUpState;
+  /** proposals that nobody has decided about */
+  open: number;
+}
+
+/** noteLine is something that somebody said. */
+export interface NoteLine {
+  /** seconds from the beginning, when they are known */
+  at?: number;
+  speaker: string;
+  text: string;
+}
+
+/** A Link names a task or a spec of the workspace. */
+export interface NoteLink {
+  kind: NoteProposalKind;
+  /** of the task, or the path of the spec */
+  id: string;
+  /** of the spec */
+  folder?: string;
+  /**
+   * Title is empty for a task in a note: not everybody who may read the note may see
+   * every task.
+   */
+  title?: string;
+}
+
+/** noteList has the notes of a workspace, the latest first. */
+export interface NoteList {
+  notes: NoteEntry[] | null;
+}
+
+/** A Problem is why a write-up failed. */
+export type NoteProblem = 'interrupted' | 'limit' | 'no_agent' | 'no_answer' | 'no_form' | 'not_saved' | 'too_long';
+
+/**
+ * A Proposal is something to do that was found in a note. It becomes a task or a spec
+ * only when a person says so.
+ */
+export interface NoteProposal {
+  /** unique in its note */
+  id: string;
+  kind: NoteProposalKind;
+  title: string;
+  prompt: string;
+  /** who should do it */
+  for?: string;
+  /** Source is the sentence that it is about, and Found whether it was said. */
+  source: string;
+  found: boolean;
+  /** Same is what had this purpose before. */
+  same?: NoteLink;
+  dismissed?: boolean;
+  /** the ID of the task that it became */
+  task?: string;
+  /** the spec that was written for it */
+  spec?: NoteLink;
+}
+
+/** A Kind is what something to do should become. */
+export type NoteProposalKind = 'spec' | 'task';
+
+/** noteTranscript is what was said. */
+export interface NoteTranscript {
+  lines: NoteLine[] | null;
+}
+
+/** A WriteUp is how far the agent is that writes a note up. */
+export interface NoteWriteUp {
+  state: NoteWriteUpState;
+  /** Problem is why it failed. */
+  problem?: NoteProblem;
+  /** when it began, or ended */
+  since?: string;
+  /**
+   * Before and After are the versions of the note when the agent was done, without
+   * and with what it wrote.
+   */
+  before?: string;
+  after?: string;
+}
+
+/** A WriteUpState says whether a note was written up. */
+export type NoteWriteUpState = '' | 'done' | 'failed' | 'writing';
+
 /** A Notice is a short message for the person. */
 export interface Notice {
   id: string;
@@ -1231,10 +1347,10 @@ export interface RoutineTriggered {
 /**
  * SandboxActivity identifies which phase of a task a run of an agent belongs to.
  * The routing constants (Implementation through AgentSession) are used for
- * sandbox-per-activity configuration. Test and OversightTest are
+ * sandbox-per-activity configuration. Test, OversightTest, Review and Note are
  * usage-attribution-only values that appear in UsageBreakdown and turn logs.
  */
-export type SandboxActivity = 'agent-session' | 'commit_message' | 'implementation' | 'oversight' | 'oversight-test' | 'refinement' | 'review' | 'test' | 'testing' | 'title';
+export type SandboxActivity = 'agent-session' | 'commit_message' | 'implementation' | 'note' | 'oversight' | 'oversight-test' | 'refinement' | 'review' | 'test' | 'testing' | 'title';
 
 /**
  * sandboxTestResponse is the JSON body returned after running a sandbox
@@ -2058,6 +2174,11 @@ export interface Task {
    * to. Empty when the task does not say it.
    */
   spec_source_folder?: string;
+  /**
+   * NoteID is the note of the workspace that the task comes from, see internal/notes.
+   * The note may have been deleted since.
+   */
+  note_id?: string;
   /**
    * DependsOn lists UUIDs of tasks whose work must all have landed
    * before this task is eligible for auto-promotion.

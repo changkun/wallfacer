@@ -112,6 +112,18 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"AuthDevicePoll":   {serve: e.account.AuthDevicePoll},
 		"AuthDeviceCancel": {serve: e.account.AuthDeviceCancel},
 
+		// Notes, which are files on this computer.
+		"ListNotes":         {board: (*handler.Board).ListNotes},
+		"CreateNote":        {board: (*handler.Board).CreateNote, bodyLimit: constants.BodyLimitFile},
+		"GetNote":           {board: (*handler.Board).GetNote},
+		"SaveNote":          {board: (*handler.Board).SaveNote},
+		"DeleteNote":        {board: (*handler.Board).DeleteNote},
+		"GetNoteTranscript": {board: (*handler.Board).GetNoteTranscript},
+		"AddNoteTranscript": {board: (*handler.Board).AddNoteTranscript, bodyLimit: constants.BodyLimitFile},
+		"WriteUpNote":       {board: (*handler.Board).WriteUpNote},
+		"AcceptProposal":    {board: (*handler.Board).AcceptProposal, needsFolder: true},
+		"DismissProposal":   {board: (*handler.Board).DismissProposal},
+
 		// Shipping, and GitHub with the connection that the person made. Their
 		// credentials are on this computer.
 		"GetShipping":          {board: (*handler.Board).GetShipping},

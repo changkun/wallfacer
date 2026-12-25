@@ -476,6 +476,59 @@ var Routes = []Route{
 		Tags:        []string{"whiteboard"},
 	},
 
+	// --- Notes ---
+
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/notes", Name: "ListNotes",
+		Description: "The notes of the workspace, the latest first. q keeps those that have every word of it.",
+		Tags:        []string{"notes"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/notes", Name: "CreateNote",
+		Description: "Make a note with a title, a text and a transcript, each of which can be left out.",
+		Tags:        []string{"notes"},
+	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/notes/{note}", Name: "GetNote",
+		Description: "A note with what was proposed in it and what became of that.",
+		Tags:        []string{"notes"},
+	},
+	{
+		Method: http.MethodPut, Pattern: InWorkspace + "/notes/{note}", Name: "SaveNote",
+		Description: "Replace the title and the text of a note, unless it is not the named version any more.",
+		Tags:        []string{"notes"},
+	},
+	{
+		Method: http.MethodDelete, Pattern: InWorkspace + "/notes/{note}", Name: "DeleteNote",
+		Description: "Delete a note with its files.",
+		Tags:        []string{"notes"},
+	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/notes/{note}/transcript", Name: "GetNoteTranscript",
+		Description: "Who said what in a note.",
+		Tags:        []string{"notes"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/notes/{note}/transcript", Name: "AddNoteTranscript",
+		Description: "Add a transcript to a note: plain text, .vtt or .srt.",
+		Tags:        []string{"notes"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/notes/{note}/write-up", Name: "WriteUpNote",
+		Description: "Have an agent without tools write a note up. The answer comes at once.",
+		Tags:        []string{"notes"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/notes/{note}/proposals/{proposal}/task", Name: "AcceptProposal",
+		Description: "Make a task in the backlog of what a note proposes, once.",
+		Tags:        []string{"notes"},
+	},
+	{
+		Method: http.MethodPut, Pattern: InWorkspace + "/notes/{note}/proposals/{proposal}", Name: "DismissProposal",
+		Description: "Put aside what a note proposes, or take it back.",
+		Tags:        []string{"notes"},
+	},
+
 	// --- Git workspace operations ---
 
 	{

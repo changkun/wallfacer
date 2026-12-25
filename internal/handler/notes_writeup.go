@@ -1,0 +1,98 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"slices"
+
+	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/notes"
+	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/store"
+)
+
+var (
+	failNoteWriting = newFailure(http.StatusConflict, "note_being_written_up",
+		"The note is being written up already.")
+	failNoteWritten = newFailure(http.StatusConflict, "note_written_up",
+		"The note was written up already.")
+	failNoteEmpty = newFailure(http.StatusUnprocessableEntity, "note_empty",
+		"There is nothing to write up yet. Type something or add a transcript first.")
+)
+
+// WriteUpNote has an agent write up a note. The answer comes at once, and the note says
+// how far it is.
+func (b *Board) WriteUpNote(w http.ResponseWriter, r *http.Request) {
+	n, err := b.WriteUp(r.Context(), r.PathValue("note"))
+	answerNote(w, r, http.StatusAccepted, n, err)
+}
+
+// WriteUp has an agent write up a note in the background. ctx says who wants it, because
+// the agent is told of the tasks that they may see. The error is one of [notes.Folder.Begin];
+// how it ends is in the note.
+func (b *Board) WriteUp(ctx context.Context, id string) (notes.Note, error) {
+	folder, known := b.Notes(), b.knownWork(ctx)
+	n, err := folder.Begin(id)
+	if err != nil {
+		return n, err
+	}
+	b.goBackground("note", func() {
+		if err := folder.WriteUp(b.open, id, b.answerForNote, known); err != nil && !errors.Is(err, notes.ErrNotFound) {
+			logger.Handler.Warn("a note was not written up", "workspace", b.id, "note", id, "error", err)
+		}
+	})
+	return n, nil
+}
+
+// answerForNote is the [notes.Agent] of the workspace.
+func (b *Board) answerForNote(ctx context.Context, prompt string) (string, error) {
+	answer, err := b.runner.Answer(ctx, store.SandboxActivityNote, prompt)
+	if errors.Is(err, runner.ErrLimit) {
+		return "", &notes.AgentError{Problem: notes.AtLimit, Err: err}
+	}
+	if _, missing := errors.AsType[*executor.MissingBinaryError](err); missing {
+		return "", &notes.AgentError{Problem: notes.NoAgent, Err: err}
+	}
+	if err != nil {
+		return "", err
+	}
+	b.bookRound(b.key, answer.Usage)
+	return answer.Text, nil
+}
+
+// knownWork returns the open tasks that somebody may see, and the specs.
+func (b *Board) knownWork(ctx context.Context) []notes.Link {
+	var known []notes.Link
+	for _, t := range b.store.TasksForPrincipal(ctx, principalFrom(ctx), false) {
+		if !t.IsRoutine() && t.Status != store.TaskStatusDone && t.Status != store.TaskStatusCancelled {
+			known = append(known, notes.Link{Kind: notes.KindTask, ID: t.ID.String(), Title: t.Label()})
+		}
+	}
+	return append(known, b.knownSpecs()...)
+}
+
+// knownSpecs returns the specs of the workspace that are not archived.
+func (b *Board) knownSpecs() []notes.Link {
+	var known []notes.Link
+	for _, node := range b.specTree().Nodes {
+		if node.Spec.Status != spec.StatusArchived {
+			known = append(known, notes.Link{Kind: notes.KindSpec, ID: node.Path, Folder: node.Workspace, Title: node.Spec.Title})
+		}
+	}
+	return known
+}
+
+// withSpecs returns a note whose proposals name the specs that were written for them.
+func (b *Board) withSpecs(id string) (notes.Note, error) {
+	n, err := b.Notes().Read(id)
+	if err != nil || !slices.ContainsFunc(n.Proposals, notes.Proposal.WantsSpec) {
+		return n, err
+	}
+	return b.Notes().FindSpecs(id, b.knownSpecs())
+}

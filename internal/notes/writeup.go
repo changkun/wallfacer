@@ -268,7 +268,11 @@ func proposalsOf(todo []toDo, said string, has []Proposal, known []Link) []Propo
 			k = slices.IndexFunc(known, func(l Link) bool { return letters(l.Title) == title })
 		}
 		if k >= 0 {
-			p.Same = &known[k]
+			same := known[k]
+			if same.Kind == KindTask {
+				same.Title = ""
+			}
+			p.Same = &same
 		}
 		all = append(all, p)
 	}

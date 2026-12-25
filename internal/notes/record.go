@@ -132,7 +132,9 @@ type Link struct {
 	Kind   Kind   `json:"kind"`
 	ID     string `json:"id"`               // of the task, or the path of the spec
 	Folder string `json:"folder,omitempty"` // of the spec
-	Title  string `json:"title"`
+	// Title is empty for a task in a note: not everybody who may read the note may see
+	// every task.
+	Title string `json:"title,omitempty"`
 }
 
 // withPeople adds those who are not among the people yet.

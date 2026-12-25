@@ -213,7 +213,7 @@ func TestWriteUp_Same(t *testing.T) {
 	n = writeUp(t, f, n.ID, &answers{texts: []string{answer(t, "S.",
 		todo{Title: "Fix the login", Source: "Fix the login.", Same: "T1"}, todo{Title: "dark-mode", Source: "Dark mode.", Kind: "spec"}, todo{Title: "Rename", Source: "Rename."},
 	)}}, task, spec)
-	if p := n.Proposals; len(p) != 3 || p[0].Same == nil || *p[0].Same != task || p[1].Same == nil || *p[1].Same != spec || p[1].Kind != notes.KindSpec || p[2].Same != nil {
+	if p := n.Proposals; len(p) != 3 || p[0].Same == nil || *p[0].Same != (notes.Link{Kind: notes.KindTask, ID: "1"}) || p[1].Same == nil || *p[1].Same != spec || p[1].Kind != notes.KindSpec || p[2].Same != nil {
 		t.Errorf("the proposals are %+v", p)
 	}
 }
