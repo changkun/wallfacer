@@ -77,7 +77,7 @@ flowchart TD
 | `base` | Fetches, if work is published, and chooses the commit to build on | The line of the repository stops, see below |
 | `rebase` | Puts the task branch onto the base, in the working copy | The agent gets a message with the files in conflict and what came in |
 | `check` | Runs the command of the workspace, if there is one, on exactly what will be published | The agent gets a message with the end of the output |
-| `publish` | `git push origin <commit>:<target>` if work lands by a push | The remote has moved: `base` again. It refuses for another reason: a person |
+| `publish` | One function for each way in `publishers`. By a push it is `git push origin <commit>:<target>`, see [By a Pull Request](#by-a-pull-request) for the other two | The remote has moved: `base` again. It refuses for another reason: a person |
 | `here` | Moves the branch of the user's folder forward, or writes the files back to a folder without git | See [The User's Folder](#the-users-folder) |
 
 The first four steps are done for all repositories before the first one is published, because there is no way to push to two places at once. After that each repository goes its own way, and one that has the work keeps it whatever happens to the next.
@@ -85,6 +85,10 @@ The first four steps are done for all repositories before the first one is publi
 How work lands and the check are chosen for the workspace, and a repository can differ. `Workspace.ShippingFor` answers which choice holds for a folder. A repository without a remote named `origin` always lands on this computer.
 
 Each step begins by asking git what is there and not what was stored, so a landing that was interrupted starts again from the first step. `Landing.In` keeps the commits that are about to be published. If the target has them after a restart, the push had arrived.
+
+### By a Pull Request
+
+`publish` pushes the branch of the task and opens the pull request, or updates it. That is the end of the landing: the task leaves the line, waits, and holds up nobody while the host decides.
 
 ### The Base
 
