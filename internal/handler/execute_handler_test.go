@@ -17,14 +17,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-
 	"latere.ai/x/pkg/wait/waittest"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // waitForBackground sleeps for ms milliseconds to allow untracked background
@@ -296,17 +294,10 @@ func TestCompleteTask_WithSessionRestoresMissingWorktreeDir(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 
-	var updated *store.Task
-	for deadline := time.Now().Add(testwait.Limit); time.Now().Before(deadline); {
-		updated, _ = h.store.GetTask(ctx, task.ID)
-		if updated != nil && updated.Status == store.TaskStatusDone {
-			break
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	if updated == nil || updated.Status != store.TaskStatusDone {
-		t.Fatalf("expected done after restoring missing worktree, got %v", updated.Status)
-	}
+	waittest.For(t, testwait.Limit, func() bool {
+		updated, err := h.store.GetTask(ctx, task.ID)
+		return err == nil && updated.Status == store.TaskStatusDone
+	})
 }
 
 // --- WaitingToDone must go through commit pipeline ---
@@ -975,18 +966,10 @@ func TestRunCommitTransition_SuccessWithMock(t *testing.T) {
 	h.runCommitTransition(s, task.ID, "session-1", store.TriggerUser)
 
 	// Poll until the background goroutine completes the commit transition.
-	var updated *store.Task
-	for deadline := time.Now().Add(testwait.Limit); time.Now().Before(deadline); {
-		updated, _ = s.GetTask(ctx, task.ID)
-		if updated != nil && updated.Status == store.TaskStatusDone {
-			break
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	// MockRunner.Commit returns nil, so the task should reach done status.
-	if updated == nil || updated.Status != store.TaskStatusDone {
-		t.Errorf("expected done status, got %q", updated.Status)
-	}
+	waittest.For(t, testwait.Limit, func() bool {
+		updated, err := s.GetTask(ctx, task.ID)
+		return err == nil && updated.Status == store.TaskStatusDone
+	})
 }
 
 // --- Routine cascade cancel ---

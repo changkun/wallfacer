@@ -24,12 +24,11 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/envconfig"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // TestListTasks_Empty verifies that an empty store returns an empty JSON array.

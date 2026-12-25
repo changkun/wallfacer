@@ -94,8 +94,9 @@ type Manager struct {
 	// store.NewFileStore and can be replaced in tests to intercept created stores.
 	newStore func(dir string) (*store.Store, error)
 
-	storeOpenMu sync.Mutex // guards storeOpen
+	storeOpenMu sync.Mutex // guards storeOpen and onDelete
 	storeOpen   []func(Snapshot)
+	onDelete    []func(*store.Store)
 }
 
 // NewManager creates a Manager and switches to the initial workspace set.
@@ -402,6 +403,15 @@ func (m *Manager) OnStoreOpen(fn func(Snapshot)) {
 			fn(snap)
 		}
 	}
+}
+
+// OnDelete registers fn to run when a workspace is deleted, with the store of
+// its tasks, right before the store is wiped. It clears away what the tasks have
+// outside the store.
+func (m *Manager) OnDelete(fn func(*store.Store)) {
+	m.storeOpenMu.Lock()
+	defer m.storeOpenMu.Unlock()
+	m.onDelete = append(m.onDelete, fn)
 }
 
 func (m *Manager) runStoreOpen(snap Snapshot) {

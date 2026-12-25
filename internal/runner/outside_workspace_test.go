@@ -4,6 +4,7 @@
 package runner_test
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -100,5 +101,53 @@ func TestEdge_ConflictInAnotherRepository(t *testing.T) {
 	}
 	if got := readFile(filepath.Join(second, "README.md")); got != "task side\n" {
 		t.Errorf("README.md = %q, want the resolved text", got)
+	}
+}
+
+// TestEdge_ADeletedWorkspaceLeavesNothing checks that the tasks of a deleted
+// workspace take their worktrees and branches with them, whether the workspace
+// is on screen or closed, and that an agent at work is stopped. The repository
+// and the tasks of other workspaces stay.
+func TestEdge_ADeletedWorkspaceLeavesNothing(t *testing.T) {
+	t.Parallel()
+	mine, other := runner.NewRepo(t), runner.NewRepo(t)
+	b, mgr := newSwitchBench(t, mine, taskRules(reply{Hold: true}))
+	first := mgr.Snapshot().WorkspaceID
+	b.addWorktreeTask(store.TaskStatusFailed)
+	if _, err := mgr.Switch([]string{other}); err != nil {
+		t.Fatal(err)
+	}
+	if !b.store.IsClosed() {
+		t.Fatal("the first workspace is still open")
+	}
+	second := mgr.Snapshot().WorkspaceID
+	b.store, _ = mgr.Store()
+	running, _ := b.addWorktreeTask(store.TaskStatusInProgress)
+
+	if _, err := mgr.Delete(first); err != nil {
+		t.Fatal(err)
+	}
+	if got := git(t, mine, "worktree", "list") + git(t, mine, "branch"); strings.Contains(got, "task/") {
+		t.Errorf("the closed workspace leaves:\n%s", got)
+	}
+	if entries, err := os.ReadDir(b.WorktreesDir()); err != nil || len(entries) != 1 || !exists(filepath.Join(running.WorktreePaths[other], "README.md")) {
+		t.Errorf("folders = %v, %v, want that of the other workspace", entries, err)
+	}
+
+	b.RunBackground(running.ID, "go", "", false)
+	runner.WaitUntil(t, "the agent runs", func() bool { return len(b.launches()) == 1 })
+	if _, err := mgr.Delete(second); err != nil {
+		t.Fatal(err)
+	}
+	runner.WaitUntil(t, "the agent has ended", func() bool { return len(b.running()) == 0 })
+	b.settle()
+	if got := git(t, other, "worktree", "list") + git(t, other, "branch"); strings.Contains(got, "task/") {
+		t.Errorf("the open workspace leaves:\n%s", got)
+	}
+	if entries, err := os.ReadDir(b.WorktreesDir()); err != nil || len(entries) != 0 {
+		t.Errorf("folders = %v, %v, want none", entries, err)
+	}
+	if !exists(filepath.Join(mine, "README.md")) || !exists(filepath.Join(other, "README.md")) {
+		t.Error("a repository has lost its files")
 	}
 }

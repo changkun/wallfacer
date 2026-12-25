@@ -7,11 +7,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/envconfig"
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -326,6 +328,7 @@ func (m *Manager) Delete(id string) (Snapshot, error) {
 		}
 	}
 
+	m.clearTasks(target.DataKey)
 	m.wipeWorkspaceData(target.DataKey)
 	return m.Snapshot(), nil
 }
@@ -343,6 +346,33 @@ func firstActivatable(groups []Workspace) string {
 		return g.ID
 	}
 	return ""
+}
+
+// clearTasks runs what OnDelete registered. The store of a workspace that is not
+// open is opened for it.
+func (m *Manager) clearTasks(dataKey string) {
+	m.storeOpenMu.Lock()
+	fns := slices.Clone(m.onDelete)
+	m.storeOpenMu.Unlock()
+	dir := filepath.Join(m.dataDir, dataKey)
+	if len(fns) == 0 || dataKey == "" || m.dataDir == "" {
+		return
+	}
+	tasks, open := m.StoreForKey(dataKey)
+	if !open {
+		if _, err := os.Stat(dir); err != nil {
+			return // it was never opened
+		}
+		var err error
+		if tasks, err = m.newStore(dir); err != nil {
+			logger.Main.Warn("delete workspace: its tasks cannot be read, so their working copies stay", "dir", dir, "error", err)
+			return
+		}
+		defer tasks.Close()
+	}
+	for _, fn := range fns {
+		fn(tasks)
+	}
 }
 
 // wipeWorkspaceData closes the scoped store (if still open) and removes the

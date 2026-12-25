@@ -11,14 +11,13 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-
 	"latere.ai/x/pkg/routine"
+	"latere.ai/x/pkg/wait/waittest"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // installRoutineEngine replaces h.routineEngine with a version that
@@ -548,22 +547,15 @@ func TestTriggerRoutine_WithEngine_SpawnsInstance(t *testing.T) {
 	// Register in the engine so Trigger has an entry to act on.
 	h.reconcileRoutines(ctx)
 
-	// The engine Trigger dispatches fire on a goroutine. Wait for the
-	// instance task to appear rather than sleeping a fixed duration.
+	// The run is the last thing that a fire does.
 	h.routineEngine.Trigger(routineTask.ID)
+	waittest.For(t, testwait.Limit, func() bool { return len(mock.RunCalls()) == 1 })
 
 	wantTag := "spawned-by:" + routineTask.ID.String()
-	deadline := time.Now().Add(testwait.Limit)
-	for time.Now().Before(deadline) {
-		tasks, _ := s.ListTasks(ctx, false)
-		for _, tk := range tasks {
-			if slices.Contains(tk.Tags, wantTag) {
-				return // success
-			}
-		}
-		time.Sleep(5 * time.Millisecond)
+	instance, err := s.GetTask(ctx, mock.RunCalls()[0])
+	if err != nil || !slices.Contains(instance.Tags, wantTag) {
+		t.Fatalf("the task that runs is %+v, %v, want one tagged %s", instance, err, wantTag)
 	}
-	t.Fatalf("timed out waiting for Trigger to spawn instance")
 }
 
 // TestRoutineNextRunEqual covers the nullable-pointer comparison, the 500ms

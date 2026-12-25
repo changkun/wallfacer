@@ -5,7 +5,6 @@ package store
 
 import (
 	"context"
-	"errors"
 	"html"
 	"maps"
 	"slices"
@@ -17,10 +16,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 )
-
-// ErrRefinementAlreadyRunning is returned by StartRefinementJobIfIdle when a
-// refinement job is already in "running" state for the given task.
-var ErrRefinementAlreadyRunning = errors.New("refinement already running")
 
 // UpdateTaskWorktrees updates the worktree paths and branch name for a task.
 func (s *Store) UpdateTaskWorktrees(_ context.Context, id uuid.UUID, worktreePaths map[string]string, branchName string) error {
@@ -122,76 +117,6 @@ func (s *Store) UpdateTaskSnapshotDiffs(_ context.Context, id uuid.UUID, diffs m
 func (s *Store) UpdateTaskBaseCommitHashes(_ context.Context, id uuid.UUID, hashes map[string]string) error {
 	return s.mutateTask(id, func(t *Task) error {
 		t.BaseCommitHashes = maps.Clone(hashes)
-		return nil
-	})
-}
-
-// UpdateRefinementJob persists the current refinement job state.
-// Pass nil to clear the active refinement job.
-func (s *Store) UpdateRefinementJob(_ context.Context, id uuid.UUID, job *RefinementJob) error {
-	return s.mutateTask(id, func(t *Task) error {
-		if job != nil {
-			jobCopy := *job
-			t.CurrentRefinement = &jobCopy
-		} else {
-			t.CurrentRefinement = nil
-		}
-		return nil
-	})
-}
-
-// StartRefinementJobIfIdle atomically checks that no refinement is currently
-// running for the task and, if so, persists the new job. Returns
-// ErrRefinementAlreadyRunning without modifying the store when the existing
-// CurrentRefinement.Status == "running". If the existing job completed very
-// recently and recorded an error or output, it is also treated as still
-// in-flight to avoid concurrent duplicate starts during fast failure races.
-// The guard uses task.UpdatedAt so a just-completed runner job does not
-// immediately become eligible for a second start in a tight race.
-func (s *Store) StartRefinementJobIfIdle(_ context.Context, id uuid.UUID, job *RefinementJob) error {
-	return s.mutateTask(id, func(t *Task) error {
-		if t.CurrentRefinement != nil {
-			status := t.CurrentRefinement.Status
-			if status == RefinementJobStatusRunning {
-				return ErrRefinementAlreadyRunning
-			}
-			// Guard against fast failure/completion races: if a runner-sourced
-			// job just finished within the recent-complete window and produced
-			// a result or error, treat it as in-flight. Without this guard,
-			// a UI-triggered start could race with a runner failure that
-			// completes between the UI's "is idle?" check and its start call.
-			if t.CurrentRefinement.Source == "runner" && (status == RefinementJobStatusFailed || status == RefinementJobStatusDone) {
-				elapsed := time.Since(t.UpdatedAt)
-				if elapsed >= 0 && elapsed < constants.RefinementRecentCompleteWindow && (t.CurrentRefinement.Error != "" || t.CurrentRefinement.Result != "") {
-					return ErrRefinementAlreadyRunning
-				}
-			}
-		}
-		jobCopy := *job
-		t.CurrentRefinement = &jobCopy
-		return nil
-	})
-}
-
-// ApplyRefinement saves a refinement session and updates the task prompt.
-// The current prompt is pushed into PromptHistory before being replaced.
-// The CurrentRefinement job is cleared after applying.
-func (s *Store) ApplyRefinement(_ context.Context, id uuid.UUID, newPrompt string, session RefinementSession) error {
-	return s.mutateTask(id, func(t *Task) error {
-		session.ResultPrompt = newPrompt
-		t.PromptHistory = append(t.PromptHistory, t.Prompt)
-		t.RefineSessions = append(t.RefineSessions, session)
-		t.Prompt = newPrompt
-		t.CurrentRefinement = nil
-		return nil
-	})
-}
-
-// DismissRefinement clears the current refinement job without changing the prompt.
-// Used when the user chooses not to apply the refined prompt.
-func (s *Store) DismissRefinement(_ context.Context, id uuid.UUID) error {
-	return s.mutateTask(id, func(t *Task) error {
-		t.CurrentRefinement = nil
 		return nil
 	})
 }

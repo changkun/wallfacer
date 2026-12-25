@@ -56,47 +56,22 @@ func (r *Runner) sandboxForTaskActivity(task *store.Task, activity store.Sandbox
 	if task.Sandbox.IsValid() && !skip(task.Sandbox) {
 		return task.Sandbox
 	}
-	if sb := r.sandboxFromEnvForActivity(activity); sb != "" && !skip(sb) {
+	if sb := r.sandboxFromEnvForActivity(activity); !skip(sb) {
 		return sb
 	}
 	return harness.Default()
 }
 
-// sandboxFromEnvForActivity reads the env-file sandbox routing for a specific activity.
-// Falls back to cfg.DefaultSandbox when no activity-specific override is set.
-// Returns "" when the env file is absent or unparseable.
+// sandboxFromEnvForActivity returns the harness that the env file has for an
+// activity, or the default one without a file that can be read.
 func (r *Runner) sandboxFromEnvForActivity(activity store.SandboxActivity) harness.ID {
-	if r.envFile == "" {
-		return ""
-	}
-	cfg, err := envconfig.Parse(r.envFile)
-	if err != nil {
-		return ""
-	}
-	activity = store.SandboxActivity(strings.ToLower(strings.TrimSpace(string(activity))))
-	switch activity {
-	case activityImplementation:
-		if cfg.ImplementationSandbox != "" {
-			return cfg.ImplementationSandbox
-		}
-	case activityTesting:
-		if cfg.TestingSandbox != "" {
-			return cfg.TestingSandbox
-		}
-	case activityTitle:
-		if cfg.TitleSandbox != "" {
-			return cfg.TitleSandbox
-		}
-	case activityOversight:
-		if cfg.OversightSandbox != "" {
-			return cfg.OversightSandbox
-		}
-	case activityCommitMessage:
-		if cfg.CommitMessageSandbox != "" {
-			return cfg.CommitMessageSandbox
+	var cfg envconfig.Config
+	if r.envFile != "" {
+		if parsed, err := envconfig.Parse(r.envFile); err == nil {
+			cfg = parsed
 		}
 	}
-	return cfg.DefaultSandbox
+	return cfg.HarnessFor(activity)
 }
 
 // modelFromEnvForSandbox returns the default model that the env file sets for
