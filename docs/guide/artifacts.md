@@ -1,23 +1,30 @@
 # Artifacts
 
-The Artifacts gallery serves self-contained web pages that live in the workspace. Slide decks, reports, and one-off visualizations produced by an agent (or written by hand) open directly in the app, without a build step or a running process. Open it from the sidebar or navigate to `/artifacts`.
+Artifacts shows web pages that lie in your workspace: slides, a report, a chart that you can move. Agents make them when you ask, and you can put them there yourself. They need no build and no server of their own.
 
-## Where artifacts live
+## Where they come from
 
-Artifacts are read from the `artifacts/` directory at the root of the first workspace folder. Any file placed there with a web content type appears in the gallery, newest first. The typical file is a single self-contained `.html` document, but referenced assets (CSS, JavaScript, images, fonts) are served from the same directory as well.
+The page shows the files in the folder `artifacts` of the first folder of the workspace, its subfolders included. Its first lines name that folder.
 
-Chat and spec agents run with their working directory at the workspace root, so a request such as "create a slide deck as a single self-contained HTML file at `artifacts/deck.html`" lands the file exactly where the gallery reads it, and it appears immediately. A task agent works inside an isolated git worktree, so a task-produced artifact appears only after its branch is committed and merged.
+- An agent in [Chat](chat.md) or [Plan](plan.md) works in that folder. Ask for a page there, for example: "Make slides about our release plan as one HTML file at `artifacts/release-plan.html`."
+- A [task](board.md) works in a copy of its own. Its pages come here when its work is merged.
 
-## Opening an artifact
+New files appear within a few seconds.
 
-Selecting an artifact shows an inline preview and an **Open** action. The inline preview is a thumbnail rendered in a sandboxed frame. Full-screen viewing and keyboard controls (for a deck driven by arrow keys, for example) run in a dedicated browser tab opened with **Open**. A **Direct link** to the raw file is available for sharing the same-origin URL.
+## Looking at one
 
-Re-rendering an artifact in place is reflected on the next load; responses are not cached.
+The list at the top right has the pages first, the newest at the top, and then the other files, each with its size and age. The page that you choose is shown below. The address names it, so you can send a link to it.
 
-## What is served
+**Open in a new tab** shows it alone, for slides in full screen or a page with keys of its own.
 
-Only web content types are served: HTML, CSS, JavaScript, JSON, SVG, common image formats, and web fonts. Other files under `artifacts/` (source code, archives) are ignored by the gallery and are not reachable. File access is confined to the `artifacts/` directory, so paths that attempt to escape it, including symlinks, are rejected.
+When the file changes while you look at it, the page says so. **Show the new version** loads it. Until then it stays as it is, so that you do not lose your place.
 
-## Scope
+## What a page needs
 
-The gallery serves static files only. Applications that need a build step, a long-lived process, or a bound port are outside its scope. Artifacts are served from the app's own origin and can reach the app's authenticated endpoints, which is acceptable for local single-user use.
+A page should have everything in one HTML file: its styles, scripts and pictures. On a server with a key, which is the usual case, a page cannot load other files of the folder, because the browser asks for them without the key.
+
+Files that a browser can show are listed: HTML, CSS, JavaScript, JSON, text, XML, pictures and fonts. Other files are neither listed nor served, and nothing outside the folder can be reached, also not through a link.
+
+## Trust
+
+A page runs its scripts at the address of the console, and can do there what you can do. Open only pages that you or your agents have made.

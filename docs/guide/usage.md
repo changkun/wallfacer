@@ -24,8 +24,8 @@ Start here for the full reading order.
 - [Plan](plan.md). Spec mode: the spec tree, lifecycle states, dispatch, and planning conversations.
 - [Agent Graph](agent-graph.md). Defining agents, composing fleets, harness pinning, live traces.
 - [Routines](routines.md). Scheduled cards that spawn fresh tasks on an interval.
-- [Whiteboard](whiteboard.md). The free-form drawing canvas.
-- [Artifacts](artifacts.md). The gallery for self-contained pages produced in the workspace.
+- [Whiteboard](whiteboard.md). A drawing for each workspace, saved by itself.
+- [Artifacts](artifacts.md). Web pages that agents have made in the workspace.
 
 ### Operate
 
