@@ -3,6 +3,7 @@ import { alerts, control, field, fill, press, Refusal, settle, textIn, wordsOf }
 import { aPage, aPull, aRepository, commit, minutesAgo, openShipping as open, work } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import { useTaskStore } from '../stores/tasks';
+import { useDialogStore } from '../ui/dialog';
 import { useToastStore } from '../ui/toast';
 
 const rows = (section: string) => {
@@ -65,6 +66,21 @@ test('a branch that fails names the work that can be the reason', async () => {
   const notice = document.querySelector('[aria-label="main fails"]')!;
   expect(wordsOf(notice)).toMatch(/^main fails since .+33333333 store: one lock · from New logo or a commit without a taskChecksFix it$/);
   expect(control('New logo', notice).getAttribute('href')).toContain('task=t1');
+});
+
+test('a branch that fails because of one task can have it taken back', async () => {
+  const failure = { commit: commit(3), subject: 'store: one lock', since: minutesAgo(20), tasks: [{ id: 't1', title: 'New logo' }], others: false, repair: null };
+  const page = aPage({ repositories: [aRepository({ failure })] });
+  const task = aTask({ id: 't1', title: 'New logo', status: 'done', archived: true, commit_hashes: { '/code/tally': commit(3) } });
+  const back = aTask({ id: 't2', title: 'Take back: New logo', status: 'committing', takes_back: 't1' });
+  const server = await open(page, { 'GET /tasks/t1': task, 'POST /tasks/t1/take-back': back });
+  await press('Take back');
+  Object.assign(page.repositories[0], { failure: { ...failure, repair: { id: 't2', title: 'Take back: New logo' } } });
+  useDialogStore().accept();
+  await settle();
+  expect(server.sent('POST /tasks/t1/take-back')).toHaveLength(1);
+  expect(wordsOf(document.querySelector('[aria-label="main fails"]')!)).toContain('It is repaired in Take back: New logo');
+  expect(() => control('Take back')).toThrow();
 });
 
 test('a press has an agent repair the branch, and the page names the task', async () => {

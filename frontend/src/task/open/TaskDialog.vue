@@ -16,6 +16,7 @@ import { vMarker } from '../../ui/motion';
 import { useResource } from '../../ui/resource';
 import { dependencies, taskName } from '../dependencies';
 import { notesOf } from '../notes';
+import { takenBackBy } from '../takeBack';
 import TaskNotes from '../TaskNotes.vue';
 import ActivityTab from './ActivityTab.vue';
 import ChangesTab from './ChangesTab.vue';
@@ -92,7 +93,7 @@ const timeline = computed(() => timelineOf(spans.data.value ?? [], usage.data.va
 }));
 
 const status = computed(() => TASK_STATUS[props.task.status]);
-const notes = computed(() => (props.task.deleted_at ? [] : notesOf(props.task, { now: now.value, dependencies: dependencies(props.task, tasks.find) })));
+const notes = computed(() => (props.task.deleted_at ? [] : notesOf(props.task, { now: now.value, dependencies: dependencies(props.task, tasks.find), takenBack: takenBackBy(props.task.id, tasks.tasks) })));
 const age = computed(() => {
   const { task } = props;
   if (task.deleted_at) return `In the trash since ${dateTime(task.deleted_at, now.value)}${task.purge_at ? `, and gone for good after ${dateTime(task.purge_at, now.value)}` : ''}`;

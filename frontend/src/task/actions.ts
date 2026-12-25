@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router';
 import { api } from '../api/client';
 import type { Task, TaskRecord, TaskStatus } from '../api/types';
 import { canLeave, openPulls, waitsForHost } from '../landing/line';
+import { basename } from '../lib/paths';
 import { useConfigStore } from '../stores/config';
 import { inWorkspace } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
@@ -14,10 +15,11 @@ import { useDialogStore } from '../ui/dialog';
 import type { IconName } from '../ui/icons';
 import { dependencies, taskName } from './dependencies';
 import { outOfBudget } from './notes';
+import { hasLanded, takenBackBy } from './takeBack';
 
 export type TaskAction =
   | 'plan' | 'edit' | 'start' | 'resume' | 'test' | 'review' | 'done' | 'sync' | 'retry' | 'archive' | 'unarchive' | 'cancel' | 'delete'
-  | 'restore' | 'limits' | 'take-out';
+  | 'restore' | 'limits' | 'take-out' | 'take-back';
 
 export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; title: string; danger?: boolean }> = {
   plan: { label: 'Plan', icon: 'plan', title: 'Work on the prompt in a chat' },
@@ -34,11 +36,12 @@ export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; t
   restore: { label: 'Restore', icon: 'restore', title: 'Take it out of the trash' },
   limits: { label: 'Raise the limit', icon: 'budget', title: 'Allow more, and go on in the same session' },
   'take-out': { label: 'Take out', icon: 'back', title: 'Take it out of the line. It waits for you again' },
+  'take-back': { label: 'Take back', icon: 'back', title: 'Undo what it has changed. That lands like other work' },
   cancel: { label: 'Cancel', icon: 'stop', title: 'Stop the work and throw its changes away', danger: true },
   delete: { label: 'Delete', icon: 'trash', title: 'Move it to the trash', danger: true },
 };
 
-type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'stop_reason' | 'landing'>;
+type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'stop_reason' | 'landing' | 'commit_hashes'>;
 
 /** Whether an agent has a working copy for the task, with changes that are nowhere else. */
 const hasWork = (task: Pick<Task, 'worktree_paths'>) => Object.keys(task.worktree_paths ?? {}).length > 0;
@@ -65,7 +68,7 @@ export function actionsFor(task: State): TaskAction[] {
     committing: [canLeave(task) && 'take-out'],
     waiting: [!waitsForHost(task) && 'done', resume, 'test', !!task.session_id && 'review', copy && 'sync', 'cancel', 'delete'],
     failed: [resume, 'retry', copy && 'sync', 'cancel', 'delete'],
-    done: ['archive', 'retry', 'delete'],
+    done: ['archive', hasLanded(task) && 'take-back', 'retry', 'delete'],
     cancelled: ['retry', 'archive', 'delete'],
   };
   const main = mainActionFor(task);
@@ -126,6 +129,12 @@ export function useTaskActions() {
         });
         return message === null ? null : { message: message.trim() };
       }
+      case 'take-back': return agreed({
+        title: 'Take this work back?',
+        message: `A new task undoes what “${taskName(task)}” has changed in ${Object.keys(task.commit_hashes ?? {}).map(basename).join(' and ')}, and lands like other work. `
+          + 'What came later stays. Only files are taken back, not what the changes did while they were in use.',
+        confirmLabel: 'Take back',
+      });
       case 'cancel': return agreed({
         title: 'Cancel this task?',
         message: (hasWork(task)
@@ -164,6 +173,11 @@ export function useTaskActions() {
       case 'delete':
         await api('DELETE', inWorkspace(`/tasks/${task.id}`));
         return tasks.remove(task.id);
+      case 'take-back': {
+        const made = await api<Task>('POST', inWorkspace(`/tasks/${task.id}/take-back`));
+        tasks.put(made);
+        return made;
+      }
       default: return api('POST', inWorkspace(`/tasks/${task.id}/${what}`), body);
     }
   };
@@ -175,11 +189,19 @@ export function useTaskActions() {
     undo: (_, task, what) => shown(task, what === 'archive' ? { archived: false } : { deleted: false }),
   });
   const here = useAction(perform, {
-    ...options, done: (_, __, what) => (what === 'review' ? 'The review has started. It takes some minutes.' : ''),
+    ...options,
+    done: (answer, task, what) => {
+      if (what === 'review') return 'The review has started. It takes some minutes.';
+      if (what !== 'take-back') return '';
+      return (answer as Task).status === 'committing' ? `“${taskName(task)}” is undone. That lands now.` : `Later work has changed the same files, so an agent takes “${taskName(task)}” back.`;
+    },
   });
 
   /** What can be done with the task on this computer. */
-  const offered = (task: State) => actionsFor(task).filter((a) => a !== 'review' || config.server?.review_supported !== false);
+  const offered = (task: State & Pick<Task, 'id'>) => actionsFor(task).filter((a) => {
+    if (a === 'take-back') return !takenBackBy(task.id, tasks.tasks);
+    return a !== 'review' || config.server?.review_supported !== false;
+  });
   const busy = (task: Pick<Task, 'id'>) => away.busy(task.id) || here.busy(task.id);
 
   /** Answers whether it was done. */

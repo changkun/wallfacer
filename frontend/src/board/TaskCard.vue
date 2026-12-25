@@ -23,6 +23,7 @@ import { STEPS, TASK_ACTIONS, mainActionFor, useTaskActions, type TaskAction } f
 import { dependencies, taskName } from '../task/dependencies';
 import type { TaskPull } from '../shipping/state';
 import { notesOf } from '../task/notes';
+import { takenBackBy } from '../task/takeBack';
 import TaskNotes from '../task/TaskNotes.vue';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
@@ -60,7 +61,7 @@ watch(() => (props.task.status === 'backlog' ? props.task.depends_on ?? [] : [])
 const notes = computed(() => [
   ...(props.task.status === 'committing' ? [standing(props.task)] : []),
   // In the line, its place there is what holds it up.
-  ...notesOf(props.task, { now: now.value, dependencies: dependencies(props.task, tasks.find), pull: props.task.status === 'committing' ? undefined : props.pull }),
+  ...notesOf(props.task, { now: now.value, dependencies: dependencies(props.task, tasks.find), takenBack: takenBackBy(props.task.id, tasks.tasks), pull: props.task.status === 'committing' ? undefined : props.pull }),
 ]);
 // A pull request may be behind, unless its repository wants it otherwise, and then it says so itself.
 const late = computed(() => (waitsForHost(props.task) ? 0 : props.behind ?? 0));

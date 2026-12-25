@@ -22,6 +22,8 @@ export interface Note {
 export interface Around {
   now: number;
   dependencies: Dependency[];
+  /** The task that takes its work back. */
+  takenBack?: Pick<Task, 'status'>;
   /** Its pull request, and what holds that up, as far as GitHub has said so. */
   pull?: TaskPull;
 }
@@ -81,7 +83,7 @@ function unread({ inbox, status }: Task): Note | null {
   return { text: plural(messages, 'unread message'), tone: 'neutral', title: 'The agent reads what you wrote with its next turn' };
 }
 
-export function notesOf(task: Task, { now, dependencies, pull }: Around): Note[] {
+export function notesOf(task: Task, { now, dependencies, takenBack, pull }: Around): Note[] {
   const notes: (Note | null)[] = [];
   switch (task.status) {
     case 'backlog':
@@ -98,6 +100,9 @@ export function notesOf(task: Task, { now, dependencies, pull }: Around): Note[]
       if (task.landing?.stop) notes.push({ text: LANDING_PROBLEM[task.landing.stop.problem] ?? LANDING_PROBLEM.other, tone: 'err', title: task.landing.stop.text });
       if (outOfBudget(task)) notes.push({ text: FAILURE.budget_exceeded, tone: 'warn' });
       if (waitsForHost(task) && !pull) notes.push({ text: `Waits for ${openPulls(task).join(' and ') || 'its pull request'} to be merged`, tone: 'neutral', title: 'The task is done when GitHub has merged it' });
+      break;
+    case 'done':
+      if (takenBack) notes.push(takenBack.status === 'done' ? { text: 'Taken back', tone: 'pub' } : { text: 'Being taken back', tone: 'run' });
       break;
     case 'cancelled':
       notes.push({ text: 'Cancelled', tone: 'pub' });

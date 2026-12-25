@@ -21,6 +21,7 @@ import { useResource } from '../../ui/resource';
 import { TASK_ACTIONS, mainActionFor, useTaskActions } from '../actions';
 import { dependencies } from '../dependencies';
 import { inputTokens } from '../notes';
+import { takenBackBy } from '../takeBack';
 import RelatedTasks from './RelatedTasks.vue';
 import TaskLanding from './TaskLanding.vue';
 import TaskShipping from './TaskShipping.vue';
@@ -41,10 +42,15 @@ const main = computed(() => mainActionFor(props.task));
 const offered = computed(() => actions.offered(props.task));
 const inOrder = computed(() => [...offered.value].sort((a, b) => Number(b === main.value) - Number(a === main.value)));
 
-watch(() => props.task.depends_on ?? [], (ids) => {
+const takesBack = computed(() => (props.task.takes_back ? [props.task.takes_back] : []));
+watch(() => [...props.task.depends_on ?? [], ...takesBack.value], (ids) => {
   for (const id of ids) tasks.load(id).catch(() => { /* It stays unknown. */ });
 }, { immediate: true });
-const waitsFor = computed(() => dependencies(props.task, tasks.find));
+const related = (ids: string[]) => dependencies({ depends_on: ids }, tasks.find);
+const takenBack = computed(() => {
+  const by = takenBackBy(props.task.id, tasks.tasks);
+  return by ? related([by.id]) : [];
+});
 
 const harness = computed(() => props.task.sandbox || props.task.environment?.sandbox || config.server?.default_sandbox || 'claude');
 const model = computed(() => props.task.model_override || props.task.environment?.model_name || '');
@@ -81,7 +87,9 @@ const tags = computed(() => orderTags(props.task.tags ?? []));
     </section>
 
     <div class="side__rest">
-      <RelatedTasks title="Waits for" :tasks="waitsFor" />
+      <RelatedTasks title="Waits for" :tasks="related(task.depends_on ?? [])" />
+      <RelatedTasks title="Taken back by" :tasks="takenBack" />
+      <RelatedTasks title="Takes back" :tasks="related(takesBack)" />
       <TaskShipping :task="task" />
 
       <section>

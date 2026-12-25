@@ -9,6 +9,7 @@ import { taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import AgentButton from './AgentButton.vue';
 import CommitChecks from './CommitChecks.vue';
+import TakeBackButton from './TakeBackButton.vue';
 
 const props = defineProps<{ branch: string; folder: string; failure: Full<ShippingFailure> }>();
 defineEmits<{ changed: [] }>();
@@ -35,6 +36,7 @@ const since = computed(() => (now.value - Date.parse(props.failure.since) < DAY 
     </div>
     <div class="failure__actions">
       <button type="button" class="btn quiet" :aria-expanded="open" @click="open = !open">Checks</button>
+      <TakeBackButton v-if="!failure.repair && failure.tasks.length === 1 && !failure.others" :id="failure.tasks[0]!.id" @done="$emit('changed')" />
       <AgentButton v-if="!failure.repair" class="sm" :of="{ folder }" @told="$emit('changed')">Fix it</AgentButton>
     </div>
     <div v-if="open" class="failure__checks"><CommitChecks :folder="folder" :commit="failure.commit" @changed="$emit('changed')" /></div>

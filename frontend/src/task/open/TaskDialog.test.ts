@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
-import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn } from '../../../tests/page';
+import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../../tests/page';
 import { aTask, toTask } from '../../../tests/task';
 import type { TaskEvent, TaskRecord } from '../../api/types';
 import { useTaskStore } from '../../stores/tasks';
@@ -327,6 +327,15 @@ describe('the verification', () => {
 });
 
 describe('beside the task', () => {
+  it('stand the tasks that take its work back, and whose work it takes back', async () => {
+    const other = useTaskStore();
+    other.put(aTask({ id: 't2', title: 'Take back: Greeting', status: 'committing', takes_back: 't1' }));
+    await open({ status: 'done', takes_back: 't0' }, { 'GET /tasks/t0': aTask({ id: 't0', title: 'Hello', status: 'done' }) });
+    const list = (title: string) => wordsOf([...document.querySelectorAll('h3')].find((h) => h.textContent === title)!.closest('section')!);
+    expect(list('Taken back by')).toBe('Taken back byTake back: GreetingNot done');
+    expect(list('Takes back')).toBe('Takes backHelloDone');
+  });
+
   it('stand its facts', async () => {
     await open({
       model_override: 'claude-opus-4-6', branch_name: 'task/1', worktree_paths: { '/home/me/greeting': '/w' }, max_cost_usd: 2, tags: ['priority:high'],

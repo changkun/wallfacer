@@ -19,6 +19,11 @@ describe('the notes on a card', () => {
     expect(notes({ status: 'done' })).toEqual([]);
   });
 
+  it('say that work which has landed is taken back', () => {
+    expect(notes({ status: 'done' }, { takenBack: { status: 'committing' } })).toEqual(['run: Being taken back']);
+    expect(notes({ status: 'done' }, { takenBack: { status: 'done' } })).toEqual(['pub: Taken back']);
+  });
+
   it('say what a task in the backlog waits for', () => {
     expect(notes({}, on('open'))).toEqual(['warn: Waits for 1 task']);
     expect(notes({}, on('open', 'done', 'open'))).toEqual(['warn: Waits for 2 of 3 tasks']);
