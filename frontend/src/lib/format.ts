@@ -146,3 +146,9 @@ export function percent(ratio: number): string {
   if (ratio > 0 && ratio < 0.01) return '<1%';
   return `${Math.round(ratio * 100)}%`;
 }
+
+/** "1st", "2nd", "13th" */
+export function nth(n: number): string {
+  const ending = { one: 'st', two: 'nd', few: 'rd', other: 'th', zero: 'th', many: 'th' }[new Intl.PluralRules('en', { type: 'ordinal' }).select(n)];
+  return `${n}${ending}`;
+}

@@ -1,14 +1,14 @@
 // The words the console shows for the values the server sends. A screen never
 // prints a value itself. Each table must name every value of its type, so the
 // type check fails when the server gains one.
-import type { FailureCategory, HarnessID, Role, SandboxActivity, SignInFailure, TaskStatus } from '../api/types.gen';
+import type { FailureCategory, HarnessID, LandingProblem, LandingStep, Role, SandboxActivity, SignInFailure, TaskStatus } from '../api/types.gen';
 
 export type Tone = 'neutral' | 'run' | 'warn' | 'ok' | 'err' | 'pub';
 
 export const TASK_STATUS: Record<TaskStatus, { label: string; tone: Tone }> = {
   backlog: { label: 'Backlog', tone: 'neutral' },
   in_progress: { label: 'In progress', tone: 'run' },
-  committing: { label: 'Committing', tone: 'run' },
+  committing: { label: 'Landing', tone: 'run' },
   waiting: { label: 'Waiting', tone: 'warn' },
   done: { label: 'Done', tone: 'ok' },
   failed: { label: 'Failed', tone: 'err' },
@@ -25,6 +25,28 @@ export const FAILURE: Record<FailureCategory, string> = {
   commit_error: 'The changes could not be committed',
   model_credential_missing: 'No access to the model',
   unknown: 'Unknown reason',
+};
+
+/** What is done with accepted work until it is on its branch. */
+export const LANDING_STEP: Record<LandingStep, string> = {
+  commit: 'Committing',
+  base: 'Getting the latest changes',
+  rebase: 'Rebasing',
+  check: 'Checking',
+  publish: 'Pushing',
+  here: 'Merging',
+};
+
+/** Why accepted work has not landed, and a person has to decide. */
+export const LANDING_PROBLEM: Record<LandingProblem, string> = {
+  message: 'Needs a commit message',
+  commit: 'Git does not take the commit',
+  conflict: 'The conflict was not resolved',
+  check: 'The check fails',
+  in_the_way: 'Your changes are in the way',
+  refused: 'The remote refused it',
+  lost: 'The branch or the working copy is gone',
+  other: 'Did not land',
 };
 
 export const HARNESS: Record<HarnessID, string> = {

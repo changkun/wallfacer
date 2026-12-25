@@ -1,8 +1,9 @@
 // The one fact that a row of the shipping page tells: what holds the work up, or
 // how far it is. The first that is true counts, so the order is the message.
-import type { CheckCounts, CheckState, LandingStep, MergeWay, ShippingComing, ShippingDeployment, ShippingPage, ShippingProblem, ShippingPull, ShippingRepository, WorkflowRun } from '../api/types.gen';
+import type { CheckCounts, CheckState, MergeWay, ShippingComing, ShippingDeployment, ShippingPage, ShippingProblem, ShippingPull, ShippingRepository, WorkflowRun } from '../api/types.gen';
 import type { Full } from '../api/types';
-import { duration, plural } from '../lib/format';
+import { duration, nth, plural } from '../lib/format';
+import { LANDING_STEP } from '../lib/labels';
 
 export type Page = Full<ShippingPage>;
 export type Repository = Full<ShippingRepository>;
@@ -19,15 +20,6 @@ export const CHECK: Record<CheckState, Fact> = {
   no_result: { dot: 'none', text: 'No result' },
 };
 
-const STEP: Record<LandingStep, string> = {
-  commit: 'Is committed',
-  base: 'Gets the latest changes',
-  rebase: 'Is put on top of the latest changes',
-  check: 'Is checked here',
-  publish: 'Is sent',
-  here: 'Is merged here',
-};
-
 export const PROBLEM: Record<ShippingProblem, string> = {
   not_connected: 'Connect GitHub to see checks and pull requests.',
   connection_ended: 'GitHub ended the connection. Connect again to see checks and pull requests.',
@@ -36,12 +28,6 @@ export const PROBLEM: Record<ShippingProblem, string> = {
   no_answer: 'GitHub does not answer. This is what it said last.',
   not_read: 'Git could not read a repository, so this is not all of it.',
 };
-
-/** "1st", "2nd", "13th" */
-export function nth(n: number): string {
-  const ending = { one: 'st', two: 'nd', few: 'rd', other: 'th', zero: 'th', many: 'th' }[new Intl.PluralRules('en', { type: 'ordinal' }).select(n)];
-  return `${n}${ending}`;
-}
 
 const all = (c: CheckCounts) => c.passed + c.failed + c.running + c.no_result;
 
@@ -75,7 +61,7 @@ function ofPull(pull: Full<ShippingPull>, branch: string): Fact {
 
 /** What holds a piece of work up. branch is the one it is on its way to. */
 export function factOf(work: Pick<Coming, 'place' | 'step' | 'pull'>, branch: string): Fact {
-  if (work.place === 1 && work.step) return { dot: 'run', text: STEP[work.step] };
+  if (work.place === 1 && work.step) return { dot: 'run', text: LANDING_STEP[work.step] };
   if (work.place) return { dot: 'none', text: `${nth(work.place)} in line` };
   return work.pull ? ofPull(work.pull, branch) : { dot: 'none', text: '' };
 }

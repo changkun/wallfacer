@@ -36,7 +36,7 @@ test('each piece of work says the one thing that matters', async () => {
     'running 2 of 5 checks passed',
     'good Approved, 5 checks passed',
     'in review Waits for a review',
-    'checked here Is checked here',
+    'checked here Checking',
     'behind it 2nd in line',
     'far behind 13th in line',
   ]);
@@ -94,7 +94,7 @@ test('with several repositories each row names its own, and each has its own rel
     repositories: [aRepository(), aRepository({ folder: '/code/web', name: 'web', branch: 'trunk', waiting: [], by_tag: false, next: [], releases: [] })],
     coming: [work('queued', { place: 1, step: 'publish' }), work('page', { repository: 'web', pull: aPull({ conflict: true }) })],
   }));
-  expect(rows('On the way to its branch')).toEqual(['queued tally · Is sent', 'page #8 web · Conflicts with trunk']);
+  expect(rows('On the way to its branch')).toEqual(['queued tally · Pushing', 'page #8 web · Conflicts with trunk']);
   expect([...document.querySelectorAll('h2')].map((h) => h.textContent)).toEqual(['tally', 'web']);
 });
 
