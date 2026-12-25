@@ -524,6 +524,23 @@ export interface TaskPage {
   total: number;
 }
 
+/** taskPull is the open pull request of a task's branch. */
+export interface TaskPull {
+  number: number;
+  /** as GitHub names it */
+  state: string;
+  url: string;
+  draft: boolean;
+}
+
+/**
+ * taskPulls holds the open pull requests of the tasks, by task id. Tasks without
+ * one are left out.
+ */
+export interface TaskPulls {
+  pulls: Record<string, TaskPull> | null;
+}
+
 /**
  * taskRecord is a task that is live, archived (archived is true) or deleted
  * (deleted_at is set).
