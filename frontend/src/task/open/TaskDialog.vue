@@ -16,7 +16,7 @@ import { notesOf } from '../notes';
 import TaskNotes from '../TaskNotes.vue';
 import ActivityTab from './ActivityTab.vue';
 import ChangesTab from './ChangesTab.vue';
-import { attemptStart, runStart } from './events';
+import { attemptStart, presentOf, runStart } from './events';
 import HistoryTab from './HistoryTab.vue';
 import { isWorking, keepFresh } from './live';
 import OverviewTab from './OverviewTab.vue';
@@ -52,12 +52,17 @@ const selected = () => strip.value?.querySelector<HTMLElement>('[aria-selected="
 // On a phone the tabs are wider than the screen.
 const showSelected = () => selected()?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 onMounted(showSelected);
-watch(current, showSelected, { flush: 'post' });
-async function step(by: number) {
+// The tab is in the address, which changes a moment after the key.
+let byKeys = false;
+watch(current, () => {
+  showSelected();
+  if (byKeys) selected()?.focus();
+  byKeys = false;
+}, { flush: 'post' });
+function step(by: number) {
   const at = tabs.value.findIndex((t) => t.id === current.value);
+  byKeys = true;
   emit('update:tab', tabs.value[(at + by + tabs.value.length) % tabs.value.length].id);
-  await nextTick();
-  selected()?.focus();
 }
 
 const target = ref('');
@@ -75,6 +80,7 @@ const spans = keepFresh(useResource(async (signal) => (await api<{ spans: SpanRe
 const usage = useResource(async (signal) => (await api<TurnUsageRecord[] | null>('GET', `${at}/turn-usage`, undefined, signal)) ?? [], { reloadOn: changed });
 
 const history = computed(() => events.data.value ?? []);
+const present = computed(() => presentOf(history.value, props.task));
 const timeline = computed(() => timelineOf(spans.data.value ?? [], usage.data.value ?? [], {
   now: working() ? now.value : 0, working: working(), since: attemptStart(props.task),
 }));
@@ -114,10 +120,10 @@ const age = computed(() => {
           <AppIcon name="alert" /> <span>The history of the task could not be loaded, so parts of it may be missing here. {{ events.error.value }}</span>
           <button type="button" class="btn sm ghost" :disabled="events.loading.value" @click="events.reload()">Try again</button>
         </p>
-        <OverviewTab v-if="current === 'overview'" :task="task" :events="history" @goto="goto" />
-        <ActivityTab v-else-if="current === 'activity'" :task="task" :events="history" />
+        <OverviewTab v-if="current === 'overview'" :task="task" :events="present" @goto="goto" />
+        <ActivityTab v-else-if="current === 'activity'" :task="task" :events="present" />
         <ChangesTab v-else-if="current === 'changes'" :task="task" :target="target" @goto="goto" />
-        <VerificationTab v-else-if="current === 'verification'" :task="task" :events="history" />
+        <VerificationTab v-else-if="current === 'verification'" :task="task" :events="present" />
         <HistoryTab v-else-if="current === 'events'" :task="task" :events="history" />
         <TimelineTab v-else :of="spans" :timeline="timeline" />
       </div>

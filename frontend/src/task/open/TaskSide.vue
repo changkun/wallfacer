@@ -3,7 +3,8 @@
 // request, and its facts.
 import { computed, watch } from 'vue';
 import { RouterLink } from 'vue-router';
-import type { TaskRecord } from '../../api/types';
+import { api } from '../../api/client';
+import type { Flow, TaskRecord } from '../../api/types';
 import { orderTags } from '../../board/tagBadge';
 import { modelLabel } from '../../harness/harness';
 import { cost, count, dateTime, duration, exactCost, minutes, percent, tokens } from '../../lib/format';
@@ -15,6 +16,7 @@ import { useConfigStore } from '../../stores/config';
 import { useTaskStore } from '../../stores/tasks';
 import AppIcon from '../../ui/AppIcon.vue';
 import CopyButton from '../../ui/CopyButton.vue';
+import { useResource } from '../../ui/resource';
 import { TASK_ACTIONS, mainActionFor, useTaskActions } from '../actions';
 import { dependencies, type Dependency } from '../dependencies';
 import { inputTokens } from '../notes';
@@ -44,6 +46,10 @@ const STATE: Record<Dependency['state'], [string, Tone]> = {
 
 const harness = computed(() => props.task.sandbox || props.task.environment?.sandbox || config.server?.default_sandbox || 'claude');
 const model = computed(() => props.task.model_override || props.task.environment?.model_name || '');
+const ownFleet = computed(() => (props.task.flow_id && props.task.flow_id !== 'implement' ? props.task.flow_id : ''));
+const fleets = useResource(async (signal) => (ownFleet.value ? await api<Flow[] | null>('GET', '/api/flows', undefined, signal) ?? [] : []), { reloadOn: [ownFleet] });
+// One that has been deleted since is known by its short name alone.
+const fleet = computed(() => fleets.data.value?.find((f) => f.slug === ownFleet.value)?.name || ownFleet.value);
 const usage = computed(() => {
   const u = props.task.usage;
   return { input: inputTokens(u), cached: u.cache_read_input_tokens, output: u.output_tokens, cost: u.cost_usd };
@@ -88,7 +94,7 @@ const tags = computed(() => orderTags(props.task.tags ?? []));
         <dl>
           <dt>Harness</dt><dd>{{ labelOf(HARNESS, harness) }}</dd>
           <template v-if="model"><dt>Model</dt><dd :title="model">{{ modelLabel(model) }}</dd></template>
-          <template v-if="task.flow_id && task.flow_id !== 'implement'"><dt>Fleet</dt><dd>{{ task.flow_id }}</dd></template>
+          <template v-if="fleet"><dt>Fleet</dt><dd>{{ fleet }}</dd></template>
           <template v-if="working && task.turns"><dt>Worked for</dt><dd title="Without the time in which it waited">{{ duration(working) }}</dd></template>
           <template v-if="task.turns"><dt>Turns</dt><dd>{{ count(task.turns) }}</dd></template>
           <template v-if="usage.input || usage.output">
