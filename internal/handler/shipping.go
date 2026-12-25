@@ -34,6 +34,8 @@ const (
 	shippingAge = 20 * time.Second
 	// releaseLimit ends a release command. It has time to build and to sign.
 	releaseLimit = 30 * time.Minute
+	// landingLimit is how long a release command waits for work that lands.
+	landingLimit = 10 * time.Minute
 	// readAtOnce bounds the git commands that one page starts.
 	readAtOnce = 4
 )
@@ -55,6 +57,8 @@ var (
 		"The command works in the folder of the repository. The folder has to be on this commit, without uncommitted changes.")
 	failReleaseRunning = newFailure(http.StatusConflict, "release_in_progress",
 		"A release of this repository is being made. Wait until it is finished.")
+	failReleaseWaits = newFailure(http.StatusConflict, "release_waits_for_landing",
+		"Work has been landing in this repository for a long time, so nothing was released. Try again when it has landed.")
 	failReleaseRefused = newFailure(http.StatusConflict, "release_tag_refused",
 		"The remote repository did not take the tag, so nothing was released.")
 	failReleaseNoTag = newFailure(http.StatusConflict, "release_command_without_tag",
@@ -245,7 +249,17 @@ func (b *Board) MakeRelease(w http.ResponseWriter, r *http.Request) {
 	}
 	defer b.releases.end(req.Folder)
 
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), releaseLimit)
+	background := context.WithoutCancel(r.Context())
+	if choice.Command != "" {
+		// It works in the folder, and pushes the branch as a landing does.
+		letLand, err := b.holdLine(background, req.Folder)
+		if err != nil {
+			fail(w, r, failReleaseWaits, err)
+			return
+		}
+		defer letLand()
+	}
+	ctx, cancel := context.WithTimeout(background, releaseLimit)
 	defer cancel()
 	order := release.Order{Dir: req.Folder, Branch: shipping.BranchOf(req.Folder), Commit: req.Commit, Tag: req.Version}
 	if b.checksFailed(ctx, order) {
@@ -268,6 +282,14 @@ func (b *Board) MakeRelease(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpjson.Write(w, http.StatusOK, shipping.ReleaseResult{Tag: order.Tag, Output: output})
+}
+
+// holdLine waits for the work that lands in a repository, and lets no more of it
+// land until release is called.
+func (b *Board) holdLine(ctx context.Context, folder string) (release func(), err error) {
+	ctx, cancel := context.WithTimeout(ctx, landingLimit)
+	defer cancel()
+	return b.runner.HoldRepository(ctx, folder)
 }
 
 // checksFailed reports whether the host knows that the commit to release failed.

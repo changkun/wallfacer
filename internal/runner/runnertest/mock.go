@@ -44,11 +44,15 @@ type MockRunner struct {
 	LandCalls             []uuid.UUID
 	TakeOutCalls          []uuid.UUID
 	SettleCalls           []string
+	held                  map[string]int
 
 	// GenerateCommitMessageFn lets tests stub the task-free commit-message
 	// generator. When nil the method returns an empty string and a nil
 	// error so callers fall back to their deterministic path.
 	GenerateCommitMessageFn func(ctx context.Context, data prompts.CommitData) (string, error)
+
+	// HoldErr is what HoldRepository fails with.
+	HoldErr error
 
 	// Questions has what Question answers, by folder.
 	Questions map[string]*runner.Question
@@ -128,6 +132,31 @@ func (m *MockRunner) Settle(_ context.Context, folder string) error {
 	m.SettleCalls = append(m.SettleCalls, folder)
 	m.mu.Unlock()
 	return nil
+}
+
+// HoldRepository holds the folder until release is called, or fails with HoldErr.
+func (m *MockRunner) HoldRepository(_ context.Context, folder string) (release func(), err error) {
+	if m.HoldErr != nil {
+		return nil, m.HoldErr
+	}
+	m.setHeld(folder, 1)
+	return sync.OnceFunc(func() { m.setHeld(folder, -1) }), nil
+}
+
+func (m *MockRunner) setHeld(folder string, by int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.held == nil {
+		m.held = map[string]int{}
+	}
+	m.held[folder] += by
+}
+
+// IsHeld reports whether somebody holds the folder now.
+func (m *MockRunner) IsHeld(folder string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.held[folder] > 0
 }
 
 // SyncWorktreesBackground is a no-op mock.

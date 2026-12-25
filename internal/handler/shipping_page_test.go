@@ -428,6 +428,7 @@ func TestRelease_OneAtATime(t *testing.T) {
 	done := make(chan string)
 	go func() { done <- f.release(t, commit, "v1.0.0", "") }()
 	waittest.For(t, waitLimit, func() bool { return f.only(t).Releasing })
+	waittest.For(t, waitLimit, func() bool { return f.r.IsHeld(f.repo) }) // nothing lands beside the command
 	if got := f.release(t, commit, "v1.0.1", ""); got != "release_in_progress" {
 		t.Errorf("a second release: %q", got)
 	}
@@ -435,7 +436,15 @@ func TestRelease_OneAtATime(t *testing.T) {
 	if got := <-done; got != "" {
 		t.Errorf("the first release: %q", got)
 	}
-	if r := f.only(t); r.Releasing || len(r.Releases) != 1 {
-		t.Errorf("afterwards: %+v", r)
+	if r := f.only(t); r.Releasing || len(r.Releases) != 1 || f.r.IsHeld(f.repo) {
+		t.Errorf("afterwards: %+v, held %v", r, f.r.IsHeld(f.repo))
+	}
+	f.r.HoldErr = context.DeadlineExceeded
+	if got := f.release(t, commit, "v1.1.0", ""); got != "release_waits_for_landing" {
+		t.Errorf("while work lands without an end: %q", got)
+	}
+	f.choose(t, byTag) // a tag alone names a commit, whatever lands beside it
+	if got := f.release(t, commit, "v1.1.0", ""); got != "" {
+		t.Errorf("without a command: %q", got)
 	}
 }
