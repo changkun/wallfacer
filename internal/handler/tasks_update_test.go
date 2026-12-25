@@ -151,3 +151,14 @@ func TestTaskChange_DeletedMeanwhile(t *testing.T) {
 	a.r.onStop = func(id uuid.UUID) { must(t, a.s.DeleteTask(t.Context(), id, "")) }
 	wantReply(t, a.patch(id, `{"status":"cancelled"}`), http.StatusInternalServerError, `"code":"task_not_saved"`)
 }
+
+// A request can change a task and start it. The agent gets the task as changed.
+func TestTaskChange_StartsAsChanged(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusBacklog, "sess-1")
+	wantReply(t, a.patch(id, `{"status":"in_progress","prompt":"add a lexer","fresh_start":true}`), http.StatusOK, `"status":"in_progress"`)
+	if run, _ := a.r.run(id); run != (agentRun{prompt: "add a lexer"}) {
+		t.Errorf("the agent was asked %q in session %q, want the new prompt in a new session", run.prompt, run.session)
+	}
+}

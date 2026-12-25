@@ -201,7 +201,7 @@ func (h *Handler) changeStatus(ctx context.Context, s *store.Store, task *store.
 	case c.retries(task):
 		return h.retryTask(ctx, s, task, c)
 	case to == store.TaskStatusInProgress && task.Status == store.TaskStatusBacklog:
-		return h.startTask(ctx, s, task)
+		return h.startTask(ctx, s, task.ID)
 	case to == store.TaskStatusInProgress && !task.IsTestRun:
 		// Feedback, resume and test start an agent. This would not, and the task
 		// would stay in progress with nobody at work.
@@ -250,15 +250,19 @@ func (h *Handler) retryTask(ctx context.Context, s *store.Store, task *store.Tas
 // startTask starts the agent of a task in the backlog if one more may run. Tests
 // have a limit of their own. The agent goes on in the session it had, unless the
 // task is to start afresh.
-func (h *Handler) startTask(ctx context.Context, s *store.Store, task *store.Task) *refusal {
+func (h *Handler) startTask(ctx context.Context, s *store.Store, id uuid.UUID) *refusal {
 	// The watchers count and start tasks under the same lock. Without it, both
 	// could take the last place.
 	promoteMu.Lock()
 	defer promoteMu.Unlock()
+	task, err := s.GetTask(ctx, id) // the request may have changed it
+	if err != nil {
+		return &refusal{failure: failTaskNotFound}
+	}
 	if !task.IsTestRun && !h.hasRoom(s) {
 		return &refusal{failure: failParallelLimit, details: map[string]any{"limit": h.maxConcurrentTasks()}}
 	}
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+	if err := s.UpdateTaskStatus(ctx, id, store.TaskStatusInProgress); err != nil {
 		return taskRefusal(err)
 	}
 	h.recordMove(ctx, s, task, store.TaskStatusInProgress)
@@ -266,7 +270,7 @@ func (h *Handler) startTask(ctx context.Context, s *store.Store, task *store.Tas
 	if task.FreshStart {
 		session = ""
 	}
-	h.runner.RunBackground(task.ID, task.Prompt, session, false)
+	h.runner.RunBackground(id, task.Prompt, session, false)
 	return nil
 }
 
