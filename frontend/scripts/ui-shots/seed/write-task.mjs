@@ -1,0 +1,243 @@
+// Turns the story of a task (see tasks.mjs) into the files that the server
+// keeps of it: its record, its events, what the agents printed, what they cost,
+// the summary of what they did and, once it is done, its commits. Everything
+// comes from the one story, so that no two screens disagree about it.
+import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { later } from './clock.mjs';
+import { git } from './workspace.mjs';
+
+const MODEL = { claude: 'claude-opus-5-6', codex: 'gpt-5-codex' };
+
+const json = (file, value) => writeFileSync(file, JSON.stringify(value, null, 2));
+const lines = (file, all) => writeFileSync(file, all.map((l) => `${JSON.stringify(l)}\n`).join(''));
+
+/** The tokens that go with a cost, in about the proportions of a real run. */
+export const usageOf = (cost) => ({
+  input_tokens: Math.round(cost * 900), output_tokens: Math.round(cost * 7_100),
+  cache_read_input_tokens: Math.round(cost * 260_000), cache_creation_input_tokens: Math.round(cost * 22_000), cost_usd: cost,
+});
+const add = (a, b) => Object.fromEntries(Object.keys(b).map((k) => [k, Math.round(((a?.[k] ?? 0) + b[k]) * 1e6) / 1e6]));
+
+const TOOL = { read: 'Read', search: 'Grep', run: 'Bash', edit: 'Edit', write: 'Write' };
+const inputOf = ([kind, what, detail, to], dir) => ({
+  read: { file_path: join(dir, what) },
+  search: { pattern: what, path: join(dir, detail ?? '') },
+  run: { command: what, description: detail },
+  edit: { file_path: join(dir, what), old_string: detail, new_string: to },
+  write: { file_path: join(dir, what), content: detail },
+})[kind];
+
+/** What Claude Code prints during a turn. A step is a kind and its parts; a `fails` is what the tool before it answered. */
+export function claudeOutput({ steps, answer, cost }, session, dir) {
+  const said = (content) => ({ type: 'assistant', message: { model: MODEL.claude, content: [content] }, session_id: session });
+  const out = [{ type: 'system', subtype: 'init', session_id: session, model: MODEL.claude }];
+  let id;
+  for (const step of steps) {
+    if (step[0] === 'say') out.push(said({ type: 'text', text: step[1] }));
+    else if (step[0] === 'fails') out[out.length - 1].message.content = [{ type: 'tool_result', tool_use_id: id, is_error: true, content: step[1] }];
+    else {
+      id = `toolu_${String(out.length).padStart(4, '0')}`;
+      out.push(said({ type: 'tool_use', id, name: TOOL[step[0]], input: inputOf(step, dir) }));
+      out.push({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content: 'ok' }] }, session_id: session });
+    }
+  }
+  const { cost_usd: total_cost_usd, ...usage } = usageOf(cost);
+  return [...out, said({ type: 'text', text: answer }), { type: 'result', subtype: 'success', is_error: false, result: answer, session_id: session, stop_reason: 'end_turn', total_cost_usd, usage }];
+}
+
+/** What Codex prints: it does everything with commands. */
+function codexOutput({ steps, answer, cost }, session) {
+  const command = { read: (f) => `sed -n '1,200p' ${f}`, search: (p, d) => `rg '${p}' ${d ?? ''}`.trim(), run: (c) => c };
+  const items = steps.flatMap(([kind, what, detail]) => {
+    if (kind === 'say') return [{ type: 'agent_message', text: what }];
+    if (kind === 'edit' || kind === 'write') return [{ type: 'file_change', path: what, status: 'completed' }];
+    if (kind === 'fails') return [];
+    return [{ type: 'command_execution', command: command[kind](what, detail), aggregated_output: '', exit_code: 0, status: 'completed' }];
+  });
+  const { cost_usd: total_cost_usd, ...usage } = usageOf(cost);
+  return [
+    { type: 'thread.started', thread_id: session }, { type: 'turn.started' },
+    ...[...items, { type: 'agent_message', text: answer }].map((item, i) => ({ type: 'item.completed', item: { id: `item_${i}`, ...item } })),
+    { type: 'result', subtype: 'success', is_error: false, result: answer, session_id: session, stop_reason: 'end_turn', total_cost_usd, usage },
+  ];
+}
+
+const phasesOf = (turn, from) => turn.phases.map(([title, summary, ...actions], i) => {
+  const used = turn.steps.filter(([kind]) => TOOL[kind]);
+  return {
+    timestamp: later(from, (i * turn.minutes * 60) / turn.phases.length), title, summary,
+    tools_used: [...new Set(used.map(([kind]) => TOOL[kind]))],
+    commands: i === turn.phases.length - 1 ? used.filter(([kind]) => kind === 'run').map(([, c]) => c) : [],
+    actions,
+  };
+});
+
+/**
+ * Writes one task below `store`. `made` has what git knows of it: the commit
+ * that it became, or its working copy.
+ */
+export function writeTask(story, { store, workspace, copies, commit, copy }) {
+  const dir = join(store, story.id);
+  for (const d of ['traces', 'outputs']) mkdirSync(join(dir, d), { recursive: true });
+  const { harness = 'claude', turns = [], status } = story;
+
+  const events = [];
+  const spent = [];
+  const breakdown = {};
+  let now = story.at;
+  const wait = (seconds) => { now = later(now, seconds); };
+  const event = (event_type, data) => events.push({ id: events.length + 1, task_id: story.id, event_type, data, created_at: now });
+  const move = (from, to, trigger) => event('state_change', { from, to, trigger });
+  const span = (phase, label, seconds, inside = () => {}) => {
+    event('span_start', { phase, label });
+    const end = later(now, seconds);
+    inside();
+    now = end;
+    event('span_end', { phase, label });
+  };
+  const spend = (turn, sub_agent, cost, sandbox = harness) => {
+    const usage = usageOf(cost);
+    const { cache_creation_input_tokens: cache_creation_tokens, cost_usd, ...rest } = usage;
+    spent.push({ turn, timestamp: now, ...rest, cache_creation_tokens, cost_usd, ...(sub_agent !== 'review' && { stop_reason: 'end_turn', sandbox }), sub_agent });
+    breakdown[sub_agent] = add(breakdown[sub_agent], usage);
+  };
+
+  const task = {
+    schema_version: 3, id: story.id, title: story.title, prompt: story.prompt, ...(story.criteria && { criteria: story.criteria }), status,
+    session_id: turns.length ? `${story.id.slice(0, 8)}-5d1c-4e0b-9a41-6f2d7c3b8e90` : null, result: null, stop_reason: null, turns: turns.length, timeout: 60,
+    ...story.fields,
+    ...(story.tags && { tags: story.tags }), ...(story.fleet && { flow_id: story.fleet }), sandbox: harness,
+    position: story.position ?? -1, created_at: story.at, updated_at: story.at,
+    auto_retry_budget: { container_crash: 2, sync_error: 2, worktree_setup: 1 },
+  };
+
+  if (turns.length) {
+    move('', story.routine ? 'in_progress' : 'backlog', story.routine ? 'system' : 'user');
+    span('container_run', 'title', 3, () => { spend(1, 'title', 0.002); });
+    wait(story.after ?? 40);
+    task.started_at = now;
+    task.environment = { container_image: '', container_digest: '', model_name: MODEL[harness], api_base_url: '', sandbox: harness, recorded_at: now };
+    if (!story.routine) move('backlog', 'in_progress', 'user');
+    span('worktree_setup', 'worktree_setup', 0.4);
+  }
+  const oversight = { phases: [] };
+  const tested = { phases: [] };
+  turns.forEach((turn, i) => {
+    const n = i + 1;
+    const test = turn.kind === 'test';
+    if (turn.reply) {
+      event('feedback', { message: turn.reply });
+      move('waiting', 'in_progress', 'feedback');
+      event('span_end', { phase: 'feedback_waiting', label: 'feedback_waiting' });
+    } else if (test && !story.fleet) {
+      move('waiting', 'in_progress', 'user');
+      event('span_end', { phase: 'feedback_waiting', label: 'feedback_waiting' });
+      event('system', { result: 'Test verification started', test_prompt: '' });
+      task.test_run_start_turn = i;
+    }
+    const reached = now;
+    if (turn.beside) wait(-60 * turns[i - 1].minutes);
+    span('board_context', `board_context_${n}`, 0.05);
+    const from = now;
+    const label = story.fleet ? `agent_turn_${n}` : `${test ? 'test' : 'implementation'}_${n}`;
+    span('agent_turn', label, turn.minutes * 60, () => span('container_run', test ? 'testing' : 'implementation', turn.minutes * 60));
+    spend(n, test ? 'test' : 'implementation', turn.cost);
+    if (now < reached) now = reached;
+    event('output', { result: turn.answer, session_id: task.session_id, stop_reason: 'end_turn' });
+    const output = harness === 'codex' ? codexOutput(turn, task.session_id) : claudeOutput(turn, task.session_id, copy?.path ?? join(copies, story.id, workspace.split('/').at(-1)));
+    lines(join(dir, 'outputs', `turn-${String(n).padStart(4, '0')}.json`), output);
+    if (turn.phases) (test ? tested : oversight).phases.push(...phasesOf(turn, from));
+    // The answer of a test stands beside the result, unless a fleet has made it.
+    if (!test || story.fleet) task.result = turn.answer;
+    task.stop_reason = 'end_turn';
+    if (test) task.last_test_result = 'pass';
+    if (story.fleet && n < turns.length) return;
+    if (status === 'failed' && n === turns.length) return;
+    span('container_run', test ? 'oversight-test' : 'oversight', 6, () => spend(n, test ? 'oversight-test' : 'oversight', 0.01));
+    if (test) event('system', { result: 'Test verification complete: PASS' });
+    move('in_progress', 'waiting', 'system');
+    event('span_start', { phase: 'feedback_waiting', label: 'feedback_waiting' });
+    wait((turn.pause ?? 2) * 60);
+  });
+
+  if (story.failure) {
+    task.failure_category = story.failure.category;
+    task.result = story.failure.text;
+    event('error', { error: story.failure.text });
+    move('in_progress', 'failed', 'system');
+  }
+  if (story.review) writeReview(story, { copy, event, wait, spend, task, turns, now: () => now });
+
+  if (status === 'done') {
+    const name = workspace.split('/').at(-1);
+    event('span_end', { phase: 'feedback_waiting', label: 'feedback_waiting' });
+    move('waiting', 'committing', 'user');
+    if (commit) {
+      span('commit', 'stage', 9, () => { span('container_run', 'commit_message', 7, () => spend(turns.length, 'commit_message', 0.004)); });
+      span('commit', 'rebase_merge', 0.6, () => event('system', { result: `Merged into main of ${name} as commit ${commit.hash.slice(0, 8)}.` }));
+      task.commit_message = commit.subject;
+      task.commit_hashes = { [workspace]: commit.hash };
+      task.base_commit_hashes = { [workspace]: commit.parent };
+      json(join(dir, 'commit-history.json'), [{
+        repository: workspace, hash: commit.hash, subject: commit.subject, author: 'Ada', authored_at: commit.at, attempt: 1, turn: turns.length,
+        patch: git(workspace, ['diff', commit.parent, commit.hash]),
+      }]);
+    }
+    span('commit', 'cleanup', 0.2, () => span('worktree_cleanup', 'worktree_cleanup', 0.1));
+    move('committing', 'done', 'user');
+  }
+  if (turns.length) {
+    task.branch_name = copy?.branch ?? `task/${story.id.slice(0, 8)}`;
+    task.worktree_paths = { [workspace]: copy?.path ?? join(copies, story.id, workspace.split('/').at(-1)) };
+    task.usage = Object.values(breakdown).reduce(add, undefined);
+    task.usage_breakdown = breakdown;
+    task.updated_at = now;
+    lines(join(dir, 'turn-usage.jsonl'), spent);
+    if (oversight.phases.length) json(join(dir, 'oversight.json'), { status: 'ready', generated_at: now, ...oversight });
+    if (tested.phases.length) json(join(dir, 'oversight-test.json'), { status: 'ready', generated_at: now, ...tested });
+  } else {
+    task.usage = usageOf(0);
+    move('', 'backlog', 'user');
+  }
+  if (status === 'done') {
+    const worked = turns.reduce((sum, t) => sum + t.minutes * 60, 0) + 20;
+    json(join(dir, 'summary.json'), {
+      task_id: story.id, title: story.title, status, completed_at: now, created_at: story.at, duration_seconds: (now - story.at) / 1000, execution_duration_seconds: worked,
+      total_turns: turns.length, total_cost_usd: task.usage.cost_usd, by_activity: breakdown, ...(task.last_test_result && { test_result: task.last_test_result }), phase_count: oversight.phases.length,
+    });
+  }
+  if (story.deleted) json(join(dir, 'tombstone.json'), story.deleted);
+  if (story.archived) task.archived = true;
+  json(join(dir, 'task.json'), task);
+  events.forEach((e, i) => json(join(dir, 'traces', `${String(i + 1).padStart(4, '0')}.json`), e));
+  return task;
+}
+
+/** The record of a review, below the working copy of the task. */
+function writeReview({ id, review }, { copy, event, wait, spend, task, turns, now }) {
+  event('system', { result: 'Review: adversarial verification started (1 critics, up to 3 rounds).' });
+  const begun = now();
+  const name = `${begun.toISOString().replace(/[-:]|\.\d+/g, '')}-${id.slice(0, 6)}`;
+  const session = join(copy.path, '..', '.review', 'sessions', name);
+  const forks = 'forks/critic-1/rounds';
+  mkdirSync(join(session, forks), { recursive: true });
+  const transcript = review.rounds.map((text, i) => {
+    const role = i % 2 ? 'proposer' : 'critic';
+    const path = `${forks}/r${i + 1}-${role}.md`;
+    writeFileSync(join(session, path), text);
+    wait(95);
+    return { ts: now(), fork: 1, round: i + 1, role, path, ms: 91_000 };
+  });
+  lines(join(session, 'transcript.jsonl'), transcript);
+  json(join(session, 'start.json'), { schema: 'adversarial.start.v0', session_id: name, started_at: begun });
+  json(join(session, 'end.json'), {
+    schema: 'adversarial.end.v0', session_id: name, ended_at: now(), termination: { reason: review.end, fork_index: null, round: null },
+    stats: { total_attacks: review.attacks, by_status: review.byStatus, rounds_executed_per_fork: [review.rounds.length], tokens_used: review.tokens, cost_cap: 50_000, wall_seconds: review.rounds.length * 95 },
+    headline: null, exit_code: 0, summary_path: 'summary.md',
+  });
+  utimesSync(session, now(), now());
+  spend(turns.length, 'review', review.cost);
+  Object.assign(task, review.task, { review_session_dir: session });
+  event('system', { result: review.says });
+}

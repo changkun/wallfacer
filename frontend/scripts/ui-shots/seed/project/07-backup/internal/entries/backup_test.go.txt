@@ -1,0 +1,24 @@
+package entries
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func TestTheOldestCopiesGo(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "entries.json")
+	if err := os.WriteFile(path, []byte("[]"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for i := range copies + 3 {
+		if err := backUp(path, nine.Add(time.Duration(i)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	all, _ := filepath.Glob(path + ".*.bak")
+	if len(all) != copies {
+		t.Errorf("%d copies are left, want %d", len(all), copies)
+	}
+}
