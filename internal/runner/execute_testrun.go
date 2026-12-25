@@ -57,11 +57,12 @@ func (x *taskRun) failTest(err error) {
 	x.dropTest()
 }
 
-// dropTest ends a test without a verdict. It counts as failed: nothing is
-// merged on the strength of it, and no other test starts by itself. The agent
-// of the work is not sent back, because there is nothing to tell it.
+// dropTest ends a test that gave no answer. Nothing was found out about the
+// work, so its verdict is neither of the two, and the automation leaves the
+// task to its user: it submits after a pass, sends the work back after a
+// failure, and tests what has no verdict yet.
 func (x *taskRun) dropTest() {
-	x.check("the verdict", x.store.UpdateTaskTestRun(x.ctx, x.id, false, "fail"))
+	x.check("the verdict", x.store.UpdateTaskTestRun(x.ctx, x.id, false, "unknown"))
 	if x.move(store.TaskStatusWaiting, store.TriggerSystem) == nil {
 		x.beginWaiting()
 	}

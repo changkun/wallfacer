@@ -4,149 +4,79 @@
 package flow
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
 	"slices"
-	"sync"
 
 	"golang.org/x/sync/errgroup"
-
-	"latere.ai/x/wallfacer/internal/store"
 )
 
-// Engine walks a Flow's steps linearly, fanning out parallel-sibling
-// groups, and drives each step through an AgentLauncher. It holds no
-// per-execution state: callers can reuse a single Engine across many
-// Execute calls concurrently.
-type Engine struct {
-	launcher AgentLauncher
+// Crew does the work of one run of a flow.
+type Crew interface {
+	// RunStep runs the agent of a step on prompt and returns its answer. The
+	// steps of a stage run at the same time.
+	RunStep(ctx context.Context, step Step, prompt string) (answer string, err error)
+	// StageDone is called when every step of a stage has ended and none that is
+	// mandatory failed. An error ends the run.
+	StageDone() error
 }
 
-// NewEngine returns an Engine bound to the given launcher.
-func NewEngine(l AgentLauncher) *Engine {
-	return &Engine{launcher: l}
-}
-
-// Execute walks f's steps and dispatches each through the launcher.
+// Execute runs the steps of f in declared order. Those that name each other in
+// RunInParallelWith are one stage: they run at the same time, and the first
+// error stops the others.
 //
-// Semantics:
-//   - Steps with no InputFrom receive task.Prompt.
-//   - Steps with InputFrom: "<slug>" receive fmt.Sprint of that
-//     step's parsed result.
-//   - Sibling steps sharing RunInParallelWith edges run concurrently
-//     in a single errgroup; the first error cancels the rest.
-//   - Optional steps that fail produce a warning log and the engine
-//     continues with the next step (or group).
-//   - A mandatory step's failure returns immediately.
-//   - Unknown step slugs in RunInParallelWith are ignored when
-//     grouping; they surface at dispatch as a launcher error.
-//
-// The Flow is deep-copied on entry so concurrent registry edits
-// cannot mutate the execution's view of the plan.
-func (e *Engine) Execute(ctx context.Context, f Flow, task *store.Task) error {
-	f = cloneFlow(f)
-	groups := buildParallelGroups(f.Steps)
-	results := make(map[string]any)
-	var resultsMu sync.Mutex
-
-	readResult := func(slug string) (any, bool) {
-		resultsMu.Lock()
-		defer resultsMu.Unlock()
-		v, ok := results[slug]
-		return v, ok
-	}
-	writeResult := func(slug string, v any) {
-		resultsMu.Lock()
-		defer resultsMu.Unlock()
-		results[slug] = v
-	}
-
-	basePrompt := ""
-	if task != nil {
-		basePrompt = task.Prompt
-	}
-
-	for _, group := range groups {
+// A step gets the answer of the step in InputFrom as its prompt. Without one,
+// or when that step gave no answer, it gets prompt. A step that fails ends the
+// run, unless it is optional.
+func Execute(ctx context.Context, f Flow, prompt string, crew Crew) error {
+	answers := map[string]string{}
+	for _, stage := range stages(cloneFlow(f).Steps) {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-
-		if len(group) == 1 {
-			step := group[0]
-			prompt := resolvePrompt(step, basePrompt, readResult)
-			parsed, err := e.launcher.RunAgent(ctx, step.AgentSlug, task, prompt)
-			if err != nil {
-				if step.Optional {
-					slog.Warn("flow: optional step failed, continuing",
-						"slug", step.AgentSlug, "err", err)
-					continue
-				}
-				return fmt.Errorf("flow step %q: %w", step.AgentSlug, err)
-			}
-			writeResult(step.AgentSlug, parsed)
-			continue
-		}
-
-		// Parallel group. Snapshot prompts before fanning out so
-		// siblings cannot see each other's results mid-group.
-		prompts := make([]string, len(group))
-		for i, step := range group {
-			prompts[i] = resolvePrompt(step, basePrompt, readResult)
-		}
-
-		g, gctx := errgroup.WithContext(ctx)
-		parsedBySlug := make(map[string]any, len(group))
-		var parsedMu sync.Mutex
-		for i, step := range group {
-			prompt := prompts[i]
-			g.Go(func() error {
-				parsed, err := e.launcher.RunAgent(gctx, step.AgentSlug, task, prompt)
-				if err != nil {
-					if step.Optional {
-						slog.Warn("flow: optional parallel step failed, continuing",
-							"slug", step.AgentSlug, "err", err)
-						return nil
+		given := make([]string, len(stage))
+		g, stageCtx := errgroup.WithContext(ctx)
+		for i, step := range stage {
+			input := cmp.Or(answers[step.InputFrom], prompt)
+			g.Go(func() (failed error) {
+				// Nobody above can recover from a panic in this goroutine.
+				defer func() {
+					if p := recover(); p != nil {
+						failed = fmt.Errorf("flow step %q broke down: %v", step.AgentSlug, p)
 					}
+				}()
+				answer, err := crew.RunStep(stageCtx, step, input)
+				switch {
+				case err == nil:
+					given[i] = answer
+				case step.Optional:
+					slog.Warn("an optional step of a flow failed", "flow", f.Slug, "step", step.AgentSlug, "error", err)
+				default:
 					return fmt.Errorf("flow step %q: %w", step.AgentSlug, err)
 				}
-				parsedMu.Lock()
-				parsedBySlug[step.AgentSlug] = parsed
-				parsedMu.Unlock()
 				return nil
 			})
 		}
 		if err := g.Wait(); err != nil {
 			return err
 		}
-		for slug, parsed := range parsedBySlug {
-			writeResult(slug, parsed)
+		// An optional step may have failed because the time was up.
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		for i, step := range stage {
+			answers[step.AgentSlug] = given[i]
+		}
+		if err := crew.StageDone(); err != nil {
+			return err
 		}
 	}
-
 	return nil
 }
 
-// resolvePrompt decides what text feeds a step: the task's base
-// prompt by default, or the stringified parsed result of a prior
-// step when InputFrom is set. Missing references fall through to
-// the base prompt so optional upstream failures don't break the
-// chain.
-func resolvePrompt(step Step, base string, read func(string) (any, bool)) string {
-	if step.InputFrom == "" {
-		return base
-	}
-	v, ok := read(step.InputFrom)
-	if !ok {
-		return base
-	}
-	if s, isStr := v.(string); isStr {
-		return s
-	}
-	return fmt.Sprint(v)
-}
-
-// buildParallelGroups walks steps in declared order and merges each
+// stages walks steps in declared order and merges each
 // step into the same group as any sibling it lists in
 // RunInParallelWith — transitively. The three-way mutual-reference
 // shape used by the "implement" flow's terminal triple
@@ -155,7 +85,7 @@ func resolvePrompt(step Step, base string, read func(string) (any, bool)) string
 //
 // The returned groups preserve the appearance order of each group's
 // first member so sequential flows keep their authored order.
-func buildParallelGroups(steps []Step) [][]Step {
+func stages(steps []Step) [][]Step {
 	if len(steps) == 0 {
 		return nil
 	}

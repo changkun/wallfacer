@@ -254,6 +254,34 @@ func TestAutomation_SubmitsFinishedWork(t *testing.T) {
 	}
 }
 
+// A test that ended without an answer says nothing about the work. No
+// automation acts on it, while each acts on the task beside it.
+func TestAutomation_LeavesATestWithoutAnAnswerToThePerson(t *testing.T) {
+	for _, tc := range []struct{ toggle, verdict string }{
+		{"autotest", ""}, {"autosubmit", "pass"}, {"autoimplement", "fail"},
+	} {
+		t.Run(tc.toggle, func(t *testing.T) {
+			repo := newRepo(t)
+			a := newAPI(t)
+			tested := func(branch, session, verdict string) uuid.UUID {
+				t.Helper()
+				id := a.seedWith(t, store.TaskStatusWaiting, session, repo, addWorktree(t, repo, branch))
+				must(t, a.s.UpdateTaskPendingTestFeedback(t.Context(), id, "found by an earlier test"))
+				must(t, a.s.UpdateTaskTestRun(t.Context(), id, false, verdict))
+				return id
+			}
+			unanswered, control := tested("task/unanswered", "sess-1", "unknown"), tested("task/control", "sess-2", tc.verdict)
+			a.switchOn(t, tc.toggle)
+			if got := a.status(t, control); got == store.TaskStatusWaiting {
+				t.Errorf("a task with the verdict %q still waits", tc.verdict)
+			}
+			if got := a.task(t, unanswered); got.Status != store.TaskStatusWaiting || got.IsTestRun || got.LastTestResult != "unknown" {
+				t.Errorf("status %s, testing %v, verdict %q, want the task untouched", got.Status, got.IsTestRun, got.LastTestResult)
+			}
+		})
+	}
+}
+
 // mergeWithConflict merges a branch that conflicts and leaves the conflict.
 func mergeWithConflict(t *testing.T, dir, branch string) {
 	t.Helper()

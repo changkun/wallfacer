@@ -114,11 +114,12 @@ committed: the commit log already holds that.
   there, and it was told a path that does not exist.
 
 - A test run never replaces the answer of the work that it tests. When its
-  agent crashes or reports an error, the task waits for review as before with
-  the reason on its timeline, and the test counts as failed. A verdict counts
-  when the test spent the rest of the budget, and a test that the budget cut
-  off ends; both left the task marked as under test, and neither testing nor
-  submitting went on.
+  agent crashes, reports an error or is cut off by the budget, the task waits
+  for review as before, with the reason on its timeline and the badge "no
+  verdict". It is neither submitted, sent back nor tested again by itself. A
+  crash or a spent budget left the task marked as under test, and neither
+  testing nor submitting went on. A verdict counts when the test spent the rest
+  of the budget.
 
 - The verdict of a test is the last line of the answer that says PASS or FAIL.
   A quoted `**PASS**` counted although the answer ended in `**FAIL**`, "BYPASS"
@@ -141,6 +142,12 @@ committed: the commit log already holds that.
 - The output of each attempt to resolve a conflict is kept as a turn of its own.
   Each attempt, and then the next turn, replaced the one before.
 
+- A sync says for each repository whether it was rebased, was up to date or
+  could not be synced, and why. It ended with "Worktrees are up to date" also
+  when it had skipped one or could not reach the remote. A task that is
+  cancelled while a conflict is resolved stays cancelled; the task's own agent
+  was started on the conflict instead.
+
 - When Claude reaches its limit and Codex takes over, Codex gets its own
   configured model and the whole task. It was started with the task's Claude
   model, and with an empty prompt when Claude had been cut off before.
@@ -154,6 +161,16 @@ committed: the commit log already holds that.
 - When Claude no longer knows the conversation of a task, the new conversation
   gets the task and the feedback it was started with. The feedback was dropped,
   and an agent that answered nothing at all was not started again.
+
+- A fleet with a fixed sequence works on the task's own branch and worktrees, and
+  the task then waits for review. Its agents worked in the workspace folders
+  themselves, and the task ended as done without a commit, a result or a turn.
+  Each step is now a turn with its output and cost, the last answer is the
+  result, and the budget and a cancellation hold between steps. Feedback and a
+  retry begin at the first agent again.
+
+- A copy of the built-in fleet runs. It failed at the title, summary and commit
+  message steps, which got the task's prompt in place of what they work on.
 
 - Agents that a user wrote run in fixed-sequence fleets. Every such task failed
   with "no binding registered". An agent gets a workspace folder when it asks for

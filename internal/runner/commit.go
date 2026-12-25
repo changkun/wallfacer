@@ -510,7 +510,8 @@ func (r *Runner) prepareBranch(ctx context.Context, taskID uuid.UUID, repo, work
 	if err := returnToBranch(ctx, repo, worktree, branch); err != nil {
 		return b, err
 	}
-	return b, r.rebaseWithResolver(ctx, taskID, repo, worktree, sessionID, b.main)
+	_, err = r.rebaseWithResolver(ctx, taskID, repo, worktree, sessionID, b.main, ConflictResolverTriggerCommit)
+	return b, err
 }
 
 // returnToBranch puts the task's branch on the commit the worktree is at. An
@@ -531,20 +532,21 @@ func returnToBranch(ctx context.Context, repo, worktree, branch string) error {
 }
 
 // rebaseWithResolver rebases the worktree's branch onto main. A conflict goes
-// to an agent, and the rebase is tried again on what it left.
-func (r *Runner) rebaseWithResolver(ctx context.Context, taskID uuid.UUID, repoPath, worktreePath, sessionID, defBranch string) error {
+// to an agent, and the rebase is tried again on what it left. The first result
+// reports whether there was a conflict. After a failure no rebase is under way.
+func (r *Runner) rebaseWithResolver(ctx context.Context, taskID uuid.UUID, repo, worktree, sessionID, main string, trigger ConflictResolverTrigger) (conflicts bool, err error) {
 	t := r.record(taskID)
 	for attempt := 1; ; attempt++ {
-		t.note(fmt.Sprintf("Rebasing %s onto %s (attempt %d/%d)...", repoPath, defBranch, attempt, constants.MaxRebaseRetries))
-
-		rebaseErr := gitutil.RebaseOntoDefault(repoPath, worktreePath)
-		if rebaseErr == nil {
-			return nil
+		t.note(fmt.Sprintf("Rebasing %s onto %s (attempt %d/%d)...", repo, main, attempt, constants.MaxRebaseRetries))
+		err := gitutil.RebaseOntoDefault(repo, worktree)
+		if err == nil {
+			return conflicts, nil
 		}
-
-		// Emit a structured event with conflicted file paths for observability.
-		var ce *gitutil.ConflictError
-		if errors.As(rebaseErr, &ce) && len(ce.ConflictedFiles) > 0 {
+		if !errors.Is(err, gitutil.ErrConflict) {
+			return conflicts, fmt.Errorf("rebase %s: %w", repo, err)
+		}
+		conflicts = true
+		if ce, ok := errors.AsType[*gitutil.ConflictError](err); ok && len(ce.ConflictedFiles) > 0 {
 			t.event(store.EventTypeError, map[string]any{
 				"error":            ce.Error(),
 				"phase":            "rebase",
@@ -552,24 +554,13 @@ func (r *Runner) rebaseWithResolver(ctx context.Context, taskID uuid.UUID, repoP
 				"worktree":         ce.WorktreePath,
 			})
 		}
-
 		if attempt == constants.MaxRebaseRetries {
-			return fmt.Errorf(
-				"rebase failed after %d attempts in %s: %w",
-				constants.MaxRebaseRetries, repoPath, rebaseErr,
-			)
+			return conflicts, fmt.Errorf("rebase failed after %d attempts in %s: %w", attempt, repo, err)
 		}
-
-		if !isConflictError(rebaseErr) {
-			return fmt.Errorf("rebase %s: %w", repoPath, rebaseErr)
-		}
-
-		logger.Runner.Warn("rebase conflict, invoking resolver",
-			"task", taskID, "repo", repoPath, "attempt", attempt)
-		t.note(fmt.Sprintf("Conflict in %s — running resolver (attempt %d)...", repoPath, attempt))
-
-		if resolveErr := r.resolveConflicts(ctx, taskID, repoPath, worktreePath, sessionID, defBranch, ConflictResolverTriggerCommit, attempt, constants.MaxRebaseRetries); resolveErr != nil {
-			return fmt.Errorf("conflict resolution failed in %s: %w", repoPath, resolveErr)
+		logger.Runner.Warn("rebase conflict, invoking resolver", "task", taskID, "repo", repo, "attempt", attempt)
+		t.note(fmt.Sprintf("Conflict in %s — running resolver (attempt %d/%d)...", repo, attempt, constants.MaxRebaseRetries))
+		if err := r.resolveConflicts(ctx, taskID, repo, worktree, sessionID, main, trigger, attempt, constants.MaxRebaseRetries); err != nil {
+			return conflicts, fmt.Errorf("conflict resolution failed in %s: %w", repo, err)
 		}
 	}
 }
@@ -660,11 +651,6 @@ func (r *Runner) saveLanding(ctx context.Context, taskID uuid.UUID, l landing) {
 			logger.Runner.Warn("save "+save.what, "task", taskID, "error", err)
 		}
 	}
-}
-
-// isConflictError reports whether err wraps ErrConflict.
-func isConflictError(err error) bool {
-	return errors.Is(err, gitutil.ErrConflict)
 }
 
 // resolveConflicts has an agent rebase the branch and resolve the conflicts.

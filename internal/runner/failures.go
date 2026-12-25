@@ -20,6 +20,7 @@ var (
 	errEmptyOutput = errors.New("empty output")
 	errLimit       = errors.New("the limit of the account or of the conversation is reached")
 	errSessionLost = errors.New("the agent does not know the session")
+	errStopped     = errors.New("the agent was stopped because its task is cancelled")
 )
 
 // exitError is an agent whose process ended with an exit code and no result.
@@ -72,6 +73,9 @@ func reasonIn(output string) error {
 // classifyFailure returns the category that a failed run is stored under. The
 // category decides whether the task is tried again.
 func classifyFailure(err error) store.FailureCategory {
+	if errors.Is(err, errStopped) {
+		return store.FailureCategoryUnknown // a retry would undo the cancellation
+	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return store.FailureCategoryTimeout
 	}
