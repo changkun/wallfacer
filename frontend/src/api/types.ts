@@ -1,56 +1,9 @@
 // The types of what the server sends. Those that the server's Go types are
 // written out to come from types.gen.ts; the rest is still kept by hand here.
 export type {
-  ExecutionEnvironment, FailureCategory, Graph, GraphEdge, GraphNode, HarnessID, RetryRecord, ReviewOutcome, SandboxActivity,
+  AgentDefinition as Agent, DefinitionProblem, ExecutionEnvironment, FailureCategory, FlowDefinition as Flow, FlowStep, Graph, GraphEdge, GraphNode, HarnessID, RetryRecord, ReviewOutcome, SandboxActivity,
   SpanResult, SpecDispatchResult, SpecNode, SpecRefusal, SpecStatus, SpecTree, SpecUndispatchResult, Task, TaskCommit, TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskRecord, TaskStatus, TasksArchived, TasksUnarchived, TaskUsage, TurnUsageRecord,
 } from './types.gen';
-
-// --- Agent registry (GET /api/agents) ---
-// The merged built-in + user-authored agent catalog. Mirrors the handler's
-// agent response shape; the agent-graph palette renders these as nodes.
-export interface Agent {
-  slug: string;
-  title: string;
-  description?: string;
-  capabilities?: string[];
-  multiturn?: boolean;
-  harness?: string;
-  builtin: boolean;
-}
-
-// --- Flow registry (GET /api/flows) ---
-// A flow is an ordered composition of agent steps. FlowStep mirrors the
-// handler's StepResponse; agent_name is resolved server-side so the UI needs
-// no second round-trip per step.
-export interface FlowStep {
-  agent_slug: string;
-  agent_name?: string;
-  optional?: boolean;
-  input_from?: string;
-  run_in_parallel_with?: string[];
-}
-
-// FlowTopology mirrors flow.Topology: whom an agent in a dynamic agentic flow
-// may delegate to. orchestrator-worker pins delegation to the entry agent;
-// mesh lets any agent delegate recursively.
-export type FlowTopology = 'orchestrator-worker' | 'mesh';
-
-export interface Flow {
-  slug: string;
-  name: string;
-  description?: string;
-  builtin: boolean;
-  steps?: FlowStep[];
-  // M3 agentic fields, serialized by GET /api/flows (see
-  // internal/handler/flows.go FlowResponse / describeFlow) and accepted on
-  // POST/PUT. They are omitted for ordinary flows, so they arrive undefined for
-  // a non-agentic flow; the agent-graph topology indicator reads them
-  // defensively.
-  agentic?: boolean;
-  dynamic?: boolean;
-  topology?: FlowTopology;
-  max_handoff_depth?: number;
-}
 
 export interface Me {
   sub: string;

@@ -1,117 +1,72 @@
-# Agent Graph
+# Agents and fleets
 
-The Agent Graph page (`/agent-graph`, the **Agents** entry in the sidebar) is the single surface for defining agents and composing them into fleets. It replaces the earlier separate Agents and Flows pages; the legacy routes `/agents`, `/flows`, and `/workflows` all redirect here.
+An **agent** is a prompt and the harness that runs it. A **fleet** is the agents that work on a task, and how they share the work. Every task runs with one fleet. The page **Agents** in the sidebar has both: the lists are on the left, and the fleet you select is on the right with a drawing of it.
 
-Two things live on this page:
+![Agents, and a fleet with its drawing](images/agents.png)
 
-- **The agent registry** (left palette): every agent the runner knows about, built-in and user-authored.
-- **The fleet canvas** (center): the selected fleet rendered as a graph of agent nodes, with the lead agent marked as the entry point.
+## The built-in agents
 
-A *fleet* (called a *flow* in the API) assembles agents to work a task to an outcome. Every task on the [board](board.md) executes against exactly one fleet.
+| Agent | What it does |
+|---|---|
+| Implementation | Works on the task in its folders. |
+| Testing | Checks the result and says whether it holds. |
+| Title | Writes the short title of a task. |
+| Oversight | Sums up what an agent did. |
+| Commit message | Writes the message when a task is committed. |
 
-![Agent Graph page with the agent palette and fleet canvas](images/agents.png)
+They stay as they are. Open one to read its prompt, and make a copy to change it.
 
-## The agent registry
+## The built-in fleet
 
-Five built-in agent roles ship with Wallfacer:
+New tasks run with **Implement**. Its implementation agent works on the task, and the task then waits for your review. A test starts when you ask for it on the task, or by [automation](automation.md). The title, the summary and the commit message are written for every task at their own time, whatever its fleet is.
 
-| Agent | Slug | Purpose |
-|---|---|---|
-| Implementation | `impl` | Executes the task prompt and produces commits on the task's worktree. Multiturn, with workspace write access. |
-| Testing | `test` | Runs the task's test suite and classifies the verdict. Multiturn, with workspace write access. |
-| Title | `title` | Generates a short 2-5 word summary of the task's goal. |
-| Oversight | `oversight` | Summarizes an agent run's activity into a structured phase list. |
-| Commit message | `commit-msg` | Produces a descriptive git commit message from the task prompt and diff. |
+## Making an agent
 
-Built-in agents are read-only: their prompt bodies can be inspected but not edited in place, and they cannot be deleted. To customize one, clone it.
+Press **New agent**, or open an agent and press **Make a copy**.
 
-## Authoring agents
+- **Name** and **What it does** are what you see in the lists.
+- **Short name** names the file of the agent. It has 2 to 40 lower-case letters, digits and hyphens, and cannot be changed later.
+- **Runs with** is the harness. Without a choice, it is the one of the task. A harness chosen here is used whatever the task says.
+- **Works in the folders of the task** decides whether the agent gets the files. With it, the agent can read and change them. Without it, the agent gets an empty folder and can only answer.
+- **Prompt** comes before the text the agent gets. It can stay empty.
 
-Open the agent editor with **+ New agent** in the palette, or double-click any agent card or canvas node. Cloning a built-in seeds the editor with its descriptor and prompt body under a suggested new slug.
+An agent that a fleet uses cannot be deleted. Its window names the fleets; remove it from them first.
 
-An agent descriptor has:
+## Making a fleet
 
-- **Slug**: a kebab-case identifier (2-40 characters, lowercase, digits, hyphens). Unique across the registry; built-in slugs cannot be reused.
-- **Title and description**: what the palette and canvas display.
-- **Prompt template**: either an inline prompt body or the name of an embedded template. An inline body wins when both are present.
-- **Harness**: an optional per-agent harness pin. `claude` or `codex`; leave empty to inherit the task's normal harness routing (see [Configuration](configuration.md)).
-- **Multiturn**: advisory metadata marking agents that hold a session across turns.
+Press **New fleet**, or select a fleet and press **Make a copy** or **Edit**. Add agents with **Add an agent**, or drag them from the list. Each agent can be in a fleet once. For a second step of the same kind, make a copy of the agent.
 
-User-authored agents are stored as YAML files under `~/.wallfacer/agents/` (override with `WALLFACER_AGENTS_DIR`). Files in that directory are loaded at startup, merged with the built-in catalog, and hot-reloaded when they change on disk, so editing the YAML directly works as well as using the UI. A file that cannot be used, for example because its YAML is broken, its slug is built in, or another file already has that slug, is left out with a logged warning and does not affect the others. `GET /api/definitions/problems` lists such files with the reason.
+You are asked before changes that are not saved are lost.
 
-## Fleets
+### In a fixed order
 
-The **Fleet** picker at the top of the page selects which fleet the canvas renders. Fleets are marked *built-in* or *user*.
+The agents work one after the other, from the top of the list to the bottom.
 
-### The built-in Implement fleet
+- The arrows move an agent up or down. The menu of an agent puts it beside the one above, so that both work at the same time.
+- **Gets** is what an agent starts from: the task, or the answer of an agent before it. Testing is always asked to check what the agents before it did.
+- With **Go on when this agent fails** in its menu, a failure of the agent does not end the run.
 
-The `implement` fleet is the default execution path for every task:
+All of them work in the task's own copy of the folders. The answer of the last one is the result, and the task then waits for your review. When you send feedback or try again, the first agent begins again with the files as they are. The budget of the task is checked after every agent, and once it is spent, no other one starts.
 
-1. **Implementation** works the task prompt in the task's worktree.
-2. **Testing** verifies the result.
-3. **Commit message**, **Title**, and **Oversight** run as a parallel fan-out stage.
+Title, Oversight and Commit message start nothing in such a fleet, because every task gets their work anyway.
 
-In a task on this fleet the implementation agent works until it has an answer, and the task then waits for review. A test is started from the task or by [automation](automation.md). The title is made when the task is created, the oversight summary when it waits, and the commit message when it is committed.
+### When agents share out the work themselves
 
-### Composing a fleet
+Two other ways are experimental:
 
-Press **+ New fleet** to start from a blank draft, or select a fleet and press **Clone & edit** (built-in) or **Edit** (user fleet). While a draft is open:
+- **The first agent hands out the work.** It gets the task and decides what the others do.
+- **Every agent can hand on work.** Each can pass work to another one. The number of handoffs in a row is limited, and is 3 if you set nothing.
 
-- Drag agents from the palette onto the canvas to add members. Each agent can appear at most once per fleet.
-- Hover a member for its controls: make it the lead, or remove it. The lead agent receives the task.
-- Pick the **Coordination** mode (below), name the fleet, and save. Saving a clone creates a new user fleet; saving an edit updates it in place.
+These agents run inside Wallfacer. They need an Anthropic API key, which you set in **Settings**; without one, the task fails before anything runs. **Their work is committed and merged as soon as they are done, without a test and without waiting for your review.**
 
-User fleets can be deleted from the detail header. Like agents, user fleets are stored as YAML files under `~/.wallfacer/flows/` (override with `WALLFACER_FLOWS_DIR`) and hot-reload on change. An agent that a fleet uses cannot be deleted until it is removed from the fleet.
+In the drawing of such a fleet, the agents can be dragged to where they read best. After a run, **Show a run** marks which agents ran and how they ended.
 
-### Coordination modes
+## Choosing a fleet
 
-A fleet either runs its agents in a fixed order or lets the lead delegate to members:
+Choose the fleet in the form of a [task](board.md) or a [routine](routines.md). When a fleet is deleted, the tasks and routines that name it run with Implement.
 
-- **Fixed sequence**: the production path. Agents run in declared order, on the task's own branch and worktrees. The task then waits for review, and is tested, synced and committed like any other. See below.
-- **Lead delegates** (experimental): the fleet runs through the in-process topos runtime. Only the lead agent may delegate to members; the model decides whom to hand off to.
-- **Open mesh** (experimental): also topos-backed. Any agent may delegate to a peer recursively, bounded by the configurable handoff depth (default 3).
+## The files
 
-The delegating modes are experimental: their work is committed and merged as soon as the run ends, without a test and without waiting for review. Use Fixed sequence for real task runs.
+Your agents are YAML files in `~/.wallfacer/agents/`, and your fleets in `~/.wallfacer/flows/`. `WALLFACER_AGENTS_DIR` and `WALLFACER_FLOWS_DIR` set other places. You can edit the files yourself; Wallfacer reads them again when they change.
 
-#### What happens in a fixed sequence
-
-- An agent with the `workspace.read` or `workspace.write` capability works in the task's worktrees. An agent with neither gets an empty temporary folder. The two capabilities only decide whether an agent gets the task's folder. They do not limit what it does there: an agent with `workspace.read` alone can still write files, and what it writes becomes part of the task. The folders of the workspace change only when the task is committed.
-- Each agent gets the task's prompt, or the answer of an earlier agent when the YAML file of the fleet names one with `input_from`. The built-in **Testing** agent is asked to verify what the agents before it did.
-- Every step is a turn of the task, with its output, tokens and cost. The answer of the last agent becomes the result of the task. An agent that is cut off at the length limit of an answer goes on in another turn.
-- The task's budget is checked after every step. Once it is spent, no further agent starts and the task waits. Cancelling the task stops all agents that work on it.
-- Feedback, a retry, a resumed task and a sync conflict that is handed back all begin at the first agent again, in the same worktrees. The agents get the task together with the feedback.
-- The built-in **Title**, **Oversight** and **Commit message** agents start no agent of their own in the sequence, because every task gets their work at its own time.
-
-## How a task picks a fleet
-
-The task composer on the board includes an **Agent graph** selector listing every registered fleet; `implement` is the default. [Routines](routines.md) carry the same selector for the tasks they spawn.
-
-Resolution is forgiving: a task or routine pinned to an unknown or since-removed fleet slug (including the retired brainstorm and test-only flows) resolves to `implement` rather than failing to dispatch.
-
-## The topos runtime (experimental)
-
-Wallfacer embeds the topos agent-graph runtime as an in-process execution path, alongside the five subprocess harnesses. It is opt-in and reaches execution two ways:
-
-- A fleet saved with a delegating coordination mode (Lead delegates or Open mesh) executes as a topos region: the lead is the entry agent and members are its delegation peers.
-- A task explicitly pinned to the `topos` harness executes as a single in-process agent rooted at the task's worktree.
-
-Current limitations, stated plainly:
-
-- **Credentials**: only a static `ANTHROPIC_API_KEY` is wired. With `ANTHROPIC_BASE_URL` set, calls route through the configured gateway; without it, directly to the provider. OAuth and bearer tokens (`CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_AUTH_TOKEN`) are not yet supported on this path.
-- **A key is required**: without an `ANTHROPIC_API_KEY`, a topos run is refused before it starts. The task fails with the `model_credential_missing` category, nothing runs in the worktree, and the `topos` harness is reported unusable until a key is set under Settings > Harness.
-- **Capabilities**: system prompts and token usage reporting are supported; session resume and MCP are not.
-- **No review**: when a topos run ends, its work is committed and merged at once. There is no test, no oversight summary and no stop in waiting.
-
-What a topos run does provide:
-
-- **Live agent traces**: each agent turn's text, delegations, and tool use stream onto the task timeline as it happens.
-- **Trace**: the run's agent graph is persisted on the task and rendered in the task detail (Agent Trace) and as a **Run** overlay on this page, coloring each fleet node with its per-run status. Fleet-wide activity across specs and tasks is visible on [Mission Control](mission-control.md).
-
-## Related pages
-
-- [Concepts](concepts.md) for how agents and fleets fit the overall model.
-- [Board](board.md) for creating tasks and reading their timelines.
-- [Routines](routines.md) for scheduling fleets on a cadence.
-- [Automation](automation.md) for the watchers that drive fleets without manual clicks.
-- [Configuration](configuration.md) for harness selection and environment variables.
-- [Internals: architecture](../internals/architecture.md) for the package-level picture.
+A file that cannot be used, for example because its YAML is broken or its short name is taken, is left out. The page **Agents** names it with the reason. Repair it and press **Look again**.
