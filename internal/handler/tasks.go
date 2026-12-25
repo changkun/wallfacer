@@ -103,6 +103,7 @@ func filterByFailureCategory(tasks []store.Task, cat store.FailureCategory) []st
 // asks for or, when some of it cannot be used, not at all.
 func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
+		Title string `json:"title"` // empty: one is made from the prompt
 		taskText
 		taskSettings
 	}](w, r)
@@ -120,6 +121,7 @@ func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request) {
 	}
 	opts := req.options(r)
 	req.apply(&opts)
+	opts.Title = strings.TrimSpace(req.Title)
 	task, err := s.CreateTaskWithOptions(r.Context(), opts)
 	if err != nil {
 		fail(w, r, failTaskNotSaved, err)
@@ -129,11 +131,14 @@ func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusCreated, task)
 }
 
-// afterCreate records that a person created the task and has it named.
+// afterCreate records that a person created the task and has it named, unless they
+// named it themselves.
 func (h *Handler) afterCreate(ctx context.Context, s *store.Store, task *store.Task) {
 	h.insertEventOrLog(ctx, s, task.ID, store.EventTypeStateChange,
 		store.NewStateChangeData("", store.TaskStatusBacklog, store.TriggerUser, nil))
-	h.runner.GenerateTitleBackground(task.ID, task.Prompt)
+	if task.Title == "" {
+		h.runner.GenerateTitleBackground(task.ID, task.Prompt)
+	}
 }
 
 var (
