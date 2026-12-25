@@ -128,6 +128,43 @@ func (ps *plans) set(p Plan, now time.Time) error {
 	})
 }
 
+// isNamedLike reports whether a plan for e is one for other, too.
+func (e Entry) isNamedLike(other Entry) bool {
+	return Plan{Calendar: e.Calendar, UID: e.UID, Occurrence: e.Occurrence}.isFor(other.Calendar, other.UID, other.Occurrence)
+}
+
+// follow has what is planned for an event go on with it under the name that its service
+// gave it with a change, and what was done for it stay done. One of a series that has a
+// name of its own by now takes the plan of the series with it.
+func (ps *plans) follow(before, after Entry, now time.Time) error {
+	alone := before.Occurrence != nil
+	return ps.file.change(func(f planFile) (planFile, error) {
+		f.Plans, f.Did = slices.Clone(f.Plans), slices.Clone(f.Did)
+		if alone {
+			counts := f.forEvent(Event{Calendar: before.Calendar, UID: before.UID, Occurrence: before.Occurrence})
+			f.Plans = slices.DeleteFunc(f.Plans, func(p plannedFor) bool { return p.isFor(before.Calendar, before.UID, before.Occurrence) })
+			if counts != nil {
+				p := *counts
+				p.UID, p.Occurrence = after.UID, after.Occurrence
+				f.Plans = append(f.Plans, plannedFor{p, now})
+			}
+		} else {
+			for i := range f.Plans {
+				if p := &f.Plans[i]; p.isFor(before.Calendar, before.UID, p.Occurrence) {
+					p.UID = after.UID
+				}
+			}
+		}
+		for i := range f.Did {
+			d := &f.Did[i]
+			if d.Calendar == before.Calendar && d.UID == before.UID && (!alone || d.Start.Equal(before.Start)) {
+				d.UID = after.UID
+			}
+		}
+		return f, nil
+	})
+}
+
 // forget takes away the plans that drop names.
 func (ps *plans) forget(drop func(Plan) bool) error {
 	return ps.file.change(func(f planFile) (planFile, error) {

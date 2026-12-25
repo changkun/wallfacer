@@ -8,6 +8,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -112,31 +113,39 @@ func TestChange(t *testing.T) {
 	}
 	c.ran = nil
 	const load, change = `load c1 {"uid":"u5"}`, `change c1 {"uid":"u5"} 1798000000000 `
-	if _, err := m.Change(t.Context(), "c1", series); err != nil {
+	if _, _, err := m.Change(t.Context(), "c1", series); err != nil {
 		t.Fatal(err)
 	}
 	wantRan(t, c, load) // Nothing is different.
 
 	e := series
 	e.Place = ""
-	if _, err := m.Change(t.Context(), "c1", e); err != nil {
+	if _, _, err := m.Change(t.Context(), "c1", e); err != nil {
 		t.Fatal(err)
 	}
 	wantRan(t, c, load, change+`{"place":""}`)
 
 	e = series
 	e.Repeat = &schedule.Daily{At: "18:00", Days: []time.Weekday{time.Tuesday, time.Friday}, Zone: "Europe/Berlin"}
-	if _, err := m.Change(t.Context(), "c1", e); err != nil {
+	if _, _, err := m.Change(t.Context(), "c1", e); err != nil {
 		t.Fatal(err)
 	}
 	wantRan(t, c, load, change+`{"start":{"seconds":1798563600},"end":{"seconds":1798567200},"zone":"Europe/Berlin","rule":{"weekly":true,"days":[2,5],"until":1801436340}}`)
 
 	e = series
 	e.Repeat, e.Until = nil, nil
-	if _, err := m.Change(t.Context(), "c1", e); err != nil {
+	if _, _, err := m.Change(t.Context(), "c1", e); err != nil {
 		t.Fatal(err)
 	}
 	wantRan(t, c, load, change+`{"once":true}`)
+
+	// The service of the calendar has given it another name with the change.
+	c.answers["change"] = strings.ReplaceAll(one(yoga+weekly), "u5", "u6")
+	before, after, err := m.Change(t.Context(), "c1", e)
+	if err != nil || before.UID != "u5" || after.UID != "u6" || after.ID != `{"uid":"u6"}` {
+		t.Errorf("got %+v, then %+v, %v", before, after, err)
+	}
+	c.answers["change"] = one(yoga + weekly)
 
 	alone, err := m.Load(t.Context(), "c1", theFirst, false)
 	if err != nil {
@@ -144,13 +153,13 @@ func TestChange(t *testing.T) {
 	}
 	c.ran = nil
 	alone.Start, alone.End = alone.Start.Add(time.Hour), alone.End.Add(time.Hour)
-	if after, err := m.Change(t.Context(), "c1", alone); err != nil || after.Occurrence == nil {
+	if _, after, err := m.Change(t.Context(), "c1", alone); err != nil || after.Occurrence == nil {
 		t.Errorf("got %+v, %v", after, err)
 	}
 	wantRan(t, c, "load c1 "+theFirst, "change c1 "+theFirst+` 1798000000000 {"start":{"seconds":1798567200},"end":{"seconds":1798570800}}`)
 
 	series.Version, series.Title = "1797000000000", "Pilates"
-	if _, err := m.Change(t.Context(), "c1", series); !errors.Is(err, calendar.ErrChanged) {
+	if _, _, err := m.Change(t.Context(), "c1", series); !errors.Is(err, calendar.ErrChanged) {
 		t.Errorf("got %v for an event that was changed since", err)
 	}
 	wantRan(t, c, load)
@@ -184,7 +193,7 @@ func TestWrite_ThatDoesNotWork(t *testing.T) {
 		if err := mac.New(c.run).Remove(t.Context(), "c1", theFirst, "1"); !errors.Is(err, want) {
 			t.Errorf("%s: got %v, want %v", answer, err, want)
 		}
-		if _, err := mac.New(c.run).Change(t.Context(), "c1", calendar.Entry{ID: theFirst}); !errors.Is(err, want) {
+		if _, _, err := mac.New(c.run).Change(t.Context(), "c1", calendar.Entry{ID: theFirst}); !errors.Is(err, want) {
 			t.Errorf("%s: got %v, want %v", answer, err, want)
 		}
 	}

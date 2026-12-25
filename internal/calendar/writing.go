@@ -44,9 +44,15 @@ func (a *Accounts) AddEvent(ctx context.Context, e Entry) (Entry, error) {
 	return a.save(ctx, e, Writer.Add)
 }
 
-// ChangeEvent makes the event with the ID of e what e says.
-func (a *Accounts) ChangeEvent(ctx context.Context, e Entry) (Entry, error) {
-	return a.save(ctx, e, Writer.Change)
+// ChangeEvent makes the event with the ID of e what e says, and returns it as it was and
+// as it is then.
+func (a *Accounts) ChangeEvent(ctx context.Context, e Entry) (before, after Entry, err error) {
+	after, err = a.save(ctx, e, func(w Writer, ctx context.Context, calendar string, e Entry) (after Entry, err error) {
+		before, after, err = w.Change(ctx, calendar, e)
+		return after, err
+	})
+	before.Calendar = after.Calendar
+	return before, after, err
 }
 
 func (a *Accounts) save(ctx context.Context, e Entry, how func(Writer, context.Context, string, Entry) (Entry, error)) (Entry, error) {

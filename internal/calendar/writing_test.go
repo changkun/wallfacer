@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"latere.ai/x/wallfacer/internal/calendar"
 )
@@ -39,24 +40,29 @@ func (s writer) change(ctx context.Context, id string, do func(v *service, event
 	return err
 }
 
-func indexOf(events []calendar.Event, id string) int {
-	return slices.IndexFunc(events, func(e calendar.Event) bool { return e.ID == id })
-}
-
-func (s writer) Load(_ context.Context, id, of string, _ bool) (e calendar.Entry, err error) {
+// Load has the UID of a series for its ID.
+func (s writer) Load(_ context.Context, id, of string, series bool) (e calendar.Entry, err error) {
 	v, err := s.service()
 	if err != nil {
 		return e, err
 	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	i := indexOf(v.events[id], of)
+	i := slices.IndexFunc(v.events[id], func(e calendar.Event) bool { return isNamed(e, of) })
 	if i < 0 {
 		return e, calendar.ErrNoSuchEntry
 	}
 	e = calendar.EntryOf(v.events[id][i])
+	if series || of != e.ID {
+		e.ID, e.Occurrence = e.UID, nil
+	}
 	e.Version = strconv.Itoa(v.version)
 	return e, nil
+}
+
+// isNamed reports whether an ID is the one of an event or of its series.
+func isNamed(e calendar.Event, id string) bool {
+	return e.ID == id || e.Occurrence != nil && e.UID == id
 }
 
 func (s writer) Add(ctx context.Context, id string, e calendar.Entry) (calendar.Entry, error) {
@@ -70,22 +76,41 @@ func (s writer) Add(ctx context.Context, id string, e calendar.Entry) (calendar.
 	return s.Load(ctx, id, e.ID, false)
 }
 
-func (s writer) Change(ctx context.Context, id string, e calendar.Entry) (calendar.Entry, error) {
-	err := s.change(ctx, id, func(v *service, events []calendar.Event) ([]calendar.Event, error) {
-		i := indexOf(events, e.ID)
-		if i < 0 {
-			return nil, calendar.ErrNoSuchEntry
-		}
+// Change moves only one alone.
+func (s writer) Change(ctx context.Context, id string, e calendar.Entry) (before, after calendar.Entry, err error) {
+	if before, err = s.Load(ctx, id, e.ID, false); err != nil {
+		return before, after, err
+	}
+	err = s.change(ctx, id, func(v *service, events []calendar.Event) ([]calendar.Event, error) {
 		if e.Version != strconv.Itoa(v.version) {
 			return nil, calendar.ErrChanged
 		}
-		events[i].Title, events[i].Start, events[i].End = e.Title, e.Start, e.End
+		of := e.ID
+		for i := range events {
+			now := &events[i]
+			if !isNamed(*now, of) {
+				continue
+			}
+			now.Title = e.Title
+			if v.renames {
+				now.UID = before.UID + "-" + strconv.Itoa(v.version)
+			}
+			if now.ID != of {
+				e.ID = now.UID
+				continue
+			}
+			now.Start, now.End = e.Start, e.End
+			if v.renames {
+				now.Occurrence = nil // It has left its series.
+			}
+		}
 		return events, nil
 	})
 	if err != nil {
-		return calendar.Entry{}, err
+		return before, after, err
 	}
-	return s.Load(ctx, id, e.ID, false)
+	after, err = s.Load(ctx, id, e.ID, false)
+	return before, after, err
 }
 
 func (s writer) Remove(ctx context.Context, id, of, version string) error {
@@ -182,6 +207,70 @@ func TestBook_ChangesAConnectedCalendar(t *testing.T) {
 		if a = w.open(); len(titles(a)) != 1 {
 			t.Errorf("got %q after a restart", titles(a))
 		}
+	})
+}
+
+func TestBook_APlanFollowsAnEventToItsNewName(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		w := newWorld(t)
+		a := w.open()
+		now := time.Now().UTC()
+		yoga := func(day int) calendar.Event {
+			at := now.AddDate(0, 0, day).Add(18 * time.Hour)
+			return calendar.Event{ID: "yoga" + strconv.Itoa(day), UID: "yoga", Title: "Yoga", Occurrence: &at, Start: at, End: at.Add(time.Hour)}
+		}
+		w.google("grant", "ana@example.com", yoga(0), yoga(1), yoga(2), yoga(3), yoga(4))
+		w.services["grant"].calendars[0].Writable = true
+		w.services["grant"].renames = true
+		main := connect(t, w, a, "grant").Calendars[0].ID
+		b := calendar.NewBook(w.dir, a)
+		plan := func(p calendar.Plan) {
+			t.Helper()
+			p.Calendar = main
+			if err := b.Plan(p, false); err != nil {
+				t.Fatal(err)
+			}
+		}
+		change := func(id string, series bool, how func(*calendar.Entry)) {
+			t.Helper()
+			e, err := b.Load(t.Context(), main, id, series)
+			if err != nil {
+				t.Fatal(err)
+			}
+			how(&e)
+			save(t, b, e)
+		}
+		title := func(s string) func(*calendar.Entry) { return func(e *calendar.Entry) { e.Title = s } }
+		later := func(d time.Duration) func(*calendar.Entry) {
+			return func(e *calendar.Entry) { e.Start, e.End = e.Start.Add(d), e.End.Add(d) }
+		}
+
+		// The service names a new event, too.
+		call, err := b.Add(t.Context(), calendar.Entry{ID: "call", Calendar: main, Title: "Call", Start: now.Add(2 * time.Hour), End: now.Add(3 * time.Hour)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		plan(calendar.Plan{UID: call.UID, Remind: new(0)})
+		plan(calendar.Plan{UID: "yoga", Remind: new(0)})
+		plan(calendar.Plan{UID: "yoga", Occurrence: yoga(1).Occurrence, Remind: new(60), WriteUp: true})
+		plan(calendar.Plan{UID: "yoga", Occurrence: yoga(3).Occurrence, Remind: new(30)})
+		got := follow(t, b, func() {
+			time.Sleep(2*time.Hour + time.Minute)
+			change("call", false, title("Call Ben")) // What was done stays done,
+			synctest.Wait()
+			change("call", false, later(3*time.Hour)) // and at another time it is wanted again.
+			change("yoga2", false, later(-time.Hour)) // It takes along what is planned for each.
+			change("yoga3", false, later(-time.Hour))
+			change("yoga1", true, title("Slow yoga"))
+			time.Sleep(16 * time.Hour)
+			change("yoga0", false, title("First yoga"))
+			time.Sleep(26 * time.Hour)
+			change("yoga4", false, title("Last yoga")) // What was done for the others stays done.
+			time.Sleep(4 * 24 * time.Hour)
+		})
+		want(t, got, "Sat 02:00 remind Call", "Sat 05:00 remind Call Ben", "Sat 18:00 remind Slow yoga",
+			"Sun 17:00 remind Slow yoga", "Sun 19:05 write_up Slow yoga", "Mon 17:00 remind Yoga", "Tue 16:30 remind Yoga", "Wed 18:00 remind Last yoga")
 	})
 }
 

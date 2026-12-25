@@ -41,9 +41,10 @@ type Writer interface {
 	// there. Where a service lets others choose the ID of an event, it is the one of e, so
 	// that a second try does not make a second event.
 	Add(ctx context.Context, calendar string, e Entry) (Entry, error)
-	// Change makes the event with the ID of e what e says, and returns it as it is then.
-	// It ends with [ErrChanged] when the event is not in the state e.Version any more.
-	Change(ctx context.Context, calendar string, e Entry) (Entry, error)
+	// Change makes the event with the ID of e what e says, and returns it as it was and as
+	// it is then, which can be under another UID. It ends with [ErrChanged] when the event
+	// is not in the state e.Version any more.
+	Change(ctx context.Context, calendar string, e Entry) (before, after Entry, err error)
 	// Remove deletes an event, as Change changes one.
 	Remove(ctx context.Context, calendar, id, version string) error
 }

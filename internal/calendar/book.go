@@ -5,6 +5,7 @@ package calendar
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -141,12 +142,24 @@ func (b *Book) Add(ctx context.Context, e Entry) (Entry, error) {
 // Change makes the event with the ID of e what e says.
 func (b *Book) Change(ctx context.Context, e Entry) (Entry, error) {
 	if !IsOwn(e.Calendar) {
-		return b.accounts.ChangeEvent(ctx, e)
+		return b.changeConnected(ctx, e)
 	}
 	if e.ID == "" {
 		return Entry{}, ErrNoSuchEntry
 	}
 	return b.saveOwn(e)
+}
+
+func (b *Book) changeConnected(ctx context.Context, e Entry) (Entry, error) {
+	before, after, err := b.accounts.ChangeEvent(ctx, e)
+	if err != nil || before.isNamedLike(after) {
+		return after, err
+	}
+	defer b.tell()
+	if err := b.plans.follow(before, after, schedule.Clock{}.Now()); err != nil {
+		return after, fmt.Errorf("the event was changed, but what was planned for it is lost: %w", err)
+	}
+	return after, nil
 }
 
 func (b *Book) saveOwn(e Entry) (Entry, error) {

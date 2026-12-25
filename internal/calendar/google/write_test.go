@@ -197,7 +197,7 @@ func TestSeries(t *testing.T) {
 	}
 	one.Start, one.End = at(t, "2026-12-30T10:00:00Z"), at(t, "2026-12-30T10:30:00Z")
 	one.Repeat = &schedule.Daily{At: "10:00", Zone: "UTC"} // which one alone cannot have
-	if one, err = c.Change(t.Context(), ana, one); err != nil {
+	if _, one, err = c.Change(t.Context(), ana, one); err != nil {
 		t.Fatal(err)
 	}
 	if !one.Occurrence.Equal(at(t, "2026-12-30T08:00:00Z")) || one.Repeat != nil {
@@ -275,7 +275,7 @@ func TestLoad_HowASeriesRepeats(t *testing.T) {
 
 		// Its rule stays when something else is changed, and the text with its markup.
 		e.Title, e.Start, e.End = "Pilates", e.Start.Add(time.Hour), e.End.Add(time.Hour)
-		if _, err := c.Change(t.Context(), ana, e); err != nil {
+		if _, _, err := c.Change(t.Context(), ana, e); err != nil {
 			t.Fatal(err)
 		}
 		now := g.Event(t, ana, "theirs")
@@ -312,13 +312,13 @@ func TestChange_OnlyWhatIsDifferent(t *testing.T) {
 	before := len(g.Requests())
 	// The form has only the day of the end, in the zone of the browser.
 	e.Until = new(at(t, "2027-06-29T23:59:00+02:00"))
-	if _, err := c.Change(t.Context(), ana, e); err != nil {
+	if _, _, err := c.Change(t.Context(), ana, e); err != nil {
 		t.Fatal(err)
 	}
 	wantIs(t, "requests without a change", g.Requests()[before:], []string{"/calendars/ana@example.com/events/theirs?"})
 
 	e.Repeat.Days, e.Text = []time.Weekday{time.Tuesday, time.Friday}, "Towel"
-	if _, err := c.Change(t.Context(), ana, e); err != nil {
+	if _, _, err := c.Change(t.Context(), ana, e); err != nil {
 		t.Fatal(err)
 	}
 	now := g.Event(t, ana, "theirs")
@@ -329,7 +329,7 @@ func TestChange_OnlyWhatIsDifferent(t *testing.T) {
 	e = load()
 	e.AllDay, e.Start, e.End = true, at(t, "2026-12-29T00:00:00+01:00"), at(t, "2026-12-30T00:00:00+01:00")
 	e.Repeat.At = "00:00"
-	if _, err := c.Change(t.Context(), ana, e); err != nil {
+	if _, _, err := c.Change(t.Context(), ana, e); err != nil {
 		t.Fatal(err)
 	}
 	wantIs(t, "rule", g.Event(t, ana, "theirs")["recurrence"], []any{"RRULE:FREQ=WEEKLY;BYDAY=TU,FR;UNTIL=20270629"})
@@ -341,24 +341,24 @@ func TestChange_OnlyWhatIsDifferent(t *testing.T) {
 	g.SetEvents(ana, series(taken))
 	e = load()
 	e.Repeat, e.Until = nil, nil
-	if e, err := c.Change(t.Context(), ana, e); err != nil || e.Repeat != nil || g.Event(t, ana, "theirs")["recurrence"] != nil {
+	if _, e, err := c.Change(t.Context(), ana, e); err != nil || e.Repeat != nil || g.Event(t, ana, "theirs")["recurrence"] != nil {
 		t.Errorf("got %+v, %v, want an event that takes place once", e, err)
 	}
 	e = load()
 	e.AllDay, e.Start, e.End = true, at(t, "2026-12-29T00:00:00+01:00"), at(t, "2026-12-31T00:00:00+01:00")
-	if e, err := c.Change(t.Context(), ana, e); err != nil || !e.AllDay || !e.Start.Equal(at(t, "2026-12-29T00:00:00Z")) || !e.End.Equal(at(t, "2026-12-31T00:00:00Z")) {
+	if _, e, err := c.Change(t.Context(), ana, e); err != nil || !e.AllDay || !e.Start.Equal(at(t, "2026-12-29T00:00:00Z")) || !e.End.Equal(at(t, "2026-12-31T00:00:00Z")) {
 		t.Errorf("got %+v, %v, want two whole days", e, err)
 	}
 	wantIs(t, "start", g.Event(t, ana, "theirs")["start"], map[string]any{"date": "2026-12-29"})
 	e = load()
 	e.Repeat, e.Until = &schedule.Daily{At: "00:00", Zone: "Europe/Berlin"}, new(at(t, "2027-01-31T23:59:00+01:00"))
-	if e, err := c.Change(t.Context(), ana, e); err != nil || e.Repeat == nil || len(e.Repeat.Days) != 0 || e.Until.In(time.Local).Format(time.DateOnly) != "2027-01-31" {
+	if _, e, err := c.Change(t.Context(), ana, e); err != nil || e.Repeat == nil || len(e.Repeat.Days) != 0 || e.Until.In(time.Local).Format(time.DateOnly) != "2027-01-31" {
 		t.Errorf("got %+v, %v, want one on every day", e, err)
 	}
 	wantIs(t, "rule", g.Event(t, ana, "theirs")["recurrence"], []any{"RRULE:FREQ=DAILY;UNTIL=20270131"})
 	e = load()
 	e.AllDay, e.Repeat, e.Until, e.Start, e.End = false, nil, nil, at(t, "2026-12-29T18:00:00Z"), at(t, "2026-12-29T19:00:00Z")
-	if e, err := c.Change(t.Context(), ana, e); err != nil || e.AllDay || e.Repeat != nil {
+	if _, e, err := c.Change(t.Context(), ana, e); err != nil || e.AllDay || e.Repeat != nil {
 		t.Errorf("got %+v, %v, want an event with a time", e, err)
 	}
 	wantIs(t, "start", g.Event(t, ana, "theirs")["start"], map[string]any{"dateTime": "2026-12-29T18:00:00Z"})
@@ -374,7 +374,7 @@ func TestChange_AnEventBecomesASeries(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.Repeat = &schedule.Daily{At: "19:00", Days: []time.Weekday{time.Tuesday}, Zone: "Europe/Berlin"}
-	if e, err = c.Change(t.Context(), ana, e); err != nil {
+	if _, e, err = c.Change(t.Context(), ana, e); err != nil {
 		t.Fatal(err)
 	}
 	if e.Repeat == nil || e.Repeat.At != "19:00" || e.Repeat.Zone != "Europe/Berlin" {
@@ -406,7 +406,7 @@ func TestChange_WhatWasChangedElsewhere(t *testing.T) {
 		}
 		meanwhile(g)
 		e.Title = "Mine"
-		if _, err := c.Change(t.Context(), ana, e); !errors.Is(err, calendar.ErrChanged) {
+		if _, _, err := c.Change(t.Context(), ana, e); !errors.Is(err, calendar.ErrChanged) {
 			t.Errorf("%s: got %v, want a conflict", name, err)
 		}
 		if err := c.Remove(t.Context(), ana, e.ID, e.Version); !errors.Is(err, calendar.ErrChanged) {
@@ -491,7 +491,7 @@ func TestChange_Refused(t *testing.T) {
 			})
 			e.Title = "Pilates"
 			before := len(g.Requests())
-			_, err = cal.Change(t.Context(), ana, e)
+			_, _, err = cal.Change(t.Context(), ana, e)
 			if c.err != nil {
 				wantError(t, err, c.err)
 			} else {

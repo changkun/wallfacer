@@ -75,7 +75,8 @@ func (c *Calendars) Add(ctx context.Context, id string, e calendar.Entry) (calen
 		if err != nil {
 			return calendar.Entry{}, err
 		}
-		return c.change(ctx, id, e, now)
+		_, after, err := c.change(ctx, id, e, now)
+		return after, err
 	}
 	if err != nil {
 		return calendar.Entry{}, err
@@ -84,31 +85,32 @@ func (c *Calendars) Add(ctx context.Context, id string, e calendar.Entry) (calen
 }
 
 // Change implements [calendar.Writer].
-func (c *Calendars) Change(ctx context.Context, id string, e calendar.Entry) (calendar.Entry, error) {
+func (c *Calendars) Change(ctx context.Context, id string, e calendar.Entry) (before, after calendar.Entry, err error) {
 	now, err := c.load(ctx, id, e.ID)
 	if err != nil {
-		return calendar.Entry{}, err
+		return before, after, err
 	}
 	if now.ETag != e.Version {
-		return calendar.Entry{}, calendar.ErrChanged
+		return before, after, calendar.ErrChanged
 	}
 	return c.change(ctx, id, e, now)
 }
 
-func (c *Calendars) change(ctx context.Context, id string, e calendar.Entry, now event) (calendar.Entry, error) {
-	before, err := now.entry()
+func (c *Calendars) change(ctx context.Context, id string, e calendar.Entry, now event) (before, after calendar.Entry, err error) {
+	before, err = now.entry()
 	if err != nil {
-		return calendar.Entry{}, err
+		return before, after, err
 	}
 	fields := written(e, e.Since(before), before.AllDay, now.Recurrence)
 	if len(fields) == 0 {
-		return before, nil
+		return before, before, nil
 	}
-	after, err := c.askForEvent(ctx, request{method: http.MethodPatch, path: pathOf(id, now.ID) + withoutMails, body: fields, ifMatch: now.ETag})
+	changed, err := c.askForEvent(ctx, request{method: http.MethodPatch, path: pathOf(id, now.ID) + withoutMails, body: fields, ifMatch: now.ETag})
 	if err != nil {
-		return calendar.Entry{}, err
+		return before, after, err
 	}
-	return after.entry()
+	after, err = changed.entry()
+	return before, after, err
 }
 
 // Remove implements [calendar.Writer].

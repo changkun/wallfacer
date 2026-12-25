@@ -114,31 +114,32 @@ func (c *Calendars) Add(ctx context.Context, id string, e calendar.Entry) (calen
 }
 
 // Change implements [calendar.Writer].
-func (c *Calendars) Change(ctx context.Context, id string, e calendar.Entry) (calendar.Entry, error) {
+func (c *Calendars) Change(ctx context.Context, id string, e calendar.Entry) (before, after calendar.Entry, err error) {
 	n, err := nameOf(e.ID)
 	if err != nil {
-		return calendar.Entry{}, err
+		return before, after, err
 	}
-	before, err := c.load(ctx, id, n)
+	before, err = c.load(ctx, id, n)
 	if err != nil {
-		return calendar.Entry{}, err
+		return before, after, err
 	}
 	if before.Version != e.Version {
-		return calendar.Entry{}, calendar.ErrChanged
+		return before, after, calendar.ErrChanged
 	}
 	d := e.Since(before)
 	if d == (calendar.Difference{}) {
-		return before, nil
+		return before, before, nil
 	}
 	f, err := fieldsOf(e, d)
 	if err != nil {
-		return calendar.Entry{}, err
+		return before, after, err
 	}
 	a, err := c.write(ctx, "change", id, e.ID, e.Version, f)
 	if err != nil {
-		return calendar.Entry{}, err
+		return before, after, err
 	}
-	return a.entry(n)
+	after, err = a.entry(n)
+	return before, after, err
 }
 
 // Remove implements [calendar.Writer].

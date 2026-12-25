@@ -46,6 +46,7 @@ type service struct {
 	wait      chan struct{} // it does not answer until this is closed
 
 	refuse  error            // of every change
+	renames bool             // it gives an event another UID with each change
 	version int              // of every event, one more with each change
 	saved   []calendar.Entry // what was to be saved
 }

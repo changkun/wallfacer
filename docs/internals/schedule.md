@@ -63,6 +63,7 @@ Whether an event can be changed is a question about the event, so the event answ
 - **Nothing is sent twice.** A request that can have arrived without an answer ends with `ErrUnknown` and `event_unknown` (502). The console chooses the ID of a new event, so a second try by the person finds the first one at Google. EventKit chooses its IDs itself.
 - **A change does not end with the request.** Whoever asked can be gone after half of it.
 - **The calendar is read again before the answer**, so that `Read` has the event. After an error the whole account is read as soon as possible, and also when it was being read during the change, because that reading can bring back what was there before.
+- **A plan follows its event.** A plan names its event by calendar, UID and occurrence, and a calendar can give an event another UID with a change. `Writer.Change` returns the event as it was and as it is, and `Book.Change` moves the plan with what was done for it.
 
 One of a series alone has an ID of its own at Google. EventKit has a name only for the series, so the ID of a Mac is JSON with the `uid`, the occurrence and the start around which the script looks for it.
 

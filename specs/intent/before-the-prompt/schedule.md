@@ -190,8 +190,9 @@ calendar in which they look anyway.
 - **Only what was changed is written.** The text of an event is shown without its markup,
   which would be lost with each change of the time otherwise.
 - **The event is on the schedule at once.** Its calendar is read again before the request is
-  answered, and the reminder belongs to the UID that the service gave. One that is further
-  ahead than the 60 days that are read is in the calendar only, and the form says so.
+  answered, and what is planned belongs to the UID that the service gave. When a change gives
+  the event another UID, the plan follows it. One that is further ahead than the 60 days that
+  are read is in the calendar only, and the form says so.
 
 ```go
 // A Writer is a Source whose events can be changed.
@@ -199,7 +200,7 @@ type Writer interface {
 	Source
 	Load(ctx context.Context, calendar, id string, series bool) (Entry, error)
 	Add(ctx context.Context, calendar string, e Entry) (Entry, error)
-	Change(ctx context.Context, calendar string, e Entry) (Entry, error)
+	Change(ctx context.Context, calendar string, e Entry) (before, after Entry, err error)
 	Remove(ctx context.Context, calendar, id, version string) error
 }
 ```
