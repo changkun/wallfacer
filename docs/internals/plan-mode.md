@@ -45,7 +45,7 @@ The path, relative to the folder of the workspace, is the name of the spec. Two 
 
 `ValidateTree` in `validate.go` checks the fields, the dependencies (no circle, nothing missing), and the links between specs and tasks. `wallfacer spec validate` prints its findings. The server does not run it: the step **Validate** on the page only changes the status.
 
-`GET /api/specs/stream` sends the whole tree when a client connects. After that it reads the files every 3 seconds and sends the tree again when something changed.
+`GET …/specs/stream`, with `…` for the [address of the workspace](api-and-transport.md#the-address-of-a-workspace), sends the whole tree when a client connects. After that it reads the files every 3 seconds and sends the tree again when something changed.
 
 ## Spec States
 
@@ -84,7 +84,7 @@ stateDiagram-v2
 
 One step is outside this table. When a task is done and no drift tester is set up, `File.Complete` moves the spec from `validated` to `complete` directly.
 
-`File` in `file.go` is the way to change a spec. `spec.Find` returns one, and each of its methods makes one change and one commit. If the commit fails, the change stays in the file and the failure is logged. `POST /api/specs/transition` maps its actions to these methods.
+`File` in `file.go` is the way to change a spec. `spec.Find` returns one, and each of its methods makes one change and one commit. If the commit fails, the change stays in the file and the failure is logged. `POST …/specs/transition` maps its actions to these methods.
 
 ## Dispatch
 
@@ -138,11 +138,11 @@ Comments are not in the repository. They are shared through a server, see [Coord
 
 A chat is a conversation with an agent that works in the first folder of the workspace and can read and change files there. The agent has no working copy of its own: what it writes is in the user's folders at once. Chats are called threads in the code and are stored in `~/.wallfacer/agent-sessions/<data key>/threads/<id>/`.
 
-`Runtime` holds the agent of each open workspace. **One message is answered at a time in a workspace.** `Runtime.Begin` claims the turn before anything is read or written. An answer belongs to the workspace in which the message was sent, also when another is opened meanwhile.
+`Runtime` holds the agent of each open workspace. **One message is answered at a time in a workspace.** `Runtime.Begin` claims the turn before anything is read or written. The agents of different workspaces answer at the same time. An answer goes on when the page shows another workspace, and keeps its own open until it is stored.
 
 What happens with a message (`agentsession_send.go`, `agentsession_turn.go`):
 
-1. The server answers 202 with `accepted`. The reply comes on `GET /api/agent/messages/stream`. While another message is being answered, the answer is `waits`, see below.
+1. The server answers 202 with `accepted`. The reply comes on `GET …/agent/messages/stream`. While another message is being answered, the answer is `waits`, see below.
 2. If the message starts with `/`, the command is replaced by its template from `internal/agentsession/commands_templates`.
 3. `AssemblePrompt` puts the instructions in front of it. There is one version for a workspace without specs and one for a workspace with specs. For an archived spec, a rule is added that nothing may be written.
 4. A new process of the harness runs, with the session of the chat. If the harness lost the session, it is asked again with the last 20 messages in the prompt.
@@ -157,7 +157,7 @@ A person can stop the agent. The part of the reply that was there is kept.
 - A message is written to its chat first and taken off the list after that. Both have the same id, so a message that is in both after a crash is known to be given and is not answered twice.
 - A message that is refused when its turn comes stays in the list with the sentence for the person. It holds back its chat, because what comes after it may depend on it, but no other chat.
 - An archived chat keeps its messages. They go on when the chat is brought back.
-- `GET /api/agent/sessions` lists them in `waiting` of each chat, and `DELETE /api/agent/sessions/{id}/messages/{message}` takes one back until the agent has it.
+- `GET …/agent/sessions` lists them in `waiting` of each chat, and `DELETE …/agent/sessions/{id}/messages/{message}` takes one back until the agent has it.
 
 ### Creating Specs
 
@@ -179,7 +179,7 @@ While such a turn runs, the task is locked: it cannot be started or edited. When
 
 ## Where It Is in the Console
 
-`frontend/src/plan` is the page with the list, the open spec and its comments, and `frontend/src/chat` the conversation, which the Plan page also uses. `frontend/src/mission` draws specs and tasks as one graph from `GET /api/graph`, which `internal/graph` computes on the server.
+`frontend/src/plan` is the page with the list, the open spec and its comments, and `frontend/src/chat` the conversation, which the Plan page also uses. `frontend/src/mission` draws specs and tasks as one graph from `GET …/graph`, which `internal/graph` computes on the server.
 
 ## See Also
 

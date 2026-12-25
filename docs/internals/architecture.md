@@ -19,10 +19,11 @@ Wallfacer is one program written in Go. `wallfacer run` starts a server on the u
 | In the guide | In the code and the API |
 |---|---|
 | fleet | flow: `internal/flow`, `/api/flows`, the task field `flow_id` |
-| agent | role: `agents.Role`; `/api/agents`. In `/api/agent/…`, without the s, it is the chat |
-| chat | agent session: `internal/agentsession`, `/api/agent/…` |
+| agent | role: `agents.Role`; `/api/agents`. In `…/agent`, without the s, it is the chat |
+| chat | agent session: `internal/agentsession`, `…/agent` below the [address of the workspace](api-and-transport.md#the-address-of-a-workspace) |
 | harness | `harness` in the code, `sandbox` in the fields of tasks and in settings |
-| workspace | workspace, and in older names group: `active_groups`, `GroupKey` |
+| workspace | workspace, and in older names group: `LoadGroups`, `GroupKey` |
+| open workspace | `Board` in `internal/handler` |
 | working copy | worktree |
 | summary of a run | oversight |
 | review | review in the settings, `internal/adversarial` for the debate |
@@ -37,8 +38,8 @@ The word "container" is in names that files, clients and dashboards depend on: t
 flowchart TB
     Console["Console<br/>frontend/src"]
     subgraph Server["wallfacer run"]
-        CLI["cli<br/>puts the server together"]
-        Handler["handler<br/>API and automation"]
+        Edge["edge<br/>puts the server together,<br/>sign-in, terminal, windows"]
+        Handler["handler<br/>the core: API and automation"]
         Session["agentsession<br/>the chat"]
         Spec["spec<br/>spec files"]
         Runner["runner<br/>runs and commits tasks"]
@@ -50,8 +51,8 @@ flowchart TB
     Repos["The user's repositories<br/>and working copies"]
     Data["~/.wallfacer"]
 
-    Console -->|"HTTP, event streams"| Handler
-    CLI --> Handler
+    Console -->|"HTTP, event streams"| Edge
+    Edge --> Handler
     Handler --> Runner
     Handler --> Session
     Handler --> Spec
@@ -76,11 +77,11 @@ An arrow means that one part uses another. Three directions are worth knowing:
 
 Every package says at its top what it is for: `go doc ./internal/runner` prints it. What other projects of latere.ai use as well, such as git commands, sign-in and the hub that passes changes on, is in the module `latere.ai/x/pkg`. Small helpers of this project alone are in `internal/pkg`.
 
-Beside this server, the same program contains one for several people, over which they share comments (`wallfacer web`, in `internal/server`), and small commands that check the setup, create spec files and sign in.
+Beside this server, the same program contains one for several people, over which they share comments (`wallfacer web`, in `internal/server`), and small commands that check the setup, create spec files and sign in. [Two parts and a core](auth-and-identity.md#two-parts-and-a-core) says what each may use and what the core knows of them.
 
 ## A Task From the First Click to the Merge
 
-1. **Create.** The console sends `POST /api/tasks`. The store writes the task in state `backlog` and tells its subscribers, one of which is the stream that keeps the board up to date. A small agent finds a title meanwhile.
+1. **Create.** The console sends `POST …/tasks` to the board of its workspace. The store writes the task in state `backlog` and tells its subscribers, one of which is the stream that keeps the board up to date. A small agent finds a title meanwhile.
 2. **Start.** The user moves the card, or the automation does when there is room. The state changes to `in_progress`, and `Runner.RunBackground` starts a goroutine for the run.
 3. **Prepare.** The runner makes a working copy of each folder of the workspace, on the branch `task/` with the first eight letters of the task's id.
 4. **Work.** The runner starts the agent in the working copy, follows its output, and stores it with the tokens and commits. Each start is a turn. An agent that was cut off gets another one.
@@ -92,15 +93,15 @@ Steps 2 to 5 are on [Task Lifecycle](task-lifecycle.md), step 6 is on [Working C
 
 ## What Holds Everywhere
 
-- **Several workspaces are open at once.** One is on screen, but tasks of others may still run, each in a store of its own. Code that works for a task takes the workspace of the task. The bug to look for is a call that asks for the current one.
+- **Several workspaces are open at once, and none is the current one.** Each has a `Board` with its tasks, chats, switches and watchers, and the address of a request says which one it is about. What works for one workspace is a method of `Board`, and what works for a task takes the workspace of the task. [Open Workspaces](workspaces-and-config.md#open-workspaces) says how long one stays open.
 - **A state changes only through the store**, which refuses a change that its table does not allow. A run that was overtaken, for example by a cancel, notices it there.
 - **What a person sees is on disk.** After a crash the next start reads it and settles every task that was in the middle of something, see [Crash Recovery](task-lifecycle.md#crash-recovery).
 - **The store tells of every change of a task**, and whoever needs to know subscribes. Watchers also look at fixed intervals, in case a change was missed.
-- **An answer to a failed request** has a stable code, one sentence for the person, and the cause for a developer. `internal/handler/failure.go` writes it. [Refusals](api-and-transport.md#refusals) shows the form.
+- **An answer to a failed request** has a stable code, one sentence for the person, and the cause for a developer. `internal/failure` writes it. [Refusals](api-and-transport.md#refusals) shows the form.
 
 ### What Runs at the Same Time
 
-There is no pool of workers. Each run of a task, each title and each summary is a goroutine that the runner counts, so that a shutdown can wait for them. Each watcher of the automation is one goroutine for the life of the server. These locks keep them apart:
+There is no pool of workers. Each run of a task, each title and each summary is a goroutine that the runner counts, so that a shutdown can wait for them. Each watcher of the automation is one goroutine for as long as its workspace is open. These locks keep them apart:
 
 | Lock | What only one may do at a time |
 |---|---|
@@ -122,7 +123,7 @@ What happens when the server stops is in [Graceful Shutdown](api-and-transport.m
 - `lib` has functions without a screen, such as the formats of numbers and the words for states.
 - `ui` has the parts that all screens are built from: dialogs, menus, how something loads (`useResource`), and how something is sent (`useAction`).
 
-`stores` holds what several screens need from the server, such as the tasks and the open workspace. `shell` is the frame around the pages, and `harness` shows the output of agents. `router.ts` lists the pages. The build makes one `index.html` of it all, and the server hands that out, at every address that is no file. It writes its version into the page, and its key for a caller who may have it (`internal/webserver`, `internal/edge/console_page.go`).
+`stores` holds what several screens need from the server, such as the tasks and the workspace that this tab shows. `shell` is the frame around the pages, and `harness` shows the output of agents. `router.ts` lists the pages. The build makes one `index.html` of it all, and the server hands that out, at every address that is no file. It writes its version into the page, and its key for a caller who may have it (`internal/webserver`, `internal/edge/console_page.go`).
 
 A server on which people meet has a console of its own in `server`: the sign-in, the account, and the members and invitations of organizations. The page says which one it is for (`server: true` in its configuration), and `main.ts` loads that one only. `edge.ts` is the way into the console of a computer, `server/index.ts` into the other.
 
@@ -131,7 +132,7 @@ The board does not ask again and again for tasks. `shell/useLiveTasks.ts` opens 
 ## Seeing What Happens
 
 - **The log** goes to standard output. `internal/logger` has one logger for each part, so each line names where it comes from. `--log-format json` writes it for programs.
-- **The events of a task** say everything that happened to it, and can be read in the console or with `GET /api/tasks/{id}/events`.
+- **The events of a task** say everything that happened to it, and can be read in the console or with `GET …/tasks/{id}/events`.
 - **The files of a task** hold the raw output of each turn, see [Where the Files Are](data-and-storage.md#where-the-files-are).
 - **Metrics** are at `/metrics`, see [Metrics](api-and-transport.md#metrics).
 

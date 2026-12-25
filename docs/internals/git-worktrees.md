@@ -82,7 +82,7 @@ A pushed branch is not part of the result: the commits are in the user's folder 
 
 ## Sync
 
-`POST /api/tasks/{id}/sync` brings the commits of the target branch into the working copies of a task that waits or has failed. Nothing is merged. [Automation](automation.md) does the same for waiting tasks when auto-sync is on.
+`POST …/tasks/{id}/sync`, with `…` for the [address of the workspace](api-and-transport.md#the-address-of-a-workspace), brings the commits of the target branch into the working copies of a task that waits or has failed. Nothing is merged. [Automation](automation.md) does the same for waiting tasks when auto-sync is on.
 
 The task is in progress for that time. For each repository, `SyncWorktrees` does this:
 
@@ -137,13 +137,13 @@ It lists the tasks that share a folder with this one and wait or have failed, an
 
 ## The Diff of a Task
 
-`GET /api/tasks/{id}/diff` compares each working copy with the commit it began from, including files that git does not track yet. When the copy is gone, it uses the commits stored on the task. The answer also says how many commits each repository is behind its target.
+`GET …/tasks/{id}/diff` compares each working copy with the commit it began from, including files that git does not track yet. When the copy is gone, it uses the commits stored on the task. The answer also says how many commits each repository is behind its target.
 
 The diff is kept in memory: without a limit of time for tasks that are done, cancelled or archived, and for 10 seconds for others. The diff of a task in progress is computed for each request.
 
 ## Git Commands for the User's Folders
 
-The console can fetch, rebase, push, switch and create branches in a folder of the workspace. The routes are under [`/api/git/`](api-and-transport.md), the code in `internal/handler/git.go`.
+The console can fetch, rebase, push, switch and create branches in a folder of the workspace. The routes are under `…/git/`, the code in `internal/handler/git.go`.
 
 Everything that moves the checked-out branch (sync, rebase, switch, create) is refused with 409 in two cases:
 

@@ -1,21 +1,42 @@
 # Sign-in and Identity
 
-This page explains who may send a request to the server, how a person signs in, what a sign-in adds, and what changes in cloud mode. The order of all checks is in [API and Transport](api-and-transport.md#the-way-of-a-request); what the environment variables mean to a user is in the [configuration guide](../guide/configuration.md#sign-in-and-cloud-oidc).
+This page explains who may send a request to the server, how a person signs in, what a sign-in adds, and what the server for several people does differently. The order of all checks is in [API and Transport](api-and-transport.md#the-way-of-a-request); what the environment variables mean to a user is in the [configuration guide](../guide/configuration.md#sign-in-oidc).
 
-Wallfacer works without an account. A plain `wallfacer run` belongs to the one person at the computer, and signing in adds what needs a second party: comments shared between computers, pull requests on GitHub, and a name on tasks and events.
+Wallfacer works without an account. `wallfacer run` belongs to the one person at the computer, and signing in adds what needs a second party: comments shared between computers, and a name on tasks and events.
+
+## Two parts and a core
+
+One program has two servers:
+
+| | Package | Started with | For |
+|---|---|---|---|
+| Edge | `internal/edge` | `wallfacer run` | the one person whose code, agents and credentials are on this computer |
+| Server | `internal/server` | `wallfacer web` | several people, who meet there; it runs no agent and has no code |
+| Core | `internal/handler` and what it uses | `wallfacer run`, through the edge | boards, tasks, chats and specs |
+
+The server has no boards yet and does not mount the core. What it will show of a team's work is an [open question](../../specs/cloud/local-edge-and-server.md#open-questions). Until then both share only `internal/failure`, `internal/auth` and the coordinator.
+
+The core has no switch that tells it which part it is in. It gets two things from the part:
+
+- **Who asks.** The part checks the sign-in and puts an `auth.Identity` into the context of the request: the subject, the organization, whether it is a program and whether it administers the installation. The core reads nothing else, so it needs no library for sign-in. For latere.ai, the checks are in `internal/auth/latere`.
+- **What only the part knows.** `handler.Host` has three questions: how a person signs in here, whether the system has a window to choose a folder, and whether there is a server for comments. The core asks when it answers and keeps no copy.
+
+A route that only one part has is registered by that part, see [Adding a Route](api-and-transport.md#adding-a-route). `TestParts` in `internal/cli` holds the three apart: no part imports the other, the core imports neither, and the server reaches nothing that starts agents, reads the settings file and the keyring with its credentials, or works in a repository.
+
+`wallfacer run` is for one person, whatever stands in front of it. A proxy on the same computer makes every visitor a caller from this computer, who gets the key with the page. Earlier versions had the variable `WALLFACER_CLOUD` for a server with several people, so `wallfacer run` refuses to start while it is on, instead of opening such a server to everybody.
 
 ## Two credentials
 
 A request can carry two different things, and they answer different questions.
 
 - The **server key** says that the caller may use this server. It is `WALLFACER_SERVER_API_KEY`, sent as `Authorization: Bearer <key>`. It names nobody.
-- An **identity** says who the caller is. It comes from latere.ai, the service that holds the accounts, either as the encrypted session cookie of a browser or as a signed token (a JWT) in the same header. `auth.PrincipalFromContext` returns it to a handler, and nothing for an anonymous caller.
+- An **identity** says who the caller is. It comes from latere.ai, the service that holds the accounts of `wallfacer run`, either as the encrypted session cookie of a browser or as a signed token (a JWT) in the same header. `auth.PrincipalFromContext` returns it to a handler, and nothing for an anonymous caller.
 
-A local server always has a key. When none is configured it generates one at the first start and keeps it in `~/.wallfacer/server-api-key`, outside the env file, because agents receive the env file. The console gets the key inside its page, and the page holds it only for a caller on the same computer or one who already presents the key. A streaming route, an image or a download may carry the key as `?token=`, because a browser opens these without a way to set a header. An artifact is opened by a [ticket](api-and-transport.md#artifacts) instead, because the page in it must not learn the key.
+`wallfacer run` always has a key. When none is configured it generates one at the first start and keeps it in `~/.wallfacer/server-api-key`, outside the env file, because agents receive the env file. The console gets the key inside its page, and the page holds it only for a caller on the same computer or one who already presents the key. A streaming route, an image or a download may carry the key as `?token=`, because a browser opens these without a way to set a header. An artifact is opened by a [ticket](api-and-transport.md#artifacts) instead, because the page in it must not learn the key.
 
-An identity stands in for the key in two cases: from the same computer, and from anywhere in cloud mode. A signed-in person on another computer therefore still needs the key of a local server, since that server does not decide by account who may use it.
+An identity stands in for the key from the same computer only. A signed-in person on another computer still needs the key, because an account says who they are and not that the owner of this computer let them in.
 
-Some requests need neither: the console and its files, `/metrics`, and, from the same computer, `/login` and `/callback`. On a local server, signing out needs one of the two, because it signs the whole computer out. A sign-out that starts at latere.ai is announced through `/logout/notify` in a hidden frame, which can present neither, so a local server answers it 401 and its session stays until it is ended here. In cloud mode the sign-in and both ways to sign out are open to every computer.
+Some requests need neither: the console and its files, `/metrics`, and, from the same computer, `/login` and `/callback`. Signing out needs one of the two, because it signs the whole computer out. A sign-out that starts at latere.ai is announced through `/logout/notify` in a hidden frame, which can present neither, so it is answered 401 and the session stays until it is ended here.
 
 A request from another site is refused before all this: a changing request whose `Origin` or `Referer` names another host gets an error. A request without both headers, as from a script, passes.
 
@@ -25,15 +46,15 @@ There are three ways, and all of them end with a token in the same file, `latere
 
 | Way | Where | How it works |
 |---|---|---|
-| Code | the console of a local server | The console shows a short code, the person confirms it at latere.ai, and the server asks there until the answer comes. `internal/handler/device_auth.go` |
-| Redirect | the console in cloud mode, or when codes are not available | The browser goes to `/login`, on to latere.ai and back to `/callback`. `internal/handler/login.go` |
+| Code | the console | The console shows a short code, the person confirms it at latere.ai, and the server asks there until the answer comes. `internal/edge/device_auth.go` |
+| Redirect | the console, when codes are not available | The browser goes to `/login`, on to latere.ai and back to `/callback`. `internal/edge/login.go` |
 | Command | `wallfacer auth login` | The same code, in the terminal. `internal/cli/auth.go` |
 
 Only one code sign-in runs at a time; a second one ends the first. The poll that sees the sign-in finished also sets the session cookie, because the request that started it was answered long before. After a redirect, the token reaches the file through the session token bridge, a middleware in `internal/edge/coordination.go` that copies the token of a session there whenever it has changed.
 
-Sign-in needs no setup. Every `AUTH_*` variable has a default that names latere.ai and a public client without a secret (`resolveAuthConfig` in `internal/edge/signin.go`). The key that encrypts the session cookie is generated once and kept in `~/.wallfacer/cookie-key`, so sessions outlive a restart.
+Sign-in needs no setup. Every `AUTH_*` variable has a default that names latere.ai and a public client without a secret (`resolveAuthConfig` in `internal/edge/signin.go`). The key that encrypts the session cookie is generated once and kept in `~/.wallfacer/cookie-key`, so sessions outlive a restart. The sign-in uses `latere.ai/x/pkg/authkit` and works with latere.ai only, because the format of the cookie, the list of organizations and the sign-out are specific to it. Any other service is for the [server](#people-and-organizations).
 
-The redirect can only come back to an address that latere.ai knows, `http://localhost:<port>/callback` for the port that was asked for. When that port is taken, the server listens on a free one and the redirect would reach whatever program holds the first. `switchOffStrayRedirect` then switches this way off: `/login` and the switch of organization answer `redirect_sign_in_unavailable`, and `/api/config` says so to the console. The code works on any port. A redirect address that was configured is trusted as it is.
+The redirect can only come back to an address that latere.ai knows, `http://localhost:<port>/callback` for the port that was asked for. When that port is taken, the server listens on a free one and the redirect would reach whatever program holds the first. `strayRedirect` in `internal/edge/signin.go` then switches this way off: `/login` and the switch of organization answer `redirect_sign_in_unavailable`, and `/api/config` says so to the console. The code works on any port. A redirect address that was configured is trusted as it is.
 
 ## Which tokens are accepted
 
@@ -43,7 +64,7 @@ A token that is missing, expired or made out to someone else does not cause an e
 
 ## What a signed-in person sees
 
-Whether an account is used or not decides what a request sees, in cloud mode and in a local server alike:
+Whether an account is used decides what a request sees, on a person's own computer too:
 
 | Caller | Workspaces and tasks |
 |---|---|
@@ -55,24 +76,24 @@ The rules stand in `internal/workspace/groups.go` for workspaces and in `interna
 
 New tasks and workspaces carry the person and the organization (`created_by`, `org_id`). Every event carries the person who caused it and whether it was a user or a service (`actor_sub`, `actor_type`); both are empty for the runner and for a caller who has only the server key.
 
-To switch the organization, the server checks that the person is a member, ends the session, and returns the address of a new sign-in for that organization (`internal/handler/orgs.go`).
+To switch the organization, the server checks that the person is a member, ends the session, and returns the address of a new sign-in for that organization (`internal/edge/orgs.go`).
 
-A few routes refuse an anonymous caller although the server is local. Reading and writing spec comments needs a person, since the server keeps the comments it fetched with the last sign-in and must not show them to a browser that is signed out. Rebuilding the search index needs a platform administrator. Both are marked in the table in `internal/edge/endpoints.go`.
+A few routes refuse an anonymous caller although the server belongs to one person. Reading and writing spec comments needs a person, since the server keeps the comments it fetched with the last sign-in and must not show them to a browser that is signed out. Rebuilding the search index needs a platform administrator. Both are marked in the tables in `internal/edge/endpoints.go`.
 
 ## GitHub
 
-The connection to GitHub is apart from every sign-in. It belongs to the person at the computer, and `github.Connection` holds it.
+The connection to GitHub is apart from every sign-in. It belongs to the person at the computer, and `github.Connection` holds it. Only the edge has its routes, and those of the shipping page, which works with it.
 
 - **Connecting** uses GitHub's device flow. `Connect` gets a code, the person enters it on GitHub, and `Status` finds out that they did, as often as GitHub allows it to be asked. The flow needs the client ID of a GitHub App and no secret. The app comes from the settings each time it is needed (`connectGitHub` in `internal/edge/signin.go`), so a change needs no restart. A connection counts only for the app and the server that it was made with.
 - **The tokens** are valid for some hours. A request that finds them ended renews them. Each renewal ends the pair before it, so it happens once at a time, and the new pair is kept before it is used. When a second server on the same computer has renewed them, the pair that it kept is read instead.
-- **Where they are kept** is up to `envconfig.Secret`: in the keyring or in `~/.wallfacer/github.secret`, wherever the person keeps the keys of the model providers. They are not in the settings file, because its values reach the environment of every agent.
+- **Where they are kept** is up to `envconfig.Secret`: in the system keyring or in `~/.wallfacer/github.secret`, wherever the person keeps the keys of the model providers. They are not in the settings file, because its values reach the environment of every agent.
 - **Which repository** a folder belongs to follows from its remote. `Connection.Repo` accepts only remotes on the GitHub of the connection.
 
 A failed request has one meaning (`internal/github/errors.go`), and `failGitHub` in `internal/handler/github.go` gives each its sentence. `internal/github/githubtest` is a GitHub for tests.
 
 ## Coordination
 
-People who work on the same repository can comment on each other's specs from their own computers. A central server, the coordinator, passes the comments on. A local server holds one outgoing WebSocket connection to it.
+People who work on the same repository can comment on each other's specs from their own computers. A central server, the coordinator, passes the comments on. `wallfacer run` holds one outgoing WebSocket connection to it.
 
 - `WALLFACER_COORDINATION_URL` names the coordinator. There is no default, because the server presents a token of the person to whatever answers there. Without the variable nothing is dialed and no token is asked for; `GET /api/coordination/status` answers with the state `no-server`, and the console names the variable below a spec.
 - With a coordinator, the connection is on by default for a signed-in person. `WALLFACER_COORDINATION=0` changes the default, and a choice made in the console is kept in `~/.wallfacer/coordination-opt-in` and wins. Without a sign-in nothing is ever sent.
@@ -82,29 +103,13 @@ People who work on the same repository can comment on each other's specs from th
 - While the connection is down, writing a comment fails with an error that tells the person to try again.
 - Signing out removes the token, and the connection ends.
 
-`internal/coordinator/client` is the local end, `internal/coordinator` the central one, and `internal/handler/commentrelay.go` stands between the connection and the console.
+`internal/coordinator/client` is the local end, `internal/coordinator` the central one, and `internal/handler/commentrelay.go` stands between the connection and the console. `internal/edge/coordination.go` connects them and has the switch.
 
-The coordinator is what `wallfacer web` runs (`internal/server/web.go`). Beside `/api/coordination/ws` the server has the probes and one page at `/` that names the address to connect to; it has no console, no sign-in of its own and none of the task API. It checks the token of a connection like the API of `wallfacer run` does, against the audience in `AUTH_AUDIENCE`, else `AUTH_CLIENT_ID`, else `wallfacer`, which is what a local server asks for by default. An audience is always required, because a token that was made out to another service would otherwise open the comments of its owner. It keeps comments in PostgreSQL when `WALLFACER_DATABASE_URL` is set. Without it, or when the database cannot be reached at the start, it keeps them in memory, where a restart loses them, and logs an error. `WALLFACER_DATABASE_POOL_URL` can name a connection pooler for the queries; migrations always use the direct address, because they hold a lock on one connection.
-
-## Cloud mode
-
-`WALLFACER_CLOUD=true` (or `1`, `yes`) makes `wallfacer run` a server for several people. Any other value leaves it off. Tasks run in the same way in both modes. What changes:
-
-- An anonymous browser that opens a page is sent to the sign-in and comes back to that page afterwards.
-- An identity is enough from any computer.
-- No server key is generated. One that is configured stays valid for scripts, which then see the tasks of everybody. Without a key only a signed-in person reaches the API. `GET /api/debug/health` is then open, because a health check has nothing it could present.
-- The sign-in with a code and the folder chooser of the operating system are off.
-- Writing to the agent of a task needs a signed-in person.
-
-The token file described above belongs to one person, so a server in cloud mode neither reads nor writes it. It has no connection to GitHub and none to the coordinator, because each of them belongs to one person; the console shows no comments on specs.
-
-The sign-in is built for latere.ai through `latere.ai/x/pkg/authkit`. Another OpenID Connect provider does not work, because the cookie format, the list of organizations and the sign-out are specific to it.
-
-The server also holds a proxy for sandboxes in the cloud, which [Sandbox Proxy Identity](service-identity.md) describes.
+The coordinator is what `wallfacer web` runs (`internal/server/web.go`). Beside `/api/coordination/ws` the server has the probes and one page at `/` that names the address to connect to; it has no console, no sign-in of its own and none of the task API. It checks the token of a connection like the API of `wallfacer run` does, against the audience in `AUTH_AUDIENCE`, else `AUTH_CLIENT_ID`, else `wallfacer`, which is what `wallfacer run` asks for by default. An audience is always required, because a token that was made out to another service would otherwise open the comments of its owner. It keeps comments in PostgreSQL when `WALLFACER_DATABASE_URL` is set. Without it, or when the database cannot be reached at the start, it keeps them in memory, where a restart loses them, and logs an error. `WALLFACER_DATABASE_POOL_URL` can name a connection pooler for the queries; migrations always use the direct address, because they hold a lock on one connection.
 
 ## People and organizations
 
-`internal/server` is the part of a server on which people meet: they sign in, belong to organizations, and connect their computers. The [spec](../../specs/cloud/local-edge-and-server.md) has the reasons. The packages stand by themselves. No command mounts them yet, so `wallfacer web` has no sign-in, and nothing above changes because of them.
+`internal/server` is the part of the program on which people meet: they sign in, belong to organizations, and connect their computers. The [spec](../../specs/cloud/local-edge-and-server.md) has the reasons. The packages stand by themselves. No command mounts them yet, so `wallfacer web` has no sign-in, and nothing above changes because of them.
 
 | Package | Does |
 |---|---|

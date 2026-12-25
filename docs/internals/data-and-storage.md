@@ -176,14 +176,11 @@ A task remembers who created it and in which organization. `Principal` in `inter
 
 A task without an owner was created while nobody was signed in. This rule depends on whether there is a signed-in user, on a person's own machine too. Workspaces are filtered by the same rule.
 
-A request about one task follows the same rule. `Handler.WithTask` in `internal/handler/request.go` stands before every route under `/api/tasks/{id}` and answers 404 `task_not_found` for a task that the caller may not see, as if there were none. Routines, tasks named in a request body and chats about a task are checked in the same way.
+A request about one task follows the same rule. `WithTask` in `internal/handler/scope.go` stands before every route under `…/tasks/{id}`, with `…` for the [address of the workspace](api-and-transport.md#the-address-of-a-workspace), and answers 404 `task_not_found` for a task that the caller may not see, as if there were none. Routines, tasks named in a request body and chats about a task are checked in the same way.
 
-Everything that answers about many tasks at once follows the rule too: lists, summaries, costs, timings, counts, `/api/debug/*` and the task stream, which leaves out every change of a hidden task and its deletion. Two answers differ:
+Everything that answers about many tasks at once follows the rule too: lists, summaries, costs, timings, counts, `/api/debug/*` and the task stream, which leaves out every change of a hidden task and its deletion. The board that an agent reads while it works shows what the owner of its task may see.
 
-- The board that an agent reads while it works shows what the owner of its task may see.
-- In cloud mode `GET /api/debug/health` counts all tasks for a caller who is not signed in, and names none, so that it still serves as a liveness check.
-
-`TestBuildMux_TaskOfAnotherPerson` and `TestBuildMux_TasksOfAnotherPerson` in `internal/edge` ask the routes and fail for a new one that is in none of their lists.
+`TestRoutes_TaskOfAnotherPerson` and `TestRoutes_TasksOfAnotherPerson` in `internal/edge` ask the routes and fail for a new one that is in none of their lists.
 
 ## Task Search
 

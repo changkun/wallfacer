@@ -1,10 +1,10 @@
 # Workspaces and Configuration
 
-This page explains what a workspace is and how the server moves from one to another, how it picks a harness and a model for an agent, how settings are stored, and how the prompts of the agents can be replaced.
+This page explains what a workspace is and when the server keeps one open, how it picks a harness and a model for an agent, how settings are stored, and how the prompts of the agents can be replaced.
 
 ## Workspaces
 
-A **workspace** is a set of folders with a board, chats and settings of their own. One workspace is open at a time. The records are in `~/.wallfacer/workspaces.json`, the one used last first. The code is in `internal/workspace`: `groups.go` has the record, `manager.go` opens and switches, `manager_crud.go` changes records. In names such as `LoadGroups` and `activeGroups`, a group is a workspace.
+A **workspace** is a set of folders with a board, chats and settings of their own. The records are in `~/.wallfacer/workspaces.json`. The code is in `internal/workspace`: `groups.go` has the record, `manager.go` opens the tasks, `manager_crud.go` changes records. In names such as `LoadGroups`, a group is a workspace.
 
 A record keeps three things apart:
 
@@ -16,37 +16,38 @@ A record keeps three things apart:
 
 So a user can add, remove or move folders without losing the history, and two workspaces may have the same folders and separate histories. A workspace that is created gets a random key. A key that was computed from the folder paths belongs to a workspace that was migrated from an older format, or opened by its paths alone. It names the data directory that already existed.
 
-The record also has the limits for parallel tasks, four of the [automation switches](automation.md#the-watchers), and in `created_by` and `org_id` its owner. Who sees which workspace is decided by `WorkspacesForPrincipal`, see [Sign-in and Identity](auth-and-identity.md).
+The record also has the limits for parallel tasks, five of the [automation switches](automation.md#the-watchers), and in `created_by` and `org_id` its owner. Who sees which workspace is decided by `WorkspacesForPrincipal`, see [Sign-in and Identity](auth-and-identity.md).
 
-`opened_at` is when the workspace was last opened. `GET /api/workspaces` sorts by it, the latest first. A record from before this field existed has none and comes after the others, in the order of the file.
+`opened_at` is when a person last went to the workspace. `GET /api/workspaces` sorts by it, the latest first, and a console that is opened without a workspace in its address begins with the first one that has a folder. It decides an order and nothing else: also which workspace `wallfacer status` prints, which one is taken when several have the same folder, and which opens first when the server starts. A record from before this field existed has none and comes after the others, in the order of the file.
 
-A workspace marked `dormant` was found by the migration: its data was there, but no record named it. The user has to set its folders before it can be opened.
+A workspace marked `dormant` was found by the migration: its data was there, but no record named it. Its history can be seen, and the user has to set its folders before anything can run there.
 
-### Opening a Workspace
+### Open Workspaces
 
-`POST /api/workspaces/{id}/activate` opens another workspace. `Manager.activate` does this in order:
+The server has no current workspace. The [address of a request](api-and-transport.md#the-address-of-a-workspace) names the one it is about, and any number can be open.
 
-1. It opens the store of the new workspace, or takes it if it is still open.
-2. It lets the runner [settle interrupted tasks](task-lifecycle.md#crash-recovery) of a store that it opened, through the functions registered with `OnStoreOpen`.
-3. It replaces the current `Snapshot`: folders, store and key together, so that no reader sees the store of one workspace with the folders of another.
-4. It tells the subscribers. The handler takes over the switches, and the board stream of each browser goes on with the new board.
-5. It closes the previous store, unless a task of it is in progress, committing or waiting, or a background job still uses it.
+A `Board` (`internal/handler/board.go`) is one open workspace with all that belongs to it alone: its tasks, its chats, its routines, the switches and breakers of its [automation](automation.md) and the work in flight. `Handler` has what all of them share, such as the settings, the runner and the caches, and `internal/handler/boards.go` opens and closes them:
 
-If a step before the third fails, the current workspace stays open.
+- **A board opens when it is needed**, by a request about its workspace. `Manager.Open` reads the tasks, and the runner [settles the interrupted ones](task-lifecycle.md#crash-recovery) through the functions registered with `OnStoreOpen`, before anybody sees them. Whoever asks for the same workspace meanwhile waits; other workspaces do not. A workspace whose folders are not all there is refused.
+- **It stays open while it is used or has work.** A request, a stream and a job in the background are uses. Work is a switch that is on, a routine that has a next time, and a task that is in progress, committing or waiting. Without any of these it closes about a minute after its last use (`BoardIdleTimeout`), and its tasks leave the memory.
+- **At the start of the server every workspace with folders opens once**, the one used last first. Those that have work stay open, so their automation and routines go on although nobody looks.
+- **A board closes at once when its workspace is deleted.** The requests about it end, and with them the streams of every page that shows it.
+
+An agent keeps the tasks of its workspace open by itself, also when the board has closed. The runner finds the store and the folders of a task with `homeOf` (`internal/runner/home.go`), and `holdHome` keeps the store open while something runs for the task.
+
+`POST /api/workspaces/{id}/open` answers what the console needs to show a workspace and notes `opened_at`. It moves nobody else.
+
+### Opening a Folder
 
 `POST /api/workspaces/open` takes the path of a folder and opens the workspace that has this folder and no other. `Manager.ForFolder` looks for it among those the caller can see and makes one if there is none, under one lock, so that two requests at the same time make only one. When several have the folder, it takes the one opened last. `~` stands for the home folder of the server's user, here and wherever folders are set.
 
-The path comes from the folder window of the system (`POST /api/workspaces/pick-folder`) or from the user. `folderWindow` in `internal/handler/folderpicker.go` knows where there is no such window, and `folder_window` in the answer of `GET /api/workspaces` tells the console. In the console, `shell/useFolderChoice.ts` does this for the menu, the first page and the settings of a workspace.
-
-Because of the last step, several stores can be open at once. A task belongs to the store that holds it, whichever workspace is on screen. The runner therefore finds the store and the folders of a task with `homeOf` (`internal/runner/home.go`), and must not ask the manager for the current ones. `holdHome` keeps the store open while something runs for a task.
-
-At start, the server opens the first workspace in the list whose folders all exist. If there is none, no workspace is open, and the console offers to choose folders.
+The path comes from the folder window of the system (`POST /api/workspaces/pick-folder`) or from the user. `folderWindow` in `internal/edge/folderpicker.go` knows where there is no such window, and `folder_window` in the answer of `GET /api/workspaces` tells the console. In the console, `shell/useFolderChoice.ts` does this for the menu, the first page and the settings of a workspace.
 
 ### Changing and Deleting
 
-Changing the folders of the open workspace does not reopen its store. Tasks that have a working copy keep it, and tasks that start later get the new folders.
+Changing the folders of an open workspace does not reopen it. `Board.Folders` and the runner ask the manager each time, so tasks that start later and the next message of a chat get the new folders. Tasks that have a working copy keep it.
 
-`DELETE /api/workspaces/{id}` removes the record, the tasks and the chats for good. Agents that work on its tasks are stopped, and the working copies and task branches are removed, also when they hold work that was never committed to the main branch. The files in the user's folders are not touched. If the workspace was open, the server opens the next usable one.
+`DELETE /api/workspaces/{id}` removes the record, the tasks and the chats for good. Agents that work on its tasks are stopped, and the working copies and task branches are removed, also when they hold work that was never committed to the main branch. The files in the user's folders are not touched. A page that shows the workspace says that it is gone and goes to the next one.
 
 Every change of the records goes through `mutateGroups`, which holds a lock while it reads, changes and writes the file. The file is written to a temporary file first and then renamed.
 
@@ -87,9 +88,9 @@ Settings are in `~/.wallfacer/.env`, one `KEY=value` on each line. The console w
 - `Update` changes the given keys and leaves all other lines, comments included. For each key, no value (`nil`) keeps the line, an empty value removes it, and anything else replaces it. `PUT /api/env` uses this so that a form can leave out a secret without deleting it.
 - The file is replaced in one step, so no reader sees half of it.
 
-**When a change takes effect.** The runner reads the file again for every agent it starts. Agents that run keep what they started with. The limits for parallel tasks are read again after the settings were saved. Settings that shape the server itself, such as the address, the sign-in and cloud mode, are read once at the start.
+**When a change takes effect.** The runner reads the file again for every agent it starts. Agents that run keep what they started with. The limits for parallel tasks are read again after the settings were saved. Settings that shape the server itself, such as the address, the sign-in and the number of agents, are read once at the start.
 
-**The environment of the server wins over the file** for those start settings, so `WALLFACER_CLOUD=true wallfacer run` works for one run. An agent gets the environment of the server, then the values of the file, then those that the runner sets.
+**The environment of the server wins over the file** for the sign-in (`AUTH_*`) and the coordinator (`WALLFACER_COORDINATION*`), so `AUTH_URL=… wallfacer run` works for one run. An agent gets the environment of the server, then the values of the file, then those that the runner sets.
 
 **The credentials of the providers can be in the system keyring** instead of the file, with `WALLFACER_SECRET_STORE=keyring`. The file then holds only a reference to a bundle in the keyring. A change writes a new bundle, checks it and then replaces the reference, so a failure leaves the old one valid. If the keyring cannot be read, no agent starts.
 

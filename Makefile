@@ -28,7 +28,7 @@ server:
 # Regenerate derived API artifacts from the contract definition.
 # Run this after editing internal/apicontract/routes.go.
 # Staleness is enforced automatically by the tests in internal/apicontract/generate_test.go.
-# The route registration test verifies every contract route has a handler in BuildMux.
+# The route registration test verifies every contract route has a handler.
 api-contract:
 	go run scripts/gen-api-contract.go
 	go test ./internal/edge/ -run TestContractRoutes_AllRegisteredInMux -count=1

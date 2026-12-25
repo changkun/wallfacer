@@ -8,6 +8,19 @@ All routes are in [`api-contract.json`](api-contract.json), each with its method
 
 A request and its answer are JSON. A body with a field that the route does not know is refused, so that a misspelled name is an error and does not go unnoticed.
 
+### The Address of a Workspace
+
+Everything about a workspace has an address that begins with `/api/o/{org}/w/{workspace}`: its tasks, chats, routines, specs, files, repositories and costs, its whiteboard and its terminal. On these pages `…` stands for this beginning, so `…/tasks` is `/api/o/{org}/w/{workspace}/tasks`.
+
+- `{workspace}` is the `id` of the workspace in the answer of `GET /api/workspaces`.
+- `{org}` is the `org` beside it: `local` while nobody is signed in, `personal` for a person who works for no organization, and else the id of the organization.
+
+The server has no open workspace of its own. Two tabs can therefore show two workspaces, and a script reads one without changing what somebody else sees. `Handler.InWorkspace` in `internal/handler/scope.go` is the only code that reads this address. It answers 404 `workspace_not_found` when there is no such workspace, when the caller may not see it, and when `{org}` is not the organization they work in now, always with the same words. Otherwise it hands the request to the [board](workspaces-and-config.md#open-workspaces) of the workspace.
+
+What is about no workspace has a plain address: the list of workspaces, the settings, agents and fleets, the docs, the sign-in, GitHub, and the state of the server.
+
+### Work That Takes Long
+
 Work that takes long goes on after the answer. A request that starts a task, answers its agent or commits its work changes the state of the task, hands the rest to a goroutine and answers at once. What follows arrives over the [stream of tasks](#the-stream-of-tasks). A few requests do wait, because their result is what the caller asks for: a push, a sync with the remote, the check of a harness.
 
 ### Refusals
@@ -28,7 +41,7 @@ A refused request gets a status of 400 or higher and this body:
 - `message` is one sentence for the person: what happened and what to do next.
 - `details` is optional. `reason` in it is the cause for a developer. Other fields are there for the client, such as the tasks that stand in the way.
 
-A handler declares each of its refusals once, with `newFailure`, and answers with `fail` or `failWith`, all in `internal/handler/failure.go`. A code that is declared twice stops the program at the start, so a code always comes with the same status and message. A status of 500 or higher is also written to the log with its cause.
+A handler declares each of its refusals once, with `failure.New`, and answers with it. `internal/failure` does this for every server of the program; `newFailure` and `fail` are its short names in `internal/handler`. A code that is declared twice, and a message that is not one sentence, stop the program at the start, so a code always comes with the same status and message. A status of 500 or higher is also written to the log with its cause.
 
 An address under `/api/` that no route has is refused in the same form: `unknown_endpoint`, or `method_not_allowed` for a known address with another method. Without this it would get the page of the console, which a client could take for a success.
 
@@ -41,15 +54,15 @@ An address under `/api/` that no route has is refused in the same form: `unknown
 | a session | the cookie of a browser that is signed in | who the caller is |
 | a token of latere.ai | `Authorization: Bearer <JWT>` | who the caller is |
 
-In cloud mode every call to the API needs one of them, also on a server without a key. Only `GET /api/debug/health` stays open there, for a probe. Which of them is enough elsewhere is in [Sign-in and Identity](auth-and-identity.md#two-credentials).
+Which of them is enough is in [Sign-in and Identity](auth-and-identity.md#two-credentials).
 
 `KeyInURL` marks event streams, the terminal, pictures of the docs and the raw output of a task. It is a field of the route in `internal/apicontract/routes.go`, and it is `key_in_url` in the contract. A test fails when a handler opens an event stream or a WebSocket and its route is not marked.
 
 ### What a Caller May See
 
-A task belongs to a person or to an organization, and [Tenant Filtering](data-and-storage.md#tenant-filtering) says who sees it. Lists and streams leave out the others. `Handler.WithTask` in `internal/handler/request.go` stands before every route under `/api/tasks/{id}`: a task that the caller may not see gets 404 `task_not_found`, as if there were none.
+A task belongs to a person or to an organization, and [Tenant Filtering](data-and-storage.md#tenant-filtering) says who sees it. Lists and streams leave out the others. `WithTask` in `internal/handler/scope.go` stands before every route under `…/tasks/{id}`: a task that the caller may not see gets 404 `task_not_found`, as if there were none.
 
-The chat keeps the same rule. While the agent answers in a chat about such a task, `busy_thread_id` in `GET /api/agent/sessions` is empty. A message that waited is checked again when its turn comes, with the rights of who sent it. Stopping the agent with `DELETE /api/agent` is refused with 409 `chat_agent_elsewhere`.
+The chat keeps the same rule. While the agent answers in a chat about such a task, `busy_thread_id` in `GET …/agent/sessions` is empty. A message that waited is checked again when its turn comes, with the rights of who sent it. Stopping the agent with `DELETE …/agent` is refused with 409 `chat_agent_elsewhere`.
 
 ## The Way of a Request
 
@@ -57,7 +70,7 @@ Every request passes the same layers. `withMiddleware` in `internal/edge/middlew
 
 ```mermaid
 flowchart LR
-    Trace["trace"] --> Log["log and metrics"] --> Origin["origin"] --> Bridge["session token<br/>bridge"] --> Cookie["session"] --> Token["token"] --> Key["key"] --> Page["sign-in for pages<br/>(cloud mode)"] --> Mux["route"]
+    Trace["trace"] --> Log["log and metrics"] --> Origin["origin"] --> Bridge["session token<br/>bridge"] --> Cookie["session"] --> Token["token"] --> Key["key"] --> Mux["route"]
 ```
 
 | Layer | What it does |
@@ -65,21 +78,21 @@ flowchart LR
 | Trace | starts a span, except for `/metrics` |
 | Log and metrics | logs the request and counts it by the pattern of its route, so that a thousand tasks make one series |
 | Origin | refuses a changing request from the page of another site |
-| Session token bridge | copies the sign-in of the browser to the token file of the computer; does nothing in cloud mode, where a session is used only for the request it came with |
+| Session token bridge | copies the sign-in of the browser to the token file of the computer |
 | Session, token | read who the caller is; the token wins over the cookie |
 | Key | asks for the server key or for an identity that stands in for it; the console, `/metrics`, the sign-in, the sandbox proxy and the files of artifacts pass without |
-| Sign-in for pages | sends an anonymous browser that opens a page to the sign-in, in cloud mode; the files of artifacts are left out, because their address holds a ticket |
 
-Then come the checks of the single route. `endpoint.guarded` in `internal/edge/endpoints.go` applies them in this order, and the table in the same file says which ones a route has:
+Then come the checks of the single route. `Edge.guarded` in `internal/edge/endpoints.go` applies them in this order, and the tables in the same file say which ones a route has:
 
-1. `principal`: somebody is signed in, where sign-in is possible. This is for comments on specs, and in cloud mode for messages to a task.
-2. `needsFolder`: a workspace is open, otherwise 503 `no_workspace`. This is for what makes work run in its folders: creating tasks and routines, running a routine, and messages, resume, sync, test and review of a task. Starting a task with `PATCH /api/tasks/{id}` asks the same in its handler. Every other route also answers without a workspace, with an empty board.
+1. `principal`: somebody is signed in, where sign-in is possible. This is for comments on specs.
+2. `superadmin`: the caller administers the platform. This is for rebuilding the search index.
 3. The body is not longer than 1 MiB, or `bodyLimit`: 512 KiB for a message to a task, 13 MiB for saving a file, 32 MiB for the whiteboard. A longer one gets 413 `body_too_large`.
-4. `superadmin`: the caller administers the platform. This is for rebuilding the search index.
+4. The [workspace](#the-address-of-a-workspace) in the address, for every route that has one.
+5. `needsFolder`: the workspace has a folder, otherwise 503 `no_workspace`. This is for what makes work run in its folders: creating tasks and routines, running a routine, and messages, resume, sync, test and review of a task. Starting a task with `PATCH …/tasks/{id}` asks the same in its handler. Every other route also answers for a workspace of which only the history is left.
 
 ### Routes Outside the Contract
 
-`BuildMux` in `internal/edge/routes.go` also mounts what is no part of the API of the console:
+`Edge.Routes` in `internal/edge/routes.go` also mounts what is no part of the API of the console:
 
 - `GET /` is the console. A file of the build is sent as it is, and an address without a file extension gets the page, so that a link into the console works.
 - `GET /artifact/{ticket}/{path...}` is a file of an [artifact](#artifacts). The ticket in the address opens it.
@@ -100,8 +113,8 @@ Three things in the libraries do not fit the policy, and `frontend/vite.config.t
 
 A page in `artifacts/` was written by an agent, so it gets no rights in the console:
 
-- Its address has a ticket in the path, `/artifact/<ticket>/report/index.html`, and no key. `GET /api/artifacts` gives the addresses, and only to a caller who has the key or, in cloud mode, is signed in and may see the workspace. The files themselves cannot ask for a session, because the browser sends none for this page: whoever has an address can read the folder until the ticket ends, also after a sign-out. A ticket reads one folder of artifacts and nothing else (`internal/handler/artifact_tickets.go`). It is valid for 12 hours and is replaced in the list after 6, so an address works for at least 6 hours. Tickets are in memory and end with the server.
-- Every answer carries the policy `sandbox` without `allow-same-origin`, and the frame of the console has the same sandbox. The page therefore has no origin, in the frame and in a tab of its own. It cannot read an answer of the API or the console around it, `CSRFMiddleware` refuses what it sends, and the terminal refuses its connection.
+- Its address has a ticket in the path, `/artifact/<ticket>/report/index.html`, and no key. `GET …/artifacts` gives the addresses, and only to a caller who may see the workspace. The files themselves cannot ask for a session, because the browser sends none for this page: whoever has an address can read the folder until the ticket ends, also after a sign-out. A ticket reads one folder of artifacts and nothing else (`internal/handler/artifact_tickets.go`). It is valid for 12 hours and is replaced in the list after 6, so an address works for at least 6 hours. Tickets are in memory and end with the server.
+- Every answer carries the policy `sandbox` without `allow-same-origin`, and the frame of the console has the same sandbox. The page therefore has no origin, in the frame and in a tab of its own. It cannot read an answer of the API or the console around it, the check of the origin refuses what it sends, and the terminal refuses its connection.
 - Because the ticket is in the path, relative addresses in the page lead to its own files with the same ticket. A page without an origin asks for modules, fonts and data as a stranger, so the answers allow every origin to read them.
 - `Referrer-Policy: no-referrer` keeps the ticket from other websites. The address is neither logged nor traced.
 
@@ -113,16 +126,16 @@ A client that shows something live opens a stream. Most are server-sent events: 
 
 | Stream | Events | How the server notices a change |
 |---|---|---|
-| `/api/tasks/stream` | see [below](#the-stream-of-tasks) | the store tells it |
-| `/api/git/stream` | without a name: the state of every folder | asks git every 5 seconds |
-| `/api/specs/stream` | `snapshot`: the whole tree of specs | reads the specs every 3 seconds |
-| `/api/spec-comments/stream` | `spec-comment`: what was done with a comment | the coordinator tells it |
-| `/api/explorer/stream` | `connected`; `refresh`: the folders that changed | looks at the watched folders every 3 seconds |
-| `/api/explorer/file/stream` | `connected`; `changed`: the path of the file | events of the system, and a look every 3 seconds |
+| `…/tasks/stream` | see [below](#the-stream-of-tasks) | the store tells it |
+| `…/git/stream` | without a name: the state of every folder | asks git every 5 seconds |
+| `…/specs/stream` | `snapshot`: the whole tree of specs | reads the specs every 3 seconds |
+| `…/spec-comments/stream` | `spec-comment`: what was done with a comment on a repository of the workspace | the coordinator tells it |
+| `…/explorer/stream` | `connected`; `refresh`: the folders that changed | looks at the watched folders every 3 seconds |
+| `…/explorer/file/stream` | `connected`; `changed`: the path of the file | events of the system, and a look every 3 seconds |
 
-Each stream sends an event `heartbeat` every 15 seconds. The streams that look at fixed intervals send something only when it differs from what they sent last.
+Each stream sends an event `heartbeat` every 15 seconds, and ends when its workspace is deleted. The streams that look at fixed intervals send something only when it differs from what they sent last.
 
-Two more routes stream plain text, because they pass on what an agent prints. `/api/tasks/{id}/logs` sends the stored turns of a task and then, while one is running, what its agent writes. `phase=impl` and `phase=test` choose the turns before and after the start of the test, and `format=normalized` turns the lines of every harness into the same events. `/api/agent/messages/stream` sends the answer that is being written in a chat, or 204 when there is none. Both send an empty line while nothing arrives, never inside a line. Both start from the beginning when they are opened again.
+Two more routes stream plain text, because they pass on what an agent prints. `…/tasks/{id}/logs` sends the stored turns of a task and then, while one is running, what its agent writes. `phase=impl` and `phase=test` choose the turns before and after the start of the test, and `format=normalized` turns the lines of every harness into the same events. `…/agent/messages/stream` sends the answer that is being written in a chat, or 204 when there is none. Both send an empty line while nothing arrives, never inside a line. Both start from the beginning when they are opened again.
 
 ### Many Streams over One Connection
 
@@ -132,7 +145,7 @@ So the console reads all streams over one WebSocket for each page, `GET /api/liv
 
 | Message | Direction | Form |
 |---|---|---|
-| begin a stream | to the server | `{"open": 3, "path": "/api/tasks/stream"}`; the page chooses the number |
+| begin a stream | to the server | `{"open": 3, "path": "/api/o/local/w/{workspace}/tasks/stream"}`; the page chooses the number |
 | end a stream | to the server | `{"close": 3}` |
 | the status of the answer | from the server | `{"stream": 3, "status": 200}` |
 | a piece of the answer | from the server | binary: the number in four bytes, the highest first, then the bytes of the answer |
@@ -145,15 +158,14 @@ A page that takes nothing for 20 seconds loses its connection. One slow stream h
 
 ### The Stream of Tasks
 
-`StreamTasks` in `internal/handler/stream.go` follows the workspace that is open. When another one is opened, it goes on with that one over the same connection.
+`StreamTasks` in `internal/handler/stream.go` follows the workspace in its address. A page that goes to another workspace opens the stream of that one and closes the first.
 
 | Event | When | Data |
 |---|---|---|
-| `snapshot` | at the start, after `workspace`, and when the changes since the last event are not known | all live tasks; with `include_archived=true` the archived ones too |
+| `snapshot` | at the start, and when the changes since the last event are not known | all live tasks; with `include_archived=true` the archived ones too |
 | `task-updated` | a task was created, changed, archived or restored | the whole task |
 | `task-deleted` | a task was deleted | its `id` |
-| `workspace` | another workspace was opened, or none is open any more | its `id`, empty for none |
-| `active_groups` | after each of the others | how many tasks of each open workspace run and wait |
+| `counts` | at the start, and when a number changes in any workspace | how many tasks run and wait in every workspace that the caller may see and that has such tasks |
 
 Every event but the last one has an `id`, which says to which workspace, which opening of its store and which change it belongs. A client that connects again passes the latest `id` back unread, as `last_event_id` in the address or in the header `Last-Event-ID`. It gets the changes it missed, or a snapshot when the server no longer has them. How many the store keeps, and why the numbers start again, is in [Telling Others About a Change](data-and-storage.md#telling-others-about-a-change).
 
@@ -172,7 +184,7 @@ A page of the console has [one connection](#many-streams-over-one-connection) fo
 
 ## The Terminal
 
-`GET /api/terminal/ws` is a WebSocket to shells on the computer of the server. `cwd` in the address names the folder to start in, which has to be in the workspace; otherwise it is the first folder of the workspace. `WALLFACER_TERMINAL_ENABLED=false` switches the terminal off, and on Windows there is none.
+`GET …/terminal/ws` is a WebSocket to shells on the computer of the server. `cwd` in the address names the folder to start in, which has to be in the workspace; otherwise it is the first folder of the workspace. `WALLFACER_TERMINAL_ENABLED=false` switches the terminal off, and on Windows there is none.
 
 A shell can do everything, so the server accepts the connection only from a page of its own host. Browsers do not check this for a WebSocket. A program that sends no `Origin` passes with the key.
 
@@ -186,11 +198,11 @@ One connection holds several shells, and one of them is active: input goes to it
 | `switch_session`, `close_session` with the `session` | `error` with a text in `data` |
 | `ping` | `pong` |
 
-The connection ends with its last shell. The server side is `internal/handler/terminal.go`, the console's is `frontend/src/terminal/connection.ts`.
+The connection ends with its last shell. A shell belongs to the workspace in which it was opened, and goes on when the page shows another one. The server side is `internal/edge/terminal.go`, the console's is `frontend/src/terminal/connection.ts`.
 
 ## The Events of a Task
 
-`GET /api/tasks/{id}/events` gives the whole history of a task as a list. With `after`, `limit` or `types` it gives a page:
+`GET …/tasks/{id}/events` gives the whole history of a task as a list. With `after`, `limit` or `types` it gives a page:
 
 ```json
 { "events": [], "next_after": 347, "has_more": true, "total_filtered": 250 }
@@ -212,11 +224,11 @@ The console imports types from `frontend/src/api/types.ts`, which passes the gen
 
 ### Adding a Route
 
-1. Add it to `Routes` in `internal/apicontract/routes.go`.
-2. Write its handler as a method of `Handler` in `internal/handler`. Read the body with `decodeBody`, refuse with `fail`, answer with `httpjson.Write`, open a stream with `openStream`.
-3. Add it to the table in `internal/edge/endpoints.go`, under the same name, with what a request needs. `withID` reads the `{id}` of a task. The server does not start with a route that has no entry, nor with an entry that has no route.
+1. Add it to `Routes` in `internal/apicontract/routes.go`. The pattern of a route about a workspace is `InWorkspace` and what follows it.
+2. Write its handler. One about a workspace is a method of `Board` in `internal/handler`, which has the tasks, chats and folders of that workspace and no way to those of another. Any other is a method of `Handler`. Read the body with `decodeBody`, refuse with `fail`, answer with `httpjson.Write`, open a stream with `openStream`. What only the computer of a person can do, such as a window of its system, is a method of `Edge` in `internal/edge`, or a function there that is given the board.
+3. Add it to a table in `internal/edge/endpoints.go`, under the same name, with what a request needs: `coreEndpoints`, or `ownEndpoints` for what is in `internal/edge` or needs the credentials of the person. A handler about a workspace stands in `board`, any other in `serve`. `handler.WithTask` reads the `{id}` of a task. The server does not start with a route that has no entry, with an entry that has no route, nor with a route about a workspace that its board does not answer.
 4. Mark the types of the body and of the answer with `//ts:export`, and run `make api-contract`.
-5. Test it with a request, and test each refusal by its code.
+5. Test it with a request, and test each refusal by its code. `internal/edge/server_workspace_access_test.go` asks every route as somebody who may not see the workspace, and covers the new one by itself.
 
 ## Metrics
 

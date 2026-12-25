@@ -45,11 +45,11 @@ A task that is done or cancelled can be archived. That is a mark (`Archived`) an
 
 ## Creating and Changing a Task
 
-A task is created by `POST /api/tasks`, or several at once by `POST /api/tasks/batch`. Both, and every later change, use the same checks in `internal/handler/task_settings.go`. All checks run before anything is stored. A value that cannot be used is refused with a message, and never corrected silently. A request creates everything it asks for or nothing.
+A task is created by `POST …/tasks`, or several at once by `POST …/tasks/batch`, where `…` is the [address of the workspace](api-and-transport.md#the-address-of-a-workspace). Both, and every later change, use the same checks in `internal/handler/task_settings.go`. All checks run before anything is stored. A value that cannot be used is refused with a message, and never corrected silently. A request creates everything it asks for or nothing.
 
 After a task is stored, an agent writes a short title for it in the background, unless it has one.
 
-`PATCH /api/tasks/{id}` changes a task. Its tags and dependencies can change at any time, and everything else while it is in the backlog. While it is waiting or has failed, its limits can change too: the time, the cost and the number of input tokens. The prompt can also be changed in a chat about the task while it is in the backlog or waiting, see [Task Prompts](plan-mode.md#chats-about-a-task).
+`PATCH …/tasks/{id}` changes a task. Its tags and dependencies can change at any time, and everything else while it is in the backlog. While it is waiting or has failed, its limits can change too: the time, the cost and the number of input tokens. The prompt can also be changed in a chat about the task while it is in the backlog or waiting, see [Task Prompts](plan-mode.md#chats-about-a-task).
 
 Of the statuses, a request can set three: `in_progress` starts a task from the backlog, `backlog` retries one that has run, and `cancelled` cancels it. Every other status is refused, because only an agent or a commit brings a task there. If a request changes a task and starts it, the agent gets the task as changed.
 
@@ -125,12 +125,12 @@ These hold for every message:
 - **It is stored before it is confirmed.** `Post` writes the task, and only then the request is answered.
 - **It is given once.** `GiveMessages` marks it with the turn, and `MessagesRead` takes it off the task when the agent has answered. A turn that ended without an answer leaves it there, and the next turn gives it again. After a restart, `StartWaitingTasks` has the tasks go on whose person wrote to them.
 - **It is on the timeline** as an event `message`, from the turn on that it was given in. A message that was given twice is there twice with the same ID.
-- **It can be taken back** until it is given, with `DELETE /api/tasks/{id}/messages/{message}`.
+- **It can be taken back** until it is given, with `DELETE …/tasks/{id}/messages/{message}`.
 - **Wallfacer has one message about each topic**, the test (`test`) and the conflict (`conflict`). A new one takes the place of the one that waits. It starts no turn by itself.
 
 A message that starts a turn clears the test result and the review, because they were about the work as it was. A task that has used up its cost or tokens keeps its messages until the limit is raised.
 
-`POST /api/tasks/{id}/stop` ends the present turn. The agent then reads what waits, and without any message the task waits for its person.
+`POST …/tasks/{id}/stop` ends the present turn. The agent then reads what waits, and without any message the task waits for its person.
 
 ## What a Person Can Do
 
@@ -199,7 +199,7 @@ The file has every task that is not archived and shares a folder with this one. 
 
 If the user allowed it for the task, the agent also learns where the working copies of these tasks are, see [Sibling Worktree Access](git-worktrees.md#sibling-worktree-access).
 
-`GET /api/tasks/{id}/board` returns the file as this task would get it.
+`GET …/tasks/{id}/board` returns the file as this task would get it.
 
 ## Crash Recovery
 

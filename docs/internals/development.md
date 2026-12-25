@@ -79,7 +79,7 @@ Some tests are skipped or left out of a usual run, so a green run does not cover
 | The PostgreSQL storage: `internal/store/postgres`, the comment store in `internal/coordinator` and the people in `internal/server/directory` | `WALLFACER_TEST_DATABASE_URL` names a PostgreSQL server and a user who may create databases. Each test makes one of its own and deletes it. |
 | A real run of Cursor, OpenCode and Pi, in `internal/harness` and `internal/executor` | you name the build tag, for example `go test -tags cursor_integration ./internal/harness/`. The others are `opencode_integration` and `pi_integration`. They cost tokens. |
 | `make e2e-lifecycle`, `make e2e-dependency-dag WORKSPACE=<new repository>` | you start them, with a server running. They run real agents. |
-| `scripts/e2e-auth-flow.sh` | you start it, with a server in cloud mode. It asks for an email address and the code that is sent there. |
+| `scripts/e2e-auth-flow.sh` | you start it, with `wallfacer run` on this computer. It asks for an email address and the code that is sent there. |
 
 ```bash
 WALLFACER_TEST_DATABASE_URL='postgres://user:pass@localhost:5432/postgres?sslmode=disable' \

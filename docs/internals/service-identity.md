@@ -8,7 +8,7 @@ A sandbox runs code that nobody has checked, so a provider key inside it could b
 
 The routes are `/internal/sandbox-proxy/llm/anthropic/…` and `/internal/sandbox-proxy/llm/openai/…`. What follows is the path at the provider. Only the requests that ask a model for something are passed on: messages and token counts for Anthropic; chat completions, responses, embeddings and the list of models for OpenAI. Everything else gets 404, so the key cannot be used to upload files, start a training or read the account.
 
-The code is `internal/handler/sandbox_proxy.go`.
+The code is `internal/edge/sandbox_proxy.go`.
 
 ## What the caller presents
 

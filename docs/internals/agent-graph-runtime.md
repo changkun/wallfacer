@@ -41,7 +41,7 @@ A harness without sessions gets the whole request again in place of a short foll
 
 - It runs as an ordinary process of the user, in the working copy of the first folder of the workspace. The programs are started with the options that let them act without asking, since nobody is there to answer. Wallfacer does not lock them in. Codex alone is told to write only in its working copy, and enforces that itself.
 - Its environment is that of the server, then the `.env` file, then what the runner sets for this run. Later values win.
-- It has a lower priority than other programs (`WALLFACER_AGENT_NICE`), and `WALLFACER_MAX_AGENTS` can limit how many run at once. A run over the limit waits.
+- It has a lower priority than other programs (`WALLFACER_AGENT_NICE`), and no more than `WALLFACER_MAX_AGENTS` run at once in the whole server, see [Parallel Tasks](automation.md#parallel-tasks). A run over the limit waits.
 - It starts in a process group of its own. To stop it, the group gets a request to end, and is killed five seconds later.
 - When it has ended, its output is read for two more seconds at most, because a program it left behind can hold the output open for good.
 
@@ -86,7 +86,7 @@ Without a key the task fails before anything is set up, in the category `model_c
 
 ### What the user sees
 
-While the agents work, what they say, hand on and use appears as events of the task with `source: "agentgraph"`. If they come faster than they can be stored, some are dropped, because the agents must not wait for the disk. At the end the server stores who took part and who gave work to whom in `Task.Trace`. The store treats it as plain text. `GET /api/tasks/{id}/trace` returns it as nodes and edges, both empty for any other task.
+While the agents work, what they say, hand on and use appears as events of the task with `source: "agentgraph"`. If they come faster than they can be stored, some are dropped, because the agents must not wait for the disk. At the end the server stores who took part and who gave work to whom in `Task.Trace`. The store treats it as plain text. `GET …/tasks/{id}/trace`, with `…` for the [address of the workspace](api-and-transport.md#the-address-of-a-workspace), returns it as nodes and edges, both empty for any other task.
 
 ### The border to the library
 

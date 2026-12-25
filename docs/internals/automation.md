@@ -6,7 +6,7 @@ Wallfacer has no job queue. Every run of a task and every background job is a go
 
 ## The Watchers
 
-A **watcher** is a loop that looks at the board and acts on what it finds. `startAutomation` in `internal/edge/startup.go` starts all of them, after the stores are open and [interrupted tasks are settled](task-lifecycle.md#crash-recovery).
+A **watcher** is a loop that looks at the board and acts on what it finds. Every [open workspace](workspaces-and-config.md#open-workspaces) has its own set. `Board.automate` in `internal/handler/board.go` starts them when the workspace opens, after its [interrupted tasks are settled](task-lifecycle.md#crash-recovery), and they end when it closes.
 
 | Watcher | Looks at | Does | Switch |
 |---|---|---|---|
@@ -21,13 +21,13 @@ A **watcher** is a loop that looks at the board and acts on what it finds. `star
 
 Whether accepted work is pushed is not a switch but the way in which the work of a workspace lands, see [Commit Pipeline](git-worktrees.md#commit-pipeline).
 
-All switches are off at first, are stored with the workspace, and are changed with `PUT /api/o/{org}/w/{id}/automation`. Switching something on runs its watcher at once.
+All switches are off at first, are stored with the workspace, and are changed with `PUT …/automation`, where `…` is the [address of the workspace](api-and-transport.md#the-address-of-a-workspace). Switching something on runs its watcher at once.
 
 ### What Always Holds
 
-- **Only the open workspace is automated.** A watcher takes the store of the workspace that is on screen, once per pass. Tasks that run elsewhere finish, and nothing more happens to them until their workspace is opened again.
+- **Every workspace is automated, whether somebody looks at it or not.** A watcher belongs to one board and acts on its tasks only, by the switches of that board. A switch that is on keeps the workspace open, and `Handler.StartAutomation` opens all workspaces once at the start, so this also holds after a restart. A workspace whose folder is not there, such as one on a disk that is not connected, goes on when somebody opens it.
 - **A watcher checks twice.** The first check may be slow, because it runs git, and holds no lock. The second reads the task again under `promoteMu` and then changes its state. Every path that starts or commits a task takes this lock, by hand or not, so two of them cannot act on the same state. By hand or not, the change itself is one function: `startTest`, `startCommit` and `startSync` in `internal/handler/execute.go`.
-- **A watcher never misses work for good.** Most wake up when the store changes and also at a fixed interval, because a change can be missed and because dates and commits on a remote do not change the store. The intervals are in `internal/constants`: 60 seconds for auto-promote 30 for auto-test, auto-submit, auto-review and waiting-sync, and 2 minutes for host, which has nothing in the store to wake it.
+- **A watcher never misses work for good.** Most wake up when the store changes and also at a fixed interval, because a change can be missed and because dates and commits on a remote do not change the store. The intervals are in `internal/constants`: 60 seconds for auto-promote, 30 for auto-test, auto-submit, auto-review and waiting-sync, and 2 minutes for host, which has nothing in the store to wake it.
 
 ### Starting Tasks
 
@@ -35,7 +35,7 @@ Auto-promote fills the free places in the backlog's order: first the task that t
 
 Before it looks at the backlog, it sends failed tests back to the agents of their tasks, until a task has failed three tests in a row. This needs no free place.
 
-If an answer is cut off because the model reached its longest answer, the server switches `autoimplement` off in memory. Continuing would mostly cost money.
+If an answer is cut off because the model reached its longest answer, the server switches `autoimplement` off for the workspace of that task, in memory. Continuing would mostly cost money.
 
 ### What the Host Says
 
@@ -51,7 +51,12 @@ The host watcher does by itself what a person does with "Fix it" and "Send to th
 
 Each workspace has a limit for tasks and one for tests, `max_parallel` and `max_test_parallel` in its record. A limit of 0 means none. Without a value of its own, the workspace uses `WALLFACER_MAX_PARALLEL` and `WALLFACER_MAX_TEST_PARALLEL`. Without those, one task and two tests run at a time.
 
-The limit holds for starting a task, by the watcher or by hand (409 `parallel_limit`). Messages, resume, sync, commit and routines are not limited by it. `WALLFACER_MAX_AGENTS` limits the number of agent processes of the whole server and makes further ones wait.
+The limit holds for starting a task, by the watcher or by hand (409 `parallel_limit`). Messages, resume, sync, commit and routines are not limited by it.
+
+Because several workspaces work at once, one more number counts for all of them together: `WALLFACER_MAX_AGENTS`, 8 when it is not set, and 0 for no limit. It works in two places:
+
+- The executor lets that many agent processes run and makes further ones wait. This counts every agent, also those that write titles and summaries.
+- The automation starts no task and no test while as many tasks and tests run in all workspaces (`serverHasRoom` in `internal/handler/boards.go`). They stay in the backlog, where a person sees them, instead of waiting for a process. Starting a task by hand asks the limit of its workspace only.
 
 ### Submitting
 
@@ -86,7 +91,7 @@ A routine is a task with the kind `routine`. It never runs itself. Whenever it i
 The timers are in the shared package `latere.ai/x/pkg/routine`. `reconcileRoutines` in `internal/handler/routines_engine.go` compares them with the cards after every change of the store, and is the only place that sets them.
 
 - The interval is counted from the last run, or from the creation. The shortest is one minute.
-- A routine that became due while the server was off, or while another workspace was open, runs once when it is seen again. Missed runs are not made up.
+- A routine with a next time keeps its workspace open, so it runs whether somebody looks at the workspace or not. One that became due while the server was off runs once at the next start. Missed runs are not made up.
 - A routine that is switched off, cancelled, done, failed or archived has no timer. When a timer fires for such a card, it removes itself.
 - The time of the run is stored before the task is created. A run that cannot be created is therefore not repeated until the next interval.
 
@@ -96,7 +101,7 @@ Cancelling a routine cancels its unfinished tasks. Cancelling its last unfinishe
 
 Oversight is the summary of what an agent did, divided into phases. It lets a person check a result without reading the whole output. `GenerateOversight` in `internal/runner/oversight.go` shortens the output of the turns and gives it to an agent.
 
-It is made when a run hands the task to its user, so when the task begins to wait. A test gets its own summary when it ends. With `WALLFACER_OVERSIGHT_INTERVAL` (in minutes, 0 is off) it is also renewed during a run. A task that fails or is cancelled gets none. `POST /api/tasks/generate-oversight` makes missing ones, for ten tasks unless the request gives another `limit`.
+It is made when a run hands the task to its user, so when the task begins to wait. A test gets its own summary when it ends. With `WALLFACER_OVERSIGHT_INTERVAL` (in minutes, 0 is off) it is also renewed during a run. A task that fails or is cancelled gets none. `POST …/tasks/generate-oversight` makes missing ones, for ten tasks unless the request gives another `limit`.
 
 Only one summary per task is made at a time. The task does not wait for it, and a summary that fails changes nothing but its own status (`generating`, `ready` or `failed`).
 
@@ -106,11 +111,11 @@ A breaker stops something that keeps failing, and lets it try again later. There
 
 **The launch breaker** counts agent processes that could not be started. One that starts and crashes later does not count. After `WALLFACER_CONTAINER_CB_THRESHOLD` failures in a row (5) no agent of a task is started for `WALLFACER_CONTAINER_CB_OPEN_SECONDS` (30), and auto-promote and the retry after a crash wait as well. Then the breaker admits one attempt. A success closes it, a failure blocks again. The names say "container", but the agents are ordinary processes.
 
-**Each watcher has a breaker of its own**, except for the one of the routines. After an error the watcher rests for 30 seconds, and after each further one twice as long, up to five minutes. One success ends this. The others go on, and so does everything that a person does by hand. A commit that failed after auto-submit counts against auto-submit. `GET /api/config` lists the states in `watcher_health`, and the console shows them.
+**Each watcher has a breaker of its own**, except for the one of the routines. After an error the watcher rests for 30 seconds, and after each further one twice as long, up to five minutes. One success ends this. The others go on, and so does everything that a person does by hand. The breakers belong to the workspace, so an error in one does not stop the automation of another. A commit that failed after auto-submit counts against auto-submit. `GET …`, the workspace itself, lists the states in `watcher_health`, and the console shows them.
 
 ## Adding a Watcher
 
-Start it in `startAutomation` through `Handler.startWatcher`, which stops it with the server. Give it `newResubscribingWakeSource`, or it stays with the workspace that was open at the start. Take the store once per pass and give it to everything that acts on a task of it. When the check is slow, do it without `promoteMu` and look at the task again under the lock, as `tryAutoTest` does. Add a breaker to the list in `NewHandler`.
+Write it as a method of `Board` and start it in `Board.automate` through `Board.startWatcher`, which ends it with the board. Wake it with `b.store`, and act on the tasks in `b.store` only. When the check is slow, do it without `promoteMu` and look at the task again under the lock, as `tryAutoTest` does. Add a breaker to the list in `newBoard`. If it has a switch, add the switch to `Board.busy`, or the workspace closes while the switch is on.
 
 ## See Also
 
