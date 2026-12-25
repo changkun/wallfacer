@@ -4,6 +4,7 @@
 package store_test
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -333,13 +334,25 @@ func TestPost_ToATaskThatIsDone(t *testing.T) {
 	}
 }
 
-// A task that was done before the merges were stored has one all the same.
+// A task that was done before the merges were stored has landed all the same, and
+// keeps its session and its one merge when it goes on.
 func TestPost_ToATaskOfAnEarlierVersion(t *testing.T) {
-	b := newMailbox(t, store.TaskStatusDone)
-	must(t, b.UpdateTaskCommitHashes(t.Context(), b.id, map[string]string{"/a": "a1"}))
+	b := oldTask(t, `"schema_version":4,"status":"done","archived":true,"branch_name":"task/old",
+		"worktree_paths":{"/a":"/gone"},"commit_hashes":{"/a":"a1"},"base_commit_hashes":{"/a":"a0"}`)
+	if !b.task().HasLanded() {
+		t.Error("work that is done counts as not landed")
+	}
 	b.post(fromPerson("and the docs"))
-	if got := b.task().Merges; len(got) != 1 || got[0].Commits["/a"] != "a1" || got[0].At.IsZero() {
+	b.restart()
+	b.wantWaiting("and the docs")
+	task := b.task()
+	if got := task.Merges; len(got) != 1 || got[0].Commits["/a"] != "a1" || got[0].Bases["/a"] != "a0" || got[0].At.IsZero() {
 		t.Errorf("merges = %+v, want the one of the earlier version", got)
+	}
+	if task.Status != store.TaskStatusInProgress || task.Archived || *task.SessionID != "s1" ||
+		len(task.WorktreePaths) != 0 || task.BranchName != fmt.Sprintf("task/%s-2", b.id.String()[:8]) {
+		t.Errorf("status %s, archived %v, session %s, worktrees %v, branch %s",
+			task.Status, task.Archived, *task.SessionID, task.WorktreePaths, task.BranchName)
 	}
 }
 
