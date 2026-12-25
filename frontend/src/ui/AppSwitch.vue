@@ -47,7 +47,7 @@ const emit = defineEmits<{ change: [boolean] }>();
   transition: background var(--dur-hover);
 }
 .app-switch[aria-checked='true'] .app-switch__track {
-  background: var(--accent);
+  background: var(--ink);
 }
 .app-switch__thumb {
   position: absolute;
@@ -60,6 +60,7 @@ const emit = defineEmits<{ change: [boolean] }>();
   transition: transform var(--dur-hover) var(--ease-fluid);
 }
 .app-switch[aria-checked='true'] .app-switch__thumb {
+  background: var(--bg-card);
   transform: translateX(12px);
 }
 .app-switch:focus-visible {

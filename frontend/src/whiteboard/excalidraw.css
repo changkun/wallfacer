@@ -9,7 +9,7 @@
   /* Typography */
   --ui-font: var(--font-sans) !important;
 
-  /* Accent / primary — clay */
+  /* Accent / primary */
   --color-primary: var(--accent) !important;
   --color-primary-darker: var(--accent-2) !important;
   --color-primary-darkest: var(--accent-2) !important;

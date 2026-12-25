@@ -24,13 +24,12 @@ button {
   align-items: center;
   gap: 5px;
   color: var(--accent-ink);
-  text-decoration: none;
+  text-decoration: underline var(--ink-4);
+  text-underline-offset: 3px;
   cursor: pointer;
 }
 .link:hover {
-  color: var(--accent-2);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-color: currentColor;
 }
 .count {
   margin-left: auto;

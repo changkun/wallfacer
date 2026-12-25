@@ -117,7 +117,7 @@ onScopeDispose(endDrag);
 .explorer-panel__edge:focus-visible,
 .explorer-panel__edge.on {
   outline: none;
-  background: var(--accent-line);
+  background: var(--rule-2);
 }
 @media (max-width: 720px) {
   .explorer-panel {

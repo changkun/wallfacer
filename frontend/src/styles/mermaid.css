@@ -99,9 +99,7 @@
   cursor: pointer;
 }
 .diagram-overlay__toolbar button:hover {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-  border-color: var(--accent-line);
+  background: var(--bg-active);
 }
 .diagram-overlay__hint {
   flex: 1;

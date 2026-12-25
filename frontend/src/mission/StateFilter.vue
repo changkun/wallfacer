@@ -52,7 +52,6 @@ const emit = defineEmits<{ toggle: [status: string] }>();
 }
 .key__state > input {
   margin: 0;
-  accent-color: var(--accent);
 }
 .key__dot {
   flex: none;

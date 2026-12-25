@@ -12,8 +12,8 @@ Work goes from left to right. A square is a spec, a circle is a task, and the co
 |---|---|
 | Solid | The left one comes before the right one: a spec builds on another, or a task waits for another. |
 | Dotted | The left spec contains the right one. |
-| Green | The task was made from the spec. |
-| Clay | The critical path: the longest chain in which each has to wait for the one before. |
+| Blue green | The task was made from the spec. |
+| Dark, or white in the dark theme | The critical path: the longest chain in which each has to wait for the one before. |
 
 What nothing depends on, and what depends on nothing, stands apart from the rest. A task that waits for something open is faint. A ring that spreads marks a task that an agent works on or that waits for you. A dark edge marks what you can move on.
 

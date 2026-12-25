@@ -229,14 +229,14 @@ const send = (text: string) => comments.create(props.path!, text, writing.value!
 }
 .reading__text :deep([data-thread]) {
   color: inherit;
-  background: var(--accent-soft);
+  background: var(--tint-amber);
   cursor: pointer;
 }
 .reading__text :deep([data-thread][data-resolved]) {
   background: var(--tint-neutral);
 }
 .reading__text :deep([data-thread].is-open) {
-  background: var(--accent-ring);
+  background: color-mix(in srgb, var(--warn) 34%, transparent);
 }
 .reading__side {
   position: relative;
@@ -290,7 +290,7 @@ const send = (text: string) => comments.create(props.path!, text, writing.value!
 }
 .reading__write {
   padding: 8px 10px;
-  border: 1px solid var(--accent-line);
+  border: 1px solid var(--rule-2);
   border-radius: var(--r-sm);
   background: var(--bg-card);
 }

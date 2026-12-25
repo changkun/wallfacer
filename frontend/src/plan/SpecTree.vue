@@ -167,7 +167,6 @@ const describe = (spec: Spec) => {
 .tree__check {
   flex: none;
   margin: 0;
-  accent-color: var(--accent);
 }
 /* A dot has the color of the status, and an archived spec has the archive box. */
 .tree__mark {

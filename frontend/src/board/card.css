@@ -87,7 +87,7 @@
   background: none;
   font: inherit;
   font-weight: var(--fw-medium);
-  color: var(--accent-ink);
+  color: var(--ink);
   cursor: pointer;
 }
 .task-card__inline:hover {
@@ -141,7 +141,7 @@
   cursor: pointer;
 }
 .task-card__tag:hover {
-  color: var(--accent-ink);
+  color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 3px;
 }

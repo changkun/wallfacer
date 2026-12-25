@@ -40,6 +40,10 @@ html {
   outline-offset: 2px;
   border-radius: var(--r-sm);
 }
+/* Checkboxes and radio buttons, which the browser draws, are ink like a switch. */
+input {
+  accent-color: var(--ink);
+}
 ::selection {
   background: var(--accent-soft);
   color: inherit;

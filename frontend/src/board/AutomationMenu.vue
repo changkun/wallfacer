@@ -46,7 +46,7 @@ useLayer(panel, () => open.value, { modal: false, anchor: button, close });
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--run);
 }
 .automation-panel {
   z-index: var(--z-layer);

@@ -115,7 +115,7 @@ describe('only bars are glass', () => {
 
 // ---- 2. palettes derive -----------------------------------------------------
 describe('palettes set only what the system derives from', () => {
-  const allowed = /^--(bg(-deep|-sunk|-elevated|-card|-hover|-active)?|ink(-[234])?|rule(-2)?|accent(-2|-fg|-soft|-tint|-line|-ring)?|ok|warn|run|err|purple|col-backlog)$/;
+  const allowed = /^--(bg(-deep|-sunk|-elevated|-card|-hover|-active)?|ink(-[234])?|rule(-2)?|accent(-2|-soft|-line|-ring)?|ok|warn|run|err|purple|col-backlog)$/;
   it.each(paletteBlocks.map((b) => [b.selector, b] as const))('%s', (_sel, b) => {
     for (const k of Object.keys(b.tokens)) expect(k, `${b.selector} sets ${k}`).toMatch(allowed);
   });
@@ -160,7 +160,6 @@ describe('text can be read on every surface of every palette', () => {
       const ratio = contrast(text, ground);
       if (ratio < 4.5) poor.push(`${what}: ${ratio.toFixed(2)}`);
     };
-    check('--accent-fg on --accent', t['--accent-fg'], t['--accent']);
     for (const hue of Object.keys(t).filter((k) => /^--hue-\d$/.test(k))) check(`--hue-fg on ${hue}`, t['--hue-fg'], t[hue]);
     for (const s of SURFACES) {
       for (const ink of ['--ink', '--ink-2', '--ink-3']) {

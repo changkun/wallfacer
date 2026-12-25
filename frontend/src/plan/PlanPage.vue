@@ -106,7 +106,7 @@ const folder = computed(() => specs.focusedSpecFolder || config.folders[0] || ''
 }
 .plan__edge:hover,
 .plan__edge:focus-visible {
-  background: var(--accent-line);
+  background: var(--rule-2);
 }
 .plan__rail {
   flex: none;
@@ -122,7 +122,7 @@ const folder = computed(() => specs.focusedSpecFolder || config.folders[0] || ''
   cursor: pointer;
 }
 .plan__rail:hover {
-  color: var(--accent-ink);
+  color: var(--ink);
 }
 .plan__page {
   flex: 1;

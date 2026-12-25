@@ -35,7 +35,7 @@ const SEND_WITH = [
           <input type="radio" name="palette" :value="p.name" :checked="palette === p.name" @change="prefs.setPalette(p.name)">
           <span class="palette__swatch" aria-hidden="true"><i v-for="c in p.swatches" :key="c" :style="{ background: c }" /></span>
           {{ p.label }}
-          <span v-if="p.name === 'clay'" class="row-help palette__note">Default</span>
+          <span v-if="p.name === 'graphite'" class="row-help palette__note">Default</span>
         </label>
       </div>
     </fieldset>
@@ -90,8 +90,8 @@ const SEND_WITH = [
   border-color: var(--rule-2);
 }
 .palette.on {
-  border-color: var(--accent-line);
-  background: var(--accent-soft);
+  border-color: var(--ink-4);
+  background: var(--bg-active);
 }
 .palette:focus-within:has(:focus-visible) {
   outline: 2px solid var(--accent-ring);

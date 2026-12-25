@@ -95,7 +95,7 @@
   cursor: ew-resize;
 }
 .dock-gutter:hover {
-  background: var(--accent-line);
+  background: var(--rule-2);
 }
 
 /* Drag-to-dock drop-zone overlay. Edge bands light up as the pointer nears. */

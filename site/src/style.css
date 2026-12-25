@@ -1,32 +1,31 @@
 /* The font of the console, every weight in one file, with the Latin letters only. */
 @font-face { font-family: Inter; font-weight: 100 900; font-display: swap; src: url("inter.woff2") format("woff2"); }
 
-/* The colors of the console's default palette, Clay, and its three weights: text,
+/* The colors of the console's default palette, Graphite, and its three weights: text,
    a name or a control, a heading. */
 :root {
   color-scheme: light;
-  --ground: #fcfcfb; --sunk: #f4f4f3; --card: #ffffff;
-  --ink: #171614; --ink-2: #504e4a; --ink-3: #686662;
-  --line: rgba(24, 23, 21, 0.1);
+  --ground: #fcfcfc; --sunk: #f3f3f4; --card: #ffffff;
+  --ink: #17171a; --ink-2: #4b4b52; --ink-3: #62626a;
+  --line: rgba(20, 20, 24, 0.1);
   --medium: 500; --strong: 590;
-  --clay: #bd5530; --clay-ink: #9a4526; --on-clay: #ffffff;
-  --brick-1: #d97757; --brick-2: #c4623f; --brick-3: #a84e2e;
-  --mortar: #dedbd4;
-  --shadow: 0 1px 2px rgba(24, 23, 21, 0.03), 0 20px 48px -28px rgba(24, 23, 21, 0.24);
-  --code-word: #9a3412; --code-text: #2f6647; --code-name: #5a4491;
+  --accent: #17171a;
+  --mortar: #dcdce0;
+  --shadow: 0 1px 2px rgba(20, 20, 24, 0.03), 0 20px 48px -28px rgba(20, 20, 24, 0.24);
+  --code-word: #9c3f9f; --code-text: #1a7040; --code-name: #0a6c80;
   --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --bar: 56px;
 }
 [data-theme="dark"] {
   color-scheme: dark;
-  --ground: #0f0f10; --sunk: #19191b; --card: #1b1b1d;
-  --ink: #eeedeb; --ink-2: #b5b3af; --ink-3: #979591;
+  --ground: #181818; --sunk: #212121; --card: #252525;
+  --ink: #ededed; --ink-2: #bababa; --ink-3: #a3a3a3;
   --line: rgba(255, 255, 255, 0.1);
-  --clay: #e07a51; --clay-ink: #ec8f69; --on-clay: #16100d;
-  --mortar: #34332f;
+  --accent: #ededed;
+  --mortar: #333336;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 24px 60px -30px rgba(0, 0, 0, 0.9);
-  --code-word: #f0a07f; --code-text: #8fb894; --code-name: #b9a6e6;
+  --code-word: #dc96de; --code-text: #5bc48c; --code-name: #4fc1d6;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -40,13 +39,13 @@ strong { font-weight: var(--strong); }
 h1, h2, h3 { line-height: 1.2; letter-spacing: -0.018em; text-wrap: balance; }
 :lang(zh) :is(h1, h2, h3) { letter-spacing: 0; }
 p, li, dd { text-wrap: pretty; }
-a { color: var(--clay-ink); text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
-a:hover { color: var(--ink); }
+a { color: var(--accent); text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
+a:hover { color: var(--ink-2); }
 img, svg, video { display: block; max-width: 100%; }
 button { font: inherit; color: inherit; cursor: pointer; }
 code { font-family: var(--mono); font-size: 0.88em; letter-spacing: 0; }
 :lang(zh) { letter-spacing: 0; }
-:focus-visible { outline: 2px solid var(--clay); outline-offset: 2px; border-radius: 4px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 main:focus { outline: none; }
 .icon { display: inline-block; width: 1.1em; height: 1.1em; vertical-align: -0.16em; }
 a > .icon { margin-left: 0.35em; }
@@ -77,7 +76,7 @@ a > .icon { margin-left: 0.35em; }
 
 .button { display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); font-size: 15px; font-weight: var(--medium); text-decoration: none; }
 .button:hover { border-color: var(--ink-3); }
-.command { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 6px 0 16px; border-radius: 8px; background: #1c1b19; color: #f1efec; }
+.command { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 6px 0 16px; border-radius: 8px; background: #1b1b1d; color: #ededed; }
 [data-theme="dark"] .command { background: #19191b; box-shadow: inset 0 0 0 1px var(--line); }
 .command code { flex: 1; min-width: 0; padding: 11px 0; font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
 .command code span { white-space: nowrap; }
@@ -105,10 +104,10 @@ section.film { margin-top: 52px; }
 .film-play.is-playing svg:first-child, .film-play:not(.is-playing) svg:last-child { display: none; }
 .film-parts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 28px; margin-top: 16px; }
 .film-parts button { position: relative; display: flex; flex-direction: column; justify-content: flex-start; width: 100%; height: 100%; padding: 15px 0 8px; border: 0; background: none; text-align: left; }
-.film-parts button:hover b, .film-parts [aria-current] b { color: var(--clay-ink); }
+.film-parts button:hover b, .film-parts [aria-current] b { color: var(--accent); }
 .film-parts b { display: block; line-height: 1.35; }
 .film-parts span { color: var(--ink-2); font-size: 15px; line-height: 1.5; display: block; }
-.film-progress { position: absolute; inset: 0 0 auto; height: 2px; border-radius: 2px; background: linear-gradient(var(--clay), var(--clay)) 0 / calc(var(--done, 0) * 100%) 100% no-repeat var(--line); }
+.film-progress { position: absolute; inset: 0 0 auto; height: 2px; border-radius: 2px; background: linear-gradient(var(--accent), var(--accent)) 0 / calc(var(--done, 0) * 100%) 100% no-repeat var(--line); }
 
 /* The steps of a task as a course of bricks. A step that Wallfacer takes over
    is a fired brick, one that is left to a person an open place in the wall. */
@@ -122,9 +121,9 @@ section.film { margin-top: 52px; }
 .switches input { position: absolute; opacity: 0; pointer-events: none; }
 .switch { width: 38px; height: 22px; padding: 3px; border-radius: 11px; background: var(--ink-3); transition: background 0.16s; }
 .switch::before { content: ""; display: block; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform 0.16s; }
-.switches input:checked + .switch { background: var(--clay); }
-.switches input:checked + .switch::before { transform: translateX(16px); }
-.switches input:focus-visible + .switch { outline: 2px solid var(--clay); outline-offset: 2px; }
+.switches input:checked + .switch { background: var(--ink); }
+.switches input:checked + .switch::before { background: var(--card); transform: translateX(16px); }
+.switches input:focus-visible + .switch { outline: 2px solid var(--accent); outline-offset: 2px; }
 .wall { margin-top: 20px; }
 .bricks { display: grid; grid-template-columns: repeat(12, 1fr); gap: 7px; padding: 7px; border-radius: 8px; background: var(--mortar); }
 .bricks li { grid-column: span 4; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; min-height: 92px; padding: 13px 15px; border-radius: 4px; background: var(--card); transition: background 0.25s, color 0.25s; }
@@ -138,8 +137,8 @@ section.film { margin-top: 52px; }
 .by { font-size: 14px; color: var(--ink-2); }
 .by > span { display: none; }
 .bricks [data-by="you"] .by-you, .bricks [data-by="wallfacer"] .by-wallfacer, .bricks [data-by="agent"] .by-agent, .bricks [data-by="nobody"] .by-nobody { display: inline; }
-.bricks [data-by="wallfacer"] { background: var(--brick-3); color: #fff; }
-.bricks [data-by="wallfacer"] .by { color: #ffe9df; }
+.bricks [data-by="wallfacer"] { background: var(--ink); color: var(--ground); }
+.bricks [data-by="wallfacer"] .by { color: inherit; opacity: 0.75; }
 .bricks [data-by="agent"] { background: var(--sunk); }
 .bricks [data-by="nobody"] { background: none; outline: 1px dashed var(--ink-3); outline-offset: -4px; }
 .left { margin-top: 14px; }
@@ -169,7 +168,7 @@ section.film { margin-top: 52px; }
 .install-files p:first-of-type { display: flex; flex-wrap: wrap; gap: 8px; }
 .install-files .button { height: 48px; }
 .install-needs li { padding-left: 18px; position: relative; }
-.install-needs li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 8px; height: 5px; border-radius: 1px; background: var(--brick-2); }
+.install-needs li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 8px; height: 5px; border-radius: 1px; background: var(--ink-3); }
 .install-first dl > div { display: grid; grid-template-columns: 160px 1fr; gap: 4px 16px; padding: 3px 0; }
 .install-first dd { color: var(--ink-2); }
 .install-first p { margin-top: 10px; }
@@ -185,7 +184,7 @@ section.film { margin-top: 52px; }
 .contents h2 { margin-top: 0; }
 .pages a, .contents a { display: block; padding: 4px 0; color: var(--ink-2); text-decoration: none; }
 .pages a:hover, .contents a:hover { color: var(--ink); text-decoration: underline; }
-.pages [aria-current], .contents [aria-current] { color: var(--clay-ink); }
+.pages [aria-current], .contents [aria-current] { color: var(--accent); }
 .contents { position: sticky; font-size: 13.5px; }
 .contents .level-3 a { padding-left: 14px; }
 .prose { min-width: 0; font-size: 16px; line-height: 1.65; }
@@ -225,14 +224,14 @@ section.film { margin-top: 52px; }
 .hljs-attr, .hljs-title, .hljs-variable, .hljs-number { color: var(--code-name); }
 .hljs-comment { color: var(--ink-3); }
 
-.zoom { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #141211; }
+.zoom { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #121214; }
 .zoom::backdrop { background: none; }
 .zoom-stage { position: absolute; inset: 68px 0 0; overflow: hidden; cursor: grab; touch-action: none; user-select: none; }
 .zoom-stage:active { cursor: grabbing; }
 .zoom-stage .zoom-picture { position: absolute; display: block; max-width: none; border-radius: 6px; }
 .zoom-stage svg { padding: 1.5%; background: var(--card); }
 .zoom-bar { position: absolute; top: 12px; right: 12px; display: flex; gap: 6px; }
-.zoom-bar button { min-width: 44px; height: 44px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 8px; background: #24211e; color: #fff; font-size: 16px; }
+.zoom-bar button { min-width: 44px; height: 44px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 8px; background: #252525; color: #fff; font-size: 16px; }
 
 @media (max-width: 1100px) {
   .doc { grid-template-columns: 190px minmax(0, 1fr); }

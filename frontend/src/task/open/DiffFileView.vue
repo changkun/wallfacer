@@ -168,10 +168,10 @@ watch(() => props.target, async (at) => {
   font: var(--fw-medium) var(--fs-10) / 1.4 var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
-.is-add { --side: var(--ok); }
-.is-del { --side: var(--err); }
+.is-add { --side: var(--ok); --side-ink: var(--ok-ink); }
+.is-del { --side: var(--err); --side-ink: var(--err-ink); }
 .diff-file__sums > span {
-  color: var(--side);
+  color: var(--side-ink);
 }
 .diff-lines {
   --margin: 0px;
@@ -230,7 +230,7 @@ watch(() => props.target, async (at) => {
 .diff-line.is-del > .diff-line__code::before {
   position: absolute;
   left: calc(var(--margin) + 94px);
-  color: var(--side);
+  color: var(--side-ink);
 }
 .diff-line.is-add > .diff-line__code::before { content: "+"; }
 .diff-line.is-del > .diff-line__code::before { content: "−"; }
@@ -253,8 +253,8 @@ watch(() => props.target, async (at) => {
   width: 18px;
   height: 18px;
   border-radius: var(--r-xs);
-  background: var(--accent);
-  color: var(--accent-fg);
+  background: var(--ink);
+  color: var(--bg-card);
   opacity: 0;
 }
 .diff-line:hover .diff-line__badge,
@@ -282,9 +282,9 @@ watch(() => props.target, async (at) => {
 .diff-comment__text {
   width: 100%;
   padding: 7px 12px;
-  border: 1px solid var(--accent-line);
+  border: 1px solid var(--rule-2);
   border-radius: var(--r-sm);
-  background: var(--accent-tint);
+  background: var(--bg-card);
   font: var(--fs-base) / 1.5 var(--font-sans);
   color: var(--ink);
   text-align: left;

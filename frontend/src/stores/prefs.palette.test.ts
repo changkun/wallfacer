@@ -1,6 +1,6 @@
 // The color-palette axis (Slack-style selectable themes) is orthogonal to
 // light/dark: prefs.palette persists at wallfacer-palette and applies as
-// <html data-palette>, with the default palette (clay) carrying no attribute
+// <html data-palette>, with the default palette (graphite) carrying no attribute
 // so the page matches the default first paint. See
 // specs/shared/visual-identity/theme-system.md.
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -33,9 +33,9 @@ beforeEach(() => {
 });
 
 describe('prefs palette axis', () => {
-  it('defaults to clay with no data-palette attribute', async () => {
+  it('defaults to graphite with no data-palette attribute', async () => {
     const { store } = await freshStore();
-    expect(store.palette).toBe('clay');
+    expect(store.palette).toBe('graphite');
     expect(document.documentElement.hasAttribute('data-palette')).toBe(false);
   });
 
@@ -47,26 +47,26 @@ describe('prefs palette axis', () => {
     expect(window.localStorage.getItem('wallfacer-palette')).toBe('amber');
   });
 
-  it('returning to clay removes the attribute', async () => {
+  it('returning to graphite removes the attribute', async () => {
     const { store } = await freshStore();
     store.setPalette('rose');
     await Promise.resolve();
-    store.setPalette('clay');
+    store.setPalette('graphite');
     await Promise.resolve();
     expect(document.documentElement.hasAttribute('data-palette')).toBe(false);
   });
 
-  it('an unknown stored value falls back to clay', async () => {
+  it('an unknown stored value falls back to graphite', async () => {
     window.localStorage.setItem('wallfacer-palette', 'chartreuse');
     const { store } = await freshStore();
-    expect(store.palette).toBe('clay');
+    expect(store.palette).toBe('graphite');
   });
 
   it('every roster entry has a distinct name and four swatches', async () => {
     const { PALETTES } = await freshStore();
     const names = PALETTES.map((p) => p.name);
     expect(new Set(names).size).toBe(names.length);
-    expect(names[0]).toBe('clay');
+    expect(names[0]).toBe('graphite');
     expect(names).toContain('paper');
     for (const p of PALETTES) expect(p.swatches).toHaveLength(4);
   });

@@ -1,6 +1,6 @@
 /* =======================================================================
    Wallfacer — Selectable Color Palettes
-   The default palette (clay on a neutral canvas) lives in tokens.css. Each
+   The default palette, Graphite, lives in tokens.css. Each
    block below overrides the color tokens when <html data-palette="..."> is
    set (stores/prefs.ts + the index.html no-flash script). Selector shape:
    `:root[data-palette=X]` for light (outranks `:root`), and
@@ -14,7 +14,7 @@
    See specs/shared/console-redesign.md.
    ======================================================================= */
 
-/* ---------------- paper — the original paper-ink canvas ---------------- */
+/* ---------------- paper — blue ink on a cream canvas -------------------- */
 
 :root[data-palette="paper"] {
   --bg-deep: #e6e1d5;
@@ -33,16 +33,15 @@
   --rule: #d9d3c5;
   --rule-2: #c7c0af;
 
-  --accent: #bd5530;
-  --accent-2: #a84e2e;
-  --accent-soft: #f3dccf;
-  --accent-tint: rgba(196, 90, 51, 0.08);
-  --accent-line: rgba(196, 90, 51, 0.28);
-  --accent-ring: rgba(196, 90, 51, 0.3);
+  --accent: #3f5f9e;
+  --accent-2: #304c84;
+  --accent-soft: #dfe3ea;
+  --accent-line: rgba(63, 95, 158, 0.3);
+  --accent-ring: rgba(63, 95, 158, 0.34);
 
   --ok: #3f7a4a;
   --warn: #96600f;
-  --run: #3a6db3;
+  --run: #0f716e;
   --err: #a32d2d;
   --purple: #6a4aa3;
   --col-backlog: #8e8a80;
@@ -65,85 +64,18 @@
   --rule: #2a2720;
   --rule-2: #3a362c;
 
-  --accent: #e07a51;
-  --accent-2: #f08961;
-  --accent-soft: #3a1f14;
-  --accent-tint: rgba(224, 122, 81, 0.12);
-  --accent-line: rgba(224, 122, 81, 0.4);
-  --accent-ring: rgba(224, 122, 81, 0.42);
+  --accent: #93aee0;
+  --accent-2: #afc4ec;
+  --accent-soft: #20283a;
+  --accent-line: rgba(147, 174, 224, 0.4);
+  --accent-ring: rgba(147, 174, 224, 0.42);
 
   --ok: #6fb37f;
   --warn: #d4a050;
-  --run: #7aa3d9;
+  --run: #5cbdb3;
   --err: #dc7878;
   --purple: #a389d4;
   --col-backlog: #858070;
-}
-
-/* ---------------- indigo — indigo on zinc ------------------------------ */
-
-:root[data-palette="indigo"] {
-  --bg-deep: #efeff1;
-  --bg: #fafafa;
-  --bg-sunk: #f2f2f4;
-  --bg-elevated: #fdfdfd;
-  --bg-card: #ffffff;
-  --bg-hover: rgba(24, 24, 27, 0.045);
-  --bg-active: rgba(24, 24, 27, 0.08);
-
-  --ink: #18181b;
-  --ink-2: #47474f;
-  --ink-3: #61616b;
-  --ink-4: #93939e;
-
-  --rule: rgba(24, 24, 27, 0.08);
-  --rule-2: rgba(24, 24, 27, 0.14);
-
-  --accent: #5b5bd6;
-  --accent-2: #4747c2;
-  --accent-soft: rgba(91, 91, 214, 0.1);
-  --accent-tint: rgba(91, 91, 214, 0.08);
-  --accent-line: rgba(91, 91, 214, 0.28);
-  --accent-ring: rgba(91, 91, 214, 0.3);
-
-  --ok: #1f8a55;
-  --warn: #a16a08;
-  --run: #3a6db3;
-  --err: #c23a3a;
-  --purple: #7a5bd6;
-  --col-backlog: #8b8b94;
-}
-
-[data-palette="indigo"][data-theme="dark"] {
-  --bg-deep: #0e0e12;
-  --bg: #151519;
-  --bg-sunk: #121216;
-  --bg-elevated: #1b1b20;
-  --bg-card: #1e1e24;
-  --bg-hover: rgba(228, 228, 234, 0.05);
-  --bg-active: rgba(228, 228, 234, 0.09);
-
-  --ink: #e4e4ea;
-  --ink-2: #b3b3bf;
-  --ink-3: #9797a1;
-  --ink-4: #55555f;
-
-  --rule: rgba(255, 255, 255, 0.09);
-  --rule-2: rgba(255, 255, 255, 0.15);
-
-  --accent: #7c6cf0;
-  --accent-2: #928af5;
-  --accent-soft: rgba(124, 108, 240, 0.16);
-  --accent-tint: rgba(124, 108, 240, 0.14);
-  --accent-line: rgba(124, 108, 240, 0.4);
-  --accent-ring: rgba(124, 108, 240, 0.42);
-
-  --ok: #52c58a;
-  --warn: #d9a23d;
-  --run: #6f9fe8;
-  --err: #e06c6c;
-  --purple: #a78bfa;
-  --col-backlog: #6f6f7a;
 }
 
 /* ---------------- amber — honey amber on warm stone --------------------
@@ -159,13 +91,11 @@
   --rule: rgba(30, 26, 18, 0.09);
   --rule-2: rgba(30, 26, 18, 0.15);
 
-  --ink-3: #64625e;
+  --ink-3: #62605c;
 
   --accent: #d97706;
-  --accent-fg: #101012;
   --accent-2: #b45309;
   --accent-soft: rgba(217, 119, 6, 0.12);
-  --accent-tint: rgba(217, 119, 6, 0.09);
   --accent-line: rgba(217, 119, 6, 0.3);
   --accent-ring: rgba(217, 119, 6, 0.32);
 }
@@ -182,7 +112,6 @@
   --accent: #f59e0b;
   --accent-2: #fbbf24;
   --accent-soft: rgba(245, 158, 11, 0.16);
-  --accent-tint: rgba(245, 158, 11, 0.13);
   --accent-line: rgba(245, 158, 11, 0.4);
   --accent-ring: rgba(245, 158, 11, 0.42);
 }
@@ -198,12 +127,11 @@
   --rule: rgba(40, 20, 26, 0.09);
   --rule-2: rgba(40, 20, 26, 0.15);
 
-  --ink-3: #64625e;
+  --ink-3: #62605c;
 
   --accent: #c22a56;
   --accent-2: #a81f47;
   --accent-soft: rgba(194, 42, 86, 0.1);
-  --accent-tint: rgba(194, 42, 86, 0.08);
   --accent-line: rgba(194, 42, 86, 0.28);
   --accent-ring: rgba(194, 42, 86, 0.3);
 }
@@ -220,7 +148,6 @@
   --accent: #e5487f;
   --accent-2: #f472a6;
   --accent-soft: rgba(229, 72, 127, 0.16);
-  --accent-tint: rgba(229, 72, 127, 0.13);
   --accent-line: rgba(229, 72, 127, 0.4);
   --accent-ring: rgba(229, 72, 127, 0.42);
 }
@@ -241,7 +168,6 @@
   --accent: #9a5b2e;
   --accent-2: #7e4a24;
   --accent-soft: rgba(154, 91, 46, 0.12);
-  --accent-tint: rgba(154, 91, 46, 0.09);
   --accent-line: rgba(154, 91, 46, 0.3);
   --accent-ring: rgba(154, 91, 46, 0.32);
 }
@@ -258,7 +184,6 @@
   --accent: #c88a4e;
   --accent-2: #dfa96b;
   --accent-soft: rgba(200, 138, 78, 0.16);
-  --accent-tint: rgba(200, 138, 78, 0.13);
   --accent-line: rgba(200, 138, 78, 0.4);
   --accent-ring: rgba(200, 138, 78, 0.42);
 }

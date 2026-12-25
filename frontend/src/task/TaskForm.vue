@@ -188,7 +188,6 @@ function onKeydown(e: KeyboardEvent) {
 }
 .task-form__check > input {
   margin: 0;
-  accent-color: var(--accent);
 }
 .task-form__more {
   align-self: flex-start;

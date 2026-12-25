@@ -101,7 +101,7 @@ function onKeydown(e: KeyboardEvent) {
   border: none;
   background: none;
   font: var(--fw-medium) var(--fs-10) / 1.5 var(--font-sans);
-  color: var(--accent-ink);
+  color: var(--ink);
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;

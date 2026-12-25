@@ -60,8 +60,8 @@ you update.
 
 - The console looks calmer. Names stand out by a darker grey and no longer by bold
   type, what is open lies on a grey fill in every list and tab row, and thin lines
-  have taken the place of most shadows. The dark theme is nearly black, and
-  checkboxes are dark in it, too.
+  have taken the place of most shadows. Checkboxes are dark in the dark theme,
+  too.
 
 - There are far fewer boxes. Small buttons are words that get a ground under the
   pointer, and each screen has one dark button for what it is for. The navigation
@@ -72,6 +72,11 @@ you update.
   in a reply. Below the text are a **+** that names a file or a command, what the
   message is about, the harness and Send. The key that sends is now chosen in
   Settings › Appearance.
+
+- New colors. The console is grey, light or dark, and its buttons and switches are
+  too. Color is left for states and names: each workspace and each tag has a color of
+  its own. Links are underlined. The orange is gone. Under Settings › Appearance, **Graphite**
+  is the default and takes the place of Clay and Indigo.
 
 - Movements show what happened: a card glides to its new column, the mark under a
   tab or a page slides to the next one, menus unfold from their button, and what

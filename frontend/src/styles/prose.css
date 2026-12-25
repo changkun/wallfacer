@@ -145,10 +145,11 @@
 
 .prose-content a {
   color: var(--accent-ink);
-  text-decoration: none;
+  text-decoration: underline var(--ink-4);
+  text-underline-offset: 3px;
 }
 .prose-content a:hover {
-  text-decoration: underline;
+  text-decoration-color: currentColor;
 }
 
 .prose-content img {

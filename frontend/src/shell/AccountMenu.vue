@@ -264,7 +264,7 @@ function leave() {
   min-width: 0;
 }
 .account-row > .account-check {
-  color: var(--accent-ink);
+  color: var(--ink);
 }
 .account-theme {
   padding-right: 0;

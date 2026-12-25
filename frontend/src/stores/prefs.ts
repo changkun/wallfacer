@@ -10,12 +10,11 @@ export const THEMES: readonly { value: Theme; label: string }[] = [
 ];
 
 // Color palettes are a separate axis from light/dark: a palette defines the
-// hues, the theme picks the mode. `clay` (clay accent on a neutral canvas) is
+// hues, the theme picks the mode. `graphite` (greys, with ink for the accent) is
 // the default and needs no data-palette attribute (its tokens are tokens.css's
-// :root values); the others override in palettes.css. `paper` is the original
-// cream canvas. Keep this list, PALETTES, palettes.css, and the index.html
+// :root values); the others override in palettes.css. Keep this list, PALETTES, palettes.css, and the index.html
 // no-flash script in sync.
-export type PaletteName = 'clay' | 'paper' | 'indigo' | 'amber' | 'rose' | 'copper';
+export type PaletteName = 'graphite' | 'paper' | 'amber' | 'rose' | 'copper';
 
 export interface PaletteInfo {
   name: PaletteName;
@@ -26,9 +25,8 @@ export interface PaletteInfo {
 }
 
 export const PALETTES: PaletteInfo[] = [
-  { name: 'clay', label: 'Clay', swatches: ['#c45a33', '#fafaf9', '#e07a51', '#17171a'] },
-  { name: 'paper', label: 'Paper', swatches: ['#c45a33', '#f4f1ea', '#e07a51', '#15140f'] },
-  { name: 'indigo', label: 'Indigo', swatches: ['#5b5bd6', '#fafafa', '#7c6cf0', '#0b0b0f'] },
+  { name: 'graphite', label: 'Graphite', swatches: ['#17171a', '#fcfcfc', '#ededed', '#181818'] },
+  { name: 'paper', label: 'Paper', swatches: ['#3f5f9e', '#f4f1ea', '#93aee0', '#15140f'] },
   { name: 'amber', label: 'Amber', swatches: ['#d97706', '#fafaf7', '#f59e0b', '#12100d'] },
   { name: 'rose', label: 'Rose', swatches: ['#c22a56', '#fafaf8', '#e5487f', '#110e0f'] },
   { name: 'copper', label: 'Copper', swatches: ['#9a5b2e', '#faf8f4', '#c88a4e', '#121009'] },
@@ -50,9 +48,9 @@ function readTheme(): Theme {
 }
 
 function readPalette(): PaletteName {
-  if (!hasStorage()) return 'clay';
+  if (!hasStorage()) return 'graphite';
   const v = localStorage.getItem(PALETTE_KEY);
-  return PALETTES.some((p) => p.name === v) ? (v as PaletteName) : 'clay';
+  return PALETTES.some((p) => p.name === v) ? (v as PaletteName) : 'graphite';
 }
 
 function resolveTheme(t: Theme): 'light' | 'dark' {
@@ -66,7 +64,7 @@ function applyTheme(t: Theme) {
 
 function applyPalette(p: PaletteName) {
   // The default palette carries no attribute, like the page before any script.
-  if (p === 'clay') document.documentElement.removeAttribute('data-palette');
+  if (p === 'graphite') document.documentElement.removeAttribute('data-palette');
   else document.documentElement.setAttribute('data-palette', p);
 }
 

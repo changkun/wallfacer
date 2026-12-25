@@ -45,7 +45,7 @@ function chrome(dark: boolean): Extension {
       outline: '1px solid var(--accent-line)',
     },
     '.cm-searchMatch': { backgroundColor: 'var(--tint-amber)' },
-    '.cm-searchMatch.cm-searchMatch-selected': { backgroundColor: 'var(--accent-soft)' },
+    '.cm-searchMatch.cm-searchMatch-selected': { backgroundColor: 'color-mix(in srgb, var(--warn) 34%, transparent)' },
     '.cm-tooltip': {
       backgroundColor: 'var(--bg-card)',
       border: '1px solid var(--rule)',

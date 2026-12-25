@@ -166,7 +166,7 @@ function onEnter(e: Event) {
   color: var(--ink-3);
 }
 .branch-item[aria-current] > svg {
-  color: var(--accent-ink);
+  color: var(--ink);
 }
 .branch-unchecked {
   visibility: hidden;

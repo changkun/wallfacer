@@ -24,30 +24,41 @@ writes no color, radius or size of type of its own; it takes them from here.
 
 ## Colors
 
-`styles/tokens.css` holds the default palette, Clay, in light and dark.
-`styles/palettes.css` holds the others: Paper, Indigo, Amber, Rose and Copper. A
-palette sets surfaces, ink, rules, the accent and the five states, and nothing
-else. All else is derived, so a palette cannot leave the system.
+`styles/tokens.css` holds the default palette, Graphite, in light and dark.
+`styles/palettes.css` holds the others: Paper, Amber, Rose and Copper. A palette
+sets surfaces, ink, rules, the accent and the five states, and nothing else. All else
+is derived, so a palette cannot leave the system.
+
+The greys have no tint that a person would name. Light is close to white, with the
+rail a step darker. Dark is a dark grey rather than black, and the page is its
+darkest part: the rail around it and each surface on it are a step lighter.
+
+**Controls have no color of their own.** A button, a switch, a checkbox, a chosen
+tab and a tick are ink and grey, and in Graphite the accent is ink too. That leaves
+color for two things: five colors for what the system reports, and six for names. The
+other palettes add a hue for the accent, which is for links, the focus, what is new
+and the critical path. A choice called `clay` or `indigo` that a
+browser still has stored gives Graphite, which took the place of both.
 
 | Token | Light | Dark | For |
 |---|---|---|---|
-| `--bg-deep` | `#f4f4f3` | `#0b0b0c` | the window, with the rail on it |
-| `--bg` | `#fcfcfb` | `#131314` | the page |
-| `--bg-sunk` | `#f6f6f5` | `#101011` | side lists, wells, code |
-| `--bg-elevated` | `#f9f9f8` | `#18181a` | the head of a table |
-| `--bg-card` | `#ffffff` | `#1b1b1d` | cards, fields, menus, dialogs |
-| `--bg-hover`, `--bg-active` | 4 %, 6.5 % ink | 4.5 %, 7.5 % white | the row under the pointer, and the one that is open |
-| `--ink` | `#171614` | `#eeedeb` | text |
-| `--ink-2` | `#504e4a` | `#b5b3af` | text of second rank |
-| `--ink-3` | `#686662` | `#979591` | labels and notes |
-| `--ink-4` | `#9c9a95` | `#605e5b` | marks and placeholders, never text to be read |
-| `--rule`, `--rule-2` | 7.5 %, 13 % ink | 7 %, 12 % white | hairlines; the edge of a control |
-| `--accent` | `#bd5530` | `#e07a51` | what can be acted on |
-| `--ok` | `#3f7a55` | `#8fb894` | done, passed |
-| `--warn` | `#96631f` | `#e0bb8c` | waits for a person |
-| `--run` | `#0f766e` | `#45b8ab` | at work |
-| `--err` | `#a9373b` | `#db8385` | failed |
-| `--purple` | `#6b4fa8` | `#b9a6e6` | plans, published |
+| `--bg-deep` | `#f3f3f4` | `#212121` | the window, with the rail on it |
+| `--bg` | `#fcfcfc` | `#181818` | the page |
+| `--bg-sunk` | `#f6f6f7` | `#1d1d1d` | side lists, wells, code |
+| `--bg-elevated` | `#f9f9fa` | `#1f1f1f` | the head of a table |
+| `--bg-card` | `#ffffff` | `#252525` | cards, fields, menus, dialogs |
+| `--bg-hover`, `--bg-active` | 4 %, 6.5 % ink | 5 %, 8 % white | the row under the pointer, and the one that is open |
+| `--ink` | `#17171a` | `#ededed` | text |
+| `--ink-2` | `#4b4b52` | `#bababa` | text of second rank |
+| `--ink-3` | `#62626a` | `#a3a3a3` | labels and notes |
+| `--ink-4` | `#9a9aa2` | `#6c6c6c` | marks and placeholders, never text to be read |
+| `--rule`, `--rule-2` | 8 %, 14 % ink | 7.5 %, 13 % white | hairlines; the edge of a control |
+| `--accent` | `#17171a` | `#ededed` | links, the focus, what is new |
+| `--ok` | `#1d8a4e` | `#5bc48c` | done, passed |
+| `--warn` | `#a86b00` | `#e6b450` | waits for a person |
+| `--run` | `#0a7c94` | `#4fc1d6` | at work |
+| `--err` | `#cc3344` | `#f0808a` | failed |
+| `--purple` | `#9c3f9f` | `#dc96de` | plans, published |
 
 Each of the six colors $c$ has two derived forms:
 
@@ -58,6 +69,13 @@ $$
 
 The wash of `--warn` has 16 %, since yellow is the faintest. The plain color is for areas, dots and borders. Text takes the form `-ink`, also
 on a wash of the same color.
+
+What people name has a color by its name: a workspace in the letter beside it, a
+tag in a short bar before it. `hueOf(name)` (`lib/hue.ts`) picks one of
+`--hue-1` to `--hue-6` from the letters, so the color is the same on every screen
+and stored nowhere. The six are blue, teal, green, olive, pink and slate. None is
+amber or red, because those ask for attention. The mark of a tag is a bar because
+a round dot on a card is a state.
 
 Two limits hold for every palette, in light and dark. Every ink meant for text has
 a contrast of at least 4.5 to 1 on all five surfaces, also under the fill of an
@@ -111,7 +129,7 @@ parallel. Only switches, avatars and bars that measure something are round.
 
 What is open or chosen lies on a fill: the page in the rail, a tab, the entry of
 a list, a button whose panel is shown. The row under the pointer has the lighter
-fill. The accent is for links, switches, the focus and the marks on text.
+fill. The accent is for links, the focus and the marks on text.
 
 ## Frost
 

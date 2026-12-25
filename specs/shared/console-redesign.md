@@ -28,8 +28,9 @@ now and then on a phone. This spec says how it looks, how its code is arranged,
 and what every screen of it promises. Each screen has a spec of its own.
 
 The look follows from the use. Many tasks in several states are on one screen,
-so color is kept for what has a meaning: one hue for what can be acted on, five
-for what the system reports. Everything else is ink on a neutral ground.
+so color is kept for things and never spent on a control: five colors for what the
+system reports, a few for the names that people give, and one rare accent.
+Everything else, buttons and switches included, is ink on a neutral ground.
 Surfaces are matte. A hairline separates what lies side by side, a fill marks what
 is open, and only what floats over the page has a shadow. The bars that a page
 scrolls beneath are frosted, which shows that it goes on. Rank is drawn with the
@@ -129,12 +130,17 @@ size that a finger can hit.
   About, the dot runs at the wall, bounces off it and comes to rest. The browser
   tab, the icon of the app and the website still have the earlier wall of bricks.
 - **The accent is not the color of the main button.** The button that starts work
-  is ink, the darkest thing on the bar. The accent marks links, switches and the
-  focus. With five colors for states beside it, a
-  colored button would read as a state.
-- **States are muted colors.** Five of them appear on one board and have to rank
-  behind the text. As text they are drawn towards the ink, because a color that
-  works as an area is too light for small letters.
+  is ink in every palette, and so is a switch that is on. The accent marks links,
+  the focus and what is new. With five colors for states beside it, a colored button
+  would read as a state.
+- **The accent of Graphite is ink, and no palette is orange like the earlier one.**
+  That orange is the color of the maker of one of the harnesses, and the console
+  belongs to none of them. Since a link has no color of its own then, a link in a
+  text is underlined in every palette. The other palettes keep a hue for the accent.
+- **States are clear colors in small places**: a dot, a note, a pill. Five of them
+  appear on one board and still rank behind the text, because nothing around them
+  has a color. As text they are drawn towards the ink, because a color that works
+  as an area is too light for small letters.
 - **The parts are the console's own**, and so is the store of the session. No
   package is shared with another product. Dialogs, menus and lists have to agree
   on focus and keys, which one package per part cannot do. The session took one

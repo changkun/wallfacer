@@ -169,7 +169,6 @@ watch(() => config.foldersKey, (_now, before) => {
 }
 .mission__option > input {
   margin: 0;
-  accent-color: var(--accent);
 }
 /* On a wide screen the graph and the panel fill the window and the panel scrolls. */
 .mission {

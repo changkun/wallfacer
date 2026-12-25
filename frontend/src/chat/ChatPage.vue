@@ -130,7 +130,7 @@ onBeforeUnmount(() => endDrag?.());
 .chat-page__edge:hover,
 .chat-page__edge:focus-visible {
   outline: none;
-  background: var(--accent-line);
+  background: var(--rule-2);
 }
 .chat-page__chat {
   --talk-top: var(--under-bar);
