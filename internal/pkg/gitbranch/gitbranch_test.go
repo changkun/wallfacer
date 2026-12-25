@@ -61,6 +61,21 @@ func withWork(t *testing.T) (repo, worktree string) {
 	return repo, worktree
 }
 
+// sameFolder reports whether two paths lead to one folder. Git follows links and
+// writes slashes, so its path can differ from that of the test.
+func sameFolder(t *testing.T, a, b string) bool {
+	t.Helper()
+	one, err := os.Stat(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := os.Stat(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return os.SameFile(one, other)
+}
+
 // everything returns the content of every file in a folder, the index and the
 // stash, so that a change of any of them shows.
 func everything(t *testing.T, dir string) map[string]string {
@@ -377,7 +392,7 @@ func TestForward_InTheWay(t *testing.T) {
 			for name, move := range map[string]func(context.Context, string, string, string) error{"Forward": gitbranch.Forward, "CanForward": gitbranch.CanForward} {
 				err := move(t.Context(), repo, "main", tip)
 				blocked, ok := errors.AsType[*gitbranch.InTheWay](err)
-				if !ok || !slices.Equal(blocked.Files, tc.files) || blocked.Folder != repo {
+				if !ok || !slices.Equal(blocked.Files, tc.files) || !sameFolder(t, blocked.Folder, repo) {
 					t.Errorf("%s: %#v, want the files %q", name, err, tc.files)
 				}
 			}

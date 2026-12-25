@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -59,6 +60,7 @@ func contents(t *testing.T, dir string) files {
 			return filepath.SkipDir
 		}
 		name, _ := filepath.Rel(dir, path)
+		name = filepath.ToSlash(name)
 		switch {
 		case d.IsDir():
 			return nil
@@ -177,7 +179,7 @@ func TestBringBack(t *testing.T) {
 		})
 		c = compare(t, copied, folder)
 	}
-	if info, err := os.Stat(filepath.Join(folder, "run")); err != nil || info.Mode()&0o100 == 0 {
+	if info, err := os.Stat(filepath.Join(folder, "run")); err != nil || runtime.GOOS != "windows" && info.Mode()&0o100 == 0 {
 		t.Errorf("run cannot be run: %v, %v", info, err)
 	}
 }
