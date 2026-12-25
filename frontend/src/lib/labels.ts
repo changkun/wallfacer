@@ -1,7 +1,7 @@
 // The words the console shows for the values the server sends. A screen never
 // prints a value itself. Each table must name every value of its type, so the
 // type check fails when the server gains one.
-import type { Answer, CalendarKind, CalendarProblemCode, EventFixed, FailureCategory, HarnessID, LandingProblem, LandingStep, Role, SandboxActivity, SignInFailure, TaskStatus } from '../api/types.gen';
+import type { Answer, CalendarKind, CalendarProblemCode, EventFixed, FailureCategory, HarnessID, LandingProblem, LandingStep, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, TaskStatus } from '../api/types.gen';
 
 export type Tone = 'neutral' | 'run' | 'warn' | 'ok' | 'err' | 'pub';
 
@@ -119,3 +119,24 @@ export const CALENDAR_PROBLEM: Record<CalendarProblemCode, string> = {
   not_kept: 'What belongs to it is missing on this computer. Remove it and connect it again.',
   failed: 'Something went wrong. The server log has the reason.',
 };
+
+/** Why nothing was written down of what somebody said, or cannot be. */
+export const SPEECH_PROBLEM: Record<SpeechProblem, string> = {
+  nobody: 'Nothing is chosen that writes down what is said.',
+  no_program: 'The program whisper-cli is not on this computer, or not where it was.',
+  no_model: 'No model is chosen for whisper-cli, or its file is gone.',
+  unreachable: 'The service does not answer.',
+  refused: 'The service does not accept the key.',
+  not_there: 'The service does not know this address or this model.',
+  limited: 'The service takes no more for now, or the account is used up.',
+  unfit: 'The service does not take the sound. Check the model.',
+  too_long: 'It took too long to write it down.',
+  silent: 'Nobody was heard.',
+  failed: 'It could not be written down. The server log has the reason.',
+};
+
+/** Who writes down what is said. */
+export const SPEECH_BY: Record<SpeechBy, string> = { nobody: 'Nobody yet', program: 'This computer', service: 'A service' };
+
+/** How long the sound of a note stays. */
+export const SOUND_KEEP: Record<SoundKeep, string> = { not: 'Until it is written down', week: '7 days', month: '30 days', note: 'Until I delete it' };

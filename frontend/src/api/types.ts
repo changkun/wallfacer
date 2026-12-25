@@ -13,7 +13,7 @@ export type {
   TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskPromptEntry, TaskRecord, TasksArchived, TaskStatus, TasksUnarchived, TaskUsage,
   TurnUsageRecord, WaitingChatMessage, WaitingComputer,
 } from './types.gen';
-import type { CalendarSettings as ConnectedCalendars, Day as TheDay, EnvConfig, HarnessID, ReviewTranscript as Transcript, Schedule as ScheduleAnswer, TaskTrace as Trace, WorkspaceRecord, WorkspaceState as OpenWorkspace } from './types.gen';
+import type { CalendarSettings as ConnectedCalendars, Day as TheDay, EnvConfig, HarnessID, ReviewTranscript as Transcript, Schedule as ScheduleAnswer, SpeechSettings as ChosenSpeech, TaskTrace as Trace, WorkspaceRecord, WorkspaceState as OpenWorkspace } from './types.gen';
 
 // Full is a type whose lists, at any depth, are never null: the server writes an
 // empty one.
@@ -27,6 +27,7 @@ export type ReviewTranscript = Full<Transcript>;
 export type Schedule = Full<ScheduleAnswer>;
 export type CalendarSettings = Full<ConnectedCalendars>;
 export type Day = Full<TheDay>;
+export type SpeechSettings = Full<ChosenSpeech>;
 
 // A field that is left out stays as it is; an empty harness is no choice.
 export type EnvUpdatePayload = Partial<Omit<EnvConfig, 'default_sandbox'>> & { default_sandbox?: HarnessID | '' };

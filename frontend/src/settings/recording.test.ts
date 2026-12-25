@@ -1,0 +1,145 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { defineComponent, h } from 'vue';
+import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
+import { aBrowserWithSound } from '../../tests/sound';
+import type { SpeechSettings } from '../api/types';
+import { offerDictation } from '../recording/dictation';
+import { useConfigStore } from '../stores/config';
+import { useToastStore } from '../ui/toast';
+import SettingsPage from './SettingsPage.vue';
+
+const NOTHING: SpeechSettings = {
+  by: 'nobody', language: '', keep: 'not', problem: 'nobody',
+  program: { path: '', found: '', model: '', models: [] }, service: { address: '', model: '', has_key: false },
+};
+const MODEL = { path: '/Users/me/.cache/whisper.cpp/ggml-small.bin', name: 'small', size: 488_000_000 };
+const SERVICE = { address: 'https://speech.example.com', model: 'm', has_key: true };
+
+beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }));
+afterEach(() => vi.useRealTimers());
+
+/** The tab in a frame that offers to speak, with a server that keeps what is chosen. */
+async function open(first: Partial<SpeechSettings> = {}, answers: Record<string, unknown> = {}) {
+  const pinia = stores();
+  const browser = aBrowserWithSound();
+  let now: SpeechSettings = { ...NOTHING, ...first };
+  const server = serve({
+    'GET /api/speech': () => now,
+    'PATCH /api/speech': ({ program, model, ...rest }: Record<string, string>) => {
+      now = { ...now, ...rest, program: { ...now.program, ...(program !== undefined && { path: program }), ...(model !== undefined && { model }) } };
+      return now;
+    },
+    'PUT /api/speech/service': ({ key, ...service }: Record<string, string>) => {
+      now = { ...now, problem: undefined, service: { ...now.service, ...service, has_key: !!key || now.service.has_key } };
+      return now;
+    },
+    'DELETE /api/speech/service': () => { now = { ...NOTHING }; return now; },
+    'GET /api/config': () => ({ speech: now.by !== 'nobody' }),
+    ...answers,
+  });
+  useConfigStore().server = { speech: now.by !== 'nobody' } as never;
+  await show(defineComponent(() => { offerDictation(); return () => h(SettingsPage); }), { pinia, at: '/settings?tab=recording' });
+  return { server, browser };
+}
+const says = () => wordsOf(document.body);
+const choices = () => [...document.querySelectorAll<HTMLInputElement>('[type="radio"]')];
+const chosen = () => choices().map((c) => c.checked);
+async function choose(i: number) {
+  choices()[i].click();
+  await settle();
+}
+async function select(name: string, option: string | RegExp) {
+  await press(name);
+  await press(option);
+}
+
+it('chooses nobody at first, and says what a service means before it is chosen', async () => {
+  const { server } = await open();
+  expect(chosen()).toEqual([true, false, false]);
+  expect(says()).toMatch(/A service.*the voices of all who can be heard, with the title of the note and the names of its people.*a company has them then/);
+  expect(says()).toContain('Nothing of what is said leaves this computer.');
+  expect(says()).not.toContain('Does it work?');
+  await choose(2);
+  expect(server.sent('PATCH /api/speech')).toEqual([{ by: 'service' }]);
+  expect(chosen()).toEqual([false, false, true]);
+  expect(useConfigStore().server!.speech).toBe(true);
+});
+
+it('shows what is chosen when a change was not saved', async () => {
+  await open({}, { 'PATCH /api/speech': new Refusal(500, 'The change could not be saved.') });
+  await choose(1);
+  expect(chosen()).toEqual([true, false, false]);
+  expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The change was not saved. The change could not be saved.']);
+});
+
+it('offers the models that are on this computer', async () => {
+  const { server } = await open({ by: 'program', problem: 'no_model', program: { path: '', found: '/opt/homebrew/bin/whisper-cli', model: '', models: [MODEL] } });
+  expect(says()).toContain('Found at /opt/homebrew/bin/whisper-cli.');
+  expect(says()).toContain('No model is chosen for whisper-cli');
+  expect((control('Try it') as HTMLButtonElement).disabled).toBe(true);
+  expect(document.querySelector('[aria-label="File of the model"]')).toBeNull();
+  await select('Model', /^small, 465 MB/);
+  expect(server.sent('PATCH /api/speech')).toEqual([{ model: MODEL.path }]);
+  await select('Model', 'Another file');
+  expect(textIn(field('File of the model'))).toBe('');
+  await fill(field('File of the model'), ' /models/ggml-large.bin ');
+  expect(server.sent('PATCH /api/speech').at(-1)).toEqual({ model: '/models/ggml-large.bin' });
+  expect(textIn(field('File of the model'))).toBe('/models/ggml-large.bin');
+});
+
+it('says how to get the program, and why a path is not taken', async () => {
+  await open({ by: 'program', problem: 'no_program' }, { 'PATCH /api/speech': new Refusal(422, 'There is no program at this path.') });
+  expect(says()).toContain('“brew install whisper.cpp” installs it');
+  await fill(field('Program'), '/nothing');
+  expect(alerts()).toEqual(['Not saved. There is no program at this path.']);
+  expect(textIn(field('Program'))).toBe('/nothing');
+});
+
+it('saves a service, and never shows its key', async () => {
+  const { server } = await open({ by: 'service' });
+  await fill(field('Address'), ' https://speech.example.com ');
+  await fill(field('Model'), 'm');
+  await fill(field('Key'), 'sk-1');
+  await press('Save');
+  expect(server.sent('PUT /api/speech/service')).toEqual([{ address: 'https://speech.example.com', model: 'm', key: 'sk-1' }]);
+  expect(textIn(field('Key'))).toBe('');
+  expect(field('Key').getAttribute('placeholder')).toBe('Saved');
+  await fill(field('Model'), 'm2');
+  await press('Save');
+  expect(server.sent('PUT /api/speech/service').at(-1)).toEqual({ address: 'https://speech.example.com', model: 'm2' });
+  await press('Forget it');
+  expect(chosen()).toEqual([true, false, false]);
+});
+
+it('says why a service is not saved, and keeps what was typed', async () => {
+  await open({ by: 'service', service: SERVICE }, { 'PUT /api/speech/service': new Refusal(422, 'This is not the address of a service.') });
+  await fill(field('Address'), 'http://speech.example.com');
+  await press('Save');
+  expect(alerts()).toEqual(['The service was not saved. This is not the address of a service.']);
+  await press('Discard');
+  expect(textIn(field('Address'))).toBe(SERVICE.address);
+  expect(alerts()).toEqual([]);
+});
+
+it('tries it for some seconds, and shows what was understood', async () => {
+  const { browser, server } = await open({ by: 'service', service: SERVICE, problem: undefined }, { 'POST /api/speech': { text: 'We ship on Monday.' } });
+  await press('Try it');
+  await browser.hears(3);
+  expect(says()).toContain('It ends after 10 seconds');
+  await press('Stop');
+  expect(says()).toContain('“We ship on Monday.”');
+  await press('Try it');
+  expect(says()).not.toContain('We ship');
+  await vi.advanceTimersByTimeAsync(10_000);
+  await settle();
+  expect(says()).toContain('“We ship on Monday.”');
+  expect(server.sent('POST /api/speech')).toHaveLength(2);
+  expect(browser.held()).toEqual({ tracks: [], contexts: 0 });
+});
+
+it('chooses the language and how long sound is kept', async () => {
+  const { server } = await open();
+  await select('Language', 'German');
+  await select('Keep the sound', '30 days');
+  expect(server.sent('PATCH /api/speech')).toEqual([{ language: 'de' }, { keep: 'month' }]);
+});

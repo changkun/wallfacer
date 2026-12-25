@@ -8,6 +8,7 @@ import ExecutionTab from './ExecutionTab.vue';
 import GithubTab from './GithubTab.vue';
 import HarnessTab from './HarnessTab.vue';
 import NotificationsTab from './NotificationsTab.vue';
+import RecordingTab from './RecordingTab.vue';
 
 const TABS = [
   { id: 'execution', label: 'Execution' },
@@ -16,11 +17,12 @@ const TABS = [
   { id: 'notifications', label: 'Notifications' },
   { id: 'github', label: 'GitHub' },
   { id: 'calendars', label: 'Calendars' },
+  { id: 'recording', label: 'Recording' },
   { id: 'about', label: 'About' },
 ] as const;
 const PANELS = {
   execution: ExecutionTab, harness: HarnessTab, appearance: AppearanceTab, notifications: NotificationsTab,
-  github: GithubTab, calendars: CalendarsTab, about: AboutTab,
+  github: GithubTab, calendars: CalendarsTab, recording: RecordingTab, about: AboutTab,
 };
 </script>
 

@@ -1,0 +1,34 @@
+<script setup lang="ts">
+// The path of a file on this computer, saved when the person leaves the field.
+import { ref, watch } from 'vue';
+import { useAction } from '../ui/action';
+
+const props = defineProps<{ label: string; help: string; value: string; placeholder: string; save: (path: string) => Promise<void> }>();
+const typed = ref(props.value);
+watch(() => props.value, (now) => { typed.value = now; });
+
+const saving = useAction(props.save, { failed: 'Not saved.', inline: true });
+async function commit() {
+  const path = typed.value.trim();
+  if (path === props.value) return saving.clearError();
+  await saving.run(path);
+}
+</script>
+
+<template>
+  <div class="row row-stacks">
+    <span class="row-main">
+      <span class="row-title">{{ label }}</span>
+      <span v-if="saving.error.value" class="row-help speech-path__wrong" role="alert">{{ saving.error.value }}</span>
+      <span class="row-help">{{ help }}</span>
+    </span>
+    <span v-if="$slots.default" class="row-end"><slot /></span>
+    <input v-model="typed" class="row-end field" type="text" :aria-label="label" :placeholder="placeholder" autocomplete="off" spellcheck="false" @change="commit">
+  </div>
+</template>
+
+<style scoped>
+.speech-path__wrong {
+  color: var(--err-ink);
+}
+</style>
