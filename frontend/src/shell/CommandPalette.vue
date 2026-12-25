@@ -6,6 +6,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { isComposing } from '../ui/composing';
 import AppIcon from '../ui/AppIcon.vue';
 import { useLayer } from '../ui/layers';
+import { vFade } from '../ui/motion';
 import { keysOf, matches } from '../ui/shortcuts';
 import { useUiStore } from '../stores/ui';
 import type { PaletteRow as Row } from './palette';
@@ -95,7 +96,7 @@ function keepFocus(e: MouseEvent) {
 
 <template>
   <Teleport to="body">
-    <div class="modal-overlay palette" @mousedown.self="close">
+    <div v-fade class="modal-overlay palette" @mousedown.self="close">
       <div ref="panel" class="pop palette-panel" role="dialog" aria-modal="true" aria-label="Search" tabindex="-1" @mousedown="keepFocus">
         <header class="palette-head">
           <div class="palette-top">

@@ -11,6 +11,7 @@ import { useNow } from '../lib/useNow';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
+import { useGlide } from '../ui/motion';
 import { useSpecNames } from './about';
 import AnswerView from './AnswerView.vue';
 import ChatComposer from './ChatComposer.vue';
@@ -70,6 +71,9 @@ watch([scroller, content, foot], () => {
 }, { flush: 'post', immediate: true });
 onBeforeUnmount(() => sizes?.disconnect());
 
+// The field goes from the middle to the foot with the first message.
+useGlide(scroller, 'field', () => String(empty.value));
+
 // --- Changes -------------------------------------------------------------------
 
 const change = computed(() => lastChange(entries.value));
@@ -105,12 +109,12 @@ defineExpose({ focus: () => composer.value?.focus() });
             />
           </template>
         </LoadState>
-        <div v-if="talk.sent" class="talk__said"><div class="talk__message">{{ talk.sent.text }}</div></div>
+        <div v-if="talk.sent" class="talk__said talk__said--new"><div class="talk__message">{{ talk.sent.text }}</div></div>
         <AnswerView v-if="talk.answer" :turn="talk.answer.turn" :live="chats.isAnswering(chat) ? talk.answer : undefined" :stopping="talk.stopping" :model="model" />
         <p v-else-if="talk.sent" class="talk__note"><AppIcon name="spinner" :size="13" /> Sending…</p>
       </div>
     </div>
-    <div ref="foot" class="talk__foot" :class="{ 'frost frost--foot': !empty }">
+    <div ref="foot" data-field="write" class="talk__foot" :class="{ 'frost frost--foot': !empty }">
       <div class="talk__line talk__write">
         <WaitingList :chat="chat" />
         <ChatComposer ref="composer" :chat="chat" @sent="follow" />
@@ -177,6 +181,10 @@ defineExpose({ focus: () => composer.value?.focus() });
   content: "";
   flex: 1.4 1 0;
 }
+.talk__title,
+.talk__start {
+  animation: fade var(--dur-in) var(--ease-fluid);
+}
 .talk__title {
   padding: 24px calc(var(--side) + 2px) 18px;
   font-size: var(--fs-2xl);
@@ -188,6 +196,9 @@ defineExpose({ focus: () => composer.value?.focus() });
   flex-direction: column;
   align-items: flex-end;
   gap: 4px;
+}
+.talk__said--new {
+  animation: rise var(--dur-in) var(--ease-fluid);
 }
 .talk__message {
   max-width: 85%;

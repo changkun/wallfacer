@@ -8,6 +8,7 @@
 import { ref, useId } from 'vue';
 import AppIcon from './AppIcon.vue';
 import { useLayer } from './layers';
+import { vFade } from './motion';
 
 const props = withDefaults(defineProps<{
   open: boolean;
@@ -39,7 +40,7 @@ defineExpose({ close });
 <template>
   <Teleport to="body">
     <!-- mousedown, not click: a text selection that ends on the backdrop is no wish to leave. -->
-    <div v-if="open" class="app-dialog modal-overlay" @mousedown.self="close">
+    <div v-if="open" v-fade class="app-dialog modal-overlay" @mousedown.self="close">
       <div
         ref="panel" class="dialog" :class="`app-dialog--${size}`"
         role="dialog" aria-modal="true" :aria-labelledby="titleId" tabindex="-1"

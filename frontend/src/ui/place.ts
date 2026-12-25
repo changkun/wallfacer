@@ -1,5 +1,6 @@
 // Places a panel beside its anchor on the screen, above the page and outside
-// every container that scrolls or cuts off what overflows it.
+// every container that scrolls or cuts off what overflows it. The panel unfolds
+// from the corner at the anchor.
 import { onBeforeUnmount, ref, watch, type CSSProperties, type Ref } from 'vue';
 
 const GAP = 4;
@@ -27,6 +28,8 @@ export function place(anchor: Box, panel: { width: number; height: number }, vie
     ...(up ? { bottom: `${view.height - anchor.top + GAP}px` } : { top: `${anchor.bottom + GAP}px` }),
     maxHeight: `${Math.max(up ? above : below, 80)}px`,
     maxWidth: `${view.width - 2 * EDGE}px`,
+    transformOrigin: `${options.align === 'end' ? 'right' : 'left'} ${up ? 'bottom' : 'top'}`,
+    animation: 'unfold var(--dur-in) var(--ease-fluid)',
     ...(options.matchWidth ? { minWidth: `${anchor.width}px` } : {}),
   };
 }

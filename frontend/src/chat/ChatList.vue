@@ -9,6 +9,7 @@ import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import { useDialogStore } from '../ui/dialog';
 import LoadState from '../ui/LoadState.vue';
+import { useGlide } from '../ui/motion';
 import { byAge, newestFirst } from './chatList';
 import { useChatStore } from './chats';
 import RenameField from './RenameField.vue';
@@ -20,6 +21,8 @@ const chats = useChatStore();
 const dialog = useDialogStore();
 const now = useNow();
 const groups = computed(() => byAge(chats.chats, now.value));
+const list = ref<HTMLElement | null>(null);
+useGlide(list, 'chat', () => groups.value.map((g) => g.chats.map((c) => c.id).join()).join('|'));
 
 function choose(id: string) {
   chats.choose(id);
@@ -49,7 +52,7 @@ async function remove(chat: ChatSession) {
 
 <template>
   <nav class="chats" aria-label="Chats">
-    <div v-scrollfade class="chats__scroll">
+    <div ref="list" v-scrollfade class="chats__scroll">
       <header class="chats__head frost">
         <button type="button" class="btn quiet block chats__new" :aria-current="chats.open === NEW || undefined" @click="choose(NEW)"><AppIcon name="add" :size="14" /> New chat</button>
         <button type="button" class="icon-btn" aria-label="Hide the chats" title="Hide the chats" @click="emit('close')"><AppIcon name="sidebar" /></button>
@@ -58,7 +61,7 @@ async function remove(chat: ChatSession) {
         <section v-for="group in groups" :key="group.label" :aria-label="group.label">
           <h2 class="eyebrow chats__age">{{ group.label }}</h2>
           <ul>
-            <li v-for="chat in group.chats" :key="chat.id" class="chats__row" :class="{ on: chat.id === chats.open }">
+            <li v-for="chat in group.chats" :key="chat.id" :data-chat="chat.id" class="chats__row" :class="{ on: chat.id === chats.open }">
               <RenameField v-if="renaming === chat.id" :chat="chat.id" @done="renaming = ''" />
               <template v-else>
                 <button type="button" class="chats__name" :aria-current="chat.id === chats.open || undefined" :title="`${chats.nameOf(chat.id)}\n${dateTime(chat.updated, now)}`" @click="choose(chat.id)">
@@ -211,6 +214,9 @@ async function remove(chat: ChatSession) {
   margin: 12px 10px;
   font-size: var(--fs-base);
   color: var(--ink-3);
+}
+.chats__archive > ul {
+  animation: rise var(--dur-in) var(--ease-fluid);
 }
 .chats__archive {
   max-height: 40%;

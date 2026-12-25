@@ -3,6 +3,7 @@
 // tab, so a link can lead to it and a reload stays on it.
 import { computed, nextTick, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { vMarker } from './motion';
 
 const props = defineProps<{
   label: string;
@@ -34,7 +35,7 @@ async function onKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div ref="list" class="tabs page-tabs" role="tablist" :aria-label="label" @keydown="onKey">
+  <div ref="list" v-marker class="tabs page-tabs" role="tablist" :aria-label="label" @keydown="onKey">
     <button
       v-for="t in tabs" :key="t.id" type="button" class="tab" :class="{ on: t.id === open.id }" role="tab"
       :aria-selected="t.id === open.id" :tabindex="t.id === open.id ? 0 : -1" @click="select(t.id)"

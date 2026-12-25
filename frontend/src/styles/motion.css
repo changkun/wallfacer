@@ -11,6 +11,62 @@
 @keyframes rise {
   from { opacity: 0; transform: translateY(7px); }
 }
+@keyframes unfold {
+  from { opacity: 0; transform: scale(0.96); }
+}
+/* What a person unfolds in a text or a list. */
+details[open] > :not(summary) {
+  animation: rise var(--dur-in) var(--ease-fluid);
+}
+
+/* ---- something leaves ----
+   ui/motion.ts puts it back for its last movement, and it must not begin the one
+   with which it came again. */
+.leaving,
+.leaving * {
+  animation: none !important;
+}
+
+/* ---- something is pressed ---- */
+.btn,
+.icon-btn {
+  transition:
+    background var(--dur-hover),
+    color var(--dur-hover),
+    border-color var(--dur-hover),
+    opacity var(--dur-hover),
+    scale var(--dur-hover);
+}
+.btn:active:not(:disabled) {
+  scale: 0.98;
+}
+.icon-btn:active:not(:disabled) {
+  scale: 0.9;
+}
+
+/* ---- the chosen one of a row ----
+   The fill is an element of its own, so that v-marker can let it slide. */
+.seg-btn,
+.tab,
+.nav-btn,
+.palette-type {
+  position: relative;
+  isolation: isolate;
+}
+:is(.seg-btn, .tab).on::before,
+.nav-btn.active::before,
+.palette-type[aria-checked='true']::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--bg-active);
+}
+.seg-btn.on::before {
+  background: var(--bg-card);
+  box-shadow: var(--sh-2);
+}
 
 /* ---- work is going on ---- */
 @keyframes spin {

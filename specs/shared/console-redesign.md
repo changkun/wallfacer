@@ -110,8 +110,9 @@ size that a finger can hit.
   inside the window at every width.
 - **One thing has one name and one format** on all screens (`lib/labels.ts`,
   `lib/format.ts`). No value of the server is shown as it is.
-- **What is going on moves, and nothing else does.** With reduced motion, that
-  stands still too.
+- **A movement says something**: that work is going on, where a thing came from,
+  or where it went. Nothing moves for its own sake. What a person does counts at
+  once and waits for no movement, and with reduced motion everything stands still.
 
 ## Decisions
 

@@ -73,6 +73,10 @@ you update.
   message is about, the harness and Send. The key that sends is now chosen in
   Settings › Appearance.
 
+- Movements show what happened: a card glides to its new column, the mark under a
+  tab or a page slides to the next one, menus unfold from their button, and what
+  is closed fades. Where the system asks for less motion, nothing moves.
+
 - A page scrolls beneath the bar at its top, which lets it show through as frosted
   glass. So do the columns of the board, the chat and the list of chats.
 

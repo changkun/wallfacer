@@ -1,15 +1,20 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import AppIcon from './AppIcon.vue';
+import { useGlide } from './motion';
 import { useToastStore } from './toast';
 const toast = useToastStore();
+const stack = ref<HTMLElement | null>(null);
+useGlide(stack, 'toast', () => toast.toasts.map((t) => t.id).join());
 </script>
 
 <template>
   <Teleport to="body">
-    <div class="toaster">
+    <div ref="stack" class="toaster">
       <div
         v-for="t in toast.toasts"
         :key="t.id"
+        :data-toast="t.id"
         class="pop toast"
         :class="'toast--' + t.kind"
         :role="t.kind === 'error' ? 'alert' : 'status'"

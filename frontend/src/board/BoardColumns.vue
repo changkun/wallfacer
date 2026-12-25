@@ -12,6 +12,7 @@ import { useRoutineActions } from '../routines/schedule';
 import { useTaskActions } from '../task/actions';
 import { inputTokens } from '../task/notes';
 import { useAction } from '../ui/action';
+import { bringIntoView, useGlide, vMarker } from '../ui/motion';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import { hint } from '../ui/shortcuts';
@@ -43,11 +44,16 @@ const ranks = computed(() => new Map(columns.value.backlog.all.map((t, i) => [t.
 
 const limit = computed(() => config.server?.max_parallel ?? 0);
 
+// Where there is no room for four, the columns stand side by side and snap.
+const grid = ref<HTMLElement | null>(null);
+const cards = useGlide(grid, 'task', () => Object.values(columns.value).map((c) => c.shown.map((t) => t.id).join()).join('|'));
+
 interface Moved { moved?: { element: Task; oldIndex: number; newIndex: number }; added?: { element: Task } }
 function reorder({ moved }: Moved) {
   if (!moved) return;
   const shown = columns.value.backlog.shown.filter((t) => t.id !== moved.element.id);
   shown.splice(moved.newIndex, 0, moved.element);
+  cards.placed();
   void board.drop(moved.element, shown);
 }
 // The card stays where it was until the server has started it.
@@ -73,8 +79,6 @@ const archiving = useAction(
   },
 );
 
-// Where there is no room for four, the columns stand side by side and snap.
-const grid = ref<HTMLElement | null>(null);
 const inView = ref(0);
 const names = ['Backlog', 'In progress', 'Waiting', 'Done'];
 function onScroll() {
@@ -82,7 +86,7 @@ function onScroll() {
   if (el) inView.value = Math.min(names.length - 1, Math.round(el.scrollLeft / (el.scrollWidth / names.length)));
 }
 function goTo(i: number) {
-  grid.value?.children[i]?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' });
+  bringIntoView(grid.value?.children[i], { block: 'nearest', inline: 'start' });
 }
 </script>
 
@@ -140,7 +144,7 @@ function goTo(i: number) {
         <template #bottom><ArchivedTasks /></template>
       </BoardColumn>
     </div>
-    <nav class="board__jump seg" aria-label="Columns">
+    <nav v-marker class="board__jump seg" aria-label="Columns">
       <button v-for="(name, i) in names" :key="name" type="button" :aria-current="inView === i ? 'true' : undefined" class="seg-btn" :class="{ on: inView === i }" @click="goTo(i)">{{ name }}</button>
     </nav>
   </div>

@@ -64,11 +64,6 @@ button {
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition:
-    background var(--dur-hover),
-    color var(--dur-hover),
-    border-color var(--dur-hover),
-    opacity var(--dur-hover);
 }
 .btn:hover {
   background: color-mix(in srgb, var(--ink) 84%, var(--bg));
@@ -214,9 +209,6 @@ button {
   color: var(--ink-3);
   cursor: pointer;
   text-decoration: none;
-  transition:
-    color var(--dur-hover),
-    background var(--dur-hover);
 }
 .icon-btn:hover {
   color: var(--ink);
@@ -423,9 +415,7 @@ button {
   color: var(--ink);
 }
 .seg-btn.on {
-  background: var(--bg-card);
   color: var(--ink);
-  box-shadow: var(--sh-2);
 }
 .seg.compact .seg-btn {
   height: 20px;
@@ -537,7 +527,7 @@ kbd.key {
   color: var(--ink);
 }
 .tab.on {
-  background: var(--bg-active);
+  background: none;
   color: var(--ink);
 }
 .tab .count {

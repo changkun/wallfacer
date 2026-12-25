@@ -10,6 +10,7 @@ import { useNow } from '../../lib/useNow';
 import { useTaskStore } from '../../stores/tasks';
 import AppDialog from '../../ui/AppDialog.vue';
 import AppIcon from '../../ui/AppIcon.vue';
+import { vMarker } from '../../ui/motion';
 import { useResource } from '../../ui/resource';
 import { dependencies, taskName } from '../dependencies';
 import { notesOf } from '../notes';
@@ -110,7 +111,7 @@ const age = computed(() => {
       </div>
     </template>
     <template #tabs>
-      <div ref="strip" class="tabs open-task__tabs" role="tablist" @keydown.right.prevent="step(1)" @keydown.left.prevent="step(-1)">
+      <div ref="strip" v-marker class="tabs open-task__tabs" role="tablist" @keydown.right.prevent="step(1)" @keydown.left.prevent="step(-1)">
         <button
           v-for="t in tabs" :id="`open-task-${t.id}`" :key="t.id" type="button" class="tab" :class="{ on: t.id === current }" role="tab"
           :aria-selected="t.id === current" :tabindex="t.id === current ? 0 : -1" aria-controls="open-task-panel" @click="emit('update:tab', t.id)"

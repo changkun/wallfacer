@@ -303,7 +303,8 @@ describe('primitives.css defines the shared classes', () => {
     expect(rules.filter(({ does }) => /transition:[^;]*[\d.]m?s\b/.test(does)).map(({ at }) => at)).toEqual([]);
 
     const defined = new Set([...read('src/styles/motion.css').matchAll(/@keyframes ([\w-]+)/g)].map((m) => m[1]));
-    const named = new Set(rules.flatMap(({ does }) => [...does.matchAll(/animation:\s*([\w-]+)/g)].map((m) => m[1])).filter((n) => n !== 'none'));
+    const sources = [...rules.map(({ does }) => does), read('src/ui/place.ts')];
+    const named = new Set(sources.flatMap((text) => [...text.matchAll(/animation:\s*'?([\w-]+)/g)].map((m) => m[1])).filter((n) => n !== 'none'));
     expect([...named].sort()).toEqual([...defined].sort());
   });
 

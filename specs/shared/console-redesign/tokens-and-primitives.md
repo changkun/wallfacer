@@ -135,6 +135,37 @@ What may lie beneath is text, which a blur turns into a ground a quarter to a ha
 as dark as its letters, or a picture, which stays as dark as it is. On a bar `--ink`
 can be read over anything, `--ink-2` over dense text and `--ink-3` over text.
 
+## Movement
+
+`styles/motion.css` has every movement, and `ui/motion.ts` those that depend on
+where a thing was a moment ago. A component names one of them and has none of its
+own.
+
+| What happens | How it is shown | Time |
+|---|---|---|
+| The pointer is on a control, or a switch is turned | its color or its thumb changes | `--dur-hover` 0.16s |
+| A button is pressed | it gives way a little | `--dur-hover` |
+| A dialog, a notice, a sent message or an opened part appears | it rises by 7px (`rise`), the ground behind a dialog fades in (`fade`) | `--dur-in` 0.18s |
+| A menu or a list opens | it unfolds from the corner at its button (`unfold`, set by `ui/place.ts`) | `--dur-in` |
+| A dialog or the search is closed | it fades where it was (`v-fade`) | 0.12s |
+| A card of the board, a chat or a notice changes its place | it glides there, over the columns if it goes to another one; what is new rises, what is gone fades (`useGlide`) | 0.28s |
+| Another tab, page or choice is chosen | the fill slides from the old one to the new one (`v-marker`) | 0.28s |
+| The first message is sent | the field goes from the middle of the chat to its foot (`useGlide`) | 0.28s |
+| Work is going on | a turning circle, or a dot that breathes | until it is done |
+
+- The page is at its end at once, and the movement is laid over it. A press during
+  a movement reaches the right place, and nothing has to wait for a movement to
+  end.
+- What leaves is put back for its last movement. It is `inert`, so neither a
+  press nor the keyboard reaches it.
+- `useGlide` measures when the order of a list changes and at no other time. It
+  moves only what can be seen, and nothing if more than twelve things come or go,
+  because then it is another list. A card that was dragged is not moved again.
+- A page is shown without a movement: it is large, and a person changes pages
+  often. The fill in the rail says where they went.
+- `base.css` stops the movements of the styles where the system asks for less
+  motion, and `ui/motion.ts` asks before each of its own.
+
 ## Classes
 
 `styles/primitives.css` has the shared classes.
@@ -163,7 +194,7 @@ lists to choose from, switches.
 `tests/designSystem.test.ts` reads the files. It computes the contrasts of every
 palette, those on a frosted bar included, and refuses a color, a weight, a radius or a size of type that is
 written in a component and has a token, a state that changes the weight, a blur
-outside `.frost`, a small button with a frame,
+outside `.frost`, a movement or a time for one outside `motion.css` and the tokens, a small button with a frame,
 a palette that sets a derived value, and the monospace font, the strong weight or
 a round shape where this page does not name it. `stores/prefs.palette.test.ts` holds the list
 of palettes in step with the script in `index.html` that sets the palette before

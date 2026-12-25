@@ -50,6 +50,8 @@ export default defineConfig({
   },
   test: {
     environment: 'happy-dom',
+    // Nothing moves in a test unless the test asks for it.
+    environmentOptions: { happyDOM: { settings: { device: { prefersReducedMotion: 'reduce' } } } },
     globals: false,
     include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
     setupFiles: ['./tests/setup.ts'],

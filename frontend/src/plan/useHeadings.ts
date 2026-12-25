@@ -1,5 +1,6 @@
 // The headings of a rendered text, and which of them is being read.
 import { nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue';
+import { bringIntoView } from '../ui/motion';
 
 export interface Heading {
   id: string;
@@ -33,8 +34,7 @@ export function useHeadings(root: Ref<HTMLElement | null>, content: () => string
   onBeforeUnmount(() => document.removeEventListener('scroll', follow, { capture: true }));
 
   function go(id: string) {
-    const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    elements[Number(id)]?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+    bringIntoView(elements[Number(id)], { block: 'start' });
   }
   return { headings, current, go };
 }

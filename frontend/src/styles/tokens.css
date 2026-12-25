@@ -59,7 +59,7 @@
   /* Motion */
   --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-hover: 0.16s; /* the look of what the pointer is on, and of what was switched */
-  --dur-in: 0.2s; /* something arrives */
+  --dur-in: 0.18s; /* something arrives */
 
   /* Dialogs, menus and lists, over everything on the page. Among themselves the
      one opened last is on top, because each is appended to the body. Toasts

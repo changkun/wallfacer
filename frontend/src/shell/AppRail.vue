@@ -6,6 +6,7 @@ import { computed, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import AppIcon from '../ui/AppIcon.vue';
 import { useLayer } from '../ui/layers';
+import { vMarker } from '../ui/motion';
 import { hint } from '../ui/shortcuts';
 import { useChatStore } from '../chat/chats';
 import { useAuthStore } from '../stores/auth';
@@ -65,7 +66,7 @@ watch(() => route.fullPath, closeDrawer);
       <WorkspaceBranches v-if="!folded" />
     </div>
 
-    <nav class="rail-nav" aria-label="Pages">
+    <nav v-marker class="rail-nav" aria-label="Pages">
       <div class="rail-group">
         <button
           type="button" class="nav-btn" :title="`Search and run commands (${hint('palette')})`"
