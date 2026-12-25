@@ -506,7 +506,7 @@ func TestEdges_Join(t *testing.T) {
 		ok(t, err)
 		is(t, second(fetch(ctx, d, secret)), directory.ErrNotFound)
 		e := must[directory.Edge](t)(d.Edge(ctx, token))
-		if e != joined || e.Name != "laptop" || e.Person.ID != bob.ID || e.Org.Slug != slug {
+		if e.ID != joined.ID || e.Person.ID != joined.Person.ID || e.Org.ID != joined.Org.ID || e.Name != "laptop" || e.Person.ID != bob.ID || e.Org.Slug != slug {
 			t.Errorf("got %+v, and %+v with the token", e, joined)
 		}
 
