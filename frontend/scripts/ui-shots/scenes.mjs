@@ -137,12 +137,11 @@ async function changeBoth(page) {
 }
 const SPEC = 'specs/api/device-sign-in.md';
 
-// Comments come from latere.ai, which the demo is not connected to, so the
-// answers of the server are given here.
+// Comments come over a server that the demo is not connected to, so the answers
+// are given here.
 const withComments = async (page) => {
   const comment = { id: 'c1', author_sub: 'a1b2c3d4', body: 'Is this still **needed**?', created_at: '2026-06-01T10:00:00Z' };
   const thread = { id: 't1', spec_path: SPEC, anchor: {}, author_sub: 'a1b2c3d4', created_at: comment.created_at, resolved: false, resolved_at: '', status: 'active', line: 40, orphaned: false, outdated: false, comments: [comment] };
-  await page.route('**/api/config', async (route) => route.fulfill({ json: { ...await (await route.fetch()).json(), auth_enabled: false } }));
   await page.route('**/api/coordination/status', (route) => route.fulfill({ json: { available: true, opted_in: true, signed_in: true, connected: true, state: 'connected' } }));
   await page.route('**/spec-comments', (route) => route.fulfill({ json: { threads: [thread] } }));
   // The console asks for the comments once the server has begun to listen for them.
