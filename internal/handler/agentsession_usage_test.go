@@ -5,13 +5,13 @@ package handler
 
 import (
 	"context"
-	"errors"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/executor"
@@ -80,30 +80,15 @@ func TestSendAgentMessage_AttributesUsageToTheTurnHarness(t *testing.T) {
 				t.Fatalf("send: %d %s", w.Code, w.Body.String())
 			}
 
-			ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
-			defer cancel()
+			// The turn is over once its usage is stored.
+			waittest.For(t, testwait.Limit, func() bool { return h.agentSession.LogReader("") == nil })
 			select {
 			case agent := <-b.agentCh:
 				if agent != string(tc.harness) {
 					t.Fatalf("runtime launched %q, want %q", agent, tc.harness)
 				}
-			case <-ctx.Done():
+			default:
 				t.Fatal("agent did not launch")
-			}
-			// The live log closes when the round's goroutine returns, after
-			// usage has been persisted.
-			reader := h.agentSession.LogReader("")
-			if reader == nil {
-				t.Fatal("live stream not initialized")
-			}
-			for {
-				_, err := reader.ReadChunk(ctx)
-				if errors.Is(err, io.EOF) {
-					break
-				}
-				if err != nil {
-					t.Fatal(err)
-				}
 			}
 
 			recs, err := store.ReadAgentSessionUsage(h.configDir, prompts.WorkspaceDataKey([]string{ws}), time.Time{})
