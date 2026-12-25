@@ -264,7 +264,6 @@ All variables live in `~/.wallfacer/.env` unless set in the shell environment, w
 | `WALLFACER_SANDBOX_COMMIT_MESSAGE` | | Harness override for commit messages |
 | `WALLFACER_HOST_CLAUDE_BINARY` | `$PATH` lookup | Explicit path to the `claude` binary; likewise `_CODEX_`, `_CURSOR_`, `_OPENCODE_`, `_PI_` variants |
 | `WALLFACER_TERMINAL_ENABLED` | `true` | Integrated host terminal panel; set `false` to disable |
-| `WALLFACER_WORKSPACES` | | Active workspace folders (colon-separated on Unix, semicolon on Windows) |
 | `WALLFACER_GITHUB_CLIENT_ID` | | Client ID of the GitHub App to connect through; [Settings › GitHub](#github-tab) sets this and the next two |
 | `WALLFACER_GITHUB_APP` | | The name of that app in the address of its page on GitHub |
 | `WALLFACER_GITHUB_URL` | `https://github.com` | Address of a GitHub Enterprise Server |

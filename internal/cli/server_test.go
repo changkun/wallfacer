@@ -729,30 +729,6 @@ func TestInitServer_MetricsScrapesGauges(t *testing.T) {
 	}
 }
 
-// TestInitServer_WithExistingStore verifies that initServer handles an existing
-// store with tasks, covering the recovery and workspace instructions paths.
-func TestInitServer_WithExistingStore(t *testing.T) {
-	configDir := t.TempDir()
-	envFile := filepath.Join(configDir, ".env")
-	wsDir := t.TempDir()
-	envContent := "# test\nWALLFACER_WORKSPACES=" + wsDir + "\n"
-	if err := os.WriteFile(envFile, []byte(envContent), 0600); err != nil {
-		t.Fatalf("write env file: %v", err)
-	}
-
-	sc := startServer(t, configDir, ServerConfig{
-		LogFormat: "text",
-		Addr:      ":0",
-		DataDir:   filepath.Join(configDir, "data"),
-		EnvFile:   envFile,
-	}, testFS(t), testFS(t))
-	defer sc.Shutdown()
-
-	if sc.ActualPort == 0 {
-		t.Fatal("expected non-zero port")
-	}
-}
-
 // TestInitServer_PortFallback verifies that when the requested port is taken,
 // initServer falls back to a free port.
 func TestInitServer_PortFallback(t *testing.T) {

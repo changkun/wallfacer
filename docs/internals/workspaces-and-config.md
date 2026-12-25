@@ -95,8 +95,6 @@ Settings are in `~/.wallfacer/.env`, one `KEY=value` on each line. The console w
 
 If the file was given with `--env-file` or `ENV_FILE` and is gone when an agent starts, `~/.wallfacer/.env` is used in its place. Without that file too, the start fails with an error that names the file.
 
-`WALLFACER_WORKSPACES` is written whenever a workspace is opened. The server does not read it at the start; `workspaces.json` decides.
-
 ## Prompts
 
 What the agents are told is in templates (`internal/prompts/*.tmpl`), which are compiled into the program. A user can replace nine of them with a file `~/.wallfacer/prompts/<name>.tmpl`, or in the console under Settings:
