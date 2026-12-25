@@ -42,11 +42,8 @@ func (b board) eventID(seq int64) string {
 // missed returns what has changed since the event with the given id, and false
 // when that cannot be told.
 func (b board) missed(eventID string) ([]pubsub.Sequenced[store.TaskDelta], bool) {
-	place := strings.LastIndex(eventID, ":")
-	if place < 0 {
-		return nil, false
-	}
-	seq, err := strconv.ParseInt(eventID[place+1:], 10, 64)
+	_, number, _ := strings.CutLast(eventID, ":")
+	seq, err := strconv.ParseInt(number, 10, 64)
 	if err != nil || b.eventID(seq) != eventID {
 		return nil, false
 	}

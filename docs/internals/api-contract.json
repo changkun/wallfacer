@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 145,
+  "route_count": 147,
   "routes": [
     {
       "method": "GET",
@@ -833,9 +833,27 @@
     },
     {
       "method": "GET",
+      "pattern": "/api/tasks/behind",
+      "name": "ListTasksBehind",
+      "description": "How many commits the base branches are ahead of each waiting or failed task that is not up to date.",
+      "tags": [
+        "tasks"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/tasks/pulls",
+      "name": "ListTaskPulls",
+      "description": "The open pull requests of all live tasks; none when GitHub is not connected.",
+      "tags": [
+        "tasks"
+      ]
+    },
+    {
+      "method": "GET",
       "pattern": "/api/tasks/search",
       "name": "SearchTasks",
-      "description": "Search tasks by keyword.",
+      "description": "Search tasks, archived ones included: #tag, #\"two words\", and words that all have to match.",
       "tags": [
         "tasks"
       ]

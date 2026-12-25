@@ -255,3 +255,38 @@ func TestHarnessTest_AsksTheAgent(t *testing.T) {
 	}
 	wantReply(t, a.do(http.MethodPost, "/api/env/test", `{"timeout":0}`), http.StatusUnprocessableEntity, `"field":"timeout"`)
 }
+
+// The configuration names the parallel limit that holds for the open workspace:
+// its own, or else the one of the server.
+func TestConfig_MaxParallel(t *testing.T) {
+	a := newManagedAPI(t, t.TempDir())
+	id := a.activeWorkspace(t)
+	check := func(when string, want int) {
+		t.Helper()
+		rec := a.do(http.MethodGet, "/api/config", "")
+		wantReply(t, rec, http.StatusOK, `"max_parallel":`)
+		got := decode[struct {
+			MaxParallel int `json:"max_parallel"`
+		}](t, rec).MaxParallel
+		if got != want {
+			t.Errorf("%s: max_parallel = %d, want %d", when, got, want)
+		}
+	}
+	set := func(path, body string) {
+		t.Helper()
+		rec := a.do(http.MethodPut, path, body)
+		if rec.Code >= http.StatusBadRequest {
+			t.Fatalf("PUT %s %s: %d %s", path, body, rec.Code, rec.Body)
+		}
+	}
+	set("/api/env", `{"max_parallel_tasks":7}`)
+	check("the limit of the server", 7)
+	set("/api/workspaces/"+id, `{"max_parallel":2}`)
+	check("the limit of the workspace", 2)
+	set("/api/workspaces/"+id, `{"max_parallel":0}`)
+	check("a workspace without a limit", 0)
+	set("/api/workspaces/"+id, `{"max_parallel":null}`)
+	check("the limit of the workspace is taken back", 7)
+	wantReply(t, a.do(http.MethodDelete, "/api/workspaces/"+id, ""), http.StatusOK, "")
+	check("no open workspace", 0)
+}

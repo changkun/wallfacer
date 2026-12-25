@@ -52,22 +52,20 @@ func fixture() ([]analytics.Task, []store.TurnUsageRecord) {
 	old, started := ago(200), ago(20)
 	return []analytics.Task{
 		{
-			Task: store.Task{
-				Title: "two folders", Status: store.TaskStatusWaiting, CreatedAt: old, StartedAt: &old, UpdatedAt: now, Usage: dollars(5),
-				UsageBreakdown: map[store.SandboxActivity]store.TaskUsage{"implementation": dollars(4), "test": dollars(1)},
-				WorktreePaths:  map[string]string{"/a": "x", "/b": "y"},
-			},
-			Turns: []store.TurnUsageRecord{turn(old, "", 1), turn(ago(1), "implementation", 3), turn(ago(1), "test", 1)},
+			Title: "two folders", Status: store.TaskStatusWaiting, CreatedAt: old, StartedAt: &old, UpdatedAt: now, Usage: dollars(5),
+			UsageBreakdown: map[store.SandboxActivity]store.TaskUsage{"implementation": dollars(4), "test": dollars(1)},
+			WorktreePaths:  map[string]string{"/a": "x", "/b": "y"},
+			Turns:          []store.TurnUsageRecord{turn(old, "", 1), turn(ago(1), "implementation", 3), turn(ago(1), "test", 1)},
 		},
-		{Task: store.Task{
+		{
 			Title: "no records", Status: store.TaskStatusDone, CreatedAt: old, StartedAt: &started, UpdatedAt: now, Usage: dollars(2),
 			UsageBreakdown: map[store.SandboxActivity]store.TaskUsage{"implementation": dollars(2)},
 			WorktreePaths:  map[string]string{"/a": "x"},
 			RetryHistory:   []store.RetryRecord{{FailureCategory: store.FailureCategoryTimeout}},
-		}},
-		{Task: store.Task{Title: "no breakdown", Status: store.TaskStatusDone, CreatedAt: ago(2), Usage: dollars(3)}},
-		{Task: store.Task{Title: "not run", Status: store.TaskStatusBacklog, CreatedAt: now}},
-		{Task: store.Task{Tags: []string{"sandbox-test"}, Status: store.TaskStatusFailed, CreatedAt: now, Usage: dollars(9)}},
+		},
+		{Title: "no breakdown", Status: store.TaskStatusDone, CreatedAt: ago(2), Usage: dollars(3)},
+		{Title: "not run", Status: store.TaskStatusBacklog, CreatedAt: now},
+		{Tags: []string{"sandbox-test"}, Status: store.TaskStatusFailed, CreatedAt: now, Usage: dollars(9)},
 	}, []store.TurnUsageRecord{turn(now, "", 0.5), turn(old, "", 7)}
 }
 

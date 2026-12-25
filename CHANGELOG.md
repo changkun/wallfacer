@@ -71,6 +71,15 @@ committed: the commit log already holds that.
   `GET /api/tasks/deleted` says for each task when it was deleted and until
   when it can be restored.
 
+- `GET /api/tasks/behind` says for all waiting and failed tasks at once how many
+  commits their base branches are ahead.
+
+- `GET /api/tasks/pulls` answers the open pull requests of all tasks, with one
+  request to GitHub for each repository.
+
+- `GET /api/config` has `max_parallel`, the number of tasks that may run at the
+  same time in the open workspace.
+
 - `POST /api/tasks/{id}/move` puts a backlog task after another one or first.
 
 - `POST /api/tasks/archive-done` can be limited to some tasks with `ids` and
@@ -220,6 +229,17 @@ committed: the commit log already holds that.
 
 - With sign-in, a page received the changes of tasks that belong to other
   people and organizations, which its list of tasks leaves out.
+
+- The task search and the list of archived tasks read a text like the filter
+  over the board: `#tag`, `#"two words"`, and every other word has to match.
+  They looked for the whole text in one piece.
+
+- With sign-in, the task search showed tasks of other people and organizations.
+  A search could also stop the request when a long text held letters that take
+  more room in lower case.
+
+- The parallel limit of a workspace holds as soon as it is set. It was only used
+  after a restart of the server.
 
 - A routine runs an interval after its last run, also when the server was
   restarted in between; one that is overdue runs at once. Every restart began

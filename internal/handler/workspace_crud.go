@@ -215,7 +215,9 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		}
 		updated = true
 	}
-	if !updated {
+	if updated {
+		h.reloadGroupLimits() // they are kept by folders
+	} else {
 		var found bool
 		if ws, found, err = h.workspace.WorkspaceByID(id); err != nil || !found {
 			http.Error(w, "workspace not found", http.StatusNotFound)
@@ -240,6 +242,7 @@ func (h *Handler) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	h.reloadGroupLimits()
 	if snap.Store != nil {
 		h.runner.PruneUnknownWorktrees()
 	}

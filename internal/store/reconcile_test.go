@@ -30,7 +30,7 @@ func TestRebuildSearchIndex(t *testing.T) {
 	}
 
 	// Step 1: task must be findable before we corrupt the index.
-	results, err := s.SearchTasks(bg(), "rebuild-index-prompt-needle")
+	results, err := s.SearchTasks(bg(), nil, "rebuild-index-prompt-needle")
 	if err != nil {
 		t.Fatalf("SearchTasks before corruption: %v", err)
 	}
@@ -44,7 +44,7 @@ func TestRebuildSearchIndex(t *testing.T) {
 	s.mu.Unlock()
 
 	// Confirm the task is no longer findable.
-	results, err = s.SearchTasks(bg(), "rebuild-index-prompt-needle")
+	results, err = s.SearchTasks(bg(), nil, "rebuild-index-prompt-needle")
 	if err != nil {
 		t.Fatalf("SearchTasks after corruption: %v", err)
 	}
@@ -62,7 +62,7 @@ func TestRebuildSearchIndex(t *testing.T) {
 	}
 
 	// Step 4: the task must now be findable again.
-	results, err = s.SearchTasks(bg(), "rebuild-index-prompt-needle")
+	results, err = s.SearchTasks(bg(), nil, "rebuild-index-prompt-needle")
 	if err != nil {
 		t.Fatalf("SearchTasks after rebuild: %v", err)
 	}
@@ -74,7 +74,7 @@ func TestRebuildSearchIndex(t *testing.T) {
 	}
 
 	// Oversight must also be searchable.
-	results, err = s.SearchTasks(bg(), "rebuild-index-oversight-needle")
+	results, err = s.SearchTasks(bg(), nil, "rebuild-index-oversight-needle")
 	if err != nil {
 		t.Fatalf("SearchTasks oversight after rebuild: %v", err)
 	}

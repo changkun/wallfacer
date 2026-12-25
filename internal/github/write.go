@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -91,6 +92,42 @@ func PullForBranch(ctx context.Context, c *Client, token *Token, owner, repo, he
 		}
 	}
 	return nil, nil
+}
+
+// How much of a repository's list of open pull requests is read.
+const (
+	maxPullPages = 10
+	pullsPerPage = 100 // the most that GitHub allows
+)
+
+// PullsForBranches returns the open pull requests of the given branches of
+// owner/repo, by branch. It reads the repository's list, the last changed first,
+// until each branch has its pull request, and so asks GitHub once however many
+// branches there are.
+func PullsForBranches(ctx context.Context, c *Client, token *Token, owner, repo string, branches []string) (map[string]PullRequest, error) {
+	found := map[string]PullRequest{}
+	for page := 1; page <= maxPullPages && len(found) < len(branches); page++ {
+		body, err := c.Do(ctx, token, http.MethodGet, fmt.Sprintf(
+			"/repos/%s/%s/pulls?state=open&sort=updated&direction=desc&per_page=%d&page=%d",
+			url.PathEscape(owner), url.PathEscape(repo), pullsPerPage, page), nil)
+		if err != nil {
+			return nil, err
+		}
+		var raw []prPayload
+		if err := json.Unmarshal(body, &raw, jsonopt.Read); err != nil {
+			return nil, err
+		}
+		for _, p := range raw {
+			gotOwner, branch, _ := strings.Cut(p.Head.Label, ":")
+			if _, known := found[branch]; !known && strings.EqualFold(gotOwner, owner) && slices.Contains(branches, branch) {
+				found[branch] = p.toPullRequest()
+			}
+		}
+		if len(raw) < pullsPerPage {
+			break
+		}
+	}
+	return found, nil
 }
 
 // CreateComment posts a conversation comment to a PR or issue (both share the

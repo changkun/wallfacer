@@ -524,6 +524,23 @@ export interface TaskPage {
   total: number;
 }
 
+/** taskPull is the open pull request of a task's branch. */
+export interface TaskPull {
+  number: number;
+  /** as GitHub names it */
+  state: string;
+  url: string;
+  draft: boolean;
+}
+
+/**
+ * taskPulls holds the open pull requests of the tasks, by task id. Tasks without
+ * one are left out.
+ */
+export interface TaskPulls {
+  pulls: Record<string, TaskPull> | null;
+}
+
 /**
  * taskRecord is a task that is live, archived (archived is true) or deleted
  * (deleted_at is set).
@@ -539,7 +556,7 @@ export interface TaskRecord extends Task {
 
 /** TaskSearchResult wraps a Task with search match metadata. */
 export interface TaskSearchResult extends Task {
-  /** "title" | "prompt" | "tags" | "oversight" */
+  /** "title" | "prompt" | "tags" | "oversight" | "id" */
   matched_field: string;
   /** HTML-escaped context around the match */
   snippet: string;
@@ -586,6 +603,16 @@ export interface TaskUsage {
 /** tasksArchived names the tasks that a request has archived. */
 export interface TasksArchived {
   archived: string[] | null;
+}
+
+/** tasksBehind holds the tasks whose base branches have moved on. */
+export interface TasksBehind {
+  /**
+   * Behind is, by task id, how many commits the base branches have that the
+   * task has not, over all its repositories. Tasks that are up to date are
+   * left out.
+   */
+  behind: Record<string, number> | null;
 }
 
 /** tasksUnarchived names the tasks that a request has taken out of the archive. */

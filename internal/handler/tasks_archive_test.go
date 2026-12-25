@@ -254,6 +254,11 @@ func TestTaskRecords_OfAnotherOrganizationAreHidden(t *testing.T) {
 
 	wantReply(t, a.get(theirs.ID, ""), http.StatusNotFound, "task_not_found")
 	wantReply(t, a.post(theirs.ID, "/move", `{"after":null}`), http.StatusNotFound, "task_not_found")
+	theirBacklog, err := a.s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "later", OrgID: "acme"})
+	must(t, err)
+	own, err := a.s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "own", OrgID: "globex"})
+	must(t, err)
+	wantReply(t, a.post(own.ID, "/move", toJSON(t, map[string]any{"after": theirBacklog.ID})), http.StatusConflict, "task_move_after_gone")
 	for _, body := range []string{"", ids} {
 		if got := a.archiveDone(t, body); len(got) != 0 {
 			t.Errorf("archived %v of another organization", got)

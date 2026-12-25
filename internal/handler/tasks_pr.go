@@ -21,6 +21,7 @@ import (
 
 // Task-scoped GitHub PR surface (spec: github-integration, task-centric redesign):
 //
+//	GET  /api/tasks/pulls            -> the open PRs of all tasks
 //	GET  /api/tasks/{id}/pr          -> the task branch's PR, or null
 //	POST /api/tasks/{id}/pr          -> create (or return existing) PR for the branch
 //	POST /api/tasks/{id}/pr/comment  -> comment on the task's PR
@@ -41,16 +42,9 @@ func taskRepoRef(task *store.Task) (owner, name, base, head string, ok bool) {
 	// the same GitHub repo on every call; ranging a map directly would pick a
 	// nondeterministic origin. Mirrors primaryWorktree in tasks_autoimplement.go.
 	for _, repoPath := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
-		if !gitutil.IsGitRepo(repoPath) {
+		if owner, name, ok = githubRepo(repoPath); !ok {
 			continue
 		}
-		// The key is "host/owner/repo"; the write API wants owner/name on
-		// github.com.
-		parts := strings.SplitN(coordinator.RepoKey(repoPath), "/", 3)
-		if len(parts) != 3 || parts[0] != "github.com" {
-			continue
-		}
-		owner, name = parts[1], parts[2]
 		if b, err := gitutil.DefaultBranch(repoPath); err == nil && b != "" {
 			base = b
 		} else {
@@ -59,6 +53,18 @@ func taskRepoRef(task *store.Task) (owner, name, base, head string, ok bool) {
 		return owner, name, base, head, true
 	}
 	return "", "", "", "", false
+}
+
+// githubRepo returns the repository on github.com that a folder comes from.
+func githubRepo(repoPath string) (owner, name string, ok bool) {
+	if !gitutil.IsGitRepo(repoPath) {
+		return "", "", false
+	}
+	parts := strings.SplitN(coordinator.RepoKey(repoPath), "/", 3) // host/owner/name
+	if len(parts) != 3 || parts[0] != "github.com" {
+		return "", "", false
+	}
+	return parts[1], parts[2], true
 }
 
 // taskForPR loads the task and resolves its repo ref, writing the appropriate

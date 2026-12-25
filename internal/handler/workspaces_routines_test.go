@@ -364,3 +364,26 @@ func TestRoutineRequest_ScheduleFollowsTheOpenWorkspace(t *testing.T) {
 	wantReply(t, a.do(http.MethodPost, "/api/routines", `{"prompt":"check links","interval_minutes":30}`), http.StatusCreated, "")
 	waittest.For(t, waitLimit, func() bool { return a.routines(t)[0].NextRun != nil })
 }
+
+// A workspace's own parallel limit holds from the moment it is set, and stays
+// with the workspace when its folders change.
+func TestWorkspaceRequest_ParallelLimitHoldsAtOnce(t *testing.T) {
+	folder := t.TempDir()
+	a := newManagedAPI(t, folder)
+	one := "/api/workspaces/" + a.activeWorkspace(t)
+	start := func(want int) {
+		t.Helper()
+		id := a.seed(t, store.TaskStatusBacklog, "")
+		wantReply(t, a.patch(id, `{"status":"in_progress"}`), want, "")
+	}
+	wantReply(t, a.do(http.MethodPut, "/api/env", `{"max_parallel_tasks":1}`), http.StatusNoContent, "")
+	start(http.StatusOK)
+	start(http.StatusConflict)
+	wantReply(t, a.do(http.MethodPut, one, `{"max_parallel":2}`), http.StatusOK, "")
+	start(http.StatusOK)
+	start(http.StatusConflict)
+	folders := toJSON(t, map[string]any{"folders": []string{folder, t.TempDir()}, "max_parallel": 3})
+	wantReply(t, a.do(http.MethodPut, one, folders), http.StatusOK, "")
+	start(http.StatusOK)
+	start(http.StatusConflict)
+}

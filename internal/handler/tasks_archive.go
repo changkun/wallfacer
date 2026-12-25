@@ -39,8 +39,8 @@ type taskPage struct {
 	Total int          `json:"total"` // number of archived tasks that match, on all pages
 }
 
-// listArchived answers GET /api/tasks?archived=true. q searches the title, the
-// prompt, the tags and the oversight.
+// listArchived answers GET /api/tasks?archived=true. q is read as in
+// SearchTasks.
 func (h *Handler) listArchived(w http.ResponseWriter, r *http.Request, s *store.Store, query url.Values) {
 	limit := defaultArchivePage
 	if raw := query.Get("limit"); raw != "" {

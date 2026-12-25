@@ -8,6 +8,7 @@ import (
 	"errors"
 	"html"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -195,70 +196,49 @@ func (s *Store) DismissRefinement(_ context.Context, id uuid.UUID) error {
 	})
 }
 
-// SearchTasks performs a case-insensitive substring search across title, prompt,
-// tags (joined), and oversight summary text. Search order favors the cheapest
-// fields first. Each task produces at most one result (first matching field).
-// Results are capped at constants.MaxSearchResults. Archived tasks are included.
-//
-// All matching is done against the in-memory search index (pre-lowercased text
-// built at startup and kept in sync with mutations), so no per-query disk I/O
-// is required.
-func (s *Store) SearchTasks(ctx context.Context, query string) ([]TaskSearchResult, error) {
-	q := strings.ToLower(query)
-
-	// Match against the in-memory index under a single RLock, then clone only
-	// the matched tasks after releasing the lock.
-	type matchResult struct {
-		id      uuid.UUID
-		field   string
-		snippet string
+// SearchTasks returns the tasks that p may see and the text asks for, archived
+// ones included, the last changed first and at most constants.MaxSearchResults.
+// Each says where the first word of the text was found. A text that asks for
+// nothing finds nothing.
+func (s *Store) SearchTasks(_ context.Context, p *Principal, text string) ([]TaskSearchResult, error) {
+	filter := parseTaskFilter(text)
+	results := []TaskSearchResult{}
+	if filter.empty() {
+		return results, nil
 	}
-
 	s.mu.RLock()
-	matches := make([]matchResult, 0)
+	defer s.mu.RUnlock()
 	for id, t := range s.tasks {
-		if len(matches) >= constants.MaxSearchResults {
-			break
-		}
-		if field, snippet, ok := matchTask(t, s.searchIndex[id], q); ok {
-			matches = append(matches, matchResult{id: id, field: field, snippet: snippet})
-		}
-	}
-	s.mu.RUnlock()
-
-	results := make([]TaskSearchResult, 0, len(matches))
-	for _, m := range matches {
-		t, err := s.GetTask(ctx, m.id)
-		if err != nil {
+		if !p.Sees(t) {
 			continue
 		}
-		results = append(results, TaskSearchResult{
-			Task:         t,
-			MatchedField: m.field,
-			Snippet:      m.snippet,
-		})
+		if field, snippet, ok := filter.match(t, s.searchIndex[id]); ok {
+			results = append(results, TaskSearchResult{Task: t, MatchedField: field, Snippet: snippet})
+		}
+	}
+	slices.SortFunc(results, func(a, b TaskSearchResult) int { return placeInArchive(a.Task).compare(placeInArchive(b.Task)) })
+	results = results[:min(len(results), constants.MaxSearchResults)]
+	for i := range results {
+		results[i].Task = copyTask(results[i].Task)
 	}
 	return results, nil
 }
 
-// matchTask checks each field in cheapest-first order using pre-lowercased index
-// entries. Returns (field, snippet, true) on the first match, or ("", "", false).
-// Snippet text is taken from the original (non-lowercased) task fields so that
-// the UI output is unchanged.
-func matchTask(t *Task, entry indexedTaskText, q string) (field, snippet string, ok bool) {
-	if idx := strings.Index(entry.title, q); idx != -1 {
-		return "title", buildSnippet(t.Title, idx, len(q)), true
-	}
-	if idx := strings.Index(entry.prompt, q); idx != -1 {
-		return "prompt", buildSnippet(t.Prompt, idx, len(q)), true
-	}
-	if idx := strings.Index(entry.tags, q); idx != -1 {
-		return "tags", buildSnippet(strings.Join(t.Tags, " "), idx, len(q)), true
-	}
-	if entry.oversight != "" {
-		if idx := strings.Index(entry.oversight, q); idx != -1 {
-			return "oversight", buildSnippet(entry.oversightRaw, idx, len(q)), true
+// findWord looks for a lower-case word in the texts of a task and at the start
+// of its id. The snippet is taken from the text as it was written.
+func findWord(t *Task, entry indexedTaskText, word string) (field, snippet string, ok bool) {
+	for _, in := range []struct{ field, lower, original string }{
+		{"title", entry.title, t.Title},
+		{"prompt", entry.prompt, t.Prompt},
+		{"tags", entry.tags, strings.Join(t.Tags, " ")},
+		{"oversight", entry.oversight, entry.oversightRaw},
+	} {
+		if i := strings.Index(in.lower, word); i >= 0 {
+			return in.field, buildSnippet(in.original, i, len(word)), true
 		}
+	}
+	if id := t.ID.String(); strings.HasPrefix(id, word) {
+		return "id", buildSnippet(id, 0, len(word)), true
 	}
 	return "", "", false
 }
@@ -268,6 +248,7 @@ func matchTask(t *Task, entry indexedTaskText, q string) (field, snippet string,
 // Truncation points are adjusted to UTF-8 rune boundaries, and ellipsis markers
 // are prepended/appended when the window is shorter than src.
 func buildSnippet(src string, idx, matchLen int) string {
+	idx = min(idx, len(src)) // the lower-case text it was found in may be longer
 	start := idx - constants.SnippetPadding
 	prefix := "…"
 	if start <= 0 {

@@ -559,8 +559,18 @@ var Routes = []Route{
 		Tags:        []string{"tasks"},
 	},
 	{
+		Method: http.MethodGet, Pattern: "/api/tasks/behind", Name: "ListTasksBehind",
+		Description: "How many commits the base branches are ahead of each waiting or failed task that is not up to date.",
+		Tags:        []string{"tasks"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/tasks/pulls", Name: "ListTaskPulls",
+		Description: "The open pull requests of all live tasks; none when GitHub is not connected.",
+		Tags:        []string{"tasks"},
+	},
+	{
 		Method: http.MethodGet, Pattern: "/api/tasks/search", Name: "SearchTasks",
-		Description: "Search tasks by keyword.",
+		Description: "Search tasks, archived ones included: #tag, #\"two words\", and words that all have to match.",
 		Tags:        []string{"tasks"},
 	},
 	{

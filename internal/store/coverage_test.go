@@ -1335,7 +1335,7 @@ func TestSearchTasks_SnippetGeneration(t *testing.T) {
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: longPrompt, Timeout: 5})
 	_ = task
 
-	results, err := s.SearchTasks(bg(), "fox")
+	results, err := s.SearchTasks(bg(), nil, "fox")
 	if err != nil {
 		t.Fatalf("SearchTasks: %v", err)
 	}
@@ -1618,7 +1618,7 @@ func TestRestoreTask_WithOversightCoverage(t *testing.T) {
 	s.SaveOversight(task.ID, TaskOversight{Status: OversightStatusReady, Phases: []OversightPhase{{Title: "P1", Summary: "Did stuff"}}}) //nolint:errcheck
 	s.DeleteTask(bg(), task.ID, "test")                                                                                                  //nolint:errcheck
 	s.RestoreTask(bg(), task.ID)                                                                                                         //nolint:errcheck
-	results, _ := s.SearchTasks(bg(), "did stuff")
+	results, _ := s.SearchTasks(bg(), nil, "did stuff")
 	found := false
 	for _, r := range results {
 		if r.ID == task.ID {

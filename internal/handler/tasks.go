@@ -22,26 +22,26 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// SearchTasks handles GET /api/tasks/search?q=<text>.
-// Returns a JSON array of store.TaskSearchResult (at most 50).
-// q must be at least 2 runes; returns 400 otherwise.
+var failSearchTooShort = newFailure(http.StatusBadRequest, "task_search_too_short",
+	"Type at least two characters to search the tasks.")
+
+// SearchTasks answers GET /api/tasks/search with the tasks that q asks for:
+// #tag and #"two words" name tags, and every other word has to be in the title,
+// the prompt, the tags or the oversight, or begin the id.
 func (h *Handler) SearchTasks(w http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	if len([]rune(q)) < 2 {
-		http.Error(w, "q must be at least 2 characters", http.StatusBadRequest)
+		fail(w, r, failSearchTooShort, nil)
 		return
 	}
 	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
-	results, err := s.SearchTasks(r.Context(), q)
+	results, err := s.SearchTasks(r.Context(), principalFromRequest(r), q)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		fail(w, r, failInternal, err)
 		return
-	}
-	if results == nil {
-		results = []store.TaskSearchResult{}
 	}
 	httpjson.Write(w, http.StatusOK, results)
 }

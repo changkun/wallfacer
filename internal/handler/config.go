@@ -264,6 +264,13 @@ func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config
 		}
 	}
 
+	maxParallel := 0
+	if len(workspaces) > 0 {
+		if limit := h.maxConcurrentTasks(); limit != unlimitedTasks {
+			maxParallel = limit
+		}
+	}
+
 	resp := map[string]any{
 		"workspaces":                workspaces,
 		"workspace_id":              h.activeWorkspaceID(),
@@ -286,6 +293,7 @@ func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config
 		"payload_limits":            payloadLimits,
 		"watcher_health":            watcherHealth,
 		"active_groups":             h.activeGroupInfos(ctx),
+		"max_parallel":              maxParallel, // of the open workspace; 0 without a workspace or a limit
 		"terminal_enabled":          true,
 		"agent_session_window_days": 30,
 		"auth_enabled":              h.auth != nil,

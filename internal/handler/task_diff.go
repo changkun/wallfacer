@@ -107,7 +107,8 @@ func worktreeDiff(ctx context.Context, worktree, base string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("git ls-files: %w", err)
 	}
-	out := string(tracked)
+	var out strings.Builder
+	out.Write(tracked)
 	for name := range strings.SplitSeq(string(untracked), "\x00") {
 		if name == "" || strings.HasSuffix(name, "/") { // a repository inside the worktree
 			continue
@@ -122,9 +123,9 @@ func worktreeDiff(ctx context.Context, worktree, base string) (string, error) {
 			}
 			return "", fmt.Errorf("git diff of %s: %w", name, err)
 		}
-		out += string(added)
+		out.Write(added)
 	}
-	return out, nil
+	return out.String(), nil
 }
 
 // taskDiffForAgent returns the changes of a task for a prompt, cut to the length

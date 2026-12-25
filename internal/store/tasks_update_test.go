@@ -395,7 +395,7 @@ func TestResetTaskForRetry_RefreshesSearchIndex(t *testing.T) {
 		t.Fatalf("ResetTaskForRetry: %v", err)
 	}
 
-	newHits, err := s.SearchTasks(ctx, "newprompt-needle")
+	newHits, err := s.SearchTasks(ctx, nil, "newprompt-needle")
 	if err != nil {
 		t.Fatalf("SearchTasks(new): %v", err)
 	}
@@ -403,7 +403,7 @@ func TestResetTaskForRetry_RefreshesSearchIndex(t *testing.T) {
 		t.Fatalf("expected new prompt to be findable: got %d hits, want 1", len(newHits))
 	}
 
-	oldHits, err := s.SearchTasks(ctx, "oldprompt-needle")
+	oldHits, err := s.SearchTasks(ctx, nil, "oldprompt-needle")
 	if err != nil {
 		t.Fatalf("SearchTasks(old): %v", err)
 	}
