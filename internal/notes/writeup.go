@@ -63,18 +63,27 @@ func (f Folder) Begin(id string) (Note, error) {
 	})
 }
 
-// Interrupt says in every note that is being written up that this has ended without a
-// result. It is for a server that starts, when no agent is at work yet.
+// Interrupt says in every note for which an agent was writing that this has ended
+// without a result. It is for a server that starts, when no agent is at work yet.
 func (f Folder) Interrupt() error {
-	entries, err := f.List("")
+	changing.Lock()
+	defer changing.Unlock()
+	all, err := f.all()
 	if err != nil {
 		return err
 	}
 	var errs []error
-	for _, e := range entries {
-		if e.State == Writing {
-			errs = append(errs, f.failed(e.ID, Interrupted))
+	for _, n := range all {
+		if n.WriteUp.State != Writing && n.Brief.State != Writing {
+			continue
 		}
+		if n.WriteUp.State == Writing {
+			n.WriteUp = WriteUp{State: Failed, Problem: Interrupted, Since: time.Now()}
+		}
+		if n.Brief.State == Writing {
+			n.Brief.State, n.Brief.Problem, n.Brief.Since = Failed, Interrupted, time.Now()
+		}
+		errs = append(errs, f.writeRecord(n.ID, n.Record))
 	}
 	return errors.Join(errs...)
 }

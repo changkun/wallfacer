@@ -221,9 +221,22 @@ func TestForEvent(t *testing.T) {
 	if err != nil || n.Title != "Planning" || !n.At.Equal(monday) || !slices.Equal(n.People, []string{"Anna", "ben@example.com"}) || n.Event == nil || n.Event.UID != "1" {
 		t.Fatalf("ForEvent = %+v, %v", n, err)
 	}
-	event.Title = "Renamed"
-	if again, err := f.ForEvent(event); err != nil || again.ID != n.ID || again.Event.Title != "Planning" {
+	// It is moved by an hour. Its note stays the same one, and follows until the event is
+	// over and written up.
+	event.Title, event.Start = "Renamed", monday.Add(time.Hour)
+	again, err := f.ForEvent(event)
+	if err != nil || again.ID != n.ID || again.Event.Title != "Renamed" || !again.At.Equal(event.Start) {
 		t.Errorf("the second time it is %+v, %v", again, err)
+	}
+	if read, err := f.Read(n.ID); err != nil || !read.At.Equal(event.Start) {
+		t.Errorf("the file has %+v, %v", read, err)
+	}
+	if _, err := f.AddTranscript(n.ID, []notes.Line{{Text: "Hello."}}); err != nil {
+		t.Fatal(err)
+	}
+	event.Start = monday.Add(5 * time.Hour)
+	if later, err := f.ForEvent(event); err != nil || !later.At.Equal(again.At) {
+		t.Errorf("the note of what was said has moved to %v, %v", later.At, err)
 	}
 	next := monday.AddDate(0, 0, 7)
 	event.Occurrence, event.Start = &next, next

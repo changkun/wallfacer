@@ -31,6 +31,7 @@ type Record struct {
 	At        time.Time       `json:"at"` // when it was said, or written down
 	People    []string        `json:"people"`
 	Event     *calendar.Event `json:"event,omitzero"` // the one it comes from, as it was then
+	Brief     Brief           `json:"brief,omitzero"`
 	WriteUp   WriteUp         `json:"write_up"`
 	Proposals []Proposal      `json:"proposals"`
 }

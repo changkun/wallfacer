@@ -346,6 +346,16 @@ type NoteData struct {
 	Wrong       string // optional; what was wrong with the last answer
 }
 
+// BriefData holds template variables for the brief about an event.
+type BriefData struct {
+	Mark   string // as in NoteData
+	Event  string
+	Typed  string   // optional; what the person has typed into the note of the event
+	Notes  []string // the earlier ones that can matter, the latest of the series first
+	Landed []string // since the first of them
+	Open   []string // the tasks at work, and those that wait for the person
+}
+
 // TestData holds template variables for the test verification prompt.
 type TestData struct {
 	OriginalPrompt string
@@ -381,6 +391,9 @@ func (m *Manager) DriftAssessment(d DriftData) string { return m.render("drift.t
 
 // Note renders the prompt that has a note written up.
 func (m *Manager) Note(d NoteData) string { return m.render("note.tmpl", d) }
+
+// Brief renders the prompt that has a brief about an event written.
+func (m *Manager) Brief(d BriefData) string { return m.render("brief.tmpl", d) }
 
 // ConflictResolution renders the rebase conflict resolution prompt.
 func (m *Manager) ConflictResolution(d ConflictData) string { return m.render("conflict.tmpl", d) }
