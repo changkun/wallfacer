@@ -1,0 +1,35 @@
+/* Movement. What moves says where a thing comes from, where it goes, or that
+   work is going on; nothing moves for its own sake. A component names one of
+   the movements here and has none of its own. How long they take is in
+   tokens.css, and base.css stops all of them where the system asks for less
+   motion. See specs/shared/console-redesign/tokens-and-primitives.md. */
+
+/* ---- something arrives ---- */
+@keyframes fade {
+  from { opacity: 0; }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(7px); }
+}
+
+/* ---- work is going on ---- */
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes breathe {
+  50% { opacity: 0.55; }
+}
+@keyframes pulse {
+  50% { opacity: 0.3; transform: scale(0.7); }
+}
+@keyframes spread {
+  from { transform: scale(1); opacity: 0.6; }
+  to { transform: scale(2.4); opacity: 0; }
+}
+
+/* ---- something wants to be seen once ---- */
+@keyframes ring {
+  0% { box-shadow: 0 0 0 0 var(--accent-ring); }
+  30% { box-shadow: 0 0 0 6px var(--accent-soft); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}

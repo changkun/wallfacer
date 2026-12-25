@@ -15,7 +15,7 @@
   background: var(--bg-deep);
   color: var(--ink);
   flex: none;
-  transition: width 0.16s var(--ease-fluid);
+  transition: width var(--dur-in) var(--ease-fluid);
 }
 .app-rail--fold {
   width: var(--rail-w-fold);
@@ -211,7 +211,7 @@ a.rail-presence-item:hover {
     z-index: 10;
     transform: translateX(-100%);
     visibility: hidden;
-    transition: transform 0.2s var(--ease-fluid), visibility 0.2s;
+    transition: transform var(--dur-in) var(--ease-fluid), visibility var(--dur-in);
   }
   .app-rail--open {
     transform: none;

@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 // Regression guard for the console design system
-// (specs/shared/console-redesign.md). Five contracts:
+// (specs/shared/console-redesign.md). Six contracts:
 //   1. The material is matte but for the bars that a page scrolls beneath: one
 //      class blurs, and only they have it.
 //   2. Palettes set surfaces, ink, rules, accent and the semantic ramp only.
@@ -12,7 +12,8 @@ import { join, resolve } from 'node:path';
 //      text off glare (bg vs ink >= 12:1) in both themes, and the words on a
 //      frosted bar readable over what may lie beneath it.
 //   4. The primitive classes every surface composes from exist.
-//   5. No token and no class is left that nothing uses.
+//   5. Movement is defined once.
+//   6. No token and no class is left that nothing uses.
 //
 // CSS is read from disk (not the DOM) so the assertions stay fast and
 // independent of a full render.
@@ -293,6 +294,19 @@ describe('primitives.css defines the shared classes', () => {
     ]);
   });
 
+  // A component names a movement and how long it takes; both are defined once,
+  // and so is what happens where the system asks for less motion.
+  it('all movement comes from motion.css and the tokens', () => {
+    const files = (what: RegExp) => [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.css')].map(rel).filter((f) => what.test(read(f)));
+    expect(files(/@keyframes/)).toEqual(['src/styles/motion.css']);
+    expect(files(/prefers-reduced-motion/)).toEqual(['src/styles/base.css']);
+    expect(rules.filter(({ does }) => /transition:[^;]*[\d.]m?s\b/.test(does)).map(({ at }) => at)).toEqual([]);
+
+    const defined = new Set([...read('src/styles/motion.css').matchAll(/@keyframes ([\w-]+)/g)].map((m) => m[1]));
+    const named = new Set(rules.flatMap(({ does }) => [...does.matchAll(/animation:\s*([\w-]+)/g)].map((m) => m[1])).filter((n) => n !== 'none'));
+    expect([...named].sort()).toEqual([...defined].sort());
+  });
+
   it('the primary button is ink on canvas', () => {
     expect(css).toMatch(/\.btn \{[^}]*background: var\(--ink\);[^}]*color: var\(--bg\);/s);
   });
@@ -315,7 +329,7 @@ describe('primitives.css defines the shared classes', () => {
   });
 });
 
-// ---- 5. nothing is left over ------------------------------------------------
+// ---- 6. nothing is left over ------------------------------------------------
 describe('the styles hold what is used', () => {
   const code = [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.ts')].filter((f) => !f.endsWith('.test.ts')).map((f) => readFileSync(f, 'utf8'));
   const sheets = walk(resolve(root, 'src'), '.css').map((f) => ({ file: rel(f), css: readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '') }));

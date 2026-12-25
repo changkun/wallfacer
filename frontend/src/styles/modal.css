@@ -5,7 +5,7 @@
    specs/shared/console-redesign/panels-and-overlays.md. */
 .modal-overlay {
   background: var(--glass-dim);
-  animation: om-fade-in 0.16s var(--ease-fluid) both;
+  animation: fade var(--dur-in) var(--ease-fluid);
 }
 
 /* --- The popover: a card lifted off the page, its content in rows --- */
@@ -18,7 +18,7 @@
   border-radius: var(--r-lg);
   box-shadow: var(--sh-pop);
   overflow: hidden;
-  animation: om-fade-up 0.18s var(--ease-fluid) both;
+  animation: rise var(--dur-in) var(--ease-fluid);
 }
 
 /* --- The dialog: a centered card with a head, a scrolling body and a foot --- */
@@ -34,7 +34,7 @@
   border-radius: var(--r-xl);
   box-shadow: var(--sh-pop);
   overflow: hidden;
-  animation: om-fade-up 0.2s var(--ease-fluid) both;
+  animation: rise var(--dur-in) var(--ease-fluid);
 }
 .dialog-head {
   display: flex;

@@ -32,7 +32,6 @@
   border: 2px solid transparent;
   background-clip: padding-box;
   border-radius: var(--r-sm);
-  transition: background-color 240ms ease;
 }
 
 .scrollfade.is-scrolling::-webkit-scrollbar-thumb,
@@ -42,10 +41,4 @@
 
 .scrollfade:hover::-webkit-scrollbar-thumb:hover {
   background-color: color-mix(in oklab, var(--ink) 36%, transparent);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .scrollfade::-webkit-scrollbar-thumb {
-    transition: none;
-  }
 }

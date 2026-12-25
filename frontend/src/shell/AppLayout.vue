@@ -163,7 +163,7 @@ useShortcuts({
     inset: 0;
     z-index: 9;
     background: var(--glass-dim);
-    animation: om-fade-in 0.18s var(--ease-fluid) both;
+    animation: fade var(--dur-in) var(--ease-fluid);
   }
 }
 </style>

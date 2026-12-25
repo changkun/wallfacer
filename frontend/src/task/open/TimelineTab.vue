@@ -89,10 +89,7 @@ const took = (s: Step) => (s.broken ? 'Broken off' : duration(s.ms));
 .is-agent > .timeline__axis > i { background: var(--run); }
 .is-test > .timeline__axis > i { background: var(--warn); }
 .is-running > .timeline__axis > i {
-  animation: om-pulse-bar 1.6s ease-in-out infinite;
-}
-@keyframes om-pulse-bar {
-  50% { opacity: 0.5; }
+  animation: breathe 1.5s ease-in-out infinite;
 }
 @media (max-width: 720px) {
   .timeline {
@@ -102,11 +99,6 @@ const took = (s: Step) => (s.broken ? 'Broken off' : duration(s.ms));
     order: 1;
     grid-column: 1 / -1;
     margin-bottom: 6px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .is-running > .timeline__axis > i {
-    animation: none;
   }
 }
 </style>

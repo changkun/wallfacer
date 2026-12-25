@@ -8,6 +8,7 @@ import { rememberRoute } from './shell/home';
 import './styles/tokens.css';
 import './styles/palettes.css';
 import './styles/base.css';
+import './styles/motion.css';
 import './styles/rail.css';
 import './styles/topbar.css';
 import './styles/frost.css';

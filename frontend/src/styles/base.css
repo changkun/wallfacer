@@ -108,19 +108,3 @@ h6 {
   font-size: inherit;
   font-weight: inherit;
 }
-
-/* --- Spinner --- */
-.spinner {
-  border: 2px solid var(--rule);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  width: 16px;
-  height: 16px;
-  animation: spin 0.8s linear infinite;
-  display: inline-block;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}

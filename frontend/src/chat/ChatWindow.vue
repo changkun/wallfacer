@@ -89,12 +89,7 @@ watch([() => chatWindow.outbox.length, () => !!chats.list.data.value || !!chats.
   box-shadow: var(--sh-pop);
   overflow: hidden;
   z-index: 8;
-  animation: chat-window-pop 200ms var(--ease-fluid);
-}
-
-@keyframes chat-window-pop {
-  from { opacity: 0; transform: scale(0.96); }
-  to { opacity: 1; transform: scale(1); }
+  animation: rise var(--dur-in) var(--ease-fluid);
 }
 
 .chat-window-header {
@@ -136,8 +131,4 @@ watch([() => chatWindow.outbox.length, () => !!chats.list.data.value || !!chats.
   opacity: 0.5;
 }
 .chat-window-rz-se:hover { opacity: 0.9; }
-
-@media (prefers-reduced-motion: reduce) {
-  .chat-window { animation: none; }
-}
 </style>

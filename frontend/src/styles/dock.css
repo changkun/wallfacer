@@ -113,7 +113,7 @@
   position: absolute;
   background: var(--accent-soft);
   border: 1px dashed var(--accent-line);
-  transition: background 0.1s;
+  transition: background var(--dur-hover);
 }
 .dock-drop__zone--active {
   background: color-mix(in srgb, var(--accent) 30%, transparent);

@@ -21,9 +21,6 @@ withDefaults(defineProps<{ name: IconName; size?: number }>(), { size: 16 });
   flex: none;
 }
 .app-icon--spin {
-  animation: app-icon-spin 0.8s linear infinite;
-}
-@keyframes app-icon-spin {
-  to { transform: rotate(360deg); }
+  animation: spin 0.8s linear infinite;
 }
 </style>

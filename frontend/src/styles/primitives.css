@@ -68,7 +68,7 @@ button {
     background var(--dur-hover),
     color var(--dur-hover),
     border-color var(--dur-hover),
-    opacity 0.14s;
+    opacity var(--dur-hover);
 }
 .btn:hover {
   background: color-mix(in srgb, var(--ink) 84%, var(--bg));
@@ -163,7 +163,7 @@ button {
   background: transparent;
   color: var(--ink);
   border-color: var(--rule-2);
-  animation: om-pulse-soft 1.5s ease-in-out infinite;
+  animation: breathe 1.5s ease-in-out infinite;
 }
 .btn.dashed {
   background: transparent;
@@ -277,7 +277,7 @@ button {
   flex: none;
 }
 .pill.pulse .pill-dot {
-  animation: om-pulse 1.6s ease-in-out infinite;
+  animation: pulse 1.6s ease-in-out infinite;
 }
 .pill-neutral {
   background: var(--tint-neutral);
@@ -338,7 +338,7 @@ button {
   gap: var(--gap-row);
   padding: 13px 14px;
   border-top: 1px solid var(--rule);
-  transition: background 0.15s var(--ease-fluid);
+  transition: background var(--dur-hover);
 }
 .rows > .row:first-child {
   border-top: none;
@@ -542,46 +542,6 @@ kbd.key {
 }
 .tab .count {
   margin-left: 0;
-}
-
-/* ---- keyframes ---- */
-@keyframes om-pulse {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.3;
-    transform: scale(0.7);
-  }
-}
-@keyframes om-pulse-soft {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.55;
-  }
-}
-@keyframes om-fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes om-fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(7px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
 }
 
 /* ---- the box in which a person writes to an agent ----

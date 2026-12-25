@@ -117,7 +117,7 @@ const connection = computed(() =>
 }
 .workspace-conn--reconnecting {
   background: var(--warn);
-  animation: om-pulse-soft 1.2s ease-in-out infinite;
+  animation: breathe 1.5s ease-in-out infinite;
 }
 .workspace-button--fold .workspace-conn {
   position: absolute;

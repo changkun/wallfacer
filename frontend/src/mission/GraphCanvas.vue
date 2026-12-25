@@ -346,18 +346,10 @@ const describe = (n: GraphNode) => `${n.kind === 'spec' ? 'Spec' : n.status === 
   stroke-width: 2;
   transform-box: fill-box;
   transform-origin: center;
-  animation: graph-pulse 2s ease-out infinite;
-}
-@keyframes graph-pulse {
-  from { transform: scale(1); opacity: 0.6; }
-  to { transform: scale(2.4); opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .graph__pulse {
-    transform: scale(1.5);
-    opacity: 0.5;
-    animation: none;
-  }
+  /* How it looks where nothing moves. */
+  transform: scale(1.5);
+  opacity: 0.5;
+  animation: spread 2s ease-out infinite;
 }
 .graph__tools {
   position: absolute;
