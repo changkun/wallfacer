@@ -267,6 +267,9 @@ committed: the commit log already holds that.
 - In a workspace with several folders, undo takes back the newest round of the
   chat. It took the newest one of the first folder that had any.
 
+- The list of prompts beside the files leaves out the tasks of other
+  organizations, as the board does.
+
 - The output of a task that cannot be read is reported. The console showed an
   empty log.
 

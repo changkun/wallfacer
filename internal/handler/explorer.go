@@ -337,23 +337,16 @@ func (h *Handler) ExplorerTaskPrompts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	entries := []taskPromptEntry{}
-	for _, status := range slices.Compact(slices.Sorted(slices.Values(statuses))) {
-		tasks, err := s.ListTasksByStatus(r.Context(), status)
-		if err != nil {
-			fail(w, r, failInternal, err)
-			return
+	for _, t := range s.TasksForPrincipal(r.Context(), principalFromRequest(r), false) {
+		if !slices.Contains(statuses, t.Status) {
+			continue
 		}
-		for _, t := range tasks {
-			if t.Archived {
-				continue
-			}
-			entries = append(entries, taskPromptEntry{
-				TaskID:    t.ID.String(),
-				Title:     cmp.Or(t.Title, sanitize.Truncate(t.Prompt, 80)),
-				Status:    string(t.Status),
-				UpdatedAt: t.UpdatedAt.UTC(),
-			})
-		}
+		entries = append(entries, taskPromptEntry{
+			TaskID:    t.ID.String(),
+			Title:     cmp.Or(t.Title, sanitize.Truncate(t.Prompt, 80)),
+			Status:    string(t.Status),
+			UpdatedAt: t.UpdatedAt.UTC(),
+		})
 	}
 	slices.SortFunc(entries, func(a, b taskPromptEntry) int { return b.UpdatedAt.Compare(a.UpdatedAt) })
 	httpjson.Write(w, http.StatusOK, entries)

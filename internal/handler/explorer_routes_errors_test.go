@@ -15,9 +15,12 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/wait/waittest"
 
+	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/store"
 )
 
 // explorerURL is an explorer address for a path of a workspace.
@@ -188,5 +191,20 @@ func TestExplorerRoute_FileStreamEndsOnChange(t *testing.T) {
 	waitClosed(t, done)
 	if strings.Contains(client.text(), "event: changed") {
 		t.Errorf("the client got the change after it left:\n%s", client.text())
+	}
+}
+
+// TestExplorerRoute_TaskPromptsOfOthers leaves out the tasks of another
+// organization, as the board does.
+func TestExplorerRoute_TaskPromptsOfOthers(t *testing.T) {
+	h := newTestHandler(t)
+	if _, err := h.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "secret", Timeout: 5, OrgID: "org-a"}); err != nil {
+		t.Fatal(err)
+	}
+	for org, want := range map[string]string{"org-a": "secret", "org-b": "[]"} {
+		list := func(w http.ResponseWriter, r *http.Request) {
+			h.ExplorerTaskPrompts(w, r.WithContext(auth.WithIdentity(r.Context(), &authkit.Identity{Sub: "someone", OrgID: org})))
+		}
+		wantResponse(t, callRoute(t, list, http.MethodGet, "/api/explorer/task-prompts", ""), http.StatusOK, want)
 	}
 }
