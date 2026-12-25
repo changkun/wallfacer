@@ -1,113 +1,77 @@
 # Workspaces and Git
 
-A workspace is the unit of context in Wallfacer: a named identity that points at one or more folders on the host machine. The task board, chat sessions, the whiteboard, and analytics are all scoped per workspace. This guide covers the workspace model, day-to-day workspace management, the git machinery underneath task execution, and the GitHub integration.
+A workspace holds the folders that belong to one project, and everything Wallfacer knows about it: the board, chats, the whiteboard, the costs. This page explains how to work with several of them, and what Wallfacer does in git.
 
-## The workspace model
+## Switching
 
-Each workspace has a stable identity (a UUID assigned once) and a mutable folder set. The identity, not the folder list, owns the task history: renaming a workspace or re-pointing it at different folders keeps every task, session, and whiteboard scene attached to it. Workspaces are persisted in `~/.wallfacer/workspaces.json` (older `workspace-groups.json` installations are migrated automatically on startup).
+The button at the top of the navigation names the open workspace. Its menu lists all of them, with what is going on in each, and opens the one you choose. Tasks that run in the other one go on; the [automation](automation.md) takes no new step there until you open it again. The dot on the button shows the connection to the server.
 
-Per-workspace settings:
+The address of the page contains the workspace, so a link or a bookmark opens the right one.
 
-- **Parallel caps**: a maximum number of concurrently running tasks and test runs for the workspace. Leave a cap empty to inherit the global default (`WALLFACER_MAX_PARALLEL`); see [Configuration](configuration.md).
-- **Name**: an optional display name; unnamed workspaces show their folder basenames.
+## Setting one up
 
-Folders can be git repositories or plain directories; both work (see non-git folders below).
+**New workspace** in the menu asks for a folder. You can type its path, search, or walk through the folders; git repositories are marked. Add every folder that belongs to the project, give the workspace a name if you like, and open it. Without a name it is called like its folders.
 
-### Dormant workspaces
+A path can belong to several workspaces. Two workspaces with the same folders still have boards of their own.
 
-When the startup migration finds task history on disk that no longer matches any live workspace, it adopts that history as a dormant workspace, with the original folders recovered on a best-effort basis. A dormant workspace keeps its recovered history but is excluded from activation until it is pointed at folders again; editing its folder set reactivates it.
+## Changing one
 
-## Managing workspaces
+The gear beside a workspace in the menu opens its settings. Every change is saved at once.
 
-### Switching
+| Setting | What it does |
+|---|---|
+| **Name** | What the workspace is called. |
+| **Tasks at the same time** | How many tasks may run here. Without a number, the one under Settings › Execution holds. |
+| **Tests at the same time** | The same for tests. |
+| **Folders** | Add or remove folders. The tasks stay, whatever you change. |
+| **Delete the workspace…** | Deletes its tasks, their history and its chats for good. The files in its folders stay as they are. |
 
-The workspace chip at the top of the sidebar names the active workspace and shows its connection state; open it to list every workspace. The active one is marked; rows show running and waiting task counts so workspaces with live work stand out. Click a row to switch: the board, streams, and stores swap over within a few seconds. Tasks in the previous workspace keep running in the background. The chip also lists the workspace's branches with Sync, Push, and Rebase actions.
+A workspace that says **needs a folder** was found in the stored data of an older version, without knowing where its project is now. Open its settings and add the folder to use it again.
 
-### Creating
+## Branches
 
-Click **Add workspace** in the switcher to open the picker, a two-step wizard:
+Under the name of the workspace, each git repository has a row with its branch and with how many commits it is ahead of the remote (↑) or behind it (↓). What evens it out stands beside it:
 
-1. **Choose folders**: browse the filesystem with breadcrumb navigation, a direct path input, a name filter, and a hidden-folders toggle. Git repositories carry a badge. Add one or more folders to the selection.
-2. **Name and activate**: give the workspace an optional name, review the folder list, and activate.
+| Button | What it does |
+|---|---|
+| **Pull** | Gets the commits of the remote branch and puts yours on top. |
+| **Push** | Sends your commits to the remote branch. |
+| **Rebase** | Puts the commits of your branch on top of the newest main branch. |
 
-### Editing
+A press on the branch opens the list of branches. You can switch to one, type a new name to create one, or open the folder in the file manager.
 
-Open the edit control on a workspace row (in the switcher or the picker list) to open the workspace settings popup. It edits the name, the folder set (via the same folder browser), and the parallel caps, and offers deletion. Name changes save on confirm; folder and cap changes persist immediately.
+While tasks have working copies here, pulling, rebasing and changing the branch are refused, because the tasks were started from what is there now. The message names the tasks. A rebase that meets a conflict is undone and changes nothing.
 
-### Deleting
+## The working copy of a task
 
-Deleting a workspace permanently removes it and wipes its session data; tasks and history do not survive. Deleting the active workspace switches the board to the next usable workspace (or the empty state).
+When a task starts, Wallfacer makes a branch `task/…` for it in each repository, and checks it out in a folder of its own under `~/.wallfacer/worktrees/`. The agent works there. Files that git ignores, such as installed packages, are not in the copy; an agent installs what it needs.
 
-### Environment variable
+**Done** commits the changes, rebases them on the base branch, merges them and removes the copy. When a rebase meets a conflict, an agent tries to settle it; if that fails, the task fails and keeps its copy. Cancelling a task removes its copy with the changes.
 
-`WALLFACER_WORKSPACES` in `~/.wallfacer/.env` records the active folder set (OS path-list separated) and is updated automatically on switch, so the same workspace comes back after a restart.
+Copies that are no longer needed are cleaned up once a day (`WALLFACER_WORKTREE_GC_INTERVAL`), and one that has disappeared while its task still needs it is restored.
 
-## Git integration
+### Folders without git
 
-### Per-task worktrees
+The task works on a copy of the folder, with a git repository only for keeping track of the changes. **Changes** looks the same, and **Done** writes the changed files back. There are no branches, and nothing to push.
 
-Every task on a git workspace runs in an isolated git worktree so parallel tasks never interfere:
+## GitHub
 
-- When a task starts, Wallfacer creates a branch named `task/<id>` (the first 8 characters of the task id) from the current HEAD of each repository.
-- The worktree lives under `~/.wallfacer/worktrees/<task-id>/<repo-name>/` and is the agent's working directory, with no path translation.
-- When the task completes, its changes are committed, rebased onto the default branch, and fast-forward merged; the worktree and branch are then removed. Cancelled tasks release their worktrees immediately.
+With a connection to GitHub, a task can open a pull request, show its state and comment on it. The connection belongs to your latere.ai account and is set up there once:
 
-See [Git Worktrees](../internals/git-worktrees.md) for the commit pipeline and conflict-resolution internals.
+1. Sign in to latere.ai, from the account menu or under Settings › GitHub.
+2. Follow **Connect at latere.ai** on the same page, and choose the repositories.
+3. Come back and press **Check again**.
 
-### Status, sync, and push
+The open task then shows its **pull request** and can open one, with the title of the task and its commit message as text. Wallfacer does not push the branch of a task. Do that first, from the folder of the project:
 
-For git workspaces, the header shows a status chip per repository: name, current branch, and ahead/behind counts, refreshed by a server-sent stream every few seconds.
+```bash
+git push origin task/1a2b3c4d
+```
 
-- **Push** appears when local commits are ahead of the upstream and runs `git push`.
-- **Sync** appears when the workspace is behind and runs a fetch plus rebase onto the upstream.
-- **Rebase on main** appears on feature branches and rebases the current branch onto the remote default branch.
-
-Sync, rebase, branch switching, and branch creation are refused (with the list of blocking tasks) while active tasks still hold worktrees in the workspace, since rewriting the base under a running task would corrupt its rebase later. A rebase that hits conflicts is aborted and reported for manual resolution.
-
-### Branches
-
-Click the branch name in a workspace chip to open the branch dropdown: switch to an existing branch, filter by name, or type a new name and confirm to create a branch.
-
-### Open folder
-
-Use the workspace chip's open action to reveal the folder in the OS file manager (Finder on macOS, Explorer on Windows, `xdg-open` on Linux).
-
-### Worktree housekeeping
-
-Two background mechanisms keep the worktree directory healthy:
-
-- A garbage collector (daily by default; tune with `WALLFACER_WORKTREE_GC_INTERVAL`) removes worktrees whose tasks are done, cancelled, or archived.
-- A health watcher scans every two minutes and restores missing worktrees for active tasks, recording a restore event on the task timeline.
-
-### Non-git folders
-
-Folders that are not git repositories still get change tracking: the task works on a snapshot copy backed by a local git repository, the diff is captured from the snapshot, and changes are extracted back to the original folder on completion. The Changes tab works the same way as for git repositories.
-
-## GitHub integration
-
-Wallfacer does not run its own GitHub OAuth flow. It borrows the GitHub connection from the signed-in latere.ai account, where connections are managed centrally.
-
-Gate: GitHub features require both a signed-in latere.ai account and a GitHub connection on that account. Without either, the GitHub surface stays disabled.
-
-### Settings > GitHub
-
-The GitHub tab in Settings reflects the borrowed connection:
-
-- Not signed in: a prompt to sign in via latere.ai.
-- Signed in, not connected: a link to connect GitHub on the latere.ai account page.
-- Signed in and connected: the connected GitHub login and a link to manage connections at latere.ai.
-
-The API mirrors this: `GET /api/github/auth/status` reports availability, connection state, login, permissions, and expiry; `POST /api/github/auth/connect` returns the install URL for the latere.ai GitHub App flow; `POST /api/github/auth/disconnect` clears the borrowed token.
-
-### What it enables
-
-With a connection in place, the task detail modal shows a PR panel for tasks whose branch was pushed to a github.com repository:
-
-- **Create PR** opens a pull request for the task branch; the title defaults from the task and the body from its commit message.
-- The panel shows the PR's link and state, and posts comments to the PR from the task view.
-
-Repository-level endpoints for creating pulls and comments exist for automation (`POST /api/github/pulls`, `POST /api/github/comments`).
+The name of the branch stands at the top of the open task.
 
 ## See also
 
-[Getting Started](getting-started.md) for first-run setup, [Concepts](concepts.md) for how workspaces relate to tasks and specs, [Board](board.md) for the task lifecycle, [Configuration](configuration.md) for parallelism and push settings, and [Workspaces & Config internals](../internals/workspaces-and-config.md) for the storage layout.
+- [Board](board.md): what you can do with a task
+- [Configuration](configuration.md): limits, pushing and variables
+- [Git operations](../internals/git-worktrees.md): branches, commits and conflicts in detail

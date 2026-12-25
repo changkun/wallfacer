@@ -63,7 +63,7 @@ func (h *Handler) GitHubCreatePull(w http.ResponseWriter, r *http.Request) {
 		Title: body.Title, Body: body.Body, Head: body.Head, Base: body.Base, Draft: body.Draft,
 	})
 	if err != nil {
-		mapGitHubAPIError(w, err)
+		failGitHub(w, r, err)
 		return
 	}
 	httpjson.Write(w, http.StatusOK, pr)
@@ -95,7 +95,7 @@ func (h *Handler) GitHubCreateComment(w http.ResponseWriter, r *http.Request) {
 	}
 	cm, err := github.CreateComment(r.Context(), h.github.APIClient(), tok, owner, name, body.Number, body.Body)
 	if err != nil {
-		mapGitHubAPIError(w, err)
+		failGitHub(w, r, err)
 		return
 	}
 	httpjson.Write(w, http.StatusOK, cm)

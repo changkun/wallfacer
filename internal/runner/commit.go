@@ -69,7 +69,7 @@ func (r *Runner) commit(
 	logger.Runner.Info("auto-commit", "task", taskID, "session", sessionID)
 	refuse := func(phase string, err error) error {
 		logger.Runner.Error("commit", "task", taskID, "phase", phase, "error", err)
-		text := phase + " failed: " + err.Error()
+		text := phase + ": " + err.Error()
 		if IsCommitMessageGenerationError(err) {
 			text = err.Error()
 		}
@@ -77,23 +77,21 @@ func (r *Runner) commit(
 		return fmt.Errorf("%s: %w", phase, err)
 	}
 
-	t.note("Phase 1/3: Staging and committing changes...")
 	task, err := t.read()
 	if err != nil {
-		return refuse("stage/commit", err)
+		return refuse("The changes could not be committed", err)
 	}
 	end := t.span("commit", "stage")
 	err = r.hostStageAndCommit(ctx, taskID, worktreePaths, task.Prompt)
 	end()
 	if err != nil {
-		return refuse("stage/commit", err)
+		return refuse("The changes could not be committed", err)
 	}
 	if err := r.captureTaskCommits(ctx, taskID, turn, worktreePaths); err != nil {
 		t.event(store.EventTypeError, map[string]string{"error": commitHistoryText(err)})
 		return fmt.Errorf("commit history: %w", err)
 	}
 
-	t.note("Phase 2/3: Rebasing and merging into default branch...")
 	end = t.span("commit", "rebase_merge")
 	landed, err := r.rebaseAndMerge(ctx, taskID, worktreePaths, branchName, sessionID)
 	r.saveLanding(context.WithoutCancel(ctx), taskID, landed)
@@ -102,15 +100,13 @@ func (r *Runner) commit(
 		if repos := landed.merged(); len(repos) > 0 {
 			err = fmt.Errorf("%w\nalready merged: %s", err, strings.Join(repos, ", "))
 		}
-		return refuse("rebase/merge", err)
+		return refuse("The work could not be merged", err)
 	}
 
 	// Every repository holds the work, so the worktrees can go.
-	t.note("Phase 3/3: Cleaning up...")
 	end = t.span("commit", "cleanup")
 	r.CleanupWorktrees(taskID, worktreePaths, branchName)
 	end()
-	t.note("Commit pipeline completed.")
 	logger.Runner.Info("commit completed", "task", taskID)
 
 	r.pushTask(context.WithoutCancel(ctx), t, slices.Sorted(maps.Keys(worktreePaths)))
@@ -126,14 +122,13 @@ func (r *Runner) pushTask(ctx context.Context, t taskRecord, repos []string) {
 		if !due {
 			continue
 		}
-		t.note(fmt.Sprintf("Auto-pushing %s (%d commit(s) ahead)...", repo, ahead))
 		end := t.span("commit", "push_"+filepath.Base(repo))
 		err := push(ctx, repo, ahead)
 		end()
 		if err != nil {
-			t.event(store.EventTypeError, map[string]string{"error": "auto-push failed: " + err.Error()})
+			t.event(store.EventTypeError, map[string]string{"error": filepath.Base(repo) + " could not be pushed: " + err.Error()})
 		} else {
-			t.note(fmt.Sprintf("Auto-push succeeded for %s.", repo))
+			t.note(fmt.Sprintf("Pushed %s, %s.", filepath.Base(repo), commits(ahead)))
 		}
 	}
 }
@@ -158,6 +153,14 @@ func (r *Runner) pushDue(repo string) (ahead int, due bool) {
 	}
 	s := gitutil.WorkspaceStatus(repo)
 	return s.AheadCount, s.HasRemote && s.AheadCount >= max(cfg.AutoPushThreshold, 1)
+}
+
+// commits counts commits in a sentence.
+func commits(n int) string {
+	if n == 1 {
+		return "1 commit"
+	}
+	return fmt.Sprintf("%d commits", n)
 }
 
 func push(ctx context.Context, repo string, ahead int) error {
@@ -535,9 +538,7 @@ func returnToBranch(ctx context.Context, repo, worktree, branch string) error {
 // to an agent, and the rebase is tried again on what it left. The first result
 // reports whether there was a conflict. After a failure no rebase is under way.
 func (r *Runner) rebaseWithResolver(ctx context.Context, taskID uuid.UUID, repo, worktree, sessionID, main string, trigger ConflictResolverTrigger) (conflicts bool, err error) {
-	t := r.record(taskID)
 	for attempt := 1; ; attempt++ {
-		t.note(fmt.Sprintf("Rebasing %s onto %s (attempt %d/%d)...", repo, main, attempt, constants.MaxRebaseRetries))
 		err := gitutil.RebaseOntoDefault(repo, worktree)
 		if err == nil {
 			return conflicts, nil
@@ -546,20 +547,15 @@ func (r *Runner) rebaseWithResolver(ctx context.Context, taskID uuid.UUID, repo,
 			return conflicts, fmt.Errorf("rebase %s: %w", repo, err)
 		}
 		conflicts = true
-		if ce, ok := errors.AsType[*gitutil.ConflictError](err); ok && len(ce.ConflictedFiles) > 0 {
-			t.event(store.EventTypeError, map[string]any{
-				"error":            ce.Error(),
-				"phase":            "rebase",
-				"conflicted_files": ce.ConflictedFiles,
-				"worktree":         ce.WorktreePath,
-			})
-		}
 		if attempt == constants.MaxRebaseRetries {
 			return conflicts, fmt.Errorf("rebase failed after %d attempts in %s: %w", attempt, repo, err)
 		}
 		logger.Runner.Warn("rebase conflict, invoking resolver", "task", taskID, "repo", repo, "attempt", attempt)
-		t.note(fmt.Sprintf("Conflict in %s — running resolver (attempt %d/%d)...", repo, attempt, constants.MaxRebaseRetries))
-		if err := r.resolveConflicts(ctx, taskID, repo, worktree, sessionID, main, trigger, attempt, constants.MaxRebaseRetries); err != nil {
+		var files []string
+		if ce, ok := errors.AsType[*gitutil.ConflictError](err); ok {
+			files = ce.ConflictedFiles
+		}
+		if err := r.resolveConflicts(ctx, taskID, repo, worktree, sessionID, main, files, trigger, attempt, constants.MaxRebaseRetries); err != nil {
 			return conflicts, fmt.Errorf("conflict resolution failed in %s: %w", repo, err)
 		}
 	}
@@ -568,9 +564,8 @@ func (r *Runner) rebaseWithResolver(ctx context.Context, taskID uuid.UUID, repo,
 // landBranch moves main in one repository to the task branch, or copies the
 // work back into a folder that is no repository, and adds the result to l.
 func (r *Runner) landBranch(ctx context.Context, taskID uuid.UUID, b readyBranch, branchName string, l landing) error {
-	record := r.record(taskID).note
+	t, name := r.record(taskID), filepath.Base(b.repo)
 	if b.main == "" {
-		record(fmt.Sprintf("Extracting changes from sandbox to %s...", filepath.Base(b.repo)))
 		// The copy is still a repository; its diff is gone with it later.
 		if diff := gitutil.SnapshotDiff(ctx, b.worktree); diff != "" {
 			l.diffs[b.repo] = diff
@@ -583,17 +578,16 @@ func (r *Runner) landBranch(ctx context.Context, taskID uuid.UUID, b readyBranch
 			return fmt.Errorf("read the commit of %s: %w", b.worktree, err)
 		}
 		l.hashes[b.repo] = hash
-		record(fmt.Sprintf("Changes extracted to %s.", filepath.Base(b.repo)))
+		t.note(fmt.Sprintf("The changes are in %s.", name))
 		return nil
 	}
 
 	// The base alone tells the diff view that there was nothing to merge.
 	l.bases[b.repo] = b.base
 	if !b.ahead {
-		record(fmt.Sprintf("Skipping %s — no new commits to merge.", b.repo))
+		t.note(fmt.Sprintf("%s has no changes to merge.", name))
 		return nil
 	}
-	record(fmt.Sprintf("Fast-forward merging %s into %s...", branchName, b.main))
 	// The agent that resolved a conflict may have left the branch as well.
 	if err := returnToBranch(ctx, b.repo, b.worktree, branchName); err != nil {
 		return err
@@ -607,7 +601,7 @@ func (r *Runner) landBranch(ctx context.Context, taskID uuid.UUID, b readyBranch
 		return fmt.Errorf("read %s of %s after the merge: %w", b.main, b.repo, err)
 	}
 	l.hashes[b.repo] = hash
-	record(fmt.Sprintf("Merged %s — commit %s", b.repo, hash[:8]))
+	t.note(fmt.Sprintf("Merged into %s of %s as commit %s.", b.main, name, hash[:8]))
 	return nil
 }
 
@@ -663,6 +657,7 @@ func (r *Runner) resolveConflicts(
 	repoPath, worktreePath string,
 	sessionID string,
 	defBranch string,
+	files []string, // those with a conflict, when git named them
 	trigger ConflictResolverTrigger,
 	attempt int,
 	maxAttempts int,
@@ -670,7 +665,7 @@ func (r *Runner) resolveConflicts(
 	t := r.record(taskID)
 	repoName := filepath.Base(repoPath)
 	progress := func(kind store.EventType, status, key, text string) {
-		t.event(kind, map[string]any{
+		data := map[string]any{
 			"phase":        "conflict_resolver",
 			"status":       status,
 			"trigger":      string(trigger),
@@ -678,14 +673,22 @@ func (r *Runner) resolveConflicts(
 			"attempt":      attempt,
 			"max_attempts": maxAttempts,
 			key:            text,
-		})
+		}
+		if len(files) > 0 {
+			data["conflicted_files"] = files
+		}
+		t.event(kind, data)
 	}
 	task, err := t.read()
 	if err != nil {
 		return err
 	}
+	where := ""
+	if len(files) > 0 {
+		where = " in " + strings.Join(files, ", ")
+	}
 	progress(store.EventTypeSystem, "started", "result",
-		fmt.Sprintf("Conflict resolver started for %s (%s, attempt %d/%d).", repoName, trigger, attempt, maxAttempts))
+		fmt.Sprintf("%s conflicts with %s%s. An agent resolves it, attempt %d of %d.", repoName, defBranch, where, attempt, maxAttempts))
 
 	prompt := r.promptsMgr.ConflictResolution(prompts.ConflictData{ContainerPath: worktreePath, DefaultBranch: defBranch})
 	turn := task.Turns + 1
@@ -698,9 +701,9 @@ func (r *Runner) resolveConflicts(
 		t.setTurns(turn)
 	}
 	if err != nil {
-		progress(store.EventTypeError, "failed", "error", fmt.Sprintf("Conflict resolver failed for %s: %v", repoName, err))
+		progress(store.EventTypeError, "failed", "error", fmt.Sprintf("The agent could not resolve the conflict in %s: %v", repoName, err))
 		return fmt.Errorf("conflict resolver: %w", err)
 	}
-	progress(store.EventTypeSystem, "succeeded", "result", "Conflict resolver: "+truncate(res.Output.Result, 500))
+	progress(store.EventTypeSystem, "succeeded", "result", "The agent that resolves the conflict answered: "+truncate(res.Output.Result, 500))
 	return nil
 }

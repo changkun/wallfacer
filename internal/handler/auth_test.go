@@ -5,8 +5,8 @@ package handler
 
 import (
 	"encoding/json/v2"
-	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -56,15 +56,17 @@ func newAuthTestServer(t *testing.T) *httptest.Server {
 
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	// Starting a flow binds that provider's fixed callback port (53692 for
-	// Claude, 1455 for Codex - both pinned by the redirect URI registered with
-	// the provider). Nothing else releases it: each test builds its own Manager,
-	// so the next one's Start finds an empty flows map and has no predecessor to
-	// cancel. Without this the port stays bound for the flow's full five-minute
-	// timeout and every later bind fails.
+	// The callback ports of the real providers are fixed, and another program or
+	// test may hold them.
+	providers := oauth.Providers()
+	for i := range providers {
+		providers[i].FixedPort = 0
+	}
+	h.oauthManager = oauth.NewManager(providers...)
 	t.Cleanup(func() {
-		h.oauthManager.Cancel(oauth.ClaudeProvider.Name)
-		h.oauthManager.Cancel(oauth.CodexProvider.Name)
+		for _, p := range providers {
+			h.oauthManager.Cancel(p.Name)
+		}
 	})
 	return srv
 }
@@ -78,8 +80,8 @@ func TestStartOAuth_UnknownProvider(t *testing.T) {
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	if resp.StatusCode != http.StatusBadRequest {
-		t.Errorf("status = %d; want 400", resp.StatusCode)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("status = %d; want 404", resp.StatusCode)
 	}
 }
 
@@ -194,22 +196,18 @@ func TestStartOAuth_Integration(t *testing.T) {
 	}
 }
 
-// Claude's callback port is pinned to 53692 by its registered redirect URI, so
-// a leaked flow makes every later authorization fail with a 500. Repeating the
-// start across fresh servers proves the teardown actually frees it.
-func TestStartOAuth_FixedPortIsReusableAcrossServers(t *testing.T) {
-	for i := range 3 {
-		t.Run(fmt.Sprintf("attempt-%d", i), func(t *testing.T) {
-			srv := newAuthTestServer(t)
-			resp, err := http.Post(srv.URL+"/api/auth/claude/start", "", nil)
-			if err != nil {
-				t.Fatalf("POST: %v", err)
-			}
-			defer func() { _ = resp.Body.Close() }()
-			if resp.StatusCode != http.StatusOK {
-				body, _ := io.ReadAll(resp.Body)
-				t.Fatalf("status = %d; want 200 (body: %s)", resp.StatusCode, body)
-			}
-		})
+func TestStartOAuth_PortInUse(t *testing.T) {
+	taken, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = taken.Close() })
+	claude := oauth.ClaudeProvider
+	claude.FixedPort = taken.Addr().(*net.TCPAddr).Port
+	h := &Handler{oauthManager: oauth.NewManager(claude)}
+	r := httptest.NewRequest(http.MethodPost, "/api/auth/claude/start", nil)
+	r.SetPathValue("provider", "claude")
+	w := httptest.NewRecorder()
+	h.StartOAuth(w, r)
+	wantResponse(t, w, http.StatusConflict, "sign_in_port_in_use")
 }

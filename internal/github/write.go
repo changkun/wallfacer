@@ -48,8 +48,7 @@ func CreatePull(ctx context.Context, c *Client, token *Token, owner, repo string
 	path := fmt.Sprintf("/repos/%s/%s/pulls", url.PathEscape(owner), url.PathEscape(repo))
 	data, err := c.Do(ctx, token, http.MethodPost, path, bytes.NewReader(body))
 	if err != nil {
-		var apiErr *APIError
-		if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusUnprocessableEntity {
+		if errors.Is(err, ErrRefused) {
 			if existing, lookupErr := PullForBranch(ctx, c, token, owner, repo, p.Head); lookupErr == nil && existing != nil {
 				return existing, nil
 			}
@@ -92,6 +91,17 @@ func PullForBranch(ctx context.Context, c *Client, token *Token, owner, repo, he
 		}
 	}
 	return nil, nil
+}
+
+// HasBranch reports whether owner/repo, which the token must be able to read,
+// has the branch.
+func HasBranch(ctx context.Context, c *Client, token *Token, owner, repo, branch string) (bool, error) {
+	path := fmt.Sprintf("/repos/%s/%s/branches/%s", url.PathEscape(owner), url.PathEscape(repo), url.PathEscape(branch))
+	_, err := c.Do(ctx, token, http.MethodGet, path, nil)
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // How much of a repository's list of open pull requests is read.

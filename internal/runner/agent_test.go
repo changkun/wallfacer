@@ -39,6 +39,7 @@ const tokenLimitStdout = `{"type":"result","subtype":"error","is_error":true,"re
 `
 
 func TestRunAgent_AgentNameHasUUIDSuffix(t *testing.T) {
+	t.Parallel()
 	r, backend, _ := newAgentTestRunner(t)
 	backend.responses = []LaunchResponse{{Stdout: []byte(happyHeadlessStdout)}}
 
@@ -62,6 +63,7 @@ func TestRunAgent_AgentNameHasUUIDSuffix(t *testing.T) {
 }
 
 func TestRunAgent_HeadlessHappyPath(t *testing.T) {
+	t.Parallel()
 	r, backend, s := newAgentTestRunner(t)
 	backend.responses = []LaunchResponse{{Stdout: []byte(happyHeadlessStdout)}}
 
@@ -108,6 +110,7 @@ func TestRunAgent_HeadlessHappyPath(t *testing.T) {
 // the contract user-authored clones rely on: pinning the role to
 // "codex" should route there regardless of task / env settings.
 func TestRunAgent_HarnessPinOverridesTaskSandbox(t *testing.T) {
+	t.Parallel()
 	r, backend, s := newAgentTestRunner(t)
 	backend.responses = []LaunchResponse{{Stdout: []byte(happyHeadlessStdout)}}
 
@@ -136,6 +139,7 @@ func TestRunAgent_HarnessPinOverridesTaskSandbox(t *testing.T) {
 // prompt before handing it to the agent CLI. Built-in roles
 // leave PromptTmpl empty, so the default path is unaffected.
 func TestRunAgent_PromptTmplPrepend(t *testing.T) {
+	t.Parallel()
 	r, backend, _ := newAgentTestRunner(t)
 	backend.responses = []LaunchResponse{{Stdout: []byte(happyHeadlessStdout)}}
 
@@ -169,6 +173,7 @@ func TestRunAgent_PromptTmplPrepend(t *testing.T) {
 // PromptTmpl the prompt reaches the CLI verbatim, matching
 // pre-change behavior.
 func TestRunAgent_PromptTmplEmptyUnchanged(t *testing.T) {
+	t.Parallel()
 	r, backend, _ := newAgentTestRunner(t)
 	backend.responses = []LaunchResponse{{Stdout: []byte(happyHeadlessStdout)}}
 
@@ -200,6 +205,7 @@ func TestRunAgent_PromptTmplEmptyUnchanged(t *testing.T) {
 // is unchanged: an empty Harness pin lets the 4-tier resolver
 // pick the task's sandbox, matching pre-pin behavior.
 func TestRunAgent_HarnessPinEmptyInherits(t *testing.T) {
+	t.Parallel()
 	r, backend, s := newAgentTestRunner(t)
 	backend.responses = []LaunchResponse{{Stdout: []byte(happyHeadlessStdout)}}
 
@@ -218,6 +224,7 @@ func TestRunAgent_HarnessPinEmptyInherits(t *testing.T) {
 }
 
 func TestRunAgent_TokenLimitFallback(t *testing.T) {
+	t.Parallel()
 	r, backend, s := newAgentTestRunner(t)
 	backend.responses = []LaunchResponse{
 		{Stdout: []byte(tokenLimitStdout)},
@@ -245,6 +252,7 @@ func TestRunAgent_TokenLimitFallback(t *testing.T) {
 }
 
 func TestRunAgent_LaunchErrorNoFallbackOnNonTokenLimit(t *testing.T) {
+	t.Parallel()
 	r, backend, _ := newAgentTestRunner(t)
 	backend.responses = []LaunchResponse{
 		{Err: errors.New("some unrelated failure")},

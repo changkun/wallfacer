@@ -5,8 +5,10 @@ package oauth
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -32,7 +34,16 @@ const (
 	FlowError   FlowState = "error"
 )
 
-// FlowStatus is the externally visible status of an OAuth flow.
+var (
+	// ErrUnknownProvider is returned for a provider the manager does not have.
+	ErrUnknownProvider = errors.New("oauth: unknown provider")
+	// ErrNoPort is returned when the port that the provider sends the browser
+	// back to cannot be listened on, mostly because another program does.
+	ErrNoPort = errors.New("oauth: the callback port is not free")
+)
+
+// FlowStatus is the externally visible status of an OAuth flow. Error is a
+// sentence for the person who signs in; its cause is in the log.
 type FlowStatus struct {
 	State FlowState `json:"state"`
 	Error string    `json:"error,omitempty"`
@@ -55,6 +66,7 @@ type TokenWriter func(envKey, token string) error
 
 // Manager coordinates OAuth flows. At most one flow per provider at a time.
 type Manager struct {
+	providers   map[string]Provider
 	mu          sync.Mutex
 	flows       map[string]*Flow
 	TokenWriter TokenWriter
@@ -70,18 +82,28 @@ func (m *Manager) httpClient() *http.Client {
 	return otel.HTTPClient()
 }
 
-// NewManager creates a new OAuth flow manager.
-func NewManager() *Manager {
-	return &Manager{
-		flows: make(map[string]*Flow),
+// NewManager returns a manager for sign-ins to the given providers.
+func NewManager(providers ...Provider) *Manager {
+	m := &Manager{
+		providers: make(map[string]Provider, len(providers)),
+		flows:     make(map[string]*Flow),
 	}
+	for _, p := range providers {
+		m.providers[p.Name] = p
+	}
+	return m
 }
 
-// Start begins an OAuth flow for the given provider. If a flow is already
+// Start begins an OAuth flow for the named provider. If a flow is already
 // in progress for this provider, it is cancelled first. Returns the
-// authorization URL the user should open in their browser.
-func (m *Manager) Start(ctx context.Context, provider Provider) (string, error) {
-	m.Cancel(provider.Name)
+// authorization URL the user should open in their browser. It fails with
+// ErrUnknownProvider or ErrNoPort.
+func (m *Manager) Start(ctx context.Context, name string) (string, error) {
+	provider, ok := m.providers[name]
+	if !ok {
+		return "", fmt.Errorf("%w: %q", ErrUnknownProvider, name)
+	}
+	m.Cancel(name)
 
 	verifier, err := GenerateCodeVerifier()
 	if err != nil {
@@ -104,7 +126,7 @@ func (m *Manager) Start(ctx context.Context, provider Provider) (string, error) 
 	cb, err := NewCallbackServer(flowCtx, provider.FixedPort, cbPath)
 	if err != nil {
 		flowCancel()
-		return "", fmt.Errorf("start callback server: %w", err)
+		return "", fmt.Errorf("%w: %w", ErrNoPort, err)
 	}
 
 	redirectURI := fmt.Sprintf("http://localhost:%d%s", cb.Port(), cbPath)
@@ -145,13 +167,13 @@ func (m *Manager) Start(ctx context.Context, provider Provider) (string, error) 
 }
 
 // Status returns the current status of the flow for a provider.
-// If no flow exists, returns FlowError with a "no flow" message.
+// Without a flow the state is FlowError.
 func (m *Manager) Status(providerName string) FlowStatus {
 	m.mu.Lock()
 	flow, ok := m.flows[providerName]
 	m.mu.Unlock()
 	if !ok {
-		return FlowStatus{State: FlowError, Error: "no active flow"}
+		return FlowStatus{State: FlowError, Error: "No sign-in is under way."}
 	}
 	flow.mu.Lock()
 	defer flow.mu.Unlock()
@@ -178,49 +200,47 @@ func (m *Manager) runFlow(ctx context.Context, flow *Flow, redirectURI string) {
 	// until the next Start for this provider, leaving the timer armed.
 	defer flow.cancel()
 
+	flow.end(m.finish(ctx, flow, redirectURI))
+}
+
+// end records how the flow ended. what is the sentence for the person who signs
+// in, empty after a sign-in that worked.
+func (f *Flow) end(what string, cause error) {
+	if cause != nil {
+		logger.Handler.Warn("oauth: sign-in failed", "provider", f.provider.Name, "error", cause)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.status = FlowStatus{State: FlowSuccess}
+	if what != "" {
+		f.status = FlowStatus{State: FlowError, Error: what}
+	}
+}
+
+// finish waits for the browser to come back, turns the code it brings into a
+// token, and stores that. It returns what end takes.
+func (m *Manager) finish(ctx context.Context, flow *Flow, redirectURI string) (string, error) {
 	result, err := flow.callback.Wait()
 	if err != nil {
-		flow.mu.Lock()
-		flow.status = FlowStatus{State: FlowError, Error: "callback timeout or cancelled"}
-		flow.mu.Unlock()
-		return
+		return "Nobody signed in within five minutes. Start again.", err
 	}
-
 	if result.Error != "" {
-		flow.mu.Lock()
-		flow.status = FlowStatus{State: FlowError, Error: result.Error + ": " + result.ErrorDescription}
-		flow.mu.Unlock()
-		return
+		return "The provider refused it: " + cmp.Or(result.ErrorDescription, result.Error) + ".",
+			fmt.Errorf("%s: %s", result.Error, result.ErrorDescription)
 	}
-
 	if result.State != flow.state {
-		flow.mu.Lock()
-		flow.status = FlowStatus{State: FlowError, Error: "state mismatch"}
-		flow.mu.Unlock()
-		return
+		return "The answer belongs to another sign-in. Start again.", errors.New("state mismatch")
 	}
-
 	token, err := exchangeToken(ctx, m.httpClient(), flow.provider, result.Code, flow.verifier, redirectURI, flow.state)
 	if err != nil {
-		flow.mu.Lock()
-		flow.status = FlowStatus{State: FlowError, Error: "token exchange failed: " + err.Error()}
-		flow.mu.Unlock()
-		return
+		return "The provider gave no token. The server log has the reason.", err
 	}
-
-	// Write token via callback.
 	if m.TokenWriter != nil {
 		if err := m.TokenWriter(flow.provider.TokenEnvKey, token); err != nil {
-			flow.mu.Lock()
-			flow.status = FlowStatus{State: FlowError, Error: "failed to save token: " + err.Error()}
-			flow.mu.Unlock()
-			return
+			return "The token could not be saved. The server log has the reason.", err
 		}
 	}
-
-	flow.mu.Lock()
-	flow.status = FlowStatus{State: FlowSuccess}
-	flow.mu.Unlock()
+	return "", nil
 }
 
 // exchangeToken sends the authorization code to the token endpoint and

@@ -10,7 +10,6 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/gitutil"
@@ -24,10 +23,6 @@ type syncRun struct {
 	taskRecord
 	r       *Runner
 	session string
-
-	current []string // repositories that had nothing to bring in
-	synced  []string // repositories whose worktree was rebased
-	skipped []string // the others, each with the reason
 }
 
 // SyncWorktrees rebases the worktrees of a task onto the main branch of their
@@ -58,7 +53,6 @@ func (r *Runner) SyncWorktrees(taskID uuid.UUID, sessionID string, prevStatus st
 	ctx, cancel := context.WithTimeout(r.shutdownCtx, taskTimeout(task))
 	defer cancel()
 
-	x.note("Syncing worktrees with latest changes on default branch...")
 	repos := slices.Sorted(maps.Keys(task.WorktreePaths))
 	for i, repo := range repos {
 		err := x.syncRepo(ctx, repo, task.WorktreePaths[repo])
@@ -80,7 +74,6 @@ func (r *Runner) SyncWorktrees(taskID uuid.UUID, sessionID string, prevStatus st
 		}
 	}
 	x.leave(back)
-	x.note(x.summary())
 	logger.Runner.Info("sync completed", "task", taskID)
 }
 
@@ -92,27 +85,9 @@ func (x *syncRun) leave(back store.TaskStatus) {
 	}
 }
 
-// summary says what the sync did, and names what it could not do.
-func (x *syncRun) summary() string {
-	parts := []string{"Sync complete."}
-	for _, list := range []struct {
-		what  string
-		repos []string
-	}{
-		{"Rebased onto the default branch", x.synced},
-		{"Already up to date", x.current},
-		{"Not synced", x.skipped},
-	} {
-		if len(list.repos) > 0 {
-			parts = append(parts, list.what+": "+strings.Join(list.repos, ", ")+".")
-		}
-	}
-	return strings.Join(parts, " ")
-}
-
+// skip says why a repository stays as it is.
 func (x *syncRun) skip(name, why string) {
-	x.note(fmt.Sprintf("Skipping %s: %s.", name, why))
-	x.skipped = append(x.skipped, fmt.Sprintf("%s (%s)", name, why))
+	x.note(fmt.Sprintf("%s is not synced: %s.", name, why))
 }
 
 // syncRepo rebases one worktree. The error is an *unsettled when the task's own
@@ -120,17 +95,17 @@ func (x *syncRun) skip(name, why string) {
 func (x *syncRun) syncRepo(ctx context.Context, repo, worktree string) error {
 	name := filepath.Base(repo)
 	if !onDisk(worktree) {
-		x.skip(name, "its worktree no longer exists on disk")
+		x.skip(name, "its working copy no longer exists")
 		return nil
 	}
 	if !gitutil.IsGitRepo(repo) {
-		x.skip(name, "not a git repository")
+		x.skip(name, "it is not a git repository")
 		return nil
 	}
 	if gitutil.HasOriginRemote(repo) {
 		if err := gitutil.FetchOrigin(repo); err != nil {
 			logger.Runner.Warn("sync: fetch", "task", x.id, "repo", repo, "error", err)
-			x.note(fmt.Sprintf("Could not fetch %s from its remote; it is synced with the commits on this machine. %v", name, err))
+			x.note(fmt.Sprintf("%s could not be fetched from its remote, so it is synced with the commits on this computer: %v", name, err))
 		}
 	}
 	main, err := gitutil.DefaultBranch(repo)
@@ -143,16 +118,13 @@ func (x *syncRun) syncRepo(ctx context.Context, repo, worktree string) error {
 		return nil
 	}
 	if behind == 0 {
-		x.note(fmt.Sprintf("%s is already up to date with %s.", name, main))
-		x.current = append(x.current, name)
+		x.note(fmt.Sprintf("%s was already up to date with %s.", name, main))
 		return nil
 	}
-	x.note(fmt.Sprintf("Rebasing %s onto %s (%d new commit(s))...", name, main, behind))
 	if err := x.rebase(ctx, repo, worktree, main); err != nil {
 		return err
 	}
-	x.note(fmt.Sprintf("Successfully synced %s with %s.", name, main))
-	x.synced = append(x.synced, name)
+	x.note(fmt.Sprintf("Brought %s of %s into %s.", commits(behind), main, name))
 	return nil
 }
 
@@ -172,7 +144,7 @@ func (x *syncRun) rebase(ctx context.Context, repo, worktree, main string) error
 	case err != nil && conflicts && !errors.Is(err, errStopped):
 		u := &unsettled{
 			repo:   name,
-			note:   fmt.Sprintf("Sync conflict in %s could not be automatically resolved — handing off to agent for interactive resolution.", name),
+			note:   fmt.Sprintf("The conflict in %s could not be resolved. The agent of the task goes on with it.", name),
 			prompt: fmt.Sprintf(conflictPrompt, main, filepath.Base(worktree)),
 		}
 		if stash != nil {
@@ -185,9 +157,8 @@ func (x *syncRun) rebase(ctx context.Context, repo, worktree, main string) error
 		return fmt.Errorf("rebase in %s: %w", name, err)
 	case stash != nil:
 		return &unsettled{
-			repo: name,
-			note: fmt.Sprintf("Rebase of %s succeeded, but restoring uncommitted changes failed (they conflict with the rebased code). "+
-				"The changes are saved in `git stash list`. Handing off to agent to re-apply them.", name),
+			repo:   name,
+			note:   fmt.Sprintf("%s is up to date with %s, but the uncommitted changes do not fit any more. They are in git's stash, and the agent of the task puts them back.", name, main),
 			prompt: fmt.Sprintf(stashPrompt, filepath.Base(worktree), main),
 		}
 	case conflicts:
@@ -216,19 +187,15 @@ func (x *syncRun) handOver(u *unsettled, left []string, waiting bool) {
 	if _, ok := x.r.underWay(x.taskRecord); !ok {
 		return // cancelled, or the server stops
 	}
-	x.note(u.note)
 	x.event(store.EventTypeSystem, map[string]any{
 		"phase":   "conflict_resolver",
 		"status":  "handoff",
 		"trigger": string(ConflictResolverTriggerSync),
 		"repo":    u.repo,
-		"result":  fmt.Sprintf("Handing %s to the main agent for interactive resolution.", u.repo),
+		"result":  u.note,
 	})
-	for _, name := range left {
-		x.skipped = append(x.skipped, filepath.Base(name))
-	}
-	if len(x.skipped) > 0 {
-		x.note("Not synced: " + strings.Join(x.skipped, ", ") + ".")
+	for _, repo := range left {
+		x.skip(filepath.Base(repo), "the sync stopped before it. Sync again when the agent is done")
 	}
 	x.dropVerdict()
 	x.r.Run(x.id, u.prompt, x.session, waiting)

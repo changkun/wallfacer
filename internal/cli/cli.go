@@ -4,6 +4,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -15,9 +16,11 @@ import (
 )
 
 // Version is set at build time via -ldflags (e.g. -X cli.Version=1.2.3).
-// When empty (dev build), the doctor subcommand displays "dev" as the
-// version string.
+// It is empty in a development build.
 var Version = ""
+
+// versionName is the version as a person reads it.
+func versionName() string { return cmp.Or(Version, "dev") }
 
 // ConfigDir returns the default wallfacer configuration directory.
 func ConfigDir() string {
@@ -30,11 +33,7 @@ func ConfigDir() string {
 
 // PrintUsage writes the CLI help text to stderr.
 func PrintUsage() {
-	v := Version
-	if v == "" {
-		v = "dev"
-	}
-	fmt.Fprintf(os.Stderr, "wallfacer %s\n\n", v)
+	fmt.Fprintf(os.Stderr, "wallfacer %s\n\n", versionName())
 	fmt.Fprintf(os.Stderr, "Usage: wallfacer <command> [arguments]\n\n")
 	fmt.Fprintf(os.Stderr, "Commands:\n")
 	fmt.Fprintf(os.Stderr, "  run          start the task board server\n")

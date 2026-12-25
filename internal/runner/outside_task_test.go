@@ -43,7 +43,7 @@ func (b *bench) taskLaunches() []launch {
 // session, the usage and a summary, and the user's checkout is unchanged.
 func TestEdge_FinishedTurnWaitsForReview(t *testing.T) {
 	t.Parallel()
-	repo := newRepo(t)
+	repo := runner.NewRepo(t)
 	work := says("all done")
 	work.Files, work.Stderr = map[string]string{"work.txt": "new"}, "a warning"
 	b := newBench(t, []string{repo}, taskRules(work))
@@ -97,11 +97,11 @@ func TestEdge_HowATurnEnds(t *testing.T) {
 		},
 		{
 			name: "lost session", session: "old", replies: []reply{ends("No conversation found", "", true), says("done")},
-			status: store.TaskStatusWaiting, launches: "claude claude", last: "-p do the work", event: "Retrying with fresh session",
+			status: store.TaskStatusWaiting, launches: "claude claude", last: "-p do the work", event: "starts again in a new one",
 		},
 		{
 			name: "no answer to a resume", session: "old", replies: []reply{{}, says("done")},
-			status: store.TaskStatusWaiting, launches: "claude claude", last: "-p do the work", event: "Retrying with fresh session",
+			status: store.TaskStatusWaiting, launches: "claude claude", last: "-p do the work", event: "starts again in a new one",
 		},
 		{
 			name: "crash on the way", replies: []reply{{Stdout: started, Stderr: "segfault", Exit: 3}},
@@ -122,11 +122,11 @@ func TestEdge_HowATurnEnds(t *testing.T) {
 		},
 		{
 			name: "limit on stderr", replies: []reply{{Stderr: "rate limit exceeded", Exit: 1}, codexSays("done")},
-			status: store.TaskStatusWaiting, launches: "claude codex", event: "claude → codex",
+			status: store.TaskStatusWaiting, launches: "claude codex", event: "so Codex takes over",
 		},
 		{
 			name: "limit in the result", replies: []reply{ends("rate limit exceeded", "", true), codexSays("done")},
-			status: store.TaskStatusWaiting, launches: "claude codex", event: "claude → codex",
+			status: store.TaskStatusWaiting, launches: "claude codex", event: "so Codex takes over",
 		},
 		{
 			name: "cost budget used up", opts: store.TaskCreateOptions{MaxCostUSD: 0.1}, replies: []reply{ends("part", "max_tokens", false)},
@@ -288,7 +288,7 @@ func TestEdge_StopARunningTask(t *testing.T) {
 	}
 	b.StopAgents(task.ID) // Nothing runs yet, so nothing happens.
 	b.RunBackground(task.ID, "go", "", false)
-	waitUntil(t, "the agent runs", func() bool { return len(b.running()) == 1 && b.TaskLogReader(task.ID) != nil })
+	runner.WaitUntil(t, "the agent runs", func() bool { return len(b.running()) == 1 && b.TaskLogReader(task.ID) != nil })
 	if got := b.running()[0].TaskID; got != task.ID.String() {
 		t.Errorf("listed for task %q, want %s", got, task.ID)
 	}
@@ -309,7 +309,7 @@ func TestEdge_StopARunningTask(t *testing.T) {
 	if err := b.store.CancelTask(context.Background(), task.ID); err != nil {
 		t.Fatal(err)
 	}
-	waitUntil(t, "the agent is stopped", func() bool {
+	runner.WaitUntil(t, "the agent is stopped", func() bool {
 		b.StopAgents(task.ID)
 		return len(b.running()) == 0
 	})
@@ -326,9 +326,9 @@ func TestEdge_StopAWaitingTask(t *testing.T) {
 	b := newBench(t, []string{t.TempDir()}, taskRules(reply{Hold: true}, says("too late")), func(c *runner.RunnerConfig) { c.MaxAgents = 1 })
 	first, second := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}), b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
 	b.RunBackground(first.ID, "go", "", false)
-	waitUntil(t, "the first agent runs", func() bool { return len(b.running()) == 1 })
+	runner.WaitUntil(t, "the first agent runs", func() bool { return len(b.running()) == 1 })
 	b.RunBackground(second.ID, "go", "", false)
-	waitUntil(t, "the second task waits", func() bool { return b.TaskLogReader(second.ID) != nil })
+	runner.WaitUntil(t, "the second task waits", func() bool { return b.TaskLogReader(second.ID) != nil })
 	if err := b.store.CancelTask(context.Background(), second.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -375,7 +375,7 @@ func TestEdge_LaunchFailuresOpenTheBreaker(t *testing.T) {
 // holds no key.
 func TestEdge_InProcessTaskNeedsACredential(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{newRepo(t)}, nil, withEnv(t, "WALLFACER_MAX_PARALLEL=1"))
+	b := newBench(t, []string{runner.NewRepo(t)}, nil, withEnv(t, "WALLFACER_MAX_PARALLEL=1"))
 	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Sandbox: harness.Topos}), "go", "")
 	if task.Status != store.TaskStatusFailed || task.FailureCategory != store.FailureCategoryModelCredential || text(task.Result) != harness.ToposCredentialRequired {
 		t.Errorf("status %s, category %q, result %q, want the missing credential", task.Status, task.FailureCategory, text(task.Result))
@@ -436,7 +436,7 @@ func TestEdge_ShutdownStopsAgents(t *testing.T) {
 	b := newBench(t, []string{t.TempDir()}, taskRules(reply{Hold: true}))
 	task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
 	b.RunBackground(task.ID, "go", "", false)
-	waitUntil(t, "the agent runs", func() bool { return len(b.running()) == 1 })
+	runner.WaitUntil(t, "the agent runs", func() bool { return len(b.running()) == 1 })
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -476,7 +476,7 @@ func TestRun_EndsWithItsTask(t *testing.T) {
 			b := newBench(t, []string{t.TempDir()}, taskRules(first, says("too late")))
 			task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
 			b.RunBackground(task.ID, "go", "", false)
-			waitUntil(t, "the agent works", func() bool { return len(b.taskLaunches()) == 1 })
+			runner.WaitUntil(t, "the agent works", func() bool { return len(b.taskLaunches()) == 1 })
 			if err := end(b.store, task.ID); err != nil {
 				t.Fatal(err)
 			}

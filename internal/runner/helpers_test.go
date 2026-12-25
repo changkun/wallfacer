@@ -1,0 +1,71 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package runner
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+)
+
+// The names of this file are exported for the tests in package runner_test.
+
+// repoTemplate makes one repository with a commit on main. It lies in the home
+// folder of the test process, which goes when the process ends.
+var repoTemplate = sync.OnceValues(func() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Join(home, "repo-template")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("start\n"), 0o644); err != nil {
+		return "", err
+	}
+	for _, args := range [][]string{
+		// Without the sample hooks a copy is a dozen small files.
+		{"init", "--template=", "-b", "main"},
+		{"config", "user.name", "Test"},
+		{"config", "user.email", "test@test.com"},
+		{"config", "core.autocrlf", "false"},
+		{"add", "."},
+		{"commit", "-m", "start"},
+	} {
+		if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+			return "", fmt.Errorf("git %v: %w\n%s", args, err, out)
+		}
+	}
+	return dir, nil
+})
+
+// NewRepo returns a repository with one commit on main. All of them start from
+// the same commit.
+func NewRepo(t *testing.T) string {
+	t.Helper()
+	template, err := repoTemplate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS(template)); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// WaitUntil polls until ok holds.
+func WaitUntil(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(20 * time.Second); !ok(); time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("gave up waiting until %s", what)
+		}
+	}
+}

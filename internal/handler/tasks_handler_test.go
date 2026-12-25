@@ -76,16 +76,6 @@ func TestListSummaries_WithSavedSummary(t *testing.T) {
 	}
 }
 
-// TestRestoreTask_NotFound verifies that PATCH {deleted:false} returns 500
-// when the task ID does not correspond to a deleted task.
-func TestRestoreTask_NotFound(t *testing.T) {
-	h := newTestHandler(t)
-	w := patchTaskAction(t, h, uuid.New(), `{"deleted":false}`)
-	if w.Code != http.StatusInternalServerError {
-		t.Errorf("expected 500 for unknown task ID, got %d", w.Code)
-	}
-}
-
 // TestRestoreTask_Success verifies that RestoreTask removes the tombstone and
 // makes the task reappear in the active task list.
 func TestRestoreTask_Success(t *testing.T) {

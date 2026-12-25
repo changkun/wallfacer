@@ -34,22 +34,12 @@ make server         # Build and run the Go server natively
 See [Development Setup](docs/internals/development.md) for the full target list,
 E2E scripts, and the release workflow.
 
-On macOS, `go test ./internal/handler/` runs ~5m in isolation but can exceed the
-10m default timeout under concurrent machine load (parallel builds or agents):
-the explorer file-stream tests watch files via fsnotify, and when the CPU is
-contended kqueue drops change events, so each stream test falls back to the 3s
-poll ticker (`explorerFilePollInterval`) and the ~1100-test package overruns.
-Each test passes in isolation, and CI (Linux/inotify, `-timeout 20m`) is green,
-so this is a local-macOS ergonomics issue, not a correctness one. Locally, pass
-`-timeout 20m` or scope to the package under test rather than `./...`.
-
 ## Conventions
 
 - **Every bug fix ships with a regression test** that fails without the fix and
   passes with it. This holds across backend, frontend, and CLI.
-- **Run `make build` before committing** to catch formatting, lint, and
-  typecheck failures locally. `make test-all` adds the backend and frontend test
-  suites and is what CI runs.
+- **Run `make test-all` before pushing.** It is what CI runs, apart from the
+  browser checks (`make ui-test`).
 - **Keep commits small** and scoped to one logical change. Use imperative,
   scoped messages: `internal/runner: ...`, `frontend: ...`, `docs: ...`.
 - **Update docs** when a change touches an API route, CLI flag, env variable,

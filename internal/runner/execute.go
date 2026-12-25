@@ -293,9 +293,9 @@ func (x *taskRun) keepAnswer(out *agentOutput) {
 func (x *taskRun) startOver(why error) {
 	logger.Runner.Warn("the agent starts over without its session", "task", x.id, "session", x.session, "error", why)
 	if errors.Is(why, errSessionLost) {
-		x.note("Session expired or lost. Retrying with fresh session...")
+		x.note("The agent's earlier session no longer exists. It starts again in a new one.")
 	} else {
-		x.note("Session resume failed (empty output). Retrying with fresh session...")
+		x.note("The agent gave no answer in its earlier session. It starts again in a new one.")
 	}
 	x.session, x.prompt = "", x.fresh
 }
@@ -307,13 +307,11 @@ func (x *taskRun) overBudget() string {
 	if err != nil {
 		return ""
 	}
-	u := task.Usage
-	input := u.InputTokens + u.CacheReadInputTokens + u.CacheCreationTokens
 	switch {
-	case task.MaxCostUSD > 0 && u.CostUSD >= task.MaxCostUSD:
-		return fmt.Sprintf("cost budget exceeded: $%.4f of $%.4f", u.CostUSD, task.MaxCostUSD)
-	case task.MaxInputTokens > 0 && input >= task.MaxInputTokens:
-		return fmt.Sprintf("token budget exceeded: %d of %d input tokens", input, task.MaxInputTokens)
+	case task.CostSpent():
+		return fmt.Sprintf("cost budget exceeded: $%.4f of $%.4f", task.Usage.CostUSD, task.MaxCostUSD)
+	case task.TokensSpent():
+		return fmt.Sprintf("token budget exceeded: %d of %d input tokens", task.Usage.AllInputTokens(), task.MaxInputTokens)
 	default:
 		return ""
 	}
@@ -375,9 +373,6 @@ func (x *taskRun) next(out *agentOutput) (goOn bool) {
 	if x.testing {
 		x.finishTest(out.Result)
 		return false
-	}
-	if out.StopReason == "end_turn" {
-		x.note("Task complete — awaiting review.")
 	}
 	x.wait()
 	return false

@@ -61,7 +61,7 @@ Some packages skip silently when their dependency is absent, so a green
 |---|---|---|
 | `internal/store/postgres`, the coordinator comment-store contract tests | `WALLFACER_TEST_DATABASE_URL` points at a reachable PostgreSQL | The Postgres storage backend is exercised only through the filesystem-backed contract tests |
 | Harness integration tests in `internal/harness` and `internal/executor` | `cursor-agent`, `opencode`, or `pi` is on `PATH` (and authenticated) | Real subprocess launches for those harnesses are not covered |
-| `make e2e-lifecycle`, `make e2e-dependency-dag`, `make ui-test` | Run explicitly; they are not part of `make check` | End-to-end task execution and browser invariants are not covered |
+| `make e2e-lifecycle`, `make e2e-dependency-dag`, `make ui-test` | Run explicitly; they are not part of `make check` | End-to-end task execution and the screens in a browser are not covered |
 
 CI runs without a database, so the Postgres tests skip there too. To run them:
 
@@ -86,7 +86,7 @@ WALLFACER_TEST_DATABASE_URL=postgres://user:pass@localhost:5432/wallfacer_test?s
 | `make api-contract` | Regenerate API route artifacts from `internal/apicontract/routes.go` |
 | `make e2e-lifecycle` | E2E task-lifecycle test (supports `SANDBOX=claude\|codex`) |
 | `make e2e-dependency-dag WORKSPACE=/path/to/repo` | E2E dependency DAG with conflict resolution |
-| `make ui-test` | Boot against seeded demo data and assert UI invariants in a real browser (`SKIP_BUILD=1` reuses `./wallfacer`) |
+| `make ui-test` | Open every screen on demo data in a real browser and check it, see `frontend/scripts/ui-shots/README.md` (`SKIP_BUILD=1` uses the `./wallfacer` that is there) |
 | `make hooks` | Install the git hooks via `core.hooksPath`; the pre-commit runs `lateregate hook` (gofmt and the modernizers over the staged files) |
 
 The repository's own checks, folded into `make lint-all` beside the bar (golangci-lint and the otel transport scan are gates of the bar):
@@ -167,8 +167,7 @@ the release body. Because the evidence only exists when deploy is green, its
 presence on a release proves prod shipped before the release published.
 `release_evidence_test.go` runs the evidence script end to end.
 
-**Release notes.** The `release` job prefers a hand-written note at
-`docs/releases/<TAG>.md` and falls back to GitHub's generated changelog since
-the previous tag (`gh api .../releases/generate-notes`) when that file is
-absent. Either way it appends the evidence block and publishes via
-`--notes-file`.
+**Release notes.** The body of a release is the section of `CHANGELOG.md` for its
+tag, with the evidence block after it. A tag without a section is refused by the
+pre-push hook and fails the workflow. `docs/releases/` holds the notes of releases
+before this rule.

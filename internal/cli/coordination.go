@@ -139,18 +139,13 @@ func startCoordinationClient(ctx context.Context, configDir string, wsMgr *works
 		url = defaultCoordinationURL
 	}
 
-	version := Version
-	if version == "" {
-		version = "dev"
-	}
-
 	tokenFunc := coordinationTokenFunc(ctx, tokenStore, oidcClient, coordinationMinter(oidcClient, authCfg.Audience))
 	gate.signedIn = func() bool { _, ok := tokenFunc(); return ok }
 	cfg := client.Config{
 		URL:      url,
 		Token:    tokenFunc,
 		OptedIn:  gate.OptedIn,
-		Manifest: coordinationManifestFunc(instanceID, version, wsMgr),
+		Manifest: coordinationManifestFunc(instanceID, versionName(), wsMgr),
 		Logger:   logger,
 	}
 	// Wire the comment relay to the connection: coordinator pushes flow into the

@@ -25,6 +25,13 @@ func TestReadRequest_UnknownTask(t *testing.T) {
 	}
 }
 
+// A task that was never reviewed has an empty transcript.
+func TestReadRequest_TranscriptWithoutReview(t *testing.T) {
+	a := newAPI(t)
+	rec := a.get(a.seed(t, store.TaskStatusWaiting, "s"), "/review/transcript")
+	wantReply(t, rec, http.StatusOK, `{"session_id":"","running":false,"forks":[]}`)
+}
+
 // A page of events answers only the kinds asked for, and an empty page is an
 // empty list.
 func TestReadRequest_EventPages(t *testing.T) {

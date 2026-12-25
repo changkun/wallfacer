@@ -17,19 +17,12 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-type pullEntry struct {
-	Number int    `json:"number"`
-	State  string `json:"state"`
-	URL    string `json:"url"`
-	Draft  bool   `json:"draft"`
-}
-
-func (a *api) pulls(t *testing.T) map[uuid.UUID]pullEntry {
+func (a *api) pulls(t *testing.T) map[uuid.UUID]github.PullRequest {
 	t.Helper()
 	rec := a.do(http.MethodGet, "/api/tasks/pulls", "")
 	wantReply(t, rec, http.StatusOK, `{"pulls":{`)
 	return decode[struct {
-		Pulls map[uuid.UUID]pullEntry `json:"pulls"`
+		Pulls map[uuid.UUID]github.PullRequest `json:"pulls"`
 	}](t, rec).Pulls
 }
 
@@ -57,7 +50,7 @@ func TestTaskPulls_OneListForEachRepository(t *testing.T) {
 			if r.URL.Query().Get("page") == "1" { // a full page
 				others := strings.Repeat(`{"number":9,"state":"open","head":{"label":"fork:task/parser"}},`, 99)
 				reply(http.StatusOK, `[`+others+`
-					{"number":8,"state":"open","draft":true,"html_url":"https://github.com/o/r/pull/8","head":{"label":"o:task/lexer"}}]`)(w, r)
+					{"number":8,"state":"open","draft":true,"body":"A long text.","html_url":"https://github.com/o/r/pull/8","head":{"label":"o:task/lexer"}}]`)(w, r)
 				return
 			}
 			reply(http.StatusOK, openPull)(w, r)
@@ -72,9 +65,9 @@ func TestTaskPulls_OneListForEachRepository(t *testing.T) {
 	archived := f.onBranch(t, repo, "task/old")
 	must(t, f.s.SetTaskArchived(t.Context(), archived, true))
 
-	want := map[uuid.UUID]pullEntry{
-		f.id:  {Number: 7, State: "open", URL: "https://github.com/o/r/pull/7"},
-		lexer: {Number: 8, State: "open", URL: "https://github.com/o/r/pull/8", Draft: true},
+	want := map[uuid.UUID]github.PullRequest{
+		f.id:  {Number: 7, Title: "Parser", Author: "me", State: "open", HTMLURL: "https://github.com/o/r/pull/7"},
+		lexer: {Number: 8, State: "open", HTMLURL: "https://github.com/o/r/pull/8", Draft: true},
 	}
 	if got := f.pulls(t); !maps.Equal(got, want) {
 		t.Errorf("pulls = %+v, want %+v", got, want)

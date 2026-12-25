@@ -182,6 +182,7 @@ type Handler struct {
 	// isolated to their personal/org scope; anonymous sees everything) in both
 	// local and cloud runs. Wired via SetCloudMode from the CLI.
 	cloudMode bool
+	version   string // of this server, for /api/config
 	// authURL caches the auth service base URL for /api/config responses so
 	// handlers don't call back into AuthProvider for every config request.
 	authURL string
@@ -285,7 +286,7 @@ func NewHandler(s *store.Store, r runner.Interface, configDir string, workspaces
 		},
 		reviewInFlight: make(map[uuid.UUID]struct{}),
 	}
-	oauthMgr := oauth.NewManager()
+	oauthMgr := oauth.NewManager(oauth.Providers()...)
 	oauthMgr.TokenWriter = newOAuthTokenWriter(h.envFile)
 	h.oauthManager = oauthMgr
 	h.cachedMaxParallel = newLazy(func() int {
@@ -712,7 +713,9 @@ func (h *Handler) AutotestEnabled() bool { return h.autotest.Load() }
 func (h *Handler) SetAutotest(enabled bool) { h.autotest.Store(enabled) }
 
 // ReviewEnabled returns whether adversarial verification (review) is active.
-func (h *Handler) ReviewEnabled() bool { return h.reviewEnabled.Load() }
+func (h *Handler) ReviewEnabled() bool {
+	return h.reviewEnabled.Load() && wadversarial.Supported.Load()
+}
 
 // SetReview enables or disables adversarial verification (review).
 func (h *Handler) SetReview(enabled bool) { h.reviewEnabled.Store(enabled) }

@@ -9,8 +9,10 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/adversarial/adversarialtest"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -58,23 +60,32 @@ func TestTaskDiff_IsTheSameForEveryReader(t *testing.T) {
 	wantReply(t, rec, http.StatusOK, "")
 	check("the diff view", decode[struct{ Diff string }](t, rec).Diff)
 
-	oneRoundReview(t, a, func(_ context.Context, cwd string) (string, error) {
-		for name, want := range map[string]string{
-			"committed.txt": "committed line\n", "file.txt": "edited line\n", "new.txt": "untracked line\n",
-		} {
-			if got, err := os.ReadFile(filepath.Join(cwd, name)); err != nil || string(got) != want {
-				t.Errorf("the critic's %s = %q, %v, want %q", name, got, err, want)
+	t.Run("critic", func(t *testing.T) {
+		adversarialtest.NeedEngine(t)
+		oneRoundReview(t, a, func(_ context.Context, cwd string) (string, error) {
+			for name, want := range map[string]string{
+				"committed.txt": "committed line\n", "file.txt": "edited line\n", "new.txt": "untracked line\n",
+			} {
+				if got, err := os.ReadFile(filepath.Join(cwd, name)); err != nil || string(got) != want {
+					t.Errorf("the critic's %s = %q, %v, want %q", name, got, err, want)
+				}
 			}
+			if _, err := os.Stat(filepath.Join(cwd, "gone.txt")); !os.IsNotExist(err) {
+				t.Error("the critic still has the deleted file")
+			}
+			return noAttacks, nil
+		})
+		var asked atomic.Bool
+		a.r.RunCriticRoundFn = criticPrompt(func(prompt string) {
+			asked.Store(true)
+			check("the critic", prompt)
+		}, a.r.RunCriticRoundFn)
+		wantReply(t, a.post(id, "/review", ""), http.StatusAccepted, "running")
+		a.settle(t)
+		if !asked.Load() {
+			t.Error("the critic was not asked")
 		}
-		if _, err := os.Stat(filepath.Join(cwd, "gone.txt")); !os.IsNotExist(err) {
-			t.Error("the critic still has the deleted file")
-		}
-		return noAttacks, nil
 	})
-	inner := a.r.RunCriticRoundFn
-	a.r.RunCriticRoundFn = criticPrompt(func(prompt string) { check("the critic", prompt) }, inner)
-	wantReply(t, a.post(id, "/review", ""), http.StatusAccepted, "running")
-	a.settle(t)
 
 	wantReply(t, a.post(id, "/test", ""), http.StatusOK, "testing")
 	run, _ := a.r.run(id)

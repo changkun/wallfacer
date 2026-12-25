@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package adversarial
+package adversarial_test
 
 import (
 	"context"
@@ -13,8 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/topos/adversarial"
+	toposadv "latere.ai/x/topos/adversarial"
 
+	"latere.ai/x/wallfacer/internal/adversarial"
+	"latere.ai/x/wallfacer/internal/adversarial/adversarialtest"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
@@ -66,6 +68,7 @@ func taskWorktree(t *testing.T) (repo string, siblings func() []string) {
 // and the session folder. It also checks where the critic ran and that its
 // throwaway worktree is gone afterwards.
 func TestEdge_VerifyReportsTheOpenAttack(t *testing.T) {
+	adversarialtest.NeedEngine(t)
 	repo, siblings := taskWorktree(t)
 	var prompt, cwd string
 	var sb harness.ID
@@ -79,7 +82,7 @@ func TestEdge_VerifyReportsTheOpenAttack(t *testing.T) {
 		},
 	}
 	stateDir := filepath.Join(t.TempDir(), "state")
-	res, err := NewReviewVerifier(mock, harness.Codex).Verify(context.Background(), VerifyInput{
+	res, err := adversarial.NewReviewVerifier(mock, harness.Codex).Verify(context.Background(), adversarial.VerifyInput{
 		TaskPrompt: "make add return the sum",
 		Criteria:   "add(1, 2) is 3",
 		SessionID:  "sess-1",
@@ -121,10 +124,11 @@ func TestEdge_VerifyReportsTheOpenAttack(t *testing.T) {
 // error comes back, that no critic starts without a throwaway worktree, and
 // that a failed debate leaves no worktree behind.
 func TestEdge_VerifyFailures(t *testing.T) {
+	adversarialtest.NeedEngine(t)
 	repo, siblings := taskWorktree(t)
 	criticErr := errors.New("critic crashed")
 	calls := 0
-	v := NewReviewVerifier(&runnertest.MockRunner{
+	v := adversarial.NewReviewVerifier(&runnertest.MockRunner{
 		RunCriticRoundFn: func(context.Context, string, harness.ID, string, time.Duration) (runner.CriticRoundResult, error) {
 			calls++
 			return runner.CriticRoundResult{}, criticErr
@@ -132,13 +136,13 @@ func TestEdge_VerifyFailures(t *testing.T) {
 	})
 
 	t.Run("no session to fork is a skip", func(t *testing.T) {
-		res, err := v.Verify(context.Background(), VerifyInput{Cwd: repo, StateDir: t.TempDir()})
+		res, err := v.Verify(context.Background(), adversarial.VerifyInput{Cwd: repo, StateDir: t.TempDir()})
 		if res != nil || err != nil {
 			t.Errorf("Verify = %v, %v, want nil, nil", res, err)
 		}
 	})
 	t.Run("no repository to copy", func(t *testing.T) {
-		res, err := v.Verify(context.Background(), VerifyInput{SessionID: "s", Cwd: t.TempDir(), StateDir: t.TempDir()})
+		res, err := v.Verify(context.Background(), adversarial.VerifyInput{SessionID: "s", Cwd: t.TempDir(), StateDir: t.TempDir()})
 		if res != nil || err == nil || !strings.Contains(err.Error(), "create critic worktree") {
 			t.Errorf("Verify = %v, %v, want the worktree error", res, err)
 		}
@@ -147,7 +151,7 @@ func TestEdge_VerifyFailures(t *testing.T) {
 		t.Fatalf("the critic ran %d times without a worktree of its own", calls)
 	}
 	t.Run("critic fails", func(t *testing.T) {
-		res, err := v.Verify(context.Background(), VerifyInput{
+		res, err := v.Verify(context.Background(), adversarial.VerifyInput{
 			SessionID: "s", Cwd: repo, StateDir: t.TempDir(), MaxRounds: 1,
 		})
 		if res != nil || !errors.Is(err, criticErr) {
@@ -162,10 +166,10 @@ func TestEdge_VerifyFailures(t *testing.T) {
 // TestEdge_NewSessionProposerNeedsASession checks that there is a proposer
 // exactly when there is a session to fork.
 func TestEdge_NewSessionProposerNeedsASession(t *testing.T) {
-	if p := NewSessionProposer("", t.TempDir()); p != nil {
+	if p := adversarial.NewSessionProposer("", t.TempDir()); p != nil {
 		t.Errorf("proposer without a session = %v, want nil", p)
 	}
-	if p := NewSessionProposer("sess", t.TempDir()); p == nil {
+	if p := adversarial.NewSessionProposer("sess", t.TempDir()); p == nil {
 		t.Error("no proposer for a session")
 	}
 }
@@ -177,13 +181,13 @@ func TestEdge_CriticRoundPassesDeadlineAndError(t *testing.T) {
 	wantErr := errors.New("launch refused")
 	for in, want := range map[time.Duration]time.Duration{0: 5 * time.Minute, time.Second: time.Second} {
 		var got time.Duration
-		c := NewHarnessCritic(&runnertest.MockRunner{
+		c := adversarial.NewHarnessCritic(&runnertest.MockRunner{
 			RunCriticRoundFn: func(_ context.Context, _ string, _ harness.ID, _ string, d time.Duration) (runner.CriticRoundResult, error) {
 				got = d
 				return runner.CriticRoundResult{}, wantErr
 			},
 		}, harness.Claude, "")
-		res, err := c.Round(context.Background(), adversarial.CriticInput{Deadline: in})
+		res, err := c.Round(context.Background(), toposadv.CriticInput{Deadline: in})
 		if res != nil || !errors.Is(err, wantErr) {
 			t.Errorf("Round = %v, %v, want the runner's error", res, err)
 		}

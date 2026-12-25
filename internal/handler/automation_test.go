@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/pkg/wait/waittest"
 
+	"latere.ai/x/wallfacer/internal/adversarial/adversarialtest"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -318,6 +319,7 @@ func TestAutomation_FailedCommitPausesSubmitting(t *testing.T) {
 // With reviews on, only a review without open attacks lets work be submitted,
 // and the test agent is not used for the same work.
 func TestAutomation_ReviewDecidesWhatIsSubmitted(t *testing.T) {
+	adversarialtest.NeedEngine(t)
 	repo := newRepo(t)
 	clean, attacked := addWorktree(t, repo, "task/clean"), addWorktree(t, repo, "task/attacked")
 	commitFile(t, attacked, "attack.txt", "x\n")
@@ -344,6 +346,7 @@ func TestAutomation_ReviewDecidesWhatIsSubmitted(t *testing.T) {
 }
 
 func TestAutomation_ReviewPausesAfterAFailure(t *testing.T) {
+	adversarialtest.NeedEngine(t)
 	repo := newRepo(t)
 	a := newAPI(t)
 	calls := 0
