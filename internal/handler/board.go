@@ -136,6 +136,7 @@ func (h *Handler) newBoard(id string, slot *boardSlot) (*Board, error) {
 		b.automate()
 	}
 	b.answerWaiting()
+	b.resumeSound()
 	return b, nil
 }
 

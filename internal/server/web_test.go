@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -81,24 +80,27 @@ func TestHome_IsTheConsoleOnceThereIsASignIn(t *testing.T) {
 	}
 }
 
-// The events and calendars of a person and what they are told stay on their computer. A
-// server for several people has no address for them, whoever asks.
-func TestWeb_HasNoSchedule(t *testing.T) {
+// The events and calendars of a person, what they are told, and what they record stay on
+// their computer. A server for several people has no address for them, whoever asks.
+func TestWeb_HasNothingOfAPerson(t *testing.T) {
 	mux, _ := webWith(t, company("https://wallfacer.example.com"))
-	asked := 0
-	for _, route := range apicontract.Routes {
-		if !slices.ContainsFunc([]string{"/api/schedule", "/api/calendars", "/api/notices"}, func(p string) bool { return strings.HasPrefix(route.Pattern, p) }) {
-			continue
+	for of, atLeast := range map[string]int{"/api/schedule": 1, "/api/calendars": 1, "/api/notices": 1, "/notes/{note}": 10, "/notes/{note}/sound": 6} {
+		asked := 0
+		for _, route := range apicontract.Routes {
+			if !strings.Contains(route.Pattern, of) {
+				continue
+			}
+			asked++
+			rec := httptest.NewRecorder()
+			address := strings.NewReplacer("{org}", "acme", "{workspace}", "w-1", "{note}", "n-1", "{side}", "me", "{proposal}", "p-1", "{id}", "e-1").Replace(route.Pattern)
+			mux.ServeHTTP(rec, httptest.NewRequest(route.Method, address, nil))
+			if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "unknown_endpoint") {
+				t.Errorf("%s %s = %d %s", route.Method, route.Pattern, rec.Code, rec.Body)
+			}
 		}
-		asked++
-		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, httptest.NewRequest(route.Method, strings.ReplaceAll(route.Pattern, "{id}", "e-1"), nil))
-		if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "unknown_endpoint") {
-			t.Errorf("%s %s = %d %s", route.Method, route.Pattern, rec.Code, rec.Body)
+		if asked < atLeast {
+			t.Errorf("only %d routes of %s were asked for", asked, of)
 		}
-	}
-	if asked < 3 {
-		t.Errorf("only %d routes of the schedule were asked for", asked)
 	}
 }
 

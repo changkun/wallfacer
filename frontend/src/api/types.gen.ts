@@ -1002,6 +1002,7 @@ export interface Note {
   event?: CalendarEvent;
   brief?: NoteBrief;
   write_up: NoteWriteUp;
+  sound?: NoteSound;
   proposals: NoteProposal[] | null;
 }
 
@@ -1092,12 +1093,43 @@ export interface NoteProposal {
 /** A Kind is what something to do should become. */
 export type NoteProposalKind = 'spec' | 'task';
 
+/** recordingStart is a recording that has begun. */
+export interface NoteRecording {
+  note: Note;
+  /** its ID, which the sound of it names */
+  recording: string;
+}
+
 /** A Reference names a note as it was called then. It may have been deleted since. */
 export interface NoteReference {
   id: string;
   title: string;
   at: string;
 }
+
+/** A Sound is what was recorded for a note, and how far it is written down. */
+export interface NoteSound {
+  state: NoteSoundState;
+  /** when the state began */
+  since?: string;
+  /** Problem is why it is not written down, or a part of it. */
+  problem?: SpeechProblem;
+  /**
+   * Seconds is how long all is that was recorded, and Heard how much of it is in the
+   * transcript. Both go on to count sound that is deleted.
+   */
+  seconds?: number;
+  heard?: number;
+  /** Done is how far the listener is, from 0 to 1. */
+  done?: number;
+  /** Missing is how many parts the transcript says it does not have. */
+  missing?: number;
+  /** Until is when the sound is deleted. Without it, that is up to the person. */
+  until?: string;
+}
+
+/** A SoundState says what happens to the sound of a note. */
+export type NoteSoundState = '' | 'failed' | 'kept' | 'listening' | 'recording' | 'waiting';
 
 /** noteTranscript is what was said. */
 export interface NoteTranscript {
@@ -1598,6 +1630,8 @@ export interface ServerSettings {
   review_supported: boolean;
   terminal_enabled: boolean;
   agent_session_window_days: number;
+  /** whether something is chosen that writes down what is said */
+  speech: boolean;
   auth_enabled: boolean;
   auth_redirect_enabled: boolean;
   auth_url?: string;
@@ -1891,6 +1925,9 @@ export interface SignInService {
   id: string;
   name: string;
 }
+
+/** Keep is how long the sound of a note stays after its transcript is there. */
+export type SoundKeep = 'month' | 'not' | 'note' | 'week';
 
 /**
  * SpanResult holds the paired timing data for a single execution span.
@@ -2186,6 +2223,21 @@ export interface SpecUndispatchResult {
   undispatched: SpecTask[] | null;
   errors: SpecRefusal[] | null;
 }
+
+/** By is who writes down what is said. */
+export type SpeechBy = 'nobody' | 'program' | 'service';
+
+/** A Model is a file that whisper-cli can use. */
+export interface SpeechModel {
+  path: string;
+  /** as whisper.cpp calls it: "large-v3-turbo" */
+  name: string;
+  /** bytes */
+  size: number;
+}
+
+/** A Problem is why nothing was written down. */
+export type SpeechProblem = 'failed' | 'limited' | 'no_model' | 'no_program' | 'nobody' | 'not_there' | 'refused' | 'silent' | 'too_long' | 'unfit' | 'unreachable';
 
 /** statusAnswer says in a word what a request set off. */
 export interface StatusAnswer {

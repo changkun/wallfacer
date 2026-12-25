@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/speech"
 )
 
@@ -90,7 +91,7 @@ func whisper(does string, args []string) int {
 	for i, l := range lines {
 		segments[i].Offsets.From, segments[i].Text = l.At.Milliseconds(), l.Text
 	}
-	answer, err := json.Marshal(map[string]any{"systeminfo": "stand-in", "transcription": segments})
+	answer, err := json.Marshal(map[string]any{"systeminfo": "stand-in", "transcription": segments}, jsonopt.Write)
 	if err != nil || os.WriteFile(after("-of")+".json", answer, 0o600) != nil {
 		return 1
 	}
@@ -141,6 +142,9 @@ func (p Program) Calls(t testing.TB) [][]string {
 type Service struct {
 	*httptest.Server
 
+	// Before is called before each answer, when the test has set it.
+	Before func()
+
 	mu       sync.Mutex
 	statuses []int
 	asked    []Request
@@ -182,16 +186,20 @@ func (s *Service) answer(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	s.asked = append(s.asked, req)
+	before := s.Before
 	status := http.StatusOK
 	if len(s.statuses) > 0 {
 		status, s.statuses = s.statuses[0], s.statuses[1:]
 	}
 	s.mu.Unlock()
+	if before != nil {
+		before()
+	}
 	if status != http.StatusOK {
 		http.Error(w, `{"error":{"message":"no, `+req.Key+`"}}`, status)
 		return
 	}
-	_ = json.MarshalWrite(w, map[string]string{"text": textOf(heard(req.Sound))})
+	_ = json.MarshalWrite(w, map[string]string{"text": textOf(heard(req.Sound))}, jsonopt.Write)
 }
 
 // Asked returns what it was asked until now.

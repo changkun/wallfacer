@@ -152,6 +152,11 @@ const (
 	// BodyLimitFile caps saving a file in the explorer, which takes files of up
 	// to 2 MiB. A character can take six bytes in JSON.
 	BodyLimitFile int64 = 13 << 20 // 13 MiB
+	// BodyLimitSound caps a part of a recording. The console sends 32,000 bytes for each
+	// second, and more at once after the server was away.
+	BodyLimitSound int64 = 2 << 20 // 2 MiB
+	// BodyLimitDictation caps what somebody says in place of typing: 5 minutes.
+	BodyLimitDictation int64 = 10 << 20 // 10 MiB
 )
 
 // ExplorerMaxFileSize is the maximum file size the explorer will read (2 MiB).

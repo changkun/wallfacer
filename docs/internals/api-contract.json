@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 198,
+  "route_count": 204,
   "routes": [
     {
       "method": "GET",
@@ -753,6 +753,61 @@
       "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/brief",
       "name": "WriteNoteBrief",
       "description": "Have an agent without tools write a brief about the event of a note. The answer comes at once.",
+      "tags": [
+        "notes"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/sound",
+      "name": "RecordNote",
+      "description": "Begin to record a note.",
+      "tags": [
+        "notes"
+      ]
+    },
+    {
+      "method": "PUT",
+      "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/sound/{side}",
+      "name": "AddNoteSound",
+      "description": "Write samples of the side me or others (16 bits, 16,000 a second) into the recording ?recording=, beginning with sample ?at=.",
+      "tags": [
+        "notes"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/sound/stop",
+      "name": "EndNoteRecording",
+      "description": "End a recording and have it written down. Without its ID, that is the one that goes on.",
+      "tags": [
+        "notes"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/sound/transcribe",
+      "name": "HearNote",
+      "description": "Have the sound of a note written down that was not, or not all of it. The answer comes at once.",
+      "tags": [
+        "notes"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/sound",
+      "name": "PlayNoteSound",
+      "description": "The sound of a note as a WAV file with both sides in it, while it is kept. A part of it can be asked for.",
+      "tags": [
+        "notes"
+      ],
+      "key_in_url": true
+    },
+    {
+      "method": "DELETE",
+      "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/sound",
+      "name": "DeleteNoteSound",
+      "description": "Delete the sound of a note. Its transcript stays.",
       "tags": [
         "notes"
       ]

@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/oauth"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping"
+	"latere.ai/x/wallfacer/internal/speech"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -58,6 +59,10 @@ type Handler struct {
 	github *github.Connection
 	// shipped keeps what GitHub said about the branches of repositories.
 	shipped *shipping.States
+	// speech is what writes down what is said. Nil until SetSpeech.
+	speech *speech.Choice
+	// hearing is held by the one note whose sound is being written down.
+	hearing chan struct{}
 	// releases are those that are being made.
 	releases releases
 
@@ -106,6 +111,7 @@ func NewHandler(workspaces *workspace.Manager, r runner.Interface, configDir str
 		commitsBehindCache: newCommitsBehindCache(constants.CommitsBehindCacheTTL),
 		fileIndex:          newFileIndex(),
 		shipped:            shipping.NewStates(nil),
+		hearing:            make(chan struct{}, 1),
 		startTime:          time.Now(),
 		reg:                reg,
 		sandboxTestPassed: map[harness.ID]bool{

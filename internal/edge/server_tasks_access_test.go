@@ -110,7 +110,7 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 		"GetFiles", "GetConfig", "ListWorkspaces", "GetWorkspace",
 		"ListAgents", "GetAgent", "ListFlows", "GetFlow", "ListDefinitionProblems",
 		"GetSpecTree", "SpecTreeStream", "StaleCandidates", "ListSpecComments", "StreamSpecComments", "GetCoordinationStatus",
-		"ListNotes", "GetNote", "GetNoteTranscript", "ListArtifacts", "ServeArtifact", "ListDocs", "GetDoc", "SearchDocs", "ServeDocAsset",
+		"ListNotes", "GetNote", "GetNoteTranscript", "PlayNoteSound", "ListArtifacts", "ServeArtifact", "ListDocs", "GetDoc", "SearchDocs", "ServeDocAsset",
 		"HandleTerminalWS", "GetAgentSessionStatus", "GetAgentCommands",
 		"GetShippingProposals", "ReleaseRuns", "ShippingChecks", "ShippingCheckLog", "ShippingReviews",
 		"GetEnvConfig", "ListSystemPrompts", "GetSystemPrompt", "GetWhiteboard",

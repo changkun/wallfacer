@@ -37,8 +37,11 @@ var (
 )
 
 // Notes returns the notes of the workspace.
-func (b *Board) Notes() notes.Folder {
-	return notes.Of(filepath.Join(b.workspace.DataDir, b.key))
+func (b *Board) Notes() notes.Folder { return b.notesOf(b.key) }
+
+// notesOf returns the notes of the workspace whose data have this name.
+func (h *Handler) notesOf(key string) notes.Folder {
+	return notes.Of(filepath.Join(h.workspace.DataDir, key))
 }
 
 // tellOfNotes is what an agent of the workspace is told of its notes.
@@ -60,7 +63,9 @@ func failNote(w http.ResponseWriter, r *http.Request, err error, otherwise failu
 		notes.ErrNotFound: failNoteNotFound, notes.ErrRecord: failNoteRecord, notes.ErrNoProposal: failProposalNotFound,
 		notes.ErrTooLong: failTranscriptTooLong, notes.ErrNotText: failTranscriptNotText, notes.ErrNoWords: failTranscriptEmpty,
 		notes.ErrWriting: failNoteWriting, notes.ErrWritten: failNoteWritten, notes.ErrEmpty: failNoteEmpty,
-		notes.ErrNoEvent: failNoteNoEvent,
+		notes.ErrNoEvent:   failNoteNoEvent,
+		notes.ErrRecording: failNoteRecording, notes.ErrNotRecording: failNoteNotRecording, notes.ErrNoSound: failNoteNoSound,
+		notes.ErrHeard: failNoteHeard, notes.ErrSoundPlace: failSoundPlace, notes.ErrSoundLong: failSoundTooLong, notes.ErrSoundFull: failSoundNoSpace,
 	} {
 		if errors.Is(err, known) {
 			fail(w, r, f, err)

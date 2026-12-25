@@ -80,6 +80,7 @@ type configResponse struct {
 	ReviewSupported        bool `json:"review_supported"` // whether reviews run on this computer; not on Windows
 	TerminalEnabled        bool `json:"terminal_enabled"`
 	AgentSessionWindowDays int  `json:"agent_session_window_days"`
+	Speech                 bool `json:"speech"` // whether something is chosen that writes down what is said
 
 	AuthEnabled         bool   `json:"auth_enabled"`
 	AuthRedirectEnabled bool   `json:"auth_redirect_enabled"`
@@ -110,6 +111,7 @@ func (h *Handler) serverSettings() configResponse {
 		ReviewSupported:        wadversarial.Supported.Load(),
 		TerminalEnabled:        true,
 		AgentSessionWindowDays: 30,
+		Speech:                 h.speechChosen(),
 		AuthEnabled:            signIn.Offered,
 		AuthRedirectEnabled:    signIn.ByRedirect,
 		AuthURL:                signIn.URL,

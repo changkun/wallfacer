@@ -519,6 +519,37 @@ var Routes = []Route{
 		Tags:        []string{"notes"},
 	},
 	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/notes/{note}/sound", Name: "RecordNote",
+		Description: "Begin to record a note.",
+		Tags:        []string{"notes"},
+	},
+	{
+		Method: http.MethodPut, Pattern: InWorkspace + "/notes/{note}/sound/{side}", Name: "AddNoteSound",
+		Description: "Write samples of the side me or others (16 bits, 16,000 a second) into the recording ?recording=, beginning with sample ?at=.",
+		Tags:        []string{"notes"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/notes/{note}/sound/stop", Name: "EndNoteRecording",
+		Description: "End a recording and have it written down. Without its ID, that is the one that goes on.",
+		Tags:        []string{"notes"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/notes/{note}/sound/transcribe", Name: "HearNote",
+		Description: "Have the sound of a note written down that was not, or not all of it. The answer comes at once.",
+		Tags:        []string{"notes"},
+	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/notes/{note}/sound", Name: "PlayNoteSound",
+		Description: "The sound of a note as a WAV file with both sides in it, while it is kept. A part of it can be asked for.",
+		Tags:        []string{"notes"},
+		KeyInURL:    true,
+	},
+	{
+		Method: http.MethodDelete, Pattern: InWorkspace + "/notes/{note}/sound", Name: "DeleteNoteSound",
+		Description: "Delete the sound of a note. Its transcript stays.",
+		Tags:        []string{"notes"},
+	},
+	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/notes/{note}/write-up", Name: "WriteUpNote",
 		Description: "Have an agent without tools write a note up. The answer comes at once.",
 		Tags:        []string{"notes"},
