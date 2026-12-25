@@ -26,6 +26,9 @@ const (
 	NotPermitted ProblemCode = "not_permitted"  // macOS does not let that program read calendars
 	WriteOnly    ProblemCode = "write_only"     // macOS lets it only add events
 	NoAnswer     ProblemCode = "no_answer"      // nobody has answered the question of macOS or Google
+	Denied       ProblemCode = "denied"         // the person did not allow everything that Google asked for
+	BadApp       ProblemCode = "bad_app"        // Google does not know the app, or its secret is another one
+	APIOff       ProblemCode = "api_off"        // the app of the person is not set up to read calendars
 	NotKept      ProblemCode = "not_kept"       // what is needed to read them is not on this computer any more
 	Failed       ProblemCode = "failed"         // anything else; the log of the server has it
 )

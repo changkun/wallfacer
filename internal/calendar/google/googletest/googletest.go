@@ -1,0 +1,262 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+// Package googletest is a Google for tests, with the sign-in and the calendars of one
+// person.
+package googletest
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+
+	"latere.ai/x/pkg/httpjson"
+
+	"latere.ai/x/wallfacer/internal/calendar/google"
+	"latere.ai/x/wallfacer/internal/oauth"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+)
+
+// Server is a Google that knows one app. Set its fields before it is asked.
+type Server struct {
+	*httptest.Server
+	Service google.Service
+	App     google.App
+
+	Denies    bool     // the person does not allow it
+	Leaves    string   // a scope that the person does not allow, by its last part
+	Calendars []string // entries of the list, as JSON
+	Page      int      // how many items a page has, 0 for all
+
+	mu       sync.Mutex
+	made     int
+	codes    map[string]url.Values // the question for which each code was given
+	refresh  map[string]bool       // the connections that are valid
+	access   map[string]bool
+	events   map[string][]string // of each calendar, as JSON
+	requests []string            // the paths that were asked for, and the queries of the API
+	refuse   http.HandlerFunc
+}
+
+// New starts a Google that ends with the test.
+func New(t testing.TB) *Server {
+	t.Helper()
+	s := &Server{
+		App:   google.App{ClientID: "1.apps.example.com", ClientSecret: "not-so-secret"},
+		codes: map[string]url.Values{}, refresh: map[string]bool{}, access: map[string]bool{}, events: map[string][]string{},
+		Calendars: []string{`{"id":"ana@example.com","summary":"ana@example.com","backgroundColor":"#0b8043","accessRole":"owner","primary":true,"selected":true}`},
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /auth", s.authorize)
+	mux.HandleFunc("POST /token", s.token)
+	mux.HandleFunc("POST /revoke", s.revoke)
+	mux.HandleFunc("GET /v3/users/me/calendarList", s.api(func(*http.Request) []string { return s.Calendars }))
+	mux.HandleFunc("GET /v3/calendars/{id}/events", s.api(func(r *http.Request) []string { return s.events[r.PathValue("id")] }))
+	s.Server = httptest.NewServer(mux)
+	t.Cleanup(s.Close)
+	s.Service = google.Service{Authorize: s.URL + "/auth", Token: s.URL + "/token", Revoke: s.URL + "/revoke", API: s.URL + "/v3"}
+	return s
+}
+
+// SetEvents gives a calendar its events, as JSON.
+func (s *Server) SetEvents(calendar string, events ...string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.events[calendar] = events
+}
+
+// Refuse has the API answer with refuse, until it is called with nil.
+func (s *Server) Refuse(refuse http.HandlerFunc) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refuse = refuse
+}
+
+// Expire ends the tokens for requests, before their time.
+func (s *Server) Expire() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	clear(s.access)
+}
+
+// End ends the connections, as Google does with those of an app in testing.
+func (s *Server) End() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	clear(s.refresh)
+	clear(s.access)
+}
+
+// Connected returns how many connections are valid.
+func (s *Server) Connected() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.refresh)
+}
+
+// Requests returns what was asked for, in the order of it.
+func (s *Server) Requests() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.requests)
+}
+
+// Browse does what the browser and the person do with an address of the sign-in. It does
+// not wait for them, but the end of the test does.
+func (s *Server) Browse(t testing.TB, address string) {
+	t.Helper()
+	done := make(chan struct{})
+	t.Cleanup(func() { <-done })
+	go func() {
+		defer close(done)
+		// The context of the test ends before its cleanup.
+		req, err := http.NewRequestWithContext(context.WithoutCancel(t.Context()), http.MethodGet, address, nil)
+		if err != nil {
+			t.Errorf("open a page: %v", err)
+			return
+		}
+		resp, err := s.Client().Do(req)
+		if err != nil {
+			t.Errorf("open a page: %v", err)
+			return
+		}
+		_ = resp.Body.Close()
+	}()
+}
+
+func (s *Server) next(what string) string {
+	s.made++
+	return fmt.Sprintf("%s-%d", what, s.made)
+}
+
+// authorize sends the browser back with a code, or shows a page of its own when the
+// question is not as it should be.
+func (s *Server) authorize(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.requests = append(s.requests, r.URL.Path)
+	q := r.URL.Query()
+	back, err := url.Parse(q.Get("redirect_uri"))
+	if err != nil || back.Hostname() != "127.0.0.1" || back.Scheme != "http" || q.Get("client_id") != s.App.ClientID ||
+		q.Get("response_type") != "code" || q.Get("code_challenge_method") != "S256" || q.Get("access_type") != "offline" || q.Get("prompt") != "consent" {
+		http.Error(w, "Error 400: invalid_request", http.StatusBadRequest)
+		return
+	}
+	answer := url.Values{"state": {q.Get("state")}}
+	if s.Denies {
+		answer.Set("error", "access_denied")
+	} else {
+		code := s.next("code")
+		s.codes[code] = q
+		answer.Set("code", code)
+	}
+	back.RawQuery = answer.Encode()
+	http.Redirect(w, r, back.String(), http.StatusFound)
+}
+
+func (s *Server) token(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.requests = append(s.requests, r.URL.Path)
+	refuse := func(code string) { httpjson.Write(w, http.StatusBadRequest, map[string]string{"error": code}) }
+	if r.PostFormValue("client_id") != s.App.ClientID || r.PostFormValue("client_secret") != s.App.ClientSecret {
+		httpjson.Write(w, http.StatusUnauthorized, map[string]string{"error": "invalid_client"})
+		return
+	}
+	answer := map[string]any{"expires_in": 3599, "token_type": "Bearer"}
+	switch r.PostFormValue("grant_type") {
+	case "authorization_code":
+		q, ok := s.codes[r.PostFormValue("code")]
+		delete(s.codes, r.PostFormValue("code"))
+		if !ok || q.Get("redirect_uri") != r.PostFormValue("redirect_uri") || q.Get("code_challenge") != oauth.S256Challenge(r.PostFormValue("code_verifier")) {
+			refuse("invalid_grant")
+			return
+		}
+		allowed := slices.DeleteFunc(strings.Fields(q.Get("scope")), func(scope string) bool { return s.Leaves != "" && strings.HasSuffix(scope, s.Leaves) })
+		refresh := s.next("refresh")
+		s.refresh[refresh] = true
+		answer["refresh_token"], answer["scope"] = refresh, strings.Join(allowed, " ")
+	case "refresh_token":
+		if !s.refresh[r.PostFormValue("refresh_token")] {
+			refuse("invalid_grant")
+			return
+		}
+	default:
+		refuse("unsupported_grant_type")
+		return
+	}
+	access := s.next("access")
+	s.access[access] = true
+	answer["access_token"] = access
+	httpjson.Write(w, http.StatusOK, answer)
+}
+
+func (s *Server) revoke(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.requests = append(s.requests, r.URL.Path)
+	if !s.refresh[r.PostFormValue("token")] {
+		httpjson.Write(w, http.StatusBadRequest, map[string]string{"error": "invalid_token"})
+		return
+	}
+	delete(s.refresh, r.PostFormValue("token"))
+	clear(s.access)
+}
+
+// api answers with a page of a list to whoever has a valid token.
+func (s *Server) api(items func(r *http.Request) []string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.requests = append(s.requests, strings.TrimPrefix(r.URL.Path, "/v3")+"?"+r.URL.RawQuery)
+		if !s.access[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")] {
+			Fail(w, http.StatusUnauthorized, "authError")
+			return
+		}
+		if s.refuse != nil {
+			s.refuse(w, r)
+			return
+		}
+		all := items(r)
+		first, _ := strconv.Atoi(r.URL.Query().Get("pageToken")) // 0 for the first page
+		size := s.Page
+		if size == 0 {
+			size = len(all)
+		}
+		end := min(first+size, len(all))
+		answer := struct {
+			Items []jsontext.Value `json:"items"`
+			Next  string           `json:"nextPageToken,omitempty"`
+		}{}
+		for _, item := range all[first:end] {
+			answer.Items = append(answer.Items, jsontext.Value(item))
+		}
+		if end < len(all) {
+			answer.Next = strconv.Itoa(end)
+		}
+		httpjson.Write(w, http.StatusOK, answer)
+	}
+}
+
+// Fail writes an error as the API does.
+func Fail(w http.ResponseWriter, status int, reason string) {
+	raw, err := json.Marshal(map[string]any{"error": map[string]any{
+		"code": status, "message": "No.", "errors": []map[string]string{{"domain": "usageLimits", "reason": reason, "message": "No."}},
+	}}, jsonopt.Write)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_, _ = w.Write(raw)
+}
