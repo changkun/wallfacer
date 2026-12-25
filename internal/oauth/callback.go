@@ -6,6 +6,7 @@ package oauth
 import (
 	"context"
 	"fmt"
+	"html"
 	"net"
 	"net/http"
 	"sync"
@@ -82,7 +83,7 @@ func NewCallbackServer(ctx context.Context, port int, callbackPath string) (*Cal
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		if result.Error != "" {
 			w.WriteHeader(http.StatusBadRequest)
-			_, _ = fmt.Fprintf(w, callbackPageHTML, "Authorization failed: "+result.Error+". "+result.ErrorDescription)
+			_, _ = fmt.Fprintf(w, callbackPageHTML, html.EscapeString("Authorization failed: "+result.Error+". "+result.ErrorDescription))
 		} else {
 			_, _ = fmt.Fprintf(w, callbackPageHTML, "Authorization successful. You can close this tab.")
 		}
