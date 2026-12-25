@@ -253,8 +253,8 @@ func (r *Runner) runTaskAgent(ctx context.Context, role AgentRole, task *store.T
 	return res, err
 }
 
-// isCancelled reports whether the user has cancelled the task.
+// isCancelled reports whether the user has cancelled or deleted the task.
 func (r *Runner) isCancelled(taskID uuid.UUID) bool {
 	task, err := r.taskStore(taskID).GetTask(r.shutdownCtx, taskID)
-	return err == nil && task.Status == store.TaskStatusCancelled
+	return err != nil || task.Status == store.TaskStatusCancelled
 }
