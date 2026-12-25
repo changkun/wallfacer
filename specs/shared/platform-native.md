@@ -192,5 +192,6 @@ the platform's catalog.
 ## Non-goals
 
 - Renaming the product or moving its address.
-- Changing the spec lifecycle, the commit pipeline, or the worktree model.
+- Changing the spec lifecycle, the commit pipeline, or the worktree model. The
+  commit pipeline has a spec of its own, the [landing queue](../intent/landing-queue.md).
 - A hosted board. It waits on decision 3's design.
