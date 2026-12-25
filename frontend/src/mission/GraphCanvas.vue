@@ -3,12 +3,12 @@
 // what comes first to what comes after. It starts with everything in sight; it
 // is moved by dragging or scrolling, zoomed with two fingers, the wheel or the
 // buttons, and walked through with the arrow keys.
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
 import type { GraphEdge, GraphNode } from '../api/types';
 import AppIcon from '../ui/AppIcon.vue';
 import { stateOf, type Graph } from './graph';
 import { layout } from './layout';
-import { BELOW, LINE, namesWithRoom } from './names';
+import { BELOW, LINE, namesWithRoom, type WidthOf } from './names';
 import { fit, MARGIN, neighbour, reveal, zoom, type Point, type View } from './view';
 
 const props = defineProps<{
@@ -54,9 +54,24 @@ function measure() {
   if (!moved.size) place();
   showAll();
 }
+/** Measures a name in the typeface of the page, once that is loaded. */
+const widthOf = shallowRef<WidthOf>();
+async function measureText() {
+  const pen = document.createElement('canvas').getContext('2d');
+  if (!pen) return;
+  await document.fonts?.ready;
+  if (!area.value) return;
+  pen.font = `500 11px ${getComputedStyle(area.value).fontFamily}`;
+  const known = new Map<string, number>();
+  widthOf.value = (text) => {
+    if (!known.has(text)) known.set(text, pen.measureText(text).width);
+    return known.get(text)!;
+  };
+}
 let resized: ResizeObserver | undefined;
 onMounted(() => {
   measure();
+  void measureText();
   resized = new ResizeObserver(measure);
   resized.observe(area.value!);
 });
@@ -82,7 +97,7 @@ const names = computed(() => {
     return props.ready.has(n.id) ? 3 : 4;
   };
   const nodes = [...props.graph.nodes].sort((a, b) => weight(a) - weight(b));
-  return namesWithRoom(nodes.map((n) => ({ id: n.id, name: n.label, point: spot(n.id), always: weight(n) === 0 })));
+  return namesWithRoom(nodes.map((n) => ({ id: n.id, name: n.label, point: spot(n.id), always: weight(n) === 0 })), widthOf.value);
 });
 
 const chain = computed(() => new Set(props.graph.critical.slice(1).map((id, i) => `${props.graph.critical[i]}>${id}`)));
