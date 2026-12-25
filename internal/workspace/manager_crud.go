@@ -91,6 +91,7 @@ func (m *Manager) resolveWorkspaceForPaths(validated []string) (Workspace, error
 				ws.CreatedAt = now
 			}
 			ws.UpdatedAt = now
+			ws.OpenedAt = now
 			reordered := append([]Workspace{ws}, groups[:i]...)
 			reordered = append(reordered, groups[i+1:]...)
 			return reordered, nil
@@ -101,6 +102,7 @@ func (m *Manager) resolveWorkspaceForPaths(validated []string) (Workspace, error
 			DataKey:   prompts.WorkspaceDataKey(validated),
 			CreatedAt: now,
 			UpdatedAt: now,
+			OpenedAt:  now,
 		}
 		return append([]Workspace{ws}, groups...), nil
 	})
@@ -300,6 +302,7 @@ type Switches struct {
 // SwitchesOf returns the stored switches of the workspace that snap shows. None
 // of them is set when it has not been stored.
 func (m *Manager) SwitchesOf(snap Snapshot) (Switches, error) {
+		ws.OpenedAt = now
 	groups, err := LoadGroups(m.configDir)
 	if err != nil {
 		return Switches{}, err
@@ -467,13 +470,16 @@ func (m *Manager) wipeWorkspaceData(dataKey string) {
 	}
 }
 
-// ListWorkspaces returns the workspaces visible to p (nil = local, sees all).
+// ListWorkspaces returns the workspaces visible to p (nil = local, sees all),
+// the one opened last first.
 func (m *Manager) ListWorkspaces(p *Principal) ([]Workspace, error) {
 	groups, err := LoadGroups(m.configDir)
 	if err != nil {
 		return nil, err
 	}
-	return WorkspacesForPrincipal(groups, p), nil
+	visible := WorkspacesForPrincipal(groups, p)
+	lastOpenedFirst(visible)
+	return visible, nil
 }
 
 // WorkspaceByID returns the workspace with the given id, if present.

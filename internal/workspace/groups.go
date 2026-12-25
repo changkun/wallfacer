@@ -70,6 +70,9 @@ type Workspace struct {
 	// legacy records.
 	CreatedAt string `json:"created_at,omitempty"`
 	UpdatedAt string `json:"updated_at,omitempty"`
+	// OpenedAt is when the workspace was opened last, in RFC3339 and UTC. It is
+	// empty for one that was never opened, or not since this field exists.
+	OpenedAt string `json:"opened_at,omitempty"`
 }
 
 // UnmarshalJSON accepts both the current `folders` key and the legacy
@@ -169,6 +172,13 @@ func NormalizeGroups(groups []Workspace) []Workspace {
 		out = append(out, normalized)
 	}
 	return out
+}
+
+// lastOpenedFirst sorts groups by the time each was opened last. Those opened
+// within the same second, and those without a time, keep their order, which is
+// right for the former because opening a workspace moves it to the front.
+func lastOpenedFirst(groups []Workspace) {
+	slices.SortStableFunc(groups, func(a, b Workspace) int { return strings.Compare(b.OpenedAt, a.OpenedAt) })
 }
 
 // Principal is the minimal identity surface for workspace visibility.
