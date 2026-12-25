@@ -519,10 +519,10 @@ var (
 	ErrNotFound = errors.New("workspace not found")
 	// ErrNoFolder is returned when a workspace would be left without a folder.
 	ErrNoFolder = errors.New("a workspace needs at least one folder")
-	// ErrPathNotAbsolute and ErrNotAFolder are what a [FolderError] has as its
-	// Err, beside the errors of the file system.
+	// ErrPathNotAbsolute is the Err of a [FolderError] for a relative path.
 	ErrPathNotAbsolute = errors.New("the path is not absolute")
-	ErrNotAFolder      = errors.New("not a folder")
+	// ErrNotAFolder is the Err of a [FolderError] for a path that leads to a file.
+	ErrNotAFolder = errors.New("not a folder")
 )
 
 // FolderError is returned for a folder that a workspace cannot have, because
