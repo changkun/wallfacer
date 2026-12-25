@@ -660,6 +660,14 @@ you could do before you can still do.
   port the sign-in needs, and works again when the port is free. It answered with
   an internal error.
 
+- The website describes Wallfacer as it is, in English and in Chinese, and
+  gives the install command of the README. Its titles, descriptions and the
+  page for an unknown address follow the language, and the copy button says
+  when the browser does not let it copy.
+
+- A cost reads the same on every screen, "$15.08". Only one below a cent has
+  more digits, "$0.0042". Tables wrote "$15.0800" beside a total of "$18.79".
+
 ## v0.6.1 - 2026-09-26
 
 ### Fixed
