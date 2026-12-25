@@ -96,7 +96,7 @@ Steps 2 to 5 are on [Task Lifecycle](task-lifecycle.md), step 6 is on [Working C
 - **A state changes only through the store**, which refuses a change that its table does not allow. A run that was overtaken, for example by a cancel, notices it there.
 - **What a person sees is on disk.** After a crash the next start reads it and settles every task that was in the middle of something, see [Crash Recovery](task-lifecycle.md#crash-recovery).
 - **The store tells of every change of a task**, and whoever needs to know subscribes. Watchers also look at fixed intervals, in case a change was missed.
-- **An answer to a failed request** has a stable code, one sentence for the person, and the cause for a developer. `internal/handler/failure.go` writes it. The check for an administrator in `internal/auth` answers in a form of its own.
+- **An answer to a failed request** has a stable code, one sentence for the person, and the cause for a developer. `internal/handler/failure.go` writes it. [Refusals](api-and-transport.md#refusals) shows the form.
 
 ### What Runs at the Same Time
 
@@ -131,7 +131,7 @@ The board does not ask again and again for tasks. `shell/useLiveTasks.ts` opens 
 - **The log** goes to standard output. `internal/logger` has one logger for each part, so each line names where it comes from. `--log-format json` writes it for programs.
 - **The events of a task** say everything that happened to it, and can be read in the console or with `GET /api/tasks/{id}/events`.
 - **The files of a task** hold the raw output of each turn, see [Where the Files Are](data-and-storage.md#where-the-files-are).
-- **Metrics** are at `/metrics`, see the [metrics reference](api-and-transport.md#metrics-reference).
+- **Metrics** are at `/metrics`, see [Metrics](api-and-transport.md#metrics).
 
 ## Where to Start
 
