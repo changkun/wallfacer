@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package handler
+package failure
 
 import (
 	"net/http"
@@ -9,16 +9,16 @@ import (
 )
 
 var (
-	failUnknownEndpoint = newFailure(http.StatusNotFound, "unknown_endpoint",
+	unknownEndpoint = New(http.StatusNotFound, "unknown_endpoint",
 		"This server has no such endpoint. Reload the page, or update Wallfacer.")
-	failMethodNotAllowed = newFailure(http.StatusMethodNotAllowed, "method_not_allowed",
+	methodNotAllowed = New(http.StatusMethodNotAllowed, "method_not_allowed",
 		"This server does not take this kind of request here. Reload the page, or update Wallfacer.")
 )
 
-// MountUnknownAPI answers every address under /api/ that mux has no route for.
+// MountUnknown answers every address under /api/ that mux has no route for.
 // Without it such an address gets the page of the console, which a client takes
 // for a success. A known address with another method is 405.
-func MountUnknownAPI(mux *http.ServeMux) {
+func MountUnknown(mux *http.ServeMux) {
 	methods := []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete}
 	unknown := func(method string) string { return method + " /api/" }
 	refuse := func(w http.ResponseWriter, r *http.Request) {
@@ -34,11 +34,11 @@ func MountUnknownAPI(mux *http.ServeMux) {
 			}
 		}
 		if len(allowed) == 0 {
-			fail(w, r, failUnknownEndpoint, nil)
+			unknownEndpoint.Answer(w, r, nil)
 			return
 		}
 		w.Header().Set("Allow", strings.Join(allowed, ", "))
-		fail(w, r, failMethodNotAllowed, nil)
+		methodNotAllowed.Answer(w, r, nil)
 	}
 	// One pattern per method, since one for all of them conflicts with the
 	// "GET /" of the console. The one for GET takes HEAD as well.

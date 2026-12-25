@@ -22,7 +22,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/coordinator"
-	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/failure"
 )
 
 // RunWeb implements `wallfacer web`, the server that passes comments on specs
@@ -53,7 +53,7 @@ func runWeb(args []string) error {
 	mux.HandleFunc("GET /{$}", serveWebHome)
 	mountCoordinator(mux, logger)
 	mountWebProbes(mux)
-	handler.MountUnknownAPI(mux)
+	failure.MountUnknown(mux)
 
 	// otel.Handler wraps the mux with server-request tracing/metrics and the
 	// X-Trace-Id response header.
@@ -83,7 +83,7 @@ func mountCoordinator(mux *http.ServeMux, logger *slog.Logger) {
 	registry := coordinator.NewRegistry()
 	coord := coordinator.NewCoordinator(registry)
 	coord.SetCommentService(coordinator.NewCommentService(newCommentStore(context.Background(), logger), registry))
-	mux.Handle("GET "+coordinatorPath, auth.Auth(webValidator(), handler.RefuseSignedOut, http.HandlerFunc(coord.HandleWS)))
+	mux.Handle("GET "+coordinatorPath, auth.Auth(webValidator(), failure.SignInRequired.Answer, http.HandlerFunc(coord.HandleWS)))
 }
 
 // webValidator checks the tokens that local instances present. Such a token is

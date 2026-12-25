@@ -16,6 +16,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/apicontract"
 	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/webserver"
@@ -31,7 +32,7 @@ type IndexViewData struct {
 // console, and those that are no part of the API the console uses.
 func BuildMux(h *handler.Handler, reg *metrics.Registry, indexData IndexViewData, docsFS, vueDist fs.FS, cloudMode bool) *http.ServeMux {
 	mux := http.NewServeMux()
-	handler.MountUnknownAPI(mux)
+	failure.MountUnknown(mux)
 	mountConsole(mux, vueDist, indexData.ServerAPIKey)
 	mountContract(mux, h, endpoints(h, mux, handler.NewDocs(docsFS), cloudMode))
 	mountArtifacts(mux, h)
