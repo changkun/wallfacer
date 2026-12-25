@@ -86,6 +86,10 @@ type Interface interface {
 	// of envFile, to see whether the harness works. It belongs to no task.
 	CheckHarness(ctx context.Context, sb harness.ID, envFile, prompt string) (HarnessCheck, error)
 
+	// Answer has an agent without tools answer a prompt, which may hold the text of
+	// people whom nobody knows.
+	Answer(ctx context.Context, activity store.SandboxActivity, prompt string) (Answer, error)
+
 	// Agent-session title generation (task-free flavor). Names a chat
 	// thread from its opening user message using the lightweight title model.
 	GenerateAgentSessionTitle(ctx context.Context, firstUserMessage string) (string, error)

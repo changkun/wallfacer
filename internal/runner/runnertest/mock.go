@@ -71,6 +71,9 @@ type MockRunner struct {
 	// CheckHarnessFn answers CheckHarness when it is set.
 	CheckHarnessFn func(ctx context.Context, sb harness.ID, envFile, prompt string) (runner.HarnessCheck, error)
 
+	// AnswerFn answers Answer when it is set.
+	AnswerFn func(ctx context.Context, activity store.SandboxActivity, prompt string) (runner.Answer, error)
+
 	// RunCriticRoundFn lets tests stub review critic invocations and assert the
 	// working directory the critic is run in.
 	RunCriticRoundFn func(ctx context.Context, prompt string, sb harness.ID, cwd string, deadline time.Duration) (runner.CriticRoundResult, error)
@@ -297,6 +300,14 @@ func (m *MockRunner) CheckHarness(ctx context.Context, sb harness.ID, envFile, p
 		return m.CheckHarnessFn(ctx, sb, envFile, prompt)
 	}
 	return runner.HarnessCheck{Answer: "PASS", Verdict: "pass"}, nil
+}
+
+// Answer delegates to AnswerFn when set; otherwise the agent says nothing.
+func (m *MockRunner) Answer(ctx context.Context, activity store.SandboxActivity, prompt string) (runner.Answer, error) {
+	if m.AnswerFn != nil {
+		return m.AnswerFn(ctx, activity, prompt)
+	}
+	return runner.Answer{}, nil
 }
 
 // GenerateAgentSessionTitle delegates to GenerateAgentSessionTitleFn when

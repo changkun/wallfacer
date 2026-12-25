@@ -5,6 +5,8 @@ package runner_test
 
 import (
 	"context"
+	"errors"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -14,6 +16,7 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/store"
 )
 
 // request is text every one-shot call below hands to its agent.
@@ -43,6 +46,10 @@ var oneShots = []struct {
 	{"session title", true, func(b *bench) (string, error) {
 		return b.GenerateAgentSessionTitle(context.Background(), request)
 	}},
+	{"answer", false, func(b *bench) (string, error) {
+		res, err := b.Answer(context.Background(), store.SandboxActivityNote, request)
+		return res.Text, err
+	}},
 }
 
 // answer is the agent text that makes a one-shot call return want.
@@ -68,8 +75,8 @@ func TestEdge_OneShotReturnsTheAnswer(t *testing.T) {
 			if got := b.harnesses(); got != "claude" {
 				t.Fatalf("launched %q, want claude once", got)
 			}
-			if args := strings.Join(b.launches()[0].Args, " "); !strings.Contains(args, request) {
-				t.Errorf("arguments %q lack the caller's text", args)
+			if l := b.launches()[0]; !strings.Contains(strings.Join(l.Args, " ")+l.Input, request) {
+				t.Errorf("arguments %q and input %q lack the caller's text", l.Args, l.Input)
 			}
 		})
 	}
@@ -160,6 +167,27 @@ func TestEdge_CriticRound(t *testing.T) {
 	}
 	if got, _ := filepath.EvalSymlinks(b.launches()[0].Dir); !sameFile(got, b.dir) {
 		t.Errorf("ran in %q, want %q", got, b.dir)
+	}
+}
+
+// TestEdge_Answer checks that an agent which only answers has no tools and nothing around
+// it, that its folder does not stay, and that what it used reaches the caller.
+func TestEdge_Answer(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, nil, always(says("fine"), reply{Stderr: "rate limit exceeded", Exit: 1}))
+	res, err := b.Answer(context.Background(), store.SandboxActivityNote, request)
+	if u := res.Usage; err != nil || u.InputTokens != 7 || u.OutputTokens != 3 || u.CostUSD != 0.5 || u.SubAgent != store.SandboxActivityNote || u.Sandbox != harness.Claude || u.Timestamp.IsZero() {
+		t.Errorf("answer = %+v, %v, want the text with its usage", res, err)
+	}
+	l := b.launches()[0]
+	if k := slices.Index(l.Args, "--tools"); k < 0 || l.Args[k+1] != "" || l.Input != request {
+		t.Errorf("ran with %q and %q, want no tools and the prompt as input", l.Args, l.Input)
+	}
+	if _, err := os.Stat(l.Dir); !l.Empty || !os.IsNotExist(err) {
+		t.Errorf("ran in %q, empty = %v, afterwards %v; want an empty folder that is gone", l.Dir, l.Empty, err)
+	}
+	if _, err := b.Answer(context.Background(), store.SandboxActivityNote, request); !errors.Is(err, runner.ErrLimit) {
+		t.Errorf("at the limit: %v", err)
 	}
 }
 

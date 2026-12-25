@@ -153,7 +153,7 @@ const (
 
 // SandboxActivity identifies which phase of a task a run of an agent belongs to.
 // The routing constants (Implementation through AgentSession) are used for
-// sandbox-per-activity configuration. Test and OversightTest are
+// sandbox-per-activity configuration. Test, OversightTest, Review and Note are
 // usage-attribution-only values that appear in UsageBreakdown and turn logs.
 type SandboxActivity string
 
@@ -182,6 +182,8 @@ const (
 	// adversarial verification (proposer + critics), so its cost is visible in
 	// the task's usage breakdown rather than untracked.
 	SandboxActivityReview SandboxActivity = "review"
+	// SandboxActivityNote is a usage-attribution-only activity for the write-up of a note.
+	SandboxActivityNote SandboxActivity = "note"
 )
 
 // SandboxActivities lists activities that support per-activity sandbox routing.

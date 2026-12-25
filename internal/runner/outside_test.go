@@ -8,6 +8,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -54,7 +55,9 @@ type rule struct {
 type launch struct {
 	Harness string
 	Dir     string
+	Empty   bool // the folder had no file
 	Args    []string
+	Input   string
 }
 
 func init() {
@@ -78,7 +81,9 @@ func runFakeAgent(dir string) int {
 		return fail(err)
 	}
 	cwd, _ := os.Getwd()
-	record, err := json.Marshal(launch{Harness: os.Getenv("WALLFACER_AGENT"), Dir: cwd, Args: os.Args[1:]}, jsonopt.Write)
+	files, _ := os.ReadDir(".")
+	input, _ := io.ReadAll(os.Stdin)
+	record, err := json.Marshal(launch{Harness: os.Getenv("WALLFACER_AGENT"), Dir: cwd, Empty: len(files) == 0, Args: os.Args[1:], Input: string(input)}, jsonopt.Write)
 	if err != nil {
 		return fail(err)
 	}

@@ -15,10 +15,12 @@ import (
 )
 
 // What an agent run can end in, besides an answer. An [exitError] or an
-// [agentError] wraps errLimit or errSessionLost when that was the reason.
+// [agentError] wraps ErrLimit or errSessionLost when that was the reason.
 var (
+	// ErrLimit is a harness that takes no work until its account has room again.
+	ErrLimit = errors.New("the limit of the account or of the conversation is reached")
+
 	errEmptyOutput = errors.New("empty output")
-	errLimit       = errors.New("the limit of the account or of the conversation is reached")
 	errSessionLost = errors.New("the agent does not know the session")
 	errStopped     = errors.New("the agent was stopped because its task is cancelled")
 )
@@ -29,7 +31,7 @@ type exitError struct {
 	code   int
 	stderr string
 	stdout string
-	reason error // errLimit, errSessionLost or nil
+	reason error // ErrLimit, errSessionLost or nil
 }
 
 func (e *exitError) Error() string {
@@ -46,7 +48,7 @@ func (e *exitError) Unwrap() error { return e.reason }
 type agentError struct {
 	role   string
 	text   string
-	reason error // errLimit, errSessionLost or nil
+	reason error // ErrLimit, errSessionLost or nil
 }
 
 func (e *agentError) Error() string {
@@ -62,7 +64,7 @@ func (e *agentError) Unwrap() error { return e.reason }
 func reasonIn(output string) error {
 	switch harness.ReasonOf(output) {
 	case harness.ReasonLimit:
-		return errLimit
+		return ErrLimit
 	case harness.ReasonSessionLost:
 		return errSessionLost
 	default:

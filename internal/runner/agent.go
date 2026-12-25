@@ -216,6 +216,7 @@ type agentRun struct {
 	fresh    string   // see runAgentOpts; empty: prompt serves every harness
 	dir      string   // the folder to work in; empty for an agent that only reads its prompt
 	anywhere bool     // dir is only a place to be
+	toolless bool     // see executor.Spec.AnswerOnly
 	writable []string // see executor.Spec
 	env      map[string]string
 	labels   map[string]string
@@ -328,7 +329,7 @@ func (r *Runner) processSpec(sb harness.ID, run agentRun) executor.Spec {
 		EnvFile: r.resolveEnvFile(),
 		Env:     map[string]string{"WALLFACER_AGENT": string(sb)},
 		Labels:  maps.Clone(run.labels),
-		WorkDir: run.dir, Writable: run.writable,
+		WorkDir: run.dir, Writable: run.writable, AnswerOnly: run.toolless,
 		Cmd: []string{"-p", run.prompt, "--verbose", "--output-format", "stream-json"},
 	}
 	maps.Copy(spec.Env, run.env)
