@@ -260,7 +260,9 @@ Before you update:
 
 - **Calendars** in the settings connects the calendars that you have: everything in
   Apple's Calendar on a Mac, a calendar at an address in the iCalendar format, or a
-  Google account through an app of your own. Wallfacer only reads them.
+  Google account through an app of your own. An event that you make can go into those of
+  the Mac and of Google, and you can change and delete what has nobody else in it there.
+  For Google you allow that separately.
 
 - Choose what happens at an event, once or each time: an agent writes a brief before it, a
   note is opened when it begins, the note is written up afterwards, or a task starts. You
@@ -292,7 +294,8 @@ Before you update:
   time it was asleep did not count before, so it came hours late.
 
 - API: `GET /api/schedule?from=…&to=…` has the events, `/api/schedule/events` makes,
-  changes and deletes your own, and `PUT /api/schedule/plan` sets what happens at one.
+  changes and deletes your own and, with `calendar`, those of a connected calendar, and
+  `PUT /api/schedule/plan` sets what happens at one.
   `/api/calendars` has the connected calendars and the ways to connect more.
   `GET /api/day` has what waits, what is to decide and what has landed.
   `POST …/routines` and `PATCH …/routines/{id}` take `daily` with `at`, `days` and

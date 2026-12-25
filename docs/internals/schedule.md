@@ -7,11 +7,12 @@ What is coming for the person whose computer this is, what they planned for it, 
 | `internal/schedule` | A time of day with its days and zone (`Daily`), and timers that follow the clock on the wall (`Clock`) |
 | `internal/calendar` | The events, the plans for them, and the time at which something has to be done (`Book`) |
 | `internal/calendar/ical` | Reads a calendar file and the address that has it, and computes the repetitions |
-| `internal/calendar/mac` | Reads the calendars of a Mac through a script for `osascript` |
-| `internal/calendar/google` | Signs in to a Google account and reads its calendars; `googletest` is a Google for tests |
+| `internal/calendar/mac` | Reads and changes the calendars of a Mac through a script for `osascript` |
+| `internal/calendar/google` | Signs in to a Google account, reads its calendars and changes their events; `googletest` is a Google for tests |
 | `internal/notice` | Brings a message to the person, over the console or over the system (`Crier`) |
 | `internal/edge/schedule.go` | The routes of the schedule, and what connects `Book` and `Crier` |
 | `internal/edge/day.go` | Tells the person of their day |
+| `internal/edge/events.go` | The routes for one event, wherever it is kept |
 | `internal/edge/calendars.go` | The routes with which a person connects calendars |
 
 Only the server for one person has a schedule. A calendar belongs to a person and not to a workspace, so its routes have [no workspace in their address](api-and-transport.md#the-address-of-a-workspace).
@@ -50,6 +51,22 @@ A connected account is a `Source`, which lists its calendars and reads the event
 | `read-<id>.json` | What was read from one last. A damaged one is read again from its source |
 
 The secret of an account is `calendar-<id>` in `envconfig.Secret`, and the app at Google `calendar-google-app`.
+
+### Writing into a Calendar
+
+A `Writer` is a `Source` that can also load, add, change and remove an event. The Mac and Google have one, and an address has none. An `Entry` is what the person writes down, for events of their own and for those of a calendar.
+
+Whether an event can be changed is a question about the event, so the event answers it: `id` is what its `Writer` finds it by, and is absent when it cannot be changed here. `fixed` says why, when its calendar could be written to. An event with other people in it is fixed, because a change of it has to be sent to them. No request to Google has it send mails (`sendUpdates=none`).
+
+- **Load, then change.** The console loads an event before it shows the form or asks whether to delete it, and sends back the `version` that it got: the `etag` of Google, or the date of the last change in EventKit. An event in another state is answered with `event_changed` (409). The source looks once more itself, and Google compares the `etag` with `If-Match` when it writes.
+- **Only a difference is written** (`Entry.Since`). The console has the text without its markup, and a series with a rule that `Daily` cannot say has only `other_repeat`. Both would be lost if everything was sent.
+- **Nothing is sent twice.** A request that can have arrived without an answer ends with `ErrUnknown` and `event_unknown` (502). The console chooses the ID of a new event, so a second try by the person finds the first one at Google. EventKit chooses its IDs itself.
+- **A change does not end with the request.** Whoever asked can be gone after half of it.
+- **The calendar is read again before the answer**, so that `Read` has the event. After an error the whole account is read as soon as possible, and also when it was being read during the change, because that reading can bring back what was there before.
+
+One of a series alone has an ID of its own at Google. EventKit has a name only for the series, so the ID of a Mac is JSON with the `uid`, the occurrence and the start around which the script looks for it.
+
+The right to write is asked for when somebody wants it. A Mac gives it with the right to read. At Google the calendars that the person owns are `only_read` until `POST /api/calendars/accounts/{id}/changes` has them asked again, because an app for a computer cannot add a right to a connection. `calendar.events.owned` stands beside the two scopes for reading: it covers no calendars of others. When the person takes the check mark away, the old connection stays.
 
 ### What Others Wrote
 

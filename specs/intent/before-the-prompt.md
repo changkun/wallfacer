@@ -125,7 +125,8 @@ Each one is useful without those after it.
 5. **Recording** and transcription.
 6. **The day**: what is due, what waits, what is to decide and what landed, as a list and
    as a notice in the morning. See [The day](before-the-prompt/schedule.md#the-day).
-7. **Writing into calendars**, and speaking in place of typing in every text field.
+7. **Writing into calendars** ([schedule](before-the-prompt/schedule.md#writing)), and
+   speaking in place of typing in every text field.
 
 ## What this changes in earlier decisions
 
