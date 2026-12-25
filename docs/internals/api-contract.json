@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 145,
+  "route_count": 146,
   "routes": [
     {
       "method": "GET",
@@ -827,6 +827,15 @@
       "pattern": "/api/tasks/generate-oversight",
       "name": "GenerateMissingOversight",
       "description": "Bulk-generate oversight summaries for eligible tasks.",
+      "tags": [
+        "tasks"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/tasks/behind",
+      "name": "ListTasksBehind",
+      "description": "How many commits the base branches are ahead of each waiting or failed task that is not up to date.",
       "tags": [
         "tasks"
       ]

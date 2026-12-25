@@ -213,6 +213,7 @@ func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[strin
 		"UnarchiveTasks":           {serve: h.UnarchiveTasks},
 		"ListSummaries":            {serve: h.ListSummaries},
 		"ListDeletedTasks":         {serve: h.ListDeletedTasks},
+		"ListTasksBehind":          {serve: h.ListTasksBehind},
 
 		// One task.
 		"GetTask":    {serve: withID(h.GetTask)},

@@ -588,6 +588,16 @@ export interface TasksArchived {
   archived: string[] | null;
 }
 
+/** tasksBehind holds the tasks whose base branches have moved on. */
+export interface TasksBehind {
+  /**
+   * Behind is, by task id, how many commits the base branches have that the
+   * task has not, over all its repositories. Tasks that are up to date are
+   * left out.
+   */
+  behind: Record<string, number> | null;
+}
+
 /** tasksUnarchived names the tasks that a request has taken out of the archive. */
 export interface TasksUnarchived {
   unarchived: string[] | null;

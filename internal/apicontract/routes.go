@@ -559,6 +559,11 @@ var Routes = []Route{
 		Tags:        []string{"tasks"},
 	},
 	{
+		Method: http.MethodGet, Pattern: "/api/tasks/behind", Name: "ListTasksBehind",
+		Description: "How many commits the base branches are ahead of each waiting or failed task that is not up to date.",
+		Tags:        []string{"tasks"},
+	},
+	{
 		Method: http.MethodGet, Pattern: "/api/tasks/search", Name: "SearchTasks",
 		Description: "Search tasks by keyword.",
 		Tags:        []string{"tasks"},

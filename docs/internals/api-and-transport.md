@@ -82,6 +82,7 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `POST /api/tasks/batch` | Create up to 50 tasks, all or none. Each takes what `POST /api/tasks` takes, and may name others of the batch in `depends_on_refs`. |
 | `POST /api/tasks/generate-titles` | Bulk-generate titles for tasks that lack one |
 | `POST /api/tasks/generate-oversight` | Bulk-generate oversight summaries for eligible tasks |
+| `GET /api/tasks/behind` | `{"behind": {"<task id>": n}}`: how many commits the base branches of each waiting or failed task have that it has not, over all its repositories. Tasks that are up to date are left out |
 | `GET /api/tasks/search` | Search tasks by keyword |
 | `POST /api/tasks/archive-done` | Archive finished tasks: all of them, or with `{"ids": […]}` those among the named ones. Answers `{"archived": [ids]}` |
 | `POST /api/tasks/unarchive` | Take the tasks named in `{"ids": […]}` out of the archive. Answers `{"unarchived": [ids]}` |
