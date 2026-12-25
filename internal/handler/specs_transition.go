@@ -135,7 +135,7 @@ func (b *Board) SpecTransition(w http.ResponseWriter, r *http.Request) {
 // requireSpecFolders returns the folders of the workspace to look for specs in:
 // the named one, or all of them. It answers the request when it returns false.
 func (b *Board) requireSpecFolders(w http.ResponseWriter, r *http.Request, named string) ([]string, bool) {
-	folders := b.folders()
+	folders := b.Folders()
 	switch {
 	case len(folders) == 0:
 		fail(w, r, failNoWorkspace, nil)

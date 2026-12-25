@@ -60,7 +60,7 @@ func (b *Board) ExplorerStream(w http.ResponseWriter, r *http.Request) {
 	// no longer see is not named.
 	open := r.URL.Query().Get("paths")
 	folders := func(ctx context.Context) []string {
-		return slices.Concat(b.folders(), b.validatedExpandedDirs(open))
+		return slices.Concat(b.Folders(), b.validatedExpandedDirs(open))
 	}
 	watch := folderWatch{}
 	watch.changed(folders(r.Context()))
@@ -129,7 +129,7 @@ func (b *Board) validatedExpandedDirs(raw string) []string {
 	if raw == "" {
 		return nil
 	}
-	workspaces := b.folders()
+	workspaces := b.Folders()
 	seen := make(map[string]bool)
 	var out []string
 	for p := range strings.SplitSeq(raw, ",") {

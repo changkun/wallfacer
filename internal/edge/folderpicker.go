@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package handler
+package edge
 
 import (
 	"context"
@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"latere.ai/x/pkg/httpjson"
+
+	"latere.ai/x/wallfacer/internal/failure"
 )
 
 // folderPickerArgs returns the command that pops the host OS native folder
@@ -35,7 +37,7 @@ func folderPickerArgs(goos, prompt string) (name string, args []string, ok bool)
 }
 
 var (
-	failNoFolderPicker = newFailure(http.StatusNotImplemented, "folder_picker_unavailable",
+	failNoFolderPicker = failure.New(http.StatusNotImplemented, "folder_picker_unavailable",
 		"The folder window of your system cannot be opened here. Enter the path of the folder.")
 )
 
@@ -51,8 +53,8 @@ type pickedFolder struct {
 // who sends r, or nil when there is none. The window opens on the machine that
 // Wallfacer runs on, so it is of no use to a browser on another machine, or
 // without a screen.
-func (h *Handler) folderWindow(r *http.Request) []string {
-	if !IsLoopbackPeer(r.RemoteAddr) {
+func folderWindow(r *http.Request) []string {
+	if !isLoopbackPeer(r.RemoteAddr) {
 		return nil
 	}
 	if runtime.GOOS == "linux" && os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
@@ -84,17 +86,17 @@ func closedByUser(goos string, err error) bool {
 
 // PickFolder opens the folder chooser of the operating system on the machine
 // that Wallfacer runs on. Where it cannot be opened the answer is 501.
-func (h *Handler) PickFolder(w http.ResponseWriter, r *http.Request) {
-	command := h.folderWindow(r)
+func PickFolder(w http.ResponseWriter, r *http.Request) {
+	command := folderWindow(r)
 	if command == nil {
-		fail(w, r, failNoFolderPicker, nil)
+		failNoFolderPicker.Answer(w, r, nil)
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, command[0], command[1:]...).Output()
 	if err != nil && ctx.Err() == nil && !closedByUser(runtime.GOOS, err) {
-		fail(w, r, failNoFolderPicker, err)
+		failNoFolderPicker.Answer(w, r, err)
 		return
 	}
 	path := strings.TrimSpace(string(out))

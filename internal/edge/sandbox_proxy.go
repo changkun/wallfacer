@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package handler
+package edge
 
 import (
 	"errors"
@@ -18,14 +18,15 @@ import (
 	"latere.ai/x/pkg/otel"
 
 	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/failure"
 )
 
 // sandboxProxyPrefix is where the routes of the proxy begin.
 const sandboxProxyPrefix = "/internal/sandbox-proxy/llm/"
 
-// SandboxProxyConfig holds the provider keys of the proxy. Without one the
+// sandboxProxyConfig holds the provider keys of the proxy. Without one the
 // routes answer 503.
-type SandboxProxyConfig struct {
+type sandboxProxyConfig struct {
 	// Enabled is true when at least one key is set.
 	Enabled bool
 	// AnthropicKey / OpenAIKey are the upstream API keys the trust
@@ -36,11 +37,11 @@ type SandboxProxyConfig struct {
 	OpenAIKey    string
 }
 
-// LoadSandboxProxyConfig reads the provider keys from the environment.
+// loadSandboxProxyConfig reads the provider keys from the environment.
 // Absent vars leave the field zero; Enabled is true when at least one
 // provider key is set.
-func LoadSandboxProxyConfig() SandboxProxyConfig {
-	cfg := SandboxProxyConfig{
+func loadSandboxProxyConfig() sandboxProxyConfig {
+	cfg := sandboxProxyConfig{
 		AnthropicKey: os.Getenv("ANTHROPIC_API_KEY"),
 		OpenAIKey:    os.Getenv("OPENAI_API_KEY"),
 	}
@@ -48,11 +49,11 @@ func LoadSandboxProxyConfig() SandboxProxyConfig {
 	return cfg
 }
 
-// SandboxProxy is constructed once by the CLI boot path and holds the
+// sandboxProxy is constructed once by the CLI boot path and holds the
 // HTTP client plus config. Its two routes, one per provider, are methods
 // on this struct.
-type SandboxProxy struct {
-	Cfg    SandboxProxyConfig
+type sandboxProxy struct {
+	Cfg    sandboxProxyConfig
 	Client *http.Client
 	// Validator validates the inbound sandbox JWT. The JWT is issued
 	// by auth with aud=wallfacer-sandbox-proxy; we additionally
@@ -62,13 +63,13 @@ type SandboxProxy struct {
 	Validator *jwt.Validator
 }
 
-// NewSandboxProxy constructs a trust-plane proxy from config and a
+// newSandboxProxy constructs a trust-plane proxy from config and a
 // JWT validator. A nil validator does not skip JWT checks: an enabled
 // proxy without a validator rejects every request (fail closed).
 // Local runs without credentials keep cfg.Enabled false and 503
 // before any JWT check.
-func NewSandboxProxy(cfg SandboxProxyConfig, v *jwt.Validator) *SandboxProxy {
-	return &SandboxProxy{
+func newSandboxProxy(cfg sandboxProxyConfig, v *jwt.Validator) *sandboxProxy {
+	return &sandboxProxy{
 		Cfg:       cfg,
 		Client:    &http.Client{Timeout: 5 * time.Minute, Transport: otel.Transport(nil)},
 		Validator: v,
@@ -109,25 +110,25 @@ func allowedLLMEndpoint(list []llmEndpoint, method, tail string) bool {
 }
 
 var (
-	failProxyDisabled = newFailure(http.StatusServiceUnavailable, "sandbox_proxy_disabled",
+	failProxyDisabled = failure.New(http.StatusServiceUnavailable, "sandbox_proxy_disabled",
 		"This server passes no requests on to a model provider.")
-	failProxyUnchecked = newFailure(http.StatusServiceUnavailable, "sandbox_proxy_without_sign_in",
+	failProxyUnchecked = failure.New(http.StatusServiceUnavailable, "sandbox_proxy_without_sign_in",
 		"This server cannot check who asks, so it passes nothing on. Set up its sign-in.")
-	failProxyEndpoint = newFailure(http.StatusNotFound, "sandbox_proxy_endpoint_unknown",
+	failProxyEndpoint = failure.New(http.StatusNotFound, "sandbox_proxy_endpoint_unknown",
 		"This request is not one that is passed on to the provider.")
-	failProxyNoKey = newFailure(http.StatusServiceUnavailable, "sandbox_proxy_without_key",
+	failProxyNoKey = failure.New(http.StatusServiceUnavailable, "sandbox_proxy_without_key",
 		"This server has no key for the provider.")
-	failProxyUpstream = newFailure(http.StatusBadGateway, "sandbox_proxy_provider_unreachable",
+	failProxyUpstream = failure.New(http.StatusBadGateway, "sandbox_proxy_provider_unreachable",
 		"The provider could not be reached. Try again.")
-	failProxyToken = newFailure(http.StatusUnauthorized, "sandbox_proxy_token_invalid",
+	failProxyToken = failure.New(http.StatusUnauthorized, "sandbox_proxy_token_invalid",
 		"The request needs a valid token of this sandbox.")
-	failProxyScope = newFailure(http.StatusForbidden, "sandbox_proxy_token_forbidden",
+	failProxyScope = failure.New(http.StatusForbidden, "sandbox_proxy_token_forbidden",
 		"The token is not for this kind of request.")
 )
 
 // LLMAnthropic handles /internal/sandbox-proxy/llm/anthropic/... for
 // the endpoints in anthropicEndpoints.
-func (p *SandboxProxy) LLMAnthropic(w http.ResponseWriter, r *http.Request) {
+func (p *sandboxProxy) LLMAnthropic(w http.ResponseWriter, r *http.Request) {
 	p.forwardLLM(w, r, "https://api.anthropic.com", p.Cfg.AnthropicKey,
 		sandboxProxyPrefix+"anthropic", "llm:proxy", anthropicEndpoints,
 		func(req *http.Request) {
@@ -140,7 +141,7 @@ func (p *SandboxProxy) LLMAnthropic(w http.ResponseWriter, r *http.Request) {
 
 // LLMOpenAI handles /internal/sandbox-proxy/llm/openai/... for the
 // endpoints in openaiEndpoints.
-func (p *SandboxProxy) LLMOpenAI(w http.ResponseWriter, r *http.Request) {
+func (p *sandboxProxy) LLMOpenAI(w http.ResponseWriter, r *http.Request) {
 	p.forwardLLM(w, r, "https://api.openai.com", p.Cfg.OpenAIKey,
 		sandboxProxyPrefix+"openai", "llm:proxy", openaiEndpoints,
 		func(req *http.Request) {
@@ -150,7 +151,7 @@ func (p *SandboxProxy) LLMOpenAI(w http.ResponseWriter, r *http.Request) {
 
 // ---- internals ----
 
-func (p *SandboxProxy) forwardLLM(
+func (p *sandboxProxy) forwardLLM(
 	w http.ResponseWriter,
 	r *http.Request,
 	upstream string,
@@ -161,7 +162,7 @@ func (p *SandboxProxy) forwardLLM(
 	mutateReq func(*http.Request),
 ) {
 	if !p.Cfg.Enabled {
-		fail(w, r, failProxyDisabled, nil)
+		failProxyDisabled.Answer(w, r, nil)
 		return
 	}
 	if _, ok := p.requireClaims(w, r, scope); !ok {
@@ -169,23 +170,23 @@ func (p *SandboxProxy) forwardLLM(
 	}
 	tail := strings.TrimPrefix(r.URL.Path, trim)
 	if !allowedLLMEndpoint(allowed, r.Method, tail) {
-		fail(w, r, failProxyEndpoint, nil)
+		failProxyEndpoint.Answer(w, r, nil)
 		return
 	}
 	if key == "" {
-		fail(w, r, failProxyNoKey, nil)
+		failProxyNoKey.Answer(w, r, nil)
 		return
 	}
 	target, err := url.Parse(upstream + tail)
 	if err != nil {
-		fail(w, r, failInternal, err)
+		failure.Internal.Answer(w, r, err)
 		return
 	}
 	target.RawQuery = r.URL.RawQuery
 
 	req, err := http.NewRequestWithContext(r.Context(), r.Method, target.String(), r.Body)
 	if err != nil {
-		fail(w, r, failInternal, err)
+		failure.Internal.Answer(w, r, err)
 		return
 	}
 	// Copy safe headers from the caller, then let the mutate hook
@@ -205,7 +206,7 @@ func (p *SandboxProxy) forwardLLM(
 
 	resp, err := p.Client.Do(req)
 	if err != nil {
-		fail(w, r, failProxyUpstream, err)
+		failProxyUpstream.Answer(w, r, err)
 		return
 	}
 	defer func() { _ = resp.Body.Close() }()
@@ -239,27 +240,27 @@ func (p *SandboxProxy) forwardLLM(
 // A nil validator fails closed: the proxy cannot establish who is
 // calling, so it rejects instead of accepting the request as
 // anonymous-but-authorized.
-func (p *SandboxProxy) requireClaims(w http.ResponseWriter, r *http.Request, scope string) (*jwt.Claims, bool) {
+func (p *sandboxProxy) requireClaims(w http.ResponseWriter, r *http.Request, scope string) (*jwt.Claims, bool) {
 	if p.Validator == nil {
-		fail(w, r, failProxyUnchecked, nil)
+		failProxyUnchecked.Answer(w, r, nil)
 		return nil, false
 	}
 	tok, ok := auth.BearerToken(r.Header.Get("Authorization"))
 	if !ok {
-		fail(w, r, failProxyToken, errors.New("no bearer token"))
+		failProxyToken.Answer(w, r, errors.New("no bearer token"))
 		return nil, false
 	}
 	claims, err := p.Validator.Validate(tok)
 	if err != nil {
-		fail(w, r, failProxyToken, err)
+		failProxyToken.Answer(w, r, err)
 		return nil, false
 	}
 	if !slices.Contains(claims.Aud, "wallfacer-sandbox-proxy") {
-		fail(w, r, failProxyScope, errors.New("the audience is another"))
+		failProxyScope.Answer(w, r, errors.New("the audience is another"))
 		return nil, false
 	}
 	if !slices.Contains(proxyScopes(tok), scope) {
-		fail(w, r, failProxyScope, fmt.Errorf("the scope %s is missing", scope))
+		failProxyScope.Answer(w, r, fmt.Errorf("the scope %s is missing", scope))
 		return nil, false
 	}
 	return claims, true

@@ -99,7 +99,7 @@ type lineQuestions struct {
 // GetLineQuestions answers with the repositories whose line stands still.
 func (b *Board) GetLineQuestions(w http.ResponseWriter, r *http.Request) {
 	answer := lineQuestions{Questions: []lineQuestion{}}
-	for _, folder := range b.folders() {
+	for _, folder := range b.Folders() {
 		if q := b.runner.Question(r.Context(), folder); q != nil {
 			answer.Questions = append(answer.Questions, lineQuestion{
 				Folder: folder, Branch: q.Branch, Here: q.Here, Remote: q.Remote, NoAnswer: q.NoAnswer,

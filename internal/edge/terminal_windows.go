@@ -3,14 +3,14 @@
 
 //go:build windows
 
-package handler
+package edge
 
 import "net/http"
 
-var failTerminalUnsupported = newFailure(http.StatusNotImplemented, "terminal_unsupported",
+var failTerminalUnsupported = failure.New(http.StatusNotImplemented, "terminal_unsupported",
 	"The terminal does not run on Windows. Use a terminal of your own in the folder.")
 
 // HandleTerminalWS refuses, because there is no terminal on Windows.
-func (b *Board) HandleTerminalWS(w http.ResponseWriter, r *http.Request) {
-	fail(w, r, failTerminalUnsupported, nil)
+func HandleTerminalWS(b *handler.Board, w http.ResponseWriter, r *http.Request) {
+	failTerminalUnsupported.Answer(w, r, nil)
 }

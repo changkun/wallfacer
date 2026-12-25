@@ -35,7 +35,7 @@ import (
 // that is an address or pattern in a workspace asks for the workspace of
 // [workspacetest.One].
 func asker(t *testing.T, h *handler.Handler) func(who, method, target, body string) *httptest.ResponseRecorder {
-	mux := BuildMux(h, metrics.NewRegistry(), IndexViewData{}, edgetest.Docs(), nil)
+	mux := New(h).Routes(metrics.NewRegistry(), IndexViewData{}, edgetest.Docs(), nil)
 	return func(who, method, target, body string) *httptest.ResponseRecorder {
 		// A stream that opens against the rule ends with the context.
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -72,11 +72,11 @@ func (b busyAgent) Launch(context.Context, executor.Spec) (executor.Handle, erro
 	return nil, errors.New("the agent has ended")
 }
 
-// TestBuildMux_TaskOfAnotherPerson asks every route that is about one task for a
+// TestRoutes_TaskOfAnotherPerson asks every route that is about one task for a
 // task, a routine or a chat of somebody else. Each answers as if there were
 // none. A new route under one of the prefixes has to be put into one of the two
 // lists.
-func TestBuildMux_TaskOfAnotherPerson(t *testing.T) {
+func TestRoutes_TaskOfAnotherPerson(t *testing.T) {
 	dir := t.TempDir()
 	s, err := storetest.NewFileStore(t, filepath.Join(dir, "data"))
 	if err != nil {
@@ -150,7 +150,7 @@ func TestBuildMux_TaskOfAnotherPerson(t *testing.T) {
 		"UndoPlanningRound":     {query: "?thread=" + chat.ID, want: noChat},
 		"UpdateTaskPromptTool":  {body: `{"task_id":"` + theirs + `","thread_id":"` + chat.ID + `","prompt":"x"}`},
 	}
-	// These name no task. TestBuildMux_TasksOfAnotherPerson asks the lists of tasks.
+	// These name no task. TestRoutes_TasksOfAnotherPerson asks the lists of tasks.
 	withoutTask := []string{
 		"ListTasks", "StreamTasks", "SearchTasks", "ListDeletedTasks", "ListTasksBehind", "ListTaskPulls", "ListSummaries",
 		"GenerateMissingTitles", "GenerateMissingOversight",

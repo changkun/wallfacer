@@ -31,115 +31,6 @@ import (
 // comment endpoints report coordination unavailable (the feature is off).
 func (h *Handler) SetCommentRelay(r *CommentRelay) { h.commentRelay = r }
 
-// CoordinationToggle is the runtime opt-in gate, set once at startup. The
-// settings endpoints read and flip it; the connector re-reads it every cycle.
-// Connected and SignedIn surface live state for the status indicator.
-type CoordinationToggle interface {
-	HasServer() bool // a comment server is configured; without one nothing connects
-	OptedIn() bool
-	SetOptedIn(bool)
-	Connected() bool    // the outbound WebSocket to the coordinator is live
-	SignedIn() bool     // a usable token exists for the connection
-	AuthRejected() bool // the coordinator is refusing the token (401/403)
-}
-
-// SetCoordinationToggle attaches the coordination opt-in gate.
-func (h *Handler) SetCoordinationToggle(t CoordinationToggle) { h.coordToggle = t }
-
-// SetCoordinationLogout attaches the sign-out hook that clears the coordination
-// token, so logging out of the board stops the connector (the WebSocket drops on
-// the next gate recheck and never re-dials without a token). Without it, logout
-// clears only the browser cookie and the connector keeps pulling into the relay.
-func (h *Handler) SetCoordinationLogout(fn func()) { h.coordLogout = fn }
-
-// coordinationState is what a person has to know about the connection.
-//
-//ts:export CoordinationState
-type coordinationState string
-
-const (
-	coordinationNoServer   coordinationState = "no-server" // WALLFACER_COORDINATION_URL is not set
-	coordinationSignedOut  coordinationState = "signed-out"
-	coordinationOptedOut   coordinationState = "opted-out"
-	coordinationConnected  coordinationState = "connected"
-	coordinationRefused    coordinationState = "unauthorized" // the user has to sign in again
-	coordinationConnecting coordinationState = "connecting"
-)
-
-// coordinationStatus has nothing but State when no comment server is
-// configured, and nothing at all when this server never shares comments.
-//
-//ts:export CoordinationStatus
-type coordinationStatus struct {
-	Available    bool              `json:"available"`
-	OptedIn      bool              `json:"opted_in"`
-	SignedIn     bool              `json:"signed_in"`
-	Connected    bool              `json:"connected"`
-	AuthRejected bool              `json:"auth_rejected"`
-	State        coordinationState `json:"state,omitzero"`
-}
-
-// GetCoordinationStatus reports whether comments on specs are shared, and what
-// is missing when they are not.
-func (h *Handler) GetCoordinationStatus(w http.ResponseWriter, _ *http.Request) {
-	t := h.coordToggle
-	if t == nil {
-		writeCommentJSON(w, coordinationStatus{})
-		return
-	}
-	// Whether somebody is signed in is not asked: that costs a request to the
-	// identity service for a token with nowhere to go.
-	if !t.HasServer() {
-		writeCommentJSON(w, coordinationStatus{State: coordinationNoServer})
-		return
-	}
-	status := coordinationStatus{
-		Available:    true,
-		OptedIn:      t.OptedIn(),
-		SignedIn:     t.SignedIn(),
-		Connected:    t.Connected(),
-		AuthRejected: t.AuthRejected(),
-	}
-	// The first thing the user has to do comes first.
-	switch {
-	case !status.SignedIn:
-		status.State = coordinationSignedOut
-	case !status.OptedIn:
-		status.State = coordinationOptedOut
-	case status.Connected:
-		status.State = coordinationConnected
-	case status.AuthRejected:
-		status.State = coordinationRefused
-	default:
-		status.State = coordinationConnecting
-	}
-	writeCommentJSON(w, status)
-}
-
-type coordinationOptInRequest struct {
-	Enabled bool `json:"enabled"`
-}
-
-//ts:export CoordinationOptIn
-type coordinationOptInResponse struct {
-	OptedIn bool `json:"opted_in"`
-}
-
-// SetCoordinationOptIn flips the coordination opt-in. Body {"enabled": bool}.
-func (h *Handler) SetCoordinationOptIn(w http.ResponseWriter, r *http.Request) {
-	t := h.coordToggle
-	if t == nil {
-		fail(w, r, failCommentsUnavailable, nil)
-		return
-	}
-	req, ok := decodeBody[coordinationOptInRequest](w, r)
-	if !ok {
-		return
-	}
-	t.SetOptedIn(req.Enabled)
-	writeCommentJSON(w, coordinationOptInResponse{OptedIn: req.Enabled})
-}
-
 // specCommentThread is a thread plus its display-time reposition result: the
 // current line its anchor resolves to in the live spec body, and whether the
 // anchor was lost (orphaned). Reposition runs instance-side on each load, the
@@ -217,7 +108,7 @@ var (
 // notConnected is the failure of a comment that cannot be sent for want of a
 // connection.
 func (h *Handler) notConnected() failure {
-	if t := h.coordToggle; t != nil && !t.HasServer() {
+	if !h.host.HasCommentServer() {
 		return failCommentServerMissing
 	}
 	return failCommentsUnavailable
@@ -347,7 +238,7 @@ func (b *Board) StreamSpecComments(w http.ResponseWriter, r *http.Request) {
 // A folder without a remote is left out: nobody else can have comments on it.
 func (b *Board) repoRoots() map[string]string {
 	out := make(map[string]string)
-	for _, ws := range b.folders() {
+	for _, ws := range b.Folders() {
 		repo := coordinator.RepoKey(ws)
 		if repo != "" {
 			out[repo] = ws
@@ -376,7 +267,7 @@ func (b *Board) repoOfThread(relay *CommentRelay, id string) string {
 // blindly can pick a remote-less checkout and reject every op with "no git
 // remote". Falls back to the first match (empty repo) only when none has one.
 func (b *Board) resolveSpecRepo(specPath string) (repo, root string, ok bool) {
-	for _, ws := range b.folders() {
+	for _, ws := range b.Folders() {
 		if _, found := specFilePath(ws, specPath); !found {
 			continue
 		}

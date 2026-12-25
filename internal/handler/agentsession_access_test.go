@@ -21,7 +21,7 @@ func TestAgentSession_BusyForAnotherPerson(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	session := agentsession.New(agentsession.Config{Folders: h.folders, Fingerprint: "open", ConfigDir: t.TempDir()})
+	session := agentsession.New(agentsession.Config{Folders: h.Folders, Fingerprint: "open", ConfigDir: t.TempDir()})
 	h.agentSession = session
 	hidden, err := session.Sessions().Create("a secret chat", agentsession.ResumeInfo{FocusedTask: task.ID.String()})
 	if err != nil {

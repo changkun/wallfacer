@@ -237,7 +237,7 @@ export type CoordinationState = 'connected' | 'connecting' | 'no-server' | 'opte
 
 /**
  * coordinationStatus has nothing but State when no comment server is
- * configured, and nothing at all when this server never shares comments.
+ * configured.
  */
 export interface CoordinationStatus {
   available: boolean;

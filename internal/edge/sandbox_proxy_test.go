@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package handler
+package edge
 
 import (
 	"crypto"
@@ -21,7 +21,6 @@ import (
 	"latere.ai/x/pkg/authkit/oidc"
 
 	"latere.ai/x/wallfacer/internal/auth/latere"
-
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
@@ -86,7 +85,7 @@ func proxyValidator(t *testing.T, jwksURL string) *jwt.Validator {
 
 // proxyMux wires the routes of the proxy exactly as
 // internal/edge/endpoints.go does, so tests exercise the same routing.
-func proxyMux(p *SandboxProxy) *http.ServeMux {
+func proxyMux(p *sandboxProxy) *http.ServeMux {
 	mux := http.NewServeMux()
 	for _, method := range []string{http.MethodGet, http.MethodPost} {
 		mux.HandleFunc(method+" /internal/sandbox-proxy/llm/anthropic/", p.LLMAnthropic)
@@ -109,7 +108,7 @@ func proxyRequest(t *testing.T, mux *http.ServeMux, method, path, bearer string)
 // A disabled proxy 503s on every route before any JWT logic runs.
 func TestSandboxProxyDisabled503(t *testing.T) {
 	t.Parallel()
-	mux := proxyMux(NewSandboxProxy(SandboxProxyConfig{}, nil))
+	mux := proxyMux(newSandboxProxy(sandboxProxyConfig{}, nil))
 	for _, tc := range []struct{ method, path string }{
 		{http.MethodPost, "/internal/sandbox-proxy/llm/anthropic/v1/messages"},
 		{http.MethodPost, "/internal/sandbox-proxy/llm/openai/v1/chat/completions"},
@@ -129,12 +128,12 @@ func TestSandboxProxyDisabled503(t *testing.T) {
 // anonymous-but-authorized.
 func TestSandboxProxyEnabledNilValidatorRejects(t *testing.T) {
 	t.Parallel()
-	cfg := SandboxProxyConfig{
+	cfg := sandboxProxyConfig{
 		Enabled:      true,
 		AnthropicKey: "sk-ant",
 		OpenAIKey:    "sk-oai",
 	}
-	mux := proxyMux(NewSandboxProxy(cfg, nil))
+	mux := proxyMux(newSandboxProxy(cfg, nil))
 	for _, tc := range []struct{ method, path string }{
 		{http.MethodPost, "/internal/sandbox-proxy/llm/anthropic/v1/messages"},
 		{http.MethodPost, "/internal/sandbox-proxy/llm/openai/v1/chat/completions"},
@@ -155,10 +154,10 @@ func TestSandboxProxyEnabledNilValidatorRejects(t *testing.T) {
 func TestSandboxProxyLLMValidJWTPassesAuthGate(t *testing.T) {
 	t.Parallel()
 	key, jwks := proxyKeyAndJWKS(t)
-	cfg := SandboxProxyConfig{
+	cfg := sandboxProxyConfig{
 		Enabled: true,
 	}
-	mux := proxyMux(NewSandboxProxy(cfg, proxyValidator(t, jwks.URL)))
+	mux := proxyMux(newSandboxProxy(cfg, proxyValidator(t, jwks.URL)))
 
 	tok := signProxyJWT(t, key, "user-42", "wallfacer-sandbox-proxy", []string{"llm:proxy"})
 	rec := proxyRequest(t, mux, http.MethodPost, "/internal/sandbox-proxy/llm/anthropic/v1/messages", tok)
@@ -179,10 +178,10 @@ func TestSandboxProxyLLMValidJWTPassesAuthGate(t *testing.T) {
 func TestSandboxProxyLLMEndpointAllowlist(t *testing.T) {
 	t.Parallel()
 	key, jwks := proxyKeyAndJWKS(t)
-	cfg := SandboxProxyConfig{
+	cfg := sandboxProxyConfig{
 		Enabled: true,
 	}
-	mux := proxyMux(NewSandboxProxy(cfg, proxyValidator(t, jwks.URL)))
+	mux := proxyMux(newSandboxProxy(cfg, proxyValidator(t, jwks.URL)))
 	tok := signProxyJWT(t, key, "user-42", "wallfacer-sandbox-proxy", []string{"llm:proxy"})
 
 	cases := []struct {
@@ -226,11 +225,11 @@ func TestSandboxProxyLLMEndpointAllowlist(t *testing.T) {
 func TestSandboxProxyRejections(t *testing.T) {
 	t.Parallel()
 	key, jwks := proxyKeyAndJWKS(t)
-	cfg := SandboxProxyConfig{
+	cfg := sandboxProxyConfig{
 		Enabled:      true,
 		AnthropicKey: "sk-ant",
 	}
-	mux := proxyMux(NewSandboxProxy(cfg, proxyValidator(t, jwks.URL)))
+	mux := proxyMux(newSandboxProxy(cfg, proxyValidator(t, jwks.URL)))
 
 	cases := []struct {
 		name     string

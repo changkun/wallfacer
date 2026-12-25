@@ -232,7 +232,7 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 		focusedTask:  message.FocusedTask,
 		store:        b.store,
 		threads:      chats,
-		workspaces:   b.folders(),
+		workspaces:   b.Folders(),
 		usageKey:     b.key,
 		shipping:     func(folder string) workspace.Shipping { return b.record().ShippingFor(folder) },
 	}

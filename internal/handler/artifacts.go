@@ -66,7 +66,7 @@ const artifactPolicy = "sandbox allow-scripts allow-forms allow-modals allow-dow
 // a path unambiguous even when a multi-folder workspace holds the same file
 // name twice. Returns "" for a workspace without a folder.
 func (b *Board) artifactsRoot() string {
-	ws := b.folders()
+	ws := b.Folders()
 	if len(ws) == 0 {
 		return ""
 	}

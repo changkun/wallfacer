@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package handler_test
+package edge
 
 import (
 	"crypto"
@@ -21,7 +21,6 @@ import (
 	"latere.ai/x/pkg/authkit/oidc"
 
 	"latere.ai/x/wallfacer/internal/auth/latere"
-	"latere.ai/x/wallfacer/internal/handler"
 )
 
 // upstream answers in place of the model provider and keeps the request.
@@ -46,29 +45,33 @@ func (u *upstream) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 // sandboxCaller returns a token of a sandbox and the check that accepts it.
-func sandboxCaller(t *testing.T) (token string, p *handler.SandboxProxy) {
+func sandboxCaller(t *testing.T) (token string, p *sandboxProxy) {
 	t.Helper()
 	const issuer = "https://auth.latere.ai"
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
-	must(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	enc := base64.RawURLEncoding.EncodeToString
-	jwks := toJSON(t, map[string]any{"keys": []map[string]string{{
+	jwks := mustJSON(t, map[string]any{"keys": []map[string]string{{
 		"kty": "RSA", "kid": "k", "alg": "RS256", "use": "sig",
 		"n": enc(key.N.Bytes()), "e": enc(big.NewInt(int64(key.E)).Bytes()),
 	}}})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, jwks) }))
 	t.Cleanup(srv.Close)
 
-	in := enc([]byte(`{"alg":"RS256","typ":"JWT","kid":"k"}`)) + "." + enc([]byte(toJSON(t, map[string]any{
+	in := enc([]byte(`{"alg":"RS256","typ":"JWT","kid":"k"}`)) + "." + enc([]byte(mustJSON(t, map[string]any{
 		"sub": "user-42", "iss": issuer, "aud": "wallfacer-sandbox-proxy", "principal_type": "user",
 		"iat": time.Now().Unix(), "exp": time.Now().Add(time.Hour).Unix(), "scp": []string{"llm:proxy"},
 	})))
 	sum := sha256.Sum256([]byte(in))
 	sig, err := rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, sum[:])
-	must(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	cfg := handler.SandboxProxyConfig{Enabled: true, AnthropicKey: "anthropic-key", OpenAIKey: "openai-key"}
-	return in + "." + enc(sig), handler.NewSandboxProxy(cfg, latere.BuildValidator(oidc.Config{AuthURL: srv.URL}, srv.URL, issuer, ""))
+	cfg := sandboxProxyConfig{Enabled: true, AnthropicKey: "anthropic-key", OpenAIKey: "openai-key"}
+	return in + "." + enc(sig), newSandboxProxy(cfg, latere.BuildValidator(oidc.Config{AuthURL: srv.URL}, srv.URL, issuer, ""))
 }
 
 // The provider gets the server's key and never the sandbox's token, and its
@@ -95,7 +98,7 @@ func TestSandboxProxy_ReplacesTheCredential(t *testing.T) {
 			rec := httptest.NewRecorder()
 			tc.serve(rec, req)
 
-			wantReply(t, rec, http.StatusTeapot, "data: one\n\ndata: two\n\n")
+			wantResponse(t, rec, http.StatusTeapot, "data: one\n\ndata: two\n\n")
 			if rec.Header().Get("Request-Id") != "r-1" || rec.Header().Get("Content-Type") != "text/event-stream" {
 				t.Errorf("answer headers = %v", rec.Header())
 			}
@@ -121,6 +124,6 @@ func TestSandboxProxy_ReplacesTheCredential(t *testing.T) {
 		req.Header.Set("Authorization", "Bearer "+token)
 		rec := httptest.NewRecorder()
 		p.LLMOpenAI(rec, req)
-		wantReply(t, rec, http.StatusBadGateway, "no route")
+		wantResponse(t, rec, http.StatusBadGateway, "no route")
 	})
 }

@@ -11,7 +11,7 @@ import (
 )
 
 // Console returns a build of the frontend with nothing but its page, so that
-// BuildMux mounts the console without depending on a built frontend/dist
+// Routes mounts the console without depending on a built frontend/dist
 // (which is gitignored and absent in plain `go test`).
 func Console() fs.FS {
 	return fstest.MapFS{

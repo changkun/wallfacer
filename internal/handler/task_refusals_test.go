@@ -11,7 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -39,7 +39,7 @@ func TestTaskAction_Refusals(t *testing.T) {
 		{"", "", "/feedback", `{"message":"x"}`, http.StatusNotFound, "task_not_found"},
 		{waiting, "s", "/feedback", `{`, http.StatusBadRequest, "invalid_body"},
 		{waiting, "s", "/feedback", `{"message":" "}`, http.StatusBadRequest, "task_feedback_empty"},
-		{waiting, "s", "/feedback", `{"message":"` + strings.Repeat("x", int(handler.BodyLimitFeedback)) + `"}`, http.StatusRequestEntityTooLarge, "body_too_large"},
+		{waiting, "s", "/feedback", `{"message":"` + strings.Repeat("x", int(constants.BodyLimitFeedback)) + `"}`, http.StatusRequestEntityTooLarge, "body_too_large"},
 		{done, "s", "/feedback", `{"message":"x"}`, http.StatusConflict, "task_reads_no_messages"},
 		{cancelled, "s", "/feedback", `{"message":"x"}`, http.StatusConflict, "task_reads_no_messages"},
 

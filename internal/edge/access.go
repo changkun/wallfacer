@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package handler
+package edge
 
 import (
 	"fmt"
@@ -14,21 +14,11 @@ import (
 
 	"latere.ai/x/wallfacer/internal/apicontract"
 	"latere.ai/x/wallfacer/internal/auth"
-	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/failure"
 )
 
-// Convenience aliases so callers can write handler.BodyLimitDefault etc.
-// These re-export constants used by MaxBytesMiddleware to enforce per-route
-// request body size limits.
-const (
-	BodyLimitDefault    = constants.BodyLimitDefault
-	BodyLimitFeedback   = constants.BodyLimitFeedback
-	BodyLimitWhiteboard = constants.BodyLimitWhiteboard
-	BodyLimitFile       = constants.BodyLimitFile
-)
-
-// MaxBytesMiddleware limits the size of the request body for downstream handlers.
-func MaxBytesMiddleware(limit int64) func(http.Handler) http.Handler {
+// limitBody limits the size of the request body for downstream handlers.
+func limitBody(limit int64) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			r.Body = http.MaxBytesReader(w, r.Body, limit)
@@ -38,11 +28,11 @@ func MaxBytesMiddleware(limit int64) func(http.Handler) http.Handler {
 }
 
 var (
-	failUnauthorized = newFailure(http.StatusUnauthorized, "unauthorized",
+	failUnauthorized = failure.New(http.StatusUnauthorized, "unauthorized",
 		"Access needs a sign-in or the server key. Reload the page, or open it with ?token= followed by the key.")
 )
 
-// CSRFMiddleware validates the Origin/Referer header against the expected host.
+// refuseForeignOrigin validates the Origin/Referer header against the expected host.
 // Safe methods (GET, HEAD, OPTIONS) are always allowed. State-changing methods
 // require the Origin or Referer header to match either the server's known
 // host:port or the request's own Host header. The latter handles remote access
@@ -50,7 +40,7 @@ var (
 // custom hostname, port-forwarding). When neither Origin nor Referer is present
 // the request is allowed through — this covers API clients and tools that
 // don't send browser-style origin headers.
-func CSRFMiddleware(serverHostPort string) func(http.Handler) http.Handler {
+func refuseForeignOrigin(serverHostPort string) func(http.Handler) http.Handler {
 	allowedHost := strings.TrimSpace(serverHostPort)
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -77,7 +67,7 @@ func CSRFMiddleware(serverHostPort string) func(http.Handler) http.Handler {
 			}
 			parsed, err := url.Parse(raw)
 			if err != nil || parsed.Host == "" {
-				fail(w, r, failForeignOrigin, fmt.Errorf("origin %q names no host", raw))
+				failure.ForeignOrigin.Answer(w, r, fmt.Errorf("origin %q names no host", raw))
 				return
 			}
 			// Accept if the origin matches either the server's known host:port
@@ -88,16 +78,16 @@ func CSRFMiddleware(serverHostPort string) func(http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
-			fail(w, r, failForeignOrigin, fmt.Errorf("origin %q is neither %q nor %q", raw, allowedHost, r.Host))
+			failure.ForeignOrigin.Answer(w, r, fmt.Errorf("origin %q is neither %q nor %q", raw, allowedHost, r.Host))
 		})
 	}
 }
 
-// BearerAuthMiddleware requires the server key as a bearer token. Routes
+// requireKey requires the server key as a bearer token. Routes
 // marked KeyInURL in the route table also take it as ?token=. The console and
 // /metrics need no key (see openMatcher), and neither do the requests of the
 // redirect sign-in that signInRoute admits. The sandbox proxy checks its callers
-// itself, by a token that is not the key (see SandboxProxy).
+// itself, by a token that is not the key (see sandboxProxy).
 //
 // A request that already carries an identity, from the session cookie or a
 // token (see latere.CookieAuth and latere.OptionalAuth), passes without the key only
@@ -106,7 +96,7 @@ func CSRFMiddleware(serverHostPort string) func(http.Handler) http.Handler {
 // it could not present anyway. A peer on another host needs the key whatever
 // identity it presents: an identity says who the caller is, not that the owner
 // of this machine admitted them.
-func BearerAuthMiddleware(apiKey string) func(http.Handler) http.Handler {
+func requireKey(apiKey string) func(http.Handler) http.Handler {
 	key := strings.TrimSpace(apiKey)
 	// Constant-time compares: a plain == returns on the first differing byte and
 	// leaks how much of the key a probe got right. Without a key there is
@@ -119,7 +109,7 @@ func BearerAuthMiddleware(apiKey string) func(http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
-			if _, ok := auth.PrincipalFromContext(r.Context()); ok && IsLoopbackPeer(r.RemoteAddr) {
+			if _, ok := auth.PrincipalFromContext(r.Context()); ok && isLoopbackPeer(r.RemoteAddr) {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -129,7 +119,7 @@ func BearerAuthMiddleware(apiKey string) func(http.Handler) http.Handler {
 			}
 			got, ok := auth.BearerToken(r.Header.Get("Authorization"))
 			if !ok || !matches(got) {
-				fail(w, r, failUnauthorized, nil)
+				failUnauthorized.Answer(w, r, nil)
 				return
 			}
 			next.ServeHTTP(w, r)
@@ -169,14 +159,14 @@ func keyInURLMatcher() func(*http.Request) bool {
 // signed-in browser reaches them through its session.
 func signInRoute(r *http.Request) bool {
 	return r.Method == http.MethodGet && (r.URL.Path == "/login" || r.URL.Path == "/callback") &&
-		IsLoopbackPeer(r.RemoteAddr)
+		isLoopbackPeer(r.RemoteAddr)
 }
 
-// IsLoopbackPeer reports whether remoteAddr, a host:port TCP peer address as
+// isLoopbackPeer reports whether remoteAddr, a host:port TCP peer address as
 // in http.Request.RemoteAddr, is a loopback IP: the caller runs on this
 // machine. It reads the peer address and never a forwarded header, so a
 // reverse proxy on another host does not make its clients loopback.
-func IsLoopbackPeer(remoteAddr string) bool {
+func isLoopbackPeer(remoteAddr string) bool {
 	host, _, err := net.SplitHostPort(remoteAddr)
 	if err != nil {
 		host = remoteAddr
@@ -206,4 +196,38 @@ func openMatcher() func(*http.Request) bool {
 		_, pattern := closed.Handler(r)
 		return pattern == ""
 	}
+}
+
+// requirePerson lets only a signed-in caller through, wherever sign-in is set
+// up, which it is by default. The console cannot be the one to ask: this instance keeps the token of the last sign-in
+// and the comments it fetched with it, so it could serve them to a browser that
+// is signed out. Without sign-in there is nobody to tell apart, and every
+// caller passes.
+func (a *accountRoutes) requirePerson(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, ok := auth.PrincipalFromContext(r.Context()); !ok && a.provider != nil {
+			failure.SignInRequired.Answer(w, r, nil)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+var failNotAdministrator = failure.New(http.StatusForbidden, "administrator_required",
+	"Only an administrator of the platform can do this.")
+
+// requireAdministrator lets only an administrator of the platform through.
+func requireAdministrator(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, ok := auth.PrincipalFromContext(r.Context())
+		if !ok {
+			failure.SignInRequired.Answer(w, r, nil)
+			return
+		}
+		if !c.Administrator {
+			failNotAdministrator.Answer(w, r, nil)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }

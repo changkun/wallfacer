@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package handler
+package edge
 
 import (
 	"encoding/json/v2"
@@ -24,7 +24,7 @@ import (
 // the interface without a value, so a test that reaches a method which is not
 // written here fails.
 type fakeAuthProvider struct {
-	AuthProvider
+	authProvider
 	me         *oidc.Me
 	loginCalls int
 }
@@ -46,8 +46,8 @@ func (f *fakeAuthProvider) BuildMe(http.ResponseWriter, *http.Request) (*oidc.Me
 // the stale-token fetch was replaced with BuildMe.
 func TestAuthMe_BuildMe_IncludesOrgs(t *testing.T) {
 	t.Parallel()
-	h, _ := newTestHandlerWithWorkspaces(t)
-	h.SetAuth(&fakeAuthProvider{me: &oidc.Me{
+	a := &accountRoutes{}
+	a.provider = &fakeAuthProvider{me: &oidc.Me{
 		Sub:     "u-1",
 		Email:   "a@b.com",
 		Name:    "Alice",
@@ -57,11 +57,11 @@ func TestAuthMe_BuildMe_IncludesOrgs(t *testing.T) {
 			{ID: "o1", Name: "Acme", Owner: true},
 			{ID: "o2", Name: "Beta"},
 		},
-	}})
+	}}
 
 	req := httptest.NewRequest(http.MethodGet, "/api/me", nil)
 	w := httptest.NewRecorder()
-	h.AuthMe(w, req)
+	a.AuthMe(w, req)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("code = %d, want 200", w.Code)
@@ -98,10 +98,10 @@ func TestAuthMe_SaysEverythingTheSignInLibraryKnows(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			h, _ := newTestHandlerWithWorkspaces(t)
-			h.SetAuth(&fakeAuthProvider{me: me})
+			a := &accountRoutes{}
+			a.provider = &fakeAuthProvider{me: me}
 			w := httptest.NewRecorder()
-			h.AuthMe(w, httptest.NewRequest(http.MethodGet, "/api/me", nil))
+			a.AuthMe(w, httptest.NewRequest(http.MethodGet, "/api/me", nil))
 			if kind, cache := w.Header().Get("Content-Type"), w.Header().Get("Cache-Control"); w.Code != http.StatusOK || kind != "application/json" || cache != "no-store" {
 				t.Errorf("GET /api/me = %d with the type %q and the caching %q, want 200, application/json and no-store", w.Code, kind, cache)
 			}
@@ -126,8 +126,8 @@ func TestAuthMe_SaysEverythingTheSignInLibraryKnows(t *testing.T) {
 // service does not tell their organizations, and that those are unknown.
 func TestAuthMe_WithoutTheOrganizations(t *testing.T) {
 	t.Parallel()
-	b := signedInBrowser(t, newTestHandler(t), &signInService{status: http.StatusInternalServerError})
-	w := b.send(b.h.AuthMe, b.request(http.MethodGet, "/api/me", ""))
+	b := signedInBrowser(t, &accountRoutes{}, &signInService{status: http.StatusInternalServerError})
+	w := b.send(b.routes.AuthMe, b.request(http.MethodGet, "/api/me", ""))
 	wantResponse(t, w, http.StatusOK, `"sub":"u-1"`)
 	wantResponse(t, w, http.StatusOK, `"orgs":null`)
 }
@@ -136,10 +136,10 @@ func TestAuthMe_WithoutTheOrganizations(t *testing.T) {
 // session rather than surfacing a 5xx that the UI would have to special-case.
 func TestAuthMe_NilClient_Returns204(t *testing.T) {
 	t.Parallel()
-	h, _ := newTestHandlerWithWorkspaces(t)
+	a := &accountRoutes{}
 	req := httptest.NewRequest(http.MethodGet, "/api/me", nil)
 	w := httptest.NewRecorder()
-	h.AuthMe(w, req)
+	a.AuthMe(w, req)
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("code = %d; want 204", w.Code)
 	}
@@ -149,12 +149,12 @@ func TestAuthMe_NilClient_Returns204(t *testing.T) {
 // provider exists but the user hasn't signed in.
 func TestAuthMe_NoSession_Returns204(t *testing.T) {
 	t.Parallel()
-	h, _ := newTestHandlerWithWorkspaces(t)
-	h.SetAuth(&fakeAuthProvider{})
+	a := &accountRoutes{}
+	a.provider = &fakeAuthProvider{}
 
 	req := httptest.NewRequest(http.MethodGet, "/api/me", nil)
 	w := httptest.NewRecorder()
-	h.AuthMe(w, req)
+	a.AuthMe(w, req)
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("code = %d; want 204", w.Code)
 	}
@@ -164,10 +164,10 @@ func TestAuthMe_NoSession_Returns204(t *testing.T) {
 // a clear 503 rather than an opaque panic or empty response.
 func TestLogin_NilClient_Returns503(t *testing.T) {
 	t.Parallel()
-	h, _ := newTestHandlerWithWorkspaces(t)
+	a := &accountRoutes{}
 	req := httptest.NewRequest(http.MethodGet, "/login", nil)
 	w := httptest.NewRecorder()
-	h.Login(w, req)
+	a.Login(w, req)
 	if w.Code != http.StatusServiceUnavailable {
 		t.Fatalf("code = %d; want 503", w.Code)
 	}
@@ -181,13 +181,13 @@ func TestLogin_NilClient_Returns503(t *testing.T) {
 // only when intended).
 func TestLogin_WithClient_Delegates(t *testing.T) {
 	t.Parallel()
-	h, _ := newTestHandlerWithWorkspaces(t)
+	a := &accountRoutes{}
 	f := &fakeAuthProvider{}
-	h.SetAuth(f)
+	a.provider = f
 
 	req := httptest.NewRequest(http.MethodGet, "/login", nil)
 	w := httptest.NewRecorder()
-	h.Login(w, req)
+	a.Login(w, req)
 	if f.loginCalls != 1 {
 		t.Errorf("loginCalls = %d; want 1", f.loginCalls)
 	}
@@ -199,17 +199,17 @@ func TestLogin_WithClient_Delegates(t *testing.T) {
 // developer detail in its own field.
 func TestLogin_RedirectSignInOff_AnswersErrorEnvelope(t *testing.T) {
 	t.Parallel()
-	h, _ := newTestHandlerWithWorkspaces(t)
+	a := &accountRoutes{}
 	f := &fakeAuthProvider{}
-	h.SetAuth(f)
-	h.SetRedirectSignInOff(map[string]any{
+	a.provider = f
+	a.strayRedirect = map[string]any{
 		"redirect_url": "http://localhost:8080/callback",
 		"bound_port":   53211,
-	})
+	}
 
 	req := httptest.NewRequest(http.MethodGet, "/login", nil)
 	w := httptest.NewRecorder()
-	h.Login(w, req)
+	a.Login(w, req)
 
 	if f.loginCalls != 0 {
 		t.Errorf("loginCalls = %d; want 0, the provider must not start the flow", f.loginCalls)
@@ -265,7 +265,7 @@ func TestRedirectSignInUnavailable_UserSentence(t *testing.T) {
 // rejects the flow, which is exactly the "login doesn't work" failure.
 func TestLogin_PublicClient_RedirectsToAuthorize(t *testing.T) {
 	t.Parallel()
-	h, _ := newTestHandlerWithWorkspaces(t)
+	a := &accountRoutes{}
 	client := oidc.New(oidc.Config{
 		AuthURL:         "https://auth.latere.ai",
 		ClientID:        "wallfacer",
@@ -276,11 +276,11 @@ func TestLogin_PublicClient_RedirectsToAuthorize(t *testing.T) {
 	if client == nil {
 		t.Fatal("oidc.New returned nil for a public browser client")
 	}
-	h.SetAuth(client)
+	a.provider = client
 
 	req := httptest.NewRequest(http.MethodGet, "/login", nil)
 	w := httptest.NewRecorder()
-	h.Login(w, req)
+	a.Login(w, req)
 
 	if w.Code != http.StatusFound {
 		t.Fatalf("status = %d, want 302", w.Code)
@@ -305,10 +305,10 @@ func TestLogin_PublicClient_RedirectsToAuthorize(t *testing.T) {
 // name and key derivation don't depend on provider state).
 func TestLogoutNotify_ClearsCookie(t *testing.T) {
 	t.Parallel()
-	h, _ := newTestHandlerWithWorkspaces(t)
+	a := &accountRoutes{}
 	req := httptest.NewRequest(http.MethodGet, "/logout/notify", nil)
 	w := httptest.NewRecorder()
-	h.LogoutNotify(w, req)
+	a.LogoutNotify(w, req)
 	if w.Code != http.StatusOK {
 		t.Fatalf("code = %d; want 200", w.Code)
 	}
@@ -323,88 +323,14 @@ func TestLogoutNotify_ClearsCookie(t *testing.T) {
 // from the UI even before auth is configured.
 func TestLogout_NilClient_RedirectsHome(t *testing.T) {
 	t.Parallel()
-	h, _ := newTestHandlerWithWorkspaces(t)
+	a := &accountRoutes{}
 	req := httptest.NewRequest(http.MethodGet, "/logout", nil)
 	w := httptest.NewRecorder()
-	h.Logout(w, req)
+	a.Logout(w, req)
 	if w.Code != http.StatusFound {
 		t.Fatalf("code = %d; want 302", w.Code)
 	}
 	if loc := w.Header().Get("Location"); loc != "/" {
 		t.Errorf("Location = %q; want /", loc)
-	}
-}
-
-func TestGetConfig_WithoutSignIn(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithWorkspaces(t)
-	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
-	w := httptest.NewRecorder()
-	h.GetConfig(w, req)
-
-	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if got, _ := resp["auth_enabled"].(bool); got {
-		t.Errorf("auth_enabled = true; want false")
-	}
-	if _, present := resp["auth_url"]; present {
-		t.Errorf("auth_url present without a sign-in; want omitted")
-	}
-}
-
-func TestGetConfig_WithSignIn(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithWorkspaces(t)
-	h.SetAuth(&fakeAuthProvider{})
-
-	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
-	w := httptest.NewRecorder()
-	h.GetConfig(w, req)
-
-	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if got, _ := resp["auth_enabled"].(bool); !got {
-		t.Errorf("auth_enabled = false; want true")
-	}
-	if got, _ := resp["auth_url"].(string); got != "https://auth.latere.ai" {
-		t.Errorf("auth_url = %q; want https://auth.latere.ai", got)
-	}
-}
-
-// TestGetConfig_AuthRedirectEnabled covers the flag the SPA reads before it
-// sends the browser to /login: true with a provider, false once the redirect
-// sign-in is switched off, and false with no provider at all.
-func TestGetConfig_AuthRedirectEnabled(t *testing.T) {
-	t.Parallel()
-	flag := func(t *testing.T, h *Board) bool {
-		t.Helper()
-		w := httptest.NewRecorder()
-		h.GetConfig(w, httptest.NewRequest(http.MethodGet, "/api/config", nil))
-		var resp map[string]any
-		if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-			t.Fatalf("decode: %v", err)
-		}
-		got, ok := resp["auth_redirect_enabled"].(bool)
-		if !ok {
-			t.Fatalf("auth_redirect_enabled = %v; want a boolean", resp["auth_redirect_enabled"])
-		}
-		return got
-	}
-
-	h, _ := newTestHandlerWithWorkspaces(t)
-	if flag(t, h) {
-		t.Error("auth_redirect_enabled = true with no provider; want false")
-	}
-	h.SetAuth(&fakeAuthProvider{})
-	if !flag(t, h) {
-		t.Error("auth_redirect_enabled = false with a provider; want true")
-	}
-	h.SetRedirectSignInOff(map[string]any{"bound_port": 53211})
-	if flag(t, h) {
-		t.Error("auth_redirect_enabled = true after SetRedirectSignInOff; want false")
 	}
 }

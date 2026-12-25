@@ -18,10 +18,8 @@ type failure = failures.Failure
 func newFailure(status int, code, message string) failure { return failures.New(status, code, message) }
 
 var (
-	failInternal       = failures.Internal
-	failInvalidBody    = failures.InvalidBody
-	failSignInRequired = failures.SignInRequired
-	failForeignOrigin  = failures.ForeignOrigin
+	failInternal      = failures.Internal
+	failForeignOrigin = failures.ForeignOrigin
 
 	failNoWorkspace = newFailure(http.StatusServiceUnavailable, "no_workspace",
 		"This workspace has no folder to work in. Add one to it first.")

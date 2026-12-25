@@ -16,14 +16,13 @@ import (
 	"latere.ai/x/pkg/otel"
 
 	"latere.ai/x/wallfacer/internal/auth/latere"
-	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/logger"
 )
 
 // withMiddleware wraps the routes in what every request passes, from the inside
 // out in the order written here.
 func withMiddleware(routes http.Handler, reg *metrics.Registry, settings serverSettings, a account, hostPort string) http.Handler {
-	next := handler.BearerAuthMiddleware(settings.ServerAPIKey)(routes)
+	next := requireKey(settings.ServerAPIKey)(routes)
 	// The two ways to say who is asking put the same identity into the request.
 	// CookieAuth runs first and OptionalAuth after it, so a token wins over a
 	// cookie. The server key is checked behind both, because an identity can
@@ -32,7 +31,7 @@ func withMiddleware(routes http.Handler, reg *metrics.Registry, settings serverS
 	next = latere.CookieAuth(a.client, next)
 	// Signing in through the console signs in the machine as well.
 	next = newSessionTokenBridge(a.client, a.tokens).wrap(next)
-	next = handler.CSRFMiddleware(hostPort)(next)
+	next = refuseForeignOrigin(hostPort)(next)
 	// The log and the wallfacer_* series are not a hook of otel.Handler: it
 	// reports a class of status ("2xx") where the series carry the exact one, and
 	// leaves out the probes, which are to be counted.

@@ -60,11 +60,11 @@ func orgInAddress(who *auth.Identity) string {
 	return cmp.Or(who.OrgID, "personal")
 }
 
-// TestBuildMux_WorkspaceOfOthers asks every route about a workspace, to read and
+// TestRoutes_WorkspaceOfOthers asks every route about a workspace, to read and
 // to write, as the people who may see it and as people who may not. The second
 // even administer the server, and get the answer for a workspace that does not
 // exist, whichever organization the address names.
-func TestBuildMux_WorkspaceOfOthers(t *testing.T) {
+func TestRoutes_WorkspaceOfOthers(t *testing.T) {
 	person := func(sub, org string) *auth.Identity {
 		return &auth.Identity{Sub: sub, OrgID: org, Administrator: true}
 	}
@@ -73,8 +73,9 @@ func TestBuildMux_WorkspaceOfOthers(t *testing.T) {
 	r := runner.NewRunner(nil, runner.RunnerConfig{EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees"), WorkspaceManager: m})
 	t.Cleanup(r.Shutdown)
 	h := newHandler(t, m, r, dir)
-	h.SetAuth(fakeAuthProvider{})
-	mux := BuildMux(h, metrics.NewRegistry(), IndexViewData{}, edgetest.Docs(), nil)
+	e := New(h)
+	e.account.provider = &fakeAuthProvider{}
+	mux := e.Routes(metrics.NewRegistry(), IndexViewData{}, edgetest.Docs(), nil)
 	ask := func(who *auth.Identity, method, target string) (int, string) {
 		ctx, end := context.WithTimeout(t.Context(), 5*time.Second)
 		defer end()

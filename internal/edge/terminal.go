@@ -3,7 +3,7 @@
 
 //go:build !windows
 
-package handler
+package edge
 
 import (
 	"bytes"
@@ -20,16 +20,16 @@ import (
 	"syscall"
 	"time"
 
-	"latere.ai/x/pkg/relpath"
-
 	"github.com/coder/websocket"
 	"github.com/google/uuid"
+	"latere.ai/x/pkg/relpath"
 
 	"latere.ai/x/wallfacer/internal/envconfig"
+	"latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/pty"
-
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/pty"
 )
 
 // terminalSession holds the state for a single PTY-backed shell session.
@@ -241,17 +241,17 @@ func (r *sessionRegistry) shownSession() (*terminalSession, bool) {
 	return sess, ok
 }
 
-var failTerminalDisabled = newFailure(http.StatusForbidden, "terminal_disabled",
+var failTerminalDisabled = failure.New(http.StatusForbidden, "terminal_disabled",
 	"The terminal is switched off on this server. Switch it on in the settings file to use it.")
 
 // HandleTerminalWS upgrades to a WebSocket connection and relays I/O
 // between the client and a host shell via a PTY.
-func (b *Board) HandleTerminalWS(w http.ResponseWriter, r *http.Request) {
+func HandleTerminalWS(b *handler.Board, w http.ResponseWriter, r *http.Request) {
 	// Gate on WALLFACER_TERMINAL_ENABLED (defaults to true for local use).
-	if b.envFile != "" {
-		cfg, err := envconfig.Parse(b.envFile)
+	if b.EnvFile() != "" {
+		cfg, err := envconfig.Parse(b.EnvFile())
 		if err == nil && !cfg.TerminalEnabled {
-			fail(w, r, failTerminalDisabled, nil)
+			failTerminalDisabled.Answer(w, r, nil)
 			return
 		}
 	}
@@ -259,7 +259,7 @@ func (b *Board) HandleTerminalWS(w http.ResponseWriter, r *http.Request) {
 	cols := parseIntParam(r, "cols", 80)
 	rows := parseIntParam(r, "rows", 24)
 	cwd := r.URL.Query().Get("cwd")
-	cwd = b.resolveTerminalCwd(cwd)
+	cwd = resolveTerminalCwd(b.Folders(), cwd)
 
 	// A WebSocket upgrade is not covered by CORS: any page the developer has
 	// open could dial ws://localhost:<port>/api/terminal/ws and get a shell.
@@ -267,12 +267,12 @@ func (b *Board) HandleTerminalWS(w http.ResponseWriter, r *http.Request) {
 	// the same port) are accepted. The check runs here rather than through
 	// AcceptOptions.OriginPatterns because that matcher is filepath.Match,
 	// which reads the brackets in "[::1]:8080" as a character class.
-	if !sameHostOrigin(r.Header.Get("Origin"), r.Host) {
-		fail(w, r, failForeignOrigin, nil)
+	if !handler.SameHostOrigin(r.Header.Get("Origin"), r.Host) {
+		failure.ForeignOrigin.Answer(w, r, nil)
 		return
 	}
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
-		InsecureSkipVerify: true, // Origin verified by sameHostOrigin above.
+		InsecureSkipVerify: true, // Origin verified by handler.SameHostOrigin above.
 	})
 	if err != nil {
 		logger.Handler.Error("terminal: websocket accept failed", "error", err)
@@ -509,9 +509,7 @@ func (s *terminalSession) cleanup() {
 
 // resolveTerminalCwd validates the requested cwd against the folders of the workspace.
 // Falls back to the first workspace, or os.TempDir() if none configured.
-func (b *Board) resolveTerminalCwd(cwd string) string {
-	workspaces := b.folders()
-
+func resolveTerminalCwd(workspaces []string, cwd string) string {
 	if cwd != "" {
 		abs, err := filepath.Abs(cwd)
 		if err == nil {

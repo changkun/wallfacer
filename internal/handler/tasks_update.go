@@ -204,7 +204,7 @@ func (b *Board) checkMove(task *store.Task, to store.TaskStatus) *refusal {
 	if task.IsRoutine() {
 		return &refusal{failure: failTaskIsRoutine}
 	}
-	if to == store.TaskStatusInProgress && len(b.folders()) == 0 {
+	if to == store.TaskStatusInProgress && len(b.Folders()) == 0 {
 		return &refusal{failure: failNoWorkspace}
 	}
 	if locked, thread := b.isTaskLockedByAgent(task.ID.String()); locked && to != task.Status {

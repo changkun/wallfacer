@@ -34,7 +34,7 @@ var (
 // requireChats returns the chats of the workspace. It answers the request when it
 // returns false.
 func (b *Board) requireChats(w http.ResponseWriter, r *http.Request) (*agentsession.Manager, bool) {
-	if len(b.folders()) == 0 {
+	if len(b.Folders()) == 0 {
 		fail(w, r, failNoWorkspace, nil)
 		return nil, false
 	}
@@ -91,7 +91,7 @@ func (b *Board) GetAgentSessionStatus(w http.ResponseWriter, _ *http.Request) {
 // StartAgentSession starts the agent session, which the first message does as
 // well. The answer is 202, or 200 when it was running already.
 func (b *Board) StartAgentSession(w http.ResponseWriter, r *http.Request) {
-	if len(b.folders()) == 0 {
+	if len(b.Folders()) == 0 {
 		fail(w, r, failNoWorkspace, nil)
 		return
 	}

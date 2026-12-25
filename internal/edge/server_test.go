@@ -135,10 +135,10 @@ func TestLoggingMiddleware_UnmatchedRoutesCollapseToSentinel(t *testing.T) {
 	}
 }
 
-// TestBuildMux_RoutesServeKnownPaths verifies that the mux returns the
+// TestRoutes_RoutesServeKnownPaths verifies that the mux returns the
 // expected HTTP status codes for a selection of known paths (health, config,
 // tasks, events, outputs).
-func TestBuildMux_RoutesServeKnownPaths(t *testing.T) {
+func TestRoutes_RoutesServeKnownPaths(t *testing.T) {
 	workdir := t.TempDir()
 	worktrees := filepath.Join(workdir, "worktrees")
 	dataDir := filepath.Join(workdir, "data")
@@ -162,7 +162,7 @@ func TestBuildMux_RoutesServeKnownPaths(t *testing.T) {
 	})
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
-	mux := BuildMux(h, reg, IndexViewData{}, testFS(t), edgetest.Console())
+	mux := New(h).Routes(reg, IndexViewData{}, testFS(t), edgetest.Console())
 
 	paths := []struct {
 		method string
@@ -204,9 +204,9 @@ func TestBuildMux_RoutesServeKnownPaths(t *testing.T) {
 	}
 }
 
-// TestBuildMux_DocsEndpoints verifies the docs API returns proper responses
+// TestRoutes_DocsEndpoints verifies the docs API returns proper responses
 // for listing docs and reading individual doc files.
-func TestBuildMux_DocsEndpoints(t *testing.T) {
+func TestRoutes_DocsEndpoints(t *testing.T) {
 	workdir := t.TempDir()
 	worktrees := filepath.Join(workdir, "worktrees")
 	if err := os.MkdirAll(worktrees, 0o755); err != nil {
@@ -223,7 +223,7 @@ func TestBuildMux_DocsEndpoints(t *testing.T) {
 	})
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
-	mux := BuildMux(h, reg, IndexViewData{}, testFS(t), nil)
+	mux := New(h).Routes(reg, IndexViewData{}, testFS(t), nil)
 
 	// GET /api/docs should return a JSON array.
 	rr := httptest.NewRecorder()
@@ -263,11 +263,11 @@ func TestBuildMux_DocsEndpoints(t *testing.T) {
 	}
 }
 
-// TestBuildMux_DocsAsset verifies the docs-asset route serves embedded images
+// TestRoutes_DocsAsset verifies the docs-asset route serves embedded images
 // with the right content type, and rejects non-image extensions, traversal,
 // and missing files — so doc screenshots referenced from guide markdown render
 // in-app without leaking other embedded files.
-func TestBuildMux_DocsAsset(t *testing.T) {
+func TestRoutes_DocsAsset(t *testing.T) {
 	workdir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(workdir, "worktrees"), 0o755); err != nil {
 		t.Fatalf("MkdirAll: %v", err)
@@ -288,7 +288,7 @@ func TestBuildMux_DocsAsset(t *testing.T) {
 		"docs/guide/images/board.png": {Data: pngBytes},
 		"docs/guide/board.md":         {Data: []byte("# Board\n")},
 	}
-	mux := BuildMux(h, reg, IndexViewData{}, docsFS, nil)
+	mux := New(h).Routes(reg, IndexViewData{}, docsFS, nil)
 
 	// The path goes in the URL so the mux populates {path...} itself (a
 	// pre-set PathValue would be overwritten during routing).
@@ -327,11 +327,11 @@ func TestBuildMux_DocsAsset(t *testing.T) {
 	}
 }
 
-// TestBuildMux_ArtifactRoute verifies that self-contained artifacts under
+// TestRoutes_ArtifactRoute verifies that self-contained artifacts under
 // <workspace>/artifacts/ are served through the real mux with the right content
 // type, listed by /api/artifacts, and confined to the artifacts dir (a
 // whitelisted file outside it is unreachable via traversal).
-func TestBuildMux_ArtifactRoute(t *testing.T) {
+func TestRoutes_ArtifactRoute(t *testing.T) {
 	workdir := t.TempDir()
 	for _, d := range []string{"worktrees", "artifacts"} {
 		if err := os.MkdirAll(filepath.Join(workdir, d), 0o755); err != nil {
@@ -355,7 +355,7 @@ func TestBuildMux_ArtifactRoute(t *testing.T) {
 		WorktreesDir: filepath.Join(workdir, "worktrees"), Workspaces: []string{workdir},
 	})
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
-	mux := BuildMux(h, metrics.NewRegistry(), IndexViewData{}, testFS(t), nil)
+	mux := New(h).Routes(metrics.NewRegistry(), IndexViewData{}, testFS(t), nil)
 
 	get := func(p string) *httptest.ResponseRecorder {
 		rr := httptest.NewRecorder()
@@ -389,9 +389,9 @@ func TestBuildMux_ArtifactRoute(t *testing.T) {
 	}
 }
 
-// TestBuildMux_WithIDInvalidUUID verifies that routes about a task return 400
+// TestRoutes_WithIDInvalidUUID verifies that routes about a task return 400
 // when the UUID is malformed.
-func TestBuildMux_WithIDInvalidUUID(t *testing.T) {
+func TestRoutes_WithIDInvalidUUID(t *testing.T) {
 	workdir := t.TempDir()
 	worktrees := filepath.Join(workdir, "worktrees")
 	if err := os.MkdirAll(worktrees, 0o755); err != nil {
@@ -408,7 +408,7 @@ func TestBuildMux_WithIDInvalidUUID(t *testing.T) {
 	})
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
-	mux := BuildMux(h, reg, IndexViewData{}, testFS(t), nil)
+	mux := New(h).Routes(reg, IndexViewData{}, testFS(t), nil)
 
 	rr := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, workspacetest.Address+"/tasks/not-a-uuid/events", nil)
@@ -418,9 +418,9 @@ func TestBuildMux_WithIDInvalidUUID(t *testing.T) {
 	}
 }
 
-// TestBuildMux_ServeOutputInvalidUUID verifies that the ServeOutput route
+// TestRoutes_ServeOutputInvalidUUID verifies that the ServeOutput route
 // returns 400 for an invalid task UUID.
-func TestBuildMux_ServeOutputInvalidUUID(t *testing.T) {
+func TestRoutes_ServeOutputInvalidUUID(t *testing.T) {
 	workdir := t.TempDir()
 	worktrees := filepath.Join(workdir, "worktrees")
 	if err := os.MkdirAll(worktrees, 0o755); err != nil {
@@ -437,7 +437,7 @@ func TestBuildMux_ServeOutputInvalidUUID(t *testing.T) {
 	})
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
-	mux := BuildMux(h, reg, IndexViewData{}, testFS(t), nil)
+	mux := New(h).Routes(reg, IndexViewData{}, testFS(t), nil)
 
 	rr := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, workspacetest.Address+"/tasks/bad-uuid/outputs/file.txt", nil)
@@ -447,9 +447,9 @@ func TestBuildMux_ServeOutputInvalidUUID(t *testing.T) {
 	}
 }
 
-// TestBuildMux_MetricsEndpoint verifies that the /metrics endpoint returns
+// TestRoutes_MetricsEndpoint verifies that the /metrics endpoint returns
 // Prometheus-format text.
-func TestBuildMux_MetricsEndpoint(t *testing.T) {
+func TestRoutes_MetricsEndpoint(t *testing.T) {
 	workdir := t.TempDir()
 	worktrees := filepath.Join(workdir, "worktrees")
 	if err := os.MkdirAll(worktrees, 0o755); err != nil {
@@ -466,7 +466,7 @@ func TestBuildMux_MetricsEndpoint(t *testing.T) {
 	})
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
-	mux := BuildMux(h, reg, IndexViewData{}, testFS(t), nil)
+	mux := New(h).Routes(reg, IndexViewData{}, testFS(t), nil)
 
 	rr := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/metrics", nil)
@@ -480,8 +480,8 @@ func TestBuildMux_MetricsEndpoint(t *testing.T) {
 	}
 }
 
-// TestBuildMux_DocsInternals verifies that the internals docs are served.
-func TestBuildMux_DocsInternals(t *testing.T) {
+// TestRoutes_DocsInternals verifies that the internals docs are served.
+func TestRoutes_DocsInternals(t *testing.T) {
 	workdir := t.TempDir()
 	worktrees := filepath.Join(workdir, "worktrees")
 	if err := os.MkdirAll(worktrees, 0o755); err != nil {
@@ -498,7 +498,7 @@ func TestBuildMux_DocsInternals(t *testing.T) {
 	})
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
-	mux := BuildMux(h, reg, IndexViewData{}, testFS(t), nil)
+	mux := New(h).Routes(reg, IndexViewData{}, testFS(t), nil)
 
 	// GET /api/docs/internals/internals should return the internals index.
 	rr := httptest.NewRecorder()
@@ -509,10 +509,10 @@ func TestBuildMux_DocsInternals(t *testing.T) {
 	}
 }
 
-// TestBuildMux_ServesVueSPA verifies that BuildMux mounts the Vue SPA at "/"
+// TestRoutes_ServesVueSPA verifies that the routes mount the Vue SPA at "/"
 // with the window.__WALLFACER__ runtime config injected, and that unmatched
 // non-API GET paths fall back to the SPA index for client-side routing.
-func TestBuildMux_ServesVueSPA(t *testing.T) {
+func TestRoutes_ServesVueSPA(t *testing.T) {
 	workdir := t.TempDir()
 	worktrees := filepath.Join(workdir, "worktrees")
 	if err := os.MkdirAll(worktrees, 0o755); err != nil {
@@ -529,7 +529,7 @@ func TestBuildMux_ServesVueSPA(t *testing.T) {
 	})
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
-	mux := BuildMux(h, reg, IndexViewData{ServerAPIKey: "test-key"}, testFS(t), edgetest.Console())
+	mux := New(h).Routes(reg, IndexViewData{ServerAPIKey: "test-key"}, testFS(t), edgetest.Console())
 
 	// "/" serves the injected SPA index. The key is released to a loopback
 	// peer (httptest's default RemoteAddr is not loopback).

@@ -30,8 +30,8 @@ func TestSameHostOrigin(t *testing.T) {
 		{"://bad", "localhost:8080", false},
 	}
 	for _, tc := range cases {
-		if got := sameHostOrigin(tc.origin, tc.host); got != tc.want {
-			t.Errorf("sameHostOrigin(%q, %q) = %v, want %v", tc.origin, tc.host, got, tc.want)
+		if got := SameHostOrigin(tc.origin, tc.host); got != tc.want {
+			t.Errorf("SameHostOrigin(%q, %q) = %v, want %v", tc.origin, tc.host, got, tc.want)
 		}
 	}
 }

@@ -1,33 +1,36 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package handler
+package edge
 
 import (
 	"encoding/json/v2"
 	"net/http"
 
+	"latere.ai/x/pkg/authkit/cli"
 	"latere.ai/x/pkg/authkit/oidc"
 
+	"latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 var (
 	// /login and the org switch answer with this when the authorization-code
 	// sign-in cannot complete on this instance.
-	failRedirectSignInOff = newFailure(http.StatusServiceUnavailable, "redirect_sign_in_unavailable",
+	failRedirectSignInOff = failure.New(http.StatusServiceUnavailable, "redirect_sign_in_unavailable",
 		"Sign-in by browser redirect is off because Wallfacer is not running on its configured port. Sign in with a device code from the account menu, or restart Wallfacer when that port is free.")
-	failSignInNotConfigured = newFailure(http.StatusServiceUnavailable, "sign_in_not_configured",
+	failSignInNotConfigured = failure.New(http.StatusServiceUnavailable, "sign_in_not_configured",
 		"Sign-in is not set up on this server.")
 )
 
-// AuthProvider is a sign-in service as the handlers use it. It keeps the session
+// authProvider is a sign-in service as the handlers use it. It keeps the session
 // of a person in their browser, in a cookie that only it can name, read and
 // clear.
 //
 // A server without a sign-in has an untyped nil, for which the handlers answer
 // themselves. The provider in use is *oidc.Client.
-type AuthProvider interface {
+type authProvider interface {
 	// HandleLogin sends the browser to the sign-in service. The parameter
 	// return_to is the page to come back to, and one of another server is
 	// ignored. The parameter org_id is the organization to act for, or empty for
@@ -63,108 +66,95 @@ type AuthProvider interface {
 	AuthURL() string
 }
 
-// SetAuth installs the provider of the sign-in. Without the call, or with nil,
-// the server has no sign-in. Call it before the server answers requests.
-func (h *Handler) SetAuth(p AuthProvider) {
-	h.auth = p
-	if p != nil {
-		h.authURL = p.AuthURL()
-	}
+// accountRoutes answers the routes about the person who is signed in. Its zero
+// value is a server without a sign-in.
+type accountRoutes struct {
+	provider authProvider // nil without a sign-in
+	// device signs in with a code. It is nil where the token has no place to be
+	// kept, and the console then uses /login.
+	device *deviceAuth
+	// strayRedirect is set when the sign-in behind /login cannot end on this
+	// server, and says why for a developer: the service returns the browser, with
+	// the authorization code, to the configured address, and when that names a
+	// port of another process the code reaches that one. A sign-in with a code
+	// needs no redirect.
+	strayRedirect map[string]any
+	// tokens keeps the login of this machine, which ends with the one in the
+	// browser. Nil when there is none.
+	tokens cli.TokenStore
 }
 
-// SetDeviceAuth installs the local-mode RFC 8628 device-code driver that backs
-// /api/auth/device/{start,poll,cancel}. Pass nil (the default) to leave the
-// endpoints answering 503. Without a token store there is no place for the
-// token, and the console uses /login instead.
-func (h *Handler) SetDeviceAuth(d *DeviceAuth) {
-	h.deviceAuth = d
-}
-
-// SetRedirectSignInOff marks the authorization-code sign-in behind /login as
-// unable to complete on this instance. The issuer returns the browser, with
-// the authorization code, to the configured redirect URL; when that URL names
-// a port this process is not bound to, the code reaches whatever listens there
-// instead. details is the developer account of the mismatch. Called from the
-// CLI boot path after the listener is bound. The device-code flow needs no
-// redirect and is unaffected.
-func (h *Handler) SetRedirectSignInOff(details map[string]any) {
-	h.redirectSignInOff = true
-	h.redirectSignInDetails = details
-}
-
-// redirectSignInUnavailable answers a request that would start the
-// authorization-code sign-in while SetRedirectSignInOff has it switched off,
-// and reports whether it answered. A caller that gets true returns without
-// touching the session.
-func (h *Handler) redirectSignInUnavailable(w http.ResponseWriter, r *http.Request) bool {
-	if !h.redirectSignInOff {
+// redirectSignInUnavailable answers a request that would begin a sign-in which
+// cannot end on this server, and reports whether it answered. A caller that gets
+// true returns without touching the session.
+func (a *accountRoutes) redirectSignInUnavailable(w http.ResponseWriter, r *http.Request) bool {
+	if a.strayRedirect == nil {
 		return false
 	}
-	failWith(w, r, failRedirectSignInOff, nil, h.redirectSignInDetails)
+	failRedirectSignInOff.AnswerWith(w, r, nil, a.strayRedirect)
 	return true
 }
 
-// HasAuth reports whether the server has a sign-in, which a local one has too.
-// Routes that need an account or an administrator ask for one only then.
-func (h *Handler) HasAuth() bool { return h.auth != nil }
+// forgetLogin ends the login of the whole machine. The connection to the comment
+// server finds none and ends, so nothing arrives while the person is signed out.
+func (a *accountRoutes) forgetLogin() {
+	if a.tokens == nil {
+		return
+	}
+	if err := a.tokens.Clear(); err != nil {
+		logger.Main.Warn("the login of this machine could not be deleted", "error", err)
+	}
+}
 
 // Login redirects the browser to the auth service's authorize endpoint.
 // Returns 503 when auth is not configured so broken deployments fail
 // loudly instead of silently 404'ing, and 503 with the
 // redirect_sign_in_unavailable envelope when the callback would not return to
-// this instance (see SetRedirectSignInOff).
-func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
-	if h.auth == nil {
-		fail(w, r, failSignInNotConfigured, nil)
+// this instance (see strayRedirect).
+func (a *accountRoutes) Login(w http.ResponseWriter, r *http.Request) {
+	if a.provider == nil {
+		failSignInNotConfigured.Answer(w, r, nil)
 		return
 	}
-	if h.redirectSignInUnavailable(w, r) {
+	if a.redirectSignInUnavailable(w, r) {
 		return
 	}
-	h.auth.HandleLogin(w, r)
+	a.provider.HandleLogin(w, r)
 }
 
 // Callback completes the OAuth exchange and sets the session cookie.
-func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
-	if h.auth == nil {
-		fail(w, r, failSignInNotConfigured, nil)
+func (a *accountRoutes) Callback(w http.ResponseWriter, r *http.Request) {
+	if a.provider == nil {
+		failSignInNotConfigured.Answer(w, r, nil)
 		return
 	}
-	h.auth.HandleCallback(w, r)
+	a.provider.HandleCallback(w, r)
 }
 
 // Logout clears the session and redirects to the auth service logout.
 // Falls back to a bare cookie clear + redirect to "/" when auth is not
 // configured, so the endpoint remains safe to link to unconditionally.
-func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
-	// Clear the coordination token first so the connector stops dialing and
-	// drops its live connection: signing out must also stop pulling comments.
-	if fn := h.coordLogout; fn != nil {
-		fn()
-	}
-	if h.auth == nil {
+func (a *accountRoutes) Logout(w http.ResponseWriter, r *http.Request) {
+	a.forgetLogin()
+	if a.provider == nil {
 		oidc.ClearSession(w)
 		http.Redirect(w, r, "/", http.StatusFound)
 		return
 	}
-	h.auth.HandleLogout(w, r)
+	a.provider.HandleLogout(w, r)
 }
 
 // LogoutNotify is the front-channel logout target: the auth service loads
 // it in a hidden iframe when a user signs out centrally, and we clear our
 // local session cookie in response. Always returns 200 so the iframe load
-// doesn't flag as an error. When the AuthProvider is configured, delegates
+// doesn't flag as an error. When the authProvider is configured, delegates
 // to its HandleLogoutNotify so any product-specific cleanup runs; otherwise
 // falls back to a bare cookie clear (the cookie name doesn't depend on
 // provider state).
-func (h *Handler) LogoutNotify(w http.ResponseWriter, r *http.Request) {
-	// Central sign-out must also stop the connector: clear the coordination token
-	// so it drops the connection and never re-dials without a token.
-	if fn := h.coordLogout; fn != nil {
-		fn()
-	}
-	if h.auth != nil {
-		h.auth.HandleLogoutNotify(w, r)
+func (a *accountRoutes) LogoutNotify(w http.ResponseWriter, r *http.Request) {
+	a.forgetLogin()
+	if a.provider != nil {
+		a.provider.HandleLogoutNotify(w, r)
 		return
 	}
 	oidc.ClearSession(w)
@@ -217,19 +207,19 @@ func newSignedInAccount(me *oidc.Me, authURL string) signedInAccount {
 
 // AuthMe returns the signed-in person for the account menu. 204 No Content
 // means "no session" (not an error).
-func (h *Handler) AuthMe(w http.ResponseWriter, r *http.Request) {
-	if h.auth == nil {
+func (a *accountRoutes) AuthMe(w http.ResponseWriter, r *http.Request) {
+	if a.provider == nil {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	// What the sign-in service did not say is left out of the answer, and the
 	// provider has logged why.
-	me, _ := h.auth.BuildMe(w, r)
+	me, _ := a.provider.BuildMe(w, r)
 	if me == nil {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	_ = json.MarshalWrite(w, newSignedInAccount(me, h.authURL), jsonopt.Write)
+	_ = json.MarshalWrite(w, newSignedInAccount(me, a.provider.AuthURL()), jsonopt.Write)
 }

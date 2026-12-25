@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package handler
+package edge
 
 import (
 	"context"
@@ -10,47 +10,23 @@ import (
 	"go/parser"
 	"go/token"
 	"go/types"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"golang.org/x/oauth2"
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/apicontract"
 	"latere.ai/x/wallfacer/internal/auth"
-
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// oversizedBody creates a JSON reader with a single field whose value is a
-// string of the given size, used to trigger MaxBytesReader 413 responses.
-func oversizedBody(fieldName string, size int) io.Reader {
-	padding := strings.Repeat("a", size)
-	return strings.NewReader(`{"` + fieldName + `":"` + padding + `"}`)
-}
-
-// TestCreateTask_BodyTooLarge verifies that CreateTask returns 413 when the
-// request body exceeds the default body size limit.
-func TestCreateTask_BodyTooLarge(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	w := httptest.NewRecorder()
-	r := httptest.NewRequest(http.MethodPost, "/api/tasks", oversizedBody("prompt", 2<<20))
-	r.Body = http.MaxBytesReader(w, r.Body, BodyLimitDefault)
-
-	h.CreateTask(w, r)
-
-	if w.Code != http.StatusRequestEntityTooLarge || !strings.Contains(w.Body.String(), `"body_too_large"`) {
-		t.Fatalf("answer = %d %s, want 413 body_too_large", w.Code, w.Body.String())
-	}
-}
-
-// TestCSRFMiddleware validates the CSRF middleware's Origin/Referer checking
+// TestRefuseForeignOrigin validates the CSRF middleware's Origin/Referer checking
 // across safe methods, matching/mismatching origins, and absent headers.
-func TestCSRFMiddleware(t *testing.T) {
+func TestRefuseForeignOrigin(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name    string
@@ -68,7 +44,7 @@ func TestCSRFMiddleware(t *testing.T) {
 		{name: "malformed referer", method: http.MethodPut, headers: map[string]string{"Referer": ":"}, want: http.StatusForbidden, wantErr: "foreign_origin"},
 	}
 
-	mw := CSRFMiddleware("localhost:8080")
+	mw := refuseForeignOrigin("localhost:8080")
 	next := mw(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
@@ -98,13 +74,13 @@ func TestCSRFMiddleware(t *testing.T) {
 	}
 }
 
-// TestCSRFMiddlewareRemoteAccess verifies that a browser accessing the server
+// TestRefuseForeignOrigin_FromAnotherMachine verifies that a browser accessing the server
 // via a hostname or IP other than "localhost" is still allowed through,
 // as long as Origin matches the Host header (same-origin from the browser's
 // perspective).
-func TestCSRFMiddlewareRemoteAccess(t *testing.T) {
+func TestRefuseForeignOrigin_FromAnotherMachine(t *testing.T) {
 	t.Parallel()
-	mw := CSRFMiddleware("localhost:8080")
+	mw := refuseForeignOrigin("localhost:8080")
 	next := mw(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
@@ -130,9 +106,9 @@ func TestCSRFMiddlewareRemoteAccess(t *testing.T) {
 	}
 }
 
-// TestBearerAuthMiddleware validates bearer-token auth across public routes,
+// TestRequireKey validates bearer-token auth across public routes,
 // SSE query-token paths, and standard Authorization header paths.
-func TestBearerAuthMiddleware(t *testing.T) {
+func TestRequireKey(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name    string
@@ -157,7 +133,7 @@ func TestBearerAuthMiddleware(t *testing.T) {
 		{name: "logs sse query token", method: http.MethodGet, target: "/api/o/local/w/one/tasks/123/logs?token=secret", want: http.StatusNoContent},
 	}
 
-	mw := BearerAuthMiddleware("secret")
+	mw := requireKey("secret")
 	next := mw(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
@@ -187,12 +163,12 @@ func TestBearerAuthMiddleware(t *testing.T) {
 	}
 }
 
-// TestBearerAuthMiddleware_KeyInHeaderOrURL opens every route of the table with
+// TestRequireKey_KeyInHeaderOrURL opens every route of the table with
 // the key in the header, which each accepts, and in the address, which only the
 // marked ones do.
-func TestBearerAuthMiddleware_KeyInHeaderOrURL(t *testing.T) {
+func TestRequireKey_KeyInHeaderOrURL(t *testing.T) {
 	t.Parallel()
-	next := BearerAuthMiddleware("secret")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	next := requireKey("secret")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	open := func(route apicontract.Route, header, token string) int {
@@ -227,7 +203,7 @@ func TestBearerAuthMiddleware_KeyInHeaderOrURL(t *testing.T) {
 	}
 }
 
-// TestStreams_AreMarkedInTheRouteTable reads this package's source: a handler
+// TestStreams_AreMarkedInTheRouteTable reads the source of the handlers: one
 // that opens an event stream or a WebSocket must be marked KeyInURL in the
 // route table, or the console could not open it.
 func TestStreams_AreMarkedInTheRouteTable(t *testing.T) {
@@ -236,9 +212,13 @@ func TestStreams_AreMarkedInTheRouteTable(t *testing.T) {
 	for _, route := range apicontract.Routes {
 		marked[route.Name] = route.KeyInURL
 	}
-	files, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatal(err)
+	var files []string
+	for _, pattern := range []string{"*.go", "../handler/*.go"} {
+		found, err := filepath.Glob(pattern)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, found...)
 	}
 	found := 0
 	for _, file := range files {
@@ -278,9 +258,9 @@ func opensStream(body *ast.BlockStmt) bool {
 	return found
 }
 
-func TestBearerAuthMiddleware_PublicUIShell(t *testing.T) {
+func TestRequireKey_PublicUIShell(t *testing.T) {
 	t.Parallel()
-	next := BearerAuthMiddleware("generated-local-key")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	next := requireKey("generated-local-key")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	public := []string{
@@ -315,20 +295,20 @@ func TestBearerAuthMiddleware_PublicUIShell(t *testing.T) {
 	}
 }
 
-// TestBearerAuthMiddleware_SignInRoutes covers the redirect sign-in behind the
+// TestRequireKey_SignInRoutes covers the redirect sign-in behind the
 // server key. A browser cannot put the key on a navigation, so GET /login and
 // GET /callback pass for a peer on this machine, the peer the index page hands
 // the key to anyway. A peer on another host stays behind the key: a sign-in it
 // completed would carry its own session past the key check. /logout and
 // /logout/notify clear the machine's stored token as well as the caller's
 // cookie, so they keep the key for every peer.
-func TestBearerAuthMiddleware_SignInRoutes(t *testing.T) {
+func TestRequireKey_SignInRoutes(t *testing.T) {
 	t.Parallel()
 	const (
 		loopback = "127.0.0.1:52100"
 		remote   = "192.168.1.20:52100"
 	)
-	next := BearerAuthMiddleware("generated-local-key")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	next := requireKey("generated-local-key")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	tests := []struct {
@@ -366,13 +346,13 @@ func TestBearerAuthMiddleware_SignInRoutes(t *testing.T) {
 	}
 }
 
-// TestBearerAuthMiddleware_IdentityBypass covers a request whose context
+// TestRequireKey_IdentityBypass covers a request whose context
 // already carries a validated principal (populated upstream by
 // latere.CookieAuth or latere.OptionalAuth). The identity stands in for the key only
 // for a peer on this machine, which the index page hands the key to anyway; a
 // peer on another host needs the key whatever identity it presents, on JSON
 // routes and streaming paths alike.
-func TestBearerAuthMiddleware_IdentityBypass(t *testing.T) {
+func TestRequireKey_IdentityBypass(t *testing.T) {
 	t.Parallel()
 	const (
 		loopback = "127.0.0.1:52100"
@@ -399,7 +379,7 @@ func TestBearerAuthMiddleware_IdentityBypass(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			next := BearerAuthMiddleware("secret")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			next := requireKey("secret")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(http.StatusNoContent)
 			}))
 			req := httptest.NewRequest(http.MethodGet, tc.target, nil)
@@ -421,9 +401,9 @@ func TestBearerAuthMiddleware_IdentityBypass(t *testing.T) {
 }
 
 // Without a key nobody holds one, and neither does the empty one of ?token=.
-func TestBearerAuthMiddleware_WithoutAKeyAdmitsNobody(t *testing.T) {
+func TestRequireKey_WithoutAKeyAdmitsNobody(t *testing.T) {
 	t.Parallel()
-	next := BearerAuthMiddleware(" ")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
+	next := requireKey(" ")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
 	for _, target := range []string{"/api/config", "/api/live", "/api/live?token=", "/api/live?token=%20"} {
 		rec := httptest.NewRecorder()
 		next.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
@@ -433,30 +413,99 @@ func TestBearerAuthMiddleware_WithoutAKeyAdmitsNobody(t *testing.T) {
 	}
 }
 
-func TestUpdateEnvConfig_BodyTooLarge(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-	w := httptest.NewRecorder()
-	r := httptest.NewRequest(http.MethodPut, "/api/env", oversizedBody("oauth_token", int(BodyLimitDefault)+100))
-	r.Body = http.MaxBytesReader(w, r.Body, BodyLimitDefault)
-
-	h.UpdateEnvConfig(w, r)
-
-	wantResponse(t, w, http.StatusRequestEntityTooLarge, `"code":"body_too_large"`)
-}
-
 // TestMaxBytesMiddleware_AllowsSmallBody verifies that small bodies pass through.
 func TestMaxBytesMiddleware_AllowsSmallBody(t *testing.T) {
 	t.Parallel()
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
-	mw := MaxBytesMiddleware(1024)(next)
+	mw := limitBody(1024)(next)
 	body := strings.NewReader(`{"key":"value"}`)
 	req, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, "/", body)
 	w := httptest.NewRecorder()
 	mw.ServeHTTP(w, req)
 	if w.Code != http.StatusOK {
 		t.Errorf("expected 200 for small body, got %d", w.Code)
+	}
+}
+
+// TestRequirePerson_AuthConfigured verifies that with auth
+// configured the middleware rejects an anonymous request (no principal) with 401
+// and admits a request carrying an authenticated principal. This is the
+// data-layer gate that keeps a logged-out browser from reading/writing comments
+// even though the instance still holds a coordination token.
+func TestRequirePerson_AuthConfigured(t *testing.T) {
+	t.Parallel()
+	a := &accountRoutes{provider: &fakeAuthProvider{}}
+
+	called := false
+	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		called = true
+		w.WriteHeader(http.StatusOK)
+	})
+	mw := a.requirePerson(next)
+
+	// Anonymous: no principal in context -> 401, next not called.
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "/api/spec-comments", nil)
+	w := httptest.NewRecorder()
+	mw.ServeHTTP(w, req)
+	if called {
+		t.Error("expected next NOT called for an anonymous request")
+	}
+	if w.Code != http.StatusUnauthorized {
+		t.Errorf("anonymous: status = %d, want 401", w.Code)
+	}
+
+	// Authenticated: principal injected -> next called, 200.
+	called = false
+	ctx := auth.WithIdentity(context.Background(), &auth.Identity{Sub: "user-123"})
+	req2, _ := http.NewRequestWithContext(ctx, http.MethodGet, "/api/spec-comments", nil)
+	w2 := httptest.NewRecorder()
+	mw.ServeHTTP(w2, req2)
+	if !called {
+		t.Error("expected next called for an authenticated request")
+	}
+	if w2.Code != http.StatusOK {
+		t.Errorf("authenticated: status = %d, want 200", w2.Code)
+	}
+}
+
+// TestRequirePerson_LocalMode verifies that without auth configured
+// (local single-user mode) the middleware is a no-op: an anonymous request still
+// passes through, preserving permissive local behavior.
+func TestRequirePerson_LocalMode(t *testing.T) {
+	t.Parallel()
+	a := &accountRoutes{}
+	called := false
+	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		called = true
+		w.WriteHeader(http.StatusOK)
+	})
+	mw := a.requirePerson(next)
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "/api/spec-comments", nil)
+	w := httptest.NewRecorder()
+	mw.ServeHTTP(w, req)
+	if !called {
+		t.Error("expected next called in local mode (no auth configured)")
+	}
+	if w.Code != http.StatusOK {
+		t.Errorf("local mode: status = %d, want 200", w.Code)
+	}
+}
+
+// Signing out, here or at the sign-in service, ends the login of the whole
+// machine. The connection to the comment server then finds none, so nothing
+// arrives while the person is signed out.
+func TestLogout_ForgetsTheLoginOfTheMachine(t *testing.T) {
+	t.Parallel()
+	for name, signOut := range map[string]func(*accountRoutes) http.HandlerFunc{
+		"Logout":       func(a *accountRoutes) http.HandlerFunc { return a.Logout },
+		"LogoutNotify": func(a *accountRoutes) http.HandlerFunc { return a.LogoutNotify },
+	} {
+		tokens := &fakeTokenStore{tok: &oauth2.Token{AccessToken: "login"}}
+		callRoute(t, signOut(&accountRoutes{tokens: tokens}), http.MethodGet, "/", "")
+		if tokens.tok != nil {
+			t.Errorf("%s left the login of the machine", name)
+		}
 	}
 }

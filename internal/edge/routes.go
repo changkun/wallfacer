@@ -29,14 +29,14 @@ type IndexViewData struct {
 	Version      string // of this program, empty in a development build
 }
 
-// BuildMux returns the routes of `wallfacer run`: the ones of the contract, the
+// Routes returns the routes of `wallfacer run`: the ones of the contract, the
 // console, and those that are no part of the API the console uses.
-func BuildMux(h *handler.Handler, reg *metrics.Registry, indexData IndexViewData, docsFS, vueDist fs.FS) *http.ServeMux {
+func (e *Edge) Routes(reg *metrics.Registry, indexData IndexViewData, docsFS, vueDist fs.FS) *http.ServeMux {
 	mux := http.NewServeMux()
 	failure.MountUnknown(mux)
 	mountConsole(mux, vueDist, indexData)
-	mountContract(mux, h, endpoints(h, mux, handler.NewDocs(docsFS)))
-	mountArtifacts(mux, h)
+	e.mountContract(mux, e.endpoints(mux, handler.NewDocs(docsFS)))
+	mountArtifacts(mux, e.core)
 	mountSandboxProxy(mux)
 	mountMetrics(mux, reg)
 	return mux
@@ -56,16 +56,16 @@ func mountConsole(mux *http.ServeMux, vueDist fs.FS, data IndexViewData) {
 // panics on a route without an endpoint, on an endpoint without a route, and on a
 // route about a workspace that is not answered by its board, which would show the
 // workspace to everybody. None of them gets past the first test or start.
-func mountContract(mux *http.ServeMux, h *handler.Handler, table map[string]endpoint) {
+func (e *Edge) mountContract(mux *http.ServeMux, table map[string]endpoint) {
 	for _, route := range apicontract.Routes {
-		e, ok := table[route.Name]
+		p, ok := table[route.Name]
 		if !ok {
 			panic(fmt.Sprintf("edge: the route %s (%s) has no endpoint", route.Name, route.FullPattern()))
 		}
-		if about := strings.HasPrefix(route.Pattern, apicontract.InWorkspace); about != (e.board != nil) || about == (e.serve != nil) {
+		if about := strings.HasPrefix(route.Pattern, apicontract.InWorkspace); about != (p.board != nil) || about == (p.serve != nil) {
 			panic(fmt.Sprintf("edge: the route %s (%s) has to be answered by a board exactly when it is about a workspace", route.Name, route.FullPattern()))
 		}
-		mux.Handle(route.FullPattern(), e.guarded(h))
+		mux.Handle(route.FullPattern(), e.guarded(p))
 		delete(table, route.Name)
 	}
 	for name := range table {
@@ -96,7 +96,7 @@ func mountSandboxProxy(mux *http.ServeMux) {
 			"",
 		)
 	}
-	proxy := handler.NewSandboxProxy(handler.LoadSandboxProxyConfig(), callers)
+	proxy := newSandboxProxy(loadSandboxProxyConfig(), callers)
 	// A pattern without a method conflicts with the "GET /" of the console. The
 	// proxy itself decides which method and path it forwards.
 	for _, method := range []string{http.MethodGet, http.MethodPost} {

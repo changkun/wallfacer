@@ -71,12 +71,12 @@ type liveNote struct {
 func OpenLive(routes http.Handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Browsers let any page open a WebSocket to any server.
-		if !sameHostOrigin(r.Header.Get("Origin"), r.Host) {
+		if !SameHostOrigin(r.Header.Get("Origin"), r.Host) {
 			fail(w, r, failForeignOrigin, nil)
 			return
 		}
 		conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
-			InsecureSkipVerify: true, // sameHostOrigin has done it.
+			InsecureSkipVerify: true, // SameHostOrigin has done it.
 		})
 		if err != nil {
 			// Accept has answered the request.

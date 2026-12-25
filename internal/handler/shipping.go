@@ -98,7 +98,7 @@ func (b *Board) GetShippingProposals(w http.ResponseWriter, r *http.Request) {
 
 // repositories reads those folders of the workspace that have a commit.
 func (b *Board) repositories(ctx context.Context, ws workspace.Workspace) []shipping.Source {
-	folders := slices.DeleteFunc(b.folders(), func(folder string) bool { return !gitutil.HasCommits(folder) })
+	folders := slices.DeleteFunc(b.Folders(), func(folder string) bool { return !gitutil.HasCommits(folder) })
 	sources := make([]shipping.Source, len(folders))
 	var reads errgroup.Group
 	reads.SetLimit(readAtOnce)

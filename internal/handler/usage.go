@@ -69,7 +69,7 @@ func (b *Board) spent(w http.ResponseWriter, r *http.Request, p analytics.Period
 		fail(w, r, failAnalyticsWorkspace, nil)
 		return report, false
 	}
-	folders := b.folders()
+	folders := b.Folders()
 	var chats []store.TurnUsageRecord
 	var err error
 	if folder == "" && len(folders) > 0 && b.configDir != "" {

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package handler
+package edge
 
 import (
 	"cmp"
@@ -47,11 +47,11 @@ func (s *signInService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// browser is where a person uses the server h, which signs in over plain HTTP
+// browser is where a person uses a server, which signs in over plain HTTP
 // as a local one does. It keeps the cookies as the server sets and clears them.
 type browser struct {
 	t       *testing.T
-	h       *Board
+	routes  *accountRoutes
 	jar     *cookiejar.Jar
 	client  *oidc.Client
 	service *oteltest.Server
@@ -59,9 +59,9 @@ type browser struct {
 
 var browserOrigin = &url.URL{Scheme: "http", Host: "localhost:8080", Path: "/"}
 
-// openBrowser has h sign in at the service and returns a browser in which nobody
+// openBrowser has the server sign in at the service and returns a browser in which nobody
 // is signed in yet.
-func openBrowser(t *testing.T, h *Board, service *signInService) *browser {
+func openBrowser(t *testing.T, a *accountRoutes, service *signInService) *browser {
 	t.Helper()
 	service.token = fakeJWT(t, "u-1", "a@b.com", time.Now().Add(time.Hour))
 	server := oteltest.NewServer(t, service)
@@ -72,18 +72,18 @@ func openBrowser(t *testing.T, h *Board, service *signInService) *browser {
 		CookieKey:       "0123456789abcdef0123456789abcdef",
 		InsecureCookies: true,
 	})
-	h.SetAuth(client)
+	a.provider = client
 	jar, err := cookiejar.New(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &browser{t: t, h: h, jar: jar, client: client, service: server}
+	return &browser{t: t, routes: a, jar: jar, client: client, service: server}
 }
 
 // signedInBrowser is openBrowser with the person signed in.
-func signedInBrowser(t *testing.T, h *Board, service *signInService) *browser {
+func signedInBrowser(t *testing.T, a *accountRoutes, service *signInService) *browser {
 	t.Helper()
-	b := openBrowser(t, h, service)
+	b := openBrowser(t, a, service)
 	b.keep(&oidc.Session{AccessToken: service.token, RefreshToken: "refresh", Expiry: time.Now().Add(time.Hour)})
 	return b
 }
@@ -123,11 +123,11 @@ func (b *browser) signedIn() bool {
 }
 
 func (b *browser) getOrgs() *httptest.ResponseRecorder {
-	return b.send(b.h.AuthOrgs, b.request(http.MethodGet, "/api/auth/orgs", ""))
+	return b.send(b.routes.AuthOrgs, b.request(http.MethodGet, "/api/auth/orgs", ""))
 }
 
 func (b *browser) switchOrg(orgID string) *httptest.ResponseRecorder {
-	return b.send(b.h.PatchAuthMe, b.request(http.MethodPatch, "/api/auth/me", `{"org_id":"`+orgID+`"}`))
+	return b.send(b.routes.PatchAuthMe, b.request(http.MethodPatch, "/api/auth/me", `{"org_id":"`+orgID+`"}`))
 }
 
 // TestAuthOrgs_SingleOrgReturns200 confirms a user with one org gets
@@ -137,8 +137,7 @@ func (b *browser) switchOrg(orgID string) *httptest.ResponseRecorder {
 // even for the common single-org case.
 func TestAuthOrgs_SingleOrgReturns200(t *testing.T) {
 	t.Parallel()
-	h := newTestHandler(t)
-	b := signedInBrowser(t, h, &signInService{orgs: `[{"id":"org-a","name":"Alice Inc","slug":"alice","owner":true}]`})
+	b := signedInBrowser(t, &accountRoutes{}, &signInService{orgs: `[{"id":"org-a","name":"Alice Inc","slug":"alice","owner":true}]`})
 
 	wantResponse(t, b.getOrgs(), http.StatusOK, `{"orgs":[{"id":"org-a","name":"Alice Inc","slug":"alice"}],"current_id":""}`)
 }
@@ -153,8 +152,7 @@ func TestAuthOrgs_NothingToShowReturns204(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			h := newTestHandler(t)
-			wantResponse(t, signedInBrowser(t, h, service).getOrgs(), http.StatusNoContent, "")
+			wantResponse(t, signedInBrowser(t, &accountRoutes{}, service).getOrgs(), http.StatusNoContent, "")
 		})
 	}
 }
@@ -163,11 +161,10 @@ func TestAuthOrgs_NothingToShowReturns204(t *testing.T) {
 // org produces a 200 with the full list + current_id from claims.
 func TestAuthOrgs_MultiOrgReturns200(t *testing.T) {
 	t.Parallel()
-	h := newTestHandler(t)
-	b := signedInBrowser(t, h, &signInService{orgs: `[{"id":"org-a","name":"Alice Inc"},{"id":"org-b","name":"Bob Corp"}]`})
+	b := signedInBrowser(t, &accountRoutes{}, &signInService{orgs: `[{"id":"org-a","name":"Alice Inc"},{"id":"org-b","name":"Bob Corp"}]`})
 
 	req := b.request(http.MethodGet, "/api/auth/orgs", "")
-	w := b.send(h.AuthOrgs, req.WithContext(auth.WithIdentity(req.Context(), &auth.Identity{Sub: "u1", OrgID: "org-b"})))
+	w := b.send(b.routes.AuthOrgs, req.WithContext(auth.WithIdentity(req.Context(), &auth.Identity{Sub: "u1", OrgID: "org-b"})))
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200: %s", w.Code, w.Body.String())
@@ -189,8 +186,7 @@ func TestAuthOrgs_MultiOrgReturns200(t *testing.T) {
 // /api/auth/me's 204-for-anonymous behavior.
 func TestAuthOrgs_NoSessionReturns204(t *testing.T) {
 	t.Parallel()
-	h := newTestHandler(t)
-	b := openBrowser(t, h, &signInService{orgs: `[{"id":"org-a","name":"Alice Inc"}]`})
+	b := openBrowser(t, &accountRoutes{}, &signInService{orgs: `[{"id":"org-a","name":"Alice Inc"}]`})
 
 	wantResponse(t, b.getOrgs(), http.StatusNoContent, "")
 }
@@ -201,7 +197,7 @@ func TestAuthOrgs_NoSessionReturns204(t *testing.T) {
 func TestOrgs_WithASessionThatRanOut(t *testing.T) {
 	t.Parallel()
 	service := &signInService{orgs: `[{"id":"org-a","name":"Alice Inc"}]`}
-	b := openBrowser(t, newTestHandler(t), service)
+	b := openBrowser(t, &accountRoutes{}, service)
 	ranOut := &oidc.Session{AccessToken: "old", RefreshToken: "refresh", Expiry: time.Now().Add(-time.Hour)}
 
 	b.keep(ranOut)
@@ -220,10 +216,10 @@ func TestOrgs_WithASessionThatRanOut(t *testing.T) {
 // client configured at all.
 func TestAuthOrgs_LocalModeReturns204(t *testing.T) {
 	t.Parallel()
-	h := newTestHandler(t)
+	a := &accountRoutes{}
 	req := httptest.NewRequest(http.MethodGet, "/api/auth/orgs", nil)
 	w := httptest.NewRecorder()
-	h.AuthOrgs(w, req)
+	a.AuthOrgs(w, req)
 
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("status = %d, want 204", w.Code)
@@ -235,7 +231,7 @@ func TestAuthOrgs_LocalModeReturns204(t *testing.T) {
 // org_id, session cookie is cleared.
 func TestPatchAuthMe_HappyPath(t *testing.T) {
 	t.Parallel()
-	b := signedInBrowser(t, newTestHandler(t), &signInService{orgs: `[{"id":"org-a","name":"Alice Inc"},{"id":"org-b","name":"Bob Corp"}]`})
+	b := signedInBrowser(t, &accountRoutes{}, &signInService{orgs: `[{"id":"org-a","name":"Alice Inc"},{"id":"org-b","name":"Bob Corp"}]`})
 
 	wantResponse(t, b.switchOrg("org-b"), http.StatusOK, `{"redirect_url":"/login?org_id=org-b"}`)
 	if b.signedIn() {
@@ -248,7 +244,7 @@ func TestPatchAuthMe_HappyPath(t *testing.T) {
 // instead of silently redirecting.
 func TestPatchAuthMe_NonMemberReturns403(t *testing.T) {
 	t.Parallel()
-	b := signedInBrowser(t, newTestHandler(t), &signInService{orgs: `[{"id":"org-a","name":"Alice Inc"}]`})
+	b := signedInBrowser(t, &accountRoutes{}, &signInService{orgs: `[{"id":"org-a","name":"Alice Inc"}]`})
 
 	wantResponse(t, b.switchOrg("org-evil"), http.StatusForbidden, `"code":"organization_not_member"`)
 	if !b.signedIn() {
@@ -259,7 +255,7 @@ func TestPatchAuthMe_NonMemberReturns403(t *testing.T) {
 // TestPatchAuthMe_Unauthenticated401 covers the no-session case.
 func TestPatchAuthMe_Unauthenticated401(t *testing.T) {
 	t.Parallel()
-	b := openBrowser(t, newTestHandler(t), &signInService{orgs: `[{"id":"org-a","name":"Alice Inc"}]`})
+	b := openBrowser(t, &accountRoutes{}, &signInService{orgs: `[{"id":"org-a","name":"Alice Inc"}]`})
 
 	wantResponse(t, b.switchOrg("org-a"), http.StatusUnauthorized, `"code":"sign_in_required"`)
 }
@@ -271,7 +267,7 @@ func TestPatchAuthMe_Unauthenticated401(t *testing.T) {
 // active_org on this SSO session".
 func TestPatchAuthMe_EmptyOrgIDSwitchesToPersonal(t *testing.T) {
 	t.Parallel()
-	b := signedInBrowser(t, newTestHandler(t), &signInService{orgs: `[]`})
+	b := signedInBrowser(t, &accountRoutes{}, &signInService{orgs: `[]`})
 
 	wantResponse(t, b.switchOrg(""), http.StatusOK, `{"redirect_url":"/login?org_id="}`)
 	if b.signedIn() {
@@ -284,9 +280,9 @@ func TestPatchAuthMe_EmptyOrgIDSwitchesToPersonal(t *testing.T) {
 // the "__Host-" prefix, and it is that cookie which has to go.
 func TestSwitchOrg_EndsTheSession(t *testing.T) {
 	t.Parallel()
-	b := signedInBrowser(t, newTestHandler(t), &signInService{orgs: `[{"id":"org-a","name":"Alice Inc"}]`})
+	b := signedInBrowser(t, &accountRoutes{}, &signInService{orgs: `[{"id":"org-a","name":"Alice Inc"}]`})
 
-	w := b.send(b.h.SwitchOrg, b.request(http.MethodPost, "/api/me/switch-org", `{"org_id":"org-a"}`))
+	w := b.send(b.routes.SwitchOrg, b.request(http.MethodPost, "/api/me/switch-org", `{"org_id":"org-a"}`))
 	wantResponse(t, w, http.StatusOK, `{"redirect":"/login?org_id=org-a"}`)
 	if b.signedIn() {
 		t.Errorf("after the switch the browser still presents its session; Set-Cookie = %v", w.Header().Values("Set-Cookie"))
@@ -299,13 +295,50 @@ func TestSwitchOrg_EndsTheSession(t *testing.T) {
 // as /login and the session cookie is left in place.
 func TestOrgSwitch_RedirectSignInOff_KeepsSession(t *testing.T) {
 	t.Parallel()
-	b := signedInBrowser(t, newTestHandler(t), &signInService{})
-	b.h.SetRedirectSignInOff(map[string]any{"bound_port": 53211})
-	for name, endpoint := range map[string]http.HandlerFunc{"SwitchOrg": b.h.SwitchOrg, "PatchAuthMe": b.h.PatchAuthMe} {
+	b := signedInBrowser(t, &accountRoutes{}, &signInService{})
+	b.routes.strayRedirect = map[string]any{"bound_port": 53211}
+	for name, endpoint := range map[string]http.HandlerFunc{"SwitchOrg": b.routes.SwitchOrg, "PatchAuthMe": b.routes.PatchAuthMe} {
 		w := b.send(endpoint, b.request(http.MethodPost, "/api/me/switch-org", `{"org_id":""}`))
 		wantResponse(t, w, http.StatusServiceUnavailable, `"code":"redirect_sign_in_unavailable"`)
 		if cookies := w.Result().Cookies(); len(cookies) != 0 {
 			t.Errorf("%s: Set-Cookie = %v, want the session left alone", name, cookies)
 		}
+	}
+}
+
+// TestHostRoute_SwitchOrgFailures keeps the person signed in when the switch
+// cannot be made.
+func TestHostRoute_SwitchOrgFailures(t *testing.T) {
+	t.Parallel()
+	const target, body = "/api/me/switch-org", `{"org_id":"org-a"}`
+	a := &accountRoutes{}
+	wantResponse(t, callRoute(t, a.SwitchOrg, http.MethodPost, target, body), http.StatusServiceUnavailable, "sign_in_not_configured")
+
+	service := &signInService{}
+	b := signedInBrowser(t, a, service)
+	switchOrg := func(body string) *httptest.ResponseRecorder {
+		return b.send(a.SwitchOrg, b.request(http.MethodPost, target, body))
+	}
+	wantResponse(t, switchOrg("{"), http.StatusBadRequest, "invalid_body")
+
+	for _, tc := range []struct {
+		name   string
+		answer func()
+		status int
+		code   string
+	}{
+		{"the auth service fails", func() { service.status, service.orgs = http.StatusInternalServerError, "down" }, http.StatusBadGateway, "organizations_unavailable"},
+		{"the auth service sends junk", func() { service.status, service.orgs = http.StatusOK, "<html>" }, http.StatusBadGateway, "organizations_unavailable"},
+		{"the organization is not ours", func() { service.orgs = `[{"id":"org-b"}]` }, http.StatusForbidden, "organization_not_member"},
+		{"the auth service is unreachable", b.service.Close, http.StatusBadGateway, "organizations_unavailable"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.answer()
+			rec := switchOrg(body)
+			wantResponse(t, rec, tc.status, tc.code)
+			if cookies := rec.Result().Cookies(); len(cookies) != 0 {
+				t.Errorf("the failed switch set cookies %v", cookies)
+			}
+		})
 	}
 }

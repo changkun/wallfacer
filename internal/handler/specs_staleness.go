@@ -26,7 +26,7 @@ type staleDismissedResponse struct {
 // Nothing is changed.
 func (b *Board) StaleCandidates(w http.ResponseWriter, r *http.Request) {
 	resp := staleCandidatesResponse{Candidates: []spec.StaleCandidate{}}
-	for _, folder := range b.folders() {
+	for _, folder := range b.Folders() {
 		resp.Candidates = append(resp.Candidates, spec.StaleCandidates(r.Context(), folder)...)
 	}
 	httpjson.Write(w, http.StatusOK, resp)

@@ -35,7 +35,7 @@ func (b *Board) GetWorkspace(w http.ResponseWriter, r *http.Request) {
 	state := workspaceState{
 		Workspace:     b.workspaceDTO(r, b.record()),
 		Automation:    b.automationSwitches(),
-		OnGitHub:      slices.ContainsFunc(b.folders(), func(folder string) bool { return b.remoteOf(folder) != nil }),
+		OnGitHub:      slices.ContainsFunc(b.Folders(), func(folder string) bool { return b.remoteOf(folder) != nil }),
 		WatcherHealth: make([]watcherHealthEntry, 0, len(b.breakers)),
 		PayloadLimits: b.store.GetPayloadLimits(),
 	}

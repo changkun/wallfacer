@@ -48,7 +48,7 @@ func (b *Board) specTree() specTreeResponse {
 		Progress: map[string]spec.Progress{},
 		Groups:   []specGroup{},
 	}
-	for _, ws := range b.folders() {
+	for _, ws := range b.Folders() {
 		tree, err := spec.BuildTree(filepath.Join(ws, "specs"))
 		if err != nil {
 			continue // the folder has no specs

@@ -13,25 +13,16 @@ import (
 	"latere.ai/x/pkg/metrics"
 
 	"latere.ai/x/wallfacer/internal/auth"
-	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
-// fakeAuthProvider is a sign-in for routes that only ask whether there is one.
-// It embeds the interface without a value, so a test that signs in with it
-// fails.
-type fakeAuthProvider struct{ handler.AuthProvider }
-
-func (fakeAuthProvider) AuthURL() string { return "https://auth.latere.ai" }
-
-// newSuperadminMuxHandler builds the Handler + BuildMux combo used
-// by the three tests below. apiKey is always empty (no static-key
-// gate); cloud toggles whether SetAuth is called (enabling cloud mode
-// + superadmin enforcement on /api/admin/*).
-func newSuperadminMuxHandler(t *testing.T, cloud bool) http.Handler {
+// newSuperadminMuxHandler returns the routes for the tests below. withSignIn
+// gives the server a sign-in, without which nobody can be told apart and the
+// rebuild asks for no administrator.
+func newSuperadminMuxHandler(t *testing.T, withSignIn bool) http.Handler {
 	t.Helper()
 	workdir := t.TempDir()
 	s, err := storetest.NewFileStore(t, workdir+"/data")
@@ -45,17 +36,17 @@ func newSuperadminMuxHandler(t *testing.T, cloud bool) http.Handler {
 		Workspaces:   []string{workdir},
 	})
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
-	if cloud {
-		h.SetAuth(fakeAuthProvider{})
-	}
 	reg := metrics.NewRegistry()
-	return BuildMux(h, reg, IndexViewData{}, testFS(t), nil)
+	e := New(h)
+	if withSignIn {
+		e.account.provider = &fakeAuthProvider{}
+	}
+	return e.Routes(reg, IndexViewData{}, testFS(t), nil)
 }
 
-// TestAdminRebuildIndex_CloudSuperadmin200 mirrors the spec: cloud
-// mode + superadmin claim in context reaches the handler, which
-// returns a non-error status.
-func TestAdminRebuildIndex_CloudSuperadmin200(t *testing.T) {
+// TestAdminRebuildIndex_Administrator lets an administrator of the
+// platform rebuild the index.
+func TestAdminRebuildIndex_Administrator(t *testing.T) {
 	mux := newSuperadminMuxHandler(t, true)
 	req := httptest.NewRequest(http.MethodPost, "/api/o/personal/w/"+workspacetest.ID+"/rebuild-index", nil)
 	req = req.WithContext(auth.WithIdentity(req.Context(), &auth.Identity{Sub: "root", Administrator: true}))

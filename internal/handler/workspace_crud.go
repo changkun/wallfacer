@@ -200,7 +200,7 @@ func (h *Handler) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
 	for _, ws := range list {
 		out = append(out, h.workspaceDTO(r, ws))
 	}
-	httpjson.Write(w, http.StatusOK, workspaceList{Workspaces: out, FolderWindow: h.folderWindow(r) != nil})
+	httpjson.Write(w, http.StatusOK, workspaceList{Workspaces: out, FolderWindow: h.host.FolderWindow(r)})
 }
 
 // CreateWorkspace creates a workspace that belongs to the caller. It does not

@@ -15,12 +15,11 @@ import (
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/auth/latere"
 	"latere.ai/x/wallfacer/internal/auth/latere/lateretest"
-	"latere.ai/x/wallfacer/internal/handler"
 )
 
 // The two tests below cover the middleware-composition contract the
 // server relies on: JWT OptionalAuth populates claims on
-// the way in, and the downstream static-key BearerAuthMiddleware honors
+// the way in, and the downstream static-key requireKey honors
 // those claims as an identity source for a caller on this machine. The chain is replicated here
 // (rather than standing up Start) because the real boot path needs
 // the store, runner goroutines, and env files; a direct
@@ -35,7 +34,7 @@ func stackWithValidator(t *testing.T, v *jwt.Validator, apiKey string, captured 
 		*captured = c
 		w.WriteHeader(http.StatusOK)
 	})
-	inner := handler.BearerAuthMiddleware(apiKey)(next)
+	inner := requireKey(apiKey)(next)
 	return latere.OptionalAuth(v, inner)
 }
 

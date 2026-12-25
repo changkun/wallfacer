@@ -35,7 +35,7 @@ func newWorkspaceTestServer(t *testing.T, configDir string) *httptest.Server {
 	mgr := workspace.NewManager(workspace.Config{ConfigDir: configDir, DataDir: filepath.Join(configDir, "data"), OpenStore: store.NewFileStore})
 	mock := &runnertest.MockRunner{EnvFilePath: envPath}
 	h := newHandler(t, mgr, mock, configDir)
-	mux := BuildMux(h, metrics.NewRegistry(), IndexViewData{}, testFS(t), nil)
+	mux := New(h).Routes(metrics.NewRegistry(), IndexViewData{}, testFS(t), nil)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return srv

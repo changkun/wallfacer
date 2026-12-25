@@ -364,7 +364,7 @@ func (a *api) start(t *testing.T, workspaces *workspace.Manager) {
 		a.h.Close()
 		a.settle(t)
 	})
-	a.mux = edge.BuildMux(a.h, metrics.NewRegistry(), edge.IndexViewData{}, fstest.MapFS{}, nil)
+	a.mux = edge.New(a.h).Routes(metrics.NewRegistry(), edge.IndexViewData{}, fstest.MapFS{}, nil)
 }
 
 // settle waits until nothing works in the background any more.

@@ -32,7 +32,7 @@ func (b *Board) tellOfHost(ctx context.Context) {
 	if !repairs && !revises || b.github == nil || b.breakers["host"].isOpen() {
 		return
 	}
-	for _, folder := range b.folders() {
+	for _, folder := range b.Folders() {
 		if remote := b.remoteOf(folder); remote != nil {
 			b.tellOfRepository(ctx, shipping.Place{Repo: remote.Repo, Branch: shipping.BranchOf(folder)}, folder, repairs, revises)
 		}
@@ -92,6 +92,6 @@ func (b *Board) afterTelling(ctx context.Context, id uuid.UUID, refused *refusal
 		b.incAutoimplementAction("host", "told")
 	case refused.failure != failNothingToTell && refused.failure != failTaskReadsNothing:
 		logger.Handler.WarnContext(ctx, "an agent was not told what the host says", "task", id, "error", refused.cause)
-		b.breakers["host"].recordFailure(&id, refused.failure.message)
+		b.breakers["host"].recordFailure(&id, refused.failure.Message())
 	}
 }

@@ -5,106 +5,11 @@ package handler
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 )
-
-// TestHostRoute_PickFolder runs a stand-in for the platform's folder dialog. A
-// chosen folder is returned, and a dialog closed without a choice is reported
-// as cancelled. Without a dialog program, for a browser on another machine, and
-// when the dialog cannot be opened, the request is not supported.
-func TestHostRoute_PickFolder(t *testing.T) {
-	program, ok := map[string]string{"darwin": "osascript", "linux": "zenity"}[runtime.GOOS]
-	h := newTestHandler(t)
-	bin := t.TempDir()
-	t.Setenv("PATH", bin) // only the stand-in can be found
-	t.Setenv("DISPLAY", ":0")
-	from := "127.0.0.1:5000"
-	call := func(fn http.HandlerFunc) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodPost, "/", nil)
-		req.RemoteAddr = from
-		rec := httptest.NewRecorder()
-		fn(rec, req)
-		return rec
-	}
-	pick := func() *httptest.ResponseRecorder { return call(h.PickFolder) }
-	// The list says beforehand whether there is a window.
-	announced := func(want bool) {
-		t.Helper()
-		wantResponse(t, call(h.ListWorkspaces), http.StatusOK, fmt.Sprintf(`"folder_window":%t`, want))
-	}
-	announced(false)
-	wantResponse(t, pick(), http.StatusNotImplemented, "folder_picker_unavailable")
-	if !ok {
-		t.Skip("no folder dialog on this platform")
-	}
-	for _, tc := range []struct{ name, script, want string }{
-		{"a folder is chosen", "echo '/work/my repo'", `"path":"/work/my repo"`},
-		{"the dialog is closed", "echo 'execution error: User canceled. (-128)' >&2; exit 1", `"cancelled":true`},
-		{"nothing is chosen", "echo", `"cancelled":true`},
-	} {
-		if err := os.WriteFile(filepath.Join(bin, program), []byte("#!/bin/sh\n"+tc.script+"\n"), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		t.Run(tc.name, func(t *testing.T) { wantResponse(t, pick(), http.StatusOK, tc.want) })
-	}
-	announced(true)
-	from = "192.0.2.7:5000" // a browser on another machine would not see the window
-	announced(false)
-	wantResponse(t, pick(), http.StatusNotImplemented, "folder_picker_unavailable")
-	from = "127.0.0.1:5000"
-	if err := os.WriteFile(filepath.Join(bin, program), []byte("#!/bin/sh\nexit 5\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	wantResponse(t, pick(), http.StatusNotImplemented, "folder_picker_unavailable")
-	if runtime.GOOS == "linux" {
-		t.Setenv("DISPLAY", "")
-		t.Setenv("WAYLAND_DISPLAY", "")
-		announced(false)
-	}
-}
-
-// TestHostRoute_SwitchOrgFailures keeps the person signed in when the switch
-// cannot be made.
-func TestHostRoute_SwitchOrgFailures(t *testing.T) {
-	t.Parallel()
-	const target, body = "/api/me/switch-org", `{"org_id":"org-a"}`
-	h := newTestHandler(t)
-	wantResponse(t, callRoute(t, h.SwitchOrg, http.MethodPost, target, body), http.StatusServiceUnavailable, "sign_in_not_configured")
-
-	service := &signInService{}
-	b := signedInBrowser(t, h, service)
-	switchOrg := func(body string) *httptest.ResponseRecorder {
-		return b.send(h.SwitchOrg, b.request(http.MethodPost, target, body))
-	}
-	wantResponse(t, switchOrg("{"), http.StatusBadRequest, "invalid_body")
-
-	for _, tc := range []struct {
-		name   string
-		answer func()
-		status int
-		code   string
-	}{
-		{"the auth service fails", func() { service.status, service.orgs = http.StatusInternalServerError, "down" }, http.StatusBadGateway, "organizations_unavailable"},
-		{"the auth service sends junk", func() { service.status, service.orgs = http.StatusOK, "<html>" }, http.StatusBadGateway, "organizations_unavailable"},
-		{"the organization is not ours", func() { service.orgs = `[{"id":"org-b"}]` }, http.StatusForbidden, "organization_not_member"},
-		{"the auth service is unreachable", b.service.Close, http.StatusBadGateway, "organizations_unavailable"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			tc.answer()
-			rec := switchOrg(body)
-			wantResponse(t, rec, tc.status, tc.code)
-			if cookies := rec.Result().Cookies(); len(cookies) != 0 {
-				t.Errorf("the failed switch set cookies %v", cookies)
-			}
-		})
-	}
-}
 
 // TestHostRoute_WhiteboardFailures reports a whiteboard that cannot be read or
 // saved and a request body that cannot be read.

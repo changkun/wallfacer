@@ -84,10 +84,10 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	}()
 	h.SetVersion(cmp.Or(cfg.Version, "dev"))
 	h.SetTombstoneRetention(tombstoneRetentionDays())
-	h.SetAuth(signIn.client)
 	h.SetGitHub(connection)
-	startCoordination(ctx, h, configDir, cmp.Or(cfg.Version, "dev"), wsMgr, signIn, settings)
-	offerDeviceSignIn(h, signIn)
+	e := New(h)
+	e.account = signIn.routes()
+	e.sharing = startCoordination(ctx, h, configDir, cmp.Or(cfg.Version, "dev"), wsMgr, signIn, settings)
 
 	// A task that used up its context will not get further on its own, so
 	// starting the next ones would spend the budget without progress.
@@ -103,9 +103,9 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	if err != nil {
 		return nil, err
 	}
-	switchOffStrayRedirect(h, signIn, cfg.Addr, port)
+	e.account.strayRedirect = strayRedirect(signIn, cfg.Addr, port)
 
-	mux := BuildMux(h, reg, IndexViewData{ServerAPIKey: settings.ServerAPIKey, Version: cfg.Version}, docsFS, vueDist)
+	mux := e.Routes(reg, IndexViewData{ServerAPIKey: settings.ServerAPIKey, Version: cfg.Version}, docsFS, vueDist)
 	return &ServerComponents{
 		Srv: &http.Server{
 			Handler:     withMiddleware(mux, reg, settings, signIn, normalizeBrowserVisibleHostPort(cfg.Addr, ln.Addr())),

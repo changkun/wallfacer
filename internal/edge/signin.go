@@ -20,7 +20,6 @@ import (
 	"latere.ai/x/wallfacer/internal/auth/latere"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/github"
-	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/logger"
 )
 
@@ -75,13 +74,16 @@ func newAccount(settings serverSettings, addr, configDir string) (account, error
 	}, nil
 }
 
-// offerDeviceSignIn lets the console sign in with a device code (RFC 8628). The
-// session it ends in is encrypted by the same client as one from /callback, and
-// the token goes to the store the rest of this machine reads.
-func offerDeviceSignIn(h *handler.Handler, a account) {
+// routes returns what answers the console about the account. Beside the sign-in
+// of the browser it offers one with a code (RFC 8628). The session that ends in
+// is encrypted by the same client, and the token goes to the store that the rest
+// of this machine reads.
+func (a account) routes() accountRoutes {
+	routes := accountRoutes{provider: a.client, tokens: a.tokens}
 	if a.tokens != nil {
-		h.SetDeviceAuth(&handler.DeviceAuth{OIDC: a.client, Store: a.tokens})
+		routes.device = &deviceAuth{OIDC: a.client, Store: a.tokens}
 	}
+	return routes
 }
 
 // newGitHub returns the connection to GitHub of the person whose computer this is.
@@ -100,26 +102,25 @@ func newGitHub(envFile string) *github.Connection {
 	return github.NewConnection(app, envconfig.Secret{EnvFile: envFile, Name: "github"})
 }
 
-// switchOffStrayRedirect switches the redirect sign-in off when the redirect URL
-// derived from the requested address does not name port, which happens when the
-// requested one was taken. The identity service would send the browser, with the
-// authorization code, to whatever holds that port, often another wallfacer. The
-// sign-in with a device code needs no redirect and stays.
-func switchOffStrayRedirect(h *handler.Handler, a account, requested string, port int) {
+// strayRedirect returns why the redirect URL does not lead back to this server,
+// or nil when it does. The one derived from the requested address does not when
+// that port was taken. The identity service would send the browser, with the
+// authorization code, to whatever holds it, often another wallfacer.
+func strayRedirect(a account, requested string, port int) map[string]any {
 	if !a.ownRedirect {
-		return
+		return nil
 	}
 	reason := redirectPortMismatch(a.config.RedirectURL, port)
 	if reason == "" {
-		return
+		return nil
 	}
 	logger.Main.Warn("auth: redirect sign-in is off for this instance: the default redirect URL does not lead to the bound port",
 		"reason", reason, "redirect_url", a.config.RedirectURL, "requested_addr", requested, "bound_port", port)
-	h.SetRedirectSignInOff(map[string]any{
+	return map[string]any{
 		"reason":       reason,
 		"redirect_url": a.config.RedirectURL,
 		"bound_port":   port,
-	})
+	}
 }
 
 // resolveAuthConfig fills the AUTH_* config with public-client defaults so a

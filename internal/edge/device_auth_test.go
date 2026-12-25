@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package handler
+package edge
 
 import (
 	"bytes"
@@ -15,10 +15,9 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/oauth2"
 	"latere.ai/x/pkg/authkit/cli"
 	"latere.ai/x/pkg/authkit/oidc"
-
-	"golang.org/x/oauth2"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
@@ -59,7 +58,7 @@ func TestDeviceAuth_Lifecycle(t *testing.T) {
 
 	tmpStore := filepath.Join(t.TempDir(), "token.json")
 	store, _ := cli.NewFileTokenStore(tmpStore)
-	d := &DeviceAuth{OIDC: c, Store: store}
+	d := &deviceAuth{OIDC: c, Store: store}
 
 	mux := deviceMux(d)
 
@@ -151,7 +150,7 @@ func TestDeviceAuth_SaveFailureReportsFailedNotDenied(t *testing.T) {
 		`{"access_token":"at-x","token_type":"Bearer","expires_in":3600}`, 0)
 	defer srv.Close()
 
-	d := &DeviceAuth{OIDC: c, Store: failingTokenStore{}}
+	d := &deviceAuth{OIDC: c, Store: failingTokenStore{}}
 	mux := deviceMux(d)
 
 	rec := httptest.NewRecorder()
@@ -183,7 +182,7 @@ func TestDeviceAuth_SaveFailureReportsFailedNotDenied(t *testing.T) {
 // deviceMux wires the device-code endpoints the way the apicontract-driven
 // registry in internal/edge/endpoints.go does, so these tests drive the same
 // handlers production serves.
-func deviceMux(d *DeviceAuth) *http.ServeMux {
+func deviceMux(d *deviceAuth) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/auth/device/start", d.start)
 	mux.HandleFunc("GET /api/auth/device/poll", d.poll)
@@ -242,28 +241,28 @@ func TestDeviceAuth_SignsInViaAuthMe(t *testing.T) {
 	})
 	store, _ := cli.NewFileTokenStore(filepath.Join(t.TempDir(), "token.json"))
 
-	h, _ := newTestHandlerWithWorkspaces(t)
+	a := &accountRoutes{}
 	// The same client backs both surfaces so the minted cookie is readable.
-	h.SetAuth(c)
-	h.SetDeviceAuth(&DeviceAuth{OIDC: c, Store: store})
+	a.provider = c
+	a.device = &deviceAuth{OIDC: c, Store: store}
 
 	// Before sign-in, /api/me is 204 (the regression this feature closes).
 	pre := httptest.NewRecorder()
-	h.AuthMe(pre, httptest.NewRequest(http.MethodGet, "/api/me", nil))
+	a.AuthMe(pre, httptest.NewRequest(http.MethodGet, "/api/me", nil))
 	if pre.Code != http.StatusNoContent {
 		t.Fatalf("pre-login /api/me = %d; want 204", pre.Code)
 	}
 
 	// Start + poll to completion, capturing the done response's cookies.
 	startRec := httptest.NewRecorder()
-	h.AuthDeviceStart(startRec, httptest.NewRequest(http.MethodPost, "/api/auth/device/start", bytes.NewReader([]byte(`{}`))))
+	a.AuthDeviceStart(startRec, httptest.NewRequest(http.MethodPost, "/api/auth/device/start", bytes.NewReader([]byte(`{}`))))
 	if startRec.Code != http.StatusOK {
 		t.Fatalf("start = %d", startRec.Code)
 	}
 	var doneCookies []*http.Cookie
 	for i := 0; i < 300 && doneCookies == nil; i++ {
 		rec := httptest.NewRecorder()
-		h.AuthDevicePoll(rec, httptest.NewRequest(http.MethodGet, "/api/auth/device/poll", nil))
+		a.AuthDevicePoll(rec, httptest.NewRequest(http.MethodGet, "/api/auth/device/poll", nil))
 		var presp pollResponse
 		_ = json.UnmarshalRead(rec.Body, &presp, jsonopt.Read)
 		switch presp.Status {
@@ -285,7 +284,7 @@ func TestDeviceAuth_SignsInViaAuthMe(t *testing.T) {
 		meReq.AddCookie(ck)
 	}
 	meRec := httptest.NewRecorder()
-	h.AuthMe(meRec, meReq)
+	a.AuthMe(meRec, meReq)
 	if meRec.Code != http.StatusOK {
 		t.Fatalf("post-login /api/me = %d body=%s; want 200", meRec.Code, meRec.Body.String())
 	}
@@ -298,16 +297,16 @@ func TestDeviceAuth_SignsInViaAuthMe(t *testing.T) {
 	}
 }
 
-// TestHandler_SetDeviceAuth_Wires confirms the handler-level gate: with no
+// TestDeviceAuth_OfferedOrNot confirms the handler-level gate: with no
 // driver installed the device endpoints answer 503 (so the SPA can detect
-// "device sign-in unavailable"), and after SetDeviceAuth they go live.
-func TestHandler_SetDeviceAuth_Wires(t *testing.T) {
+// "device sign-in unavailable"), and with one they are live.
+func TestDeviceAuth_OfferedOrNot(t *testing.T) {
 	t.Parallel()
-	h, _ := newTestHandlerWithWorkspaces(t)
+	a := &accountRoutes{}
 
 	// Nil driver (default): 503.
 	rec := httptest.NewRecorder()
-	h.AuthDeviceStart(rec, httptest.NewRequest(http.MethodPost, "/api/auth/device/start", nil))
+	a.AuthDeviceStart(rec, httptest.NewRequest(http.MethodPost, "/api/auth/device/start", nil))
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("unwired start = %d; want 503", rec.Code)
 	}
@@ -318,15 +317,15 @@ func TestHandler_SetDeviceAuth_Wires(t *testing.T) {
 		`{"error":"authorization_pending"}`, http.StatusBadRequest)
 	defer srv.Close()
 	store, _ := cli.NewFileTokenStore(filepath.Join(t.TempDir(), "token.json"))
-	h.SetDeviceAuth(&DeviceAuth{OIDC: c, Store: store})
+	a.device = &deviceAuth{OIDC: c, Store: store}
 
 	rec = httptest.NewRecorder()
-	h.AuthDeviceStart(rec, httptest.NewRequest(http.MethodPost, "/api/auth/device/start", bytes.NewReader([]byte(`{}`))))
+	a.AuthDeviceStart(rec, httptest.NewRequest(http.MethodPost, "/api/auth/device/start", bytes.NewReader([]byte(`{}`))))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("wired start = %d body=%s; want 200", rec.Code, rec.Body.String())
 	}
 	// Cancel the in-flight flow so its polling goroutine doesn't outlive the test.
-	h.AuthDeviceCancel(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/auth/device/cancel", nil))
+	a.AuthDeviceCancel(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/auth/device/cancel", nil))
 }
 
 // TestDeviceAuth_Cancel clears an in-flight flow so the next start does not
@@ -340,7 +339,7 @@ func TestDeviceAuth_Cancel(t *testing.T) {
 
 	tmpStore := filepath.Join(t.TempDir(), "token.json")
 	store, _ := cli.NewFileTokenStore(tmpStore)
-	d := &DeviceAuth{OIDC: c, Store: store}
+	d := &deviceAuth{OIDC: c, Store: store}
 
 	mux := deviceMux(d)
 
@@ -363,4 +362,28 @@ func TestDeviceAuth_Cancel(t *testing.T) {
 	if presp.Status != "idle" {
 		t.Fatalf("post-cancel poll = %q", presp.Status)
 	}
+}
+
+// Without a sign-in with a code each of its routes says so.
+func TestDeviceAuth_NotOffered(t *testing.T) {
+	t.Parallel()
+	a := &accountRoutes{}
+	for _, route := range []http.HandlerFunc{a.AuthDeviceStart, a.AuthDevicePoll, a.AuthDeviceCancel} {
+		wantResponse(t, callRoute(t, route, http.MethodPost, "/", ""), http.StatusServiceUnavailable, `"code":"sign_in_code_unavailable"`)
+	}
+}
+
+func TestDeviceAuth_WithoutTheSignInService(t *testing.T) {
+	t.Parallel()
+	gone := httptest.NewServer(http.NotFoundHandler())
+	gone.Close()
+	a := &accountRoutes{device: &deviceAuth{OIDC: oidc.New(oidc.Config{
+		AuthURL: gone.URL, ClientID: "wallfacer-local", RedirectURL: gone.URL + "/cb",
+		CookieKey: "0011223344556677889900aabbccddeeff", InsecureCookies: true,
+	})}}
+	start := func(body string) *httptest.ResponseRecorder {
+		return callRoute(t, a.AuthDeviceStart, http.MethodPost, "/api/auth/device/start", body)
+	}
+	wantResponse(t, start(""), http.StatusBadGateway, `"code":"sign_in_code_not_given"`)
+	wantResponse(t, start(`{"org":"x"}`), http.StatusBadRequest, `"code":"invalid_body"`)
 }

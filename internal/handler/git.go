@@ -5,14 +5,12 @@ package handler
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -57,8 +55,6 @@ var (
 		"Git did not switch the branch. The answer of git says why.")
 	failGitCreateBranch = newFailure(http.StatusConflict, "git_create_branch_failed",
 		"Git did not create the branch. The answer of git says why.")
-	failGitOpenFolder = newFailure(http.StatusInternalServerError, "git_open_folder_failed",
-		"The folder could not be opened on the machine Wallfacer runs on.")
 )
 
 // gitReport is what git printed about an operation that went through.
@@ -168,7 +164,7 @@ func (b *Board) refuseIfTasksDepend(w http.ResponseWriter, r *http.Request, fold
 
 // GitStatus returns git status for every workspace visible to the caller.
 func (b *Board) GitStatus(w http.ResponseWriter, r *http.Request) {
-	httpjson.Write(w, http.StatusOK, collectWorkspaceStatuses(b.folders()))
+	httpjson.Write(w, http.StatusOK, collectWorkspaceStatuses(b.Folders()))
 }
 
 // gitPollInterval is how often GitStatusStream asks git.
@@ -183,7 +179,7 @@ func (b *Board) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 	}
 	var sent []byte
 	sendChanged := func(ctx context.Context) error {
-		now, err := json.Marshal(collectWorkspaceStatuses(b.folders()), jsonopt.Write)
+		now, err := json.Marshal(collectWorkspaceStatuses(b.Folders()), jsonopt.Write)
 		if err != nil || bytes.Equal(now, sent) {
 			return err
 		}
@@ -217,8 +213,7 @@ func (b *Board) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 // requireGitFolder checks that a request may run git in a folder, and answers
 // it when it may not.
 func (b *Board) requireGitFolder(w http.ResponseWriter, r *http.Request, folder string) bool {
-	if !b.hasFolder(folder) {
-		fail(w, r, failGitFolder, nil)
+	if !b.RequireFolder(w, r, folder) {
 		return false
 	}
 	if !gitutil.IsGitRepo(folder) {
@@ -554,40 +549,18 @@ func (b *Board) switchBranch(w http.ResponseWriter, r *http.Request, f failure, 
 	httpjson.Write(w, http.StatusOK, gitBranch{req.Branch})
 }
 
-// OpenFolder opens a workspace directory in the OS file manager (Finder on macOS, xdg-open on Linux).
-func (b *Board) OpenFolder(w http.ResponseWriter, r *http.Request) {
-	req, ok := decodeBody[struct {
-		Workspace string `json:"workspace"`
-		Path      string `json:"path"` // the older name of workspace
-	}](w, r)
-	if !ok {
-		return
-	}
-	folder := cmp.Or(req.Workspace, req.Path)
+// RequireFolder checks that a folder belongs to the workspace, and answers the
+// request when it does not.
+func (b *Board) RequireFolder(w http.ResponseWriter, r *http.Request, folder string) bool {
 	if !b.hasFolder(folder) {
 		fail(w, r, failGitFolder, nil)
-		return
+		return false
 	}
-
-	var cmd *cmdexec.Cmd
-	switch runtime.GOOS {
-	case "darwin":
-		cmd = cmdexec.New("open", folder).WithContext(r.Context())
-	case "windows":
-		cmd = cmdexec.New("explorer", folder).WithContext(r.Context())
-	default:
-		cmd = cmdexec.New("xdg-open", folder).WithContext(r.Context())
-	}
-
-	if err := cmd.Run(); err != nil {
-		fail(w, r, failGitOpenFolder, err)
-		return
-	}
-	httpjson.Write(w, http.StatusOK, statusAnswer{Status: "ok"})
+	return true
 }
 
 // hasFolder reports whether a path is one of the folders of the workspace. A
 // request names the folder it is about, and may not name any other.
 func (b *Board) hasFolder(path string) bool {
-	return slices.Contains(b.folders(), path)
+	return slices.Contains(b.Folders(), path)
 }

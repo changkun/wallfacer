@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package handler
+package edge
 
 import (
 	"net/http"
@@ -20,7 +20,7 @@ import (
 
 func TestSignInServicePropagatesTraceContext(t *testing.T) {
 	rec := oteltest.Install(t)
-	b := signedInBrowser(t, newTestHandler(t), &signInService{orgs: `[{"id":"org-a"}]`})
+	b := signedInBrowser(t, &accountRoutes{}, &signInService{orgs: `[{"id":"org-a"}]`})
 
 	wantResponse(t, b.getOrgs(), http.StatusOK, `"id":"org-a"`)
 
@@ -34,7 +34,7 @@ func TestSandboxProxyClientPropagatesTraceContext(t *testing.T) {
 	rec := oteltest.Install(t)
 	srv := oteltest.NewServer(t, nil)
 
-	p := NewSandboxProxy(SandboxProxyConfig{}, nil)
+	p := newSandboxProxy(sandboxProxyConfig{}, nil)
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, nil)
 	if err != nil {
 		t.Fatalf("new request: %v", err)

@@ -31,6 +31,11 @@ type commentFixture struct {
 	sent  []speccomment.Event
 }
 
+// commentHost is a host with a comment server and nothing else.
+type commentHost struct{ noHost }
+
+func (commentHost) HasCommentServer() bool { return true }
+
 func newCommentFixture(t *testing.T) *commentFixture {
 	t.Helper()
 	f := &commentFixture{ws: t.TempDir(), relay: NewCommentRelay()}
@@ -42,6 +47,7 @@ func newCommentFixture(t *testing.T) *commentFixture {
 	})
 	// The second folder has neither the specs nor a remote.
 	f.h = newHandler(t, store.None(), &runnertest.MockRunner{}, t.TempDir(), []string{t.TempDir(), f.ws}, nil)
+	f.h.SetHost(commentHost{})
 	f.h.SetCommentRelay(f.relay)
 	return f
 }
@@ -190,6 +196,8 @@ func TestCommentRoute_RefusedSubmissions(t *testing.T) {
 	wantResponse(t, f.submit(t, resolve), http.StatusBadGateway, "spec_comment_not_sent")
 	f.relay.SetSendUp(nil)
 	wantResponse(t, f.submit(t, resolve), http.StatusServiceUnavailable, "spec_comments_unavailable")
+	f.h.SetHost(noHost{})
+	wantResponse(t, f.submit(t, resolve), http.StatusServiceUnavailable, "spec_comments_no_server")
 }
 
 // TestCommentRoute_StreamSendsEvents delivers an inbound event to a browser
@@ -264,40 +272,7 @@ func TestCommentRoute_RelayInput(t *testing.T) {
 func TestCommentRoute_WithoutCoordination(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	wantResponse(t, callRoute(t, h.GetCoordinationStatus, http.MethodGet, "/api/coordination/status", ""), http.StatusOK, `"available":false`)
-	wantResponse(t, callRoute(t, h.SetCoordinationOptIn, http.MethodPost, "/api/coordination/opt-in", `{"enabled":true}`), http.StatusServiceUnavailable, "spec_comments_unavailable")
 	wantResponse(t, callRoute(t, h.ListSpecComments, http.MethodGet, "/api/spec-comments", ""), http.StatusOK, `"threads":[]`)
 	wantResponse(t, callRoute(t, h.SubmitSpecComment, http.MethodPost, "/api/spec-comments", "{}"), http.StatusServiceUnavailable, "spec_comments_unavailable")
 	wantResponse(t, callRoute(t, h.StreamSpecComments, http.MethodGet, "/api/spec-comments/stream", ""), http.StatusServiceUnavailable, "spec_comments_unavailable")
-}
-
-// TestCommentRoute_OptIn switches coordination on and off and reports the state
-// that follows from it and from the sign-in.
-func TestCommentRoute_OptIn(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	toggle := &stubToggle{}
-	h.SetCoordinationToggle(toggle)
-	status := func() string {
-		return decodeResponse[struct {
-			State string `json:"state"`
-		}](t, callRoute(t, h.GetCoordinationStatus, http.MethodGet, "/api/coordination/status", "")).State
-	}
-	optIn := func(body string) *httptest.ResponseRecorder {
-		return callRoute(t, h.SetCoordinationOptIn, http.MethodPost, "/api/coordination/opt-in", body)
-	}
-
-	if got := status(); got != "signed-out" {
-		t.Errorf("state = %q, want signed-out", got)
-	}
-	toggle.signedIn = true
-	for _, tc := range []struct{ body, state string }{
-		{`{"enabled":true}`, "connecting"}, {`{"enabled":false}`, "opted-out"},
-	} {
-		wantResponse(t, optIn(tc.body), http.StatusOK, "opted_in")
-		if got := status(); got != tc.state {
-			t.Errorf("after %s: state = %q, want %q", tc.body, got, tc.state)
-		}
-	}
-	wantResponse(t, optIn("{"), http.StatusBadRequest, "invalid_body")
 }

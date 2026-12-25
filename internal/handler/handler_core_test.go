@@ -13,7 +13,6 @@ import (
 
 	"latere.ai/x/pkg/httpjson"
 
-	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/store"
@@ -292,92 +291,5 @@ func TestTryAutoPromote_PromotesIdeaAgentTaggedTasks(t *testing.T) {
 	// The idea-agent tagged task should have been promoted out of backlog.
 	if got := taskMap[ideaTask.ID.String()]; got == store.TaskStatusBacklog {
 		t.Errorf("idea-agent tagged task: expected promotion out of backlog, still in backlog")
-	}
-}
-
-// TestRequirePrincipalMiddleware_AuthConfigured verifies that with auth
-// configured the middleware rejects an anonymous request (no principal) with 401
-// and admits a request carrying an authenticated principal. This is the
-// data-layer gate that keeps a logged-out browser from reading/writing comments
-// even though the instance still holds a coordination token.
-func TestRequirePrincipalMiddleware_AuthConfigured(t *testing.T) {
-	t.Parallel()
-	h := &Handler{}
-	h.SetAuth(&fakeAuthProvider{}) // HasAuth() == true
-
-	called := false
-	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		called = true
-		w.WriteHeader(http.StatusOK)
-	})
-	mw := h.RequirePrincipalMiddleware(next)
-
-	// Anonymous: no principal in context -> 401, next not called.
-	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "/api/spec-comments", nil)
-	w := httptest.NewRecorder()
-	mw.ServeHTTP(w, req)
-	if called {
-		t.Error("expected next NOT called for an anonymous request")
-	}
-	if w.Code != http.StatusUnauthorized {
-		t.Errorf("anonymous: status = %d, want 401", w.Code)
-	}
-
-	// Authenticated: principal injected -> next called, 200.
-	called = false
-	ctx := auth.WithIdentity(context.Background(), &auth.Identity{Sub: "user-123"})
-	req2, _ := http.NewRequestWithContext(ctx, http.MethodGet, "/api/spec-comments", nil)
-	w2 := httptest.NewRecorder()
-	mw.ServeHTTP(w2, req2)
-	if !called {
-		t.Error("expected next called for an authenticated request")
-	}
-	if w2.Code != http.StatusOK {
-		t.Errorf("authenticated: status = %d, want 200", w2.Code)
-	}
-}
-
-// TestRequirePrincipalMiddleware_LocalMode verifies that without auth configured
-// (local single-user mode) the middleware is a no-op: an anonymous request still
-// passes through, preserving permissive local behavior.
-func TestRequirePrincipalMiddleware_LocalMode(t *testing.T) {
-	t.Parallel()
-	h := &Handler{} // no auth -> HasAuth() == false
-	called := false
-	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		called = true
-		w.WriteHeader(http.StatusOK)
-	})
-	mw := h.RequirePrincipalMiddleware(next)
-	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "/api/spec-comments", nil)
-	w := httptest.NewRecorder()
-	mw.ServeHTTP(w, req)
-	if !called {
-		t.Error("expected next called in local mode (no auth configured)")
-	}
-	if w.Code != http.StatusOK {
-		t.Errorf("local mode: status = %d, want 200", w.Code)
-	}
-}
-
-// TestLogout_ClearsCoordinationToken verifies that both Logout and LogoutNotify
-// invoke the coordination sign-out hook, so signing out stops the connector
-// (nothing pulled while signed out), not just the browser cookie.
-func TestLogout_ClearsCoordinationToken(t *testing.T) {
-	t.Parallel()
-	h := &Handler{} // auth nil: exercises the bare cookie-clear path
-	called := 0
-	h.SetCoordinationLogout(func() { called++ })
-
-	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "/api/auth/logout", nil)
-	h.Logout(httptest.NewRecorder(), req)
-	if called != 1 {
-		t.Fatalf("Logout: hook called %d times, want 1", called)
-	}
-
-	req2, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "/api/auth/logout-notify", nil)
-	h.LogoutNotify(httptest.NewRecorder(), req2)
-	if called != 2 {
-		t.Fatalf("LogoutNotify: hook called %d times, want 2", called)
 	}
 }

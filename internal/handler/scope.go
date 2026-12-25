@@ -82,7 +82,7 @@ func WithTask(serve func(*Board, http.ResponseWriter, *http.Request, uuid.UUID))
 // left: work needs a folder.
 func WithFolder(serve func(*Board, http.ResponseWriter, *http.Request)) func(*Board, http.ResponseWriter, *http.Request) {
 	return func(b *Board, w http.ResponseWriter, r *http.Request) {
-		if len(b.folders()) == 0 {
+		if len(b.Folders()) == 0 {
 			fail(w, r, failNoWorkspace, nil)
 			return
 		}

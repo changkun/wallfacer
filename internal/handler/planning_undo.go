@@ -60,7 +60,7 @@ func (b *Board) UndoPlanningRound(w http.ResponseWriter, r *http.Request) {
 		b.undoPromptRound(w, r, s, threadID, task)
 		return
 	}
-	undone, err := agentsession.UndoRound(r.Context(), b.folders(), threadID)
+	undone, err := agentsession.UndoRound(r.Context(), b.Folders(), threadID)
 	stashed := errors.Is(err, gitcommit.ErrEditsStashed)
 	if err == nil || stashed {
 		b.cancelTasksOfRound(r.Context(), s, undone.Tasks)

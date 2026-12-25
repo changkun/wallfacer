@@ -5,10 +5,12 @@ package edge
 
 import (
 	"cmp"
+	"maps"
 	"net/http"
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/handler"
 )
 
@@ -21,7 +23,7 @@ type endpoint struct {
 	board func(*handler.Board, http.ResponseWriter, *http.Request)
 
 	// bodyLimit is how many bytes the request may carry, where
-	// handler.BodyLimitDefault does not fit.
+	// constants.BodyLimitDefault does not fit.
 	bodyLimit int64
 	// needsFolder refuses the request while the workspace has no folder: it makes
 	// work run in one.
@@ -35,21 +37,21 @@ type endpoint struct {
 
 // guarded returns the handler behind its checks. The sign-in is asked for
 // first, then the workspace, then its folder.
-func (e endpoint) guarded(h *handler.Handler) http.Handler {
-	var next http.Handler = e.serve
-	if e.board != nil {
-		board := e.board
-		if e.needsFolder {
+func (e *Edge) guarded(p endpoint) http.Handler {
+	var next http.Handler = p.serve
+	if p.board != nil {
+		board := p.board
+		if p.needsFolder {
 			board = handler.WithFolder(board)
 		}
-		next = h.InWorkspace(board)
+		next = e.core.InWorkspace(board)
 	}
-	next = handler.MaxBytesMiddleware(cmp.Or(e.bodyLimit, handler.BodyLimitDefault))(next)
-	if e.superadmin {
-		next = handler.RequireSuperadmin(next)
+	next = limitBody(cmp.Or(p.bodyLimit, constants.BodyLimitDefault))(next)
+	if p.superadmin {
+		next = requireAdministrator(next)
 	}
-	if e.principal {
-		next = h.RequirePrincipalMiddleware(next)
+	if p.principal {
+		next = e.account.requirePerson(next)
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// The policy of the console allows the scripts of this server. A file
@@ -61,11 +63,75 @@ func (e endpoint) guarded(h *handler.Handler) http.Handler {
 
 // endpoints returns the endpoint of every route in apicontract.Routes by the
 // route's name. all has the routes themselves, once they are mounted.
-func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map[string]endpoint {
+func (e *Edge) endpoints(all http.Handler, docs *handler.Docs) map[string]endpoint {
+	table := coreEndpoints(e.core, all, docs)
+	maps.Copy(table, e.ownEndpoints())
+	return table
+}
+
+// ownEndpoints returns the endpoints of the routes that only a computer of a
+// person has.
+func (e *Edge) ownEndpoints() map[string]endpoint {
+	h := e.core
 	return map[string]endpoint{
 		// Administration. A server without sign-in has nobody to tell apart.
-		"RebuildIndex": {board: (*handler.Board).RebuildIndex, superadmin: h.HasAuth()},
+		"RebuildIndex": {board: (*handler.Board).RebuildIndex, superadmin: e.account.provider != nil},
 
+		// The windows and the terminal of this computer.
+		"PickFolder":       {serve: PickFolder},
+		"OpenFolder":       {board: OpenFolder},
+		"HandleTerminalWS": {board: HandleTerminalWS},
+
+		// The connection to a server over which people share comments.
+		"GetCoordinationStatus": {serve: e.GetCoordinationStatus},
+		"SetCoordinationOptIn":  {serve: e.SetCoordinationOptIn},
+
+		// Sign-in at latere.ai.
+		"Login":        {serve: e.account.Login},
+		"Callback":     {serve: e.account.Callback},
+		"Logout":       {serve: e.account.Logout},
+		"LogoutNotify": {serve: e.account.LogoutNotify},
+		"AuthMe":       {serve: e.account.AuthMe},
+		"AuthOrgs":     {serve: e.account.AuthOrgs},
+		"PatchAuthMe":  {serve: e.account.PatchAuthMe},
+		"SwitchOrg":    {serve: e.account.SwitchOrg},
+
+		// Sign-in with a device code (RFC 8628). Where the token has no place to be
+		// kept it answers 503, which tells the console to use the redirect sign-in.
+		"AuthDeviceStart":  {serve: e.account.AuthDeviceStart},
+		"AuthDevicePoll":   {serve: e.account.AuthDevicePoll},
+		"AuthDeviceCancel": {serve: e.account.AuthDeviceCancel},
+
+		// Shipping, and GitHub with the connection that the person made. Their
+		// credentials are on this computer.
+		"GetShipping":          {board: (*handler.Board).GetShipping},
+		"GetShippingProposals": {board: (*handler.Board).GetShippingProposals},
+		"MakeRelease":          {board: (*handler.Board).MakeRelease},
+		"ReleaseRuns":          {board: (*handler.Board).ReleaseRuns},
+		"ShippingChecks":       {board: (*handler.Board).ShippingChecks},
+		"ShippingCheckLog":     {board: (*handler.Board).ShippingCheckLog},
+		"ShippingReviews":      {board: (*handler.Board).ShippingReviews},
+		"AnswerReview":         {board: (*handler.Board).AnswerReview},
+		"RunCheckAgain":        {board: (*handler.Board).RunCheckAgain},
+		"MergePull":            {board: (*handler.Board).MergePull},
+		"TellOfPull":           {board: (*handler.Board).TellOfPull},
+		"RepairBranch":         {board: (*handler.Board).RepairBranch},
+		"ListTaskPulls":        {board: (*handler.Board).ListTaskPulls},
+		"TaskShipping":         {board: handler.WithTask((*handler.Board).TaskShipping)},
+		"TaskPRStatus":         {board: handler.WithTask((*handler.Board).TaskPRStatus)},
+		"CreateTaskPR":         {board: handler.WithTask((*handler.Board).CreateTaskPR)},
+		"GitHubConnection":     {serve: h.GitHubConnection},
+		"GitHubConnect":        {serve: h.GitHubConnect},
+		"GitHubDisconnect":     {serve: h.GitHubDisconnect},
+		"SetGitHubApp":         {serve: h.SetGitHubApp},
+		"GitHubCreatePull":     {serve: h.GitHubCreatePull},
+		"GitHubCreateComment":  {serve: h.GitHubCreateComment},
+	}
+}
+
+// coreEndpoints returns the endpoints that the core answers by itself.
+func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map[string]endpoint {
+	return map[string]endpoint{
 		// Debug & monitoring.
 		"Health":            {serve: h.Health},
 		"GetSpanStats":      {board: (*handler.Board).GetSpanStats},
@@ -78,7 +144,6 @@ func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map[str
 
 		// Server configuration.
 		"GetConfig":             {serve: h.GetConfig},
-		"PickFolder":            {serve: h.PickFolder},
 		"OpenFolderAsWorkspace": {serve: h.OpenFolderAsWorkspace},
 
 		// Workspace management.
@@ -104,10 +169,6 @@ func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map[str
 		"ListSpecComments":   {board: (*handler.Board).ListSpecComments, principal: true},
 		"SubmitSpecComment":  {board: (*handler.Board).SubmitSpecComment, principal: true},
 		"StreamSpecComments": {board: (*handler.Board).StreamSpecComments, principal: true},
-
-		// Connection to the coordinator.
-		"GetCoordinationStatus": {serve: h.GetCoordinationStatus},
-		"SetCoordinationOptIn":  {serve: h.SetCoordinationOptIn},
 
 		// Agents catalog.
 		"ListAgents":  {serve: h.ListAgents},
@@ -144,9 +205,6 @@ func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map[str
 		// Every stream of a page in one connection.
 		"OpenLive": {serve: handler.OpenLive(all)},
 
-		// The terminal.
-		"HandleTerminalWS": {board: (*handler.Board).HandleTerminalWS},
-
 		// The agent session and its messages.
 		"GetAgentSessionStatus": {board: (*handler.Board).GetAgentSessionStatus},
 		"StartAgentSession":     {board: (*handler.Board).StartAgentSession},
@@ -180,40 +238,27 @@ func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map[str
 
 		// Whiteboard.
 		"GetWhiteboard": {board: (*handler.Board).GetWhiteboard},
-		"PutWhiteboard": {board: (*handler.Board).PutWhiteboard, bodyLimit: handler.BodyLimitWhiteboard},
+		"PutWhiteboard": {board: (*handler.Board).PutWhiteboard, bodyLimit: constants.BodyLimitWhiteboard},
 
 		// File explorer.
 		"ExplorerTree":        {board: (*handler.Board).ExplorerTree},
 		"ExplorerStream":      {board: (*handler.Board).ExplorerStream},
 		"ExplorerReadFile":    {board: (*handler.Board).ExplorerReadFile},
-		"ExplorerWriteFile":   {board: (*handler.Board).ExplorerWriteFile, bodyLimit: handler.BodyLimitFile},
+		"ExplorerWriteFile":   {board: (*handler.Board).ExplorerWriteFile, bodyLimit: constants.BodyLimitFile},
 		"ExplorerFileStream":  {board: (*handler.Board).ExplorerFileStream},
 		"ExplorerTaskPrompts": {board: (*handler.Board).ExplorerTaskPrompts},
 
 		// Git workspace operations.
-		"GetShipping":          {board: (*handler.Board).GetShipping},
-		"GetShippingProposals": {board: (*handler.Board).GetShippingProposals},
-		"MakeRelease":          {board: (*handler.Board).MakeRelease},
-		"ReleaseRuns":          {board: (*handler.Board).ReleaseRuns},
-		"ShippingChecks":       {board: (*handler.Board).ShippingChecks},
-		"ShippingCheckLog":     {board: (*handler.Board).ShippingCheckLog},
-		"ShippingReviews":      {board: (*handler.Board).ShippingReviews},
-		"AnswerReview":         {board: (*handler.Board).AnswerReview},
-		"RunCheckAgain":        {board: (*handler.Board).RunCheckAgain},
-		"MergePull":            {board: (*handler.Board).MergePull},
-		"TellOfPull":           {board: (*handler.Board).TellOfPull},
-		"RepairBranch":         {board: (*handler.Board).RepairBranch},
-		"GitStatus":            {board: (*handler.Board).GitStatus},
-		"GitStatusStream":      {board: (*handler.Board).GitStatusStream},
-		"GitPush":              {board: (*handler.Board).GitPush},
-		"GitSyncWorkspace":     {board: (*handler.Board).GitSyncWorkspace},
-		"GetLineQuestions":     {board: (*handler.Board).GetLineQuestions},
-		"SettleLineQuestion":   {board: (*handler.Board).SettleLineQuestion},
-		"GitRebaseOnMain":      {board: (*handler.Board).GitRebaseOnMain},
-		"GitBranches":          {board: (*handler.Board).GitBranches},
-		"GitCheckout":          {board: (*handler.Board).GitCheckout},
-		"GitCreateBranch":      {board: (*handler.Board).GitCreateBranch},
-		"OpenFolder":           {board: (*handler.Board).OpenFolder},
+		"GitStatus":          {board: (*handler.Board).GitStatus},
+		"GitStatusStream":    {board: (*handler.Board).GitStatusStream},
+		"GitPush":            {board: (*handler.Board).GitPush},
+		"GitSyncWorkspace":   {board: (*handler.Board).GitSyncWorkspace},
+		"GetLineQuestions":   {board: (*handler.Board).GetLineQuestions},
+		"SettleLineQuestion": {board: (*handler.Board).SettleLineQuestion},
+		"GitRebaseOnMain":    {board: (*handler.Board).GitRebaseOnMain},
+		"GitBranches":        {board: (*handler.Board).GitBranches},
+		"GitCheckout":        {board: (*handler.Board).GitCheckout},
+		"GitCreateBranch":    {board: (*handler.Board).GitCreateBranch},
 
 		// Usage & statistics.
 		"GetUsageStats": {board: (*handler.Board).GetUsageStats},
@@ -232,7 +277,6 @@ func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map[str
 		"ListSummaries":            {board: (*handler.Board).ListSummaries},
 		"ListDeletedTasks":         {board: (*handler.Board).ListDeletedTasks},
 		"ListTasksBehind":          {board: (*handler.Board).ListTasksBehind},
-		"ListTaskPulls":            {board: (*handler.Board).ListTaskPulls},
 
 		// One task.
 		"GetTask":          {board: handler.WithTask((*handler.Board).GetTask)},
@@ -240,7 +284,7 @@ func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map[str
 		"UpdateTask":       {board: handler.WithTask((*handler.Board).UpdateTask)},
 		"DeleteTask":       {board: handler.WithTask((*handler.Board).DeleteTask)},
 		"GetEvents":        {board: handler.WithTask((*handler.Board).GetEvents)},
-		"SubmitFeedback":   {board: handler.WithTask((*handler.Board).SubmitFeedback), bodyLimit: handler.BodyLimitFeedback, needsFolder: true},
+		"SubmitFeedback":   {board: handler.WithTask((*handler.Board).SubmitFeedback), bodyLimit: constants.BodyLimitFeedback, needsFolder: true},
 		"TakeMessageBack":  {board: handler.WithTask((*handler.Board).TakeMessageBack)},
 		"StopTurn":         {board: handler.WithTask((*handler.Board).StopTurn)},
 		"CompleteTask":     {board: handler.WithTask((*handler.Board).CompleteTask)},
@@ -254,9 +298,6 @@ func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map[str
 
 		"TaskCommits":  {board: handler.WithTask((*handler.Board).TaskCommits)},
 		"TaskDiff":     {board: handler.WithTask((*handler.Board).TaskDiff)},
-		"TaskShipping": {board: handler.WithTask((*handler.Board).TaskShipping)},
-		"TaskPRStatus": {board: handler.WithTask((*handler.Board).TaskPRStatus)},
-		"CreateTaskPR": {board: handler.WithTask((*handler.Board).CreateTaskPR)},
 		"StreamLogs":   {board: handler.WithTask((*handler.Board).StreamLogs)},
 		"GetTurnUsage": {board: handler.WithTask((*handler.Board).GetTurnUsage)},
 
@@ -272,29 +313,5 @@ func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map[str
 		"StartOAuth":  {serve: h.StartOAuth},
 		"OAuthStatus": {serve: h.OAuthStatus},
 		"CancelOAuth": {serve: h.CancelOAuth},
-
-		// Sign-in at latere.ai.
-		"Login":        {serve: h.Login},
-		"Callback":     {serve: h.Callback},
-		"Logout":       {serve: h.Logout},
-		"LogoutNotify": {serve: h.LogoutNotify},
-		"AuthMe":       {serve: h.AuthMe},
-		"AuthOrgs":     {serve: h.AuthOrgs},
-		"PatchAuthMe":  {serve: h.PatchAuthMe},
-		"SwitchOrg":    {serve: h.SwitchOrg},
-
-		// Sign-in with a device code (RFC 8628). Where the token has no place to be
-		// kept it answers 503, which tells the console to use the redirect sign-in.
-		"AuthDeviceStart":  {serve: h.AuthDeviceStart},
-		"AuthDevicePoll":   {serve: h.AuthDevicePoll},
-		"AuthDeviceCancel": {serve: h.AuthDeviceCancel},
-
-		// GitHub.
-		"GitHubConnection":    {serve: h.GitHubConnection},
-		"GitHubConnect":       {serve: h.GitHubConnect},
-		"GitHubDisconnect":    {serve: h.GitHubDisconnect},
-		"SetGitHubApp":        {serve: h.SetGitHubApp},
-		"GitHubCreatePull":    {serve: h.GitHubCreatePull},
-		"GitHubCreateComment": {serve: h.GitHubCreateComment},
 	}
 }

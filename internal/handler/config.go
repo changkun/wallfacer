@@ -86,6 +86,7 @@ type configResponse struct {
 // serverSettings returns the settings of the server as they are now. Those of an
 // env file that cannot be read have their defaults.
 func (h *Handler) serverSettings(ctx context.Context) configResponse {
+	signIn := h.host.SignIn()
 	resp := configResponse{
 		Version:                h.version,
 		PromptsDir:             h.runner.Prompts().PromptsDir(),
@@ -98,9 +99,9 @@ func (h *Handler) serverSettings(ctx context.Context) configResponse {
 		ReviewSupported:        wadversarial.Supported.Load(),
 		TerminalEnabled:        true,
 		AgentSessionWindowDays: 30,
-		AuthEnabled:            h.auth != nil,
-		AuthRedirectEnabled:    h.auth != nil && !h.redirectSignInOff,
-		AuthURL:                h.authURL,
+		AuthEnabled:            signIn.Offered,
+		AuthRedirectEnabled:    signIn.ByRedirect,
+		AuthURL:                signIn.URL,
 	}
 	cfg, err := envconfig.Parse(h.envFile)
 	if h.envFile == "" || err != nil {

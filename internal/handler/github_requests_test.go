@@ -5,15 +5,10 @@ package handler_test
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"testing"
-
-	"latere.ai/x/pkg/authkit/oidc"
-
-	"latere.ai/x/wallfacer/internal/handler"
 )
 
-func TestSignInRequests_WhatIsMissingIsNamed(t *testing.T) {
+func TestGitHubRequests_WhatIsMissingIsNamed(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
 	for _, tc := range []struct {
@@ -21,9 +16,6 @@ func TestSignInRequests_WhatIsMissingIsNamed(t *testing.T) {
 		status             int
 		code               string
 	}{
-		{"POST", "/api/auth/device/start", "", http.StatusServiceUnavailable, "sign_in_code_unavailable"},
-		{"GET", "/api/auth/device/poll", "", http.StatusServiceUnavailable, "sign_in_code_unavailable"},
-		{"POST", "/api/auth/device/cancel", "", http.StatusServiceUnavailable, "sign_in_code_unavailable"},
 		{"POST", "/api/github/connect", "", http.StatusServiceUnavailable, "github_not_set_up"},
 		{"DELETE", "/api/github", "", http.StatusServiceUnavailable, "github_not_set_up"},
 		{"PUT", "/api/github/app", `{}`, http.StatusServiceUnavailable, "github_not_set_up"},
@@ -37,17 +29,4 @@ func TestSignInRequests_WhatIsMissingIsNamed(t *testing.T) {
 	} {
 		wantReply(t, a.do(tc.method, tc.path, tc.body), tc.status, `"code":"`+tc.code+`"`)
 	}
-}
-
-func TestSignInRequests_CodeWithoutTheSignInService(t *testing.T) {
-	t.Parallel()
-	gone := httptest.NewServer(http.NotFoundHandler())
-	gone.Close()
-	a := newAPI(t)
-	a.h.SetDeviceAuth(&handler.DeviceAuth{OIDC: oidc.New(oidc.Config{
-		AuthURL: gone.URL, ClientID: "wallfacer-local", RedirectURL: gone.URL + "/cb",
-		CookieKey: "0011223344556677889900aabbccddeeff", InsecureCookies: true,
-	})})
-	wantReply(t, a.do(http.MethodPost, "/api/auth/device/start", ""), http.StatusBadGateway, `"code":"sign_in_code_not_given"`)
-	wantReply(t, a.do(http.MethodPost, "/api/auth/device/start", `{"org":"x"}`), http.StatusBadRequest, `"code":"invalid_body"`)
 }

@@ -62,7 +62,7 @@ func TestAgentSessionFailuresAreStreamedAndPersisted(t *testing.T) {
 			case "provider-error":
 				b.output = "{\"type\":\"result\",\"is_error\":true,\"result\":\"API credentials rejected\"}\n"
 			}
-			h.agentSession = agentsession.New(agentsession.Config{Backend: b, Folders: h.folders, ConfigDir: t.TempDir(), Fingerprint: "errors"})
+			h.agentSession = agentsession.New(agentsession.Config{Backend: b, Folders: h.Folders, ConfigDir: t.TempDir(), Fingerprint: "errors"})
 			w := httptest.NewRecorder()
 			h.SendAgentMessage(w, httptest.NewRequest(http.MethodPost, "/api/agent/messages", strings.NewReader(`{"message":"hello","harness":"claude"}`)))
 			if w.Code != 202 {

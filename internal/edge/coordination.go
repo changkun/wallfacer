@@ -94,23 +94,12 @@ func loadOptIn(path, configured string) bool {
 // startCoordination connects the instance to the coordinator, over which people
 // share spec comments. Nothing is dialed unless one is configured, there is a
 // login and the user has not opted out.
-func startCoordination(ctx context.Context, h *handler.Handler, configDir, version string, wsMgr *workspace.Manager, a account, settings serverSettings) {
+func startCoordination(ctx context.Context, h *handler.Handler, configDir, version string, wsMgr *workspace.Manager, a account, settings serverSettings) *coordinationGate {
 	relay := handler.NewCommentRelay()
 	h.SetCommentRelay(relay)
-	h.SetCoordinationToggle(startCoordinationClient(ctx, configDir, version, settings, wsMgr, relay, a.tokens,
+	return startCoordinationClient(ctx, configDir, version, settings, wsMgr, relay, a.tokens,
 		authConfigForRefresh{AuthURL: a.config.AuthURL, ClientID: a.config.ClientID, Audience: a.audience},
-		logger.Main))
-	if a.tokens == nil {
-		return
-	}
-	// Signing out in the console clears the login of the whole machine. The
-	// connector finds none and drops its connection, so nothing arrives while
-	// signed out.
-	h.SetCoordinationLogout(func() {
-		if err := a.tokens.Clear(); err != nil {
-			logger.Main.Warn("coordination: clear token on logout failed", "err", err)
-		}
-	})
+		logger.Main)
 }
 
 // startCoordinationClient wires and runs the outbound coordination connector in

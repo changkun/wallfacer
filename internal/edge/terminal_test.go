@@ -3,7 +3,7 @@
 
 //go:build !windows
 
-package handler
+package edge
 
 import (
 	"context"
@@ -23,18 +23,17 @@ import (
 
 	"github.com/coder/websocket"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/pty"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
-// newTerminalTestServer creates a handler with terminal enabled and returns
-// an httptest.Server whose only route is the terminal WebSocket endpoint,
-// optionally wrapped with bearer auth middleware.
-func newTerminalTestServer(t *testing.T, apiKey string, terminalEnabled bool) (*httptest.Server, *Board) {
+// newTerminalTestServer returns a server with a workspace of one folder, which
+// asks for the key if there is one.
+func newTerminalTestServer(t *testing.T, apiKey string, terminalEnabled bool) (srv *httptest.Server, folder string) {
 	t.Helper()
 
 	storeDir := t.TempDir()
@@ -63,18 +62,13 @@ func newTerminalTestServer(t *testing.T, apiKey string, terminalEnabled bool) (*
 	t.Cleanup(s.WaitCompaction)
 	t.Cleanup(r.Shutdown)
 
-	h := newHandler(t, s, r, t.TempDir(), []string{ws}, nil)
-
-	mux := http.NewServeMux()
-	var handler http.Handler = http.HandlerFunc(h.HandleTerminalWS)
+	mux := routes(New(newHandler(t, workspacetest.One(t, t.TempDir(), s, ws), r, t.TempDir())))
 	if apiKey != "" {
-		handler = BearerAuthMiddleware(apiKey)(http.HandlerFunc(h.HandleTerminalWS))
+		mux = requireKey(apiKey)(mux)
 	}
-	mux.Handle("/api/terminal/ws", handler)
-
-	srv := httptest.NewServer(mux)
+	srv = httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return srv, h
+	return srv, ws
 }
 
 func TestTerminalWS_Disabled(t *testing.T) {
@@ -84,7 +78,7 @@ func TestTerminalWS_Disabled(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
-	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws"
+	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + workspacetest.Address + "/terminal/ws"
 	_, resp, err := websocket.Dial(ctx, wsURL, nil)
 	if err == nil {
 		t.Fatal("expected error connecting to disabled terminal")
@@ -112,7 +106,7 @@ func TestTerminalWS_AuthRequired(t *testing.T) {
 	defer cancel()
 
 	// Connect without token — should get 401.
-	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws"
+	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + workspacetest.Address + "/terminal/ws"
 	_, resp, err := websocket.Dial(ctx, wsURL, nil)
 	if err == nil {
 		t.Fatal("expected error connecting without auth")
@@ -129,7 +123,7 @@ func TestTerminalWS_OriginCheck(t *testing.T) {
 	srv, _ := newTerminalTestServer(t, "", true)
 	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
-	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws?cols=80&rows=24"
+	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + workspacetest.Address + "/terminal/ws?cols=80&rows=24"
 	_, port, err := net.SplitHostPort(strings.TrimPrefix(srv.URL, "http://"))
 	if err != nil {
 		t.Fatal(err)
@@ -161,7 +155,7 @@ func TestTerminalWS_Connect(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
-	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws?cols=80&rows=24"
+	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + workspacetest.Address + "/terminal/ws?cols=80&rows=24"
 	conn, _, err := websocket.Dial(ctx, wsURL, nil)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
@@ -209,7 +203,7 @@ func TestTerminalWS_Resize(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
-	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws"
+	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + workspacetest.Address + "/terminal/ws"
 	conn, _, err := websocket.Dial(ctx, wsURL, nil)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
@@ -236,7 +230,7 @@ func TestTerminalWS_Ping(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
-	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws"
+	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + workspacetest.Address + "/terminal/ws"
 	conn, _, err := websocket.Dial(ctx, wsURL, nil)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
@@ -281,7 +275,7 @@ func TestTerminalWS_ShellExit(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
-	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws"
+	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + workspacetest.Address + "/terminal/ws"
 	conn, _, err := websocket.Dial(ctx, wsURL, nil)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
@@ -325,7 +319,7 @@ func TestRelayDispatcher_SessionExit(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
-	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws"
+	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + workspacetest.Address + "/terminal/ws"
 	conn, _, err := websocket.Dial(ctx, wsURL, nil)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
@@ -409,7 +403,7 @@ func TestTerminalWS_CreateSession(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
-	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws"
+	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + workspacetest.Address + "/terminal/ws"
 	conn, _, err := websocket.Dial(ctx, wsURL, nil)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
@@ -468,7 +462,7 @@ func TestTerminalWS_SwitchSession(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
-	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws"
+	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + workspacetest.Address + "/terminal/ws"
 	conn, _, err := websocket.Dial(ctx, wsURL, nil)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
@@ -529,7 +523,7 @@ func TestTerminalWS_SwitchInvalidSession(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
-	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws"
+	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + workspacetest.Address + "/terminal/ws"
 	conn, _, err := websocket.Dial(ctx, wsURL, nil)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
@@ -564,7 +558,7 @@ func TestTerminalWS_CloseSession(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
-	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws"
+	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + workspacetest.Address + "/terminal/ws"
 	conn, _, err := websocket.Dial(ctx, wsURL, nil)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
@@ -622,7 +616,7 @@ func TestTerminalWS_CloseLastSession(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
-	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws"
+	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + workspacetest.Address + "/terminal/ws"
 	conn, _, err := websocket.Dial(ctx, wsURL, nil)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
@@ -667,7 +661,7 @@ func TestTerminalWS_SessionsList(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
-	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws"
+	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + workspacetest.Address + "/terminal/ws"
 	conn, _, err := websocket.Dial(ctx, wsURL, nil)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
@@ -695,17 +689,13 @@ func TestTerminalWS_SessionsList(t *testing.T) {
 
 func TestTerminalWS_CwdValidation(t *testing.T) {
 	t.Parallel()
-	srv, h := newTerminalTestServer(t, "", true)
-	workspaces := h.folders()
-	if len(workspaces) == 0 {
-		t.Skip("no workspaces configured")
-	}
+	srv, folder := newTerminalTestServer(t, "", true)
 
 	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 	defer cancel()
 
 	// Connect with a nonexistent cwd — should fall back to workspace.
-	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/terminal/ws?cwd=/nonexistent/path"
+	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + workspacetest.Address + "/terminal/ws?cwd=/nonexistent/path"
 	conn, _, err := websocket.Dial(ctx, wsURL, nil)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
@@ -714,9 +704,9 @@ func TestTerminalWS_CwdValidation(t *testing.T) {
 
 	// The cwd query param was invalid, so the shell should start in the
 	// first workspace. Verify by checking resolveTerminalCwd directly.
-	resolved := h.resolveTerminalCwd("/nonexistent/path")
-	if resolved != workspaces[0] {
-		t.Errorf("resolveTerminalCwd returned %q; want %q", resolved, workspaces[0])
+	resolved := resolveTerminalCwd([]string{folder}, "/nonexistent/path")
+	if resolved != folder {
+		t.Errorf("resolveTerminalCwd returned %q; want %q", resolved, folder)
 	}
 
 	// Verify the connection is functional (shell is running).
@@ -784,12 +774,10 @@ func TestResolveTerminalCwd_SymlinkedWorkspace(t *testing.T) {
 	if err := os.Mkdir(sub, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	h, _ := newTestHandlerWithWorkspacesFromRepo(t, link)
-
-	if got := h.resolveTerminalCwd(sub); got != sub {
+	if got := resolveTerminalCwd([]string{link}, sub); got != sub {
 		t.Errorf("resolveTerminalCwd(%q) = %q; want the real subdirectory", sub, got)
 	}
-	if got := h.resolveTerminalCwd(t.TempDir()); got != link {
+	if got := resolveTerminalCwd([]string{link}, t.TempDir()); got != link {
 		t.Errorf("cwd outside the workspace resolved to %q; want the workspace %q", got, link)
 	}
 }

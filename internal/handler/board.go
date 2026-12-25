@@ -107,7 +107,7 @@ func (h *Handler) newBoard(id string, slot *boardSlot) (*Board, error) {
 	}
 	b.agentSession = agentsession.New(agentsession.Config{
 		Backend:     h.runner.SandboxBackend(),
-		Folders:     b.folders,
+		Folders:     b.Folders,
 		EnvFile:     h.envFile,
 		Fingerprint: b.key,
 		ConfigDir:   h.configDir,
@@ -192,9 +192,9 @@ func (b *Board) busy() bool {
 	})
 }
 
-// folders returns the folders of the workspace as they are now. There are none
+// Folders returns the folders of the workspace as they are now. There are none
 // when only its history is left. The caller may change the slice.
-func (b *Board) folders() []string { return b.workspace.FoldersForKey(b.key) }
+func (b *Board) Folders() []string { return b.workspace.FoldersForKey(b.key) }
 
 // restoreSwitches puts the switches into force that are stored for the
 // workspace. A switch that was never set is off, so a new workspace starts with a

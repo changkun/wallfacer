@@ -32,11 +32,11 @@ func (r workingRunner) ListProcesses() ([]executor.Process, error) {
 
 func (r workingRunner) PendingGoroutines() []string { return []string{"run:" + r.task[:8]} }
 
-// TestBuildMux_TasksOfAnotherPerson asks every route that answers about many
+// TestRoutes_TasksOfAnotherPerson asks every route that answers about many
 // tasks at once. The owner of the tasks and a caller who is not signed in find
 // them in the answer, and somebody else does not. A new route that is read has
 // to be put into one of the two lists.
-func TestBuildMux_TasksOfAnotherPerson(t *testing.T) {
+func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 	dir := t.TempDir()
 	s, err := storetest.NewFileStore(t, filepath.Join(dir, "data"))
 	if err != nil {
@@ -102,9 +102,9 @@ func TestBuildMux_TasksOfAnotherPerson(t *testing.T) {
 		"ListTasksBehind":     "TestTasksBehind",
 		"ListTaskPulls":       "TestTaskPulls_OfAnotherPersonAreHidden",
 		"GetShipping":         "TestShippingPage_TasksOfAnotherPersonAreHidden",
-		"ListAgentSessions":   "TestBuildMux_TaskOfAnotherPerson",
-		"GetAgentMessages":    "TestBuildMux_TaskOfAnotherPerson",
-		"StreamAgentMessages": "TestBuildMux_TaskOfAnotherPerson",
+		"ListAgentSessions":   "TestRoutes_TaskOfAnotherPerson",
+		"GetAgentMessages":    "TestRoutes_TaskOfAnotherPerson",
+		"StreamAgentMessages": "TestRoutes_TaskOfAnotherPerson",
 	}
 	withoutTasks := []string{
 		"GetFiles", "GetConfig", "ListWorkspaces", "GetWorkspace",

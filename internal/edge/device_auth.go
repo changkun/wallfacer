@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package handler
+package edge
 
 import (
 	"context"
@@ -12,15 +12,15 @@ import (
 	"sync"
 	"time"
 
-	"latere.ai/x/pkg/httpjson"
-
+	"golang.org/x/oauth2"
 	"latere.ai/x/pkg/authkit/cli"
 	"latere.ai/x/pkg/authkit/oidc"
+	"latere.ai/x/pkg/httpjson"
 
-	"golang.org/x/oauth2"
+	"latere.ai/x/wallfacer/internal/failure"
 )
 
-// DeviceAuth drives the local SPA's RFC 8628 device-code sign-in via three
+// deviceAuth drives the local SPA's RFC 8628 device-code sign-in via three
 // endpoints:
 //
 //	POST /api/auth/device/start  -> { user_code, verification_uri, ... }
@@ -35,8 +35,8 @@ import (
 // when /start is called again (the previous flow is cancelled).
 //
 // Both fields are required. A server that offers no sign-in with a code has no
-// DeviceAuth.
-type DeviceAuth struct {
+// deviceAuth.
+type deviceAuth struct {
 	OIDC  *oidc.Client
 	Store cli.TokenStore
 
@@ -58,44 +58,42 @@ type deviceFlowState struct {
 	token *oauth2.Token
 }
 
-// AuthDeviceStart is exposed as a *Handler method so the apicontract-driven
-// route registry in internal/edge/endpoints.go can map it like any other endpoint.
-// AuthDevicePoll and AuthDeviceCancel below mirror the same pattern.
-func (h *Handler) AuthDeviceStart(w http.ResponseWriter, r *http.Request) {
-	if h.deviceAuth == nil {
+// AuthDeviceStart begins a sign-in with a code.
+func (a *accountRoutes) AuthDeviceStart(w http.ResponseWriter, r *http.Request) {
+	if a.device == nil {
 		deviceUnavailable(w, r)
 		return
 	}
-	h.deviceAuth.start(w, r)
+	a.device.start(w, r)
 }
 
-// AuthDevicePoll proxies to the device-code driver; see AuthDeviceStart.
-func (h *Handler) AuthDevicePoll(w http.ResponseWriter, r *http.Request) {
-	if h.deviceAuth == nil {
+// AuthDevicePoll says how far the sign-in with a code is.
+func (a *accountRoutes) AuthDevicePoll(w http.ResponseWriter, r *http.Request) {
+	if a.device == nil {
 		deviceUnavailable(w, r)
 		return
 	}
-	h.deviceAuth.poll(w, r)
+	a.device.poll(w, r)
 }
 
-// AuthDeviceCancel proxies to the device-code driver; see AuthDeviceStart.
-func (h *Handler) AuthDeviceCancel(w http.ResponseWriter, r *http.Request) {
-	if h.deviceAuth == nil {
+// AuthDeviceCancel ends a sign-in with a code that is on its way.
+func (a *accountRoutes) AuthDeviceCancel(w http.ResponseWriter, r *http.Request) {
+	if a.device == nil {
 		deviceUnavailable(w, r)
 		return
 	}
-	h.deviceAuth.cancel(w, r)
+	a.device.cancel(w, r)
 }
 
 var (
-	failSignInCodeUnavailable = newFailure(http.StatusServiceUnavailable, "sign_in_code_unavailable",
+	failSignInCodeUnavailable = failure.New(http.StatusServiceUnavailable, "sign_in_code_unavailable",
 		"This server does not offer to sign in with a code.")
-	failSignInCodeNotGiven = newFailure(http.StatusBadGateway, "sign_in_code_not_given",
+	failSignInCodeNotGiven = failure.New(http.StatusBadGateway, "sign_in_code_not_given",
 		"The sign-in service gave no code. Check the network, then try again.")
 )
 
 func deviceUnavailable(w http.ResponseWriter, r *http.Request) {
-	fail(w, r, failSignInCodeUnavailable, nil)
+	failSignInCodeUnavailable.Answer(w, r, nil)
 }
 
 type startRequest struct {
@@ -113,8 +111,8 @@ type startResponse struct {
 	ExpiresIn               int    `json:"expires_in"` // seconds
 }
 
-func (d *DeviceAuth) start(w http.ResponseWriter, r *http.Request) {
-	body, ok := decodeOptionalBody[startRequest](w, r)
+func (d *deviceAuth) start(w http.ResponseWriter, r *http.Request) {
+	body, ok := failure.DecodeOptional[startRequest](w, r)
 	if !ok {
 		return
 	}
@@ -138,7 +136,7 @@ func (d *DeviceAuth) start(w http.ResponseWriter, r *http.Request) {
 	da, err := d.OIDC.DeviceAuth(ctx, extra)
 	if err != nil {
 		cancel()
-		fail(w, r, failSignInCodeNotGiven, err)
+		failSignInCodeNotGiven.Answer(w, r, err)
 		return
 	}
 
@@ -225,7 +223,7 @@ func signInFailed(err error) pollResponse {
 	return pollResponse{Status: deviceFailed, Error: "The sign-in did not work. The server log has the reason."}
 }
 
-func (d *DeviceAuth) poll(w http.ResponseWriter, _ *http.Request) {
+func (d *deviceAuth) poll(w http.ResponseWriter, _ *http.Request) {
 	d.mu.Lock()
 	flow := d.flow
 	d.mu.Unlock()
@@ -265,7 +263,7 @@ func (d *DeviceAuth) poll(w http.ResponseWriter, _ *http.Request) {
 	}
 }
 
-func (d *DeviceAuth) cancel(w http.ResponseWriter, _ *http.Request) {
+func (d *deviceAuth) cancel(w http.ResponseWriter, _ *http.Request) {
 	d.mu.Lock()
 	if d.flow != nil {
 		d.flow.cancel()

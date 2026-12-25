@@ -38,8 +38,9 @@ func muxWithoutFolder(t *testing.T) *http.ServeMux {
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees")})
 	h := newHandler(t, workspacetest.One(t, dir, s), r, dir)
-	h.SetAuth(fakeAuthProvider{})
-	return BuildMux(h, metrics.NewRegistry(), IndexViewData{}, edgetest.Docs(), nil)
+	e := New(h)
+	e.account.provider = &fakeAuthProvider{}
+	return e.Routes(metrics.NewRegistry(), IndexViewData{}, edgetest.Docs(), nil)
 }
 
 // errorCode sends a request without a sign-in and returns the code of the
@@ -54,10 +55,10 @@ func errorCode(mux http.Handler, method, target string) string {
 	return failure.Error.Code
 }
 
-// TestBuildMux_WithoutFolderOrAccount asks for what needs an account or a
+// TestRoutes_WithoutFolderOrAccount asks for what needs an account or a
 // folder on a server that has neither, and for what needs none. The sign-in is
 // asked for before the folder.
-func TestBuildMux_WithoutFolderOrAccount(t *testing.T) {
+func TestRoutes_WithoutFolderOrAccount(t *testing.T) {
 	needs := map[string]string{
 		"ListSpecComments": "sign_in_required", "SubmitSpecComment": "sign_in_required", "StreamSpecComments": "sign_in_required",
 		"CreateTask": "no_workspace", "BatchCreateTasks": "no_workspace", "CreateRoutine": "no_workspace", "TriggerRoutine": "no_workspace",

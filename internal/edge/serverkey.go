@@ -15,7 +15,6 @@ import (
 	"latere.ai/x/pkg/bearer"
 
 	"latere.ai/x/wallfacer/internal/auth"
-	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/logger"
 )
 
@@ -90,7 +89,7 @@ func loadOrCreateSecret(path, label string) (string, error) {
 // server API key. GET / is deliberately public so the SPA shell loads, which
 // makes the injected key the one secret an anonymous caller could read; it is
 // released only to a caller that already holds it (Authorization: Bearer or
-// ?token=, the same forms BearerAuthMiddleware accepts) or that connects from
+// ?token=, the same forms requireKey accepts) or that connects from
 // this machine. RemoteAddr is the TCP peer, never a forwarded header, so a
 // reverse proxy in front of the server does not make every client loopback.
 func indexKeyAllowed(r *http.Request, key string) bool {
@@ -103,5 +102,5 @@ func indexKeyAllowed(r *http.Request, key string) bool {
 	if tok := r.URL.Query().Get("token"); tok != "" && bearer.Equal(tok, key) {
 		return true
 	}
-	return handler.IsLoopbackPeer(r.RemoteAddr)
+	return isLoopbackPeer(r.RemoteAddr)
 }

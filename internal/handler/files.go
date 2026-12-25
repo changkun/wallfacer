@@ -32,7 +32,7 @@ var skipDirs = map[string]bool{
 // folders apart in a prompt.
 // Results are served from a per-workspace cache; see fileIndex for invalidation policy.
 func (b *Board) GetFiles(w http.ResponseWriter, r *http.Request) {
-	workspaces := b.folders()
+	workspaces := b.Folders()
 	files := make([]string, 0, 256)
 
 	for _, ws := range workspaces {
