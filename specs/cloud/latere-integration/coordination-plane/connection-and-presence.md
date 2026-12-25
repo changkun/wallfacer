@@ -63,10 +63,10 @@ does not learn that there is a second wire.
 ### Where the code lives
 
 - **Coordinator (accept side):** the package `internal/coordinator/`, mounted
-  on the wf.latere.ai front-end server (`internal/cli/web.go`, `RunWeb`, service
-  `wallfacer-web`, which also does OIDC login, `/api/me`, and serves the
-  SPA). The coordinator has one handler, `GET /api/coordination/ws`, behind the
-  same auth path as the rest of that server.
+  on the server of `wallfacer web` (`internal/cli/web.go`, `RunWeb`, service
+  `wallfacer-web`), which has no pages and no sign-in of its own. The
+  coordinator has one handler, `GET /api/coordination/ws`, which checks the actor
+  token of the instance.
 - **Client (dial side):** a connector in `internal/coordinator/client`, which
   shares the wire types with the accept side. `startCoordination`
   (`internal/cli/coordination.go`) starts it when `wallfacer run` comes up. A
@@ -275,8 +275,7 @@ connection, the one channel by which a local instance phones home.
 - **Allow-list as the boundary.** Only the enumerated presence fields (sub, host
   label, focus/typing anchors, capability list, workspace remote URLs) cross the
   WSS. Source, diffs, agent output, secrets, env vars, and **local repo paths**
-  never do. The allow-list has a regression test, the same shape as the RUM
-  scrubber. The manifest's `local_key` is the one local-derived value sent, and
+  never do. The allow-list has a regression test. The manifest's `local_key` is the one local-derived value sent, and
   it is an opaque hash, not a path.
 
 ## Non-goals

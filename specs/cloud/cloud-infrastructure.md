@@ -5,8 +5,7 @@ depends_on:
   - specs/cloud/latere-integration.md
   - specs/cloud/latere-integration/topos-remote-executor.md
 affects:
-  - deploy/
-  - Dockerfile.wallfacerd
+  - internal/cli/
   - .github/workflows/release.yml
 effort: medium
 created: 2026-03-28
@@ -17,8 +16,7 @@ dispatched_task_id: null
 
 # Hosted Board Deployment
 
-What it takes to run the task board (`wallfacer run`) as a hosted workload,
-beside the public site and coordinator that are deployed today.
+What it takes to run the task board (`wallfacer run`) as a hosted workload.
 
 Under the [platform integration](latere-integration.md), a hosted board has one
 execution path, an agent session that runs on the Latere platform, and no
@@ -26,23 +24,14 @@ sandbox or file service of its own.
 
 ## What is deployed today
 
-One workload, `wallfacerd`, which runs `wallfacer web` at `wf.latere.ai`:
-
-| Role | Detail |
-|---|---|
-| Public site | The landing page and the documentation |
-| Coordinator | The coordination plane's server role: the WebSocket endpoint local instances dial, the instance registry, and cloud-resident spec comments in Postgres |
-| Sign-in | The public OAuth client against `auth.latere.ai`; the API verifies actor tokens addressed to its own audience and nothing else |
-
-Its manifests are a kustomize base with a production overlay (`deploy/base`,
-`deploy/prod`), its image is built by `Dockerfile.wallfacerd`, and
-`.github/workflows/release.yml` builds, applies and smoke-tests it on a
-release. The staging overlay (`deploy/staging`) is a placeholder that nothing
-applies. It keeps no task data and runs no agent.
+Nothing. The host at `wf.latere.ai` was switched off in October 2026, and the
+repository holds no manifests, no image and no deployment workflow. `wallfacer
+web` is only the coordinator, which a team runs for itself, and the website is
+static pages.
 
 ## What a hosted board adds
 
-A second workload from the same image, running `wallfacer run` in cloud mode
+A workload that runs `wallfacer run` in cloud mode
 (`WALLFACER_CLOUD=true`: sign-in is forced, and records are scoped to the
 principal and organization).
 
@@ -50,25 +39,23 @@ principal and organization).
 |---|---|---|
 | Execution | Hosted only. Every task has the execution target `hosted`; the pod has no coding CLI installed and starts no agent process | [topos-remote-executor](latere-integration/topos-remote-executor.md) |
 | Task and spec data | The filesystem store on a volume | this spec |
-| Identity | The same issuer and client the site uses, with a second redirect address | this spec |
+| Identity | The issuer `auth.latere.ai` and a client with the board's redirect address | this spec |
 | Repositories | No user checkout exists on the server. See the blocking question below | open |
 | Sandboxes, model keys, budgets | None in the pod | the platform |
 
 ### Workload
 
-A Deployment modeled on `wallfacerd`, with these differences:
+An image, a Deployment, and what they need:
 
 - Command `wallfacer run`, serving the board API and UI on `:8080`.
 - A mounted data volume for the store.
-- Resource requests sized for the store and the automation loops, not for
-  the static site's footprint.
-- Environment: `WALLFACER_CLOUD=true`, the `AUTH_*` set the site already
-  carries with the board's own redirect address and audience, the hosted
+- Resource requests sized for the store and the automation loops.
+- Environment: `WALLFACER_CLOUD=true`, the `AUTH_*` set with the board's
+  redirect address and audience, the hosted
   executor's variables (`WALLFACER_AGENTS_URL`, `WALLFACER_HOSTED_MODEL`,
   `WALLFACER_HOSTED_MAX_COST`), and no provider key. A hosted run's model
   access is the session's.
-- A Service and an Ingress for the board's host, with the same TLS issuer
-  and ingress class the site uses.
+- A Service and an Ingress for the board's host, with TLS.
 
 ### Store
 
@@ -122,8 +109,8 @@ hosted board at all. See
 | # | Task | Depends on |
 |---|------|-----------|
 | 1 | Decide the repository shape (A or B) and record the decision here | the product decision in the umbrella's open question 1 |
-| 2 | Board Deployment, Service, Ingress and volume claim in `deploy/base`, patched by the overlays | 1, the hosted executor |
-| 3 | Release workflow: roll the second workload and smoke-test the board's host | 2 |
+| 2 | Image, Deployment, Service, Ingress and volume claim | 1, the hosted executor |
+| 3 | Release workflow: build the image, roll the workload and smoke-test the board's host | 2 |
 | 4 | End to end on staging: sign in, create a task, run it hosted, restart the pod, confirm the task and its timeline persist and the run re-attaches | 2, 3 |
 | 5 | Operator notes for the manifests and the secrets they name | 4 |
 

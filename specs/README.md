@@ -325,7 +325,7 @@ Specs that serve both tracks. These define interfaces and behaviors that local p
 
 Integration track. Latere is one platform: one console (`platform.latere.ai`), one API origin (`https://api.latere.ai/v1/<capability>`), one issuer, one credential. Wallfacer is an application on it. In cloud mode it calls the platform's **Agents** capability and nothing beneath it: it creates no sandbox, stages no files, and holds no provider key for a remote run. Every seam is config-gated so local mode is unchanged.
 
-The track has **two axes** (see the umbrella). **Axis A, the coordination plane (Cloud v1, lead)** has signed-in local instances hold one outbound connection to a coordinator role on wallfacerd (wf.latere.ai) for presence, remote control, an allow-listed metadata projection, and spec-comment collaboration; local stays source of truth (relay + projection, never mirror). It is wallfacer's own domain and not a platform capability. **Axis B, remote execution (Cloud v2+, demand-gated)** runs a task as a hosted agent session at `/v1/agents`: the task branch is pushed to the platform's git host, the session works on a branch of its own, and wallfacer fetches it back.
+The track has **two axes** (see the umbrella). **Axis A, the coordination plane (Cloud v1, lead)** has signed-in local instances hold one outbound connection to a coordinator (`wallfacer web`, run by the team itself) for presence, remote control, an allow-listed metadata projection, and spec-comment collaboration; local stays source of truth (relay + projection, never mirror). It is wallfacer's own domain and not a platform capability. **Axis B, remote execution (Cloud v2+, demand-gated)** runs a task as a hosted agent session at `/v1/agents`: the task branch is pushed to the platform's git host, the session works on a branch of its own, and wallfacer fetches it back.
 
 Specs for one client per Latere service (sandboxes, files, models, tools, each at its own host) are in the [archive](#cloud-archived): those services are capabilities of the one platform.
 
@@ -344,7 +344,7 @@ Specs for one client per Latere service (sandboxes, files, models, tools, each a
 | [claude-managed-agents.md](.archive/cloud/claude-managed-agents.md) | **Archived** | Sending a task to Anthropic's Managed Agents API. Archived because a run on another machine is to go to the Latere platform only. |
 | [antigravity.md](.archive/cloud/antigravity.md) | **Archived** | Sending a task to Google's Antigravity Interactions API. Archived for the same reason. |
 | [cloud-infrastructure.md](cloud/cloud-infrastructure.md) | Drafted | The board itself hosted on the platform, with every agent running there too. Unbuilt, and blocked on whether it ships and on how it would reach repositories. |
-| [data-boundary-enforcement.md](cloud/data-boundary-enforcement.md) | Drafted | What may leave the machine: figures about the use of the browser pages, what the coordination connection carries, and hosted runs. The switch for the connection is built; the filter for browser figures and the tests are not. |
+| [data-boundary-enforcement.md](cloud/data-boundary-enforcement.md) | Drafted | What may leave the machine: what the coordination connection carries, and hosted runs. The switch for the connection is built; the tests are not. |
 
 ### Cloud platform dependencies
 

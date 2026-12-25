@@ -24,8 +24,8 @@ Anchor spec for **Cloud v1 (metadata coordination)**, the lead axis of the
 [latere-integration](../latere-integration.md) track. It settles where cloud
 metadata coordination lives (a separate Latere service, or a mode of
 wallfacer's own server) in favor of a
-coordinator **role on the existing wallfacer cloud server** (`wallfacerd` at
-wf.latere.ai), and the [remote-control](../../identity/remote-control.md) open
+coordinator **run by wallfacer's own program** (`wallfacer web`; the public one
+at wf.latere.ai was switched off in October 2026, so a team runs its own), and the [remote-control](../../identity/remote-control.md) open
 question ("how does a signed-in local instance announce itself?") in favor of a
 single outbound connection that every coordination capability rides.
 
@@ -92,15 +92,14 @@ agent runtime. The coordinator does none of those. It
 coordinates **wallfacer's own domain** (specs, tasks, board presence, the
 project graph) across a user's own instances. Coordinating your own concepts is
 wallfacer-owned work, the same way the local server already coordinates one
-machine's tasks. It is a *role of wallfacerd*, the cloud server that already
-runs at wf.latere.ai, not a new platform service.
+machine's tasks. It is what `wallfacer web` runs, not a new platform service.
 
 ## Architecture
 
 ```
  local wallfacer (laptop)  ──┐
- local wallfacer (desktop) ──┼──▶  outbound WSS to wf.latere.ai
- local wallfacer (teammate)──┘        (wallfacerd coordinator role)
+ local wallfacer (desktop) ──┼──▶  outbound WSS to the comment server
+ local wallfacer (teammate)──┘        (`wallfacer web`, the coordinator)
                                         ├─ presence registry (ephemeral)
                                         ├─ command router (remote control)
                                         ├─ metadata projection (per org)
@@ -229,7 +228,7 @@ This plane is the one channel by which a **local instance phones home**.
 - **Allow-list as the gate.** Only the enumerated projection fields, presence
   hints, and spec comments cross. Source, diffs, agent output, secrets, env
   vars, and repo paths never do. The allow-list is the boundary control and has
-  a regression test, the same shape as the RUM scrubber.
+  a regression test.
 
 ## Non-goals
 

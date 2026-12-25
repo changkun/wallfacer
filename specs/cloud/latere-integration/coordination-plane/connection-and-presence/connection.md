@@ -300,7 +300,7 @@ never on the critical path of a local task.
 - Integration (multi-replica): two coordinator instances sharing one Valkey (a
   test container or miniredis) see each other's instances in `Snapshot`; a
   pub/sub frame routes to the instance on the other replica.
-- Boundary: opted-out and anonymous emit zero frames (mirrors the RUM gate test).
+- Boundary: opted-out and anonymous emit zero frames.
 
 ## Open questions
 

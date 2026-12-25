@@ -8,7 +8,6 @@ affects:
   - internal/coordinator/
   - internal/cli/web.go
   - frontend/src/analytics/
-  - frontend/src/site/
 effort: large
 created: 2026-06-14
 updated: 2026-12-25
@@ -113,8 +112,7 @@ delta where per-event timeline records are needed.
 For each delta the tap builds `ProjectedTask` (and any `ProjectedEvent`s) field
 by field per the allow-list. No struct is forwarded wholesale. A single
 `redact(*Task) ProjectedTask` function is the one place fields are copied, so
-the allow-list is enforced in one auditable spot, the same shape as the RUM
-scrubber in data-boundary-enforcement.
+the allow-list is enforced in one auditable spot.
 
 ### Push, batch, debounce
 
@@ -214,7 +212,7 @@ allow-listed metadata, never source or content, so its blast radius is the
 projection only. Retention is the policy decided above (live index indefinitely,
 raw projected events 90 days, rollups 13 months).
 
-## 4. Dashboards on wf.latere.ai
+## 4. Dashboards of the coordinator
 
 Strictly from the projection. Nothing reads back into an instance.
 
@@ -231,8 +229,9 @@ Strictly from the projection. Nothing reads back into an instance.
 - **Spec visibility.** The org's spec tree shape with titles, statuses, and
   progress counts, per shared workspace.
 
-The dashboards live under the wf.latere.ai SPA (`frontend/src/`), gated to cloud
-mode, reading a coordinator API over the projection. No dashboard surfaces any
+The coordinator has no pages today: `wallfacer web` serves the connection and
+nothing else, and `frontend/src/` is the console of `wallfacer run`. Where the
+dashboards live is open. They read a coordinator API over the projection. No dashboard surfaces any
 excluded field; a dashboard that needs source, a diff, or a prompt is out of
 scope by construction (that data never left the instance).
 
@@ -242,8 +241,7 @@ scope by construction (that data never left the instance).
   populated with content in every excluded field (Prompt, Result, SnapshotDiffs,
   Environment, CommitMessage, ...) plus events with content-bearing `Data`,
   runs `redact`, and asserts the projected envelope contains none of those
-  bytes and is a subset of the enumerated allow-list keys. Same shape and intent
-  as the RUM scrubber test.
+  bytes and is a subset of the enumerated allow-list keys.
 - **Replay parity.** A warm replay from `DeltasSince` and a cold full rebuild
   from task state produce the same projected slice for a given instance.
 - **Debounce.** N events on one task within the flush interval coalesce to one
@@ -251,8 +249,7 @@ scope by construction (that data never left the instance).
 - **Idempotency.** Re-pushing the same `(instance_id, task_id, seq)` does not
   double-count usage rollups.
 - **Opt-out / anonymous.** With coordination opt-in off (or anonymous), the tap
-  is not started and nothing is pushed (egress zero), mirroring the
-  data-boundary cloud-mode gate.
+  is not started and nothing is pushed (egress zero).
 
 ## Open questions
 

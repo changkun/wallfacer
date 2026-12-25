@@ -49,9 +49,11 @@ to routing a UI action to a chosen instance and running it safely: the control
 UI, the instance picker, offline handling, per-action authorization, per-action
 audit, the action set, and the remote-control opt-out.
 
-## Control UI (wf.latere.ai)
+## Control UI
 
-A signed-in user opens wf.latere.ai in a desktop or phone browser and sees,
+The coordinator (`wallfacer web`) has no pages and no browser sign-in today, so
+this UI needs a host first. There, a signed-in user in a desktop or phone browser
+sees,
 per org, the instances the coordinator reports online for their principal.
 
 - **Instance picker.** A user with a desktop and a laptop signed in on both
