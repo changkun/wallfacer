@@ -269,6 +269,7 @@ describe('primitives.css defines the shared classes', () => {
       'FleetEditor.vue .fleet-editor > h2, .fleet-editor > h3',
       'FleetView.vue .fleet__name > h2',
       'NarrowPage.vue h1',
+      'OpenNote.vue .note__title',
       'PageFrame.vue .page__title',
       'PlanPage.vue .plan__none h1',
       'PlanStart.vue h1',

@@ -24,7 +24,7 @@ describe('the rail', () => {
     const groups = [...host.querySelectorAll('.rail-group')].map((g) => [...g.querySelectorAll('.nav-label')].map((l) => l.textContent));
     expect(groups).toEqual([
       ['Search', 'Artifacts', 'Schedule'],
-      ['Chat', 'Plan', 'Shipping', 'Whiteboard', 'Board', 'Agents', 'Mission Control', 'Analytics'],
+      ['Chat', 'Plan', 'Notes', 'Shipping', 'Whiteboard', 'Board', 'Agents', 'Mission Control', 'Analytics'],
     ]);
   });
 

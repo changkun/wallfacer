@@ -22,3 +22,17 @@ export function specLink(path: string, folder?: string): RouteLocationPathRaw {
 export function promptLink(id: string): RouteLocationPathRaw {
   return { path: PLAN, query: { task: id } };
 }
+
+export const NOTES = '/notes';
+
+/** The page of a note. */
+export function noteLink(id: string): RouteLocationPathRaw {
+  return { path: `${NOTES}/${encodeURIComponent(id)}` };
+}
+
+/** The note that an address names, '' for the list of them, and undefined for another page. */
+export function noteIn(path: string): string | undefined {
+  const [, page, id = ''] = /^(\/notes)(?:\/([^/]*))?\/?$/.exec(path) ?? [];
+  if (page !== NOTES) return undefined;
+  try { return decodeURIComponent(id); } catch { return id; }
+}

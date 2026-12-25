@@ -62,6 +62,7 @@ export const ICONS = {
   menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
   minus: '<path d="M5 12h14"/>',
   more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  notes: '<rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4M12 2v4M16 2v4M8 11h8M8 15.5h5"/>',
   numbers: '<path d="M10 6h11M10 12h11M10 18h11M3.5 4.5L5 4v5M3.5 15.5a1.4 1.4 0 0 1 2.4 1c0 1-2.4 2-2.4 3.5H6"/>',
   pause: '<path d="M7 4h3v16H7zM14 4h3v16h-3z"/>',
   pin: '<path d="M12 17v5M5 17h14l-2-4V5h1V2H6v3h1v8z"/>',

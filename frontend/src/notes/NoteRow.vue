@@ -1,0 +1,68 @@
+<script setup lang="ts">
+// A note in the list: its title, its first sentence and its people, and what is left to do.
+import { computed } from 'vue';
+import { RouterLink } from 'vue-router';
+import { time } from '../lib/format';
+import { noteLink } from '../lib/links';
+import { plainText } from '../lib/plainText';
+import { people } from '../shipping/facts';
+import AppIcon from '../ui/AppIcon.vue';
+import { titleOf } from './facts';
+import type { Entry } from './server';
+
+const props = defineProps<{ note: Entry }>();
+const about = computed(() => plainText(props.note.about));
+</script>
+
+<template>
+  <li>
+    <RouterLink class="note-row" :to="noteLink(note.id)">
+      <span class="note-row__title">{{ titleOf(note) }}</span>
+      <span class="note-row__state">
+        <template v-if="note.state === 'writing'"><AppIcon name="spinner" :size="12" /> Is written up</template>
+        <template v-else-if="note.state === 'failed'">Not written up</template>
+        <template v-else-if="note.open">{{ note.open }} to do</template>
+      </span>
+      <span class="note-row__time">{{ time(note.at) }}</span>
+      <span v-if="about || note.people.length" class="note-row__about">{{ [people(note.people), about].filter(Boolean).join(' · ') }}</span>
+    </RouterLink>
+  </li>
+</template>
+
+<style scoped>
+.note-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 1px 12px;
+  padding: 7px 10px;
+  border-radius: var(--r-sm);
+  color: inherit;
+  font-size: var(--fs-base);
+  line-height: 1.45;
+  text-decoration: none;
+}
+.note-row:hover {
+  background: var(--bg-hover);
+}
+.note-row__title,
+.note-row__about {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note-row__title {
+  font-weight: var(--fw-medium);
+}
+.note-row__state,
+.note-row__time,
+.note-row__about {
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+}
+.note-row__time {
+  font-variant-numeric: tabular-nums;
+}
+.note-row__about {
+  grid-column: 1 / -1;
+}
+</style>
