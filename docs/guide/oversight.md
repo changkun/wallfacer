@@ -32,6 +32,8 @@ While a task runs, its steps appear as they happen: what the agent thinks and sa
 
 **Changes** shows the commits and all changes against the base branch. While the task waits, a press on a line lets you write a comment there. The comments and your reply are sent together, each with its file and line, and the agent goes on.
 
+![The commits of a task and the files it changed](images/task-changes.png)
+
 ### The history
 
 Every event stays, with its time and what led to it: you, the automation, or a restart of the server. Below stand earlier attempts and earlier texts of the task, and a table of what the work was spent on: writing the change, testing, reviewing, summarizing, finding a title, and so on.
