@@ -824,3 +824,23 @@ func TestResolveTerminalCwd_SymlinkedWorkspace(t *testing.T) {
 		t.Errorf("cwd outside the workspace resolved to %q; want the workspace %q", got, link)
 	}
 }
+
+// What is typed right after a shell has ended goes to the one that takes over,
+// whose output waits until the client knows that it is in front.
+func TestSessionRegistry_InputFollowsAtOnce(t *testing.T) {
+	r := &sessionRegistry{
+		sessions: map[string]*terminalSession{"first": {id: "first"}, "second": {id: "second"}},
+		order:    []string{"first", "second"},
+		active:   "second",
+		shown:    "second",
+	}
+	if sess, left := r.take("second"); sess == nil || left != 1 {
+		t.Fatalf("take = %v, %d left, want the second and 1 left", sess, left)
+	}
+	if sess, ok := r.activeSession(); !ok || sess.id != "first" {
+		t.Errorf("the input goes to %v, want the first", sess)
+	}
+	if sess, ok := r.shownSession(); ok {
+		t.Errorf("the output of %s is shown before the client knows of it", sess.id)
+	}
+}
