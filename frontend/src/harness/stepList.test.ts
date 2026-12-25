@@ -11,11 +11,17 @@ describe('the steps of an agent', () => {
   it('name a file once, from the folder of the workspace on, and open it', async () => {
     const opened: unknown[] = [];
     const path = '/work/app/internal/auth/token.go';
-    const { host } = await draw([{ kind: 'tool', label: 'Read', summary: 'token.go', preview: path, path, detail: '{}' }], { onOpen: (f: unknown) => opened.push(f) });
+    const { host } = await draw([{ kind: 'tool', label: 'Read', summary: 'token.go', preview: path, path, detail: '{}' }], { opens: true, onOpen: (f: unknown) => opened.push(f) });
     expect(host.querySelector('summary')!.textContent!.trim()).toBe('Readinternal/auth/token.go');
     await press('internal/auth/token.go');
     expect(opened).toEqual([{ folder: '/work/app', path, label: 'internal/auth/token.go' }]);
     expect(host.querySelector('details')!.open).toBe(false);
+  });
+
+  it('only name a file where there is nothing to open it with', async () => {
+    const { host } = await draw([{ kind: 'tool', label: 'Read', summary: 'a.go', path: '/work/app/cmd/a.go' }]);
+    expect(host.textContent).toContain('cmd/a.go');
+    expect(host.querySelector('button')).toBeNull();
   });
 
   it('show a file outside the workspace by its name', async () => {

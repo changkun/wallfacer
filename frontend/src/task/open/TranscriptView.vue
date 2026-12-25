@@ -3,10 +3,9 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { withAuthToken } from '../../api/client';
 import type { Task } from '../../api/types';
-import type { ActivityKind, ActivityRow } from '../../harness/claudeOutput';
+import StepList from '../../harness/StepList.vue';
 import { count, plural } from '../../lib/format';
 import AppIcon from '../../ui/AppIcon.vue';
-import type { IconName } from '../../ui/icons';
 import MarkdownText from '../../ui/MarkdownText.vue';
 import { isWorking } from './live';
 import OpenSection from './OpenSection.vue';
@@ -18,9 +17,8 @@ const view = ref<View>('steps');
 const words = ref('');
 const output = useTranscript(() => props.task, view);
 
-const ICON: Record<ActivityKind, IconName> = {
-  tool: 'terminal', tool_result: 'alert', thinking: 'think', system: 'alert', text: 'chat', turn: 'user',
-};
+/** The agents of a task work in copies of the folders. */
+const folders = computed(() => Object.values(props.task.worktree_paths ?? {}));
 const MOST = 200;
 const all = ref(false);
 const matching = computed(() => {
@@ -32,7 +30,6 @@ const shown = computed(() => (all.value ? matching.value : matching.value.slice(
 const earlier = computed(() => matching.value.length - shown.value.length);
 const empty = computed(() => !output.loading.value && !output.error.value && (view.value === 'raw'
   ? !output.raw.value : !output.rows.value.length && !output.answer.value));
-const isProblem = (row: ActivityRow) => row.label === 'error';
 
 // Someone who reads the end of it goes on reading the end of it; someone who
 // has gone back to an earlier step stays there.
@@ -82,22 +79,7 @@ onMounted(() => { first = isWorking(props.task); });
       <template v-else-if="view === 'steps' && (output.rows.value.length || output.answer.value)">
         <p v-if="words.trim()" class="transcript__quiet" role="status">{{ matching.length ? `${plural(matching.length, 'step')} of ${count(output.rows.value.length)}` : 'No step contains this.' }}</p>
         <button v-if="earlier" type="button" class="btn sm ghost transcript__earlier" @click="all = true">Show {{ plural(earlier, 'earlier step') }}</button>
-        <ol v-if="shown.length" class="transcript">
-          <li v-for="(row, i) in shown" :key="earlier + i" :class="[`is-${row.kind}`, { 'is-problem': isProblem(row) }]">
-            <template v-if="row.kind === 'turn'">{{ row.label }}</template>
-            <template v-else-if="row.kind === 'text'"><AppIcon :name="ICON.text" :size="13" /><MarkdownText class="transcript__said" :text="row.summary ?? ''" /></template>
-            <component :is="row.detail ? 'details' : 'div'" v-else class="transcript__step" :open="row.detail && row.defaultOpen ? true : undefined">
-              <component :is="row.detail ? 'summary' : 'div'" class="transcript__line">
-                <AppIcon :name="ICON[row.kind]" :size="13" />
-                <span class="transcript__label">{{ isProblem(row) ? 'Problem' : row.label }}</span>
-                <span class="transcript__what">{{ row.summary }}</span>
-                <code v-if="row.preview">{{ row.preview }}</code>
-                <AppIcon v-if="row.detail" class="transcript__more" name="chevron-right" :size="12" />
-              </component>
-              <pre v-if="row.detail">{{ row.detail }}</pre>
-            </component>
-          </li>
-        </ol>
+        <StepList v-if="shown.length" class="transcript" :rows="shown" :before="earlier" :folders="folders" />
         <div v-if="output.answer.value && !words.trim()" class="card transcript__answer"><MarkdownText :text="output.answer.value" /></div>
       </template>
       <p v-if="isWorking(task) && !output.error.value && !empty && !output.loading.value" class="transcript__quiet" role="status"><AppIcon name="spinner" :size="12" /> The agent is at work…</p>
@@ -106,7 +88,6 @@ onMounted(() => { first = isWorking(props.task); });
 </template>
 
 <style scoped>
-.transcript,
 .transcript__quiet {
   margin: 0;
 }
@@ -139,108 +120,18 @@ onMounted(() => { first = isWorking(props.task); });
 .transcript__earlier {
   align-self: center;
 }
-.transcript {
-  padding: 0;
-  list-style: none;
-  font-size: 12.5px;
-}
-.transcript > li {
-  display: flex;
-  gap: 8px;
-  padding: 3px 0;
-}
-.transcript > li > svg,
-.transcript__line > svg {
-  flex: none;
-  margin-top: 3px;
-  color: var(--ink-4);
-}
-.transcript > .is-turn {
-  align-items: center;
-  gap: 10px;
-  padding: 12px 0 6px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-3);
-}
-.transcript > .is-turn::after {
-  content: "";
-  flex: 1;
-  border-top: 1px solid var(--rule);
-}
-.transcript__said {
-  flex: 1;
+.transcript :deep(.steps__said) {
   font-size: var(--fs-base);
-  line-height: 1.5;
-  color: var(--ink-2);
 }
-.transcript__step {
-  flex: 1;
-  min-width: 0;
-}
-.transcript__line {
-  display: flex;
-  gap: 8px;
-  line-height: 1.55;
-  list-style: none;
-}
-.transcript__line::-webkit-details-marker {
-  display: none;
-}
-summary.transcript__line {
-  cursor: pointer;
-}
-summary.transcript__line:hover .transcript__what {
-  color: var(--ink);
-}
-.transcript__label {
-  flex: none;
-  font-weight: 600;
-  color: var(--ink-2);
-}
-.transcript__what,
-.transcript__line > code {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--ink-3);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.transcript__what {
-  flex: 0 1 auto;
-}
-.transcript__line > code {
-  flex: 1 1 0;
-  font: 11px / 1.8 var(--font-mono);
-  color: var(--ink-3);
-}
-.transcript__line > .transcript__more {
-  margin-left: auto;
-  transition: rotate var(--dur-hover);
-}
-[open] > .transcript__line > .transcript__more {
-  rotate: 90deg;
-}
-.is-problem .transcript__label,
-.is-problem svg {
-  color: var(--err-ink);
-}
-.transcript__step > pre,
 .transcript__raw {
-  max-height: 420px;
-  margin: 4px 0 6px;
+  margin: 0;
   padding: 8px 12px;
-  overflow: auto;
   border-radius: var(--r-md);
   background: var(--bg-sunk);
   font: 11.5px / 1.55 var(--font-mono);
   color: var(--ink-2);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-.transcript__raw {
-  max-height: none;
-  margin: 0;
 }
 .transcript__answer {
   padding: 12px 16px;

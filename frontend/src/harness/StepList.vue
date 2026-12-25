@@ -9,8 +9,12 @@ import type { ActivityKind, ActivityRow } from './claudeOutput';
 
 const props = defineProps<{
   rows: ActivityRow[];
-  /** The folders of the workspace. A file in one of them is named from there on, and can be opened. */
+  /** The folders the agent works in. A file in one of them is named from there on. */
   folders: string[];
+  /** Whether a press on such a file opens it. */
+  opens?: boolean;
+  /** How many steps come before these and are not shown, so that an open step stays open when one more is left out. */
+  before?: number;
 }>();
 const emit = defineEmits<{ open: [file: Inside] }>();
 
@@ -23,16 +27,16 @@ const file = (row: ActivityRow) => (row.path ? within(row.path, props.folders) :
 
 <template>
   <ol class="steps">
-    <li v-for="(row, i) in rows" :key="i" :class="[`is-${row.kind}`, { 'is-problem': isProblem(row) }]">
+    <li v-for="(row, i) in rows" :key="(before ?? 0) + i" :class="[`is-${row.kind}`, { 'is-problem': isProblem(row) }]">
       <template v-if="row.kind === 'turn'">{{ row.label }}</template>
       <template v-else-if="row.kind === 'text'"><AppIcon :name="ICON.text" :size="13" /><MarkdownText class="steps__said" :text="row.summary ?? ''" /></template>
       <component :is="row.detail ? 'details' : 'div'" v-else class="steps__step" :open="row.detail && row.defaultOpen ? true : undefined">
         <component :is="row.detail ? 'summary' : 'div'" class="steps__line">
           <AppIcon :name="ICON[row.kind]" :size="13" />
           <span class="steps__label">{{ isProblem(row) ? 'Problem' : row.label }}</span>
-          <button v-if="file(row)" type="button" class="steps__what steps__file" :title="`Open ${row.path}`" @click.stop.prevent="emit('open', file(row)!)">{{ file(row)!.label }}</button>
+          <button v-if="opens && file(row)" type="button" class="steps__what steps__file" :title="`Open ${row.path}`" @click.stop.prevent="emit('open', file(row)!)">{{ file(row)!.label }}</button>
           <template v-else>
-            <span class="steps__what" :title="row.path">{{ row.summary }}</span>
+            <span class="steps__what" :title="row.path">{{ file(row)?.label ?? row.summary }}</span>
             <code v-if="row.preview && !row.path">{{ row.preview }}</code>
           </template>
           <AppIcon v-if="row.detail" class="steps__more" name="chevron-right" :size="12" />

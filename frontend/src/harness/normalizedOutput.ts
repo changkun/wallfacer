@@ -3,7 +3,7 @@
 // the same steps and answer of it as claudeOutput.ts.
 
 import { basename } from '../lib/paths';
-import { MAX_SUMMARY, nextTurn, truncate, type OutputReader, type TurnAccumulator } from './claudeOutput';
+import { MAX_SUMMARY, nextTurn, truncate, type ActivityRow, type OutputReader, type TurnAccumulator } from './claudeOutput';
 
 /** What is read of the server's normalizedEvent. */
 interface NormalizedEvent {
@@ -29,20 +29,16 @@ function pretty(v: unknown): string {
   }
 }
 
-// What a tool is used for in one line, from the names that the agents commonly
-// give to it; '' when there is none.
-function toolSummary(input: unknown): string {
-  if (input == null) return '';
-  if (typeof input === 'string') return truncate(input);
-  if (typeof input !== 'object') return '';
-  const obj = input as Record<string, unknown>;
-  for (const k of ['command', 'cmd', 'query', 'pattern', 'description']) {
-    if (typeof obj[k] === 'string' && obj[k]) return truncate(obj[k] as string);
-  }
-  for (const k of ['file_path', 'filePath', 'path']) {
-    if (typeof obj[k] === 'string' && obj[k]) return basename(obj[k] as string);
-  }
-  return '';
+// What a tool is used for in one line, or the file it is used on, from the names
+// that the agents commonly give to them.
+function use(input: unknown): Pick<ActivityRow, 'summary' | 'path'> {
+  if (typeof input === 'string' && input) return { summary: truncate(input) };
+  if (input == null || typeof input !== 'object') return {};
+  const first = (names: string[]) => names.map((k) => (input as Record<string, unknown>)[k]).find((v): v is string => typeof v === 'string' && v !== '');
+  const words = first(['command', 'cmd', 'query', 'pattern', 'description']);
+  if (words) return { summary: truncate(words) };
+  const path = first(['file_path', 'filePath', 'path']);
+  return path ? { summary: basename(path), path } : {};
 }
 
 const row = (text: string) => ({ summary: truncate(text), detail: text.length > MAX_SUMMARY ? text : undefined });
@@ -87,7 +83,7 @@ export function createNormalizedParser(): OutputReader {
         // Some agents report only the end of a tool.
         if (!(kind === 'tool_end' && tool.id && begun.has(tool.id))) {
           flush();
-          acc.rows.push({ kind: 'tool', label: tool.name || 'tool', summary: toolSummary(tool.input) || undefined, detail: pretty(tool.input) || undefined });
+          acc.rows.push({ kind: 'tool', label: tool.name || 'tool', ...use(tool.input), detail: pretty(tool.input) || undefined });
           if (tool.id) begun.add(tool.id);
         }
         if (tool.error) problem('tool_result', tool.error);
