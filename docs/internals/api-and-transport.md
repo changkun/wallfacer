@@ -4,7 +4,7 @@ This document covers the HTTP API surface, request processing pipeline, real-tim
 
 ## HTTP API
 
-All state changes flow through `handler.go`. The handler never blocks; long-running work is always handed off to a goroutine.
+Each route has one method of `Handler` in `internal/handler`. A run of a task is always handed to a goroutine, so the request that starts it answers at once. A few requests wait for what they ask for, such as a push, a sync with the remote, or the check of a harness.
 
 The REST routes are canonically defined in `internal/apicontract/routes.go`. `BuildMux` (`internal/cli/routes.go`) mounts each one with its entry in the table of `internal/cli/endpoints.go`, which holds the handler and what a request needs to reach it. A route without an entry and an entry without a route both stop the server and the tests. A few endpoints are deliberately not in the contract (metrics, sandbox trust-plane proxy); they are listed in [Routes outside the contract](#routes-outside-the-contract).
 
@@ -167,13 +167,13 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `POST /api/agent/sessions` | Create a new session. Body `{name?, focused_task?}`; an omitted name becomes `Chat N`, a task makes it a session about that task. |
 | `PATCH /api/agent/sessions/{id}` | Mutate a session. Body `{name}` renames; `{state}` transitions it; `archived` hides it from the tab bar (409 `chat_busy` if in-flight), `visible` restores it, `active` records the UI's active session (409 `chat_archived` for an archived one). |
 | `DELETE /api/agent/sessions/{id}` | Delete an archived session and its stored conversation; 409 `chat_not_archived` for a visible one |
-| **Principal & sign-in** (available by default against `auth.latere.ai`; `WALLFACER_CLOUD=true` only forces login, anonymous local use stays first-class) | |
+| **Principal & sign-in** (available by default against `auth.latere.ai`; a local board works without it, and [cloud mode](auth-and-identity.md#cloud-mode) sends every visitor to the sign-in) | |
 | `GET /login` | Begin the hosted sign-in flow. Answers 503 with the error `redirect_sign_in_unavailable` on an instance bound to a port its default redirect URL does not name; the org switch below answers the same error there, before clearing the session |
 | `GET /callback` | OAuth2 authorization-code callback; sets the session cookie |
 | `GET /logout` | Clear the session cookie and redirect to the sign-in page |
 | `GET /logout/notify` | Front-channel logout: clear the local cookie when the user signs out centrally |
 | `GET /api/me` | Return the current principal (user + active org), or 204 when unauthenticated |
-| `GET /api/auth/orgs` | List the user's organizations; 204 when single-org or unauthenticated |
+| `GET /api/auth/orgs` | List the user's organizations; 204 when there is none or nobody is signed in |
 | `PATCH /api/auth/me` | Mutate the signed-in principal (currently only `org_id`); clears the session and redirects to `/login?org_id=<target>` to switch the active organization |
 | `POST /api/me/switch-org` | Switch the active organization (latere-ui session convention); validates membership, clears the session, returns `{redirect}` to `/login?org_id=<target>` |
 | **Local device-code sign-in** (RFC 8628; local mode) | |
@@ -191,11 +191,11 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 
 When a `PATCH /api/tasks/{id}` request moves a task to `in_progress`, the handler:
 
-1. Updates the task record (status, session ID)
-2. Launches a background goroutine: `go h.runner.Run(id, prompt, sessionID, false)`
-3. Returns `200 OK` immediately; the client does not wait for execution
+1. Checks the limit of parallel tasks and changes the status in the store. At the limit the request is refused.
+2. Calls `h.runner.RunBackground`, which starts the run in a goroutine of its own. The agent goes on with its earlier session if the task has one and does not ask for a fresh start.
+3. Returns `200 OK` with the task; the client does not wait for the run.
 
-The same pattern applies to feedback resumption and commit-and-push.
+Feedback, resuming, testing and committing work in the same way.
 
 ### Routes outside the contract
 
@@ -209,7 +209,7 @@ The same pattern applies to feedback resumption and commit-and-push.
 | `/api/` | Any address under it that no route has: 404 with the code `unknown_endpoint`, or 405 with `method_not_allowed` for a known address with another method (`MountUnknownAPI`, `internal/handler/unknown_api.go`). `wallfacer web` does the same |
 | `GET /` | Serves the embedded SPA: a file of the build (`assets/` and `fonts/` with a long-lived `Cache-Control`), the index page for an address without a file extension, so client-side routes survive a hard load, and 404 for a missing file |
 
-The `/internal/sandbox-proxy/*` endpoints are server-to-server calls the sandbox credential sidecar makes, not part of the browser contract. They are wired unconditionally but respond 503 when `SandboxProxyConfig.Enabled` is false (local runs with no provider key). When `SANDBOX_PROXY_AUTH_URL` is set, requests are validated against the JWKS built from `SANDBOX_PROXY_AUTH_JWKS_URL` and `SANDBOX_PROXY_AUTH_ISSUER`. When it is unset no validator is built, and `requireClaims` fails closed: an enabled proxy rejects every trust-plane request with 503 rather than treating the caller as anonymous-but-authorized.
+The `/internal/sandbox-proxy/*` endpoints are server-to-server calls the sandbox credential sidecar makes, not part of the browser contract. They are wired unconditionally. A server that has a server key refuses them with 401 first, because `BearerAuth` does not know their tokens. Otherwise they respond 503 when `SandboxProxyConfig.Enabled` is false (local runs with no provider key). When `SANDBOX_PROXY_AUTH_URL` is set, requests are validated against the JWKS built from `SANDBOX_PROXY_AUTH_JWKS_URL` and `SANDBOX_PROXY_AUTH_ISSUER`. When it is unset no validator is built, and `requireClaims` fails closed: an enabled proxy rejects every trust-plane request with 503 rather than treating the caller as anonymous-but-authorized.
 
 ## Request Middleware Chain
 
@@ -217,9 +217,11 @@ The HTTP server wraps the `ServeMux` in a layered middleware chain. Each request
 
 ```mermaid
 flowchart TD
-    Request --> Logging["loggingMiddleware<br/>(cli/middleware.go)"]
+    Request --> Trace["otel.Handler<br/>(latere.ai/x/pkg/otel)"]
+    Trace --> Logging["loggingMiddleware<br/>(cli/middleware.go)"]
     Logging --> CSRF["CSRFMiddleware<br/>(handler/middleware.go)"]
-    CSRF --> Cookie["CookieAuth<br/>(internal/auth)"]
+    CSRF --> Bridge["sessionTokenBridge<br/>(cli/coordination.go)"]
+    Bridge --> Cookie["CookieAuth<br/>(internal/auth)"]
     Cookie --> Optional["OptionalAuth<br/>(internal/auth)"]
     Optional --> Bearer["BearerAuthMiddleware<br/>(handler/middleware.go)"]
     Bearer --> Force["ForceLogin<br/>(handler/force_login.go)"]
@@ -238,17 +240,18 @@ The chain is assembled in `withMiddleware` (`internal/cli/middleware.go`), and t
 |---|---|---|
 | **Logging** | `cli/middleware.go` `loggingMiddleware()` | Wraps the response writer to capture status codes. Logs every API request with method, path, status, and duration. Records `wallfacer_http_requests_total` counter and `wallfacer_http_request_duration_seconds` histogram. Uses `r.Pattern` for route labels; unmatched requests (404, empty `r.Pattern`) collapse to a single `route="<unmatched>"` series to bound label cardinality. |
 | **CSRF** | `handler/middleware.go` `CSRFMiddleware()` | Unconditional. For mutating methods (POST, PUT, PATCH, DELETE), validates that the `Origin` or `Referer` header matches the server's host:port. GET/HEAD/OPTIONS pass through. Requests with no Origin/Referer also pass (for CLI/API clients). |
+| **Session token bridge** | `cli/coordination.go` `sessionTokenBridge` | Writes the tokens of a signed-in browser session to the token file of the machine, so that signing in through the console signs in the server's own calls to latere.ai as well. |
 | **CookieAuth** | `internal/auth` `CookieAuth(authClient, next)` | Resolves the session cookie into a principal (user + org claims) and injects it into the request context. No-op when the request has no cookie. Takes the auth client and the next handler (no JWT validator). |
 | **OptionalAuth** | `internal/auth` `OptionalAuth(jwtValidator, next)` | If a `Bearer` JWT is present, validates it against the configured JWKS and puts the caller (`*authkit.Identity`) into the request context. JWT wins over the cookie when both are present; missing tokens pass through. |
 | **BearerAuth** | `handler/middleware.go` `BearerAuthMiddleware()` | When `WALLFACER_SERVER_API_KEY` is configured, requires `Authorization: Bearer <key>` on all requests except: the console, which is every `GET`/`HEAD` that no route takes and that is not under `/api/` or `/internal/` (see `openMatcher`), `GET /metrics`, the two requests of the redirect sign-in (`GET /login`, `GET /callback`) when the TCP peer is loopback, and routes marked `KeyInURL` in `internal/apicontract/routes.go` (streams, the terminal, artifacts, pictures of the docs, raw outputs), which also accept the key as `?token=<key>`, because a browser opens them without a way to set a header. An identity already populated by CookieAuth or OptionalAuth stands in for the key in two cases only: in cloud mode, from any peer, so cookie-only browser requests succeed alongside script clients; and outside cloud mode, from a loopback TCP peer, which the index page hands the key to anyway. Outside cloud mode a peer on another host needs the key whatever identity it presents. `/logout` and `/logout/notify` are not exempt: a signed-in browser on this machine, or on any host in cloud mode, reaches `/logout` through its session. No-op when no API key is configured. |
-| **ForceLogin** | `handler/force_login.go` `ForceLogin()` | Cloud-mode only: redirects unauthenticated browser requests for the app shell to `/login`. API routes return 401 instead. Not inserted in local mode. |
+| **ForceLogin** | `handler/force_login.go` `ForceLogin()` | Cloud-mode only: redirects unauthenticated browser requests for the app shell to `/login`. It leaves API routes alone: a request to one without a session gets 401 from **BearerAuth** when a server key is set, and is let through when none is. Not inserted in local mode. |
 | **Body limits** | `handler/middleware.go` `MaxBytesMiddleware()` | On every route: 1 MiB, or the `bodyLimit` of its entry in `endpoints` (`cli/endpoints.go`). Feedback: 512 KiB. Saving a file: 13 MiB. Whiteboard: 32 MiB. Wraps `r.Body` with `http.MaxBytesReader` to reject oversized payloads. |
 | **Store guard** | `handler/handler.go` `RequireStoreMiddleware()` | Every route whose entry in `endpoints` does not say `withoutStore`. Returns 503 with the code `no_workspace` when no store is open. The exceptions are the configuration, the folder picker, workspace management, the task stream, the git status, artifacts, the docs and the terminal. |
 | **Principal guard** | `handler/handler.go` `RequirePrincipalMiddleware()` | The routes whose entry in `endpoints` says `principal`. Where sign-in is configured, which it is by default in a local run too, `ListSpecComments`, `SubmitSpecComment` and `StreamSpecComments` require a signed-in principal. `SubmitFeedback` requires one in cloud mode only. It is asked before the store guard. |
 
 ## SSE Live Updates
 
-Both task state and git status use the same SSE push pattern:
+The task stream sends every change of a task as it happens:
 
 ```mermaid
 sequenceDiagram
@@ -259,10 +262,11 @@ sequenceDiagram
     UI->>Handler: GET /api/tasks/stream (SSE)
     Handler->>Handler: Register subscriber channel
 
-    Store->>Store: Write() mutates state
-    Store->>Handler: notify() (non-blocking, coalesced)
-    Handler->>Handler: Serialise full task list as JSON
-    Handler-->>UI: SSE: data: {json}
+    Handler->>Store: ListTasksAndSeq()
+    Handler-->>UI: snapshot, all tasks
+    Store->>Store: save a change
+    Store->>Handler: notify() (non-blocking)
+    Handler-->>UI: task-updated or task-deleted, one task
 
     Note over Handler: Buffered channel (size 256)
     Note over Handler: Incremental deltas sent,
@@ -271,7 +275,7 @@ sequenceDiagram
 
 `notify()` uses buffered channels of size 256 (`pubsub.DefaultChannelSize`). Each state change produces a `pubsub.Sequenced[TaskDelta]` that is fanned out to all subscribers. A replay buffer (up to 512 entries, `pubsub.DefaultReplayCapacity`) enables reconnecting clients to catch up on missed deltas.
 
-The same pattern applies to `GET /api/git/stream`, except the source is a time-based ticker (polling `git status` every few seconds) rather than a store write signal.
+The streams of git, the files and the specs have no such source: they look at fixed intervals and send what changed, without numbers and replay.
 
 Live task logs use a different mechanism: `GET /api/tasks/{id}/logs` streams the running agent process's live-log reader (`runner.TaskLogReader`) line-by-line. See [Live Task Logs](#live-task-logs-get-apitasksidlogs).
 
@@ -347,7 +351,7 @@ Implemented in `Handler.ExplorerFileStream()` (`internal/handler/explorer_stream
 
 ### Spec Tree Stream (`GET /api/specs/stream`)
 
-Implemented in `Handler.SpecTreeStream()` (`internal/handler/specs.go`). Uses a **polling ticker** (every 3 seconds) to rebuild the spec tree and compare it byte-for-byte with the previous emission. Sends a `snapshot` event with the full tree data only when the content has changed. This replaces the previous frontend polling of `GET /api/specs/tree` every 3 seconds.
+Implemented in `Handler.SpecTreeStream()` (`internal/handler/specs.go`). Uses a **polling ticker** (every 3 seconds) to rebuild the spec tree and compare it byte-for-byte with the previous emission. Sends a `snapshot` event with the full tree data only when the content has changed.
 
 **Events:** `snapshot` (initial and on change, with full tree JSON), `heartbeat` (every 15 seconds).
 
@@ -361,7 +365,7 @@ Implemented in `Handler.StreamLogs()` (`internal/handler/stream_logs.go`). The a
 
 The handler (`internal/handler/terminal.go`) manages multiple concurrent shell sessions per WebSocket connection via a `sessionRegistry`. On connect, one session is auto-created. The relay dispatcher routes PTY output from the active session to the client and directs client input to the active session's PTY. Session switching re-resolves the active session without reconnecting.
 
-Every session is a host shell rooted at the workspace directory. (Earlier builds could exec into a sandbox container; the shipping host-process runtime has no container to exec into, so the `create_session` message carries no target and always spawns a host shell.)
+Every session is a shell on the host. It starts in the folder that `?cwd=` names, if that lies in a folder of the workspace, and otherwise in the first folder of the workspace.
 
 The feature is gated on `WALLFACER_TERMINAL_ENABLED` (default `true`; set to `false` to disable). The server key is accepted as `?token=` as well as in the `Authorization` header, as on every route marked `KeyInURL` in `internal/apicontract/routes.go`, since the browser `WebSocket` constructor cannot set custom headers. The upgrade also enforces a same-host `Origin` check: the origin must match the request `Host`, or both must be loopback aliases (`localhost`, `127.0.0.1`, `::1`) on the same port. A foreign origin gets 403, so a web page open in the same browser cannot dial the local shell. Requests without an `Origin` header (non-browser clients) pass.
 
@@ -412,7 +416,7 @@ wallfacer.task.id=<uuid>
 wallfacer.task.prompt=<first 80 chars>
 ```
 
-These labels are set by the runner (`internal/runner/agent.go`). The host backend keeps them for each running process and reports the task in `Process.TaskID` on `List()`, which `Runner.ListProcesses()` passes on.
+These labels are set by the runner (`internal/runner/agent.go`). The host backend keeps the task's id for each running process and reports it in `Process.TaskID` on `List()`, which `Runner.ListProcesses()` passes on.
 
 ## Metrics Reference
 
@@ -458,11 +462,11 @@ TaskUsage {
 }
 ```
 
-Usage is displayed on task cards and aggregated in the Done column header. It persists in `task.json` across server restarts.
+The cost is displayed on task cards, and the total of the finished tasks in the Done column header. It persists in `task.json` across server restarts.
 
 In addition to the aggregate `TaskUsage`, each task records:
 
-- `UsageBreakdown map[string]TaskUsage` keyed by activity: `implementation`, `testing`, `title`, `oversight`, `commit_message`. This lets the Usage tab in the task detail panel show cost per sub-agent rather than a single lump sum.
+- `UsageBreakdown`, one `TaskUsage` for each [activity](data-and-storage.md#activities), so that the page of the task can show what each kind of work has cost.
 - Per-turn `TurnUsageRecord` entries accessible via `GET /api/tasks/{id}/turn-usage`, providing detailed per-turn token consumption, stop reasons, and sub-agent labels.
 
 ## Task Search
@@ -510,7 +514,7 @@ Key execution phases are instrumented with `span_start` / `span_end` trace event
 |---|---|---|---|
 | `after` | int64 | `0` | Exclusive event ID cursor. Only events with `id > after` are returned. Use `next_after` from the previous response to advance the cursor. |
 | `limit` | int | `200` | Maximum events per page. Must be >= 1; values > 1000 are silently capped to 1000. |
-| `types` | string | (all) | Comma-separated list of event types to include. Unknown types return 400. Valid values: `state_change`, `output`, `error`, `system`, `feedback`, `span_start`, `span_end`. |
+| `types` | string | (all) | Comma-separated list of event types to include. Unknown types return 400. Valid values: `state_change`, `output`, `error`, `system`, `feedback`, `span_start`, `span_end`. The types `prompt_round` and `prompt_round_revert` cannot be asked for; they come only without `types`. |
 
 ### Response Fields
 
@@ -546,8 +550,8 @@ The handler returns 400 for:
 `store.go` manages an in-memory `map[uuid.UUID]*Task` behind a `sync.RWMutex`:
 
 - Reads (`ListTasks`, `GetTask`) acquire a read lock
-- Writes (`CreateTaskWithOptions`, the `UpdateTask*` family, `UpdateTaskStatus`) acquire a write lock, mutate memory, then atomically persist to disk (temp file + `os.Rename`)
-- After every write, `notify()` is called to wake SSE subscribers
+- Writes (`CreateTaskWithOptions`, the `UpdateTask*` family, `UpdateTaskStatus`) acquire a write lock, change a copy of the task, write it to disk atomically (temp file + `os.Rename`), and only then put it into memory
+- After every write, `notify()` is called to tell the subscribers, with the lock still held
 
 Event traces are append-only. Each event is written as a separate file (`traces/NNNN.json`) using the same atomic write pattern. Files are never modified after creation.
 
@@ -571,8 +575,10 @@ sequenceDiagram
     Ctx->>Srv: srv.Shutdown(5s timeout)
     Note over Srv: Stop accepting new connections<br/>Wait up to 5s for in-flight requests
 
+    Note over Srv: Stop the agent of the chat
+
     Srv->>Runner: r.Shutdown()
-    Note over Runner: 1. Cancel shutdownCtx<br/>2. Wait for backgroundWg<br/>   (logs pending labels every 3s)
+    Note over Runner: 1. Cancel shutdownCtx, which ends the agents<br/>2. Wait for backgroundWg<br/>   (logs pending labels every 3s)
 
     Note over Srv: "shutdown complete" logged
 ```
@@ -583,15 +589,19 @@ sequenceDiagram
 
 2. **HTTP server shutdown**. `srv.Shutdown()` is called with a 5-second timeout. This stops accepting new connections and waits for in-flight requests to complete. SSE handlers exit promptly because their request contexts (derived from `BaseContext`) are already cancelled.
 
-3. **Runner shutdown**. `r.Shutdown()` performs:
-   - Cancels `shutdownCtx` via `shutdownCancel()`.
-   - Waits for all tracked background goroutines via `backgroundWg.Wait()`, logging pending labels every 3 seconds so operators can see what is still running.
+3. **Chat**. The agent of the chat is stopped.
 
-4. **In-progress tasks survive**. Running task processes are intentionally left alive. They continue to completion independently and will be recovered on the next server start via `RecoverOrphanedTasks`.
+4. **Runner shutdown**. `r.Shutdown()` performs:
+   - Cancels `shutdownCtx` via `shutdownCancel()`, which ends the processes of all running agents.
+   - Waits for all tracked background goroutines via `backgroundWg.Wait()`, without a time limit, logging pending labels every 3 seconds so operators can see what is still running.
+
+5. **Interrupted tasks keep their status**. A task whose agent was ended stays `in_progress` on disk, and the next start decides what becomes of it, see [Crash Recovery](task-lifecycle.md#crash-recovery).
+
+6. **Telemetry**. The traces, metrics and log records that are still held back are sent.
 
 ## See Also
 
-- [Architecture](architecture.md): System overview, design decisions, component responsibilities, concurrency model
-- [Automation](automation.md): Autoimplement watchers, auto-retry, circuit breakers, oversight, routines
-- [Task Lifecycle](task-lifecycle.md): State machine, turn loop, data models
-- [Git Worktrees](git-worktrees.md): Per-task worktree isolation and commit pipeline
+- [Architecture](architecture.md): the parts of the program, the way of a task through them, and the locks
+- [Automation](automation.md): what the server does with tasks by itself, and what makes it stop
+- [Task Lifecycle](task-lifecycle.md): the states of a task, and what happens in a run
+- [Working Copies and Git](git-worktrees.md): the working copy of a task, and how its work is committed and merged
