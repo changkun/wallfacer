@@ -43,7 +43,7 @@ type Entry struct {
 	AllDay bool      `json:"all_day,omitzero"`
 
 	// Repeat is when it takes place again. Start is the first time then.
-	Repeat *schedule.Daily `json:"repeat,omitempty"`
+	Repeat *schedule.Daily `json:"repeat,omitzero"`
 	Until  *time.Time      `json:"until,omitempty"`  // it takes place no more after that
 	Except []time.Time     `json:"except,omitempty"` // the occurrences that were taken out
 }

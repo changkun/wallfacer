@@ -13,6 +13,7 @@ import (
 	"latere.ai/x/pkg/metrics"
 
 	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -37,7 +38,7 @@ func newSuperadminMuxHandler(t *testing.T, withSignIn bool) http.Handler {
 	})
 	h := newHandler(t, workspacetest.One(t, workdir, s, workdir), r, workdir)
 	reg := metrics.NewRegistry()
-	e := New(h)
+	e := New(h, calendar.NewBook(t.TempDir()))
 	if withSignIn {
 		e.account.provider = &fakeAuthProvider{}
 	}

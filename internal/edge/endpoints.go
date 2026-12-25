@@ -86,6 +86,16 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"GetCoordinationStatus": {serve: e.GetCoordinationStatus},
 		"SetCoordinationOptIn":  {serve: e.SetCoordinationOptIn},
 
+		// What is coming for the person, and what they are told.
+		"GetSchedule":    {serve: e.agenda.GetSchedule},
+		"StreamSchedule": {serve: e.agenda.StreamSchedule},
+		"GetEvent":       {serve: e.agenda.GetEvent},
+		"CreateEvent":    {serve: e.agenda.CreateEvent},
+		"UpdateEvent":    {serve: e.agenda.UpdateEvent},
+		"DeleteEvent":    {serve: e.agenda.DeleteEvent},
+		"PlanEvent":      {serve: e.agenda.PlanEvent},
+		"StreamNotices":  {serve: e.agenda.StreamNotices},
+
 		// Sign-in at latere.ai.
 		"Login":        {serve: e.account.Login},
 		"Callback":     {serve: e.account.Callback},

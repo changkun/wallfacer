@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	failures "latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/pkg/sse"
 )
 
@@ -17,8 +18,7 @@ import (
 var (
 	failInvalidID = newFailure(http.StatusBadRequest, "invalid_id",
 		"The request does not name a task or routine. Reload the page and try again.")
-	failNoStreaming = newFailure(http.StatusInternalServerError, "streaming_unsupported",
-		"Live updates do not work over this connection. Reload the page to see changes.")
+	failNoStreaming          = failures.NoStreaming
 	failFolderNotInWorkspace = newFailure(http.StatusBadRequest, "folder_not_in_workspace",
 		"This folder does not belong to the workspace. Reload the page and try again.")
 )

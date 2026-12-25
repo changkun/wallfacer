@@ -17,6 +17,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/apicontract"
 	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/edge/edgetest"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -73,7 +74,7 @@ func TestRoutes_WorkspaceOfOthers(t *testing.T) {
 	r := runner.NewRunner(nil, runner.RunnerConfig{EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees"), WorkspaceManager: m})
 	t.Cleanup(r.Shutdown)
 	h := newHandler(t, m, r, dir)
-	e := New(h)
+	e := New(h, calendar.NewBook(t.TempDir()))
 	e.account.provider = &fakeAuthProvider{}
 	mux := e.Routes(metrics.NewRegistry(), IndexViewData{}, edgetest.Docs(), nil)
 	ask := func(who *auth.Identity, method, target string) (int, string) {

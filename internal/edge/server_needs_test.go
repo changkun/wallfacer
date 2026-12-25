@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/pkg/metrics"
 
 	"latere.ai/x/wallfacer/internal/apicontract"
+	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/edge/edgetest"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -38,7 +39,7 @@ func muxWithoutFolder(t *testing.T) *http.ServeMux {
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees")})
 	h := newHandler(t, workspacetest.One(t, dir, s), r, dir)
-	e := New(h)
+	e := New(h, calendar.NewBook(t.TempDir()))
 	e.account.provider = &fakeAuthProvider{}
 	return e.Routes(metrics.NewRegistry(), IndexViewData{}, edgetest.Docs(), nil)
 }

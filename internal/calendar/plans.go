@@ -25,7 +25,7 @@ type Plan struct {
 	// Remind is how many minutes before the event the person is reminded. For an
 	// event of whole days that is counted from the midnight at which it begins, so
 	// -540 is nine in the morning of the day itself.
-	Remind *int `json:"remind,omitempty"`
+	Remind *int `json:"remind,omitzero"`
 }
 
 // The most that Remind can be.

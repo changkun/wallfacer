@@ -198,7 +198,7 @@ func TestRemindersComeOnceAndInTime(t *testing.T) {
 		want(t, got, "Sun 05:00 remind Dentist", "Mon 08:50 remind Standup", "Wed 08:30 remind Standup", "Thu 08:50 remind Standup", "Fri 08:50 remind Standup")
 
 		// The server starts again: nothing is repeated.
-		time.Sleep(at(t, "2000-01-10T08:55:00Z").Sub(time.Now()))
+		time.Sleep(time.Until(at(t, "2000-01-10T08:55:00Z")))
 		b = calendar.NewBook(dir)
 		got = follow(t, b, func() { time.Sleep(time.Hour) })
 		want(t, got, "Mon 08:55 remind Standup") // It was off at 8:50, and the event has not begun.
@@ -206,7 +206,7 @@ func TestRemindersComeOnceAndInTime(t *testing.T) {
 		want(t, follow(t, b, func() { time.Sleep(time.Hour) }))
 
 		// It was off until long after the start.
-		time.Sleep(at(t, "2000-01-11T09:05:00Z").Sub(time.Now()))
+		time.Sleep(time.Until(at(t, "2000-01-11T09:05:00Z")))
 		b = calendar.NewBook(dir)
 		want(t, follow(t, b, func() { time.Sleep(time.Hour) }))
 	})

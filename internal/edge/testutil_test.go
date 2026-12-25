@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/pkg/metrics"
 
+	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/edge/edgetest"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -98,7 +99,7 @@ func edgeOver(t *testing.T, folder string) *Edge {
 		t.Fatal(err)
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees")})
-	return New(newHandler(t, workspacetest.One(t, dir, s, folder), r, dir))
+	return New(newHandler(t, workspacetest.One(t, dir, s, folder), r, dir), calendar.NewBook(t.TempDir()))
 }
 
 // routes returns the routes of an edge without a build of the console.

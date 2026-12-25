@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/pkg/metrics"
 	"latere.ai/x/pkg/otel"
 
+	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/github"
@@ -84,7 +85,13 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	h.SetVersion(cmp.Or(cfg.Version, "dev"))
 	h.SetTombstoneRetention(tombstoneRetentionDays())
 	h.SetGitHub(connection)
-	e := New(h)
+	book := calendar.NewBook(filepath.Join(configDir, "calendars"))
+	wsMgr.OnDelete(func(id string, _ *store.Store) {
+		if err := book.ForgetWorkspace(id); err != nil {
+			logger.Main.Warn("what was planned for a deleted workspace is still there", "workspace", id, "error", err)
+		}
+	})
+	e := New(h, book)
 	e.account = signIn.routes()
 	e.sharing = startCoordination(ctx, h, configDir, cmp.Or(cfg.Version, "dev"), wsMgr, signIn, settings)
 
@@ -96,6 +103,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 		}
 	})
 	h.StartAutomation(ctx)
+	go e.agenda.follow(ctx)
 	registerMetrics(reg, wsMgr, r)
 
 	ln, port, err := listen(ctx, cfg.Addr)

@@ -451,7 +451,7 @@ type Task struct {
 	// A routine has either an interval or a RoutineDaily.
 	RoutineIntervalSeconds int `json:"routine_interval_seconds,omitzero"`
 	// RoutineDaily is the time of day at which the routine runs.
-	RoutineDaily *schedule.Daily `json:"routine_daily,omitempty"`
+	RoutineDaily *schedule.Daily `json:"routine_daily,omitzero"`
 	// RoutineSetAt is when RoutineDaily was chosen or the routine was switched
 	// on, whichever was last. A time before that was not missed.
 	RoutineSetAt *time.Time `json:"routine_set_at,omitempty"`

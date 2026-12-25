@@ -20,6 +20,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/apicontract"
 	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/edge/edgetest"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/handler"
@@ -35,7 +36,7 @@ import (
 // that is an address or pattern in a workspace asks for the workspace of
 // [workspacetest.One].
 func asker(t *testing.T, h *handler.Handler) func(who, method, target, body string) *httptest.ResponseRecorder {
-	mux := New(h).Routes(metrics.NewRegistry(), IndexViewData{}, edgetest.Docs(), nil)
+	mux := New(h, calendar.NewBook(t.TempDir())).Routes(metrics.NewRegistry(), IndexViewData{}, edgetest.Docs(), nil)
 	return func(who, method, target, body string) *httptest.ResponseRecorder {
 		// A stream that opens against the rule ends with the context.
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)

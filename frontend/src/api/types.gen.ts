@@ -401,6 +401,25 @@ export interface EventPerson {
   me?: boolean;
 }
 
+/** A Plan is what should happen at an event. Without one, nothing does. */
+export interface EventPlan {
+  calendar: string;
+  uid: string;
+  /**
+   * Occurrence names the one occurrence of a series that the plan is for. It then
+   * counts in place of the plan for the whole series.
+   */
+  occurrence?: string;
+  /** Workspace is the ID of the workspace for which it was planned. */
+  workspace: string;
+  /**
+   * Remind is how many minutes before the event the person is reminded. For an
+   * event of whole days that is counted from the midnight at which it begins, so
+   * -540 is nine in the morning of the day itself.
+   */
+  remind?: number;
+}
+
 /** EventType identifies the kind of event stored in a task's audit trail. */
 export type EventType = 'error' | 'feedback' | 'letter' | 'message' | 'output' | 'prompt_round' | 'prompt_round_revert' | 'span_end' | 'span_start' | 'state_change' | 'system';
 
@@ -779,6 +798,18 @@ export interface NamePatch {
   name: string;
 }
 
+/** A Notice is a short message for the person. */
+export interface Notice {
+  id: string;
+  title: string;
+  text?: string;
+  /** the page of the console that it is about */
+  path?: string;
+  /** the address of a call that begins */
+  call?: string;
+  at: string;
+}
+
 /** orgEntry is an organization of the signed-in user. */
 export interface Organization {
   id: string;
@@ -836,6 +867,27 @@ export interface OversightPhase {
 /** OversightStatus represents the generation state of a task's aggregated oversight summary. */
 export type OversightStatus = 'failed' | 'generating' | 'pending' | 'ready';
 
+/** An Entry is an event that the person made here, once or again and again. */
+export interface OwnEvent {
+  id: string;
+  title: string;
+  place?: string;
+  text?: string;
+  /**
+   * Of a whole day only the date counts, as the time zone in Start and End shows
+   * it. End is the midnight after the last day.
+   */
+  start: string;
+  end: string;
+  all_day?: boolean;
+  /** Repeat is when it takes place again. Start is the first time then. */
+  repeat?: Daily;
+  /** it takes place no more after that */
+  until?: string;
+  /** the occurrences that were taken out */
+  except?: string[];
+}
+
 /**
  * PayloadLimits holds the effective pruning limits for the three
  * unboundedly-growing task slice fields. Values are exposed via GET /api/config
@@ -851,6 +903,11 @@ export interface PayloadLimits {
 export interface PickedFolder {
   path?: string;
   cancelled?: boolean;
+}
+
+/** A PlannedEvent is an event with what is planned for it. */
+export interface PlannedEvent extends CalendarEvent {
+  plan?: EventPlan;
 }
 
 /** A Profile is who is signed in, and where they belong. */
@@ -1187,6 +1244,13 @@ export interface SandboxTestResponse {
 export interface Saved {
   /** always "ok" */
   status: string;
+}
+
+/** scheduleAnswer is what is coming between two times. */
+export interface Schedule {
+  calendars: Calendar[] | null;
+  /** in the order in which they begin */
+  events: PlannedEvent[] | null;
 }
 
 /** Sender is who a message is from. */

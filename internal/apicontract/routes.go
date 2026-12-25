@@ -937,6 +937,48 @@ var Routes = []Route{
 		Tags:        []string{"login"},
 	},
 	{
+		Method: http.MethodGet, Pattern: "/api/schedule", Name: "GetSchedule",
+		Description: "The calendars of the person and the events between ?from= and ?to=, each with what is planned for it.",
+		Tags:        []string{"schedule"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/schedule/stream", Name: "StreamSchedule",
+		Description: "SSE: says when the schedule has changed.",
+		Tags:        []string{"schedule"},
+		KeyInURL:    true,
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/schedule/events/{id}", Name: "GetEvent",
+		Description: "An event that the person made here, with how it repeats.",
+		Tags:        []string{"schedule"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/schedule/events", Name: "CreateEvent",
+		Description: "Make an event of the person's own, once or at a time of day again and again.",
+		Tags:        []string{"schedule"},
+	},
+	{
+		Method: http.MethodPut, Pattern: "/api/schedule/events/{id}", Name: "UpdateEvent",
+		Description: "Change an event of the person's own.",
+		Tags:        []string{"schedule"},
+	},
+	{
+		Method: http.MethodDelete, Pattern: "/api/schedule/events/{id}", Name: "DeleteEvent",
+		Description: "Delete an event of the person's own, or with ?occurrence= take one out of a series.",
+		Tags:        []string{"schedule"},
+	},
+	{
+		Method: http.MethodPut, Pattern: "/api/schedule/plan", Name: "PlanEvent",
+		Description: "Set what should happen at an event or at each of a series. An empty plan takes the old one away.",
+		Tags:        []string{"schedule"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/notices/stream", Name: "StreamNotices",
+		Description: "SSE: what the person should know now. ?shows=true for a page that can show it while the person looks at something else.",
+		Tags:        []string{"schedule"},
+		KeyInURL:    true,
+	},
+	{
 		Method: http.MethodGet, Pattern: "/api/github", Name: "GitHubConnection",
 		Description: "The connection to GitHub: whether an app is set, the connected account, and the code that waits for the person.",
 		Tags:        []string{"github"},

@@ -48,7 +48,7 @@ func (b *Book) tell() { b.changed.Publish(struct{}{}) }
 //ts:export
 type PlannedEvent struct {
 	Event
-	Plan *Plan `json:"plan,omitempty"`
+	Plan *Plan `json:"plan,omitzero"`
 }
 
 // Read returns the calendars of the person, and the events between two times.

@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 167,
+  "route_count": 175,
   "routes": [
     {
       "method": "GET",
@@ -1478,6 +1478,80 @@
       "tags": [
         "login"
       ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/schedule",
+      "name": "GetSchedule",
+      "description": "The calendars of the person and the events between ?from= and ?to=, each with what is planned for it.",
+      "tags": [
+        "schedule"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/schedule/stream",
+      "name": "StreamSchedule",
+      "description": "SSE: says when the schedule has changed.",
+      "tags": [
+        "schedule"
+      ],
+      "key_in_url": true
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/schedule/events/{id}",
+      "name": "GetEvent",
+      "description": "An event that the person made here, with how it repeats.",
+      "tags": [
+        "schedule"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/schedule/events",
+      "name": "CreateEvent",
+      "description": "Make an event of the person's own, once or at a time of day again and again.",
+      "tags": [
+        "schedule"
+      ]
+    },
+    {
+      "method": "PUT",
+      "pattern": "/api/schedule/events/{id}",
+      "name": "UpdateEvent",
+      "description": "Change an event of the person's own.",
+      "tags": [
+        "schedule"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "pattern": "/api/schedule/events/{id}",
+      "name": "DeleteEvent",
+      "description": "Delete an event of the person's own, or with ?occurrence= take one out of a series.",
+      "tags": [
+        "schedule"
+      ]
+    },
+    {
+      "method": "PUT",
+      "pattern": "/api/schedule/plan",
+      "name": "PlanEvent",
+      "description": "Set what should happen at an event or at each of a series. An empty plan takes the old one away.",
+      "tags": [
+        "schedule"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/notices/stream",
+      "name": "StreamNotices",
+      "description": "SSE: what the person should know now. ?shows=true for a page that can show it while the person looks at something else.",
+      "tags": [
+        "schedule"
+      ],
+      "key_in_url": true
     },
     {
       "method": "GET",

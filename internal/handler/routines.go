@@ -79,7 +79,7 @@ type RoutineResponse struct {
 	RoutineIntervalSeconds int            `json:"routine_interval_seconds"` // 0 for a routine with a time of day
 	// RoutineDaily is the time of day at which the routine runs, in place of an
 	// interval.
-	RoutineDaily       *schedule.Daily `json:"routine_daily,omitempty"`
+	RoutineDaily       *schedule.Daily `json:"routine_daily,omitzero"`
 	RoutineEnabled     bool            `json:"routine_enabled"`
 	RoutineNextRun     *time.Time      `json:"routine_next_run,omitempty"`
 	RoutineLastFiredAt *time.Time      `json:"routine_last_fired_at,omitempty"`

@@ -6,22 +6,26 @@ package edge
 import (
 	"net/http"
 
+	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/notice"
 )
 
 // Edge is the core together with what only the computer of a person has: the
 // account with which they are signed in, the windows and the terminal of that
-// computer, and the connection to a server over which people share comments.
+// computer, their calendars, and the connection to a server over which people share
+// comments.
 type Edge struct {
 	core    *handler.Handler
 	account accountRoutes
 	sharing *coordinationGate
+	agenda  agenda
 }
 
 // New puts the edge around the core. It has no sign-in and no server to share
-// comments over; Start adds both.
-func New(core *handler.Handler) *Edge {
-	e := &Edge{core: core, sharing: &coordinationGate{}}
+// comments over, and nothing follows what the person planned; Start adds these.
+func New(core *handler.Handler, book *calendar.Book) *Edge {
+	e := &Edge{core: core, sharing: &coordinationGate{}, agenda: agenda{book: book, crier: notice.NewCrier(notice.System)}}
 	core.SetHost(e)
 	return e
 }

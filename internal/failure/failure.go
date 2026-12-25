@@ -95,6 +95,8 @@ var (
 		"Sign in to do this.")
 	ForeignOrigin = New(http.StatusForbidden, "foreign_origin",
 		"This request came from another website and was refused.")
+	NoStreaming = New(http.StatusInternalServerError, "streaming_unsupported",
+		"Live updates do not work over this connection. Reload the page to see changes.")
 )
 
 // Answer answers a request with f. The cause is the developer's account of what
