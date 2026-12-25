@@ -80,18 +80,20 @@ watch(openTask, (task, before) => { if (!task && before && before.id === openId.
 </script>
 
 <template>
-  <EditorTabStrip />
   <div class="board-page">
     <ExplorerPanel v-if="ui.showExplorer" @close="ui.showExplorer = false" />
-    <!-- Kept in place while a file is on top, so that nothing on it is lost. -->
-    <main v-show="files.activeId === BOARD_TAB_ID" class="board-host">
-      <div v-if="!tasks.loaded || tasks.error" class="board-host__state"><LoadState :of="list" failed="The tasks could not be loaded."><template #default /></LoadState></div>
-      <template v-if="tasks.loaded">
-        <EmptyBoard v-if="isEmpty && !dismissed" @dismiss="dismiss" />
-        <BoardColumns v-else />
-      </template>
-    </main>
-    <FileEditor v-for="tab in files.tabs" v-show="files.activeId === tab.path" :key="tab.path" :path="tab.path" />
+    <div class="board-page__main">
+      <EditorTabStrip />
+      <!-- Kept in place while a file is on top, so that nothing on it is lost. -->
+      <main v-show="files.activeId === BOARD_TAB_ID" class="board-host">
+        <div v-if="!tasks.loaded || tasks.error" class="board-host__state"><LoadState :of="list" failed="The tasks could not be loaded."><template #default /></LoadState></div>
+        <template v-if="tasks.loaded">
+          <EmptyBoard v-if="isEmpty && !dismissed" @dismiss="dismiss" />
+          <BoardColumns v-else />
+        </template>
+      </main>
+      <FileEditor v-for="tab in files.tabs" v-show="files.activeId === tab.path" :key="tab.path" :path="tab.path" />
+    </div>
   </div>
 
   <TaskDialog v-if="openTask" :key="openTask.id" :task="openTask" :tab="text(route.query.tab)" @update:tab="showTab" @close="close" />
@@ -105,6 +107,13 @@ watch(openTask, (task, before) => { if (!task && before && before.id === openId.
   min-height: 0;
   display: flex;
 }
+.board-page__main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 .board-host {
   flex: 1;
   min-width: 0;
@@ -114,5 +123,10 @@ watch(openTask, (task, before) => { if (!task && before && before.id === openId.
 }
 .board-host__state {
   padding: var(--sp-4) var(--sp-5) 0;
+}
+@media (max-width: 720px) {
+  .explorer-panel + .board-page__main {
+    display: none;
+  }
 }
 </style>
