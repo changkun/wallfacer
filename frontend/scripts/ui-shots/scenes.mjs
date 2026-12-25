@@ -1,10 +1,25 @@
-// The screens of the console: where each one is and what brings it up. The
+// The screens of the console: where each one is, what is set up before it is
+// opened (before), and what brings it up. The
 // pictures (snap.mjs) and the checks (checks.mjs) use the same list. Controls
 // are found by the names a person sees.
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
 const press = (name) => (page) => button(page, name).first().click();
 const keys = (...all) => async (page) => { for (const k of all) await page.keyboard.press(k); };
 const steps = (...all) => async (page) => { for (const s of all) await s(page); };
+
+const write = (text) => (page) => page.getByRole('textbox', { name: 'Message', exact: true }).fill(text);
+
+// On a phone the list of the chats is behind a button.
+const chatList = async (page) => { const show = button(page, 'Show the chats'); if (await show.isVisible()) await show.click(); };
+// The server says that the agent is at work in this chat, and the answer never comes.
+const CHAT = 'c3333333-3333-4333-8333-333333333333';
+const answering = async (page) => {
+  await page.route('**/api/agent/sessions?*', async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, json: { ...await answer.json(), busy_thread_id: CHAT } });
+  });
+  await page.route('**/api/agent/messages/stream?*', () => {});
+};
 
 // The tasks that seed.mjs writes.
 const OAUTH = '11111111-1111-4111-8111-111111111111';
@@ -31,6 +46,13 @@ export const SCENES = {
   'task-backlog': { at: task(BACKLOG) },
 
   chat: { at: '/chat' },
+  'chat-new': { at: '/chat', open: steps(chatList, press('New chat')) },
+  'chat-steps': { at: '/chat', open: (page) => page.locator('summary').first().click() },
+  'chat-failed': { at: '/chat', open: steps(chatList, press('Rails of the docs')) },
+  'chat-running': { at: '/chat', before: answering, open: steps(chatList, press(/^Export of the usage/)) },
+  'chat-waiting': { at: '/chat', before: answering, open: steps(write('And who may read it?'), keys('Enter')) },
+  'chat-commands': { at: '/chat', open: write('/') },
+  'chat-list': { at: '/chat', open: press('Show the chats'), narrow: true },
   plan: { at: `/plan?spec=${SPEC}` },
   whiteboard: { at: '/whiteboard', settle: 1500, foreign: '.excalidraw' },
   artifacts: { at: '/artifacts' },
@@ -91,6 +113,7 @@ export async function visit(browser, base, name, { width, height, theme = 'light
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.request().method()} ${new URL(r.url()).pathname} answered ${r.status()}`); });
   page.on('console', (m) => { if (m.type() === 'error' && !NO_FAULT.test(m.text())) errors.push(m.text()); });
+  await scene.before?.(page);
   await page.goto(base + scene.at, { waitUntil: 'load' });
   // The streams of the console stay open, so the page is never idle. It is
   // ready once the frame stands and nothing says that it is loading.
