@@ -59,7 +59,7 @@ require (
 	google.golang.org/genproto/googleapis/api v0.0.0-20260928230214-8a89bd6388cc // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260928230214-8a89bd6388cc // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
-	latere.ai/x/ci-gate v0.72.1 // indirect
+	latere.ai/x/ci-gate v0.73.0 // indirect
 )
 
 tool latere.ai/x/ci-gate/cmd/lateregate
