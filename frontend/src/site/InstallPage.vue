@@ -204,7 +204,7 @@ onMounted(async () => {
 
 <style scoped>
 .install-top {
-  max-width: 824px;
+  max-width: 840px;
 }
 
 /* ===== Recommended panel ===== */
