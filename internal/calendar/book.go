@@ -103,6 +103,20 @@ func (b *Book) Read(ctx context.Context, from, to time.Time) ([]Calendar, []Plan
 	return append(calendars, others...), all, problems, nil
 }
 
+// Event returns the event of a calendar that begins at a time.
+func (b *Book) Event(ctx context.Context, calendar, uid string, start time.Time) (Event, error) {
+	_, events, _, err := b.Read(ctx, start, start.Add(time.Second))
+	if err != nil {
+		return Event{}, err
+	}
+	for _, e := range events {
+		if e.Calendar == calendar && e.UID == uid && e.Start.Equal(start) {
+			return e.Event, nil
+		}
+	}
+	return Event{}, ErrNoSuchEntry
+}
+
 // Entry returns an event that the person made here.
 func (b *Book) Entry(id string) (Entry, error) { return b.own.find(id) }
 

@@ -4,9 +4,13 @@
 package calendar
 
 import (
+	"cmp"
 	"fmt"
 	"time"
 )
+
+// Label is how to call the event. A calendar that is shared without the titles has none.
+func (e Event) Label() string { return cmp.Or(e.Title, "Busy") }
 
 // When says how soon the event begins, for a message to the person.
 func (e Event) When(now time.Time) string {

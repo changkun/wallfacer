@@ -222,7 +222,7 @@ func TestWhatHappensAtAnEvent(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		b := bookIn(dir)
 		midnight := time.Now().UTC()
-		make := func(title string, from, to time.Duration, allDay bool) calendar.Plan {
+		made := func(title string, from, to time.Duration, allDay bool) calendar.Plan {
 			e := save(t, b, calendar.Entry{Title: title, Start: midnight.Add(from), End: midnight.Add(to), AllDay: allDay})
 			return calendar.Plan{Calendar: calendar.OwnCalendar, UID: e.ID, Prepare: true, Notes: true, WriteUp: true, Task: "Do it."}
 		}
@@ -232,10 +232,11 @@ func TestWhatHappensAtAnEvent(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		planning := make("Planning", 10*time.Hour, 11*time.Hour, false)
+		planning := made("Planning", 10*time.Hour, 11*time.Hour, false)
+		planning.Remind = new(0) // which the message about the note says already
 		plan(planning, false)
-		plan(make("Fair", 24*time.Hour, 48*time.Hour, true), true)
-		plan(calendar.Plan{Calendar: calendar.OwnCalendar, UID: make("Blank", 10*time.Hour, 11*time.Hour, false).UID, Task: " \n"}, false)
+		plan(made("Fair", 24*time.Hour, 48*time.Hour, true), true)
+		plan(calendar.Plan{Calendar: calendar.OwnCalendar, UID: made("Blank", 10*time.Hour, 11*time.Hour, false).UID, Task: " \n"}, false)
 		want(t, follow(t, b, func() { time.Sleep(3 * 24 * time.Hour) }),
 			"Sat 09:40 prepare Planning", "Sat 10:00 notes Planning", "Sat 10:00 task Planning", "Sat 11:05 write_up Planning",
 			"Sun 08:40 prepare Fair", "Sun 09:00 notes Fair", "Sun 09:00 task Fair", "Mon 00:00 write_up Fair")
@@ -243,14 +244,14 @@ func TestWhatHappensAtAnEvent(t *testing.T) {
 		// The computer was closed from before the event until after it. What is of use is
 		// made up for.
 		midnight = time.Now().UTC()
-		plan(make("Slept over", 10*time.Hour, 10*time.Hour+15*time.Minute, false), false)
+		plan(made("Slept over", 10*time.Hour, 10*time.Hour+15*time.Minute, false), false)
 		time.Sleep(10*time.Hour + 40*time.Minute)
 		want(t, follow(t, bookIn(dir), func() {}), "Tue 10:40 task Slept over", "Tue 10:40 write_up Slept over")
 
 		// It is planned while the event goes on. Nobody expects a task at once.
 		midnight = time.Now().UTC()
 		b = bookIn(dir)
-		late := make("Planned late", -30*time.Minute, 30*time.Minute, false)
+		late := made("Planned late", -30*time.Minute, 30*time.Minute, false)
 		want(t, follow(t, b, func() { plan(late, false); time.Sleep(time.Hour) }), "Tue 10:40 notes Planned late", "Tue 11:15 write_up Planned late")
 	})
 }

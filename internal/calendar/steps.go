@@ -59,7 +59,8 @@ func (p Plan) steps(e Event) []Step {
 			steps = append(steps, Step{Action: a, Event: e, Plan: p, At: at, Until: until})
 		}
 	}
-	if p.Remind != nil {
+	// The message that the note is there says that the event begins, too.
+	if p.Remind != nil && (*p.Remind > 0 || !p.Notes || e.AllDay) {
 		add(true, Remind, e.Start.Add(-time.Duration(*p.Remind)*time.Minute), late)
 	}
 	add(p.Prepare, Prepare, begins.Add(-briefTakes), late)
