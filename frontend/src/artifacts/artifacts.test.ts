@@ -5,7 +5,7 @@ import { useConfigStore } from '../stores/config';
 import ArtifactsView from './ArtifactsView.vue';
 
 // The frame has nothing to load here.
-(window as unknown as { happyDOM: { settings: { disableIframePageLoading: boolean } } }).happyDOM.settings.disableIframePageLoading = true;
+Object.assign((window as unknown as { happyDOM: { settings: object } }).happyDOM.settings, { disableIframePageLoading: true });
 
 let pinia: ReturnType<typeof stores>;
 let files: ArtifactInfo[] | Refusal | null;
