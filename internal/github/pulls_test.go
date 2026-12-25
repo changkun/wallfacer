@@ -4,6 +4,7 @@
 package github_test
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -84,6 +85,42 @@ func TestTheRepositoryOfARemote(t *testing.T) {
 		repo, ok := c.on.Repo(c.remote)
 		if ok != (c.want != "") || ok && repo.String() != c.want {
 			t.Errorf("%s: %v, %v; want %q", c.remote, repo, ok, c.want)
+		}
+	}
+}
+
+// A pull request that somebody has pushed onto the branch by hand has no commit of
+// its own, and one that was deleted with its repository is not there any more.
+func TestWhatBecameOfAPullRequest(t *testing.T) {
+	gh := githubtest.New(t)
+	c := open(gh, gh.Connected("octo"))
+	gh.Graph(func(_, _ string, vars map[string]any) any {
+		nodes := map[string]any{
+			"P1": map[string]any{"id": "P1", "number": 1, "url": "u1", "headRefName": "task/logo", "headRefOid": "aa", "state": "OPEN"},
+			"P2": map[string]any{"id": "P2", "number": 2, "headRefOid": "aa", "state": "MERGED", "mergeCommit": map[string]any{"oid": "bb"}},
+			"P3": map[string]any{"id": "P3", "number": 3, "headRefOid": "aa", "state": "MERGED", "mergeCommit": nil},
+			"P4": map[string]any{"id": "P4", "number": 4, "headRefOid": "aa", "state": "CLOSED"},
+			"I5": map[string]any{}, // an issue
+		}
+		return map[string]any{"data": map[string]any{"node": nodes[fmt.Sprint(vars["id"])]}}
+	})
+	for id, want := range map[string]github.Pull{
+		"P1": {Number: 1, State: github.PullOpen},
+		"P2": {Number: 2, State: github.PullMerged, Merged: "bb"},
+		"P3": {Number: 3, State: github.PullMerged, Merged: "aa"},
+		"P4": {Number: 4, State: github.PullClosed},
+	} {
+		got, err := c.Pull(t.Context(), id)
+		if err != nil || got.ID != id || got.Number != want.Number || got.State != want.State || got.Merged != want.Merged || got.Head != "aa" {
+			t.Errorf("%s: %+v, %v; want %+v", id, got, err, want)
+		}
+		if ref := fmt.Sprintf("refs/pull/%d/head", want.Number); got.Ref() != ref {
+			t.Errorf("%s has the ref %s, want %s", id, got.Ref(), ref)
+		}
+	}
+	for _, id := range []string{"I5", "gone"} {
+		if _, err := c.Pull(t.Context(), id); !errors.Is(err, github.ErrNotFound) {
+			t.Errorf("%s: %v, want not found", id, err)
 		}
 	}
 }

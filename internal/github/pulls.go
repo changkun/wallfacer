@@ -27,7 +27,7 @@ type Pull struct {
 	Branch string
 	Head   string // the commit that was pushed last
 	State  PullState
-	Merged string // the commit it was merged as, or empty
+	Merged string // the commit it was merged as; empty before
 
 	Checks Checks
 	Review ReviewState
@@ -207,8 +207,11 @@ func (n pullNode) pull(me string) Pull {
 		// Unstable is a failed check that the repository does not require.
 		Ready: n.MergeState == "CLEAN" || n.MergeState == "HAS_HOOKS" || n.MergeState == "UNSTABLE",
 	}
-	if n.MergedAs != nil && p.State == PullMerged {
-		p.Merged = n.MergedAs.Oid
+	if p.State == PullMerged {
+		p.Merged = p.Head // when somebody has pushed its commits onto the branch, there is no other
+		if n.MergedAs != nil {
+			p.Merged = n.MergedAs.Oid
+		}
 	}
 	if n.Queue != nil {
 		p.Queue = &Place{Position: n.Queue.Position, Seconds: n.Queue.Seconds, Fails: n.Queue.State == "UNMERGEABLE"}
@@ -288,6 +291,27 @@ func (c *Connection) PullOf(ctx context.Context, repo Repo, branch string) (*Pul
 	}
 	return nil, nil
 }
+
+// Pull returns what became of a pull request, without its checks and reviews.
+func (c *Connection) Pull(ctx context.Context, id string) (Pull, error) {
+	var answer struct {
+		Node *pullNode `json:"node"`
+	}
+	err := c.graph(ctx, `query($id: ID!) { node(id: $id) { ... on PullRequest {
+		id number title url headRefName headRefOid state mergeCommit { oid }
+	} } }`, map[string]any{"id": id}, &answer)
+	if err == nil && (answer.Node == nil || answer.Node.ID == "") {
+		err = ErrNotFound
+	}
+	if err != nil {
+		return Pull{}, fmt.Errorf("read the pull request: %w", err)
+	}
+	return answer.Node.pull(""), nil
+}
+
+// Ref returns the name under which git can fetch the last commit of a pull
+// request, also after its branch was deleted.
+func (p Pull) Ref() string { return fmt.Sprintf("refs/pull/%d/head", p.Number) }
 
 // How much of a repository's list of open pull requests is read.
 const (

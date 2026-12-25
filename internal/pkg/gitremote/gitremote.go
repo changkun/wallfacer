@@ -50,9 +50,10 @@ func git(ctx context.Context, dir string, args ...string) (stdout, stderr string
 }
 
 // Fetch brings the branches of the remote up to date, with the tags on them.
-// Branches that the remote no longer has are kept.
-func Fetch(ctx context.Context, dir string) error {
-	_, _, err := git(ctx, dir, "fetch", "origin")
+// Branches that the remote no longer has are kept. With refs it gets only their
+// commits, which no branch here is moved to.
+func Fetch(ctx context.Context, dir string, refs ...string) error {
+	_, _, err := git(ctx, dir, append([]string{"fetch", "origin"}, refs...)...)
 	return err
 }
 
