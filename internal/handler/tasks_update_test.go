@@ -1,0 +1,153 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler_test
+
+import (
+	"net/http"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/agentsession"
+	"latere.ai/x/wallfacer/internal/store"
+)
+
+// To archive a task or to restore one is all that such a request does, whatever
+// else it asks for. The settings in it are checked all the same.
+func TestTaskChange_ArchiveAndRestoreStandAlone(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusDone, "sess-1")
+	const more = `,"status":"backlog","prompt":"other","tags":["late"]}`
+	untouched := func(archived bool) {
+		t.Helper()
+		if got := a.task(t, id); got.Archived != archived || got.Status != store.TaskStatusDone || got.Prompt != "add a parser" || len(got.Tags) != 0 {
+			t.Errorf("task = archived %v, %s, %q, tags %v; want archived %v and the rest as it was", got.Archived, got.Status, got.Prompt, got.Tags, archived)
+		}
+	}
+	wantReply(t, a.patch(id, `{"archived":true,"timeout":-1}`), http.StatusUnprocessableEntity, "task_setting_out_of_range")
+	untouched(false)
+	wantReply(t, a.patch(id, `{"archived":true`+more), http.StatusOK, `"archived":true`)
+	untouched(true)
+	must(t, a.s.DeleteTask(t.Context(), id, ""))
+	wantReply(t, a.patch(id, `{"deleted":false,"archived":false`+more), http.StatusOK, `"archived":true`)
+	untouched(true)
+}
+
+// The zero time is no time to start at.
+func TestTaskChange_ZeroTimeClearsTheSchedule(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusBacklog, "")
+	wantReply(t, a.patch(id, `{"scheduled_at":"2099-01-01T00:00:00Z"}`), http.StatusOK, `"scheduled_at":"2099-01-01T00:00:00Z"`)
+	wantReply(t, a.patch(id, `{"scheduled_at":"0001-01-01T00:00:00Z"}`), http.StatusOK, "")
+	if at := a.task(t, id).ScheduledAt; at != nil {
+		t.Errorf("scheduled at %v, want no schedule", at)
+	}
+}
+
+// chatAbout gives the server chats, one of them about the task, and returns them
+// with the id of that one.
+func chatAbout(t *testing.T, a *api, task uuid.UUID) (*agentsession.Runtime, string) {
+	t.Helper()
+	chats := agentsession.New(agentsession.Config{Fingerprint: "chats", ConfigDir: t.TempDir()})
+	a.h.SetAgentSession(chats)
+	chat, err := chats.Sessions().Create("about the task", agentsession.ResumeInfo{FocusedTask: task.String()})
+	must(t, err)
+	return chats, chat.ID
+}
+
+// A chat about a task is archived when the task leaves the statuses in which
+// its prompt can still be discussed, and goes on when the task is retried.
+func TestTaskChange_ChatsFollowTheStatus(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		from, to store.TaskStatus
+		archived bool
+	}{
+		{store.TaskStatusBacklog, store.TaskStatusInProgress, true},
+		{store.TaskStatusWaiting, store.TaskStatusBacklog, false},
+		{store.TaskStatusFailed, store.TaskStatusBacklog, false},
+		{store.TaskStatusInProgress, store.TaskStatusWaiting, false},
+	} {
+		t.Run(string(tc.from+" to "+tc.to), func(t *testing.T) {
+			t.Parallel()
+			a := newAPI(t)
+			id := a.seed(t, tc.from, "sess-1")
+			chats, chat := chatAbout(t, a, id)
+			wantReply(t, a.patch(id, `{"status":"`+string(tc.to)+`"}`), http.StatusOK, `"status":"`+string(tc.to)+`"`)
+			meta, err := chats.Sessions().Meta(chat)
+			must(t, err)
+			if meta.Archived != tc.archived {
+				t.Errorf("the chat is archived: %v, want %v", meta.Archived, tc.archived)
+			}
+		})
+	}
+}
+
+// The chats about a deleted task come back from the archive with it.
+func TestTaskChange_RestoreBringsTheChatsBack(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusDone, "sess-1")
+	chats, chat := chatAbout(t, a, id)
+	archived := func() bool {
+		t.Helper()
+		meta, err := chats.Sessions().Meta(chat)
+		must(t, err)
+		return meta.Archived
+	}
+	wantReply(t, a.do(http.MethodDelete, taskPath(id), ""), http.StatusNoContent, "")
+	if !archived() {
+		t.Error("the chat about a deleted task is not archived")
+	}
+	wantReply(t, a.patch(id, `{"deleted":false}`), http.StatusOK, id.String())
+	if archived() {
+		t.Error("the chat is still archived although the task is back")
+	}
+}
+
+// While a chat writes the prompt of a task, the task can be cancelled but not
+// moved. A request that would not move it is told so, and not to wait.
+func TestTaskChange_BusyChatHoldsTheTask(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusBacklog, "")
+	chats, chat := chatAbout(t, a, id)
+	turn, free := chats.Begin(chat)
+	if !free {
+		t.Fatal("the agent is busy")
+	}
+	defer turn.End()
+	wantReply(t, a.patch(id, `{"status":"in_progress"}`), http.StatusConflict, `"details":{"thread_id":"`+chat+`"}`)
+	wantReply(t, a.patch(id, `{"status":"backlog"}`), http.StatusConflict, `"code":"task_status_not_allowed"`)
+	wantReply(t, a.patch(id, `{"status":"cancelled"}`), http.StatusOK, `"status":"cancelled"`)
+}
+
+// A task that cannot leave the trash stays there.
+func TestTaskChange_FailedRestoreKeepsTheTaskInTheTrash(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusDone, "")
+	must(t, a.s.DeleteTask(t.Context(), id, ""))
+	// A folder that is not empty cannot be removed as the file it stands for.
+	tombstone := filepath.Join(a.s.DataDir(), id.String(), "tombstone.json")
+	must(t, os.Remove(tombstone))
+	must(t, os.MkdirAll(filepath.Join(tombstone, "in-the-way"), 0o750))
+	wantReply(t, a.patch(id, `{"deleted":false}`), http.StatusInternalServerError, `"code":"task_not_saved"`)
+	if len(a.s.DeletedTasks(t.Context(), nil)) != 1 {
+		t.Error("the task is not in the trash any more")
+	}
+}
+
+// A task that is deleted while it changes cannot be answered with.
+func TestTaskChange_DeletedMeanwhile(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusInProgress, "")
+	a.r.onStop = func(id uuid.UUID) { must(t, a.s.DeleteTask(t.Context(), id, "")) }
+	wantReply(t, a.patch(id, `{"status":"cancelled"}`), http.StatusInternalServerError, `"code":"task_not_saved"`)
+}

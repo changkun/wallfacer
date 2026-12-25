@@ -65,9 +65,12 @@ func TestTaskAction_Refusals(t *testing.T) {
 		{backlog, "", "", `{"deleted":false}`, http.StatusNotFound, "task_not_in_trash"},
 		{backlog, "", "", `{"deleted":true}`, http.StatusBadRequest, "task_delete_by_change"},
 		{backlog, "", "", `{"archived":true}`, http.StatusConflict, "task_not_over"},
+		{backlog, "", "", `{"prompt":" "}`, http.StatusBadRequest, "task_prompt_missing"},
+		{backlog, "", "", `{"status":"backlog"}`, http.StatusConflict, "task_status_not_allowed"},
 		{backlog, "", "", `{"status":"done"}`, http.StatusConflict, "task_status_not_allowed"},
 		{waiting, "s", "", `{"status":"done"}`, http.StatusConflict, "task_status_not_allowed"},
 		{waiting, "s", "", `{"status":"in_progress"}`, http.StatusConflict, "task_start_needs_action"},
+		{committing, "s", "", `{"status":"cancelled"}`, http.StatusConflict, "task_not_cancellable"},
 	}
 	for _, tc := range cases {
 		t.Run(fmt.Sprintf("%s %s %s", tc.status, tc.request, tc.failure), func(t *testing.T) {
