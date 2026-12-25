@@ -65,7 +65,7 @@ watch(() => props.target, async (at) => {
     <header>
       <button type="button" class="diff-file__name" :aria-expanded="open" @click="open = !open">
         <AppIcon :name="open ? 'chevron-down' : 'chevron-right'" :size="12" />
-        <span class="diff-file__path" :title="file.path">{{ file.path }}</span>
+        <span class="path-line" :title="file.path">{{ file.path }}</span>
       </button>
       <span v-if="what" class="diff-file__quiet">{{ what }}</span>
       <span v-if="count" class="diff-file__quiet">{{ plural(count, 'comment') }}</span>
@@ -148,14 +148,6 @@ watch(() => props.target, async (at) => {
 .diff-file__name > svg {
   flex: none;
   color: var(--ink-4);
-}
-/* The end of a path says more than its beginning. */
-.diff-file__path {
-  overflow: hidden;
-  direction: rtl;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  unicode-bidi: plaintext;
 }
 .diff-file__quiet {
   flex: none;
