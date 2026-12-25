@@ -176,6 +176,8 @@ const age = computed(() => {
   flex-direction: column;
   gap: 20px;
   padding: 16px 20px 24px;
+  /* What sticks to the top of the pane sticks to its edge, over the padding. */
+  --pane-top: -16px;
 }
 .open-task__side {
   padding: 16px 20px 24px;
@@ -209,6 +211,7 @@ const age = computed(() => {
     overscroll-behavior-y: contain;
   }
   .open-task__main {
+    --pane-top: 0px;
     flex: none;
     overflow: visible;
   }

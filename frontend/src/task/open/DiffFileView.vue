@@ -84,7 +84,7 @@ watch(() => props.target, async (at) => {
             <button
               v-if="taskId" type="button" class="diff-line__add" :class="{ on: comments.has(place(line)) }"
               :aria-label="`Comment on line ${line.newLine ?? line.oldLine}`" title="Comment on this line" @click="write(line)"
-            ><AppIcon :name="comments.has(place(line)) ? 'chat' : 'add'" :size="11" /></button>
+            ><span class="diff-line__badge"><AppIcon :name="comments.has(place(line)) ? 'chat' : 'add'" :size="11" /></span></button>
             <!-- The colours come from highlight.js, which escapes the code. -->
             <!-- eslint-disable-next-line vue/no-v-html -->
             <span v-if="colours" class="diff-line__code hljs" v-html="colours[i]" />
@@ -119,7 +119,7 @@ watch(() => props.target, async (at) => {
 }
 .diff-file > header {
   position: sticky;
-  top: 0;
+  top: var(--pane-top, 0px);
   z-index: 1;
   display: flex;
   align-items: center;
@@ -182,13 +182,19 @@ watch(() => props.target, async (at) => {
   color: var(--side);
 }
 .diff-lines {
+  --margin: 0px;
   padding: 4px 0;
   font: 11.5px / 1.6 var(--font-mono);
+}
+/* Where comments can be written, their marks have a strip of their own. */
+.diff-lines--open {
+  --margin: 20px;
 }
 .diff-line {
   position: relative;
   display: grid;
   grid-template-columns: 44px 44px 1fr;
+  padding-left: var(--margin);
 }
 .diff-line.is-add,
 .diff-line.is-del {
@@ -230,39 +236,41 @@ watch(() => props.target, async (at) => {
 .diff-line.is-add > .diff-line__code::before,
 .diff-line.is-del > .diff-line__code::before {
   position: absolute;
-  left: 94px;
+  left: calc(var(--margin) + 94px);
   color: var(--side);
 }
 .diff-line.is-add > .diff-line__code::before { content: "+"; }
 .diff-line.is-del > .diff-line__code::before { content: "−"; }
+/* The button lies over the numbers of the line. */
 .diff-line__add {
   position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--margin) + 88px);
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+.diff-line__badge {
+  position: absolute;
   top: 0;
-  left: 2px;
+  left: 4px;
   display: grid;
   place-items: center;
   width: 18px;
   height: 18px;
-  padding: 0;
-  border: none;
   border-radius: var(--r-xs);
   background: var(--accent);
   color: var(--accent-fg);
   opacity: 0;
-  cursor: pointer;
 }
-.diff-line:hover > .diff-line__add,
-.diff-line__add:focus-visible,
-.diff-line__add.on {
+.diff-line:hover .diff-line__badge,
+.diff-line__add:focus-visible > .diff-line__badge,
+.diff-line__add.on > .diff-line__badge {
   opacity: 1;
 }
-@media (hover: none) {
-  .diff-line__add {
-    opacity: 0.35;
-  }
-}
 .diff-comment {
-  margin: 4px 14px 6px 106px;
+  margin: 4px 14px 6px calc(var(--margin) + 106px);
   font-family: var(--font-sans);
 }
 .diff-comment > textarea {
@@ -295,6 +303,9 @@ watch(() => props.target, async (at) => {
   .diff-line {
     grid-template-columns: 34px 1fr;
   }
+  .diff-line__add {
+    width: calc(var(--margin) + 34px);
+  }
   .diff-line > .diff-line__no:first-child {
     display: none;
   }
@@ -306,7 +317,7 @@ watch(() => props.target, async (at) => {
   }
   .diff-line.is-add > .diff-line__code::before,
   .diff-line.is-del > .diff-line__code::before {
-    left: 40px;
+    left: calc(var(--margin) + 40px);
   }
   .diff-comment {
     margin-left: 14px;

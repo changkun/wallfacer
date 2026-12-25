@@ -55,7 +55,7 @@ const comments = computed(() => replies.of(props.task.id).comments.length);
     <LoadState :of="diff" failed="The changes could not be loaded." :is-empty="() => !files.length">
       <template #empty><p class="changes__quiet">{{ isWorking(task) ? 'The agent has not changed anything yet.' : 'The task has not changed any file.' }}</p></template>
       <template #default>
-        <p v-if="open" class="changes__quiet">Point at a line to comment on it. The comments go to the agent together with your reply.</p>
+        <p v-if="open" class="changes__quiet">Press the number of a line to comment on it. The comments go to the agent together with your reply.</p>
         <template v-for="name in repositories" :key="name">
           <h4 v-if="repositories.length > 1">{{ name }}</h4>
           <DiffFileView v-for="f in files.filter((o) => o.repository === name)" :key="fileKey(f)" :file="f" :task-id="open ? task.id : undefined" :target="target" />

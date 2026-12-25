@@ -30,7 +30,7 @@ While a task runs, its steps appear as they happen: what the agent thinks and sa
 
 ### The changes
 
-**Changes** shows the commits and all changes against the base branch. While the task waits, a press on a line lets you write a comment there. The comments and your reply are sent together, each with its file and line, and the agent goes on.
+**Changes** shows the commits and all changes against the base branch. While the task waits, a press on the number of a line lets you write a comment there. The comments and your reply are sent together, each with its file and line, and the agent goes on.
 
 ![The files that a waiting task has changed, with a comment on one line](images/task-changes.png)
 
