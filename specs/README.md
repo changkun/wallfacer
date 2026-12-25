@@ -76,8 +76,11 @@ Shared Design
   ✅ Selectable Color Themes (clay default + 5 palettes, Appearance tab)
   ✅ Spec Workflow Plugin (spec@latere-ai; no copy in this repository)
   ✅ Console Redesign (how the console looks and what every screen promises)
+  ○ Comments on Any Artifact (sent to an agent; three systems become one)
+  ○ Messages Between Tasks (for every harness)
 
 Cloud Platform - two axes over one Latere platform (api.latere.ai)
+  ○ Local Edge and Server (any sign-in, organizations; no agents on the server)
   ○ Latere Platform Integration (umbrella; one client of the Agents capability)
   Axis A: Coordination plane (Cloud v1, lead; local stays source of truth)
     ◐ Coordination Plane (anchor)  ◐ Connection (built) + Presence (not)
@@ -92,6 +95,7 @@ Cloud Platform - two axes over one Latere platform (api.latere.ai)
 
 Git Workflow - local git; the GitHub half is retired by decision, still in the code
   ✅ Intent-Driven Commits              ○ Task Revert (unbuilt)
+  ○ Landing Queue (merge in order, on this computer or the remote)
   ⊘ GitHub Integration, Brokered Token, Pull Requests on Tasks,
     Repo Selection, Read Surface, Cloud Remote Fix
 
@@ -296,6 +300,8 @@ Specs that serve both tracks. These define interfaces and behaviors that local p
 | [agent-session-vocabulary.md](.archive/shared/agent-session-vocabulary.md) | **Complete** | Both | One name, agent session, for the chat in code and routes (`internal/agentsession/`, `/api/agent/*`), where it had been called planning. The git trailer `Plan-Round:` keeps its name. |
 | [overlay-snapshots.md](.archive/shared/overlay-snapshots.md) | **Archived** | Both | Faster starts of task containers. Archived because agents run on the host, without containers. |
 | [topos-native-harness.md](shared/topos-native-harness.md) | Drafted | Both | Moves every agent that Wallfacer runs onto the rebuilt Topos, with models from Latere or from a provider, and then removes the five command line harnesses. The move is unbuilt; an older Topos can be chosen for a task today. |
+| [comments-on-artifacts.md](shared/comments-on-artifacts.md) | Drafted | Both | Comments on any place of a spec, the changes of a task, a page or a drawing, sent to an agent that makes the next version. One system in place of three. Unbuilt; four questions are open. |
+| [messages-between-tasks.md](shared/messages-between-tasks.md) | Drafted | Both | Tasks that see what the others do and write to each other, and a person who can write to a task at any time. It uses only what every harness has. Unbuilt; three questions are open. |
 | [visual-identity.md](.archive/shared/visual-identity.md) | **Complete** | Both | Umbrella for a look of the console's own: new colors and type, an animated website, and the docs written anew. |
 | ↳ [visual-identity/design-tokens.md](.archive/shared/visual-identity/design-tokens.md) | **Complete** | Both | The colors and typefaces of the new look, as values of the existing tokens. |
 | ↳ [visual-identity/marketing-site.md](.archive/shared/visual-identity/marketing-site.md) | **Complete** | Cloud | The website with animated pictures of the board and the agents, still for people who ask for reduced motion. |
@@ -344,6 +350,7 @@ Specs for one client per Latere service (sandboxes, files, models, tools, each a
 | [claude-managed-agents.md](.archive/cloud/claude-managed-agents.md) | **Archived** | Sending a task to Anthropic's Managed Agents API. Archived because a run on another machine is to go to the Latere platform only. |
 | [antigravity.md](.archive/cloud/antigravity.md) | **Archived** | Sending a task to Google's Antigravity Interactions API. Archived for the same reason. |
 | [cloud-infrastructure.md](cloud/cloud-infrastructure.md) | Drafted | The board itself hosted on the platform, with every agent running there too. Unbuilt, and blocked on whether it ships and on how it would reach repositories. |
+| [local-edge-and-server.md](cloud/local-edge-and-server.md) | Drafted | One core with two parts around it: the edge, which runs agents on the code of one person, and the server, where a team meets. Sign-in through any provider, and organizations of wallfacer itself. Unbuilt; four questions are open. |
 | [data-boundary-enforcement.md](cloud/data-boundary-enforcement.md) | Drafted | What may leave the machine: what the coordination connection carries, and hosted runs. The switch for the connection is built; the tests are not. |
 
 ### Cloud platform dependencies
@@ -391,9 +398,10 @@ Git workflow on tasks. It is local git: every surface (tasks, planning rounds, s
 | ↳ [pull-request.md](.archive/intent/github-integration/pull-request.md) | **Archived** | Creating a task's pull request, its state, and comments on it. Built, then retired with the whole integration; the code is still there. Pushing the branch was never built. |
 | ↳ [cloud-remote-fix.md](.archive/intent/github-integration/cloud-remote-fix.md) | **Archived** | An agent on the platform working on a repository of another git host. Retired; it waits for a connector of the platform. |
 | [task-revert.md](intent/task-revert.md) | Drafted | Takes back everything a finished task has merged, in one action, with an agent for conflicts. Unbuilt. |
+| [landing-queue.md](intent/landing-queue.md) | Drafted | Accepted tasks wait in one visible line and are merged in order, on this computer or on the remote. A conflict goes back to the task and holds up nobody. Unbuilt; three questions are open. |
 | [intent-commits.md](.archive/intent/intent-commits.md) | Complete | Tasks, chats about specs, and saved files each make a git commit that says where it came from and can be reverted. |
 
-Task revert is unbuilt and independent of the others.
+Task revert is unbuilt and uses the landing queue for its commits once that exists.
 
 ---
 
