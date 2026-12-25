@@ -5,6 +5,9 @@ depends_on:
   - specs/cloud/latere-integration/coordination-plane.md
 affects:
   - internal/cli/
+  - internal/edge/
+  - internal/server/
+  - internal/failure/
   - internal/handler/
   - internal/workspace/
   - internal/store/
@@ -24,12 +27,17 @@ dispatched_task_id: null
 # Local Edge and Server: Any Sign-In, Organizations, Separate Work
 
 Wallfacer has two jobs that need different things. On a person's computer it runs
-agents on their code. On a server it brings people together. Today one set of
-handlers does both and asks a flag which one it is. This spec gives each its own
-part around a shared core, lets people sign in through any provider, and gives
-wallfacer organizations of its own.
+agents on their code. On a server it brings people together. This spec gives each
+its own part around a shared core, lets people sign in through any provider, and
+gives wallfacer organizations of its own.
+
+The first two [steps](#steps) are built: each workspace has a board and an address of
+its own, and the two parts are apart. Sign-in and organizations are built as packages
+that no command mounts yet.
 
 ## Problem
+
+As it was before this spec:
 
 - **One open workspace for the whole process.** `workspace.Manager` has one
   current workspace. When one person opens another one, everybody who uses that
@@ -49,8 +57,7 @@ wallfacer organizations of its own.
   not the caller's, so whether a caller may see it is asked in each handler. Seven
   routes did not ask: somebody else could create tasks and routines in a hidden
   workspace, change its automation, read and draw on its whiteboard, and get a shell.
-  They do now, and a test asks every route
-  (`internal/edge/server_workspace_access_test.go`). The next one can still forget.
+  A test asked every route after that, but the next one could still forget.
 
 ## The two parts
 
@@ -73,44 +80,94 @@ where it is. Runs on a remote machine stay the subject of the
 It stays one program. The two commands put different parts around the same core:
 
 ```
-internal/edge     folder window, terminal, server key, keyring, connection to a server
+internal/edge     folder window, terminal, server key, GitHub, shipping, connection to a server
 internal/server   sign-in, sessions, organizations, members, invitations
         \            /
-         the core    boards, tasks, chats, specs, comments; takes a scope, knows no mode
+         the core    boards, tasks, chats, specs, comments; is given a board, knows no mode
 ```
 
-The core imports neither of the others and no library for sign-in. A test checks
-the imports, as one does for `internal/agentgraph` today. `WALLFACER_CLOUD` goes
-away: a route that only one part has is registered by that part.
+The core imports neither of the others and no library for sign-in. `TestParts` in
+`internal/cli` checks the imports. A route that only one part has is registered by
+that part.
+
+### What was decided when it was built
+
+- **`WALLFACER_CLOUD` is gone, and `wallfacer run` refuses to start with it.** The edge
+  is for one person and gives its key to whoever comes from the same computer. Behind
+  a proxy that is every visitor, so a server that was set up for several people must
+  not start quietly as one for a single person.
+- **The core asks the part that runs it, and keeps no copy.** `handler.Host` has three
+  methods: how a person signs in, whether there is a window to choose a folder, and
+  whether there is a server for comments. This replaced setters and fields that
+  repeated what another package knew.
+- **Who asks is an `auth.Identity`**: subject, organization, whether it is a program,
+  whether it administers the installation. The part makes it from its sign-in. The
+  checks for latere.ai are in `internal/auth/latere` and go away when the edge joins a
+  server with a token of that server (step 5).
+- **The keyring stays in `internal/envconfig`**, which the core uses. A key can be in
+  the settings file or in the keyring, and the runner reads both together at each
+  start of an agent. A part of its own for it would take one reading apart. The test of
+  the imports holds that the server contains neither.
+- **GitHub and shipping belong to the edge.** Their credentials are on the computer.
+  Their code is in the core's package and only the edge has the routes.
+- **The server does not mount the core yet.** Question 1 decides what it shows of a
+  board. Until then the table of the core's routes stands in `internal/edge`, and moves
+  out when a second part needs it.
+- **`internal/failure` answers failed requests for both.**
 
 ## Scope: what a request is about
 
 ```go
-// A Scope is who asks, and for which board. Each handler is given one.
-type Scope struct {
-	Person Person
-	Org    OrgID
-	Role   Role
-	Board  *Board // nil for requests that are about no workspace
-}
-
 // A Board is one open workspace with all that belongs to it alone.
 type Board struct {
-	Store    *store.Store
-	Folders  []string
-	Switches Switches // and the breakers of its watchers, its limits,
-	Chats    *agentsession.Runtime // its chats and its routines
+	*Handler // what all boards share: settings, runner, caches
+
+	id    string       // of the workspace
+	key   string       // of its data
+	store *store.Store // its tasks
+	// its chats, routines, switches, breakers, watchers and work in flight
 }
+
+// InWorkspace hands a request to the board of the workspace that its address
+// names. A workspace that the caller may not see is answered like one that does
+// not exist.
+func (h *Handler) InWorkspace(serve func(*Board, http.ResponseWriter, *http.Request)) http.HandlerFunc
 ```
 
-The scope is made in one place, before the handler, from the address:
-`/api/o/{org}/w/{workspace}/tasks/…`. That place looks up the membership and the
-workspace and answers 404 when the person may not see it. A handler cannot forget
-the check, because it has no other way to a store.
+Everything about a workspace has an address of the form
+`/api/o/{org}/w/{workspace}/tasks/…`. One place reads it, looks up the workspace and
+answers 404 when the person may not see it. **Each route about a workspace is a method
+of the board**, and the server does not start when one is not. A handler cannot forget
+the check, because it is given the board only after it.
 
-Two tabs can then show two workspaces, or two organizations. On an edge without a
-sign-in there is one organization, `local`, and one person, its owner, so the
-core has no special case for "nobody".
+The check looks at the workspace and at the organization in the address. Until an edge
+belongs to an organization of wallfacer, the second is `local` while nobody is signed
+in, `personal` for a person without an organization, and else the id that the sign-in
+gives. The role of a member is looked up in the same place once there are members.
+
+Two tabs can show two workspaces, and two organizations once an edge can belong to
+several. What the server remembers of the workspace opened last is for the start of the console, and nothing else.
+
+### How long a board stays open
+
+- It opens with the first request about its workspace. All workspaces are opened once
+  when the server starts, so that their switches and routines work without a visitor.
+- It stays open while something uses it (a request, a stream, work in the background),
+  while a switch is on, a routine has a next time, or a task is in progress,
+  committing or waiting.
+- Otherwise it closes about a minute after the last use.
+- Deleting the workspace closes it at once and ends the requests about it.
+
+The board keeps no copy of the folders. It asks the workspace manager each time, and so
+do its chats.
+
+### One limit for the whole server
+
+Every board follows its own switches, so several work at once. `WALLFACER_MAX_AGENTS`
+bounds them together: 8 unless it is set, 0 for no limit. Further agents wait, and the
+automation starts no task and no test while so many run in all workspaces. A task that a
+person starts by hand asks only the limit of its workspace, because it is one decision
+of somebody who is there.
 
 ## Sign-in
 
@@ -253,9 +310,9 @@ person's repositories is a connection of its own, kept on the edge:
 
 ## Steps
 
-1. **Scope and board.** The workspace is in the address, and what belongs to one
-   workspace leaves `Handler`. Useful on an edge alone: two workspaces in two tabs.
-2. **Two parts.** `internal/edge` and `internal/server`; the flag goes away.
+1. **Scope and board.** Built. The workspace is in the address, and what belongs to one
+   workspace is its board's. Useful on an edge alone: two workspaces in two tabs.
+2. **Two parts.** Built. `internal/edge` and `internal/server`; the flag is gone.
 3. **Sign-in** with `oidc` and `github`, and wallfacer's sessions. Built in
    `internal/signin`, `internal/server` and `frontend/src/server`.
 4. **Organizations**, invitations and the switch. Built in the same places.
@@ -263,15 +320,18 @@ person's repositories is a connection of its own, kept on the edge:
    server's half is built. The edge's half is not: `wallfacer auth login --server`,
    and the token in place of that of Latere at the coordinator.
 
-   Steps 3 to 5 are not reachable yet. `wallfacer web` has to mount them, which
-   waits for step 2.
+   Steps 3 to 5 are not reachable yet. `wallfacer web` has to mount them.
 6. **The board of a team**, in the form that question 1 decides.
 
 ## Tests
 
 - For each route: somebody outside the organization gets 404, for a read and for a
-  write. The test goes through the table of routes, so a new one cannot be missed.
+  write. The test goes through the table of routes, so a new one cannot be missed
+  (`internal/edge/server_workspace_access_test.go`).
 - Two people with two workspaces open do not see each other's changes.
+- The automation of a workspace works while nobody looks at it, and again after a
+  restart. A workspace without work closes.
+- A server that was set up for several people does not start as an edge.
 - Sign-in against a stand-in for a provider that has only what the standard
   requires: an access token that is no JWT, no list of organizations.
 - Two identities with the same email address are two people.
@@ -295,9 +355,8 @@ person's repositories is a connection of its own, kept on the edge:
 2. **Organizations of its own, or those of the provider?** GitHub, Latere and
    Keycloak each have groups of their own shape, and Google has none. Suggested:
    wallfacer's own. Taking over members from a provider can be added.
-3. **Are workspaces that nobody looks at automated?** Today only the open one is.
-   With several boards at once there is no such one. Suggested: each board follows
-   its own switches, and a limit for the whole edge keeps the number of agents in
-   bounds.
-4. **What does `wallfacer run` offer without settings?** Today: sign in to latere.ai.
+3. **Are workspaces that nobody looks at automated?** Answered: yes. Each board follows
+   its own switches, and [one limit](#one-limit-for-the-whole-server) keeps the number of
+   agents in bounds.
+4. **What does `wallfacer run` offer without settings?** At present: sign in to latere.ai.
    Suggested: nothing. An edge needs no sign-in until it joins a server.
