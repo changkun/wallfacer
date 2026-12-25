@@ -5,7 +5,12 @@
 
 package edge
 
-import "net/http"
+import (
+	"net/http"
+
+	"latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/handler"
+)
 
 var failTerminalUnsupported = failure.New(http.StatusNotImplemented, "terminal_unsupported",
 	"The terminal does not run on Windows. Use a terminal of your own in the folder.")
