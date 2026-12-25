@@ -10,17 +10,17 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 
 	"latere.ai/x/wallfacer/internal/workspace"
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/pkg/atomicfile"
+
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/store"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -69,7 +69,7 @@ func writeSiblingManifest(boardDir string, siblingMounts map[string]map[string]s
 	if err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(path, data, 0o600); err != nil {
+	if err := atomicfile.Write(path, data, 0o600); err != nil {
 		return "", err
 	}
 	return path, nil
@@ -225,34 +225,29 @@ func (r *Runner) titleModelFromEnvForSandbox(sb harness.ID) string {
 }
 
 // runTaskAgent runs an agent that works on the task itself. While it runs, its
-// output can be read as the task's live log, and KillContainer stops it.
+// output is in the task's live log, and KillContainer stops it.
 func (r *Runner) runTaskAgent(ctx context.Context, role AgentRole, task *store.Task, prompt string, opts runAgentOpts) (*agentResult, error) {
-	live := livelog.New()
-	r.liveLogs.Store(task.ID, live)
-	defer func() {
-		live.Close()
-		r.liveLogs.Delete(task.ID)
-	}()
-
 	// Until there is a process to ask, stopping the agent ends the wait for a
 	// free place.
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	var stopped atomic.Bool
-	r.stopAgent.Store(task.ID, func() { stopped.Store(true); cancel() })
-	defer r.stopAgent.Delete(task.ID)
+	agent := &workingAgent{stop: cancel}
+	live, leave := r.working.join(task.ID, agent)
+	defer leave()
 	if r.isCancelled(task.ID) {
 		return nil, errStopped
 	}
 
-	opts.Name = "wallfacer-" + slugifyPrompt(prompt, 30) + "-" + task.ID.String()[:8]
+	if opts.Name == "" {
+		opts.Name = "wallfacer-" + slugifyPrompt(prompt, 30) + "-" + task.ID.String()[:8]
+	}
 	opts.Live = live
 	opts.Breaker = r.containerCB
 	opts.Launched = func(h executor.Handle) {
-		r.stopAgent.Store(task.ID, func() { stopped.Store(true); _ = h.Kill() })
+		agent.setStop(func() { _ = h.Kill() }) // never an error
 	}
 	res, err := r.runAgent(ctx, role, task, prompt, opts)
-	if err != nil && stopped.Load() {
+	if err != nil && agent.wasStopped() {
 		err = fmt.Errorf("%w: %w", errStopped, err)
 	}
 	return res, err

@@ -248,7 +248,9 @@ func (r *Runner) runOn(ctx context.Context, sb harness.ID, run agentRun) (*agent
 			var all bytes.Buffer
 			var to io.Writer = &all
 			if run.live != nil {
-				to = io.MultiWriter(&all, run.live)
+				lines := &lineWriter{to: run.live}
+				defer lines.flush()
+				to = io.MultiWriter(&all, lines)
 			}
 			_, _ = io.Copy(to, stream.from) // what was read until then is the output
 			*stream.to = all.Bytes()
