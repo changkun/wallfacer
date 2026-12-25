@@ -12,6 +12,9 @@ cover:
     internal/store/postgres: >-
       the migration runner needs a Postgres beside the suite; the store logic
       it drives is covered in internal/store against the in-memory backend
+    internal/store/postgres/postgrestest: >-
+      it makes databases for tests on a Postgres beside the suite, which only
+      the job database of the CI has; that job runs it
 
 license:
   # The terms and the holder LICENSE states. Neither has a default, because an
