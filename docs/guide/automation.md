@@ -85,7 +85,7 @@ These are the lowest useful values. More critics and rounds find more and cost m
 
 ## When a task fails
 
-Some failures pass by themselves. Such a task goes back to the backlog and is tried again, whether or not a switch is on, but three times at most:
+Some failures pass by themselves. Such a task is started again by itself, whether or not a switch is on, but three times at most:
 
 | What the card says | Kind | Tried again |
 |---|---|---|

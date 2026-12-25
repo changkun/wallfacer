@@ -436,7 +436,8 @@ var ErrNoAutoRetryLeft = errors.New("no automatic retry left")
 
 // AutoRetryTask puts a failed task back in the backlog without a person asking
 // for it, and spends one of its automatic retries. Only ResetTaskForRetry
-// grants new ones.
+// grants new ones. The task gets this moment as its date, so that it starts whether or
+// not the workspace starts tasks by itself: somebody has started this one already.
 func (s *Store) AutoRetryTask(_ context.Context, id uuid.UUID) error {
 	return s.mutateTask(id, func(t *Task) error {
 		if t.Status != TaskStatusFailed || !IsAutoRetryEligible(*t, t.FailureCategory) {
@@ -445,6 +446,7 @@ func (s *Store) AutoRetryTask(_ context.Context, id uuid.UUID) error {
 		t.AutoRetryCount++
 		t.AutoRetryBudget[t.FailureCategory]--
 		t.startOver(t.Prompt, false)
+		t.ScheduledAt = new(time.Now())
 		return nil
 	})
 }

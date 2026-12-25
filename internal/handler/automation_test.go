@@ -510,11 +510,11 @@ func TestAutomation_RetriesPassingFailures(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	a.h.StartAutomation(ctx)
-	waittest.For(t, waitLimit, func() bool { return a.hasEvent(t, passing, store.EventTypeStateChange, string(store.TriggerAutoRetry)) })
+	waittest.For(t, waitLimit, func() bool { return a.status(t, passing) == store.TaskStatusInProgress })
 	cancel()
 	a.settle(t)
-	if got := a.status(t, passing); got != store.TaskStatusBacklog {
-		t.Errorf("status = %s, want the task back in the backlog", got)
+	if !a.hasEvent(t, passing, store.EventTypeStateChange, string(store.TriggerAutoRetry)) {
+		t.Error("the history of the task does not say that it was tried again")
 	}
 	if got := a.status(t, final); got != store.TaskStatusFailed {
 		t.Errorf("status = %s, want a failure of this kind to stay", got)
@@ -552,7 +552,7 @@ func TestAutomation_StopsRetryingAFailureThatStays(t *testing.T) {
 				t.Helper()
 				waittest.For(t, waitLimit, func() bool {
 					task := a.task(t, id)
-					return task.Status == store.TaskStatusBacklog && len(task.RetryHistory) == round
+					return task.Status == store.TaskStatusInProgress && len(task.RetryHistory) == round
 				})
 			}
 
@@ -568,10 +568,11 @@ func TestAutomation_StopsRetryingAFailureThatStays(t *testing.T) {
 			// The answer to a second task shows that the watcher has seen the first.
 			other := a.seed(t, store.TaskStatusFailed, "")
 			must(t, a.s.SetTaskFailureCategory(ctx, other, store.FailureCategoryWorktree))
-			waittest.For(t, waitLimit, func() bool { return a.status(t, other) == store.TaskStatusBacklog })
+			waittest.For(t, waitLimit, func() bool { return a.status(t, other) == store.TaskStatusInProgress })
 			if got := a.status(t, id); got != store.TaskStatusFailed {
 				t.Fatalf("status = %s, want the task left for a person after %d retries", got, last)
 			}
+			must(t, a.s.ForceUpdateTaskStatus(ctx, other, store.TaskStatusCancelled)) // there is room for one
 
 			if rec := a.patch(id, `{"status":"backlog"}`); rec.Code != http.StatusOK {
 				t.Fatalf("retry by a person: %d %s", rec.Code, rec.Body)
@@ -597,7 +598,7 @@ func TestAutomation_RetriesNoCrashWhileAgentsCannotRun(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	a.h.StartAutomation(ctx)
-	waittest.For(t, waitLimit, func() bool { return a.status(t, unsynced) == store.TaskStatusBacklog })
+	waittest.For(t, waitLimit, func() bool { return a.task(t, unsynced).AutoRetryCount == 1 })
 	cancel()
 	a.settle(t)
 	if got := a.status(t, crashed); got != store.TaskStatusFailed {
