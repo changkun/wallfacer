@@ -120,7 +120,11 @@ func (h *Handler) UndoPlanningRound(w http.ResponseWriter, r *http.Request) {
 		// The revert is in history, so the tasks the round dispatched are
 		// cancelled even when the user's edits could not be put back.
 		for _, id := range extractDispatchedTaskIDs(diff) {
-			h.cancelDispatchedTask(ctx, id)
+			if s, ok := h.currentStore(); ok {
+				if err := h.cancelLinkedTask(ctx, s, id.String()); err != nil {
+					slog.Warn("undo: cancel the task of a reverted dispatch", "task", id, "err", err)
+				}
+			}
 		}
 		if stashed {
 			httpjson.Write(w, http.StatusConflict, map[string]any{
@@ -416,31 +420,4 @@ func (h *Handler) undoTaskModeRound(ctx context.Context, w http.ResponseWriter, 
 		"thread_id":      threadID,
 		"mode":           "task",
 	})
-}
-
-// cancelDispatchedTask cancels the board task linked to a dispatched spec
-// when that dispatch is being reverted by undo. Best-effort: logs and
-// returns without error on any failure (missing task, already terminal,
-// cancel error). The spec file's dispatched_task_id is not touched here —
-// the caller has already reverted the frontmatter via git.
-func (h *Handler) cancelDispatchedTask(ctx context.Context, taskID uuid.UUID) {
-	s, ok := h.currentStore()
-	if !ok {
-		return
-	}
-	task, err := s.GetTask(ctx, taskID)
-	if err != nil {
-		slog.Warn("undo: dispatched task not found", "taskID", taskID, "err", err)
-		return
-	}
-	switch task.Status {
-	case store.TaskStatusDone, store.TaskStatusCancelled:
-		return
-	}
-	if err := s.CancelTask(ctx, taskID); err != nil {
-		slog.Warn("undo: cancel dispatched task failed", "taskID", taskID, "err", err)
-		return
-	}
-	h.insertEventOrLog(ctx, taskID, store.EventTypeStateChange,
-		store.NewStateChangeData(task.Status, store.TaskStatusCancelled, store.TriggerUser, nil))
 }

@@ -31,9 +31,9 @@ func transitionSpec(t *testing.T, h *Handler, action, path string) *httptest.Res
 	return doSpecTransition(t, h, map[string]any{"action": action, "path": path})
 }
 
-// specActions lists the single-spec lifecycle actions with a status each can
+// simpleActions lists the single-spec lifecycle actions with a status each can
 // start from and the status it leads to.
-var specActions = []struct {
+var simpleActions = []struct {
 	action   string
 	from, to spec.Status
 	subject  string // commit subject after the spec path
@@ -50,7 +50,7 @@ var specActions = []struct {
 func seedActionSpecs(t *testing.T, ws string) map[string]string {
 	t.Helper()
 	paths := map[string]string{}
-	for _, tc := range specActions {
+	for _, tc := range simpleActions {
 		paths[tc.action] = "specs/local/" + tc.action + ".md"
 		writeTestSpec(t, ws, paths[tc.action], specInStatus(tc.from))
 	}
@@ -68,7 +68,7 @@ func TestSpecRoute_TransitionIsCommitted(t *testing.T) {
 	h, ws := newTestHandlerWithWorkspaces(t)
 	paths := seedActionSpecs(t, ws)
 	writeTestSpec(t, ws, "unrelated.txt", "left alone")
-	for _, tc := range specActions {
+	for _, tc := range simpleActions {
 		t.Run(tc.action, func(t *testing.T) {
 			path := paths[tc.action]
 			rec := transitionSpec(t, h, tc.action, path)
@@ -99,7 +99,7 @@ func TestSpecRoute_TransitionSurvivesFailedCommit(t *testing.T) {
 			h, ws := newTestHandlerWithWorkspaces(t)
 			paths := seedActionSpecs(t, ws)
 			block(t, ws)
-			for _, tc := range specActions {
+			for _, tc := range simpleActions {
 				if name != "index locked" && (tc.action == "stale" || tc.action == "unstale") {
 					continue // the same commit as validate
 				}
@@ -119,12 +119,12 @@ func TestSpecRoute_TransitionSurvivesFailedCommit(t *testing.T) {
 // as it was when the file cannot be replaced.
 func TestSpecRoute_TransitionNeedsAWritableFolder(t *testing.T) {
 	const path = "specs/local/a.md"
-	for _, tc := range specActions {
+	for _, tc := range simpleActions {
 		t.Run(tc.action, func(t *testing.T) {
 			h, ws := newTestHandlerWithWorkspaces(t)
 			writeTestSpec(t, ws, path, specInStatus(tc.from))
 			makeReadOnlyDir(t, filepath.Join(ws, "specs", "local"))
-			wantResponse(t, transitionSpec(t, h, tc.action, path), http.StatusInternalServerError, "update frontmatter")
+			wantResponse(t, transitionSpec(t, h, tc.action, path), http.StatusInternalServerError, "spec_not_saved")
 			if got := readStatus(t, ws, path); got != tc.from {
 				t.Errorf("status on disk = %q, want %q", got, tc.from)
 			}
@@ -134,7 +134,7 @@ func TestSpecRoute_TransitionNeedsAWritableFolder(t *testing.T) {
 		h, ws := newTestHandlerWithWorkspaces(t)
 		writeTestSpec(t, ws, path, "# Notes\n")
 		makeReadOnlyDir(t, filepath.Join(ws, "specs", "local"))
-		wantResponse(t, transitionSpec(t, h, "migrate", path), http.StatusInternalServerError, "migrate "+path)
+		wantResponse(t, transitionSpec(t, h, "migrate", path), http.StatusInternalServerError, "spec_not_saved")
 	})
 }
 
@@ -148,12 +148,12 @@ func TestSpecRoute_TransitionRefusals(t *testing.T) {
 	for _, action := range []string{"archive", "unarchive", "validate", "stale", "unstale", "dismiss-stale", "force-complete", "migrate"} {
 		t.Run(action, func(t *testing.T) {
 			extra := doSpecTransition(t, h, map[string]any{"action": action, "path": broken, "status": "complete"})
-			wantResponse(t, extra, http.StatusBadRequest, "invalid JSON")
-			wantResponse(t, transitionSpec(t, h, action, ""), http.StatusBadRequest, "path must not be empty")
-			wantResponse(t, transitionSpec(t, h, action, "specs/local/none.md"), http.StatusNotFound, "spec file not found in any workspace")
-			wantResponse(t, transitionSpec(t, noWorkspace, action, broken), http.StatusInternalServerError, "no workspaces configured")
+			wantResponse(t, extra, http.StatusBadRequest, "invalid_body")
+			wantResponse(t, transitionSpec(t, h, action, ""), http.StatusBadRequest, "spec_path_missing")
+			wantResponse(t, transitionSpec(t, h, action, "specs/local/none.md"), http.StatusNotFound, "spec_not_found")
+			wantResponse(t, transitionSpec(t, noWorkspace, action, broken), http.StatusServiceUnavailable, "no_workspace")
 			if action != "migrate" { // migrate reads files that are not specs yet
-				wantResponse(t, transitionSpec(t, h, action, broken), http.StatusBadRequest, "parse")
+				wantResponse(t, transitionSpec(t, h, action, broken), http.StatusUnprocessableEntity, "spec_unreadable")
 			}
 		})
 	}
@@ -245,10 +245,10 @@ func TestSpecRoute_ArchiveRefusals(t *testing.T) {
 	}{
 		{"a child does not parse", func(t *testing.T, ws string) {
 			writeTestSpec(t, ws, "specs/local/p/bad.md", unparseableSpec)
-		}, http.StatusBadRequest, "bad.md"},
+		}, http.StatusUnprocessableEntity, "bad.md"},
 		{"the archive folder is a file", func(t *testing.T, ws string) {
 			replaceWithFile(t, filepath.Join(ws, "specs", ".archive"))
-		}, http.StatusInternalServerError, "relocate " + path},
+		}, http.StatusInternalServerError, "spec_not_saved"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -339,7 +339,7 @@ func TestSpecRoute_UnarchiveIntoABlockedFolder(t *testing.T) {
 	h, ws := newTestHandlerWithWorkspaces(t)
 	writeTestSpec(t, ws, "specs/.archive/local/p.md", specInStatus(spec.StatusArchived))
 	replaceWithFile(t, filepath.Join(ws, "specs", "local"))
-	wantResponse(t, transitionSpec(t, h, "unarchive", "specs/local/p.md"), http.StatusInternalServerError, "relocate specs/local/p.md")
+	wantResponse(t, transitionSpec(t, h, "unarchive", "specs/local/p.md"), http.StatusInternalServerError, "spec_not_saved")
 	if _, err := os.Stat(filepath.Join(ws, "specs", ".archive", "local", "p.md")); err != nil {
 		t.Errorf("the archived copy is gone: %v", err)
 	}
@@ -406,7 +406,7 @@ func TestSpecRoute_DismissAll(t *testing.T) {
 		return h, ws
 	}
 	t.Run("no workspace", func(t *testing.T) {
-		wantResponse(t, dismiss(newTestHandler(t)), http.StatusInternalServerError, "no workspaces configured")
+		wantResponse(t, dismiss(newTestHandler(t)), http.StatusServiceUnavailable, "no_workspace")
 	})
 	t.Run("index locked", func(t *testing.T) {
 		h, ws := seed(t)

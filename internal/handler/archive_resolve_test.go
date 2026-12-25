@@ -13,36 +13,6 @@ import (
 	"latere.ai/x/wallfacer/internal/spec"
 )
 
-func TestFindSpecFile_ResolvesArchived(t *testing.T) {
-	ws := t.TempDir()
-	// Only the archived (relocated) copy exists on disk.
-	archAbs := filepath.Join(ws, "specs/.archive/local/foo.md")
-	if err := os.MkdirAll(filepath.Dir(archAbs), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(archAbs, []byte("---\nstatus: archived\n---\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	// Lookup by the LOGICAL path resolves to the archived file.
-	got := findSpecFile([]string{ws}, "specs/local/foo.md")
-	if got != archAbs {
-		t.Errorf("findSpecFile(logical) = %q, want %q", got, archAbs)
-	}
-
-	// A live spec still resolves to its live path (preferred over archive).
-	liveAbs := filepath.Join(ws, "specs/local/bar.md")
-	if err := os.MkdirAll(filepath.Dir(liveAbs), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(liveAbs, []byte("---\nstatus: drafted\n---\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if got := findSpecFile([]string{ws}, "specs/local/bar.md"); got != liveAbs {
-		t.Errorf("findSpecFile(live) = %q, want %q", got, liveAbs)
-	}
-}
-
 func TestResolveSpecArchiveFallback(t *testing.T) {
 	ws := t.TempDir()
 	archAbs := filepath.Join(ws, "specs/.archive/local/foo.md")
@@ -75,7 +45,7 @@ func TestArchiveSpec_RelocatesToArchiveAndBack(t *testing.T) {
 	runGit(t, ws, "commit", "-m", "seed")
 
 	// Archive: the file physically relocates under .archive/ and leaves the live path.
-	w := doTransition(t, h.ArchiveSpec, "specs/local/target.md")
+	w := transitionSpec(t, h, "archive", "specs/local/target.md")
 	if w.Code != http.StatusOK {
 		t.Fatalf("archive status = %d; body: %s", w.Code, w.Body.String())
 	}
@@ -96,7 +66,7 @@ func TestArchiveSpec_RelocatesToArchiveAndBack(t *testing.T) {
 	}
 
 	// Unarchive: moves back to the live path.
-	w2 := doTransition(t, h.UnarchiveSpec, "specs/local/target.md")
+	w2 := transitionSpec(t, h, "unarchive", "specs/local/target.md")
 	if w2.Code != http.StatusOK {
 		t.Fatalf("unarchive status = %d; body: %s", w2.Code, w2.Body.String())
 	}

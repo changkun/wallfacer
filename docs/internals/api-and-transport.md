@@ -127,12 +127,12 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | **Admin** | |
 | `POST /api/admin/rebuild-index` | Rebuild the in-memory search index from disk |
 | **Spec tree & graph** | |
-| `GET /api/specs/tree` | Full spec tree with metadata, progress, and dependency edges |
+| `GET /api/specs/tree` | Full spec tree: per spec its folder, header, progress, whether it can be dispatched and what blocks it |
 | `GET /api/specs/stream` | SSE: spec tree change notifications |
 | `GET /api/graph` | Unified spec+task dependency graph (nodes, typed edges, critical path, blocked set) for Mission Control |
-| `GET /api/specs/stale-candidates` | List specs flagged as potentially stale by the drift pipeline |
+| `GET /api/specs/stale-candidates` | List complete specs whose files changed after the spec was last updated |
 | `POST /api/specs/dismiss-stale-candidates` | Dismiss all pending stale-candidate flags |
-| `POST /api/specs/transition` | Spec lifecycle transition. Body `{action, ...}`: dispatch/undispatch take `paths[]` (and `run` for dispatch) and return per-spec arrays; archive/unarchive take a single path and return `{path, status}` |
+| `POST /api/specs/transition` | Spec lifecycle transition. Body `{action, workspace?, ...}`: dispatch and undispatch take `paths[]` (dispatch also `run`) and return the specs with their tasks, and those left out with a code and a message; every other action takes one `path` and returns `{path, status}` |
 | **Spec comments & coordination** | |
 | `GET /api/spec-comments` | List inline spec comment threads |
 | `POST /api/spec-comments` | Forward a spec-comment op (create/reply/resolve/reopen) up the coordination connection; the coordinator is authoritative and echoes the result over SSE |

@@ -188,8 +188,6 @@ type submitSpecCommentReq struct {
 }
 
 var (
-	failSpecNotFound = newFailure(http.StatusNotFound, "spec_not_found",
-		"This spec does not exist or was moved.")
 	failSpecCommentNotFound = newFailure(http.StatusNotFound, "spec_comment_not_found",
 		"This comment does not exist any more. Reload the comments and try again.")
 )
@@ -418,7 +416,7 @@ func specFilePath(root, specPath string) (string, bool) {
 // containedJoin joins root with parts and returns the cleaned path only when it
 // stays within root. A browser-supplied spec path is attacker-controlled, so a
 // "../" escape must not resolve to a file outside the workspace tree (matching
-// findSpecFile's guard); SubmitSpecComment reads the resolved file directly.
+// spec.Find); SubmitSpecComment reads the resolved file directly.
 func containedJoin(root string, parts ...string) (string, bool) {
 	p, err := relpath.Join(root, filepath.Join(parts...))
 	return p, err == nil

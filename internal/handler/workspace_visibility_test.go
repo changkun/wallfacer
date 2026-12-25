@@ -33,13 +33,13 @@ func TestArchiveSpec_ForbiddenForHiddenWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	body, _ := json.Marshal(map[string]any{"path": "specs/foo.md"}, jsonopt.Write)
+	body, _ := json.Marshal(map[string]any{"action": "archive", "path": "specs/foo.md"}, jsonopt.Write)
 
 	// Personal caller (cannot see the org workspace): 403.
 	personal := httptest.NewRequest(http.MethodPost, "/api/specs/archive", bytes.NewReader(body))
 	personal = personal.WithContext(auth.WithIdentity(personal.Context(), &authkit.Identity{Sub: "u", OrgID: ""}))
 	pw := httptest.NewRecorder()
-	h.ArchiveSpec(pw, personal)
+	h.SpecTransition(pw, personal)
 	if pw.Code != http.StatusForbidden {
 		t.Fatalf("personal caller: expected 403, got %d: %s", pw.Code, pw.Body.String())
 	}
@@ -49,7 +49,7 @@ func TestArchiveSpec_ForbiddenForHiddenWorkspace(t *testing.T) {
 	owner := httptest.NewRequest(http.MethodPost, "/api/specs/archive", bytes.NewReader(body))
 	owner = owner.WithContext(auth.WithIdentity(owner.Context(), &authkit.Identity{Sub: "owner", OrgID: "org-a"}))
 	ow := httptest.NewRecorder()
-	h.ArchiveSpec(ow, owner)
+	h.SpecTransition(ow, owner)
 	if ow.Code == http.StatusForbidden {
 		t.Fatalf("owning org caller should pass the visibility guard, got 403: %s", ow.Body.String())
 	}
@@ -89,7 +89,7 @@ func TestVisibleWorkspaces_LocalIsolatesByPrincipal(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/api/specs/archive", bytes.NewReader([]byte("{}")))
 		req = req.WithContext(ctx)
 		w := httptest.NewRecorder()
-		h.ArchiveSpec(w, req)
+		h.SpecTransition(w, req)
 		if w.Code != http.StatusForbidden {
 			t.Errorf("signed-in %+v: mutation code %d, want 403 (isolated)", id, w.Code)
 		}

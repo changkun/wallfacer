@@ -412,8 +412,9 @@ Each handler file in `internal/handler/` owns a specific concern area. The table
 | `agentsession_tool.go` | Plan task-mode tools, including prompt refinement | `POST /api/agent/tool/update_task_prompt` |
 | `agentsession_threads.go` | Agent session CRUD (list, create, rename, archive, unarchive, activate) | `GET/POST /api/agent/sessions`, `PATCH /api/agent/sessions/{id}` |
 | `planning_undo.go` | Undo the caller session's most recent planning round via `git revert`; cancels board tasks whose `dispatched_task_id` was added in the reverted commit | `POST /api/agent/undo` |
-| `specs.go` | Spec tree with metadata, progress, and archive/unarchive transitions | `GET /api/specs/tree`, `GET /api/specs/stream`, `POST /api/specs/transition` |
-| `specs_dispatch.go` | Atomic dispatch/undispatch pipeline that creates board tasks from validated leaf specs and writes `dispatched_task_id` back into the spec frontmatter | `POST /api/specs/transition` (`action: dispatch\|undispatch`) |
+| `specs.go` | Spec tree with metadata and progress | `GET /api/specs/tree`, `GET /api/specs/stream` |
+| `specs_transition.go` | Every step in the life of a spec; the steps themselves are in `internal/spec` | `POST /api/specs/transition` |
+| `specs_dispatch.go` | Makes board tasks of the specs that `spec.PlanDispatch` allows, and takes them back | `POST /api/specs/transition` (`action: dispatch\|undispatch`) |
 | `terminal.go` | WebSocket terminal relay for the host shell | `GET /api/terminal/ws` |
 | `device_auth.go` | Local device-code sign-in (RFC 8628) against the latere.ai auth service; the done-poll mints the session cookie | `POST /api/auth/device/start`, `GET /api/auth/device/poll`, `POST /api/auth/device/cancel` |
 | `github.go` / `github_auth.go` / `github_write.go` | GitHub connection status and brokered write surfaces | `GET /api/github/auth/status`, `POST /api/github/auth/connect`, `POST /api/github/pulls`, `POST /api/github/comments` |

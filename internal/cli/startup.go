@@ -210,13 +210,13 @@ func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace
 // whether at the start or hours later: finished tasks reach their specs, tasks
 // deleted long ago are purged, and tasks an earlier run left behind go on.
 func prepareStores(ctx context.Context, wsMgr *workspace.Manager, r *runner.Runner) {
-	driftTester := handler.NewRunnerDriftTester(r)
+	driftTester := handler.NewDriftTester(r)
 	retentionDays := tombstoneRetentionDays()
 	wsMgr.OnStoreOpen(func(snap workspace.Snapshot) {
 		logger.Main.Info("store loaded", "path", snap.ScopedDataDir)
 		folders := func() []string { return wsMgr.FoldersForKey(snap.Key) }
 		//nolint:contextcheck // the hook runs when a task finishes and has no caller's context
-		snap.Store.OnDone = handler.SpecCompletionHook(folders, driftTester, nil)
+		snap.Store.OnDone = handler.SpecCompletionHook(folders, driftTester)
 		snap.Store.PurgeExpiredTombstones(retentionDays)
 		r.RecoverOrphanedTasks(ctx, snap.Store)
 	})

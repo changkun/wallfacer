@@ -56,7 +56,7 @@ func TestSpecCommits_Lifecycle(t *testing.T) {
 	if done.SpecSourcePath != b {
 		done = f.tasks(t)[1]
 	}
-	SpecCompletionHook(func() []string { return []string{f.ws} }, nil, nil)(done)
+	SpecCompletionHook(func() []string { return []string{f.ws} }, nil)(done)
 	f.wantCommit(t, b+": mark complete", b)
 	if got := readSpec(t, f.ws, b).Status; got != spec.StatusComplete {
 		t.Errorf("status = %q, want complete", got)

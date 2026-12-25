@@ -75,24 +75,25 @@ func newDispatchTestHandler(t *testing.T) (*Handler, string) {
 	return h, ws
 }
 
-type dispatchResponse struct {
-	Dispatched []dispatchResult `json:"dispatched"`
-	Errors     []dispatchError  `json:"errors"`
-}
-
 func doDispatch(t *testing.T, h *Handler, paths []string, run bool) (*httptest.ResponseRecorder, dispatchResponse) {
 	t.Helper()
-	body := map[string]any{"paths": paths, "run": run}
-	data, _ := json.Marshal(body, jsonopt.Write)
-	req := httptest.NewRequest(http.MethodPost, "/api/specs/dispatch", strings.NewReader(string(data)))
-	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	h.DispatchSpecs(w, req)
-	var resp dispatchResponse
-	if w.Code == http.StatusCreated {
-		_ = json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read)
+	w := doSpecTransition(t, h, map[string]any{"action": "dispatch", "paths": paths, "run": run})
+	if w.Code != http.StatusCreated {
+		return w, dispatchResponse{Errors: refusedSpecs(t, w)}
 	}
-	return w, resp
+	return w, decodeResponse[dispatchResponse](t, w)
+}
+
+// refusedSpecs returns the specs that a refused request lists.
+func refusedSpecs(t *testing.T, w *httptest.ResponseRecorder) []specError {
+	t.Helper()
+	return decodeResponse[struct {
+		Error struct {
+			Details struct {
+				Errors []specError `json:"errors"`
+			} `json:"details"`
+		} `json:"error"`
+	}](t, w).Error.Details.Errors
 }
 
 // doSpecTransition posts a body to the unified SpecTransition entry
@@ -141,7 +142,7 @@ func TestSpecTransition_ArchiveUnarchiveDelegates(t *testing.T) {
 	}
 	var arch specTransitionResponse
 	_ = json.Unmarshal(w.Body.Bytes(), &arch, jsonopt.Read)
-	if arch.Status != string(spec.StatusArchived) {
+	if arch.Status != spec.StatusArchived {
 		t.Errorf("archive status = %q, want %q", arch.Status, spec.StatusArchived)
 	}
 
@@ -283,12 +284,11 @@ func TestDispatchSpecs_RejectsNonValidated(t *testing.T) {
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusBadRequest, w.Body.String())
 	}
-	_ = json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read)
 	if len(resp.Errors) != 1 {
 		t.Fatalf("errors count = %d, want 1", len(resp.Errors))
 	}
-	if !strings.Contains(resp.Errors[0].Error, "drafted") {
-		t.Errorf("error message = %q, should mention status", resp.Errors[0].Error)
+	if resp.Errors[0].Code != "spec_not_validated" {
+		t.Errorf("error = %+v", resp.Errors[0])
 	}
 }
 
@@ -316,12 +316,11 @@ dispatched_task_id: 550e8400-e29b-41d4-a716-446655440000
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusBadRequest, w.Body.String())
 	}
-	_ = json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read)
 	if len(resp.Errors) != 1 {
 		t.Fatalf("errors count = %d, want 1", len(resp.Errors))
 	}
-	if !strings.Contains(resp.Errors[0].Error, "already dispatched") {
-		t.Errorf("error message = %q, should mention already dispatched", resp.Errors[0].Error)
+	if resp.Errors[0].Code != "spec_already_dispatched" {
+		t.Errorf("error = %+v", resp.Errors[0])
 	}
 }
 
@@ -387,9 +386,8 @@ func TestDispatchSpecs_FolderDispatch_RejectsUnvalidatedParent(t *testing.T) {
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusBadRequest, w.Body.String())
 	}
-	_ = json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read)
-	if len(resp.Errors) != 1 || !strings.Contains(resp.Errors[0].Error, "validate it before folder dispatch") {
-		t.Fatalf("errors = %+v, want one mentioning validate-before-folder-dispatch", resp.Errors)
+	if len(resp.Errors) != 1 || resp.Errors[0].Code != "spec_not_validated" {
+		t.Fatalf("errors = %+v, want the parent as not validated", resp.Errors)
 	}
 	// Nothing dispatched — atomic rejection.
 	tasks, _ := h.store.ListTasks(context.Background(), false)
@@ -436,12 +434,11 @@ func TestDispatchSpecs_SpecNotFound(t *testing.T) {
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusBadRequest, w.Body.String())
 	}
-	_ = json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read)
 	if len(resp.Errors) != 1 {
 		t.Fatalf("errors count = %d, want 1", len(resp.Errors))
 	}
-	if !strings.Contains(resp.Errors[0].Error, "not found") {
-		t.Errorf("error message = %q, should mention not found", resp.Errors[0].Error)
+	if resp.Errors[0].Code != "spec_not_found" {
+		t.Errorf("error = %+v", resp.Errors[0])
 	}
 }
 
@@ -472,22 +469,13 @@ func TestDispatchSpecs_Tags(t *testing.T) {
 
 // --- Undispatch tests ---
 
-type undispatchResponse struct {
-	Undispatched []undispatchResult `json:"undispatched"`
-	Errors       []dispatchError    `json:"errors"`
-}
-
 func doUndispatch(t *testing.T, h *Handler, paths []string) (*httptest.ResponseRecorder, undispatchResponse) {
 	t.Helper()
-	body := map[string]any{"paths": paths}
-	data, _ := json.Marshal(body, jsonopt.Write)
-	req := httptest.NewRequest(http.MethodPost, "/api/specs/undispatch", strings.NewReader(string(data)))
-	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	h.UndispatchSpecs(w, req)
-	var resp undispatchResponse
-	_ = json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read)
-	return w, resp
+	w := doSpecTransition(t, h, map[string]any{"action": "undispatch", "paths": paths})
+	if w.Code != http.StatusOK {
+		return w, undispatchResponse{Errors: refusedSpecs(t, w)}
+	}
+	return w, decodeResponse[undispatchResponse](t, w)
 }
 
 func TestUndispatchSpecs_CancelsBacklogTask(t *testing.T) {
@@ -585,8 +573,8 @@ func TestUndispatchSpecs_NotDispatched(t *testing.T) {
 	if len(uresp.Errors) != 1 {
 		t.Fatalf("errors count = %d, want 1", len(uresp.Errors))
 	}
-	if !strings.Contains(uresp.Errors[0].Error, "not dispatched") {
-		t.Errorf("error = %q, should mention not dispatched", uresp.Errors[0].Error)
+	if uresp.Errors[0].Code != "spec_not_dispatched" {
+		t.Errorf("error = %+v", uresp.Errors[0])
 	}
 }
 
@@ -625,7 +613,7 @@ func TestCompletionHook_UpdatesSpecStatus(t *testing.T) {
 	_, ws := newDispatchTestHandler(t)
 	writeTestSpec(t, ws, "specs/local/hooktest.md", testSpecValidated)
 
-	hook := SpecCompletionHook(func() []string { return []string{ws} }, nil, nil)
+	hook := SpecCompletionHook(func() []string { return []string{ws} }, nil)
 	hook(store.Task{
 		SpecSourcePath: "specs/local/hooktest.md",
 	})
@@ -640,12 +628,12 @@ func TestCompletionHook_UpdatesSpecStatus(t *testing.T) {
 }
 
 func TestCompletionHook_NoSpecPath(t *testing.T) {
-	hook := SpecCompletionHook(func() []string { return []string{t.TempDir()} }, nil, nil)
+	hook := SpecCompletionHook(func() []string { return []string{t.TempDir()} }, nil)
 	hook(store.Task{}) // no-op, no crash
 }
 
 func TestCompletionHook_SpecFileNotFound(t *testing.T) {
-	hook := SpecCompletionHook(func() []string { return []string{t.TempDir()} }, nil, nil)
+	hook := SpecCompletionHook(func() []string { return []string{t.TempDir()} }, nil)
 	hook(store.Task{
 		SpecSourcePath: "specs/nonexistent.md",
 	}) // logs warning, no crash
@@ -661,12 +649,11 @@ func TestDispatch_ArchivedSpecRejectedWithMessage(t *testing.T) {
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusBadRequest, w.Body.String())
 	}
-	_ = json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read)
 	if len(resp.Errors) != 1 {
 		t.Fatalf("errors count = %d, want 1", len(resp.Errors))
 	}
-	if !strings.Contains(resp.Errors[0].Error, "unarchive") {
-		t.Errorf("error message = %q, should mention unarchive", resp.Errors[0].Error)
+	if resp.Errors[0].Code != "spec_archived" {
+		t.Errorf("error = %+v", resp.Errors[0])
 	}
 }
 
@@ -738,8 +725,8 @@ func TestDispatch_ArchivedDependencyInBatch(t *testing.T) {
 	if resp.Errors[0].SpecPath != "specs/local/archived.md" {
 		t.Errorf("error spec = %q, want specs/local/archived.md", resp.Errors[0].SpecPath)
 	}
-	if !strings.Contains(resp.Errors[0].Error, "unarchive") {
-		t.Errorf("error message = %q, should mention unarchive", resp.Errors[0].Error)
+	if resp.Errors[0].Code != "spec_archived" {
+		t.Errorf("error = %+v", resp.Errors[0])
 	}
 }
 
@@ -748,7 +735,7 @@ func TestCompletionHook_AlreadyComplete(t *testing.T) {
 	completeSpec := strings.Replace(testSpecValidated, "status: validated", "status: complete", 1)
 	writeTestSpec(t, ws, "specs/local/already.md", completeSpec)
 
-	hook := SpecCompletionHook(func() []string { return []string{ws} }, nil, nil)
+	hook := SpecCompletionHook(func() []string { return []string{ws} }, nil)
 	hook(store.Task{
 		SpecSourcePath: "specs/local/already.md",
 	})
@@ -800,9 +787,12 @@ func TestDispatchSpecs_RunStatusWriteFailureSkipsRunner(t *testing.T) {
 
 	writeTestSpec(t, ws, "specs/local/test.md", testSpecValidated)
 
-	w, _ := doDispatch(t, h, []string{"specs/local/test.md"}, true)
+	w, resp := doDispatch(t, h, []string{"specs/local/test.md"}, true)
 	if w.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want 201; body: %s", w.Code, w.Body.String())
+	}
+	if len(resp.Dispatched) != 1 || len(resp.Errors) != 1 || resp.Errors[0].Code != "spec_task_not_started" {
+		t.Errorf("response = %+v, want the task on the board and that it was not started", resp)
 	}
 
 	// The transition to in_progress failed, so no runner should have launched.

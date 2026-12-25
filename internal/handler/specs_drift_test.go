@@ -20,13 +20,13 @@ type stubTester struct {
 	err     error
 }
 
-func (s stubTester) AssessDrift(_ context.Context, _ DriftTestInput) (spec.DriftVerdict, error) {
+func (s stubTester) AssessDrift(_ context.Context, _ spec.DriftTestInput) (spec.DriftVerdict, error) {
 	return s.verdict, s.err
 }
 
 // runDriftHook seeds a git repo with the given spec files, commits them, and
 // fires the completion hook (drift pipeline enabled) on sourceRel.
-func runDriftHook(t *testing.T, tester DriftTester, sourceRel string, seed func(ws string)) string {
+func runDriftHook(t *testing.T, tester spec.DriftTester, sourceRel string, seed func(ws string)) string {
 	t.Helper()
 	ws := initGitTestRepo(t)
 	seed(ws)
@@ -36,7 +36,6 @@ func runDriftHook(t *testing.T, tester DriftTester, sourceRel string, seed func(
 	hook := SpecCompletionHook(
 		func() []string { return []string{ws} },
 		tester,
-		func() bool { return true },
 	)
 	hook(store.Task{
 		SpecSourcePath:   sourceRel,
@@ -149,8 +148,9 @@ func TestDriftPipeline_SkipsNonValidated(t *testing.T) {
 }
 
 func TestDriftPipeline_ThroughRunnerAdapter(t *testing.T) {
-	// Exercises NewRunnerDriftTester: the hook runs the verdict via the runner
+	// Exercises NewDriftTester: the hook runs the verdict via the runner
 	// interface, not a hand-rolled stub.
+	t.Setenv("WALLFACER_DRIFT_TESTER", "1")
 	ws := initGitTestRepo(t)
 	writeFanoutSpec(t, ws, "source.md", "validated", "Source", nil, []string{"internal/x/"})
 	runGit(t, ws, "add", "specs/")
@@ -163,8 +163,7 @@ func TestDriftPipeline_ThroughRunnerAdapter(t *testing.T) {
 	}
 	hook := SpecCompletionHook(
 		func() []string { return []string{ws} },
-		NewRunnerDriftTester(mock),
-		func() bool { return true },
+		NewDriftTester(mock),
 	)
 	hook(store.Task{SpecSourcePath: "specs/source.md"})
 

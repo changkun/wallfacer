@@ -15,7 +15,7 @@ import (
 
 // GetGraph returns the unified spec+task dependency graph the Map renders and
 // drives. It composes the same principal-scoped sources the spec tree and task
-// list already use — collectSpecTree (workspace-visibility scoped) and
+// list already use — specTree (workspace-visibility scoped) and
 // TasksForPrincipal (org scoped in cloud mode) — then defers all node/edge
 // derivation to the pure internal/graph builder.
 //
@@ -29,7 +29,7 @@ func (h *Handler) GetGraph(w http.ResponseWriter, r *http.Request) {
 	archived := r.URL.Query().Get("archived")
 	includeArchived := archived == "1" || archived == "true"
 
-	tree := h.collectSpecTree(r.Context())
+	tree := h.specTree(r.Context())
 	// Archived tasks are always read: one that is done satisfies those that wait
 	// for it, shown or not.
 	tasks := s.TasksForPrincipal(r.Context(), principalFromRequest(r), true)

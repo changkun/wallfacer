@@ -260,6 +260,18 @@ committed: the commit log already holds that.
 - Sending specs to the board either creates every task or changes nothing. A
   failure halfway left specs linked to tasks that did not exist.
 
+- Sending a spec to the board, taking it back and finishing its task are
+  committed like every other change of a spec. Without that, undoing a chat
+  round could take the task out of the spec again.
+
+- Taking a spec back from the board stops the agent that works on its task.
+  Only the card changed, and the agent went on.
+
+- In a workspace with several folders, a spec opens, changes and is sent to
+  the board in the folder it was chosen in, also when another folder has a spec
+  at the same path. `GET /api/specs/tree` names the folder of each spec in
+  `workspace`, and `POST /api/specs/transition` takes it.
+
 - A task made from a spec carries the track of its spec as a tag.
 
 - A chat answers one message at a time. Two messages sent together could both

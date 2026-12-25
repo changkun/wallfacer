@@ -235,6 +235,202 @@ export interface SpanResult {
   duration_ms: number;
 }
 
+/** Date wraps time.Time for YAML frontmatter dates in YYYY-MM-DD format. */
+export type SpecDate = string;
+
+export interface SpecDispatchResult {
+  dispatched: SpecTask[] | null;
+  errors: SpecRefusal[] | null;
+}
+
+/** Effort is a rough size estimate for a spec's implementation work. */
+export type SpecEffort = 'large' | 'medium' | 'small' | 'xlarge';
+
+/**
+ * specGroup is one workspace folder's spec tree, self-contained so a folder's
+ * Nodes / Progress / Index can never collide with another folder's (two folders
+ * may both have a `local/` track or a `README.md` root). The frontend renders
+ * each group separately, keyed by Workspace.
+ */
+export interface SpecGroup {
+  /** the folder's absolute path */
+  workspace: string;
+  /** the folder's name */
+  label: string;
+  nodes: SpecNode[] | null;
+  progress: Record<string, SpecProgress> | null;
+  index?: SpecIndex;
+}
+
+/** Spec represents a parsed spec document with its YAML frontmatter and body. */
+export interface SpecHeader {
+  title: string;
+  status: SpecStatus;
+  depends_on: string[] | null;
+  affects: string[] | null;
+  effort: SpecEffort;
+  created: SpecDate;
+  updated: SpecDate;
+  author: string;
+  dispatched_task_id: string | null;
+  /**
+   * ImplementationCommit records the task's commit range (base..tip) while a
+   * spec is in testing, set by the drift pipeline on validated → testing and
+   * cleared when the verdict lands. Optional; absent by default.
+   */
+  implementation_commit?: string;
+  /**
+   * TestingPending is a non-status marker set when the drift tester fails
+   * (crash, timeout, malformed output). The spec stays at testing; the value
+   * holds the failure reason for the explorer. Cleared on retry/override.
+   */
+  testing_pending?: string;
+  /** Derived fields (not from YAML). */
+  path: string;
+  track: string;
+  /**
+   * Doc marks a free-form node synthesized from a frontmatter-less markdown
+   * file: render-only, no lifecycle, no status. Never parsed from YAML, so a
+   * real spec cannot set it; BuildTree sets it for files that fail parsing
+   * with [ErrMissingFrontmatter].
+   */
+  doc: boolean;
+}
+
+/**
+ * Index describes a workspace's top-level spec roadmap file
+ * (`specs/README.md`). Distinct from [Spec] because the roadmap has no
+ * frontmatter, no lifecycle, and no dependency edges — it's a plain
+ * markdown document pinned as a first-class entry in the spec explorer.
+ */
+export interface SpecIndex {
+  /**
+   * Path is the roadmap file's location relative to the repo root,
+   * e.g. "specs/README.md". Always ends in "README.md".
+   */
+  path: string;
+  /**
+   * Workspace is the absolute workspace root that owns this index.
+   * Exposed so the frontend can route /api/explorer/file reads to the
+   * right mount when multiple workspaces are active.
+   */
+  workspace: string;
+  /**
+   * Title is the text of the first-level Markdown heading in the
+   * file ("# <Title>") with leading/trailing whitespace trimmed.
+   * Falls back to "Roadmap" when the file has no H1 or is empty.
+   */
+  title: string;
+  /**
+   * Modified is the file's filesystem mtime. Used by the SSE stream
+   * to detect roadmap changes without re-reading the whole file.
+   */
+  modified: string;
+}
+
+/** NodeResponse represents a single spec node in the API response. */
+export interface SpecNode {
+  /**
+   * Workspace is the folder that Path is relative to. Requests about the spec
+   * name it, because two folders can have a spec at the same path.
+   */
+  workspace?: string;
+  path: string;
+  spec: SpecHeader | null;
+  children: string[] | null;
+  is_leaf: boolean;
+  depth: number;
+  /**
+   * Dispatchable is set when dispatching the spec is accepted: for a leaf when
+   * it is validated and has no task, for a parent when that holds for its
+   * leaves, which may be drafts.
+   */
+  dispatchable: boolean;
+  /**
+   * BlockedBy are the dependencies that are open and have no task. The task of
+   * a dispatched spec does not wait for these. It waits for a dependency that
+   * has a task.
+   */
+  blocked_by: string[] | null;
+}
+
+/** Progress tracks completion of leaves in a spec subtree. */
+export interface SpecProgress {
+  /** number of complete leaves in subtree */
+  Complete: number;
+  /** total number of leaves in subtree */
+  Total: number;
+}
+
+/** specError says why one spec of a request was left out. */
+export interface SpecRefusal {
+  spec_path: string;
+  code: string;
+  message: string;
+}
+
+/**
+ * StaleCandidate flags a complete spec whose affects files changed since the
+ * spec was last updated. It is advisory: surfaced in the explorer for a human
+ * to accept (mark stale) or dismiss. No status is mutated automatically.
+ */
+export interface SpecStaleCandidate {
+  /** spec tree path */
+  path: string;
+  /** affects paths that changed since updated */
+  files: string[] | null;
+  /** human-readable summary */
+  reason: string;
+}
+
+export interface SpecStaleCandidates {
+  candidates: SpecStaleCandidate[] | null;
+}
+
+export interface SpecStaleDismissed {
+  /** number of specs */
+  dismissed: number;
+}
+
+/** Status represents the lifecycle state of a spec document. */
+export type SpecStatus = 'archived' | 'complete' | 'drafted' | 'stale' | 'testing' | 'vague' | 'validated';
+
+export interface SpecTask {
+  spec_path: string;
+  task_id: string;
+}
+
+/** specTransitionResponse is the answer to every action on a single spec. */
+export interface SpecTransitionResult {
+  path: string;
+  /** the one the spec has now */
+  status: SpecStatus;
+}
+
+/**
+ * specTreeResponse carries the specs of every folder merged, and apart in
+ * Groups. Each node of either names its folder.
+ */
+export interface SpecTree {
+  nodes: SpecNode[] | null;
+  progress: Record<string, SpecProgress> | null;
+  /**
+   * Index describes the workspace's top-level specs/README.md
+   * roadmap file when one exists in any mounted workspace. Null
+   * otherwise. Distinct from Nodes because the roadmap has no
+   * frontmatter, no lifecycle, and no dependency edges — it's a
+   * plain-markdown index surface that the explorer pins above
+   * the regular spec tree.
+   */
+  index?: SpecIndex;
+  groups: SpecGroup[] | null;
+}
+
+export interface SpecUndispatchResult {
+  undispatched: SpecTask[] | null;
+  errors: SpecRefusal[] | null;
+}
+
 /** Task is the core domain model: a unit of work executed by an agent. */
 export interface Task {
   schema_version: number;

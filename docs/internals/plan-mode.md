@@ -264,30 +264,36 @@ A session is either **spec-mode** (pinned to a spec path via `FocusedSpec`) or *
 
 `internal/handler/specs.go`:
 
-- `GET /api/specs/tree`, calls `collectSpecTree()` which merges `BuildTree` output from every workspace, appends `ResolveIndex` as the roadmap pin, and serializes the whole thing as `spec.TreeResponse`.
-- `GET /api/specs/stream`, SSE. Emits one `event: snapshot` immediately, then polls `collectSpecTree` every 3 seconds and emits a new snapshot only when the JSON differs from the previous one. Keepalive heartbeats fire every `constants.SSEKeepaliveInterval`. Roadmap changes flow through this same path because `TreeResponse.Index` is part of the diffed payload, any mtime or title change drives a new event.
+- `GET /api/specs/tree` answers `specTree()`: the tree of every folder of the workspace, merged and once more per folder in `groups`. Each node names its folder in `workspace`, because two folders can have a spec at the same path. `dispatchable` and `blocked_by` say whether the spec can go to the board and which open dependencies have no task yet; dispatch follows the same rule (`Tree.CheckDispatch`).
+- `GET /api/specs/stream`, SSE. Emits one `event: snapshot` immediately, then reads the tree every 3 seconds and emits a new snapshot only when the JSON differs from the previous one. Keepalive heartbeats fire every `constants.SSEKeepaliveInterval`. A change of the roadmap's title or time is part of the snapshot too.
+
+### Spec Transitions
+
+`internal/spec` owns what happens to a spec file; it knows nothing of requests and is tested without them. `spec.Find(folders, path)` returns a `File`, and its methods `SetStatus`, `Archive`, `Unarchive`, `Assess` and the others each make one change and commit it. `internal/handler/specs_transition.go` decodes `POST /api/specs/transition`, picks the action and turns an error of the package into the answer. The body can name the folder in `workspace`; without it the first folder that has the path is used.
 
 ### Dispatch Pipeline
 
-`internal/handler/specs_dispatch.go` turns a set of validated specs into board tasks atomically. Either every spec is linked to a task or no spec is changed: the specs are written first, all or none, and put back as they were when a task cannot be created.
+`spec.PlanDispatch` and `internal/handler/specs_dispatch.go` turn a set of validated specs into board tasks. Either every spec is linked to a task or no spec is changed: the specs are written first, all or none, and put back as they were when a task cannot be created.
 
 ```mermaid
 flowchart LR
-    P1["Phase 1<br/>Resolve + validate paths<br/>status=validated, unarchived,<br/>leaf, not dispatched"] --> P2["Phase 2<br/>Pre-assign UUIDs<br/>resolve intra-batch deps<br/>fall back to dispatched IDs<br/>skip archived deps"]
-    P2 --> P3["Phase 3<br/>Write dispatched_task_id<br/>and status into every spec<br/>none is written on a failure"]
-    P3 --> P4["Phase 4<br/>CreateTaskWithOptions<br/>on a failure delete the tasks<br/>and restore the specs"]
-    P4 --> P5["Phase 5 (optional)<br/>if req.Run:<br/>UpdateTaskStatus → in_progress<br/>runner.RunBackground"]
+    P1["PlanDispatch<br/>find and check the specs,<br/>a parent becomes its leaves,<br/>assign task IDs,<br/>resolve dependencies"] --> P2["Link<br/>write dispatched_task_id<br/>and status into every spec<br/>none is written on a failure"]
+    P2 --> P3["store.CreateTasks<br/>all or none; on a failure<br/>the specs are put back"]
+    P3 --> P4["Commit<br/>the specs that changed"]
+    P4 --> P5["if run is set<br/>UpdateTaskStatus → in_progress<br/>runner.RunBackground"]
 ```
 
-Every task carries `SpecSourcePath` so the completion hook can find its way back. `SpecCompletionHook(workspaceFn)` returns a `func(store.Task)` wired into `store.OnDone`: when a dispatched task reaches `done`, the hook resolves the spec via `findSpecFile(workspaces, task.SpecSourcePath)` and flips its frontmatter to `status: complete` with an updated date. A nil `SpecSourcePath` is the no-op case for non-dispatched tasks.
+A path that cannot be dispatched is left out and listed under `errors` with a code and a message. When one of the paths is a parent, or no spec is left, nothing is dispatched and the list is in the `details` of the failure.
 
-`UndispatchSpecs` is the inverse: cancel the linked task (when cancellable), then clear `dispatched_task_id` and reset the spec to `validated`.
+Every task carries `SpecSourcePath` so the completion hook can find its way back. `SpecCompletionHook(folders, tester)` returns the callback for `store.OnDone`. It takes the spec that names the task, in whichever folder, and calls `File.Complete`, or `File.Assess` when there is a drift tester.
+
+Undispatch is the inverse: it cancels the linked task and stops its agent, clears `dispatched_task_id` and commits. A spec whose task cannot be cancelled keeps the link.
 
 ### Archive / Unarchive
 
-`ArchiveSpec` collects the primary spec plus every non-archived descendant under its companion directory (`collectArchiveTargets` walks the `foo/` subtree for a `foo.md` target). The whole cascade is rejected if any target has a live `dispatched_task_id` (409 Conflict) or an invalid status transition (422 Unprocessable Entity). On success, every target moves below `specs/.archive/`, its frontmatter is flipped to `archived`, and exactly the files that moved are recorded in a single commit with subject `<relPath>: archive` or `<relPath>: archive (1 + N descendants)`, the pinned subject prefix is what unarchive greps for.
+`File.Archive` takes the spec and every spec below it that is not archived. The whole cascade is refused if one of them has an open task (409) or cannot become archived from its status (422). Every file moves below `specs/.archive/` with the status `archived`, and exactly the files that moved are in one commit with the subject `<path>: archive` or `<path>: archive (1 + N descendants)`. Unarchive looks for that subject.
 
-`UnarchiveSpec` locates the archive commit via `git log --format=%H -1 --grep '^<relPath>: archive' -- <relPath>` and reverts it with `gitcommit.Revert`. A successful revert restores every descendant's pre-archive status losslessly. Uncommitted edits to the reverted files are put back on top; when they do not fit, the answer is 409 and they stay in the git stash. If the grep finds nothing (the spec was archived by hand, outside the UI) or the revert hits a conflict, the handler falls back to a single-spec `archived → drafted` transition, which moves the file back to its place.
+`File.Unarchive` finds the commit and reverts it with `gitcommit.Revert`, which brings back the status that every spec had. Uncommitted edits to the reverted files are put back on top; when they do not fit, the answer is 409 and they stay in the git stash. If there is no such commit (the spec was archived by hand) or the revert conflicts, the one spec moves back as `drafted`. The answer names the status that the spec has now.
 
 ### Commits of Specs
 
@@ -357,7 +363,7 @@ Every planning round carries three commit attributes:
 
 `gitcommit.Revert` undoes the commit. It stashes the user's uncommitted edits to the files of that commit, reverts them, commits with a subject of the form `planning(plan): revert round <N>` (so that `revertedRoundFromSubject` can identify reverts on future walks) and the trailers `Plan-Round: <next>` and `Plan-Thread: <id>`, and puts the edits back. On a conflict nothing changes and the handler returns **409**.
 
-After the revert commits, `extractDispatchedTaskIDs(diff)` greps the reverted diff for added lines of the form `+dispatched_task_id: <uuid>`, and `cancelDispatchedTask` cancels each one (best-effort, missing or terminal tasks are logged and skipped). When the user's edits do not fit on the reverted files, the round is undone all the same, and the answer is 409 with the edits kept in the stash.
+After the revert commits, `extractDispatchedTaskIDs(diff)` greps the reverted diff for added lines of the form `+dispatched_task_id: <uuid>`, and `cancelLinkedTask` cancels each one and stops its agent; missing and finished tasks are skipped. When the user's edits do not fit on the reverted files, the round is undone all the same, and the answer is 409 with the edits kept in the stash.
 
 ## Frontend
 

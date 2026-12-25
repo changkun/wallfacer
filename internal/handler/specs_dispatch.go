@@ -4,564 +4,231 @@
 package handler
 
 import (
-	"bytes"
-	"encoding/json/v2"
+	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
-	"os"
-	"path/filepath"
-	"time"
-
-	"latere.ai/x/pkg/relpath"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// SpecTransition is the unified entry point for the four spec lifecycle
-// actions (POST /api/specs/transition). It reads the `action`
-// discriminator from the request body and delegates to the existing
-// per-action handler, which re-decodes the body for its own fields.
-// Response envelopes stay per-action: dispatch/undispatch return
-// per-spec arrays; archive/unarchive return a single
-// specTransitionResponse.
-func (h *Handler) SpecTransition(w http.ResponseWriter, r *http.Request) {
-	raw, err := io.ReadAll(r.Body)
-	if err != nil {
-		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-			httpjson.Write(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "request body too large"})
-			return
-		}
-		http.Error(w, "read body: "+err.Error(), http.StatusBadRequest)
-		return
-	}
+var (
+	failSpecsNotDispatched = newFailure(http.StatusBadRequest, "spec_dispatch_refused",
+		"Nothing was sent to the board. Each spec that stood in the way is listed with its reason.")
+	failSpecsNotUndispatched = newFailure(http.StatusBadRequest, "spec_undispatch_refused",
+		"Nothing was taken back from the board. Each spec is listed with its reason.")
 
-	var probe struct {
-		Action string `json:"action"`
-	}
-	if err := json.Unmarshal(raw, &probe, jsonopt.Read); err != nil {
-		http.Error(w, "invalid JSON: "+err.Error(), http.StatusBadRequest)
-		return
-	}
+	// The reasons that are given for a single spec.
+	failSpecArchived = newFailure(http.StatusUnprocessableEntity, "spec_archived",
+		"This spec is archived. Unarchive it first.")
+	failSpecComplete = newFailure(http.StatusUnprocessableEntity, "spec_complete",
+		"This spec is complete already. Mark it stale first if it has to be built again.")
+	failSpecNotValidated = newFailure(http.StatusUnprocessableEntity, "spec_not_validated",
+		"This spec is not validated. Validate it first.")
+	failSpecDispatched = newFailure(http.StatusUnprocessableEntity, "spec_already_dispatched",
+		"This spec has a task on the board already.")
+	failSpecNoLeaves = newFailure(http.StatusUnprocessableEntity, "spec_without_leaves",
+		"There is no spec below this one that can become a task.")
+	failSpecNotDispatched = newFailure(http.StatusUnprocessableEntity, "spec_not_dispatched",
+		"This spec has no task on the board.")
+	failSpecTaskNotCancelled = newFailure(http.StatusInternalServerError, "spec_task_not_cancelled",
+		"The task of this spec could not be cancelled, so the spec keeps it. Try again.")
+	failSpecTaskNotStarted = newFailure(http.StatusInternalServerError, "spec_task_not_started",
+		"The task is on the board but could not be started. Start it there.")
+)
 
-	// Reset the body so the delegated handler can decode its own fields.
-	r.Body = io.NopCloser(bytes.NewReader(raw))
-
-	switch probe.Action {
-	case "dispatch":
-		h.DispatchSpecs(w, r)
-	case "undispatch":
-		h.UndispatchSpecs(w, r)
-	case "archive":
-		h.ArchiveSpec(w, r)
-	case "unarchive":
-		h.UnarchiveSpec(w, r)
-	case "validate":
-		h.ValidateSpecTransition(w, r)
-	case "stale":
-		h.MarkStaleTransition(w, r)
-	case "unstale":
-		h.UnstaleSpec(w, r)
-	case "dismiss-stale":
-		h.DismissStaleCandidate(w, r)
-	case "force-complete":
-		h.ForceCompleteSpec(w, r)
-	case "migrate":
-		h.MigrateSpec(w, r)
-	default:
-		http.Error(w, "action must be one of: dispatch, undispatch, archive, unarchive, validate, stale, unstale, dismiss-stale, force-complete, migrate", http.StatusBadRequest)
-	}
+// specError says why one spec of a request was left out.
+//
+//ts:export SpecRefusal
+type specError struct {
+	SpecPath string `json:"spec_path"`
+	Code     string `json:"code"`
+	Message  string `json:"message"`
 }
 
-type dispatchRequest struct {
-	Action string   `json:"action,omitempty"` // discriminator from SpecTransition; ignored here
-	Paths  []string `json:"paths"`
-	Run    bool     `json:"run"`
-}
-
-type dispatchResult struct {
+//ts:export SpecTask
+type specTask struct {
 	SpecPath string `json:"spec_path"`
 	TaskID   string `json:"task_id"`
 }
 
-type dispatchError struct {
-	SpecPath string `json:"spec_path"`
-	Error    string `json:"error"`
+//ts:export SpecDispatchResult
+type dispatchResponse struct {
+	Dispatched []specTask  `json:"dispatched"`
+	Errors     []specError `json:"errors"`
 }
 
-// resolvedSpec holds a parsed spec along with its absolute filesystem path.
-type resolvedSpec struct {
-	spec     *spec.Spec
-	absPath  string
-	relPath  string   // original path from request (e.g. "specs/local/foo.md")
-	taskDeps []string // resolved task dependency UUIDs
+//ts:export SpecUndispatchResult
+type undispatchResponse struct {
+	Undispatched []specTask  `json:"undispatched"`
+	Errors       []specError `json:"errors"`
 }
 
-// promoteTarget is a non-leaf spec marked validated as part of folder dispatch.
-type promoteTarget struct {
-	relPath string
-	absPath string
-}
-
-// dispatchExpansion is the result of expanding requested paths into the
-// concrete leaves to dispatch. A leaf path passes through unchanged; a
-// non-leaf path expands to its subtree leaves and contributes its drafted
-// non-leaf descendants to promote.
-type dispatchExpansion struct {
-	leafPaths  []string        // dedup'd leaf relPaths to dispatch
-	promote    []promoteTarget // drafted non-leaves to mark validated
-	fromFolder map[string]bool // leaf relPaths that came from a non-leaf expansion
-	errs       []dispatchError // non-leaf expansion failures
-	folderMode bool            // true if any requested path was a non-leaf
-}
-
-// expandDispatchPaths turns requested paths into the leaf paths to dispatch.
-// Leaf paths (and unresolvable paths, which the validation loop reports) pass
-// through. A non-leaf path must be validated first; it expands to its subtree
-// leaves, and its drafted non-leaf descendants are collected for promotion to
-// validated. Folder dispatch is atomic: the caller rejects the whole request
-// if errs is non-empty.
-func (h *Handler) expandDispatchPaths(workspaces []string, paths []string) dispatchExpansion {
-	exp := dispatchExpansion{fromFolder: make(map[string]bool)}
-	seen := make(map[string]bool)
-	addLeaf := func(p string) {
-		if !seen[p] {
-			seen[p] = true
-			exp.leafPaths = append(exp.leafPaths, p)
-		}
+// newSpecError lists a spec with the reason for leaving it out. A fault of the
+// server is logged, because the answer to the request does not tell of it.
+func newSpecError(path string, why *refusal) specError {
+	if why.failure.status >= http.StatusInternalServerError {
+		logger.Handler.Error("spec left out of a request", "spec", path, "code", why.failure.code, "error", why.cause)
 	}
-	promoted := make(map[string]bool)
-
-	for _, p := range paths {
-		absPath := findSpecFile(workspaces, p)
-		if absPath == "" || spec.IsLeafPath(absPath) {
-			// Not found or a leaf — let the validation loop handle it.
-			addLeaf(p)
-			continue
-		}
-
-		// Non-leaf: folder dispatch.
-		exp.folderMode = true
-		s, err := spec.ParseFile(absPath)
-		if err != nil {
-			exp.errs = append(exp.errs, dispatchError{p, fmt.Sprintf("parse error: %v", err)})
-			continue
-		}
-		if s.Status != spec.StatusValidated {
-			exp.errs = append(exp.errs, dispatchError{p,
-				fmt.Sprintf("non-leaf spec status is %q — validate it before folder dispatch", s.Status)})
-			continue
-		}
-
-		ws := findWorkspaceRoot(workspaces, absPath)
-		tree, err := spec.BuildTree(filepath.Join(ws, "specs"))
-		if err != nil {
-			exp.errs = append(exp.errs, dispatchError{p, fmt.Sprintf("build spec tree: %v", err)})
-			continue
-		}
-		leaves, nonLeaves := spec.SubtreeSpecs(tree, p)
-		if len(leaves) == 0 {
-			exp.errs = append(exp.errs, dispatchError{p, "no dispatchable leaves in subtree"})
-			continue
-		}
-		for _, lf := range leaves {
-			addLeaf(lf.Key)
-			exp.fromFolder[lf.Key] = true
-		}
-		for _, nl := range nonLeaves {
-			if nl.Value == nil || nl.Value.Status != spec.StatusDrafted || promoted[nl.Key] {
-				continue
-			}
-			promoted[nl.Key] = true
-			exp.promote = append(exp.promote, promoteTarget{
-				relPath: nl.Key,
-				absPath: findSpecFile(workspaces, nl.Key),
-			})
-		}
-	}
-	return exp
+	return specError{SpecPath: path, Code: why.failure.code, Message: why.failure.message}
 }
 
-// DispatchSpecs creates board tasks from validated specs atomically.
-// For each spec path, it reads and validates the spec, creates a task with
-// the spec body as the prompt, and writes the task ID back to the spec's
-// YAML frontmatter. Both task creation and frontmatter update succeed or
-// both are rolled back.
-func (h *Handler) DispatchSpecs(w http.ResponseWriter, r *http.Request) {
-	if !h.requireVisibleWorkspace(w, r) {
-		return
-	}
-	req, ok := httpjson.DecodeBody[dispatchRequest](w, r)
-	if !ok {
-		return
-	}
-
+// dispatchSpecs makes a task of each spec, with the text of the spec as its
+// prompt, and links the spec to it. Specs that cannot be dispatched are left out
+// and listed, unless one of the paths is a parent: then it is all or nothing.
+func (h *Handler) dispatchSpecs(w http.ResponseWriter, r *http.Request, folders []string, req *specTransitionRequest) {
 	if len(req.Paths) == 0 {
-		http.Error(w, "paths must not be empty", http.StatusBadRequest)
+		fail(w, r, failSpecPathMissing, nil)
 		return
 	}
-
-	workspaces := h.currentWorkspaces()
-	if len(workspaces) == 0 {
-		http.Error(w, "no workspaces configured", http.StatusInternalServerError)
+	plan := spec.PlanDispatch(folders, req.Paths)
+	refused := make([]specError, 0, len(plan.Refused))
+	for _, ref := range plan.Refused {
+		refused = append(refused, newSpecError(ref.Path, specRefusal(ref.Err)))
+	}
+	if len(plan.Specs) == 0 || (plan.Whole && len(refused) > 0) {
+		failWith(w, r, failSpecsNotDispatched, nil, map[string]any{"errors": refused})
 		return
 	}
-
-	// Phase 0: Expand non-leaf paths into their subtree leaves (folder
-	// dispatch). Leaf paths pass through unchanged.
-	exp := h.expandDispatchPaths(workspaces, req.Paths)
-	if exp.folderMode && len(exp.errs) > 0 {
-		// Folder dispatch is atomic: reject the whole request, dispatch nothing.
-		httpjson.Write(w, http.StatusBadRequest, map[string]any{
-			"dispatched": []dispatchResult{},
-			"errors":     exp.errs,
-		})
-		return
-	}
-
-	// Phase 1: Resolve and validate all specs.
-	resolved := make([]resolvedSpec, 0, len(exp.leafPaths))
-	errs := exp.errs
-
-	// Track which paths are in this batch for intra-batch dependency resolution.
-	batchPaths := make(map[string]int) // relPath → index in resolved
-	for _, p := range exp.leafPaths {
-		batchPaths[p] = -1 // placeholder, updated after validation
-	}
-
-	for _, relPath := range exp.leafPaths {
-		absPath := findSpecFile(workspaces, relPath)
-		if absPath == "" {
-			errs = append(errs, dispatchError{relPath, "spec file not found in any workspace"})
-			continue
-		}
-
-		s, err := spec.ParseFile(absPath)
-		if err != nil {
-			errs = append(errs, dispatchError{relPath, fmt.Sprintf("parse error: %v", err)})
-			continue
-		}
-
-		switch err := s.CheckDispatch(exp.fromFolder[relPath]); {
-		case errors.Is(err, spec.ErrArchived):
-			errs = append(errs, dispatchError{relPath, fmt.Sprintf("spec status is %q — unarchive the spec first before dispatching", s.Status)})
-			continue
-		case errors.Is(err, spec.ErrNotValidated):
-			errs = append(errs, dispatchError{relPath, fmt.Sprintf("spec status is %q, must be %q", s.Status, spec.StatusValidated)})
-			continue
-		case err != nil:
-			errs = append(errs, dispatchError{relPath, "spec already dispatched (dispatched_task_id is set)"})
-			continue
-		}
-
-		batchPaths[relPath] = len(resolved)
-		resolved = append(resolved, resolvedSpec{
-			spec:    s,
-			absPath: absPath,
-			relPath: relPath,
-		})
-	}
-
-	// Folder dispatch is atomic: if any expanded leaf failed validation,
-	// reject the whole request and create nothing. Direct leaf dispatch keeps
-	// its best-effort behavior (dispatch the valid specs, report the rest).
-	if exp.folderMode && len(errs) > 0 {
-		httpjson.Write(w, http.StatusBadRequest, map[string]any{
-			"dispatched": []dispatchResult{},
-			"errors":     errs,
-		})
-		return
-	}
-
-	if len(resolved) == 0 {
-		httpjson.Write(w, http.StatusBadRequest, map[string]any{
-			"dispatched": []dispatchResult{},
-			"errors":     errs,
-		})
-		return
-	}
-
 	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
-
-	// Phase 2: Resolve dependencies.
-	// For each spec's depends_on, check if the dependency is in this batch
-	// (use pre-assigned UUID) or already dispatched (use existing task ID).
-	preAssignedIDs := make([]uuid.UUID, len(resolved))
-	for i := range resolved {
-		preAssignedIDs[i] = uuid.New()
-	}
-
-	for i, rs := range resolved {
-		var deps []string
-		for _, depPath := range rs.spec.DependsOn {
-			// Check if dependency is in the current batch.
-			if idx, ok := batchPaths[depPath]; ok && idx >= 0 {
-				deps = append(deps, preAssignedIDs[idx].String())
-				continue
-			}
-			// Check if dependency spec is already dispatched.
-			depAbsPath := findSpecFile(workspaces, depPath)
-			if depAbsPath == "" {
-				continue // dependency not found, skip
-			}
-			depSpec, err := spec.ParseFile(depAbsPath)
-			if err != nil {
-				continue
-			}
-			if depSpec.Settled() {
-				continue
-			}
-			if depSpec.DispatchedTaskID != nil {
-				deps = append(deps, *depSpec.DispatchedTaskID)
-			}
-			// If dependency exists but isn't dispatched, no blocker is added.
-		}
-		resolved[i].taskDeps = deps
-	}
-
-	// Phase 3: Link the specs to their tasks and mark them, and the drafted
-	// parents between them, validated. Every spec is written or none is.
-	now := time.Now()
-	edits := make([]spec.Edit, 0, len(resolved)+len(exp.promote))
-	for i, rs := range resolved {
-		edits = append(edits, spec.Edit{Path: rs.absPath, Updates: map[string]any{
-			"dispatched_task_id": preAssignedIDs[i].String(),
-			"status":             string(spec.StatusValidated),
-			"updated":            now,
-		}})
-	}
-	for _, pt := range exp.promote {
-		edits = append(edits, spec.Edit{Path: pt.absPath, Updates: map[string]any{
-			"status":  string(spec.StatusValidated),
-			"updated": now,
-		}})
-	}
-	restoreSpecs, err := spec.UpdateAll(edits)
+	undo, err := plan.Link()
 	if err != nil {
-		http.Error(w, "write the specs: "+err.Error(), http.StatusInternalServerError)
+		fail(w, r, failSpecNotSaved, err)
 		return
 	}
-
-	// Phase 4: Create the tasks.
-	options := make([]store.TaskCreateOptions, len(resolved))
-	for i, rs := range resolved {
-		tags := []string{"spec-dispatched"}
-		if track := spec.Track(rs.relPath); track != "" {
-			tags = append(tags, track)
-		}
-		options[i] = store.TaskCreateOptions{
-			ID:             preAssignedIDs[i],
-			Prompt:         rs.spec.Body,
-			Timeout:        60,
-			Tags:           tags,
-			SpecSourcePath: rs.relPath,
-			DependsOn:      rs.taskDeps,
-		}
-	}
-	tasks, err := s.CreateTasks(r.Context(), options)
+	tasks, err := s.CreateTasks(r.Context(), dispatchedTasks(plan))
 	if err != nil {
-		http.Error(w, errors.Join(fmt.Errorf("create the tasks: %w", err), restoreSpecs()).Error(), http.StatusInternalServerError)
+		fail(w, r, failTaskNotSaved, errors.Join(err, undo()))
 		return
 	}
-	changed := make([]string, 0, len(edits))
-	for _, e := range edits {
-		changed = append(changed, e.Path)
-	}
-	commitSpecFiles(r.Context(), workspaces, "dispatch", changed)
-	for _, task := range tasks {
+	plan.Commit(r.Context())
+
+	dispatched := make([]specTask, len(tasks))
+	for i, task := range tasks {
 		h.insertEventOrLog(r.Context(), task.ID, store.EventTypeStateChange,
 			store.NewStateChangeData("", store.TaskStatusBacklog, store.TriggerUser, nil))
 		h.runner.GenerateTitleBackground(task.ID, task.Prompt)
-	}
-
-	// Phase 5: If run is true, transition tasks to in_progress.
-	if req.Run {
-		for i := range resolved {
-			if err := s.UpdateTaskStatus(r.Context(), tasks[i].ID, store.TaskStatusInProgress); err != nil {
-				// The store write did not persist; do not emit a state-change
-				// event for a transition that never happened, and do not launch
-				// a runner for a task the store still believes is in backlog.
-				logger.Handler.Error("dispatch: failed to transition task to in_progress",
-					"task", tasks[i].ID, "spec", resolved[i].relPath, "error", err)
-				continue
-			}
-			h.insertEventOrLog(r.Context(), tasks[i].ID, store.EventTypeStateChange,
-				store.NewStateChangeData(store.TaskStatusBacklog, store.TaskStatusInProgress, store.TriggerUser, nil))
-			h.runner.RunBackground(tasks[i].ID, resolved[i].spec.Body, "", false)
+		dispatched[i] = specTask{SpecPath: task.SpecSourcePath, TaskID: task.ID.String()}
+		if !req.Run {
+			continue
+		}
+		if err := h.startDispatched(r.Context(), s, task); err != nil {
+			refused = append(refused, newSpecError(task.SpecSourcePath, &refusal{failure: failSpecTaskNotStarted, cause: err}))
 		}
 	}
+	httpjson.Write(w, http.StatusCreated, dispatchResponse{Dispatched: dispatched, Errors: refused})
+}
 
-	// Build response.
-	dispatched := make([]dispatchResult, len(resolved))
-	for i, rs := range resolved {
-		dispatched[i] = dispatchResult{
-			SpecPath: rs.relPath,
-			TaskID:   tasks[i].ID.String(),
+// dispatchedTasks describes the tasks that a plan makes.
+func dispatchedTasks(plan spec.DispatchPlan) []store.TaskCreateOptions {
+	options := make([]store.TaskCreateOptions, len(plan.Specs))
+	for i, p := range plan.Specs {
+		tags := []string{"spec-dispatched"}
+		if track := spec.Track(p.File.Path); track != "" {
+			tags = append(tags, track)
+		}
+		options[i] = store.TaskCreateOptions{
+			ID:             p.TaskID,
+			Prompt:         p.Spec.Body,
+			Timeout:        60,
+			Tags:           tags,
+			SpecSourcePath: p.File.Path,
+			DependsOn:      p.WaitsFor,
 		}
 	}
-
-	httpjson.Write(w, http.StatusCreated, map[string]any{
-		"dispatched": dispatched,
-		"errors":     errs,
-	})
+	return options
 }
 
-type undispatchRequest struct {
-	Action string   `json:"action,omitempty"` // discriminator from SpecTransition; ignored here
-	Paths  []string `json:"paths"`
-}
-
-type undispatchResult struct {
-	SpecPath string `json:"spec_path"`
-	TaskID   string `json:"task_id"`
-}
-
-// UndispatchSpecs cancels the board tasks linked to dispatched specs and
-// clears each spec's dispatched_task_id, returning the spec to validated status.
-func (h *Handler) UndispatchSpecs(w http.ResponseWriter, r *http.Request) {
-	if !h.requireVisibleWorkspace(w, r) {
-		return
+// startDispatched starts the agent on a new task. A task whose status cannot be
+// stored is not started, because the board would show it as waiting.
+func (h *Handler) startDispatched(ctx context.Context, s *store.Store, task store.Task) error {
+	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+		return err
 	}
-	req, ok := httpjson.DecodeBody[undispatchRequest](w, r)
-	if !ok {
-		return
-	}
+	h.insertEventOrLog(ctx, task.ID, store.EventTypeStateChange,
+		store.NewStateChangeData(store.TaskStatusBacklog, store.TaskStatusInProgress, store.TriggerUser, nil))
+	h.runner.RunBackground(task.ID, task.Prompt, "", false)
+	return nil
+}
 
+// undispatchSpecs cancels the tasks of dispatched specs and makes the specs
+// validated and free of a task again.
+func (h *Handler) undispatchSpecs(w http.ResponseWriter, r *http.Request, folders []string, req *specTransitionRequest) {
 	if len(req.Paths) == 0 {
-		http.Error(w, "paths must not be empty", http.StatusBadRequest)
+		fail(w, r, failSpecPathMissing, nil)
 		return
 	}
-
-	workspaces := h.currentWorkspaces()
-	if len(workspaces) == 0 {
-		http.Error(w, "no workspaces configured", http.StatusInternalServerError)
-		return
-	}
-
-	st, ok := h.requireStore(w, r)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
-
-	var results []undispatchResult
-	var changed []string
-	var errs []dispatchError
-
-	for _, relPath := range req.Paths {
-		absPath := findSpecFile(workspaces, relPath)
-		if absPath == "" {
-			errs = append(errs, dispatchError{relPath, "spec file not found in any workspace"})
+	resp := undispatchResponse{Undispatched: []specTask{}, Errors: []specError{}}
+	var changed []spec.File
+	for _, path := range req.Paths {
+		f, taskID, refused := h.undispatchSpec(r.Context(), s, folders, path)
+		if refused != nil {
+			resp.Errors = append(resp.Errors, newSpecError(path, refused))
 			continue
 		}
-
-		s, err := spec.ParseFile(absPath)
-		if err != nil {
-			errs = append(errs, dispatchError{relPath, fmt.Sprintf("parse error: %v", err)})
-			continue
-		}
-
-		if s.DispatchedTaskID == nil {
-			errs = append(errs, dispatchError{relPath, "spec is not dispatched (dispatched_task_id is null)"})
-			continue
-		}
-
-		taskIDStr := *s.DispatchedTaskID
-		taskID, err := uuid.Parse(taskIDStr)
-		if err != nil {
-			errs = append(errs, dispatchError{relPath, fmt.Sprintf("invalid dispatched_task_id: %v", err)})
-			continue
-		}
-
-		// Cancel the task if it's in a cancellable state.
-		task, err := st.GetTask(r.Context(), taskID)
-		if err == nil {
-			// Task exists — cancel if not already done/cancelled.
-			switch task.Status {
-			case store.TaskStatusDone, store.TaskStatusCancelled:
-				// Already terminal — skip cancellation.
-			default:
-				// Keep the linkage when the cancel does not land. Clearing it
-				// anyway would leave a still-running task with no spec to
-				// report back to, while the event claimed it was cancelled.
-				if err := st.CancelTask(r.Context(), taskID); err != nil {
-					errs = append(errs, dispatchError{relPath, fmt.Sprintf("cancel dispatched task: %v", err)})
-					continue
-				}
-				h.insertEventOrLog(r.Context(), taskID, store.EventTypeStateChange,
-					store.NewStateChangeData(task.Status, store.TaskStatusCancelled, store.TriggerUser, nil))
-			}
-		}
-		// If task not found, still clear the spec linkage.
-
-		// Clear the spec's dispatch linkage.
-		err = spec.UpdateFrontmatter(absPath, map[string]any{
-			"dispatched_task_id": nil,
-			"status":             string(spec.StatusValidated),
-			"updated":            time.Now(),
-		})
-		if err != nil {
-			errs = append(errs, dispatchError{relPath, fmt.Sprintf("update frontmatter: %v", err)})
-			continue
-		}
-
-		changed = append(changed, absPath)
-		results = append(results, undispatchResult{
-			SpecPath: relPath,
-			TaskID:   taskIDStr,
-		})
+		changed = append(changed, f)
+		resp.Undispatched = append(resp.Undispatched, specTask{SpecPath: path, TaskID: taskID})
 	}
-
-	commitSpecFiles(r.Context(), workspaces, "undispatch", changed)
-
-	if len(results) == 0 && len(errs) > 0 {
-		httpjson.Write(w, http.StatusBadRequest, map[string]any{
-			"undispatched": []undispatchResult{},
-			"errors":       errs,
-		})
+	spec.CommitAll(r.Context(), changed, "undispatch")
+	if len(changed) == 0 {
+		failWith(w, r, failSpecsNotUndispatched, nil, map[string]any{"errors": resp.Errors})
 		return
 	}
-
-	httpjson.Write(w, http.StatusOK, map[string]any{
-		"undispatched": results,
-		"errors":       errs,
-	})
+	httpjson.Write(w, http.StatusOK, resp)
 }
 
-// SpecCompletionHook is defined in specs_drift.go (it now drives the task-done
-// drift pipeline in addition to the historical complete-on-done behavior).
+// undispatchSpec cancels the task of one spec and takes it out of the spec,
+// without a commit. It returns the file and the id of the task.
+func (h *Handler) undispatchSpec(ctx context.Context, s *store.Store, folders []string, path string) (spec.File, string, *refusal) {
+	f, found := spec.Find(folders, path)
+	if !found {
+		return f, "", &refusal{failure: failSpecNotFound}
+	}
+	parsed, err := f.Read()
+	if err != nil {
+		return f, "", specRefusal(err)
+	}
+	if parsed.DispatchedTaskID == nil {
+		return f, "", &refusal{failure: failSpecNotDispatched}
+	}
+	id := *parsed.DispatchedTaskID
+	if err := h.cancelLinkedTask(ctx, s, id); err != nil {
+		return f, "", &refusal{failure: failSpecTaskNotCancelled, cause: err}
+	}
+	if err := f.Unlink(); err != nil {
+		return f, "", specRefusal(err)
+	}
+	return f, id, nil
+}
 
-// findSpecFile locates a spec file across workspaces. The relPath is relative
-// to the workspace root (e.g. "specs/local/foo.md"). Returns the absolute
-// path if found, or empty string if not found. Candidates that escape the
-// workspace (e.g. via "../") are rejected so the spec endpoints cannot read or
-// write files outside the workspace tree.
-func findSpecFile(workspaces []string, relPath string) string {
-	// Probe the live path first, then the relocated archive path, so an
-	// archived spec resolves by its logical key.
-	candidates := []string{relPath}
-	if arch := spec.ArchivePath(relPath); arch != relPath {
-		candidates = append(candidates, arch)
+// cancelLinkedTask cancels the task that a spec names, with the agent that works
+// on it. Nothing is left to do for a task that is finished or gone.
+func (h *Handler) cancelLinkedTask(ctx context.Context, s *store.Store, link string) error {
+	id, err := uuid.Parse(link)
+	if err != nil {
+		return nil //nolint:nilerr // not a link to any task
 	}
-	for _, ws := range workspaces {
-		for _, cand := range candidates {
-			abs, err := relpath.Join(ws, cand)
-			if err != nil {
-				continue // escapes the workspace
-			}
-			if _, err := os.Stat(abs); err == nil {
-				return abs
-			}
-		}
+	task, err := s.GetTask(ctx, id)
+	if err != nil {
+		return nil //nolint:nilerr // the task was deleted
 	}
-	return ""
+	if task.Status == store.TaskStatusDone || task.Status == store.TaskStatusCancelled {
+		return nil
+	}
+	if err := h.cancelTaskInternal(ctx, *task); err != nil {
+		return fmt.Errorf("cancel task %s: %w", id, err)
+	}
+	return nil
 }

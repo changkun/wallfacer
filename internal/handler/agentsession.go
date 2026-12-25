@@ -93,15 +93,11 @@ func archivedSpecGuard(workspaces []string, focusedSpec string) string {
 	if focusedSpec == "" {
 		return ""
 	}
-	abs := findSpecFile(workspaces, focusedSpec)
-	if abs == "" {
+	f, found := spec.Find(workspaces, focusedSpec)
+	if !found {
 		return ""
 	}
-	s, err := spec.ParseFile(abs)
-	if err != nil || s == nil {
-		return ""
-	}
-	if s.Status != spec.StatusArchived {
+	if s, err := f.Read(); err != nil || s.Status != spec.StatusArchived {
 		return ""
 	}
 	return "This spec is archived and read-only, so do not write to or modify it. " +

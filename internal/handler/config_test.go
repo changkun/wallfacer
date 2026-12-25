@@ -497,12 +497,12 @@ func TestGetSpecTree_HiddenForMismatchedPrincipal(t *testing.T) {
 	}
 
 	// Local caller sees the roadmap index.
-	if tree := h.collectSpecTree(context.Background()); tree.Index == nil {
+	if tree := h.specTree(context.Background()); tree.Index == nil {
 		t.Fatal("expected roadmap index for local caller, got nil")
 	}
 	// Personal caller (cannot see org workspace) gets an empty tree.
 	ctxPersonal := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "u", OrgID: ""})
-	if tree := h.collectSpecTree(ctxPersonal); tree.Index != nil || len(tree.Nodes) != 0 {
+	if tree := h.specTree(ctxPersonal); tree.Index != nil || len(tree.Nodes) != 0 {
 		t.Errorf("expected empty spec tree for mismatched principal, got index=%v nodes=%d", tree.Index, len(tree.Nodes))
 	}
 }

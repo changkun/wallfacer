@@ -21,6 +21,8 @@ var (
 		"Live updates do not work over this connection. Reload the page to see changes.")
 	failWorkspaceHidden = newFailure(http.StatusForbidden, "workspace_hidden",
 		"The open workspace belongs to another account or organization. Open one of your own first.")
+	failFolderNotInWorkspace = newFailure(http.StatusBadRequest, "folder_not_in_workspace",
+		"This folder does not belong to the open workspace. Reload the page and try again.")
 )
 
 // PathID reads the id in the address of a request. It answers the request
