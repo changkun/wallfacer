@@ -404,95 +404,23 @@ func (h *Handler) applySnapshot(snap workspace.Snapshot) {
 		h.agentSession.UpdateWorkspaces(snap.Workspaces, snap.Key)
 	}
 
-	// Switching groups must also swap the automation toggle state so a
-	// group the user expected to operate manually does not inherit an
-	// autoimplement-on flag from the previous group. Autopush is a global
-	// env-file flag and is not touched here.
-	h.applyGroupToggles(snap.Workspaces)
+	h.applySwitches(snap)
 }
 
-// applyGroupToggles syncs the in-memory automation toggle atomics to the
-// values persisted for the given workspace group. A group whose fields
-// are nil (never configured or saved pre-migration) resets every toggle
-// to off, which matches the user expectation that a brand-new group
-// starts fully manual.
-func (h *Handler) applyGroupToggles(ws []string) {
-	var g *workspace.Workspace
-	if len(ws) > 0 {
-		groups, err := workspace.LoadGroups(h.configDir)
-		if err == nil {
-			key := workspace.GroupKey(ws)
-			for i := range groups {
-				if workspace.GroupKey(groups[i].Folders) == key {
-					g = &groups[i]
-					break
-				}
-			}
-		}
-	}
-	pick := func(v *bool) bool {
-		if v == nil {
-			return false
-		}
-		return *v
-	}
-	if g == nil {
-		h.autoimplement.Store(false)
-		h.autotest.Store(false)
-		h.autosubmit.Store(false)
-		h.autosync.Store(false)
-		return
-	}
-	h.autoimplement.Store(pick(g.Autoimplement))
-	h.autotest.Store(pick(g.Autotest))
-	h.autosubmit.Store(pick(g.Autosubmit))
-	h.autosync.Store(pick(g.Autosync))
-}
-
-// persistCurrentGroupToggles writes the current in-memory toggle state
-// into the workspace-groups.json entry for the currently viewed group,
-// creating a new entry if the group is not yet persisted. Called from
-// UpdateConfig after the user flips any automation toggle so switching
-// to another group and back restores their choice.
-func (h *Handler) persistCurrentGroupToggles() {
-	ws := h.currentWorkspaces()
-	if len(ws) == 0 {
-		return
-	}
-	groups, err := workspace.LoadGroups(h.configDir)
+// applySwitches puts the automation switches into force that are stored for the
+// workspace of snap. A switch that was never set is off, so a new workspace
+// starts with a person doing every step. Whether the server pushes is a setting
+// for all workspaces and stays as it is.
+func (h *Handler) applySwitches(snap workspace.Snapshot) {
+	stored, err := h.workspace.SwitchesOf(snap)
 	if err != nil {
-		logger.Handler.Warn("persist group toggles: load groups", "error", err)
-		return
+		logger.Handler.Warn("automation is off: its switches could not be read", "error", err)
 	}
-	key := workspace.GroupKey(ws)
-	b := func(v bool) *bool { x := v; return &x }
-	autoimplement := b(h.autoimplement.Load())
-	autotest := b(h.autotest.Load())
-	autosubmit := b(h.autosubmit.Load())
-	autosync := b(h.autosync.Load())
-	found := false
-	for i := range groups {
-		if workspace.GroupKey(groups[i].Folders) == key {
-			groups[i].Autoimplement = autoimplement
-			groups[i].Autotest = autotest
-			groups[i].Autosubmit = autosubmit
-			groups[i].Autosync = autosync
-			found = true
-			break
-		}
-	}
-	if !found {
-		groups = append([]workspace.Workspace{{
-			Folders:       ws,
-			Autoimplement: autoimplement,
-			Autotest:      autotest,
-			Autosubmit:    autosubmit,
-			Autosync:      autosync,
-		}}, groups...)
-	}
-	if err := workspace.SaveGroups(h.configDir, groups); err != nil {
-		logger.Handler.Warn("persist group toggles: save groups", "error", err)
-	}
+	h.autoimplement.Store(value(stored.Autoimplement))
+	h.autotest.Store(value(stored.Autotest))
+	h.autosubmit.Store(value(stored.Autosubmit))
+	h.autosync.Store(value(stored.Autosync))
+	h.reviewEnabled.Store(value(stored.Review))
 }
 
 // groupLimitEntry caches the optional concurrency overrides for a single
@@ -506,7 +434,7 @@ type groupLimitEntry struct {
 // reloadGroupLimits re-reads workspace-groups.json and rebuilds the in-memory
 // groupLimits cache. Safe to call concurrently; a read error collapses the
 // cache to empty (so callers fall back to the env-file default). Called at
-// handler construction and from UpdateConfig after each SaveGroups.
+// handler construction and whenever the list of workspaces was stored.
 func (h *Handler) reloadGroupLimits() {
 	groups, err := workspace.LoadGroups(h.configDir)
 	limits := make(map[string]groupLimitEntry, len(groups))

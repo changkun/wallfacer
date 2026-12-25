@@ -277,7 +277,7 @@ func TestGetConfig_UsesCWDForWorkspaceBrowserPathWithoutWorkspaces(t *testing.T)
 
 func TestUpdateConfig_PersistsWorkspaceGroups(t *testing.T) {
 	t.Parallel()
-	h, ws := newTestHandlerWithWorkspaces(t)
+	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
 
 	type wsGroup struct {
 		Workspaces []string `json:"workspaces"`
@@ -1864,6 +1864,39 @@ func TestAutomationToggles_ScopedPerWorkspaceGroup(t *testing.T) {
 			h.AutoimplementEnabled(), h.AutotestEnabled())
 	}
 	_ = wsMgr
+}
+
+// TestAutomationSwitches_KeptOverARestart turns every switch of a workspace on
+// and reads the configuration of a server that starts afterwards on the same
+// files.
+func TestAutomationSwitches_KeptOverARestart(t *testing.T) {
+	t.Parallel()
+	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
+	w := httptest.NewRecorder()
+	h.UpdateConfig(w, httptest.NewRequest(http.MethodPut, "/api/config",
+		strings.NewReader(`{"autoimplement":true,"autotest":true,"autosubmit":true,"autosync":true,"review":true}`)))
+	if w.Code != http.StatusOK {
+		t.Fatalf("switch everything on: %d: %s", w.Code, w.Body)
+	}
+
+	wsMgr, err := workspace.NewManager(h.configDir, t.TempDir(), h.envFile, []string{ws})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := runner.NewRunner(nil, runner.RunnerConfig{EnvFile: h.envFile, WorkspaceManager: wsMgr})
+	t.Cleanup(r.Shutdown)
+	restarted := newHandler(t, wsMgr.Snapshot().Store, r, h.configDir, nil, nil)
+	w = httptest.NewRecorder()
+	restarted.GetConfig(w, httptest.NewRequest(http.MethodGet, "/api/config", nil))
+	var got map[string]any
+	if err := json.UnmarshalRead(w.Body, &got, jsonopt.Read); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"autoimplement", "autotest", "autosubmit", "autosync", "review"} {
+		if got[name] != true {
+			t.Errorf("after a restart %s = %v, want it on", name, got[name])
+		}
+	}
 }
 
 // --- strict JSON decoding ---

@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // --- parseTurnNumber ---
@@ -171,7 +172,7 @@ func newTestHandlerWithMockRunner(t *testing.T, mock *runnertest.MockRunner) (*H
 	// Wait for any background compaction before the store dir is removed.
 	t.Cleanup(s.WaitCompaction)
 
-	h := &Handler{runner: mock, store: s}
+	h := &Handler{runner: mock, store: s, workspace: workspace.NewStatic(s, nil)}
 	return h, s
 }
 

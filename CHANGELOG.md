@@ -265,6 +265,13 @@ you could do before you can still do.
 
 - A task that goes on after its limit was raised is no longer marked as having
   used up its budget.
+- The **Review** switch is kept with its workspace, like the other switches of
+  the automation. It was off again after a restart, and stayed on when another
+  workspace was opened.
+
+- Changing a switch of the automation no longer undoes a change to the list of
+  workspaces that is made at the same moment.
+
 - The check of the live site after a release asks for addresses that the site
   has. It asked for one of the board, got 404 and stopped the release.
 
