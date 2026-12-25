@@ -19,10 +19,11 @@ The site is a folder of files, `site/dist`, that any web server can hand out und
 | `src/landing.ts`, `src/docs.ts`, `src/layout.ts` | the start page, the documents, and the frame around both |
 | `src/style.css` | the whole look; the colors are those of the console |
 | `src/client/` | the scripts of the pages: theme, film, switches, pictures, diagrams |
+| `card.html` | the picture that is shown when somebody shares a link |
 | `film/` | the recording of the film on the start page, see [film/README.md](film/README.md) |
 | `public/` | the font with its licence, the film and the card that is shown when somebody shares a link |
 
-The pictures of the console are those of the guide, from `docs/guide/images`. `frontend/scripts/ui-shots/regen.sh` takes them again.
+The pictures of the console are those of the guide, from `docs/guide/images`. `frontend/scripts/ui-shots/regen.sh` takes them and the card again.
 
 ## Publishing
 

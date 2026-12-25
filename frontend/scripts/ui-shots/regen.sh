@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# regen.sh: takes the pictures of the console again that the guide and the
-# README show, in light and dark. Run it when a screen changed.
+# regen.sh: takes the pictures of the console again that the guide, the README
+# and the card of the website show. Run it when a screen changed.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../../.." && pwd)"
@@ -20,4 +20,8 @@ done
 # The README shows two, light only and in full size.
 cp "$shots/board.png" assets/overview-board.png
 cp "$shots/plan.png" assets/overview-spec.png
-echo "Look at them with: git diff --stat docs/guide/images assets"
+
+# The card that a shared link to the website shows has the board on it.
+cd "${UI_SHOTS_TOOLS:-/tmp/wallfacer-ui-tools}"
+npx playwright screenshot --viewport-size=1200,630 --wait-for-timeout=500 "file://$repo/site/card.html" "$repo/site/public/card.png" >/dev/null
+echo "Look at them with: git diff --stat docs/guide/images assets site/public/card.png"
