@@ -225,9 +225,7 @@ func TestForgetOpenedFiles(t *testing.T) {
 	if err := record.Value.Set(filepath.Join(t.TempDir(), "log")); err != nil {
 		t.Fatal(err)
 	}
-	if err := forgetOpenedFiles(); err != nil {
-		t.Fatal(err)
-	}
+	forgetOpenedFiles()
 	if now := record.Value.String(); now != "" {
 		t.Errorf("the files are still recorded, in %s", now)
 	}

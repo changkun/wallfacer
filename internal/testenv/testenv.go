@@ -105,9 +105,7 @@ const isolatedHomeVar = "WALLFACER_TESTENV_HOME"
 // isolation it inherited: see isolatedHomeVar.
 func RunIsolated(m *testing.M) int {
 	if runtime.GOOS == "windows" {
-		if err := forgetOpenedFiles(); err != nil {
-			_, _ = fmt.Fprintf(os.Stderr, "testenv: %v; go test takes longer to end\n", err)
-		}
+		forgetOpenedFiles()
 	}
 	return runIsolated(m.Run, os.Stderr)
 }
@@ -116,11 +114,11 @@ func RunIsolated(m *testing.M) int {
 // ask for. With it the go command decides whether a result can be used again, and
 // for that resolves each path when the tests are over. The tests of the handlers
 // touch a quarter of a million, which takes Windows more than ten minutes.
-func forgetOpenedFiles() error {
+func forgetOpenedFiles() {
 	if !flag.Parsed() {
 		flag.Parse()
 	}
-	return flag.Set("test.testlogfile", "")
+	_ = flag.Set("test.testlogfile", "") // the testing package always has this flag
 }
 
 func runIsolated(run func() int, stderr io.Writer) int {
