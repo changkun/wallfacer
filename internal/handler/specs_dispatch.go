@@ -249,29 +249,15 @@ func (h *Handler) DispatchSpecs(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
-		// A directly-requested leaf must be validated. A leaf reached through
-		// folder dispatch may still be drafted — the validated non-leaf root
-		// blessed the subtree, and Part 1 promotes the leaf to validated on
-		// dispatch. Other statuses (stale, complete, vague, archived) are never
-		// dispatchable.
-		okStatus := s.Status == spec.StatusValidated ||
-			(exp.fromFolder[relPath] && s.Status == spec.StatusDrafted)
-		if !okStatus {
-			msg := fmt.Sprintf("spec status is %q, must be %q", s.Status, spec.StatusValidated)
-			if s.Status == spec.StatusArchived {
-				msg = fmt.Sprintf("spec status is %q — unarchive the spec first before dispatching", s.Status)
-			}
-			errs = append(errs, dispatchError{relPath, msg})
+		switch err := s.CheckDispatch(exp.fromFolder[relPath]); {
+		case errors.Is(err, spec.ErrArchived):
+			errs = append(errs, dispatchError{relPath, fmt.Sprintf("spec status is %q — unarchive the spec first before dispatching", s.Status)})
 			continue
-		}
-
-		if s.DispatchedTaskID != nil {
+		case errors.Is(err, spec.ErrNotValidated):
+			errs = append(errs, dispatchError{relPath, fmt.Sprintf("spec status is %q, must be %q", s.Status, spec.StatusValidated)})
+			continue
+		case err != nil:
 			errs = append(errs, dispatchError{relPath, "spec already dispatched (dispatched_task_id is set)"})
-			continue
-		}
-
-		if !spec.IsLeafPath(absPath) {
-			errs = append(errs, dispatchError{relPath, "non-leaf specs cannot be dispatched (break down into child specs first)"})
 			continue
 		}
 
@@ -332,9 +318,7 @@ func (h *Handler) DispatchSpecs(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				continue
 			}
-			// Archived dependencies are considered already satisfied — they
-			// contribute no blocker edge to the resulting board task.
-			if depSpec.Status == spec.StatusArchived {
+			if depSpec.Settled() {
 				continue
 			}
 			if depSpec.DispatchedTaskID != nil {

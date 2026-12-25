@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
@@ -163,6 +165,54 @@ func TestDispatchRoute_DependencyOutsideTheBatch(t *testing.T) {
 	}
 	if got := tasks[i].DependsOn; !slices.Equal(got, []string{earlier}) {
 		t.Errorf("task depends on %v, want only %s", got, earlier)
+	}
+}
+
+// TestDispatchRoute_TreeSaysWhatIsReady compares what the spec tree says about
+// each spec with what dispatching it does.
+func TestDispatchRoute_TreeSaysWhatIsReady(t *testing.T) {
+	f := newDispatchFixture(t)
+	finished := strings.Replace(dispatchedAs(uuid.NewString()), "status: validated", "status: complete", 1)
+	writeTestSpec(t, f.ws, "specs/local/finished.md", finished)
+	writeTestSpec(t, f.ws, "specs/local/draft.md", specInStatus(spec.StatusDrafted))
+	writeFanoutSpec(t, f.ws, "local/a.md", "validated", "A.", []string{"specs/local/finished.md"}, nil)
+	writeFanoutSpec(t, f.ws, "local/b.md", "validated", "B.", []string{"specs/local/draft.md"}, nil)
+
+	type node struct {
+		Path string `json:"path"`
+		spec.Readiness
+	}
+	tree := func() map[string]node {
+		nodes := map[string]node{}
+		rec := callRoute(t, f.h.GetSpecTree, http.MethodGet, "/api/specs/tree", "")
+		for _, n := range decodeResponse[struct {
+			Nodes []node `json:"nodes"`
+		}](t, rec).Nodes {
+			nodes[n.Path] = n
+		}
+		return nodes
+	}
+	for path, n := range tree() {
+		wantBlocked := []string{}
+		if path == "specs/local/b.md" {
+			wantBlocked = []string{"specs/local/draft.md"}
+		}
+		if !slices.Equal(n.BlockedBy, wantBlocked) {
+			t.Errorf("%s: blocked by %v, want %v", path, n.BlockedBy, wantBlocked)
+		}
+		if accepted := f.post(t, "dispatch", false, path).Code == http.StatusCreated; accepted != n.Dispatchable {
+			t.Errorf("%s: the tree says dispatchable %v, dispatching it was accepted: %v", path, n.Dispatchable, accepted)
+		}
+	}
+	for path, n := range tree() {
+		if n.Dispatchable {
+			t.Errorf("%s: dispatchable although it has a task or is not validated", path)
+		}
+	}
+	for _, task := range f.tasks(t) {
+		if len(task.DependsOn) != 0 {
+			t.Errorf("task of %s waits for %v, want nothing: one dependency is complete, the other has no task", task.SpecSourcePath, task.DependsOn)
+		}
 	}
 }
 
