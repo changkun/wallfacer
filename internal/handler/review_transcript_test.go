@@ -227,7 +227,7 @@ func TestReviewTranscript_CompleteIsNotTruncated(t *testing.T) {
 // transcript that does not exist yet is not an error.
 func TestReadReviewTranscript_ReadErrorIsReturned(t *testing.T) {
 	missing := t.TempDir()
-	if forks, err := readReviewTranscript(missing); err != nil || forks != nil {
+	if forks, err := readReviewTranscript(missing); err != nil || len(forks) != 0 {
 		t.Errorf("no transcript yet: forks = %v, err = %v, want none", forks, err)
 	}
 
