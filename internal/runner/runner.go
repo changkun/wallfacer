@@ -21,7 +21,6 @@ import (
 	"latere.ai/x/pkg/trackedwg"
 
 	"latere.ai/x/wallfacer/internal/agents"
-	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/flow"
@@ -130,7 +129,6 @@ type Runner struct {
 	backgroundWg     trackedwg.WaitGroup              // tracks fire-and-forget background goroutines
 	stopReasonMu     sync.RWMutex
 	onStopReason     func(taskID uuid.UUID, stopReason string)
-	agentSession     *agentsession.Runtime // agent session for chat; may be nil
 
 	shutdownOnce   sync.Once // ensures Shutdown runs at most once
 	shutdownCtx    context.Context
@@ -206,11 +204,6 @@ func (r *Runner) notifyStopReason(taskID uuid.UUID, stopReason string) {
 	if fn != nil {
 		fn(taskID, stopReason)
 	}
-}
-
-// SetAgentSession registers the agent session that chat runs through.
-func (r *Runner) SetAgentSession(p *agentsession.Runtime) {
-	r.agentSession = p
 }
 
 // Shutdown waits for all tracked background goroutines to complete before
@@ -422,11 +415,6 @@ func (r *Runner) EnvFile() string {
 // WorktreesDir returns the directory where task worktrees are created.
 func (r *Runner) WorktreesDir() string {
 	return r.worktreesDir
-}
-
-// TmpDir returns the base directory for the temporary files of agents.
-func (r *Runner) TmpDir() string {
-	return r.tmpDir
 }
 
 // Prompts returns the prompt template Manager used by this runner.

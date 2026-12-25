@@ -34,8 +34,6 @@ type MockRunner struct {
 
 	// Configuration fields — set these before calling NewHandler.
 	EnvFilePath string
-	WtDir       string
-	CodexPath   string
 
 	// WorkspaceMgr, when set, is returned by WorkspaceManager so integration
 	// tests can drive a real (switchable) workspace manager through the handler
@@ -171,17 +169,8 @@ func (m *MockRunner) GenerateBoardManifest(_ context.Context, _ uuid.UUID, _ boo
 // HostCodexAuthStatus returns false in the mock.
 func (m *MockRunner) HostCodexAuthStatus(_ time.Time) (bool, string) { return false, "" }
 
-// CodexAuthPath returns the configured codex auth path.
-func (m *MockRunner) CodexAuthPath() string { return m.CodexPath }
-
 // ShutdownCtx returns a background context in the mock.
 func (m *MockRunner) ShutdownCtx() context.Context { return context.Background() }
-
-// WorktreesDir returns the configured worktrees directory.
-func (m *MockRunner) WorktreesDir() string { return m.WtDir }
-
-// TmpDir returns no folder, which means the one of the system.
-func (m *MockRunner) TmpDir() string { return "" }
 
 // EnvFile returns the configured env file path.
 func (m *MockRunner) EnvFile() string { return m.EnvFilePath }

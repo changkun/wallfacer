@@ -209,7 +209,6 @@ type autoPromoteCandidate struct {
 	task     store.Task
 	store    *store.Store // the store that owns this task
 	isResume bool
-	feedback string
 }
 
 // tryAutoPromote checks if there is capacity to run more tasks and promotes
@@ -271,7 +270,6 @@ func (h *Handler) tryAutoPromote(ctx context.Context) {
 						task:     *t,
 						store:    s,
 						isResume: true,
-						feedback: t.PendingTestFeedback,
 					})
 				}
 			})

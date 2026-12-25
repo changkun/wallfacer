@@ -82,14 +82,11 @@ type Interface interface {
 
 	// Host Codex auth.
 	HostCodexAuthStatus(now time.Time) (bool, string)
-	CodexAuthPath() string
 
 	// Shutdown context.
 	ShutdownCtx() context.Context
 
 	// Configuration accessors.
-	WorktreesDir() string
-	TmpDir() string
 	EnvFile() string
 	Prompts() *prompts.Manager
 	WorkspaceManager() *workspace.Manager

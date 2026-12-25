@@ -23,7 +23,6 @@ type DriftTester interface {
 // DriftTestInput is what a DriftTester judges: a spec and the changes of the
 // task that built it.
 type DriftTestInput struct {
-	SpecPath     string
 	SpecBody     string
 	Affects      []string
 	Diff         string
@@ -57,7 +56,6 @@ func (f File) Assess(ctx context.Context, tester DriftTester, base, tip string) 
 
 	changed := strings.FieldsFunc(f.diff(ctx, base, tip, "--name-only"), func(r rune) bool { return r == '\n' })
 	verdict, err := tester.AssessDrift(ctx, DriftTestInput{
-		SpecPath:     f.Path,
 		SpecBody:     s.Body,
 		Affects:      s.Affects,
 		Diff:         f.diff(ctx, base, tip),

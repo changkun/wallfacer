@@ -84,7 +84,6 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *S
 
 	session := newAgentSession(configDir, cfg.EnvFile, wsMgr, r)
 	h.SetAgentSession(session)
-	r.SetAgentSession(session)
 	startAutomation(ctx, h, r)
 	registerMetrics(reg, wsMgr, r)
 
