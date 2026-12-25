@@ -1,0 +1,328 @@
+---
+title: "Shipping: Two Choices for Each Repository"
+status: drafted
+depends_on:
+  - specs/intent/landing-queue.md
+  - specs/shared/messages-between-tasks.md
+affects:
+  - internal/runner/
+  - internal/store/
+  - internal/workspace/
+  - internal/handler/
+  - internal/apicontract/routes.go
+  - frontend/src/shell/
+  - frontend/src/task/
+  - frontend/src/board/
+  - docs/
+effort: xlarge
+created: 2026-12-25
+updated: 2026-12-25
+author: changkun
+dispatched_task_id: null
+---
+
+# Shipping: Two Choices for Each Repository
+
+Teams ship in different ways. One pushes to `main` and releases with a tag, another
+needs a pull request with two reviews, a third deploys each commit. A repository says
+which way is its own with **two choices**: how work lands, and how it is released.
+Everything else follows from them, and one page shows what is on its way.
+
+[GitHub](github.md) fills in what GitHub knows. This spec works with any git remote, and
+with none.
+
+## Problem
+
+- **One way is built in.** Accepted work is merged on this computer and may be pushed.
+  A repository with a protected `main` cannot be used like that, and nothing is known
+  about releases.
+- **"Done" is not the end.** A task is done when it is merged. Whether `main` still
+  passes, and whether users have the change, is found out elsewhere.
+- **Without a pull request nobody watches.** Whoever pushes to `main` learns of a failed
+  check after the push. Today no part of wallfacer hears of it.
+
+## Two choices, and no editor for workflows
+
+| How work lands | The task is done when |
+|---|---|
+| **This computer** (the default) | The local branch has the work |
+| **Push** | The branch on the remote has the work |
+| **Pull request** | It was merged |
+| **Merge queue** | It was merged. The same as a pull request, which goes into the queue by itself |
+
+| How it is released | What wallfacer does |
+|---|---|
+| **Not at all** (the default) | Nothing |
+| **Each landing** | Shows what became of the commit: its workflow, its deployment |
+| **A tag** | Offers the next version, makes the tag, and shows what became of it |
+
+That makes 12 ways, which is few enough to test each one. A free drawing of steps was
+considered and is not part of this:
+
+- The repository has one already: its workflows. They know how to build, sign and
+  deploy. A second description beside them would have to be kept in step.
+- Steps that a person can connect freely cannot all be tested, and where they break
+  is found out while shipping.
+
+**Wallfacer decides nothing that the repository decides.** Who has to approve, which
+checks are needed, and what a tag starts are rules of the host and of the workflows.
+Wallfacer goes there, shows what they say, and brings back what fails.
+
+### What belongs to the choices
+
+```go
+// Shipping is how the work of one repository gets to its users.
+type Shipping struct {
+	Land    Land   // here, push, pull or queue
+	Check   string // a command that has to pass before it lands; empty for none
+	Release Release // none, landing or tag
+	Version string // the form of a tag, such as v1.2.3; read from the last one
+	Command string // makes the release in place of wallfacer; empty for a plain tag
+}
+```
+
+It belongs to a repository in a workspace, so two folders of one workspace can differ.
+On screen it is a sentence, not a form:
+
+> Work lands by **push to main** after `make check`. A release is **a tag** like
+> `v0.7.0`, made by `go tool lateregate release {version}`.
+
+### Suggested, not guessed
+
+When a repository is added, wallfacer reads what is there and proposes the sentence:
+
+| Found | Proposed |
+|---|---|
+| `main` on the host needs a pull request, or has a merge queue | Pull request, or merge queue |
+| Tags in the form of a version, and a workflow that starts with a tag | A tag |
+| A deployment for most commits of `main` | Each landing |
+
+A proposal changes nothing until the person takes it. A push that `main` refuses
+proposes pull requests once more, with the sentence of the host.
+
+### An organization
+
+On a [server](../cloud/local-edge-and-server.md) an owner sets the choices that new
+repositories begin with. Each repository can change them.
+
+**The choices are not kept in a file of the repository.** An agent works in the
+repository and could change the rule that its own work has to pass. They are in the data
+of wallfacer, where a person changes them.
+
+## The way of a task
+
+The two choices give the steps. A task shows them as one line with the present one
+marked, and a card shows the one fact that matters now:
+
+| Choices | The line |
+|---|---|
+| This computer, not at all | Accepted ─ Merged |
+| Push, a tag | Accepted ─ Checked ─ On main ─ Checks ─ Released |
+| Pull request, each landing | Accepted ─ Pull request ─ Checks ─ Review ─ Merged ─ Deployed |
+| Merge queue, a tag | Accepted ─ Pull request ─ Checks ─ Review ─ Queue ─ Merged ─ Released |
+
+- A step that the repository does not have is left out, for example the review where
+  none is needed.
+- **What a step is known by is a fact of git or of the host, never our own note.** "On
+  main" is `git merge-base --is-ancestor`. "Released" is the first tag that contains the
+  commit. "Deployed" is a deployment whose commit contains it. So a release that somebody
+  makes in a terminal counts as well.
+- `done` stays the end of the task's work. The steps after it are shown on the finished
+  task and do not bring it back, except when it is asked to repair something.
+
+## The repository page
+
+**Repository** is a page of the workspace, in the rail below Plan. It answers: is `main`
+healthy, what is on its way there, and what do users not have yet?
+
+```
+latere-ai/wallfacer                                    main  Open on GitHub
+
+  main fails since 14:02                                Fix it   Take back
+  ci, lint · c61e0458 "store: one lock" · from the task Rename the store
+
+  On the way to main
+      New logo                #8    Merge queue, 1st · about 6 min
+      Quote in a reply        #9    Approved · 5 checks passed       Merge
+      Sign in with Google     #12   2 of 5 checks passed · running
+      Faster search           #11   Changes requested by anna        Send to the agent
+      Smaller pictures        1st   Checking `make check` here
+
+  By others
+      Fix a typo              #14   bob · waits for your review      Review
+
+  Not released yet            14 tasks since v0.7.0                  Release
+      Rename the store        c61e0458   20 min ago · fails
+      Smaller menus           9e70c925   3 h ago
+
+  Released
+      v0.7.0                  Oct 2 · 31 tasks · release passed
+```
+
+- **One list, the closest to `main` first.** A row is one piece of work wherever it is:
+  in our line, in review, in the queue of the host. It has a name, one fact and at most
+  one action. The fact is what holds it up.
+- **A press on a row** opens the task. For a pull request of somebody else it opens the
+  pull request on the host.
+- **A row opens downwards** for its checks: name, state, time, and for a failed one the
+  end of its log. The usual question, "what is broken?", needs no other tab.
+- **Color is for states**: a dot is red, yellow, green or running. All else is neutral, and
+  only what repairs `main` has a filled button.
+- **On a phone** the number stands above the fact, and the action is in the opened row.
+- **Parts that a repository does not have are not there.** With *this computer* and
+  without releases, the page is our line and the last commits.
+- **In the top bar** the branch button has a dot while `main` fails or runs checks. It is
+  the only sign on other pages.
+
+What the page leaves out: issues, closed pull requests, searching, settings of the
+repository. In June 2026 there was a page with such lists, and it was removed because it
+was a smaller GitHub. This one shows what a host cannot: work before it is a pull
+request, the agent behind it, and what waits for a release.
+
+## When main fails
+
+With pull requests the checks run before the merge. With a push they run after it, and
+the way back has to be as short.
+
+1. **Where it began.** The check passed at one commit and fails at a later one. Often
+   there are commits between them without a result, because a newer push ends the run of
+   an older one, as in this repository. Then all of them count.
+2. **Who repairs it.** If the commits come from one task, that task goes on: it gets a
+   [message](../shared/messages-between-tasks.md) with the name of the check, the end of
+   its log and the commits. If they come from several, or from a person, "Fix it" starts
+   a task with the same text.
+3. **Whether by itself.** A switch of the workspace, *Failed checks go to the agent*,
+   covers pull requests and `main`. It is off until somebody turns it on. While it is off
+   a person presses "Fix it".
+4. **Or take it back.** "Take back" uses [task revert](task-revert.md), which is quicker
+   when users are affected.
+5. **The line goes on.** The repair has to land as well. A repository that wants more
+   sets a check command, which keeps most failures away from `main` in the first place.
+6. **No release of a commit that fails.** The button says why, and offers the last commit
+   that passed.
+
+## Releasing with a tag
+
+"Release" opens one dialog:
+
+- **The commit**: the newest on `main` whose checks have passed. An older one can be
+  chosen.
+- **The version**: the last tag with its last number raised. The other two numbers are one
+  press away. A repository with another form of version types it.
+- **What is in it**: the tasks since the last tag, by title. This is the message of the
+  tag, and can be edited.
+
+Then one of two things happens, by the settings:
+
+- **Wallfacer makes the tag**: an annotated tag on that commit, pushed with the person's
+  own git credentials.
+- **The command makes it.** Many repositories have one that also writes the notes or a
+  version file. It runs in the person's folder, as it would in a terminal, with `main`
+  checked out and no uncommitted changes. Wallfacer looks for the tag afterwards and
+  shows the output when there is none.
+
+What the tag started is shown until it ends: "Release v0.8.0, 3 of 4 jobs passed". When it
+fails, there is the log, "Run again", and "Fix it".
+
+**Only a person releases.** A tag is seen by everybody, and tools keep copies of what it
+named. For the same reason wallfacer never moves or deletes a tag. A broken release is
+followed by the next version.
+
+## What is known without a host
+
+| | Any remote | With GitHub |
+|---|---|---|
+| Our line, landing, pushing | Yes | Yes |
+| On main, released in which tag | Yes, by git | Yes |
+| Making a release | Yes | Yes |
+| Checks, reviews, merge queue | No. The check command runs here | Yes |
+| What a tag or a landing started, deployments | No | Yes |
+
+The runner asks a host through one small interface, and GitHub is the one that exists:
+
+```go
+// A Host is the service that a remote lives on. A repository may have none.
+type Host interface {
+	// State returns what the host knows about a repository now.
+	State(ctx context.Context, repo Repo) (State, error)
+	// Propose opens a pull request for a pushed branch, or finds the one there is.
+	Propose(ctx context.Context, repo Repo, branch, onto, title, text string) (Pull, error)
+	// Merge merges a pull request now, when it is ready, or through the queue.
+	Merge(ctx context.Context, pull Pull, how Merge) error
+	// Log returns the end of the log of a failed check.
+	Log(ctx context.Context, check Check) (string, error)
+	// Again runs the failed jobs of a check once more.
+	Again(ctx context.Context, check Check) error
+}
+```
+
+Other build systems need nothing of their own as long as they report to the host, which
+Buildkite, Jenkins and CircleCI do as statuses of a commit.
+
+## Checked against how teams work
+
+| Who | Lands | Before | After | Release |
+|---|---|---|---|---|
+| One person, no remote | This computer | A command | | Not at all, or a tag |
+| This repository | Push | `make check` | Checks on `main` | A tag, by its own command |
+| A library | Pull request | Checks, a review | | A tag, a workflow publishes it |
+| A web service, small team | Pull request, merged when ready | Checks | A deployment | Each landing |
+| A larger organization | Merge queue | Checks of the group, reviews of owners | Staging | A tag, or each landing with an approval on the host |
+| A plain git server | Push | A command | | A tag |
+
+**Not covered yet**: branches for old versions and moving a fix to them, several packages
+with tags of their own in one repository, and pull requests that build on each other.
+Each would be one more value or field, not another design.
+
+## Assumptions
+
+- Landing is a branch and releasing is a commit of that branch, for all teams above.
+- The workflows of a repository do the release and the deployment.
+- A version has three numbers and an optional word before or after them. Others type it.
+
+## Constraints
+
+- No force push, and no tag is moved or deleted.
+- Nothing leaves this computer before a person chose a way that does so.
+- A release is started by a person. Automation may land work, and does not release it.
+- Without a host, and without a network, landing on this computer works as today.
+
+## Steps
+
+1. **The choices** for each repository, with *this computer* and *push* from the landing
+   queue behind them, and the sentence in the settings.
+2. **The repository page** with our line, the last commits and what is not released.
+3. **Releasing with a tag**, by wallfacer or by a command. No host is needed.
+4. **Checks of `main`** and "Fix it". From here on it needs the connection of
+   [GitHub](github.md).
+5. **Pull request and merge queue** as ways to land, and the line of steps on a task.
+6. **What a tag or a landing started**, deployments, and the proposals for a new
+   repository.
+7. **The choices of an organization**. Needs the server.
+
+## Tests
+
+- Each of the 12 ways from accepting to its last step, with a bare repository as the
+  remote and a stand-in for the host.
+- A task cannot change how its own repository ships, whatever it writes into the
+  repository.
+- `main` passes at one commit and fails three later: with the three from one task, that
+  task gets one message. With two tasks among them, "Fix it" names both.
+- A tag that somebody made in a terminal: the tasks before it are released, those after
+  it are not.
+- A squashed or rebased task is found in the tag by the commit it was merged as.
+- A release is refused while `main` fails, and offered for the last commit that passed.
+- The command fails, or ends without a tag: the output is shown, and nothing says
+  "released".
+- A repository with two folders, one with *push* and one with *pull request*: the task is
+  done when both have the work.
+
+## Open questions
+
+1. **May an owner fix a choice**, so that a repository cannot leave out the pull request?
+   The host can refuse the push already, which is the stronger rule. Suggested: later,
+   when a team without such a rule asks for it.
+2. **A release on a schedule?** Suggested: no, see the constraint. A routine can prepare
+   one, and a person presses.
+3. **Is the release dialog also for *each landing*?** Some teams deploy each commit and
+   still name versions. Suggested: they choose *a tag*; deployments are shown with it too.

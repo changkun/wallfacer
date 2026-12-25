@@ -93,23 +93,24 @@ Cloud Platform - two axes over one Latere platform (api.latere.ai)
     Client, Tenant Filesystem, Tenant API (the platform owns the concern);
     Claude Managed Agents, Antigravity (third-party executors, outdated)
 
-Git Workflow - local git; the GitHub half is retired by decision, still in the code
+Git Workflow - local git, and GitHub as a place to land
   ✅ Intent-Driven Commits              ○ Task Revert (unbuilt)
   ○ Landing Queue (merge in order, on this computer or the remote)
+  ○ Shipping (how work lands and is released, for each repository; one page)
+  ○ GitHub (pull requests, merge queue, build status, reviews)
   ⊘ GitHub Integration, Brokered Token, Pull Requests on Tasks,
     Repo Selection, Read Surface, Cloud Remote Fix
 
-Platform-native - four decisions, none built
+Platform-native - three decisions, none built
   ○ Platform-Native Wallfacer (umbrella)
-  ○ Retire Agent Fleets (removal)       ○ Remove GitHub Integration (removal)
+  ○ Retire Agent Fleets (removal)       ⊘ Remove GitHub Integration (dropped)
   ◐ Topos as the Only Harness (in Shared Design; 4 phases)
   ○ Sessions That Spawn and Fork (vague; decides what a hosted board hosts)
 ```
 
-Four decisions, recorded in [platform-native](shared/platform-native.md), say
-where the project goes. None of them is built. The code still has the fleets,
-the five command line harnesses and the GitHub integration, and work on all
-three goes on. The decisions are:
+Three decisions, recorded in [platform-native](shared/platform-native.md), say
+where the project goes. None of them is built. The code still has the fleets and
+the five command line harnesses, and work on both goes on. The decisions are:
 
 1. **Retire fleets.** No user-authored agents or fleets; the page, the two
    engines only fleets reach, and the two CRUD APIs are to be removed
@@ -120,8 +121,9 @@ three goes on. The decisions are:
 3. **Rethink the board before hosting it.** Agents that spawn and fork at run
    time instead of isolated tasks
    ([sessions-that-spawn-and-fork](shared/platform-native/sessions-that-spawn-and-fork.md), vague).
-4. **Remove GitHub.** No GitHub connection until the platform has a connector
-   ([remove-github-integration](shared/platform-native/remove-github-integration.md)).
+
+A fourth, to remove GitHub, was dropped in December 2026. [GitHub](intent/github.md)
+goes the other way: a connection of its own, and work that lands through pull requests.
 
 Three more decisions belong to them: a signed-out instance has no platform feature;
 sign-in with a model provider stays as a second source of model credentials
@@ -137,13 +139,13 @@ waits for demand.
 
 ## Platform-Native
 
-Four decisions that would make wallfacer an application on the Latere platform with one harness. Two are removals, one is a migration, one is a design question. None is built.
+Three decisions that would make wallfacer an application on the Latere platform with one harness: a removal, a migration and a design question. None is built.
 
 | Spec | Status | Delivers |
 |------|--------|----------|
-| [platform-native.md](shared/platform-native.md) | Drafted | The umbrella over four decisions: no fleets made by users, one harness (the program that runs an agent), a new look at the board before it is hosted, and no GitHub connection. It says why, in which order, and where the credential of a model comes from; none of the four is built. |
+| [platform-native.md](shared/platform-native.md) | Drafted | The umbrella over three decisions: no fleets made by users, one harness (the program that runs an agent), and a new look at the board before it is hosted. It says why, in which order, and where the credential of a model comes from; none of them is built. |
 | ↳ [retire-agent-fleets.md](shared/platform-native/retire-agent-fleets.md) | Drafted | Removes the page and the API for agents and fleets, and the engines that only fleets use; every task would run the built-in steps. Not begun: fleets are in the code and are still being improved. |
-| ↳ [remove-github-integration.md](shared/platform-native/remove-github-integration.md) | Drafted | Removes the GitHub sign-in, the pull requests on tasks, the Settings tab, nine routes and `internal/github`; pushing with git stays. Not begun: all of it is in the code. |
+| ↳ [remove-github-integration.md](.archive/shared/platform-native/remove-github-integration.md) | **Archived** | Would have removed the GitHub sign-in, the pull requests on tasks and `internal/github`. Dropped before it began: [GitHub](intent/github.md) is kept and goes deeper. |
 | ↳ [sessions-that-spawn-and-fork.md](shared/platform-native/sessions-that-spawn-and-fork.md) | Vague | A direction and a list of eight questions: an agent that starts other agents and copies itself while it works, in place of separate tasks on a board. The answers decide what a hosted board would hold. |
 
 The migration itself is [topos-native-harness.md](shared/topos-native-harness.md) in Shared Design.
@@ -388,21 +390,23 @@ Why no wallfacer-owned sandbox or control plane? The platform composes sandbox l
 
 ## Git Workflow
 
-Git workflow on tasks. It is local git: every surface (tasks, planning rounds, spec transitions, explorer edits) commits with trailers and undoes via `git revert`, and pushing a branch uses the user's own git credentials. The GitHub half of this track (a token borrowed from the signed-in account, a pull request per task) is retired by decision: its specs are archived, its code is still there, and [remove-github-integration](shared/platform-native/remove-github-integration.md) plans the removal. A later connection to GitHub is to be the platform's.
+Git workflow on tasks. It is local git: every surface (tasks, planning rounds, spec transitions, explorer edits) commits with trailers and undoes via `git revert`, and pushing a branch uses the user's own git credentials. GitHub is in the code with a token borrowed from the latere.ai account and a pull request per task that needs a push by hand. [github.md](intent/github.md) is the design for what follows; the specs of what exists are archived.
 
 | Spec | Status | Delivers |
 |------|--------|----------|
-| [github-integration.md](.archive/intent/github-integration.md) | **Archived** | Umbrella for GitHub on a task: a token from the signed-in account and a pull request for each task. Retired by the decision to remove GitHub; the code is still there. |
-| ↳ [oauth-token-store.md](.archive/intent/github-integration/oauth-token-store.md) | **Archived** | The GitHub token, fetched through the sign-in service and shown under Settings. Built, then retired with the whole integration; the code is still there. |
+| [github-integration.md](.archive/intent/github-integration.md) | **Archived** | Umbrella for GitHub on a task: a token from the signed-in account and a pull request for each task. It describes what the code does today; [github.md](intent/github.md) follows it. |
+| ↳ [oauth-token-store.md](.archive/intent/github-integration/oauth-token-store.md) | **Archived** | The GitHub token, fetched through the sign-in service and shown under Settings. Built and in the code, until [github.md](intent/github.md) gives wallfacer a connection of its own. |
 | ↳ [repo-selection.md](.archive/intent/github-integration/repo-selection.md) | **Archived** | A list of repositories to choose from. Removed: the repository of a pull request follows from the task's git remote. |
 | ↳ [read-surface.md](.archive/intent/github-integration/read-surface.md) | **Archived** | Lists of pull requests and issues. They were built and removed; the pull requests of the tasks on the board are looked up. |
-| ↳ [pull-request.md](.archive/intent/github-integration/pull-request.md) | **Archived** | Creating a task's pull request, its state, and comments on it. Built, then retired with the whole integration; the code is still there. Pushing the branch was never built. |
+| ↳ [pull-request.md](.archive/intent/github-integration/pull-request.md) | **Archived** | Creating a task's pull request, its state, and comments on it. Built and in the code. Pushing the branch was never built; [github.md](intent/github.md) has it. |
 | ↳ [cloud-remote-fix.md](.archive/intent/github-integration/cloud-remote-fix.md) | **Archived** | An agent on the platform working on a repository of another git host. Retired; it waits for a connector of the platform. |
 | [task-revert.md](intent/task-revert.md) | Drafted | Takes back everything a finished task has merged, in one action, with an agent for conflicts. Unbuilt. |
 | [landing-queue.md](intent/landing-queue.md) | Drafted | Accepted tasks wait in one visible line and are merged in order, on this computer or on the remote. A conflict goes back to the task and holds up nobody. Unbuilt; three questions are open. |
+| [shipping.md](intent/shipping.md) | Drafted | Each repository makes two choices: how work lands (this computer, push, pull request, merge queue) and how it is released (not at all, each landing, a tag). One page shows whether `main` is healthy, what is on its way there and what is not released yet. Works with any git remote. Unbuilt; three questions are open. |
+| ↳ [github.md](intent/github.md) | Drafted | The connection to a person's GitHub account, kept on their computer, and what it adds to shipping: pull requests, the merge queue, checks with their logs, reviews and deployments. Failed checks and reviews go back to the agent. Unbuilt; four questions are open. |
 | [intent-commits.md](.archive/intent/intent-commits.md) | Complete | Tasks, chats about specs, and saved files each make a git commit that says where it came from and can be reverted. |
 
-Task revert is unbuilt and uses the landing queue for its commits once that exists.
+Shipping needs the landing queue and is the frame for GitHub. Task revert is unbuilt and uses the landing queue for its commits once that exists.
 
 ---
 

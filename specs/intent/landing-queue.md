@@ -218,9 +218,9 @@ With real repositories and a bare one as the remote:
 
 1. **Which is the default for a workspace with a remote?** Suggested: *this computer*,
    because a push is visible to others and cannot be taken back.
-2. **A protected `main`** refuses each push. Is there a third place, *a branch on the
-   remote*, where the task is done when its own branch is pushed? Suggested: yes, later.
-   Pull requests stay out, as decided.
+2. **A protected `main`** refuses each push. This is answered: a pull request is one
+   of the ways in [shipping](shipping.md). Until that is built, the task goes
+   to the person with what the remote said.
 3. **Must the check be an agent's test in some workspaces?** Suggested: no. A test by an
    agent belongs before the acceptance. The check has to be quick and give the same
    answer each time.
