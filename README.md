@@ -29,14 +29,10 @@ curl -fsSL https://raw.githubusercontent.com/changkun/wallfacer/main/install.sh 
 ```
 
 ```bash
-wallfacer doctor
-```
-
-```bash
 wallfacer run
 ```
 
-You need [Claude Code](https://code.claude.com/docs/en/overview) and Git; `doctor` says what is missing. `run` opens the console in the browser, where you choose the folder to work in. [Getting Started](docs/guide/getting-started.md) leads from there to the first finished task.
+You need [Claude Code](https://code.claude.com/docs/en/overview) and Git. `run` opens the console in the browser, where you choose the folder to work in. If something does not work, `wallfacer doctor` checks the setup. [Getting Started](docs/guide/getting-started.md) leads from there to the first finished task.
 
 ## How it works
 

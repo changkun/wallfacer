@@ -44,7 +44,7 @@ A waiting task is committed and closed when it passed its test, or its review if
 
 ### Catch up
 
-Every 30 seconds, waiting tasks that are behind the base branch are rebased on it, just as **Sync** does it. No agent runs for this, and it needs no free place. If the remote repository cannot be reached, the task says so and the rebase is tried again later.
+Every 30 seconds, waiting tasks that are behind the base branch are rebased on it, just as **Sync** does it. No agent runs for this, and it needs no free place. If the remote repository cannot be reached, the task says so and the rebase is tried again later. A repository without a remote named `origin` is left as it is; use **Sync** on the task there.
 
 ### Push
 

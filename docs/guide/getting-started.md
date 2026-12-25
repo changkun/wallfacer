@@ -17,15 +17,7 @@ Codex, Cursor, OpenCode and Pi are optional; see [Configuration](configuration.m
 curl -fsSL https://raw.githubusercontent.com/changkun/wallfacer/main/install.sh | sh
 ```
 
-The script puts the newest release into `/usr/local/bin`, or into `~/.local/bin` when it may not write there. `WALLFACER_INSTALL_DIR` names another folder and `WALLFACER_VERSION` another release. You can also download the program from the [releases page](https://github.com/changkun/wallfacer/releases); it is a single file, with the console and this guide inside.
-
-Then check the setup:
-
-```bash
-wallfacer doctor
-```
-
-A line with `[!]` names something to fix, and one with `[ ]` something optional that is missing.
+The script puts the newest release into `/usr/local/bin`, or into `~/.local/bin` when it may not write there. `WALLFACER_INSTALL_DIR` names another folder and `WALLFACER_VERSION` another release. You can also download the program from the [releases page](https://github.com/changkun/wallfacer/releases). It is a single file, with the console and this guide inside: rename it to `wallfacer` (on Windows `wallfacer.exe`), move it to a folder on your `PATH`, and on Linux and macOS make it executable with `chmod +x`.
 
 ## Start
 
@@ -33,10 +25,10 @@ A line with `[!]` names something to fix, and one with `[ ]` something optional 
 wallfacer run
 ```
 
-The console opens in the browser at `http://localhost:8080`. `-addr :9090` chooses another port, and `-no-browser` opens nothing.
+The console opens in the browser at `http://localhost:8080`. `-addr :9090` chooses another port, and `-no-browser` opens nothing. If something does not work, `wallfacer doctor` checks the setup: a line with `[!]` names something to fix, and one with `[ ]` something optional that is missing.
 
 1. **Choose the folder** the agents should work in. It becomes your first [workspace](workspaces.md). More folders and workspaces can follow later.
-2. **Give Claude Code access to the model**, under Settings › Harness: a token from `claude setup-token` for a subscription, or an API key. **Test** says whether it works.
+2. **Give Claude Code access to the model**, unless you already use it on this computer: then it keeps its sign-in. Under Settings › Harness you can set a token from `claude setup-token` for a subscription, or an API key. **Test** says whether it works.
 
 ![The board](images/board.png)
 
