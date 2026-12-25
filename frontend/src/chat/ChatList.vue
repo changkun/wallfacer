@@ -146,7 +146,7 @@ async function remove(chat: ChatSession) {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  padding: 6px 4px 6px 10px;
+  padding: 6px 4px 6px 8px;
   border: none;
   background: none;
   font: inherit;

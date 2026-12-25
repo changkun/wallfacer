@@ -142,6 +142,7 @@ const age = computed(() => {
   align-items: center;
   gap: 4px 12px;
   margin-bottom: 6px;
+  line-height: 1.4;
 }
 .open-task__age {
   font-size: var(--fs-sm);

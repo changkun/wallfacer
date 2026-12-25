@@ -291,7 +291,6 @@ button {
 }
 .row-title {
   font-size: var(--fs-base);
-  font-weight: var(--fw-medium);
   color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;

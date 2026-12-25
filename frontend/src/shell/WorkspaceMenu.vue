@@ -60,7 +60,8 @@ const connection = computed(() =>
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
+  /* The square is 2px wider than the icons below, the name stands over theirs. */
+  gap: 6px;
   width: 100%;
   min-height: 28px;
   padding: 0 8px;

@@ -95,7 +95,7 @@ function onEnter(e: Event) {
 .branch-button {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 8px;
   flex: 1;
   min-width: 0;
   height: 24px;
@@ -112,6 +112,8 @@ function onEnter(e: Event) {
   color: var(--ink);
 }
 .branch-button > svg {
+  /* As wide as the icons of the pages, so that the names stand in one line. */
+  margin: 0 2px;
   color: var(--ink-3);
 }
 .branch-button > span,

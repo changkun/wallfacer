@@ -122,7 +122,7 @@ async function dispatchSelected() {
         <button
           v-if="folder.roadmap" type="button" class="list__roadmap" :class="{ 'is-current': isRoadmap(folder) }"
           :aria-current="isRoadmap(folder) ? 'page' : undefined" @click="router.push(link(folder.roadmap.path, folder.workspace))"
-        ><AppIcon name="docs" :size="13" /> Roadmap</button>
+        ><AppIcon name="docs" :size="12" /> Roadmap</button>
         <SpecTree
           v-if="rows.length" :label="several ? `Specs of ${folderName.get(folder.workspace)}` : 'Specs'" :rows="rows" :progress="folder.progress" :stale-of="specs.staleOf"
           :current="current" :selected="keys" @open="(s) => router.push(link(s.path, s.workspace))" @toggle="toggle" @select="(row, range) => select(rows, row, range)"

@@ -124,7 +124,7 @@ const describe = (spec: Spec) => {
   align-items: center;
   gap: 6px;
   min-height: 28px;
-  padding: 0 8px 0 calc(4px + var(--level) * 14px);
+  padding: 0 8px 0 calc(8px + var(--level) * 14px);
   border: none;
   border-radius: var(--r-sm);
   color: var(--ink-2);
@@ -152,7 +152,9 @@ const describe = (spec: Spec) => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
+  /* The arrow takes 12px of the row, and is easier to hit than that. */
+  width: 20px;
+  margin: 0 -4px;
   align-self: stretch;
   color: var(--ink-3);
 }
