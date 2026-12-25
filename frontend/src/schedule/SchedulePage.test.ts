@@ -12,7 +12,7 @@ import SchedulePage from './SchedulePage.vue';
 const today = startOfDay(Date.now());
 const at = (days: number, hour: number, minute = 0) => new Date(addDays(today, days)).setHours(hour, minute);
 const anEvent = (over: Partial<PlannedEvent> = {}): PlannedEvent => ({
-  calendar: 'own', uid: 'e1', title: 'Review', start: withOffset(at(1, 10)), end: withOffset(at(1, 11)), ...over,
+  calendar: 'own', uid: 'e1', id: over.calendar ? undefined : 'e1', title: 'Review', start: withOffset(at(1, 10)), end: withOffset(at(1, 11)), ...over,
 });
 const CALENDARS = [{ id: 'own', account: '', name: 'Wallfacer', writable: true }, { id: 'work', account: 'a', name: 'Work', color: '#0b8043' }];
 
@@ -24,7 +24,7 @@ beforeEach(() => { pinia = stores(); });
 async function open(events: PlannedEvent[], { at: address = '/schedule', tasks = [], ...answers }: Record<string, unknown> & { at?: string; tasks?: Task[] } = {}) {
   const server = serve({
     'GET /api/schedule': { calendars: CALENDARS, events, problems: [] } satisfies Schedule, 'GET /api/day': NOTHING, 'PUT /api/schedule/plan': null, 'GET /api/flows': [],
-    'POST /api/schedule/events': (e: object) => ({ id: 'new', ...e }), 'PUT /api/schedule/events/e1': (e: object) => ({ id: 'e1', ...e }),
+    'POST /api/schedule/events': (e: object) => ({ id: 'new', calendar: 'own', uid: 'new', ...e }), 'PUT /api/schedule/events/e1': (e: object) => ({ id: 'e1', calendar: 'own', uid: 'e1', ...e }),
     'DELETE /api/schedule/events/e1': null, 'POST /tasks': {}, 'POST /routines': {}, ...answers,
   });
   useTaskStore().replace(tasks);
@@ -276,7 +276,7 @@ test('a new event is made with its reminder', async () => {
 
 test('an event whose reminder was not saved is not made twice', async () => {
   let works = false;
-  const { server } = await open([], { 'PUT /api/schedule/plan': () => (works ? null : new Refusal(500, 'The disk is full.')), 'PUT /api/schedule/events/new': (e: object) => ({ id: 'new', ...e }) });
+  const { server } = await open([], { 'PUT /api/schedule/plan': () => (works ? null : new Refusal(500, 'The disk is full.')), 'PUT /api/schedule/events/new': (e: object) => ({ id: 'new', calendar: 'own', uid: 'new', ...e }) });
   await press('New entry');
   await fill(field('Title'), 'Dentist');
   await press('Add the event');

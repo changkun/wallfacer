@@ -1,7 +1,7 @@
 // The words the console shows for the values the server sends. A screen never
 // prints a value itself. Each table must name every value of its type, so the
 // type check fails when the server gains one.
-import type { Answer, CalendarKind, CalendarProblemCode, FailureCategory, HarnessID, LandingProblem, LandingStep, Role, SandboxActivity, SignInFailure, TaskStatus } from '../api/types.gen';
+import type { Answer, CalendarKind, CalendarProblemCode, EventFixed, FailureCategory, HarnessID, LandingProblem, LandingStep, Role, SandboxActivity, SignInFailure, TaskStatus } from '../api/types.gen';
 
 export type Tone = 'neutral' | 'run' | 'warn' | 'ok' | 'err' | 'pub';
 
@@ -93,6 +93,12 @@ export function labelOf<K extends string>(table: Record<K, string>, value: strin
 }
 
 export const CALENDAR_KIND: Record<CalendarKind, string> = { address: 'Address', mac: 'Apple Calendar', google: 'Google' };
+
+/** Why an event of a calendar that can be written to is not changed here. */
+export const EVENT_FIXED: Record<EventFixed, string> = {
+  others: 'This event has other people in it. Change it in its calendar, which lets them know.',
+  special: 'This is a special kind of event, such as a birthday. Only its calendar can change it.',
+};
 
 /** Why the calendars of an account could not be read or connected, and what helps. */
 export const CALENDAR_PROBLEM: Record<CalendarProblemCode, string> = {

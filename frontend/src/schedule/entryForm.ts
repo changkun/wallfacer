@@ -4,9 +4,12 @@
 import type { Daily, EditableEvent } from '../api/types';
 import { addDays, dateField, dayNamedBy, timeField, withOffset, zoneHere } from '../lib/days';
 import { instant } from '../lib/format';
+import { OWN } from './entries';
 import { NO_REMINDER, usualReminder } from './reminders';
 
 export interface EntryForm {
+  /** The one into which an event goes. */
+  calendar: string;
   title: string;
   /** Tell the person, or have agents do something. */
   then: 'tell' | 'task';
@@ -18,6 +21,8 @@ export interface EntryForm {
   from: string;
   /** One before "from" is on the day after. */
   to: string;
+  /** How many whole days it goes on for besides. Only events of other calendars do. */
+  moreDays: number;
   again: boolean;
   days: number[];
   /** The last day on which it takes place, or ''. */
@@ -32,10 +37,10 @@ export interface EntryForm {
 const HOUR = 3_600_000;
 
 /** Begins at the next full hour, or at the moment that was chosen. */
-export function emptyEntry(now: number, at?: number): EntryForm {
+export function emptyEntry(now: number, at?: number, calendar = OWN): EntryForm {
   const start = at ?? new Date(now + HOUR).setMinutes(0, 0, 0);
   return {
-    title: '', then: 'tell', day: dateField(start), lastDay: dateField(start), allDay: false, from: timeField(start), to: timeField(start + HOUR),
+    calendar, title: '', then: 'tell', day: dateField(start), lastDay: dateField(start), allDay: false, from: timeField(start), to: timeField(start + HOUR), moreDays: 0,
     again: false, days: [], until: '', place: '', text: '', remind: usualReminder(false), prompt: '', fleet: 'implement',
   };
 }
@@ -43,14 +48,26 @@ export function emptyEntry(now: number, at?: number): EntryForm {
 export function entryFormOf(event: EditableEvent, remind: number | undefined): EntryForm {
   const [start, end] = event.all_day ? [dayNamedBy(event.start), addDays(dayNamedBy(event.end), -1)] : [instant(event.start), instant(event.end)];
   return {
-    ...emptyEntry(start, start), title: event.title, allDay: !!event.all_day, day: dateField(start), lastDay: dateField(event.all_day ? end : start),
-    ...(event.all_day ? {} : { from: timeField(start), to: timeField(end) }),
+    ...emptyEntry(start, start, event.calendar), title: event.title, allDay: !!event.all_day, day: dateField(start), lastDay: dateField(event.all_day ? end : start),
+    ...(event.all_day ? {} : { from: timeField(start), to: timeField(end), moreDays: wholeDays(start, end) }),
     again: !!event.repeat, days: event.repeat?.days ?? [], until: event.until ? dateField(instant(event.until)) : '',
     place: event.place ?? '', text: event.text ?? '', remind: remind ?? NO_REMINDER,
   };
 }
 
+function wholeDays(start: number, end: number): number {
+  let days = 0;
+  while (addDays(start, days + 1) <= end) days++;
+  return days;
+}
+
 const at = (day: string, time: string) => new Date(`${day}T${time}`).getTime();
+
+/** When an event with a time ends. */
+export function endOf(form: EntryForm): number {
+  const end = at(form.day, form.to);
+  return addDays(end, form.moreDays + Number(end < at(form.day, form.from)));
+}
 
 const daily = (form: EntryForm, time: string): Daily => ({ at: time, days: form.days, zone: zoneHere() });
 
@@ -73,6 +90,8 @@ const times = ({ day, lastDay, allDay, from, to, again, days }: EntryForm) => JS
 export function eventOf(form: EntryForm, before?: { form: EntryForm; event: EditableEvent }): Omit<EditableEvent, 'id'> {
   const same = before && times(before.form) === times(form);
   return {
+    ...(form.calendar === OWN ? {} : { calendar: form.calendar }),
+    ...(before?.event.other_repeat ? { other_repeat: true } : {}),
     title: form.title.trim(), place: form.place.trim(), text: form.text.trim(),
     ...(same ? timesOfEvent(before.event) : newTimes(form)),
     ...(form.again && form.until ? { until: withOffset(at(form.until, '23:59')) } : {}),
@@ -89,10 +108,8 @@ function newTimes(form: EntryForm): Pick<EditableEvent, 'start' | 'end' | 'all_d
       ...(form.again ? { repeat: daily(form, '00:00') } : {}),
     };
   }
-  const start = at(form.day, form.from);
-  const end = at(form.day, form.to);
   return {
-    start: withOffset(start), end: withOffset(end < start ? addDays(end, 1) : end),
+    start: withOffset(at(form.day, form.from)), end: withOffset(endOf(form)),
     ...(form.again ? { repeat: daily(form, form.from) } : {}),
   };
 }

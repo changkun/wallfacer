@@ -3,8 +3,9 @@
 // entry at a time.
 import { computed, ref } from 'vue';
 import { api } from '../api/client';
-import type { EventPlan, EditableEvent } from '../api/types';
+import type { Calendar, EditableEvent, EventPlan } from '../api/types';
 import { fileSource } from '../chat/mentions';
+import { date } from '../lib/format';
 import { askToNotify } from '../lib/notifications';
 import { useUnsaved } from '../settings/unsaved';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -17,23 +18,26 @@ import DaysField from '../ui/DaysField.vue';
 import { useDialogStore } from '../ui/dialog';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import { hint } from '../ui/shortcuts';
-import { OWN } from './entries';
-import { emptyEntry, entryFormOf, eventOf, problemOfEntry, workOf, type EntryForm } from './entryForm';
+import CalendarField from './CalendarField.vue';
+import { newName, saveEvent, usualCalendar } from './changes';
+import { emptyEntry, endOf, entryFormOf, eventOf, problemOfEntry, workOf, type EntryForm } from './entryForm';
 import { NO_REMINDER, reminders, usualReminder } from './reminders';
 
 const props = defineProps<{
-  /** The event that is changed, with what is planned for all of its series; without one, the dialog makes a new entry. */
+  /** The event that is changed, with what is planned for it or all of its series; without one, the dialog makes a new entry. */
   event?: EditableEvent;
   plan?: EventPlan;
   /** When a new entry begins. */
   at?: number;
+  /** Those into which it can go, among others. */
+  calendars?: Calendar[];
 }>();
-const emit = defineEmits<{ close: []; saved: [] }>();
+const emit = defineEmits<{ close: []; saved: [EditableEvent?] }>();
 
 const dialog = useDialogStore();
 const workspace = useOpenWorkspaceStore();
 
-const start = () => (props.event ? entryFormOf(props.event, props.plan?.remind) : emptyEntry(Date.now(), props.at));
+const start = () => (props.event ? entryFormOf(props.event, props.plan?.remind) : emptyEntry(Date.now(), props.at, usualCalendar(props.calendars ?? [])));
 const before = start();
 const form = ref<EntryForm>(start());
 const changed = computed(() => JSON.stringify(form.value) !== JSON.stringify(before));
@@ -49,19 +53,19 @@ function setAllDay(on: boolean) {
 }
 
 /** The event once it is saved, so that a second try after half a failure makes no second one. */
-const id = ref(props.event?.id);
+const there = ref(props.event);
+const name = newName();
 const saving = useAction(async () => {
   if (task.value) {
     const { path, body } = workOf(form.value);
     return api('POST', inWorkspace(path), body);
   }
   const event = eventOf(form.value, props.event && { form: before, event: props.event });
-  const saved = id.value ? await api<EditableEvent>('PUT', `/api/schedule/events/${id.value}`, event) : await api<EditableEvent>('POST', '/api/schedule/events', event);
-  id.value = saved.id;
+  const { calendar, uid, occurrence } = there.value = await saveEvent(event, name, there.value);
   const { remind, allDay } = form.value;
   if (props.event && remind === before.remind && allDay === before.allDay) return;
   await api('PUT', '/api/schedule/plan', {
-    ...props.plan, calendar: OWN, uid: saved.id, workspace: workspace.id, all_day: allDay, remind: remind === NO_REMINDER ? undefined : remind,
+    ...props.plan, calendar, uid, occurrence, workspace: workspace.id, all_day: allDay, remind: remind === NO_REMINDER ? undefined : remind,
   });
 }, { failed: 'It was not saved.', inline: true });
 
@@ -69,7 +73,7 @@ async function save() {
   if (problem.value || saving.busy()) return;
   if (!task.value && form.value.remind !== NO_REMINDER) void askToNotify();
   if (!await saving.run()) return;
-  emit('saved');
+  emit('saved', there.value);
   emit('close');
 }
 const lost = props.event ? 'The changes to this event are lost.' : 'The new entry is lost.';
@@ -94,18 +98,20 @@ function onKeydown(e: KeyboardEvent) {
       <input v-model="form.title" type="text" class="field entry-form__title" aria-label="Title" placeholder="What is it?" autocomplete="off" @keydown.enter="save">
 
       <div class="entry-form__line">
-        <input v-model="form.day" type="date" class="field" :aria-label="form.again ? 'First day' : 'Day'">
+        <input v-model="form.day" type="date" class="field" :aria-label="form.again ? 'First day' : 'Day'" :disabled="event?.other_repeat">
         <template v-if="form.allDay && !task">
           <template v-if="!form.again">to <input v-model="form.lastDay" type="date" class="field" aria-label="Last day" :min="form.day"></template>
         </template>
         <template v-else>
           <input v-model="form.from" type="time" class="field" :aria-label="task ? 'Time' : 'From'">
-          <template v-if="!task">to <input v-model="form.to" type="time" class="field" aria-label="To"></template>
+          <template v-if="!task">to <input v-model="form.to" type="time" class="field" aria-label="To"><template v-if="form.moreDays"> on {{ date(endOf(form)) }}</template></template>
         </template>
-        <label v-if="!task" class="entry-form__check"><input type="checkbox" :checked="form.allDay" @change="setAllDay(($event.target as HTMLInputElement).checked)"> All day</label>
+        <label v-if="!task" class="entry-form__check"><input type="checkbox" :checked="form.allDay" :disabled="event?.other_repeat" @change="setAllDay(($event.target as HTMLInputElement).checked)"> All day</label>
       </div>
 
-      <div class="entry-form__line">
+      <p v-if="event?.occurrence" class="entry-form__note">Only this one is changed. The others of the series stay as they are.</p>
+      <p v-else-if="event?.other_repeat" class="entry-form__note">On which days it takes place can only be changed in its calendar.</p>
+      <div v-else class="entry-form__line">
         <AppSelect :model-value="Number(form.again)" :options="OFTEN" aria-label="How often" small @update:model-value="form.again = !!$event" />
         <template v-if="form.again">
           <DaysField v-model="form.days" label="The days on which it takes place" class="entry-form__days" />
@@ -129,6 +135,7 @@ function onKeydown(e: KeyboardEvent) {
       </div>
 
       <template v-if="!task">
+        <CalendarField v-if="!event" v-model="form.calendar" :calendars="calendars ?? []" :day="form.day" />
         <input v-model="form.place" type="text" class="field" aria-label="Place" placeholder="Place, or the address of a call" autocomplete="off">
         <textarea v-model="form.text" class="field" rows="3" aria-label="Notes" placeholder="Notes" />
       </template>

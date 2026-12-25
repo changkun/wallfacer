@@ -3,28 +3,26 @@
 // and what should happen.
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { api } from '../api/client';
 import type { Calendar, PlannedEvent } from '../api/types';
 import { ANSWER } from '../lib/labels';
 import { noteLink } from '../lib/links';
 import { noteOf } from '../notes/server';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
-import AppMenu from '../ui/AppMenu.vue';
-import { useDialogStore } from '../ui/dialog';
-import { colorOf, eventTitle, eventWhen, OWN } from './entries';
+import type { Reach } from './changes';
+import { colorOf, eventTitle, eventWhen } from './entries';
+import EventActions from './EventActions.vue';
+import EventElsewhere from './EventElsewhere.vue';
 import PlanField from './PlanField.vue';
 
 const props = defineProps<{ event: PlannedEvent; calendar?: Calendar; now: number }>();
-const emit = defineEmits<{ close: []; edit: []; changed: [] }>();
+const emit = defineEmits<{ close: []; edit: [Reach]; changed: [] }>();
 
 // On a narrow page the event is above the list, which can be far away from the entry.
 const box = ref<HTMLElement>();
 onMounted(() => box.value?.scrollIntoView({ block: 'nearest' }));
 
-const dialog = useDialogStore();
 const title = computed(() => eventTitle(props.event));
-const mine = computed(() => props.event.calendar === OWN);
 const isAddress = (text = '') => /^https?:\/\/\S+$/.test(text);
 
 // Nothing can happen any more at one that is over, unless it takes place again.
@@ -34,31 +32,13 @@ const router = useRouter();
 const noting = useAction(async () => router.push(noteLink((await noteOf(props.event)).id)), { failed: 'The note was not opened.' });
 
 const repeats = computed(() => (props.event.occurrence ? 'One of a series' : ''));
-
-const removing = useAction(async (occurrence: string | undefined) => {
-  const which = occurrence ? `?${new URLSearchParams({ occurrence })}` : '';
-  await api('DELETE', `/api/schedule/events/${props.event.uid}${which}`);
-  emit('changed');
-  emit('close');
-}, { failed: 'The event was not deleted.' });
-const menu = computed(() => (props.event.occurrence
-  ? [{ id: 'one' as const, label: 'Delete only this one', icon: 'trash' as const, danger: true }, { id: 'all' as const, label: 'Delete all of them', icon: 'trash' as const, danger: true }]
-  : [{ id: 'all' as const, label: 'Delete the event', icon: 'trash' as const, danger: true }]));
-async function remove(which: 'one' | 'all') {
-  const sure = which === 'one' || await dialog.confirm({
-    title: `Delete “${title.value}”?`, message: props.event.occurrence ? 'It takes place no more, and what was planned for it does not happen.' : 'What was planned for it does not happen.',
-    confirmLabel: 'Delete', danger: true,
-  });
-  if (sure) void removing.run(which === 'one' ? props.event.occurrence : undefined);
-}
 </script>
 
 <template>
   <aside ref="box" class="event" :aria-label="title">
     <header class="event__head">
       <h2 class="event__title">{{ title }}</h2>
-      <button v-if="mine" type="button" class="icon-btn sm" title="Edit" aria-label="Edit the event" @click="emit('edit')"><AppIcon name="edit" :size="14" /></button>
-      <AppMenu v-if="mine" :items="menu" label="More for the event" button-class="icon-btn sm" :disabled="removing.busy()" @select="remove" />
+      <EventActions :event="event" @edit="emit('edit', $event)" @deleted="emit('changed'); emit('close')" />
       <button type="button" class="icon-btn sm" title="Close" aria-label="Close the event" @click="emit('close')"><AppIcon name="close" :size="14" /></button>
     </header>
     <ul class="event__facts">
@@ -84,6 +64,7 @@ async function remove(which: 'one' | 'all') {
       </ul>
     </section>
     <p v-if="event.text" class="event__text">{{ event.text }}</p>
+    <EventElsewhere :event="event" :calendar="calendar" />
   </aside>
 </template>
 

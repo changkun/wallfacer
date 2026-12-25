@@ -39,6 +39,15 @@ describe('an event', () => {
     expect(eventOf({ ...before, from: '08:00', to: '08:30' }, { form: before, event }).repeat).toEqual({ at: '08:00', days: [1], zone: zoneHere() });
   });
 
+  // Only those of other calendars go on for days, and the form has the time at which they end.
+  it('that goes on for days still does when it begins later', () => {
+    const event: EditableEvent = { id: 'a', calendar: 'work', title: 'Retreat', start: withOffset(at(8, 18)), end: withOffset(at(10, 14)) };
+    const before = entryFormOf(event, undefined);
+    expect(eventOf({ ...before, from: '19:00' }, { form: before, event })).toMatchObject({ calendar: 'work', start: withOffset(at(8, 19)), end: event.end });
+    expect(eventOf({ ...before, day: '2027-01-09', to: '20:00' }, { form: before, event }).end).toBe(withOffset(at(10, 20)));
+    expect(entryFormOf({ ...event, end: withOffset(at(9, 17)) }, undefined).moreDays).toBe(0);
+  });
+
   it('fills the form as it is', () => {
     expect(entryFormOf({ id: 'a', title: 'Fair', place: 'Hall 2', all_day: true, start: withOffset(at(4)), end: withOffset(at(7)) }, undefined)).toMatchObject({
       title: 'Fair', place: 'Hall 2', allDay: true, day: '2027-01-04', lastDay: '2027-01-06', remind: NO_REMINDER, again: false,

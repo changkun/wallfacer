@@ -4,8 +4,7 @@
 // beside the list what else the person should look at.
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { api } from '../api/client';
-import type { EventPlan, EditableEvent, Task } from '../api/types';
+import type { EditableEvent, EventPlan, Task } from '../api/types';
 import { addDays, dateField, startOfDay, startOfWeek } from '../lib/days';
 import { date, instant } from '../lib/format';
 import { CALENDAR_PROBLEM } from '../lib/labels';
@@ -20,6 +19,7 @@ import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import PageTabs from '../ui/PageTabs.vue';
 import AgendaView from './AgendaView.vue';
+import { loadEvent, type Reach } from './changes';
 import { eventEntries, eventKey, OWN, taskEntries, type Entry } from './entries';
 import EntryDialog from './EntryDialog.vue';
 import EventDetails from './EventDetails.vue';
@@ -69,11 +69,17 @@ function open({ event, task }: Entry) {
 
 /** The dialog for a new entry, for one that is changed, or null. */
 const writing = ref<{ at?: number; event?: EditableEvent; plan?: EventPlan } | null>(null);
-const editing = useAction(async () => {
-  const { uid, plan } = chosen.value!;
-  const event = await api<EditableEvent>('GET', `/api/schedule/events/${uid}`);
-  writing.value = { event, plan: plan?.occurrence ? undefined : plan };
+const editing = useAction(async (reach: Reach) => {
+  const { plan } = chosen.value!;
+  const event = await loadEvent(chosen.value!, reach);
+  writing.value = { event, plan: plan?.occurrence && !event.occurrence ? undefined : plan };
 }, { failed: 'The event was not opened.' });
+
+/** One alone that was moved stays open. A series is found by its name. */
+function saved(event?: EditableEvent) {
+  if (event && writing.value?.event && !event.repeat && !event.other_repeat) void show({ event: event.uid, at: event.start });
+  void schedule.reload();
+}
 </script>
 
 <template>
@@ -108,12 +114,12 @@ const editing = useAction(async () => {
         </div>
         <EventDetails
           v-if="chosen" :key="eventKey(chosen)" class="schedule__side schedule__event" :event="chosen" :calendar="calendar" :now="now"
-          @close="show({})" @edit="editing.run()" @changed="schedule.reload()"
+          @close="show({})" @edit="editing.run" @changed="schedule.reload()"
         />
         <ForYou v-else-if="tab === 'agenda'" class="schedule__side" :now="now" />
       </div>
     </PageTabs>
-    <EntryDialog v-if="writing" v-bind="writing" @close="writing = null" @saved="schedule.reload()" />
+    <EntryDialog v-if="writing" v-bind="writing" :calendars="schedule.data.value?.calendars" @close="writing = null" @saved="saved" />
     <RoutineDialog v-if="routine" :routine="routine" :fleet="routine.routine_spawn_flow" @close="routine = null" />
   </PageFrame>
 </template>
