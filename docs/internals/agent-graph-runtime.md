@@ -26,7 +26,6 @@ Consumers on the wallfacer side read the seam's exported entrypoints: `RunFlowWi
 
 - `ModelModeLux` (`"lux"`): a provider reached through Lux, the model gateway. `BaseURL` points at a Lux endpoint and `APIKey` is a Lux virtual key (`lux_*`).
 - `ModelModeDirect` (`"direct"`): a provider endpoint reached directly with a BYO key.
-- `ModelModeFake` (`"fake"`): the runtime's deterministic, network-free test model. It is reachable only by naming it. The zero value of `ModelMode` selects nothing, and no missing credential resolves to this mode.
 
 The runner derives the config in `Runner.agenticModelConfig` (`internal/runner/agentic.go`) from the same `.env` file the subprocess harnesses read:
 
@@ -34,9 +33,9 @@ The runner derives the config in `Runner.agenticModelConfig` (`internal/runner/a
 2. `ANTHROPIC_API_KEY` set and `ANTHROPIC_BASE_URL` set: `ModelModeLux` through the gateway. The base URL is the Anthropic door the container harness dials; the runner drops only its trailing `/anthropic` segment and keeps any base path, so `https://api.latere.ai/v1/models/anthropic` becomes the gateway root `https://api.latere.ai/v1/models`.
 3. `ANTHROPIC_API_KEY` set, no base URL: `ModelModeDirect` against the provider.
 
-`CLAUDE_DEFAULT_MODEL` supplies the model id; the provider is always `anthropic` today. The refusal is centralized in `modelOptions`: a real-mode config missing a credential returns `ErrNoModelCredential`, and a credential under an unset or unknown mode is an error as well, so no input degrades to another model.
+`CLAUDE_DEFAULT_MODEL` supplies the model id; the provider is always `anthropic` today. The refusal is centralized in `modelOptions`: a real-mode config missing a credential returns `ErrNoModelCredential`, and a credential under an unset or unknown mode is an error as well, so no input degrades to the test model that topos has of its own.
 
-The test model stays available to tests through an explicit opt-in. Tests of the seam pass `ModelConfig{Mode: ModelModeFake}`. Tests of the runner set the unexported `Runner.allowTestModel` field, which makes `agenticModelConfig` return that config when no key is configured. No `RunnerConfig` field, env-file key, or environment variable sets the field, so a production runner always refuses.
+Tests run against `graphtest.ServeModel` (`internal/agentgraph/graphtest`), a local gateway with a scripted model, through the same configuration as a real run.
 
 Only the static `x-api-key` credential is wired. Bearer-style credentials (`ANTHROPIC_AUTH_TOKEN` gateway tokens, `CLAUDE_CODE_OAUTH_TOKEN`) require a per-call `BearerSource` and are deferred; a Claude subscription login therefore does not light up the agent-graph runtime, only a raw API key or Lux key does.
 

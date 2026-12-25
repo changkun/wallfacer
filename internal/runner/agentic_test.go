@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/agentgraph"
+	"latere.ai/x/wallfacer/internal/agentgraph/graphtest"
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/flow"
@@ -35,7 +36,7 @@ func writeEnvFile(t *testing.T, lines string) string {
 // wallfacer's .env credential settings: a bare key selects Direct, a key plus a
 // base URL routes through Lux (passing the URL/key/model through), and the
 // absence of an env file or an Anthropic key is refused with
-// ErrNoModelCredential unless the runner opts into the test model. No model is
+// ErrNoModelCredential. No model is
 // called.
 func TestAgenticModelConfig(t *testing.T) {
 	noCredential := map[string]func(t *testing.T) *Runner{
@@ -57,23 +58,7 @@ func TestAgenticModelConfig(t *testing.T) {
 				t.Errorf("config = %+v, want zero alongside the refusal", cfg)
 			}
 		})
-
-		t.Run(name+" with the test-model opt-in", func(t *testing.T) {
-			r := newRunner(t)
-			r.allowTestModel = true
-			want := agentgraph.ModelConfig{Mode: agentgraph.ModelModeFake}
-			if cfg := mustAgenticModelConfig(t, r); cfg != want {
-				t.Errorf("config = %+v, want %+v", cfg, want)
-			}
-		})
 	}
-
-	t.Run("a configured key wins over the test-model opt-in", func(t *testing.T) {
-		r := &Runner{envFile: writeEnvFile(t, "ANTHROPIC_API_KEY=sk-test\n"), allowTestModel: true}
-		if got := mustAgenticModelConfig(t, r).Mode; got != agentgraph.ModelModeDirect {
-			t.Errorf("Mode = %q, want direct", got)
-		}
-	})
 
 	t.Run("bare key selects direct", func(t *testing.T) {
 		r := &Runner{envFile: writeEnvFile(t, "ANTHROPIC_API_KEY=sk-test\nCLAUDE_DEFAULT_MODEL=claude-sonnet-4-6\n")}
@@ -149,7 +134,7 @@ func TestAgenticModelConfig(t *testing.T) {
 // since this runner harness does not provision a workspace.
 func TestRun_NativeToposHarnessReachesDoneInProcess(t *testing.T) {
 	r, backend, s := newAgentTestRunner(t)
-	r.allowTestModel = true
+	r.envFile = writeEnvFile(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+graphtest.ServeModel(t)+"\n")
 
 	ctx := context.Background()
 	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
@@ -200,7 +185,7 @@ func TestRun_NativeToposHarnessReachesDoneInProcess(t *testing.T) {
 
 func TestRun_AgenticFlowReachesDoneWithTrace(t *testing.T) {
 	r, backend, s := newAgentTestRunner(t)
-	r.allowTestModel = true
+	r.envFile = writeEnvFile(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+graphtest.ServeModel(t)+"\n")
 	r.agents = catalogOf(agents.NewRegistry(
 		agents.Role{Slug: "ag-planner", Title: "Planner", PromptTmpl: "you plan"},
 		agents.Role{Slug: "ag-builder", Title: "Builder", PromptTmpl: "you build"},
@@ -270,7 +255,7 @@ func TestRun_AgenticFlowReachesDoneWithTrace(t *testing.T) {
 func TestRun_NativeToposHarnessCommitsWorktreeEdits(t *testing.T) {
 	repo := setupTestRepo(t)
 	s, r := setupTestRunner(t, []string{repo})
-	r.allowTestModel = true
+	r.envFile = writeEnvFile(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+graphtest.ServeModel(t)+"\n")
 	enableCommitMessageGeneration(t, r)
 	initialHash := gitRun(t, repo, "rev-parse", "HEAD")
 
@@ -320,7 +305,7 @@ func TestRun_NativeToposHarnessCommitsWorktreeEdits(t *testing.T) {
 func TestRun_AgenticFlowCommitsWorktreeEdits(t *testing.T) {
 	repo := setupTestRepo(t)
 	s, r := setupTestRunner(t, []string{repo})
-	r.allowTestModel = true
+	r.envFile = writeEnvFile(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+graphtest.ServeModel(t)+"\n")
 	enableCommitMessageGeneration(t, r)
 	r.agents = catalogOf(agents.NewRegistry(
 		agents.Role{Slug: "ag-planner", Title: "Planner", PromptTmpl: "you plan"},
