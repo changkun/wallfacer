@@ -11,6 +11,8 @@ affects:
   - internal/store/
   - internal/prompts/
   - frontend/src/notes/
+  - internal/edge/
+  - frontend/src/recording/
   - docs/guide/notes.md
 effort: xlarge
 created: 2026-12-25
@@ -36,7 +38,7 @@ data/<data-key>/notes/2026-12-25-weekly-planning/
 ├── note.md          what the person reads and edits
 ├── note.json        time, event, people, proposals, links
 ├── transcript.md    who said what, and when
-└── sound/           deleted once the transcript is there
+└── sound/           a file for each side, deleted once the transcript is there
 ```
 
 `note.md` belongs to the person. An agent writes it up on request, and what was typed stays
@@ -113,9 +115,12 @@ because it needs no microphone and no model.
 - **It begins with a press, and never by itself**, also for an event with "Take notes".
 - **Before the first time in each note** the console says: "Everybody who can be heard has to agree.
   Without that, recording is a crime in some countries." The button is **All agree, record**.
-- While it runs, each page shows it at the top, with the time and **Stop**.
+- While it runs, each page shows it at the top, with the time and **Stop**. It belongs to the
+  console and not to the page of the note. A window records one note at a time.
 - **The sound is deleted as soon as the transcript is there.** A person can choose to keep
-  it for 7 or 30 days, or until they delete the note.
+  it for 7 or 30 days, or until they delete it. What is not in the transcript is always kept.
+- A note can be recorded again. The sound goes on behind the one before, so the times in the
+  transcript do too. A note has at most 8 hours.
 
 The browser records two things apart: the microphone, which is the person, and, if they
 choose it, the sound of a tab or of the computer, which is everybody else. So the
@@ -129,12 +134,23 @@ gives it back. In return no program to convert it is needed, it can be cut anywh
 speech models want exactly this. It is sent to the edge every few seconds and written at
 once. A tab that crashes loses seconds.
 
+- Each part says at which sample it begins, so one that is sent twice does no harm. While the
+  edge does not answer, the window keeps the sound and sends it later.
+- **A recording ends after two minutes without sound**, because the tab is gone then. When the
+  edge was away for longer and the window has gone on, what it still has becomes a further
+  recording in the same note. A computer that slept does not begin again by itself: nobody
+  may know any more that it records.
+- A recording in which nobody speaks is kept, and the note says so. The microphone was
+  probably the wrong one.
+
 ## From sound to text
 
 ```go
 // A Listener writes down what is said in a piece of sound.
 type Listener interface {
 	Listen(ctx context.Context, sound Wave, hint Hint) ([]Line, error)
+	// Timed reports whether the times of the lines are known.
+	Timed() bool
 }
 ```
 
@@ -148,13 +164,29 @@ one means: the voices of others go to a company. Until one is chosen, a recordin
 and can be written down later.
 
 - Wallfacer cuts the sound at pauses into pieces of at most 5 minutes and knows when each
-  begins. This keeps below the limit of 25 MB that OpenAI has, and gives times also where
-  a service answers with text alone, as OpenAI's `gpt-transcribe` does. Its models that gave
-  times and speakers end on 26 February 2027.
-- The pieces of both sources are put in the order of their time.
+  begins. This keeps below the limit of 25 MB that OpenAI has.
+- **A service gives no times**: OpenAI's `gpt-transcribe` answers with text alone, and its
+  models that gave times and speakers end on 26 February 2027. The beginning of a piece is
+  then the only time there is. With pieces of 5 minutes, two people who talk to each other
+  would become two long speeches. So a service gets at most a minute at once, and a piece
+  ends where the other side takes a turn.
+- The pieces of both sources are put in the order of their time. The microphone is the person,
+  by their name when the event says who they are and as "Me" otherwise. The other source
+  is "Others". A microphone alone can have a whole room in it, so its lines have no name.
+- The title of the note and the names of its people go along, so that they are written
+  correctly. The settings say so beside the choice of a service.
 - What is silent is not sent. Speech models invent sentences for silence.
 - A piece that fails is tried again and then marked in the transcript as missing. The
-  sound is not deleted then.
+  sound is not deleted then. A later try puts the text in the place of the mark.
+- One recording is written down at a time, because a model takes all of a computer. It goes on
+  after a restart.
+
+## Speaking in place of typing
+
+Every field for Markdown has a microphone as soon as something is chosen that writes down
+what is said. A press begins, another one ends, Escape gives up, and after five minutes it
+ends by itself. The text comes in at the cursor. Nothing of the sound is kept. The server for
+several people has no such thing: the voice would leave the computer of the person.
 
 ## Tests
 
