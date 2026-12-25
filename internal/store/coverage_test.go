@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -831,100 +830,6 @@ func TestGetEventsPage_LazyLoadFromTerminalState(t *testing.T) {
 	}
 	if len(page.Events) != 1 {
 		t.Errorf("expected 1 event after lazy load, got %d", len(page.Events))
-	}
-}
-
-// --- StartRefinementJobIfIdle: race guard ---
-
-func TestStartRefinementJobIfIdle_RecentRunnerCompletion(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "refine race", Timeout: 5})
-
-	// Set a runner-sourced job that just completed with a result.
-	completedJob := &RefinementJob{
-		ID:     "completed",
-		Status: RefinementJobStatusDone,
-		Source: "runner",
-		Result: "some result",
-	}
-	if err := s.UpdateRefinementJob(bg(), task.ID, completedJob); err != nil {
-		t.Fatalf("UpdateRefinementJob: %v", err)
-	}
-
-	// The task's UpdatedAt is just now, so it's within the recent-complete window.
-	newJob := &RefinementJob{ID: "new", Status: RefinementJobStatusRunning}
-	err := s.StartRefinementJobIfIdle(bg(), task.ID, newJob)
-	if !errors.Is(err, ErrRefinementAlreadyRunning) {
-		t.Errorf("expected ErrRefinementAlreadyRunning for recent runner completion, got %v", err)
-	}
-}
-
-func TestStartRefinementJobIfIdle_OldCompletion(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "refine old", Timeout: 5})
-
-	completedJob := &RefinementJob{
-		ID:     "completed",
-		Status: RefinementJobStatusDone,
-		Source: "runner",
-		Result: "some result",
-	}
-	if err := s.UpdateRefinementJob(bg(), task.ID, completedJob); err != nil {
-		t.Fatalf("UpdateRefinementJob: %v", err)
-	}
-
-	// Back-date UpdatedAt beyond the recent-complete window.
-	s.mu.Lock()
-	s.tasks[task.ID].UpdatedAt = time.Now().Add(-2 * constants.RefinementRecentCompleteWindow)
-	s.mu.Unlock()
-
-	newJob := &RefinementJob{ID: "new", Status: RefinementJobStatusRunning}
-	err := s.StartRefinementJobIfIdle(bg(), task.ID, newJob)
-	if err != nil {
-		t.Errorf("expected nil for old completion, got %v", err)
-	}
-}
-
-func TestStartRefinementJobIfIdle_FailedRunnerRecent(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "refine fail", Timeout: 5})
-
-	failedJob := &RefinementJob{
-		ID:     "failed",
-		Status: RefinementJobStatusFailed,
-		Source: "runner",
-		Error:  "something broke",
-	}
-	if err := s.UpdateRefinementJob(bg(), task.ID, failedJob); err != nil {
-		t.Fatalf("UpdateRefinementJob: %v", err)
-	}
-
-	newJob := &RefinementJob{ID: "new", Status: RefinementJobStatusRunning}
-	err := s.StartRefinementJobIfIdle(bg(), task.ID, newJob)
-	if !errors.Is(err, ErrRefinementAlreadyRunning) {
-		t.Errorf("expected ErrRefinementAlreadyRunning for recent failed runner job, got %v", err)
-	}
-}
-
-func TestStartRefinementJobIfIdle_UISourceCompleted(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "refine ui", Timeout: 5})
-
-	// UI-sourced completed job should NOT block a new start.
-	completedJob := &RefinementJob{
-		ID:     "ui-done",
-		Status: RefinementJobStatusDone,
-		Source: "ui",
-		Result: "ui result",
-	}
-	if err := s.UpdateRefinementJob(bg(), task.ID, completedJob); err != nil {
-		t.Fatalf("UpdateRefinementJob: %v", err)
-	}
-
-	newJob := &RefinementJob{ID: "new", Status: RefinementJobStatusRunning}
-	err := s.StartRefinementJobIfIdle(bg(), task.ID, newJob)
-	if err != nil {
-		t.Errorf("expected nil for UI-source completed job, got %v", err)
 	}
 }
 

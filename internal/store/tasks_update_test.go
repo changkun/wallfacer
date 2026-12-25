@@ -292,8 +292,8 @@ func TestResetTaskForRetry_ClearsCurrentRefinement(t *testing.T) {
 				ID:     "job-1",
 				Status: RefinementJobStatusRunning,
 			}
-			if err := s.StartRefinementJobIfIdle(bg(), task.ID, job); err != nil {
-				t.Fatalf("StartRefinementJobIfIdle: %v", err)
+			if err := s.mutateTask(task.ID, func(t *Task) error { t.CurrentRefinement = job; return nil }); err != nil {
+				t.Fatalf("set CurrentRefinement: %v", err)
 			}
 
 			// Verify CurrentRefinement is set before reset.
@@ -323,25 +323,27 @@ func TestResetTaskForRetry_ClearsRefinementSessionsOnFreshStart(t *testing.T) {
 		t.Fatalf("CreateTask: %v", err)
 	}
 
-	// Apply a refinement to populate RefineSessions.
 	session := RefinementSession{
 		ID:          "session-1",
 		StartPrompt: "original prompt",
 		Result:      "refined spec",
 	}
-	if err := s.ApplyRefinement(bg(), task.ID, "refined prompt", session); err != nil {
-		t.Fatalf("ApplyRefinement: %v", err)
+	addSession := func(t *Task) error { t.RefineSessions = append(t.RefineSessions, session); return nil }
+	if err := s.mutateTask(task.ID, addSession); err != nil {
+		t.Fatalf("set RefineSessions: %v", err)
 	}
 
 	before, _ := s.GetTask(bg(), task.ID)
 	if len(before.RefineSessions) == 0 {
-		t.Fatal("expected RefineSessions to be non-empty after ApplyRefinement")
+		t.Fatal("expected RefineSessions to be non-empty before reset")
 	}
 
 	t.Run("freshStart=false preserves sessions", func(t *testing.T) {
 		s2 := newTestStore(t)
 		task2, _ := s2.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original prompt", Timeout: 15, Kind: TaskKindTask})
-		s2.ApplyRefinement(bg(), task2.ID, "refined prompt", session) //nolint:errcheck
+		if err := s2.mutateTask(task2.ID, addSession); err != nil {
+			t.Fatalf("set RefineSessions: %v", err)
+		}
 
 		if err := s2.ResetTaskForRetry(bg(), task2.ID, "same prompt", false); err != nil {
 			t.Fatalf("ResetTaskForRetry(freshStart=false): %v", err)

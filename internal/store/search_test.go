@@ -448,42 +448,6 @@ func TestSearchIndex_EditTask(t *testing.T) {
 	}
 }
 
-// TestSearchIndex_ApplyRefinement verifies the search index is updated when a
-// task's prompt changes via ApplyRefinement.
-func TestSearchIndex_ApplyRefinement(t *testing.T) {
-	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "pre-refinement-prompt", Timeout: 60, Kind: TaskKindTask})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-
-	session := RefinementSession{}
-	if err := s.ApplyRefinement(bg(), task.ID, "post-refinement-prompt", session); err != nil {
-		t.Fatalf("ApplyRefinement: %v", err)
-	}
-
-	// Old prompt must not match.
-	results, err := s.SearchTasks(bg(), nil, "pre-refinement-prompt")
-	if err != nil {
-		t.Fatalf("SearchTasks: %v", err)
-	}
-	if len(results) != 0 {
-		t.Fatalf("expected 0 results for old prompt, got %d", len(results))
-	}
-
-	// New prompt must match.
-	results, err = s.SearchTasks(bg(), nil, "post-refinement-prompt")
-	if err != nil {
-		t.Fatalf("SearchTasks: %v", err)
-	}
-	if len(results) != 1 {
-		t.Fatalf("expected 1 result for refined prompt, got %d", len(results))
-	}
-	if results[0].MatchedField != "prompt" {
-		t.Errorf("expected matched_field=prompt, got %q", results[0].MatchedField)
-	}
-}
-
 // TestSearchIndex_SaveOversight verifies the search index is updated when
 // oversight is saved via SaveOversight without requiring a store restart.
 func TestSearchIndex_SaveOversight(t *testing.T) {
