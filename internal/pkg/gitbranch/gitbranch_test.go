@@ -4,6 +4,7 @@
 package gitbranch_test
 
 import (
+	"context"
 	"errors"
 	"maps"
 	"os"
@@ -97,6 +98,110 @@ func TestRebase(t *testing.T) {
 	}
 	if got := git(t, work, "log", "--format=%s", "-3"); got != "change mine.txt\nchange theirs.txt\ninit" {
 		t.Errorf("the history is\n%s", got)
+	}
+}
+
+// What is not committed moves along with a rebase, and is not committed after it.
+func TestParkAndUnpark(t *testing.T) {
+	t.Parallel()
+	repo, work := withWork(t)
+	commit(t, work, "mine.txt", "mine")
+	onto := commit(t, repo, "theirs.txt", "theirs")
+	refuse := filepath.Join(repo, ".git", "hooks", "pre-commit")
+	write(t, repo, ".git/hooks/pre-commit", "#!/bin/sh\nexit 1\n")
+	if err := os.Chmod(refuse, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 { // the second time there is nothing to put away
+		if err := gitbranch.Park(t.Context(), work); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := gitbranch.Unpark(t.Context(), work); err != nil {
+		t.Fatal(err)
+	}
+	if got := git(t, work, "log", "-1", "--format=%s"); got != "change mine.txt" {
+		t.Errorf("the last commit is %q, want the one that was there", got)
+	}
+
+	write(t, work, "a.txt", "changed\n")
+	write(t, work, "mine.txt", "staged")
+	git(t, work, "add", "mine.txt")
+	write(t, work, "new/file.txt", "new")
+	if err := gitbranch.Park(t.Context(), work); err != nil {
+		t.Fatal(err)
+	}
+	if left := git(t, work, "status", "--porcelain"); left != "" {
+		t.Errorf("%q is not put away", left)
+	}
+	if err := gitbranch.Rebase(t.Context(), work, onto); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 { // again, as after a server that was stopped right after it
+		if err := gitbranch.Unpark(t.Context(), work); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := git(t, work, "log", "--format=%s", "-3"); got != "change mine.txt\nchange theirs.txt\ninit" {
+		t.Errorf("the history is\n%s", got)
+	}
+	if read(t, work, "a.txt") != "changed\n" || read(t, work, "mine.txt") != "staged" || read(t, work, "new/file.txt") != "new" {
+		t.Error("a change is lost")
+	}
+	if got := git(t, work, "status", "--porcelain"); got != "M a.txt\n M mine.txt\n?? new/" {
+		t.Errorf("the status is\n%s", got)
+	}
+}
+
+// A server can be stopped while a rebase moves what is not committed. One that an
+// agent has begun is not touched.
+func TestUnpark_InAnUnfinishedRebase(t *testing.T) {
+	t.Parallel()
+	for _, ours := range []bool{true, false} {
+		repo, work := withWork(t)
+		before := commit(t, work, "a.txt", "mine\n")
+		commit(t, repo, "a.txt", "theirs\n")
+		if ours {
+			write(t, work, "b.txt", "not committed")
+			if err := gitbranch.Park(t.Context(), work); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := exec.CommandContext(t.Context(), "git", "-C", work, "rebase", "main").Run(); err == nil {
+			t.Fatal("no conflict")
+		}
+		if err := gitbranch.Unpark(t.Context(), work); err != nil {
+			t.Fatal(err)
+		}
+		command, err := gitbranch.Unfinished(t.Context(), work)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !ours {
+			if command != "rebase" {
+				t.Error("the rebase of the agent is gone")
+			}
+			continue
+		}
+		if command != "" || git(t, work, "rev-parse", "HEAD") != before || git(t, work, "status", "--porcelain") != "?? b.txt" {
+			t.Errorf("there is %q unfinished at %s with %q", command, git(t, work, "log", "-1", "--format=%s"), git(t, work, "status", "--porcelain"))
+		}
+	}
+}
+
+// A git command that was killed has left its lock.
+func TestUnlock(t *testing.T) {
+	t.Parallel()
+	_, work := withWork(t)
+	lock := filepath.Join(git(t, work, "rev-parse", "--absolute-git-dir"), "index.lock")
+	if err := os.WriteFile(lock, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 { // the second time there is none
+		if err := gitbranch.Unlock(t.Context(), work); err != nil {
+			t.Fatal(err)
+		}
+		git(t, work, "add", "-A")
 	}
 }
 
@@ -198,6 +303,9 @@ func TestForward(t *testing.T) {
 			tip := commit(t, work, "mine.txt", "mine\n")
 			folder := prepare(t, repo)
 			want := everything(t, repo)
+			if err := gitbranch.CanForward(t.Context(), repo, "main", tip); err != nil {
+				t.Errorf("it cannot move: %v", err)
+			}
 			if err := gitbranch.Forward(t.Context(), repo, "main", tip); err != nil {
 				t.Fatal(err)
 			}
@@ -248,10 +356,12 @@ func TestForward_InTheWay(t *testing.T) {
 			tc.prepare(t, repo)
 			git(t, repo, "config", "merge.autoStash", "true")
 			before, main := everything(t, repo), git(t, repo, "rev-parse", "main")
-			err := gitbranch.Forward(t.Context(), repo, "main", tip)
-			blocked, ok := errors.AsType[*gitbranch.InTheWay](err)
-			if !ok || !slices.Equal(blocked.Files, tc.files) || blocked.Folder != repo {
-				t.Errorf("err = %#v, want the files %q", err, tc.files)
+			for name, move := range map[string]func(context.Context, string, string, string) error{"Forward": gitbranch.Forward, "CanForward": gitbranch.CanForward} {
+				err := move(t.Context(), repo, "main", tip)
+				blocked, ok := errors.AsType[*gitbranch.InTheWay](err)
+				if !ok || !slices.Equal(blocked.Files, tc.files) || blocked.Folder != repo {
+					t.Errorf("%s: %#v, want the files %q", name, err, tc.files)
+				}
 			}
 			if after := everything(t, repo); !maps.Equal(after, before) {
 				t.Errorf("the folder of the person is\n%q, was\n%q", after, before)
@@ -279,9 +389,10 @@ func TestForward_InAnUnfinishedRebase(t *testing.T) {
 	}
 	git(t, work, "reset", "-q", "--hard", "main")
 	tip = commit(t, work, "mine.txt", "mine\n")
-	err := gitbranch.Forward(t.Context(), repo, "main", tip)
-	if blocked, ok := errors.AsType[*gitbranch.InTheWay](err); !ok || !blocked.Busy {
-		t.Errorf("err = %#v, want the rebase to be in the way", err)
+	for _, err := range []error{gitbranch.CanForward(t.Context(), repo, "main", tip), gitbranch.Forward(t.Context(), repo, "main", tip)} {
+		if blocked, ok := errors.AsType[*gitbranch.InTheWay](err); !ok || !blocked.Busy {
+			t.Errorf("err = %#v, want the rebase to be in the way", err)
+		}
 	}
 	git(t, repo, "rebase", "--abort")
 }
@@ -291,8 +402,10 @@ func TestForward_BranchThatHasMoved(t *testing.T) {
 	repo, work := withWork(t)
 	tip := commit(t, work, "mine.txt", "mine\n")
 	main := commit(t, repo, "b.txt", "of the person\n")
-	if err := gitbranch.Forward(t.Context(), repo, "main", tip); !errors.Is(err, gitbranch.ErrMoved) {
-		t.Errorf("err = %v, want ErrMoved", err)
+	for _, err := range []error{gitbranch.CanForward(t.Context(), repo, "main", tip), gitbranch.Forward(t.Context(), repo, "main", tip)} {
+		if !errors.Is(err, gitbranch.ErrMoved) {
+			t.Errorf("err = %v, want ErrMoved", err)
+		}
 	}
 	if got := git(t, repo, "rev-parse", "main"); got != main {
 		t.Error("a commit of the person was left behind")

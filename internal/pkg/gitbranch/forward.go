@@ -80,6 +80,34 @@ func Forward(ctx context.Context, repo, branch, commit string) error {
 	return nil
 }
 
+// CanForward returns the error that Forward would have now, and moves nothing.
+func CanForward(ctx context.Context, repo, branch, commit string) error {
+	old, err := Tip(ctx, repo, Local(branch))
+	if err != nil {
+		return err
+	}
+	if there, err := Has(ctx, repo, old, commit); err != nil || there {
+		return err
+	}
+	if builds, err := Has(ctx, repo, commit, old); err != nil {
+		return err
+	} else if !builds {
+		return ErrMoved
+	}
+	folder, busy, err := holder(ctx, repo, branch)
+	if err != nil || folder == "" {
+		return err
+	}
+	if busy {
+		return &InTheWay{Folder: folder, Busy: true}
+	}
+	files, err := Blocking(ctx, folder, old, commit)
+	if err != nil || len(files) == 0 {
+		return err
+	}
+	return &InTheWay{Folder: folder, Files: files}
+}
+
 // Reapply puts the commits that only the branch itself has on top of the commit
 // onto. It is what a person does with a rebase, and their choice.
 func Reapply(ctx context.Context, repo, branch, onto string) error {

@@ -119,6 +119,19 @@ func Unfinished(ctx context.Context, worktree string) (command string, err error
 	return "", nil
 }
 
+// Unlock removes the lock that a killed git command has left in a working copy
+// that nobody uses.
+func Unlock(ctx context.Context, worktree string) error {
+	dir, err := gitDir(ctx, worktree)
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(filepath.Join(dir, "index.lock")); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
 // Abandon ends what is unfinished in a working copy and puts back what was there
 // before it began.
 func Abandon(ctx context.Context, worktree string) error {
@@ -137,4 +150,52 @@ func gitDir(ctx context.Context, worktree string) (string, error) {
 		return "", fmt.Errorf("find the git folder of %s: %w", worktree, err)
 	}
 	return dir, nil
+}
+
+// parked is the message of the commit that holds what is not committed.
+const parked = "wallfacer: not committed yet"
+
+// Park puts the uncommitted changes of a working copy into a commit, so that they
+// can be moved with the others. Unpark takes it apart again.
+func Park(ctx context.Context, worktree string) error {
+	if _, err := git(ctx, worktree, "add", "-A"); err != nil {
+		return err
+	}
+	if cmdexec.Git(worktree, "diff", "--cached", "--quiet").WithContext(ctx).Run() == nil {
+		return nil
+	}
+	args := append(gitutil.GlobalIdentityOverrides(ctx), "-c", "commit.gpgSign=false", "commit", "-q", "--no-verify", "-m", parked)
+	_, err := git(ctx, worktree, args...)
+	return err
+}
+
+// Unpark makes uncommitted changes of what Park has put into the last commit of a
+// working copy, if there is such a one. A server that was stopped in between does
+// it at its next start, also when the rebase was half done.
+func Unpark(ctx context.Context, worktree string) error {
+	dir, err := gitDir(ctx, worktree)
+	if err != nil {
+		return err
+	}
+	if began, err := os.ReadFile(filepath.Join(dir, "rebase-merge", "orig-head")); err == nil {
+		if ours, err := isParked(ctx, worktree, strings.TrimSpace(string(began))); err != nil || !ours {
+			return err
+		}
+		if err := Abandon(ctx, worktree); err != nil {
+			return err
+		}
+	}
+	if holds, err := isParked(ctx, worktree, "HEAD"); err != nil || !holds {
+		return err
+	}
+	_, err = git(ctx, worktree, "reset", "-q", "HEAD~1")
+	return err
+}
+
+func isParked(ctx context.Context, worktree, commit string) (bool, error) {
+	subject, err := cmdexec.Git(worktree, "log", "-1", "--format=%s", commit, "--").WithContext(ctx).Output()
+	if err != nil {
+		return false, fmt.Errorf("read the commit %s of %s: %w", commit, worktree, err)
+	}
+	return subject == parked, nil
 }
