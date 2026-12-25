@@ -171,7 +171,7 @@ windows.
 
 ## Decisions
 
-- The rail belongs to Wallfacer. Of `latere-ui` only the session is used.
+- The rail belongs to Wallfacer, and the session behind it (`stores/auth.ts`).
 - Settings and Docs stand in the menu at the foot and not in the list, because
   they are opened now and then, and the pages of the work all day. The button
   says "Settings and docs" to somebody who is not signed in, so that they are

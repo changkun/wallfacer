@@ -5,8 +5,7 @@ import { join, resolve } from 'node:path';
 // Regression guard for the console design system
 // (specs/shared/console-redesign.md). Five contracts:
 //   1. The material is matte: no backdrop-filter anywhere in src/styles, and
-//      (as surface specs land) in any component style block. `none` is allowed:
-//      it is how a shared latere-ui surface's own filter is switched off.
+//      (as surface specs land) in any component style block.
 //   2. Palettes set surfaces, ink, rules, accent and the semantic ramp only.
 //      Tint pairs, shadows, terminal and glass tokens derive in tokens.css.
 //   3. Every palette keeps meta text readable (ink-3 on bg >= 4.5:1) and body
@@ -89,7 +88,7 @@ function resolved(b: Block): Record<string, string> {
 // ---- 1. matte ---------------------------------------------------------------
 describe('material is matte', () => {
   it.each(walk(resolve(root, 'src/styles'), '.css').map(rel))('%s carries no backdrop-filter', (file) => {
-    expect(read(file)).not.toMatch(/backdrop-filter\s*:(?!\s*none\b)/);
+    expect(read(file)).not.toContain('backdrop-filter');
   });
 
   // Component style blocks: surface specs turn their files on as they land.
@@ -99,7 +98,7 @@ describe('material is matte', () => {
   const vueFiles = walk(resolve(root, 'src'), '.vue').map(rel);
   it.each(vueFiles.filter((f) => !pending.includes(f)))('%s style block carries no backdrop-filter', (file) => {
     const style = read(file).split(/<style[^>]*>/).slice(1).join('\n');
-    expect(style).not.toMatch(/backdrop-filter\s*:(?!\s*none\b)/);
+    expect(style).not.toContain('backdrop-filter');
   });
 
   // A control that is reached with the keyboard has the ring of base.css, and a
@@ -108,10 +107,6 @@ describe('material is matte', () => {
     const glows = [...walk('src', '.vue'), ...walk('src', '.css')].filter((f) =>
       [...read(rel(resolve(root, f))).matchAll(/([^{}]+)\{([^{}]*)\}/g)].some(([, on, does]) => on.includes(':focus') && /box-shadow: 0 0 0 [2-9]/.test(does)));
     expect(glows).toEqual([]);
-  });
-  it('the glass runtime is not imported', () => {
-    expect(read('src/main.ts')).not.toContain('latere-ui/glass');
-    expect(read('src/App.vue')).not.toContain('useLiquidGlass');
   });
 });
 
@@ -328,8 +323,11 @@ describe('the styles hold what is used', () => {
     expect([...classes].filter((c) => !FOREIGN.test(c) && !worn(c))).toEqual([]);
   });
 
-  it('the shared package gives the session and nothing that is seen', () => {
-    const taken = code.flatMap((text) => [...text.matchAll(/import (?!type)([^;]*?) from 'latere-ui([^']*)'/g)].map((m) => m[1] + m[2]));
-    expect(taken).toEqual(['{ createSessionStore }']);
+  // A package from a repository is built on another product's schedule, and an
+  // installation fails whenever that repository cannot be reached.
+  it('every package comes from the registry', () => {
+    const { dependencies, devDependencies } = JSON.parse(read('package.json')) as Record<string, Record<string, string>>;
+    const elsewhere = Object.entries({ ...dependencies, ...devDependencies }).filter(([, from]) => /[:/]/.test(from));
+    expect(elsewhere).toEqual([]);
   });
 });

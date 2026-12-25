@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServerConfig } from '../api/types';
 import { en } from '../i18n/en';
-import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
 import { usePrefsStore } from '../stores/prefs';
 import { Refusal, control, press, serve, show, stores } from '../../tests/page';
 import AccountMenu from './AccountMenu.vue';
 
 const ada = {
-  principal_id: 'u1', email: 'ada@example.com', display_name: 'Ada Lovelace', initials: 'AL', org_id: '', roles: [],
+  sub: 'u1', principal_id: 'u1', email: 'ada@example.com', name: 'Ada Lovelace', avatar_url: '', initials: 'AL', org_id: '', org_name: '', roles: [],
   orgs: [{ id: 'studio', name: 'Design Studio', owner: true }],
 };
+const SWITCH = 'POST /api/me/switch-org';
 const noCode = new Refusal(503, 'device-code auth not configured');
 
 let pinia: ReturnType<typeof stores>;
@@ -24,6 +24,12 @@ async function menu(config: Partial<ServerConfig>, answers: Record<string, unkno
 }
 const button = () => document.querySelector<HTMLElement>('.account-button')!;
 const panel = () => document.querySelector<HTMLElement>('[role="dialog"]');
+/** The address the browser is sent to, '' while it stays. */
+let sentTo: { href: string };
+beforeEach(() => {
+  sentTo = { href: '' };
+  vi.stubGlobal('location', sentTo);
+});
 const dialogError = () => document.querySelector('.device-error')?.textContent ?? '';
 
 describe('the menu at the foot of the rail', () => {
@@ -74,32 +80,46 @@ describe('the menu at the foot of the rail', () => {
 describe('the account in the menu', () => {
   it('names who is signed in, and signs them out', async () => {
     await menu({}, { 'GET /api/me': ada });
-    const logout = vi.spyOn(useAuthStore(), 'logout').mockResolvedValue(undefined);
     await press('Ada Lovelace. Personal');
     expect(panel()!.textContent).toContain('ada@example.com');
     await press('Sign out', panel()!);
-    expect(logout).toHaveBeenCalledOnce();
+    expect(sentTo.href).toBe('/logout');
     expect(panel()).toBeNull();
   });
 
   it('goes over to an organization once, and not to the one that is open', async () => {
-    await menu({}, { 'GET /api/me': ada });
-    const go = vi.spyOn(useAuthStore(), 'switchOrg').mockResolvedValue(undefined);
+    const { server } = await menu({}, { 'GET /api/me': ada, [SWITCH]: { redirect: '/login?org_id=studio&return_to=%2F' } });
     await press(/^Ada Lovelace/);
     expect(control('Personal', panel()!).getAttribute('aria-pressed')).toBe('true');
     await press('Personal', panel()!);
-    expect(go).not.toHaveBeenCalled();
+    expect(server.sent(SWITCH)).toEqual([]);
     await press(/^Design Studio/, panel()!);
-    expect(go).toHaveBeenCalledExactlyOnceWith('studio');
+    expect(server.sent(SWITCH)).toEqual([{ org_id: 'studio' }]);
+    expect(sentTo.href).toBe('/login?org_id=studio&return_to=%2F');
     expect((control('Personal', panel()!) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('says why where the server cannot go to the page of the sign-in', async () => {
-    await menu({ auth_redirect_enabled: false }, { 'GET /api/me': ada });
-    const go = vi.spyOn(useAuthStore(), 'switchOrg').mockResolvedValue(undefined);
+  it('goes back to the personal account', async () => {
+    const { server } = await menu({}, { 'GET /api/me': { ...ada, org_id: 'studio', org_name: 'Design Studio' }, [SWITCH]: { redirect: '/login?org_id=&return_to=%2F' } });
+    await press('Ada Lovelace. Design Studio');
+    await press('Personal', panel()!);
+    expect(server.sent(SWITCH)).toEqual([{ org_id: '' }]);
+    expect(sentTo.href).toBe('/login?org_id=&return_to=%2F');
+  });
+
+  it('signs in for the organization when the server does not make the change', async () => {
+    await menu({}, { 'GET /api/me': { ...ada, orgs: [{ id: 'a&b', name: 'Design Studio' }] }, [SWITCH]: new Refusal(502, 'no answer') });
     await press(/^Ada Lovelace/);
     await press(/^Design Studio/, panel()!);
-    expect(go).not.toHaveBeenCalled();
+    expect(sentTo.href).toBe('/login?return_to=%2F&org_id=a%26b');
+  });
+
+  it('says why where the server cannot go to the page of the sign-in', async () => {
+    const { server } = await menu({ auth_redirect_enabled: false }, { 'GET /api/me': ada });
+    await press(/^Ada Lovelace/);
+    await press(/^Design Studio/, panel()!);
+    expect(server.sent(SWITCH)).toEqual([]);
+    expect(sentTo.href).toBe('');
     expect(dialogError()).toContain(en['auth.redirect_unavailable']);
   });
 
@@ -115,18 +135,16 @@ describe('the account in the menu', () => {
 
   it('goes to the page of the sign-in where there are no codes', async () => {
     await menu({}, { 'POST /api/auth/device/start': noCode });
-    const login = vi.spyOn(useAuthStore(), 'login').mockReturnValue(undefined);
     await press(/^Settings and docs/);
     await press('Sign in via latere.ai', panel()!);
-    expect(login).toHaveBeenCalledOnce();
+    expect(sentTo.href).toBe('/login?return_to=%2F');
   });
 
   it('says why when neither way works', async () => {
     await menu({ auth_redirect_enabled: false }, { 'POST /api/auth/device/start': noCode });
-    const login = vi.spyOn(useAuthStore(), 'login').mockReturnValue(undefined);
     await press(/^Settings and docs/);
     await press('Sign in via latere.ai', panel()!);
-    expect(login).not.toHaveBeenCalled();
+    expect(sentTo.href).toBe('');
     expect(dialogError()).toContain(en['auth.redirect_unavailable']);
   });
 });

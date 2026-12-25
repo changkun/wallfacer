@@ -121,9 +121,10 @@ size that a finger can hit.
 - **States are muted colors.** Five of them appear on one board and have to rank
   behind the text. As text they are drawn towards the ink, because a color that
   works as an area is too light for small letters.
-- **The parts are the console's own.** From `latere-ui` come only what all
-  products share: the account menu, the product switcher, the footer and the
-  session. Dialogs, menus and lists have to agree on focus and keys, which one
-  package per part cannot do.
+- **The parts are the console's own**, and so is the store of the session. No
+  package is shared with another product. Dialogs, menus and lists have to agree
+  on focus and keys, which one package per part cannot do. The session took one
+  function from such a package, which came from a repository and brought 24
+  others that nothing used.
 - **Folders by feature, not by kind.** A change to a screen touches its
   component, its store and its test, and those stand beside each other.

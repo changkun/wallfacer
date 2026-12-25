@@ -29,8 +29,6 @@ const wfProxy = process.env.WF_PROXY || 'http://localhost:8080';
 
 export default defineConfig({
   plugins: [vue(), withinPolicy, drawingFonts],
-  // latere-ui ships source SFCs; keep one copy of Vue.
-  resolve: { dedupe: ['vue'] },
   // Pre-bundle the Vue ecosystem together so esbuild's lazy __esm init keeps
   // @vue/shared's helpers (isFunction, etc.) initialized before vue-router's
   // top-level defineComponent() calls run. Without this the optimized dev

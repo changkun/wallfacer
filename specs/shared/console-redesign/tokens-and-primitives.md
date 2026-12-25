@@ -115,8 +115,7 @@ fill. The accent is for links, switches, the focus and the marks on text.
 
 ## Classes
 
-`styles/primitives.css` has the shared classes. Their names are those of the
-other Latere products.
+`styles/primitives.css` has the shared classes.
 
 | Class | What it is |
 |---|---|

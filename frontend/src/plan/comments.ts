@@ -58,7 +58,7 @@ export const useCommentStore = defineStore('specComments', () => {
     return [...new Set(said.map((s) => s.author_sub))].filter((id) => id !== auth.me?.principal_id);
   });
   function authorOf(id: string): { name: string; me: boolean } {
-    if (id && id === auth.me?.principal_id) return { name: auth.me.display_name || auth.me.name || 'You', me: true };
+    if (id && id === auth.me?.principal_id) return { name: auth.me.name || 'You', me: true };
     return { name: `Person ${people.value.indexOf(id) + 1}`, me: false };
   }
 

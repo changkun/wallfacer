@@ -1,5 +1,4 @@
-/* The shared classes every screen is made of, on tokens only. Their names are
-   those of the other Latere products. See
+/* The shared classes every screen is made of, on tokens only. See
    specs/shared/console-redesign/tokens-and-primitives.md. */
 
 /* ---- reset: a bare <button> matches an <a> ---- */
