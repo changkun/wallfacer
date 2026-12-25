@@ -1,56 +1,55 @@
 # Mission Control
 
-Mission Control is the pipeline overview: one graph showing every spec and every task in the active workspace, connected by their dependencies, colored by state, and actionable in place. Open it from the sidebar or navigate to `/mission` (the legacy `/map` path redirects).
+Mission Control draws every spec and every task of the workspace in one graph, each after what it depends on. Use it to see what holds up what, and what you can do next.
 
-![Mission Control graph with the inspector panel](images/mission.png)
+![Mission Control](images/mission.png)
 
-## The unified graph
+## Reading the graph
 
-The server builds the graph from two sources at once: the spec tree that Plan manages and the task board. It is served by `GET /api/graph` and rendered as a left-to-right layered layout, so upstream work sits left of the work that depends on it.
+Work goes from left to right. A square is a spec, a circle is a task, and the color is its state. The box **Shown** beside the graph names the colors.
 
-Node types:
+| Line | Meaning |
+|---|---|
+| Solid | The left one comes before the right one: a spec builds on another, or a task waits for another. |
+| Dotted | The left spec contains the right one. |
+| Green | The task was made from the spec. |
+| Clay | The critical path: the longest chain in which each has to wait for the one before. |
 
-- **Spec nodes** (larger discs) are colored by lifecycle state: vague, drafted, validated, testing, complete, stale, archived.
-- **Task nodes** (smaller discs) are colored by board status: backlog, in progress, waiting, committing, done, failed, cancelled.
+What nothing depends on, and what depends on nothing, stands apart from the rest. A task that waits for something open is faint. A ring that spreads marks a task that an agent works on or that waits for you. A dark edge marks what you can move on.
 
-Edges distinguish containment (a spec's children, drawn dashed), dispatch links (a spec to the task it dispatched), spec dependencies, and task dependencies. The critical path, the longest dependency chain, is drawn with emphasized edges and listed in the inspector; blocked nodes render dimmed.
+The names keep their size when you zoom out. Where there is no room for all of them, the selected node, running tasks and the critical path have theirs first; zooming in brings the others.
 
-## Filtering
+## Moving around
 
-- The **legend** in the inspector lists every state present in the graph. Click a state to hide or show its nodes; hidden states render struck through. Done and cancelled are hidden by default to keep the overview focused on live work.
-- The **Filter nodes** search box keeps only nodes whose label matches; edges survive only when both endpoints do.
-- **Show archived** includes archived specs and tasks.
-- **Reset layout** clears the filter, recenters the view, and resets zoom.
+| | Mouse | Touch | Keyboard |
+|---|---|---|---|
+| Move the graph | Drag the background, or scroll | One finger | |
+| Zoom | Ctrl or ⌘ and scroll, or the buttons | Two fingers | `+` and `-` |
+| Show everything | The button at the right | The same | `0` |
+| Select | Click | Tap | Arrow keys, then Enter |
+| Open | Double-click | **Open** in the details | **Open** in the details |
 
-## Selecting a node
+Drag a node to put it somewhere else. **Reset layout** puts all of them back.
 
-Click a node to select it. The inspector's **Selection** section shows the node's label, kind, and status, plus its action buttons. Double-click behaves per kind:
+## Choosing what is shown
 
-- A **spec node** opens a floating popup that renders the spec's markdown. The popup is draggable and resizable, and has a **Refine / discuss** shortcut.
-- A **task node** opens the same task detail modal used on the Board.
+- **Shown** has a box for every state. Done and cancelled are hidden at first. The choice is kept in this browser, and a line in the graph says what is hidden.
+- **Find by name** keeps the specs and tasks with that text in their name.
+- **Show archived** adds archived specs and tasks.
 
-## Acting from the graph
+## Acting
 
-Each node advertises the actions currently legal for it; the server is the source of truth, and the graph re-syncs after every action so buttons never go stale.
+Select a spec or a task to see its state, what it waits for, what needs it, and what can be done with it.
 
-- **Spec actions**: Validate, Dispatch (creates a board task from a validated spec; a toast offers a jump to the Board), Undispatch, Force complete, Reopen as Draft, Unarchive. These run the same spec transitions as Plan.
-- **Task actions**: Start promotes a ready backlog task to in progress.
-- **Refine / discuss** (spec nodes) opens the spec chat popup, the same planning chat Plan uses, focused on that spec, so generative operations (refine, break down, validate) run without leaving the graph.
-- **Open in Plan** (spec nodes) jumps to the spec in Plan; **Open in Board** (task nodes) opens the task detail overlay.
+For a spec:
 
-The **Ready to act** section lists every node with a primary action available (validate, dispatch, or start), so actionable work is legible without hunting the canvas. Nodes with a primary action also render with an accent ring.
+- **Validate**, **Dispatch**, **Undispatch**, **Mark as complete**, **Reopen as draft** and **Unarchive** are offered when its state allows them. They are the same as in [Plan](plan.md).
+- Dispatching asks first and then makes a task in the backlog of the board, which waits there to be started. When the spec builds on others that are not done and have no task, the question names them, because the task will not wait for them.
+- Undispatching asks too, and says whether a task is cancelled by it.
+- **Open** shows its text, **Open in Plan** goes to it, and **Discuss** opens the chat about it.
 
-## Live activity
+For a task, the same actions are offered as on its card on the [board](board.md), and its pull request is linked when there is one. A [routine](routines.md) can be run and switched off and on.
 
-The graph reflects live task activity: running tasks pulse with an expanding ring, waiting tasks show a steady amber pulse, and a running node on the critical path gets a bold accent ring. Task updates stream into the client, and the graph re-fetches whenever a task changes status or dependencies, so the picture stays current without manual refresh. Animations respect the reduced-motion system preference.
+**Next steps** lists everything that waits for you, tasks first.
 
-## Navigation
-
-- Drag a node to reposition it; edges re-aim live.
-- Hold Space and drag to pan.
-- Ctrl/Cmd + scroll to zoom (0.3x to 2.5x).
-- **Reset layout** restores the computed layout, centering, and zoom.
-
-## See also
-
-[Plan](plan.md) for the spec lifecycle behind spec nodes, [Board](board.md) for task states and the detail modal, [Concepts](concepts.md) for how specs and tasks relate, and [Plan Mode](../internals/plan-mode.md) for spec-transition internals.
+The graph follows the tasks while they run, and the specs when their files change.

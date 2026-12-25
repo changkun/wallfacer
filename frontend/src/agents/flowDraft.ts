@@ -1,227 +1,151 @@
-// flowDraft holds the pure, framework-free model behind the agent-graph editor
-// (unified-agent-graph-ui.md, M6.2). The editor mutates a draft, the canvas
-// renders it, and a save serializes it to the flow CRUD payload. Keeping the
-// shaping logic here (rather than inline in AgentGraphPage.vue) makes the
-// add/clone/serialize behavior unit-testable without driving DOM drag events.
+// A fleet as it is read and edited: stages, one after the other, each with the
+// agents that work at the same time. The server calls it a flow and lists its
+// steps, each with the others it runs next to.
+import type { Flow, FlowStep } from '../api/types';
+import { shortNameProblem } from './shortName';
 
-import type { Flow, FlowStep, FlowTopology } from '../api/types';
-
-// EditStep is one draft step. The stable `id` lets the canvas and the editor
-// track a node across reorders without keying on agent_slug (which must stay
-// unique per flow but is the thing a user edits). run_in_parallel_with holds
-// sibling agent_slugs, matching flow.Step on the wire.
-export interface EditStep {
-  id: string;
-  agent_slug: string;
-  agent_name: string;
-  optional: boolean;
-  run_in_parallel_with: string[];
-}
-
-// EditableFlow is the draft a flow is edited through. `sourceSlug` records the
-// flow it derives from; `isClone` is true when saving must create a new user
-// flow (POST) rather than update in place (PUT) -- the case when editing began
-// from a read-only built-in.
-export interface EditableFlow {
-  slug: string;
-  name: string;
-  description: string;
-  sourceSlug: string | null;
-  isClone: boolean;
-  steps: EditStep[];
-  agentic: boolean;
-  dynamic: boolean;
-  topology: FlowTopology;
-  max_handoff_depth: number;
-}
-
-// FlowWritePayload mirrors the handler's flowWriteRequest (POST/PUT /api/flows),
-// including the agentic execution fields accepted since the M6.2a backend change.
-export interface FlowWritePayload {
-  slug: string;
-  name: string;
-  description: string;
-  steps: FlowStep[];
-  agentic: boolean;
-  dynamic: boolean;
-  topology: FlowTopology;
-  max_handoff_depth: number;
-}
-
-// makeId returns a stable step id. crypto.randomUUID is available in the browser
-// and in Node test runners; the counter fallback keeps pure logic usable in any
-// environment without making the module depend on a global.
-let idCounter = 0;
-export function makeId(): string {
-  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
-  if (c && typeof c.randomUUID === 'function') return c.randomUUID();
-  idCounter += 1;
-  return `step-${idCounter}`;
-}
-
-// suggestCloneSlug derives a kebab-case slug for a clone, bounded to the 40-char
-// limit the backend enforces (slugutil.IsValid).
-export function suggestCloneSlug(base: string): string {
-  const s = `${base}-copy`;
-  return s.length <= 40 ? s : `${base.slice(0, 35)}-copy`;
-}
-
-function toEditStep(s: FlowStep): EditStep {
-  return {
-    id: makeId(),
-    agent_slug: s.agent_slug || '',
-    agent_name: s.agent_name || '',
-    optional: !!s.optional,
-    run_in_parallel_with: (s.run_in_parallel_with || []).slice(),
-  };
-}
-
-// buildDraftFromFlow seeds a draft from a flow. When `clone` is true (editing a
-// built-in, which is read-only), the draft gets a fresh slug + a "(copy)" name
-// and saving will POST a new user flow; otherwise the draft edits the flow in
-// place and saving will PUT.
-export function buildDraftFromFlow(flow: Flow, opts: { clone: boolean }): EditableFlow {
-  return {
-    slug: opts.clone ? suggestCloneSlug(flow.slug) : flow.slug,
-    name: opts.clone ? `${flow.name || flow.slug} (copy)` : flow.name || '',
-    description: flow.description || '',
-    sourceSlug: flow.slug,
-    isClone: opts.clone,
-    steps: (flow.steps || []).map(toEditStep),
-    agentic: !!flow.agentic,
-    dynamic: !!flow.dynamic,
-    topology: flow.topology || 'orchestrator-worker',
-    max_handoff_depth: flow.max_handoff_depth || 0,
-  };
-}
-
-// newFleetDraft returns a blank editable fleet: no steps, a default name/slug,
-// and isClone=true so the first save POSTs a new user flow (there is no source
-// flow to update in place). A fresh fleet runs as a fixed sequence -- the
-// production path -- until the user adds agents and optionally switches
-// coordination. Saving is gated on at least one agent (AgentGraphPage), so the
-// empty default cannot be persisted as-is.
-export function newFleetDraft(): EditableFlow {
-  return {
-    slug: 'new-fleet',
-    name: 'New fleet',
-    description: '',
-    sourceSlug: null,
-    isClone: true,
-    steps: [],
-    agentic: false,
-    dynamic: false,
-    topology: 'orchestrator-worker',
-    max_handoff_depth: 0,
-  };
-}
-
-// appendStep adds a sequential step for an agent and returns the new step. A
-// flow may not reference the same agent twice (the backend rejects duplicates,
-// since agent_slug is the wiring key), so a slug already present is a no-op and
-// returns null -- the caller can surface that to the user.
-export function appendStep(draft: EditableFlow, agentSlug: string, agentName = ''): EditStep | null {
-  if (!agentSlug) return null;
-  if (draft.steps.some((s) => s.agent_slug === agentSlug)) return null;
-  const step: EditStep = {
-    id: makeId(),
-    agent_slug: agentSlug,
-    agent_name: agentName,
-    optional: false,
-    run_in_parallel_with: [],
-  };
-  draft.steps.push(step);
-  return step;
-}
-
-// removeStep deletes the step for an agent and prunes every dangling reference
-// to it: a removed agent must also disappear from any sibling's
-// run_in_parallel_with, or the backend rejects the flow (a parallel ref must
-// resolve to a present sibling). Returns true when a step was removed.
-export function removeStep(draft: EditableFlow, agentSlug: string): boolean {
-  const idx = draft.steps.findIndex((s) => s.agent_slug === agentSlug);
-  if (idx === -1) return false;
-  draft.steps.splice(idx, 1);
-  for (const s of draft.steps) {
-    s.run_in_parallel_with = s.run_in_parallel_with.filter((p) => p !== agentSlug);
-  }
-  return true;
-}
-
-// Coordination is the fleet's user-facing model of how its agents work a task,
-// mapped onto the agentic/dynamic/topology fields:
-//   - sequence: a fixed deterministic chain (dynamic=false) -- the simple case.
-//   - lead:     orchestrator-worker -- only the lead delegates to members.
-//   - mesh:     any agent delegates to any peer (bounded by handoff depth).
+/**
+ * How the agents share the work: in a fixed order, handed out by the first
+ * agent, or handed on by every agent.
+ */
 export type Coordination = 'sequence' | 'lead' | 'mesh';
 
-// coordinationOf reads the coordination mode off a flow/draft's fields.
-export function coordinationOf(f: {
-  dynamic?: boolean;
-  topology?: FlowTopology;
-}): Coordination {
-  if (!f.dynamic) return 'sequence';
-  return f.topology === 'mesh' ? 'mesh' : 'lead';
+export function coordinationOf(flow: Pick<Flow, 'dynamic' | 'topology'>): Coordination {
+  if (!flow.dynamic) return 'sequence';
+  return flow.topology === 'mesh' ? 'mesh' : 'lead';
 }
 
-// setCoordination writes the mode back onto a draft. A delegating fleet (lead or
-// mesh) must be agentic to run through the topos runtime; sequence drops to a
-// pinned chain (agentic is left as-is so a legacy flow stays legacy).
-export function setCoordination(draft: EditableFlow, c: Coordination): void {
-  if (c === 'sequence') {
-    draft.dynamic = false;
-    return;
+export interface Step {
+  agent: string;
+  /** Empty when there is no such agent. */
+  name: string;
+  /** Whether the run goes on when it fails. */
+  optional: boolean;
+  /** The agent whose answer it gets, or '' for the task itself. */
+  from: string;
+}
+
+export interface FleetDraft {
+  slug: string;
+  name: string;
+  description: string;
+  isNew: boolean;
+  /** A fixed order that is stored to run inside the server; saving it ends that. */
+  inside: boolean;
+  how: Coordination;
+  /** How often work can be handed on; 0 for the default of the server. */
+  depth: number;
+  stages: Step[][];
+}
+
+/** Steps that name each other, on either side, are one stage, as when the fleet runs. */
+export function stagesOf(steps: readonly FlowStep[] | null | undefined): Step[][] {
+  const all = steps ?? [];
+  const beside = (a: FlowStep, b: FlowStep) => !!a.run_in_parallel_with?.includes(b.agent_slug) || !!b.run_in_parallel_with?.includes(a.agent_slug);
+  const left = new Set(all);
+  const stages: Step[][] = [];
+  for (const first of all) {
+    if (!left.delete(first)) continue;
+    const stage = [first];
+    for (const step of stage) for (const other of [...left]) if (beside(step, other) && left.delete(other)) stage.push(other);
+    stage.sort((a, b) => all.indexOf(a) - all.indexOf(b));
+    stages.push(stage.map((s) => ({ agent: s.agent_slug, name: s.agent_name ?? '', optional: !!s.optional, from: s.input_from ?? '' })));
   }
-  draft.agentic = true;
-  draft.dynamic = true;
-  draft.topology = c === 'mesh' ? 'mesh' : 'orchestrator-worker';
+  return stages;
 }
 
-// promoteToLead moves a member to the front of the steps so it becomes the
-// fleet entry (lead). Returns false when it is missing or already the lead.
-export function promoteToLead(draft: EditableFlow, slug: string): boolean {
-  const i = draft.steps.findIndex((s) => s.agent_slug === slug);
-  if (i <= 0) return false;
-  const [s] = draft.steps.splice(i, 1);
-  draft.steps.unshift(s);
-  return true;
+export function newFleet(): FleetDraft {
+  return { slug: '', name: '', description: '', isNew: true, inside: false, how: 'sequence', depth: 0, stages: [] };
 }
 
-// draftToFlow projects a draft into the Flow shape the read-only canvas renders,
-// so the editor reuses one renderer for both the saved flow and the live draft.
-export function draftToFlow(draft: EditableFlow): Flow {
+export function draftOf(flow: Flow): FleetDraft {
   return {
-    slug: draft.slug,
-    name: draft.name,
-    description: draft.description,
-    builtin: false,
-    steps: draft.steps.map((s) => ({
-      agent_slug: s.agent_slug,
-      agent_name: s.agent_name,
-      optional: s.optional,
-      run_in_parallel_with: s.run_in_parallel_with.slice(),
-    })),
-    agentic: draft.agentic,
-    dynamic: draft.dynamic,
-    topology: draft.topology,
-    max_handoff_depth: draft.max_handoff_depth,
+    slug: flow.slug, name: flow.name, description: flow.description ?? '', isNew: false, inside: !!flow.agentic && !flow.dynamic,
+    how: coordinationOf(flow), depth: flow.max_handoff_depth ?? 0, stages: stagesOf(flow.steps),
   };
 }
 
-// draftToPayload serializes a draft to the flow CRUD body.
-export function draftToPayload(draft: EditableFlow): FlowWritePayload {
+export function copyOf(flow: Flow): FleetDraft {
+  return { ...draftOf(flow), slug: '', name: `${flow.name || flow.slug} (copy)`, isNew: true };
+}
+
+/** The body that saves it. */
+export function bodyOf(draft: FleetDraft) {
+  const planned = draft.how !== 'sequence';
   return {
-    slug: draft.slug.trim(),
-    name: draft.name.trim(),
-    description: draft.description.trim(),
-    steps: draft.steps.map((s) => ({
-      agent_slug: s.agent_slug,
-      optional: s.optional,
-      run_in_parallel_with: s.run_in_parallel_with,
-    })),
-    agentic: draft.agentic,
-    dynamic: draft.dynamic,
-    topology: draft.topology,
-    max_handoff_depth: draft.max_handoff_depth,
+    slug: draft.slug, name: draft.name.trim(), description: draft.description.trim(),
+    // Only a fleet that plans itself runs inside the server, where nothing waits for review.
+    agentic: planned, dynamic: planned, topology: draft.how === 'mesh' ? 'mesh' : 'orchestrator-worker',
+    max_handoff_depth: draft.how === 'mesh' ? draft.depth || 0 : 0,
+    steps: draft.stages.flatMap((stage) => stage.map((step) => ({
+      agent_slug: step.agent, optional: step.optional,
+      input_from: sourcesFor(draft.stages, step.agent).some((s) => s.agent === step.from) ? step.from : '',
+      run_in_parallel_with: stage.filter((other) => other !== step).map((other) => other.agent),
+    }))),
   };
+}
+
+export function problemOf(draft: FleetDraft, taken: ReadonlySet<string>): string {
+  if (!draft.name.trim()) return 'Give the fleet a name.';
+  const wrong = draft.isNew ? shortNameProblem(draft.slug, taken) : '';
+  if (wrong) return wrong;
+  const steps = draft.stages.flat();
+  if (!steps.length) return 'Add at least one agent.';
+  const missing = steps.find((s) => !s.name);
+  if (missing) return `There is no agent “${missing.agent}” any more. Remove it from the fleet.`;
+  return draft.how === 'mesh' && (draft.depth < 0 || !Number.isInteger(draft.depth || 0)) ? 'The number of handoffs is a whole number from 0.' : '';
+}
+
+const stageOf = (stages: Step[][], agent: string) => stages.findIndex((stage) => stage.some((s) => s.agent === agent));
+
+/** The steps whose answer an agent can get: those that are done before it starts. */
+export function sourcesFor(stages: Step[][], agent: string): Step[] {
+  return stages.slice(0, Math.max(0, stageOf(stages, agent))).flat();
+}
+
+// The changes below give new stages and leave the old ones as they are.
+
+export function added(stages: Step[][], agent: { slug: string; title: string }): Step[][] {
+  if (stageOf(stages, agent.slug) >= 0) return stages;
+  return [...stages, [{ agent: agent.slug, name: agent.title || agent.slug, optional: false, from: '' }]];
+}
+
+export function removed(stages: Step[][], agent: string): Step[][] {
+  const left = stages.map((stage) => stage.filter((s) => s.agent !== agent).map((s) => (s.from === agent ? { ...s, from: '' } : s)));
+  return left.filter((stage) => stage.length);
+}
+
+/** One place earlier or later. A step that shares its stage gets one of its own on that side. */
+export function moved(stages: Step[][], agent: string, by: -1 | 1): Step[][] {
+  const i = stageOf(stages, agent);
+  if (i < 0) return stages;
+  const next = [...stages];
+  if (stages[i].length > 1) {
+    const own = stages[i].filter((s) => s.agent === agent);
+    const rest = stages[i].filter((s) => s.agent !== agent);
+    next.splice(i, 1, ...(by < 0 ? [own, rest] : [rest, own]));
+  } else if (next[i + by]) {
+    [next[i], next[i + by]] = [next[i + by], next[i]];
+  }
+  return next;
+}
+
+/** Into the stage before it. */
+export function joined(stages: Step[][], agent: string): Step[][] {
+  const i = stageOf(stages, agent);
+  if (i < 1) return stages;
+  const step = stages[i].find((s) => s.agent === agent)!;
+  const next = stages.map((stage, j) => (j === i - 1 ? [...stage, step] : j === i ? stage.filter((s) => s !== step) : stage));
+  return next.filter((stage) => stage.length);
+}
+
+/** To the front, where the agent stands that gets the task. */
+export function leading(stages: Step[][], agent: string): Step[][] {
+  const step = stages.flat().find((s) => s.agent === agent);
+  if (!step) return stages;
+  return [[step], ...stages.map((stage) => stage.filter((s) => s !== step)).filter((stage) => stage.length)];
+}
+
+export function changedStep(stages: Step[][], agent: string, change: Partial<Step>): Step[][] {
+  return stages.map((stage) => stage.map((s) => (s.agent === agent ? { ...s, ...change } : s)));
 }

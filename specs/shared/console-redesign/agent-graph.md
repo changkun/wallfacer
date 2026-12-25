@@ -1,111 +1,91 @@
 ---
-title: Agent Graph
+title: Agents and Fleets
 status: complete
 depends_on:
   - specs/shared/console-redesign/shell.md
 affects:
-  - frontend/src/agents/AgentGraphPage.vue
-  - frontend/src/agents/AgentGraphCanvas.vue
-  - frontend/src/agents/AgentEditor.vue
-  - frontend/src/settings/SystemPromptsManager.vue
-  - frontend/src/styles/agents.css
+  - frontend/src/agents/
 effort: medium
 created: 2026-09-05
-updated: 2026-09-05
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
 
-# Agent Graph
+# Agents and Fleets
 
 ## Overview
 
-The agents surface: a list of agent documents, a graph canvas, and an editor.
-It has 448 lines of scoped CSS in the page and 12 hex literals in the canvas.
-The list and editor get the primitives; the canvas keeps its own drawing but
-reads every color from the ramp.
+One page has the agents, the fleets, and the editors of both. A person sees what
+a fleet does when a task runs with it, changes it as a list of steps, and never
+meets a short name where there is a title.
 
-## Current State
+## The page
 
-- `AgentGraphPage.vue` (979 lines, 448 scoped, one `backdrop-filter`): left
-  list of agents with kind badges and running state, center canvas, right
-  editor drawer.
-- `AgentGraphCanvas.vue` (177 scoped, 12 hex): nodes, edges, selection,
-  running pulse.
-- `AgentEditor.vue` (478 lines, styles in `agents.css` 298 lines): name,
-  kind, harness, model, prompt textarea, tools, save/run.
-- `SystemPromptsManager.vue` modal.
+`AgentGraphPage.vue` is a `PageFrame` of full width. A column of 280px has the
+fleets and the agents; the rest is the selected fleet or its editor. Below 860px
+they stand under each other: fleets, the selected one, agents.
 
-## Components
+The fleet that is shown is in the address as `?fleet=`. An address of a fleet
+that is gone says so. Agents and fleets are loaded together, since a fleet
+without its agents cannot be judged; a failure is an error with a button to try
+again. `DefinitionProblems.vue` lists the files that the server left out, from
+`GET /api/definitions/problems`.
 
-### List
+| Part | Holds |
+|---|---|
+| `FleetList.vue`, `AgentList.vue` | the lists, and the search of agents |
+| `FleetView.vue` | what a fleet does, its drawing, and one of its runs |
+| `FleetEditor.vue`, `FleetSteps.vue` | the form of a fleet and the list of its steps |
+| `FleetDrawing.vue` | the drawing |
+| `AgentDialog.vue` | a built-in agent to read, or one's own to change |
+| `flowDraft.ts`, `agentForm.ts` | a fleet and an agent as they are edited, and their requests |
+| `fleetLayout.ts` | the places and lines of the drawing |
+| `fleetText.ts` | what a fleet does, in words |
+| `shortName.ts` | the short name, made from the title |
 
-`.rows` in a 280px column on `--bg-sunk`: name, kind as `.pill-neutral`,
-running as `.pill-run.pulse`, active row `--bg-card` + `--sh-card`. New agent
-as `.btn.ghost` full width. The filter is a `.field`.
+## A fleet as stages
 
-### Canvas
+The server lists steps, each with the others it runs beside. The console holds
+stages: lists of agents that work at the same time, one stage after the other.
+`stagesOf` groups as the server does, where naming a neighbor counts from both
+sides and through a third step. A fleet that is saved without a change to its
+steps keeps what each step gets, whether it may fail, and what runs beside it.
 
-Nodes are `.card` geometry drawn in SVG: radius 14, `--bg-card` fill, 1px
-`--rule` stroke, selected `--accent-line` stroke with an `--accent-soft`
-halo; node label 13px 600, kind `.eyebrow`; edges `--rule-2` 1.5px with
-`--accent` when selected; running nodes pulse the `--run` dot. The minimap and
-zoom controls are `.icon-btn`s in a `.card` bottom right. The one
-`backdrop-filter` (the drawer scrim) becomes `--glass-dim`.
+A fixed order is saved with `agentic` off, because that field alone decides
+whether a fleet runs inside the server, where nothing waits for review.
 
-### Editor drawer
+## The editor
 
-A 420px `.card` docked right with `.card-head` (name as a `.field`, kind
-`.seg`), `.rows` for harness, model and tools (each control right-aligned as
-in settings), the prompt textarea borderless on `--bg-sunk`, and a foot with
-`.btn` Save and `.btn.ghost` Run. `SystemPromptsManager` reuses the sheet from
-the task-detail child with `.rows` of prompts and an `.icon-btn` edit.
+The list of steps is the editor, and the drawing follows it. Every change is a
+button or an entry of a menu, so it works by touch and keyboard; dragging an
+agent from the list is a second way to add one. The editor asks before a change
+is lost, whether through Cancel, another fleet, another page or a closed tab. It
+names what keeps a fleet from being saved, such as a step whose agent is gone.
+
+An agent has one choice about files, whether it gets the folders of the task,
+because that is what its capabilities decide. Other capabilities of an existing
+agent are kept as they are.
+
+## The drawing
+
+`draw` takes the stages and the width, and gives boxes, lines and a height. The
+drawing is never wider than its place. A fixed order goes from left to right,
+or downwards where the boxes would be narrower than their names. Where agents
+share out the work themselves, the first one stands between the task and the
+result, and the others stand below it. There the person can drag them, and the
+places are kept in the browser; places that do not fit the width are not used.
+
+The agents in the drawing are buttons that open them. A selected run writes
+under each how it ended.
 
 ## Testing Strategy
 
-- Existing `stores/agentSession.test.ts` stays. Add
-  `components/AgentGraphCanvas.test.ts`: node fill and stroke resolve to
-  tokens (no literal), selected class applied, running class on running
-  nodes.
-- `tests/designSystem.test.ts`: `AgentGraphPage.vue`, `AgentGraphCanvas.vue`,
-  `agents.css` have no hex literal and no `backdrop-filter`.
-- `checks.mjs` scene `agents`: list column 280, at least one node rendered
-  with radius 14, click a node opens the drawer at 420, drawer inside the
-  main card. Screenshots `agents` light and dark, `agent-editor`.
-
-## Outcome
-
-**What shipped** (`50f72e8e`). `AgentGraphPage.vue` is a title, a lede and
-a page-action cluster (New fleet as the ink button, the fleet `.field`
-select), then a two-column body: the agent registry as a `.card` of
-`.rows` with a search `.field` and a New agent ghost in the head, and the
-fleet canvas as a `.card` whose head carries the fleet name, a built-in or
-custom pill, the slug and Clone & edit. The canvas band is `--bg-sunk` with
-a Fixed sequence / Lead delegates pill and a one-line explanation.
-`AgentGraphCanvas.vue` draws nodes as 14px-radius card rectangles on
-`--bg-card` with `--rule` strokes, the task node dashed, edges on
-`--rule-2` and run overlays on the ramp (`--run`, `--ok`, `--err`) with
-`om-pulse` for the live node. `AgentEditor.vue` uses `.field`, `.seg` and
-`.btn` primitives with the turn model as a segmented control, on the
-`.modal-card` surface. `SystemPromptsManager.vue` and `agents.css` carry
-no hex literals or literal radii. `AgentGraphCanvas.test.ts` covers node
-geometry from tokens, the dashed task node and run tinting; the `agents`
-scene asserts the two cards, the pill, the node radius and every fleet
-without errors. `make ui-test` passes thirteen scenes.
-
-**Decisions made during implementation.**
-- The editor stays a centered 720px dialog rather than the 420px drawer in
-  the spec body: the system prompt is a wide mono textarea, and a drawer
-  narrows it to a scroll-heavy column. The dialog reads as the same
-  `.modal-card` surface the task sheet uses.
-- `AgentEditor` keeps the legacy `agents-detail__segment-btn--active` class
-  beside `.on` so the harness test that targets it stays valid.
-- The registry list reuses `.rows` rather than a bespoke list so its hover
-  and selected states match the settings and workspace rows.
-
-**Deviations from the spec.** The editor is a dialog, not a drawer, as
-above. `SystemPromptsManager` was tokenized in place, not rebuilt on the
-sheet layout: it is a single list with one editor and gains nothing from
-the aside.
-
-**Follow-ups.** None beyond the sibling specs.
+- `flowDraft.test.ts`, `fleetLayout.test.ts` and `shortName.test.ts` cover the
+  modules without a page. The layout is checked for overlaps and for its width
+  with fleets of many shapes.
+- `AgentGraphPage.test.ts` drives the page: lists, failures, the address, making,
+  changing and deleting agents and fleets, refusals, and a run on the drawing.
+- `checks.mjs` opens the scenes `agents`, `agent-built-in`, `agent-new`,
+  `fleet-new`, `fleet-edit`, `fleet-hands-on` and `fleet-gone` in three widths
+  and both themes.
