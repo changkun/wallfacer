@@ -63,7 +63,7 @@ const pull = useResource(
       </template>
       <template v-if="pull.data.value">
         <dt>Pull request</dt>
-        <dd><a class="link" :href="pull.data.value.url" target="_blank" rel="noopener noreferrer">#{{ pull.data.value.number }}{{ pull.data.value.draft ? ', a draft' : '' }} <AppIcon name="external" :size="11" /></a></dd>
+        <dd><a class="link" :href="pull.data.value.html_url" target="_blank" rel="noopener noreferrer">#{{ pull.data.value.number }} {{ pull.data.value.title }}{{ pull.data.value.draft ? ', a draft' : '' }} <AppIcon name="external" :size="11" /></a></dd>
       </template>
       <template v-if="dependencies.length">
         <dt>Depends on</dt>

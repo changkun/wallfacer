@@ -12,17 +12,21 @@ export class Refusal {
   constructor(public status: number, public message: string, public code = 'failed', public details: Record<string, unknown> = {}) {}
 }
 
-/** Stands in for the server. Answers are looked up by "METHOD /path"; every call is recorded. */
+/**
+ * Stands in for the server. Answers are looked up by "METHOD /path"; every call
+ * is recorded. An answer goes out as JSON, and a Response as it is.
+ */
 export function serve(answers: Record<string, Answer>) {
-  const calls: { call: string; body: unknown; query: Record<string, string> }[] = [];
+  const calls: { call: string; body: unknown; query: Record<string, string>; headers: Record<string, string> }[] = [];
   vi.stubGlobal('fetch', async (path: string, init: RequestInit = {}) => {
     const url = new URL(path, 'http://console');
     const call = `${init.method ?? 'GET'} ${url.pathname}`;
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : undefined;
-    calls.push({ call, body, query: Object.fromEntries(url.searchParams) });
+    calls.push({ call, body, query: Object.fromEntries(url.searchParams), headers: { ...init.headers as Record<string, string> } });
     if (!(call in answers)) return Response.json({ error: { code: 'unknown', message: `no answer for ${call}` } }, { status: 404 });
     const answer = answers[call];
     const got = await (typeof answer === 'function' ? (answer as (b: unknown, u: URL) => unknown)(body, url) : answer);
+    if (got instanceof Response) return got.clone();
     if (got instanceof Refusal) {
       return Response.json({ error: { code: got.code, message: got.message, details: got.details } }, { status: got.status });
     }

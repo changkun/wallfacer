@@ -1,9 +1,12 @@
 // The types of what the server sends. Those that the server's Go types are
 // written out to come from types.gen.ts; the rest is still kept by hand here.
 export type {
-  CoordinationOptIn, CoordinationState, CoordinationStatus, ExecutionEnvironment, FailureCategory, HarnessID, RetryRecord, ReviewOutcome, SandboxActivity,
-  SpanResult, SpecComment, SpecCommentList, SpecCommentThread, SpecDispatchResult, SpecGroup, SpecHeader, SpecIndex, SpecNode, SpecProgress, SpecRefusal,
-  SpecStaleCandidate, SpecStaleCandidates, SpecStaleDismissed, SpecStatus, SpecTransitionResult, SpecTree, SpecUndispatchResult, Task, TaskCommit, TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskPromptEntry, TaskPulls, TaskRecord, TaskStatus, TasksArchived, TasksUnarchived, TaskUsage, TurnUsageRecord,
+  ChatAcknowledgement, ChatCommand, ChatMessage, ChatMode, ChatOutcome, ChatPromptUndoResult, ChatSession, ChatSessionList, ChatUndoResult,
+  CoordinationOptIn, CoordinationState, CoordinationStatus, ExecutionEnvironment, FailureCategory, HarnessID, RetryRecord, ReviewOutcome,
+  SandboxActivity, SpanResult, SpecComment, SpecCommentList, SpecCommentThread, SpecDispatchResult, SpecGroup, SpecHeader, SpecIndex, SpecNode,
+  SpecProgress, SpecRefusal, SpecStaleCandidate, SpecStaleCandidates, SpecStaleDismissed, SpecStatus, SpecTransitionResult, SpecTree,
+  SpecUndispatchResult, Task, TaskCommit, TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskPromptEntry, TaskPulls, TaskRecord, TasksArchived,
+  TaskStatus, TasksUnarchived, TaskUsage, TurnUsageRecord,
 } from './types.gen';
 
 // --- Agent registry (GET /api/agents) ---

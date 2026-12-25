@@ -1,7 +1,7 @@
 // Where the chat window stands and how large it is: moved by its header,
 // resized by any edge or corner, remembered between visits, and always
 // reachable, however small the browser's window becomes.
-import { computed, onBeforeUnmount, onMounted, reactive } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { getStored, setStored } from '../lib/storage';
 
 const KEY = 'wallfacer-chat-window-frame';
@@ -11,6 +11,10 @@ const MIN = { w: 300, h: 320 };
 const REACHABLE = 48;
 
 export interface Frame { x: number; y: number; w: number; h: number }
+/** Below this width of the browser's window there is no room to move it in: it takes the width. */
+const NARROW = 640;
+const SIDE = 8;
+
 /** The edges a drag moves; none of them means that the whole window moves. */
 export type Edges = '' | 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 
@@ -44,19 +48,30 @@ function stored(): Frame {
   const { w, h } = room();
   const start: Frame = { w: 380, h: 520, x: w - 380 - MARGIN, y: h - 520 - MARGIN };
   try {
-    return fit({ ...start, ...JSON.parse(getStored(KEY) ?? '{}') }, room());
+    return { ...start, ...JSON.parse(getStored(KEY) ?? '{}') };
   } catch {
-    return fit(start, room());
+    return start;
   }
 }
 
+/** The frame on a small screen: the full width, and the lower part of the height. */
+export function narrowFrame(at: { w: number; h: number }): Frame {
+  const h = Math.min(at.h - 72, Math.max(MIN.h, Math.round(at.h * 0.85)));
+  return { x: SIDE, y: at.h - h - SIDE, w: at.w - 2 * SIDE, h };
+}
+
 export function useWindowFrame() {
+  // What the person has chosen is kept while the browser's window is too small for it.
   const frame = reactive(stored());
+  const space = ref(room());
+  const movable = computed(() => space.value.w >= NARROW);
+  const shown = computed(() => (movable.value ? fit(frame, space.value) : narrowFrame(space.value)));
   let end: (() => void) | null = null;
 
   function drag(e: PointerEvent, edges: Edges) {
+    if (!movable.value) return;
     e.preventDefault();
-    const from = { ...frame };
+    const from = { ...shown.value };
     const [px, py] = [e.clientX, e.clientY];
     const move = (ev: PointerEvent) =>
       Object.assign(frame, dragged(from, edges, ev.clientX - px, ev.clientY - py, room()));
@@ -72,12 +87,13 @@ export function useWindowFrame() {
     window.addEventListener('pointercancel', stop);
   }
 
-  const refit = () => Object.assign(frame, fit(frame, room()));
-  onMounted(() => window.addEventListener('resize', refit));
-  onBeforeUnmount(() => { window.removeEventListener('resize', refit); end?.(); });
+  const measure = () => { space.value = room(); };
+  onMounted(() => window.addEventListener('resize', measure));
+  onBeforeUnmount(() => { window.removeEventListener('resize', measure); end?.(); });
 
-  const style = computed(() => ({
-    left: `${frame.x}px`, top: `${frame.y}px`, width: `${frame.w}px`, height: `${frame.h}px`,
-  }));
-  return { style, drag };
+  const style = computed(() => {
+    const { x, y, w, h } = shown.value;
+    return { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` };
+  });
+  return { style, drag, movable };
 }

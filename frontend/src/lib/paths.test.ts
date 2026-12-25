@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { basename, parentOf, trail } from './paths';
+import { basename, parentOf, trail, within } from './paths';
 
 describe('paths', () => {
   it('goes up to the root and stops there', () => {
@@ -45,5 +45,23 @@ describe('basename on Windows paths', () => {
 
   it('still handles posix paths', () => {
     expect(basename('/Users/dev/wallfacer')).toBe('wallfacer');
+  });
+});
+
+describe('within', () => {
+  it('reads a path from the folder of the workspace on', () => {
+    expect(within('/work/app/cmd/main.go', ['/work/app'])).toEqual({ folder: '/work/app', path: '/work/app/cmd/main.go', label: 'cmd/main.go' });
+    expect(within('C:\\work\\app\\main.go', ['C:\\work\\app'])?.label).toBe('main.go');
+  });
+
+  it('names the folder when there are several, and takes the innermost', () => {
+    expect(within('/work/app/docs/a.md', ['/work/app', '/work/app/docs'])).toMatchObject({ folder: '/work/app/docs', label: 'docs/a.md' });
+  });
+
+  it('knows no file outside, and takes a relative path only when there is one folder', () => {
+    expect(within('/etc/hosts', ['/work/app'])).toBeNull();
+    expect(within('/work/apple/a.go', ['/work/app'])).toBeNull();
+    expect(within('./main.go', ['/work/app'])).toEqual({ folder: '/work/app', path: '/work/app/main.go', label: 'main.go' });
+    expect(within('main.go', ['/work/app', '/work/web'])).toBeNull();
   });
 });

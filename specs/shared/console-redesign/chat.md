@@ -4,17 +4,11 @@ status: complete
 depends_on:
   - specs/shared/console-redesign/shell.md
 affects:
-  - frontend/src/chat/ChatPage.vue
-  - frontend/src/chat/AgentChatPanel.vue
-  - frontend/src/chat/ChatMessageList.vue
-  - frontend/src/chat/ChatComposer.vue
-  - frontend/src/chat/ChatModelBadge.vue
-  - frontend/src/chat/SpecChatPopup.vue
-  - frontend/src/chat/SessionList.vue
-  - frontend/src/styles/multi-turn.css
+  - frontend/src/chat/
+  - frontend/src/harness/StepList.vue
 effort: medium
 created: 2026-09-05
-updated: 2026-09-05
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
@@ -23,99 +17,99 @@ dispatched_task_id: null
 
 ## Overview
 
-The agent conversation surface, used standalone on `/chat`, inside the Plan
-page, and as the floating popup on every other route. One message list, one
-composer, one session list, restyled once and shared by all three hosts.
+A conversation with an agent about the workspace, its specs, or the prompt of a
+task. Three places show the same chats: the Chat page, a window over the other
+pages, and the start page of Plan.
 
-## Current State
+## State
 
-- `ChatPage.vue` (453 lines, 237 scoped): session list left, chat right.
-- `plan/AgentChatPanel.vue`, `ChatMessageList.vue`, `ChatComposer.vue` (styles
-  in `multi-turn.css`, 322 lines): message bubbles, tool call blocks, model
-  badge, streaming state, composer with mentions and model select.
-- `SessionList.vue` (477 lines, 282 scoped): session rows with title, age,
-  turn count, running state.
-- `SpecChatPopup.vue` (191 scoped): the floating trigger button and popup card
-  bottom right.
+What is said in a chat belongs to the chat, not to the page that shows it. The
+store `chats.ts` holds the list, the chat that is open, and the actions of a
+person. It stands on plain modules:
 
-## Components
+| Module | Purpose |
+|---|---|
+| `talks.ts` | the messages, the running answer and what the browser keeps of each chat |
+| `sending.ts` | sends messages, follows the answer, sends what waits |
+| `follow.ts` | reads the stream of an answer and connects again when it breaks |
+| `turn.ts` | turns the output of an agent into steps, an answer, usage and a failure |
+| `entries.ts` | the stored messages as the page shows them |
+| `kept.ts` | the part of a chat that is in the storage of the browser |
+| `chatList.ts` | names, groups and finds chats |
+| `about.ts` | what the next message is about, and which chat the window shows |
 
-### Message list
+One reader follows an answer, however many places show it. An answer is new
+until a place that is in sight has shown it: the window stays alive while it is
+hidden, so each place reports what it shows.
 
-Messages are not bubbles. User turns are a `.card-pad` block on `--bg-sunk`
-with the author `.eyebrow`; assistant turns are prose on `--bg` with the model
-as `.pill-neutral` in the eyebrow row; tool calls are collapsible `.rows`
-inside a `.card` (glyph, mono name, duration, state pill), matching the
-`AgentTrace` shape from the task-detail child so a trace reads the same in
-both places. Streaming shows `.pill-run.pulse`. Code blocks use the
-`syntax.css` ramp.
+The browser keeps the unsent text, the messages that wait, the rounds that were
+undone, and the spec of the last message. The server does not know these.
 
-### Composer
+## Messages that wait
 
-A `.card` pinned to the bottom with the textarea borderless inside, and a
-footer row: model select as `.field` (or `ChatModelBadge` as `.pill-neutral`
-when fixed), mention hint `.muted`, send as `.btn.sm`, stop as
-`.btn.sm.ghost.danger` while streaming. Mentions popover is a `.card` with
-`--sh-pop` and `.rows`.
+The agent answers one message at a time in a workspace. A message that is sent
+meanwhile waits with the spec and the harness of that moment. When an answer
+ends, the message that has waited longest in all chats goes out. It leaves the
+storage before it is sent, so that two tabs do not send it twice.
 
-### Session list
+- The server says that the agent is busy: the message waits.
+- The server refuses a message for another reason: it is the unsent text again.
+  One that had waited stays with the reason and holds back its chat only.
+- The page is loaded while nothing runs: what waits is sent when the person says
+  so.
 
-`.rows` inside the left column on `--bg-deep`-adjacent `--bg-sunk`: title,
-meta line `turns · age`, running dot. Active row is `--bg-card` with
-`--sh-card`, the same treatment as the rail's active nav row. New session is
-a `.btn.ghost` full width at the top.
+## What a message is about
 
-### Popup
+`AboutLine.vue` names it over the field. A chat about the prompt of a task is
+about nothing else. Otherwise it is a spec or the whole workspace: the choice of
+the person, else the spec that Plan or Mission Control shows, else the one the
+chat was about last. A command that needs a spec is not sent without one. The
+specs are loaded again when an answer ends, since it may have written one.
 
-The trigger is a 44px `.btn` circle with the chat glyph (ink, inverts in
-dark); the popup is a `.card` 420×560 with `--sh-pop`, the message list and
-composer inside, close as `.icon-btn`.
+While Plan shows the prompt of a task, the window shows the chat about it. That
+chat is made with its first message.
 
-## Testing Strategy
+Other screens hand a text to the window with `useChatWindowStore().say()`. It
+goes to the last chat about the spec that has the focus, or to a new one.
 
-- Existing `useChatSession.*.test.ts` cover behavior; add
-  `components/ChatMessageList.test.ts`: turn kinds render their classes, tool
-  call rows collapse, streaming pill present while `streaming`.
-- `tests/designSystem.test.ts`: `ChatPage.vue`, `SessionList.vue`,
-  `SpecChatPopup.vue`, `multi-turn.css` have no hex literal, no
-  `backdrop-filter`, no `border-radius` literal.
-- `checks.mjs` scene `chat`: `/chat` renders the session list and composer,
-  composer card is at the bottom of the main card, message column max width
-  ≤ 760px, popup opens on `/routines` and stays inside the viewport.
-  Screenshots `chat` light and dark, `chat-popup`.
+## Parts
 
-## Outcome
+- `ConversationView.vue`: the messages, what waits, and the field. It opens at
+  the end and stays there until the person scrolls back. An empty chat has the
+  slot of its place (`ChatStart.vue`) above the field.
+- `AnswerView.vue`: the steps, the text, the usage, and the failure with its way
+  out. While the agent works, one line says what it does and for how long.
+- `ChatComposer.vue`: the field, the harness, how to send, Send and Stop. The
+  menus for `/` and `@` come from `useSuggestions.ts`, which `useMentions.ts`
+  gives to other forms.
+- `WaitingList.vue`: the messages that wait.
+- `ChatTitle.vue`: the name, the usage and the actions. In the window and on Plan
+  the name also opens the other chats.
+- `ChatList.vue`: the chats by age, and the archive.
 
-**Status:** complete, 2026-09-05. Commit `65e802a3`.
+The messages and the field share both edges and are at most 760px wide. On the
+Chat page the list has a width of 200px to 480px; below 900px it is a layer over
+the chat. The window can be moved and resized; below 640px it takes the width of
+the screen. The frame that the person chose is kept for a larger one.
 
-**What shipped.** `ChatMessageList.css` renders a user turn as a block on the
-sunk surface with a "You" eyebrow, the finished trajectory as a card of rows
-(the agent-trace shape), a `pill-run pulse` "working" pill beside the live
-title, errors on the err tint, and code on the radii ladder.
-`ChatComposer.css` makes the composer a card with a borderless prompt, the
-send as the ink button, the stop as the quiet danger ghost, the `/` and `@`
-actions as small icon buttons, and the dropdown a popover card.
-`AgentChatPanel.css` sets the panel on `--bg` with eyebrow title, pill thread
-tabs and ghost controls. `SessionList.vue` is the sunk column with nav-row
-geometry, the active session on the card surface, a dashed ghost "New chat",
-eyebrow group heads and counts. `ChatPage.vue` drops the ember glow, sizes
-the greeting on the type scale, pills the quick actions, and narrows the
-stream to 760px. `SpecChatPopup.vue` is a 44px ink launcher and a card
-window. `multi-turn.css` is on tokens and its id-addressed mobile modal rules
-are replaced by sheet rules. `checks.mjs` `chat` asserts the list, the
-composer, the entry width and the popup inside the viewport; `make ui-test`
-passes thirteen scenes. `ChatMessageList.test.ts` covers the working pill,
-the user block and the error tint.
+## Tests
 
-**Decisions made during implementation.**
-- The streaming title keeps its "Working…" text (an existing test pins it);
-  the pill sits beside it rather than replacing it.
-- The send stays a split button (send + shortcut toggle) on ink rather than a
-  bare `.btn.sm`: the toggle is part of the same affordance.
-- The chat popup keeps its drag and resize chrome; only material changed.
+The tests of the modules need no page. `chats.test.ts` drives the store against a
+server that answers when the test says so (`tests/chat.ts`).
+`ConversationView.test.ts`, `ChatPage.test.ts` and `ChatWindow.test.ts` use the
+screen as a person does. The scenes `chat…` and `chat-window` in
+`scripts/ui-shots/scenes.mjs` are checked in a browser in three widths and both
+themes.
 
-**Deviations from the spec.** The user turn's author eyebrow is a CSS
-pseudo-element ("You") rather than template markup, so the message list's
-render path is untouched.
+## Decisions
 
-**Follow-ups.** None beyond the sibling specs.
+- The queue is in the browser. The server would have to run it while nobody
+  watches, and the person could no longer change a message that waits.
+- After a reload nothing is sent without a word. A message may be hours old by
+  then.
+- As soon as there are specs the subject is written out, also when it is the whole
+  workspace. An agent that changes files must not work on something the person
+  does not see.
+- The window is no dialog: the page behind it stays in reach, which is the
+  reason to have it.
+- Archiving has no question but an Undo; deleting has a question.

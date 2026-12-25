@@ -13,7 +13,7 @@ import PlanPage from './PlanPage.vue';
 
 const mermaid = vi.hoisted(() => ({ enhanceMermaid: vi.fn(), watchThemeReinit: vi.fn() }));
 vi.mock('../lib/mermaidRender', () => mermaid);
-vi.mock('../chat/AgentChatPanel.vue', () => ({ default: { props: ['visible'], template: '<div>the chat</div>' } }));
+vi.mock('../chat/AgentChatPanel.vue', () => ({ default: { template: '<div>the chat</div>' } }));
 
 const Page = { components: { PlanPage, ConfirmDialog, Toaster }, template: '<PlanPage /><ConfirmDialog /><Toaster />' };
 const WS = '/home/ada/shop';
@@ -268,7 +268,7 @@ describe('what comes next', () => {
   it('a dispatched spec shows the open pull request of its task', async () => {
     const task = aTask({ id: 't1', title: 'Build it', status: 'waiting', branch_name: 'task/1' });
     await open(one({ status: 'validated', dispatched_task_id: 't1' }), at, {
-      'GET /api/tasks/t1': task, 'GET /api/tasks/pulls': { pulls: { t1: { number: 7, state: 'open', url: 'https://github.com/a/b/pull/7', draft: true } } },
+      'GET /api/tasks/t1': task, 'GET /api/tasks/pulls': { pulls: { t1: { number: 7, title: 'Export', state: 'open', html_url: 'https://github.com/a/b/pull/7', draft: true } } },
     });
     expect(control(/^#7/).getAttribute('href')).toBe('https://github.com/a/b/pull/7');
     expect(server.calls.some((c) => c.call.endsWith('/pr'))).toBe(false);

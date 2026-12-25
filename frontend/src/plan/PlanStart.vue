@@ -11,7 +11,7 @@ import AgentChatPanel from '../chat/AgentChatPanel.vue';
       <p>A spec says what should happen and how to tell that it is done, before an agent changes code.</p>
       <p>Describe your idea in the chat, or type <code>/create</code> and a title to start a spec. When it is right, validate it and dispatch it to the board.</p>
     </header>
-    <AgentChatPanel visible class="start__chat" />
+    <AgentChatPanel class="start__chat" />
   </main>
 </template>
 

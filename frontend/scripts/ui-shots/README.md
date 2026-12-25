@@ -18,7 +18,7 @@ These scripts start the console on demo data, open every screen of it in a real 
 | `inspect.mjs` | The rules that hold for every screen. |
 | `checks.mjs` | Opens the scenes in four windows: desktop, desktop in dark, tablet and phone. |
 | `snap.mjs` | Takes pictures of chosen scenes. |
-| `seed.mjs` | Writes the demo data: a workspace, its tasks in every state, and the settings. |
+| `seed.mjs` | Writes the demo data: a workspace, its tasks in every state, its chats, and the settings. |
 | `demo.sh` | Builds, writes the demo data, installs Playwright outside the repository and starts the server. |
 
 ## What is checked
