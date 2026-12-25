@@ -11,14 +11,14 @@ affects:
   - internal/handler/config.go
   - internal/handler/env.go
   - internal/envconfig/envconfig.go
-  - internal/cli/server.go
-  - frontend/src/board/TaskComposer.vue
-  - frontend/src/harness/HarnessSelect.vue
-  - frontend/src/components/settings/
+  - internal/cli/startup.go
+  - frontend/src/task/TaskForm.vue
+  - frontend/src/harness/choices.ts
+  - frontend/src/settings/
   - docs/guide/
 effort: large
 created: 2026-06-01
-updated: 2026-10-02
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
@@ -27,15 +27,11 @@ dispatched_task_id: null
 
 Axis B of the [platform integration](../latere-integration.md): a wallfacer
 task runs as a hosted agent session on the Latere platform instead of as a
-process on the user's machine. This is the only Latere remote executor. It
-replaces three earlier designs: a sandbox backend
-([cella-runtime](../../.archive/cloud/latere-integration/cella-runtime.md)),
-a file-plane worktree transport
-([tenant-filesystem](../../.archive/cloud/tenant-filesystem.md)), and the
-first version of this spec, which targeted a run API that no longer exists.
+process on the user's machine. This is the only Latere remote executor, and
+nothing of it is built.
 
-The file keeps its name. Topos is the open-source project behind the
-platform's Agents capability; the address wallfacer calls is the capability's.
+Topos is the open-source project behind the platform's Agents capability; the
+address wallfacer calls is the capability's.
 
 ## Problem
 
@@ -82,16 +78,17 @@ Two consequences shape everything below.
 
 ## Decision
 
-Add a hosted run to the runner as a third `runFn` of `driveToposRun`
-(`internal/runner/agentic.go`), beside `runAgenticFlow` and `runNativeTopos`.
-`driveToposRun` already forwards live events onto the task timeline, persists
-the final text and trace, classifies failure, and walks the task through
-`in_progress`, `waiting`, `committing` and `done`. A hosted run supplies the
-same `(agentgraph.Result, error)` and the same event callback from a session
-on the platform instead of from an in-process runtime.
+Add a hosted run to the runner as a third case of `runGraph`
+(`internal/runner/agentic.go`), beside a fleet whose agents delegate and the
+single native agent. `runInProcess`, which calls it, already forwards live
+events onto the task timeline, persists the final text and trace, classifies
+failure, and walks the task through `in_progress`, `waiting`, `committing` and
+`done`. A hosted run supplies the same `(agentgraph.Result, error)` and the
+same event callback from a session on the platform instead of from an
+in-process runtime.
 
-The platform calls live in a new package, `internal/hostedagents`, which
-imports nothing from the embedded runtime. `internal/agentgraph` stays the
+The platform calls live in a new package, planned as `internal/hostedagents`,
+which imports nothing from the embedded runtime. `internal/agentgraph` stays the
 only importer of the runtime module, as its boundary test requires.
 
 `executor.Backend` is not the seam. It is shaped for a process: a stdout
@@ -114,8 +111,8 @@ default, and the zero value) and `hosted`. A workspace-level default selects
 the initial value for new tasks; the composer shows the choice only when the
 instance is signed in. A task pinned to a CLI harness has no `hosted` option.
 
-A hosted session is one agent. User-authored fleets, the only other shape a
-task could take, are retired
+A hosted session is one agent. A task on a user-authored fleet has no `hosted`
+option; fleets are to be retired
 ([retire-agent-fleets](../../shared/platform-native/retire-agent-fleets.md)).
 
 Where the selector is drawn and how it reads next to the harness picker
@@ -239,8 +236,8 @@ first and waits for the `interrupted` status before it ends.
 ### Events
 
 `internal/hostedagents` reads the stream and emits `agentgraph.Event` values
-through the callback `driveToposRun` supplies, so `agenticEvent` and the
-Agent Graph view need no hosted-specific branch for the events they already
+through the callback `runGraph` supplies, so `agenticEvent` and the list of
+agents under Activity in the task's window need no hosted-specific branch for the events they already
 render.
 
 | Session event | Emitted as | Timeline |
@@ -337,7 +334,7 @@ Included:
 
 - `internal/hostedagents`: the calls this spec names, the stream reader with
   reconnect, the manifest renderer, and the event mapping.
-- The hosted `runFn` in `internal/runner`, the execution-target field on the
+- The hosted run in `internal/runner`, the execution-target field on the
   task, the push, fetch and clean-up steps, and re-attach on startup.
 - Approval and budget states on a waiting task, with allow, deny and resume.
 - The three configuration variables, the Settings rows, and the doctor check.
@@ -349,7 +346,8 @@ Excluded:
   `/v1/agents/openapi.yaml`.
 - Multi-agent flows, multi-repository tasks, and test or review runs.
 - Repositories that have no remote on the platform's git host. They wait
-  for a platform connector; wallfacer has no GitHub integration of its own.
+  for a platform connector. Wallfacer's own GitHub integration opens pull
+  requests for local tasks, and is to be removed.
 - Organization contexts, until the platform runs an organization's agents.
 - Triggers. A routine that fires on a schedule keeps running locally.
 - Any call to Environments, Storage or Models on a hosted run's behalf.
@@ -392,8 +390,8 @@ Excluded:
 ## Open questions
 
 1. **Client package.** The Agents project specifies a typed Go client but has
-   not published one, and wallfacer pins the module at a version that
-   predates its rebuild, for the in-process runtime. Moving the pin for a
+   not published one, and wallfacer pins the module at a version from before
+   its rebuild, for the in-process runtime. Moving the pin for a
    client would force the in-process migration at the same time. The
    recommendation is a small client in `internal/hostedagents` written
    against the published OpenAPI document, with a test that fails when a
@@ -426,15 +424,16 @@ Excluded:
    a later change lets a task start from a dirty worktree, the push step
    needs a rule for it.
 
-## Why not the earlier shapes
+## Why not another shape
 
-- **A harness named Topos that proxies a CLI.** The first version of this
-  spec assumed the remote side would run whichever coding CLI wallfacer
-  selected and return its native event stream. The platform runs its own
+- **A harness that runs a coding CLI remotely.** The platform runs its own
   loop. There is no CLI to select and no NDJSON to parse.
-- **A sandbox backend.** Creating the sandbox from wallfacer would make
+- **A sandbox backend**
+  ([cella-runtime](../../.archive/cloud/latere-integration/cella-runtime.md)).
+  Creating the sandbox from wallfacer would make
   wallfacer responsible for the credentials inside it, the worktree's way
   in and out, and its cleanup. The session does all three.
-- **A file-plane transport.** Git is the transport every coding agent
+- **A file service that carries the worktree**
+  ([tenant-filesystem](../../.archive/cloud/tenant-filesystem.md)). Git is the transport every coding agent
   already assumes, and the session's branch is a reviewable artifact on its
   own. A staged copy of the worktree is neither.

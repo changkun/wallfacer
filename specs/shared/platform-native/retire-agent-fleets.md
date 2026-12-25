@@ -11,12 +11,14 @@ affects:
   - internal/handler/
   - internal/apicontract/
   - internal/store/
-  - frontend/src/
+  - frontend/src/agents/
+  - frontend/src/task/
+  - frontend/src/routines/
   - frontend/scripts/ui-shots/
   - docs/
 effort: large
 created: 2026-10-02
-updated: 2026-10-02
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
@@ -24,7 +26,7 @@ dispatched_task_id: null
 # Retire User-Authored Agents and Fleets
 
 Decision 1 of [platform-native](../platform-native.md). A removal, not a
-rewrite. It follows the shape of the earlier
+rewrite. It follows the shape of the
 [idea-agent removal](../../.archive/local/remove-idea-agent-subsystem.md).
 
 ## Goal
@@ -41,11 +43,12 @@ two CRUD APIs behind the page are deleted.
   an agent that spawns and forks what it needs at run time
   ([sessions-that-spawn-and-fork](sessions-that-spawn-and-fork.md)).
 - **The implementation does not hold.** Four execution paths sit behind one
-  page with different guarantees. A fixed-sequence user fleet runs in the
-  workspace folder and never commits. A delegating fleet merges with no test
-  step, no oversight and no stop in `waiting`, and records no usage. The page
-  and the guide describe both as the production path. The only path with the
-  full set of guarantees is the built-in pipeline's turn loop.
+  page with different guarantees. A fixed-sequence user fleet works on a
+  branch of its own and waits for review, and it begins at its first agent
+  again after every reply. A delegating fleet merges with no test step, no
+  oversight and no stop in `waiting`, and records no usage; the guide calls it
+  experimental. The built-in pipeline's turn loop is the one path that keeps a
+  session across replies, a test step and a stop for review together.
 - **It blocks the harness migration.** The delegating engine is written
   against a runtime API that the rebuilt module no longer has. Removing it
   first means the migration carries one in-process path, not two.
@@ -60,11 +63,13 @@ two CRUD APIs behind the page are deleted.
    keeps the `Role` table (`impl`, `test`, `title`, `oversight`,
    `commit-msg`) and loses everything about user-authored roles.
 3. **The native single-agent path stays.** `agentgraph.RunAgent`,
-   `ModelConfig`, `Event`, `Result`, the import-boundary test,
-   `runNativeTopos` and `driveToposRun` are the base the harness migration
-   starts from. Only the fleet entry points leave `internal/agentgraph`.
-4. **The run trace stays.** `AgentTrace.vue` and `GET /api/tasks/{id}/trace`
-   show what a native run did. They are output, not authoring.
+   `ModelConfig`, `Event`, `Result`, the import-boundary test and
+   `runInProcess` (`internal/runner/agentic.go`) are the base the harness
+   migration starts from. Only the fleet entry points leave
+   `internal/agentgraph`.
+4. **The run trace stays.** `task/open/FleetRun.vue` and
+   `GET /api/tasks/{id}/trace` show what a native run did. They are output,
+   not authoring.
 5. **Mission Control stays.** `internal/graph` and `GET /api/graph` build the
    spec and task graph. They share a word with this feature and nothing else.
 6. **No data deletion.** Files a user wrote stay on disk, unread. Records keep
@@ -80,49 +85,48 @@ two CRUD APIs behind the page are deleted.
 
 - `GET/POST /api/flows`, `GET/PUT/DELETE /api/flows/{slug}`
 - `GET/POST /api/agents`, `GET/PUT/DELETE /api/agents/{slug}`
+- `GET /api/definitions/problems`, which lists the agent and fleet files that
+  cannot be read
 - The `flow` field on task create and batch create, and `spawn_flow` on
   routine create and update.
 
 **Backend**
 
 - `internal/flow`, whole package: the engine, the registry and its legacy
-  kind resolver, the user store, the built-in catalog, the launcher interface.
+  kind resolver, the user store, the built-in catalog, the `Crew` interface
+  that a run implements.
 - `internal/agents`: the user store and its file watcher; `Role.PromptTmpl`
   and `Role.Harness`, which only user clones set.
 - `internal/agentgraph`: `FromFlow`, `RunFlow`, `RunFlowWithModel`,
   `FromFlowGraph` and `graph.go`.
-- `internal/runner`: the flow-engine branch and the agentic branch of `Run`,
-  `runAgenticFlow`, `flowBySlug`, `flow_launcher.go`, the `flows` and
-  `flowEngine` fields and their wiring, the user flows and agents directory
-  resolution and watchers.
-- `internal/handler/flows.go`, `internal/handler/agents.go`, their route
-  registrations and contract entries.
+- `internal/runner`: the fixed-sequence branch of `Run` and `steps.go`, the
+  agentic branch of `runInProcess`, the `flows` catalog and its wiring, the
+  user flows and agents directory resolution and watchers.
+- `internal/handler/flows.go`, `internal/handler/agents.go`,
+  `internal/handler/definition_problems.go`, their route registrations and
+  contract entries.
 - `internal/pkg/yamldir` and `internal/pkg/yamlwatch`, if nothing else
   imports them once the two stores are gone.
-- The public-path entries `/agent-graph`, `/agents`, `/workflows`, `/flows`
-  in the server-key gate.
 
 **Frontend**
 
-- `AgentGraphPage.vue`, `AgentGraphCanvas.vue`, `AgentEditor.vue`,
-  `lib/flowDraft.ts`, and their tests.
+- The folder `frontend/src/agents`: the page of agents and fleets, its drawing,
+  its editors, and their tests.
 - The `/agent-graph` route and the three redirects to it; the **Agents**
   entry in the rail.
-- The flow picker in `TaskComposer.vue`, the spawn-flow picker in
-  `RoutinesPage.vue`, the flow display on `TaskCard.vue`.
-- The flow and agent types in `api/types.ts`, and the strings in both
-  language files.
+- The fleet picker in `task/TaskForm.vue`, the choice of a fleet
+  for a routine in `routines/`, the fleet named in `task/open/TaskSide.vue`.
+- The flow and agent types in `api/types.ts`.
 
 **Verification and docs**
 
-- The agent-fleets scene in `frontend/scripts/ui-shots/checks.mjs`, the
-  `agents` and `flows` scenes in `snap.mjs`, any fleet seeding in `seed.mjs`,
-  and the images they produce.
+- The `agents` scene in `frontend/scripts/ui-shots/scenes.mjs`, any fleet
+  seeding in `seed.mjs`, and the images they produce.
 - `docs/guide/agent-graph.md`, its entry in `docs/guide/usage.md` (the docs
-  navigation is generated from that file), the custom-agent paragraphs in
-  `docs/guide/concepts.md`, the fleet sections of
-  `docs/internals/agent-graph-runtime.md`, the "composable sub-agent roles"
-  paragraph in the root `README.md`, and the regenerated
+  navigation is generated from that file), the paragraphs on agents and
+  fleets in `docs/guide/concepts.md`, the fleet sections of
+  `docs/internals/agent-graph-runtime.md`, the sentence on agents and
+  fleets in the root `README.md`, and the regenerated
   `docs/internals/api-contract.json`.
 
 ## What stays, stated as a boundary
@@ -131,10 +135,10 @@ two CRUD APIs behind the page are deleted.
 |---|---|
 | The turn loop and the five built-in roles | It is the product |
 | `agentgraph.RunAgent`, `ModelConfig`, `Event`, `Result`, the boundary test | The native harness path |
-| `runNativeTopos`, `driveToposRun`, `agenticEvent` | Same |
-| `AgentTrace.vue`, the trace endpoint, `Task.Trace` | Run output |
+| `runInProcess`, `agenticEvent` | Same |
+| `task/open/FleetRun.vue`, the trace endpoint, `Task.Trace` | Run output |
 | `internal/graph`, `GET /api/graph`, the Map page | Mission Control |
-| `HarnessSelect.vue` and the per-task harness pin | Until the harness migration |
+| `harness/choices.ts` and the per-task harness pin | Until the harness migration |
 | `WALLFACER_SANDBOX_*` per-role variables | Same |
 
 ## User data
@@ -154,14 +158,14 @@ New writers set none of the three fields.
 Each step is one commit that builds and passes the Go and frontend suites.
 
 1. **Frontend.** Remove the page, the canvas, the editor, `flowDraft`, the
-   route and redirects, the rail entry, the composer and routine pickers, the
-   card display, the types and strings. The frontend compiles without the
+   route and redirects, the rail entry, the task form's and the routine's
+   picker, the fleet in the task's window, the types. The frontend compiles without the
    backend changing.
 2. **Verification scenes.** Remove the fleet scenes and seeding from the
    screenshot scripts; `make ui-test` passes.
 3. **HTTP.** Remove the handlers, routes and contract entries; drop `flow`
    and `spawn_flow` from the request types; regenerate the contract file.
-4. **Runner and engines.** Remove the two branches from `Run`, the fleet
+4. **Runner and engines.** Remove the two fleet branches from the run, the fleet
    functions in `internal/runner` and `internal/agentgraph`, and the
    directory watchers. Add the startup warning and the timeline event.
 5. **Packages.** Delete `internal/flow`; trim `internal/agents`; delete the
@@ -200,12 +204,9 @@ agent that spawns and forks at run time.
 ## Bookkeeping
 
 - [agent-graph-e2e-design](../../.archive/local/agent-graph-e2e-design.md):
-  withdrawn and archived with this spec. Its two findings (a fixed-sequence
-  fleet that never commits; copy that misstates what delegating fleets do)
-  are closed by the removal.
-- [first-run-onboarding](../../local/first-run-onboarding.md): its second
-  blocking decision resolves the other way. Agents and fleets are not part of
-  a first run.
+  withdrawn by this decision, and archived.
+- [first-run-onboarding](../../local/first-run-onboarding.md): agents and
+  fleets are not part of a first run.
 - `specs/shared/console-redesign/agent-graph.md`: its subject disappears.
   Archive it with a banner when step 1 lands; the umbrella then counts ten
   shipped children and one retired.

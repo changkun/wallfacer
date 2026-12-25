@@ -7,7 +7,7 @@ import { useNow } from '../lib/useNow';
 import { interval, intervalOf, nextRun, useRoutineActions } from '../routines/schedule';
 import type { Spec } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
-import { actionsFor, mainActionFor, TASK_ACTIONS, useTaskActions, type TaskAction } from '../task/actions';
+import { mainActionFor, TASK_ACTIONS, useTaskActions, type TaskAction } from '../task/actions';
 import { loadPull } from '../task/pull';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
@@ -37,7 +37,7 @@ const task = computed<TaskRecord | null>(() => (props.node.kind === 'task' ? tas
 if (props.node.kind === 'task') tasks.load(props.node.ref).catch(() => { /* Then nothing is offered for it. */ });
 const taskActions = useTaskActions();
 const main = computed(() => (task.value ? mainActionFor(task.value) : null));
-const rest = computed(() => (task.value ? actionsFor(task.value) : []).filter((a) => a !== main.value)
+const rest = computed(() => (task.value ? taskActions.offered(task.value) : []).filter((a) => a !== main.value)
   .map((id) => ({ id, label: TASK_ACTIONS[id].label, icon: TASK_ACTIONS[id].icon, danger: TASK_ACTIONS[id].danger })));
 async function act(what: TaskAction) {
   if (task.value && await taskActions.run(task.value, what)) emit('changed');

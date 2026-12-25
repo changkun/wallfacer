@@ -68,7 +68,7 @@ type Config struct {
 	URL string
 	// Token returns the current bearer JWT and whether the instance is signed in.
 	Token func() (string, bool)
-	// OptedIn reports the coordination opt-in (the data-boundary gate; default off).
+	// OptedIn reports the coordination opt-in (the data-boundary gate).
 	OptedIn func() bool
 	// Manifest builds the registration frame, sent first on every connection
 	// and again by Announce.

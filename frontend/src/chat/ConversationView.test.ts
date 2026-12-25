@@ -52,6 +52,16 @@ describe('writing a message', () => {
     expect(server.posted()).toHaveLength(1);
   });
 
+  it('offers the harnesses that can answer in a chat', async () => {
+    const config = useConfigStore();
+    config.server = { ...config.server!, sandboxes: ['topos', 'codex'], default_sandbox: 'topos' };
+    const server = serveChats([aChat('a')]);
+    await page();
+    await write('Hello');
+    await key(box(), 'Enter');
+    expect(server.posted()).toMatchObject([{ harness: 'codex' }]);
+  });
+
   it('keeps the text of each chat', async () => {
     serveChats([aChat('a', 'Rail'), aChat('b', 'Docs')]);
     await page();

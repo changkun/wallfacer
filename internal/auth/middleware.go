@@ -1,11 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// JWT validation middleware for /api/* routes in cloud mode. Wraps an
-// http.Handler so a valid Authorization: Bearer <jwt> surfaces as
-// an *authkit.Identity in the request context. Local mode (cfg.Cloud == false)
-// never instantiates a validator and never wraps routes, so the only
-// gate remains WALLFACER_SERVER_API_KEY.
+// Finds out who sends a request: a valid Authorization: Bearer <jwt>, or the
+// cookie of a session, puts an *authkit.Identity into the context of the
+// request. A server without a sign-in has no validator, and its requests carry
+// no identity; WALLFACER_SERVER_API_KEY is its only gate.
 
 package auth
 
@@ -70,7 +69,7 @@ func BuildValidator(cfg oidc.Config, jwksURL, issuer, audience string) *jwt.Vali
 //   - Bearer present, validation fails  -> pass through, no identity
 //   - Bearer present, validation ok     -> inject *authkit.Identity into ctx
 //
-// A nil validator (local mode) returns next unchanged.
+// A nil validator returns next unchanged.
 func OptionalAuth(v *jwt.Validator, next http.Handler) http.Handler {
 	if v == nil {
 		return next
@@ -87,7 +86,7 @@ func OptionalAuth(v *jwt.Validator, next http.Handler) http.Handler {
 
 // Auth validates a Bearer JWT and rejects the request on failure with
 // 401. Use this on routes that strictly require an authenticated
-// principal. A nil validator returns next unchanged (local mode).
+// principal. A nil validator returns next unchanged.
 func Auth(v *jwt.Validator, next http.Handler) http.Handler {
 	if v == nil {
 		return next

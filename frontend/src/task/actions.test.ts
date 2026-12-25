@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
-import type { Task } from '../api/types';
+import type { ServerConfig, Task } from '../api/types';
+import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useDialogStore } from '../ui/dialog';
 import { useToastStore } from '../ui/toast';
@@ -70,6 +71,13 @@ describe('doing it', () => {
     else dialog.dismiss();
     return { done: await running, question };
   }
+
+  it('leaves out a review on a computer that cannot run one', () => {
+    const waiting = aTask({ status: 'waiting', session_id: 's' });
+    expect(actions.offered(waiting)).toContain('review');
+    useConfigStore().server = { review_supported: false } as ServerConfig;
+    expect(actions.offered(waiting)).toEqual(['done', 'resume', 'test', 'cancel', 'delete']);
+  });
 
   it('starts a task and shows it at once', async () => {
     const task = aTask({ id: 'a' });

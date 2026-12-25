@@ -5,11 +5,13 @@ depends_on:
   - specs/cloud/latere-integration/coordination-plane.md
 affects:
   - internal/store/
+  - internal/coordinator/
   - internal/cli/web.go
-  - frontend/src/
+  - frontend/src/analytics/
+  - frontend/src/site/
 effort: large
 created: 2026-06-14
-updated: 2026-10-02
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
@@ -21,7 +23,8 @@ opted-in instance taps its `store.TaskEvent` stream, redacts to an allow-list,
 and pushes a derived read-model over the one outbound connection from
 [connection-and-presence](connection-and-presence.md). The coordinator on
 wf.latere.ai assembles those pushes into an org-scoped projection that powers
-history, usage, and team-visibility dashboards.
+history, usage, and team-visibility dashboards. None of it is built: the
+connection carries the manifest and spec comments only.
 
 This is a **projection, never a mirror** (anchor, "relay + projection"). It is
 regenerable by replay, never written back to an instance, never the system of
@@ -30,7 +33,7 @@ org dashboards go dark.
 
 ## 1. The allow-list
 
-The leak surface is `TaskEvent.Data` (a `json.RawMessage`) and the sensitive
+The leak surface is `TaskEvent.Data` (raw JSON) and the sensitive
 fields of the `Task` snapshot. The projection is **not** the event blob
 forwarded. It is a typed envelope built field by field. `TaskEvent.Data` is
 **never forwarded**, in any form, for any event type. The stream is the trigger
@@ -47,14 +50,14 @@ Per-task projected record (`ProjectedTask`), one per task, updated on event:
 | `created_by` | `Task.CreatedBy` (JWT `sub`) | Actor identity, already an org-known principal. Powers "who". |
 | `title` | `Task.Title` | User-authored label, not source/diff/path. Makes the dashboard legible (anchor enumerates titles as IN). Residual risk: free text can incidentally contain a path or secret string; opt-in is the control, and the allow-list test pins that no other free-text field rides. |
 | `status` | `Task.Status` | One of the fixed `TaskStatus` enum values. No content. |
-| `kind` | `Task.Kind` | Fixed enum (task / idea-agent / planning / routine). Dimension. |
+| `kind` | `Task.Kind` | Fixed enum (task / routine). Dimension. |
 | `flow_id` | `Task.FlowID` | Slug. Dimension for "what kind of work". |
-| `sandbox` | `Task.Sandbox` | Harness id (claude / codex). Dimension. |
+| `sandbox` | `Task.Sandbox` | Harness id (for example claude or codex). Dimension. |
 | `model` | `Task.ModelOverride` / resolved | Model name (e.g. claude-opus-4-6). Enables cost-by-model rollups. |
 | `usage` | `Task.Usage` | Token counts + `cost_usd`. The usage rollup. Aggregate numbers. |
 | `usage_breakdown` | `Task.UsageBreakdown` | Per-`SandboxActivity` token/cost. Cost-by-activity. |
 | `turns` | `Task.Turns` | Integer count. |
-| `failure_category` | `RetryRecord.FailureCategory` | Fixed enum (timeout / budget / ...). No content. |
+| `failure_category` | `Task.FailureCategory`, `RetryRecord.FailureCategory` | Fixed enum (timeout / budget / ...). No content. |
 | `created_at` / `started_at` / `updated_at` / `retired_at` | `Task` timestamps | Timeline. No content. |
 | `actor_sub` / `actor_type` | `TaskEvent.ActorSub` / `ActorType` | Who caused each transition; fixed `ActorType` enum. |
 
@@ -72,20 +75,22 @@ Per-event projected record (`ProjectedEvent`), the timeline derivation. For each
 | `error` | nothing, plus `failure_category` if classified | the error message / stack (may contain paths; forbidden) |
 | `system` | nothing (count only) | the system message text |
 
-Org-level spec-tree shape, pushed from `collectSpecTree` (handler/specs.go), not
+Org-level spec-tree shape, pushed from `specTree` (`internal/handler/specs.go`), not
 the task stream: per spec node, the `Title`, `Status` (fixed `spec.Status`
 enum), and `Progress` counts; plus tree shape (parent/child edges, node count).
 The spec **body** (markdown) never crosses, only titles, statuses, and counts.
 
 ### What is EXCLUDED (never crosses, by name)
 
-From `Task`: `Prompt`, `PromptHistory`, `Result`, `StopReason`, `SessionID`,
+From `Task`: `Prompt`, `Criteria`, `PromptHistory`, `RetryHistory` (except the
+failure category above), `Result`, `Trace`, `StopReason`, `SessionID`,
+`Tags`, `SpecSourcePath`, `LastFetchError`,
 `SnapshotDiffs`, `WorktreePaths`, `BranchName`, `CommitHashes`,
 `BaseCommitHashes`, `CommitMessage`, `RefineSessions`, `CurrentRefinement`,
 `CustomPassPatterns`, `CustomFailPatterns`, `LastTestResult`,
-`PendingTestFeedback`, and the entire `Environment` block (`ContainerImage`,
-`ContainerDigest`, `APIBaseURL`, `InstructionsHash`, repo paths in
-`WorktreePaths` keys).
+`PendingTestFeedback`, `ReviewReason`, `ReviewHeadline`, `ReviewSessionDir`, and
+the entire `Environment` block (`ContainerImage`, `ContainerDigest`,
+`APIBaseURL`).
 
 From the event stream: the raw `TaskEvent.Data` blob for every event type.
 
@@ -186,9 +191,9 @@ wallfacerd coordinator. Rejected alternatives and why:
   dashboards need aggregation queries (group-by member / model / status / time
   bucket) that a file store does not serve.
 
-The store is **tiered**, because wallfacerd runs multiple replicas (see
-[connection](connection-and-presence/connection.md) horizontal scaling) and the
-read-model must be shared, not per-replica:
+The store is **tiered**, because wallfacerd is designed to run several replicas
+(see [connection](connection-and-presence/connection.md), horizontal scaling) and
+the read-model must be shared, not per-replica:
 
 - **Live read-model in Valkey** (`latere-valkey`, the shared cache): the current
   `ProjectedTask` index and the running usage aggregates. It is a **cache of
@@ -197,9 +202,9 @@ read-model must be shared, not per-replica:
   (namespaced `wf:coord:proj:*`).
 - **Long-retention rollups in Postgres** (`latere-pg`): the daily/weekly usage
   buckets and the >90-day history that instances may no longer be able to replay.
-  These are durable and want a real query store, not an eviction-unsafe cache. The
-  `wallfacer` database and `WALLFACER_DATABASE_URL` are **provisioned** (shared
-  with authoritative spec comments, see [spec-comments](../../../.archive/cloud/latere-integration/coordination-plane/spec-comments.md)); the
+  These are durable and want a real query store, not an eviction-unsafe cache. They
+  share the `wallfacer` database (`WALLFACER_DATABASE_URL`) with
+  [spec comments](../../../.archive/cloud/latere-integration/coordination-plane/spec-comments.md); the
   implementation owns the rollup schema. Live projection stays in Valkey
   (regenerable by replay); only the durable rollups land in Postgres.
 

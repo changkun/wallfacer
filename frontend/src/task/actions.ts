@@ -4,6 +4,7 @@
 import { useRouter } from 'vue-router';
 import { api } from '../api/client';
 import type { Task, TaskRecord, TaskStatus } from '../api/types';
+import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { useAction } from '../ui/action';
@@ -83,6 +84,7 @@ export function useTaskActions() {
   const dialog = useDialogStore();
   const tasks = useTaskStore();
   const ui = useUiStore();
+  const config = useConfigStore();
 
   /** What the server needs to know, or null when the person changes their mind. */
   async function ask(task: Task, what: TaskAction): Promise<object | null> {
@@ -160,6 +162,8 @@ export function useTaskActions() {
     ...options, done: (_, __, what) => (what === 'review' ? 'The review has started. It takes some minutes.' : ''),
   });
 
+  /** What can be done with the task on this computer. */
+  const offered = (task: State) => actionsFor(task).filter((a) => a !== 'review' || config.server?.review_supported !== false);
   const busy = (task: Pick<Task, 'id'>) => away.busy(task.id) || here.busy(task.id);
 
   /** Answers whether it was done. */
@@ -170,5 +174,5 @@ export function useTaskActions() {
     return (what === 'archive' || what === 'delete' ? away : here).run(task, what, body);
   }
 
-  return { run, busy };
+  return { run, busy, offered };
 }

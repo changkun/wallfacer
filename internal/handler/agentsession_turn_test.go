@@ -813,6 +813,7 @@ func TestAgentTurn_RefusedMessages(t *testing.T) {
 	}{
 		{"the body is not JSON", "{", http.StatusBadRequest, "invalid_body"},
 		{"the task id is not a UUID", `{"message":"hi","focused_task":"7"}`, http.StatusBadRequest, "invalid_id"},
+		{"the harness answers in no chat", `{"message":"hi","harness":"topos"}`, http.StatusUnprocessableEntity, "chat_harness_unavailable"},
 		{"the command lacks its title", `{"message":"/create"}`, http.StatusBadRequest, "chat_spec_without_title"},
 		{"the thread does not exist", `{"message":"hi","thread":"nope"}`, http.StatusNotFound, "chat_not_found"},
 	}

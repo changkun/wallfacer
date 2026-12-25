@@ -34,7 +34,7 @@ import (
 const defaultCoordinationURL = "wss://wf.latere.ai/api/coordination/ws"
 
 // coordinationGate holds the runtime opt-in switch. It is the data-boundary
-// gate: while closed (the default), the connector dials nothing and emits
+// gate: while it is closed, the connector dials nothing and emits
 // nothing. The settings UI flips it without restarting the connector, which
 // re-reads it every cycle. The choice persists to a flag file so it survives a
 // restart.

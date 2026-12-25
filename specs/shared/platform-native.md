@@ -11,11 +11,13 @@ affects:
   - internal/flow/
   - internal/agents/
   - internal/github/
-  - frontend/src/
+  - frontend/src/agents/
+  - frontend/src/harness/
+  - frontend/src/settings/
   - docs/
 effort: xlarge
 created: 2026-10-02
-updated: 2026-10-02
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
@@ -26,7 +28,8 @@ Umbrella for four decisions the maintainer made on 2026-10-02, after the spec
 tree was reviewed against the code. Together they change what wallfacer is:
 from a board that drives third-party coding CLIs through user-authored agent
 pipelines, to an application on the Latere platform that runs one harness and
-lets agents organize themselves at run time.
+lets agents organize themselves at run time. None of the four is built: the
+code has the fleets, the five CLI harnesses and the GitHub integration.
 
 ## The decisions
 
@@ -182,8 +185,8 @@ the platform's catalog.
    these the rebuilt module supports decides how the second row of the table
    above is built. The harness spec answers it.
 2. **Sub-agent roles.** Title, commit message, oversight and test verification
-   run as separate one-shot agents today, each pinned to a harness by an
-   environment variable. On one harness they become model calls or spawned
+   run as separate agents today, and an environment variable can give each of
+   them a harness of its own. On one harness they become model calls or spawned
    threads. Which, and on which model, is the harness spec's to decide.
 
 ## Non-goals

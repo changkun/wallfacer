@@ -4,12 +4,14 @@ status: drafted
 depends_on:
   - specs/cloud/latere-integration/coordination-plane/connection-and-presence/connection.md
 affects:
+  - internal/coordinator/
   - internal/handler/
   - internal/cli/web.go
-  - frontend/src/
+  - frontend/src/shell/
+  - frontend/src/board/
 effort: large
 created: 2026-06-14
-updated: 2026-07-16
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
@@ -20,13 +22,18 @@ Dispatchable leaf 2 of [connection-and-presence](../connection-and-presence.md),
 built on [connection](connection.md). It delivers **org-wide presence**: teammates
 each running their own local instance see one presence list, and focus/typing
 awareness crosses machines. It consumes the connection and the registry interface
-from leaf 1; it adds no transport of its own. multi-user-collaboration's presence
-UI (header avatar stack, per-card viewer avatars, "X is typing") ships unchanged;
-only the **source** of the list moves to the coordinator.
+from leaf 1; it adds no transport of its own. The interface is
+multi-user-collaboration's (header avatar stack, per-card viewer avatars, "X is
+typing"), and the coordinator is the **source** of the list. None of it is built:
+there is no `/api/presence/focus`, no `/api/org/members`, no `event: presence`,
+and no presence frame on the wire.
 
 ## What leaf 1 provides
 
-- The live WSS per instance and the `presence` frame type reserved on it.
+The connection and the validated identity exist; the `Directory` and its fan-out
+are the part of leaf 1 that is still to build.
+
+- The live WSS per instance, on which the `presence` frame type is reserved.
 - The **`Directory`** seam: `Snapshot(org)` / `InstancesForRemote(remote)` (which
   read across **all replicas**, via Valkey under multi-replica) and the local
   socket table (deliver to a socket this replica terminates). Presence MUST query
@@ -39,32 +46,31 @@ only the **source** of the list moves to the coordinator.
   `remote` workspaces.
 
 This leaf adds the presence aggregation on top, the coordinator-wire deltas, and
-the browser re-home.
+the browser's event.
 
 ## The two transports stay separate
 
 Restating the parent's rule, because this leaf touches both:
 
-1. **Browser to its instance: unchanged.** The board keeps the existing SSE
+1. **Browser to its instance.** The board uses its SSE stream
    (`internal/handler/stream.go`, `GET /api/tasks/stream`) and
-   `POST /api/presence/focus`. The browser-facing `event: presence` payload
-   `{present: [{id, name, avatar, role, focus}]}` does **not** change shape.
-2. **Instance to coordinator: the new presence frames** on leaf 1's WSS.
+   `POST /api/presence/focus`. The browser-facing event is `event: presence` with
+   `{present: [{id, name, avatar, role, focus}]}`.
+2. **Instance to coordinator: the presence frames** on leaf 1's WSS.
 
 The browser never learns there is a second wire.
 
 ## Path of a focus hint
 
 1. **Browser to its instance:** `POST /api/presence/focus`
-   `{task_id, thread_id, editing}`, unchanged semantics, server rate limit
-   **500 ms** per client, typing TTL **3 s** (multi-user's numbers).
+   `{task_id, thread_id, editing}`, server rate limit **500 ms** per client, typing TTL **3 s** (multi-user's numbers).
 2. **Instance to coordinator:** the instance relays the hint up the WSS as a
    `presence` delta.
 3. **Coordinator:** folds the hint into the principal's registry-adjacent presence
    state and fans the merged org snapshot to **peer instances** in the same org
    (and, for the comments leaf, the same `remote`).
-4. **Each peer instance:** emits the merged list on its **own** browser SSE as the
-   existing `event: presence`.
+4. **Each peer instance:** emits the merged list on its **own** browser SSE as
+   `event: presence`.
 
 ## Coordinator-wire shapes
 
@@ -126,7 +132,7 @@ rendered for the SSE emit:
    collapses to **one** row; multiple instances/sessions for one `Sub` flatten;
    focus hints merge, most-recent wins (multi-user's last-write for fuzzy state).
 
-Because the merge is at the emit point feeding the unchanged `event: presence`,
+Because the merge is at the emit point feeding `event: presence`,
 the browser UI is identical across both deployment models.
 
 ## Liveness and decay
@@ -152,8 +158,8 @@ the browser UI is identical across both deployment models.
    going offline clears the other's view within 60 s (immediately on clean
    sign-out).
 2. A focus change in one teammate's browser surfaces on a peer's card viewer
-   avatar within the existing rate-limit window, with the browser `event: presence`
-   payload shape unchanged from multi-user.
+   avatar within the rate-limit window, with the browser `event: presence`
+   payload shape of multi-user.
 3. A typing hint clears on the peer within its 3 s TTL after the typist stops.
 4. In hosted-shared mode, a member present via a direct browser **and** their own
    laptop instance appears as exactly **one** row (merge by `Sub`).

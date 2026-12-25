@@ -18,7 +18,7 @@ import { useNow } from '../lib/useNow';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
-import { STEPS, TASK_ACTIONS, actionsFor, mainActionFor, useTaskActions, type TaskAction } from '../task/actions';
+import { STEPS, TASK_ACTIONS, mainActionFor, useTaskActions, type TaskAction } from '../task/actions';
 import { dependencies, taskName } from '../task/dependencies';
 import { notesOf, type Pull } from '../task/notes';
 import TaskNotes from '../task/TaskNotes.vue';
@@ -85,7 +85,7 @@ const budget = computed(() => {
 
 const over = computed(() => props.task.status === 'done' || props.task.status === 'cancelled');
 const main = computed(() => mainActionFor(props.task));
-const offered = computed(() => actionsFor(props.task));
+const offered = computed(() => actions.offered(props.task));
 // A task that is over needs no next step; running it again is in the menu.
 const steps = computed(() => (main.value ? offered.value.filter((a) => STEPS.has(a)) : []));
 const menu = computed<MenuItem<TaskAction>[]>(() => offered.value.filter((a) => !steps.value.includes(a)).map((id, i, all) => ({

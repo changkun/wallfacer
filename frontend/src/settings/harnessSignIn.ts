@@ -2,6 +2,7 @@
 // asks the server until it has the answer.
 import { onUnmounted, ref } from 'vue';
 import { api } from '../api/client';
+import type { SignInPage } from '../api/types';
 import { reason } from '../ui/action';
 
 const ASK_MS = 2000;
@@ -26,9 +27,7 @@ export function useHarnessSignIn(provider: string, done: () => unknown) {
     error.value = '';
     state.value = 'starting';
     try {
-      const answer = await api<{ authorize_url?: string; error?: string }>('POST', `/api/auth/${provider}/start`);
-      if (!answer.authorize_url) return end(answer.error || 'The provider gave no page to sign in on. Try again.');
-      address.value = answer.authorize_url;
+      address.value = (await api<SignInPage>('POST', `/api/auth/${provider}/start`)).authorize_url;
     } catch (e) {
       return end(reason(e));
     }

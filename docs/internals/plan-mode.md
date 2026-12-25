@@ -1,78 +1,53 @@
 # Plan Mode
 
-Plan Mode is the specification-coordination subsystem that turns free-form design discussions into structured, validated specs, and turns validated specs into board tasks. It is built around three components: the `internal/spec` package (the document model), the `internal/agentsession` package (the long-lived agent-session sandbox and per-session chat persistence), and a set of `internal/handler` endpoints that wire them together and surface them through the UI.
+Plan is the part of Wallfacer where work is written down before an agent does it. This page explains how specs are stored and what states they go through, how a spec becomes a task and learns that the task is done, and how the chat with an agent works. The user's view is in the guides [Plan](../guide/plan.md) and [Chat](../guide/chat.md).
 
-## System Overview
+A **spec** is a Markdown file in the folder `specs/` of a repository. The files are the only place where specs are stored: there is no database and no cache of them. Whoever changes a file, by hand, with an agent or with git, changes the spec.
 
-```mermaid
-flowchart TB
-  subgraph UI["Browser UI"]
-    ModePlan["PlanPage.vue"]
-    Explorer["SpecTreePanel.vue"]
-    Minimap["MapPage.vue"]
-    Chat["AgentChatPanel.vue"]
-  end
-  subgraph Server
-    SpecsH["handler/specs.go<br/>handler/specs_dispatch.go"]
-    PlanH["handler/agentsession*.go"]
-    Spec["internal/spec"]
-    Runtime["internal/agentsession"]
-  end
-  subgraph FS["Filesystem"]
-    specsDir["workspace/specs/*.md"]
-    threadsDir["~/.wallfacer/agent-sessions/&lt;fp&gt;/threads/&lt;id&gt;/"]
-  end
-  subgraph Sandbox
-    Box["Agent session<br/>(host process per turn)"]
-  end
+| Package | What it does |
+|---|---|
+| `internal/spec` | Reads and changes specs. It knows nothing of HTTP or tasks |
+| `internal/agentsession` | Runs the chat agent and stores the chats |
+| `internal/handler` | `specs*.go`, `agentsession*.go` and `planning_undo.go` connect both to the board and the API |
+| `internal/pkg/gitcommit` | Commits and reverts exactly the files it is given, so that the user's other changes stay as they are |
 
-  UI -->|HTTP / SSE| SpecsH
-  UI -->|HTTP / SSE| PlanH
-  SpecsH --> Spec
-  Spec --> specsDir
-  PlanH --> Runtime
-  Runtime --> Box
-  Runtime --> threadsDir
-  Box -->|reads/writes| specsDir
-```
+## A Spec
 
-Plan Mode layers strictly on top of the task board. The agent-session sandbox writes only to `specs/` in the active workspace; task dispatch is the hand-off point at which a validated spec becomes a first-class board task with its own worktree. Everything upstream of dispatch is the responsibility of this subsystem.
-
-## Package: internal/spec
-
-### Document Model
-
-`internal/spec/model.go` defines the on-disk shape of a spec document. Every spec is a markdown file with YAML frontmatter and a markdown body:
+The header of the file is YAML. This is what the code reads from it (`internal/spec/model.go`):
 
 ```go
 type Spec struct {
-    Title            string
-    Status           Status    // vague | drafted | validated | testing | complete | stale | archived
-    DependsOn        []string
-    Affects          []string
-    Effort           Effort    // small | medium | large | xlarge
-    Created, Updated Date
-    Author           string
-    DispatchedTaskID *string
-
-    // Set while a spec sits in testing, cleared when the verdict lands.
-    ImplementationCommit *string  // the task's base..tip commit range
-    TestingPending       *string  // drift-tester failure reason, if any
-
-    // Derived fields (not from YAML).
-    Path         string
-    Track        string
-    Body         string  // excluded from API responses
-    PhysicalPath string  // on-disk location when it differs from Path
-    Doc          bool    // frontmatter-less markdown node; no lifecycle
+	Title                string
+	Status               Status // vague | drafted | validated | testing | complete | stale | archived
+	DependsOn            []string // paths of specs that come first
+	Affects              []string // files and folders of the code that this is about
+	Effort               Effort   // small | medium | large | xlarge
+	Created, Updated     Date
+	Author               string
+	DispatchedTaskID     *string // the task that does the work
+	ImplementationCommit *string // the commits that are being compared with the spec
+	TestingPending       *string // why the comparison failed
+	// ...
 }
 ```
 
-`Status` enumerates the seven lifecycle states; `Effort` enumerates the four size buckets. Both sets are exposed via `ValidStatuses()` and `ValidEfforts()`. The `Date` type marshals from `YYYY-MM-DD` YAML scalars and serializes to the same shape in JSON. `Path` and `Track` are filled by the tree builder (they are not user-authored frontmatter). `Body` is kept in the Go struct but omitted from JSON responses because specs can be kilobytes long and the frontend renders bodies lazily through the file explorer endpoints.
+The path, relative to the folder of the workspace, is the name of the spec. Two folders can have a spec at the same path, so requests can name the folder in `workspace`. Without it, the first folder that has the path is used.
 
-### Lifecycle State Machine
+`BuildTree` reads all files into a tree:
 
-`internal/spec/lifecycle.go` defines the allowed transitions:
+- The first folder below `specs/` is the track, a group for specs that belong together.
+- A folder with the same name as a spec holds its children. A spec without children is a **leaf**, and only leaves become tasks.
+- Children are in the order in which the text of the parent links to them, the others after that by name.
+- `README.md` is never a spec. `specs/README.md` is the roadmap. A new spec gets a row in it.
+- A file without a header is shown as a document without a status.
+- A file that cannot be read goes to `Tree.Errs`, and the rest of the tree stays usable.
+- Archived specs are in `specs/.archive/` and keep the path they had before as their name.
+
+`ValidateTree` in `validate.go` checks the fields, the dependencies (no circle, nothing missing), and the links between specs and tasks. `wallfacer spec validate` prints its findings. The server does not run it: the step **Validate** on the page only changes the status.
+
+`GET /api/specs/stream` sends the whole tree when a client connects. After that it reads the files every 3 seconds and sends the tree again when something changed.
+
+## Spec States
 
 ```mermaid
 stateDiagram-v2
@@ -95,286 +70,110 @@ stateDiagram-v2
     archived --> drafted
 ```
 
-| From      | Allowed Targets                      |
-|-----------|--------------------------------------|
-| vague     | drafted, archived                    |
-| drafted   | validated, stale, archived           |
-| validated | testing, stale                       |
-| testing   | complete, stale, archived            |
-| complete  | stale, archived                      |
-| stale     | drafted, validated, archived         |
-| archived  | drafted                              |
+| From | Allowed next |
+|---|---|
+| vague | drafted, archived |
+| drafted | validated, stale, archived |
+| validated | testing, stale |
+| testing | complete, stale, archived |
+| complete | stale, archived |
+| stale | drafted, validated, archived |
+| archived | drafted |
 
-`validated → complete` is deliberately absent: completion runs through `testing`, where the drift pipeline compares the landed implementation against the spec and renders the verdict. `validated → stale` stays legal so `SpreadStale` can mark validated dependents stale when an upstream spec changes.
+`StatusMachine` in `internal/spec/lifecycle.go` is the rule. Tests in the same package compare the diagram, the table and the comment in the structure above with it, so a new state has to be added here too. A person's change of status is checked against it.
 
-The machine is built atop `latere.ai/x/pkg/statemachine.New`; handlers validate transitions through `spec.StatusMachine.Validate(from, to)` and convert `ErrInvalidTransition` errors into HTTP 422 responses.
+One step is outside this table. When a task is done and no drift tester is set up, `File.Complete` moves the spec from `validated` to `complete` directly.
 
-### Tree Builder
+`File` in `file.go` is the way to change a spec. `spec.Find` returns one, and each of its methods makes one change and one commit. If the commit fails, the change stays in the file and the failure is logged. `POST /api/specs/transition` maps its actions to these methods.
 
-`internal/spec/tree.go` produces the in-memory `Tree` that backs the explorer and the dispatch pipeline. `BuildTree(specsDir)` walks each track directory under `specs/` and parses every `.md` file into a `Spec`. A spec named `foo.md` claims a companion directory `foo/` for its children: `specs/local/foo.md` is the parent of any `.md` files under `specs/local/foo/`.
+## Dispatch
 
-Parse errors are collected in `Tree.Errs` rather than aborting the build. This matters because the UI must keep rendering when a single spec has broken frontmatter, the corresponding node is simply skipped.
+Dispatching makes tasks out of specs. A leaf has to be validated and without a task. A validated parent stands for all leaves below it, and these may be drafts.
 
-After a subtree scan, `reorderChildren` rewrites the parent's `Children` slice so children appear in the order their markdown links are cited in the parent's body (via the regexp `\[[^\]]*\]\(([^)]+\.md)\)`). Unreferenced children keep their alphabetical order and are appended after referenced ones.
+1. `PlanDispatch` checks the specs, chooses the task IDs and looks up the dependencies. A spec that cannot go is left out and named with a reason. If the request named a parent, a single such leaf stops the whole dispatch, also one that is complete or has a task already.
+2. `Link` writes the task ID into every spec, or into none.
+3. `CreateTasks` creates all tasks, or none. If it fails, the specs are put back as they were.
+4. The changed specs are committed.
+5. If the request has `run`, the tasks start at once. They wait neither for a free place nor for the tasks they depend on.
 
-Orphan directories (a `foo/` with no `foo.md` sibling) are still scanned; their children are reparented to the orphan's parent key so no spec falls out of the tree. `checkOrphanDirectories` surfaces these as validation warnings for human attention.
+A task gets the text of the spec as its prompt, the tags `spec-dispatched` and the track, and in `SpecSourcePath` the path of the spec. It depends on the tasks of the specs in `depends_on`. A dependency that is neither complete nor on the board does not hold it back. The tree names those in `blocked_by`, and the console asks before it goes on.
 
-### Validation
+Undispatching cancels the task and removes its ID from the spec, which is validated again. It is refused while the task is being committed.
 
-`internal/spec/validate.go` runs two tiers of rules. Per-spec rules (`validateSpec`):
+## When the Task Is Done
 
-- **required-fields**, `title`, `status`, `effort`, `created`, `updated`, `author` must all be non-empty.
-- **valid-status / valid-effort**, enum check against `ValidStatuses` and `ValidEfforts`.
-- **date-ordering**, `updated` must not precede `created`.
-- **no-self-dependency**, a spec path cannot appear in its own `depends_on`.
-- **dispatch-consistency**, non-leaf specs must not have `dispatched_task_id`.
-- **depends-on-exist**, every `depends_on` path must resolve under `repoRoot`.
-- **affects-exist**, every `affects` path must resolve (warning, not error; skipped for archived specs).
-- **body-not-empty**, warning for specs beyond `vague`/`archived` with empty bodies.
+The store calls `SpecCompletionHook` after a task was saved as `done`. The hook finds the spec that names the task.
 
-Cross-spec rules (`ValidateTree`):
+**By default** the spec becomes `complete`. Nothing compares the code with it.
 
-- **dag-acyclic**, `checkDAGAcyclic` delegates to `latere.ai/x/pkg/dag.DetectCycles(Adjacency(tree))`.
-- **no-orphan-directories**, companion directories without parent `.md` files.
-- **status-consistency**, `complete` non-leaf specs whose subtree still has incomplete leaves.
-- **stale-propagation**, validated specs that depend on stale ones.
-- **dependency-is-archived**, live specs that depend on archived specs.
-- **unique-dispatches**, two specs cannot share the same `dispatched_task_id`.
+**With `WALLFACER_DRIFT_TESTER=1`** an agent compares the two first. The spec goes to `testing`, and Claude Code gets the spec and the diff and says for each criterion whether it is met, and which files changed that the spec did not name. It does not decide. `ClassifyDrift` turns these counts into a level, so that the same answer always has the same result:
 
-Archived subtrees are universally treated as "below glass": they contribute no edges to the live DAG (`Adjacency` strips archived nodes and archived targets) and no incomplete leaves to progress or status-consistency checks.
+| Level | When criteria are listed | The spec | Specs that depend on it |
+|---|---|---|---|
+| minimal | 90% met, at most 1 unexpected file | complete | Unchanged |
+| moderate | 70% met, at most 3 unexpected files | complete | stale |
+| significant | Anything else | stale | stale |
 
-### Scaffold
+A section `## Outcome` in the spec says how it was judged. Everything is in one commit. If the comparison fails, the spec stays in `testing` with the reason in `testing_pending`, and a person can mark it complete.
 
-`internal/spec/scaffold.go` is the single source of truth for creating a new spec file. Both the `wallfacer spec new` CLI and the server-side `/spec-new` directive scanner call `spec.Scaffold(opts)`; the agent never composes frontmatter itself.
+### Stale Specs
 
-`ScaffoldOptions.Path` must pass `ValidateSpecPath`, it has to end in `.md` and live under `specs/<track>/`. Missing fields fall back to sensible defaults: `Title` is derived from the filename via `TitleFromFilename`, `Status` defaults to `vague`, `Effort` to `medium`, `Author` to `git config user.name` (or `"unknown"` when git is unavailable), `Now` to `time.Now()`.
+A spec is stale when what it describes may have changed. `SpreadStale` marks the specs that name the changed one in `depends_on`, and those whose `affects` overlap with its own. It goes one step along the chain and leaves archived specs alone.
 
-The write path uses `os.OpenFile(..., O_CREATE|O_EXCL|O_WRONLY, 0o644)` by default so two concurrent scaffolds of the same path fail atomically, the kernel rejects the second open with `os.ErrExist` rather than letting both callers silently clobber each other. `Force=true` falls back to `os.WriteFile` for the documented "overwrite" case (used by tests and `wallfacer spec new -force`).
+The console can also ask for complete specs that are out of date without a task. These are the ones with a commit to a file in `affects` on a later day than `updated`. Dismissing a finding sets `updated` to today.
 
-`RenderSkeleton` emits the frontmatter plus a minimal three-section body skeleton (`## Problem`, `## Design`, `## Acceptance`) and is exposed for dry-run callers.
+## Archive
 
-### Progress Tracking
+`File.Archive` moves a spec and everything below it to `specs/.archive/` in one commit. It is refused while a task of one of them is open. `Unarchive` looks for that commit and reverts it, which brings back the status that each had. If the commit is not found or the revert has a conflict, only the one spec comes back, as a draft.
 
-`internal/spec/progress.go` computes completion ratios for non-leaf specs. A node is a **leaf** when it has no children in the tree; `spec.IsLeafPath(absPath)` is the filesystem-only predicate used by the dispatch pipeline (which runs before a full `BuildTree`).
+A revert keeps edits that the user has not committed. If they do not fit on top of it, the revert stays, the edits are kept in git's stash, and the answer is 409 with this information. The same holds for an undo in the chat.
 
-`NodeProgress(node)` returns `Progress{Complete, Total}`:
+## Comments on a Spec
 
-- Leaves count as `{1, 1}` when `Status == complete`, `{0, 1}` otherwise.
-- Archived leaves contribute `{0, 0}`, invisible to progress.
-- Archived non-leaves mask their entire subtree.
-- Non-leaves sum their children.
+A comment belongs to lines of the text. `anchor.go` stores a hash of these lines with the section and the lines around them, and looks for them again when the text has changed. If no place fits clearly, the comment counts as lost and is listed for a person to decide. It is never moved to a place that is only likely.
 
-`TreeProgress(tree)` returns a map keyed by spec path for all non-leaf nodes. Used by the explorer to render per-track progress bars.
+Comments are not in the repository. They are shared through a server, see [Coordination](auth-and-identity.md#coordination).
 
-### Dependency Graph
+## The Chat
 
-`internal/spec/adjacency.go` builds the forward `depends_on` graph. `Adjacency(tree)` maps each spec path to its dependency targets with archived specs stripped from both ends, so validation (cycle detection, dangling targets) and status propagation see only the live graph.
+A chat is a conversation with an agent that works in the first folder of the workspace and can read and change files there. The agent has no working copy of its own: what it writes is in the user's folders at once. Chats are called threads in the code and are stored in `~/.wallfacer/agent-sessions/<data key>/threads/<id>/`.
 
-### Roadmap Index
+`Runtime` holds the agent of each open workspace. **One message is answered at a time in a workspace.** `Runtime.Begin` claims the turn before anything is read or written, and while it runs, other messages get 409. An answer belongs to the workspace in which the message was sent, also when another is opened meanwhile.
 
-`internal/spec/index.go` surfaces the top-level `specs/README.md` as a pinned entry in the explorer. `ResolveIndex(workspaces)` walks the workspace slice in order and returns the first workspace that contains a readable `specs/README.md`, along with its first-H1 title (fallback `"Roadmap"`) and mtime. Per-workspace stat or scan errors are logged and skipped rather than aborting resolution, so a misconfigured mount on workspace A cannot hide a valid roadmap in workspace B.
+What happens with a message (`agentsession_send.go`, `agentsession_turn.go`):
 
-`internal/spec/readme.go` keeps the roadmap fresh when new specs are scaffolded. `EnsureReadme(workspace, meta)` appends a row to the correct track table (creating the section when absent, or writing a minimal template when the file does not yet exist). Writes are atomic, the updated content is rendered to a sibling tempfile, fsynced, and renamed into place. User-authored prose outside track tables is preserved byte-for-byte.
+1. The server answers 202. The reply comes on `GET /api/agent/messages/stream`.
+2. If the message starts with `/`, the command is replaced by its template from `internal/agentsession/commands_templates`.
+3. `AssemblePrompt` puts the instructions in front of it. There is one version for a workspace without specs and one for a workspace with specs. For an archived spec, a rule is added that nothing may be written.
+4. A new process of the harness runs, with the session of the chat. If the harness lost the session, it is asked again with the last 20 messages in the prompt.
+5. After the reply, the specs that changed during the turn are committed, and the reply is stored.
 
-## Package: internal/agentsession
+A person can stop the agent. The part of the reply that was there is kept.
 
-### Runtime
+### Creating Specs
 
-`internal/agentsession/runtime.go` manages a singleton runtime per workspace group, keyed by the workspace **fingerprint** (sha256 of the sorted workspace paths, truncated to 12 chars in the spec name as `wallfacer-agent-<fp>`). Each chat message execs a fresh agent process via the host backend (`Turn.Run`); continuity across messages comes from persisted session history and session resume, not a reused process. A fixed synthetic task ID, `agentSessionTaskID = "agent-session"`, tags these execs via the `wallfacer.task.id` label.
+The agent asks for a new spec with a line `/spec-new <path> title="…"` in its reply. `CreateRequestedSpecs` creates the file with a correct header, uses the text after the line as its content and adds the row in the roadmap. Such a line inside a code block is ignored. So every new spec has a valid header, whichever agent wrote the text.
 
-Key lifecycle methods:
+With `/create <title>`, the server creates the file before the agent is asked, and a path that is taken gets a number.
 
-| Method                                      | Role                                                                                   |
-|---------------------------------------------|----------------------------------------------------------------------------------------|
-| `Start(ctx)`                                | Mark the runtime active. A process is launched by the next turn.                      |
-| `Stop()`                                    | Kill the current process handle and mark the runtime inactive.                         |
-| `Begin(threadID)`                           | Claim the runtime for one turn, in one step; reports false while another turn has it.   |
-| `Turn.Run(ctx, cmd, harness)`               | Run the agent once as a fresh host process and return its output and exit code.         |
-| `Turn.End()`                                | Free the runtime for the next turn and end the live output.                             |
-| `IsBusy / BusyThreadID / LogReader`         | Which session has the turn, and a reader of its live output for SSE consumers.          |
-| `Interrupt()`                               | Kill the handle, close the live log, but keep the session ID so the next message `--resume`s. |
-| `UpdateWorkspaces(paths, fingerprint)`      | Stop the current process and re-open a `Manager` rooted at the new fingerprint. |
+### Rounds and Undo
 
-### Conversation Store
+A turn that changed specs is a **round**. Its commit has the subject `<path>(plan): …` and the trailers `Plan-Round` and `Plan-Thread`. From these alone, `UndoRound` finds the newest round of a chat that was not yet undone, and reverts it in a new commit. Commits of other chats in between stay. Tasks that the round had dispatched are cancelled. If the revert has a conflict, nothing changes.
 
-`internal/agentsession/conversation.go` persists chat history to `~/.wallfacer/agent-sessions/<fingerprint>/threads/<thread-id>/`:
+### Chats About a Task
 
-- `messages.jsonl`, append-only newline-delimited JSON of `Message{Role, Content, Timestamp, FocusedSpec, FocusedTask, RawOutput, PlanRound}` records. `FocusedSpec` records the spec path a turn ran against (spec-mode); `FocusedTask` records the task ID (task-mode). The scanner buffer is bumped to 32 MiB because a single assistant round's raw NDJSON easily exceeds `bufio.Scanner`'s default; oversized records are skipped with a warning so one pathological round cannot bury the whole session.
-- `session.json`, the `ResumeInfo{SessionID, LastActive, FocusedSpec, FocusedTask}` blob, written atomically via `atomicfile.WriteJSON`. `SaveSession` / `LoadSession` drive the `--resume` argument of the next turn. A non-empty `FocusedTask` marks the session as **task-mode** (task-pinned); see the note below.
+The first message that names a subject binds the chat to it: to specs or to one task. It cannot have both. A chat about a task improves the prompt of the task, while it is in the backlog or waiting. Claude Code runs in it without its tools for changing files.
 
-Helpers `ExtractSessionID`, `ExtractResultText`, `IsStaleSessionError`, and `IsErrorResult` parse the Claude Code NDJSON stream so the handler can distinguish a successful round, a stale session (retry with `BuildHistoryContext()` prepended), and a generic error (skip the assistant append).
+The agent puts a new prompt between a line `<task-prompt>` and a line `</task-prompt>`. `SplitTaskPrompt` takes the last such block and stores it on the task. A reply without one is an answer, and the prompt stays. This rule is appended to the template and is not a part of it, so that it holds also for a replaced template. Each new prompt is a round with an event `prompt_round`, and undo brings back the one before. There is no commit, because the prompt is in the store.
 
-### Sessions
+While such a turn runs, the task is locked: it cannot be started or edited. When the task leaves the backlog or waiting, its chats are archived. When it returns, they come back, except those that the user archived.
 
-`internal/agentsession/sessions.go` introduces multi-session chat. The `Manager` owns:
+## Where It Is in the Console
 
-- `threads.json`, ordered manifest of `SessionMeta{ID, Name, Created, Updated, Archived}`.
-- `active.json`, the UI's current active-session ID.
-- `threads/<id>/`, each session's `ConversationStore`.
-
-Session IDs are UUIDv7 so they sort chronologically on disk.
-
-On first open of a legacy single-session layout (`messages.jsonl`/`session.json` sitting directly in the fingerprint root), the manager migrates the files into a new "Chat 1" session using a crash-safe copy → write-manifest → delete sequence. The manifest write is the commit point; if a crash interrupts the process, the original files are preserved and the migration reruns idempotently on the next load.
-
-Operations:
-
-| Method                              | Notes                                                                                  |
-|-------------------------------------|----------------------------------------------------------------------------------------|
-| `List(includeArchived)`             | Returns sessions sorted by `Created`.                                                  |
-| `Create(name)`                      | Empty name defaults to `"Chat N"` using the highest existing `Chat <n>` + 1.          |
-| `Rename(id, name)` / `Touch(id)`    | Mutate the manifest and bump `Updated`.                                               |
-| `Archive(id)` / `Unarchive(id)`     | Toggle the `Archived` flag; archiving the active session picks the first non-archived as the new active. Files are retained. |
-| `SetActiveID(id)`                   | Rejects archived or unknown IDs.                                                      |
-| `Store(id)`                         | Lazy-opens a per-session `ConversationStore`; returns `ErrThreadNotFound` for unknown IDs. |
-
-The runtime enforces a **global FIFO**: `IsBusy` is a single boolean guarding the entire runtime, so only one session can run an exec at any time. The UI can freely switch tabs while a turn is in flight, polling endpoints consult `BusyThreadID` to decide whether the caller's SSE stream gets the raw stdout or a `204 No Content`.
-
-### Task-Mode Sessions
-
-A session is either **spec-mode** (pinned to a spec path via `FocusedSpec`) or **task-mode** (pinned to a board task via `FocusedTask`). In a task-mode session the user works on the prompt of the task by talking about it. The agent changes the prompt by marking a new one in its reply (see Task Prompts under Handler Plumbing).
-
-`Manager.CascadeArchiveForTask(taskID)` auto-archives every non-archived task-mode session pinned to a task once that task moves past backlog, stamping `AutoArchivedByTaskLifecycle` on the meta so the tool endpoint can return a precise error rather than a generic 404. The inverse, `CascadeUnarchiveForTask(taskID)`, unarchives those sessions if the task returns to backlog.
-
-### Slash Commands
-
-`internal/agentsession/commands.go` registers twelve built-in commands. Each command has a name, description, usage string, and a Go text/template in `internal/agentsession/commands_templates/`:
-
-| Command            | Template                  | Purpose                                                      |
-|--------------------|---------------------------|--------------------------------------------------------------|
-| `/summarize`       | `summarize.tmpl`          | Produce a structured summary of the focused spec             |
-| `/create`          | `create.tmpl`             | Create a new spec file with proper frontmatter               |
-| `/refine`          | `refine.tmpl`             | Update the spec against the current codebase state           |
-| `/validate`        | `validate.tmpl`           | Check the focused spec against document model rules          |
-| `/impact`          | `impact.tmpl`             | Analyze what code and specs would be affected                |
-| `/status`          | `status.tmpl`             | Update the focused spec's status                             |
-| `/break-down`      | `breakdown.tmpl`          | Decompose into sub-specs or tasks                            |
-| `/review-breakdown`| `review-breakdown.tmpl`   | Validate a task breakdown for correctness                    |
-| `/dispatch`        | `dispatch.tmpl`           | Dispatch the focused spec to the task board                  |
-| `/review-impl`     | `review-impl.tmpl`        | Review implementation against the spec's criteria            |
-| `/diff`            | `diff.tmpl`               | Compare completed implementation against spec                |
-| `/wrapup`          | `wrapup.tmpl`             | Finalize a completed spec with outcome and status            |
-
-`CommandRegistry.Expand(input, focusedSpec)` splits `/name args`, looks the command up, and executes the template with `expandData{FocusedSpec, Args, WordLimit, Title, State}`. Templates can call the exported `slugify` function (also exposed at package level as `Slugify`) which produces a URL-safe filename stem capped at 48 chars at a word boundary.
-
-`/spec-new` is NOT in this registry. It is a directive the agent emits, parsed server-side by the directive scanner of `internal/agentsession` (see below). `/create` expands into a prompt that ends with a `/spec-new ...` line, which the handler intercepts and turns into a real `spec.Scaffold` call.
-
-## Handler Plumbing
-
-### Spec Tree SSE
-
-`internal/handler/specs.go`:
-
-- `GET /api/specs/tree` answers `specTree()`: the tree of every folder of the workspace, merged and once more per folder in `groups`. Each node names its folder in `workspace`, because two folders can have a spec at the same path. `dispatchable` and `blocked_by` say whether the spec can go to the board and which open dependencies have no task yet; dispatch follows the same rule (`Tree.CheckDispatch`).
-- `GET /api/specs/stream`, SSE. Emits one `event: snapshot` immediately, then reads the tree every 3 seconds and emits a new snapshot only when the JSON differs from the previous one. Keepalive heartbeats fire every `constants.SSEKeepaliveInterval`. A change of the roadmap's title or time is part of the snapshot too.
-
-### Spec Transitions
-
-`internal/spec` owns what happens to a spec file; it knows nothing of requests and is tested without them. `spec.Find(folders, path)` returns a `File`, and its methods `SetStatus`, `Archive`, `Unarchive`, `Assess` and the others each make one change and commit it. `internal/handler/specs_transition.go` decodes `POST /api/specs/transition`, picks the action and turns an error of the package into the answer. The body can name the folder in `workspace`; without it the first folder that has the path is used.
-
-### Dispatch Pipeline
-
-`spec.PlanDispatch` and `internal/handler/specs_dispatch.go` turn a set of validated specs into board tasks. Either every spec is linked to a task or no spec is changed: the specs are written first, all or none, and put back as they were when a task cannot be created.
-
-```mermaid
-flowchart LR
-    P1["PlanDispatch<br/>find and check the specs,<br/>a parent becomes its leaves,<br/>assign task IDs,<br/>resolve dependencies"] --> P2["Link<br/>write dispatched_task_id<br/>and status into every spec<br/>none is written on a failure"]
-    P2 --> P3["store.CreateTasks<br/>all or none; on a failure<br/>the specs are put back"]
-    P3 --> P4["Commit<br/>the specs that changed"]
-    P4 --> P5["if run is set<br/>UpdateTaskStatus → in_progress<br/>runner.RunBackground"]
-```
-
-A path that cannot be dispatched is left out and listed under `errors` with a code and a message. When one of the paths is a parent, or no spec is left, nothing is dispatched and the list is in the `details` of the failure.
-
-Every task carries `SpecSourcePath` so the completion hook can find its way back. `SpecCompletionHook(folders, tester)` returns the callback for `store.OnDone`. It takes the spec that names the task, in whichever folder, and calls `File.Complete`, or `File.Assess` when there is a drift tester.
-
-Undispatch is the inverse: it cancels the linked task and stops its agent, clears `dispatched_task_id` and commits. A spec whose task cannot be cancelled keeps the link.
-
-### Archive / Unarchive
-
-`File.Archive` takes the spec and every spec below it that is not archived. The whole cascade is refused if one of them has an open task (409) or cannot become archived from its status (422). Every file moves below `specs/.archive/` with the status `archived`, and exactly the files that moved are in one commit with the subject `<path>: archive` or `<path>: archive (1 + N descendants)`. Unarchive looks for that subject.
-
-`File.Unarchive` finds the commit and reverts it with `gitcommit.Revert`, which brings back the status that every spec had. Uncommitted edits to the reverted files are put back on top; when they do not fit, the answer is 409 and they stay in the git stash. If there is no such commit (the spec was archived by hand) or the revert conflicts, the one spec moves back as `drafted`. The answer names the status that the spec has now.
-
-### Commits of Specs
-
-Every commit of specs the server makes goes through `internal/pkg/gitcommit` and names its files: what the user has staged stays staged, and what the user has edited elsewhere stays edited. `Files` commits the given files, `Take` and `Snapshot.Written` find the ones that changed since a moment, and `Revert` undoes a commit in a new one.
-
-### Agent Session Chat
-
-`internal/handler/agentsession.go` and `agentsession_threads.go` expose the chat endpoints; `startTurn` in `agentsession_send.go` turns an accepted message into a turn. Every turn goes through `agentsession.AssemblePrompt(workspaces, focusedSpec, base)` which layers three system prompts:
-
-```
-[spec_system][archivedSpecGuard][base]
-```
-
-- `selectSpecSystemPrompt(workspaces)` picks the "empty" prompt when every workspace's `BuildTree` yields no non-archived parseable specs and the "nonempty" prompt otherwise. Evaluated per-turn so archiving the last spec takes effect on the very next message. I/O errors (permission denied, EIO) default to the **nonempty** variant on the principle that falsely signaling "no specs" would invite the agent to scaffold against an unknown tree.
-- `archivedSpecGuard(workspaces, focusedSpec)` returns a guard prefix only when the focused spec's status is `archived`, instructing the agent to refuse writes. Empty string otherwise.
-
-Accepting a message claims the turn with `Runtime.Begin` before anything is read or written; while another turn runs, the answer is 409. `runAgentTurn` in `agentsession_turn.go` does the rest. The assembled prompt is passed to `Turn.Run` with `--verbose --output-format stream-json`; an `--resume <session-id>` flag is appended when `LoadSession()` yields a non-empty session. If the round fails with `IsStaleSessionError`, the handler clears the session (keeping history) and asks again under the same rules with `BuildHistoryContext()` prepended. A turn belongs to the workspace group its message was sent in, also when the user switches to another one while the agent answers.
-
-After a successful round, the handler:
-
-1. Persists per-round usage via `persistAgentRoundUsage` (best-effort; errors logged).
-2. Scans the assistant-authored text for `/spec-new` directives (see below).
-3. Calls `SpecsSnapshot.CommitRound` for each workspace, which commits the specs whose content changed since the turn began.
-4. Appends the assistant message with `PlanRound = max(round)` so the UI can attach an "Undo" affordance.
-5. Touches the session so recent-activity sort works.
-
-Commits write scope-prefixed subjects `<primary-path>(plan): <imperative>` plus the `Plan-Round: N` and `Plan-Thread: <id>` trailers. `gitutil.GlobalIdentityOverrides` forces the host's global `user.name`/`user.email` so a sandbox-polluted repo-local config never poisons the author.
-
-### Task Prompts
-
-In a task-mode session the agent gets the template `task_prompt_refine.tmpl` with the task, followed by `agentsession.TaskPromptRules`. The rules are not part of the template, which the user can replace: they ask for a new prompt between a line `<task-prompt>` and a line `</task-prompt>`. `agentsession.SplitTaskPrompt` finds the last such block in the reply. Its content becomes `task.Prompt`, and the message stored in the chat is the reply without the two lines, with the round in `plan_round`. A reply without a block is an answer: the prompt stays and `plan_round` is 0. The agent cannot edit files in these turns and calls no endpoint of the server.
-
-Each change is one round. `store.UpdateTaskPromptDirect` replaces the prompt, and a `prompt_round` event records the session, the number of the round, the old and the new prompt. A task can be changed while it is in the backlog or waiting; when it has started in the meantime, a `system` message in the chat says that it kept its prompt.
-
-`POST /api/agent/tool/update_task_prompt` makes the same change for a script. The body is `{task_id, prompt, thread_id}`, and the session must be pinned to that task. The answer is `{prev_prompt, round}`.
-
-### spec-new Directive Scanner
-
-`internal/agentsession/directive.go` implements a line-oriented, fence-aware scanner. `directiveScanner.scanLine(line)` tracks a `inFence` toggle on lines whose trimmed prefix is ```` ``` ````, and only fires a directive when the first non-whitespace token on a non-fenced line is `/spec-new`. This means code samples that quote the grammar never trigger spurious scaffolds.
-
-Each directive captures:
-
-- `Path`, required; validated against `spec.ValidateSpecPath`.
-- `Title`, `Status`, `Effort`, optional `key=value` attributes; quoted values (`title="two words"`) survive tokenization.
-- `Body`, every non-directive line emitted between this directive and the next (or the end of the turn) is appended as the spec's body.
-
-`CreateRequestedSpecs` creates each of them with `spec.Scaffold`, the one function that writes a new spec, also for `wallfacer spec new`, and gives it a row in the workspace roadmap with `spec.EnsureReadme`. A path that is already taken is refused, and a `system`-role chat message says so. When only the roadmap could not be updated, the message says that the spec was created and that its row is missing. A spec that was created and listed adds no message.
-
-`CreateNamedSpec` does the same for a message of the user that begins with `/spec-new ...`, as `/create` expands to. The spec exists before the agent sees the message, the line is taken out of the prompt, so that the agent does not repeat it, and the path becomes the `FocusedSpec` of the turn. A path that is taken gets a number.
-
-### Planning Undo
-
-`agentsession.UndoRound` takes back the newest round of a chat with a `git revert`, so that commits of other chats stay in place. It finds the round by what its commit carries:
-
-- Subject: `<primary-path>(plan): <imperative>`.
-- `Plan-Round: N` trailer.
-- `Plan-Thread: <id>` trailer.
-
-`findRound` reads the commits with these trailers from the newest on and takes the first round of the chat that no later commit reverted. In a workspace with several folders, the round that was committed last is taken back, whichever folder it is in. The revert has the subject `planning(plan): revert round <N>`, by which a later undo recognizes it, and the trailers of the chat with a round number of its own.
-
-`gitcommit.Revert` stashes the user's uncommitted edits to the files of that commit, reverts them, commits and puts the edits back. On a conflict nothing changes and the answer is 409. When the edits do not fit on the reverted files, the round is undone all the same, and the answer is 409 with the edits kept in the stash.
-
-The handler (`planning_undo.go`) then cancels the tasks that the round had sent to the board, which `UndoRound` finds as added `dispatched_task_id` lines, and stops their agents. Missing and finished tasks are skipped.
-
-In a task-mode chat there is no commit. The undo gives the task the prompt it had before the newest round of the chat and records a `prompt_round_revert` event.
-
-## Frontend
-
-The Plan Mode UI lives in the Vue SPA under `frontend/src/`:
-
-- `plan/PlanPage.vue` + `plan/SpecFocusedView.vue`, layout state machine. Toggles between the three-pane (tree + focused spec + chat) and chat-first layouts; preserves the focused spec across refresh via the `?spec=<path>` query string on the `/plan` route.
-- `plan/SpecTreePanel.vue`, tree rendering. Groups roots by track, pins the roadmap entry when `TreeResponse.Index` is present, and draws status badges and per-spec progress indicators using `TreeResponse.Progress`.
-- `mission/MapPage.vue`, dependency DAG map. Renders the `depends_on` graph using the adjacency data from `TreeResponse`.
-- `chat/AgentChatPanel.vue`, chat pane. Streams `GET /api/agent/messages/stream` responses, handles slash-command autocomplete against `GET /api/agent/commands`, renders the session tab bar, queues user messages as chips while the agent is busy, and wires the interrupt and undo buttons to their respective endpoints.
-
-These consume the two SSE streams (`/api/specs/stream` and `/api/agent/messages/stream`) and the session CRUD endpoints (`/api/agent/sessions`) to stay in sync with server-side state.
+`frontend/src/plan` is the page with the list, the open spec and its comments, and `frontend/src/chat` the conversation, which the Plan page also uses. `frontend/src/mission` draws specs and tasks as one graph from `GET /api/graph`, which `internal/graph` computes on the server.
 
 ## See Also
 
-- [Architecture](architecture.md)
-- [Data & Storage](data-and-storage.md)
-- [API & Transport](api-and-transport.md)
-- [Plan](../guide/plan.md)
-- [Chat](../guide/chat.md)
+- [Task Lifecycle](task-lifecycle.md): what happens with a dispatched task
+- [Agents, Fleets and Harnesses](agent-graph-runtime.md): the harness that runs the chat
+- [API and Transport](api-and-transport.md): the routes for specs, agent chats and the graph

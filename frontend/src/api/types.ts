@@ -1,7 +1,7 @@
 // The types of what the server sends. Those that the server's Go types are
 // written out to come from types.gen.ts; the rest is still kept by hand here.
 export type {
-  AgentDefinition as Agent, ArtifactInfo, ArtifactList, ChatAcknowledgement, ChatCommand, ChatMessage, ChatMode, ChatOutcome, ChatPromptUndoResult,
+  ServerSettings as ServerConfig, SignInPage, KeyedWorkspace as WorkspaceGroup, AgentDefinition as Agent, ArtifactInfo, ArtifactList, ChatAcknowledgement, ChatCommand, ChatMessage, ChatMode, ChatOutcome, ChatPromptUndoResult,
   ChatSession, ChatSessionList, ChatUndoResult, CoordinationOptIn, CoordinationState, CoordinationStatus, DefinitionProblem, DocEntry,
   ExecutionEnvironment, FailureCategory, FileEntry, FileSaved, FlowDefinition as Flow, FlowStep, FoldersChanged, Graph, GraphEdge, GraphNode, HarnessID,
   RetryRecord, ReviewOutcome, SandboxActivity, SpanResult, SpecComment, SpecCommentList, SpecCommentThread, SpecDispatchResult, SpecGroup, SpecHeader,
@@ -107,50 +107,6 @@ export interface Workspace {
   // parallel inputs.
   max_parallel?: number | null;
   max_test_parallel?: number | null;
-}
-
-export interface WorkspaceGroup {
-  // id ties a saved group back to its first-class workspace in the registry, so
-  // group actions (switch / rename / delete) route through the id-based
-  // endpoints instead of the legacy path-based PUT.
-  id?: string;
-  name?: string;
-  workspaces: string[];
-  key: string;
-  max_parallel?: number;
-  max_test_parallel?: number;
-}
-
-export interface ServerConfig {
-  workspaces: string[];
-  // workspace_id is the stable id of the active workspace (the new workspace
-  // model). Absent on older payloads; consumers fall back to folder basenames.
-  workspace_id?: string;
-  workspace_browser_path?: string;
-  workspace_groups?: WorkspaceGroup[];
-  prompts_dir?: string;
-  autoimplement: boolean;
-  autotest: boolean;
-  review: boolean;
-  autosubmit: boolean;
-  autosync: boolean;
-  autopush: boolean;
-  max_parallel: number;
-  /** The period Analytics opens with, in days; 0 is all time. */
-  agent_session_window_days?: number;
-  sandboxes: string[];
-  // Per-harness usability: id -> installed & activated. Absent = treat as usable.
-  sandbox_usable?: Record<string, boolean>;
-  /** Why a harness cannot be used. */
-  sandbox_reasons?: Record<string, string>;
-  default_sandbox: string;
-  terminal_enabled: boolean;
-  auth_enabled: boolean;
-  // Whether the browser redirect behind /login can complete on this instance.
-  // False when the server is bound to a port its redirect URL does not name.
-  auth_redirect_enabled?: boolean;
-  ideation_categories?: string[];
-  active_groups?: { key: string; in_progress: number; waiting: number }[];
 }
 
 export interface EnvConfig {

@@ -9,7 +9,7 @@ affects:
   - internal/envconfig/
 effort: large
 created: 2026-04-19
-updated: 2026-10-02
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
@@ -22,10 +22,12 @@ dispatched_task_id: null
 ## Problem
 
 Wallfacer's login flow is composed from the platform package
-`latere.ai/x/pkg/authkit/oidc` (re-exported through `internal/auth`). That RP
-is wired for latere.ai: the session and flow cookie names
-(`__Host-latere-session`, `__Host-latere-flow`), the `/userinfo`
-shape, and the claim layout are all tied to `auth.latere.ai`.
+`latere.ai/x/pkg/authkit/oidc`, whose client is the relying party (RP), the
+side that sends the user to an identity provider and takes the answer. The
+client wallfacer builds (`oidc.New`, in `internal/cli/signin.go`) is wired for
+latere.ai: the session and flow cookie names (`__Host-latere-session-v2`,
+`__Host-latere-flow`), the endpoint paths, and the claim layout are those of
+`auth.latere.ai`.
 Self-hosted wallfacer deployments that want real login against a
 non-latere.ai identity provider (Keycloak, Entra ID, Okta, Authelia,
 Dex, Google Workspace, GitHub Enterprise) have to keep using
@@ -45,16 +47,16 @@ only forces it.
 
 ## Design space
 
-Wallfacer no longer vendors an OIDC package; `authkit`, `authkit/oidc`
-and `authkit/jwt` are platform-owned (`latere.ai/x/pkg`). So the design is not "fork a local package", it is
-"how far does configuring the existing platform RP get us, and what has
-to move upstream". The shape to weigh during the drafted to validated
+`authkit`, `authkit/oidc` and `authkit/jwt` are platform-owned
+(`latere.ai/x/pkg`); wallfacer has no OIDC package of its own. The design
+question is therefore how far configuring the platform RP goes, and what has
+to change upstream. The shape to weigh during the drafted to validated
 transition:
 
 1. **Configure the platform RP at a third-party issuer.** Point
    `AUTH_URL` / `AUTH_JWKS_URL` / `AUTH_ISSUER` at the foreign provider
-   and let `oidc.New` plus the `authkit` authenticators
-   (`NewJWT`, `NewSessionAuthenticator`, composed in
+   and let `oidc.New`, the token validator (`auth.BuildValidator`) and the
+   session reader (`auth.CookieAuth`, both in
    `internal/auth/middleware.go`) do the rest. This works for any
    provider whose discovery document, claim names, and cookie semantics
    already match what the platform RP expects. Cheapest path; bounded by
@@ -66,6 +68,11 @@ transition:
    Wallfacer-local code stays a thin handler layer
    (`internal/handler/login.go`, the `AuthProvider` interface) plus env
    plumbing.
+
+The platform package already has a part for other issuers that wallfacer does
+not use: `oidc.NewProvider` reads the issuer's discovery document and maps
+claims for Latere, Keycloak, Google and Cognito, or with a mapper of the
+caller's.
 
 The real gaps either path has to close, wherever the config surface
 ends up living:
@@ -82,16 +89,15 @@ ends up living:
   execution are unavailable unless the issuer side of that contract is also
   specified. v1 of this spec covers sign-in to the instance and nothing that
   leaves it.
-- Cookie naming. The session and flow cookie names
-  (`__Host-latere-session`, `__Host-latere-flow`) and the `__Host-`
-  prefix handling are owned by the platform `authkit/oidc`, so any
-  per-deployment renaming (to keep multiple deployments behind a shared
-  domain from colliding) is an upstream concern, not a wallfacer-local
-  knob.
-- JWKS URL + issuer configuration (already landed for latere.ai: see
-  `auth.BuildValidator`, `AUTH_JWKS_URL`, `AUTH_ISSUER`).
-- Discovery document support (`.well-known/openid-configuration`) so
-  most providers configure with a single URL.
+- Cookie naming, to keep multiple deployments behind a shared domain from
+  colliding. The platform client takes another name for the session cookie
+  (`oidc.Config.CookieName`), which wallfacer does not set; the name of the
+  flow cookie (`__Host-latere-flow`) and the handling of the `__Host-` prefix
+  are fixed in the platform package, so changing those is an upstream concern.
+- JWKS URL + issuer configuration for Bearer tokens. The settings exist:
+  `AUTH_JWKS_URL` and `AUTH_ISSUER`, read by `auth.BuildValidator`.
+- Discovery document support (`.well-known/openid-configuration`) in the
+  client wallfacer builds, so most providers configure with a single URL.
 
 ## Out of scope
 

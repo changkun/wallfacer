@@ -1,475 +1,150 @@
 # Architecture
 
-Wallfacer is a host-native Go service that coordinates autonomous coding agents, with per-task git worktree isolation and a web task board for human oversight.
+This page gives the whole picture: what the program is, which parts it has, how a task goes through them, and what holds everywhere. Each part has a page of its own, listed in [Technical Internals](internals.md).
 
-## Host-Process Execution (the core decision)
+Wallfacer is one program written in Go. `wallfacer run` starts a server on the user's computer and opens a console in the browser, which is written in Vue and is inside the program. The user describes work as tasks. The server starts coding agents that do them, keeps what they did, and merges the result when the user accepts it.
 
-Each agent turn runs as a host `os/exec` of the selected CLI (`claude`, `codex`, `cursor`, `opencode`, or `pi`) with the task's git worktree as the working directory. Isolation comes from the worktree, not a container: there is no daemon, no image pull, and no `/workspace` bind-mount in the shipping runtime. A sixth harness, `topos`, is not a subprocess at all; it runs in-process through `internal/agentgraph` (see the dispatch layer below).
+## Three Decisions
 
-The runner uses `executor.HostBackend`, the only `executor.Backend` implementation. The backend execs the CLI directly (`internal/executor/host.go`). Cancellation is `SIGTERM` then `SIGKILL` on the host process (`internal/executor/host.go`), not a runtime kill command.
+**Agents are ordinary processes.** The server starts the agent programs that are installed on the computer, such as Claude Code, with the rights of the user. There is no container and no virtual machine. This needs no setup, and the agent finds the same tools and accounts as the user. It also means that nothing but the agent program itself keeps an agent from reading or changing other files.
 
-Stored and public names from before host execution keep the word "container", because files, clients and dashboards use them: the failure category `container_crash`, the span `container_run`, the fields `active_containers` and `container_circuit` of the runtime endpoint, the metric `wallfacer_running_containers`, the prompt variable `{{.ContainerPath}}`, and the `WALLFACER_CONTAINER_CB_*` variables of the launch circuit breaker. All of them describe host processes.
+**Each task has a working copy.** An agent works in a git worktree, a second folder of the same repository on a branch of its own. So tasks can run side by side without touching each other or the user's files. Their changes meet only when a task is committed, and conflicts are handled there.
 
-## System Overview
+**Files are the database.** Every task is a folder with JSON files, a spec is a Markdown file in the user's repository, and settings are in one `.env` file. A person can read and repair all of it, and a copy of the folder is a backup. The server keeps the tasks of open workspaces in memory and writes each change to disk before anybody sees it. Only the server for shared comments on specs uses a database, see [Data and Storage](data-and-storage.md).
 
-```mermaid
-graph TB
-    subgraph Browser
-        UI["Browser UI<br/>(Vue 3 + TypeScript SPA)<br/>Board + Plan (spec explorer, minimap, agent chat)"]
-    end
+## The Words of the User and of the Code
 
-    subgraph Server["Go Server (stdlib net/http)"]
-        Handler["Handler<br/>REST API + SSE"]
-        Runner["Runner<br/>orchestration + commit"]
-        Store["Store<br/>state + persistence"]
-        Automation["Automation Loops<br/>promote / test / review / submit<br/>sync / retry / routines"]
-        Plan["Plan Mode<br/>spec tree + agent session<br/>dispatch + undo"]
+[Concepts](../guide/concepts.md) explains the words of the guide. The code has other names for some of them:
 
-        Handler --> Runner
-        Handler --> Plan
-        Runner --> Store
-        Automation --> Store
-        Plan --> Store
-        Store -.->|pub/sub| Automation
-    end
-
-    subgraph Infra["Host"]
-        Agents["Agent CLIs (host os/exec)<br/>claude / codex / cursor / opencode / pi<br/>CWD = task worktree"]
-        Worktrees["Per-task Git Worktrees<br/>~/.wallfacer/worktrees/<br/>task/ID branches"]
-        SpecsFS["specs/ (markdown + frontmatter)<br/>agent sessions<br/>~/.wallfacer/agent-sessions/&lt;fp&gt;/"]
-        Agents --- Worktrees
-    end
-
-    UI -->|"HTTP / SSE"| Handler
-    Runner -->|os/exec| Agents
-    Plan -->|os/exec| Agents
-    Plan -->|read/write| SpecsFS
-```
-
-## Design Decisions
-
-**Filesystem-first persistence.** No database by default. Each task is a directory (`data/<key>/<uuid>/`) containing `task.json`, traces, outputs, and oversight blobs. Writes are atomic (temp file + rename). Easy to inspect, back up, and debug. Persistence goes through the `StorageBackend` seam (see below), so the filesystem layout is one implementation, not a hard dependency.
-
-**Worktree isolation, not container isolation.** Every agent turn is a host process whose CWD is the task's git worktree. Tasks isolate from each other through separate worktrees and `task/<id>` branches, not through a sandboxed runtime. Tasks work in parallel without merge conflicts during execution; rebase and merge happen at commit time.
-
-**Activity-routed harness + model.** Different activities (implementation, testing, oversight, title, commit-msg) can route to different harnesses (`claude`, `codex`, `cursor`, `opencode`, `pi`, or in-process `topos`) and models, so cheap operations use smaller models. Routing selects a CLI and model, not an image.
-
-**Automation with guardrails.** Background loops handle promotion, testing, submission, sync, and retry, each with explicit controls (toggles, budgets, thresholds). Scheduled work runs through the routine engine.
-
-## Task State Machine
-
-States: `backlog`, `in_progress`, `waiting`, `committing`, `done`, `failed`, `cancelled`.
-`archived` is a boolean flag on done/cancelled tasks, not a separate state.
-
-See [Task Lifecycle](task-lifecycle.md) for the transition diagram and what each
-state means.
-
-## Turn Loop
-
-```mermaid
-flowchart TD
-    Start["Start turn<br/>(increment N)"] --> Launch["Launch agent CLI<br/>(host os/exec)<br/>with prompt + session ID"]
-    Launch --> Save["Save output to<br/>turn-NNNN.json"]
-    Save --> Usage["Accumulate<br/>usage/cost"]
-    Usage --> Budget{"Check budgets<br/>MaxCost / MaxTokens"}
-
-    Budget -->|over budget| WaitingBudget["WAITING<br/>(budget_exceeded)"]
-    Budget -->|within budget| Parse{"Parse stop_reason"}
-
-    Parse -->|end_turn| Waiting2["WAITING<br/>awaiting review"]
-    Parse -->|"max_tokens / pause_turn"| Start
-    Parse -->|"empty / unknown"| Waiting["WAITING<br/>blocks until<br/>user feedback"]
-    Parse -->|"error / timeout"| FailedError["FAILED<br/>(classify failure<br/>category)"]
-
-    Waiting -->|feedback received| Start
-```
-
-## Background Automation
-
-Seven long-lived watchers run, each as a single goroutine started in `startAutomation` (`internal/cli/startup.go`). Scheduled work, including recurring idea generation, is not a watcher; it is a routine fired by the routine engine (recurring ideation is an ordinary routine tagged `system:ideation`, not a distinct engine).
-
-```mermaid
-flowchart LR
-    PubSub["Store<br/>pub/sub on<br/>state changes"]
-
-    PubSub --> Promoter["Auto-promoter<br/>backlog to in_progress<br/>when capacity available<br/>+ deps met + scheduled"]
-    PubSub --> Tester["Auto-tester<br/>launch test verification<br/>on untested waiting tasks"]
-    PubSub --> Submitter["Auto-submitter<br/>waiting to done<br/>when test passed<br/>+ conflict-free"]
-    PubSub --> Sync["Waiting-sync<br/>rebase worktrees<br/>behind default branch"]
-    PubSub --> Retry["Auto-retry<br/>failed to backlog<br/>if retry budget > 0"]
-    PubSub --> Review["Auto-review<br/>adversarial verification<br/>on waiting session tasks<br/>(supersedes auto-test when on)"]
-    PubSub --> Routines["Routine engine<br/>fire scheduled routines<br/>(user-defined)<br/>spawn tasks against a flow"]
-```
-
-The seven entry points are `StartAutoPromoter`, `StartAutoRetrier`, `StartRoutineEngine`, `StartWaitingSyncWatcher`, `StartAutoTester`, `StartAutoSubmitter`, `StartAutoReview`. There is no auto-refiner.
-
-### Agents, flows, and the dispatch layer
-
-At task execution time the runner consults two registries before it execs any CLI:
-
-- `internal/agents/` holds the **Role** descriptors. Exactly five built-ins ship (`title`, `oversight`, `commit-msg`, `impl`, `test`; `internal/agents/builtins.go`), plus any user-authored clones loaded from `~/.wallfacer/agents/`. A role pins a harness, declares capabilities, and optionally carries a system-prompt preamble.
-- `internal/flow/` holds **Flow** definitions: ordered step chains that reference roles by slug. One built-in ships (`implement`; `internal/flow/builtins.go`); user flows live under `~/.wallfacer/flows/`. The `implement` flow runs `impl -> test -> parallel(commit-msg, title, oversight)`. Tasks pinned to a since-removed slug (e.g. the retired `brainstorm`) resolve to `implement` (`registry.go`).
-
-Both directories are fsnotify-watched; edits reload the merged registry without restarting the server.
-
-Task execution picks one of three dispatch paths (`internal/runner/execute.go`):
-
-- a flow marked `Agentic` -> the in-process topos agent-graph runtime. `internal/agentgraph` is the single seam onto the embedded topos runtime: it compiles the flow plus agents registry into a `topos.Region`, and `runInProcess` (`internal/runner/agentic.go`) executes it, persisting the resulting trace graph on the task. The built-in `implement` flow does not set `Agentic`; this path is experimental/opt-in. A task whose resolved harness is `topos` takes the same path with a single agent.
-- `flow == "implement"` -> the turn-loop path in `execute.go` (impl -> test -> commit pipeline with full session-recovery semantics).
-- any other flow slug -> `runSteps` in `steps.go`, which prepares the task's worktrees and hands the steps to `flow.Execute` (`internal/flow/engine.go`). That runs the stages in order, the steps of a stage at the same time, and leaves each step to the run (`flow.Crew`). Each launch is a turn; the budget and a cancellation are checked after every stage, and the task ends in `waiting`. A test of such a task takes the turn-loop path.
-
-In the UI, agent definition and flow composition share a single surface: the Agent Graph page (`/agent-graph`). The former Agents and Flows pages are gone; `/agents`, `/workflows`, and `/flows` redirect to `/agent-graph` (`frontend/src/router.ts`).
-
-See [Agent Graph](../guide/agent-graph.md) for the full user-facing model.
-
-## Component Responsibilities
-
-**Store** (`internal/store/`), In-memory task state guarded by `sync.RWMutex`, persisted through the `StorageBackend` seam. Enforces the state machine via a transition table. Provides pub/sub for live deltas and a full-text search index.
-
-**Runner** (`internal/runner/`), Orchestration engine. Creates worktrees, builds launch specs, execs the agent CLI as a host process, runs the turn loop, accumulates usage, enforces budgets, runs the commit pipeline, and generates titles/oversight in the background.
-
-**Handler** (`internal/handler/`), REST API and SSE endpoints organized by concern. Hosts automation toggle controls and the background watchers.
-
-**Executor** (`internal/executor/`), The `Backend` seam (`Launch`/cancellation) plus `HostBackend`, the single shipping implementation that execs the CLI as a host process and relays its stream-json stdout.
-
-**Harness** (`internal/harness/`), Harness identities, capabilities, and stream parsers for the five subprocess harnesses (`claude`, `codex`, `cursor`, `opencode`, `pi`) plus the in-process `topos` harness. `harness.Default()` returns Claude. The `cursor` harness adapts the `cursor-agent` CLI and emits Claude-style stream-json.
-
-**Webserver** (`internal/webserver/`), Serves the SPA embedded from `frontend/dist` and passed in as an `fs.FS` (`Mount`, `internal/webserver/spa.go`), for `wallfacer run` and `wallfacer web` alike: a file of the build, `index.html` for an address without a file extension, 404 for a missing file.
-
-**Frontend** (`frontend/`), Vue 3 + TypeScript SPA (Vite, Vue Router, Pinia). Task board, modals, timeline/flamegraph, diff viewer, usage dashboard. All live updates via SSE.
-
-**Workspace Manager** (`internal/workspace/`), Manages workspace records (stable UUID identity + mutable folder set, persisted in `workspaces.json`), DataKey-scoped stores, and hot-swapping between workspaces without server restart.
-
-### Two storage seams
-
-- `store.StorageBackend` (`internal/store/backend.go`) abstracts the three persistence concerns: tasks (structured, indexed), events (ordered, append-heavy), and blobs (named bytes per task). Domain concepts map onto these primitives; for example `SaveOversight` becomes `SaveBlob(id, "oversight", data)`. Oversight persists as a single blob (`oversight.json`, and `oversight-test.json` for the test phase) via `SaveBlob`, not a per-id file under `oversights/`.
-- `executor.Backend` (`internal/executor/`) abstracts agent launch. `HostBackend` is the only implementation.
-
-### Cloud-mode middleware
-
-Cloud Identity is wired in `newAccount` (`internal/cli/signin.go`) and `withMiddleware` (`internal/cli/middleware.go`). The request handler chain wraps the mux outside-in, so requests flow CSRF -> CookieAuth -> OptionalAuth -> BearerAuth -> (ForceLogin in cloud mode) -> mux:
-
-- `handler.CSRFMiddleware(hostPort)`, unconditional CSRF protection (no skip flag).
-- `auth.CookieAuth(authClient, next)`, two args; resolves an `Identity` from the session cookie. There is no separate jwt validator argument and no CSRF skip.
-- `auth.OptionalAuth(jwtValidator, next)`, populates the principal from a bearer JWT when present, without forcing auth.
-- `handler.BearerAuthMiddleware(serverAPIKey, cloudMode)`, static-key check that an already populated identity satisfies in cloud mode, so a cookie-only browser request succeeds, and outside cloud mode only for a loopback peer; a peer on another host of a local instance needs the key whatever identity it presents.
-- `Handler.ForceLogin(mux)`, applied only when `cloudMode` is true; a local `wallfacer run` stays reachable anonymously.
-- `auth.RequireSuperadmin(next)`, a per-route admin gate (`superadmin` in `internal/cli/endpoints.go`), not part of the global chain.
-
-Tasks carry `CreatedBy` and `OrgID` (`internal/store/models.go`); `TasksForPrincipal` (`internal/store/principal.go`) tenant-filters listings. The principal route is `GET /api/me`; `PATCH /api/auth/me` switches org.
-
-## End-to-End Walkthrough: Task Creation to Merge
-
-This section traces a single task through every component from browser click to merged commit. The sequence diagram shows the full flow; the prose below explains each step.
-
-```mermaid
-sequenceDiagram
-    participant B as Browser
-    participant H as Handler
-    participant S as Store
-    participant SSE as SSE Subscribers
-    participant R as Runner
-    participant C as Agent CLI (host process)
-    participant G as Git
-
-    B->>H: POST /api/tasks {prompt}
-    H->>S: CreateTaskWithOptions()
-    S->>S: saveTask() + notify()
-    S-->>SSE: TaskDelta (new task)
-    H->>R: GenerateTitleBackground()
-
-    B->>H: PATCH /api/tasks/{id} {status: in_progress}
-    H->>S: UpdateTaskStatus()
-    S-->>SSE: TaskDelta (status change)
-    H->>R: RunBackground()
-
-    R->>R: ensureTaskWorktrees() under worktreeMu
-    R->>G: CreateWorktree per workspace
-    R->>S: UpdateTaskWorktrees()
-
-    loop Turn loop
-        R->>R: generateBoardContextAndMounts()
-        R->>C: processSpec() + backend.Launch() (os/exec)
-        C-->>R: stream-json stdout (agentOutput)
-        R->>S: SaveTurnOutput() + AccumulateSubAgentUsage()
-        R->>R: parse stop_reason
-    end
-
-    alt end_turn
-        R->>R: GenerateOversightBackground()
-        R->>S: UpdateTaskStatus(waiting)
-    end
-
-    B->>H: POST /api/tasks/{id}/done
-    H->>H: CompleteTask()
-    H->>S: ForceUpdateTaskStatus(committing)
-    H->>H: runCommitTransition()
-
-    R->>R: commit() - Phase 1: hostStageAndCommit()
-    R->>C: generateCommitMessage() (host-process agent run)
-    R->>G: git add + git commit in worktree
-
-    R->>R: commit() - Phase 2: rebaseAndMerge()
-    R->>G: RebaseOntoDefault() + FFMerge()
-
-    R->>R: commit() - Phase 3: cleanup
-    R->>R: cleanupWorktrees() under worktreeMu
-    R->>G: RemoveWorktree + delete branch
-
-    R->>S: UpdateTaskStatus(done)
-    S-->>SSE: TaskDelta (done)
-```
-
-### 1. Task creation
-
-The browser sends `POST /api/tasks` with a prompt and optional goal. `Handler.CreateTask` (`internal/handler/tasks.go`) decodes the request, validates harness availability, and calls `Store.CreateTaskWithOptions` (`internal/store/tasks_create_delete.go`). The store assigns a UUID, writes `task.json` atomically (temp file + rename), adds the task to the in-memory map, and calls `notify()` which fans the change to all SSE subscribers. Back in the handler, `Runner.GenerateTitleBackground` (`internal/runner/runner.go`) fires a background goroutine tracked by `backgroundWg` that runs a lightweight host-process agent to generate a short title from the prompt.
-
-### 2. Move to in_progress
-
-The browser sends `PATCH /api/tasks/{id}` with `{status: "in_progress"}`. `Handler.UpdateTask` (`internal/handler/tasks.go`) checks concurrency limits via `checkConcurrencyAndUpdateStatus`, transitions the store status, inserts a `state_change` event, and calls `Runner.RunBackground` (`internal/runner/runner.go`). `RunBackground` registers the goroutine label with `backgroundWg.Add` and launches `Runner.Run` in a new goroutine. `Run` (`internal/runner/execute.go`) picks how the task is executed, and `takeTurns` starts with the worktrees: `prepareWorktrees` keeps those of an earlier run that are in order, and otherwise `ensureTaskWorktrees` (`internal/runner/worktree.go`) acquires `worktreeMu`, creates one git worktree per workspace via `gitutil.CreateWorktree`, and returns the worktree-path map and branch name (e.g. `task/abcd1234`). The runner persists these paths via `Store.UpdateTaskWorktrees`.
-
-### 3. Turn loop
-
-Each pass of the loop in `takeTurns` is one call of `turn` (`internal/runner/execute.go`). It increments the turn counter, writes the current board for the agent (`describeBoard`), and runs the role through `runTaskAgent` and `runAgent` (`internal/runner/agent.go`). `runAgent` resolves the harness and the model, `processSpec` describes the process, and `runOn` checks the circuit breaker and calls `backend.Launch`, which execs the agent CLI directly via `os/exec` with the worktree as CWD. The stream-json stdout is parsed into an `agentOutput`. The runner saves the raw output, books the tokens and the cost on the task and on the turn (`recordUsage`), records the commits that the agent made, and then decides by the stop reason what comes next.
-
-### 4. Waiting state
-
-When `stop_reason` is `"end_turn"`, the runner transitions the task to `waiting` via `Store.UpdateTaskStatus`, inserts a `state_change` event, and opens a `feedback_waiting` span. `GenerateOversightBackground` fires an asynchronous oversight summary generation (a host-process agent run). The `notify()` call inside the status update fans a delta to SSE subscribers and wakes automation watchers (auto-tester, auto-submitter) via the `SubscribeWake` channels. If `stop_reason` is `"max_tokens"` or `"pause_turn"`, the loop auto-continues by setting `prompt = ""` and resuming the same session.
-
-### 5. Mark done and commit pipeline
-
-The user clicks "Mark as Done", sending `POST /api/tasks/{id}/done`. `Handler.CompleteTask` (`internal/handler/execute.go`) verifies the task is in `waiting`, restores any missing worktrees, transitions to `committing` via `Store.ForceUpdateTaskStatus`, and calls `runCommitTransition` which launches `Runner.Commit` (`internal/runner/commit.go`) in a background goroutine. The commit pipeline has three phases. **Phase 1** (`hostStageAndCommit`) stages and commits host-side: it runs `git add` and `git commit` in each worktree on the host, using a commit message produced by `generateCommitMessage`, which is itself a host-process agent run (the `commit-msg` role). **Phase 2** (`rebaseAndMerge`) acquires the per-repo mutex via `repoLock()`, calls `gitutil.RebaseOntoDefault` with up to 3 conflict-resolution retries (each retry runs a host-process conflict-resolver agent), then `gitutil.FFMerge` to fast-forward the default branch. **Phase 3** persists commit hashes, cleans up worktrees via `cleanupWorktrees` (under `worktreeMu`), and optionally auto-pushes.
-
-### 6. Done
-
-After the commit pipeline succeeds, `runCommitTransition` transitions the task to `done` via `Store.ForceUpdateTaskStatus`. The store persists the status, notifies SSE subscribers, and wakes watchers. The worktree directories and task branch have already been removed in Phase 3. A `TaskSummary` is written for the cost dashboard.
-
-## Concurrency Model
-
-### Mutex domains
-
-| Mutex | Location | Protects | Lock pattern | Typical hold |
-|---|---|---|---|---|
-| `Store.mu` | `internal/store/store.go` | In-memory task map, status index, search index, event maps | Write lock for all mutations (`mutateTask`, `CreateTaskWithOptions`, status updates); read lock for queries (`ListTasks`, `GetTask`) | Microseconds (in-memory map ops + atomic file write) |
-| `Runner.worktreeMu` | `internal/runner/runner.go` | All worktree filesystem operations on `worktreesDir` | Exclusive lock in `ensureTaskWorktrees`, `CleanupWorktrees` and, for each task, `collectWorktrees` | Milliseconds to seconds (git worktree create/remove) |
-| `Runner.repoMu` (per-repo) | `internal/runner/runner.go` | Rebase + merge serialization per repository | Exclusive lock via `repoLock(repoPath)` in `rebaseAndMerge`; tasks on different repos run concurrently | Seconds (rebase + merge + optional conflict resolution) |
-| `Runner.oversightMu` (per-task) | `internal/runner/runner.go` | Serializes oversight generation per task | Exclusive lock via `oversightLock(taskID)` in `GenerateOversight` and `GenerateTestOversight` | Seconds (host-process agent run) |
-| Locks of the store's hub | `latere.ai/x/pkg/pubsub/hub.go` | The subscribers and the replay buffer (ring of recent changes) | Held while a change is published and while a subscriber is added or removed; read lock in `DeltasSince()` | Microseconds |
-
-### Goroutine model
-
-There is no worker pool. Each task execution gets its own goroutine via `Runner.RunBackground`, which calls `backgroundWg.Add(label)` before launching `go r.Run(...)` and `backgroundWg.Done(label)` in a deferred cleanup. The same `backgroundWg` (`trackedwg.WaitGroup`) tracks all fire-and-forget background work: title generation (`GenerateTitleBackground`), oversight generation (`GenerateOversightBackground`), and worktree sync (`SyncWorktreesBackground`). Each goroutine registers with a human-readable label (e.g. `"run:abcd1234"`, `"title:abcd1234"`). `Runner.PendingGoroutines()` returns the sorted list of outstanding labels for diagnostics.
-
-The seven automation watchers (`StartAutoPromoter`, `StartAutoRetrier`, `StartRoutineEngine`, `StartWaitingSyncWatcher`, `StartAutoTester`, `StartAutoSubmitter`, `StartAutoReview`) each run as a single long-lived goroutine started in `startAutomation` (`internal/cli/startup.go`). They block on `SubscribeWake` channels and wake when any task mutates, then inspect the current task list to decide whether to act.
-
-### Pub/sub channels
-
-The store provides two subscriber tiers:
-
-- **Full-delta channels** (`Subscribe`): returns `(int, <-chan pubsub.Sequenced[TaskDelta])`. Channels are buffered at 256 (`pubsub.DefaultChannelSize`). Each mutation calls `notify()`, which publishes on the store's hub: the change gets the next sequence number, joins a bounded replay buffer (512 entries), and a deep copy goes to every subscriber. If a subscriber's buffer is full, the delta is silently dropped. SSE reconnection uses `DeltasSince(seq)` to replay missed deltas from the buffer before falling back to a full snapshot.
-
-- **Wake-only channels** (`SubscribeWake`): returns `(int, <-chan struct{})`. Channels are buffered at 1. The capacity-1 design coalesces rapid bursts: once a signal is pending, further sends are no-ops. Automation watchers use this tier to avoid allocating full copies of a task when they only need a "something changed" signal.
-
-Both fan-outs happen inside `notify()` (`internal/store/subscribe.go`), which is always called while `Store.mu` is held, ensuring the delta sequence is consistent with the in-memory state.
-
-### Shutdown coordination
-
-```mermaid
-sequenceDiagram
-    participant Sig as OS Signal
-    participant Srv as HTTP Server
-    participant R as Runner
-    participant BG as Background Goroutines
-
-    Sig->>Srv: SIGTERM / SIGINT (signal.NotifyContext)
-    Srv->>Srv: ctx.Done() -> srv.Shutdown(5s timeout)
-    Note over Srv: SSE handlers exit via cancelled base context
-    Srv->>R: r.Shutdown()
-    R->>R: shutdownCancel() -> cancel shutdownCtx
-    R->>BG: backgroundWg.Wait()
-    Note over R: Logs pending goroutines every 3s while waiting
-    R-->>Srv: Shutdown() returns
-```
-
-The shutdown sequence is driven by `signal.NotifyContext(ctx, SIGTERM, Interrupt)` in `initServer` (`internal/cli/startup.go`) and `ServerComponents.Serve` (`internal/cli/server.go`). When a signal arrives, `ctx.Done()` fires. The HTTP server gets `srv.Shutdown(5s)` to drain in-flight requests; SSE handlers exit immediately because their request contexts derive from the now-cancelled base context. Then `Runner.Shutdown()` (`internal/runner/runner.go`) is called: it invokes `shutdownCancel()` to cancel `shutdownCtx` (which propagates to any agent launches or store operations using it), then waits on `backgroundWg` with a 3-second ticker that logs still-pending goroutine labels. Tasks that were in progress are settled by `RecoverOrphanedTasks` (`internal/runner/recovery.go`) on the next startup.
-
-## Where to Look
-
-Quick-reference for common maintenance tasks. Each entry names the starting file and the typical next steps.
-
-| If you need to... | Start here |
+| In the guide | In the code and the API |
 |---|---|
-| Add a new API endpoint | `internal/apicontract/routes.go` -> `internal/handler/<concern>.go` -> run `make api-contract` |
-| Add a field to Task | `internal/store/models.go` -> `internal/store/migrate.go` |
-| Change the turn loop | `internal/runner/execute.go` (`takeTurns()`, `turn()`) |
-| Change the commit pipeline | `internal/runner/commit.go` (`commit()`, `hostStageAndCommit()`, `rebaseAndMerge()`) + `latere.ai/x/pkg/gitutil/ops.go` |
-| Add a new automation watcher | `internal/handler/tasks_autoimplement.go` (follow `SubscribeWake` pattern) |
-| Change the agent launch spec | `internal/runner/agent.go` (`processSpec()`) + `internal/executor/host.go` |
-| Add or change a harness | `internal/harness/` (`claude.go`, `codex.go`, `cursor.go`, `opencode.go`, `pi.go`, `topos.go`, `registry.go`) |
-| Add a new env config variable | `internal/envconfig/envconfig.go` |
-| Change workspace switching | `internal/workspace/manager.go` (`Switch()`) |
-| Debug a failing rebase | `latere.ai/x/pkg/gitutil/ops.go` + `latere.ai/x/pkg/gitutil/stash.go` |
-| Understand why a task failed | `data/<key>/<uuid>/traces/` + `outputs/turn-NNNN.json` |
-| Add a new system prompt | `internal/prompts/` dir + `internal/prompts/prompts.go` |
-| Change the UI | `frontend/src/` (Vue components, composables, Pinia stores) |
-| Debug startup recovery | `internal/runner/recovery.go` (`RecoverOrphanedTasks()`) |
-| Change pub/sub behavior | `internal/store/subscribe.go` (`notify()`, `Subscribe()`, `SubscribeWake()`) |
-| Change cloud auth wiring | `internal/cli/signin.go`, `internal/cli/middleware.go` + `internal/auth/` |
+| fleet | flow: `internal/flow`, `/api/flows`, the task field `flow_id` |
+| agent | role: `agents.Role`; `/api/agents`. In `/api/agent/…`, without the s, it is the chat |
+| chat | agent session: `internal/agentsession`, `/api/agent/…` |
+| harness | `harness` in the code, `sandbox` in the fields of tasks and in settings |
+| workspace | workspace, and in older names group: `active_groups`, `GroupKey` |
+| working copy | worktree |
+| summary of a run | oversight |
+| review | review in the settings, `internal/adversarial` for the debate |
+| Implement, the switch | `autoimplement`; the watcher is the auto-promoter |
+| budget | `max_cost_usd`, `max_input_tokens` |
 
-## Package Map
+The word "container" is in names that files, clients and dashboards depend on: the failure category `container_crash`, the span `container_run`, the fields `active_containers`, `container_circuit` and `running_containers`, the prompt variable `{{.ContainerPath}}`, the metric `wallfacer_running_containers`, and the variables that begin with `WALLFACER_CONTAINER_CB_`. All of them are about processes of agents.
 
-Every `internal/` package and its role in the system:
+## The Parts
 
-| Package | Purpose | Key exported types / functions |
-|---|---|---|
-| `adversarial` | Review adversarial verification: forks a task's session into proposer/critic runs and reduces to a verdict | `ReviewVerifier` |
-| `agentgraph` | The single seam onto the embedded topos runtime: compiles a flow + agents registry into a `topos.Region`, executes it, returns final text plus a trace graph | `FromFlow()`, `RunFlow()`, `Runner`, `Trace` |
-| `analytics` | What was spent, when, and on what; every page that shows costs reads from it | `Period`, `Last()`, `Of()`, `Report` |
-| `agents` | Merged built-in + user-authored agent registry backed by YAML under `~/.wallfacer/agents/`; fsnotify reload. Five built-in roles: `title`, `oversight`, `commit-msg`, `impl`, `test` | `Registry`, `Role`, `BuiltinAgents`, `NewMergedRegistry()`, `LoadUserAgents()`, `WriteUserAgent()`, `DeleteUserAgent()` |
-| `apicontract` | Single source of truth for all HTTP API routes; generates `docs/internals/api-contract.json` | `Route`, `Routes` (slice), `Route.FullPattern()` |
-| `auth` | JWT + cookie principal resolution, optional auth, and superadmin gating for cloud mode | `OptionalAuth()`, `CookieAuth()`, `RequireSuperadmin()`, `BuildValidator()`, `PrincipalFromContext()` |
-| `cli` | CLI subcommand implementations (run, status, doctor/env, spec, auth, web) and shared helpers | `RunServer()`, `RunStatus()`, `RunDoctor()`, `RunSpec()`, `RunAuth()`, `RunWeb()`, `BuildMux()`, `ConfigDir()` |
-| `coordinator` | Cloud coordination plane: the part of wallfacerd that signed-in local instances connect to over one outbound WebSocket. It keeps spec comments and passes them on | `Registry`, `CommentStore` (memory + Postgres) |
-| `envconfig` | `.env` file parsing and atomic update | `Config`, `Parse()`, `Update()` |
-| `executor` | Agent-launch seam plus the single host-process implementation | `Backend`, `HostBackend`, `NewHostBackend()`, `Spec`, `Process`, `Handle` |
-| `flow` | Merged built-in + user-authored flow registry; composes agents into ordered step chains. One built-in flow: `implement`; unregistered slugs resolve to it | `Registry`, `Flow`, `Step`, `NewBuiltinRegistry()` |
-| `github` | GitHub integration: principal-scoped token store for the brokered "Latere AI" GitHub App credential, API client, PR/comment read-write surfaces | `Store`, `HTTPBroker`, `Client` |
-| `graph` | Server-side unified spec+task dependency graph (nodes, typed edges, critical path, blocked set) behind `GET /api/graph` | `Build()` |
-| `handler` | HTTP API handlers organized by concern; automation watchers | `Handler`, `NewHandler()`, `CSRFMiddleware()`, `BearerAuthMiddleware()`, `MaxBytesMiddleware()`, `ForceLogin()` |
-| `harness` | Harness identities, capabilities, and stream parsers for the five subprocess harnesses (`claude`, `codex`, `cursor`, `opencode`, `pi`) plus in-process `topos` | `ID`, `Claude`, `Codex`, `Cursor`, `OpenCode`, `Pi`, `Topos`, `Harness`, `Register()`, `Lookup()`, `Default()` |
-| `logger` | Structured logging via `log/slog` with per-component named loggers | `Init()`, `Fatal()`, `Main`, `Runner`, `Store`, `Git`, `Handler`, `Recovery`, `Prompts` |
-| `runner` | Orchestration, turn loop, commit pipeline, worktree management (execs agents as host processes) | `Runner`, `NewRunner()`, `RunnerConfig`, `Interface` |
-| `store` | Per-task persistence (via `StorageBackend`), data models, event sourcing, pub/sub | `Store`, `Task`, `TaskEvent`, `TaskUsage`, `SandboxActivity`, `TaskDelta`, `StorageBackend` |
-| `webserver` | Serves the SPA embedded from `frontend/dist` | `Mount()` |
-| `workspace` | Workspace lifecycle manager; stable-identity workspace records (`workspaces.json`, migrated from `workspace-groups.json`); DataKey-scoped data directories; hot-swap and per-workspace parallelism/automation settings | `Manager`, `Workspace`, `Snapshot`, `NewManager()`, `LoadGroups()`, `SaveGroups()`, `MigrateToWorkspaces()` |
-| `constants` | Consolidated system parameters: timeouts, intervals, retry counts, size limits | Named constants grouped by concern |
-| `oauth` | OAuth 2.0 PKCE flow engine for agent-CLI sign-in, ephemeral callback server, provider configs (Claude, Codex). The latere.ai device-code sign-in is separate: `internal/handler/device_auth.go` drives RFC 8628 against the auth service | `Flow`, `Manager`, `NewManager()`, `Manager.Start()`, `Provider`, `ClaudeProvider`, `CodexProvider` |
-| `agentsession` | Long-lived workspace-scoped agent-session lifecycle; per-session `messages.jsonl` + `session.json` under `~/.wallfacer/agent-sessions/<fp>/`; slash-command template expansion; single-turn-at-a-time coordination | `Runtime`, `Manager`, `ConversationStore`, `CommandRegistry`, `SessionMeta`, `Slugify`, `Expand` |
-| `spec` | Spec document model: YAML frontmatter parse/write round-trip; seven-state lifecycle state machine; recursive tree builder; per-spec + cross-spec validation; atomic scaffold (`O_CREATE\|O_EXCL`); progress aggregation; impact analysis; roadmap README index resolution | `Spec`, `Status`, `Effort`, `StatusMachine`, `Tree`, `BuildTree()`, `ParseFile()`, `Scaffold()`, `ValidateTree()`, `UpdateFrontmatter()`, `ResolveIndex()` |
-| `speccomment` | Domain types for inline spec comments (the coordinator-authoritative collaboration artifact of the coordination plane) | `Comment`, `Thread`, `Anchor`, `NewID()` |
-| `prompts` | System prompt templates (title, commit, oversight, test, conflict, drift) and the data-key helpers used to scope per-workspace data directories | `Manager`, `NewManager()`, `WorkspaceDataKey()`, `NewDataKey()` |
+```mermaid
+flowchart TB
+    Console["Console<br/>frontend/src"]
+    subgraph Server["wallfacer run"]
+        CLI["cli<br/>puts the server together"]
+        Handler["handler<br/>API and automation"]
+        Session["agentsession<br/>the chat"]
+        Spec["spec<br/>spec files"]
+        Runner["runner<br/>runs and commits tasks"]
+        Workspace["workspace<br/>which stores are open"]
+        Store["store<br/>tasks of one workspace"]
+        Executor["executor, harness<br/>start agents, read their output"]
+    end
+    Agents["Agent programs"]
+    Repos["The user's repositories<br/>and working copies"]
+    Data["~/.wallfacer"]
 
-Three packages serve only tests: `testenv` keeps a package's tests away from the user's home and from installed agent CLIs, `oteltest` records traces, and `store/storetest` opens stores that are closed with the test.
+    Console -->|"HTTP, event streams"| Handler
+    CLI --> Handler
+    Handler --> Runner
+    Handler --> Session
+    Handler --> Spec
+    Handler --> Workspace
+    Runner --> Workspace
+    Workspace --> Store
+    Runner --> Executor
+    Session --> Executor
+    Executor --> Agents
+    Agents --> Repos
+    Runner --> Repos
+    Spec --> Repos
+    Store --> Data
+    Store -.->|"tells of changes"| Handler
+```
 
-Shared utility packages under `internal/pkg/`:
+An arrow means that one part uses another. Three directions are worth knowing:
 
-| Package | Purpose | Key exported types / functions |
-|---|---|---|
-| `pkg/ansi` | The escape codes that colour text in a terminal, and whether an output takes them | `ColourFor()`, `Terminal()` |
-| `pkg/dagscorer` | Length of the longest chain of tasks that waits for a task | `Score()` |
-| `pkg/gitcommit` | Commits and reverts chosen files in a repository the user is working in, and leaves the rest of the user's work alone | `Take()`, `Files()`, `Revert()`, `ErrConflict` |
-| `pkg/jsonopt` | The options that every file and message is encoded and decoded with | `Write`, `Read`, `Indent` |
-| `pkg/livelog` | The output of a running agent, for any number of readers at once | `Log`, `New()`, `Log.NewReader()`, `Reader` |
-| `pkg/pty` | Pseudo-terminals for the terminal in the browser | `Open()`, `StartWithSize()`, `Setsize()` |
-| `pkg/sse` | Server-Sent Events writer for `http.ResponseWriter` | `Writer`, `NewWriter()` |
-| `pkg/yamldir` | Stores user-written definitions, one YAML file each, in a directory; a broken file affects no other | `Kind`, `Problem`, `ErrFileTaken` |
-| `pkg/yamlwatch` | Debounces filesystem events on a YAML directory | `Watch()` |
+- `store` starts no agent and knows nothing of git or HTTP. It checks which state may follow which, writes, and tells its subscribers.
+- `runner` works on tasks that somebody else has started. Who starts them, and when, is decided in `handler`, by a request or by a watcher of the [automation](automation.md).
+- `cli` puts the parts together. `initServer` in `internal/cli/startup.go` shows how they are connected, in the order of the start.
 
-Code that other Latere projects use as well is in the module `latere.ai/x/pkg`, whose packages carry their own documentation. Those that matter most here:
+Every package says at its top what it is for: `go doc ./internal/runner` prints it. What other projects of latere.ai use as well, such as git commands, sign-in and the hub that passes changes on, is in the module `latere.ai/x/pkg`. Small helpers of this project alone are in `internal/pkg`.
 
-| Package | Purpose |
+Beside this server, the same program contains the public site with the coordinator for shared comments (`wallfacer web`), and small commands that check the setup, create spec files and sign in.
+
+## A Task From the First Click to the Merge
+
+1. **Create.** The console sends `POST /api/tasks`. The store writes the task in state `backlog` and tells its subscribers, one of which is the stream that keeps the board up to date. A small agent finds a title meanwhile.
+2. **Start.** The user moves the card, or the automation does when there is room. The state changes to `in_progress`, and `Runner.RunBackground` starts a goroutine for the run.
+3. **Prepare.** The runner makes a working copy of each folder of the workspace, on the branch `task/` with the first eight letters of the task's id.
+4. **Work.** The runner starts the agent in the working copy, follows its output, and stores it with the tokens and commits. Each start is a turn. An agent that was cut off gets another one.
+5. **Wait.** When the agent has an answer, the task is `waiting`. A small agent writes a summary. The user reads the changes, answers the agent, or has the work tested or reviewed.
+6. **Commit.** When the user or the automation accepts the work, the state is `committing`. The runner commits, brings the branch up to date with the user's branch, lets an agent resolve conflicts, and merges.
+7. **Done.** The working copy is removed and the state is `done`. If the task came from a spec, the spec moves on, usually to a comparison of the spec with the changes.
+
+Steps 2 to 5 are on [Task Lifecycle](task-lifecycle.md), step 6 is on [Working Copies and Git](git-worktrees.md#commit-pipeline), and what happens to the spec is on [Plan Mode](plan-mode.md#when-the-task-is-done).
+
+## What Holds Everywhere
+
+- **Several workspaces are open at once.** One is on screen, but tasks of others may still run, each in a store of its own. Code that works for a task takes the workspace of the task. The bug to look for is a call that asks for the current one.
+- **A state changes only through the store**, which refuses a change that its table does not allow. A run that was overtaken, for example by a cancel, notices it there.
+- **What a person sees is on disk.** After a crash the next start reads it and settles every task that was in the middle of something, see [Crash Recovery](task-lifecycle.md#crash-recovery).
+- **The store tells of every change of a task**, and whoever needs to know subscribes. Watchers also look at fixed intervals, in case a change was missed.
+- **An answer to a failed request** has a stable code, one sentence for the person, and the cause for a developer. `internal/handler/failure.go` writes it. The check for an administrator in `internal/auth` answers in a form of its own.
+
+### What Runs at the Same Time
+
+There is no pool of workers. Each run of a task, each title and each summary is a goroutine that the runner counts, so that a shutdown can wait for them. Each watcher of the automation is one goroutine for the life of the server. These locks keep them apart:
+
+| Lock | What only one may do at a time |
 |---|---|
-| `gitutil`, `cmdexec` | Worktrees, rebase, merge and git status; running git and other commands |
-| `atomicfile`, `ndjson` | Writing a file whole or not at all; files with one JSON value per line |
-| `httpjson`, `pagination` | JSON requests and responses; pages of a list |
-| `pubsub`, `watcher`, `routine` | The store's hub with replay; the loop of a background watcher; the scheduler of routines |
-| `statemachine`, `dag`, `tree` | The transitions of tasks and specs; dependency graphs; the spec tree |
-| `authkit`, `bearer` | Sign-in, sessions and tokens |
-| `metrics`, `otel` | Prometheus-compatible metrics; traces |
-| `circuitbreaker`, `trackedwg` | Circuit breakers; background work that shutdown waits for |
+| `Store.mu` | change the tasks of a workspace; many may read |
+| `promoteMu` in `internal/handler` | decide that a task starts, resumes, is tested, synced or submitted, so that two decisions together cannot pass the limit of parallel tasks |
+| `Runner.worktreeMu` | create or remove working copies |
+| `Runner.repoMu`, one for each repository | rebase and merge |
+| `Runner.oversightMu`, one for each task | write the summary of that task |
 
-## Handler Organization
+Never wait for an agent while holding `Store.mu` or `promoteMu`: the board would stand still for as long.
 
-Each handler file in `internal/handler/` owns a specific concern area. The table below lists representative non-test `.go` files.
+What happens when the server stops is in [Graceful Shutdown](api-and-transport.md#graceful-shutdown).
 
-| File | Concern | Key endpoints |
-|---|---|---|
-| `handler.go` | Core `Handler` struct, constructor, autoimplement toggle state, JSON helpers, workspace snapshot subscription |, (shared infrastructure) |
-| `middleware.go` | Request middleware: `CSRFMiddleware`, `BearerAuthMiddleware`, `MaxBytesMiddleware` |, (middleware, not endpoints) |
-| `principal.go` | Request principal plumbing used by auth/cloud middleware |, (internal) |
-| `force_login.go` | Force-login gate applied in cloud mode (`Handler.ForceLogin`) |, (internal) |
-| `agents.go` | User-authored agent catalog CRUD backed by `~/.wallfacer/agents/` | `GET/POST /api/agents`, `PUT/DELETE /api/agents/{slug}` |
-| `definition_problems.go` | Agent and flow files that could not be used | `GET /api/definitions/problems` |
-| `flows.go` | User-authored flow catalog CRUD backed by `~/.wallfacer/flows/` | `GET/POST /api/flows`, `PUT/DELETE /api/flows/{slug}` |
-| `routines.go` | Routine card CRUD (list, create, update schedule, trigger) | `GET/POST /api/routines`, `PATCH /api/routines/{id}/schedule`, `POST /api/routines/{id}/trigger` |
-| `routines_engine.go` | Scheduler loop that fires routine tasks (user-defined) on their cadence | `StartRoutineEngine()` (internal loop) |
-| `orgs.go` | Organization listing and switching for cloud-mode principals | `GET /api/me`, `GET /api/auth/orgs`, `PATCH /api/auth/me` |
-| `login.go` | Cloud sign-in flow handler | `GET /login`, `GET /callback`, `GET /logout`, `GET /logout/notify` |
-| `tasks.go` | Task CRUD, batch create, status transitions. Cancel/archive/unarchive/restore fold into `PATCH /api/tasks/{id}`; resume/sync/test/done stay dedicated side-effect endpoints | `POST /api/tasks`, `PATCH /api/tasks/{id}`, `POST /api/tasks/{id}/resume`, etc. |
-| `tasks_events.go` | Task event timeline, per-turn output serving, turn usage | `GET /api/tasks/{id}/events`, `GET /api/tasks/{id}/outputs/{filename}`, `GET /api/tasks/{id}/turn-usage` |
-| `tasks_autoimplement.go` | Automation watchers: auto-promoter, auto-retrier, auto-tester, auto-submitter, auto-review, waiting-sync | `StartAutoPromoter()`, `StartAutoRetrier()`, `StartAutoReview()`, etc. |
-| `stream.go`, `stream_board.go` | SSE stream of the tasks and their changes | `GET /api/tasks/stream` |
-| `stream_logs.go`, `stream_normalized.go` | The stored and live output of a task, as it is or as one event per line | `GET /api/tasks/{id}/logs` |
-| `explorer.go`, `explorer_stream.go` | The files of the workspace: list, read, save, and the streams that report changes | `GET /api/explorer/tree`, `GET/PUT /api/explorer/file`, `GET /api/explorer/stream`, `GET /api/explorer/file/stream` |
-| `failure.go` | The one form of a refused request: status, code, sentence and details | (used by every handler) |
-| `config.go` | Server configuration (autoimplement flags, harness list, watcher health) | `GET /api/config`, `PUT /api/config` |
-| `env.go` | Environment configuration (API tokens, model settings, harness routing) | `GET /api/env`, `PUT /api/env`, `POST /api/env/test` |
-| `git.go` | Git workspace operations (status, push, sync, rebase, branches, checkout) | `GET /api/git/status`, `POST /api/git/push`, `POST /api/git/sync`, etc. |
-| `execute.go` | Task execution trigger (delegates to runner) |, (internal, called by task status transitions) |
-| `oversight.go` | Task oversight summary retrieval | `GET /api/tasks/{id}/oversight` (impl + test phases via `?phase=`) |
-| `spans.go` | Span timing statistics (per-task and aggregate) | `GET /api/debug/spans`, `GET /api/tasks/{id}/spans` |
-| `debug.go` | Health check and board manifest | `GET /api/debug/health`, `GET /api/debug/board`, `GET /api/tasks/{id}/board` |
-| `sandbox_gate.go` | Harness usability checks (auth validation before task launch) |, (internal helpers) |
-| `watcher.go` | Shared two-phase watcher helper used by the autoimplement loops in `tasks_autoimplement.go` | `TwoPhaseWatcherConfig`, `runTwoPhase()` |
-| `agentsession.go`, `agentsession_send.go`, `agentsession_turn.go` | Agent session chat: messages, streaming, interrupt, commands; how a message becomes a turn; the turn and its stored reply | `GET/POST/DELETE /api/agent/messages`, `GET /api/agent/messages/stream`, `POST /api/agent/messages/interrupt`, `GET /api/agent/commands` |
-| `agentsession_taskprompt.go` | Rounds of work on the prompt of a task: from a reply, from a script in the name of a task-mode session, and their undo | `POST /api/agent/tool/update_task_prompt` |
-| `agentsession_threads.go` | Agent session CRUD (list, create, rename, archive, unarchive, activate) | `GET/POST /api/agent/sessions`, `PATCH /api/agent/sessions/{id}` |
-| `planning_undo.go` | Undo the caller session's most recent planning round via `git revert`; cancels board tasks whose `dispatched_task_id` was added in the reverted commit | `POST /api/agent/undo` |
-| `specs.go` | Spec tree with metadata and progress | `GET /api/specs/tree`, `GET /api/specs/stream` |
-| `specs_transition.go` | Every step in the life of a spec; the steps themselves are in `internal/spec` | `POST /api/specs/transition` |
-| `specs_dispatch.go` | Makes board tasks of the specs that `spec.PlanDispatch` allows, and takes them back | `POST /api/specs/transition` (`action: dispatch\|undispatch`) |
-| `terminal.go` | WebSocket terminal relay for the host shell | `GET /api/terminal/ws` |
-| `device_auth.go` | Local device-code sign-in (RFC 8628) against the latere.ai auth service; the done-poll mints the session cookie | `POST /api/auth/device/start`, `GET /api/auth/device/poll`, `POST /api/auth/device/cancel` |
-| `github.go` / `github_auth.go` / `github_write.go` | GitHub connection status and brokered write surfaces | `GET /api/github/auth/status`, `POST /api/github/auth/connect`, `POST /api/github/pulls`, `POST /api/github/comments` |
-| `tasks_pr.go` | Task-level pull-request panel operations | `GET/POST /api/tasks/{id}/pr`, `POST /api/tasks/{id}/pr/comment` |
-| `whiteboard.go` | Per-workspace whiteboard document persistence | `GET /api/whiteboard`, `PUT /api/whiteboard` |
-| `graph.go` | Unified spec+task dependency graph for Mission Control | `GET /api/graph` |
-| `speccomments.go` / `commentrelay.go` | Inline spec comments and the coordination relay | `GET/POST /api/spec-comments`, `GET /api/spec-comments/stream`, `GET /api/coordination/status`, `POST /api/coordination/opt-in` |
+## The Console
 
-## Structured Logging
+`frontend/src` has one folder for each screen or feature: `board`, `task`, `chat`, `plan`, `files`, `mission`, `routines`, `analytics`, `settings` and more. Each holds its components, functions and tests. Under them are three folders that know no feature, which a test checks:
 
-The `internal/logger` package provides named loggers built on `log/slog`:
+- `api` talks to the server. The types of most answers are written from the Go code into `types.gen.ts`; `types.ts` has the ones that are kept by hand.
+- `lib` has functions without a screen, such as the formats of numbers and the words for states.
+- `ui` has the parts that all screens are built from: dialogs, menus, how something loads (`useResource`), and how something is sent (`useAction`).
 
-| Logger | Component tag | Used by |
-|---|---|---|
-| `logger.Main` | `main` | CLI startup, server lifecycle, shutdown |
-| `logger.Runner` | `runner` | Orchestration, turn loop, commit pipeline |
-| `logger.Store` | `store` | Task persistence, state transitions |
-| `logger.Git` | `git` | Worktree and git operations |
-| `logger.Handler` | `handler` | HTTP request handling, automation watchers |
-| `logger.Recovery` | `recovery` | Orphaned task recovery on startup |
-| `logger.Prompts` | `prompts` | System prompt template management |
+`stores` holds what several screens need from the server, such as the tasks and the open workspace. `shell` is the frame around the pages, and `harness` shows the output of agents. `router.ts` lists the pages: the console on the user's computer has one list, the public site in `site` has another, and the page that the server sends says which one counts.
 
-`logger.Init(format)` configures all loggers. Two formats are supported:
-- **`"text"`** (default), Human-friendly output with ANSI colors (when stdout is a terminal), aligned columns: timestamp, 3-char level badge, 8-char component, source file:line, bold message, dim key=value pairs. Respects `NO_COLOR` and `TERM=dumb`.
-- **`"json"`**, Structured JSON via `slog.NewJSONHandler`, suitable for log aggregation.
+The board does not ask again and again for tasks. `shell/useLiveTasks.ts` opens one stream, which sends all tasks once and every change after that.
 
-`logger.Fatal(msg, args...)` prints a user-friendly error to stderr and exits with code 1 (used for startup errors, not for runtime failures).
+## Seeing What Happens
 
-## Cross-Cutting Concerns
+- **The log** goes to standard output. `internal/logger` has one logger for each part, so each line names where it comes from. `--log-format json` writes it for programs.
+- **The events of a task** say everything that happened to it, and can be read in the console or with `GET /api/tasks/{id}/events`.
+- **The files of a task** hold the raw output of each turn, see [Where the Files Are](data-and-storage.md#where-the-files-are).
+- **Metrics** are at `/metrics`, see the [metrics reference](api-and-transport.md#metrics-reference).
 
-**Concurrency**, `Store.mu` for task map integrity; `Runner.worktreeMu` for filesystem ops; per-repo mutex for rebase serialization; per-task mutex for oversight generation. See [Data & Storage](data-and-storage.md) for the concurrency model.
+## Where to Start
 
-**Recovery**, On startup, `RecoverOrphanedTasks` settles `in_progress` and `committing` tasks from the state of their worktrees and repositories.
-
-**Security**, API key + cookie/JWT auth, SSRF-hardened gateway URLs, path traversal guards, CSRF protection, request body size limits, superadmin gating for admin routes.
-
-**Circuit breakers**, Per-watcher exponential backoff suppresses individual automation loops on failure; an agent-launch circuit breaker blocks launches when a CLI is unavailable. See [Automation](../guide/automation.md).
-
-**Observability**, SSE event streams, append-only trace timeline per task, span timing, Prometheus-compatible metrics. See [API & Transport](api-and-transport.md) for the metrics reference.
-
-**Middleware**, See [API & Transport](api-and-transport.md) for the middleware chain.
-
-**Harness routing**, See [Workspaces & Configuration](workspaces-and-config.md) for per-activity harness and model routing.
-
-**Graceful shutdown**, See [API & Transport](api-and-transport.md) for the shutdown sequence.
-
-## See Also
-
-- [Development Setup](development.md), building from source, tests, make targets, releases
-- [Data & Storage](data-and-storage.md), persistence, models, migrations, search index
-- [Task Lifecycle](task-lifecycle.md), states, turn loop, dependencies, board context
-- [Git Operations](git-worktrees.md), worktrees, commit pipeline, branch management
-- [Workspaces & Configuration](workspaces-and-config.md), workspace manager, AGENTS.md, harnesses, templates
-- [API & Transport](api-and-transport.md), HTTP routes, SSE, metrics, middleware
-- [Automation](automation.md), watchers, auto-retry, circuit breakers
+| To change | Begin at |
+|---|---|
+| a route | `internal/apicontract/routes.go` and the table in `internal/cli/endpoints.go`, then `make api-contract` |
+| a field of a task | `internal/store/models.go`, then `go generate ./internal/store/`; a new meaning of old files needs a [migration](data-and-storage.md#migration-system) |
+| what a run does | `Run` and `takeTurns` in `internal/runner/execute.go` |
+| the commit | `internal/runner/commit.go` |
+| how an agent is started | `runOn` in `internal/runner/agent.go`, `internal/executor/host.go` |
+| the automation | [Adding a Watcher](automation.md#adding-a-watcher) |
+| a harness | [Adding one](agent-graph-runtime.md#adding-one) |
+| a prompt | `internal/prompts`, see [Prompts](workspaces-and-config.md#prompts) |
+| a setting | `internal/envconfig`, see [Settings](workspaces-and-config.md#settings) |
+| the sign-in | `internal/cli/signin.go`, `internal/cli/middleware.go`, `internal/auth` |
+| a screen | its folder in `frontend/src` |

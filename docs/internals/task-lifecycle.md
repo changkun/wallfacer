@@ -1,398 +1,193 @@
 # Task Lifecycle
 
-## State Machine
+This page follows one task from the moment it is created until it is done, failed or cancelled. You learn which states it can be in, what one run of its agent consists of, what a person or the automation can do with it, and what happens when something goes wrong.
 
-Tasks progress through a well-defined set of states. Every transition is recorded as an immutable event in `data/<uuid>/traces/`.
+The states are defined in `internal/store/models.go`, a run is carried out by `internal/runner`, and the actions of a person arrive in `internal/handler/tasks.go` and `internal/handler/execute.go`. To follow a run in the code, start at `Run` in `internal/runner/execute.go`.
+
+## State Machine
 
 ```mermaid
 stateDiagram-v2
     [*] --> backlog
-
-    backlog --> in_progress : drag / autoimplement
-
-    in_progress --> in_progress : auto-continue
-    in_progress --> waiting : end_turn / limit reached
-    in_progress --> failed : error
-    in_progress --> backlog : reset
-    in_progress --> cancelled : cancel
-
-    committing --> done : commit ok
-    committing --> failed : commit fail
-
-    waiting --> in_progress : feedback / test
-    waiting --> committing : mark done
-    waiting --> cancelled : cancel
-
-    failed --> backlog : retry / auto_retry
-    failed --> cancelled : cancel
-
-    done --> cancelled : cancel
-    cancelled --> backlog : retry
-
-    note right of waiting
-        sync: rebase onto default branch
-    end note
-    note right of failed
-        sync: rebase onto default branch
-    end note
-    note right of done
-        archived flag can be set
-    end note
-    note right of cancelled
-        archived flag can be set
-    end note
+    backlog --> in_progress : start
+    in_progress --> waiting : the agent has finished, or a limit is reached
+    in_progress --> failed : error or timeout
+    waiting --> in_progress : feedback, resume, test, sync
+    waiting --> committing : done
+    committing --> done : the work is in your branch
+    committing --> failed : it could not be merged
+    failed --> in_progress : resume, sync
+    failed --> backlog : retry
 ```
 
-Transition labels are shortened for legibility. In full:
+The drawing leaves out cancelling and retrying, which the table has.
 
-| Transition | Trigger |
-|---|---|
-| `backlog` to `in_progress` | User drag, or autoimplement promoting a backlog card |
-| `in_progress` to `in_progress` | `stop_reason` of `max_tokens` or `pause_turn`, auto-continued in the same session |
-| `in_progress` to `waiting` | `stop_reason` of `end_turn`, an empty/unknown `stop_reason`, or a cost or token limit reached |
-| `in_progress` to `failed` | Process error, agent error, or timeout |
-| `waiting` to `in_progress` | User feedback, or a test run (`IsTestRun`) |
-| `committing` to `done` / `failed` | Commit pipeline success or failure |
-| `failed` to `backlog` | Manual retry or auto-retry |
-
-## States
-
-| State | Description |
-|---|---|
-| `backlog` | Queued, not yet started |
-| `in_progress` | Host process running, agent executing |
-| `waiting` | Claude paused mid-task, awaiting user feedback |
-| `committing` | Transient: commit pipeline running after mark-done |
-| `done` | Completed; changes committed and merged |
-| `failed` | Process error, agent error, or timeout |
-| `cancelled` | Explicitly cancelled; worktree cleaned up, history preserved |
-
-**Note:** `archived` is a boolean flag (`Archived bool`) on the task, not a separate state. Tasks in `done` or `cancelled` state can have `Archived = true`, which moves them to the Archived column in the UI. The state machine has exactly 7 states (`backlog`, `in_progress`, `waiting`, `committing`, `done`, `failed`, `cancelled`).
-
-## Turn Loop
-
-Each pass through the loop in `internal/runner/execute.go` (`takeTurns()`):
-
-1. Increment turn counter
-2. Exec the selected CLI as a host process with the current prompt and session ID, using the task's git worktree as CWD
-3. Save raw stdout to `data/<uuid>/outputs/turn-NNNN.json`; stderr (if any) to `turn-NNNN.stderr.txt`
-4. Parse `stop_reason` from agent JSON output:
-
-| `stop_reason` | `is_error` | Result |
+| State | Meaning | Leaves it by |
 |---|---|---|
-| `end_turn` | false | Exit loop → `waiting` (awaiting review; auto-submit or user marks done to trigger commit pipeline) |
-| `max_tokens` | false | Auto-continue (next iteration, same session) |
-| `pause_turn` | false | Auto-continue (next iteration, same session) |
-| empty / unknown | false | Set `waiting`; block until user provides feedback |
-| any | true | Set `failed` with classified `FailureCategory` |
+| `backlog` | nobody works on it | start, cancel |
+| `in_progress` | an agent works on it, or its working copy is being updated | the end of the run, cancel |
+| `waiting` | the agent has stopped and a person has to decide | feedback, resume, test, sync, done, retry, cancel |
+| `committing` | its changes are being committed and merged | the end of the commit |
+| `done` | the work is in the branch of the user | retry |
+| `failed` | the run or the commit failed; the changes are kept | resume, sync, retry, cancel |
+| `cancelled` | stopped by a person; the changes are gone, the record stays | retry |
 
-5. Accumulate token usage (`input_tokens`, `output_tokens`, cache tokens, `cost_usd`)
-6. Record per-turn usage as `TurnUsageRecord`
-7. Check budget limits (`MaxCostUSD`, `MaxInputTokens`); if exceeded → `waiting` with `FailureCategory = budget_exceeded`
+`TaskMachine` in the store lists the moves that `UpdateTaskStatus` accepts and refuses all others. A few moves are made with `ForceUpdateTaskStatus` or a store method of their own, because they depend on more than the two states:
 
-## Session Continuity
+- `failed` to `in_progress`, for resume and sync
+- `waiting` to `done`, for a task that has no working copy and so nothing to commit
+- `committing` to `waiting`, when no commit message could be written or a working copy is missing
+- `waiting` or `done` to `backlog`, for a retry
+- the moves that settle a task after the server was stopped, see [Crash Recovery](#crash-recovery)
 
-Claude Code supports `--resume <session-id>` for session continuity. The first turn creates a new session; subsequent turns (auto-continue or post-feedback) pass the same session ID, preserving the full conversation context.
+Every change of state is also an event with its cause, see [Events](data-and-storage.md#events).
 
-Setting `FreshStart = true` on a task skips `--resume`, starting a brand-new session. This is what happens when a user retries a failed task.
+A task that is done or cancelled can be archived. That is a mark (`Archived`) and no state. A routine is stored as a task as well, but no agent ever runs it. See [Automation](automation.md#routines).
 
-## Feedback & Waiting State
+## Creating and Changing a Task
 
-When `stop_reason` is empty, Claude has asked a question or is blocked. The task enters `waiting`:
+A task is created by `POST /api/tasks`, or several at once by `POST /api/tasks/batch`. Both, and every later change, use the same checks in `internal/handler/task_settings.go`. All checks run before anything is stored. A value that cannot be used is refused with a message, and never corrected silently. A request creates everything it asks for or nothing.
 
-- Worktrees are **not** cleaned up, the git branch is preserved
-- User submits feedback via `POST /api/tasks/{id}/feedback`
-- Handler writes a `feedback` event to the trace log, then launches a new `runner.Run` goroutine using the existing session ID
-- The task resumes from exactly where it paused, with the feedback message as the next prompt
+After a task is stored, an agent writes a short title for it in the background, unless it has one.
 
-Alternatively, the user can mark the task done from `waiting`, which skips further Claude turns and jumps straight to the commit pipeline.
+`PATCH /api/tasks/{id}` changes a task. Its tags and dependencies can change at any time, and everything else while it is in the backlog. While it is waiting or has failed, its limits can change too: the time, the cost and the number of input tokens. The prompt can also be changed in a chat about the task while it is in the backlog or waiting, see [Task Prompts](plan-mode.md#chats-about-a-task).
 
-## Cancellation
+### Dependencies
 
-Any task in `backlog`, `in_progress`, `waiting`, or `failed` can be cancelled via `PATCH /api/tasks/{id}` with `{"status": "cancelled"}`. The handler:
+`DependsOn` lists tasks that must be done first. It holds back only the automatic start. A person can start a task before its dependencies are done.
 
-1. **Sets status to `cancelled`**. A run that is between two turns has no process to stop; it reads the status before it starts the next one.
-2. **Stops the agents**. Sends `SIGTERM`, escalating to `SIGKILL` after 5 s if the process is still running (`internal/executor/host.go`), and appends a `state_change` event.
-3. **Cleans up worktrees**, removes the git worktree and deletes the task branch, discarding all prepared changes.
-4. **Preserves history**, `data/<uuid>/traces/` and `data/<uuid>/outputs/` are left intact so execution logs, token usage, and the event timeline remain visible.
+- `AreDependenciesSatisfied` says yes only when every task in the list exists and is done. An ID that leads nowhere counts as not done.
+- Cancelling or deleting a task removes it from the lists of the tasks that wait for it, so they are not blocked forever.
+- A dependency that would make tasks wait for each other is refused.
+- In a batch, `depends_on_refs` can name tasks of the same batch by their `ref`. The store creates them in an order in which each comes after those it depends on.
 
-From `cancelled`, the user can retry the task (moves it back to `backlog`) to restart from scratch.
+## A Run
 
-Deleting a task takes the same steps in the same order. One that was `in_progress` is stored as cancelled as well, so that is what it is when it is restored. A task in `committing` cannot be deleted: its worktrees are in use.
+A run starts when a task goes to `in_progress`. It ends in `waiting` or `failed`, or in `done` for a run in the server's own process. It never merges the work of an agent that runs as a separate program. That happens later, when a person marks the task as done or the automation submits it.
 
-## Failure Categorization
+`Runner.Run` reads the task and chooses one of three ways:
 
-When a task transitions to `failed`, the runner classifies the failure into one of these categories:
+| Way | When | What runs |
+|---|---|---|
+| `takeTurns` | the task uses the usual fleet, `implement`, and every test | one agent, turn after turn |
+| `runSteps` | another fleet | the agents of the fleet in the order that the fleet gives |
+| `runInProcess` | an agentic fleet, or the harness `topos` | agents inside the server's process, see [Agents, Fleets and Harnesses](agent-graph-runtime.md) |
 
-| Category | Description |
+The rest of this section is about the first two. The time limit of the task, 60 minutes unless it is set, is for one run. A run that is started later has the full time again.
+
+### Before the Agent Starts
+
+The runner makes sure that the task has a working copy, a git worktree, of every folder of its workspace. [Worktrees & Git](git-worktrees.md) explains how it is created and repaired. When that fails, the task fails with `worktree_setup`.
+
+### One Turn
+
+A turn is one start of the harness and its answer. `turn` in `execute.go` does this:
+
+1. Write a fresh description of the board for the agent, see [Board Context](#board-context).
+2. Start the harness in the working copy, with the prompt and the session of the turn before.
+3. Store what it printed in `outputs/` and add its tokens and cost to the task.
+4. Store the answer, the session and any new commits.
+5. Decide what comes next, by the first line of this table that fits.
+
+| The turn ended with | What happens |
 |---|---|
-| `timeout` | Per-turn timeout exceeded |
-| `budget_exceeded` | Cost or token budget limit reached |
-| `worktree_setup` | Git worktree creation failed |
-| `container_crash` | Host process exited unexpectedly (legacy category name) |
-| `agent_error` | Agent reported an error in its output |
-| `sync_error` | Rebase/sync operation failed |
-| `model_credential_missing` | In-process (`topos`) run refused before worktree setup because no model credential is configured |
-| `unknown` | Unclassifiable failure |
+| a session that the harness does not know any more, or no output in an earlier session | the agent starts again in a new session, with the whole task and what it was last asked |
+| more cost or tokens than the task allows | `waiting`, with the category `budget_exceeded` |
+| an error, a crash or the time limit | `failed`, with a category |
+| `max_tokens` or `pause_turn` as the reason to stop | the next turn begins in the same session |
+| any other answer | `waiting`, and a summary is written in the background |
 
-The category is stored in `Task.FailureCategory` and included in `RetryRecord` when the task is reset for retry.
+An answer that was cut off at `max_tokens` also turns off the automatic start of tasks for this workspace until it is turned on again or the server restarts.
 
-## Auto-Retry
+### A Run With Several Agents
 
-A run that fails ends as `failed` with its `FailureCategory`. The auto-retry watcher (`StartAutoRetrier`) then puts the task back in `backlog` when a retry can help:
+In a fleet other than `implement`, the runner starts each agent in turn, and agents that the fleet runs together at the same time. Each start counts as a turn. An agent gets the task's prompt, or the answer of an earlier agent when the fleet names one. Steps that write a title, a summary or a commit message are skipped, because the runner does that itself. The task ends in `waiting`. Feedback or a retry begins with the first agent again.
 
-1. The category is `container_crash`, `sync_error` or `worktree_setup`.
-2. The task has retries left for that category. `AutoRetryBudget` starts at two for the first two and at one for the third, and each retry spends one.
-3. `AutoRetryCount`, the number of automatic retries in all, is below `constants.MaxAutoRetries` (3).
-4. After a crash, agents can be started at all (the launch circuit breaker is closed).
+## What a Person Can Do
 
-`Store.AutoRetryTask` checks and spends in one change. Automatic retries never grant new ones; a retry by a person does.
+| Action | Allowed from | What it does |
+|---|---|---|
+| start | `backlog` | Refused when the workspace already runs as many tasks as it may. |
+| feedback | `waiting` | The agent continues in its session with the message as the prompt. An earlier test result or review is cleared. |
+| resume | `failed`, `waiting` | The agent continues in its session. Refused without a session, or when the task has used up its cost or tokens. |
+| test | `waiting` | See [Test Verification](#test-verification). |
+| review | `waiting` | Other agents question the work, see [Automation](automation.md#review). |
+| sync | `waiting`, `failed` | The newest changes of the main branch are brought into the working copy, see [Worktrees & Git](git-worktrees.md#sync). |
+| done | `waiting` | The [commit pipeline](git-worktrees.md#commit-pipeline) starts. |
+| retry | `done`, `failed`, `waiting`, `cancelled` | The task goes back to the backlog, see below. |
+| cancel | `backlog`, `in_progress`, `waiting`, `failed` | See below. |
+| delete | all but `committing` | A running task is cancelled first. It can be restored for some days, see [Deleting and Restoring](data-and-storage.md#deleting-and-restoring). |
 
-## Retry History
+Feedback, resume and sync do not wait for a free place. They work on something that has already begun.
 
-Each time a task is reset for retry (manual or automatic), a `RetryRecord` is appended to `Task.RetryHistory`:
+**Cancel** stores the new state first and stops the agents afterwards. In this order a run that is between two turns sees the state and does not start another. Then the working copies and the branch of the task are removed. The events and outputs stay. Cancelling a routine cancels the tasks it has created that are still open, and turns it off.
 
-```
-RetryRecord {
-  RetiredAt        time.Time
-  Prompt           string
-  Status           TaskStatus
-  Result           string           // truncated to 2000 chars
-  SessionID        string
-  Turns            int
-  CostUSD          float64
-  FailureCategory  FailureCategory
-}
-```
+**Retry** puts a record of the attempt into `RetryHistory`, clears the result and the test, and grants a new budget for automatic retries. The working copy and the session stay, so the next run finds the changes and the agent remembers them. A retry with `fresh_start` drops both, and the task begins again from the main branch.
 
-The list is capped at `DefaultRetryHistoryLimit` (10) entries. This allows operators to inspect the history of failed attempts.
+### Session Continuity
 
-## Title Generation
+The harness keeps a conversation and names it with a session ID. The next turn passes this ID on, so the agent remembers what it did. When the harness has lost the session, the agent starts a new one and is told the whole task again. A test always has a session of its own, and the session of the work stays on the task.
 
-When a task is created, a background goroutine (`runner.GenerateTitle`) runs a lightweight host process to generate a short title from the prompt. Titles are stored on the task and displayed on the board cards instead of the full prompt text. `POST /api/tasks/generate-titles` can retroactively generate titles for older untitled tasks.
+## Failure Categories
 
-## Prompt Refinement
+A failed task has a category that says why. It decides whether a retry can help. `failTask` in `internal/runner/failures.go` is the only place where a run lets a task fail. It stores the reason before the state, because others react to the state. It does nothing when the task was cancelled in the meantime or the server is stopping.
 
-The prompt of a task that has not started is worked on in a task-mode chat in Plan. The user talks about the task, and a reply that marks a new prompt replaces the one of the task. The `prompt_round` event keeps the old prompt, so that the round can be undone. See [Plan Mode](plan-mode.md) for how a reply marks the prompt.
+| Category | Meaning |
+|---|---|
+| `timeout` | The run took longer than the task allows. |
+| `budget_exceeded` | The cost or token limit is reached. The task is `waiting`, with this as the reason. |
+| `worktree_setup` | No working copy could be made, or it was gone after a restart. |
+| `container_crash` | The program of the agent ended with an error code or without output. |
+| `agent_error` | The agent reported an error itself. |
+| `sync_error` | The working copy could not be updated. |
+| `model_credential_missing` | A run in the server's process had no API key. Nothing was started. |
+| `unknown` | Anything else. |
+
+A commit that fails sets no category. The reason is on the timeline.
+
+### Auto-Retry
+
+A failed task goes back to the backlog by itself when three things hold. Its category is `container_crash`, `sync_error` or `worktree_setup`. It has a retry left for this category: two for each of the first two and one for the third. And it has been retried by itself fewer than three times in all. After a crash, the launch breaker must also allow a new agent, see [Automation](automation.md#circuit-breakers).
+
+`Store.AutoRetryTask` checks and spends a retry in one step. Only a retry by a person grants new ones. Automatic retries happen even when the switch for the automatic start is off. The task then stays in the backlog until someone starts it.
 
 ## Test Verification
 
-Once a task has reached `waiting` (Claude finished but the user hasn't committed yet), a test verification agent can be triggered to check whether the implementation meets acceptance criteria.
+A test is a second run of a waiting task with another agent, in a new session. It gets the prompt, the acceptance criteria, the answer of the first agent and the diff. During the test the task is `in_progress` with `IsTestRun` set. When it ends, the task is `waiting` again, and `LastTestResult` holds the verdict:
 
-```
-POST /api/tasks/{id}/test
-  body: { criteria?: string }   // optional additional acceptance criteria
-  ↓
-  Sets IsTestRun = true, clears LastTestResult.
-  Transitions waiting → in_progress.
-  Launches a fresh host process (separate session, no --resume) with a test prompt.
+- **pass** or **fail** comes from the answer. The patterns that the user gave the task are tried first, those for a failure before those for a pass. Otherwise the last line that ends with PASS or FAIL counts. An answer without a verdict counts as a failure, so nothing is merged on the strength of it.
+- **unknown** means that the test agent failed or was cut off by a limit. This says nothing about the work. No automation acts on it.
 
-Test agent runs (IsTestRun = true):
-  Process executes: inspect code, run tests, verify requirements.
-  Agent must end its response with **PASS** or **FAIL**.
+A failed test keeps the answer as feedback in `PendingTestFeedback` and raises `TestFailCount`. When the automatic start is on, the agent of the task gets this feedback and tries again, until three tests in a row have failed. A verdict that finished counts even when the test went over the limit of the task.
 
-On end_turn, also when the budget is spent:
-  parseTestVerdict() reads the task's custom patterns, then the last line of the
-  answer that ends with PASS or FAIL. An answer without a verdict counts as "fail".
-  Records verdict in LastTestResult.
-  Transitions in_progress → waiting (no commit).
-
-When the agent fails, or the budget cuts it off:
-  The task keeps the implementation's Result and SessionID.
-  Records "unknown". No automation acts on it: the task waits for its user.
-  Transitions in_progress → waiting, with an error event that says why.
-  Test output is shown separately from implementation output in the task detail panel.
-```
-
-The test verdict is displayed as a badge on the task card and in the task detail panel. Multiple test runs are allowed; each overwrites the previous verdict. The `TestRunStartTurn` field records which turn the test started so the UI can split implementation vs. test output.
-
-After reviewing the verdict, the user can:
-- Mark the task done (commit pipeline runs) if the verdict is PASS
-- Provide feedback to fix issues, then re-test
-- Cancel the task
-
-**Review supersedes the test agent** when the `review` runtime toggle is on and the task has a `SessionID` to fork from (`reviewSupersedesTest`, `internal/handler/tasks_autoimplement.go`). For such tasks the auto-tester skips the task and the auto-submitter gates on a clean review (`ReviewOutcome == "clean"`) instead of `LastTestResult`. Session-less tasks always fall back to the test agent.
-
-## Autoimplement
-
-Seven background watchers drive the autonomous pipeline: auto-promoter, auto-retrier, routine engine, waiting-sync, auto-tester, auto-submitter, and auto-review. Auto-push is applied inside the commit pipeline, not by a watcher. See [Automation](automation.md).
+If the working copy changes after a test, for example because a sync had to resolve a conflict, the verdict is dropped.
 
 ## Board Context
 
-Before each turn the runner writes a `board.json` manifest of all non-archived tasks to a host directory (the BoardDir) and passes its path to the agent via the `WALLFACER_BOARD_JSON` environment variable (`internal/runner/{container.go,execute.go}` `writeBoardDir`). The current task is marked `"is_self": true`. This gives agents cross-task awareness to avoid conflicting changes with sibling tasks. The manifest is refreshed before every turn.
+Each agent is told what else is on the board, so that it does not work against another task. Before each turn the runner writes a file `board.json` to a temporary directory and passes its path in the variable `WALLFACER_BOARD_JSON`. The code is in `internal/runner/board.go`.
 
-When `MountWorktrees` is enabled on a task, eligible sibling worktree paths are written to a sibling manifest in the same BoardDir and surfaced to the agent via `WALLFACER_SIBLING_WORKTREES_JSON`.
+The file has every task that is not archived and shares a folder with this one. The task's own entry (`is_self`) is complete. Of the others it has the first 500 characters of the prompt and the first 1,000 of the result. Session IDs are left out, so that no agent can enter the session of another. A file above 64 KiB is still written, and the server logs a warning.
 
-## Data Models
+If the user allowed it for the task, the agent also learns where the working copies of these tasks are, see [Sibling Worktree Access](git-worktrees.md#sibling-worktree-access).
 
-See [Data & Storage](data-and-storage.md) for data model definitions.
-
-## Persistence
-
-See [Data & Storage](data-and-storage.md).
+`GET /api/tasks/{id}/board` returns the file as this task would get it.
 
 ## Crash Recovery
 
-When a store opens, `Runner.RecoverOrphanedTasks` in `runner/recovery.go` settles the tasks that a server stop interrupted. Agents are children of the server and are not picked up again.
+An agent is a child process of the server and ends with it. A task that was under way when the server stopped is settled the next time its workspace is opened, by `RecoverOrphanedTasks` in `internal/runner/recovery.go`.
 
-| Status at restart | Condition | Outcome |
+| State before | Situation | State after |
 |---|---|---|
-| `committing` | every repository of the task holds its work: the worktree is clean and has no commit that the main branch lacks, or the worktree is gone and the merge is on record | `done` |
-| `committing` | otherwise | `failed`, with an `error` event that names the repository. The worktrees stay. |
-| `in_progress` | the worktrees exist | `waiting`, so the user can review the partial output |
-| `in_progress` | a worktree is missing | `failed` with `FailureCategory = worktree_setup` |
+| `in_progress` | the working copies are there | `waiting`, so that a person can look at what was done and continue |
+| `in_progress` | a working copy is missing | `failed` with `worktree_setup` |
+| `committing` | every repository has the work of the task | `done` |
+| `committing` | otherwise | `failed`; an event names the repository, and the working copies stay |
 
-**Why `waiting` instead of `failed` for an interrupted run?**
-The task may have produced useful partial output. Moving to `waiting` lets the user inspect results and choose the next action (resume with feedback, mark as done, or cancel) rather than forcing a retry from scratch.
-
-## Oversight Generation
-
-See [Automation](automation.md).
-
-## Output Truncation
-
-Server-side output truncation is controlled by `WALLFACER_MAX_TURN_OUTPUT_BYTES` (default 8 MB). When a turn's stdout or stderr exceeds this limit, the output is truncated and a sentinel is appended. Truncated turn numbers are recorded in `Task.TruncatedTurns` so the UI can surface warnings.
-
----
-
-## Storage Layer Deep-Dive
-
-See [Data & Storage](data-and-storage.md).
-
-## Migration System
-
-See [Data & Storage](data-and-storage.md).
-
-## Search Index
-
-See [Data & Storage](data-and-storage.md).
-
-## Soft Delete Implementation
-
-See [Data & Storage](data-and-storage.md).
-
----
-
-## Dependency Resolution
-
-Tasks can declare dependencies on other tasks via `DependsOn []string` (a list of task UUID strings). A task with unsatisfied dependencies is not eligible for auto-promotion, even when capacity is available.
-
-### Checks When Tasks Are Created or Changed
-
-`POST /api/tasks`, `POST /api/tasks/batch` and `PATCH /api/tasks/{id}` take the same settings and check them in the same place (`checkSettings` and `checkDependencies` in `internal/handler/task_settings.go`). A value that cannot be used is refused, never dropped or corrected: a time limit outside 0 to 1440 minutes, a negative cost or token limit, an unknown agent, activity or flow, an agent that is not signed in, a pattern that does not compile, a dependency that does not exist, and a dependency that would make tasks wait for each other. Every check runs before anything is stored, so a refused request creates no task. A change is one save (`Store.EditTask`): it is made as a whole or not at all.
-
-A task is created with everything the request asks for in one write. The tasks of a batch are created all or not at all (`Store.CreateTasks`).
-
-#### Dependencies Within a Batch
-
-Each task of a batch may carry a `ref`, a name that is unique within the batch. `depends_on_refs` holds such names and IDs of existing tasks. The handler sorts the tasks so that each comes after those it depends on (Kahn's algorithm). When no such order exists, the answer is 422 `task_dependency_cycle` and `details.cycle` names the tasks involved. For every other refusal `details.ref` names the task it is about, or its place in the batch when it has no name.
-
-An existing task cannot depend on one that is not created yet, so a new task can close a cycle only within its batch. For `PATCH` the check follows the dependencies of every task, archived ones included.
-
-The response has the tasks in the order they were sent, and `ref_to_id` maps each name to the ID it was given.
-
-### Dependency Satisfaction Check
-
-`AreDependenciesSatisfied` (in `internal/store/tasks_update.go`) is the authoritative dependency gate:
-
-```go
-func (s *Store) AreDependenciesSatisfied(ctx context.Context, id uuid.UUID) (bool, error) {
-    // Under RLock:
-    for each depStr in task.DependsOn:
-        parse UUID (malformed → unsatisfied)
-        lookup in s.tasks (missing → unsatisfied, conservative)
-        if dep.Status != TaskStatusDone → unsatisfied
-    return true (all deps done)
-}
-```
-
-Conservative semantics: a malformed UUID or a deleted dependency is treated as unsatisfied to avoid silent unblocking.
-
-### Dependency in Auto-Promoter
-
-The auto-promoter (`tryAutoPromote` in `internal/handler/tasks_autoimplement.go`) checks dependencies as part of candidate selection:
-
-1. Lists all backlog tasks sorted by position.
-2. For each candidate, calls `AreDependenciesSatisfied`, skips if any dependency is not `done`.
-3. Also checks `ScheduledAt`, skips if the scheduled time is in the future.
-4. Promotes the highest-priority eligible candidate.
-
----
-
-## Board Context Generation
-
-Board context gives each running agent visibility into sibling tasks on the board, enabling cross-task coordination and conflict avoidance.
-
-### What Board Context Contains
-
-The board context is a `BoardManifest` JSON file written to a host BoardDir and handed to the agent by path via `WALLFACER_BOARD_JSON` (see [Board Context](#board-context) above):
-
-```go
-type BoardManifest struct {
-    GeneratedAt time.Time   `json:"generated_at"`
-    SelfTaskID  string      `json:"self_task_id"`
-    Tasks       []BoardTask `json:"tasks"`
-}
-```
-
-Each `BoardTask` entry includes:
-
-| Field | Description |
-|---|---|
-| `id` | Full UUID string |
-| `short_id` | First 8 characters of the UUID |
-| `title` | Task display title |
-| `prompt` | Task prompt (truncated to 500 chars for siblings) |
-| `status` | Current task status |
-| `is_self` | `true` for the task's own entry |
-| `turns` | Turn count (0 for siblings to reduce noise) |
-| `result` | Last result text (truncated to 1000 chars for siblings) |
-| `stop_reason` | Last stop reason |
-| `usage` | Token/cost usage |
-| `branch_name` | Git branch name |
-| `worktree_mount` | Folder of the first repository of an eligible sibling |
-| `created_at` / `updated_at` | Timestamps |
-
-`SessionID` is deliberately excluded from `BoardTask` to prevent session hijacking between tasks.
-
-### How Board Context Is Assembled
-
-`generateBoardContextAndMounts` in `internal/runner/board.go` produces both the `board.json` bytes and the sibling worktree mount map:
-
-1. Lists all non-archived tasks via `store.ListTasks`.
-2. Builds the set of workspace repo paths the self task operates on.
-3. Filters siblings to only those sharing at least one workspace.
-4. For the self task: includes full `Prompt`, `Result`, and `Turns`.
-5. For siblings: truncates `Prompt` to 500 chars, `Result` to 1000 chars, zeros `Turns`.
-6. Determines eligible sibling worktree mounts (tasks in `waiting`, `failed`, or `done` with extant worktree directories).
-7. Marshals to JSON with indent; logs a warning if the manifest exceeds 64 KB.
-
-### Worktree Mounts
-
-When `MountWorktrees` is enabled, eligible sibling worktree paths are written to a sibling manifest in the BoardDir and surfaced to the agent via `WALLFACER_SIBLING_WORKTREES_JSON`. Eligibility is determined by `canMountWorktree`:
-
-- `waiting` or `failed` tasks: always eligible.
-- `done` tasks: eligible only if at least one worktree directory still exists on disk.
-- `backlog`, `in_progress`, `cancelled`: not eligible (no worktree, actively modified, or cleaned up).
-
-### API Endpoints
-
-- `GET /api/tasks/{id}/board`, Returns the `BoardManifest` as it appears to a specific task (with that task marked `is_self: true`).
-- `GET /api/debug/board`, Returns the `BoardManifest` as seen by a hypothetical new task (no task marked as self, `selfTaskID` = `uuid.Nil`).
-
----
-
-## Task Summaries
-
-See [Data & Storage](data-and-storage.md).
-
----
+A test that was interrupted ends without a verdict.
 
 ## See Also
 
-- [Internals Index](internals.md), Overview and reading order for all internals docs
-- [Architecture](architecture.md), System design, component overview, and design decisions
-- [Data & Storage](data-and-storage.md), Data models, persistence, storage layer, migrations, search index, soft delete, task summaries
-- [Automation](automation.md), Autoimplement, oversight generation, scheduled routines
-- [Git Worktrees](git-worktrees.md), Worktree lifecycle, branch naming, cleanup
-- [API & Transport](api-and-transport.md), HTTP routes, SSE, metrics, middleware
+- [Data & Storage](data-and-storage.md): the fields of a task and its files
+- [Worktrees & Git](git-worktrees.md): the working copy, the commit and the sync
+- [Automation](automation.md): what starts, tests, submits and retries tasks without a person
+- [API & Transport](api-and-transport.md): the routes for each action

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // What Wallfacer does by itself in the workspace, each with its switch.
+import { computed } from 'vue';
 import { api } from '../api/client';
 import AppSwitch from '../ui/AppSwitch.vue';
 import { useAction } from '../ui/action';
@@ -7,6 +8,8 @@ import { useConfigStore } from '../stores/config';
 import { AUTOMATION, type Automation } from './automation';
 
 const config = useConfigStore();
+// Reviews do not run on every system.
+const possible = computed(() => AUTOMATION.filter((a) => a.id !== 'review' || config.server?.review_supported !== false));
 const saving = useAction(async (id: Automation, on: boolean) => {
   await api('PUT', '/api/config', { [id]: on });
   await config.load();
@@ -15,7 +18,7 @@ const saving = useAction(async (id: Automation, on: boolean) => {
 
 <template>
   <ul class="automation-switches">
-    <li v-for="a in AUTOMATION" :key="a.id">
+    <li v-for="a in possible" :key="a.id">
       <span>
         <span class="row-title">{{ a.label }}</span>
         <span class="row-help">{{ a.help }}</span>
