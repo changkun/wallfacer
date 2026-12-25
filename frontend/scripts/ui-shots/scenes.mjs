@@ -15,6 +15,7 @@ const choose = (name) => (page) => page.getByRole('combobox', { name }).click();
 const keys = (...all) => async (page) => { for (const k of all) await page.keyboard.press(k); };
 const steps = (...all) => async (page) => { for (const s of all) await s(page); };
 
+const search = keys('ControlOrMeta+k');
 const write = (text) => (page) => page.getByRole('textbox', { name: 'Message', exact: true }).fill(text);
 
 // On a phone the list of the chats is behind a button.
@@ -164,7 +165,11 @@ export const SCENES = {
   'settings-about': { at: '/settings?tab=about' },
   unknown: { at: '/no-such-page' },
 
-  search: { at: '/board', open: async (page) => { await page.keyboard.press('ControlOrMeta+k'); await page.keyboard.type('re'); } },
+  search: { at: '/board', before: answering, open: search },
+  'search-type': { at: '/board', open: steps(search, (page) => page.getByRole('radio', { name: 'Artifacts' }).click()) },
+  'search-typed': { at: '/board', open: steps(search, (page) => page.keyboard.type('re')), settle: 900 },
+  'search-nothing': { at: '/board', open: steps(search, (page) => page.keyboard.type('zebra')), settle: 900 },
+  'search-actions': { at: '/board', open: steps(search, keys('Alt+Enter')) },
   shortcuts: { at: '/board', open: keys('?') },
   'chat-window': { at: '/board', open: press('Chat') },
   terminal: { at: '/board', open: press('Terminal'), settle: 800, foreign: '.xterm' },
