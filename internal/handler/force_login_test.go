@@ -199,3 +199,19 @@ func TestForceLogin_NonGETPassesThrough(t *testing.T) {
 		t.Fatalf("status = %d, want 204 (POST passes)", w.Code)
 	}
 }
+
+// The page comes back as it was asked for, without the server key of its
+// address.
+func TestForceLogin_LeavesTheKeyOut(t *testing.T) {
+	t.Parallel()
+	mw := newAuthHandler(t).ForceLogin(neverReached(t))
+
+	req := httptest.NewRequest(http.MethodGet, "/plan?spec=a.md&token=secret", nil)
+	req.Header.Set("Accept", "text/html")
+	w := httptest.NewRecorder()
+	mw.ServeHTTP(w, req)
+
+	if got, want := w.Header().Get("Location"), "/login?return_to=%2Fplan%3Fspec%3Da.md"; got != want {
+		t.Errorf("Location = %q, want %q", got, want)
+	}
+}

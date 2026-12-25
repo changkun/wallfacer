@@ -84,12 +84,18 @@ func shouldForceLogin(r *http.Request) bool {
 // loginRedirectURL returns the /login address that brings the browser back to
 // the page r asked for. The parameter is the one the sign-in client reads. A
 // request whose target names another host gets a plain /login, so the sign-in
-// can only end on this server.
+// can only end on this server. A server key in the target is left out, because
+// the session of the sign-in takes its place.
 func loginRedirectURL(r *http.Request) string {
 	page := r.URL.RequestURI()
 	u, err := url.Parse(page)
 	if err != nil || u.Host != "" || u.Scheme != "" || !strings.HasPrefix(page, "/") {
 		return "/login"
+	}
+	if query := u.Query(); query.Has("token") {
+		query.Del("token")
+		u.RawQuery = query.Encode()
+		page = u.RequestURI()
 	}
 	return "/login?" + url.Values{"return_to": {page}}.Encode()
 }
