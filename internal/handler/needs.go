@@ -25,12 +25,13 @@ import (
 // A need is why work goes no further before the person does something.
 type need struct {
 	about, why string
-	path       string // the page of the console on which they see it
+	path       string    // the page of the console on which they see it
+	from       time.Time // since when the work stands like this
 	// after is how long it has to last before they are told, where it may still
 	// end by itself.
 	after time.Duration
 
-	since time.Time
+	since time.Time // since when it is known here
 	told  bool
 }
 
@@ -43,14 +44,17 @@ const endsByItself = 10 * time.Minute
 const checksTake = 2 * time.Hour
 
 // wishes is what the person wants to be told while they do not look.
-type wishes struct{ waiting, failing bool }
+type wishes struct {
+	waiting, failing bool
+	day              envconfig.Morning
+}
 
 func readWishes(envFile string) wishes {
 	cfg, err := envconfig.Parse(envFile)
 	if err != nil {
 		logger.Handler.Warn("nobody is told what work needs, because the settings cannot be read", "error", err)
 	}
-	return wishes{waiting: cfg.NotifyWaiting, failing: cfg.NotifyFailing}
+	return wishes{waiting: cfg.NotifyWaiting, failing: cfg.NotifyFailing, day: cfg.NotifyDay}
 }
 
 // SetCrier has the person told over say when work needs them. Without it nobody is,
@@ -94,7 +98,7 @@ func (b *Board) tellNeeds(ctx context.Context, now time.Time) {
 		b.needs = nil
 		return
 	}
-	needs, first := b.needsNow(ctx), b.needs == nil
+	needs, first := b.needsNow(ctx, nil), b.needs == nil
 	var news []*need
 	for id, n := range needs {
 		n.since, n.told = now, first
@@ -129,22 +133,26 @@ func (b *Board) noticeAbout(title, text, path string) notice.Notice {
 	return notice.Notice{Title: title, Text: text + " · " + b.record().Label(), Path: path, Workspace: b.id}
 }
 
-// needsNow returns what needs the person at present, by the task or the folder.
-func (b *Board) needsNow(ctx context.Context) map[string]*need {
+// needsNow returns what needs the person at present, by the task or the folder. It is
+// about the tasks that they may see.
+func (b *Board) needsNow(ctx context.Context, who *store.Principal) map[string]*need {
 	needs := map[string]*need{}
-	lands := false
-	for _, t := range b.store.ListTasks(ctx, false) {
-		lands = lands || t.Status == store.TaskStatusCommitting
+	var lands time.Time // since when the first task of the line is accepted
+	for _, t := range b.store.TasksForPrincipal(ctx, who, false) {
+		if t.Status == store.TaskStatusCommitting && t.Landing != nil && (lands.IsZero() || t.Landing.AcceptedAt.Before(lands)) {
+			lands = t.Landing.AcceptedAt
+		}
 		if why, after := b.whyItNeedsPerson(&t); why != "" {
-			needs[t.ID.String()] = &need{about: t.Label(), why: why, after: after, path: "/board?task=" + t.ID.String()}
+			needs[t.ID.String()] = &need{about: t.Label(), why: why, from: t.UpdatedAt, after: after, path: pathOfTask(&t)}
 		}
 	}
-	if !lands {
+	if lands.IsZero() {
 		return needs
 	}
 	for _, folder := range b.Folders() {
 		if q := b.runner.Question(ctx, folder); q != nil {
 			needs[q.Folder] = needOfLine(q)
+			needs[q.Folder].from = lands
 		}
 	}
 	return needs

@@ -68,6 +68,8 @@ type Config struct {
 	// that a branch fails.
 	NotifyWaiting bool // WALLFACER_NOTIFY_WAITING
 	NotifyFailing bool // WALLFACER_NOTIFY_FAILING
+	// When they are told of their day.
+	NotifyDay Morning // WALLFACER_NOTIFY_DAY
 
 	// The GitHub App for the connection to GitHub, when it is not the public one.
 	GitHubURL      string // WALLFACER_GITHUB_URL, of a GitHub Enterprise Server
@@ -117,6 +119,7 @@ var knownKeys = []string{
 	"WALLFACER_TERMINAL_ENABLED",
 	"WALLFACER_NOTIFY_WAITING",
 	"WALLFACER_NOTIFY_FAILING",
+	"WALLFACER_NOTIFY_DAY",
 	"WALLFACER_GITHUB_URL",
 	"WALLFACER_GITHUB_CLIENT_ID",
 	"WALLFACER_GITHUB_APP",
@@ -258,6 +261,8 @@ func Parse(path string) (Config, error) {
 			cfg.NotifyWaiting = ParseBoolFlag(v)
 		case "WALLFACER_NOTIFY_FAILING":
 			cfg.NotifyFailing = ParseBoolFlag(v)
+		case "WALLFACER_NOTIFY_DAY":
+			cfg.NotifyDay = parseMorning(v)
 		}
 	}
 	cfg.OAuthToken = values["CLAUDE_CODE_OAUTH_TOKEN"]
@@ -436,6 +441,7 @@ type Updates struct {
 	TerminalEnabled      *string
 	NotifyWaiting        *string
 	NotifyFailing        *string
+	NotifyDay            *string
 	GitHubURL            *string
 	GitHubClientID       *string
 	GitHubApp            *string
@@ -470,6 +476,7 @@ func Update(path string, u Updates) error {
 		"WALLFACER_TERMINAL_ENABLED":        u.TerminalEnabled,
 		"WALLFACER_NOTIFY_WAITING":          u.NotifyWaiting,
 		"WALLFACER_NOTIFY_FAILING":          u.NotifyFailing,
+		"WALLFACER_NOTIFY_DAY":              u.NotifyDay,
 		"WALLFACER_GITHUB_URL":              u.GitHubURL,
 		"WALLFACER_GITHUB_CLIENT_ID":        u.GitHubClientID,
 		"WALLFACER_GITHUB_APP":              u.GitHubApp,

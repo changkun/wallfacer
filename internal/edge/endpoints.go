@@ -96,6 +96,7 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"PlanEvent":      {serve: e.agenda.PlanEvent},
 		"OpenEventNote":  {board: e.agenda.OpenEventNote},
 		"StreamNotices":  {serve: e.agenda.StreamNotices},
+		"GetDay":         {serve: e.core.GetDay},
 
 		// The calendars that the person has connected. Their secrets are on this
 		// computer.

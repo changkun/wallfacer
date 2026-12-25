@@ -142,6 +142,7 @@ type envConfigResponse struct {
 	ArchivedTasksPerPage int                                  `json:"archived_tasks_per_page"`
 	NotifyWaiting        bool                                 `json:"notify_waiting"` // tells the person when a task waits for them
 	NotifyFailing        bool                                 `json:"notify_failing"` // and when a branch fails
+	NotifyDay            envconfig.Morning                    `json:"notify_day"`     // and of their day, at this time
 }
 
 // sandboxTestResponse is the JSON body returned after running a sandbox
@@ -238,6 +239,7 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 		ArchivedTasksPerPage: archivedTasksPerPage,
 		NotifyWaiting:        cfg.NotifyWaiting,
 		NotifyFailing:        cfg.NotifyFailing,
+		NotifyDay:            cfg.NotifyDay,
 	})
 }
 
@@ -407,6 +409,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		TerminalEnabled      *bool                                `json:"terminal_enabled"`
 		NotifyWaiting        *bool                                `json:"notify_waiting"`
 		NotifyFailing        *bool                                `json:"notify_failing"`
+		NotifyDay            *envconfig.Morning                   `json:"notify_day"`
 	}](w, r)
 	if !ok {
 		return
@@ -472,6 +475,14 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if day := req.NotifyDay; day != nil {
+		if err := day.Validate(); err != nil {
+			fail(w, r, failSettingsDay, err)
+			return
+		}
+		updates.NotifyDay = new(day.String())
+	}
+
 	if err := envconfig.Update(h.envFile, updates); err != nil {
 		fail(w, r, failSettingsNotSaved, err)
 		return
@@ -520,6 +531,8 @@ var (
 		"This address cannot be used. Enter the full address of a public server, starting with https://.")
 	failSettingsSecretStore = newFailure(http.StatusUnprocessableEntity, "settings_secret_store_unknown",
 		"Keys are kept in the settings file or in the keychain of your system. Choose one of the two.")
+	failSettingsDay = newFailure(http.StatusUnprocessableEntity, "settings_day_invalid",
+		"This is not a time of day. Enter one like 08:30.")
 	failSettingsNotRead = newFailure(http.StatusInternalServerError, "settings_not_read",
 		"The settings could not be read. Check that the file can be read and, if your keys are in the keychain of your system, that it is unlocked.")
 	failSettingsNotTested = newFailure(http.StatusInternalServerError, "settings_not_tested",

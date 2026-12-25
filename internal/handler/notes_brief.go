@@ -4,12 +4,10 @@
 package handler
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"net/http"
-	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -85,8 +83,8 @@ func (w boardWork) Became(taskID string) string {
 
 // stateOf says how far a task is.
 func stateOf(t *store.Task) string {
-	if landings := t.Landings(); t.HasLanded() && len(landings) > 0 {
-		return "has landed on " + landings[len(landings)-1].At.Local().Format(dayOf)
+	if at := lastLanding(t); !at.IsZero() {
+		return "has landed on " + at.Local().Format(dayOf)
 	}
 	switch t.Status {
 	case store.TaskStatusBacklog:
@@ -110,20 +108,10 @@ const mostTold = 40
 
 // Landed names the tasks that have landed since, the latest first.
 func (w boardWork) Landed(since time.Time) []string {
-	type landed struct {
-		name string
-		at   time.Time
-	}
-	var all []landed
-	for _, t := range w.store.TasksForPrincipal(w.open, w.who, true) {
-		if landings := t.Landings(); t.HasLanded() && len(landings) > 0 && landings[len(landings)-1].At.After(since) {
-			all = append(all, landed{t.Label(), landings[len(landings)-1].At})
-		}
-	}
-	slices.SortFunc(all, func(a, b landed) int { return cmp.Or(b.at.Compare(a.at), cmp.Compare(a.name, b.name)) })
+	tasks := w.landedSince(w.open, w.who, since)
 	names := make([]string, 0, mostTold)
-	for _, l := range all[:min(len(all), mostTold)] {
-		names = append(names, fmt.Sprintf("“%s”, %s", l.name, l.at.Local().Format(dayOf)))
+	for _, t := range tasks[:min(len(tasks), mostTold)] {
+		names = append(names, fmt.Sprintf("“%s”, %s", t.Label(), lastLanding(&t).Local().Format(dayOf)))
 	}
 	return names
 }

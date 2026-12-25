@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -169,8 +170,10 @@ func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspac
 // caller returns the person whose workspaces a request sees and who owns those
 // that it creates. It is nil for a caller who is not signed in, who sees all of
 // them, on this computer as well as on a server.
-func (h *Handler) caller(r *http.Request) *workspace.Principal {
-	if p := principalFromRequest(r); p != nil {
+func (h *Handler) caller(r *http.Request) *workspace.Principal { return callerFrom(r.Context()) }
+
+func callerFrom(ctx context.Context) *workspace.Principal {
+	if p := principalFrom(ctx); p != nil {
 		return &workspace.Principal{Sub: p.Sub, OrgID: p.OrgID}
 	}
 	return nil

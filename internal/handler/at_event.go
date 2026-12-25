@@ -86,13 +86,10 @@ func writtenUp(n notes.Note) string {
 			open++
 		}
 	}
-	switch open {
-	case 0:
+	if open == 0 {
 		return "The note is written up"
-	case 1:
-		return "The note is written up, with 1 thing to decide"
 	}
-	return fmt.Sprintf("The note is written up, with %d things to decide", open)
+	return "The note is written up, with " + thingsToDecide(open)
 }
 
 // startPlanned makes the task of a plan. Its date is now, so it starts as soon as there

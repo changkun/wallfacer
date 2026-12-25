@@ -364,6 +364,33 @@ export interface Daily {
 }
 
 /**
+ * A Day is what the person should look at besides their events, over all their
+ * workspaces.
+ */
+export interface Day {
+  /** work that goes no further without them, the longest wait first */
+  waiting: DayItem[] | null;
+  /** notes with proposals that nobody has decided on, the latest first */
+  to_decide: DayItem[] | null;
+  /** tasks that have landed since yesterday began, the latest first */
+  landed: DayItem[] | null;
+  /** the workspaces of which something could not be read */
+  unread: string[] | null;
+}
+
+/** A DayItem is a task, a repository or a note in a [Day]. */
+export interface DayItem {
+  workspace: string;
+  title: string;
+  /** why it is here; empty for what has landed */
+  text: string;
+  /** the page of the console on which it is */
+  path: string;
+  /** since when */
+  at: string;
+}
+
+/**
  * DefinitionProblem is a file of the user's that defines no agent or flow until
  * it is repaired. The others are not affected.
  */
@@ -449,6 +476,8 @@ export interface EnvConfig {
   notify_waiting: boolean;
   /** and when a branch fails */
   notify_failing: boolean;
+  /** and of their day, at this time */
+  notify_day: Morning;
 }
 
 /** A Person takes part in an event. */
@@ -879,6 +908,17 @@ export interface Message {
 
 /** MessageTopic is what a message of Wallfacer is about. */
 export type MessageTopic = 'check' | 'conflict' | 'files' | 'test';
+
+/**
+ * A Morning is the time of day at which the person is told of their day, by the clock of
+ * the computer. Without a time they are not.
+ */
+export interface Morning {
+  /** "08:30" */
+  at: string;
+  /** 0 is Sunday; empty for every day */
+  days?: number[];
+}
 
 /** A NamePatch gives a person or an organization another name. */
 export interface NamePatch {

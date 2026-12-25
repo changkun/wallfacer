@@ -1036,6 +1036,11 @@ var Routes = []Route{
 		Tags:        []string{"schedule", "notes"},
 	},
 	{
+		Method: http.MethodGet, Pattern: "/api/day", Name: "GetDay",
+		Description: "What the person should look at, over all their workspaces: work that waits for them, notes with something to decide, and what has landed since yesterday.",
+		Tags:        []string{"schedule"},
+	},
+	{
 		Method: http.MethodGet, Pattern: "/api/notices/stream", Name: "StreamNotices",
 		Description: "SSE: what the person should know now. ?shows=true for a page that can show it while the person looks at something else.",
 		Tags:        []string{"schedule"},
