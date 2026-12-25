@@ -80,6 +80,12 @@ func failWith(w http.ResponseWriter, r *http.Request, f failure, cause error, de
 	httpjson.WriteError(w, f.status, httpjson.Error{Code: f.code, Message: f.message, Details: details})
 }
 
+// RefuseSignedOut answers a request that needs a signed-in caller and has none.
+// It is for a server that has routes of its own beside those of a [Handler].
+func RefuseSignedOut(w http.ResponseWriter, r *http.Request) {
+	fail(w, r, failSignInRequired, nil)
+}
+
 // decodeBody reads the request's JSON body into a new T. A field T does not
 // have and anything after the first value are refused, so a misspelled field
 // is an error instead of being ignored. It answers the request when it

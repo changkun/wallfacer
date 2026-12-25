@@ -104,9 +104,7 @@ func runWeb(args []string, frontendFS fs.FS) error {
 		mux.HandleFunc("GET /api/me", func(w http.ResponseWriter, r *http.Request) {
 			user := authClient.UserFromRequest(w, r)
 			if user == nil {
-				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(http.StatusUnauthorized)
-				_, _ = w.Write([]byte(`{"error":"not authenticated"}`))
+				handler.RefuseSignedOut(w, r)
 				return
 			}
 			w.Header().Set("Content-Type", "application/json")
