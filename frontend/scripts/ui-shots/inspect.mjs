@@ -56,7 +56,7 @@ export function inspect({ foreign }) {
   //    what floats over the page: a menu, a window, the open navigation. A bar
   //    that stays in view lies over the lines that were scrolled beneath it,
   //    until they are scrolled back.
-  const CONTROL = 'a[href], button, input:not([type=hidden]), select, textarea, [role=button], [role=tab], [role=option], [role=menuitem], [role=switch], [role=combobox]';
+  const CONTROL = 'a[href], button, input:not([type=hidden]), select, textarea, [role=button], [role=tab], [role=option], [role=menuitem], [role=switch], [role=combobox], [role=textbox]';
   for (const el of all.filter((e) => e.matches(CONTROL))) {
     const label = el.labels?.[0]?.textContent ?? '';
     const by = (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join('');

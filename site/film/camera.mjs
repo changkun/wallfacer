@@ -28,7 +28,7 @@ function inPage(phone) {
     const el = document.elementFromPoint(x, y);
     const cursor = el ? getComputedStyle(el).cursor : 'auto';
     if (cursor === 'pointer') return 'hand';
-    if (cursor === 'text' || (cursor === 'auto' && el?.matches('textarea, input:not([type=checkbox])'))) return 'text';
+    if (cursor === 'text' || (cursor === 'auto' && el?.matches('input:not([type=checkbox])'))) return 'text';
     return 'arrow';
   };
   const add = (style) => {
