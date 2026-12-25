@@ -61,6 +61,20 @@ func serverIn(t *testing.T, dir string, rules []rule, configure ...func(*runner.
 	return b
 }
 
+// choose changes how the work of the workspace lands.
+func (b *bench) choose(s workspace.Shipping) {
+	b.t.Helper()
+	s.Release = workspace.ReleaseNone
+	mgr := b.cfg.WorkspaceManager
+	all, err := mgr.ListWorkspaces(nil)
+	if err == nil {
+		_, err = mgr.Update(all[0].ID, func(w *workspace.Workspace) { w.Shipping = s })
+	}
+	if err != nil {
+		b.t.Fatal(err)
+	}
+}
+
 var push = workspace.Shipping{Land: workspace.LandPush}
 
 // hold keeps work from landing in a repository until release.

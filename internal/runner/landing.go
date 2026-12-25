@@ -45,6 +45,7 @@ type landing struct {
 	repos    map[string]string // the repository of each folder, as repositoryOf names it
 	places   map[string]store.LandingIn
 	onHost   bool // the work is in pull requests, and nobody has accepted it anew since
+	byMerge  bool // and nobody has accepted it but whoever has merged one of them
 
 	// Under the lock of the line.
 	ready   bool // the work is committed and waits for its turn
@@ -61,7 +62,7 @@ type landing struct {
 func newLanding(r *Runner, h home, task store.Task) *landing {
 	l := &landing{
 		taskRecord: r.recordIn(h.store, task.ID), r: r, home: h, accepted: task.Landing.AcceptedAt,
-		onHost: task.Landing.OnHost, repos: map[string]string{}, turn: make(chan struct{}), done: make(chan struct{}),
+		onHost: task.Landing.OnHost, byMerge: task.Landing.ByMerge, repos: map[string]string{}, turn: make(chan struct{}), done: make(chan struct{}),
 	}
 	l.ctx, l.cancel = context.WithCancelCause(r.shutdownCtx)
 	for folder := range task.WorktreePaths {
@@ -347,6 +348,11 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 	}
 	if err := each(store.StepBase, constants.LandingStepTimeout, l.findBase); err != nil {
 		return err
+	}
+	if l.byMerge {
+		if err := nothingElse(parts); err != nil {
+			return err
+		}
 	}
 	if err := each(store.StepRebase, constants.LandingStepTimeout, func(ctx context.Context, p *part) error {
 		return l.putOnBase(ctx, task, p)

@@ -213,6 +213,9 @@ type Changes struct {
 	Clash []string
 }
 
+// Empty reports whether there is nothing to do.
+func (c *Changes) Empty() bool { return len(c.put)+len(c.remove)+len(c.Clash) == 0 }
+
 // Compare finds the changes that the copy has and the folder does not.
 func Compare(copied, into string) (*Changes, error) {
 	was, err := recall(copied)

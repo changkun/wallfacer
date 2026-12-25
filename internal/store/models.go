@@ -343,7 +343,8 @@ type Task struct {
 	Landing *Landing `json:"landing,omitzero"`
 	// Pulls are, by folder, the pull requests that the work is in.
 	Pulls map[string]PullRef `json:"pulls,omitempty"`
-	// Told names what the agent was told about the work on its host.
+	// Told names what the host has said about the work and was passed on: to the
+	// agent, or to the line.
 	Told           []string `json:"told,omitempty"`
 	CommitMessage  string   `json:"commit_message,omitempty"` // of the commit that a landing makes of what is uncommitted
 	MountWorktrees bool     `json:"mount_worktrees,omitzero"`

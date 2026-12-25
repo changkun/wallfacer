@@ -5,6 +5,7 @@ package store_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/store"
@@ -198,22 +199,23 @@ func TestWaitForHost(t *testing.T) {
 func TestHostHasDecided(t *testing.T) {
 	for _, status := range []store.TaskStatus{store.TaskStatusWaiting, store.TaskStatusFailed} {
 		b := newMailbox(t, status)
-		must(t, b.HostHasDecided(t.Context(), b.id))
-		if task := b.task(); task.Status != store.TaskStatusCommitting || task.Landing == nil || task.Landing.AcceptedAt.IsZero() || !task.Landing.OnHost {
+		must(t, b.HostHasDecided(t.Context(), b.id, "merged:c1"))
+		if task := b.task(); task.Status != store.TaskStatusCommitting || task.Landing == nil || task.Landing.AcceptedAt.IsZero() || !task.Landing.OnHost ||
+			!task.Landing.ByMerge || !slices.Contains(task.Told, "merged:c1") {
 			t.Errorf("after %q: status %q, landing %+v", status, task.Status, task.Landing)
 		}
-		if err := b.HostHasDecided(t.Context(), b.id); !errors.Is(err, store.ErrNotWaiting) {
+		if err := b.HostHasDecided(t.Context(), b.id, "merged:c1"); !errors.Is(err, store.ErrNotWaiting) {
 			t.Errorf("err = %v for a task that lands", err)
 		}
 	}
 	b := accepted(t)
 	must(t, b.WaitForHost(t.Context(), b.id))
 	since := b.task().Landing.AcceptedAt
-	must(t, b.HostHasDecided(t.Context(), b.id))
-	if got := b.task().Landing.AcceptedAt; !got.Equal(since) {
-		t.Errorf("the task has lost its place: accepted at %v, before at %v", got, since)
+	must(t, b.HostHasDecided(t.Context(), b.id, "merged:c1"))
+	if got := b.task().Landing; !got.AcceptedAt.Equal(since) || got.ByMerge {
+		t.Errorf("the landing is %+v, want the one that was accepted at %v", got, since)
 	}
-	must(t, b.StopLanding(t.Context(), b.id, store.LandingStop{Problem: store.ProblemClosed, Text: "closed"}), b.HostHasDecided(t.Context(), b.id))
+	must(t, b.StopLanding(t.Context(), b.id, store.LandingStop{Problem: store.ProblemClosed, Text: "closed"}), b.HostHasDecided(t.Context(), b.id, "merged:c1"))
 	if got := b.task().Landing; got.Stop != nil {
 		t.Errorf("reopened and merged, the task still has %+v", got.Stop)
 	}

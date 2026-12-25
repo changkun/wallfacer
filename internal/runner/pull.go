@@ -11,6 +11,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/shipping"
@@ -50,10 +51,12 @@ func (r *Runner) repoOnHost(folder string) (github.Repo, bool) {
 // work: they accept the work again when they want another one.
 func (l *landing) askHost(ctx context.Context, p *part, way workspace.Land) error {
 	repo, known := l.r.repoOnHost(p.folder)
+	// What brought the work here is an answer of the host, or it has to go there.
+	needed := way.ByPull() || l.onHost
 	switch {
 	case way.ByPull() && !known:
 		return forPerson(store.ProblemHost, nil, "%s is not on GitHub, so there can be no pull request. Choose another way for it in the settings of the workspace.", p.name())
-	case !known, !way.ByPull() && !p.pull.IsOpen():
+	case !known, !needed && !p.pull.IsOpen():
 		return nil
 	}
 	pull, err := l.pullOf(ctx, repo, p)
@@ -61,9 +64,9 @@ func (l *landing) askHost(ctx context.Context, p *part, way workspace.Land) erro
 		err = fetchMerged(ctx, p.folder, *pull)
 	}
 	switch {
-	case err != nil && way.ByPull():
+	case err != nil && needed:
 		return l.hostRefuses(ctx, p, err)
-	case err != nil: // the work does not need it
+	case err != nil: // it is only good to know
 		logger.Runner.Warn("what became of a pull request is not known", "task", l.id, "folder", p.folder, "error", err)
 		return nil
 	case pull == nil:
@@ -72,12 +75,16 @@ func (l *landing) askHost(ctx context.Context, p *part, way workspace.Land) erro
 	return l.hear(ctx, p, *pull, way)
 }
 
+// pullOf returns the pull request that a part is in, or nil. A closed one can be
+// opened again on the host. When it was not, somebody may have opened another.
 func (l *landing) pullOf(ctx context.Context, repo github.Repo, p *part) (*github.Pull, error) {
-	if !p.pull.IsOpen() {
-		return l.r.host.PullOf(ctx, repo, p.branch) // somebody may have opened one
+	if p.pull.ID != "" && p.pull.Merged == "" {
+		pull, err := l.r.host.Pull(ctx, p.pull.ID)
+		if err != nil || !p.pull.Closed || pull.State != github.PullClosed {
+			return &pull, err
+		}
 	}
-	pull, err := l.r.host.Pull(ctx, p.pull.ID)
-	return &pull, err
+	return l.r.host.PullOf(ctx, repo, p.branch)
 }
 
 // hear stores what the host says about the pull request of a part.
@@ -101,14 +108,33 @@ func (l *landing) hear(ctx context.Context, p *part, pull github.Pull, way works
 	if err := l.keepPull(p, ref); err != nil {
 		return err
 	}
-	if all, err := l.isMerged(ctx, p); all || err != nil || !way.ByPull() {
+	if all, err := l.isMerged(ctx, p); all || err != nil || !way.ByPull() && !l.onHost {
 		return err
 	}
 	switch pull.State {
 	case github.PullMerged:
-		return forPerson(store.ProblemMerged, nil, "The pull request #%d of %s was merged without the last changes. Accept the work again to bring them in another one.", ref.Number, p.name())
+		return forPerson(store.ProblemMerged, nil, "The pull request #%d of %s was merged without the last changes. Accept the work again to land them as well.", ref.Number, p.name())
 	case github.PullClosed:
-		return forPerson(store.ProblemClosed, nil, "The pull request #%d of %s was closed without a merge. Accept the work again to open another one.", ref.Number, p.name())
+		return forPerson(store.ProblemClosed, nil, "The pull request #%d of %s was closed without a merge. Accept the work again if it should land all the same.", ref.Number, p.name())
+	}
+	return nil
+}
+
+// nothingElse finds out whether the parts of a landing that nobody has accepted
+// have more than what was merged.
+func nothingElse(parts []*part) error {
+	for _, p := range parts {
+		more := !p.empty && !p.merged
+		if p.plain {
+			changes, err := foldercopy.Compare(p.worktree, p.folder)
+			if err != nil {
+				return err
+			}
+			more = !changes.Empty()
+		}
+		if more {
+			return forPerson(store.ProblemMerged, nil, "A pull request of this work was merged. The changes in %s are not in it: accept the work to land them as well.", p.name())
+		}
 	}
 	return nil
 }

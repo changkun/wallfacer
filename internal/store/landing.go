@@ -34,6 +34,9 @@ type Landing struct {
 	// word. The task waits until they are merged. When its agent has changed the
 	// work after that, it goes there again without being accepted anew.
 	OnHost bool `json:"on_host,omitzero"`
+	// ByMerge is set when only a merge on the host has accepted the work. What was
+	// not in the pull request still waits for its person.
+	ByMerge bool `json:"by_merge,omitzero"`
 	// Stop is why the work has left the line for a person to decide. The task
 	// waits then, and has no place in the line.
 	Stop *LandingStop `json:"stop,omitzero"`
@@ -266,16 +269,18 @@ func (s *Store) WaitForHost(ctx context.Context, id uuid.UUID) error {
 
 // HostHasDecided puts a task back into the line after its pull request was merged
 // or closed. When it was opened by hand, nobody has accepted the work here, but
-// whoever merged it has. It returns ErrNotWaiting for a task that is at work.
-func (s *Store) HostHasDecided(ctx context.Context, id uuid.UUID) error {
+// whoever merged it has. The task keeps news, the name of what was decided, with
+// what was told of it. It returns ErrNotWaiting for a task that is at work.
+func (s *Store) HostHasDecided(ctx context.Context, id uuid.UUID, news string) error {
 	var from TaskStatus
 	err := s.mutateTask(id, func(t *Task) error {
 		if from = t.Status; from != TaskStatusWaiting && from != TaskStatusFailed {
 			return ErrNotWaiting
 		}
 		if !t.isOnHost() || t.Landing.Stop != nil {
-			t.Landing = &Landing{AcceptedAt: time.Now(), OnHost: true}
+			t.Landing = &Landing{AcceptedAt: time.Now(), OnHost: true, ByMerge: true}
 		}
+		t.Told = append(t.Told, news)
 		t.enter(TaskStatusCommitting)
 		return nil
 	})

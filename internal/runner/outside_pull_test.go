@@ -149,7 +149,7 @@ var pull = workspace.Shipping{Land: workspace.LandPull}
 // decided brings a task back into the line after its pull request has ended.
 func (b *bench) decided(task *store.Task) *store.Task {
 	b.t.Helper()
-	if err := b.store.HostHasDecided(b.t.Context(), task.ID); err != nil {
+	if err := b.store.HostHasDecided(b.t.Context(), task.ID, "decided"); err != nil {
 		b.t.Fatal(err)
 	}
 	b.Land(task.ID)
@@ -364,6 +364,47 @@ func TestPull_Closed(t *testing.T) {
 	}
 }
 
+// TestPull_ClosedAfterAnotherChoice has work in a pull request while the workspace
+// goes over to pushing. That somebody has closed the pull request is a no, so the
+// work is not pushed before its person has decided.
+func TestPull_ClosedAfterAnotherChoice(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b, h := onHost(t, pull, nil, repo)
+	task := b.land(b.addWork("work.txt", "work"))
+	b.choose(push)
+	h.set(1, github.PullClosed)
+	before := git(t, h.origins[repo], "rev-parse", "main")
+	got := b.decided(task)
+	wantStop(t, got, store.ProblemClosed, "#1")
+	if now := git(t, h.origins[repo], "rev-parse", "main"); now != before {
+		t.Error("the work was pushed")
+	}
+	wantDone(t, b.land(got))
+	if len(h.proposed()) != 1 {
+		t.Error("the work is in another pull request")
+	}
+}
+
+// TestPull_MergedAfterItWasClosed opens a pull request again that the task knows
+// as closed, and merges it.
+func TestPull_MergedAfterItWasClosed(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b, h := onHost(t, pull, nil, repo)
+	task := b.land(b.addWork("work.txt", "work"))
+	h.set(1, github.PullClosed)
+	got := b.decided(task)
+	wantStop(t, got, store.ProblemClosed, "#1")
+	h.set(1, github.PullOpen)
+	merged := h.merge(1, "squash")
+	got = b.decided(got)
+	wantDone(t, got)
+	if got.CommitHashes[repo] != merged || len(h.proposed()) != 1 {
+		t.Errorf("the work is %s after %d pull requests, want %s after one", got.CommitHashes[repo], len(h.proposed()), merged)
+	}
+}
+
 // TestPull_SeveralRepositories opens a pull request in each repository with a
 // change. The task is done when all of them are merged.
 func TestPull_SeveralRepositories(t *testing.T) {
@@ -430,6 +471,19 @@ func TestPull_ThePersonBringsTheTarget(t *testing.T) {
 	}
 }
 
+// byHand has a person open a pull request for work that nobody has accepted.
+func (b *bench) byHand(h *host, task *store.Task, repo string) {
+	b.t.Helper()
+	git(b.t, task.WorktreePaths[repo], "push", "-q", "origin", task.BranchName)
+	opened, err := h.Propose(b.t.Context(), github.Repo{Name: repo}, github.Proposal{Branch: task.BranchName})
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	if err := b.store.SetPull(b.t.Context(), task.ID, repo, store.PullRef{ID: opened.ID, Number: opened.Number}); err != nil {
+		b.t.Fatal(err)
+	}
+}
+
 // TestPull_ByHand has a person open and merge a pull request for work that would
 // land by a push. The task is done with it.
 func TestPull_ByHand(t *testing.T) {
@@ -437,19 +491,86 @@ func TestPull_ByHand(t *testing.T) {
 	repo := runner.NewRepo(t)
 	b, h := onHost(t, push, nil, repo)
 	task := b.addWork("work.txt", "work")
-	git(t, task.WorktreePaths[repo], "push", "-q", "origin", task.BranchName)
-	opened, err := h.Propose(t.Context(), github.Repo{Name: repo}, github.Proposal{Branch: task.BranchName})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := b.store.SetPull(t.Context(), task.ID, repo, store.PullRef{ID: opened.ID, Number: opened.Number}); err != nil {
-		t.Fatal(err)
-	}
+	b.byHand(h, task, repo)
 	merged := h.merge(1, "squash")
 	got := b.decided(task)
 	wantDone(t, got)
 	if got.CommitHashes[repo] != merged || git(t, h.origins[repo], "rev-parse", "main") != merged {
 		t.Errorf("the work is %s, want %s and nothing after it", got.CommitHashes[repo], merged)
+	}
+}
+
+// TestPull_ByHandAndNoAnswer has the host say that a pull request was merged, and
+// then nothing. The work waits for the answer.
+func TestPull_ByHandAndNoAnswer(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b, h := onHost(t, push, nil, repo)
+	task := b.addWork("work.txt", "work")
+	b.byHand(h, task, repo)
+	merged := h.merge(1, "squash")
+	h.answers(fmt.Errorf("no route to host"))
+	if err := b.store.HostHasDecided(t.Context(), task.ID, "merged"); err != nil {
+		t.Fatal(err)
+	}
+	b.Land(task.ID)
+	b.waitNoAnswer(repo, "no route")
+	h.answers(nil)
+	if err := b.Settle(t.Context(), repo); err != nil {
+		t.Fatal(err)
+	}
+	b.settle()
+	if got := b.task(task); got.Status != store.TaskStatusDone || got.CommitHashes[repo] != merged {
+		t.Errorf("the task is %s as %s, want it done as %s", got.Status, got.CommitHashes[repo], merged)
+	}
+}
+
+// waitNoAnswer waits until the line of a repository stands still for this reason.
+func (b *bench) waitNoAnswer(repo, says string) {
+	b.t.Helper()
+	runner.WaitUntil(b.t, "the line stands still", func() bool {
+		q := b.Question(b.t.Context(), repo)
+		return q != nil && strings.Contains(q.NoAnswer, says)
+	})
+}
+
+// TestPull_ByHandWithoutAll merges a pull request that has only some of the work.
+// Nobody has accepted the rest, so it waits, and lands when somebody does.
+func TestPull_ByHandWithoutAll(t *testing.T) {
+	t.Parallel()
+	for name, more := range map[string]func(t *testing.T, task *store.Task, repo, other, plain string) string{
+		"a later commit": func(t *testing.T, task *store.Task, repo, _, _ string) string {
+			commit(t, task.WorktreePaths[repo], "more.txt", "more")
+			return repo
+		},
+		"another repository": func(t *testing.T, task *store.Task, _, other, _ string) string {
+			commit(t, task.WorktreePaths[other], "more.txt", "more")
+			return other
+		},
+		"a folder without git": func(t *testing.T, task *store.Task, _, _, plain string) string {
+			commit(t, task.WorktreePaths[plain], "more.txt", "more")
+			return plain
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			repo, other, plain := runner.NewRepo(t), runner.NewRepo(t), t.TempDir()
+			h := &host{t: t, origins: map[string]string{repo: publish(t, repo), other: publish(t, other)}}
+			b := serverIn(t, shipsFrom(t, push, repo, other, plain), nil, h.serve)
+			task := b.addWork("work.txt", "work")
+			b.byHand(h, task, repo)
+			h.merge(1, "squash")
+			where := more(t, task, repo, other, plain)
+			got := b.decided(task)
+			wantStop(t, got, store.ProblemMerged, "merged")
+			if exists(filepath.Join(where, "more.txt")) {
+				t.Error("the rest has landed")
+			}
+			wantDone(t, b.land(got))
+			if !exists(filepath.Join(where, "more.txt")) || !exists(filepath.Join(repo, "work.txt")) {
+				t.Error("the work is not in the folder of the person")
+			}
+		})
 	}
 }
 
@@ -490,10 +611,7 @@ func TestPull_WhatTheHostRefuses(t *testing.T) {
 		h.answers(fmt.Errorf("no route to host"))
 		task := b.addWork("work.txt", "work")
 		b.accept(task)
-		runner.WaitUntil(t, "the line stands still", func() bool {
-			q := b.Question(t.Context(), repo)
-			return q != nil && strings.Contains(q.NoAnswer, "no route")
-		})
+		b.waitNoAnswer(repo, "no route")
 		h.answers(nil)
 		if err := b.Settle(t.Context(), repo); err != nil {
 			t.Fatal(err)
