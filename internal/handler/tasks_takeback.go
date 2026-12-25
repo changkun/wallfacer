@@ -23,6 +23,8 @@ import (
 var (
 	failTaskNotLanded = newFailure(http.StatusConflict, "task_not_landed",
 		"Only work that has landed can be taken back.")
+	failTaskAtWorkAgain = newFailure(http.StatusConflict, "task_at_work_again",
+		"This task goes on with its work. Accept or cancel that first, then take all of it back.")
 	failTaskTakenBack = newFailure(http.StatusConflict, "task_taken_back",
 		"Another task takes this work back already.")
 	failNothingToTakeBack = newFailure(http.StatusConflict, "task_nothing_to_take_back",
@@ -44,8 +46,11 @@ func (b *Board) TakeBackTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	case i < 0:
 		fail(w, r, failTaskNotFound, nil)
 		return
-	case tasks[i].Status != store.TaskStatusDone:
+	case !tasks[i].HasLanded():
 		fail(w, r, failTaskNotLanded, nil)
+		return
+	case tasks[i].Status != store.TaskStatusDone && tasks[i].Status != store.TaskStatusCancelled:
+		fail(w, r, failTaskAtWorkAgain, nil)
 		return
 	case slices.ContainsFunc(tasks, func(t store.Task) bool { return takesBack(t, id) }):
 		fail(w, r, failTaskTakenBack, nil)
@@ -145,7 +150,11 @@ func takeBackPrompt(task *store.Task, back runner.TakenBack) string {
 	fmt.Fprintf(&text, "Take back what the task %q has changed. These are its changes:\n\n", task.Label())
 	for _, folder := range slices.Sorted(maps.Keys(back.Worktrees)) {
 		name := filepath.Base(back.Worktrees[folder])
-		fmt.Fprintf(&text, "- %s: `git diff %s %s`\n", name, task.BaseCommitHashes[folder], task.CommitHashes[folder])
+		for _, m := range task.Landings() {
+			if commit := m.Commits[folder]; commit != "" {
+				fmt.Fprintf(&text, "- %s: `git diff %s %s`\n", name, m.Bases[folder], commit)
+			}
+		}
 		if files := back.Conflicts[folder]; len(files) > 0 {
 			fmt.Fprintf(&open, "- %s: %s\n", name, strings.Join(files, ", "))
 		}

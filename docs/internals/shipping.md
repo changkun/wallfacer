@@ -74,6 +74,10 @@ If the repository wants the newest commit of the branch in each pull request, `S
 
 The first task stays done. The new one names it in `takes_back`.
 
+A task that landed several times is undone as a whole: `Task.Landings` has each landing, and the last one is undone first. If one of them conflicts, the working copy goes back to the tip and the agent does all of it. A cancelled task can have landed as well, when it went on and was given up. While a task is at work again the request is refused (`task_at_work_again`), because it is not known yet what belongs to its work.
+
+The page gets one `shipping.Work` for each landing (`workOf`). So the commits of the first one stay with the task while it goes on, and a task that landed twice counts once.
+
 ## Making a Release
 
 `release.Tag` makes an annotated tag and pushes it. If the remote does not take the tag, it is deleted here again. `release.Command` runs the command of the workspace in the person's folder, which has to be on the commit and without changes, and then looks for the tag on the remote. What the command said is no proof.

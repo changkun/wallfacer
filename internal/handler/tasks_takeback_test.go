@@ -109,6 +109,36 @@ func TestTakeBack_OnlyWhatHasLanded(t *testing.T) {
 	f.takeBack(t, uuid.New(), http.StatusNotFound, "task_not_found")
 }
 
+// A task that landed goes on. Its work is taken back as a whole, once it is known what
+// belongs to it.
+func TestTakeBack_OfATaskThatWentOn(t *testing.T) {
+	t.Parallel()
+	f, ctx := newShippingFixture(t, byTag), context.Background()
+	id := f.withCommit(t, "a.txt")
+	first := f.task(t, id)
+	must(t, f.s.ForceUpdateTaskStatus(ctx, id, store.TaskStatusInProgress))
+	f.r.TakenBack = f.undone("a.txt")
+	f.takeBack(t, id, http.StatusConflict, "task_at_work_again")
+	must(t, f.s.CancelTask(ctx, id))
+	made := f.takeBack(t, id, http.StatusCreated, "")
+	diff := func(task *store.Task) string {
+		return "- app: `git diff " + task.BaseCommitHashes[f.repo] + " " + task.CommitHashes[f.repo] + "`\n"
+	}
+	if !strings.Contains(made.Prompt, diff(first)) {
+		t.Errorf("the agent is not told what has landed:\n%s", made.Prompt)
+	}
+	must(t, f.s.CancelTask(ctx, made.ID))
+
+	must(t, f.s.ForceUpdateTaskStatus(ctx, id, store.TaskStatusDone))
+	must(t, f.s.ForceUpdateTaskStatus(ctx, id, store.TaskStatusInProgress))
+	must(t, f.s.UpdateTaskBaseCommitHashes(ctx, id, map[string]string{f.repo: first.CommitHashes[f.repo]}))
+	must(t, f.s.UpdateTaskCommitHashes(ctx, id, map[string]string{f.repo: f.commit(t, "b.txt")}))
+	must(t, f.s.ForceUpdateTaskStatus(ctx, id, store.TaskStatusDone))
+	if made = f.takeBack(t, id, http.StatusCreated, ""); !strings.Contains(made.Prompt, diff(first)+diff(f.task(t, id))) {
+		t.Errorf("the agent is not told of both landings:\n%s", made.Prompt)
+	}
+}
+
 // The branch fails because of one task. Taking it back is the repair, so nobody is
 // asked for another one.
 func TestTakeBack_RepairsTheBranch(t *testing.T) {

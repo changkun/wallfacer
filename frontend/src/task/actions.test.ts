@@ -12,6 +12,8 @@ import { actionsFor, mainActionFor, useTaskActions, type TaskAction } from './ac
 const copy = { worktree_paths: { '/repo': '/tmp/copy' } };
 const offered = (over: Partial<Task>) => actionsFor(aTask(over)).join(' ');
 
+const aLanding = { at: '2026-12-25T10:00:00Z', commits: { '/code/tally': 'c1' } };
+
 describe('what a task offers', () => {
   it('is what the server accepts in that state', () => {
     expect(offered({ status: 'backlog' })).toBe('start plan edit delete');
@@ -27,6 +29,9 @@ describe('what a task offers', () => {
     expect(offered({ status: 'done', session_id: 's' })).toBe('archive retry delete');
     expect(offered({ status: 'done', commit_hashes: { '/repo': 'c1' } })).toBe('archive take-back retry delete');
     expect(offered({ status: 'cancelled', commit_hashes: { '/repo': 'c1' } })).toBe('retry archive delete');
+    // It was done, went on and was given up then.
+    expect(offered({ status: 'cancelled', merges: [aLanding] })).toBe('retry archive take-back delete');
+    expect(offered({ status: 'waiting', merges: [aLanding] })).toBe('done test cancel delete');
     expect(offered({ status: 'done', archived: true })).toBe('unarchive delete');
     expect(offered({ kind: 'routine' })).toBe('delete');
     expect(actionsFor({ ...aTask({ status: 'done' }), deleted_at: '2026-12-25T10:00:00Z' })).toEqual(['restore']);
@@ -154,6 +159,20 @@ describe('doing it', () => {
     status = 'in_progress';
     await run(landed, 'take-back', true);
     expect(toasts().at(-1)).toBe('success: Later work has changed the same files, so an agent takes “Ship” back.');
+  });
+
+  it('takes back what has landed after that again', async () => {
+    const again = aTask({ id: 'a', title: 'Ship', status: 'done', commit_hashes: { '/code/tally': 'c3' }, merges: [aLanding, { ...aLanding, at: '2026-12-25T12:00:00Z' }] });
+    const back = (more: Partial<Task>) => tasks.replace([again, aTask({ id: 'b', takes_back: 'a', status: 'done', ...more })]);
+    back({ created_at: '2026-12-25T11:00:00Z' });
+    expect(actions.offered(again)).toContain('take-back');
+    back({ created_at: '2026-12-25T11:00:00Z', status: 'in_progress' });
+    expect(actions.offered(again)).not.toContain('take-back');
+    back({ created_at: '2026-12-25T13:00:00Z' });
+    expect(actions.offered(again)).not.toContain('take-back');
+    // Each repository is named once.
+    const both = aTask({ ...again, commit_hashes: { '/code/web': 'w1' } });
+    expect((await run(both, 'take-back', false)).question).toContain('has changed in tally and web, and lands');
   });
 
   it('sends what to test only when it was written', async () => {

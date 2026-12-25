@@ -15,7 +15,7 @@ import { useDialogStore } from '../ui/dialog';
 import type { IconName } from '../ui/icons';
 import { dependencies, taskName } from './dependencies';
 import { outOfBudget } from './notes';
-import { hasLanded, takenBackBy } from './takeBack';
+import { landedIn, takenBackBy } from './takeBack';
 
 export type TaskAction =
   | 'plan' | 'edit' | 'start' | 'resume' | 'test' | 'review' | 'done' | 'sync' | 'retry' | 'archive' | 'unarchive' | 'cancel' | 'delete'
@@ -41,7 +41,7 @@ export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; t
   delete: { label: 'Delete', icon: 'trash', title: 'Move it to the trash', danger: true },
 };
 
-type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'stop_reason' | 'landing' | 'commit_hashes'>;
+type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'stop_reason' | 'landing' | 'commit_hashes' | 'merges'>;
 
 /** Whether an agent has a working copy for the task, with changes that are nowhere else. */
 const hasWork = (task: Pick<Task, 'worktree_paths'>) => Object.keys(task.worktree_paths ?? {}).length > 0;
@@ -62,14 +62,15 @@ export function actionsFor(task: State): TaskAction[] {
   if (task.kind === 'routine') return ['delete'];
   const resume = !!task.session_id && (atLimit(task) ? 'limits' : 'resume');
   const copy = hasWork(task);
+  const undo = landedIn(task).length > 0 && 'take-back';
   const offered: Record<TaskStatus, (TaskAction | false)[]> = {
     backlog: ['start', 'plan', 'edit', 'delete'],
     in_progress: ['cancel', 'delete'],
     committing: [canLeave(task) && 'take-out'],
     waiting: [!waitsForHost(task) && 'done', resume, 'test', !!task.session_id && 'review', copy && 'sync', 'cancel', 'delete'],
     failed: [resume, 'retry', copy && 'sync', 'cancel', 'delete'],
-    done: ['archive', hasLanded(task) && 'take-back', 'retry', 'delete'],
-    cancelled: ['retry', 'archive', 'delete'],
+    done: ['archive', undo, 'retry', 'delete'],
+    cancelled: ['retry', 'archive', undo, 'delete'],
   };
   const main = mainActionFor(task);
   const all = offered[task.status].filter((a) => a !== false);
@@ -131,7 +132,7 @@ export function useTaskActions() {
       }
       case 'take-back': return agreed({
         title: 'Take this work back?',
-        message: `A new task undoes what “${taskName(task)}” has changed in ${Object.keys(task.commit_hashes ?? {}).map(basename).join(' and ')}, and lands like other work. `
+        message: `A new task undoes what “${taskName(task)}” has changed in ${landedIn(task).map(basename).join(' and ')}, and lands like other work. `
           + 'What came later stays. Only files are taken back, not what the changes did while they were in use.',
         confirmLabel: 'Take back',
       });
@@ -199,7 +200,7 @@ export function useTaskActions() {
 
   /** What can be done with the task on this computer. */
   const offered = (task: State & Pick<Task, 'id'>) => actionsFor(task).filter((a) => {
-    if (a === 'take-back') return !takenBackBy(task.id, tasks.tasks);
+    if (a === 'take-back') return !takenBackBy(task, tasks.tasks);
     return a !== 'review' || config.server?.review_supported !== false;
   });
   const busy = (task: Pick<Task, 'id'>) => away.busy(task.id) || here.busy(task.id);

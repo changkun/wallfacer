@@ -143,7 +143,8 @@ Before you update:
   tasks that can be the reason. **Fix it** has an agent repair it.
 
 - **Take back**, in the menu of a finished task, undoes what the task has changed. Without
-  a conflict no agent is needed. It lands like other work.
+  a conflict no agent is needed. It lands like other work. If the task has landed more than
+  once, all of its work is undone.
 
 - Failed checks, with the end of their logs, conflicts and reviews can be sent to the agent
   of the task with one press. The new switches **Repair** and **Revise** do it by

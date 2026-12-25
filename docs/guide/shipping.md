@@ -89,6 +89,8 @@ If the checks of the branch fail, a notice stands at the top of the Shipping pag
 - If nothing that came later touches the same lines, the work is undone without an agent and lands at once.
 - Otherwise an agent brings both together, and you look at the result before it lands.
 
+If the task went on after it had landed and landed again, all of its work is undone. While it is still at work, accept or cancel that first.
+
 Later work stays. Only files are taken back: what the change did while it was in use, such as in a database, is not. To have the work again, take back the task that took it back.
 
 ## Releasing

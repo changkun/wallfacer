@@ -48,7 +48,7 @@ watch(() => [...props.task.depends_on ?? [], ...takesBack.value], (ids) => {
 }, { immediate: true });
 const related = (ids: string[]) => dependencies({ depends_on: ids }, tasks.find);
 const takenBack = computed(() => {
-  const by = takenBackBy(props.task.id, tasks.tasks);
+  const by = takenBackBy(props.task, tasks.tasks);
   return by ? related([by.id]) : [];
 });
 
