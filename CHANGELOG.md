@@ -72,6 +72,9 @@ committed: the commit log already holds that.
   Comments on specs went out under that sign-in too, over one connection for the
   whole server, so they are not available in cloud mode.
 
+- In cloud mode the page that a sign-in returns to is asked for without the server
+  key. A key in the address was passed on with it.
+
 ### Changed
 
 - Deleting a workspace also deletes the working copies and the branches of its

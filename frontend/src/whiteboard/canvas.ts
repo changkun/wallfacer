@@ -28,8 +28,7 @@ export interface Canvas {
 }
 
 // The shapes to reuse belong to the person and not to a workspace. Excalidraw
-// keeps them nowhere by itself, so an import from its website, which comes back
-// in another window, would be lost.
+// keeps them nowhere by itself.
 const LIBRARY_KEY = 'wallfacer-whiteboard-library';
 
 function library(): LibraryItems | undefined {

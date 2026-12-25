@@ -26,7 +26,7 @@ Windows of the same browser show each other's changes at once. Another browser s
 
 ## Library
 
-The library holds shapes to use again. It is kept in the browser and not with the drawing, so it is the same in every workspace, and another browser has its own. **Add to Excalidraw** on the Excalidraw website puts a collection into it.
+The library holds shapes to use again. It is kept in the browser and not with the drawing, so it is the same in every workspace, and another browser has its own. To add a collection from the Excalidraw website, download its file there and open it in the library.
 
 ## Keys
 
