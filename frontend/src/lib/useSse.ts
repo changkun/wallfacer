@@ -66,8 +66,6 @@ export function useSse(opts: UseSseOptions) {
   }
 
   function restartStale() {
-    es?.close();
-    es = null;
     opts.onStaleRestart?.();
     connectLeader();
   }
@@ -75,6 +73,9 @@ export function useSse(opts: UseSseOptions) {
   // Leader path: open the real EventSource, drive listeners, relay each event.
   function connectLeader() {
     if (stopped) return;
+    // There is one stream at a time: whoever calls first, the watchdog or the
+    // timer of the next try, takes the place of the other.
+    teardownLeader();
     say('reconnecting');
     es = new EventSource(addAuthParam(opts.url), {
       withCredentials: opts.withCredentials ?? true,

@@ -106,6 +106,9 @@ you update.
   When its chats could not be read, those of the workspace before it stayed on
   screen and could be written in. The console now says that they could not be opened.
 
+- A tab that stayed open while the server was stopped no longer slows down or
+  crashes the browser. It opened more and more connections and never closed them.
+
 - When the server is stopped and started again, the console is back within seconds,
   and everything it could not load meanwhile is loaded without a press. It could
   take 45 seconds, and most pages kept an error until you pressed Try again.
