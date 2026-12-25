@@ -8,6 +8,7 @@
 #   demo.sh bash                       leaves the console running for a look
 #
 # SKIP_BUILD=1 uses the ./wallfacer that is there. PORT chooses the port.
+# DEMO_AGENT names another program (a .mjs) to stand in for the agents.
 # PW_WITH_DEPS=1 also installs the system libraries that Chromium needs (CI).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -46,6 +47,9 @@ fi
 
 echo "==> Writing the demo data"
 node "$here/seed.mjs" --data "$demo/data" --home "$demo/home" --ws "$demo/tally" >/dev/null
+if [ -n "${DEMO_AGENT:-}" ]; then
+  printf '#!/bin/sh\nexec node "%s" "$@"\n' "$DEMO_AGENT" >"$demo/home/agent"
+fi
 
 echo "==> Preparing Playwright in $tools"
 mkdir -p "$tools"
