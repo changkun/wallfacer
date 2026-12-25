@@ -481,6 +481,10 @@ committed: the commit log already holds that.
   the env file and not the task chooses the harness. It was the default model of
   Claude then.
 
+- A server that stops while summaries of older tasks are being made, started
+  with `POST /api/tasks/generate-oversight`, records how each attempt ended. A
+  task could keep a summary that said it was still being made.
+
 - The board that an agent reads names the real folder of another task's
   worktree in `worktree_mount`. It named a path below `/workspace`, which does
   not exist on the host.

@@ -48,7 +48,7 @@ type Interface interface {
 
 	// Title & oversight generation.
 	GenerateTitleBackground(taskID uuid.UUID, prompt string)
-	GenerateOversight(taskID uuid.UUID)
+	GenerateOversightBackground(taskID uuid.UUID)
 	GenerateBoardManifest(ctx context.Context, selfTaskID uuid.UUID, mountWorktrees bool) (*BoardManifest, error)
 
 	// Commit-message generation (task-free flavor). Used by callers that do
