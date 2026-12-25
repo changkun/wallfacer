@@ -62,13 +62,23 @@ func startCommand(t *testing.T, run func(addr string)) *liveServer {
 	go func() { defer close(done); run(addr) }()
 	t.Cleanup(func() {
 		defer signal.Stop(caught)
+		// A signal reaches every server in the process, so another one's may
+		// have stopped this one already and lie in the channel.
+		select {
+		case <-caught:
+		default:
+		}
 		self, err := os.FindProcess(os.Getpid())
 		if err == nil {
 			err = self.Signal(syscall.SIGTERM)
 		}
 		if err != nil {
 			t.Errorf("stop the server: %v", err)
+			return
 		}
+		// The signal may arrive on another thread, later than Signal returns.
+		// Once nobody listens for it, it would end the test process.
+		<-caught
 		select {
 		case <-done:
 		case <-time.After(20 * time.Second):

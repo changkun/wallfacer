@@ -10,6 +10,7 @@
 import MarkdownIt from 'markdown-it';
 import anchor from 'markdown-it-anchor';
 import DOMPurify from 'dompurify';
+import { withAuthToken } from '../api/client';
 import { escapeHtml } from './html';
 
 function markdown(html: boolean): MarkdownIt {
@@ -76,7 +77,8 @@ files.renderer.rules.image = (tokens, i, options, env, self) => {
   const name = src.replace(/^\.?\//, '');
   const alt = escapeHtml(self.renderInlineAsText(tokens[i].children ?? [], options, env));
   const one = (theme: 'light' | 'dark', path: string) => {
-    const address = escapeHtml(`/api/docs-asset/${folder ? `${folder}/` : ''}${path}`);
+    // The browser asks for a picture itself, without the header that has the key.
+    const address = escapeHtml(withAuthToken(`/api/docs-asset/${folder ? `${folder}/` : ''}${path}`));
     return `<img class="doc-shot__img doc-shot__img--${theme}" src="${address}" alt="${alt}" loading="lazy">`;
   };
   return `<span class="doc-shot">${one('light', name)}${one('dark', name.replace(/(\.[a-z0-9]+)$/i, '-dark$1'))}</span>`;

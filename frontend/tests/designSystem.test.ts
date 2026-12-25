@@ -118,7 +118,7 @@ describe('material is matte', () => {
 
 // ---- 2. palettes derive -----------------------------------------------------
 describe('palettes set only what the system derives from', () => {
-  const allowed = /^--(bg(-deep|-sunk|-elevated|-card|-hover|-active)?|ink(-[234])?|rule(-2)?|accent(-2|-soft|-tint|-line|-ring|-gradient)?|ok|warn|run|err|purple|col-backlog)$/;
+  const allowed = /^--(bg(-deep|-sunk|-elevated|-card|-hover|-active)?|ink(-[234])?|rule(-2)?|accent(-2|-fg|-soft|-tint|-line|-ring|-gradient)?|ok|warn|run|err|purple|col-backlog)$/;
   it.each(paletteBlocks.map((b) => [b.selector, b] as const))('%s', (_sel, b) => {
     for (const k of Object.keys(b.tokens)) expect(k, `${b.selector} sets ${k}`).toMatch(allowed);
   });
@@ -131,26 +131,48 @@ describe('palettes set only what the system derives from', () => {
     }
   });
 
-  it('tint pairs derive from the ramp in the default block', () => {
+  it('washes and text colors derive from the ramp in the default block', () => {
     for (const [tint, state] of [['green', 'ok'], ['amber', 'warn'], ['blue', 'run'], ['red', 'err'], ['plum', 'purple']]) {
       expect(defaultLight.tokens[`--tint-${tint}`]).toContain(`var(--${state})`);
-      expect(defaultLight.tokens[`--tint-${tint}-ink`]).toBe(`var(--${state})`);
+      expect(defaultLight.tokens[`--${state}-ink`]).toContain(`var(--${state})`);
     }
   });
 });
 
 // ---- 3. contrast ------------------------------------------------------------
-describe('every palette keeps its contrast floors', () => {
-  const cases: Array<[string, Record<string, string>]> = [
+describe('text can be read on every surface of every palette', () => {
+  const palettes: Array<[string, Record<string, string>]> = [
     ['default light', defaultLight.tokens],
     ['default dark', { ...defaultLight.tokens, ...defaultDark.tokens }],
     ...paletteBlocks.map((b) => [b.selector, resolved(b)] as [string, Record<string, string>]),
   ];
-  it.each(cases)('%s: ink-3 on bg >= 4.5 and bg vs ink >= 12', (_name, t) => {
-    expect(t['--bg']).toMatch(/^#/);
-    expect(t['--ink']).toMatch(/^#/);
-    expect(t['--ink-3']).toMatch(/^#/);
-    expect(contrast(t['--ink-3'], t['--bg'])).toBeGreaterThanOrEqual(4.5);
+  const SURFACES = ['--bg', '--bg-card', '--bg-sunk', '--bg-elevated', '--bg-deep'];
+  const WASHES: Record<string, string> = { ok: 'green', warn: 'amber', run: 'blue', err: 'red', purple: 'plum' };
+
+  /** The share in a color-mix() that derives a token: 0.7 for "70%". */
+  const share = (t: Record<string, string>, token: string) => Number(/\s(\d+)%/.exec(t[token])![1]) / 100;
+  /** `a` laid over `b` with the given share. */
+  function mix(a: string, b: string, part: number): string {
+    const at = (c: string, i: number) => parseInt(c.slice(i, i + 2), 16);
+    return '#' + [1, 3, 5].map((i) => Math.round(at(a, i) * part + at(b, i) * (1 - part)).toString(16).padStart(2, '0')).join('');
+  }
+
+  it.each(palettes)('%s', (_name, t) => {
+    const poor: string[] = [];
+    const check = (what: string, text: string, ground: string) => {
+      const ratio = contrast(text, ground);
+      if (ratio < 4.5) poor.push(`${what}: ${ratio.toFixed(2)}`);
+    };
+    check('--accent-fg on --accent', t['--accent-fg'], t['--accent']);
+    for (const s of SURFACES) {
+      for (const ink of ['--ink', '--ink-2', '--ink-3']) check(`${ink} on ${s}`, t[ink], t[s]);
+      for (const state of ['accent', ...Object.keys(WASHES)]) {
+        const text = mix(t[`--${state}`], t['--ink'], share(t, `--${state}-ink`));
+        check(`--${state}-ink on ${s}`, text, t[s]);
+        if (WASHES[state] && s !== '--bg-deep') check(`--${state}-ink on its wash on ${s}`, text, mix(t[`--${state}`], t[s], share(t, `--tint-${WASHES[state]}`)));
+      }
+    }
+    expect(poor).toEqual([]);
     expect(contrast(t['--ink'], t['--bg'])).toBeGreaterThanOrEqual(12);
   });
 });

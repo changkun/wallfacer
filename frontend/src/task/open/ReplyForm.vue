@@ -71,7 +71,7 @@ function onKeydown(e: KeyboardEvent) {
   color: var(--ink-3);
 }
 .reply__error {
-  color: var(--err);
+  color: var(--err-ink);
 }
 .reply__comments {
   display: flex;
@@ -101,7 +101,7 @@ function onKeydown(e: KeyboardEvent) {
   border: none;
   background: none;
   font: 11px / 1.5 var(--font-mono);
-  color: var(--accent);
+  color: var(--accent-ink);
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;

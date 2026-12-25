@@ -6,13 +6,13 @@
 .hljs-template-tag,
 .hljs-type,
 .hljs-variable.language_ {
-  color: var(--err);
+  color: var(--err-ink);
 }
 .hljs-title,
 .hljs-title.class_,
 .hljs-title.class_.inherited__,
 .hljs-title.function_ {
-  color: var(--purple);
+  color: var(--purple-ink);
 }
 .hljs-attr,
 .hljs-attribute,
@@ -24,7 +24,7 @@
 .hljs-selector-class,
 .hljs-selector-id,
 .hljs-variable {
-  color: var(--run);
+  color: var(--run-ink);
 }
 .hljs-meta .hljs-string,
 .hljs-regexp,
@@ -33,7 +33,7 @@
 }
 .hljs-built_in,
 .hljs-symbol {
-  color: var(--warn);
+  color: var(--warn-ink);
 }
 .hljs-code,
 .hljs-comment,
@@ -45,12 +45,12 @@
 .hljs-quote,
 .hljs-selector-pseudo,
 .hljs-selector-tag {
-  color: var(--ok);
+  color: var(--ok-ink);
 }
 .hljs-section {
-  color: var(--run);
+  color: var(--run-ink);
   font-weight: 700;
 }
 .hljs-bullet {
-  color: var(--warn);
+  color: var(--warn-ink);
 }

@@ -101,7 +101,7 @@
 }
 .diagram-overlay__toolbar button:hover {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   border-color: var(--accent-line);
 }
 .diagram-overlay__hint {

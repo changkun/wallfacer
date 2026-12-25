@@ -31,7 +31,7 @@
 //
 // Usage:
 //   node seed.mjs [--data /tmp/wf-demo-data] [--home /tmp/wf-demo-home] [--ws /tmp/wf-demo-ws]
-import { mkdirSync, writeFileSync, rmSync, cpSync, existsSync } from 'node:fs';
+import { mkdirSync, writeFileSync, rmSync, cpSync, existsSync, realpathSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,7 +46,9 @@ function arg(name, fallback) {
 
 const dataDir = arg('data', '/tmp/wf-demo-data');
 const homeDir = arg('home', '/tmp/wf-demo-home');
-const wsDir = arg('ws', '/tmp/wf-demo-ws');
+// The server knows a folder by its real path, and the key below is made of it.
+mkdirSync(arg('ws', '/tmp/wf-demo-ws'), { recursive: true });
+const wsDir = realpathSync(arg('ws', '/tmp/wf-demo-ws'));
 
 // The repo's own specs/ folder becomes the demo workspace's spec tree, so the
 // Plan view renders real wallfacer specs (not a fixture). Resolved from this
@@ -453,9 +455,6 @@ const tracesFor = (t) => {
     },
   ];
 };
-
-// Demo workspace dir (must exist so the saved group passes startup validation).
-mkdirSync(wsDir, { recursive: true });
 
 // Mirror the repo's real specs/ into the workspace so the Plan view renders the
 // actual wallfacer spec tree. Wiped + recopied each run to stay in sync.

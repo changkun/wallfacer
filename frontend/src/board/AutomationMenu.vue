@@ -56,6 +56,6 @@ useLayer(panel, () => open.value, { modal: false, anchor: button, close });
 .automation-panel > a {
   padding: 10px 14px;
   border-top: 1px solid var(--rule);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 </style>

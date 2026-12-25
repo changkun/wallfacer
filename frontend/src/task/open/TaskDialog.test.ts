@@ -228,6 +228,16 @@ describe('a task at its limit', () => {
     expect(document.querySelector('.limits')).toBeNull();
   });
 
+  it('counts what came from the cache against the limit of tokens, as the server does', async () => {
+    await open({
+      max_input_tokens: 1000, failure_category: 'budget_exceeded', usage: { input_tokens: 100, output_tokens: 1, cache_read_input_tokens: 800, cache_creation_input_tokens: 200, cost_usd: 0.1 },
+    } as never);
+    await press('Raise the limit');
+    expect(field().value).toBe('2100');
+    await fill(field(), '1100');
+    expect((control('Raise and resume') as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('is given more time, and says when that fails', async () => {
     const { server } = await open({ status: 'failed', failure_category: 'timeout', timeout: 30 } as never, {
       'PATCH /api/tasks/t1': aTask({ status: 'failed' }), 'POST /api/tasks/t1/resume': new Refusal(409, 'Too many tasks run.', 'parallel_limit'),
