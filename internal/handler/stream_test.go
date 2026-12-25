@@ -173,6 +173,9 @@ func newTestHandlerWithMockRunner(t *testing.T, mock *runnertest.MockRunner) (*H
 	t.Cleanup(s.WaitCompaction)
 
 	h := &Handler{runner: mock, workspace: workspace.NewStatic(s, nil)}
+	// What the handler does in the background writes events after the status that
+	// a test waits for.
+	t.Cleanup(h.background.Wait)
 	return h, s
 }
 

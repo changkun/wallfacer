@@ -25,13 +25,6 @@ import (
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
-// waitForBackground sleeps for ms milliseconds to allow untracked background
-// goroutines (e.g. commit, oversight generation) to complete their disk writes
-// before TempDir cleanup removes the store directory.
-func waitForBackground(ms int) {
-	time.Sleep(time.Duration(ms) * time.Millisecond)
-}
-
 // setTaskSessionID is a helper that sets a session ID on a task via UpdateTaskResult.
 func setTaskSessionID(t *testing.T, h *Handler, id uuid.UUID, sessionID string) {
 	t.Helper()
@@ -240,9 +233,6 @@ func TestCompleteTask_NotFound(t *testing.T) {
 func TestCompleteTask_WithSession_GoesToCommitting(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	// The background commit goroutine writes events to disk; wait for it to finish
-	// before TempDir cleanup removes the store directory (LIFO: sleep runs first).
-	t.Cleanup(func() { waitForBackground(2000) })
 	ctx := context.Background()
 	repo := setupRepo(t)
 	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -271,7 +261,6 @@ func TestCompleteTask_WithSession_GoesToCommitting(t *testing.T) {
 func TestCompleteTask_WithSessionRestoresMissingWorktreeDir(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	t.Cleanup(func() { waitForBackground(2000) })
 	ctx := context.Background()
 	repo := setupRepo(t)
 	wt := filepath.Join(t.TempDir(), "wt-missing")
@@ -328,7 +317,6 @@ func TestWaitingToDone_StateMachineBlocked(t *testing.T) {
 func TestWaitingToDone_CompleteTaskCommits(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	t.Cleanup(func() { waitForBackground(2000) })
 	ctx := context.Background()
 	repo := setupRepo(t)
 	task, _ := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -381,7 +369,6 @@ func TestCompleteTask_CommitMessageFailureReturnsToWaiting(t *testing.T) {
 	h.SetAutoimplement(true)
 	h.SetAutotest(true)
 	h.SetAutosubmit(true)
-	t.Cleanup(func() { waitForBackground(2000) })
 	ctx := context.Background()
 
 	repo := setupRepo(t)

@@ -2237,7 +2237,6 @@ func TestTryAutoSubmit_CommitMessageFailureReturnsToWaiting(t *testing.T) {
 	h.SetAutoimplement(true)
 	h.SetAutotest(true)
 	h.SetAutosubmit(true)
-	t.Cleanup(func() { waitForBackground(2000) })
 	ctx := context.Background()
 
 	repo := setupRepo(t)
