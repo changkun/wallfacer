@@ -34,12 +34,21 @@ func Rebase(ctx context.Context, worktree, onto string) error {
 	if on {
 		return straighten(ctx, worktree, onto)
 	}
+	return rebase(ctx, worktree, onto)
+}
+
+// rebase moves commits, or leaves the branch as it was.
+func rebase(ctx context.Context, worktree string, args ...string) error {
 	// The person's settings must not add a stash, move other branches or bring
 	// the commits into another order.
-	args := append(gitutil.GlobalIdentityOverrides(ctx),
-		"-c", "rebase.autoStash=false", "-c", "rebase.updateRefs=false", "-c", "rebase.autoSquash=false",
-		"rebase", onto)
-	_, failed := git(ctx, worktree, args...)
+	settings := []string{"-c", "rebase.autoStash=false", "-c", "rebase.updateRefs=false", "-c", "rebase.autoSquash=false", "rebase"}
+	return whole(ctx, worktree, append(settings, args...)...)
+}
+
+// whole runs a git command that adds commits. When it stops in the middle, the
+// branch is put back to what it was, and conflicts are returned as a [Conflict].
+func whole(ctx context.Context, worktree string, args ...string) error {
+	_, failed := git(ctx, worktree, append(gitutil.GlobalIdentityOverrides(ctx), args...)...)
 	if failed == nil {
 		return nil
 	}

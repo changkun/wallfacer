@@ -1,0 +1,79 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package gitbranch
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"latere.ai/x/pkg/cmdexec"
+	"latere.ai/x/pkg/gitutil"
+)
+
+// A branch that others have must not lose a commit, or nobody could follow it and
+// a push would have to overwrite it. The functions here only add to one. Like
+// [Rebase] they want a worktree without uncommitted changes, and leave the branch
+// as it was when there is a [Conflict].
+
+// Merge brings a commit into the branch of worktree.
+func Merge(ctx context.Context, worktree, commit, message string) error {
+	return merge(ctx, worktree, commit, message, "--ff") // whatever the person has set
+}
+
+// Supersede makes a commit part of the branch and leaves the files as they are. It
+// is for a commit that others have and that the branch has replaced.
+func Supersede(ctx context.Context, worktree, commit, message string) error {
+	return merge(ctx, worktree, commit, message, "--strategy=ours", "--no-ff")
+}
+
+func merge(ctx context.Context, worktree, commit, message string, how ...string) error {
+	if has, err := Has(ctx, worktree, "HEAD", commit); err != nil || has {
+		return err
+	}
+	args := append([]string{"-c", "merge.autoStash=false", "merge", "--quiet", "--no-verify", "-m", message}, how...)
+	return whole(ctx, worktree, append(args, commit)...)
+}
+
+// Continue puts the commits that the branch of worktree has after the commit done
+// on top of the commit onto. That one has the work up to done in another form,
+// such as one squashed commit, so it cannot simply be merged: the changes that both
+// have would conflict. The branch keeps done, and with it all that others have.
+func Continue(ctx context.Context, worktree, done, onto string) error {
+	args := append(gitutil.GlobalIdentityOverrides(ctx), "commit-tree", onto+"^{tree}", "-p", done, "-p", onto, "-m", "Merge the work that has landed")
+	joint, err := git(ctx, worktree, args...)
+	if err != nil {
+		return err
+	}
+	return rebase(ctx, worktree, "--onto", strings.TrimSpace(joint), done)
+}
+
+// Before returns the commit that a branch was at before work with the last commit
+// head was merged into it as the commit merged. A host does that with a merge
+// commit, with one commit for all, or by putting each of them on the branch again.
+func Before(ctx context.Context, dir, merged, head string) (string, error) {
+	parents, err := cmdexec.Git(dir, "rev-list", "--parents", "--max-count=1", merged, "--").WithContext(ctx).Output()
+	if err != nil {
+		return "", fmt.Errorf("read the commit %s in %s: %w", merged, dir, err)
+	}
+	if len(strings.Fields(parents)) != 2 {
+		return first(ctx, dir, merged, 1)
+	}
+	again, err := cmdexec.Git(dir, "cherry", merged, head).WithContext(ctx).Output()
+	if err != nil {
+		return "", fmt.Errorf("compare %s with %s in %s: %w", merged, head, dir, err)
+	}
+	steps := lines(again)
+	for _, line := range steps {
+		if !strings.HasPrefix(line, "-") { // it is only there as a part of another one
+			return first(ctx, dir, merged, 1)
+		}
+	}
+	return first(ctx, dir, merged, max(1, len(steps)))
+}
+
+// first goes back a number of commits along the branch.
+func first(ctx context.Context, dir, commit string, back int) (string, error) {
+	return Tip(ctx, dir, fmt.Sprintf("%s~%d", commit, back))
+}
