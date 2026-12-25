@@ -851,9 +851,22 @@ func (h *Handler) StartAutoSubmitter(ctx context.Context) {
 // autoSubmitCandidate holds a waiting task that has passed all eligibility checks
 // and is ready for auto-submission.
 type autoSubmitCandidate struct {
-	task              store.Task
-	store             *store.Store
-	naturallyComplete bool
+	task  store.Task
+	store *store.Store
+}
+
+// readyToSubmit reports whether automation may finish the task, and whether it
+// does so without a test. With reviews switched on, only a clean review counts.
+// Otherwise the test has to pass, or, with tests switched off as well, the agent
+// has to have ended its turn by itself.
+func (h *Handler) readyToSubmit(t *store.Task) (ready, untested bool) {
+	if h.reviewSupersedesTest(t) {
+		return t.ReviewOutcome == store.ReviewClean, false
+	}
+	if t.LastTestResult == "" && value(t.StopReason) == "end_turn" && !h.AutotestEnabled() {
+		return true, true
+	}
+	return t.LastTestResult == "pass", false
 }
 
 // tryAutoSubmit scans all waiting tasks and moves any that are verified
@@ -916,23 +929,7 @@ func (h *Handler) tryAutoSubmit(ctx context.Context) {
 				if t.Status != store.TaskStatusWaiting {
 					continue
 				}
-				// Determine eligibility. When review supersedes the test agent
-				// (review enabled + the task has a session), the gate is a clean
-				// review verdict; the test-pass and natural-complete shortcuts do
-				// not apply — review must clear the task first.
-				reviewGate := h.reviewSupersedesTest(t)
-				var tested, naturallyComplete bool
-				if reviewGate {
-					tested = t.ReviewOutcome == store.ReviewClean
-				} else {
-					// (a) Passed verification ("pass").
-					// (b) Naturally completed (stop_reason="end_turn") and not yet tested,
-					//     but only when auto-test is off — otherwise let auto-test run first.
-					// Tasks that failed testing are never auto-submitted.
-					tested = t.LastTestResult == "pass"
-					naturallyComplete = t.StopReason != nil && *t.StopReason == "end_turn" && t.LastTestResult == "" && !h.AutotestEnabled()
-				}
-				if !tested && !naturallyComplete {
+				if ready, _ := h.readyToSubmit(t); !ready {
 					continue
 				}
 				// Skip while the test agent is still running.
@@ -992,7 +989,7 @@ func (h *Handler) tryAutoSubmit(ctx context.Context) {
 					continue
 				}
 
-				candidates = append(candidates, autoSubmitCandidate{task: *t, store: allTasks[i].store, naturallyComplete: naturallyComplete})
+				candidates = append(candidates, autoSubmitCandidate{task: *t, store: allTasks[i].store})
 			}
 
 			if len(candidates) == 0 {
@@ -1020,10 +1017,9 @@ func (h *Handler) tryAutoSubmit(ctx context.Context) {
 // still an eligible waiting task with present worktrees, commits its work. It
 // returns true only when it actually submitted.
 //
-// The re-fetch is essential: Phase 1 runs without promoteMu while doing slow
-// git I/O, so a candidate may have left waiting in the meantime (user resume,
-// auto-test promotion). This mirrors the auto-promote / auto-test watchers, which also
-// re-read fresh state before acting.
+// Phase 1 runs without promoteMu while it asks git, so in the meantime the task
+// may have left waiting, lost its verdict, or come under a switch that was
+// changed.
 func (h *Handler) submitAutoSubmitCandidate(ctx context.Context, c autoSubmitCandidate) bool {
 	ft, err := c.store.GetTask(ctx, c.task.ID)
 	if err != nil || ft == nil || ft.Status != store.TaskStatusWaiting || ft.IsTestRun {
@@ -1033,8 +1029,12 @@ func (h *Handler) submitAutoSubmitCandidate(ctx context.Context, c autoSubmitCan
 	if len(t.WorktreePaths) == 0 || len(missingTaskWorktrees(&t)) > 0 {
 		return false
 	}
+	ready, untested := h.readyToSubmit(&t)
+	if !ready {
+		return false
+	}
 	logger.Handler.Info("auto-submit: completing verified waiting task", "task", t.ID)
-	if c.naturallyComplete {
+	if untested {
 		h.insertEventOrLog(ctx, t.ID, store.EventTypeSystem, map[string]string{
 			"result": "Automation finishes the task without a test, because tests are switched off.",
 		})
