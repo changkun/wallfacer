@@ -30,6 +30,7 @@ The gear beside a workspace in the menu opens its settings. Every change is save
 | **Tasks at the same time** | How many tasks may run here. Without a number, the one under Settings › Execution holds. |
 | **Tests at the same time** | The same for tests. |
 | **Folders** | Add folders, with the folder window or by their path, or remove them. The tasks stay, whatever you change. |
+| **Shipping** | How accepted work gets onto its branch and to the people who use it. See [How work lands](#how-work-lands). |
 | **Delete the workspace…** | Deletes its tasks, with their working copies and branches, their history and its chats for good. The files in its folders stay as they are. |
 
 A workspace that says **needs a folder** was found in the stored data of an older version, without knowing where its project is now. Open its settings and add the folder to use it again.
@@ -48,17 +49,37 @@ A press on the branch opens the list of branches. You can switch to one, type a 
 
 While tasks have working copies here, pulling, rebasing and changing the branch are refused, because the tasks were started from what is there now. The message names the tasks. A rebase that meets a conflict is undone and changes nothing.
 
+When accepted work cannot go onto a branch, the reason stands below it, and the tasks for this branch wait:
+
+- **It has commits here that are not on the remote, which has others.** Wallfacer does not change your commits without asking. **Rebase my commits** puts them on top of those of the remote. You can also do it yourself in a terminal; the tasks go on by themselves then.
+- **The remote does not answer.** It is asked again every 30 seconds, or at once with **Ask again**.
+
+The list that opens with a press on the branch also names the tasks that land there, in their order.
+
+## How work lands
+
+**Shipping**, in the settings of the workspace, says how work gets from a task to its branch. It is a sentence that you change by pressing its words:
+
+| Work lands | What happens with accepted work |
+|---|---|
+| **on this computer** | It goes onto your branch, and nothing is sent anywhere. This is the default. |
+| **by a push** | Wallfacer gets the newest commits of the remote, puts the work on top and pushes it. Your branch follows. Commits of yours that are not on the remote yet are pushed along. |
+
+A push is never forced. If somebody else pushed in the same moment, the work is put on top of theirs and pushed again.
+
+The field after it takes a command that has to pass before anything lands, for example `make check`. The choice holds for all repositories of the workspace, and a single one can have its own. A repository without a remote always lands on this computer.
+
 ## The working copy of a task
 
 When a task starts, Wallfacer makes a branch `task/…` for it in each repository, and checks it out in a folder of its own under `~/.wallfacer/worktrees/`. The agent works there. Files that git ignores, such as installed packages, are not in the copy; an agent installs what it needs.
 
-**Done** commits the changes, rebases them on the base branch, merges them and removes the copy. When a rebase meets a conflict, an agent tries to settle it; if that fails, the task fails and keeps its copy. Cancelling a task removes its copy with the changes.
+**Done** has the work [land](board.md#landing), and the copy is removed when it has. Until then it stays, whatever happens. Cancelling a task removes its copy with the changes. Your own uncommitted changes in the folder are left as they are.
 
 Copies that are no longer needed are cleaned up once a day (`WALLFACER_WORKTREE_GC_INTERVAL`), and one that has disappeared while its task still needs it is restored.
 
 ### Folders without git
 
-The task works on a copy of the folder, with a git repository only for keeping track of the changes. **Changes** looks the same, and **Done** writes the changed files back. There are no branches, and nothing to push.
+The task works on a copy of the folder, with a git repository only for keeping track of the changes. **Changes** looks the same, and **Done** writes the changed files back. If you have changed one of them in the meantime, the agent brings both versions together, and you look at the result and press **Done** again. There are no branches, and nothing to push.
 
 ## GitHub
 
@@ -75,5 +96,5 @@ The name of the branch stands at the top of the open task.
 ## See also
 
 - [Board](board.md): what you can do with a task
-- [Configuration](configuration.md): limits, pushing and variables
+- [Configuration](configuration.md): limits and variables
 - [Git operations](../internals/git-worktrees.md): branches, commits and conflicts in detail

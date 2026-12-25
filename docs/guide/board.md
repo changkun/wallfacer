@@ -49,12 +49,14 @@ A card shows the next step as a button and the rest in its menu. The open task a
 | in the backlog | **Start**, **Plan** (work on the text in a chat), **Edit**, **Delete** |
 | in progress | **Cancel**, **Delete** |
 | waiting | **Done**, **Resume**, **Test**, **Review**, **Sync**, **Cancel**, **Delete** |
+| landing | **Take out** |
 | failed | **Resume**, **Run again**, **Sync**, **Cancel**, **Delete** |
 | done | **Archive**, **Run again**, **Delete** |
 | cancelled | **Run again**, **Archive**, **Delete** |
 | archived | **Unarchive**, **Delete** |
 
-- **Done** commits the changes, brings the branch up to date with the base branch, merges it and removes the working copy. If this fails, the task fails and keeps its working copy.
+- **Done** accepts the work, so that it goes onto its branch; see [Landing](#landing).
+- **Take out** takes the work out of the line again. The task waits for you as before.
 - **Resume** goes on in the same session of the agent. When the task has stopped at a limit, **Raise the limit** stands in its place.
 - **Test** lets another agent check the result. You can say what it should look at.
 - **Review** lets agents argue about the result; see [below](#test-and-review).
@@ -64,6 +66,27 @@ A card shows the next step as a button and the rest in its menu. The open task a
 
 **Resume** and **Review** need a session of the agent, **Sync** a working copy; without one they are not offered.
 
+## Landing
+
+Work that you accept lands on its branch: the one that was checked out in your folder when the task started. Accepted tasks for the same repository land one after the other, in the order in which you accepted them. The card says "2nd for main" while the task waits for its turn, and then what is done with it, such as "Rebasing" or "Checking".
+
+How work lands is a choice of the [workspace](workspaces.md#how-work-lands): on this computer only, or by a push to the remote. A workspace can also have a command that must pass first, such as `make check`. It runs on the work together with everything that landed before it.
+
+Work that was accepted is not lost and does not fail. If it cannot land, the others go on, and:
+
+- **After a conflict or a failed check**, the agent of the task gets a message about it and goes on. The task lands afterwards, in its old place. After three attempts it waits for you.
+- **When you have to decide**, the task waits, and says why on its card and in full when you open it. Do what it says, then press **Done** again.
+
+| The card says | What you can do |
+|---|---|
+| **Needs a commit message** | No agent could write one. **Done** asks you for it. |
+| **Your changes are in the way** | You have uncommitted changes in a file that the work changes too. Commit them or put them aside. Wallfacer never touches them. |
+| **The remote refused it** | The remote does not take the push, for example because the branch is protected. |
+| **The check fails** | The agent could not make the check pass. Look at its output in the task. |
+| **Nothing lands on main now** | Something about the branch has to be settled first. The reason and a button are below the branch in the navigation. See [Branches](workspaces.md#branches). |
+
+After a test passed, others may land before the task does. Its card then says "Test passed, before 2 other changes came in". The work can still land; if that is not enough for you, test it again, or give the workspace a command that checks each result.
+
 ## The states of a task
 
 The server knows seven states, and refuses every step that is not in this table.
@@ -71,9 +94,9 @@ The server knows seven states, and refuses every step that is not in this table.
 | From | To |
 |---|---|
 | `backlog` | `in_progress` |
-| `in_progress` | `backlog`, `waiting`, `failed`, `cancelled` |
+| `in_progress` | `backlog`, `waiting`, `committing`, `failed`, `cancelled` |
 | `waiting` | `in_progress`, `committing`, `cancelled` |
-| `committing` | `done`, `failed` |
+| `committing` | `done`, `in_progress`, `waiting` |
 | `failed` | `in_progress`, `backlog`, `cancelled` |
 | `done` | `cancelled` |
 | `cancelled` | `backlog` |
@@ -88,8 +111,10 @@ stateDiagram-v2
     waiting --> in_progress : message / test
     waiting --> committing : mark as done
     waiting --> cancelled
-    committing --> done
-    committing --> failed
+    committing --> done : on its branch
+    committing --> in_progress : conflict / failed check
+    in_progress --> committing : resolved
+    committing --> waiting : taken out / you decide
     failed --> in_progress : message / resume
     failed --> backlog : retry
     failed --> cancelled
@@ -97,7 +122,7 @@ stateDiagram-v2
     cancelled --> backlog : retry
 ```
 
-A task never goes from `in_progress` to `done` directly. It always waits first, for you, for a test, or for the automation that accepts tested work. [Task Lifecycle](../internals/task-lifecycle.md) and [Git Worktrees](../internals/git-worktrees.md) describe what happens inside.
+A task never goes from `in_progress` to `done` directly. It always waits first, for you, for a test, or for the automation that accepts tested work. [Task Lifecycle](../internals/task-lifecycle.md) and [Git Worktrees](../internals/git-worktrees.md) describe what happens inside. The console calls `committing` **Landing**.
 
 A failed task says why on its card: it ran out of time or budget, the working copy could not be set up or brought up to date, the agent stopped unexpectedly or reported an error, or there was no access to the model. Some of these are tried again by themselves; see [Automation](automation.md).
 

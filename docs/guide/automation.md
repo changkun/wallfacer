@@ -40,7 +40,7 @@ Every waiting task with a session of its agent gets a review, two at the same ti
 
 ### Submit
 
-A waiting task is committed and closed when it passed its test, or its review if **Review** is on. When neither is on, it is enough that the agent finished in the usual way. In every case the working copy has to be up to date with the base branch and free of conflicts. A task whose test failed is never closed.
+A waiting task is accepted, so that it [lands](board.md#landing), when it passed its test, or its review if **Review** is on. When neither is on, it is enough that the agent finished in the usual way. In every case the working copy has to be up to date with the base branch and free of conflicts. A task whose test failed is never accepted, and neither is one whose work did not land and waits for you.
 
 ### Catch up
 

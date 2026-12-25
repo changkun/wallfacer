@@ -115,7 +115,7 @@ Built-in Go templates tell each agent what to do. There are nine. Settings → E
 | Refine a prompt | `task_prompt_refine.tmpl` | Turns a short prompt into a full description of the task |
 | Write a title | `title.tmpl` | Names a task that was created without a title |
 | Test a change | `test_verification.tmpl` | Checks the result of a task |
-| Resolve conflicts | `conflict_resolution.tmpl` | Runs when a task cannot be rebased without conflicts |
+| Resolve conflicts | `conflict_resolution.tmpl` | What the agent of a task is told when its work conflicts with that of others |
 | Write a commit message | `commit_message.tmpl` | Runs when the changes of a task are committed |
 | Summarize a task | `oversight.tmpl` | Writes the summary of what the agent did |
 | Plan | `spec.tmpl` | Tells the agent of the plan how to work with specs |
