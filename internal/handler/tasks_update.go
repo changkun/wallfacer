@@ -105,10 +105,16 @@ func (h *Handler) changeTask(ctx context.Context, s *store.Store, id uuid.UUID, 
 	if c.Archived != nil {
 		return h.archiveTask(ctx, s, task, *c.Archived)
 	}
-	if refused := editTask(ctx, s, task, c); refused != nil || c.Status == nil {
+	if c.Status == nil {
+		return editTask(ctx, s, task, c)
+	}
+	if refused := h.checkMove(task, *c.Status); refused != nil {
 		return refused
 	}
-	return h.changeStatus(ctx, s, task, c)
+	if refused := editTask(ctx, s, task, c); refused != nil {
+		return refused
+	}
+	return h.moveTask(ctx, s, task, c)
 }
 
 // restoreTask takes a task out of the trash, with the chats about it.
@@ -187,34 +193,14 @@ var retryableStatuses = map[store.TaskStatus]bool{
 	store.TaskStatusCancelled: true, store.TaskStatusWaiting: true,
 }
 
-// changeStatus starts, retries or cancels a task. Every other status is where an
-// agent or a commit brings it: a request that only stored one would leave an
-// agent at work on a task that seems to wait, or a commit that never begins.
-func (h *Handler) changeStatus(ctx context.Context, s *store.Store, task *store.Task, c *taskChange) *refusal {
-	to := *c.Status
-	if to == store.TaskStatusCancelled { // a routine can be cancelled, but not moved
-		return taskRefusal(h.applyCancel(ctx, s, task.ID))
-	}
-	if refused := h.checkMove(task, to); refused != nil {
-		return refused
-	}
-	switch {
-	case c.retries(task):
-		return h.retryTask(ctx, s, task, c)
-	case to == store.TaskStatusInProgress && task.Status == store.TaskStatusBacklog:
-		return h.startTask(ctx, s, task.ID)
-	case to == store.TaskStatusInProgress:
-		// Feedback, resume and test start an agent. This would not, and the task
-		// would stay in progress with nobody at work.
-		return &refusal{failure: failTaskStartByAction}
-	default:
-		return &refusal{failure: failTaskStatus}
-	}
-}
-
-// checkMove returns what stands in the way of moving the task, or nil. Whether
-// there is a way from its status to the other is not asked here.
+// checkMove returns what stands in the way of moving the task, or nil. A request
+// can only start, retry or cancel a task. Every other status is where an agent
+// or a commit brings it: storing one would leave an agent at work on a task that
+// seems to wait, or a commit that never begins.
 func (h *Handler) checkMove(task *store.Task, to store.TaskStatus) *refusal {
+	if to == store.TaskStatusCancelled { // the store knows what can be cancelled
+		return nil
+	}
 	if task.IsRoutine() {
 		return &refusal{failure: failTaskIsRoutine}
 	}
@@ -224,7 +210,27 @@ func (h *Handler) checkMove(task *store.Task, to store.TaskStatus) *refusal {
 	if locked, thread := h.isTaskLockedByAgent(task.ID.String()); locked && to != task.Status {
 		return &refusal{failure: failTaskChatBusy, details: map[string]any{"thread_id": thread}}
 	}
-	return nil
+	switch {
+	case to == store.TaskStatusBacklog && retryableStatuses[task.Status],
+		to == store.TaskStatusInProgress && task.Status == store.TaskStatusBacklog:
+		return nil
+	case to == store.TaskStatusInProgress:
+		return &refusal{failure: failTaskStartByAction}
+	default:
+		return &refusal{failure: failTaskStatus}
+	}
+}
+
+// moveTask cancels, retries or starts a task. checkMove has allowed it.
+func (h *Handler) moveTask(ctx context.Context, s *store.Store, task *store.Task, c *taskChange) *refusal {
+	switch *c.Status {
+	case store.TaskStatusCancelled:
+		return taskRefusal(h.applyCancel(ctx, s, task.ID))
+	case store.TaskStatusBacklog:
+		return h.retryTask(ctx, s, task, c)
+	default:
+		return h.startTask(ctx, s, task.ID)
+	}
 }
 
 // retryTask puts a task that has run back in the backlog, with a new prompt if c

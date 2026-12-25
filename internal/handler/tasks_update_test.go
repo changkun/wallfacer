@@ -151,6 +151,19 @@ func TestTaskChange_DeletedMeanwhile(t *testing.T) {
 	wantReply(t, a.patch(id, `{"status":"cancelled"}`), http.StatusInternalServerError, `"code":"task_not_saved"`)
 }
 
+// A request whose status is refused changes nothing else either.
+func TestTaskChange_RefusedAsAWhole(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusWaiting, "sess-1")
+	for status, code := range map[string]string{"done": "task_status_not_allowed", "in_progress": "task_start_needs_action"} {
+		wantReply(t, a.patch(id, `{"status":"`+status+`","tags":["new"],"position":7}`), http.StatusConflict, `"code":"`+code+`"`)
+		if task := a.task(t, id); len(task.Tags) != 0 || task.Position == 7 {
+			t.Errorf("the refused change to %s stored tags %v and position %d", status, task.Tags, task.Position)
+		}
+	}
+}
+
 // A request can change a task and start it. The agent gets the task as changed.
 func TestTaskChange_StartsAsChanged(t *testing.T) {
 	t.Parallel()

@@ -123,7 +123,8 @@ you update.
 - API: `PATCH /api/tasks/{id}` with a new prompt and `"status": "in_progress"`
   starts the agent with the new prompt. It got the old one. Of the statuses only
   `in_progress`, `backlog` and `cancelled` can be set; others left a task without
-  an agent, or an agent at work on a task that seemed to wait.
+  an agent, or an agent at work on a task that seemed to wait. A request whose
+  status is refused changes nothing else either.
 
 - When your uncommitted changes in a folder do not fit with what a task merged,
   the timeline of the task says so and how to get them back. Git kept them in its
