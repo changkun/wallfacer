@@ -2,23 +2,23 @@
   "desktop": {
     "width": 1920,
     "height": 1200,
-    "seconds": 37.4,
+    "seconds": 37.43,
     "parts": {
       "write": 0,
       "work": 8.37,
       "look": 18.9,
-      "accept": 30.93
+      "accept": 30.97
     }
   },
   "desktop-dark": {
     "width": 1920,
     "height": 1200,
-    "seconds": 37.4,
+    "seconds": 37.43,
     "parts": {
       "write": 0,
       "work": 8.37,
       "look": 18.9,
-      "accept": 30.93
+      "accept": 30.97
     }
   },
   "phone": {
