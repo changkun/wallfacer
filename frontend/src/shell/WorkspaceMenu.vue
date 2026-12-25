@@ -7,12 +7,14 @@ import { useAction } from '../ui/action';
 import { useLayer } from '../ui/layers';
 import { usePlace } from '../ui/place';
 import type { ConnState } from '../lib/useSse';
+import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 
 const props = defineProps<{ collapsed: boolean; connState: ConnState }>();
 
+const config = useConfigStore();
 const tasks = useTaskStore();
 const ui = useUiStore();
 const workspaces = useWorkspacesStore();
@@ -31,9 +33,9 @@ const connection = computed(() =>
 
 /** The tasks at work and waiting in a workspace, also in one that is not on screen. */
 function activity(id: string): string {
-  const { config, counts } = tasks;
-  const key = config?.workspace_groups?.find((g) => g.id === id)?.key;
-  const elsewhere = config?.active_groups?.find((g) => g.key === key);
+  const { counts } = tasks;
+  const key = config.server?.workspace_groups?.find((g) => g.id === id)?.key;
+  const elsewhere = config.server?.active_groups?.find((g) => g.key === key);
   const running = workspaces.isActive(id) ? counts.running : elsewhere?.in_progress ?? 0;
   const waiting = workspaces.isActive(id) ? counts.waiting + counts.failed : elsewhere?.waiting ?? 0;
   return [running && `${running} running`, waiting && `${waiting} waiting`].filter(Boolean).join(', ');

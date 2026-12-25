@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref, computed, onMounted, watch } from 'vue';
+import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { api } from '../api/client';
@@ -24,6 +25,7 @@ interface FlowOption {
 }
 
 const props = defineProps<{ autoExpand?: boolean }>();
+const config = useConfigStore();
 const store = useTaskStore();
 
 // Composer draft persistence — losing typing on a stray refresh is a
@@ -114,8 +116,8 @@ const sandbox = ref<'' | 'claude' | 'codex' | 'cursor' | 'pi' | 'opencode' | 'to
 // newly added harness appears without editing this component; fall back to
 // the known set before config loads.
 const harnessOptions = computed<string[]>(() =>
-  store.config?.sandboxes?.length
-    ? store.config.sandboxes
+  config.server?.sandboxes?.length
+    ? config.server.sandboxes
     : ['claude', 'codex', 'cursor', 'pi', 'opencode', 'topos'],
 );
 function onHarnessChange(v: string): void {

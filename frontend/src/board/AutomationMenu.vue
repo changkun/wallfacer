@@ -5,12 +5,12 @@ import { RouterLink } from 'vue-router';
 import AppIcon from '../ui/AppIcon.vue';
 import { useLayer } from '../ui/layers';
 import { usePlace } from '../ui/place';
-import { useTaskStore } from '../stores/tasks';
+import { useConfigStore } from '../stores/config';
 import AutomationSwitches from './AutomationSwitches.vue';
 import { anyAutomation } from './automation';
 
-const tasks = useTaskStore();
-const working = computed(() => anyAutomation(tasks.config));
+const config = useConfigStore();
+const working = computed(() => anyAutomation(config.server));
 
 const open = ref(false);
 const button = ref<HTMLElement | null>(null);

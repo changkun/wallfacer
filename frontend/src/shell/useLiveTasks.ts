@@ -4,6 +4,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { Task } from '../api/types';
 import { useSse } from '../lib/useSse';
+import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 
@@ -11,11 +12,12 @@ import { useUiStore } from '../stores/ui';
 const GRACE_MS = 1000;
 
 export function useLiveTasks() {
+  const config = useConfigStore();
   const tasks = useTaskStore();
   const ui = useUiStore();
 
   function refetch() {
-    if (tasks.config?.workspaces?.length) void tasks.fetchTasks({ includeArchived: ui.showArchived });
+    if (config.folders.length) void tasks.fetchTasks({ includeArchived: ui.showArchived });
   }
 
   const { connected, connState } = useSse({

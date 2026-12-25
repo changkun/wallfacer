@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHead } from '@unhead/vue/client';
 import type { ServerConfig, Task, Workspace } from '../api/types';
+import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
@@ -64,7 +65,7 @@ describe('the address', () => {
 
   it('names the workspace, and keeps the rest of itself', async () => {
     const { router } = await use(useWorkspaceAddress, '/docs/guide?q=a#limits');
-    useTaskStore().config = config('one');
+    useConfigStore().server = config('one');
     await settle();
     expect(router.currentRoute.value.fullPath).toBe('/docs/guide?q=a&ws=one#limits');
     await router.push('/plan#top');
@@ -74,7 +75,7 @@ describe('the address', () => {
   it('opens the workspace of a link', async () => {
     const server = serve({ 'POST /api/workspaces/two/activate': config('two'), 'GET /api/tasks': [] });
     const { got, router } = await use(useWorkspaceAddress, '/board?task=a&ws=two');
-    useTaskStore().config = config('one');
+    useConfigStore().server = config('one');
     await settle();
     await got.openAsked();
     await settle();
@@ -83,7 +84,7 @@ describe('the address', () => {
   });
 
   it('says when a link names a workspace that is not here', async () => {
-    useTaskStore().config = config('one');
+    useConfigStore().server = config('one');
     const { got } = await use(useWorkspaceAddress, '/board?ws=gone');
     await got.openAsked();
     expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The workspace of this link does not exist here.']);
@@ -92,7 +93,7 @@ describe('the address', () => {
 
 it('the title counts the running tasks and names the page and the workspace', async () => {
   const head = createHead();
-  useTaskStore().config = { workspace_id: 'one' } as ServerConfig;
+  useConfigStore().server = { workspace_id: 'one' } as ServerConfig;
   const titled = {
     setup() { usePageTitle(); return () => null; },
   };

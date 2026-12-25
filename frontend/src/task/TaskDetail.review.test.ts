@@ -137,8 +137,8 @@ describe('TaskDetail inline review', () => {
 
     const { host, app } = mount();
     // Pull config into the task store so authEnabled flips true.
-    const { useTaskStore } = await import('../stores/tasks');
-    await useTaskStore().fetchConfig();
+    const { useConfigStore } = await import('../stores/config');
+    await useConfigStore().load();
     await settle();
 
     expect(host.querySelector('.dc-gutter')).toBeNull();

@@ -14,7 +14,7 @@ import { useChatWindowStore } from '../chat/chatWindow';
 import SystemPromptsManager from '../settings/SystemPromptsManager.vue';
 import DockWorkspace from '../terminal/DockWorkspace.vue';
 import { useDockStore } from '../terminal/dock';
-import { useTaskStore } from '../stores/tasks';
+import { useConfigStore } from '../stores/config';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import AppRail from './AppRail.vue';
@@ -31,7 +31,7 @@ import { useWorkspaceAddress } from './useWorkspaceAddress';
 const FOLDED_KEY = 'wallfacer-sidebar-collapsed';
 
 const router = useRouter();
-const tasks = useTaskStore();
+const config = useConfigStore();
 const workspaces = useWorkspacesStore();
 const ui = useUiStore();
 const chat = useChatWindowStore();
@@ -46,7 +46,7 @@ usePageTitle();
 usePageLoading();
 
 onMounted(async () => {
-  if (!tasks.config) await tasks.fetchConfig();
+  if (!config.server) await config.load();
   await workspaces.list();
   await openAsked();
 });

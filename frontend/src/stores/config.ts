@@ -1,0 +1,26 @@
+// How the server is set up: the open workspace with its folders, the harnesses
+// it can run, the switches of the automation, and whether it knows accounts.
+import { defineStore } from 'pinia';
+import { computed, ref } from 'vue';
+import { api } from '../api/client';
+import type { ServerConfig } from '../api/types';
+
+export const useConfigStore = defineStore('config', () => {
+  /** Null until the server has answered once. */
+  const server = ref<ServerConfig | null>(null);
+  const workspaceId = computed(() => server.value?.workspace_id ?? '');
+  /** The folders of the open workspace. */
+  const folders = computed(() => server.value?.workspaces ?? []);
+  // Compared by content, so that a new answer with the same folders reloads nothing.
+  const foldersKey = computed(() => folders.value.join('\n'));
+
+  async function load(): Promise<void> {
+    try {
+      server.value = await api<ServerConfig>('GET', '/api/config');
+    } catch {
+      // The banner over the page says that the server does not answer.
+    }
+  }
+
+  return { server, workspaceId, folders, foldersKey, load };
+});

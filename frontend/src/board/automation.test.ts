@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ServerConfig } from '../api/types';
-import { useTaskStore } from '../stores/tasks';
+import { useConfigStore } from '../stores/config';
 import { useToastStore } from '../ui/toast';
 import { Refusal, control, press, serve, show, stores } from '../../tests/page';
 import AutomationMenu from './AutomationMenu.vue';
@@ -8,14 +8,14 @@ import AutomationMenu from './AutomationMenu.vue';
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
   pinia = stores();
-  useTaskStore().config = { workspace_id: 'one', autotest: true } as ServerConfig;
+  useConfigStore().server = { workspace_id: 'one', autotest: true } as ServerConfig;
 });
 
 describe('the automation', () => {
   it('shows on its button whether anything is on', async () => {
     await show(AutomationMenu, { pinia });
     expect(control('Automation: on')).toBeTruthy();
-    useTaskStore().config = { workspace_id: 'one' } as ServerConfig;
+    useConfigStore().server = { workspace_id: 'one' } as ServerConfig;
     await Promise.resolve();
     expect(control('Automation: off')).toBeTruthy();
   });

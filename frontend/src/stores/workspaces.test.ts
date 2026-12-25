@@ -5,7 +5,7 @@ const { apiMock } = vi.hoisted(() => ({ apiMock: vi.fn() }));
 vi.mock('../api/client', () => ({ api: apiMock }));
 
 import { useWorkspacesStore } from './workspaces';
-import { useTaskStore } from './tasks';
+import { useConfigStore } from './config';
 import { useUiStore } from './ui';
 
 function ws(over: Partial<{ id: string; name: string; folders: string[]; dormant: boolean; active: boolean }> = {}) {
@@ -30,7 +30,7 @@ describe('workspaces store list', () => {
 
     // No active workspace until config reports one.
     expect(store.activeId).toBe('');
-    useTaskStore().config = { workspace_id: 'w1' } as never;
+    useConfigStore().server = { workspace_id: 'w1' } as never;
     expect(store.activeId).toBe('w1');
     expect(store.active?.name).toBe('One');
     expect(store.isActive('w1')).toBe(true);
@@ -50,7 +50,7 @@ describe('workspaces store list', () => {
     const store = useWorkspacesStore();
     await store.list();
     // ...but the server has since switched to w2 (config refreshed elsewhere).
-    useTaskStore().config = { workspace_id: 'w2' } as never;
+    useConfigStore().server = { workspace_id: 'w2' } as never;
     expect(store.activeId).toBe('w2');
     expect(store.isActive('w2')).toBe(true);
     expect(store.isActive('w1')).toBe(false);
@@ -81,7 +81,7 @@ describe('workspaces store update', () => {
     apiMock.mockResolvedValueOnce({ workspaces: [ws({ id: 'w1' })], active_id: 'w1' });
     const store = useWorkspacesStore();
     await store.list();
-    useTaskStore().config = { workspace_id: 'w1' } as never; // w1 is active
+    useConfigStore().server = { workspace_id: 'w1' } as never; // w1 is active
 
     apiMock.mockReset();
     apiMock.mockResolvedValueOnce(ws({ id: 'w1', folders: ['/a', '/b'] })); // PUT
@@ -94,7 +94,7 @@ describe('workspaces store update', () => {
     apiMock.mockResolvedValueOnce({ workspaces: [ws({ id: 'w1' }), ws({ id: 'w2' })], active_id: 'w1' });
     const store = useWorkspacesStore();
     await store.list();
-    useTaskStore().config = { workspace_id: 'w1' } as never; // w1 active, edit w2
+    useConfigStore().server = { workspace_id: 'w1' } as never; // w1 active, edit w2
 
     apiMock.mockReset();
     apiMock.mockResolvedValueOnce(ws({ id: 'w2', folders: ['/c'] }));
@@ -123,8 +123,7 @@ describe('workspaces store activate', () => {
     expect(store.isActive('w2')).toBe(true);
     expect(store.isActive('w1')).toBe(false);
     // The tasks store (config-bearing) reflects the switch.
-    const tasks = useTaskStore();
-    expect(tasks.config?.workspace_id).toBe('w2');
+    expect(useConfigStore().server?.workspace_id).toBe('w2');
   });
 
   // The blocking overlay (ui.switchingWorkspace) must be raised for the whole

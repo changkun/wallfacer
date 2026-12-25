@@ -8,7 +8,7 @@ import { enhanceMermaid } from '../lib/mermaidRender';
 import { parseSpecFrontmatter } from './specFrontmatter';
 import { useRouter } from 'vue-router';
 import { useAgentStore } from '../chat/agentSession';
-import { useTaskStore } from '../stores/tasks';
+import { useConfigStore } from '../stores/config';
 import { useToastStore } from '../ui/toast';
 import { useGithubPrStore } from '../task/githubPr';
 import { useDialogStore } from '../ui/dialog';
@@ -19,7 +19,7 @@ import { taskLink } from '../lib/links';
 const emit = defineEmits<{ focusSibling: [path: string]; sendChat: [text: string] }>();
 
 const agentStore = useAgentStore();
-const tasks = useTaskStore();
+const config = useConfigStore();
 const toast = useToastStore();
 const dialog = useDialogStore();
 const router = useRouter();
@@ -60,7 +60,7 @@ const loadEpoch = ref(0);
 let fileStream: EventSource | null = null;
 
 const workspace = computed(() => {
-  const ws = tasks.config?.workspaces ?? [];
+  const ws = config.folders;
   return ws.length > 0 ? ws[0] : '';
 });
 

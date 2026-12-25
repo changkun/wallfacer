@@ -28,15 +28,14 @@ vi.stubGlobal('localStorage', {
 });
 
 import ExplorerPanel from './ExplorerPanel.vue';
-import { useTaskStore } from '../stores/tasks';
+import { useConfigStore } from '../stores/config';
 
 interface Mounted { app: App; host: HTMLElement; closed: () => number }
 
 async function mountPanel(): Promise<Mounted> {
   setActivePinia(createPinia());
   // No workspace → onMounted skips loadRoot; keeps the mount cheap and inert.
-  const tasks = useTaskStore();
-  tasks.config = { workspaces: [] } as never;
+  useConfigStore().server = { workspaces: [] } as never;
 
   const router = createRouter({
     history: createMemoryHistory(),

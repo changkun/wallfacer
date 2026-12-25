@@ -4,6 +4,7 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 
 import { api } from '../api/client';
+import { useConfigStore } from './config';
 import { useTaskStore } from './tasks';
 import { useUiStore } from './ui';
 import { workspaceLabel, workspaceNames } from '../lib/workspaceName';
@@ -20,7 +21,7 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
   // in agreement no matter which path performed the switch. Components should
   // determine "is this workspace active" via isActive(), not the DTO's stale
   // `active` field.
-  const activeId = computed(() => useTaskStore().config?.workspace_id ?? '');
+  const activeId = computed(() => useConfigStore().workspaceId);
   function isActive(id: string): boolean {
     return id !== '' && id === activeId.value;
   }
@@ -36,7 +37,7 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
   const names = computed(() => workspaceNames(workspaces.value));
   // The registry may not be there yet; the configuration names the folders.
   const activeName = computed(() => {
-    const folders = useTaskStore().config?.workspaces ?? [];
+    const folders = useConfigStore().folders;
     return nameOf(activeId.value) || (folders.length ? workspaceLabel(undefined, folders) : '');
   });
 
@@ -88,7 +89,7 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     // folder-derived view reacts (the Mission Control graph and spec tree watch
     // it). Without this they stay stale until a tab switch re-mounts them.
     if (patch.folders !== undefined && isActive(id)) {
-      await useTaskStore().fetchConfig();
+      await useConfigStore().load();
     }
     return ws;
   }
@@ -101,9 +102,8 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     error.value = null;
     const config = await api<ServerConfig>('DELETE', `/api/workspaces/${id}`);
     workspaces.value = workspaces.value.filter(w => w.id !== id);
-    const tasks = useTaskStore();
-    tasks.config = config;
-    await tasks.fetchTasks();
+    useConfigStore().server = config;
+    await useTaskStore().fetchTasks();
   }
 
   // activate switches the board to a workspace. The endpoint returns the full
@@ -119,11 +119,8 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     ui.switchingWorkspace = true;
     try {
       const config = await api<ServerConfig>('POST', `/api/workspaces/${id}/activate`);
-      const tasks = useTaskStore();
-      // Writing config flips activeId (derived from config.workspace_id) and the
-      // per-row active state reactively; no manual bookkeeping needed.
-      tasks.config = config;
-      await tasks.fetchTasks();
+      useConfigStore().server = config;
+      await useTaskStore().fetchTasks();
     } finally {
       ui.switchingWorkspace = false;
     }

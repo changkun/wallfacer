@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onUnmounted, nextTick, watch, markRaw } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import draggable from 'vuedraggable';
+import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { api } from '../api/client';
@@ -31,6 +32,7 @@ function dismissComposer() {
   try { sessionStorage.setItem(COMPOSER_DISMISS_KEY, '1'); } catch { /* ignore */ }
 }
 
+const config = useConfigStore();
 const store = useTaskStore();
 const ui = useUiStore();
 
@@ -110,7 +112,7 @@ const doneStats = computed(() => {
 // old ui/js render.js + workspace.js read path.
 const envMaxParallel = ref<number>(0);
 const maxParallel = computed<string | number>(() => {
-  const cfg = store.config;
+  const cfg = config.server;
   const activeKey = cfg?.active_groups?.[0]?.key;
   const group = cfg?.workspace_groups?.find((g) => g.key === activeKey);
   // A per-group override of 0 is a deliberate "unlimited" setting.
@@ -166,7 +168,7 @@ function setupColObserver() {
 onMounted(async () => {
   editorTabs.restore(); // rebuild any open-file tabs from a prior page (once)
   if (!store.tasks.length) await store.fetchTasks({ includeArchived: ui.showArchived });
-  if (!store.config) await store.fetchConfig();
+  if (!config.server) await config.load();
   try {
     const env = await api<{ max_parallel_tasks?: number }>('GET', '/api/env');
     if (typeof env.max_parallel_tasks === 'number') envMaxParallel.value = env.max_parallel_tasks;

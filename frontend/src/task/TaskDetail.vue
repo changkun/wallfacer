@@ -11,6 +11,7 @@ import { useMentions } from '../chat/useMentions';
 import { useDialogStore } from '../ui/dialog';
 import { statusPill } from './statusPill';
 import { useToastStore } from '../ui/toast';
+import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useAuthStore } from '../stores/auth';
 import { useDiffCommentsStore } from './diffCommentsStore';
@@ -36,6 +37,7 @@ import { taskLink } from '../lib/links';
 const props = defineProps<{ task: Task; initialTab?: string }>();
 const emit = defineEmits<{ close: [] }>();
 
+const config = useConfigStore();
 const taskStore = useTaskStore();
 const detailRouter = useRouter();
 
@@ -725,7 +727,7 @@ const editSandbox = ref('');
 // harness — including Topos — is selectable, not just claude/codex.
 const EDIT_SANDBOX_OPTIONS = computed(() => [
   { value: '', label: 'Default (agent)' },
-  ...supportedHarnesses(taskStore.config?.sandboxes).map((id) => ({
+  ...supportedHarnesses(config.server?.sandboxes).map((id) => ({
     value: id,
     label: harnessLabel(id),
   })),
@@ -904,7 +906,7 @@ const isArchived = computed(() => !!props.task.archived);
 // always on, so single-user runs keep the feature.
 const auth = useAuthStore();
 const diffComments = useDiffCommentsStore();
-const authEnabled = computed(() => taskStore.config?.auth_enabled === true);
+const authEnabled = computed(() => config.server?.auth_enabled === true);
 const canReview = computed(() => !authEnabled.value || !!auth.me);
 const reviewing = computed(() => isWaiting.value && canReview.value);
 

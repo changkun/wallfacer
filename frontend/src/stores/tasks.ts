@@ -4,11 +4,10 @@ import { api } from '../api/client';
 import { useUiStore } from './ui';
 import { matchesTaskFilter } from '../board/taskFilter';
 import { isSystemRoutineCard } from '../board/boardVisibility';
-import type { Task, ServerConfig } from '../api/types';
+import type { Task } from '../api/types';
 
 export const useTaskStore = defineStore('tasks', () => {
   const tasks = ref<Task[]>([]);
-  const config = ref<ServerConfig | null>(null);
   const loading = ref(true);
   const filterQuery = ref('');
   const ui = useUiStore();
@@ -119,14 +118,6 @@ export const useTaskStore = defineStore('tasks', () => {
     }
   }
 
-  async function fetchConfig() {
-    try {
-      config.value = await api<ServerConfig>('GET', '/api/config');
-    } catch (e) {
-      console.error('fetchConfig:', e);
-    }
-  }
-
   async function createTask(
     prompt: string,
     opts?: {
@@ -193,11 +184,11 @@ export const useTaskStore = defineStore('tasks', () => {
   }
 
   return {
-    tasks, config, loading, filterQuery,
+    tasks, loading, filterQuery,
     tasksById,
     backlog, inProgress, waiting, done, counts,
     setTasks, updateTask, removeTask, patchTaskLocal,
-    fetchTasks, fetchConfig,
+    fetchTasks,
     createTask, batchCreateTasks, patchTask, cancelTask, deleteTask,
   };
 });

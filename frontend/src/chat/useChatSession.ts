@@ -19,7 +19,7 @@ import { createNdjsonStreamParser } from './ndjsonStream';
 import { parseTurnUsage } from '../task/agentUsage';
 import { enhanceMermaid } from '../lib/mermaidRender';
 import { useAgentStore, isDefaultThreadName, truncateTitle } from './agentSession';
-import { useTaskStore } from '../stores/tasks';
+import { useConfigStore } from '../stores/config';
 import { useDialogStore } from '../ui/dialog';
 import type { AgentMessage, AgentSession } from './agentSession';
 import {
@@ -81,7 +81,7 @@ export interface ChatSession {
 
 export function useChatSession(): ChatSession {
   const agentStore = useAgentStore();
-  const tasks = useTaskStore();
+  const config = useConfigStore();
   const dialog = useDialogStore();
   const {
     threads, threadOrder, activeThreadId,
@@ -881,7 +881,7 @@ export function useChatSession(): ChatSession {
   // without a page refresh. Fires on change only — the initial load is handled
   // by onMounted below.
   watch(
-    () => JSON.stringify(tasks.config?.workspaces ?? []),
+    [() => config.workspaceId, () => config.foldersKey],
     () => {
       void (async () => {
         await agentStore.loadThreads();

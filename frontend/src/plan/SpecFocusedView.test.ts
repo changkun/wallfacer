@@ -20,7 +20,7 @@ import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 import { createPinia, setActivePinia, type Pinia } from 'pinia';
 import SpecFocusedView from './SpecFocusedView.vue';
 import { useAgentStore } from '../chat/agentSession';
-import { useTaskStore } from '../stores/tasks';
+import { useConfigStore } from '../stores/config';
 
 // vi.hoisted so the spy exists when the hoisted vi.mock factory runs.
 const { enhanceMermaid } = vi.hoisted(() => ({ enhanceMermaid: vi.fn() }));
@@ -97,7 +97,7 @@ describe('SpecFocusedView mermaid rendering', () => {
     ['complete', true, 'Archive'],
     ['archived', true, 'read-only'],
   ])('explains the next action for %s specs', async (status, isLeaf, expected) => {
-    useTaskStore().config = { workspaces: ['/tmp/ws'] } as never;
+    useConfigStore().server = { workspaces: ['/tmp/ws'] } as never;
     const agentStore = useAgentStore();
     agentStore.applyTree({ nodes: [{ path: 'specs/example.md', is_leaf: isLeaf, spec: { title: 'Example', status } } as never], index: null, progress: {} });
     agentStore.focusedSpecPath = 'specs/example.md';

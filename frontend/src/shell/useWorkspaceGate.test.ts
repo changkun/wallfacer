@@ -15,7 +15,7 @@ import {
 import { createPinia, setActivePinia, type Pinia } from 'pinia';
 import { localRoutes } from '../router';
 import { useWorkspaceGate } from './useWorkspaceGate';
-import { useTaskStore } from '../stores/tasks';
+import { useConfigStore } from '../stores/config';
 import type { ServerConfig } from '../api/types';
 
 let pinia: Pinia;
@@ -50,8 +50,7 @@ async function mountAt(path: string): Promise<{ app: App; router: Router; host: 
 }
 
 function setConfig(workspaces: string[] | null): void {
-  const store = useTaskStore();
-  store.config = workspaces == null ? null : ({ workspaces } as ServerConfig);
+  useConfigStore().server = workspaces == null ? null : ({ workspaces } as ServerConfig);
 }
 
 describe('useWorkspaceGate', () => {

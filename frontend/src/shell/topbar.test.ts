@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { nextTick } from 'vue';
 import type { ServerConfig, Workspace } from '../api/types';
 import { useChatWindowStore } from '../chat/chatWindow';
-import { useTaskStore } from '../stores/tasks';
+import { useConfigStore } from '../stores/config';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useDockStore } from '../terminal/dock';
@@ -14,7 +14,7 @@ beforeEach(() => { pinia = stores(); });
 
 describe('the top bar', () => {
   it('names the workspace and the page', async () => {
-    useTaskStore().config = { workspace_id: 'one' } as ServerConfig;
+    useConfigStore().server = { workspace_id: 'one' } as ServerConfig;
     useWorkspacesStore().workspaces = [{ id: 'one', name: 'demo', folders: ['/srv/demo'] } as Workspace];
     const { host, router } = await show(Topbar, { pinia, at: '/plan' });
     expect(host.querySelector('.crumb')!.textContent).toBe('demo›Plan');

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { api } from '../api/client';
-import { useTaskStore } from '../stores/tasks';
+import { useConfigStore } from '../stores/config';
 import { useEnvConfig } from './useEnvConfig';
 import { claudeModelsFor, codexModelsFor } from '../harness/knownModels';
 import { supportedHarnesses } from '../harness/harness';
@@ -13,13 +13,13 @@ import type {
   SandboxTestResponse,
 } from '../api/types';
 
-const taskStore = useTaskStore();
+const config = useConfigStore();
 const { env, error: envError, loading: envLoading, fetchEnv, updateEnv } = useEnvConfig();
 
 // --- Sandbox list ---
 // Fall back to the full harness registry so the default-harness select is
 // never empty before /api/config loads its authoritative `sandboxes` list.
-const sandboxes = computed<string[]>(() => supportedHarnesses(taskStore.config?.sandboxes));
+const sandboxes = computed<string[]>(() => supportedHarnesses(config.server?.sandboxes));
 
 // --- Form state (local refs bound to inputs) ---
 const secretStore = ref<'file' | 'keyring'>('file');

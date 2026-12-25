@@ -2,6 +2,7 @@
 import { ref, watch, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { api, withAuthToken } from '../api/client';
+import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useEditorTabsStore } from './editorTabs';
 import { mapEntries, type RawExplorerEntry, type TreeEntry } from './explorerTree';
@@ -22,6 +23,7 @@ interface TaskPromptEntry {
   updated_at: string;
 }
 
+const config = useConfigStore();
 const store = useTaskStore();
 const router = useRouter();
 const editorTabs = useEditorTabsStore();
@@ -117,7 +119,7 @@ function resetWidth() {
 }
 
 function workspace(): string {
-  return store.config?.workspaces?.[0] ?? '';
+  return config.folders[0] ?? '';
 }
 
 async function fetchChildren(dirPath: string) {
@@ -301,7 +303,7 @@ function startExplorerStream() {
 onMounted(async () => {
   const stored = parseInt(localStorage.getItem(EXPLORER_WIDTH_KEY) ?? '', 10);
   if (stored >= EXPLORER_MIN_WIDTH) panelWidth.value = stored;
-  if (!store.config) await store.fetchConfig();
+  if (!config.server) await config.load();
   if (workspace()) await loadRoot();
   else treeLoading.value = false;
   startExplorerStream();
@@ -322,7 +324,7 @@ onUnmounted(() => {
   window.removeEventListener('pointerup', onResizeEnd);
 });
 
-watch(() => store.config?.workspaces?.[0], (ws) => {
+watch(() => config.folders[0], (ws) => {
   if (ws) loadRoot();
 });
 

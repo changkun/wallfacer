@@ -11,6 +11,7 @@ import { hint, keysOf } from '../ui/shortcuts';
 import { BOARD } from '../lib/links';
 import type { ConnState } from '../lib/useSse';
 import { useAuthStore } from '../stores/auth';
+import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import AccountControl from './AccountControl.vue';
@@ -24,6 +25,7 @@ defineProps<{ collapsed: boolean; connState: ConnState }>();
 const emit = defineEmits<{ toggle: [] }>();
 
 const route = useRoute();
+const config = useConfigStore();
 const tasks = useTaskStore();
 const auth = useAuthStore();
 const ui = useUiStore();
@@ -36,7 +38,7 @@ const boardCount = computed(() => {
 });
 const presence = computed(() => derivePresence(tasks.tasks.filter((t) => t.status === 'in_progress' && !t.archived), auth.me));
 
-const signInOffered = computed(() => tasks.config?.auth_enabled === true);
+const signInOffered = computed(() => config.server?.auth_enabled === true);
 watch(signInOffered, (on) => { if (on && !auth.loaded) void auth.fetchMe(); }, { immediate: true });
 
 const rail = ref<HTMLElement | null>(null);

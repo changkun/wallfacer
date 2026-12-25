@@ -12,6 +12,7 @@ import { createApp, nextTick, type App } from 'vue';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 import { createPinia, setActivePinia, type Pinia } from 'pinia';
 import BoardPage from './BoardPage.vue';
+import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import type { Task } from '../api/types';
@@ -81,7 +82,7 @@ beforeEach(() => {
   // Seed the store so the board grid renders (not the empty/needs-workspace
   // states): a workspace config plus one task.
   const store = useTaskStore();
-  store.config = { workspaces: ['/repo'], max_parallel: 5 } as never;
+  useConfigStore().server = { workspaces: ['/repo'], max_parallel: 5 } as never;
   store.setTasks([makeTask('t-1')]);
 });
 

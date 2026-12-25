@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
+import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useToastStore } from '../ui/toast';
 import { useAgentStore } from '../chat/agentSession';
@@ -19,6 +20,7 @@ import { taskLink } from '../lib/links';
 // its window-shim bridge are gone; the graph is fetched data, drawn by the
 // hand-rolled GraphCanvas component.
 
+const config = useConfigStore();
 const store = useTaskStore();
 const toast = useToastStore();
 const agentStore = useAgentStore();
@@ -65,7 +67,7 @@ onMounted(async () => {
   // openInBoard / selectedTask / detailTask all read store.tasks, so a cold
   // load would otherwise offer no Board deep-jump for task nodes.
   if (!store.tasks.length) await store.fetchTasks();
-  if (!store.config) await store.fetchConfig(); // workspaces, for the spec popup
+  if (!config.server) await config.load(); // workspaces, for the spec popup
   await loadGraph();
 });
 
@@ -182,7 +184,7 @@ watch(
   () => store.tasks.map((t) => `${t.id}:${t.status}:${t.archived ? 1 : 0}:${(t.depends_on || []).join('|')}`).join(','),
   () => void loadGraph(),
 );
-watch(() => (store.config?.workspaces ?? []).join('\n'), () => void loadGraph());
+watch(() => config.foldersKey, () => void loadGraph());
 watch(showArchived, () => void loadGraph());
 </script>
 
@@ -331,7 +333,7 @@ watch(showArchived, () => void loadGraph());
       v-if="popup"
       :path="popup.path"
       :title="popup.title"
-      :workspaces="store.config?.workspaces ?? []"
+      :workspaces="config.folders"
       @discuss="popup && discussSpec(popup.path)"
       @close="popup = null"
     />

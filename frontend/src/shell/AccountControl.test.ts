@@ -47,7 +47,7 @@ vi.mock('latere-ui', async () => {
 import { ApiError } from '../api/client';
 import type { ServerConfig } from '../api/types';
 import { en } from '../i18n/en';
-import { useTaskStore } from '../stores/tasks';
+import { useConfigStore } from '../stores/config';
 import { control } from '../../tests/page';
 import AccountControl from './AccountControl.vue';
 
@@ -63,7 +63,7 @@ let host: HTMLElement;
 let pinia: Pinia;
 
 function mount(config: Partial<ServerConfig>) {
-  useTaskStore().config = { auth_enabled: true, ...config } as ServerConfig;
+  useConfigStore().server = { auth_enabled: true, ...config } as ServerConfig;
   host = document.createElement('div');
   document.body.appendChild(host);
   app = createApp({ render: () => h(AccountControl) });

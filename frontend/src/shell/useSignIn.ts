@@ -5,7 +5,7 @@
 import { computed, watch } from 'vue';
 
 import { useAuthStore } from '../stores/auth';
-import { useTaskStore } from '../stores/tasks';
+import { useConfigStore } from '../stores/config';
 import { useDeviceSignIn } from './useDeviceSignIn';
 
 // doneDisplayMs is how long the modal shows the success state before it closes.
@@ -13,14 +13,14 @@ const doneDisplayMs = 1200;
 
 export function useSignIn() {
   const auth = useAuthStore();
-  const tasks = useTaskStore();
+  const config = useConfigStore();
   const device = useDeviceSignIn();
 
   // The server reports in /api/config whether the browser redirect behind
   // /login can complete on this instance; it cannot when the server is bound
   // to a port its redirect URL does not name (a second instance on one
   // machine). An absent flag reads as available.
-  const redirectEnabled = computed(() => tasks.config?.auth_redirect_enabled !== false);
+  const redirectEnabled = computed(() => config.server?.auth_redirect_enabled !== false);
 
   function start() {
     void device.loginOrFallback(redirectEnabled.value ? auth.login : device.failRedirectUnavailable);

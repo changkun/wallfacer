@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, type App } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { useChatSession } from './useChatSession';
-import { useTaskStore } from '../stores/tasks';
+import { useConfigStore } from '../stores/config';
 
 function threadsCalls(): number {
   const f = globalThis.fetch as unknown as { mock: { calls: unknown[][] } };
@@ -40,8 +40,7 @@ describe('useChatSession workspace switch', () => {
   });
 
   it('reloads threads when the active workspace changes', async () => {
-    const tasks = useTaskStore();
-    tasks.config = { workspaces: ['/ws/a'] } as never;
+    useConfigStore().server = { workspaces: ['/ws/a'] } as never;
 
     const host = document.createElement('div');
     app = createApp(Harness);
@@ -53,7 +52,7 @@ describe('useChatSession workspace switch', () => {
     expect(initial).toBeGreaterThanOrEqual(1); // onMounted load
 
     // Switch workspace group.
-    tasks.config = { workspaces: ['/ws/b'] } as never;
+    useConfigStore().server = { workspaces: ['/ws/b'] } as never;
     await nextTick();
     await Promise.resolve();
 
@@ -61,8 +60,7 @@ describe('useChatSession workspace switch', () => {
   });
 
   it('does not reload when the workspace list is unchanged', async () => {
-    const tasks = useTaskStore();
-    tasks.config = { workspaces: ['/ws/a'] } as never;
+    useConfigStore().server = { workspaces: ['/ws/a'] } as never;
 
     const host = document.createElement('div');
     app = createApp(Harness);
@@ -72,7 +70,7 @@ describe('useChatSession workspace switch', () => {
 
     const initial = threadsCalls();
     // Reassign an equal workspace list — the stringified key is identical.
-    tasks.config = { workspaces: ['/ws/a'] } as never;
+    useConfigStore().server = { workspaces: ['/ws/a'] } as never;
     await nextTick();
     await Promise.resolve();
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
 import { api, ApiError } from '../api/client';
-import { useTaskStore } from '../stores/tasks';
+import { useConfigStore } from '../stores/config';
 import { useDialogStore } from '../ui/dialog';
 import { supportedHarnesses, harnessLabel } from '../harness/harness';
 
@@ -49,7 +49,7 @@ const emit = defineEmits<{
 // All seeding (including the async clone fill) happens inside this component.
 const draft = ref<Draft | null>(null);
 
-const store = useTaskStore();
+const config = useConfigStore();
 const dialog = useDialogStore();
 
 const editingDraft = ref<Draft | null>(null);
@@ -65,7 +65,7 @@ const selectedDetail = computed(() => {
 
 // Supported harnesses advertised by the server (falls back to the full
 // registry before config loads), used to populate the harness picker.
-const harnessChoices = computed(() => supportedHarnesses(store.config?.sandboxes));
+const harnessChoices = computed(() => supportedHarnesses(config.server?.sandboxes));
 
 const harnessOptions = computed(() => [
   { value: '', label: 'Default' },

@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { useAgentStore } from '../chat/agentSession';
 import type { SpecNode, SpecIndexMeta, SpecProgress, SpecGroup } from '../chat/agentSession';
+import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useSse } from '../lib/useSse';
 import { watchThemeReinit } from '../lib/mermaidRender';
@@ -16,6 +17,7 @@ import { useShortcuts } from '../ui/shortcuts';
 const route = useRoute();
 const router = useRouter();
 const agentStore = useAgentStore();
+const config = useConfigStore();
 const tasks = useTaskStore();
 const { tree, treeIndex, treeLoading, focusedSpecPath } = storeToRefs(agentStore);
 
@@ -136,7 +138,7 @@ function focusSibling(path: string) {
 
 onMounted(async () => {
   // The store needs config.workspaces[0] for the explorer/file API.
-  if (!tasks.config) await tasks.fetchConfig();
+  if (!config.server) await config.load();
 
   // Once mounted, re-render mermaid diagrams whenever the theme attribute
   // flips so SVGs stay legible against the new palette.

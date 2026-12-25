@@ -51,7 +51,7 @@ vi.stubGlobal('localStorage', {
 
 import PlanPage from './PlanPage.vue';
 import { useAgentStore } from '../chat/agentSession';
-import { useTaskStore } from '../stores/tasks';
+import { useConfigStore } from '../stores/config';
 
 interface Mounted {
   app: App;
@@ -69,8 +69,7 @@ async function mountPage(): Promise<Mounted> {
     index: null,
     progress: {},
   });
-  const tasks = useTaskStore();
-  tasks.config = { workspaces: ['/tmp/ws'] } as never;
+  useConfigStore().server = { workspaces: ['/tmp/ws'] } as never;
 
   const router = createRouter({
     history: createMemoryHistory(),

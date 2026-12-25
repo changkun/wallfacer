@@ -1,7 +1,7 @@
 // The controls around workspaces: changing, setting up, and their branches.
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ServerConfig, Workspace } from '../api/types';
-import { useTaskStore } from '../stores/tasks';
+import { useConfigStore } from '../stores/config';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
@@ -20,7 +20,7 @@ const empty = { id: 'three', name: 'old', folders: [] as string[] } as Workspace
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
   pinia = stores();
-  useTaskStore().config = { workspace_id: 'one', workspaces: one.folders } as ServerConfig;
+  useConfigStore().server = { workspace_id: 'one', workspaces: one.folders } as ServerConfig;
   useWorkspacesStore().workspaces = [{ ...one }, { ...two }, { ...empty }];
 });
 const toasts = () => useToastStore().toasts.map((t) => t.message);
@@ -39,7 +39,7 @@ describe('the list of workspaces', () => {
   });
 
   it('shows what goes on in the others', async () => {
-    useTaskStore().config = {
+    useConfigStore().server = {
       workspace_id: 'one', workspaces: one.folders,
       workspace_groups: [{ id: 'one', key: 'k1' }, { id: 'two', key: 'k2' }],
       active_groups: [{ key: 'k2', in_progress: 2, waiting: 1 }],

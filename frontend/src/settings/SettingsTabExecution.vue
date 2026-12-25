@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { api } from '../api/client';
 import { useEnvConfig } from './useEnvConfig';
-import { useTaskStore } from '../stores/tasks';
+import { useConfigStore } from '../stores/config';
 import AutomationSwitches from '../board/AutomationSwitches.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import SettingToggle from './SettingToggle.vue';
@@ -15,7 +15,7 @@ const LIMIT_OPTIONS = [
   { value: '0', label: 'All' },
 ];
 
-const taskStore = useTaskStore();
+const config = useConfigStore();
 
 const { env, fetchEnv, updateEnv } = useEnvConfig();
 
@@ -76,7 +76,7 @@ watch(env, syncFromEnv);
 onMounted(async () => {
   await fetchEnv();
   syncFromEnv();
-  if (!taskStore.config) await taskStore.fetchConfig();
+  if (!config.server) await config.load();
 });
 
 async function saveMaxParallel() {
