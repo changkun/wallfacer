@@ -86,6 +86,10 @@ WALLFACER_TEST_DATABASE_URL='postgres://user:pass@localhost:5432/wallfacer_test?
   go test ./internal/store/postgres/ ./internal/coordinator/
 ```
 
+## The website
+
+<https://changkun.de/tools/wallfacer/> is a folder of files that `make site` builds from [site/](../../site/README.md): the start page, this documentation and the changelog. It is not part of the program. `make site-dev` shows it while you edit, CI builds it and follows its links, and `make site-deploy` publishes it from a clean checkout of `main`.
+
 ## Making a release
 
 Write what changed for the users under `Unreleased` in `CHANGELOG.md` while you work. Then:
