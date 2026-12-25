@@ -2232,24 +2232,7 @@ func TestTryAutoSubmit_CommitMessageFailureReturnsToWaiting(t *testing.T) {
 
 	h.tryAutoSubmit(ctx)
 
-	// Wait for the recovery to return the task to waiting.
-	returned := false
-	for range 100 {
-		events, _ := h.store.GetEvents(ctx, task.ID)
-		for _, e := range events {
-			var data map[string]string
-			if err := json.Unmarshal(e.Data, &data, jsonopt.Read); err == nil && strings.Contains(data["result"], "returned to waiting") {
-				returned = true
-			}
-		}
-		if returned {
-			break
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	if !returned {
-		t.Fatal("expected a 'returned to waiting' event after commit message generation failed")
-	}
+	waitReturned(t, h.store, task.ID)
 
 	got, _ := h.store.GetTask(ctx, task.ID)
 	if got == nil || got.Status != store.TaskStatusWaiting {

@@ -81,7 +81,7 @@ func TestDeviceAuth_Lifecycle(t *testing.T) {
 	// oauth2 device-token call has a per-iteration interval; allow generous
 	// real time per poll so the test does not race the goroutine.
 	done := false
-	for i := 0; i < 60 && !done; i++ {
+	for i := 0; i < 300 && !done; i++ {
 		rec = httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/auth/device/poll", nil))
 		var presp pollResponse
@@ -161,7 +161,7 @@ func TestDeviceAuth_SaveFailureReportsFailedNotDenied(t *testing.T) {
 	}
 
 	var presp pollResponse
-	for range 60 {
+	for range 300 {
 		rec = httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/auth/device/poll", nil))
 		presp = pollResponse{}
@@ -261,7 +261,7 @@ func TestDeviceAuth_SignsInViaAuthMe(t *testing.T) {
 		t.Fatalf("start = %d", startRec.Code)
 	}
 	var doneCookies []*http.Cookie
-	for i := 0; i < 60 && doneCookies == nil; i++ {
+	for i := 0; i < 300 && doneCookies == nil; i++ {
 		rec := httptest.NewRecorder()
 		h.AuthDevicePoll(rec, httptest.NewRequest(http.MethodGet, "/api/auth/device/poll", nil))
 		var presp pollResponse

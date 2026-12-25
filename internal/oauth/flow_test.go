@@ -210,19 +210,34 @@ func TestExchangeToken(t *testing.T) {
 	}
 }
 
-func TestExchangeToken_ErrorResponse(t *testing.T) {
-	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusBadRequest)
-		_ = json.MarshalWrite(w, map[string]string{"error": "invalid_grant"}, jsonopt.Write)
-	}))
-	defer ts.Close()
-
-	p := testProvider
-	p.TokenURL = ts.URL
-
-	_, err := exchangeToken(context.Background(), http.DefaultClient, p, "bad-code", "verifier", "http://localhost:9999/callback", "state")
-	if err == nil {
-		t.Fatal("expected error")
+// An answer without a token goes into the error, and so into the log, by the
+// names of its fields only, because their values may be secret.
+func TestExchangeToken_AnswerWithoutToken(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		answer string
+		want   string
+	}{
+		{"other token", http.StatusOK, `{"refresh_token":"secret","id_token":"secret"}`, "no access_token or api_key in the response: its fields are id_token, refresh_token"},
+		{"not JSON", http.StatusOK, `secret`, "not a JSON object: 6 bytes"},
+		{"refused", http.StatusBadRequest, `{"error":"invalid_grant","error_description":"secret"}`, "returned 400: invalid_grant, its fields are error, error_description"},
+		{"refused in its own words", http.StatusBadRequest, `{"error":"secret"}`, "returned 400: its fields are error"},
+		{"broken", http.StatusBadGateway, `secret`, "returned 502: 6 bytes that are not a JSON object"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(tc.status)
+				_, _ = w.Write([]byte(tc.answer))
+			}))
+			defer ts.Close()
+			p := testProvider
+			p.TokenURL = ts.URL
+			_, err := exchangeToken(t.Context(), http.DefaultClient, p, "code", "verifier", "http://localhost:9999/callback", "state")
+			if err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "secret") {
+				t.Errorf("err = %v, want %q and nothing secret", err, tc.want)
+			}
+		})
 	}
 }
 
@@ -524,44 +539,6 @@ func TestExchangeToken_APIKey(t *testing.T) {
 	}
 	if token != "sk-abc123" {
 		t.Errorf("token = %q; want %q", token, "sk-abc123")
-	}
-}
-
-func TestExchangeToken_NoToken(t *testing.T) {
-	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.MarshalWrite(w, map[string]string{"something_else": "value"}, jsonopt.Write)
-	}))
-	defer ts.Close()
-
-	p := testProvider
-	p.TokenURL = ts.URL
-
-	_, err := exchangeToken(context.Background(), http.DefaultClient, p, "code", "verifier", "http://localhost:9999/callback", "state")
-	if err == nil {
-		t.Fatal("expected error for missing token")
-	}
-	if !strings.Contains(err.Error(), "no access_token or api_key") {
-		t.Errorf("err = %v; want contains 'no access_token or api_key'", err)
-	}
-}
-
-func TestExchangeToken_InvalidJSON(t *testing.T) {
-	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte("not json"))
-	}))
-	defer ts.Close()
-
-	p := testProvider
-	p.TokenURL = ts.URL
-
-	_, err := exchangeToken(context.Background(), http.DefaultClient, p, "code", "verifier", "http://localhost:9999/callback", "state")
-	if err == nil {
-		t.Fatal("expected error for invalid JSON")
-	}
-	if !strings.Contains(err.Error(), "parse token response") {
-		t.Errorf("err = %v; want contains 'parse token response'", err)
 	}
 }
 

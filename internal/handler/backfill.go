@@ -58,11 +58,7 @@ func (h *Handler) runBackfillBatch(
 		return
 	}
 
-	tasks, err := s.ListTasks(r.Context(), true)
-	if err != nil {
-		fail(w, r, failInternal, err)
-		return
-	}
+	tasks := s.TasksForPrincipal(r.Context(), principalFromRequest(r), true)
 
 	var picked []store.Task
 	for _, t := range tasks {
