@@ -10,6 +10,50 @@ committed: the commit log already holds that.
 
 ## Unreleased
 
+### Models
+
+- You choose a model, and Wallfacer finds the program on your computer that runs it.
+  Tasks, chats and agents have one field for it, in place of a harness and a model. The
+  list has the models of your accounts, and any other can be entered by its name.
+
+- **Settings** has the tab **Models** in place of **Harness**: a model for work, one for
+  tests and one for small things such as titles, and a card for each account. A card says
+  what is missing before the account can be used, with the command that installs it.
+  Your earlier settings hold until you choose a model there.
+
+- One account is enough, whichever it is. Claude Code had to be installed even if you
+  used another one. `wallfacer doctor` lists the accounts, and what is missing for each.
+
+- A program that you install or sign in to while Wallfacer runs can be used at once. An
+  API key of OpenAI counts without a test first.
+
+- A review works with every account. Work that was not done by Claude could not be
+  reviewed. The agent that did the work now reads what the critics say, which it was not
+  told, and a fault that it admits stays open until it is repaired.
+
+- The steps, the use of tokens, the errors and the summary of a task work with every
+  account. For OpenAI, tokens from the cache were counted twice. When an agent has lost
+  its session, the task goes on in a new one; with some accounts it failed.
+
+- A task that waits goes on with the same model when you change the settings meanwhile,
+  so that its agent still knows what it did. When you change the model of a chat, the new
+  one is told what was said.
+
+- A chat about the text of a task can no longer change files.
+
+- What agents do that share out the work themselves waits for your review. It was merged at
+  once. Such a task now has steps, its use and a summary, can be tested, and goes on when
+  you write to it.
+
+- API: `GET /api/config` has `models`, the accounts with their models, and `model` in place of
+  `sandboxes`, `sandbox_usable`, `sandbox_reasons`, `default_sandbox`, `default_model` and the
+  other fields about harnesses. `/api/env` has `model`, `test_model` and `small_model` in place
+  of `default_model`, `codex_default_model`, `default_sandbox` and their like, and `POST
+  /api/env/test` takes an `account`. A message to `…/agent/messages` and an agent take `model`.
+  `GET …/tasks/{id}/logs?format=events` has what an agent did in one form for every program,
+  and so has `events` of an answer in a chat, in place of `raw_output`. A review names its
+  `author` and `critics`, which were `proposer_model` and `critic_models`.
+
 ### Preview
 
 - A task has the tab **Preview**. It starts your app from the working copy of the task and
