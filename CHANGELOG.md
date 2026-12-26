@@ -10,6 +10,8 @@ committed: the commit log already holds that.
 
 ## Unreleased
 
+## v0.8.0 - 2026-12-27
+
 Wallfacer follows work from the first idea to the release. **Notes** keeps what was
 said in a meeting and makes tasks of it, **Schedule** has your calendars and the work
 that starts at a time, and **Shipping** brings accepted work through pull requests to
