@@ -7,7 +7,10 @@ package shell
 
 import (
 	"context"
+	"io"
+	"os/exec"
 	"strings"
+	"syscall"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/pkg/procgroup"
@@ -21,18 +24,48 @@ const OutputLimit = 64 << 10
 // fails. The command has no input. The end of ctx stops it together with
 // everything that it started.
 func Run(ctx context.Context, dir, line string) (output string, err error) {
+	var out tail
+	err = run(ctx, prepare(ctx, dir, line, &out))
+	return out.String(), err
+}
+
+// Serve runs line in dir with the variables env until it ends by itself or ctx does, and
+// writes what it prints to out. At the end of ctx the command and what it started are
+// asked to end, which gives them the time to put things away, and are stopped after
+// farewell. Nothing that the command started goes on after Serve has returned.
+func Serve(ctx context.Context, dir, line string, env []string, out io.Writer) error {
+	cmd := prepare(ctx, dir, line, out)
+	cmd.Env = env
+	cmd.Cancel = func() error {
+		if err := procgroup.Signal(cmd, syscall.SIGTERM); err != nil {
+			return procgroup.Kill(cmd) // Windows cannot ask
+		}
+		return nil
+	}
+	err := run(ctx, cmd)
+	_ = procgroup.Kill(cmd) // fails when nothing is left
+	return err
+}
+
+// farewell is how long a command keeps its output open after it has ended or was asked to.
+// Something that left its group could do so for ever.
+const farewell = 5 * time.Second
+
+func prepare(ctx context.Context, dir, line string, out io.Writer) *exec.Cmd {
 	cmd := command(ctx, line)
 	cmd.Dir = dir
 	procgroup.Configure(cmd)
-	// Something that left the group could hold the output open for ever.
-	cmd.WaitDelay = 5 * time.Second
-	var out tail
-	cmd.Stdout, cmd.Stderr = &out, &out
-	err = cmd.Run()
+	cmd.WaitDelay = farewell
+	cmd.Stdout, cmd.Stderr = out, out
+	return cmd
+}
+
+func run(ctx context.Context, cmd *exec.Cmd) error {
+	err := cmd.Run()
 	if ctx.Err() != nil {
-		err = context.Cause(ctx)
+		return context.Cause(ctx)
 	}
-	return out.String(), err
+	return err
 }
 
 // tail keeps the last OutputLimit bytes that are written to it.

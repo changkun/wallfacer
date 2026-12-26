@@ -4,15 +4,19 @@
 package shell_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/pkg/shell"
 )
 
@@ -88,5 +92,69 @@ func TestRunStopsWhatTheCommandStarted(t *testing.T) {
 	}
 	if took := time.Since(begin); took > 4*time.Second {
 		t.Errorf("took %v", took)
+	}
+}
+
+func TestServePassesOnWhatIsPrintedAndSetsTheVariables(t *testing.T) {
+	line := `echo "$GREETING"; exit 3`
+	if runtime.GOOS == "windows" {
+		line = "echo %GREETING%& exit 3"
+	}
+	var out bytes.Buffer
+	err := shell.Serve(t.Context(), t.TempDir(), line, append(os.Environ(), "GREETING=hello"), &out)
+	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != 3 {
+		t.Errorf("err = %v, want an end with 3", err)
+	}
+	if got := strings.TrimSpace(out.String()); got != "hello" {
+		t.Errorf("printed %q", got)
+	}
+}
+
+// A server closes what it has open when it is asked to end.
+func TestServeAsksTheCommandToEnd(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows cannot ask a program to end")
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	out := livelog.New()
+	ended := make(chan error, 1)
+	go func() {
+		ended <- shell.Serve(ctx, t.TempDir(), `trap 'echo farewell; exit 0' TERM; echo ready; while :; do sleep 0.05; done`, os.Environ(), out)
+	}()
+	reader := out.NewReader()
+	if first, err := reader.ReadChunk(t.Context()); err != nil || string(first) != "ready\n" {
+		t.Fatalf("read %q, %v", first, err)
+	}
+	cancel()
+	if err := <-ended; !errors.Is(err, context.Canceled) {
+		t.Errorf("err = %v", err)
+	}
+	// The shell may say that its sleep was stopped.
+	if last, err := reader.ReadChunk(t.Context()); err != nil || !strings.HasSuffix(string(last), "farewell\n") {
+		t.Errorf("read %q, %v", last, err)
+	}
+}
+
+// The program behind an npm script goes on when only the shell before it ends.
+func TestServeLeavesNothingRunning(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the line is written for sh")
+	}
+	read, write, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer read.Close()
+	// A file is given to the command itself, so whoever is left keeps it open.
+	err = shell.Serve(t.Context(), t.TempDir(), `(trap '' TERM; sleep 300) & exit 0`, os.Environ(), write)
+	_ = write.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := read.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.ReadAll(read); err != nil {
+		t.Errorf("what the command started is still running: %v", err)
 	}
 }
