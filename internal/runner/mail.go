@@ -43,6 +43,7 @@ func (x *taskRun) openMail(ctx context.Context) (closeMail func()) {
 		x.mail.mu.Lock()
 		defer x.mail.mu.Unlock()
 		x.mail.desk.take(true)
+		x.r.dropFolderWithoutWorktrees(x.id, x.worktrees)
 	}
 }
 

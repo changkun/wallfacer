@@ -316,6 +316,22 @@ func (r *Runner) cleanupWorktrees(t taskRecord, worktreePaths map[string]string,
 	}
 }
 
+// dropFolderWithoutWorktrees removes the folder of a task after a run in which its
+// worktrees were removed: the task was cancelled, or deleted with its workspace.
+// The run may have described the board there once more, which nobody would remove.
+func (r *Runner) dropFolderWithoutWorktrees(task uuid.UUID, worktrees map[string]string) {
+	r.worktreeMu.Lock()
+	defer r.worktreeMu.Unlock()
+	for _, worktree := range worktrees {
+		if _, err := os.Stat(worktree); !os.IsNotExist(err) {
+			return
+		}
+	}
+	if err := os.RemoveAll(filepath.Join(r.worktreesDir, task.String())); err != nil {
+		logger.Runner.Warn("remove what a run has left", "task", task, "error", err)
+	}
+}
+
 // cwdInDir reports whether cwdPath is dir itself or a path strictly inside dir.
 // It uses a separator-aware boundary so a sibling directory that merely shares
 // dir as a leading string (e.g. dir=".../<id>", cwd=".../<id>-backup") is NOT

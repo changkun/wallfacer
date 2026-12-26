@@ -176,3 +176,27 @@ func TestEdge_ADeletedWorkspaceLeavesNothing(t *testing.T) {
 		t.Error("a repository has lost its files")
 	}
 }
+
+// TestEdge_ARunLeavesNoFolderWithoutWorktrees checks a run whose worktrees are
+// removed while its agent works: the description of the board, which it keeps
+// beside them, goes as well.
+func TestEdge_ARunLeavesNoFolderWithoutWorktrees(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b := newBench(t, []string{repo}, taskRules(held(says("done"))))
+	task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
+	b.RunBackground(task.ID)
+	runner.WaitUntil(t, "the agent works", func() bool { return len(b.launches()) == 1 })
+	if !exists(filepath.Join(b.taskDir(task), "board.json")) {
+		t.Error("the agent has no board")
+	}
+	removed := os.RemoveAll(b.task(task).WorktreePaths[repo])
+	b.release()
+	b.settle()
+	if removed != nil {
+		t.Skipf("the folder in which a program works cannot be removed here: %v", removed)
+	}
+	if entries, err := os.ReadDir(b.WorktreesDir()); err != nil || len(entries) != 0 {
+		t.Errorf("folders = %v, %v, want none", entries, err)
+	}
+}
