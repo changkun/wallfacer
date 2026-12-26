@@ -34,6 +34,7 @@ type TaskEdit struct {
 	FreshStart         *bool
 	MountWorktrees     *bool
 	Schedule           *Schedule
+	About              **About // to nil for a task that is for nothing outside
 	Limits             TaskLimits
 }
 
@@ -78,7 +79,7 @@ func (e TaskEdit) onlyLimits() bool {
 	return e.Title == nil && e.Prompt == nil && e.Files == nil && e.Criteria == nil && e.Model == nil &&
 		e.Sandbox == nil && e.SandboxByActivity == nil &&
 		e.CustomPassPatterns == nil && e.CustomFailPatterns == nil &&
-		e.FreshStart == nil && e.MountWorktrees == nil && e.Schedule == nil
+		e.FreshStart == nil && e.MountWorktrees == nil && e.Schedule == nil && e.About == nil
 }
 
 // Empty reports whether e changes nothing.
@@ -91,6 +92,7 @@ func (e TaskEdit) apply(t *Task) {
 	set(&t.Criteria, e.Criteria)
 	set(&t.FreshStart, e.FreshStart)
 	set(&t.MountWorktrees, e.MountWorktrees)
+	set(&t.About, e.About)
 	set(&t.MaxCostUSD, e.Limits.MaxCostUSD)
 	set(&t.MaxInputTokens, e.Limits.MaxInputTokens)
 	if e.Limits.Timeout != nil {

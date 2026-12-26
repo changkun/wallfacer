@@ -181,6 +181,33 @@ func TestAnIssueBecomesATask(t *testing.T) {
 	}
 }
 
+func TestATaskCanBeForAnIssueNoMore(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	about := store.About{Kind: store.AboutIssue, Source: "o/r", ID: "12", Title: "The wrong week", Closes: true}
+	rec := a.do(http.MethodPost, "/tasks", toJSON(t, map[string]any{"prompt": "x", "about": about}))
+	wantReply(t, rec, http.StatusCreated, "")
+	at := "/tasks/" + decode[store.Task](t, rec).ID.String()
+	change := func(body string) *store.About {
+		rec := a.do(http.MethodPatch, at, body)
+		wantReply(t, rec, http.StatusOK, "")
+		return decode[store.Task](t, rec).About
+	}
+	if got := change(`{"prompt":"y"}`); got == nil || *got != about {
+		t.Errorf("after another change the task is about %+v", got)
+	}
+	about.Closes = false
+	if got := change(toJSON(t, map[string]any{"about": about})); got == nil || *got != about {
+		t.Errorf("the task is about %+v", got)
+	}
+	for _, wrong := range []string{`{"about":{"kind":"issue","source":"o"}}`, `{"about":"x"}`} {
+		wantReply(t, a.do(http.MethodPatch, at, wrong), http.StatusUnprocessableEntity, "task_about_invalid")
+	}
+	if got := change(`{"about":null}`); got != nil {
+		t.Errorf("the task is still about %+v", got)
+	}
+}
+
 func TestATaskNamesAnIssueAsGitHubDoes(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)

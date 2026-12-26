@@ -63,6 +63,7 @@ type taskChange struct {
 	FreshStart     *bool             `json:"fresh_start"`
 	MountWorktrees *bool             `json:"mount_worktrees"`
 	ScheduledAt    jsontext.Value    `json:"scheduled_at"` // null takes the schedule away
+	About          jsontext.Value    `json:"about"`        // null for a task that is for nothing outside
 	Position       *int              `json:"position"`
 	DependsOn      *[]string         `json:"depends_on"`
 	Tags           *[]string         `json:"tags"`
@@ -161,6 +162,13 @@ func (b *Board) editTask(ctx context.Context, s *store.Store, task *store.Task, 
 			return refused
 		}
 		edit.Files = &files
+	}
+	if c.About != nil {
+		about, refused := parseAbout(c.About)
+		if refused != nil {
+			return refused
+		}
+		edit.About = &about
 	}
 	if !edit.Empty() {
 		err = s.EditTask(ctx, task.ID, edit)

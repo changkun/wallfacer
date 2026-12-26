@@ -4,11 +4,14 @@
 package handler
 
 import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"net/http"
 	"regexp"
 
 	"latere.ai/x/pkg/sanitize"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/production"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -31,6 +34,15 @@ func checkAbout(about *store.About) *refusal {
 	}
 	about.Title = sanitize.Truncate(about.Title, longestTitle)
 	return nil
+}
+
+// parseAbout reads what a task is to be for from now on, which can be nothing.
+func parseAbout(raw jsontext.Value) (*store.About, *refusal) {
+	var about *store.About
+	if err := json.Unmarshal(raw, &about, jsonopt.Read); err != nil {
+		return nil, &refusal{failure: failTaskAbout, cause: err}
+	}
+	return about, checkAbout(about)
 }
 
 // The repository and the number of an issue get into the message of a commit.
