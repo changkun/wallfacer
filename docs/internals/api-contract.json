@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 215,
+  "route_count": 218,
   "routes": [
     {
       "method": "GET",
@@ -1914,6 +1914,33 @@
       "description": "The text of what somebody says: samples of 16 bits, 16,000 a second, for at most 5 minutes. Nothing of it is kept.",
       "tags": [
         "speech"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/backup",
+      "name": "GetBackup",
+      "description": "The folder for backups, whether there is one each day, when the last one was made, and why the latest try has failed.",
+      "tags": [
+        "backup"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "pattern": "/api/backup",
+      "name": "UpdateBackup",
+      "description": "Choose the folder for backups, or turn the daily ones on or off. What is left out stays.",
+      "tags": [
+        "backup"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/backup",
+      "name": "MakeBackup",
+      "description": "Make a backup in the chosen folder. The answer comes before it is done; GetBackup says how it went.",
+      "tags": [
+        "backup"
       ]
     },
     {

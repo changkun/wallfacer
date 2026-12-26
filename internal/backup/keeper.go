@@ -19,6 +19,8 @@ import (
 )
 
 // A Fault is why there is no backup.
+//
+//ts:export BackupFault
 type Fault string
 
 // The faults that the person can do something about, and all others.

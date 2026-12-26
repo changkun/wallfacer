@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/pkg/metrics"
 	"latere.ai/x/pkg/otel"
 
+	"latere.ai/x/wallfacer/internal/backup"
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/calendar/google"
 	"latere.ai/x/wallfacer/internal/calendar/mac"
@@ -115,6 +116,9 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	e.account = signIn.routes()
 	e.calendars = connected
 	e.speech = speechRoutes{choice}
+	e.backups = backupRoutes{backup.NewKeeper(
+		backup.Place{Config: configDir, Data: cfg.DataDir, EnvFile: cfg.EnvFile}, cmp.Or(cfg.Version, "dev"), e.agenda.tellNoBackup,
+	)}
 	e.sharing = startCoordination(ctx, h, configDir, cfg.EnvFile, cmp.Or(cfg.Version, "dev"), wsMgr, signIn, settings)
 
 	// A task that used up its context will not get further on its own, so
@@ -140,7 +144,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	e.account.strayRedirect = strayRedirect(signIn, cfg.Addr, port)
 
 	mux := e.Routes(reg, IndexViewData{ServerAPIKey: settings.ServerAPIKey, Version: cfg.Version}, docsFS, vueDist)
-	return &ServerComponents{
+	sc := &ServerComponents{
 		Srv: &http.Server{
 			Handler:     withMiddleware(mux, reg, settings, signIn, normalizeBrowserVisibleHostPort(cfg.Addr, ln.Addr())),
 			BaseContext: func(net.Listener) context.Context { return ctx },
@@ -154,7 +158,9 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 		URL:               browserURL(cfg.Addr, port),
 		TelemetryShutdown: telemetryShutdown,
 		folder:            folder,
-	}, nil
+	}
+	sc.backups.Go(func() { e.backups.keeper.Run(ctx) })
+	return sc, nil
 }
 
 // useFolder keeps what is in the folder from being replaced by a restore for as long as

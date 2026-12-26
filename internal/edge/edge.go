@@ -25,6 +25,8 @@ type Edge struct {
 	calendars connectedCalendars
 	// speech is what the person chose to write down what is said. It is set by Start too.
 	speech speechRoutes
+	// backups are those that the server makes. They are set by Start as well.
+	backups backupRoutes
 }
 
 // New puts the edge around the core. It has no sign-in and no server to share

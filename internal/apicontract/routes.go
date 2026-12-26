@@ -1182,6 +1182,20 @@ var Routes = []Route{
 		Description: "The text of what somebody says: samples of 16 bits, 16,000 a second, for at most 5 minutes. Nothing of it is kept.",
 		Tags:        []string{"speech"},
 	}, {
+		Method: http.MethodGet, Pattern: "/api/backup", Name: "GetBackup",
+		Description: "The folder for backups, whether there is one each day, when the last one was made, and why the latest try has failed.",
+		Tags:        []string{"backup"},
+	},
+	{
+		Method: http.MethodPatch, Pattern: "/api/backup", Name: "UpdateBackup",
+		Description: "Choose the folder for backups, or turn the daily ones on or off. What is left out stays.",
+		Tags:        []string{"backup"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/backup", Name: "MakeBackup",
+		Description: "Make a backup in the chosen folder. The answer comes before it is done; GetBackup says how it went.",
+		Tags:        []string{"backup"},
+	}, {
 		Method: http.MethodGet, Pattern: "/api/github", Name: "GitHubConnection",
 		Description: "The connection to GitHub: whether an app is set, the connected account, and the code that waits for the person.",
 		Tags:        []string{"github"},

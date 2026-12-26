@@ -118,7 +118,7 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 		"GitStatus", "GitStatusStream", "GitBranches", "GetLineQuestions",
 		"ExplorerTree", "ExplorerStream", "ExplorerReadFile", "ExplorerFileStream",
 		"GetSchedule", "StreamSchedule", "GetEvent", "StreamNotices",
-		"OAuthStatus", "Login", "Callback", "Logout", "LogoutNotify", "AuthMe", "AuthOrgs", "AuthDevicePoll", "GitHubConnection", "GetCalendars", "GetSpeech",
+		"OAuthStatus", "Login", "Callback", "Logout", "LogoutNotify", "AuthMe", "AuthOrgs", "AuthDevicePoll", "GitHubConnection", "GetCalendars", "GetSpeech", "GetBackup",
 	}
 
 	for _, route := range apicontract.Routes {

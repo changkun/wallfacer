@@ -296,9 +296,9 @@ type FolderError struct {
 func (e *FolderError) Error() string { return fmt.Sprintf("folder %s: %v", e.Path, e.Err) }
 func (e *FolderError) Unwrap() error { return e.Err }
 
-// fromHome returns path with a leading "~" replaced by the home folder of the
+// FromHome returns path with a leading "~" replaced by the home folder of the
 // user that the server runs as.
-func fromHome(path string) string {
+func FromHome(path string) string {
 	rest, ok := strings.CutPrefix(path, "~")
 	if !ok || rest != "" && !os.IsPathSeparator(rest[0]) {
 		return path
@@ -324,7 +324,7 @@ func validate(paths []string) ([]string, error) {
 		if path == "" {
 			continue
 		}
-		path = fromHome(path)
+		path = FromHome(path)
 		if !filepath.IsAbs(path) {
 			return nil, &FolderError{path, ErrPathNotAbsolute}
 		}

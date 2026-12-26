@@ -65,6 +65,8 @@ type Options struct {
 }
 
 // Made is a backup that is on the disk.
+//
+//ts:export BackupMade
 type Made struct {
 	File  string    `json:"file"`
 	At    time.Time `json:"at"`

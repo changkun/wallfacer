@@ -120,6 +120,11 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"ForgetSpeechService": {serve: e.speech.ForgetSpeechService},
 		"Dictate":             {serve: e.speech.Dictate, bodyLimit: constants.BodyLimitDictation},
 
+		// The backups that this server makes.
+		"GetBackup":    {serve: e.backups.GetBackup},
+		"UpdateBackup": {serve: e.backups.UpdateBackup},
+		"MakeBackup":   {serve: e.backups.MakeBackup},
+
 		// Sign-in at latere.ai.
 		"Login":        {serve: e.account.Login},
 		"Callback":     {serve: e.account.Callback},

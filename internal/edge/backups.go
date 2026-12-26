@@ -1,0 +1,117 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package edge
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+
+	"latere.ai/x/pkg/httpjson"
+
+	"latere.ai/x/wallfacer/internal/backup"
+	"latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/notice"
+	"latere.ai/x/wallfacer/internal/workspace"
+)
+
+var (
+	failBackupNotRead = failure.New(http.StatusInternalServerError, "backup_not_read",
+		"The settings for backups could not be read. The server log has the reason.")
+	failBackupNotSaved = failure.New(http.StatusInternalServerError, "backup_not_saved",
+		"The change could not be saved. The server log has the reason.")
+	failBackupNoFolder = failure.New(http.StatusUnprocessableEntity, "backup_no_folder",
+		"There is no folder at this path on the computer that runs Wallfacer.")
+	failBackupNoRight = failure.New(http.StatusUnprocessableEntity, "backup_no_right",
+		"Wallfacer may not write into this folder. Choose another one, or change who may write into it.")
+	failBackupInside = failure.New(http.StatusUnprocessableEntity, "backup_inside",
+		"This folder is part of what is saved. Choose one outside of it.")
+	failBackupNotChosen = failure.New(http.StatusConflict, "backup_not_chosen",
+		"Choose a folder for the backups first.")
+)
+
+// noBackup is what the person is told when there is no daily backup.
+var noBackup = map[backup.Fault]string{
+	backup.Gone:   "Its folder is not there. Connect its disk, or choose another folder",
+	backup.Denied: "Wallfacer may not write into its folder",
+	backup.Full:   "The disk is full",
+	backup.Failed: "The server log has the reason",
+}
+
+// tellNoBackup tells the person that they have no backup of this day.
+func (a agenda) tellNoBackup(ctx context.Context, fault backup.Fault) {
+	a.crier.Say(ctx, notice.Notice{Title: "The daily backup failed", Text: noBackup[fault], Path: "/settings?tab=backup"})
+}
+
+// backupRoutes answers the console about the backups of this server.
+type backupRoutes struct{ keeper *backup.Keeper }
+
+// backupSettings is what is chosen, and how the last ones went.
+//
+//ts:export BackupSettings
+type backupSettings struct {
+	Folder string       `json:"folder"` // empty until one is chosen
+	Daily  bool         `json:"daily"`
+	Making bool         `json:"making"` // one, now
+	Last   *backup.Made `json:"last,omitzero"`
+	// Fault is why the latest try has failed. It is absent after one that went well.
+	Fault    backup.Fault `json:"fault,omitempty"`
+	FailedAt time.Time    `json:"failed_at,omitzero"`
+}
+
+// GetBackup handles GET /api/backup. The console asks again while one is being made.
+func (b backupRoutes) GetBackup(w http.ResponseWriter, r *http.Request) {
+	s, making, err := b.keeper.State()
+	if err != nil {
+		failBackupNotRead.Answer(w, r, err)
+		return
+	}
+	httpjson.Write(w, http.StatusOK, backupSettings{
+		Folder: s.Folder, Daily: s.Daily, Making: making, Last: s.Last, Fault: s.Fault, FailedAt: s.FailedAt,
+	})
+}
+
+// UpdateBackup handles PATCH /api/backup.
+func (b backupRoutes) UpdateBackup(w http.ResponseWriter, r *http.Request) {
+	req, ok := failure.Decode[struct {
+		Folder *string `json:"folder"`
+		Daily  *bool   `json:"daily"`
+	}](w, r)
+	if !ok {
+		return
+	}
+	var err error
+	if req.Folder != nil {
+		err = b.keeper.Choose(workspace.FromHome(strings.TrimSpace(*req.Folder)))
+	}
+	if err == nil && req.Daily != nil {
+		err = b.keeper.SetDaily(*req.Daily)
+	}
+	b.answer(w, r, err)
+}
+
+// MakeBackup handles POST /api/backup.
+func (b backupRoutes) MakeBackup(w http.ResponseWriter, r *http.Request) {
+	b.answer(w, r, b.keeper.Ask())
+}
+
+// answer answers a request that changes something with what there is afterwards.
+func (b backupRoutes) answer(w http.ResponseWriter, r *http.Request, err error) {
+	switch {
+	case err == nil:
+		b.GetBackup(w, r)
+	case errors.Is(err, backup.ErrNoFolder):
+		failBackupNoFolder.Answer(w, r, err)
+	case errors.Is(err, backup.ErrNoRight):
+		failBackupNoRight.Answer(w, r, err)
+	case errors.Is(err, backup.ErrInside):
+		failBackupInside.Answer(w, r, err)
+	case errors.Is(err, backup.ErrNotChosen):
+		failBackupNotChosen.Answer(w, r, err)
+	default:
+		failBackupNotSaved.Answer(w, r, err)
+	}
+}

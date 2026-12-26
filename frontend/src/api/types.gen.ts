@@ -113,6 +113,30 @@ export interface AutomationSwitches {
   revise: boolean;
 }
 
+/** A Fault is why there is no backup. */
+export type BackupFault = 'denied' | 'failed' | 'full' | 'gone';
+
+/** Made is a backup that is on the disk. */
+export interface BackupMade {
+  file: string;
+  at: string;
+  bytes: number;
+  files: number;
+}
+
+/** backupSettings is what is chosen, and how the last ones went. */
+export interface BackupSettings {
+  /** empty until one is chosen */
+  folder: string;
+  daily: boolean;
+  /** one, now */
+  making: boolean;
+  last?: BackupMade;
+  /** Fault is why the latest try has failed. It is absent after one that went well. */
+  fault?: BackupFault;
+  failed_at?: string;
+}
+
 /** binaryFile takes the place of the content of a file that is no text. */
 export interface BinaryFile {
   /** always true */
