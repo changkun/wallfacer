@@ -503,6 +503,12 @@ Before you update:
   you need no account at latere.ai. A Wallfacer that is already running connects within
   seconds. `wallfacer auth whoami` and `logout` say which server it is and disconnect it.
 
+- The page of an organization shows what its members work on: the tasks of everybody who
+  shows theirs, in the columns of a board, as they change. **Show it to …** in the
+  settings of a workspace turns this on, and it is off at first. Others see the title,
+  the column and the pull requests of a task, and that it waits for you, but no prompt, no
+  result and no file. The server keeps none of it.
+
 - `wallfacer run` offers no sign-in any more until a setting asks for one. An account at
   latere.ai works as before with `AUTH_URL=https://auth.latere.ai`, or any other `AUTH_`
   variable or `WALLFACER_COORDINATION_URL`, in the environment or `~/.wallfacer/.env`.

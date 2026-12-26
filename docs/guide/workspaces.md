@@ -31,11 +31,29 @@ The gear beside a workspace in the menu opens its settings. Every change is save
 | **Tests at the same time** | The same for tests. |
 | **Turns without you** | How often in a row a task goes on because another task has written to it. Then it waits for you. Without a number it is 5; 0 is no limit. See [Messages between tasks](board.md#messages-between-tasks). |
 | **Agents know the notes** | Whether the agents of its tasks and chats are told where its [notes](notes.md) are. |
+| **Show it to …** | Whether the members of your organization see what goes on here. It is there once the computer is [connected to a server](plan.md#connecting-to-a-server), and off at first. See [Showing it to others](#showing-it-to-others). |
 | **Folders** | Add folders, with the folder window or by their path, or remove them. The tasks stay, whatever you change. |
 | **Shipping** | How accepted work gets onto its branch and to the people who use it. See [Shipping](shipping.md). |
 | **Delete the workspace…** | Deletes its tasks, with their working copies and branches, their history, its chats and its notes for good. The files in its folders stay as they are. |
 
 A workspace that says **needs a folder** was found in the stored data of an older version, without knowing where its project is now. Open its settings and add the folder to use it again.
+
+## Showing it to others
+
+People who are connected to the same [Wallfacer server](plan.md#connecting-to-a-server) can see what the others work on. Each decides this for each workspace: in its settings, switch **Show it to …** on.
+
+The server then has the workspace on the page of the organization, under **Board**. That page has the columns of your own board, with the tasks of everybody who shows theirs, and changes as the work does. It can be narrowed to one person or one workspace.
+
+| Others see | They do not see |
+|---|---|
+| The name of the workspace | Its folders |
+| The title of each task. One without a title is called "Untitled task" | Its prompt, what the agent writes, its results and changes |
+| Its column, since when it is there, and that it waits for you | Why it waits |
+| The addresses of its pull requests | Its branches and its costs |
+
+They cannot start, stop or change your tasks. Archived tasks and routines are left out, and finished work stays for seven days.
+
+The server keeps none of it. When you switch it off, or your computer is not connected, your work is gone from the page, which then says that your computer is not connected. When the computer works for another organization later, you decide again.
 
 ## Branches
 

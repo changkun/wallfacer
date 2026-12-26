@@ -83,8 +83,8 @@ Shared Design
   ◐ Messages Between Tasks (built for every harness; faster adapters are not)
 
 Cloud Platform - two axes over one Latere platform (api.latere.ai)
-  ◐ Local Edge and Server (a board for each workspace and the two parts are built;
-    sign-in and organizations are not mounted yet)
+  ◐ Local Edge and Server (sign-in, organizations and joined computers are built)
+    ◐ The Board of a Team (looking is built; writing to a person is not)
   ○ Latere Platform Integration (umbrella; one client of the Agents capability)
   Axis A: Coordination plane (Cloud v1, lead; local stays source of truth)
     ◐ Coordination Plane (anchor)  ◐ Connection (built) + Presence (not)
@@ -357,7 +357,8 @@ Specs for one client per Latere service (sandboxes, files, models, tools, each a
 | [claude-managed-agents.md](.archive/cloud/claude-managed-agents.md) | **Archived** | Sending a task to Anthropic's Managed Agents API. Archived because a run on another machine is to go to the Latere platform only. |
 | [antigravity.md](.archive/cloud/antigravity.md) | **Archived** | Sending a task to Google's Antigravity Interactions API. Archived for the same reason. |
 | [cloud-infrastructure.md](cloud/cloud-infrastructure.md) | Stale | The board itself hosted on the platform, with every agent running there too. Unbuilt. It takes the cloud mode of `wallfacer run` as the server, which is gone; whether a board is hosted at all is undecided. |
-| [local-edge-and-server.md](cloud/local-edge-and-server.md) | Drafted | One core with two parts around it: the edge, which runs agents on the code of one person, and the server, where a team meets. Sign-in through any provider, and organizations of wallfacer itself. A board and an address for each workspace, the two parts, sign-in, organizations and computers that join a server are built; what a server shows of a team's work is open. |
+| [local-edge-and-server.md](cloud/local-edge-and-server.md) | Drafted | One core with two parts around it: the edge, which runs agents on the code of one person, and the server, where a team meets. Sign-in through any provider, and organizations of wallfacer itself. A board and an address for each workspace, the two parts, sign-in, organizations and computers that join a server are built. |
+| ↳ [local-edge-and-server/team-board.md](cloud/local-edge-and-server/team-board.md) | Validated | One page on the server that shows what the members of an organization work on, live from their computers and kept nowhere else. Built, except for writing to a person about a task. |
 | [data-boundary-enforcement.md](cloud/data-boundary-enforcement.md) | Drafted | What may leave the machine: what the coordination connection carries, and hosted runs. The switch for the connection is built; the tests are not. |
 
 ### Cloud platform dependencies

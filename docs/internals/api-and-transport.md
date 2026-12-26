@@ -141,7 +141,7 @@ Two more routes stream plain text, because they pass on what an agent prints. `â
 
 Over HTTP/1.1 a browser opens at most six connections to a server, for all of its tabs together, and a stream holds one for as long as it is open. With a few tabs none is left, and every further request waits without an end. A WebSocket is not counted among the six.
 
-So the console reads all streams over one WebSocket for each page, `GET /api/live` (`internal/live/live.go`). Nothing else changes: the routes above stay, and other clients open them one by one.
+So the console reads all streams over one WebSocket for each page, `GET /api/live` (`internal/live/live.go`). Nothing else changes: the routes above stay, and other clients open them one by one. The [server for several people](auth-and-identity.md#people-and-organizations) has the same route, for the board of an organization.
 
 | Message | Direction | Form |
 |---|---|---|

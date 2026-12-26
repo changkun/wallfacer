@@ -111,6 +111,15 @@ People who work on the same repository can comment on each other's specs from th
 
 Everything is kept in PostgreSQL when `WALLFACER_DATABASE_URL` is set. Without it, everything is in memory, where a restart loses it, and the server logs an error (`internal/server/storage.go`). When the database is configured and cannot be used, a server that only passes on comments goes on in memory as well. One where people sign in does not start: it would take everybody for a new person and tell their computers that they are no longer connected. `WALLFACER_DATABASE_POOL_URL` can name a connection pooler for the queries; migrations always use the direct address, because they hold a lock on one connection.
 
+### What others see of a workspace
+
+The same connection carries what a person shows of their work to their organization. The [spec](../../specs/cloud/local-edge-and-server/team-board.md) has the reasons.
+
+- `shown_to` of a workspace in `workspaces.json` has the ID of the organization that sees it. The API gives and takes it as `shown`, for the organization that the computer has joined now. Another organization that the computer joins later sees nothing.
+- `internal/handler/shared_work.go` makes the frame `coordinator.SharedWork` out of a workspace. Each field is copied by name, so a new field of a task is not shown until somebody decides that it is. It sends one after each connect, and again when it differs from the last one, once a second at most. A workspace that is shown stays open.
+- `internal/coordinator/work.go` checks what arrives, because others see it: at most 300 tasks, titles of 200 letters, statuses that it knows, and addresses with `https://`. It keeps the last frame of each connection in memory and drops it with the connection. Only connections with a token of this server take part.
+- `GET /api/o/{org}/board` is the stream of the page (`internal/server/board.go`), over the [connection of the page](api-and-transport.md#many-streams-over-one-connection). It begins with every workspace, then has the members with whether they are connected, which is the end of the beginning, and goes on with each change. It asks every 15 seconds whether the reader is a member still.
+
 ## People and organizations
 
 `internal/server` is the part of the program on which people meet: they sign in, belong to organizations, and connect their computers. The [spec](../../specs/cloud/local-edge-and-server.md) has the reasons. `wallfacer web` mounts it when a service to sign in with is configured (`internal/server/web.go`), with the console of the server. Without one it has a page at `/` that says what to set and how to connect with an account at latere.ai. It has none of the task API.

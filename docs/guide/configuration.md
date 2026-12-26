@@ -246,7 +246,7 @@ Both ways to log in open a page in the browser, where you confirm a code. [Conne
 
 ### wallfacer web
 
-Start a server for several people. They sign in to it with an account that they already have, belong to organizations, and connect their computers, on each of which a Wallfacer of their own runs. [Comments on specs](plan.md#comments) go over the server. It runs no tasks. How to set one up is in [Plan](plan.md#running-a-server).
+Start a server for several people. They sign in to it with an account that they already have, belong to organizations, and connect their computers, on each of which a Wallfacer of their own runs. [Comments on specs](plan.md#comments) go over the server, and it shows [what the others work on](workspaces.md#showing-it-to-others). It runs no tasks. How to set one up is in [Plan](plan.md#running-a-server).
 
 ```
 wallfacer web [flags]
@@ -273,7 +273,7 @@ Computers that are [signed in at latere.ai](plan.md#with-an-account-at-latereai)
 | `AUTH_JWKS_URL` | derived from `AUTH_URL` | Address of the public keys of that service |
 | `AUTH_ISSUER` | | Issuer a sign-in must come from; not checked when empty |
 
-Put the server behind a proxy that adds HTTPS and lets WebSocket connections through. `/livez` and `/readyz` are for health checks. Run one process only: a second one does not get the comments that arrive at the first.
+Put the server behind a proxy that adds HTTPS and lets WebSocket connections through. `/livez` and `/readyz` are for health checks. Run one process only: a second one does not get the comments that arrive at the first, nor the work of the computers that are connected there.
 
 #### Signing in
 

@@ -4,6 +4,7 @@ status: validated
 depends_on: []
 affects:
   - internal/coordinator/
+  - internal/live/
   - internal/server/
   - internal/edge/
   - internal/handler/
@@ -13,7 +14,7 @@ affects:
   - docs/guide/
 effort: large
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 author: changkun
 dispatched_task_id: null
 ---
@@ -113,7 +114,8 @@ type SharedWork struct {
   out, a status that is unknown and an address that is not `https://` are dropped. What an
   edge sends is shown to others, so it is checked where it arrives.
 
-The page asks `GET /api/o/{org}/board`, an event stream. It begins with every workspace that
+The page asks `GET /api/o/{org}/board`, an event stream, over the one connection that a
+page has for all of its streams (`internal/live`). It begins with every workspace that
 is there, then has the members with whether a computer of theirs is connected, which also
 says that this was all, and goes on with each that changes or goes away. A member who is
 removed is cut off: whether they still belong is asked again every 15 seconds.
@@ -149,7 +151,10 @@ the task, on the edge.
 
 ## Steps
 
-1. **Looking**: the switch, the frame, the board.
+1. **Looking**: the switch, the frame, the board. Built on 2026-12-26 in
+   `internal/coordinator/work.go`, `internal/server/board.go`,
+   `internal/handler/shared_work.go`, `internal/edge/team.go` and
+   `frontend/src/server/TeamBoard.vue`.
 2. **Writing** to the person about a task.
 
 ## Tests

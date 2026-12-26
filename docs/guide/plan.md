@@ -129,7 +129,7 @@ wallfacer auth login --server https://wallfacer.example.com
 
 It opens a page of the server. Sign in there, check that the page shows the same code as the terminal, choose the organization to work for, and press **Connect**. A Wallfacer that is already running takes the connection up within a few seconds, and nobody has to sign in to the console for it.
 
-The server learns the name of your computer, its version of Wallfacer and the git remotes of your workspaces. It gets your comments with the text of the spec that they are about, but no code, no tasks and no paths of your computer.
+The server learns the name of your computer, its version of Wallfacer and the git remotes of your workspaces. It gets your comments with the text of the spec that they are about, but no code and no paths of your computer. Of your tasks it gets something only from the workspaces that you [show to the others](workspaces.md#showing-it-to-others).
 
 `wallfacer auth whoami` says which server the computer is connected to and as whom, and `wallfacer auth logout` disconnects it. You can also disconnect a computer in the browser, on the server under **Account → Computers**. When you leave an organization, your computers that work for it are disconnected.
 
@@ -153,6 +153,8 @@ wallfacer web -addr :8080
 Put the server behind a proxy that adds HTTPS and lets WebSocket connections through.
 
 On the server, everybody who signs in has an organization of their own. To work together, one of you opens the menu at the top right, chooses **New organization…**, and creates a link for each of the others under **Invitations**. A link lets one person join, within seven days. Owners can also change the role of members and remove them.
+
+The page of the organization has two tabs. **Board** shows what everybody works on who [shows their workspaces](workspaces.md#showing-it-to-others), and names those whose computer is not connected. **Members** has the people and the invitations.
 
 ### With an account at latere.ai
 

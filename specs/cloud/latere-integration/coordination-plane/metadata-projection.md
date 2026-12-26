@@ -30,6 +30,10 @@ regenerable by replay, never written back to an instance, never the system of
 record. Pull the plug on wf.latere.ai and every instance keeps working; only the
 org dashboards go dark.
 
+What the members of an organization work on **now** is not part of it any more: the
+[board of a team](../../local-edge-and-server/team-board.md) shows that from the connected
+computers, and keeps nothing. This spec is about figures over time.
+
 ## 1. The allow-list
 
 The leak surface is `TaskEvent.Data` (raw JSON) and the sensitive

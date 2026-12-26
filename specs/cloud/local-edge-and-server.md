@@ -19,7 +19,7 @@ affects:
   - docs/
 effort: xlarge
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 author: changkun
 dispatched_task_id: null
 ---
@@ -33,8 +33,9 @@ gives wallfacer organizations of its own.
 
 The first five [steps](#steps) are built and can be used: each workspace has a board and
 an address of its own, the two parts are apart, people sign in to `wallfacer web` and
-belong to organizations there, and their computers join it. The server shows nothing of a
-board yet; that is step 6.
+belong to organizations there, and their computers join it. Of step 6, the page that shows
+what a team works on is built, and writing to a person from there is not
+([The Board of a Team](local-edge-and-server/team-board.md)).
 
 ## Problem
 
@@ -111,9 +112,9 @@ that part.
   the imports holds that the server contains neither.
 - **GitHub and shipping belong to the edge.** Their credentials are on the computer.
   Their code is in the core's package and only the edge has the routes.
-- **The server does not mount the core yet.** Question 1 decides what it shows of a
-  board. Until then the table of the core's routes stands in `internal/edge`, and moves
-  out when a second part needs it.
+- **The server does not mount the core.** The truth about a task is on the edge that runs
+  it, and the server shows what connected computers send, for which it needs none of the
+  core. So the table of the core's routes stays in `internal/edge`.
 - **`internal/failure` answers failed requests for both.**
 
 ## Scope: what a request is about
@@ -360,12 +361,12 @@ person's repositories is a connection of its own, kept on the edge:
    2026-12-25: the server's half in `internal/server`, the edge's in
    `internal/joining/client`, `internal/cli/auth_server.go` and
    `internal/edge/commentserver.go`.
-6. **The board of a team**, in the form that question 1 decides.
+6. **[The board of a team](local-edge-and-server/team-board.md).** Looking is built since
+   2026-12-26; writing to a person about a task is not.
    The [schedule](../intent/before-the-prompt/schedule.md) with its events and reminders
    stays on the computer of a person, so a server has neither its addresses nor its page
-   (`TestWeb_HasNothingOfAPerson`, `frontend/src/server/pages.test.ts`). Routines belong to a
-   workspace. Once a server has workspaces, its navigation has *Routines* where that of an
-   edge has *Schedule*.
+   (`TestWeb_HasNothingOfAPerson`, `frontend/src/server/pages.test.ts`). Routines run in a
+   workspace on the computer of a person, and are not shown to others either.
 
 ## Tests
 
@@ -384,7 +385,7 @@ person's repositories is a connection of its own, kept on the edge:
 
 ## Open questions
 
-1. **Where is the truth about a task of a team?**
+1. **Where is the truth about a task of a team?** Answered: on the edge that runs it.
 
    | | On the edge that runs it | On the server |
    |---|---|---|
@@ -394,8 +395,8 @@ person's repositories is a connection of its own, kept on the edge:
    | Prompts leave the computer | No | Yes, which changes the data boundary |
    | Fits earlier decisions | Yes: "relay, never a mirror" | No |
 
-   Suggested: the edge first. It is enough for seeing and discussing each other's
-   work, and it can grow into the other one.
+   It is enough for seeing and discussing each other's work, and it can grow into the
+   other one.
 2. **Organizations of its own, or those of the provider?** GitHub, Latere and
    Keycloak each have groups of their own shape, and Google has none. Suggested:
    wallfacer's own. Taking over members from a provider can be added.
