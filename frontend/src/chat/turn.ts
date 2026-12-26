@@ -1,7 +1,8 @@
-// Reads what an agent prints while it answers one message: its steps, the
-// answer, what it cost and why it failed. The output that arrives and the one
+// Reads what an agent does while it answers one message: its steps, the
+// answer, what it cost and why it failed. The events that arrive and the ones
 // that the server has kept are read the same way.
-import { createTurnParser, frameModel, type ActivityRow, type Frame } from '../steps/claudeOutput';
+import type { AgentUsage } from '../api/types';
+import { createEventReader, type ActivityRow } from '../steps/events';
 
 export interface Usage {
   /** Input that was not in the cache. */
@@ -29,7 +30,7 @@ export interface Turn {
   /** The model that the agent was started with, and the one that wrote the last words. */
   startedWith: string;
   model: string;
-  /** Whether the agent has written its last line. */
+  /** Whether the agent has ended. */
   complete: boolean;
 }
 
@@ -53,14 +54,13 @@ export function withoutPromptMarks(text: string): string {
   return parts.map((p) => p.join('\n').trim()).filter(Boolean).join('\n\n');
 }
 
-function usageOf(frame: Frame): Usage | null {
-  const u = frame.usage;
+function usageOf(u?: AgentUsage): Usage | null {
   const usage = {
     input: u?.input_tokens ?? 0,
     output: u?.output_tokens ?? 0,
-    cacheRead: u?.cache_read_input_tokens ?? 0,
-    cacheWrite: u?.cache_creation_input_tokens ?? 0,
-    cost: frame.total_cost_usd ?? 0,
+    cacheRead: u?.cache_read_tokens ?? 0,
+    cacheWrite: u?.cache_creation_tokens ?? 0,
+    cost: u?.cost_usd ?? 0,
   };
   return Object.values(usage).some((n) => n > 0) ? usage : null;
 }
@@ -78,35 +78,37 @@ export function createTurnReader(): TurnReader {
   let model = '';
   let complete = false;
 
-  const parser = createTurnParser((frame) => {
-    const named = frameModel(frame);
-    if (named && frame.type === 'system') startedWith ||= named;
-    if (named && frame.type === 'assistant') model = named;
-    if (frame.type === 'result') complete = true;
+  const events = createEventReader((event) => {
     // The server asks a second time when the agent has forgotten the chat.
-    if (frame.type === 'system' && frame.subtype === 'init') { complete = false; failure = null; }
-    if (frame.type !== 'result') return;
-    usage = usageOf(frame) ?? usage;
-    if (frame.is_error) {
-      failure = { text: frame.result?.trim() ?? '', detail: frame.detail?.trim() ?? '', notStarted: frame.code === 'agent_launch_failed' };
+    if (event.kind === 'system_init') {
+      startedWith ||= event.model ?? '';
+      complete = false;
+      failure = null;
     }
+    if (event.kind === 'assistant') model = event.model || model;
+    if (event.kind !== 'result' && event.kind !== 'error') return;
+    complete = true;
+    usage = usageOf(event.usage) ?? usage;
+    // What went wrong on the way to a result does not matter any more.
+    failure = event.kind === 'result' ? null
+      : { text: event.text?.trim() ?? '', detail: event.detail?.trim() ?? '', notStarted: event.code === 'agent_launch_failed' };
   });
 
   return {
-    push: parser.push,
-    end: parser.finalize,
+    push: events.push,
+    end: events.finalize,
     read: () => ({
       // The failure is told on its own, and is no step.
-      steps: parser.rows().filter((r) => r.kind !== 'system'),
-      answer: withoutPromptMarks(parser.answer()),
+      steps: events.rows().filter((r) => r.kind !== 'system'),
+      answer: withoutPromptMarks(events.answer()),
       failure, usage, startedWith, model, complete,
     }),
   };
 }
 
-export function readTurn(output: string): Turn {
+export function readTurn(lines: string): Turn {
   const reader = createTurnReader();
-  reader.push(output);
+  reader.push(lines);
   reader.end();
   return reader.read();
 }

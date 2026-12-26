@@ -271,8 +271,8 @@ describe('an answer', () => {
     expect(log()).toContain('Reading');
     expect(log()).toContain('auth/token.go');
     expect(control('Stop')).toBeTruthy();
-    const raw = [used('Read', { file_path: '/w/app/auth/token.go' }), said('All good.')].map((f) => JSON.stringify(f)).join('\n');
-    await server.finish('All good.', { raw_output: raw });
+    const events = [used('Read', { file_path: '/w/app/auth/token.go' }), said('All good.')].map((f) => JSON.stringify(f)).join('\n');
+    await server.finish('All good.', { events });
     expect(log()).toContain('1 step: Read');
     expect(log()).toContain('All good.');
     expect(document.querySelector('details')!.open).toBe(false);
@@ -282,7 +282,7 @@ describe('an answer', () => {
   it('that failed names the cause, leads to the settings and can be asked for again', async () => {
     const server = serveChats([aChat('a')]);
     server.state.messages.a = [message('user', 'Hello', { focused_spec: 'specs/x.md' }), message('assistant', '', {
-      raw_output: JSON.stringify({ type: 'result', is_error: true, code: 'agent_launch_failed', result: 'The agent could not start.', detail: 'exec: not found' }),
+      events: JSON.stringify({ kind: 'error', code: 'agent_launch_failed', text: 'The agent could not start.', detail: 'exec: not found' }),
     })];
     await page();
     expect(alerts()[0]).toContain('The agent could not start.');

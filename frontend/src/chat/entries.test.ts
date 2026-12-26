@@ -10,14 +10,14 @@ describe('the messages of a chat', () => {
     expect(specs).toEqual(['x.md', '', '', 'y.md']);
   });
 
-  it('show the stored text of an answer whose output has none', () => {
-    const [entry] = entriesOf([message('assistant', 'Stored.', { raw_output: '{"type":"system"}' })], []);
+  it('show the stored text of an answer whose events have none', () => {
+    const [entry] = entriesOf([message('assistant', 'Stored.', { events: '{"kind":"system_init"}' })], []);
     expect(entry.turn?.answer).toBe('Stored.');
   });
 
   it('say what a stopped answer had said once, among its steps', () => {
-    const raw = [said('I will look.'), used('Read')].map((f) => JSON.stringify(f)).join('\n');
-    const [entry] = entriesOf([message('assistant', 'I will look.', { raw_output: raw })], []);
+    const events = [said('I will look.'), used('Read')].map((f) => JSON.stringify(f)).join('\n');
+    const [entry] = entriesOf([message('assistant', 'I will look.', { events })], []);
     expect(entry.turn?.steps[0]).toMatchObject({ kind: 'text' });
     expect(entry.turn?.answer).toBe('');
   });

@@ -5,7 +5,7 @@ import { within, type Inside } from '../lib/paths';
 import AppIcon from '../ui/AppIcon.vue';
 import type { IconName } from '../ui/icons';
 import MarkdownText from '../ui/MarkdownText.vue';
-import type { ActivityKind, ActivityRow } from './claudeOutput';
+import type { ActivityKind, ActivityRow } from './events';
 
 const props = defineProps<{
   rows: ActivityRow[];

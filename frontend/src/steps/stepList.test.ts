@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { press, show, stores } from '../../tests/page';
-import type { ActivityRow } from './claudeOutput';
+import type { ActivityRow } from './events';
 import StepList from './StepList.vue';
 
 const FOLDERS = ['/work/app'];

@@ -1,10 +1,9 @@
-// What the agents of a task print. While one works the server sends it as it
+// What the agents of a task do, and what they print. While one works the server sends it as it
 // comes, after the output of the earlier turns; otherwise it sends what it has
 // kept.
 import { onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue';
 import type { Task } from '../../api/types';
-import { createTurnParser, type ActivityRow, type OutputReader } from '../../steps/claudeOutput';
-import { createNormalizedParser } from '../../steps/normalizedOutput';
+import { createEventReader, type ActivityRow } from '../../steps/events';
 import { followText } from '../../lib/followText';
 import { reason } from '../../ui/action';
 import { inWorkspace } from '../../stores/openWorkspace';
@@ -64,11 +63,7 @@ export function useTranscript(task: () => Task, view: Ref<View>): Transcript {
     // The task has begun again from nothing, and what is on the page is gone.
     if (task().turns < turns) { rows.value = []; answer.value = ''; raw.value = ''; }
     turns = task().turns;
-    // The server reads the output of every agent but Claude Code, whose steps
-    // are richer than what it passes on.
-    const claude = (task().sandbox || task().environment?.sandbox || 'claude') === 'claude';
-    const steps = view.value === 'steps';
-    const reader: OutputReader | null = steps ? (claude ? createTurnParser() : createNormalizedParser()) : null;
+    const reader = view.value === 'steps' ? createEventReader() : null;
     let text = '';
     let [long, broken, over] = [false, false, false];
 
@@ -89,9 +84,9 @@ export function useTranscript(task: () => Task, view: Ref<View>): Transcript {
       loading.value = false;
     }
 
-    loading.value = !(steps ? rows.value.length || answer.value : raw.value);
+    loading.value = !(reader ? rows.value.length || answer.value : raw.value);
     let tail = '';
-    unfollow = followText(inWorkspace(`/tasks/${task().id}/logs${steps && !claude ? '?format=normalized' : ''}`), {
+    unfollow = followText(inWorkspace(`/tasks/${task().id}/logs${reader ? '?format=events' : ''}`), {
       onText: (chunk) => {
         broken ||= (tail + chunk).includes(CUT);
         tail = chunk.slice(-CUT.length);

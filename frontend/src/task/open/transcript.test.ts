@@ -16,7 +16,7 @@ vi.mock('../../lib/followText', () => ({
 }));
 const last = () => streams.at(-1)!;
 
-const tool = (n: number) => `${JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: `tool-${n}`, input: { path: `f${n}` } }] } })}\n`;
+const tool = (n: number) => `${JSON.stringify({ kind: 'tool_start', tool: { name: `tool-${n}`, input: { path: `f${n}` } } })}\n`;
 
 let scope = effectScope();
 function open(over: Partial<Task> = {}, view = ref<View>('steps')) {
@@ -102,16 +102,9 @@ describe('the output of the agents', () => {
     expect([names(t), t.error.value]).toEqual([['tool-0', 'tool-1'], '']);
   });
 
-  it('comes from the server in one form for the other agents', () => {
-    const t = open({ sandbox: 'codex' });
-    expect(last().url).toBe('/api/o/local/w/one/tasks/t1/logs?format=normalized');
-    last().onText(`${JSON.stringify({ kind: 'tool_end', tool: { name: 'shell', input: { command: 'ls' } } })}\n`);
-    last().onEnd();
-    expect(names(t)).toEqual(['shell']);
-  });
-
   it('can be read as it is, the end of it when it is long', async () => {
-    const t = open({ sandbox: 'codex' });
+    const t = open();
+    expect(last().url).toBe('/api/o/local/w/one/tasks/t1/logs?format=events');
     t.view.value = 'raw';
     await nextTick();
     expect(last().url).toBe('/api/o/local/w/one/tasks/t1/logs');

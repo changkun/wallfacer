@@ -11,8 +11,8 @@ export function aChat(id: string, name = `Chat ${id}`, over: Partial<ChatSession
   return { id, name, created: at, updated: at, archived: false, mode: 'spec', ...over } as ChatSession;
 }
 
-export const said = (text: string) => ({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
-export const used = (name: string, input: Record<string, unknown> = {}) => ({ type: 'assistant', message: { content: [{ type: 'tool_use', name, input }] } });
+export const said = (text: string, model?: string) => ({ kind: 'assistant', text, model });
+export const used = (name: string, input: Record<string, unknown> = {}) => ({ kind: 'tool_start', tool: { name, input } });
 
 export function message(role: string, content: string, over: Partial<ChatMessage> = {}): ChatMessage {
   return { role, content, timestamp: new Date().toISOString(), ...over } as ChatMessage;
