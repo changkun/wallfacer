@@ -161,7 +161,7 @@ func TestADailyBackupThatFailsIsToldOnceADay(t *testing.T) {
 		if s := stateOf(t, k); s.Fault != backup.Gone || time.Since(s.FailedAt) > 61*time.Minute || s.Last != nil {
 			t.Errorf("the settings are %+v", s)
 		}
-		time.Sleep(24 * time.Hour)
+		time.Sleep(23 * time.Hour) // the next day begins two hours later
 		synctest.Wait()
 		if len(*told) != 2 {
 			t.Errorf("on the second day they are told %v", *told)
