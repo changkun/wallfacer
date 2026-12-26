@@ -37,7 +37,7 @@ var (
 	failRoutineDaily = newFailure(http.StatusUnprocessableEntity, "routine_time_of_day",
 		"This is no time of day. It needs a time like 09:00, days of the week and a time zone.")
 	failRoutineFlowUnknown = newFailure(http.StatusUnprocessableEntity, "routine_flow_unknown",
-		"The routine names a flow that does not exist. Choose one of those listed.")
+		"The routine names a fleet that does not exist. Choose one of those listed.")
 	failRoutineKind = newFailure(http.StatusUnprocessableEntity, "routine_kind_unknown",
 		"A routine cannot start tasks of this kind.")
 )

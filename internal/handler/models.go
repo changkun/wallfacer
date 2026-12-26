@@ -64,7 +64,7 @@ func accountsOf(settings envconfig.Config, computer harness.Computer) []accountM
 		}
 		if _, err := computer.For(account, harness.Need{Works: true}); err != nil {
 			a.Ready, a.Missing = false, err.Error()
-			if missing, ok := errors.AsType[*harness.NotInstalledError](err); ok {
+			if missing, ok := errors.AsType[*harness.NotInstalledError](err); ok && missing.At == "" {
 				a.Install = &programToGet{Name: missing.Program.Name, Command: missing.Program.Install, Page: missing.Program.Page}
 			}
 		}

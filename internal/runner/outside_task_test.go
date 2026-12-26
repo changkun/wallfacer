@@ -367,7 +367,7 @@ func TestEdge_LaunchFailuresOpenTheBreaker(t *testing.T) {
 		if got := b.LaunchBreakerFailures(); got != n {
 			t.Errorf("failures = %d, want %d", got, n)
 		}
-		if got := fail(); !strings.Contains(got, "there is no program at") {
+		if got := fail(); !strings.Contains(got, "Claude Code is not at ") {
 			t.Fatalf("result = %q, want the failed launch", got)
 		}
 	}

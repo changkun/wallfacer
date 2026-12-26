@@ -66,6 +66,10 @@ func TestModels_WhatCanBeChosen(t *testing.T) {
 	if o := got["others"]; o.Ready || !strings.Contains(o.Missing, "OpenCode is not on this computer") || o.Install.Page != "https://opencode.ai/docs/" {
 		t.Errorf("others = %+v, want what is to be installed", o)
 	}
+	a.r.On.Binaries[harness.Cursor] = "/nowhere/agent"
+	if got, _ := a.accounts(t); got["cursor"].Missing != "Cursor cannot be used yet: Cursor CLI is not at /nowhere/agent, which WALLFACER_HOST_CURSOR_BINARY names." || got["cursor"].Install.Page != "" {
+		t.Errorf("cursor = %+v, want that a setting is wrong, and nothing to install", got["cursor"])
+	}
 	a.r.On.Keys = map[harness.Account]bool{harness.AccountOpenAI: true}
 	if got, _ := a.accounts(t); !got["openai"].Ready || !got["openai"].Reads {
 		t.Errorf("openai = %+v, want it ready, with agents that can always read", got["openai"])

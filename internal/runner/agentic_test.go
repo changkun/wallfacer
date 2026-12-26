@@ -288,7 +288,7 @@ func TestRun_NothingToRunOn(t *testing.T) {
 		{"delegating fleet", store.TaskCreateOptions{Prompt: "fleet change > refused-marker.txt", Timeout: 5, FlowID: "agentic-pair"},
 			store.FailureCategoryModelCredential, harness.ToposCredentialRequired, agentgraph.ErrNoModelCredential.Error()},
 		{"program not on this computer", store.TaskCreateOptions{Prompt: "change > refused-marker.txt", Timeout: 5, Sandbox: harness.Claude},
-			store.FailureCategoryUnknown, "Claude Code is not on this computer. Settings > Models says how to install it.", "there is no program at /no/such/agent"},
+			store.FailureCategoryUnknown, "Claude Code is not at /no/such/agent, which WALLFACER_HOST_CLAUDE_BINARY names.", "there is no program at /no/such/agent"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
