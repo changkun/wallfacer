@@ -116,6 +116,7 @@ export const en: Text = {
     list: [
       { picture: 'board', page: 'docs/board/', name: 'Board', short: 'Each task is in the column for its state', text: 'What is planned, what runs, what waits for you and what is done. Each card shows the agent, the cost and what the task waits for.', alt: 'The board with its four columns: Backlog, In progress, Waiting and Done' },
       { picture: 'task-changes', page: 'docs/oversight/', name: 'Changes', short: 'Comment on any changed line', text: 'All changed lines of a task. Click one to write to the agent about it.', alt: 'The changed files of a task, line by line' },
+      { picture: 'task-preview', page: 'docs/preview/', name: 'Preview', short: 'Try the change before you accept it', text: 'Start your app from the copy that a task works in, and see its page beside the task. Several run at once, each on its own port. When something fails, the output goes to the agent with one click.', alt: 'An open task with the page of its app' },
       { picture: 'shipping', page: 'docs/shipping/', name: 'Shipping', short: 'What is on its way to your users', text: 'Accepted work until it is released: in line, in a pull request with its checks and reviews, on the branch, deployed. Each line says what holds the work up, and has the button for it.', alt: 'Work on its way to main, what is not released yet, and the last releases' },
       { picture: 'plan', page: 'docs/plan/', name: 'Plan', short: 'Design documents that become tasks', text: 'A spec is a short design document, a Markdown file in your repository. Write it with an agent, split it, and send the parts to the board as tasks.', alt: 'An open spec beside the list of all specs' },
       { picture: 'mission', page: 'docs/mission-control/', name: 'Mission Control', short: 'Which work waits for which, in one graph', text: 'All specs and tasks in one graph. The arrows show which work has to wait for which.', alt: 'A graph of specs and tasks, with the longest chain marked' },
@@ -133,7 +134,6 @@ export const en: Text = {
     text: 'These parts are designed and not built yet.',
     rows: [
       { spec: 'shared/comments-on-artifacts', name: 'Comments on everything', text: 'Point at a place in a spec, a change or a page and say what is wrong. The agent makes the next version from what the team wrote.' },
-      { spec: 'local/live-serve', name: 'Live preview', text: 'Start your app from the copy that a task works in, and try the change before you accept it.' },
       { spec: 'local/task-prompt-attachments', name: 'Files with a task', text: 'Add a screenshot or a document to the description of a task, and its agent reads it.' },
     ],
   },
@@ -231,6 +231,7 @@ export const zh: Text = {
     list: [
       { picture: 'board', page: 'docs/board/', name: 'Board 看板', short: '每个任务都在对应状态的列中', text: '四列分别是计划中、运行中、等你处理和已完成的任务。卡片上标明由哪个 agent 执行、花费多少、在等什么。', alt: '看板的四列：Backlog、In progress、Waiting 和 Done' },
       { picture: 'task-changes', page: 'docs/oversight/', name: 'Changes 改动', short: '可以评论任意一行改动', text: '一个任务改动的所有代码行。点击其中一行，就可以把意见写给 agent。', alt: '一个任务改动的文件，逐行显示' },
+      { picture: 'task-preview', page: 'docs/preview/', name: 'Preview 预览', short: '验收之前先试用', text: '从任务的项目副本启动你的应用，在任务旁边直接查看页面。可以同时运行多个，各用各的端口。出错时，点一下就能把输出发给 agent。', alt: '一个打开的任务，显示着它的应用页面' },
       { picture: 'shipping', page: 'docs/shipping/', name: 'Shipping 交付', short: '哪些改动正在送到用户手中', text: '从验收到发布：排队合并、拉取请求及其检查和评审、已进入分支、已部署。每一行都写明工作卡在哪里，并提供对应的按钮。', alt: '正在进入 main 的工作、尚未发布的改动和最近的版本' },
       { picture: 'plan', page: 'docs/plan/', name: 'Plan 规划', short: '设计文档，拆分后成为任务', text: '设计文档（spec）是仓库里的 Markdown 文件。可以和 agent 一起写、拆分，拆出的各部分会成为看板上的任务。', alt: '一份打开的设计文档，旁边是全部文档的列表' },
       { picture: 'mission', page: 'docs/mission-control/', name: 'Mission Control 总览图', short: '一张图看清依赖关系', text: '所有设计文档和任务画在一张图里，箭头表示哪项工作要等哪项工作完成。', alt: '设计文档和任务的关系图，最长的一条链已标出' },
@@ -248,7 +249,6 @@ export const zh: Text = {
     text: '以下功能已有设计，尚未实现。',
     rows: [
       { spec: 'shared/comments-on-artifacts', name: '处处可以评论', text: '在设计文档、代码改动或页面上指出问题，agent 根据团队的意见做出下一版。' },
-      { spec: 'local/live-serve', name: '实时预览', text: '直接从任务的项目副本启动你的应用，先试用，再决定是否验收。' },
       { spec: 'local/task-prompt-attachments', name: '任务附件', text: '在任务描述里加上截图或文件，agent 会一起阅读。' },
     ],
   },

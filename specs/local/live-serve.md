@@ -1,6 +1,6 @@
 ---
 title: "Preview: Run the App of a Task Before You Accept It"
-status: drafted
+status: complete
 depends_on: []
 affects:
   - internal/preview/
@@ -154,8 +154,8 @@ agent has finished a turn after the start, beside **Start again**.
   tab*, *Start again*, *Stop*. Below it the page in a frame. With several programs, a choice
   between those that have one.
 - **With the change / Without it** goes between the task and the folder of the person.
-- **Output** is below the page, and in its place while there is none or when a program ended.
-  **Send to the agent** puts its end into the field for the next message, where the person
+- **Output** opens above the page. It is open while there is no page, and when a program ended.
+  **Tell the agent** puts its end into the field for the next message, where the person
   can change it. Nothing is sent by itself.
 
 A card on the board whose preview runs has a mark that leads to it. The programs of a

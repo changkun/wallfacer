@@ -151,6 +151,7 @@ A click on a card opens the task. The tabs take most of the room. Beside them st
 | **Overview** | The text of the task and the last answer of the agent. |
 | **Activity** | What the agent did, step by step, with a summary for each phase of its work. The output can also be read as it came. |
 | **Changes** | The commits of the task and all changes against the base branch, file by file. |
+| **Preview** | Your app, started from the working copy of the task. See [Preview](preview.md). |
 | **Verification** | The result of the test and the rounds of the review. |
 | **History** | Every event with its time, what the work has cost, and earlier runs and texts. |
 | **Timeline** | How long each part of the work took, and how the cost grew. |

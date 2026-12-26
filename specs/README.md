@@ -233,7 +233,7 @@ Desktop experience and developer workflow improvements. No cloud dependency. Shi
 | [internal-consolidation.md](local/internal-consolidation.md) | Drafted | Refactors that change no behavior: one place each for logic that was copied. More than half of what it asks for is in the code; the spec says under each item what is left. |
 | [scoped-command-registry.md](local/scoped-command-registry.md) | Drafted | Slash commands for each place where one writes, so that the form of a task gets its own. Unbuilt: the commands belong to the chat (`internal/agentsession/commands.go`). |
 | [host-mounts.md](local/host-mounts.md) | Drafted | Paths on the machine that a task may read, named in its first prompt. Nothing is copied, and read-only is a request to the agent. Unbuilt. |
-| [live-serve.md](local/live-serve.md) | Drafted | A preview starts the app from the working copy of a task and shows it beside the changes. Several run at once, each on a port of its own; the programs are a choice of the workspace, proposed from what the repository says. |
+| [live-serve.md](local/live-serve.md) | **Complete** | A preview starts the app from the working copy of a task and shows it beside the changes. Several run at once, each on a port of its own; the programs are a choice of the workspace, proposed from what the repository says. |
 | [agent-resource-governance.md](.archive/local/agent-resource-governance.md) | **Complete** | Agents run at low priority, their number can be limited (`WALLFACER_MAX_AGENTS`), and the cost of a review is bounded in Settings, so that tests and reviews leave the machine usable. |
 | [terminal-ui.md](local/terminal-ui.md) | Drafted | The board, the logs and the steps of a task in a terminal program over the same HTTP API. Unbuilt. |
 | [archive-active-task-guard.md](.archive/local/archive-active-task-guard.md) | **Complete** | A spec cannot be archived while its task is active. A task that has ended, or is gone, does not stand in the way. |
@@ -429,7 +429,7 @@ Shipping needs the landing queue and is the frame for GitHub. Task revert is unb
 - Remote control is designed on the coordination connection and unbuilt; it follows presence and the metadata projection there.
 
 **Within local product:**
-- Five feature specs (task-prompt-attachments, scoped-command-registry, host-mounts, live-serve, terminal-ui) are designed and unbuilt. One refactor spec (internal-consolidation) is built in part. None is scheduled; each is dispatchable after validation.
+- Four feature specs (task-prompt-attachments, scoped-command-registry, host-mounts, terminal-ui) are designed and unbuilt. One refactor spec (internal-consolidation) is built in part. None is scheduled; each is dispatchable after validation.
 - Agents and fleets are in use, and their removal is decided. The review behind the decision found that delegating fleets merge without a test, a summary or a stop for the person.
 
 **Within cloud platform:**

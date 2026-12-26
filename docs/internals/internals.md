@@ -11,16 +11,17 @@ Read the first two pages in order. After that, read the page of the part you wan
 3. [Task Lifecycle](task-lifecycle.md): the states of a task, what happens in a run, and what follows when it fails or the server stops.
 4. [Data and Storage](data-and-storage.md): what is stored about a task, in which files, how long, and how old files are brought up to date.
 5. [Working Copies and Git](git-worktrees.md): how a task gets its own copy of the project, and how its work is committed and merged.
-6. [Shipping and GitHub](shipping.md): how work goes through pull requests and into releases, and what the server asks GitHub.
-7. [Agents, Fleets and Harnesses](agent-graph-runtime.md): how an agent program is started and read, and how several agents share a task.
-8. [Automation](automation.md): what the server does with tasks by itself, and what makes it stop.
-9. [Schedule](schedule.md): the events of the person, the calendars they are read from, what is planned for them, and how a reminder reaches them.
-10. [Notes](notes.md): what was said, how an agent without tools writes it up, and what becomes of it.
-11. [Plan Mode](plan-mode.md): specs, how they become tasks and are compared with the result, and how the chat works.
-12. [Workspaces and Configuration](workspaces-and-config.md): what a workspace is, and where settings, harness and prompts come from.
-13. [API and Transport](api-and-transport.md): what a request and an answer look like, how a client follows changes, and how a route is added.
-14. [Sign-in and Identity](auth-and-identity.md): the two servers of the program, who may use each, and what an account adds.
-15. [Sandbox Proxy Identity](service-identity.md): the proxy to the model providers for agents that run elsewhere.
+6. [Preview](preview.md): how the app of a task is started, how its page is found, and what the page may do.
+7. [Shipping and GitHub](shipping.md): how work goes through pull requests and into releases, and what the server asks GitHub.
+8. [Agents, Fleets and Harnesses](agent-graph-runtime.md): how an agent program is started and read, and how several agents share a task.
+9. [Automation](automation.md): what the server does with tasks by itself, and what makes it stop.
+10. [Schedule](schedule.md): the events of the person, the calendars they are read from, what is planned for them, and how a reminder reaches them.
+11. [Notes](notes.md): what was said, how an agent without tools writes it up, and what becomes of it.
+12. [Plan Mode](plan-mode.md): specs, how they become tasks and are compared with the result, and how the chat works.
+13. [Workspaces and Configuration](workspaces-and-config.md): what a workspace is, and where settings, harness and prompts come from.
+14. [API and Transport](api-and-transport.md): what a request and an answer look like, how a client follows changes, and how a route is added.
+15. [Sign-in and Identity](auth-and-identity.md): the two servers of the program, who may use each, and what an account adds.
+16. [Sandbox Proxy Identity](service-identity.md): the proxy to the model providers for agents that run elsewhere.
 
 ## Keeping These Pages True
 

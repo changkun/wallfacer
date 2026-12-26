@@ -10,6 +10,24 @@ committed: the commit log already holds that.
 
 ## Unreleased
 
+### Preview
+
+- A task has the tab **Preview**. It starts your app from the working copy of the task and
+  shows its page, so that you can try a change before you accept it. **Without it** shows
+  the app as it is in your own folder.
+
+- Wallfacer proposes how the app starts, from `package.json`, `Makefile`, `Procfile`,
+  `manage.py`, `bin/rails` or `index.html`, or you write it down once for the workspace.
+  An app can have several programs. Each preview has a port of its own, so several run
+  at the same time.
+
+- When the app ends or prints an error, **Tell the agent** puts the output into your next
+  message.
+
+- API: `…/previews/{of}` starts and stops a preview, `…/previews/{of}/output` has what it
+  prints, `…/previews/proposals` how the repositories say that they start, and `programs`
+  of `PUT /api/workspaces/{id}` is the choice of the workspace.
+
 ## v0.8.0 - 2026-12-27
 
 Wallfacer follows work from the first idea to the release. **Notes** keeps what was

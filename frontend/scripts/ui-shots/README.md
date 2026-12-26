@@ -22,7 +22,7 @@ These scripts start the console on demo data, open every screen of it in a real 
 | `seed.mjs`, `seed/` | Write the demo data: a day of work on tally, a small time tracker. The head of `seed.mjs` says which file writes what. |
 | `ids.mjs` | The tasks, routines and chats that the demo data and the scenes both name. |
 | `agent.mjs` | The stand-in for Claude Code and Codex. It answers at once, except for the task about signing out, on which it works until the server stops. |
-| `start.mjs` | Replies to that task once the server runs. The server gives up a task that was running before it started, so a running one cannot be written with the data. |
+| `start.mjs` | Says how the app of tally starts, runs it from a working copy, and replies to that task once the server runs. The server gives up a task that was running before it started, so a running one cannot be written with the data. |
 | `demo.sh` | Builds, writes the demo data, installs Playwright outside the repository and starts the server. |
 
 ## What is checked

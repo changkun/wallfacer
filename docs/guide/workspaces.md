@@ -33,6 +33,7 @@ The gear beside a workspace in the menu opens its settings. Every change is save
 | **Agents know the notes** | Whether the agents of its tasks and chats are told where its [notes](notes.md) are. |
 | **Show it to …** | Whether the members of your organization see what goes on here. It is there once the computer is [connected to a server](plan.md#connecting-to-a-server), and off at first. See [Showing it to others](#showing-it-to-others). |
 | **Folders** | Add folders, with the folder window or by their path, or remove them. The tasks stay, whatever you change. |
+| **How the app starts** | The commands that a [preview](preview.md) of a task runs. |
 | **Shipping** | How accepted work gets onto its branch and to the people who use it. See [Shipping](shipping.md). |
 | **Delete the workspace…** | Deletes its tasks, with their working copies and branches, their history, its chats and its notes for good. The files in its folders stay as they are. |
 
@@ -104,6 +105,7 @@ The task works on a copy of the folder, with a git repository only for keeping t
 ## See also
 
 - [Board](board.md): what you can do with a task
+- [Preview](preview.md): run the app from the working copy of a task
 - [Shipping](shipping.md): pushes, pull requests and releases
 - [Configuration](configuration.md): limits and variables
 - [Git operations](../internals/git-worktrees.md): branches, commits and conflicts in detail
