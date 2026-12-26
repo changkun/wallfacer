@@ -15,20 +15,22 @@ const error = (id, title, fault, over) => ({
   source: sentry.id, since: release('v0.4.0'), tasks: [], likely: false, repair: null, aside: false, ...over,
   fault: { id, title, at: [], count: 1, people: 1, first: ago(2 * DAY), last: ago(14), release: 'v0.4.0', url: `https://sentry.example/issues/${id}/`, ...fault },
 });
-const exporting = { id: TASK.csv, title: 'Export the week as CSV' };
-const restoring = { id: TASK.restore, title: 'Say how to go back to an earlier copy' };
+// Work of the weeks before (seed/tasks.mjs), which is released.
+const old = (n, title) => ({ id: `e000000${n}-0000-4000-8000-00000000000${n}`, title });
+const thePage = old(5, 'A page with the hours of this week');
+const theCopies = old(6, 'Keep copies of the file');
 
-const week = error('4107', 'TypeError: week is undefined', { count: 41, people: 12, at: ['web/report.js:14', 'web/app.js:88'] }, { tasks: [exporting], likely: true });
+const week = error('4107', 'TypeError: week is undefined', { count: 41, people: 12, at: ['web/report.js:14', 'web/app.js:88'] }, { tasks: [thePage], likely: true });
 const errors = [
   week,
-  error('4112', 'context deadline exceeded: GET /api/entries', { count: 3, people: 2, at: ['internal/store/sqlite.go:71'], last: ago(190) }, { repair: { task: { id: TASK.links, title: 'Wait longer for the first copy' }, stage: 'landed', tag: '', at: null } }),
-  error('4098', 'The copy of yesterday cannot be opened', { count: 6, people: 1, last: ago(9 * DAY), release: 'v0.3.1' }, { since: release('v0.3.1'), repair: { task: restoring, stage: 'gone', tag: 'v0.4.0', at: ago(3 * DAY) } }),
+  error('4112', 'context deadline exceeded: GET /api/entries', { count: 3, people: 2, at: ['internal/store/file.go:71'], last: ago(190) }, { repair: { task: { id: TASK.links, title: 'Wait longer for the first copy' }, stage: 'landed', tag: '', at: null } }),
+  error('4098', 'The copy of yesterday cannot be opened', { count: 6, people: 1, last: ago(9 * DAY), release: 'v0.3.1' }, { since: release('v0.3.1'), repair: { task: theCopies, stage: 'gone', tag: 'v0.4.0', at: ago(3 * DAY) } }),
 ];
 const older = [
   error('3920', 'Notification permission was denied', { count: 212, people: 90, first: ago(60 * DAY), release: '' }, { since: null }),
   error('4101', 'ResizeObserver loop limit exceeded', { count: 18, people: 11 }, { aside: true }),
 ];
-const down = { ...error('down-1', 'https://tally.example/health does not answer from this computer', { at: [], first: ago(6), last: ago(1), release: '', url: address.address }, { tasks: [exporting, restoring] }), source: address.id };
+const down = { ...error('down-1', 'https://tally.example/health does not answer from this computer', { at: [], first: ago(6), last: ago(1), release: '', url: address.address }, { tasks: [thePage, theCopies] }), source: address.id };
 
 const PROMPT = `The users of this project have an error in the released version. Find the reason and repair it.
 
