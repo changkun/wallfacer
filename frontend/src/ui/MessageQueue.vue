@@ -1,9 +1,11 @@
 <script lang="ts">
 import type { RouteLocationRaw } from 'vue-router';
+import type { ListedFile } from './FileList.vue';
 
 export interface QueuedMessage {
   id: string;
   text: string;
+  files?: ListedFile[];
   /** A few words on what it is about or whom it is from. */
   note?: string;
   /** The page of whoever sent it, named after the note. */
@@ -20,6 +22,7 @@ export interface QueuedMessage {
 // next one. The pencil gives one back to the field; Cancel removes it.
 import { RouterLink } from 'vue-router';
 import AppIcon from './AppIcon.vue';
+import FileList from './FileList.vue';
 import MarkdownText from './MarkdownText.vue';
 
 defineProps<{ messages: QueuedMessage[]; why: string; busy: (id: string) => boolean }>();
@@ -36,8 +39,9 @@ const emit = defineEmits<{ edit: [id: string]; cancel: [id: string] }>();
       <li v-for="item in messages" :key="item.id">
         <div class="queue__text">
           <span v-if="item.note" class="queue__note">{{ item.link ? `${item.note} ` : item.note }}<RouterLink v-if="item.link" class="link" :to="item.link.to">{{ item.link.text }}</RouterLink></span>
-          <MarkdownText typed :text="item.text" />
+          <MarkdownText v-if="item.text" typed :text="item.text" />
           <span v-if="item.refused" class="queue__refused" role="alert">{{ item.refused }}</span>
+          <FileList v-if="item.files" class="queue__files" label="Files that go with the message" :files="item.files" />
         </div>
         <template v-if="!item.fixed">
           <button type="button" class="icon-btn sm" aria-label="Edit the message" title="Back into the field, to change it" :disabled="busy(item.id)" @click="emit('edit', item.id)"><AppIcon name="edit" :size="13" /></button>
@@ -83,10 +87,10 @@ const emit = defineEmits<{ edit: [id: string]; cancel: [id: string] }>();
 .queue__text {
   flex: 1;
   min-width: 0;
-  max-height: 4.5em;
-  overflow: hidden;
 }
 .queue__text > .markdown-text {
+  max-height: 4.5em;
+  overflow: hidden;
   font-size: inherit;
   line-height: 1.5;
 }
@@ -98,5 +102,8 @@ const emit = defineEmits<{ edit: [id: string]; cancel: [id: string] }>();
 }
 .queue__refused {
   color: var(--err-ink);
+}
+.queue__files {
+  padding: 2px 0;
 }
 </style>

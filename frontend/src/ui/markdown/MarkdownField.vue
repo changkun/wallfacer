@@ -140,6 +140,7 @@ defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
   <div ref="box" class="prompt-box md-field" :class="{ 'md-field--small': small }" @keydown.esc.capture="giveUpSpeaking">
     <FormatBar v-if="tools" class="md-field__tools" :on="formats" @use="use" />
     <div ref="host" class="md-field__text" :style="{ '--rows': rows }" />
+    <slot name="under" />
     <div class="prompt-box__bar">
       <button type="button" class="icon-btn sm" :class="{ on: tools }" aria-label="Formatting" :aria-pressed="tools" :title="tools ? 'Hide formatting' : 'Show formatting'" @mousedown.prevent @click="showTools"><AppIcon name="text-style" :size="16" /></button>
       <button v-for="source in sources" :key="source.sign" type="button" class="icon-btn sm" :aria-label="source.name" :title="`${source.name} (${source.sign})`" @mousedown.prevent @click="type(source)"><AppIcon :name="source.icon" :size="15" /></button>
