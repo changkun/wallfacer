@@ -124,7 +124,7 @@ function onKeydown(e: KeyboardEvent) {
 .thread__new {
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
-  color: var(--warn);
+  color: var(--warn-ink);
 }
 .thread__send {
   margin-left: auto;
