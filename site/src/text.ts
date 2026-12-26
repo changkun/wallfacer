@@ -142,7 +142,7 @@ export const en: Text = {
     rows: [
       { name: 'Your code', text: 'Each task works in a git worktree, a second copy of the project with its own branch. Your own files stay as they are until you accept a result.' },
       { name: 'Your computer', text: 'Wallfacer is a single program on your computer. It keeps tasks and history in a folder of your home directory. You need no Wallfacer account.' },
-      { name: 'Your agents', text: 'Claude Code, Codex, Cursor, OpenCode and Pi are the programs you installed. They use your own subscription or API key, and run with the rights of your user account.' },
+      { name: 'Your models', text: 'Use the accounts you have: Claude, OpenAI, Cursor, another provider, or models on your own computer. You choose a model for everything, or another one for a single task. Agents run with the rights of your user account.' },
       { name: 'Your costs', text: 'Every task shows what it has cost, if its agent reports it. You can limit the time of a run, and the dollars or input tokens of a task.' },
       { name: 'Your history', text: 'Every step of every agent is kept, so you can look up later what an agent did, how long it took and what it cost.' },
       { name: 'Your calendar', text: 'Events from your Mac, from Google or from an address stand beside your work. Before a meeting, an agent can write a page on what was agreed and what has been done since.' },
@@ -155,7 +155,7 @@ export const en: Text = {
     title: 'Install',
     command: { title: 'macOS and Linux', text: 'The script puts the newest release into /usr/local/bin, or into ~/.local/bin if it has no permission to write there. It tells you if that folder is not on your PATH.' },
     files: { title: 'Or download the file', text: 'The file is the whole program. Rename it to wallfacer (on Windows wallfacer.exe) and move it to a folder on your PATH. On Linux, make it executable with chmod +x.', all: 'All releases and checksums' },
-    needs: { title: 'Before you install', list: ['Claude Code, with a Claude subscription or an API key. Wallfacer needs it even if another agent does the work', 'Git'] },
+    needs: { title: 'Before you install', list: ['One account for the models, such as a Claude subscription or an OpenAI API key, and the program of its provider. The settings say how to install it', 'Git'] },
     first: {
       title: 'Start it',
       steps: [
@@ -257,7 +257,7 @@ export const zh: Text = {
     rows: [
       { name: '代码', text: '每个任务都在独立的 git worktree 中进行，也就是项目的另一份副本，有自己的分支。验收结果之前，你自己的文件不会变。' },
       { name: '电脑', text: 'Wallfacer 是在你电脑上运行的单个程序，任务和历史保存在用户目录下的一个文件夹里，不需要注册 Wallfacer 账号。' },
-      { name: 'agent', text: 'Claude Code、Codex、Cursor、OpenCode 和 Pi 都是你自己安装的程序，使用你自己的订阅或 API 密钥，并以你的用户权限运行。' },
+      { name: '模型', text: '使用你已有的账号：Claude、OpenAI、Cursor、其他服务商，或者你电脑上的模型。可以为所有任务选一个模型，也可以为单个任务另选。agent 以你的用户权限运行。' },
       { name: '花费', text: '每个任务都显示已经花了多少钱，前提是所用的 agent 会报告花费。可以限制每次运行的时间，以及每个任务的金额或输入 token。' },
       { name: '历史', text: '每个 agent 的每一步都会保留，以后可以查到它做了什么、用了多少时间和花费。' },
       { name: '日历', text: 'Mac 日历、Google 日历或日历地址里的日程，和你的工作显示在一起。开会前，agent 可以整理出之前的约定和已经完成的部分。' },
@@ -270,7 +270,7 @@ export const zh: Text = {
     title: '安装',
     command: { title: 'macOS 和 Linux', text: '脚本把最新版本放到 /usr/local/bin；没有写入权限时，放到 ~/.local/bin。如果这个文件夹不在 PATH 中，脚本会提示。' },
     files: { title: '或者下载文件', text: '下载的单个文件就是完整程序。把它改名为 wallfacer（Windows 上是 wallfacer.exe），放到 PATH 中的一个文件夹里。在 Linux 上请先用 chmod +x 加上执行权限。', all: '全部版本与校验和' },
-    needs: { title: '安装前需要', list: ['Claude Code，以及 Claude 订阅或 API 密钥。即使由其他 agent 完成任务，也需要它', 'Git'] },
+    needs: { title: '安装前需要', list: ['一个模型账号，例如 Claude 订阅或 OpenAI API 密钥，以及该服务商的程序。设置页会说明如何安装', 'Git'] },
     first: {
       title: '安装之后',
       steps: [
