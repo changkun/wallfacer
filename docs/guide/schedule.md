@@ -16,7 +16,7 @@ Your events are the same in every workspace. The tasks and routines are those of
 
 Beside the agenda is what you should look at besides your events. It covers all your workspaces, and each line opens in its own:
 
-- **Waits for you**: a task that waits for you or has failed, and accepted work that cannot land. What usually goes on by itself appears after ten minutes.
+- **Waits for you**: a task that waits for you or has failed, and accepted work that cannot land, and a task that others have [written about](workspaces.md#writing-about-a-task). What usually goes on by itself appears after ten minutes.
 - **To decide**: [notes](notes.md) with a proposal that you have not decided on.
 - **Landed since yesterday**: the work of tasks that has landed today or yesterday.
 

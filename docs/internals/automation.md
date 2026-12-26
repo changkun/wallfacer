@@ -67,6 +67,7 @@ The host watcher does by itself what a person does with "Fix it" and "Send to th
 The [day](schedule.md#the-day) shows the same needs as a list. The watcher `needs` (`internal/handler/needs.go`) says when work begins to need its person, and the host watcher says when a branch begins to fail. Both are settings of the person and not of a workspace, and both are off at first. The message goes to the [crier](schedule.md#bringing-a-message-to-the-person), which a server for several people does not have.
 
 - **A task needs somebody when nothing else will move it.** `whyItNeedsPerson` passes over what another watcher will act on: a failure that auto-retry takes, a verdict that auto-test or auto-review will give, an answer that is due, a landing. A watcher whose breaker is open acts on nothing, so its tasks do need the person.
+- **Each unread message of a member of the organization is a need of its own**, also about a task that is archived; see [What Others See of a Workspace](auth-and-identity.md#what-others-see-of-a-workspace).
 - **What usually ends by itself gets ten minutes** (`endsByItself`): work that auto-submit should accept, and a remote that does not answer.
 - **A line that stands still is told once for its repository**, not for each task in it.
 - **The first look is no news.** It only notes what there is, when the board opens and when the person switches it on. What is noted is in memory, so what begins while the server is off is not told.

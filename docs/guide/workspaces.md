@@ -50,10 +50,21 @@ The server then has the workspace on the page of the organization, under **Board
 | The title of each task. One without a title is called "Untitled task" | Its prompt, what the agent writes, its results and changes |
 | Its column, since when it is there, and that it waits for you | Why it waits |
 | The addresses of its pull requests | Its branches and its costs |
+| What the members [say about a task](#writing-about-a-task) | What you write to the agent |
 
-They cannot start, stop or change your tasks. Archived tasks and routines are left out, and finished work stays for seven days.
+They cannot start, stop or change your tasks, but they can write to you about one. Archived tasks and routines are left out, and finished work stays for seven days.
 
 The server keeps none of it. When you switch it off, or your computer is not connected, your work is gone from the page, which then says that your computer is not connected. When the computer works for another organization later, you decide again.
+
+### Writing about a task
+
+A press on the title of a task on that page opens it. What the members have said about it is there, with a field to write to the person it belongs to. Everybody in the organization can read it.
+
+When somebody has written about a task of yours, its card says so, it is among what [waits for you](schedule.md#what-else-needs-you), and you are told if [Work needs you](configuration.md#notifications-tab) is on. Open the task to read and answer it under **What others say**. You can also answer on the page of the organization, for example from a phone.
+
+The agent does not get these messages. **Pass on to the agent** puts one into the field for your next message to the agent, where you can change it before you send it.
+
+The messages are kept with the task on your computer, the last 50 for each task. A message arrives only while the computer that shows the task is connected. If it does not arrive, the page says so and keeps the text in the field.
 
 ## Branches
 

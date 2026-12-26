@@ -1,6 +1,6 @@
 ---
 title: "Local Edge and Server: Any Sign-In, Organizations, Separate Work"
-status: drafted
+status: complete
 depends_on:
   - specs/cloud/latere-integration/coordination-plane.md
 affects:
@@ -31,10 +31,9 @@ agents on their code. On a server it brings people together. This spec gives eac
 its own part around a shared core, lets people sign in through any provider, and
 gives wallfacer organizations of its own.
 
-The first five [steps](#steps) are built and can be used: each workspace has a board and
-an address of its own, the two parts are apart, people sign in to `wallfacer web` and
-belong to organizations there, and their computers join it. Of step 6, the page that shows
-what a team works on is built, and writing to a person from there is not
+All six [steps](#steps) are built and can be used: each workspace has a board and an
+address of its own, the two parts are apart, people sign in to `wallfacer web` and belong
+to organizations there, their computers join it, and one page shows what a team works on
 ([The Board of a Team](local-edge-and-server/team-board.md)).
 
 ## Problem
@@ -361,8 +360,7 @@ person's repositories is a connection of its own, kept on the edge:
    2026-12-25: the server's half in `internal/server`, the edge's in
    `internal/joining/client`, `internal/cli/auth_server.go` and
    `internal/edge/commentserver.go`.
-6. **[The board of a team](local-edge-and-server/team-board.md).** Looking is built since
-   2026-12-26; writing to a person about a task is not.
+6. **[The board of a team](local-edge-and-server/team-board.md).** Built on 2026-12-26.
    The [schedule](../intent/before-the-prompt/schedule.md) with its events and reminders
    stays on the computer of a person, so a server has neither its addresses nor its page
    (`TestWeb_HasNothingOfAPerson`, `frontend/src/server/pages.test.ts`). Routines run in a

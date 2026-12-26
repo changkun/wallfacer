@@ -1,6 +1,6 @@
 ---
 title: "The Board of a Team"
-status: validated
+status: complete
 depends_on: []
 affects:
   - internal/coordinator/
@@ -177,7 +177,10 @@ though: an owner who changes the program can show words that nobody wrote.
    `internal/coordinator/work.go`, `internal/server/board.go`,
    `internal/handler/shared_work.go`, `internal/edge/team.go` and
    `frontend/src/server/TeamBoard.vue`.
-2. **Writing** to the person about a task.
+2. **Writing** to the person about a task. Built on 2026-12-26 in
+   `internal/store/remarks.go`, `internal/server/seat.go`, `internal/handler/remarks.go`,
+   `internal/edge/team.go`, `frontend/src/server/TeamTaskDialog.vue` and
+   `frontend/src/task/open/TaskRemarks.vue`.
 
 ## Tests
 

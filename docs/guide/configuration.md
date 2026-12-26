@@ -86,7 +86,7 @@ recreating its credential bundle; the reference alone is insufficient.
 
 What you are told while you look at something else. All switches are off at first and hold for all workspaces; [reminders](schedule.md#reminders) are set at their events.
 
-- **Work needs you**: a task waits for you or has failed, or accepted work cannot land. You are not told of what [Automation](automation.md) does next by itself, such as a test or another try. Work that is ready to be accepted by itself, and a remote that does not answer, get ten minutes first.
+- **Work needs you**: a task waits for you or has failed, accepted work cannot land, or somebody has [written about a task](workspaces.md#writing-about-a-task). You are not told of what [Automation](automation.md) does next by itself, such as a test or another try. Work that is ready to be accepted by itself, and a remote that does not answer, get ten minutes first.
 - **A branch fails**: the checks on GitHub begin to fail on a branch that work lands on. This needs the [connection to GitHub](#github-tab). A branch is watched while something is going on in its workspace, and for two hours after work has landed.
 - **Your day**: how many events you have today, what [waits for you](schedule.md#what-else-needs-you), what there is to decide and what has landed since yesterday. Choose the time and the days of the week. It comes once a day, up to four hours late if Wallfacer was not running, and not at all when there is nothing.
 

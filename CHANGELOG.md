@@ -509,6 +509,11 @@ Before you update:
   the column and the pull requests of a task, and that it waits for you, but no prompt, no
   result and no file. The server keeps none of it.
 
+- On that page you can write to a person about a task of theirs. They see it on the task,
+  are told of it as of work that waits for them, and answer there or on the page. Their
+  agent does not get it until they pass it on. The messages are kept with the task on the
+  computer of its owner.
+
 - `wallfacer run` offers no sign-in any more until a setting asks for one. An account at
   latere.ai works as before with `AUTH_URL=https://auth.latere.ai`, or any other `AUTH_`
   variable or `WALLFACER_COORDINATION_URL`, in the environment or `~/.wallfacer/.env`.
