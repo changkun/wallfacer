@@ -23,7 +23,7 @@ dispatched_task_id: null
 
 ## Problem Statement
 
-Tasks sometimes need access to large datasets, model checkpoints, shared asset directories, or reference codebases that live on the host filesystem but are outside the configured workspace directories. Today the only way to provide this context is to either move the data into a workspace, copy it via task prompt attachments (see `specs/local/task-prompt-attachments.md`, limited to small files stored in task data), or describe it in the prompt and hope the agent locates the path on its own.
+Tasks sometimes need access to large datasets, model checkpoints, shared asset directories, or reference codebases that live on the host filesystem but are outside the configured workspace directories. Today the only way to provide this context is to either move the data into a workspace, copy it via task prompt attachments (see `specs/local/task-prompt-attachments.md`, limited to 20 files of 25 MB each, stored with the task), or describe it in the prompt and hope the agent locates the path on its own.
 
 Users need a lightweight way to say "this task should also look at `/data/training-set/` and `/opt/design-tokens/palette.json`" without copying anything or reconfiguring workspaces.
 
@@ -210,7 +210,7 @@ When viewing a task with host path references:
 
 ## Relationship to task prompt attachments
 
-Host path references and task prompt attachments (`specs/local/task-prompt-attachments.md`, drafted) are complementary ways to get external files in front of the agent:
+Host path references and task prompt attachments (`specs/local/task-prompt-attachments.md`, built) are complementary ways to get external files in front of the agent:
 
 | | Task Prompt Attachments | Host Path References |
 |---|---|---|

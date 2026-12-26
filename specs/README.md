@@ -53,6 +53,7 @@ Local Product - shipped work, 6 designed and 1 vague
   ✅ Static Artifacts              ✅ Dockable Terminal (splits closed)
   ✅ Test Criteria                 ✅ Visual Verification (in CI)
   ✅ Adversarial Review            ✅ Workspace Model
+  ✅ Files and Pictures for a Task
 
   Agent graph (in use; its removal is planned, see Platform-native)
     ✅ Topos Runtime Integration M1-M5  ✅ Topos Live Agent Events
@@ -62,9 +63,9 @@ Local Product - shipped work, 6 designed and 1 vague
     ○ First-Run Onboarding (vague; one decision left)
 
   Designed, not scheduled (Internal Consolidation is built in part)
-    ○ Task Prompt Attachments      ○ Scoped Command Registry
-    ○ Host Path References         ○ Live Serve
-    ○ Terminal UI (TUI mode)       ◐ Internal Consolidation
+    ○ Scoped Command Registry      ○ Host Path References
+    ○ Live Serve                   ○ Terminal UI (TUI mode)
+    ◐ Internal Consolidation
 
   ⊘ superseded by the Vue/host rewrite: File Attachments,
     File Panel Viewer, Inline Diff Feedback (old), Spatial Canvas
@@ -218,7 +219,7 @@ Desktop experience and developer workflow improvements. No cloud dependency. Shi
 | Spec | Status | Delivers |
 |------|--------|----------|
 | [chat-model-transparency.md](.archive/local/chat-model-transparency.md) | **Complete** | The chat shows which model answered, and a task records the model that ran. Only Claude reports it. |
-| [task-prompt-attachments.md](local/task-prompt-attachments.md) | Drafted | Files and pictures that a person gives with a task, a message or a chat: kept with the task, never in its working copy, and named in the prompt. |
+| [task-prompt-attachments.md](local/task-prompt-attachments.md) | **Complete** | Files and pictures that a person gives with a task, a message or a chat: kept with the task, never in its working copy, and named in the prompt. |
 | [inline-file-panel.md](.archive/local/inline-file-panel.md) | Complete | Files open as tabs above the board, in an editor with a preview tab. |
 | [inline-diff-feedback.md](.archive/local/inline-diff-feedback.md) | **Complete** | Comments on lines of a task's changes, sent to the agent as one feedback message. |
 | [map-mission-control.md](.archive/local/map-mission-control.md) | **Complete** | The map of specs and tasks as one graph from the server (`GET …/graph`), with actions on its nodes. |
@@ -261,7 +262,7 @@ Archived local specs (superseded or dropped) are listed in the [Archive](#local-
 ```mermaid
 graph LR
   FE[File Explorer ✅] --> SC[Spec Coordination ✅]
-  FE --> TPA[Task Prompt Attachments]
+  FE --> TPA[Task Prompt Attachments ✅]
   FE --> HPR[Host Path References]
   FE --> IFP[Editor Tabs]
   HT[Host Terminal ✅] --> TS[Terminal Sessions ✅] --> CE[Container Exec ✅]
@@ -430,7 +431,7 @@ Shipping needs the landing queue and is the frame for GitHub. Task revert is unb
 - Remote control is designed on the coordination connection and unbuilt; it follows presence and the metadata projection there.
 
 **Within local product:**
-- Four feature specs (task-prompt-attachments, scoped-command-registry, host-mounts, terminal-ui) are designed and unbuilt. One refactor spec (internal-consolidation) is built in part. None is scheduled; each is dispatchable after validation.
+- Three feature specs (scoped-command-registry, host-mounts, terminal-ui) are designed and unbuilt. One refactor spec (internal-consolidation) is built in part. None is scheduled; each is dispatchable after validation.
 - Agents and fleets are in use, and their removal is decided. The review behind the decision found that delegating fleets merge without a test, a summary or a stop for the person.
 
 **Within cloud platform:**

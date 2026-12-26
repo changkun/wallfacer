@@ -1,6 +1,6 @@
 ---
 title: Files and Pictures for a Task
-status: drafted
+status: complete
 depends_on: []
 affects:
   - internal/attachment/
@@ -8,6 +8,7 @@ affects:
   - internal/agentsession/
   - internal/handler/
   - internal/runner/messages.go
+  - internal/edge/endpoints.go
   - internal/apicontract/routes.go
   - frontend/src/attachments/
   - frontend/src/task/
