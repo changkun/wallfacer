@@ -5,6 +5,7 @@ package backup_test
 
 import (
 	"archive/zip"
+	"context"
 	"errors"
 	"io/fs"
 	"maps"
@@ -283,6 +284,74 @@ func TestABackupThatFailsIsNotThere(t *testing.T) {
 	same(t, "the folder for the backup", filesIn(t, dir), map[string]string{})
 }
 
+// Where a file is expected there can be a folder, by the hand of a person.
+func TestABackupSaysWhatCannotBeRead(t *testing.T) {
+	for _, name := range []string{".env", "server.json", "github.secret"} {
+		t.Run(name, func(t *testing.T) {
+			p := aPlace(t)
+			odd := filepath.Join(p.Config, name)
+			if err := errors.Join(os.Remove(odd), os.Mkdir(odd, 0o755)); err != nil {
+				t.Fatal(err)
+			}
+			dir := t.TempDir()
+			if _, err := backup.Write(t.Context(), p, filepath.Join(dir, "b.zip"), backup.Options{Secrets: true}); err == nil || !strings.Contains(err.Error(), "save the") {
+				t.Errorf("got %v", err)
+			}
+			same(t, "the folder for the backup", filesIn(t, dir), map[string]string{})
+		})
+	}
+}
+
+// A recording has a hundred megabytes and is not read at once.
+func TestALargeFileIsSavedWhole(t *testing.T) {
+	p := aPlace(t)
+	const name = "data/0123456789abcdef/notes/n2/me.pcm"
+	sound := strings.Repeat("0123456789abcdef", 1<<20) + "the end"
+	write(t, p.Config, map[string]string{name: sound})
+	made := save(t, p, backup.Options{})
+	if err := os.Remove(filepath.Join(p.Config, filepath.FromSlash(name))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := backup.Restore(t.Context(), p, made.File); err != nil {
+		t.Fatal(err)
+	}
+	if filesIn(t, p.Config)[name] != sound {
+		t.Error("the recording is not what it was")
+	}
+}
+
+func TestARestoreThatCannotBegin(t *testing.T) {
+	made := save(t, aPlace(t), backup.Options{})
+	p := aPlace(t)
+	before := filesIn(t, p.Config)
+	if _, err := backup.Restore(t.Context(), p, filepath.Join(t.TempDir(), "none.zip")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("without the file: %v", err)
+	}
+	ended, end := context.WithCancel(t.Context())
+	end()
+	if _, err := backup.Restore(ended, p, made.File); !errors.Is(err, context.Canceled) {
+		t.Errorf("when the person ends it: %v", err)
+	}
+	same(t, "the folder", filesIn(t, p.Config), before)
+
+	dir := t.TempDir()
+	write(t, dir, map[string]string{"file": "mine"})
+	if _, err := backup.Restore(t.Context(), placeIn(filepath.Join(dir, "file")), made.File); err == nil {
+		t.Error("a restore into a file is said to have worked")
+	}
+	same(t, "the folder with the file", filesIn(t, dir), map[string]string{"file": "mine"})
+
+	// The keys that are here belong to the settings, so they have to be read.
+	if err := errors.Join(os.Remove(p.EnvFile), os.Mkdir(p.EnvFile, 0o755)); err != nil {
+		t.Fatal(err)
+	}
+	before = filesIn(t, p.Config)
+	if _, err := backup.Restore(t.Context(), p, made.File); err == nil {
+		t.Error("a restore over settings that cannot be read is said to have worked")
+	}
+	same(t, "the folder with other settings", filesIn(t, p.Config), before)
+}
+
 func TestARestoreOnTheSameComputer(t *testing.T) {
 	p := aPlace(t)
 	recorded, old := filepath.Join(p.Data, "0123456789abcdef", "notes", "n1", "me.pcm"), time.Now().Add(-time.Hour).Truncate(time.Second)
@@ -435,8 +504,11 @@ func TestWhatIsNotRestored(t *testing.T) {
 		}
 		return file
 	}
-	flipped := slices.Clone(raw)
-	flipped[startOf(t, whole, "workspaces.json")] ^= 0xff
+	flipped := func(name string) string {
+		raw := slices.Clone(raw)
+		raw[startOf(t, whole, name)] ^= 0xff
+		return from(raw)
+	}
 
 	for name, tt := range map[string]struct {
 		file string
@@ -446,7 +518,8 @@ func TestWhatIsNotRestored(t *testing.T) {
 		"another file":             {from([]byte("hello")), backup.ErrNoBackup},
 		"another zip":              {aZip(t, entry{name: "a.txt", content: "a"}), backup.ErrNoBackup},
 		"one that was cut off":     {from(raw[:len(raw)/2]), backup.ErrNoBackup},
-		"one that has rotted":      {from(flipped), backup.ErrDamaged},
+		"one that has rotted":      {flipped("workspaces.json"), backup.ErrDamaged},
+		"one with rotted settings": {flipped(".env"), backup.ErrDamaged},
 		"one of a newer version":   {aZip(t, entry{name: "wallfacer-backup.json", content: `{"format":2,"version":"9.0"}`}), backup.ErrNewer},
 		"one without a format":     {aZip(t, entry{name: "wallfacer-backup.json", content: `{}`}), backup.ErrNoBackup},
 		"a path out of the folder": {aZip(t, about, entry{name: "../a.json"}), backup.ErrNoBackup},

@@ -6,11 +6,14 @@ package backup_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -80,6 +83,14 @@ func TestOneBackupADayOfWhichSevenStay(t *testing.T) {
 		if got := names(t, folder); len(got) != len(others) {
 			t.Fatalf("there is a backup that nobody wanted: %v", got)
 		}
+		// Two were not finished: one by a crash long ago, one is being written.
+		crashed, written := "."+backup.FileName(time.Now(), true)+".1.part", "."+backup.FileName(time.Now(), true)+".2.part"
+		write(t, folder, map[string]string{crashed: "x", written: "x"})
+		long, now := time.Now().Add(-25*time.Hour), time.Now().Add(21*24*time.Hour)
+		if err := errors.Join(os.Chtimes(filepath.Join(folder, crashed), long, long), os.Chtimes(filepath.Join(folder, written), now, now)); err != nil {
+			t.Fatal(err)
+		}
+		others = append(others, written)
 
 		if err := k.SetDaily(true); err != nil {
 			t.Fatal(err)
@@ -164,6 +175,45 @@ func TestADailyBackupThatFailsIsToldOnceADay(t *testing.T) {
 			t.Errorf("when the disk is back the settings are %+v, and there are %v", s, names(t, folder))
 		}
 	})
+}
+
+func TestWhatAFaultIsAbout(t *testing.T) {
+	full := syscall.ENOSPC
+	if runtime.GOOS == "windows" {
+		full = syscall.Errno(112) // ERROR_DISK_FULL
+	}
+	for _, tt := range []struct {
+		err  error
+		want backup.Fault
+	}{
+		{backup.ErrNoFolder, backup.Gone}, {backup.ErrNoRight, backup.Denied},
+		{&fs.PathError{Op: "write", Path: "b.zip", Err: full}, backup.Full}, {errors.New("something else"), backup.Failed},
+	} {
+		if got := backup.FaultOf(fmt.Errorf("write b.zip: %w", tt.err)); got != tt.want {
+			t.Errorf("%v is %q, want %q", tt.err, got, tt.want)
+		}
+	}
+}
+
+// Without its settings nobody knows where a backup goes.
+func TestSettingsThatCannotBeRead(t *testing.T) {
+	p := aPlace(t)
+	write(t, p.Config, map[string]string{"backup.json": "{"})
+	synctest.Test(t, func(t *testing.T) {
+		k := backup.NewKeeper(p, "1", func(context.Context, backup.Fault) { t.Error("the person is told of a daily backup") })
+		ctx, stop := context.WithCancel(t.Context())
+		go k.Run(ctx)
+		if k.Ask() == nil || k.SetDaily(true) == nil {
+			t.Error("a backup is promised")
+		}
+		time.Sleep(time.Hour)
+		stop()
+		synctest.Wait()
+		if s, making, err := k.State(); err == nil || making {
+			t.Errorf("the settings are %+v, being made: %v", s, making)
+		}
+	})
+	same(t, "the settings", map[string]string{"backup.json": filesIn(t, p.Config)["backup.json"]}, map[string]string{"backup.json": "{"})
 }
 
 func TestABackupThatThePersonAsksFor(t *testing.T) {
