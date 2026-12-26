@@ -3,9 +3,11 @@
 // first what its agent said, and how to answer; any other, what was asked.
 import { computed, nextTick, ref } from 'vue';
 import type { TaskEvent, TaskRecord } from '../../api/types';
+import { filesOf } from '../../attachments/files';
 import { ago, cost, minutes } from '../../lib/format';
 import { FAILURE, labelOf } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
+import FileList from '../../ui/FileList.vue';
 import CopyButton from '../../ui/CopyButton.vue';
 import MarkdownText from '../../ui/MarkdownText.vue';
 import { takesMessages, unreadOf } from '../messages';
@@ -87,6 +89,7 @@ const answer = computed(() => {
       </template>
       <pre v-if="raw" class="card overview__text overview__raw">{{ task.prompt }}</pre>
       <div v-else class="card overview__text"><MarkdownText :text="task.prompt" /></div>
+      <FileList label="Files that came with the prompt" :files="filesOf(`/tasks/${task.id}`, task.files)" />
     </OpenSection>
 
     <OpenSection v-if="task.criteria" class="overview__prompt" title="What a test should check">

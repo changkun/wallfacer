@@ -1,11 +1,12 @@
-// The message to an agent while it is being written: a text, and comments on
-// lines of the changes. Both stay here until they are sent together, also when
+// The message to an agent while it is being written: a text, files, and comments on
+// lines of the changes. All stay here until they are sent together, also when
 // the task is closed or the page is loaded again. From then on it is on the task,
 // until the agent reads it.
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { api } from '../../api/client';
-import type { Task } from '../../api/types';
+import type { AttachedFile, Task } from '../../api/types';
+import { idsOf } from '../../attachments/files';
 import { getStored, removeStored, setStored } from '../../lib/storage';
 import type { DiffFile, DiffLine } from './diff';
 import { inWorkspace } from '../../stores/openWorkspace';
@@ -24,6 +25,7 @@ export interface LineComment {
 
 export interface Reply {
   text: string;
+  files: AttachedFile[];
   comments: LineComment[];
   /** When it was last written on. */
   at: number;
@@ -31,7 +33,7 @@ export interface Reply {
 
 const KEY = 'wallfacer-replies';
 const KEPT_MS = 60 * 24 * 60 * 60 * 1000;
-const EMPTY: Reply = { text: '', comments: [], at: 0 };
+const EMPTY: Reply = { text: '', files: [], comments: [], at: 0 };
 
 export function placeOf(file: Pick<DiffFile, 'repository' | 'path'>, line: Pick<DiffLine, 'kind' | 'oldLine' | 'newLine'>): string {
   return [file.repository, file.path, line.kind === 'del' ? 'old' : 'new', line.newLine ?? line.oldLine].join('\n');
@@ -40,7 +42,8 @@ export function placeOf(file: Pick<DiffFile, 'repository' | 'path'>, line: Pick<
 function stored(): Record<string, Reply> {
   try {
     const kept = JSON.parse(getStored(KEY) ?? '{}') as Record<string, Reply>;
-    return Object.fromEntries(Object.entries(kept).filter(([, r]) => Array.isArray(r.comments) && r.at > Date.now() - KEPT_MS));
+    const recent = Object.entries(kept).filter(([, r]) => Array.isArray(r.comments) && r.at > Date.now() - KEPT_MS);
+    return Object.fromEntries(recent.map(([task, r]) => [task, { ...EMPTY, ...r }]));
   } catch {
     return {};
   }
@@ -76,7 +79,7 @@ export const useReplyStore = defineStore('replies', () => {
   function keep(taskId: string, change: Partial<Reply>) {
     const next = { ...of(taskId), ...change, at: Date.now() };
     const all = { ...replies.value };
-    if (next.text.trim() || next.comments.length) all[taskId] = next;
+    if (next.text.trim() || next.files.length || next.comments.length) all[taskId] = next;
     else delete all[taskId];
     replies.value = all;
     if (Object.keys(all).length) setStored(KEY, JSON.stringify(all));
@@ -84,6 +87,7 @@ export const useReplyStore = defineStore('replies', () => {
   }
 
   const write = (taskId: string, text: string) => keep(taskId, { text });
+  const attach = (taskId: string, files: AttachedFile[]) => keep(taskId, { files });
 
   /** Writes the comment on a line; an empty one goes away when it is left. */
   function comment(taskId: string, file: DiffFile, line: DiffLine, text: string) {
@@ -95,22 +99,24 @@ export const useReplyStore = defineStore('replies', () => {
     });
   }
   const remove = (taskId: string, at: string) => keep(taskId, { comments: of(taskId).comments.filter((c) => c.at !== at) });
-  const clear = (taskId: string) => keep(taskId, { text: '', comments: [] });
+  const clear = (taskId: string) => keep(taskId, { text: '', files: [], comments: [] });
 
   /** Takes a message back before the agent reads it; with `edit` into the field. */
   async function takeBack({ id, inbox }: Pick<Task, 'id' | 'inbox'>, message: string, edit: boolean) {
     await api('DELETE', inWorkspace(`/tasks/${id}/messages/${message}`));
-    const taken = edit && inbox?.find((m) => m.id === message)?.text;
-    if (taken) write(id, [taken, of(id).text].filter(Boolean).join('\n\n'));
+    const taken = edit && inbox?.find((m) => m.id === message);
+    if (!taken) return;
+    const { text, files } = of(id);
+    keep(id, { text: [taken.text, text].filter(Boolean).join('\n\n'), files: [...taken.files ?? [], ...files] });
   }
   const stopTurn = (taskId: string) => api('POST', inWorkspace(`/tasks/${taskId}/stop`));
 
   /** Sends it; it is kept when that fails, and what was written meanwhile too. */
   async function send(taskId: string) {
     const sent = of(taskId);
-    await api('POST', inWorkspace(`/tasks/${taskId}/feedback`), { message: messageOf(sent) });
+    await api('POST', inWorkspace(`/tasks/${taskId}/feedback`), { message: messageOf(sent), ...(sent.files.length && { files: idsOf(sent.files) }) });
     if (of(taskId) === sent) clear(taskId);
   }
 
-  return { of, write, comment, remove, clear, send, takeBack, stopTurn };
+  return { of, write, attach, comment, remove, clear, send, takeBack, stopTurn };
 });

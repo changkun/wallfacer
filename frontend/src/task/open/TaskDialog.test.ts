@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
 import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../../tests/page';
+import { aFile, aKept, drop, keeping, listed } from '../../../tests/files';
 import { aTask, toTask } from '../../../tests/task';
 import type { TaskEvent, TaskRecord } from '../../api/types';
 import { useTaskStore } from '../../stores/tasks';
 import { useToastStore } from '../../ui/toast';
 import TaskDialogs from '../TaskDialogs.vue';
+import { useReplyStore } from './reply';
 import TaskDialog from './TaskDialog.vue';
 
 let pinia: ReturnType<typeof stores>;
@@ -49,6 +51,11 @@ describe('the open task', () => {
     expect(says()).toContain('The remote refused it');
     expect(says()).toContain(stop.text);
     expect(document.querySelector('.landing pre')!.textContent).toBe(stop.detail);
+  });
+
+  it('shows the files that came with its prompt', async () => {
+    await open({ files: [aKept('f1', 'server.log')] }, {}, 'overview');
+    expect(document.querySelector('[aria-label="Files that came with the prompt"] a')!.getAttribute('href')).toBe('/api/o/local/w/one/tasks/t1/files/server.log');
   });
 
   it('says which note it comes from, also when that was deleted', async () => {
@@ -261,6 +268,21 @@ describe('messages to the agent', () => {
     await press('Cancel the message');
     expect(useToastStore().toasts.map((t) => t.message).join()).toContain('The message was not taken back. The agent has this message already');
     expect(textIn(box())).not.toContain('Too late');
+  });
+
+  it('can be a file alone, which is in the field again when the message is changed', async () => {
+    const { server } = await open(working, { ...keeping(), 'POST /tasks/t1/feedback': { status: 'waits' }, 'DELETE /tasks/t1/messages/m1': { status: 'ok' } }, 'overview');
+    await drop(box(), { files: [aFile('wanted.png', 'x', 'image/png')] });
+    await press('Send');
+    expect(server.sent('POST /tasks/t1/feedback')).toEqual([{ message: '', files: ['f1'] }]);
+    expect(listed('Files that go with the text')).toEqual([]);
+    useTaskStore().put(aTask({ ...working, inbox: [toTask('m1', '', { files: [aKept('f1', 'wanted-2.png', 'image/png')] })] }));
+    await settle();
+    expect(document.querySelector('[aria-label="Files that go with the message"] a')!.getAttribute('href')).toBe('/api/o/local/w/one/tasks/t1/files/wanted-2.png');
+    await press('Edit the message');
+    expect(listed('Files that go with the text')).toEqual(['wanted-2.png']);
+    pinia = stores(); // the page is loaded again
+    expect(useReplyStore().of('t1').files.map((f) => f.id)).toEqual(['f1']);
   });
 
   it('can stop the turn, so that they are read now', async () => {
@@ -490,6 +512,14 @@ describe('the history', () => {
     expect([...document.querySelectorAll('.history__day')].map((d) => d.textContent)).toEqual(['Dec 3', 'Dec 1']);
     expect([...document.querySelectorAll('.history li:not(.history__day) > div')].map((d) => d.textContent!.trim())).toEqual(['Message to the agentShorter', 'Created']);
     expect(says()).toMatch(/Attempt 1 ?Failed: .* ?2 turns · \$0.50/);
+  });
+});
+
+describe('a message in the history', () => {
+  it('has its files, also when there are two without a text', async () => {
+    const message = (id: string, name: string) => event('message', { id, from: { kind: 'person' }, text: '', files: [aKept(id, name)] });
+    await open({}, { 'GET /tasks/t1/events': [message('m1', 'a.txt'), message('m2', 'b.txt')] }, 'events');
+    expect(listed('Files that came with the message')).toEqual(['b.txt', 'a.txt']);
   });
 });
 

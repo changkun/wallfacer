@@ -1,6 +1,6 @@
 // What has happened to a task, in sentences. The server keeps a list of events;
 // this says what each one means to the person who reads the history.
-import type { MessageTopic, Sender, Task, TaskEvent } from '../../api/types';
+import type { AttachedFile, MessageTopic, Sender, Task, TaskEvent } from '../../api/types';
 import { instant } from '../../lib/format';
 import type { Tone } from '../../lib/labels';
 import { senderName } from '../messages';
@@ -13,6 +13,8 @@ export interface Entry {
   task?: { id: string; name: string };
   /** What was said, in full: an answer, a message, the reason of a failure. */
   body?: string;
+  /** What came with a message. */
+  files?: AttachedFile[];
   tone: Tone;
 }
 
@@ -110,11 +112,11 @@ const sent = ({ to, asks, answers }: Data): Pick<Entry, 'text' | 'task'> => (
 export function entriesOf(events: TaskEvent[]): Entry[] {
   const tests = new Set(answersOf(events).filter((a) => a.test).map((a) => a.id));
   const entries: Entry[] = [];
-  const add = (e: TaskEvent, sentence: string, tone: Tone = 'neutral', body = '', task?: Entry['task']) => {
+  const add = (e: TaskEvent, sentence: string, tone: Tone = 'neutral', body = '', { task, files }: Pick<Entry, 'task' | 'files'> = {}) => {
     const last = entries.at(-1);
     // A watcher may report the same thing again and again.
-    if (last && last.text === sentence && (last.body ?? '') === body && last.task?.id === task?.id) { last.at = e.created_at; return; }
-    entries.push({ id: e.id, at: e.created_at, text: sentence, task, tone, body: body || undefined });
+    if (last && !files && last.text === sentence && (last.body ?? '') === body && last.task?.id === task?.id) { last.at = e.created_at; return; }
+    entries.push({ id: e.id, at: e.created_at, text: sentence, task, tone, body: body || undefined, files });
   };
   const given = new Set<string>();
   for (const e of events) {
@@ -135,7 +137,7 @@ export function entriesOf(events: TaskEvent[]): Entry[] {
         const again = given.has(text(d.id));
         given.add(text(d.id));
         const said = e.event_type === 'letter' ? sent(d) : received(d);
-        if (!again) add(e, said.text, 'neutral', text(d.text), said.task);
+        if (!again) add(e, said.text, 'neutral', text(d.text), { task: said.task, files: d.files as AttachedFile[] | undefined });
         break;
       }
       case 'error': add(e, 'A problem', 'err', text(d.error) || text(d.message)); break;

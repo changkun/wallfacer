@@ -1,14 +1,14 @@
 <script setup lang="ts">
-// The next message to the agent, with the comments on lines that go with it, and
+// The next message to the agent, with the files and the comments on lines that go with it, and
 // above it those that it has not read. It is the same on the overview and beside
 // the changes.
 import { computed, ref } from 'vue';
 import type { Task } from '../../api/types';
+import FilesField from '../../attachments/FilesField.vue';
 import { plural } from '../../lib/format';
 import { fileSource } from '../../chat/mentions';
 import { useAction } from '../../ui/action';
 import AppIcon from '../../ui/AppIcon.vue';
-import MarkdownField from '../../ui/markdown/MarkdownField.vue';
 import { hint, matches } from '../../ui/shortcuts';
 import { takesMessages } from '../messages';
 import { useReplyStore, type LineComment } from './reply';
@@ -21,17 +21,19 @@ const replies = useReplyStore();
 const reply = computed(() => replies.of(props.task.id));
 const written = computed(() => reply.value.comments.filter((c) => c.text.trim()));
 const text = computed({ get: () => reply.value.text, set: (v) => replies.write(props.task.id, v) });
+const files = computed({ get: () => reply.value.files, set: (v) => replies.attach(props.task.id, v) });
 
+const field = ref<InstanceType<typeof FilesField> | null>(null);
 const open = computed(() => takesMessages(props.task));
 const problem = computed(() => {
   if (!open.value) return 'The task was cancelled, so no agent reads this. What you wrote is kept.';
-  return text.value.trim() || written.value.length ? '' : 'Write something first.';
+  if (field.value?.problem) return field.value.problem;
+  return text.value.trim() || files.value.length || written.value.length ? '' : 'Write something first.';
 });
 // Work that has landed is not changed by a message; what the agent does next lands after it.
 const placeholder = computed(() => (props.task.status === 'done'
   ? 'Tell the agent what else to do. It goes on in the same conversation.'
   : 'Tell the agent what to change, or answer its question.'));
-const field = ref<InstanceType<typeof MarkdownField> | null>(null);
 defineExpose({ focus: () => field.value?.focus() });
 const sending = useAction(() => replies.send(props.task.id), { failed: 'The message was not sent.', inline: true });
 async function send() {
@@ -47,11 +49,11 @@ function onKeydown(e: KeyboardEvent) {
 <template>
   <div class="reply" @keydown="onKeydown">
     <UnreadMessages :task="task" @edit="field?.focus()" />
-    <MarkdownField ref="field" v-model="text" :rows="2" :sources="[fileSource]" label="Message to the agent" :placeholder="placeholder">
+    <FilesField ref="field" v-model="text" v-model:files="files" :of="task.id" :rows="2" :sources="[fileSource]" label="Message to the agent" :placeholder="placeholder">
       <button type="button" class="btn sm reply__send" :disabled="!!problem || sending.busy()" :title="problem || hint('submit')" @click="send">
         <AppIcon name="send" :size="12" /> {{ sending.busy() ? 'Sending…' : written.length ? `Send with ${plural(written.length, 'comment')}` : 'Send' }}
       </button>
-    </MarkdownField>
+    </FilesField>
     <p v-if="sending.error.value" class="reply__error" role="alert">{{ sending.error.value }}</p>
     <p v-else-if="!open" class="reply__quiet">{{ problem }}</p>
     <ul v-if="reply.comments.length" class="reply__comments" aria-label="Comments that go with the message">

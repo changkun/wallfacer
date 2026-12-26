@@ -4,11 +4,13 @@
 import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { Task, TaskEvent } from '../../api/types';
+import { filesOf } from '../../attachments/files';
 import { inputTokens } from '../notes';
 import { cost, count, date, dateTime, plural, time, tokens } from '../../lib/format';
 import { ACTIVITY, FAILURE, TASK_STATUS, labelOf } from '../../lib/labels';
 import { taskLink } from '../../lib/links';
 import { useNow } from '../../lib/useNow';
+import FileList from '../../ui/FileList.vue';
 import MarkdownText from '../../ui/MarkdownText.vue';
 import { entriesOf, type Entry } from './events';
 import OpenSection from './OpenSection.vue';
@@ -48,6 +50,7 @@ const usage = computed(() => Object.entries(props.task.usage_breakdown ?? {}).ma
           <span>{{ e.task ? `${e.text} ` : e.text }}<RouterLink v-if="e.task" class="link" :to="taskLink(e.task.id)">{{ e.task.name }}</RouterLink></span>
           <details v-if="e.body && e.body.length > 280"><summary>{{ e.body.slice(0, 160).trim() }}…</summary><MarkdownText :text="e.body" /></details>
           <MarkdownText v-else-if="e.body" :text="e.body" />
+          <FileList v-if="e.files" class="history__files" label="Files that came with the message" :files="filesOf(`/tasks/${task.id}`, e.files)" />
         </div>
       </li>
     </ol>
@@ -128,6 +131,9 @@ const usage = computed(() => Object.entries(props.task.usage_breakdown ?? {}).ma
 .history summary {
   color: var(--ink-3);
   cursor: pointer;
+}
+.history__files {
+  margin-top: 4px;
 }
 .history__more {
   align-self: center;

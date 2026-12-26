@@ -2,6 +2,7 @@
 // The messages to a task that its agent has not read, and when it will.
 import { computed, ref, watch } from 'vue';
 import type { Message, Task } from '../../api/types';
+import { filesOf } from '../../attachments/files';
 import { taskLink } from '../../lib/links';
 import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useAction } from '../../ui/action';
@@ -17,8 +18,8 @@ const replies = useReplyStore();
 
 const workspace = useOpenWorkspaceStore();
 
-function queued({ id, text, from, asks, answers }: Message): QueuedMessage {
-  if (from.kind === 'person') return { id, text };
+function queued({ id, text, files, from, asks, answers }: Message): QueuedMessage {
+  if (from.kind === 'person') return { id, text, files: filesOf(`/tasks/${props.task.id}`, files) };
   if (from.kind === 'wallfacer') return { id, text, note: 'From Wallfacer', fixed: true };
   return {
     id, text, note: asks ? 'Question from' : answers ? 'Answer from' : 'From', link: { text: senderName(from), to: taskLink(from.task ?? '') }, fixed: true,
