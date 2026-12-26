@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -32,6 +33,8 @@ type Team struct {
 	// Connected tells that a new connection has begun, over which nothing is known
 	// yet of what was shown before.
 	Connected <-chan struct{}
+	// Shipping returns how the organization ships, and false when it proposes nothing.
+	Shipping func(ctx context.Context) (shipchoice.Shipping, bool, error)
 }
 
 // landedIsNews is how long others see a task that has landed.

@@ -13,6 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 
 	joining "latere.ai/x/wallfacer/internal/joining/client"
 )
@@ -34,6 +35,13 @@ func teamOver(gate *coordinationGate, connector *client.Connector, begun <-chan 
 			return connector.SendAs(m.ID, work)
 		},
 		Connected: begun,
+		Shipping: func(ctx context.Context) (shipchoice.Shipping, bool, error) {
+			m, joined := gate.Joined()
+			if !joined || !gate.OptedIn() {
+				return shipchoice.Shipping{}, false, nil
+			}
+			return m.Server.Shipping(ctx, gate.servers.joined.tokenOf(m))
+		},
 	}
 }
 

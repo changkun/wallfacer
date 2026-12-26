@@ -26,10 +26,13 @@ const (
 	BecauseQueue    Reason = "queue"     // the branch has a merge queue
 	BecauseTags     Reason = "tags"      // a version tag starts a workflow
 	BecauseDeploys  Reason = "deploys"   // the host deploys what lands
+	// BecauseOrganization is for the whole workspace: the organization ships like this.
+	BecauseOrganization Reason = "organization"
 )
 
 // A Proposal is how a repository says that it ships, where that differs from what
-// is chosen for it. It changes nothing until a person takes it.
+// is chosen for it. It changes nothing until a person takes it. One without a folder is
+// for the whole workspace.
 //
 //ts:export ShippingProposal
 type Proposal struct {
@@ -37,6 +40,13 @@ type Proposal struct {
 	Name     string              `json:"name"`
 	Shipping shipchoice.Shipping `json:"shipping"`
 	Reasons  []Reason            `json:"reasons"`
+}
+
+// ProposeOfOrganization compares what is chosen for a workspace with how its organization
+// ships.
+func ProposeOfOrganization(chosen, way shipchoice.Shipping) (Proposal, bool) {
+	p := Proposal{Shipping: way.Over(chosen), Reasons: []Reason{BecauseOrganization}}
+	return p, p.Shipping != chosen
 }
 
 // Propose compares what is chosen for the repository with what is found in it.

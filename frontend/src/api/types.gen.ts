@@ -1798,7 +1798,8 @@ export type ShippingProblem = 'connection_ended' | 'limited' | 'no_access' | 'no
 
 /**
  * A Proposal is how a repository says that it ships, where that differs from what
- * is chosen for it. It changes nothing until a person takes it.
+ * is chosen for it. It changes nothing until a person takes it. One without a folder is
+ * for the whole workspace.
  */
 export interface ShippingProposal {
   folder: string;
@@ -1854,7 +1855,7 @@ export interface ShippingPull {
 }
 
 /** A Reason is what was found in a repository that speaks for a choice. */
-export type ShippingReason = 'deploys' | 'pull_only' | 'queue' | 'tags';
+export type ShippingReason = 'deploys' | 'organization' | 'pull_only' | 'queue' | 'tags';
 
 /** Released is one release. */
 export interface ShippingRelease {

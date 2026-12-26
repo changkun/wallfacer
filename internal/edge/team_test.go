@@ -14,6 +14,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/coordinator/client"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 
 	joining "latere.ai/x/wallfacer/internal/joining/client"
@@ -131,5 +132,26 @@ func TestTeam_GetsNothingForAnother(t *testing.T) {
 	}
 	if now := others.Organization(); now != "" {
 		t.Errorf("after leaving, the organization is %q", now)
+	}
+}
+
+// A computer asks its server how the organization ships, unless its person has switched
+// the connection to it off.
+func TestTeam_AsksHowTheOrganizationShips(t *testing.T) {
+	asked := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if asked++; r.URL.Path != "/api/edge/shipping" || r.Header.Get("Authorization") == "" {
+			t.Errorf("the server is asked for %s", r.URL)
+		}
+		_, _ = w.Write([]byte(`{"shipping":{"land":"pull","check":"","release":"none","command":""}}`))
+	}))
+	t.Cleanup(server.Close)
+	gate := &coordinationGate{servers: commentServers{joined: &joinedServer{kept: joinedAt(t, joining.Server(server.URL))}}}
+	for _, on := range []bool{false, true} {
+		gate.SetOptedIn(on)
+		way, said, err := teamOver(gate, nil, nil).Shipping(t.Context())
+		if err != nil || said != on || (way.Land == shipchoice.LandPull) != on || (asked == 1) != on {
+			t.Errorf("connected %v: %+v, %v, %v after %d questions", on, way, said, err, asked)
+		}
 	}
 }

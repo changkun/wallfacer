@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -30,6 +31,8 @@ type team struct {
 	frames       []coordinator.SharedWork
 	connected    chan struct{}
 	leave        func()
+	// ships answers how the organization ships.
+	ships func(context.Context) (shipchoice.Shipping, bool, error)
 }
 
 // joins has the computer be one of an organization that it is connected to.
@@ -53,6 +56,7 @@ func (a *api) joins(t *testing.T) *team {
 			return nil
 		},
 		Connected: others.connected,
+		Shipping:  func(ctx context.Context) (shipchoice.Shipping, bool, error) { return others.ships(ctx) },
 	})
 	others.connected <- struct{}{}
 	return others
@@ -282,6 +286,49 @@ func TestSharedWork_IsThereAfterARestart(t *testing.T) {
 		others.leave()
 		if w := a.restart(t).joins(t).one(t); len(w.Tasks) != 1 {
 			t.Errorf("others see %+v", w)
+		}
+	})
+}
+
+// How the organization ships is proposed where it sees the work, and nothing changes
+// before the person takes it.
+func TestShippingProposals_OfTheOrganization(t *testing.T) {
+	shows(t, func(t *testing.T, a *api, others *team) {
+		proposals := func(want string) {
+			t.Helper()
+			wantReply(t, a.do(http.MethodGet, "/shipping/proposals", ""), http.StatusOK, want)
+		}
+		chooses := func(s string) {
+			t.Helper()
+			wantReply(t, a.do(http.MethodPut, "/api/workspaces/"+a.ws, `{"shipping":`+s+`}`), http.StatusOK, `"shipping":`+s)
+		}
+		const none = `{"proposals":[]}`
+		way := shipchoice.Shipping{Land: shipchoice.LandPull, Release: shipchoice.ReleaseTag, Command: "make release V={version}"}
+		others.ships = func(context.Context) (shipchoice.Shipping, bool, error) { return way, true, nil }
+		proposals(none) // the organization does not see this workspace
+		a.show(t, "true")
+
+		const own = `{"land":"push","check":"make check","release":"none","command":""}`
+		chooses(own)
+		// The organization names no check, so the one of the workspace stays.
+		const taken = `{"land":"pull","check":"make check","release":"tag","command":"make release V={version}"}`
+		proposals(`{"proposals":[{"folder":"","name":"","shipping":` + taken + `,"reasons":["organization"]}]}`)
+		wantReply(t, a.do(http.MethodGet, "", ""), http.StatusOK, `"shipping":`+own)
+		chooses(taken)
+		proposals(none)
+
+		way.Land = shipchoice.LandPush
+		proposals(`"land":"push","check":"make check"`)
+		others.ships = func(context.Context) (shipchoice.Shipping, bool, error) { return shipchoice.Shipping{}, false, nil }
+		proposals(none)
+		others.ships = func(ctx context.Context) (shipchoice.Shipping, bool, error) {
+			<-ctx.Done()
+			return shipchoice.Shipping{}, false, ctx.Err()
+		}
+		asked := time.Now()
+		proposals(none)
+		if waited := time.Since(asked); waited != 3*time.Second {
+			t.Errorf("a person waits %v for a server that does not answer", waited)
 		}
 	})
 }

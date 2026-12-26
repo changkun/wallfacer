@@ -88,17 +88,42 @@ type shippingProposals struct {
 	Proposals []shipping.Proposal `json:"proposals"`
 }
 
-// GetShippingProposals answers with how the repositories of the workspace say that
-// they ship.
+// GetShippingProposals answers with how the organization that sees the workspace ships,
+// and how its repositories say that they do.
 func (b *Board) GetShippingProposals(w http.ResponseWriter, r *http.Request) {
 	ws := b.record()
 	answer := shippingProposals{Proposals: []shipping.Proposal{}}
+	if p, differs := b.proposalOfOrganization(r.Context(), ws); differs {
+		answer.Proposals = append(answer.Proposals, p)
+	}
 	for _, source := range b.repositories(r.Context(), ws) {
 		if p, differs := source.Propose(r.Context(), ws.ShippingFor(source.Folder)); differs {
 			answer.Proposals = append(answer.Proposals, p)
 		}
 	}
 	httpjson.Write(w, http.StatusOK, answer)
+}
+
+// organizationAnswers is how long a person waits for a server that does not answer. The
+// proposals of the repositories come after it.
+const organizationAnswers = 3 * time.Second
+
+// proposalOfOrganization asks the server how the organization ships that sees the
+// workspace, and reports whether the workspace does otherwise.
+func (b *Board) proposalOfOrganization(ctx context.Context, ws workspace.Workspace) (shipping.Proposal, bool) {
+	if !b.isShown() {
+		return shipping.Proposal{}, false
+	}
+	within, cancel := context.WithTimeout(ctx, organizationAnswers)
+	defer cancel()
+	way, said, err := b.team.Shipping(within)
+	if err != nil && ctx.Err() == nil {
+		logger.Handler.WarnContext(ctx, "how the organization ships cannot be read", "error", err)
+	}
+	if err != nil || !said {
+		return shipping.Proposal{}, false
+	}
+	return shipping.ProposeOfOrganization(ws.ShippingFor(""), way)
 }
 
 // repositories reads those folders of the workspace that have a commit.
