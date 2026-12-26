@@ -373,8 +373,6 @@ Against a stand-in for GitHub, and a bare repository as its git side:
    see what they allow and to whom.
 2. **Does the connection over latere.ai stay as a second way?** Suggested: no. Whoever
    uses it connects once more. Two ways to one token would have to be kept in step.
-3. **Can a task start from an issue?** The address in the prompt would bring in its text,
-   and the pull request would close it. Suggested: yes, later. On a public repository the
-   text is a stranger's, so the person sees it before the task starts.
+3. **Can a task start from an issue?** Yes: [issues](issues.md).
 4. **May an agent review pull requests of others?** The review that exists for tasks could
    be used for them, with a person who posts the result. Suggested: later, after step 7.
