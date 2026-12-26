@@ -12,6 +12,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/pkg/dotenv"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -341,73 +342,14 @@ func (c Config) HarnessFor(activity store.SandboxActivity) harness.ID {
 	return cmp.Or(c.SandboxByActivity()[activity], c.DefaultSandbox, harness.Default())
 }
 
-// parseEnvLine parses a single .env line in a permissive way:
-// - trims whitespace
-// - ignores blank and comment-only lines
-// - accepts leading "export " prefix
-// - supports inline comments after quoted/unquoted values
-// - preserves literal '#' inside quoted strings
+// parseEnvLine reads one line of the file. The template of an early version had a word in
+// the place of a token, which is no token.
 func parseEnvLine(line string) (key, value string, ok bool) {
-	line = strings.TrimSpace(line)
-	if line == "" || strings.HasPrefix(line, "#") {
+	key, value, ok = dotenv.ParseLine(line)
+	if key == "CLAUDE_CODE_OAUTH_TOKEN" && value == "your-oauth-token-here" {
 		return "", "", false
 	}
-
-	if after, ok0 := strings.CutPrefix(line, "export "); ok0 {
-		line = strings.TrimSpace(after)
-	}
-
-	k, v, hasEquals := strings.Cut(line, "=")
-	if !hasEquals {
-		return "", "", false
-	}
-
-	k = strings.TrimSpace(k)
-	v = strings.TrimSpace(stripEnvInlineComment(v))
-	v = unquote(v)
-	if k == "CLAUDE_CODE_OAUTH_TOKEN" && v == "your-oauth-token-here" {
-		return "", "", false
-	}
-	return k, v, true
-}
-
-// stripEnvInlineComment removes a trailing # comment from a value string,
-// respecting single and double quotes so that hash characters inside quoted
-// regions are preserved literally.
-func stripEnvInlineComment(v string) string {
-	inSingleQuote := false
-	inDoubleQuote := false
-	escapeNext := false
-
-	for i := 0; i < len(v); i++ {
-		c := v[i]
-
-		if escapeNext {
-			escapeNext = false
-			continue
-		}
-		if c == '\\' && inDoubleQuote {
-			escapeNext = true
-			continue
-		}
-
-		switch c {
-		case '\'':
-			if !inDoubleQuote {
-				inSingleQuote = !inSingleQuote
-			}
-		case '"':
-			if !inSingleQuote {
-				inDoubleQuote = !inDoubleQuote
-			}
-		case '#':
-			if !inSingleQuote && !inDoubleQuote {
-				return strings.TrimSpace(v[:i])
-			}
-		}
-	}
-
-	return strings.TrimSpace(v)
+	return key, value, ok
 }
 
 // Updates holds optional changes for each env key.
@@ -659,22 +601,6 @@ func renderUpdates(raw []byte, updates map[string]*string) []byte {
 func quoteEnvValue(v string) string {
 	if strings.ContainsAny(v, " \t\r\n#'\"\\") {
 		return strconv.Quote(v)
-	}
-	return v
-}
-
-// unquote decodes double-quoted values and strips literal single quotes.
-// Invalid escape sequences retain the historical literal parsing behavior.
-func unquote(v string) string {
-	if len(v) >= 2 {
-		if v[0] == '"' && v[len(v)-1] == '"' {
-			if decoded, err := strconv.Unquote(v); err == nil {
-				return decoded
-			}
-		}
-		if (v[0] == '"' && v[len(v)-1] == '"') || (v[0] == '\'' && v[len(v)-1] == '\'') {
-			return v[1 : len(v)-1]
-		}
 	}
 	return v
 }

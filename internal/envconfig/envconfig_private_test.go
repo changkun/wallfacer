@@ -44,43 +44,6 @@ func TestKnownKeysIncludesHostPiBinary(t *testing.T) {
 	}
 }
 
-// TestParseEnvLinePreservesHashesInsideQuotes verifies that # characters inside
-// double or single quotes are not treated as inline comments.
-func TestParseEnvLinePreservesHashesInsideQuotes(t *testing.T) {
-	key, value, ok := parseEnvLine(`PROMPT="Improve # parser behavior" # top-level comment`)
-	if !ok {
-		t.Fatal("expected env line to parse")
-	}
-	if key != "PROMPT" {
-		t.Fatalf("key = %q, want %q", key, "PROMPT")
-	}
-	if value != "Improve # parser behavior" {
-		t.Fatalf("value = %q, want %q", value, "Improve # parser behavior")
-	}
-
-	_, value, ok = parseEnvLine(`PROMPT='A#b # inner comment should stay' # keep outer comment`)
-	if !ok {
-		t.Fatal("expected single-quoted env line to parse")
-	}
-	if value != "A#b # inner comment should stay" {
-		t.Fatalf("value = %q, want %q", value, "A#b # inner comment should stay")
-	}
-}
-
-// TestStripEnvInlineComment verifies inline comment stripping for unquoted,
-// double-quoted, and plain values with trailing comments.
-func TestStripEnvInlineComment(t *testing.T) {
-	if got := stripEnvInlineComment("value # trailing comment"); got != "value" {
-		t.Fatalf("stripEnvInlineComment = %q, want %q", got, "value")
-	}
-	if got := stripEnvInlineComment(`"value with hash # and escaped \#` + ` chars"`); got != `"value with hash # and escaped \# chars"` {
-		t.Fatalf("stripEnvInlineComment double-quoted value = %q, want original", got)
-	}
-	if got := stripEnvInlineComment("  plain # comment"); got != "plain" {
-		t.Fatalf("stripEnvInlineComment = %q, want %q", got, "plain")
-	}
-}
-
 // TestSandboxByActivity verifies that SandboxByActivity returns a map of all
 // non-empty sandbox overrides, and nil when no overrides are configured.
 func TestSandboxByActivity(t *testing.T) {
