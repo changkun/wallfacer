@@ -6,6 +6,7 @@
 package backup
 
 import (
+	"context"
 	"errors"
 
 	"golang.org/x/sys/unix"
@@ -14,6 +15,7 @@ import (
 // isFull reports whether nothing more fits on the disk, or in the share of the person.
 func isFull(err error) bool { return errors.Is(err, unix.ENOSPC) || errors.Is(err, unix.EDQUOT) }
 
-// isBusy reports whether another program has a file for itself, which keeps nobody here from
-// reading it.
-func isBusy(error) bool { return false }
+// whenFree looks at a file. Another program that uses it keeps nobody from that.
+func whenFree[T any](_ context.Context, look func(string) (T, error), file string) (T, error) {
+	return look(file)
+}

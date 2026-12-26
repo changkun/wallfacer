@@ -226,21 +226,17 @@ func (w *packer) isWritten(file, name string) bool {
 	return name == settingsName || name == serverName || path.Dir(name) == "." && strings.HasSuffix(name, secretEnding)
 }
 
-// patience is how long a file that another program has for itself is waited for. The server
-// has one as long as it deletes it, and a virus scanner for some seconds.
-const patience = 5 * time.Second
-
 // folder adds what is in dir under a name. The server can delete a file between the list
 // and the reading, and has then written what was in it to another one before. So the
-// folder is listed again until nothing is gone. A file that is busy is waited for.
+// folder is listed again until nothing is gone.
 func (w *packer) folder(dir, name string) error {
-	done, gone, busy := map[string]bool{}, map[string]bool{}, map[string]time.Time{}
-	for {
+	done, gone := map[string]bool{}, map[string]bool{}
+	for again := true; again; {
 		entries, err := os.ReadDir(dir)
 		if err != nil {
 			return err
 		}
-		again, wait := false, false
+		again = false
 		for _, e := range entries {
 			file, as := filepath.Join(dir, e.Name()), path.Join(name, e.Name())
 			if done[e.Name()] || leftOut(as, w.secrets) || w.isWritten(file, as) {
@@ -254,28 +250,12 @@ func (w *packer) folder(dir, name string) error {
 				// One that is listed and gone twice is a link to nothing.
 				done[e.Name()] = gone[e.Name()]
 				gone[e.Name()], again = true, true
-			case isBusy(err) && !e.IsDir(): // the files of a folder have been waited for
-				if busy[e.Name()].IsZero() {
-					busy[e.Name()] = time.Now()
-				} else if time.Since(busy[e.Name()]) > patience {
-					return err
-				}
-				again, wait = true, true
 			default:
 				return err
 			}
 		}
-		if !again {
-			return nil
-		}
-		if wait {
-			select {
-			case <-w.ctx.Done():
-				return w.ctx.Err()
-			case <-time.After(patience / 100):
-			}
-		}
 	}
+	return nil
 }
 
 // add adds what a path leads to, also over a link, as when the person has moved the data
@@ -284,7 +264,7 @@ func (w *packer) add(file, name string) error {
 	if err := w.ctx.Err(); err != nil {
 		return err
 	}
-	info, err := os.Stat(file)
+	info, err := whenFree(w.ctx, os.Stat, file)
 	if err != nil {
 		return err
 	}
@@ -315,7 +295,7 @@ func (w *packer) isAgain(file string) bool {
 const readAtOnce = 16 << 20
 
 func (w *packer) file(file, name string) error {
-	in, err := os.Open(file)
+	in, err := whenFree(w.ctx, os.Open, file)
 	if err != nil {
 		return err
 	}
