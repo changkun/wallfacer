@@ -192,12 +192,12 @@ func readMessage(line []byte) (Message, error) {
 	return m.Message, nil
 }
 
-// eventsIn returns the events in the output of a program as earlier versions kept it, in the
-// form of Claude Code. A fault that Wallfacer reported stands there in that form as well, with
-// two fields of its own.
+// eventsIn returns the events in the output of a program as earlier versions kept it, see
+// [harness.EarlierForm]. A fault that Wallfacer reported stands there in that form as well,
+// with two fields of its own.
 func eventsIn(printed string) string {
 	var events strings.Builder
-	agent := harness.Listen(harness.Claude, &events)
+	agent := harness.Listen(harness.EarlierForm, &events)
 	for line := range strings.Lines(printed) {
 		var fault struct {
 			Result string `json:"result"`
