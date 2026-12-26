@@ -5,6 +5,8 @@ package runner
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"sync"
 	"time"
@@ -104,8 +106,10 @@ func (m *mail) fillInbox() {
 		if file == "" || there[id] {
 			continue
 		}
-		if err := os.Remove(file); err != nil {
+		// Windows keeps a file that the agent reads at that moment. It goes the next time.
+		if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			logger.Runner.Warn("remove the file of a message", "task", m.x.id, "error", err)
+			continue
 		}
 		delete(m.inbox, id)
 	}

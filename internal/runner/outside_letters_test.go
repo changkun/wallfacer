@@ -6,7 +6,9 @@ package runner_test
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -301,6 +303,57 @@ func TestEdge_TheFolderDuringATurn(t *testing.T) {
 	if got := b.task(task); got.Status != store.TaskStatusWaiting || text(got.Result) != "read" {
 		t.Errorf("status %s, result %q", got.Status, text(got.Result))
 	}
+}
+
+// TestEdge_ALetterThatCannotGoYet checks that the file of a message that was taken back
+// goes later when something is in the way at first. A folder with a file in it stands for
+// what is open on Windows.
+func TestEdge_ALetterThatCannotGoYet(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{runner.NewRepo(t)}, among(rule{Match: "", Replies: []reply{held(says("done"))}}))
+	task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Prompt: "remove Get"})
+	b.RunBackground(task.ID)
+	runner.WaitUntil(t, "the agent works", func() bool { return len(b.taskLaunches()) == 1 })
+	sent, err := b.store.Post(t.Context(), task.ID, store.Message{From: store.Sender{Kind: store.FromPerson}, Text: "and the tests"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	letters := filepath.Join(b.taskDir(task), "inbox", "*.md")
+	var letter string
+	runner.WaitUntil(t, "the message is a file", func() bool {
+		files, _ := filepath.Glob(letters)
+		if len(files) == 1 {
+			letter = files[0]
+		}
+		return letter != ""
+	})
+	if err := errors.Join(os.Remove(letter), os.Mkdir(letter, 0o755)); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(letter, "in the way"), "")
+	if err := b.store.TakeBack(t.Context(), task.ID, sent.Message.ID); err != nil {
+		t.Fatal(err)
+	}
+	// The second of these is written after the server has tried to remove the first letter.
+	for _, text := range []string{"and the docs", "and the changelog"} {
+		later, err := b.store.Post(t.Context(), task.ID, store.Message{From: store.Sender{Kind: store.FromPerson}, Text: text})
+		if err != nil {
+			t.Fatal(err)
+		}
+		runner.WaitUntil(t, "the next message is a file", func() bool {
+			files, _ := filepath.Glob(strings.Replace(letters, "*", "*"+later.Message.ID.String()[:8]+"*", 1))
+			return len(files) == 1
+		})
+	}
+	if err := os.Remove(filepath.Join(letter, "in the way")); err != nil {
+		t.Fatal(err)
+	}
+	runner.WaitUntil(t, "the message that was taken back is gone", func() bool {
+		_, err := os.Stat(letter)
+		return errors.Is(err, fs.ErrNotExist)
+	})
+	b.release()
+	b.settle()
 }
 
 // TestEdge_TwoTasksChangeOneFile checks that both of them hear of it.
