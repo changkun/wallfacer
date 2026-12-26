@@ -248,6 +248,11 @@ func (p *Previews) Stop(key Key) bool {
 	return p.endAll(func(v *preview) bool { return v.key == key }) > 0
 }
 
+// StopOf ends the previews of a workspace, and returns when nothing of them runs.
+func (p *Previews) StopOf(workspace string) {
+	p.endAll(func(v *preview) bool { return v.key.Workspace == workspace })
+}
+
 // StopIn ends the previews that run in dir or below it. It is for a folder that will be
 // deleted, and returns when nothing uses it any more.
 func (p *Previews) StopIn(dir string) {

@@ -134,7 +134,8 @@ func TestPreviewOfATask(t *testing.T) {
 		t.Errorf("the page is that of %s, want the copy %s", got, dir)
 	}
 
-	// The folder of the person beside it.
+	// The folder of the person beside it. What prepares a copy does not run there.
+	a.savePrograms(t, preview.Program{Name: "web", Folder: folder, Prepare: previewtest.App("exit", "1"), Start: previewtest.App("page")})
 	wantReply(t, a.do(http.MethodPost, "/previews/folder", `{}`), http.StatusAccepted, "")
 	now = c.until(t, "the page of the folder", runs(preview.Folder))
 	if len(now) != 2 {
@@ -161,6 +162,9 @@ func TestPreviewOfATask(t *testing.T) {
 	wantReply(t, a.do(http.MethodGet, at+"/output?program=web", ""), http.StatusNotFound, "preview_not_found")
 	wantReply(t, a.do(http.MethodDelete, at, ""), http.StatusOK, "") // twice does no harm
 
+	// A task that has not worked has no copy, and does not run in the folder instead.
+	idle := a.seed(t, store.TaskStatusBacklog, "")
+	wantReply(t, a.do(http.MethodPost, "/previews/"+idle.String(), `{}`), http.StatusConflict, "preview_without_copy")
 	// The work has landed, and the copy is gone.
 	must(t, os.RemoveAll(dir))
 	wantReply(t, a.do(http.MethodPost, at, `{}`), http.StatusConflict, "preview_without_copy")

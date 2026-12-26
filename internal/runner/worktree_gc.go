@@ -96,10 +96,11 @@ func (r *Runner) collectAllWorktrees(ctx context.Context) {
 	}
 }
 
-// discardWork stops the agents of all tasks of a store and removes their
-// worktrees and branches, for a workspace that is deleted. The commit of a task
+// discardWork ends the previews of a workspace that is deleted, stops the agents of
+// all its tasks and removes their worktrees and branches. The commit of a task
 // that is being merged goes on, and removes its worktrees itself.
-func (r *Runner) discardWork(_ string, s *store.Store) {
+func (r *Runner) discardWork(workspace string, s *store.Store) {
+	r.previews.StopOf(workspace)
 	ctx := context.WithoutCancel(r.shutdownCtx)
 	tasks := s.ListTasks(ctx, true)
 	deleted, err := s.ListDeletedTasks(ctx)

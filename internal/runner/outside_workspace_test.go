@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/preview"
+	"latere.ai/x/wallfacer/internal/preview/previewtest"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -159,10 +161,20 @@ func TestEdge_ADeletedWorkspaceLeavesNothing(t *testing.T) {
 		t.Errorf("folders = %v, %v, want that of the other workspace", entries, err)
 	}
 
+	// An app of the folder itself is in no worktree.
+	key := preview.Key{Workspace: second, Of: preview.Folder}
+	app := preview.Program{Name: "web", Folder: other, Start: previewtest.App("silent")}.In(other)
+	if err := b.Previews().Start(key, preview.App{Programs: []preview.Place{app}}); err != nil {
+		t.Fatal(err)
+	}
+
 	b.RunBackground(running.ID)
 	runner.WaitUntil(t, "the agent runs", func() bool { return len(b.launches()) == 1 })
 	if err := mgr.Delete(second); err != nil {
 		t.Fatal(err)
+	}
+	if left := b.Previews().Of(second); len(left) != 0 {
+		t.Errorf("the deleted workspace still runs %+v", left)
 	}
 	runner.WaitUntil(t, "the agent has ended", func() bool { return len(b.running()) == 0 })
 	b.settle()
