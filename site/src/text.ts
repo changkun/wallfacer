@@ -127,7 +127,7 @@ export const en: Text = {
       { picture: 'whiteboard', page: 'docs/whiteboard/', name: 'Whiteboard', short: 'A sheet to draw on', text: 'Each workspace, the folders that you work on together, has a sheet to draw on. It is kept with the tasks.', alt: 'A drawing on the whiteboard' },
       { picture: 'analytics', page: 'docs/oversight/#the-workspace', name: 'Analytics', short: 'What the agents cost', text: 'Money and tokens by day, by kind of work and by folder, with the most expensive tasks. Money is shown for the agents that report it.', alt: 'The cost of the last 30 days as a chart and a table' },
     ],
-    more: 'The console also has chats with an agent, a file editor and a terminal. Drop a screenshot on a task, and its agent gets it. One search finds tasks, specs, notes, events and pages of the guide.',
+    more: 'The console also has chats with an agent, a file editor and a terminal. Drop a screenshot on a task, and its agent gets it. A task can begin with an issue on GitHub, which closes when the work lands. One search finds tasks, specs, notes, events and pages of the guide.',
     read: 'Read more in the guide', enlarge: 'Enlarge the picture',
   },
   planned: {
@@ -242,7 +242,7 @@ export const zh: Text = {
       { picture: 'whiteboard', page: 'docs/whiteboard/', name: 'Whiteboard 白板', short: '一张用来画图的画布', text: '每个工作区，也就是你一起处理的几个文件夹，都有一张画布，和任务保存在一起。', alt: '白板上的一张图' },
       { picture: 'analytics', page: 'docs/oversight/#the-workspace', name: 'Analytics 统计', short: 'agent 花了多少钱', text: '按日期、工作类型和文件夹统计花费与 token，并列出花费最高的任务。只有会报告花费的 agent 才显示金额。', alt: '最近 30 天的花费，用图和表格显示' },
     ],
-    more: '控制台里还有与 agent 的对话、文件编辑器和终端，也可以把截图拖进任务，交给 agent。一个搜索框就能找到任务、设计文档、笔记、日程和指南。控制台和指南目前只有英文。',
+    more: '控制台里还有与 agent 的对话、文件编辑器和终端，也可以把截图拖进任务，交给 agent。任务可以从 GitHub issue 开始，合入后 issue 自动关闭。一个搜索框就能找到任务、设计文档、笔记、日程和指南。控制台和指南目前只有英文。',
     read: '在指南中阅读', enlarge: '放大图片',
   },
   planned: {
