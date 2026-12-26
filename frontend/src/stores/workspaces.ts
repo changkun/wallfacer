@@ -93,6 +93,7 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
       shipping?: Shipping;
       shipping_of?: Record<string, Shipping>;
       notes_hidden?: boolean;
+      shown?: boolean;
     },
   ): Promise<Workspace> {
     error.value = null;
