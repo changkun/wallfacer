@@ -4,11 +4,11 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import AppIcon from '../ui/AppIcon.vue';
+import OfflineBar from '../ui/OfflineBar.vue';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
 import Toaster from '../ui/Toaster.vue';
 import { useShortcuts } from '../ui/shortcuts';
 import { BOARD } from '../lib/links';
-import { useConnection } from '../lib/connection';
 import { getStored, setStored } from '../lib/storage';
 import ChatWindow from '../chat/ChatWindow.vue';
 import { useChatWindowStore } from '../chat/chatWindow';
@@ -47,7 +47,6 @@ watch(folded, (on) => setStored(FOLDED_KEY, on ? '1' : '0'));
 useLiveTasks();
 useNotices();
 offerDictation();
-const connection = useConnection();
 const ready = useWorkspaceAddress();
 usePageTitle();
 usePageLoading();
@@ -84,9 +83,7 @@ useShortcuts({
     <div v-if="ui.railOpen" class="rail-scrim" aria-hidden="true" @click="ui.railOpen = false" />
     <div class="app-main">
       <Topbar />
-      <p v-if="connection.offline" class="app-offline frost" role="status">
-        <AppIcon name="warning" /> No connection to Wallfacer. What you see may be out of date. Trying again…
-      </p>
+      <OfflineBar />
       <RecordingLine />
       <DockWorkspace><slot v-if="ready" /></DockWorkspace>
       <div v-if="ui.switchingWorkspace" class="app-switching" role="status">
@@ -132,16 +129,6 @@ useShortcuts({
 }
 .rail-scrim {
   display: none;
-}
-.app-offline {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  position: relative;
-  padding: 6px 16px 6px 20px;
-  --frost-on: color-mix(in srgb, var(--warn) 16%, var(--bg));
-  border-bottom: 1px solid var(--rule);
 }
 /* Over the page, which still shows the workspace that is being left. */
 .app-switching {

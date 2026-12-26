@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // A column of the board: its name, how many tasks stand in it, the controls
 // that concern the whole column, and the cards.
-import type { Column, ColumnId } from './board';
+import type { Column, ColumnId } from './columns';
 
 defineProps<{
   id: ColumnId;
   name: string;
-  column: Column;
+  column: Column<unknown>;
   filtered: boolean;
   /** What to say while no task stands in it. */
   empty: string;

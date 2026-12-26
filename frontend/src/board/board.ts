@@ -3,33 +3,15 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { api } from '../api/client';
-import type { Task, TaskStatus } from '../api/types';
+import type { Task } from '../api/types';
 import { instant } from '../lib/format';
 import { inWorkspace } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useAction } from '../ui/action';
 import { loadBacklogSortMode, saveBacklogSortMode, sortBacklog, type BacklogSortMode } from './backlogSort';
 import { isSystemRoutineCard } from './boardVisibility';
+import { COLUMN_OF, type Column, type ColumnId } from './columns';
 import { parseFilter, passes, tagFilter } from './taskFilter';
-
-export type ColumnId = 'backlog' | 'progress' | 'waiting' | 'done';
-
-export const COLUMN_OF: Record<TaskStatus, ColumnId> = {
-  backlog: 'backlog',
-  in_progress: 'progress',
-  committing: 'progress',
-  waiting: 'waiting',
-  failed: 'waiting',
-  done: 'done',
-  cancelled: 'done',
-};
-
-export interface Column {
-  /** Every task of the column, in its order. */
-  all: Task[];
-  /** Those that pass the filter. */
-  shown: Task[];
-}
 
 const byPlace = (a: Task, b: Task) => a.position - b.position || instant(a.created_at) - instant(b.created_at);
 const lastFirst = (a: Task, b: Task) => instant(b.updated_at) - instant(a.updated_at);
@@ -47,10 +29,10 @@ export const useBoardStore = defineStore('board', () => {
     saveBacklogSortMode(mode);
   }
 
-  const columns = computed<Record<ColumnId, Column>>(() => {
+  const columns = computed<Record<ColumnId, Column<Task>>>(() => {
     const of: Record<ColumnId, Task[]> = { backlog: [], progress: [], waiting: [], done: [] };
     for (const t of tasks.tasks) if (!isSystemRoutineCard(t)) of[COLUMN_OF[t.status]].push(t);
-    const column = (all: Task[]): Column => ({ all, shown: all.filter((t) => passes(t, asked.value)) });
+    const column = (all: Task[]): Column<Task> => ({ all, shown: all.filter((t) => passes(t, asked.value)) });
     return {
       backlog: column(sortBacklog(of.backlog.sort(byPlace), sort.value)),
       progress: column(of.progress.sort(byPlace)),

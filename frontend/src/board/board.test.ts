@@ -3,7 +3,8 @@ import { Refusal, alerts, serve, settle, show, stores } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import { useTaskStore } from '../stores/tasks';
 import Toaster from '../ui/Toaster.vue';
-import { useBoardStore, type ColumnId } from './board';
+import { useBoardStore } from './board';
+import type { ColumnId } from './columns';
 
 let board: ReturnType<typeof useBoardStore>;
 let pinia: ReturnType<typeof stores>;
