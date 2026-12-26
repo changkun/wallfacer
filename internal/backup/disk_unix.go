@@ -7,7 +7,6 @@ package backup
 
 import (
 	"errors"
-	"io/fs"
 
 	"golang.org/x/sys/unix"
 )
@@ -15,5 +14,6 @@ import (
 // isFull reports whether nothing more fits on the disk, or in the share of the person.
 func isFull(err error) bool { return errors.Is(err, unix.ENOSPC) || errors.Is(err, unix.EDQUOT) }
 
-// isRefused reports whether a file is there and cannot be opened.
-func isRefused(err error) bool { return errors.Is(err, fs.ErrPermission) }
+// isBusy reports whether another program has a file for itself, which keeps nobody here from
+// reading it.
+func isBusy(error) bool { return false }

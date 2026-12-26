@@ -5,7 +5,6 @@ package backup
 
 import (
 	"errors"
-	"io/fs"
 
 	"golang.org/x/sys/windows"
 )
@@ -15,8 +14,8 @@ func isFull(err error) bool {
 	return errors.Is(err, windows.ERROR_DISK_FULL) || errors.Is(err, windows.ERROR_HANDLE_DISK_FULL)
 }
 
-// isRefused reports whether a file is there and cannot be opened, because it is not allowed
-// or because another program has it for itself.
-func isRefused(err error) bool {
-	return errors.Is(err, fs.ErrPermission) || errors.Is(err, windows.ERROR_SHARING_VIOLATION)
+// isBusy reports whether another program has a file for itself. For one that is being deleted
+// Windows says that access is denied, as it does for one that the person may not read.
+func isBusy(err error) bool {
+	return errors.Is(err, windows.ERROR_SHARING_VIOLATION) || errors.Is(err, windows.ERROR_ACCESS_DENIED)
 }

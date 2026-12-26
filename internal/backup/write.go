@@ -226,39 +226,54 @@ func (w *packer) isWritten(file, name string) bool {
 	return name == settingsName || name == serverName || path.Dir(name) == "." && strings.HasSuffix(name, secretEnding)
 }
 
+// patience is how long a file that another program has for itself is waited for. The server
+// has one as long as it deletes it, and a virus scanner for some seconds.
+const patience = 5 * time.Second
+
 // folder adds what is in dir under a name. The server can delete a file between the list
 // and the reading, and has then written what was in it to another one before. So the
-// folder is listed again until nothing is gone.
+// folder is listed again until nothing is gone. A file that is busy is waited for.
 func (w *packer) folder(dir, name string) error {
-	done, missed := map[string]bool{}, map[string]bool{}
+	done, gone, busy := map[string]bool{}, map[string]bool{}, map[string]time.Time{}
 	for {
 		entries, err := os.ReadDir(dir)
 		if err != nil {
 			return err
 		}
-		again := false
+		again, wait := false, false
 		for _, e := range entries {
 			file, as := filepath.Join(dir, e.Name()), path.Join(name, e.Name())
 			if done[e.Name()] || leftOut(as, w.secrets) || w.isWritten(file, as) {
 				continue
 			}
 			err := w.add(file, as)
-			// Windows refuses to open a file while it is being deleted. One that is refused
-			// again is one that nobody may read.
-			refused := isRefused(err) && !e.IsDir() && !missed[e.Name()]
-			if refused || errors.Is(err, fs.ErrNotExist) {
+			switch {
+			case err == nil:
+				done[e.Name()] = true
+			case errors.Is(err, fs.ErrNotExist):
 				// One that is listed and gone twice is a link to nothing.
-				done[e.Name()] = missed[e.Name()]
-				missed[e.Name()], again = true, true
-				continue
-			}
-			if err != nil {
+				done[e.Name()] = gone[e.Name()]
+				gone[e.Name()], again = true, true
+			case isBusy(err) && !e.IsDir(): // the files of a folder have been waited for
+				if busy[e.Name()].IsZero() {
+					busy[e.Name()] = time.Now()
+				} else if time.Since(busy[e.Name()]) > patience {
+					return err
+				}
+				again, wait = true, true
+			default:
 				return err
 			}
-			done[e.Name()] = true
 		}
 		if !again {
 			return nil
+		}
+		if wait {
+			select {
+			case <-w.ctx.Done():
+				return w.ctx.Err()
+			case <-time.After(patience / 100):
+			}
 		}
 	}
 }
