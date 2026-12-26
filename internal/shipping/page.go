@@ -246,6 +246,11 @@ type Work struct {
 	Dropped bool
 	// Waits is true when the task only waits for the host.
 	Waits bool
+	// Open is true until the task is done or cancelled, Made is when it was created, and
+	// About what it is for, or nil.
+	Open  bool
+	Made  time.Time
+	About *store.About
 }
 
 // Build makes the page from what is known.

@@ -212,6 +212,7 @@ func workIn(t store.Task, name shipping.TaskName, folder string) shipping.Work {
 		Task: name, Folder: folder, Branch: t.BranchName, PullID: t.Pulls[folder].ID,
 		Base: t.BaseCommitHashes[folder], Tip: t.CommitHashes[folder],
 		Told: t.Told, Dropped: t.Status == store.TaskStatusCancelled, Waits: t.WaitsForHost(),
+		Open: t.Status != store.TaskStatusDone && t.Status != store.TaskStatusCancelled, Made: t.CreatedAt, About: t.About,
 	}
 	if t.Landing != nil {
 		w.Place, w.Step = t.Landing.In[folder].Place, t.Landing.Step
