@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -90,6 +91,35 @@ func TestBoards_OpenedLastComesFirst(t *testing.T) {
 		list := a.do(http.MethodGet, "/api/workspaces", "").Body.String()
 		if !strings.HasPrefix(list, `{"workspaces":[{"id":"`+ws.ID+`"`) {
 			t.Errorf("after %s was opened the list is %s", ws.ID, list)
+		}
+	}
+}
+
+// A request that came while the server stops does not open its workspace again, whose files
+// may be another server's by then.
+func TestBoards_NoneOpensOnceTheServerHasStopped(t *testing.T) {
+	t.Parallel()
+	first := newManagedAPI(t)
+	first.ws = first.createWorkspace(t, "parser", t.TempDir()).ID
+	for range 20 { // the requests have to meet the end of the server at a certain moment
+		a := first.restart(t)
+		var tabs sync.WaitGroup
+		opened := make(chan struct{}, 8)
+		for range cap(opened) {
+			tabs.Go(func() {
+				for ok := a.do(http.MethodGet, "", "").Code; ok == http.StatusOK; ok = a.do(http.MethodGet, "", "").Code {
+					select {
+					case opened <- struct{}{}:
+					default:
+					}
+				}
+			})
+		}
+		<-opened
+		a.h.Close()
+		tabs.Wait()
+		if open := a.openWorkspaces(); len(open) > 0 {
+			t.Fatalf("%v is open after the server has stopped", open)
 		}
 	}
 }

@@ -37,8 +37,9 @@ type boards struct {
 // boardSlot is the place of one board. While it opens or closes, those who want
 // it wait at the slot and nobody waits for another board.
 type boardSlot struct {
-	opening sync.Mutex // guards board; taken before boards.mu, or with it for a slot without uses
+	opening sync.Mutex // guards board and gone; taken before boards.mu, or with it for a slot without uses
 	board   *Board     // nil while it is closed
+	gone    bool       // the slot has no place any more, and whoever waited at it asks again
 
 	uses     int       // guarded by boards.mu: requests, streams and work in the background
 	lastUsed time.Time // guarded by boards.mu
@@ -59,6 +60,10 @@ func (h *Handler) openBoard(id string) (_ *Board, leave func(), err error) {
 	}
 	slot.opening.Lock()
 	defer slot.opening.Unlock()
+	if slot.gone {
+		leave()
+		return h.openBoard(id)
+	}
 	if slot.board == nil {
 		if slot.board, err = h.newBoard(id, slot); err != nil {
 			leave()
@@ -206,9 +211,11 @@ func (h *Handler) closeBoard(id string, tasks *store.Store) {
 	}
 }
 
+// close closes the board of a slot that has been taken out of its place.
 func (s *boardSlot) close() {
 	s.opening.Lock()
 	defer s.opening.Unlock()
+	s.gone = true
 	if s.board != nil {
 		s.board.close()
 		s.board = nil
