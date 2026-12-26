@@ -1,15 +1,15 @@
 // The board of an organization: what its members show of their work, live.
 import { afterEach, expect, it, vi } from 'vitest';
-import type { SharedTask, TeamPerson, TeamWorkspace } from '../api/types';
-import { alerts, connection, control, FakeSocket, FakeStream, press, Refusal, settle, wordsOf } from '../../tests/page';
+import type { SharedRemark, SharedTask, TeamPerson, TeamWorkspace } from '../api/types';
+import { alerts, connection, control, FakeSocket, FakeStream, field, fill, press, Refusal, settle, textIn, wordsOf } from '../../tests/page';
 import { ADA, nobody, open, words } from '../../tests/server';
 
-afterEach(() => { vi.useRealTimers(); });
+afterEach(() => { vi.useRealTimers(); localStorage.clear(); });
 
 const HOUR = 3_600_000;
 const NOW = Date.now();
 const task = (id: string, status: SharedTask['status'], hours: number, more: Partial<SharedTask> = {}): SharedTask => ({
-  id, title: id, status, needs_person: false, since: new Date(NOW - hours * HOUR).toISOString(), pulls: [], ...more,
+  id, title: id, status, needs_person: false, since: new Date(NOW - hours * HOUR).toISOString(), pulls: [], remarks: [], ...more,
 });
 const workspace = (id: string, person: string, tasks: SharedTask[], name = id): TeamWorkspace => ({ id, name, person, tasks });
 const person = (id: string, connected = true): TeamPerson => ({ id, name: id[0].toUpperCase() + id.slice(1), connected });
@@ -63,7 +63,7 @@ it('shows what everybody works on, whose it is, and what waits for whom', async 
   expect(facts('retry')).toEqual(['Failed', 'Needs Bo', 'Bo', 'Bank', '5h ago']);
   expect(facts('totals')).toEqual(['Needs you', 'Ada', 'App', '2h ago']);
   expect(facts('Untitled task')).toContain('Cancelled');
-  expect([...card('rounding').querySelectorAll('a')].map((a) => [a.textContent, a.href])).toEqual([
+  expect([...card('rounding').querySelectorAll<HTMLAnchorElement>('li a')].map((a) => [a.textContent, a.href])).toEqual([
     ['#12', 'https://github.com/acme/app/pull/12'], ['#7', 'https://github.com/acme/lib/pull/7'],
   ]);
 });
@@ -181,6 +181,85 @@ it('leaves when the person has signed out elsewhere or is no longer a member', a
   await settle();
   expect(again.at()).toBe('/signin?return=/o/acme');
   expect(at()).toBe('/o/acme');
+});
+
+const remark = (minutes: number, text: string, by = ''): SharedRemark => ({
+  ...(by && { person: by, name: by[0].toUpperCase() + by.slice(1) }), text, sent: new Date(NOW - minutes * 60_000).toISOString(),
+});
+const dialog = () => document.querySelector('[role="dialog"]')!;
+/** Who said something, whether it is new, and what it is. */
+const said = () => [...dialog().querySelectorAll('.thread li')].map((li) => [
+  li.querySelector('strong')!.textContent, ...(li.querySelector('.thread__new') ? ['New'] : []), wordsOf(li.querySelector('.markdown-text')!),
+].join(' '));
+const state = () => [...dialog().querySelectorAll('.team-task__state > *')].map(wordsOf);
+const fact = (name: string) => wordsOf([...dialog().querySelectorAll('dt')].find((d) => d.textContent === name)!.nextElementSibling!);
+
+it('opens a task to write to its person', async () => {
+  const { at, sent } = await open('/o/acme', { 'POST /api/o/acme/board/remarks': null });
+  const shows = (...remarks: SharedRemark[]) => workspace('w2', 'bo', [task('parser', 'waiting', 2, { needs_person: true, remarks, pulls: ['https://github.com/acme/app/pull/12'] })], 'Bank');
+  await begins([shows()], [person('ada'), person('bo'), person('chen')]);
+  await press('parser');
+  expect(at()).toBe('/o/acme?task=parser');
+  expect(state()).toEqual(['Waiting', 'Needs Bo', 'Last changed 2h ago']);
+  expect([fact('Whose'), fact('Workspace'), fact('Pull request')]).toEqual(['Bo', 'Bank', '#12']);
+  expect(wordsOf(dialog())).toContain('Everybody in Acme sees it. The agent does not, unless Bo passes it on.');
+
+  await fill(field('Message to Bo'), 'Does it read **tabs**?');
+  await press('Send', dialog());
+  expect(sent('POST /api/o/acme/board/remarks')).toEqual([{ workspace: 'w2', task: 'parser', text: 'Does it read **tabs**?' }]);
+  expect(textIn(field('Message to Bo'))).toBe('');
+
+  // It is there once the computer of Bo shows it, and so is the answer.
+  await says('workspace', shows(remark(3, 'Does it read **tabs**?', 'ada'), remark(2, 'Yes.'), remark(1, 'Good.', 'chen')));
+  expect(said()).toEqual(['You Does it read tabs?', 'Bo New Yes.', 'Chen New Good.']);
+  expect([...dialog().querySelectorAll('.thread .person')].map(wordsOf)).toEqual(['A', 'B', 'C']);
+  await press('Close');
+  expect(at()).toBe('/o/acme');
+  expect(facts('parser')).toContain('3 messages');
+});
+
+it('keeps what was written while it does not arrive', async () => {
+  await open('/o/acme?task=parser', { 'POST /api/o/acme/board/remarks': new Refusal(504, 'The computer that has the task does not answer.') });
+  await begins([workspace('w2', 'bo', [task('parser', 'waiting', 2)])], [person('ada'), person('bo')]);
+  await fill(field('Message to Bo'), 'Hello');
+  await press('Send', dialog());
+  expect(alerts()).toEqual(['The message was not sent. The computer that has the task does not answer.']);
+  // The computer goes away, and comes back.
+  await says('gone', { id: 'w2' });
+  expect(wordsOf(dialog())).toContain('Nobody shows this task at the moment.');
+  await says('workspace', workspace('w2', 'bo', [task('parser', 'waiting', 2)]));
+  expect(textIn(field('Message to Bo'))).toBe('Hello');
+});
+
+it('answers for a task of the one who looks', async () => {
+  await open('/o/acme?task=totals');
+  await begins([workspace('w1', 'ada', [task('totals', 'waiting', 2, { needs_person: true, remarks: [remark(9, 'Why?', 'bo'), remark(8, 'Because.')] })])], [person('ada'), person('bo')]);
+  expect(state()).toContain('Needs you');
+  expect(fact('Whose')).toBe('Yours');
+  expect(said()).toEqual(['Bo New Why?', 'You Because.']);
+  expect(field('Answer to the others')).toBeTruthy();
+  expect(wordsOf(dialog())).toContain('Everybody in Acme sees it. Your agent does not.');
+});
+
+it('says on the card what this browser has not shown yet', async () => {
+  const shows = (...remarks: SharedRemark[]) => workspace('w2', 'bo', [task('parser', 'waiting', 2, { remarks })]);
+  const people = [person('ada'), person('bo')];
+  await open('/o/acme');
+  await begins([shows(remark(9, 'Mine', 'ada'))], people);
+  expect(facts('parser')).toContain('1 message');
+  await says('workspace', shows(remark(9, 'Mine', 'ada'), remark(8, 'Theirs')));
+  expect(facts('parser')).toContain('New message from Bo');
+  await press('parser');
+  await press('Close');
+  expect(facts('parser')).toContain('2 messages');
+
+  // It knows it after a reload, too.
+  document.body.replaceChildren();
+  await open('/o/acme');
+  await begins([shows(remark(9, 'Mine', 'ada'), remark(8, 'Theirs'))], people);
+  expect(facts('parser')).toContain('2 messages');
+  await says('workspace', shows(remark(8, 'Theirs'), remark(1, 'Of somebody who has left', 'eli')));
+  expect(facts('parser')).toContain('New message from Eli');
 });
 
 it('has the members under a tab of their own', async () => {

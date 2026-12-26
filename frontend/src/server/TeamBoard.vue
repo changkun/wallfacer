@@ -3,19 +3,21 @@
 // chose to, and only their computers know how these stand: without one there is no word
 // of a person's work, which the board says.
 import { computed, ref } from 'vue';
-import type { SharedTask, TeamPerson, TeamWorkspace } from '../api/types';
+import { useRoute, useRouter } from 'vue-router';
 import BoardColumn from '../board/BoardColumn.vue';
 import BoardFrame from '../board/BoardFrame.vue';
 import { COLUMN_OF, COLUMNS, type Column, type ColumnId } from '../board/columns';
 import { instant } from '../lib/format';
 import AppSelect from '../ui/AppSelect.vue';
 import LoadState from '../ui/LoadState.vue';
-import { useProfileStore } from './profile';
 import TeamCard from './TeamCard.vue';
 import { useTeamBoard } from './teamBoard';
+import type { TeamTask } from './teamTask';
+import TeamTaskDialog from './TeamTaskDialog.vue';
 
 const props = defineProps<{ org: string; organization: string }>();
-const profile = useProfileStore();
+const route = useRoute();
+const router = useRouter();
 const team = useTeamBoard(props.org);
 const command = `wallfacer auth login --server ${window.location.origin}`;
 
@@ -42,27 +44,31 @@ const among = (choices: { value: string }[], asked: string) => (choices.some((c)
 const person = computed(() => among(personChoices.value, askedPerson.value));
 const workspace = computed(() => among(workspaceChoices.value, askedWorkspace.value));
 
-interface Shown { task: SharedTask; workspace: TeamWorkspace; person: TeamPerson }
-const lastFirst = (a: Shown, b: Shown) => instant(b.task.since) - instant(a.task.since);
-const ORDER: Partial<Record<ColumnId, (a: Shown, b: Shown) => number>> = {
+const lastFirst = (a: TeamTask, b: TeamTask) => instant(b.task.since) - instant(a.task.since);
+const ORDER: Partial<Record<ColumnId, (a: TeamTask, b: TeamTask) => number>> = {
   // The backlog of each stays in the order that its owner gave it.
   progress: lastFirst, waiting: (a, b) => lastFirst(b, a), done: lastFirst,
 };
 const columns = computed(() => {
-  const of: Record<ColumnId, Shown[]> = { backlog: [], progress: [], waiting: [], done: [] };
+  const of: Record<ColumnId, TeamTask[]> = { backlog: [], progress: [], waiting: [], done: [] };
   for (const w of workspaces.value) {
     for (const task of w.tasks) of[COLUMN_OF[task.status]].push({ task, workspace: w, person: persons.value.get(w.person)! });
   }
-  const passes = (s: Shown) => (!person.value || s.person.id === person.value) && (!workspace.value || s.workspace.id === workspace.value);
+  const passes = (s: TeamTask) => (!person.value || s.person.id === person.value) && (!workspace.value || s.workspace.id === workspace.value);
   return (Object.keys(COLUMNS) as ColumnId[]).map((id) => {
     const all = ORDER[id] ? of[id].sort(ORDER[id]) : of[id];
-    return { id, name: COLUMNS[id], column: { all, shown: all.filter(passes) } satisfies Column<Shown> };
+    return { id, name: COLUMNS[id], column: { all, shown: all.filter(passes) } satisfies Column<TeamTask> };
   });
 });
 const order = computed(() => columns.value.map(({ column }) => column.shown.map((s) => s.task.id).join()).join('|'));
 const EMPTY: Record<ColumnId, string> = {
   backlog: 'Nothing is planned.', progress: 'No agent is working.', waiting: 'Nothing waits for anybody.', done: 'Nothing has landed in the last seven days.',
 };
+
+// The open task is in the address, which can be sent to somebody.
+const openId = computed(() => (typeof route.query.task === 'string' ? route.query.task : ''));
+const openTask = computed(() => columns.value.flatMap(({ column }) => column.all).find((s) => s.task.id === openId.value));
+const close = () => router.replace({ query: {} });
 
 /** As many names as fit beside the choices. */
 const NAMED = 3;
@@ -91,10 +97,11 @@ const away = computed(() => {
       </div>
       <BoardFrame class="team__board" :order="order">
         <BoardColumn v-for="{ id, name, column } in columns" :id="id" :key="id" :name="name" :column="column" :filtered="!!person || !!workspace" :empty="EMPTY[id]">
-          <TeamCard v-for="s in column.shown" :key="s.task.id" :task="s.task" :workspace="s.workspace" :person="s.person" :own="s.person.id === profile.me?.id" />
+          <TeamCard v-for="s in column.shown" :key="s.task.id" :of="s" />
         </BoardColumn>
       </BoardFrame>
     </div>
+    <TeamTaskDialog v-if="openId" :id="openId" :key="openId" :shown="openTask" :org="org" :organization="organization" :people="persons" @close="close" />
   </LoadState>
 </template>
 
