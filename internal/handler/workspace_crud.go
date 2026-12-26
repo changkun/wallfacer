@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/workspace"
 
@@ -57,6 +58,14 @@ var (
 // that has disappeared from one that the request names. other is the failure
 // when the request was not at fault.
 func failWorkspace(w http.ResponseWriter, r *http.Request, err error, had []string, other failure) {
+	if wrong, ok := errors.AsType[*preview.ProgramError](err); ok {
+		failWith(w, r, programFailure(wrong), err, map[string]any{"program": wrong.At})
+		return
+	}
+	if errors.Is(err, preview.ErrMany) {
+		fail(w, r, failProgramsMany, err)
+		return
+	}
 	if f, ok := shippingFailure(err); ok {
 		fail(w, r, f, err)
 		return
@@ -135,6 +144,8 @@ type workspaceDTO struct {
 	// has the choices of those that differ, by folder.
 	Shipping   shipchoice.Shipping            `json:"shipping"`
 	ShippingOf map[string]shipchoice.Shipping `json:"shipping_of"`
+	// Programs are those that a preview starts.
+	Programs []preview.Program `json:"programs"`
 	// NotesHidden is whether the agents are not told of the notes.
 	NotesHidden bool `json:"notes_hidden"`
 	// Shown is whether the organization that this computer has joined sees the tasks.
@@ -159,6 +170,7 @@ func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspac
 		OpenedAt:        ws.OpenedAt,
 		Shipping:        ws.ShippingFor(""), // no folder has this name, so it has no choice of its own
 		ShippingOf:      of,
+		Programs:        append([]preview.Program{}, ws.Programs...), // [] and not null
 		NotesHidden:     ws.NotesHidden,
 		Shown:           ws.ShownTo != "" && ws.ShownTo == h.organization(),
 	}
@@ -250,6 +262,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		// ShippingOf replaces the choices of all repositories that differ.
 		Shipping    *shipchoice.Shipping           `json:"shipping"`
 		ShippingOf  map[string]shipchoice.Shipping `json:"shipping_of"`
+		Programs    []preview.Program              `json:"programs"` // all of them
 		NotesHidden *bool                          `json:"notes_hidden"`
 		Shown       *bool                          `json:"shown"`
 	}](w, r)
@@ -296,6 +309,9 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		}
 		if req.ShippingOf != nil {
 			ws.ShippingOf = req.ShippingOf
+		}
+		if req.Programs != nil {
+			ws.Programs = req.Programs
 		}
 		if req.NotesHidden != nil {
 			ws.NotesHidden = *req.NotesHidden

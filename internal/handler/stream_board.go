@@ -14,6 +14,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/sse"
+	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -43,8 +44,9 @@ type boardStream struct {
 	viewer          *store.Principal // who sees the tasks; nil for all of them
 	includeArchived bool
 
-	sent   int64        // number of the last change the client knows
-	counts []taskCounts // what it knows of all workspaces
+	sent   int64           // number of the last change the client knows
+	counts []taskCounts    // what it knows of all workspaces
+	apps   []preview.State // what it knows of the previews
 }
 
 // catchUp brings the client up to date: by the changes since the event it

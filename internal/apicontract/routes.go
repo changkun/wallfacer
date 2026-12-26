@@ -578,6 +578,27 @@ var Routes = []Route{
 		Tags:        []string{"shipping"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/previews/proposals", Name: "FindPrograms",
+		Description: "The programs that the repositories of the workspace say they have. None runs before it is saved with the workspace and started.",
+		Tags:        []string{"previews"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/previews/{of}", Name: "StartPreview",
+		Description: "Start the programs of the workspace in the working copy of a task, or with the word folder in the folders as they are. A preview that is there starts again. Its state comes with the tasks, as the event previews.",
+		Tags:        []string{"previews"},
+	},
+	{
+		Method: http.MethodDelete, Pattern: InWorkspace + "/previews/{of}", Name: "StopPreview",
+		Description: "End a preview with everything that it started.",
+		Tags:        []string{"previews"},
+	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/previews/{of}/output", Name: "PreviewOutput",
+		Description: "What a program of a preview prints, as text, until it ends.",
+		Tags:        []string{"previews"},
+		KeyInURL:    true,
+	},
+	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/shipping/release", Name: "MakeRelease",
 		Description: "Make a release of a commit with a tag, or with the command of the repository. The answer comes when it is made.",
 		Tags:        []string{"shipping"},

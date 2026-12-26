@@ -17,6 +17,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 )
 
@@ -64,6 +65,9 @@ type Workspace struct {
 	// which counts.
 	Shipping   shipchoice.Shipping            `json:"shipping,omitzero"`
 	ShippingOf map[string]shipchoice.Shipping `json:"shipping_of,omitempty"`
+
+	// Programs are those of the app that a preview starts, in any of the folders.
+	Programs []preview.Program `json:"programs,omitempty"`
 
 	// NotesHidden keeps from the agents of the workspace that it has notes.
 	NotesHidden bool `json:"notes_hidden,omitzero"`

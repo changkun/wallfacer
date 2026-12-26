@@ -21,6 +21,7 @@ import (
 //	task-deleted  {"id"} of a task that was deleted
 //	counts        how many tasks are at work and waiting in every workspace of
 //	              the viewer, this one included
+//	previews      the previews of the workspace, all of them
 //	heartbeat     nothing has happened
 //
 // A client that connects again with the id of the last event it received, in
@@ -39,6 +40,8 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 	defer b.store.Unsubscribe(subscription)
 	elsewhere, changed := b.boards.changed.SubscribeWake()
 	defer b.boards.changed.UnsubscribeWake(elsewhere)
+	previews, unwatch := b.runner.Previews().Watch()
+	defer unwatch()
 
 	s := boardStream{
 		Board: b, out: stream, viewer: principalFromRequest(r),
@@ -48,6 +51,9 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.sendCounts(r.Context()); err != nil {
+		return
+	}
+	if err := s.sendPreviews(r.Context()); err != nil {
 		return
 	}
 
@@ -65,6 +71,8 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 			err = s.change(delta)
 		case <-changed:
 			err = s.sendCounts(r.Context())
+		case <-previews:
+			err = s.sendPreviews(r.Context())
 		case <-keepalive.C:
 			err = stream.Heartbeat()
 		}

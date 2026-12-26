@@ -61,6 +61,25 @@ export interface AgentSessionStopped {
 /** An Answer is what somebody said to an invitation. */
 export type Answer = 'accepted' | 'declined' | 'tentative';
 
+/** A Program is one of those that make an app, as a person chose it. */
+export interface AppProgram {
+  name: string;
+  /**
+   * Folder is a folder of the workspace, and Within the one below it where the
+   * program runs, with slashes, or empty.
+   */
+  folder: string;
+  within: string;
+  /** Prepare runs before the first start in each copy of the folder, or is empty. */
+  prepare: string;
+  start: string;
+  /**
+   * Variables is a file with variables for the program, or empty. A path that is not
+   * complete begins where the program runs, in the folder of the person.
+   */
+  variables: string;
+}
+
 /** ArtifactInfo describes one static artifact for the gallery listing. */
 export interface ArtifactInfo {
   /** base file name */
@@ -650,6 +669,21 @@ export interface FlowStep {
 /** Events of the two streams. */
 export interface FoldersChanged {
   paths: string[] | null;
+}
+
+/**
+ * A Found is a program that a repository says it has. It runs only after a person has
+ * taken it.
+ */
+export interface FoundProgram {
+  program: AppProgram;
+  /** that says it, below the folder, with slashes */
+  file: string;
+}
+
+/** foundPrograms has the programs that the repositories of a workspace say they have. */
+export interface FoundPrograms {
+  programs: FoundProgram[] | null;
 }
 
 /**
@@ -1262,6 +1296,33 @@ export interface PickedFolder {
 /** A PlannedEvent is an event with what is planned for it. */
 export interface PlannedEvent extends CalendarEvent {
   plan?: EventPlan;
+}
+
+/** State is how a preview stands. */
+export interface Preview {
+  /** the id of a task, or Folder */
+  of: string;
+  started_at: string;
+  programs: PreviewProgram[] | null;
+}
+
+/** An End is why a program has ended without having been told to. */
+export type PreviewEnd = 'itself' | 'not_started' | 'preparing' | 'time';
+
+/** A Phase is how far a program is. */
+export type PreviewPhase = 'ended' | 'preparing' | 'running' | 'starting';
+
+/** ProgramState is how a program of a preview stands. */
+export interface PreviewProgram {
+  name: string;
+  phase: PreviewPhase;
+  /** Address is that of the page, or empty while there is none. */
+  address?: string;
+  /** Framed is whether the page allows to be shown inside another one. */
+  framed: boolean;
+  end?: PreviewEnd;
+  /** of the exit, once the program has ended by itself */
+  code?: number;
 }
 
 /** A Profile is who is signed in, and where they belong. */
@@ -3048,6 +3109,8 @@ export interface WorkspaceRecord {
    */
   shipping: Shipping;
   shipping_of: Record<string, Shipping> | null;
+  /** Programs are those that a preview starts. */
+  programs: AppProgram[] | null;
   /** NotesHidden is whether the agents are not told of the notes. */
   notes_hidden: boolean;
   /** Shown is whether the organization that this computer has joined sees the tasks. */

@@ -125,6 +125,8 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	if err != nil {
 		return nil, err
 	}
+	// An app that talks to this server prints its address, and is not at it.
+	r.Previews().Avoid(port)
 	e.account.strayRedirect = strayRedirect(signIn, cfg.Addr, port)
 
 	mux := e.Routes(reg, IndexViewData{ServerAPIKey: settings.ServerAPIKey, Version: cfg.Version}, docsFS, vueDist)

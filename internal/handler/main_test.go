@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/adversarial"
+	"latere.ai/x/wallfacer/internal/preview/previewtest"
 	"latere.ai/x/wallfacer/internal/testenv"
 )
 
@@ -19,6 +20,7 @@ import (
 // Reviews count as supported on every system: most tests of them stand in for
 // the engine, and the others say that they need it.
 func TestMain(m *testing.M) {
+	previewtest.Run()
 	adversarial.Supported.Store(true)
 	os.Exit(testenv.RunIsolated(m))
 }

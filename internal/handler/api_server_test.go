@@ -362,6 +362,7 @@ func (a *api) start(t *testing.T, workspaces *workspace.Manager) {
 	a.r.EnvFilePath = a.env
 	a.h = handler.NewHandler(workspaces, a.r, a.config, nil)
 	t.Cleanup(func() { // before the test's files are removed
+		a.r.Previews().Close()
 		a.h.Close()
 		a.settle(t)
 	})
