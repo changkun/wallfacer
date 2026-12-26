@@ -18,6 +18,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/joining"
+	"latere.ai/x/wallfacer/internal/live"
 	"latere.ai/x/wallfacer/internal/server/directory"
 	"latere.ai/x/wallfacer/internal/signin"
 )
@@ -68,6 +69,15 @@ func (s *Server) Mount(mux *http.ServeMux) {
 			handle(w, r)
 		})))
 	}
+	mux.Handle("GET /api/live", live.Over(mux, s.fromOwnPage))
+}
+
+// fromOwnPage reports whether no page of another site has made a request. By itself,
+// the check lets every GET through as one that changes nothing.
+func (s *Server) fromOwnPage(r *http.Request) bool {
+	asked := r.Clone(r.Context())
+	asked.Method = http.MethodPost
+	return s.sites.Check(asked) == nil
 }
 
 func (s *Server) routes() map[string]http.HandlerFunc {

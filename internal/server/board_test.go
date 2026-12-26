@@ -5,6 +5,7 @@ package server
 
 import (
 	"bufio"
+	"context"
 	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,8 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/coder/websocket"
 
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -224,6 +227,38 @@ func TestBoard_StaysInTheOrganization(t *testing.T) {
 	w.join(t, bob, org).connect()
 	view.people("ada bob*") // and nothing of hers before it
 	carol.ask("GET", "/api/o/"+org+"/board", nil).refused(http.StatusNotFound, "not_found")
+}
+
+// The console opens it over the connection that carries all of its streams. Only a page
+// of this server gets one, because the browser sends the session along with it.
+func TestBoard_OverTheConnectionOfAPage(t *testing.T) {
+	w := newWorld(t)
+	ada, _, org := w.found(t)
+	dial := func(origin string) (*websocket.Conn, *http.Response, error) {
+		//nolint:bodyclose // Dial closes the body itself and hands back one that is safe to drop
+		return websocket.Dial(t.Context(), "ws"+strings.TrimPrefix(w.url, "http")+"/api/live",
+			&websocket.DialOptions{HTTPClient: &ada.Client, HTTPHeader: http.Header{"Origin": {origin}}})
+	}
+	if _, resp, err := dial("https://evil.example.com"); err == nil || resp == nil || resp.StatusCode != http.StatusForbidden {
+		t.Errorf("a page of another site gets %v, %v", resp, err)
+	}
+	conn, _, err := dial(w.url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.CloseNow() }()
+	if err := conn.Write(t.Context(), websocket.MessageText, []byte(`{"open":1,"path":"/api/o/`+org+`/board"}`)); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	for text := ""; !strings.Contains(text, "event: people"); {
+		_, piece, err := conn.Read(ctx)
+		if err != nil {
+			t.Fatalf("after %q: %v", text, err)
+		}
+		text += string(piece)
+	}
 }
 
 // What somebody sees ends when they are signed out or are no member any more, also
