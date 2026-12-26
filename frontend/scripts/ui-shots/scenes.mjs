@@ -171,6 +171,19 @@ const letters = async (page) => {
 };
 const hasAsked = (page) => page.getByText('Waits for an answer from').first().waitFor({ state: 'attached' });
 
+// Somebody of the organization has asked about a task, and somebody else has seen it.
+const remark = (n, min, text, name) => ({ id: `r${n}`, text, sent: new Date(Date.now() - min * 60_000).toISOString(), ...(name && { person: name, name, unread: min < 60 }) });
+const saidAboutIt = changed({
+  [TASK.csv]: () => ({ remarks: [
+    remark(1, 190, 'Which weeks does it export? We need **ISO weeks** for the books, see `internal/report`.', 'Bo'), remark(2, 150, 'ISO weeks, from Monday.'), remark(3, 12, 'Good. Then please also name the week in the file name.\n\n- `2026-W51.csv`', 'Chen'),
+  ] }),
+});
+const asked = async (page) => {
+  await saidAboutIt(page);
+  // The server does not know these messages, and would take them off the task.
+  await page.route('**/remarks/read', (route) => route.fulfill({ status: 204 }));
+};
+
 const task = (id, tab) => `/board?task=${id}${tab ? `&tab=${tab}` : ''}`;
 /** Writes to the agent about a line that it has changed. */
 async function comment(page) {
@@ -272,6 +285,8 @@ export const SCENES = {
   'task-waiting': { at: task(TASK.csv) },
   'task-in-line': { at: task(TASK.csv), before: standsStill, open: lands },
   'task-not-landed': { at: task(TASK.csv), before: didNotLand, open: (page) => page.getByText('Your changes are in the way').first().waitFor() },
+  'board-others': { at: '/board', before: asked, open: (page) => page.getByText('Chen wrote about it').first().waitFor({ state: 'attached' }) },
+  'task-others': { at: task(TASK.csv, 'overview'), before: asked, open: (page) => page.getByText('Which weeks does it export?').waitFor() },
   'task-asks': { at: task(TASK.csv), before: letters, open: hasAsked },
   'task-letters': { at: task(TASK.csv, 'events'), before: letters, open: (page) => page.locator('.history').getByText('Answer from').waitFor() },
   'task-paused': { at: task(TASK.running, 'overview'), before: talking, open: (page) => page.getByText('Paused after 5 turns').first().waitFor() },
