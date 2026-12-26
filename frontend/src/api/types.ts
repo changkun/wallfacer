@@ -1,7 +1,7 @@
 // The types of what the server sends. Those that the server's Go types are
 // written out to come from types.gen.ts, here under the names the console uses.
 export type {
-  Account, AgentDefinition as Agent, ArtifactInfo, ArtifactList, Calendar, CalendarAccount, CalendarConnecting, CalendarEvent, ChatAcknowledgement, ChatCommand, ChatMessage, ChatMode, ChatOutcome, ChatPromptUndoResult,
+  Account, AgentDefinition as Agent, ArtifactInfo, ArtifactList, BackupSettings, Calendar, CalendarAccount, CalendarConnecting, CalendarEvent, ChatAcknowledgement, ChatCommand, ChatMessage, ChatMode, ChatOutcome, ChatPromptUndoResult,
   ChatSession, ChatSessionList, ChatUndoResult, Computer, CoordinationOptIn, CoordinationState, CoordinationStatus, Daily, DefinitionProblem,
   DeviceSignInProgress as DevicePollResponse, DeviceSignIn as DeviceStartResponse, DocEntry, EditableEvent, EnvConfig, EventFixed, EventPerson, EventPlan, ExecutionEnvironment, FailureCategory,
   FileEntry, FileSaved, FlowDefinition as Flow, FlowStep, FoldersChanged, GitHubApp, GitHubConnection, GoogleAppSettings, Graph, GraphEdge, GraphNode, HarnessID,

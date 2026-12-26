@@ -173,6 +173,12 @@ const SPEECH = {
   program: { found: '/opt/homebrew/bin/whisper-cli', path: '', model: '', models: [{ path: '/opt/homebrew/share/whisper.cpp/ggml-small.bin', name: 'small', size: 487_601_967 }] },
 };
 
+// Daily backups whose disk is not connected today.
+const BACKUPS = {
+  folder: '/Volumes/Safe/Wallfacer', daily: true, fault: 'gone', failed_at: new Date(Date.now() - 40 * 60_000).toISOString(),
+  last: { file: '/Volumes/Safe/Wallfacer/wallfacer-studio-daily-2026-12-24-090300.zip', at: new Date(Date.now() - 49 * 3_600_000).toISOString(), bytes: 48_211_904, files: 1312 },
+};
+
 const now = () => new Date().toISOString();
 const inLine = (at) => (folder) => ({ status: 'committing', targets: { [folder]: 'main' }, landing: { accepted_at: now(), in: { [folder]: at } } });
 // Two tasks wait for a branch that has gone on here and on the remote.
@@ -432,6 +438,8 @@ export const SCENES = {
   'settings-recording-service': {
     at: '/settings?tab=recording', before: steps(speaks, answers('**/api/speech', { by: 'service', problem: undefined, service: { address: 'https://speech.example.com', model: 'whisper-large', has_key: true } })),
   },
+  'settings-backup': { at: '/settings?tab=backup' },
+  'settings-backup-failed': { at: '/settings?tab=backup', before: answers('**/api/backup', BACKUPS), open: press('Change…') },
   'settings-about': { at: '/settings?tab=about' },
   unknown: { at: '/no-such-page' },
 

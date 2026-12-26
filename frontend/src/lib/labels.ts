@@ -1,7 +1,7 @@
 // The words the console shows for the values the server sends. A screen never
 // prints a value itself. Each table must name every value of its type, so the
 // type check fails when the server gains one.
-import type { Answer, CalendarKind, CalendarProblemCode, EventFixed, FailureCategory, HarnessID, LandingProblem, LandingStep, PreviewEnd, PreviewPhase, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, TaskStatus } from '../api/types.gen';
+import type { Answer, BackupFault, CalendarKind, CalendarProblemCode, EventFixed, FailureCategory, HarnessID, LandingProblem, LandingStep, PreviewEnd, PreviewPhase, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, TaskStatus } from '../api/types.gen';
 
 export type Tone = 'neutral' | 'run' | 'warn' | 'ok' | 'err' | 'pub';
 
@@ -147,6 +147,14 @@ export const SPEECH_PROBLEM: Record<SpeechProblem, string> = {
 
 /** Who writes down what is said. */
 export const SPEECH_BY: Record<SpeechBy, string> = { nobody: 'Nobody yet', program: 'This computer', service: 'A service' };
+
+/** Why there is no backup. */
+export const BACKUP_FAULT: Record<BackupFault, string> = {
+  gone: 'The folder is not there. Connect its disk, or choose another one.',
+  denied: 'Wallfacer may not write into the folder.',
+  full: 'The disk is full.',
+  failed: 'The server log has the reason.',
+};
 
 /** How long the sound of a note stays. */
 export const SOUND_KEEP: Record<SoundKeep, string> = { not: 'Until it is written down', week: '7 days', month: '30 days', note: 'Until I delete it' };
