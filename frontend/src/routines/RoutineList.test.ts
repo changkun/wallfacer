@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from 'vitest';
 import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import type { Task } from '../api/types';
+import { zoneHere } from '../lib/days';
 import { time } from '../lib/format';
 import { useTaskStore } from '../stores/tasks';
 import { useDialogStore } from '../ui/dialog';
@@ -74,7 +75,7 @@ test('a new routine is written in the form of a task and has a name of its own',
   await fill(field('Name'), 'Three ideas');
   await press('Add the routine');
   expect(server.sent('POST /routines')).toEqual([
-    expect.objectContaining({ title: 'Three ideas', prompt: expect.stringContaining('three highest-impact'), daily: { at: '09:00', days: [], zone: 'UTC' }, spawn_flow: 'implement' }),
+    expect.objectContaining({ title: 'Three ideas', prompt: expect.stringContaining('three highest-impact'), daily: { at: '09:00', days: [], zone: zoneHere() }, spawn_flow: 'implement' }),
   ]);
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });

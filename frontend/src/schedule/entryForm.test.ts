@@ -36,7 +36,8 @@ describe('an event', () => {
     };
     const before = entryFormOf(event, { calendar: 'own', uid: 'a', workspace: 'one', remind: 10 });
     expect(eventOf({ ...before, title: 'Weekly' }, { form: before, event })).toMatchObject({ title: 'Weekly', start: event.start, repeat: event.repeat });
-    expect(eventOf({ ...before, from: '08:00', to: '08:30' }, { form: before, event }).repeat).toEqual({ at: '08:00', days: [1], zone: zoneHere() });
+    // Nowhere on Earth is it this many minutes past the hour when the event begins.
+    expect(eventOf({ ...before, from: '08:10', to: '08:40' }, { form: before, event }).repeat).toEqual({ at: '08:10', days: [1], zone: zoneHere() });
   });
 
   // Only those of other calendars go on for days, and the form has the time at which they end.
