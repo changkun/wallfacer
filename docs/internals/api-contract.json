@@ -669,7 +669,7 @@
     },
     {
       "method": "POST",
-      "pattern": "/api/o/{org}/w/{workspace}/files",
+      "pattern": "/api/o/{org}/w/{workspace}/attachments",
       "name": "KeepFile",
       "description": "Keep the body as the file ?name=, until a request that creates a task or sends a message names its ID in files. After seven days it is removed.",
       "tags": [
@@ -678,7 +678,7 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/o/{org}/w/{workspace}/files/{file}",
+      "pattern": "/api/o/{org}/w/{workspace}/attachments/{file}",
       "name": "ServeWaitingFile",
       "description": "A file that waits to be sent. A picture and text are shown by a browser, everything else is a download, and nothing in it runs.",
       "tags": [

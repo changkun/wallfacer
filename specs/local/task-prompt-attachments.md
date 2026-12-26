@@ -104,8 +104,8 @@ browsers do not work under that policy.
 
 | Request | Purpose |
 |---|---|
-| `POST …/files?name=` | Keeps the body as a file that waits, and answers with its id, name, size and type |
-| `GET …/files/{file}` | A file that waits |
+| `POST …/attachments?name=` | Keeps the body as a file that waits, and answers with its id, name, size and type |
+| `GET …/attachments/{file}` | A file that waits |
 | `GET …/tasks/{id}/files/{name}` | A file of a task or of a message to it |
 | `GET …/agent/sessions/{id}/files/{name}` | A file of a chat |
 

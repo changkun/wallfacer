@@ -22,7 +22,7 @@ import (
 // choose sends a file as the console does when somebody drops it, and returns its ID.
 func (a *api) choose(t *testing.T, name, content string) string {
 	t.Helper()
-	rec := a.do(http.MethodPost, "/files?name="+url.QueryEscape(name), content)
+	rec := a.do(http.MethodPost, "/attachments?name="+url.QueryEscape(name), content)
 	wantReply(t, rec, http.StatusCreated, "")
 	return decode[attachment.File](t, rec).ID.String()
 }
@@ -88,7 +88,7 @@ func TestFiles_AreRefusedAsAWhole(t *testing.T) {
 			t.Errorf("%s: there are %d tasks", name, len(all))
 		}
 	}
-	wantReply(t, a.do(http.MethodPost, "/files?name=big.bin", strings.Repeat("x", attachment.MostBytes+1)),
+	wantReply(t, a.do(http.MethodPost, "/attachments?name=big.bin", strings.Repeat("x", attachment.MostBytes+1)),
 		http.StatusRequestEntityTooLarge, "A file can have 25 MB at most.")
 	if left, _ := filepath.Glob(filepath.Join(a.s.DataDir(), "files", "*")); len(left) != 1 {
 		t.Errorf("there are %d files, and one was kept", len(left))
@@ -199,7 +199,7 @@ func TestFiles_AreServedSoThatNothingInThemRuns(t *testing.T) {
 		id := a.choose(t, name, want.content)
 		rec := a.do(http.MethodPost, "/tasks", toJSON(t, map[string]any{"prompt": "p", "files": []string{id}}))
 		task := decode[store.Task](t, rec)
-		for _, path := range []string{"/files/" + id, taskPath(task.ID) + "/files/" + url.PathEscape(name)} {
+		for _, path := range []string{"/attachments/" + id, taskPath(task.ID) + "/files/" + url.PathEscape(name)} {
 			rec := a.do(http.MethodGet, path, "")
 			wantReply(t, rec, http.StatusOK, want.content)
 			head := rec.Header()
@@ -221,8 +221,8 @@ func TestFiles_AreServedSoThatNothingInThemRuns(t *testing.T) {
 	for _, name := range []string{"..%2Ftask.json", "none.txt"} {
 		wantReply(t, a.get(task, "/files/"+name), http.StatusNotFound, "attached_file_not_found")
 	}
-	wantReply(t, a.do(http.MethodGet, "/files/"+uuid.NewString(), ""), http.StatusNotFound, "attached_file_not_found")
-	wantReply(t, a.do(http.MethodGet, "/files/x", ""), http.StatusBadRequest, "invalid_id")
+	wantReply(t, a.do(http.MethodGet, "/attachments/"+uuid.NewString(), ""), http.StatusNotFound, "attached_file_not_found")
+	wantReply(t, a.do(http.MethodGet, "/attachments/x", ""), http.StatusBadRequest, "invalid_id")
 }
 
 // Whoever judges the work, or helps to write what it is about, sees what the person

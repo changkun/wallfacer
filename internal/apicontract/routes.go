@@ -466,12 +466,12 @@ var Routes = []Route{
 	// --- Files for an agent ---
 
 	{
-		Method: http.MethodPost, Pattern: InWorkspace + "/files", Name: "KeepFile",
+		Method: http.MethodPost, Pattern: InWorkspace + "/attachments", Name: "KeepFile",
 		Description: "Keep the body as the file ?name=, until a request that creates a task or sends a message names its ID in files. After seven days it is removed.",
 		Tags:        []string{"files"},
 	},
 	{
-		Method: http.MethodGet, Pattern: InWorkspace + "/files/{file}", Name: "ServeWaitingFile",
+		Method: http.MethodGet, Pattern: InWorkspace + "/attachments/{file}", Name: "ServeWaitingFile",
 		Description: "A file that waits to be sent. A picture and text are shown by a browser, everything else is a download, and nothing in it runs.",
 		Tags:        []string{"files"},
 		KeyInURL:    true,
