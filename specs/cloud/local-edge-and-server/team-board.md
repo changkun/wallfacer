@@ -6,10 +6,12 @@ affects:
   - internal/coordinator/
   - internal/live/
   - internal/server/
+  - internal/store/
   - internal/edge/
   - internal/handler/
   - internal/workspace/
   - frontend/src/server/
+  - frontend/src/task/
   - frontend/src/shell/
   - docs/guide/
 effort: large
@@ -45,7 +47,7 @@ workspace, since when it stands like this, that it needs its person, and leads t
 requests. It can be narrowed to one person or one workspace. Done has what landed in the
 last seven days.
 
-Others can look, and with step 2 write to the person about a task. They cannot start, stop
+Others can look, and write to the person about a task. They cannot start, stop
 or change one. That stays with whoever runs it.
 
 ## Decisions
@@ -76,6 +78,7 @@ also be wrong in the one thing that the page is for: what goes on now.
 | Needs its person | what the notices ask, too | The one thing others wait for. Only that it does and not why: a reason can name files |
 | Since | when it was made, when its agent started, or when it last changed or landed, as on a person's own board | How long |
 | Pull requests | their addresses | The way to the work itself, for those whom the host lets in |
+| What people said about it | the last 20 messages | See [below](#writing-to-a-person-about-a-task) |
 
 Of the workspace its name goes along, and nothing of its folders. Prompts, results,
 output, branches, costs and the reasons of failures stay. The
@@ -125,18 +128,37 @@ that are connected to it.
 
 ## Writing to a person about a task
 
-Step 2. A card opens, and has a field for a message. It goes to the computer of the owner and
-stands there in the conversation of the task, with the name of the one who wrote it.
+Step 2. A card opens, shows what was said about the task, and has a field to write to its
+person. The server passes a message on to the computer that shows the task, which puts it on
+the task. From there it comes back to the page as a part of what is shown.
+
+**What people say about a task is a part of the task.** It is on the computer of its owner
+(`Task.Remarks`) and nowhere else, and all members of the organization see it, as they see
+the title. This way the server still keeps nothing, the page needs no second way to follow a
+conversation, and who comes later sees what was said before. The last 50 messages of a task
+are kept, and others see the last 20 of them.
 
 **The agent does not get it by itself.** It acts on the owner's computer with the owner's
 rights, so a message that reached it directly would let every member run commands there.
-The owner reads it and passes it on with one press, or answers. Members trust each other
-with the work of the organization, not with each other's computers.
+The owner reads it and passes it on: one press puts it into the field for the next message
+to the agent, with the name of who wrote it, and the owner sends it. Members trust each
+other with the work of the organization, not with each other's computers.
 
-The one who wrote is told whether it arrived: the edge answers each message by its ID, and
-without an answer in ten seconds, it was not delivered. An answer of the owner goes back the
-same way and is shown on the card for as long as both are there. The conversation stays with
-the task, on the edge.
+**The owner hears of it** as of work that waits for them: a line on the card, *Needs you* of
+the day, and the notice, when those are on. It counts as read once the open task has shown
+it. It does not make the task wait, and does not change since when it stands as it does.
+
+**The owner answers** in the open task, or on the page of the organization, as from a phone.
+Their computer has to be connected for that, too.
+
+**The one who wrote is told whether it arrived.** The computer answers each message by its
+ID. Without an answer in ten seconds, or when the connection ends before, the page says that
+it may not have arrived, and the text stays in the field.
+
+Two frames are new: `remark` goes to the computer, and `remark-taken` comes back. The server
+writes the ID and the name of the member into the first, so nobody can write in the name of
+somebody else. What a card shows of the conversation comes from the owner's computer,
+though: an owner who changes the program can show words that nobody wrote.
 
 ## Assumptions
 
@@ -166,6 +188,9 @@ the task, on the edge.
   was removed, at most 15 seconds later.
 - A computer that disconnects takes its part with it, and one that comes back brings it.
 - A frame with an address that is a script, or a status nobody knows, does no harm.
+- A message arrives at the task and at no agent. One about a task that is not shown, or of
+  another organization, arrives nowhere.
+- A computer that does not answer, or goes away meanwhile, is said to the one who writes.
 
 ## What this changes in earlier decisions
 
