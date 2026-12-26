@@ -23,7 +23,7 @@ const language = markdown({
   completeHTMLTags: false,
 });
 
-const colors = syntaxHighlighting(HighlightStyle.define([...CODE_COLORS, { tag: tags.processingInstruction, color: 'var(--ink-4)' }]));
+const colors = syntaxHighlighting(HighlightStyle.define([...CODE_COLORS, { tag: tags.processingInstruction, color: 'var(--ink-3)' }]));
 
 const FORMAT_KEYS = ['strong', 'em', 'strike', 'code', 'link', 'numbers', 'bullets', 'quote'] as const satisfies Format[];
 const formatKeys = FORMAT_KEYS.map((id) => ({
