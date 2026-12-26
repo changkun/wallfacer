@@ -22,6 +22,15 @@ const steps = (...all) => async (page) => { for (const s of all) await s(page); 
 const search = keys('ControlOrMeta+k');
 const write = (text) => (page) => page.getByRole('textbox', { name: 'Message', exact: true }).fill(text);
 
+// Files are chosen, not typed. The picture is one of the page itself.
+const attach = async (page) => {
+  await page.getByLabel('Files to add').last().setInputFiles([
+    { name: 'the week as it should be.png', mimeType: 'image/png', buffer: await page.screenshot() },
+    { name: 'export.log', mimeType: 'text/plain', buffer: Buffer.from('12:04 wrote 41 lines\n') },
+  ]);
+  await button(page, 'Remove export.log').waitFor();
+};
+
 // On a phone the list of the chats is behind a button.
 const chatList = async (page) => {
   await page.getByRole('region', { name: 'Chat', exact: true }).waitFor(); // isVisible does not wait
@@ -312,6 +321,7 @@ export const SCENES = {
   'file-changed': { at: '/board', open: steps(openFile, changeBoth) },
   'task-prompts': { at: '/board', open: steps(press('Files'), press(/^Task prompts/)) },
   'new-task': { at: '/board', open: steps(keys('n'), press(/^More options/)) },
+  'new-task-files': { at: '/board', open: steps(keys('n'), (page) => page.getByRole('textbox', { name: 'What the agent should do' }).fill('The export leaves out the last day. See the picture.'), attach) },
   trash: { at: '/board', open: press('Trash') },
   archive: { at: '/board', open: steps(press(/^Archived tasks/), (page) => button(page, /^Archived tasks/).scrollIntoViewIfNeeded()) },
   automation: { at: '/board', open: press(/^Automation/) },
@@ -338,6 +348,7 @@ export const SCENES = {
   'task-paused': { at: task(TASK.running, 'overview'), before: talking, open: (page) => page.getByText('Paused after 5 turns').first().waitFor() },
   'task-running': { at: task(TASK.signOut, 'activity') },
   'task-message': { at: task(TASK.signOut, 'overview'), open: (page) => page.getByRole('textbox', { name: 'Message to the agent' }).scrollIntoViewIfNeeded() },
+  'task-reply-files': { at: task(TASK.csv, 'overview'), open: attach },
   'task-review': { at: task(TASK.csv, 'verification'), open: (page) => page.locator('.debate').last().scrollIntoViewIfNeeded() },
   'task-review-unfinished': { at: task(TASK.running, 'verification') },
   'task-failed': { at: task(TASK.tags) },
@@ -363,6 +374,7 @@ export const SCENES = {
   'chat-failed': { at: '/chat', open: steps(chatList, press('Links in the docs')) },
   'chat-running': { at: '/chat', before: answering, open: steps(chatList, press(/^Columns of the export/)) },
   'chat-waiting': { at: '/chat', before: answering, open: steps(write('And who may read it?'), keys('Enter')) },
+  'chat-files': { at: '/chat', before: answering, open: steps(write('And this one?'), attach) },
   'chat-commands': { at: '/chat', open: write('/') },
   'chat-list': { at: '/chat', open: press('Show the chats'), narrow: true },
   notes: { at: '/notes' },

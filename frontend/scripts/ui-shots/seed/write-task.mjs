@@ -112,6 +112,14 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
     auto_retry_budget: { container_crash: 2, sync_error: 2, worktree_setup: 1 },
   };
 
+  if (story.files) {
+    mkdirSync(join(dir, 'files'));
+    task.files = Object.entries(story.files).map(([name, content], i) => {
+      writeFileSync(join(dir, 'files', name), content);
+      return { id: `${story.id.slice(0, -1)}${i}`, name, size: Buffer.byteLength(content), type: 'text/csv' };
+    });
+  }
+
   if (turns.length) {
     move('', story.routine ? 'in_progress' : 'backlog', story.routine ? 'system' : 'user');
     span('container_run', 'title', 3, () => { spend(1, 'title', 0.002); });

@@ -2,7 +2,7 @@
 // write-task.mjs turns into the files of the server. `at` is when it was made,
 // the minutes of its turns say how long the agents worked, and `pause` how long
 // the task then waited for its user. A turn that is `beside` began with the one
-// before it.
+// before it. `files` came with its prompt: the name of each and what is in it.
 //
 // A step is a kind and its parts: ['say', text], ['read', file], ['search', text,
 // folder], ['run', command, what it is for], ['edit', file, old, new],
@@ -60,6 +60,7 @@ const TODAY = [
   {
     id: TASK.csv, title: 'Export the week as CSV', status: 'waiting', at: minutesAgo(150), prompt: 'Add `tally export`, which prints the hours of this week as CSV: one line for each day and project.\n\nThe hours must be the ones that `tally week` prints.',
     criteria: '- Names with commas and quotes stay as they are.\n- The hours equal those of `tally week`.', tags: ['reports', 'priority:high', 'impact:4'], fields: { spec_source_path: 'specs/reports/csv-export.md' },
+    files: { 'the week by hand.csv': 'day,project,hours\n2026-03-02,website,3.25\n2026-03-02,"Rail, north",4.50\n2026-03-03,website,6.00\n' },
     turns: [
       {
         minutes: 21, cost: 1.12, pause: 5, answer: text('csv-answer'),
