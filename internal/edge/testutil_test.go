@@ -12,8 +12,10 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"latere.ai/x/pkg/metrics"
+	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/edge/edgetest"
@@ -53,10 +55,13 @@ func writeFile(t *testing.T, path, content string) {
 	}
 }
 
-// newHandler returns the handler of these workspaces, which the test closes.
+// newHandler returns the handler of these workspaces, which the test closes when it ends.
 func newHandler(t *testing.T, m *workspace.Manager, r runner.Interface, configDir string) *handler.Handler {
 	h := handler.NewHandler(m, r, configDir, metrics.NewRegistry())
-	t.Cleanup(h.Close)
+	t.Cleanup(func() { // before the files of the test are removed
+		h.Close()
+		waittest.For(t, 10*time.Second, func() bool { return len(h.PendingBackground()) == 0 })
+	})
 	return h
 }
 

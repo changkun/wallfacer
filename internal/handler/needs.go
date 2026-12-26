@@ -62,7 +62,8 @@ func readWishes(envFile string) wishes {
 }
 
 // SetCrier has the person told over say when work needs them. Without it nobody is,
-// as on a server for several people, which has nobody to tell.
+// as on a server for several people, which has nobody to tell. It is called before
+// [Handler.StartAutomation], like everything that a board needs from its start.
 func (h *Handler) SetCrier(say func(context.Context, notice.Notice)) { h.crier = say }
 
 // startNeedsWatcher tells the person when work of the board begins to need them.

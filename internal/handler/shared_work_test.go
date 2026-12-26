@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
@@ -99,13 +100,20 @@ func (a *api) show(t *testing.T, shown string) {
 
 func shows(t *testing.T, test func(t *testing.T, a *api, others *team)) {
 	t.Helper()
+	listensAndShows(t, `{}`, func(t *testing.T, a *api, others *team, _ func() []notice.Notice) { test(t, a, others) })
+}
+
+// listensAndShows is shows for a person who wants to be told what the settings name.
+func listensAndShows(t *testing.T, settings string, test func(t *testing.T, a *api, others *team, told func() []notice.Notice)) {
+	t.Helper()
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		a := newManagedAPI(t, t.TempDir())
+		told := a.listens(t, settings)
 		wantReply(t, a.do(http.MethodPut, "/api/workspaces/"+a.ws, `{"name":"parser"}`), http.StatusOK, `"shown":false`)
 		others := a.joins(t)
 		a.automate(t)
-		test(t, a, others)
+		test(t, a, others, told)
 	})
 }
 

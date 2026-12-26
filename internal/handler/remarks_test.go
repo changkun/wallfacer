@@ -27,8 +27,7 @@ func (a *api) says(t *testing.T, task uuid.UUID, text string) (taken bool) {
 // What others say about a task comes back to them with the task, needs its person until
 // they have seen it, and changes nothing about the work.
 func TestRemarks_ReachThePerson(t *testing.T) {
-	shows(t, func(t *testing.T, a *api, others *team) {
-		told := a.listens(t, `{"notify_waiting":true}`)
+	listensAndShows(t, `{"notify_waiting":true}`, func(t *testing.T, a *api, others *team, told func() []notice.Notice) {
 		id := a.makes(t, "add a parser", store.TaskStatusBacklog)
 		a.show(t, "true")
 		others.one(t)
