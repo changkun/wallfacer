@@ -129,7 +129,7 @@ section.film { margin-top: 72px; }
 .heading { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 56px; }
 .heading h2 { margin: 0; }
 .heading p { color: var(--ink-2); }
-.switches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 28px; margin-top: 24px; }
+.switches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 28px; margin-top: 24px; }
 .switches label { display: grid; grid-template-columns: 38px 1fr; gap: 12px; padding: 9px 0; cursor: pointer; }
 .switches b { display: block; line-height: 22px; }
 .switches small { display: block; color: var(--ink-2); font-size: 14px; line-height: 1.45; }
@@ -142,12 +142,9 @@ section.film { margin-top: 72px; }
 .wall { margin-top: 20px; }
 .bricks { display: grid; grid-template-columns: repeat(12, 1fr); gap: 7px; padding: 7px; border-radius: 8px; background: var(--mortar); }
 .bricks li { grid-column: span 4; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; min-height: 92px; padding: 13px 15px; border-radius: 4px; background: var(--card); transition: background 0.25s, color 0.25s; }
-.bricks li:nth-child(1) { grid-column: span 4; }
-.bricks li:nth-child(2) { grid-column: span 3; }
-.bricks li:nth-child(3) { grid-column: span 5; }
-.bricks li:nth-child(4) { grid-column: span 5; }
-.bricks li:nth-child(5) { grid-column: span 4; }
-.bricks li:nth-child(6) { grid-column: span 3; }
+.bricks li:nth-child(1), .bricks li:nth-child(4), .bricks li:nth-child(6) { grid-column: span 3; }
+.bricks li:nth-child(2) { grid-column: span 2; }
+.bricks li:nth-child(7) { grid-column: span 5; }
 .bricks b { line-height: 1.3; }
 .by { font-size: 14px; color: var(--ink-2); }
 .by > span { display: none; }
@@ -285,6 +282,7 @@ section.film { margin-top: 72px; }
   .bricks li:nth-child(n) { grid-column: span 6; }
   .bricks li:nth-child(4n + 1), .bricks li:nth-child(4n) { grid-column: span 7; }
   .bricks li:nth-child(4n + 2), .bricks li:nth-child(4n + 3) { grid-column: span 5; }
+  .bricks li:last-child { grid-column: span 12; }
 }
 @media (max-width: 640px) {
   .wide { width: calc(100% - 36px); }
