@@ -16,8 +16,9 @@ import (
 	"latere.ai/x/wallfacer/internal/backup"
 )
 
-// Another program can have a file for itself, as a virus scanner has it for a moment. A
-// backup waits for it, and says so when the file never comes free.
+// While a program deletes a file, as the server does with its own, Windows lets nobody read
+// it who does not allow for that, and Go does not. A backup waits for it, and says so when
+// the file never comes free.
 func TestABackupWaitsForAFileThatIsBusy(t *testing.T) {
 	const second = time.Second
 	for _, c := range []struct {
@@ -37,7 +38,7 @@ func TestABackupWaitsForAFileThatIsBusy(t *testing.T) {
 			}
 			to := filepath.Join(t.TempDir(), "b.zip")
 			synctest.Test(t, func(t *testing.T) {
-				file, err := windows.CreateFile(name, windows.GENERIC_READ, 0, nil, windows.OPEN_EXISTING, 0, 0)
+				file, err := windows.CreateFile(name, windows.DELETE, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, nil, windows.OPEN_EXISTING, 0, 0)
 				if err != nil {
 					t.Fatal(err)
 				}
