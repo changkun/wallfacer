@@ -2120,10 +2120,24 @@ export interface SpecCommentEvent {
   comment?: SpecComment;
   /** op == sync */
   threads?: Thread[];
+  /**
+   * People are the authors in the threads of an event from the coordinator, by their
+   * AuthorSub. Whoever the server does not know is missing, and an older one sends
+   * nobody. What an instance sends here is not read.
+   */
+  people?: Record<string, SpecCommentPerson>;
 }
 
 export interface SpecCommentList {
   threads: SpecCommentThread[] | null;
+  /** People are the authors that the server has named, by their id. */
+  people: Record<string, SpecCommentPerson> | null;
+}
+
+/** Person is who wrote a comment, as the server that keeps the comments knows them. */
+export interface SpecCommentPerson {
+  name: string;
+  picture?: string;
 }
 
 /**

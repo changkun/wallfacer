@@ -7,7 +7,7 @@ export type {
   FileEntry, FileSaved, FlowDefinition as Flow, FlowStep, FoldersChanged, GitHubApp, GitHubConnection, GoogleAppSettings, Graph, GraphEdge, GraphNode, HarnessID,
   Invitation, Message, MessageTopic, Morning, Notice, OrganizationChoice, OrganizationMember, OrganizationPlace, OrganizationShipping, OrganizationSwitch, PlannedEvent, Profile, Question, Remark, RetryRecord, ReviewOutcome, Role, Sender,
   SandboxActivity, SandboxTestResponse, ServerSettings as ServerConfig, SignInAddress, SignInFailure, SignInIdentity, SignInPage, SignInService,
-  SpanResult, SpecComment, SpecCommentList, SpecCommentThread,
+  SpanResult, SpecComment, SpecCommentList, SpecCommentPerson, SpecCommentThread,
   SpecDispatchResult, SpecGroup, SpecHeader, SpecIndex, SpecNode, SpecProgress, SpecRefusal, SpecStaleCandidate, SpecStaleCandidates,
   SpecStaleDismissed, SpecStatus, SpecTransitionResult, SpecTree, SpecUndispatchResult, SystemPrompt as SystemPromptTemplate, Task, TaskCommit, TaskCounts,
   TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskPromptEntry, TaskRecord, TasksArchived, TaskStatus, TasksUnarchived, TaskUsage, TeamPerson, TeamWorkspaceGone,

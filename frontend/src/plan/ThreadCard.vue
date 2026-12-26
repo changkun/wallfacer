@@ -8,6 +8,7 @@ import { useNow } from '../lib/useNow';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
+import PersonMark from '../ui/PersonMark.vue';
 import CommentForm from './CommentForm.vue';
 import { useCommentStore } from './comments';
 import { conversation, initials, isResolved } from './threads';
@@ -31,7 +32,7 @@ const settle = useAction(() => comments.file(props.thread, resolved.value ? 'reo
 <template>
   <article class="thread" :class="{ 'is-open': open, 'is-resolved': resolved }">
     <button type="button" class="thread__head" :aria-expanded="open" @click="emit('toggle')">
-      <span class="thread__face" :class="{ 'is-me': starter.me }" aria-hidden="true">{{ initials(starter.name) }}</span>
+      <PersonMark class="thread__face" :class="{ 'is-me': starter.me }" :name="starter.name" :picture="starter.picture" :initials="initials(starter.name)" />
       <span class="thread__who">{{ starter.name }}</span>
       <span v-if="resolved" class="thread__note">Resolved</span>
       <span v-if="!open && said.length > 1" class="thread__note" :title="`${said.length} comments`">{{ said.length }}</span>
@@ -81,20 +82,11 @@ const settle = useAction(() => comments.file(props.thread, resolved.value ? 'reo
   text-align: left;
   cursor: pointer;
 }
-.thread__face {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
+.thread .thread__face {
   background: var(--tint-neutral);
   color: var(--ink-2);
-  font-size: var(--fs-9);
-  font-weight: var(--fw-medium);
 }
-.thread__face.is-me {
+.thread .thread__face.is-me {
   background: var(--accent-soft);
   color: var(--accent-ink);
 }

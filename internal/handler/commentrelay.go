@@ -8,6 +8,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"log/slog"
+	"maps"
 	"slices"
 	"sync"
 
@@ -31,6 +32,7 @@ var ErrCoordinatorUnavailable = errors.New("coordination unavailable")
 type CommentRelay struct {
 	mu      sync.RWMutex
 	threads map[string]map[string]speccomment.Thread // repo -> thread id -> thread
+	people  map[string]speccomment.Person            // by the author ids in the threads
 	subs    map[int]chan speccomment.Event
 	nextSub int
 
@@ -43,6 +45,7 @@ type CommentRelay struct {
 func NewCommentRelay() *CommentRelay {
 	return &CommentRelay{
 		threads: make(map[string]map[string]speccomment.Thread),
+		people:  make(map[string]speccomment.Person),
 		subs:    make(map[int]chan speccomment.Event),
 		log:     slog.Default(),
 	}
@@ -78,6 +81,7 @@ func (r *CommentRelay) HandleInbound(data []byte) {
 func (r *CommentRelay) apply(ev speccomment.Event) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	maps.Copy(r.people, ev.People)
 	switch ev.Op {
 	case speccomment.OpSync:
 		m := make(map[string]speccomment.Thread, len(ev.Threads))
@@ -100,11 +104,12 @@ func (r *CommentRelay) apply(ev speccomment.Event) {
 	}
 }
 
-// Forget drops the threads. They were for the login that they came with.
+// Forget drops the threads and their authors. They were for the login that they came with.
 func (r *CommentRelay) Forget() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	clear(r.threads)
+	clear(r.people)
 }
 
 // ThreadsForRepo returns a snapshot of the cached threads for a repo, sorted by
@@ -120,6 +125,19 @@ func (r *CommentRelay) ThreadsForRepo(repo string) []speccomment.Thread {
 	}
 	slices.SortFunc(out, func(a, b speccomment.Thread) int { return cmp.Compare(a.ID, b.ID) })
 	return out
+}
+
+// Authors returns whoever of the authors of the threads the server has named.
+func (r *CommentRelay) Authors(threads []speccomment.Thread) map[string]speccomment.Person {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	named := make(map[string]speccomment.Person)
+	for _, id := range speccomment.Authors(threads...) {
+		if p, ok := r.people[id]; ok {
+			named[id] = p
+		}
+	}
+	return named
 }
 
 // Submit forwards a browser-initiated op to the coordinator. The coordinator is

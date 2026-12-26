@@ -47,6 +47,8 @@ type specCommentThread struct {
 //ts:export SpecCommentList
 type specCommentList struct {
 	Threads []specCommentThread `json:"threads"`
+	// People are the authors that the server has named, by their id.
+	People map[string]speccomment.Person `json:"people"`
 }
 
 // ListSpecComments returns the comment threads for every repo the visible
@@ -57,17 +59,19 @@ type specCommentList struct {
 func (b *Board) ListSpecComments(w http.ResponseWriter, _ *http.Request) {
 	relay := b.commentRelay
 	if relay == nil {
-		writeCommentJSON(w, specCommentList{Threads: []specCommentThread{}})
+		writeCommentJSON(w, specCommentList{Threads: []specCommentThread{}, People: map[string]speccomment.Person{}})
 		return
 	}
-	repoToRoot := b.repoRoots()
+	var all []speccomment.Thread
 	out := []specCommentThread{}
-	for repo, root := range repoToRoot {
-		for _, t := range relay.ThreadsForRepo(repo) {
+	for repo, root := range b.repoRoots() {
+		threads := relay.ThreadsForRepo(repo)
+		all = append(all, threads...)
+		for _, t := range threads {
 			out = append(out, repositionThread(t, root))
 		}
 	}
-	writeCommentJSON(w, specCommentList{Threads: out})
+	writeCommentJSON(w, specCommentList{Threads: out, People: relay.Authors(all)})
 }
 
 // writeCommentJSON writes v as a JSON 200 response.

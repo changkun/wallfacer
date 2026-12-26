@@ -276,3 +276,37 @@ func TestCommentRoute_WithoutCoordination(t *testing.T) {
 	wantResponse(t, callRoute(t, h.SubmitSpecComment, http.MethodPost, "/api/spec-comments", "{}"), http.StatusServiceUnavailable, "spec_comments_unavailable")
 	wantResponse(t, callRoute(t, h.StreamSpecComments, http.MethodGet, "/api/spec-comments/stream", ""), http.StatusServiceUnavailable, "spec_comments_unavailable")
 }
+
+// The names of the server come with the comments, and those of a login are gone with it.
+func TestCommentRoute_NamesTheAuthors(t *testing.T) {
+	t.Parallel()
+	f := newCommentFixture(t)
+	names := func() map[string]speccomment.Person {
+		rec := callRoute(t, f.h.ListSpecComments, http.MethodGet, "/api/spec-comments", "")
+		return decodeResponse[struct {
+			People map[string]speccomment.Person `json:"people"`
+		}](t, rec).People
+	}
+	thread := speccomment.Thread{ID: "t", WorkspaceID: commentRepo, SpecPath: "specs/a.md", AuthorSub: "p-1", Comments: []speccomment.Comment{{AuthorSub: "p-1"}}}
+	f.relay.HandleInbound(frame(speccomment.Event{
+		Op: speccomment.OpSync, Repo: commentRepo, Threads: []speccomment.Thread{thread},
+		People: map[string]speccomment.Person{"p-1": {Name: "Bo"}, "p-3": {Name: "Not here"}},
+	}))
+	if got := names(); len(got) != 1 || got["p-1"].Name != "Bo" {
+		t.Errorf("people = %+v, want only the author", got)
+	}
+	thread.Comments = append(thread.Comments, speccomment.Comment{AuthorSub: "p-2"})
+	f.relay.HandleInbound(frame(speccomment.Event{
+		Op: speccomment.OpReply, Repo: commentRepo, Thread: &thread,
+		People: map[string]speccomment.Person{"p-1": {Name: "Bo Li"}, "p-2": {Name: "Cy", Picture: "https://example.com/cy.png"}},
+	}))
+	if got := names(); len(got) != 2 || got["p-1"].Name != "Bo Li" || got["p-2"].Picture != "https://example.com/cy.png" {
+		t.Errorf("people = %+v after an answer, want both with their newest names", got)
+	}
+
+	f.relay.Forget()
+	f.relay.HandleInbound(frame(speccomment.Event{Op: speccomment.OpSync, Repo: commentRepo, Threads: []speccomment.Thread{thread}}))
+	if got := names(); len(got) != 0 {
+		t.Errorf("people = %+v, want nobody: they came with another login", got)
+	}
+}

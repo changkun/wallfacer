@@ -5,7 +5,7 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { api } from '../api/client';
-import type { CoordinationOptIn, CoordinationState, CoordinationStatus, SpecCommentList, SpecCommentThread } from '../api/types';
+import type { CoordinationOptIn, CoordinationState, CoordinationStatus, SpecCommentList, SpecCommentPerson, SpecCommentThread } from '../api/types';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
 import { inWorkspace } from '../stores/openWorkspace';
@@ -16,6 +16,7 @@ export const useCommentStore = defineStore('specComments', () => {
   const config = useConfigStore();
 
   const threads = ref<SpecCommentThread[]>([]);
+  const named = ref<Record<string, SpecCommentPerson>>({});
   const status = ref<CoordinationStatus | null>(null);
 
   /** The server that this computer is connected to, and as whom. Nobody needs a sign-in then. */
@@ -44,7 +45,9 @@ export const useCommentStore = defineStore('specComments', () => {
       return;
     }
     try {
-      threads.value = (await api<SpecCommentList>('GET', inWorkspace('/spec-comments'))).threads ?? [];
+      const list = await api<SpecCommentList>('GET', inWorkspace('/spec-comments'));
+      threads.value = list.threads ?? [];
+      named.value = list.people ?? {};
       failed.value = '';
     } catch (e) {
       failed.value = `The comments could not be loaded. ${reason(e)}`;
@@ -62,14 +65,15 @@ export const useCommentStore = defineStore('specComments', () => {
     if (joined.value) return { id: joined.value.person_id, name: joined.value.person };
     return { id: auth.me?.principal_id, name: auth.me?.name };
   });
-  // The server knows people only by an ID, which says nothing to a person.
-  const people = computed(() => {
+  // An older server names nobody, and an ID says nothing to a person.
+  const nameless = computed(() => {
     const said = threads.value.flatMap((t) => [t, ...t.comments ?? []]).sort((a, b) => a.created_at.localeCompare(b.created_at));
-    return [...new Set(said.map((s) => s.author_sub))].filter((id) => id !== me.value.id);
+    return [...new Set(said.map((s) => s.author_sub))].filter((id) => id !== me.value.id && !named.value[id]);
   });
-  function authorOf(id: string): { name: string; me: boolean } {
-    if (id && id === me.value.id) return { name: me.value.name || 'You', me: true };
-    return { name: `Person ${people.value.indexOf(id) + 1}`, me: false };
+  function authorOf(id: string): { name: string; picture?: string; me: boolean } {
+    const picture = named.value[id]?.picture;
+    if (id && id === me.value.id) return { name: me.value.name || 'You', picture, me: true };
+    return { name: named.value[id]?.name || `Person ${nameless.value.indexOf(id) + 1}`, picture, me: false };
   }
 
   const send = (body: Record<string, unknown>) => api('POST', inWorkspace('/spec-comments'), body);

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import type { SpecCommentThread } from '../api/types';
+import type { SpecCommentPerson, SpecCommentThread } from '../api/types';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
 import { alerts, control, FakeStream, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn } from '../../tests/page';
@@ -12,11 +12,13 @@ const WS = '/home/ada/shop';
 const POST = 'POST /spec-comments';
 const joined = { server: 'https://wallfacer.example.com', person_id: 'p-1', person: 'Ada', organization: 'Acme' };
 let threads: SpecCommentThread[];
+let people: Record<string, SpecCommentPerson>;
 let status: Record<string, unknown>;
 let answers: Record<string, unknown>;
 let server: ReturnType<typeof serve>;
 beforeEach(() => {
   threads = [aThread({ line: 3 })];
+  people = {};
   status = { available: true, opted_in: true, signed_in: true, connected: true, state: 'connected' };
 });
 
@@ -30,7 +32,7 @@ async function open(options: { auth?: boolean; me?: unknown; wide?: boolean } = 
     'GET /explorer/file': '---\ntitle: x\n---\n\nIntro.\n\nThe cart is emptied.\n\nLast.\n',
     'GET /api/auth/me': options.me ?? null,
     'GET /api/coordination/status': () => status,
-    'GET /spec-comments': () => ({ threads }),
+    'GET /spec-comments': () => ({ threads, people }),
     [POST]: {},
   };
   server = serve(answers);
@@ -119,6 +121,16 @@ describe('who can comment', () => {
 });
 
 describe('a thread', () => {
+  it('has the names and pictures of the server, also in the answers', async () => {
+    status.joined = joined;
+    const said = (id: string, author_sub: string) => ({ id, author_sub, body: id, created_at: '2026-12-01T10:00:00Z' }) as never;
+    threads = [aThread({ line: 3, author_sub: 'p-2', comments: [said('c1', 'p-2'), said('c2', 'p-1'), said('c3', 'p-3'), said('c4', 'p-9')] })];
+    people = { 'p-1': { name: 'Somebody else' }, 'p-2': { name: 'Bo Li', picture: 'https://example.com/bo.png' }, 'p-3': { name: 'Cy' } };
+    await open();
+    await press(/^Bo Li/);
+    expect([...card().querySelectorAll('.thread__who')].map((who) => who.textContent)).toEqual(['Bo Li', 'Ada', 'Cy', 'Person 1']);
+    expect(card().querySelector('.thread__head img')!.getAttribute('src')).toBe('https://example.com/bo.png');
+  });
   it('tells people apart without showing their IDs', async () => {
     threads = [aThread({ id: 'a', line: 1, author_sub: 'x-1', comments: null }), aThread({ id: 'b', line: 3, author_sub: 'y-2', comments: null }), aThread({ id: 'c', line: 5, author_sub: 'x-1', comments: null })];
     await open();
