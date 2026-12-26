@@ -4,6 +4,7 @@
 package production_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -71,13 +72,13 @@ type office struct {
 
 func newOffice(t *testing.T) *office {
 	o := &office{data: t.TempDir(), keys: &keys{kept: map[string]string{}}}
-	o.Desk = production.Open(o.data, o.keys.of)
+	o.Desk = production.Open(t.Context(), o.data, o.keys.of)
 	return o
 }
 
 // again is the office after a restart.
-func (o *office) again() *office {
-	return &office{o.data, o.keys, production.Open(o.data, o.keys.of)}
+func (o *office) again(t *testing.T) *office {
+	return &office{o.data, o.keys, production.Open(t.Context(), o.data, o.keys.of)}
 }
 
 func (o *office) connect(t *testing.T, s production.Source, key string) production.Source {
@@ -338,7 +339,11 @@ func TestAPersonIsToldOnceOfWhatIsNew(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return titles(faults)
+		var all []string
+		for _, n := range faults {
+			all = append(all, n.Title)
+		}
+		return all
 	}
 	if got := untold(o); len(got) != 0 {
 		t.Errorf("told of %q, which was wrong before", got)
@@ -351,7 +356,7 @@ func TestAPersonIsToldOnceOfWhatIsNew(t *testing.T) {
 	if got := untold(o); !slices.Equal(got, []string{"new"}) {
 		t.Errorf("told of %q", got)
 	}
-	o = o.again()
+	o = o.again(t)
 	if got := untold(o); len(got) != 0 {
 		t.Errorf("told of %q again after a restart", got)
 	}
@@ -363,7 +368,7 @@ func TestAPersonIsToldOnceOfWhatIsNew(t *testing.T) {
 	if err := o.Forget(source.ID); err != nil {
 		t.Fatal(err)
 	}
-	if states, err := o.again().Read(t.Context(), 0); err != nil || len(states) != 0 {
+	if states, err := o.again(t).Read(t.Context(), 0); err != nil || len(states) != 0 {
 		t.Errorf("after the source was forgotten: %+v, %v", states, err)
 	}
 	if err := o.Forget(source.ID); !errors.Is(err, production.ErrUnknown) {
@@ -405,4 +410,39 @@ func TestOneAnswerIsForAll(t *testing.T) {
 	if n := len(service.Asked()); n != 1 {
 		t.Errorf("%d questions, want 1", n)
 	}
+}
+
+// A page that is closed, or that wants to be there soon, does not wait for a slow source.
+// What the source says is there for the next one.
+func TestASlowSourceKeepsNobodyWaiting(t *testing.T) {
+	t.Parallel()
+	answer, asked := make(chan struct{}), make(chan struct{}, 8)
+	var slow atomic.Bool
+	app := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if slow.Load() {
+			asked <- struct{}{}
+			<-answer
+		}
+	}))
+	defer app.Close()
+	o := newOffice(t)
+	open, shut := context.WithCancel(t.Context())
+	o.Desk = production.Open(open, o.data, o.keys.of)
+	o.connect(t, production.Source{Kind: production.Address, Address: app.URL}, "")
+	slow.Store(true)
+
+	soon, leave := context.WithCancel(t.Context())
+	go func() {
+		<-asked
+		leave()
+	}()
+	if states, err := o.Read(soon, 0); err != nil || len(states) != 1 || !states[0].At.IsZero() {
+		t.Errorf("a page that left has %+v, %v", states, err)
+	}
+	close(answer)
+	if states, err := o.Read(t.Context(), time.Hour); err != nil || states[0].At.IsZero() {
+		t.Errorf("the next one has %+v, %v", states, err)
+	}
+	shut()
+	o.Wait()
 }

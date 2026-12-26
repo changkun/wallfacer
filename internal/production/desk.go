@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"latere.ai/x/pkg/pubsub"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonfile"
 )
@@ -47,9 +48,14 @@ type Keeper interface {
 type Desk struct {
 	kept jsonfile.Kept[book]
 	key  func(source string) Keeper
+	open context.Context // the end of it ends the questions
+	asks sync.WaitGroup
 
 	mu    sync.Mutex
 	asked map[string]*asked // by source
+
+	// changed is told when a source has said something else than before.
+	changed *pubsub.Hub[struct{}]
 }
 
 // book is what is on the disk. The maps have the name that nameOf gives a fault.
@@ -61,17 +67,19 @@ type book struct {
 
 func nameOf(source, fault string) string { return source + " " + fault }
 
-// Open returns the desk of the workspace whose data is in the folder data. key gives the
-// place for the key of a source.
-func Open(data string, key func(source string) Keeper) *Desk {
-	return &Desk{kept: jsonfile.Kept[book]{Path: filepath.Join(data, "production.json")}, key: key, asked: map[string]*asked{}}
+// Open returns the desk of the workspace whose data is in the folder data, until ctx ends.
+// key gives the place for the key of a source.
+func Open(ctx context.Context, data string, key func(source string) Keeper) *Desk {
+	return &Desk{kept: jsonfile.Kept[book]{Path: filepath.Join(data, "production.json")}, key: key, open: ctx, asked: map[string]*asked{}, changed: pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0))}
 }
+
+// Wait returns when no source is being asked any more. It is called after the context of
+// the desk has ended.
+func (d *Desk) Wait() { d.asks.Wait() }
 
 // asked is one source with its last answer.
 type asked struct {
-	// asking has room for one question. A lock would do, but whoever waits for it could not
-	// leave when their page is closed.
-	asking chan struct{}
+	asking sync.Mutex // held during a question, which are asked one after the other
 	reader reader
 
 	mu     sync.Mutex
@@ -105,7 +113,8 @@ func (d *Desk) Has() (bool, error) {
 }
 
 // Read returns all sources, with answers that are not older than age as far as they can be
-// asked now.
+// asked now. When ctx ends before the answers are there, it returns those of before, and the
+// next one has the new ones.
 func (d *Desk) Read(ctx context.Context, age time.Duration) ([]State, error) {
 	kept, err := d.kept.View()
 	if err != nil {
@@ -120,12 +129,55 @@ func (d *Desk) Read(ctx context.Context, age time.Duration) ([]State, error) {
 				states[i] = State{Source: s, Err: err}
 				return
 			}
-			at.ask(ctx, s, age)
+			d.await(ctx, func(open context.Context) {
+				if at.ask(open, s, age) {
+					d.changed.Publish(struct{}{})
+				}
+			})
 			states[i] = at.state(s, kept.Aside)
 		})
 	}
 	all.Wait()
 	return states, nil
+}
+
+// Last returns all sources with what they said last, without asking them.
+func (d *Desk) Last() ([]State, error) {
+	kept, err := d.kept.View()
+	if err != nil {
+		return nil, err
+	}
+	states := make([]State, len(kept.Sources))
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for i, s := range kept.Sources {
+		states[i] = State{Source: s}
+		if at, ok := d.asked[s.ID]; ok {
+			states[i] = at.state(s, kept.Aside)
+		}
+	}
+	return states, nil
+}
+
+// Watch returns a channel that gets something each time that what the sources say, or what
+// the person wants to see of it, is not the same any more. stop ends that.
+func (d *Desk) Watch() (changed <-chan struct{}, stop func()) {
+	id, changed := d.changed.SubscribeWake()
+	return changed, func() { d.changed.UnsubscribeWake(id) }
+}
+
+// await runs fn, which asks a source, and returns when it is done or ctx ends. What the
+// source says is for everybody, so it is not given up with the page that asked.
+func (d *Desk) await(ctx context.Context, fn func(open context.Context)) {
+	done := make(chan struct{})
+	d.asks.Go(func() {
+		defer close(done)
+		fn(d.open)
+	})
+	select {
+	case <-done:
+	case <-ctx.Done():
+	}
 }
 
 // of returns what is known of a source, with a reader that has its key.
@@ -139,29 +191,20 @@ func (d *Desk) of(s Source) (*asked, error) {
 	if err != nil {
 		return nil, problem(Refused, "read the key: %w", err)
 	}
-	at := &asked{asking: make(chan struct{}, 1), reader: s.reader(key), more: map[string]Fault{}}
+	at := &asked{reader: s.reader(key), more: map[string]Fault{}}
 	d.asked[s.ID] = at
 	return at, nil
 }
 
-// ask asks the source when its last answer is older than age.
-func (a *asked) ask(ctx context.Context, s Source, age time.Duration) {
-	if a.fresh(age) {
-		return
-	}
-	select {
-	case a.asking <- struct{}{}:
-		defer func() { <-a.asking }()
-	case <-ctx.Done():
-		return
-	}
+// ask asks the source when its last answer is older than age, and reports whether it has
+// other faults than before.
+func (a *asked) ask(ctx context.Context, s Source, age time.Duration) (changed bool) {
+	a.asking.Lock()
+	defer a.asking.Unlock()
 	// Whoever waited here has the answer to the question before theirs.
 	if a.fresh(age) {
-		return
+		return false
 	}
-	// The answer is for everybody, so it does not end with the page that asked. Each kind
-	// has a time limit of its own.
-	ctx = context.WithoutCancel(ctx)
 	faults, err := a.reader.read(ctx)
 	if err == nil {
 		a.lookInto(ctx, s, faults)
@@ -173,18 +216,28 @@ func (a *asked) ask(ctx context.Context, s Source, age time.Duration) {
 		a.again = of.Again
 	}
 	if err == nil {
+		same := func(a, b Fault) bool { return a.ID == b.ID }
+		changed = !slices.EqualFunc(a.faults, faults, same)
 		a.faults, a.at = faults, a.tried
 		here := func(id string, _ Fault) bool {
 			return !slices.ContainsFunc(faults, func(f Fault) bool { return f.ID == id })
 		}
 		maps.DeleteFunc(a.more, here)
 	}
+	return changed
 }
+
+// doubted is after what time an address that missed one question is asked again: only
+// then it is known whether it is down.
+const doubted = time.Minute
 
 func (a *asked) fresh(age time.Duration) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	now := time.Now()
+	if at, ok := a.reader.(*address); ok && at.missed.Load() {
+		age = min(age, doubted)
+	}
 	return now.Before(a.again) || !a.tried.IsZero() && now.Sub(a.tried) < age
 }
 
@@ -268,12 +321,8 @@ func (d *Desk) Look(ctx context.Context, source, fault string) (Source, Found, e
 	if at.knows(fault) {
 		return s, found, nil
 	}
-	select {
-	case at.asking <- struct{}{}:
-		defer func() { <-at.asking }()
-	case <-ctx.Done():
-		return s, Found{}, context.Cause(ctx)
-	}
+	at.asking.Lock()
+	defer at.asking.Unlock()
 	found.Fault, err = at.learn(ctx, found.Fault)
 	return s, found, err
 }
@@ -312,12 +361,8 @@ func (d *Desk) Connect(ctx context.Context, s Source, key string) (Source, error
 
 // Forget takes a source away, with its key.
 func (d *Desk) Forget(source string) error {
-	kept, err := d.kept.View()
-	if err != nil {
+	if err := d.knows(source); err != nil {
 		return err
-	}
-	if !slices.ContainsFunc(kept.Sources, func(s Source) bool { return s.ID == source }) {
-		return ErrUnknown
 	}
 	if err := d.key(source).Delete(); err != nil {
 		return fmt.Errorf("forget the key: %w", err)
@@ -325,12 +370,22 @@ func (d *Desk) Forget(source string) error {
 	d.mu.Lock()
 	delete(d.asked, source)
 	d.mu.Unlock()
+	defer d.changed.Publish(struct{}{})
 	return d.kept.Change(func(b book) (book, error) {
 		of := func(name string, _ time.Time) bool { return strings.HasPrefix(name, nameOf(source, "")) }
 		b.Sources = slices.DeleteFunc(slices.Clone(b.Sources), func(s Source) bool { return s.ID == source })
 		b.Told, b.Aside = without(b.Told, of), without(b.Aside, of)
 		return b, nil
 	})
+}
+
+// knows returns ErrUnknown for a source that is not connected.
+func (d *Desk) knows(source string) error {
+	kept, err := d.kept.View()
+	if err == nil && !slices.ContainsFunc(kept.Sources, func(s Source) bool { return s.ID == source }) {
+		return ErrUnknown
+	}
+	return err
 }
 
 // ForgetKeys deletes the keys of all sources, for a workspace that is deleted.
@@ -349,32 +404,49 @@ func (d *Desk) ForgetKeys() error {
 // PutAside hides a fault from the person until there is a reason to show it again, which
 // the reader of the state knows.
 func (d *Desk) PutAside(source, fault string) error {
+	if err := d.knows(source); err != nil {
+		return err
+	}
+	defer d.changed.Publish(struct{}{})
 	return d.note(func(b *book, now time.Time) { b.Aside[nameOf(source, fault)] = now })
+}
+
+// News is a new fault with the source that says it.
+type News struct {
+	Source Source
+	Found
+}
+
+// NewIn returns the new faults that the person did not put aside.
+func NewIn(states []State) []News {
+	var news []News
+	for _, s := range states {
+		for _, f := range s.Faults {
+			if f.New && f.AsideAt.IsZero() {
+				news = append(news, News{s.Source, f})
+			}
+		}
+	}
+	return news
 }
 
 // Untold returns the new faults in states that the person was not told of yet, and notes that
 // they are now.
-func (d *Desk) Untold(states []State) ([]Found, error) {
+func (d *Desk) Untold(states []State) ([]News, error) {
 	kept, err := d.kept.View()
 	if err != nil {
 		return nil, err
 	}
-	var untold []Found
-	var names []string
-	for _, s := range states {
-		for _, f := range s.Faults {
-			name := nameOf(s.Source.ID, f.ID)
-			if _, told := kept.Told[name]; f.New && f.AsideAt.IsZero() && !told {
-				untold, names = append(untold, f), append(names, name)
-			}
-		}
-	}
+	untold := slices.DeleteFunc(NewIn(states), func(n News) bool {
+		_, told := kept.Told[nameOf(n.Source.ID, n.ID)]
+		return told
+	})
 	if len(untold) == 0 {
 		return nil, nil
 	}
 	return untold, d.note(func(b *book, now time.Time) {
-		for _, name := range names {
-			b.Told[name] = now
+		for _, n := range untold {
+			b.Told[nameOf(n.Source.ID, n.ID)] = now
 		}
 	})
 }

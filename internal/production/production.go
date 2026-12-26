@@ -116,6 +116,14 @@ func ProblemOf(err error) Problem {
 	return NoAnswer
 }
 
+// SaidIn returns what a command had to say when it failed with err, or "".
+func SaidIn(err error) string {
+	if of, ok := errors.AsType[*SourceError](err); ok {
+		return of.Said
+	}
+	return ""
+}
+
 // A FieldError says which field of a source cannot be used, by its name in JSON.
 type FieldError struct{ Field string }
 

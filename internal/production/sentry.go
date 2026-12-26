@@ -239,8 +239,8 @@ func answered(resp *http.Response) error {
 	return of
 }
 
-// webPage reports whether text is the address of a page that a browser can open.
-func webPage(text string) bool {
+// IsWebPage reports whether text is the address of a page that a browser can open.
+func IsWebPage(text string) bool {
 	u, err := url.Parse(text)
 	return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != ""
 }

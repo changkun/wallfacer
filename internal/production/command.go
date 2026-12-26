@@ -6,6 +6,7 @@ package production
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -40,7 +41,8 @@ func (c command) read(ctx context.Context) ([]Fault, error) {
 	out, said := &capped{limit: 1 << 20}, &capped{limit: 4 << 10}
 	err := shell.Print(ctx, c.Folder, c.Command, out, said)
 	if err != nil {
-		return nil, c.failed(err, said.String())
+		// Some programs say what failed where their result should be.
+		return nil, c.failed(err, cmp.Or(strings.TrimSpace(said.String()), sanitize.Truncate(strings.TrimSpace(out.String()), said.limit)))
 	}
 	if out.over {
 		return nil, problem(NotRead, "it printed more than %d bytes", out.limit)
@@ -63,7 +65,7 @@ func (c command) failed(err error, said string) error {
 	if errors.Is(err, errSlow) {
 		of.Problem = TooSlow
 	}
-	of.Said = strings.TrimSpace(said)
+	of.Said = said
 	return of
 }
 
@@ -108,7 +110,7 @@ func shortened(all []Fault, now time.Time) []Fault {
 		if f.First.IsZero() || f.First.After(f.Last) {
 			f.First = f.Last
 		}
-		if !webPage(f.URL) {
+		if !IsWebPage(f.URL) {
 			f.URL = ""
 		}
 	}

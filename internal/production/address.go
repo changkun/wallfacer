@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"sync/atomic"
 	"time"
 )
 
@@ -35,7 +36,8 @@ func checkAddress(text string) error {
 type address struct {
 	Source
 	misses int
-	first  time.Time // of the misses in a row
+	first  time.Time   // of the misses in a row
+	missed atomic.Bool // the last question had no answer, and it is not known what that means
 }
 
 var addresses = &http.Client{
@@ -58,6 +60,7 @@ func (a *address) read(ctx context.Context) ([]Fault, error) {
 	}
 	if wrong == "" {
 		a.misses = 0
+		a.missed.Store(false)
 		return nil, nil
 	}
 	now := time.Now()
@@ -65,6 +68,7 @@ func (a *address) read(ctx context.Context) ([]Fault, error) {
 		a.first = now
 	}
 	a.misses++
+	a.missed.Store(a.misses < downAfter)
 	if a.misses < downAfter {
 		return nil, nil
 	}
