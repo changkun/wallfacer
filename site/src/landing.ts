@@ -1,6 +1,6 @@
 import type { Assets, Film } from './assets.ts';
 import { escapeHtml, rootOf } from './html.ts';
-import { agents, icons } from './icons.ts';
+import { accounts, icons } from './icons.ts';
 import { page } from './layout.ts';
 import { shot } from './markdown.ts';
 import { lowerFirst } from './words.ts';
@@ -27,7 +27,7 @@ ${command(INSTALL, text)}
 <p><a class="button" href="${root}docs/">${text.hero.guide}${text.english}</a> <a class="button" href="#install">${text.install.title}</a></p>
 </div>
 </div>
-<p class="runs"><span>${text.hero.runs}</span> ${agents.map((a) => `<span class="agent">${a.mark}${a.name}</span>`).join(' ')}</p>
+<p class="runs"><span>${text.hero.runs}</span> ${accounts.map((a) => `<span class="agent">${a.mark}${a.name}</span>`).join(' ')}</p>
 </section>`;
 }
 

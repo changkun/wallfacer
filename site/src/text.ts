@@ -66,7 +66,7 @@ export const en: Text = {
     title: ['Full autonomy when you trust it.', 'Full control when you don’t.'],
     text: 'Wallfacer is an autonomous engineering platform. Agents plan the work with you, build it, check it and ship it. You decide which of these steps run by themselves, and can look into each one at any time. It is open source and runs on your computer.',
     guide: 'Read the guide',
-    runs: 'It runs the agents you already use:',
+    runs: 'It works with what you already use:',
   },
   way: {
     title: 'Every step from an idea to a release',
@@ -181,7 +181,7 @@ export const zh: Text = {
     title: ['放心时，它自主完成。', '不放心时，你全程掌控。'],
     text: 'Wallfacer 是一个自主软件工程平台。agent 和你一起设计，然后编写、检查并交付代码。哪些步骤自动进行由你决定，每一步也都可以随时查看。它是开源软件，在你自己的电脑上运行。',
     guide: '阅读指南',
-    runs: '支持你已经在用的 agent：',
+    runs: '支持你已经在用的：',
   },
   way: {
     title: '从想法到发布的每一步',
