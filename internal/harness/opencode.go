@@ -217,4 +217,4 @@ func (openCodeHarness) Program() Program {
 }
 
 // Can implements [Harness]. The agent "plan" still reads files.
-func (openCodeHarness) Can() Abilities { return Abilities{Resume: true} }
+func (openCodeHarness) Can() Abilities { return Abilities{Resume: true, Works: true} }

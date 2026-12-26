@@ -33,11 +33,11 @@ func TestWhatEveryHarnessSays(t *testing.T) {
 		command string
 		can     Abilities
 	}{
-		Claude:   {"claude", Abilities{Resume: true, Toolless: true}},
-		Codex:    {"codex", Abilities{}},
-		Cursor:   {"cursor-agent", Abilities{Resume: true}},
-		OpenCode: {"opencode", Abilities{Resume: true}},
-		Pi:       {"pi", Abilities{Resume: true, Toolless: true}},
+		Claude:   {"claude", Abilities{Resume: true, Toolless: true, Works: true}},
+		Codex:    {"codex", Abilities{Works: true}},
+		Cursor:   {"cursor-agent", Abilities{Resume: true, Works: true}},
+		OpenCode: {"opencode", Abilities{Resume: true, Works: true}},
+		Pi:       {"pi", Abilities{Resume: true, Toolless: true, Works: true}},
 		Topos:    {"", Abilities{Toolless: true}},
 	} {
 		h, ok := Lookup(id)

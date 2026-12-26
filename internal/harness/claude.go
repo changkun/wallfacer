@@ -178,4 +178,4 @@ func (claudeHarness) Program() Program {
 
 // Can implements [Harness]: --tools "" leaves no tool, and --strict-mcp-config no server of
 // tools.
-func (claudeHarness) Can() Abilities { return Abilities{Resume: true, Toolless: true} }
+func (claudeHarness) Can() Abilities { return Abilities{Resume: true, Toolless: true, Works: true} }

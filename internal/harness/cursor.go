@@ -221,4 +221,4 @@ func (cursorHarness) Program() Program {
 }
 
 // Can implements [Harness]. The mode "ask" still searches and reads files.
-func (cursorHarness) Can() Abilities { return Abilities{Resume: true} }
+func (cursorHarness) Can() Abilities { return Abilities{Resume: true, Works: true} }
