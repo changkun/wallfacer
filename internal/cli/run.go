@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 
 	"latere.ai/x/wallfacer/internal/edge"
 	"latere.ai/x/wallfacer/internal/envconfig"
@@ -41,7 +40,7 @@ func RunServer(configDir string, args []string, vueDist, docsFS fs.FS) {
 
 	logFormat := fs.String("log-format", cmp.Or(os.Getenv("LOG_FORMAT"), "text"), `log output format: "text" or "json"`)
 	addr := fs.String("addr", cmp.Or(os.Getenv("ADDR"), ":8080"), "listen address")
-	dataDir := fs.String("data", cmp.Or(os.Getenv("DATA_DIR"), filepath.Join(configDir, "data")), "data directory")
+	dataDir := dataDirFlag(fs, configDir)
 	envFile := envFileFlag(fs, configDir)
 	noBrowser := fs.Bool("no-browser", false, "do not open browser on start")
 	fs.Usage = func() {

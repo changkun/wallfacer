@@ -62,7 +62,7 @@ type connectedCalendars struct {
 // where a secret is kept, service is the Google to ask, and run reaches the calendars of
 // this Mac, or is nil when this computer is none.
 func newConnectedCalendars(dir string, secrets func(name string) calendar.Keeper, service google.Service, run mac.Runner) connectedCalendars {
-	c := connectedCalendars{app: secrets("calendar-google-app"), onMac: run != nil}
+	c := connectedCalendars{app: secrets(googleAppSecret), onMac: run != nil}
 	kinds := map[calendar.Kind]calendar.Access{
 		calendar.KindAddress: {Open: func(kept calendar.Keeper) calendar.Source { return ical.NewAddress(kept) }},
 		calendar.KindGoogle: {

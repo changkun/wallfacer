@@ -12,6 +12,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 	"latere.ai/x/wallfacer/internal/runner"
 )
 
@@ -41,6 +42,8 @@ type ServerComponents struct {
 	// TelemetryShutdown flushes traces, metrics, and buffered log records.
 	// Always non-nil; it is a noop when OTEL_EXPORTER_OTLP_ENDPOINT is unset.
 	TelemetryShutdown func(context.Context) error
+
+	folder *folderlock.Lock // of the configuration
 }
 
 // shutdownTimeout is the budget for draining HTTP connections and stopping
@@ -95,6 +98,7 @@ func (sc *ServerComponents) Shutdown() {
 
 	logger.Main.Info("shutting down runner")
 	sc.Runner.Shutdown()
+	sc.folder.Close()
 	logger.Main.Info("shutdown complete")
 
 	// Flush telemetry last so the shutdown diagnostics above are exported too.

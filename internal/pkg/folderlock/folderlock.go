@@ -43,7 +43,10 @@ func take(dir string, alone bool) (*Lock, error) {
 	return &Lock{file}, nil
 }
 
-// Close lets go of the folder.
+// Close lets go of the folder. A lock that is nil holds none.
 func (l *Lock) Close() {
+	if l == nil {
+		return
+	}
 	_ = l.file.Close() // nothing was written, and the system lets go of it in any case
 }

@@ -24,6 +24,9 @@ type Membership struct {
 	joining.Account
 }
 
+// TokenName is the [envconfig.Secret] with the token for the server.
+const TokenName = "server"
+
 // Kept is where this computer keeps the one server that it has joined: beside
 // the settings, for all that run with them.
 //
@@ -39,7 +42,7 @@ type Kept struct {
 func In(envFile string) Kept {
 	return Kept{
 		path:  filepath.Join(filepath.Dir(envFile), "server.json"),
-		token: envconfig.Secret{EnvFile: envFile, Name: "server"},
+		token: envconfig.Secret{EnvFile: envFile, Name: TokenName},
 	}
 }
 

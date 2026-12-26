@@ -114,7 +114,7 @@ func newGitHub(envFile string) *github.Connection {
 		}
 		return github.App{URL: cfg.GitHubURL, ClientID: cfg.GitHubClientID, Name: cfg.GitHubApp}
 	}
-	return github.NewConnection(app, envconfig.Secret{EnvFile: envFile, Name: "github"})
+	return github.NewConnection(app, envconfig.Secret{EnvFile: envFile, Name: githubSecret})
 }
 
 // strayRedirect returns why the redirect URL does not lead back to this server,

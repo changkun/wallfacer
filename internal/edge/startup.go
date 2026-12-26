@@ -30,6 +30,7 @@ import (
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping"
@@ -46,6 +47,15 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	if err := initConfigDir(configDir, cfg.EnvFile); err != nil {
 		return nil, err
 	}
+	folder, err := useFolder(configDir)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			folder.Close()
+		}
+	}()
 	migrateConfigDir(configDir, cfg.DataDir)
 
 	wsMgr := workspace.NewManager(workspace.Config{ConfigDir: configDir, DataDir: cfg.DataDir, OpenStore: store.NewFileStore})
@@ -88,7 +98,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	h.SetVersion(cmp.Or(cfg.Version, "dev"))
 	h.SetTombstoneRetention(tombstoneRetentionDays())
 	h.SetGitHub(connection)
-	choice := speech.New(filepath.Join(configDir, "recording.json"), envconfig.Secret{EnvFile: cfg.EnvFile, Name: "speech-service"}, filepath.Join(configDir, "tmp", "speech"))
+	choice := speech.New(filepath.Join(configDir, "recording.json"), envconfig.Secret{EnvFile: cfg.EnvFile, Name: speechSecret}, filepath.Join(configDir, "tmp", "speech"))
 	h.SetSpeech(choice)
 	calendarDir := filepath.Join(configDir, "calendars")
 	connected := newConnectedCalendars(calendarDir, func(name string) calendar.Keeper {
@@ -143,7 +153,21 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 		ActualPort:        port,
 		URL:               browserURL(cfg.Addr, port),
 		TelemetryShutdown: telemetryShutdown,
+		folder:            folder,
 	}, nil
+}
+
+// useFolder keeps what is in the folder from being replaced by a restore for as long as
+// the server runs. A disk that has no locks is no reason not to start.
+func useFolder(configDir string) (*folderlock.Lock, error) {
+	lock, err := folderlock.Use(configDir)
+	if errors.Is(err, folderlock.ErrInUse) {
+		return nil, fmt.Errorf("a backup is being restored into %s; start again when that is done", configDir)
+	}
+	if err != nil {
+		logger.Main.Warn("a restore would not notice that this server runs", "error", err)
+	}
+	return lock, nil
 }
 
 // serverSettings is what the env file and the environment configure. A variable

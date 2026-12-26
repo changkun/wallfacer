@@ -347,3 +347,13 @@ func (a *Accounts) Remove(ctx context.Context, id string) error {
 }
 
 func secretName(id string) string { return "calendar-" + id }
+
+// SecretNames returns the names of the secrets that the accounts have.
+func (a *Accounts) SecretNames() ([]string, error) {
+	saved, err := a.list.View()
+	names := make([]string, 0, len(saved))
+	for _, s := range saved {
+		names = append(names, secretName(s.ID))
+	}
+	return names, err
+}

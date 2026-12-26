@@ -40,6 +40,10 @@ func TestCommand_ExitHelper(_ *testing.T) {
 		RunStatus("", rest)
 	case "web":
 		RunWeb(rest, edgetest.Console())
+	case "backup":
+		RunBackup("config", rest)
+	case "restore":
+		RunRestore("config", rest)
 	case "run":
 		RunServer("config", rest, edgetest.Console(), edgetest.Docs())
 	}
@@ -99,6 +103,11 @@ func TestCommand_ExitCodes(t *testing.T) {
 		{name: "new without a path", args: []string{"spec", "new"}, code: 2, want: "Usage: wallfacer spec new"},
 		{name: "new over a file", args: []string{"spec", "new", "specs/local/there.md"}, code: 1, want: "already exists"},
 		{name: "new with a bad status", args: []string{"spec", "new", "-status", "nonsense", "specs/local/x.md"}, code: 2, want: "nonsense"},
+		{name: "backup into two files", args: []string{"backup", "a.zip", "b.zip"}, code: 2, want: "Usage: wallfacer backup [flags] [file]"},
+		{name: "backup over a file", args: []string{"backup", "env"}, code: 1, want: "file already exists"},
+		{name: "backup into the folder itself", args: []string{"backup", "config"}, code: 1, want: "the folder is part of what is saved"},
+		{name: "restore of nothing", args: []string{"restore"}, code: 2, want: "Usage: wallfacer restore [flags] <file>"},
+		{name: "restore of another file", args: []string{"restore", "env"}, code: 1, want: "the file is not a complete backup of Wallfacer"},
 		{name: "auth alone", args: []string{"auth"}, code: 2, want: "wallfacer auth login"},
 		{name: "unknown auth command", args: []string{"auth", "fold"}, code: 2, want: `unknown command "fold"`},
 		{name: "login without a client", args: []string{"auth", "login", "-no-browser", "-client-id="}, code: 1, want: "wallfacer auth login: oidc: missing AuthURL or ClientID"},
