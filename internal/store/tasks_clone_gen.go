@@ -84,6 +84,10 @@ func deepCloneTask(t *Task) Task {
 		modelOverride := *t.ModelOverride
 		cp.ModelOverride = &modelOverride
 	}
+	if t.About != nil {
+		about := *t.About
+		cp.About = &about
+	}
 	if t.ScheduledAt != nil {
 		scheduledAt := *t.ScheduledAt
 		cp.ScheduledAt = &scheduledAt

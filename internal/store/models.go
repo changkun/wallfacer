@@ -413,6 +413,9 @@ type Task struct {
 	// The note may have been deleted since.
 	NoteID string `json:"note_id,omitempty"`
 
+	// About is what outside of this computer the task is for, or nil.
+	About *About `json:"about,omitzero"`
+
 	// DependsOn lists UUIDs of tasks whose work must all have landed
 	// before this task is eligible for auto-promotion.
 	// Nil/empty means no dependencies (backward-compatible default).
