@@ -103,7 +103,7 @@ func (s *shop) production(now time.Time, faults ...production.Found) shipping.Pr
 
 // happens returns a new fault that began and ended at a time.
 func happens(id string, at time.Time, places ...string) production.Found {
-	return production.Found{New: true, Fault: production.Fault{ID: id, Title: id, At: places, First: at, Last: at}}
+	return production.Found{New: true, ID: id, Title: id, At: places, First: at, Last: at}
 }
 
 func only(t *testing.T, p shipping.Production) shipping.ErrorNote {

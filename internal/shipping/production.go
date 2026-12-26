@@ -116,7 +116,7 @@ func versionsOf(s Source, work []Work) []version {
 	var all []version
 	if s.Tags {
 		for _, r := range s.History.Releases {
-			all = append(all, version{Since: Since{Repository: s.Name, Tag: r.Tag}, at: r.At, commits: hashes(r.Commits)})
+			all = append(all, version{Repository: s.Name, Tag: r.Tag, at: r.At, commits: hashes(r.Commits)})
 		}
 		return all
 	}
@@ -128,7 +128,7 @@ func versionsOf(s Source, work []Work) []version {
 		if i+1 < len(landed) {
 			to = slices.IndexFunc(commits, func(k release.Commit) bool { return k.Hash == landed[i+1].Commit })
 		}
-		all = append(all, version{Since: Since{Repository: s.Name, Landing: c.Title}, at: c.At, commits: hashes(commits[from:to])})
+		all = append(all, version{Repository: s.Name, Landing: c.Title, at: c.At, commits: hashes(commits[from:to])})
 	}
 	return all
 }
@@ -339,7 +339,7 @@ type repair struct {
 // repairOf returns how far the task of w is, or nil when it has ended without work that is
 // known here.
 func repairOf(w Work, repositories []repositoryNow) *repair {
-	r := &repair{Repair: Repair{Task: w.Task, Stage: RepairInWork}, about: *w.About}
+	r := &repair{Task: w.Task, Stage: RepairInWork, about: *w.About}
 	if w.Open {
 		return r
 	}
