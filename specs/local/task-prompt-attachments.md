@@ -85,7 +85,8 @@ server refuses the rest.
 
 ## Opening a file
 
-The server decides by the first bytes what a file is, not by its name:
+The server decides by the first bytes what a file is. Only an SVG is told by its
+name, from other text:
 
 | Content | Answer |
 |---|---|
@@ -105,8 +106,8 @@ browsers do not work under that policy.
 |---|---|
 | `POST …/files?name=` | Keeps the body as a file that waits, and answers with its id, name, size and type |
 | `GET …/files/{file}` | A file that waits |
-| `GET …/tasks/{id}/files/{file}` | A file of a task or of a message to it |
-| `GET …/agent/sessions/{id}/files/{file}` | A file of a chat |
+| `GET …/tasks/{id}/files/{name}` | A file of a task or of a message to it |
+| `GET …/agent/sessions/{id}/files/{name}` | A file of a chat |
 
 `files`, a list of ids, is a field of the requests that create tasks and
 routines, change them (the list that they are to have), and send a message. An id
