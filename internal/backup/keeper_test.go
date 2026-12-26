@@ -61,6 +61,7 @@ func aKeeper(t *testing.T, p backup.Place) (k *backup.Keeper, folder string, tol
 		k.Run(ctx)
 		close(done)
 	}()
+	synctest.Wait() // until it looks again in a minute, a test can prepare something
 	t.Cleanup(func() {
 		stop()
 		<-done
