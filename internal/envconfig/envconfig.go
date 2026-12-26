@@ -24,6 +24,9 @@ type Config struct {
 	AuthToken              string // ANTHROPIC_AUTH_TOKEN (gateway proxy token)
 	BaseURL                string // ANTHROPIC_BASE_URL
 	ServerAPIKey           string // WALLFACER_SERVER_API_KEY
+	Model                  string // WALLFACER_MODEL, see harness.AccountOf
+	TestModel              string // WALLFACER_TEST_MODEL (empty: Model)
+	SmallModel             string // WALLFACER_SMALL_MODEL, for titles, summaries and commit messages (empty: Model)
 	DefaultModel           string // CLAUDE_DEFAULT_MODEL
 	TitleModel             string // CLAUDE_TITLE_MODEL
 	MaxParallelTasks       int    // WALLFACER_MAX_PARALLEL (0 means use default)
@@ -89,6 +92,9 @@ var knownKeys = []string{
 	"WALLFACER_SERVER_API_KEY",
 	"OPENAI_API_KEY",
 	"OPENAI_BASE_URL",
+	"WALLFACER_MODEL",
+	"WALLFACER_TEST_MODEL",
+	"WALLFACER_SMALL_MODEL",
 	"CLAUDE_DEFAULT_MODEL",
 	"CLAUDE_TITLE_MODEL",
 	"CODEX_DEFAULT_MODEL",
@@ -168,6 +174,12 @@ func Parse(path string) (Config, error) {
 			cfg.BaseURL = v
 		case "WALLFACER_SERVER_API_KEY":
 			cfg.ServerAPIKey = v
+		case "WALLFACER_MODEL":
+			cfg.Model = v
+		case "WALLFACER_TEST_MODEL":
+			cfg.TestModel = v
+		case "WALLFACER_SMALL_MODEL":
+			cfg.SmallModel = v
 		case "CLAUDE_DEFAULT_MODEL":
 			cfg.DefaultModel = v
 		case "CLAUDE_TITLE_MODEL":
@@ -372,14 +384,20 @@ func parseEnvLine(line string) (key, value string, ok bool) {
 //   - non-nil, non-empty → set to the provided value
 //   - non-nil, empty → remove the line (clear the value)
 type Updates struct {
-	SecretStore          *string
-	OAuthToken           *string
-	APIKey               *string
-	BaseURL              *string
-	ServerAPIKey         *string
-	OpenAIAPIKey         *string
-	OpenAIBaseURL        *string
-	CursorAPIKey         *string
+	SecretStore   *string
+	OAuthToken    *string
+	APIKey        *string
+	BaseURL       *string
+	ServerAPIKey  *string
+	OpenAIAPIKey  *string
+	OpenAIBaseURL *string
+	CursorAPIKey  *string
+	// Each of these takes the settings of earlier versions out that it stands for, so that
+	// they do not come back when it is cleared.
+	Model      *string
+	TestModel  *string
+	SmallModel *string
+
 	DefaultModel         *string
 	TitleModel           *string
 	CodexDefaultModel    *string
@@ -416,6 +434,9 @@ func Update(path string, u Updates) error {
 		"OPENAI_API_KEY":                    u.OpenAIAPIKey,
 		"OPENAI_BASE_URL":                   u.OpenAIBaseURL,
 		"CURSOR_API_KEY":                    u.CursorAPIKey,
+		"WALLFACER_MODEL":                   u.Model,
+		"WALLFACER_TEST_MODEL":              u.TestModel,
+		"WALLFACER_SMALL_MODEL":             u.SmallModel,
 		"CLAUDE_DEFAULT_MODEL":              u.DefaultModel,
 		"CLAUDE_TITLE_MODEL":                u.TitleModel,
 		"CODEX_DEFAULT_MODEL":               u.CodexDefaultModel,
@@ -437,6 +458,20 @@ func Update(path string, u Updates) error {
 		"WALLFACER_GITHUB_URL":              u.GitHubURL,
 		"WALLFACER_GITHUB_CLIENT_ID":        u.GitHubClientID,
 		"WALLFACER_GITHUB_APP":              u.GitHubApp,
+	}
+	for _, chosen := range []struct {
+		model    *string
+		replaces []string
+	}{
+		{u.Model, []string{"WALLFACER_DEFAULT_SANDBOX", "WALLFACER_SANDBOX_IMPLEMENTATION"}},
+		{u.TestModel, []string{"WALLFACER_SANDBOX_TESTING"}},
+		{u.SmallModel, []string{"WALLFACER_SANDBOX_TITLE", "WALLFACER_SANDBOX_OVERSIGHT", "WALLFACER_SANDBOX_COMMIT_MESSAGE", "CLAUDE_TITLE_MODEL", "CODEX_TITLE_MODEL"}},
+	} {
+		if chosen.model != nil {
+			for _, key := range chosen.replaces {
+				updates[key] = new(string)
+			}
+		}
 	}
 	return updateFile(path, updates)
 }
