@@ -131,6 +131,7 @@ These hold for every message:
 - **It is given once.** `GiveMessages` marks it with the turn, and `MessagesRead` takes it off the task when the agent has answered. A turn that ended without an answer leaves it there, and the next turn gives it again. After a restart, the watcher [messages](automation.md#messages) has the tasks go on that somebody wrote to.
 - **It is on the timeline** as an event `message`, from the turn on that it was given in. A message that was given twice is there twice with the same ID.
 - **It can be taken back** until it is given, with `DELETE …/tasks/{id}/messages/{message}`.
+- **It can have files**, which are in the [folder of the task](data-and-storage.md#files-of-a-person). They are removed with a message that is taken back, and stay with one that was given.
 - **Wallfacer has one message about each topic**: the test (`test`), the conflict (`conflict`), the check (`check`) and files that another task changes too (`files`). A new one takes the place of the one that waits. Only one from a landing starts a turn by itself.
 
 A message that starts a turn clears the test result and the review, because they were about the work as it was. One that is about something else than the work (`Aside`), such as a question of another task, leaves them, and they go only when the turn has changed files. A task that has used up its cost or tokens keeps its messages until the limit is raised.

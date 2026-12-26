@@ -145,7 +145,7 @@ What happens with a message (`agentsession_send.go`, `agentsession_turn.go`):
 1. The server answers 202 with `accepted`. The reply comes on `GET …/agent/messages/stream`. While another message is being answered, the answer is `waits`, see below.
 2. If the message starts with `/`, the command is replaced by its template from `internal/agentsession/commands_templates`.
 3. `AssemblePrompt` puts the instructions in front of it. There is one version for a workspace without specs and one for a workspace with specs. For an archived spec, a rule is added that nothing may be written.
-4. A new process of the harness runs, with the session of the chat. If the harness lost the session, it is asked again with the last 20 messages in the prompt.
+4. The paths of the [files](data-and-storage.md#files-of-a-person) that came with the message are put at the end of the prompt. A new process of the harness runs, with the session of the chat. If the harness lost the session, it is asked again with the last 20 messages in the prompt.
 5. After the reply, the specs that changed during the turn are committed, and the reply is stored.
 
 A person can stop the agent. The part of the reply that was there is kept.

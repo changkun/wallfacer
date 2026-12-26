@@ -13,6 +13,7 @@ Open the [Schedule](schedule.md), choose the tab **Routines** and press **New ro
 | Name | What the routine and its tasks are called. Without one, they go by the first line of the prompt. |
 | Prompt | What every task should do. A task knows nothing of the runs before it, so the prompt has to say everything. |
 | Fleet | The agents that work on the tasks, see [Agents and fleets](agent-graph.md). |
+| Files | Every task of the routine gets them; see [Files and pictures](board.md#files-and-pictures). |
 | Tags | Given to every task of the routine. |
 | Runs | **At a time** of day, on every day or on the days that you choose. Or **At an interval**, from once a minute upwards; **Other…** takes any number of minutes. |
 | More options | What a test should check, the harness, the model, and limits of time, cost and tokens. |

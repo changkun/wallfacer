@@ -24,6 +24,7 @@ Press `n` or **New task** at the top of the Backlog. What you type is kept until
 | Field | What it does |
 |---|---|
 | The text | What the agent is asked to do. `@` offers the files of the workspace, and the tools above the text format it; see [Formatting a text](chat.md#formatting-a-text). |
+| Files | Pictures and other files for the agent; see [Files and pictures](#files-and-pictures). |
 | **One task for each paragraph** | Adds a task for every paragraph of the text, all of them or none. |
 | **Fleet** | The agents that work on it, one after another or together; see [Agents](agent-graph.md). |
 | **Tags** | Words to filter by. `priority:high` and `impact:8` are shown first on the card, and the backlog can be ordered by impact. |
@@ -33,6 +34,18 @@ Press `n` or **New task** at the top of the Backlog. What you type is kept until
 **More options** holds what a test should check, the harness, the model, the time limit of a run (one hour unless you set another one), a cost limit in US dollars and a limit of input tokens.
 
 A task is named by the first words of its text until a title has been found for it. You can change the text and the settings while the task is in the backlog, with **Edit** on its card.
+
+### Files and pictures
+
+Show the agent what you mean: a screenshot of what is wrong, a drawing, a log or a PDF. Drop files on the text, paste a picture into it, or press the paper clip below it. This works for a task, a [routine](routines.md), a [message to an agent](#writing-to-the-agent) and a message in a [chat](chat.md).
+
+The files are listed under the text, pictures with a small view. A press on one opens it, and the cross takes it away again. Up to 20 files go with one text, each of up to 25 MB; a folder cannot be added.
+
+The agent is told where the files are. They are kept with the task and are not in your project, so they do not get into a commit. Whoever tests or reviews the work is told of them as well. An open task shows its files under **Overview** and those of a message with that message. They are deleted when the task is deleted for good.
+
+Every task that **One task for each paragraph** makes gets all of the files. A task that is tried again keeps them.
+
+Whether an agent can look at a picture depends on its harness and model. Topos cannot; it reads the text files.
 
 ## Starting a task
 
@@ -213,7 +226,9 @@ Once the work is on its way, the task shows how far it is: its pull request with
 
 The field in the top bar filters the board while you type; `/` takes you to it, and Escape clears it. Every word has to be in the title, the text or the tags, or begin the ID of the task. `#bug` shows the tasks with that tag, `#"needs review"` is a tag with a space in it. A press on a tag of a card does the same.
 
-**Cmd+K** (Ctrl+K) opens the search. Before you type, it shows the tasks that wait for you or have failed, what is running, what was changed last, and a few actions such as **New task**. Type a few letters to find tasks, chats, specs, artifacts, routines, docs, pages, commands and other workspaces. Archived tasks, the summaries of their work and the text of the docs are searched too.
+**Cmd+K** (Ctrl+K) opens the search. Before you type, it shows the tasks that wait for you or have failed, what is running, what was changed last, and a few actions such as **New task**. Type a few letters to find tasks, chats, specs, artifacts, routines, [notes](notes.md), [events](schedule.md), docs, pages, commands and other workspaces. Archived tasks, the summaries of their work and the text of the docs are searched too.
+
+Notes are found by their title, their people and all of their text, events by their title, place and people. An event opens in its week. Those to come are listed first, then the past ones. A series is found once, with its next event. Your own events are found from a year back to a year ahead, those of a connected calendar up to 60 days ahead. A calendar that you have hidden is left out.
 
 Choose a type below the field, such as **Specs**, to see only that. The left and right arrow keys change the type as well, once the cursor is at the end or the start of your text. The up and down arrows choose a row and Enter opens it. **Alt+Enter** or the **…** button opens the other actions of a row; for a task they are the same as on its card.
 

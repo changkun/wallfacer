@@ -4,7 +4,7 @@ A note keeps what was said in a meeting, or what you thought of. An agent can wr
 
 ![An open note with its text, the event it comes from and what there is to do](images/note.png)
 
-The list shows the notes by day, the latest first. The search looks at titles, people, texts and transcripts.
+The list shows the notes by day, the latest first. The search looks at titles, people, texts and transcripts. **Cmd+K** (Ctrl+K) finds notes from every page.
 
 ## Making a note
 

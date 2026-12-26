@@ -25,6 +25,7 @@ data/<data-key>/
     ├── commit-history.json    # every commit of the task, with its patch
     ├── oversight.json         # summary of what the agent did
     ├── oversight-test.json    # the same for the test agent
+    ├── files/                 # what a person gave with the task and with messages to it
     ├── summary.json           # written when the task is done
     └── tombstone.json         # present only when the task is deleted
 ```
@@ -33,7 +34,22 @@ A file exists only when there is something to put in it. A directory with a UUID
 
 The rounds of the chat and the write-ups of notes are counted in a separate place, `~/.wallfacer/agent-sessions/<data-key>/usage.jsonl`, because they belong to no task.
 
-Beside the tasks, `notes/` has the [notes](notes.md) of the workspace.
+Beside the tasks, `notes/` has the [notes](notes.md) of the workspace, and `files/` the [files](#files-of-a-person) that nobody has sent yet.
+
+### Files of a Person
+
+A person can give files with a task, a routine, a message to an agent and a message in a chat. `internal/attachment` keeps them in two kinds of folders:
+
+| Folder | Whose files | Until |
+|---|---|---|
+| `Waiting`: `data/<data-key>/files/<id>/<name>` | Nobody's yet. The console sends each file when it is chosen, because a task may start the moment it is created | seven days (`Sweep`) |
+| `Folder`: `files/<name>` in the folder of the task or the chat | Those of the task or the chat, with its messages | the task or the chat is removed |
+
+- **A request names the IDs.** One that is unknown refuses the whole request, before anything is stored.
+- **Each owner has a link of its own.** `Folder.Add` makes a hard link, or a copy where the disk has none, so several tasks of one text and all tasks of a routine share the content, and removing one asks nobody. The files are read-only, because a change would show in all of them.
+- **Names are unique in a folder**: the second `image.png` becomes `image-2.png`. `cleanName` drops folders, control characters and what Windows does not allow.
+- **`Folder.Tell` puts the paths into the prompt.** They are absolute and outside of the working copy, so no file gets into a commit.
+- **A file is what its first bytes say**, whatever it is called. HTML and scripts are served as plain text. Every answer has `nosniff` and a policy that lets nothing in the file run, because it comes from the origin of the console.
 
 ## The Task
 
@@ -43,7 +59,7 @@ Beside the tasks, `notes/` has the [notes](notes.md) of the workspace.
 |---|---|---|
 | Identity | `ID`, `Title`, `TitleGenerating`, `Tags`, `Kind`, `FlowID`, `SpecSourcePath`, `NoteID` | `Kind` is empty for a task and `routine` for a routine. `FlowID` names the fleet; an empty or unknown one means `implement`. |
 | State | `Status`, `Archived`, `Position`, `CreatedAt`, `StartedAt`, `UpdatedAt`, `ScheduledAt`, `DependsOn` | Which status may follow which is in [Task Lifecycle](task-lifecycle.md). |
-| Request | `Prompt`, `Criteria`, `PromptHistory` | `Criteria` are the acceptance criteria. The test agent and the reviewers read them. |
+| Request | `Prompt`, `Files`, `Criteria`, `PromptHistory` | `Files` came with the prompt; a message has its own. Whoever tells an agent the prompt tells it their paths too. `Criteria` are the acceptance criteria. The test agent and the reviewers read them. |
 | Run | `SessionID`, `FreshStart`, `Result`, `StopReason`, `Turns`, `ExecutionAttempt`, `Trace`, `Environment`, `TruncatedTurns` | `ExecutionAttempt` counts the attempts, also those whose record was dropped. `Trace` is the record of a run in the server's own process, see [Agents, Fleets and Harnesses](agent-graph-runtime.md). |
 | Agent | `Sandbox`, `SandboxByActivity`, `ModelOverride` | `Sandbox` is the name in the code for the harness of a task. |
 | Limits | `Timeout`, `MaxCostUSD`, `MaxInputTokens` | `Timeout` is in minutes and holds for one run. Zero means no limit for the other two. `MaxInputTokens` counts tokens that were read from the cache or written to it as well. |

@@ -25,6 +25,7 @@ In the line below the text you choose the harness for the next message. One that
 - `@` offers the files of the workspace and puts the path of the one you choose into the message.
 - `/` at the beginning of a message offers the commands below.
 - The buttons `@` and `/` below the text do the same.
+- Drop files on the text, paste a picture, or press the paper clip to give the agent files with your message; see [Files and pictures](board.md#files-and-pictures). They are deleted with the chat.
 
 ### Formatting a text
 

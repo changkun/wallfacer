@@ -28,6 +28,23 @@ committed: the commit log already holds that.
   prints, `…/previews/proposals` how the repositories say that they start, and `programs`
   of `PUT /api/workspaces/{id}` is the choice of the workspace.
 
+### Files for an agent
+
+- You can give an agent files: drop them on the text, paste a screenshot into it, or
+  choose them. This works for a new task, one in the backlog, a routine, a message to the
+  agent and a chat. The files are kept with the task and not in your project, so they do
+  not get into a commit. Up to 20 go with one text, each of up to 25 MB.
+
+- API: `POST …/attachments?name=` keeps a file until it is sent. The requests that create or
+  change a task or a routine, and those that send a message, take the IDs in `files`.
+
+### Search
+
+- `Cmd+K` finds notes and events as well: notes by their title, people and text, events
+  by their title, place and people. An event opens in its week.
+
+- API: `GET /api/schedule/search?q=` finds events.
+
 ### Backup
 
 - `wallfacer backup` saves your tasks, notes, chats and settings in one file, also while

@@ -86,6 +86,14 @@ There is no cgo, so `script.js` calls EventKit from `osascript`. The process tha
 
 The sign-in is that of an app for a computer: a port of `127.0.0.1` for the answer, PKCE and a state. The tokens are kept with the app that they belong to, so another app in the settings ends no connection. A connection that Google has ended says so (`invalid_grant`), and is not asked again as if it could not be reached. Removing an account revokes the grant, which ends all connections of that person with the app; connecting it again does not.
 
+## Searching
+
+`GET /api/schedule/search` (`Book.Search` in `internal/calendar/search.go`) finds events for the search of the console. The browser has only the days that it shows, so it cannot search by itself.
+
+- **It reads what `Book.Read` reads**, from a year back to a year ahead. A connected calendar has only what its last reading brought, and a search does not ask the service. Hidden calendars are left out, as on the page.
+- **Every word has to be** in the title, the place, or the name or address of somebody who takes part. The person whose calendar it is does not count, because they are in every event.
+- **A series is found once**, with its next event or, when none is left, its last. What is not over comes first, in its order, then the past, latest first. There are at most 50.
+
 ## Doing What Was Planned
 
 `Book.Follow` is one loop for the whole server. It takes the next step of all plans, waits until its time or until something changes, and calls back.
