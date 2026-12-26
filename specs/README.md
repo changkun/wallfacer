@@ -80,11 +80,11 @@ Shared Design
   ✅ Spec Workflow Plugin (spec@latere-ai; no copy in this repository)
   ✅ Console Redesign (how the console looks and what every screen promises)
   ○ Comments on Any Artifact (sent to an agent; three systems become one)
-  ◐ Messages Between Tasks (built for every harness; faster adapters are not)
+  ✅ Messages Between Tasks (for every harness; faster adapters are left for later)
 
 Cloud Platform - two axes over one Latere platform (api.latere.ai)
-  ◐ Local Edge and Server (sign-in, organizations and joined computers are built)
-    ◐ The Board of a Team (looking is built; writing to a person is not)
+  ✅ Local Edge and Server (sign-in, organizations and joined computers)
+    ✅ The Board of a Team (looking, and writing to each other about a task)
   ○ Latere Platform Integration (umbrella; one client of the Agents capability)
   Axis A: Coordination plane (Cloud v1, lead; local stays source of truth)
     ◐ Coordination Plane (anchor)  ◐ Connection (built) + Presence (not)
@@ -98,12 +98,16 @@ Cloud Platform - two axes over one Latere platform (api.latere.ai)
     Claude Managed Agents, Antigravity (third-party executors, outdated)
 
 Git Workflow - local git, and GitHub as a place to land
-  ✅ Intent-Driven Commits              ○ Task Revert (unbuilt)
-  ○ Landing Queue (merge in order, on this computer or the remote)
-  ○ Shipping (how work lands and is released, for each workspace; one page)
-  ○ GitHub (pull requests, merge queue, build status, reviews)
+  ✅ Intent-Driven Commits              ✅ Take Back the Work of a Task
+  ✅ Landing Queue (merge in order, on this computer or the remote)
+  ✅ Shipping (how work lands and is released, for each workspace; one page)
+  ✅ GitHub (pull requests, merge queue, build status, reviews)
   ⊘ GitHub Integration, Brokered Token, Pull Requests on Tasks,
     Repo Selection, Read Surface, Cloud Remote Fix
+
+Before the Prompt - what comes before a task, and leads to one
+  ✅ Schedule (calendars, own events, routines, what happens at an event)
+  ✅ Notes (typed, pasted or recorded; written up, with proposals)
 
 Platform-native - three decisions, none built
   ○ Platform-Native Wallfacer (umbrella)
@@ -158,7 +162,7 @@ The migration itself is [topos-native-harness.md](shared/topos-native-harness.md
 
 ## Identity
 
-Everything about principals, sessions, delegation, and what data crosses the machine boundary. Authentication is the anchor; the rest build on the principal context it establishes. `wallfacer run` offers sign-in to latere.ai by default (archived below); remaining work is collaboration, remote control and other identity providers.
+Everything about principals, sessions, delegation, and what data crosses the machine boundary. Authentication is the anchor; the rest build on the principal context it establishes. `wallfacer run` offers a sign-in only where one is set up, and the server takes any provider ([local-edge-and-server](cloud/local-edge-and-server.md)); remaining work is remote control, and other providers for `wallfacer run` itself.
 
 | Spec | Status | Delivers |
 |------|--------|----------|
