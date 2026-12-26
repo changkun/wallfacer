@@ -11,12 +11,11 @@ import SettingsPage from './SettingsPage.vue';
 
 const ENV = {
   secret_store: 'file', oauth_token: '', api_key: 'sk-a...1234', base_url: '', openai_api_key: '', openai_base_url: '', cursor_api_key: '',
-  default_model: '', title_model: '', codex_default_model: '', codex_title_model: '', default_sandbox: '',
-  sandbox_by_activity: { testing: 'codex' }, max_parallel_tasks: 7, max_test_parallel_tasks: 2, max_agents: 0, agent_nice: 10,
+  model: '', test_model: '', small_model: '', max_parallel_tasks: 7, max_test_parallel_tasks: 2, max_agents: 0, agent_nice: 10,
   review_forks: 1, review_rounds: 3, review_cost_cap: 50000, oversight_interval: 0, archived_tasks_per_page: 20,
   notify_waiting: false, notify_failing: false, notify_production: false, notify_day: { at: '' },
 };
-const CONFIG = { autoimplement: false, autotest: false, autosubmit: false, autosync: false, workspaces: [], sandboxes: [] };
+const CONFIG = { autoimplement: false, autotest: false, autosubmit: false, autosync: false, workspaces: [], models: [] };
 
 /** A server that keeps the settings it is sent. */
 async function open(at = '/settings', answers: Record<string, unknown> = {}) {
@@ -115,10 +114,10 @@ it('opens the system prompts', async () => {
 
 it('opens the tab an earlier link names, and keeps what is typed while another is looked at', async () => {
   await open('/settings?tab=sandbox');
-  await fill(field('Model'), 'claude-sonnet-5');
+  await fill(field('Cursor API key'), 'key-1');
   await press('Execution');
-  await press('Harness');
-  expect(field('Model').value).toBe('claude-sonnet-5');
+  await press('Models');
+  expect(field('Cursor API key').value).toBe('key-1');
 });
 
 it('changes the theme and the colors at once, in the one place that keeps them', async () => {

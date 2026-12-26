@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { nextTick } from 'vue';
 import { aChat, aSpec, message, said, serveChats, specTree, used } from '../../tests/chat';
 import { aFile, drop, keeping, listed } from '../../tests/files';
+import { settingsWith } from '../../tests/models';
 import { alerts, control, field, fill, key, openWorkspace, press, Refusal, settle, show, stores, textIn } from '../../tests/page';
-import type { ServerConfig } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import { useSpecStore } from '../stores/specs';
 import { useDialogStore } from '../ui/dialog';
@@ -18,9 +18,7 @@ const wait = (ms: number) => new Promise((r) => { setTimeout(r, ms); });
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
   pinia = stores();
-  useConfigStore().server = {
-    default_sandbox: 'claude', sandboxes: ['claude', 'codex'], sandbox_usable: { claude: true, codex: true },
-  } as unknown as ServerConfig;
+  useConfigStore().server = settingsWith();
 });
 const page = (at = '/chat') => show(ChatPage, { pinia, at });
 async function write(text: string) {
@@ -44,7 +42,7 @@ describe('writing a message', () => {
     await key(box(), 'Enter', { shiftKey: true });
     expect(server.posted()).toEqual([]);
     await key(box(), 'Enter');
-    expect(server.posted()).toMatchObject([{ thread: 'a', message: 'nihao', harness: 'claude' }]);
+    expect(server.posted()).toEqual([{ thread: 'a', message: 'nihao' }]);
     expect(textIn(box())).toBe('');
   });
 
@@ -59,14 +57,22 @@ describe('writing a message', () => {
     expect(server.posted()).toHaveLength(1);
   });
 
-  it('offers the harnesses that can answer in a chat', async () => {
-    const config = useConfigStore();
-    config.server = { ...config.server!, sandboxes: ['topos', 'codex'], default_sandbox: 'topos' };
+  it('sends the chosen model, also with the next message, until its account cannot be used', async () => {
     const server = serveChats([aChat('a')]);
     await page();
-    await write('Hello');
-    await key(box(), 'Enter');
-    expect(server.posted()).toMatchObject([{ harness: 'codex' }]);
+    expect(control('Model for the next message').textContent).toContain('Claude');
+    await press('Model for the next message');
+    await press(/^Opus 4.6/);
+    expect(control('Model for the next message').textContent).toContain('Opus 4.6');
+    for (const text of ['Hello', 'And more']) {
+      await write(text);
+      await key(box(), 'Enter');
+    }
+    expect(server.posted()).toMatchObject([{ model: 'claude-opus-4-6' }, { model: 'claude-opus-4-6' }]);
+    const config = useConfigStore();
+    config.server = settingsWith({ model: 'cursor', models: config.server!.models!.map((m) => ({ ...m, ready: m.account !== 'claude' })) });
+    await settle();
+    expect(control('Model for the next message').textContent).toContain('Cursor');
   });
 
   it('keeps the text of each chat', async () => {
@@ -258,7 +264,7 @@ describe('an answer', () => {
     await page();
     await write('Hello');
     await press('Send');
-    expect(log()).toContain('Starting Claude');
+    expect(log()).toContain('Starting the agent');
     await server.print(used('Read', { file_path: '/w/app/auth/token.go' }));
     await wait(150);
     await nextTick();
@@ -276,11 +282,11 @@ describe('an answer', () => {
   it('that failed names the cause, leads to the settings and can be asked for again', async () => {
     const server = serveChats([aChat('a')]);
     server.state.messages.a = [message('user', 'Hello', { focused_spec: 'specs/x.md' }), message('assistant', '', {
-      raw_output: JSON.stringify({ type: 'result', is_error: true, code: 'agent_launch_failed', result: 'The agent could not start.', detail: 'opencode binary not found' }),
+      raw_output: JSON.stringify({ type: 'result', is_error: true, code: 'agent_launch_failed', result: 'The agent could not start.', detail: 'exec: not found' }),
     })];
     await page();
-    expect(alerts()[0]).toContain('OpenCode was not found on this computer.');
-    expect(control('Harness settings').getAttribute('href')).toBe('/settings?tab=harness');
+    expect(alerts()[0]).toContain('The agent could not start.');
+    expect(control('Model settings').getAttribute('href')).toBe('/settings?tab=models');
     expect(document.querySelector('details')).toBeNull();
     await press('Try again');
     expect(server.posted()).toMatchObject([{ thread: 'a', message: 'Hello', focused_spec: 'specs/x.md' }]);

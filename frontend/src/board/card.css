@@ -188,17 +188,6 @@
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
-.task-card__harness {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-/* In a narrow column the logo stands for the harness. */
-@container (max-width: 230px) {
-  .task-card__harness:has(~ span) > .task-card__harness-name {
-    display: none;
-  }
-}
 .task-card__age {
   margin-left: auto;
 }

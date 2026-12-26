@@ -86,7 +86,7 @@ const undoing = useAction((id: string) => chats.undo(id, entries.value.map((e) =
 const last = computed(() => entries.value.at(-1));
 const lastSaid = computed(() => entries.value.findLast((e) => e.who === 'person'));
 const lastSpec = computed(() => (talk.value.history.data.value ?? []).findLast((m) => m.role === 'user')?.focused_spec ?? '');
-const retrying = useAction((id: string, { text, files }: Entry) => chats.send(id, { text, files, harness: prefs.harness, spec: lastSpec.value }).then(follow),
+const retrying = useAction((id: string, { text, files }: Entry) => chats.send(id, { text, files, model: prefs.model, spec: lastSpec.value }).then(follow),
   { failed: 'The message was not sent.' });
 
 const composer = ref<InstanceType<typeof ChatComposer> | null>(null);

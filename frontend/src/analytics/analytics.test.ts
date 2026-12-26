@@ -133,7 +133,7 @@ it('says that loading failed, and tries again', async () => {
 it('writes times in one way, and names the steps in the order of a task', async () => {
   await open('/analytics?tab=time');
   expect(rowsOf('Steps of a task').map((r) => r.slice(0, 5))).toEqual([
-    ['Run of the harness', '2', '1m 5s', '1m 5s', '1m 5s'], ['Commit', '2', '1.5s', '1.5s', '1.5s'], ['Another step', '2', '10ms', '10ms', '10ms'],
+    ['Run of the agent', '2', '1m 5s', '1m 5s', '1m 5s'], ['Commit', '2', '1.5s', '1.5s', '1.5s'], ['Another step', '2', '10ms', '10ms', '10ms'],
   ]);
   expect(tiles()).toMatchObject({ 'Done of all ended': '67%', 'Median time': '1m 5s', '95% within': 'Not known' });
 });

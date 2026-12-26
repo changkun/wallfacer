@@ -2,7 +2,7 @@
 // The name of a chat and what can be done with it. In a small surface the name
 // is also the way to the other chats.
 import { computed, nextTick, ref, watch } from 'vue';
-import { modelLabel } from '../harness/harness';
+import { shortModelName } from '../models/models';
 import { cost, count, percent, plural, tokens } from '../lib/format';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
@@ -83,7 +83,7 @@ async function renamed() {
     <h1 v-else class="title__name" :title="name">{{ name }}</h1>
     <template v-if="!isNew(chat)">
       <span class="title__facts">
-        <span v-if="model" :title="model">{{ modelLabel(model) }}</span>
+        <span v-if="model" :title="model">{{ shortModelName(model) }}</span>
         <span v-if="used.answers && !switcher" class="title__used" :title="usedLong">{{ plural(used.answers, 'answer') }}, {{ tokens(used.input + used.cacheRead) }} in, {{ tokens(used.output) }} out, {{ percent(used.cached) }} cached</span>
         <span v-if="used.answers" :title="usedLong">{{ cost(used.cost) }}</span>
       </span>

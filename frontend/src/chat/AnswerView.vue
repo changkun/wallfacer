@@ -4,10 +4,9 @@
 import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useEditorTabsStore } from '../files/editorTabs';
-import { modelLabel } from '../harness/harness';
-import StepList from '../harness/StepList.vue';
+import { shortModelName } from '../models/models';
+import StepList from '../steps/StepList.vue';
 import { cost, count, elapsed, tokens } from '../lib/format';
-import { HARNESS, labelOf } from '../lib/labels';
 import { BOARD } from '../lib/links';
 import type { Inside } from '../lib/paths';
 import { useNow } from '../lib/useNow';
@@ -38,11 +37,10 @@ const router = useRouter();
 const editor = useEditorTabsStore();
 const now = useNow();
 
-const harness = computed(() => labelOf(HARNESS, props.live?.harness, ''));
 const line = computed(() => {
   if (!props.live) return stepsInShort(props.turn.steps);
   if (props.stopping) return 'Stopping';
-  return doing(props.turn, `Starting ${harness.value || 'the agent'}`);
+  return doing(props.turn, 'Starting the agent');
 });
 const time = computed(() => {
   const at = props.live && !props.stopping ? elapsed(props.live.stepSince, null, now.value) : '';
@@ -52,15 +50,12 @@ const time = computed(() => {
 const problem = computed(() => {
   const { failure } = props.turn;
   if (!failure) return null;
-  const command = /([\w-]+) binary not/.exec(failure.detail)?.[1]?.replace(/-agent$/, '');
-  const name = labelOf(HARNESS, command, '');
-  if (name) return { text: `${name} was not found on this computer.`, detail: '', settings: true };
   return { text: failure.text || 'The agent stopped with an error.', detail: failure.detail, settings: failure.notStarted || /credential|log ?in|api key|auth/i.test(failure.text) };
 });
 
 const otherModel = computed(() => {
-  const label = modelLabel(props.turn.model);
-  return label && label !== modelLabel(props.model) ? label : '';
+  const label = shortModelName(props.turn.model);
+  return label && label !== shortModelName(props.model) ? label : '';
 });
 const used = computed(() => {
   const u = props.turn.usage;
@@ -99,7 +94,7 @@ function openFile(file: Inside) {
         {{ problem.text }}
         <code v-if="problem.detail">{{ problem.detail }}</code>
       </div>
-      <RouterLink v-if="problem.settings" class="btn quiet" :to="{ path: '/settings', query: { tab: 'harness' } }">Harness settings</RouterLink>
+      <RouterLink v-if="problem.settings" class="btn quiet" :to="{ path: '/settings', query: { tab: 'models' } }">Model settings</RouterLink>
       <button v-if="canRetry" type="button" class="btn quiet" @click="emit('retry')">Try again</button>
     </div>
 

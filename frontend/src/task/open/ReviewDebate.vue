@@ -5,7 +5,8 @@ import { computed } from 'vue';
 import { api } from '../../api/client';
 import type { ReviewTranscript, Task } from '../../api/types';
 import { cost, count, duration, plural, time } from '../../lib/format';
-import { HARNESS, labelOf } from '../../lib/labels';
+import { chosenModel, modelName } from '../../models/models';
+import { useConfigStore } from '../../stores/config';
 import AppIcon from '../../ui/AppIcon.vue';
 import LoadState from '../../ui/LoadState.vue';
 import MarkdownText from '../../ui/MarkdownText.vue';
@@ -18,6 +19,7 @@ import { inWorkspace } from '../../stores/openWorkspace';
 
 const props = defineProps<{ task: Task }>();
 const actions = useTaskActions();
+const settings = useConfigStore();
 
 const debate = keepFresh(useResource(
   (signal) => api<ReviewTranscript>('GET', inWorkspace(`/tasks/${props.task.id}/review/transcript`), undefined, signal),
@@ -40,12 +42,14 @@ const END: Record<string, string> = {
   'steady-state': 'The critics had nothing to add.', 'max-turn': 'All rounds were used.', 'cost-cap': 'It reached its limit of tokens.',
   'malformed-output': 'An answer could not be read.', interrupted: 'It was interrupted.',
 };
+// The record has the programs, each of which stands for an account.
+const called = (harness: string) => modelName(settings.server, chosenModel(settings.server, { harness }));
 const facts = computed(() => {
   const { config, outcome } = debate.data.value ?? {};
   const all: string[] = [];
   if (config) {
-    const critics = [...new Set(config.critic_models)].map((m) => labelOf(HARNESS, m, m)).join(', ');
-    all.push(`${plural(config.forks, 'critic')}${critics ? ` (${critics})` : ''} and a proposer${config.proposer_model ? ` (${labelOf(HARNESS, config.proposer_model, config.proposer_model)})` : ''}, up to ${plural(config.max_rounds, 'round')}.`);
+    const critics = [...new Set(config.critic_models)].map(called).join(', ');
+    all.push(`${plural(config.forks, 'critic')}${critics ? ` (${critics})` : ''} and a proposer${config.proposer_model ? ` (${called(config.proposer_model)})` : ''}, up to ${plural(config.max_rounds, 'round')}.`);
   }
   if (outcome && !running.value) {
     const spent = props.task.usage_breakdown?.review?.cost_usd ?? 0;

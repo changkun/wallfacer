@@ -48,7 +48,7 @@ const presence = computed(() => derivePresence({
   tasks: tasks.tasks,
   chat: chats.running ? { id: chats.running, name: chats.nameOf(chats.running) } : null,
   me: auth.me,
-  harness: config.server?.default_sandbox || 'claude',
+  settings: config.server,
 }).filter((p) => !folded.value || p.to));
 
 const rail = ref<HTMLElement | null>(null);

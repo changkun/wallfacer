@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { nextTick, ref } from 'vue';
 import { aChat, serveChats } from '../../tests/chat';
+import { settingsWith } from '../../tests/models';
 import { alerts, control, field, fill, key, press, Refusal, settle, show, stores, textIn } from '../../tests/page';
 import { aTask } from '../../tests/task';
-import type { ChatSession, ServerConfig } from '../api/types';
+import type { ChatSession } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
@@ -15,9 +16,7 @@ import { useChatWindowStore, usePageChat } from './chatWindow';
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
   pinia = stores();
-  useConfigStore().server = {
-    default_sandbox: 'claude', sandboxes: ['claude'], sandbox_usable: { claude: true },
-  } as unknown as ServerConfig;
+  useConfigStore().server = settingsWith();
 });
 const box = () => field('Message');
 
@@ -27,7 +26,7 @@ describe('the chat window', () => {
     useChatWindowStore().show();
     await show(ChatWindow, { pinia });
     const chats = useChatStore();
-    await chats.send('b', { text: 'x', harness: '', spec: '' });
+    await chats.send('b', { text: 'x', model: '', spec: '' });
     await server.finish();
     await press('Rail');
     expect(control(/^Docs/).textContent).toContain('New answer');
@@ -43,7 +42,7 @@ describe('the chat window', () => {
     const store = useChatWindowStore();
     store.show();
     await show(ChatWindow, { pinia });
-    await useChatStore().send('a', { text: 'x', harness: '', spec: '' });
+    await useChatStore().send('a', { text: 'x', model: '', spec: '' });
     store.show(false);
     await settle();
     await server.finish();

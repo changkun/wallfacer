@@ -7,7 +7,7 @@ import type { Note, Proposal } from './server';
 export const PROBLEM: Record<NoteProblem, string> = {
   interrupted: 'Wallfacer was stopped meanwhile.',
   limit: 'The agent is at its usage limit. Try again later.',
-  no_agent: 'The program of the agent is not on this computer. Choose another one under Settings, Harness.',
+  no_agent: 'The model for this is not ready. Choose another one in Settings > Models.',
   no_answer: 'The agent gave no answer.',
   no_form: 'What the agent answered could not be used.',
   too_long: 'The agent took too long.',

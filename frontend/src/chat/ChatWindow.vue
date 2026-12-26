@@ -51,7 +51,7 @@ watch([() => chatWindow.outbox.length, () => !!chats.list.data.value || !!chats.
   for (const text of chatWindow.outbox.splice(0)) {
     const { key: to, spec } = forSaying();
     try {
-      await chats.send(to, { text, harness: prefs.harness, spec });
+      await chats.send(to, { text, model: prefs.model, spec });
     } catch (e) {
       toasts.push(`The message was not sent. ${reason(e)}`, { kind: 'error' });
     }

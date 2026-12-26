@@ -8,7 +8,7 @@ import { useToastStore } from '../ui/toast';
 import { useChatStore } from './chats';
 import { NEW, newAbout } from './talks';
 
-const text = (t: string, over = {}) => ({ text: t, harness: 'claude', spec: '', ...over });
+const text = (t: string, over = {}) => ({ text: t, model: 'opus', spec: '', ...over });
 const wait = (ms: number) => new Promise((r) => { setTimeout(r, ms); });
 
 function open() {
@@ -31,7 +31,7 @@ describe('the chats', () => {
     chats.shows(two, 'a');
 
     await chats.send('a', text('Hello', { spec: 'specs/x.md' }));
-    expect(server.posted()).toEqual([{ thread: 'a', message: 'Hello', harness: 'claude', focused_spec: 'specs/x.md' }]);
+    expect(server.posted()).toEqual([{ thread: 'a', message: 'Hello', model: 'opus', focused_spec: 'specs/x.md' }]);
     await server.print(said('Hi there'));
     await wait(150);
     expect(chats.talk('a').answer?.turn.answer).toBe('Hi there');
@@ -58,15 +58,15 @@ describe('the chats', () => {
     expect(chats.talk('a').unread).toBe(false);
   });
 
-  it('let a message wait, with its spec and harness, and show it answered in its turn', async () => {
+  it('let a message wait, with its spec and model, and show it answered in its turn', async () => {
     const server = serveChats([aChat('a'), aChat('b')]);
     const chats = open();
     await settle();
     await chats.send('a', text('first'));
-    await chats.send('b', text('second', { harness: 'codex', spec: 'specs/y.md' }));
+    await chats.send('b', text('second', { model: 'gpt-5', spec: 'specs/y.md' }));
     await chats.send('a', text('third'));
-    expect(server.posted()[1]).toEqual({ thread: 'b', message: 'second', harness: 'codex', focused_spec: 'specs/y.md' });
-    expect(chats.waiting('b')).toMatchObject([{ text: 'second', harness: 'codex', focused_spec: 'specs/y.md' }]);
+    expect(server.posted()[1]).toEqual({ thread: 'b', message: 'second', model: 'gpt-5', focused_spec: 'specs/y.md' });
+    expect(chats.waiting('b')).toMatchObject([{ text: 'second', model: 'gpt-5', focused_spec: 'specs/y.md' }]);
     expect(chats.talk('b').sent).toBeNull();
     expect(chats.running).toBe('a');
 
@@ -232,7 +232,7 @@ describe('the chats', () => {
     serveChats([]);
     const chats = useChatStore();
     await settle();
-    const sent = chats.send('new', { text: 'Hello', harness: '', spec: '' });
+    const sent = chats.send('new', { text: 'Hello', model: '', spec: '' });
     chats.keep('new', { text: 'and more', files: [aKept('f1', 'a.txt')] });
     const id = await sent;
     expect(chats.kept(id)).toMatchObject({ text: 'and more', files: [{ id: 'f1' }] });
@@ -246,7 +246,7 @@ describe('the chats', () => {
     await settle();
     await chats.send(newAbout('t1'), text('Shorten it'));
     expect(server.sent('POST /agent/sessions')).toEqual([{ focused_task: 't1', name: 'Prompt of Nightly audit' }]);
-    expect(server.posted()).toEqual([{ thread: 'made1', message: 'Shorten it', harness: 'claude', focused_task: 't1' }]);
+    expect(server.posted()).toEqual([{ thread: 'made1', message: 'Shorten it', model: 'opus', focused_task: 't1' }]);
   });
 
   it('wait for the note of an answer that was stopped', async () => {

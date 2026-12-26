@@ -8,11 +8,9 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { Task } from '../api/types';
-import HarnessLogo from '../harness/HarnessLogo.vue';
-import { modelLabel } from '../harness/harness';
+import { modelName, modelOfTask } from '../models/models';
 import { ago, cost, dateTime, percent, plural } from '../lib/format';
 import { standing, waitsForHost } from '../landing/line';
-import { HARNESS, labelOf } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { plainText } from '../lib/plainText';
 import { useNow } from '../lib/useNow';
@@ -87,7 +85,7 @@ const excerpt = computed(() => {
 });
 const tags = computed(() => orderTags(props.task.tags ?? []));
 
-const harness = computed(() => props.task.sandbox || config.server?.default_sandbox || 'claude');
+const model = computed(() => modelOfTask(config.server, props.task));
 const age = computed(() => {
   const { status, created_at, updated_at, started_at } = props.task;
   const column = COLUMN_OF[status];
@@ -178,8 +176,7 @@ onBeforeUnmount(() => clearTimeout(calm));
 
     <div class="task-card__foot">
       <span v-if="rank" title="Place in the backlog">#{{ rank }}</span>
-      <span class="task-card__harness" :title="labelOf(HARNESS, harness)"><HarnessLogo :harness="harness" :size="11" aria-hidden="true" /><span class="task-card__harness-name">{{ labelOf(HARNESS, harness) }}</span></span>
-      <span v-if="task.model_override" :title="task.model_override">{{ modelLabel(task.model_override) }}</span>
+      <span v-if="model" class="task-card__model" :title="`Model: ${model}`">{{ modelName(config.server, model) }}</span>
       <span v-if="task.turns">{{ plural(task.turns, 'turn') }}</span>
       <span v-if="spent">{{ cost(spent) }}</span>
       <time class="task-card__age" :title="age.title">{{ age.text }}</time>

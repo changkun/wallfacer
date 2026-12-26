@@ -3,8 +3,8 @@
 // kept.
 import { onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue';
 import type { Task } from '../../api/types';
-import { createTurnParser, type ActivityRow, type OutputReader } from '../../harness/claudeOutput';
-import { createNormalizedParser } from '../../harness/normalizedOutput';
+import { createTurnParser, type ActivityRow, type OutputReader } from '../../steps/claudeOutput';
+import { createNormalizedParser } from '../../steps/normalizedOutput';
 import { followText } from '../../lib/followText';
 import { reason } from '../../ui/action';
 import { inWorkspace } from '../../stores/openWorkspace';

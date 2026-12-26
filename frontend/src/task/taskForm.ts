@@ -28,8 +28,9 @@ export interface TaskForm {
   /** Minutes between two runs of a routine. A time of day counts in its place. */
   every: number | null;
   daily: Daily | null;
-  harness: string;
   model: string;
+  /** The program that a task of an earlier version is bound to, until another model is chosen. */
+  harness: string;
   /** Minutes; null for the default. */
   timeout: number | null;
   /** A number field gives '' while it is empty. */

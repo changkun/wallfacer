@@ -3,7 +3,8 @@
 // into it.
 import { computed, ref } from 'vue';
 import type { Agent } from '../api/types';
-import { HARNESS, labelOf } from '../lib/labels';
+import { chosenModel, modelName } from '../models/models';
+import { useConfigStore } from '../stores/config';
 import AppIcon from '../ui/AppIcon.vue';
 
 const props = defineProps<{ agents: Agent[]; draggable: boolean }>();
@@ -14,7 +15,8 @@ const found = computed(() => {
   const text = words.value.trim().toLowerCase();
   return props.agents.filter((a) => [a.title, a.slug, a.description].some((part) => part?.toLowerCase().includes(text)));
 });
-const about = (a: Agent) => (a.harness ? labelOf(HARNESS, a.harness, a.harness) : a.builtin ? 'Built in' : '');
+const config = useConfigStore();
+const about = (a: Agent) => modelName(config.server, chosenModel(config.server, a)) || (a.builtin ? 'Built in' : '');
 
 function onDrag(e: DragEvent, slug: string) {
   e.dataTransfer?.setData('text/agent-slug', slug);

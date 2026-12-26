@@ -5,9 +5,9 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { api } from '../api/client';
 import type { AttachedFile, ChatCommand } from '../api/types';
 import FilesField from '../attachments/FilesField.vue';
+import ModelField from '../models/ModelField.vue';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
-import AppSelect from '../ui/AppSelect.vue';
 import type { Source } from '../ui/markdown/useSuggestions';
 import AboutLine from './AboutLine.vue';
 import { useAbout } from './about';
@@ -60,7 +60,7 @@ watch([text, files, about.spec, () => props.chat], () => { missing.value = ''; }
 
 const sending = useAction(async (key: string, message: string, given: AttachedFile[]) => {
   const { spec } = about;
-  const out = { text: message, files: given, harness: prefs.harness, spec: spec.value };
+  const out = { text: message, files: given, model: prefs.model, spec: spec.value };
   chats.keep(key, { text: '', files: [] });
   emit('sent');
   about.moved(key, await chats.send(key, out));
@@ -109,7 +109,7 @@ defineExpose({
     <p v-if="missing || sending.error.value" class="composer__error" role="alert"><AppIcon name="alert" :size="14" /> {{ missing || sending.error.value }}</p>
     <FilesField ref="field" v-model="text" v-model:files="files" :of="chat" label="Message" placeholder="Message the agent…" :rows="1" :sources="SOURCES" @keydown="onKeydown">
       <AboutLine :chat="chat" />
-      <AppSelect v-model="prefs.harness" small class="composer__harness" :options="prefs.harnesses" aria-label="Harness for the next message" />
+      <ModelField v-model="prefs.model" small class="composer__model" label="Model for the next message" />
       <button
         v-if="answering" type="button" class="icon-btn" aria-label="Stop" title="Stop the answer" :disabled="stopping.busy() || chats.talk(chat).stopping" @click="stopping.run(chat)"
       ><AppIcon name="stop" :size="14" /></button>
@@ -134,7 +134,7 @@ defineExpose({
   font-size: var(--fs-base);
   color: var(--err-ink);
 }
-.composer__harness {
+.composer__model {
   flex: none;
   margin-left: auto;
 }

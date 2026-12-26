@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { control, key, press, serve, settle, show, stores } from '../../tests/page';
+import { settingsWith } from '../../tests/models';
 import { aTask, onGitHub } from '../../tests/task';
-import type { ServerConfig, Task } from '../api/types';
+import type { Task } from '../api/types';
 import { usePreviews } from '../preview/previews';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
@@ -12,7 +13,7 @@ import TaskCard from './TaskCard.vue';
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
   pinia = stores();
-  useConfigStore().server = { default_sandbox: 'codex' } as ServerConfig;
+  useConfigStore().server = settingsWith({ model: 'gpt-5' });
 });
 const card = (over: Partial<Task>, props: Record<string, unknown> = {}) => show(TaskCard, { pinia, props: { task: aTask({ title: 'Say hello', ...over }), ...props } });
 const text = (host: ParentNode, selector: string) => [...host.querySelectorAll(selector)].map((el) => el.textContent!.replace(/\s+/g, ' ').trim());
@@ -53,9 +54,14 @@ describe('a card', () => {
     expect(text(host, '.task-card__excerpt')).toEqual(['Done It says hello.']);
   });
 
-  it('names the harness that will run it, also when the task leaves it open', async () => {
-    expect(text((await card({})).host, '.task-card__harness')).toEqual(['Codex']);
-    expect(text((await card({ sandbox: 'claude' })).host, '.task-card__harness')).toEqual(['Claude Code']);
+  it('names the model that will do it, also when the task leaves it open', async () => {
+    const model = async (over: Partial<Task>) => text((await card(over)).host, '[title^="Model"]')[0];
+    expect(await model({})).toBe('GPT-5');
+    expect(await model({ model_override: 'claude-opus-4-6' })).toBe('Opus 4.6');
+    expect(await model({ model_override: 'google/gemini-3' })).toBe('google/gemini-3');
+    // A task of an earlier version names a program.
+    expect(await model({ sandbox: 'claude' })).toBe('Claude');
+    expect(await model({ environment: { sandbox: 'opencode', model_name: '' } as never })).toBe('Other providers');
   });
 
   it('says how far the base branch has gone on, and catches up with it', async () => {

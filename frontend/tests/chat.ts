@@ -74,11 +74,11 @@ export function serveChats(chats: ChatSession[], answers: Record<string, unknown
       return chat;
     },
     'GET /agent/messages': (_: unknown, url: URL) => state.messages[of(url)] ?? null,
-    'POST /agent/messages': (body: { thread: string; message: string; harness?: string; focused_spec?: string; files?: string[] }) => {
+    'POST /agent/messages': (body: { thread: string; message: string; model?: string; focused_spec?: string; files?: string[] }) => {
       const files = body.files?.map((id) => aKept(id, `${id}.txt`));
       if (state.busy || state.waiting.some((m) => m.thread === body.thread)) {
-        const { thread, message: text, harness, focused_spec } = body;
-        state.waiting = [...state.waiting, { id: `w${++sent}`, thread, text, files, harness, focused_spec, sent: new Date().toISOString() } as typeof state.waiting[0]];
+        const { thread, message: text, model, focused_spec } = body;
+        state.waiting = [...state.waiting, { id: `w${++sent}`, thread, text, files, model, focused_spec, sent: new Date().toISOString() } as typeof state.waiting[0]];
         return { status: 'waits' };
       }
       give(body.thread, body.message, body.focused_spec, files);
@@ -122,7 +122,7 @@ export function serveChats(chats: ChatSession[], answers: Record<string, unknown
   return {
     ...server, state, asked,
     /** The messages that were sent, with their chats. */
-    posted: () => server.sent('POST /agent/messages') as { thread: string; message: string; harness?: string; focused_spec?: string; focused_task?: string; files?: string[] }[],
+    posted: () => server.sent('POST /agent/messages') as { thread: string; message: string; model?: string; focused_spec?: string; focused_task?: string; files?: string[] }[],
     async print(...frames: unknown[]) {
       const lines = frames.map((f) => `${JSON.stringify(f)}\n`);
       output.push(...lines);

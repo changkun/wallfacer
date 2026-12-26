@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
+import { settingsWith } from '../../tests/models';
 import { derivePresence } from './presence';
 
 const at = (over = {}) => ({ id: 't1', title: 'Greet', prompt: 'Say hello', status: 'in_progress', is_test_run: false, ...over }) as never;
-const nobody = { tasks: [], me: null, harness: 'claude' };
+const nobody = { tasks: [], me: null, settings: settingsWith() };
 
 describe('derivePresence', () => {
   it('names the task an agent works on, what it does, and where to see it', () => {
@@ -14,7 +15,7 @@ describe('derivePresence', () => {
       ],
     });
     expect(r.map((p) => [p.name, p.doing])).toEqual([
-      ['Greet', 'Implementing · Claude Code'], ['Wave', 'Testing · Codex'], ['Greet', 'Landing'],
+      ['Greet', 'Implementing · Claude'], ['Wave', 'Testing · OpenAI'], ['Greet', 'Landing'],
     ]);
     expect(r[1].to).toEqual({ path: '/board', query: { task: 't2' } });
   });

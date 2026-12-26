@@ -1,6 +1,8 @@
 import { beforeEach, expect, test } from 'vitest';
+import { settingsWith } from '../../tests/models';
 import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn } from '../../tests/page';
 import { aTask } from '../../tests/task';
+import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useDialogStore } from '../ui/dialog';
 import AgentGraphPage from './AgentGraphPage.vue';
@@ -21,7 +23,10 @@ const REVIEW = {
 const TEAM = { slug: 'team', name: 'Team', builtin: false, agentic: true, dynamic: true, topology: 'mesh', max_handoff_depth: 4, steps: [step('impl', 'Implementation'), step('scout', 'Pathfinder')] };
 
 let pinia: ReturnType<typeof stores>;
-beforeEach(() => { pinia = stores(); });
+beforeEach(() => {
+  pinia = stores();
+  useConfigStore().server = settingsWith();
+});
 
 async function open(at = '/agent-graph', answers: Parameters<typeof serve>[0] = {}) {
   const server = serve({
@@ -46,7 +51,7 @@ async function answer(yes: boolean) {
 test('agents and fleets are listed by what they are called', async () => {
   await open();
   for (const name of ['Implementation', 'Pathfinder', 'Careful critic', 'Review twice']) expect(text()).toContain(name);
-  expect(text()).toContain('OpenCode');
+  expect(text()).toContain('Other providers');
   expect(text()).not.toMatch(/review-twice|\bimpl\b|\bscout\b|opencode/);
   await fill(field('Search agents'), 'places');
   expect(document.querySelector('[aria-labelledby="agents-title"]')!.textContent).not.toContain('Careful critic');
@@ -177,15 +182,16 @@ test('a fleet is deleted after a question, and a built-in one cannot be', async 
   expect(server.sent('DELETE /api/flows/review-twice')).toHaveLength(1);
 });
 
-test('an agent opens with one press, and all harnesses can be chosen', async () => {
+test('an agent opens with one press, and gets another model in the place of the program in its file', async () => {
   const { server } = await open();
   await press(/^Pathfinder/);
   expect(textIn(field('Prompt'))).toBe('Look first.');
-  await press('Runs with');
-  for (const name of ['Claude Code', 'Codex', 'Cursor', 'OpenCode', 'Pi']) expect(control(name)).toBeTruthy();
-  await press('Cursor');
+  expect(control('Model').textContent).toContain('Other providers');
+  await press('Model');
+  expect(control('The model of the task')).toBeTruthy();
+  await press(/^Cursor/);
   await press('Save');
-  expect(server.sent('PUT /api/agents/scout')[0]).toMatchObject({ slug: 'scout', harness: 'cursor', capabilities: ['workspace.read'], prompt_tmpl: 'Look first.' });
+  expect(server.sent('PUT /api/agents/scout')[0]).toMatchObject({ slug: 'scout', model: 'cursor', harness: '', capabilities: ['workspace.read'], prompt_tmpl: 'Look first.' });
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 

@@ -5,7 +5,7 @@ depends_on:
   - specs/shared/console-redesign/shell.md
 affects:
   - frontend/src/chat/
-  - frontend/src/harness/StepList.vue
+  - frontend/src/steps/StepList.vue
 effort: medium
 created: 2026-09-05
 updated: 2026-12-25

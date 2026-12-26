@@ -59,8 +59,8 @@ describe('changing', () => {
   });
 
   it('can take a setting away again', () => {
-    const now: TaskForm = { ...formOf(task), begin: 'manual', timeout: null, maxCost: '', harness: '', tags: [], dependsOn: [] };
-    expect(changesOf(formOf(task), now)).toEqual({ scheduled_at: null, timeout: 0, max_cost_usd: 0, sandbox: '', tags: [], depends_on: [] });
+    const now: TaskForm = { ...formOf(task), begin: 'manual', timeout: null, maxCost: '', model: 'opus', harness: '', tags: [], dependsOn: [] };
+    expect(changesOf(formOf(task), now)).toEqual({ scheduled_at: null, timeout: 0, max_cost_usd: 0, model: 'opus', sandbox: '', tags: [], depends_on: [] });
   });
 });
 

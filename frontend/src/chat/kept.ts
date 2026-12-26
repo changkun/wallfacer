@@ -19,7 +19,7 @@ export interface Kept {
    * Messages that wait. The server has them now; those that an earlier version
    * left here are handed to it. `at` is when one was sent, in milliseconds.
    */
-  waiting?: { text: string; harness: string; spec: string; at: number }[];
+  waiting?: { text: string; spec: string; at: number }[];
 }
 
 export const nothingKept = (): Kept => ({ text: '', files: [], undone: [], spec: '', title: '' });

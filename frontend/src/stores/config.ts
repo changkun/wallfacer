@@ -1,4 +1,4 @@
-// How the server is set up: the harnesses it can run, whether it pushes, and
+// How the server is set up: the models it can run, whether it pushes, and
 // whether it knows accounts. What belongs to one workspace is in
 // stores/openWorkspace.ts.
 import { defineStore } from 'pinia';

@@ -7,13 +7,13 @@ import BackupTab from './BackupTab.vue';
 import CalendarsTab from './CalendarsTab.vue';
 import ExecutionTab from './ExecutionTab.vue';
 import GithubTab from './GithubTab.vue';
-import HarnessTab from './HarnessTab.vue';
+import ModelsTab from './ModelsTab.vue';
 import NotificationsTab from './NotificationsTab.vue';
 import RecordingTab from './RecordingTab.vue';
 
 const TABS = [
   { id: 'execution', label: 'Execution' },
-  { id: 'harness', label: 'Harness', also: ['sandbox'] },
+  { id: 'models', label: 'Models', also: ['harness', 'sandbox'] },
   { id: 'appearance', label: 'Appearance' },
   { id: 'notifications', label: 'Notifications' },
   { id: 'github', label: 'GitHub' },
@@ -23,7 +23,7 @@ const TABS = [
   { id: 'about', label: 'About' },
 ] as const;
 const PANELS = {
-  execution: ExecutionTab, harness: HarnessTab, appearance: AppearanceTab, notifications: NotificationsTab,
+  execution: ExecutionTab, models: ModelsTab, appearance: AppearanceTab, notifications: NotificationsTab,
   github: GithubTab, calendars: CalendarsTab, recording: RecordingTab, backup: BackupTab, about: AboutTab,
 };
 </script>

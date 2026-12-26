@@ -7,9 +7,9 @@ import type { AttachedFile } from '../api/types';
 import FilesField from '../attachments/FilesField.vue';
 import { fileOf, unsent } from '../attachments/files';
 import { fileSource } from '../chat/mentions';
-import { harnessChoicesWithDefault } from '../harness/choices';
-import { CLAUDE_MODELS, CODEX_MODELS } from '../harness/knownModels';
 import { minutes, plural } from '../lib/format';
+import ModelField from '../models/ModelField.vue';
+import { chosenModel } from '../models/models';
 import RunTimes from '../routines/RunTimes.vue';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -48,8 +48,10 @@ const workspace = useOpenWorkspaceStore();
 const fromIssue = computed(() => !props.taskId && !repeats.value && !form.value.about && !form.value.split && !!workspace.state?.github?.length);
 
 const TIMEOUTS = [15, 30, 60, 120, 300].map((value) => ({ value, label: minutes(value) }));
-const harnesses = computed(() => harnessChoicesWithDefault(config.server));
-const models = computed(() => ({ claude: CLAUDE_MODELS, codex: CODEX_MODELS }[form.value.harness || config.server?.default_sandbox || 'claude'] ?? []));
+const chosen = computed({
+  get: () => chosenModel(config.server, form.value),
+  set: (model) => Object.assign(form.value, { model, harness: '' }),
+});
 
 // One that the task has already is with the task, and any other waits to be sent.
 const had = new Set(form.value.files.map((f) => f.id));
@@ -116,14 +118,9 @@ function onKeydown(e: KeyboardEvent) {
       </div>
       <div class="task-form__grid">
         <div class="task-form__cell">
-          <span class="task-form__label">Harness</span>
-          <AppSelect v-model="form.harness" :options="harnesses" aria-label="Harness" block />
-        </div>
-        <label class="task-form__cell">
           <span class="task-form__label">Model</span>
-          <input v-model="form.model" type="text" class="field" :list="`task-form-models-${taskId ?? 'new'}`" placeholder="Default" autocomplete="off" spellcheck="false">
-          <datalist :id="`task-form-models-${taskId ?? 'new'}`"><option v-for="m in models" :key="m" :value="m" /></datalist>
-        </label>
+          <ModelField v-model="chosen" label="Model" />
+        </div>
         <div class="task-form__cell">
           <span class="task-form__label">Time limit of a run</span>
           <MinutesField v-model="form.timeout" :presets="TIMEOUTS" none="Default (1h)" label="Time limit of a run" :max="1440" block />

@@ -1,7 +1,7 @@
 // Reads what an agent prints while it answers one message: its steps, the
 // answer, what it cost and why it failed. The output that arrives and the one
 // that the server has kept are read the same way.
-import { createTurnParser, frameModel, type ActivityRow, type Frame } from '../harness/claudeOutput';
+import { createTurnParser, frameModel, type ActivityRow, type Frame } from '../steps/claudeOutput';
 
 export interface Usage {
   /** Input that was not in the cache. */

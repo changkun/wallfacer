@@ -6,6 +6,8 @@ export interface AgentForm {
   slug: string;
   title: string;
   description: string;
+  model: string;
+  /** A program that its file names, until another model is chosen. */
   harness: string;
   /** Whether it gets the folders of the task. */
   folders: boolean;
@@ -17,11 +19,11 @@ const WRITE = 'workspace.write';
 export const usesFolders = (agent: Agent) => !!agent.capabilities?.some((c) => c === READ || c === WRITE);
 
 export function newAgent(): AgentForm {
-  return { slug: '', title: '', description: '', harness: '', folders: true, prompt: '' };
+  return { slug: '', title: '', description: '', model: '', harness: '', folders: true, prompt: '' };
 }
 export function formOf(agent: Agent): AgentForm {
   return {
-    slug: agent.slug, title: agent.title, description: agent.description ?? '', harness: agent.harness ?? '',
+    slug: agent.slug, title: agent.title, description: agent.description ?? '', model: agent.model ?? '', harness: agent.harness ?? '',
     folders: usesFolders(agent), prompt: agent.prompt_tmpl ?? '',
   };
 }
@@ -36,7 +38,7 @@ export function bodyOf(form: AgentForm, from?: Agent) {
   if (!form.folders) capabilities = has.filter((c) => c !== READ && c !== WRITE);
   else if (!has.includes(READ) && !has.includes(WRITE)) capabilities = [...has, WRITE];
   return {
-    slug: form.slug, title: form.title.trim(), description: form.description.trim(), harness: form.harness,
+    slug: form.slug, title: form.title.trim(), description: form.description.trim(), model: form.model, harness: form.harness,
     prompt_tmpl: form.prompt, prompt_template_name: from && !from.builtin ? from.prompt_template_name ?? '' : '',
     multiturn: from?.multiturn ?? false, capabilities,
   };

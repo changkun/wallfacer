@@ -17,7 +17,7 @@ const times = useOfPeriod<Times>('/debug/spans', () => props.days);
 const STEPS: Record<string, { name: string; about: string }> = {
   worktree_setup: { name: 'Set up', about: 'Makes a working copy of the folder for the task.' },
   board_context: { name: 'Gather context', about: 'Writes down for the agent what the other tasks do.' },
-  container_run: { name: 'Run of the harness', about: 'From the start of the program of the harness to its end.' },
+  container_run: { name: 'Run of the agent', about: 'From the start of its program to its end.' },
   agent_turn: { name: 'Turn of the agent', about: 'From a prompt to the point where the agent stops.' },
   feedback_waiting: { name: 'Wait for you', about: 'From the end of a turn to your answer.' },
   commit: { name: 'Commit', about: 'Commits the changes, brings them up to date and pushes them.' },

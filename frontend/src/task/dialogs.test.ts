@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn } from '../../tests/page';
 import { aFile, aKept, drop, keeping, listed } from '../../tests/files';
+import { settingsWith } from '../../tests/models';
 import { aTask } from '../../tests/task';
-import type { ServerConfig } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
@@ -15,9 +15,7 @@ let closed: number;
 beforeEach(() => {
   pinia = stores();
   closed = 0;
-  useConfigStore().server = {
-    sandboxes: ['claude', 'codex'], default_sandbox: 'claude', sandbox_usable: { claude: true, codex: false }, sandbox_reasons: { codex: 'No key is set.' },
-  } as unknown as ServerConfig;
+  useConfigStore().server = settingsWith();
 });
 const flows = [
   { slug: 'implement', name: 'Implement', builtin: true, steps: [{ agent_slug: 'impl' }] },
@@ -41,9 +39,10 @@ describe('a new task', () => {
     tag.dispatchEvent(new Event('blur'));
     await press(/^More options/);
     await fill(field('Cost limit, in US dollars'), '2.5');
-    await fill(field('Model'), 'opus');
+    await press('Model');
+    await press(/^Opus 4.6/);
     await key(prompt(), 'Enter', { metaKey: true });
-    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', flow: 'implement', tags: ['ui', 'docs'], max_cost_usd: 2.5, model: 'opus' }]);
+    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', flow: 'implement', tags: ['ui', 'docs'], max_cost_usd: 2.5, model: 'claude-opus-4-6' }]);
     expect(closed).toBe(1);
     expect(useNewTaskStore().untouched).toBe(true);
   });
@@ -141,14 +140,23 @@ describe('a new task', () => {
     expect(s.sent('POST /tasks/batch')).toEqual([{ tasks: [{ prompt: 'One', flow: 'implement' }, { prompt: 'Two', flow: 'implement' }] }]);
   });
 
-  it('says why a harness cannot be chosen', async () => {
-    server();
+  it('says why a model cannot be chosen, and takes any that is written', async () => {
+    const s = server();
     await open();
+    await fill(prompt(), 'Greet');
     await press(/^More options/);
-    await press('Harness');
-    const codex = options().find((o) => o.textContent!.includes('Codex'))!;
-    expect(codex.getAttribute('aria-disabled')).toBe('true');
-    expect(codex.textContent).toContain('No key is set.');
+    await press('Model');
+    const openai = options().find((o) => o.textContent!.includes('OpenAI'))!;
+    expect(openai.getAttribute('aria-disabled')).toBe('true');
+    expect(openai.textContent).toContain('OpenAI is not connected.');
+    openai.click();
+    await settle();
+    const find = field('Find a model, or enter its name');
+    await fill(find, 'google/gemini-3');
+    await key(find, 'Enter');
+    expect(control('Model').textContent).toContain('google/gemini-3');
+    await key(prompt(), 'Enter', { metaKey: true });
+    expect(s.sent('POST /tasks')).toMatchObject([{ model: 'google/gemini-3' }]);
   });
 
   it('gives a task a time at which it starts', async () => {

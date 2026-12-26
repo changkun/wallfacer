@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
+import { settingsWith } from '../../tests/models';
 import { aTask } from '../../tests/task';
 import type { IssueList, IssueNote, TaskAbout } from '../api/types.gen';
-import type { ServerConfig } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import EditTaskDialog from './EditTaskDialog.vue';
 import NewTaskDialog from './NewTaskDialog.vue';
@@ -27,7 +27,7 @@ const LIST: IssueList = {
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
   pinia = stores();
-  useConfigStore().server = { sandboxes: ['claude'], default_sandbox: 'claude', sandbox_usable: { claude: true }, sandbox_reasons: {} } as unknown as ServerConfig;
+  useConfigStore().server = settingsWith();
   openWorkspace('one', ['/srv/app'], { github: [APP] });
 });
 

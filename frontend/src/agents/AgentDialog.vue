@@ -4,13 +4,12 @@
 import { computed, ref, watch } from 'vue';
 import { api, ApiError } from '../api/client';
 import type { Agent } from '../api/types';
-import { harnessChoicesWithDefault } from '../harness/choices';
-import { HARNESS, labelOf } from '../lib/labels';
+import ModelField from '../models/ModelField.vue';
+import { chosenModel, modelName } from '../models/models';
 import { useUnsaved } from '../settings/unsaved';
 import { useConfigStore } from '../stores/config';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
-import AppSelect from '../ui/AppSelect.vue';
 import AppSwitch from '../ui/AppSwitch.vue';
 import { useDialogStore } from '../ui/dialog';
 import LoadState from '../ui/LoadState.vue';
@@ -51,7 +50,11 @@ function rename(title: string) {
 }
 const changed = computed(() => !!before.value && JSON.stringify(form.value) !== before.value);
 const problem = computed(() => problemOf(form.value, isNew ? props.taken : undefined));
-const harnesses = computed(() => harnessChoicesWithDefault(config.server).map((h) => (h.value ? h : { ...h, label: 'The harness of the task' })));
+const OF_THE_TASK = 'The model of the task';
+const model = computed({
+  get: () => chosenModel(config.server, form.value),
+  set: (to) => Object.assign(form.value, { model: to, harness: '' }),
+});
 
 const title = computed(() => {
   if (!props.slug) return 'New agent';
@@ -101,7 +104,7 @@ async function cancel() {
     <LoadState :of="agent" failed="The agent could not be loaded.">
       <dl v-if="fixed && agent.data.value" class="agent-facts">
         <dt>What it does</dt><dd>{{ agent.data.value.description }}</dd>
-        <dt>Runs with</dt><dd>{{ agent.data.value.harness ? labelOf(HARNESS, agent.data.value.harness, agent.data.value.harness) : 'The harness of the task' }}</dd>
+        <dt>Model</dt><dd>{{ modelName(config.server, model) || OF_THE_TASK }}</dd>
         <dt>Files</dt><dd>{{ usesFolders(agent.data.value) ? 'Works in the folders of the task' : 'Gets an empty folder' }}</dd>
         <dt>Prompt</dt>
         <dd v-if="agent.data.value.prompt_tmpl"><pre tabindex="0">{{ agent.data.value.prompt_tmpl }}</pre></dd>
@@ -118,8 +121,8 @@ async function cancel() {
         </div>
         <label><span>What it does</span><input v-model="form.description" type="text" class="field" autocomplete="off"></label>
         <div class="agent-form__field">
-          <span>Runs with</span>
-          <AppSelect v-model="form.harness" :options="harnesses" :placeholder="form.harness" aria-label="Runs with" block />
+          <span>Model</span>
+          <ModelField v-model="model" label="Model" :none="OF_THE_TASK" />
           <small>One that is chosen here is used in every task, whatever the task says.</small>
         </div>
         <div class="agent-form__field">

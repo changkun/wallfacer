@@ -50,14 +50,14 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
 
   // --- The answer ---------------------------------------------------------------
 
-  function begin(id: string, harness = '') {
+  function begin(id: string) {
     if (running.value === id) return;
     unfollow?.();
     const now = Date.now();
     running.value = id;
     changed = tick();
     const mine = talk(id);
-    mine.answer = { turn: nothingYet(), since: now, stepSince: now, harness, asked: 0 };
+    mine.answer = { turn: nothingYet(), since: now, stepSince: now, asked: 0 };
     unfollow = followTurn(id, {
       onTurn(turn) {
         const { answer } = mine;
@@ -132,7 +132,7 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
 
   /** Hands a message to the server, which has it answered at once or lets it wait. */
   async function post(id: string, message: Message) {
-    const { text, files = [], harness, spec } = message;
+    const { text, files = [], model, spec } = message;
     const mine = talk(id);
     const task = find(id)?.task_id;
     // One that will wait is not shown as said.
@@ -144,7 +144,7 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
         thread: id,
         message: text,
         ...(files.length && { files: idsOf(files) }),
-        ...(harness && { harness }),
+        ...(model && { model }),
         ...(task ? { focused_task: task } : spec && { focused_spec: spec }),
       }));
     } catch (e) {
@@ -159,7 +159,7 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
     if (status === 'waits') {
       await ask();
     } else {
-      begin(id, harness);
+      begin(id);
       await showAsked(id);
       if (mine.history.error.value) return;
     }

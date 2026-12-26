@@ -1,48 +1,45 @@
 <script setup lang="ts">
-// One harness: whether it can be used, how it signs in, its models, and a test
-// that asks its agent a short question.
-import { computed, ref, useId } from 'vue';
+// One account: whether agents can use its models, how to sign in to it, and a test that asks
+// an agent a short question.
+import { computed, ref } from 'vue';
 import { api } from '../api/client';
-import type { EnvConfig, EnvUpdatePayload, SandboxTestResponse } from '../api/types';
-import HarnessLogo from '../harness/HarnessLogo.vue';
-import { HARNESS } from '../lib/labels';
+import type { EnvConfig, EnvUpdatePayload, AccountTestResponse } from '../api/types';
+import AccountLogo from '../models/AccountLogo.vue';
 import { useConfigStore } from '../stores/config';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
-import { changeOf, problemOf, type Drafts, type HarnessField, type HarnessSettings } from './harnessFields';
-import { useHarnessSignIn } from './harnessSignIn';
+import CopyButton from '../ui/CopyButton.vue';
 import SettingsCard from '../ui/SettingsCard.vue';
+import { changeOf, problemOf, type AccountField, type AccountSettings, type Drafts } from './accountFields';
+import { useAccountSignIn } from './accountSignIn';
 
-const props = defineProps<{ of: HarnessSettings; env: EnvConfig; save: (patch: EnvUpdatePayload) => Promise<unknown>; reload: () => Promise<unknown> }>();
+const props = defineProps<{ of: AccountSettings; env: EnvConfig; save: (patch: EnvUpdatePayload) => Promise<unknown>; reload: () => Promise<unknown> }>();
 const drafts = defineModel<Drafts>({ required: true });
 
 const config = useConfigStore();
-const modelList = useId();
-const name = HARNESS[props.of.id];
-
-const usable = computed(() => config.server?.sandbox_usable?.[props.of.id] !== false);
-const whyNot = computed(() => config.server?.sandbox_reasons?.[props.of.id] ?? 'It is not set up on this computer.');
-const reads = computed(() => config.server?.toolless?.includes(props.of.id) === false);
+const account = computed(() => config.server?.models?.find((a) => a.account === props.of.id));
+const name = computed(() => account.value?.label ?? '');
+const install = computed(() => account.value?.install);
 
 const changes = computed(() => Object.fromEntries(props.of.fields.flatMap((f) => {
   const change = changeOf(f, props.env, drafts.value);
   return change === undefined ? [] : [[f.id, change]];
 })) as Drafts);
 const changed = computed(() => Object.keys(changes.value).length > 0);
-const problem = (f: HarnessField) => problemOf(f, changes.value[f.id] ?? '');
+const problem = (f: AccountField) => problemOf(f, changes.value[f.id] ?? '');
 const wrong = computed(() => props.of.fields.some(problem));
 
-const valueOf = (f: HarnessField) => drafts.value[f.id] ?? (f.kind === 'secret' ? '' : props.env[f.id] ?? '');
-const hintIn = (f: HarnessField) => (f.kind === 'secret' ? (props.env[f.id] ? `Saved: ${props.env[f.id]}` : 'Not set') : f.placeholder ?? '');
+const valueOf = (f: AccountField) => drafts.value[f.id] ?? (f.kind === 'secret' ? '' : props.env[f.id] ?? '');
+const hintIn = (f: AccountField) => (f.kind === 'secret' ? (props.env[f.id] ? `Saved: ${props.env[f.id]}` : 'Not set') : f.placeholder ?? '');
 // The result of a test holds for what was in the fields when it ran.
-function type(id: HarnessField['id'], text: string) {
+function type(id: AccountField['id'], text: string) {
   drafts.value = { ...drafts.value, [id]: text };
   result.value = null;
 }
 /** Empties the drafts of this card, but keeps what differs from those that are given. */
 function forget(those = drafts.value) {
   const mine = new Set<string>(props.of.fields.map((f) => f.id));
-  drafts.value = Object.fromEntries(Object.entries(drafts.value).filter(([id, text]) => !mine.has(id) || those[id as HarnessField['id']] !== text));
+  drafts.value = Object.fromEntries(Object.entries(drafts.value).filter(([id, text]) => !mine.has(id) || those[id as AccountField['id']] !== text));
   result.value = null;
 }
 
@@ -56,20 +53,18 @@ function discard() {
   saving.clearError();
 }
 
-const result = ref<SandboxTestResponse | null>(null);
-const passed = computed(() => result.value?.status === 'done');
+const result = ref<AccountTestResponse | null>(null);
 const testing = useAction(async () => {
   result.value = null;
   const tested = JSON.stringify(changes.value);
-  const answer = await api<SandboxTestResponse>('POST', '/api/env/test', { sandbox: props.of.id, ...changes.value });
+  const answer = await api<AccountTestResponse>('POST', '/api/env/test', { account: props.of.id, ...changes.value });
   if (JSON.stringify(changes.value) === tested) result.value = answer;
-  // A harness that had to be tested first can be used from now on.
+  // The program that was missing may have been installed meanwhile.
   await config.load();
 }, { failed: 'The test did not run.', inline: true });
 
 const address = computed(() => (props.of.signIn ? changes.value[props.of.signIn.address] ?? props.env[props.of.signIn.address] : ''));
-const models = computed(() => props.of.models?.(address.value ?? '') ?? []);
-const signIn = useHarnessSignIn(props.of.signIn?.provider ?? '', async () => {
+const signIn = useAccountSignIn(props.of.signIn?.provider ?? '', async () => {
   result.value = null;
   await Promise.all([props.reload(), config.load()]);
 });
@@ -77,19 +72,21 @@ const signIn = useHarnessSignIn(props.of.signIn?.provider ?? '', async () => {
 
 <template>
   <SettingsCard :title="name">
-    <template #icon><HarnessLogo :harness="of.id" :size="16" /></template>
-    <template v-if="!usable" #state><span class="pill pill-warn">Not ready</span></template>
+    <template #icon><AccountLogo :account="of.id" /></template>
+    <template v-if="account?.ready === false" #state><span class="pill pill-warn">Not ready</span></template>
 
     <div class="row">
       <span class="row-main">
-        <span v-if="!usable" class="harness-why">{{ whyNot }}</span>
+        <span v-if="account?.missing" class="account-why">{{ account.missing }}</span>
+        <span v-if="install?.command" class="account-install"><code>{{ install.command }}</code><CopyButton :text="install.command" label="Copy the command" /></span>
+        <a v-if="install?.page" class="link account-page" :href="install.page" target="_blank" rel="noopener">How {{ install.name }} is installed</a>
         <span class="row-help">{{ of.about }}</span>
-        <span v-if="reads" class="row-help">It has no way to work without tools: while it writes up a note, its agent can read files on this computer, but change none.</span>
+        <span v-if="account?.reads" class="row-help">Its agents always have the tools that read: while one writes up a note, it can read files on this computer, but change none.</span>
         <span v-if="signIn.state.value === 'waiting'" class="row-help" role="status">
           Sign in on the page that was opened.
           <a class="link" :href="signIn.address.value" target="_blank" rel="noopener">Open it again</a>
         </span>
-        <span v-if="signIn.error.value" class="row-help harness-wrong" role="alert">{{ signIn.error.value }}</span>
+        <span v-if="signIn.error.value" class="row-help account-wrong" role="alert">{{ signIn.error.value }}</span>
       </span>
       <span v-if="of.signIn && !address" class="row-end">
         <button v-if="signIn.state.value === 'waiting'" type="button" class="btn quiet" @click="signIn.cancel()">Cancel the sign-in</button>
@@ -97,30 +94,29 @@ const signIn = useHarnessSignIn(props.of.signIn?.provider ?? '', async () => {
       </span>
     </div>
 
-    <label v-for="f in of.fields" :key="f.id" class="row row-stacks harness-field">
+    <label v-for="f in of.fields" :key="f.id" class="row row-stacks account-field">
       <span class="row-main">
         <span class="row-title">{{ f.label }}</span>
-        <span v-if="problem(f)" class="row-help harness-wrong" role="alert">{{ problem(f) }}</span>
+        <span v-if="problem(f)" class="row-help account-wrong" role="alert">{{ problem(f) }}</span>
         <span v-else class="row-help">{{ f.help }}</span>
       </span>
       <input
         class="row-end field" :type="f.kind === 'secret' ? 'password' : 'text'" :value="valueOf(f)" :placeholder="hintIn(f)"
-        :list="f.kind === 'model' && models.length ? modelList : undefined" :aria-invalid="!!problem(f)"
+        :aria-invalid="!!problem(f)"
         autocomplete="off" spellcheck="false" @input="type(f.id, ($event.target as HTMLInputElement).value)"
       >
     </label>
-    <datalist v-if="models.length" :id="modelList"><option v-for="m in models" :key="m" :value="m" /></datalist>
 
     <template #foot>
       <button type="button" class="btn quiet" :aria-label="`Test ${name}`" :disabled="testing.busy() || wrong" @click="testing.run()">Test</button>
-      <div class="harness-result">
+      <div class="account-result">
         <span v-if="testing.busy()" role="status"><AppIcon name="spinner" /> Asking the agent…</span>
-        <span v-else-if="passed" role="status"><AppIcon name="check" class="harness-ok" /> It works.</span>
-        <span v-else-if="result" class="harness-wrong" role="alert">The test failed. {{ result.result }}</span>
-        <span v-if="testing.error.value" class="harness-wrong" role="alert">{{ testing.error.value }}</span>
-        <span v-if="saving.error.value" class="harness-wrong" role="alert">{{ saving.error.value }}</span>
+        <span v-else-if="result?.works" role="status"><AppIcon name="check" class="account-ok" /> It works.</span>
+        <span v-else-if="result" class="account-wrong" role="alert">The test failed. {{ result.answer }}</span>
+        <span v-if="testing.error.value" class="account-wrong" role="alert">{{ testing.error.value }}</span>
+        <span v-if="saving.error.value" class="account-wrong" role="alert">{{ saving.error.value }}</span>
       </div>
-      <button v-if="result?.reauth_available && of.signIn && signIn.state.value === 'none'" type="button" class="btn quiet" @click="signIn.start()">Sign in again</button>
+      <button v-if="result?.sign_in_again && of.signIn && signIn.state.value === 'none'" type="button" class="btn quiet" @click="signIn.start()">Sign in again</button>
       <template v-if="changed">
         <button type="button" class="btn quiet" :aria-label="`Discard the changes to ${name}`" :disabled="saving.busy()" @click="discard">Discard</button>
         <button type="button" class="btn sm" :aria-label="`Save ${name}`" :disabled="saving.busy() || wrong" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
@@ -130,14 +126,32 @@ const signIn = useHarnessSignIn(props.of.signIn?.provider ?? '', async () => {
 </template>
 
 <style scoped>
-.harness-field > .field[aria-invalid='true'] {
+.account-field > .field[aria-invalid='true'] {
   border-color: var(--err);
 }
-.harness-why {
+.account-why {
   font-size: var(--fs-base);
   line-height: 1.45;
 }
-.harness-result {
+.account-install {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0;
+}
+.account-install code {
+  min-width: 0;
+  padding: 3px 7px;
+  border-radius: var(--r-sm);
+  background: var(--bg-sunk);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+.account-page {
+  align-self: flex-start;
+  font-size: var(--fs-sm);
+}
+.account-result {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -147,13 +161,13 @@ const signIn = useHarnessSignIn(props.of.signIn?.provider ?? '', async () => {
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
-.harness-result svg {
+.account-result svg {
   vertical-align: -2px;
 }
-.harness-ok {
+.account-ok {
   color: var(--ok-ink);
 }
-.harness-wrong {
+.account-wrong {
   color: var(--err-ink);
 }
 </style>

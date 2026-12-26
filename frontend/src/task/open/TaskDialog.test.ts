@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
 import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../../tests/page';
 import { aFile, aKept, drop, keeping, listed } from '../../../tests/files';
+import { settingsWith } from '../../../tests/models';
 import { aTask, toTask } from '../../../tests/task';
 import type { TaskEvent, TaskRecord } from '../../api/types';
+import { useConfigStore } from '../../stores/config';
 import { useTaskStore } from '../../stores/tasks';
 import { useToastStore } from '../../ui/toast';
 import TaskDialogs from '../TaskDialogs.vue';
@@ -11,7 +13,10 @@ import { useReplyStore } from './reply';
 import TaskDialog from './TaskDialog.vue';
 
 let pinia: ReturnType<typeof stores>;
-beforeEach(() => { pinia = stores(); });
+beforeEach(() => {
+  pinia = stores();
+  useConfigStore().server = settingsWith();
+});
 
 const says = () => document.body.textContent!.replace(/\s+/g, ' ');
 const tabs = () => [...document.querySelectorAll('[role="tab"]')].map((t) => `${t.getAttribute('aria-selected') === 'true' ? '*' : ''}${t.textContent!.trim()}`);
@@ -437,7 +442,7 @@ describe('the verification', () => {
     }, 'verification');
     expect(says()).toContain('1 problem still stands.');
     expect(says()).toContain('An empty name is not handled');
-    expect(says()).toContain('1 critic (Claude Code) and a proposer, up to 3 rounds.');
+    expect(says()).toContain('1 critic (Claude) and a proposer, up to 3 rounds.');
     expect(says()).toContain('All rounds were used. · 2 problems raised');
     expect(says()).toContain('What about no name?');
   });
@@ -458,7 +463,6 @@ describe('beside the task', () => {
       model_override: 'claude-opus-4-6', branch_name: 'task/1', worktree_paths: { '/home/me/greeting': '/w' }, max_cost_usd: 2, tags: ['priority:high'],
       usage: { input_tokens: 1000, output_tokens: 2000, cache_read_input_tokens: 9000, cache_creation_input_tokens: 0, cost_usd: 1.5 },
     } as never);
-    expect(fact('Harness')).toBe('Claude Code');
     expect(fact('Model')).toBe('Opus 4.6');
     expect(fact('Tokens')).toMatch(/^10k in, 9k cached\s*2k out$/);
     expect(fact('Cost')).toBe('$1.50 of $2.00');

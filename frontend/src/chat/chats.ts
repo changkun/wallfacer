@@ -129,9 +129,9 @@ export const useChatStore = defineStore('chats', () => {
       keep(id, { waiting: undefined });
       return waiting.map((message) => ({ id, message }));
     }).sort((a, b) => a.message.at - b.message.at);
-    for (const { id, message } of old) {
+    for (const { id, message: { text, spec } } of old) {
       try {
-        await sending.send(id, message);
+        await sending.send(id, { text, spec, model: '' });
       } catch (e) {
         toasts.push(`A message in “${nameOf(id)}” was not sent. ${reason(e)}`, { kind: 'error' });
       }

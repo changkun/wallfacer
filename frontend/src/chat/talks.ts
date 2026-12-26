@@ -26,8 +26,8 @@ export interface Message {
   text: string;
   /** What goes with it. One without a text has some. */
   files?: AttachedFile[];
-  /** '' leaves it to the server. */
-  harness: string;
+  /** '' leaves it to the settings. */
+  model: string;
   /** The spec it is about, or ''. */
   spec: string;
 }
@@ -38,7 +38,6 @@ export interface Answer {
   since: number;
   /** When its last step began. */
   stepSince: number;
-  harness: string;
   /** How many messages there are up to the one it answers; 0 while that is not known. */
   asked: number;
 }

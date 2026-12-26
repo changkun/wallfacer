@@ -8,7 +8,7 @@ import { reason } from '../ui/action';
 const ASK_MS = 2000;
 const GIVE_UP_MS = 5 * 60_000;
 
-export function useHarnessSignIn(provider: string, done: () => unknown) {
+export function useAccountSignIn(provider: string, done: () => unknown) {
   const state = ref<'none' | 'starting' | 'waiting'>('none');
   /** Where the person signs in, to open it again. */
   const address = ref('');

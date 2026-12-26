@@ -25,12 +25,58 @@ export interface Account {
   auth_url?: string;
 }
 
+/**
+ * accountModels is an account whose models can be chosen, and what stands in the way when
+ * they cannot be used yet. The console shows accounts and models. It names a program only to
+ * say how it is installed.
+ */
+export interface AccountModels {
+  account: ModelAccount;
+  label: string;
+  ready: boolean;
+  /** a sentence, for one that is not ready */
+  missing?: string;
+  /** when that is a program */
+  install?: ProgramToGet;
+  /** its default one, when the settings name it */
+  model?: string;
+  /** none for an address of the person's own, which has others */
+  models: ModelChoice[] | null;
+  /** Harnesses are those whose names tasks of earlier versions and files of agents have for it. */
+  harnesses: HarnessID[] | null;
+  /**
+   * Reads says that its agents keep the tools that read when they are given none, as for the
+   * write-up of a note.
+   */
+  reads?: boolean;
+}
+
 /** accountOrganization is an organization the person belongs to. */
 export interface AccountOrganization {
   id: string;
   name: string;
   slug?: string;
   owner: boolean;
+}
+
+/** accountTestResponse says whether an agent answered. */
+export interface AccountTestResponse {
+  works: boolean;
+  /** of the agent, or why there is none */
+  answer?: string;
+  /** when that is what the agent asks for */
+  sign_in_again?: boolean;
+}
+
+/** Choice is what was chosen for an agent. The zero value leaves it to the settings. */
+export interface AgentChoice {
+  /** see [AccountOf] */
+  model?: string;
+  /**
+   * Harness is set by older settings and tasks and by the files of agents, which can name
+   * one. Model is then the name that this harness has for it.
+   */
+  harness?: HarnessID;
 }
 
 /**
@@ -43,6 +89,7 @@ export interface AgentDefinition {
   description?: string;
   capabilities?: string[];
   multiturn: boolean;
+  model?: string;
   harness?: string;
   prompt_template_name?: string;
   builtin: boolean;
@@ -569,12 +616,12 @@ export interface EnvConfig {
   openai_base_url: string;
   /** masked */
   cursor_api_key: string;
-  default_model: string;
-  title_model: string;
-  codex_default_model: string;
-  codex_title_model: string;
-  default_sandbox: HarnessID;
-  sandbox_by_activity?: Record<string, HarnessID>;
+  /** for work, as [harness.AccountOf] reads it; empty: the first account that is ready */
+  model: string;
+  /** for tests; empty: what the task runs on */
+  test_model: string;
+  /** for titles, summaries and commit messages; empty: the default one */
+  small_model: string;
   max_parallel_tasks: number;
   max_test_parallel_tasks: number;
   max_agents: number;
@@ -656,6 +703,11 @@ export interface ExecutionEnvironment {
   api_base_url: string;
   /** configured sandbox: "claude", "codex", etc. */
   sandbox: HarnessID;
+  /**
+   * Chosen is what the person had chosen for the task itself; nothing when the settings
+   * decided.
+   */
+  chosen?: AgentChoice;
   recorded_at: string;
 }
 
@@ -1074,6 +1126,19 @@ export interface Message {
 
 /** MessageTopic is what a message of Wallfacer is about. */
 export type MessageTopic = 'check' | 'conflict' | 'files' | 'test';
+
+/**
+ * Account is whose models an agent uses, and so whom the person pays for it. A person
+ * chooses among these and their models; which harness runs a model is decided by [For].
+ */
+export type ModelAccount = 'claude' | 'cursor' | 'openai' | 'others';
+
+/** Model is one that a person can choose without knowing its name. */
+export interface ModelChoice {
+  /** what is stored when it is chosen */
+  id: string;
+  label: string;
+}
 
 /**
  * A Morning is the time of day at which the person is told of their day, by the clock of
@@ -1542,6 +1607,15 @@ export interface Profile {
   open: string;
 }
 
+/** programToGet is a program that is not on this computer. */
+export interface ProgramToGet {
+  name: string;
+  /** installs it */
+  command?: string;
+  /** says how it is installed, without a command */
+  page?: string;
+}
+
 /** A PullRef names the pull request that the work of a task is in. */
 export interface PullRef {
   /** what the host calls it in its API */
@@ -1863,18 +1937,6 @@ export interface RoutineTriggered {
 export type SandboxActivity = 'agent-session' | 'commit_message' | 'implementation' | 'note' | 'oversight' | 'oversight-test' | 'refinement' | 'review' | 'test' | 'testing' | 'title';
 
 /**
- * sandboxTestResponse is the JSON body returned after running a sandbox
- * smoke-check via POST /api/env/test.
- */
-export interface SandboxTestResponse {
-  sandbox: HarnessID;
-  status: string;
-  last_test_result?: string;
-  result?: string;
-  reauth_available?: boolean;
-}
-
-/**
  * savedResponse answers a request that stored something and has nothing else to
  * tell.
  */
@@ -1909,20 +1971,9 @@ export type SenderKind = 'person' | 'task' | 'wallfacer';
 export interface ServerSettings {
   version: string;
   prompts_dir: string;
-  sandbox_activities: SandboxActivity[] | null;
-  sandboxes: HarnessID[] | null;
-  /** works on a task that names none */
-  default_sandbox: HarnessID;
-  sandbox_usable: Record<string, boolean> | null;
-  /** why one cannot be used */
-  sandbox_reasons: Record<string, string> | null;
-  /**
-   * Toolless are those that can answer a prompt without any tool, as the write-up of a
-   * note asks for. The others keep the tools that read.
-   */
-  toolless: HarnessID[] | null;
-  activity_sandboxes: Record<string, HarnessID> | null;
-  default_model: string;
+  models: AccountModels[] | null;
+  /** of an agent for which nobody has chosen one, or its account */
+  model: string;
   /** whether reviews run on this computer; not on Windows */
   review_supported: boolean;
   terminal_enabled: boolean;
@@ -3288,7 +3339,8 @@ export interface TurnUsageRecord {
 export interface WaitingChatMessage {
   id: string;
   text: string;
-  harness?: HarnessID;
+  /** the chosen one */
+  model?: string;
   focused_spec?: string;
   files?: AttachedFile[];
   sent: string;

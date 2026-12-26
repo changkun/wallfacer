@@ -3,7 +3,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { withAuthToken } from '../../api/client';
 import type { Task } from '../../api/types';
-import StepList from '../../harness/StepList.vue';
+import StepList from '../../steps/StepList.vue';
 import { count, plural } from '../../lib/format';
 import AppIcon from '../../ui/AppIcon.vue';
 import AppSegments from '../../ui/AppSegments.vue';

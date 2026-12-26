@@ -6,9 +6,8 @@ import { RouterLink } from 'vue-router';
 import { api } from '../../api/client';
 import type { Flow, TaskRecord } from '../../api/types';
 import { orderTags } from '../../board/tagBadge';
-import { modelLabel } from '../../harness/harness';
+import { modelName, modelOfTask } from '../../models/models';
 import { cost, count, dateTime, duration, minutes, percent, tokens } from '../../lib/format';
-import { HARNESS, labelOf } from '../../lib/labels';
 import { specLink } from '../../lib/links';
 import { basename } from '../../lib/paths';
 import { useNow } from '../../lib/useNow';
@@ -60,8 +59,7 @@ const landings = computed(() => {
   return all.length > (props.task.status === 'done' ? 1 : 0) ? all : [];
 });
 
-const harness = computed(() => props.task.sandbox || props.task.environment?.sandbox || config.server?.default_sandbox || 'claude');
-const model = computed(() => props.task.model_override || props.task.environment?.model_name || '');
+const model = computed(() => modelOfTask(config.server, props.task));
 const ownFleet = computed(() => (props.task.flow_id && props.task.flow_id !== 'implement' ? props.task.flow_id : ''));
 const fleets = useResource(async (signal) => (ownFleet.value ? await api<Flow[] | null>('GET', '/api/flows', undefined, signal) ?? [] : []), { reloadOn: [ownFleet] });
 // One that has been deleted since is known by its short name alone.
@@ -104,8 +102,7 @@ const tags = computed(() => orderTags(props.task.tags ?? []));
       <section>
         <h3>Details</h3>
         <dl>
-          <dt>Harness</dt><dd>{{ labelOf(HARNESS, harness) }}</dd>
-          <template v-if="model"><dt>Model</dt><dd :title="model">{{ modelLabel(model) }}</dd></template>
+          <template v-if="model"><dt>Model</dt><dd :title="model">{{ modelName(config.server, model) }}</dd></template>
           <template v-if="fleet"><dt>Fleet</dt><dd>{{ fleet }}</dd></template>
           <template v-if="working && task.turns"><dt>Worked for</dt><dd title="Without the time in which it waited">{{ duration(working) }}</dd></template>
           <template v-if="task.turns"><dt>Turns</dt><dd>{{ count(task.turns) }}</dd></template>

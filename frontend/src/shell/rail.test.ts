@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { nextTick } from 'vue';
 import type { Task } from '../api/types';
 import { useChatStore } from '../chat/chats';
+import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
+import { settingsWith } from '../../tests/models';
 import { control, serve, settle, show, stores } from '../../tests/page';
 import AppRail from './AppRail.vue';
 import { TOP_PAGES, WORK_PAGES } from './nav';
@@ -53,10 +55,11 @@ describe('the rail', () => {
   });
 
   it('opens the task of an agent at work, also when it is folded', async () => {
+    useConfigStore().server = settingsWith();
     useTaskStore().replace([task('a', 'in_progress'), task('b', 'waiting')]);
     const { host, router } = await rail({ collapsed: true }, '/plan');
     const work = [...host.querySelectorAll<HTMLElement>('.rail-presence-item')];
-    expect(work.map((a) => a.title)).toEqual(['a\nImplementing · Claude Code']);
+    expect(work.map((a) => a.title)).toEqual(['a\nImplementing · Claude']);
     work[0].click();
     await settle();
     expect(router.currentRoute.value.fullPath).toBe('/board?task=a');
