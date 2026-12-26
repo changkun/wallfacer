@@ -65,7 +65,7 @@ entry in most workspaces:
 |---|---|---|
 | Name | `web` | Shown when there are several, and part of the variables below |
 | Folder | `~/dev/tally`, `frontend` | A folder of the workspace, and one below it |
-| Before the first start | `npm ci` | Optional. Once in each copy; **Prepare again** repeats it |
+| Before the first start | `npm ci` | Optional. Once in each copy while wallfacer runs; **Prepare again** repeats it. Not in the folder of the person, who has prepared it and may be using it |
 | Start | `npm run dev` | Runs until it is stopped |
 | Variables from | `.env.local` | Optional. A file in the **person's** folder |
 
@@ -84,12 +84,13 @@ A program gets, over the variables of wallfacer's own environment without those 
 
 As for [shipping](../intent/shipping.md), wallfacer reads what the repository says
 and proposes it. A person takes it with one press, or changes it first. It looks at the
-folder and one level below it, and the first rule that fits counts for each:
+folder, and one level below it where the folder itself names nothing. The first rule that
+fits counts for each:
 
 | Found | Before | Start |
 |---|---|---|
 | `Procfile.dev`, `Procfile` | | One program for each line |
-| `package.json` with `dev`, `start` or `serve` | The exact install of the package manager whose lock file is there | `npm run dev` and so on |
+| `package.json` with `dev`, `start` or `serve` | The exact install of the package manager whose lock file is there | `npm run dev` and so on, with `--port {port}` for the servers that do not read `PORT` |
 | `Makefile` with `dev`, `serve`, `run` or `start` | | `make dev` |
 | `manage.py` | | `python3 manage.py runserver {port}` |
 | `bin/rails` | `bundle install` | `bin/rails server -p {port}` |
