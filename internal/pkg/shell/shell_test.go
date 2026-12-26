@@ -111,6 +111,22 @@ func TestServePassesOnWhatIsPrintedAndSetsTheVariables(t *testing.T) {
 	}
 }
 
+func TestServeSaysWhyNothingRuns(t *testing.T) {
+	var out bytes.Buffer
+	if err := shell.Serve(t.Context(), filepath.Join(t.TempDir(), "gone"), "echo hello", os.Environ(), &out); err == nil {
+		t.Error("a command runs in a folder that is not there")
+	}
+	why := errors.New("the server stops")
+	ctx, cancel := context.WithCancelCause(t.Context())
+	cancel(why)
+	if err := shell.Serve(ctx, t.TempDir(), "echo hello", os.Environ(), &out); !errors.Is(err, why) {
+		t.Errorf("after the end: %v", err)
+	}
+	if out.Len() != 0 {
+		t.Errorf("printed %q", out.String())
+	}
+}
+
 // A server closes what it has open when it is asked to end.
 func TestServeAsksTheCommandToEnd(t *testing.T) {
 	if runtime.GOOS == "windows" {
