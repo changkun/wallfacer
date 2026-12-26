@@ -1,7 +1,6 @@
 // What the frame of the console keeps in step with the rest: the live tasks,
 // the address and the title of the browser's tab.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createHead } from '@unhead/vue/client';
 import { h, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import type { Task, Workspace } from '../api/types';
@@ -11,7 +10,8 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
-import { aWorkspace, FakeSocket, FakeStream, openWorkspace, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { aWorkspace, FakeSocket, FakeStream, openWorkspace, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import AppLayout from './AppLayout.vue';
 import { useLiveTasks } from './useLiveTasks';
 import { usePageTitle } from './usePageTitle';
 import { useWorkspaceAddress } from './useWorkspaceAddress';
@@ -210,21 +210,26 @@ describe('the address', () => {
 });
 
 it('the title counts the running tasks and names the page and the workspace', async () => {
-  const head = createHead();
   openWorkspace();
-  const titled = {
-    setup() { usePageTitle(); return () => null; },
-  };
-  const { createApp } = await import('vue');
-  const { createMemoryHistory, createRouter } = await import('vue-router');
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:rest(.*)*', component: titled }] });
-  await router.push('/schedule');
-  const app = createApp(titled).use(pinia).use(router).use(head);
-  app.mount(document.createElement('div'));
-  await settle();
+  await use(usePageTitle, '/schedule');
   expect(document.title).toBe('Schedule · app · Wallfacer');
   useTaskStore().replace([task, { ...task, id: 'b' }]);
   await settle();
   expect(document.title).toBe('(2) Schedule · app · Wallfacer');
-  app.unmount();
+});
+
+it('the page is busy and covered while another workspace is opened', async () => {
+  let opened!: (state: unknown) => void;
+  serve({ 'POST /api/workspaces/two/open': () => new Promise((done) => { opened = done; }), 'GET /tasks': [] });
+  await show(AppLayout, { pinia });
+  const main = () => document.querySelector('.app-main')!;
+  expect(main().getAttribute('aria-busy')).toBeNull();
+  const switching = useWorkspacesStore().activate('two');
+  await settle();
+  expect(main().getAttribute('aria-busy')).toBe('true');
+  expect(wordsOf(main())).toContain('Opening the workspace…');
+  opened(aWorkspace('two', ['/srv/site']));
+  await switching;
+  await settle();
+  expect(main().getAttribute('aria-busy')).toBeNull();
 });

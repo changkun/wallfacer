@@ -1,6 +1,7 @@
 // What a component test needs around the component: a server that answers, a
 // router, and the document. Everything is taken down after the test.
 import { EditorView } from '@codemirror/view';
+import { createHead } from '@unhead/vue/client';
 import { afterEach, vi } from 'vitest';
 import { createApp, h, nextTick, type App, type Component } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
@@ -185,6 +186,7 @@ export async function show(component: Component, options: { pinia: ReturnType<ty
   const app = createApp({ render: () => h(component, options.props) });
   app.use(options.pinia);
   app.use(router);
+  app.use(createHead());
   app.mount(host);
   apps.push(app);
   await settle();
