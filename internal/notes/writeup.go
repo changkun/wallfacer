@@ -63,6 +63,34 @@ func (f Folder) Begin(id string) (Note, error) {
 	})
 }
 
+// Plan says in a note that it is to be written up without being asked again. While
+// something of its sound is not in the transcript, that is once it is there: whoever
+// has the sound written down looks for [Planned] when nothing more comes from it.
+// Otherwise [Folder.Begin] can follow at once.
+func (f Folder) Plan(id string) (Note, error) {
+	return f.change(id, func(n *Note) error {
+		if n.WriteUp.State == NotWritten || n.WriteUp.State == Failed {
+			n.WriteUp = WriteUp{State: Planned, Since: time.Now()}
+		}
+		return nil
+	})
+}
+
+// Unplan takes back what [Folder.Plan] has said.
+func (f Folder) Unplan(id string) error {
+	_, err := f.change(id, func(n *Note) error {
+		n.WriteUp.unplan()
+		return nil
+	})
+	return err
+}
+
+func (w *WriteUp) unplan() {
+	if w.State == Planned {
+		*w = WriteUp{}
+	}
+}
+
 // Interrupt says in every note for which an agent was writing that this has ended
 // without a result. It is for a server that starts, when no agent is at work yet.
 func (f Folder) Interrupt() error {

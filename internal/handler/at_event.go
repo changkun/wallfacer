@@ -59,17 +59,46 @@ func (b *Board) takeNotes(ctx context.Context, e calendar.Event) error {
 	return nil
 }
 
-// writeUpEvent has the note of an event written up, unless nobody has written anything
-// or it was done by hand.
+// writeUpEvent has the note of an event written up. While the event is still recorded or
+// its sound is written down, [Board.writeUpHeard] does it later.
 func (b *Board) writeUpEvent(ctx context.Context, e calendar.Event) error {
 	n, err := b.Notes().ForEvent(e)
 	if err != nil {
 		return err
 	}
-	_, err = b.writeUp(ctx, n.ID, func(ctx context.Context, n notes.Note) {
-		b.tellOfNote(ctx, e, n.ID, "", writtenUp(n))
+	if n, err = b.Notes().Plan(n.ID); err != nil || n.Sound.Busy() {
+		return err
+	}
+	return b.writeUpPlanned(ctx, n)
+}
+
+// writeUpHeard writes a note up that has waited for its sound, when nothing more comes
+// from that: it is in the transcript, or the note says why not.
+func (b *Board) writeUpHeard(ctx context.Context, id string) error {
+	n, err := b.Notes().Read(id)
+	if errors.Is(err, notes.ErrNotFound) {
+		return nil
+	}
+	if err != nil || n.Sound.Busy() || n.WriteUp.State != notes.Planned || n.Event == nil {
+		return err
+	}
+	return b.writeUpPlanned(ctx, n)
+}
+
+// writeUpPlanned writes the note of an event up, unless nobody has written anything or it
+// was done by hand. When all there could be is in sound that was not written down, the
+// person has to know, and the plan stays for when it is.
+func (b *Board) writeUpPlanned(ctx context.Context, n notes.Note) error {
+	_, err := b.writeUp(ctx, n.ID, func(ctx context.Context, n notes.Note) {
+		b.tellOfNote(ctx, *n.Event, n.ID, "", writtenUp(n))
 	})
-	if errors.Is(err, notes.ErrEmpty) || errors.Is(err, notes.ErrWriting) || errors.Is(err, notes.ErrWritten) {
+	switch {
+	case errors.Is(err, notes.ErrEmpty) && n.Sound.State == notes.NoSound:
+		return b.Notes().Unplan(n.ID)
+	case errors.Is(err, notes.ErrEmpty):
+		b.tellOfNote(ctx, *n.Event, n.ID, "", "The recording is not written down")
+		return nil
+	case errors.Is(err, notes.ErrWriting), errors.Is(err, notes.ErrWritten):
 		return nil
 	}
 	return err

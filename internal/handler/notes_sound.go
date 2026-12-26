@@ -169,8 +169,8 @@ func (b *Board) hear(id string) {
 		if err != nil {
 			logger.Handler.Warn("a recording was not written down", "workspace", b.id, "note", id, "error", err)
 		}
-		if n, err := b.Notes().Read(id); err == nil && !n.Sound.Busy() {
-			b.heard(b.open, id)
+		if err := b.writeUpHeard(b.open, id); err != nil {
+			logger.Handler.Warn("a note is not written up", "workspace", b.id, "note", id, "error", err)
 		}
 	})
 }
@@ -201,10 +201,6 @@ func (b *Board) writeDown(ctx context.Context, id string) error {
 	}
 	return b.Notes().Hear(ctx, id, listener, hint, settings.Keep)
 }
-
-// heard is told when nothing more comes from the sound of a note: it is in the
-// transcript, or the note says why not.
-func (b *Board) heard(context.Context, string) {}
 
 // resumeSound goes on with the recordings and transcripts of a server that was stopped. A
 // tab that still records has not noticed.

@@ -77,6 +77,7 @@ type WriteUpState string
 // The states of a write-up.
 const (
 	NotWritten WriteUpState = ""
+	Planned    WriteUpState = "planned" // begins once the sound is written down, see [Folder.Plan]
 	Writing    WriteUpState = "writing"
 	Written    WriteUpState = "done"
 	Failed     WriteUpState = "failed"

@@ -19,6 +19,8 @@ import (
 	"latere.ai/x/wallfacer/internal/notes"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/speech"
+	"latere.ai/x/wallfacer/internal/speech/speechtest"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -159,6 +161,75 @@ func TestAtEvent_NotesAndWriteUp(t *testing.T) {
 	wantTexts(t, told(), "Planning: The note is written up, with 1 thing to decide /notes/"+n.ID)
 	a.happens(t, calendar.Step{Action: calendar.WriteUp, Event: e})
 	wantTexts(t, told())
+}
+
+// The note of an event that is still recorded when its write-up is due is written up once
+// all that was said is in the transcript.
+func TestAtEvent_WriteUpWaitsForTheSound(t *testing.T) {
+	t.Parallel()
+	a := newManagedAPI(t, t.TempDir())
+	told := a.listens(t, `{"notify_waiting":false}`)
+	a.writes(t, map[string]string{"title": "Ship"})
+	a.listenBy(t, speechtest.NewService(t), speech.KeepNot)
+	e := planning(0)
+	n := a.noteOf(t, e)
+	recording := a.startRecording(t, n.ID, false)
+	must(t, a.h.AtWorkspace(a.ws, func(b *handler.Board) error {
+		return b.AtEvent(t.Context(), calendar.Step{Action: calendar.WriteUp, Event: e})
+	}))
+	if n = a.readNote(t, n.ID); n.WriteUp.State != notes.Planned {
+		t.Errorf("while it is recorded, the write-up is %+v", n.WriteUp)
+	}
+
+	a.sendSound(t, n.ID, recording, "me", 0, speechtest.Tone(300, time.Second))
+	wantReply(t, a.do(http.MethodPost, "/notes/"+n.ID+"/sound/stop", `{}`), http.StatusOK, "")
+	a.settle(t)
+	if n = a.readNote(t, n.ID); n.WriteUp.State != notes.Written || !strings.Contains(n.Text, "It was short.") {
+		t.Errorf("after it, the note is %+v", n)
+	}
+	wantTexts(t, told(), "Planning: The note is written up, with 1 thing to decide /notes/"+n.ID)
+
+	// What is recorded later is up to the person.
+	a.record(t, n.ID, speechtest.Tone(400, time.Second))
+	a.settle(t)
+	if n = a.readNote(t, n.ID); n.WriteUp.State != notes.NotWritten {
+		t.Errorf("after a further recording, the write-up is %+v", n.WriteUp)
+	}
+}
+
+// When the sound is not written down, the person hears of that, and the write-up follows
+// as soon as it is, unless they delete the sound.
+func TestAtEvent_WriteUpOfSoundThatFails(t *testing.T) {
+	t.Parallel()
+	a := newManagedAPI(t, t.TempDir())
+	told := a.listens(t, `{"notify_waiting":false}`)
+	a.writes(t, map[string]string{"title": "Ship"})
+	a.listenBy(t, speechtest.NewService(t, http.StatusUnauthorized, http.StatusUnauthorized), speech.KeepNot)
+	first, second := planning(0), planning(1)
+	for _, e := range []calendar.Event{first, second} {
+		n := a.noteOf(t, e)
+		a.record(t, n.ID, speechtest.Tone(300, time.Second))
+		a.happens(t, calendar.Step{Action: calendar.WriteUp, Event: e})
+		if n = a.readNote(t, n.ID); n.WriteUp.State != notes.Planned {
+			t.Errorf("the write-up is %+v", n.WriteUp)
+		}
+		wantTexts(t, told(), "Planning: The recording is not written down /notes/"+n.ID)
+	}
+
+	a.listenBy(t, speechtest.NewService(t), speech.KeepNot)
+	n := a.noteOf(t, first)
+	wantReply(t, a.do(http.MethodPost, "/notes/"+n.ID+"/sound/transcribe", ""), http.StatusAccepted, "")
+	a.settle(t)
+	if n = a.readNote(t, n.ID); n.WriteUp.State != notes.Written {
+		t.Errorf("the write-up is %+v", n.WriteUp)
+	}
+	wantTexts(t, told(), "Planning: The note is written up, with 1 thing to decide /notes/"+n.ID)
+
+	n = a.noteOf(t, second)
+	wantReply(t, a.do(http.MethodDelete, "/notes/"+n.ID+"/sound", ""), http.StatusOK, "")
+	if n = a.readNote(t, n.ID); n.WriteUp.State != notes.NotWritten {
+		t.Errorf("without the sound, the write-up is %+v", n.WriteUp)
+	}
 }
 
 // The task of an event starts by itself, and its agent hears nothing that somebody else
