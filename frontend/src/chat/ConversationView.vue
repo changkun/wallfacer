@@ -5,11 +5,13 @@
 // a question and the field below it.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import { filesOf, unsent } from '../attachments/files';
 import { dateTime } from '../lib/format';
 import { vScrollFade as vScrollfade } from '../lib/scrollFade';
 import { useNow } from '../lib/useNow';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
+import FileList from '../ui/FileList.vue';
 import LoadState from '../ui/LoadState.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
 import { useGlide } from '../ui/motion';
@@ -18,8 +20,9 @@ import AnswerView from './AnswerView.vue';
 import ChatComposer from './ChatComposer.vue';
 import { useChatStore } from './chats';
 import ChatStart from './ChatStart.vue';
-import { entriesOf, lastChange } from './entries';
+import { entriesOf, lastChange, type Entry } from './entries';
 import { useChatPrefs } from './prefs';
+import { chatFiles } from './talks';
 import WaitingList from './WaitingList.vue';
 
 const props = withDefaults(defineProps<{
@@ -83,7 +86,7 @@ const undoing = useAction((id: string) => chats.undo(id, entries.value.map((e) =
 const last = computed(() => entries.value.at(-1));
 const lastSaid = computed(() => entries.value.findLast((e) => e.who === 'person'));
 const lastSpec = computed(() => (talk.value.history.data.value ?? []).findLast((m) => m.role === 'user')?.focused_spec ?? '');
-const retrying = useAction((id: string, text: string) => chats.send(id, { text, harness: prefs.harness, spec: lastSpec.value }).then(follow),
+const retrying = useAction((id: string, { text, files }: Entry) => chats.send(id, { text, files, harness: prefs.harness, spec: lastSpec.value }).then(follow),
   { failed: 'The message was not sent.' });
 
 const composer = ref<InstanceType<typeof ChatComposer> | null>(null);
@@ -100,17 +103,21 @@ defineExpose({ focus: () => composer.value?.focus() });
             <p v-if="entry.who === 'note'" class="talk__note">{{ entry.text }}</p>
             <div v-else-if="entry.who === 'person'" class="talk__said">
               <span v-if="entry.spec" class="talk__about">About “{{ nameOf(entry.spec) }}”</span>
-              <MarkdownText typed class="talk__message" :title="dateTime(entry.at, now)" :text="entry.text" />
+              <MarkdownText v-if="entry.text" typed class="talk__message" :title="dateTime(entry.at, now)" :text="entry.text" />
+              <FileList class="talk__files" label="Files that came with the message" :files="filesOf(chatFiles(chat), entry.files)" />
             </div>
             <AnswerView
               v-else :turn="entry.turn!" :model="model" :cut="entries[i + 1]?.who === 'note'" :undone="entry.round > 0 && entry.undone"
               :can-undo="entry.round > 0 && entry.round === change" :busy="undoing.busy() || chats.isAnswering(chat)"
               :can-retry="entry === last && !!lastSaid && !chats.busy"
-              @undo="undoing.run(chat)" @retry="retrying.run(chat, lastSaid!.text)"
+              @undo="undoing.run(chat)" @retry="retrying.run(chat, lastSaid!)"
             />
           </template>
         </LoadState>
-        <div v-if="talk.sent" class="talk__said talk__said--new"><MarkdownText typed class="talk__message" :text="talk.sent.text" /></div>
+        <div v-if="talk.sent" class="talk__said talk__said--new">
+          <MarkdownText v-if="talk.sent.text" typed class="talk__message" :text="talk.sent.text" />
+          <FileList class="talk__files" label="Files that go with the message" :files="(talk.sent.files ?? []).map(unsent)" />
+        </div>
         <AnswerView v-if="talk.answer" :turn="talk.answer.turn" :live="chats.isAnswering(chat) ? talk.answer : undefined" :stopping="talk.stopping" :model="model" />
         <p v-else-if="talk.sent" class="talk__note"><AppIcon name="spinner" :size="13" /> Sending…</p>
       </div>
@@ -181,6 +188,9 @@ defineExpose({ focus: () => composer.value?.focus() });
 .talk--empty::after {
   content: "";
   flex: 1.4 1 0;
+}
+.talk__files {
+  justify-content: flex-end;
 }
 .talk__title,
 .talk__start {

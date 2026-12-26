@@ -1,5 +1,6 @@
 // A server with chats and an agent that answers when the test says so.
-import type { ChatMessage, ChatSession, WaitingChatMessage } from '../src/api/types';
+import type { AttachedFile, ChatMessage, ChatSession, WaitingChatMessage } from '../src/api/types';
+import { aKept } from './files';
 import { Refusal, serve, settle } from './page';
 
 const encoder = new TextEncoder();
@@ -35,11 +36,11 @@ export function serveChats(chats: ChatSession[], answers: Record<string, unknown
   };
   /** The messages that the agent was given. */
   const asked: { thread: string; text: string }[] = [];
-  function give(thread: string, text: string, spec?: string) {
+  function give(thread: string, text: string, spec?: string, files?: AttachedFile[]) {
     state.busy = thread;
     output = [];
     asked.push({ thread, text });
-    (state.messages[thread] ??= []).push(message('user', text, { focused_spec: spec }));
+    (state.messages[thread] ??= []).push(message('user', text, { focused_spec: spec, files }));
   }
   function next() {
     const seen = new Set<string>();
@@ -49,7 +50,7 @@ export function serveChats(chats: ChatSession[], answers: Record<string, unknown
       if (!first || m.refused) continue;
       if (state.refuse[m.text]) { m.refused = state.refuse[m.text]; continue; }
       state.waiting = state.waiting.filter((w) => w !== m);
-      give(m.thread, m.text, m.focused_spec);
+      give(m.thread, m.text, m.focused_spec, m.files);
       return;
     }
   }
@@ -73,13 +74,14 @@ export function serveChats(chats: ChatSession[], answers: Record<string, unknown
       return chat;
     },
     'GET /agent/messages': (_: unknown, url: URL) => state.messages[of(url)] ?? null,
-    'POST /agent/messages': (body: { thread: string; message: string; harness?: string; focused_spec?: string }) => {
+    'POST /agent/messages': (body: { thread: string; message: string; harness?: string; focused_spec?: string; files?: string[] }) => {
+      const files = body.files?.map((id) => aKept(id, `${id}.txt`));
       if (state.busy || state.waiting.some((m) => m.thread === body.thread)) {
         const { thread, message: text, harness, focused_spec } = body;
-        state.waiting = [...state.waiting, { id: `w${++sent}`, thread, text, harness, focused_spec, sent: new Date().toISOString() } as typeof state.waiting[0]];
+        state.waiting = [...state.waiting, { id: `w${++sent}`, thread, text, files, harness, focused_spec, sent: new Date().toISOString() } as typeof state.waiting[0]];
         return { status: 'waits' };
       }
-      give(body.thread, body.message, body.focused_spec);
+      give(body.thread, body.message, body.focused_spec, files);
       return { status: 'accepted' };
     },
     'GET /agent/messages/stream': (_: unknown, url: URL) => {
@@ -120,7 +122,7 @@ export function serveChats(chats: ChatSession[], answers: Record<string, unknown
   return {
     ...server, state, asked,
     /** The messages that were sent, with their chats. */
-    posted: () => server.sent('POST /agent/messages') as { thread: string; message: string; harness?: string; focused_spec?: string; focused_task?: string }[],
+    posted: () => server.sent('POST /agent/messages') as { thread: string; message: string; harness?: string; focused_spec?: string; focused_task?: string; files?: string[] }[],
     async print(...frames: unknown[]) {
       const lines = frames.map((f) => `${JSON.stringify(f)}\n`);
       output.push(...lines);

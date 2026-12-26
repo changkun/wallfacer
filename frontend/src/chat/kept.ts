@@ -1,12 +1,14 @@
 // What the browser keeps of a chat, because the server does not know it: the
-// text that is not sent, the changes that were taken back, and what the chat was
+// text and the files that are not sent, the changes that were taken back, and what the chat was
 // about last. It survives a reload, and every tab of the console sees the same.
+import type { AttachedFile } from '../api/types';
 import { getStored, removeStored, setStored } from '../lib/storage';
 
 const PREFIX = 'wallfacer-chat:';
 
 export interface Kept {
   text: string;
+  files: AttachedFile[];
   /** The rounds of changes that were undone; the server's messages do not say it. */
   undone: number[];
   /** The spec of the last message. */
@@ -20,7 +22,7 @@ export interface Kept {
   waiting?: { text: string; harness: string; spec: string; at: number }[];
 }
 
-export const nothingKept = (): Kept => ({ text: '', undone: [], spec: '', title: '' });
+export const nothingKept = (): Kept => ({ text: '', files: [], undone: [], spec: '', title: '' });
 
 export function readKept(chat: string): Kept {
   try {
@@ -32,7 +34,7 @@ export function readKept(chat: string): Kept {
 }
 
 export function writeKept(chat: string, kept: Kept) {
-  const empty = !kept.text && !kept.waiting?.length && !kept.undone.length && !kept.spec && !kept.title;
+  const empty = !kept.text && !kept.files.length && !kept.waiting?.length && !kept.undone.length && !kept.spec && !kept.title;
   if (empty) removeStored(PREFIX + chat);
   else setStored(PREFIX + chat, JSON.stringify(kept));
 }

@@ -2,7 +2,7 @@
 // the answer that is being written, and what the browser keeps of it.
 import { effectScope, markRaw, onScopeDispose, reactive, shallowReactive } from 'vue';
 import { api } from '../api/client';
-import type { ChatMessage } from '../api/types';
+import type { AttachedFile, ChatMessage } from '../api/types';
 import { useResource, type Resource } from '../ui/resource';
 import { titleFrom } from './chatList';
 import { onKeptElsewhere, readKept, writeKept, type Kept } from './kept';
@@ -19,8 +19,13 @@ export const taskOfNew = (key: string) => (key.startsWith('task:') ? key.slice(5
 
 export const messagesUrl = (id: string, what = '') => inWorkspace(`/agent/messages${what}?thread=${encodeURIComponent(id)}`);
 
+/** What has the files of a chat, for filesOf. */
+export const chatFiles = (id: string) => `/agent/sessions/${encodeURIComponent(id)}`;
+
 export interface Message {
   text: string;
+  /** What goes with it. One without a text has some. */
+  files?: AttachedFile[];
   /** '' leaves it to the server. */
   harness: string;
   /** The spec it is about, or ''. */
@@ -73,20 +78,20 @@ export function useTalks(workspace: () => string) {
   function keep(key: string, change: Partial<Kept>) {
     writeKept(nameIn(key), Object.assign(kept(key), change));
   }
-  /** Names the chat after its first message, until the server has a name. */
-  function title(key: string, text: string) {
-    if (!kept(key).title) keep(key, { title: titleFrom(text) });
+  /** Names the chat after its first message, or a file of that, until the server has a name. */
+  function title(key: string, { text, files }: Message) {
+    if (!kept(key).title) keep(key, { title: titleFrom(text || (files?.[0]?.name ?? '')) });
   }
 
   onScopeDispose(onKeptElsewhere((name) => {
     const mine = keptOf.get(name);
-    // The unsent text is left alone: somebody may be typing it here.
-    if (mine) Object.assign(mine, readKept(name), { text: mine.text });
+    // What is not sent is left alone: somebody may be typing it here.
+    if (mine) Object.assign(mine, readKept(name), { text: mine.text, files: mine.files });
   }));
 
   /** Empties a chat whose messages the server has deleted. */
   function forget(id: string) {
-    keep(id, { text: '', undone: [], spec: '', title: '' });
+    keep(id, { text: '', files: [], undone: [], spec: '', title: '' });
     const known = talks.get(id);
     if (!known) return;
     Object.assign(known, { sent: null, answer: null, unread: false });

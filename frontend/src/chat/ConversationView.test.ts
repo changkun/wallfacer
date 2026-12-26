@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { nextTick } from 'vue';
 import { aChat, aSpec, message, said, serveChats, specTree, used } from '../../tests/chat';
+import { aFile, drop, keeping, listed } from '../../tests/files';
 import { alerts, control, field, fill, key, openWorkspace, press, Refusal, settle, show, stores, textIn } from '../../tests/page';
 import type { ServerConfig } from '../api/types';
 import { useConfigStore } from '../stores/config';
@@ -76,6 +77,35 @@ describe('writing a message', () => {
     expect(textIn(box())).toBe('');
     await press('Rail');
     expect(textIn(box())).toBe('for Rail');
+  });
+
+  it('can be a file alone, which names the chat and stays with its message', async () => {
+    const server = serveChats([], keeping());
+    await page();
+    await drop(box(), { files: [aFile('wanted.png', 'x', 'image/png')] });
+    await press('Send');
+    expect(server.posted()).toMatchObject([{ message: '', files: ['f1'] }]);
+    expect(listed('Files that go with the text')).toEqual([]);
+    const [there] = document.querySelectorAll('[aria-label="Files that came with the message"] a');
+    expect(there.getAttribute('href')).toBe(`/api/o/local/w/one/agent/sessions/${server.posted()[0].thread}/files/f1.txt`);
+    expect(document.querySelector('h1')!.textContent).toBe('wanted.png');
+    // The next one waits, and comes back into the field with its file.
+    await write('and this');
+    await drop(box(), { files: [aFile('more.txt')] });
+    await press('Send');
+    expect(listed('Files that go with the message')).toEqual(['f2.txt']);
+    await press('Edit the message');
+    expect(listed('Files that go with the text')).toEqual(['f2.txt']);
+    expect(textIn(box())).toBe('and this');
+  });
+
+  it('gives a file back when it was refused', async () => {
+    serveChats([aChat('a')], { ...keeping(), 'POST /agent/messages': new Refusal(422, 'A file is not there any more.') });
+    await page();
+    await drop(box(), { files: [aFile('a.txt')] });
+    await press('Send');
+    expect(alerts().join()).toContain('A file is not there any more.');
+    expect(listed('Files that go with the text')).toEqual(['a.txt']);
   });
 
   it('gives the text back with the reason when it was refused', async () => {

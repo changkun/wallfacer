@@ -5,6 +5,7 @@
 import { computed, onScopeDispose, ref } from 'vue';
 import { api, ApiError } from '../api/client';
 import type { ChatAcknowledgement, ChatSession, WaitingChatMessage } from '../api/types';
+import { idsOf } from '../attachments/files';
 import { followTurn } from './follow';
 import { isNew, messagesUrl, type Message, type Talks } from './talks';
 import { nothingYet } from './turn';
@@ -131,7 +132,7 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
 
   /** Hands a message to the server, which has it answered at once or lets it wait. */
   async function post(id: string, message: Message) {
-    const { text, harness, spec } = message;
+    const { text, files = [], harness, spec } = message;
     const mine = talk(id);
     const task = find(id)?.task_id;
     // One that will wait is not shown as said.
@@ -142,6 +143,7 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
       ({ status } = await api<ChatAcknowledgement>('POST', inWorkspace('/agent/messages'), {
         thread: id,
         message: text,
+        ...(files.length && { files: idsOf(files) }),
         ...(harness && { harness }),
         ...(task ? { focused_task: task } : spec && { focused_spec: spec }),
       }));
@@ -153,7 +155,7 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
     if (!talks.holds(id, mine)) return;
     posting.value = '';
     keep(id, { spec });
-    title(id, text);
+    title(id, message);
     if (status === 'waits') {
       await ask();
     } else {
@@ -174,22 +176,22 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
       if (isNew(key)) id = await create(key, message);
       await post(id, message);
     } catch (e) {
-      giveBack(id, message.text);
+      giveBack(id, message);
       throw e;
     }
     return id;
   }
 
   /** Puts a message before what is in the field. */
-  function giveBack(id: string, message: string) {
-    const { text } = kept(id);
-    keep(id, { text: text ? `${message}\n\n${text}` : message });
+  function giveBack(id: string, message: Pick<Message, 'text' | 'files'>) {
+    const { text, files } = kept(id);
+    keep(id, { text: [message.text, text].filter(Boolean).join('\n\n'), files: [...message.files ?? [], ...files] });
   }
 
   // --- The messages that wait ---------------------------------------------------------
 
   /** Takes a message back before the agent has it; with `edit` into the field. */
-  async function takeBack(id: string, { id: item, text }: WaitingChatMessage, edit: boolean) {
+  async function takeBack(id: string, { id: item, text, files = [] }: WaitingChatMessage, edit: boolean) {
     try {
       await api<ChatAcknowledgement>('DELETE', inWorkspace(`/agent/sessions/${encodeURIComponent(id)}/messages/${encodeURIComponent(item)}`));
     } finally {
@@ -198,7 +200,7 @@ export function useSending({ talks, chats, ask, create, isShown, tick }: Around)
     // Without its first message the chat would be left with nothing.
     const { history } = talk(id);
     const only = !history.data.value?.length && !waiting(id).some((m) => m.id !== item) && !kept(id).text;
-    if (edit || only) giveBack(id, text);
+    if (edit || only) giveBack(id, { text, files });
   }
 
   function reset() {

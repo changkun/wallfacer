@@ -1,5 +1,5 @@
 // The messages of a chat as the page shows them.
-import type { ChatMessage } from '../api/types';
+import type { AttachedFile, ChatMessage } from '../api/types';
 import { nothingYet, readTurn, type Turn } from './turn';
 
 export interface Entry {
@@ -7,6 +7,7 @@ export interface Entry {
   /** A note is what the server says about the chat, such as that an answer was stopped. */
   who: 'person' | 'agent' | 'note';
   text: string;
+  files: AttachedFile[];
   at: string;
   /** The spec that the message is about, where it is another one than before. */
   spec: string;
@@ -30,7 +31,7 @@ export function entriesOf(messages: ChatMessage[], undone: number[]): Entry[] {
     const who = m.role === 'user' ? 'person' : m.role === 'assistant' ? 'agent' : 'note';
     const about = who === 'person' ? m.focused_spec ?? '' : spec;
     const entry: Entry = {
-      key: `${i}:${m.timestamp}`, who, text: m.content, at: m.timestamp,
+      key: `${i}:${m.timestamp}`, who, text: m.content, files: m.files ?? [], at: m.timestamp,
       spec: about === spec ? '' : about,
       turn: who === 'agent' ? turnOf(m) : null,
       round: m.plan_round ?? 0,

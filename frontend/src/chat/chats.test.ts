@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { aChat, message, said, serveChats } from '../../tests/chat';
+import { aKept } from '../../tests/files';
 import { openWorkspace, Refusal, settle, stores } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import { useTaskStore } from '../stores/tasks';
@@ -225,6 +226,17 @@ describe('the chats', () => {
     expect(chats.nameOf('made1')).toBe('What does Rotate do?');
     expect(chats.waiting('made1')).toMatchObject([{ text: 'What does Rotate do?' }]);
     expect(server.asked).toHaveLength(1);
+  });
+
+  it('take what is written while the chat is made along', async () => {
+    serveChats([]);
+    const chats = useChatStore();
+    await settle();
+    const sent = chats.send('new', { text: 'Hello', harness: '', spec: '' });
+    chats.keep('new', { text: 'and more', files: [aKept('f1', 'a.txt')] });
+    const id = await sent;
+    expect(chats.kept(id)).toMatchObject({ text: 'and more', files: [{ id: 'f1' }] });
+    expect(chats.kept('new')).toMatchObject({ text: '', files: [] });
   });
 
   it('make the chat of a task with its first message, named after the task', async () => {

@@ -87,17 +87,17 @@ export const useChatStore = defineStore('chats', () => {
 
   // --- Messages and answers -------------------------------------------------------
 
-  async function create(key: string, { text, spec }: Message): Promise<string> {
+  async function create(key: string, message: Message): Promise<string> {
     const id = taskOfNew(key);
     const task = id && tasks.find(id);
     const chat = await api<ChatSession>('POST', inWorkspace('/agent/sessions'), id
       ? { focused_task: id, ...(task && { name: titleFrom(`Prompt of ${taskName(task)}`) }) }
       : {});
     put(chat);
-    talks.title(chat.id, text);
+    talks.title(chat.id, message);
     // What was typed while the chat was made goes with it.
-    keep(chat.id, { text: kept(key).text, spec });
-    keep(key, { text: '' });
+    keep(chat.id, { text: kept(key).text, files: kept(key).files, spec: message.spec });
+    keep(key, { text: '', files: [] });
     if (planning.value === key) planning.value = chat.id;
     if (open.value === key) choose(chat.id);
     return chat.id;
