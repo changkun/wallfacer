@@ -152,8 +152,8 @@ with the same sentence. The others read it on the page of the organization.
   own keeps that, and one whose host takes only pull requests still says so by itself.
 - **A command that the organization leaves empty is no choice.** The workspace keeps its own.
 
-The computer asks for it when it looks for proposals, with the request in which it asks the
-server about itself, and waits three seconds at most. Nothing is kept on the computer, and
+The computer asks the server for it when it looks for proposals, and waits three seconds
+at most. Nothing is kept on the computer, and
 without the server there is one proposal less.
 
 **The choices are not kept in a file of the repository.** An agent works in the

@@ -574,7 +574,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/shipping/proposals", Name: "GetShippingProposals",
-		Description: "How the repositories of the workspace say that they ship, where that differs from what is chosen.",
+		Description: "How the repositories of the workspace say that they ship, and the organization that sees it, where that differs from what is chosen.",
 		Tags:        []string{"shipping"},
 	},
 	{

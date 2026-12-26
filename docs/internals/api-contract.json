@@ -852,7 +852,7 @@
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/shipping/proposals",
       "name": "GetShippingProposals",
-      "description": "How the repositories of the workspace say that they ship, where that differs from what is chosen.",
+      "description": "How the repositories of the workspace say that they ship, and the organization that sees it, where that differs from what is chosen.",
       "tags": [
         "shipping"
       ]
