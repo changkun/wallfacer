@@ -45,8 +45,10 @@ const taking = useAction((offer: Offer) => workspaces.update(open.id, offer.patc
       <p class="offer__found">{{ offer.names.length ? `${offer.names.join()}: ` : '' }}{{ found(offer.reasons) }}</p>
       <p>{{ sentence(offer.shipping) }}</p>
     </div>
-    <button type="button" class="btn quiet" @click="putAside(offer)">Not now</button>
-    <button type="button" class="btn quiet lead" :disabled="taking.busy()" @click="taking.run(offer)">Ship like this</button>
+    <div class="offer__actions">
+      <button type="button" class="btn quiet" @click="putAside(offer)">Not now</button>
+      <button type="button" class="btn quiet lead" :disabled="taking.busy()" @click="taking.run(offer)">Ship like this</button>
+    </div>
   </section>
 </template>
 
@@ -72,5 +74,11 @@ const taking = useAction((offer: Offer) => workspaces.update(open.id, offer.patc
 }
 .offer__found {
   color: var(--ink-3);
+}
+/* They stay together, and at the end of the line below the text on a phone. */
+.offer__actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
 }
 </style>
