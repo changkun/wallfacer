@@ -284,6 +284,15 @@ func Programs(ids ...harness.ID) harness.Binaries {
 	return places
 }
 
+// Ready is a computer that has every program and a key for each account.
+func Ready() harness.Computer {
+	keys := map[harness.Account]bool{}
+	for _, p := range harness.Providers() {
+		keys[p.Account] = true
+	}
+	return harness.Computer{Binaries: Programs(), Keys: keys}
+}
+
 // Computer returns On.
 func (m *MockRunner) Computer() harness.Computer { return m.On }
 

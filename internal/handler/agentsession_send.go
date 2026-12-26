@@ -17,7 +17,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/auth"
-	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/spec"
@@ -29,8 +28,8 @@ var (
 		"The message is empty. Write something first.")
 	failChatTwoSubjects = newFailure(http.StatusUnprocessableEntity, "chat_two_subjects",
 		"A message can be about a spec or about a task, but not about both.")
-	failChatHarness = newFailure(http.StatusUnprocessableEntity, "chat_harness_unavailable",
-		"This harness works on tasks only and cannot answer in a chat. Choose another one.")
+	failChatModel = newFailure(http.StatusBadRequest, "chat_model_unusable",
+		"The model chosen for the chat is not ready. Connect its account in Settings > Models, then try again.")
 	failChatAboutTask = newFailure(http.StatusConflict, "chat_about_task",
 		"This chat is about a task. Start a new chat to work on specs.")
 	failChatAboutSpecs = newFailure(http.StatusConflict, "chat_about_specs",
@@ -46,7 +45,7 @@ type sendMessageRequest struct {
 	FocusedSpec string `json:"focused_spec"` // what the message is about,
 	FocusedTask string `json:"focused_task"` // at most one of the two
 	Thread      string `json:"thread"`       // else ?thread=, else the active chat
-	Harness     string `json:"harness"`      // else the default one
+	Model       string `json:"model"`        // else the one of the settings
 	// Files are the ones that go with it and wait in the workspace, see KeepFile.
 	Files []uuid.UUID `json:"files"`
 }
@@ -88,8 +87,11 @@ func (b *Board) checkMessage(ctx context.Context, chats *agentsession.Manager, i
 		return agentsession.Outgoing{}, &refusal{failure: failChatMessageEmpty}
 	case req.FocusedSpec != "" && req.FocusedTask != "":
 		return agentsession.Outgoing{}, &refusal{failure: failChatTwoSubjects}
-	case harness.InProcess(harness.ID(req.Harness)):
-		return agentsession.Outgoing{}, &refusal{failure: failChatHarness}
+	}
+	message := agentsession.NewOutgoing(id, req.Message)
+	message.Model = strings.TrimSpace(req.Model)
+	if _, refused := b.answersOn(message.Choice); refused != nil {
+		return agentsession.Outgoing{}, refused
 	}
 	task, refused := b.findChatTask(ctx, req.FocusedTask)
 	if refused != nil {
@@ -98,11 +100,19 @@ func (b *Board) checkMessage(ctx context.Context, chats *agentsession.Manager, i
 	if _, err := chats.Meta(id); err != nil {
 		return agentsession.Outgoing{}, chatRefusal(err)
 	}
-	message := agentsession.NewOutgoing(id, req.Message)
-	message.Harness = harness.ID(req.Harness)
 	message.FocusedSpec, message.FocusedTask = req.FocusedSpec, task
 	message.Sender = senderOf(ctx)
 	return message, nil
+}
+
+// answersOn returns what the agent of a chat runs on. Without a choice it starts whether or
+// not anything is ready: what is missing then stands in its answer.
+func (b *Board) answersOn(chosen harness.Choice) (harness.Pick, *refusal) {
+	on, err := b.runner.Computer().For(chosen, harness.Need{Works: true, Turns: true})
+	if err != nil && !chosen.IsZero() {
+		return on, &refusal{failure: failChatModel, cause: err}
+	}
+	return on, nil
 }
 
 // sendWithFiles sends a message whose files are in the folder of its chat by then. A
@@ -249,6 +259,10 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 	if err != nil {
 		return chatRefusal(err)
 	}
+	on, refused := b.answersOn(message.Choice)
+	if refused != nil {
+		return refused
+	}
 	t := agentTurn{
 		Turn:         turn,
 		conversation: conversation,
@@ -256,7 +270,7 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 		messageID:    message.ID,
 		message:      message.Text,
 		files:        message.Files,
-		harness:      harness.DefaultFrom(string(message.Harness)),
+		on:           on,
 		focusedSpec:  message.FocusedSpec,
 		focusedTask:  message.FocusedTask,
 		store:        b.store,
@@ -265,9 +279,6 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 		usageKey:     b.key,
 		shipping:     func(folder string) shipchoice.Shipping { return b.record().ShippingFor(folder) },
 		notes:        b.tellOfNotes(),
-	}
-	if settings, err := envconfig.Parse(b.envFile); err == nil { // the launch reports one that cannot be read
-		t.model, _ = settings.ModelsFor(t.harness)
 	}
 	if refused := b.prepareTurn(ctx, &t); refused != nil {
 		return refused

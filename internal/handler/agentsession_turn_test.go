@@ -129,7 +129,7 @@ func newTurnFixture(t *testing.T, workspaces []string, turns ...scriptedTurn) *t
 func newTurnFixtureWithStore(t *testing.T, s *store.Store, workspaces []string, turns ...scriptedTurn) *turnFixture {
 	t.Helper()
 	agent := &scriptedAgent{turns: turns}
-	runner := &runnertest.MockRunner{Backend: agent}
+	runner := &runnertest.MockRunner{Backend: agent, On: runnertest.Ready()}
 	return turnFixtureOf(newHandler(t, s, runner, t.TempDir(), workspaces, nil), agent, runner)
 }
 
@@ -431,23 +431,50 @@ func TestAgentTurn_DirectivesInTheReply(t *testing.T) {
 	}
 }
 
-// TestAgentTurn_ModelOfTheSettings checks that an agent of a chat works with the default
-// model of its harness, as that of a task does.
-func TestAgentTurn_ModelOfTheSettings(t *testing.T) {
+// TestAgentTurn_Model checks what answers a message: the model that was chosen for it, or
+// the one of the settings. An agent of another program does not know the conversation, so it
+// is told of it.
+func TestAgentTurn_Model(t *testing.T) {
 	t.Parallel()
 	f := newTurnFixture(t, []string{t.TempDir()},
-		scriptedTurn{stdout: agentReply("s1", "Yes.")}, scriptedTurn{stdout: agentReply("s2", "Yes.")}, scriptedTurn{stdout: agentReply("s3", "Yes.")})
-	f.h.envFile = filepath.Join(t.TempDir(), ".env")
-	settings := "CLAUDE_DEFAULT_MODEL=opus\nCODEX_DEFAULT_MODEL=gpt-5\nOPENAI_API_KEY=sk-test-0123456789\n"
-	if err := os.WriteFile(f.h.envFile, []byte(settings), 0o600); err != nil {
+		scriptedTurn{stdout: agentReply("s1", "Cookies are simpler.")}, scriptedTurn{stdout: agentReply("s1", "Yes.")},
+		scriptedTurn{stdout: agentReply("s2", "No.")}, scriptedTurn{stdout: agentReply("s2", "Yes.")})
+	f.runner.On.Default = harness.Choice{Model: "opus"}
+	for i, want := range []struct {
+		chosen, on, session string
+		told                bool
+	}{
+		{"", "claude opus", "", false},
+		{"sonnet", "claude sonnet", "s1", false},
+		{"gpt-5", "codex gpt-5", "", true},
+		{"openai", "codex ", "s2", false},
+	} {
+		f.sendAccepted(t, map[string]any{"message": "can it be done?", "model": want.chosen})
+		asked := f.agent.launches()[i]
+		if on := string(asked.Harness) + " " + asked.Model; on != want.on || asked.SessionID != want.session {
+			t.Errorf("%q ran on %q with the session %q, want %q with %q", want.chosen, on, asked.SessionID, want.on, want.session)
+		}
+		if told := strings.Contains(asked.Prompt, "Cookies are simpler."); told != want.told {
+			t.Errorf("%q was told of the conversation: %v, want %v", want.chosen, told, want.told)
+		}
+	}
+}
+
+// A message that waited since the version before says which harness is to answer it.
+func TestAgentTurn_AMessageOfAnEarlierVersion(t *testing.T) {
+	t.Parallel()
+	f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{stdout: agentReply("s1", "Yes.")})
+	id, _ := f.thread(t)
+	waits := `[{"id":"m1","thread":"` + id + `","text":"go on","harness":"codex","sent":"2026-12-01T10:00:00Z"}]`
+	if err := os.WriteFile(filepath.Join(f.dir, "waiting.json"), []byte(waits), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for i, want := range []string{"claude opus", "codex gpt-5", "cursor "} {
-		id, _, _ := strings.Cut(want, " ")
-		f.sendAccepted(t, map[string]any{"message": "can it be done?", "harness": id})
-		if asked := f.agent.launches()[i]; string(asked.Harness)+" "+asked.Model != want {
-			t.Errorf("asked %s with the model %q, want %q", asked.Harness, asked.Model, want)
-		}
+	// The next start of the server reads it.
+	next := turnFixtureOf(newHandler(t, f.store, f.runner, f.h.configDir, f.h.Folders(), nil), f.agent, f.runner)
+	next.h.answerWaiting()
+	waittest.For(t, testwait.Limit, func() bool { return len(next.messages(t)) == 2 })
+	if asked := f.agent.launches(); len(asked) != 1 || asked[0].Harness != harness.Codex {
+		t.Errorf("asked %+v, want codex once", asked)
 	}
 }
 
@@ -663,8 +690,8 @@ func TestAgentTurn_StaleSessionIsRetried(t *testing.T) {
 		wantSession string
 	}{
 		{"the retry answers", scriptedTurn{stdout: agentReply("s2", "Recovered.")}, "Recovered.", "s2"},
-		{"the retry cannot start", scriptedTurn{launchErr: errors.New("binary missing")}, "The agent could not start. Check the selected harness and credentials in Settings.", ""},
-		{"the retry exits early", scriptedTurn{exitCode: 3}, "The agent stopped before completing its reply. Check harness credentials in Settings and try again.", ""},
+		{"the retry cannot start", scriptedTurn{launchErr: errors.New("binary missing")}, "The agent could not start. Settings > Models shows what is missing.", ""},
+		{"the retry exits early", scriptedTurn{exitCode: 3}, "The agent stopped before completing its reply. Check its account in Settings > Models, then try again.", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -799,7 +826,7 @@ func TestAgentTurn_StaysInItsWorkspace(t *testing.T) {
 				t.Fatal(err)
 			}
 			agent := &scriptedAgent{}
-			runner := &runnertest.MockRunner{Backend: agent}
+			runner := &runnertest.MockRunner{Backend: agent, On: runnertest.Ready()}
 			h := NewHandler(wsMgr, runner, configDir, nil)
 			agent.turns = []scriptedTurn{{
 				stdout:   agentSays("/spec-new specs/local/flow.md title=\"Flow\"\nBody.") + agentReply("s1", reply),
@@ -857,6 +884,7 @@ func TestAgentTurn_PanicFreesTheSession(t *testing.T) {
 func TestAgentTurn_RefusedMessages(t *testing.T) {
 	t.Parallel()
 	f := newTurnFixture(t, []string{t.TempDir()})
+	delete(f.runner.On.Binaries, harness.Cursor)
 	cases := []struct {
 		name, body string
 		code       int
@@ -864,7 +892,7 @@ func TestAgentTurn_RefusedMessages(t *testing.T) {
 	}{
 		{"the body is not JSON", "{", http.StatusBadRequest, "invalid_body"},
 		{"the task id is not a UUID", `{"message":"hi","focused_task":"7"}`, http.StatusBadRequest, "invalid_id"},
-		{"the harness answers in no chat", `{"message":"hi","harness":"topos"}`, http.StatusUnprocessableEntity, "chat_harness_unavailable"},
+		{"nothing here runs the model", `{"message":"hi","model":"cursor"}`, http.StatusBadRequest, "chat_model_unusable"},
 		{"the command lacks its title", `{"message":"/create"}`, http.StatusBadRequest, "chat_spec_without_title"},
 		{"the thread does not exist", `{"message":"hi","thread":"nope"}`, http.StatusNotFound, "chat_not_found"},
 	}

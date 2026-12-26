@@ -38,8 +38,7 @@ type agentTurn struct {
 	message      string            // what the user typed
 	files        []attachment.File // what came with it
 	prompt       string            // what the agent is asked, built from message
-	harness      harness.ID
-	model        string // empty for the one that the program chooses itself
+	on           harness.Pick
 	focusedSpec  string
 	focusedTask  string // task named by the message
 	pinnedTask   string // task the thread refines, empty when it plans specs
@@ -55,9 +54,9 @@ type agentTurn struct {
 	notes      string                                  // what the agent is told of the notes
 }
 
-// runAgentTurn asks the agent and stores its reply. When the harness no longer
-// knows the session, it asks once more with the conversation so far in the
-// prompt.
+// runAgentTurn asks the agent and stores its reply. An agent on another harness
+// than the last one is asked with the conversation so far in the prompt, and so
+// is one that no longer knows the session, once more.
 func (h *Handler) runAgentTurn(ctx context.Context, t agentTurn) {
 	defer func() {
 		if rec := recover(); rec != nil {
@@ -70,7 +69,11 @@ func (h *Handler) runAgentTurn(ctx context.Context, t agentTurn) {
 	if err != nil {
 		slog.Warn("agent turn: read the stored session; starting a new one", "thread", t.threadID, "err", err)
 	}
-	raw := t.ask(ctx, t.prompt, session.SessionID)
+	prompt, resume := t.prompt, session.KnownTo(t.on.Harness)
+	if session.SessionID != "" && resume == "" {
+		prompt = t.conversation.BuildHistoryContext() + prompt
+	}
+	raw := t.ask(ctx, prompt, resume)
 	if agentsession.IsErrorResult(raw) && agentsession.IsStaleSessionError(raw) {
 		slog.Warn("agent turn: stale session, asking again with the conversation so far", "thread", t.threadID)
 		t.saveSession("")
@@ -84,7 +87,7 @@ func (h *Handler) runAgentTurn(ctx context.Context, t agentTurn) {
 		persistAgentFailure(t.conversation, raw, t.focusedSpec, t.focusedTask)
 		return
 	}
-	h.persistAgentRoundUsage(t.usageKey, raw, t.harness)
+	h.persistAgentRoundUsage(t.usageKey, raw, t.on.Harness)
 	h.storeAgentReply(ctx, t, raw)
 }
 
@@ -115,25 +118,25 @@ const replyStopped = "The reply was stopped before it was complete."
 // ask runs the agent once and returns its output. A run that fails on its own
 // ends in an error result, whether the agent wrote one or not.
 func (t agentTurn) ask(ctx context.Context, prompt, resume string) []byte {
-	asked := harness.Request{Prompt: prompt, Model: t.model, SessionID: resume, Permission: harness.PermissionFull}
+	asked := harness.Request{Prompt: prompt, Model: t.on.Model, SessionID: resume, Permission: harness.PermissionFull}
 	if t.pinnedTask != "" {
 		// The chat is about the prompt of the task, so the agent has no file to edit.
 		asked.Permission = harness.PermissionReadOnly
 	}
-	res, err := t.Run(ctx, t.harness, asked)
+	res, err := t.Run(ctx, t.on.Harness, asked)
 	raw := res.Stdout
 	switch {
 	case t.Stopped():
 	case errors.Is(err, agentsession.ErrNotStarted):
 		slog.Error("agent did not start", "thread", t.threadID, "error", err)
 		return writeAgentFailure(t, "agent_launch_failed",
-			"The agent could not start. Check the selected harness and credentials in Settings.", err.Error())
+			"The agent could not start. Settings > Models shows what is missing.", err.Error())
 	case err != nil || res.ExitCode != 0:
 		slog.Error("agent exited non-zero", "thread", t.threadID, "code", res.ExitCode, "error", err,
 			"stderr", sanitize.Truncate(string(res.Stderr), agentStderrLogRunes))
 		if !agentsession.IsErrorResult(raw) {
 			raw = append(raw, writeAgentFailure(t, "agent_exit_failed",
-				"The agent stopped before completing its reply. Check harness credentials in Settings and try again.",
+				"The agent stopped before completing its reply. Check its account in Settings > Models, then try again.",
 				fmt.Sprintf("exit code %d: %v", res.ExitCode, err))...)
 		}
 	}
@@ -149,7 +152,7 @@ func (t agentTurn) ask(ctx context.Context, prompt, resume string) []byte {
 func (t agentTurn) saveSession(id string) {
 	info, err := t.conversation.LoadSession()
 	if err == nil {
-		info.SessionID = id
+		info.SessionID, info.Harness = id, t.on.Harness
 		info.LastActive = time.Now().UTC()
 		if t.focusedSpec != "" {
 			info.FocusedSpec = t.focusedSpec

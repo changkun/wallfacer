@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/prompts"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
@@ -42,6 +43,7 @@ func (b *usageSessionBackend) Launch(_ context.Context, spec executor.Spec) (exe
 func TestSendAgentMessage_AttributesUsageToTheTurnHarness(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
+		model      string
 		harness    harness.ID
 		output     string
 		wantInput  int
@@ -49,6 +51,7 @@ func TestSendAgentMessage_AttributesUsageToTheTurnHarness(t *testing.T) {
 		wantCost   float64
 	}{
 		{
+			model:      "claude",
 			harness:    harness.Claude,
 			output:     `{"type":"result","result":"","session_id":"s1","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.0123,"usage":{"input_tokens":120,"output_tokens":40}}`,
 			wantInput:  120,
@@ -57,11 +60,13 @@ func TestSendAgentMessage_AttributesUsageToTheTurnHarness(t *testing.T) {
 		},
 		{
 			// The terminal record the host backend appends to a Codex stream.
+			model:   "openai",
 			harness: harness.Codex,
 			output:  `{"type":"turn.completed","result":"","session_id":"s1","stop_reason":"end_turn","is_error":false,"total_cost_usd":0,"usage":{"input_tokens":90,"output_tokens":30}}`,
 		},
 		{
 			// The terminal record the host backend appends to an OpenCode stream.
+			model:   "others",
 			harness: harness.OpenCode,
 			output:  `{"type":"result","sessionID":"s1","result":"","is_error":false,"stop_reason":"end_turn","usage":{"input":70,"output":20,"reasoning":0,"cache":{"read":0,"write":0}},"cost":0.004}`,
 		},
@@ -70,11 +75,12 @@ func TestSendAgentMessage_AttributesUsageToTheTurnHarness(t *testing.T) {
 		t.Run(string(tc.harness), func(t *testing.T) {
 			ws := t.TempDir()
 			h := newStaticWorkspaceHandler(t, []string{ws})
+			h.runner = &runnertest.MockRunner{On: runnertest.Ready()}
 			b := &usageSessionBackend{output: tc.output + "\n", agentCh: make(chan harness.ID, 2)}
 			h.agentSession = agentsession.New(agentsession.Config{Backend: b, Folders: h.Folders, ConfigDir: t.TempDir(), Fingerprint: "usage"})
 
 			w := httptest.NewRecorder()
-			body := strings.NewReader(`{"message":"hello","harness":"` + string(tc.harness) + `"}`)
+			body := strings.NewReader(`{"message":"hello","model":"` + tc.model + `"}`)
 			h.SendAgentMessage(w, httptest.NewRequest(http.MethodPost, "/api/agent/messages", body))
 			if w.Code != http.StatusAccepted {
 				t.Fatalf("send: %d %s", w.Code, w.Body.String())

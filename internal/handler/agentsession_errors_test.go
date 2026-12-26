@@ -64,7 +64,7 @@ func TestAgentSessionFailuresAreStreamedAndPersisted(t *testing.T) {
 			}
 			h.agentSession = agentsession.New(agentsession.Config{Backend: b, Folders: h.Folders, ConfigDir: t.TempDir(), Fingerprint: "errors"})
 			w := httptest.NewRecorder()
-			h.SendAgentMessage(w, httptest.NewRequest(http.MethodPost, "/api/agent/messages", strings.NewReader(`{"message":"hello","harness":"claude"}`)))
+			h.SendAgentMessage(w, httptest.NewRequest(http.MethodPost, "/api/agent/messages", strings.NewReader(`{"message":"hello","model":"claude"}`)))
 			if w.Code != 202 {
 				t.Fatalf("send: %d %s", w.Code, w.Body.String())
 			}

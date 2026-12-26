@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/pkg/sanitize"
 
 	"latere.ai/x/wallfacer/internal/attachment"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
@@ -45,12 +46,22 @@ type Message struct {
 	PlanRound int `json:"plan_round,omitzero"`
 }
 
-// ResumeInfo tracks the active Claude Code session for --resume.
+// ResumeInfo is what the next message of a chat goes on with.
 type ResumeInfo struct {
-	SessionID   string    `json:"session_id"`             // Claude Code session ID
-	LastActive  time.Time `json:"last_active"`            // last interaction timestamp
-	FocusedSpec string    `json:"focused_spec,omitempty"` // last focused spec path (spec-mode)
-	FocusedTask string    `json:"focused_task,omitempty"` // last focused task ID (task-mode)
+	SessionID   string     `json:"session_id"`             // the conversation, as its harness calls it
+	Harness     harness.ID `json:"harness,omitempty"`      // the one that has it; earlier versions do not say
+	LastActive  time.Time  `json:"last_active"`            // last interaction timestamp
+	FocusedSpec string     `json:"focused_spec,omitempty"` // last focused spec path (spec-mode)
+	FocusedTask string     `json:"focused_task,omitempty"` // last focused task ID (task-mode)
+}
+
+// KnownTo returns the session that a harness can go on with, or nothing when it has none:
+// the conversation is then told to it again, see [ConversationStore.BuildHistoryContext].
+func (i ResumeInfo) KnownTo(id harness.ID) string {
+	if i.Harness != "" && i.Harness != id {
+		return ""
+	}
+	return i.SessionID
 }
 
 // ConversationStore persists agent-session chat messages and session state

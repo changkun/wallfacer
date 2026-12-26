@@ -15,7 +15,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/attachment"
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 )
 
@@ -173,7 +172,7 @@ type threadSummary struct {
 type waitingMessage struct {
 	ID          string            `json:"id"`
 	Text        string            `json:"text"`
-	Harness     harness.ID        `json:"harness,omitempty"`
+	Model       string            `json:"model,omitempty"` // the chosen one
 	FocusedSpec string            `json:"focused_spec,omitempty"`
 	Files       []attachment.File `json:"files,omitempty"`
 	Sent        time.Time         `json:"sent"`
@@ -192,7 +191,7 @@ func summarizeThread(chats *agentsession.Manager, m agentsession.SessionMeta) th
 	var waiting []waitingMessage
 	for _, o := range chats.Waiting(m.ID) {
 		waiting = append(waiting, waitingMessage{
-			ID: o.ID, Text: o.Text, Harness: o.Harness, FocusedSpec: o.FocusedSpec, Files: o.Files, Sent: o.Sent, Refused: o.Refused,
+			ID: o.ID, Text: o.Text, Model: o.Model, FocusedSpec: o.FocusedSpec, Files: o.Files, Sent: o.Sent, Refused: o.Refused,
 		})
 	}
 	return threadSummary{

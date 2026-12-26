@@ -24,12 +24,12 @@ import (
 // time in a workspace, so what is sent meanwhile waits: in the order in which it
 // was sent, whichever chat it is in.
 type Outgoing struct {
-	ID          string     `json:"id"`
-	Thread      string     `json:"thread"`
-	Text        string     `json:"text"`
-	Harness     harness.ID `json:"harness,omitempty"` // empty for the default one
-	FocusedSpec string     `json:"focused_spec,omitempty"`
-	FocusedTask string     `json:"focused_task,omitempty"`
+	ID             string `json:"id"`
+	Thread         string `json:"thread"`
+	Text           string `json:"text"`
+	harness.Choice        // what answers it; the zero one follows the settings
+	FocusedSpec    string `json:"focused_spec,omitempty"`
+	FocusedTask    string `json:"focused_task,omitempty"`
 	// Files came with it. They are in the folder of the chat already.
 	Files  []attachment.File `json:"files,omitempty"`
 	Sent   time.Time         `json:"sent"`
