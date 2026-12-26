@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"latere.ai/x/wallfacer/internal/pkg/ansi"
 )
 
 // A CheckState is how a check stands, in the words of the console.
@@ -227,11 +229,8 @@ func (c *Connection) Log(ctx context.Context, repo Repo, job int64, limit int) (
 // Each line of a log begins with its time.
 var logTime = regexp.MustCompile(`(?m)^\x{FEFF}?\d{4}-\d\d-\d\dT[\d:.]+Z ?`)
 
-// A color, or another command to a terminal.
-var logColor = regexp.MustCompile(`\x1b\[[0-9;]*[A-Za-z]`)
-
 func endOfLog(log string, limit int) string {
-	log = logColor.ReplaceAllString(logTime.ReplaceAllString(strings.ReplaceAll(log, "\r\n", "\n"), ""), "")
+	log = ansi.Plain(logTime.ReplaceAllString(strings.ReplaceAll(log, "\r\n", "\n"), ""))
 	if at := strings.LastIndex(log, "##[error]"); at >= 0 {
 		line, _, _ := strings.Cut(log[at:], "\n")
 		log = log[:at] + line
