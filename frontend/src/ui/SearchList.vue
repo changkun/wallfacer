@@ -19,6 +19,8 @@ const props = defineProps<{
   listLabel: string;
   /** Several can be chosen, and the list stays open; these are. */
   chosen?: string[];
+  /** Its rows say more than a name. */
+  wide?: boolean;
 }>();
 const emit = defineEmits<{ choose: [T] }>();
 
@@ -50,7 +52,7 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <Teleport to="body">
-    <div v-if="open" ref="panel" class="search-list" :style="style">
+    <div v-if="open" ref="panel" class="search-list" :class="{ wide }" :style="style">
       <input
         ref="field" v-model="words" type="text" class="field" :placeholder="placeholder" :aria-label="label" autocomplete="off"
         role="combobox" aria-expanded="true" :aria-controls="listId" :aria-activedescendant="items.length ? `${listId}-${at}` : undefined" @keydown="onKeydown"
@@ -79,6 +81,10 @@ function onKeydown(e: KeyboardEvent) {
   border: 1px solid var(--rule);
   border-radius: var(--r-lg);
   box-shadow: var(--sh-pop);
+}
+.search-list.wide {
+  width: 460px;
+  max-height: 360px;
 }
 .search-list > ul {
   flex: 1;

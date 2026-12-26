@@ -12,12 +12,15 @@ import { CLAUDE_MODELS, CODEX_MODELS } from '../harness/knownModels';
 import { minutes, plural } from '../lib/format';
 import RunTimes from '../routines/RunTimes.vue';
 import { useConfigStore } from '../stores/config';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import MinutesField from '../ui/MinutesField.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import DependencyPicker from './DependencyPicker.vue';
 import FleetField from './FleetField.vue';
+import IssueLine from './IssueLine.vue';
+import IssuePicker from './IssuePicker.vue';
 import TagField from './TagField.vue';
 import { paragraphs, type Beginning, type TaskForm } from './taskForm';
 
@@ -41,6 +44,8 @@ const beginnings = computed(() => {
   return all;
 });
 const repeats = computed(() => form.value.begin === 'repeat');
+const workspace = useOpenWorkspaceStore();
+const fromIssue = computed(() => !props.taskId && !repeats.value && !form.value.about && !form.value.split && !!workspace.state?.github?.length);
 
 const TIMEOUTS = [15, 30, 60, 120, 300].map((value) => ({ value, label: minutes(value) }));
 const harnesses = computed(() => harnessChoicesWithDefault(config.server));
@@ -72,11 +77,13 @@ function onKeydown(e: KeyboardEvent) {
 <template>
   <div class="task-form" @keydown="onKeydown">
     <FilesField ref="prompt" v-model="form.prompt" v-model:files="form.files" :at="fileAt" :rows="6" label="What the agent should do" placeholder="Describe the task" :sources="[fileSource]">
+      <IssuePicker v-if="fromIssue" v-model:about="form.about" v-model:prompt="form.prompt" />
       <label v-if="!taskId && !repeats && !form.about" class="task-form__check">
         <input v-model="form.split" type="checkbox"> One task for each paragraph
         <span v-if="form.split" class="task-form__quiet">({{ plural(paragraphs(form.prompt).length, 'task') }})</span>
       </label>
     </FilesField>
+    <IssueLine v-if="form.about?.kind === 'issue'" v-model="form.about" />
 
     <div class="task-form__grid">
       <div v-if="!taskId" class="task-form__cell">

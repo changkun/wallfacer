@@ -21,6 +21,7 @@ import CopyButton from '../../ui/CopyButton.vue';
 import { useResource } from '../../ui/resource';
 import { TASK_ACTIONS, mainActionFor, useTaskActions } from '../actions';
 import { dependencies } from '../dependencies';
+import { aboutName } from '../issues';
 import { inputTokens } from '../notes';
 import { takenBackBy } from '../takeBack';
 import RelatedTasks from './RelatedTasks.vue';
@@ -80,6 +81,7 @@ const tokenLimit = computed(() => limit(usage.value.input, props.task.max_input_
 const repositories = computed(() => Object.keys(props.task.worktree_paths ?? {}).map((path) => ({ path, name: basename(path) })));
 // It matters only where another folder can have a spec at the same path.
 const specFolder = computed(() => (workspace.folders.length > 1 ? workspace.folders.find((f) => f === props.task.spec_source_folder) : undefined));
+const issue = computed(() => (props.task.about?.kind === 'issue' ? aboutName(props.task.about, workspace.state?.github ?? []) : ''));
 const tags = computed(() => orderTags(props.task.tags ?? []));
 </script>
 
@@ -128,6 +130,10 @@ const tags = computed(() => orderTags(props.task.tags ?? []));
           <template v-if="landings.length"><dt>Landed</dt><dd><span v-for="m in landings" :key="m.at" class="side__line" :title="Object.entries(m.commits ?? {}).map(([folder, commit]) => `${basename(folder)}: ${commit.slice(0, 7)}`).join(', ')">{{ dateTime(m.at, now) }}</span></dd></template>
           <template v-if="task.branch_name"><dt>Branch</dt><dd class="side__copy"><span :title="task.branch_name">{{ task.branch_name }}</span><CopyButton :text="task.branch_name" label="Copy the name of the branch" /></dd></template>
           <template v-if="repositories.length"><dt>{{ repositories.length === 1 ? 'Folder' : 'Folders' }}</dt><dd><span v-for="r in repositories" :key="r.path" class="side__line" :title="r.path">{{ r.name }}</span></dd></template>
+          <template v-if="task.about?.url"><dt>{{ issue ? 'Issue' : 'Repairs' }}</dt><dd>
+            <a class="link" :href="task.about.url" target="_blank" rel="noopener">{{ issue ? `${issue} ` : '' }}{{ task.about.title }}</a>
+            <span v-if="task.about.closes && task.status !== 'cancelled'" class="side__line side__quiet">Closes when the work is on the default branch</span>
+          </dd></template>
           <template v-if="task.note_id"><dt>Comes from</dt><dd><NoteName :id="task.note_id" /></dd></template>
           <template v-if="task.spec_source_path"><dt>Spec</dt><dd><RouterLink class="link" :to="specLink(task.spec_source_path, specFolder)" :title="task.spec_source_path">{{ task.spec_source_path.split('/').at(-1)?.replace(/\.md$/, '') }}</RouterLink></dd></template>
           <template v-if="tags.length"><dt>Tags</dt><dd><span v-for="t in tags" :key="t.rawTag" class="side__line">{{ t.rawTag }}</span></dd></template>
@@ -187,6 +193,10 @@ dd {
 }
 .side__line {
   display: block;
+}
+.side__quiet {
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
 }
 .side__copy {
   display: flex;

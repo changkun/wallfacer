@@ -54,7 +54,7 @@ export function formOf(task: Task): TaskForm {
   const at = Number.isNaN(start) ? '' : momentField(start);
   return {
     ...emptyForm(),
-    prompt: task.prompt, files: [...task.files ?? []], criteria: task.criteria ?? '', tags: [...task.tags ?? []], dependsOn: [...task.depends_on ?? []],
+    prompt: task.prompt, files: [...task.files ?? []], about: task.about ?? null, criteria: task.criteria ?? '', tags: [...task.tags ?? []], dependsOn: [...task.depends_on ?? []],
     begin: at ? 'at' : 'manual', at, harness: task.sandbox ?? '', model: task.model_override ?? '', timeout: task.timeout || null,
     maxCost: task.max_cost_usd || '', maxTokens: task.max_input_tokens || '',
   };
@@ -84,6 +84,7 @@ function values(form: TaskForm) {
   return {
     prompt: form.prompt.trim(),
     files: idsOf(form.files),
+    about: form.about,
     criteria: form.criteria.trim(),
     tags: form.tags,
     depends_on: form.dependsOn,
@@ -103,12 +104,14 @@ export const timesOf = ({ daily, every }: Pick<TaskForm, 'daily' | 'every'>) => 
 
 /** The request that makes what the form describes. What was left empty is not in it. */
 export function creationOf(form: TaskForm): { path: string; body: Record<string, unknown> } {
-  const { depends_on, scheduled_at, ...common } = values(form);
+  const { depends_on, scheduled_at, about, ...common } = values(form);
   const given = (all: object) => Object.fromEntries(Object.entries(all).filter(([, value]) => says(value)));
   if (form.begin === 'repeat') {
     return { path: '/routines', body: { ...given(common), ...timesOf(form), spawn_flow: form.fleet } };
   }
-  const task = { ...given({ ...common, about: form.about, depends_on, scheduled_at }), flow: form.fleet };
+  // An issue has a title that people know. Any other task is named by what it says.
+  const title = about?.kind === 'issue' ? about.title : '';
+  const task = { ...given({ ...common, title, about, depends_on, scheduled_at }), flow: form.fleet };
   if (!form.split) return { path: '/tasks', body: task };
   return { path: '/tasks/batch', body: { tasks: paragraphs(form.prompt).map((prompt) => ({ ...task, prompt })) } };
 }

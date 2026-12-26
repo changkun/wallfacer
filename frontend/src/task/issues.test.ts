@@ -1,0 +1,216 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
+import { aTask } from '../../tests/task';
+import type { IssueList, IssueNote, TaskAbout } from '../api/types.gen';
+import type { ServerConfig } from '../api/types';
+import { useConfigStore } from '../stores/config';
+import EditTaskDialog from './EditTaskDialog.vue';
+import NewTaskDialog from './NewTaskDialog.vue';
+import { useNewTaskStore } from './newTask';
+
+const HOST = 'https://github.com';
+const APP = `${HOST}/acme/app`;
+const DOCS = `${HOST}/acme/docs`;
+
+const issue = (repository: string, number: number, title: string, over: Partial<IssueNote> = {}): IssueNote => ({
+  repository, number, title, url: `${HOST}/${repository}/issues/${number}`, author: 'bob', mine: false, updated_at: '2026-03-01T00:00:00Z', task: null, ...over,
+});
+const LIST: IssueList = {
+  issues: [
+    issue('acme/app', 3, 'The export has the wrong week', { mine: true }),
+    issue('acme/app', 12, 'It is slow with many rows', { author: 'anna' }),
+    issue('acme/app', 9, 'Dark mode', { task: { id: 't', title: 'Dark mode' } }),
+  ],
+  unread: [],
+};
+
+let pinia: ReturnType<typeof stores>;
+beforeEach(() => {
+  pinia = stores();
+  useConfigStore().server = { sandboxes: ['claude'], default_sandbox: 'claude', sandbox_usable: { claude: true }, sandbox_reasons: {} } as unknown as ServerConfig;
+  openWorkspace('one', ['/srv/app'], { github: [APP] });
+});
+
+const says = () => document.body.textContent!.replace(/\s+/g, ' ');
+const prompt = () => field('What the agent should do');
+const search = () => field('Find an issue') as HTMLInputElement;
+const rows = () => [...document.querySelectorAll('[role="option"]')].map((row) => [...row.children].map(wordsOf).join(' ').trim());
+/** The box with this text beside it. */
+const box = (text: string) => [...document.querySelectorAll('label')].find((l) => wordsOf(l) === text)!.querySelector<HTMLInputElement>('input')!;
+
+/** A server with these issues, which reads any of them. */
+function server(list: unknown = LIST, over: Record<string, unknown> = {}) {
+  return serve({
+    'GET /api/flows': [], 'POST /tasks': aTask({ id: 'n' }), 'GET /issues': list,
+    'GET /issues/text': (_: never, url: URL) => {
+      const [owner, name, , id] = url.searchParams.get('url')!.replace(`${HOST}/`, '').split('/');
+      const about: TaskAbout = { kind: 'issue', source: `${owner}/${name}`, id, title: 'The export has the wrong week', url: url.searchParams.get('url')! };
+      return { about, prompt: `Resolve the issue #${id} of ${owner}/${name}.` };
+    },
+    ...over,
+  });
+}
+const open = () => show(NewTaskDialog, { pinia, props: { open: true } });
+
+describe('a task for an issue', () => {
+  it('has the text of the issue, its title, and closes it', async () => {
+    const s = server();
+    await open();
+    await press('From an issue');
+    expect(rows()).toEqual(['#3 The export has the wrong week Yours', '#12 It is slow with many rows anna', '#9 Dark mode Has a task']);
+    await key(search(), 'Enter');
+    expect(textIn(prompt())).toBe('Resolve the issue #3 of acme/app.');
+    expect(rows()).toEqual([]);
+    expect(control(/^#3 The export/).getAttribute('href')).toBe(`${APP}/issues/3`);
+    // Such a task is one, and there is one issue for it.
+    expect(says()).not.toMatch(/One task for each paragraph|From an issue/);
+
+    await press('Add the task');
+    expect(s.sent('POST /tasks')).toEqual([{
+      prompt: 'Resolve the issue #3 of acme/app.', flow: 'implement', title: 'The export has the wrong week',
+      about: { kind: 'issue', source: 'acme/app', id: '3', title: 'The export has the wrong week', url: `${APP}/issues/3`, closes: true },
+    }]);
+    expect(useNewTaskStore().untouched).toBe(true);
+  });
+
+  it('can leave the issue open, and can be for none again', async () => {
+    const s = server();
+    await open();
+    await fill(prompt(), 'Look at the time zone first.');
+    await press('From an issue');
+    await key(search(), 'Enter');
+    expect(textIn(prompt())).toBe('Look at the time zone first.\n\nResolve the issue #3 of acme/app.');
+    box('Close it when the work lands').click();
+    await settle();
+    expect(useNewTaskStore().form.about?.closes).toBe(false);
+
+    await press('The task is not for this issue');
+    await press('Add the task');
+    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Look at the time zone first.\n\nResolve the issue #3 of acme/app.', flow: 'implement' }]);
+  });
+
+  it('finds an issue by its words, its author and its number', async () => {
+    const s = server();
+    await open();
+    await press('From an issue');
+    await fill(search(), 'slow anna');
+    expect(rows()).toEqual(['#12 It is slow with many rows anna']);
+    await fill(search(), 'nothing like it');
+    expect(rows()).toEqual([]);
+    expect(says()).toContain('No open issue matches.');
+    // One that is closed, or that is not among the newest, is found by its number.
+    await fill(search(), '#1');
+    expect(rows()).toEqual(['#1 By its number', '#12 It is slow with many rows anna']);
+    await key(search(), 'Enter');
+    expect(s.calls.find((c) => c.call === 'GET /issues/text')!.query).toEqual({ url: `${APP}/issues/1` });
+  });
+
+  it('names the repository when there are several, and says which could not be read', async () => {
+    openWorkspace('one', ['/srv/app', '/srv/docs'], { github: [APP, DOCS] });
+    server({ issues: [issue('acme/app', 3, 'The wrong week')], unread: ['acme/docs'] });
+    await open();
+    await press('From an issue');
+    expect(rows()).toEqual(['acme/app#3 The wrong week bob']);
+    expect(says()).toContain('Those of acme/docs could not be read.');
+    await fill(search(), '3');
+    expect(rows()).toEqual(['acme/app#3 The wrong week bob', 'acme/docs#3 By its number']);
+  });
+
+  it('takes an address in place of itself, also from another repository', async () => {
+    const s = server();
+    await open();
+    await fill(prompt(), `${HOST}/acme/ideas/issues/7#issuecomment-1`);
+    await press('Take the text of this issue');
+    expect(textIn(prompt())).toBe('Resolve the issue #7 of acme/ideas.');
+    expect(control(/^acme\/ideas#7/)).toBeTruthy();
+    // No commit of this workspace can close it.
+    expect(says()).not.toContain('Close it when the work lands');
+    await press('Add the task');
+    expect((s.sent('POST /tasks')[0] as { about: TaskAbout }).about.closes).toBe(false);
+  });
+
+  it('does not take an address of somewhere else for one of an issue', async () => {
+    server();
+    await open();
+    for (const text of ['https://example.com/acme/app/issues/7', `${APP}/pull/7`, `See ${APP}/issues/7`]) {
+      await fill(prompt(), text);
+      expect(control('From an issue'), text).toBeTruthy();
+    }
+  });
+
+  it('says why an issue cannot be read, and keeps what was written', async () => {
+    server(LIST, { 'GET /issues/text': new Refusal(404, 'GitHub has no such issue.', 'issue_not_found') });
+    await open();
+    await fill(prompt(), 'Greet');
+    await press('From an issue');
+    await fill(search(), '404');
+    await key(search(), 'Enter');
+    expect(alerts()).toContain('The issue could not be read. GitHub has no such issue.');
+    expect(textIn(prompt())).toBe('Greet');
+    await fill(prompt(), `${APP}/issues/404`);
+    await key(search(), 'Escape');
+    await press('Take the text of this issue');
+    expect(alerts()).toContain('The issue could not be read. GitHub has no such issue.');
+  });
+
+  it('says why there is no list', async () => {
+    let refusal: unknown = new Refusal(401, 'Not connected.', 'github_not_connected');
+    server(() => refusal);
+    await open();
+    await press('From an issue');
+    expect(says()).toContain('GitHub is not connected.');
+    expect(control('settings').getAttribute('href')).toBe('/settings?tab=github');
+    await key(search(), 'Escape');
+    refusal = new Refusal(403, 'The app may not read issues.', 'issues_forbidden');
+    await press('From an issue');
+    expect(alerts().join()).toContain('The issues could not be loaded. The app may not read issues.');
+    refusal = { issues: [], unread: [] };
+    await press('Try again');
+    expect(says()).toContain('There is no open issue.');
+  });
+
+  it('is offered where there can be one', async () => {
+    server();
+    openWorkspace('one', ['/srv/app'], { github: [] });
+    await open();
+    expect(says()).not.toContain('From an issue');
+    openWorkspace('one', ['/srv/app'], { github: [APP] });
+    await settle();
+    expect(says()).toContain('From an issue');
+    box('One task for each paragraph').click();
+    await settle();
+    expect(says()).not.toContain('From an issue');
+  });
+
+  it('stays with its issue when the page is loaded again, and with its workspace', async () => {
+    server();
+    await open();
+    await press('From an issue');
+    await key(search(), 'Enter');
+    pinia = stores();
+    openWorkspace('one', ['/srv/app'], { github: [APP] });
+    document.body.replaceChildren();
+    await open();
+    expect(control(/^#3 The export/)).toBeTruthy();
+    openWorkspace('two', ['/srv/web'], { github: [DOCS] });
+    await settle();
+    expect(says()).not.toContain('The export');
+    openWorkspace('one', ['/srv/app'], { github: [APP] });
+    await settle();
+    expect(control(/^#3 The export/)).toBeTruthy();
+    await press('Clear');
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('can still be for none, or leave the issue open, while it is in the backlog', async () => {
+    const about: TaskAbout = { kind: 'issue', source: 'acme/app', id: '3', title: 'The wrong week', url: `${APP}/issues/3`, closes: true };
+    const s = serve({ 'GET /api/flows': [], 'PATCH /tasks/t': aTask({ id: 't' }) });
+    await show(EditTaskDialog, { pinia, props: { task: aTask({ id: 't', prompt: 'Greet', about }) } });
+    box('Close it when the work lands').click();
+    await settle();
+    await press('Save');
+    await press('The task is not for this issue');
+    await press('Save');
+    expect(s.sent('PATCH /tasks/t')).toEqual([{ about: { ...about, closes: false } }, { about: null }]);
+  });
+});

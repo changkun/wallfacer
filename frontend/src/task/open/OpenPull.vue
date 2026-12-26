@@ -3,7 +3,7 @@
 // on GitHub shows nothing.
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
-import { api, ApiError } from '../../api/client';
+import { api } from '../../api/client';
 import type { Task } from '../../api/types';
 import type { TaskPullRequest } from '../../api/types.gen';
 import { useAction } from '../../ui/action';
@@ -11,20 +11,20 @@ import AppIcon from '../../ui/AppIcon.vue';
 import CopyButton from '../../ui/CopyButton.vue';
 import LoadState from '../../ui/LoadState.vue';
 import { useResource } from '../../ui/resource';
+import { notConnected } from '../issues';
 import { loadPull } from '../pull';
 import { inWorkspace } from '../../stores/openWorkspace';
 
 const props = defineProps<{ task: Task }>();
 const emit = defineEmits<{ opened: [] }>();
 
-const UNCONNECTED = new Set(['github_no_app', 'github_not_connected', 'github_connection_ended']);
 const NONE: TaskPullRequest = { repository: '', branch: '', branch_on_github: false, pull_request: null };
 const pull = useResource<TaskPullRequest | 'not connected'>(async (signal) => {
   if (!props.task.branch_name) return NONE;
   try {
     return await loadPull(props.task.id, signal);
   } catch (e) {
-    if (e instanceof ApiError && UNCONNECTED.has(e.code)) return 'not connected';
+    if (notConnected(e)) return 'not connected';
     throw e;
   }
 }, { reloadOn: [() => props.task.branch_name, () => props.task.status] });
@@ -45,7 +45,7 @@ const push = computed(() => `git push origin ${state.value?.branch}`);
 <template>
   <section v-if="shown" class="pull">
     <h3>Pull request</h3>
-    <p v-if="pull.data.value === 'not connected'" class="pull__quiet">Connect GitHub under <RouterLink class="link" to="/settings">Settings</RouterLink> to open one from here.</p>
+    <p v-if="pull.data.value === 'not connected'" class="pull__quiet">Connect GitHub under <RouterLink class="link" to="/settings?tab=github">Settings</RouterLink> to open one from here.</p>
     <LoadState v-else :of="pull" failed="The pull request could not be looked up.">
       <template #default>
         <template v-if="!state?.branch_on_github">
