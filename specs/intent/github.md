@@ -105,6 +105,7 @@ sign-in, and an edge that joins that server is told its id.
 | Checks, Commit statuses | Read | The state of the checks |
 | Deployments | Read | Which commit runs where |
 | Actions | Write | Logs of a failed job, and running it again |
+| Issues | Read | [A task that starts from one](issues.md) |
 
 Pushing a branch stays plain git with the person's own credentials. So wallfacer needs
 no permission for workflow files, and a push works or fails as it does in a terminal.
