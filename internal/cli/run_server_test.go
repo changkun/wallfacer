@@ -274,7 +274,11 @@ func TestCommand_RunKeepsEarlierState(t *testing.T) {
 	tasks.Close()
 
 	s := startRun(t, dir, edgetest.Docs())
-	_, metrics := s.do(t, http.MethodGet, "/metrics", "")
+	var metrics string
+	waittest.For(t, 20*time.Second, func() bool { // the server answers while it still opens its workspaces
+		_, metrics = s.do(t, http.MethodGet, "/metrics", "")
+		return strings.Contains(metrics, "wallfacer_tasks_total{")
+	})
 	for _, want := range []string{
 		`wallfacer_tasks_total{archived="false",status="failed"} 3`,
 		`wallfacer_tasks_total{archived="true",status="failed"} 1`,
