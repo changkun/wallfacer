@@ -8,7 +8,10 @@ import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import BrandMark from '../ui/BrandMark.vue';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
 import LoadState from '../ui/LoadState.vue';
+import OfflineBar from '../ui/OfflineBar.vue';
 import Toaster from '../ui/Toaster.vue';
+import { useConnection } from '../lib/connection';
+import { connState } from '../lib/live';
 import { usePrefsStore } from '../stores/prefs';
 import PersonMenu from './PersonMenu.vue';
 import { useProfileStore } from './profile';
@@ -19,6 +22,10 @@ const profile = useProfileStore();
 usePrefsStore(); // puts the theme on the page
 
 useHead(computed(() => ({ title: [route.meta.title, 'Wallfacer'].filter(Boolean).join(' · ') })));
+
+// Most pages here follow nothing and need no connection.
+const connection = useConnection();
+watch(connState, (is) => connection.now(is === 'closed' ? 'ok' : is));
 
 watch(() => profile.signedOut && !route.meta.signedOut, (away) => {
   if (away) void router.replace({ path: '/signin', query: { return: route.fullPath } });
@@ -32,6 +39,7 @@ watch(() => profile.signedOut && !route.meta.signedOut, (away) => {
       <RouterLink to="/" class="server-name">Wallfacer</RouterLink>
       <div class="server-menu"><PersonMenu /></div>
     </header>
+    <OfflineBar />
     <RouterView v-if="route.meta.signedOut" />
     <div v-else-if="!profile.me" class="server-wait">
       <LoadState :of="profile.loaded" failed="Your account could not be loaded." />

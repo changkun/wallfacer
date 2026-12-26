@@ -48,8 +48,8 @@ it('says when the account could not be loaded, and tries again', async () => {
 });
 
 it('asks to sign in again when the session has ended meanwhile', async () => {
-  const { at } = await open('/o/acme', { 'GET /api/o/acme/members': nobody });
-  expect(at()).toBe('/signin?return=/o/acme');
+  const { at } = await open('/o/acme?tab=members', { 'GET /api/o/acme/members': nobody });
+  expect(at()).toBe('/signin?return=/o/acme?tab=members');
 });
 
 it('signs out', async () => {

@@ -10,10 +10,10 @@ export type {
   SpanResult, SpecComment, SpecCommentList, SpecCommentThread,
   SpecDispatchResult, SpecGroup, SpecHeader, SpecIndex, SpecNode, SpecProgress, SpecRefusal, SpecStaleCandidate, SpecStaleCandidates,
   SpecStaleDismissed, SpecStatus, SpecTransitionResult, SpecTree, SpecUndispatchResult, SystemPrompt as SystemPromptTemplate, Task, TaskCommit, TaskCounts,
-  TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskPromptEntry, TaskRecord, TasksArchived, TaskStatus, TasksUnarchived, TaskUsage,
+  TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskPromptEntry, TaskRecord, TasksArchived, TaskStatus, TasksUnarchived, TaskUsage, TeamPerson, TeamWorkspaceGone,
   TurnUsageRecord, WaitingChatMessage, WaitingComputer,
 } from './types.gen';
-import type { CalendarSettings as ConnectedCalendars, Day as TheDay, EnvConfig, HarnessID, ReviewTranscript as Transcript, Schedule as ScheduleAnswer, SpeechSettings as ChosenSpeech, TaskTrace as Trace, WorkspaceRecord, WorkspaceState as OpenWorkspace } from './types.gen';
+import type { CalendarSettings as ConnectedCalendars, Day as TheDay, EnvConfig, HarnessID, ReviewTranscript as Transcript, Schedule as ScheduleAnswer, SharedTask as SharedTaskRecord, SpeechSettings as ChosenSpeech, TaskStatus, TaskTrace as Trace, TeamWorkspace as TeamWorkspaceRecord, WorkspaceRecord, WorkspaceState as OpenWorkspace } from './types.gen';
 
 // Full is a type whose lists, at any depth, are never null: the server writes an
 // empty one.
@@ -28,6 +28,9 @@ export type Schedule = Full<ScheduleAnswer>;
 export type CalendarSettings = Full<ConnectedCalendars>;
 export type Day = Full<TheDay>;
 export type SpeechSettings = Full<ChosenSpeech>;
+/** The server passes on no status that it does not know. */
+export type SharedTask = Full<SharedTaskRecord> & { status: TaskStatus };
+export type TeamWorkspace = Omit<TeamWorkspaceRecord, 'tasks'> & { tasks: SharedTask[] };
 
 // A field that is left out stays as it is; an empty harness is no choice.
 export type EnvUpdatePayload = Partial<Omit<EnvConfig, 'default_sandbox'>> & { default_sandbox?: HarnessID | '' };

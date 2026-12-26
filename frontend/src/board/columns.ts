@@ -15,6 +15,9 @@ export const COLUMN_OF: Record<TaskStatus, ColumnId> = {
   cancelled: 'done',
 };
 
+/** What has happened at the time that a card shows. */
+export const SINCE: Record<ColumnId, string> = { backlog: 'Created', progress: 'Started', waiting: 'Last changed', done: 'Last changed' };
+
 export interface Column<T> {
   /** Everything in the column, in its order. */
   all: T[];

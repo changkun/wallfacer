@@ -51,7 +51,7 @@ it('says that there is no page for an organization one is not in', async () => {
 });
 
 it('shows the letter of somebody whose picture cannot be had', async () => {
-  await open('/o/acme', { 'GET /api/o/acme/members': [MEMBERS[0], { ...MEMBERS[1], picture: 'https://pictures.test/bo' }] });
+  await open('/o/acme?tab=members', { 'GET /api/o/acme/members': [MEMBERS[0], { ...MEMBERS[1], picture: 'https://pictures.test/bo' }] });
   const picture = document.querySelector('img[src="https://pictures.test/bo"]')!;
   const mark = picture.parentElement!;
   picture.dispatchEvent(new Event('error'));
@@ -62,7 +62,7 @@ it('shows the letter of somebody whose picture cannot be had', async () => {
 
 it('lets an owner give a member another role', async () => {
   let members = MEMBERS;
-  const { sent } = await open('/o/acme', {
+  const { sent } = await open('/o/acme?tab=members', {
     'GET /api/o/acme/members': () => members,
     'PATCH /api/o/acme/members/bo': ({ role }: { role: 'owner' }) => { members = [MEMBERS[0], { ...MEMBERS[1], role }]; return null; },
   });
@@ -75,7 +75,7 @@ it('lets an owner give a member another role', async () => {
 
 it('removes a member after a question', async () => {
   let members = MEMBERS;
-  const { sent } = await open('/o/acme', {
+  const { sent } = await open('/o/acme?tab=members', {
     'GET /api/o/acme/members': () => members,
     'DELETE /api/o/acme/members/bo': () => { members = [MEMBERS[0]]; return null; },
   });
@@ -92,7 +92,7 @@ it('removes a member after a question', async () => {
 });
 
 it('shows the sentence of the server when the last owner wants to leave', async () => {
-  const { at } = await open('/o/acme', {
+  const { at } = await open('/o/acme?tab=members', {
     'GET /api/o/acme/members': MEMBERS,
     'DELETE /api/o/acme/members/ada': new Refusal(409, 'An organization needs an owner. Make somebody else an owner first.'),
   });
@@ -100,13 +100,13 @@ it('shows the sentence of the server when the last owner wants to leave', async 
   await press('Leave…');
   await press('Leave');
   expect(words()).toContain('Make somebody else an owner first.');
-  expect(at()).toBe('/o/acme');
+  expect(at()).toBe('/o/acme?tab=members');
 });
 
 it('lets a member leave, and nothing else', async () => {
   let me: Profile = { ...ADA, open: 'chess' };
   let answered = Promise.resolve();
-  const { at } = await open('/o/chess', {
+  const { at } = await open('/o/chess?tab=members', {
     'GET /api/me': () => answered.then(() => me),
     'GET /api/o/chess/members': [{ ...MEMBERS[0], role: 'member' }, { ...MEMBERS[1], role: 'owner' }],
     'DELETE /api/o/chess/members/ada': () => { me = { ...ADA, organizations: [ADA.organizations![0]], open: 'acme' }; return null; },
@@ -141,7 +141,7 @@ it('renames the organization', async () => {
 
 it('shows the link of an invitation when it is made, and until it is withdrawn', async () => {
   let open_: Invitation[] = [];
-  await open('/o/acme', {
+  await open('/o/acme?tab=members', {
     'GET /api/o/acme/invitations': () => open_,
     'POST /api/o/acme/invitations': () => { open_ = [INVITATION]; return { ...INVITATION, link: LINK }; },
     'DELETE /api/o/acme/invitations/i1': () => { open_ = []; return null; },

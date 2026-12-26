@@ -20,10 +20,11 @@ withDefaults(defineProps<{ title: string; description?: string; width?: 'reading
 
 <style scoped>
 .page {
+  --page-side: 28px;
   box-sizing: border-box;
   width: 100%;
   margin: 0 auto;
-  padding: 24px 28px 40px;
+  padding: 24px var(--page-side) 40px;
 }
 .page--reading {
   max-width: 860px;
@@ -61,7 +62,8 @@ withDefaults(defineProps<{ title: string; description?: string; width?: 'reading
 }
 @media (max-width: 720px) {
   .page {
-    padding: 16px 14px 32px;
+    --page-side: 14px;
+    padding: 16px var(--page-side) 32px;
   }
 }
 </style>

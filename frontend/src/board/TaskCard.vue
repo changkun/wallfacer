@@ -32,6 +32,7 @@ import MarkedText from '../ui/MarkedText.vue';
 import { matches, type ShortcutId } from '../ui/shortcuts';
 import { useBoardStore } from './board';
 import { moveFocus } from './cardFocus';
+import { COLUMN_OF, SINCE } from './columns';
 import { hueOf } from '../lib/hue';
 import { orderTags } from './tagBadge';
 
@@ -84,10 +85,9 @@ const tags = computed(() => orderTags(props.task.tags ?? []));
 const harness = computed(() => props.task.sandbox || config.server?.default_sandbox || 'claude');
 const age = computed(() => {
   const { status, created_at, updated_at, started_at } = props.task;
-  const [at, what] = status === 'backlog' ? [created_at, 'Created']
-    : status === 'in_progress' || status === 'committing' ? [started_at ?? updated_at, 'Started']
-      : [updated_at, 'Last changed'];
-  return { text: ago(at, now.value), title: `${what} ${dateTime(at, now.value)}` };
+  const column = COLUMN_OF[status];
+  const at = column === 'backlog' ? created_at : column === 'progress' ? started_at ?? updated_at : updated_at;
+  return { text: ago(at, now.value), title: `${SINCE[column]} ${dateTime(at, now.value)}` };
 });
 
 const spent = computed(() => props.task.usage?.cost_usd ?? 0);

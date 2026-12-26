@@ -1,0 +1,198 @@
+// The board of an organization: what its members show of their work, live.
+import { afterEach, expect, it, vi } from 'vitest';
+import type { SharedTask, TeamPerson, TeamWorkspace } from '../api/types';
+import { alerts, connection, control, FakeSocket, FakeStream, press, Refusal, settle, wordsOf } from '../../tests/page';
+import { ADA, nobody, open, words } from '../../tests/server';
+
+afterEach(() => { vi.useRealTimers(); });
+
+const HOUR = 3_600_000;
+const NOW = Date.now();
+const task = (id: string, status: SharedTask['status'], hours: number, more: Partial<SharedTask> = {}): SharedTask => ({
+  id, title: id, status, needs_person: false, since: new Date(NOW - hours * HOUR).toISOString(), pulls: [], ...more,
+});
+const workspace = (id: string, person: string, tasks: SharedTask[], name = id): TeamWorkspace => ({ id, name, person, tasks });
+const person = (id: string, connected = true): TeamPerson => ({ id, name: id[0].toUpperCase() + id.slice(1), connected });
+
+const board = () => FakeStream.of('/api/o/acme/board');
+/** The server begins, and says all that is there. */
+async function begins(workspaces: TeamWorkspace[], people: TeamPerson[]) {
+  board().begin();
+  for (const w of workspaces) board().send('workspace', w);
+  board().send('people', people);
+  await settle();
+}
+async function says(name: string, data: unknown) {
+  board().send(name, data);
+  await settle();
+}
+
+const column = (name: string) => document.querySelector(`section[aria-label="${name}"]`)!;
+/** The titles in a column, from the top. */
+const titles = (name: string) => [...column(name).querySelectorAll('h3')].map((h) => h.textContent);
+const card = (title: string) => [...document.querySelectorAll('article')].find((a) => a.querySelector('h3')!.textContent === title)!;
+/** What a card says below its title. */
+const facts = (title: string) => [...card(title).querySelectorAll('li, .task-card__foot > *')].map(wordsOf);
+const choice = (name: string) => document.querySelector<HTMLElement>(`[role="combobox"][aria-label="${name}"]`)!;
+async function choose(name: string, option: RegExp) {
+  choice(name).click();
+  await settle();
+  await press(option);
+}
+
+it('shows what everybody works on, whose it is, and what waits for whom', async () => {
+  await open('/o/acme');
+  expect(words()).toContain('Loading…');
+  await begins([
+    workspace('w1', 'ada', [
+      task('sign out', 'in_progress', 1), task('totals', 'waiting', 2, { needs_person: true }), task('rounding', 'done', 3, { pulls: ['https://github.com/acme/app/pull/12', 'https://github.com/acme/lib/pull/7'] }),
+    ], 'App'),
+    workspace('w2', 'bo', [
+      task('parser', 'committing', 3), task('retry', 'failed', 5, { needs_person: true }), task('second', 'backlog', 1), task('first', 'backlog', 9), task('', 'cancelled', 1),
+    ], 'Bank'),
+  ], [person('bo'), person('ada')]);
+
+  // The backlog has the order of its owner, the work the latest first, and what waits the longest first.
+  expect(titles('Backlog')).toEqual(['second', 'first']);
+  expect(titles('In progress')).toEqual(['sign out', 'parser']);
+  expect(titles('Waiting')).toEqual(['retry', 'totals']);
+  expect(titles('Done')).toEqual(['Untitled task', 'rounding']);
+
+  expect(facts('sign out')).toEqual(['Ada', 'App', '1h ago']);
+  expect(facts('parser')).toEqual(['Landing', 'Bo', 'Bank', '3h ago']);
+  expect(facts('retry')).toEqual(['Failed', 'Needs Bo', 'Bo', 'Bank', '5h ago']);
+  expect(facts('totals')).toEqual(['Needs you', 'Ada', 'App', '2h ago']);
+  expect(facts('Untitled task')).toContain('Cancelled');
+  expect([...card('rounding').querySelectorAll('a')].map((a) => [a.textContent, a.href])).toEqual([
+    ['#12', 'https://github.com/acme/app/pull/12'], ['#7', 'https://github.com/acme/lib/pull/7'],
+  ]);
+});
+
+it('follows each change', async () => {
+  await open('/o/acme');
+  await begins([workspace('w1', 'ada', [task('a', 'in_progress', 1)]), workspace('w2', 'bo', [task('b', 'in_progress', 2)])], [person('ada'), person('bo')]);
+
+  await says('workspace', workspace('w1', 'ada', [task('a', 'waiting', 0)]));
+  expect(titles('In progress')).toEqual(['b']);
+  expect(titles('Waiting')).toEqual(['a']);
+  await says('gone', { id: 'w2' });
+  expect(titles('In progress')).toEqual([]);
+  expect(words()).not.toContain('Not connected');
+  await says('people', [person('ada'), person('bo', false)]);
+  expect(words()).toContain('Not connected: Bo');
+  expect(titles('Waiting')).toEqual(['a']);
+});
+
+it('names a few of those whose computers are away', async () => {
+  await open('/o/acme');
+  const away = ['bo', 'chen', 'dia', 'eli'].map((id) => person(id, false));
+  await begins([workspace('w1', 'ada', [])], [person('ada'), ...away]);
+  expect(words()).toContain('Not connected: Bo, Chen, Dia, Eli');
+  await says('people', [person('ada'), ...away, person('finn', false)]);
+  expect(words()).toContain('Not connected: Bo, Chen, Dia and 2 others');
+});
+
+it('narrows it to one person and one workspace', async () => {
+  await open('/o/acme');
+  const mine = [workspace('w1', 'ada', [task('a', 'in_progress', 1)], 'App'), workspace('w3', 'ada', [task('c', 'in_progress', 3)], 'Site')];
+  await begins([...mine, workspace('w2', 'bo', [task('b', 'in_progress', 2)], 'Bank')], [person('ada'), person('bo'), person('chen', false)]);
+
+  await choose('Whose tasks', /^Ada/);
+  expect(titles('In progress')).toEqual(['a', 'c']);
+  expect(wordsOf(column('In progress'))).toContain('2 of 3');
+  // The workspaces of others are no choice then.
+  choice('Workspace').click();
+  await settle();
+  expect([...document.querySelectorAll('[role="option"]')].map((o) => wordsOf(o))).toEqual(['All workspaces', 'App', 'Site']);
+  await press('Site');
+  expect(titles('In progress')).toEqual(['c']);
+
+  // When it is no longer shown, all of the person is, until it is back.
+  await says('gone', { id: 'w3' });
+  expect(titles('In progress')).toEqual(['a']);
+  await says('workspace', mine[1]);
+  expect(titles('In progress')).toEqual(['c']);
+
+  await choose('Whose tasks', /^Chen Not connected/);
+  expect(titles('In progress')).toEqual([]);
+  expect(wordsOf(column('In progress'))).toContain('No task here matches the filter.');
+});
+
+it('says how to get something onto a board that is empty', async () => {
+  await open('/o/acme');
+  await begins([], [person('ada'), person('bo', false)]);
+  expect(words()).toContain('Nobody shows a workspace here yet.');
+  expect(words()).toContain(`wallfacer auth login --server ${location.origin}`);
+  expect(words()).toContain('“Show it to Acme”');
+  await says('people', [person('ada', false), person('bo', false)]);
+  expect(words()).toContain('No computer of a member is connected.');
+});
+
+it('keeps what it has while the connection is lost, and then shows what is there', async () => {
+  await open('/o/acme');
+  await begins([workspace('w1', 'ada', [task('a', 'in_progress', 1)]), workspace('w2', 'ada', [task('b', 'in_progress', 2)])], [person('ada')]);
+  FakeSocket.there = false;
+  FakeSocket.held()[0].close();
+  await settle();
+  await connection('away');
+  expect(words()).toContain('No connection to Wallfacer. What you see may be out of date.');
+  expect(titles('In progress')).toEqual(['a', 'b']);
+
+  FakeSocket.there = true;
+  await expect.poll(() => FakeStream.held().length, { timeout: 5000 }).toBe(1);
+  board().begin();
+  board().send('workspace', workspace('w2', 'ada', [task('b', 'waiting', 2)]));
+  await settle();
+  expect(words()).not.toContain('No connection');
+  // Not all of it has come.
+  expect(titles('In progress')).toEqual(['a', 'b']);
+  await says('people', [person('ada')]);
+  expect(titles('In progress')).toEqual([]);
+  expect(titles('Waiting')).toEqual(['b']);
+});
+
+it('says when the board cannot be had, and asks again', async () => {
+  let refuses = true;
+  await open('/o/acme', {
+    'GET /api/o/acme/board': () => (refuses ? new Refusal(500, 'Something went wrong.')
+      : new Response(`event: workspace\ndata: ${JSON.stringify(workspace('w1', 'ada', [task('a', 'in_progress', 1)]))}\n\nevent: people\ndata: ${JSON.stringify([person('ada')])}\n\n`)),
+  });
+  expect(alerts().join()).toContain('The board could not be loaded.');
+  refuses = false;
+  await press('Try again');
+  expect(alerts()).toEqual([]);
+  expect(titles('In progress')).toEqual(['a']);
+});
+
+it('leaves when the person has signed out elsewhere or is no longer a member', async () => {
+  let me: unknown = ADA;
+  const { at } = await open('/o/acme', { 'GET /api/me': () => me });
+  await begins([], [person('ada')]);
+  me = { ...ADA, organizations: [ADA.organizations![1]], open: 'chess' };
+  board().begin(404);
+  await settle();
+  expect(words()).toContain('This organization does not exist, or you have no access to it.');
+
+  me = ADA;
+  const again = await open('/o/acme', { 'GET /api/me': () => me });
+  await begins([], [person('ada')]);
+  me = nobody;
+  board().begin(401);
+  await settle();
+  expect(again.at()).toBe('/signin?return=/o/acme');
+  expect(at()).toBe('/o/acme');
+});
+
+it('has the members under a tab of their own', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+  const { at } = await open('/o/acme', { 'GET /api/o/acme/members': [{ id: 'ada', name: 'Ada', role: 'owner', since: '2026-12-01T10:00:00Z' }] });
+  expect(words()).not.toContain('Owner');
+  await press('Members');
+  expect(at()).toBe('/o/acme?tab=members');
+  expect(words()).toContain('Owner');
+  // Nobody looks at the board any more.
+  expect(FakeStream.held()).toEqual([]);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(words()).not.toContain('No connection');
+  expect(control('Board').getAttribute('aria-selected')).toBe('false');
+});

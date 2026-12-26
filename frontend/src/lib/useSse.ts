@@ -68,7 +68,8 @@ export function openEvents(url: string, { listeners, onOpen, onRefused }: Events
  * Listens for as long as the caller is there and the page is in sight: for most
  * streams the server looks at files every few seconds, and that for each page.
  * One that a page needs out of sight too is opened with always. It moves when the
- * address does, and there is none while the address is empty.
+ * address does, and there is none while the address is empty. What it returns asks at
+ * once, where the next try would come later.
  */
 export function useSse({ url, always, ...events }: Events & { url: MaybeRefOrGetter<string>; always?: boolean }) {
   let close: (() => void) | undefined;
@@ -88,4 +89,5 @@ export function useSse({ url, always, ...events }: Events & { url: MaybeRefOrGet
     document.removeEventListener('visibilitychange', look);
     stop();
   });
+  return { retry: () => { stop(); look(); } };
 }

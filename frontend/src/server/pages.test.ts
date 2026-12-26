@@ -15,8 +15,8 @@ it('has no schedule and no shipping, and leads to neither', async () => {
 });
 
 it('listens to no messages for the person', async () => {
-  for (const address of ['/o/acme', '/account']) {
-    await open(address, { 'GET /api/me/identities': [], 'GET /api/me/computers': [] });
-    expect([...FakeStream.all, ...FakeSocket.all].map((s) => s.url)).toEqual([]);
-  }
+  await open('/account', { 'GET /api/me/identities': [], 'GET /api/me/computers': [] });
+  expect(FakeSocket.all).toEqual([]);
+  await open('/o/acme');
+  expect(FakeStream.all.map((s) => s.url)).toEqual(['/api/o/acme/board']);
 });

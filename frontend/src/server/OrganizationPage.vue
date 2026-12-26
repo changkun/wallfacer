@@ -2,12 +2,16 @@
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import PageFrame from '../ui/PageFrame.vue';
+import PageTabs from '../ui/PageTabs.vue';
 import { useAction } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
 import InvitationList from './InvitationList.vue';
 import MemberList from './MemberList.vue';
 import MissingPage from './MissingPage.vue';
 import { useProfileStore } from './profile';
+import TeamBoard from './TeamBoard.vue';
+
+const TABS = [{ id: 'board', label: 'Board' }, { id: 'members', label: 'Members' }] as const;
 
 const profile = useProfileStore();
 const dialog = useDialogStore();
@@ -26,14 +30,17 @@ async function rename(from: string) {
 </script>
 
 <template>
-  <PageFrame v-if="place" :title="place.name">
+  <PageFrame v-if="place" class="organization" :title="place.name" width="full">
     <template v-if="place.role === 'owner'" #actions>
       <button type="button" class="btn quiet at-edge" :disabled="renaming.busy()" @click="rename(place.name)">Rename</button>
     </template>
-    <div class="cards">
-      <MemberList :org="slug" :organization="place.name" :owner="place.role === 'owner'" />
-      <InvitationList v-if="place.role === 'owner'" :org="slug" />
-    </div>
+    <PageTabs v-slot="{ tab }" :label="place.name" :tabs="TABS">
+      <TeamBoard v-if="tab === 'board'" :org="slug" :organization="place.name" />
+      <div v-else class="cards">
+        <MemberList :org="slug" :organization="place.name" :owner="place.role === 'owner'" />
+        <InvitationList v-if="place.role === 'owner'" :org="slug" />
+      </div>
+    </PageTabs>
   </PageFrame>
   <MissingPage v-else about="This organization does not exist, or you have no access to it." />
 </template>
@@ -42,5 +49,24 @@ async function rename(from: string) {
 .cards {
   display: grid;
   gap: 16px;
+  max-width: 800px;
+}
+/* The columns of the board scroll and the page does not, unless the window is too low
+   for them. */
+.organization:has(.team) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 420px;
+  padding-bottom: 0;
+}
+.organization:has(.team) > :deep([role="tabpanel"]) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+/* The columns begin where the text over them does. */
+.organization :deep(.board) {
+  margin: 0 calc(-1 * min(var(--sp-5), var(--page-side)));
 }
 </style>
