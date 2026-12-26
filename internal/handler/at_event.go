@@ -73,14 +73,11 @@ func (b *Board) writeUpEvent(ctx context.Context, e calendar.Event) error {
 }
 
 // writeUpHeard writes a note up that has waited for its sound, when nothing more comes
-// from that: it is in the transcript, or the note says why not.
-func (b *Board) writeUpHeard(ctx context.Context, id string) error {
-	n, err := b.Notes().Read(id)
-	if errors.Is(err, notes.ErrNotFound) {
+// from that: it is in the transcript, or the note says why not. n is the note as it was
+// then. A write-up that is planned later is the matter of [Board.writeUpEvent].
+func (b *Board) writeUpHeard(ctx context.Context, n notes.Note) error {
+	if n.WriteUp.State != notes.Planned || n.Event == nil {
 		return nil
-	}
-	if err != nil || n.Sound.Busy() || n.WriteUp.State != notes.Planned || n.Event == nil {
-		return err
 	}
 	return b.writeUpPlanned(ctx, n)
 }

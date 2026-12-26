@@ -219,7 +219,7 @@ func oldSound(t *testing.T, data string) string {
 	if _, err := folder.EndRecording(n.ID, recording); err != nil {
 		t.Fatal(err)
 	}
-	if err := folder.Hear(t.Context(), n.ID, &speechtest.Ear{}, speech.Hint{}, speech.KeepWeek); err != nil {
+	if _, err := folder.Hear(t.Context(), n.ID, &speechtest.Ear{}, speech.Hint{}, speech.KeepWeek); err != nil {
 		t.Fatal(err)
 	}
 	record := filepath.Join(data, "notes", n.ID, "note.json")

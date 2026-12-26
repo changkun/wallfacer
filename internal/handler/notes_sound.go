@@ -162,27 +162,28 @@ func (b *Board) followRecording(id string) {
 // in the note.
 func (b *Board) hear(id string) {
 	b.goBackground("transcript", func() {
-		err := b.writeDown(b.open, id)
+		n, err := b.writeDown(b.open, id)
 		if b.open.Err() != nil {
 			return // it goes on when the workspace is opened again
 		}
 		if err != nil {
 			logger.Handler.Warn("a recording was not written down", "workspace", b.id, "note", id, "error", err)
 		}
-		if err := b.writeUpHeard(b.open, id); err != nil {
+		if err := b.writeUpHeard(b.open, n); err != nil {
 			logger.Handler.Warn("a note is not written up", "workspace", b.id, "note", id, "error", err)
 		}
 	})
 }
 
 // writeDown has what the person chose write down the sound of a note, once nothing else
-// is being written down: a model takes all that a computer has.
-func (b *Board) writeDown(ctx context.Context, id string) error {
+// is being written down: a model takes all that a computer has. The note is returned as by
+// [notes.Folder.Hear].
+func (b *Board) writeDown(ctx context.Context, id string) (notes.Note, error) {
 	select {
 	case b.hearing <- struct{}{}:
 		defer func() { <-b.hearing }()
 	case <-ctx.Done():
-		return ctx.Err()
+		return notes.Note{}, ctx.Err()
 	}
 	if b.speech == nil {
 		return b.Notes().NotHeard(id, speech.Nobody)
@@ -193,11 +194,13 @@ func (b *Board) writeDown(ctx context.Context, id string) error {
 		if why == speech.Nobody {
 			err = nil
 		}
-		return errors.Join(err, b.Notes().NotHeard(id, why))
+		n, saying := b.Notes().NotHeard(id, why)
+		return n, errors.Join(err, saying)
 	}
 	settings, err := b.speech.Settings()
 	if err != nil {
-		return errors.Join(err, b.Notes().NotHeard(id, speech.Failed))
+		n, saying := b.Notes().NotHeard(id, speech.Failed)
+		return n, errors.Join(err, saying)
 	}
 	return b.Notes().Hear(ctx, id, listener, hint, settings.Keep)
 }

@@ -22,7 +22,7 @@ import (
 // hear has what waits in a note written down.
 func hear(t *testing.T, f notes.Folder, id string, l speech.Listener, keep speech.Keep) notes.Note {
 	t.Helper()
-	if err := f.Hear(t.Context(), id, l, speech.Hint{}, keep); err != nil {
+	if _, err := f.Hear(t.Context(), id, l, speech.Hint{}, keep); err != nil {
 		t.Fatal(err)
 	}
 	return readNote(t, f, id)
@@ -268,7 +268,7 @@ func TestHear_Fails(t *testing.T) {
 				}
 				return nil
 			}}
-			if err := f.Hear(t.Context(), n.ID, ear, speech.Hint{}, speech.KeepNot); speech.ProblemOf(err) != c.problem {
+			if _, err := f.Hear(t.Context(), n.ID, ear, speech.Hint{}, speech.KeepNot); speech.ProblemOf(err) != c.problem {
 				t.Errorf("got %v", err)
 			}
 			n = readNote(t, f, n.ID)
@@ -308,7 +308,7 @@ func TestHear_Stopped(t *testing.T) {
 			}
 			return nil
 		}}
-		if err := f.Hear(ctx, n.ID, ear, speech.Hint{}, speech.KeepNot); !errors.Is(err, context.Canceled) {
+		if _, err := f.Hear(ctx, n.ID, ear, speech.Hint{}, speech.KeepNot); !errors.Is(err, context.Canceled) {
 			t.Errorf("got %v", err)
 		}
 		n = readNote(t, f, n.ID)
@@ -379,7 +379,7 @@ func TestHear_Deleted(t *testing.T) {
 			f, dir, n := newNote(t, notes.New{})
 			record(t, f, n.ID, turns(10*second, 300, 400), nil)
 			ear := &speechtest.Ear{Untimed: true, Before: func(int) error { return remove(f, n.ID) }}
-			if err := f.Hear(t.Context(), n.ID, ear, speech.Hint{}, speech.KeepNot); err != nil {
+			if _, err := f.Hear(t.Context(), n.ID, ear, speech.Hint{}, speech.KeepNot); err != nil {
 				t.Errorf("got %v", err)
 			}
 			if asked := len(ear.Hints()); asked != 1 {
@@ -412,7 +412,7 @@ func TestHear_Silent(t *testing.T) {
 	f, dir, n := newNote(t, notes.New{})
 	record(t, f, n.ID, speechtest.Quiet(10*second), nil)
 	ear := &speechtest.Ear{}
-	if err := f.Hear(t.Context(), n.ID, ear, speech.Hint{}, speech.KeepNot); speech.ProblemOf(err) != speech.Silent {
+	if _, err := f.Hear(t.Context(), n.ID, ear, speech.Hint{}, speech.KeepNot); speech.ProblemOf(err) != speech.Silent {
 		t.Errorf("got %v", err)
 	}
 	if n = readNote(t, f, n.ID); n.Sound.State != notes.SoundFailed || n.Sound.Problem != speech.Silent || n.Transcript || len(ear.Hints()) > 0 {
@@ -423,13 +423,57 @@ func TestHear_Silent(t *testing.T) {
 	}
 }
 
+// TestHear_SaysWhatWasPlanned checks that whoever has a sound written down learns whether a
+// write-up waited for it, and that nobody else does.
+func TestHear_SaysWhatWasPlanned(t *testing.T) {
+	refuses := &speechtest.Ear{Before: func(int) error { return &speech.Error{Problem: speech.Refused, Err: errors.New("no")} }}
+	for how, hear := range map[string]func(notes.Folder, string) (notes.Note, error){
+		"heard": func(f notes.Folder, id string) (notes.Note, error) {
+			return f.Hear(t.Context(), id, &speechtest.Ear{}, speech.Hint{}, speech.KeepNot)
+		},
+		"failed": func(f notes.Folder, id string) (notes.Note, error) {
+			n, err := f.Hear(t.Context(), id, refuses, speech.Hint{}, speech.KeepNot)
+			if err == nil && n.ID != "" {
+				err = errors.New("it did not fail")
+			} else if speech.ProblemOf(err) == speech.Refused {
+				err = nil
+			}
+			return n, err
+		},
+		"nobody": func(f notes.Folder, id string) (notes.Note, error) { return f.NotHeard(id, speech.Nobody) },
+	} {
+		for _, planned := range []bool{true, false} {
+			f, _, n := newNote(t, notes.New{})
+			record(t, f, n.ID, turns(0, 300), nil)
+			if planned {
+				plan(t, f, n.ID)
+			}
+			n, err := hear(f, n.ID)
+			if err != nil || n.Sound.Busy() || (n.WriteUp.State == notes.Planned) != planned {
+				t.Errorf("%s, planned %v: the write-up is %+v and the sound %+v, %v", how, planned, n.WriteUp, n.Sound, err)
+			}
+			plan(t, f, n.ID)
+			if again, err := hear(f, n.ID); err != nil || again.ID != "" {
+				t.Errorf("%s, once more: got %+v, %v", how, again, err)
+			}
+		}
+	}
+}
+
+func plan(t *testing.T, f notes.Folder, id string) {
+	t.Helper()
+	if _, err := f.Plan(id); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // TestNotHeard checks that a sound is kept without a fault when nobody is chosen, and that
 // it can be written down later.
 func TestNotHeard(t *testing.T) {
 	f, _, n := newNote(t, notes.New{})
 	record(t, f, n.ID, turns(0, 300), nil)
 	for problem, want := range map[speech.Problem]notes.SoundState{speech.Nobody: notes.SoundKept, speech.NoModel: notes.SoundFailed} {
-		if err := f.NotHeard(n.ID, problem); err != nil {
+		if _, err := f.NotHeard(n.ID, problem); err != nil {
 			t.Fatal(err)
 		}
 		if n := readNote(t, f, n.ID); n.Sound.State != want || n.Sound.Problem != problem || n.Sound.Until != nil {
@@ -440,10 +484,10 @@ func TestNotHeard(t *testing.T) {
 	if n = hear(t, f, n.ID, &speechtest.Ear{}, speech.KeepNot); !n.Transcript {
 		t.Errorf("the note has %+v", n)
 	}
-	if err := f.NotHeard(n.ID, speech.NoModel); err != nil || readNote(t, f, n.ID).Sound.State != notes.NoSound {
+	if _, err := f.NotHeard(n.ID, speech.NoModel); err != nil || readNote(t, f, n.ID).Sound.State != notes.NoSound {
 		t.Errorf("without sound: %v", err)
 	}
-	if err := f.NotHeard("not-there", speech.NoModel); err != nil {
+	if _, err := f.NotHeard("not-there", speech.NoModel); err != nil {
 		t.Errorf("a note that is not there: %v", err)
 	}
 }

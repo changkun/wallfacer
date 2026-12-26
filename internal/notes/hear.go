@@ -61,30 +61,24 @@ func (f Folder) HearAgain(id string) (Note, error) {
 }
 
 // NotHeard says in a note whose sound waits that nobody can write it down. Without
-// anybody chosen, that is no fault, and the sound is kept until there is.
-func (f Folder) NotHeard(id string, why speech.Problem) error {
-	return f.changeSound(id, func(s *Sound) {
-		if s.State != Waiting && s.State != Listening {
-			return
+// anybody chosen, that is no fault, and the sound is kept until there is. The note is
+// returned as by [Folder.Hear].
+func (f Folder) NotHeard(id string, why speech.Problem) (Note, error) {
+	n, err := f.change(id, func(n *Note) error {
+		if n.Sound.State != Waiting && n.Sound.State != Listening {
+			return errOvertaken
 		}
 		if why == speech.Nobody {
-			s.become(SoundKept, why)
-			return
+			n.Sound.become(SoundKept, why)
+		} else {
+			n.Sound.become(SoundFailed, why)
 		}
-		s.become(SoundFailed, why)
-	})
-}
-
-// changeSound is change for what is of no use in a note that was deleted meanwhile.
-func (f Folder) changeSound(id string, fn func(*Sound)) error {
-	_, err := f.change(id, func(n *Note) error {
-		fn(&n.Sound)
 		return nil
 	})
-	if errors.Is(err, ErrNotFound) {
-		return nil
+	if errors.Is(err, errOvertaken) || errors.Is(err, ErrNotFound) {
+		return Note{}, nil
 	}
-	return err
+	return n, err
 }
 
 // Hear has a listener write down the sound that waits in a note, and puts it into the
@@ -93,27 +87,33 @@ func (f Folder) changeSound(id string, fn func(*Sound)) error {
 // A part that fails is marked in the transcript, and the sound stays. When all fails, the
 // note says why, and the error is for the log. What ctx ends goes on with the next call
 // where it was, and so does a sound to which more was recorded meanwhile.
-func (f Folder) Hear(ctx context.Context, id string, l speech.Listener, hint speech.Hint, keep speech.Keep) error {
+//
+// The note is returned as it was when nothing more came from the sound, and an empty one
+// when this call did not get it that far. So of all who look for [Planned] there, only one
+// finds it, and none when [Folder.Plan] came later.
+func (f Folder) Hear(ctx context.Context, id string, l speech.Listener, hint speech.Hint, keep speech.Keep) (Note, error) {
+	var n Note
 	h, err := f.newHearing(id, l, hint)
 	if errors.Is(err, errOvertaken) {
-		return nil
+		return Note{}, nil
 	}
 	if err == nil {
 		err = h.listen(ctx)
 		h.sound.close() // some disks delete no file that is open
 	}
 	if err == nil {
-		err = h.finish(keep)
+		n, err = h.finish(keep)
 	}
 	switch {
 	case err == nil:
-		return nil
+		return n, nil
 	case errors.Is(err, errOvertaken), errors.Is(err, ErrNotFound):
-		return nil
+		return Note{}, nil
 	case ctx.Err() != nil:
-		return ctx.Err()
+		return Note{}, ctx.Err()
 	}
-	return errors.Join(err, f.NotHeard(id, speech.ProblemOf(err)))
+	n, saying := f.NotHeard(id, speech.ProblemOf(err))
+	return n, errors.Join(err, saying)
 }
 
 // A hearing is one time that the sound of a note is written down.
@@ -247,7 +247,7 @@ func (h *hearing) save(done int) error {
 var errSilent = &speech.Error{Problem: speech.Silent, Err: errors.New("nobody says anything in the recording")}
 
 // finish puts what was said into the transcript, and marks there what is missing.
-func (h *hearing) finish(keep speech.Keep) error {
+func (h *hearing) finish(keep speech.Keep) (Note, error) {
 	n, err := h.folder.change(h.note.ID, func(n *Note) error {
 		if n.Sound.State != Listening {
 			return errOvertaken
@@ -272,10 +272,11 @@ func (h *hearing) finish(keep speech.Keep) error {
 		return nil
 	})
 	if err != nil || n.Sound.Until == nil || n.Sound.Until.After(time.Now()) {
-		return err
+		return n, err
 	}
-	_, err = h.folder.DeleteSound(n.ID)
-	return err
+	without, err := h.folder.DeleteSound(n.ID)
+	n.Sound = without.Sound
+	return n, err
 }
 
 // write changes the transcript: what was missing gets into its place, and the takes that
