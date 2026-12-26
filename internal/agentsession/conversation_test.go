@@ -4,6 +4,7 @@
 package agentsession
 
 import (
+	"encoding/json/v2"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"latere.ai/x/wallfacer/internal/attachment"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func newTestStore(t *testing.T) *ConversationStore {
@@ -24,33 +26,17 @@ func newTestStore(t *testing.T) *ConversationStore {
 	return cs
 }
 
-// TestConversationStore_LargeRawOutput guards against the bufio.Scanner
-// token-too-long regression that made …/agent/messages return 500
-// once any single round's raw NDJSON output exceeded 64 KiB. Before the
-// fix, a 200 KiB raw_output terminated the scanner with an error and the
-// whole history became unreadable.
-func TestConversationStore_LargeRawOutput(t *testing.T) {
+// TestConversationStore_LargeReply checks that a reply over the 64 KiB that a
+// bufio.Scanner takes does not make the chat unreadable.
+func TestConversationStore_LargeReply(t *testing.T) {
 	cs := newTestStore(t)
-	bigRaw := strings.Repeat("x", 200*1024)
-	msg := Message{
-		Role:      "assistant",
-		Content:   "short reply",
-		Timestamp: time.Now().UTC().Truncate(time.Millisecond),
-		RawOutput: bigRaw,
-	}
-	if err := cs.AppendMessage(msg); err != nil {
-		t.Fatalf("AppendMessage: %v", err)
+	did := `{"kind":"assistant","text":"` + strings.Repeat("x", 200*1024) + `"}`
+	if err := cs.AppendMessage(Message{Role: "assistant", Content: "short reply", Events: did}); err != nil {
+		t.Fatal(err)
 	}
 	got, err := cs.Messages()
-	if err != nil {
-		t.Fatalf("Messages: %v", err)
-	}
-	if len(got) != 1 {
-		t.Fatalf("len(msgs) = %d, want 1", len(got))
-	}
-	if len(got[0].RawOutput) != len(bigRaw) {
-		t.Errorf("raw_output round-trip length = %d, want %d",
-			len(got[0].RawOutput), len(bigRaw))
+	if err != nil || len(got) != 1 || got[0].Events != did {
+		t.Fatalf("%d messages, %v, want the one with all its events", len(got), err)
 	}
 }
 
@@ -130,31 +116,33 @@ func TestConversationStore_AppendAndRead(t *testing.T) {
 	}
 }
 
-func TestConversationStore_RawOutputRoundTrip(t *testing.T) {
+// TestConversationStore_ReplyOfAnEarlierVersion checks that what an agent did is still known
+// of the replies for which the output of its program was kept.
+func TestConversationStore_ReplyOfAnEarlierVersion(t *testing.T) {
+	const printed = `{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"a.go"}}]}}
+{"type":"result","result":"done","total_cost_usd":0.5}
+
+{"type":"result","subtype":"error","is_error":true,"code":"agent_launch_failed","message":"No start.","detail":"not in PATH","result":"No start."}
+`
 	cs := newTestStore(t)
-
-	rawNDJSON := `{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read"}]}}
-{"type":"result","result":"done"}`
-
-	msg := Message{
-		Role:      "assistant",
-		Content:   "done",
-		Timestamp: time.Now().Truncate(time.Millisecond),
-		RawOutput: rawNDJSON,
-	}
-	if err := cs.AppendMessage(msg); err != nil {
-		t.Fatalf("AppendMessage: %v", err)
-	}
-
-	got, err := cs.Messages()
+	line, err := json.Marshal(map[string]string{"role": "assistant", "content": "done", "raw_output": printed}, jsonopt.Write)
 	if err != nil {
-		t.Fatalf("Messages: %v", err)
+		t.Fatal(err)
 	}
-	if len(got) != 1 {
-		t.Fatalf("len(Messages) = %d, want 1", len(got))
+	if err := os.WriteFile(filepath.Join(cs.dir, messagesFile), append(line, '\n'), 0o644); err != nil {
+		t.Fatal(err)
 	}
-	if got[0].RawOutput != rawNDJSON {
-		t.Errorf("RawOutput = %q, want %q", got[0].RawOutput, rawNDJSON)
+	got, err := cs.Messages()
+	if err != nil || len(got) != 1 || got[0].Content != "done" {
+		t.Fatalf("messages = %+v, %v", got, err)
+	}
+	const want = `{"kind":"system_init"}
+{"kind":"tool_start","tool":{"name":"Read","input":{"file_path":"a.go"}}}
+{"kind":"result","text":"done","usage":{"cost_usd":0.5}}
+{"kind":"error","text":"No start.","code":"agent_launch_failed","detail":"not in PATH"}
+`
+	if got[0].Events != want {
+		t.Errorf("events\n%s\nwant\n%s", got[0].Events, want)
 	}
 }
 
@@ -382,54 +370,6 @@ func TestRuntimeConversation_NoConfigDir(t *testing.T) {
 	}
 }
 
-func TestExtractSessionID(t *testing.T) {
-	raw := `{"type":"init","session_id":"sess-abc123"}
-{"result":"hello","stop_reason":"end_turn"}`
-	got := ExtractSessionID([]byte(raw))
-	if got != "sess-abc123" {
-		t.Errorf("ExtractSessionID = %q, want %q", got, "sess-abc123")
-	}
-}
-
-func TestExtractSessionID_ThreadID(t *testing.T) {
-	raw := `{"thread_id":"thread-xyz"}`
-	got := ExtractSessionID([]byte(raw))
-	if got != "thread-xyz" {
-		t.Errorf("ExtractSessionID = %q, want %q", got, "thread-xyz")
-	}
-}
-
-func TestExtractSessionID_Empty(t *testing.T) {
-	got := ExtractSessionID([]byte("no json here"))
-	if got != "" {
-		t.Errorf("ExtractSessionID = %q, want empty", got)
-	}
-}
-
-func TestExtractResultText(t *testing.T) {
-	raw := `{"type":"system","session_id":"sess-abc"}
-{"type":"result","result":"Here is the summary.","stop_reason":"end_turn"}`
-	got := ExtractResultText([]byte(raw))
-	if got != "Here is the summary." {
-		t.Errorf("ExtractResultText = %q, want %q", got, "Here is the summary.")
-	}
-}
-
-func TestExtractResultText_AssistantMessage(t *testing.T) {
-	raw := `{"type":"assistant","message":{"content":[{"type":"text","text":"Hello world"}]}}`
-	got := ExtractResultText([]byte(raw))
-	if got != "Hello world" {
-		t.Errorf("ExtractResultText = %q, want %q", got, "Hello world")
-	}
-}
-
-func TestExtractResultText_Empty(t *testing.T) {
-	got := ExtractResultText([]byte("no json here"))
-	if got != "" {
-		t.Errorf("ExtractResultText = %q, want empty", got)
-	}
-}
-
 // --- BuildHistoryContext ---
 
 func TestBuildHistoryContext_Empty(t *testing.T) {
@@ -517,69 +457,7 @@ func TestBuildHistoryContext_CapsAt20Messages(t *testing.T) {
 
 // --- IsStaleSessionError ---
 
-func TestIsStaleSessionError_True(t *testing.T) {
-	raw := `{"type":"result","is_error":true,"errors":["invalid session ID"],"result":""}`
-	if !IsStaleSessionError([]byte(raw)) {
-		t.Error("expected true for stale session error")
-	}
-}
-
-func TestIsStaleSessionError_TrueInResult(t *testing.T) {
-	raw := `{"type":"result","is_error":true,"result":"Could not find session ID abc"}`
-	if !IsStaleSessionError([]byte(raw)) {
-		t.Error("expected true for session ID in result text")
-	}
-}
-
-func TestIsStaleSessionError_False(t *testing.T) {
-	raw := `{"type":"result","is_error":true,"errors":["rate limit exceeded"]}`
-	if IsStaleSessionError([]byte(raw)) {
-		t.Error("expected false for non-session error")
-	}
-}
-
-func TestIsStaleSessionError_NotError(t *testing.T) {
-	raw := `{"type":"result","is_error":false,"result":"ok"}`
-	if IsStaleSessionError([]byte(raw)) {
-		t.Error("expected false for non-error result")
-	}
-}
-
-func TestIsStaleSessionError_Empty(t *testing.T) {
-	if IsStaleSessionError([]byte("")) {
-		t.Error("expected false for empty input")
-	}
-}
-
 // --- IsErrorResult ---
-
-func TestIsErrorResult_True(t *testing.T) {
-	raw := `{"type":"system","data":"init"}
-{"type":"result","is_error":true,"result":"something broke"}`
-	if !IsErrorResult([]byte(raw)) {
-		t.Error("expected true for error result")
-	}
-}
-
-func TestIsErrorResult_False(t *testing.T) {
-	raw := `{"type":"result","is_error":false,"result":"all good"}`
-	if IsErrorResult([]byte(raw)) {
-		t.Error("expected false for non-error result")
-	}
-}
-
-func TestIsErrorResult_NoResultLine(t *testing.T) {
-	raw := `{"type":"assistant","message":{"content":[]}}`
-	if IsErrorResult([]byte(raw)) {
-		t.Error("expected false when no result line exists")
-	}
-}
-
-func TestIsErrorResult_Empty(t *testing.T) {
-	if IsErrorResult([]byte("")) {
-		t.Error("expected false for empty input")
-	}
-}
 
 // --- LoadSession error paths ---
 

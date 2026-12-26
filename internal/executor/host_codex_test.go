@@ -112,8 +112,7 @@ func TestHostBackend_LaunchCodex_WrapsResult(t *testing.T) {
 	if got, want := usage["input_tokens"].(float64), float64(7); got != want {
 		t.Errorf("input_tokens = %v; want %v", got, want)
 	}
-	// cached_input_tokens (codex) → cache_read_input_tokens (Claude).
-	if got, want := usage["cache_read_input_tokens"].(float64), float64(3); got != want {
-		t.Errorf("cache_read_input_tokens = %v; want %v (mapped from cached_input_tokens)", got, want)
+	if got, want := usage["cached_input_tokens"].(float64), float64(3); got != want {
+		t.Errorf("cached_input_tokens = %v; want %v", got, want)
 	}
 }

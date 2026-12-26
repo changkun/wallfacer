@@ -31,7 +31,7 @@ type accountModels struct {
 	Label   string          `json:"label"`
 	Ready   bool            `json:"ready"`
 	Missing string          `json:"missing,omitempty"` // a sentence, for one that is not ready
-	Install *programToGet   `json:"install,omitempty"` // when that is a program
+	Install *programToGet   `json:"install,omitzero"` // when that is a program
 	Model   string          `json:"model,omitempty"`   // its default one, when the settings name it
 	Models  []harness.Model `json:"models"`            // none for an address of the person's own, which has others
 	// Harnesses are those whose names tasks of earlier versions and files of agents have for it.

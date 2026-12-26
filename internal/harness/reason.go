@@ -26,17 +26,27 @@ var limitWords = [][]string{
 	{"context", "length"}, {"prompt", "too long"},
 }
 
-// ReasonOf reads the reason from what a CLI printed when it failed. The CLIs
-// give no code for it, so this is the one place that goes by their words.
-func ReasonOf(output string) Reason {
-	if strings.Contains(output, "No conversation found") {
+// sessionWords are those of a CLI that no longer has the session.
+var sessionWords = [][]string{
+	{"no conversation found"}, {"no rollout found"}, {"no session found"},
+	{"session", "not found"}, {"thread", "not found"}, {"conversation", "not found"},
+}
+
+// Reason is why a run failed. beside is what the program printed that is no event of the run.
+// The CLIs give no code for it, so this is the one place that goes by their words.
+func (o *Output) Reason(beside string) Reason {
+	words := strings.ToLower(o.Answer + "\n" + beside)
+	have := func(groups [][]string) bool {
+		return slices.ContainsFunc(groups, func(group []string) bool {
+			return !slices.ContainsFunc(group, func(word string) bool { return !strings.Contains(words, word) })
+		})
+	}
+	switch {
+	case !o.worked && have(sessionWords): // an agent at work has its session, whatever it says about others
 		return ReasonSessionLost
-	}
-	lower := strings.ToLower(output)
-	if slices.ContainsFunc(limitWords, func(group []string) bool {
-		return !slices.ContainsFunc(group, func(word string) bool { return !strings.Contains(lower, word) })
-	}) {
+	case have(limitWords):
 		return ReasonLimit
+	default:
+		return ReasonOther
 	}
-	return ReasonOther
 }

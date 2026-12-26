@@ -5,7 +5,6 @@ package harness
 
 import (
 	"cmp"
-	"encoding/json/jsontext"
 	"io"
 )
 
@@ -45,11 +44,9 @@ type Harness interface {
 	// Launch returns how the program is started for a request.
 	Launch(req Request) (Command, error)
 
-	// ParseEvent parses one NDJSON line of harness output into a
-	// canonical Event. Lines the harness does not recognize should be
-	// returned as Event{Kind: KindUnknown} rather than an error, so that
-	// a new kind of line does not end a run.
-	ParseEvent(raw []byte) (Event, error)
+	// Events reads one line of JSON that the program printed. A line that is not known has
+	// none, so that a new kind of line does not end a run.
+	Events(line []byte) []Event
 }
 
 // Program is the command-line program of a harness.
@@ -110,82 +107,3 @@ type Request struct {
 
 // orGoOn returns the prompt, or for an empty one what makes a program go on that takes none.
 func (r Request) orGoOn() string { return cmp.Or(r.Prompt, "Continue.") }
-
-// Event is one canonical update from a harness's output stream.
-type Event struct {
-	Kind       EventKind
-	SessionID  string
-	Text       string    // populated for KindAssistantText / KindResult
-	Subtype    string    // harness-specific result subtype (e.g. error_max_tokens)
-	Tool       *ToolCall // populated for KindToolCall{Start,End}
-	Usage      *Usage    // populated on KindResult
-	StopReason string    // populated on KindResult
-	Model      string    // model the harness reports for this event: init lines carry the session primary, assistant lines the per-turn model; empty when the harness does not report one
-}
-
-// EventKind enumerates canonical event types.
-type EventKind int
-
-// EventKind values. Implementations that encounter an unrecognised
-// event MUST emit KindUnknown rather than an error.
-const (
-	KindUnknown EventKind = iota
-	KindSystemInit
-	KindAssistantText
-	KindToolCallStart
-	KindToolCallEnd
-	KindUserResult
-	KindResult
-	KindError
-	// KindThinking carries a reasoning / thinking block emitted on its own
-	// output line (e.g. opencode "reasoning", codex reasoning items). Its
-	// content rides in Event.Text, but consumers that accumulate the final
-	// answer MUST ignore it (it is not the conclusion) — see the runner's
-	// parseHarnessOutput, which keys the last-text fallback on
-	// KindAssistantText only.
-	KindThinking
-)
-
-// String returns the stable wire token for an EventKind, used by the
-// normalized transcript stream (?format=normalized). Distinct from the int
-// iota value so the wire shape never depends on enum ordering.
-func (k EventKind) String() string {
-	switch k {
-	case KindSystemInit:
-		return "system_init"
-	case KindAssistantText:
-		return "assistant"
-	case KindThinking:
-		return "thinking"
-	case KindToolCallStart:
-		return "tool_start"
-	case KindToolCallEnd:
-		return "tool_end"
-	case KindUserResult:
-		return "user_result"
-	case KindResult:
-		return "result"
-	case KindError:
-		return "error"
-	default:
-		return "unknown"
-	}
-}
-
-// ToolCall carries the payload of KindToolCall{Start,End} events.
-type ToolCall struct {
-	ID     string
-	Name   string
-	Input  jsontext.Value
-	Output jsontext.Value // populated on KindToolCallEnd
-	Error  string         // populated when the tool call failed
-}
-
-// Usage carries token and cost accounting from a terminal Result event.
-type Usage struct {
-	InputTokens         int
-	OutputTokens        int
-	CacheCreationTokens int
-	CacheReadTokens     int
-	CostUSD             float64
-}

@@ -28,7 +28,7 @@ func newOpenCodeReport() *openCodeReport {
 func (*openCodeReport) Discard() {}
 
 // openCodeRecord is the synthesized terminal line appended after
-// opencode's stdout closes. Its shape matches what harness.OpenCode.ParseEvent
+// opencode's stdout closes. Its shape matches what the events of harness.OpenCode
 // recognizes as a KindResult (type "result", top-level result/usage/cost).
 type openCodeRecord struct {
 	Type       string         `json:"type"`

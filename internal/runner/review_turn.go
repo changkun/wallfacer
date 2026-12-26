@@ -54,11 +54,11 @@ func (r *Runner) Review(ctx context.Context, turn ReviewTurn) (ReviewAnswer, err
 		return ReviewAnswer{}, err
 	}
 	return ReviewAnswer{
-		Text:              out.Result,
+		Text:              out.Answer,
 		InputTokens:       out.Usage.InputTokens,
 		OutputTokens:      out.Usage.OutputTokens,
-		CacheReadTokens:   out.Usage.CacheReadInputTokens,
-		CacheCreateTokens: out.Usage.CacheCreationInputTokens,
-		CostUSD:           out.TotalCostUSD,
+		CacheReadTokens:   out.Usage.CacheReadTokens,
+		CacheCreateTokens: out.Usage.CacheCreationTokens,
+		CostUSD:           out.Usage.CostUSD,
 	}, nil
 }

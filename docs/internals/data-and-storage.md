@@ -18,9 +18,10 @@ data/<data-key>/
     │   ├── 0001.json          # one event for each file
     │   ├── 0002.json
     │   └── compact.ndjson     # events that were packed into one file
-    ├── outputs/               # what the agent printed, for each turn
-    │   ├── turn-0001.json     # stdout, one JSON object on each line
-    │   └── turn-0001.stderr.txt
+    ├── outputs/               # of each turn of an agent
+    │   ├── turn-0001.json     # what its program printed, one JSON object on each line
+    │   ├── turn-0001.stderr.txt
+    │   └── turn-0001.events.jsonl  # what the agent did, in the form of every program
     ├── turn-usage.jsonl       # tokens and cost, one line for each turn
     ├── commit-history.json    # every commit of the task, with its patch
     ├── oversight.json         # summary of what the agent did

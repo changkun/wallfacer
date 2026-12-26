@@ -54,19 +54,6 @@ func TestToposLaunchIsInProcess(t *testing.T) {
 	}
 }
 
-// TestToposParseEventUnknown verifies ParseEvent records rather than errors,
-// matching the schema-drift contract the CLI harnesses follow.
-func TestToposParseEventUnknown(t *testing.T) {
-	h, _ := Lookup(Topos)
-	ev, err := h.ParseEvent([]byte(`{"x":1}`))
-	if err != nil {
-		t.Fatalf("ParseEvent err = %v, want nil", err)
-	}
-	if ev.Kind != KindUnknown {
-		t.Errorf("ParseEvent kind = %v, want KindUnknown", ev.Kind)
-	}
-}
-
 // TestToposCredentialRequiredIsOneSentence holds the user-facing refusal to
 // a single sentence that names the credential and where to set it.
 func TestToposCredentialRequiredIsOneSentence(t *testing.T) {

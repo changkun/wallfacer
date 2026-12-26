@@ -4,6 +4,7 @@
 package harness
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"strings"
@@ -20,7 +21,7 @@ func init() {
 // line, shaped {type, timestamp, sessionID, part?|error?}. Crucially it emits
 // no terminal result event: the run loop simply breaks when the session goes
 // idle. Its Report therefore gathers the final text and the use of tokens, and the
-// line of the type "result" that it gives is what ParseEvent recognizes as KindResult.
+// line of the type "result" that it gives is what Events reads as the end of the run.
 type openCodeHarness struct{}
 
 // ID returns harness.OpenCode.
@@ -117,95 +118,52 @@ type openCodeLine struct {
 	Cost       float64         `json:"cost"`
 }
 
-// ParseEvent maps one NDJSON line of opencode output to a canonical Event.
-// Recognized top-level types: text → KindAssistantText, reasoning →
-// KindThinking, tool_use → KindToolCall{Start,End}, step_start → KindSystemInit, error →
-// KindError, and the synthesized result → KindResult. Everything else
-// (step_finish, future event types) yields KindUnknown.
-func (openCodeHarness) ParseEvent(raw []byte) (Event, error) {
-	var evt Event
-
+// Events implements [Harness].
+func (openCodeHarness) Events(raw []byte) []Event {
 	var line openCodeLine
-	if err := json.Unmarshal(raw, &line, jsonopt.Read); err != nil {
-		//nolint:nilerr // a line that does not parse is an unknown event
-		return evt, nil
+	if json.Unmarshal(raw, &line, jsonopt.Read) != nil {
+		return nil
 	}
-	evt.SessionID = line.SessionID
-
+	e := Event{SessionID: line.SessionID}
+	part := openCodePart{}
+	if line.Part != nil {
+		part = *line.Part
+	}
 	switch line.Type {
-	case "text":
-		evt.Kind = KindAssistantText
-		if line.Part != nil {
-			evt.Text = line.Part.Text
-		}
-	case "reasoning":
-		// Thinking output, emitted on its own line. Surface it as KindThinking
-		// carrying the reasoning text: the runner's last-text fallback keys on
-		// KindAssistantText, so this never gets picked as the final answer, but
-		// the transcript renderer can now show a reasoning row.
-		evt.Kind = KindThinking
-		if line.Part != nil {
-			evt.Text = line.Part.Text
-		}
-	case "tool_use":
-		tc := &ToolCall{}
-		status := ""
-		if line.Part != nil {
-			tc.ID = line.Part.CallID
-			tc.Name = line.Part.Tool
-			if line.Part.State != nil {
-				status = line.Part.State.Status
-				tc.Input = line.Part.State.Input
-				tc.Error = line.Part.State.Error
-				if line.Part.State.Output != "" {
-					if out, err := json.Marshal(line.Part.State.Output, jsonopt.Write); err == nil {
-						tc.Output = out
-					}
-				}
-			}
-		}
-		evt.Tool = tc
-		switch status {
-		case "pending", "running":
-			evt.Kind = KindToolCallStart
-		default:
-			evt.Kind = KindToolCallEnd
-		}
 	case "step_start":
-		// opencode emits no session-start event carrying the id; the first
-		// step_start is the earliest signal, so surface it as KindSystemInit
-		// (it already carries sessionID) for the kill-before-result path.
-		evt.Kind = KindSystemInit
-	case "error":
-		evt.Kind = KindError
-		if line.Error != nil {
-			evt.Subtype = line.Error.Name
-			evt.Text = string(line.Error.Data)
-		}
-	case "result":
-		// The record of the report (opencode
-		// emits no native result event).
-		evt.Kind = KindResult
-		evt.StopReason = line.StopReason
-		if evt.StopReason == "" {
-			evt.StopReason = "end_turn"
-		}
-		evt.Text = line.Result
-		if line.Usage != nil || line.Cost != 0 {
-			u := &Usage{CostUSD: line.Cost}
-			if line.Usage != nil {
-				u.InputTokens = line.Usage.Input
-				u.OutputTokens = line.Usage.Output
-				u.CacheReadTokens = line.Usage.Cache.Read
-				u.CacheCreationTokens = line.Usage.Cache.Write
+		// No line begins a run, and each request to the model begins with this one.
+		return []Event{e}
+	case "text":
+		e.Kind, e.Text = KindAssistantText, part.Text
+	case "reasoning":
+		e.Kind, e.Text = KindThinking, part.Text
+	case "tool_use":
+		e.Kind, e.Tool = KindToolCallEnd, &ToolCall{ID: part.CallID, Name: part.Tool}
+		if state := part.State; state != nil {
+			e.Tool.Input, e.Tool.Error = state.Input, state.Error
+			if state.Status == "pending" || state.Status == "running" {
+				e.Kind = KindToolCallStart
 			}
-			evt.Usage = u
 		}
+	case "error":
+		e.Kind = KindError
+		if line.Error != nil {
+			e.Subtype, e.Text = line.Error.Name, messageIn(line.Error.Data)
+		}
+	case "result": // of the report
+		e.Kind, e.Text, e.StopReason = KindResult, line.Result, cmp.Or(line.StopReason, "end_turn")
 		if line.IsError {
-			evt.Kind = KindError
+			e.Kind = KindError
+		}
+		if line.Usage != nil || line.Cost != 0 {
+			e.Usage = &Usage{CostUSD: line.Cost}
+		}
+		if u := line.Usage; u != nil {
+			e.Usage.InputTokens, e.Usage.OutputTokens = u.Input, u.Output
+			e.Usage.CacheReadTokens, e.Usage.CacheCreationTokens = u.Cache.Read, u.Cache.Write
 		}
 	}
-	return evt, nil
+	return []Event{e}
 }
 
 // Program implements [Harness].

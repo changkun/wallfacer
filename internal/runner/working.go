@@ -16,29 +16,34 @@ import (
 
 // workingAgents knows the agents that work on a task right now. A task has one
 // at a time, or several while steps of its flow run side by side. They share
-// the task's live log.
+// the task's live logs.
 type workingAgents struct {
 	mu    sync.Mutex
 	tasks map[uuid.UUID]*taskAgents
 }
 
 type taskAgents struct {
-	log    *livelog.Log
+	taskLogs
+
 	agents []*workingAgent
 }
 
+// taskLogs are the live logs of a task: what the programs of its agents print, and what the
+// agents do.
+type taskLogs struct{ printed, events *livelog.Log }
+
 // workingAgent is one of them, and how it is stopped at the moment.
 type workingAgent struct {
-	silent bool // writes nothing to the live log
+	silent bool // writes nothing to the live logs
 
 	mu      sync.Mutex
 	stop    func()
 	stopped bool
 }
 
-// join adds an agent to those of a task and returns the task's live log. The
-// log ends when the last agent has left.
-func (w *workingAgents) join(taskID uuid.UUID, a *workingAgent) (log *livelog.Log, leave func()) {
+// join adds an agent to those of a task and returns the task's live logs. They
+// end when the last agent has left.
+func (w *workingAgents) join(taskID uuid.UUID, a *workingAgent) (live taskLogs, leave func()) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.tasks == nil {
@@ -46,30 +51,31 @@ func (w *workingAgents) join(taskID uuid.UUID, a *workingAgent) (log *livelog.Lo
 	}
 	t := w.tasks[taskID]
 	if t == nil {
-		t = &taskAgents{log: livelog.New()}
+		t = &taskAgents{taskLogs: taskLogs{printed: livelog.New(), events: livelog.New()}}
 		w.tasks[taskID] = t
 	}
 	t.agents = append(t.agents, a)
-	return t.log, func() {
+	return t.taskLogs, func() {
 		w.mu.Lock()
 		defer w.mu.Unlock()
 		t.agents = slices.DeleteFunc(t.agents, func(other *workingAgent) bool { return other == a })
 		if len(t.agents) == 0 {
-			t.log.Close()
+			t.printed.Close()
+			t.events.Close()
 			delete(w.tasks, taskID)
 		}
 	}
 }
 
-// log returns a reader of the task's live log, or nil when no agent writes it.
-func (w *workingAgents) log(taskID uuid.UUID) *livelog.Reader {
+// logs returns the live logs of the task, and whether an agent writes them.
+func (w *workingAgents) logs(taskID uuid.UUID) (taskLogs, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	t := w.tasks[taskID]
 	if t != nil && slices.ContainsFunc(t.agents, func(a *workingAgent) bool { return !a.silent }) {
-		return t.log.NewReader()
+		return t.taskLogs, true
 	}
-	return nil
+	return taskLogs{}, false
 }
 
 // stop asks every agent of the task to end.

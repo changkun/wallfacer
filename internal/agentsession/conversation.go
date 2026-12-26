@@ -5,14 +5,12 @@ package agentsession
 
 import (
 	"bufio"
-	"bytes"
 	"encoding/json/v2"
 	"errors"
 	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -35,7 +33,8 @@ type Message struct {
 	Timestamp   time.Time `json:"timestamp"`              // when the message was recorded
 	FocusedSpec string    `json:"focused_spec,omitempty"` // spec path focused at the time (spec-mode)
 	FocusedTask string    `json:"focused_task,omitempty"` // task ID focused at the time (task-mode)
-	RawOutput   string    `json:"raw_output,omitempty"`   // raw NDJSON output (assistant only)
+	// Events is what the agent did for its reply, see [harness.ReadEvents].
+	Events string `json:"events,omitempty"`
 	// Files came with what a person sent.
 	Files []attachment.File `json:"files,omitempty"`
 	// PlanRound, when non-zero, identifies the plan git commit this
@@ -135,8 +134,7 @@ func (s *ConversationStore) Messages() ([]Message, error) {
 }
 
 // maxMessageBytes caps the size of a single JSONL record. A single assistant
-// message carries the entire raw NDJSON stream for that round in its raw_output
-// field, which can easily exceed the default 64 KiB Scanner token limit; 32 MiB
+// message carries everything that the agent did for it, which can easily exceed the default 64 KiB Scanner token limit; 32 MiB
 // covers even lengthy agent transcripts. A record over the cap is skipped, not
 // fatal.
 const maxMessageBytes = 32 * 1024 * 1024
@@ -160,13 +158,13 @@ func readMessages(r io.Reader, maxLen int) ([]Message, error) {
 			slog.Warn("conversation: skipping oversized record",
 				"line", lineNum, "file", messagesFile, "limit_bytes", maxLen)
 		case len(line) > 0:
-			var m Message
-			if uerr := json.Unmarshal(line, &m, jsonopt.Read); uerr != nil {
+			m, uerr := readMessage(line)
+			if uerr != nil {
 				slog.Warn("conversation: skipping malformed line",
 					"line", lineNum, "file", messagesFile, "err", uerr)
-			} else {
-				msgs = append(msgs, m)
+				break
 			}
+			msgs = append(msgs, m)
 		}
 		if err != nil {
 			if errors.Is(err, io.EOF) {
@@ -175,6 +173,45 @@ func readMessages(r io.Reader, maxLen int) ([]Message, error) {
 			return msgs, err
 		}
 	}
+}
+
+// readMessage reads a message. In place of its events, those of earlier versions have what the
+// agent's program printed.
+func readMessage(line []byte) (Message, error) {
+	var m struct {
+		Message
+
+		Printed string `json:"raw_output"`
+	}
+	if err := json.Unmarshal(line, &m, jsonopt.Read); err != nil {
+		return Message{}, err
+	}
+	if m.Events == "" && m.Printed != "" {
+		m.Events = eventsIn(m.Printed)
+	}
+	return m.Message, nil
+}
+
+// eventsIn returns the events in the output of a program as earlier versions kept it, in the
+// form of Claude Code. A fault that Wallfacer reported stands there in that form as well, with
+// two fields of its own.
+func eventsIn(printed string) string {
+	var events strings.Builder
+	agent := harness.Listen(harness.Claude, &events)
+	for line := range strings.Lines(printed) {
+		var fault struct {
+			Result string `json:"result"`
+			Code   string `json:"code"`
+			Detail string `json:"detail"`
+		}
+		if json.Unmarshal([]byte(line), &fault, jsonopt.Read) == nil && fault.Code != "" {
+			agent.Tell(harness.Event{Kind: harness.KindError, Text: fault.Result, Code: fault.Code, Detail: fault.Detail})
+			continue
+		}
+		_, _ = io.WriteString(agent, line) // a listener takes everything
+	}
+	agent.End()
+	return events.String()
 }
 
 // readLogicalLine reads one newline-terminated line from br using ReadLine, so a
@@ -275,141 +312,4 @@ func (s *ConversationStore) BuildHistoryContext() string {
 		b.WriteString("\n\n")
 	}
 	return b.String()
-}
-
-// ExtractSessionID scans NDJSON output for the first session_id or thread_id
-// field. Returns empty string if not found.
-func ExtractSessionID(raw []byte) string {
-	for line := range strings.SplitSeq(string(raw), "\n") {
-		line = strings.TrimSpace(line)
-		if len(line) == 0 || line[0] != '{' {
-			continue
-		}
-		var obj struct {
-			SessionID string `json:"session_id"`
-			ThreadID  string `json:"thread_id"`
-		}
-		if json.Unmarshal([]byte(line), &obj, jsonopt.Read) == nil {
-			if obj.SessionID != "" {
-				return obj.SessionID
-			}
-			if obj.ThreadID != "" {
-				return obj.ThreadID
-			}
-		}
-	}
-	return ""
-}
-
-// ExtractResultText scans NDJSON output for the response text.
-// It checks both the "result" line (type=result) and "assistant" lines
-// (type=assistant with message.content[].text). Returns the result text
-// if found, otherwise concatenated assistant message text.
-func ExtractResultText(raw []byte) string {
-	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
-
-	// First pass: look for a "result" line (most reliable).
-	for _, line := range slices.Backward(lines) {
-		line := strings.TrimSpace(line)
-		if len(line) == 0 || line[0] != '{' {
-			continue
-		}
-		var obj struct {
-			Type   string `json:"type"`
-			Result string `json:"result"`
-		}
-		if json.Unmarshal([]byte(line), &obj, jsonopt.Read) == nil && obj.Type == "result" && obj.Result != "" {
-			return obj.Result
-		}
-	}
-
-	// Fallback: extract text from assistant message content blocks.
-	var text strings.Builder
-	for _, rawLine := range lines {
-		line := strings.TrimSpace(rawLine)
-		if len(line) == 0 || line[0] != '{' {
-			continue
-		}
-		var obj struct {
-			Type    string `json:"type"`
-			Message struct {
-				Content []struct {
-					Type string `json:"type"`
-					Text string `json:"text"`
-				} `json:"content"`
-			} `json:"message"`
-		}
-		if json.Unmarshal([]byte(line), &obj, jsonopt.Read) == nil && obj.Type == "assistant" {
-			for _, c := range obj.Message.Content {
-				if c.Type == "text" && c.Text != "" {
-					text.WriteString(c.Text)
-				}
-			}
-		}
-	}
-	return text.String()
-}
-
-// HasResult reports whether raw holds the line that ends an agent's answer.
-func HasResult(raw []byte) bool {
-	for line := range bytes.Lines(raw) {
-		var obj struct {
-			Type string `json:"type"`
-		}
-		if json.Unmarshal(line, &obj, jsonopt.Read) == nil && obj.Type == "result" {
-			return true
-		}
-	}
-	return false
-}
-
-// IsStaleSessionError checks if the NDJSON error result indicates a missing
-// or expired session by inspecting the structured error fields.
-func IsStaleSessionError(raw []byte) bool {
-	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
-	for _, line := range slices.Backward(lines) {
-		line := strings.TrimSpace(line)
-		if len(line) == 0 || line[0] != '{' {
-			continue
-		}
-		var obj struct {
-			Type    string   `json:"type"`
-			IsError bool     `json:"is_error"`
-			Subtype string   `json:"subtype"`
-			Errors  []string `json:"errors"`
-			Result  string   `json:"result"`
-		}
-		if json.Unmarshal([]byte(line), &obj, jsonopt.Read) != nil || obj.Type != "result" || !obj.IsError {
-			continue
-		}
-		// Check errors array and result text for session-related failures.
-		for _, e := range obj.Errors {
-			if strings.Contains(e, "session") {
-				return true
-			}
-		}
-		if strings.Contains(obj.Result, "session ID") {
-			return true
-		}
-	}
-	return false
-}
-
-// IsErrorResult checks if the NDJSON output contains an error result.
-func IsErrorResult(raw []byte) bool {
-	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
-	for _, line := range slices.Backward(lines) {
-		line := strings.TrimSpace(line)
-		if len(line) == 0 || line[0] != '{' {
-			continue
-		}
-		var obj struct {
-			Type    string `json:"type"`
-			IsError bool   `json:"is_error"`
-		}
-		if json.Unmarshal([]byte(line), &obj, jsonopt.Read) == nil && obj.Type == "result" {
-			return obj.IsError
-		}
-	}
-	return false
 }

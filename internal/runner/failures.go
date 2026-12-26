@@ -60,9 +60,9 @@ func (e *agentError) Error() string {
 
 func (e *agentError) Unwrap() error { return e.reason }
 
-// reasonIn returns the reason that what a failed agent printed gives.
-func reasonIn(output string) error {
-	switch harness.ReasonOf(output) {
+// reasonOf returns why a run failed, as the error that says so. See [harness.Output.Reason].
+func reasonOf(out *agentOutput, beside string) error {
+	switch out.Reason(beside) {
 	case harness.ReasonLimit:
 		return ErrLimit
 	case harness.ReasonSessionLost:

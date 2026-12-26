@@ -49,6 +49,7 @@ type Interface interface {
 	// The agents that run.
 	ListProcesses() ([]executor.Process, error)
 	TaskLogReader(taskID uuid.UUID) *livelog.Reader
+	TaskEventsReader(taskID uuid.UUID) *livelog.Reader
 	StopAgents(taskID uuid.UUID)
 	MaxAgents() int
 

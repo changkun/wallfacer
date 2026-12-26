@@ -89,7 +89,7 @@ A turn is one start of the harness and its answer. `turn` in `execute.go` does t
 1. Write a fresh description of the other tasks, see [The Folder of a Task](#the-folder-of-a-task).
 2. Take the [messages](#messages) that wait, and make the prompt of them.
 3. Start the harness in the working copy, with this prompt and the session of the turn before.
-4. Store what it printed in `outputs/` and add its tokens and cost to the task.
+4. Store what it printed and what it did in `outputs/` and add its tokens and cost to the task.
 5. Store the answer, the session and any new commits, send what the agent wrote to other tasks, and take the answered messages off the task.
 6. Decide what comes next, by the first line of this table that fits.
 

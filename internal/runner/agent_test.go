@@ -49,7 +49,7 @@ func TestRunAgent_AgentNameHasUUIDSuffix(t *testing.T) {
 	if err != nil {
 		t.Fatalf("runAgent: %v", err)
 	}
-	if res.Output == nil || res.Output.Result != "hello world" {
+	if res.Output == nil || res.Output.Answer != "hello world" {
 		t.Fatalf("parsed output mismatch: %+v", res.Output)
 	}
 
@@ -92,8 +92,8 @@ func TestRunAgent_HeadlessHappyPath(t *testing.T) {
 	if res.Output.SessionID != "s-1" {
 		t.Errorf("SessionID = %q, want s-1", res.Output.SessionID)
 	}
-	if res.Output.ActualSandbox != harness.Claude {
-		t.Errorf("ActualSandbox = %q, want claude", res.Output.ActualSandbox)
+	if res.Output.On != harness.Claude {
+		t.Errorf("On = %q, want claude", res.Output.On)
 	}
 
 	records, err := s.GetTurnUsages(task.ID)
@@ -130,8 +130,8 @@ func TestRunAgent_HarnessPinOverridesTaskSandbox(t *testing.T) {
 	if err != nil {
 		t.Fatalf("runAgent: %v", err)
 	}
-	if res.Output.ActualSandbox != harness.Codex {
-		t.Errorf("harness = %q, want codex (role.Harness pin)", res.Output.ActualSandbox)
+	if res.Output.On != harness.Codex {
+		t.Errorf("harness = %q, want codex (role.Harness pin)", res.Output.On)
 	}
 }
 
@@ -219,8 +219,8 @@ func TestRunAgent_HarnessPinEmptyInherits(t *testing.T) {
 	if err != nil {
 		t.Fatalf("runAgent: %v", err)
 	}
-	if res.Output.ActualSandbox != harness.Codex {
-		t.Errorf("harness = %q, want codex (task sandbox)", res.Output.ActualSandbox)
+	if res.Output.On != harness.Codex {
+		t.Errorf("harness = %q, want codex (task sandbox)", res.Output.On)
 	}
 }
 
@@ -255,7 +255,7 @@ func TestRunAgent_TokenLimitFallback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("runAgent: %v", err)
 	}
-	if res.Output.IsError {
+	if res.Output.Failed {
 		t.Errorf("expected final result to be non-error after fallback; got IsError=true")
 	}
 	if n := len(backend.launched()); n != 2 {

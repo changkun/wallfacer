@@ -8,7 +8,6 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -16,7 +15,6 @@ import (
 	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
@@ -437,126 +435,6 @@ func TestInterruptAgentMessage_Busy(t *testing.T) {
 	if p.LogReader("") != nil {
 		t.Error("live log should be nil after interrupt")
 	}
-}
-
-// --- Agent-session round usage persistence ---
-
-// agentRoundStdout builds a stream-json result line with the supplied
-// tokens and cost. It matches the shape that the agent prints.
-func agentRoundStdout(input, output, cacheRead, cacheCreation int, cost float64) []byte {
-	payload := map[string]any{
-		"type":           "result",
-		"stop_reason":    "end_turn",
-		"result":         "done",
-		"session_id":     "s1",
-		"is_error":       false,
-		"total_cost_usd": cost,
-		"usage": map[string]any{
-			"input_tokens":                input,
-			"output_tokens":               output,
-			"cache_read_input_tokens":     cacheRead,
-			"cache_creation_input_tokens": cacheCreation,
-		},
-	}
-	b, _ := json.Marshal(payload, jsonopt.Write)
-	return b
-}
-
-func TestAgentSessionHandler_PersistsRoundUsage(t *testing.T) {
-	t.Parallel()
-	ws := t.TempDir()
-	h := newStaticWorkspaceHandler(t, []string{ws})
-
-	raw := agentRoundStdout(120, 40, 15, 5, 0.0123)
-	h.persistAgentRoundUsage(h.key, raw, harness.Claude)
-
-	key := prompts.WorkspaceDataKey([]string{ws})
-	recs, err := store.ReadAgentSessionUsage(h.configDir, key, time.Time{})
-	if err != nil {
-		t.Fatalf("ReadAgentSessionUsage: %v", err)
-	}
-	if len(recs) != 1 {
-		t.Fatalf("want 1 record, got %d", len(recs))
-	}
-	got := recs[0]
-	if got.InputTokens != 120 || got.OutputTokens != 40 {
-		t.Errorf("tokens: got (%d,%d), want (120,40)", got.InputTokens, got.OutputTokens)
-	}
-	if got.CacheReadInputTokens != 15 || got.CacheCreationTokens != 5 {
-		t.Errorf("cache tokens: got (%d,%d), want (15,5)", got.CacheReadInputTokens, got.CacheCreationTokens)
-	}
-	if got.CostUSD != 0.0123 {
-		t.Errorf("cost: got %v, want 0.0123", got.CostUSD)
-	}
-	if got.StopReason != "end_turn" {
-		t.Errorf("stop_reason: got %q, want end_turn", got.StopReason)
-	}
-	if got.Sandbox != harness.Claude {
-		t.Errorf("sandbox: got %q, want claude", got.Sandbox)
-	}
-	if got.SubAgent != store.SandboxActivityAgentSession {
-		t.Errorf("sub_agent: got %q, want agent-session", got.SubAgent)
-	}
-	if got.Turn != 1 {
-		t.Errorf("turn: got %d, want 1", got.Turn)
-	}
-}
-
-func TestAgentSessionHandler_IncrementsTurn(t *testing.T) {
-	t.Parallel()
-	ws := t.TempDir()
-	h := newStaticWorkspaceHandler(t, []string{ws})
-
-	h.persistAgentRoundUsage(h.key, agentRoundStdout(10, 5, 0, 0, 0.001), harness.Claude)
-	h.persistAgentRoundUsage(h.key, agentRoundStdout(20, 8, 0, 0, 0.002), harness.Claude)
-
-	key := prompts.WorkspaceDataKey([]string{ws})
-	recs, err := store.ReadAgentSessionUsage(h.configDir, key, time.Time{})
-	if err != nil {
-		t.Fatalf("ReadAgentSessionUsage: %v", err)
-	}
-	if len(recs) != 2 {
-		t.Fatalf("want 2 records, got %d", len(recs))
-	}
-	if recs[0].Turn != 1 || recs[1].Turn != 2 {
-		t.Errorf("turns: got (%d,%d), want (1,2)", recs[0].Turn, recs[1].Turn)
-	}
-}
-
-func TestAgentSessionHandler_FailedExecDoesNotPersist(t *testing.T) {
-	t.Parallel()
-	ws := t.TempDir()
-	h := newStaticWorkspaceHandler(t, []string{ws})
-
-	errLine := []byte(`{"type":"result","stop_reason":"end_turn","result":"boom","session_id":"s1","is_error":true,"total_cost_usd":0.001}`)
-	h.persistAgentRoundUsage(h.key, errLine, harness.Claude)
-
-	key := prompts.WorkspaceDataKey([]string{ws})
-	recs, err := store.ReadAgentSessionUsage(h.configDir, key, time.Time{})
-	if err != nil {
-		t.Fatalf("ReadAgentSessionUsage: %v", err)
-	}
-	if len(recs) != 0 {
-		t.Errorf("want 0 records on failed round, got %d", len(recs))
-	}
-}
-
-func TestAgentSessionHandler_AppendErrorDoesNotFailRound(t *testing.T) {
-	t.Parallel()
-	ws := t.TempDir()
-	h := newStaticWorkspaceHandler(t, []string{ws})
-
-	// Replace configDir with a path that cannot host a directory: point to a
-	// regular file so MkdirAll inside AppendAgentSessionUsage fails. The helper
-	// must log-and-continue, never panic.
-	blocker := h.configDir + "-blocker"
-	if err := os.WriteFile(blocker, []byte("not a dir"), 0644); err != nil {
-		t.Fatalf("prepare blocker: %v", err)
-	}
-	h.configDir = blocker
-
-	// Must not panic.
-	h.persistAgentRoundUsage(h.key, agentRoundStdout(10, 5, 0, 0, 0.001), harness.Claude)
 }
 
 // TestSendAgentMessage_BothFocusedFields verifies that setting both

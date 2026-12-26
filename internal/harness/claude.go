@@ -4,6 +4,8 @@
 package harness
 
 import (
+	"cmp"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"io"
 	"strings"
@@ -59,18 +61,38 @@ func (claudeHarness) Launch(req Request) (Command, error) {
 	return Command{Args: argv, Input: input}, nil
 }
 
-// claudeResultLine is the subset of claude's terminal stream-json object
-// that downstream consumers act on.
-type claudeResultLine struct {
+// claudeLine is one line of the output. Every line names the session. The line that ends a run
+// has the type "result" or none.
+type claudeLine struct {
+	Type      string `json:"type"`
+	Subtype   string `json:"subtype"`
+	SessionID string `json:"session_id"`
+	Model     string `json:"model"` // of the run, on its first line
+	Message   *struct {
+		Model   string         `json:"model"` // that wrote the message, which may be the one of a helper
+		Content jsontext.Value `json:"content"`
+	} `json:"message"`
+
 	Result       string       `json:"result"`
 	Errors       []string     `json:"errors"` // in place of a result when the run failed
-	SessionID    string       `json:"session_id"`
 	ThreadID     string       `json:"thread_id"`
 	StopReason   string       `json:"stop_reason"`
-	Subtype      string       `json:"subtype"`
 	IsError      bool         `json:"is_error"`
 	TotalCostUSD float64      `json:"total_cost_usd"`
 	Usage        *claudeUsage `json:"usage,omitzero"`
+}
+
+// claudeBlock is a part of a message.
+type claudeBlock struct {
+	Type      string         `json:"type"`
+	Text      string         `json:"text"`
+	Thinking  string         `json:"thinking"`
+	ID        string         `json:"id"`
+	Name      string         `json:"name"`
+	Input     jsontext.Value `json:"input"`
+	ToolUseID string         `json:"tool_use_id"`
+	IsError   bool           `json:"is_error"`
+	Content   jsontext.Value `json:"content"` // of the answer of a tool
 }
 
 type claudeUsage struct {
@@ -80,97 +102,111 @@ type claudeUsage struct {
 	CacheReadInputTokens     int `json:"cache_read_input_tokens"`
 }
 
-// claudeStreamLine is the discriminator for non-terminal stream-json
-// events. Every line carries the session. The model is
-// reported in two shapes: the system/init line carries it top-level
-// (`model`, including a context-window variant suffix such as "[1m]"),
-// while each assistant line carries the per-turn model nested under
-// `message.model`.
-type claudeStreamLine struct {
-	Type      string `json:"type"`
-	Subtype   string `json:"subtype"`
-	SessionID string `json:"session_id"`
-	Model     string `json:"model"`
-	Message   *struct {
-		Model string `json:"model"`
-	} `json:"message"`
-}
-
-// ParseEvent maps one NDJSON line of claude output to a canonical Event.
-// Lines that do not match a known schema yield Event{Kind: KindUnknown}.
-func (claudeHarness) ParseEvent(raw []byte) (Event, error) {
-	var evt Event
-
-	var line claudeStreamLine
-	if err := json.Unmarshal(raw, &line, jsonopt.Read); err != nil {
-		//nolint:nilerr // a line that does not parse is an unknown event
-		return evt, nil
+// Events implements [Harness].
+func (claudeHarness) Events(raw []byte) []Event {
+	var line claudeLine
+	if json.Unmarshal(raw, &line, jsonopt.Read) != nil {
+		return nil
 	}
-
-	evt.SessionID = line.SessionID
-
+	about := Event{SessionID: line.SessionID}
 	switch line.Type {
 	case "system":
-		evt.Kind = KindSystemInit
-		evt.Model = line.Model
-		return evt, nil
-	case "assistant":
-		evt.Kind = KindAssistantText
-		if line.Message != nil {
-			evt.Model = line.Message.Model
+		if line.Subtype == "init" {
+			about.Kind, about.Model = KindSystemInit, line.Model
 		}
-		return evt, nil
-	case "user":
-		evt.Kind = KindUserResult
-		return evt, nil
+		return []Event{about}
+	case "assistant", "user":
+		if line.Message == nil {
+			return []Event{about}
+		}
+		about.Model = line.Message.Model
+		return claudeMessage(about, line.Message.Content)
 	case "", "result":
+		return []Event{claudeResult(line)}
 	default:
-		// A kind of line that is not read here, such as rate_limit_event. It
-		// carries the session too, and must not pass for a result.
-		return evt, nil
+		// Another kind of line, such as rate_limit_event, must not pass for a result.
+		return []Event{about}
 	}
+}
 
-	// Terminal result line: claude emits it either typeless or with
-	// type:"result". Key on the line shape, not on a non-empty result —
-	// the waiting / test-run states carry an empty result with an empty
-	// stop_reason and must still be recognized as the terminal event.
-	var res claudeResultLine
-	if err := json.Unmarshal(raw, &res, jsonopt.Read); err != nil {
-		//nolint:nilerr // a line that does not parse is an unknown event
-		return evt, nil
-	}
-	if line.Type != "result" && res.SessionID == "" && res.StopReason == "" &&
-		res.Result == "" && !res.IsError && res.Usage == nil {
-		// A typeless line with none of the result fields is not a claude
-		// result envelope (e.g. a stray object); leave it KindUnknown.
-		return evt, nil
-	}
-	evt.Kind = KindResult
-	if evt.SessionID == "" {
-		evt.SessionID = res.ThreadID
-	}
-	evt.StopReason = res.StopReason
-	evt.Subtype = res.Subtype
-	evt.Text = res.Result
-	if evt.Text == "" {
-		evt.Text = strings.Join(res.Errors, "\n")
-	}
-	// total_cost_usd is a top-level field independent of the token usage
-	// object; surface it even when usage is absent so cost-budget
-	// accounting still sees it.
-	if res.Usage != nil || res.TotalCostUSD != 0 {
-		evt.Usage = &Usage{CostUSD: res.TotalCostUSD}
-		if res.Usage != nil {
-			evt.Usage.InputTokens = res.Usage.InputTokens
-			evt.Usage.OutputTokens = res.Usage.OutputTokens
-			evt.Usage.CacheCreationTokens = res.Usage.CacheCreationInputTokens
-			evt.Usage.CacheReadTokens = res.Usage.CacheReadInputTokens
+// claudeMessage returns an event for each part of a message. Without any, it returns what is
+// known about the message.
+func claudeMessage(about Event, content jsontext.Value) []Event {
+	var events []Event
+	for _, block := range claudeBlocks(content) {
+		e := about
+		switch block.Type {
+		case "text":
+			e.Kind, e.Text = KindAssistantText, block.Text
+		case "thinking":
+			e.Kind, e.Text = KindThinking, block.Thinking
+		case "tool_use":
+			e.Kind, e.Tool = KindToolCallStart, &ToolCall{ID: block.ID, Name: block.Name, Input: block.Input}
+		case "tool_result":
+			e.Kind, e.Tool = KindToolCallEnd, &ToolCall{ID: block.ToolUseID}
+			if block.IsError {
+				e.Tool.Error = cmp.Or(claudeText(block.Content), "failed")
+			}
+		default:
+			continue
 		}
+		events = append(events, e)
 	}
-	if res.IsError {
-		evt.Kind = KindError
+	if len(events) == 0 {
+		return []Event{about}
 	}
-	return evt, nil
+	return events
+}
+
+// claudeBlocks returns the parts of a message. What a person wrote may be only a text, which is
+// no event.
+func claudeBlocks(content jsontext.Value) []claudeBlock {
+	var blocks []claudeBlock
+	if json.Unmarshal(content, &blocks, jsonopt.Read) == nil {
+		return blocks
+	}
+	var one claudeBlock
+	if json.Unmarshal(content, &one, jsonopt.Read) == nil {
+		return []claudeBlock{one}
+	}
+	return nil
+}
+
+// claudeText returns the answer of a tool, which is a text or a list of them.
+func claudeText(content jsontext.Value) string {
+	var text string
+	if json.Unmarshal(content, &text, jsonopt.Read) == nil {
+		return text
+	}
+	var all strings.Builder
+	for _, block := range claudeBlocks(content) {
+		all.WriteString(block.Text)
+	}
+	return all.String()
+}
+
+// claudeResult reads the line that ends a run. A run that waits for an answer ends with
+// an empty result, so the line is known by its fields and not by the result.
+func claudeResult(line claudeLine) Event {
+	e := Event{SessionID: cmp.Or(line.SessionID, line.ThreadID)}
+	if line.Type != "result" && e.SessionID == "" && line.StopReason == "" &&
+		line.Result == "" && !line.IsError && line.Usage == nil {
+		return e
+	}
+	e.Kind = KindResult
+	if line.IsError {
+		e.Kind = KindError
+	}
+	e.StopReason, e.Subtype = line.StopReason, line.Subtype
+	e.Text = cmp.Or(line.Result, strings.Join(line.Errors, "\n"))
+	if line.Usage != nil || line.TotalCostUSD != 0 {
+		e.Usage = &Usage{CostUSD: line.TotalCostUSD}
+	}
+	if u := line.Usage; u != nil {
+		e.Usage.InputTokens, e.Usage.OutputTokens = u.InputTokens, u.OutputTokens
+		e.Usage.CacheReadTokens, e.Usage.CacheCreationTokens = u.CacheReadInputTokens, u.CacheCreationInputTokens
+	}
+	return e
 }
 
 // Program implements [Harness].

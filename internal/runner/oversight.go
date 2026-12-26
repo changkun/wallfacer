@@ -5,11 +5,9 @@ package runner
 
 import (
 	"context"
-	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -18,6 +16,7 @@ import (
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
 
@@ -148,50 +147,32 @@ type turnActivity struct {
 	ToolCalls []string // "ToolName(input)" format
 }
 
-// buildActivityLog reads all turn NDJSON files and produces a compact per-turn
-// activity summary, cross-referencing event timestamps. fromTurn is the first
-// turn number to include (1-indexed); pass 1 to include all turns.
+// buildActivityLog returns what the agents of a task did from a turn on, in short, with the
+// time at which each turn began.
 func (r *Runner) buildActivityLog(ctx context.Context, taskID uuid.UUID, fromTurn int) ([]turnActivity, error) {
-	// A task with no outputs directory lists as empty, so an error here is a
-	// storage fault, and the caller records it as one.
-	keys, err := r.taskStore(taskID).ListBlobs(taskID, "outputs/turn-")
-	if err != nil {
-		return nil, fmt.Errorf("list turn outputs: %w", err)
+	s := r.taskStore(taskID)
+	turns, err := s.Turns(taskID)
+	if err != nil || len(turns) == 0 {
+		return nil, err
 	}
-
-	// Filter to .json turn files only (not stderr).
-	var turnKeys []string
-	for _, key := range keys {
-		if strings.HasSuffix(key, ".json") {
-			turnKeys = append(turnKeys, key)
-		}
-	}
-	if len(turnKeys) == 0 {
-		return nil, nil
-	}
-	slices.Sort(turnKeys)
-
-	// Build a turn→timestamp index from output events.
-	events, err := r.taskStore(taskID).GetEvents(ctx, taskID)
+	events, err := s.GetEvents(ctx, taskID)
 	if err != nil {
 		logger.Runner.Warn("oversight: GetEvents failed", "task", taskID, "error", err)
 	}
-	turnTimestamps := buildTurnTimestamps(events)
+	began := buildTurnTimestamps(events)
 
 	var activities []turnActivity
-	for i, key := range turnKeys {
-		turnNum := i + 1
-		if turnNum < fromTurn {
-			continue // Skip turns before the requested boundary.
-		}
-		raw, err := r.taskStore(taskID).ReadBlob(taskID, key)
-		if err != nil {
+	for _, turn := range turns {
+		if turn < fromTurn {
 			continue
 		}
-		act := parseTurnActivity(raw, turnNum)
-		if ts, ok := turnTimestamps[turnNum]; ok {
-			act.Timestamp = ts
+		did, err := s.TurnEvents(ctx, taskID, turn)
+		if err != nil {
+			logger.Runner.Warn("the summary leaves out a turn", "task", taskID, "turn", turn, "error", err)
+			continue
 		}
+		act := activityOf(turn, did)
+		act.Timestamp = began[turn]
 		activities = append(activities, act)
 	}
 	return activities, nil
@@ -223,289 +204,31 @@ func buildTurnTimestamps(events []store.TaskEvent) map[int]time.Time {
 	return result
 }
 
-// ndjsonLine is used to parse individual NDJSON messages from agent output.
-type ndjsonLine struct {
-	Type    string         `json:"type"`
-	Message jsontext.Value `json:"message"`
-	Item    *ndjsonItem    `json:"item"`
-}
-
-type ndjsonMessage struct {
-	Content jsontext.Value `json:"content"`
-}
-
-type ndjsonContent struct {
-	Type  string         `json:"type"`
-	Text  string         `json:"text"`
-	Name  string         `json:"name"`
-	Tool  string         `json:"tool_name"`
-	Input jsontext.Value `json:"input"`
-}
-
-type ndjsonItem struct {
-	ID       string         `json:"id"`
-	Type     string         `json:"type"`
-	Text     string         `json:"text"`
-	Command  string         `json:"command"`
-	Name     string         `json:"name"`
-	Tool     string         `json:"tool"`
-	ToolName string         `json:"tool_name"`
-	Input    jsontext.Value `json:"input"`
-}
-
-// parseTurnActivity extracts tool calls and text snippets from a raw turn NDJSON file.
-// The function handles two NDJSON formats:
-//   - Claude format: {"type":"assistant","message":{"content":[...]}} messages
-//   - Codex format: {"type":"item.started"/"item.completed","item":{...}} events
-func parseTurnActivity(raw []byte, turnNum int) turnActivity {
-	act := turnActivity{Turn: turnNum}
-	seen := map[string]bool{}
-	// call records a tool call of Codex once, when its item starts or, if that
-	// line is missing, when it completes.
-	call := func(id, text string) {
-		if id != "" && seen[id] {
-			return
-		}
-		act.ToolCalls = append(act.ToolCalls, text)
-		seen[id] = true
-	}
-
-	for line := range strings.SplitSeq(string(raw), "\n") {
-		line = strings.TrimSpace(line)
-		if len(line) == 0 || line[0] != '{' {
-			continue
-		}
-		var msg ndjsonLine
-		if err := json.Unmarshal([]byte(line), &msg, jsonopt.Read); err != nil {
-			continue
-		}
-		if (msg.Type == "item.started" || msg.Type == "item.completed") && msg.Item != nil {
-			item := msg.Item
-			switch item.Type {
-			case "agent_message":
-				if t := strings.TrimSpace(item.Text); t != "" {
-					t = truncate(t, 200)
-					act.TextNotes = append(act.TextNotes, t)
-				}
-			case "command_execution", "bash":
-				if command := truncate(normalizeCodexCommand(item.Command), 120); command != "" {
-					call(item.ID, inferCodexToolName(command)+"("+command+")")
-				}
-			default:
-				tool, input := codexToolFromItem(item)
-				if tool == "" {
-					continue
-				}
-				if input != "" {
-					tool += "(" + truncate(input, 120) + ")"
-				}
-				call(item.ID, tool)
+// activityOf shortens the events of a turn to what the agent said and the tools it used.
+func activityOf(turn int, events []byte) turnActivity {
+	act := turnActivity{Turn: turn}
+	begun := map[string]bool{}
+	for e := range harness.ReadEvents(events) {
+		switch e.Kind {
+		case harness.KindAssistantText:
+			if text := strings.TrimSpace(e.Text); text != "" {
+				act.TextNotes = append(act.TextNotes, truncate(text, 200))
 			}
-			continue
-		}
-		if msg.Type != "assistant" || len(msg.Message) == 0 {
-			continue
-		}
-		var m ndjsonMessage
-		if err := json.Unmarshal(msg.Message, &m, jsonopt.Read); err != nil {
-			continue
-		}
-		for _, block := range parseContentBlocks(m.Content) {
-			switch block.Type {
-			case "text":
-				if t := strings.TrimSpace(block.Text); t != "" {
-					t = truncate(t, 200)
-					act.TextNotes = append(act.TextNotes, t)
-				}
-			case "tool_use", "tool_call":
-				name := canonicalizeToolName(block.Name)
-				if name == "" {
-					name = canonicalizeToolName(block.Tool)
-				}
-				if name == "" {
-					continue
-				}
-				input := extractToolInputGo(name, parseRawInput(block.Input))
-				input = truncate(input, 120)
-				entry := name
-				if input != "" {
-					entry += "(" + input + ")"
-				}
-				act.ToolCalls = append(act.ToolCalls, entry)
+		case harness.KindToolCallStart, harness.KindToolCallEnd:
+			// Some programs tell only the start of a use, some only its end, and some both.
+			if e.Tool == nil || e.Tool.Name == "" || begun[e.Tool.ID] {
+				continue
 			}
+			begun[e.Tool.ID] = e.Tool.ID != ""
+			use := e.Tool.Name
+			if on := e.Tool.On(); on != "" {
+				use += "(" + truncate(on, 120) + ")"
+			}
+			act.ToolCalls = append(act.ToolCalls, use)
+		default:
 		}
 	}
 	return act
-}
-
-// parseContentBlocks decodes a JSON content field that may be either an array
-// of content blocks or a single content block object.
-func parseContentBlocks(raw jsontext.Value) []ndjsonContent {
-	if len(raw) == 0 {
-		return nil
-	}
-	var blocks []ndjsonContent
-	if err := json.Unmarshal(raw, &blocks, jsonopt.Read); err == nil {
-		return blocks
-	}
-	var single ndjsonContent
-	if err := json.Unmarshal(raw, &single, jsonopt.Read); err == nil {
-		return []ndjsonContent{single}
-	}
-	return nil
-}
-
-// canonicalizeToolName maps various tool name spellings (bash, command_execution,
-// read_file, etc.) to their display-friendly canonical forms (Bash, Read, Write, etc.).
-func canonicalizeToolName(name string) string {
-	switch strings.ToLower(strings.TrimSpace(name)) {
-	case "bash", "command_execution":
-		return "Bash"
-	case "read", "read_file", "read_file_tool", "file_read", "readfile":
-		return "Read"
-	case "write", "write_file", "write_file_tool", "file_write", "writefile":
-		return "Write"
-	case "edit", "edit_file", "modify_file":
-		return "Edit"
-	case "glob":
-		return "Glob"
-	case "grep", "search", "find":
-		return "Grep"
-	case "websearch", "web_search":
-		return "WebSearch"
-	case "webfetch", "web_fetch":
-		return "WebFetch"
-	case "task":
-		return "Task"
-	default:
-		return strings.TrimSpace(name)
-	}
-}
-
-// codexToolFromItem extracts the canonicalized tool name and input summary
-// from a Codex-format NDJSON item, checking Type, Name, ToolName, and Tool fields.
-func codexToolFromItem(item *ndjsonItem) (string, string) {
-	toolName := canonicalizeToolName(item.Type)
-	if toolName == "" || toolName == item.Type {
-		if item.Name != "" {
-			toolName = canonicalizeToolName(item.Name)
-		}
-	}
-	if toolName == "" && item.ToolName != "" {
-		toolName = canonicalizeToolName(item.ToolName)
-	}
-	if toolName == "" && item.Tool != "" {
-		toolName = canonicalizeToolName(item.Tool)
-	}
-	return toolName, extractToolInputGo(toolName, parseRawInput(item.Input))
-}
-
-// inferCodexToolName classifies a shell command string as Read, Write, or Bash
-// based on the first word (cat→Read, git commit→Write, etc.). Used when
-// Codex items report commands without an explicit tool type.
-func inferCodexToolName(command string) string {
-	command = strings.TrimSpace(strings.TrimPrefix(strings.ToLower(strings.TrimSpace(command)), "sudo "))
-	if strings.Contains(command, "| tee ") || strings.Contains(command, " > ") || strings.Contains(command, ">>") || strings.HasPrefix(command, "cat >") || strings.HasPrefix(command, "cat>>") {
-		return "Write"
-	}
-
-	fields := strings.Fields(command)
-	if len(fields) == 0 {
-		return "Bash"
-	}
-	first := fields[0]
-	switch first {
-	case "cat", "sed", "head", "tail", "less", "stat", "pwd", "find", "grep", "rg":
-		return "Read"
-	case "git", "apply_patch", "cp", "mv", "rm", "mkdir", "rmdir", "touch", "chmod", "chown", "tee":
-		if first == "git" && len(fields) >= 2 {
-			switch fields[1] {
-			case "add", "commit", "mv", "rm", "reset", "restore", "checkout", "switch":
-				return "Write"
-			case "show", "status", "diff", "log":
-				return "Read"
-			}
-		}
-		return "Write"
-	default:
-		return "Bash"
-	}
-}
-
-// extractToolInputGo returns a short representative string for a tool call
-// given the tool name and its input map.
-func extractToolInputGo(name string, input map[string]any) string {
-	name = canonicalizeToolName(name)
-	if input == nil {
-		return ""
-	}
-	str := func(key string) string {
-		if v, ok := input[key]; ok {
-			if s, ok := v.(string); ok {
-				return s
-			}
-		}
-		return ""
-	}
-	switch name {
-	case "Bash":
-		return str("command")
-	case "Read", "Write", "Edit":
-		return str("file_path")
-	case "Glob", "Grep":
-		return str("pattern")
-	case "WebFetch":
-		return str("url")
-	case "WebSearch":
-		return str("query")
-	case "Task":
-		return truncate(str("prompt"), 120)
-	default:
-		for _, key := range []string{"file_path", "command", "pattern", "query", "path"} {
-			if v := str(key); v != "" {
-				return v
-			}
-		}
-		return ""
-	}
-}
-
-// parseRawInput decodes a JSON raw input into a map for extractToolInputGo.
-func parseRawInput(raw jsontext.Value) map[string]any {
-	if len(raw) == 0 {
-		return nil
-	}
-	// Try string first (some formats encode input as a JSON string).
-	var s string
-	if json.Unmarshal(raw, &s, jsonopt.Read) == nil {
-		var m map[string]any
-		_ = json.Unmarshal([]byte(s), &m, jsonopt.Read)
-
-		return m
-	}
-	var m map[string]any
-	_ = json.Unmarshal(raw, &m, jsonopt.Read)
-
-	return m
-}
-
-// normalizeCodexCommand strips the "/bin/bash -lc" wrapper and surrounding
-// quotes that Codex prepends to shell commands, returning the inner command.
-func normalizeCodexCommand(command string) string {
-	cmd := strings.TrimSpace(command)
-	const prefix = "/bin/bash -lc "
-	if !strings.HasPrefix(cmd, prefix) {
-		return cmd
-	}
-	rest := strings.TrimSpace(strings.TrimPrefix(cmd, prefix))
-	if len(rest) >= 2 {
-		if (rest[0] == '\'' && rest[len(rest)-1] == '\'') || (rest[0] == '"' && rest[len(rest)-1] == '"') {
-			rest = rest[1 : len(rest)-1]
-		}
-	}
-	rest = strings.ReplaceAll(rest, "\\'", "'")
-	rest = strings.ReplaceAll(rest, "\\\"", "\"")
-	return rest
 }
 
 // formatActivityLog renders the pre-processed activities as a human-readable text block for the prompt.

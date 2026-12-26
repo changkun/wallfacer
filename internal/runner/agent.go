@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -55,8 +56,8 @@ type runAgentOpts struct {
 	Env map[string]string
 	// Writable is a folder outside of the worktrees that the agent writes into.
 	Writable string
-	// Live gets the output while the agent prints it.
-	Live io.Writer
+	// Live gets the output while the agent prints it, and Events what it does.
+	Live, Events io.Writer
 	// Launched is called with every process that is started.
 	Launched func(executor.Handle)
 	// Breaker keeps the agent from starting while launches keep failing.
@@ -70,6 +71,14 @@ type agentResult struct {
 	Parsed    any
 	RawStdout []byte
 	RawStderr []byte
+	Events    []byte // what the agent did, see [harness.Listen]
+}
+
+// agentOutput is what an agent has said, and the harness that it ran on.
+type agentOutput struct {
+	harness.Output
+
+	On harness.ID
 }
 
 // runAgent runs a role once, on what was chosen for it, and on the models of another
@@ -93,6 +102,7 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 		env:      opts.Env,
 		labels:   map[string]string{"wallfacer.task.activity": string(activity)},
 		live:     opts.Live,
+		events:   opts.Events,
 		launched: opts.Launched,
 		breaker:  opts.Breaker,
 	}
@@ -148,7 +158,7 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 	if err != nil {
 		return res, err
 	}
-	if res.Parsed, err = binding.Parse(res.Output.Result); err != nil {
+	if res.Parsed, err = binding.Parse(res.Output.Answer); err != nil {
 		return res, fmt.Errorf("%s: %w", role.Slug, err)
 	}
 	return res, nil
@@ -212,6 +222,7 @@ type agentRun struct {
 	env      map[string]string
 	labels   map[string]string
 	live     io.Writer
+	events   io.Writer
 	launched func(executor.Handle)
 	breaker  *circuitbreaker.Breaker
 }
@@ -245,29 +256,36 @@ func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*age
 	}
 
 	res := &agentResult{}
+	var events bytes.Buffer
+	agent := harness.Listen(on.Harness, tee(&events, run.events))
 	var wg sync.WaitGroup
 	for _, stream := range []struct {
 		from io.Reader
 		to   *[]byte
-	}{{handle.Stdout(), &res.RawStdout}, {handle.Stderr(), &res.RawStderr}} {
+		read io.Writer // nil for what is no output of the agent
+	}{{handle.Stdout(), &res.RawStdout, agent}, {handle.Stderr(), &res.RawStderr, nil}} {
 		wg.Go(func() {
 			var all bytes.Buffer
-			var to io.Writer = &all
+			to := tee(&all, stream.read)
 			if run.live != nil {
 				lines := &lineWriter{to: run.live}
 				defer lines.flush()
-				to = io.MultiWriter(&all, lines)
+				to = tee(to, lines)
 			}
 			_, _ = io.Copy(to, stream.from) // what was read until then is the output
 			*stream.to = all.Bytes()
 		})
 	}
 	wg.Wait()
+	agent.End()
 	code, waitErr := handle.Wait()
 
 	stdout := strings.TrimSpace(string(res.RawStdout))
-	out, parseErr := parseHarnessOutput(on.Harness, stdout)
-	res.Output = out
+	out := &agentOutput{Output: agent.Output, On: on.Harness}
+	res.Events = events.Bytes()
+	if out.Read || out.SessionID != "" {
+		res.Output = out
+	}
 	switch {
 	case ctx.Err() != nil:
 		// The process may outlive the context by a moment.
@@ -275,18 +293,23 @@ func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*age
 		return res, fmt.Errorf("%s: the agent was stopped: %w", run.role, ctx.Err())
 	case waitErr != nil:
 		return res, fmt.Errorf("%s: wait for the agent: %w", run.role, waitErr)
-	case out != nil && out.IsError:
-		return res, &agentError{role: run.role, text: strings.TrimSpace(out.Result), reason: reasonIn(out.Result + "\n" + string(res.RawStderr))}
-	case code != 0 && (out == nil || !out.Ended):
-		return res, &exitError{role: run.role, code: code, stderr: string(res.RawStderr), stdout: stdout, reason: reasonIn(string(res.RawStderr) + "\n" + stdout)}
+	case out.Failed:
+		return res, &agentError{role: run.role, text: strings.TrimSpace(out.Answer), reason: reasonOf(out, string(res.RawStderr))}
+	case code != 0 && !out.Ended:
+		return res, &exitError{role: run.role, code: code, stderr: string(res.RawStderr), stdout: stdout, reason: reasonOf(out, string(res.RawStderr)+"\n"+stdout)}
 	case stdout == "":
 		return res, fmt.Errorf("%s: %w", run.role, errEmptyOutput)
-	case parseErr != nil:
-		return res, fmt.Errorf("%s: parse output: %w (raw: %s)", run.role, parseErr, truncate(stdout, 200))
+	case !out.Read:
+		return res, fmt.Errorf("%s: parse output: no event of the agent in it (raw: %s)", run.role, truncate(stdout, 200))
 	case code != 0:
 		logger.Runner.Warn("the agent gave its result and exited with an error", "role", run.role, "code", code, "harness", on.Harness)
 	}
 	return res, nil
+}
+
+// tee returns a writer to those of the writers that there are.
+func tee(writers ...io.Writer) io.Writer {
+	return io.MultiWriter(slices.DeleteFunc(writers, func(w io.Writer) bool { return w == nil })...)
 }
 
 // runInProcess runs an agent on the harness that is a part of this program. It
@@ -305,7 +328,7 @@ func (r *Runner) runInProcess(ctx context.Context, on harness.Pick, run agentRun
 	if err != nil {
 		return nil, fmt.Errorf("%s: in-process run: %w", run.role, err)
 	}
-	return &agentResult{Output: &agentOutput{Result: res.Final, StopReason: "end_turn", Ended: true, ActualSandbox: on.Harness}}, nil
+	return &agentResult{Output: &agentOutput{Output: harness.Output{Answer: res.Final, StopReason: "end_turn", Ended: true, Read: true}, On: on.Harness}}, nil
 }
 
 // processSpec describes the process of a run on a pick.
@@ -328,7 +351,7 @@ func (r *Runner) processSpec(on harness.Pick, run agentRun) executor.Spec {
 // recordUsage books the tokens and the cost of one run on the task and on the
 // turn. A run without any is not booked.
 func (r *Runner) recordUsage(taskID uuid.UUID, activity store.SandboxActivity, turn int, out *agentOutput) {
-	if out.Usage == (agentUsage{}) && out.TotalCostUSD == 0 {
+	if out.Usage == (harness.Usage{}) {
 		return
 	}
 	if activity == activityTesting {
@@ -347,11 +370,11 @@ func (o *agentOutput) record(activity store.SandboxActivity) store.TurnUsageReco
 		Timestamp:            time.Now().UTC(),
 		InputTokens:          o.Usage.InputTokens,
 		OutputTokens:         o.Usage.OutputTokens,
-		CacheReadInputTokens: o.Usage.CacheReadInputTokens,
-		CacheCreationTokens:  o.Usage.CacheCreationInputTokens,
-		CostUSD:              o.TotalCostUSD,
+		CacheReadInputTokens: o.Usage.CacheReadTokens,
+		CacheCreationTokens:  o.Usage.CacheCreationTokens,
+		CostUSD:              o.Usage.CostUSD,
 		StopReason:           o.StopReason,
-		Sandbox:              o.ActualSandbox,
+		Sandbox:              o.On,
 		SubAgent:             activity,
 	}
 }
@@ -402,7 +425,7 @@ func (r *Runner) runTaskAgent(ctx context.Context, role AgentRole, task *store.T
 	if opts.Name == "" {
 		opts.Name = "wallfacer-" + slugifyPrompt(prompt, 30) + "-" + task.ID.String()[:8]
 	}
-	opts.Live = live
+	opts.Live, opts.Events = live.printed, live.events
 	opts.Breaker = r.launchCB
 	opts.Launched = func(h executor.Handle) {
 		agent.setStop(func() { _ = h.Kill() }) // never an error

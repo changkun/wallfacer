@@ -4,9 +4,12 @@
 package harness
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"io"
+	"maps"
+	"slices"
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -110,56 +113,37 @@ type cursorLine struct {
 	Usage     *cursorUsage   `json:"usage"`
 }
 
-// ParseEvent maps one NDJSON line of cursor-agent output to a canonical
-// Event. Unrecognised lines yield Event{Kind: KindUnknown}.
-func (cursorHarness) ParseEvent(raw []byte) (Event, error) {
-	var evt Event
-
+// Events implements [Harness].
+func (cursorHarness) Events(raw []byte) []Event {
 	var line cursorLine
-	if err := json.Unmarshal(raw, &line, jsonopt.Read); err != nil {
-		//nolint:nilerr // a line that does not parse is an unknown event
-		return evt, nil
+	if json.Unmarshal(raw, &line, jsonopt.Read) != nil {
+		return nil
 	}
-	evt.SessionID = line.SessionID
-
+	e := Event{SessionID: line.SessionID}
 	switch line.Type {
 	case "system":
-		evt.Kind = KindSystemInit
-	case "user":
-		evt.Kind = KindUserResult
+		e.Kind = KindSystemInit
 	case "assistant":
-		evt.Kind = KindAssistantText
-		evt.Text = cursorText(line.Message)
+		e.Kind, e.Text = KindAssistantText, cursorText(line.Message)
 	case "tool_call":
-		evt.Tool = &ToolCall{
-			ID:    line.CallID,
-			Name:  cursorToolName(line.ToolCall),
-			Input: line.ToolCall,
-		}
-		switch line.Subtype {
-		case "completed":
-			evt.Kind = KindToolCallEnd
-			evt.Tool.Output = line.ToolCall
-		default:
-			evt.Kind = KindToolCallStart
+		e.Kind, e.Tool = KindToolCallStart, cursorTool(line.ToolCall)
+		e.Tool.ID = line.CallID
+		if line.Subtype == "completed" {
+			e.Kind = KindToolCallEnd
 		}
 	case "result":
-		evt.Kind = KindResult
-		evt.Subtype = line.Subtype
-		evt.Text = line.Result
-		if line.Usage != nil {
-			evt.Usage = &Usage{
-				InputTokens:         line.Usage.InputTokens,
-				OutputTokens:        line.Usage.OutputTokens,
-				CacheReadTokens:     line.Usage.CacheReadTokens,
-				CacheCreationTokens: line.Usage.CacheWriteTokens,
+		e.Kind, e.Subtype, e.Text = KindResult, line.Subtype, line.Result
+		if line.IsError {
+			e.Kind = KindError
+		}
+		if u := line.Usage; u != nil {
+			e.Usage = &Usage{
+				InputTokens: u.InputTokens, OutputTokens: u.OutputTokens,
+				CacheReadTokens: u.CacheReadTokens, CacheCreationTokens: u.CacheWriteTokens,
 			}
 		}
-		if line.IsError {
-			evt.Kind = KindError
-		}
 	}
-	return evt, nil
+	return []Event{e}
 }
 
 // cursorText concatenates the text blocks of a cursor message.
@@ -176,40 +160,39 @@ func cursorText(msg *cursorMessage) string {
 	return b.String()
 }
 
-// cursorToolName returns the tool family name from a tool_call payload.
-// Cursor nests the typed call under a "<name>ToolCall" key alongside envelope
-// fields (toolCallId, hookAdditionalContexts, description). Map iteration order
-// is randomized, so the name is selected deterministically: the "*ToolCall" key
-// wins, else the lexicographically smallest non-envelope key. Returns "" when no
-// candidate key remains.
-func cursorToolName(raw jsontext.Value) string {
-	if len(raw) == 0 {
-		return ""
+// cursorTool reads the use of a tool. Cursor puts it under a key that names the tool,
+// "shellToolCall" for one, between others that say something about the use.
+func cursorTool(raw jsontext.Value) *ToolCall {
+	var parts map[string]jsontext.Value
+	if json.Unmarshal(raw, &parts, jsonopt.Read) != nil {
+		return &ToolCall{Input: raw}
 	}
-	var m map[string]jsontext.Value
-	if err := json.Unmarshal(raw, &m, jsonopt.Read); err != nil {
-		return ""
+	names := slices.Sorted(maps.Keys(parts))
+	key := ""
+	if i := slices.IndexFunc(names, func(k string) bool { return strings.HasSuffix(k, "ToolCall") }); i >= 0 {
+		key = names[i]
+	} else if i := slices.IndexFunc(names, func(k string) bool {
+		return k != "toolCallId" && k != "hookAdditionalContexts" && k != "description"
+	}); i >= 0 {
+		key = names[i]
 	}
-	name, fallback := "", ""
-	for k := range m {
-		switch k {
-		case "toolCallId", "hookAdditionalContexts", "description":
-			continue
+	var use struct {
+		Args   jsontext.Value            `json:"args"`
+		Result map[string]jsontext.Value `json:"result"` // under "success", or under a name for what went wrong
+	}
+	tool := &ToolCall{Name: strings.TrimSuffix(key, "ToolCall"), Input: raw}
+	if json.Unmarshal(parts[key], &use, jsonopt.Read) != nil {
+		return tool
+	}
+	if use.Args != nil {
+		tool.Input = use.Args
+	}
+	if _, ok := use.Result["success"]; !ok {
+		for name, fault := range use.Result {
+			tool.Error = cmp.Or(messageIn(fault), name)
 		}
-		if strings.HasSuffix(k, "ToolCall") {
-			if name == "" || k < name {
-				name = k
-			}
-			continue
-		}
-		if fallback == "" || k < fallback {
-			fallback = k
-		}
 	}
-	if name != "" {
-		return name
-	}
-	return fallback
+	return tool
 }
 
 // Program implements [Harness].

@@ -40,7 +40,18 @@ func (r *Runner) ListProcesses() ([]executor.Process, error) {
 // TaskLogReader reads what the agents that work on the task print, from the
 // start of the current turn. It is nil when none works.
 func (r *Runner) TaskLogReader(taskID uuid.UUID) *livelog.Reader {
-	return r.working.log(taskID)
+	if logs, ok := r.working.logs(taskID); ok {
+		return logs.printed.NewReader()
+	}
+	return nil
+}
+
+// TaskEventsReader reads what these agents do, see [harness.ReadEvents].
+func (r *Runner) TaskEventsReader(taskID uuid.UUID) *livelog.Reader {
+	if logs, ok := r.working.logs(taskID); ok {
+		return logs.events.NewReader()
+	}
+	return nil
 }
 
 // RunnerConfig holds all configuration needed to construct a Runner.

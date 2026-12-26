@@ -73,35 +73,35 @@ func (h *Handler) runAgentTurn(ctx context.Context, t agentTurn) {
 	if session.SessionID != "" && resume == "" {
 		prompt = t.conversation.BuildHistoryContext() + prompt
 	}
-	raw := t.ask(ctx, prompt, resume)
-	if agentsession.IsErrorResult(raw) && agentsession.IsStaleSessionError(raw) {
+	reply := t.ask(ctx, prompt, resume)
+	if resume != "" && !t.Stopped() && reply.Reason(string(reply.Stderr)) == harness.ReasonSessionLost {
 		slog.Warn("agent turn: stale session, asking again with the conversation so far", "thread", t.threadID)
 		t.saveSession("")
-		raw = t.ask(ctx, t.conversation.BuildHistoryContext()+t.prompt, "")
+		reply = t.ask(ctx, t.conversation.BuildHistoryContext()+t.prompt, "")
 	}
-	if t.Stopped() && !agentsession.HasResult(raw) {
-		t.storeStoppedReply(raw)
+	if t.Stopped() && !reply.Ended {
+		t.storeStoppedReply(reply)
 		return
 	}
-	if agentsession.IsErrorResult(raw) {
-		persistAgentFailure(t.conversation, raw, t.focusedSpec, t.focusedTask)
+	if reply.Failed {
+		t.storeFailure(reply)
 		return
 	}
-	h.persistAgentRoundUsage(t.usageKey, raw, t.on.Harness)
-	h.storeAgentReply(ctx, t, raw)
+	h.bookReply(t, reply)
+	h.storeAgentReply(ctx, t, reply)
 }
 
 // storeStoppedReply keeps what the agent had said when the turn was stopped, and
 // says that it was.
-func (t agentTurn) storeStoppedReply(raw []byte) {
-	if text := agentsession.ExtractResultText(raw); text != "" {
+func (t agentTurn) storeStoppedReply(reply *agentsession.Reply) {
+	if text := reply.Words(); text != "" {
 		t.append(agentsession.Message{
 			Role:        "assistant",
 			Content:     text,
 			Timestamp:   time.Now().UTC(),
 			FocusedSpec: t.focusedSpec,
 			FocusedTask: t.focusedTask,
-			RawOutput:   string(raw),
+			Events:      reply.Events(),
 		})
 	}
 	t.append(agentsession.Message{
@@ -113,37 +113,48 @@ func (t agentTurn) storeStoppedReply(raw []byte) {
 	})
 }
 
+// storeFailure keeps why there is no reply, so that it is still seen when the chat is opened
+// again.
+func (t agentTurn) storeFailure(reply *agentsession.Reply) {
+	t.append(agentsession.Message{
+		Role:        "assistant",
+		Content:     reply.Answer,
+		Timestamp:   time.Now().UTC(),
+		FocusedSpec: t.focusedSpec,
+		FocusedTask: t.focusedTask,
+		Events:      reply.Events(),
+	})
+}
+
 const replyStopped = "The reply was stopped before it was complete."
 
-// ask runs the agent once and returns its output. A run that fails on its own
-// ends in an error result, whether the agent wrote one or not.
-func (t agentTurn) ask(ctx context.Context, prompt, resume string) []byte {
+// ask runs the agent once. A run that fails on its own ends in an error, whether its program
+// reported one or not.
+func (t agentTurn) ask(ctx context.Context, prompt, resume string) *agentsession.Reply {
 	asked := harness.Request{Prompt: prompt, Model: t.on.Model, SessionID: resume, Permission: harness.PermissionFull}
 	if t.pinnedTask != "" {
 		// The chat is about the prompt of the task, so the agent has no file to edit.
 		asked.Permission = harness.PermissionReadOnly
 	}
-	res, err := t.Run(ctx, t.on.Harness, asked)
-	raw := res.Stdout
+	reply, err := t.Run(ctx, t.on.Harness, asked)
 	switch {
 	case t.Stopped():
 	case errors.Is(err, agentsession.ErrNotStarted):
 		slog.Error("agent did not start", "thread", t.threadID, "error", err)
-		return writeAgentFailure(t, "agent_launch_failed",
-			"The agent could not start. Settings > Models shows what is missing.", err.Error())
-	case err != nil || res.ExitCode != 0:
-		slog.Error("agent exited non-zero", "thread", t.threadID, "code", res.ExitCode, "error", err,
-			"stderr", sanitize.Truncate(string(res.Stderr), agentStderrLogRunes))
-		if !agentsession.IsErrorResult(raw) {
-			raw = append(raw, writeAgentFailure(t, "agent_exit_failed",
+		reply.Fail("agent_launch_failed", "The agent could not start. Settings > Models shows what is missing.", err.Error())
+	case err != nil || reply.ExitCode != 0:
+		slog.Error("agent exited non-zero", "thread", t.threadID, "code", reply.ExitCode, "error", err,
+			"stderr", sanitize.Truncate(string(reply.Stderr), agentStderrLogRunes))
+		if !reply.Failed {
+			reply.Fail("agent_exit_failed",
 				"The agent stopped before completing its reply. Check its account in Settings > Models, then try again.",
-				fmt.Sprintf("exit code %d: %v", res.ExitCode, err))...)
+				fmt.Sprintf("exit code %d: %v", reply.ExitCode, err))
 		}
 	}
-	if id := agentsession.ExtractSessionID(raw); id != "" {
-		t.saveSession(id)
+	if reply.SessionID != "" {
+		t.saveSession(reply.SessionID)
 	}
-	return raw
+	return reply
 }
 
 // saveSession stores the session the next message resumes, or that there is
@@ -166,8 +177,8 @@ func (t agentTurn) saveSession(id string) {
 
 // storeAgentReply applies the reply to the task or the specs the thread is
 // about, and adds it to the conversation.
-func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, raw []byte) {
-	text := agentsession.ExtractResultText(raw)
+func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, reply *agentsession.Reply) {
+	text := reply.Words()
 	var round int
 	var promptErr error
 	if t.pinnedTask != "" {
@@ -176,7 +187,7 @@ func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, raw []byte) 
 			round, promptErr = t.changePrompt(ctx, prompt)
 		}
 	} else {
-		round = h.applySpecRound(ctx, t, raw, text)
+		round = h.applySpecRound(ctx, t, reply.Said, text)
 	}
 	if text == "" {
 		return
@@ -187,7 +198,7 @@ func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, raw []byte) 
 		Timestamp:   time.Now().UTC(),
 		FocusedSpec: t.focusedSpec,
 		FocusedTask: t.focusedTask,
-		RawOutput:   string(raw),
+		Events:      reply.Events(),
 		PlanRound:   round,
 	})
 	if promptErr != nil {
@@ -232,9 +243,9 @@ func (t agentTurn) append(m agentsession.Message) {
 // applySpecRound creates the specs the reply asks for and commits every spec
 // the round wrote, one commit per workspace. It returns the number of the round,
 // or 0 when no spec changed.
-func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, raw []byte, text string) int {
+func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string, text string) int {
 	if len(t.workspaces) > 0 {
-		for _, m := range agentsession.CreateRequestedSpecs(t.workspaces[0], raw, t.focusedSpec, time.Now().UTC()) {
+		for _, m := range agentsession.CreateRequestedSpecs(t.workspaces[0], said, t.focusedSpec, time.Now().UTC()) {
 			t.append(m)
 		}
 	}
@@ -298,37 +309,21 @@ func (h *Handler) maybeAutoTitleThread(ctx context.Context, tm *agentsession.Man
 	}
 }
 
-// persistAgentRoundUsage appends a record of one round, run on harness sb, to
-// the agent-session usage log of the workspace group with the storage key
-// groupKey. The record is attributed to sb. Token and cost figures are read only from a Claude round:
-// agentsession.ExtractUsage parses Claude's stream-json result line, and the
-// other harnesses' streams either lack a line it accepts or carry usage under
-// different field names, so their rounds are recorded with zero usage rather
-// than with figures read from the wrong fields. Failed rounds, a Claude round
-// with no result line, and a missing key short-circuit
-// silently. Append errors are logged so a persistence failure never fails the
-// user-facing round.
-func (h *Handler) persistAgentRoundUsage(groupKey string, raw []byte, sb harness.ID) {
-	if agentsession.IsErrorResult(raw) {
+// bookReply puts what a reply has used on the account of the workspace. A program that reports
+// no use leaves a record without any, which still counts the reply.
+func (h *Handler) bookReply(t agentTurn, reply *agentsession.Reply) {
+	if !reply.Ended {
 		return
 	}
-	var usage agentsession.RoundUsage
-	if sb == harness.Claude {
-		parsed, ok := agentsession.ExtractUsage(raw)
-		if !ok {
-			return
-		}
-		usage = parsed
-	}
-	h.bookRound(groupKey, store.TurnUsageRecord{
+	h.bookRound(t.usageKey, store.TurnUsageRecord{
 		Timestamp:            time.Now().UTC(),
-		InputTokens:          usage.InputTokens,
-		OutputTokens:         usage.OutputTokens,
-		CacheReadInputTokens: usage.CacheReadInputTokens,
-		CacheCreationTokens:  usage.CacheCreationInputTokens,
-		CostUSD:              usage.CostUSD,
-		StopReason:           usage.StopReason,
-		Sandbox:              sb,
+		InputTokens:          reply.Usage.InputTokens,
+		OutputTokens:         reply.Usage.OutputTokens,
+		CacheReadInputTokens: reply.Usage.CacheReadTokens,
+		CacheCreationTokens:  reply.Usage.CacheCreationTokens,
+		CostUSD:              reply.Usage.CostUSD,
+		StopReason:           reply.StopReason,
+		Sandbox:              t.on.Harness,
 		SubAgent:             store.SandboxActivityAgentSession,
 	})
 }

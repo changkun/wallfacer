@@ -43,13 +43,8 @@ func (toposHarness) Launch(Request) (Command, error) {
 	return Command{}, ErrInProcess
 }
 
-// ParseEvent is unused for an in-process harness (events are mapped directly
-// from the topos observer in the runner, not parsed from NDJSON stdout). It
-// returns KindUnknown so any accidental subprocess-path call records rather
-// than crashes, mirroring the contract the CLI harnesses follow on schema drift.
-func (toposHarness) ParseEvent([]byte) (Event, error) {
-	return Event{Kind: KindUnknown}, nil
-}
+// Events implements [Harness]: there is no output to read.
+func (toposHarness) Events([]byte) []Event { return nil }
 
 // Program implements [Harness].
 func (toposHarness) Program() Program { return Program{Name: "Topos"} }

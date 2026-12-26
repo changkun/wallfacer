@@ -78,7 +78,7 @@ func (r *Runner) GenerateAgentSessionTitle(ctx context.Context, firstUserMessage
 	if err != nil {
 		return "", err
 	}
-	title, err := parseTitle(out.Result)
+	title, err := parseTitle(out.Answer)
 	if err != nil {
 		return "", err
 	}

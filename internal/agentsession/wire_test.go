@@ -19,7 +19,6 @@ func TestJSONTypesReadAndWriteWhatEncodingJSONWrote(t *testing.T) {
 		new(ResumeInfo),
 		new(SessionMeta),
 		new(activeThreadFile),
-		new(resultLine),
 		new(threadManifest),
 	)
 }

@@ -460,6 +460,86 @@ func TestAgentTurn_Model(t *testing.T) {
 	}
 }
 
+// TestAgentTurn_EveryProgram has each program answer, with a recording of what it prints. The
+// chat then knows the answer, what the agent did, the session to go on with and what it has
+// used.
+func TestAgentTurn_EveryProgram(t *testing.T) {
+	t.Parallel()
+	for id, recording := range map[harness.ID]string{
+		harness.Claude:   "headless-run.ndjson",
+		harness.Codex:    "headless-run.ndjson",
+		harness.Cursor:   "headless-run.ndjson",
+		harness.OpenCode: "tool-calls.jsonl",
+		harness.Pi:       "headless-run.ndjson",
+	} {
+		t.Run(string(id), func(t *testing.T) {
+			t.Parallel()
+			printed, err := os.ReadFile(filepath.Join("..", "harness", "testdata", string(id), recording))
+			if err != nil {
+				t.Fatal(err)
+			}
+			f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{stdout: string(printed)}, scriptedTurn{stdout: string(printed)})
+			f.runner.On.Binaries = runnertest.Programs(id)
+			f.sendAccepted(t, map[string]any{"message": "what is here?"})
+			f.sendAccepted(t, map[string]any{"message": "and now?"})
+
+			want := harness.Read(id, string(printed))
+			reply := f.messages(t)[1]
+			if want.Words() == "" || reply.Content != want.Words() {
+				t.Errorf("reply = %q, want %q", reply.Content, want.Words())
+			}
+			did := map[harness.EventKind]int{}
+			for e := range harness.ReadEvents([]byte(reply.Events)) {
+				did[e.Kind]++
+			}
+			if did[harness.KindToolCallEnd] == 0 || did[harness.KindAssistantText] == 0 || did[harness.KindResult] == 0 {
+				t.Errorf("the chat knows of the events %v, want a tool, words and a result", did)
+			}
+			if asked := f.agent.launches()[1]; asked.Harness != id || want.SessionID == "" || asked.SessionID != want.SessionID {
+				t.Errorf("the next message went to %s with the session %q, want %s with %q", asked.Harness, asked.SessionID, id, want.SessionID)
+			}
+			used, err := store.ReadAgentSessionUsage(f.h.configDir, f.h.key, time.Time{})
+			if err != nil || len(used) != 2 {
+				t.Fatalf("%d records of use, %v, want one for each reply", len(used), err)
+			}
+			for i, got := range used {
+				got.Timestamp = time.Time{}
+				if want := (store.TurnUsageRecord{
+					Turn: i + 1, InputTokens: want.Usage.InputTokens, OutputTokens: want.Usage.OutputTokens,
+					CacheReadInputTokens: want.Usage.CacheReadTokens, CacheCreationTokens: want.Usage.CacheCreationTokens,
+					CostUSD: want.Usage.CostUSD, StopReason: want.StopReason, Sandbox: id, SubAgent: store.SandboxActivityAgentSession,
+				}); got != want || got.OutputTokens == 0 {
+					t.Errorf("use of reply %d = %+v, want %+v", i+1, got, want)
+				}
+			}
+		})
+	}
+}
+
+// TestAgentTurn_UseThatCannotBeStored answers although the file with the use of the workspace
+// cannot be written, and TestAgentTurn_FailureIsNotUse books nothing for a reply that failed.
+func TestAgentTurn_UseThatCannotBeStored(t *testing.T) {
+	t.Parallel()
+	f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{stdout: agentReply("s1", "Yes.")})
+	replaceWithDir(t, store.AgentSessionUsagePath(f.h.configDir, f.h.key))
+	f.sendAccepted(t, map[string]any{"message": "can it be done?"})
+	if msgs := f.messages(t); len(msgs) != 2 || msgs[1].Content != "Yes." {
+		t.Errorf("messages = %+v, want the reply", msgs)
+	}
+}
+
+func TestAgentTurn_FailureIsNotUse(t *testing.T) {
+	t.Parallel()
+	f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{
+		stdout: `{"type":"result","is_error":true,"result":"boom","session_id":"s1","total_cost_usd":0.001}`,
+	})
+	f.sendAccepted(t, map[string]any{"message": "can it be done?"})
+	used, err := store.ReadAgentSessionUsage(f.h.configDir, f.h.key, time.Time{})
+	if err != nil || len(used) != 0 {
+		t.Errorf("%d records of use, %v, want none", len(used), err)
+	}
+}
+
 // A message that waited since the version before says which harness is to answer it.
 func TestAgentTurn_AMessageOfAnEarlierVersion(t *testing.T) {
 	t.Parallel()

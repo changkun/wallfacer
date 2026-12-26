@@ -32,5 +32,5 @@ func (r *Runner) CheckAccount(ctx context.Context, account harness.Account, envF
 		}
 		return AccountCheck{}, err
 	}
-	return AccountCheck{Answer: out.Result, Verdict: parseTestVerdict(out.Result, nil, nil)}, nil
+	return AccountCheck{Answer: out.Answer, Verdict: parseTestVerdict(out.Answer, nil, nil)}, nil
 }

@@ -4,8 +4,6 @@
 package harness
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -67,148 +65,6 @@ func TestOpenCode_Launch_DirModelSession(t *testing.T) {
 	}
 }
 
-func TestOpenCode_ParseEvent_Success(t *testing.T) {
-	evts := parseOpenCodeFixture(t, "success.jsonl")
-
-	// step_start → init, text → assistant, step_finish → unknown, result → result.
-	if evts[0].Kind != KindSystemInit {
-		t.Errorf("line 0 Kind = %v, want KindSystemInit", evts[0].Kind)
-	}
-	if evts[1].Kind != KindAssistantText || evts[1].Text != "Hello! Done." {
-		t.Errorf("line 1 = %+v, want assistant text 'Hello! Done.'", evts[1])
-	}
-	if evts[2].Kind != KindUnknown {
-		t.Errorf("line 2 (step_finish) Kind = %v, want KindUnknown", evts[2].Kind)
-	}
-	term := evts[len(evts)-1]
-	if term.Kind != KindResult {
-		t.Fatalf("terminal Kind = %v, want KindResult", term.Kind)
-	}
-	if term.Text != "Hello! Done." {
-		t.Errorf("terminal Text = %q", term.Text)
-	}
-	if term.SessionID != "ses_abc123" {
-		t.Errorf("terminal SessionID = %q", term.SessionID)
-	}
-	if term.Usage == nil {
-		t.Fatal("terminal Usage is nil")
-	}
-	if term.Usage.InputTokens != 1200 || term.Usage.OutputTokens != 85 {
-		t.Errorf("Usage tokens = %+v", term.Usage)
-	}
-	if term.Usage.CacheReadTokens != 900 || term.Usage.CacheCreationTokens != 300 {
-		t.Errorf("cache tokens = %+v", term.Usage)
-	}
-}
-
-func TestOpenCode_ParseEvent_ToolCalls(t *testing.T) {
-	evts := parseOpenCodeFixture(t, "tool-calls.jsonl")
-
-	var starts, ends, toolErrs int
-	for _, e := range evts {
-		switch e.Kind {
-		case KindToolCallStart:
-			starts++
-		case KindToolCallEnd:
-			ends++
-			if e.Tool != nil && e.Tool.Error != "" {
-				toolErrs++
-			}
-		}
-	}
-	// Both tool_use events fire at completion → KindToolCallEnd; one errored.
-	if ends != 2 {
-		t.Errorf("tool-call ends = %d, want 2", ends)
-	}
-	if starts != 0 {
-		t.Errorf("tool-call starts = %d, want 0 (opencode emits tool_use on completion)", starts)
-	}
-	if toolErrs != 1 {
-		t.Errorf("tool errors = %d, want 1", toolErrs)
-	}
-	// First tool carries name + input.
-	for _, e := range evts {
-		if e.Kind == KindToolCallEnd && e.Tool != nil && e.Tool.ID == "call_ls" {
-			if e.Tool.Name != "bash" {
-				t.Errorf("tool name = %q, want bash", e.Tool.Name)
-			}
-			if len(e.Tool.Input) == 0 {
-				t.Error("tool input not populated")
-			}
-		}
-	}
-	if term := evts[len(evts)-1]; term.Kind != KindResult {
-		t.Errorf("terminal Kind = %v, want KindResult", term.Kind)
-	}
-}
-
-func TestOpenCode_ParseEvent_Reasoning(t *testing.T) {
-	evts := parseOpenCodeFixture(t, "tool-calls.jsonl")
-
-	var thinking *Event
-	for i := range evts {
-		if evts[i].Kind == KindThinking {
-			thinking = &evts[i]
-		}
-	}
-	if thinking == nil {
-		t.Fatal("no KindThinking event parsed from reasoning line")
-	}
-	if thinking.Text != "thinking about the directory listing" {
-		t.Errorf("thinking Text = %q, want the reasoning prose", thinking.Text)
-	}
-}
-
-func TestOpenCode_ParseEvent_Error(t *testing.T) {
-	raw := []byte(`{"type":"error","sessionID":"ses_x","error":{"name":"ProviderAuthError","data":{"providerID":"anthropic"}}}`)
-	evt, err := openCodeHarness{}.ParseEvent(raw)
-	if err != nil {
-		t.Fatalf("ParseEvent: %v", err)
-	}
-	if evt.Kind != KindError {
-		t.Errorf("Kind = %v, want KindError", evt.Kind)
-	}
-	if evt.Subtype != "ProviderAuthError" {
-		t.Errorf("Subtype = %q, want ProviderAuthError", evt.Subtype)
-	}
-}
-
-func TestOpenCode_ParseEvent_ResultIsError(t *testing.T) {
-	raw := []byte(`{"type":"result","sessionID":"s","result":"","is_error":true,"stop_reason":"error_during_execution"}`)
-	evt, _ := openCodeHarness{}.ParseEvent(raw)
-	if evt.Kind != KindError {
-		t.Errorf("Kind = %v, want KindError for is_error result", evt.Kind)
-	}
-	if evt.StopReason != "error_during_execution" {
-		t.Errorf("StopReason = %q", evt.StopReason)
-	}
-}
-
-func TestOpenCode_ParseEvent_Unknown(t *testing.T) {
-	raw := []byte(`{"type":"file_edited","sessionID":"s","properties":{}}`)
-	evt, err := openCodeHarness{}.ParseEvent(raw)
-	if err != nil {
-		t.Fatalf("ParseEvent: %v", err)
-	}
-	if evt.Kind != KindUnknown {
-		t.Errorf("Kind = %v, want KindUnknown for unrecognised event", evt.Kind)
-	}
-	// SessionID is still extracted so the runner can recover it.
-	if evt.SessionID != "s" {
-		t.Errorf("SessionID = %q, want s", evt.SessionID)
-	}
-}
-
-func TestOpenCode_ParseEvent_Garbage(t *testing.T) {
-	evt, err := openCodeHarness{}.ParseEvent([]byte("not json"))
-	if err != nil {
-		t.Fatalf("ParseEvent should not error on garbage: %v", err)
-	}
-	if evt.Kind != KindUnknown {
-		t.Errorf("Kind = %v, want KindUnknown", evt.Kind)
-	}
-}
-
 func TestOpenCode_RegisteredAtInit(t *testing.T) {
 	h, ok := Lookup(OpenCode)
 	if !ok {
@@ -217,27 +73,4 @@ func TestOpenCode_RegisteredAtInit(t *testing.T) {
 	if h.ID() != OpenCode {
 		t.Errorf("Lookup(OpenCode).ID() = %q", h.ID())
 	}
-}
-
-// parseOpenCodeFixture reads an NDJSON fixture and returns the parsed events,
-// one per non-empty line.
-func parseOpenCodeFixture(t *testing.T, name string) []Event {
-	t.Helper()
-	data, err := os.ReadFile(filepath.Join("testdata", "opencode", name))
-	if err != nil {
-		t.Fatalf("read fixture: %v", err)
-	}
-	var evts []Event
-	for line := range strings.SplitSeq(string(data), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-		evt, err := openCodeHarness{}.ParseEvent([]byte(line))
-		if err != nil {
-			t.Fatalf("ParseEvent(%q): %v", line, err)
-		}
-		evts = append(evts, evt)
-	}
-	return evts
 }

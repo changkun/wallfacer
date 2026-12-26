@@ -46,5 +46,5 @@ func (r *Runner) Answer(ctx context.Context, activity store.SandboxActivity, pro
 	if err != nil {
 		return Answer{}, err
 	}
-	return Answer{Text: out.Result, Usage: out.record(activity)}, nil
+	return Answer{Text: out.Answer, Usage: out.record(activity)}, nil
 }

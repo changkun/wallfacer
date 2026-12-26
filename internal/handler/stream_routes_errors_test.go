@@ -21,20 +21,21 @@ import (
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
-// liveRunner is a runner whose tasks write to one live log.
+// liveRunner is a runner whose tasks write to one pair of live logs.
 type liveRunner struct {
 	*runnertest.MockRunner
-	log *livelog.Log
+	log, events *livelog.Log
 }
 
-func (r liveRunner) TaskLogReader(uuid.UUID) *livelog.Reader { return r.log.NewReader() }
+func (r liveRunner) TaskLogReader(uuid.UUID) *livelog.Reader    { return r.log.NewReader() }
+func (r liveRunner) TaskEventsReader(uuid.UUID) *livelog.Reader { return r.events.NewReader() }
 
 // runningTask is a task in progress whose first turn is stored and whose
-// second writes to a live log.
+// second writes to the live logs.
 type runningTask struct {
-	h    *Board
-	id   uuid.UUID
-	live *livelog.Log
+	h            *Board
+	id           uuid.UUID
+	live, events *livelog.Log
 }
 
 func newRunningTask(t *testing.T, agent harness.ID, storedTurn string) runningTask {
@@ -44,15 +45,15 @@ func newRunningTask(t *testing.T, agent harness.ID, storedTurn string) runningTa
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.store.SaveTurnOutput(t.Context(), task.ID, 1, []byte(storedTurn), []byte("warning from turn 1")); err != nil {
+	if err := f.store.SaveTurnOutput(t.Context(), task.ID, 1, store.TurnOutput{Stdout: []byte(storedTurn), Stderr: []byte("warning from turn 1")}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.store.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	live := livelog.New()
-	h := newHandler(t, f.store, liveRunner{&runnertest.MockRunner{}, live}, t.TempDir(), []string{f.ws}, nil)
-	return runningTask{h: h, id: task.ID, live: live}
+	live, events := livelog.New(), livelog.New()
+	h := newHandler(t, f.store, liveRunner{&runnertest.MockRunner{}, live, events}, t.TempDir(), []string{f.ws}, nil)
+	return runningTask{h: h, id: task.ID, live: live, events: events}
 }
 
 // logs is the log request of the task.
@@ -79,43 +80,32 @@ func TestStreamRoute_LiveLogFollowsStoredTurns(t *testing.T) {
 	}
 }
 
-// TestStreamRoute_NormalizedEvents asks for the events of a running task. Each
-// line of the agent becomes one event, stored or live, and other output is left
-// out.
-func TestStreamRoute_NormalizedEvents(t *testing.T) {
+// TestStreamRoute_Events asks for what the agents of a running task do: first what is kept of
+// a turn, here one of an earlier version, then what comes. Other output is left out.
+func TestStreamRoute_Events(t *testing.T) {
 	t.Parallel()
-	says := func(text string) string {
-		return `{"type":"item.completed","item":{"type":"agent_message","text":"` + text + `"}}` + "\n"
-	}
-	task := newRunningTask(t, harness.Codex, says("First done."))
+	task := newRunningTask(t, harness.Codex, `{"type":"item.completed","item":{"type":"agent_message","text":"First done."}}`+"\nnot JSON\n")
 	rec := newSyncSSERecorder()
-	done, _ := startStream(t, task.logs, rec, "/api/tasks/x/logs?format=normalized")
-	_, _ = fmt.Fprint(task.live, "not JSON\n"+says("Working on it."))
+	done, _ := startStream(t, task.logs, rec, "/api/tasks/x/logs?format=events")
+	_, _ = fmt.Fprintln(task.events, `{"kind":"assistant","text":"Working on it."}`)
 	if !waitForBody(rec, "Working on it.", testwait.Limit) {
 		t.Fatalf("live event is missing: %q", rec.body())
 	}
-	task.live.Close()
+	task.events.Close()
 	waitClosed(t, done)
 
-	lines := strings.Split(strings.TrimSpace(rec.body()), "\n")
-	if len(lines) != 2 {
-		t.Fatalf("got %d events, want one for each turn:\n%s", len(lines), rec.body())
-	}
-	for i, want := range []string{"First done.", "Working on it."} {
-		if !strings.Contains(lines[i], `"kind":`) || !strings.Contains(lines[i], want) {
-			t.Errorf("event %d = %s, want a kind and %q", i, lines[i], want)
-		}
-	}
-	for _, unwanted := range []string{"not JSON", "warning from turn 1"} {
-		if strings.Contains(rec.body(), unwanted) {
-			t.Errorf("events contain %q", unwanted)
-		}
+	const want = `{"kind":"system_init"}
+{"kind":"assistant","text":"First done."}
+
+{"kind":"assistant","text":"Working on it."}
+`
+	if got := rec.body(); got != want {
+		t.Errorf("events\n%s\nwant\n%s", got, want)
 	}
 }
 
-// TestStreamRoute_NormalizedWithoutOutput says in both forms of the log that a
-// task has no output.
-func TestStreamRoute_NormalizedWithoutOutput(t *testing.T) {
+// TestStreamRoute_WithoutOutput says that a task has no output, and tells no event of it.
+func TestStreamRoute_WithoutOutput(t *testing.T) {
 	t.Parallel()
 	f := newDispatchFixture(t)
 	task, err := f.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Timeout: 5, Sandbox: harness.Codex})
@@ -124,8 +114,8 @@ func TestStreamRoute_NormalizedWithoutOutput(t *testing.T) {
 	}
 	logs := func(w http.ResponseWriter, r *http.Request) { f.h.StreamLogs(w, r, task.ID) }
 	for target, want := range map[string]string{
-		"/logs":                   "(no output saved for this task)\n",
-		"/logs?format=normalized": `{"kind":"result","text":"(no output saved for this task)"}` + "\n",
+		"/logs":               "(no output saved for this task)\n",
+		"/logs?format=events": "",
 	} {
 		if got := callRoute(t, logs, http.MethodGet, target, "").Body.String(); got != want {
 			t.Errorf("%s = %q, want %q", target, got, want)

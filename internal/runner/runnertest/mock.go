@@ -212,6 +212,9 @@ func (m *MockRunner) ListProcesses() ([]executor.Process, error) { return nil, n
 // TaskLogReader returns nil in the mock (no live logs).
 func (m *MockRunner) TaskLogReader(_ uuid.UUID) *livelog.Reader { return nil }
 
+// TaskEventsReader returns nil in the mock (no live logs).
+func (m *MockRunner) TaskEventsReader(_ uuid.UUID) *livelog.Reader { return nil }
+
 // StopAgents records the call.
 func (m *MockRunner) StopAgents(taskID uuid.UUID) {
 	m.mu.Lock()

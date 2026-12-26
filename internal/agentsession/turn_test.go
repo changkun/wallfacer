@@ -76,14 +76,21 @@ func begin(t *testing.T, p *Runtime, thread string) *Turn {
 	return turn
 }
 
-// readLog returns the next output, or false when it has ended.
+// readLog returns the output up to the next words of the agent, or false when it has ended.
 func readLog(t *testing.T, r *livelog.Reader) (string, bool) {
 	t.Helper()
-	chunk, err := r.ReadChunk(t.Context())
-	if err != nil && !errors.Is(err, io.EOF) {
-		t.Fatal(err)
+	read := ""
+	for !strings.Contains(read, `"kind":"assistant"`) {
+		chunk, err := r.ReadChunk(t.Context())
+		if errors.Is(err, io.EOF) {
+			return read, false
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		read += string(chunk)
 	}
-	return string(chunk), err == nil
+	return read, true
 }
 
 func TestBeginGivesOutOneTurn(t *testing.T) {
@@ -115,6 +122,15 @@ func TestBeginGivesOutOneTurn(t *testing.T) {
 	begin(t, p, "t2").End()
 }
 
+// says is a line of an agent's program, and told what is passed on of its first one.
+func says(text string) string {
+	return `{"type":"assistant","message":{"content":[{"type":"text","text":"` + text + `"}]}}`
+}
+
+func told(text string) string {
+	return `{"kind":"system_init"}` + "\n" + `{"kind":"assistant","text":"` + text + `"}` + "\n"
+}
+
 func TestRunPassesTheOutputOn(t *testing.T) {
 	agent := newProcess()
 	agent.stderr, agent.code = "warning", 3
@@ -127,15 +143,15 @@ func TestRunPassesTheOutputOn(t *testing.T) {
 	live := p.LogReader("t1")
 
 	go func() {
-		_, _ = io.WriteString(agent.stdout, "hello")
-		if got, _ := readLog(t, live); got != "hello" {
+		_, _ = io.WriteString(agent.stdout, "noise\n"+says("hello")+"\n")
+		if got, _ := readLog(t, live); got != told("hello") {
 			t.Errorf("live output = %q", got)
 		}
 		_ = agent.stdout.Close()
 	}()
-	res, err := turn.Run(t.Context(), harness.Claude, harness.Request{Prompt: "hi"})
-	if err != nil || string(res.Stdout) != "hello" || string(res.Stderr) != "warning" || res.ExitCode != 3 {
-		t.Errorf("result = %q %q %d, err = %v", res.Stdout, res.Stderr, res.ExitCode, err)
+	reply, err := turn.Run(t.Context(), harness.Claude, harness.Request{Prompt: "hi"})
+	if err != nil || reply.Words() != "hello" || reply.Events() != told("hello") || string(reply.Stderr) != "warning" || reply.ExitCode != 3 {
+		t.Errorf("reply = %q %q %q %d, err = %v", reply.Words(), reply.Events(), reply.Stderr, reply.ExitCode, err)
 	}
 }
 
@@ -149,20 +165,20 @@ func TestSecondRunHasItsOwnOutput(t *testing.T) {
 	live := p.LogReader("")
 	for i, agent := range []*process{first, second} {
 		go func() {
-			_, _ = io.WriteString(agent.stdout, []string{"one", "two"}[i])
+			_, _ = io.WriteString(agent.stdout, says([]string{"one", "two"}[i]))
 			_ = agent.stdout.Close()
 		}()
 		if _, err := turn.Run(t.Context(), harness.Claude, harness.Request{}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if got, _ := readLog(t, live); got != "one" {
+	if got, _ := readLog(t, live); got != told("one") {
 		t.Errorf("the first output = %q", got)
 	}
 	if got, more := readLog(t, live); more {
 		t.Errorf("the first output goes on with %q", got)
 	}
-	if got, _ := readLog(t, p.LogReader("")); got != "two" {
+	if got, _ := readLog(t, p.LogReader("")); got != told("two") {
 		t.Errorf("the second output = %q", got)
 	}
 }
@@ -200,8 +216,8 @@ func TestInterrupt(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	_, _ = io.WriteString(first.stdout, "working")
-	if got, _ := readLog(t, live); got != "working" {
+	_, _ = io.WriteString(first.stdout, says("working")+"\n")
+	if got, _ := readLog(t, live); got != told("working") {
 		t.Errorf("live output = %q", got)
 	}
 	if p.Interrupt("t2") {

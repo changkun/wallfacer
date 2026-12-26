@@ -97,12 +97,63 @@ export interface AgentDefinition {
   prompt_tmpl?: string;
 }
 
+/**
+ * Event is one thing that an agent did, in a form that is the same for every program. As a
+ * line of JSON it is stored, sent to the console, and read again by [ReadEvents].
+ */
+export interface AgentEvent {
+  kind: AgentEventKind;
+  /** what the agent says or thinks, the result, or what went wrong */
+  text?: string;
+  /** of a tool that starts or ends */
+  tool?: AgentToolCall;
+  /** of a run that ends */
+  usage?: AgentUsage;
+  /** the program's own name for how a run ended */
+  subtype?: string;
+  stop_reason?: string;
+  session_id?: string;
+  /**
+   * Model is the one that the run was started with, or that wrote the text. Not every program
+   * names it.
+   */
+  model?: string;
+  /**
+   * Code and Detail belong to an error that this server reports and not the program: a name
+   * that does not change, and the cause in the words of the system.
+   */
+  code?: string;
+  detail?: string;
+}
+
+/** EventKind says what an event is. */
+export type AgentEventKind = '' | 'assistant' | 'error' | 'result' | 'system_init' | 'thinking' | 'tool_end' | 'tool_start';
+
 export interface AgentSessionStatus {
   running: boolean;
 }
 
 export interface AgentSessionStopped {
   stopped: boolean;
+}
+
+/** ToolCall is the use of a tool. */
+export interface AgentToolCall {
+  /** connects the start with the end */
+  id?: string;
+  name?: string;
+  input?: unknown;
+  /** of a use that failed */
+  error?: string;
+}
+
+/** Usage is what a run has used. InputTokens leaves out what came from the cache. */
+export interface AgentUsage {
+  input_tokens?: number;
+  output_tokens?: number;
+  cache_read_tokens?: number;
+  cache_creation_tokens?: number;
+  cost_usd?: number;
 }
 
 /** An Answer is what somebody said to an invitation. */
@@ -338,8 +389,8 @@ export interface ChatMessage {
   focused_spec?: string;
   /** task ID focused at the time (task-mode) */
   focused_task?: string;
-  /** raw NDJSON output (assistant only) */
-  raw_output?: string;
+  /** Events is what the agent did for its reply, see [harness.ReadEvents]. */
+  events?: string;
   /** Files came with what a person sent. */
   files?: AttachedFile[];
   /**

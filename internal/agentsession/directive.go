@@ -5,7 +5,6 @@ package agentsession
 
 import (
 	"cmp"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -14,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/spec"
 )
 
@@ -177,43 +175,6 @@ func tokenize(s string) []string {
 	return out
 }
 
-// assistantLines walks a stream-json NDJSON payload and returns
-// the assistant-authored text as an ordered list of lines. Only
-// `type: "assistant"` entries contribute; user messages, tool calls,
-// and system metadata are ignored. Each text content block is split on
-// newlines and concatenated in the order it appeared in the stream.
-func assistantLines(raw []byte) []string {
-	var lines []string
-	for rawLine := range strings.SplitSeq(string(raw), "\n") {
-		trimmed := strings.TrimSpace(rawLine)
-		if trimmed == "" || trimmed[0] != '{' {
-			continue
-		}
-		var obj struct {
-			Type    string `json:"type"`
-			Message struct {
-				Content []struct {
-					Type string `json:"type"`
-					Text string `json:"text"`
-				} `json:"content"`
-			} `json:"message"`
-		}
-		if err := json.Unmarshal([]byte(trimmed), &obj, jsonopt.Read); err != nil {
-			continue
-		}
-		if obj.Type != "assistant" {
-			continue
-		}
-		for _, c := range obj.Message.Content {
-			if c.Type != "text" || c.Text == "" {
-				continue
-			}
-			lines = append(lines, strings.Split(c.Text, "\n")...)
-		}
-	}
-	return lines
-}
-
 // ErrSpecNotListed means that the spec exists and only its row in
 // specs/README.md is missing.
 var ErrSpecNotListed = errors.New("specs/README.md could not be updated")
@@ -356,13 +317,15 @@ func CreateNamedSpec(message, workspace string, now time.Time) (rest, path strin
 	return strings.TrimLeft(rest, "\n"), d.Path, err
 }
 
-// CreateRequestedSpecs creates the specs that an agent asked for in its output,
+// CreateRequestedSpecs creates the specs that an agent asked for in what it said,
 // in the workspace. It returns a message for the chat about each that was not
 // created, or not listed. One that fails does not stop the others.
-func CreateRequestedSpecs(workspace string, raw []byte, focused string, now time.Time) []Message {
+func CreateRequestedSpecs(workspace string, said []string, focused string, now time.Time) []Message {
 	scanner := &directiveScanner{}
-	for _, line := range assistantLines(raw) {
-		scanner.scanLine(line)
+	for _, text := range said {
+		for line := range strings.SplitSeq(text, "\n") {
+			scanner.scanLine(line)
+		}
 	}
 	var problems []Message
 	for _, d := range scanner.found() {

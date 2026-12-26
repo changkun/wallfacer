@@ -4,7 +4,6 @@
 package handler
 
 import (
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,49 +12,31 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/constants"
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 )
 
 // TestRelayLiveChunks_KeepaliveBetweenLines is idle in the middle of a line, for
-// several keepalives, and once more after it. The line arrives in one piece,
-// raw or normalized, and the client got newlines while nothing else came.
+// several keepalives, and once more after it. The line arrives in one piece, and
+// the client got newlines while nothing else came.
 func TestRelayLiveChunks_KeepaliveBetweenLines(t *testing.T) {
 	t.Parallel()
-	const first, second = `{"type":"item.completed","item":{"type":"agent_`, `message","text":"whole"}}` + "\n"
-	codex, _ := harness.Lookup(harness.Codex)
-	for name, tc := range map[string]struct {
-		wrap func(w io.Writer) io.Writer
-		line string // what the client must find
-		idle int    // newlines sent beside it
-	}{
-		"raw":        {func(w io.Writer) io.Writer { return w }, first + second, 3},
-		"normalized": {func(w io.Writer) io.Writer { return &normalizingWriter{w: w, h: codex} }, `"text":"whole"`, 6},
-	} {
-		t.Run(name, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				log := livelog.New()
-				rec := httptest.NewRecorder()
-				idle := func() { time.Sleep(3*constants.SSEKeepaliveInterval + time.Second) }
-				go func() {
-					_, _ = log.Write([]byte(first))
-					idle()
-					_, _ = log.Write([]byte(second))
-					idle()
-					log.Close()
-				}()
-				relayLiveChunks(t.Context(), tc.wrap(rec), rec, log.NewReader())
-
-				got := rec.Body.String()
-				if !strings.Contains(got, tc.line) {
-					t.Errorf("sent %q, want the line %q in it", got, tc.line)
-				}
-				if n := strings.Count(got, "\n") - 1; n != tc.idle {
-					t.Errorf("sent %d newlines while idle, want %d: %q", n, tc.idle, got)
-				}
-			})
-		})
-	}
+	const first, second = `{"kind":"assistant","text`, `":"whole"}` + "\n"
+	synctest.Test(t, func(t *testing.T) {
+		log := livelog.New()
+		rec := httptest.NewRecorder()
+		idle := func() { time.Sleep(3*constants.SSEKeepaliveInterval + time.Second) }
+		go func() {
+			_, _ = log.Write([]byte(first))
+			idle()
+			_, _ = log.Write([]byte(second))
+			idle()
+			log.Close()
+		}()
+		relayLiveChunks(t.Context(), rec, rec, log.NewReader())
+		if got, want := rec.Body.String(), first+second+"\n\n\n"; got != want {
+			t.Errorf("sent %q, want %q", got, want)
+		}
+	})
 }
 
 // TestStreams_SendHeartbeatsWhileIdle has nothing to report. The console takes a

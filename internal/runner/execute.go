@@ -334,7 +334,7 @@ func (x *taskRun) keepCommits(turn int) error {
 // A test leaves the answer and the session of the work that it verifies.
 func (x *taskRun) keepAnswer(ctx context.Context, out *agentOutput) {
 	x.event(store.EventTypeOutput, map[string]string{
-		"result": out.Result, "stop_reason": out.StopReason, "session_id": out.SessionID,
+		"result": out.Answer, "stop_reason": out.StopReason, "session_id": out.SessionID,
 	})
 	if out.SessionID != "" {
 		x.session = out.SessionID
@@ -345,8 +345,8 @@ func (x *taskRun) keepAnswer(ctx context.Context, out *agentOutput) {
 	}
 	x.keepResult(ctx, out)
 	// The harness may have chosen the model itself.
-	if out.ObservedModel != "" && out.ObservedModel != x.env.ModelName {
-		x.env.ModelName = out.ObservedModel
+	if out.Model != "" && out.Model != x.env.ModelName {
+		x.env.ModelName = out.Model
 		x.setEnvironment(x.env)
 	}
 }
@@ -362,7 +362,7 @@ func (x *taskRun) keepResult(ctx context.Context, out *agentOutput) {
 			x.workChanged()
 		}
 		x.aside = false
-		x.setResult(out.Result, x.session, out.StopReason, x.turns)
+		x.setResult(out.Answer, x.session, out.StopReason, x.turns)
 	}
 	if x.mail == nil || !x.mail.owes() {
 		x.messagesRead()
@@ -519,7 +519,7 @@ func (x *taskRun) next(out *agentOutput) (goOn bool) {
 		return true
 	}
 	if x.testing {
-		x.finishTest(out.Result)
+		x.finishTest(out.Answer)
 		return false
 	}
 	x.wait()

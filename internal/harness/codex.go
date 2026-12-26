@@ -4,8 +4,10 @@
 package harness
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"fmt"
 	"io"
 	"strings"
 
@@ -72,185 +74,147 @@ type codexUsageLine struct {
 	CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
 }
 
-// codexEventLine captures the fields harness.Codex sniffs from codex's
-// native JSON event stream. Unknown fields are ignored.
-//
-// It also carries the top-level claude-shaped result fields (Result,
-// IsError, Subtype) so the parser can recognize the normalized result
-// envelope that its report gives (codex's final assistant message lives
-// in --output-last-message, not in the event stream) without a separate
-// claude-shaped decode pass.
-type codexEventLine struct {
+// codexLine is one line of the output, or the record of the report.
+type codexLine struct {
 	Type         string          `json:"type"`
-	SessionID    string          `json:"session_id,omitempty"`
-	ThreadID     string          `json:"thread_id,omitempty"`
-	StopReason   string          `json:"stop_reason,omitempty"`
-	TotalCostUSD *float64        `json:"total_cost_usd,omitzero"`
+	SessionID    string          `json:"session_id"`
+	ThreadID     string          `json:"thread_id"`
+	StopReason   string          `json:"stop_reason"`
+	TotalCostUSD float64         `json:"total_cost_usd"`
 	Usage        *codexUsageLine `json:"usage,omitzero"`
-	Result       string          `json:"result,omitempty"`
-	IsError      bool            `json:"is_error,omitzero"`
-	Subtype      string          `json:"subtype,omitempty"`
-	Item         jsontext.Value  `json:"item,omitzero"`
+	Result       string          `json:"result"` // of the report
+	IsError      bool            `json:"is_error"`
+	Subtype      string          `json:"subtype"`
+	Message      string          `json:"message"` // of an "error"
+	Error        jsontext.Value  `json:"error"`   // of a "turn.failed"
+	Item         *codexItem      `json:"item"`
 }
 
-// codexItem is the nested object on an item.* event. Codex's exec --json
-// stream wraps every thread item as {"type":"item.completed","item":{...}};
-// the item's own "type" field discriminates the kind (agent_message,
-// reasoning, command_execution, file_change, mcp_tool_call, web_search,
-// todo_list, error). See takopi.dev's exec-json cheatsheet and
-// openai/codex codex-rs.
+// codexItem is a part of the work, which has a line when it starts and one when it is complete.
 type codexItem struct {
-	ID               string `json:"id"`
-	Type             string `json:"type"`
-	Text             string `json:"text"`
-	Command          string `json:"command"`
-	AggregatedOutput string `json:"aggregated_output"`
-	ExitCode         *int   `json:"exit_code"`
-	Status           string `json:"status"`
+	ID               string           `json:"id"`
+	Type             string           `json:"type"`
+	Text             string           `json:"text"`
+	Message          string           `json:"message"` // of an "error"
+	Command          string           `json:"command"`
+	AggregatedOutput string           `json:"aggregated_output"`
+	Status           string           `json:"status"`
+	Query            string           `json:"query"`
+	Tool             string           `json:"tool"`
+	Arguments        jsontext.Value   `json:"arguments"`
+	Error            jsontext.Value   `json:"error"`
+	Changes          []codexFileState `json:"changes"`
 }
 
-// ParseEvent maps one NDJSON line of codex output to a canonical Event.
-// Codex emits dot-namespaced event types (thread.*, turn.*, item.*); this
-// adapter recognizes the high-leverage ones, plus the normalized result
-// envelope that its report gives (a typeless line carrying the final
-// message text from --output-last-message). Unrecognised lines fall
-// through to KindUnknown.
-func (codexHarness) ParseEvent(raw []byte) (Event, error) {
-	var evt Event
+type codexFileState struct {
+	Path string `json:"path"`
+}
 
-	var line codexEventLine
-	if err := json.Unmarshal(raw, &line, jsonopt.Read); err != nil {
-		//nolint:nilerr // a line that does not parse is an unknown event
-		return evt, nil
+// Events implements [Harness].
+func (codexHarness) Events(raw []byte) []Event {
+	var line codexLine
+	if json.Unmarshal(raw, &line, jsonopt.Read) != nil {
+		return nil
 	}
-
-	if line.SessionID != "" {
-		evt.SessionID = line.SessionID
-	} else if line.ThreadID != "" {
-		evt.SessionID = line.ThreadID
-	}
-
-	usageFrom := func() *Usage {
-		// total_cost_usd is independent of the token usage object; surface
-		// a Usage carrying cost even when token counts are absent.
-		if line.Usage == nil && line.TotalCostUSD == nil {
-			return nil
-		}
-		u := &Usage{}
-		if line.Usage != nil {
-			cacheRead := line.Usage.CacheReadInputTokens
-			if cacheRead == 0 {
-				cacheRead = line.Usage.CachedInputTokens
-			}
-			u.InputTokens = line.Usage.InputTokens
-			u.OutputTokens = line.Usage.OutputTokens
-			u.CacheCreationTokens = line.Usage.CacheCreationInputTokens
-			u.CacheReadTokens = cacheRead
-		}
-		if line.TotalCostUSD != nil {
-			u.CostUSD = *line.TotalCostUSD
-		}
-		return u
-	}
-
+	e := Event{SessionID: cmp.Or(line.SessionID, line.ThreadID)}
 	switch {
 	case line.Type == "thread.started":
-		evt.Kind = KindSystemInit
-	case line.Type == "turn.completed":
-		evt.Kind = KindResult
-		evt.StopReason = line.StopReason
-		if evt.StopReason == "" {
-			evt.StopReason = "end_turn"
+		e.Kind = KindSystemInit
+	case line.Type == "item.started" || line.Type == "item.completed":
+		if line.Item != nil {
+			return line.Item.events(line.Type == "item.completed")
 		}
-		evt.Text = line.Result
-		evt.Subtype = line.Subtype
-		evt.Usage = usageFrom()
+	case line.Type == "turn.failed":
+		e.Kind, e.Text = KindError, messageIn(line.Error)
+	case line.Type == "error":
+		e.Kind, e.Text = KindError, line.Message
+	case line.Type == "turn.completed" || line.Type == "result",
+		line.Type == "" && (line.Result != "" || line.StopReason != "" || e.SessionID != "" || line.IsError):
+		e.Kind, e.Text, e.Subtype, e.StopReason = KindResult, line.Result, line.Subtype, line.StopReason
+		if line.Type == "turn.completed" {
+			e.StopReason = cmp.Or(e.StopReason, "end_turn")
+		}
 		if line.IsError {
-			evt.Kind = KindError
+			e.Kind = KindError
 		}
-	case strings.HasPrefix(line.Type, "item."):
-		// Items cover assistant messages, reasoning, command executions, file
-		// changes, etc. Key on item.completed so each item yields exactly one
-		// event (item.started / item.updated are intermediate and left
-		// KindUnknown). codexParseItem fills evt from the nested item.
-		if line.Type == "item.completed" {
-			codexParseItem(&evt, line.Item)
-		}
-	case line.Type == "turn.failed" || line.Type == "error":
-		evt.Kind = KindError
-	case line.Type == "result" || (line.Type == "" &&
-		(line.Result != "" || line.StopReason != "" || line.SessionID != "" || line.IsError)):
-		// Normalized result envelope (claude-shaped, typeless or
-		// type:"result") given by the report with the final
-		// message recovered from --output-last-message. Recognized so the
-		// codex harness owns parsing of its own normalized output.
-		evt.Kind = KindResult
-		evt.StopReason = line.StopReason
-		evt.Text = line.Result
-		evt.Subtype = line.Subtype
-		evt.Usage = usageFrom()
-		if line.IsError {
-			evt.Kind = KindError
-		}
+		e.Usage = line.used()
 	}
-	return evt, nil
+	return []Event{e}
 }
 
-// codexParseItem fills evt from the nested item of an item.completed event.
-// One item → one canonical Event:
-//   - agent_message → KindAssistantText (item.text)
-//   - reasoning     → KindThinking (item.text)
-//   - command_execution → KindToolCallEnd (command as input, aggregated_output
-//     as output, an error when status=="failed")
-//   - file_change / mcp_tool_call / web_search → KindToolCallEnd with the raw
-//     item as the call detail (generic v1 — no per-subtype summary)
-//   - error → KindError
-//
-// An unrecognised item with text degrades to assistant text; otherwise it is
-// left KindUnknown (dropped from the normalized view).
-func codexParseItem(evt *Event, rawItem jsontext.Value) {
-	var it codexItem
-	if err := json.Unmarshal(rawItem, &it, jsonopt.Read); err != nil {
-		return
+// used returns what the run has used. Codex counts what came from the cache as a part of the
+// input. The cost stands beside the tokens, and may come without them.
+func (l codexLine) used() *Usage {
+	if l.Usage == nil && l.TotalCostUSD == 0 {
+		return nil
+	}
+	used := &Usage{CostUSD: l.TotalCostUSD}
+	if u := l.Usage; u != nil {
+		used.InputTokens = max(u.InputTokens-u.CachedInputTokens, 0)
+		used.OutputTokens = u.OutputTokens
+		used.CacheReadTokens = cmp.Or(u.CacheReadInputTokens, u.CachedInputTokens)
+		used.CacheCreationTokens = u.CacheCreationInputTokens
+	}
+	return used
+}
+
+// events returns what the item says when it starts, which is only something for a tool, or
+// when it is complete.
+func (it codexItem) events(complete bool) []Event {
+	kind := KindToolCallStart
+	if complete {
+		kind = KindToolCallEnd
+	}
+	failed := ""
+	if complete && it.Status == "failed" {
+		failed = cmp.Or(messageIn(it.Error), it.AggregatedOutput, "failed")
 	}
 	switch it.Type {
-	case "agent_message":
-		evt.Kind = KindAssistantText
-		evt.Text = it.Text
-	case "reasoning":
-		evt.Kind = KindThinking
-		evt.Text = it.Text
 	case "command_execution":
-		evt.Kind = KindToolCallEnd
-		tc := &ToolCall{ID: it.ID, Name: "shell"}
-		if input, err := json.Marshal(map[string]string{"command": it.Command}, jsonopt.Write); err == nil {
-			tc.Input = input
+		return []Event{{Kind: kind, Tool: &ToolCall{ID: it.ID, Name: it.Type, Input: inputOf("command", bareCommand(it.Command)), Error: failed}}}
+	case "web_search":
+		return []Event{{Kind: kind, Tool: &ToolCall{ID: it.ID, Name: it.Type, Input: inputOf("query", it.Query), Error: failed}}}
+	case "mcp_tool_call":
+		return []Event{{Kind: kind, Tool: &ToolCall{ID: it.ID, Name: cmp.Or(it.Tool, it.Type), Input: it.Arguments, Error: failed}}}
+	case "file_change":
+		var events []Event
+		for i, change := range it.Changes {
+			events = append(events, Event{Kind: kind, Tool: &ToolCall{
+				ID: fmt.Sprintf("%s/%d", it.ID, i), Name: it.Type, Input: inputOf("file_path", change.Path), Error: failed,
+			}})
 		}
-		if it.AggregatedOutput != "" {
-			if out, err := json.Marshal(it.AggregatedOutput, jsonopt.Write); err == nil {
-				tc.Output = out
-			}
-		}
-		if it.Status == "failed" {
-			if it.AggregatedOutput != "" {
-				tc.Error = it.AggregatedOutput
-			} else {
-				tc.Error = "command failed"
-			}
-		}
-		evt.Tool = tc
-	case "file_change", "mcp_tool_call", "web_search":
-		evt.Kind = KindToolCallEnd
-		evt.Tool = &ToolCall{ID: it.ID, Name: it.Type, Input: rawItem}
-	case "error":
-		evt.Kind = KindError
-		evt.Text = it.Text
-	default:
-		if it.Text != "" {
-			evt.Kind = KindAssistantText
-			evt.Text = it.Text
-		}
+		return events
 	}
+	switch {
+	case !complete:
+		return nil
+	case it.Type == "reasoning":
+		return []Event{{Kind: KindThinking, Text: it.Text}}
+	case it.Type == "error":
+		return []Event{{Kind: KindError, Text: cmp.Or(it.Message, it.Text)}}
+	case it.Text != "": // an agent_message, or something that is not known yet
+		return []Event{{Kind: KindAssistantText, Text: it.Text}}
+	}
+	return nil
+}
+
+// bareCommand returns a command without the shell that codex runs it in.
+func bareCommand(command string) string {
+	command = strings.TrimSpace(command)
+	for _, shell := range []string{"/bin/bash -lc ", "/bin/zsh -lc ", "bash -lc ", "zsh -lc "} {
+		rest, ok := strings.CutPrefix(command, shell)
+		if !ok {
+			continue
+		}
+		rest = strings.TrimSpace(rest)
+		for _, quote := range []string{"'", `"`} {
+			if len(rest) >= 2 && strings.HasPrefix(rest, quote) && strings.HasSuffix(rest, quote) {
+				return strings.NewReplacer(`\'`, "'", `\"`, `"`).Replace(rest[1 : len(rest)-1])
+			}
+		}
+		return rest
+	}
+	return command
 }
 
 // Program implements [Harness].

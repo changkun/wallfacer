@@ -432,7 +432,7 @@ func TestEdge_SummaryThatFails(t *testing.T) {
 		}
 	}
 	check("no agent activity")
-	if err := b.store.SaveTurnOutput(context.Background(), task.ID, 1, []byte(says("done").Stdout), nil); err != nil {
+	if err := b.store.SaveTurnOutput(context.Background(), task.ID, 1, store.TurnOutput{Stdout: []byte(says("done").Stdout)}); err != nil {
 		t.Fatal(err)
 	}
 	check("oversight agent")

@@ -42,7 +42,7 @@ func (r *Runner) AssessDrift(ctx context.Context, specBody string, affects, chan
 	if err != nil {
 		return spec.DriftVerdict{}, err
 	}
-	return parseDriftVerdict(out.Result)
+	return parseDriftVerdict(out.Answer)
 }
 
 // parseDriftVerdict extracts a DriftVerdict JSON object from agent output,

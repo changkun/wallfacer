@@ -14,7 +14,6 @@ package harness
 import (
 	"context"
 	"os/exec"
-	"strings"
 	"testing"
 	"time"
 )
@@ -54,32 +53,12 @@ func TestPi_Integration_OneShot(t *testing.T) {
 		t.Skipf("pi run failed (likely no provider auth/network): %v", runErr)
 	}
 
-	var terminal *Event
-	var sessionID string
-	for line := range strings.SplitSeq(string(out), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || line[0] != '{' {
-			continue
-		}
-		evt, perr := h.ParseEvent([]byte(line))
-		if perr != nil {
-			t.Fatalf("ParseEvent: %v", perr)
-		}
-		if evt.SessionID != "" {
-			sessionID = evt.SessionID
-		}
-		if evt.Kind == KindResult || evt.Kind == KindError {
-			e := evt
-			terminal = &e
-		}
-	}
-	if terminal == nil {
-		t.Fatalf("no terminal KindResult event in pi output:\n%s", out)
-	}
-	if terminal.Kind == KindError {
-		t.Fatalf("pi returned an error result: %+v", terminal)
-	}
-	if sessionID == "" {
-		t.Error("terminal result carried no session id")
+	switch got := Read(h.ID(), string(out)); {
+	case !got.Ended:
+		t.Fatalf("no result in the output of pi:\n%s", out)
+	case got.Failed:
+		t.Fatalf("pi returned an error: %s", got.Answer)
+	case got.SessionID == "":
+		t.Error("the result carried no session id")
 	}
 }

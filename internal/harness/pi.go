@@ -4,6 +4,7 @@
 package harness
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"strings"
@@ -77,22 +78,22 @@ func (piHarness) Launch(req Request) (Command, error) {
 	return Command{Args: append(argv, req.orGoOn())}, nil
 }
 
-// piTextContent is one block of a pi message's content array. Only text
-// blocks (Type=="text") carry assistant prose; thinking and tool-call blocks
-// unmarshal here with an empty Text and are ignored by piMessageText.
-type piTextContent struct {
-	Type string `json:"type"`
-	Text string `json:"text"`
+// piBlock is a part of a message.
+type piBlock struct {
+	Type     string `json:"type"`
+	Text     string `json:"text"`
+	Thinking string `json:"thinking"`
 }
 
-// piUsage is the token accounting attached to each assistant message. Field
-// names are pi's: input / output / cacheRead / cacheWrite. The nested cost
-// object is not surfaced (Capabilities reports EmitsCost=false).
+// piUsage is what one answer of the model has used.
 type piUsage struct {
 	Input      int `json:"input"`
 	Output     int `json:"output"`
 	CacheRead  int `json:"cacheRead"`
 	CacheWrite int `json:"cacheWrite"`
+	Cost       struct {
+		Total float64 `json:"total"`
+	} `json:"cost"`
 }
 
 // piMessage is the pi message envelope. Content is kept raw because its
@@ -106,6 +107,16 @@ type piMessage struct {
 	Usage      *piUsage       `json:"usage"`
 	StopReason string         `json:"stopReason"`
 	Error      string         `json:"errorMessage"`
+	Model      string         `json:"model"`
+}
+
+// blocks returns the parts of a message. That of a person may be only a text.
+func (m piMessage) blocks() []piBlock {
+	var blocks []piBlock
+	if json.Unmarshal(m.Content, &blocks, jsonopt.Read) != nil {
+		return nil
+	}
+	return blocks
 }
 
 // piLine captures the fields harness.Pi sniffs from pi's --mode json output.
@@ -118,99 +129,84 @@ type piLine struct {
 	Args       jsontext.Value `json:"args"`
 	Result     jsontext.Value `json:"result"`
 	IsError    bool           `json:"isError"`
-	Message    *piMessage     `json:"message"`  // message_* events
-	Messages   []piMessage    `json:"messages"` // agent_end
+	Message    *piMessage     `json:"message"`   // message_* events
+	Messages   []piMessage    `json:"messages"`  // agent_end
+	WillRetry  bool           `json:"willRetry"` // agent_end, when pi tries again by itself
 }
 
-// ParseEvent maps one JSON line of pi's --mode json output to a canonical
-// Event. Unrecognised lines yield Event{Kind: KindUnknown}.
-func (piHarness) ParseEvent(raw []byte) (Event, error) {
-	var evt Event
-
+// Events implements [Harness].
+func (piHarness) Events(raw []byte) []Event {
 	var line piLine
-	if err := json.Unmarshal(raw, &line, jsonopt.Read); err != nil {
-		//nolint:nilerr // a line that does not parse is an unknown event
-		return evt, nil
+	if json.Unmarshal(raw, &line, jsonopt.Read) != nil {
+		return nil
 	}
-
 	switch line.Type {
 	case "session":
-		// First line: the session header. `id` is the session id pi reuses
-		// for --session resume.
-		evt.Kind = KindSystemInit
-		evt.SessionID = line.ID
+		return []Event{{Kind: KindSystemInit, SessionID: line.ID}}
 	case "tool_execution_start":
-		evt.Kind = KindToolCallStart
-		evt.Tool = &ToolCall{ID: line.ToolCallID, Name: line.ToolName, Input: line.Args}
+		return []Event{{Kind: KindToolCallStart, Tool: &ToolCall{ID: line.ToolCallID, Name: line.ToolName, Input: line.Args}}}
 	case "tool_execution_end":
-		evt.Kind = KindToolCallEnd
-		evt.Tool = &ToolCall{ID: line.ToolCallID, Name: line.ToolName, Output: line.Result}
+		tool := &ToolCall{ID: line.ToolCallID, Name: line.ToolName}
 		if line.IsError {
-			evt.Tool.Error = string(line.Result)
+			tool.Error = cmp.Or(messageIn(line.Result), "failed")
 		}
+		return []Event{{Kind: KindToolCallEnd, Tool: tool}}
 	case "message_end":
-		// A completed message. Only assistant messages carry prose worth
-		// surfacing; the accumulator keeps the last non-empty text.
 		if line.Message != nil && line.Message.Role == "assistant" {
-			evt.Kind = KindAssistantText
-			evt.Text = piMessageText(line.Message)
+			return piMessageEvents(*line.Message)
 		}
 	case "agent_end":
-		// Terminal event. Synthesize the canonical result from the last
-		// assistant message: its text, stop reason, and usage.
-		evt.Kind = KindResult
-		if msg := piLastAssistant(line.Messages); msg != nil {
-			evt.Text = piMessageText(msg)
-			evt.StopReason = msg.StopReason
-			if msg.StopReason == "error" || msg.StopReason == "aborted" {
-				evt.Kind = KindError
-				if msg.Error != "" {
-					evt.Text = msg.Error
-				}
-			}
-			if msg.Usage != nil {
-				evt.Usage = &Usage{
-					InputTokens:         msg.Usage.Input,
-					OutputTokens:        msg.Usage.Output,
-					CacheReadTokens:     msg.Usage.CacheRead,
-					CacheCreationTokens: msg.Usage.CacheWrite,
-				}
-			}
-		}
-	}
-	return evt, nil
-}
-
-// piMessageText concatenates the text blocks of a pi message, skipping
-// thinking and tool-call blocks.
-func piMessageText(msg *piMessage) string {
-	if msg == nil || len(msg.Content) == 0 {
-		return ""
-	}
-	var blocks []piTextContent
-	if err := json.Unmarshal(msg.Content, &blocks, jsonopt.Read); err != nil {
-		// Content is a plain string (user messages), not assistant prose.
-		return ""
-	}
-	var out strings.Builder
-	for _, c := range blocks {
-		if c.Type == "text" {
-			out.WriteString(c.Text)
-		}
-	}
-	return out.String()
-}
-
-// piLastAssistant returns the last assistant message in msgs, or nil. pi's
-// agent_end lists the full conversation; the final assistant turn holds the
-// run's terminal text, stop reason, and usage.
-func piLastAssistant(msgs []piMessage) *piMessage {
-	for i := len(msgs) - 1; i >= 0; i-- {
-		if msgs[i].Role == "assistant" {
-			return &msgs[i]
+		if !line.WillRetry {
+			return []Event{piResult(line.Messages)}
 		}
 	}
 	return nil
+}
+
+// piMessageEvents returns what the agent thinks and says in a message. The tools in it have
+// lines of their own.
+func piMessageEvents(msg piMessage) []Event {
+	var events []Event
+	for _, block := range msg.blocks() {
+		switch {
+		case block.Type == "text" && block.Text != "":
+			events = append(events, Event{Kind: KindAssistantText, Text: block.Text, Model: msg.Model})
+		case block.Type == "thinking" && block.Thinking != "":
+			events = append(events, Event{Kind: KindThinking, Text: block.Thinking, Model: msg.Model})
+		}
+	}
+	return events
+}
+
+// piResult returns the end of a run from its messages: the last one of the agent has the
+// answer, and each says what it has used.
+func piResult(messages []piMessage) Event {
+	e := Event{Kind: KindResult}
+	var used Usage
+	for _, msg := range messages {
+		if msg.Role != "assistant" {
+			continue
+		}
+		var text strings.Builder
+		for _, block := range msg.blocks() {
+			if block.Type == "text" {
+				text.WriteString(block.Text)
+			}
+		}
+		e.Kind, e.Text, e.StopReason = KindResult, text.String(), msg.StopReason
+		if msg.StopReason == "error" || msg.StopReason == "aborted" {
+			e.Kind, e.Text = KindError, cmp.Or(msg.Error, e.Text)
+		}
+		if u := msg.Usage; u != nil {
+			e.Usage = &used
+			used.InputTokens += u.Input
+			used.OutputTokens += u.Output
+			used.CacheReadTokens += u.CacheRead
+			used.CacheCreationTokens += u.CacheWrite
+			used.CostUSD += u.Cost.Total
+		}
+	}
+	return e
 }
 
 // Program implements [Harness].

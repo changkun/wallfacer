@@ -168,33 +168,6 @@ func TestDirectiveScanner_NoPathDirectiveDropped(t *testing.T) {
 // assistantLines — NDJSON text extraction.
 // ---------------------------------------------------------------------------
 
-func TestAssistantLines_TextBlocksInOrder(t *testing.T) {
-	raw := []byte(`{"type":"system","session_id":"s"}
-{"type":"assistant","message":{"content":[{"type":"text","text":"hello\nworld"}]}}
-{"type":"assistant","message":{"content":[{"type":"text","text":"more\nstuff"}]}}
-{"type":"result","result":"hello\nworld\nmore\nstuff"}
-`)
-	got := assistantLines(raw)
-	want := []string{"hello", "world", "more", "stuff"}
-	if len(got) != len(want) {
-		t.Fatalf("got %d lines, want %d (%q)", len(got), len(want), got)
-	}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Errorf("line %d = %q, want %q", i, got[i], want[i])
-		}
-	}
-}
-
-func TestAssistantLines_SkipsNonTextBlocks(t *testing.T) {
-	raw := []byte(`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1"}]}}
-{"type":"assistant","message":{"content":[{"type":"text","text":"only this"}]}}`)
-	got := assistantLines(raw)
-	if len(got) != 1 || got[0] != "only this" {
-		t.Errorf("got %q, want [\"only this\"]", got)
-	}
-}
-
 // ---------------------------------------------------------------------------
 // scaffoldDirective / processDirectives — file-system integration.
 // ---------------------------------------------------------------------------
@@ -267,8 +240,8 @@ func TestScaffoldDirective_InvalidPathReturnsError(t *testing.T) {
 func TestCreateRequestedSpecs(t *testing.T) {
 	ws := t.TempDir()
 	spectest.Write(t, ws, "specs/local/taken.md", "x")
-	const raw = `{"type":"assistant","message":{"content":[{"type":"text","text":"/spec-new specs/local/taken.md\n/spec-new specs/local/free.md\nBody."}]}}`
-	problems := CreateRequestedSpecs(ws, []byte(raw), "focus.md", time.Now())
+	said := []string{"/spec-new specs/local/taken.md\n/spec-new specs/local/free.md", "Body."}
+	problems := CreateRequestedSpecs(ws, said, "focus.md", time.Now())
 	if len(problems) != 1 || problems[0].Role != "system" || problems[0].FocusedSpec != "focus.md" ||
 		!strings.Contains(problems[0].Content, "specs/local/taken.md, because this file exists already") {
 		t.Errorf("messages = %+v, want one about the spec that exists", problems)

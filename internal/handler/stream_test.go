@@ -5,6 +5,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -24,53 +25,6 @@ import (
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
-// --- parseTurnNumber ---
-
-func TestParseTurnNumber_ValidJSON(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name     string
-		filename string
-		want     int
-	}{
-		{"simple json", "turn-0001.json", 1},
-		{"zero padded", "turn-0042.json", 42},
-		{"three digits", "turn-100.json", 100},
-		{"stderr txt", "turn-0001.stderr.txt", 1},
-		{"turn 0", "turn-0000.json", 0},
-		{"large turn", "turn-9999.json", 9999},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			got := parseTurnNumber(tc.filename)
-			if got != tc.want {
-				t.Errorf("parseTurnNumber(%q) = %d, want %d", tc.filename, got, tc.want)
-			}
-		})
-	}
-}
-
-func TestParseTurnNumber_Invalid(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name     string
-		filename string
-	}{
-		{"no dot", "turn-0001"},
-		{"not a turn file", "output.json"},
-		{"empty string", ""},
-		{"just dot", "turn-.json"},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			got := parseTurnNumber(tc.filename)
-			if got != 0 {
-				t.Errorf("parseTurnNumber(%q) = %d, want 0", tc.filename, got)
-			}
-		})
-	}
-}
-
 // TestStreamLogs_StoredTurns sends the stored turns of the phase that was asked
 // for, without empty ones and without other files.
 func TestStreamLogs_StoredTurns(t *testing.T) {
@@ -84,6 +38,7 @@ func TestStreamLogs_StoredTurns(t *testing.T) {
 	for name, content := range map[string]string{
 		"turn-0001.json":       "one",
 		"turn-0002.json":       "two",
+		"turn-0003.json":       "",
 		"turn-0003.stderr.txt": "three",
 		"turn-0004.json":       " \n ",
 		"turn-0005.log":        "another file",
@@ -93,23 +48,17 @@ func TestStreamLogs_StoredTurns(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	stored, err := f.store.ListBlobs(id, "outputs/turn-")
-	if err != nil {
+	if err := errors.Join(f.store.UpdateTaskTurns(t.Context(), id, 2), f.store.UpdateTaskTestRun(t.Context(), id, true, "")); err != nil {
 		t.Fatal(err)
 	}
-	for _, tc := range []struct {
-		turns turnRange
-		want  string
-	}{
-		{turnRange{}, "one\ntwo\nthree\n"},
-		{turnRange{last: 2}, "one\ntwo\n"},
-		{turnRange{after: 2}, "three\n"},
-		{turnRange{after: 3}, ""},
+	logs := func(w http.ResponseWriter, r *http.Request) { f.h.StreamLogs(w, r, id) }
+	for _, tc := range []struct{ target, want string }{
+		{"/logs", "one\ntwo\nthree\n"},
+		{"/logs?phase=impl", "one\ntwo\n"},
+		{"/logs?phase=test", "three\n"},
 	} {
-		var out strings.Builder
-		wrote, err := writeTurns(&out, f.store, id, stored, tc.turns)
-		if err != nil || wrote != (tc.want != "") || out.String() != tc.want {
-			t.Errorf("turns %+v = %q (%v, %v), want %q", tc.turns, out.String(), wrote, err, tc.want)
+		if got := callRoute(t, logs, http.MethodGet, tc.target, "").Body.String(); got != tc.want {
+			t.Errorf("%s = %q, want %q", tc.target, got, tc.want)
 		}
 	}
 }
@@ -124,7 +73,7 @@ func TestStreamLogs_UnreadableOutput(t *testing.T) {
 	id := uuid.MustParse(seedTask(t, f.store, store.TaskStatusDone))
 	replaceWithFile(t, filepath.Join(f.store.DataDir(), id.String(), "outputs"))
 	logs := func(w http.ResponseWriter, r *http.Request) { f.h.StreamLogs(w, r, id) }
-	for _, target := range []string{"/logs", "/logs?format=normalized"} {
+	for _, target := range []string{"/logs", "/logs?format=events"} {
 		wantResponse(t, callRoute(t, logs, http.MethodGet, target, ""), http.StatusInternalServerError, "task_log_unreadable")
 	}
 }

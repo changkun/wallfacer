@@ -171,7 +171,7 @@ func (x *taskRun) runInProcess(ctx context.Context) {
 		return
 	}
 
-	x.mail.endTurn(ctx, x.turns+1, &agentOutput{Result: res.Final})
+	x.mail.endTurn(ctx, x.turns+1, &agentOutput{Output: harness.Output{Answer: res.Final}})
 	x.keepGraph(res)
 	x.messagesRead()
 	next, err := x.endTurn()

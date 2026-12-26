@@ -14,6 +14,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
@@ -47,6 +48,16 @@ func (*errorSessionHandle) Stderr() io.ReadCloser {
 func (h *errorSessionHandle) Wait() (int, error) { return h.code, nil }
 func (*errorSessionHandle) Kill() error          { return nil }
 func (*errorSessionHandle) Name() string         { return "test-error-session" }
+
+// failed reports whether events tell of an error.
+func failed(events []byte) bool {
+	for e := range harness.ReadEvents(events) {
+		if e.Kind == harness.KindError && e.Text != "" {
+			return true
+		}
+	}
+	return false
+}
 
 func TestAgentSessionFailuresAreStreamedAndPersisted(t *testing.T) {
 	t.Parallel()
@@ -91,14 +102,14 @@ func TestAgentSessionFailuresAreStreamedAndPersisted(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if !agentsession.IsErrorResult(raw) {
+			if !failed(raw) {
 				t.Fatal("failed agent produced no visible error frame")
 			}
 			messages, err := activeThreadStore(t, h.agentSession).Messages()
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(messages) != 2 || messages[1].Role != "assistant" || !agentsession.IsErrorResult([]byte(messages[1].RawOutput)) {
+			if len(messages) != 2 || messages[1].Role != "assistant" || !failed([]byte(messages[1].Events)) {
 				t.Fatal("error disappears when conversation reloads")
 			}
 		})

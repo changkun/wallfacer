@@ -259,7 +259,7 @@ func (r *Runner) GenerateCommitMessage(ctx context.Context, data prompts.CommitD
 	if err != nil {
 		return "", err
 	}
-	return commitMessageIn(out.Result)
+	return commitMessageIn(out.Answer)
 }
 
 // commitMessageIn returns the commit message in an agent's answer.

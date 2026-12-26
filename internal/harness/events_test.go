@@ -1,0 +1,289 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package harness
+
+import (
+	"bytes"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// tell returns the events that a listener writes about an output, one short line each.
+func tell(t *testing.T, program ID, output string) (Output, []string) {
+	t.Helper()
+	var written bytes.Buffer
+	l := Listen(program, &written)
+	for piece := range slices.Chunk([]byte(output), 7) { // lines arrive in pieces
+		if n, err := l.Write(piece); n != len(piece) || err != nil {
+			t.Fatalf("a listener took %d of %d bytes: %v", n, len(piece), err)
+		}
+	}
+	l.End()
+	var told []string
+	for e := range ReadEvents(written.Bytes()) {
+		line := string(e.Kind)
+		if e.Tool != nil {
+			line += " " + e.Tool.Name
+			if e.Kind == KindToolCallStart || e.Tool.Error == "" {
+				line += " " + string(e.Tool.Input)
+			}
+			if e.Tool.Error != "" {
+				line += "failed: " + strings.TrimSpace(e.Tool.Error)
+			}
+		}
+		if e.Text != "" {
+			line += ": " + e.Text
+		}
+		told = append(told, strings.TrimSpace(line))
+	}
+	return l.Output, told
+}
+
+// TestPrograms checks that every program tells its runs in the same words, with a recording
+// of each. An adapter for another program needs one here.
+func TestPrograms(t *testing.T) {
+	t.Parallel()
+	const files = "Files in `/private/tmp/cursor-fixture`"
+	recordings := map[ID][]struct {
+		file string
+		told []string // up to a cut in long lines
+		want Output   // without what is in told
+	}{
+		Claude: {{"headless-run.ndjson", []string{
+			"system_init",
+			"thinking: I should list the directory first.",
+			"assistant: Let me look.",
+			`tool_start Bash {"command":"ls","description":"List the files"}`,
+			"tool_end",
+			`tool_start Read {"file_path":"/private/tmp/fixture/nope"}`,
+			"tool_end failed: File does not exist.",
+			"assistant: There is one file.",
+			"result: There is one file.",
+		}, Output{
+			SessionID: "5b0c7a52-9d0e-4c1b-8f0a-7f6f3a1f2c11", StopReason: "end_turn", Model: "claude-opus-4-6[1m]",
+			Usage: Usage{InputTokens: 100, OutputTokens: 50, CacheReadTokens: 5, CacheCreationTokens: 10, CostUSD: 0.05},
+		}}},
+		Codex: {{"headless-run.ndjson", []string{
+			"system_init",
+			"thinking: I should list the directory, then read the missing file to confirm.",
+			`tool_end Bash {"command":"ls -la /private/tmp/codex-fixture"}`,
+			"tool_end Bashfailed: cat: nope: No such file or directory",
+			"assistant: There is one file: `a.txt` (6 bytes). The second file does not exist.",
+			"result",
+			"result: There is one file: `a.txt` (6 bytes). The second file does not exist.",
+		}, Output{
+			SessionID: "0199a1b2-c3d4-7e8f-9012-3456789abcde", StopReason: "end_turn",
+			Usage: Usage{InputTokens: 940, OutputTokens: 72, CacheReadTokens: 300},
+		}}},
+		Cursor: {{"headless-run.ndjson", []string{
+			"system_init",
+			`tool_start Bash {"command":"ls -la /private/tmp/cursor-fixture"`,
+			`tool_end Bash {"command":"ls -la /private/tmp/cursor-fixture"`,
+			"assistant: " + files,
+			"result: " + files,
+		}, Output{
+			SessionID: "4376b17a-1161-4246-a252-5025fb693464",
+			Usage:     Usage{InputTokens: 5152, OutputTokens: 185, CacheReadTokens: 19776},
+		}}},
+		OpenCode: {{"success.jsonl", []string{
+			"system_init", "assistant: Hello! Done.", "result: Hello! Done.",
+		}, Output{
+			SessionID: "ses_abc123", StopReason: "end_turn",
+			Usage: Usage{InputTokens: 1200, OutputTokens: 85, CacheReadTokens: 900, CacheCreationTokens: 300, CostUSD: 0.0042},
+		}}, {"tool-calls.jsonl", []string{
+			"system_init",
+			`tool_end Bash {"command":"ls"}`,
+			"tool_end Bashfailed: cat: nope: No such file or directory",
+			"assistant: Listed the directory; the second file was missing.",
+			"thinking: thinking about the directory listing",
+			"result: Listed the directory; the second file was missing.",
+		}, Output{
+			SessionID: "ses_tools", StopReason: "end_turn",
+			Usage: Usage{InputTokens: 540, OutputTokens: 40, CostUSD: 0.0011},
+		}}},
+		Pi: {{"headless-run.ndjson", []string{
+			"system_init",
+			"assistant: Let me list the files.",
+			`tool_start Bash {"command":"ls -la /private/tmp/pi-fixture"}`,
+			"tool_end Bash",
+			"assistant: There is one file: a.txt (6 bytes).",
+			"result: There is one file: a.txt (6 bytes).",
+		}, Output{
+			SessionID: "7f1c0e2a-3b4d-4a5e-9c6f-1a2b3c4d5e6f", StopReason: "stop", Model: "claude-sonnet-4-5",
+			Usage: Usage{InputTokens: 2520, OutputTokens: 98, CacheReadTokens: 1200, CacheCreationTokens: 12},
+		}}},
+	}
+	for _, id := range All() {
+		if InProcess(id) {
+			continue
+		}
+		if len(recordings[id]) == 0 {
+			t.Errorf("%s has no recording", id)
+		}
+		for _, r := range recordings[id] {
+			t.Run(fmt.Sprintf("%s/%s", id, r.file), func(t *testing.T) {
+				output, err := os.ReadFile(filepath.Join("testdata", string(id), r.file))
+				if err != nil {
+					t.Fatal(err)
+				}
+				got, told := tell(t, id, string(output))
+				if !slices.EqualFunc(told, r.told, strings.HasPrefix) {
+					t.Errorf("told\n%s\nwant\n%s", strings.Join(told, "\n"), strings.Join(r.told, "\n"))
+				}
+				if !got.Ended || got.Failed || got.Answer != got.Said[len(got.Said)-1] {
+					t.Errorf("ended %v, failed %v, answer %q", got.Ended, got.Failed, got.Answer)
+				}
+				if got.SessionID != r.want.SessionID || got.StopReason != r.want.StopReason || got.Model != r.want.Model || got.Usage != r.want.Usage {
+					t.Errorf("got  %+v\nwant %+v", got, r.want)
+				}
+			})
+		}
+	}
+}
+
+// TestOutput checks what is known of a run after unusual output.
+func TestOutput(t *testing.T) {
+	t.Parallel()
+	const (
+		start  = `{"type":"system","subtype":"init","session_id":"s1","model":"big"}`
+		text   = `{"type":"assistant","session_id":"s1","message":{"model":"small","content":[{"type":"text","text":"hi"}]}}`
+		result = `{"type":"result","result":"done","session_id":"s1","stop_reason":"end_turn","total_cost_usd":0.5}`
+	)
+	done := Output{Answer: "done", SessionID: "s1", StopReason: "end_turn", Model: "big", Usage: Usage{CostUSD: 0.5}, Ended: true, Read: true}
+	for _, tc := range []struct {
+		name    string
+		program ID
+		lines   []string
+		want    Output
+	}{
+		{"noise around the result", Claude, []string{"a word", start, "{broken", result, `{"type":"debug"}`, `{"type":"assistant","message`}, done},
+		{"another line with the session after the result", Claude, []string{start, result, `{"type":"rate_limit_event","session_id":"s1"}`}, done},
+		{"the last result counts", Claude, []string{`{"result":"first","session_id":"s0","stop_reason":"max_tokens","total_cost_usd":9}`, start, result},
+			done},
+		{"without a type and a reason to stop", Claude, []string{`{"result":"which?","session_id":"s1"}`},
+			Output{Answer: "which?", SessionID: "s1", Ended: true, Read: true}},
+		{"a cost without tokens", Claude, []string{`{"type":"result","total_cost_usd":2}`}, Output{Usage: Usage{CostUSD: 2}, Ended: true, Read: true}},
+		{"an error with its messages apart", Claude, []string{`{"type":"result","is_error":true,"session_id":"s1","errors":["one","two"]}`},
+			Output{Answer: "one\ntwo", SessionID: "s1", Ended: true, Failed: true, Read: true}},
+		{"a session from an earlier line", Codex, []string{`{"type":"thread.started","thread_id":"t1"}`, `{"type":"turn.completed","result":"done"}`},
+			Output{Answer: "done", SessionID: "t1", StopReason: "end_turn", Ended: true, Read: true}},
+		{"a turn that failed", Codex, []string{`{"type":"turn.failed","error":{"message":"no such model"}}`},
+			Output{Answer: "no such model", Ended: true, Failed: true, Read: true}},
+		{"a fault that the program got over", Codex, []string{`{"type":"error","message":"Reconnecting"}`, `{"type":"turn.completed","result":"done"}`},
+			Output{Answer: "done", StopReason: "end_turn", Ended: true, Read: true}},
+		{"tokens from the cache by either name", Codex, []string{`{"type":"turn.completed","usage":{"input_tokens":9,"cached_input_tokens":4}}`},
+			Output{StopReason: "end_turn", Usage: Usage{InputTokens: 5, CacheReadTokens: 4}, Ended: true, Read: true}},
+		{"an error of the provider", OpenCode, []string{`{"type":"error","sessionID":"s","error":{"name":"ProviderAuthError","data":{"message":"sign in"}}}`},
+			Output{Answer: "sign in", SessionID: "s", Ended: true, Failed: true, Read: true}},
+		{"an error without a message", OpenCode, []string{`{"type":"error","error":{"name":"X","data":{"providerID":"anthropic"}}}`},
+			Output{Answer: `{"providerID":"anthropic"}`, Ended: true, Failed: true, Read: true}},
+		{"a result that failed", Cursor, []string{`{"type":"result","is_error":true,"result":"no","session_id":"s"}`},
+			Output{Answer: "no", SessionID: "s", Ended: true, Failed: true, Read: true}},
+		{"a request that failed", Pi, []string{`{"type":"agent_end","messages":[{"role":"assistant","content":[],"stopReason":"error","errorMessage":"overloaded"}]}`},
+			Output{Answer: "overloaded", StopReason: "error", Ended: true, Failed: true, Read: true}},
+		{"a request that is tried again", Pi, []string{`{"type":"agent_end","willRetry":true,"messages":[{"role":"assistant","content":[],"stopReason":"error"}]}`}, Output{}},
+		{"an end without a message", Pi, []string{`{"type":"agent_end","messages":[{"role":"user","content":"hi"}]}`}, Output{Ended: true, Read: true}},
+		{"nothing", Claude, nil, Output{}},
+		{"no event", Claude, []string{"plain words", "{}", "{broken"}, Output{}},
+		{"kinds of lines that are not known", Claude, []string{`{"type":"future","session_id":"s"}`}, Output{SessionID: "s"}},
+		{"kinds of lines that are not known", Codex, []string{`{"type":"thread.future"}`, `{"type":"item.completed","item":{"type":"todo_list"}}`}, Output{}},
+		{"kinds of lines that are not known", Cursor, []string{`{"type":"future_event"}`}, Output{}},
+		{"kinds of lines that are not known", OpenCode, []string{`{"type":"file_edited","sessionID":"s"}`}, Output{SessionID: "s"}},
+		{"kinds of lines that are not known", Pi, []string{`{"type":"queue_update","steering":[]}`}, Output{}},
+		{"a program that this version does not know", "future", []string{start, result}, done},
+	} {
+		t.Run(string(tc.program)+"/"+tc.name, func(t *testing.T) {
+			got := Read(tc.program, strings.Join(tc.lines, "\n"))
+			if fmt.Sprintf("%+v", got) != fmt.Sprintf("%+v", tc.want) {
+				t.Errorf("got  %+v\nwant %+v", got, tc.want)
+			}
+		})
+	}
+	if got := Read(Claude, start+"\n"+text); got.Ended || got.Answer != "" || got.Words() != "hi" || got.SessionID != "s1" || got.Model != "big" {
+		t.Errorf("a run that was cut off: %+v", got)
+	}
+	answer := Read(OpenCode, `{"type":"text","part":{"text":"the answer"}}`+"\n"+`{"type":"reasoning","part":{"text":"a thought"}}`+"\n"+`{"type":"result"}`)
+	if answer.Answer != "the answer" {
+		t.Errorf("a result without words: %+v, want the last ones of the agent", answer)
+	}
+}
+
+// TestEventsOfTools checks that the tools of the programs have one name and one form.
+func TestEventsOfTools(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		program ID
+		line    string
+		want    []string
+	}{
+		{Codex, `{"type":"item.started","item":{"id":"1","type":"command_execution","command":"/bin/bash -lc 'go test ./...'"}}`, []string{`tool_start Bash {"command":"go test ./..."}`}},
+		{Codex, `{"type":"item.started","item":{"id":"1","type":"agent_message","text":""}}`, nil},
+		{Codex, `{"type":"item.completed","item":{"id":"1","type":"command_execution","command":"x","status":"failed"}}`, []string{"tool_end Bashfailed: failed"}},
+		{Codex, `{"type":"item.completed","item":{"id":"1","type":"file_change","changes":[{"path":"a.go","kind":"add"},{"path":"b.go","kind":"update"}],"status":"completed"}}`,
+			[]string{`tool_end Edit {"file_path":"a.go"}`, `tool_end Edit {"file_path":"b.go"}`}},
+		{Codex, `{"type":"item.completed","item":{"id":"1","type":"mcp_tool_call","server":"s","tool":"look","arguments":{"q":1},"status":"completed"}}`, []string{`tool_end look {"q":1}`}},
+		{Codex, `{"type":"item.completed","item":{"id":"1","type":"web_search","query":"go 1.27"}}`, []string{`tool_end WebSearch {"query":"go 1.27"}`}},
+		{Codex, `{"type":"item.completed","item":{"id":"1","type":"error","message":"careful"}}`, []string{"error: careful"}},
+		{Cursor, `{"type":"tool_call","subtype":"started","tool_call":{"toolCallId":"t","readToolCall":{"args":{"path":"a.go"}},"description":"d"}}`, []string{`tool_start Read {"path":"a.go"}`}},
+		{Cursor, `{"type":"tool_call","subtype":"completed","tool_call":{"readToolCall":{"args":{"path":"a.go"},"result":{"error":{"message":"gone"}}}}}`, []string{"tool_end Readfailed: gone"}},
+		{Cursor, `{"type":"tool_call","subtype":"completed","tool_call":{"toolCallId":"t","readFile":{}}}`, []string{`tool_end Read {"toolCallId":"t","readFile":{}}`}},
+		{OpenCode, `{"type":"tool_use","part":{"callID":"1","tool":"edit","state":{"status":"running","input":{"filePath":"a.go"}}}}`, []string{`tool_start Edit {"filePath":"a.go"}`}},
+		{Pi, `{"type":"tool_execution_end","toolCallId":"1","toolName":"bash","result":"boom","isError":true}`, []string{"tool_end Bashfailed: boom"}},
+		{Pi, `{"type":"message_end","message":{"role":"assistant","content":[{"type":"thinking","thinking":"hm"},{"type":"text","text":"ok"}]}}`, []string{"thinking: hm", "assistant: ok"}},
+		{Pi, `{"type":"message_end","message":{"role":"assistant","content":"only a text"}}`, nil},
+		{Pi, `{"type":"message_end","message":{"role":"user","content":[{"type":"text","text":"ok"}]}}`, nil},
+		{Claude, `{"type":"user","message":{"content":"a person"}}`, nil},
+		{Claude, `{"type":"assistant","message":{"content":{"type":"text","text":"alone"}}}`, []string{"assistant: alone"}},
+	} {
+		_, told := tell(t, tc.program, tc.line)
+		if len(tc.want) > 0 {
+			tc.want = append([]string{"system_init"}, tc.want...)
+		}
+		if !slices.Equal(told, tc.want) {
+			t.Errorf("%s: %s\ntold %q\nwant %q", tc.program, tc.line, told, tc.want)
+		}
+	}
+}
+
+// TestReason checks why a run failed, in the words of each program.
+func TestReason(t *testing.T) {
+	t.Parallel()
+	const works = `{"type":"assistant","message":{"content":[{"type":"text","text":"hi"}]}}` + "\n"
+	failed := func(words string) string { return `{"type":"result","is_error":true,"result":"` + words + `"}` }
+	for _, tc := range []struct {
+		output, beside string
+		want           Reason
+	}{
+		{`{"type":"result","is_error":true,"errors":["No conversation found with session ID: x"]}`, "", ReasonSessionLost},
+		{failed("exit code 1"), "Error: thread/resume failed: no rollout found for thread id x", ReasonSessionLost},
+		{"", "Session not found: x", ReasonSessionLost},
+		{works + failed("the test says: session not found"), "", ReasonOther},
+		{works + failed("You've hit your usage limit."), "", ReasonLimit},
+		{failed("429"), "Rate limit reached", ReasonLimit},
+		{failed("not signed in"), "", ReasonOther},
+	} {
+		out := Read(Claude, tc.output)
+		if got := out.Reason(tc.beside); got != tc.want {
+			t.Errorf("%s, beside it %q: reason %v, want %v", tc.output, tc.beside, got, tc.want)
+		}
+	}
+}
+
+// FuzzRead checks that no output breaks an adapter.
+func FuzzRead(f *testing.F) {
+	for _, seed := range []string{"", "{", "{}\n{}", "\x00{\"session_id\":\"x\"}", `{"type":"result","usage":{}}`, `{"type":"assistant","message":"text"}`, `{"type":"item.completed","item":[]}`} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, output string) {
+		for _, id := range All() {
+			if out := Read(id, output); out.Ended && !out.Read {
+				t.Errorf("%s: a run that ended without an event: %+v", id, out)
+			}
+		}
+	})
+}

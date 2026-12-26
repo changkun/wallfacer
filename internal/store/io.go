@@ -10,10 +10,15 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
@@ -50,6 +55,9 @@ func (s *Store) saveTask(task *Task) error {
 	return s.backend.SaveTask(&pruned)
 }
 
+// truncationNotice is on the line at which an output was cut.
+const truncationNotice = `"subtype":"truncation_notice"`
+
 // truncateTurnData applies the per-turn output size budget to data. If
 // s.maxTurnOutputBytes > 0 and len(data) exceeds the limit, it scans backwards
 // from the limit to find the last newline so a JSON line is not split
@@ -73,8 +81,8 @@ func (s *Store) truncateTurnData(data []byte) ([]byte, int) {
 	// Append a JSON sentinel line so consumers can detect truncation
 	// without comparing against the expected length.
 	sentinel := fmt.Sprintf(
-		`{"type":"system","subtype":"truncation_notice","total_bytes":%d,"truncated_at":%d}`,
-		originalLen, cutoff,
+		`{"type":"system",%s,"total_bytes":%d,"truncated_at":%d}`,
+		truncationNotice, originalLen, cutoff,
 	)
 
 	result := make([]byte, 0, cutoff+1+len(sentinel)+1)
@@ -85,48 +93,109 @@ func (s *Store) truncateTurnData(data []byte) ([]byte, int) {
 	return result, originalLen
 }
 
-// SaveTurnOutput persists raw stdout/stderr for a given turn via the backend.
-// ctx is the context of the truncation mark it records on the task when an
-// output is over the per-turn budget.
-func (s *Store) SaveTurnOutput(ctx context.Context, taskID uuid.UUID, turn int, stdout, stderr []byte) error {
+// TurnOutput is what an agent leaves behind in a turn.
+type TurnOutput struct {
+	Stdout, Stderr []byte // what its program printed
+	Events         []byte // what the agent did, see [harness.ReadEvents]
+}
+
+// SaveTurnOutput keeps the output of a turn. An output over the limit of a turn is cut, which
+// is marked on the task under ctx.
+func (s *Store) SaveTurnOutput(ctx context.Context, taskID uuid.UUID, turn int, out TurnOutput) error {
 	truncated := false
-
-	// Apply the server-side per-turn stdout size budget.
-	if truncatedStdout, originalLen := s.truncateTurnData(stdout); originalLen > 0 {
-		logger.Store.Warn("turn output truncated",
-			"task", taskID, "turn", turn, "original_bytes", originalLen)
-		stdout = truncatedStdout
-		truncated = true
-	}
-
-	stdoutKey := fmt.Sprintf("outputs/turn-%04d.json", turn)
-	if err := s.backend.SaveBlob(taskID, stdoutKey, stdout); err != nil {
-		return fmt.Errorf("write stdout: %w", err)
-	}
-
-	if len(stderr) > 0 {
-		// Apply the server-side per-turn stderr size budget.
-		if truncatedStderr, originalLen := s.truncateTurnData(stderr); originalLen > 0 {
-			logger.Store.Warn("turn output truncated",
-				"task", taskID, "turn", turn, "original_bytes", originalLen)
-			stderr = truncatedStderr
+	for _, part := range []struct {
+		name   string
+		data   []byte
+		always bool // the turn is known by it
+	}{{turnPrinted, out.Stdout, true}, {turnErrors, out.Stderr, false}, {turnEvents, out.Events, false}} {
+		if len(part.data) == 0 && !part.always {
+			continue
+		}
+		data, originalLen := s.truncateTurnData(part.data)
+		if originalLen > 0 {
+			logger.Store.Warn("turn output truncated", "task", taskID, "turn", turn, "part", part.name, "original_bytes", originalLen)
 			truncated = true
 		}
-
-		stderrKey := fmt.Sprintf("outputs/turn-%04d.stderr.txt", turn)
-		if err := s.backend.SaveBlob(taskID, stderrKey, stderr); err != nil {
-			return fmt.Errorf("write stderr: %w", err)
+		if err := s.backend.SaveBlob(taskID, turnKey(turn, part.name), data); err != nil {
+			return fmt.Errorf("write %s of turn %d: %w", part.name, turn, err)
 		}
 	}
-
 	if truncated {
 		if err := s.MarkTurnTruncated(ctx, taskID, turn); err != nil {
 			logger.Store.Warn("failed to mark turn truncated",
 				"task", taskID, "turn", turn, "error", err)
 		}
 	}
-
 	return nil
+}
+
+// The parts of a turn, by the end of their file names.
+const (
+	turnPrinted = "json"
+	turnErrors  = "stderr.txt"
+	turnEvents  = "events.jsonl"
+
+	turnPrefix = "outputs/turn-"
+)
+
+func turnKey(turn int, part string) string { return fmt.Sprintf("%s%04d.%s", turnPrefix, turn, part) }
+
+// Turns returns the numbers of the turns that have an output, in order.
+func (s *Store) Turns(id uuid.UUID) ([]int, error) {
+	keys, err := s.ListBlobs(id, turnPrefix)
+	if err != nil {
+		return nil, fmt.Errorf("list turn outputs: %w", err)
+	}
+	var turns []int
+	for _, key := range keys {
+		number, part, _ := strings.Cut(strings.TrimPrefix(filepath.ToSlash(key), turnPrefix), ".")
+		if turn, err := strconv.Atoi(number); err == nil && part == turnPrinted {
+			turns = append(turns, turn)
+		}
+	}
+	slices.Sort(turns)
+	return turns, nil
+}
+
+// TurnPrinted returns what the program printed in a turn, and after an empty line what it
+// printed as errors.
+func (s *Store) TurnPrinted(_ context.Context, id uuid.UUID, turn int) ([]byte, error) {
+	printed, err := s.ReadBlob(id, turnKey(turn, turnPrinted))
+	faults, faultsErr := s.ReadBlob(id, turnKey(turn, turnErrors))
+	if errors.Is(faultsErr, os.ErrNotExist) {
+		return printed, err
+	}
+	if len(bytes.TrimSpace(printed)) == 0 {
+		return faults, errors.Join(err, faultsErr)
+	}
+	return slices.Concat(printed, []byte("\n"), faults), errors.Join(err, faultsErr)
+}
+
+// TurnEvents returns what the agent did in a turn, see [harness.ReadEvents]. The turns of
+// earlier versions have only the output, which is read as that of the task's program.
+func (s *Store) TurnEvents(ctx context.Context, id uuid.UUID, turn int) ([]byte, error) {
+	events, err := s.ReadBlob(id, turnKey(turn, turnEvents))
+	if !errors.Is(err, os.ErrNotExist) {
+		return events, err
+	}
+	task, err := s.GetTask(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	printed, err := s.ReadBlob(id, turnKey(turn, turnPrinted))
+	if err != nil {
+		return nil, err
+	}
+	var read bytes.Buffer
+	agent := harness.Listen(task.Sandbox, &read)
+	_, _ = agent.Write(printed) // a listener takes everything
+	agent.End()
+	for line := range bytes.Lines(printed) {
+		if bytes.Contains(line, []byte(truncationNotice)) {
+			read.Write(line)
+		}
+	}
+	return read.Bytes(), nil
 }
 
 // SaveSummary atomically writes the immutable task summary for a completed task.

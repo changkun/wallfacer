@@ -135,7 +135,7 @@ A client that shows something live opens a stream. Most are server-sent events: 
 
 Each stream sends an event `heartbeat` every 15 seconds, and ends when its workspace is deleted. The streams that look at fixed intervals send something only when it differs from what they sent last.
 
-Two more routes stream plain text, because they pass on what an agent prints. `…/tasks/{id}/logs` sends the stored turns of a task and then, while one is running, what its agent writes. `phase=impl` and `phase=test` choose the turns before and after the start of the test, and `format=normalized` turns the lines of every harness into the same events. `…/agent/messages/stream` sends the answer that is being written in a chat, or 204 when there is none. Both send an empty line while nothing arrives, never inside a line. Both start from the beginning when they are opened again.
+Two more routes stream plain text, because they pass on what an agent does. `…/tasks/{id}/logs` sends the stored turns of a task and then, while one is running, what its program prints. `phase=impl` and `phase=test` choose the turns before and after the start of the test. With `format=events` it is what the agents did, one `AgentEvent` a line, in a form that is the same for every program. `…/agent/messages/stream` sends the events of the answer that is being written in a chat, or 204 when there is none. Both send an empty line while nothing arrives, never inside a line. Both start from the beginning when they are opened again.
 
 ### Many Streams over One Connection
 

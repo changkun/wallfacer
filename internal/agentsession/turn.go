@@ -4,6 +4,7 @@
 package agentsession
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -65,7 +66,7 @@ func (t *Turn) Stopped() bool {
 	return t.stopped
 }
 
-// Write adds to the live output.
+// Write adds to the live output, which is lines of events, see [harness.ReadEvents].
 func (t *Turn) Write(p []byte) (int, error) {
 	t.runtime.mu.Lock()
 	log := t.log
@@ -73,21 +74,34 @@ func (t *Turn) Write(p []byte) (int, error) {
 	return log.Write(p)
 }
 
-// Result is what one run of the agent left behind.
-type Result struct {
-	Stdout, Stderr []byte
-	ExitCode       int
+// Reply is what came of one run of the agent.
+type Reply struct {
+	*harness.Listener // knows what the agent said and used
+
+	Stderr   []byte
+	ExitCode int
+	events   bytes.Buffer
 }
 
-// Run asks an agent on the harness sb in the folder of the workspace, passes its output on to
+// Events returns what the agent did, as [Message] keeps it.
+func (r *Reply) Events() string { return r.events.String() }
+
+// Fail adds a fault that the program did not report itself, to the live output too.
+func (r *Reply) Fail(code, sentence, detail string) {
+	r.Tell(harness.Event{Kind: harness.KindError, Text: sentence, Code: code, Detail: detail})
+}
+
+// Run asks an agent on the harness sb in the folder of the workspace, passes what it does on to
 // the live output, and returns when it has exited. A second run in the same
 // turn starts a new live output. The error is ErrNotStarted when nothing ran, and
-// otherwise says that the output or the exit could not be read; Result then has
-// what was printed.
-func (t *Turn) Run(ctx context.Context, sb harness.ID, asked harness.Request) (Result, error) {
+// otherwise says that the output or the exit could not be read; the reply then has
+// what was read.
+func (t *Turn) Run(ctx context.Context, sb harness.ID, asked harness.Request) (*Reply, error) {
+	reply := &Reply{}
+	reply.Listener = harness.Listen(sb, io.MultiWriter(&reply.events, t))
 	handle, err := t.launch(ctx, sb, asked)
 	if err != nil {
-		return Result{}, err
+		return reply, err
 	}
 	// Both pipes are drained at once: a process blocks when one of them is full.
 	stderr := make(chan []byte, 1)
@@ -95,11 +109,12 @@ func (t *Turn) Run(ctx context.Context, sb harness.ID, asked harness.Request) (R
 		out, _ := io.ReadAll(handle.Stderr()) // what could be read is only for the log
 		stderr <- out
 	}()
-	out, readErr := io.ReadAll(io.TeeReader(handle.Stdout(), t))
-	res := Result{Stdout: out, Stderr: <-stderr}
+	_, readErr := io.Copy(reply.Listener, handle.Stdout())
+	reply.End()
+	reply.Stderr = <-stderr
 	code, waitErr := handle.Wait()
-	res.ExitCode = code
-	return res, errors.Join(readErr, waitErr)
+	reply.ExitCode = code
+	return reply, errors.Join(readErr, waitErr)
 }
 
 func (t *Turn) launch(ctx context.Context, sb harness.ID, asked harness.Request) (executor.Handle, error) {

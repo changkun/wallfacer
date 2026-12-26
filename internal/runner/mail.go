@@ -124,7 +124,7 @@ func (m *mail) endTurn(ctx context.Context, turn int, out *agentOutput) {
 	if out == nil {
 		m.desk.take(true)
 	} else {
-		m.desk.endTurn(turn, out.Result)
+		m.desk.endTurn(turn, out.Answer)
 	}
 	m.x.r.tellOfSharedFiles(ctx, m.x.r.homeOf(m.x.id), m.x.id, true)
 }

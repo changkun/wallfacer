@@ -151,8 +151,8 @@ func (b *Board) GetAgentMessages(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusOK, msgs)
 }
 
-// StreamAgentMessages streams what the agent writes, as plain text like the log
-// of a task. The answer is 204 when no reply is being written in the chat that
+// StreamAgentMessages streams what the agent does, one event a line like the
+// steps of a task. The answer is 204 when no reply is being written in the chat that
 // ?thread= names, or in any chat without it.
 func (b *Board) StreamAgentMessages(w http.ResponseWriter, r *http.Request) {
 	id, ok := b.runningChat(r)

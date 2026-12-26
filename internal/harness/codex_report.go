@@ -4,7 +4,6 @@
 package harness
 
 import (
-	"cmp"
 	"encoding/json/v2"
 	"fmt"
 	"os"
@@ -98,8 +97,6 @@ func (c *codexReport) Line(line []byte) {
 		c.failed = false
 		if u := evt.Usage; u != nil {
 			c.record.Usage = *u
-			c.record.Usage.CacheReadInputTokens = cmp.Or(u.CacheReadInputTokens, u.CachedInputTokens) // codex's own name for it
-			c.record.Usage.CachedInputTokens = 0
 		}
 	}
 }

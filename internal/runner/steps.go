@@ -109,7 +109,7 @@ func (x *stepsRun) RunStep(ctx context.Context, step flow.Step, prompt string) (
 			return "", err
 		}
 		if !cut(out) || out.SessionID == "" || x.overBudget() != "" {
-			return out.Result, nil
+			return out.Answer, nil
 		}
 		if out.StopReason == "max_tokens" {
 			x.r.notifyStopReason(x.id, out.StopReason)
@@ -124,7 +124,7 @@ func (x *stepsRun) testPrompt(step flow.Step, input string) string {
 	if step.InputFrom == "" {
 		_, out := x.outcome()
 		if said = ""; out != nil {
-			said = out.Result
+			said = out.Answer
 		}
 	}
 	return x.r.promptsMgr.TestVerification(prompts.TestData{
@@ -174,7 +174,7 @@ func (x *stepsRun) launch(ctx context.Context, role AgentRole, prompt, session s
 	}
 	if _, reported := errors.AsType[*agentError](err); err == nil || reported {
 		x.event(store.EventTypeOutput, map[string]string{
-			"result": res.Output.Result, "stop_reason": res.Output.StopReason, "session_id": res.Output.SessionID,
+			"result": res.Output.Answer, "stop_reason": res.Output.StopReason, "session_id": res.Output.SessionID,
 		})
 	}
 	x.ended[role.Slug] = stepEnd{out: res.Output, err: err, works: inFolders && role.Slug != agents.Testing.Slug}
