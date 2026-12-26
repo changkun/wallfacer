@@ -3,6 +3,7 @@
 // the checks (checks.mjs) use the same list. Controls are found by the names a
 // person sees.
 import { CHAT, TASK } from './ids.mjs';
+import { mainFails, onItsWay } from './shipping.mjs';
 
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
 const press = (name) => (page) => button(page, name).first().click();
@@ -296,6 +297,12 @@ export const SCENES = {
   'task-review-unfinished': { at: task(TASK.running, 'verification') },
   'task-failed': { at: task(TASK.tags) },
   'task-backlog': { at: task(TASK.signInPage) },
+
+  shipping: { at: '/shipping', before: onItsWay },
+  'shipping-reviews': { at: '/shipping', before: onItsWay, open: steps(press(/^Reviews and checks of Export/), press('Log'), (page) => page.getByText('want Monday').waitFor()) },
+  'shipping-release': { at: '/shipping', before: onItsWay, open: press('Release') },
+  'shipping-failing': { at: '/shipping', before: mainFails, open: press('Checks') },
+  'shipping-here': { at: '/shipping' },
 
   chat: { at: '/chat' },
   plan: { at: '/plan?spec=specs/core/sync.md', settle: 2000 },

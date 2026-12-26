@@ -8,7 +8,7 @@ repo="$(cd "$here/../../.." && pwd)"
 shots="$(mktemp -d "${TMPDIR:-/tmp}/wallfacer-shots.XXXXXX")"
 trap 'rm -rf "$shots"' EXIT
 
-GUIDE="board task-detail plan note schedule routines agents mission whiteboard analytics task-changes"
+GUIDE="board task-detail plan note schedule routines agents mission whiteboard analytics task-changes shipping"
 "$here/demo.sh" node snap.mjs --out "$shots" --theme both --only "$(tr ' ' ',' <<<"$GUIDE")"
 
 cd "$repo"

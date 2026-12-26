@@ -29,17 +29,19 @@ The choices hold for all repositories of the workspace. **Different for a reposi
 
 When a repository takes pull requests only, has a merge queue, starts a workflow from version tags, or deploys most of its commits, Wallfacer proposes the choices that fit. **Ship like this** takes them, and **Not now** puts the proposal aside.
 
+A push is never forced, and a tag is never moved or deleted.
+
 ### How an organization ships
 
 On a [Wallfacer server](configuration.md#wallfacer-web), an owner can say how the organization ships: on its page, under **Shipping**, with the same two sentences. **Propose it** offers that to the members.
 
 A member is offered it in the settings and on the Shipping page of each workspace that they [show to the organization](workspaces.md#showing-it-to-others). It changes nothing until they press **Ship like this**. Read the commands before: they run on your computer. Where the organization names no command, yours stays. When the owner proposes something else later, you are asked again.
 
-A push is never forced, and a tag is never moved or deleted.
-
 ## The Shipping page
 
 **Shipping** in the navigation shows what is on its way. A dot beside it says that a branch fails.
+
+![The Shipping page with work on its way to main, what is not released yet and the last releases](images/shipping.png)
 
 | Part | What it shows |
 |---|---|
