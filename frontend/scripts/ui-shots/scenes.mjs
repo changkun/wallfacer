@@ -414,6 +414,10 @@ export const SCENES = {
   schedule: { at: '/schedule', open: press(/Talk to an accountant/) },
   'schedule-task': { at: '/schedule', open: press(/Look at the release/) },
   'schedule-week': { at: '/schedule?tab=week' },
+  'schedule-found': {
+    at: '/board', settle: 900,
+    open: steps(search, (page) => page.keyboard.type('library'), (page) => page.getByRole('row', { name: /Go meetup/ }).waitFor(), keys('Enter')),
+  },
   'schedule-failing': {
     at: '/schedule',
     before: answers('**/api/schedule?*', { problems: [{ account: 'a1', name: 'Team', code: 'refused', since: new Date().toISOString() }] }),
@@ -459,6 +463,8 @@ export const SCENES = {
   'search-type': { at: '/board', open: steps(search, (page) => page.getByRole('radio', { name: 'Artifacts' }).click()) },
   'search-typed': { at: '/board', open: steps(search, (page) => page.keyboard.type('re')), settle: 900 },
   'search-nothing': { at: '/board', open: steps(search, (page) => page.keyboard.type('zebra')), settle: 900 },
+  'search-notes': { at: '/board', open: steps(search, (page) => page.keyboard.type('plan the week'), (page) => page.getByRole('radio', { name: 'Notes' }).click()), settle: 900 },
+  'search-events': { at: '/board', open: steps(search, (page) => page.getByRole('radio', { name: 'Events' }).click()), settle: 600 },
   'search-actions': { at: '/board', open: steps(search, keys('Alt+Enter')) },
   shortcuts: { at: '/board', open: keys('?') },
   'chat-window': { at: '/board', open: press('Chat') },
