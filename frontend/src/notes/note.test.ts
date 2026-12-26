@@ -167,6 +167,18 @@ describe('writing up', () => {
     expect(says()).not.toContain('An agent writes');
   });
 
+  it('says that it waits for the recording, and follows what comes of that', async () => {
+    const { store } = await open({ text: 'Typed', sound: { state: 'listening', done: 0.5 }, write_up: { state: 'planned' } });
+    expect(says()).toContain('An agent writes this note up as soon as the recording is written down.');
+    expect((control('Write up') as HTMLButtonElement).disabled).toBe(false);
+    // The sound is done a moment before the agent begins.
+    store({ sound: { state: '' }, transcript: true });
+    await pass(4000);
+    store({ write_up: { state: 'writing' } });
+    await pass(4000);
+    expect(says()).toContain('An agent writes this note up. You can go on typing.');
+  });
+
   it('says why it failed and starts again', async () => {
     const { server } = await open({ write_up: { state: 'failed', problem: 'limit' } }, { [`POST ${HERE}/write-up`]: new Refusal(409, 'The note is being written up already.', 'note_being_written_up') });
     expect(alerts()).toEqual(['The note was not written up. The agent is at its usage limit. Try again later.']);

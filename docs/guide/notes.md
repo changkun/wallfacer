@@ -60,6 +60,8 @@ Press **Write up**. An agent then adds a summary, the decisions, the open questi
 
 The agent uses the [default harness](configuration.md#harness-tab) and gets what you typed, the transcript, the event the note comes from, and the titles of the specs and the open tasks. Claude Code and Pi get no tools for it. Codex, Cursor and OpenCode cannot switch all of them off; they work in an empty folder and can only read. The settings of each harness say so.
 
+The note of an event can be [written up by itself](schedule.md#what-happens-at-an-event) when the event is over. If it is still recorded at that time, or the recording is not written down yet, that happens as soon as it is.
+
 A note is written up once. It can be done again when it failed, or when there is more in the transcript. If it failed, the note says why, and your text is as it was.
 
 ## What there is to do

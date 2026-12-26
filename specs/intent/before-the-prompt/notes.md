@@ -140,6 +140,9 @@ once. A tab that crashes loses seconds.
   edge was away for longer and the window has gone on, what it still has becomes a further
   recording in the same note. A computer that slept does not begin again by itself: nobody
   may know any more that it records.
+- **A write-up that is planned for after the event waits** until the sound is in the transcript.
+  The note says that it is planned, so it also comes after a restart. When the sound cannot
+  be written down, the person is told once, and the write-up follows when it is.
 - A recording in which nobody speaks is kept, and the note says so. The microphone was
   probably the wrong one.
 

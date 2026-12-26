@@ -1157,7 +1157,7 @@ export interface NoteWriteUp {
 }
 
 /** A WriteUpState says whether a note was written up. */
-export type NoteWriteUpState = '' | 'done' | 'failed' | 'writing';
+export type NoteWriteUpState = '' | 'done' | 'failed' | 'planned' | 'writing';
 
 /** A Notice is a short message for the person. */
 export interface Notice {

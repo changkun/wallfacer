@@ -48,7 +48,7 @@ Choose what Wallfacer does at an event when you add it, or open one that is ther
 | **Remind me** | Tells you some time before it. |
 | **Write a brief before it** | An agent writes a page about where things stand, 20 minutes before the event, or at 9:00 for a whole day. |
 | **Open a note when it begins** | Makes a [note](notes.md) with the title and the people of the event, and tells you where it is. |
-| **Write the note up afterwards** | An agent [writes the note up](notes.md#having-it-written-up) five minutes after the end. Nothing happens when the note is empty. |
+| **Write the note up afterwards** | An agent [writes the note up](notes.md#having-it-written-up) five minutes after the end, or when its [recording](notes.md#recording) is written down. Nothing happens when the note is empty. |
 | **Start a task when it begins** | Makes a task from the text you give and starts it as soon as there is room for it. |
 
 Nothing of this happens unless you choose it. You are told when a brief, a note or a write-up is ready. It takes place in the workspace that was open when you chose it, whether or not that one is open at the time.

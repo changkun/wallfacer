@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Whether an agent has written the note up: the button for it, that it is under way,
-// or why it failed.
+// why it failed, or that it waits for the recording.
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import { PROBLEM } from './facts';
@@ -20,6 +20,7 @@ const starting = useAction(async () => {
     <p v-if="note.write_up.state === 'writing'" role="status"><AppIcon name="spinner" :size="13" /> An agent writes this note up. You can go on typing.</p>
     <template v-else>
       <p v-if="note.write_up.problem" role="alert">The note was not written up. {{ PROBLEM[note.write_up.problem] }}</p>
+      <p v-else-if="note.write_up.state === 'planned'">An agent writes this note up as soon as the recording is written down.</p>
       <p v-else>An agent can sum this up and propose what to do. What you typed stays below it.</p>
       <button type="button" class="btn sm" :disabled="!something || starting.busy()" @click="starting.run()">{{ note.write_up.problem ? 'Try again' : 'Write up' }}</button>
     </template>

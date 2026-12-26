@@ -14,7 +14,7 @@ import { addressOf, readNote, type Note } from './server';
 
 const props = defineProps<{ id: string }>();
 const note = useResource((signal) => readNote(props.id, signal));
-useKeptUp(note.reload, () => [note.data.value?.write_up, note.data.value?.brief].some((written) => written?.state === 'writing')
+useKeptUp(note.reload, () => [note.data.value?.write_up, note.data.value?.brief].some((written) => written?.state === 'writing' || written?.state === 'planned')
   || ['waiting', 'listening'].includes(note.data.value?.sound?.state ?? ''));
 const recorder = useRecorder();
 watch(() => recorder.state, (is) => {
