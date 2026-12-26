@@ -286,6 +286,9 @@ func TestAdd_LeavesNothingOfACopyThatFails(t *testing.T) {
 }
 
 func TestADiskThatFailsIsNotAFileThatIsGone(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows says that there is nothing below a file, as below a folder that is gone")
+	}
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "files"), nil, 0o600); err != nil { // where the folder has to be
 		t.Fatal(err)
