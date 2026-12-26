@@ -4,7 +4,6 @@
 package envconfig
 
 import (
-	"cmp"
 	"fmt"
 	"os"
 	"strconv"
@@ -347,26 +346,6 @@ func (c Config) SandboxByActivity() map[store.SandboxActivity]harness.ID {
 	return out
 }
 
-// HarnessFor returns the harness that does the activity for a task that names
-// none itself: that of the activity, else the default one of the settings, else
-// the one Wallfacer comes with.
-func (c Config) HarnessFor(activity store.SandboxActivity) harness.ID {
-	return cmp.Or(c.SandboxByActivity()[activity], c.DefaultSandbox, harness.Default())
-}
-
-// ModelsFor returns the default model and the one for small things, such as titles, that
-// the settings have for a harness. There are models for Claude, which agents in this
-// process use as well, and for Codex; the name of one means nothing to the others.
-func (c Config) ModelsFor(id harness.ID) (model, small string) {
-	switch id {
-	case harness.Claude, harness.Topos:
-		return c.DefaultModel, cmp.Or(c.TitleModel, c.DefaultModel)
-	case harness.Codex:
-		return c.CodexDefaultModel, cmp.Or(c.CodexTitleModel, c.CodexDefaultModel)
-	}
-	return "", ""
-}
-
 // parseEnvLine reads one line of the file. The template of an early version had a word in
 // the place of a token, which is no token.
 func parseEnvLine(line string) (key, value string, ok bool) {
@@ -398,10 +377,6 @@ type Updates struct {
 	TestModel  *string
 	SmallModel *string
 
-	DefaultModel         *string
-	TitleModel           *string
-	CodexDefaultModel    *string
-	CodexTitleModel      *string
 	MaxParallel          *string
 	MaxTestParallel      *string
 	MaxAgents            *string
@@ -437,10 +412,6 @@ func Update(path string, u Updates) error {
 		"WALLFACER_MODEL":                   u.Model,
 		"WALLFACER_TEST_MODEL":              u.TestModel,
 		"WALLFACER_SMALL_MODEL":             u.SmallModel,
-		"CLAUDE_DEFAULT_MODEL":              u.DefaultModel,
-		"CLAUDE_TITLE_MODEL":                u.TitleModel,
-		"CODEX_DEFAULT_MODEL":               u.CodexDefaultModel,
-		"CODEX_TITLE_MODEL":                 u.CodexTitleModel,
 		"WALLFACER_MAX_PARALLEL":            u.MaxParallel,
 		"WALLFACER_MAX_TEST_PARALLEL":       u.MaxTestParallel,
 		"WALLFACER_MAX_AGENTS":              u.MaxAgents,
@@ -512,62 +483,6 @@ func (r Retired) Remove(path string) error {
 		gone[key] = new(string)
 	}
 	return updateFile(path, gone)
-}
-
-// UpdateSandboxSettings merges global sandbox-routing settings into the env file.
-// defaultSandbox controls WALLFACER_DEFAULT_SANDBOX.
-// sandboxByActivity supports keys: implementation, testing, title,
-// oversight, commit_message.
-func UpdateSandboxSettings(path string, defaultSandbox *harness.ID, sandboxByActivity map[store.SandboxActivity]harness.ID) error {
-	var impl, test, title, oversight, commit *string
-	var defaultSandboxValue *string
-	if sandboxByActivity != nil {
-		// Two-phase approach: start with all activity pointers set to empty strings,
-		// which means "clear the line from the file". Then overwrite only the
-		// activities present in the caller's map with their actual values.
-		// This ensures that omitted activities are actively removed rather than
-		// silently left stale.
-		emptyImpl, emptyTest := "", ""
-		emptyTitle, emptyOversight, emptyCommit := "", "", ""
-		impl, test = &emptyImpl, &emptyTest
-		title, oversight, commit = &emptyTitle, &emptyOversight, &emptyCommit
-
-		if v, ok := sandboxByActivity[store.SandboxActivityImplementation]; ok {
-			s := string(harness.NormalizeID(string(v)))
-			impl = &s
-		}
-		if v, ok := sandboxByActivity[store.SandboxActivityTesting]; ok {
-			s := string(harness.NormalizeID(string(v)))
-			test = &s
-		}
-		if v, ok := sandboxByActivity[store.SandboxActivityTitle]; ok {
-			s := string(harness.NormalizeID(string(v)))
-			title = &s
-		}
-		if v, ok := sandboxByActivity[store.SandboxActivityOversight]; ok {
-			s := string(harness.NormalizeID(string(v)))
-			oversight = &s
-		}
-		if v, ok := sandboxByActivity[store.SandboxActivityCommitMessage]; ok {
-			s := string(harness.NormalizeID(string(v)))
-			commit = &s
-		}
-	}
-
-	if defaultSandbox != nil {
-		s := string(harness.NormalizeID(string(*defaultSandbox)))
-		defaultSandboxValue = &s
-	}
-
-	updates := map[string]*string{
-		"WALLFACER_DEFAULT_SANDBOX":        defaultSandboxValue,
-		"WALLFACER_SANDBOX_IMPLEMENTATION": impl,
-		"WALLFACER_SANDBOX_TESTING":        test,
-		"WALLFACER_SANDBOX_TITLE":          title,
-		"WALLFACER_SANDBOX_OVERSIGHT":      oversight,
-		"WALLFACER_SANDBOX_COMMIT_MESSAGE": commit,
-	}
-	return updateFile(path, updates)
 }
 
 // updateFile reads the env file at path and applies the given updates map.

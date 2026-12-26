@@ -39,7 +39,7 @@ func TestKeyringUpdatesAndExplicitFileMigration(t *testing.T) {
 	if _, err := keyring.Get(secretService, oldRef); !errors.Is(err, keyring.ErrNotFound) {
 		t.Fatal("superseded bundle retained")
 	}
-	if err := UpdateSandboxSettings(path, nil, nil); err != nil {
+	if err := Update(path, Updates{Model: new("opus")}); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err := Parse(path)

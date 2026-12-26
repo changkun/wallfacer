@@ -36,7 +36,7 @@ func TestEnvKeyringSettingsAndTestIsolation(t *testing.T) {
 		t.Fatalf("get did not return masked keyring config: %d", get.Code)
 	}
 	token := "temporary-secret"
-	temporary, err := h.buildTestEnvFile(&sandboxTestRequest{APIKey: &token})
+	temporary, err := h.settingsWith(&accountTestRequest{APIKey: &token})
 	if err != nil {
 		t.Fatal(err)
 	}

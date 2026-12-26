@@ -303,7 +303,7 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		// Environment configuration.
 		"GetEnvConfig":    {serve: h.GetEnvConfig},
 		"UpdateEnvConfig": {serve: h.UpdateEnvConfig},
-		"TestSandbox":     {serve: h.TestSandbox},
+		"TestAccount":     {serve: h.TestAccount},
 
 		// System prompt templates.
 		"ListSystemPrompts":  {serve: h.ListSystemPrompts},

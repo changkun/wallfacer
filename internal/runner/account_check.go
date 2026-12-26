@@ -10,27 +10,27 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 )
 
-// HarnessCheck is what an agent said when it was asked whether it works.
-type HarnessCheck struct {
+// AccountCheck is what an agent said when it was asked whether it works.
+type AccountCheck struct {
 	Answer  string
 	Verdict string // "pass", "fail", or empty when the answer has neither
 }
 
-// CheckHarness asks the agent of a harness one question. It starts the same
+// CheckAccount asks an agent of an account one question. It starts the same
 // program that a task would, with the credentials and models of envFile, and
 // belongs to no task. An error means that the agent gave no answer.
-func (r *Runner) CheckHarness(ctx context.Context, sb harness.ID, envFile, prompt string) (HarnessCheck, error) {
+func (r *Runner) CheckAccount(ctx context.Context, account harness.Account, envFile, prompt string) (AccountCheck, error) {
 	// Not r with another file set: tasks are reading the settings of r meanwhile.
 	probe := &Runner{backend: r.backend, binaries: r.binaries, envFile: envFile}
-	out, err := probe.ask(ctx, harness.Choice{Harness: sb}, agentRun{
+	out, err := probe.ask(ctx, harness.Choice{Model: string(account)}, agentRun{
 		role: "check", prompt: prompt, labels: map[string]string{"wallfacer.task.activity": "check"},
 		alone: true,
 	})
 	if err != nil {
 		if e, ok := errors.AsType[*agentError](err); ok {
-			return HarnessCheck{}, errors.New(failureText(e))
+			return AccountCheck{}, errors.New(failureText(e))
 		}
-		return HarnessCheck{}, err
+		return AccountCheck{}, err
 	}
-	return HarnessCheck{Answer: out.Result, Verdict: parseTestVerdict(out.Result, nil, nil)}, nil
+	return AccountCheck{Answer: out.Result, Verdict: parseTestVerdict(out.Result, nil, nil)}, nil
 }

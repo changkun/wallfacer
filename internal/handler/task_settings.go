@@ -148,7 +148,7 @@ func (h *Handler) checkSettings(s taskSettings) *refusal {
 		return outside("max_input_tokens", map[string]any{"min": 0})
 	}
 	byActivity := value(s.SandboxByActivity)
-	if !knownHarnesses(s.Sandbox, byActivity) {
+	if !knownHarnesses(value(s.Sandbox), byActivity) {
 		return &refusal{failure: failTaskHarnessUnknown}
 	}
 	if err := h.canRun(harness.Choice{Model: value(s.Model), Harness: value(s.Sandbox)}, byActivity); err != nil {
@@ -164,6 +164,21 @@ func (h *Handler) checkSettings(s taskSettings) *refusal {
 		}
 	}
 	return nil
+}
+
+// knownHarnesses reports whether everything that a request names exists. An empty name
+// clears a choice.
+func knownHarnesses(chosen harness.ID, byActivity map[store.SandboxActivity]harness.ID) bool {
+	known := func(id harness.ID) bool {
+		id = harness.NormalizeID(string(id))
+		return id == "" || id.IsValid()
+	}
+	for activity, id := range byActivity {
+		if !slices.Contains(store.SandboxActivities, activity) || !known(id) {
+			return false
+		}
+	}
+	return known(chosen)
 }
 
 // apply puts the settings into the options of a new task.

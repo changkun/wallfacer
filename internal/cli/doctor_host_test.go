@@ -50,7 +50,7 @@ func TestRunDoctor_BinariesPresent(t *testing.T) {
 	if !strings.Contains(out, "[ok] Codex: "+codexPath) {
 		t.Errorf("missing codex binary line:\n%s", out)
 	}
-	if !strings.Contains(out, "[ok] Cursor: "+cursorPath) {
+	if !strings.Contains(out, "[ok] Cursor CLI: "+cursorPath) {
 		t.Errorf("missing cursor binary line:\n%s", out)
 	}
 	// Don't assert the specific version string: the `--version` probe runs

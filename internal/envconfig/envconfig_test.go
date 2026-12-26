@@ -175,9 +175,9 @@ func TestUpdateExistingKeys(t *testing.T) {
 	path := writeEnvFile(t, content)
 
 	if err := envconfig.Update(path, envconfig.Updates{
-		OAuthToken:   new("new-token"),
-		BaseURL:      new("https://new.example.com"),
-		DefaultModel: new("claude-haiku-4-5"),
+		OAuthToken: new("new-token"),
+		BaseURL:    new("https://new.example.com"),
+		Model:      new("claude-haiku-4-5"),
 	}); err != nil {
 		t.Fatalf("Update: %v", err)
 	}
@@ -192,8 +192,8 @@ func TestUpdateExistingKeys(t *testing.T) {
 	if cfg.BaseURL != "https://new.example.com" {
 		t.Errorf("BaseURL = %q; want https://new.example.com", cfg.BaseURL)
 	}
-	if cfg.DefaultModel != "claude-haiku-4-5" {
-		t.Errorf("DefaultModel = %q; want claude-haiku-4-5", cfg.DefaultModel)
+	if cfg.Model != "claude-haiku-4-5" {
+		t.Errorf("Model = %q; want claude-haiku-4-5", cfg.Model)
 	}
 }
 
@@ -220,13 +220,13 @@ func TestUpdateNilSkips(t *testing.T) {
 
 // TestUpdateClearsField verifies that an empty-string pointer removes the key from the file.
 func TestUpdateClearsField(t *testing.T) {
-	content := "ANTHROPIC_BASE_URL=https://old.example.com\nCLAUDE_DEFAULT_MODEL=claude-opus-4-5\n"
+	content := "ANTHROPIC_BASE_URL=https://old.example.com\nWALLFACER_MODEL=claude-opus-4-5\n"
 	path := writeEnvFile(t, content)
 
 	// Empty string pointer → clear the field.
 	if err := envconfig.Update(path, envconfig.Updates{
-		BaseURL:      new(""),
-		DefaultModel: new(""),
+		BaseURL: new(""),
+		Model:   new(""),
 	}); err != nil {
 		t.Fatalf("Update: %v", err)
 	}
@@ -238,8 +238,8 @@ func TestUpdateClearsField(t *testing.T) {
 	if cfg.BaseURL != "" {
 		t.Errorf("BaseURL = %q; want empty after clear", cfg.BaseURL)
 	}
-	if cfg.DefaultModel != "" {
-		t.Errorf("DefaultModel = %q; want empty after clear", cfg.DefaultModel)
+	if cfg.Model != "" {
+		t.Errorf("Model = %q; want empty after clear", cfg.Model)
 	}
 }
 
@@ -272,9 +272,9 @@ func TestUpdateAppendsNewKeys(t *testing.T) {
 	path := writeEnvFile(t, content)
 
 	if err := envconfig.Update(path, envconfig.Updates{
-		BaseURL:      new("https://example.com"),
-		DefaultModel: new("claude-sonnet-4-5"),
-		TitleModel:   new("claude-haiku-4-5"),
+		BaseURL:    new("https://example.com"),
+		Model:      new("claude-sonnet-4-5"),
+		SmallModel: new("claude-haiku-4-5"),
 	}); err != nil {
 		t.Fatalf("Update: %v", err)
 	}
@@ -283,11 +283,11 @@ func TestUpdateAppendsNewKeys(t *testing.T) {
 	if !strings.Contains(string(raw), "ANTHROPIC_BASE_URL=https://example.com") {
 		t.Errorf("expected ANTHROPIC_BASE_URL in file, got:\n%s", raw)
 	}
-	if !strings.Contains(string(raw), "CLAUDE_DEFAULT_MODEL=claude-sonnet-4-5") {
-		t.Errorf("expected CLAUDE_DEFAULT_MODEL in file, got:\n%s", raw)
+	if !strings.Contains(string(raw), "WALLFACER_MODEL=claude-sonnet-4-5") {
+		t.Errorf("expected WALLFACER_MODEL in file, got:\n%s", raw)
 	}
-	if !strings.Contains(string(raw), "CLAUDE_TITLE_MODEL=claude-haiku-4-5") {
-		t.Errorf("expected CLAUDE_TITLE_MODEL in file, got:\n%s", raw)
+	if !strings.Contains(string(raw), "WALLFACER_SMALL_MODEL=claude-haiku-4-5") {
+		t.Errorf("expected WALLFACER_SMALL_MODEL in file, got:\n%s", raw)
 	}
 }
 

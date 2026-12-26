@@ -436,8 +436,8 @@ var Routes = []Route{
 		Tags:        []string{"env"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/env/test", Name: "TestSandbox",
-		Description: "Test sandbox configuration by running a lightweight probe task.",
+		Method: http.MethodPost, Pattern: "/api/env/test", Name: "TestAccount",
+		Description: "Ask an agent of an account a short question, with the credentials sent or saved.",
 		Tags:        []string{"env"},
 	},
 	// --- System prompt templates (user-overridable built-in prompts) ---

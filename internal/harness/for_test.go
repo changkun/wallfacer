@@ -295,7 +295,9 @@ func TestReady_SignInOfCodex(t *testing.T) {
 func TestProviders(t *testing.T) {
 	var ids []ID
 	for _, p := range Providers() {
-		ids = append(ids, p.Harnesses()...)
+		for _, w := range p.ways {
+			ids = append(ids, w.id)
+		}
 		if _, err := computerWith(t, All()...).on(p.Account, "", Need{Works: true, Turns: true}); err != nil && p.Account != AccountOpenAI {
 			t.Errorf("%s: %v", p.Account, err)
 		}

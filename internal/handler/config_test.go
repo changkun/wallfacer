@@ -11,13 +11,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/envconfig"
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
@@ -101,175 +98,6 @@ func TestAutomationSwitches_OffByDefault(t *testing.T) {
 
 	if got := decodeResponse[workspaceState](t, w).Automation; got != (automationSwitches{}) {
 		t.Errorf("a new workspace has %+v, want every switch off", got)
-	}
-}
-
-func TestGetConfig_AlwaysIncludesCodexSandbox(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithWorkspaces(t)
-
-	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
-	w := httptest.NewRecorder()
-	h.GetConfig(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-
-	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	raw, ok := resp["sandboxes"].([]any)
-	if !ok {
-		t.Fatalf("expected sandboxes array, got %T (%v)", resp["sandboxes"], resp["sandboxes"])
-	}
-	sandboxes := make([]string, 0, len(raw))
-	for _, v := range raw {
-		if s, ok := v.(string); ok {
-			sandboxes = append(sandboxes, s)
-		}
-	}
-	if !slices.Contains(sandboxes, "claude") {
-		t.Fatalf("expected sandboxes to include claude, got %v", sandboxes)
-	}
-	if !slices.Contains(sandboxes, "codex") {
-		t.Fatalf("expected sandboxes to include codex, got %v", sandboxes)
-	}
-	// Every registered harness reaches the UI; cursor is registered.
-	if !slices.Contains(sandboxes, "cursor") {
-		t.Fatalf("expected sandboxes to include cursor, got %v", sandboxes)
-	}
-	if !slices.Contains(sandboxes, "opencode") {
-		t.Fatalf("expected sandboxes to include opencode, got %v", sandboxes)
-	}
-	if !slices.Contains(sandboxes, "pi") {
-		t.Fatalf("expected sandboxes to include pi, got %v", sandboxes)
-	}
-}
-
-// TestAvailableSandboxes_IncludesRegisteredHarnesses asserts the built-in
-// sandbox list is driven by the harness registry, so a registered harness
-// (cursor) appears without being hardcoded.
-func TestAvailableSandboxes_IncludesRegisteredHarnesses(t *testing.T) {
-	t.Parallel()
-	got := availableSandboxes(envconfig.Config{})
-	for _, want := range []harness.ID{harness.Claude, harness.Codex, harness.Cursor, harness.OpenCode, harness.Pi} {
-		if !slices.Contains(got, want) {
-			t.Errorf("availableSandboxes missing %q: %v", want, got)
-		}
-	}
-}
-
-// TestGetConfig_CursorUsableByDefault asserts cursor is reported usable in
-// the GetConfig response (it has no codex-style key gate in v1).
-func TestGetConfig_CursorUsableByDefault(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-
-	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
-	w := httptest.NewRecorder()
-	h.GetConfig(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	usable, ok := resp["sandbox_usable"].(map[string]any)
-	if !ok {
-		t.Fatalf("expected sandbox_usable object, got %T (%v)", resp["sandbox_usable"], resp["sandbox_usable"])
-	}
-	if usable["cursor"] != true {
-		t.Fatalf("expected sandbox_usable.cursor=true, got %v", usable["cursor"])
-	}
-}
-
-// TestGetConfig_Toolless checks that the settings can say whose agents have no tool at all.
-func TestGetConfig_Toolless(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-	w := httptest.NewRecorder()
-	h.GetConfig(w, httptest.NewRequest(http.MethodGet, "/api/config", nil))
-	var resp configResponse
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if want := []harness.ID{harness.Claude, harness.Pi, harness.Topos}; !slices.Equal(resp.Toolless, want) {
-		t.Errorf("without tools are %v, want %v", resp.Toolless, want)
-	}
-}
-
-// TestGetConfig_OpenCodeUsableByDefault asserts opencode is reported usable in
-// the GetConfig response. opencode manages provider auth itself, so it has no
-// codex-style key gate.
-func TestGetConfig_OpenCodeUsableByDefault(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-
-	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
-	w := httptest.NewRecorder()
-	h.GetConfig(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	usable, ok := resp["sandbox_usable"].(map[string]any)
-	if !ok {
-		t.Fatalf("expected sandbox_usable object, got %T (%v)", resp["sandbox_usable"], resp["sandbox_usable"])
-	}
-	if usable["opencode"] != true {
-		t.Fatalf("expected sandbox_usable.opencode=true, got %v", usable["opencode"])
-	}
-}
-
-func TestGetConfig_SandboxActivities(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithWorkspaces(t)
-	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
-	w := httptest.NewRecorder()
-	h.GetConfig(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-
-	raw, ok := resp["sandbox_activities"].([]any)
-	if !ok {
-		t.Fatalf("expected sandbox_activities to be an array, got %T (%v)", resp["sandbox_activities"], resp["sandbox_activities"])
-	}
-
-	// Must contain at least the seven canonical entries.
-	want := store.SandboxActivities
-	if len(raw) < len(want) {
-		t.Fatalf("expected at least %d sandbox_activities, got %d: %v", len(want), len(raw), raw)
-	}
-
-	got := make([]string, 0, len(raw))
-	for _, v := range raw {
-		s, ok := v.(string)
-		if !ok {
-			t.Fatalf("sandbox_activities entry is not a string: %T (%v)", v, v)
-		}
-		got = append(got, s)
-	}
-
-	// Value must exactly equal store.SandboxActivities.
-	for i, key := range want {
-		if !slices.Contains(got, string(key)) {
-			t.Errorf("sandbox_activities[%d] = %q not found in response %v", i, key, got)
-		}
-	}
-	if len(got) != len(want) {
-		t.Errorf("expected sandbox_activities length %d, got %d: %v", len(want), len(got), got)
 	}
 }
 
@@ -853,32 +681,6 @@ func TestUpdateAutomation_RejectsTrailingContent(t *testing.T) {
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("expected 400 for trailing content, got %d: %s", w.Code, w.Body.String())
-	}
-}
-
-// TestConfig_DefaultHarnessIsTheOneThatRuns checks that the console is told the
-// harness that a task without one of its own is given to.
-func TestConfig_DefaultHarnessIsTheOneThatRuns(t *testing.T) {
-	t.Parallel()
-	for name, tc := range map[string]struct {
-		env  string
-		want harness.ID
-	}{
-		"no setting":               {"", harness.Claude},
-		"a model of Codex":         {"CODEX_DEFAULT_MODEL=codex-mini-latest\n", harness.Claude},
-		"a default":                {"WALLFACER_DEFAULT_SANDBOX=codex\n", harness.Codex},
-		"one for the work on code": {"WALLFACER_DEFAULT_SANDBOX=claude\nWALLFACER_SANDBOX_IMPLEMENTATION=codex\n", harness.Codex},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			h, _ := newTestHandlerWithWorkspaces(t)
-			if err := os.WriteFile(h.envFile, []byte(tc.env), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			if got := h.serverSettings().DefaultSandbox; got != tc.want {
-				t.Errorf("default harness = %s, want %s", got, tc.want)
-			}
-		})
 	}
 }
 

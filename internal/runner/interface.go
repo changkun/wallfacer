@@ -87,9 +87,9 @@ type Interface interface {
 	// attribute the spend to the task.
 	RunCriticRound(ctx context.Context, prompt string, sb harness.ID, cwd string, deadline time.Duration) (CriticRoundResult, error)
 
-	// CheckHarness asks the agent of a harness one question, with the settings
+	// CheckAccount asks an agent of an account one question, with the settings
 	// of envFile, to see whether the harness works. It belongs to no task.
-	CheckHarness(ctx context.Context, sb harness.ID, envFile, prompt string) (HarnessCheck, error)
+	CheckAccount(ctx context.Context, account harness.Account, envFile, prompt string) (AccountCheck, error)
 
 	// Answer has an agent without tools answer a prompt, which may hold the text of
 	// people whom nobody knows.

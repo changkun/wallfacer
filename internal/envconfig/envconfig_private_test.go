@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/harness"
@@ -75,60 +74,5 @@ func TestSandboxByActivity(t *testing.T) {
 	emptyCfg := Config{}
 	if got := emptyCfg.SandboxByActivity(); got != nil {
 		t.Fatalf("expected nil for empty sandbox config, got %#v", got)
-	}
-}
-
-// TestUpdateSandboxSettings verifies that UpdateSandboxSettings correctly updates
-// the default sandbox, sets specified per-activity overrides, clears unmentioned
-// activities, and preserves unrelated keys in the file.
-func TestUpdateSandboxSettings(t *testing.T) {
-	path := t.TempDir() + "/.env"
-	initial := strings.Join([]string{
-		"WALLFACER_DEFAULT_SANDBOX=claude",
-		"WALLFACER_SANDBOX_IMPLEMENTATION=claude",
-		"WALLFACER_SANDBOX_TESTING=codex",
-		"UNRELATED=keep",
-		"",
-	}, "\n")
-	if err := os.WriteFile(path, []byte(initial), 0600); err != nil {
-		t.Fatalf("write env file: %v", err)
-	}
-
-	defaultSandbox := harness.Codex
-	if err := UpdateSandboxSettings(path, &defaultSandbox, map[store.SandboxActivity]harness.ID{
-		store.SandboxActivityImplementation: harness.Codex,
-		store.SandboxActivityTitle:          harness.Claude,
-		store.SandboxActivityCommitMessage:  "",
-	}); err != nil {
-		t.Fatalf("UpdateSandboxSettings: %v", err)
-	}
-
-	cfg, err := Parse(path)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-
-	if cfg.DefaultSandbox != "codex" {
-		t.Errorf("DefaultSandbox = %q, want codex", cfg.DefaultSandbox)
-	}
-	if cfg.ImplementationSandbox != "codex" {
-		t.Errorf("ImplementationSandbox = %q, want codex", cfg.ImplementationSandbox)
-	}
-	if cfg.TestingSandbox != "" {
-		t.Errorf("TestingSandbox should be cleared, got %q", cfg.TestingSandbox)
-	}
-	if cfg.CommitMessageSandbox != "" {
-		t.Errorf("CommitMessageSandbox should be cleared, got %q", cfg.CommitMessageSandbox)
-	}
-	if cfg.TitleSandbox != "claude" {
-		t.Errorf("TitleSandbox = %q, want claude", cfg.TitleSandbox)
-	}
-
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read updated env file: %v", err)
-	}
-	if !strings.Contains(string(raw), "UNRELATED=keep") {
-		t.Fatalf("expected unrelated env key to remain, got: %s", raw)
 	}
 }

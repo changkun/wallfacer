@@ -48,7 +48,7 @@ func TestCommand_DoctorAllGreen(t *testing.T) {
 	wantInReport(t, out,
 		"[ok] Claude Code: "+git+"\n     git version",
 		"[ok] Codex: "+git+"\n     git version",
-		"[ok] Cursor: "+git+"\n     git version",
+		"[ok] Cursor CLI: "+git+"\n     git version",
 		"All checks passed. Ready to run.")
 	if strings.Contains(out, "[!]") || strings.Contains(out, "sk-ant-test1234") {
 		t.Errorf("a clean report marks a problem or shows the credential:\n%s", out)
@@ -66,7 +66,7 @@ func TestCommand_DoctorCLIThatFails(t *testing.T) {
 	wantInReport(t, doctorReport(t, agentEnv(exe)),
 		"[!] Claude Code does not say its version",
 		"[ ] Codex does not say its version",
-		"[ ] Cursor does not say its version",
+		"[ ] Cursor CLI does not say its version",
 		"1 issue(s) found")
 }
 

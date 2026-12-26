@@ -74,8 +74,8 @@ type MockRunner struct {
 	// AssessDriftFn lets tests stub the drift-assessment agent call.
 	AssessDriftFn func(ctx context.Context, specBody string, affects, changedFiles []string, diff string) (spec.DriftVerdict, error)
 
-	// CheckHarnessFn answers CheckHarness when it is set.
-	CheckHarnessFn func(ctx context.Context, sb harness.ID, envFile, prompt string) (runner.HarnessCheck, error)
+	// CheckAccountFn answers CheckAccount when it is set.
+	CheckAccountFn func(ctx context.Context, account harness.Account, envFile, prompt string) (runner.AccountCheck, error)
 
 	// AnswerFn answers Answer when it is set.
 	AnswerFn func(ctx context.Context, activity store.SandboxActivity, prompt string) (runner.Answer, error)
@@ -336,12 +336,12 @@ func (m *MockRunner) RunCriticRound(ctx context.Context, prompt string, sb harne
 	return runner.CriticRoundResult{}, nil
 }
 
-// CheckHarness delegates to CheckHarnessFn when set; otherwise every harness works.
-func (m *MockRunner) CheckHarness(ctx context.Context, sb harness.ID, envFile, prompt string) (runner.HarnessCheck, error) {
-	if m.CheckHarnessFn != nil {
-		return m.CheckHarnessFn(ctx, sb, envFile, prompt)
+// CheckAccount delegates to CheckAccountFn when set; otherwise every account works.
+func (m *MockRunner) CheckAccount(ctx context.Context, account harness.Account, envFile, prompt string) (runner.AccountCheck, error) {
+	if m.CheckAccountFn != nil {
+		return m.CheckAccountFn(ctx, account, envFile, prompt)
 	}
-	return runner.HarnessCheck{Answer: "PASS", Verdict: "pass"}, nil
+	return runner.AccountCheck{Answer: "PASS", Verdict: "pass"}, nil
 }
 
 // Answer delegates to AnswerFn when set; otherwise the agent says nothing.

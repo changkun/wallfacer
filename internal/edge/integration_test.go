@@ -293,7 +293,7 @@ func TestEnvRoundtrip(t *testing.T) {
 	const model = "claude-3-5-sonnet-20241022"
 
 	// PUT the new model.
-	body := fmt.Sprintf(`{"default_model":%q}`, model)
+	body := fmt.Sprintf(`{"model":%q}`, model)
 	req, _ := http.NewRequest(http.MethodPut, srv.URL+"/api/env",
 		bytes.NewBufferString(body))
 	req.Header.Set("Content-Type", "application/json")
@@ -325,9 +325,9 @@ func TestEnvRoundtrip(t *testing.T) {
 	if err := json.UnmarshalRead(getResp.Body, &cfg, jsonopt.Read); err != nil {
 		t.Fatalf("decode env config: %v", err)
 	}
-	got, _ := cfg["default_model"].(string)
+	got, _ := cfg["model"].(string)
 	if got != model {
-		t.Fatalf("default_model = %q, want %q", got, model)
+		t.Fatalf("model = %q, want %q", got, model)
 	}
 }
 

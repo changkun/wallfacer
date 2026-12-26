@@ -625,8 +625,8 @@
     {
       "method": "POST",
       "pattern": "/api/env/test",
-      "name": "TestSandbox",
-      "description": "Test sandbox configuration by running a lightweight probe task.",
+      "name": "TestAccount",
+      "description": "Ask an agent of an account a short question, with the credentials sent or saved.",
       "tags": [
         "env"
       ]

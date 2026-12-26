@@ -216,7 +216,7 @@ func TestUpdateEnvConfig_OversightIntervalRoundTrip(t *testing.T) {
 	}
 }
 
-func TestUpdateEnvConfig_CodexModelRoundTrip(t *testing.T) {
+func TestUpdateEnvConfig_OpenAIRoundTrip(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 
@@ -228,12 +228,8 @@ func TestUpdateEnvConfig_CodexModelRoundTrip(t *testing.T) {
 	}
 
 	body := map[string]string{
-		"default_model":       "claude-opus-4-1",
-		"title_model":         "claude-haiku-4-5",
-		"openai_api_key":      "sk-openai-test",
-		"openai_base_url":     "https://api.openai.com/v1",
-		"codex_default_model": "codex-mini-latest",
-		"codex_title_model":   "codex-title-test",
+		"openai_api_key":  "sk-openai-test",
+		"openai_base_url": "https://api.openai.com/v1",
 	}
 	raw, _ := json.Marshal(body, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(string(raw)))
@@ -251,18 +247,6 @@ func TestUpdateEnvConfig_CodexModelRoundTrip(t *testing.T) {
 	var resp envConfigResponse
 	if err := json.UnmarshalRead(w2.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode response: %v", err)
-	}
-	if resp.DefaultModel != "claude-opus-4-1" {
-		t.Errorf("DefaultModel = %q; want claude-opus-4-1", resp.DefaultModel)
-	}
-	if resp.TitleModel != "claude-haiku-4-5" {
-		t.Errorf("TitleModel = %q; want claude-haiku-4-5", resp.TitleModel)
-	}
-	if resp.CodexDefaultModel != "codex-mini-latest" {
-		t.Errorf("CodexDefaultModel = %q; want codex-mini-latest", resp.CodexDefaultModel)
-	}
-	if resp.CodexTitleModel != "codex-title-test" {
-		t.Errorf("CodexTitleModel = %q; want codex-title-test", resp.CodexTitleModel)
 	}
 	if resp.OpenAIAPIKey != "sk-o...test" {
 		t.Errorf("OpenAIAPIKey = %q; want masked value", resp.OpenAIAPIKey)
@@ -398,37 +382,6 @@ func TestUpdateEnvConfig_ValidHTTPSBaseURL_AcceptedAndStored(t *testing.T) {
 	}
 }
 
-func TestTestSandbox_InvalidSandboxRejected(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-
-	body := map[string]string{"sandbox": "llama"}
-	raw, _ := json.Marshal(body, jsonopt.Write)
-	req := httptest.NewRequest(http.MethodPost, "/api/env/test", strings.NewReader(string(raw)))
-	w := httptest.NewRecorder()
-	h.TestSandbox(w, req)
-
-	wantResponse(t, w, http.StatusUnprocessableEntity, `"code":"settings_harness_unknown"`)
-}
-
-func TestTestSandbox_InvalidBaseURLRejected(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-
-	body := map[string]string{
-		"sandbox":  "claude",
-		"base_url": "http://localhost",
-	}
-	raw, _ := json.Marshal(body, jsonopt.Write)
-	req := httptest.NewRequest(http.MethodPost, "/api/env/test", strings.NewReader(string(raw)))
-	w := httptest.NewRecorder()
-	h.TestSandbox(w, req)
-
-	if w.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("expected 422, got %d: %s", w.Code, w.Body.String())
-	}
-}
-
 // --- strict JSON decoding ---
 
 // TestUpdateEnvConfig_RejectsUnknownFields verifies that unknown JSON keys return 400.
@@ -502,66 +455,5 @@ func TestUpdateEnvConfig_OpenAIBaseURLSSRFRejected(t *testing.T) {
 	h.UpdateEnvConfig(w, req)
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Errorf("expected 422 for private openai_base_url, got %d: %s", w.Code, w.Body.String())
-	}
-}
-
-// TestUpdateEnvConfig_SetTitleModel verifies that title_model can be set.
-func TestUpdateEnvConfig_SetTitleModel(t *testing.T) {
-	t.Parallel()
-	h, envPath := newTestHandlerWithEnv(t)
-	model := "claude-haiku-4-5"
-	body := `{"title_model":"claude-haiku-4-5"}`
-	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.UpdateEnvConfig(w, req)
-	if w.Code != http.StatusNoContent {
-		t.Errorf("expected 204, got %d: %s", w.Code, w.Body.String())
-	}
-	cfg, err := envconfig.Parse(envPath)
-	if err != nil {
-		t.Fatalf("parse env: %v", err)
-	}
-	if cfg.TitleModel != model {
-		t.Errorf("TitleModel = %q; want %q", cfg.TitleModel, model)
-	}
-}
-
-// TestUpdateEnvConfig_MaxTestParallelTasks verifies that max_test_parallel_tasks
-// is accepted and clamped to a minimum of 1.
-func TestUpdateEnvConfig_MaxTestParallelTasks(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-	body := `{"max_test_parallel_tasks":2}`
-	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.UpdateEnvConfig(w, req)
-	if w.Code != http.StatusNoContent {
-		t.Errorf("expected 204, got %d: %s", w.Code, w.Body.String())
-	}
-}
-
-func TestIsAuthError(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		result, lastTestResult string
-		want                   bool
-	}{
-		{"", "pass", false},
-		{"timeout", "fail", false},
-		{"401 unauthorized", "fail", true},
-		{"", "401", true},
-		{"invalid token provided", "", true},
-		{"Error: authentication failed", "", true},
-		{"permission denied", "", true},
-		{"403 Forbidden", "fail", true},
-		{"expired_token", "", true},
-		{"invalid_api_key", "", true},
-		{"network error", "fail", false},
-	}
-	for _, tt := range tests {
-		got := isAuthError(tt.result, tt.lastTestResult)
-		if got != tt.want {
-			t.Errorf("isAuthError(%q, %q) = %v; want %v", tt.result, tt.lastTestResult, got, tt.want)
-		}
 	}
 }

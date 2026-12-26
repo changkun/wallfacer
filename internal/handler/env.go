@@ -4,15 +4,13 @@
 package handler
 
 import (
+	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"math"
 	"net"
 	"net/http"
 	"net/url"
-	"os"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -22,7 +20,6 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/executor"
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -118,64 +115,29 @@ func settingsURL(w http.ResponseWriter, r *http.Request, field string, address *
 //
 //ts:export EnvConfig
 type envConfigResponse struct {
-	SecretStore          string                               `json:"secret_store"`
-	OAuthToken           string                               `json:"oauth_token"` // masked
-	APIKey               string                               `json:"api_key"`     // masked
-	BaseURL              string                               `json:"base_url"`
-	OpenAIAPIKey         string                               `json:"openai_api_key"` // masked
-	OpenAIBaseURL        string                               `json:"openai_base_url"`
-	CursorAPIKey         string                               `json:"cursor_api_key"` // masked
-	DefaultModel         string                               `json:"default_model"`
-	TitleModel           string                               `json:"title_model"`
-	CodexDefaultModel    string                               `json:"codex_default_model"`
-	CodexTitleModel      string                               `json:"codex_title_model"`
-	DefaultSandbox       harness.ID                           `json:"default_sandbox"`
-	SandboxByActivity    map[store.SandboxActivity]harness.ID `json:"sandbox_by_activity,omitempty"`
-	MaxParallelTasks     int                                  `json:"max_parallel_tasks"`
-	MaxTestParallelTasks int                                  `json:"max_test_parallel_tasks"`
-	MaxAgents            int                                  `json:"max_agents"`
-	AgentNice            int                                  `json:"agent_nice"`
-	ReviewForks          int                                  `json:"review_forks"`
-	ReviewRounds         int                                  `json:"review_rounds"`
-	ReviewCostCap        int                                  `json:"review_cost_cap"`
-	OversightInterval    int                                  `json:"oversight_interval"`
-	ArchivedTasksPerPage int                                  `json:"archived_tasks_per_page"`
-	NotifyWaiting        bool                                 `json:"notify_waiting"`    // tells the person when a task waits for them
-	NotifyFailing        bool                                 `json:"notify_failing"`    // and when a branch fails
-	NotifyProduction     bool                                 `json:"notify_production"` // and when something is wrong in production
-	NotifyDay            envconfig.Morning                    `json:"notify_day"`        // and of their day, at this time
-}
-
-// sandboxTestResponse is the JSON body returned after running a sandbox
-// smoke-check via POST /api/env/test.
-//
-//ts:export SandboxTestResponse
-type sandboxTestResponse struct {
-	Sandbox         harness.ID `json:"sandbox"`
-	Status          string     `json:"status"`
-	LastTestResult  string     `json:"last_test_result,omitempty"`
-	Result          string     `json:"result,omitempty"`
-	ReauthAvailable bool       `json:"reauth_available,omitzero"`
-}
-
-// sandboxTestRequest is the JSON body accepted by POST /api/env/test.
-// All credential fields use pointer semantics: nil means "use saved value".
-type sandboxTestRequest struct {
-	Sandbox           *harness.ID                          `json:"sandbox"`
-	Timeout           *int                                 `json:"timeout"`
-	Prompt            *string                              `json:"prompt"`
-	OAuthToken        *string                              `json:"oauth_token"`
-	APIKey            *string                              `json:"api_key"`
-	BaseURL           *string                              `json:"base_url"`
-	OpenAIAPIKey      *string                              `json:"openai_api_key"`
-	OpenAIBaseURL     *string                              `json:"openai_base_url"`
-	CursorAPIKey      *string                              `json:"cursor_api_key"`
-	DefaultModel      *string                              `json:"default_model"`
-	TitleModel        *string                              `json:"title_model"`
-	CodexDefaultModel *string                              `json:"codex_default_model"`
-	CodexTitleModel   *string                              `json:"codex_title_model"`
-	DefaultSandbox    *harness.ID                          `json:"default_sandbox"`
-	SandboxByActivity map[store.SandboxActivity]harness.ID `json:"sandbox_by_activity"`
+	SecretStore          string            `json:"secret_store"`
+	OAuthToken           string            `json:"oauth_token"` // masked
+	APIKey               string            `json:"api_key"`     // masked
+	BaseURL              string            `json:"base_url"`
+	OpenAIAPIKey         string            `json:"openai_api_key"` // masked
+	OpenAIBaseURL        string            `json:"openai_base_url"`
+	CursorAPIKey         string            `json:"cursor_api_key"` // masked
+	Model                string            `json:"model"`          // for work, as [harness.AccountOf] reads it; empty: the first account that is ready
+	TestModel            string            `json:"test_model"`     // for tests; empty: what the task runs on
+	SmallModel           string            `json:"small_model"`    // for titles, summaries and commit messages; empty: the default one
+	MaxParallelTasks     int               `json:"max_parallel_tasks"`
+	MaxTestParallelTasks int               `json:"max_test_parallel_tasks"`
+	MaxAgents            int               `json:"max_agents"`
+	AgentNice            int               `json:"agent_nice"`
+	ReviewForks          int               `json:"review_forks"`
+	ReviewRounds         int               `json:"review_rounds"`
+	ReviewCostCap        int               `json:"review_cost_cap"`
+	OversightInterval    int               `json:"oversight_interval"`
+	ArchivedTasksPerPage int               `json:"archived_tasks_per_page"`
+	NotifyWaiting        bool              `json:"notify_waiting"`    // tells the person when a task waits for them
+	NotifyFailing        bool              `json:"notify_failing"`    // and when a branch fails
+	NotifyProduction     bool              `json:"notify_production"` // and when something is wrong in production
+	NotifyDay            envconfig.Morning `json:"notify_day"`        // and of their day, at this time
 }
 
 // GetEnvConfig returns the current env configuration with tokens masked.
@@ -223,12 +185,9 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 		OpenAIAPIKey:         envconfig.MaskToken(cfg.OpenAIAPIKey),
 		OpenAIBaseURL:        cfg.OpenAIBaseURL,
 		CursorAPIKey:         envconfig.MaskToken(cfg.CursorAPIKey),
-		DefaultModel:         cfg.DefaultModel,
-		TitleModel:           cfg.TitleModel,
-		CodexDefaultModel:    cfg.CodexDefaultModel,
-		CodexTitleModel:      cfg.CodexTitleModel,
-		DefaultSandbox:       cfg.DefaultSandbox,
-		SandboxByActivity:    cfg.SandboxByActivity(),
+		Model:                cmp.Or(cfg.ChoiceFor(store.SandboxActivityImplementation), cfg.Computer().Default).Named(),
+		TestModel:            cfg.ChoiceFor(store.SandboxActivityTesting).Named(),
+		SmallModel:           cfg.ChoiceFor(store.SandboxActivityTitle).Named(),
 		MaxParallelTasks:     maxParallel,
 		MaxTestParallelTasks: maxTestParallel,
 		MaxAgents:            cfg.MaxAgents,
@@ -245,135 +204,6 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// TestSandbox asks the agent of one harness a short question, with the sent
-// credentials and models or the saved ones, and answers whether it works. No
-// task is made for it.
-func (h *Handler) TestSandbox(w http.ResponseWriter, r *http.Request) {
-	req, ok := decodeBody[sandboxTestRequest](w, r)
-	if !ok {
-		return
-	}
-
-	sb := harness.Claude
-	if req.Sandbox != nil {
-		if !req.Sandbox.IsValid() {
-			fail(w, r, failSettingsHarness, nil)
-			return
-		}
-		sb = *req.Sandbox
-	}
-
-	// Preserve existing token handling behavior (empty string means no change).
-	if req.OAuthToken != nil && *req.OAuthToken == "" {
-		req.OAuthToken = nil
-	}
-	if req.APIKey != nil && *req.APIKey == "" {
-		req.APIKey = nil
-	}
-	if req.OpenAIAPIKey != nil && *req.OpenAIAPIKey == "" {
-		req.OpenAIAPIKey = nil
-	}
-	if req.CursorAPIKey != nil && *req.CursorAPIKey == "" {
-		req.CursorAPIKey = nil
-	}
-
-	if !settingsURL(w, r, "base_url", req.BaseURL) || !settingsURL(w, r, "openai_base_url", req.OpenAIBaseURL) {
-		return
-	}
-
-	if !knownHarnesses(req.DefaultSandbox, req.SandboxByActivity) {
-		fail(w, r, failSettingsHarness, nil)
-		return
-	}
-	minutes := 3
-	if req.Timeout != nil {
-		minutes = *req.Timeout
-	}
-	if minutes < 1 {
-		failWith(w, r, failSettingsNumber, nil, map[string]any{"field": "timeout", "min": 1})
-		return
-	}
-
-	tempEnvFile, err := h.buildTestEnvFile(req)
-	if err != nil {
-		fail(w, r, failSettingsNotTested, err)
-		return
-	}
-	defer envconfig.RemoveTestFile(tempEnvFile)
-
-	prompt := "You are a smoke-check for sandbox connectivity and auth. Reply with PASS."
-	if req.Prompt != nil && strings.TrimSpace(*req.Prompt) != "" {
-		prompt = strings.TrimSpace(*req.Prompt)
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), time.Duration(minutes)*time.Minute)
-	defer cancel()
-	check, err := h.runner.CheckHarness(ctx, sb, tempEnvFile, prompt)
-
-	resp := sandboxTestResponse{Sandbox: sb, Status: string(store.TaskStatusFailed), LastTestResult: check.Verdict, Result: check.Answer}
-	var missing *harness.NotInstalledError
-	switch {
-	case errors.As(err, &missing):
-		resp.Result = fmt.Sprintf("The command %s was not found. Install it, or set %s to its path, then try again.", missing.Program.Command, missing.Program.Setting)
-	case err != nil && (errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil):
-		resp.Result = fmt.Sprintf("The agent gave no answer within %d min. Check its sign-in and the network, then try again.", minutes)
-	case err != nil:
-		resp.Result = err.Error()
-	case check.Verdict == "pass":
-		resp.Status = string(store.TaskStatusDone)
-	}
-	passed := resp.Status == string(store.TaskStatusDone)
-	// Offer to sign in again when that is what the agent asks for.
-	resp.ReauthAvailable = !passed && isAuthError(resp.Result, resp.LastTestResult) && isOAuthAvailable(sb, h.envFile)
-	httpjson.Write(w, http.StatusOK, resp)
-}
-
-// buildTestEnvFile creates a temporary .env file by copying the current env
-// file and applying any overrides from the sandbox test request. The caller
-// is responsible for removing the temp file after use.
-func (h *Handler) buildTestEnvFile(req *sandboxTestRequest) (string, error) {
-	tempFile, err := os.CreateTemp("", "wallfacer-env-test-")
-	if err != nil {
-		return "", err
-	}
-	_ = tempFile.Close()
-	success := false
-	defer func() {
-		if !success {
-			envconfig.RemoveTestFile(tempFile.Name())
-		}
-	}()
-	if h.envFile != "" {
-		if err := envconfig.CloneForTest(h.envFile, tempFile.Name()); err != nil && !os.IsNotExist(err) {
-			return "", err
-		}
-	}
-
-	if err := envconfig.Update(tempFile.Name(), envconfig.Updates{
-		OAuthToken:        req.OAuthToken,
-		APIKey:            req.APIKey,
-		BaseURL:           req.BaseURL,
-		OpenAIAPIKey:      req.OpenAIAPIKey,
-		OpenAIBaseURL:     req.OpenAIBaseURL,
-		CursorAPIKey:      req.CursorAPIKey,
-		DefaultModel:      req.DefaultModel,
-		TitleModel:        req.TitleModel,
-		CodexDefaultModel: req.CodexDefaultModel,
-		CodexTitleModel:   req.CodexTitleModel,
-	}); err != nil {
-		return "", err
-	}
-	if err := envconfig.UpdateSandboxSettings(
-		tempFile.Name(),
-		req.DefaultSandbox,
-		req.SandboxByActivity,
-	); err != nil {
-		return "", err
-	}
-
-	success = true
-	return tempFile.Name(), nil
-}
-
 // UpdateEnvConfig writes changes to the env file.
 //
 // Pointer semantics per field:
@@ -385,67 +215,49 @@ func (h *Handler) buildTestEnvFile(req *sandboxTestRequest) (string, error) {
 // as "no change" to prevent accidental token deletion.
 func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
-		SecretStore          *string                              `json:"secret_store"`
-		OAuthToken           *string                              `json:"oauth_token"`
-		APIKey               *string                              `json:"api_key"`
-		BaseURL              *string                              `json:"base_url"`
-		OpenAIAPIKey         *string                              `json:"openai_api_key"`
-		OpenAIBaseURL        *string                              `json:"openai_base_url"`
-		CursorAPIKey         *string                              `json:"cursor_api_key"`
-		DefaultModel         *string                              `json:"default_model"`
-		TitleModel           *string                              `json:"title_model"`
-		CodexDefaultModel    *string                              `json:"codex_default_model"`
-		CodexTitleModel      *string                              `json:"codex_title_model"`
-		DefaultSandbox       *harness.ID                          `json:"default_sandbox"`
-		SandboxByActivity    map[store.SandboxActivity]harness.ID `json:"sandbox_by_activity"`
-		MaxParallelTasks     *float64                             `json:"max_parallel_tasks"`
-		MaxTestParallelTasks *float64                             `json:"max_test_parallel_tasks"`
-		MaxAgents            *float64                             `json:"max_agents"`
-		AgentNice            *float64                             `json:"agent_nice"`
-		ReviewForks          *float64                             `json:"review_forks"`
-		ReviewRounds         *float64                             `json:"review_rounds"`
-		ReviewCostCap        *float64                             `json:"review_cost_cap"`
-		OversightInterval    *float64                             `json:"oversight_interval"`
-		ArchivedTasksPerPage *float64                             `json:"archived_tasks_per_page"`
-		TerminalEnabled      *bool                                `json:"terminal_enabled"`
-		NotifyWaiting        *bool                                `json:"notify_waiting"`
-		NotifyFailing        *bool                                `json:"notify_failing"`
-		NotifyProduction     *bool                                `json:"notify_production"`
-		NotifyDay            *envconfig.Morning                   `json:"notify_day"`
+		SecretStore          *string            `json:"secret_store"`
+		OAuthToken           *string            `json:"oauth_token"`
+		APIKey               *string            `json:"api_key"`
+		BaseURL              *string            `json:"base_url"`
+		OpenAIAPIKey         *string            `json:"openai_api_key"`
+		OpenAIBaseURL        *string            `json:"openai_base_url"`
+		CursorAPIKey         *string            `json:"cursor_api_key"`
+		Model                *string            `json:"model"`
+		TestModel            *string            `json:"test_model"`
+		SmallModel           *string            `json:"small_model"`
+		MaxParallelTasks     *float64           `json:"max_parallel_tasks"`
+		MaxTestParallelTasks *float64           `json:"max_test_parallel_tasks"`
+		MaxAgents            *float64           `json:"max_agents"`
+		AgentNice            *float64           `json:"agent_nice"`
+		ReviewForks          *float64           `json:"review_forks"`
+		ReviewRounds         *float64           `json:"review_rounds"`
+		ReviewCostCap        *float64           `json:"review_cost_cap"`
+		OversightInterval    *float64           `json:"oversight_interval"`
+		ArchivedTasksPerPage *float64           `json:"archived_tasks_per_page"`
+		TerminalEnabled      *bool              `json:"terminal_enabled"`
+		NotifyWaiting        *bool              `json:"notify_waiting"`
+		NotifyFailing        *bool              `json:"notify_failing"`
+		NotifyProduction     *bool              `json:"notify_production"`
+		NotifyDay            *envconfig.Morning `json:"notify_day"`
 	}](w, r)
 	if !ok {
 		return
 	}
 
-	// Guard: treat empty-string tokens and secrets as "no change" to avoid accidental clears.
-	if req.OAuthToken != nil && *req.OAuthToken == "" {
-		req.OAuthToken = nil
-	}
-	if req.APIKey != nil && *req.APIKey == "" {
-		req.APIKey = nil
-	}
-	if req.OpenAIAPIKey != nil && *req.OpenAIAPIKey == "" {
-		req.OpenAIAPIKey = nil
-	}
-	if req.CursorAPIKey != nil && *req.CursorAPIKey == "" {
-		req.CursorAPIKey = nil
-	}
-
 	updates := envconfig.Updates{
-		SecretStore: req.SecretStore, OAuthToken: req.OAuthToken,
-		APIKey:            req.APIKey,
-		BaseURL:           req.BaseURL,
-		OpenAIAPIKey:      req.OpenAIAPIKey,
-		OpenAIBaseURL:     req.OpenAIBaseURL,
-		CursorAPIKey:      req.CursorAPIKey,
-		DefaultModel:      req.DefaultModel,
-		TitleModel:        req.TitleModel,
-		CodexDefaultModel: req.CodexDefaultModel,
-		CodexTitleModel:   req.CodexTitleModel,
-		TerminalEnabled:   envBool(req.TerminalEnabled),
-		NotifyWaiting:     envBool(req.NotifyWaiting),
-		NotifyFailing:     envBool(req.NotifyFailing),
-		NotifyProduction:  envBool(req.NotifyProduction),
+		SecretStore: req.SecretStore, OAuthToken: unlessEmpty(req.OAuthToken),
+		APIKey:           unlessEmpty(req.APIKey),
+		BaseURL:          req.BaseURL,
+		OpenAIAPIKey:     unlessEmpty(req.OpenAIAPIKey),
+		OpenAIBaseURL:    req.OpenAIBaseURL,
+		CursorAPIKey:     unlessEmpty(req.CursorAPIKey),
+		Model:            trimmed(req.Model),
+		TestModel:        trimmed(req.TestModel),
+		SmallModel:       trimmed(req.SmallModel),
+		TerminalEnabled:  envBool(req.TerminalEnabled),
+		NotifyWaiting:    envBool(req.NotifyWaiting),
+		NotifyFailing:    envBool(req.NotifyFailing),
+		NotifyProduction: envBool(req.NotifyProduction),
 	}
 	for _, n := range []envNumber{
 		{"max_parallel_tasks", req.MaxParallelTasks, 1, noMaximum, &updates.MaxParallel},
@@ -463,10 +275,6 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 			failWith(w, r, failSettingsNumber, nil, n.limits())
 			return
 		}
-	}
-	if !knownHarnesses(req.DefaultSandbox, req.SandboxByActivity) {
-		fail(w, r, failSettingsHarness, nil)
-		return
 	}
 
 	if !settingsURL(w, r, "base_url", req.BaseURL) || !settingsURL(w, r, "openai_base_url", req.OpenAIBaseURL) {
@@ -487,15 +295,6 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := envconfig.Update(h.envFile, updates); err != nil {
-		fail(w, r, failSettingsNotSaved, err)
-		return
-	}
-
-	if err := envconfig.UpdateSandboxSettings(
-		h.envFile,
-		req.DefaultSandbox,
-		req.SandboxByActivity,
-	); err != nil {
 		fail(w, r, failSettingsNotSaved, err)
 		return
 	}
@@ -523,8 +322,6 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 var (
 	failSettingsNumber = newFailure(http.StatusUnprocessableEntity, "settings_number_out_of_range",
 		"A number is outside the range of its setting. Enter a whole number within the range.")
-	failSettingsHarness = newFailure(http.StatusUnprocessableEntity, "settings_harness_unknown",
-		"The settings name an agent or an activity that does not exist. Choose one of those listed.")
 	failSettingsURL = newFailure(http.StatusUnprocessableEntity, "settings_url_invalid",
 		"This address cannot be used. Enter the full address of a public server, starting with https://.")
 	failSettingsSecretStore = newFailure(http.StatusUnprocessableEntity, "settings_secret_store_unknown",
@@ -533,8 +330,6 @@ var (
 		"This is not a time of day. Enter one like 08:30.")
 	failSettingsNotRead = newFailure(http.StatusInternalServerError, "settings_not_read",
 		"The settings could not be read. Check that the file can be read and, if your keys are in the keychain of your system, that it is unlocked.")
-	failSettingsNotTested = newFailure(http.StatusInternalServerError, "settings_not_tested",
-		"The test could not be prepared. The server log has the reason.")
 	failSettingsNotSaved = newFailure(http.StatusInternalServerError, "settings_not_saved",
 		"The settings could not be saved. Check that the settings file can be written, then try again.")
 )
@@ -574,61 +369,17 @@ func (n envNumber) limits() map[string]any {
 	return limits
 }
 
+func trimmed(s *string) *string {
+	if s == nil {
+		return nil
+	}
+	return new(strings.TrimSpace(*s))
+}
+
 func envBool(v *bool) *string {
 	if v == nil {
 		return nil
 	}
 	s := strconv.FormatBool(*v)
 	return &s
-}
-
-// knownHarnesses reports whether everything a request names exists. An empty
-// name clears a choice.
-func knownHarnesses(def *harness.ID, byActivity map[store.SandboxActivity]harness.ID) bool {
-	known := func(id harness.ID) bool {
-		id = harness.NormalizeID(string(id))
-		return id == "" || id.IsValid()
-	}
-	if def != nil && !known(*def) {
-		return false
-	}
-	for activity, id := range byActivity {
-		if !slices.Contains(store.SandboxActivities, activity) || !known(id) {
-			return false
-		}
-	}
-	return true
-}
-
-// isAuthError checks if the test output contains authentication error indicators.
-func isAuthError(result, lastTestResult string) bool {
-	combined := strings.ToLower(result + " " + lastTestResult)
-	for _, pattern := range []string{
-		"unauthorized", "401", "403",
-		"invalid token", "invalid_token", "invalid api key", "invalid_api_key",
-		"expired token", "expired_token",
-		"authentication", "permission denied",
-	} {
-		if strings.Contains(combined, pattern) {
-			return true
-		}
-	}
-	return false
-}
-
-// isOAuthAvailable returns true if the sandbox type supports OAuth sign-in
-// and no custom base URL is configured (custom endpoints won't use standard OAuth).
-func isOAuthAvailable(sb harness.ID, envFile string) bool {
-	cfg, err := envconfig.Parse(envFile)
-	if err != nil {
-		return false
-	}
-	switch sb {
-	case harness.Claude:
-		return cfg.BaseURL == ""
-	case harness.Codex:
-		return cfg.OpenAIBaseURL == ""
-	default:
-		return false
-	}
 }

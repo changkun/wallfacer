@@ -45,6 +45,22 @@ type Choice struct {
 // IsZero reports whether nothing was chosen.
 func (c Choice) IsZero() bool { return c == Choice{} }
 
+// Named returns a choice as a person makes it today, see [AccountOf]: for a harness that was
+// named it is its account.
+func (c Choice) Named() string {
+	if c.Harness == "" {
+		return c.Model
+	}
+	a, _ := accountOf(c.Harness)
+	if c.Model == "" {
+		return string(a)
+	}
+	if of, _, ok := AccountOf(c.Model); ok && of == a {
+		return c.Model
+	}
+	return string(a) + "/" + c.Model
+}
+
 // Need is what a piece of work asks of a harness.
 type Need struct {
 	Works    bool // it is the work on a task, see [Abilities]
@@ -166,6 +182,9 @@ func accountOf(id ID) (a Account, called func(string) string) {
 	}
 	return a, called
 }
+
+// Standard returns what runs an agent for which nobody has chosen, as a person would choose it.
+func (c Computer) Standard() string { return cmp.Or(c.Default.Named(), string(c.account())) }
 
 // account returns that of the default model.
 func (c Computer) account() Account {

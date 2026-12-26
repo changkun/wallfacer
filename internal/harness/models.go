@@ -11,6 +11,8 @@ import (
 
 // Account is whose models an agent uses, and so whom the person pays for it. A person
 // chooses among these and their models; which harness runs a model is decided by [For].
+//
+//ts:export ModelAccount
 type Account string
 
 // The accounts. Others stands for the providers that only a program knows which has many.
@@ -88,7 +90,7 @@ var providers = []Provider{
 		ways: []way{{Cursor, func(Computer) bool { return true }, asIs}}, // it has a sign-in of its own too
 	},
 	{
-		Account: AccountOthers, Label: "Others",
+		Account: AccountOthers, Label: "Other providers",
 		ways: []way{
 			{OpenCode, func(Computer) bool { return true }, asIs},
 			{Pi, func(Computer) bool { return true }, asIs},
@@ -129,11 +131,14 @@ func (a Account) provider() (Provider, bool) {
 	return providers[at], true
 }
 
-// Harnesses returns those that run the models of an account.
+// Harnesses returns those whose name stands for an account, because they run the models of
+// no other. One that has several stands for the others.
 func (p Provider) Harnesses() []ID {
-	ids := make([]ID, len(p.ways))
-	for i, w := range p.ways {
-		ids[i] = w.id
+	ids := []ID{}
+	for _, id := range All() {
+		if a, _ := accountOf(id); a == p.Account {
+			ids = append(ids, id)
+		}
 	}
 	return ids
 }

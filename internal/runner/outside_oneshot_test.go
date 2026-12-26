@@ -39,8 +39,8 @@ var oneShots = []struct {
 		res, err := b.RunCriticRound(context.Background(), request, harness.Claude, b.dir, time.Minute)
 		return res.Text, err
 	}},
-	{"harness check", false, func(b *bench) (string, error) {
-		res, err := b.CheckHarness(context.Background(), harness.Claude, b.cfg.EnvFile, request)
+	{"account check", false, func(b *bench) (string, error) {
+		res, err := b.CheckAccount(context.Background(), harness.AccountClaude, b.cfg.EnvFile, request)
 		return res.Answer, err
 	}},
 	{"session title", true, func(b *bench) (string, error) {
@@ -218,59 +218,65 @@ func TestEdge_SessionTitle(t *testing.T) {
 	}
 }
 
-// TestEdge_HarnessCheck checks that the agent of the harness is started with
-// the binary of the runner and the settings of the file that is passed, and that
-// the verdict is read from its answer.
-func TestEdge_HarnessCheck(t *testing.T) {
+// TestEdge_AccountCheck checks that an agent of the account is started with the binary of the
+// runner and the settings of the file that is passed, and that the verdict is read from its
+// answer. Nothing takes over for an account at its limit, since that one is asked about.
+func TestEdge_AccountCheck(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, nil, always(codexSays("PASS")), withEnv(t, "CODEX_DEFAULT_MODEL=saved-model"))
 	file := filepath.Join(t.TempDir(), "test.env")
 	writeFile(t, file, strings.ReplaceAll(readFile(b.cfg.EnvFile), "saved-model", "tried-model"))
-	got, err := b.CheckHarness(context.Background(), harness.Codex, file, "Reply with PASS.")
-	if err != nil || got != (runner.HarnessCheck{Answer: "PASS", Verdict: "pass"}) {
+	got, err := b.CheckAccount(context.Background(), harness.AccountOpenAI, file, "Reply with PASS.")
+	if err != nil || got != (runner.AccountCheck{Answer: "PASS", Verdict: "pass"}) {
 		t.Fatalf("got %+v, %v, want a pass", got, err)
 	}
 	if args := strings.Join(b.launches()[0].Args, " "); b.harnesses() != "codex" || !strings.Contains(args, "tried-model") {
 		t.Errorf("ran %q with %q, want codex with tried-model", b.harnesses(), args)
 	}
-	if _, err := b.CheckHarness(context.Background(), harness.Topos, file, "Reply with PASS."); err == nil {
-		t.Error("topos without a key: no error")
+
+	b.follow(always(ends("rate limit exceeded", "", true)))
+	if _, err := b.CheckAccount(context.Background(), harness.AccountClaude, file, "Reply with PASS."); err == nil || !strings.Contains(err.Error(), "rate limit") {
+		t.Errorf("an account at its limit: %v", err)
+	}
+	if got := b.harnesses(); got != "codex claude" {
+		t.Errorf("ran %q, want claude alone the second time", got)
 	}
 }
 
-// TestEdge_ModelOfAnotherHarness checks that an agent is started with a model
-// of its own harness: the default of Claude means nothing to Cursor, OpenCode
-// or Pi, which choose their model themselves.
-func TestEdge_ModelOfAnotherHarness(t *testing.T) {
+// TestEdge_ModelsOfEarlierSettings checks that an agent is started with a model of its own
+// account: the default of Claude means nothing to Cursor or to the programs of the others,
+// which choose their model themselves.
+func TestEdge_ModelsOfEarlierSettings(t *testing.T) {
 	t.Parallel()
 	models := []string{"CLAUDE_DEFAULT_MODEL=claude-default", "CLAUDE_TITLE_MODEL=claude-title", "CODEX_DEFAULT_MODEL=codex-default"}
-	for id, want := range map[harness.ID][2]string{
-		harness.Claude: {"claude-default", "claude-title"},
-		harness.Codex:  {"codex-default", "codex-default"},
-		harness.Cursor: {}, harness.OpenCode: {}, harness.Pi: {},
+	for account, want := range map[harness.Account][2]string{
+		harness.AccountClaude: {"claude claude-default", "claude claude-title"},
+		harness.AccountOpenAI: {"codex codex-default", "codex codex-default"},
+		harness.AccountCursor: {"cursor ", "cursor "},
+		harness.AccountOthers: {"opencode ", "opencode "},
 	} {
-		t.Run(string(id), func(t *testing.T) {
+		t.Run(string(account), func(t *testing.T) {
 			t.Parallel()
-			b := newBench(t, nil, always(says("PASS"), says("A title")), withEnv(t, append(models, "WALLFACER_SANDBOX_TITLE="+string(id))...),
+			b := newBench(t, nil, always(says("PASS"), says("A title")), withEnv(t, append(models, "WALLFACER_SMALL_MODEL="+string(account))...),
 				func(c *runner.RunnerConfig) {
-					for _, id := range []harness.ID{harness.Cursor, harness.OpenCode, harness.Pi} {
+					for _, id := range []harness.ID{harness.Cursor, harness.OpenCode} {
 						c.Binaries[id] = c.Binaries[harness.Claude]
 					}
 				})
 			// Only the command lines matter, so the answers may be unreadable.
-			_, _ = b.CheckHarness(context.Background(), id, b.cfg.EnvFile, "Reply with PASS.")
+			_, _ = b.CheckAccount(context.Background(), account, b.cfg.EnvFile, "Reply with PASS.")
 			_, _ = b.GenerateAgentSessionTitle(context.Background(), "the login is broken")
 			ran := b.launches()
 			if len(ran) != 2 {
 				t.Fatalf("%d launches, want a check and a title", len(ran))
 			}
 			for i, l := range ran {
-				got := ""
+				model := ""
 				if k := slices.Index(l.Args, "--model"); k >= 0 {
-					got = l.Args[k+1]
+					model = l.Args[k+1]
 				}
-				if l.Harness != string(id) || got != want[i] {
-					t.Errorf("launch %d: %s with model %q, want %s with %q", i+1, l.Harness, got, id, want[i])
+				if got := l.Harness + " " + model; got != want[i] {
+					t.Errorf("launch %d: %q, want %q", i+1, got, want[i])
 				}
 			}
 		})
