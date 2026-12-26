@@ -102,6 +102,14 @@ Copies that are no longer needed are cleaned up once a day (`WALLFACER_WORKTREE_
 
 The task works on a copy of the folder, with a git repository only for keeping track of the changes. **Changes** looks the same, and **Done** writes the changed files back. If you have changed one of them in the meantime, the agent brings both versions together, and you look at the result and press **Done** again. There are no branches, and nothing to push.
 
+## The terminal
+
+`` Ctrl+` `` opens a terminal under the page, in the first folder of the workspace. It runs on the computer where Wallfacer runs, with your shell; on Windows this is PowerShell. If you prefer another one, set the environment variable `SHELL` to its path before you start Wallfacer.
+
+The panel can hold several shells, each in a tab, and you can move it to another edge of the window. A shell goes on while you look at another workspace. It ends with the tab of the browser, or when you close it, and with it everything that runs in it; an editor or another program with a window of its own stays open.
+
+`WALLFACER_TERMINAL_ENABLED=false` in the [settings file](configuration.md#environment-variables) switches the terminal off.
+
 ## See also
 
 - [Board](board.md): what you can do with a task

@@ -439,6 +439,12 @@ Before you update:
 
 ### Fixed
 
+- The terminal works on Windows, from Windows 10 1809. It opens PowerShell, or the
+  shell that the environment variable `SHELL` names.
+
+- Stopping a task on Windows also ends the programs that its agent started, such as a
+  build or a server. They went on.
+
 - A letter typed into a file while the editor scrolled could end up behind the cursor.
 
 - On a Mac, a scroll beyond the end of a list or a page moved the whole console.

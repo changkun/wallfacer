@@ -185,7 +185,7 @@ A page of the console has [one connection](#many-streams-over-one-connection) fo
 
 ## The Terminal
 
-`GET …/terminal/ws` is a WebSocket to shells on the computer of the server. `cwd` in the address names the folder to start in, which has to be in the workspace; otherwise it is the first folder of the workspace. `WALLFACER_TERMINAL_ENABLED=false` switches the terminal off, and on Windows there is none.
+`GET …/terminal/ws` is a WebSocket to shells on the computer of the server. `cwd` in the address names the folder to start in, which has to be in the workspace; otherwise it is the first folder of the workspace. `WALLFACER_TERMINAL_ENABLED=false` switches the terminal off.
 
 A shell can do everything, so the server accepts the connection only from a page of its own host. Browsers do not check this for a WebSocket. A program that sends no `Origin` passes with the key.
 
@@ -193,11 +193,13 @@ One connection holds several shells, and one of them is active: input goes to it
 
 | From the client | From the server |
 |---|---|
-| `input` with `data` in base64 | `sessions`: every shell and which one is active, at the start and after each change |
+| `input` with `data` in base64 | `sessions`: every shell and which one is active, at the start and after each change. `windows_build` is there when the server runs on Windows, whose consoles draw their lines again after a new size, so that xterm.js must not |
 | `resize` with `cols` and `rows` | `session_created`, `session_switched`, `session_closed`, each with the `session` |
 | `create_session` | `session_exited`: the shell has ended; its neighbor becomes the active one |
 | `switch_session`, `close_session` with the `session` | `error` with a text in `data` |
 | `ping` | `pong` |
+
+The shell is the one that the environment variable `SHELL` names, if it can be run. Without it, it is bash or sh, and on Windows PowerShell 7, Windows PowerShell or the command prompt, the first one that is there. `internal/pkg/pty` starts it in a pseudo-terminal, on Windows in a pseudo console (ConPTY, from Windows 10 1809). Closing a shell ends everything that uses its terminal: with SIGHUP and, two seconds later, SIGKILL for its process group; on Windows by closing the console, which ends its programs. A program with a window of its own goes on.
 
 The connection ends with its last shell. A shell belongs to the workspace in which it was opened, and goes on when the page shows another one. The server side is `internal/edge/terminal.go`, the console's is `frontend/src/terminal/connection.ts`.
 
