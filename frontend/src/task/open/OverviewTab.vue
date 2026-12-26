@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // What the task is about and where it stands. A task that has stopped shows
 // first what its agent said, and how to answer; any other, what was asked.
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import type { TaskEvent, TaskRecord } from '../../api/types';
 import { ago, cost, minutes } from '../../lib/format';
 import { FAILURE, labelOf } from '../../lib/labels';
@@ -15,6 +15,7 @@ import { isWorking } from './live';
 import OpenSection from './OpenSection.vue';
 import { useReplyStore, type LineComment } from './reply';
 import ReplyForm from './ReplyForm.vue';
+import TaskRemarks from './TaskRemarks.vue';
 
 const props = defineProps<{ task: TaskRecord; events: TaskEvent[] }>();
 const emit = defineEmits<{ goto: [comment: LineComment] }>();
@@ -22,6 +23,13 @@ const emit = defineEmits<{ goto: [comment: LineComment] }>();
 const now = useNow();
 const replies = useReplyStore();
 const raw = ref(false);
+
+// What others say comes in between, so the field may only have come with it.
+const form = ref<InstanceType<typeof ReplyForm> | null>(null);
+async function toReply() {
+  await nextTick();
+  form.value?.focus();
+}
 
 // The prompt of a task in the backlog can still be changed, so it needs no message.
 const writes = computed(() => (props.task.status !== 'backlog' && takesMessages(props.task)) || unreadOf(props.task).length > 0 || replies.of(props.task.id).at > 0);
@@ -60,6 +68,8 @@ const answer = computed(() => {
       <pre v-if="problem.detail">{{ problem.detail }}</pre>
     </div>
 
+    <TaskRemarks v-if="task.remarks?.length" class="overview__others" :task="task" @pass="toReply" />
+
     <OpenSection v-if="answer" class="overview__answer" title="What the agent said" :note="answer.at ? ago(answer.at, now) : ''">
       <template #tools><CopyButton :text="answer.text" label="Copy the answer" word /></template>
       <p v-if="answer.cut" class="overview__quiet">The agent was cut off before it had finished its answer.</p>
@@ -67,7 +77,7 @@ const answer = computed(() => {
     </OpenSection>
 
     <OpenSection v-if="writes" class="overview__reply" title="Message">
-      <ReplyForm :task="task" @goto="emit('goto', $event)" />
+      <ReplyForm ref="form" :task="task" @goto="emit('goto', $event)" />
     </OpenSection>
 
     <OpenSection class="overview__prompt" title="Prompt">
@@ -91,9 +101,12 @@ const answer = computed(() => {
   flex-direction: column;
   gap: 18px;
 }
-/* The prompt comes first until there is an answer to it. */
+/* The prompt comes first until there is an answer to it, and before all what a person says. */
 .overview:not(.overview--stopped) > .overview__prompt {
   order: -1;
+}
+.overview > .overview__others {
+  order: -2;
 }
 .overview__text {
   padding: 12px 16px;

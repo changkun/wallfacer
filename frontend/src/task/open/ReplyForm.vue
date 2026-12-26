@@ -32,6 +32,7 @@ const placeholder = computed(() => (props.task.status === 'done'
   ? 'Tell the agent what else to do. It goes on in the same conversation.'
   : 'Tell the agent what to change, or answer its question.'));
 const field = ref<InstanceType<typeof MarkdownField> | null>(null);
+defineExpose({ focus: () => field.value?.focus() });
 const sending = useAction(() => replies.send(props.task.id), { failed: 'The message was not sent.', inline: true });
 async function send() {
   if (!problem.value) await sending.run();

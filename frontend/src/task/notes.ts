@@ -105,8 +105,14 @@ function paused(task: Task, turnsAlone: number): Note | null {
   return text ? { text, tone: 'warn', title: 'Other tasks have written to it. It goes on when you write, too' } : null;
 }
 
+/** What somebody of the organization has written, and the person has not seen. */
+function written({ remarks }: Task): Note | null {
+  const last = remarks?.findLast((r) => r.unread);
+  return last ? { text: `${last.name || 'Somebody'} wrote about it`, tone: 'warn', title: last.text } : null;
+}
+
 export function notesOf(task: Task, { now, dependencies, takenBack, pull, turnsAlone = 0, implement = false }: Around): Note[] {
-  const notes: (Note | null)[] = [];
+  const notes: (Note | null)[] = [written(task)];
   switch (task.status) {
     case 'backlog':
       notes.push(waitsFor(dependencies), starts(task.scheduled_at, now, implement));
