@@ -13,10 +13,7 @@ import (
 // second acquire blocks until the first slot is released, and an unlimited
 // backend (MaxAgents=0) never blocks.
 func TestAcquireSlot_BudgetCaps(t *testing.T) {
-	b, err := NewHostBackend(HostBackendConfig{MaxAgents: 1})
-	if err != nil {
-		t.Fatalf("NewHostBackend: %v", err)
-	}
+	b := NewHostBackend(HostBackendConfig{MaxAgents: 1})
 
 	rel1, err := b.acquireSlot(context.Background())
 	if err != nil {
@@ -47,10 +44,7 @@ func TestAcquireSlot_BudgetCaps(t *testing.T) {
 
 // TestAcquireSlot_Unlimited proves MaxAgents=0 imposes no ceiling.
 func TestAcquireSlot_Unlimited(t *testing.T) {
-	b, err := NewHostBackend(HostBackendConfig{MaxAgents: 0})
-	if err != nil {
-		t.Fatalf("NewHostBackend: %v", err)
-	}
+	b := NewHostBackend(HostBackendConfig{MaxAgents: 0})
 	for i := range 8 {
 		if _, err := b.acquireSlot(context.Background()); err != nil {
 			t.Fatalf("unlimited budget blocked at %d: %v", i, err)

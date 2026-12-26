@@ -218,7 +218,7 @@ func TestRun_NativeToposHarnessReachesDoneInProcess(t *testing.T) {
 		t.Error("result was not recorded")
 	}
 	// The native harness runs in-process via topos; it must not launch an agent.
-	if n := len(filterTaskCalls(backend.RunArgsCalls())); n != 0 {
+	if n := len(filterTaskCalls(backend.launched())); n != 0 {
 		t.Errorf("expected 0 agent launches for the native topos harness, got %d", n)
 	}
 
@@ -281,7 +281,7 @@ func TestRun_AgenticFlowReachesDoneWithTrace(t *testing.T) {
 	}
 	// The agentic path runs in-process via topos; it must not touch the
 	// backend at all.
-	if n := len(filterTaskCalls(backend.RunArgsCalls())); n != 0 {
+	if n := len(filterTaskCalls(backend.launched())); n != 0 {
 		t.Errorf("expected 0 agent launches for an agentic flow, got %d", n)
 	}
 

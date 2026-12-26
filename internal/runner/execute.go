@@ -490,7 +490,7 @@ func (x *taskRun) stop(res *agentResult) {
 		x.session = res.Output.SessionID
 	}
 	x.setSession(x.session, x.turns)
-	if h, ok := harness.Lookup(x.r.sandboxForTask(x.task)); ok && h.Resumes() && x.session != "" && !x.mail.owes() {
+	if h, ok := harness.Lookup(x.r.sandboxForTask(x.task)); ok && h.Can().Resume && x.session != "" && !x.mail.owes() {
 		x.messagesRead() // they are in the conversation that it goes on with
 	}
 	x.wait()

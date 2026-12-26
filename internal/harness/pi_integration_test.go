@@ -40,7 +40,7 @@ func TestPi_Integration_OneShot(t *testing.T) {
 		Prompt:     "Reply with the single word: hi",
 		Permission: PermissionFull,
 	}
-	argv, _, err := h.BuildArgv(req)
+	argv, _ := launch(t, h, req)
 	if err != nil {
 		t.Fatalf("BuildArgv: %v", err)
 	}

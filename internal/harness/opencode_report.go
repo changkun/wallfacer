@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package executor
+package harness
 
 import (
 	"encoding/json/v2"
@@ -10,48 +10,37 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// openCodeResult gathers the result of an opencode run. opencode prints an event
+// openCodeReport gathers the result of an opencode run. opencode prints an event
 // for each step and stops without a result of its own; the last text is the
 // answer, and the usage is the sum of the steps.
-type openCodeResult struct {
-	record  openCodeResultRecord
+type openCodeReport struct {
+	record  openCodeRecord
 	lines   bool // opencode printed something
 	events  bool // some of it was an event that is known here
 	failed  bool
 	failure string
 }
 
-func newOpenCodeResult() *openCodeResult {
-	return &openCodeResult{record: openCodeResultRecord{Type: "result", StopReason: "end_turn"}}
+func newOpenCodeReport() *openCodeReport {
+	return &openCodeReport{record: openCodeRecord{Type: "result", StopReason: "end_turn"}}
 }
 
-func (*openCodeResult) discard() {}
+func (*openCodeReport) Discard() {}
 
-// openCodeResultRecord is the synthesized terminal line appended after
+// openCodeRecord is the synthesized terminal line appended after
 // opencode's stdout closes. Its shape matches what harness.OpenCode.ParseEvent
 // recognizes as a KindResult (type "result", top-level result/usage/cost).
-type openCodeResultRecord struct {
-	Type       string             `json:"type"`
-	SessionID  string             `json:"sessionID"`
-	Result     string             `json:"result"`
-	IsError    bool               `json:"is_error"`
-	StopReason string             `json:"stop_reason"`
-	Usage      openCodeUsageBlock `json:"usage"`
-	Cost       float64            `json:"cost"`
+type openCodeRecord struct {
+	Type       string         `json:"type"`
+	SessionID  string         `json:"sessionID"`
+	Result     string         `json:"result"`
+	IsError    bool           `json:"is_error"`
+	StopReason string         `json:"stop_reason"`
+	Usage      openCodeTokens `json:"usage"`
+	Cost       float64        `json:"cost"`
 }
 
-// openCodeUsageBlock is opencode's token-accounting shape.
-type openCodeUsageBlock struct {
-	Input     int `json:"input"`
-	Output    int `json:"output"`
-	Reasoning int `json:"reasoning"`
-	Cache     struct {
-		Read  int `json:"read"`
-		Write int `json:"write"`
-	} `json:"cache"`
-}
-
-// openCodeSniff captures the fields the tee needs from each opencode event.
+// openCodeSniff captures the fields that the report needs of each event.
 // Unknown fields are ignored, so this is forward-compatible.
 type openCodeSniff struct {
 	Type      string `json:"type"`
@@ -63,13 +52,13 @@ type openCodeSniff struct {
 		} `json:"data"`
 	} `json:"error,omitzero"`
 	Part *struct {
-		Text   string              `json:"text"`
-		Cost   float64             `json:"cost"`
-		Tokens *openCodeUsageBlock `json:"tokens"`
+		Text   string          `json:"text"`
+		Cost   float64         `json:"cost"`
+		Tokens *openCodeTokens `json:"tokens"`
 	} `json:"part"`
 }
 
-func (o *openCodeResult) line(line []byte) {
+func (o *openCodeReport) Line(line []byte) {
 	o.lines = true
 	var evt openCodeSniff
 	if json.Unmarshal(line, &evt, jsonopt.Read) != nil {
@@ -109,7 +98,7 @@ func (o *openCodeResult) line(line []byte) {
 	o.events = true
 }
 
-func (o *openCodeResult) result() any {
+func (o *openCodeReport) Result() any {
 	if o.failed && o.failure != "" {
 		o.record.Result = o.failure
 	}
@@ -119,7 +108,7 @@ func (o *openCodeResult) result() any {
 		o.record.IsError = true
 		o.record.StopReason = "error_during_execution"
 		if o.lines && !o.events {
-			logger.Runner.Warn("host backend: opencode produced output but no recognized events; result/usage may be missing (schema drift?)")
+			logger.Runner.Warn("opencode produced output but no recognized events; result/usage may be missing (schema drift?)")
 		}
 	}
 	return o.record

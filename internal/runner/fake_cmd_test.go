@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/harness"
 )
 
 // runFakeCmd handles the re-exec mode where the test binary acts as a fake
@@ -102,10 +103,7 @@ func fakeCmd(t *testing.T, mode, dir string, exitCode int) agentCmd {
 func (c agentCmd) backend(t testing.TB) executor.Backend {
 	t.Helper()
 	// Without a lower priority, the deadlines of the tests hold on a busy machine.
-	host, err := executor.NewHostBackend(executor.HostBackendConfig{ClaudeBinary: c.path, CodexBinary: c.path, AgentNice: -1})
-	if err != nil {
-		t.Fatal(err)
-	}
+	host := executor.NewHostBackend(executor.HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: c.path, harness.Codex: c.path}})
 	return cmdBackend{Backend: host, env: c.env}
 }
 
@@ -116,7 +114,8 @@ type cmdBackend struct {
 }
 
 func (b cmdBackend) Launch(ctx context.Context, spec executor.Spec) (executor.Handle, error) {
-	env := maps.Clone(spec.Env)
+	env := map[string]string{}
+	maps.Copy(env, spec.Env)
 	maps.Copy(env, b.env)
 	spec.Env = env
 	return b.Backend.Launch(ctx, spec)

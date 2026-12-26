@@ -10,11 +10,8 @@ import (
 	"testing"
 )
 
-func TestPi_BuildArgv_Basic(t *testing.T) {
-	argv, stdin, err := piHarness{}.BuildArgv(Request{Prompt: "list files"})
-	if err != nil {
-		t.Fatalf("BuildArgv: %v", err)
-	}
+func TestPi_Launch_Basic(t *testing.T) {
+	argv, stdin := launch(t, piHarness{}, Request{Prompt: "list files"})
 	if stdin != nil {
 		t.Errorf("stdin = %v, want nil", stdin)
 	}
@@ -36,8 +33,8 @@ func TestPi_BuildArgv_Basic(t *testing.T) {
 	}
 }
 
-func TestPi_BuildArgv_ProviderModelSplit(t *testing.T) {
-	argv, _, _ := piHarness{}.BuildArgv(Request{
+func TestPi_Launch_ProviderModelSplit(t *testing.T) {
+	argv, _ := launch(t, piHarness{}, Request{
 		Prompt: "x",
 		Model:  "anthropic/claude-sonnet-4-6",
 	})
@@ -51,8 +48,8 @@ func TestPi_BuildArgv_ProviderModelSplit(t *testing.T) {
 	}
 }
 
-func TestPi_BuildArgv_BareModelNoProvider(t *testing.T) {
-	argv, _, _ := piHarness{}.BuildArgv(Request{Prompt: "x", Model: "gemini-2.5-pro"})
+func TestPi_Launch_BareModelNoProvider(t *testing.T) {
+	argv, _ := launch(t, piHarness{}, Request{Prompt: "x", Model: "gemini-2.5-pro"})
 	joined := strings.Join(argv, " ")
 	// No "/" ⇒ pass --model alone and let pi resolve the provider.
 	if !strings.Contains(joined, "--model gemini-2.5-pro") {
@@ -63,22 +60,22 @@ func TestPi_BuildArgv_BareModelNoProvider(t *testing.T) {
 	}
 }
 
-func TestPi_BuildArgv_Resume(t *testing.T) {
-	argv, _, _ := piHarness{}.BuildArgv(Request{Prompt: "x", SessionID: "sess-42"})
+func TestPi_Launch_Resume(t *testing.T) {
+	argv, _ := launch(t, piHarness{}, Request{Prompt: "x", SessionID: "sess-42"})
 	if !strings.Contains(strings.Join(argv, " "), "--session sess-42") {
 		t.Errorf("argv missing --session sess-42: %v", argv)
 	}
 }
 
-func TestPi_BuildArgv_PermissionEdit(t *testing.T) {
-	argv, _, _ := piHarness{}.BuildArgv(Request{Prompt: "x", Permission: PermissionEdit})
+func TestPi_Launch_PermissionEdit(t *testing.T) {
+	argv, _ := launch(t, piHarness{}, Request{Prompt: "x", Permission: PermissionEdit})
 	if !strings.Contains(strings.Join(argv, " "), "--tools Read,Write,Edit") {
 		t.Errorf("Edit should set --tools Read,Write,Edit: %v", argv)
 	}
 }
 
-func TestPi_BuildArgv_PermissionFull(t *testing.T) {
-	argv, _, _ := piHarness{}.BuildArgv(Request{Prompt: "x", Permission: PermissionFull})
+func TestPi_Launch_PermissionFull(t *testing.T) {
+	argv, _ := launch(t, piHarness{}, Request{Prompt: "x", Permission: PermissionFull})
 	if strings.Contains(strings.Join(argv, " "), "--tools") {
 		t.Errorf("Full should omit --tools (all default tools enabled): %v", argv)
 	}

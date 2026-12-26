@@ -4,7 +4,6 @@
 package runner
 
 import (
-	"cmp"
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/envconfig"
@@ -84,15 +83,13 @@ func (r *Runner) modelFromEnvForSandbox(sb harness.ID) string {
 // titleModelFromEnvForSandbox returns the model that the env file sets for
 // titles, which is the default model unless it names another one.
 func (r *Runner) titleModelFromEnvForSandbox(sb harness.ID) string {
-	model, title := r.modelsFromEnv(sb)
-	return cmp.Or(title, model)
+	_, small := r.modelsFromEnv(sb)
+	return small
 }
 
-// modelsFromEnv returns the default model and the title model that the env file
-// sets for the harness. The env file has models for Claude, which agents in
-// this process use as well, and for Codex. The name of a Claude model means
-// nothing to the others.
-func (r *Runner) modelsFromEnv(sb harness.ID) (model, title string) {
+// modelsFromEnv returns the models that the env file sets for the harness, see
+// [envconfig.Config.ModelsFor]. A file that cannot be read has none.
+func (r *Runner) modelsFromEnv(sb harness.ID) (model, small string) {
 	if r.envFile == "" {
 		return "", ""
 	}
@@ -100,12 +97,5 @@ func (r *Runner) modelsFromEnv(sb harness.ID) (model, title string) {
 	if err != nil {
 		return "", ""
 	}
-	switch sb {
-	case harness.Claude, harness.Topos:
-		return cfg.DefaultModel, cfg.TitleModel
-	case harness.Codex:
-		return cfg.CodexDefaultModel, cfg.CodexTitleModel
-	default:
-		return "", ""
-	}
+	return cfg.ModelsFor(sb)
 }

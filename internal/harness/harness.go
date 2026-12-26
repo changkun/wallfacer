@@ -4,6 +4,7 @@
 package harness
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
 	"io"
 )
@@ -25,7 +26,7 @@ const (
 	// Topos is the native, in-process latere.ai harness. Unlike the Tier-A
 	// CLI harnesses it does not shell out to a subprocess; the runner drives
 	// it in-process through internal/agentgraph (a single-agent run is a
-	// one-node topos region). BuildArgv therefore returns an error — see
+	// one-node topos region). Launch therefore returns an error — see
 	// topos.go — and callers must route Topos through the in-process seam.
 	Topos ID = "topos"
 )
@@ -35,36 +36,73 @@ type Harness interface {
 	// ID returns the harness identifier.
 	ID() ID
 
-	// BuildArgv translates a canonical Request into the CLI's argv and
-	// what it reads from its input, which is nil when that is nothing.
-	BuildArgv(req Request) (argv []string, stdin io.Reader, err error)
+	// Program is what has to be on the computer.
+	Program() Program
+
+	// Can is what somebody who gives it work can count on.
+	Can() Abilities
+
+	// Launch returns how the program is started for a request.
+	Launch(req Request) (Command, error)
 
 	// ParseEvent parses one NDJSON line of harness output into a
 	// canonical Event. Lines the harness does not recognize should be
 	// returned as Event{Kind: KindUnknown} rather than an error, so that
 	// a new kind of line does not end a run.
 	ParseEvent(raw []byte) (Event, error)
+}
 
-	// Resumes reports whether a session can be continued. Without it
-	// Request.SessionID is ignored.
-	Resumes() bool
+// Program is the command-line program of a harness.
+type Program struct {
+	Name    string // as its maker calls it
+	Command string // looked for in PATH; empty when the harness is a part of this server
+	Setting string // the variable that names another place for it
+	Install string // the command that installs it, or else
+	Page    string // the page that says how it is installed
+}
 
-	// Toolless reports whether an agent with [PermissionNone] has no tool at all.
-	// One that has can still read the files of the computer.
-	Toolless() bool
+// Abilities are what a harness can do beyond answering a prompt.
+type Abilities struct {
+	// Resume is to go on with a session. Without it Request.SessionID is ignored.
+	Resume bool
+	// Toolless is to have no tool at all with [PermissionNone]. A harness without it can
+	// still read the files of the computer.
+	Toolless bool
+}
+
+// Command is how the program of a harness is started.
+type Command struct {
+	Args  []string
+	Input io.Reader // what it reads from its input; nil for nothing
+	// Report gathers the result of a program that prints none. It is nil for the others.
+	Report Report
+}
+
+// Report gathers the result of a run from the output of its program.
+type Report interface {
+	// Line looks at one line of the output.
+	Line(line []byte)
+	// Result returns the record of the run after the last line, in a form that the
+	// harness parses.
+	Result() any
+	// Discard removes what the report keeps on disk.
+	Discard()
 }
 
 // Request is the canonical task input handed to a harness or executor.
 // Fields not supported by a given harness are silently ignored — the
 // harness is responsible for choosing a reasonable degradation.
 type Request struct {
-	Prompt     string
-	Cwd        string
+	Prompt     string     // empty to go on with a session that was cut off
+	Cwd        string     // the folder to work in; empty for that of this server
 	Writable   []string   // folders beside Cwd that a sandbox must let the agent write into
 	Model      string     // harness-specific format (e.g. "sonnet" vs "openai/gpt-5")
 	SessionID  string     // empty ⇒ new session; non-empty ⇒ resume
 	Permission Permission // None | ReadOnly | Edit | Full
 }
+
+// orGoOn returns the prompt, or for an empty one what makes a program go on that takes none.
+func (r Request) orGoOn() string { return cmp.Or(r.Prompt, "Continue.") }
 
 // Event is one canonical update from a harness's output stream.
 type Event struct {

@@ -79,13 +79,13 @@ type Result struct {
 	ExitCode       int
 }
 
-// Run launches the agent with cmd on the harness sb, passes its output on to
+// Run asks an agent on the harness sb in the folder of the workspace, passes its output on to
 // the live output, and returns when it has exited. A second run in the same
 // turn starts a new live output. The error is ErrNotStarted when nothing ran, and
 // otherwise says that the output or the exit could not be read; Result then has
 // what was printed.
-func (t *Turn) Run(ctx context.Context, cmd []string, sb harness.ID) (Result, error) {
-	handle, err := t.launch(ctx, cmd, sb)
+func (t *Turn) Run(ctx context.Context, sb harness.ID, asked harness.Request) (Result, error) {
+	handle, err := t.launch(ctx, sb, asked)
 	if err != nil {
 		return Result{}, err
 	}
@@ -102,7 +102,7 @@ func (t *Turn) Run(ctx context.Context, cmd []string, sb harness.ID) (Result, er
 	return res, errors.Join(readErr, waitErr)
 }
 
-func (t *Turn) launch(ctx context.Context, cmd []string, sb harness.ID) (executor.Handle, error) {
+func (t *Turn) launch(ctx context.Context, sb harness.ID, asked harness.Request) (executor.Handle, error) {
 	p := t.runtime
 	p.mu.Lock()
 	var refused string
@@ -123,9 +123,8 @@ func (t *Turn) launch(ctx context.Context, cmd []string, sb harness.ID) (executo
 		t.log = livelog.New()
 	}
 	t.ran = true
-	spec := p.buildSpec("wallfacer-agent-"+truncFingerprint(p.fingerprint), sb.OrDefault())
+	spec := p.buildSpec("wallfacer-agent-"+truncFingerprint(p.fingerprint), sb.OrDefault(), asked)
 	p.mu.Unlock()
-	spec.Cmd = cmd
 
 	handle, err := p.backend.Launch(ctx, spec)
 	if err != nil {

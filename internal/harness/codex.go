@@ -22,25 +22,27 @@ type codexHarness struct{}
 // ID returns harness.Codex.
 func (codexHarness) ID() ID { return Codex }
 
-// BuildArgv assembles the codex argv for a Request. The shape mirrors
-// codex-agent.sh and host_codex.go:
+// Launch returns the arguments of codex for a request:
 //
 //	codex exec --sandbox workspace-write|read-only --skip-git-repo-check
 //	           --json --color never
 //	           [--add-dir <folder>]... [--model <model>]
-//	           <prompt>|-
+//	           --output-last-message <file> <prompt>|-
 //
 // The sandbox lets the agent write into its working folder, the temporary
-// folder and the ones that are added. With PermissionNone it lets it write
-// nowhere, and "-" stands for the prompt, which is on the input.
+// folder and the ones that are added. With PermissionReadOnly and PermissionNone it lets
+// it write nowhere. With the latter "-" stands for the prompt, which is on the input.
 //
 // SessionID is ignored because
 // codex exec does not support session resume via a stable flag.
-func (codexHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
+func (codexHarness) Launch(req Request) (Command, error) {
 	sandbox, prompt := "workspace-write", req.Prompt
+	if req.Permission <= PermissionReadOnly {
+		sandbox = "read-only"
+	}
 	var input io.Reader
 	if req.Permission == PermissionNone {
-		sandbox, prompt, input = "read-only", "-", strings.NewReader(req.Prompt)
+		prompt, input = "-", strings.NewReader(req.Prompt)
 	}
 	argv := []string{
 		"exec",
@@ -55,8 +57,11 @@ func (codexHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
 	if req.Model != "" {
 		argv = append(argv, "--model", req.Model)
 	}
-
-	return append(argv, prompt), input, nil
+	report, err := newCodexReport()
+	if err != nil {
+		return Command{}, err
+	}
+	return Command{Args: append(argv, "--output-last-message", report.lastMessageFile(), prompt), Input: input, Report: report}, nil
 }
 
 type codexUsageLine struct {
@@ -72,7 +77,7 @@ type codexUsageLine struct {
 //
 // It also carries the top-level claude-shaped result fields (Result,
 // IsError, Subtype) so the parser can recognize the normalized result
-// envelope the host launcher emits (codex's final assistant message lives
+// envelope that its report gives (codex's final assistant message lives
 // in --output-last-message, not in the event stream) without a separate
 // claude-shaped decode pass.
 type codexEventLine struct {
@@ -107,7 +112,7 @@ type codexItem struct {
 // ParseEvent maps one NDJSON line of codex output to a canonical Event.
 // Codex emits dot-namespaced event types (thread.*, turn.*, item.*); this
 // adapter recognizes the high-leverage ones, plus the normalized result
-// envelope the host launcher appends (a typeless line carrying the final
+// envelope that its report gives (a typeless line carrying the final
 // message text from --output-last-message). Unrecognised lines fall
 // through to KindUnknown.
 func (codexHarness) ParseEvent(raw []byte) (Event, error) {
@@ -176,7 +181,7 @@ func (codexHarness) ParseEvent(raw []byte) (Event, error) {
 	case line.Type == "result" || (line.Type == "" &&
 		(line.Result != "" || line.StopReason != "" || line.SessionID != "" || line.IsError)):
 		// Normalized result envelope (claude-shaped, typeless or
-		// type:"result") appended by the host launcher with the final
+		// type:"result") given by the report with the final
 		// message recovered from --output-last-message. Recognized so the
 		// codex harness owns parsing of its own normalized output.
 		evt.Kind = KindResult
@@ -248,8 +253,14 @@ func codexParseItem(evt *Event, rawItem jsontext.Value) {
 	}
 }
 
-// Resumes implements [Harness]. codex exec cannot continue a session.
-func (codexHarness) Resumes() bool { return false }
+// Program implements [Harness].
+func (codexHarness) Program() Program {
+	return Program{
+		Name: "Codex", Command: "codex", Setting: "WALLFACER_HOST_CODEX_BINARY",
+		Install: "npm i -g @openai/codex",
+	}
+}
 
-// Toolless reports false: codex can only be kept from writing.
-func (codexHarness) Toolless() bool { return false }
+// Can implements [Harness]: codex exec cannot continue a session, and codex can only be
+// kept from writing.
+func (codexHarness) Can() Abilities { return Abilities{} }

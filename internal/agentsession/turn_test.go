@@ -133,7 +133,7 @@ func TestRunPassesTheOutputOn(t *testing.T) {
 		}
 		_ = agent.stdout.Close()
 	}()
-	res, err := turn.Run(t.Context(), []string{"-p", "hi"}, harness.Claude)
+	res, err := turn.Run(t.Context(), harness.Claude, harness.Request{Prompt: "hi"})
 	if err != nil || string(res.Stdout) != "hello" || string(res.Stderr) != "warning" || res.ExitCode != 3 {
 		t.Errorf("result = %q %q %d, err = %v", res.Stdout, res.Stderr, res.ExitCode, err)
 	}
@@ -152,7 +152,7 @@ func TestSecondRunHasItsOwnOutput(t *testing.T) {
 			_, _ = io.WriteString(agent.stdout, []string{"one", "two"}[i])
 			_ = agent.stdout.Close()
 		}()
-		if _, err := turn.Run(t.Context(), nil, harness.Claude); err != nil {
+		if _, err := turn.Run(t.Context(), harness.Claude, harness.Request{}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -177,7 +177,7 @@ func TestRunThatDoesNotStart(t *testing.T) {
 		"backend refuses": newStarted(t, &backend{err: errors.New("no such binary")}),
 	} {
 		turn := begin(t, p, "")
-		if _, err := turn.Run(t.Context(), nil, harness.Claude); !errors.Is(err, ErrNotStarted) {
+		if _, err := turn.Run(t.Context(), harness.Claude, harness.Request{}); !errors.Is(err, ErrNotStarted) {
 			t.Errorf("%s: err = %v, want ErrNotStarted", name, err)
 		}
 		turn.End()
@@ -196,7 +196,7 @@ func TestInterrupt(t *testing.T) {
 	ran := make(chan struct{})
 	go func() {
 		defer close(ran)
-		if _, err := turn.Run(t.Context(), nil, harness.Claude); err != nil {
+		if _, err := turn.Run(t.Context(), harness.Claude, harness.Request{}); err != nil {
 			t.Error(err)
 		}
 	}()
@@ -221,7 +221,7 @@ func TestInterrupt(t *testing.T) {
 	if p.BusyThreadID() != "t2" || p.LogReader("t2") == nil {
 		t.Error("the end of the interrupted turn ended the next one")
 	}
-	if _, err := turn.Run(t.Context(), nil, harness.Claude); !errors.Is(err, ErrNotStarted) {
+	if _, err := turn.Run(t.Context(), harness.Claude, harness.Request{}); !errors.Is(err, ErrNotStarted) {
 		t.Errorf("the interrupted turn ran again: %v", err)
 	}
 	next.End()
@@ -241,7 +241,7 @@ func TestStopWhileTheAgentStarts(t *testing.T) {
 			b.onLaunch = func() { stop(p) }
 			turn := begin(t, p, "t1")
 			defer turn.End()
-			if _, err := turn.Run(t.Context(), nil, harness.Claude); err != nil { // returns because the agent was killed
+			if _, err := turn.Run(t.Context(), harness.Claude, harness.Request{}); err != nil { // returns because the agent was killed
 				t.Error(err)
 			}
 		})
@@ -257,7 +257,7 @@ func TestStopKillsTheAgent(t *testing.T) {
 		_, _ = io.WriteString(agent.stdout, "working")
 		p.Stop()
 	}()
-	if _, err := turn.Run(t.Context(), nil, harness.Claude); err != nil {
+	if _, err := turn.Run(t.Context(), harness.Claude, harness.Request{}); err != nil {
 		t.Error(err)
 	}
 	if p.IsRunning() {

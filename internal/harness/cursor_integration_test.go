@@ -36,7 +36,7 @@ func TestCursor_Integration_OneShot(t *testing.T) {
 	// PermissionFull mirrors what the executor's launchCursor sets; it emits
 	// --force --trust so the run clears cursor's workspace-trust gate that
 	// otherwise stops a headless invocation in a fresh directory.
-	argv, _, err := h.BuildArgv(Request{
+	argv, _ := launch(t, h, Request{
 		Prompt:     "Reply with the single word: hi",
 		Permission: PermissionFull,
 	})

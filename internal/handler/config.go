@@ -90,7 +90,7 @@ type configResponse struct {
 func toollessHarnesses() []harness.ID {
 	return slices.DeleteFunc(harness.All(), func(id harness.ID) bool {
 		h, _ := harness.Lookup(id)
-		return !h.Toolless()
+		return !h.Can().Toolless
 	})
 }
 

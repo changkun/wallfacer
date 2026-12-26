@@ -23,21 +23,13 @@ type LaunchResponse struct {
 	Panic bool
 }
 
-// LaunchCall records a single Launch invocation for later assertion.
-// Args is the agent argv (spec.Cmd); WorkDir is the resolved host cwd.
-type LaunchCall struct {
-	Name    string
-	Args    []string
-	WorkDir string
-}
-
 // MockSandboxBackend implements SandboxBackend for tests. It pops pre-configured
 // LaunchResponse entries from a queue and records all Launch calls so tests
-// can assert on the exact agent spec and args passed.
+// can assert on what each agent was asked.
 type MockSandboxBackend struct {
 	mu        sync.Mutex
 	responses []LaunchResponse
-	calls     []LaunchCall
+	calls     []executor.Spec
 }
 
 // Launch pops the next response and returns a mockSandboxHandle that yields it.
@@ -45,7 +37,7 @@ func (m *MockSandboxBackend) Launch(_ context.Context, spec executor.Spec) (exec
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	m.calls = append(m.calls, LaunchCall{Name: spec.Name, Args: spec.Cmd, WorkDir: spec.WorkDir})
+	m.calls = append(m.calls, spec)
 
 	if len(m.responses) == 0 {
 		return nil, fmt.Errorf("mock: no more responses queued")
@@ -77,8 +69,8 @@ func (m *MockSandboxBackend) List(_ context.Context) ([]executor.Process, error)
 	return nil, nil
 }
 
-// RunArgsCalls returns a copy of all recorded Launch invocations.
-func (m *MockSandboxBackend) RunArgsCalls() []LaunchCall {
+// launched returns what was launched so far.
+func (m *MockSandboxBackend) launched() []executor.Spec {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return slices.Clone(m.calls)

@@ -11,11 +11,8 @@ import (
 	"testing"
 )
 
-func TestCursor_BuildArgv_Basic(t *testing.T) {
-	argv, stdin, err := cursorHarness{}.BuildArgv(Request{Prompt: "list files"})
-	if err != nil {
-		t.Fatalf("BuildArgv: %v", err)
-	}
+func TestCursor_Launch_Basic(t *testing.T) {
+	argv, stdin := launch(t, cursorHarness{}, Request{Prompt: "list files"})
 	if stdin != nil {
 		t.Errorf("stdin = %v, want nil", stdin)
 	}
@@ -31,8 +28,8 @@ func TestCursor_BuildArgv_Basic(t *testing.T) {
 	}
 }
 
-func TestCursor_BuildArgv_WorkspaceModelResume(t *testing.T) {
-	argv, _, _ := cursorHarness{}.BuildArgv(Request{
+func TestCursor_Launch_WorkspaceModelResume(t *testing.T) {
+	argv, _ := launch(t, cursorHarness{}, Request{
 		Prompt:    "task",
 		Cwd:       "/work/dir",
 		Model:     "composer",
@@ -50,8 +47,8 @@ func TestCursor_BuildArgv_WorkspaceModelResume(t *testing.T) {
 	}
 }
 
-func TestCursor_BuildArgv_PermissionFull(t *testing.T) {
-	argv, _, _ := cursorHarness{}.BuildArgv(Request{Prompt: "x", Permission: PermissionFull})
+func TestCursor_Launch_PermissionFull(t *testing.T) {
+	argv, _ := launch(t, cursorHarness{}, Request{Prompt: "x", Permission: PermissionFull})
 	joined := strings.Join(argv, " ")
 	for _, want := range []string{"--force", "--trust", "--approve-mcps"} {
 		if !strings.Contains(joined, want) {
@@ -63,8 +60,8 @@ func TestCursor_BuildArgv_PermissionFull(t *testing.T) {
 	}
 }
 
-func TestCursor_BuildArgv_PermissionEdit(t *testing.T) {
-	argv, _, _ := cursorHarness{}.BuildArgv(Request{Prompt: "x", Permission: PermissionEdit})
+func TestCursor_Launch_PermissionEdit(t *testing.T) {
+	argv, _ := launch(t, cursorHarness{}, Request{Prompt: "x", Permission: PermissionEdit})
 	joined := strings.Join(argv, " ")
 	// Edit must still inject --force; without it cursor only proposes edits.
 	if !strings.Contains(joined, "--mode agent") {
@@ -75,8 +72,8 @@ func TestCursor_BuildArgv_PermissionEdit(t *testing.T) {
 	}
 }
 
-func TestCursor_BuildArgv_PermissionReadOnly(t *testing.T) {
-	argv, _, _ := cursorHarness{}.BuildArgv(Request{Prompt: "x", Permission: PermissionReadOnly})
+func TestCursor_Launch_PermissionReadOnly(t *testing.T) {
+	argv, _ := launch(t, cursorHarness{}, Request{Prompt: "x", Permission: PermissionReadOnly})
 	joined := strings.Join(argv, " ")
 	if !strings.Contains(joined, "--mode plan") {
 		t.Errorf("ReadOnly permission should set --mode plan: %v", argv)
@@ -86,8 +83,8 @@ func TestCursor_BuildArgv_PermissionReadOnly(t *testing.T) {
 	}
 }
 
-func TestCursor_BuildArgv_NoMCPConfigWhenEmpty(t *testing.T) {
-	argv, _, _ := cursorHarness{}.BuildArgv(Request{Prompt: "x"})
+func TestCursor_Launch_NoMCPConfigWhenEmpty(t *testing.T) {
+	argv, _ := launch(t, cursorHarness{}, Request{Prompt: "x"})
 	if strings.Contains(strings.Join(argv, " "), "--mcp-config") {
 		t.Errorf("no MCP servers should mean no --mcp-config: %v", argv)
 	}

@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
@@ -86,22 +87,17 @@ func launchPiAndDrain(t *testing.T, b *HostBackend, spec Spec) ([]map[string]any
 	return lines, lines[len(lines)-1]
 }
 
-// TestHostBackend_LaunchPi_ForcesWritePermission verifies the executor
-// forces Full permission for pi. requestFromClaudeSpec leaves Permission at
-// its ReadOnly zero value, which would restrict pi to --tools Read and
-// prevent any edit; launchPi must override it to Full (no --tools).
-func TestHostBackend_LaunchPi_ForcesWritePermission(t *testing.T) {
+// TestHostBackend_LaunchPi_HasItsTools verifies that pi gets the permission of the
+// launch: with the full one no --tools keeps it from an edit.
+func TestHostBackend_LaunchPi_HasItsTools(t *testing.T) {
 	bin := buildFakePi(t)
-	b, err := NewHostBackend(HostBackendConfig{AgentNice: -1, PiBinary: bin})
-	if err != nil {
-		t.Fatalf("new: %v", err)
-	}
+	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Pi: bin}})
 
 	spec := Spec{
 		Name:    "wallfacer-pi-force",
-		Env:     map[string]string{"WALLFACER_AGENT": "pi"},
-		Cmd:     []string{"-p", "do the thing", "--verbose", "--output-format", "stream-json"},
-		WorkDir: t.TempDir(),
+		Harness: harness.Pi,
+		Prompt:  "do the thing", Permission: harness.PermissionFull,
+		Cwd: t.TempDir(),
 	}
 	_, final := launchPiAndDrain(t, b, spec)
 
@@ -113,37 +109,15 @@ func TestHostBackend_LaunchPi_ForcesWritePermission(t *testing.T) {
 	}
 }
 
-// TestHostBackend_LaunchPi_RequiresPrompt verifies launchPi rejects a spec
-// whose Cmd has no -p <prompt> rather than execing pi with an empty prompt.
-func TestHostBackend_LaunchPi_RequiresPrompt(t *testing.T) {
-	bin := buildFakePi(t)
-	b, err := NewHostBackend(HostBackendConfig{AgentNice: -1, PiBinary: bin})
-	if err != nil {
-		t.Fatalf("new: %v", err)
-	}
-	_, lerr := b.Launch(context.Background(), Spec{
-		Name:    "wallfacer-pi-noprompt",
-		Env:     map[string]string{"WALLFACER_AGENT": "pi"},
-		Cmd:     []string{"--verbose", "--output-format", "stream-json"},
-		WorkDir: t.TempDir(),
-	})
-	if lerr == nil || !strings.Contains(lerr.Error(), "requires a -p") {
-		t.Errorf("expected a missing-prompt error, got: %v", lerr)
-	}
-}
-
 // TestHostBackend_LaunchPi_UnresolvedBinary verifies a clear error when the
 // pi binary is unresolved.
 func TestHostBackend_LaunchPi_UnresolvedBinary(t *testing.T) {
-	b, err := NewHostBackend(HostBackendConfig{PiBinary: "/no/such/pi"})
-	if err != nil {
-		t.Fatalf("construction should be best-effort; got: %v", err)
-	}
+	b := NewHostBackend(HostBackendConfig{Binaries: harness.Binaries{harness.Pi: "/no/such/pi"}})
 	_, lerr := b.Launch(context.Background(), Spec{
 		Name:    "wallfacer-pi-missing",
-		Env:     map[string]string{"WALLFACER_AGENT": "pi"},
-		Cmd:     []string{"-p", "x"},
-		WorkDir: t.TempDir(),
+		Harness: harness.Pi,
+		Prompt:  "x",
+		Cwd:     t.TempDir(),
 	})
 	if lerr == nil || !strings.Contains(lerr.Error(), "pi") {
 		t.Errorf("expected unresolved pi error, got: %v", lerr)

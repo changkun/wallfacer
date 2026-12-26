@@ -10,7 +10,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -21,44 +20,10 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/procgroup"
 )
 
-// requestFromClaudeSpec translates a runner-built Spec (whose Cmd
-// holds the legacy `-p ... --verbose --output-format stream-json [--model
-// m] [--resume sid]` shape) into the canonical harness.Request. This shim
-// exists so the harness owns the wire knowledge; once upstream callers pass
-// Request directly to Launch, the function disappears.
-func requestFromClaudeSpec(spec Spec) harness.Request {
-	req := harness.Request{Writable: spec.Writable}
-	cmd := spec.Cmd
-	for i := 0; i < len(cmd); i++ {
-		switch cmd[i] {
-		case "-p":
-			if i+1 < len(cmd) {
-				req.Prompt = cmd[i+1]
-				i++
-			}
-		case "--model", "-m":
-			if i+1 < len(cmd) {
-				req.Model = cmd[i+1]
-				i++
-			}
-		case "--resume":
-			if i+1 < len(cmd) {
-				req.SessionID = cmd[i+1]
-				i++
-			}
-		}
-	}
-	return req
-}
-
-// HostBackendConfig configures a HostBackend. Empty binary paths trigger a
-// $PATH lookup; tests use explicit paths to inject a fake agent.
+// HostBackendConfig configures a HostBackend.
 type HostBackendConfig struct {
-	ClaudeBinary   string // path to `claude` CLI; empty ⇒ exec.LookPath
-	CodexBinary    string // path to `codex` CLI;  empty ⇒ exec.LookPath
-	CursorBinary   string // path to `cursor-agent` CLI; empty ⇒ exec.LookPath
-	OpenCodeBinary string // path to `opencode` CLI; empty ⇒ exec.LookPath
-	PiBinary       string // path to `pi` CLI; empty ⇒ exec.LookPath
+	// Binaries are the places of programs that are not looked for in PATH.
+	Binaries harness.Binaries
 	// AgentNice is the niceness applied to launched agent processes so they and
 	// their tool subprocesses yield CPU to the foreground. 0 ⇒ DefaultAgentNice;
 	// a negative value disables throttling. See applyAgentPriority.
@@ -75,47 +40,19 @@ type HostBackendConfig struct {
 // without being fully starved.
 const DefaultAgentNice = 10
 
-// HostBackend runs the agent CLI as processes on the host. Of a [Spec],
-//
-//   - spec.Env["WALLFACER_AGENT"] names the harness, whose CLI is started.
-//   - spec.EnvFile is parsed and merged into cmd.Env.
-//   - spec.Env is overlaid on top (wins on collision).
-//   - spec.WorkDir becomes cmd.Dir and MUST be an absolute host path;
-//     the path of a container (/workspace/...) is rejected.
-//   - spec.Labels name the task, which List() reports.
+// HostBackend runs agents as processes of this computer.
 type HostBackend struct {
-	binaries  map[harness.ID]string // empty path: not found when the server started
-	agentNice int                   // resolved niceness passed to applyAgentPriority (0 ⇒ disabled)
-	agentSem  chan struct{}         // global concurrency budget; nil ⇒ unlimited
+	binaries  harness.Binaries
+	agentNice int           // resolved niceness passed to applyAgentPriority (0 ⇒ disabled)
+	agentSem  chan struct{} // global concurrency budget; nil ⇒ unlimited
 
 	procMu sync.Mutex
 	procs  map[string]*hostHandle // keyed by name
 }
 
-// commands names the CLI of each harness that runs as a process, and the
-// variable that names another place for it.
-var commands = map[harness.ID]MissingBinaryError{
-	harness.Claude:   {"claude", "WALLFACER_HOST_CLAUDE_BINARY"},
-	harness.Codex:    {"codex", "WALLFACER_HOST_CODEX_BINARY"},
-	harness.Cursor:   {"cursor-agent", "WALLFACER_HOST_CURSOR_BINARY"},
-	harness.OpenCode: {"opencode", "WALLFACER_HOST_OPENCODE_BINARY"},
-	harness.Pi:       {"pi", "WALLFACER_HOST_PI_BINARY"},
-}
-
-// NewHostBackend resolves binaries best-effort and returns a HostBackend
-// ready to Launch. An unresolved binary becomes an empty path: Launch then
-// fails with a clear "not resolved" error (see binaryFor) rather than
-// blocking construction. This keeps the runner constructible — and testable
-// — on hosts without the agent CLI installed; `wallfacer run` enforces claude
-// availability up front via RequireClaude.
-func NewHostBackend(cfg HostBackendConfig) (*HostBackend, error) {
-	binaries := map[harness.ID]string{}
-	for id, explicit := range map[harness.ID]string{
-		harness.Claude: cfg.ClaudeBinary, harness.Codex: cfg.CodexBinary, harness.Cursor: cfg.CursorBinary,
-		harness.OpenCode: cfg.OpenCodeBinary, harness.Pi: cfg.PiBinary,
-	} {
-		binaries[id], _ = ResolveBinary(explicit, commands[id].Command) // Launch reports the missing one
-	}
+// NewHostBackend returns a backend that is ready to launch. A program that is not on this
+// computer is no error here: the launch says so.
+func NewHostBackend(cfg HostBackendConfig) *HostBackend {
 	// Resolve niceness: 0 ⇒ default, negative ⇒ disabled (applyAgentPriority
 	// treats 0 as "no change").
 	nice := cfg.AgentNice
@@ -130,11 +67,11 @@ func NewHostBackend(cfg HostBackendConfig) (*HostBackend, error) {
 		sem = make(chan struct{}, cfg.MaxAgents)
 	}
 	return &HostBackend{
-		binaries:  binaries,
+		binaries:  cfg.Binaries,
 		agentNice: nice,
 		agentSem:  sem,
 		procs:     make(map[string]*hostHandle),
-	}, nil
+	}
 }
 
 // acquireSlot reserves a global agent-budget slot, blocking until one frees or
@@ -153,61 +90,24 @@ func (b *HostBackend) acquireSlot(ctx context.Context) (func(), error) {
 	}
 }
 
-// RequireClaude verifies that the claude binary can be resolved. The error says
-// how to get it, so that `wallfacer run` can stop at startup with a message the
-// user can act on.
-func RequireClaude(explicit string) error {
-	if _, err := ResolveBinary(explicit, "claude"); err != nil {
-		return fmt.Errorf("%w; install it with 'npm i -g @anthropic-ai/claude-code' or set WALLFACER_HOST_CLAUDE_BINARY to its path", err)
-	}
-	return nil
-}
-
-// ResolveBinary returns the path of an agent CLI: the explicit path when there
-// is one, otherwise where name is found in PATH.
-func ResolveBinary(explicit, name string) (string, error) {
-	if explicit != "" {
-		if _, err := os.Stat(explicit); err != nil {
-			return "", fmt.Errorf("%s binary not found at %q: %w", name, explicit, err)
-		}
-		return explicit, nil
-	}
-	path, err := exec.LookPath(name)
-	if err != nil {
-		return "", fmt.Errorf("%s binary not found in PATH", name)
-	}
-	return path, nil
-}
-
-// MissingBinaryError is why an agent was not launched: its command was not found
-// when the backend was made.
-type MissingBinaryError struct {
-	Command string // what was looked for in PATH
-	Setting string // the variable that names another place
-}
-
-func (e *MissingBinaryError) Error() string { return e.Command + " binary not resolved" }
-
-// Launch starts the agent that spec.Env["WALLFACER_AGENT"] names and returns
-// once it runs. It waits for a free slot when the number of agents is limited.
+// Launch starts the agent and returns once it runs. It waits for a free slot when the
+// number of agents is limited.
 func (b *HostBackend) Launch(ctx context.Context, spec Spec) (Handle, error) {
-	agentStr := spec.Env["WALLFACER_AGENT"]
-	agent, ok := harness.ParseID(agentStr)
-	if !ok {
-		return nil, fmt.Errorf("host backend: spec.Env[WALLFACER_AGENT] is missing or unknown (got %q)", agentStr)
+	h, ok := harness.Lookup(spec.Harness)
+	if !ok || harness.InProcess(spec.Harness) {
+		return nil, fmt.Errorf("host backend: %q names no harness with a program", spec.Harness)
 	}
-	if harness.InProcess(agent) {
-		return nil, fmt.Errorf("host backend: unsupported agent %q", agent)
+	if spec.Prompt == "" && spec.SessionID == "" {
+		return nil, errors.New("host backend: the agent is asked nothing")
 	}
 	// Older versions stored paths of a container. An agent there would work in
 	// the wrong folder.
-	if strings.HasPrefix(spec.WorkDir, "/workspace/") || spec.WorkDir == "/workspace" {
-		return nil, fmt.Errorf("host backend: WorkDir %q is a container path; runner must translate to a host path", spec.WorkDir)
+	if strings.HasPrefix(spec.Cwd, "/workspace/") || spec.Cwd == "/workspace" {
+		return nil, fmt.Errorf("host backend: %q is a path in a container", spec.Cwd)
 	}
-	bin := b.binaries[agent]
-	if bin == "" {
-		missing := commands[agent]
-		return nil, &missing
+	bin, err := b.binaries.Find(spec.Harness)
+	if err != nil {
+		return nil, err
 	}
 	env, err := b.buildChildEnv(spec)
 	if err != nil {
@@ -217,62 +117,20 @@ func (b *HostBackend) Launch(ctx context.Context, spec Spec) (Handle, error) {
 	if err != nil {
 		return nil, err
 	}
-	argv, input, reader, err := agentCommand(agent, spec, env)
+	command, err := h.Launch(spec.Request)
 	if err != nil {
+		release()
+		return nil, fmt.Errorf("host backend: the arguments of %s: %w", spec.Harness, err)
+	}
+	handle, err := b.start(ctx, spec, bin, command, env, release)
+	if err != nil {
+		if command.Report != nil {
+			command.Report.Discard()
+		}
 		release()
 		return nil, err
 	}
-	h, err := b.start(ctx, spec, bin, argv, env, input, reader, release)
-	if err != nil {
-		if reader != nil {
-			reader.discard()
-		}
-		release()
-		return nil, err
-	}
-	return h, nil
-}
-
-// agentCommand returns the arguments of the agent's CLI for spec, what it reads
-// from its input, and what gathers the result of an agent that prints none.
-func agentCommand(agent harness.ID, spec Spec, env []string) (argv []string, input io.Reader, reader resultReader, err error) {
-	req := requestFromClaudeSpec(spec)
-	if req.Prompt == "" && agent != harness.Claude {
-		return nil, nil, nil, fmt.Errorf("host backend: %s launch requires a -p <prompt> argument in spec.Cmd", agent)
-	}
-	switch agent {
-	case harness.Codex:
-		if req.Model == "" {
-			req.Model = lookupEnv(env, "CODEX_DEFAULT_MODEL")
-		}
-	case harness.OpenCode:
-		// Without the full permission the CLI waits for an approval that nobody
-		// can give.
-		req.Permission = harness.PermissionFull
-		req.Cwd = spec.WorkDir
-	case harness.Cursor, harness.Pi:
-		req.Permission = harness.PermissionFull
-	}
-	if spec.AnswerOnly {
-		req.Permission = harness.PermissionNone
-	}
-	h, _ := harness.Lookup(agent)
-	argv, input, err = h.BuildArgv(req)
-	if err != nil {
-		return nil, nil, nil, fmt.Errorf("host backend: %s argv: %w", agent, err)
-	}
-	switch agent {
-	case harness.Codex:
-		result, err := newCodexResult()
-		if err != nil {
-			return nil, nil, nil, err
-		}
-		// The prompt is the last argument.
-		return slices.Insert(argv, len(argv)-1, "--output-last-message", result.lastMessageFile()), input, result, nil
-	case harness.OpenCode:
-		return argv, input, newOpenCodeResult(), nil
-	}
-	return argv, input, nil, nil
+	return handle, nil
 }
 
 // outputGrace is how long the output of an agent that has ended may stay open.
@@ -280,17 +138,17 @@ func agentCommand(agent harness.ID, spec Spec, env []string) (argv []string, inp
 const outputGrace = 2 * time.Second
 
 // start runs bin and follows it to its end. release is called when it is over.
-func (b *HostBackend) start(ctx context.Context, spec Spec, bin string, argv, env []string, input io.Reader, reader resultReader, release func()) (*hostHandle, error) {
+func (b *HostBackend) start(ctx context.Context, spec Spec, bin string, command harness.Command, env []string, release func()) (*hostHandle, error) {
 	h := &hostHandle{
 		name: spec.Name, taskID: spec.Labels["wallfacer.task.id"],
-		cmd: exec.CommandContext(ctx, bin, argv...), stdout: newStream(), stderr: newStream(), done: make(chan struct{}),
+		cmd: exec.CommandContext(ctx, bin, command.Args...), stdout: newStream(), stderr: newStream(), done: make(chan struct{}),
 	}
-	h.cmd.Env, h.cmd.Dir, h.cmd.Stdin = env, spec.WorkDir, input
+	h.cmd.Env, h.cmd.Dir, h.cmd.Stdin = env, spec.Cwd, command.Input
 	h.cmd.Stdout, h.cmd.Stderr = h.stdout, h.stderr
 	h.cmd.WaitDelay = outputGrace
 	var result *resultWriter
-	if reader != nil {
-		result = &resultWriter{out: h.stdout, reader: reader}
+	if command.Report != nil {
+		result = &resultWriter{out: h.stdout, report: command.Report}
 		h.cmd.Stdout = result
 	}
 	var err error
@@ -306,7 +164,7 @@ func (b *HostBackend) start(ctx context.Context, spec Spec, bin string, argv, en
 		h.code, h.err = exitOf(h.cmd, h.cmd.Wait())
 		if result != nil {
 			result.finish()
-			reader.discard()
+			command.Report.Discard()
 		}
 		h.stdout.end()
 		h.stderr.end()
@@ -349,7 +207,7 @@ func (b *HostBackend) buildChildEnv(spec Spec) ([]string, error) {
 	for k, v := range spec.Env {
 		env = setEnv(env, k, v)
 	}
-	return env, nil
+	return setEnv(env, "WALLFACER_AGENT", string(spec.Harness)), nil
 }
 
 // List returns info about the host processes currently tracked by the
@@ -391,16 +249,6 @@ func setEnv(env []string, key, value string) []string {
 		}
 	}
 	return append(env, key+"="+value)
-}
-
-// lookupEnv returns the value of key in env, or "".
-func lookupEnv(env []string, key string) string {
-	for _, kv := range env {
-		if value, ok := strings.CutPrefix(kv, key+"="); ok {
-			return value
-		}
-	}
-	return ""
 }
 
 // hostHandle is a Handle backed by an os/exec.Cmd.

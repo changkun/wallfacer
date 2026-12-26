@@ -35,12 +35,13 @@ func TestLegacyPlaceholderDoesNotOverrideNativeClaudeLogin(t *testing.T) {
 	}
 }
 
-// TestKnownKeysIncludesHostPiBinary verifies WALLFACER_HOST_PI_BINARY is in the
-// managed-keys allowlist so Update round-trips it.
-func TestKnownKeysIncludesHostPiBinary(t *testing.T) {
-	found := slices.Contains(knownKeys, "WALLFACER_HOST_PI_BINARY")
-	if !found {
-		t.Error("knownKeys missing WALLFACER_HOST_PI_BINARY")
+// The path of every program is a setting that the server may write.
+func TestKnownKeysNameEveryProgram(t *testing.T) {
+	for _, id := range harness.All() {
+		h, _ := harness.Lookup(id)
+		if setting := h.Program().Setting; setting != "" && !slices.Contains(knownKeys, setting) {
+			t.Errorf("knownKeys lacks %s of %s", setting, id)
+		}
 	}
 }
 

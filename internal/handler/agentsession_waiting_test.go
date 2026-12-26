@@ -41,8 +41,7 @@ type slowAnswer struct {
 }
 
 func (a *slowAgent) Launch(_ context.Context, s executor.Spec) (executor.Handle, error) {
-	prompt, _ := flagValue(s.Cmd, "-p")
-	answer := &slowAnswer{prompt: prompt, over: make(chan struct{})}
+	answer := &slowAnswer{prompt: s.Prompt, over: make(chan struct{})}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.asked = append(a.asked, answer)

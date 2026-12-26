@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
@@ -73,16 +74,13 @@ func launchCodexAndDrain(t *testing.T, b *HostBackend, spec Spec) ([]map[string]
 
 func TestHostBackend_LaunchCodex_WrapsResult(t *testing.T) {
 	bin := buildFakeAgent(t, "fakeagent")
-	b, err := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, CodexBinary: bin})
-	if err != nil {
-		t.Fatalf("new: %v", err)
-	}
+	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: bin, harness.Codex: bin}})
 
 	spec := Spec{
 		Name:    "wallfacer-codex-ok",
-		Env:     map[string]string{"WALLFACER_AGENT": "codex"},
-		Cmd:     []string{"-p", "hello codex", "--verbose", "--output-format", "stream-json", "--model", "gpt-5"},
-		WorkDir: t.TempDir(),
+		Harness: harness.Codex,
+		Prompt:  "hello codex", Model: "gpt-5",
+		Cwd: t.TempDir(),
 	}
 	lines, final := launchCodexAndDrain(t, b, spec)
 
@@ -117,25 +115,5 @@ func TestHostBackend_LaunchCodex_WrapsResult(t *testing.T) {
 	// cached_input_tokens (codex) → cache_read_input_tokens (Claude).
 	if got, want := usage["cache_read_input_tokens"].(float64), float64(3); got != want {
 		t.Errorf("cache_read_input_tokens = %v; want %v (mapped from cached_input_tokens)", got, want)
-	}
-}
-
-func TestHostBackend_LaunchCodex_MissingPromptFails(t *testing.T) {
-	bin := buildFakeAgent(t, "fakeagent")
-	b, _ := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, CodexBinary: bin})
-
-	// No -p flag in Cmd.
-	spec := Spec{
-		Name:    "wallfacer-codex-noprompt",
-		Env:     map[string]string{"WALLFACER_AGENT": "codex"},
-		Cmd:     []string{"--verbose"},
-		WorkDir: t.TempDir(),
-	}
-	_, err := b.Launch(context.Background(), spec)
-	if err == nil {
-		t.Fatal("expected error for missing -p")
-	}
-	if !strings.Contains(err.Error(), "-p") {
-		t.Errorf("error should cite missing -p flag; got %v", err)
 	}
 }

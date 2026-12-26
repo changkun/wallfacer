@@ -4,14 +4,14 @@
 // Package harness defines the abstraction over coding-agent CLIs
 // (Claude Code, Codex, Cursor, OpenCode, Pi, …) that wallfacer drives.
 //
-// A [Harness] implementation owns two things: how to build the CLI's
-// argv from a canonical [Request], and how to parse one line of its
-// NDJSON event stream into a canonical [Event].
+// A [Harness] is everything that is known about one of them: which program it is and
+// how it is installed, what it can do, the [Command] for a [Request], and how a line of
+// its output becomes an [Event]. A program is added with one file in this package, and
+// nothing outside it asks which harness it deals with.
 //
-// [Lookup] finds a harness by its ID. internal/executor builds the
-// command of every launch with it, and passes the env file on whole.
-// internal/runner and internal/handler parse the output with it.
+// [Lookup] finds a harness by its ID. internal/executor starts every program with it,
+// and passes the env file on whole. internal/runner and internal/handler parse the
+// output with it.
 //
-// [Topos] is the exception: its agents run inside the server, by
-// internal/agentgraph, and have no command.
+// [Topos] has no program: its agents run inside the server, by internal/agentgraph.
 package harness

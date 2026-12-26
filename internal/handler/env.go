@@ -310,10 +310,10 @@ func (h *Handler) TestSandbox(w http.ResponseWriter, r *http.Request) {
 	check, err := h.runner.CheckHarness(ctx, sb, tempEnvFile, prompt)
 
 	resp := sandboxTestResponse{Sandbox: sb, Status: string(store.TaskStatusFailed), LastTestResult: check.Verdict, Result: check.Answer}
-	var missing *executor.MissingBinaryError
+	var missing *harness.NotInstalledError
 	switch {
 	case errors.As(err, &missing):
-		resp.Result = fmt.Sprintf("The command %s was not found. Install it, or set %s to its path, then restart Wallfacer.", missing.Command, missing.Setting)
+		resp.Result = fmt.Sprintf("The command %s was not found. Install it, or set %s to its path, then try again.", missing.Program.Command, missing.Program.Setting)
 	case err != nil && (errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil):
 		resp.Result = fmt.Sprintf("The agent gave no answer within %d min. Check its sign-in and the network, then try again.", minutes)
 	case err != nil:

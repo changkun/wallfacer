@@ -216,8 +216,8 @@ type agentRun struct {
 	fresh    string   // see runAgentOpts; empty: prompt serves every harness
 	dir      string   // the folder to work in; empty for an agent that only reads its prompt
 	anywhere bool     // dir is only a place to be
-	toolless bool     // see executor.Spec.AnswerOnly
-	writable []string // see executor.Spec
+	toolless bool     // the agent has no tool, see harness.PermissionNone
+	writable []string // see harness.Request
 	env      map[string]string
 	labels   map[string]string
 	model    func(harness.ID) string
@@ -229,7 +229,7 @@ type agentRun struct {
 // runOn runs the agent on one harness and returns when it has ended. The error
 // is one of those in failures.go, the context's, or that of a launch.
 func (r *Runner) runOn(ctx context.Context, sb harness.ID, run agentRun) (*agentResult, error) {
-	if h, ok := harness.Lookup(sb); ok && !h.Resumes() && run.fresh != "" {
+	if h, ok := harness.Lookup(sb); ok && !h.Can().Resume && run.fresh != "" {
 		run.prompt, run.session = run.fresh, ""
 	}
 	if harness.InProcess(sb) {
@@ -323,22 +323,14 @@ func (r *Runner) runInProcess(ctx context.Context, sb harness.ID, run agentRun) 
 
 // processSpec describes the process of a run on one harness.
 func (r *Runner) processSpec(sb harness.ID, run agentRun) executor.Spec {
-	model := run.model(sb)
 	spec := executor.Spec{
-		Name:    run.name,
-		EnvFile: r.resolveEnvFile(),
-		Env:     map[string]string{"WALLFACER_AGENT": string(sb)},
-		Labels:  maps.Clone(run.labels),
-		WorkDir: run.dir, Writable: run.writable, AnswerOnly: run.toolless,
-		Cmd: []string{"-p", run.prompt, "--verbose", "--output-format", "stream-json"},
+		Harness: sb, Name: run.name, Labels: maps.Clone(run.labels), EnvFile: r.resolveEnvFile(), Env: maps.Clone(run.env),
+		Prompt: run.prompt, Cwd: run.dir, Writable: run.writable, Model: run.model(sb), SessionID: run.session,
+		// Without the full permission a program waits for an approval that nobody can give.
+		Permission: harness.PermissionFull,
 	}
-	maps.Copy(spec.Env, run.env)
-	if model != "" {
-		spec.Env["CLAUDE_CODE_MODEL"] = model
-		spec.Cmd = append(spec.Cmd, "--model", model)
-	}
-	if run.session != "" {
-		spec.Cmd = append(spec.Cmd, "--resume", run.session)
+	if run.toolless {
+		spec.Permission = harness.PermissionNone
 	}
 	return spec
 }

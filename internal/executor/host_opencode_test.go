@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
@@ -91,16 +92,13 @@ func launchOpenCodeAndDrain(t *testing.T, b *HostBackend, spec Spec) ([]map[stri
 
 func TestHostBackend_LaunchOpenCode_SynthesizesResult(t *testing.T) {
 	bin := buildFakeOpenCode(t)
-	b, err := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, OpenCodeBinary: bin})
-	if err != nil {
-		t.Fatalf("new: %v", err)
-	}
+	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: bin, harness.OpenCode: bin}})
 
 	spec := Spec{
 		Name:    "wallfacer-opencode-ok",
-		Env:     map[string]string{"WALLFACER_AGENT": "opencode"},
-		Cmd:     []string{"-p", "hello opencode", "--model", "anthropic/claude-sonnet-4-6"},
-		WorkDir: t.TempDir(),
+		Harness: harness.OpenCode,
+		Prompt:  "hello opencode", Model: "anthropic/claude-sonnet-4-6", Permission: harness.PermissionFull,
+		Cwd: t.TempDir(),
 	}
 	lines, final := launchOpenCodeAndDrain(t, b, spec)
 
@@ -121,13 +119,13 @@ func TestHostBackend_LaunchOpenCode_SynthesizesResult(t *testing.T) {
 	if final["stop_reason"] != "end_turn" {
 		t.Errorf("stop_reason = %v; want end_turn", final["stop_reason"])
 	}
-	// Result echoes the prompt and proves write-mode flags were injected.
+	// Result echoes the prompt and proves that the full permission reached opencode.
 	res, _ := final["result"].(string)
 	if !strings.Contains(res, "hello opencode") {
 		t.Errorf("result should echo prompt; got %q", res)
 	}
 	if !strings.Contains(res, "[skip-permissions]") {
-		t.Errorf("launcher should pass --dangerously-skip-permissions (write mode); got %q", res)
+		t.Errorf("the full permission should pass --dangerously-skip-permissions (write mode); got %q", res)
 	}
 
 	usage, _ := final["usage"].(map[string]any)
@@ -155,13 +153,14 @@ func TestHostBackend_LaunchOpenCode_SynthesizesResult(t *testing.T) {
 // distinct from the unrecognised-output error path).
 func TestHostBackend_LaunchOpenCode_ToolsOnlySuccess(t *testing.T) {
 	bin := buildFakeOpenCode(t)
-	b, _ := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, OpenCodeBinary: bin})
+	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: bin, harness.OpenCode: bin}})
 
 	spec := Spec{
 		Name:    "wallfacer-opencode-toolsonly",
-		Env:     map[string]string{"WALLFACER_AGENT": "opencode", "FAKEOPENCODE_TOOLS_ONLY": "1"},
-		Cmd:     []string{"-p", "x"},
-		WorkDir: t.TempDir(),
+		Harness: harness.OpenCode,
+		Env:     map[string]string{"FAKEOPENCODE_TOOLS_ONLY": "1"},
+		Prompt:  "x",
+		Cwd:     t.TempDir(),
 	}
 	_, final := launchOpenCodeAndDrain(t, b, spec)
 	if final["is_error"] != false {
@@ -176,25 +175,6 @@ func TestHostBackend_LaunchOpenCode_ToolsOnlySuccess(t *testing.T) {
 	}
 }
 
-func TestHostBackend_LaunchOpenCode_MissingPromptFails(t *testing.T) {
-	bin := buildFakeOpenCode(t)
-	b, _ := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, OpenCodeBinary: bin})
-
-	spec := Spec{
-		Name:    "wallfacer-opencode-noprompt",
-		Env:     map[string]string{"WALLFACER_AGENT": "opencode"},
-		Cmd:     []string{"--verbose"},
-		WorkDir: t.TempDir(),
-	}
-	_, err := b.Launch(context.Background(), spec)
-	if err == nil {
-		t.Fatal("expected error for missing -p")
-	}
-	if !strings.Contains(err.Error(), "-p") {
-		t.Errorf("error should cite missing -p flag; got %v", err)
-	}
-}
-
 // TestHostBackend_LaunchOpenCode_UnrecognizedOutputIsError verifies the
 // schema-drift guard: when opencode emits output but none of it matches the
 // events the launcher parses, the synthesized result is an error rather than a
@@ -202,13 +182,14 @@ func TestHostBackend_LaunchOpenCode_MissingPromptFails(t *testing.T) {
 // change would trigger, and it must surface loudly.
 func TestHostBackend_LaunchOpenCode_UnrecognizedOutputIsError(t *testing.T) {
 	bin := buildFakeOpenCode(t)
-	b, _ := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, OpenCodeBinary: bin})
+	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: bin, harness.OpenCode: bin}})
 
 	spec := Spec{
 		Name:    "wallfacer-opencode-garbage",
-		Env:     map[string]string{"WALLFACER_AGENT": "opencode", "FAKEOPENCODE_GARBAGE": "1"},
-		Cmd:     []string{"-p", "x"},
-		WorkDir: t.TempDir(),
+		Harness: harness.OpenCode,
+		Env:     map[string]string{"FAKEOPENCODE_GARBAGE": "1"},
+		Prompt:  "x",
+		Cwd:     t.TempDir(),
 	}
 	_, final := launchOpenCodeAndDrain(t, b, spec)
 	if final["type"] != "result" {
@@ -227,13 +208,14 @@ func TestHostBackend_LaunchOpenCode_UnrecognizedOutputIsError(t *testing.T) {
 // drain tolerates the exit code; correctness comes from the events).
 func TestHostBackend_LaunchOpenCode_NonZeroExitWithResult(t *testing.T) {
 	bin := buildFakeOpenCode(t)
-	b, _ := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, OpenCodeBinary: bin})
+	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: bin, harness.OpenCode: bin}})
 
 	spec := Spec{
 		Name:    "wallfacer-opencode-exit1",
-		Env:     map[string]string{"WALLFACER_AGENT": "opencode", "FAKEOPENCODE_EXIT_1": "1"},
-		Cmd:     []string{"-p", "x"},
-		WorkDir: t.TempDir(),
+		Harness: harness.OpenCode,
+		Env:     map[string]string{"FAKEOPENCODE_EXIT_1": "1"},
+		Prompt:  "x",
+		Cwd:     t.TempDir(),
 	}
 	_, final := launchOpenCodeAndDrain(t, b, spec)
 	if final["type"] != "result" {

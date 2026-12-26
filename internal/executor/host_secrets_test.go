@@ -15,15 +15,13 @@ import (
 	"github.com/zalando/go-keyring"
 
 	"latere.ai/x/wallfacer/internal/envconfig"
+	"latere.ai/x/wallfacer/internal/harness"
 )
 
 func TestHostKeyringCredentialsRefreshBetweenLaunches(t *testing.T) {
 	keyring.MockInit()
 	bin := buildFakeAgent(t, "fakeagent")
-	b, err := NewHostBackend(HostBackendConfig{ClaudeBinary: bin, CodexBinary: bin, OpenCodeBinary: bin, AgentNice: -1})
-	if err != nil {
-		t.Fatal(err)
-	}
+	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: bin, harness.Codex: bin, harness.OpenCode: bin}})
 	path := filepath.Join(t.TempDir(), ".env")
 	if err := os.WriteFile(path, []byte("ANTHROPIC_API_KEY=first-secret\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -32,7 +30,7 @@ func TestHostKeyringCredentialsRefreshBetweenLaunches(t *testing.T) {
 	if err := envconfig.Update(path, envconfig.Updates{SecretStore: &mode}); err != nil {
 		t.Fatal(err)
 	}
-	spec := Spec{Name: "secret-refresh", EnvFile: path, Env: map[string]string{"WALLFACER_AGENT": "claude"}, Cmd: []string{"-p", "hi"}, WorkDir: t.TempDir()}
+	spec := Spec{Name: "secret-refresh", EnvFile: path, Harness: harness.Claude, Prompt: "hi", Cwd: t.TempDir()}
 	for _, token := range []string{"first-secret", "second-secret"} {
 		if err := envconfig.Update(path, envconfig.Updates{APIKey: &token}); err != nil {
 			t.Fatal(err)
@@ -45,8 +43,8 @@ func TestHostKeyringCredentialsRefreshBetweenLaunches(t *testing.T) {
 	}
 	keyring.MockInitWithError(errors.New("locked"))
 	t.Setenv("ANTHROPIC_API_KEY", "unrelated-inherited-token")
-	for _, agent := range []string{"claude", "codex", "opencode"} {
-		spec.Env["WALLFACER_AGENT"] = agent
+	for _, agent := range []harness.ID{harness.Claude, harness.Codex, harness.OpenCode} {
+		spec.Harness = agent
 		if _, err := b.Launch(context.Background(), spec); !errors.Is(err, envconfig.ErrSecretStore) {
 			t.Fatalf("%s launched with inaccessible credentials: %v", agent, err)
 		}

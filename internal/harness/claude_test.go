@@ -8,12 +8,9 @@ import (
 	"testing"
 )
 
-func TestClaude_BuildArgv_Basic(t *testing.T) {
+func TestClaude_Launch_Basic(t *testing.T) {
 	h := claudeHarness{}
-	argv, stdin, err := h.BuildArgv(Request{Prompt: "do the thing"})
-	if err != nil {
-		t.Fatalf("BuildArgv: %v", err)
-	}
+	argv, stdin := launch(t, h, Request{Prompt: "do the thing"})
 	if stdin != nil {
 		t.Errorf("stdin = %v, want nil", stdin)
 	}
@@ -31,9 +28,9 @@ func TestClaude_BuildArgv_Basic(t *testing.T) {
 	}
 }
 
-func TestClaude_BuildArgv_ModelResume(t *testing.T) {
+func TestClaude_Launch_ModelResume(t *testing.T) {
 	h := claudeHarness{}
-	argv, _, _ := h.BuildArgv(Request{
+	argv, _ := launch(t, h, Request{
 		Prompt:    "task",
 		Model:     "claude-sonnet-4-6",
 		SessionID: "sess-abc",

@@ -46,9 +46,9 @@ func TestCommand_DoctorAllGreen(t *testing.T) {
 	}
 	out := doctorReport(t, agentEnv(git))
 	wantInReport(t, out,
-		"[ok] Claude binary: "+git+"\n     git version",
-		"[ok] Codex binary: "+git+"\n     git version",
-		"[ok] Cursor binary: "+git+"\n     git version",
+		"[ok] Claude Code: "+git+"\n     git version",
+		"[ok] Codex: "+git+"\n     git version",
+		"[ok] Cursor: "+git+"\n     git version",
 		"All checks passed. Ready to run.")
 	if strings.Contains(out, "[!]") || strings.Contains(out, "sk-ant-test1234") {
 		t.Errorf("a clean report marks a problem or shows the credential:\n%s", out)
@@ -64,16 +64,16 @@ func TestCommand_DoctorCLIThatFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantInReport(t, doctorReport(t, agentEnv(exe)),
-		"[!] Claude --version failed",
-		"[ ] Codex --version failed",
-		"[ ] cursor-agent --version failed",
+		"[!] Claude Code does not say its version",
+		"[ ] Codex does not say its version",
+		"[ ] Cursor does not say its version",
 		"1 issue(s) found")
 }
 
 func TestCommand_DoctorWithoutGit(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	wantInReport(t, doctorReport(t, "ANTHROPIC_API_KEY=sk-ant-test1234\n"),
-		"[!] Git not found", "[!] claude binary not found in PATH", "2 issue(s) found")
+		"[!] Git not found", "[!] Claude Code: claude was not found in PATH", "2 issue(s) found")
 }
 
 func TestCommand_DoctorUnreadableEnvFile(t *testing.T) {

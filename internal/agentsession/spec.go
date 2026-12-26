@@ -10,27 +10,17 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 )
 
-// buildSpec creates a launch spec for the agent process. The
-// runtime runs the agent CLI as a host process in the first configured
-// workspace; specs/ is a normal writable subdirectory of that cwd.
-func (p *Runtime) buildSpec(name string, sb harness.ID) executor.Spec {
-	spec := executor.Spec{
-		Name: name,
+// buildSpec describes the process of an agent that works in the first folder of the
+// workspace.
+func (p *Runtime) buildSpec(name string, sb harness.ID, asked harness.Request) executor.Spec {
+	asked.Cwd = p.hostWorkDir()
+	return executor.Spec{
+		Harness: sb, Request: asked, Name: name, EnvFile: p.envFile,
 		Labels: map[string]string{
 			"wallfacer.task.id":       agentSessionTaskID,
 			"wallfacer.task.activity": "agent-session",
 		},
-		// The host backend dispatches to the right CLI based on
-		// WALLFACER_AGENT. the runtime is Claude-only today; the parameter
-		// is threaded through so a future Codex variant slots in
-		// without touching this call site.
-		Env:     map[string]string{"WALLFACER_AGENT": string(sb)},
-		WorkDir: p.hostWorkDir(),
 	}
-	if p.envFile != "" {
-		spec.EnvFile = p.envFile
-	}
-	return spec
 }
 
 // hostWorkDir returns the first folder of the workspace as an absolute host

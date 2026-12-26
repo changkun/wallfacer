@@ -6,7 +6,6 @@ package harness
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"io"
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -20,15 +19,14 @@ func init() {
 // contract. opencode's `run --format json` mode emits NDJSON, one object per
 // line, shaped {type, timestamp, sessionID, part?|error?}. Crucially it emits
 // no terminal result event: the run loop simply breaks when the session goes
-// idle. The host launcher therefore aggregates the final text + token usage
-// and appends a synthesized {"type":"result", ...} line, which ParseEvent
-// recognizes as KindResult. This mirrors the codex output-last-message path.
+// idle. Its Report therefore gathers the final text and the use of tokens, and the
+// line of the type "result" that it gives is what ParseEvent recognizes as KindResult.
 type openCodeHarness struct{}
 
 // ID returns harness.OpenCode.
 func (openCodeHarness) ID() ID { return OpenCode }
 
-// BuildArgv assembles the opencode argv for a Request:
+// Launch returns the arguments of opencode for a request:
 //
 //	opencode run --format json
 //	             [--dir <cwd>] [--model <provider/model>] [--session <id>]
@@ -42,7 +40,7 @@ func (openCodeHarness) ID() ID { return OpenCode }
 //
 // Note: opencode 1.17 has no `--mode build|plan` flag — build/plan are agents,
 // selected via `--agent`. The default (build) agent is used for write modes.
-func (openCodeHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
+func (openCodeHarness) Launch(req Request) (Command, error) {
 	argv := []string{"run", "--format", "json"}
 	if req.Cwd != "" {
 		argv = append(argv, "--dir", req.Cwd)
@@ -60,9 +58,9 @@ func (openCodeHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
 		argv = append(argv, "--dangerously-skip-permissions")
 	}
 	if req.Permission == PermissionNone {
-		return argv, strings.NewReader(req.Prompt), nil
+		return Command{Args: argv, Input: strings.NewReader(req.Prompt), Report: newOpenCodeReport()}, nil
 	}
-	return append(argv, req.Prompt), nil, nil
+	return Command{Args: append(argv, req.orGoOn()), Report: newOpenCodeReport()}, nil
 }
 
 // openCodeTokens is opencode's token-accounting shape, carried on
@@ -185,7 +183,7 @@ func (openCodeHarness) ParseEvent(raw []byte) (Event, error) {
 			evt.Text = string(line.Error.Data)
 		}
 	case "result":
-		// Synthesized terminal line appended by the host launcher (opencode
+		// The record of the report (opencode
 		// emits no native result event).
 		evt.Kind = KindResult
 		evt.StopReason = line.StopReason
@@ -210,8 +208,13 @@ func (openCodeHarness) ParseEvent(raw []byte) (Event, error) {
 	return evt, nil
 }
 
-// Resumes implements [Harness].
-func (openCodeHarness) Resumes() bool { return true }
+// Program implements [Harness].
+func (openCodeHarness) Program() Program {
+	return Program{
+		Name: "OpenCode", Command: "opencode", Setting: "WALLFACER_HOST_OPENCODE_BINARY",
+		Page: "https://opencode.ai/docs/",
+	}
+}
 
-// Toolless reports false: the agent "plan" still reads files.
-func (openCodeHarness) Toolless() bool { return false }
+// Can implements [Harness]. The agent "plan" still reads files.
+func (openCodeHarness) Can() Abilities { return Abilities{Resume: true} }

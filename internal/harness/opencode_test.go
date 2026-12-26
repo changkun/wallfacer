@@ -10,11 +10,8 @@ import (
 	"testing"
 )
 
-func TestOpenCode_BuildArgv_Basic(t *testing.T) {
-	argv, stdin, err := openCodeHarness{}.BuildArgv(Request{Prompt: "do it"})
-	if err != nil {
-		t.Fatalf("BuildArgv: %v", err)
-	}
+func TestOpenCode_Launch_Basic(t *testing.T) {
+	argv, stdin := launch(t, openCodeHarness{}, Request{Prompt: "do it"})
 	if stdin != nil {
 		t.Errorf("stdin = %v, want nil", stdin)
 	}
@@ -30,7 +27,7 @@ func TestOpenCode_BuildArgv_Basic(t *testing.T) {
 	}
 }
 
-func TestOpenCode_BuildArgv_PermissionModes(t *testing.T) {
+func TestOpenCode_Launch_PermissionModes(t *testing.T) {
 	tests := []struct {
 		name       string
 		perm       Permission
@@ -43,7 +40,7 @@ func TestOpenCode_BuildArgv_PermissionModes(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			argv, _, _ := openCodeHarness{}.BuildArgv(Request{Prompt: "x", Permission: tc.perm})
+			argv, _ := launch(t, openCodeHarness{}, Request{Prompt: "x", Permission: tc.perm})
 			joined := strings.Join(argv, " ")
 			if !strings.Contains(joined, tc.wantSubstr) {
 				t.Errorf("argv missing %q: %v", tc.wantSubstr, argv)
@@ -55,8 +52,8 @@ func TestOpenCode_BuildArgv_PermissionModes(t *testing.T) {
 	}
 }
 
-func TestOpenCode_BuildArgv_DirModelSession(t *testing.T) {
-	argv, _, _ := openCodeHarness{}.BuildArgv(Request{
+func TestOpenCode_Launch_DirModelSession(t *testing.T) {
+	argv, _ := launch(t, openCodeHarness{}, Request{
 		Prompt:    "task",
 		Cwd:       "/work/repo",
 		Model:     "anthropic/claude-sonnet-4-6",

@@ -13,22 +13,18 @@ import (
 
 	"latere.ai/x/wallfacer/internal/edge"
 	"latere.ai/x/wallfacer/internal/envconfig"
-	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 )
 
-// requireClaudeOrExit fails fast when the claude CLI cannot be resolved, so
-// the user-facing `run`/`desktop` commands surface an actionable message at
-// startup instead of on the first task. The runner itself is built
-// best-effort (see runner.NewRunner) so it stays usable for tests and
-// env-config probing; this gate lives only at the command boundary.
-func requireClaudeOrExit(envFile string) {
-	explicit := ""
-	if parsed, err := envconfig.Parse(envFile); err == nil {
-		explicit = parsed.HostClaudeBinary
-	}
-	if err := executor.RequireClaude(explicit); err != nil {
-		logger.Fatal("host sandbox backend", "error", err)
+// requireProgram ends the command when the program of the default harness is not on this
+// computer. Else the person would learn that from their first task.
+func requireProgram(envFile string) {
+	settings, _ := envconfig.Parse(envFile) // one that cannot be read names no other place
+	if _, err := settings.Binaries.Find(harness.Default()); err != nil {
+		h, _ := harness.Lookup(harness.Default())
+		p := h.Program()
+		logger.Fatal(fmt.Sprintf("%s is not on this computer; install it with '%s', or set %s to its path", p.Name, p.Install, p.Setting), "error", err)
 	}
 }
 
@@ -51,7 +47,7 @@ func RunServer(configDir string, args []string, vueDist, docsFS fs.FS) {
 	}
 	_ = fs.Parse(args)
 
-	requireClaudeOrExit(*envFile)
+	requireProgram(*envFile)
 
 	sc, err := edge.Start(configDir, edge.ServerConfig{
 		LogFormat: *logFormat,

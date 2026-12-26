@@ -18,7 +18,6 @@ import (
 
 	"latere.ai/x/pkg/httpjson"
 
-	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/notes"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -194,7 +193,7 @@ func TestNotes_WriteUpFails(t *testing.T) {
 	a := newManagedAPI(t, t.TempDir())
 	for problem, err := range map[notes.Problem]error{
 		notes.AtLimit:  errors.Join(errors.New("note"), runner.ErrLimit),
-		notes.NoAgent:  &executor.MissingBinaryError{Command: "claude"},
+		notes.NoAgent:  &harness.NotInstalledError{},
 		notes.NoAnswer: errors.New("exit 1"),
 	} {
 		a.r.AnswerFn = func(context.Context, store.SandboxActivity, string) (runner.Answer, error) {

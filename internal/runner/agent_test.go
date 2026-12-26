@@ -52,7 +52,7 @@ func TestRunAgent_AgentNameHasUUIDSuffix(t *testing.T) {
 		t.Fatalf("parsed output mismatch: %+v", res.Output)
 	}
 
-	calls := backend.RunArgsCalls()
+	calls := backend.launched()
 	if len(calls) != 1 {
 		t.Fatalf("expected 1 Launch call, got %d", len(calls))
 	}
@@ -156,16 +156,16 @@ func TestRunAgent_PromptTmplPrepend(t *testing.T) {
 	if err != nil {
 		t.Fatalf("runAgent: %v", err)
 	}
-	calls := backend.RunArgsCalls()
+	calls := backend.launched()
 	if len(calls) != 1 {
 		t.Fatalf("expected 1 Launch call, got %d", len(calls))
 	}
-	joined := strings.Join(calls[0].Args, " ")
+	prompt := calls[0].Prompt
 	// The preamble must reach the agent verbatim, separated
 	// from the user prompt by a blank line.
 	want := "You are a terse reviewer.\nReply in bullet points.\n\nreview this diff"
-	if !strings.Contains(joined, want) {
-		t.Errorf("expected prepended preamble + prompt in launch args;\nwant substring: %q\ngot: %q", want, joined)
+	if !strings.Contains(prompt, want) {
+		t.Errorf("expected prepended preamble + prompt;\nwant substring: %q\ngot: %q", want, prompt)
 	}
 }
 
@@ -189,15 +189,15 @@ func TestRunAgent_PromptTmplEmptyUnchanged(t *testing.T) {
 	if err != nil {
 		t.Fatalf("runAgent: %v", err)
 	}
-	calls := backend.RunArgsCalls()
-	joined := strings.Join(calls[0].Args, " ")
+	calls := backend.launched()
+	prompt := calls[0].Prompt
 	// The prompt should appear as-is with no prepended blank line
 	// or preamble marker.
-	if strings.Contains(joined, "\n\nplain prompt") {
-		t.Errorf("unexpected preamble separator in launch args: %q", joined)
+	if strings.Contains(prompt, "\n\nplain prompt") {
+		t.Errorf("unexpected preamble separator: %q", prompt)
 	}
-	if !strings.Contains(joined, "plain prompt") {
-		t.Errorf("prompt missing from launch args: %q", joined)
+	if !strings.Contains(prompt, "plain prompt") {
+		t.Errorf("prompt missing: %q", prompt)
 	}
 }
 
@@ -246,7 +246,7 @@ func TestRunAgent_TokenLimitFallback(t *testing.T) {
 	if res.Output.IsError {
 		t.Errorf("expected final result to be non-error after fallback; got IsError=true")
 	}
-	if n := len(backend.RunArgsCalls()); n != 2 {
+	if n := len(backend.launched()); n != 2 {
 		t.Errorf("expected 2 Launch calls (primary + fallback), got %d", n)
 	}
 }
@@ -262,7 +262,7 @@ func TestRunAgent_LaunchErrorNoFallbackOnNonTokenLimit(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected launch failure to surface")
 	}
-	if n := len(backend.RunArgsCalls()); n != 1 {
+	if n := len(backend.launched()); n != 1 {
 		t.Errorf("expected 1 Launch call (no retry for non-token-limit failure), got %d", n)
 	}
 }

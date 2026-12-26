@@ -23,6 +23,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
@@ -43,18 +44,18 @@ type scriptedTurn struct {
 }
 
 // scriptedAgent is an execution backend that plays one scripted turn per
-// launch and records the command line of each.
+// launch and records what each is asked.
 type scriptedAgent struct {
 	executor.Backend
 	mu    sync.Mutex
 	turns []scriptedTurn
-	cmds  [][]string
+	asked []executor.Spec
 }
 
 func (a *scriptedAgent) Launch(_ context.Context, s executor.Spec) (executor.Handle, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.cmds = append(a.cmds, s.Cmd)
+	a.asked = append(a.asked, s)
 	if len(a.turns) == 0 {
 		return nil, errors.New("no scripted turn left")
 	}
@@ -69,20 +70,11 @@ func (a *scriptedAgent) Launch(_ context.Context, s executor.Spec) (executor.Han
 	return &errorSessionHandle{output: turn.stdout, code: turn.exitCode}, nil
 }
 
-// commands returns the command line of every launch so far.
-func (a *scriptedAgent) commands() [][]string {
+// launches returns what was asked so far.
+func (a *scriptedAgent) launches() []executor.Spec {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return slices.Clone(a.cmds)
-}
-
-// flagValue returns the argument that follows flag, and whether flag is there.
-func flagValue(cmd []string, flag string) (string, bool) {
-	i := slices.Index(cmd, flag)
-	if i < 0 || i+1 >= len(cmd) {
-		return "", false
-	}
-	return cmd[i+1], true
+	return slices.Clone(a.asked)
 }
 
 // agentReply is the output of a successful turn.
@@ -239,14 +231,14 @@ func TestAgentTurn_ReplyCommitsSpecsAndResumes(t *testing.T) {
 		t.Errorf("thread name = %q, want the generated title", meta.Name)
 	}
 
-	cmds := f.agent.commands()
+	cmds := f.agent.launches()
 	if len(cmds) != 2 {
 		t.Fatalf("agent launched %d times, want 2", len(cmds))
 	}
-	if id, ok := flagValue(cmds[0], "--resume"); ok {
+	if id := cmds[0].SessionID; id != "" {
 		t.Errorf("first turn resumed %q, want a fresh session", id)
 	}
-	if id, _ := flagValue(cmds[1], "--resume"); id != "s1" {
+	if id := cmds[1].SessionID; id != "s1" {
 		t.Errorf("second turn resumed %q, want s1", id)
 	}
 }
@@ -328,7 +320,7 @@ func TestAgentTurn_FocusedSpecPinsTheThread(t *testing.T) {
 		t.Errorf("session after a message without a focus = %+v, want s2 still pinned to %s", got, focused)
 	}
 
-	prompt, _ := flagValue(f.agent.commands()[0], "-p")
+	prompt := f.agent.launches()[0].Prompt
 	if !strings.HasSuffix(prompt, "[Focused spec: "+focused+"]\n\ntighten the scope") {
 		t.Errorf("prompt does not end with the focused spec and the message:\n%s", prompt)
 	}
@@ -358,7 +350,7 @@ func TestAgentTurn_CreateCommandScaffoldsTheSpec(t *testing.T) {
 	})
 	f.sendAccepted(t, map[string]any{"message": "/create Login Flow"})
 
-	prompt, _ := flagValue(f.agent.commands()[0], "-p")
+	prompt := f.agent.launches()[0].Prompt
 	if !strings.Contains(prompt, "[Focused spec: "+created+"]") {
 		t.Errorf("prompt does not name the scaffolded spec:\n%s", prompt)
 	}
@@ -371,7 +363,7 @@ func TestAgentTurn_CreateCommandScaffoldsTheSpec(t *testing.T) {
 
 	rec := f.send(t, map[string]any{"message": "/create"})
 	wantResponse(t, rec, http.StatusBadRequest, "chat_spec_without_title")
-	if n := len(f.agent.commands()); n != 1 {
+	if n := len(f.agent.launches()); n != 1 {
 		t.Errorf("agent launched %d times, want 1: a refused command starts no turn", n)
 	}
 }
@@ -401,7 +393,7 @@ func TestAgentTurn_CommandAfterASpace(t *testing.T) {
 	f.sendAccepted(t, map[string]any{"message": " /create Dark mode"})
 	f.sendAccepted(t, map[string]any{"message": " /validate", "focused_spec": "specs/local/dark-mode.md"})
 	for i, want := range []int{1, 0} {
-		prompt, _ := flagValue(f.agent.commands()[i], "-p")
+		prompt := f.agent.launches()[i].Prompt
 		if got := strings.Count(prompt, "[Focused spec: "); got != want {
 			t.Errorf("prompt %d names the focused spec %d times in front, want %d:\n%s", i+1, got, want, prompt)
 		}
@@ -439,6 +431,27 @@ func TestAgentTurn_DirectivesInTheReply(t *testing.T) {
 	}
 }
 
+// TestAgentTurn_ModelOfTheSettings checks that an agent of a chat works with the default
+// model of its harness, as that of a task does.
+func TestAgentTurn_ModelOfTheSettings(t *testing.T) {
+	t.Parallel()
+	f := newTurnFixture(t, []string{t.TempDir()},
+		scriptedTurn{stdout: agentReply("s1", "Yes.")}, scriptedTurn{stdout: agentReply("s2", "Yes.")}, scriptedTurn{stdout: agentReply("s3", "Yes.")})
+	f.h.envFile = filepath.Join(t.TempDir(), ".env")
+	settings := "CLAUDE_DEFAULT_MODEL=opus\nCODEX_DEFAULT_MODEL=gpt-5\nOPENAI_API_KEY=sk-test-0123456789\n"
+	if err := os.WriteFile(f.h.envFile, []byte(settings), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.h.setSandboxTestPassed(harness.Codex, true)
+	for i, want := range []string{"claude opus", "codex gpt-5", "cursor "} {
+		id, _, _ := strings.Cut(want, " ")
+		f.sendAccepted(t, map[string]any{"message": "can it be done?", "harness": id})
+		if asked := f.agent.launches()[i]; string(asked.Harness)+" "+asked.Model != want {
+			t.Errorf("asked %s with the model %q, want %q", asked.Harness, asked.Model, want)
+		}
+	}
+}
+
 // TestAgentTurn_TaskModeRewritesTheTaskPrompt pins a thread to a task. The
 // agent sees the refinement instructions and may not edit files, and each reply
 // replaces the task's prompt and is recorded as one round.
@@ -458,11 +471,11 @@ func TestAgentTurn_TaskModeRewritesTheTaskPrompt(t *testing.T) {
 	f.sendAccepted(t, map[string]any{"message": "once more"})
 
 	for i, prev := range []string{"rough idea", "Better prompt."} {
-		cmd := f.agent.commands()[i]
-		if tools, _ := flagValue(cmd, "--disallowedTools"); tools != "Write,Edit,MultiEdit,NotebookEdit" {
-			t.Errorf("turn %d disallows %q, want every editing tool", i+1, tools)
+		cmd := f.agent.launches()[i]
+		if cmd.Permission != harness.PermissionReadOnly {
+			t.Errorf("turn %d may edit files", i+1)
 		}
-		prompt, _ := flagValue(cmd, "-p")
+		prompt := cmd.Prompt
 		if !strings.Contains(prompt, "the prompt of a task on their board") || !strings.Contains(prompt, prev) {
 			t.Errorf("turn %d prompt lacks the refinement instructions or the task prompt %q:\n%s", i+1, prev, prompt)
 		}
@@ -535,7 +548,7 @@ func TestAgentTurn_AnswerLeavesTheTaskPrompt(t *testing.T) {
 	if msgs := f.messages(t); len(msgs) != 2 || msgs[1].Content != "Which database do you use?" || msgs[1].PlanRound != 0 {
 		t.Errorf("messages = %+v, want the question without a round", msgs)
 	}
-	if prompt, _ := flagValue(f.agent.commands()[0], "-p"); !strings.Contains(prompt, agentsession.TaskPromptRules) {
+	if prompt := f.agent.launches()[0].Prompt; !strings.Contains(prompt, agentsession.TaskPromptRules) {
 		t.Errorf("the agent was not told how to change the prompt:\n%s", prompt)
 	}
 }
@@ -558,7 +571,7 @@ func TestAgentTurn_TaskThatCannotChange(t *testing.T) {
 	if msgs := f.messages(t); len(msgs) != 0 {
 		t.Errorf("messages = %+v, want none", msgs)
 	}
-	if n := len(f.agent.commands()); n != 0 {
+	if n := len(f.agent.launches()); n != 0 {
 		t.Errorf("agent launched %d times, want 0", n)
 	}
 }
@@ -666,17 +679,17 @@ func TestAgentTurn_StaleSessionIsRetried(t *testing.T) {
 			}
 			f.sendAccepted(t, map[string]any{"message": "go on"})
 
-			cmds := f.agent.commands()
+			cmds := f.agent.launches()
 			if len(cmds) != 2 {
 				t.Fatalf("agent launched %d times, want 2", len(cmds))
 			}
-			if id, _ := flagValue(cmds[0], "--resume"); id != "gone" {
+			if id := cmds[0].SessionID; id != "gone" {
 				t.Errorf("first launch resumed %q, want the stored session", id)
 			}
-			if id, ok := flagValue(cmds[1], "--resume"); ok {
+			if id := cmds[1].SessionID; id != "" {
 				t.Errorf("retry resumed %q, want a fresh session", id)
 			}
-			prompt, _ := flagValue(cmds[1], "-p")
+			prompt := cmds[1].Prompt
 			if !strings.HasPrefix(prompt, "[Previous conversation context") || !strings.Contains(prompt, "Assistant: We chose cookies.") {
 				t.Errorf("retry prompt does not open with the conversation so far:\n%s", prompt)
 			}
@@ -707,13 +720,13 @@ func TestAgentTurn_RetryKeepsTheRestrictions(t *testing.T) {
 	}
 	f.sendAccepted(t, map[string]any{"message": "refine it"})
 
-	cmds := f.agent.commands()
+	cmds := f.agent.launches()
 	if len(cmds) != 2 {
 		t.Fatalf("agent launched %d times, want 2", len(cmds))
 	}
 	for i, cmd := range cmds {
-		if tools, _ := flagValue(cmd, "--disallowedTools"); tools != "Write,Edit,MultiEdit,NotebookEdit" {
-			t.Errorf("launch %d disallows %q, want every editing tool", i+1, tools)
+		if cmd.Permission != harness.PermissionReadOnly {
+			t.Errorf("launch %d may edit files", i+1)
 		}
 	}
 	if task, _ := f.store.GetTask(t.Context(), uuid.MustParse(id)); task.Prompt != "Better prompt." {
@@ -759,7 +772,7 @@ func TestAgentTurn_MessagesSentTogether(t *testing.T) {
 		}
 		seen[m.ID] = true
 	}
-	if got := len(f.agent.commands()); got != n {
+	if got := len(f.agent.launches()); got != n {
 		t.Errorf("agent launched %d times, want %d", got, n)
 	}
 }
@@ -864,7 +877,7 @@ func TestAgentTurn_RefusedMessages(t *testing.T) {
 	if msgs := f.messages(t); len(msgs) != 0 {
 		t.Errorf("refused messages were stored: %+v", msgs)
 	}
-	if n := len(f.agent.commands()); n != 0 {
+	if n := len(f.agent.launches()); n != 0 {
 		t.Errorf("agent launched %d times, want 0", n)
 	}
 
@@ -885,7 +898,7 @@ func TestAgentTurn_UnusableMessageLog(t *testing.T) {
 	wantResponse(t, callRoute(t, f.h.SendAgentMessage, http.MethodPost, "/api/agent/messages", `{"message":"hi"}`),
 		http.StatusInternalServerError, "chat_not_saved")
 	wantResponse(t, callRoute(t, f.h.ClearAgentMessages, http.MethodDelete, "/api/agent/messages", ""), http.StatusInternalServerError, "chat_not_saved")
-	if n := len(f.agent.commands()); n != 0 {
+	if n := len(f.agent.launches()); n != 0 {
 		t.Errorf("agent launched %d times, want 0", n)
 	}
 }

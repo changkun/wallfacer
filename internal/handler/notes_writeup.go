@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"slices"
 
-	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/notes"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -65,7 +65,7 @@ func (b *Board) AnswerWithoutTools(ctx context.Context, prompt string) (string, 
 	if errors.Is(err, runner.ErrLimit) {
 		return "", &notes.AgentError{Problem: notes.AtLimit, Err: err}
 	}
-	if _, missing := errors.AsType[*executor.MissingBinaryError](err); missing {
+	if _, missing := errors.AsType[*harness.NotInstalledError](err); missing {
 		return "", &notes.AgentError{Problem: notes.NoAgent, Err: err}
 	}
 	if err != nil {

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
@@ -202,7 +203,7 @@ func newBench(t *testing.T, workspaces []string, rules []rule, configure ...func
 	b.cfg = runner.RunnerConfig{
 		Workspaces: workspaces, WorktreesDir: filepath.Join(root, "worktrees"), TmpDir: filepath.Join(root, "tmp"),
 		AgentsDir: filepath.Join(root, "agents"), FlowsDir: filepath.Join(root, "flows"),
-		HostClaudeBinary: self, HostCodexBinary: self, AgentNice: -1,
+		Binaries: harness.Binaries{harness.Claude: self, harness.Codex: self}, AgentNice: -1,
 	}
 	b.cfg.EnvFile = filepath.Join(root, ".env")
 	// The agents get the lines of the env file as variables.

@@ -23,6 +23,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/envconfig"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
@@ -1836,10 +1837,9 @@ func TestTryAutoPromote_ResumesFailedTestFeedbackWhenAutoimplementEnabled(t *tes
 	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
 
 	r := runner.NewRunner(s, runner.RunnerConfig{
-		WorktreesDir:     t.TempDir(),
-		Workspaces:       []string{repo},
-		HostClaudeBinary: cmdPath,
-		HostCodexBinary:  cmdPath,
+		WorktreesDir: t.TempDir(),
+		Workspaces:   []string{repo},
+		Binaries:     harness.Binaries{harness.Claude: cmdPath, harness.Codex: cmdPath},
 	})
 	t.Cleanup(r.Shutdown)
 

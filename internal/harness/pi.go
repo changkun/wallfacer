@@ -6,7 +6,6 @@ package harness
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"io"
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -33,7 +32,7 @@ type piHarness struct{}
 // ID returns harness.Pi.
 func (piHarness) ID() ID { return Pi }
 
-// BuildArgv assembles the pi argv for a Request:
+// Launch returns the arguments of pi for a request:
 //
 //	pi -p --mode json
 //	   [--provider <name>] [--model <id>]
@@ -46,7 +45,7 @@ func (piHarness) ID() ID { return Pi }
 // two-flag split: a "provider/model" Request.Model is cut on the first "/"
 // into `--provider <provider> --model <model>`; a bare value (no "/") is
 // passed as `--model` alone, letting pi resolve the provider itself.
-func (piHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
+func (piHarness) Launch(req Request) (Command, error) {
 	argv := []string{"-p", "--mode", "json"}
 
 	if req.Model != "" {
@@ -65,7 +64,7 @@ func (piHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
 	// (all four enabled) by omitting --tools.
 	switch req.Permission {
 	case PermissionNone:
-		return append(argv, "--no-tools"), strings.NewReader(req.Prompt), nil
+		return Command{Args: append(argv, "--no-tools"), Input: strings.NewReader(req.Prompt)}, nil
 	case PermissionReadOnly:
 		argv = append(argv, "--tools", "Read")
 	case PermissionEdit:
@@ -75,7 +74,7 @@ func (piHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
 	}
 
 	// The prompt is positional and must come last.
-	return append(argv, req.Prompt), nil, nil
+	return Command{Args: append(argv, req.orGoOn())}, nil
 }
 
 // piTextContent is one block of a pi message's content array. Only text
@@ -214,8 +213,13 @@ func piLastAssistant(msgs []piMessage) *piMessage {
 	return nil
 }
 
-// Resumes implements [Harness].
-func (piHarness) Resumes() bool { return true }
+// Program implements [Harness].
+func (piHarness) Program() Program {
+	return Program{
+		Name: "Pi", Command: "pi", Setting: "WALLFACER_HOST_PI_BINARY",
+		Install: "npm i -g @earendil-works/pi-coding-agent",
+	}
+}
 
-// Toolless reports true, by --no-tools.
-func (piHarness) Toolless() bool { return true }
+// Can implements [Harness].
+func (piHarness) Can() Abilities { return Abilities{Resume: true, Toolless: true} }

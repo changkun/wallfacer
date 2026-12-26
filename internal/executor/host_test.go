@@ -8,6 +8,7 @@ package executor
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -17,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
@@ -36,57 +38,25 @@ func buildFakeAgent(t *testing.T, name string) string {
 	return bin
 }
 
-func TestNewHostBackend_UnresolvedClaudeDefersToLaunch(t *testing.T) {
-	// Construction is best-effort: an unresolvable claude must NOT block
-	// NewHostBackend. (Regression: it used to error here, and
-	// runner.NewRunner turned that into logger.Fatal/os.Exit, killing the
-	// whole test binary on hosts without the claude CLI — exactly what CI
-	// hit.) The error surfaces at Launch instead.
-	b, err := NewHostBackend(HostBackendConfig{
-		ClaudeBinary: "/no/such/binary",
-	})
-	if err != nil {
-		t.Fatalf("construction should be best-effort; got: %v", err)
-	}
-	if b == nil {
-		t.Fatal("expected non-nil backend")
+// A program that is not there is no fault of the backend: the launch names it, and one
+// that is installed later is found.
+func TestAProgramThatIsNotOnThisComputer(t *testing.T) {
+	bin := buildFakeAgent(t, "claude")
+	t.Setenv("PATH", t.TempDir())
+	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Codex: "/no/such/binary"}})
+	for id, want := range map[harness.ID]string{
+		harness.Claude: "claude was not found in PATH",
+		harness.Codex:  "there is no program at /no/such/binary, which WALLFACER_HOST_CODEX_BINARY names",
+	} {
+		_, err := b.Launch(t.Context(), Spec{Harness: id, Prompt: "hi", Cwd: t.TempDir()})
+		if missing, ok := errors.AsType[*harness.NotInstalledError](err); !ok || missing.Error() != want {
+			t.Errorf("%s: %v, want %q", id, err, want)
+		}
 	}
 
-	_, lerr := b.Launch(context.Background(), Spec{
-		Name:    "wallfacer-test-unresolved-claude",
-		Env:     map[string]string{"WALLFACER_AGENT": "claude"},
-		WorkDir: t.TempDir(),
-	})
-	if lerr == nil {
-		t.Fatal("expected launch error for unresolved claude")
-	}
-	if !strings.Contains(lerr.Error(), "claude") {
-		t.Errorf("launch error should mention claude; got: %v", lerr)
-	}
-}
-
-func TestRequireClaude(t *testing.T) {
-	// RequireClaude is the explicit gate `wallfacer run` uses to fail fast.
-	err := RequireClaude("/no/such/binary")
-	if err == nil || !strings.Contains(err.Error(), "npm i -g") || !strings.Contains(err.Error(), "WALLFACER_HOST_CLAUDE_BINARY") {
-		t.Errorf("error = %v, want one that says how to get the claude binary", err)
-	}
-	bin := buildFakeAgent(t, "fakeagent")
-	if err := RequireClaude(bin); err != nil {
-		t.Errorf("expected nil error for resolvable claude; got: %v", err)
-	}
-}
-
-func TestNewHostBackend_MissingCodexIsTolerated(t *testing.T) {
-	// Codex is best-effort for now (Launch rejects it anyway). Missing
-	// codex must not block construction.
-	bin := buildFakeAgent(t, "fakeagent")
-	_, err := NewHostBackend(HostBackendConfig{
-		ClaudeBinary: bin,
-		CodexBinary:  "/no/such/binary",
-	})
-	if err != nil {
-		t.Errorf("construction should succeed without codex; got: %v", err)
+	t.Setenv("PATH", filepath.Dir(bin))
+	if got := launchAndDrain(t, b, Spec{Harness: harness.Claude, Prompt: "hi", Cwd: t.TempDir()}); got["prompt"] != "hi" {
+		t.Errorf("after it was installed: %v", got)
 	}
 }
 
@@ -120,16 +90,13 @@ func launchAndDrain(t *testing.T, b *HostBackend, spec Spec) map[string]any {
 
 func TestHostBackend_Launch_Argv(t *testing.T) {
 	bin := buildFakeAgent(t, "fakeagent")
-	b, err := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, CodexBinary: bin})
-	if err != nil {
-		t.Fatalf("new: %v", err)
-	}
+	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: bin, harness.Codex: bin}})
 
 	spec := Spec{
 		Name:    "wallfacer-test-argv",
-		Env:     map[string]string{"WALLFACER_AGENT": "claude"},
-		Cmd:     []string{"-p", "hello world", "--model", "sonnet-4-6"},
-		WorkDir: t.TempDir(),
+		Harness: harness.Claude,
+		Prompt:  "hello world", Model: "sonnet-4-6",
+		Cwd: t.TempDir(),
 	}
 	got := launchAndDrain(t, b, spec)
 
@@ -145,18 +112,17 @@ func TestHostBackend_Launch_Argv(t *testing.T) {
 }
 
 // TestHostBackend_Launch_NoFastPrompt locks the WALLFACER_SANDBOX_FAST removal
-// at the executor altitude: a plain claude launch (no instructions path) must
-// pass no --append-system-prompt at all, so the retired /fast hint cannot leak
-// back through requestFromClaudeSpec / BuildArgv.
+// at the executor altitude: a plain claude launch must pass no
+// --append-system-prompt at all.
 func TestHostBackend_Launch_NoFastPrompt(t *testing.T) {
 	bin := buildFakeAgent(t, "fakeagent")
-	b, _ := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, CodexBinary: bin})
+	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: bin, harness.Codex: bin}})
 
 	spec := Spec{
 		Name:    "wallfacer-test-nofast",
-		Env:     map[string]string{"WALLFACER_AGENT": "claude"},
-		Cmd:     []string{"-p", "hi"},
-		WorkDir: t.TempDir(),
+		Harness: harness.Claude,
+		Prompt:  "hi",
+		Cwd:     t.TempDir(),
 	}
 	got := launchAndDrain(t, b, spec)
 	if got["append"] != "" {
@@ -166,13 +132,13 @@ func TestHostBackend_Launch_NoFastPrompt(t *testing.T) {
 
 func TestHostBackend_Launch_ResumeFlag(t *testing.T) {
 	bin := buildFakeAgent(t, "fakeagent")
-	b, _ := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, CodexBinary: bin})
+	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: bin, harness.Codex: bin}})
 
 	spec := Spec{
 		Name:    "wallfacer-test-resume",
-		Env:     map[string]string{"WALLFACER_AGENT": "claude"},
-		Cmd:     []string{"-p", "continue", "--resume", "sess-42"},
-		WorkDir: t.TempDir(),
+		Harness: harness.Claude,
+		Prompt:  "continue", SessionID: "sess-42",
+		Cwd: t.TempDir(),
 	}
 	got := launchAndDrain(t, b, spec)
 	if got["resume"] != "sess-42" {
@@ -182,7 +148,7 @@ func TestHostBackend_Launch_ResumeFlag(t *testing.T) {
 
 func TestHostBackend_Launch_EnvMerge(t *testing.T) {
 	bin := buildFakeAgent(t, "fakeagent")
-	b, _ := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, CodexBinary: bin})
+	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: bin, harness.Codex: bin}})
 
 	envFile := filepath.Join(t.TempDir(), ".env")
 	// A=1 from file; B=2 from file but overridden by spec.Env to 3; C=4 only in spec.Env.
@@ -192,14 +158,11 @@ func TestHostBackend_Launch_EnvMerge(t *testing.T) {
 
 	spec := Spec{
 		Name:    "wallfacer-test-envmerge",
+		Harness: harness.Claude,
 		EnvFile: envFile,
-		Env: map[string]string{
-			"WALLFACER_AGENT": "claude",
-			"FAKEAGENT_B":     "3",
-			"FAKEAGENT_C":     "4",
-		},
-		Cmd:     []string{"-p", "hi"},
-		WorkDir: t.TempDir(),
+		Env:     map[string]string{"FAKEAGENT_B": "3", "FAKEAGENT_C": "4"},
+		Prompt:  "hi",
+		Cwd:     t.TempDir(),
 	}
 	got := launchAndDrain(t, b, spec)
 
@@ -217,7 +180,7 @@ func TestHostBackend_Launch_EnvMerge(t *testing.T) {
 
 func TestHostBackend_Launch_WorkDirIsUsed(t *testing.T) {
 	bin := buildFakeAgent(t, "fakeagent")
-	b, _ := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, CodexBinary: bin})
+	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: bin, harness.Codex: bin}})
 
 	wd := t.TempDir()
 	// t.TempDir returns an evaluated path on darwin/linux, but symlinks under
@@ -229,9 +192,9 @@ func TestHostBackend_Launch_WorkDirIsUsed(t *testing.T) {
 
 	spec := Spec{
 		Name:    "wallfacer-test-workdir",
-		Env:     map[string]string{"WALLFACER_AGENT": "claude"},
-		Cmd:     []string{"-p", "hi"},
-		WorkDir: wd,
+		Harness: harness.Claude,
+		Prompt:  "hi",
+		Cwd:     wd,
 	}
 	got := launchAndDrain(t, b, spec)
 	cwd, _ := got["cwd"].(string)
@@ -243,49 +206,50 @@ func TestHostBackend_Launch_WorkDirIsUsed(t *testing.T) {
 
 func TestHostBackend_Launch_RejectsContainerPath(t *testing.T) {
 	bin := buildFakeAgent(t, "fakeagent")
-	b, _ := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, CodexBinary: bin})
+	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: bin, harness.Codex: bin}})
 
 	spec := Spec{
 		Name:    "wallfacer-test-reject",
-		Env:     map[string]string{"WALLFACER_AGENT": "claude"},
-		Cmd:     []string{"-p", "hi"},
-		WorkDir: "/workspace/myrepo",
+		Harness: harness.Claude,
+		Prompt:  "hi",
+		Cwd:     "/workspace/myrepo",
 	}
 	_, err := b.Launch(context.Background(), spec)
 	if err == nil {
-		t.Fatal("expected error for container path WorkDir")
+		t.Fatal("expected an error for the path of a container")
 	}
-	if !strings.Contains(err.Error(), "container path") {
-		t.Errorf("error should mention container path; got: %v", err)
+	if !strings.Contains(err.Error(), "path in a container") {
+		t.Errorf("error should mention the container; got: %v", err)
 	}
 }
 
-func TestHostBackend_Launch_MissingAgentEnv(t *testing.T) {
-	bin := buildFakeAgent(t, "fakeagent")
-	b, _ := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, CodexBinary: bin})
-
-	_, err := b.Launch(context.Background(), Spec{
-		Name:    "wallfacer-test-noagent",
-		Cmd:     []string{"-p", "hi"},
-		WorkDir: t.TempDir(),
-	})
-	if err == nil || !strings.Contains(err.Error(), "WALLFACER_AGENT") {
-		t.Errorf("expected WALLFACER_AGENT error; got: %v", err)
+func TestWhatIsNotLaunched(t *testing.T) {
+	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: buildFakeAgent(t, "fakeagent")}})
+	for name, c := range map[string]struct {
+		spec Spec
+		want string
+	}{
+		"no harness":        {Spec{Prompt: "hi"}, `"" names no harness`},
+		"an unknown one":    {Spec{Harness: "gone", Prompt: "hi"}, `"gone" names no harness`},
+		"one of the server": {Spec{Harness: harness.Topos, Prompt: "hi"}, `"topos" names no harness with a program`},
+		"no question":       {Spec{Harness: harness.Claude}, "asked nothing"},
+	} {
+		if _, err := b.Launch(t.Context(), c.spec); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", name, err, c.want)
+		}
 	}
 }
 
 func TestHostBackend_Kill_Escalates(t *testing.T) {
 	bin := buildFakeAgent(t, "fakeagent")
-	b, _ := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, CodexBinary: bin})
+	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: bin, harness.Codex: bin}})
 
 	spec := Spec{
-		Name: "wallfacer-test-kill",
-		Env: map[string]string{
-			"WALLFACER_AGENT": "claude",
-			"FAKEAGENT_SLEEP": "10",
-		},
-		Cmd:     []string{"-p", "wait"},
-		WorkDir: t.TempDir(),
+		Name:    "wallfacer-test-kill",
+		Harness: harness.Claude,
+		Env:     map[string]string{"FAKEAGENT_SLEEP": "10"},
+		Prompt:  "wait",
+		Cwd:     t.TempDir(),
 	}
 	h, err := b.Launch(context.Background(), spec)
 	if err != nil {
@@ -330,18 +294,16 @@ func TestHostBackend_Kill_Escalates(t *testing.T) {
 
 func TestHostBackend_List(t *testing.T) {
 	bin := buildFakeAgent(t, "fakeagent")
-	b, _ := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, CodexBinary: bin})
+	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Claude: bin, harness.Codex: bin}})
 
 	// Use a sleeping fakeagent so List catches it mid-flight.
 	spec := Spec{
-		Name: "wallfacer-list-a",
-		Env: map[string]string{
-			"WALLFACER_AGENT": "claude",
-			"FAKEAGENT_SLEEP": "3",
-		},
+		Name:    "wallfacer-list-a",
+		Harness: harness.Claude,
+		Env:     map[string]string{"FAKEAGENT_SLEEP": "3"},
 		Labels:  map[string]string{"wallfacer.task.id": "task-abc"},
-		Cmd:     []string{"-p", "x"},
-		WorkDir: t.TempDir(),
+		Prompt:  "x",
+		Cwd:     t.TempDir(),
 	}
 	h, err := b.Launch(context.Background(), spec)
 	if err != nil {

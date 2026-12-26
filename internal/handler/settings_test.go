@@ -13,7 +13,6 @@ import (
 	"strings"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/runner"
 )
@@ -196,7 +195,7 @@ func TestHarnessTest_AsksTheAgent(t *testing.T) {
 		{"says no", runner.HarnessCheck{Answer: "FAIL: no network", Verdict: "fail"}, nil, []string{`"status":"failed"`, `"last_test_result":"fail"`, "no network"}},
 		{"says something else", runner.HarnessCheck{Answer: "Hello"}, nil, []string{`"status":"failed"`, "Hello"}},
 		{"not signed in", runner.HarnessCheck{}, errors.New("Invalid API key"), []string{`"status":"failed"`, "Invalid API key", `"reauth_available":true`}},
-		{"not installed", runner.HarnessCheck{}, fmt.Errorf("launch agent: %w", &executor.MissingBinaryError{Command: "claude", Setting: "WALLFACER_HOST_CLAUDE_BINARY"}),
+		{"not installed", runner.HarnessCheck{}, fmt.Errorf("launch agent: %w", &harness.NotInstalledError{Program: harness.Program{Command: "claude", Setting: "WALLFACER_HOST_CLAUDE_BINARY"}}),
 			[]string{`"status":"failed"`, "The command claude was not found. Install it, or set WALLFACER_HOST_CLAUDE_BINARY"}},
 		{"too slow", runner.HarnessCheck{}, context.DeadlineExceeded, []string{`"status":"failed"`, "no answer within 2 min"}},
 	} {

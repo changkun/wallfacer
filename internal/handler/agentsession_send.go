@@ -17,6 +17,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/spec"
@@ -264,6 +265,9 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 		usageKey:     b.key,
 		shipping:     func(folder string) shipchoice.Shipping { return b.record().ShippingFor(folder) },
 		notes:        b.tellOfNotes(),
+	}
+	if settings, err := envconfig.Parse(b.envFile); err == nil { // the launch reports one that cannot be read
+		t.model, _ = settings.ModelsFor(t.harness)
 	}
 	if refused := b.prepareTurn(ctx, &t); refused != nil {
 		return refused

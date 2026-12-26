@@ -26,11 +26,11 @@ import (
 type usageSessionBackend struct {
 	executor.Backend
 	output  string
-	agentCh chan string
+	agentCh chan harness.ID
 }
 
 func (b *usageSessionBackend) Launch(_ context.Context, spec executor.Spec) (executor.Handle, error) {
-	b.agentCh <- spec.Env["WALLFACER_AGENT"]
+	b.agentCh <- spec.Harness
 	return &errorSessionHandle{output: b.output}, nil
 }
 
@@ -70,7 +70,7 @@ func TestSendAgentMessage_AttributesUsageToTheTurnHarness(t *testing.T) {
 		t.Run(string(tc.harness), func(t *testing.T) {
 			ws := t.TempDir()
 			h := newStaticWorkspaceHandler(t, []string{ws})
-			b := &usageSessionBackend{output: tc.output + "\n", agentCh: make(chan string, 2)}
+			b := &usageSessionBackend{output: tc.output + "\n", agentCh: make(chan harness.ID, 2)}
 			h.agentSession = agentsession.New(agentsession.Config{Backend: b, Folders: h.Folders, ConfigDir: t.TempDir(), Fingerprint: "usage"})
 
 			w := httptest.NewRecorder()
@@ -84,7 +84,7 @@ func TestSendAgentMessage_AttributesUsageToTheTurnHarness(t *testing.T) {
 			waittest.For(t, testwait.Limit, func() bool { return h.agentSession.LogReader("") == nil })
 			select {
 			case agent := <-b.agentCh:
-				if agent != string(tc.harness) {
+				if agent != tc.harness {
 					t.Fatalf("runtime launched %q, want %q", agent, tc.harness)
 				}
 			default:

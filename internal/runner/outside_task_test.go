@@ -354,7 +354,7 @@ func TestEdge_StopAWaitingTask(t *testing.T) {
 // and again stop further launches until some time has passed.
 func TestEdge_LaunchFailuresOpenTheBreaker(t *testing.T) {
 	t.Setenv("WALLFACER_CONTAINER_CB_THRESHOLD", "2")
-	b := newBench(t, []string{t.TempDir()}, nil, func(c *runner.RunnerConfig) { c.HostClaudeBinary = filepath.Join(c.TmpDir, "gone") })
+	b := newBench(t, []string{t.TempDir()}, nil, func(c *runner.RunnerConfig) { c.Binaries[harness.Claude] = filepath.Join(c.TmpDir, "gone") })
 	fail := func() string {
 		return text(b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})).Result)
 	}
@@ -365,7 +365,7 @@ func TestEdge_LaunchFailuresOpenTheBreaker(t *testing.T) {
 		if got := b.LaunchBreakerFailures(); got != n {
 			t.Errorf("failures = %d, want %d", got, n)
 		}
-		if got := fail(); !strings.Contains(got, "not resolved") {
+		if got := fail(); !strings.Contains(got, "there is no program at") {
 			t.Fatalf("result = %q, want the failed launch", got)
 		}
 	}

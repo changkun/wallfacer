@@ -12,7 +12,7 @@ type Permission int
 const (
 	// PermissionNone is for an agent that answers its prompt and does nothing else,
 	// because the prompt has text of people who are not known. It switches off every
-	// tool that the harness lets one switch off, see [Harness.Toolless], and hands
+	// tool that the harness lets one switch off, see [Abilities], and hands
 	// the prompt over as input of the process: such text can be longer than the
 	// arguments of one, of which Linux takes 128 KiB.
 	PermissionNone Permission = iota - 1

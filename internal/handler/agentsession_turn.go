@@ -39,6 +39,7 @@ type agentTurn struct {
 	files        []attachment.File // what came with it
 	prompt       string            // what the agent is asked, built from message
 	harness      harness.ID
+	model        string // empty for the one that the program chooses itself
 	focusedSpec  string
 	focusedTask  string // task named by the message
 	pinnedTask   string // task the thread refines, empty when it plans specs
@@ -114,15 +115,12 @@ const replyStopped = "The reply was stopped before it was complete."
 // ask runs the agent once and returns its output. A run that fails on its own
 // ends in an error result, whether the agent wrote one or not.
 func (t agentTurn) ask(ctx context.Context, prompt, resume string) []byte {
-	cmd := []string{"-p", prompt, "--verbose", "--output-format", "stream-json"}
+	asked := harness.Request{Prompt: prompt, Model: t.model, SessionID: resume, Permission: harness.PermissionFull}
 	if t.pinnedTask != "" {
 		// The chat is about the prompt of the task, so the agent has no file to edit.
-		cmd = append(cmd, "--disallowedTools", "Write,Edit,MultiEdit,NotebookEdit")
+		asked.Permission = harness.PermissionReadOnly
 	}
-	if resume != "" {
-		cmd = append(cmd, "--resume", resume)
-	}
-	res, err := t.Run(ctx, cmd, t.harness)
+	res, err := t.Run(ctx, t.harness, asked)
 	raw := res.Stdout
 	switch {
 	case t.Stopped():

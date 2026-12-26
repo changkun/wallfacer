@@ -75,17 +75,14 @@ func TestAgentCLIsNameWhatTheExecutorLaunches(t *testing.T) {
 		writeExecutable(t, bin, name, "#!/bin/sh\n: > '"+filepath.Join(marks, name)+"'\n")
 	}
 	t.Setenv("PATH", bin)
-	b, err := executor.NewHostBackend(executor.HostBackendConfig{AgentNice: -1})
-	if err != nil {
-		t.Fatalf("build the host backend: %v", err)
-	}
+	b := executor.NewHostBackend(executor.HostBackendConfig{AgentNice: -1})
 	for _, id := range slices.Sorted(maps.Keys(AgentCLIs)) {
 		name := AgentCLIs[id]
 		if err := launchAndReap(b, executor.Spec{
 			Name:    "wallfacer-testenv-" + string(id),
-			Env:     map[string]string{"WALLFACER_AGENT": string(id)},
-			Cmd:     []string{"-p", "testenv"},
-			WorkDir: t.TempDir(),
+			Harness: id,
+			Prompt:  "testenv",
+			Cwd:     t.TempDir(),
 		}); err != nil {
 			t.Errorf("launch the %s harness with %q on PATH: %v", id, name, err)
 			continue

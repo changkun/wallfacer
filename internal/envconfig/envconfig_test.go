@@ -4,12 +4,15 @@
 package envconfig_test
 
 import (
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/envconfig"
+	"latere.ai/x/wallfacer/internal/harness"
 )
 
 // writeEnvFile creates a temporary .env file with the given content and returns its path.
@@ -133,45 +136,24 @@ func TestParseEmpty(t *testing.T) {
 	}
 }
 
-// TestParseHostBinaryOverrides verifies that the two optional host-mode
-// binary-path overrides are parsed into Config.
-func TestParseHostBinaryOverrides(t *testing.T) {
-	content := "WALLFACER_HOST_CLAUDE_BINARY=/usr/local/bin/claude\nWALLFACER_HOST_CODEX_BINARY=/opt/codex/bin/codex\n"
-	path := writeEnvFile(t, content)
-	cfg, err := envconfig.Parse(path)
+// TestParseBinaries verifies that the settings name the places of programs, each by the
+// variable of its harness, and that only those that are set are there.
+func TestParseBinaries(t *testing.T) {
+	want := harness.Binaries{}
+	var content strings.Builder
+	for _, id := range harness.All() {
+		h, _ := harness.Lookup(id)
+		if setting := h.Program().Setting; setting != "" && id != harness.Cursor {
+			want[id] = "/opt/" + string(id)
+			fmt.Fprintf(&content, "%s=%s\n", setting, want[id])
+		}
+	}
+	cfg, err := envconfig.Parse(writeEnvFile(t, content.String()))
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
-	if cfg.HostClaudeBinary != "/usr/local/bin/claude" {
-		t.Errorf("HostClaudeBinary = %q", cfg.HostClaudeBinary)
-	}
-	if cfg.HostCodexBinary != "/opt/codex/bin/codex" {
-		t.Errorf("HostCodexBinary = %q", cfg.HostCodexBinary)
-	}
-}
-
-// TestParseHostPiBinaryOverride verifies WALLFACER_HOST_PI_BINARY is plumbed
-// into HostPiBinary, mirroring the other host binary overrides.
-func TestParseHostPiBinaryOverride(t *testing.T) {
-	path := writeEnvFile(t, "WALLFACER_HOST_PI_BINARY=/custom/pi\n")
-	cfg, err := envconfig.Parse(path)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	if cfg.HostPiBinary != "/custom/pi" {
-		t.Errorf("HostPiBinary = %q, want /custom/pi", cfg.HostPiBinary)
-	}
-}
-
-// TestParseHostBinaryOverrides_Empty verifies that absent keys yield zero-value fields.
-func TestParseHostBinaryOverrides_Empty(t *testing.T) {
-	path := writeEnvFile(t, "# nothing here\n")
-	cfg, err := envconfig.Parse(path)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	if cfg.HostClaudeBinary != "" || cfg.HostCodexBinary != "" {
-		t.Errorf("expected empty overrides; got claude=%q codex=%q", cfg.HostClaudeBinary, cfg.HostCodexBinary)
+	if len(want) != 4 || !maps.Equal(cfg.Binaries, want) {
+		t.Errorf("Binaries = %v, want %v", cfg.Binaries, want)
 	}
 }
 

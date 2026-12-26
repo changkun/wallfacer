@@ -21,20 +21,21 @@ type claudeHarness struct{}
 // ID returns harness.Claude.
 func (claudeHarness) ID() ID { return Claude }
 
-// BuildArgv assembles the claude argv for a Request. The argv shape is:
+// Launch returns the arguments of claude for a request. The argv shape is:
 //
 //	claude --dangerously-skip-permissions
 //	       -p <prompt> --verbose --output-format stream-json
 //	       [--model <model>] [--resume <session>]
-//	       [--append-system-prompt <system-prompt>]
+//	       [--disallowedTools Write,Edit,…]   (Permission ReadOnly)
 //
 // With PermissionNone it begins with -p --tools "" --strict-mcp-config, and the
-// prompt is on the input.
+// prompt is on the input. An agent that only reads keeps the shell, with which it could
+// still write: nothing but its own tools for files is taken away.
 //
 // The `--dangerously-skip-permissions` flag is required when claude runs in a
 // piped non-TTY context: without it claude waits for interactive permission
 // prompts and buffers all stream-json output until the task ends.
-func (claudeHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
+func (claudeHarness) Launch(req Request) (Command, error) {
 	argv := []string{"--dangerously-skip-permissions", "-p", req.Prompt}
 	var input io.Reader
 	if req.Permission == PermissionNone {
@@ -47,7 +48,10 @@ func (claudeHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
 	if req.SessionID != "" {
 		argv = append(argv, "--resume", req.SessionID)
 	}
-	return argv, input, nil
+	if req.Permission == PermissionReadOnly {
+		argv = append(argv, "--disallowedTools", "Write,Edit,MultiEdit,NotebookEdit")
+	}
+	return Command{Args: argv, Input: input}, nil
 }
 
 // claudeResultLine is the subset of claude's terminal stream-json object
@@ -164,8 +168,14 @@ func (claudeHarness) ParseEvent(raw []byte) (Event, error) {
 	return evt, nil
 }
 
-// Resumes implements [Harness].
-func (claudeHarness) Resumes() bool { return true }
+// Program implements [Harness].
+func (claudeHarness) Program() Program {
+	return Program{
+		Name: "Claude Code", Command: "claude", Setting: "WALLFACER_HOST_CLAUDE_BINARY",
+		Install: "npm i -g @anthropic-ai/claude-code",
+	}
+}
 
-// Toolless reports true: --tools "" leaves no tool, and --strict-mcp-config no server of tools.
-func (claudeHarness) Toolless() bool { return true }
+// Can implements [Harness]: --tools "" leaves no tool, and --strict-mcp-config no server of
+// tools.
+func (claudeHarness) Can() Abilities { return Abilities{Resume: true, Toolless: true} }

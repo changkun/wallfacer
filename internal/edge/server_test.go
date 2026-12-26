@@ -25,6 +25,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/apicontract"
 	"latere.ai/x/wallfacer/internal/edge/edgetest"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
@@ -873,7 +874,7 @@ func TestGauge_CircuitBreakerOpen(t *testing.T) {
 		WorktreesDir: filepath.Join(workdir, "worktrees"),
 		Workspaces:   []string{t.TempDir()},
 
-		HostClaudeBinary: filepath.Join(workdir, "not-installed"),
+		Binaries: harness.Binaries{harness.Claude: filepath.Join(workdir, "not-installed")},
 	})
 
 	// Circuit should be closed initially.

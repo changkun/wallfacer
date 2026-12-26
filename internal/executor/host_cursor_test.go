@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
@@ -86,22 +87,17 @@ func launchCursorAndDrain(t *testing.T, b *HostBackend, spec Spec) ([]map[string
 	return lines, lines[len(lines)-1]
 }
 
-// TestHostBackend_LaunchCursor_ForcesWritePermission verifies the executor
-// injects --force for cursor. Without it cursor only proposes edits and a
-// task never commits. requestFromClaudeSpec leaves Permission at its
-// ReadOnly zero value, so launchCursor must override it to Full.
-func TestHostBackend_LaunchCursor_ForcesWritePermission(t *testing.T) {
+// TestHostBackend_LaunchCursor_MayWrite verifies that the full permission is --force for
+// cursor. Without it cursor only proposes edits and a task never commits.
+func TestHostBackend_LaunchCursor_MayWrite(t *testing.T) {
 	bin := buildFakeCursor(t)
-	b, err := NewHostBackend(HostBackendConfig{AgentNice: -1, CursorBinary: bin})
-	if err != nil {
-		t.Fatalf("new: %v", err)
-	}
+	b := NewHostBackend(HostBackendConfig{AgentNice: -1, Binaries: harness.Binaries{harness.Cursor: bin}})
 
 	spec := Spec{
 		Name:    "wallfacer-cursor-force",
-		Env:     map[string]string{"WALLFACER_AGENT": "cursor"},
-		Cmd:     []string{"-p", "do the thing", "--verbose", "--output-format", "stream-json"},
-		WorkDir: t.TempDir(),
+		Harness: harness.Cursor,
+		Prompt:  "do the thing", Permission: harness.PermissionFull,
+		Cwd: t.TempDir(),
 	}
 	_, final := launchCursorAndDrain(t, b, spec)
 
@@ -116,15 +112,12 @@ func TestHostBackend_LaunchCursor_ForcesWritePermission(t *testing.T) {
 // TestHostBackend_LaunchCursor_UnresolvedBinary verifies a clear error when
 // the cursor-agent binary is unresolved.
 func TestHostBackend_LaunchCursor_UnresolvedBinary(t *testing.T) {
-	b, err := NewHostBackend(HostBackendConfig{CursorBinary: "/no/such/cursor-agent"})
-	if err != nil {
-		t.Fatalf("construction should be best-effort; got: %v", err)
-	}
+	b := NewHostBackend(HostBackendConfig{Binaries: harness.Binaries{harness.Cursor: "/no/such/cursor-agent"}})
 	_, lerr := b.Launch(context.Background(), Spec{
 		Name:    "wallfacer-cursor-missing",
-		Env:     map[string]string{"WALLFACER_AGENT": "cursor"},
-		Cmd:     []string{"-p", "x"},
-		WorkDir: t.TempDir(),
+		Harness: harness.Cursor,
+		Prompt:  "x",
+		Cwd:     t.TempDir(),
 	})
 	if lerr == nil || !strings.Contains(lerr.Error(), "cursor-agent") {
 		t.Errorf("expected unresolved cursor-agent error, got: %v", lerr)

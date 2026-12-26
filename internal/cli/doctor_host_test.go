@@ -44,13 +44,13 @@ func TestRunDoctor_BinariesPresent(t *testing.T) {
 		RunDoctor(configDir, nil)
 	})
 
-	if !strings.Contains(out, "[ok] Claude binary: "+claudePath) {
+	if !strings.Contains(out, "[ok] Claude Code: "+claudePath) {
 		t.Errorf("missing claude binary line:\n%s", out)
 	}
-	if !strings.Contains(out, "[ok] Codex binary: "+codexPath) {
+	if !strings.Contains(out, "[ok] Codex: "+codexPath) {
 		t.Errorf("missing codex binary line:\n%s", out)
 	}
-	if !strings.Contains(out, "[ok] Cursor binary: "+cursorPath) {
+	if !strings.Contains(out, "[ok] Cursor: "+cursorPath) {
 		t.Errorf("missing cursor binary line:\n%s", out)
 	}
 	// Don't assert the specific version string: the `--version` probe runs
@@ -84,4 +84,5 @@ func TestRunDoctor_ClaudeMissing(t *testing.T) {
 	if !strings.Contains(out, "issue(s) found") {
 		t.Errorf("expected issue summary:\n%s", out)
 	}
+	wantInReport(t, out, "there is no program at /no/such/claude, which WALLFACER_HOST_CLAUDE_BINARY names", "Install it: npm i -g @anthropic-ai/claude-code")
 }

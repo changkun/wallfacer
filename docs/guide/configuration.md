@@ -387,7 +387,6 @@ Where a variable is read from depends on what it is for:
 | `ANTHROPIC_BASE_URL` | Custom Anthropic-compatible endpoint |
 | `CLAUDE_DEFAULT_MODEL` | Default model for Claude tasks |
 | `CLAUDE_TITLE_MODEL` | Model for title generation; falls back to the default model |
-| `CLAUDE_CODE_MODEL` | Model passed through to the Claude CLI for a specific run |
 | `OPENAI_API_KEY` | OpenAI key for Codex; optional when `~/.codex/auth.json` exists |
 | `OPENAI_BASE_URL` | Custom OpenAI-compatible endpoint |
 | `CODEX_DEFAULT_MODEL` | Default model for Codex tasks |

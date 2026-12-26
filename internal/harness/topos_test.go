@@ -44,17 +44,13 @@ func TestToposInUse(t *testing.T) {
 	}
 }
 
-// TestToposBuildArgvIsInProcess verifies BuildArgv refuses with ErrInProcess so
+// TestToposLaunchIsInProcess verifies that its Launch refuses with ErrInProcess so
 // an accidental subprocess-path dispatch fails loudly rather than launching a
 // bogus process.
-func TestToposBuildArgvIsInProcess(t *testing.T) {
+func TestToposLaunchIsInProcess(t *testing.T) {
 	h, _ := Lookup(Topos)
-	argv, stdin, err := h.BuildArgv(Request{Prompt: "hi"})
-	if !errors.Is(err, ErrInProcess) {
-		t.Errorf("BuildArgv err = %v, want ErrInProcess", err)
-	}
-	if argv != nil || stdin != nil {
-		t.Errorf("BuildArgv argv=%v stdin=%v, want nil, nil", argv, stdin)
+	if command, err := h.Launch(Request{Prompt: "hi"}); !errors.Is(err, ErrInProcess) || command.Args != nil {
+		t.Errorf("Launch = %+v, %v, want ErrInProcess", command, err)
 	}
 }
 

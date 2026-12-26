@@ -96,12 +96,7 @@ func newBackend(t *testing.T) *executor.HostBackend {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := executor.NewHostBackend(executor.HostBackendConfig{
-		ClaudeBinary: self, CodexBinary: self, OpenCodeBinary: self, AgentNice: -1, MaxAgents: 1,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	b := executor.NewHostBackend(executor.HostBackendConfig{AgentNice: -1, MaxAgents: 1, Binaries: harness.Binaries{harness.Claude: self, harness.Codex: self, harness.OpenCode: self}})
 	return b
 }
 
@@ -117,10 +112,11 @@ func agentSpec(t *testing.T, id harness.ID, stdout string, env ...string) execut
 	}
 	spec := executor.Spec{
 		Name:    "wallfacer-outside-" + string(id),
+		Harness: id,
 		Labels:  map[string]string{"wallfacer.task.id": "task-1"},
-		Env:     map[string]string{"WALLFACER_AGENT": string(id), stdoutVar: stdout},
-		Cmd:     []string{"-p", "hello"},
-		WorkDir: t.TempDir(),
+		Env:     map[string]string{stdoutVar: stdout},
+		Prompt:  "hello",
+		Cwd:     t.TempDir(),
 	}
 	for i := 0; i < len(env); i += 2 {
 		spec.Env[env[i]] = env[i+1]
@@ -287,45 +283,32 @@ func TestEdge_BudgetOfOne(t *testing.T) {
 	}
 }
 
-// TestEdge_InProcessHarnessIsNoProcess checks that the harness that runs inside
-// wallfacer cannot be launched as a process.
-func TestEdge_InProcessHarnessIsNoProcess(t *testing.T) {
-	if _, err := newBackend(t).Launch(context.Background(), agentSpec(t, harness.Topos, "")); err == nil || !strings.Contains(err.Error(), `unsupported agent "topos"`) {
-		t.Errorf("Launch = %v, want it refused", err)
-	}
-}
-
 // TestEdge_LaunchFailureLeavesNothingBehind launches every agent without a
-// binary, and with a binary that was removed after the start. Each launch reports the
-// cause, frees its slot of a budget of one, is not listed as running, and
-// leaves no temp folder.
+// binary, with one that is not where the settings say, and with a file that is no
+// program. Each launch reports the cause, frees its slot of a budget of one, is not
+// listed as running, and leaves no temp folder.
 func TestEdge_LaunchFailureLeavesNothingBehind(t *testing.T) {
 	tmp := t.TempDir()
 	for _, k := range []string{"TMPDIR", "TMP", "TEMP"} {
 		t.Setenv(k, tmp)
 	}
-	gone := filepath.Join(t.TempDir(), "gone.exe")
-	if err := os.WriteFile(gone, nil, 0o755); err != nil {
+	t.Setenv("PATH", t.TempDir())
+	empty := filepath.Join(t.TempDir(), "empty.exe")
+	if err := os.WriteFile(empty, nil, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	backends := map[string]*executor.HostBackend{}
+	all := func(path string) executor.HostBackendConfig {
+		return executor.HostBackendConfig{Binaries: harness.Binaries{
+			harness.Claude: path, harness.Codex: path, harness.Cursor: path, harness.OpenCode: path, harness.Pi: path,
+		}}
+	}
 	for want, cfg := range map[string]executor.HostBackendConfig{
-		"binary not resolved": {},
-		"start host agent": {
-			ClaudeBinary: gone, CodexBinary: gone, CursorBinary: gone, OpenCodeBinary: gone, PiBinary: gone,
-		},
+		"was not found in PATH":  {},
+		"there is no program at": all(empty + ".gone"),
+		"start host agent":       all(empty),
 	} {
 		cfg.AgentNice, cfg.MaxAgents = -1, 1
-		b, err := executor.NewHostBackend(cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
-		backends[want] = b
-	}
-	if err := os.Remove(gone); err != nil {
-		t.Fatal(err)
-	}
-	for want, b := range backends {
+		b := executor.NewHostBackend(cfg)
 		for _, id := range []harness.ID{harness.Claude, harness.Codex, harness.Cursor, harness.OpenCode, harness.Pi} {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			h, err := b.Launch(ctx, agentSpec(t, id, ""))
@@ -352,8 +335,7 @@ func TestEdge_AnAgentThatOnlyAnswers(t *testing.T) {
 		harness.Claude: "--tools  --strict-mcp-config", harness.Codex: "--sandbox read-only", harness.OpenCode: "--agent plan",
 	} {
 		spec := agentSpec(t, id, printInput)
-		spec.AnswerOnly = true
-		spec.Cmd = []string{"-p", prompt}
+		spec.Permission, spec.Prompt = harness.PermissionNone, prompt
 		h, err := b.Launch(context.Background(), spec)
 		if err != nil {
 			t.Fatalf("%s: %v", id, err)
@@ -365,27 +347,6 @@ func TestEdge_AnAgentThatOnlyAnswers(t *testing.T) {
 		line, _, _ := strings.Cut(string(out), "\n")
 		if want := fmt.Sprintf("<%d", len(prompt)); !strings.Contains(line, flag) || !strings.HasSuffix(line, want) {
 			t.Errorf("%s got %q, want %q and %s", id, line, flag, want)
-		}
-	}
-}
-
-// TestEdge_CodexModelFromTheEnvironment checks that a codex launch without a
-// model uses CODEX_DEFAULT_MODEL and that a model on the command line wins.
-func TestEdge_CodexModelFromTheEnvironment(t *testing.T) {
-	b := newBackend(t)
-	for want, args := range map[string][]string{"from-env": nil, "from-task": {"--model", "from-task"}} {
-		spec := agentSpec(t, harness.Codex, printArgs, "CODEX_DEFAULT_MODEL", "from-env")
-		spec.Cmd = append(spec.Cmd, args...)
-		h, err := b.Launch(context.Background(), spec)
-		if err != nil {
-			t.Fatal(err)
-		}
-		out, _ := io.ReadAll(h.Stdout())
-		if code, err := h.Wait(); code != 0 || err != nil {
-			t.Fatalf("Wait = %d, %v", code, err)
-		}
-		if line, _, _ := strings.Cut(string(out), "\n"); !strings.Contains(line, "--model "+want+" ") {
-			t.Errorf("with %q codex got %q, want the model %s", args, line, want)
 		}
 	}
 }

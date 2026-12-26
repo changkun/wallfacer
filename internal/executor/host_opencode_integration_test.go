@@ -27,6 +27,7 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
@@ -41,10 +42,7 @@ func TestOpenCode_Integration_OneShot(t *testing.T) {
 		t.Skip("opencode not on PATH; skipping integration test")
 	}
 
-	b, err := NewHostBackend(HostBackendConfig{OpenCodeBinary: bin})
-	if err != nil {
-		t.Fatalf("new host backend: %v", err)
-	}
+	b := NewHostBackend(HostBackendConfig{Binaries: harness.Binaries{harness.OpenCode: bin}})
 
 	dir := t.TempDir()
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
@@ -55,9 +53,9 @@ func TestOpenCode_Integration_OneShot(t *testing.T) {
 
 	spec := Spec{
 		Name:    "wallfacer-opencode-integration",
-		Env:     map[string]string{"WALLFACER_AGENT": "opencode"},
-		Cmd:     []string{"-p", "Reply with the single word: hi"},
-		WorkDir: dir,
+		Harness: harness.OpenCode,
+		Prompt:  "Reply with the single word: hi",
+		Cwd:     dir,
 	}
 
 	h, err := b.Launch(ctx, spec)

@@ -25,7 +25,7 @@ type cursorHarness struct{}
 // ID returns harness.Cursor.
 func (cursorHarness) ID() ID { return Cursor }
 
-// BuildArgv assembles the cursor-agent argv for a Request:
+// Launch returns the arguments of cursor-agent for a request:
 //
 //	cursor-agent -p <prompt> --output-format stream-json --sandbox enabled
 //	             [--workspace <cwd>] [--model <m>] [--resume <sid>]
@@ -39,13 +39,13 @@ func (cursorHarness) ID() ID { return Cursor }
 // is injected for both Edit and Full permission. `--sandbox enabled`
 // matches cursor's default OS sandbox. With PermissionNone the prompt is on
 // the input; `--trust` keeps the CLI from asking about a folder it has not seen.
-func (cursorHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
+func (cursorHarness) Launch(req Request) (Command, error) {
 	argv := []string{"-p"}
 	var input io.Reader
 	if req.Permission == PermissionNone {
 		input = strings.NewReader(req.Prompt)
 	} else {
-		argv = append(argv, req.Prompt)
+		argv = append(argv, req.orGoOn())
 	}
 	argv = append(argv, "--output-format", "stream-json", "--sandbox", "enabled")
 	if req.Cwd != "" {
@@ -71,7 +71,7 @@ func (cursorHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
 		argv = append(argv, "--mode", "ask", "--trust")
 	}
 
-	return argv, input, nil
+	return Command{Args: argv, Input: input}, nil
 }
 
 // cursorContent is one block of a cursor message's content array.
@@ -212,8 +212,13 @@ func cursorToolName(raw jsontext.Value) string {
 	return fallback
 }
 
-// Resumes implements [Harness].
-func (cursorHarness) Resumes() bool { return true }
+// Program implements [Harness].
+func (cursorHarness) Program() Program {
+	return Program{
+		Name: "Cursor", Command: "cursor-agent", Setting: "WALLFACER_HOST_CURSOR_BINARY",
+		Page: "https://cursor.com/docs/cli",
+	}
+}
 
-// Toolless reports false: the mode "ask" still searches and reads files.
-func (cursorHarness) Toolless() bool { return false }
+// Can implements [Harness]. The mode "ask" still searches and reads files.
+func (cursorHarness) Can() Abilities { return Abilities{Resume: true} }

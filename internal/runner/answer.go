@@ -25,7 +25,7 @@ const longestAnswer = 10 * time.Minute
 // Answer has an agent answer a prompt in an empty folder. It has no tools, or, on a
 // harness that cannot do that, only those that read (see harness.Harness.Toolless). So no
 // other harness takes over when one is at its limit: that is [ErrLimit]. A harness that is
-// not on this computer is an [*executor.MissingBinaryError].
+// not on this computer is an [*harness.NotInstalledError].
 func (r *Runner) Answer(ctx context.Context, activity store.SandboxActivity, prompt string) (Answer, error) {
 	ctx, cancel := context.WithTimeout(ctx, longestAnswer)
 	defer cancel()

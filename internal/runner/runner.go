@@ -24,6 +24,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/flow"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
@@ -56,22 +57,18 @@ type RunnerConfig struct {
 	// mktemp path under /var/folders that macOS's tmp-reaper purges after a few
 	// idle days, which otherwise makes long-idle scheduled tasks fail. Empty disables
 	// the fallback.
-	DefaultEnvFile     string
-	Workspaces         []string // workspace directory paths
-	WorktreesDir       string
-	CodexAuthPath      string           // host path to codex auth cache directory (default: ~/.codex)
-	HostClaudeBinary   string           // optional override for the `claude` binary path
-	HostCodexBinary    string           // optional override for the `codex` binary path
-	HostCursorBinary   string           // optional override for the `cursor-agent` binary path
-	HostOpenCodeBinary string           // optional override for the `opencode` binary path
-	HostPiBinary       string           // optional override for the `pi` binary path
-	AgentNice          int              // niceness for agent processes (0 ⇒ default, negative disables)
-	MaxAgents          int              // global concurrent agent-process budget (0 ⇒ unlimited)
-	TmpDir             string           // base dir for the temporary files of agents
-	Prompts            *prompts.Manager // prompt template manager; nil = use prompts.Default
-	WorkspaceManager   *workspace.Manager
-	Host               Host              // where work gets pull requests; nil when nowhere
-	Reg                *metrics.Registry // optional metrics registry; nil disables metric collection
+	DefaultEnvFile   string
+	Workspaces       []string // workspace directory paths
+	WorktreesDir     string
+	CodexAuthPath    string           // host path to codex auth cache directory (default: ~/.codex)
+	Binaries         harness.Binaries // places of the programs of harnesses that are not looked for in PATH
+	AgentNice        int              // niceness for agent processes (0 ⇒ default, negative disables)
+	MaxAgents        int              // global concurrent agent-process budget (0 ⇒ unlimited)
+	TmpDir           string           // base dir for the temporary files of agents
+	Prompts          *prompts.Manager // prompt template manager; nil = use prompts.Default
+	WorkspaceManager *workspace.Manager
+	Host             Host              // where work gets pull requests; nil when nowhere
+	Reg              *metrics.Registry // optional metrics registry; nil disables metric collection
 	// AgentsDir is the filesystem directory scanned for user-authored
 	// agent descriptors (*.yaml). Empty falls back to the default
 	// (~/.wallfacer/agents/). Missing dir is not an error — the
@@ -357,20 +354,9 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 	cbThreshold := envutil.IntMin("WALLFACER_CONTAINER_CB_THRESHOLD", constants.DefaultCBThreshold, 1)
 	cbOpenSec := envutil.IntMin("WALLFACER_CONTAINER_CB_OPEN_SECONDS", 30, 1)
 	r.launchCB = circuitbreaker.New(cbThreshold, time.Duration(cbOpenSec)*time.Second)
-	// Best-effort construction: an unresolved agent binary yields a backend
-	// whose Launch returns a clear error, rather than crashing the process.
-	// The run command fails fast separately via executor.RequireClaude, so the
-	// constructor stays usable for tests and env-config probing.
-	hb, _ := executor.NewHostBackend(executor.HostBackendConfig{
-		ClaudeBinary:   cfg.HostClaudeBinary,
-		CodexBinary:    cfg.HostCodexBinary,
-		CursorBinary:   cfg.HostCursorBinary,
-		OpenCodeBinary: cfg.HostOpenCodeBinary,
-		PiBinary:       cfg.HostPiBinary,
-		AgentNice:      cfg.AgentNice,
-		MaxAgents:      cfg.MaxAgents,
+	r.backend = executor.NewHostBackend(executor.HostBackendConfig{
+		Binaries: cfg.Binaries, AgentNice: cfg.AgentNice, MaxAgents: cfg.MaxAgents,
 	})
-	r.backend = hb
 	r.maxAgents = cfg.MaxAgents
 	r.reg = cfg.Reg
 

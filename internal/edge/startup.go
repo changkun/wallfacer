@@ -286,22 +286,18 @@ func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace
 		codexAuthPath = filepath.Join(home, ".codex")
 	}
 	r := runner.NewRunner(nil, runner.RunnerConfig{
-		EnvFile:            envFile,
-		DefaultEnvFile:     filepath.Join(configDir, ".env"),
-		WorktreesDir:       worktreesDir,
-		TmpDir:             tmpDir,
-		CodexAuthPath:      codexAuthPath,
-		HostClaudeBinary:   env.HostClaudeBinary,
-		HostCodexBinary:    env.HostCodexBinary,
-		HostCursorBinary:   env.HostCursorBinary,
-		HostOpenCodeBinary: env.HostOpenCodeBinary,
-		HostPiBinary:       env.HostPiBinary,
-		AgentNice:          env.AgentNice,
-		MaxAgents:          env.MaxAgents,
-		Prompts:            prompts.NewManager(filepath.Join(configDir, "prompts")),
-		WorkspaceManager:   wsMgr,
-		Host:               shipping.GitHub{Connection: connection},
-		Reg:                reg,
+		EnvFile:          envFile,
+		DefaultEnvFile:   filepath.Join(configDir, ".env"),
+		WorktreesDir:     worktreesDir,
+		TmpDir:           tmpDir,
+		CodexAuthPath:    codexAuthPath,
+		Binaries:         env.Binaries,
+		AgentNice:        env.AgentNice,
+		MaxAgents:        env.MaxAgents,
+		Prompts:          prompts.NewManager(filepath.Join(configDir, "prompts")),
+		WorkspaceManager: wsMgr,
+		Host:             shipping.GitHub{Connection: connection},
+		Reg:              reg,
 	})
 	return r, nil
 }

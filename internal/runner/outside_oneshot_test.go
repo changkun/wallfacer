@@ -113,8 +113,8 @@ func TestEdge_OneShotFailures(t *testing.T) {
 		}
 		t.Run(tc.name+" no binary", func(t *testing.T) {
 			t.Parallel()
-			b := newBench(t, nil, nil, func(c *runner.RunnerConfig) { c.HostClaudeBinary = filepath.Join(c.TmpDir, "gone") })
-			if got, err := tc.call(b); got != "" || err == nil || !strings.Contains(err.Error(), "claude binary not resolved") {
+			b := newBench(t, nil, nil, func(c *runner.RunnerConfig) { c.Binaries[harness.Claude] = filepath.Join(c.TmpDir, "gone") })
+			if got, err := tc.call(b); got != "" || err == nil || !strings.Contains(err.Error(), "there is no program at") {
 				t.Errorf("got %q, %v, want the missing binary", got, err)
 			}
 		})
@@ -251,7 +251,9 @@ func TestEdge_ModelOfAnotherHarness(t *testing.T) {
 			t.Parallel()
 			b := newBench(t, nil, always(says("PASS"), says("A title")), withEnv(t, append(models, "WALLFACER_SANDBOX_TITLE="+string(id))...),
 				func(c *runner.RunnerConfig) {
-					c.HostCursorBinary, c.HostOpenCodeBinary, c.HostPiBinary = c.HostClaudeBinary, c.HostClaudeBinary, c.HostClaudeBinary
+					for _, id := range []harness.ID{harness.Cursor, harness.OpenCode, harness.Pi} {
+						c.Binaries[id] = c.Binaries[harness.Claude]
+					}
 				})
 			// Only the command lines matter, so the answers may be unreadable.
 			_, _ = b.CheckHarness(context.Background(), id, b.cfg.EnvFile, "Reply with PASS.")

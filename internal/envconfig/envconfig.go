@@ -58,12 +58,10 @@ type Config struct {
 	OversightSandbox      harness.ID // WALLFACER_SANDBOX_OVERSIGHT
 	CommitMessageSandbox  harness.ID // WALLFACER_SANDBOX_COMMIT_MESSAGE
 
-	HostClaudeBinary   string // WALLFACER_HOST_CLAUDE_BINARY, optional override of $PATH lookup
-	HostCodexBinary    string // WALLFACER_HOST_CODEX_BINARY, optional override of $PATH lookup
-	HostCursorBinary   string // WALLFACER_HOST_CURSOR_BINARY, optional override of $PATH lookup
-	HostOpenCodeBinary string // WALLFACER_HOST_OPENCODE_BINARY, optional override of $PATH lookup
-	HostPiBinary       string // WALLFACER_HOST_PI_BINARY, optional override of $PATH lookup
-	TerminalEnabled    bool   // WALLFACER_TERMINAL_ENABLED ("true"/"false"), defaults to true when unset
+	// Binaries are the places of the programs of harnesses that are not looked for in PATH,
+	// each by the variable that its [harness.Program] names.
+	Binaries        harness.Binaries
+	TerminalEnabled bool // WALLFACER_TERMINAL_ENABLED ("true"/"false"), defaults to true when unset
 
 	// What the person is told while they do not look: that a task waits for them, and
 	// that a branch fails.
@@ -249,16 +247,6 @@ func Parse(path string) (Config, error) {
 			cfg.OversightSandbox = harness.NormalizeID(v)
 		case "WALLFACER_SANDBOX_COMMIT_MESSAGE":
 			cfg.CommitMessageSandbox = harness.NormalizeID(v)
-		case "WALLFACER_HOST_CLAUDE_BINARY":
-			cfg.HostClaudeBinary = v
-		case "WALLFACER_HOST_CODEX_BINARY":
-			cfg.HostCodexBinary = v
-		case "WALLFACER_HOST_CURSOR_BINARY":
-			cfg.HostCursorBinary = v
-		case "WALLFACER_HOST_OPENCODE_BINARY":
-			cfg.HostOpenCodeBinary = v
-		case "WALLFACER_HOST_PI_BINARY":
-			cfg.HostPiBinary = v
 		case "WALLFACER_TERMINAL_ENABLED":
 			cfg.TerminalEnabled = v != "false"
 		case "WALLFACER_NOTIFY_WAITING":
@@ -269,6 +257,13 @@ func Parse(path string) (Config, error) {
 			cfg.NotifyProduction = ParseBoolFlag(v)
 		case "WALLFACER_NOTIFY_DAY":
 			cfg.NotifyDay = parseMorning(v)
+		}
+	}
+	cfg.Binaries = harness.Binaries{}
+	for _, id := range harness.All() {
+		h, _ := harness.Lookup(id)
+		if at := values[h.Program().Setting]; at != "" {
+			cfg.Binaries[id] = at
 		}
 	}
 	cfg.OAuthToken = values["CLAUDE_CODE_OAUTH_TOKEN"]
@@ -345,6 +340,19 @@ func (c Config) SandboxByActivity() map[store.SandboxActivity]harness.ID {
 // the one Wallfacer comes with.
 func (c Config) HarnessFor(activity store.SandboxActivity) harness.ID {
 	return cmp.Or(c.SandboxByActivity()[activity], c.DefaultSandbox, harness.Default())
+}
+
+// ModelsFor returns the default model and the one for small things, such as titles, that
+// the settings have for a harness. There are models for Claude, which agents in this
+// process use as well, and for Codex; the name of one means nothing to the others.
+func (c Config) ModelsFor(id harness.ID) (model, small string) {
+	switch id {
+	case harness.Claude, harness.Topos:
+		return c.DefaultModel, cmp.Or(c.TitleModel, c.DefaultModel)
+	case harness.Codex:
+		return c.CodexDefaultModel, cmp.Or(c.CodexTitleModel, c.CodexDefaultModel)
+	}
+	return "", ""
 }
 
 // parseEnvLine reads one line of the file. The template of an early version had a word in

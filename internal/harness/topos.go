@@ -3,24 +3,24 @@
 
 package harness
 
-import (
-	"errors"
-	"io"
-)
+import "errors"
 
 func init() {
 	Register(&toposHarness{})
 }
 
-// ErrInProcess is returned by an in-process harness's BuildArgv to signal that
+// ErrInProcess is returned by the Launch of an in-process harness to signal that
 // it has no subprocess argv: the caller must drive it through the in-process
 // execution seam (the runner's agent-graph path) rather than the executor.
 var ErrInProcess = errors.New("harness: in-process harness has no argv; drive it through the in-process seam")
 
 // InProcess reports whether id names a harness that runs in-process rather than
 // as a subprocess. The runner consults this to choose the in-process execution
-// path over BuildArgv + the executor. Today only Topos is in-process.
-func InProcess(id ID) bool { return id == Topos }
+// path over Launch and the executor.
+func InProcess(id ID) bool {
+	h, ok := Lookup(id)
+	return ok && h.Program().Command == ""
+}
 
 // ToposCredentialRequired is the one user-facing sentence for an in-process run
 // that has no model credential. The runner stores it as the result of the task
@@ -31,17 +31,17 @@ const ToposCredentialRequired = "The topos harness requires a model credential: 
 // toposHarness is the native, in-process latere.ai harness. It is a registry
 // citizen so the config/UI selector, default resolution, and per-task pinning
 // treat it uniformly with the CLI harnesses; its actual execution is handled
-// in-process by the runner via internal/agentgraph, not by BuildArgv/executor.
+// in-process by the runner via internal/agentgraph, not by the executor.
 type toposHarness struct{}
 
 // ID returns the Topos identifier.
 func (toposHarness) ID() ID { return Topos }
 
-// BuildArgv returns ErrInProcess: Topos runs in-process and has no CLI argv.
+// Launch returns ErrInProcess: Topos runs in-process and has no CLI argv.
 // Callers must detect an in-process harness (see InProcess) and route it
 // through the agent-graph seam instead of the subprocess executor.
-func (toposHarness) BuildArgv(Request) ([]string, io.Reader, error) {
-	return nil, nil, ErrInProcess
+func (toposHarness) Launch(Request) (Command, error) {
+	return Command{}, ErrInProcess
 }
 
 // ParseEvent is unused for an in-process harness (events are mapped directly
@@ -52,8 +52,9 @@ func (toposHarness) ParseEvent([]byte) (Event, error) {
 	return Event{Kind: KindUnknown}, nil
 }
 
-// Resumes implements [Harness]. A run in the server cannot be continued.
-func (toposHarness) Resumes() bool { return false }
+// Program implements [Harness].
+func (toposHarness) Program() Program { return Program{Name: "Topos"} }
 
-// Toolless reports true: it has the tools that this program gives it, and gets none for a prompt.
-func (toposHarness) Toolless() bool { return true }
+// Can implements [Harness]: a run in the server cannot be continued. It has the tools that
+// this program gives it, and gets none for a prompt.
+func (toposHarness) Can() Abilities { return Abilities{Toolless: true} }

@@ -14,6 +14,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -1466,8 +1467,8 @@ func setupRunnerWithMockBackend(t testing.TB, workspaces []string, mock *MockSan
 
 // filterTaskCalls returns only Launch calls for task execution agents,
 // excluding oversight, title, and other background agents.
-func filterTaskCalls(calls []LaunchCall) []LaunchCall {
-	var filtered []LaunchCall
+func filterTaskCalls(calls []executor.Spec) []executor.Spec {
+	var filtered []executor.Spec
 	for _, c := range calls {
 		if strings.HasPrefix(c.Name, "wallfacer-oversight-") ||
 			strings.HasPrefix(c.Name, "wallfacer-title-") {
@@ -1480,7 +1481,7 @@ func filterTaskCalls(calls []LaunchCall) []LaunchCall {
 
 // TestMockMaxTokensAutoContinue verifies that stop_reason="max_tokens" on turn 1
 // triggers an auto-continue and the task completes after stop_reason="end_turn"
-// on turn 2. Two RunArgs calls must be recorded.
+// on turn 2. Two launches must be recorded.
 func TestMockMaxTokensAutoContinue(t *testing.T) {
 	t.Parallel()
 	repo := NewRepo(t)
@@ -1509,9 +1510,9 @@ func TestMockMaxTokensAutoContinue(t *testing.T) {
 	if updated.Turns < 2 {
 		t.Fatalf("expected at least 2 turns, got %d", updated.Turns)
 	}
-	calls := filterTaskCalls(mock.RunArgsCalls())
+	calls := filterTaskCalls(mock.launched())
 	if len(calls) != 2 {
-		t.Fatalf("expected exactly 2 task RunArgs calls, got %d", len(calls))
+		t.Fatalf("expected exactly 2 launches for the task, got %d", len(calls))
 	}
 }
 
@@ -1546,9 +1547,9 @@ func TestMockPauseTurnAutoContinue(t *testing.T) {
 	if updated.Turns < 2 {
 		t.Fatalf("expected at least 2 turns after pause_turn auto-continue, got %d", updated.Turns)
 	}
-	calls := filterTaskCalls(mock.RunArgsCalls())
+	calls := filterTaskCalls(mock.launched())
 	if len(calls) != 2 {
-		t.Fatalf("expected exactly 2 task RunArgs calls, got %d", len(calls))
+		t.Fatalf("expected exactly 2 launches for the task, got %d", len(calls))
 	}
 }
 
@@ -1582,7 +1583,7 @@ func TestAPanicFailsTheTask(t *testing.T) {
 }
 
 // TestMockSessionIDPassedToResume verifies that when turn 1 returns a
-// session_id the value is forwarded as --resume in the args of turn 2.
+// session_id turn 2 goes on with it.
 func TestMockSessionIDPassedToResume(t *testing.T) {
 	t.Parallel()
 	repo := NewRepo(t)
@@ -1607,22 +1608,13 @@ func TestMockSessionIDPassedToResume(t *testing.T) {
 	}
 	r.Run(task.ID)
 
-	calls := filterTaskCalls(mock.RunArgsCalls())
+	calls := filterTaskCalls(mock.launched())
 	if len(calls) != 2 {
-		t.Fatalf("expected 2 task RunArgs calls, got %d", len(calls))
+		t.Fatalf("expected 2 launches for the task, got %d", len(calls))
 	}
 
-	// Turn 2 args must contain "--resume" followed by the session ID.
-	args2 := calls[1].Args
-	foundResume := false
-	for i, a := range args2 {
-		if a == "--resume" && i+1 < len(args2) && args2[i+1] == wantSession {
-			foundResume = true
-			break
-		}
-	}
-	if !foundResume {
-		t.Fatalf("expected --resume %s in turn-2 args, got: %v", wantSession, args2)
+	if got := calls[1].SessionID; got != wantSession {
+		t.Fatalf("turn 2 goes on with the session %q, want %q", got, wantSession)
 	}
 }
 

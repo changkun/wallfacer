@@ -17,7 +17,7 @@ import (
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/envconfig"
-	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/harness"
 )
 
 // RunDoctor implements the `wallfacer doctor` subcommand.
@@ -94,7 +94,8 @@ func RunDoctor(configDir string, args []string) {
 	printOptionalVar(vals, "CODEX_TITLE_MODEL", "falls back to CODEX_DEFAULT_MODEL")
 
 	fmt.Println()
-	issues += checkHostBackend(vals)
+	settings, _ := envconfig.Parse(envFile) // a file that cannot be read is named above
+	issues += checkPrograms(settings.Binaries)
 
 	// --- Git ---
 	fmt.Println()
@@ -126,56 +127,37 @@ func printOptionalVar(vals map[string]string, key, fallback string) {
 	}
 }
 
-// checkHostBackend resolves the claude and codex binaries and probes each
-// with --version. Returns the number of problems found (0 when all green).
-// Claude is required; codex is optional (tasks routed to codex fail if
-// missing, but claude-only hosts are still valid).
-func checkHostBackend(vals map[string]string) int {
-	issues := 0
-	claude, claudeErr := executor.ResolveBinary(vals["WALLFACER_HOST_CLAUDE_BINARY"], "claude")
-	if claudeErr != nil {
-		fmt.Printf("[!] %s\n", claudeErr)
-		fmt.Printf("    Install with: npm i -g @anthropic-ai/claude-code\n")
-		issues++
-	} else {
-		fmt.Printf("[ok] Claude binary: %s\n", claude)
-		if ver, err := cliVersion(claude); err == nil {
-			fmt.Printf("     %s\n", strings.TrimSpace(ver))
+// checkPrograms looks for the programs of the harnesses and asks each for its version. It
+// returns the number of faults: only the one of the default harness has to be there.
+func checkPrograms(places harness.Binaries) int {
+	faults := 0
+	for _, id := range harness.All() {
+		h, _ := harness.Lookup(id)
+		program, mark := h.Program(), "[ ]"
+		if harness.InProcess(id) {
+			continue
+		}
+		if id == harness.Default() {
+			mark = "[!]"
+		}
+		found, err := places.Find(id)
+		if err != nil {
+			fmt.Printf("%s %s: %v\n", mark, program.Name, err)
+			fmt.Printf("    Install it: %s\n", cmp.Or(program.Install, program.Page))
 		} else {
-			fmt.Printf("[!] Claude --version failed: %v\n", err)
-			issues++
+			var version string
+			fmt.Printf("[ok] %s: %s\n", program.Name, found)
+			if version, err = cliVersion(found); err == nil {
+				fmt.Printf("     %s\n", strings.TrimSpace(version))
+			} else {
+				fmt.Printf("%s %s does not say its version: %v\n", mark, program.Name, err)
+			}
+		}
+		if err != nil && id == harness.Default() {
+			faults++
 		}
 	}
-
-	codex, codexErr := executor.ResolveBinary(vals["WALLFACER_HOST_CODEX_BINARY"], "codex")
-	if codexErr != nil {
-		fmt.Printf("[ ] codex binary not found (optional; codex-typed tasks will fail)\n")
-		fmt.Printf("    Install with: npm i -g @openai/codex\n")
-	} else {
-		fmt.Printf("[ok] Codex binary: %s\n", codex)
-		if ver, err := cliVersion(codex); err == nil {
-			fmt.Printf("     %s\n", strings.TrimSpace(ver))
-		} else {
-			// Codex --version failure is a soft warning — the binary is on
-			// disk but not responding. Treat like a missing codex for UX.
-			fmt.Printf("[ ] Codex --version failed: %v\n", err)
-		}
-	}
-
-	cursor, cursorErr := executor.ResolveBinary(vals["WALLFACER_HOST_CURSOR_BINARY"], "cursor-agent")
-	if cursorErr != nil {
-		fmt.Printf("[ ] cursor-agent binary not found (optional; cursor-typed tasks will fail)\n")
-		fmt.Printf("    Install from: https://cursor.com/docs/cli\n")
-	} else {
-		fmt.Printf("[ok] Cursor binary: %s\n", cursor)
-		if ver, err := cliVersion(cursor); err == nil {
-			fmt.Printf("     %s\n", strings.TrimSpace(ver))
-		} else {
-			fmt.Printf("[ ] cursor-agent --version failed: %v\n", err)
-		}
-	}
-
-	return issues
+	return faults
 }
 
 // cliVersion runs `<bin> --version` with a short timeout so a hung binary

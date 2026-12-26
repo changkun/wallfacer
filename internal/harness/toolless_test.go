@@ -16,23 +16,19 @@ import (
 func TestPermissionNone(t *testing.T) {
 	const prompt = "what was said"
 	for id, want := range map[ID]struct {
-		argv     string // by spaces, with '' for an empty argument
-		toolless bool
+		argv string // by spaces, with '' for an empty argument
 	}{
-		Claude:   {"-p --tools '' --strict-mcp-config --verbose --output-format stream-json --model m", true},
-		Codex:    {"exec --sandbox read-only --skip-git-repo-check --json --color never --model m -", false},
-		Cursor:   {"-p --output-format stream-json --sandbox enabled --model m --mode ask --trust", false},
-		OpenCode: {"run --format json --model m --agent plan", false},
-		Pi:       {"-p --mode json --model m --no-tools", true},
+		Claude:   {"-p --tools '' --strict-mcp-config --verbose --output-format stream-json --model m"},
+		Codex:    {"exec --sandbox read-only --skip-git-repo-check --json --color never --model m --output-last-message FILE -"},
+		Cursor:   {"-p --output-format stream-json --sandbox enabled --model m --mode ask --trust"},
+		OpenCode: {"run --format json --model m --agent plan"},
+		Pi:       {"-p --mode json --model m --no-tools"},
 	} {
 		h, ok := Lookup(id)
 		if !ok {
 			t.Fatalf("%s is not registered", id)
 		}
-		argv, input, err := h.BuildArgv(Request{Prompt: prompt, Model: "m", Permission: PermissionNone})
-		if err != nil {
-			t.Fatalf("%s: %v", id, err)
-		}
+		argv, input := launch(t, h, Request{Prompt: prompt, Model: "m", Permission: PermissionNone})
 		for i, a := range argv {
 			if a == "" {
 				argv[i] = "''"
@@ -48,12 +44,6 @@ func TestPermissionNone(t *testing.T) {
 		if got, err := io.ReadAll(input); err != nil || string(got) != prompt {
 			t.Errorf("%s reads %q, %v, want %q", id, got, err, prompt)
 		}
-		if h.Toolless() != want.toolless {
-			t.Errorf("%s has no tools = %v, want %v", id, h.Toolless(), want.toolless)
-		}
-	}
-	if h, _ := Lookup(Topos); !h.Toolless() {
-		t.Error("topos has tools, want none")
 	}
 }
 
@@ -62,9 +52,27 @@ func TestPermissionNone(t *testing.T) {
 func TestPermissionNone_OnlyWhenAsked(t *testing.T) {
 	for _, id := range []ID{Claude, Codex, Cursor, OpenCode, Pi} {
 		h, _ := Lookup(id)
-		argv, input, err := h.BuildArgv(Request{Prompt: "do it"})
-		if err != nil || input != nil || !slices.Contains(argv, "do it") {
-			t.Errorf("%s gets %q and input %v, %v", id, argv, input, err)
+		if argv, input := launch(t, h, Request{Prompt: "do it"}); input != nil || !slices.Contains(argv, "do it") {
+			t.Errorf("%s gets %q and input %v", id, argv, input)
+		}
+	}
+}
+
+// TestPermissionReadOnly checks that an agent that only looks has none of the tools that
+// change a file.
+func TestPermissionReadOnly(t *testing.T) {
+	for id, want := range map[ID]string{
+		Claude:   "--disallowedTools Write,Edit,MultiEdit,NotebookEdit",
+		Codex:    "--sandbox read-only",
+		Cursor:   "--mode plan",
+		OpenCode: "--agent plan",
+		Pi:       "--tools Read",
+	} {
+		h, _ := Lookup(id)
+		looks, _ := launch(t, h, Request{Prompt: "look", Permission: PermissionReadOnly})
+		works, _ := launch(t, h, Request{Prompt: "work", Permission: PermissionFull})
+		if !strings.Contains(strings.Join(looks, " "), want) || strings.Contains(strings.Join(works, " "), want) {
+			t.Errorf("%s gets %q to look and %q to work, want %q only in the first", id, looks, works, want)
 		}
 	}
 }
