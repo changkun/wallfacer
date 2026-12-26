@@ -115,14 +115,18 @@ func startCoordination(ctx context.Context, h *handler.Handler, configDir, envFi
 		return gate
 	}
 	begun := make(chan struct{}, 1)
-	connector := client.NewConnector(client.Config{
+	var connector *client.Connector
+	connector = client.NewConnector(client.Config{
 		Access:   gate.servers.access,
 		OptedIn:  gate.OptedIn,
 		Manifest: coordinationManifestFunc(instanceID, version, wsMgr),
 		// Coordinator pushes flow into the relay (cache + browser SSE), browser ops
 		// flow up via the connector's Send.
-		OnInbound: relay.HandleInbound,
-		Forget:    relay.Forget,
+		OnInbound: func(frame []byte) {
+			relay.HandleInbound(frame)
+			hearRemark(ctx, h, connector.Send, frame)
+		},
+		Forget: relay.Forget,
 		OnConnect: func() {
 			select {
 			case begun <- struct{}{}:

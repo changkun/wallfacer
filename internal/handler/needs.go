@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"latere.ai/x/pkg/sanitize"
 	"latere.ai/x/pkg/watcher"
 
 	"latere.ai/x/wallfacer/internal/constants"
@@ -34,6 +35,9 @@ type need struct {
 	since time.Time // since when it is known here
 	told  bool
 }
+
+// longestSaid is how much of what somebody wrote the person is told.
+const longestSaid = 160
 
 // endsByItself is how long something that usually passes may last before the person
 // hears of it.
@@ -133,12 +137,19 @@ func (b *Board) noticeAbout(title, text, path string) notice.Notice {
 	return notice.Notice{Title: title, Text: text + " · " + b.record().Label(), Path: path, Workspace: b.id}
 }
 
-// needsNow returns what needs the person at present, by the task or the folder. It is
-// about the tasks that they may see.
+// needsNow returns what needs the person at present, by the task, the folder, or what
+// was said. It is about the tasks that they may see.
 func (b *Board) needsNow(ctx context.Context, who *store.Principal) map[string]*need {
 	needs := map[string]*need{}
 	var lands time.Time // since when the first task of the line is accepted
-	for _, t := range b.store.TasksForPrincipal(ctx, who, false) {
+	for _, t := range b.store.TasksForPrincipal(ctx, who, true) {
+		// Others see landed work also when it is archived, and can write about it.
+		if r := t.UnreadRemark(); r != nil {
+			needs[r.ID.String()] = &need{
+				about: t.Label(), why: r.Name + ": " + sanitize.Truncate(strings.Join(strings.Fields(r.Text), " "), longestSaid),
+				from: r.Sent, path: pathOfTask(&t) + "&tab=overview",
+			}
+		}
 		if t.Status == store.TaskStatusCommitting && t.Landing != nil && (lands.IsZero() || t.Landing.AcceptedAt.Before(lands)) {
 			lands = t.Landing.AcceptedAt
 		}

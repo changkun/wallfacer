@@ -150,7 +150,7 @@ func (b *Board) sharedWork(ctx context.Context, now time.Time) coordinator.Share
 			work.Tasks = append(work.Tasks, coordinator.SharedTask{
 				// Not the label, which can be the beginning of the prompt.
 				ID: t.ID.String(), Title: t.Title, Status: string(t.Status), Since: standsSince(&t), Pulls: pullsOf(&t),
-				NeedsPerson: why != "" && now.Sub(t.UpdatedAt) >= after,
+				NeedsPerson: why != "" && now.Sub(t.UpdatedAt) >= after, Remarks: remarksOf(&t),
 			})
 		}
 	}

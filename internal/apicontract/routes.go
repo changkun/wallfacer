@@ -804,6 +804,16 @@ var Routes = []Route{
 		Tags:        []string{"tasks"},
 	},
 	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/remarks", Name: "AnswerRemarks",
+		Description: "Write to those who see the task on the page of their organization. Its agent is not told of it.",
+		Tags:        []string{"tasks"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/remarks/read", Name: "ReadRemarks",
+		Description: "Say that the person has seen what others said about the task.",
+		Tags:        []string{"tasks"},
+	},
+	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/stop", Name: "StopTurn",
 		Description: "End the present turn of a task. Its agent then reads the messages that wait, and without any the task waits for its person.",
 		Tags:        []string{"tasks"},

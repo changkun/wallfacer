@@ -5,10 +5,14 @@ package edge
 
 import (
 	"cmp"
+	"context"
+	"encoding/json/v2"
 
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/coordinator/client"
 	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 
 	joining "latere.ai/x/wallfacer/internal/joining/client"
 )
@@ -41,4 +45,22 @@ func organizationOf(m joining.Membership) string {
 		return ""
 	}
 	return string(m.Server) + "/" + cmp.Or(m.OrganizationID, m.ID)
+}
+
+// hearRemark has what a member of the organization says about a task put on it, and
+// answers whether it is there. Any other frame is left to others.
+func hearRemark(ctx context.Context, h *handler.Handler, answer func(any) error, frame []byte) {
+	env, err := coordinator.DecodeEnvelope(frame)
+	if err != nil || env.Type != coordinator.FrameRemark {
+		return
+	}
+	var r coordinator.TaskRemark
+	if err := json.Unmarshal(env.Raw, &r, jsonopt.Read); err != nil {
+		logger.Main.Warn("what somebody said about a task cannot be read", "error", err)
+		return
+	}
+	taken := h.TakeRemark(ctx, r)
+	if err := answer(coordinator.RemarkTaken{Type: coordinator.FrameRemarkTaken, ID: r.ID, Taken: taken}); err != nil {
+		logger.Main.Warn("whoever wrote about a task is not told whether it arrived", "error", err)
+	}
 }

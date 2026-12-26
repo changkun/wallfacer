@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 209,
+  "route_count": 211,
   "routes": [
     {
       "method": "GET",
@@ -1253,6 +1253,24 @@
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/messages/{message}",
       "name": "TakeMessageBack",
       "description": "Remove a message that the agent of a task has not been given yet.",
+      "tags": [
+        "tasks"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/remarks",
+      "name": "AnswerRemarks",
+      "description": "Write to those who see the task on the page of their organization. Its agent is not told of it.",
+      "tags": [
+        "tasks"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/remarks/read",
+      "name": "ReadRemarks",
+      "description": "Say that the person has seen what others said about the task.",
       "tags": [
         "tasks"
       ]

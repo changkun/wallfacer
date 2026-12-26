@@ -339,6 +339,8 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"GetEvents":        {board: handler.WithTask((*handler.Board).GetEvents)},
 		"SubmitFeedback":   {board: handler.WithTask((*handler.Board).SubmitFeedback), bodyLimit: constants.BodyLimitFeedback, needsFolder: true},
 		"TakeMessageBack":  {board: handler.WithTask((*handler.Board).TakeMessageBack)},
+		"AnswerRemarks":    {board: handler.WithTask((*handler.Board).AnswerRemarks)},
+		"ReadRemarks":      {board: handler.WithTask((*handler.Board).ReadRemarks)},
 		"StopTurn":         {board: handler.WithTask((*handler.Board).StopTurn)},
 		"CompleteTask":     {board: handler.WithTask((*handler.Board).CompleteTask)},
 		"TakeOutTask":      {board: handler.WithTask((*handler.Board).TakeOutTask)},

@@ -23,7 +23,7 @@ import (
 //
 //ts:export
 type Day struct {
-	Waiting  []DayItem `json:"waiting"`   // work that goes no further without them, the longest wait first
+	Waiting  []DayItem `json:"waiting"`   // what waits for them, such as work that goes no further, the longest wait first
 	ToDecide []DayItem `json:"to_decide"` // notes with proposals that nobody has decided on, the latest first
 	Landed   []DayItem `json:"landed"`    // tasks that have landed since yesterday began, the latest first
 	Unread   []string  `json:"unread"`    // the workspaces of which something could not be read

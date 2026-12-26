@@ -381,7 +381,7 @@ export interface Daily {
  * workspaces.
  */
 export interface Day {
-  /** work that goes no further without them, the longest wait first */
+  /** what waits for them, such as work that goes no further, the longest wait first */
   waiting: DayItem[] | null;
   /** notes with proposals that nobody has decided on, the latest first */
   to_decide: DayItem[] | null;
@@ -1390,6 +1390,24 @@ export interface ReleaseResult {
 }
 
 /**
+ * A Remark is what people say to each other about a task: a member of the organization
+ * that sees it, or the person whose task it is. The agent is not told of it.
+ */
+export interface Remark {
+  id: string;
+  /**
+   * Person is the ID of the member at their server, and Name what they were called
+   * then. Both are empty for the person whose task it is.
+   */
+  person?: string;
+  name?: string;
+  text: string;
+  sent: string;
+  /** Unread is set until the person whose task it is has seen it. */
+  unread?: boolean;
+}
+
+/**
  * RetryRecord captures the execution outcome of one task lifecycle before it
  * is reset for a retry. Appended to Task.RetryHistory by ResetTaskForRetry.
  */
@@ -1643,6 +1661,19 @@ export interface ServerSettings {
 }
 
 /**
+ * SharedRemark is what a member said about a task to the person whose task it is, or
+ * this person to them.
+ */
+export interface SharedRemark {
+  /** the ID of the member; empty for the person whose task it is */
+  person?: string;
+  /** of the member, as it was then */
+  name?: string;
+  text: string;
+  sent: string;
+}
+
+/**
  * SharedTask is all that others see of a task. The prompt, the results, the folders and
  * the reasons of failures stay where the task is.
  */
@@ -1658,6 +1689,8 @@ export interface SharedTask {
   since: string;
   /** the addresses of its pull requests */
   pulls: string[] | null;
+  /** Remarks are the latest things that people said about it, the first sent first. */
+  remarks: SharedRemark[] | null;
 }
 
 /** Shipping is how the work in a repository gets to its users. */
@@ -2421,6 +2454,8 @@ export interface Task {
   asked?: Question[];
   /** Alone counts the turns in a row that messages have started and no person. */
   alone?: number;
+  /** Remarks are what people say to each other about the task, the first sent first. */
+  remarks?: Remark[];
   /**
    * Merges are the times that work of the task has landed, the first one first.
    * A task that is done can go on, and then it lands again.
