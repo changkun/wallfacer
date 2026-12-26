@@ -138,8 +138,23 @@ task shows the sentence of the host and says where to choose pull requests.
 
 ### An organization
 
-On a [server](../cloud/local-edge-and-server.md) an owner sets the choices that new
-workspaces begin with. Each workspace can change them.
+On a [server](../cloud/local-edge-and-server.md) an owner says how the organization ships,
+with the same sentence. The others read it on the page of the organization.
+
+- **It is a proposal and changes no workspace by itself.** Its commands run on the computer
+  of whoever takes it, with their rights. A person sees the whole sentence with its commands
+  before one press makes it the choice of the workspace. When the owner changes it, the new
+  one is proposed again.
+- **It is proposed in the workspaces that are [shown](../cloud/local-edge-and-server/team-board.md)
+  to the organization.** Those are its work. What a person keeps to themselves stays without
+  it.
+- **It leaves exceptions alone.** It is for the workspace. A repository with a choice of its
+  own keeps that, and one whose host takes only pull requests still says so by itself.
+- **A command that the organization leaves empty is no choice.** The workspace keeps its own.
+
+The computer asks for it when it looks for proposals, with the request in which it asks the
+server about itself, and waits three seconds at most. Nothing is kept on the computer, and
+without the server there is one proposal less.
 
 **The choices are not kept in a file of the repository.** An agent works in the
 repository and could change the rule that its own work has to pass. They are in the data
@@ -362,7 +377,7 @@ Steps 1 to 6 are built. Step 7 waits for the server.
 5. **Both kinds of pull request** as ways to land, and the line of steps on a task.
 6. **What a tag or a landing started**, deployments, and the proposals for a new
    workspace.
-7. **The choices of an organization**. Needs the server.
+7. **The choices of an organization**, as a proposal for the workspaces that are shown to it.
 
 ## Tests
 
