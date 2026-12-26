@@ -90,6 +90,7 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 
 		// What is coming for the person, and what they are told.
 		"GetSchedule":    {serve: e.agenda.GetSchedule},
+		"SearchSchedule": {serve: e.agenda.SearchSchedule},
 		"StreamSchedule": {serve: e.agenda.StreamSchedule},
 		"GetEvent":       {serve: e.agenda.GetEvent},
 		"CreateEvent":    {serve: e.agenda.CreateEvent},

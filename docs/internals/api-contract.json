@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 222,
+  "route_count": 223,
   "routes": [
     {
       "method": "GET",
@@ -1732,6 +1732,15 @@
       "pattern": "/api/schedule",
       "name": "GetSchedule",
       "description": "The calendars of the person and the events between ?from= and ?to=, each with what is planned for it.",
+      "tags": [
+        "schedule"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/schedule/search",
+      "name": "SearchSchedule",
+      "description": "The events with every word of ?q= in their title, their place or their people, or all of them without it: at most 50 from a year back to a year ahead, those that are coming first, and one of each series.",
       "tags": [
         "schedule"
       ]

@@ -8,10 +8,13 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -23,6 +26,7 @@ import (
 	"latere.ai/x/wallfacer/internal/calendar/mac"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/schedule"
 )
 
 const calendarFile = "BEGIN:VCALENDAR\nX-WR-CALNAME:Work\nBEGIN:VEVENT\nUID:1\nDTSTART:20261225T090000Z\nSUMMARY:Standup\nEND:VEVENT\nEND:VCALENDAR\n"
@@ -302,6 +306,71 @@ func TestSchedule_HasTheCalendarsThatAreConnected(t *testing.T) {
 	s := scheduleOf(t, c.Server, now, now.AddDate(0, 0, 1))
 	if len(s.Events) != 1 || len(s.Problems) != 1 || s.Problems[0].Code != calendar.Refused || s.Problems[0].Name != "Work" {
 		t.Errorf("got %+v when the calendar is gone", s)
+	}
+}
+
+func TestSchedule_IsSearched(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprintf(w, "BEGIN:VCALENDAR\nX-WR-CALNAME:Work\nBEGIN:VEVENT\nUID:1\nDTSTART:%s\nSUMMARY:Review of the export\nLOCATION:Room 12\nATTENDEE;CN=Ada Lovelace:mailto:ada@example.com\nEND:VEVENT\nEND:VCALENDAR\n",
+			now.Add(48*time.Hour).Format("20060102T150405Z"))
+	}))
+	t.Cleanup(service.Close)
+	c := newCalendarConsole(t, nil)
+	account := c.settings(t, http.MethodPost, "/addresses", map[string]string{"address": service.URL}).Accounts[0]
+
+	soon := now.Add(time.Hour)
+	daily := schedule.Daily{At: soon.Format("15:04"), Days: []time.Weekday{0, 1, 2, 3, 4, 5, 6}, Zone: "UTC"}
+	ago := soon.AddDate(0, 0, -10)
+	for _, e := range []map[string]any{
+		{"title": "Dentist", "start": now.AddDate(0, 0, -40), "end": now.AddDate(0, 0, -40).Add(time.Hour)},
+		{"title": "Dentist", "place": "Ada street", "start": now.AddDate(0, 3, 0), "end": now.AddDate(0, 3, 0).Add(time.Hour)},
+		{"title": "Export at work", "start": now.Add(-time.Hour), "end": now.Add(time.Hour)},
+		{"title": "Export of the day", "start": ago, "end": ago.Add(time.Minute), "repeat": daily},
+		{"title": "Export of last week", "start": ago, "end": ago.Add(time.Minute), "repeat": daily, "until": soon.AddDate(0, 0, -5)},
+		{"title": "Export of another year", "start": now.AddDate(-2, 0, 0), "end": now.AddDate(-2, 0, 0).Add(time.Hour)},
+	} {
+		if status, code := ask(t, http.MethodPost, c.URL+"/api/schedule/events", e, nil); status != http.StatusCreated {
+			t.Fatalf("%v is made with %d %s", e, status, code)
+		}
+	}
+
+	// find returns the titles with how many days ahead each is.
+	find := func(query string) []string {
+		t.Helper()
+		var found []calendar.Event
+		if status, code := ask(t, http.MethodGet, c.URL+"/api/schedule/search?q="+url.QueryEscape(query), nil, &found); status != http.StatusOK || found == nil {
+			t.Fatalf("the search for %q answers %d %s: %+v", query, status, code, found)
+		}
+		all := []string{}
+		for _, e := range found {
+			all = append(all, fmt.Sprintf("%s %d", e.Title, int(math.Round(e.Start.Sub(now).Hours()/24))))
+		}
+		return all
+	}
+	quarter := int(math.Round(now.AddDate(0, 3, 0).Sub(now).Hours() / 24))
+	for query, want := range map[string][]string{
+		"export":            {"Export at work 0", "Export of the day 0", "Review of the export 2", "Export of last week -5"},
+		"dentist":           {fmt.Sprintf("Dentist %d", quarter), "Dentist -40"},
+		"ADA":               {"Review of the export 2", fmt.Sprintf("Dentist %d", quarter)},
+		"ada@example.com":   {"Review of the export 2"},
+		"12 lovelace":       {"Review of the export 2"},
+		"dentist lovelace":  {},
+		"nothing like this": {},
+	} {
+		if got := find(query); !slices.Equal(got, want) {
+			t.Errorf("%q finds %q, want %q", query, got, want)
+		}
+	}
+	if got := find(" "); len(got) != 6 || got[0] != "Export at work 0" || got[5] != "Dentist -40" {
+		t.Errorf("without a word it has %q", got)
+	}
+
+	// Nobody finds what is in a calendar that is hidden.
+	c.settings(t, http.MethodPatch, "/accounts/"+account.ID, map[string]any{"hidden": map[string]bool{account.Calendars[0].ID: true}})
+	if got := find("review"); len(got) != 0 {
+		t.Errorf("in a hidden calendar it finds %q", got)
 	}
 }
 

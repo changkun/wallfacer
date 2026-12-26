@@ -56,6 +56,68 @@ func TestBook_HasWhatIsConnected(t *testing.T) {
 	}
 }
 
+func TestBook_SearchLeavesOutThePersonThemselves(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	review := eventAt("Review", 72)
+	review.People = []calendar.Person{{Name: "Mara Lind", Email: "mara@example.com", Me: true}, {Name: "Chen Wu"}}
+	w.serve("secret-1", review)
+	a := w.open()
+	add(t, a, "secret-1")
+	b := calendar.NewBook(w.dir, a)
+	for query, found := range map[string]int{"chen": 1, "mara": 0, "example.com": 0} {
+		if got, err := b.Search(t.Context(), query); err != nil || len(got) != found {
+			t.Errorf("%q finds %+v, %v, want %d", query, got, err, found)
+		}
+	}
+}
+
+func TestBook_SearchBeginsWithWhatIsComing(t *testing.T) {
+	t.Parallel()
+	b := bookIn(t.TempDir())
+	for title, hour := range map[string]int{"lunch last week": -7 * 24, "lunch next week": 7 * 24, "lunch two days ago": -2 * 24, "lunch in two days": 2 * 24, "a walk": 3 * 24} {
+		save(t, b, calendar.Entry{Title: title, Start: today(hour), End: today(hour + 1)})
+	}
+	found, err := b.Search(t.Context(), "LUNCH")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range found {
+		got = append(got, e.Title)
+	}
+	want(t, got, "lunch in two days", "lunch next week", "lunch two days ago", "lunch last week")
+}
+
+func TestBook_SearchSaysWhenItCannotRead(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	save(t, bookIn(dir), calendar.Entry{Title: "Lunch", Start: today(24), End: today(25)})
+	files, err := filepath.Glob(filepath.Join(dir, "*.json"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no file of the events in %s: %v", dir, err)
+	}
+	for _, file := range files {
+		if err := os.WriteFile(file, []byte("{"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := bookIn(dir).Search(t.Context(), "lunch"); err == nil {
+		t.Errorf("it finds %+v in a file that cannot be read", got)
+	}
+}
+
+func TestBook_SearchHasAnEnd(t *testing.T) {
+	t.Parallel()
+	b := bookIn(t.TempDir())
+	for hour := range 60 {
+		save(t, b, calendar.Entry{Title: "Lunch", Start: today(24 + hour), End: today(25 + hour)})
+	}
+	if got, err := b.Search(t.Context(), "lunch"); err != nil || len(got) != 50 || !got[49].Start.Equal(today(24+49)) {
+		t.Errorf("got %d events, %v", len(got), err)
+	}
+}
+
 func TestBook_TellsWhatHappensToTheAccounts(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)

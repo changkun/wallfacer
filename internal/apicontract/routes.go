@@ -1088,6 +1088,11 @@ var Routes = []Route{
 		Tags:        []string{"schedule"},
 	},
 	{
+		Method: http.MethodGet, Pattern: "/api/schedule/search", Name: "SearchSchedule",
+		Description: "The events with every word of ?q= in their title, their place or their people, or all of them without it: at most 50 from a year back to a year ahead, those that are coming first, and one of each series.",
+		Tags:        []string{"schedule"},
+	},
+	{
 		Method: http.MethodGet, Pattern: "/api/schedule/stream", Name: "StreamSchedule",
 		Description: "SSE: says when the schedule has changed.",
 		Tags:        []string{"schedule"},

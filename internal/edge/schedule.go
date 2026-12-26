@@ -114,6 +114,17 @@ func (a agenda) GetSchedule(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusOK, scheduleAnswer{Calendars: calendars, Events: events, Problems: problems})
 }
 
+// SearchSchedule handles GET /api/schedule/search: the events that have every word of q,
+// those that are coming first.
+func (a agenda) SearchSchedule(w http.ResponseWriter, r *http.Request) {
+	events, err := a.book.Search(r.Context(), r.URL.Query().Get("q"))
+	if err != nil {
+		failScheduleNotRead.Answer(w, r, err)
+		return
+	}
+	httpjson.Write(w, http.StatusOK, events)
+}
+
 // timeOf reads a time of the query, which is nil when it has none. It answers the
 // request when it returns false.
 func timeOf(w http.ResponseWriter, r *http.Request, name string) (*time.Time, bool) {
