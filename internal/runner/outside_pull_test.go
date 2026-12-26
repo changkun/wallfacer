@@ -13,8 +13,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // host has the pull requests of some folders, which come from bare repositories.
@@ -133,7 +133,7 @@ func (h *host) set(number int, state github.PullState) {
 
 // onHost is a server whose work goes through pull requests to the remotes of the
 // folders.
-func onHost(t *testing.T, s workspace.Shipping, rules []rule, folders ...string) (*bench, *host) {
+func onHost(t *testing.T, s shipchoice.Shipping, rules []rule, folders ...string) (*bench, *host) {
 	t.Helper()
 	h := &host{t: t, origins: map[string]string{}}
 	for _, folder := range folders {
@@ -144,7 +144,7 @@ func onHost(t *testing.T, s workspace.Shipping, rules []rule, folders ...string)
 
 func (h *host) serve(c *runner.RunnerConfig) { c.Host = h }
 
-var pull = workspace.Shipping{Land: workspace.LandPull}
+var pull = shipchoice.Shipping{Land: shipchoice.LandPull}
 
 // decided brings a task back into the line after its pull request has ended.
 func (b *bench) decided(task *store.Task) *store.Task {
@@ -178,7 +178,7 @@ func TestPull_HoldsUpNobody(t *testing.T) {
 			t.Parallel()
 			repo := runner.NewRepo(t)
 			h := &host{t: t, origins: map[string]string{repo: publish(t, repo)}}
-			dir := shipsFrom(t, workspace.Shipping{Land: workspace.LandPull, Check: "git log -1"}, repo)
+			dir := shipsFrom(t, shipchoice.Shipping{Land: shipchoice.LandPull, Check: "git log -1"}, repo)
 			b := serverIn(t, dir, nil, h.serve)
 			first, second := b.addWork("first.txt", "work"), b.addWork("second.txt", "work")
 			commit(t, first.WorktreePaths[repo], "more.txt", "work")
@@ -394,13 +394,13 @@ func TestPull_ClosedAfterAnotherChoice(t *testing.T) {
 // person is told.
 func TestPull_LandsInAnotherWay(t *testing.T) {
 	t.Parallel()
-	for _, way := range []workspace.Land{workspace.LandPush, workspace.LandHere} {
+	for _, way := range []shipchoice.Land{shipchoice.LandPush, shipchoice.LandHere} {
 		t.Run(string(way), func(t *testing.T) {
 			t.Parallel()
 			repo := runner.NewRepo(t)
 			b, h := onHost(t, pull, nil, repo)
 			task := b.land(b.addWork("work.txt", "work"))
-			b.choose(workspace.Shipping{Land: way})
+			b.choose(shipchoice.Shipping{Land: way})
 			got := b.land(task)
 			wantDone(t, got)
 			if said := b.events(got, store.EventTypeSystem); !strings.Contains(said, "without the pull request #1 of") || len(h.proposed()) != 1 {

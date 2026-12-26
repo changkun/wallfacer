@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -20,17 +21,17 @@ import (
 
 // ships returns a server whose workspace has the folders and a choice about how
 // work lands.
-func ships(t *testing.T, s workspace.Shipping, rules []rule, folders ...string) *bench {
+func ships(t *testing.T, s shipchoice.Shipping, rules []rule, folders ...string) *bench {
 	t.Helper()
 	return serverIn(t, shipsFrom(t, s, folders...), rules)
 }
 
 // shipsFrom returns a folder in which serverIn finds this workspace.
-func shipsFrom(t *testing.T, s workspace.Shipping, folders ...string) (dir string) {
+func shipsFrom(t *testing.T, s shipchoice.Shipping, folders ...string) (dir string) {
 	t.Helper()
 	dir = t.TempDir()
 	mgr := workspacetest.Manager(t, dir)
-	s.Release = workspace.ReleaseNone
+	s.Release = shipchoice.ReleaseNone
 	ws, err := mgr.Create("", folders, nil)
 	if err == nil {
 		_, err = mgr.Update(ws.ID, func(w *workspace.Workspace) { w.Shipping = s })
@@ -63,9 +64,9 @@ func serverIn(t *testing.T, dir string, rules []rule, configure ...func(*runner.
 }
 
 // choose changes how the work of the workspace lands.
-func (b *bench) choose(s workspace.Shipping) {
+func (b *bench) choose(s shipchoice.Shipping) {
 	b.t.Helper()
-	s.Release = workspace.ReleaseNone
+	s.Release = shipchoice.ReleaseNone
 	mgr := b.cfg.WorkspaceManager
 	all, err := mgr.ListWorkspaces(nil)
 	if err == nil {
@@ -76,7 +77,7 @@ func (b *bench) choose(s workspace.Shipping) {
 	}
 }
 
-var push = workspace.Shipping{Land: workspace.LandPush}
+var push = shipchoice.Shipping{Land: shipchoice.LandPush}
 
 // hold keeps work from landing in a repository until release.
 func (b *bench) hold(repo string) (release func()) {
@@ -294,7 +295,7 @@ func TestLine_TakingATaskOut(t *testing.T) {
 func TestLine_HoldingARepository(t *testing.T) {
 	t.Parallel()
 	repo, dir := runner.NewRepo(t), t.TempDir()
-	b := ships(t, workspace.Shipping{Land: workspace.LandHere, Check: testrepo.Command(t, repo, waitFor(dir))}, nil, repo)
+	b := ships(t, shipchoice.Shipping{Land: shipchoice.LandHere, Check: testrepo.Command(t, repo, waitFor(dir))}, nil, repo)
 	first, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	second, wt2 := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(t, wt, "first.txt", "work")
@@ -487,7 +488,7 @@ func TestLine_TheCheck(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
 	check := testrepo.Command(t, repo, "echo x > made.txt; echo changed > README.md; test -e other.txt && test -e fixed.txt || { echo 'fixed.txt is missing'; exit 1; }")
-	b := ships(t, workspace.Shipping{Land: workspace.LandHere, Check: check},
+	b := ships(t, shipchoice.Shipping{Land: shipchoice.LandHere, Check: check},
 		taskRules(reply{Files: map[string]string{"fixed.txt": "yes"}, Git: [][]string{{"add", "fixed.txt"}, {"commit", "-m", "fix it"}}, Stdout: says("fixed").Stdout}), repo)
 	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(t, wt, "work.txt", "edit")
@@ -509,7 +510,7 @@ func TestLine_TheCheck(t *testing.T) {
 func TestLine_ACheckThatNeverPasses(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	b := ships(t, workspace.Shipping{Land: workspace.LandHere, Check: testrepo.Command(t, repo, "echo 'fixed.txt is missing'; exit 1")},
+	b := ships(t, shipchoice.Shipping{Land: shipchoice.LandHere, Check: testrepo.Command(t, repo, "echo 'fixed.txt is missing'; exit 1")},
 		taskRules(says("no idea"), says("no idea"), says("no idea")), repo)
 	got := b.land(b.addWork("work.txt", "edit"))
 	wantStop(t, got, store.ProblemCheck, "The agent has tried 3 times.")
@@ -566,7 +567,7 @@ func TestLine_ATestIsOlderThanWhatCameIn(t *testing.T) {
 func TestLine_ACheckThatCannotRun(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	b := ships(t, workspace.Shipping{Land: workspace.LandHere, Check: testrepo.Command(t, repo, "no-such-program-here")}, nil, repo)
+	b := ships(t, shipchoice.Shipping{Land: shipchoice.LandHere, Check: testrepo.Command(t, repo, "no-such-program-here")}, nil, repo)
 	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(t, wt, "work.txt", "edit")
 	wantStop(t, b.land(task), store.ProblemCheck, "could not run")

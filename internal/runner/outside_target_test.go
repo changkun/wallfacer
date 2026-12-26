@@ -8,9 +8,9 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // publish gives the repository a remote that has its main branch, and returns the
@@ -49,7 +49,7 @@ func TestEdge_ThePersonSwitchesTheBranch(t *testing.T) {
 	if got, err := runner.Target(task, repo); got != "main" || err != nil {
 		t.Errorf("the target is %q (%v), want main", got, err)
 	}
-	if n, err := runner.Behind(t.Context(), task, repo, workspace.LandHere); n != 0 || err != nil {
+	if n, err := runner.Behind(t.Context(), task, repo, shipchoice.LandHere); n != 0 || err != nil {
 		t.Errorf("behind by %d (%v), want 0", n, err)
 	}
 	if commits, err := runner.TaskCommits(t.Context(), b.store, task.ID); len(commits) != 1 || err != nil {
@@ -59,7 +59,7 @@ func TestEdge_ThePersonSwitchesTheBranch(t *testing.T) {
 	git(t, repo, "switch", "-q", "main")
 	commit(t, repo, "main.txt", "of main")
 	git(t, repo, "switch", "-q", "other")
-	if n, err := runner.Behind(t.Context(), task, repo, workspace.LandHere); n != 1 || err != nil {
+	if n, err := runner.Behind(t.Context(), task, repo, shipchoice.LandHere); n != 1 || err != nil {
 		t.Errorf("behind by %d (%v), want 1", n, err)
 	}
 }
@@ -83,7 +83,7 @@ func TestEdge_ANewStartHasTheBranchOfToday(t *testing.T) {
 func TestEdge_ATaskOfAnEarlierVersion(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	b := ships(t, workspace.Shipping{Land: workspace.LandHere, Check: testrepo.Command(t, repo, "no-such-program-here")}, nil, repo)
+	b := ships(t, shipchoice.Shipping{Land: shipchoice.LandHere, Check: testrepo.Command(t, repo, "no-such-program-here")}, nil, repo)
 	task := b.addWork("work.txt", "edit")
 	if err := b.store.SetTargets(t.Context(), task.ID, map[string]string{repo: ""}); err != nil {
 		t.Fatal(err)
@@ -94,7 +94,7 @@ func TestEdge_ATaskOfAnEarlierVersion(t *testing.T) {
 		t.Errorf("the target is %q, want main", got.Targets[repo])
 	}
 	git(t, repo, "switch", "-q", "-c", "other")
-	b.choose(workspace.Shipping{Land: workspace.LandHere})
+	b.choose(shipchoice.Shipping{Land: shipchoice.LandHere})
 	wantDone(t, b.land(got))
 	if last := history(t, repo, "main"); last[len(last)-1] != "change work.txt" {
 		t.Errorf("main has %q", last)
@@ -116,7 +116,7 @@ func TestEdge_BehindTheRemote(t *testing.T) {
 	git(t, other, "push", "-q", "origin", "HEAD:main")
 	git(t, repo, "fetch", "-q")
 	commit(t, repo, "mine.txt", "of the person")
-	for land, want := range map[workspace.Land]int{workspace.LandHere: 1, workspace.LandPush: 2} {
+	for land, want := range map[shipchoice.Land]int{shipchoice.LandHere: 1, shipchoice.LandPush: 2} {
 		if n, err := runner.Behind(t.Context(), task, repo, land); n != want || err != nil {
 			t.Errorf("%s: behind by %d (%v), want %d", land, n, err, want)
 		}

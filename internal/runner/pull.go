@@ -15,8 +15,8 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/shipping"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // Work can get to others through a pull request. Its landing is over when the pull
@@ -49,7 +49,7 @@ func (r *Runner) repoOnHost(folder string) (github.Repo, bool) {
 // askHost finds out what became of the pull request of a part, and stores it. One
 // that has ended is news for the person, unless it was merged with all of the
 // work: they accept the work again when they want another one.
-func (l *landing) askHost(ctx context.Context, p *part, way workspace.Land) error {
+func (l *landing) askHost(ctx context.Context, p *part, way shipchoice.Land) error {
 	repo, known := l.r.repoOnHost(p.folder)
 	// What brought the work here is an answer of the host, or it has to go there.
 	needed := way.ByPull() || l.onHost
@@ -88,7 +88,7 @@ func (l *landing) pullOf(ctx context.Context, repo github.Repo, p *part) (*githu
 }
 
 // hear stores what the host says about the pull request of a part.
-func (l *landing) hear(ctx context.Context, p *part, pull github.Pull, way workspace.Land) error {
+func (l *landing) hear(ctx context.Context, p *part, pull github.Pull, way shipchoice.Land) error {
 	ref := p.pull
 	if ref.ID != pull.ID {
 		ref = p.refTo(pull)

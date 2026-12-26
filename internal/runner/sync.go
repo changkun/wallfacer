@@ -18,8 +18,8 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // syncRun brings the targets of a task into its worktrees.
@@ -113,7 +113,7 @@ func (x *syncRun) syncRepo(ctx context.Context, task *store.Task, repo string) e
 		return err
 	}
 	way := x.r.wayOf(x.home, repo)
-	if way != workspace.LandHere {
+	if way != shipchoice.LandHere {
 		if err := gitremote.Fetch(ctx, repo); err != nil {
 			logger.Runner.Warn("sync: fetch", "task", x.id, "repo", repo, "error", err)
 			x.note(fmt.Sprintf("%s could not be fetched from its remote, so it is synced with the commits on this computer: %v", name, err))

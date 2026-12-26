@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
@@ -38,7 +39,7 @@ func (r *Runner) choicesOf(h home) workspace.Workspace {
 }
 
 // shippingFor returns how the work in a folder gets to others.
-func (r *Runner) shippingFor(h home, folder string) workspace.Shipping {
+func (r *Runner) shippingFor(h home, folder string) shipchoice.Shipping {
 	return r.choicesOf(h).ShippingFor(folder)
 }
 

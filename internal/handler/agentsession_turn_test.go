@@ -25,6 +25,7 @@ import (
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -255,7 +256,7 @@ func TestAgentTurn_ReplyCommitsSpecsAndResumes(t *testing.T) {
 // through pull requests. A turn that wrote none pushes nothing.
 func TestAgentTurn_SpecsArePushed(t *testing.T) {
 	t.Parallel()
-	for land, want := range map[workspace.Land]int{workspace.LandHere: 1, workspace.LandPush: 2, workspace.LandPull: 1} {
+	for land, want := range map[shipchoice.Land]int{shipchoice.LandHere: 1, shipchoice.LandPush: 2, shipchoice.LandPull: 1} {
 		t.Run(string(land), func(t *testing.T) {
 			t.Parallel()
 			ws, origin := initGitTestRepo(t), t.TempDir()
@@ -270,7 +271,7 @@ func TestAgentTurn_SpecsArePushed(t *testing.T) {
 				scriptedTurn{stdout: agentReply("s1", "Nothing more to change.")},
 			)
 			if _, err := f.h.workspace.Update(f.h.id, func(w *workspace.Workspace) {
-				w.Shipping = workspace.Shipping{Land: land, Release: workspace.ReleaseNone}
+				w.Shipping = shipchoice.Shipping{Land: land, Release: shipchoice.ReleaseNone}
 			}); err != nil {
 				t.Fatal(err)
 			}

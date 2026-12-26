@@ -17,6 +17,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 )
 
 // Workspace is an owned, stably-identified set of folder paths. Its identity
@@ -61,8 +62,8 @@ type Workspace struct {
 	// Shipping is how the work of all repositories gets to its users, and
 	// ShippingOf has the choices of those that differ, by folder. ShippingFor says
 	// which counts.
-	Shipping   Shipping            `json:"shipping,omitzero"`
-	ShippingOf map[string]Shipping `json:"shipping_of,omitempty"`
+	Shipping   shipchoice.Shipping            `json:"shipping,omitzero"`
+	ShippingOf map[string]shipchoice.Shipping `json:"shipping_of,omitempty"`
 
 	// NotesHidden keeps from the agents of the workspace that it has notes.
 	NotesHidden bool `json:"notes_hidden,omitzero"`

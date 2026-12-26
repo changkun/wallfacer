@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/workspace"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -86,9 +87,9 @@ func failWorkspace(w http.ResponseWriter, r *http.Request, err error, had []stri
 // false when err is about something else.
 func shippingFailure(err error) (failure, bool) {
 	switch {
-	case errors.Is(err, workspace.ErrLand), errors.Is(err, workspace.ErrRelease):
+	case errors.Is(err, shipchoice.ErrLand), errors.Is(err, shipchoice.ErrRelease):
 		return failShippingChoice, true
-	case errors.Is(err, workspace.ErrReleaseCommand):
+	case errors.Is(err, shipchoice.ErrReleaseCommand):
 		return failShippingCommand, true
 	case errors.Is(err, workspace.ErrFolderNotOf):
 		return failShippingFolder, true
@@ -141,8 +142,8 @@ type workspaceDTO struct {
 	OpenedAt   string `json:"opened_at,omitzero"` // when somebody went to it last, in RFC3339
 	// Shipping is how the work of all repositories gets to its users. ShippingOf
 	// has the choices of those that differ, by folder.
-	Shipping   workspace.Shipping            `json:"shipping"`
-	ShippingOf map[string]workspace.Shipping `json:"shipping_of"`
+	Shipping   shipchoice.Shipping            `json:"shipping"`
+	ShippingOf map[string]shipchoice.Shipping `json:"shipping_of"`
 	// NotesHidden is whether the agents are not told of the notes.
 	NotesHidden bool `json:"notes_hidden"`
 	// Shown is whether the organization that this computer has joined sees the tasks.
@@ -150,7 +151,7 @@ type workspaceDTO struct {
 }
 
 func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspaceDTO {
-	of := make(map[string]workspace.Shipping, len(ws.ShippingOf))
+	of := make(map[string]shipchoice.Shipping, len(ws.ShippingOf))
 	for folder := range ws.ShippingOf {
 		of[folder] = ws.ShippingFor(folder)
 	}
@@ -256,10 +257,10 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		MaxTestParallel jsontext.Value `json:"max_test_parallel"`
 		MaxTurnsAlone   jsontext.Value `json:"max_turns_alone"`
 		// ShippingOf replaces the choices of all repositories that differ.
-		Shipping    *workspace.Shipping           `json:"shipping"`
-		ShippingOf  map[string]workspace.Shipping `json:"shipping_of"`
-		NotesHidden *bool                         `json:"notes_hidden"`
-		Shown       *bool                         `json:"shown"`
+		Shipping    *shipchoice.Shipping           `json:"shipping"`
+		ShippingOf  map[string]shipchoice.Shipping `json:"shipping_of"`
+		NotesHidden *bool                          `json:"notes_hidden"`
+		Shown       *bool                          `json:"shown"`
 	}](w, r)
 	if !ok {
 		return

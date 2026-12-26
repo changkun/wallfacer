@@ -13,8 +13,8 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/shipping"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 func (f *shippingFixture) ways(t *testing.T, id uuid.UUID) []shipping.Way {
@@ -87,7 +87,7 @@ func TestTaskShipping_ByAPushToATag(t *testing.T) {
 
 func TestTaskShipping_ByAPullRequestToAnEnvironment(t *testing.T) {
 	t.Parallel()
-	f := newShippingFixture(t, workspace.Shipping{Land: workspace.LandPullAuto, Release: workspace.ReleaseLanding})
+	f := newShippingFixture(t, shipchoice.Shipping{Land: shipchoice.LandPullAuto, Release: shipchoice.ReleaseLanding})
 	start := git(t, f.repo, "rev-parse", "HEAD")
 	f.deploys = []map[string]any{{"commitOid": start, "environment": "production", "state": "ACTIVE"}}
 	id := f.seedWith(t, store.TaskStatusWaiting, "", f.repo, addWorktree(t, f.repo, "task/x"))
@@ -164,7 +164,7 @@ func TestTaskShipping_OfATaskThatGoesOn(t *testing.T) {
 
 func TestTaskShipping_OnThisComputer(t *testing.T) {
 	t.Parallel()
-	f := newShippingFixture(t, workspace.Shipping{Land: workspace.LandHere, Release: workspace.ReleaseNone})
+	f := newShippingFixture(t, shipchoice.Shipping{Land: shipchoice.LandHere, Release: shipchoice.ReleaseNone})
 	start := git(t, f.repo, "rev-parse", "HEAD")
 	setIdentity(t, f.repo)
 	commitFile(t, f.repo, "a.txt", "a")

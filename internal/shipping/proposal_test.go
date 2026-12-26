@@ -13,9 +13,9 @@ import (
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/release"
 	"latere.ai/x/wallfacer/internal/shipping"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/testenv"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // The tests commit in repositories of their own.
@@ -23,7 +23,7 @@ func TestMain(m *testing.M) { os.Exit(testenv.RunIsolated(m)) }
 
 func TestARepositoryProposesHowItShips(t *testing.T) {
 	const byTag = "on:\n  push:\n    tags: ['v*']\n"
-	here := workspace.Shipping{Land: workspace.LandHere, Check: "make check", Release: workspace.ReleaseNone}
+	here := shipchoice.Shipping{Land: shipchoice.LandHere, Check: "make check", Release: shipchoice.ReleaseNone}
 	released := release.History{Releases: []release.Release{{Tag: "v1.0.0"}}}
 	branchOf := func(rules github.Rules, deployed int) shipping.Known {
 		s := github.State{Rules: rules}
@@ -40,19 +40,19 @@ func TestARepositoryProposesHowItShips(t *testing.T) {
 		workflow string
 		history  release.History
 		known    shipping.Known
-		chosen   workspace.Shipping
-		want     workspace.Shipping
+		chosen   shipchoice.Shipping
+		want     shipchoice.Shipping
 		reasons  []shipping.Reason
 	}{
 		"nothing is found": {workflow: "on: [push, pull_request]\n", history: released, chosen: here, want: here},
 		"a tag, and pull requests only": {
 			workflow: byTag, history: released, known: branchOf(github.Rules{Pull: true}, 0), chosen: here,
-			want:    workspace.Shipping{Land: workspace.LandPull, Check: "make check", Release: workspace.ReleaseTag},
+			want:    shipchoice.Shipping{Land: shipchoice.LandPull, Check: "make check", Release: shipchoice.ReleaseTag},
 			reasons: []shipping.Reason{shipping.BecausePullOnly, shipping.BecauseTags},
 		},
 		"a queue, and each commit is deployed": {
 			known: branchOf(github.Rules{Pull: true, Queue: true}, 3), chosen: here,
-			want:    workspace.Shipping{Land: workspace.LandPullAuto, Check: "make check", Release: workspace.ReleaseLanding},
+			want:    shipchoice.Shipping{Land: shipchoice.LandPullAuto, Check: "make check", Release: shipchoice.ReleaseLanding},
 			reasons: []shipping.Reason{shipping.BecauseQueue, shipping.BecauseDeploys},
 		},
 		"few are deployed":        {known: branchOf(github.Rules{}, 2), chosen: here, want: here},

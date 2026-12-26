@@ -14,11 +14,11 @@ import (
 
 	"latere.ai/x/pkg/wait/waittest"
 
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
-var byPull = workspace.Shipping{Land: workspace.LandPull, Release: workspace.ReleaseNone}
+var byPull = shipchoice.Shipping{Land: shipchoice.LandPull, Release: shipchoice.ReleaseNone}
 
 // inPull puts a waiting task on the board whose work is in the pull request PR_8,
 // opened by hand, or by a landing after the work was accepted.

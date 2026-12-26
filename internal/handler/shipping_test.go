@@ -7,13 +7,13 @@ import (
 	"net/http"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/workspace"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 )
 
 // choices is what a workspace says about how its work ships.
 type choices struct {
-	Shipping   workspace.Shipping            `json:"shipping"`
-	ShippingOf map[string]workspace.Shipping `json:"shipping_of"`
+	Shipping   shipchoice.Shipping            `json:"shipping"`
+	ShippingOf map[string]shipchoice.Shipping `json:"shipping_of"`
 }
 
 func TestShippingChoices_OfAWorkspaceAndOfOneRepository(t *testing.T) {
@@ -27,17 +27,17 @@ func TestShippingChoices_OfAWorkspaceAndOfOneRepository(t *testing.T) {
 		wantReply(t, rec, http.StatusOK, "")
 		return decode[choices](t, rec)
 	}
-	byPush := workspace.Shipping{Land: workspace.LandPush, Check: "make check", Release: workspace.ReleaseNone}
-	byTag := workspace.Shipping{Land: workspace.LandPull, Release: workspace.ReleaseTag, Command: "make release V={version}"}
+	byPush := shipchoice.Shipping{Land: shipchoice.LandPush, Check: "make check", Release: shipchoice.ReleaseNone}
+	byTag := shipchoice.Shipping{Land: shipchoice.LandPull, Release: shipchoice.ReleaseTag, Command: "make release V={version}"}
 
-	if got := put(`{}`); got.Shipping != (workspace.Shipping{Land: workspace.LandHere, Release: workspace.ReleaseNone}) || got.ShippingOf == nil || len(got.ShippingOf) != 0 {
+	if got := put(`{}`); got.Shipping != (shipchoice.Shipping{Land: shipchoice.LandHere, Release: shipchoice.ReleaseNone}) || got.ShippingOf == nil || len(got.ShippingOf) != 0 {
 		t.Errorf("before a choice: %+v", got)
 	}
 	if got := put(`{"shipping":` + toJSON(t, byPush) + `}`); got.Shipping != byPush {
 		t.Errorf("after a choice: %+v", got)
 	}
 	// Each of the two can be sent alone and leaves the other.
-	if got := put(`{"shipping_of":` + toJSON(t, map[string]workspace.Shipping{folder: byTag}) + `}`); got.Shipping != byPush || got.ShippingOf[folder] != byTag {
+	if got := put(`{"shipping_of":` + toJSON(t, map[string]shipchoice.Shipping{folder: byTag}) + `}`); got.Shipping != byPush || got.ShippingOf[folder] != byTag {
 		t.Errorf("with an exception: %+v", got)
 	}
 	if got := put(`{"shipping_of":{}}`); got.Shipping != byPush || len(got.ShippingOf) != 0 {

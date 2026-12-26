@@ -12,7 +12,7 @@ import (
 	"gopkg.in/yaml.v3"
 	"latere.ai/x/pkg/cmdexec"
 
-	"latere.ai/x/wallfacer/internal/workspace"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 )
 
 // A Reason is what was found in a repository that speaks for a choice.
@@ -33,28 +33,28 @@ const (
 //
 //ts:export ShippingProposal
 type Proposal struct {
-	Folder   string             `json:"folder"`
-	Name     string             `json:"name"`
-	Shipping workspace.Shipping `json:"shipping"`
-	Reasons  []Reason           `json:"reasons"`
+	Folder   string              `json:"folder"`
+	Name     string              `json:"name"`
+	Shipping shipchoice.Shipping `json:"shipping"`
+	Reasons  []Reason            `json:"reasons"`
 }
 
 // Propose compares what is chosen for the repository with what is found in it.
-func (s Source) Propose(ctx context.Context, chosen workspace.Shipping) (Proposal, bool) {
+func (s Source) Propose(ctx context.Context, chosen shipchoice.Shipping) (Proposal, bool) {
 	p := Proposal{Folder: s.Folder, Name: s.Name, Shipping: chosen}
 	rules := s.Known.State.Rules
 	switch {
 	case chosen.Land.ByPull():
 	case rules.Queue:
-		p.Shipping.Land, p.Reasons = workspace.LandPullAuto, append(p.Reasons, BecauseQueue)
+		p.Shipping.Land, p.Reasons = shipchoice.LandPullAuto, append(p.Reasons, BecauseQueue)
 	case rules.Pull:
-		p.Shipping.Land, p.Reasons = workspace.LandPull, append(p.Reasons, BecausePullOnly)
+		p.Shipping.Land, p.Reasons = shipchoice.LandPull, append(p.Reasons, BecausePullOnly)
 	}
 	switch {
 	case len(s.History.Releases) > 0 && s.tagStartsWorkflow(ctx):
-		p.Shipping.Release, p.Reasons = workspace.ReleaseTag, append(p.Reasons, BecauseTags)
+		p.Shipping.Release, p.Reasons = shipchoice.ReleaseTag, append(p.Reasons, BecauseTags)
 	case s.deploysWhatLands():
-		p.Shipping.Release, p.Reasons = workspace.ReleaseLanding, append(p.Reasons, BecauseDeploys)
+		p.Shipping.Release, p.Reasons = shipchoice.ReleaseLanding, append(p.Reasons, BecauseDeploys)
 	}
 	return p, p.Shipping != chosen
 }

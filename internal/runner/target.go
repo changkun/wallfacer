@@ -13,8 +13,8 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // Target returns the branch of a repository that the work of a task goes back
@@ -48,13 +48,13 @@ func readTips(ctx context.Context, repo, branch string) (t tips, err error) {
 
 // that returns the commits that work with this way to land builds on. Where the
 // branch is only on the remote, that one counts in any case.
-func (t tips) that(land workspace.Land) []string {
+func (t tips) that(land shipchoice.Land) []string {
 	switch {
 	case t.here == "" && t.remote == "":
 		return nil
 	case t.here == "", t.remote != "" && land.ByPull():
 		return []string{t.remote}
-	case t.remote == "" || land == workspace.LandHere:
+	case t.remote == "" || land == shipchoice.LandHere:
 		return []string{t.here}
 	default:
 		return []string{t.here, t.remote}
@@ -73,7 +73,7 @@ func ForkPoint(ctx context.Context, task *store.Task, repo string) (string, erro
 	if err != nil {
 		return "", err
 	}
-	all := t.that(workspace.LandPush)
+	all := t.that(shipchoice.LandPush)
 	if len(all) == 0 {
 		return "", fmt.Errorf("%s has no branch %s any more", repo, branch)
 	}
@@ -123,7 +123,7 @@ func (t taskRecord) cameIn(repo string, since int, err error) {
 
 // Behind counts the commits that the target of a task has in repo and its work
 // has not, as of the last fetch. A target that does not exist has none.
-func Behind(ctx context.Context, task *store.Task, repo string, land workspace.Land) (int, error) {
+func Behind(ctx context.Context, task *store.Task, repo string, land shipchoice.Land) (int, error) {
 	branch, err := Target(task, repo)
 	if err != nil {
 		return 0, err

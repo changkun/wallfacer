@@ -20,8 +20,8 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // agentStderrLogRunes bounds the stderr excerpt logged when an agent exits
@@ -47,9 +47,9 @@ type agentTurn struct {
 	store      *store.Store
 	threads    *agentsession.Manager
 	workspaces []string
-	usageKey   string                                 // storage key of the group, which outlives a change of its folders
-	shipping   func(folder string) workspace.Shipping // how work of a folder lands, as it is chosen now
-	notes      string                                 // what the agent is told of the notes
+	usageKey   string                                  // storage key of the group, which outlives a change of its folders
+	shipping   func(folder string) shipchoice.Shipping // how work of a folder lands, as it is chosen now
+	notes      string                                  // what the agent is told of the notes
 }
 
 // runAgentTurn asks the agent and stores its reply. When the harness no longer
@@ -248,7 +248,7 @@ func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, raw []byte, t
 			continue
 		}
 		round = max(round, n)
-		if n > 0 && t.shipping(before.Workspace).Land == workspace.LandPush {
+		if n > 0 && t.shipping(before.Workspace).Land == shipchoice.LandPush {
 			pushBranch(ctx, before.Workspace)
 		}
 	}

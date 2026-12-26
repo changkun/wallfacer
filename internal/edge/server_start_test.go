@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
@@ -82,7 +83,7 @@ func TestInitServer_AutoPushBecomesAChoice(t *testing.T) {
 		}
 		folders = append(folders, folder)
 	}
-	here := workspace.Shipping{Land: workspace.LandHere, Release: workspace.ReleaseNone}
+	here := shipchoice.Shipping{Land: shipchoice.LandHere, Release: shipchoice.ReleaseNone}
 	chosen, err := m.Create("", folders[:1], nil)
 	if err != nil {
 		t.Fatal(err)
@@ -103,7 +104,7 @@ func TestInitServer_AutoPushBecomesAChoice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]workspace.Land{folders[0]: workspace.LandHere, folders[1]: workspace.LandPush}
+	want := map[string]shipchoice.Land{folders[0]: shipchoice.LandHere, folders[1]: shipchoice.LandPush}
 	for _, w := range groups {
 		if got := w.ShippingFor(w.Folders[0]).Land; got != want[w.Folders[0]] {
 			t.Errorf("work of %s lands by %q, want %q", w.Folders[0], got, want[w.Folders[0]])

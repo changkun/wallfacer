@@ -10,11 +10,11 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
-var byItself = workspace.Shipping{Land: workspace.LandPullAuto, Release: workspace.ReleaseNone}
+var byItself = shipchoice.Shipping{Land: shipchoice.LandPullAuto, Release: shipchoice.ReleaseNone}
 
 // look has the server look at GitHub once, as it does every two minutes.
 func (f *shippingFixture) look(t *testing.T) {
@@ -83,7 +83,7 @@ func TestMergesItself_OnceForEachCommit(t *testing.T) {
 func TestMergesItself_OnlyWhatWasAcceptedForIt(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
-		choice   workspace.Shipping
+		choice   shipchoice.Shipping
 		accepted bool
 		stopped  bool
 	}{

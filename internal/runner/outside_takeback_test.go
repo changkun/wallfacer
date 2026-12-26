@@ -13,8 +13,8 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // takeBack has git undo the work of a task, and makes the task for it.
@@ -135,7 +135,7 @@ func TestTakeBack_FromItsBranch(t *testing.T) {
 func TestTakeBack_OfAPull(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
-	b, h := onHost(t, workspace.Shipping{Land: workspace.LandPull}, nil, repo)
+	b, h := onHost(t, shipchoice.Shipping{Land: shipchoice.LandPull}, nil, repo)
 	work := b.land(b.addWork("work.txt", "work"))
 	h.merge(1, "squash")
 	work = b.decided(work)

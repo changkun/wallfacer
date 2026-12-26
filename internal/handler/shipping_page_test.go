@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/github/githubtest"
 	"latere.ai/x/wallfacer/internal/shipping"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -44,7 +45,7 @@ type shippingFixture struct {
 	merges  []string         // what GitHub was asked to merge, how, and up to which commit
 }
 
-func newShippingFixture(t *testing.T, choice workspace.Shipping) *shippingFixture {
+func newShippingFixture(t *testing.T, choice shipchoice.Shipping) *shippingFixture {
 	t.Helper()
 	f := &shippingFixture{gh: githubtest.New(t), checks: map[string]string{}}
 	f.repo, f.origin = newClone(t)
@@ -83,7 +84,7 @@ func (f *shippingFixture) connect(login string) {
 	f.h.SetGitHub(github.NewConnection(func() github.App { return f.gh.App }, kept))
 }
 
-func (f *shippingFixture) choose(t *testing.T, choice workspace.Shipping) {
+func (f *shippingFixture) choose(t *testing.T, choice shipchoice.Shipping) {
 	t.Helper()
 	_, err := f.m.Update(f.ws, func(ws *workspace.Workspace) { ws.Shipping = choice })
 	must(t, err)
@@ -147,7 +148,7 @@ func (f *shippingFixture) only(t *testing.T) shipping.Repository {
 	return page.Repositories[0]
 }
 
-var byTag = workspace.Shipping{Land: workspace.LandPush, Release: workspace.ReleaseTag}
+var byTag = shipchoice.Shipping{Land: shipchoice.LandPush, Release: shipchoice.ReleaseTag}
 
 func TestShippingPage_WhatATaskDidIsOnTheBranchAndNotReleased(t *testing.T) {
 	t.Parallel()
@@ -286,14 +287,14 @@ func TestShippingPage_SaysWhyGitHubSaysNothing(t *testing.T) {
 
 func TestShippingProposals_FollowTheRulesOfTheBranch(t *testing.T) {
 	t.Parallel()
-	f := newShippingFixture(t, workspace.Shipping{})
+	f := newShippingFixture(t, shipchoice.Shipping{})
 	wantReply(t, f.do(http.MethodGet, "/shipping/proposals", ""), http.StatusOK, `{"proposals":[]}`)
 	f.queue = map[string]any{"id": "Q"}
 	f.connect("me") // forgets what GitHub said before
 	wantReply(t, f.do(http.MethodGet, "/shipping/proposals", ""), http.StatusOK,
 		`"shipping":{"land":"pull_auto","check":"","release":"none","command":""},"reasons":["queue"]`)
-	for _, land := range []workspace.Land{workspace.LandPullAuto, workspace.LandPull} { // who merges is for the person to say
-		f.choose(t, workspace.Shipping{Land: land, Release: workspace.ReleaseNone})
+	for _, land := range []shipchoice.Land{shipchoice.LandPullAuto, shipchoice.LandPull} { // who merges is for the person to say
+		f.choose(t, shipchoice.Shipping{Land: land, Release: shipchoice.ReleaseNone})
 		wantReply(t, f.do(http.MethodGet, "/shipping/proposals", ""), http.StatusOK, `{"proposals":[]}`)
 	}
 }
@@ -383,7 +384,7 @@ func TestRelease_WhatIsRefused(t *testing.T) {
 			t.Errorf("%s of %s: %q, want %q", c.version, c.commit[:8], got, c.want)
 		}
 	}
-	f.choose(t, workspace.Shipping{Land: workspace.LandPush, Release: workspace.ReleaseNone})
+	f.choose(t, shipchoice.Shipping{Land: shipchoice.LandPush, Release: shipchoice.ReleaseNone})
 	if got := f.release(t, good, "v0.1.1", "notes"); got != "release_not_by_tag" {
 		t.Errorf("where no tag makes a release: %q", got)
 	}
@@ -400,8 +401,8 @@ func TestRelease_WhatIsRefused(t *testing.T) {
 
 func TestRelease_WithTheCommandOfTheRepository(t *testing.T) {
 	t.Parallel()
-	command := func(line string) workspace.Shipping {
-		return workspace.Shipping{Land: workspace.LandPush, Release: workspace.ReleaseTag, Command: line}
+	command := func(line string) shipchoice.Shipping {
+		return shipchoice.Shipping{Land: shipchoice.LandPush, Release: shipchoice.ReleaseTag, Command: line}
 	}
 	f := newShippingFixture(t, command("echo making {version} && git tag {version} && git push -q origin {version}"))
 	fails := testrepo.Command(t, f.repo, "echo $1 is broken; exit 3") + " {version}"
@@ -432,8 +433,8 @@ func TestRelease_OneAtATime(t *testing.T) {
 	f := newShippingFixture(t, byTag)
 	// It ends with the test as well, whatever that has found.
 	wait := fmt.Sprintf("until [ -e '%s' ] || [ ! -d '%s' ]; do sleep 0.01; done; ", filepath.ToSlash(flag), filepath.ToSlash(filepath.Dir(flag)))
-	f.choose(t, workspace.Shipping{
-		Land: workspace.LandPush, Release: workspace.ReleaseTag,
+	f.choose(t, shipchoice.Shipping{
+		Land: shipchoice.LandPush, Release: shipchoice.ReleaseTag,
 		Command: testrepo.Command(t, f.repo, wait+"git tag $1; git push -q origin $1") + " {version}",
 	})
 	commit := f.commit(t, "a.txt")

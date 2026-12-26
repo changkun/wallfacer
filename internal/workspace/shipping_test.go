@@ -6,15 +6,17 @@ package workspace
 import (
 	"errors"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 )
 
 var (
-	unchosen = Shipping{Land: LandHere, Release: ReleaseNone}
-	byPush   = Shipping{Land: LandPush, Check: "make check", Release: ReleaseTag, Command: "make release V={version}"}
-	byQueue  = Shipping{Land: LandPullAuto, Release: ReleaseLanding}
+	unchosen = shipchoice.Shipping{Land: shipchoice.LandHere, Release: shipchoice.ReleaseNone}
+	byPush   = shipchoice.Shipping{Land: shipchoice.LandPush, Check: "make check", Release: shipchoice.ReleaseTag, Command: "make release V={version}"}
+	byQueue  = shipchoice.Shipping{Land: shipchoice.LandPullAuto, Release: shipchoice.ReleaseLanding}
 )
 
-func choose(all Shipping, of map[string]Shipping) func(*Workspace) {
+func choose(all shipchoice.Shipping, of map[string]shipchoice.Shipping) func(*Workspace) {
 	return func(ws *Workspace) { ws.Shipping, ws.ShippingOf = all, of }
 }
 
@@ -35,7 +37,7 @@ func TestShipping_AFolderFollowsTheWorkspaceUnlessItHasItsOwn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := func(when string, wantAPI, wantWeb Shipping) {
+	want := func(when string, wantAPI, wantWeb shipchoice.Shipping) {
 		t.Helper()
 		now := stored(t, m, ws.ID)
 		if got := now.ShippingFor(api); got != wantAPI {
@@ -47,7 +49,7 @@ func TestShipping_AFolderFollowsTheWorkspaceUnlessItHasItsOwn(t *testing.T) {
 	}
 	want("before a choice", unchosen, unchosen)
 
-	set := func(all Shipping, of map[string]Shipping) {
+	set := func(all shipchoice.Shipping, of map[string]shipchoice.Shipping) {
 		t.Helper()
 		if _, err := m.Update(ws.ID, choose(all, of)); err != nil {
 			t.Fatal(err)
@@ -58,13 +60,13 @@ func TestShipping_AFolderFollowsTheWorkspaceUnlessItHasItsOwn(t *testing.T) {
 
 	// An exception replaces all of it: web has no check although the workspace
 	// has one.
-	set(byPush, map[string]Shipping{web: byQueue})
+	set(byPush, map[string]shipchoice.Shipping{web: byQueue})
 	want("with an exception", byPush, byQueue)
 
 	set(byPush, nil)
 	want("without the exception", byPush, byPush)
 
-	set(byPush, map[string]Shipping{web: byQueue})
+	set(byPush, map[string]shipchoice.Shipping{web: byQueue})
 	for _, folders := range [][]string{{api}, {api, web}} {
 		if _, err := m.Update(ws.ID, move(folders...)); err != nil {
 			t.Fatal(err)
@@ -79,10 +81,10 @@ func TestShipping_ACommandThatIsNeverUsedIsNotKept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.Update(ws.ID, choose(Shipping{Land: LandHere, Check: " make check\n", Release: ReleaseNone, Command: "make release"}, nil)); err != nil {
+	if _, err := m.Update(ws.ID, choose(shipchoice.Shipping{Land: shipchoice.LandHere, Check: " make check\n", Release: shipchoice.ReleaseNone, Command: "make release"}, nil)); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := stored(t, m, ws.ID).Shipping, (Shipping{Land: LandHere, Check: "make check", Release: ReleaseNone}); got != want {
+	if got, want := stored(t, m, ws.ID).Shipping, (shipchoice.Shipping{Land: shipchoice.LandHere, Check: "make check", Release: shipchoice.ReleaseNone}); got != want {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
 }
@@ -94,22 +96,22 @@ func TestShipping_AWrongChoiceChangesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.Update(ws.ID, choose(byPush, map[string]Shipping{folder: byQueue})); err != nil {
+	if _, err := m.Update(ws.ID, choose(byPush, map[string]shipchoice.Shipping{folder: byQueue})); err != nil {
 		t.Fatal(err)
 	}
 	for name, tc := range map[string]struct {
-		all    Shipping
-		of     map[string]Shipping
+		all    shipchoice.Shipping
+		of     map[string]shipchoice.Shipping
 		want   error
 		folder string
 	}{
-		"no way to land":       {all: Shipping{Land: "ftp", Release: ReleaseNone}, want: ErrLand},
-		"half a choice":        {all: Shipping{Release: ReleaseNone}, want: ErrLand},
-		"an empty exception":   {all: byPush, of: map[string]Shipping{folder: {}}, want: ErrLand, folder: folder},
-		"no way to release":    {all: Shipping{Land: LandHere, Release: "monthly"}, want: ErrRelease},
-		"no place for version": {all: Shipping{Land: LandHere, Release: ReleaseTag, Command: "make release"}, want: ErrReleaseCommand},
-		"wrong exception":      {all: byPush, of: map[string]Shipping{folder: {Land: "ftp"}}, want: ErrLand, folder: folder},
-		"another folder":       {all: byPush, of: map[string]Shipping{"/elsewhere": byQueue}, want: ErrFolderNotOf, folder: "/elsewhere"},
+		"no way to land":       {all: shipchoice.Shipping{Land: "ftp", Release: shipchoice.ReleaseNone}, want: shipchoice.ErrLand},
+		"half a choice":        {all: shipchoice.Shipping{Release: shipchoice.ReleaseNone}, want: shipchoice.ErrLand},
+		"an empty exception":   {all: byPush, of: map[string]shipchoice.Shipping{folder: {}}, want: shipchoice.ErrLand, folder: folder},
+		"no way to release":    {all: shipchoice.Shipping{Land: shipchoice.LandHere, Release: "monthly"}, want: shipchoice.ErrRelease},
+		"no place for version": {all: shipchoice.Shipping{Land: shipchoice.LandHere, Release: shipchoice.ReleaseTag, Command: "make release"}, want: shipchoice.ErrReleaseCommand},
+		"wrong exception":      {all: byPush, of: map[string]shipchoice.Shipping{folder: {Land: "ftp"}}, want: shipchoice.ErrLand, folder: folder},
+		"another folder":       {all: byPush, of: map[string]shipchoice.Shipping{"/elsewhere": byQueue}, want: ErrFolderNotOf, folder: "/elsewhere"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := m.Update(ws.ID, choose(tc.all, tc.of))
@@ -146,10 +148,10 @@ func TestPushByDefault_LeavesAChoiceAsItIs(t *testing.T) {
 	if err := m.PushByDefault(); err != nil {
 		t.Fatal(err)
 	}
-	if got := stored(t, m, chosen.ID).ShippingFor("").Land; got != LandHere {
+	if got := stored(t, m, chosen.ID).ShippingFor("").Land; got != shipchoice.LandHere {
 		t.Errorf("the choice of a person became %q", got)
 	}
-	if got := stored(t, m, fresh.ID).ShippingFor("").Land; got != LandPush {
+	if got := stored(t, m, fresh.ID).ShippingFor("").Land; got != shipchoice.LandPush {
 		t.Errorf("a workspace without a choice has %q", got)
 	}
 }

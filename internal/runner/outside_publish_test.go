@@ -10,9 +10,9 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // addWork is a task that waits, with one commit that writes a file.
@@ -100,7 +100,7 @@ func TestPublish_TheRemoteMoves(t *testing.T) {
 			other := filepath.ToSlash(clone(t, origin))
 			// The check runs in between.
 			check := testrepo.Command(t, repo, `cd '`+other+`' && [ $(git rev-list --count HEAD) -gt `+times+` ] || { git commit -q --allow-empty -m theirs && git push -q; }`)
-			b := ships(t, workspace.Shipping{Land: workspace.LandPush, Check: check}, nil, repo)
+			b := ships(t, shipchoice.Shipping{Land: shipchoice.LandPush, Check: check}, nil, repo)
 			got := b.land(b.addWork("work.txt", "edit"))
 			if name == "once" {
 				wantDone(t, got)
@@ -295,7 +295,7 @@ func TestPublish_OnThisComputerOnly(t *testing.T) {
 	other := clone(t, origin)
 	commit(t, other, "theirs.txt", "theirs")
 	git(t, other, "push", "-q")
-	b := ships(t, workspace.Shipping{Land: workspace.LandHere}, nil, repo)
+	b := ships(t, shipchoice.Shipping{Land: shipchoice.LandHere}, nil, repo)
 	task := b.addWork("work.txt", "edit")
 	git(t, repo, "fetch", "-q")
 	wantDone(t, b.land(task))

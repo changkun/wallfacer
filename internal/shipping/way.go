@@ -9,8 +9,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/release"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // A Way is how far the work of a task has come in one repository. Each of its
@@ -81,7 +81,7 @@ const stageUnknown = ""
 
 // Way returns how far the work has come. It is false for work that nobody has
 // accepted yet and that has no pull request.
-func (s Source) Way(ctx context.Context, w Work, chosen workspace.Shipping) (Way, bool) {
+func (s Source) Way(ctx context.Context, w Work, chosen shipchoice.Shipping) (Way, bool) {
 	pull, open := s.openPullOf(w)
 	if w.Tip == "" && w.Place == 0 && w.PullID == "" && !open {
 		return Way{}, false
@@ -93,13 +93,13 @@ func (s Source) Way(ctx context.Context, w Work, chosen workspace.Shipping) (Way
 	if open {
 		way.Pull = s.pullOf(w, pull)
 	}
-	landed := w.Tip != "" && (chosen.Land == workspace.LandHere || isAncestor(ctx, s.Folder, w.Tip, s.Sent))
+	landed := w.Tip != "" && (chosen.Land == shipchoice.LandHere || isAncestor(ctx, s.Folder, w.Tip, s.Sent))
 	byPull := chosen.Land.ByPull() || w.PullID != "" || open
 	if byPull {
 		way.Stages = append(way.Stages, Stage{Name: StagePull, State: s.pullStage(w, open, landed)})
 	}
 	if byPull && !landed {
-		way.Stages = append(way.Stages, inReview(way.Pull, chosen.Land == workspace.LandPullAuto && s.Known.State.Rules.Queue)...)
+		way.Stages = append(way.Stages, inReview(way.Pull, chosen.Land == shipchoice.LandPullAuto && s.Known.State.Rules.Queue)...)
 	}
 	way.Stages = append(way.Stages,
 		Stage{Name: StageBranch, State: branchStage(w, byPull, landed)},
@@ -120,12 +120,12 @@ func inReview(p *Pull, queue bool) []Stage {
 }
 
 // toUsers has the stages after a commit is on the branch.
-func (s Source) toUsers(ctx context.Context, when workspace.Release, commit string, landed bool) []Stage {
+func (s Source) toUsers(ctx context.Context, when shipchoice.Release, commit string, landed bool) []Stage {
 	switch when {
-	case workspace.ReleaseTag:
+	case shipchoice.ReleaseTag:
 		tag, state := s.releasedIn(ctx, commit, landed)
 		return []Stage{{Name: StageReleased, State: state, Of: tag}}
-	case workspace.ReleaseLanding:
+	case shipchoice.ReleaseLanding:
 		var stages []Stage
 		for _, environment := range s.environments(ctx) {
 			stages = append(stages, Stage{Name: StageDeployed, State: s.deployedTo(ctx, environment, commit, landed), Of: environment})

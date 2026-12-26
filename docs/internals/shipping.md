@@ -14,7 +14,7 @@ Only the server for one person has these routes and a connection. A server for s
 
 ## The Choices
 
-`workspace.Shipping` has the two choices of a workspace, with the check and the release command. They are stored in the record of the workspace, and a folder can have its own. `Workspace.ShippingFor` answers which holds for a folder. They are never read from the repository, because an agent can change every file in it, and could then decide how its own work lands or which command runs.
+`shipchoice.Shipping` has the two choices of a workspace, with the check and the release command. They are stored in the record of the workspace, and a folder can have its own. `Workspace.ShippingFor` answers which holds for a folder. They are never read from the repository, because an agent can change every file in it, and could then decide how its own work lands or which command runs.
 
 `Source.Propose` compares the choices with what the host and the workflow files say, and suggests others. Nothing is changed without a press.
 

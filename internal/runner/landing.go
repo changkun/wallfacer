@@ -25,8 +25,8 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pkg/shell"
 	"latere.ai/x/wallfacer/internal/prompts"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // landing brings the accepted work of one task onto its targets. It waits for
@@ -397,22 +397,22 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 	return nil
 }
 
-func (l *landing) shipping(p *part) workspace.Shipping { return l.r.shippingFor(l.home, p.folder) }
+func (l *landing) shipping(p *part) shipchoice.Shipping { return l.r.shippingFor(l.home, p.folder) }
 
 // way returns how the work of a part gets to others.
-func (l *landing) way(p *part) workspace.Land {
+func (l *landing) way(p *part) shipchoice.Land {
 	if p.plain {
-		return workspace.LandHere
+		return shipchoice.LandHere
 	}
 	return l.r.wayOf(l.home, p.folder)
 }
 
 // wayOf returns how the work in a repository gets to others. One without a remote
 // has nobody to publish to.
-func (r *Runner) wayOf(h home, folder string) workspace.Land {
+func (r *Runner) wayOf(h home, folder string) shipchoice.Land {
 	land := r.shippingFor(h, folder).Land
-	if land != workspace.LandHere && !gitutil.HasOriginRemote(folder) {
-		return workspace.LandHere
+	if land != shipchoice.LandHere && !gitutil.HasOriginRemote(folder) {
+		return shipchoice.LandHere
 	}
 	return land
 }
@@ -425,8 +425,8 @@ func (l *landing) findBase(ctx context.Context, p *part) error {
 	}
 	p.base, p.published, p.empty, p.merged = "", false, false, false
 	way := l.way(p)
-	if way != workspace.LandHere || p.pull.IsOpen() {
-		if err := gitremote.Fetch(ctx, p.folder); err != nil && (ctx.Err() != nil || way != workspace.LandHere) {
+	if way != shipchoice.LandHere || p.pull.IsOpen() {
+		if err := gitremote.Fetch(ctx, p.folder); err != nil && (ctx.Err() != nil || way != shipchoice.LandHere) {
 			if ctx.Err() != nil {
 				return err
 			}
@@ -474,11 +474,11 @@ func (l *landing) findBase(ctx context.Context, p *part) error {
 // baseOf returns the commit that work is put on, or "" when the branch does not
 // exist. Commits that only this computer has are pushed along with the work. When
 // the remote has others, a person decides.
-func baseOf(ctx context.Context, folder, branch string, at tips, way workspace.Land) (string, error) {
+func baseOf(ctx context.Context, folder, branch string, at tips, way shipchoice.Land) (string, error) {
 	switch {
 	case way.ByPull(): // the host merges into its own branch, whatever is here
 		return at.remote, nil
-	case way == workspace.LandHere || at.remote == "":
+	case way == shipchoice.LandHere || at.remote == "":
 		return at.here, nil
 	case at.here == "":
 		return at.remote, nil
@@ -525,7 +525,7 @@ func (l *landing) putOnBase(ctx context.Context, task *store.Task, p *part) erro
 
 // build puts the commits of a part on its base, in one line unless others can have
 // them already.
-func (r *Runner) build(ctx context.Context, p *part, way workspace.Land) error {
+func (r *Runner) build(ctx context.Context, p *part, way shipchoice.Land) error {
 	if err := r.goOn(ctx, p); err != nil {
 		return err
 	}
@@ -671,7 +671,7 @@ func lastPart(text string, limit int) string {
 // from the beginning. It then stores what is about to be published.
 func (l *landing) canPublish(parts []*part) error {
 	for _, p := range parts {
-		if p.plain || p.empty || p.merged || l.way(p) != workspace.LandHere {
+		if p.plain || p.empty || p.merged || l.way(p) != shipchoice.LandHere {
 			continue
 		}
 		if err := l.inTheWay(p, gitbranch.CanForward(l.ctx, p.folder, p.target, p.tip)); err != nil {
@@ -691,11 +691,11 @@ func (l *landing) canPublish(parts []*part) error {
 
 // publishers has one function for each way in which work gets to others. The
 // steps before are the same for all of them.
-var publishers = map[workspace.Land]func(*landing, context.Context, *part) error{
-	workspace.LandHere:     func(*landing, context.Context, *part) error { return nil }, // there are no others
-	workspace.LandPush:     (*landing).push,
-	workspace.LandPull:     (*landing).propose,
-	workspace.LandPullAuto: (*landing).propose, // whoever watches the host has it merged
+var publishers = map[shipchoice.Land]func(*landing, context.Context, *part) error{
+	shipchoice.LandHere:     func(*landing, context.Context, *part) error { return nil }, // there are no others
+	shipchoice.LandPush:     (*landing).push,
+	shipchoice.LandPull:     (*landing).propose,
+	shipchoice.LandPullAuto: (*landing).propose, // whoever watches the host has it merged
 }
 
 func (l *landing) publish(ctx context.Context, p *part) error {
@@ -761,7 +761,7 @@ func (l *landing) moveHere(ctx context.Context, p *part) error {
 			l.note(fmt.Sprintf("The pull request #%d of %s was merged as commit %s.", p.pull.Number, p.name(), short(p.tip)))
 		}
 		return errors.Join(l.followMerge(ctx, p), l.landedIn(p.folder, got))
-	case l.way(p) == workspace.LandHere:
+	case l.way(p) == shipchoice.LandHere:
 		if err := l.inTheWay(p, gitbranch.Forward(ctx, p.folder, p.target, p.tip)); err != nil {
 			return err
 		}

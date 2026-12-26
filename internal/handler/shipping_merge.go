@@ -14,15 +14,15 @@ import (
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/shipping"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
-	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // mergePulls has the accepted work of a repository merged that needs no person for
 // it: where the workspace has chosen so, and where somebody has asked the host to
 // merge it when it is ready.
 func (b *Board) mergePulls(ctx context.Context, place shipping.Place, s shipping.Source, tasks []store.Task) {
-	merges := b.record().ShippingFor(s.Folder).Land == workspace.LandPullAuto
+	merges := b.record().ShippingFor(s.Folder).Land == shipchoice.LandPullAuto
 	of := map[string]uuid.UUID{} // the task of a pull request
 	var pulls []github.Pull
 	// In the order in which the work was accepted.

@@ -24,6 +24,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/release"
 	"latere.ai/x/wallfacer/internal/shipping"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
@@ -118,7 +119,7 @@ func (b *Board) repositories(ctx context.Context, ws workspace.Workspace) []ship
 }
 
 // shippingOf reads one repository of the workspace.
-func (b *Board) shippingOf(ctx context.Context, folder string, choice workspace.Shipping) shipping.Source {
+func (b *Board) shippingOf(ctx context.Context, folder string, choice shipchoice.Shipping) shipping.Source {
 	source, err := b.shipped.Read(ctx, folder, b.remoteOf(folder), pullsIn(b.store.ListTasks(ctx, false), folder), shippingAge)
 	if err != nil {
 		if !errors.Is(err, context.Canceled) {
@@ -126,7 +127,7 @@ func (b *Board) shippingOf(ctx context.Context, folder string, choice workspace.
 		}
 		source.Unread = true
 	}
-	source.Tags, source.Command = choice.Release == workspace.ReleaseTag, choice.Command
+	source.Tags, source.Command = choice.Release == shipchoice.ReleaseTag, choice.Command
 	source.Releasing = b.releases.running(folder)
 	return source
 }
@@ -253,7 +254,7 @@ func (b *Board) MakeRelease(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	choice := b.record().ShippingFor(req.Folder)
-	if choice.Release != workspace.ReleaseTag {
+	if choice.Release != shipchoice.ReleaseTag {
 		fail(w, r, failReleaseNotByTag, nil)
 		return
 	}
