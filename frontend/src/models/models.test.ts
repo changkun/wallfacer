@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { settingsWith } from '../../tests/models';
-import { modelName, modelRows, shortModelName } from './models';
+import { modelName, modelOfTask, modelRows, shortModelName } from './models';
 
 const settings = settingsWith();
 
@@ -32,5 +32,20 @@ describe('the list', () => {
     expect(keys('opus')).toEqual(['opus', 'claude-opus-4-6']);
     expect(keys('opu')).toEqual(['opus', 'claude-opus-4-6', 'opu']);
     expect(keys('google/gemini-3')).toEqual(['google/gemini-3']);
+  });
+});
+
+describe('the model of a task', () => {
+  const ran = { model_name: 'claude-opus-4-6', sandbox: 'claude' };
+  it.each([
+    ['nothing chosen and not run yet', {}, 'Claude'],
+    ['nothing chosen', { environment: ran }, 'Opus 4.6'],
+    ['a model', { model_override: 'sonnet', environment: ran }, 'Sonnet'],
+    ['an account, of which the last run used a certain model', { model_override: 'claude', environment: ran }, 'Opus 4.6'],
+    ['an account by the name of an earlier version', { sandbox: 'claude', environment: ran }, 'Opus 4.6'],
+    ['another account than that of the last run', { model_override: 'cursor', environment: ran }, 'Cursor'],
+    ['an account whose program did not say its model', { model_override: 'claude', environment: { model_name: '', sandbox: 'claude' } }, 'Claude'],
+  ])('%s', (_, task, name) => {
+    expect(modelName(settings, modelOfTask(settings, task))).toBe(name);
   });
 });

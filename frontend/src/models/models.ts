@@ -37,11 +37,15 @@ export function modelName(settings: Settings, choice: string): string {
   return known(own) ?? shortModelName(own);
 }
 
-/** The model that a task runs on: the chosen one, else the one of its last run, else the default one. */
+/**
+ * The model that a task runs on: the chosen one, else the one of its last run, else the default
+ * one. Who chose an account chose no certain model, so the last run on it knows better.
+ */
 export function modelOfTask(settings: Settings, task: { model_override?: string | null; sandbox?: string; environment?: { model_name?: string; sandbox?: string } }): string {
-  const { environment: ran } = task;
-  return chosenModel(settings, { model: task.model_override, harness: task.sandbox })
-    || (ran && chosenModel(settings, { model: ran.model_name, harness: ran.sandbox })) || settings?.model || '';
+  const chosen = chosenModel(settings, { model: task.model_override, harness: task.sandbox });
+  const { model_name: ran, sandbox: on } = task.environment ?? {};
+  if (chosen && !(ran && chosen === chosenModel(settings, { harness: on }))) return chosen;
+  return chosenModel(settings, { model: ran, harness: on }) || settings?.model || '';
 }
 
 /** What can be chosen, of which every word of `words` is a part. A name that is not among them is the last one. */
