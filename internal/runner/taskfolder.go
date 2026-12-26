@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/atomicfile"
 
+	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -57,11 +58,11 @@ func (f taskFolder) message(m store.Message) string {
 	return filepath.Join(f.inbox(), fmt.Sprintf("%s-%s.md", m.Sent.UTC().Format("20060102-150405"), m.ID.String()[:8]))
 }
 
-// writeMessage puts a message into the inbox.
-func (f taskFolder) writeMessage(m store.Message) error {
+// writeMessage puts a message into the inbox. What came with it stays in files.
+func (f taskFolder) writeMessage(m store.Message, files attachment.Folder) error {
 	head := "from: " + senderName(m.From) + "\nsent: " + m.Sent.UTC().Format(time.RFC3339) + "\n"
 	if m.Asks {
 		head += "asks: yes\n"
 	}
-	return atomicfile.Write(f.message(m), []byte(head+"\n"+strings.TrimSpace(m.Text)+"\n"), 0o644)
+	return atomicfile.Write(f.message(m), []byte(head+"\n"+strings.TrimSpace(files.Tell(m.Text, m.Files))+"\n"), 0o644)
 }

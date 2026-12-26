@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/notes"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -20,11 +21,11 @@ const goOnPrompt = "Continue where you stopped."
 // promptsFor returns what the agent of a task is told in its next turn. The
 // first one is for an agent that knows the conversation. The second one is for
 // one that does not: it holds the task, what there is beside it in the workspace,
-// how its last turn ended, and what is new.
-func promptsFor(task *store.Task, beside string, messages []store.Message) (prompt, fresh string) {
-	news := sayMessages(messages)
+// how its last turn ended, and what is new. The files are in folder.
+func promptsFor(task *store.Task, folder attachment.Folder, beside string, messages []store.Message) (prompt, fresh string) {
+	work, news := folder.Tell(task.Prompt, task.Files), sayMessages(messages, folder)
 	if task.Turns == 0 && task.Result == nil {
-		first := paragraphs(task.Prompt, beside, news)
+		first := paragraphs(work, beside, news)
 		return first, first
 	}
 	if news == "" {
@@ -34,7 +35,7 @@ func promptsFor(task *store.Task, beside string, messages []store.Message) (prom
 	if task.Result != nil && strings.TrimSpace(*task.Result) != "" {
 		last = "You have worked on this before. Your last turn ended with:\n\n" + strings.TrimSpace(*task.Result)
 	}
-	return news, paragraphs(task.Prompt, beside, last, news)
+	return news, paragraphs(work, beside, last, news)
 }
 
 // tellOfOthers tells an agent where it finds the other tasks and how it writes to
@@ -73,13 +74,13 @@ func (r *Runner) tellOfNotes(t taskRecord, from string) string {
 // sayMessages puts messages into words. One of a person or of Wallfacer speaks for
 // itself when it is alone. Of several, and of one from another task, the agent has
 // to know who says it.
-func sayMessages(messages []store.Message) string {
+func sayMessages(messages []store.Message, folder attachment.Folder) string {
 	if len(messages) == 1 && messages[0].From.Kind != store.FromTask {
-		return messages[0].Text
+		return folder.Tell(messages[0].Text, messages[0].Files)
 	}
 	said := make([]string, len(messages))
 	for i, m := range messages {
-		said[i] = introduce(m) + "\n\n" + strings.TrimSpace(m.Text)
+		said[i] = introduce(m) + "\n\n" + strings.TrimSpace(folder.Tell(m.Text, m.Files))
 	}
 	return paragraphs(said...)
 }

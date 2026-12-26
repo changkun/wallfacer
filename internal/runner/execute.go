@@ -132,7 +132,7 @@ func (r *Runner) newTaskRun(t taskRecord, testPrompt string) (*taskRun, error) {
 	}
 	run.given = messages
 	run.aside = task.Result != nil && len(messages) > 0 && !slices.ContainsFunc(messages, func(m store.Message) bool { return !m.Aside })
-	run.prompt, run.fresh = promptsFor(task, paragraphs(r.tellOfOthers(t), r.tellOfNotes(t, task.NoteID)), messages)
+	run.prompt, run.fresh = promptsFor(task, t.store.FilesOf(t.id), paragraphs(r.tellOfOthers(t), r.tellOfNotes(t, task.NoteID)), messages)
 	if task.SessionID != nil && (task.Turns > 0 || !task.FreshStart) {
 		run.session = *task.SessionID
 	}

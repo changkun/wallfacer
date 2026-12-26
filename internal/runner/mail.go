@@ -91,7 +91,7 @@ func (m *mail) fillInbox() {
 		if _, written := m.inbox[message.ID]; written {
 			continue
 		}
-		if err := m.desk.folder.writeMessage(message); err != nil {
+		if err := m.desk.folder.writeMessage(message, m.x.store.FilesOf(m.x.id)); err != nil {
 			logger.Runner.Warn("write a message to a file", "task", m.x.id, "error", err)
 			return
 		}
