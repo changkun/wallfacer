@@ -6,7 +6,9 @@ package livelog
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -55,5 +57,41 @@ func TestPostCloseReaderGetsEOF(t *testing.T) {
 	}
 	if _, err := r.ReadChunk(context.Background()); !errors.Is(err, io.EOF) {
 		t.Fatalf("second ReadChunk err = %v, want io.EOF", err)
+	}
+}
+
+// A reader that fell behind goes on with a whole line of what is left, and one that kept
+// up misses nothing.
+func TestTailKeepsTheEnd(t *testing.T) {
+	const limit = 100
+	l := Tail(limit)
+	quick, slow := l.NewReader(), l.NewReader()
+	var all, followed strings.Builder
+	for i := range 200 {
+		line := fmt.Sprintf("line %03d\n", i)
+		all.WriteString(line)
+		_, _ = l.Write([]byte(line))
+		chunk, err := quick.ReadChunk(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		followed.Write(chunk)
+	}
+	l.Close()
+	if followed.String() != all.String() {
+		t.Errorf("a reader that kept up read %d of %d bytes", followed.Len(), all.Len())
+	}
+	left, err := slow.ReadChunk(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(left) < limit-len("line 000\n") || len(left) > 2*limit {
+		t.Errorf("%d bytes are left of a log that keeps %d", len(left), limit)
+	}
+	if !strings.HasPrefix(string(left), "line ") || !strings.HasSuffix(all.String(), string(left)) {
+		t.Errorf("what is left is not the end from the beginning of a line: %q", left)
+	}
+	if _, err := slow.ReadChunk(t.Context()); !errors.Is(err, io.EOF) {
+		t.Errorf("after the end: %v", err)
 	}
 }
