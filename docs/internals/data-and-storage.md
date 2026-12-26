@@ -62,7 +62,7 @@ A person can give files with a task, a routine, a message to an agent and a mess
 | State | `Status`, `Archived`, `Position`, `CreatedAt`, `StartedAt`, `UpdatedAt`, `ScheduledAt`, `DependsOn` | Which status may follow which is in [Task Lifecycle](task-lifecycle.md). |
 | Request | `Prompt`, `Files`, `Criteria`, `PromptHistory` | `Files` came with the prompt; a message has its own. Whoever tells an agent the prompt tells it their paths too. `Criteria` are the acceptance criteria. The test agent and the reviewers read them. |
 | Run | `SessionID`, `FreshStart`, `Result`, `StopReason`, `Turns`, `ExecutionAttempt`, `Trace`, `Environment`, `TruncatedTurns` | `ExecutionAttempt` counts the attempts, also those whose record was dropped. `Trace` is the record of a run in the server's own process, see [Agents, Fleets and Harnesses](agent-graph-runtime.md). |
-| Agent | `Sandbox`, `SandboxByActivity`, `ModelOverride` | `Sandbox` is the name in the code for the harness of a task. |
+| Agent | `ModelOverride`, `Sandbox`, `SandboxByActivity` | `ModelOverride` is the model that was chosen. The other two name a harness and come from earlier versions and the API, see [Choosing What an Agent Runs On](workspaces-and-config.md#choosing-what-an-agent-runs-on). |
 | Limits | `Timeout`, `MaxCostUSD`, `MaxInputTokens` | `Timeout` is in minutes and holds for one run. Zero means no limit for the other two. `MaxInputTokens` counts tokens that were read from the cache or written to it as well. |
 | Messages | `Inbox`, `Told`, `Asked`, `Alone` | `Inbox` is what was said to the agent and is not answered yet, see [Messages](task-lifecycle.md#messages). `Told` names the news that it was given, so that none is said twice. `Asked` has the questions to other tasks that are open, and `Alone` counts the turns in a row that no person started, see [Messages Between Tasks](task-lifecycle.md#messages-between-tasks). |
 | Failure and retry | `FailureCategory`, `AutoRetryBudget`, `AutoRetryCount`, `RetryHistory` | See [Auto-Retry](task-lifecycle.md#auto-retry). |
@@ -78,14 +78,14 @@ Five fields are only read from older files or never filled: `Model`, `Lineage`, 
 
 ### Activities
 
-An activity names the kind of work an agent did for a task. Costs are recorded by activity, and a task can choose a harness for each. The type is `SandboxActivity`.
+An activity names the kind of work an agent did for a task. Costs are recorded by activity, and a request to the API can name a harness for each. The type is `SandboxActivity`.
 
-| Activity | Harness can be chosen for it | What it is |
+| Activity | Harness can be named for it | What it is |
 |---|---|---|
 | `implementation` | yes | the work itself |
 | `testing` | yes | a test run |
 | `title`, `oversight`, `commit_message` | yes | short texts about the task |
-| `agent-session` | accepted, but the chat chooses its own | a round of the chat |
+| `agent-session` | accepted, but the chat has its own model | a round of the chat |
 | `refinement` | accepted, but no agent runs under it | older records only |
 | `test`, `oversight-test`, `review` | no | names for the cost of a test, its summary and a review |
 
@@ -101,7 +101,7 @@ These types are in `internal/store/models.go` too, except where noted.
 | `TaskSummary` | `summary.json` | when the task becomes done, before anybody hears of it |
 | `Tombstone` | `tombstone.json` | when the task is deleted |
 
-Two records are part of `task.json`. A `RetryRecord` keeps the prompt, the status, the cost and up to 2,000 characters of the result of an attempt that was started over. `ExecutionEnvironment` notes the harness, the model and the address of the model service when a run starts. Its `ContainerImage` and `ContainerDigest` stay empty, because an agent runs as a plain process.
+Two records are part of `task.json`. A `RetryRecord` keeps the prompt, the status, the cost and up to 2,000 characters of the result of an attempt that was started over. `ExecutionEnvironment` notes the harness, the model, the address of the model service and what the person had chosen when a run starts. A later run stays on that harness while the choice is the same. Its `ContainerImage` and `ContainerDigest` stay empty, because an agent runs as a plain process.
 
 ## Reading and Writing
 

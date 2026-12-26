@@ -6,7 +6,7 @@ This page explains how to build Wallfacer from its source, how to work on the se
 
 - Go 1.27 or newer
 - [Bun](https://bun.sh), which installs, builds and tests the console
-- the `claude` program and a sign-in or key for it, to run real tasks; `codex`, `cursor-agent`, `opencode` and `pi` are optional
+- one of the programs `claude`, `codex`, `cursor-agent`, `opencode` or `pi`, with a sign-in or key for it, to run real tasks
 
 ## Build and run
 
@@ -19,7 +19,7 @@ make build-binary      # the console, then the program with the console inside
 
 The console is a part of the program: `make frontend-build` writes it to `frontend/dist/`, and `go build` embeds that folder. A plain `go build .` on a fresh clone works, but its server has no console, and says so in the log. `make server` builds the program and starts it with the console that was built last.
 
-The first start creates `~/.wallfacer/.env`. Credentials go into that file or into the Harness tab of the settings, see [Configuration](../guide/configuration.md#harness-tab).
+The first start creates `~/.wallfacer/.env`. Keys go into that file or into the Models tab of the settings, see [Configuration](../guide/configuration.md#models-tab).
 
 ## Working on the console
 

@@ -106,7 +106,7 @@ The store calls `SpecCompletionHook` after a task was saved as `done`. The hook 
 
 **By default** the spec becomes `complete`. Nothing compares the code with it.
 
-**With `WALLFACER_DRIFT_TESTER=1`** an agent compares the two first. The spec goes to `testing`, and Claude Code gets the spec and the diff and says for each criterion whether it is met, and which files changed that the spec did not name. It does not decide. `ClassifyDrift` turns these counts into a level, so that the same answer always has the same result:
+**With `WALLFACER_DRIFT_TESTER=1`** an agent compares the two first. The spec goes to `testing`, and an agent on the default model gets the spec and the diff and says for each criterion whether it is met, and which files changed that the spec did not name. It does not decide. `ClassifyDrift` turns these counts into a level, so that the same answer always has the same result:
 
 | Level | When criteria are listed | The spec | Specs that depend on it |
 |---|---|---|---|
@@ -145,7 +145,7 @@ What happens with a message (`agentsession_send.go`, `agentsession_turn.go`):
 1. The server answers 202 with `accepted`. The reply comes on `GET …/agent/messages/stream`. While another message is being answered, the answer is `waits`, see below.
 2. If the message starts with `/`, the command is replaced by its template from `internal/agentsession/commands_templates`.
 3. `AssemblePrompt` puts the instructions in front of it. There is one version for a workspace without specs and one for a workspace with specs. For an archived spec, a rule is added that nothing may be written.
-4. The paths of the [files](data-and-storage.md#files-of-a-person) that came with the message are put at the end of the prompt. A new process of the harness runs, with the session of the chat. If the harness lost the session, it is asked again with the last 20 messages in the prompt.
+4. The paths of the [files](data-and-storage.md#files-of-a-person) that came with the message are put at the end of the prompt. A new process of the harness runs, with the session of the chat. If the harness lost the session, or the message goes to another one because its model was changed, it is asked with the last 20 messages in the prompt.
 5. After the reply, the specs that changed during the turn are committed, and the reply is stored.
 
 A person can stop the agent. The part of the reply that was there is kept.
@@ -171,7 +171,7 @@ A turn that changed specs is a **round**. Its commit has the subject `<path>(pla
 
 ### Chats About a Task
 
-The first message that names a subject binds the chat to it: to specs or to one task. It cannot have both. A chat about a task improves the prompt of the task, while it is in the backlog or waiting. Claude Code runs in it without its tools for changing files.
+The first message that names a subject binds the chat to it: to specs or to one task. It cannot have both. A chat about a task improves the prompt of the task, while it is in the backlog or waiting. The agent can only read in it.
 
 The agent puts a new prompt between a line `<task-prompt>` and a line `</task-prompt>`. `SplitTaskPrompt` takes the last such block and stores it on the task. A reply without one is an answer, and the prompt stays. This rule is appended to the template and is not a part of it, so that it holds also for a replaced template. Each new prompt is a round with an event `prompt_round`, and undo brings back the one before. There is no commit, because the prompt is in the store.
 

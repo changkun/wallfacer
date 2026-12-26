@@ -21,7 +21,7 @@ Wallfacer is one program written in Go. `wallfacer run` starts a server on the u
 | fleet | flow: `internal/flow`, `/api/flows`, the task field `flow_id` |
 | agent | role: `agents.Role`; `/api/agents`. In `…/agent`, without the s, it is the chat |
 | chat | agent session: `internal/agentsession`, `…/agent` below the [address of the workspace](api-and-transport.md#the-address-of-a-workspace) |
-| harness | `harness` in the code, `sandbox` in the fields of tasks and in settings |
+| model, account | `harness.Choice`, `harness.Account`. The program that runs a model is a harness, or `sandbox` in the fields of tasks and in older settings |
 | workspace | workspace, and in older names group: `LoadGroups`, `GroupKey` |
 | open workspace | `Board` in `internal/handler` |
 | working copy | worktree |
@@ -123,7 +123,7 @@ What happens when the server stops is in [Graceful Shutdown](api-and-transport.m
 - `lib` has functions without a screen, such as the formats of numbers and the words for states.
 - `ui` has the parts that all screens are built from: dialogs, menus, how something loads (`useResource`), and how something is sent (`useAction`).
 
-`stores` holds what several screens need from the server, such as the tasks and the workspace that this tab shows. `shell` is the frame around the pages, and `harness` shows the output of agents. `router.ts` lists the pages. The build makes one `index.html` of it all, and the server hands that out, at every address that is no file. It writes its version into the page, and its key for a caller who may have it (`internal/webserver`, `internal/edge/console_page.go`).
+`stores` holds what several screens need from the server, such as the tasks and the workspace that this tab shows. `shell` is the frame around the pages, `steps` shows what an agent did, and `models` has the field in which a model is chosen. `router.ts` lists the pages. The build makes one `index.html` of it all, and the server hands that out, at every address that is no file. It writes its version into the page, and its key for a caller who may have it (`internal/webserver`, `internal/edge/console_page.go`).
 
 A server on which people meet has a console of its own in `server`: the sign-in, the account, and the members and invitations of organizations. The page says which one it is for (`server: true` in its configuration), and `main.ts` loads that one only. `edge.ts` is the way into the console of a computer, `server/index.ts` into the other.
 

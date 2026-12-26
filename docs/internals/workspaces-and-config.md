@@ -59,30 +59,39 @@ Every change of the records goes through `mutateGroups`, which holds a lock whil
 
 Wallfacer adds no instruction file. An agent runs in its working copy and reads the `AGENTS.md` or `CLAUDE.md` of the repository as it would without Wallfacer.
 
-## Choosing a Harness
+## Choosing What an Agent Runs On
 
-A **harness** is the program that runs an agent. The code and the API often call it "sandbox", as in the task field `sandbox` and the variables `WALLFACER_SANDBOX_*`. There is no isolation behind that word. What a harness is made of is on the page [Agents, Fleets and Harnesses](agent-graph-runtime.md#harnesses).
+A person chooses a **model**. It belongs to an **account**: `claude`, `openai`, `cursor` or `others`. The program that runs it, the **harness**, is found by the server. `internal/harness/models.go` has the accounts, their models and the harnesses that run them, and nothing else in the repository lists these. What a harness is made of is on the page [Agents, Fleets and Harnesses](agent-graph-runtime.md#harnesses).
 
-`harnessForRole` in `internal/runner/agent.go` picks the harness of a run. The first of these that names a valid one decides:
+### What Was Chosen
 
-1. The agent definition, if it is pinned to a harness.
-2. The task's choice for this activity (`sandbox_by_activity`).
-3. The task's harness (`sandbox`).
-4. The setting for this activity, such as `WALLFACER_SANDBOX_TESTING`.
-5. The setting for all, `WALLFACER_DEFAULT_SANDBOX`.
-6. Claude Code.
+A choice (`harness.Choice`) is a word such as `opus`, `openai` or `ollama/qwen3-coder`. `AccountOf` reads it: the name of an account, of a model, or both with a slash between them. A name that tells nothing about its account belongs to that of the default model. A choice can also name a harness. No screen writes that, but tasks, settings and agent files of earlier versions have it, in the field `sandbox` and the variables `WALLFACER_SANDBOX_*`. There is no isolation behind that word.
 
-An **activity** is what the run is for. The settings exist for `IMPLEMENTATION`, `TESTING`, `TITLE`, `OVERSIGHT` and `COMMIT_MESSAGE`. A test skips a choice of Topos in steps 2 to 5, because Topos runs inside the server and a test needs a process. When Claude Code reports that its usage limit is reached, the turn is done once with Codex.
+`choiceFor` in `internal/runner/routing.go` takes the first of these that says something:
 
-### The Model
+1. The agent definition.
+2. The task's harness for this activity (`sandbox_by_activity`), for tests, titles, summaries and commit messages. Only the API and older tasks set it.
+3. For the work on a task, the task's own model, and then the settings. For a test it is the other way around: `WALLFACER_TEST_MODEL` first, because a person sets it to have another model look at the work. For titles, summaries and commit messages it is `WALLFACER_SMALL_MODEL` alone.
+4. The default, `WALLFACER_MODEL`.
+5. The first account that is ready, in the order of `providers`.
 
-A model set on the task goes to the harness that was chosen for it. Otherwise the settings decide: `CLAUDE_DEFAULT_MODEL` for Claude Code and Topos, `CODEX_DEFAULT_MODEL` for Codex. Titles use `CLAUDE_TITLE_MODEL` or `CODEX_TITLE_MODEL` if set. The other harnesses choose their model themselves.
+A setting of an earlier version counts in the place of the new one until a model is chosen there (`Config.ChoiceFor`).
 
-### Checking the Credentials
+### What Runs It
 
-Before a task is created or changed, `sandboxUsable` in `internal/handler/sandbox_gate.go` checks its harness. Topos needs `ANTHROPIC_API_KEY`. Codex needs the sign-in of its own program (`~/.codex/auth.json`), or an `OPENAI_API_KEY` that passed the test in the settings since the server started. The others count as usable, and a missing sign-in shows when the agent runs.
+`Computer.For` gets the choice and what the work needs (`harness.Need`), and returns a harness with the name that it has for the model. It takes the first harness of the account whose program is on this computer, that can use the account, and that can do the work. The need says whether it is work on a task, whether the conversation goes on after the answer, whether the agent should have no tools, and whether a small model is enough.
 
-`wallfacer doctor` checks the configuration, the credentials of Claude Code and Codex, and the programs of Claude Code, Codex and Cursor.
+- **A task that waits stays on its harness** (`Computer.Stay`), because only that one knows the session. It moves when somebody chooses another model for the task, or when the harness is not ready any more. The new one is told the task and what happened.
+- **A chat moves with the model.** When another harness answers, it gets the conversation so far in its prompt.
+- **An agentic fleet** always runs on Topos (`Computer.Fleet`), with the model that was chosen if it is one of Claude.
+
+### Whether It Can Be Used
+
+An account is ready when a harness of it has its program and can use the account. Claude Code and Cursor keep their sign-ins where only they can read them, so they are taken at their word, and a missing sign-in shows when the agent runs. Codex needs the sign-in in `~/.codex/auth.json` or in the keyring, or an API key in the settings. Pi needs the key of the account. All this is looked up each time, so a program that was installed or signed in a moment ago counts without a restart.
+
+`Handler.canRun` refuses a task or a message for which somebody has chosen what is not ready. The reason is a sentence for the person (`NotReadyError`), and the settings show the same one. Without a choice nothing is refused: the task runs on the default, and if that is not ready, its program says why.
+
+`wallfacer doctor` lists the accounts in the same way.
 
 ## Settings
 

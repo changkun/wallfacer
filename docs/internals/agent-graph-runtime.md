@@ -6,7 +6,7 @@ Three things work together:
 
 - An **agent** is a definition: what it is for, the text that goes before its work, and what it needs. The code calls it `agents.Role`.
 - A **fleet** is a list of agents and the way they work together. The code, the files and the API call it a **flow** (`flow.Flow`, `/api/flows`).
-- A **harness** is the program that does an agent's work, such as Claude Code. Which one a run gets is in [Choosing a Harness](workspaces-and-config.md#choosing-a-harness).
+- A **harness** is the program that does an agent's work, such as Claude Code. A person never chooses one: they choose a model, and the server finds the harness that runs it. How is in [Choosing What an Agent Runs On](workspaces-and-config.md#choosing-what-an-agent-runs-on).
 
 ## Where the definitions are
 
@@ -18,24 +18,37 @@ Agents and fleets are built into the server (`internal/agents/builtins.go`, `int
 - An agent has at most one step in a fleet, because results are found by the agent's name. An agent that a fleet uses cannot be deleted through the API.
 - A task that names a deleted fleet runs with `implement`, the usual one.
 
-A definition says nothing about how the runner treats it. That is in a table of its own, `agentBindings` in `internal/runner/agent_bindings.go`: the time limit, whether the agent works in the task's folders, how its answer is read, and which harness settings apply. An agent of the user is treated like the implementation agent. It gets the task's folders if it asks for `workspace.read` or `workspace.write`, and an empty folder otherwise. These two words limit nothing beyond that, so an agent with `workspace.read` can still write.
+A definition says nothing about how the runner treats it. That is in a table of its own, `agentBindings` in `internal/runner/agent_bindings.go`: the time limit, whether the agent works in the task's folders, how its answer is read, and which settings for models apply. An agent of the user is treated like the implementation agent. It gets the task's folders if it asks for `workspace.read` or `workspace.write`, and an empty folder otherwise. These two words limit nothing beyond that, so an agent with `workspace.read` can still write.
 
 ## Harnesses
 
-`internal/harness` hides the differences between the programs. Each one implements `harness.Harness`: it builds the command line for a request and turns each line of the program's output into an `Event` of a common kind (text, thinking, a tool call, the result). A line it does not know becomes an event of an unknown kind and is kept, since these programs change their output without notice. The runner reads the answer, the session, the tokens and the cost from the events (`parseHarnessOutput` in `internal/runner/harness_parse.go`).
+`internal/harness` holds everything that is known about the programs, one file for each. Nothing outside it asks which harness it deals with; `names_test.go` fails when another package names one. A file implements `harness.Harness`:
 
-| Harness | Program | Continues a session | Reports cost |
-|---|---|---|---|
-| `claude` | `claude` | yes | yes |
-| `codex` | `codex` | no | no |
-| `cursor` | `cursor-agent` | yes | no |
-| `opencode` | `opencode` | yes | no |
-| `pi` | `pi` | yes | no |
-| `topos` | none, runs inside the server | no | no |
+| Method | What it says |
+|---|---|
+| `Program` | the command, how it is installed, and the variable that names another place for it |
+| `Can` | what a caller can count on (`Abilities`) |
+| `Launch` | the arguments and the input for a request |
+| `Events` | what a line of the output means |
+
+| Harness | Program | Goes on with a session | Answers in a copy of one | Has no tool when told so | Reports cost |
+|---|---|---|---|---|---|
+| `claude` | `claude` | yes | yes | yes | yes |
+| `codex` | `codex` | no | no | no | no |
+| `cursor` | `cursor-agent` | yes | no | no | no |
+| `opencode` | `opencode` | yes | no | no | yes |
+| `pi` | `pi` | yes | no | yes | no |
+| `topos` | none, runs inside the server | no | no | yes | no |
 
 A harness without sessions gets the whole request again in place of a short follow-up.
 
-A request says in `Permission` what the agent may do: everything, only reading, or nothing (`PermissionNone`), which is for a prompt with text of strangers. Claude Code gets no tools and no MCP servers then, Pi gets `--no-tools`, and Topos is given none. Codex has only its read-only sandbox, Cursor its mode `ask` and OpenCode its agent `plan`; `Toolless` is false for these three. Such a prompt can be long, so it goes to the program on its input and not as an argument.
+A request says in `Permission` what the agent may do: everything, only reading, or nothing (`PermissionNone`), which is for a prompt with text of strangers. Claude Code gets no tools and no MCP servers then, Pi gets `--no-tools`, and Topos is given none. Codex has only its read-only sandbox, Cursor its mode `ask` and OpenCode its agent `plan`; `Abilities.Toolless` is false for these three. Such a prompt can be long, so it goes to the program on its input and not as an argument.
+
+### One form of events
+
+The programs print lines of JSON, each in a form of its own that changes without notice. `Events` turns a line into the common form, `harness.Event`: a run begins, the agent says or thinks something, a tool starts or ends, the run is over or has failed. A command in a shell is the tool `Bash` for every program. A line that is not known has no event and harms nothing.
+
+This happens once, where the output is read (`harness.Listener`). From the events come the answer, the session, the use, and why a run failed (`Output.Reason`: the account is at its limit, or the session is lost). They are stored beside the raw output of the turn, and the steps on the screen, the summary and the chat read only them. So the console has one reader for all programs, in `frontend/src/steps`. What a tool returned is not in the events; the raw output has it. An output that was stored by an earlier version has no events beside it and is converted when it is read.
 
 ### Starting one
 
@@ -47,13 +60,15 @@ A request says in `Permission` what the agent may do: everything, only reading, 
 - It starts in a process group of its own. To stop it, the group gets a request to end, and is killed five seconds later.
 - When it has ended, its output is read for two more seconds at most, because a program it left behind can hold the output open for good.
 
-A program that is missing makes that run fail, with a message that names the program. The server itself refuses to start without `claude`.
+A program that is missing makes that run fail, with a sentence that names it and says where to look (`NotInstalledError.Advice`). The server starts without any of them.
 
-When Claude Code reports that its usage limit is reached, the same work is given to Codex once. Repeated failures to start agents at all stop all starts for a while, see [Circuit Breakers](automation.md#circuit-breakers).
+When the account of Claude is at its usage limit and that of OpenAI is ready, the same work is given to OpenAI once (`withRelief`, and `relief` in `models.go`). Repeated failures to start agents at all stop all starts for a while, see [Circuit Breakers](automation.md#circuit-breakers).
 
 ### Adding one
 
-Implement the interface in a new file of `internal/harness`, register it in that file's `init`, and give it an entry in `commands` and in `NewHostBackend` in `internal/executor/host.go`. The variable for the path of its program is read in `internal/envconfig`. The console lists it in `frontend/src/settings/harnessFields.ts`. The tests of the other harnesses in the same package show what to check, with recorded output in `testdata`.
+Implement the interface in a new file of `internal/harness` and register it in that file's `init`. Then name it in `providers` in `models.go`, as one of the ways to run the models of an account: when it can use the account, and how it calls a model. The variable for the path of its program is taken from `Program`. The tests of the other harnesses in the same package show what to check. `TestPrograms` runs every harness over an output recorded in `testdata`, so it needs one of the new program.
+
+A new account is an entry in `providers` too. The console gets the accounts and their models from `GET /api/config`; `frontend/src/settings/accountFields.ts` says what can be entered for each.
 
 ## Fleets with a fixed order
 
