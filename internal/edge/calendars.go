@@ -125,6 +125,9 @@ type googleAppSettings struct {
 // GetCalendars handles GET /api/calendars. The console asks again while something is
 // being connected or read.
 func (c connectedCalendars) GetCalendars(w http.ResponseWriter, r *http.Request) {
+	// First, so that an account which comes meanwhile is in the answer once or twice, and
+	// not left out.
+	connecting := c.accounts.Connecting()
 	accounts, err := c.accounts.State()
 	if err != nil {
 		failCalendarsNotRead.Answer(w, r, err)
@@ -136,7 +139,7 @@ func (c connectedCalendars) GetCalendars(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	httpjson.Write(w, http.StatusOK, calendarSettings{
-		Accounts: accounts, Connecting: c.accounts.Connecting(), Mac: c.onMac,
+		Accounts: accounts, Connecting: connecting, Mac: c.onMac,
 		Google: googleAppSettings{ClientID: app.ClientID, HasSecret: app.ClientSecret != ""},
 	})
 }

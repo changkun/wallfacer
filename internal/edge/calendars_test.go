@@ -321,3 +321,36 @@ func TestStart_ReadsTheCalendars(t *testing.T) {
 		return strings.Contains(s.ask(http.MethodGet, "/api/calendars").Body.String(), `"name":"Work"`)
 	})
 }
+
+// slowly is a secret that takes as long to load as something else takes.
+type slowly struct {
+	calendar.Keeper
+	meanwhile func()
+}
+
+func (s slowly) Load() (string, error) {
+	s.meanwhile()
+	return "", nil
+}
+
+// The console asks for as long as something is being connected. An account that comes while
+// it is answered must not be missing in that answer, or it is never seen.
+func TestCalendars_AnAccountThatComesMeanwhile(t *testing.T) {
+	t.Parallel()
+	c := newCalendarConsole(t, nil)
+	c.settings(t, http.MethodPut, "/google/app", c.google.App)
+	page := c.settings(t, http.MethodPost, "/google", nil).Connecting.Page
+	asked := connectedCalendars{accounts: c.accounts, app: slowly{meanwhile: func() {
+		c.google.Browse(t, page)
+		waittest.For(t, 10*time.Second, func() bool { return c.accounts.Connecting() == nil })
+	}}}
+	w := httptest.NewRecorder()
+	asked.GetCalendars(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/calendars", nil))
+	var s calendarSettings
+	if err := json.Unmarshal(w.Body.Bytes(), &s, jsonopt.Read); err != nil {
+		t.Fatal(err)
+	}
+	if s.Connecting == nil && len(s.Accounts) == 0 {
+		t.Error("the account is neither asked for nor there")
+	}
+}
