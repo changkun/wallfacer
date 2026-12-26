@@ -5,7 +5,7 @@ depends_on:
   - specs/shared/console-redesign/board.md
 affects:
   - frontend/src/task/
-  - frontend/src/harness/
+  - frontend/src/steps/
   - frontend/src/styles/syntax.css
 effort: large
 created: 2026-09-05
@@ -71,15 +71,15 @@ Comments name the file and the line, and quote the line.
 | Tab | Content | Module |
 |---|---|---|
 | Overview | the reason a task has stopped, its text, the last answer | |
-| Activity | summary of the phases, the agents of a run that hand work to each other, every step or the output as it came | `transcript.ts`, `graph.ts`, `harness/` |
+| Activity | summary of the phases, the agents of a run that hand work to each other, every step or the output as it came | `transcript.ts`, `graph.ts`, `steps/` |
 | Changes | commits, then all changes by file, with comments | `diff.ts`, `highlight.ts` |
 | Verification | the result of the test, the rounds of the review | |
 | History | events by day, cost by kind of work, earlier runs and texts | `events.ts` |
 | Timeline | the steps on an axis of time with the cost, and the longest ones as a list | `spans.ts` |
 
 Each module is plain TypeScript that reads what the server answers and is tested
-without a page. The output of an agent is read by `harness/`, one reader for
-each format, which the chat uses too.
+without a page. What an agent did is read by `steps/`, from events
+that are the same for every program. The chat uses it too.
 
 While an agent works, the task changes on the live stream and `live.ts` asks
 again for what is on screen. What was loaded stays visible while it is asked for

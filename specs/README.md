@@ -278,7 +278,7 @@ Specs that serve both tracks. These define interfaces and behaviors that local p
 | [extensible-prompts.md](.archive/shared/extensible-prompts.md) | **Archived** | Both | Prompts that a user can add as files. Archived: agents described by a document took over that role, and the prompts in `internal/prompts/` stay part of the program. |
 | [agent-session-vocabulary.md](.archive/shared/agent-session-vocabulary.md) | **Complete** | Both | One name, agent session, for the chat in code and routes (`internal/agentsession/`, `…/agent/*`), where it had been called planning. The git trailer `Plan-Round:` keeps its name. |
 | [overlay-snapshots.md](.archive/shared/overlay-snapshots.md) | **Archived** | Both | Faster starts of task containers. Archived because agents run on the host, without containers. |
-| [models-not-programs.md](shared/models-not-programs.md) | Drafted | Both | A person chooses a model, and Wallfacer the program that runs it. One field in place of two, accounts in place of harnesses in Settings, and one base under all programs, with a test that holds each to it. |
+| [models-not-programs.md](shared/models-not-programs.md) | **Complete** | Both | A person chooses a model, and Wallfacer the program that runs it. One field in place of two, accounts in place of harnesses in Settings, and one base under all programs, with a test that holds each to it. |
 | [sessions-that-spawn-and-fork.md](shared/sessions-that-spawn-and-fork.md) | Vague | Both | A direction and a list of eight questions: an agent that starts other agents and copies itself while it works, in place of separate tasks on a board. The answers decide what a hosted board would hold. |
 | [platform-native.md](.archive/shared/platform-native.md) | **Archived** | Both | The umbrella over the decisions of October 2026: no fleets, one harness, a new look at the board. Dropped before anything was done; the first two are answered by [models-not-programs](shared/models-not-programs.md). |
 | ↳ [retire-agent-fleets.md](.archive/shared/platform-native/retire-agent-fleets.md) | **Archived** | Both | Would have removed agents and fleets made by users. Dropped. |
@@ -407,7 +407,7 @@ Shipping needs the landing queue and is the frame for GitHub and for production.
 
 **Within local product:**
 - Three feature specs (scoped-command-registry, host-mounts, terminal-ui) are designed and unbuilt. One refactor spec (internal-consolidation) is built in part. None is scheduled; each is dispatchable after validation.
-- Agents and fleets are in use and stay. Fleets that delegate merge without a test, a summary or a stop for the person; [models-not-programs](shared/models-not-programs.md) repairs that for everything that runs on Topos.
+- Agents and fleets are in use and stay. The work of fleets that share it out waits for the person since [models-not-programs](shared/models-not-programs.md).
 
 **Within cloud platform:**
 - [latere-integration.md](cloud/latere-integration.md) is the umbrella; read it first.

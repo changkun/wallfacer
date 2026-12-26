@@ -71,14 +71,14 @@ sentence says when it is used. The text is written in a
 prompt that is no valid template is refused beside the text. Restoring the original, choosing another prompt
 with unsaved text, and closing with unsaved text each ask first.
 
-## Harness
+## Models
 
-The first card has the default harness and where keys are kept. Then there is a
-card per harness (`HarnessCard.vue`), described by a table in
-`harnessFields.ts`: its fields, its sign-in, and what it does without a key. A
-card shows why the server cannot use the harness. A stored key is never sent
+The first card has the three default models. Then there is a card for each account
+(`AccountCard.vue`), described by a table in `accountFields.ts`: its fields, its sign-in, and
+what holds without a key. A card shows why agents cannot use the account. A stored key is never sent
 back: the field is empty and names the masked key as its placeholder. Test runs
-with what is typed, and shows its result in the card.
+with what is typed, and shows its result in the card. The last card says where keys are kept.
+[A person chooses a model](../models-not-programs.md) has the reasons.
 
 ## Appearance
 
@@ -100,7 +100,7 @@ of agents is suspended.
 ## Tests
 
 The tests in `src/settings/` drive the page as a person does and look at what
-the server was sent: `settings.test.ts`, `harness.test.ts`, `github.test.ts`,
+the server was sent: `settings.test.ts`, `models.test.ts`, `github.test.ts`,
 `systemPrompts.test.ts`. `src/ui/PageTabs.test.ts` covers the tabs. The scenes
 `settings` and `settings-…` in `frontend/scripts/ui-shots/scenes.mjs` open every
 tab in a browser.

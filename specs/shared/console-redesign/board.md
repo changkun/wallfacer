@@ -62,7 +62,7 @@ From top to bottom, each line only when there is something to say:
 3. The question or the answer of the agent, or the error.
 4. Tags as quiet text, priority and impact first. A press filters by the tag.
 5. A thin bar with the share of the budget that is spent.
-6. The place in the backlog, the harness, the model if it was chosen, the turns,
+6. The place in the backlog, the model if it was chosen, the turns,
    the cost, the age.
 7. The next step as a button, with the other steps beside it. The rest is in the
    menu at the top right.

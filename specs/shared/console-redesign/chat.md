@@ -48,7 +48,7 @@ undone, and the spec of the last message. The server does not know these.
 ## Messages that wait
 
 The agent answers one message at a time in a workspace. A message that is sent
-meanwhile waits with the spec and the harness of that moment. When an answer
+meanwhile waits with the spec and the model of that moment. When an answer
 ends, the message that has waited longest in all chats goes out. It leaves the
 storage before it is sent, so that two tabs do not send it twice.
 
@@ -82,7 +82,7 @@ goes to the last chat about the spec that has the focus, or to a new one.
 - `AnswerView.vue`: the steps, the text, the usage, and the failure with its way
   out. While the agent works, one line says what it does and for how long.
 - `ChatComposer.vue`: a [Markdown field](text-fields.md) and, below its text, what
-  the message is about, the harness, Stop and Send. The key that sends is chosen in
+  the message is about, the model, Stop and Send. The key that sends is chosen in
   Settings › Appearance, since it is chosen once. The field has the menus for `@`
   and `/`; `mentions.ts` gives the files to other forms too.
 - `WaitingList.vue`: the messages that wait.

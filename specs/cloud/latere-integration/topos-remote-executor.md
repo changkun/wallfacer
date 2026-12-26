@@ -13,7 +13,7 @@ affects:
   - internal/envconfig/envconfig.go
   - internal/edge/startup.go
   - frontend/src/task/TaskForm.vue
-  - frontend/src/harness/choices.ts
+  - frontend/src/models/
   - frontend/src/settings/
   - docs/guide/
 effort: large
