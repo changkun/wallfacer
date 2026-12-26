@@ -7,7 +7,9 @@ import { onReturn, useConnection } from '../lib/connection';
 import { connState, stayConnected } from '../lib/live';
 import { useSse } from '../lib/useSse';
 import { useConfigStore } from '../stores/config';
+import type { ProductionWaits } from '../api/types.gen';
 import { usePreviews, type Running } from '../preview/previews';
+import { useWaitingErrors } from '../production/waiting';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
@@ -19,6 +21,7 @@ export function useLiveTasks() {
   const workspaces = useWorkspacesStore();
   const tasks = useTaskStore();
   const previews = usePreviews();
+  const waitingErrors = useWaitingErrors();
   const toasts = useToastStore();
 
   // Also while no workspace is open.
@@ -32,6 +35,7 @@ export function useLiveTasks() {
       'task-updated': (data) => tasks.put(data as Task),
       'task-deleted': (data) => tasks.remove((data as { id: string }).id),
       previews: (data) => { previews.all = data as Running[]; },
+      production: (data) => { waitingErrors.count = (data as ProductionWaits).waits; },
       counts: (data) => { workspaces.counts = data as TaskCounts[]; },
     },
     onRefused: (status) => { if (status === 404) void lost(workspace.id); },

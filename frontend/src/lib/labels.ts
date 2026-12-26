@@ -1,7 +1,7 @@
 // The words the console shows for the values the server sends. A screen never
 // prints a value itself. Each table must name every value of its type, so the
 // type check fails when the server gains one.
-import type { Answer, BackupFault, CalendarKind, CalendarProblemCode, EventFixed, FailureCategory, HarnessID, LandingProblem, LandingStep, PreviewEnd, PreviewPhase, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, TaskStatus } from '../api/types.gen';
+import type { Answer, BackupFault, CalendarKind, CalendarProblemCode, EventFixed, FailureCategory, HarnessID, LandingProblem, LandingStep, PreviewEnd, PreviewPhase, ProductionKind, ProductionProblem, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, TaskStatus } from '../api/types.gen';
 
 export type Tone = 'neutral' | 'run' | 'warn' | 'ok' | 'err' | 'pub';
 
@@ -101,6 +101,20 @@ export const SIGN_IN_FAILURE: Record<SignInFailure, string> = {
 export function labelOf<K extends string>(table: Record<K, string>, value: string | undefined, otherwise = 'Other'): string {
   return value ? (table as Record<string, string>)[value] ?? otherwise : '';
 }
+
+export const PRODUCTION_KIND: Record<ProductionKind, string> = { address: 'Address', sentry: 'Sentry', command: 'Command' };
+
+/** Why a source does not say what is wrong in production. */
+export const PRODUCTION_PROBLEM: Record<ProductionProblem, string> = {
+  no_answer: 'It cannot be reached from this computer.',
+  refused: 'The key is not accepted any more.',
+  not_found: 'There is no such organization or project, or the key may not see it.',
+  limited: 'The service takes no more questions for a while.',
+  not_read: 'The answer is not a list of errors.',
+  failed: 'The command failed.',
+  too_slow: 'The command did not end within 30 seconds.',
+  no_command: 'The command could not be started.',
+};
 
 export const CALENDAR_KIND: Record<CalendarKind, string> = { address: 'Address', mac: 'Apple Calendar', google: 'Google' };
 

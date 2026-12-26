@@ -6,9 +6,11 @@ import { computed, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import AppIcon from '../ui/AppIcon.vue';
 import { useLayer } from '../ui/layers';
+import { plural } from '../lib/format';
 import { vMarker } from '../ui/motion';
 import { hint } from '../ui/shortcuts';
 import { useChatStore } from '../chat/chats';
+import { useWaitingErrors } from '../production/waiting';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -34,6 +36,8 @@ const ui = useUiStore();
 
 const page = computed(() => pageOf(route.path)?.id);
 const hasNewTasks = useNewTasks();
+const waitingErrors = useWaitingErrors();
+const wrong = computed(() => (waitingErrors.count ? `${plural(waitingErrors.count, 'new error')} in production` : ''));
 const boardCount = computed(() => {
   const { running, waiting, failed } = tasks.counts;
   return { total: running + waiting + failed, text: `${running} running, ${waiting} waiting, ${failed} failed` };
@@ -87,6 +91,7 @@ watch(() => route.fullPath, closeDrawer);
             <span v-if="boardCount.total > 0" class="count nav-count" :title="boardCount.text" :aria-label="boardCount.text">{{ boardCount.total }}</span>
             <span v-else-if="hasNewTasks" class="nav-dot" title="New tasks" aria-label="New tasks" />
           </template>
+          <span v-if="item.id === 'shipping' && wrong" class="nav-dot nav-dot--err" :title="wrong" :aria-label="wrong" />
         </RailLink>
       </div>
     </nav>

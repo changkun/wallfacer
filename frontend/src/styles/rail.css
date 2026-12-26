@@ -126,6 +126,9 @@
   background: var(--accent);
   flex: none;
 }
+.nav-dot--err {
+  background: var(--err);
+}
 .app-rail--fold .nav-btn {
   justify-content: center;
   padding: 0;

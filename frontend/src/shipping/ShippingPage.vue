@@ -3,7 +3,7 @@
 // whether the branch is healthy, and what users do not have yet. The branch and
 // its releases belong to a repository, so with several each has its own part;
 // what is on its way is one list for all.
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import ComingRow from './ComingRow.vue';
@@ -15,12 +15,17 @@ import ShippingSection from './ShippingSection.vue';
 import { PROBLEM, type Coming, type Page, type Repository } from './facts';
 import { useShippingStore } from './state';
 import { useWhileSeen } from '../ui/whileSeen';
+import ProductionPart from '../production/ProductionPart.vue';
+import SourcesDialog from '../production/SourcesDialog.vue';
+import { useProductionStore } from '../production/production';
 
 const EVERY_MS = 30_000;
 const { page } = useShippingStore();
 // Whoever read it before did so some time ago.
-onMounted(() => { if (!page.loading.value) void page.reload(); });
-useWhileSeen(page.reload, EVERY_MS);
+const production = useProductionStore().now;
+const both = [page, production];
+onMounted(() => both.forEach((part) => { if (!part.loading.value) void part.reload(); }));
+useWhileSeen(() => both.forEach((part) => { void part.reload(); }), EVERY_MS);
 
 const several = (all: Page) => all.repositories.length > 1;
 const repositoryOf = (all: Page, work: Coming) => all.repositories.find((r) => r.name === work.repository)!;
@@ -33,11 +38,17 @@ const problems = (all: Page) => [...new Set(all.repositories.flatMap((r) => r.pr
 
 const releasing = ref<Repository | null>(null);
 function released() { releasing.value = null; void page.reload(); }
+
+const choosingSources = ref(false);
+const connected = computed(() => !!production.data.value?.sources.length);
 </script>
 
 <template>
   <PageFrame title="Shipping">
     <ShippingOffers />
+    <LoadState v-if="connected || production.error.value" :of="production" failed="It is not known what is wrong in production.">
+      <template #default="{ value }"><ProductionPart v-if="value.sources.length" :state="value" @sources="choosingSources = true" /></template>
+    </LoadState>
     <LoadState :of="page" failed="The state of the work could not be loaded." :is-empty="nothing">
       <template #default="{ value }">
         <template v-for="r in value.repositories" :key="r.folder">
@@ -64,6 +75,10 @@ function released() { releasing.value = null; void page.reload(); }
       </template>
       <template #empty><p class="shipping__none">No folder of this workspace is a git repository, so there is nothing to ship.</p></template>
     </LoadState>
+    <p v-if="production.data.value && !connected" class="shipping__none">
+      Errors of the released app can become tasks. <button type="button" class="btn quiet" @click="choosingSources = true">Connect a source…</button>
+    </p>
+    <SourcesDialog v-if="choosingSources" @close="choosingSources = false" />
     <ReleaseDialog v-if="releasing" :repository="releasing" @close="releasing = null" @released="released" />
   </PageFrame>
 </template>

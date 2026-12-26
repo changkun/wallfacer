@@ -17,6 +17,7 @@ onActivated(() => readPermission()); // Vue ties the function to the first compo
 const NEEDS = [
   { id: 'notify_waiting', label: 'Work needs you', help: 'A task waits for you or has failed, or accepted work cannot land.' },
   { id: 'notify_failing', label: 'A branch fails', help: 'The checks on GitHub begin to fail on a branch that work lands on.' },
+  { id: 'notify_production', label: 'Something is wrong in production', help: 'The released app does not answer, or has a new error. Shipping has the sources that say it.' },
 ] as const;
 
 const saving = useAction(async (change: EnvUpdatePayload, on: boolean) => {

@@ -37,7 +37,7 @@ const beginnings = computed(() => {
     { value: 'manual', label: 'When it is started' },
     { value: 'at', label: 'At a set time', hint: 'By itself, when there is room and what it waits for is done' },
   ];
-  if (!props.taskId) all.push({ value: 'repeat', label: 'Again and again', hint: 'A routine, which makes a new task each time' });
+  if (!props.taskId && !form.value.about) all.push({ value: 'repeat', label: 'Again and again', hint: 'A routine, which makes a new task each time' });
   return all;
 });
 const repeats = computed(() => form.value.begin === 'repeat');
@@ -72,7 +72,7 @@ function onKeydown(e: KeyboardEvent) {
 <template>
   <div class="task-form" @keydown="onKeydown">
     <FilesField ref="prompt" v-model="form.prompt" v-model:files="form.files" :at="fileAt" :rows="6" label="What the agent should do" placeholder="Describe the task" :sources="[fileSource]">
-      <label v-if="!taskId && !repeats" class="task-form__check">
+      <label v-if="!taskId && !repeats && !form.about" class="task-form__check">
         <input v-model="form.split" type="checkbox"> One task for each paragraph
         <span v-if="form.split" class="task-form__quiet">({{ plural(paragraphs(form.prompt).length, 'task') }})</span>
       </label>

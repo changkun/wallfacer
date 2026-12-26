@@ -2,6 +2,7 @@
 // come of it. The same form makes a task, several at once or a routine, and
 // changes a task that is still in the backlog.
 import type { AttachedFile, Daily, Task } from '../api/types';
+import type { TaskAbout } from '../api/types.gen';
 import { idsOf } from '../attachments/files';
 import { momentField, zoneHere } from '../lib/days';
 import { instant } from '../lib/format';
@@ -13,6 +14,8 @@ export interface TaskForm {
   prompt: string;
   /** What goes with the prompt: files that the server keeps already. */
   files: AttachedFile[];
+  /** What outside of this computer the task is for. Such a task is one, and runs once. */
+  about: TaskAbout | null;
   /** Each paragraph of the prompt is a task of its own. */
   split: boolean;
   criteria: string;
@@ -41,7 +44,7 @@ const everyMorning = (): Daily => ({ at: '09:00', days: [], zone: zoneHere() });
 
 export function emptyForm(): TaskForm {
   return {
-    prompt: '', files: [], split: false, criteria: '', fleet: 'implement', tags: [], dependsOn: [], begin: 'manual', at: '', every: 60, daily: everyMorning(),
+    prompt: '', files: [], about: null, split: false, criteria: '', fleet: 'implement', tags: [], dependsOn: [], begin: 'manual', at: '', every: 60, daily: everyMorning(),
     harness: '', model: '', timeout: null, maxCost: '', maxTokens: '',
   };
 }
@@ -105,7 +108,7 @@ export function creationOf(form: TaskForm): { path: string; body: Record<string,
   if (form.begin === 'repeat') {
     return { path: '/routines', body: { ...given(common), ...timesOf(form), spawn_flow: form.fleet } };
   }
-  const task = { ...given({ ...common, depends_on, scheduled_at }), flow: form.fleet };
+  const task = { ...given({ ...common, about: form.about, depends_on, scheduled_at }), flow: form.fleet };
   if (!form.split) return { path: '/tasks', body: task };
   return { path: '/tasks/batch', body: { tasks: paragraphs(form.prompt).map((prompt) => ({ ...task, prompt })) } };
 }

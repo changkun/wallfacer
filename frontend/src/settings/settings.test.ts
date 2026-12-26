@@ -14,7 +14,7 @@ const ENV = {
   default_model: '', title_model: '', codex_default_model: '', codex_title_model: '', default_sandbox: '',
   sandbox_by_activity: { testing: 'codex' }, max_parallel_tasks: 7, max_test_parallel_tasks: 2, max_agents: 0, agent_nice: 10,
   review_forks: 1, review_rounds: 3, review_cost_cap: 50000, oversight_interval: 0, archived_tasks_per_page: 20,
-  notify_waiting: false, notify_failing: false, notify_day: { at: '' },
+  notify_waiting: false, notify_failing: false, notify_production: false, notify_day: { at: '' },
 };
 const CONFIG = { autoimplement: false, autotest: false, autosubmit: false, autosync: false, workspaces: [], sandboxes: [] };
 
