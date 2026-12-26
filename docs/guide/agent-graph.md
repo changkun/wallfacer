@@ -57,9 +57,9 @@ Two other ways are experimental:
 - **The first agent hands out the work.** It gets the task and decides what the others do.
 - **Every agent can hand on work.** Each can pass work to another one. The number of handoffs in a row is limited, and is 3 if you set nothing.
 
-These agents run inside Wallfacer. They need an Anthropic API key, which you set in **Settings**; without one, the task fails before anything runs. **Their work is committed and merged as soon as they are done, without a test and without waiting for your review.**
+Their work waits for your review like that of every other task, and when you write to the agent, the fleet begins again with your message and the files as they are.
 
-The key is `ANTHROPIC_API_KEY`; a sign-in token of Claude does not work here. MCP servers are not available to these agents, and a run cannot be resumed. A task that runs with the harness Topos runs inside Wallfacer in the same way, with one agent.
+These agents run inside Wallfacer. They need an API key for Claude, which you add in **Settings > Models**; the sign-in of your Claude subscription does not work here. Without a key, the task fails before an agent runs. The agents can read and write files and run commands, but they cannot search the web, and MCP servers are not available to them.
 
 The task shows what each agent did. In the drawing of such a fleet, the agents can be dragged to where they read best. After a run, **Show a run** marks which agents ran and how they ended.
 

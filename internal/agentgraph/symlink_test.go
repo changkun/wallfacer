@@ -48,9 +48,9 @@ func TestRunAgentRejectsFileToolSymlinkEscape(t *testing.T) {
 	defer model.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	_, err := agentgraph.RunAgent(ctx, "symlink-run", agentgraph.ModelConfig{
+	_, err := agentgraph.RunAgent(ctx, agentgraph.Work{ID: "symlink-run", Model: agentgraph.ModelConfig{
 		Mode: agentgraph.ModelModeLux, BaseURL: model.URL, APIKey: "test-key", Model: "test",
-	}, "reader", "", "read the file", worktree, nil)
+	}, Prompt: "read the file", Dir: worktree}, "reader", "")
 	if err != nil {
 		t.Fatal(err)
 	}

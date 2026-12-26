@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 
+	"latere.ai/x/wallfacer/internal/agentgraph"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
@@ -81,6 +82,9 @@ func classifyFailure(err error) store.FailureCategory {
 	if errors.Is(err, context.DeadlineExceeded) {
 		return store.FailureCategoryTimeout
 	}
+	if errors.Is(err, agentgraph.ErrNoModelCredential) {
+		return store.FailureCategoryModelCredential
+	}
 	if _, ok := errors.AsType[*agentError](err); ok {
 		return store.FailureCategoryAgentError
 	}
@@ -135,7 +139,14 @@ func (r *Runner) failTask(t taskRecord, f failure) {
 		t.endTest()
 	}
 	category := cmp.Or(f.category, classifyFailure(f.err))
-	text := cmp.Or(f.text, failureText(f.err))
+	event := failureEvent(f.err)
+	if f.text != "" {
+		event["error"] = f.text
+	}
+	if f.detail != "" {
+		event["detail"] = f.detail
+	}
+	text := event["error"]
 	t.failsFor(category)
 	if !f.keep {
 		session := f.session
@@ -144,19 +155,28 @@ func (r *Runner) failTask(t taskRecord, f failure) {
 		}
 		t.setResult(text, session, f.stop, cmp.Or(f.turns, task.Turns))
 	}
-	event := map[string]string{"error": text}
-	if f.detail != "" {
-		event["detail"] = f.detail
-	}
 	t.event(store.EventTypeError, event)
 	_ = t.move(store.TaskStatusFailed, store.TriggerSystem) // logged
 }
 
-// failureText is an error as the user reads it. An agent's own words need no
-// name in front of them.
-func failureText(err error) string {
-	if e, ok := errors.AsType[*agentError](err); ok && e.text != "" {
-		return e.text
+// failureEvent is an error on the timeline.
+func failureEvent(err error) map[string]string {
+	text, detail := failureText(err)
+	event := map[string]string{"error": text}
+	if detail != "" {
+		event["detail"] = detail
 	}
-	return err.Error()
+	return event
+}
+
+// failureText is an error as the user reads it, with the cause beside it where the user can do
+// without. An agent's own words need no name in front of them.
+func failureText(err error) (text, detail string) {
+	if errors.Is(err, agentgraph.ErrNoModelCredential) {
+		return harness.ToposCredentialRequired, err.Error()
+	}
+	if e, ok := errors.AsType[*agentError](err); ok && e.text != "" {
+		return e.text, ""
+	}
+	return err.Error(), ""
 }

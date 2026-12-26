@@ -28,7 +28,8 @@ func (r *Runner) CheckAccount(ctx context.Context, account harness.Account, envF
 	})
 	if err != nil {
 		if e, ok := errors.AsType[*agentError](err); ok {
-			return AccountCheck{}, errors.New(failureText(e))
+			text, _ := failureText(e)
+			return AccountCheck{}, errors.New(text)
 		}
 		return AccountCheck{}, err
 	}

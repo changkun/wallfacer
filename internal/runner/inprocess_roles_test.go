@@ -162,16 +162,12 @@ func readBytes(t *testing.T, path string) []byte {
 }
 
 // TestRunTestRun_ToposPinnedTask asserts a test run of a topos-pinned task
-// reaches a verdict. Verification needs a subprocess harness, so the testing
-// role falls back to the configured default one; the test oversight that
-// follows is prompt-only and runs in-process.
+// reaches a verdict: the harness that did the work tests it, like every other.
 func TestRunTestRun_ToposPinnedTask(t *testing.T) {
 	t.Parallel()
 	repo := NewRepo(t)
-	testOutput := `{"result":"All checks passed. **PASS**","session_id":"test-sess","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.001}`
-	cmd := fakeCmdScript(t, testOutput, 0)
-	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
-	envFile, _ := scriptedModel(t, `{"phases":[{"timestamp":"2024-01-15T10:00:00Z","title":"Ran the tests","summary":"All passed","tools_used":["Bash"],"actions":["go test"]}]}`)
+	s, r := setupRunnerWithCmd(t, []string{repo}, fakeCmdScript(t, "", 1)) // a program would fail
+	envFile, _ := scriptedModel(t, "**PASS**\n"+`{"phases":[{"timestamp":"2024-01-15T10:00:00Z","title":"Ran the tests","summary":"All passed","tools_used":["Bash"],"actions":["go test"]}]}`)
 	r.envFile = envFile
 	ctx := context.Background()
 	task := newToposPinnedTask(t, s, "verify the health endpoint")

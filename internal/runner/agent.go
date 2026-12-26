@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/agentgraph"
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
@@ -62,6 +63,10 @@ type runAgentOpts struct {
 	Launched func(executor.Handle)
 	// Breaker keeps the agent from starting while launches keep failing.
 	Breaker *circuitbreaker.Breaker
+	// Fleet has the agents of an agentic flow do the work, which hand it to each other. They
+	// run in this process, and Told gets what happens there.
+	Fleet *flow.Flow
+	Told  func(agentgraph.Event)
 }
 
 // agentResult is what a run left. A failed run has one as well when its
@@ -71,7 +76,8 @@ type agentResult struct {
 	Parsed    any
 	RawStdout []byte
 	RawStderr []byte
-	Events    []byte // what the agent did, see [harness.Listen]
+	Events    []byte            // what the agent did, see [harness.Listen]
+	Graph     *agentgraph.Trace // of agents that run in this process
 }
 
 // agentOutput is what an agent has said, and the harness that it ran on.
@@ -105,6 +111,8 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 		events:   opts.Events,
 		launched: opts.Launched,
 		breaker:  opts.Breaker,
+		fleet:    opts.Fleet,
+		told:     opts.Told,
 	}
 	if opts.Writable != "" {
 		run.writable = []string{opts.Writable}
@@ -148,6 +156,9 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 			r.recordUsage(task.ID, activity, opts.Turn, res.Output)
 		}
 		return res, err
+	}
+	if opts.Fleet != nil {
+		return attempt(on) // no other harness has fleets, and its answer is not parsed
 	}
 	res, err := withRelief(settings.Computer(), on, need, attempt, func(from, to harness.Provider) {
 		logger.Runner.Warn("an account is at its limit; another one takes over", "role", role.Slug, "agent", run.name, "account", from.Account, "next", to.Account)
@@ -225,6 +236,8 @@ type agentRun struct {
 	events   io.Writer
 	launched func(executor.Handle)
 	breaker  *circuitbreaker.Breaker
+	fleet    *flow.Flow // see runAgentOpts
+	told     func(agentgraph.Event)
 }
 
 // runOn runs the agent on a pick and returns when it has ended. The error
@@ -310,25 +323,6 @@ func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*age
 // tee returns a writer to those of the writers that there are.
 func tee(writers ...io.Writer) io.Writer {
 	return io.MultiWriter(slices.DeleteFunc(writers, func(w io.Writer) bool { return w == nil })...)
-}
-
-// runInProcess runs an agent on the harness that is a part of this program. It
-// can only answer a prompt here; a task that works in its folders on this
-// harness does not come through a role (see agentic.go). Such a run reports no
-// tokens.
-func (r *Runner) runInProcess(ctx context.Context, on harness.Pick, run agentRun) (*agentResult, error) {
-	if run.dir != "" && !run.anywhere {
-		return nil, fmt.Errorf("%s: harness %q runs in-process and cannot run a role that works in the workspace", run.role, on.Harness)
-	}
-	cfg, err := r.agenticModelConfig(on.Model)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", run.role, err)
-	}
-	res, err := agentgraph.RunAgent(ctx, run.name, cfg, run.role, "", run.prompt, "", nil)
-	if err != nil {
-		return nil, fmt.Errorf("%s: in-process run: %w", run.role, err)
-	}
-	return &agentResult{Output: &agentOutput{Output: harness.Output{Answer: res.Final, StopReason: "end_turn", Ended: true, Read: true}, On: on.Harness}}, nil
 }
 
 // processSpec describes the process of a run on a pick.

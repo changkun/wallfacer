@@ -66,17 +66,16 @@ Of the statuses, a request can set three: `in_progress` starts a task from the b
 
 ## A Run
 
-A run starts when a task goes to `in_progress`. It ends in `waiting` or `failed`, or in `done` for a run in the server's own process. It never merges the work of an agent that runs as a separate program. That happens later, when a person marks the task as done or the automation submits it.
+A run starts when a task goes to `in_progress`. It ends in `waiting` or `failed`, and never merges the work. That happens later, when a person marks the task as done or the automation submits it.
 
-`Runner.Run` reads the task and chooses one of three ways:
+`Runner.Run` reads the task and chooses one of two ways:
 
 | Way | When | What runs |
 |---|---|---|
-| `takeTurns` | the task uses the usual fleet, `implement`, and every test | one agent, turn after turn |
+| `takeTurns` | the task uses the usual fleet, `implement`, or an agentic one, and every test | one agent, or an [agentic fleet](agent-graph-runtime.md#agents-inside-the-server) as one, turn after turn |
 | `runSteps` | another fleet | the agents of the fleet in the order that the fleet gives |
-| `runInProcess` | an agentic fleet, or the harness `topos` | agents inside the server's process, see [Agents, Fleets and Harnesses](agent-graph-runtime.md) |
 
-The rest of this section is about the first two. The time limit of the task, 60 minutes unless it is set, is for one run. A run that is started later has the full time again.
+The time limit of the task, 60 minutes unless it is set, is for one run. A run that is started later has the full time again.
 
 ### Before the Agent Starts
 

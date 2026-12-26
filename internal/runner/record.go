@@ -99,11 +99,6 @@ func (t taskRecord) landedIn(folder string, got store.LandedCommits) error {
 	return t.store.LandedIn(t.ctx, t.id, folder, got)
 }
 
-// accept has the work land without a person, for a run that decides itself.
-func (t taskRecord) accept() {
-	t.check("that the work is accepted", t.store.Accept(t.ctx, t.id, "", store.TriggerSystem))
-}
-
 // testedOn stores what the work is built on that a test is about to see, by
 // repository.
 func (t taskRecord) testedOn(on map[string]string) {

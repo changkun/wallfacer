@@ -117,11 +117,21 @@ func TestPrograms(t *testing.T) {
 			SessionID: "7f1c0e2a-3b4d-4a5e-9c6f-1a2b3c4d5e6f", StopReason: "stop", Model: "claude-sonnet-4-5",
 			Usage: Usage{InputTokens: 2520, OutputTokens: 98, CacheReadTokens: 1200, CacheCreationTokens: 12},
 		}}},
+		Topos: {{"run.ndjson", []string{
+			"system_init",
+			"assistant: Let me look.",
+			`tool_start Bash {"command":"ls"}`,
+			"tool_end Bash",
+			`tool_start Read {"path":"nope"}`,
+			"tool_end Readfailed: open nope: no such file or directory",
+			"assistant: There is one file.",
+			"result: There is one file.",
+		}, Output{
+			StopReason: "end_turn", Model: "claude-sonnet-4-6",
+			Usage: Usage{InputTokens: 30, OutputTokens: 8, CacheReadTokens: 7, CacheCreationTokens: 2, CostUSD: 0.0015},
+		}}},
 	}
 	for _, id := range All() {
-		if InProcess(id) {
-			continue
-		}
 		if len(recordings[id]) == 0 {
 			t.Errorf("%s has no recording", id)
 		}

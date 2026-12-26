@@ -69,29 +69,29 @@ The built-in fleet `implement` does not go through this code, although it lists 
 
 ## Agents inside the server
 
-Topos (`latere.ai/x/topos`) is a library that runs agents in the server's own process and talks to the model directly. It is used in two cases only, both chosen by the user: a fleet that is marked `agentic`, and a task of the usual fleet on the harness `topos`. This path is experimental. `runInProcess` in `internal/runner/agentic.go` does the work.
+Topos (`latere.ai/x/topos`) is a library that runs agents in the server's own process and talks to the model directly. For the rest of the server it is one more harness: `runInProcess` in `internal/runner/agentic.go` is what `runOn` calls for it in place of starting a program. A run on it is a turn like every other one. Its work waits for the person, feedback starts another turn, and a test, the budget, the summary and the landing do not know the difference. This path is experimental, and a task gets it in two cases only: its fleet is marked `agentic`, or an older task or setting names the harness `topos`.
 
-In an agentic fleet the first agent gets the task. Without `dynamic`, the others follow in the order of the list. With it, an agent hands work on by itself: only the first one may do so, or every agent when `topology` is `mesh`, to a depth of `max_handoff_depth` (3 when it is 0). `optional`, `run_in_parallel_with` and the harness of an agent have no meaning here. The built-in agents have no text of their own on this path, so one of them in an agentic fleet gets only the prompt.
+In an agentic fleet the first agent gets the task. Without `dynamic`, the others follow in the order of the list. With it, an agent hands work on by itself: only the first one may do so, or every agent when `topology` is `mesh`, to a depth of `max_handoff_depth` (3 when it is 0). `optional`, `run_in_parallel_with` and the model of an agent have no meaning here: all of them run on that of the task. The built-in agents have no text of their own on this path, so one of them in an agentic fleet gets only the prompt. The whole fleet is one turn. A test of its work is a single agent, which runs on what the settings say for tests.
 
-It differs from the other runs in ways that matter:
+What is different from the program of an account:
 
-- **There is no stop for review.** When the agents have finished, the work is committed and merged at once and the task is done, without a test.
-- **Cancelling does not reach the agents.** The task is cancelled and its working copy is removed, but the run goes on until it ends by itself or reaches the time limit.
-- It has no sessions, no MCP servers, no summary while it runs, and reports no tokens.
-- A test of a task on `topos` runs on another harness, because a test needs a process.
+- It cannot go on with a session, so every turn gets the whole request again. A chat needs one and never runs here.
+- Its agents have tools to read, to search and to write files and to run a command. There are no MCP servers and no search in the web. This is why work goes to a program when nobody has named Topos (`Abilities.Works`).
+- Commands of the agents start with an empty environment. `tellVariables` writes what the runner sets for a run, such as the folder of the task, at the end of the prompt.
+- An agent that works in no folder, such as the one for titles or for a [note](notes.md), gets no tools.
 
 ### The model
 
 The run uses `ANTHROPIC_API_KEY` and `CLAUDE_DEFAULT_MODEL` from the `.env` file. With `ANTHROPIC_BASE_URL` set, the requests go to a gateway at that address, called Lux, without the trailing `/anthropic` that Claude Code needs. Other credentials, such as the sign-in of Claude Code, do not work.
 
-Without a key the task fails before anything is set up, in the category `model_credential_missing`. Topos has a model for tests built in, which must never answer a real task. So every way into `internal/agentgraph` refuses a request without a key, and one that does not say where the model is. Tests use a small gateway with prepared answers from `internal/agentgraph/graphtest`.
+Without a key the turn fails before any agent runs, in the category `model_credential_missing`. Topos has a model for tests built in, which must never answer a real task. So every way into `internal/agentgraph` refuses a request without a key, and one that does not say where the model is. Tests use a small gateway with prepared answers from `internal/agentgraph/graphtest`.
 
 ### What the user sees
 
-While the agents work, what they say, hand on and use appears as events of the task with `source: "agentgraph"`. If they come faster than they can be stored, some are dropped, because the agents must not wait for the disk. At the end the server stores who took part and who gave work to whom in `Task.Trace`. The store treats it as plain text. `GET …/tasks/{id}/trace`, with `…` for the [address of the workspace](api-and-transport.md#the-address-of-a-workspace), returns it as nodes and edges, both empty for any other task.
+The library tells what the agents do. `internal/agentgraph` writes each of these events on a line of JSON, with a first line for the model and a last one for the answer and what all agents have used. That is the output of the run: it is stored and shown like the output of a program, and `harness.Topos` reads the common events from it.
+
+For a fleet the same events are also on the timeline of the task with `source: "agentgraph"`, where the graph takes them from. If they come faster than they can be stored, some are dropped there, because the agents must not wait for the disk. At the end the server stores who took part and who gave work to whom in `Task.Trace`. The store treats it as plain text. `GET …/tasks/{id}/trace`, with `…` for the [address of the workspace](api-and-transport.md#the-address-of-a-workspace), returns it as nodes and edges, both empty for any other task.
 
 ### The border to the library
 
 `internal/agentgraph` is the only package that runs Topos. It has types of its own for results and events, so the rest of the code does not depend on the library. `internal/adversarial` is the only one that uses its debate engine, for the [review](automation.md#review). `internal/agentgraph/boundary_test.go` fails when another package imports an inner part of the library.
-
-An agent that only reads its prompt, such as the one for titles or for a [note](notes.md), runs on Topos too when the task does, and gets no tools. One that works in the folders is refused there, so a step of a fixed fleet on `topos` fails.

@@ -94,13 +94,12 @@ func (x *taskRun) work() {
 	ctx, cancel := context.WithTimeout(x.r.shutdownCtx, taskTimeout(x.task))
 	defer cancel()
 
-	switch {
-	case x.inProcess():
-		x.runInProcess(ctx)
-	case x.flow.Slug != "implement" && !x.testing: // a test has one agent, whatever did the work
-		x.runSteps(ctx)
-	default:
+	// Agents that hand work to each other do it as one, and a test has one agent, whatever did
+	// the work.
+	if x.flow.Slug == "implement" || x.flow.Agentic || x.testing {
 		x.takeTurns(ctx)
+	} else {
+		x.runSteps(ctx)
 	}
 }
 
@@ -155,13 +154,6 @@ func taskTimeout(task *store.Task) time.Duration {
 	return time.Duration(task.Timeout) * time.Minute
 }
 
-// inProcess reports whether agents of this process do the work: those of an
-// agentic flow, or the one of a harness that has no command of its own. A test
-// of such a task needs turns, and runs on another harness.
-func (x *taskRun) inProcess() bool {
-	return x.flow.Agentic || !x.testing && x.flow.Slug == "implement" && harness.InProcess(x.on.Harness)
-}
-
 // setUp prepares the task's worktrees and has its work summarized while it goes
 // on. It reports false when the task has failed because of that. finish cleans
 // up after the run.
@@ -193,7 +185,7 @@ func (x *taskRun) setUp(ctx context.Context) (finish func(), ok bool) {
 	}, true
 }
 
-// takeTurns runs the task's agent until it has an answer or fails.
+// takeTurns runs the task's agent, or its agentic fleet, until it has an answer or fails.
 func (x *taskRun) takeTurns(ctx context.Context) {
 	finish, ok := x.setUp(ctx)
 	if !ok {
@@ -288,7 +280,17 @@ func (x *taskRun) launch(ctx context.Context) (*agentResult, error) {
 	}
 	x.connect(&opts)
 	defer x.span("agent_turn", label)()
-	return x.r.runTaskAgent(ctx, role, x.task, x.prompt, opts)
+	if !x.flow.Agentic || x.testing {
+		return x.r.runTaskAgent(ctx, role, x.task, x.prompt, opts)
+	}
+	told, done := x.watchFleet()
+	defer done()
+	opts.Fleet, opts.Told = &x.flow, told
+	res, err := x.r.runTaskAgent(ctx, role, x.task, x.prompt, opts)
+	if err == nil {
+		x.keepGraph(res.Graph)
+	}
+	return res, err
 }
 
 // connect tells an agent where the other tasks are described and, unless it tests,

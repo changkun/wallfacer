@@ -4,13 +4,11 @@
 package agentgraph
 
 import (
-	"context"
 	"errors"
 	"fmt"
 
 	"latere.ai/x/topos"
 
-	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/flow"
 )
 
@@ -98,45 +96,4 @@ func runOptions(sessionID string, c ModelConfig, f flow.Flow) (topos.Options, er
 		Model:           model,
 		MaxHandoffDepth: f.MaxHandoffDepth,
 	}, nil
-}
-
-// RunFlowWithModel runs a flow through the agent-graph runtime using the model
-// the config selects, returning a topos-free Result. A config without a
-// credential returns ErrNoModelCredential before anything runs. sessionID seeds
-// the run id so trace node ids (<session>/<agent>) are stable.
-//
-// When worktree is non-empty, the local sandbox runs tools in that directory.
-// Options.Sandbox remains nil; sharing wallfacer's executor.Backend through a
-// topos.Sandbox adapter is future work.
-func RunFlowWithModel(ctx context.Context, sessionID string, c ModelConfig, f flow.Flow, reg *agents.Registry, prompt, worktree string, onEvent func(Event)) (Result, error) {
-	opts, err := runOptions(sessionID, c, f)
-	if err != nil {
-		return Result{}, err
-	}
-	if worktree != "" {
-		opts.Workdir = worktree
-	}
-	if onEvent != nil {
-		// Bridge topos's observer to a topos-free Event so only this seam
-		// names a topos type. The callback runs synchronously on the run's
-		// goroutine(s); the host's onEvent must be non-blocking.
-		opts.Observer = func(e topos.Event) { onEvent(toEvent(e)) }
-	}
-	res, err := RunFlow(ctx, opts, f, reg, prompt)
-	if err != nil {
-		return Result{}, err
-	}
-	return toResult(res), nil
-}
-
-// toEvent converts a topos.Event into the topos-free Event. Node is the
-// event's topos SessionID, which equals the emitting agent's trace node id.
-func toEvent(e topos.Event) Event {
-	return Event{
-		Name:        e.Name,
-		Node:        e.SessionID,
-		AgentID:     e.AgentID,
-		At:          e.At,
-		PayloadJSON: e.PayloadJSON,
-	}
 }

@@ -64,7 +64,7 @@ func (c Choice) Named() string {
 // Need is what a piece of work asks of a harness.
 type Need struct {
 	Works    bool // it is the work on a task, see [Abilities]
-	Turns    bool // it goes on after an answer, as a test and a chat do
+	Turns    bool // it goes on after an answer, as a chat does
 	Toolless bool // it has text of strangers to read, so a harness that needs no tool is better
 	Small    bool // the smaller model of an account will do
 }
@@ -113,6 +113,12 @@ func (c Computer) Stay(id ID, chosen Choice, need Need) (Pick, error) {
 		}
 	}
 	return c.named(chosen, need)
+}
+
+// Fleet returns what runs agents that hand work to each other, which only one harness can.
+func (c Computer) Fleet(chosen Choice) Pick {
+	on, _ := c.Stay(Topos, chosen, Need{})
+	return on
 }
 
 // settle puts the default in the place of no choice.

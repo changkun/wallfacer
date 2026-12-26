@@ -4,7 +4,6 @@
 package agentgraph_test
 
 import (
-	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -163,18 +162,15 @@ func TestFromFlow_Errors(t *testing.T) {
 	}
 }
 
-// TestRunFlowWithModel_ObserverReceivesEvents proves the observer seam: a run
+// TestRunFleet_ObserverReceivesEvents proves the observer seam: a run
 // delivers live trace events (lifecycle, per-turn assistant text, tool use) to
 // the host callback, and each event's Node joins to a trace node.
-func TestRunFlowWithModel_ObserverReceivesEvents(t *testing.T) {
+func TestRunFleet_ObserverReceivesEvents(t *testing.T) {
 	reg, f := twoAgentFixture()
 	var got []agentgraph.Event
-	res, err := agentgraph.RunFlowWithModel(
-		context.Background(), "run-obs", testModel(t), f, reg, "do the thing", "",
-		func(ev agentgraph.Event) { got = append(got, ev) },
-	)
+	res, err := agentgraph.RunFleet(t.Context(), agentgraph.Work{ID: "run-obs", Model: testModel(t), Prompt: "do the thing", Dir: t.TempDir(), Told: func(ev agentgraph.Event) { got = append(got, ev) }}, f, reg)
 	if err != nil {
-		t.Fatalf("RunFlowWithModel: %v", err)
+		t.Fatalf("RunFleet: %v", err)
 	}
 	if len(got) == 0 {
 		t.Fatal("observer received no events")
@@ -209,10 +205,7 @@ func TestRunFlowWithModel_ObserverReceivesEvents(t *testing.T) {
 // status done), no edges, and live observer events that join to that node.
 func TestRunAgent_SingleNode(t *testing.T) {
 	var got []agentgraph.Event
-	res, err := agentgraph.RunAgent(
-		context.Background(), "run-native", testModel(t), "implement", "you implement", "do the thing", "",
-		func(ev agentgraph.Event) { got = append(got, ev) },
-	)
+	res, err := agentgraph.RunAgent(t.Context(), agentgraph.Work{ID: "run-native", Model: testModel(t), Prompt: "do the thing", Dir: t.TempDir(), Told: func(ev agentgraph.Event) { got = append(got, ev) }}, "implement", "you implement")
 	if err != nil {
 		t.Fatalf("RunAgent: %v", err)
 	}
@@ -254,9 +247,7 @@ func TestRunAgent_SingleNode(t *testing.T) {
 // Options.Workdir).
 func TestRunAgent_WithWorktreeExecutesInRepo(t *testing.T) {
 	worktree := t.TempDir()
-	_, err := agentgraph.RunAgent(
-		context.Background(), "run-wt", testModel(t), "implement", "", "hi > marker.txt", worktree, nil,
-	)
+	_, err := agentgraph.RunAgent(t.Context(), agentgraph.Work{ID: "run-wt", Model: testModel(t), Prompt: "hi > marker.txt", Dir: worktree}, "implement", "")
 	if err != nil {
 		t.Fatalf("RunAgent with worktree: %v", err)
 	}
@@ -269,15 +260,12 @@ func TestRunAgent_WithWorktreeExecutesInRepo(t *testing.T) {
 	}
 }
 
-func TestRunFlowWithModel_WithWorktreeExecutesInRepo(t *testing.T) {
+func TestRunFleet_WithWorktreeExecutesInRepo(t *testing.T) {
 	worktree := t.TempDir()
 	reg, f := twoAgentFixture()
-	_, err := agentgraph.RunFlowWithModel(
-		context.Background(), "run-flow-wt", testModel(t), f, reg,
-		"flow change > marker.txt", worktree, nil,
-	)
+	_, err := agentgraph.RunFleet(t.Context(), agentgraph.Work{ID: "run-flow-wt", Model: testModel(t), Prompt: "flow change > marker.txt", Dir: worktree}, f, reg)
 	if err != nil {
-		t.Fatalf("RunFlowWithModel with worktree: %v", err)
+		t.Fatalf("RunFleet with worktree: %v", err)
 	}
 	got, err := os.ReadFile(filepath.Join(worktree, "marker.txt"))
 	if err != nil {
@@ -291,7 +279,7 @@ func TestRunFlowWithModel_WithWorktreeExecutesInRepo(t *testing.T) {
 // TestRunAgent_DefaultName falls back to a stable node name when none is given,
 // and works with a nil observer.
 func TestRunAgent_DefaultName(t *testing.T) {
-	res, err := agentgraph.RunAgent(context.Background(), "run-x", testModel(t), "", "", "hi", "", nil)
+	res, err := agentgraph.RunAgent(t.Context(), agentgraph.Work{ID: "run-x", Model: testModel(t), Prompt: "hi", Dir: t.TempDir()}, "", "")
 	if err != nil {
 		t.Fatalf("RunAgent: %v", err)
 	}
@@ -300,14 +288,14 @@ func TestRunAgent_DefaultName(t *testing.T) {
 	}
 }
 
-// TestRunFlowWithModel_Chain exercises the full headless path with the deterministic test
+// TestRunFleet_Chain exercises the full headless path with the deterministic test
 // model: a two-agent pinned chain produces a trace with two nodes joined by a
 // single "next" edge, and a non-empty final text.
-func TestRunFlowWithModel_Chain(t *testing.T) {
+func TestRunFleet_Chain(t *testing.T) {
 	reg, f := twoAgentFixture()
-	res, err := agentgraph.RunFlowWithModel(context.Background(), "run-x", testModel(t), f, reg, "do the thing", "", nil)
+	res, err := agentgraph.RunFleet(t.Context(), agentgraph.Work{ID: "run-x", Model: testModel(t), Prompt: "do the thing", Dir: t.TempDir()}, f, reg)
 	if err != nil {
-		t.Fatalf("RunFlowWithModel: %v", err)
+		t.Fatalf("RunFleet: %v", err)
 	}
 	if res.Final == "" {
 		t.Error("final text is empty")

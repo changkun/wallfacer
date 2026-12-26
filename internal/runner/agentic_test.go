@@ -12,6 +12,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -128,295 +130,149 @@ func TestAgenticModelConfig(t *testing.T) {
 	})
 }
 
-// TestRun_InProcessWorkWaitsForAnAnswer checks that work which lands by itself does
-// not do so while one of its agents waits for another task.
-func TestRun_InProcessWorkWaitsForAnAnswer(t *testing.T) {
-	t.Parallel()
-	r, _, s := newAgentTestRunner(t)
+// inProcess returns a store and a runner for tasks whose agents run in this process, with the
+// fleet "pair" of two. For the agents that do not, there is the program that cmd stands for.
+func inProcess(t *testing.T, cmd agentCmd, repo string) (*store.Store, *Runner) {
+	t.Helper()
+	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
 	r.envFile = writeEnvFile(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+graphtest.ServeModel(t)+"\n")
-	add := func(prompt string) *store.Task {
-		task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: prompt, Timeout: 5, Sandbox: harness.Topos})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return task
+	r.agents = catalogOf(agents.NewRegistry(
+		agents.Role{Slug: "ag-planner", Title: "Planner", PromptTmpl: "you plan"},
+		agents.Role{Slug: "ag-builder", Title: "Builder", PromptTmpl: "you build"},
+	))
+	r.flows = withFlows(flow.Flow{
+		Slug: "pair", Name: "Pair", Agentic: true,
+		Steps: []flow.Step{{AgentSlug: "ag-planner"}, {AgentSlug: "ag-builder"}},
+	})
+	return s, r
+}
+
+// TestRun_InProcess checks that the work of agents in this process is a task like every other
+// one: it waits for its person, goes on with what they say, shows its steps and what it has
+// used, and lands when they accept it.
+func TestRun_InProcess(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		opts   store.TaskCreateOptions
+		agents []string // in the graph of the fleet
+	}{
+		"one agent": {store.TaskCreateOptions{Sandbox: harness.Topos}, nil},
+		"a fleet":   {store.TaskCreateOptions{FlowID: "pair"}, []string{"ag-planner", "ag-builder"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			repo := NewRepo(t)
+			s, r := inProcess(t, fakeCmdScript(t, "", 1), repo) // a program would fail
+			opts := tc.opts
+			opts.Prompt, opts.Timeout = "first > one.txt", 5
+			task, err := s.CreateTaskWithOptions(t.Context(), opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			run := func() *store.Task {
+				t.Helper()
+				r.Run(task.ID)
+				got, err := s.GetTask(t.Context(), task.ID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return got
+			}
+
+			if err := s.UpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress); err != nil {
+				t.Fatal(err)
+			}
+			got := run()
+			if got.Status != store.TaskStatusWaiting || got.Turns != 1 || got.Result == nil || *got.Result != "The command ran." {
+				t.Fatalf("status %s after turn %d with result %v, want the work to wait with its answer", got.Status, got.Turns, got.Result)
+			}
+			if _, err := os.Stat(filepath.Join(repo, "one.txt")); err == nil {
+				t.Error("the work is in the repository before anybody has accepted it")
+			}
+			// Every agent asks the model twice: 10 and 20 tokens in, 5 and 3 out.
+			if each := max(1, len(tc.agents)); got.Usage.InputTokens != 30*each || got.Usage.OutputTokens != 8*each {
+				t.Errorf("use = %+v, want that of %d agents", got.Usage, each)
+			}
+			written, err := s.TurnEvents(t.Context(), task.ID, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var steps []string
+			for e := range harness.ReadEvents(written) {
+				step := string(e.Kind)
+				if e.Tool != nil {
+					command, _, _ := strings.Cut(e.Tool.On(), "\n") // the model echoes the whole prompt
+					step += " " + e.Tool.Name + " " + command
+					if !strings.Contains(e.Tool.On(), "WALLFACER_TASK_DIR="+string(r.folderOf(task.ID))) {
+						t.Errorf("the agent is not told where its folder is: %s", e.Tool.On())
+					}
+				}
+				steps = append(steps, step)
+			}
+			one := []string{"assistant", "tool_start Bash echo first > one.txt", "tool_end Bash echo first > one.txt", "assistant"}
+			want := append([]string{"system_init"}, slices.Repeat(one, max(1, len(tc.agents)))...)
+			if want = append(want, "result"); !slices.Equal(steps, want) {
+				t.Errorf("steps = %q, want %q", steps, want)
+			}
+			var graph agentgraph.Trace
+			if got.Trace != nil {
+				if err := json.Unmarshal([]byte(*got.Trace), &graph, jsonopt.Read); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var took []string
+			for _, n := range graph.Nodes {
+				took = append(took, n.Name)
+			}
+			if !slices.Equal(took, tc.agents) || len(graph.Edges) != max(0, len(tc.agents)-1) {
+				t.Errorf("graph = %+v, want the agents %q", graph, tc.agents)
+			}
+
+			if _, err := s.Post(t.Context(), task.ID, store.Message{ID: uuid.New(), Text: "Go on"}); err != nil {
+				t.Fatal(err)
+			}
+			if got = run(); got.Status != store.TaskStatusWaiting || got.Turns != 2 {
+				t.Fatalf("status %s after turn %d, want it to wait again", got.Status, got.Turns)
+			}
+			landWork(t, s, r, task.ID, store.TaskStatusDone)
+			if _, err := os.Stat(filepath.Join(repo, "one.txt")); err != nil {
+				t.Errorf("the accepted work is not in the repository: %v", err)
+			}
+		})
 	}
-	task, other := add("native topos task"), add("another one")
-	folder := r.folderOf(task.ID)
-	if err := folder.make(); err != nil {
+}
+
+// TestTest_Fleet checks that the work of a fleet is tested by the agent for tests. The fleet
+// itself does not do its work once more.
+func TestTest_Fleet(t *testing.T) {
+	t.Parallel()
+	repo := NewRepo(t)
+	s, r := inProcess(t, fakeCmdScript(t, `{"type":"result","result":"All checks passed. **PASS**","session_id":"test"}`, 0), repo)
+	task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "first > one.txt", Timeout: 5, FlowID: "pair"})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(folder.outbox(), "q.md"), []byte("to: "+other.ID.String()[:8]+"\nasks: yes\n\nWhich name?"), 0o600); err != nil {
+	if err := errors.Join(
+		s.UpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress),
+		s.UpdateTaskTestRun(t.Context(), task.ID, true, ""),
+	); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.UpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
-	r.Run(task.ID) // the background takes no more work once it was waited for
+	r.Test(task.ID, "Check the work.")
 	got, err := s.GetTask(t.Context(), task.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Status != store.TaskStatusWaiting || len(got.Asked) != 1 {
-		t.Fatalf("status %s, open questions %+v, want the work to wait", got.Status, got.Asked)
-	}
-
-	id := got.Asked[0].ID
-	if err := s.Send(t.Context(), other.ID, task.ID, store.Message{ID: uuid.New(), Text: "Find", Answers: id}); err != nil {
-		t.Fatal(err)
-	}
-	if goesOn, err := s.Wake(t.Context(), task.ID, func(t *store.Task) bool { return t.IsAsked(5) }); err != nil || !goesOn {
-		t.Fatalf("the task goes on: %v, %v", goesOn, err)
-	}
-	r.Run(task.ID)
-	r.backgroundWg.Wait()
-	s.WaitCompaction()
-	if got, err = s.GetTask(t.Context(), task.ID); err != nil || got.Status != store.TaskStatusDone {
-		t.Errorf("status %v, %v, want the work to land after the answer", got.Status, err)
-	}
-}
-
-// TestRun_AgenticFlowReachesDoneWithTrace dispatches a task whose resolved
-// flow is marked Agentic. The runner must route it through the topos
-// agent-graph runtime (with the deterministic test model), reach done via the
-// normal state machine, record the final text, and persist a trace graph with
-// the expected two-node / one-next-edge shape. No process is started.
-// TestRun_NativeToposHarnessReachesDoneInProcess covers the native-harness
-// dispatch: a plain implement-path task pinned to the topos harness runs
-// in-process as a single topos agent (zero agent launches), reaches done, and
-// persists a one-node trace (no delegation edges). End-to-end worktree
-// execution (the agent's tools running in the worktree via topos Options.Workdir)
-// is proven directly at the agentgraph layer by TestRunAgent_WithWorktreeExecutesInRepo,
-// since this runner harness does not provision a workspace.
-func TestRun_NativeToposHarnessReachesDoneInProcess(t *testing.T) {
-	t.Parallel()
-	r, backend, s := newAgentTestRunner(t)
-	r.envFile = writeEnvFile(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+graphtest.ServeModel(t)+"\n")
-
-	ctx := context.Background()
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt:  "native topos task",
-		Timeout: 5,
-		Sandbox: harness.Topos,
-	})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatalf("UpdateTaskStatus: %v", err)
-	}
-
-	r.Run(task.ID)
-	r.backgroundWg.Wait()
-	s.WaitCompaction()
-
-	updated, _ := s.GetTask(ctx, task.ID)
-	if updated.Status != store.TaskStatusDone {
-		t.Fatalf("status = %q, want done", updated.Status)
-	}
-	if updated.Result == nil || *updated.Result == "" {
-		t.Error("result was not recorded")
-	}
-	// The native harness runs in-process via topos; it must not launch an agent.
-	if n := len(filterTaskCalls(backend.launched())); n != 0 {
-		t.Errorf("expected 0 agent launches for the native topos harness, got %d", n)
-	}
-
-	if updated.Trace == nil {
-		t.Fatal("trace was not persisted")
-	}
-	var lin agentgraph.Trace
-	if err := json.Unmarshal([]byte(*updated.Trace), &lin, jsonopt.Read); err != nil {
-		t.Fatalf("unmarshal trace: %v", err)
-	}
-	if len(lin.Nodes) != 1 {
-		t.Fatalf("trace nodes = %+v, want 1 (single agent)", lin.Nodes)
-	}
-	if lin.Nodes[0].Name != "implement" {
-		t.Errorf("node name = %q, want implement", lin.Nodes[0].Name)
-	}
-	if len(lin.Edges) != 0 {
-		t.Errorf("trace edges = %+v, want none (no delegation)", lin.Edges)
-	}
-}
-
-func TestRun_AgenticFlowReachesDoneWithTrace(t *testing.T) {
-	t.Parallel()
-	r, backend, s := newAgentTestRunner(t)
-	r.envFile = writeEnvFile(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+graphtest.ServeModel(t)+"\n")
-	r.agents = catalogOf(agents.NewRegistry(
-		agents.Role{Slug: "ag-planner", Title: "Planner", PromptTmpl: "you plan"},
-		agents.Role{Slug: "ag-builder", Title: "Builder", PromptTmpl: "you build"},
-	))
-	r.flows = withFlows(flow.Flow{
-		Slug:    "agentic-pair",
-		Name:    "Agentic Pair",
-		Agentic: true,
-		Steps:   []flow.Step{{AgentSlug: "ag-planner"}, {AgentSlug: "ag-builder"}},
-	})
-
-	ctx := context.Background()
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt:  "agentic dispatch",
-		Timeout: 5,
-		FlowID:  "agentic-pair",
-	})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatalf("UpdateTaskStatus: %v", err)
-	}
-
-	r.Run(task.ID)
-	r.backgroundWg.Wait()
-	s.WaitCompaction()
-
-	updated, _ := s.GetTask(ctx, task.ID)
-	if updated.Status != store.TaskStatusDone {
-		t.Fatalf("status = %q, want done", updated.Status)
-	}
-	if updated.Result == nil || *updated.Result == "" {
-		t.Error("result was not recorded")
-	}
-	// The agentic path runs in-process via topos; it must not touch the
-	// backend at all.
-	if n := len(filterTaskCalls(backend.launched())); n != 0 {
-		t.Errorf("expected 0 agent launches for an agentic flow, got %d", n)
-	}
-
-	if updated.Trace == nil {
-		t.Fatal("trace was not persisted")
-	}
-	var lin agentgraph.Trace
-	if err := json.Unmarshal([]byte(*updated.Trace), &lin, jsonopt.Read); err != nil {
-		t.Fatalf("unmarshal trace: %v", err)
-	}
-	if len(lin.Nodes) != 2 {
-		t.Fatalf("trace nodes = %+v, want 2", lin.Nodes)
-	}
-	if lin.Nodes[0].Name != "ag-planner" || lin.Nodes[1].Name != "ag-builder" {
-		t.Errorf("node names = %q, %q; want ag-planner, ag-builder", lin.Nodes[0].Name, lin.Nodes[1].Name)
-	}
-	if len(lin.Edges) != 1 || lin.Edges[0].Kind != "next" {
-		t.Fatalf("trace edges = %+v, want one next edge", lin.Edges)
-	}
-}
-
-// TestRun_NativeToposHarnessCommitsWorktreeEdits is the regression guard for the
-// bug where the topos native path walked committing -> done without ever making
-// a git commit: the agent edited the worktree, but the state machine reported
-// success with the work uncommitted. With a real workspace repo and a prompt that
-// writes a file, the run must now produce a durable commit merged onto the repo's
-// default branch (the full commit pipeline stage -> commit -> rebase -> merge ->
-// cleanup, same as the subprocess implement path's auto-submit).
-func TestRun_NativeToposHarnessCommitsWorktreeEdits(t *testing.T) {
-	t.Parallel()
-	repo := NewRepo(t)
-	s, r := setupTestRunner(t, []string{repo})
-	r.envFile = writeEnvFile(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+graphtest.ServeModel(t)+"\n")
-	enableCommitMessageGeneration(t, r)
-	initialHash := gitRun(t, repo, "rev-parse", "HEAD")
-
-	ctx := context.Background()
-	// With this prompt the test model's scripted tool call writes
-	// topos-marker.txt into the worktree, standing in for an agent's edit.
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt:  "topos change > topos-marker.txt",
-		Timeout: 5,
-		Sandbox: harness.Topos,
-	})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatalf("UpdateTaskStatus: %v", err)
-	}
-
-	r.Run(task.ID)
-	r.backgroundWg.Wait()
-	s.WaitCompaction()
-
-	updated, _ := s.GetTask(ctx, task.ID)
-	if updated.Status != store.TaskStatusDone {
-		t.Fatalf("status = %q, want done", updated.Status)
-	}
-
-	// The full pipeline merges the worktree branch onto the default branch, so a
-	// new commit must exist on the repo itself (the worktree is cleaned up).
-	finalHash := gitRun(t, repo, "rev-parse", "HEAD")
-	if finalHash == initialHash {
-		t.Fatal("expected a new commit on the default branch, but HEAD is unchanged (topos run did not commit)")
-	}
-	if _, statErr := os.Stat(filepath.Join(repo, "topos-marker.txt")); statErr != nil {
-		t.Fatalf("agent's file was not committed onto the default branch: %v", statErr)
-	}
-	if len(updated.CommitHashes) == 0 {
-		t.Error("no commit hashes were recorded on the task")
-	}
-	commits, err := s.GetTaskCommits(task.ID)
-	if err != nil || len(commits) == 0 {
-		t.Fatalf("native execution lost commit history: %v", err)
-	}
-
-}
-
-func TestRun_AgenticFlowCommitsWorktreeEdits(t *testing.T) {
-	t.Parallel()
-	repo := NewRepo(t)
-	s, r := setupTestRunner(t, []string{repo})
-	r.envFile = writeEnvFile(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+graphtest.ServeModel(t)+"\n")
-	enableCommitMessageGeneration(t, r)
-	r.agents = catalogOf(agents.NewRegistry(
-		agents.Role{Slug: "ag-planner", Title: "Planner", PromptTmpl: "you plan"},
-		agents.Role{Slug: "ag-builder", Title: "Builder", PromptTmpl: "you build"},
-	))
-	r.flows = withFlows(flow.Flow{
-		Slug:    "agentic-pair",
-		Name:    "Agentic Pair",
-		Agentic: true,
-		Steps:   []flow.Step{{AgentSlug: "ag-planner"}, {AgentSlug: "ag-builder"}},
-	})
-	initialHash := gitRun(t, repo, "rev-parse", "HEAD")
-
-	ctx := context.Background()
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt:  "agentic change > agentic-marker.txt",
-		Timeout: 5,
-		FlowID:  "agentic-pair",
-	})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatalf("UpdateTaskStatus: %v", err)
-	}
-
-	r.Run(task.ID)
-	r.backgroundWg.Wait()
-	s.WaitCompaction()
-
-	updated, _ := s.GetTask(ctx, task.ID)
-	if updated.Status != store.TaskStatusDone {
-		t.Fatalf("status = %q, want done", updated.Status)
-	}
-	if finalHash := gitRun(t, repo, "rev-parse", "HEAD"); finalHash == initialHash {
-		t.Fatal("expected a new commit on the default branch, but HEAD is unchanged")
-	}
-	if _, statErr := os.Stat(filepath.Join(repo, "agentic-marker.txt")); statErr != nil {
-		t.Fatalf("agentic flow file was not committed onto the default branch: %v", statErr)
-	}
-	if len(updated.CommitHashes) == 0 {
-		t.Error("no commit hashes were recorded on the task")
+	if got.Status != store.TaskStatusWaiting || got.LastTestResult != "pass" || got.Trace != nil {
+		t.Errorf("status %s, test %q, graph %v, want a test of its own that passed", got.Status, got.LastTestResult, got.Trace)
 	}
 }
 
 // TestRun_ToposWithoutModelCredentialIsRefused covers both in-process paths (a
 // task pinned to the topos harness and a delegating fleet) on a runner with no
-// model credential configured. The run must be refused before anything is set
-// up: the task fails with the model-credential category and the fixed
-// sentence, the error event keeps the developer detail in its own field, no
-// worktree is created, and the workspace repository is untouched.
+// model credential configured. No agent runs: the task fails with the
+// model-credential category and the fixed sentence, the error event keeps the
+// developer detail in its own field, and the workspace repository is untouched.
 func TestRun_ToposWithoutModelCredentialIsRefused(t *testing.T) {
 	t.Parallel()
 	const wantSentence = harness.ToposCredentialRequired
@@ -493,11 +349,8 @@ func TestRun_ToposWithoutModelCredentialIsRefused(t *testing.T) {
 			if errEvents[0]["error"] != wantSentence {
 				t.Errorf("error event message = %q, want %q", errEvents[0]["error"], wantSentence)
 			}
-			if errEvents[0]["detail"] != agentgraph.ErrNoModelCredential.Error() {
+			if !strings.Contains(errEvents[0]["detail"], agentgraph.ErrNoModelCredential.Error()) {
 				t.Errorf("error event detail = %q, want %q", errEvents[0]["detail"], agentgraph.ErrNoModelCredential.Error())
-			}
-			if len(updated.WorktreePaths) != 0 {
-				t.Errorf("worktrees = %v, want none for a refused run", updated.WorktreePaths)
 			}
 			if finalHash := gitRun(t, repo, "rev-parse", "HEAD"); finalHash != initialHash {
 				t.Errorf("default branch moved from %s to %s; a refused run must not commit", initialHash, finalHash)
@@ -565,9 +418,6 @@ func TestRun_StopAgentsInProcess(t *testing.T) {
 	case <-time.After(20 * time.Second):
 		t.Fatal("the model was not asked")
 	}
-	if r.TaskLogReader(task.ID) != nil {
-		t.Error("the task has a live log, although its agents write none")
-	}
 	if err := s.CancelTask(t.Context(), task.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -580,29 +430,5 @@ func TestRun_StopAgentsInProcess(t *testing.T) {
 	r.backgroundWg.Wait()
 	if got, err := s.GetTask(t.Context(), task.ID); err != nil || got.Status != store.TaskStatusCancelled {
 		t.Errorf("status = %v, %v, want cancelled", got.Status, err)
-	}
-}
-
-// TestRun_AgentsInProcessLandTheirWork checks a fleet whose work cannot land: the
-// task waits with the reason, and keeps its answer.
-func TestRun_AgentsInProcessLandTheirWork(t *testing.T) {
-	t.Parallel()
-	repo := NewRepo(t)
-	s, r := setupTestRunner(t, []string{repo})
-	r.envFile = writeEnvFile(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+graphtest.ServeModel(t)+"\n")
-	enableCommitMessageGeneration(t, r)
-	task := newToposPinnedTask(t, s, "change > marker.txt")
-	if err := s.UpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
-	writeFakeFile(t, filepath.Join(repo, ".git"), "index.lock", "")
-	r.Run(task.ID)
-	r.backgroundWg.Wait()
-	got, err := s.GetTask(t.Context(), task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Status != store.TaskStatusWaiting || got.Landing == nil || got.Landing.Stop == nil || got.Result == nil || *got.Result == "" {
-		t.Errorf("status %s, landing %+v, result %v, want the reason and the answer", got.Status, got.Landing, got.Result)
 	}
 }

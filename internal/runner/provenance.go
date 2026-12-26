@@ -19,10 +19,9 @@ func (r *Runner) worksOn(task *store.Task, f flow.Flow, goesOn bool) harness.Pic
 	settings, own := r.settings(), ownChoice(task)
 	computer, chosen := settings.Computer(), cmp.Or(own, settings.ChoiceFor(activityImplementation))
 	if f.Agentic {
-		on, _ := computer.Stay(harness.Topos, chosen, harness.Need{}) // the run says what it lacks
-		return on
+		return computer.Fleet(chosen) // the run says what it lacks
 	}
-	need := harness.Need{Works: true, Turns: f.Slug != "implement"}
+	need := harness.Need{Works: true}
 	if before := task.Environment; goesOn && before != nil && before.Sandbox.IsValid() && before.Chosen == own {
 		if on, err := computer.Stay(before.Sandbox, chosen, need); err == nil {
 			return on

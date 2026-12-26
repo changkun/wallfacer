@@ -4,12 +4,16 @@
 package runner
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
+	"slices"
 	"strings"
+	"sync"
 
 	"latere.ai/x/wallfacer/internal/agentgraph"
 	"latere.ai/x/wallfacer/internal/envconfig"
@@ -60,15 +64,6 @@ func (r *Runner) agenticModelConfig(model string) (agentgraph.ModelConfig, error
 	}, nil
 }
 
-// inProcessFailure is a run in this process that did not start or did not
-// finish. A missing credential has a category and one fixed sentence of its own.
-func inProcessFailure(err error) failure {
-	if errors.Is(err, agentgraph.ErrNoModelCredential) {
-		return failure{err: err, category: store.FailureCategoryModelCredential, text: harness.ToposCredentialRequired, detail: err.Error()}
-	}
-	return failure{err: err}
-}
-
 // gatewayRoot reduces the .env's ANTHROPIC_BASE_URL, which is shaped for the
 // CLIs (Claude Code dials the gateway's anthropic-wire door, e.g.
 // https://api.latere.ai/v1/models/anthropic), to the gateway root the
@@ -116,7 +111,7 @@ func agenticEvent(ev agentgraph.Event) (store.EventType, map[string]string, bool
 		var p struct {
 			Text string `json:"text"`
 		}
-		_ = json.Unmarshal(ev.PayloadJSON, &p, jsonopt.Read)
+		_ = json.Unmarshal(ev.Payload, &p, jsonopt.Read)
 		if p.Text == "" {
 			return "", nil, false
 		}
@@ -129,7 +124,7 @@ func agenticEvent(ev agentgraph.Event) (store.EventType, map[string]string, bool
 				Name string `json:"name"`
 			} `json:"tool_call"`
 		}
-		_ = json.Unmarshal(ev.PayloadJSON, &p, jsonopt.Read)
+		_ = json.Unmarshal(ev.Payload, &p, jsonopt.Read)
 		if p.ToolCall.Name == "" {
 			return "", nil, false
 		}
@@ -139,104 +134,96 @@ func agenticEvent(ev agentgraph.Event) (store.EventType, map[string]string, bool
 	}
 }
 
-// runInProcess does the task with agents that run in this process: those of an
-// agentic flow, or a single one. They work in the task's worktree. What they do
-// is on the task's timeline as it happens, and what they changed is committed
-// and merged at the end, without a stop for review and without a test. Only when
-// they have asked another task something, the work waits for the answer.
-func (x *taskRun) runInProcess(ctx context.Context) {
-	// Without a model nothing is set up on behalf of the task.
-	cfg, err := x.r.agenticModelConfig(x.on.Model)
+// runInProcess is runOn for the harness that is a part of this program. It has one agent do the
+// work, or those of a fleet, which hand it to each other.
+func (r *Runner) runInProcess(ctx context.Context, on harness.Pick, run agentRun) (*agentResult, error) {
+	model, err := r.agenticModelConfig(on.Model)
 	if err != nil {
-		x.r.failTask(x.taskRecord, inProcessFailure(err))
-		return
+		return nil, fmt.Errorf("%s: %w", run.role, err)
 	}
-	if err := x.prepareWorktrees(); err != nil {
-		x.r.failTask(x.taskRecord, failure{err: err, category: store.FailureCategoryWorktree, session: x.session})
-		return
+	var printed, events bytes.Buffer
+	agent := harness.Listen(on.Harness, tee(&events, run.events))
+	output := tee(&printed, run.live, agent)
+	work := agentgraph.Work{
+		ID: run.name, Model: model, Prompt: run.prompt + tellVariables(run.env), Dir: run.dir,
+		Told: func(e agentgraph.Event) {
+			if line, err := json.Marshal(e, jsonopt.Write); err == nil { // it was read from JSON
+				_, _ = output.Write(append(line, '\n')) // buffers and live logs take everything
+			}
+			if run.told != nil {
+				run.told(e)
+			}
+		},
 	}
-	closeMail := x.openMail(ctx)
-	defer closeMail()
-	res, runErr := x.runGraph(ctx, cfg)
-	if err := x.keepCommits(x.turns + 1); err != nil {
-		x.r.failTask(x.taskRecord, commitHistoryFailure(err))
-		return
+	if run.anywhere || run.need.Toolless {
+		work.Dir = ""
 	}
-	if x.wasStopped(runErr) {
-		x.stop(nil)
-		return
-	}
-	if runErr != nil {
-		x.r.failTask(x.taskRecord, inProcessFailure(runErr))
-		return
+	var graph agentgraph.Result
+	if run.fleet != nil {
+		graph, err = agentgraph.RunFleet(ctx, work, *run.fleet, r.agents.get())
+	} else {
+		graph, err = agentgraph.RunAgent(ctx, work, run.role, "")
 	}
 
-	x.mail.endTurn(ctx, x.turns+1, &agentOutput{Output: harness.Output{Answer: res.Final}})
-	x.keepGraph(res)
-	x.messagesRead()
-	next, err := x.endTurn()
-	if task, readErr := x.read(); next == store.TaskStatusWaiting && readErr == nil && !task.WaitsForAnswer() {
-		x.accept()
-		next = store.TaskStatusCommitting
+	out := &agentOutput{Output: agent.Output, On: on.Harness}
+	res := &agentResult{RawStdout: printed.Bytes(), Events: events.Bytes(), Graph: &graph.Trace}
+	if out.Read {
+		res.Output = out
 	}
-	x.end(next, err)
+	switch {
+	case ctx.Err() != nil:
+		return res, fmt.Errorf("%s: the agent was stopped: %w", run.role, ctx.Err())
+	case err != nil:
+		return res, &agentError{role: run.role, text: err.Error(), reason: reasonOf(out, err.Error())}
+	}
+	return res, nil
 }
 
-// keepGraph stores the answer and which agents took part in it.
-func (x *taskRun) keepGraph(res agentgraph.Result) {
-	x.setResult(res.Final, "", "end_turn", 0)
-	trace, err := json.Marshal(res.Trace, jsonopt.Write)
-	if err == nil {
-		err = x.store.UpdateTaskTrace(x.ctx, x.id, string(trace))
+// tellVariables returns what a prompt has to say about the environment, which an agent in this
+// process does not have.
+func tellVariables(env map[string]string) string {
+	if len(env) == 0 {
+		return ""
 	}
-	x.check("the trace", err)
-	x.event(store.EventTypeOutput, map[string]string{"result": res.Final})
+	var b strings.Builder
+	b.WriteString("\n\nThese variables are not set in your shell. Write their values in place of them:\n")
+	for _, name := range slices.Sorted(maps.Keys(env)) {
+		fmt.Fprintf(&b, "%s=%s\n", name, env[name])
+	}
+	return b.String()
 }
 
-// runGraph runs the agents and puts their events on the task's timeline.
-// StopAgents ends it.
-func (x *taskRun) runGraph(ctx context.Context, cfg agentgraph.ModelConfig) (agentgraph.Result, error) {
+// watchFleet returns what puts the events of a fleet on the task's timeline, where its graph is
+// drawn from, and what waits for the last one.
+func (x *taskRun) watchFleet() (told func(agentgraph.Event), done func()) {
 	// The agents must not wait for the store, so events that come faster than
-	// it takes them are dropped.
+	// it takes them are dropped here. The output of the run has them all.
 	events := make(chan agentgraph.Event, 256)
-	written := make(chan struct{})
-	go func() {
-		defer close(written)
+	var written sync.WaitGroup
+	written.Go(func() {
 		for ev := range events {
 			if kind, data, ok := agenticEvent(ev); ok {
 				x.event(kind, data)
 			}
 		}
-	}()
-	defer func() {
-		close(events)
-		<-written
-	}()
-	onEvent := func(ev agentgraph.Event) {
+	})
+	told = func(ev agentgraph.Event) {
 		select {
 		case events <- ev:
 		default:
 		}
 	}
-	// What the agents do is on the timeline, not in the live log.
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	agent := &workingAgent{stop: cancel, silent: true}
-	_, leave := x.r.working.join(x.id, agent)
-	defer leave()
-	if x.r.isCancelled(x.id) {
-		return agentgraph.Result{}, errStopped
+	return told, func() {
+		close(events)
+		written.Wait()
 	}
-	dir := x.r.homeOf(x.id).workDir(x.worktrees)
-	var res agentgraph.Result
-	var err error
-	if x.flow.Agentic {
-		res, err = agentgraph.RunFlowWithModel(ctx, x.id.String(), cfg, x.flow, x.r.agents.get(), x.fresh, dir, onEvent)
-	} else {
-		res, err = agentgraph.RunAgent(ctx, x.id.String(), cfg, "implement", "", x.fresh, dir, onEvent)
+}
+
+// keepGraph stores which agents of a fleet took part.
+func (x *taskRun) keepGraph(graph *agentgraph.Trace) {
+	trace, err := json.Marshal(graph, jsonopt.Write)
+	if err == nil {
+		err = x.store.UpdateTaskTrace(x.ctx, x.id, string(trace))
 	}
-	if err != nil && agent.wasStopped() {
-		err = fmt.Errorf("%w: %w", errStopped, err)
-	}
-	return res, err
+	x.check("the trace", err)
 }

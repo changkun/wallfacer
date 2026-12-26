@@ -4,11 +4,11 @@ import { coordinationOf, type Coordination, type Step } from './flowDraft';
 
 export const WAYS: Record<Coordination, { label: string; hint: string }> = {
   sequence: { label: 'In a fixed order', hint: 'One after the other, or some at the same time. The task then waits for your review.' },
-  lead: { label: 'The first agent hands out the work', hint: 'Experimental. Merged without your review.' },
-  mesh: { label: 'Every agent can hand on work', hint: 'Experimental. Merged without your review.' },
+  lead: { label: 'The first agent hands out the work', hint: 'Experimental. It decides who does what. The task then waits for your review.' },
+  mesh: { label: 'Every agent can hand on work', hint: 'Experimental. They decide among themselves. The task then waits for your review.' },
 };
 
-export const INSIDE = 'This is experimental. The agents run inside Wallfacer and need an Anthropic API key. Their work is committed and merged as soon as they are done, without a test and without waiting for your review.';
+export const INSIDE = 'This is experimental. The agents run inside Wallfacer and need an API key for Claude, which you add in Settings > Models. They can read and write files and run commands, but not search the web.';
 
 /** Agents whose work every task gets at its own time, so in a fixed order they start nothing. */
 const FOR_EVERY_TASK: Record<string, string> = {

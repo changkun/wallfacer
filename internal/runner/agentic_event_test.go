@@ -26,7 +26,7 @@ func TestAgenticEvent(t *testing.T) {
 	}{
 		{
 			name:      "assistant text",
-			ev:        agentgraph.Event{Name: "AssistantMessage", Node: "run-x/planner", AgentID: "planner", PayloadJSON: []byte(`{"text":"here is the plan"}`)},
+			ev:        agentgraph.Event{Name: "AssistantMessage", Node: "run-x/planner", AgentID: "planner", Payload: []byte(`{"text":"here is the plan"}`)},
 			wantOK:    true,
 			wantType:  store.EventTypeSystem,
 			wantParts: []string{"planner", "here is the plan"},
@@ -34,31 +34,31 @@ func TestAgenticEvent(t *testing.T) {
 		},
 		{
 			name:   "assistant empty text filtered",
-			ev:     agentgraph.Event{Name: "AssistantMessage", AgentID: "planner", PayloadJSON: []byte(`{"text":""}`)},
+			ev:     agentgraph.Event{Name: "AssistantMessage", AgentID: "planner", Payload: []byte(`{"text":""}`)},
 			wantOK: false,
 		},
 		{
 			name:      "delegation",
-			ev:        agentgraph.Event{Name: "SubagentStart", AgentID: "reviewer", PayloadJSON: []byte(`{}`)},
+			ev:        agentgraph.Event{Name: "SubagentStart", AgentID: "reviewer", Payload: []byte(`{}`)},
 			wantOK:    true,
 			wantType:  store.EventTypeSystem,
 			wantParts: []string{"reviewer"},
 		},
 		{
 			name:      "tool use",
-			ev:        agentgraph.Event{Name: "PostToolUse", AgentID: "builder", PayloadJSON: []byte(`{"tool_call":{"name":"bash"}}`)},
+			ev:        agentgraph.Event{Name: "PostToolUse", AgentID: "builder", Payload: []byte(`{"tool_call":{"name":"bash"}}`)},
 			wantOK:    true,
 			wantType:  store.EventTypeSystem,
 			wantParts: []string{"builder", "bash"},
 		},
 		{
 			name:   "lifecycle filtered",
-			ev:     agentgraph.Event{Name: "SessionStart", AgentID: "planner", PayloadJSON: []byte(`{}`)},
+			ev:     agentgraph.Event{Name: "SessionStart", AgentID: "planner", Payload: []byte(`{}`)},
 			wantOK: false,
 		},
 		{
 			name:      "label falls back to node id",
-			ev:        agentgraph.Event{Name: "AssistantMessage", Node: "run-x/planner", PayloadJSON: []byte(`{"text":"hi"}`)},
+			ev:        agentgraph.Event{Name: "AssistantMessage", Node: "run-x/planner", Payload: []byte(`{"text":"hi"}`)},
 			wantOK:    true,
 			wantType:  store.EventTypeSystem,
 			wantParts: []string{"run-x/planner", "hi"},

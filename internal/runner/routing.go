@@ -87,7 +87,7 @@ func choiceFor(settings envconfig.Config, role AgentRole, task *store.Task) harn
 func needOf(role AgentRole) harness.Need {
 	binding := bindingFor(role)
 	return harness.Need{
-		Works: binding.Workspace, Turns: binding.Workspace,
+		Works: binding.Workspace,
 		Small: binding.Activity == activityTitle || binding.Activity == activityOversight,
 	}
 }

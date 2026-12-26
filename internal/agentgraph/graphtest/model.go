@@ -72,14 +72,14 @@ func answer(w http.ResponseWriter, r *http.Request) {
 	prompt := slices.IndexFunc(req.Messages, func(m message) bool { return m.Role == "user" && m.has("text") })
 	if ran || prompt < 0 {
 		say("The command ran.")
-		frame("message_delta", `{"type":"message_delta","stop_reason":"end_turn"}`)
+		frame("message_delta", `{"type":"message_delta","stop_reason":"end_turn","usage":{"input_tokens":20,"output_tokens":3}}`)
 	} else {
 		say("I run the prompt.")
 		command := value(map[string]string{"command": "echo " + req.Messages[prompt].Blocks[0].Text})
 		frame("block_start", `{"type":"block_start","index":1,"block":{"type":"tool_use","tool_use":{"id":"call-1","name":"bash"}}}`)
 		frame("args_delta", `{"type":"args_delta","index":1,"delta":`+value(command)+`}`)
 		frame("block_stop", `{"type":"block_stop","index":1}`)
-		frame("message_delta", `{"type":"message_delta","stop_reason":"tool_use"}`)
+		frame("message_delta", `{"type":"message_delta","stop_reason":"tool_use","usage":{"input_tokens":10,"output_tokens":5}}`)
 	}
 	frame("message_stop", `{"type":"message_stop"}`)
 }

@@ -44,7 +44,7 @@ func (x *taskRun) failTest(err error) {
 		return
 	}
 	x.setTurns(x.turns)
-	x.event(store.EventTypeError, map[string]string{"error": failureText(err)})
+	x.event(store.EventTypeError, failureEvent(err))
 	x.dropTest()
 }
 

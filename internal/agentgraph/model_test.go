@@ -116,11 +116,12 @@ func TestRunWithoutModelCredentialIsRefused(t *testing.T) {
 	for name, cfg := range configs {
 		t.Run(name, func(t *testing.T) {
 			worktree := t.TempDir()
-			if _, err := agentgraph.RunAgent(t.Context(), "run-refused", cfg, "implement", "", "hi > marker.txt", worktree, nil); !errors.Is(err, agentgraph.ErrNoModelCredential) {
+			work := agentgraph.Work{ID: "run-refused", Model: cfg, Prompt: "hi > marker.txt", Dir: worktree}
+			if _, err := agentgraph.RunAgent(t.Context(), work, "implement", ""); !errors.Is(err, agentgraph.ErrNoModelCredential) {
 				t.Errorf("RunAgent: err = %v, want ErrNoModelCredential", err)
 			}
-			if _, err := agentgraph.RunFlowWithModel(t.Context(), "run-refused", cfg, f, reg, "hi > marker.txt", worktree, nil); !errors.Is(err, agentgraph.ErrNoModelCredential) {
-				t.Errorf("RunFlowWithModel: err = %v, want ErrNoModelCredential", err)
+			if _, err := agentgraph.RunFleet(t.Context(), work, f, reg); !errors.Is(err, agentgraph.ErrNoModelCredential) {
+				t.Errorf("RunFleet: err = %v, want ErrNoModelCredential", err)
 			}
 			if _, err := os.Stat(filepath.Join(worktree, "marker.txt")); err == nil {
 				t.Error("marker.txt exists in the worktree; a refused run must not run anything")

@@ -4,9 +4,8 @@
 package agentgraph
 
 import (
+	"cmp"
 	"context"
-	"encoding/json/jsontext"
-	"time"
 
 	"latere.ai/x/topos"
 
@@ -45,60 +44,61 @@ func FromFlow(f flow.Flow, reg *agents.Registry) (topos.Region, error) {
 	return rt.Regions[0].Region, nil
 }
 
-// RunFlow builds a topos runner from opts and runs the region compiled from the
-// flow against prompt, returning the run result (final text + trace graph).
-func RunFlow(ctx context.Context, opts topos.Options, f flow.Flow, reg *agents.Registry, prompt string) (topos.RunResult, error) {
-	region, err := FromFlow(f, reg)
-	if err != nil {
-		return topos.RunResult{}, err
-	}
-	runner, err := NewRunner(opts)
-	if err != nil {
-		return topos.RunResult{}, err
-	}
-	return runner.Run(ctx, region, prompt)
+// Work is what is given to agents.
+type Work struct {
+	ID     string // of the run; an agent of it is <ID>/<its name> in the trace
+	Model  ModelConfig
+	Prompt string
+	Dir    string // where the tools of the agents work
+	// Told gets what the agents do while they do it, one call at a time, and at the end a
+	// Result. It must not block. May be nil.
+	Told func(Event)
 }
 
-// RunAgent runs a single agent in-process as a one-node topos region — the
-// degenerate, non-delegating case that backs the native Topos harness. A plain
-// task with no multi-agent flow executes as one agent, sharing the same engine,
-// trace, observer, and model selection the multi-agent path uses. name is the
-// agent's trace identity (node ids are <session>/<name>); systemPrompt is its
-// system prompt; onEvent may be nil. Without a worktree the agent has no tool and
-// can only answer its prompt. Like RunFlowWithModel, a config without a
-// credential returns ErrNoModelCredential before anything runs.
-func RunAgent(ctx context.Context, sessionID string, c ModelConfig, name, systemPrompt, prompt, worktree string, onEvent func(Event)) (Result, error) {
-	if name == "" {
-		name = "agent"
-	}
+// RunAgent has one agent do the work, a region with a single node. Without a folder it has no
+// tool and can only answer the prompt. A model without a credential is refused with
+// ErrNoModelCredential before anything runs.
+func RunAgent(ctx context.Context, w Work, name, systemPrompt string) (Result, error) {
 	region := topos.Region{
-		Entry:    topos.AgentSpec{Name: name, SystemPrompt: systemPrompt},
+		Entry:    topos.AgentSpec{Name: cmp.Or(name, "agent"), SystemPrompt: systemPrompt},
 		Autonomy: topos.Pinned,
 	}
-	opts, err := runOptions(sessionID, c, flow.Flow{})
+	if w.Dir == "" {
+		region.Entry.Tools = []string{} // nil would grant every tool, a shell among them
+	}
+	return w.run(ctx, region, flow.Flow{})
+}
+
+// RunFleet has the agents of an agentic flow do the work. They hand it to each other. See
+// RunAgent for the rest.
+func RunFleet(ctx context.Context, w Work, f flow.Flow, reg *agents.Registry) (Result, error) {
+	region, err := FromFlow(f, reg)
 	if err != nil {
 		return Result{}, err
 	}
-	if worktree != "" {
-		// Run the agent's tools in the task's git worktree (the real repo) rather
-		// than a temp dir, so a native run reads and writes actual files. Workdir
-		// is a plain root-level topos.Options field, so this stays within the
-		// embeddable boundary (no topos/sandbox subpackage import).
-		opts.Workdir = worktree
-	} else {
-		region.Entry.Tools = []string{} // nil would grant every tool, a shell among them
+	return w.run(ctx, region, f)
+}
+
+func (w Work) run(ctx context.Context, region topos.Region, f flow.Flow) (Result, error) {
+	opts, err := runOptions(w.ID, w.Model, f)
+	if err != nil {
+		return Result{}, err
 	}
-	if onEvent != nil {
-		// Same topos-free observer bridge as RunFlowWithModel; this seam is the
-		// only place that names a topos type.
-		opts.Observer = func(e topos.Event) { onEvent(toEvent(e)) }
-	}
+	opts.Workdir = w.Dir
+	watch := &watch{told: w.Told}
+	opts.Observer = watch.see
 	runner, err := NewRunner(opts)
 	if err != nil {
 		return Result{}, err
 	}
-	res, err := runner.Run(ctx, region, prompt)
+	if err := watch.begin(w.Model.Model); err != nil {
+		return Result{}, err
+	}
+	res, err := runner.Run(ctx, region, w.Prompt)
 	if err != nil {
+		return Result{}, err
+	}
+	if err := watch.end(res.Final); err != nil {
 		return Result{}, err
 	}
 	return toResult(res), nil
@@ -135,19 +135,6 @@ type Edge struct {
 	From string
 	To   string
 	Kind string
-}
-
-// Event is the topos-free mirror of topos.Event: one observation emitted
-// during a run (lifecycle, tool use, delegation, per-turn assistant text). Node
-// is the trace node id the event came from (it equals the emitting agent's
-// topos session id), so a consumer can join a live event to a Trace node.
-// PayloadJSON is the full event payload, opaque to the seam.
-type Event struct {
-	Name        string
-	Node        string
-	AgentID     string
-	At          time.Time
-	PayloadJSON jsontext.Value
 }
 
 // toResult converts a topos.RunResult into the topos-free host Result.

@@ -34,8 +34,6 @@ type taskLogs struct{ printed, events *livelog.Log }
 
 // workingAgent is one of them, and how it is stopped at the moment.
 type workingAgent struct {
-	silent bool // writes nothing to the live logs
-
 	mu      sync.Mutex
 	stop    func()
 	stopped bool
@@ -72,7 +70,7 @@ func (w *workingAgents) logs(taskID uuid.UUID) (taskLogs, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	t := w.tasks[taskID]
-	if t != nil && slices.ContainsFunc(t.agents, func(a *workingAgent) bool { return !a.silent }) {
+	if t != nil {
 		return t.taskLogs, true
 	}
 	return taskLogs{}, false
