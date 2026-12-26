@@ -7,6 +7,8 @@ import { mainFails, onItsWay } from './shipping.mjs';
 
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
 const press = (name) => (page) => button(page, name).first().click();
+/** For a button that a narrow screen does without. */
+const pressIfShown = (name) => async (page) => { if (await button(page, name).first().isVisible()) await press(name)(page); };
 const chooseIn = (list, name) => async (page) => {
   await page.getByLabel(list, { exact: true }).last().click();
   await page.getByRole('option', { name }).click();
@@ -311,7 +313,7 @@ export const SCENES = {
   'task-activity': { at: task(TASK.signIn, 'activity') },
   'task-changes': { at: task(TASK.csv, 'changes'), open: comment },
   'task-preview': { at: task(TASK.running, 'preview'), open: appShows },
-  'task-preview-phone': { at: task(TASK.running, 'preview'), open: steps(appShows, press('Phone'), press('Output'), (page) => page.getByText('GET /api/week').first().waitFor()) },
+  'task-preview-phone': { at: task(TASK.running, 'preview'), open: steps(appShows, pressIfShown('Phone'), press('Output'), (page) => page.getByText('GET /api/week').first().waitFor()) },
   'task-preview-idle': { at: task(TASK.csv, 'preview'), open: (page) => page.getByText('make dev').waitFor() },
   'task-preview-offer': { at: task(TASK.csv, 'preview'), before: unsaid, open: (page) => button(page, 'Start like this').waitFor() },
   'task-preview-form': { at: task(TASK.csv, 'preview'), before: unsaid, open: steps(press('Something else'), press('Another program')) },
