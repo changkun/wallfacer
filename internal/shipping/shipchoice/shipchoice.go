@@ -8,8 +8,11 @@ package shipchoice
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
+
+	"latere.ai/x/wallfacer/internal/failure"
 )
 
 // Land is the way in which accepted work gets onto its branch.
@@ -81,4 +84,23 @@ func (s Shipping) Tidy() (Shipping, error) {
 		return s, ErrReleaseCommand
 	}
 	return s, nil
+}
+
+var (
+	failChoice = failure.New(http.StatusUnprocessableEntity, "shipping_choice_invalid",
+		"There is no such way to land or to release. Choose one of those that are offered.")
+	failCommand = failure.New(http.StatusUnprocessableEntity, "shipping_command_without_version",
+		"The command for a release needs {version} where the version goes.")
+)
+
+// Failure returns how to answer a request with choices that Tidy refused, and false
+// when err is about something else.
+func Failure(err error) (failure.Failure, bool) {
+	switch {
+	case errors.Is(err, ErrLand), errors.Is(err, ErrRelease):
+		return failChoice, true
+	case errors.Is(err, ErrReleaseCommand):
+		return failCommand, true
+	}
+	return failure.Failure{}, false
 }

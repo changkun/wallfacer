@@ -32,10 +32,6 @@ var (
 		"A workspace needs at least one folder. Choose one.")
 	failWorkspaceFolderGone = newFailure(http.StatusBadRequest, "workspace_folder_invalid",
 		"A folder of the workspace is not on this computer, or its path is not complete. Choose another folder.")
-	failShippingChoice = newFailure(http.StatusUnprocessableEntity, "shipping_choice_invalid",
-		"There is no such way to land or to release. Choose one of those that are offered.")
-	failShippingCommand = newFailure(http.StatusUnprocessableEntity, "shipping_command_without_version",
-		"The command for a release needs {version} where the version goes.")
 	failShippingFolder = newFailure(http.StatusUnprocessableEntity, "shipping_folder_not_in_workspace",
 		"This repository is not in the workspace any more, so it has no choices of its own.")
 	failFolderPath = newFailure(http.StatusBadRequest, "folder_path_invalid",
@@ -86,15 +82,10 @@ func failWorkspace(w http.ResponseWriter, r *http.Request, err error, had []stri
 // shippingFailure says what is wrong with a choice of how work ships, and reports
 // false when err is about something else.
 func shippingFailure(err error) (failure, bool) {
-	switch {
-	case errors.Is(err, shipchoice.ErrLand), errors.Is(err, shipchoice.ErrRelease):
-		return failShippingChoice, true
-	case errors.Is(err, shipchoice.ErrReleaseCommand):
-		return failShippingCommand, true
-	case errors.Is(err, workspace.ErrFolderNotOf):
+	if errors.Is(err, workspace.ErrFolderNotOf) {
 		return failShippingFolder, true
 	}
-	return failure{}, false
+	return shipchoice.Failure(err)
 }
 
 // folderFailure says what is wrong with the path of a folder.
