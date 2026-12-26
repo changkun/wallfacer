@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-//go:build !windows
-
 package edge
 
 import (
@@ -12,13 +10,10 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"sync"
-	"syscall"
-	"time"
 
 	"github.com/coder/websocket"
 	"github.com/google/uuid"
@@ -32,14 +27,12 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/pty"
 )
 
-// terminalSession holds the state for a single PTY-backed shell session.
+// terminalSession is one shell.
 type terminalSession struct {
 	id       string
-	ptmx     *os.File
-	cmd      *exec.Cmd
-	cancel   context.CancelFunc
-	done     chan struct{} // closed when the shell process exits
-	outputCh chan []byte   // PTY output pumped by a reader goroutine
+	term     *pty.Terminal
+	cancel   context.CancelFunc // stops the goroutine that fills outputCh
+	outputCh chan []byte        // what the shell printed; closed when nothing more comes
 }
 
 // sessionRegistry manages multiple terminal sessions per WebSocket connection.
@@ -53,38 +46,22 @@ type sessionRegistry struct {
 	connCtx  context.Context // connection-level context
 }
 
-// create spawns a new PTY-backed shell session and registers it as the active session.
-func (r *sessionRegistry) create(connCtx context.Context, shell, cwd string, cols, rows int) (string, error) {
-	id := uuid.New().String()
-	ctx, cancel := context.WithCancel(connCtx)
-
-	cmd := exec.CommandContext(ctx, shell)
-	cmd.Dir = cwd
-	cmd.Env = os.Environ()
-
-	ptmx, err := pty.StartWithSize(cmd, uint16(rows), uint16(cols))
+// create starts a shell in cwd, which becomes the active session.
+func (r *sessionRegistry) create(connCtx context.Context, cwd string, size pty.Size) (string, error) {
+	term, err := pty.Start(cwd, size, pty.Shell())
 	if err != nil {
-		cancel()
 		return "", err
 	}
-
+	id := uuid.New().String()
+	ctx, cancel := context.WithCancel(connCtx)
 	outputCh := make(chan []byte, 64)
-	sess := &terminalSession{
-		id:       id,
-		ptmx:     ptmx,
-		cmd:      cmd,
-		cancel:   cancel,
-		done:     make(chan struct{}),
-		outputCh: outputCh,
-	}
+	sess := &terminalSession{id: id, term: term, cancel: cancel, outputCh: outputCh}
 
-	// Reader goroutine: pump PTY output into the channel.
-	// Runs for the lifetime of the session. Closes outputCh when PTY closes.
 	go func() {
 		defer close(outputCh)
 		buf := make([]byte, 32*1024)
 		for {
-			n, err := ptmx.Read(buf)
+			n, err := term.Read(buf)
 			if n > 0 {
 				data := bytes.Clone(buf[:n])
 				select {
@@ -135,8 +112,7 @@ func (r *sessionRegistry) notifySwitch() {
 
 // monitorSession waits for a session's shell to exit and handles cleanup.
 func (r *sessionRegistry) monitorSession(sess *terminalSession, connCancel context.CancelFunc, conn *websocket.Conn) {
-	_ = sess.cmd.Wait()
-	close(sess.done)
+	<-sess.term.Done()
 	r.handleSessionExit(sess.id, connCancel, conn)
 }
 
@@ -244,8 +220,7 @@ func (r *sessionRegistry) shownSession() (*terminalSession, bool) {
 var failTerminalDisabled = failure.New(http.StatusForbidden, "terminal_disabled",
 	"The terminal is switched off on this server. Switch it on in the settings file to use it.")
 
-// HandleTerminalWS upgrades to a WebSocket connection and relays I/O
-// between the client and a host shell via a PTY.
+// HandleTerminalWS relays between a WebSocket connection and shells on this computer.
 func HandleTerminalWS(b *handler.Board, w http.ResponseWriter, r *http.Request) {
 	// Gate on WALLFACER_TERMINAL_ENABLED (defaults to true for local use).
 	if b.EnvFile() != "" {
@@ -256,8 +231,7 @@ func HandleTerminalWS(b *handler.Board, w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
-	cols := parseIntParam(r, "cols", 80)
-	rows := parseIntParam(r, "rows", 24)
+	size := pty.Size{Cols: parseSizeParam(r, "cols", 80), Rows: parseSizeParam(r, "rows", 24)}
 	cwd := r.URL.Query().Get("cwd")
 	cwd = resolveTerminalCwd(b.Folders(), cwd)
 
@@ -282,23 +256,15 @@ func HandleTerminalWS(b *handler.Board, w http.ResponseWriter, r *http.Request) 
 	connCtx, connCancel := context.WithCancel(r.Context())
 	defer connCancel()
 
-	shell := os.Getenv("SHELL")
-	if shell == "" {
-		shell = "/bin/bash"
-		if _, err := os.Stat(shell); err != nil {
-			shell = "/bin/sh"
-		}
-	}
-
 	registry := &sessionRegistry{
 		sessions: make(map[string]*terminalSession),
 		switchCh: make(chan struct{}, 1),
 		connCtx:  connCtx,
 	}
 
-	sessionID, err := registry.create(connCtx, shell, cwd, cols, rows)
+	sessionID, err := registry.create(connCtx, cwd, size)
 	if err != nil {
-		logger.Handler.Error("terminal: pty start failed", "error", err)
+		logger.Handler.Error("terminal: start a shell", "error", err)
 		_ = conn.Close(websocket.StatusInternalError, "failed to start shell")
 		return
 	}
@@ -313,8 +279,8 @@ func HandleTerminalWS(b *handler.Board, w http.ResponseWriter, r *http.Request) 
 	var wg sync.WaitGroup
 	wg.Add(2)
 
-	// PTY → WebSocket: relay output from the active session.
-	// Each session gets a reader goroutine that pumps PTY data into a channel.
+	// Terminal → WebSocket: relay output from the active session.
+	// Each session has a goroutine that pumps its output into a channel.
 	// The relay goroutine selects on the active session's channel plus switchCh.
 	go func() {
 		defer wg.Done()
@@ -365,7 +331,7 @@ func HandleTerminalWS(b *handler.Board, w http.ResponseWriter, r *http.Request) 
 		}
 	}()
 
-	// WebSocket → PTY: relay client input to the active session.
+	// WebSocket → terminal: relay client input to the active session.
 	go func() {
 		defer wg.Done()
 		// Without the client nobody is left to end the shells. The relay above
@@ -390,19 +356,19 @@ func HandleTerminalWS(b *handler.Board, w http.ResponseWriter, r *http.Request) 
 					continue
 				}
 				if active, ok := registry.activeSession(); ok {
-					_, _ = active.ptmx.Write(decoded)
+					_, _ = active.term.Write(decoded)
 				}
 			case "resize":
-				if msg.Cols > 0 && msg.Rows > 0 {
-					if active, ok := registry.activeSession(); ok {
-						_ = pty.Setsize(active.ptmx, uint16(msg.Rows), uint16(msg.Cols))
-					}
+				if active, ok := registry.activeSession(); ok && msg.Cols > 0 && msg.Rows > 0 {
+					// It fails only for a shell that is ending.
+					_ = active.term.Resize(pty.Size{Cols: msg.Cols, Rows: msg.Rows})
 				}
 			case "ping":
 				registry.send(conn, terminalEvent{Type: "pong"})
 			case "create_session":
-				newID, createErr := registry.create(connCtx, shell, cwd, cols, rows)
+				newID, createErr := registry.create(connCtx, cwd, size)
 				if createErr != nil {
+					logger.Handler.Error("terminal: start another shell", "error", createErr)
 					registry.send(conn, terminalEvent{Type: "error", Data: "failed to create session"})
 					continue
 				}
@@ -442,8 +408,8 @@ func HandleTerminalWS(b *handler.Board, w http.ResponseWriter, r *http.Request) 
 type terminalMessage struct {
 	Type    string `json:"type"`
 	Data    string `json:"data,omitempty"`
-	Cols    int    `json:"cols,omitzero"`
-	Rows    int    `json:"rows,omitzero"`
+	Cols    uint16 `json:"cols,omitzero"`
+	Rows    uint16 `json:"rows,omitzero"`
 	Session string `json:"session,omitempty"`
 }
 
@@ -463,7 +429,7 @@ func (r *sessionRegistry) sendSessionsList(conn *websocket.Conn) {
 	}
 	r.mu.Unlock()
 
-	r.send(conn, terminalEvent{Type: "sessions", Sessions: infos})
+	r.send(conn, terminalEvent{Type: "sessions", Sessions: infos, WindowsBuild: pty.WindowsBuild()})
 }
 
 // terminalEvent is the JSON envelope for server→client messages.
@@ -472,6 +438,9 @@ type terminalEvent struct {
 	Data     string        `json:"data,omitempty"`
 	Session  string        `json:"session,omitempty"`
 	Sessions []sessionInfo `json:"sessions,omitzero"`
+	// WindowsBuild tells the console what to expect of the terminals of Windows, which
+	// draw their lines again after a new size.
+	WindowsBuild uint32 `json:"windows_build,omitzero"`
 }
 
 // send tells the client what happened. A client that is gone needs no message,
@@ -485,26 +454,10 @@ func (r *sessionRegistry) send(conn *websocket.Conn, event terminalEvent) {
 	_ = conn.Write(r.connCtx, websocket.MessageText, payload)
 }
 
-// cleanup sends SIGHUP to the shell process group (graceful hangup signal),
-// waits up to 2 seconds for the process to exit, then sends SIGKILL if
-// still alive. The negative PID targets the entire process group so child
-// processes spawned by the shell are also terminated.
+// cleanup ends the shell and what runs in it.
 func (s *terminalSession) cleanup() {
 	s.cancel()
-	if s.cmd.Process != nil {
-		// SIGHUP to process group. Wait for the process to be reaped by
-		// monitorSession (the sole owner of cmd.Wait) via sess.done rather
-		// than calling Process.Wait here — two goroutines reaping the same
-		// process race on its internal state. SIGKILL on timeout guarantees
-		// the process dies so cmd.Wait unblocks and closes done.
-		_ = syscall.Kill(-s.cmd.Process.Pid, syscall.SIGHUP)
-		select {
-		case <-s.done:
-		case <-time.After(2 * time.Second):
-			_ = syscall.Kill(-s.cmd.Process.Pid, syscall.SIGKILL)
-		}
-	}
-	_ = s.ptmx.Close()
+	s.term.Close()
 }
 
 // resolveTerminalCwd validates the requested cwd against the folders of the workspace.
@@ -532,15 +485,11 @@ func resolveTerminalCwd(workspaces []string, cwd string) string {
 	return os.TempDir()
 }
 
-// parseIntParam reads an integer query parameter with a default fallback.
-func parseIntParam(r *http.Request, name string, fallback int) int {
-	v := r.URL.Query().Get(name)
-	if v == "" {
+// parseSizeParam reads the width or height of a terminal from the address.
+func parseSizeParam(r *http.Request, name string, fallback uint16) uint16 {
+	n, err := strconv.ParseUint(r.URL.Query().Get(name), 10, 16)
+	if err != nil || n == 0 {
 		return fallback
 	}
-	n, err := strconv.Atoi(v)
-	if err != nil || n <= 0 {
-		return fallback
-	}
-	return n
+	return uint16(n)
 }

@@ -8,6 +8,7 @@ package cli
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"os/exec"
@@ -88,19 +89,16 @@ func TestCommand_ColoursATerminalOnly(t *testing.T) {
 
 // NO_COLOR says nothing about the screen, which status -watch still clears.
 func TestCommand_StatusWatchClearsATerminalOnly(t *testing.T) {
-	addr := oneTaskServer(t)
-	watch := func() *exec.Cmd {
-		exe, err := os.Executable()
-		if err != nil {
-			t.Fatal(err)
-		}
-		cmd := exec.CommandContext(t.Context(), exe, "-test.run=^TestCommand_ExitHelper$", "-test.count=1")
-		cmd.Dir = t.TempDir()
-		cmd.Env = append(os.Environ(), "TERM=xterm-256color", "NO_COLOR=1", exitArgsVar+"=status\n-watch\n-addr\n"+addr)
-		return cmd
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
 	}
+	watch := []string{"-test.run=^TestCommand_ExitHelper$", "-test.count=1"}
+	t.Setenv("TERM", "xterm-256color")
+	t.Setenv("NO_COLOR", "1")
+	t.Setenv(exitArgsVar, "status\n-watch\n-addr\n"+oneTaskServer(t))
 	// screen reads up to the last line of the first board.
-	screen := func(f *os.File) string {
+	screen := func(f io.Reader) string {
 		var out strings.Builder
 		for lines := bufio.NewScanner(f); lines.Scan(); {
 			out.WriteString(lines.Text() + "\n")
@@ -111,23 +109,18 @@ func TestCommand_StatusWatchClearsATerminalOnly(t *testing.T) {
 		t.Fatalf("no board in %q", out.String())
 		return ""
 	}
-	stop := func(cmd *exec.Cmd) {
-		_ = cmd.Process.Kill() // it only ends by a signal
-		_ = cmd.Wait()
-	}
 
-	inTerminal := watch()
-	terminal, err := pty.StartWithSize(inTerminal, 24, 80)
+	terminal, err := pty.Start(t.TempDir(), pty.Size{Cols: 80, Rows: 24}, exe, watch...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = terminal.Close() }()
-	defer stop(inTerminal)
+	defer terminal.Close()
 	if out := screen(terminal); !strings.HasPrefix(out, ansi.ClearScreen+"Wallfacer") {
 		t.Errorf("in a terminal: %q, want the screen cleared first and no colour", out)
 	}
 
-	inPipe := watch()
+	inPipe := exec.CommandContext(t.Context(), exe, watch...)
+	inPipe.Dir = t.TempDir()
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
@@ -138,7 +131,10 @@ func TestCommand_StatusWatchClearsATerminalOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = w.Close() // the child has its own
-	defer stop(inPipe)
+	defer func() {
+		_ = inPipe.Process.Kill() // it only ends by a signal
+		_ = inPipe.Wait()
+	}()
 	if out := screen(r); strings.Contains(out, "\x1b") {
 		t.Errorf("in a pipe: %q, want no escape codes", out)
 	}

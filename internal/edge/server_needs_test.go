@@ -9,7 +9,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -81,9 +80,6 @@ func TestRoutes_WithoutFolderOrAccount(t *testing.T) {
 		"/api/docs", "/api/docs/guide/automation", "/api/docs-search?q=automation", "/metrics",
 	} {
 		got := errorCode(mux, http.MethodGet, target)
-		if target == workspacetest.Address+"/terminal/ws" && got == "terminal_unsupported" && runtime.GOOS == "windows" {
-			continue
-		}
 		if got != "" {
 			t.Errorf("GET %s fails with the code %q", target, got)
 		}

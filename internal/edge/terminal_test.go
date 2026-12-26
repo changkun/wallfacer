@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-//go:build !windows
-
 package edge
 
 import (
@@ -15,16 +13,16 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/coder/websocket"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/pkg/pty"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
@@ -66,9 +64,23 @@ func newTerminalTestServer(t *testing.T, apiKey string, terminalEnabled bool) (s
 	if apiKey != "" {
 		mux = requireKey(apiKey)(mux)
 	}
-	srv = httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-	return srv, ws
+	return serveShells(t, mux), ws
+}
+
+// serveShells waits at the end until the shells have left their folders, because the
+// server does not wait for a connection that became a WebSocket.
+func serveShells(t *testing.T, handler http.Handler) *httptest.Server {
+	var open sync.WaitGroup
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		open.Add(1)
+		defer open.Done()
+		handler.ServeHTTP(w, r)
+	}))
+	t.Cleanup(func() {
+		srv.Close()
+		open.Wait()
+	})
+	return srv
 }
 
 func TestTerminalWS_Disabled(t *testing.T) {
@@ -150,76 +162,65 @@ func TestTerminalWS_OriginCheck(t *testing.T) {
 
 func TestTerminalWS_Connect(t *testing.T) {
 	t.Parallel()
-	srv, _ := newTerminalTestServer(t, "", true)
-
-	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
-	defer cancel()
-
-	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + workspacetest.Address + "/terminal/ws?cols=80&rows=24"
-	conn, _, err := websocket.Dial(ctx, wsURL, nil)
-	if err != nil {
-		t.Fatalf("dial: %v", err)
-	}
-	defer func() { _ = conn.Close(websocket.StatusNormalClosure, "") }()
-
-	// Send "echo hello\n" as input.
-	input := base64.StdEncoding.EncodeToString([]byte("echo hello\n"))
-	msg := `{"type":"input","data":"` + input + `"}`
-	if err := conn.Write(ctx, websocket.MessageText, []byte(msg)); err != nil {
-		t.Fatalf("write: %v", err)
-	}
-
-	// Read output until we see "hello" or timeout.
-	deadline := time.After(testwait.Limit)
-	var output []byte
-	for {
-		select {
-		case <-deadline:
-			t.Fatalf("timed out waiting for 'hello' in output; got: %q", output)
-		default:
-		}
-
-		readCtx, readCancel := context.WithTimeout(ctx, time.Second)
-		_, data, err := conn.Read(readCtx)
-		readCancel()
-		if err != nil {
-			// Timeout on individual read is OK; try again.
-			if readCtx.Err() != nil {
-				continue
-			}
-			t.Fatalf("read: %v", err)
-		}
-		output = append(output, data...)
-		if strings.Contains(string(output), "hello") {
-			break
-		}
-	}
+	conn, ctx := dialShell(t, "?cols=93&rows=24")
+	typeInto(t, ctx, conn, onSystem("echo $((40+2))ok", "set /a 40+2 & echo ok"))
+	awaitOutput(t, ctx, conn, "42ok")
 }
 
 func TestTerminalWS_Resize(t *testing.T) {
 	t.Parallel()
+	conn, ctx := dialShell(t, "?cols=93&rows=24")
+	columns := onSystem("stty size", "mode con")
+	typeInto(t, ctx, conn, columns)
+	awaitOutput(t, ctx, conn, "93")
+	if err := conn.Write(ctx, websocket.MessageText, []byte(`{"type":"resize","cols":127,"rows":40}`)); err != nil {
+		t.Fatal(err)
+	}
+	typeInto(t, ctx, conn, columns)
+	awaitOutput(t, ctx, conn, "127")
+}
+
+// onSystem returns what is typed into the shell that the tests run in.
+func onSystem(unix, windows string) string {
+	if runtime.GOOS == "windows" {
+		return windows
+	}
+	return unix
+}
+
+// dialShell opens a terminal of a new server.
+func dialShell(t *testing.T, query string) (*websocket.Conn, context.Context) {
+	t.Helper()
 	srv, _ := newTerminalTestServer(t, "", true)
-
-	ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
-	defer cancel()
-
-	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + workspacetest.Address + "/terminal/ws"
-	conn, _, err := websocket.Dial(ctx, wsURL, nil)
+	ctx, cancel := context.WithTimeout(t.Context(), testwait.Limit)
+	t.Cleanup(cancel)
+	conn, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http")+workspacetest.Address+"/terminal/ws"+query, nil)
 	if err != nil {
-		t.Fatalf("dial: %v", err)
+		t.Fatal(err)
 	}
-	defer func() { _ = conn.Close(websocket.StatusNormalClosure, "") }()
+	t.Cleanup(func() { _ = conn.CloseNow() })
+	return conn, ctx
+}
 
-	msg := `{"type":"resize","cols":120,"rows":40}`
-	if err := conn.Write(ctx, websocket.MessageText, []byte(msg)); err != nil {
-		t.Fatalf("write resize: %v", err)
+func typeInto(t *testing.T, ctx context.Context, conn *websocket.Conn, line string) { //nolint:revive // testing.T conventionally precedes context in test helpers
+	t.Helper()
+	input := base64.StdEncoding.EncodeToString([]byte(line + "\r"))
+	if err := conn.Write(ctx, websocket.MessageText, []byte(`{"type":"input","data":"`+input+`"}`)); err != nil {
+		t.Fatal(err)
 	}
+}
 
-	// If we can still send input after resize, the resize succeeded.
-	input := base64.StdEncoding.EncodeToString([]byte("true\n"))
-	msg = `{"type":"input","data":"` + input + `"}`
-	if err := conn.Write(ctx, websocket.MessageText, []byte(msg)); err != nil {
-		t.Fatalf("write after resize: %v", err)
+func awaitOutput(t *testing.T, ctx context.Context, conn *websocket.Conn, want string) { //nolint:revive // testing.T conventionally precedes context in test helpers
+	t.Helper()
+	var output []byte
+	for !strings.Contains(string(output), want) {
+		typ, data, err := conn.Read(ctx)
+		if err != nil {
+			t.Fatalf("waiting for %q after %q: %v", want, output, err)
+		}
+		if typ == websocket.MessageBinary {
+			output = append(output, data...)
+		}
 	}
 }
 
@@ -250,7 +251,7 @@ func TestTerminalWS_Ping(t *testing.T) {
 		default:
 		}
 
-		readCtx, readCancel := context.WithTimeout(ctx, time.Second)
+		readCtx, readCancel := context.WithTimeout(ctx, testwait.Limit)
 		typ, data, err := conn.Read(readCtx)
 		readCancel()
 		if err != nil {
@@ -281,8 +282,8 @@ func TestTerminalWS_ShellExit(t *testing.T) {
 		t.Fatalf("dial: %v", err)
 	}
 
-	// Send "exit\n".
-	input := base64.StdEncoding.EncodeToString([]byte("exit\n"))
+	// Send "exit".
+	input := base64.StdEncoding.EncodeToString([]byte("exit\r"))
 	msg := `{"type":"input","data":"` + input + `"}`
 	if err := conn.Write(ctx, websocket.MessageText, []byte(msg)); err != nil {
 		t.Fatalf("write: %v", err)
@@ -296,7 +297,7 @@ func TestTerminalWS_ShellExit(t *testing.T) {
 			t.Fatal("timed out waiting for WebSocket close")
 		default:
 		}
-		readCtx, readCancel := context.WithTimeout(ctx, time.Second)
+		readCtx, readCancel := context.WithTimeout(ctx, testwait.Limit)
 		_, _, err := conn.Read(readCtx)
 		readCancel()
 		if err != nil {
@@ -325,8 +326,8 @@ func TestRelayDispatcher_SessionExit(t *testing.T) {
 		t.Fatalf("dial: %v", err)
 	}
 
-	// Send "exit\n" to make the shell exit.
-	input := base64.StdEncoding.EncodeToString([]byte("exit\n"))
+	// Send "exit" to make the shell exit.
+	input := base64.StdEncoding.EncodeToString([]byte("exit\r"))
 	msg := `{"type":"input","data":"` + input + `"}`
 	if err := conn.Write(ctx, websocket.MessageText, []byte(msg)); err != nil {
 		t.Fatalf("write: %v", err)
@@ -343,7 +344,7 @@ func TestRelayDispatcher_SessionExit(t *testing.T) {
 			return
 		default:
 		}
-		readCtx, readCancel := context.WithTimeout(ctx, time.Second)
+		readCtx, readCancel := context.WithTimeout(ctx, testwait.Limit)
 		typ, data, err := conn.Read(readCtx)
 		readCancel()
 		if err != nil {
@@ -375,7 +376,7 @@ func readTextMessage(t *testing.T, ctx context.Context, conn *websocket.Conn, ms
 			t.Fatalf("timed out waiting for %q message", msgType)
 		default:
 		}
-		readCtx, readCancel := context.WithTimeout(ctx, time.Second)
+		readCtx, readCancel := context.WithTimeout(ctx, testwait.Limit)
 		typ, data, err := conn.Read(readCtx)
 		readCancel()
 		if err != nil {
@@ -645,7 +646,7 @@ func TestTerminalWS_CloseLastSession(t *testing.T) {
 			t.Fatal("timed out waiting for WebSocket close")
 		default:
 		}
-		readCtx, readCancel := context.WithTimeout(ctx, time.Second)
+		readCtx, readCancel := context.WithTimeout(ctx, testwait.Limit)
 		_, _, err := conn.Read(readCtx)
 		readCancel()
 		if err != nil {
@@ -710,53 +711,10 @@ func TestTerminalWS_CwdValidation(t *testing.T) {
 	}
 
 	// Verify the connection is functional (shell is running).
-	input := base64.StdEncoding.EncodeToString([]byte("true\n"))
+	input := base64.StdEncoding.EncodeToString([]byte("echo\r"))
 	msg := `{"type":"input","data":"` + input + `"}`
 	if err := conn.Write(ctx, websocket.MessageText, []byte(msg)); err != nil {
 		t.Fatalf("write: %v", err)
-	}
-}
-
-// TestTerminalSessionCleanup_SingleReaper verifies that cleanup does not reap
-// the shell itself: monitorSession (here, the sole reaper goroutine) owns the
-// only cmd.Wait, and cleanup waits on sess.done. Before the fix, cleanup
-// spawned its own Process.Wait, so two goroutines raced to reap the same
-// process. Run under -race; each iteration drives the concurrent path.
-func TestTerminalSessionCleanup_SingleReaper(t *testing.T) {
-	t.Parallel()
-	for range 20 {
-		ctx, cancel := context.WithCancel(context.Background())
-		cmd := exec.CommandContext(ctx, "/bin/sh")
-		cmd.Dir = t.TempDir()
-		ptmx, err := pty.StartWithSize(cmd, 24, 80)
-		if err != nil {
-			cancel()
-			t.Fatalf("pty start: %v", err)
-		}
-		sess := &terminalSession{
-			id:       "t",
-			ptmx:     ptmx,
-			cmd:      cmd,
-			cancel:   cancel,
-			done:     make(chan struct{}),
-			outputCh: make(chan []byte, 1),
-		}
-		// On macOS a shell does not end before its output is read.
-		go func() { _, _ = io.Copy(io.Discard, ptmx) }()
-		// Sole reaper, exactly as monitorSession does it.
-		go func() {
-			_ = sess.cmd.Wait()
-			close(sess.done)
-		}()
-
-		sess.cleanup()
-
-		select {
-		case <-sess.done:
-		case <-time.After(testwait.Limit):
-			t.Fatal("shell not reaped after cleanup (deadlock or missing reap)")
-		}
-		cancel()
 	}
 }
 

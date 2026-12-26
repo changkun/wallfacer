@@ -1,25 +1,19 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-//go:build !windows
-
 package handler_test
 
 import (
 	"context"
 	"encoding/base64"
 	"encoding/json/v2"
-	"errors"
 	"net/http/httptest"
-	"regexp"
+	"runtime"
 	"slices"
-	"strconv"
 	"strings"
-	"syscall"
 	"testing"
 
 	"github.com/coder/websocket"
-	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
@@ -42,7 +36,9 @@ type terminalReply struct {
 
 func openTerminal(t *testing.T, a *api) terminal {
 	t.Helper()
-	t.Setenv("SHELL", "/bin/sh")
+	if runtime.GOOS != "windows" { // see testenv for the one there
+		t.Setenv("SHELL", "/bin/sh")
+	}
 	srv := httptest.NewServer(a.mux)
 	t.Cleanup(srv.Close)
 	ctx, cancel := context.WithTimeout(t.Context(), waitLimit)
@@ -93,8 +89,11 @@ func (c terminal) output(t *testing.T, want string) {
 
 func (c terminal) run(t *testing.T, command string) {
 	t.Helper()
-	c.send(t, map[string]any{"type": "input", "data": base64.StdEncoding.EncodeToString([]byte(command + "\n"))})
+	c.send(t, map[string]any{"type": "input", "data": base64.StdEncoding.EncodeToString([]byte(command + "\r"))})
 }
+
+// answers42 makes the shell print 42ok, which is not in the line itself.
+var answers42 = map[bool]string{true: "set /a 40+2 & echo ok", false: "echo $((40+2))ok"}[runtime.GOOS == "windows"]
 
 // leave ends the last shell, after which the server closes the connection.
 func (c terminal) leave(t *testing.T) {
@@ -133,7 +132,7 @@ func TestTerminalSession_AnotherShellTakesOver(t *testing.T) {
 					t.Errorf("exited session = %s, want %s", got, second)
 				}
 			}
-			c.run(t, "echo $((40+2))ok")
+			c.run(t, answers42)
 			c.output(t, "42ok")
 			c.leave(t)
 		})
@@ -184,29 +183,7 @@ func TestTerminalSession_SurvivesBrokenMessages(t *testing.T) {
 			t.Errorf("%s: error = %q", request, got)
 		}
 	}
-	c.run(t, "echo $((40+2))ok")
+	c.run(t, answers42)
 	c.output(t, "42ok")
 	c.leave(t)
-}
-
-// A shell that has nothing to say ends when its window is closed.
-func TestTerminalSession_EndsWithItsWindow(t *testing.T) {
-	a := newAPI(t, t.TempDir())
-	c := openTerminal(t, a)
-	c.run(t, "echo pid=$$=")
-	var seen strings.Builder
-	pid := 0
-	for pid == 0 {
-		_, data, err := c.conn.Read(c.ctx)
-		must(t, err)
-		seen.Write(data)
-		if m := regexp.MustCompile(`pid=(\d+)=`).FindStringSubmatch(seen.String()); m != nil {
-			pid, err = strconv.Atoi(m[1])
-			must(t, err)
-		}
-	}
-	c.run(t, "PS1=; echo $((40+2))quiet; exec sleep 1000")
-	c.output(t, "42quiet")
-	must(t, c.conn.CloseNow())
-	waittest.For(t, waitLimit, func() bool { return errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) })
 }

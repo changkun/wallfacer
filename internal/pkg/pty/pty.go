@@ -1,72 +1,87 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-//go:build !windows
-
-// Package pty provides minimal PTY allocation for macOS and Linux.
-// It wraps POSIX syscalls directly to avoid external dependencies.
+// Package pty runs a program in a terminal of its own: a pseudo-terminal on macOS and
+// Linux, a pseudo console on Windows. It uses the calls of the system and no C.
 package pty
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
-	"syscall"
-	"unsafe"
+	"sync"
+	"time"
 )
 
-// winsize mirrors the kernel's struct winsize used by TIOCSWINSZ.
-// X and Y are pixel dimensions; they are unused here but must be
-// present to match the kernel struct layout.
-type winsize struct {
-	Row uint16
-	Col uint16
-	X   uint16
-	Y   uint16
+// grace is how long a program may take to end after its terminal is gone.
+const grace = 2 * time.Second
+
+// A Size is that of the window of a terminal in characters.
+type Size struct{ Cols, Rows uint16 }
+
+// A Terminal is a program and the terminal it runs in. What the program prints has to be
+// read, or it stands still.
+//
+// Read returns io.EOF when everything that was printed is read and no program writes to
+// the terminal any more. Write types.
+type Terminal struct {
+	system
+
+	done    chan struct{}
+	code    int
+	closing sync.Once
 }
 
-// Setsize sets the terminal window size on the PTY master.
-func Setsize(f *os.File, rows, cols uint16) error {
-	ws := winsize{Row: rows, Col: cols}
-	_, _, errno := syscall.Syscall(syscall.SYS_IOCTL, f.Fd(),
-		ioctlTIOCSWINSZ, uintptr(unsafe.Pointer(&ws)))
-	if errno != 0 {
-		return errno
+// Start starts program in dir, with a terminal of the size.
+func Start(dir string, size Size, program string, args ...string) (*Terminal, error) {
+	t := &Terminal{done: make(chan struct{})}
+	path, err := exec.LookPath(program)
+	if err == nil {
+		err = t.start(dir, size, path, args)
 	}
-	return nil
-}
-
-// openFunc is the PTY allocator used by StartWithSize.
-// Tests can replace it to inject errors without touching real devices.
-var openFunc = Open
-
-// StartWithSize spawns cmd attached to a new PTY with the given window size.
-// The returned file is the PTY master; the caller must close it when done.
-func StartWithSize(cmd *exec.Cmd, rows, cols uint16) (*os.File, error) {
-	master, slave, err := openFunc()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("pty: start %s: %w", program, err)
 	}
-	defer func() { _ = slave.Close() }()
+	go t.follow()
+	return t, nil
+}
 
-	cmd.Stdin = slave
-	cmd.Stdout = slave
-	cmd.Stderr = slave
-	// Start a new session and make the slave the controlling terminal.
-	// Ctty=0 refers to the child's fd 0 (stdin), which is the slave PTY.
-	cmd.SysProcAttr = &syscall.SysProcAttr{
-		Setsid:  true,
-		Setctty: true,
-		Ctty:    0,
-	}
+// Done is closed when the program has ended.
+func (t *Terminal) Done() <-chan struct{} { return t.done }
 
-	if err := Setsize(master, rows, cols); err != nil {
-		_ = master.Close()
-		return nil, err
+// ExitCode returns what the program ended with. It is -1 while the program runs, and
+// for one that was stopped by a signal.
+func (t *Terminal) ExitCode() int {
+	select {
+	case <-t.done:
+		return t.code
+	default:
+		return -1
 	}
+}
 
-	if err := cmd.Start(); err != nil {
-		_ = master.Close()
-		return nil, err
+// Close takes the terminal away and ends the programs in it. One that opened a window of
+// its own, such as an editor, goes on, as it does when a person closes a terminal.
+func (t *Terminal) Close() {
+	t.closing.Do(func() {
+		t.hangUp()
+		select {
+		case <-t.done:
+		case <-time.After(grace):
+			t.kill()
+		}
+		t.release()
+	})
+}
+
+// Shell returns the shell that a person expects in a new terminal: the one that SHELL
+// names, else that of the system.
+func Shell() string {
+	usual := shells()
+	for _, name := range append([]string{os.Getenv("SHELL")}, usual...) {
+		if path, err := exec.LookPath(name); err == nil {
+			return path
+		}
 	}
-	return master, nil
+	return usual[len(usual)-1]
 }

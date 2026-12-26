@@ -268,6 +268,11 @@ func isolate(root string) error {
 		{"GIT_CONFIG_KEY_0", "maintenance.auto"}, {"GIT_CONFIG_VALUE_0", "false"},
 		{"GIT_CONFIG_KEY_1", "gc.auto"}, {"GIT_CONFIG_VALUE_1", "0"},
 	}
+	if runtime.GOOS == "windows" {
+		// PowerShell, the first choice of a terminal, reads the profile of the
+		// person and writes into the temporary directory when it starts.
+		vars = append(vars, [2]string{"SHELL", os.Getenv("ComSpec")})
+	}
 	for _, kv := range vars {
 		if err := os.Setenv(kv[0], kv[1]); err != nil {
 			return fmt.Errorf("set %s: %w", kv[0], err)
