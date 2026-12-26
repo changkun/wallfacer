@@ -113,7 +113,9 @@ What Wallfacer does on GitHub carries your name, and it reaches only what both y
 2. Enter its **Client ID** here, and what follows `/apps/` in the address of the app as its name.
 3. For a GitHub Enterprise Server, enter its address.
 
-Another app needs a new connection. [Shipping](shipping.md) describes what the connection is used for.
+Another app needs a new connection. An app that was registered before Wallfacer could read issues has to be given **Issues: Read-only** under **Permissions & events** in its settings on GitHub, and GitHub asks whoever installed it to allow that. Everything else works without it.
+
+[Shipping](shipping.md) describes what the connection is used for. A new task can also begin with [an issue](board.md#a-task-from-an-issue).
 
 ### Calendars tab
 

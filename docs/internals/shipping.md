@@ -68,6 +68,16 @@ If the repository wants the newest commit of the branch in each pull request, `S
 
 `Runner.TakeOver` begins the working copy of a new task at the last commit of the pull request. The branch of the task has a name of its own on this computer: the person may have a branch with the name of the other, and the branch of a task is deleted when it is done. `PullRef.Branch` has the name on the host, and every push and every question about the pull request uses it (`branchThere`).
 
+## A Task for an Issue
+
+`internal/github/issues.go` reads issues, `internal/shipping/issue.go` makes the prompt and the closing line, and `internal/handler/issues.go` has the two routes. `Task.About` is what the task is for: its kind (an issue, or an [error](#what-comes-back-from-production)), the repository, the number, the title and the address. A client sends it with the task, so `checkAbout` reads it like any other input.
+
+- **What people wrote is quoted.** `AboutIssue` puts `> ` before every line that comes from GitHub, so that no line can pass for one of the person or for the end of the quote. It takes 32 KB of the text and the newest 16 KB of the comments. The person sees all of it in the form before an agent does. No route makes a task out of an issue by itself.
+- **The closing line is written late.** `Closing` compares the repository of the issue with the one that the work lands in, and the branch with the default branch there. For a pull request the line is in its text (`PullText`). For any other way `sayWhatItCloses` puts it into the last commit, after the work was put on the newest commit of the branch and before the check of the workspace runs, so what is checked is what lands. If a commit of the work has the line already, nothing is changed. A landing that is tried again therefore writes it once.
+- **Another repository is never named.** Work in one repository does not mention an issue of another, because those who read the first may not be allowed to know the second.
+
+GitHub answers the question for issues with pull requests among them, and with 403 or 404 when the app of the connection may not read issues. The list says which repositories could not be read, and fails only when none could.
+
 ## Taking Work Back
 
 `Runner.TakeBack` builds the inverse of what a task has changed on the present tip of the branch, in the working copy of a new task. `gitbranch.Undo` makes one commit that leads from the end of its work back to the state before it, and picks that onto the tip. This gives the same result for one commit, for many, and for a merge.

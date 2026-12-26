@@ -44,6 +44,22 @@ committed: the commit log already holds that.
 - API: `…/production` has the sources and the errors, and `about` of `POST …/tasks` names the
   error that a task is for.
 
+### Issues
+
+- A new task can begin with an issue on GitHub. **From an issue** below the text lists the
+  open ones, yours first, and finds any other by its number or address. You read
+  the text of the issue and change it before an agent gets it.
+
+- GitHub closes the issue when the work is on the default branch, unless you switch that
+  off. An open task links to its issue.
+
+- The app of the connection needs the permission **Issues: Read-only**. If you use an app
+  of your own, add it in the settings of the app on GitHub.
+
+- API: `…/issues` lists the issues, `…/issues/text?url=` has the text for a task, and `about`
+  of `PATCH …/tasks/{id}` changes what a task in the backlog is for. The state of a workspace
+  has the addresses of its repositories in `github`, in place of `on_github`.
+
 ### Files for an agent
 
 - You can give an agent files: drop them on the text, paste a screenshot into it, or

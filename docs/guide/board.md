@@ -24,6 +24,7 @@ Press `n` or **New task** at the top of the Backlog. What you type is kept until
 | Field | What it does |
 |---|---|
 | The text | What the agent is asked to do. `@` offers the files of the workspace, and the tools above the text format it; see [Formatting a text](chat.md#formatting-a-text). |
+| **From an issue** | Takes the text from an issue on GitHub; see [A task from an issue](#a-task-from-an-issue). |
 | Files | Pictures and other files for the agent; see [Files and pictures](#files-and-pictures). |
 | **One task for each paragraph** | Adds a task for every paragraph of the text, all of them or none. |
 | **Fleet** | The agents that work on it, one after another or together; see [Agents](agent-graph.md). |
@@ -34,6 +35,20 @@ Press `n` or **New task** at the top of the Backlog. What you type is kept until
 **More options** holds what a test should check, the harness, the model, the time limit of a run (one hour unless you set another one), a cost limit in US dollars and a limit of input tokens.
 
 A task is named by the first words of its text until a title has been found for it. You can change the text and the settings while the task is in the backlog, with **Edit** on its card.
+
+### A task from an issue
+
+When a folder of the workspace has a repository on GitHub, a new task can begin with one of its issues. This needs the [connection to GitHub](configuration.md#github-tab).
+
+Press **From an issue** below the text. The list has the open issues that changed last, those that are assigned to you first. Type words, the name of an author or a number to find one. A number that is not in the list and the address of an issue work as well, also of one that is closed or in another repository. When all you have written is the address of an issue, **Take the text of this issue** puts its text in place of the address.
+
+![The list of issues in the form of a new task](images/new-task-issues.png)
+
+The text of the issue and its newest comments are added to what you have written. Read them before you add the task: in a public repository everybody can write an issue, and its text goes to an agent that can change files and run commands. You can shorten the text or add to it. Pictures in an issue come as links; add one [as a file](#files-and-pictures) if the agent should see it.
+
+The issue is shown under the text. **Close it when the work lands** is on at first. Wallfacer then writes `Closes owner/name#12` into the pull request, or into the last commit when the work lands without one, and GitHub closes the issue once that is on the default branch of the repository. Nothing is written when the work lands on another branch, or when the issue belongs to a repository that is not in the workspace. While the task is in the backlog, **Edit** changes the choice, and the cross beside the issue makes the task one for no issue.
+
+An issue for which there is a task already says **Has a task** in the list. An open task links to its issue under **Details**.
 
 ### Files and pictures
 
