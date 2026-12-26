@@ -12,7 +12,10 @@
 // See specs/cloud/latere-integration/coordination-plane/spec-comments.md.
 package speccomment
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // Thread status values. The UI keys on Status to decide whether a spec is
 // "highlighted" (has open comments): only Active && !Resolved threads count.
@@ -86,6 +89,14 @@ type Thread struct {
 	Comments    []Comment `json:"comments"`
 }
 
+// Person is who wrote a comment, as the server that keeps the comments knows them.
+//
+//ts:export SpecCommentPerson
+type Person struct {
+	Name    string `json:"name"`
+	Picture string `json:"picture,omitempty"`
+}
+
 // Event is the FrameSpecComment payload, bidirectional. On an instance ->
 // coordinator request the server-authoritative fields (ids, AuthorSub, OrgID,
 // timestamps) are absent and the coordinator stamps them; on the coordinator ->
@@ -100,6 +111,23 @@ type Event struct {
 	Thread  *Thread  `json:"thread,omitzero"`
 	Comment *Comment `json:"comment,omitzero"`
 	Threads []Thread `json:"threads,omitempty"` // op == sync
+	// People are the authors in the threads of an event from the coordinator, by their
+	// AuthorSub. Whoever the server does not know is missing, and an older one sends
+	// nobody. What an instance sends here is not read.
+	People map[string]Person `json:"people,omitempty"`
+}
+
+// Authors returns the ids of everybody who wrote in the threads.
+func Authors(threads ...Thread) []string {
+	var ids []string
+	for _, t := range threads {
+		ids = append(ids, t.AuthorSub)
+		for _, c := range t.Comments {
+			ids = append(ids, c.AuthorSub)
+		}
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids)
 }
 
 // Root returns the thread's root comment (ParentID == ""), or false if none.

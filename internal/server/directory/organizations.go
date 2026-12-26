@@ -222,6 +222,26 @@ func (d *Directory) Members(ctx context.Context, by, slug string) (list []Member
 	return list, err
 }
 
+// People returns those of the people with the ids that are known, by their ids. It is
+// for naming who did something in an organization, also when they have left it since.
+func (d *Directory) People(ctx context.Context, ids []string) (map[string]Person, error) {
+	known := make(map[string]Person, len(ids))
+	err := d.store.view(ctx, func(t tx) error {
+		for _, id := range ids {
+			p, err := people.one(ctx, t, "id", id)
+			if errors.Is(err, ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			known[id] = p
+		}
+		return nil
+	})
+	return known, err
+}
+
 // SetRole changes what a member may do. An owner can give their own role up
 // while there is another one.
 func (d *Directory) SetRole(ctx context.Context, by, slug, person string, role Role) error {

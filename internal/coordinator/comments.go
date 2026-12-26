@@ -20,6 +20,11 @@ import (
 // fans the authoritative thread out to other instances serving the same repo in
 // the same org. It is the one place that writes comment state.
 type CommentService struct {
+	// People gives the names of authors by their AuthorSub. It is asked at each event, so
+	// that a new name reaches comments that are there already. Without it, comments go
+	// out with the ids alone.
+	People func(ctx context.Context, ids []string) (map[string]speccomment.Person, error)
+
 	store CommentStore
 	reg   *Registry
 	log   *slog.Logger
@@ -203,7 +208,7 @@ func tenantKey(p Principal) string {
 // must never reach an instance outside its tenant. `tenant` is tenantKey(p).
 func (s *CommentService) fanout(ctx context.Context, tenant, repo, op string, t speccomment.Thread) {
 	thread := t
-	ev := speccomment.Event{Type: FrameSpecComment, Op: op, Repo: repo, Thread: &thread}
+	ev := speccomment.Event{Type: FrameSpecComment, Op: op, Repo: repo, Thread: &thread, People: s.authors(ctx, t)}
 	for _, inst := range s.reg.InstancesForRemote(repo) {
 		if tenantKey(inst.Principal) != tenant {
 			continue
@@ -212,6 +217,20 @@ func (s *CommentService) fanout(ctx context.Context, tenant, repo, op string, t 
 			s.log.DebugContext(ctx, "coordinator: comment fan-out send failed", "instance", inst.ID(), "err", err)
 		}
 	}
+}
+
+// authors names whoever wrote in the threads. The comments go out also when their names
+// cannot be read.
+func (s *CommentService) authors(ctx context.Context, threads ...speccomment.Thread) map[string]speccomment.Person {
+	ids := speccomment.Authors(threads...)
+	if s.People == nil || len(ids) == 0 {
+		return nil
+	}
+	people, err := s.People(ctx, ids)
+	if err != nil {
+		s.log.WarnContext(ctx, "coordinator: the names of authors cannot be read", "err", err)
+	}
+	return people
 }
 
 // SyncTo pushes the full thread set for each repo an instance serves, scoped to
@@ -224,7 +243,7 @@ func (s *CommentService) SyncTo(ctx context.Context, inst Instance) {
 			s.log.WarnContext(ctx, "coordinator: comment sync query failed", "repo", repo, "err", err)
 			continue
 		}
-		ev := speccomment.Event{Type: FrameSpecComment, Op: speccomment.OpSync, Repo: repo, Threads: threads}
+		ev := speccomment.Event{Type: FrameSpecComment, Op: speccomment.OpSync, Repo: repo, Threads: threads, People: s.authors(ctx, threads...)}
 		if err := inst.Conn.Send(ev); err != nil {
 			s.log.DebugContext(ctx, "coordinator: comment sync send failed", "instance", inst.ID(), "err", err)
 		}

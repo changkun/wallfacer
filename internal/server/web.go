@@ -67,7 +67,7 @@ func newMux(ctx context.Context, log *slog.Logger, how signIn, kept storage, ver
 	mux := http.NewServeMux()
 	failure.MountUnknown(mux)
 	mountWebProbes(mux, version)
-	coord := newCoordinator(kept.comments)
+	coord := newCoordinator(kept.comments, kept.people)
 	connect := withLatere(coord)
 	if how.offered() {
 		how.warn(ctx, log)

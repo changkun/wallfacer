@@ -6,6 +6,7 @@ package server
 import (
 	"context"
 	"encoding/json/v2"
+	"maps"
 	"net/http"
 	"testing"
 	"time"
@@ -116,6 +117,48 @@ func TestCoordination_SharesCommentsInAnOrganization(t *testing.T) {
 	// she got the comment of Ada, it would have come before her own.
 	hers.comment("mine")
 	hers.says(carol.me().ID, "mine")
+}
+
+// The names are those of the server, and of the organization that the comment is in.
+func TestCoordination_NamesTheAuthors(t *testing.T) {
+	w := newWorld(t)
+	ada, bob, org := w.found(t)
+	carol := w.arrive(t, "carol")
+	hers := w.join(t, carol, carol.me().Open).connect()
+	first, second := w.join(t, ada, org).connect(), w.join(t, bob, org).connect()
+	adas, bobs := ada.me().ID, bob.me().ID
+	named := func(s *sharing, want map[string]string) speccomment.Event {
+		t.Helper()
+		ev := s.next()
+		got := map[string]string{}
+		for id, p := range ev.People {
+			got[id] = p.Name
+		}
+		if !maps.Equal(got, want) {
+			t.Errorf("the event names %v, want %v", got, want)
+		}
+		return ev
+	}
+
+	// Bob claims to be somebody, and to know who Ada and Carol are.
+	second.send(speccomment.Event{Type: coordinator.FrameSpecComment, Op: speccomment.OpCreate, Repo: repo,
+		People: map[string]speccomment.Person{bobs: {Name: "The boss"}, adas: {Name: "Nobody"}, carol.me().ID: {Name: "Carol"}},
+		Thread: &speccomment.Thread{SpecPath: "local/a.md", Comments: []speccomment.Comment{{Body: "why?"}}},
+	})
+	thread := named(first, map[string]string{bobs: "bob"}).Thread.ID
+	named(second, map[string]string{bobs: "bob"})
+
+	// A new name is on what was written before it, and stays when its person has left.
+	bob.ask("PATCH", "/api/me", NamePatch{Name: "Robert"}).ok()
+	reply := speccomment.Event{Type: coordinator.FrameSpecComment, Op: speccomment.OpReply, Repo: repo, Comment: &speccomment.Comment{ThreadID: thread, Body: "because"}}
+	first.send(reply)
+	named(first, map[string]string{adas: "ada", bobs: "Robert"})
+	ada.ask("DELETE", "/api/o/"+org+"/members/"+bobs, nil).ok()
+	first.send(reply)
+	named(first, map[string]string{adas: "ada", bobs: "Robert"})
+
+	hers.comment("mine")
+	named(hers, map[string]string{carol.me().ID: "carol"})
 }
 
 func TestCoordination_EndsWithTheMembership(t *testing.T) {

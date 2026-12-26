@@ -305,6 +305,17 @@ func TestOrganizations_Members(t *testing.T) {
 	})
 }
 
+func TestPeople_ByTheirIDs(t *testing.T) {
+	each(t, func(t *testing.T, d *directory.Directory) {
+		ada, bob, slug := team(t, d)
+		ok(t, d.RemoveMember(t.Context(), ada.ID, slug, bob.ID))
+		got := must[map[string]directory.Person](t)(d.People(t.Context(), []string{ada.ID, "a stranger", bob.ID}))
+		if len(got) != 2 || got[ada.ID].Name != ada.Name || got[bob.ID].Name != bob.Name {
+			t.Errorf("got %+v, want ada and bob, who has left", got)
+		}
+	})
+}
+
 func TestNames_AreTidyOrRefused(t *testing.T) {
 	d := directory.NewMemory()
 	ada, _, slug := team(t, d)

@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/server/directory"
+	"latere.ai/x/wallfacer/internal/speccomment"
 )
 
 // newCoordinator returns the accept side of the coordination plane: it
@@ -26,11 +27,21 @@ import (
 // view).
 //
 // Comments are the one thing the coordinator keeps instead of passing on. It
-// mints the ids, stamps the principal, and fans out per org and repository.
-func newCoordinator(comments coordinator.CommentStore) *coordinator.Coordinator {
+// mints the ids, stamps the principal, and fans out per org and repository. People who
+// sign in here have a name; those with a token of latere.ai are known by their id only.
+func newCoordinator(comments coordinator.CommentStore, dir *directory.Directory) *coordinator.Coordinator {
 	registry := coordinator.NewRegistry()
 	coord := coordinator.NewCoordinator(registry)
-	coord.SetCommentService(coordinator.NewCommentService(comments, registry))
+	service := coordinator.NewCommentService(comments, registry)
+	service.People = func(ctx context.Context, ids []string) (map[string]speccomment.Person, error) {
+		known, err := dir.People(ctx, ids)
+		authors := make(map[string]speccomment.Person, len(known))
+		for id, p := range known {
+			authors[id] = speccomment.Person{Name: p.Name, Picture: p.Picture}
+		}
+		return authors, err
+	}
+	coord.SetCommentService(service)
 	return coord
 }
 
