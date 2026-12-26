@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/atomicfile"
 
+	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
@@ -29,8 +30,10 @@ type Outgoing struct {
 	Harness     harness.ID `json:"harness,omitempty"` // empty for the default one
 	FocusedSpec string     `json:"focused_spec,omitempty"`
 	FocusedTask string     `json:"focused_task,omitempty"`
-	Sent        time.Time  `json:"sent"`
-	Sender      Sender     `json:"sender,omitzero"`
+	// Files came with it. They are in the folder of the chat already.
+	Files  []attachment.File `json:"files,omitempty"`
+	Sent   time.Time         `json:"sent"`
+	Sender Sender            `json:"sender,omitzero"`
 	// Refused says why it could not be answered when its turn came. It holds
 	// back its chat until the person takes it back.
 	Refused string `json:"refused,omitempty"`
@@ -158,7 +161,7 @@ func (m *Manager) Refuse(id, why string) error {
 	return m.saveWaiting(next)
 }
 
-// TakeBack removes a message that still waits.
+// TakeBack removes a message that still waits, and what came with it.
 func (m *Manager) TakeBack(thread, id string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -166,7 +169,11 @@ func (m *Manager) TakeBack(thread, id string) error {
 	if i < 0 || m.waiting[i].Thread != thread || m.giving == id {
 		return ErrNotWaiting
 	}
-	return m.dropWaiting(func(o Outgoing) bool { return o.ID == id })
+	files := m.waiting[i].Files
+	if err := m.dropWaiting(func(o Outgoing) bool { return o.ID == id }); err != nil {
+		return err
+	}
+	return attachment.FolderIn(m.threadDir(thread)).Remove(files)
 }
 
 // dropWaiting writes only when there is something to drop.

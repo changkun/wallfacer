@@ -20,6 +20,7 @@ import (
 	"latere.ai/x/pkg/atomicfile"
 	"latere.ai/x/pkg/sanitize"
 
+	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
@@ -34,6 +35,8 @@ type Message struct {
 	FocusedSpec string    `json:"focused_spec,omitempty"` // spec path focused at the time (spec-mode)
 	FocusedTask string    `json:"focused_task,omitempty"` // task ID focused at the time (task-mode)
 	RawOutput   string    `json:"raw_output,omitempty"`   // raw NDJSON output (assistant only)
+	// Files came with what a person sent.
+	Files []attachment.File `json:"files,omitempty"`
 	// PlanRound, when non-zero, identifies the plan git commit this
 	// assistant message produced — the commit carries a matching
 	// `Plan-Round: N` trailer and a `<primary-path>(plan): …` subject.
@@ -75,6 +78,9 @@ func NewConversationStore(dir string) (*ConversationStore, error) {
 	}
 	return &ConversationStore{dir: dir}, nil
 }
+
+// Files is where the files are that came with the messages.
+func (s *ConversationStore) Files() attachment.Folder { return attachment.FolderIn(s.dir) }
 
 // AppendMessage appends a message to the JSONL conversation log.
 func (s *ConversationStore) AppendMessage(msg Message) error {
@@ -189,12 +195,13 @@ func readLogicalLine(br *bufio.Reader, maxLen int) (line []byte, oversized bool,
 	}
 }
 
-// Clear removes the message log and session file, starting a fresh conversation.
+// Clear removes the message log, the files and the session file, starting a fresh
+// conversation.
 func (s *ConversationStore) Clear() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	var errs []error
+	errs := []error{os.RemoveAll(string(s.Files()))}
 	for _, name := range []string{messagesFile, sessionFile} {
 		if err := os.Remove(filepath.Join(s.dir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			errs = append(errs, err)
@@ -252,7 +259,7 @@ func (s *ConversationStore) BuildHistoryContext() string {
 		} else {
 			b.WriteString("Assistant: ")
 		}
-		content := sanitize.Truncate(m.Content, 500)
+		content := s.Files().Tell(sanitize.Truncate(m.Content, 500), m.Files)
 		b.WriteString(content)
 		b.WriteString("\n\n")
 	}

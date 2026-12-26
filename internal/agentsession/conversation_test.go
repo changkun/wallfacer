@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 	"unicode/utf8"
+
+	"latere.ai/x/wallfacer/internal/attachment"
 )
 
 func newTestStore(t *testing.T) *ConversationStore {
@@ -452,6 +454,15 @@ func TestBuildHistoryContext_WithMessages(t *testing.T) {
 	}
 	if !strings.Contains(got, "[Previous conversation context") {
 		t.Errorf("expected header, got %q", got)
+	}
+}
+
+// An agent that has forgotten a chat finds what was given to the one before it.
+func TestBuildHistoryContext_NamesTheFiles(t *testing.T) {
+	cs := newTestStore(t)
+	_ = cs.AppendMessage(Message{Role: "user", Content: "like this", Files: []attachment.File{{Name: "image.png"}}})
+	if got, want := cs.BuildHistoryContext(), filepath.Join("files", "image.png"); !strings.Contains(got, want) {
+		t.Errorf("got %q without %s", got, want)
 	}
 }
 
