@@ -1,7 +1,8 @@
 // What a person can set for a task, as the form holds it, and the requests that
 // come of it. The same form makes a task, several at once or a routine, and
 // changes a task that is still in the backlog.
-import type { Daily, Task } from '../api/types';
+import type { AttachedFile, Daily, Task } from '../api/types';
+import { idsOf } from '../attachments/files';
 import { momentField, zoneHere } from '../lib/days';
 import { instant } from '../lib/format';
 
@@ -10,6 +11,8 @@ export type Beginning = 'manual' | 'at' | 'repeat';
 
 export interface TaskForm {
   prompt: string;
+  /** What goes with the prompt: files that the server keeps already. */
+  files: AttachedFile[];
   /** Each paragraph of the prompt is a task of its own. */
   split: boolean;
   criteria: string;
@@ -38,7 +41,7 @@ const everyMorning = (): Daily => ({ at: '09:00', days: [], zone: zoneHere() });
 
 export function emptyForm(): TaskForm {
   return {
-    prompt: '', split: false, criteria: '', fleet: 'implement', tags: [], dependsOn: [], begin: 'manual', at: '', every: 60, daily: everyMorning(),
+    prompt: '', files: [], split: false, criteria: '', fleet: 'implement', tags: [], dependsOn: [], begin: 'manual', at: '', every: 60, daily: everyMorning(),
     harness: '', model: '', timeout: null, maxCost: '', maxTokens: '',
   };
 }
@@ -48,7 +51,7 @@ export function formOf(task: Task): TaskForm {
   const at = Number.isNaN(start) ? '' : momentField(start);
   return {
     ...emptyForm(),
-    prompt: task.prompt, criteria: task.criteria ?? '', tags: [...task.tags ?? []], dependsOn: [...task.depends_on ?? []],
+    prompt: task.prompt, files: [...task.files ?? []], criteria: task.criteria ?? '', tags: [...task.tags ?? []], dependsOn: [...task.depends_on ?? []],
     begin: at ? 'at' : 'manual', at, harness: task.sandbox ?? '', model: task.model_override ?? '', timeout: task.timeout || null,
     maxCost: task.max_cost_usd || '', maxTokens: task.max_input_tokens || '',
   };
@@ -77,6 +80,7 @@ export function problemOf(form: TaskForm): string {
 function values(form: TaskForm) {
   return {
     prompt: form.prompt.trim(),
+    files: idsOf(form.files),
     criteria: form.criteria.trim(),
     tags: form.tags,
     depends_on: form.dependsOn,

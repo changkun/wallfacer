@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { aKept } from '../../tests/files';
 import { aTask } from '../../tests/task';
 import { changesOf, creationOf, emptyForm, formOf, paragraphs, problemOf, type TaskForm } from './taskForm';
 
@@ -35,7 +36,7 @@ describe('making', () => {
       path: '/routines', body: { ...settings, interval_minutes: 30, spawn_flow: 'implement' },
     });
     const daily = { at: '08:30', days: [1, 5], zone: 'Europe/Berlin' };
-    expect(creationOf(form({ begin: 'repeat', daily })).body).toEqual({ prompt: 'Greet', daily, spawn_flow: 'implement' });
+    expect(creationOf(form({ begin: 'repeat', daily, files: [aKept('f1', 'list.txt')] })).body).toEqual({ prompt: 'Greet', files: ['f1'], daily, spawn_flow: 'implement' });
   });
 });
 

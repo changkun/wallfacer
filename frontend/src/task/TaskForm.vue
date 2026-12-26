@@ -3,6 +3,9 @@
 // backlog. The prompt comes first; what most tasks need is below it, and the
 // rest opens on demand.
 import { computed, ref } from 'vue';
+import type { AttachedFile } from '../api/types';
+import FilesField from '../attachments/FilesField.vue';
+import { fileOf, unsent } from '../attachments/files';
 import { fileSource } from '../chat/mentions';
 import { harnessChoicesWithDefault } from '../harness/choices';
 import { CLAUDE_MODELS, CODEX_MODELS } from '../harness/knownModels';
@@ -43,11 +46,20 @@ const TIMEOUTS = [15, 30, 60, 120, 300].map((value) => ({ value, label: minutes(
 const harnesses = computed(() => harnessChoicesWithDefault(config.server));
 const models = computed(() => ({ claude: CLAUDE_MODELS, codex: CODEX_MODELS }[form.value.harness || config.server?.default_sandbox || 'claude'] ?? []));
 
+// One that the task has already is with the task, and any other waits to be sent.
+const had = new Set(form.value.files.map((f) => f.id));
+const fileAt = (file: AttachedFile) => (props.taskId && had.has(file.id) ? fileOf(`/tasks/${props.taskId}`, file) : unsent(file));
+
 const { harness, model, timeout, maxCost, maxTokens, criteria } = form.value;
 const more = ref(!!(harness || model || (timeout && timeout !== 60) || maxCost || maxTokens || criteria));
 
-const prompt = ref<InstanceType<typeof MarkdownField> | null>(null);
-defineExpose({ focus: () => prompt.value?.focus(), prompt: () => prompt.value?.element() });
+const prompt = ref<InstanceType<typeof FilesField> | null>(null);
+defineExpose({
+  focus: () => prompt.value?.focus(),
+  prompt: () => prompt.value?.element(),
+  /** Why the form cannot be sent yet, beside what problemOf says of its values, or ''. */
+  problem: computed(() => prompt.value?.problem ?? ''),
+});
 
 function onKeydown(e: KeyboardEvent) {
   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.defaultPrevented) {
@@ -59,12 +71,12 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <div class="task-form" @keydown="onKeydown">
-    <MarkdownField ref="prompt" v-model="form.prompt" :rows="6" label="What the agent should do" placeholder="Describe the task" :sources="[fileSource]">
+    <FilesField ref="prompt" v-model="form.prompt" v-model:files="form.files" :at="fileAt" :rows="6" label="What the agent should do" placeholder="Describe the task" :sources="[fileSource]">
       <label v-if="!taskId && !repeats" class="task-form__check">
         <input v-model="form.split" type="checkbox"> One task for each paragraph
         <span v-if="form.split" class="task-form__quiet">({{ plural(paragraphs(form.prompt).length, 'task') }})</span>
       </label>
-    </MarkdownField>
+    </FilesField>
 
     <div class="task-form__grid">
       <div v-if="!taskId" class="task-form__cell">

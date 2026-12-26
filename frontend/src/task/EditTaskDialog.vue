@@ -23,8 +23,8 @@ const before = formOf(props.task);
 const form = ref(formOf(props.task));
 const changes = computed(() => changesOf(before, form.value));
 const changed = computed(() => Object.keys(changes.value).length > 0);
-const problem = computed(() => problemOf(form.value));
 const fields = ref<InstanceType<typeof TaskForm> | null>(null);
+const problem = computed(() => problemOf(form.value) || fields.value?.problem || '');
 
 const saving = useAction(
   () => tasks.send(props.task.id, api<Task>('PATCH', inWorkspace(`/tasks/${props.task.id}`), changes.value)),

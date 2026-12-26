@@ -1,30 +1,34 @@
 <script setup lang="ts">
 // The first thing in a workspace without a task: a field to write one in.
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
+import FilesField from '../attachments/FilesField.vue';
 import { useUiStore } from '../stores/ui';
 import { useNewTaskStore } from '../task/newTask';
 import { fileSource } from '../chat/mentions';
-import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import { hint } from '../ui/shortcuts';
 
 const emit = defineEmits<{ dismiss: [] }>();
 const ui = useUiStore();
 const task = useNewTaskStore();
-const field = ref<InstanceType<typeof MarkdownField> | null>(null);
+const field = ref<InstanceType<typeof FilesField> | null>(null);
 onMounted(() => field.value?.focus());
+const problem = computed(() => task.problem || field.value?.problem || '');
+function add() {
+  if (!problem.value) void task.add();
+}
 </script>
 
 <template>
   <div class="empty-board">
-    <form class="empty-board__form" @submit.prevent="task.add()" @keydown.meta.enter.prevent="task.add()" @keydown.ctrl.enter.prevent="task.add()">
+    <form class="empty-board__form" @submit.prevent="add" @keydown.meta.enter.prevent="add" @keydown.ctrl.enter.prevent="add">
       <h1 class="empty-board__title">What do you want to work on?</h1>
       <p class="empty-board__hint">Describe it. The task goes to the backlog, and an agent works on it once you press Start.</p>
-      <MarkdownField ref="field" v-model="task.form.prompt" :rows="4" label="What the agent should do" :sources="[fileSource]" placeholder="Add a dark theme to the settings page…" />
+      <FilesField ref="field" v-model="task.form.prompt" v-model:files="task.form.files" :rows="4" label="What the agent should do" :sources="[fileSource]" placeholder="Add a dark theme to the settings page…" />
       <p v-if="task.error" class="empty-board__error" role="alert">{{ task.error }}</p>
       <div class="empty-board__foot">
         <button type="button" class="btn ghost" @click="emit('dismiss')">Show the empty board</button>
         <button type="button" class="btn ghost" @click="ui.newTask = true">More options</button>
-        <button type="submit" class="btn" :disabled="!!task.problem || task.busy" :title="task.problem || hint('submit')">{{ task.busy ? 'Adding…' : task.label }}</button>
+        <button type="submit" class="btn" :disabled="!!problem || task.busy" :title="problem || hint('submit')">{{ task.busy ? 'Adding…' : task.label }}</button>
       </div>
     </form>
   </div>

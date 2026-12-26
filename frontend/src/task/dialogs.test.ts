@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn } from '../../tests/page';
+import { aFile, aKept, drop, keeping, listed } from '../../tests/files';
 import { aTask } from '../../tests/task';
 import type { ServerConfig } from '../api/types';
 import { useConfigStore } from '../stores/config';
@@ -24,6 +25,7 @@ const flows = [
 ];
 const says = () => document.body.textContent!.replace(/\s+/g, ' ');
 const prompt = () => field('What the agent should do');
+const FILES = 'Files that go with the text';
 const options = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')];
 
 describe('a new task', () => {
@@ -93,6 +95,40 @@ describe('a new task', () => {
     expect(localStorage.getItem('wallfacer-new-task-draft')).toBeNull();
   });
 
+  it('takes its files with it, which outlive the page and stay in their workspace', async () => {
+    const s = server(keeping());
+    await open();
+    await fill(prompt(), 'As in the picture');
+    await drop(prompt(), { files: [aFile('wanted.png', 'x', 'image/png')] });
+    expect(useNewTaskStore().untouched).toBe(false);
+    pinia = stores(); // the page is loaded again
+    document.body.replaceChildren();
+    await open();
+    expect(listed(FILES)).toEqual(['wanted.png']);
+    openWorkspace('two');
+    await settle();
+    expect(listed(FILES)).toEqual([]);
+    openWorkspace('one');
+    await settle();
+    await press('Add the task');
+    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'As in the picture', files: ['f1'], flow: 'implement' }]);
+    expect(localStorage.getItem('wallfacer-new-task-files:one')).toBeNull();
+  });
+
+  it('is not sent before the server has its files', async () => {
+    let arrive = (_: unknown) => {};
+    const s = server({ 'POST /attachments': () => new Promise((r) => { arrive = r; }) });
+    await open();
+    await fill(prompt(), 'Greet');
+    await drop(prompt(), { files: [aFile('a.txt')] });
+    await key(prompt(), 'Enter', { metaKey: true });
+    expect(control('Add the task').title).toBe('A file is still being added.');
+    arrive(aKept('f1', 'a.txt'));
+    await settle();
+    await key(prompt(), 'Enter', { metaKey: true });
+    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', files: ['f1'], flow: 'implement' }]);
+  });
+
   it('may be several, one for each paragraph', async () => {
     const s = server({ 'POST /tasks/batch': { tasks: [] } });
     await open();
@@ -158,6 +194,17 @@ describe('a task in the backlog', () => {
     expect(s.sent('PATCH /tasks/a')).toEqual([{ prompt: 'Wave' }]);
     expect(useTaskStore().find('a')?.prompt).toBe('Wave');
     expect(closed).toBe(1);
+  });
+
+  it('has its files, and is sent the list that it is to have', async () => {
+    const withFile = { ...task, files: [aKept('f0', 'was here.txt')] };
+    const s = serve({ ...keeping(), 'PATCH /tasks/a': aTask(withFile) });
+    await show(Page, { pinia, props: { task: withFile } });
+    expect(document.querySelector(`[aria-label="${FILES}"] a`)!.getAttribute('href')).toBe('/api/o/local/w/one/tasks/a/files/was%20here.txt');
+    await drop(prompt(), { files: [aFile('new.txt')] });
+    expect([...document.querySelectorAll(`[aria-label="${FILES}"] a`)].at(-1)!.getAttribute('href')).toBe('/api/o/local/w/one/attachments/f1');
+    await press('Save');
+    expect(s.sent('PATCH /tasks/a')).toEqual([{ files: ['f0', 'f1'] }]);
   });
 
   it('asks before changes are lost', async () => {

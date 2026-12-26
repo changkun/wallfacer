@@ -32,7 +32,7 @@ const form = ref(start());
 const fields = ref<InstanceType<typeof TaskForm> | null>(null);
 
 const changed = computed(() => JSON.stringify(form.value) !== JSON.stringify(before.value));
-const problem = computed(() => problemOf(form.value.task));
+const problem = computed(() => problemOf(form.value.task) || fields.value?.problem || '');
 
 const making = useAction(() => {
   const { path, body } = newRoutine(form.value);
