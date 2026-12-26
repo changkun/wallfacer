@@ -92,8 +92,15 @@ func (c terminal) run(t *testing.T, command string) {
 	c.send(t, map[string]any{"type": "input", "data": base64.StdEncoding.EncodeToString([]byte(command + "\r"))})
 }
 
-// answers42 makes the shell print 42ok, which is not in the line itself.
-var answers42 = map[bool]string{true: "set /a 40+2 & echo ok", false: "echo $((40+2))ok"}[runtime.GOOS == "windows"]
+// question makes the shell print answer, which is not in the line itself. It is one command,
+// because the shell of Windows sets the title of its window between two.
+var question, answer = "echo $((40+2))ok", "42ok"
+
+func init() {
+	if runtime.GOOS == "windows" {
+		question, answer = "echo %OS:~0,3%ok", "Winok"
+	}
+}
 
 // leave ends the last shell, after which the server closes the connection.
 func (c terminal) leave(t *testing.T) {
@@ -132,8 +139,8 @@ func TestTerminalSession_AnotherShellTakesOver(t *testing.T) {
 					t.Errorf("exited session = %s, want %s", got, second)
 				}
 			}
-			c.run(t, answers42)
-			c.output(t, "42ok")
+			c.run(t, question)
+			c.output(t, answer)
 			c.leave(t)
 		})
 	}
@@ -183,7 +190,7 @@ func TestTerminalSession_SurvivesBrokenMessages(t *testing.T) {
 			t.Errorf("%s: error = %q", request, got)
 		}
 	}
-	c.run(t, answers42)
-	c.output(t, "42ok")
+	c.run(t, question)
+	c.output(t, answer)
 	c.leave(t)
 }

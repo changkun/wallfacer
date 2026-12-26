@@ -163,8 +163,10 @@ func TestTerminalWS_OriginCheck(t *testing.T) {
 func TestTerminalWS_Connect(t *testing.T) {
 	t.Parallel()
 	conn, ctx := dialShell(t, "?cols=93&rows=24")
-	typeInto(t, ctx, conn, onSystem("echo $((40+2))ok", "set /a 40+2 & echo ok"))
-	awaitOutput(t, ctx, conn, "42ok")
+	// The answer is not in the line itself. The shell of Windows gets one command, because
+	// it sets the title of its window between two.
+	typeInto(t, ctx, conn, onSystem("echo $((40+2))ok", "echo %OS:~0,3%ok"))
+	awaitOutput(t, ctx, conn, onSystem("42ok", "Winok"))
 }
 
 func TestTerminalWS_Resize(t *testing.T) {
