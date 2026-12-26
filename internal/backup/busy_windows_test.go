@@ -5,6 +5,7 @@ package backup_test
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 	"testing/synctest"
@@ -29,7 +30,8 @@ func TestABackupWaitsForAFileThatIsBusy(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := aPlace(t)
-			name, err := windows.UTF16PtrFromString(filepath.Join(p.Config, "workspaces.json"))
+			busy := filepath.Join(p.Config, "workspaces.json")
+			name, err := windows.UTF16PtrFromString(busy)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -38,6 +40,9 @@ func TestABackupWaitsForAFileThatIsBusy(t *testing.T) {
 				file, err := windows.CreateFile(name, windows.GENERIC_READ, 0, nil, windows.OPEN_EXISTING, 0, 0)
 				if err != nil {
 					t.Fatal(err)
+				}
+				if _, err := os.ReadFile(busy); !errors.Is(err, windows.ERROR_SHARING_VIOLATION) {
+					t.Errorf("the file is not busy: %v", err)
 				}
 				free := make(chan struct{})
 				go func() {
@@ -50,6 +55,9 @@ func TestABackupWaitsForAFileThatIsBusy(t *testing.T) {
 				_, err = backup.Write(t.Context(), p, to, backup.Options{})
 				if !errors.Is(err, c.want) {
 					t.Errorf("after %s: %v", time.Since(began), err)
+				}
+				if waited := time.Since(began); waited == 0 {
+					t.Errorf("the backup did not wait; it has the file as %q", contentsOf(t, to)["workspaces.json"])
 				}
 			})
 		})
