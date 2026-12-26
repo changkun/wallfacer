@@ -61,6 +61,6 @@ const agent = join(home, 'agent');
 writeFileSync(agent, `#!/bin/sh\nexec '${process.execPath}' '${join(dirname(fileURLToPath(import.meta.url)), 'agent.mjs')}' "$@"\n`);
 chmodSync(agent, 0o755);
 writeFileSync(join(config, 'workspace-groups.json'), JSON.stringify([{ name: basename(workspace), workspaces: [workspace] }], null, 2));
-writeFileSync(join(config, '.env'), `ANTHROPIC_API_KEY=sk-demo-placeholder\nWALLFACER_HOST_CLAUDE_BINARY=${agent}\nWALLFACER_HOST_CODEX_BINARY=${agent}\n`);
+writeFileSync(join(config, '.env'), `ANTHROPIC_API_KEY=sk-demo-placeholder\nOPENAI_API_KEY=sk-demo-placeholder\nWALLFACER_HOST_CLAUDE_BINARY=${agent}\nWALLFACER_HOST_CODEX_BINARY=${agent}\n`);
 
 console.log(JSON.stringify({ data, home, workspace, group: key, tasks: tasks.length }, null, 2));

@@ -457,7 +457,7 @@ export const SCENES = {
   'docs-section': { at: '/docs/guide/configuration#sign-in-and-cloud-oidc', settle: 1200 },
   'docs-list': { at: '/docs', open: choose('Page of the docs'), narrow: true },
   settings: { at: '/settings' },
-  'settings-harness': { at: '/settings?tab=harness' },
+  'settings-models': { at: '/settings?tab=models' },
   'settings-appearance': { at: '/settings?tab=appearance' },
   'settings-notifications': { at: '/settings?tab=notifications', open: (page) => page.getByRole('switch', { name: 'Your day' }).click() },
   'settings-github': { at: '/settings?tab=github' },

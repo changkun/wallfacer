@@ -20,7 +20,7 @@ prompt_tmpl: |-
   what breaks when the input is empty, very large or wrong.
 capabilities:
   - workspace.read
-harness: codex
+model: openai
 `,
 };
 
