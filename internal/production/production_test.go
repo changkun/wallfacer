@@ -481,6 +481,38 @@ func TestWhatIsGoneForLongIsForgotten(t *testing.T) {
 	})
 }
 
+// Else a page would say for five minutes that an address answers, after one question that had
+// no answer.
+func TestAnAddressInDoubtIsAskedAgainSoon(t *testing.T) {
+	var down atomic.Bool
+	app := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if down.Load() {
+			w.WriteHeader(http.StatusBadGateway)
+		}
+	}))
+	defer app.Close()
+	synctest.Test(t, func(t *testing.T) {
+		o := newOffice(t)
+		o.connect(t, production.Source{Kind: production.Address, Address: app.URL}, "")
+		faults := func(age time.Duration) int {
+			t.Helper()
+			states, err := o.Read(t.Context(), age)
+			if err != nil || states[0].Err != nil {
+				t.Fatal(err, states)
+			}
+			return len(states[0].Faults)
+		}
+		down.Store(true)
+		if n := faults(0); n != 0 {
+			t.Errorf("after one question it is down: %d faults", n)
+		}
+		time.Sleep(time.Minute)
+		if n := faults(5 * time.Minute); n != 1 {
+			t.Errorf("a minute later it is not known: %d faults", n)
+		}
+	})
+}
+
 func TestTheKeysGoWithTheirSources(t *testing.T) {
 	t.Parallel()
 	service := productiontest.NewSentry(t)

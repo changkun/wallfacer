@@ -219,6 +219,14 @@ func TestProduction_PutAside(t *testing.T) {
 	board.waits(t, 2)
 	wantReply(t, a.do(http.MethodPost, "/production/sources/"+source.ID+"/errors/71/aside", ""), http.StatusNoContent, "")
 	board.waits(t, 1)
+	// A change of a task does not change that, so the board says nothing about it again.
+	a.rename(t, a.seed(t, store.TaskStatusBacklog, ""), "Another title")
+	board.next(t, "snapshot")
+	board.next(t, "task-updated")
+	board.next(t, "task-updated")
+	if n := len(board.wrong); n > 0 {
+		t.Errorf("the board said it %d times more", n)
+	}
 	if p := a.atProduction(t); len(p.Errors) != 1 || p.Errors[0].Fault.ID != "72" || len(p.Older) != 1 || !p.Older[0].Aside {
 		t.Errorf("after one was put aside: %s", toJSON(t, p))
 	}
@@ -314,14 +322,14 @@ func TestProduction_TellsNobodyWhoDoesNotWant(t *testing.T) {
 func TestProduction_LooksMoreOftenAfterALanding(t *testing.T) {
 	t.Parallel()
 	tellsOfProduction(t, true, func(t *testing.T, a *api, folder string, told func() []notice.Notice) {
-		time.Sleep(3 * time.Minute)
+		says(t, folder, "no memory left")
+		time.Sleep(2 * time.Minute)
+		wantTold(t, told()) // else the test says nothing
 		id := a.seed(t, store.TaskStatusDone, "")
 		must(t, a.s.UpdateTaskCommitHashes(t.Context(), id, map[string]string{"/src/lib": "c1"}))
 		time.Sleep(aMoment + time.Minute)
-		says(t, folder, "no memory left")
-		time.Sleep(2 * time.Minute)
 		if len(told()) != 1 {
-			t.Error("two minutes after the error nobody knows of it")
+			t.Error("a minute after the landing nobody knows of the error")
 		}
 	})
 }
