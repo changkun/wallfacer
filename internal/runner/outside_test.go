@@ -322,7 +322,12 @@ func (b *bench) addTask(status store.TaskStatus, opts store.TaskCreateOptions) *
 // returns it with the worktree of the first workspace.
 func (b *bench) addWorktreeTask(status store.TaskStatus) (*store.Task, string) {
 	b.t.Helper()
-	task := b.addTask(store.TaskStatusBacklog, store.TaskCreateOptions{})
+	return b.withWorktrees(b.addTask(store.TaskStatusBacklog, store.TaskCreateOptions{}), status)
+}
+
+// withWorktrees gives a task from the backlog its working copies and a status.
+func (b *bench) withWorktrees(task *store.Task, status store.TaskStatus) (*store.Task, string) {
+	b.t.Helper()
 	paths, branch, err := b.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		b.t.Fatal(err)

@@ -161,7 +161,7 @@ func (b *Board) CreateTaskPR(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	if !ok {
 		return
 	}
-	title, text := shipping.PullText(task, "")
+	title, text := shipping.PullText(task, "", shipping.Closing(task, branch.repo, branch.folder, branch.onto))
 	if own := strings.TrimSpace(body.Title); own != "" {
 		title = own
 	}

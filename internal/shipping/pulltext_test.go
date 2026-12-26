@@ -14,9 +14,9 @@ import (
 func TestPullText(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
-		task        store.Task
-		check       string
-		title, text string
+		task           store.Task
+		check, closing string
+		title, text    string
 	}{
 		"the commit message": {
 			task:  store.Task{Title: "Signs", CommitMessage: "parser: count signs\n\nThe report needs them.\n\n- also minus\n"},
@@ -26,6 +26,10 @@ func TestPullText(t *testing.T) {
 			task: store.Task{CommitMessage: "parser: count signs", LastTestResult: "pass"}, check: "make check",
 			title: "parser: count signs", text: "`make check` passes. An agent has tested what the task asks for.",
 		},
+		"an issue that it closes": {
+			task: store.Task{CommitMessage: "parser: count signs"}, check: "make check", closing: "Closes octo/tally#12",
+			title: "parser: count signs", text: "`make check` passes.\n\nCloses octo/tally#12",
+		},
 		"a test that failed":   {task: store.Task{CommitMessage: "count", LastTestResult: "fail"}, title: "count"},
 		"no commit message":    {task: store.Task{Title: "Signs", Prompt: "count signs"}, title: "Signs"},
 		"nothing but a prompt": {task: store.Task{Prompt: "  count signs\nand more"}, title: "count signs"},
@@ -33,7 +37,7 @@ func TestPullText(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			if title, text := shipping.PullText(&c.task, c.check); title != c.title || text != c.text {
+			if title, text := shipping.PullText(&c.task, c.check, c.closing); title != c.title || text != c.text {
 				t.Errorf("the pull request has %q\n%q\nwant %q\n%q", title, text, c.title, c.text)
 			}
 		})

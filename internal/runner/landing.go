@@ -25,6 +25,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pkg/shell"
 	"latere.ai/x/wallfacer/internal/prompts"
+	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -517,10 +518,28 @@ func (l *landing) putOnBase(ctx context.Context, task *store.Task, p *part) erro
 	if err := l.r.build(ctx, p, l.way(p)); err != nil {
 		return err
 	}
+	if err := l.sayWhatItCloses(ctx, task, p); err != nil {
+		return err
+	}
 	l.putOn(ctx, task.Tested[p.folder], p.folder, p.base)
 	var err error
 	p.tip, err = gitbranch.Tip(ctx, p.worktree, "HEAD")
 	return err
+}
+
+// sayWhatItCloses names the issue that the work resolves in its last commit, so that the host
+// closes the issue when the commit is on the branch there. Work in a pull request says it in
+// the text of that.
+func (l *landing) sayWhatItCloses(ctx context.Context, task *store.Task, p *part) error {
+	repo, known := l.r.repoOnHost(p.folder)
+	if !known || l.way(p).ByPull() {
+		return nil
+	}
+	line := shipping.Closing(task, repo, p.folder, gitbranch.Upstream(ctx, p.folder, p.target))
+	if line == "" {
+		return nil
+	}
+	return gitbranch.Say(ctx, p.worktree, p.base, line)
 }
 
 // build puts the commits of a part on its base, in one line unless others can have
