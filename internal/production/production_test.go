@@ -1,0 +1,408 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package production_test
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"latere.ai/x/wallfacer/internal/production"
+	"latere.ai/x/wallfacer/internal/production/productiontest"
+)
+
+func TestMain(m *testing.M) {
+	// The addresses of these tests are on this computer, or nowhere.
+	for _, name := range []string{"HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy"} {
+		_ = os.Unsetenv(name)
+	}
+	os.Exit(m.Run())
+}
+
+// keys are the keys of a computer, by source.
+type keys struct {
+	mu   sync.Mutex
+	kept map[string]string
+}
+
+type key struct {
+	keys *keys
+	name string
+}
+
+func (k *keys) of(name string) production.Keeper { return key{k, name} }
+
+func (k key) Load() (string, error) {
+	k.keys.mu.Lock()
+	defer k.keys.mu.Unlock()
+	return k.keys.kept[k.name], nil
+}
+
+func (k key) Save(value string) error {
+	k.keys.mu.Lock()
+	defer k.keys.mu.Unlock()
+	k.keys.kept[k.name] = value
+	return nil
+}
+
+func (k key) Delete() error {
+	k.keys.mu.Lock()
+	defer k.keys.mu.Unlock()
+	delete(k.keys.kept, k.name)
+	return nil
+}
+
+type office struct {
+	data string
+	keys *keys
+	*production.Desk
+}
+
+func newOffice(t *testing.T) *office {
+	o := &office{data: t.TempDir(), keys: &keys{kept: map[string]string{}}}
+	o.Desk = production.Open(o.data, o.keys.of)
+	return o
+}
+
+// again is the office after a restart.
+func (o *office) again() *office {
+	return &office{o.data, o.keys, production.Open(o.data, o.keys.of)}
+}
+
+func (o *office) connect(t *testing.T, s production.Source, key string) production.Source {
+	t.Helper()
+	s, err := o.Connect(t.Context(), s, key)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	return s
+}
+
+// now returns what the only source says when it is asked now.
+func (o *office) now(t *testing.T) production.State {
+	t.Helper()
+	states, err := o.Read(t.Context(), 0)
+	if err != nil || len(states) != 1 {
+		t.Fatalf("states = %+v, %v", states, err)
+	}
+	return states[0]
+}
+
+func titles(faults []production.Found) (all []string) {
+	for _, f := range faults {
+		all = append(all, f.Title)
+	}
+	return all
+}
+
+func wantProblem(t *testing.T, err error, want production.Problem) {
+	t.Helper()
+	if got := production.ProblemOf(err); got != want {
+		t.Errorf("problem = %q (%v), want %q", got, err, want)
+	}
+}
+
+func TestAnAddressIsDownAfterTwoMisses(t *testing.T) {
+	t.Parallel()
+	var status atomic.Int64
+	status.Store(http.StatusOK)
+	app := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if status.Load() == http.StatusFound {
+			http.Redirect(w, r, "http://nowhere.invalid/", http.StatusFound)
+			return
+		}
+		w.WriteHeader(int(status.Load()))
+	}))
+	defer app.Close()
+	o := newOffice(t)
+	o.connect(t, production.Source{Kind: production.Address, Address: app.URL + "/health"}, "")
+
+	if s := o.now(t); len(s.Faults) != 0 || s.Err != nil || s.At.IsZero() {
+		t.Errorf("while it answers: %+v", s)
+	}
+	status.Store(http.StatusServiceUnavailable)
+	if s := o.now(t); len(s.Faults) != 0 {
+		t.Errorf("after one miss: %+v", s.Faults)
+	}
+	s := o.now(t)
+	if got := titles(s.Faults); !slices.Equal(got, []string{"It answers with 503 Service Unavailable"}) || !s.Faults[0].New {
+		t.Fatalf("after two: %+v", s.Faults)
+	}
+	first := s.Faults[0].ID
+	if s = o.now(t); s.Faults[0].ID != first || s.Faults[0].Count != 3 {
+		t.Errorf("it is the same fault for as long as it lasts: %+v", s.Faults)
+	}
+
+	// Without a network a name cannot be looked up, and that is not the fault of the app.
+	status.Store(http.StatusFound)
+	if s = o.now(t); s.Err == nil || len(s.Faults) != 1 {
+		t.Errorf("a name that nobody knows: %+v, want the last answer with a problem", s)
+	}
+	wantProblem(t, s.Err, production.NoAnswer)
+
+	status.Store(http.StatusNoContent)
+	if s = o.now(t); len(s.Faults) != 0 || s.Err != nil {
+		t.Errorf("when it answers again: %+v", s)
+	}
+	app.Close()
+	o.now(t)
+	if s = o.now(t); len(s.Faults) != 1 || !strings.HasPrefix(s.Faults[0].Title, "It does not answer from this computer: ") || strings.Contains(s.Faults[0].Title, app.URL) {
+		t.Errorf("when nothing listens: %+v", s.Faults)
+	}
+}
+
+func TestASourceIsConnectedWhenItAnswers(t *testing.T) {
+	t.Parallel()
+	broken := httptest.NewServer(http.NotFoundHandler())
+	defer broken.Close()
+	service := productiontest.NewSentry(t)
+	sentry := production.Source{Kind: production.Sentry, Address: service.URL, Organization: productiontest.Organization}
+	with := func(s production.Source, fn func(*production.Source)) production.Source {
+		fn(&s)
+		return s
+	}
+	o := newOffice(t)
+	for name, tc := range map[string]struct {
+		source  production.Source
+		key     string
+		field   string
+		problem production.Problem
+	}{
+		"an address that is none":         {production.Source{Kind: production.Address, Address: "tally.example"}, "", "address", ""},
+		"a page that is not there":        {production.Source{Kind: production.Address, Address: broken.URL}, "", "", production.NoAnswer},
+		"no command":                      {production.Source{Kind: production.Command, Folder: t.TempDir()}, "", "command", ""},
+		"a command that fails":            {production.Source{Kind: production.Command, Folder: t.TempDir(), Command: "exit 3"}, "", "", production.Failed},
+		"a command without its folder":    {production.Source{Kind: production.Command, Folder: filepath.Join(t.TempDir(), "gone"), Command: "exit 0"}, "", "", production.NoCommand},
+		"another kind":                    {production.Source{Kind: "pager"}, "", "kind", ""},
+		"no organization":                 {with(sentry, func(s *production.Source) { s.Organization = " " }), productiontest.Key, "organization", ""},
+		"no key":                          {sentry, "", "key", ""},
+		"a wrong key":                     {sentry, "sntrys_old", "", production.Refused},
+		"an organization of others":       {with(sentry, func(s *production.Source) { s.Organization = "other" }), productiontest.Key, "", production.NotFound},
+		"a key without encryption":        {with(sentry, func(s *production.Source) { s.Address = "http://errors.example" }), productiontest.Key, "address", ""},
+		"a server that is something else": {with(sentry, func(s *production.Source) { s.Address = broken.URL }), productiontest.Key, "", production.NotFound},
+	} {
+		_, err := o.Connect(t.Context(), tc.source, tc.key)
+		if tc.field != "" {
+			if of, ok := errors.AsType[*production.FieldError](err); !ok || of.Field != tc.field {
+				t.Errorf("%s: %v, want the field %s", name, err, tc.field)
+			}
+			continue
+		}
+		if production.ProblemOf(err) != tc.problem {
+			t.Errorf("%s: %v, want %s", name, err, tc.problem)
+		}
+	}
+	if has, err := o.Has(); has || err != nil || len(o.keys.kept) != 0 {
+		t.Errorf("a source that was refused is kept: %v, %v, keys %v", has, err, o.keys.kept)
+	}
+}
+
+// print has a command that prints the file.
+func printing(file string) production.Source {
+	line := "cat "
+	if runtime.GOOS == "windows" {
+		line = "type "
+	}
+	return production.Source{Kind: production.Command, Folder: filepath.Dir(file), Command: line + filepath.Base(file)}
+}
+
+func write(t *testing.T, file string, lines ...string) {
+	t.Helper()
+	if err := os.WriteFile(file, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestACommandPrintsWhatIsWrong(t *testing.T) {
+	t.Parallel()
+	file := filepath.Join(t.TempDir(), "errors.txt")
+	old := `{"id": "1", "title": "deadline\n  exceeded", "first": "2026-01-01T00:00:00Z", "last": "2026-01-02T00:00:00Z", "url": "javascript:alert(1)"}`
+	write(t, file, old, "")
+	o := newOffice(t)
+	o.connect(t, printing(file), "")
+
+	later := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
+	write(t, file, old, fmt.Sprintf(`{"id": "2", "title": "week is undefined", "at": ["web/app.js:14"], "count": 41, "people": 12, "first": %q, "last": %q, "release": "v0.8.0", "url": "https://logs.example/2", "more": 1}`, later, later), `{"id": "3", "title": "no time"}`)
+	s := o.now(t)
+	if s.Err != nil || !slices.Equal(titles(s.Faults), []string{"week is undefined", "no time", "deadline exceeded"}) {
+		t.Fatalf("faults = %q, %v", titles(s.Faults), s.Err)
+	}
+	newest := s.Faults[0]
+	if newest.Count != 41 || newest.People != 12 || newest.Release != "v0.8.0" || !slices.Equal(newest.At, []string{"web/app.js:14"}) || newest.URL != "https://logs.example/2" {
+		t.Errorf("the fault = %+v", newest)
+	}
+	if !newest.New || !s.Faults[1].New || s.Faults[2].New || s.Faults[2].URL != "" {
+		t.Errorf("new = %v, %v, %v; the address of the old one = %q", newest.New, s.Faults[1].New, s.Faults[2].New, s.Faults[2].URL)
+	}
+
+	// Half of an answer would make the rest look repaired.
+	write(t, file, `{"id": "2", "title": "week is undefined"}`, "Permission denied")
+	if s = o.now(t); len(s.Faults) != 3 {
+		t.Errorf("after an answer that cannot be read: %q", titles(s.Faults))
+	}
+	wantProblem(t, s.Err, production.NotRead)
+
+	write(t, file, "")
+	if s = o.now(t); len(s.Faults) != 0 || s.Err != nil {
+		t.Errorf("when nothing is wrong: %+v", s)
+	}
+}
+
+func TestACommandThatFailsSaysWhy(t *testing.T) {
+	t.Parallel()
+	_, err := newOffice(t).Connect(t.Context(), production.Source{Kind: production.Command, Folder: t.TempDir(), Command: "echo half && echo no such host>&2 && exit 3"}, "")
+	of, ok := errors.AsType[*production.SourceError](err)
+	if !ok || of.Problem != production.Failed || of.Said != "no such host" {
+		t.Errorf("err = %+v", of)
+	}
+}
+
+func TestSentryIsAskedForWhatARepairNeeds(t *testing.T) {
+	t.Parallel()
+	service := productiontest.NewSentry(t)
+	o := newOffice(t)
+	// The address of a page there is enough.
+	source := o.connect(t, production.Source{Kind: production.Sentry, Organization: service.URL + "/organizations/acme/issues/?project=web", Environment: "production"}, " "+productiontest.Key+"\n")
+	if source.Address != service.URL || source.Organization != "acme" || source.Project != "web" {
+		t.Errorf("the source = %+v", source)
+	}
+	if q := service.Asked()[0].Query(); q.Get("project") != "web" || q.Get("environment") != "production" || q.Get("query") != "is:unresolved" {
+		t.Errorf("asked for %v", q)
+	}
+
+	now := time.Now()
+	fresh := productiontest.Issue{ID: "7", Title: "TypeError: week is undefined", Count: 41, Users: 12, First: now.Add(time.Minute), Last: now.Add(time.Hour), Release: "tally@0.8.0", Frames: []productiontest.Frame{
+		{File: "node_modules/ui/index.js", Line: 3}, {File: "web/main.js", Line: 80, InApp: true}, {File: "web/app.js", Line: 14, InApp: true},
+	}}
+	old := productiontest.Issue{ID: "3", Title: "deadline exceeded", Count: 3, First: now.Add(-time.Hour), Last: now}
+	service.Set(old, fresh)
+	s := o.now(t)
+	if s.Err != nil || !slices.Equal(titles(s.Faults), []string{fresh.Title, old.Title}) {
+		t.Fatalf("faults = %+v, %v", s.Faults, s.Err)
+	}
+	if f := s.Faults[0]; f.Count != 41 || f.People != 12 || f.Release != "tally@0.8.0" || !slices.Equal(f.At, []string{"web/app.js:14", "web/main.js:80"}) || !f.New {
+		t.Errorf("the new one = %+v", f)
+	}
+	// It is asked about a fault once, and about an old one only when somebody looks at it.
+	if n := len(service.Asked()); n != 3 {
+		t.Errorf("%d questions, want the list, the issue and its event", n)
+	}
+	o.now(t)
+	if n := len(service.Asked()); n != 1 {
+		t.Errorf("%d questions for the next answer, want 1", n)
+	}
+	_, f, err := o.Look(t.Context(), source.ID, "3")
+	if err != nil || f.Title != old.Title || len(f.At) != 0 {
+		t.Errorf("the old one = %+v, %v", f, err)
+	}
+	if _, _, err := o.Look(t.Context(), source.ID, "4"); !errors.Is(err, production.ErrUnknown) {
+		t.Errorf("a fault that is not there: %v", err)
+	}
+
+	// The key is kept apart, and nothing about people is kept at all.
+	raw, err := os.ReadFile(filepath.Join(o.data, "production.json"))
+	if err != nil || strings.Contains(string(raw), productiontest.Key) {
+		t.Errorf("the file has the key: %s, %v", raw, err)
+	}
+
+	// Its limit holds for all who ask.
+	service.Limit(time.Now().Add(time.Hour))
+	s = o.now(t)
+	wantProblem(t, s.Err, production.Limited)
+	service.Asked()
+	if s = o.now(t); len(service.Asked()) != 0 || len(s.Faults) != 2 {
+		t.Errorf("it is asked during its limit, or its answer is gone: %+v", s)
+	}
+}
+
+func TestAPersonIsToldOnceOfWhatIsNew(t *testing.T) {
+	t.Parallel()
+	file := filepath.Join(t.TempDir(), "errors.txt")
+	write(t, file, `{"id": "1", "title": "old", "first": "2026-01-01T00:00:00Z"}`)
+	o := newOffice(t)
+	source := o.connect(t, printing(file), "")
+	untold := func(o *office) []string {
+		t.Helper()
+		faults, err := o.Untold([]production.State{o.now(t)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return titles(faults)
+	}
+	if got := untold(o); len(got) != 0 {
+		t.Errorf("told of %q, which was wrong before", got)
+	}
+	later := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
+	write(t, file, `{"id": "1", "title": "old", "first": "2026-01-01T00:00:00Z"}`, fmt.Sprintf(`{"id": "2", "title": "new", "first": %q, "last": %q}`, later, later), fmt.Sprintf(`{"id": "3", "title": "aside", "first": %q, "last": %q}`, later, later))
+	if err := o.PutAside(source.ID, "3"); err != nil {
+		t.Fatal(err)
+	}
+	if got := untold(o); !slices.Equal(got, []string{"new"}) {
+		t.Errorf("told of %q", got)
+	}
+	o = o.again()
+	if got := untold(o); len(got) != 0 {
+		t.Errorf("told of %q again after a restart", got)
+	}
+	aside := o.now(t).Faults
+	if i := slices.IndexFunc(aside, func(f production.Found) bool { return f.ID == "3" }); i < 0 || aside[i].AsideAt.IsZero() {
+		t.Errorf("what was put aside = %+v", aside)
+	}
+
+	if err := o.Forget(source.ID); err != nil {
+		t.Fatal(err)
+	}
+	if states, err := o.again().Read(t.Context(), 0); err != nil || len(states) != 0 {
+		t.Errorf("after the source was forgotten: %+v, %v", states, err)
+	}
+	if err := o.Forget(source.ID); !errors.Is(err, production.ErrUnknown) {
+		t.Errorf("forgotten twice: %v", err)
+	}
+}
+
+func TestTheKeysGoWithTheirSources(t *testing.T) {
+	t.Parallel()
+	service := productiontest.NewSentry(t)
+	o := newOffice(t)
+	sentry := production.Source{Kind: production.Sentry, Address: service.URL, Organization: productiontest.Organization}
+	first := o.connect(t, sentry, productiontest.Key)
+	o.connect(t, sentry, productiontest.Key)
+	if err := o.Forget(first.ID); err != nil || len(o.keys.kept) != 1 {
+		t.Errorf("after one was forgotten: %v, %d keys", err, len(o.keys.kept))
+	}
+	if err := o.ForgetKeys(); err != nil || len(o.keys.kept) != 0 {
+		t.Errorf("after the workspace was deleted: %v, %d keys", err, len(o.keys.kept))
+	}
+}
+
+// Many pages ask at the same time, and the service gets one question.
+func TestOneAnswerIsForAll(t *testing.T) {
+	t.Parallel()
+	service := productiontest.NewSentry(t)
+	o := newOffice(t)
+	o.connect(t, production.Source{Kind: production.Sentry, Address: service.URL, Organization: productiontest.Organization}, productiontest.Key)
+	service.Asked()
+	var all sync.WaitGroup
+	for range 8 {
+		all.Go(func() {
+			if _, err := o.Read(t.Context(), time.Minute); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	all.Wait()
+	if n := len(service.Asked()); n != 1 {
+		t.Errorf("%d questions, want 1", n)
+	}
+}

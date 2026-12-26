@@ -32,6 +32,19 @@ func Run(ctx context.Context, dir, line string) (output string, err error) {
 	return out.String(), err
 }
 
+// Print runs line in dir and writes what it prints to out, and to said what it has to say
+// about it, which is its second output. The command has no input. The end of ctx stops it
+// together with everything that it started.
+func Print(ctx context.Context, dir, line string, out, said io.Writer) error {
+	cmd := prepare(ctx, dir, line, out)
+	cmd.Stderr = said
+	err := procgroup.Run(cmd)
+	if ctx.Err() != nil {
+		err = context.Cause(ctx)
+	}
+	return err
+}
+
 // Serve runs line in dir with the variables env until it ends by itself or ctx does, and
 // writes what it prints to out. At the end of ctx the command and what it started are
 // asked to end, which gives them the time to put things away, and are stopped after
