@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"runtime"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -86,11 +87,36 @@ func resume(pid uint32) error {
 func (*group) signal(cmd *exec.Cmd, sig os.Signal) error { return cmd.Process.Signal(sig) }
 
 func (g *group) kill(cmd *exec.Cmd) error {
+	defer runtime.KeepAlive(g)
 	err := windows.TerminateJobObject(g.job, 1)
-	runtime.KeepAlive(g)
 	// The context can end before the command is in the job.
 	if ended := cmd.Process.Kill(); err != nil && !errors.Is(ended, os.ErrProcessDone) {
 		return ended
 	}
+	if err == nil {
+		g.waitUntilEmpty()
+	}
 	return nil
+}
+
+// patience is how long a process may take to end. One that waits for a device can take
+// for ever.
+const patience = 5 * time.Second
+
+// waitUntilEmpty waits for the processes of the job, which end after the call that ends
+// them has returned. Until then they have their folder open, and it cannot be deleted.
+func (g *group) waitUntilEmpty() {
+	for deadline := time.Now().Add(patience); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+		var now accounting
+		if err := windows.QueryInformationJobObject(g.job, windows.JobObjectBasicAccountingInformation,
+			uintptr(unsafe.Pointer(&now)), uint32(unsafe.Sizeof(now)), nil); err != nil || now.activeProcesses == 0 {
+			return
+		}
+	}
+}
+
+// accounting is JOBOBJECT_BASIC_ACCOUNTING_INFORMATION, which the package windows lacks.
+type accounting struct {
+	totalUserTime, totalKernelTime, thisPeriodTotalUserTime, thisPeriodTotalKernelTime int64
+	totalPageFaultCount, totalProcesses, activeProcesses, totalTerminatedProcesses     uint32
 }

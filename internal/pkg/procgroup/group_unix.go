@@ -8,7 +8,9 @@ package procgroup
 import (
 	"os"
 	"os/exec"
+	"runtime"
 	"syscall"
+	"time"
 )
 
 // group is empty: the id of the group is that of the process of the command.
@@ -34,8 +36,20 @@ func (group) signal(cmd *exec.Cmd, sig os.Signal) error {
 }
 
 func (group) kill(cmd *exec.Cmd) error {
-	if err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL); err == nil {
-		return nil
+	killed := func() bool { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) == nil }
+	if !killed() {
+		return cmd.Process.Kill()
 	}
-	return cmd.Process.Kill()
+	// Only Linux has a process that is being started at that moment get the signal too.
+	// Elsewhere it is in the group a little later, and gets the next one.
+	for n := 0; n < again && runtime.GOOS != "linux" && killed(); n++ {
+		time.Sleep(pause)
+	}
+	return nil
 }
+
+// A group whose command nobody has waited for yet never says that it is empty.
+const (
+	again = 10
+	pause = 2 * time.Millisecond
+)

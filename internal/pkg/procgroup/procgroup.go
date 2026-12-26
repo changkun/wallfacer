@@ -40,6 +40,6 @@ func Run(cmd *exec.Cmd) error {
 // program to end; only Kill ends one there.
 func (g *Group) Signal(sig os.Signal) error { return g.kind.signal(g.cmd, sig) }
 
-// Kill ends the group at once. What the command started ends also when the command
-// itself has ended before.
+// Kill ends the group at once, and returns when it is gone, so that its folder can be
+// deleted. What the command started ends also when the command itself has ended before.
 func (g *Group) Kill() error { return g.kind.kill(g.cmd) }

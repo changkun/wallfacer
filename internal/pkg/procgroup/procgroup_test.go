@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"syscall"
 	"testing"
@@ -27,20 +28,30 @@ func TestMain(m *testing.M) {
 	case "":
 		os.Exit(m.Run())
 	case "waits", "leaves":
-		child := exec.CommandContext(context.Background(), os.Args[0])
-		child.Env = append(os.Environ(), role+"=child")
-		child.Stdout = os.Stdout
-		if err := child.Start(); err != nil {
-			fmt.Println(err)
-			os.Exit(1)
-		}
+		child := startChild()
 		if os.Getenv(role) == "waits" {
 			_ = child.Wait()
 		}
+	case "grows":
+		for range 50 {
+			startChild()
+		}
+		time.Sleep(5 * time.Minute)
 	case "child":
 		fmt.Println("started")
 		time.Sleep(5 * time.Minute)
 	}
+}
+
+func startChild() *exec.Cmd {
+	child := exec.CommandContext(context.Background(), os.Args[0])
+	child.Env = append(os.Environ(), role+"=child")
+	child.Stdout = os.Stdout
+	if err := child.Start(); err != nil {
+		fmt.Println(err)
+		os.Exit(1)
+	}
+	return child
 }
 
 // start runs a command that starts another one, and returns when both run. The channel
@@ -121,6 +132,38 @@ func TestWhatACommandLeavesBehindCanBeEnded(t *testing.T) {
 		t.Fatal(err)
 	}
 	testwait.Closed(t, ended)
+}
+
+// Windows does not delete the folder that a program works in.
+func TestTheFolderOfAGroupCanBeDeleted(t *testing.T) {
+	cmd := exec.CommandContext(t.Context(), os.Args[0])
+	cmd.Dir = filepath.Join(t.TempDir(), "work")
+	if err := os.Mkdir(cmd.Dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	g, _ := start(t, cmd, "waits")
+	if err := g.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(cmd.Dir); err != nil {
+		t.Error(err)
+	}
+	if err := cmd.Wait(); err == nil {
+		t.Error("the command ended without an error after it was stopped")
+	}
+}
+
+// The end can come while the command starts others.
+func TestAGroupThatGrowsEnds(t *testing.T) {
+	cmd := exec.CommandContext(t.Context(), os.Args[0])
+	g, ended := start(t, cmd, "grows")
+	if err := g.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	testwait.Closed(t, ended)
+	if err := cmd.Wait(); err == nil {
+		t.Error("the command ended without an error after it was stopped")
+	}
 }
 
 func TestACommandThatCannotStart(t *testing.T) {
