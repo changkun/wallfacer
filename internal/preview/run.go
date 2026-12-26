@@ -56,7 +56,7 @@ func (p *Previews) newPreview(key Key, app App) (_ *preview, run func(before *pr
 		}
 		ctx, release := context.WithTimeoutCause(ctx, longest, errTime)
 		defer release()
-		p.takePorts(v, before)
+		p.takePorts(ctx, v, before)
 		p.prepare(ctx, v, app.Prepare)
 		var all sync.WaitGroup
 		for _, prog := range v.programs {
@@ -88,26 +88,29 @@ func (p *Previews) change(prog *program, fn func(*ProgramState)) {
 
 // takePorts gives each program a port that nobody uses, the one that it had where it is
 // free again.
-func (p *Previews) takePorts(v, before *preview) {
+func (p *Previews) takePorts(ctx context.Context, v, before *preview) {
 	had := map[string]int{}
 	if before != nil {
 		for _, prog := range before.programs {
 			had[prog.Name] = prog.port
 		}
 	}
+	var free net.ListenConfig
 	for _, prog := range v.programs {
-		l, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(had[prog.Name])))
+		l, err := free.Listen(ctx, "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(had[prog.Name])))
 		if err != nil {
-			l, err = net.Listen("tcp", "127.0.0.1:0")
+			l, err = free.Listen(ctx, "tcp", "127.0.0.1:0")
 		}
 		if err != nil {
 			continue // the program has 0, and chooses itself
 		}
 		// Open until all have one, so that no two get the same.
 		defer func() { _ = l.Close() }()
-		p.mu.Lock()
-		prog.port = l.Addr().(*net.TCPAddr).Port
-		p.mu.Unlock()
+		if at, ok := l.Addr().(*net.TCPAddr); ok {
+			p.mu.Lock()
+			prog.port = at.Port
+			p.mu.Unlock()
+		}
 	}
 }
 

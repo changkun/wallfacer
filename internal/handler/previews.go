@@ -129,7 +129,7 @@ func (b *Board) StartPreview(w http.ResponseWriter, r *http.Request) {
 		}
 		app.Programs = append(app.Programs, p.In(root))
 	}
-	err := b.runner.Previews().Start(key, app)
+	err := b.runner.Previews().Start(key, app) //nolint:contextcheck // the app outlives the request that starts it
 	if full, ok := errors.AsType[*preview.FullError](err); ok {
 		failWith(w, r, failPreviewsMany, err, map[string]any{"running": full.Running})
 		return

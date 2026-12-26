@@ -6,7 +6,9 @@
 package previewtest
 
 import (
+	"context"
 	"fmt"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -58,10 +60,7 @@ func runStandIn(does string, words []string) int {
 		}
 	case "append": // to a file
 		f, err := os.OpenFile(words[0], os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-		if err != nil {
-			fmt.Println(err)
-			return 1
-		}
+		orGiveUp(err)
 		_, _ = f.WriteString("x")
 		_ = f.Close()
 	case "page": // at the port that it was given
@@ -69,20 +68,14 @@ func runStandIn(does string, words []string) int {
 	case "elsewhere": // at a port of its own, which it says
 		return serve("0", words)
 	case "parent": // of a program that has the page
-		child := exec.Command(os.Args[0], append([]string{standIn}, words...)...)
+		child := exec.CommandContext(context.Background(), os.Args[0], append([]string{standIn}, words...)...)
 		child.Stdout, child.Stderr = os.Stdout, os.Stderr
-		if err := child.Run(); err != nil {
-			fmt.Println(err)
-		}
+		orGiveUp(child.Run())
 	case "silent":
 		fmt.Println("works")
 		untilTold()
 	case "talk": // at the port that it was given, about something that is no page
-		l, err := net.Listen("tcp", "127.0.0.1:"+os.Getenv("PORT"))
-		if err != nil {
-			fmt.Println(err)
-			return 1
-		}
+		l := listen(os.Getenv("PORT"))
 		go func() {
 			for {
 				conn, err := l.Accept()
@@ -98,12 +91,23 @@ func runStandIn(does string, words []string) int {
 	return 0
 }
 
-func serve(port string, words []string) int {
-	l, err := net.Listen("tcp", "127.0.0.1:"+port)
+func listen(port string) net.Listener {
+	var on net.ListenConfig
+	l, err := on.Listen(context.Background(), "tcp", "127.0.0.1:"+port)
+	orGiveUp(err)
+	return l
+}
+
+// orGiveUp ends the app with an error, which its test finds in the output.
+func orGiveUp(err error) {
 	if err != nil {
 		fmt.Println(err)
-		return 1
+		os.Exit(1)
 	}
+}
+
+func serve(port string, words []string) int {
+	l := listen(port)
 	header, slowly := http.Header{}, false
 	for _, word := range words {
 		switch word {
@@ -120,18 +124,18 @@ func serve(port string, words []string) int {
 	}
 	go func() {
 		_ = http.Serve(l, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			for name, values := range header {
-				w.Header()[name] = values
-			}
+			maps.Copy(w.Header(), header)
 			dir, _ := os.Getwd()
 			_, _ = fmt.Fprint(w, dir)
 		}))
 	}()
-	if port == "0" {
-		fmt.Printf("  \x1b[32m➜\x1b[0m  Local:   \x1b[36mhttp://127.0.0.1:\x1b[1m%d\x1b[22m/app/\x1b[0m\n", l.Addr().(*net.TCPAddr).Port)
-	} else if slices.Contains(words, "below") {
+	switch {
+	case port == "0":
+		_, port, _ = net.SplitHostPort(l.Addr().String()) // the address of a listener has a port
+		fmt.Printf("  \x1b[32m➜\x1b[0m  Local:   \x1b[36mhttp://127.0.0.1:\x1b[1m%s\x1b[22m/app/\x1b[0m\n", port)
+	case slices.Contains(words, "below"):
 		fmt.Printf("ready on http://0.0.0.0:%s/below.\n", port)
-	} else {
+	default:
 		fmt.Println("listens")
 	}
 	untilTold()

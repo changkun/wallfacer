@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"slices"
 )
 
 // ClearScreen empties the screen and puts the cursor in its first corner.
@@ -83,7 +84,7 @@ func NewPlainWriter(w io.Writer) *PlainWriter { return &PlainWriter{to: w} }
 const longest = 4096
 
 func (p *PlainWriter) Write(b []byte) (int, error) {
-	text := append(p.held, b...)
+	text := slices.Concat(p.held, b)
 	p.held = nil
 	switch at := begun.FindIndex(text); {
 	case at != nil && len(text)-at[0] < longest:
