@@ -42,12 +42,12 @@ func (c command) read(ctx context.Context) ([]Fault, error) {
 	err := shell.Print(ctx, c.Folder, c.Command, out, said)
 	if err != nil {
 		// Some programs say what failed where their result should be.
-		return nil, c.failed(err, cmp.Or(strings.TrimSpace(said.String()), sanitize.Truncate(strings.TrimSpace(out.String()), said.limit)))
+		return nil, c.failed(err, cmp.Or(strings.TrimSpace(said.kept.String()), sanitize.Truncate(strings.TrimSpace(out.kept.String()), said.limit)))
 	}
 	if out.over {
 		return nil, problem(NotRead, "it printed more than %d bytes", out.limit)
 	}
-	return faultsIn(out.Bytes(), time.Now())
+	return faultsIn(out.kept.Bytes(), time.Now())
 }
 
 func (c command) try(ctx context.Context) ([]Fault, error) { return c.read(ctx) }
@@ -116,19 +116,17 @@ func shortened(all []Fault, now time.Time) []Fault {
 
 func oneLine(text string) string { return strings.Join(strings.Fields(text), " ") }
 
-// capped keeps the beginning of what is written to it.
+// capped keeps the beginning of what is written to it. The buffer is no part of its type:
+// a program is copied into whatever has a ReadFrom without the limit.
 type capped struct {
-	bytes.Buffer
+	kept  bytes.Buffer
 	limit int
 	over  bool
 }
 
 func (c *capped) Write(p []byte) (int, error) {
-	room := c.limit - c.Len()
-	if len(p) > room {
-		c.over = true
-		c.Buffer.Write(p[:max(room, 0)])
-		return len(p), nil
-	}
-	return c.Buffer.Write(p)
+	room := c.limit - c.kept.Len()
+	c.over = c.over || len(p) > room
+	c.kept.Write(p[:min(len(p), room)])
+	return len(p), nil
 }

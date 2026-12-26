@@ -261,6 +261,47 @@ func TestACommandPrintsWhatIsWrong(t *testing.T) {
 	}
 }
 
+func TestWhatACommandPrintsHasLimits(t *testing.T) {
+	t.Parallel()
+	file := filepath.Join(t.TempDir(), "errors.txt")
+	write(t, file)
+	o := newOffice(t)
+	o.connect(t, printing(file), "")
+
+	many := make([]string, 0, 120)
+	for i := range 120 {
+		many = append(many, fmt.Sprintf(`{"id": "%d", "title": "error %[1]d", "first": "2026-01-01T00:00:00Z", "last": "2026-01-01T00:%02d:%02dZ"}`, i, i/60, i%60))
+	}
+	write(t, file, many...)
+	if s := o.now(t); s.Err != nil || len(s.Faults) != 100 || s.Faults[0].Title != "error 119" {
+		t.Errorf("of 120 errors there are %d, %v, the first is %q", len(s.Faults), s.Err, s.Faults[0].Title)
+	}
+	for name, line := range map[string]string{
+		"without an id":    `{"title": "week is undefined"}`,
+		"without a title":  `{"id": "1"}`,
+		"with a megabyte":  `{"id": "1", "title": "` + strings.Repeat("x", 1<<20) + `"}`,
+		"that is no error": `42`,
+	} {
+		write(t, file, line)
+		if s := o.now(t); production.ProblemOf(s.Err) != production.NotRead || len(s.Faults) != 100 {
+			t.Errorf("a line %s: %v, and %d errors stay", name, s.Err, len(s.Faults))
+		}
+	}
+}
+
+func TestAWorkspaceHasOnlySoManySources(t *testing.T) {
+	t.Parallel()
+	file := filepath.Join(t.TempDir(), "errors.txt")
+	write(t, file)
+	o := newOffice(t)
+	for range 10 {
+		o.connect(t, printing(file), "")
+	}
+	if _, err := o.Connect(t.Context(), printing(file), ""); !errors.Is(err, production.ErrMany) {
+		t.Errorf("err = %v", err)
+	}
+}
+
 func TestACommandThatFailsSaysWhy(t *testing.T) {
 	t.Parallel()
 	_, err := newOffice(t).Connect(t.Context(), production.Source{Kind: production.Command, Folder: t.TempDir(), Command: "echo half && echo no such host>&2 && exit 3"}, "")
