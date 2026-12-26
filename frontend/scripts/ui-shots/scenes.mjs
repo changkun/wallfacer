@@ -3,6 +3,7 @@
 // the checks (checks.mjs) use the same list. Controls are found by the names a
 // person sees.
 import { CHAT, TASK } from './ids.mjs';
+import { addressDown, allIsWell, errorsInProduction } from './production.mjs';
 import { mainFails, onItsWay } from './shipping.mjs';
 
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
@@ -359,6 +360,13 @@ export const SCENES = {
   'shipping-release': { at: '/shipping', before: onItsWay, open: press('Release') },
   'shipping-failing': { at: '/shipping', before: mainFails, open: press('Checks') },
   'shipping-here': { at: '/shipping' },
+  production: { at: '/shipping', before: errorsInProduction, open: press(/^Details of TypeError: week/) },
+  'production-older': { at: '/shipping', before: errorsInProduction, open: press('2 older') },
+  'production-repair': { at: '/shipping', before: errorsInProduction, open: press('Fix it') },
+  'production-down': { at: '/shipping', before: addressDown },
+  'production-silent': { at: '/shipping', before: allIsWell },
+  'production-sources': { at: '/shipping', before: allIsWell, open: press('Sources…') },
+  'production-connect': { at: '/shipping', open: steps(press('Connect a source…'), press('Sentry')) },
 
   chat: { at: '/chat' },
   plan: { at: '/plan?spec=specs/core/sync.md', settle: 2000 },
