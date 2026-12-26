@@ -10,16 +10,20 @@ committed: the commit log already holds that.
 
 ## Unreleased
 
-Two tabs show two workspaces, and the automation works in all of them. A folder is
-opened directly as a workspace, and archived things can be told from the others.
-Wallfacer has a new website: <https://changkun.de/tools/wallfacer/>.
+Wallfacer follows work from the first idea to the release. **Notes** keeps what was
+said in a meeting and makes tasks of it, **Schedule** has your calendars and the work
+that starts at a time, and **Shipping** brings accepted work through pull requests to
+a release. Every tab of the browser shows a workspace of its own, and the automation
+works in all of them. People can sign in to a server of your own. Wallfacer has a new
+website: <https://changkun.de/tools/wallfacer/>.
 
 Before you update:
 
 - Workspaces whose switches are on start their tasks now, also those that you have
   not opened for long. Switch **Implement** off where you do not want that.
-- If you run `wallfacer web`, or `wallfacer run` with `WALLFACER_CLOUD`, read
-  "Servers" below. The second no longer exists.
+- If you run `wallfacer run` with `WALLFACER_CLOUD`, stop it: people could work in
+  workspaces that they may not see, and got a terminal on the server. This mode no
+  longer exists; see "Servers". Read that also if you run `wallfacer web`.
 - If you sign in to latere.ai in the console, add `AUTH_URL=https://auth.latere.ai`
   to `~/.wallfacer/.env`; see "Servers".
 - If you open pull requests from Wallfacer, connect GitHub once more; see "GitHub".
@@ -55,11 +59,12 @@ Before you update:
   with 404 `workspace_not_found`.
 
 - API: `POST /api/workspaces/{id}/open` takes the place of `activate`. `GET
-  /api/o/{org}/w/{workspace}` has the folders, the limit and the switches of a workspace
-  and the state of its automation, which were in `GET /api/config`, and `PUT
-  …/automation` sets the switches. `autopush` stays in `PUT /api/config`. The stream of
-  tasks sends `counts` in place of `active_groups` and ends with its workspace; it has
-  no event `workspace` any more.
+  /api/o/{org}/w/{workspace}` has the folders, the limit and the switches of a
+  workspace and the state of its automation, which were in `GET /api/config`, and `PUT
+  …/automation` sets the switches. `PUT /api/config` is gone, and with it
+  `workspace_groups`, which replaced the workspaces of everybody. The stream of tasks
+  sends `counts` in place of `active_groups` and ends with its workspace; it has no
+  event `workspace` any more.
 
 - **Open a folder…** in the menu at the top of the navigation opens the folder
   window of your system, and the folder you choose is opened at once. If it has a
@@ -206,11 +211,10 @@ Before you update:
 
 - Commits of a chat to your specs are pushed only in a workspace that lands by a push.
 
-- API: `POST /api/tasks/{id}/take-out` takes a task out of the line, and
-  `POST /api/tasks/{id}/done` takes a `message` for the commit. `GET` and `POST
-  /api/git/line-questions` tell why nothing lands in a repository, and settle it. A task
-  has `landing`, `targets` and `tested`. `PUT /api/config` is gone: the only thing it
-  still changed was the push.
+- API: `POST …/tasks/{id}/take-out` takes a task out of the line, and
+  `POST …/tasks/{id}/done` takes a `message` for the commit. `GET` and `POST
+  …/git/line-questions` tell why nothing lands in a repository, and settle it. A task
+  has `landing`, `targets` and `tested`.
 
 ### Search
 
@@ -536,9 +540,6 @@ Before you update:
 - Somebody who may not see a workspace is refused there. They could create tasks and
   routines in it, change its automation, draw on its whiteboard, and got a terminal on
   the server.
-
-- API: `PUT /api/config` takes no `workspace_groups` any more. It replaced the
-  workspaces of everybody. Use the routes under `/api/workspaces`.
 
 - No address of a comment server is built in any more. Comments on specs still
   went to the public server that was switched off in October 2026, so Plan only
