@@ -293,8 +293,8 @@ func (b *HostBackend) start(ctx context.Context, spec Spec, bin string, argv, en
 		result = &resultWriter{out: h.stdout, reader: reader}
 		h.cmd.Stdout = result
 	}
-	procgroup.Configure(h.cmd)
-	if err := h.cmd.Start(); err != nil {
+	var err error
+	if h.group, err = procgroup.Start(h.cmd); err != nil {
 		return nil, fmt.Errorf("start host agent: %w", err)
 	}
 	applyAgentPriority(h.cmd.Process.Pid, b.agentNice)
@@ -407,6 +407,7 @@ func lookupEnv(env []string, key string) string {
 type hostHandle struct {
 	name   string
 	cmd    *exec.Cmd
+	group  *procgroup.Group
 	stdout *stream
 	stderr *stream
 	taskID string
@@ -447,8 +448,8 @@ func (h *hostHandle) signalAndEscalate() {
 	// Signal the whole process group, not just the leader: under Setpgid the
 	// agent's tool subprocesses (builds, test runners) are group members, and
 	// signaling only the leader would orphan them.
-	if err := procgroup.Signal(h.cmd, syscall.SIGTERM); err != nil {
-		_ = procgroup.Kill(h.cmd)
+	if err := h.group.Signal(syscall.SIGTERM); err != nil {
+		_ = h.group.Kill()
 		return
 	}
 	go func() {
@@ -460,7 +461,7 @@ func (h *hostHandle) signalAndEscalate() {
 		case <-timer.C:
 			// Grace period elapsed without the process exiting. The group kill
 			// is safe against a race with Wait reaping the child.
-			_ = procgroup.Kill(h.cmd)
+			_ = h.group.Kill()
 		}
 	}()
 }

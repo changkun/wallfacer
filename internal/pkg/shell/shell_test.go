@@ -79,14 +79,15 @@ func TestRunKeepsTheEndOfALongOutput(t *testing.T) {
 }
 
 func TestRunStopsWhatTheCommandStarted(t *testing.T) {
+	line := "sleep 300 & sleep 300"
 	if runtime.GOOS == "windows" {
-		t.Skip("the line is written for sh")
+		line = "start /b ping -n 300 127.0.0.1 & ping -n 300 127.0.0.1"
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer cancel()
 	begin := time.Now()
 	// The child holds the output open, so Run ends early only if it is stopped too.
-	_, err := shell.Run(ctx, t.TempDir(), "sleep 300 & sleep 300")
+	_, err := shell.Run(ctx, t.TempDir(), line)
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("err = %v", err)
 	}

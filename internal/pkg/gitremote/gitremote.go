@@ -33,11 +33,10 @@ func git(ctx context.Context, dir string, args ...string) (stdout, stderr string
 	// There is nobody at a terminal who could type a password, and the answers of
 	// git are read below.
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never", "LC_ALL=C")
-	procgroup.Configure(cmd)
 	cmd.WaitDelay = 5 * time.Second
 	var out, said bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &said
-	err = cmd.Run()
+	err = procgroup.Run(cmd)
 	stderr = strings.TrimSpace(said.String())
 	switch {
 	case err == nil:

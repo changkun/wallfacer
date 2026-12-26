@@ -74,11 +74,10 @@ func (p program) run(ctx context.Context, length time.Duration, args []string) e
 	limited, cancel := context.WithTimeout(ctx, 2*time.Minute+10*length)
 	defer cancel()
 	cmd := exec.CommandContext(limited, p.path, args...)
-	procgroup.Configure(cmd)
 	cmd.WaitDelay = 5 * time.Second
 	var says bytes.Buffer // stdout has what was said, which belongs in no log
 	cmd.Stderr = &says
-	err := cmd.Run()
+	err := procgroup.Run(cmd)
 	switch {
 	case err == nil:
 		return nil

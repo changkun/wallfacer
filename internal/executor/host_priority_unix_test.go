@@ -24,11 +24,11 @@ func TestApplyAgentPriority_Linux(t *testing.T) {
 		t.Skipf("priority readback asserted on linux only; GOOS=%s", runtime.GOOS)
 	}
 	cmd := exec.CommandContext(context.Background(), "sleep", "30")
-	procgroup.Configure(cmd)
-	if err := cmd.Start(); err != nil {
+	group, err := procgroup.Start(cmd)
+	if err != nil {
 		t.Fatalf("start: %v", err)
 	}
-	t.Cleanup(func() { _ = procgroup.Kill(cmd); _ = cmd.Wait() })
+	t.Cleanup(func() { _ = group.Kill(); _ = cmd.Wait() })
 
 	applyAgentPriority(cmd.Process.Pid, 10)
 	got, err := unix.Getpriority(unix.PRIO_PROCESS, cmd.Process.Pid)
@@ -44,11 +44,11 @@ func TestApplyAgentPriority_Linux(t *testing.T) {
 
 	// nice 0 (disabled) must leave priority unchanged.
 	cmd2 := exec.CommandContext(context.Background(), "sleep", "30")
-	procgroup.Configure(cmd2)
-	if err := cmd2.Start(); err != nil {
+	group2, err := procgroup.Start(cmd2)
+	if err != nil {
 		t.Fatalf("start cmd2: %v", err)
 	}
-	t.Cleanup(func() { _ = procgroup.Kill(cmd2); _ = cmd2.Wait() })
+	t.Cleanup(func() { _ = group2.Kill(); _ = cmd2.Wait() })
 	before, _ := unix.Getpriority(unix.PRIO_PROCESS, cmd2.Process.Pid)
 	applyAgentPriority(cmd2.Process.Pid, 0)
 	after, _ := unix.Getpriority(unix.PRIO_PROCESS, cmd2.Process.Pid)

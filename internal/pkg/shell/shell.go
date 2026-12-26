@@ -25,7 +25,10 @@ const OutputLimit = 64 << 10
 // everything that it started.
 func Run(ctx context.Context, dir, line string) (output string, err error) {
 	var out tail
-	err = run(ctx, prepare(ctx, dir, line, &out))
+	err = procgroup.Run(prepare(ctx, dir, line, &out))
+	if ctx.Err() != nil {
+		err = context.Cause(ctx)
+	}
 	return out.String(), err
 }
 
@@ -34,16 +37,29 @@ func Run(ctx context.Context, dir, line string) (output string, err error) {
 // asked to end, which gives them the time to put things away, and are stopped after
 // farewell. Nothing that the command started goes on after Serve has returned.
 func Serve(ctx context.Context, dir, line string, env []string, out io.Writer) error {
-	cmd := prepare(ctx, dir, line, out)
-	cmd.Env = env
-	cmd.Cancel = func() error {
-		if err := procgroup.Signal(cmd, syscall.SIGTERM); err != nil {
-			return procgroup.Kill(cmd) // Windows cannot ask
-		}
-		return nil
+	if ctx.Err() != nil {
+		return context.Cause(ctx)
 	}
-	err := run(ctx, cmd)
-	_ = procgroup.Kill(cmd) // fails when nothing is left
+	running, stop := context.WithCancel(context.WithoutCancel(ctx))
+	defer stop()
+	cmd := prepare(running, dir, line, out)
+	cmd.Env = env
+	group, err := procgroup.Start(cmd)
+	if err != nil {
+		return err
+	}
+	defer context.AfterFunc(ctx, func() {
+		if err := group.Signal(syscall.SIGTERM); err != nil {
+			stop() // Windows cannot ask
+			return
+		}
+		time.AfterFunc(farewell, stop)
+	})()
+	err = cmd.Wait()
+	_ = group.Kill() // fails when nothing is left
+	if ctx.Err() != nil {
+		return context.Cause(ctx)
+	}
 	return err
 }
 
@@ -54,18 +70,9 @@ const farewell = 5 * time.Second
 func prepare(ctx context.Context, dir, line string, out io.Writer) *exec.Cmd {
 	cmd := command(ctx, line)
 	cmd.Dir = dir
-	procgroup.Configure(cmd)
 	cmd.WaitDelay = farewell
 	cmd.Stdout, cmd.Stderr = out, out
 	return cmd
-}
-
-func run(ctx context.Context, cmd *exec.Cmd) error {
-	err := cmd.Run()
-	if ctx.Err() != nil {
-		return context.Cause(ctx)
-	}
-	return err
 }
 
 // tail keeps the last OutputLimit bytes that are written to it.
