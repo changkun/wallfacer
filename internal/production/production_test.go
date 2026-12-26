@@ -17,6 +17,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/production"
@@ -374,6 +375,69 @@ func TestAPersonIsToldOnceOfWhatIsNew(t *testing.T) {
 	if err := o.Forget(source.ID); !errors.Is(err, production.ErrUnknown) {
 		t.Errorf("forgotten twice: %v", err)
 	}
+}
+
+// A script seldom knows when an error began.
+func TestAnErrorBeginsWhenItIsThereFirst(t *testing.T) {
+	t.Parallel()
+	file := filepath.Join(t.TempDir(), "errors.txt")
+	write(t, file, `{"id": "1", "title": "from before"}`)
+	o := newOffice(t)
+	o.connect(t, printing(file), "")
+	write(t, file, `{"id": "1", "title": "from before"}`, `{"id": "2", "title": "new"}`, `{"id": "3", "title": "long over", "last": "2026-01-02T00:00:00Z"}`)
+	by := func(s production.State, id string) production.Found {
+		t.Helper()
+		i := slices.IndexFunc(s.Faults, func(f production.Found) bool { return f.ID == id })
+		if i < 0 {
+			t.Fatalf("%s is not among %q, %v", id, titles(s.Faults), s.Err)
+		}
+		return s.Faults[i]
+	}
+	first := o.now(t)
+	if by(first, "1").New || !by(first, "2").New || by(first, "3").New {
+		t.Errorf("new = %v, %v and %v, want only the second", by(first, "1").New, by(first, "2").New, by(first, "3").New)
+	}
+	began := by(first, "2").First
+	for name, o := range map[string]*office{"with the next answer": o, "after a restart": o.again(t)} {
+		if s := o.now(t); by(s, "1").New || !by(s, "2").First.Equal(began) {
+			t.Errorf("%s the first is new: %v, and the second began at %v, want %v", name, by(s, "1").New, by(s, "2").First, began)
+		}
+	}
+}
+
+func TestWhatIsGoneForLongIsForgotten(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "errors.txt")
+	write(t, file)
+	const half = 60 * 24 * time.Hour
+	synctest.Test(t, func(t *testing.T) {
+		o := newOffice(t)
+		o.connect(t, printing(file), "")
+		told := func(lines ...string) (all []string) {
+			t.Helper()
+			time.Sleep(half)
+			write(t, file, lines...)
+			news, err := o.Untold([]production.State{o.now(t)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, n := range news {
+				all = append(all, n.Title)
+			}
+			return all
+		}
+		const stays, other = `{"id": "1", "title": "stays"}`, `{"id": "2", "title": "other"}`
+		for i, step := range []struct {
+			lines []string
+			want  string
+		}{
+			{[]string{stays}, "stays"}, {[]string{stays}, ""}, {[]string{stays, other}, "other"},
+			{nil, ""}, {[]string{other}, ""}, {nil, ""}, {nil, ""}, {[]string{`{"id": "3", "title": "third"}`}, "third"}, {[]string{stays}, "stays"},
+		} {
+			if got := strings.Join(told(step.lines...), ", "); got != step.want {
+				t.Errorf("step %d: told of %q, want %q", i, got, step.want)
+			}
+		}
+	})
 }
 
 func TestTheKeysGoWithTheirSources(t *testing.T) {

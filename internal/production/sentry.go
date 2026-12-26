@@ -111,10 +111,7 @@ func (s sentry) read(ctx context.Context) ([]Fault, error) {
 	return shortened(all, time.Now()), nil
 }
 
-func (s sentry) try(ctx context.Context) error {
-	_, err := s.read(ctx)
-	return err
-}
+func (s sentry) try(ctx context.Context) ([]Fault, error) { return s.read(ctx) }
 
 // more adds the first release and the places in the code, which the list does not have.
 // Without an event there are no places.

@@ -50,10 +50,7 @@ func (c command) read(ctx context.Context) ([]Fault, error) {
 	return faultsIn(out.Bytes(), time.Now())
 }
 
-func (c command) try(ctx context.Context) error {
-	_, err := c.read(ctx)
-	return err
-}
+func (c command) try(ctx context.Context) ([]Fault, error) { return c.read(ctx) }
 
 var errSlow = errors.New("the command did not end in time")
 
@@ -97,8 +94,8 @@ func faultsIn(out []byte, now time.Time) ([]Fault, error) {
 	return shortened(all, now), nil
 }
 
-// shortened keeps the last atMost faults, with texts that a page can show. A time that the
-// source did not say is now: it is wrong now.
+// shortened keeps the last atMost faults, with texts that a page can show. One of which
+// the source does not say when it happened last happens now.
 func shortened(all []Fault, now time.Time) []Fault {
 	for i := range all {
 		f := &all[i]
@@ -107,7 +104,7 @@ func shortened(all []Fault, now time.Time) []Fault {
 		if f.Last.IsZero() {
 			f.Last = now
 		}
-		if f.First.IsZero() || f.First.After(f.Last) {
+		if f.First.After(f.Last) {
 			f.First = f.Last
 		}
 		if !IsWebPage(f.URL) {

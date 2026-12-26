@@ -131,9 +131,10 @@ func (e *FieldError) Error() string { return "production: the " + e.Field + " ca
 
 // A reader asks one source, for one question at a time.
 type reader interface {
-	// try returns why the source cannot be connected, or nil.
-	try(ctx context.Context) error
-	// read returns all that is wrong now.
+	// try returns what is wrong when the source is connected, or why it cannot be.
+	try(ctx context.Context) ([]Fault, error)
+	// read returns all that is wrong now. A fault has no First when the source does not
+	// say when it began.
 	read(ctx context.Context) ([]Fault, error)
 	// more returns a fault of the last answer with all that the source knows.
 	more(ctx context.Context, f Fault) (Fault, error)

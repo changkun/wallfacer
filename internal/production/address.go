@@ -77,14 +77,14 @@ func (a *address) read(ctx context.Context) ([]Fault, error) {
 }
 
 // try wants an answer at once: an address that never had one is a wrong address.
-func (a *address) try(ctx context.Context) error {
+func (a *address) try(ctx context.Context) ([]Fault, error) {
 	wrong, err := a.ask(ctx)
 	if wrong != "" {
 		of := problem(NoAnswer, "%s", wrong)
 		of.Said = wrong
-		return of
+		return nil, of
 	}
-	return err
+	return nil, err
 }
 
 func (a *address) more(_ context.Context, f Fault) (Fault, error) { return f, nil }

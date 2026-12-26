@@ -26,7 +26,8 @@ const (
 	// lookedInto is how many new faults a source is asked about for one answer. The others
 	// follow with the next ones, so that many at once do not use up what it takes.
 	lookedInto = 5
-	// remembered is how long it is known that the person was told of a fault.
+	// remembered is for how long something is known of a fault that is not there any more.
+	// It can come back.
 	remembered = 90 * 24 * time.Hour
 )
 
@@ -62,6 +63,7 @@ type Desk struct {
 type book struct {
 	Sources []Source             `json:"sources"`
 	Told    map[string]time.Time `json:"told"`  // the person knows of it
+	Seen    map[string]time.Time `json:"seen"`  // when it was there first, if its source does not say
 	Aside   map[string]time.Time `json:"aside"` // the person does not want to see it now
 }
 
@@ -158,7 +160,7 @@ func (d *Desk) Read(ctx context.Context, age time.Duration) ([]State, error) {
 				return
 			}
 			d.await(ctx, func(open context.Context) {
-				if at.ask(open, s, age) {
+				if d.ask(open, at, s, age) {
 					d.changed.Publish(struct{}{})
 				}
 			})
@@ -226,7 +228,7 @@ func (d *Desk) of(s Source) (*asked, error) {
 
 // ask asks the source when its last answer is older than age, and reports whether it has
 // other faults than before.
-func (a *asked) ask(ctx context.Context, s Source, age time.Duration) (changed bool) {
+func (d *Desk) ask(ctx context.Context, a *asked, s Source, age time.Duration) (changed bool) {
 	a.asking.Lock()
 	defer a.asking.Unlock()
 	// Whoever waited here has the answer to the question before theirs.
@@ -235,6 +237,7 @@ func (a *asked) ask(ctx context.Context, s Source, age time.Duration) (changed b
 	}
 	faults, err := a.reader.read(ctx)
 	if err == nil {
+		d.date(s, faults)
 		a.lookInto(ctx, s, faults)
 	}
 	a.mu.Lock()
@@ -253,6 +256,44 @@ func (a *asked) ask(ctx context.Context, s Source, age time.Duration) (changed b
 		maps.DeleteFunc(a.more, here)
 	}
 	return changed
+}
+
+// date says of the faults when they began, where their source does not: when they were there
+// first.
+func (d *Desk) date(s Source, faults []Fault) {
+	if !slices.ContainsFunc(faults, func(f Fault) bool { return f.First.IsZero() }) {
+		return
+	}
+	kept, err := d.kept.View()
+	now := time.Now()
+	known := seen(kept.Seen, s, faults, now)
+	if err == nil && len(known) > len(kept.Seen) {
+		// If it cannot be kept, they began now, and the next answer tries again.
+		_ = d.note(func(b *book, _ time.Time) { b.Seen = seen(b.Seen, s, faults, now) })
+	}
+	for i := range faults {
+		if f := &faults[i]; f.First.IsZero() {
+			f.First = known[nameOf(s.ID, f.ID)]
+		}
+	}
+}
+
+// seen returns a copy of m that has all of the faults of which their source does not say when
+// they began. Those that it did not have yet were there first at the time, or when they
+// happened last.
+func seen(m map[string]time.Time, s Source, faults []Fault, at time.Time) map[string]time.Time {
+	all := without(m, func(string, time.Time) bool { return false })
+	for _, f := range faults {
+		name := nameOf(s.ID, f.ID)
+		if _, ok := all[name]; ok || !f.First.IsZero() {
+			continue
+		}
+		all[name] = at
+		if f.Last.Before(at) {
+			all[name] = f.Last
+		}
+	}
+	return all
 }
 
 // doubted is after what time an address that missed one question is asked again: only
@@ -365,7 +406,8 @@ func (d *Desk) Connect(ctx context.Context, s Source, key string) (Source, error
 	if s.Kind == Sentry && key == "" {
 		return s, &FieldError{"key"}
 	}
-	if err := s.reader(key).try(ctx); err != nil {
+	first, err := s.reader(key).try(ctx)
+	if err != nil {
 		return s, err
 	}
 	s.ID, s.Since = uuid.NewString(), time.Now()
@@ -379,6 +421,7 @@ func (d *Desk) Connect(ctx context.Context, s Source, key string) (Source, error
 			return b, ErrMany
 		}
 		b.Sources = append(slices.Clone(b.Sources), s)
+		b.Seen = seen(b.Seen, s, first, s.Since) // so none of them is new
 		return b, nil
 	})
 	if err != nil && key != "" {
@@ -402,7 +445,7 @@ func (d *Desk) Forget(source string) error {
 	return d.kept.Change(func(b book) (book, error) {
 		of := func(name string, _ time.Time) bool { return strings.HasPrefix(name, nameOf(source, "")) }
 		b.Sources = slices.DeleteFunc(slices.Clone(b.Sources), func(s Source) bool { return s.ID == source })
-		b.Told, b.Aside = without(b.Told, of), without(b.Aside, of)
+		b.Told, b.Seen, b.Aside = without(b.Told, of), without(b.Seen, of), without(b.Aside, of)
 		return b, nil
 	})
 }
@@ -479,15 +522,36 @@ func (d *Desk) Untold(states []State) ([]News, error) {
 	})
 }
 
-// note changes what is known about faults.
+// note changes what is known about faults, and forgets those that are gone for long.
 func (d *Desk) note(fn func(b *book, now time.Time)) error {
+	gone := d.gone()
 	return d.kept.Change(func(b book) (book, error) {
 		now := time.Now()
-		old := func(_ string, at time.Time) bool { return now.Sub(at) > remembered }
-		b.Told, b.Aside = without(b.Told, old), without(b.Aside, old)
+		old := func(name string, at time.Time) bool { return now.Sub(at) > remembered && gone(name) }
+		b.Told, b.Seen, b.Aside = without(b.Told, old), without(b.Seen, old), without(b.Aside, old)
 		fn(&b, now)
 		return b, nil
 	})
+}
+
+// gone returns a function that reports whether the last answer of a source is without the
+// fault with this name. Nothing is gone from a source that was not asked yet.
+func (d *Desk) gone() func(name string) bool {
+	answered, here := map[string]bool{}, map[string]bool{}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for source, a := range d.asked {
+		a.mu.Lock()
+		answered[source] = !a.at.IsZero()
+		for _, f := range a.faults {
+			here[nameOf(source, f.ID)] = true
+		}
+		a.mu.Unlock()
+	}
+	return func(name string) bool {
+		source, _, _ := strings.Cut(name, " ")
+		return answered[source] && !here[name]
+	}
 }
 
 // without returns a copy of m without what gone picks.
