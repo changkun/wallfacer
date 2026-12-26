@@ -18,7 +18,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/constants"
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/prompts"
@@ -252,11 +251,11 @@ func gitFailure(command, repo string, err error, output string) error {
 func (r *Runner) GenerateCommitMessage(ctx context.Context, data prompts.CommitData) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, constants.CommitMessageAgentTimeout)
 	defer cancel()
-	out, err := r.ask(ctx, harness.Default(), agentRun{
+	out, err := r.ask(ctx, r.settings().ChoiceFor(activityCommitMessage), agentRun{
 		role:   "plancommit",
 		prompt: r.promptsMgr.CommitMessage(data),
 		labels: map[string]string{"wallfacer.task.activity": "commit_message_planning"},
-	}, true)
+	})
 	if err != nil {
 		return "", err
 	}

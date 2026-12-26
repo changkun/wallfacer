@@ -25,8 +25,8 @@ var (
 		"A limit of the task is outside its range. Enter a number within the range.")
 	failTaskHarnessUnknown = newFailure(http.StatusUnprocessableEntity, "task_harness_unknown",
 		"The task names an agent or an activity that does not exist. Choose one of those listed.")
-	failTaskHarnessUnusable = newFailure(http.StatusBadRequest, "task_harness_unusable",
-		"The agent chosen for the task is not ready. Sign it in or give it a key, then try again.")
+	failTaskModelUnusable = newFailure(http.StatusBadRequest, "task_model_unusable",
+		"The model chosen for the task is not ready. Connect its account in Settings > Models, then try again.")
 	failTaskFlowUnknown = newFailure(http.StatusUnprocessableEntity, "task_flow_unknown",
 		"The task names a flow that does not exist. Choose one of those listed.")
 	failTaskNotSaved = newFailure(http.StatusInternalServerError, "task_not_saved",
@@ -151,8 +151,8 @@ func (h *Handler) checkSettings(s taskSettings) *refusal {
 	if !knownHarnesses(s.Sandbox, byActivity) {
 		return &refusal{failure: failTaskHarnessUnknown}
 	}
-	if err := h.validateRequestedSandboxes(value(s.Sandbox), byActivity); err != nil {
-		return &refusal{failure: failTaskHarnessUnusable, cause: err}
+	if err := h.canRun(harness.Choice{Model: value(s.Model), Harness: value(s.Sandbox)}, byActivity); err != nil {
+		return &refusal{failure: failTaskModelUnusable, cause: err}
 	}
 	for field, patterns := range map[string][]string{
 		"custom_pass_patterns": s.CustomPassPatterns, "custom_fail_patterns": s.CustomFailPatterns,

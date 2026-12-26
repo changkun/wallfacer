@@ -30,6 +30,7 @@ type taskRun struct {
 	r       *Runner
 	task    *store.Task // as it was at the start
 	env     store.ExecutionEnvironment
+	on      harness.Pick // what does the work, or the test of it
 	flow    flow.Flow
 	testing bool // the run verifies the work of an earlier one
 
@@ -117,10 +118,11 @@ func (r *Runner) newTaskRun(t taskRecord, testPrompt string) (*taskRun, error) {
 	}
 	run := &taskRun{
 		taskRecord: t, r: r, task: task, flow: f, testing: task.IsTestRun,
-		env: r.captureExecutionEnvironment(*task), turns: task.Turns,
+		turns: task.Turns,
 	}
-	t.check("the environment", t.store.UpdateTaskEnvironment(t.ctx, t.id, run.env))
 	if run.testing {
+		settings := r.settings()
+		run.on, _ = settings.Computer().For(choiceFor(settings, agents.Testing, task), needOf(agents.Testing)) // see runAgent
 		// Without a session, so that the agent does not go on with the work. A
 		// test says all of what it is about by itself.
 		run.prompt, run.fresh = testPrompt, testPrompt
@@ -139,6 +141,9 @@ func (r *Runner) newTaskRun(t taskRecord, testPrompt string) (*taskRun, error) {
 	if run.session == "" {
 		run.prompt = run.fresh
 	}
+	run.on = r.worksOn(task, f, run.session != "")
+	run.env = r.environment(task, run.on)
+	t.check("the environment", t.store.UpdateTaskEnvironment(t.ctx, t.id, run.env))
 	return run, nil
 }
 
@@ -154,7 +159,7 @@ func taskTimeout(task *store.Task) time.Duration {
 // agentic flow, or the one of a harness that has no command of its own. A test
 // of such a task needs turns, and runs on another harness.
 func (x *taskRun) inProcess() bool {
-	return x.flow.Agentic || !x.testing && x.flow.Slug == "implement" && harness.InProcess(x.r.sandboxForTask(x.task))
+	return x.flow.Agentic || !x.testing && x.flow.Slug == "implement" && harness.InProcess(x.on.Harness)
 }
 
 // setUp prepares the task's worktrees and has its work summarized while it goes
@@ -279,7 +284,7 @@ func (x *taskRun) launch(ctx context.Context) (*agentResult, error) {
 		role, label = agents.Testing, "test_"+strconv.Itoa(x.turns)
 	}
 	opts := runAgentOpts{
-		Session: x.session, Fresh: x.fresh, Model: x.task.EffectiveModel(), Turn: x.turns, Worktrees: x.worktrees,
+		Session: x.session, Fresh: x.fresh, On: x.on, Turn: x.turns, Worktrees: x.worktrees,
 	}
 	x.connect(&opts)
 	defer x.span("agent_turn", label)()
@@ -336,9 +341,9 @@ func (x *taskRun) keepAnswer(ctx context.Context, out *agentOutput) {
 	}
 	if x.testing {
 		x.setTurns(x.turns)
-	} else {
-		x.keepResult(ctx, out)
+		return
 	}
+	x.keepResult(ctx, out)
 	// The harness may have chosen the model itself.
 	if out.ObservedModel != "" && out.ObservedModel != x.env.ModelName {
 		x.env.ModelName = out.ObservedModel
@@ -490,7 +495,7 @@ func (x *taskRun) stop(res *agentResult) {
 		x.session = res.Output.SessionID
 	}
 	x.setSession(x.session, x.turns)
-	if h, ok := harness.Lookup(x.r.sandboxForTask(x.task)); ok && h.Can().Resume && x.session != "" && !x.mail.owes() {
+	if h, ok := harness.Lookup(x.on.Harness); ok && h.Can().Resume && x.session != "" && !x.mail.owes() {
 		x.messagesRead() // they are in the conversation that it goes on with
 	}
 	x.wait()

@@ -5,7 +5,6 @@ package handler
 
 import (
 	"context"
-	"sync"
 	"time"
 
 	"latere.ai/x/pkg/metrics"
@@ -16,7 +15,6 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/github"
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/oauth"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -88,9 +86,6 @@ type Handler struct {
 	commandRegistry *agentsession.CommandRegistry
 
 	retentionDays int // how long a deleted task is kept
-
-	sandboxTestMu     sync.RWMutex
-	sandboxTestPassed map[harness.ID]bool
 }
 
 // EnvFile returns the path of the file that holds the settings, which is empty
@@ -116,10 +111,6 @@ func NewHandler(workspaces *workspace.Manager, r runner.Interface, configDir str
 		hearing:            make(chan struct{}, 1),
 		startTime:          time.Now(),
 		reg:                reg,
-		sandboxTestPassed: map[harness.ID]bool{
-			harness.Claude: false,
-			harness.Codex:  false,
-		},
 	}
 	oauthMgr := oauth.NewManager(oauth.Providers()...)
 	oauthMgr.TokenWriter = newOAuthTokenWriter(h.envFile)
@@ -143,36 +134,5 @@ func NewHandler(workspaces *workspace.Manager, r runner.Interface, configDir str
 	// Critics rotate the configured harnesses per fork for perspective diversity.
 	h.verifier = wadversarial.NewReviewVerifier(r, reviewCriticHarnessIDs...)
 	workspaces.OnDelete(h.closeBoard)
-	h.refreshCodexBootstrapAuthState()
 	return h
-}
-
-// setSandboxTestPassed records whether the given sandbox type has passed its
-// connectivity test. Protected by sandboxTestMu for concurrent access.
-func (h *Handler) setSandboxTestPassed(sb harness.ID, passed bool) {
-	s := normalizeSandbox(string(sb))
-	h.sandboxTestMu.Lock()
-	h.sandboxTestPassed[s] = passed
-	h.sandboxTestMu.Unlock()
-}
-
-// sandboxTestPassedState reports whether the given sandbox type has passed
-// its connectivity test.
-func (h *Handler) sandboxTestPassedState(sb harness.ID) bool {
-	s := normalizeSandbox(string(sb))
-	h.sandboxTestMu.RLock()
-	defer h.sandboxTestMu.RUnlock()
-	return h.sandboxTestPassed[s]
-}
-
-// refreshCodexBootstrapAuthState checks host-level Codex authentication
-// (~/.codex/auth.json) and marks the Codex sandbox as test-passed if valid.
-func (h *Handler) refreshCodexBootstrapAuthState() {
-	if h.runner == nil {
-		return
-	}
-	ok, _ := h.runner.HostCodexAuthStatus(time.Now())
-	if ok {
-		h.setSandboxTestPassed(harness.Codex, true)
-	}
 }

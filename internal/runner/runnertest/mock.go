@@ -7,6 +7,7 @@ package runnertest
 
 import (
 	"context"
+	"os"
 	"slices"
 	"sync"
 	"time"
@@ -57,6 +58,9 @@ type MockRunner struct {
 	// TakenBack and TakeBackErr are what TakeBack answers.
 	TakenBack   runner.TakenBack
 	TakeBackErr error
+
+	// On is what Computer answers; no program is on the zero one.
+	On harness.Computer
 
 	// TakeOverErr is what TakeOver fails with.
 	TakeOverErr error
@@ -263,8 +267,25 @@ func (m *MockRunner) GenerateBoardManifest(_ string, _ uuid.UUID, _ bool) (*runn
 	return &runner.BoardManifest{}, nil
 }
 
-// HostCodexAuthStatus returns false in the mock.
-func (m *MockRunner) HostCodexAuthStatus(_ time.Time) (bool, string) { return false, "" }
+// Programs are the places of programs that are on this computer and that no test starts:
+// those of the harnesses, and of all of them when none is named.
+func Programs(ids ...harness.ID) harness.Binaries {
+	self, err := os.Executable()
+	if err != nil {
+		panic(err)
+	}
+	if len(ids) == 0 {
+		ids = harness.All()
+	}
+	places := harness.Binaries{}
+	for _, id := range ids {
+		places[id] = self
+	}
+	return places
+}
+
+// Computer returns On.
+func (m *MockRunner) Computer() harness.Computer { return m.On }
 
 // ShutdownCtx returns a background context in the mock.
 func (m *MockRunner) ShutdownCtx() context.Context { return context.Background() }

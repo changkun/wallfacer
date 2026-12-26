@@ -34,11 +34,11 @@ func (r *Runner) AssessDrift(ctx context.Context, specBody string, affects, chan
 		ChangedFiles: strings.Join(changedFiles, "\n"),
 		Diff:         truncate(diff, driftDiffMaxBytes),
 	})
-	out, err := r.ask(ctx, harness.Claude, agentRun{
+	out, err := r.ask(ctx, harness.Choice{}, agentRun{
 		role:   "drift",
 		prompt: prompt,
 		labels: map[string]string{"wallfacer.task.activity": "drift_assessment"},
-	}, true)
+	})
 	if err != nil {
 		return spec.DriftVerdict{}, err
 	}

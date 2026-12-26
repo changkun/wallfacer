@@ -99,8 +99,8 @@ type Interface interface {
 	// thread from its opening user message using the lightweight title model.
 	GenerateAgentSessionTitle(ctx context.Context, firstUserMessage string) (string, error)
 
-	// Host Codex auth.
-	HostCodexAuthStatus(now time.Time) (bool, string)
+	// Computer returns what decides which models agents can use, as the settings are now.
+	Computer() harness.Computer
 
 	// Shutdown context.
 	ShutdownCtx() context.Context

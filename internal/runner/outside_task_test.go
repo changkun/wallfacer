@@ -122,11 +122,11 @@ func TestEdge_HowATurnEnds(t *testing.T) {
 		},
 		{
 			name: "limit on stderr", replies: []reply{{Stderr: "rate limit exceeded", Exit: 1}, codexSays("done")},
-			status: store.TaskStatusWaiting, launches: "claude codex", event: "so Codex takes over",
+			status: store.TaskStatusWaiting, launches: "claude codex", event: "so OpenAI takes over",
 		},
 		{
 			name: "limit in the result", replies: []reply{ends("rate limit exceeded", "", true), codexSays("done")},
-			status: store.TaskStatusWaiting, launches: "claude codex", event: "so Codex takes over",
+			status: store.TaskStatusWaiting, launches: "claude codex", event: "so OpenAI takes over",
 		},
 		{
 			name: "cost budget used up", opts: store.TaskCreateOptions{MaxCostUSD: 0.1}, replies: []reply{ends("part", "max_tokens", false)},
@@ -354,7 +354,9 @@ func TestEdge_StopAWaitingTask(t *testing.T) {
 // and again stop further launches until some time has passed.
 func TestEdge_LaunchFailuresOpenTheBreaker(t *testing.T) {
 	t.Setenv("WALLFACER_CONTAINER_CB_THRESHOLD", "2")
-	b := newBench(t, []string{t.TempDir()}, nil, func(c *runner.RunnerConfig) { c.Binaries[harness.Claude] = filepath.Join(c.TmpDir, "gone") })
+	b := newBench(t, []string{t.TempDir()}, nil, func(c *runner.RunnerConfig) {
+		c.Binaries = harness.Binaries{harness.Claude: filepath.Join(c.TmpDir, "gone")}
+	})
 	fail := func() string {
 		return text(b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})).Result)
 	}

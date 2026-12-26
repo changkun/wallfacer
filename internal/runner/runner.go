@@ -5,7 +5,6 @@ package runner
 
 import (
 	"context"
-	"encoding/json/v2"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,7 +12,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/authkit/jwt"
 	"latere.ai/x/pkg/circuitbreaker"
 	"latere.ai/x/pkg/envutil"
 	"latere.ai/x/pkg/metrics"
@@ -26,7 +24,6 @@ import (
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/pkg/yamlwatch"
 	"latere.ai/x/wallfacer/internal/preview"
@@ -60,7 +57,6 @@ type RunnerConfig struct {
 	DefaultEnvFile   string
 	Workspaces       []string // workspace directory paths
 	WorktreesDir     string
-	CodexAuthPath    string           // host path to codex auth cache directory (default: ~/.codex)
 	Binaries         harness.Binaries // places of the programs of harnesses that are not looked for in PATH
 	AgentNice        int              // niceness for agent processes (0 ⇒ default, negative disables)
 	MaxAgents        int              // global concurrent agent-process budget (0 ⇒ unlimited)
@@ -117,8 +113,8 @@ type Runner struct {
 	worktreesDir     string
 	tmpDir           string
 	workspaceManager *workspace.Manager
-	host             Host // nil when work can have no pull request
-	codexAuthPath    string
+	host             Host                             // nil when work can have no pull request
+	binaries         harness.Binaries                 // see RunnerConfig.Binaries
 	promptsMgr       *prompts.Manager                 // prompt template manager
 	worktreeMu       sync.Mutex                       // serializes all worktree filesystem operations on worktreesDir
 	line             line                             // the accepted work and its turn to land
@@ -301,7 +297,7 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 		defaultEnvFile:   cfg.DefaultEnvFile,
 		worktreesDir:     cfg.WorktreesDir,
 		tmpDir:           cfg.TmpDir,
-		codexAuthPath:    strings.TrimSpace(cfg.CodexAuthPath),
+		binaries:         cfg.Binaries,
 		promptsMgr:       mgr,
 		workspaceManager: cfg.WorkspaceManager,
 		host:             cfg.Host,
@@ -427,73 +423,6 @@ func (r *Runner) MaxAgents() int { return r.maxAgents }
 // SandboxBackend returns the backend that starts the agents.
 func (r *Runner) SandboxBackend() executor.Backend {
 	return r.backend
-}
-
-// CodexAuthPath returns the validated host path of the codex auth
-// cache, or an empty string when unavailable.
-func (r *Runner) CodexAuthPath() string {
-	return r.hostCodexAuthPath()
-}
-
-// HostCodexAuthStatus validates the host codex auth cache and returns whether
-// it appears usable for sandbox auth, plus a reason when unusable.
-func (r *Runner) HostCodexAuthStatus(now time.Time) (bool, string) {
-	path := r.hostCodexAuthPath()
-	if path == "" {
-		return false, "host codex auth cache not found"
-	}
-	raw, err := os.ReadFile(filepath.Join(path, "auth.json"))
-	if err != nil {
-		return false, "failed to read host codex auth cache"
-	}
-	var parsed struct {
-		Tokens struct {
-			AccessToken  string `json:"access_token"`
-			RefreshToken string `json:"refresh_token"`
-		} `json:"tokens"`
-	}
-	if err := json.Unmarshal(raw, &parsed, jsonopt.Read); err != nil {
-		return false, "host codex auth cache is malformed"
-	}
-	access := strings.TrimSpace(parsed.Tokens.AccessToken)
-	refresh := strings.TrimSpace(parsed.Tokens.RefreshToken)
-	if access == "" && refresh == "" {
-		return false, "host codex auth cache has no tokens"
-	}
-	if access != "" && isJWTExpired(access, now) && refresh == "" {
-		return false, "host codex access token is expired and no refresh token is present"
-	}
-	return true, ""
-}
-
-// hostCodexAuthPath validates and returns the host Codex auth cache directory
-// path, or "" if the path is empty, doesn't exist, or lacks an auth.json file.
-func (r *Runner) hostCodexAuthPath() string {
-	path := strings.TrimSpace(r.codexAuthPath)
-	if path == "" {
-		return ""
-	}
-	info, err := os.Stat(path)
-	if err != nil || !info.IsDir() {
-		return ""
-	}
-	authFile := filepath.Join(path, "auth.json")
-	if stat, err := os.Stat(authFile); err == nil && !stat.IsDir() {
-		return path
-	}
-	return ""
-}
-
-// isJWTExpired checks whether a JWT's "exp" claim is at or past now.
-// Returns false for malformed tokens (non-3-segment, invalid base64, missing exp).
-func isJWTExpired(raw string, now time.Time) bool {
-	var claims struct {
-		Exp int64 `json:"exp"`
-	}
-	if err := jwt.DecodePayload(raw, &claims); err != nil || claims.Exp <= 0 {
-		return false
-	}
-	return now.Unix() >= claims.Exp
 }
 
 // oversightLock returns the per-task mutex for serializing oversight generation.

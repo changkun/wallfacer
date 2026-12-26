@@ -6,6 +6,7 @@ package runner
 import (
 	"context"
 	"errors"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -223,9 +224,20 @@ func TestRunAgent_HarnessPinEmptyInherits(t *testing.T) {
 	}
 }
 
+// withOpenAI has the computer of the runner ready for the models of Claude and of OpenAI.
+func withOpenAI(t *testing.T, r *Runner) {
+	t.Helper()
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.binaries, r.envFile = harness.Binaries{harness.Claude: self, harness.Codex: self}, writeEnvFile(t, "OPENAI_API_KEY=key\n")
+}
+
 func TestRunAgent_TokenLimitFallback(t *testing.T) {
 	t.Parallel()
 	r, backend, s := newAgentTestRunner(t)
+	withOpenAI(t, r)
 	backend.responses = []LaunchResponse{
 		{Stdout: []byte(tokenLimitStdout)},
 		{Stdout: []byte(happyHeadlessStdout)},

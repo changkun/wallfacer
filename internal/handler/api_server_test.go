@@ -30,6 +30,7 @@ import (
 	"latere.ai/x/wallfacer/internal/edge"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
@@ -165,7 +166,7 @@ type stubRunner struct {
 
 func newStubRunner() *stubRunner {
 	return &stubRunner{
-		MockRunner: &runnertest.MockRunner{},
+		MockRunner: &runnertest.MockRunner{On: harness.Computer{Binaries: runnertest.Programs()}},
 		runs:       map[uuid.UUID]agentRun{},
 		synced:     map[uuid.UUID]bool{},
 	}

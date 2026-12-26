@@ -32,12 +32,13 @@ func (r *Runner) RunCriticRound(ctx context.Context, prompt string, sb harness.I
 		ctx, cancel = context.WithTimeout(ctx, deadline)
 		defer cancel()
 	}
-	out, err := r.ask(ctx, sb, agentRun{
+	out, err := r.ask(ctx, harness.Choice{Harness: sb}, agentRun{
 		role:   "review-critic",
 		prompt: prompt,
 		dir:    cwd,
 		labels: map[string]string{"wallfacer.task.activity": "review_critic"},
-	}, false)
+		need:   harness.Need{Turns: true}, alone: true,
+	})
 	if err != nil {
 		return CriticRoundResult{}, err
 	}

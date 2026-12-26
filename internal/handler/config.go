@@ -122,14 +122,13 @@ func (h *Handler) serverSettings() configResponse {
 	}
 
 	resp.Sandboxes = availableSandboxes(cfg)
+	computer := h.runner.Computer()
 	for _, id := range resp.Sandboxes {
 		if !resp.SandboxUsable[id] {
 			continue // no harness of this version
 		}
-		ok, reason := h.sandboxUsable(id)
-		resp.SandboxUsable[id] = ok
-		if reason != "" {
-			resp.SandboxReasons[id] = reason
+		if err := computer.Ready(id); err != nil {
+			resp.SandboxUsable[id], resp.SandboxReasons[id] = false, err.Error()
 		}
 	}
 	resp.DefaultSandbox = cfg.HarnessFor(store.SandboxActivityImplementation)

@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
@@ -95,7 +96,7 @@ func newTestHandler(t *testing.T) *Board {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := runner.NewRunner(s, runner.RunnerConfig{WorktreesDir: t.TempDir(), AgentNice: -1})
+	r := runner.NewRunner(s, runner.RunnerConfig{WorktreesDir: t.TempDir(), AgentNice: -1, Binaries: runnertest.Programs()})
 	// Cleanups run in LIFO order (last registered runs first).
 	// Order: remove store dir → wait compaction → wait background → shutdown.
 	t.Cleanup(s.WaitCompaction)

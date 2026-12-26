@@ -207,7 +207,7 @@ func newBench(t *testing.T, workspaces []string, rules []rule, configure ...func
 	}
 	b.cfg.EnvFile = filepath.Join(root, ".env")
 	// The agents get the lines of the env file as variables.
-	writeFile(t, b.cfg.EnvFile, agentDirVar+"="+b.dir+"\n")
+	writeFile(t, b.cfg.EnvFile, agentDirVar+"="+b.dir+"\nOPENAI_API_KEY=key\n")
 	for _, c := range configure {
 		c(&b.cfg)
 	}

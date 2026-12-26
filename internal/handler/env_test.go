@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
@@ -36,32 +37,12 @@ func newTestHandlerWithEnv(t *testing.T) (*Board, string) {
 	if err := os.WriteFile(envPath, []byte{}, 0644); err != nil {
 		t.Fatal(err)
 	}
-	r := runner.NewRunner(s, runner.RunnerConfig{WorktreesDir: t.TempDir(), AgentNice: -1, EnvFile: envPath})
+	r := runner.NewRunner(s, runner.RunnerConfig{WorktreesDir: t.TempDir(), AgentNice: -1, EnvFile: envPath, Binaries: runnertest.Programs()})
 	t.Cleanup(s.WaitCompaction)
 	t.Cleanup(r.Shutdown)
 
 	h := newHandler(t, s, r, t.TempDir(), nil, nil)
 	return h, envPath
-}
-
-func newTestHandlerWithEnvAndCodexAuth(t *testing.T) (*Board, string, string) {
-	t.Helper()
-	s, err := storetest.NewFileStore(t, t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	envPath := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(envPath, []byte{}, 0644); err != nil {
-		t.Fatal(err)
-	}
-	codexAuthDir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(codexAuthDir, "auth.json"), []byte(`{"auth_mode":"chatgpt","tokens":{"access_token":"header.payload.sig","refresh_token":"rt"}}`), 0600); err != nil {
-		t.Fatal(err)
-	}
-	r := runner.NewRunner(s, runner.RunnerConfig{WorktreesDir: t.TempDir(), AgentNice: -1, EnvFile: envPath, CodexAuthPath: codexAuthDir})
-	t.Cleanup(r.Shutdown)
-	h := newHandler(t, s, r, t.TempDir(), nil, nil)
-	return h, envPath, codexAuthDir
 }
 
 // TestUpdateEnvConfig_TriggersAutoPromote verifies that updating

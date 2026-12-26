@@ -322,7 +322,6 @@ func (h *Handler) TestSandbox(w http.ResponseWriter, r *http.Request) {
 		resp.Status = string(store.TaskStatusDone)
 	}
 	passed := resp.Status == string(store.TaskStatusDone)
-	h.setSandboxTestPassed(sb, passed)
 	// Offer to sign in again when that is what the agent asks for.
 	resp.ReauthAvailable = !passed && isAuthError(resp.Result, resp.LastTestResult) && isOAuthAvailable(sb, h.envFile)
 	httpjson.Write(w, http.StatusOK, resp)
@@ -492,11 +491,6 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Any env update may affect sandbox connectivity/model settings; require
-	// a fresh sandbox test before allowing API-key codex tasks again.
-	// If valid host codex auth is present, keep codex usable.
-	h.setSandboxTestPassed(harness.Codex, false)
-	h.refreshCodexBootstrapAuthState()
 	if err := envconfig.UpdateSandboxSettings(
 		h.envFile,
 		req.DefaultSandbox,

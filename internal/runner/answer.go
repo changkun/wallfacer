@@ -9,6 +9,7 @@ import (
 	"os"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -38,10 +39,10 @@ func (r *Runner) Answer(ctx context.Context, activity store.SandboxActivity, pro
 			logger.Runner.Warn("the empty folder of an agent stays", "folder", empty, "error", err)
 		}
 	}()
-	out, err := r.ask(ctx, r.sandboxFromEnvForActivity(activity), agentRun{
-		role: string(activity), prompt: prompt, dir: empty, anywhere: true, toolless: true,
+	out, err := r.ask(ctx, r.settings().ChoiceFor(activity), agentRun{
+		role: string(activity), prompt: prompt, dir: empty, anywhere: true, need: harness.Need{Toolless: true}, alone: true,
 		labels: map[string]string{"wallfacer.task.activity": string(activity)},
-	}, false)
+	})
 	if err != nil {
 		return Answer{}, err
 	}

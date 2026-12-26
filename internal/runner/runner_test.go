@@ -70,46 +70,6 @@ func enableCommitMessageGeneration(t *testing.T, runner *Runner) {
 	runner.backend = cmd.backend(t)
 }
 
-func TestHostCodexAuthStatus_Valid(t *testing.T) {
-	t.Parallel()
-	codexAuthDir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(codexAuthDir, "auth.json"), []byte(`{"auth_mode":"chatgpt","tokens":{"access_token":"header.payload.sig","refresh_token":"rt"}}`), 0600); err != nil {
-		t.Fatal(err)
-	}
-	dataDir := t.TempDir()
-	s, err := storetest.NewFileStore(t, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { s.Close() })
-	r := NewRunner(s, RunnerConfig{CodexAuthPath: codexAuthDir})
-	t.Cleanup(func() { r.Shutdown() })
-	ok, reason := r.HostCodexAuthStatus(time.Now())
-	if !ok {
-		t.Fatalf("expected host codex auth to be valid, got false: %s", reason)
-	}
-}
-
-func TestHostCodexAuthStatus_MissingTokens(t *testing.T) {
-	t.Parallel()
-	codexAuthDir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(codexAuthDir, "auth.json"), []byte(`{"auth_mode":"chatgpt","tokens":{}}`), 0600); err != nil {
-		t.Fatal(err)
-	}
-	dataDir := t.TempDir()
-	s, err := storetest.NewFileStore(t, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { s.Close() })
-	r := NewRunner(s, RunnerConfig{CodexAuthPath: codexAuthDir})
-	t.Cleanup(func() { r.Shutdown() })
-	ok, _ := r.HostCodexAuthStatus(time.Now())
-	if ok {
-		t.Fatalf("expected invalid host codex auth when no tokens are present")
-	}
-}
-
 // ---------------------------------------------------------------------------
 // Commit pipeline
 // ---------------------------------------------------------------------------

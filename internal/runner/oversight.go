@@ -82,7 +82,7 @@ func (r *Runner) summaryOf(taskID uuid.UUID, activity store.SandboxActivity, fir
 
 // oversightIntervalFromEnv reads WALLFACER_OVERSIGHT_INTERVAL from the env file
 // and returns it as a time.Duration. Returns 0 if the file is missing, unset,
-// or set to 0 (disabled). Mirrors the pattern used by titleModelFromEnvForSandbox.
+// or set to 0 (disabled).
 func (r *Runner) oversightIntervalFromEnv() time.Duration {
 	if r.envFile == "" {
 		return 0
@@ -581,8 +581,7 @@ func (r *Runner) runOversightAgent(taskID uuid.UUID, agent store.SandboxActivity
 	}
 
 	res, err := r.runAgent(r.shutdownCtx, agents.Oversight, task, prompt, runAgentOpts{
-		Activity:   agent,
-		SmallModel: true,
+		Activity: agent,
 	})
 	if err != nil {
 		logger.Runner.Warn("oversight: agent failed",

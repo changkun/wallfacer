@@ -281,16 +281,11 @@ func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace
 			return nil, fmt.Errorf("create the working directories: %w", err)
 		}
 	}
-	codexAuthPath := ""
-	if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
-		codexAuthPath = filepath.Join(home, ".codex")
-	}
 	r := runner.NewRunner(nil, runner.RunnerConfig{
 		EnvFile:          envFile,
 		DefaultEnvFile:   filepath.Join(configDir, ".env"),
 		WorktreesDir:     worktreesDir,
 		TmpDir:           tmpDir,
-		CodexAuthPath:    codexAuthPath,
 		Binaries:         env.Binaries,
 		AgentNice:        env.AgentNice,
 		MaxAgents:        env.MaxAgents,

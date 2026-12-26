@@ -161,26 +161,6 @@ func readBytes(t *testing.T, path string) []byte {
 	return data
 }
 
-// TestGenerateTitle_ToposPinnedTaskWithoutCredential asserts the title role of
-// a topos-pinned task is not handed to a subprocess harness when the in-process
-// harness has no model credential: no title is set.
-func TestGenerateTitle_ToposPinnedTaskWithoutCredential(t *testing.T) {
-	t.Parallel()
-	cmd := fakeCmdScript(t, `{"result":"Subprocess Title","session_id":"s1","stop_reason":"end_turn","is_error":false}`, 0)
-	s, r := setupRunnerWithCmd(t, nil, cmd)
-	task := newToposPinnedTask(t, s, "add a health endpoint")
-
-	r.GenerateTitle(task.ID, task.Prompt)
-
-	updated, err := s.GetTask(context.Background(), task.ID)
-	if err != nil {
-		t.Fatalf("GetTask: %v", err)
-	}
-	if updated.Title != "" {
-		t.Errorf("title = %q, want none without a model credential", updated.Title)
-	}
-}
-
 // TestRunTestRun_ToposPinnedTask asserts a test run of a topos-pinned task
 // reaches a verdict. Verification needs a subprocess harness, so the testing
 // role falls back to the configured default one; the test oversight that
@@ -262,46 +242,5 @@ func TestGenerateOversight_ToposPinnedTask(t *testing.T) {
 	}
 	if len(testOversight.Phases) != 1 || testOversight.Phases[0].Title != "Explored codebase" {
 		t.Errorf("test oversight phases = %+v, want the in-process model's single phase", testOversight.Phases)
-	}
-}
-
-// TestSandboxForTaskActivity_TestingSkipsInProcess covers the resolver rule the
-// test-run fallback rests on: the testing activity never resolves to an
-// in-process harness, while every other activity keeps the task's pin.
-func TestSandboxForTaskActivity_TestingSkipsInProcess(t *testing.T) {
-	t.Parallel()
-	r := &Runner{}
-	pinned := &store.Task{Sandbox: harness.Topos}
-	if got := r.sandboxForTaskActivity(pinned, activityTesting); got != harness.Default() {
-		t.Errorf("testing on a topos-pinned task = %q, want the default harness %q", got, harness.Default())
-	}
-	for _, activity := range []store.SandboxActivity{activityImplementation, activityTitle, activityOversight, activityCommitMessage} {
-		if got := r.sandboxForTaskActivity(pinned, activity); got != harness.Topos {
-			t.Errorf("%s on a topos-pinned task = %q, want topos", activity, got)
-		}
-	}
-
-	// A subprocess harness named at a higher tier still wins for testing.
-	perActivity := &store.Task{
-		Sandbox:           harness.Topos,
-		SandboxByActivity: map[store.SandboxActivity]harness.ID{activityTesting: harness.Codex},
-	}
-	if got := r.sandboxForTaskActivity(perActivity, activityTesting); got != harness.Codex {
-		t.Errorf("testing with a per-activity codex override = %q, want codex", got)
-	}
-
-	// An in-process per-activity override is skipped; the task's own harness decides.
-	inProcessOverride := &store.Task{
-		Sandbox:           harness.Codex,
-		SandboxByActivity: map[store.SandboxActivity]harness.ID{activityTesting: harness.Topos},
-	}
-	if got := r.sandboxForTaskActivity(inProcessOverride, activityTesting); got != harness.Codex {
-		t.Errorf("testing with an in-process per-activity override = %q, want codex", got)
-	}
-
-	// The env tier is skipped the same way.
-	envTopos := &Runner{envFile: writeEnvFile(t, "WALLFACER_DEFAULT_SANDBOX=topos\n")}
-	if got := envTopos.sandboxForTaskActivity(&store.Task{}, activityTesting); got != harness.Default() {
-		t.Errorf("testing with an in-process env default = %q, want the default harness %q", got, harness.Default())
 	}
 }

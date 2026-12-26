@@ -244,62 +244,6 @@ func TestCreateTask_Success(t *testing.T) {
 	}
 }
 
-// TestPatchTask_RejectsCodexWhenUntested preserves the coverage
-// of the sandbox-readiness gate under the new workflow: callers
-// POST without a sandbox field, then PATCH to set it.
-func TestPatchTask_RejectsCodexWhenUntested(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-	reqEnv := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(`{"openai_api_key":"sk-test"}`))
-	wEnv := httptest.NewRecorder()
-	h.UpdateEnvConfig(wEnv, reqEnv)
-	if wEnv.Code != http.StatusNoContent {
-		t.Fatalf("expected env update 204, got %d: %s", wEnv.Code, wEnv.Body.String())
-	}
-	// Create a backlog task, then try to patch sandbox=codex before
-	// codex has been validated via the test probe.
-	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
-		Prompt: "build a thing", Timeout: 15,
-	})
-	if err != nil {
-		t.Fatalf("CreateTaskWithOptions: %v", err)
-	}
-	patch := httptest.NewRequest(http.MethodPatch, "/api/tasks/"+task.ID.String(),
-		strings.NewReader(`{"sandbox":"codex"}`))
-	rec := httptest.NewRecorder()
-	h.UpdateTask(rec, patch, task.ID)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
-	}
-}
-
-// TestPatchTask_AllowsCodexWithHostAuthCache mirrors the
-// host-auth-cache readiness path on PATCH: when codex auth is
-// already cached on disk, setting sandbox=codex via PATCH goes
-// through without 400 and the store reflects the new sandbox.
-func TestPatchTask_AllowsCodexWithHostAuthCache(t *testing.T) {
-	t.Parallel()
-	h, _, _ := newTestHandlerWithEnvAndCodexAuth(t)
-
-	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
-		Prompt: "build a thing", Timeout: 15,
-	})
-	if err != nil {
-		t.Fatalf("CreateTaskWithOptions: %v", err)
-	}
-	patch := httptest.NewRequest(http.MethodPatch, "/api/tasks/"+task.ID.String(),
-		strings.NewReader(`{"sandbox":"codex"}`))
-	rec := httptest.NewRecorder()
-	h.UpdateTask(rec, patch, task.ID)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
-	}
-	updated, _ := h.store.GetTask(context.Background(), task.ID)
-	if updated.Sandbox != "codex" {
-		t.Errorf("expected sandbox 'codex', got %q", updated.Sandbox)
-	}
-}
-
 // TestUpdateTask_NotFound verifies that updating a non-existent task returns 404.
 func TestUpdateTask_NotFound(t *testing.T) {
 	t.Parallel()

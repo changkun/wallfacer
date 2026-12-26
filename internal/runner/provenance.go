@@ -4,33 +4,39 @@
 package runner
 
 import (
+	"cmp"
 	"time"
 
-	"latere.ai/x/wallfacer/internal/envconfig"
+	"latere.ai/x/wallfacer/internal/flow"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// captureExecutionEnvironment snapshots the runtime environment at the start of
-// a task execution. The returned record is persisted via UpdateTaskEnvironment
-// so that reproducibility auditing can identify what changed between runs.
-// Individual field capture failures (missing env file, unavailable image digest)
-// are silently tolerated: the environment is best-effort metadata that must
-// never prevent a task from executing.
-func (r *Runner) captureExecutionEnvironment(task store.Task) store.ExecutionEnvironment {
-	env := store.ExecutionEnvironment{
-		RecordedAt: time.Now(),
+// worksOn returns what the work of a task runs on. A task that goes on in a conversation
+// stays on the harness that has it, also when the settings have changed since, until its
+// person chooses something else for it.
+func (r *Runner) worksOn(task *store.Task, f flow.Flow, goesOn bool) harness.Pick {
+	settings, own := r.settings(), ownChoice(task)
+	computer, chosen := settings.Computer(), cmp.Or(own, settings.ChoiceFor(activityImplementation))
+	if f.Agentic {
+		on, _ := computer.Stay(harness.Topos, chosen, harness.Need{}) // the run says what it lacks
+		return on
 	}
+	need := harness.Need{Works: true, Turns: f.Slug != "implement"}
+	if before := task.Environment; goesOn && before != nil && before.Sandbox.IsValid() && before.Chosen == own {
+		if on, err := computer.Stay(before.Sandbox, chosen, need); err == nil {
+			return on
+		}
+	}
+	on, _ := computer.For(chosen, need) // see runAgent
+	return on
+}
 
-	env.Sandbox = r.sandboxForTaskActivity(&task, activityImplementation)
-
-	// The model of the harness in the env file, unless the task names one.
-	if r.envFile != "" {
-		cfg, _ := envconfig.Parse(r.envFile)
-		env.ModelName = r.modelFromEnvForSandbox(env.Sandbox)
-		env.APIBaseURL = cfg.BaseURL
+// environment records what the work of a task runs with, so that a person can see later what
+// changed between two runs.
+func (r *Runner) environment(task *store.Task, on harness.Pick) store.ExecutionEnvironment {
+	return store.ExecutionEnvironment{
+		RecordedAt: time.Now(), Sandbox: on.Harness, ModelName: on.Model, Chosen: ownChoice(task),
+		APIBaseURL: r.settings().BaseURL,
 	}
-	if model := task.EffectiveModel(); model != "" {
-		env.ModelName = model
-	}
-	return env
 }

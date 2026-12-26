@@ -113,7 +113,9 @@ func TestEdge_OneShotFailures(t *testing.T) {
 		}
 		t.Run(tc.name+" no binary", func(t *testing.T) {
 			t.Parallel()
-			b := newBench(t, nil, nil, func(c *runner.RunnerConfig) { c.Binaries[harness.Claude] = filepath.Join(c.TmpDir, "gone") })
+			b := newBench(t, nil, nil, func(c *runner.RunnerConfig) {
+				c.Binaries = harness.Binaries{harness.Claude: filepath.Join(c.TmpDir, "gone")}
+			})
 			if got, err := tc.call(b); got != "" || err == nil || !strings.Contains(err.Error(), "there is no program at") {
 				t.Errorf("got %q, %v, want the missing binary", got, err)
 			}

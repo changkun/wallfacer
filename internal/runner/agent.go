@@ -39,10 +39,9 @@ type runAgentOpts struct {
 	// the one that began it.
 	Session string
 	Fresh   string
-	// Model replaces the configured model on the harness the task runs on.
-	Model string
-	// SmallModel selects the configured title model instead of the default one.
-	SmallModel bool
+	// On is what the agent runs on, when that is decided. The zero value has it decided by
+	// what was chosen for its role.
+	On harness.Pick
 	// Activity replaces the role's own activity in labels and accounts.
 	Activity store.SandboxActivity
 	// Turn is the turn that the tokens are booked on; 0 counts as 1.
@@ -73,9 +72,9 @@ type agentResult struct {
 	RawStderr []byte
 }
 
-// runAgent runs a role once: on its own harness, else on the one the task or
-// the settings choose, and on codex when claude is at its limit. With a task,
-// the run is on the task's timeline and its tokens are in the task's accounts.
+// runAgent runs a role once, on what was chosen for it, and on the models of another
+// account when that one is at its limit. With a task, the run is on the task's timeline and
+// its tokens are in the task's accounts.
 func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task, prompt string, opts runAgentOpts) (*agentResult, error) {
 	binding := bindingFor(role)
 	activity := binding.Activity
@@ -86,24 +85,13 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 	if role.PromptTmpl != "" {
 		preamble = role.PromptTmpl + "\n\n"
 	}
-	primary := r.harnessForRole(role, task, binding.Activity)
 	run := agentRun{
-		role:    role.Slug,
-		name:    opts.Name,
-		prompt:  preamble + prompt,
-		session: opts.Session,
-		env:     opts.Env,
-		labels:  map[string]string{"wallfacer.task.activity": string(activity)},
-		model: func(sb harness.ID) string {
-			switch {
-			case opts.Model != "" && sb == primary:
-				return opts.Model
-			case opts.SmallModel:
-				return r.titleModelFromEnvForSandbox(sb)
-			default:
-				return r.modelFromEnvForSandbox(sb)
-			}
-		},
+		role:     role.Slug,
+		name:     opts.Name,
+		prompt:   preamble + prompt,
+		session:  opts.Session,
+		env:      opts.Env,
+		labels:   map[string]string{"wallfacer.task.activity": string(activity)},
 		live:     opts.Live,
 		launched: opts.Launched,
 		breaker:  opts.Breaker,
@@ -134,21 +122,27 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 		defer cancel()
 	}
 
-	attempt := func(sb harness.ID) (*agentResult, error) {
+	settings, need := r.settings(), needOf(role)
+	on := opts.On
+	if on.Harness == "" {
+		// When nothing is ready, the agent is started all the same and its program says why.
+		on, _ = settings.Computer().For(choiceFor(settings, role, task), need)
+	}
+	attempt := func(on harness.Pick) (*agentResult, error) {
 		if task == nil {
-			return r.runOn(ctx, sb, run)
+			return r.runOn(ctx, on, run)
 		}
 		defer r.record(task.ID).span("container_run", string(activity))()
-		res, err := r.runOn(ctx, sb, run)
+		res, err := r.runOn(ctx, on, run)
 		if res != nil && res.Output != nil {
 			r.recordUsage(task.ID, activity, opts.Turn, res.Output)
 		}
 		return res, err
 	}
-	res, err := codexAfterLimit(primary, attempt, func() {
-		logger.Runner.Warn("claude is at its limit; codex takes over", "role", role.Slug, "agent", run.name)
+	res, err := withRelief(settings.Computer(), on, need, attempt, func(from, to harness.Provider) {
+		logger.Runner.Warn("an account is at its limit; another one takes over", "role", role.Slug, "agent", run.name, "account", from.Account, "next", to.Account)
 		if task != nil {
-			r.record(task.ID).note("Claude is at its usage limit, so Codex takes over.")
+			r.record(task.ID).note(from.Label + " is at its usage limit, so " + to.Label + " takes over.")
 		}
 	})
 	if err != nil {
@@ -160,46 +154,40 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 	return res, nil
 }
 
-// harnessForRole returns the harness a role runs on: the one it is pinned to,
-// else the task's or the configured one for the activity.
-func (r *Runner) harnessForRole(role AgentRole, task *store.Task, activity store.SandboxActivity) harness.ID {
-	if pin := harness.ID(strings.ToLower(strings.TrimSpace(role.Harness))); pin.IsValid() {
-		return pin
-	}
-	return r.sandboxForTaskActivity(task, activity)
-}
-
-// codexAfterLimit does attempt on sb. When that is claude and claude is at its
-// limit, codex gets the work once; before is called in between.
-func codexAfterLimit(sb harness.ID, attempt func(harness.ID) (*agentResult, error), before func()) (*agentResult, error) {
-	res, err := attempt(sb)
-	if sb != harness.Claude || !errors.Is(err, ErrLimit) {
+// withRelief does attempt on a pick. When its account is at its limit, one of another account
+// gets the work once; before is called in between.
+func withRelief(on harness.Computer, pick harness.Pick, need harness.Need, attempt func(harness.Pick) (*agentResult, error), before func(from, to harness.Provider)) (*agentResult, error) {
+	res, err := attempt(pick)
+	if !errors.Is(err, ErrLimit) {
 		return res, err
 	}
-	before()
-	res, codexErr := attempt(harness.Codex)
-	if codexErr != nil {
-		return res, fmt.Errorf("%w; codex could not take over: %w", codexErr, err)
+	from, to, relief, ok := on.Relief(pick, need)
+	if !ok {
+		return res, err
+	}
+	before(from, to)
+	res, reliefErr := attempt(relief)
+	if reliefErr != nil {
+		return res, fmt.Errorf("%w; %s could not take over: %w", reliefErr, to.Label, err)
 	}
 	return res, nil
 }
 
 // ask runs one agent outside any task and returns its answer. The answer is
 // the agent's last word of a run that succeeded, never an error message.
-func (r *Runner) ask(ctx context.Context, sb harness.ID, run agentRun, codexToo bool) (*agentOutput, error) {
+func (r *Runner) ask(ctx context.Context, chosen harness.Choice, run agentRun) (*agentOutput, error) {
 	run.name = "wallfacer-" + run.role + "-" + uuid.NewString()[:8]
-	if run.model == nil {
-		run.model = r.modelFromEnvForSandbox
-	}
-	attempt := func(sb harness.ID) (*agentResult, error) { return r.runOn(ctx, sb, run) }
+	computer := r.Computer()
+	on, _ := computer.For(chosen, run.need) // see runAgent
+	attempt := func(on harness.Pick) (*agentResult, error) { return r.runOn(ctx, on, run) }
 	var res *agentResult
 	var err error
-	if codexToo {
-		res, err = codexAfterLimit(sb, attempt, func() {
-			logger.Runner.Warn("claude is at its limit; codex takes over", "agent", run.name)
-		})
+	if run.alone {
+		res, err = attempt(on)
 	} else {
-		res, err = attempt(sb)
+		res, err = withRelief(computer, on, run.need, attempt, func(from, to harness.Provider) {
+			logger.Runner.Warn("an account is at its limit; another one takes over", "agent", run.name, "account", from.Account, "next", to.Account)
+		})
 	}
 	if err != nil {
 		return nil, err
@@ -213,32 +201,32 @@ type agentRun struct {
 	name     string // of the process
 	prompt   string
 	session  string
-	fresh    string   // see runAgentOpts; empty: prompt serves every harness
-	dir      string   // the folder to work in; empty for an agent that only reads its prompt
-	anywhere bool     // dir is only a place to be
-	toolless bool     // the agent has no tool, see harness.PermissionNone
+	fresh    string // see runAgentOpts; empty: prompt serves every harness
+	dir      string // the folder to work in; empty for an agent that only reads its prompt
+	anywhere bool   // dir is only a place to be
+	need     harness.Need
+	alone    bool     // no other account takes over at a limit
 	writable []string // see harness.Request
 	env      map[string]string
 	labels   map[string]string
-	model    func(harness.ID) string
 	live     io.Writer
 	launched func(executor.Handle)
 	breaker  *circuitbreaker.Breaker
 }
 
-// runOn runs the agent on one harness and returns when it has ended. The error
+// runOn runs the agent on a pick and returns when it has ended. The error
 // is one of those in failures.go, the context's, or that of a launch.
-func (r *Runner) runOn(ctx context.Context, sb harness.ID, run agentRun) (*agentResult, error) {
-	if h, ok := harness.Lookup(sb); ok && !h.Can().Resume && run.fresh != "" {
+func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*agentResult, error) {
+	if h, ok := harness.Lookup(on.Harness); ok && !h.Can().Resume && run.fresh != "" {
 		run.prompt, run.session = run.fresh, ""
 	}
-	if harness.InProcess(sb) {
-		return r.runInProcess(ctx, sb, run)
+	if harness.InProcess(on.Harness) {
+		return r.runInProcess(ctx, on, run)
 	}
 	if run.breaker != nil && !run.breaker.Allow() {
 		return nil, fmt.Errorf("%s: circuit breaker open: agents could not be started several times in a row", run.role)
 	}
-	handle, err := r.backend.Launch(ctx, r.processSpec(sb, run))
+	handle, err := r.backend.Launch(ctx, r.processSpec(on, run))
 	if err != nil {
 		// A run that was stopped says nothing about launches. When it was the
 		// trial after a pause, though, only a result makes room for another.
@@ -276,7 +264,7 @@ func (r *Runner) runOn(ctx context.Context, sb harness.ID, run agentRun) (*agent
 	code, waitErr := handle.Wait()
 
 	stdout := strings.TrimSpace(string(res.RawStdout))
-	out, parseErr := parseHarnessOutput(sb, stdout)
+	out, parseErr := parseHarnessOutput(on.Harness, stdout)
 	res.Output = out
 	switch {
 	case ctx.Err() != nil:
@@ -294,7 +282,7 @@ func (r *Runner) runOn(ctx context.Context, sb harness.ID, run agentRun) (*agent
 	case parseErr != nil:
 		return res, fmt.Errorf("%s: parse output: %w (raw: %s)", run.role, parseErr, truncate(stdout, 200))
 	case code != 0:
-		logger.Runner.Warn("the agent gave its result and exited with an error", "role", run.role, "code", code, "harness", sb)
+		logger.Runner.Warn("the agent gave its result and exited with an error", "role", run.role, "code", code, "harness", on.Harness)
 	}
 	return res, nil
 }
@@ -303,33 +291,30 @@ func (r *Runner) runOn(ctx context.Context, sb harness.ID, run agentRun) (*agent
 // can only answer a prompt here; a task that works in its folders on this
 // harness does not come through a role (see agentic.go). Such a run reports no
 // tokens.
-func (r *Runner) runInProcess(ctx context.Context, sb harness.ID, run agentRun) (*agentResult, error) {
+func (r *Runner) runInProcess(ctx context.Context, on harness.Pick, run agentRun) (*agentResult, error) {
 	if run.dir != "" && !run.anywhere {
-		return nil, fmt.Errorf("%s: harness %q runs in-process and cannot run a role that works in the workspace", run.role, sb)
+		return nil, fmt.Errorf("%s: harness %q runs in-process and cannot run a role that works in the workspace", run.role, on.Harness)
 	}
-	cfg, err := r.agenticModelConfig()
+	cfg, err := r.agenticModelConfig(on.Model)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", run.role, err)
-	}
-	if model := run.model(sb); model != "" {
-		cfg.Model = model
 	}
 	res, err := agentgraph.RunAgent(ctx, run.name, cfg, run.role, "", run.prompt, "", nil)
 	if err != nil {
 		return nil, fmt.Errorf("%s: in-process run: %w", run.role, err)
 	}
-	return &agentResult{Output: &agentOutput{Result: res.Final, StopReason: "end_turn", Ended: true, ActualSandbox: sb}}, nil
+	return &agentResult{Output: &agentOutput{Result: res.Final, StopReason: "end_turn", Ended: true, ActualSandbox: on.Harness}}, nil
 }
 
-// processSpec describes the process of a run on one harness.
-func (r *Runner) processSpec(sb harness.ID, run agentRun) executor.Spec {
+// processSpec describes the process of a run on a pick.
+func (r *Runner) processSpec(on harness.Pick, run agentRun) executor.Spec {
 	spec := executor.Spec{
-		Harness: sb, Name: run.name, Labels: maps.Clone(run.labels), EnvFile: r.resolveEnvFile(), Env: maps.Clone(run.env),
-		Prompt: run.prompt, Cwd: run.dir, Writable: run.writable, Model: run.model(sb), SessionID: run.session,
+		Harness: on.Harness, Name: run.name, Labels: maps.Clone(run.labels), EnvFile: r.resolveEnvFile(), Env: maps.Clone(run.env),
+		Prompt: run.prompt, Cwd: run.dir, Writable: run.writable, Model: on.Model, SessionID: run.session,
 		// Without the full permission a program waits for an approval that nobody can give.
 		Permission: harness.PermissionFull,
 	}
-	if run.toolless {
+	if run.need.Toolless {
 		spec.Permission = harness.PermissionNone
 	}
 	return spec

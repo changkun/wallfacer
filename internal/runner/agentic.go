@@ -19,7 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// agenticModelConfig derives the model selection for an in-process run from
+// agenticModelConfig derives how an in-process run reaches a model from
 // wallfacer's global credential settings (the .env file), the same source the
 // subprocess harnesses read. A configured ANTHROPIC_BASE_URL routes through Lux
 // (the gateway); a bare key talks to the provider directly. Only the static
@@ -31,7 +31,7 @@ import (
 // does not set the key) it returns agentgraph.ErrNoModelCredential, and a
 // secret-store failure returns envconfig.ErrSecretStore: either way the caller
 // has no config to run with.
-func (r *Runner) agenticModelConfig() (agentgraph.ModelConfig, error) {
+func (r *Runner) agenticModelConfig(model string) (agentgraph.ModelConfig, error) {
 	var cfg envconfig.Config
 	if r.envFile != "" {
 		parsed, err := envconfig.Parse(r.envFile)
@@ -54,7 +54,7 @@ func (r *Runner) agenticModelConfig() (agentgraph.ModelConfig, error) {
 	return agentgraph.ModelConfig{
 		Mode:     mode,
 		Provider: "anthropic",
-		Model:    cfg.DefaultModel,
+		Model:    model,
 		BaseURL:  baseURL,
 		APIKey:   cfg.APIKey,
 	}, nil
@@ -146,7 +146,7 @@ func agenticEvent(ev agentgraph.Event) (store.EventType, map[string]string, bool
 // they have asked another task something, the work waits for the answer.
 func (x *taskRun) runInProcess(ctx context.Context) {
 	// Without a model nothing is set up on behalf of the task.
-	cfg, err := x.r.agenticModelConfig()
+	cfg, err := x.r.agenticModelConfig(x.on.Model)
 	if err != nil {
 		x.r.failTask(x.taskRecord, inProcessFailure(err))
 		return

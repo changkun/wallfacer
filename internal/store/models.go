@@ -54,7 +54,10 @@ type ExecutionEnvironment struct {
 	ModelName       string     `json:"model_name"`       // e.g. "claude-opus-4-6"
 	APIBaseURL      string     `json:"api_base_url"`     // empty string = default Anthropic endpoint
 	Sandbox         harness.ID `json:"sandbox"`          // configured sandbox: "claude", "codex", etc.
-	RecordedAt      time.Time  `json:"recorded_at"`
+	// Chosen is what the person had chosen for the task itself; nothing when the settings
+	// decided.
+	Chosen     harness.Choice `json:"chosen,omitzero"`
+	RecordedAt time.Time      `json:"recorded_at"`
 }
 
 // TurnUsageRecord captures token consumption and stop reason for a single agent turn.

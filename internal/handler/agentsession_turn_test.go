@@ -442,7 +442,6 @@ func TestAgentTurn_ModelOfTheSettings(t *testing.T) {
 	if err := os.WriteFile(f.h.envFile, []byte(settings), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	f.h.setSandboxTestPassed(harness.Codex, true)
 	for i, want := range []string{"claude opus", "codex gpt-5", "cursor "} {
 		id, _, _ := strings.Cut(want, " ")
 		f.sendAccepted(t, map[string]any{"message": "can it be done?", "harness": id})

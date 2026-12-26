@@ -58,7 +58,7 @@ func TestAgenticModelConfig(t *testing.T) {
 	}
 	for name, newRunner := range noCredential {
 		t.Run(name+" is refused", func(t *testing.T) {
-			cfg, err := newRunner(t).agenticModelConfig()
+			cfg, err := newRunner(t).agenticModelConfig("claude-sonnet-4-6")
 			if !errors.Is(err, agentgraph.ErrNoModelCredential) {
 				t.Fatalf("err = %v, want ErrNoModelCredential", err)
 			}
@@ -69,7 +69,7 @@ func TestAgenticModelConfig(t *testing.T) {
 	}
 
 	t.Run("bare key selects direct", func(t *testing.T) {
-		r := &Runner{envFile: writeEnvFile(t, "ANTHROPIC_API_KEY=sk-test\nCLAUDE_DEFAULT_MODEL=claude-sonnet-4-6\n")}
+		r := &Runner{envFile: writeEnvFile(t, "ANTHROPIC_API_KEY=sk-test\n")}
 		cfg := mustAgenticModelConfig(t, r)
 		want := agentgraph.ModelConfig{
 			Mode:     agentgraph.ModelModeDirect,
@@ -87,7 +87,7 @@ func TestAgenticModelConfig(t *testing.T) {
 		// dials; the model leg must reduce it to the gateway root the
 		// lux-native dialect lives under.
 		r := &Runner{envFile: writeEnvFile(t,
-			"ANTHROPIC_API_KEY=lux_test\nANTHROPIC_BASE_URL=https://lux.example.com/anthropic\nCLAUDE_DEFAULT_MODEL=claude-sonnet-4-6\n")}
+			"ANTHROPIC_API_KEY=lux_test\nANTHROPIC_BASE_URL=https://lux.example.com/anthropic\n")}
 		cfg := mustAgenticModelConfig(t, r)
 		want := agentgraph.ModelConfig{
 			Mode:     agentgraph.ModelModeLux,
@@ -511,7 +511,7 @@ func TestRun_ToposWithoutModelCredentialIsRefused(t *testing.T) {
 
 func mustAgenticModelConfig(t *testing.T, r *Runner) agentgraph.ModelConfig {
 	t.Helper()
-	cfg, err := r.agenticModelConfig()
+	cfg, err := r.agenticModelConfig("claude-sonnet-4-6")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -522,7 +522,7 @@ func TestAgenticModelConfigRejectsUnavailableSecret(t *testing.T) {
 	t.Parallel()
 	path := writeEnvFile(t, "WALLFACER_SECRET_STORE=keyring\nWALLFACER_SECRET_BUNDLE=invalid\n")
 	r := &Runner{envFile: path}
-	if _, err := r.agenticModelConfig(); !errors.Is(err, envconfig.ErrSecretStore) {
+	if _, err := r.agenticModelConfig("claude-sonnet-4-6"); !errors.Is(err, envconfig.ErrSecretStore) {
 		t.Fatalf("err = %v, want ErrSecretStore", err)
 	}
 }

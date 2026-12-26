@@ -5,15 +5,12 @@ package runner_test
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
-	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/metrics"
@@ -198,42 +195,6 @@ func TestEdge_BoardShowsTheWorkspace(t *testing.T) {
 		}
 		if got.ID == sibling.ID.String() && got.WorktreeMount == nil {
 			t.Error("the sibling's worktree is not named")
-		}
-	}
-}
-
-// TestEdge_CodexSignIn checks which files of the codex CLI count as signed in.
-func TestEdge_CodexSignIn(t *testing.T) {
-	t.Parallel()
-	now := time.Unix(1_800_000_000, 0)
-	token := func(exp int64) string {
-		return "h." + base64.RawURLEncoding.EncodeToString(fmt.Appendf(nil, `{"exp":%d}`, exp)) + ".s"
-	}
-	tokens := func(access, refresh string) string {
-		return fmt.Sprintf(`{"tokens":{"access_token":%q,"refresh_token":%q}}`, access, refresh)
-	}
-	for _, tc := range []struct {
-		name, file string
-		ok         bool
-		reason     string
-	}{
-		{"valid token", tokens(token(now.Unix()+60), ""), true, ""},
-		{"expired token", tokens(token(now.Unix()), ""), false, "expired"},
-		{"expired token that can be renewed", tokens(token(now.Unix()), "r"), true, ""},
-		{"no token", tokens("", ""), false, "no tokens"},
-		{"broken file", "{", false, "malformed"},
-		{"no file", "", false, "not found"},
-	} {
-		dir := t.TempDir()
-		if tc.file != "" {
-			writeFile(t, filepath.Join(dir, "auth.json"), tc.file)
-		}
-		b := newBench(t, nil, nil, func(c *runner.RunnerConfig) { c.CodexAuthPath = dir })
-		if ok, reason := b.HostCodexAuthStatus(now); ok != tc.ok || !strings.Contains(reason, tc.reason) {
-			t.Errorf("%s: %v, %q, want %v with %q", tc.name, ok, reason, tc.ok, tc.reason)
-		}
-		if got := b.CodexAuthPath(); (got == dir) != (tc.file != "") {
-			t.Errorf("%s: path = %q", tc.name, got)
 		}
 	}
 }
