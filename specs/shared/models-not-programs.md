@@ -47,7 +47,7 @@ This replaces the plan of October 2026 to keep Topos only and to drop fleets
 | Where | Until now | From now on |
 |---|---|---|
 | New task, chat, agent | Two fields: harness and model | One: **Model** |
-| Card, details, conversation | "Claude Code", with its logo | The model, in the details. Nothing on the card |
+| Card, details, conversation | "Claude Code", with its logo | The model as plain text, and after a run the one that did the work |
 | Settings | **Harnesses**, one card for each program | **Models**, one card for each account |
 | The default | A default harness, and a model for some of them | One model for work, one for tests and one for small things such as titles |
 | What a program lacks | A sentence about the harness | It is not chosen for that |
