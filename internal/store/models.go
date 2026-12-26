@@ -363,6 +363,8 @@ type Task struct {
 	Asked []Question `json:"asked,omitempty"`
 	// Alone counts the turns in a row that messages have started and no person.
 	Alone int `json:"alone,omitzero"`
+	// Remarks are what people say to each other about the task, the first sent first.
+	Remarks []Remark `json:"remarks,omitempty"`
 
 	// Merges are the times that work of the task has landed, the first one first.
 	// A task that is done can go on, and then it lands again.

@@ -304,11 +304,33 @@ func (s *Store) mutateTask(id uuid.UUID, fn func(t *Task) error) error {
 	return nil
 }
 
-// applyLocked runs fn on a copy of the task, saves the copy, and only then
+// annotate changes what is noted at a task and is no part of its work. It is saved like
+// every change, but since when the task stands as it does is left as it was.
+func (s *Store) annotate(id uuid.UUID, fn func(t *Task)) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t, err := s.replaceLocked(id, func(t *Task) error { fn(t); return nil })
+	if err != nil {
+		return err
+	}
+	s.notify(t, false)
+	return nil
+}
+
+// applyLocked is replaceLocked for a change of the work, which is dated.
+func (s *Store) applyLocked(id uuid.UUID, fn func(t *Task) error) (*Task, error) {
+	return s.replaceLocked(id, func(t *Task) error {
+		err := fn(t)
+		t.UpdatedAt = time.Now()
+		return err
+	})
+}
+
+// replaceLocked runs fn on a copy of the task, saves the copy, and only then
 // makes it the task that readers see, together with its places in the status
 // and search indexes. The caller holds s.mu for writing and notifies
 // subscribers.
-func (s *Store) applyLocked(id uuid.UUID, fn func(t *Task) error) (*Task, error) {
+func (s *Store) replaceLocked(id uuid.UUID, fn func(t *Task) error) (*Task, error) {
 	current, ok := s.tasks[id]
 	if !ok {
 		return nil, fmt.Errorf("%w: %s", ErrTaskNotFound, id)
@@ -317,7 +339,6 @@ func (s *Store) applyLocked(id uuid.UUID, fn func(t *Task) error) (*Task, error)
 	if err := fn(&next); err != nil {
 		return nil, err
 	}
-	next.UpdatedAt = time.Now()
 	if err := s.saveTask(&next); err != nil {
 		return nil, err
 	}
