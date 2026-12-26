@@ -1,4 +1,4 @@
-<script setup lang="ts" generic="T extends { key: string }">
+<script setup lang="ts" generic="T extends { key: string; disabled?: boolean }">
 // A list that opens at an anchor, with a field above it that finds what is in it. The
 // keys go to the field all the time. What a row shows is the slot "row", and the default
 // slot takes the place of an empty list.
@@ -35,6 +35,10 @@ useLayer(panel, () => open.value, { modal: false, anchor, close: () => { open.va
 watch(() => props.items, () => { at.value = 0; });
 watch(open, () => { words.value = ''; at.value = 0; });
 
+function choose(item: T | undefined) {
+  if (item && !item.disabled) emit('choose', item);
+}
+
 function onKeydown(e: KeyboardEvent) {
   if (isComposing(e)) return;
   const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
@@ -42,7 +46,7 @@ function onKeydown(e: KeyboardEvent) {
     at.value = (at.value + step + props.items.length) % props.items.length;
     document.getElementById(`${listId}-${at.value}`)?.scrollIntoView({ block: 'nearest' });
   } else if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) {
-    if (props.items[at.value]) emit('choose', props.items[at.value]);
+    choose(props.items[at.value]);
   } else if (e.key === 'Tab') {
     open.value = false;
   } else return;
@@ -59,8 +63,8 @@ function onKeydown(e: KeyboardEvent) {
       >
       <ul v-show="items.length" :id="listId" role="listbox" :aria-multiselectable="!!chosen" :aria-label="listLabel">
         <li
-          v-for="(item, i) in items" :id="`${listId}-${i}`" :key="item.key" class="search-list__row" :class="{ at: i === at }"
-          role="option" :aria-selected="chosen ? chosen.includes(item.key) : i === at" @pointermove="at = i" @click="emit('choose', item)"
+          v-for="(item, i) in items" :id="`${listId}-${i}`" :key="item.key" class="search-list__row" :class="{ at: i === at, disabled: item.disabled }" :aria-disabled="item.disabled || undefined"
+          role="option" :aria-selected="chosen ? chosen.includes(item.key) : i === at" @pointermove="at = i" @click="choose(item)"
         ><slot name="row" :item="item" /></li>
       </ul>
       <slot />
@@ -103,6 +107,10 @@ function onKeydown(e: KeyboardEvent) {
   border-radius: var(--r-sm);
   font-size: var(--fs-base);
   cursor: pointer;
+}
+.search-list__row.disabled {
+  color: var(--ink-3);
+  cursor: default;
 }
 .search-list__row.at {
   background: var(--bg-active);
