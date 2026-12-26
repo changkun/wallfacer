@@ -1,6 +1,6 @@
 ---
 title: "Before the Prompt: Schedule, Notes and What Is Known"
-status: validated
+status: complete
 depends_on:
   - specs/shared/messages-between-tasks.md
 affects:
@@ -114,7 +114,7 @@ there as a spec or a document, written for its readers.
 
 ## Steps
 
-Each one is useful without those after it.
+Each one is useful without those after it. All are built since 2026-12-26.
 
 1. **Schedule as a page**: routines with a time of day and days of the week, tasks that
    start at a time, events of one's own, reminders. Correct after the computer has slept.

@@ -1,6 +1,6 @@
 ---
 title: "Notes: What Was Said, and What Became of It"
-status: validated
+status: complete
 depends_on:
   - specs/intent/before-the-prompt/schedule.md
 affects:

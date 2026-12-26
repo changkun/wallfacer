@@ -1,6 +1,6 @@
 ---
 title: Messages Between Tasks, for Every Harness
-status: drafted
+status: complete
 depends_on: []
 affects:
   - internal/runner/
@@ -237,8 +237,9 @@ messages *sooner*. A message is not delivered twice, and all tests pass without 
 3. **Writing** (built): `outbox/`, questions and answers, the limits.
 4. **After the merge** (built): finished tasks continue, on top of the
    [landing queue](../intent/landing-queue.md).
-5. **Adapters**, each by itself, when it is worth it. Not built. This is the only step
-   that is left, and nothing depends on it.
+
+[Adapters](#faster-where-a-harness-can) are none of the steps. Nothing depends on them, and
+each is worth a decision of its own.
 
 ## Tests
 

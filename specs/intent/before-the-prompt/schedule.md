@@ -1,6 +1,6 @@
 ---
 title: "Schedule: What Is Coming, and What Happens Then"
-status: validated
+status: complete
 depends_on: []
 affects:
   - internal/schedule/
