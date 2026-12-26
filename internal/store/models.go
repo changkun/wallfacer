@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/statemachine"
 
+	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/schedule"
@@ -283,6 +284,8 @@ type Task struct {
 	Title           string    `json:"title,omitempty"`
 	TitleGenerating bool      `json:"title_generating,omitzero"`
 	Prompt          string    `json:"prompt"`
+	// Files are those that came with the prompt. A message has its own.
+	Files []attachment.File `json:"files,omitempty"`
 	// Criteria is user-defined free-form acceptance criteria for the test
 	// verification agent (and review critics). When non-empty it renders into the
 	// test prompt's "Acceptance Criteria" section. Interpreted by the agent, not

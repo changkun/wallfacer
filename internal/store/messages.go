@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/logger"
 )
 
@@ -21,7 +22,9 @@ import (
 type Message struct {
 	ID   uuid.UUID `json:"id"`
 	From Sender    `json:"from"`
-	Text string    `json:"text"`
+	Text string    `json:"text"` // may be empty when it has files
+	// Files are in the folder of the task, see [Store.FilesOf].
+	Files []attachment.File `json:"files,omitempty"`
 	// About is set on what Wallfacer itself has to say. A task has one message
 	// about each topic: what is said later takes the place of what still waits.
 	About MessageTopic `json:"about,omitempty"`
@@ -172,8 +175,18 @@ func (t *Task) goOn() {
 // Post gives a task a message. It is stored when this returns. A task that
 // waits, has failed or is done goes to work on what a person says, and in any
 // other status the message is read with the next turn. A caller that may have to say
-// the same again gives the message an ID.
-func (s *Store) Post(ctx context.Context, id uuid.UUID, m Message) (Posted, error) {
+// the same again gives the message an ID. The task takes the files into its folder.
+func (s *Store) Post(ctx context.Context, id uuid.UUID, m Message, files ...attachment.Source) (Posted, error) {
+	if len(files) > 0 {
+		if _, err := s.GetTask(ctx, id); err != nil {
+			return Posted{}, err
+		}
+	}
+	added, err := s.FilesOf(id).Add(files)
+	if err != nil {
+		return Posted{}, err
+	}
+	m.Files = added
 	if m.ID == uuid.Nil {
 		m.ID = uuid.New()
 	}
@@ -183,7 +196,7 @@ func (s *Store) Post(ctx context.Context, id uuid.UUID, m Message) (Posted, erro
 	}
 	posted := Posted{Message: m}
 	var from TaskStatus
-	err := s.mutateTask(id, func(t *Task) error {
+	err = s.mutateTask(id, func(t *Task) error {
 		if t.Status == TaskStatusDone && m.From.Kind != FromPerson || t.Status == TaskStatusCancelled || t.IsRoutine() {
 			return ErrTaskClosed
 		}
@@ -199,7 +212,7 @@ func (s *Store) Post(ctx context.Context, id uuid.UUID, m Message) (Posted, erro
 		return nil
 	})
 	if err != nil {
-		return Posted{}, err
+		return Posted{}, errors.Join(err, s.FilesOf(id).Remove(added))
 	}
 	if posted.Starts {
 		s.recordChange(ctx, id, from, TaskStatusInProgress, TriggerFeedback)
@@ -332,16 +345,25 @@ var ErrMessageGone = errors.New("the message does not wait any more")
 
 // TakeBack removes a message that still waits. What it told of is news again.
 func (s *Store) TakeBack(_ context.Context, id, message uuid.UUID) error {
-	return s.mutateTask(id, func(t *Task) error {
+	var files []attachment.File
+	err := s.mutateTask(id, func(t *Task) error {
 		i := slices.IndexFunc(t.Inbox, func(m Message) bool { return m.ID == message && m.waits() })
 		if i < 0 {
 			return ErrMessageGone
 		}
 		news := t.Inbox[i].News
+		files = t.Inbox[i].Files
 		t.Inbox = slices.Delete(t.Inbox, i, i+1)
 		t.Told = slices.DeleteFunc(t.Told, func(name string) bool { return slices.Contains(news, name) })
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	if err := s.FilesOf(id).Remove(files); err != nil {
+		logger.Store.Warn("a file of a message that was taken back is still with its task", "task", id, "error", err)
+	}
+	return nil
 }
 
 // WaitingSpan is the time in which a task waits for its person.

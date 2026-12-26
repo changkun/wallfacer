@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/harness"
 )
 
@@ -23,6 +24,7 @@ var ErrEditTask = errors.New("the task is not in the backlog")
 type TaskEdit struct {
 	Title              *string
 	Prompt             *string
+	Files              *[]attachment.Source // all that the task is to have
 	Criteria           *string
 	Model              *string
 	Sandbox            *harness.ID
@@ -48,11 +50,24 @@ type TaskLimits struct {
 // EditTask makes all the changes of e or none. A task in the backlog can be
 // changed in every way, and one that waits or has failed only in its limits, so
 // that it can go on. Anything else is an ErrEditTask.
-func (s *Store) EditTask(_ context.Context, id uuid.UUID, e TaskEdit) error {
-	return s.mutateTask(id, func(t *Task) error {
+func (s *Store) EditTask(ctx context.Context, id uuid.UUID, e TaskEdit) error {
+	return s.edit(ctx, id, e, func(t *Task) error {
 		stopped := t.Status == TaskStatusWaiting || t.Status == TaskStatusFailed
 		if t.Status != TaskStatusBacklog && (!stopped || !e.onlyLimits()) {
 			return ErrEditTask
+		}
+		return nil
+	})
+}
+
+// edit makes the changes of e if the task is allowed to have them.
+func (s *Store) edit(ctx context.Context, id uuid.UUID, e TaskEdit, allowed func(*Task) error) error {
+	if e.Files != nil {
+		return s.editWithFiles(ctx, id, e, allowed)
+	}
+	return s.mutateTask(id, func(t *Task) error {
+		if err := allowed(t); err != nil {
+			return err
 		}
 		e.apply(t)
 		return nil
@@ -60,7 +75,7 @@ func (s *Store) EditTask(_ context.Context, id uuid.UUID, e TaskEdit) error {
 }
 
 func (e TaskEdit) onlyLimits() bool {
-	return e.Title == nil && e.Prompt == nil && e.Criteria == nil && e.Model == nil &&
+	return e.Title == nil && e.Prompt == nil && e.Files == nil && e.Criteria == nil && e.Model == nil &&
 		e.Sandbox == nil && e.SandboxByActivity == nil &&
 		e.CustomPassPatterns == nil && e.CustomFailPatterns == nil &&
 		e.FreshStart == nil && e.MountWorktrees == nil && e.Schedule == nil
@@ -69,6 +84,7 @@ func (e TaskEdit) onlyLimits() bool {
 // Empty reports whether e changes nothing.
 func (e TaskEdit) Empty() bool { return e.onlyLimits() && e.Limits == TaskLimits{} }
 
+// apply makes all changes but that of the files, which are on the disk too.
 func (e TaskEdit) apply(t *Task) {
 	set(&t.Title, e.Title)
 	set(&t.Prompt, e.Prompt)

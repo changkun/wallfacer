@@ -18,6 +18,7 @@ func deepCloneTask(t *Task) Task {
 	}
 
 	cp := *t
+	cp.Files = slices.Clone(t.Files)
 	cp.PromptHistory = slices.Clone(t.PromptHistory)
 	cp.RetryHistory = slices.Clone(t.RetryHistory)
 	cp.RefineSessions = cloneRefinementSessionSlice(t.RefineSessions)

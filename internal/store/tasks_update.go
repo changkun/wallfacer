@@ -564,12 +564,11 @@ func (s *Store) UpdateRoutineEnabled(_ context.Context, id uuid.UUID, enabled bo
 }
 
 // EditRoutine makes all the changes of e or, when they cannot be saved, none.
-func (s *Store) EditRoutine(_ context.Context, id uuid.UUID, e TaskEdit) error {
-	return s.mutateTask(id, func(t *Task) error {
+func (s *Store) EditRoutine(ctx context.Context, id uuid.UUID, e TaskEdit) error {
+	return s.edit(ctx, id, e, func(t *Task) error {
 		if !t.IsRoutine() {
 			return fmt.Errorf("task %s is not a routine", id)
 		}
-		e.apply(t)
 		return nil
 	})
 }

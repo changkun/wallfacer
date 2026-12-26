@@ -16,6 +16,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -38,6 +39,7 @@ type TaskCreateOptions struct {
 	ID             uuid.UUID
 	Title          string // empty: one is generated from the prompt
 	Prompt         string
+	Files          []attachment.Source // the task takes them into its folder
 	Criteria       string
 	Timeout        int
 	MountWorktrees bool
@@ -108,35 +110,21 @@ func (s *Store) CreateTasks(_ context.Context, opts []TaskCreateOptions) ([]Task
 	for i := range opts {
 		tasks[i] = newTask(opts[i])
 	}
+	// Before the store is locked, because a disk without links copies the files.
+	err := s.makeRoom(tasks, opts)
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
-	// New tasks go to the top of the backlog.
-	top, placed := 0, false
-	for _, t := range s.tasks {
-		if t.Status == TaskStatusBacklog && (!placed || t.Position < top) {
-			top, placed = t.Position, true
-		}
+	if err == nil {
+		err = s.saveOnTop(tasks)
 	}
-	for i, task := range tasks {
-		if placed {
-			top--
-		}
-		placed = true
-		task.Position = top
-		err := s.backend.Init(task.ID)
-		if err == nil {
-			err = s.saveTask(task)
-		}
-		if err != nil {
-			for _, saved := range tasks[:i+1] {
-				if rmErr := s.backend.RemoveTask(saved.ID); rmErr != nil {
-					logger.Store.Error("remove a task that was not created", "task", saved.ID, "error", rmErr)
-				}
+	if err != nil {
+		for _, task := range tasks {
+			if rmErr := s.backend.RemoveTask(task.ID); rmErr != nil {
+				logger.Store.Error("remove a task that was not created", "task", task.ID, "error", rmErr)
 			}
-			return nil, err
 		}
+		return nil, err
 	}
 
 	created := make([]Task, len(tasks))
@@ -151,6 +139,41 @@ func (s *Store) CreateTasks(_ context.Context, opts []TaskCreateOptions) ([]Task
 		created[i] = deepCloneTask(task)
 	}
 	return created, nil
+}
+
+// makeRoom makes the folder of each new task, with its files in it.
+func (s *Store) makeRoom(tasks []*Task, opts []TaskCreateOptions) error {
+	for i, task := range tasks {
+		err := s.backend.Init(task.ID)
+		if err == nil {
+			task.Files, err = s.FilesOf(task.ID).Add(opts[i].Files)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// saveOnTop stores new tasks at the top of the backlog. The caller holds s.mu.
+func (s *Store) saveOnTop(tasks []*Task) error {
+	top, placed := 0, false
+	for _, t := range s.tasks {
+		if t.Status == TaskStatusBacklog && (!placed || t.Position < top) {
+			top, placed = t.Position, true
+		}
+	}
+	for _, task := range tasks {
+		if placed {
+			top--
+		}
+		placed = true
+		task.Position = top
+		if err := s.saveTask(task); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // newTask returns the task that opts describe, without a position.
