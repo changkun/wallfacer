@@ -28,6 +28,19 @@ committed: the commit log already holds that.
   prints, `…/previews/proposals` how the repositories say that they start, and `programs`
   of `PUT /api/workspaces/{id}` is the choice of the workspace.
 
+### Comments
+
+- Comments on specs have the name and the picture of who wrote them. Others were
+  "Person 1" and so on. The server has to be of this version, too.
+
+### Windows
+
+- The terminal works on Windows, from Windows 10 1809. It opens PowerShell, or the
+  shell that the environment variable `SHELL` names.
+
+- Stopping a task on Windows also ends the programs that its agent started, such as a
+  build or a server. They went on.
+
 ## v0.8.0 - 2026-12-27
 
 Wallfacer follows work from the first idea to the release. **Notes** keeps what was
@@ -439,12 +452,6 @@ Before you update:
 
 ### Fixed
 
-- The terminal works on Windows, from Windows 10 1809. It opens PowerShell, or the
-  shell that the environment variable `SHELL` names.
-
-- Stopping a task on Windows also ends the programs that its agent started, such as a
-  build or a server. They went on.
-
 - A letter typed into a file while the editor scrolled could end up behind the cursor.
 
 - On a Mac, a scroll beyond the end of a list or a page moved the whole console.
@@ -543,9 +550,6 @@ Before you update:
   are told of it as of work that waits for them, and answer there or on the page. Their
   agent does not get it until they pass it on. The messages are kept with the task on the
   computer of its owner.
-
-- Comments on specs have the name and the picture of who wrote them. Others were
-  "Person 1" and so on. The server has to be of this version, too.
 
 - An owner can say how the organization ships, under **Shipping** on its page. The members
   are offered that in the workspaces that they show, and nothing changes until they take it.
