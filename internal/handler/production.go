@@ -33,7 +33,8 @@ const (
 	// productionHot is how long after a landing or a release it counts as seen: then
 	// something may have broken.
 	productionHot = time.Hour
-	// productionSoon is how long the day of the person waits for a source.
+	// productionSoon is how long a page waits for a source. It has what the source said
+	// before, and the next look has the new answer.
 	productionSoon = 3 * time.Second
 )
 
@@ -117,7 +118,9 @@ func (h *Handler) sourcesIn(ctx context.Context, data string) *production.Desk {
 // GetProduction answers with what is wrong in production, and with which releases and tasks
 // it has to do.
 func (b *Board) GetProduction(w http.ResponseWriter, r *http.Request) {
-	states, err := b.production.Read(r.Context(), productionSeen)
+	soon, enough := context.WithTimeout(r.Context(), productionSoon)
+	defer enough()
+	states, err := b.production.Read(soon, productionSeen)
 	if err != nil {
 		failProduction(w, r, err)
 		return
