@@ -39,10 +39,13 @@ func TestABackupWaitsForAFileThatIsBusy(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+				free := make(chan struct{})
 				go func() {
+					defer close(free)
 					time.Sleep(c.held)
 					_ = windows.CloseHandle(file)
 				}()
+				defer func() { <-free }() // else the clock of the test stops before the file is free
 				began := time.Now()
 				_, err = backup.Write(t.Context(), p, to, backup.Options{})
 				if !errors.Is(err, c.want) {
