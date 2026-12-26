@@ -22,6 +22,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/joining"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 )
 
 // A Server is one that a computer can join, by its address as
@@ -105,6 +106,22 @@ func (s Server) Await(ctx context.Context, offer joining.Offer) (grant joining.G
 func (s Server) Account(ctx context.Context, token string) (account joining.Account, err error) {
 	err = s.send(ctx, http.MethodGet, "/api/edge", token, nil, &account)
 	return account, err
+}
+
+// Shipping returns how the organization ships that the computer with a token has joined,
+// and false when nobody proposes it anything.
+func (s Server) Shipping(ctx context.Context, token string) (shipchoice.Shipping, bool, error) {
+	var answer shipchoice.OfOrganization
+	err := s.send(ctx, http.MethodGet, "/api/edge/shipping", token, nil, &answer)
+	if errors.Is(err, ErrNoSignIn) {
+		err = nil // a server from before there was such a proposal
+	}
+	if err != nil || answer.Shipping == nil {
+		return shipchoice.Shipping{}, false, err
+	}
+	// Whoever wrote to the server need not have asked it, so it is looked at here again.
+	proposal, err := answer.Shipping.Proposal()
+	return proposal, err == nil, err
 }
 
 // Leave takes the computer with a token away from the server. It is no error

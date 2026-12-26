@@ -12,6 +12,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/signin"
 )
 
@@ -167,10 +168,14 @@ func TestTheStorageGoesAway(t *testing.T) {
 		"Members":            func(ctx context.Context, s *scene) error { _, err := s.Members(ctx, s.ada.ID, s.org); return err },
 		"SetRole":            func(ctx context.Context, s *scene) error { return s.SetRole(ctx, s.ada.ID, s.org, s.bob.ID, Plain) },
 		"RemoveMember":       func(ctx context.Context, s *scene) error { return s.RemoveMember(ctx, s.ada.ID, s.org, s.bob.ID) },
-		"Invite":             func(ctx context.Context, s *scene) error { _, _, err := s.Invite(ctx, s.ada.ID, s.org); return err },
-		"Invitations":        func(ctx context.Context, s *scene) error { _, err := s.Invitations(ctx, s.ada.ID, s.org); return err },
-		"Withdraw":           func(ctx context.Context, s *scene) error { return s.Withdraw(ctx, s.ada.ID, s.org, s.invitation) },
-		"Invitation":         func(ctx context.Context, s *scene) error { _, err := s.Invitation(ctx, s.link); return err },
+		"Shipping":           func(ctx context.Context, s *scene) error { _, _, err := s.Shipping(ctx, s.bob.ID, s.org); return err },
+		"SetShipping": func(ctx context.Context, s *scene) error {
+			return s.SetShipping(ctx, s.ada.ID, s.org, &shipchoice.Shipping{Land: shipchoice.LandPush, Release: shipchoice.ReleaseNone})
+		},
+		"Invite":      func(ctx context.Context, s *scene) error { _, _, err := s.Invite(ctx, s.ada.ID, s.org); return err },
+		"Invitations": func(ctx context.Context, s *scene) error { _, err := s.Invitations(ctx, s.ada.ID, s.org); return err },
+		"Withdraw":    func(ctx context.Context, s *scene) error { return s.Withdraw(ctx, s.ada.ID, s.org, s.invitation) },
+		"Invitation":  func(ctx context.Context, s *scene) error { _, err := s.Invitation(ctx, s.link); return err },
 		"Accept": func(ctx context.Context, s *scene) error {
 			_, err := s.Accept(ctx, s.carol.ID, s.link)
 			return err

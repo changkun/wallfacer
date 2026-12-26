@@ -20,6 +20,7 @@ var (
 	invitations   = table[invitation]{"invitations"}
 	edges         = table[edge]{"edges"}
 	joins         = table[join]{"edge_joins"}
+	practices     = table[practice]{"organization_shipping"}
 )
 
 // A store runs what belongs together at once: nobody sees half of a change, two

@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"latere.ai/x/wallfacer/internal/server/directory"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 )
 
 // found has ada make an organization and bob join it by a link.
@@ -93,7 +94,7 @@ func TestRoutes_RefuseABodyThatIsNone(t *testing.T) {
 	ada, _, org := w.found(t)
 	for _, call := range []string{
 		"PATCH /api/me", "PUT /api/me/organization", "POST /api/me/identities", "POST /api/connect/x", "POST /api/o",
-		"PATCH /api/o/{org}", "PATCH /api/o/{org}/members/{person}", "POST /api/edge/join", "POST /api/edge/token",
+		"PATCH /api/o/{org}", "PATCH /api/o/{org}/members/{person}", "PUT /api/o/{org}/shipping", "POST /api/edge/join", "POST /api/edge/token",
 	} {
 		method, path, _ := strings.Cut(call, " ")
 		ada.ask(method, fill(path, org), "no object").refused(http.StatusBadRequest, "invalid_body")
@@ -118,11 +119,13 @@ func TestRoutes_AnswerNobodyOutside(t *testing.T) {
 		}
 		tested++
 		var body any
-		if method == "PATCH" {
+		switch {
+		case method == "PUT":
+			body = shipchoice.OfOrganization{}
+		case method == "PATCH" && strings.Contains(path, "{person}"):
+			body = RolePatch{Role: "owner"}
+		case method == "PATCH":
 			body = NamePatch{Name: "x"}
-			if strings.Contains(path, "{person}") {
-				body = RolePatch{Role: "owner"}
-			}
 		}
 		there, nowhere := eve.ask(method, fill(path, org), body), eve.ask(method, fill(path, "nowhere"), body)
 		there.refused(http.StatusNotFound, "not_found")

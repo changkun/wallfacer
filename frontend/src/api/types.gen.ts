@@ -1212,6 +1212,15 @@ export interface OrganizationPlace {
   role: Role;
 }
 
+/**
+ * An OfOrganization is how an organization ships. It is proposed to its members, and
+ * changes no workspace before one of them takes it.
+ */
+export interface OrganizationShipping {
+  /** null while no owner has said it */
+  shipping: Shipping | null;
+}
+
 export interface OrganizationSwitch {
   redirect: string;
 }
