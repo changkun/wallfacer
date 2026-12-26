@@ -71,7 +71,8 @@ const choosing = useAction((patch: EnvUpdatePayload) => save(patch), {
 
 <style scoped>
 .models__choice {
-  width: 260px;
+  display: block; /* so that a field fills it, whatever its value */
+  width: 340px; /* as the fields of the accounts */
 }
 .models__error {
   margin: 0;
