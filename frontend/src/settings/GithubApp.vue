@@ -24,7 +24,7 @@ const changed = computed(() => FIELDS.some((f) => typed[f.id].trim() !== props.a
 /** GitHub's form for a new app, filled in with what wallfacer needs. */
 const form = computed(() => `${typed.url.trim().replace(/\/+$/, '') || 'https://github.com'}/settings/apps/new?${new URLSearchParams({
   name: 'My Wallfacer', url: 'https://github.com/changkun/wallfacer', public: 'false', webhook_active: 'false',
-  contents: 'write', pull_requests: 'write', actions: 'write', checks: 'read', statuses: 'read', deployments: 'read',
+  contents: 'write', issues: 'read', pull_requests: 'write', actions: 'write', checks: 'read', statuses: 'read', deployments: 'read',
 })}`);
 
 const saving = useAction(async () => emit('saved', await api<GitHubConnection>('PUT', '/api/github/app', { ...typed })), { failed: 'The app was not saved.', inline: true });

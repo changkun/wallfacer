@@ -107,7 +107,7 @@ it('takes an app of a team, and keeps what was typed when it is refused', async 
   await fill(field('Client ID'), 'Iv1.b');
   await fill(field('Name in its address'), '');
   await fill(field('GitHub Enterprise Server'), 'https://git.example.com');
-  expect(control(/Register an app/).getAttribute('href')).toMatch(/^https:\/\/git\.example\.com\/settings\/apps\/new\?.*pull_requests=write/);
+  expect(control(/Register an app/).getAttribute('href')).toMatch(/^https:\/\/git\.example\.com\/settings\/apps\/new\?.*issues=read&pull_requests=write/);
   await press('Save');
   expect(alerts()).toEqual(['The app was not saved. The address is wrong.']);
   expect((field('Client ID') as HTMLInputElement).value).toBe('Iv1.b');
