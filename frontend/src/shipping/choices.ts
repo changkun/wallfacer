@@ -13,7 +13,7 @@ export const RELEASES: Record<ShippingWhen, string> = {
 };
 const FOUND: Record<ShippingReason, string> = {
   pull_only: 'the branch takes pull requests only', queue: 'the branch has a merge queue',
-  tags: 'a version tag starts a workflow', deploys: 'most commits are deployed',
+  tags: 'a version tag starts a workflow', deploys: 'most commits are deployed', organization: 'your organization ships like this',
 };
 
 const all = <T extends string>(names: Record<T, string>) => (Object.keys(names) as T[]).map((value) => ({ value, label: names[value] }));
@@ -41,15 +41,23 @@ export interface Offer {
   patch: { shipping: Shipping } | { shipping_of: Record<string, Shipping> };
 }
 
-const same = (a: Proposal, b: Proposal) => sentence(a.shipping) === sentence(b.shipping);
+export const same = (a: Shipping, b: Shipping) => sentence(a) === sentence(b);
+const forAll = (reasons: ShippingReason[], shipping: Shipping): Offer => ({ names: [], reasons, shipping, patch: { shipping } });
 
-/** What to ask the person: one thing when all say the same, else one for each repository. */
+/**
+ * What to ask the person: one thing when all repositories say the same, else one for each.
+ * What the organization proposes comes first, and what a repository proposes as well is not
+ * asked twice.
+ */
 export function offersOf(proposals: Proposal[], workspace: Workspace): Offer[] {
-  const [first] = proposals;
-  if (first && proposals.length === workspace.folders.length && proposals.every((p) => same(p, first))) {
-    return [{ names: [], reasons: [...new Set(proposals.flatMap((p) => p.reasons))], shipping: first.shipping, patch: { shipping: first.shipping } }];
-  }
-  return proposals.map((p) => ({
-    names: [p.name], reasons: p.reasons, shipping: p.shipping, patch: { shipping_of: { ...workspace.shipping_of, [p.folder]: p.shipping } },
-  }));
+  const whole = proposals.filter((p) => !p.folder);
+  const own = proposals.filter((p) => p.folder && (workspace.shipping_of?.[p.folder] || !whole.some((w) => same(w.shipping, p.shipping))));
+  const [first] = own;
+  const agreed = first && own.length === workspace.folders.length && own.every((p) => same(p.shipping, first.shipping));
+  return [
+    ...whole.map((p) => forAll(p.reasons, p.shipping)),
+    ...(agreed ? [forAll([...new Set(own.flatMap((p) => p.reasons))], first.shipping)] : own.map((p) => ({
+      names: [p.name], reasons: p.reasons, shipping: p.shipping, patch: { shipping_of: { ...workspace.shipping_of, [p.folder]: p.shipping } },
+    }))),
+  ];
 }

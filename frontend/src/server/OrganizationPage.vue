@@ -9,9 +9,10 @@ import InvitationList from './InvitationList.vue';
 import MemberList from './MemberList.vue';
 import MissingPage from './MissingPage.vue';
 import { useProfileStore } from './profile';
+import ProposedShipping from './ProposedShipping.vue';
 import TeamBoard from './TeamBoard.vue';
 
-const TABS = [{ id: 'board', label: 'Board' }, { id: 'members', label: 'Members' }] as const;
+const TABS = [{ id: 'board', label: 'Board' }, { id: 'members', label: 'Members' }, { id: 'shipping', label: 'Shipping' }] as const;
 
 const profile = useProfileStore();
 const dialog = useDialogStore();
@@ -36,6 +37,9 @@ async function rename(from: string) {
     </template>
     <PageTabs v-slot="{ tab }" :label="place.name" :tabs="TABS">
       <TeamBoard v-if="tab === 'board'" :org="slug" :organization="place.name" />
+      <div v-else-if="tab === 'shipping'" class="cards">
+        <ProposedShipping :org="slug" :organization="place.name" :owner="place.role === 'owner'" />
+      </div>
       <div v-else class="cards">
         <MemberList :org="slug" :organization="place.name" :owner="place.role === 'owner'" />
         <InvitationList v-if="place.role === 'owner'" :org="slug" />

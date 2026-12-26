@@ -6,7 +6,13 @@ import type { Shipping } from '../api/types.gen';
 import AppSelect from '../ui/AppSelect.vue';
 import { LAND_OPTIONS, RELEASE_OPTIONS } from './choices';
 
-const props = defineProps<{ shipping: Shipping; /** What it is about, for those who do not see the page. */ of: string }>();
+const props = defineProps<{
+  shipping: Shipping;
+  /** What it is about, for those who do not see the page. */
+  of: string;
+  /** It is a proposal for others, whose own commands stay where it names none. */
+  proposed?: boolean;
+}>();
 const emit = defineEmits<{ change: [Shipping] }>();
 
 const check = ref('');
@@ -25,7 +31,7 @@ function change(part: Partial<Shipping>) {
       <AppSelect small :model-value="shipping.land" aria-label="How work lands" :options="LAND_OPTIONS" @update:model-value="change({ land: $event })" />
       <template v-if="check">after</template>
       <input
-        v-model="check" class="sentence__command" type="text" aria-label="Command that has to pass first" placeholder="without a check" autocomplete="off" spellcheck="false"
+        v-model="check" class="sentence__command" type="text" aria-label="Command that has to pass first" :placeholder="proposed ? 'with the check of each workspace' : 'without a check'" autocomplete="off" spellcheck="false"
         @change="change({ check: check.trim() })"
       >
     </p>
@@ -34,7 +40,7 @@ function change(part: Partial<Shipping>) {
       <template v-if="shipping.release === 'tag'">
         made by
         <input
-          v-model="command" class="sentence__command" type="text" aria-label="Command that makes the release" placeholder="Wallfacer" autocomplete="off" spellcheck="false"
+          v-model="command" class="sentence__command" type="text" aria-label="Command that makes the release" :placeholder="proposed ? 'the command of each workspace' : 'Wallfacer'" autocomplete="off" spellcheck="false"
           title="A command of the repository, with {version} in the place of the version" @change="change({ command: command.trim() })"
         >
       </template>

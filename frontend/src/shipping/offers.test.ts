@@ -54,3 +54,17 @@ test('a proposal that was put aside is not shown again, and another one is', asy
   expect(offers()[0]).toContain('The branch has a merge queue.');
   expect(control('Not now')).toBeTruthy();
 });
+
+test('how the organization ships comes first, and is not asked for each repository again', async () => {
+  const organization = { ...proposal(''), folder: '', reasons: ['organization'] };
+  const other = proposal('web', { shipping: { ...byPull, land: 'pull_auto' }, reasons: ['queue'] });
+  const server = await open(aPage(), { 'GET /shipping/proposals': { proposals: [organization, proposal('api'), other] }, 'PUT /api/workspaces/one': {} });
+  openWorkspace('one', ['/code/api', '/code/web']);
+  await settle();
+  expect(offers()).toEqual([
+    'Your organization ships like this. Work lands by a pull request. A tag is a release.',
+    'web: The branch has a merge queue. Work lands by a pull request that merges itself. A tag is a release.',
+  ]);
+  await press('Ship like this', document.querySelector('[aria-label="Proposal"]')!);
+  expect(server.sent('PUT /api/workspaces/one')).toEqual([{ shipping: byPull }]);
+});
