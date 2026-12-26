@@ -28,9 +28,9 @@ export function whatItDoes(flow: Flow): string {
     return 'The implementation agent works on the task, and the task then waits for your review. The testing agent starts when you or the automation ask for a test. The title, the summary and the commit message are written for every task at their own time.';
   }
   const how = coordinationOf(flow);
-  if (how === 'lead') return 'The first agent gets the task and decides what it hands to the others.';
-  if (how === 'mesh') return `The first agent gets the task. Every agent can hand work to another one, up to ${flow.max_handoff_depth || DEFAULT_DEPTH} times in a row.`;
-  if (flow.agentic) return 'The agents work one after the other.';
+  if (how === 'lead') return 'The first agent gets the task and decides what it hands to the others. The task then waits for your review.';
+  if (how === 'mesh') return `The first agent gets the task. Every agent can hand work to another one, up to ${flow.max_handoff_depth || DEFAULT_DEPTH} times in a row. The task then waits for your review.`;
+  if (flow.agentic) return 'The agents work one after the other. The task then waits for your review.';
   const idle = (flow.steps ?? []).filter((s) => FOR_EVERY_TASK[s.agent_slug]).map((s) => s.agent_name || s.agent_slug);
   return 'The agents work one after the other in the folders of the task, and those side by side at the same time. The last answer is the result, and the task then waits for your review.'
     + (idle.length ? ` ${new Intl.ListFormat('en').format(idle)} ${idle.length > 1 ? 'start' : 'starts'} nothing here, because every task gets that work at its own time.` : '');

@@ -74,8 +74,8 @@ test('files that could not be used are named with the reason', async () => {
 test('the fleet that is shown is in the address', async () => {
   const { router } = await open('/agent-graph?fleet=team');
   expect(control(/^Team/).getAttribute('aria-current')).toBe('true');
-  expect(text()).toContain('up to 4 times in a row');
-  expect(text()).toContain('without waiting for your review');
+  expect(text()).toContain('up to 4 times in a row. The task then waits for your review.');
+  expect(text()).toContain('The agents run inside Wallfacer');
   await press(/^Review twice/);
   expect(router.currentRoute.value.query.fleet).toBe('review-twice');
   expect(text()).toContain('those side by side at the same time');
@@ -126,7 +126,7 @@ test('a fleet goes back to a fixed order for good', async () => {
 
 test('a fixed order that still runs inside Wallfacer says so and is mended by saving it', async () => {
   const { server } = await open('/agent-graph?fleet=team', { 'GET /api/flows': [{ ...TEAM, dynamic: false }] });
-  expect(text()).toContain('without waiting for your review. Edit and save it');
+  expect(text()).toContain('but not search the web. Edit and save it');
   await press('Edit');
   await press('Save');
   expect(server.sent('PUT /api/flows/team')[0]).toMatchObject({ agentic: false, dynamic: false });
