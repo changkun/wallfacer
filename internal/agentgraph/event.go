@@ -22,7 +22,7 @@ type Event struct {
 	Node    string         `json:"node,omitempty"`  // the agent in the trace
 	AgentID string         `json:"agent,omitempty"` // its name, where the library says it
 	At      time.Time      `json:"at,omitzero"`
-	Payload jsontext.Value `json:"payload,omitempty"` // depends on the name
+	Payload jsontext.Value `json:"payload,omitzero"` // depends on the name
 }
 
 const (
