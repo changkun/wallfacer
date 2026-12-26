@@ -293,6 +293,17 @@ describe('the settings of a workspace', () => {
     expect(server.sent('PUT /api/workspaces/two')).toEqual([{ max_parallel: 0 }, { max_parallel: null }]);
   });
 
+  it('says how its app starts, and changes it', async () => {
+    const { server } = await dialog({ 'PUT /api/workspaces/two': (body: object) => ({ ...two, ...body }) });
+    expect(document.body.textContent).toContain('The first preview of a task proposes it.');
+    await press('Say it now…');
+    await fill(field('Start with'), 'make dev');
+    await press('Save');
+    expect(server.sent('PUT /api/workspaces/two')).toEqual([{ programs: [{ name: 'app', folder: two.folders[0], within: '', prepare: '', start: 'make dev', variables: '' }] }]);
+    expect(document.querySelector('.programs code')!.textContent).toBe('make dev');
+    expect(control('Change…')).toBeTruthy();
+  });
+
   it('saves how long tasks talk without a person', async () => {
     const { server } = await dialog({ 'PUT /api/workspaces/two': two });
     await fill([...document.querySelectorAll('.app-dialog .rows label')].find((l) => l.textContent?.includes('Turns without you'))!.querySelector('input')!, '8');

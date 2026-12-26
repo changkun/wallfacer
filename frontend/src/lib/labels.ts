@@ -1,7 +1,7 @@
 // The words the console shows for the values the server sends. A screen never
 // prints a value itself. Each table must name every value of its type, so the
 // type check fails when the server gains one.
-import type { Answer, CalendarKind, CalendarProblemCode, EventFixed, FailureCategory, HarnessID, LandingProblem, LandingStep, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, TaskStatus } from '../api/types.gen';
+import type { Answer, CalendarKind, CalendarProblemCode, EventFixed, FailureCategory, HarnessID, LandingProblem, LandingStep, PreviewEnd, PreviewPhase, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, TaskStatus } from '../api/types.gen';
 
 export type Tone = 'neutral' | 'run' | 'warn' | 'ok' | 'err' | 'pub';
 
@@ -50,6 +50,16 @@ export const LANDING_PROBLEM: Record<LandingProblem, string> = {
   merged: 'Merged without the last changes',
   lost: 'The branch or the working copy is gone',
   other: 'Did not land',
+};
+
+/** How far a program of a preview is. */
+export const PREVIEW_PHASE: Record<PreviewPhase, string> = {
+  preparing: 'Being prepared', starting: 'Starting', running: 'Running', ended: 'Ended',
+};
+
+/** Why a program of a preview does not run any more. */
+export const PREVIEW_END: Record<PreviewEnd, string> = {
+  itself: 'Ended', preparing: 'The preparation ended', not_started: 'Could not be started', time: 'Stopped after eight hours',
 };
 
 export const HARNESS: Record<HarnessID, string> = {

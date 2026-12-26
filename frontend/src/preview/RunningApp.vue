@@ -1,0 +1,128 @@
+<script setup lang="ts">
+// An app that was started: how it stands, its page, and what it prints. One slot is for the
+// front of the bar, the other for what can be done with the output.
+import { computed, ref } from 'vue';
+import AppIcon from '../ui/AppIcon.vue';
+import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
+import AppSegments from '../ui/AppSegments.vue';
+import AppSelect from '../ui/AppSelect.vue';
+import { useAction } from '../ui/action';
+import AppPage from './AppPage.vue';
+import { leastOf, standingOf, usePreviews, type Running } from './previews';
+import ProgramOutput from './ProgramOutput.vue';
+
+const props = defineProps<{
+  preview: Running;
+  /** What was changed under it after it had started, or ''. */
+  changed?: string;
+}>();
+const emit = defineEmits<{ change: [] }>();
+defineSlots<{ default(): unknown; output(p: { text: string; ended: boolean }): unknown }>();
+
+const previews = usePreviews();
+const TONE = { preparing: 'run', starting: 'run', running: 'ok', ended: 'err' } as const;
+const least = computed(() => leastOf(props.preview));
+const several = computed(() => props.preview.programs.length > 1);
+
+const pages = computed(() => props.preview.programs.filter((p) => p.phase === 'running' && p.address));
+const chosenPage = ref('');
+const page = computed(() => pages.value.find((p) => p.name === chosenPage.value) ?? pages.value[0]);
+const width = ref<'full' | 'phone'>('full');
+const loads = ref(0);
+
+const chosenOutput = ref('');
+const printing = computed(() => props.preview.programs.find((p) => p.name === chosenOutput.value) ?? least.value);
+const asked = ref(false);
+/** It is all there is while there is no page, and it says what went wrong. */
+const needed = computed(() => !page.value || least.value?.phase === 'ended');
+const showsOutput = computed(() => asked.value || needed.value);
+const names = (programs: { name: string }[]) => programs.map((p) => ({ value: p.name, label: p.name }));
+
+const starting = useAction((prepare: boolean) => previews.start(props.preview.of, prepare), { failed: 'The app was not started again.' });
+const stopping = useAction(() => previews.stop(props.preview.of), { failed: 'The app was not stopped.' });
+const more: MenuItem<'again' | 'prepare' | 'change'>[] = [
+  { id: 'again', label: 'Start again', icon: 'refresh' },
+  { id: 'prepare', label: 'Prepare and start again', icon: 'refresh', hint: 'Also runs what comes before the start' },
+  { id: 'change', label: 'Change how it starts…', icon: 'edit', separated: true },
+];
+function choose(id: (typeof more)[number]['id']) {
+  if (id === 'change') emit('change');
+  else void starting.run(id === 'prepare');
+}
+</script>
+
+<template>
+  <div class="running">
+    <slot />
+    <span v-if="least" class="pill" :class="[`pill-${TONE[least.phase]}`, { pulse: least.phase === 'preparing' || least.phase === 'starting' }]" role="status">
+      <span class="pill-dot" />{{ several && least.phase !== 'running' ? `${least.name}: ${standingOf(least)}` : standingOf(least) }}
+    </span>
+    <AppSelect v-if="pages.length > 1" small :model-value="page.name" aria-label="Page of the program" :options="names(pages)" @update:model-value="chosenPage = $event" />
+    <a v-if="page" class="running__address" :href="page.address" target="_blank" rel="noopener" title="Open it in a tab">{{ page.address!.replace(/^https?:\/\/|\/$/g, '') }} <AppIcon name="external" :size="12" /></a>
+    <div class="running__tools">
+      <template v-if="page?.framed">
+        <AppSegments v-model="width" class="running__width" compact label="Width of the page" :options="[{ value: 'full', label: 'Full' }, { value: 'phone', label: 'Phone' }]" />
+        <button type="button" class="icon-btn sm" aria-label="Load the page again" title="Load the page again" @click="loads++"><AppIcon name="refresh" :size="13" /></button>
+      </template>
+      <button v-if="!needed" type="button" class="btn quiet" :aria-expanded="asked" @click="asked = !asked">Output</button>
+      <button v-if="least?.phase === 'ended'" type="button" class="btn quiet lead" :disabled="starting.busy()" @click="starting.run(false)">Start again</button>
+      <button type="button" class="btn quiet" :disabled="stopping.busy()" @click="stopping.run()">{{ least?.phase === 'ended' && !page ? 'Close' : 'Stop' }}</button>
+      <AppMenu :items="more" label="More for the app" button-class="icon-btn sm" @select="choose" />
+    </div>
+  </div>
+  <p v-if="changed" class="running__changed">{{ changed }} <button type="button" class="link" :disabled="starting.busy()" @click="starting.run(false)">Start it again</button></p>
+  <div v-if="showsOutput && printing" class="running__output">
+    <AppSelect v-if="several" small :model-value="printing.name" aria-label="Program whose output is shown" :options="names(preview.programs)" @update:model-value="chosenOutput = $event" />
+    <ProgramOutput :of="preview.of" :program="printing.name" :started-at="preview.started_at">
+      <template #default="{ text }"><slot name="output" :text="text" :ended="printing.phase === 'ended'" /></template>
+    </ProgramOutput>
+  </div>
+  <AppPage v-if="page" :key="`${page.name} ${preview.started_at} ${loads}`" :address="page.address!" :framed="page.framed" :phone="width === 'phone'" />
+</template>
+
+<style scoped>
+.running {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.running__address {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+}
+.running__address:hover {
+  color: var(--ink);
+}
+.running__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+/* A window as narrow as a phone shows it as one does. */
+@media (max-width: 600px) {
+  .running__width {
+    display: none;
+  }
+}
+.running__changed {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-base);
+}
+.running__output {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.running__output > :last-child {
+  width: 100%;
+}
+</style>

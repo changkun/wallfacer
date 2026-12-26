@@ -16,6 +16,7 @@ import { HARNESS, labelOf } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { plainText } from '../lib/plainText';
 import { useNow } from '../lib/useNow';
+import { leastOf, standingOf, usePreviews } from '../preview/previews';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
@@ -51,6 +52,7 @@ const workspace = useOpenWorkspaceStore();
 const board = useBoardStore();
 const config = useConfigStore();
 const ui = useUiStore();
+const previews = usePreviews();
 const actions = useTaskActions();
 const now = useNow();
 
@@ -72,6 +74,9 @@ const notes = computed(() => [
 ]);
 // A pull request may be behind, unless its repository wants it otherwise, and then it says so itself.
 const late = computed(() => (waitsForHost(props.task) ? 0 : props.behind ?? 0));
+
+const running = computed(() => previews.of(props.task.id));
+const app = computed(() => running.value && leastOf(running.value));
 
 const excerpt = computed(() => {
   const { status, result, prompt, title } = props.task;
@@ -146,7 +151,8 @@ onBeforeUnmount(() => clearTimeout(calm));
       </div>
     </div>
 
-    <TaskNotes v-if="notes.length || late" :notes="notes">
+    <TaskNotes v-if="notes.length || late || app" :notes="notes">
+      <li v-if="app" :data-tone="app.phase === 'ended' ? 'warn' : 'ok'"><RouterLink class="task-card__inline" :to="taskLink(task.id, 'preview')">Preview: {{ standingOf(app).toLowerCase() }}</RouterLink></li>
       <li v-if="late" data-tone="warn">
         {{ plural(late, 'commit') }} behind
         <button type="button" class="task-card__inline" :title="TASK_ACTIONS.sync.title" :disabled="actions.busy(task)" @click="actions.run(task, 'sync')">Sync</button>

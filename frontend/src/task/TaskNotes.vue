@@ -44,7 +44,8 @@ defineProps<{ notes: Note[] }>();
 .task-notes > [data-tone="run"] { --tone: var(--run); }
 .task-notes > [data-tone="warn"],
 .task-notes > :slotted([data-tone="warn"]) { --tone: var(--warn); }
-.task-notes > [data-tone="ok"] { --tone: var(--ok); }
+.task-notes > [data-tone="ok"],
+.task-notes > :slotted([data-tone="ok"]) { --tone: var(--ok); }
 .task-notes > [data-tone="err"] { --tone: var(--err); }
 .task-notes > [data-tone="pub"] { --tone: var(--purple); }
 </style>

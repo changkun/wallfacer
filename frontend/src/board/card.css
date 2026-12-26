@@ -90,6 +90,10 @@
   color: var(--ink);
   cursor: pointer;
 }
+/* It is the note itself, with nothing before it. */
+.task-card__inline:first-child {
+  margin-left: -2px;
+}
 .task-card__inline:hover {
   text-decoration: underline;
 }

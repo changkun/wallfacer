@@ -8,6 +8,7 @@ import { waitsForHost } from '../../landing/line';
 import { ago, dateTime, duration } from '../../lib/format';
 import { TASK_STATUS } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
+import { usePreviews } from '../../preview/previews';
 import { inWorkspace, useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useTaskStore } from '../../stores/tasks';
 import AppDialog from '../../ui/AppDialog.vue';
@@ -15,6 +16,7 @@ import AppIcon from '../../ui/AppIcon.vue';
 import { vMarker } from '../../ui/motion';
 import { keepFresh } from '../../ui/keepFresh';
 import { useResource } from '../../ui/resource';
+import { hasWork } from '../actions';
 import { dependencies, taskName } from '../dependencies';
 import { notesOf } from '../notes';
 import { takenBackBy } from '../takeBack';
@@ -25,6 +27,7 @@ import { attemptStart, presentOf, runStart } from './events';
 import HistoryTab from './HistoryTab.vue';
 import { isWorking } from './live';
 import OverviewTab from './OverviewTab.vue';
+import PreviewTab from './PreviewTab.vue';
 import type { LineComment } from './reply';
 import { timelineOf } from './spans';
 import TaskSide from './TaskSide.vue';
@@ -40,16 +43,19 @@ const emit = defineEmits<{ close: []; 'update:tab': [tab: string] }>();
 
 const tasks = useTaskStore();
 const workspace = useOpenWorkspaceStore();
+const previews = usePreviews();
 const now = useNow();
 
 const TABS = [
-  { id: 'overview', label: 'Overview' }, { id: 'activity', label: 'Activity' }, { id: 'changes', label: 'Changes' },
+  { id: 'overview', label: 'Overview' }, { id: 'activity', label: 'Activity' }, { id: 'changes', label: 'Changes' }, { id: 'preview', label: 'Preview' },
   { id: 'verification', label: 'Verification' }, { id: 'events', label: 'History' }, { id: 'timeline', label: 'Timeline' },
 ];
 // A task that no agent has worked on has nothing to show on the others.
 const untouched = computed(() => props.task.kind === 'routine'
   || (props.task.status === 'backlog' && !props.task.turns && !props.task.retry_history?.length));
-const tabs = computed(() => (untouched.value ? TABS.filter((t) => t.id === 'overview' || t.id === 'events') : TABS));
+// The app runs from the working copy, which is gone once the work has landed.
+const runs = computed(() => !!previews.of(props.task.id) || (hasWork(props.task) && !props.task.deleted_at && !['done', 'cancelled'].includes(props.task.status)));
+const tabs = computed(() => TABS.filter((t) => (untouched.value ? t.id === 'overview' || t.id === 'events' : t.id !== 'preview' || runs.value)));
 const current = computed(() => tabs.value.find((t) => t.id === props.tab)?.id
   ?? (props.task.status === 'in_progress' ? 'activity' : 'overview'));
 
@@ -136,6 +142,7 @@ const age = computed(() => {
         <OverviewTab v-if="current === 'overview'" :task="task" :events="present" @goto="goto" />
         <ActivityTab v-else-if="current === 'activity'" :task="task" :events="present" />
         <ChangesTab v-else-if="current === 'changes'" :task="task" :target="target" @goto="goto" />
+        <PreviewTab v-else-if="current === 'preview'" :task="task" :events="history" @goto="goto" />
         <VerificationTab v-else-if="current === 'verification'" :task="task" :events="present" />
         <HistoryTab v-else-if="current === 'events'" :task="task" :events="history" />
         <TimelineTab v-else :of="spans" :timeline="timeline" />

@@ -122,6 +122,37 @@ const changed = (changes) => (page) => page.routeWebSocket('**/api/live*', (sock
   });
 });
 
+// The app of the demo is that of the task about the page, which start.mjs has started.
+const appShows = (page) => page.frameLocator('iframe').getByText('website, for 1 h').waitFor();
+// A workspace in which nobody has said how the app starts.
+const unsaid = async (page) => {
+  const without = async (route) => {
+    const answer = await route.fetch();
+    const state = await answer.json();
+    await route.fulfill({ response: answer, json: { ...state, workspace: { ...state.workspace, programs: [] } } });
+  };
+  for (const address of ['**/api/o/*/w/*', '**/api/workspaces/*/open']) await page.route(address, without);
+};
+// The server says that the app of the task has ended, with what it printed.
+const ended = (page) => page.routeWebSocket('**/api/live*', (socket) => {
+  const server = socket.connectToServer();
+  socket.onMessage((message) => {
+    const { open, path } = JSON.parse(message);
+    if (!path?.includes('/previews/')) { server.send(message); return; }
+    const head = Buffer.alloc(4);
+    head.writeUInt32BE(open);
+    socket.send(JSON.stringify({ stream: open, status: 200 }));
+    socket.send(Buffer.concat([head, Buffer.from("$ make dev\nnode web/dev.mjs\n\nSyntaxError: Unexpected token ')'\n    at web/dev.mjs:14:3\n\nNode.js v24.1.0\nmake: *** [Makefile:8: dev] Error 1\n")]));
+    socket.send(JSON.stringify({ stream: open, ended: true }));
+  });
+  server.onMessage((message) => {
+    const text = typeof message === 'string' ? '' : message.toString('utf8', 4);
+    if (!text.startsWith('event: previews')) { socket.send(message); return; }
+    const states = [{ of: TASK.csv, started_at: now(), programs: [{ name: 'web', phase: 'ended', framed: false, end: 'itself', code: 2 }] }];
+    socket.send(Buffer.concat([message.subarray(0, 4), Buffer.from(`event: previews\ndata: ${JSON.stringify(states)}\n\n`)]));
+  });
+});
+
 /** Gives the note about the week what a recording has left. */
 const withSound = (sound) => answers('**/notes/*-plan-the-week', { sound });
 const LONG = { seconds: 2712, since: new Date(Date.now() - 4 * 60_000).toISOString() };
@@ -279,6 +310,12 @@ export const SCENES = {
   'task-detail': { at: task(TASK.signIn) },
   'task-activity': { at: task(TASK.signIn, 'activity') },
   'task-changes': { at: task(TASK.csv, 'changes'), open: comment },
+  'task-preview': { at: task(TASK.running, 'preview'), open: appShows },
+  'task-preview-phone': { at: task(TASK.running, 'preview'), open: steps(appShows, press('Phone'), press('Output'), (page) => page.getByText('GET /api/week').first().waitFor()) },
+  'task-preview-idle': { at: task(TASK.csv, 'preview'), open: (page) => page.getByText('make dev').waitFor() },
+  'task-preview-offer': { at: task(TASK.csv, 'preview'), before: unsaid, open: (page) => button(page, 'Start like this').waitFor() },
+  'task-preview-form': { at: task(TASK.csv, 'preview'), before: unsaid, open: steps(press('Something else'), press('Another program')) },
+  'task-preview-ended': { at: task(TASK.csv, 'preview'), before: ended, open: press('Tell the agent') },
   'task-commits': { at: task(TASK.signIn, 'changes') },
   'task-verification': { at: task(TASK.signIn, 'verification') },
   'task-history': { at: task(TASK.signIn, 'events') },

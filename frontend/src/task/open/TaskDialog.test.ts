@@ -93,6 +93,15 @@ describe('the open task', () => {
     expect(tabs()[0]).toBe('*Overview');
   });
 
+  it('runs the app while there is a working copy', async () => {
+    const copy = { worktree_paths: { '/srv/app': '/copy' } };
+    await open({ ...copy, status: 'in_progress' });
+    expect(tabs()).toEqual(['Overview', '*Activity', 'Changes', 'Preview', 'Verification', 'History', 'Timeline']);
+    useTaskStore().put(aTask({ id: 't1', status: 'done', turns: 1, ...copy })); // it has landed
+    await settle();
+    expect(tabs()).not.toContain('Preview');
+  });
+
   it('begins each tab at its top, also where all share one scrolling pane', async () => {
     await open();
     const pane = document.querySelector('.open-task')!;

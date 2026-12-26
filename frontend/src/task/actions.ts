@@ -44,7 +44,7 @@ export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; t
 type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'stop_reason' | 'landing' | 'commit_hashes' | 'merges'>;
 
 /** Whether an agent has a working copy for the task, with changes that are nowhere else. */
-const hasWork = (task: Pick<Task, 'worktree_paths'>) => Object.keys(task.worktree_paths ?? {}).length > 0;
+export const hasWork = (task: Pick<Task, 'worktree_paths'>) => Object.keys(task.worktree_paths ?? {}).length > 0;
 
 /** What a task leaves on GitHub when it ends here. */
 function staysOpen(task: Pick<Task, 'pulls'>): string {

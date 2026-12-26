@@ -1,17 +1,21 @@
-// Writes to the task about signing out, so that an agent works on it while the
-// demo is looked at, and once more while it does. The server would give up a task that was running before it
-// started, so this cannot be written with the data.
+// What of the demo has to run and so cannot be written with the data: the app of the
+// task about the page, and an agent at the task about signing out, with another message
+// while it works. The server would give up a task that was running before it started.
 import { TASK } from './ids.mjs';
 
 const base = process.env.BASE;
 const key = /"serverApiKey":"([^"]*)"/.exec(await (await fetch(base)).text())?.[1];
 const headers = { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
-const { workspaces: [{ org, id }] } = await (await fetch(`${base}/api/workspaces`, { headers })).json();
-const url = `${base}/api/o/${org}/w/${id}/tasks/${TASK.signOut}`;
-async function say(message) {
-  const answer = await fetch(`${url}/feedback`, { method: 'POST', headers, body: JSON.stringify({ message }) });
-  if (!answer.ok) throw new Error(`the message was refused: ${answer.status} ${await answer.text()}`);
+const { workspaces: [{ org, id, folders }] } = await (await fetch(`${base}/api/workspaces`, { headers })).json();
+const here = `${base}/api/o/${org}/w/${id}`;
+const url = `${here}/tasks/${TASK.signOut}`;
+async function ask(method, address, body) {
+  const answer = await fetch(address, { method, headers, body: JSON.stringify(body) });
+  if (!answer.ok) throw new Error(`${method} ${address} was refused: ${answer.status} ${await answer.text()}`);
 }
+await ask('PUT', `${base}/api/workspaces/${id}`, { programs: [{ name: 'web', folder: folders[0], start: 'make dev' }] });
+await ask('POST', `${here}/previews/${TASK.running}`, {});
+const say = (message) => ask('POST', `${url}/feedback`, { message });
 await say('Yes. Tell the server, and remove the token here even if that fails.');
 // The output comes for as long as the agent works, so it is read up to its last
 // step. Before the agent has begun, the answer is the output of the turn before.

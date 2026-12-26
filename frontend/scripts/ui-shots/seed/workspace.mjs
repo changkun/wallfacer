@@ -69,6 +69,8 @@ func TestPostWithoutAProject`],
   {
     key: 'page', at: day(9, '15:31'), subject: 'web: a page with the hours of this week', folder: '06-web',
     change: [
+      ['Makefile', '.PHONY: build test\n', '.PHONY: build dev test\n'],
+      ['Makefile', 'test:\n', '# The page with a week to try, without the rest of tally.\ndev:\n\tnode web/dev.mjs\n\ntest:\n'],
       ['internal/api/server.go', '\treturn mux\n', '\tmux.Handle("GET /", http.FileServerFS(web.Files))\n\treturn mux\n'],
       ['internal/api/server.go', '\t"example.com/tally/internal/report"\n', '\t"example.com/tally/internal/report"\n\t"example.com/tally/web"\n'],
     ],
@@ -127,6 +129,7 @@ func between(all []entries.Entry, from, to, now time.Time) []Row {
 		answer(w, http.StatusOK, all[len(all)-1])
 	})
 	mux.HandleFunc("POST /api/entries"`],
+      ['web/dev.mjs', 'const API = {\n', "const API = {\n  '/api/running': { project: 'website', start: new Date(Date.now() - 80 * 60_000) },\n"],
       ['web/index.html', '    <h1>This week</h1>\n', '    <p id="running" hidden></p>\n    <h1>This week</h1>\n'],
       ['web/style.css', 'td:last-child {', '#running {\n  font-weight: 600;\n}\n\ntd:last-child {'],
       ['web/app.js', '\nshowWeek();\n', `

@@ -9,6 +9,7 @@ import { workspaceLabel } from '../lib/workspaceName';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import WorkspaceFolders from './WorkspaceFolders.vue';
+import WorkspacePrograms from './WorkspacePrograms.vue';
 import WorkspaceShipping from './WorkspaceShipping.vue';
 import WorkspaceShown from './WorkspaceShown.vue';
 
@@ -119,6 +120,8 @@ async function remove() {
       />
 
       <template v-if="workspace.folders.length">
+        <h3 class="workspace-heading">How the app starts</h3>
+        <WorkspacePrograms :workspace="workspace" :save="(programs) => workspaces.update(workspace!.id, { programs })" />
         <h3 class="workspace-heading">Shipping</h3>
         <WorkspaceShipping :workspace="workspace" :open="workspaces.isActive(workspace.id)" @save="save" />
       </template>

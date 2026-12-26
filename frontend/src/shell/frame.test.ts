@@ -5,6 +5,7 @@ import { h, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import type { Task, Workspace } from '../api/types';
 import { useConnection } from '../lib/connection';
+import { usePreviews } from '../preview/previews';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
@@ -58,6 +59,15 @@ describe('the live tasks', () => {
     const counts = [{ workspace: 'two', in_progress: 1, waiting: 0 }];
     FakeStream.of('/tasks/stream').send('counts', counts);
     expect(useWorkspacesStore().counts).toEqual(counts);
+  });
+
+  it('come with their previews, which are forgotten with the workspace', async () => {
+    await use(useLiveTasks);
+    const previews = [{ of: 'folder', started_at: '2026-12-25T10:00:00Z', programs: [] }];
+    FakeStream.of('/tasks/stream').send('previews', previews);
+    expect(usePreviews().all).toEqual(previews);
+    openWorkspace('two', ['/srv/site']);
+    expect(usePreviews().all).toEqual([]);
   });
 
   const deleted = { 'GET /tasks/stream': new Refusal(404, 'There is no such workspace.', 'workspace_not_found') };

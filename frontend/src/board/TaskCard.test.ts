@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { control, key, press, serve, settle, show, stores } from '../../tests/page';
 import { aTask, onGitHub } from '../../tests/task';
 import type { ServerConfig, Task } from '../api/types';
+import { usePreviews } from '../preview/previews';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
@@ -32,6 +33,19 @@ describe('a card', () => {
   it('says that a title is being found, with the prompt below', async () => {
     const { host } = await card({ title: '', title_generating: true, prompt: 'Greet\neveryone' });
     expect(text(host, '.task-card__link')[0]).toMatch(/Finding a title/);
+  });
+
+  it('leads to its app while that runs', async () => {
+    const program = { name: 'web', phase: 'running' as const, framed: true };
+    usePreviews().all = [{ of: 'a1', started_at: '2026-12-25T10:00:00Z', programs: [program] }];
+    const { host } = await card({ id: 'a1', status: 'waiting' });
+    expect(control('Preview: running', host).getAttribute('href')).toBe('/board?task=a1&tab=preview');
+    usePreviews().all = [{ of: 'a1', started_at: '2026-12-25T10:00:00Z', programs: [program, { ...program, name: 'api', phase: 'ended', end: 'itself', code: 1 }] }];
+    await settle();
+    expect(control('Preview: ended with code 1', host)).toBeTruthy();
+    usePreviews().all = [];
+    await settle();
+    expect(text(host, '.task-notes li')).toEqual([]);
   });
 
   it('shows what the agent answered once it has', async () => {

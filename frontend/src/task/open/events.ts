@@ -165,6 +165,12 @@ export function runStart(events: TaskEvent[]): number {
   return instant(start?.created_at);
 }
 
+/** When an agent stopped the last time, or NaN. */
+export function runEnd(events: TaskEvent[]): number {
+  const end = events.findLast((e) => e.event_type === 'state_change' && data(e).from === 'in_progress');
+  return instant(end?.created_at);
+}
+
 /** The events of the present attempt. */
 export function presentOf(events: TaskEvent[], task: Pick<Task, 'retry_history'>): TaskEvent[] {
   const since = attemptStart(task);
