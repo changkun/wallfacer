@@ -40,6 +40,7 @@ func TestRefuseForeignOrigin(t *testing.T) {
 		{name: "matching referer", method: http.MethodDelete, headers: map[string]string{"Referer": "http://localhost:8080/tasks/1"}, want: http.StatusNoContent},
 		{name: "missing origin and referer", method: http.MethodPatch, want: http.StatusNoContent},
 		{name: "mismatched origin", method: http.MethodPost, headers: map[string]string{"Origin": "http://evil.example"}, want: http.StatusForbidden, wantErr: "foreign_origin"},
+		{name: "app of a task, on another port", method: http.MethodPost, headers: map[string]string{"Origin": "http://localhost:43127"}, want: http.StatusForbidden, wantErr: "foreign_origin"},
 		{name: "page without an origin, as an artifact is", method: http.MethodPost, headers: map[string]string{"Origin": "null"}, want: http.StatusForbidden, wantErr: "foreign_origin"},
 		{name: "malformed referer", method: http.MethodPut, headers: map[string]string{"Referer": ":"}, want: http.StatusForbidden, wantErr: "foreign_origin"},
 	}

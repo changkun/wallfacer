@@ -30,6 +30,10 @@ func TestPolicy_AllowsTheScriptsOfThePageOnly(t *testing.T) {
 	if want := "script-src 'self' " + boot + " " + told + " " + more; scripts != want {
 		t.Errorf("scripts = %s\nwant      %s", scripts, want)
 	}
+	// The app of a task is shown in a frame, from this computer only.
+	if got := answer.Header().Get("Content-Security-Policy"); !strings.Contains(got, "; frame-src 'self' https: http://localhost:*;") {
+		t.Errorf("policy = %s", got)
+	}
 	if got := answer.Header().Get("Referrer-Policy"); got != "same-origin" {
 		t.Errorf("Referrer-Policy = %q, want same-origin", got)
 	}

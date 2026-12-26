@@ -23,12 +23,14 @@ import (
 //   - Pictures from other websites: those in a file that is shown, and the
 //     portrait of an account. blob: and data: are pictures in a drawing.
 //   - Frames of other websites: videos and pages that a drawing embeds.
+//   - Frames of this computer: the app of a task that is tried out. It has a port of its
+//     own, so its scripts reach neither the console nor what the server answers.
 //
 // Nothing may show the console in a frame, so that no page can lead a click.
 const policy = "default-src 'self'; " +
 	"style-src 'self' 'unsafe-inline'; " +
 	"img-src 'self' data: blob: https:; " +
-	"frame-src 'self' https:; " +
+	"frame-src 'self' https: http://localhost:*; " +
 	"object-src 'none'; " +
 	"base-uri 'none'; " +
 	"form-action 'self'; " +
