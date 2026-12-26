@@ -74,6 +74,13 @@ export function find<T>(items: readonly T[], query: string, limit: number, words
     .map((m) => m.item);
 }
 
+/** Those of the texts that have a word of the query which the name does not have. */
+export function beside(name: string, texts: readonly string[], query: string): string | undefined {
+  const has = (text: string, word: string) => text.toLowerCase().includes(word);
+  const missing = query.toLowerCase().split(/\s+/).filter((w) => w && !has(name, w));
+  return texts.filter((t) => missing.some((w) => has(t, w))).join(' · ') || undefined;
+}
+
 const BEFORE = 24;
 const AFTER = 200;
 

@@ -1,19 +1,26 @@
-// The chats, specs, artifacts and docs in the search. The chats and
-// the artifacts are loaded when it opens, the specs when they are not there yet.
+// The chats, specs, artifacts, notes, events and docs in the search. The chats and the
+// artifacts are loaded when it opens, the specs when they are not there yet, and notes
+// and events are what the server finds.
 import { computed, type Ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { isPage, loadArtifacts } from '../artifacts/artifactList';
-import type { ArtifactInfo, ChatSession } from '../api/types';
+import type { ArtifactInfo, CalendarEvent, ChatSession } from '../api/types';
 import type { DocSearchHit } from '../api/types.gen';
 import { newestFirst } from '../chat/chatList';
 import { useChatStore } from '../chat/chats';
 import { docIndex } from '../docs/docIndex';
-import { ago, instant } from '../lib/format';
+import { ago, date, instant } from '../lib/format';
+import { eventLink, noteLink } from '../lib/links';
+import { plainText } from '../lib/plainText';
+import { titleOf } from '../notes/facts';
+import type { Entry as Note } from '../notes/server';
 import { nameOf } from '../plan/specStatus';
 import { useSpecLink } from '../plan/useSpecLink';
+import { eventTitle, eventWhen } from '../schedule/entries';
 import { useSpecStore, type Spec } from '../stores/specs';
 import { useResource } from '../ui/resource';
-import { find, type PaletteRow, type PaletteSource } from './palette';
+import { beside, find, type PaletteRow, type PaletteSource } from './palette';
+import type { Answer } from './useServerSearch';
 
 export function useChatSource(now: number) {
   const router = useRouter();
@@ -81,6 +88,43 @@ export function useArtifactSource(now: number): PaletteSource {
     loading: () => list.loading.value && !list.data.value,
     error: () => list.error.value,
   };
+}
+
+/** The things of a type that only the server knows, in its order. */
+function foundThere<T>(answer: Answer<T>, query: () => string, row: (thing: T, query: string) => PaletteRow): Omit<PaletteSource, 'id' | 'label' | 'none'> {
+  return {
+    rows: (text, limit) => answer.found.value.slice(0, limit).map((thing) => row(thing, text)),
+    total: () => answer.found.value.length,
+    // While there is a text, the panel says how the search of the server goes.
+    loading: () => !query() && answer.state.value === 'asking',
+    error: () => (query() ? '' : answer.error.value),
+  };
+}
+
+export function useNoteSource(answer: Answer<Note>, query: () => string, now: number): PaletteSource {
+  const router = useRouter();
+  const row = (note: Note, text: string): PaletteRow => {
+    const about = plainText(note.about);
+    return {
+      id: `note-${note.id}`, title: titleOf(note), icon: 'notes', context: date(note.at, now),
+      // What was found can be far down in the note, or in its transcript.
+      snippet: beside(titleOf(note), [note.people.join(', '), about], text) ?? about,
+      run: () => router.push(noteLink(note.id)),
+    };
+  };
+  return { id: 'notes', label: 'Notes', none: 'No notes yet.', ...foundThere(answer, query, row) };
+}
+
+export function useEventSource(answer: Answer<CalendarEvent>, query: () => string, now: number): PaletteSource {
+  const router = useRouter();
+  const row = (event: CalendarEvent, text: string): PaletteRow => {
+    const people = (event.people ?? []).filter((p) => !p.me).map((p) => [p.name, p.email].filter(Boolean).join(' '));
+    return {
+      id: `event-${event.calendar}-${event.uid}`, title: eventTitle(event), icon: 'calendar', context: eventWhen(event, now),
+      snippet: beside(eventTitle(event), [event.place ?? '', ...people], text), run: () => router.push(eventLink(event)),
+    };
+  };
+  return { id: 'events', label: 'Events', none: 'No events from a year ago to a year ahead.', ...foundThere(answer, query, row) };
 }
 
 export function useDocSource(foundByServer: Ref<DocSearchHit[]>): PaletteSource {

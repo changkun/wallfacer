@@ -1,7 +1,8 @@
 // The search over a workspace that has one thing of every type, and what a
 // person sees and does in it.
 import { h } from 'vue';
-import type { ChatSession, Task } from '../src/api/types';
+import type { CalendarEvent, ChatSession, Task } from '../src/api/types';
+import type { Entry as Note } from '../src/notes/server';
 import CommandPalette from '../src/shell/CommandPalette.vue';
 import { useTaskStore } from '../src/stores/tasks';
 import { useUiStore } from '../src/stores/ui';
@@ -15,6 +16,12 @@ export const task = (id: string, title: string, status: Task['status'], day: num
   aTask({ id, title, status, prompt: `do ${id}`, created_at: at(day), updated_at: at(day), ...rest });
 export const chat = (id: string, name: string, day: number, rest: Partial<ChatSession> = {}) => aChat(id, name, { updated: at(day), ...rest });
 export const file = (path: string, day: number) => ({ name: path.split('/').at(-1)!, path, url: `/artifact/T/${path}`, size: 1, modified: at(day) });
+
+export const note = (id: string, title: string, rest: Partial<Note> = {}): Note =>
+  ({ id, title, at: at(3), people: [], about: '', state: '', open: 0, ...rest }) as Note;
+/** An event of an hour on a day of September, at ten. */
+export const event = (uid: string, title: string, day: number, rest: Partial<CalendarEvent> = {}): CalendarEvent =>
+  ({ calendar: 'work', uid, title, start: `2026-09-${String(day).padStart(2, '0')}T10:00:00`, end: `2026-09-${String(day).padStart(2, '0')}T11:00:00`, ...rest });
 
 export const TASKS = [
   task('aaaaaaaa', 'Ship the sheet', 'backlog', 4),
@@ -30,6 +37,8 @@ export async function openSearch({ tasks = TASKS, chats = [chat('one', 'Names of
   const server = serveChats(chats, {
     'GET /tasks/search': [],
     'GET /api/docs-search': [],
+    'GET /notes': { notes: [] },
+    'GET /api/schedule/search': [],
     'GET /artifacts': { artifacts: [file('style.css', 2), file('week.html', 1)] },
     'GET /specs/tree': specTree(aSpec('specs/a.md', 'Alpha')),
     ...answers,

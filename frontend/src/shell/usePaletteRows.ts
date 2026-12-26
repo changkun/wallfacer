@@ -14,7 +14,7 @@ import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { PAGES } from './nav';
 import { find, type PaletteRow, type PaletteSource } from './palette';
-import { useArtifactSource, useChatSource, useDocSource, useSpecSource } from './paletteSources';
+import { useArtifactSource, useChatSource, useDocSource, useEventSource, useNoteSource, useSpecSource } from './paletteSources';
 import { stateOf, usePaletteTasks } from './paletteTasks';
 import { useServerSearch } from './useServerSearch';
 
@@ -27,7 +27,8 @@ export interface PaletteGroup {
 
 export const PALETTE_TYPES = [
   { id: 'all', label: 'All' }, { id: 'tasks', label: 'Tasks' }, { id: 'chats', label: 'Chats' }, { id: 'specs', label: 'Specs' },
-  { id: 'artifacts', label: 'Artifacts' }, { id: 'routines', label: 'Routines' }, { id: 'docs', label: 'Docs' },
+  { id: 'artifacts', label: 'Artifacts' }, { id: 'routines', label: 'Routines' },
+  { id: 'notes', label: 'Notes' }, { id: 'events', label: 'Events' }, { id: 'docs', label: 'Docs' },
 ] as const;
 export type PaletteType = typeof PALETTE_TYPES[number]['id'];
 
@@ -49,12 +50,14 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
 
   const now = Date.now();
   const query = computed(() => text.value.trim());
-  const server = useServerSearch(query);
+  const server = useServerSearch(query, type);
   const { taskSource, routineSource, tasks, row: taskRow, changed } = usePaletteTasks(server.tasks.found, now);
   const chats = useChatSource(now);
+  const noteSource = useNoteSource(server.notes, () => query.value, now);
+  const eventSource = useEventSource(server.events, () => query.value, now);
   const docSource = useDocSource(server.docs.found);
   const sources: PaletteSource[] = workspaces.activeId
-    ? [taskSource, chats.source, useSpecSource(), useArtifactSource(now), routineSource, docSource]
+    ? [taskSource, chats.source, useSpecSource(), useArtifactSource(now), routineSource, noteSource, eventSource, docSource]
     : [docSource];
 
   // --- Commands, pages and workspaces ---------------------------------------------
@@ -121,14 +124,16 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
   });
   const answers = computed(() => [
     { ...server.tasks, what: 'archived tasks', of: [taskSource, routineSource] },
+    { ...server.notes, what: 'the notes', of: [noteSource] },
+    { ...server.events, what: 'the events', of: [eventSource] },
     { ...server.docs, what: 'the text of the docs', of: [docSource] },
   ].filter((a) => a.of.some((s) => asked.value.includes(s))));
 
   const problems = computed(() => {
-    const unsearched = answers.value.filter((a) => a.state.value === 'failed').map((a) => a.what);
+    const unsearched = query.value ? answers.value.filter((a) => a.state.value === 'failed').map((a) => a.what) : [];
     return [
       ...asked.value.filter((s) => s.error()).map((s) => `The ${s.label.toLowerCase()} could not be loaded. ${s.error()}`),
-      ...(unsearched.length ? [`The server did not answer: ${unsearched.join(' and ')} were not searched.`] : []),
+      ...(unsearched.length ? [`The server did not answer: ${new Intl.ListFormat('en').format(unsearched)} were not searched.`] : []),
     ];
   });
 

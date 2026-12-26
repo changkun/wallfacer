@@ -4,10 +4,12 @@ import { useSpecStore } from '../stores/specs';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { Refusal, alerts, fill, key, press, settle } from '../../tests/page';
-import { TASKS, chat, field, file, groups, look, menu, openSearch, rowOf, says, selected, task } from '../../tests/search';
+import { TASKS, chat, event, field, file, groups, look, menu, note, openSearch, rowOf, says, selected, task } from '../../tests/search';
 
 const state = (title: string) => rowOf(title).querySelector('[data-state]')?.getAttribute('data-state');
 const nothing = () => document.querySelector('[role="dialog"] [role="status"]')?.textContent;
+/** Until the server has answered what a list asked for at once. */
+const later = async () => { await new Promise((r) => { setTimeout(r, 5); }); await settle(); };
 const choose = (name: string) => press(name, document.querySelector('[role="radiogroup"]')!);
 
 describe('the search before anything is typed', () => {
@@ -75,11 +77,27 @@ describe('a type without a text', () => {
     expect(groups().Docs).toContain('Mission Control');
   });
 
+  it('asks the server for the notes and the events only then', async () => {
+    const { server } = await openSearch({ answers: { 'GET /notes': { notes: [note('n1', 'Weekly planning'), note('n2', '')] }, 'GET /api/schedule/search': [event('e1', 'Review', 4)] } });
+    const asked = () => server.calls.filter((c) => /notes|schedule/.test(c.call)).map((c) => [c.call, c.query.q ?? '']);
+    await later();
+    expect(asked()).toEqual([]);
+    await choose('Notes');
+    await later();
+    expect(groups()).toEqual({ Notes: ['Weekly planning', 'Without a title'] });
+    await choose('Events');
+    await later();
+    expect(groups()).toEqual({ Events: ['Review'] });
+    expect(asked()).toEqual([['GET /notes', ''], ['GET /api/schedule/search', '']]);
+  });
+
   it('says in one sentence that there are none', async () => {
     await openSearch({ tasks: [], chats: [], answers: { 'GET /artifacts': { artifacts: null }, 'GET /specs/tree': { groups: [] } } });
     const said: unknown[] = [];
-    for (const name of ['Tasks', 'Chats', 'Specs', 'Artifacts', 'Routines']) { await choose(name); said.push(nothing()); }
-    expect(said).toEqual(['There are no tasks on the board.', 'No chats yet.', 'No specs yet.', 'No artifacts yet.', 'No routines yet.']);
+    for (const name of ['Tasks', 'Chats', 'Specs', 'Artifacts', 'Routines', 'Notes', 'Events']) { await choose(name); await later(); said.push(nothing()); }
+    expect(said).toEqual([
+      'There are no tasks on the board.', 'No chats yet.', 'No specs yet.', 'No artifacts yet.', 'No routines yet.', 'No notes yet.', 'No events from a year ago to a year ahead.',
+    ]);
   });
 
   it('says why its things could not be loaded, and not that there are none', async () => {
@@ -90,10 +108,21 @@ describe('a type without a text', () => {
     expect(nothing()).toBeUndefined();
   });
 
+  it('says why the notes could not be loaded', async () => {
+    await openSearch({ answers: { 'GET /notes': new Refusal(500, 'The notes could not be read.') } });
+    await choose('Notes');
+    await later();
+    expect(alerts()).toEqual(['The notes could not be loaded. The notes could not be read.']);
+    expect(nothing()).toBeUndefined();
+  });
+
   it('says that its things are on their way', async () => {
-    await openSearch({ answers: { 'GET /artifacts': new Promise(() => {}) } });
-    await choose('Artifacts');
-    expect(nothing()).toBe('Loading…');
+    const never = new Promise(() => {});
+    await openSearch({ answers: { 'GET /artifacts': never, 'GET /notes': never } });
+    for (const name of ['Artifacts', 'Notes']) {
+      await choose(name);
+      expect(nothing()).toBe('Loading…');
+    }
   });
 });
 
@@ -179,6 +208,51 @@ describe('the search for a text', () => {
     expect(rowOf('Sweep').querySelector('mark')?.textContent).toBe('rail');
     expect(rowOf('Usage Guide').querySelector('.palette-snippet')?.textContent).toBe('about the rail');
     expect(says('Rail check')).toBe('Rail check · Every hour · Paused');
+  });
+
+  it('shows the notes and the events that the server finds, with what the title does not say', async () => {
+    const { server } = await openSearch({ answers: {
+      'GET /notes': { notes: [
+        note('n1', 'Weekly planning', { people: ['Ada', 'Chen'], about: 'We **moved** the export.' }), note('n2', 'Ada and the rail', { people: ['Ada', 'Mo'], about: 'It bends.' }), note('n3', 'Rail', { about: 'Nobody came.' }),
+      ] },
+      'GET /api/schedule/search': [
+        event('e1', 'Review', 4, { place: 'Room 12', people: [{ name: 'Ada Meier', me: true }, { name: 'Ada Lovelace', email: 'ada@example.com' }] }),
+        event('e2', 'Lunch with Ada', 5, { place: 'Corner' }),
+      ],
+    } });
+    await look('ada');
+    expect(server.calls.filter((c) => /notes|schedule/.test(c.call)).map((c) => [c.call, c.query.q])).toEqual([['GET /notes', 'ada'], ['GET /api/schedule/search', 'ada']]);
+    expect(groups()).toMatchObject({ Notes: ['Weekly planning', 'Ada and the rail', 'Rail'], Events: ['Review', 'Lunch with Ada'] });
+    expect(says('Weekly planning')).toMatch(/· \w+ \d+.*Ada, Chen$/);
+    expect(says('Ada and the rail')).toMatch(/^Ada and the rail · \w+ \d+ ?It bends\.$/);
+    expect(says('Rail')).toMatch(/Nobody came\.$/); // it stands further down in the note
+    expect(says('Review')).toMatch(/^Review · .*Sep 4.*Ada Lovelace ada@example.com$/);
+    expect(says('Review')).not.toMatch(/Meier|Room/);
+    expect(says('Lunch with Ada')).not.toContain('Corner');
+    await look('room review ada');
+    expect(says('Review')).toMatch(/Room 12 · Ada Lovelace ada@example.com$/);
+  });
+
+  it('opens a note, and an event on its day', async () => {
+    const answers = {
+      'GET /notes': { notes: [note('n/1', 'Weekly planning')] },
+      'GET /api/schedule/search': [event('e1', 'Review', 4), event('e2', 'Holiday', 7, { start: '2026-09-07T00:00:00+14:00', all_day: true })],
+    };
+    for (const [title, address] of [['Weekly planning', '/notes/n%2F1'], ['Review', '/schedule?tab=week&day=2026-09-04&event=e1&at=2026-09-04T10:00:00'], ['Holiday', '/schedule?tab=week&day=2026-09-07&event=e2&at=2026-09-07T00:00:00%2B14:00']]) {
+      document.body.replaceChildren();
+      const { router } = await openSearch({ answers });
+      await look('e');
+      rowOf(title).click();
+      await settle();
+      expect(router.currentRoute.value.fullPath).toBe(address);
+    }
+  });
+
+  it('names everything that was not searched', async () => {
+    const broken = new Refusal(500, 'broken');
+    await openSearch({ answers: { 'GET /tasks/search': broken, 'GET /notes': broken, 'GET /api/schedule/search': broken, 'GET /api/docs-search': broken } });
+    await look('rail');
+    expect(alerts()).toEqual(['The server did not answer: archived tasks, the notes, the events, and the text of the docs were not searched.']);
   });
 
   it('shows the tags of a task found by them as the board does', async () => {

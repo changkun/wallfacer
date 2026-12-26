@@ -1,5 +1,7 @@
 // The addresses of the console that other screens link to.
 import type { RouteLocationPathRaw } from 'vue-router';
+import { dateField, dayNamedBy } from './days';
+import { instant } from './format';
 
 export const BOARD = '/board';
 
@@ -35,6 +37,12 @@ export function noteIn(path: string): string | undefined {
   const [, page, id = ''] = /^(\/notes)(?:\/([^/]*))?\/?$/.exec(path) ?? [];
   if (page !== NOTES) return undefined;
   try { return decodeURIComponent(id); } catch { return id; }
+}
+
+/** The week of an event, with the event open. */
+export function eventLink({ uid, start, all_day }: { uid: string; start: string; all_day?: boolean }): RouteLocationPathRaw {
+  const day = dateField(all_day ? dayNamedBy(start) : instant(start));
+  return { path: '/schedule', query: { tab: 'week', day, event: uid, at: start } };
 }
 
 /** Where the person chooses what writes down what is said. */
