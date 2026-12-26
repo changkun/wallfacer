@@ -65,6 +65,8 @@ type Program struct {
 type Abilities struct {
 	// Resume is to go on with a session. Without it Request.SessionID is ignored.
 	Resume bool
+	// Fork is to go on in a copy of a session. Without it Request.Fork is ignored.
+	Fork bool
 	// Toolless is to have no tool at all with [PermissionNone]. A harness without it can
 	// still read the files of the computer.
 	Toolless bool
@@ -102,6 +104,7 @@ type Request struct {
 	Writable   []string   // folders beside Cwd that a sandbox must let the agent write into
 	Model      string     // harness-specific format (e.g. "sonnet" vs "openai/gpt-5")
 	SessionID  string     // empty ⇒ new session; non-empty ⇒ resume
+	Fork       bool       // go on in a copy of the session, which stays as it is; see [Abilities]
 	Permission Permission // None | ReadOnly | Edit | Full
 }
 

@@ -25,12 +25,13 @@ func (claudeHarness) ID() ID { return Claude }
 //
 //	claude --dangerously-skip-permissions
 //	       -p <prompt> --verbose --output-format stream-json
-//	       [--model <model>] [--resume <session>]
+//	       [--model <model>] [--resume <session> [--fork-session]]
 //	       [--disallowedTools Write,Edit,…]   (Permission ReadOnly)
 //
 // With PermissionNone it begins with -p --tools "" --strict-mcp-config, and the
 // prompt is on the input. An agent that only reads keeps the shell, with which it could
-// still write: nothing but its own tools for files is taken away.
+// still write: nothing but its own tools for files is taken away. In a copy of a session it
+// has no shell either, because that works in the folder of the task.
 //
 // The `--dangerously-skip-permissions` flag is required when claude runs in a
 // piped non-TTY context: without it claude waits for interactive permission
@@ -48,8 +49,12 @@ func (claudeHarness) Launch(req Request) (Command, error) {
 	if req.SessionID != "" {
 		argv = append(argv, "--resume", req.SessionID)
 	}
+	kept := "Write,Edit,MultiEdit,NotebookEdit"
+	if req.SessionID != "" && req.Fork {
+		argv, kept = append(argv, "--fork-session"), kept+",Bash"
+	}
 	if req.Permission == PermissionReadOnly {
-		argv = append(argv, "--disallowedTools", "Write,Edit,MultiEdit,NotebookEdit")
+		argv = append(argv, "--disallowedTools", kept)
 	}
 	return Command{Args: argv, Input: input}, nil
 }
@@ -178,4 +183,6 @@ func (claudeHarness) Program() Program {
 
 // Can implements [Harness]: --tools "" leaves no tool, and --strict-mcp-config no server of
 // tools.
-func (claudeHarness) Can() Abilities { return Abilities{Resume: true, Toolless: true, Works: true} }
+func (claudeHarness) Can() Abilities {
+	return Abilities{Resume: true, Fork: true, Toolless: true, Works: true}
+}

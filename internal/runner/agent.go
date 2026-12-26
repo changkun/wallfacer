@@ -201,6 +201,8 @@ type agentRun struct {
 	name     string // of the process
 	prompt   string
 	session  string
+	fork     bool   // answers in a copy of session, which stays as it is
+	reads    bool   // changes no file
 	fresh    string // see runAgentOpts; empty: prompt serves every harness
 	dir      string // the folder to work in; empty for an agent that only reads its prompt
 	anywhere bool   // dir is only a place to be
@@ -310,12 +312,15 @@ func (r *Runner) runInProcess(ctx context.Context, on harness.Pick, run agentRun
 func (r *Runner) processSpec(on harness.Pick, run agentRun) executor.Spec {
 	spec := executor.Spec{
 		Harness: on.Harness, Name: run.name, Labels: maps.Clone(run.labels), EnvFile: r.resolveEnvFile(), Env: maps.Clone(run.env),
-		Prompt: run.prompt, Cwd: run.dir, Writable: run.writable, Model: on.Model, SessionID: run.session,
+		Prompt: run.prompt, Cwd: run.dir, Writable: run.writable, Model: on.Model, SessionID: run.session, Fork: run.fork,
 		// Without the full permission a program waits for an approval that nobody can give.
 		Permission: harness.PermissionFull,
 	}
-	if run.need.Toolless {
+	switch {
+	case run.need.Toolless:
 		spec.Permission = harness.PermissionNone
+	case run.reads:
+		spec.Permission = harness.PermissionReadOnly
 	}
 	return spec
 }

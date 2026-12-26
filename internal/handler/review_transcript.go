@@ -19,6 +19,8 @@ import (
 
 	"latere.ai/x/pkg/httpjson"
 
+	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -53,15 +55,15 @@ type reviewFork struct {
 
 // reviewRunConfig describes how this task's review run is configured (what the
 // trigger actually does): critic fork count, per-fork round cap, token budget,
-// and the harnesses driving each role.
+// and which accounts take part.
 //
 //ts:export ReviewRunConfig
 type reviewRunConfig struct {
-	Forks         int      `json:"forks"`
-	MaxRounds     int      `json:"max_rounds"`
-	CostCap       int      `json:"cost_cap"`
-	ProposerModel string   `json:"proposer_model"`
-	CriticModels  []string `json:"critic_models"`
+	Forks     int      `json:"forks"`
+	MaxRounds int      `json:"max_rounds"`
+	CostCap   int      `json:"cost_cap"`
+	Author    string   `json:"author"`
+	Critics   []string `json:"critics"` // in turns
 }
 
 // reviewOutcome is the terminal result of a finished run, from end.json.
@@ -132,13 +134,20 @@ func (b *Board) ReviewTranscript(w http.ResponseWriter, r *http.Request, id uuid
 	}
 
 	forks, rounds, costCap := b.reviewTuning()
+	author := b.authorOf(task)
+	var critics []string
+	for i, on := range wadversarial.Critics(b.runner.Computer(), author) {
+		if i < forks {
+			critics = append(critics, harness.Choice{Harness: on}.Named())
+		}
+	}
 	resp.SessionID = sessionID
 	resp.Config = &reviewRunConfig{
-		Forks:         forks,
-		MaxRounds:     rounds,
-		CostCap:       costCap,
-		ProposerModel: string(reviewProposerHarness),
-		CriticModels:  reviewCriticHarnessNames(),
+		Forks:     forks,
+		MaxRounds: rounds,
+		CostCap:   costCap,
+		Author:    harness.Choice{Harness: author}.Named(),
+		Critics:   critics,
 	}
 	resp.Forks = transcript
 	resp.Outcome = readReviewOutcome(sessionDir)

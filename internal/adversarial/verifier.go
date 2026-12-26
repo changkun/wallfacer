@@ -3,7 +3,11 @@
 
 package adversarial
 
-import "context"
+import (
+	"context"
+
+	"latere.ai/x/wallfacer/internal/harness"
+)
 
 // Verifier is the wallfacer-side post-run verification interface. The handler
 // holds one and calls it after a task finishes; [ReviewVerifier] is the only
@@ -19,15 +23,16 @@ type Verifier interface {
 
 // VerifyInput parameterizes one [Verifier.Verify] call.
 type VerifyInput struct {
-	TaskPrompt    string // task description or intent
-	Criteria      string // acceptance criteria; empty means no bar
-	SessionID     string // implementation-agent session ID (proposer path)
-	DiffPatch     string // pre-computed git diff
-	Cwd           string // working directory
-	StateDir      string // where sessions/<id>/ is written
-	ForkCount     int    // number of critic forks
-	MaxRounds     int    // debate rounds per fork; zero uses the engine default
-	CostCapTokens int    // soft token budget; zero means unbounded
+	TaskPrompt    string     // task description or intent
+	Criteria      string     // acceptance criteria; empty means no bar
+	Author        harness.ID // did the work
+	SessionID     string     // in which it did
+	DiffPatch     string     // pre-computed git diff
+	Cwd           string     // working directory
+	StateDir      string     // where sessions/<id>/ is written
+	ForkCount     int        // number of critic forks
+	MaxRounds     int        // debate rounds per fork; zero uses the engine default
+	CostCapTokens int        // soft token budget; zero means unbounded
 }
 
 // VerifyResult is returned by a successful [Verifier.Verify] call.

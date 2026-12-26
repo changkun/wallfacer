@@ -5,7 +5,6 @@ package runner
 
 import (
 	"context"
-	"time"
 
 	"github.com/google/uuid"
 
@@ -79,13 +78,9 @@ type Interface interface {
 	// verdict. Gated behind WALLFACER_DRIFT_TESTER at the call site.
 	AssessDrift(ctx context.Context, specBody string, affects, changedFiles []string, diff string) (spec.DriftVerdict, error)
 
-	// RunCriticRound runs a one-shot stateless agent invocation for an review
-	// critic turn in the given working directory (cwd), so the critic can read
-	// the full codebase rather than only the diff patch. cwd may be empty for a
-	// patch-only critic. Returns the markdown text plus the agent's reported
-	// token usage and cost, so the caller can report it back to review and
-	// attribute the spend to the task.
-	RunCriticRound(ctx context.Context, prompt string, sb harness.ID, cwd string, deadline time.Duration) (CriticRoundResult, error)
+	// Review asks an agent for one turn of a review, on its harness and no other. A failure
+	// ends the review of the task.
+	Review(ctx context.Context, turn ReviewTurn) (ReviewAnswer, error)
 
 	// CheckAccount asks an agent of an account one question, with the settings
 	// of envFile, to see whether the harness works. It belongs to no task.

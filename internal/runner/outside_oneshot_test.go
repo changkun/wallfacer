@@ -35,8 +35,8 @@ var oneShots = []struct {
 		v, err := b.AssessDrift(context.Background(), request, []string{"a.go"}, []string{"a.go", "b.go"}, "+x")
 		return v.Summary, err
 	}},
-	{"review critic", false, func(b *bench) (string, error) {
-		res, err := b.RunCriticRound(context.Background(), request, harness.Claude, b.dir, time.Minute)
+	{"review", false, func(b *bench) (string, error) {
+		res, err := b.Review(context.Background(), runner.ReviewTurn{On: harness.Claude, Prompt: request, Dir: b.dir, Deadline: time.Minute})
 		return res.Text, err
 	}},
 	{"account check", false, func(b *bench) (string, error) {
@@ -158,17 +158,33 @@ func TestEdge_UnusableAnswers(t *testing.T) {
 	}
 }
 
-// TestEdge_CriticRound checks where a critic runs and that its tokens and cost
-// reach the caller.
-func TestEdge_CriticRound(t *testing.T) {
+// TestEdge_ReviewTurn checks where a critic and the author of the work are asked, that the
+// author is a copy of the session that did it and changes nothing, and that what they used
+// reaches the caller.
+func TestEdge_ReviewTurn(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, nil, always(says("fine")))
-	res, err := b.RunCriticRound(context.Background(), "p", harness.Claude, b.dir, 0)
-	if err != nil || res != (runner.CriticRoundResult{Text: "fine", InputTokens: 7, OutputTokens: 3, CostUSD: 0.5}) {
-		t.Errorf("round = %+v, %v, want the text with its usage", res, err)
+	b := newBench(t, nil, always(says("fine"), says("fine")))
+	for _, turn := range []runner.ReviewTurn{
+		{On: harness.Claude, Prompt: "p", Dir: b.dir},
+		{On: harness.Claude, Prompt: "p", Dir: b.dir, Reads: true, Session: "sess-1"},
+	} {
+		res, err := b.Review(context.Background(), turn)
+		if err != nil || res != (runner.ReviewAnswer{Text: "fine", InputTokens: 7, OutputTokens: 3, CostUSD: 0.5}) {
+			t.Errorf("answer = %+v, %v, want the text with its usage", res, err)
+		}
 	}
-	if got, _ := filepath.EvalSymlinks(b.launches()[0].Dir); !sameFile(got, b.dir) {
-		t.Errorf("ran in %q, want %q", got, b.dir)
+	critic, author := b.launches()[0], b.launches()[1]
+	for _, l := range []launch{critic, author} {
+		if got, _ := filepath.EvalSymlinks(l.Dir); !sameFile(got, b.dir) {
+			t.Errorf("ran in %q, want %q", got, b.dir)
+		}
+	}
+	const aside = "--resume sess-1 --fork-session --disallowedTools Write,Edit,MultiEdit,NotebookEdit,Bash"
+	if got := strings.Join(author.Args, " "); !strings.HasSuffix(got, aside) {
+		t.Errorf("the author was started with %q, want %q at the end", got, aside)
+	}
+	if got := strings.Join(critic.Args, " "); strings.Contains(got, "--resume") || strings.Contains(got, "--disallowedTools") {
+		t.Errorf("the critic was started with %q, want all tools in its own session", got)
 	}
 }
 

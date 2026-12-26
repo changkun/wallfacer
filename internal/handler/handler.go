@@ -131,8 +131,7 @@ func NewHandler(workspaces *workspace.Manager, r runner.Interface, configDir str
 		return cfg.MaxTestParallelTasks
 	})
 	// Initialize the review verifier once; ReviewEnabled() is the runtime gate.
-	// Critics rotate the configured harnesses per fork for perspective diversity.
-	h.verifier = wadversarial.NewReviewVerifier(r, reviewCriticHarnessIDs...)
+	h.verifier = wadversarial.NewReviewVerifier(r)
 	workspaces.OnDelete(h.closeBoard)
 	return h
 }

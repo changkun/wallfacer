@@ -1,11 +1,11 @@
 <script setup lang="ts">
-// The review of the task's work: critics look for problems, a proposer defends
+// The review of the task's work: critics look for problems, its author defends
 // it, and what still stands at the end is the outcome.
 import { computed } from 'vue';
 import { api } from '../../api/client';
 import type { ReviewTranscript, Task } from '../../api/types';
 import { cost, count, duration, plural, time } from '../../lib/format';
-import { chosenModel, modelName } from '../../models/models';
+import { modelName } from '../../models/models';
 import { useConfigStore } from '../../stores/config';
 import AppIcon from '../../ui/AppIcon.vue';
 import LoadState from '../../ui/LoadState.vue';
@@ -42,14 +42,12 @@ const END: Record<string, string> = {
   'steady-state': 'The critics had nothing to add.', 'max-turn': 'All rounds were used.', 'cost-cap': 'It reached its limit of tokens.',
   'malformed-output': 'An answer could not be read.', interrupted: 'It was interrupted.',
 };
-// The record has the programs, each of which stands for an account.
-const called = (harness: string) => modelName(settings.server, chosenModel(settings.server, { harness }));
 const facts = computed(() => {
   const { config, outcome } = debate.data.value ?? {};
   const all: string[] = [];
   if (config) {
-    const critics = [...new Set(config.critic_models)].map(called).join(', ');
-    all.push(`${plural(config.forks, 'critic')}${critics ? ` (${critics})` : ''} and a proposer${config.proposer_model ? ` (${called(config.proposer_model)})` : ''}, up to ${plural(config.max_rounds, 'round')}.`);
+    const names = (accounts: string[] | null) => (accounts?.length ? ` (${accounts.map((a) => modelName(settings.server, a)).join(', ')})` : '');
+    all.push(`${plural(config.forks, 'critic')}${names(config.critics)} and the author of the work${names([config.author])}, up to ${plural(config.max_rounds, 'round')}.`);
   }
   if (outcome && !running.value) {
     const spent = props.task.usage_breakdown?.review?.cost_usd ?? 0;
@@ -84,7 +82,7 @@ const facts = computed(() => {
             </summary>
             <ol>
               <li v-for="(r, i) in fork.rounds" :key="i">
-                <div class="debate__who"><strong>{{ r.role === 'critic' ? 'Critic' : 'Proposer' }}</strong> <span>Round {{ r.round }}, {{ time(r.ts) }}</span></div>
+                <div class="debate__who"><strong>{{ r.role === 'critic' ? 'Critic' : 'Author of the work' }}</strong> <span>Round {{ r.round }}, {{ time(r.ts) }}</span></div>
                 <MarkdownText :text="r.body" />
               </li>
             </ol>

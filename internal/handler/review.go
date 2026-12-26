@@ -76,7 +76,7 @@ func (b *Board) isReviewRunning(id uuid.UUID) bool {
 // reviewForkCount is the number of independent critic forks per run.
 // reviewMaxRounds is the per-fork round cap. reviewCostCap is the soft token budget.
 // These are the minimum-cost floor, not a recommended depth: one fork (a single
-// actor/critic pair, Claude-only — the second {Claude, Codex} fork is opt-in) and
+// actor/critic pair on one account; a second fork can bring in another one) and
 // the shortest meaningful debate. Review alternates roles by round parity (odd =
 // critic, even = proposer), so 3 rounds is one full cycle: attack, rebuttal,
 // re-assessment. Fewer would never let the critic see the rebuttal, leaving a
@@ -89,22 +89,13 @@ const (
 	reviewCostCap   = 50000
 )
 
-// reviewProposerHarness and reviewCriticHarnessIDs are the single source of truth
-// for which harnesses drive review's roles. NewHandler builds the verifier from
-// them and the transcript endpoint reports them as the run config, so the two
-// never drift. The proposer is always Claude (fork-session is Claude-native);
-// critics rotate the listed harnesses by fork index for perspective diversity.
-const reviewProposerHarness = harness.Claude
-
-var reviewCriticHarnessIDs = []harness.ID{harness.Claude, harness.Codex}
-
-// reviewCriticHarnessNames returns the critic rotation as display strings.
-func reviewCriticHarnessNames() []string {
-	out := make([]string, len(reviewCriticHarnessIDs))
-	for i, id := range reviewCriticHarnessIDs {
-		out[i] = string(id)
+// authorOf returns the harness that did the work of a task.
+func (b *Board) authorOf(t *store.Task) harness.ID {
+	if t.Environment != nil && t.Environment.Sandbox.IsValid() {
+		return t.Environment.Sandbox
 	}
-	return out
+	on, _ := b.runner.Computer().For(harness.Choice{Model: t.EffectiveModel(), Harness: t.Sandbox}, harness.Need{Works: true}) // the review says what is missing
+	return on.Harness
 }
 
 // reviewTuning returns the fork count, max rounds, and token cost cap for an review
@@ -214,6 +205,7 @@ func (b *Board) runReview(ctx context.Context, s *store.Store, t store.Task) err
 	input := wadversarial.VerifyInput{
 		TaskPrompt:    promptOf(s, &t),
 		Criteria:      t.Criteria, // anchors critics to the same acceptance bar as the test agent
+		Author:        b.authorOf(&t),
 		SessionID:     *t.SessionID,
 		DiffPatch:     diff,
 		Cwd:           cwd,

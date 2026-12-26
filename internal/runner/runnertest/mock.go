@@ -10,7 +10,6 @@ import (
 	"os"
 	"slices"
 	"sync"
-	"time"
 
 	"github.com/google/uuid"
 
@@ -80,9 +79,8 @@ type MockRunner struct {
 	// AnswerFn answers Answer when it is set.
 	AnswerFn func(ctx context.Context, activity store.SandboxActivity, prompt string) (runner.Answer, error)
 
-	// RunCriticRoundFn lets tests stub review critic invocations and assert the
-	// working directory the critic is run in.
-	RunCriticRoundFn func(ctx context.Context, prompt string, sb harness.ID, cwd string, deadline time.Duration) (runner.CriticRoundResult, error)
+	// ReviewFn answers Review when it is set.
+	ReviewFn func(ctx context.Context, turn runner.ReviewTurn) (runner.ReviewAnswer, error)
 
 	// GenerateAgentSessionTitleFn lets tests stub the task-free agent-session
 	// thread title generation. When nil, the method returns ("", nil).
@@ -327,13 +325,12 @@ func (m *MockRunner) AssessDrift(ctx context.Context, specBody string, affects, 
 	return spec.DriftVerdict{}, nil
 }
 
-// RunCriticRound delegates to RunCriticRoundFn when set; otherwise it returns
-// a zero result so callers that do not exercise the critic path are unaffected.
-func (m *MockRunner) RunCriticRound(ctx context.Context, prompt string, sb harness.ID, cwd string, deadline time.Duration) (runner.CriticRoundResult, error) {
-	if m.RunCriticRoundFn != nil {
-		return m.RunCriticRoundFn(ctx, prompt, sb, cwd, deadline)
+// Review delegates to ReviewFn when set; otherwise nobody says anything.
+func (m *MockRunner) Review(ctx context.Context, turn runner.ReviewTurn) (runner.ReviewAnswer, error) {
+	if m.ReviewFn != nil {
+		return m.ReviewFn(ctx, turn)
 	}
-	return runner.CriticRoundResult{}, nil
+	return runner.ReviewAnswer{}, nil
 }
 
 // CheckAccount delegates to CheckAccountFn when set; otherwise every account works.

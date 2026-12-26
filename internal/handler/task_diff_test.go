@@ -77,10 +77,10 @@ func TestTaskDiff_IsTheSameForEveryReader(t *testing.T) {
 			return noAttacks, nil
 		})
 		var asked atomic.Bool
-		a.r.RunCriticRoundFn = criticPrompt(func(prompt string) {
+		a.r.ReviewFn = criticPrompt(func(prompt string) {
 			asked.Store(true)
 			check("the critic", prompt)
-		}, a.r.RunCriticRoundFn)
+		}, a.r.ReviewFn)
 		wantReply(t, a.post(id, "/review", ""), http.StatusAccepted, "running")
 		a.settle(t)
 		if !asked.Load() {

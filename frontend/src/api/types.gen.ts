@@ -1816,14 +1816,15 @@ export interface ReviewRound {
 /**
  * reviewRunConfig describes how this task's review run is configured (what the
  * trigger actually does): critic fork count, per-fork round cap, token budget,
- * and the harnesses driving each role.
+ * and which accounts take part.
  */
 export interface ReviewRunConfig {
   forks: number;
   max_rounds: number;
   cost_cap: number;
-  proposer_model: string;
-  critic_models: string[] | null;
+  author: string;
+  /** in turns */
+  critics: string[] | null;
 }
 
 /** reviewStarted names the folder that the review writes to. */

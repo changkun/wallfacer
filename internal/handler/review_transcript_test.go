@@ -10,11 +10,13 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/store"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -55,7 +57,7 @@ func TestReviewTranscript_ReturnsForkRounds(t *testing.T) {
 	h := newTestHandler(t)
 	s := h.store
 	ctx := context.Background()
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "p", Timeout: 15})
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "p", Timeout: 15, Sandbox: harness.Codex})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -86,8 +88,8 @@ func TestReviewTranscript_ReturnsForkRounds(t *testing.T) {
 	if resp.Config == nil || resp.Config.Forks != reviewForkCount || resp.Config.MaxRounds != reviewMaxRounds {
 		t.Errorf("config = %+v, want forks=%d rounds=%d", resp.Config, reviewForkCount, reviewMaxRounds)
 	}
-	if len(resp.Config.CriticModels) == 0 || resp.Config.ProposerModel == "" {
-		t.Errorf("config models missing: %+v", resp.Config)
+	if resp.Config.Author != "openai" || !slices.Equal(resp.Config.Critics, []string{"openai"}) {
+		t.Errorf("author %q, critics %q, want the one critic on the account that did the work", resp.Config.Author, resp.Config.Critics)
 	}
 	if len(resp.Forks) != 1 || len(resp.Forks[0].Rounds) != 2 {
 		t.Fatalf("forks/rounds = %+v, want 1 fork with 2 rounds", resp.Forks)

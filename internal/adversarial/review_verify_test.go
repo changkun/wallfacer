@@ -11,9 +11,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
-
-	toposadv "latere.ai/x/topos/adversarial"
 
 	"latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/adversarial/adversarialtest"
@@ -74,17 +71,18 @@ func TestEdge_VerifyReportsTheOpenAttack(t *testing.T) {
 	var sb harness.ID
 	var cwdExisted bool
 	mock := &runnertest.MockRunner{
-		RunCriticRoundFn: func(_ context.Context, p string, id harness.ID, dir string, _ time.Duration) (runner.CriticRoundResult, error) {
-			prompt, sb, cwd = p, id, dir
-			_, err := os.Stat(filepath.Join(dir, ".git"))
+		ReviewFn: func(_ context.Context, turn runner.ReviewTurn) (runner.ReviewAnswer, error) {
+			prompt, sb, cwd = turn.Prompt, turn.On, turn.Dir
+			_, err := os.Stat(filepath.Join(cwd, ".git"))
 			cwdExisted = err == nil
-			return runner.CriticRoundResult{Text: oneAttack, InputTokens: 10, OutputTokens: 5, CostUSD: 0.25}, nil
+			return runner.ReviewAnswer{Text: oneAttack, InputTokens: 10, OutputTokens: 5, CostUSD: 0.25}, nil
 		},
 	}
 	stateDir := filepath.Join(t.TempDir(), "state")
-	res, err := adversarial.NewReviewVerifier(mock, harness.Codex).Verify(context.Background(), adversarial.VerifyInput{
+	res, err := adversarial.NewReviewVerifier(mock).Verify(context.Background(), adversarial.VerifyInput{
 		TaskPrompt: "make add return the sum",
 		Criteria:   "add(1, 2) is 3",
+		Author:     harness.Codex,
 		SessionID:  "sess-1",
 		DiffPatch:  "+return a",
 		Cwd:        repo,
@@ -105,7 +103,7 @@ func TestEdge_VerifyReportsTheOpenAttack(t *testing.T) {
 		t.Errorf("the session has no end record: %v", err)
 	}
 	if sb != harness.Codex {
-		t.Errorf("critic harness = %q, want the configured codex", sb)
+		t.Errorf("critic harness = %q, want the one that did the work", sb)
 	}
 	for _, want := range []string{"make add return the sum", "## Acceptance Criteria", "add(1, 2) is 3", "+return a"} {
 		if !strings.Contains(prompt, want) {
@@ -129,9 +127,9 @@ func TestEdge_VerifyFailures(t *testing.T) {
 	criticErr := errors.New("critic crashed")
 	calls := 0
 	v := adversarial.NewReviewVerifier(&runnertest.MockRunner{
-		RunCriticRoundFn: func(context.Context, string, harness.ID, string, time.Duration) (runner.CriticRoundResult, error) {
+		ReviewFn: func(context.Context, runner.ReviewTurn) (runner.ReviewAnswer, error) {
 			calls++
-			return runner.CriticRoundResult{}, criticErr
+			return runner.ReviewAnswer{}, criticErr
 		},
 	})
 
@@ -161,38 +159,4 @@ func TestEdge_VerifyFailures(t *testing.T) {
 			t.Errorf("left beside the task worktree: %v", left)
 		}
 	})
-}
-
-// TestEdge_NewSessionProposerNeedsASession checks that there is a proposer
-// exactly when there is a session to fork.
-func TestEdge_NewSessionProposerNeedsASession(t *testing.T) {
-	if p := adversarial.NewSessionProposer("", t.TempDir()); p != nil {
-		t.Errorf("proposer without a session = %v, want nil", p)
-	}
-	if p := adversarial.NewSessionProposer("sess", t.TempDir()); p == nil {
-		t.Error("no proposer for a session")
-	}
-}
-
-// TestEdge_CriticRoundPassesDeadlineAndError checks that the engine's deadline
-// reaches the runner, that a round without one gets five minutes, and that the
-// runner's error is returned as it is.
-func TestEdge_CriticRoundPassesDeadlineAndError(t *testing.T) {
-	wantErr := errors.New("launch refused")
-	for in, want := range map[time.Duration]time.Duration{0: 5 * time.Minute, time.Second: time.Second} {
-		var got time.Duration
-		c := adversarial.NewHarnessCritic(&runnertest.MockRunner{
-			RunCriticRoundFn: func(_ context.Context, _ string, _ harness.ID, _ string, d time.Duration) (runner.CriticRoundResult, error) {
-				got = d
-				return runner.CriticRoundResult{}, wantErr
-			},
-		}, harness.Claude, "")
-		res, err := c.Round(context.Background(), toposadv.CriticInput{Deadline: in})
-		if res != nil || !errors.Is(err, wantErr) {
-			t.Errorf("Round = %v, %v, want the runner's error", res, err)
-		}
-		if got != want {
-			t.Errorf("deadline %v reached the runner as %v, want %v", in, got, want)
-		}
-	}
 }

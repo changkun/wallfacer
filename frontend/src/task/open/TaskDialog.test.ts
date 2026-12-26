@@ -435,14 +435,14 @@ describe('the verification', () => {
   it('shows how a review ended, and what was said in it', async () => {
     await open({ review_outcome: 'attacks', review_unresolved: 1, review_headline: 'An empty name is not handled' } as never, {
       'GET /tasks/t1/review/transcript': {
-        session_id: 'r', running: false, config: { forks: 1, max_rounds: 3, cost_cap: 0, proposer_model: '', critic_models: ['claude'] },
+        session_id: 'r', running: false, config: { forks: 1, max_rounds: 3, cost_cap: 0, author: 'openai', critics: ['openai'] },
         outcome: { termination: 'max-turn', total_attacks: 2, by_status: {}, wall_seconds: 90, tokens: 1200 },
         forks: [{ index: 0, rounds: [{ round: 1, role: 'critic', body: 'What about no name?', ts: '2026-12-25T10:00:00Z' }] }],
       },
     }, 'verification');
     expect(says()).toContain('1 problem still stands.');
     expect(says()).toContain('An empty name is not handled');
-    expect(says()).toContain('1 critic (Claude) and a proposer, up to 3 rounds.');
+    expect(says()).toContain('1 critic (OpenAI) and the author of the work (OpenAI), up to 3 rounds.');
     expect(says()).toContain('All rounds were used. · 2 problems raised');
     expect(says()).toContain('What about no name?');
   });

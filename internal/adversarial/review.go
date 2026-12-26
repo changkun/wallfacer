@@ -36,39 +36,29 @@ var Supported atomic.Bool
 
 func init() { Supported.Store(runtime.GOOS != "windows") }
 
-// ReviewVerifier implements [Verifier] using the topos adversarial Engine.
-// It wires a Claude SessionProposer (fork-session) and a HarnessCritic
-// (wallfacer runner one-shot) into the engine and calls Run.
-type ReviewVerifier struct {
-	runner          runner.Interface
-	criticHarnesses []harness.ID // rotated per fork for perspective diversity; never empty
-}
+// ReviewVerifier implements [Verifier] with the engine of topos. Both sides of the debate
+// are agents of the runner.
+type ReviewVerifier struct{ runner runner.Interface }
 
-// NewReviewVerifier creates a verifier whose critics rotate across the given
-// harnesses by fork index (e.g. Claude on fork 1, Codex on fork 2) for genuine
-// perspective diversity — different models with different blind spots, which is
-// the point of adversarial debate. Defaults to Claude-only when none are given.
-// The proposer is always Claude (fork-session is Claude-native).
-func NewReviewVerifier(r runner.Interface, criticHarnesses ...harness.ID) Verifier {
-	if len(criticHarnesses) == 0 {
-		criticHarnesses = []harness.ID{harness.Claude}
+// NewReviewVerifier returns a verifier whose agents r runs.
+func NewReviewVerifier(r runner.Interface) Verifier { return &ReviewVerifier{runner: r} }
+
+// Critics returns which harnesses look for faults, in turns when there are several critics:
+// the one that did the work, and then one of the account that takes over for it at its
+// limit. Another model has other blind spots.
+func Critics(computer harness.Computer, author harness.ID) []harness.ID {
+	critics := []harness.ID{author}
+	if _, _, other, ok := computer.Relief(harness.Pick{Harness: author}, harness.Need{Turns: true}); ok {
+		critics = append(critics, other.Harness)
 	}
-	return &ReviewVerifier{runner: r, criticHarnesses: criticHarnesses}
+	return critics
 }
 
-// criticHarnessForFork maps a 1-based fork index onto the configured critic
-// harness rotation.
-func (v *ReviewVerifier) criticHarnessForFork(forkIdx int) harness.ID {
-	return v.criticHarnesses[(forkIdx-1)%len(v.criticHarnesses)]
-}
-
-// Verify runs adversarial verification on a completed task's implementation.
-// Returns nil result when SessionID is empty (no fork-session available).
+// Verify runs a review of the work of a task. The result is nil when no session has done it.
 func (v *ReviewVerifier) Verify(ctx context.Context, in VerifyInput) (*VerifyResult, error) {
 	if in.SessionID == "" {
 		return nil, nil
 	}
-	proposer := &newTokensOnly{Proposer: NewSessionProposer(in.SessionID, in.Cwd)}
 
 	// Critics run in a throwaway copy of the work, not in in.Cwd (the
 	// real worktree). wallfacer's claude harness runs agents with
@@ -81,13 +71,15 @@ func (v *ReviewVerifier) Verify(ctx context.Context, in VerifyInput) (*VerifyRes
 	}
 	defer cleanup()
 
+	d := &debate{runner: v.runner, in: in, copied: criticCwd}
+	critics := Critics(v.runner.Computer(), in.Author)
 	engine := &toposadv.Engine{
 		StateDir:  in.StateDir,
 		Cwd:       in.Cwd,
 		ForkCount: in.ForkCount,
-		Proposer:  proposer,
+		Proposer:  author{d},
 		NewCritic: func(forkIdx int) toposadv.Critic {
-			return NewHarnessCritic(v.runner, v.criticHarnessForFork(forkIdx), criticCwd)
+			return critic{d, critics[(forkIdx-1)%len(critics)]}
 		},
 		MaxRounds:   in.MaxRounds,
 		CostCap:     in.CostCapTokens,
@@ -105,7 +97,7 @@ func (v *ReviewVerifier) Verify(ctx context.Context, in VerifyInput) (*VerifyRes
 		Headline:   sum.Headline,
 		SessionDir: sum.SessionDir,
 		USD:        sum.USD,
-		Unbudgeted: proposer.cache,
+		Unbudgeted: d.cache,
 	}, nil
 }
 

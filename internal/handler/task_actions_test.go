@@ -16,7 +16,6 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/adversarial/adversarialtest"
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -129,21 +128,21 @@ func TestTaskAction_CancelStopsOnlyItsOwnRoutine(t *testing.T) {
 func oneRoundReview(t *testing.T, a *api, critic func(ctx context.Context, cwd string) (string, error)) {
 	t.Helper()
 	must(t, os.WriteFile(a.env, []byte("WALLFACER_REVIEW_FORKS=1\nWALLFACER_REVIEW_ROUNDS=1\n"), 0o600))
-	a.r.RunCriticRoundFn = func(ctx context.Context, _ string, _ harness.ID, cwd string, _ time.Duration) (runner.CriticRoundResult, error) {
-		text, err := critic(ctx, cwd)
-		return runner.CriticRoundResult{Text: text, InputTokens: 100, OutputTokens: 20, CostUSD: 0.5}, err
+	a.r.ReviewFn = func(ctx context.Context, turn runner.ReviewTurn) (runner.ReviewAnswer, error) {
+		text, err := critic(ctx, turn.Dir)
+		return runner.ReviewAnswer{Text: text, InputTokens: 100, OutputTokens: 20, CostUSD: 0.5}, err
 	}
 }
 
 // criticPrompt lets see read the prompt of each critic round before it runs.
 func criticPrompt(see func(prompt string), next criticRound) criticRound {
-	return func(ctx context.Context, prompt string, id harness.ID, cwd string, limit time.Duration) (runner.CriticRoundResult, error) {
-		see(prompt)
-		return next(ctx, prompt, id, cwd, limit)
+	return func(ctx context.Context, turn runner.ReviewTurn) (runner.ReviewAnswer, error) {
+		see(turn.Prompt)
+		return next(ctx, turn)
 	}
 }
 
-type criticRound = func(context.Context, string, harness.ID, string, time.Duration) (runner.CriticRoundResult, error)
+type criticRound = func(context.Context, runner.ReviewTurn) (runner.ReviewAnswer, error)
 
 const (
 	noAttacks = "# Critic 1 - round 1 attacks\n\naspect: safety\n"
