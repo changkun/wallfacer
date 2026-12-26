@@ -245,7 +245,7 @@ func (w *packer) folder(dir, name string) error {
 			err := w.add(file, as)
 			// Windows refuses to open a file while it is being deleted. One that is refused
 			// again is one that nobody may read.
-			refused := errors.Is(err, fs.ErrPermission) && !e.IsDir() && !missed[e.Name()]
+			refused := isRefused(err) && !e.IsDir() && !missed[e.Name()]
 			if refused || errors.Is(err, fs.ErrNotExist) {
 				// One that is listed and gone twice is a link to nothing.
 				done[e.Name()] = missed[e.Name()]
