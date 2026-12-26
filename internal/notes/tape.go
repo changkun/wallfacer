@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/pkg/atomicfile"
 
+	"latere.ai/x/wallfacer/internal/pkg/diskfull"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/speech"
 )
@@ -97,7 +98,7 @@ func (f Folder) writeTape(id string, t tape) error {
 
 // soundError says that the disk is full in a way that a person can be told.
 func soundError(what, id string, err error) error {
-	if isFull(err) {
+	if diskfull.Is(err) {
 		err = errors.Join(ErrSoundFull, err)
 	}
 	return fmt.Errorf("%s of the note %s: %w", what, id, err)

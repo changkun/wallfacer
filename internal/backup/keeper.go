@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/diskfull"
 	"latere.ai/x/wallfacer/internal/pkg/jsonfile"
 )
 
@@ -38,7 +39,7 @@ func FaultOf(err error) Fault {
 		return Gone
 	case errors.Is(err, ErrNoRight):
 		return Denied
-	case isFull(err):
+	case diskfull.Is(err):
 		return Full
 	}
 	return Failed
