@@ -32,14 +32,14 @@ func computerWith(t *testing.T, programs ...ID) Computer {
 	return c
 }
 
-// signIntoCodex writes the sign-in of codex into the folder of the person.
-func signIntoCodex(t *testing.T, home, tokens string) {
+// writeForCodex writes a file into the folder that codex has in that of the person.
+func writeForCodex(t *testing.T, home, name, content string) {
 	t.Helper()
 	folder := filepath.Join(home, ".codex")
 	if err := os.MkdirAll(folder, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(folder, "auth.json"), []byte(tokens), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(folder, name), []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -205,7 +205,7 @@ func TestFor_SmallThings(t *testing.T) {
 func TestStay(t *testing.T) {
 	c, work := computerWith(t, Claude, Codex, OpenCode, Pi), Need{Works: true}
 	c.Keys[AccountOpenAI] = true
-	c.Models[AccountClaude] = "opus"
+	c.Keys[AccountClaude], c.Models[AccountClaude] = true, "opus"
 	for name, tc := range map[string]struct {
 		on       ID
 		standard Choice
@@ -215,7 +215,10 @@ func TestStay(t *testing.T) {
 		"nothing has changed":                 {on: Claude, want: Pick{Claude, "opus"}},
 		"another model of the same account":   {on: Claude, chosen: Choice{Model: "sonnet"}, want: Pick{Claude, "sonnet"}},
 		"the default is another account now":  {on: Claude, standard: Choice{Model: "gpt-5"}, want: Pick{Claude, "opus"}},
-		"a program that comes first is there": {on: Pi, standard: Choice{Model: "groq/kimi-k2"}, want: Pick{Pi, ""}},
+		"another program of the account":      {on: Topos, chosen: Choice{Model: "sonnet"}, want: Pick{Topos, "claude-sonnet-5-6"}},
+		"the harness that is chosen":          {on: Codex, chosen: Choice{"gpt-5", Codex}, want: Pick{Codex, "gpt-5"}},
+		"one of several providers":            {on: Pi, chosen: Choice{Model: "groq/kimi-k2"}, want: Pick{Pi, "groq/kimi-k2"}},
+		"a program that comes first is there": {on: Pi, standard: Choice{Model: "groq/kimi-k2"}, want: Pick{Pi, "groq/kimi-k2"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			c.Default = tc.standard
@@ -261,16 +264,25 @@ func TestReady_SignInOfCodex(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			c := computerWith(t, Codex)
 			if tc.file != "" {
-				signIntoCodex(t, c.Home, tc.file)
+				writeForCodex(t, c.Home, "auth.json", tc.file)
 			}
 			if err := c.Ready(Codex); (err == nil) != tc.ready {
 				t.Errorf("Ready = %v", err)
 			}
 		})
 	}
+	for setting, ready := range map[string]bool{"keyring": true, "auto": true, "file": false} {
+		t.Run("kept in "+setting, func(t *testing.T) {
+			c := computerWith(t, Codex)
+			writeForCodex(t, c.Home, "config.toml", "model = \"gpt-5\"\ncli_auth_credentials_store = \""+setting+"\"\n")
+			if err := c.Ready(Codex); (err == nil) != ready {
+				t.Errorf("Ready = %v", err)
+			}
+		})
+	}
 	t.Run("in a folder of its own", func(t *testing.T) {
 		c, elsewhere := computerWith(t, Codex), t.TempDir()
-		signIntoCodex(t, elsewhere, `{"tokens":{"refresh_token":"r"}}`)
+		writeForCodex(t, elsewhere, "auth.json", `{"tokens":{"refresh_token":"r"}}`)
 		t.Setenv("CODEX_HOME", filepath.Join(elsewhere, ".codex"))
 		if err := c.Ready(Codex); err != nil {
 			t.Errorf("Ready = %v", err)

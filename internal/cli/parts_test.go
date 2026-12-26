@@ -111,9 +111,9 @@ func theCoreSignsNobodyIn(t *testing.T, all map[string][]string) {
 		module + "internal/auth/latere", // tokens of latere.ai
 		module + "internal/testenv",     // keeps tests away from the login of the machine
 	}
-	// The runner reads the payload of the token that Codex keeps for itself, to
+	// The harnesses read the payload of the token that Codex keeps for itself, to
 	// tell when it ends. That is no sign-in to wallfacer.
-	allowed := map[string]string{module + "internal/runner": "latere.ai/x/pkg/authkit/jwt"}
+	allowed := map[string]string{module + "internal/harness": "latere.ai/x/pkg/authkit/jwt"}
 	for pkg, imports := range all {
 		if !strings.HasPrefix(pkg, module) || slices.ContainsFunc(outside, func(part string) bool { return inPart(pkg, part) }) {
 			continue

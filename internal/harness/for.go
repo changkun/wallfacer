@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -32,11 +33,13 @@ type Computer struct {
 }
 
 // Choice is what was chosen for an agent. The zero value leaves it to the settings.
+//
+//ts:export AgentChoice
 type Choice struct {
-	Model string // see [AccountOf]
+	Model string `json:"model,omitempty"` // see [AccountOf]
 	// Harness is set by older settings and tasks and by the files of agents, which can name
 	// one. Model is then the name that this harness has for it.
-	Harness ID
+	Harness ID `json:"harness,omitempty"`
 }
 
 // IsZero reports whether nothing was chosen.
@@ -70,34 +73,58 @@ type Pick struct {
 // chosen or that the maker of the model has, so that who starts it all the same learns what
 // its program says.
 func (c Computer) For(chosen Choice, need Need) (Pick, error) {
-	if chosen.IsZero() {
-		chosen = c.Default
-		if a := c.account(); need.Small && c.Small[a] != "" {
-			chosen.Model = "" // of the same account, which has a smaller one
-			if chosen.Harness == "" {
-				chosen.Model = string(a)
+	chosen = c.settle(chosen, need)
+	if chosen.Harness != "" {
+		return c.named(chosen, need)
+	}
+	account, model := c.read(chosen)
+	return c.on(account, model, need)
+}
+
+// Stay returns what a harness runs that is not free to choose, such as the one that has
+// begun a conversation, which no other one knows. It is the model that was chosen, when the
+// harness runs that, and otherwise the default one of its account.
+func (c Computer) Stay(id ID, chosen Choice, need Need) (Pick, error) {
+	chosen = c.settle(chosen, need)
+	if chosen.Harness != id {
+		account, model := c.read(chosen)
+		chosen = Choice{Harness: id}
+		provider, _ := account.provider()
+		for _, w := range provider.ways {
+			if w.id == id {
+				return Pick{Harness: id, Model: w.called(c.model(account, model, need))}, c.Ready(id)
 			}
 		}
 	}
+	return c.named(chosen, need)
+}
+
+// settle puts the default in the place of no choice.
+func (c Computer) settle(chosen Choice, need Need) Choice {
+	if !chosen.IsZero() {
+		return chosen
+	}
+	chosen = c.Default
+	if a := c.account(); need.Small && c.Small[a] != "" {
+		chosen.Model = "" // of the same account, which has a smaller one
+		if chosen.Harness == "" {
+			chosen.Model = string(a)
+		}
+	}
+	return chosen
+}
+
+// read returns the account and the model of a choice.
+func (c Computer) read(chosen Choice) (Account, string) {
 	if chosen.Harness != "" {
-		return c.named(chosen, need)
+		a, _ := accountOf(chosen.Harness)
+		return a, chosen.Model
 	}
 	account, model, known := AccountOf(chosen.Model)
 	if !known {
 		account = c.account()
 	}
-	return c.on(account, model, need)
-}
-
-// Stay returns what goes on with work that a harness has begun, whose conversation no other
-// one knows: the same harness, with the model that was chosen when it runs it, and otherwise
-// with the default one of its account.
-func (c Computer) Stay(id ID, chosen Choice, need Need) (Pick, error) {
-	pick, err := c.For(chosen, need)
-	if err == nil && pick.Harness == id {
-		return pick, nil
-	}
-	return c.named(Choice{Harness: id}, need)
+	return account, model
 }
 
 func (c Computer) named(chosen Choice, need Need) (Pick, error) {
@@ -255,12 +282,18 @@ func (e *NotReadyError) Error() string {
 	return e.Account.Label + " is not connected. Sign in or add an API key in Settings > Models."
 }
 
+// inKeyring is a line of the settings of codex that has it keep its sign-in in the store of
+// the system, where only codex can read it.
+var inKeyring = regexp.MustCompile(`(?m)^\s*cli_auth_credentials_store\s*=\s*["'](keyring|auto)["']`)
+
 // codexSignedIn reports whether codex has a sign-in of the person that still holds. It is
-// in the folder of codex.
+// in the folder of codex, or codex is taken at its word.
 func (c Computer) codexSignedIn() bool {
-	raw, err := os.ReadFile(filepath.Join(cmp.Or(os.Getenv("CODEX_HOME"), filepath.Join(c.Home, ".codex")), "auth.json"))
+	folder := cmp.Or(os.Getenv("CODEX_HOME"), filepath.Join(c.Home, ".codex"))
+	raw, err := os.ReadFile(filepath.Join(folder, "auth.json"))
 	if err != nil {
-		return false
+		settings, err := os.ReadFile(filepath.Join(folder, "config.toml"))
+		return err == nil && inKeyring.Match(settings)
 	}
 	var signIn struct {
 		Tokens struct {

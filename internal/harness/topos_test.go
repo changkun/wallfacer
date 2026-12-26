@@ -74,7 +74,7 @@ func TestToposCredentialRequiredIsOneSentence(t *testing.T) {
 	if !strings.HasSuffix(msg, ".") || strings.Contains(msg, ". ") {
 		t.Errorf("%q is not a single sentence", msg)
 	}
-	for _, want := range []string{"ANTHROPIC_API_KEY", "Settings > Harness"} {
+	for _, want := range []string{"API key for Claude", "Settings > Models"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("%q does not mention %q", msg, want)
 		}
