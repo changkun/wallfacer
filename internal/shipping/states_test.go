@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/shipping"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // host counts the questions. Each takes a second.
@@ -138,6 +139,16 @@ func TestAClosedPageDoesNotWait(t *testing.T) {
 		}
 		first.Wait()
 	})
+}
+
+// It would be in the log as a repository without a commit.
+func TestAClosedPageSaysNothingAboutTheRepository(t *testing.T) {
+	closed, end := context.WithCancel(t.Context())
+	end()
+	_, err := shipping.NewStates(&host{}).Read(closed, testrepo.New(t, "a.txt", "a"), nil, nil, time.Minute)
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("err = %v", err)
+	}
 }
 
 func TestTheAnswerIsForAllWhenTheFirstPageCloses(t *testing.T) {

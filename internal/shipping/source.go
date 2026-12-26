@@ -90,7 +90,17 @@ func BranchOf(folder string) string {
 	return branch
 }
 
+// readGit reads what git knows. When ctx ends before git has answered, that is the
+// error: a question without an answer says nothing about the repository.
 func (s *Source) readGit(ctx context.Context) error {
+	err := s.askGit(ctx)
+	if ended := ctx.Err(); ended != nil {
+		return ended
+	}
+	return err
+}
+
+func (s *Source) askGit(ctx context.Context) error {
 	here := tip(ctx, s.Folder, "refs/heads/"+s.Branch)
 	there := tip(ctx, s.Folder, "refs/remotes/origin/"+s.Branch)
 	// The one that has the commits of both. After the two went apart, what is on
