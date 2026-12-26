@@ -316,22 +316,3 @@ func (s *boardStream) sendProduction(ctx context.Context) error {
 type productionWaits struct {
 	Waits int `json:"waits"`
 }
-
-var failTaskAbout = newFailure(http.StatusUnprocessableEntity, "task_about_invalid",
-	"The task does not say what it is for in a way that Wallfacer can find it again.")
-
-// longestTitle is how much of the title of an error is kept with its task, in characters.
-const longestTitle = 300
-
-// checkAbout refuses what a task cannot be for, and shortens its title. The texts come from
-// another service, so its address can only be a web page.
-func checkAbout(about *store.About) *refusal {
-	if about == nil {
-		return nil
-	}
-	if about.Kind != store.AboutError || about.Source == "" || about.ID == "" || about.URL != "" && !production.IsWebPage(about.URL) {
-		return &refusal{failure: failTaskAbout}
-	}
-	about.Title = sanitize.Truncate(about.Title, longestTitle)
-	return nil
-}

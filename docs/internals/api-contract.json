@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 228,
+  "route_count": 230,
   "routes": [
     {
       "method": "GET",
@@ -894,6 +894,24 @@
       "description": "How the repositories of the workspace say that they ship, and the organization that sees it, where that differs from what is chosen.",
       "tags": [
         "shipping"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/issues",
+      "name": "ListIssues",
+      "description": "The open issues on GitHub of the repositories of the workspace, with the task that was made for each.",
+      "tags": [
+        "tasks"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/issues/text",
+      "name": "GetIssueText",
+      "description": "The prompt of a task for the issue at an address, and what the task is then about.",
+      "tags": [
+        "tasks"
       ]
     },
     {

@@ -1,0 +1,51 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler
+
+import (
+	"net/http"
+	"regexp"
+
+	"latere.ai/x/pkg/sanitize"
+
+	"latere.ai/x/wallfacer/internal/production"
+	"latere.ai/x/wallfacer/internal/store"
+)
+
+var failTaskAbout = newFailure(http.StatusUnprocessableEntity, "task_about_invalid",
+	"The task does not say what it is for in a way that Wallfacer can find it again.")
+
+// longestTitle is how much of the title of an error or an issue is kept with its task, in
+// characters.
+const longestTitle = 300
+
+// checkAbout refuses what a task cannot be for, and shortens its title. The texts come from
+// another service, so its address can only be a web page.
+func checkAbout(about *store.About) *refusal {
+	if about == nil {
+		return nil
+	}
+	if !names(about) || about.URL != "" && !production.IsWebPage(about.URL) {
+		return &refusal{failure: failTaskAbout}
+	}
+	about.Title = sanitize.Truncate(about.Title, longestTitle)
+	return nil
+}
+
+// The repository and the number of an issue get into the message of a commit.
+var (
+	repositoryName = regexp.MustCompile(`^[\w.-]+/[\w.-]+$`)
+	issueNumber    = regexp.MustCompile(`^[1-9][0-9]{0,17}$`)
+)
+
+// names reports whether what a task is for can be found again.
+func names(about *store.About) bool {
+	switch about.Kind {
+	case store.AboutError:
+		return about.Source != "" && about.ID != "" && !about.Closes
+	case store.AboutIssue:
+		return repositoryName.MatchString(about.Source) && issueNumber.MatchString(about.ID)
+	}
+	return false
+}

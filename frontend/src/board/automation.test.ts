@@ -56,8 +56,8 @@ describe('the automation', () => {
   });
 
   it('has a switch for the checks and one for the reviews of a repository on GitHub', async () => {
-    openWorkspace('one', ['/srv/app'], { ...on('repair'), on_github: true });
-    const server = serve({ 'PUT /automation': aWorkspace('one', ['/srv/app'], { ...on('repair', 'revise'), on_github: true }) });
+    openWorkspace('one', ['/srv/app'], { ...on('repair'), github: ['https://github.com/acme/app'] });
+    const server = serve({ 'PUT /automation': aWorkspace('one', ['/srv/app'], { ...on('repair', 'revise'), github: ['https://github.com/acme/app'] }) });
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
     expect(switches()).toEqual(['Implement', 'Test', 'Review', 'Submit', 'Catch up', 'Repair', 'Revise']);

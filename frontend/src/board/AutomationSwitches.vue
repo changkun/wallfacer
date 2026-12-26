@@ -14,7 +14,7 @@ const workspace = useOpenWorkspaceStore();
 const automation = useAutomation();
 const possible = computed(() => AUTOMATION.filter(({ id }) => {
   if (id === 'review') return config.server?.review_supported !== false; // not on every system
-  if (id === 'repair' || id === 'revise') return workspace.state?.on_github;
+  if (id === 'repair' || id === 'revise') return !!workspace.state?.github?.length;
   return true;
 }));
 const saving = useAction(async (id: Automation, on: boolean) => {

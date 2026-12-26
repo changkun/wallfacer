@@ -152,5 +152,5 @@ func TestAutomation_ItsSwitchesForTheHostAreKept(t *testing.T) {
 	if s := ws.Switches(); s.Repair == nil || !*s.Repair || s.Revise == nil || !*s.Revise {
 		t.Errorf("stored: %+v", s)
 	}
-	wantReply(t, f.do(http.MethodGet, "", ""), http.StatusOK, `"on_github":true`)
+	wantReply(t, f.do(http.MethodGet, "", ""), http.StatusOK, `"github":["`+f.gh.URL+`/o/r"]`)
 }

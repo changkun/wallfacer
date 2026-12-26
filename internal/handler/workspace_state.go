@@ -6,7 +6,6 @@ package handler
 import (
 	"context"
 	"net/http"
-	"slices"
 
 	"latere.ai/x/pkg/httpjson"
 
@@ -21,10 +20,11 @@ import (
 //
 //ts:export WorkspaceState
 type workspaceState struct {
-	Workspace     workspaceDTO         `json:"workspace"`
-	ParallelLimit int                  `json:"parallel_limit"` // how many of its tasks run at once, 0 for any number
-	Automation    automationSwitches   `json:"automation"`
-	OnGitHub      bool                 `json:"on_github"` // one of its repositories is there
+	Workspace     workspaceDTO       `json:"workspace"`
+	ParallelLimit int                `json:"parallel_limit"` // how many of its tasks run at once, 0 for any number
+	Automation    automationSwitches `json:"automation"`
+	// GitHub has the pages of its repositories there.
+	GitHub        []string             `json:"github"`
 	WatcherHealth []watcherHealthEntry `json:"watcher_health"`
 	PayloadLimits store.PayloadLimits  `json:"payload_limits"`
 }
@@ -35,7 +35,7 @@ func (b *Board) GetWorkspace(w http.ResponseWriter, r *http.Request) {
 	state := workspaceState{
 		Workspace:     b.workspaceDTO(r, b.record()),
 		Automation:    b.automationSwitches(),
-		OnGitHub:      slices.ContainsFunc(b.Folders(), func(folder string) bool { return b.remoteOf(folder) != nil }),
+		GitHub:        b.pagesOnGitHub(),
 		WatcherHealth: make([]watcherHealthEntry, 0, len(b.breakers)),
 		PayloadLimits: b.store.GetPayloadLimits(),
 	}

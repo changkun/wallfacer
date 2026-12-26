@@ -173,6 +173,8 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"PreviewOutput": {board: (*handler.Board).PreviewOutput},
 
 		// What the users of the app have. The keys of its sources are on this computer.
+		"ListIssues":         {board: (*handler.Board).ListIssues},
+		"GetIssueText":       {board: (*handler.Board).GetIssueText},
 		"GetProduction":      {board: (*handler.Board).GetProduction},
 		"ConnectProduction":  {board: (*handler.Board).ConnectProduction, needsFolder: true},
 		"ForgetProduction":   {board: (*handler.Board).ForgetProduction},

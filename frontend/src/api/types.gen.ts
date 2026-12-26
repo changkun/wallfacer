@@ -865,6 +865,37 @@ export interface Invitation {
   ends: string;
 }
 
+/**
+ * issueList has what there is to do in the repositories of a workspace, by those who write
+ * issues there. Those of the person come first, then the last changed.
+ */
+export interface IssueList {
+  issues: IssueNote[] | null;
+  /** Unread has the repositories whose issues could not be read. */
+  unread: string[] | null;
+}
+
+/** issueNote is an issue as the list shows it. */
+export interface IssueNote {
+  /** "owner/name" */
+  repository: string;
+  number: number;
+  title: string;
+  url: string;
+  author: string;
+  /** the person is to do it */
+  mine: boolean;
+  updated_at: string;
+  /** Task is the last one that was made for it, or null. */
+  task: ShippingTask | null;
+}
+
+/** issueText is what a task for an issue begins with. */
+export interface IssueText {
+  about: TaskAbout;
+  prompt: string;
+}
+
 /** joinedAs is a server that this computer has joined, and whom it acts for there. */
 export interface JoinedServer {
   /** its address */
@@ -2878,7 +2909,10 @@ export interface Task {
  */
 export interface TaskAbout {
   kind: TaskAboutKind;
-  /** Source and ID name it: the source in production and the error there. */
+  /**
+   * Source and ID name it: the source in production and the error there, or the
+   * repository, as "owner/name", and the number of the issue.
+   */
   source: string;
   id: string;
   /**
@@ -2887,10 +2921,12 @@ export interface TaskAbout {
    */
   title: string;
   url: string;
+  /** Closes reports that the issue is resolved when the work gets onto the default branch. */
+  closes?: boolean;
 }
 
 /** AboutKind is what sort of thing a task is for. */
-export type TaskAboutKind = 'error';
+export type TaskAboutKind = 'error' | 'issue';
 
 /**
  * TaskCommit preserves a commit as first observed, before an agent amend,
@@ -3338,8 +3374,8 @@ export interface WorkspaceState {
   /** how many of its tasks run at once, 0 for any number */
   parallel_limit: number;
   automation: AutomationSwitches;
-  /** one of its repositories is there */
-  on_github: boolean;
+  /** GitHub has the pages of its repositories there. */
+  github: string[] | null;
   watcher_health: WatcherHealth[] | null;
   payload_limits: PayloadLimits;
 }

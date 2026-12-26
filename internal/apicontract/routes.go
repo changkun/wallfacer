@@ -604,6 +604,16 @@ var Routes = []Route{
 		Tags:        []string{"shipping"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/issues", Name: "ListIssues",
+		Description: "The open issues on GitHub of the repositories of the workspace, with the task that was made for each.",
+		Tags:        []string{"tasks"},
+	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/issues/text", Name: "GetIssueText",
+		Description: "The prompt of a task for the issue at an address, and what the task is then about.",
+		Tags:        []string{"tasks"},
+	},
+	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/production", Name: "GetProduction",
 		Description: "What is wrong with the released app, as the sources of the workspace say it: with the release and the tasks that it can come from, and the task that repairs it.",
 		Tags:        []string{"production"},
