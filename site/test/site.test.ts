@@ -15,7 +15,7 @@ let pages: Map<string, string>;
 beforeAll(async () => {
   out = await mkdtemp(join(tmpdir(), 'wallfacer-site-'));
   pages = await build(out);
-});
+}, 60_000); // the limit of a test is too short for it on a computer with much to do
 afterAll(() => rm(out, { recursive: true, force: true }));
 
 describe('the built site', () => {
