@@ -23,12 +23,10 @@ import (
 	"latere.ai/x/wallfacer/internal/backup"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
+	"latere.ai/x/wallfacer/internal/testenv"
 )
 
-func TestMain(m *testing.M) {
-	keyring.MockInit() // a test touches no keyring of the system
-	os.Exit(m.Run())
-}
+func TestMain(m *testing.M) { os.Exit(testenv.RunIsolated(m)) }
 
 // kept are files that cannot be made again.
 var kept = map[string]string{

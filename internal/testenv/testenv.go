@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 // Package testenv runs a package's tests with the per-user directories pointed
-// at a fresh temporary directory and the coding-agent CLIs hidden from PATH, so
-// tests never touch the user's real sign-in or configuration and never launch
-// a real agent.
+// at a fresh temporary directory, a keyring of their own in place of the one of the
+// system, and the coding-agent CLIs hidden from PATH, so tests never touch the
+// user's real sign-in, keys or configuration and never launch a real agent.
 //
 // Code under test resolves per-user locations from the environment: the latere
 // sign-in token at <os.UserConfigDir>/latere/token.json, which is shared with
@@ -40,6 +40,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/zalando/go-keyring"
 
 	"latere.ai/x/wallfacer/internal/harness"
 )
@@ -120,6 +122,7 @@ func RunIsolated(m *testing.M) int {
 	if runtime.GOOS == "windows" {
 		forgetOpenedFiles()
 	}
+	keyring.MockInit() // the one of the system belongs to no home
 	return runIsolated(m.Run, os.Stderr)
 }
 

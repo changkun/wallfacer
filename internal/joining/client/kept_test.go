@@ -10,13 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zalando/go-keyring"
+	"latere.ai/x/wallfacer/internal/testenv"
 )
 
-func TestMain(m *testing.M) {
-	keyring.MockInit() // a test touches no keyring of the system
-	os.Exit(m.Run())
-}
+func TestMain(m *testing.M) { os.Exit(testenv.RunIsolated(m)) }
 
 func TestKept(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "new") // before the first `wallfacer run`
