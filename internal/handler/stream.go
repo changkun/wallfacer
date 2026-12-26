@@ -22,6 +22,7 @@ import (
 //	counts        how many tasks are at work and waiting in every workspace of
 //	              the viewer, this one included
 //	previews      the previews of the workspace, all of them
+//	production    {"waits"}, how many errors in production wait for the person
 //	heartbeat     nothing has happened
 //
 // A client that connects again with the id of the last event it received, in
@@ -42,6 +43,8 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 	defer b.boards.changed.UnsubscribeWake(elsewhere)
 	previews, unwatch := b.runner.Previews().Watch()
 	defer unwatch()
+	wrong, ignore := b.production.Watch()
+	defer ignore()
 
 	s := boardStream{
 		Board: b, out: stream, viewer: principalFromRequest(r),
@@ -56,6 +59,9 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 	if err := s.sendPreviews(r.Context()); err != nil {
 		return
 	}
+	if err := s.sendProduction(r.Context()); err != nil {
+		return
+	}
 
 	keepalive := time.NewTicker(constants.SSEKeepaliveInterval)
 	defer keepalive.Stop()
@@ -68,11 +74,16 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 			if !ok { // too slow for the changes; the client connects again
 				return
 			}
-			err = s.change(delta)
+			// A task can be for an error, which waits no more then.
+			if err = s.change(delta); err == nil {
+				err = s.sendProduction(r.Context())
+			}
 		case <-changed:
 			err = s.sendCounts(r.Context())
 		case <-previews:
 			err = s.sendPreviews(r.Context())
+		case <-wrong:
+			err = s.sendProduction(r.Context())
 		case <-keepalive.C:
 			err = stream.Heartbeat()
 		}

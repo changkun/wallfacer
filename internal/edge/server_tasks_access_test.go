@@ -103,6 +103,8 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 		"GetDay":              "TestDay_OfAnotherPersonIsHidden",
 		"PreviewOutput":       "TestPreviewsOfTasksThatTheViewerSees",
 		"GetShipping":         "TestShippingPage_TasksOfAnotherPersonAreHidden",
+		"GetProduction":       "TestProduction_TasksOfAnotherPersonAreHidden",
+		"GetProductionError":  "TestProduction_TasksOfAnotherPersonAreHidden",
 		"ListAgentSessions":   "TestRoutes_TaskOfAnotherPerson",
 		"GetAgentMessages":    "TestRoutes_TaskOfAnotherPerson",
 		"StreamAgentMessages": "TestRoutes_TaskOfAnotherPerson",

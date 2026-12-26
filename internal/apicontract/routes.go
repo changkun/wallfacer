@@ -604,6 +604,31 @@ var Routes = []Route{
 		Tags:        []string{"shipping"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/production", Name: "GetProduction",
+		Description: "What is wrong with the released app, as the sources of the workspace say it: with the release and the tasks that it can come from, and the task that repairs it.",
+		Tags:        []string{"production"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/production/sources", Name: "ConnectProduction",
+		Description: "Connect an address, Sentry or a command that says what is wrong. It is asked once before it is kept, and no answer has its key.",
+		Tags:        []string{"production"},
+	},
+	{
+		Method: http.MethodDelete, Pattern: InWorkspace + "/production/sources/{source}", Name: "ForgetProduction",
+		Description: "Take a source away, with its key.",
+		Tags:        []string{"production"},
+	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/production/sources/{source}/errors/{error}", Name: "GetProductionError",
+		Description: "All that is known about an error, with the prompt of a task that repairs it.",
+		Tags:        []string{"production"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/production/sources/{source}/errors/{error}/aside", Name: "PutErrorAside",
+		Description: "Hide an error until it happens in a newer release.",
+		Tags:        []string{"production"},
+	},
+	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/previews/proposals", Name: "FindPrograms",
 		Description: "The programs that the repositories of the workspace say they have. None runs before it is saved with the workspace and started.",
 		Tags:        []string{"previews"},

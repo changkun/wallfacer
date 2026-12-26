@@ -49,8 +49,8 @@ const checksTake = 2 * time.Hour
 
 // wishes is what the person wants to be told while they do not look.
 type wishes struct {
-	waiting, failing bool
-	day              envconfig.Morning
+	waiting, failing, production bool
+	day                          envconfig.Morning
 }
 
 func readWishes(envFile string) wishes {
@@ -58,7 +58,7 @@ func readWishes(envFile string) wishes {
 	if err != nil {
 		logger.Handler.Warn("nobody is told what work needs, because the settings cannot be read", "error", err)
 	}
-	return wishes{waiting: cfg.NotifyWaiting, failing: cfg.NotifyFailing, day: cfg.NotifyDay}
+	return wishes{waiting: cfg.NotifyWaiting, failing: cfg.NotifyFailing, production: cfg.NotifyProduction, day: cfg.NotifyDay}
 }
 
 // SetCrier has the person told over say when work needs them. Without it nobody is,

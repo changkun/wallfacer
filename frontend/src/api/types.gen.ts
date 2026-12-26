@@ -588,6 +588,8 @@ export interface EnvConfig {
   notify_waiting: boolean;
   /** and when a branch fails */
   notify_failing: boolean;
+  /** and when something is wrong in production */
+  notify_production: boolean;
   /** and of their day, at this time */
   notify_day: Morning;
 }
@@ -1361,6 +1363,138 @@ export interface PreviewProgram {
   end?: PreviewEnd;
   /** of the exit, once the program has ended by itself */
   code?: number;
+}
+
+/**
+ * A Production is how the released app does, and what its errors have to do with releases
+ * and tasks.
+ */
+export interface Production {
+  sources: ProductionSourceState[] | null;
+  /**
+   * Errors are those to look at: what needs a repair first, then what is in work, then
+   * what is gone.
+   */
+  errors: ProductionError[] | null;
+  /** Older began before their source was connected, or were put aside. */
+  older: ProductionError[] | null;
+}
+
+/** ErrorNote is an error with where it comes from and what becomes of it. */
+export interface ProductionError {
+  /** the ID of it */
+  source: string;
+  fault: ProductionFault;
+  /** Since is the release that it came with, or null when that is not known. */
+  since: ProductionSince | null;
+  /**
+   * Tasks are those whose work can be the reason. It is one when Likely is true, because
+   * it wrote the line of code that the error names.
+   */
+  tasks: ShippingTask[] | null;
+  likely: boolean;
+  /** null when no task is for it */
+  repair: ProductionRepair | null;
+  aside: boolean;
+}
+
+/** productionError is an error with the prompt of a task that repairs it. */
+export interface ProductionErrorDetails extends ProductionError {
+  prompt: string;
+}
+
+/**
+ * A Fault is something that is wrong in production. The console calls it an error.
+ *
+ * Its texts were written by strangers: an error can hold what a user has typed.
+ */
+export interface ProductionFault {
+  /** unique within its source */
+  id: string;
+  title: string;
+  /** At are the places in the code as "file:line", the innermost first. */
+  at: string[] | null;
+  /** how often it happened, or 0 when nobody counts */
+  count: number;
+  /** how many it happened to, or 0 when that is not known */
+  people: number;
+  first: string;
+  last: string;
+  /** Release is what the source calls the first version that has it, or empty. */
+  release: string;
+  /** its page at the source, or empty */
+  url: string;
+}
+
+/** A Kind is what a source is. */
+export type ProductionKind = 'address' | 'command' | 'sentry';
+
+/** A Problem is why a source does not say what is wrong. */
+export type ProductionProblem = 'failed' | 'limited' | 'no_answer' | 'no_command' | 'not_found' | 'not_read' | 'refused' | 'too_slow';
+
+/** Repair says how far the work of a task is that is for an error. */
+export interface ProductionRepair {
+  task: ShippingTask;
+  stage: ProductionStage;
+  /**
+   * Tag is the version that the work came with, and At when that was. Both are empty
+   * before the release, and Tag where each landing is one.
+   */
+  tag: string;
+  at: string | null;
+}
+
+/** Since is a release: a version, or the work that landed where each landing is one. */
+export interface ProductionSince {
+  /** the name of it, or empty when no repository has this version */
+  repository: string;
+  tag: string;
+  /** the title of the work, or empty with a tag */
+  landing: string;
+}
+
+/** A Source says what is wrong in production. The key of a service is not part of it. */
+export interface ProductionSource {
+  id: string;
+  kind: ProductionKind;
+  /**
+   * Address is what has to answer, or the server of a service. It is empty for the
+   * public one.
+   */
+  address?: string;
+  /**
+   * Organization is the name of it in the address of the service. Project and
+   * Environment are optional and narrow it.
+   */
+  organization?: string;
+  project?: string;
+  environment?: string;
+  /** Command runs in Folder, which is a folder of the workspace. */
+  command?: string;
+  folder?: string;
+  /** Since is when it was connected. What was wrong before is not new. */
+  since: string;
+}
+
+/** SourceState is a source with whether it answers. */
+export interface ProductionSourceState {
+  source: ProductionSource;
+  /**
+   * KnownAt is from when its last answer is, and null without one. Problem says why there
+   * is none, or no newer one.
+   */
+  known_at: string | null;
+  problem?: ProductionProblem;
+  /** the end of what its command printed when it failed */
+  said: string;
+}
+
+/** RepairStage is how far the repair of an error is. */
+export type ProductionStage = 'back' | 'gone' | 'in_work' | 'landed' | 'released';
+
+/** productionWaits is the event "production" of the board. */
+export interface ProductionWaits {
+  waits: number;
 }
 
 /** A Profile is who is signed in, and where they belong. */
@@ -2635,6 +2769,8 @@ export interface Task {
    * The note may have been deleted since.
    */
   note_id?: string;
+  /** About is what outside of this computer the task is for, or nil. */
+  about?: TaskAbout;
   /**
    * DependsOn lists UUIDs of tasks whose work must all have landed
    * before this task is eligible for auto-promotion.
@@ -2735,6 +2871,26 @@ export interface Task {
   review_headline?: string;
   review_session_dir?: string;
 }
+
+/**
+ * About names something outside of this computer that a task is for, so that what becomes
+ * of the task can be shown where the thing is.
+ */
+export interface TaskAbout {
+  kind: TaskAboutKind;
+  /** Source and ID name it: the source in production and the error there. */
+  source: string;
+  id: string;
+  /**
+   * Title and URL are how it was called when the task was made, and its page, which can be
+   * empty.
+   */
+  title: string;
+  url: string;
+}
+
+/** AboutKind is what sort of thing a task is for. */
+export type TaskAboutKind = 'error';
 
 /**
  * TaskCommit preserves a commit as first observed, before an agent amend,

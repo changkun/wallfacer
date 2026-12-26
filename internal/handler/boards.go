@@ -192,14 +192,17 @@ func (h *Handler) closeIdle(now time.Time) {
 }
 
 // closeBoard closes the board of a workspace that is being deleted. The requests
-// about it end.
-func (h *Handler) closeBoard(id string, _ *store.Store) {
+// about it end, and the keys of its sources are deleted, which are not among its data.
+func (h *Handler) closeBoard(id string, tasks *store.Store) {
 	h.boards.mu.Lock()
 	slot, ok := h.boards.slots[id]
 	delete(h.boards.slots, id)
 	h.boards.mu.Unlock()
 	if ok {
 		slot.close()
+	}
+	if err := h.sourcesIn(context.Background(), tasks.DataDir()).ForgetKeys(); err != nil {
+		logger.Handler.Warn("the key of a source of a deleted workspace is still here", "workspace", id, "error", err)
 	}
 }
 

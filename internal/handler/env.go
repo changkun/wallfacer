@@ -140,9 +140,10 @@ type envConfigResponse struct {
 	ReviewCostCap        int                                  `json:"review_cost_cap"`
 	OversightInterval    int                                  `json:"oversight_interval"`
 	ArchivedTasksPerPage int                                  `json:"archived_tasks_per_page"`
-	NotifyWaiting        bool                                 `json:"notify_waiting"` // tells the person when a task waits for them
-	NotifyFailing        bool                                 `json:"notify_failing"` // and when a branch fails
-	NotifyDay            envconfig.Morning                    `json:"notify_day"`     // and of their day, at this time
+	NotifyWaiting        bool                                 `json:"notify_waiting"`    // tells the person when a task waits for them
+	NotifyFailing        bool                                 `json:"notify_failing"`    // and when a branch fails
+	NotifyProduction     bool                                 `json:"notify_production"` // and when something is wrong in production
+	NotifyDay            envconfig.Morning                    `json:"notify_day"`        // and of their day, at this time
 }
 
 // sandboxTestResponse is the JSON body returned after running a sandbox
@@ -239,6 +240,7 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 		ArchivedTasksPerPage: archivedTasksPerPage,
 		NotifyWaiting:        cfg.NotifyWaiting,
 		NotifyFailing:        cfg.NotifyFailing,
+		NotifyProduction:     cfg.NotifyProduction,
 		NotifyDay:            cfg.NotifyDay,
 	})
 }
@@ -409,6 +411,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		TerminalEnabled      *bool                                `json:"terminal_enabled"`
 		NotifyWaiting        *bool                                `json:"notify_waiting"`
 		NotifyFailing        *bool                                `json:"notify_failing"`
+		NotifyProduction     *bool                                `json:"notify_production"`
 		NotifyDay            *envconfig.Morning                   `json:"notify_day"`
 	}](w, r)
 	if !ok {
@@ -443,6 +446,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		TerminalEnabled:   envBool(req.TerminalEnabled),
 		NotifyWaiting:     envBool(req.NotifyWaiting),
 		NotifyFailing:     envBool(req.NotifyFailing),
+		NotifyProduction:  envBool(req.NotifyProduction),
 	}
 	for _, n := range []envNumber{
 		{"max_parallel_tasks", req.MaxParallelTasks, 1, noMaximum, &updates.MaxParallel},

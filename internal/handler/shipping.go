@@ -322,6 +322,7 @@ func (b *Board) MakeRelease(w http.ResponseWriter, r *http.Request) {
 		failMakingRelease(w, r, err, output)
 		return
 	}
+	b.released.Store(new(time.Now()))
 	httpjson.Write(w, http.StatusOK, shipping.ReleaseResult{Tag: order.Tag, Output: output})
 }
 

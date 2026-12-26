@@ -69,6 +69,8 @@ type Config struct {
 	// that a branch fails.
 	NotifyWaiting bool // WALLFACER_NOTIFY_WAITING
 	NotifyFailing bool // WALLFACER_NOTIFY_FAILING
+	// NotifyProduction does so when something is wrong with the released app.
+	NotifyProduction bool // WALLFACER_NOTIFY_PRODUCTION
 	// When they are told of their day.
 	NotifyDay Morning // WALLFACER_NOTIFY_DAY
 
@@ -120,6 +122,7 @@ var knownKeys = []string{
 	"WALLFACER_TERMINAL_ENABLED",
 	"WALLFACER_NOTIFY_WAITING",
 	"WALLFACER_NOTIFY_FAILING",
+	"WALLFACER_NOTIFY_PRODUCTION",
 	"WALLFACER_NOTIFY_DAY",
 	"WALLFACER_GITHUB_URL",
 	"WALLFACER_GITHUB_CLIENT_ID",
@@ -262,6 +265,8 @@ func Parse(path string) (Config, error) {
 			cfg.NotifyWaiting = ParseBoolFlag(v)
 		case "WALLFACER_NOTIFY_FAILING":
 			cfg.NotifyFailing = ParseBoolFlag(v)
+		case "WALLFACER_NOTIFY_PRODUCTION":
+			cfg.NotifyProduction = ParseBoolFlag(v)
 		case "WALLFACER_NOTIFY_DAY":
 			cfg.NotifyDay = parseMorning(v)
 		}
@@ -383,6 +388,7 @@ type Updates struct {
 	TerminalEnabled      *string
 	NotifyWaiting        *string
 	NotifyFailing        *string
+	NotifyProduction     *string
 	NotifyDay            *string
 	GitHubURL            *string
 	GitHubClientID       *string
@@ -418,6 +424,7 @@ func Update(path string, u Updates) error {
 		"WALLFACER_TERMINAL_ENABLED":        u.TerminalEnabled,
 		"WALLFACER_NOTIFY_WAITING":          u.NotifyWaiting,
 		"WALLFACER_NOTIFY_FAILING":          u.NotifyFailing,
+		"WALLFACER_NOTIFY_PRODUCTION":       u.NotifyProduction,
 		"WALLFACER_NOTIFY_DAY":              u.NotifyDay,
 		"WALLFACER_GITHUB_URL":              u.GitHubURL,
 		"WALLFACER_GITHUB_CLIENT_ID":        u.GitHubClientID,

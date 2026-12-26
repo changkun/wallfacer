@@ -47,6 +47,7 @@ type boardStream struct {
 	sent   int64           // number of the last change the client knows
 	counts []taskCounts    // what it knows of all workspaces
 	apps   []preview.State // what it knows of the previews
+	wrong  *int            // how many errors in production it knows of
 }
 
 // catchUp brings the client up to date: by the changes since the event it

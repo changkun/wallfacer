@@ -106,11 +106,12 @@ func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request) {
 		Title string `json:"title"` // empty: one is made from the prompt
 		taskText
 		taskSettings
+		About *store.About `json:"about"` // what the task is for, or null
 	}](w, r)
 	if !ok {
 		return
 	}
-	if refused := cmp.Or(b.checkText(req.taskText), b.checkSettings(req.taskSettings)); refused != nil {
+	if refused := cmp.Or(b.checkText(req.taskText), b.checkSettings(req.taskSettings), checkAbout(req.About)); refused != nil {
 		refused.answer(w, r)
 		return
 	}
@@ -126,7 +127,7 @@ func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request) {
 	}
 	opts := req.options(r)
 	req.apply(&opts)
-	opts.Title, opts.Files = strings.TrimSpace(req.Title), files
+	opts.Title, opts.Files, opts.About = strings.TrimSpace(req.Title), files, req.About
 	task, err := s.CreateTaskWithOptions(r.Context(), opts)
 	if err != nil {
 		fail(w, r, failTaskNotSaved, err)

@@ -90,6 +90,9 @@ func (b *Board) addTo(ctx context.Context, d *Day, now time.Time) error {
 	for _, t := range b.landedSince(ctx, who, startOfDay(now).AddDate(0, 0, -1)) {
 		d.Landed = append(d.Landed, DayItem{Workspace: b.id, Title: t.Label(), Path: pathOfTask(&t), At: lastLanding(&t)})
 	}
+	if err := b.addProduction(ctx, d); err != nil {
+		return err
+	}
 	list, err := b.Notes().List("")
 	if err != nil {
 		return fmt.Errorf("list the notes: %w", err)

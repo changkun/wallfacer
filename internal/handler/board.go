@@ -5,9 +5,11 @@ package handler
 
 import (
 	"context"
+	"path/filepath"
 	"slices"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/routine"
@@ -15,7 +17,9 @@ import (
 	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/production"
 	"latere.ai/x/wallfacer/internal/schedule"
+	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
@@ -79,6 +83,10 @@ type Board struct {
 	// Guarded by telling.
 	failures map[string]string
 
+	production *production.Desk // the sources that say what is wrong with the released app
+	origins    shipping.Origins
+	released   atomic.Pointer[time.Time] // when the last release was made here
+
 	// routineEngine multiplexes per-routine scheduled fires. Nil until
 	// StartRoutineEngine runs at server start; guarded by routineMu so
 	// tests that reinitialize the engine don't race with reconcile calls.
@@ -123,6 +131,7 @@ func (h *Handler) newBoard(id string, slot *boardSlot) (*Board, error) {
 		ConfigDir:   h.configDir,
 	})
 	b.open, b.shut = context.WithCancel(context.Background())
+	b.production = b.sourcesIn(b.open, filepath.Join(h.workspace.DataDir, b.key))
 	b.restoreSwitches()
 	// No agent is at work before the board is open.
 	if err := b.Notes().Interrupt(); err != nil {
@@ -146,6 +155,7 @@ func (h *Handler) newBoard(id string, slot *boardSlot) (*Board, error) {
 func (b *Board) close() {
 	b.shut()
 	b.watchers.Wait()
+	b.production.Wait()
 	b.agentSession.Stop()
 	b.leave()
 }
@@ -188,6 +198,7 @@ func (b *Board) automate() {
 		b.startHostWatcher(ctx)
 		b.startPostman(ctx)
 		b.startNeedsWatcher(ctx)
+		b.startProductionWatcher(ctx)
 	})
 }
 
@@ -201,7 +212,7 @@ func (b *Board) busy() bool {
 		return true
 	}
 	// It would be opened again at the next look.
-	if b.isShown() {
+	if b.isShown() || b.tellsOfProduction() && b.hasSources() {
 		return true
 	}
 	follows := b.followsFailures()

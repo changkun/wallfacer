@@ -42,6 +42,10 @@ const NeedsInterval = time.Minute
 // work of its tasks. Whoever looks at the shipping page asks more often.
 const HostInterval = 2 * time.Minute
 
+// ProductionInterval is how often it is looked whether a source of errors in production has
+// to be asked again. How old an answer may be depends on what has happened.
+const ProductionInterval = time.Minute
+
 // AutoTestInterval is the polling interval for the auto-test watcher.
 const AutoTestInterval = 30 * time.Second
 

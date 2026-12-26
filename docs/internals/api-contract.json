@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 223,
+  "route_count": 228,
   "routes": [
     {
       "method": "GET",
@@ -894,6 +894,51 @@
       "description": "How the repositories of the workspace say that they ship, and the organization that sees it, where that differs from what is chosen.",
       "tags": [
         "shipping"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/production",
+      "name": "GetProduction",
+      "description": "What is wrong with the released app, as the sources of the workspace say it: with the release and the tasks that it can come from, and the task that repairs it.",
+      "tags": [
+        "production"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/production/sources",
+      "name": "ConnectProduction",
+      "description": "Connect an address, Sentry or a command that says what is wrong. It is asked once before it is kept, and no answer has its key.",
+      "tags": [
+        "production"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "pattern": "/api/o/{org}/w/{workspace}/production/sources/{source}",
+      "name": "ForgetProduction",
+      "description": "Take a source away, with its key.",
+      "tags": [
+        "production"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/production/sources/{source}/errors/{error}",
+      "name": "GetProductionError",
+      "description": "All that is known about an error, with the prompt of a task that repairs it.",
+      "tags": [
+        "production"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/production/sources/{source}/errors/{error}/aside",
+      "name": "PutErrorAside",
+      "description": "Hide an error until it happens in a newer release.",
+      "tags": [
+        "production"
       ]
     },
     {

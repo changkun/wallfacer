@@ -48,6 +48,7 @@ type boardClient struct {
 	counts chan string // what the events said that count the tasks of all workspaces
 	// previews is what the events said of the previews.
 	previews chan string
+	wrong    chan string // and of production
 	hangUp   func()
 }
 
@@ -78,7 +79,7 @@ func (a *api) connect(t *testing.T, query, lastEventID string) *boardClient {
 		a.mux.ServeHTTP(streamedResponse{http.Header{}, sent}, req)
 		_ = sent.Close()
 	}()
-	c := &boardClient{events: make(chan boardEvent, 1024), counts: make(chan string, 1024), previews: make(chan string, 1024)}
+	c := &boardClient{events: make(chan boardEvent, 1024), counts: make(chan string, 1024), previews: make(chan string, 1024), wrong: make(chan string, 1024)}
 	go func() {
 		defer close(c.events)
 		var event boardEvent
@@ -99,6 +100,8 @@ func (a *api) connect(t *testing.T, query, lastEventID string) *boardClient {
 					c.counts <- event.data
 				case "previews":
 					c.previews <- event.data
+				case "production":
+					c.wrong <- event.data
 				case "heartbeat":
 				default:
 					c.events <- event
