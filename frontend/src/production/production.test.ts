@@ -2,7 +2,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { useWaitingErrors } from './waiting';
 import type { ErrorNote, Source, State } from './production';
-import { alerts, control, field, fill, press, Refusal, settle, textIn, wordsOf } from '../../tests/page';
+import { alerts, control, field, fill, openWorkspace, press, Refusal, settle, textIn, wordsOf } from '../../tests/page';
 import { aPage, minutesAgo, openShipping } from '../../tests/shipping';
 
 afterEach(() => { vi.useRealTimers(); });
@@ -29,6 +29,8 @@ function on(part: string): string {
   if (!found) throw new Error(`there is no ${part}`);
   return wordsOf(found);
 }
+/** The names of the buttons that can be seen, without those that open a line. */
+const buttons = () => [...document.querySelectorAll('button')].map(wordsOf);
 const FAULT = '/production/sources/s1/errors/71';
 
 test('an error names the release and the task that it came with', async () => {
@@ -59,6 +61,37 @@ test('says what becomes of the repair', async () => {
   ]);
   // Only the one that came back needs another task.
   expect([...document.querySelectorAll('button')].filter((b) => wordsOf(b) === 'Fix it')).toHaveLength(1);
+});
+
+test('names more than one task without a choice of one', async () => {
+  const both = [report, { id: 't2', title: 'Smaller menus' }];
+  await open(at({ errors: [anError({ tasks: both })] }));
+  expect(on('In production')).toContain('Since v0.8.0, which has 2 tasks');
+  await press('Details of TypeError: total is undefined: Since v0.8.0, which has 2 tasks');
+  expect(on('In production')).toContain('The release has Weekly report, Smaller menus');
+  // Nobody knows which of them would have to go.
+  expect(buttons()).not.toContain('Take back');
+  expect(buttons()).toContain('Not now');
+});
+
+test('says once from which work an error is, when each landing is a release', async () => {
+  await open(at({ errors: [anError({ since: { repository: '', tag: '', landing: 'Weekly report' }, tasks: [report], likely: true })] }));
+  expect(on('In production')).toContain('Since “Weekly report”');
+  expect(on('In production')).not.toContain('probably from');
+});
+
+test('an error that somebody works on cannot be put aside', async () => {
+  await open(at({ errors: [anError({ repair: { task: { id: 't2', title: 'Total' }, stage: 'in_work', tag: '', at: null } })] }));
+  await press('Details of TypeError: total is undefined: “Total” is for it');
+  expect(on('In production')).toContain('Its repair is Total');
+  expect(buttons()).not.toContain('Not now');
+});
+
+test('an older error can become a task as well', async () => {
+  await open(at({ older: [anError()] }), { [`GET ${FAULT}`]: { ...anError(), prompt: 'Repair it.' } });
+  await press('1 older');
+  await press('Fix it');
+  expect(textIn(field('What the agent should do'))).toBe('Repair it.');
 });
 
 test('a task that repairs an error is read before an agent gets it', async () => {
@@ -116,6 +149,25 @@ test('says that all is well, and which source does not answer', async () => {
   await open(at({ sources: [{ source: address, known_at: minutesAgo(1), said: '' }, { source: sentry, known_at: minutesAgo(120), problem: 'refused', said: '' }] }));
   expect(on('In production')).toContain('tally.example answers.');
   expect(on('In production')).toContain('Sentry, acme: The key is not accepted any more. What is here is from 2h ago.');
+});
+
+test('does not say that an address answers when nobody knows', async () => {
+  await open(at({ sources: [{ source: address, known_at: minutesAgo(9), problem: 'no_answer', said: '' }] }));
+  expect(on('In production')).toContain('tally.example:');
+  expect(on('In production')).not.toContain('tally.example answers.');
+});
+
+test('the errors of one workspace are not shown in another', async () => {
+  let answer: () => unknown = () => at({ errors: [anError()] });
+  await openShipping(aPage(), { 'GET /production': () => answer() });
+  useWaitingErrors().count = 1;
+  await settle();
+  expect(on('In production')).toContain('TypeError: total is undefined');
+  answer = () => new Promise(() => {}); // the other one has no answer yet
+  openWorkspace('two');
+  expect(useWaitingErrors().count).toBe(0);
+  await settle();
+  expect(document.body.textContent).not.toContain('TypeError: total is undefined');
 });
 
 test('a source is connected from the page', async () => {
