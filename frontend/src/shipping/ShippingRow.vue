@@ -38,8 +38,9 @@ const open = ref(false);
   display: grid;
   grid-template-columns: 16px minmax(0, 1.2fr) 72px minmax(0, 1.4fr) auto;
   align-items: center;
+  /* Of the line itself, so that it stays where it is when something opens below it. */
+  grid-template-rows: minmax(34px, auto);
   gap: 0 10px;
-  min-height: 34px;
   padding: 0 10px;
   border-radius: var(--r-sm);
   font-size: var(--fs-base);
@@ -125,6 +126,7 @@ a.ship-row__mark:hover {
 @media (max-width: 600px) {
   .ship-row {
     grid-template-columns: 16px minmax(0, 1fr) auto;
+    grid-template-rows: none;
     padding: 6px 8px;
   }
   .ship-row .ship-row__mark {
