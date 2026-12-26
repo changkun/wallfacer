@@ -161,7 +161,8 @@ type openSound struct {
 func (f Folder) openSound(id string) (*openSound, error) {
 	o := &openSound{}
 	for i, s := range sides {
-		file, err := os.Open(f.soundPath(id, s.file()))
+		// Windows deletes a file that is being read only when it was opened like this.
+		file, err := os.OpenInRoot(f.soundPath(id, ""), s.file())
 		if errors.Is(err, os.ErrNotExist) {
 			o.samples[i] = io.NewSectionReader(nil, 0, 0)
 			continue

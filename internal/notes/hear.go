@@ -100,7 +100,7 @@ func (f Folder) Hear(ctx context.Context, id string, l speech.Listener, hint spe
 	}
 	if err == nil {
 		err = h.listen(ctx)
-		h.sound.close() // Windows deletes no file that is open
+		h.sound.close() // some disks delete no file that is open
 	}
 	if err == nil {
 		err = h.finish(keep)
