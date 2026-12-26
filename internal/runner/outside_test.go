@@ -87,17 +87,21 @@ func runFakeAgent(dir string) int {
 	if err != nil {
 		return fail(err)
 	}
-	// A test may be waiting for the record, so it appears as a whole.
+	line := strings.Join(os.Args[1:], " ")
+	i := slices.IndexFunc(rules, func(r rule) bool { return strings.Contains(line, r.Match) })
+	n := 0
+	if i >= 0 {
+		n = claim(dir, fmt.Sprintf("rule-%d", i))
+	}
+	// A test may be waiting for the record, so it appears as a whole. The test can stop this
+	// agent from then on, and the next one must not get the same reply.
 	name := filepath.Join(dir, fmt.Sprintf("launch-%03d", claim(dir, "launch")))
 	if err := errors.Join(os.WriteFile(name, record, 0o600), os.Rename(name, name+".json")); err != nil {
 		return fail(err)
 	}
-	line := strings.Join(os.Args[1:], " ")
-	i := slices.IndexFunc(rules, func(r rule) bool { return strings.Contains(line, r.Match) })
 	if i < 0 {
 		return fail(fmt.Errorf("no rule for %q", line))
 	}
-	n := claim(dir, fmt.Sprintf("rule-%d", i))
 	if n >= len(rules[i].Replies) {
 		return fail(fmt.Errorf("no reply left for %q", rules[i].Match))
 	}
