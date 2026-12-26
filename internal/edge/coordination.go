@@ -95,8 +95,8 @@ func loadOptIn(path, configured string) bool {
 // share spec comments. It returns the gate so the settings layer can toggle
 // opt-in. The connector always runs, and dials nothing unless there is a server
 // with a login and the user has not opted out: any of these can come while the
-// program runs.
-func startCoordination(ctx context.Context, h *handler.Handler, configDir, envFile, version string, wsMgr *workspace.Manager, a account, settings serverSettings) *coordinationGate {
+// program runs. loop runs what works until ctx ends.
+func startCoordination(ctx context.Context, loop func(func(context.Context)), h *handler.Handler, configDir, envFile, version string, wsMgr *workspace.Manager, a account, settings serverSettings) *coordinationGate {
 	relay := handler.NewCommentRelay()
 	h.SetCommentRelay(relay)
 	gate := &coordinationGate{
@@ -148,8 +148,8 @@ func startCoordination(ctx context.Context, h *handler.Handler, configDir, envFi
 		return err
 	})
 	h.SetTeam(ctx, teamOver(gate, connector, begun))
-	go connector.Run(ctx)
-	go announceWorkspaceChanges(ctx, wsMgr, connector)
+	loop(connector.Run)
+	loop(func(ctx context.Context) { announceWorkspaceChanges(ctx, wsMgr, connector) })
 	return gate
 }
 

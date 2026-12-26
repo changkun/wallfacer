@@ -43,14 +43,37 @@ func TestShutdown_NoBoardOutlivesTheServer(t *testing.T) {
 	testwait.Closed(t, gone)
 }
 
+// TestShutdown_WaitsForAllThatTheServerStarted has a server run and looks for what it
+// started with nobody who waits for its end. That could still write after the server has
+// left its folder to another one.
+func TestShutdown_WaitsForAllThatTheServerStarted(t *testing.T) {
+	s := newWorkspaceServer(t)
+	s.start()
+	for goroutine := range strings.SplitSeq(goroutines(), "\n\n") {
+		// What a group of goroutines starts says so instead.
+		if strings.Contains(goroutine, "created by latere.ai/x/wallfacer/internal/edge.start") || strings.Contains(goroutine, "created by latere.ai/x/wallfacer/internal/edge.Start") {
+			t.Errorf("nobody waits for the end of\n%s", goroutine)
+		}
+	}
+	s.sc.Shutdown()
+	for _, loop := range []string{"DeleteDueSound", "agenda.mornings", "agenda.follow", "(*Accounts).Run", "(*Keeper).Run", "(*Connector).Run"} {
+		if strings.Contains(goroutines(), loop) {
+			t.Errorf("%s works after the server has stopped", loop)
+		}
+	}
+}
+
 // boardGoroutines counts the goroutines that work for an open workspace. Tests
 // that build a handler without a server may leave some running.
-func boardGoroutines() int {
+func boardGoroutines() int { return strings.Count(goroutines(), "internal/handler.(*Board).") }
+
+// goroutines returns the stacks of all goroutines, with an empty line between two.
+func goroutines() string {
 	stacks := make([]byte, 1<<20)
 	for {
 		n := runtime.Stack(stacks, true)
 		if n < len(stacks) {
-			return strings.Count(string(stacks[:n]), "internal/handler.(*Board).")
+			return string(stacks[:n])
 		}
 		stacks = make([]byte, 2*len(stacks))
 	}

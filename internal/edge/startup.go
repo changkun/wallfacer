@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -79,16 +80,19 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), shutdownSignals...)
+	loops := new(sync.WaitGroup)
+	loop := func(run func(context.Context)) { loops.Go(func() { run(ctx) }) }
 	defer func() {
 		if err != nil {
 			stop()
 			r.Shutdown()
+			loops.Wait()
 		}
 	}()
 	prepareStores(ctx, wsMgr, r)
-	go r.KeepLine(ctx)
-	go r.StartWorktreeGC(ctx)
-	go r.StartWorktreeHealthWatcher(ctx)
+	loop(r.KeepLine)
+	loop(r.StartWorktreeGC)
+	loop(r.StartWorktreeHealthWatcher)
 
 	h := handler.NewHandler(wsMgr, r, configDir, reg)
 	defer func() {
@@ -119,7 +123,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	e.backups = backupRoutes{backup.NewKeeper(
 		backup.Place{Config: configDir, Data: cfg.DataDir, EnvFile: cfg.EnvFile}, cmp.Or(cfg.Version, "dev"), e.agenda.tellNoBackup,
 	)}
-	e.sharing = startCoordination(ctx, h, configDir, cfg.EnvFile, cmp.Or(cfg.Version, "dev"), wsMgr, signIn, settings)
+	e.sharing = startCoordination(ctx, loop, h, configDir, cfg.EnvFile, cmp.Or(cfg.Version, "dev"), wsMgr, signIn, settings)
 
 	// A task that used up its context will not get further on its own, so
 	// starting the next ones would spend the budget without progress.
@@ -129,10 +133,10 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 		}
 	})
 	h.StartAutomation(ctx)
-	go e.agenda.follow(ctx)
-	go e.agenda.mornings(ctx)
-	go connected.accounts.Run(ctx)
-	go h.DeleteDueSound(ctx)
+	loop(e.agenda.follow)
+	loop(e.agenda.mornings)
+	loop(connected.accounts.Run)
+	loop(h.DeleteDueSound)
 	registerMetrics(reg, wsMgr, r)
 
 	ln, port, err := listen(ctx, cfg.Addr)
@@ -144,7 +148,8 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	e.account.strayRedirect = strayRedirect(signIn, cfg.Addr, port)
 
 	mux := e.Routes(reg, IndexViewData{ServerAPIKey: settings.ServerAPIKey, Version: cfg.Version}, docsFS, vueDist)
-	sc := &ServerComponents{
+	loop(e.backups.keeper.Run)
+	return &ServerComponents{
 		Srv: &http.Server{
 			Handler:     withMiddleware(mux, reg, settings, signIn, normalizeBrowserVisibleHostPort(cfg.Addr, ln.Addr())),
 			BaseContext: func(net.Listener) context.Context { return ctx },
@@ -158,9 +163,8 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 		URL:               browserURL(cfg.Addr, port),
 		TelemetryShutdown: telemetryShutdown,
 		folder:            folder,
-	}
-	sc.backups.Go(func() { e.backups.keeper.Run(ctx) })
-	return sc, nil
+		loops:             loops,
+	}, nil
 }
 
 // useFolder keeps what is in the folder from being replaced by a restore for as long as

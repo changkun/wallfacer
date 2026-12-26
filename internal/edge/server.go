@@ -44,8 +44,8 @@ type ServerComponents struct {
 	// Always non-nil; it is a noop when OTEL_EXPORTER_OTLP_ENDPOINT is unset.
 	TelemetryShutdown func(context.Context) error
 
-	folder  *folderlock.Lock // of the configuration
-	backups sync.WaitGroup   // what makes them
+	folder *folderlock.Lock // of the configuration
+	loops  *sync.WaitGroup  // what works by itself until Ctx ends
 }
 
 // shutdownTimeout is the budget for draining HTTP connections and stopping
@@ -100,7 +100,7 @@ func (sc *ServerComponents) Shutdown() {
 
 	logger.Main.Info("shutting down runner")
 	sc.Runner.Shutdown()
-	sc.backups.Wait() // until what it has begun is removed
+	sc.loops.Wait() // they write into the folder that another server may have next
 	sc.folder.Close()
 	logger.Main.Info("shutdown complete")
 
