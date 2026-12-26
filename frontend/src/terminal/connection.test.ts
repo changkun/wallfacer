@@ -22,16 +22,18 @@ function start() {
   let drawn = '';
   const onEnd = vi.fn();
   const focus = vi.fn();
+  const onWindows = vi.fn();
   const connection = useTerminalConnection({
     size: () => ({ cols: 80, rows: 24 }),
     write: (data) => { drawn += typeof data === 'string' ? data : decoder.decode(data); },
     clear: () => { drawn = ''; },
     focus,
+    onWindows,
   }, onEnd);
   connection.connect();
   const socket = () => FakeSocket.all.at(-1)!;
   socket().onopen?.();
-  return { connection, socket, onEnd, focus, drawn: () => drawn };
+  return { connection, socket, onEnd, focus, onWindows, drawn: () => drawn };
 }
 const list = (...ids: string[]) => ({
   type: 'sessions', sessions: ids.map((id) => ({ id: id.replace('*', ''), active: id.endsWith('*') })),
@@ -65,6 +67,14 @@ describe('the terminal connection', () => {
     expect(connection.tabs.value).toEqual([
       { id: 'a', label: 'Shell 1', active: true }, { id: 'b', label: 'Shell 2', active: false },
     ]);
+  });
+
+  it('tells the screen when the shells run on Windows', () => {
+    const { socket, onWindows } = start();
+    socket().says(list('a*'));
+    expect(onWindows).not.toHaveBeenCalled();
+    socket().says({ ...list('a*'), windows_build: 26100 });
+    expect(onWindows).toHaveBeenCalledWith(26100);
   });
 
   it('shows the shell that takes over when another one ends', () => {

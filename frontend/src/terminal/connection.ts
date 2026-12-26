@@ -16,12 +16,14 @@ export interface Screen {
   write: (data: Uint8Array | string) => void;
   clear: () => void;
   focus: () => void;
+  /** The shells run in the consoles of this build of Windows. */
+  onWindows: (build: number) => void;
 }
 
 interface Shell { id: string; label: string; output: Uint8Array[] }
 
 type Message =
-  | { type: 'sessions'; sessions?: { id: string; active?: boolean }[] }
+  | { type: 'sessions'; sessions?: { id: string; active?: boolean }[]; windows_build?: number }
   | { type: 'session_exited' | 'session_closed' | 'session_created' | 'session_switched'; session: string }
   | { type: 'error'; data?: string };
 
@@ -75,6 +77,7 @@ export function useTerminalConnection(screen: Screen, onEnd: () => void) {
     if (message.type === 'error') {
       screen.write(note(message.data ?? 'The terminal reported an error.'));
     } else if (message.type === 'sessions') {
+      if (message.windows_build) screen.onWindows(message.windows_build);
       const known = new Map(shells.value.map((s) => [s.id, s]));
       const list = message.sessions ?? [];
       shells.value = list.map(({ id }) => known.get(id) ?? { id, label: `Shell ${++opened}`, output: shallowReactive([]) });

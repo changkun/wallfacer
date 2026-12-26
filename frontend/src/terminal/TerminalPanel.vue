@@ -40,6 +40,8 @@ const shells = useTerminalConnection({
   // The last line stays on clear(); this empties the screen too.
   clear: () => { term?.clear(); term?.write('\x1b[2J\x1b[H'); },
   focus: () => term?.focus(),
+  // Such a console draws its lines again after a new size, and xterm must not do it too.
+  onWindows: (buildNumber) => { if (term) term.options.windowsPty = { backend: 'conpty', buildNumber }; },
 }, () => { if (props.here) dock.closeTerminal(); });
 
 function fit() {
