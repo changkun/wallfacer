@@ -99,8 +99,8 @@ func (f Folder) Hear(ctx context.Context, id string, l speech.Listener, hint spe
 		return nil
 	}
 	if err == nil {
-		defer h.sound.close()
 		err = h.listen(ctx)
+		h.sound.close() // Windows deletes no file that is open
 	}
 	if err == nil {
 		err = h.finish(keep)
