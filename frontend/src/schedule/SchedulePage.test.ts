@@ -365,6 +365,19 @@ test('the week shows seven days, goes to the next one, and begins an entry where
   expect(textIn(field('Day'))).toBe(dateField(addDays(Date.parse(`${first}T00:00`), 9)));
 });
 
+test('the week brings the open event into sight, at any hour', async () => {
+  const seen: string[] = [];
+  const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function show(this: HTMLElement) { if (this.title) seen.push(this.title); });
+  const review = anEvent({ start: withOffset(at(0, 22)), end: withOffset(at(0, 23)) });
+  const dinner = anEvent({ uid: 'e2', title: 'Dinner', start: withOffset(at(0, 20)), end: withOffset(at(0, 21)) });
+  await open([review, dinner], { at: `/schedule?tab=week&event=e1&at=${encodeURIComponent(review.start)}` });
+  expect(seen.at(-1)).toContain('Review');
+  await press(/Dinner/, document.querySelector('.week')!);
+  expect(seen.at(-1)).toContain('Dinner');
+  expect(details().textContent).toContain('Dinner');
+  scroll.mockRestore();
+});
+
 test('a routine is opened from the day on which it runs, and all of them have a tab', async () => {
   const routine = aTask({ id: 'r1', kind: 'routine', title: 'Audit', routine_enabled: true, routine_daily: { at: '09:00', days: [], zone: 'UTC' }, routine_next_run: withOffset(at(1, 9)) });
   await open([], { tasks: [routine] });

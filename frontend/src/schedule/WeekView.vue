@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A week: a column for each day, with the hours from top to bottom. A press on a
 // free hour begins a new entry there.
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { addDays, startOfDay } from '../lib/days';
 import { time, weekday } from '../lib/format';
 import AppIcon from '../ui/AppIcon.vue';
@@ -30,7 +30,13 @@ const scroller = ref<HTMLElement | null>(null);
 onMounted(() => {
   const here = days.value.some((d) => d.day === today.value) ? Math.max(0, hoursNow.value - 2) : MORNING;
   if (scroller.value) scroller.value.scrollTop = Math.min(here, MORNING + 5) * HOUR_PX;
+  showChosen();
 });
+/** A search or a reminder can open an event at any hour, and on a narrow screen of any day. */
+function showChosen() {
+  scroller.value?.querySelector('.chosen')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+}
+watch(() => props.chosen, showChosen, { flush: 'post' });
 
 /** The half hour that was pressed. */
 function begin(e: MouseEvent, day: number) {
@@ -112,6 +118,10 @@ function begin(e: MouseEvent, day: number) {
 .week__day.today .week__name,
 .week__day.today b {
   color: var(--accent);
+}
+/* The names of the days stay over the hours. */
+.week__entry {
+  scroll-margin: 88px 12px 24px 72px;
 }
 .week__whole,
 .week__entry {
