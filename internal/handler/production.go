@@ -111,7 +111,7 @@ func failProduction(w http.ResponseWriter, r *http.Request, err error) {
 // ends.
 func (h *Handler) sourcesIn(ctx context.Context, data string) *production.Desk {
 	return production.Open(ctx, data, func(source string) production.Keeper {
-		return envconfig.Secret{EnvFile: h.envFile, Name: "production-" + source}
+		return envconfig.Secret{EnvFile: h.envFile, Name: production.SecretName(source)}
 	})
 }
 

@@ -8,6 +8,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/joining/client"
+	"latere.ai/x/wallfacer/internal/production"
 )
 
 // The secrets of the server, by the name of their [envconfig.Secret].
@@ -17,9 +18,14 @@ const (
 	speechSecret    = "speech-service"
 )
 
-// SecretNames returns the names of all secrets that a folder can have. The keyring of
-// the system has no list of them.
-func SecretNames(configDir string) ([]string, error) {
+// SecretNames returns the names of all secrets that the server with these folders can
+// have. The keyring of the system has no list of them.
+func SecretNames(configDir, dataDir string) ([]string, error) {
+	names := []string{githubSecret, googleAppSecret, speechSecret, client.TokenName}
 	accounts, err := calendar.NewAccounts(filepath.Join(configDir, "calendars"), nil, nil).SecretNames()
-	return append(accounts, githubSecret, googleAppSecret, speechSecret, client.TokenName), err
+	if err != nil {
+		return nil, err
+	}
+	sources, err := production.SecretNames(dataDir)
+	return append(append(names, accounts...), sources...), err
 }

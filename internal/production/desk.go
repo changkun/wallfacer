@@ -67,10 +67,38 @@ type book struct {
 
 func nameOf(source, fault string) string { return source + " " + fault }
 
+const fileName = "production.json"
+
+// SecretName returns the name under which the key of a source is kept.
+func SecretName(source string) string { return "production-" + source }
+
+// SecretNames returns the names of the keys of all sources, of the workspaces that have
+// their data in the folders of data.
+func SecretNames(data string) ([]string, error) {
+	files, err := filepath.Glob(filepath.Join(data, "*", fileName))
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, file := range files {
+		kept := jsonfile.Kept[book]{Path: file}
+		b, err := kept.View()
+		if err != nil {
+			return nil, err
+		}
+		for _, s := range b.Sources {
+			if s.Kind == Sentry {
+				names = append(names, SecretName(s.ID))
+			}
+		}
+	}
+	return names, nil
+}
+
 // Open returns the desk of the workspace whose data is in the folder data, until ctx ends.
 // key gives the place for the key of a source.
 func Open(ctx context.Context, data string, key func(source string) Keeper) *Desk {
-	return &Desk{kept: jsonfile.Kept[book]{Path: filepath.Join(data, "production.json")}, key: key, open: ctx, asked: map[string]*asked{}, changed: pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0))}
+	return &Desk{kept: jsonfile.Kept[book]{Path: filepath.Join(data, fileName)}, key: key, open: ctx, asked: map[string]*asked{}, changed: pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0))}
 }
 
 // Wait returns when no source is being asked any more. It is called after the context of
