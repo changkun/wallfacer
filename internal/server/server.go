@@ -103,6 +103,7 @@ func (s *Server) routes() map[string]http.HandlerFunc {
 
 		"POST /api/o":                          s.person(s.createOrganization),
 		"GET /api/o/{org}/board":               s.person(s.streamBoard),
+		"POST /api/o/{org}/board/remarks":      s.person(s.remark),
 		"PATCH /api/o/{org}":                   s.person(s.renameOrganization),
 		"GET /api/o/{org}/members":             s.person(s.listMembers),
 		"PATCH /api/o/{org}/members/{person}":  s.person(s.changeRole),

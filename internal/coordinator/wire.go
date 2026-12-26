@@ -34,6 +34,8 @@ const (
 	FrameManifest    = "manifest"
 	FrameSpecComment = "spec-comment" // bidirectional comment event
 	FrameWork        = "work"         // what an instance shows of a workspace, see SharedWork
+	FrameRemark      = "remark"       // to an instance: what a member says about a task, see TaskRemark
+	FrameRemarkTaken = "remark-taken" // from an instance: what became of it, see RemarkTaken
 )
 
 // Envelope is the minimal shape decoded first to dispatch on Type. The

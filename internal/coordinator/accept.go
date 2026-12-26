@@ -77,9 +77,19 @@ type Peer struct {
 	// organization changes nothing any more, and hears of it for one ping
 	// interval at most. Without it the peer stays until the connection ends.
 	Still func(ctx context.Context) bool
-	// Show takes what the instance shows of its workspaces. Without it, that is
-	// ignored.
-	Show func(SharedWork)
+	// Seat is its place among the members of its organization. Without it, what the
+	// instance shows of its work is ignored.
+	Seat Seat
+}
+
+// A Seat is the place of an instance that is connected.
+type Seat interface {
+	// Reach gives the way to the instance, before anything comes from it.
+	Reach(send func(frame any) error)
+	// Show takes what the instance shows of one of its workspaces.
+	Show(SharedWork)
+	// Took takes what became of a remark that was sent to it.
+	Took(RemarkTaken)
 }
 
 func (p Peer) still(ctx context.Context) bool { return p.Still == nil || p.Still(ctx) }
@@ -113,12 +123,16 @@ func (c *Coordinator) serve(ctx context.Context, cancel context.CancelFunc, conn
 		return
 	}
 
-	inst := Instance{Principal: p.Principal, Manifest: m, Conn: &wsSender{conn: conn, ctx: ctx}}
+	sender := &wsSender{conn: conn, ctx: ctx}
+	inst := Instance{Principal: p.Principal, Manifest: m, Conn: sender}
 	reg := c.reg.Join(inst)
 	defer c.reg.LeaveRegistration(reg)
 	defer func() { _ = conn.Close(websocket.StatusNormalClosure, "bye") }()
 
 	go c.pinger(ctx, cancel, conn, p)
+	if p.Seat != nil {
+		p.Seat.Reach(sender.Send)
+	}
 
 	// Push the comment threads for the repos this instance serves, so a freshly
 	// connected board has its comments without a separate fetch.
@@ -184,9 +198,8 @@ func (c *Coordinator) dispatch(ctx context.Context, p Peer, instanceID string, d
 	}
 	switch env.Type {
 	case FrameManifest:
-		var m Manifest
-		if err := json.Unmarshal(env.Raw, &m, jsonopt.Read); err != nil {
-			c.log.WarnContext(ctx, "coordinator: bad manifest update", "err", err)
+		m, ok := readFrame[Manifest](ctx, c, env)
+		if !ok {
 			return
 		}
 		if m.InstanceID != instanceID {
@@ -202,37 +215,39 @@ func (c *Coordinator) dispatch(ctx context.Context, p Peer, instanceID string, d
 			}
 		}
 	case FrameSpecComment:
-		c.dispatchComment(ctx, p.Principal, env.Raw)
+		c.dispatchComment(ctx, p.Principal, env)
 	case FrameWork:
-		c.dispatchWork(ctx, p, env.Raw)
+		if w, ok := readFrame[SharedWork](ctx, c, env); ok && w.Workspace != "" && p.Seat != nil {
+			p.Seat.Show(w.Cleaned())
+		}
+	case FrameRemarkTaken:
+		if taken, ok := readFrame[RemarkTaken](ctx, c, env); ok && p.Seat != nil {
+			p.Seat.Took(taken)
+		}
 	default:
 		c.log.DebugContext(ctx, "coordinator: ignoring frame type", "type", env.Type)
 	}
 }
 
-// dispatchWork hands on what an instance shows of a workspace.
-func (c *Coordinator) dispatchWork(ctx context.Context, p Peer, raw []byte) {
-	if p.Show == nil {
-		return
+// readFrame reads a frame of a known type. One that does not have its form is logged
+// and left out, and the connection goes on.
+func readFrame[T any](ctx context.Context, c *Coordinator, env Envelope) (frame T, ok bool) {
+	if err := json.Unmarshal(env.Raw, &frame, jsonopt.Read); err != nil {
+		c.log.WarnContext(ctx, "coordinator: a frame cannot be read", "type", env.Type, "err", err)
+		return frame, false
 	}
-	var w SharedWork
-	if err := json.Unmarshal(raw, &w, jsonopt.Read); err != nil || w.Workspace == "" {
-		c.log.WarnContext(ctx, "coordinator: bad work frame", "err", err)
-		return
-	}
-	p.Show(w.Cleaned())
+	return frame, true
 }
 
 // dispatchComment decodes a spec-comment op and applies it through the comment
 // capability, which mints ids, stamps the principal, persists, and fans out. The
 // principal is the validated connection identity, never the wire body.
-func (c *Coordinator) dispatchComment(ctx context.Context, p Principal, raw []byte) {
+func (c *Coordinator) dispatchComment(ctx context.Context, p Principal, env Envelope) {
 	if c.comments == nil {
 		return
 	}
-	var ev speccomment.Event
-	if err := json.Unmarshal(raw, &ev, jsonopt.Read); err != nil {
-		c.log.WarnContext(ctx, "coordinator: bad spec-comment frame", "err", err)
+	ev, ok := readFrame[speccomment.Event](ctx, c, env)
+	if !ok {
 		return
 	}
 	if err := c.comments.Apply(ctx, p, ev); err != nil {

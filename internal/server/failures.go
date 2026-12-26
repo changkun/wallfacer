@@ -38,6 +38,12 @@ var (
 		"Nobody confirmed the code in time. Start again.")
 	failTooManyJoins = failure.New(http.StatusServiceUnavailable, "too_many_joins",
 		"Too many computers wait for a confirmation. Try again in ten minutes.")
+	failRemark = failure.New(http.StatusBadRequest, "message_invalid",
+		"Write a message of at most 2,000 characters.")
+	failNotShown = failure.New(http.StatusNotFound, "task_not_shown",
+		"This task is not shown any more, so nobody got the message.")
+	failNotArrived = failure.New(http.StatusGatewayTimeout, "message_not_arrived",
+		"The computer that has the task does not answer, so the message may not have arrived. Try again in a moment.")
 	failTokenInvalid = failure.New(http.StatusUnauthorized, "edge_token_invalid",
 		"This computer is no longer connected. Sign in again.")
 )

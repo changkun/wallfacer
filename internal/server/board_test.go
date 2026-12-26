@@ -172,14 +172,13 @@ func TestBoard_AComputerThatComesBackCounts(t *testing.T) {
 func TestTeamBoard_ALateGoodbyeIsNoMatter(t *testing.T) {
 	b := newTeamBoard()
 	laptop := directory.Edge{ID: "laptop", Person: directory.Person{ID: "bob"}, Org: directory.Organization{ID: "acme"}}
-	_, leaveOld := b.join(laptop)
-	show, leave := b.join(laptop)
-	show(coordinator.SharedWork{Workspace: "one", Name: "App", Shown: true})
-	leaveOld()
+	old, now := b.join(laptop), b.join(laptop)
+	now.Show(coordinator.SharedWork{Workspace: "one", Name: "App", Shown: true})
+	old.leave()
 	if work, connected := b.in("acme"); len(work) != 1 || !connected["bob"] {
 		t.Errorf("there is %v by %v", work, connected)
 	}
-	leave()
+	now.leave()
 	if work, connected := b.in("acme"); len(work)+len(connected) != 0 {
 		t.Errorf("there is still %v by %v", work, connected)
 	}

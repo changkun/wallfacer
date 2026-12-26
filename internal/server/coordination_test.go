@@ -70,14 +70,17 @@ func (s *sharing) comment(text string) {
 	}})
 }
 
-func (s *sharing) read() (ev speccomment.Event, err error) {
+func (s *sharing) read() (speccomment.Event, error) { return readFrom[speccomment.Event](s) }
+
+// readFrom reads the next frame that a computer gets.
+func readFrom[T any](s *sharing) (frame T, err error) {
 	ctx, cancel := context.WithTimeout(s.t.Context(), 10*time.Second)
 	defer cancel()
 	_, text, err := s.conn.Read(ctx)
 	if err != nil {
-		return ev, err
+		return frame, err
 	}
-	return ev, json.Unmarshal(text, &ev, jsonopt.Read)
+	return frame, json.Unmarshal(text, &frame, jsonopt.Read)
 }
 
 func (s *sharing) next() speccomment.Event {

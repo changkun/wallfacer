@@ -18,13 +18,20 @@ import (
 	joining "latere.ai/x/wallfacer/internal/joining/client"
 )
 
+// A seat is the place of a computer at a server, which keeps what arrives.
+type seat struct{ shown chan coordinator.SharedWork }
+
+func (s seat) Reach(func(any) error)         {}
+func (s seat) Show(w coordinator.SharedWork) { s.shown <- w }
+func (s seat) Took(coordinator.RemarkTaken)  {}
+
 // teamServer is a server that computers join. What they show arrives at the channel.
 func teamServer(t *testing.T) (joining.Server, <-chan coordinator.SharedWork) {
 	t.Helper()
 	shown := make(chan coordinator.SharedWork, 16)
 	coord := coordinator.NewCoordinator(coordinator.NewRegistry())
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		coord.Serve(w, r, coordinator.Peer{Show: func(w coordinator.SharedWork) { shown <- w }})
+		coord.Serve(w, r, coordinator.Peer{Seat: seat{shown}})
 	}))
 	t.Cleanup(server.Close)
 	return joining.Server(server.URL), shown

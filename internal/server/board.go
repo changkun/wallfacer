@@ -28,12 +28,6 @@ type teamBoard struct {
 	changed *pubsub.Hub[struct{}]
 }
 
-// A seat is the place of a computer that is connected.
-type seat struct {
-	org, person string
-	work        map[string]*TeamWorkspace // by its ID; none is changed once it is here
-}
-
 // mostWorkspaces is how many a computer can show.
 const mostWorkspaces = 200
 
@@ -41,29 +35,15 @@ func newTeamBoard() *teamBoard {
 	return &teamBoard{seats: map[string]*seat{}, changed: pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0))}
 }
 
-// join gives a computer a place until leave is called. When it connects again before
-// its last connection has ended, the new one counts.
-func (b *teamBoard) join(e directory.Edge) (show func(coordinator.SharedWork), leave func()) {
-	s := &seat{org: e.Org.ID, person: e.Person.ID, work: map[string]*TeamWorkspace{}}
+// join gives a computer a place until it leaves. When it connects again before its last
+// connection has ended, the new one counts.
+func (b *teamBoard) join(e directory.Edge) *seat {
+	s := &seat{
+		board: b, computer: e.ID, org: e.Org.ID, person: e.Person.ID, left: make(chan struct{}),
+		work: map[string]*TeamWorkspace{}, told: map[string]chan bool{},
+	}
 	b.change(func() { b.seats[e.ID] = s })
-	show = func(w coordinator.SharedWork) {
-		id := e.ID + "/" + w.Workspace
-		b.change(func() {
-			if !w.Shown {
-				delete(s.work, id)
-			} else if s.work[id] != nil || len(s.work) < mostWorkspaces {
-				s.work[id] = &TeamWorkspace{ID: id, Name: w.Name, Person: s.person, Tasks: w.Tasks}
-			}
-		})
-	}
-	leave = func() {
-		b.change(func() {
-			if b.seats[e.ID] == s {
-				delete(b.seats, e.ID)
-			}
-		})
-	}
-	return show, leave
+	return s
 }
 
 func (b *teamBoard) change(do func()) {
