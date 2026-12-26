@@ -10,7 +10,7 @@ Wallfacer is one program written in Go. `wallfacer run` starts a server on the u
 
 **Each task has a working copy.** An agent works in a git worktree, a second folder of the same repository on a branch of its own. So tasks can run side by side without touching each other or the user's files. Their changes meet only when a task is committed, and conflicts are handled there.
 
-**Files are the database.** Every task is a folder with JSON files, a spec is a Markdown file in the user's repository, and settings are in one `.env` file. A person can read and repair all of it, and a copy of the folder is a backup. The server keeps the tasks of open workspaces in memory and writes each change to disk before anybody sees it. Only the server for shared comments on specs uses a database, see [Data and Storage](data-and-storage.md).
+**Files are the database.** Every task is a folder with JSON files, a spec is a Markdown file in the user's repository, and settings are in one `.env` file. A person can read and repair all of it, and `wallfacer backup` copies the files into one, see [Backups](data-and-storage.md#backups). The server keeps the tasks of open workspaces in memory and writes each change to disk before anybody sees it. Only the server for shared comments on specs uses a database, see [Data and Storage](data-and-storage.md).
 
 ## The Words of the User and of the Code
 

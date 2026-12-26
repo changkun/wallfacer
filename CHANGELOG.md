@@ -28,6 +28,19 @@ committed: the commit log already holds that.
   prints, `…/previews/proposals` how the repositories say that they start, and `programs`
   of `PUT /api/workspaces/{id}` is the choice of the workspace.
 
+### Backup
+
+- `wallfacer backup` saves your tasks, notes, chats and settings in one file, also while
+  Wallfacer runs. `wallfacer restore` puts it back and moves aside what was there.
+
+- **Settings** has the tab **Backup**: choose a folder, press **Back up now**, or have a
+  backup made each day. The last seven daily ones stay, and you are told when one fails.
+
+- Keys, repositories and the changes of tasks that have not landed are not in a backup.
+  `wallfacer backup --with-secrets` adds the keys. The guide has a page about it.
+
+- API: `/api/backup` has the folder, how the last backups went, and makes one.
+
 ### Comments
 
 - Comments on specs have the name and the picture of who wrote them. Others were

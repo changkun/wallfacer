@@ -137,6 +137,10 @@ For **A service**, enter its address, the name of a model and your key. It can b
 - **Language**: found out by itself. Choose one when all speak the same; short sentences are understood better then.
 - **Keep the sound**: until it is written down, for 7 or 30 days, or until you delete it. It holds for what is recorded from then on.
 
+### Backup tab
+
+Saves your tasks, notes, chats and settings in one file, when you press **Back up now** and, with **Every day**, once a day. Both use the folder that you choose here. [Backup](backup.md) says what is in it and how to put it back.
+
 ### About tab
 
 The version, the address of this server, the source and the license; and, as of now, how many agents run, the tasks of the workspace by status and the memory of the server. When starting agents keeps failing, it says so.
@@ -195,6 +199,34 @@ wallfacer status [flags]
 | `-json` | `false` | Print the tasks of the workspace as JSON, for scripts |
 
 This command and `wallfacer spec` use colors in a terminal only. Set `NO_COLOR` to turn them off there as well.
+
+### wallfacer backup
+
+Save tasks, notes, chats and settings in one file. Wallfacer can run meanwhile. [Backup](backup.md) says what is in it.
+
+```
+wallfacer backup [flags] [file]
+```
+
+Without a name, or with that of a folder, the file is called `wallfacer-<computer>-<date>-<time>.zip`. It is readable only for you, and a file that is there already is not replaced.
+
+| Flag | Default | Description |
+|---|---|---|
+| `-with-secrets` | `false` | Add keys, tokens and sign-ins, also those in the keyring |
+| `-data` | `~/.wallfacer/data` | Task data directory, as for `wallfacer run` |
+| `-env-file` | `~/.wallfacer/.env` | Env file, as for `wallfacer run` |
+
+Exit codes: `0` saved, `1` not saved, `2` on a wrong flag.
+
+### wallfacer restore
+
+Put a backup in place of what is there, which is moved aside and not deleted. It refuses while Wallfacer runs.
+
+```
+wallfacer restore [flags] <file>
+```
+
+The flags `-data` and `-env-file` are those of `wallfacer backup`. Exit codes: `0` restored, `1` when nothing was changed, `2` on a wrong flag or without a file.
 
 ### wallfacer spec
 
@@ -435,6 +467,9 @@ Where a variable is read from depends on what it is for:
 | `~/.wallfacer/calendar-….secret` | The addresses of calendars and connections to Google, unless they are in the keyring |
 | `~/.wallfacer/recording.json` | Who writes down what is said, and how long sound is kept |
 | `~/.wallfacer/speech-service.secret` | The service that writes it down, with its key, unless it is in the keyring |
+| `~/.wallfacer/backup.json` | The folder for [backups](backup.md), and how the last ones went |
+| `~/.wallfacer/before-restore-…/` | What a restored backup has replaced. You can delete it |
+| `~/.wallfacer/server.lock` | Keeps a backup from being restored while Wallfacer runs |
 | `~/.wallfacer/cookie-key` | Session cookie encryption key |
 | `~/.wallfacer/tmp/` | Scratch space |
 | `<UserConfigDir>/latere/token.json` | latere.ai sign-in token, shared with the `latere` CLI |

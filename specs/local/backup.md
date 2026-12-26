@@ -1,6 +1,6 @@
 ---
 title: "Backup and Restore"
-status: drafted
+status: complete
 depends_on: []
 affects:
   - internal/backup/

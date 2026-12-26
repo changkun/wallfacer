@@ -250,7 +250,8 @@ Gauges are computed when somebody asks (`internal/edge/gauges.go`). Counters are
 2. The server takes no new connections and gives open requests 5 seconds.
 3. The agent of the chat is stopped.
 4. The runner ends the agents of all tasks and waits for its goroutines, without a limit. Every 3 seconds the log says which ones are still at work.
-5. Traces, metrics and log records that are still held back are sent.
+5. A backup that is being made ends, and its unfinished file is removed. The server gives back the [lock of its folder](data-and-storage.md#restoring).
+6. Traces, metrics and log records that are still held back are sent.
 
 A task whose agent was ended this way stays `in_progress` on disk. The next start decides what becomes of it, see [Crash Recovery](task-lifecycle.md#crash-recovery).
 

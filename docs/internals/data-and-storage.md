@@ -200,6 +200,26 @@ The Analytics page reads two sources: the turns in `turn-usage.jsonl` and the ch
 
 `summary.json` holds the final cost, the durations and the test result of a task that is done. It lets a list of finished tasks be shown without reading the tasks themselves.
 
+## Backups
+
+`internal/backup` saves the whole of `~/.wallfacer` in one zip and puts it back. `wallfacer backup`, `wallfacer restore` and the **Backup** tab of the settings use it. The reasons are in `specs/local/backup.md`.
+
+**A new file is saved by default.** `leftOut` in `place.go` names what stays out: what can be made again, what belongs to this computer, and secrets. Whoever adds a file with a secret to the folder either gives it the ending `.secret`, which `envconfig.Secret` does, or names it there. Only then is it in no backup. For a secret in the keyring, add its name to `SecretNames` in `internal/edge/secretnames.go`; the keyring cannot be listed, so `--with-secrets` would miss it.
+
+**Of `.env` only known settings are saved.** `envconfig.Portable` takes those that it knows and that open no account. A line that Wallfacer does not know can be a secret of the person.
+
+**Consistent while the server runs.** Files are replaced as a whole or only grow, so each one can be read at any time. Two files can be from moments that lie seconds apart, as after a crash. Packing the events of a task removes files while they are read; a folder in which that happens is listed again, until everything in its list was there.
+
+**Complete or absent.** The zip is written beside its place as `.….part`, synchronized and renamed. The number `format` in its first file grows when an earlier version could not restore it correctly. That version then refuses it.
+
+**The daily one.** `backup.Keeper` belongs to the server. It looks every minute whether there is one of this day, keeps the latest seven, tries again an hour after a failure, and tells the person once a day. Its state is in `~/.wallfacer/backup.json`.
+
+### Restoring
+
+`Restore` checks the list of files, unpacks beside the present ones, and only then moves: what is there into `before-restore-<time>/`, what was unpacked into its place. If a move fails, those before it are taken back. What a backup leaves out is not touched, so the working copies stay where git knows them.
+
+The server holds a shared lock on `~/.wallfacer/server.lock` from its start to its end (`internal/pkg/folderlock`), and `Restore` needs it alone. The system releases the lock of a process that dies, so the file being there says nothing.
+
 ## Migration System
 
 A task that is read from disk passes through `migrateTaskJSON` in `internal/store/migrate.go`. The version of the format is `CurrentTaskSchemaVersion` in `internal/constants`, 3 at present. The steps run in this order:

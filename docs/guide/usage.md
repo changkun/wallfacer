@@ -38,6 +38,7 @@ Start here for the full reading order.
 - [Mission Control](mission-control.md). All specs and tasks in one graph, with what holds up what.
 - [Shipping](shipping.md). How accepted work gets onto its branch, through pull requests, and into a release.
 - [Workspaces](workspaces.md). Folders, branches and working copies.
+- [Backup](backup.md). One file with all that you have done, made each day if you like, and how to put it back.
 - [Configuration](configuration.md). Settings, harnesses, commands, variables and shortcuts.
 
 ## Common ways to work
