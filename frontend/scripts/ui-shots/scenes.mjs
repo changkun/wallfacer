@@ -3,6 +3,7 @@
 // the checks (checks.mjs) use the same list. Controls are found by the names a
 // person sees.
 import { CHAT, TASK } from './ids.mjs';
+import { issuesOf } from './issues.mjs';
 import { addressDown, allIsWell, errorsInProduction } from './production.mjs';
 import { mainFails, onItsWay } from './shipping.mjs';
 
@@ -136,15 +137,17 @@ const changed = (changes) => (page) => page.routeWebSocket('**/api/live*', (sock
 
 // The app of the demo is that of the task about the page, which start.mjs has started.
 const appShows = (page) => page.frameLocator('iframe').getByText('website, for 1 h').waitFor();
-// A workspace in which nobody has said how the app starts.
-const unsaid = async (page) => {
-  const without = async (route) => {
+/** Has the server say something else about the open workspace. */
+const opens = (change) => async (page) => {
+  const changed = async (route) => {
     const answer = await route.fetch();
-    const state = await answer.json();
-    await route.fulfill({ response: answer, json: { ...state, workspace: { ...state.workspace, programs: [] } } });
+    await route.fulfill({ response: answer, json: change(await answer.json()) });
   };
-  for (const address of ['**/api/o/*/w/*', '**/api/workspaces/*/open']) await page.route(address, without);
+  for (const address of ['**/api/o/*/w/*', '**/api/workspaces/*/open']) await page.route(address, changed);
 };
+// A workspace in which nobody has said how the app starts.
+const unsaid = opens((state) => ({ ...state, workspace: { ...state.workspace, programs: [] } }));
+const onGitHub = issuesOf(opens);
 // The server says that the app of the task has ended, with what it printed.
 const ended = (page) => page.routeWebSocket('**/api/live*', (socket) => {
   const server = socket.connectToServer();
@@ -323,6 +326,8 @@ export const SCENES = {
   'task-prompts': { at: '/board', open: steps(press('Files'), press(/^Task prompts/)) },
   'new-task': { at: '/board', open: steps(keys('n'), press(/^More options/)) },
   'new-task-files': { at: '/board', open: steps(keys('n'), (page) => page.getByRole('textbox', { name: 'What the agent should do' }).fill('The export leaves out the last day. See the picture.'), attach) },
+  'new-task-issues': { at: '/board', before: onGitHub, open: steps(keys('n'), press('From an issue'), (page) => page.getByRole('option').first().waitFor()) },
+  'new-task-issue': { at: '/board', before: onGitHub, open: steps(keys('n'), press('From an issue'), (page) => page.getByRole('option', { name: /#41/ }).click(), (page) => page.getByRole('link', { name: /^#41/ }).waitFor()) },
   trash: { at: '/board', open: press('Trash') },
   archive: { at: '/board', open: steps(press(/^Archived tasks/), (page) => button(page, /^Archived tasks/).scrollIntoViewIfNeeded()) },
   automation: { at: '/board', open: press(/^Automation/) },
