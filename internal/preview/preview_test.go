@@ -22,6 +22,9 @@ import (
 
 // previews returns those of a computer, which end with the test.
 func previews(t *testing.T) *preview.Previews {
+	// The folders of a test are deleted where the first one was asked for. That has to come
+	// after the end of the previews, because Windows deletes no folder that is in use.
+	t.TempDir()
 	p := preview.New()
 	t.Cleanup(p.Close)
 	return p
