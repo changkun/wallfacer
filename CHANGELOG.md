@@ -514,6 +514,9 @@ Before you update:
   agent does not get it until they pass it on. The messages are kept with the task on the
   computer of its owner.
 
+- An owner can say how the organization ships, under **Shipping** on its page. The members
+  are offered that in the workspaces that they show, and nothing changes until they take it.
+
 - `wallfacer run` offers no sign-in any more until a setting asks for one. An account at
   latere.ai works as before with `AUTH_URL=https://auth.latere.ai`, or any other `AUTH_`
   variable or `WALLFACER_COORDINATION_URL`, in the environment or `~/.wallfacer/.env`.

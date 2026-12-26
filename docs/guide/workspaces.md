@@ -56,6 +56,8 @@ They cannot start, stop or change your tasks, but they can write to you about on
 
 The server keeps none of it. When you switch it off, or your computer is not connected, your work is gone from the page, which then says that your computer is not connected. When the computer works for another organization later, you decide again.
 
+The organization can also propose [how its work ships](shipping.md#how-an-organization-ships). You are asked in the workspaces that you show.
+
 ### Writing about a task
 
 A press on the title of a task on that page opens it. What the members have said about it is there, with a field to write to the person it belongs to. Everybody in the organization can read it.

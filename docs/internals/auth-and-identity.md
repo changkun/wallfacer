@@ -150,6 +150,7 @@ A person is the pair of issuer and subject. Two accounts with the same email add
 - A session is a random id in the cookie `wallfacer_session`. The table has its hash only. It lasts 30 days from its last use. Over TLS the cookies are `Secure` and have the prefix `__Host-`, so that no other server of the domain can set them.
 - The open organization is a field of the person, not of the session or of a token. Going to another one needs no new sign-in.
 - The membership is read for each request. Somebody who was removed gets 404 at the next one, the same as for an organization that does not exist.
+- How an organization ships is a row in `organization_shipping`, and there is none while no owner has said it. A computer reads the one of the organization that it joined. See [Shipping and GitHub](shipping.md#the-choices).
 - An organization always has an owner. The last one can neither leave nor become a member. PostgreSQL runs each change as a serializable transaction and repeats it after a conflict, so that two owners who leave at the same moment do not both succeed.
 - A request that changes something is refused when it comes from a page of another site (`http.CrossOriginProtection`). The page to return to after a sign-in has to be a path of this server.
 

@@ -1,6 +1,6 @@
 ---
 title: "Shipping: Two Choices for Each Workspace"
-status: validated
+status: complete
 depends_on:
   - specs/intent/landing-queue.md
   - specs/shared/messages-between-tasks.md
@@ -16,7 +16,7 @@ affects:
   - docs/
 effort: xlarge
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 author: changkun
 dispatched_task_id: null
 ---

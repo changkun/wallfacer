@@ -18,6 +18,8 @@ Only the server for one person has these routes and a connection. A server for s
 
 `Source.Propose` compares the choices with what the host and the workflow files say, and suggests others. Nothing is changed without a press.
 
+An organization at a server can propose choices as well. The computer asks the server for them (`GET /api/edge/shipping`) when somebody looks for the proposals of a workspace that is shown to that organization, and keeps nothing. After three seconds without an answer the proposals of the repositories come alone. The commands run with the rights of whoever takes the proposal after reading it, so `Shipping.Proposal` refuses characters that do not show, at the server and again on the computer. `Shipping.Over` keeps the commands of the workspace where the organization names none.
+
 ## The Connection
 
 `github.Connection` signs the person in with the device flow of a GitHub App and keeps the pair of tokens in the keyring, or in a file that only the person can read. It is apart from the sign-in to a server.
