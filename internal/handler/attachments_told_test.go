@@ -115,10 +115,8 @@ func TestChat_HasFiles(t *testing.T) {
 	// The next one waits, has its own file, and is taken back with it.
 	wantResponse(t, c.sendFile("and this", c.keep("image.png", "two")), http.StatusAccepted, "waits")
 	wantResponse(t, c.file("image-2.png"), http.StatusOK, "two")
+	wantResponse(t, callRoute(t, c.h.ListAgentSessions, http.MethodGet, "/x", ""), http.StatusOK, `"name":"image-2.png"`)
 	waiting := c.session.Sessions().Waiting(c.id)
-	if len(waiting) != 1 || len(waiting[0].Files) != 1 || waiting[0].Files[0].Name != "image-2.png" {
-		t.Fatalf("%+v waits", waiting)
-	}
 	if code := c.takeBack(c.id, waiting[0].ID); code != http.StatusOK {
 		t.Fatalf("not taken back: %d", code)
 	}

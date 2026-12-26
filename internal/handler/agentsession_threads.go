@@ -14,6 +14,7 @@ import (
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
+	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 )
@@ -170,12 +171,13 @@ type threadSummary struct {
 //
 //ts:export WaitingChatMessage
 type waitingMessage struct {
-	ID          string     `json:"id"`
-	Text        string     `json:"text"`
-	Harness     harness.ID `json:"harness,omitempty"`
-	FocusedSpec string     `json:"focused_spec,omitempty"`
-	Sent        time.Time  `json:"sent"`
-	Refused     string     `json:"refused,omitempty"` // why it holds back its chat
+	ID          string            `json:"id"`
+	Text        string            `json:"text"`
+	Harness     harness.ID        `json:"harness,omitempty"`
+	FocusedSpec string            `json:"focused_spec,omitempty"`
+	Files       []attachment.File `json:"files,omitempty"`
+	Sent        time.Time         `json:"sent"`
+	Refused     string            `json:"refused,omitempty"` // why it holds back its chat
 }
 
 //ts:export ChatSessionList
@@ -190,7 +192,7 @@ func summarizeThread(chats *agentsession.Manager, m agentsession.SessionMeta) th
 	var waiting []waitingMessage
 	for _, o := range chats.Waiting(m.ID) {
 		waiting = append(waiting, waitingMessage{
-			ID: o.ID, Text: o.Text, Harness: o.Harness, FocusedSpec: o.FocusedSpec, Sent: o.Sent, Refused: o.Refused,
+			ID: o.ID, Text: o.Text, Harness: o.Harness, FocusedSpec: o.FocusedSpec, Files: o.Files, Sent: o.Sent, Refused: o.Refused,
 		})
 	}
 	return threadSummary{

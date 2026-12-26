@@ -3098,6 +3098,7 @@ export interface WaitingChatMessage {
   text: string;
   harness?: HarnessID;
   focused_spec?: string;
+  files?: AttachedFile[];
   sent: string;
   /** why it holds back its chat */
   refused?: string;

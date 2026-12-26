@@ -107,7 +107,7 @@ func (w Waiting) Find(id uuid.UUID) (Source, error) {
 
 // look finds out about a file by its content.
 func look(path string) (Source, error) {
-	s := Source{File: File{Name: filepath.Base(path)}, path: path}
+	s := Source{Name: filepath.Base(path), path: path}
 	f, err := s.Open()
 	if errors.Is(err, fs.ErrNotExist) {
 		return Source{}, ErrGone
@@ -237,12 +237,13 @@ func (f Folder) Tell(text string, files []File) string {
 		logger.Store.Warn("an agent is not told of the files that it was given", "folder", string(f), "error", err)
 		return text
 	}
-	told := "These files came with this message. Read them where they are, and change nothing in them:\n"
+	var told strings.Builder
+	if text = strings.TrimSpace(text); text != "" {
+		told.WriteString(text + "\n\n")
+	}
+	told.WriteString("These files came with this message. Read them where they are, and change nothing in them:\n")
 	for _, file := range files {
-		told += "\n- " + Folder(dir).Path(file)
+		told.WriteString("\n- " + Folder(dir).Path(file))
 	}
-	if text = strings.TrimSpace(text); text == "" {
-		return told
-	}
-	return text + "\n\n" + told
+	return told.String()
 }
