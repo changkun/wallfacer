@@ -89,6 +89,7 @@ Shared Design
 Cloud Platform - two axes over one Latere platform (api.latere.ai)
   ✅ Local Edge and Server (sign-in, organizations and joined computers)
     ✅ The Board of a Team (looking, and writing to each other about a task)
+  ○ Governing (what an organization requires, and a record of who accepted what)
   ○ Latere Platform Integration (umbrella; one client of the Agents capability)
   Axis A: Coordination plane (Cloud v1, lead; local stays source of truth)
     ◐ Coordination Plane (anchor)  ◐ Connection (built) + Presence (not)
@@ -336,6 +337,7 @@ Specs for one client per Latere service (sandboxes, files, models, tools, each a
 | [cloud-infrastructure.md](cloud/cloud-infrastructure.md) | Stale | The board itself hosted on the platform, with every agent running there too. Unbuilt. It takes the cloud mode of `wallfacer run` as the server, which is gone; whether a board is hosted at all is undecided. |
 | [local-edge-and-server.md](cloud/local-edge-and-server.md) | Complete | One core with two parts around it: the edge, which runs agents on the code of one person, and the server, where a team meets. Sign-in through any provider, and organizations of wallfacer itself. Each workspace has a board and an address, and computers join a server. |
 | ↳ [local-edge-and-server/team-board.md](cloud/local-edge-and-server/team-board.md) | Complete | One page on the server that shows what the members of an organization work on, live from their computers and kept nowhere else, and on which they write to each other about it. |
+| [governing.md](cloud/governing.md) | Drafted | What an organization requires of the work in its repositories, in seven sentences, with what the host holds and what only Wallfacer does. Each landing says in its commit who accepted it and what was checked. Three questions are open. |
 | [data-boundary-enforcement.md](cloud/data-boundary-enforcement.md) | Drafted | What may leave the machine: what the coordination connection carries, and hosted runs. The switch for the connection is built; the tests are not. |
 
 ### Cloud platform dependencies
