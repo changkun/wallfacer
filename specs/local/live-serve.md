@@ -1,613 +1,218 @@
 ---
-title: "Live Serve - Build and Run Developed Software from Wallfacer"
+title: "Preview: Run the App of a Task Before You Accept It"
 status: drafted
 depends_on: []
 affects:
-  - internal/store/models.go
-  - internal/runner/serve.go
-  - internal/handler/serve.go
-  - internal/prompts/serve-discover.tmpl
+  - internal/preview/
+  - internal/workspace/
+  - internal/runner/
+  - internal/handler/
+  - internal/edge/
+  - internal/webserver/policy.go
+  - internal/pkg/livelog/
+  - internal/pkg/procgroup/
   - internal/apicontract/routes.go
-  - frontend/src/serve/ServePanel.vue
+  - frontend/src/preview/
+  - frontend/src/task/open/
+  - frontend/src/shell/
+  - docs/guide/preview.md
 effort: large
 created: 2026-03-25
-updated: 2026-12-25
+updated: 2026-12-26
 author: changkun
 dispatched_task_id: null
 ---
 
-# Live Serve - Build and Run Developed Software from Wallfacer
+# Preview: Run the App of a Task Before You Accept It
 
----
+A person reads the changes of a task, tests it, and cannot see it. To try it they look up
+where the working copy is, install its packages, find a free port and start it in a
+terminal. With three tasks waiting, they do that three times. So they accept work that
+they have only read.
 
-## Problem
+A **preview** starts the app from the working copy of a task and shows it in the open
+task, beside the changes.
 
-After an AI agent completes a task, there is no way to verify that the software actually builds and runs correctly without leaving Wallfacer. Users must open a terminal, navigate to the worktree or workspace, figure out the correct build/run commands, and manually test. This breaks the feedback loop, especially for web apps, servers, and CLI tools where "does it start?" is the first validation step.
+## What it stands on
 
-There is also no way to keep a development server running while iterating across multiple tasks. Each time a task modifies code, the user must manually restart the server to see the changes.
+| Assumption | If it does not hold |
+|---|---|
+| The console is opened on the computer that runs wallfacer | The page of the app is at `localhost` there. The preview says so and shows its output only |
+| The app has a page | A program without one shows its output |
+| The program takes a port, or says where it listens | Nothing answers, and the output says why |
+| A person knows how their app is started, or a file of the repository says it | They type one line, once for each workspace |
 
----
+Constraints that the design has to respect:
 
-## Current State
+- **Several run at the same time**, of different tasks and of the person's own folder. So
+  no port is fixed.
+- **A working copy is fresh.** It has no installed packages and none of the files that git
+  ignores, such as `.env`. This is what stops most first attempts.
+- **The app needs secrets, and agents must not get them.** An agent works in the same
+  folder, so no secret is written there.
+- **A preview outlives a turn and must not outlive its copy.** The folder is deleted when
+  the work lands. On Windows that fails while a program runs in it.
+- **The code was written by an agent and read by nobody yet.** It runs with the rights of
+  the person, as the tests of the task do already. A preview starts only by a press.
 
-- **Task execution**: Runs the selected harness CLI (Claude Code, Codex, Cursor, OpenCode or Pi) directly as a host process via `internal/executor` (`HostBackend`); the native harness runs in-process instead. There are no containers. The agent works on the code, and what it starts ends with its turn.
-- **Process lifecycle**: Each task turn launches one host process (an `os/exec.Cmd` wrapped by `executor.Handle`), torn down after the agent finishes the turn.
-- **Worktrees**: Per-task git worktrees provide isolated copies of the codebase on the host (under `<configDir>/worktrees/`). The host process runs with `cmd.Dir` set to the worktree (or workspace) path. See `internal/runner/worktree.go`, `workDir` in `internal/runner/home.go`, which picks the folder, and `processSpec` in `internal/runner/agent.go`, which describes the process.
-- **Log streaming**: `GET …/tasks/{id}/logs` streams the output of a task as plain text while its agent works, backed by `internal/pkg/livelog`. Works for agent output, not for arbitrary processes.
-- **Env file**: The agent process inherits a merged environment built from the environment of the server, `executor.Spec.EnvFile` (the wallfacer `.env` with LLM tokens, default `<configDir>/.env`) and `Spec.Env` on top. There is no separate app-level env file.
-- **Static artifacts**: self-contained HTML files under `<workspace>/artifacts/` are served and listed in a gallery ([static-artifacts](../.archive/local/static-artifacts.md)). That is the lightweight end of this feature: files only, no build step and no process.
-- **No**: Dev server, build pipeline, long-lived process manager, or any way to run user code as part of a serve session.
+## Programs
 
-The design follows from host execution: a process binds host ports directly, the
-worktree or workspace path is already on the host filesystem, and there is no
-image to extend for tooling.
+How an app starts is a choice of the **workspace**, because an app can need several of its
+repositories: a server from one and a page from another. It is a list of programs, with one
+entry in most workspaces:
 
----
+| Field | For example | |
+|---|---|---|
+| Name | `web` | Shown when there are several, and part of the variables below |
+| Folder | `~/dev/tally`, `frontend` | A folder of the workspace, and one below it |
+| Before the first start | `npm ci` | Optional. Once in each copy; **Prepare again** repeats it |
+| Start | `npm run dev` | Runs until it is stopped |
+| Variables from | `.env.local` | Optional. A file in the **person's** folder |
 
-## Design
+A program gets, over the variables of wallfacer's own environment without those named
+`WALLFACER_…`:
 
-### Scope: Workspace + Task
+- those of its file. They go to the process and are written nowhere, so neither the copy nor
+  an agent has them, and no answer of the API has a value;
+- `PORT`, a free port chosen for it. `{port}` in the command is replaced by it, for
+  programs that take it as an argument. A start again keeps the port, so a tab that is open
+  goes on;
+- `API_PORT` and `API_URL` for each other program, here one named `api`;
+- `BROWSER=none`, so that no development server opens a tab.
 
-A "serve session" targets either:
-1. **Workspace directories** (default) - runs against the main workspace copy. Useful for verifying the combined result of multiple tasks after merging.
-2. **A specific task's worktree** - runs against the task's isolated branch worktree. Useful for testing a single task's changes before committing.
+### Proposals
 
-The user selects the target when starting a serve session. The UI defaults to workspace scope. The resolved working directory is the host path of the workspace (or the task's worktree), the same path that `workDir` gives an agent.
+As for [shipping](../intent/shipping.md), wallfacer reads what the repository says
+and proposes it. A person takes it with one press, or changes it first. It looks at the
+folder and one level below it, and the first rule that fits counts for each:
 
-### Discovery: Agent-Driven Command Detection
+| Found | Before | Start |
+|---|---|---|
+| `Procfile.dev`, `Procfile` | | One program for each line |
+| `package.json` with `dev`, `start` or `serve` | The exact install of the package manager whose lock file is there | `npm run dev` and so on |
+| `Makefile` with `dev`, `serve`, `run` or `start` | | `make dev` |
+| `manage.py` | | `python3 manage.py runserver {port}` |
+| `bin/rails` | `bundle install` | `bin/rails server -p {port}` |
+| `index.html` | | `python3 -m http.server {port}` |
 
-Rather than requiring users to configure build/run commands manually, an agent reads the codebase and proposes commands. The flow:
+An ignored `.env.local`, `.env.development` or `.env` beside it is proposed for the variables.
 
-1. User clicks "Serve" (toolbar/sidebar action or task action).
-2. Wallfacer launches a short-lived discovery agent process that reads the target directory and outputs a JSON config: `{ "build_cmd": "...", "run_cmd": "...", "port": N, "env": {...} }`.
-3. The proposed config is shown in the serve panel for the user to review and edit.
-4. User confirms, then the serve session starts.
+The installs are those that never change a lock file (`npm ci`, `--frozen-lockfile`),
+because a changed lock file would become part of the task.
 
-The discovery agent uses a dedicated system prompt template (`internal/prompts/serve-discover.tmpl`) that instructs it to look for `Makefile`, `package.json`, `go.mod`, `Cargo.toml`, `docker-compose.yml`, etc., and emit structured JSON. It is launched the same way as the agent that writes a commit message (`runAgent` in `internal/runner/agent.go`): one process, one answer, and a function that reads the JSON block out of the answer.
+No agent looks for the command. A file says it in the common cases, and for the others one
+typed line is quicker and surer than a run.
 
-Previously-confirmed configs are cached per workspace fingerprint in `<configDir>/serve-configs/` so the agent step is skipped on repeat runs. The fingerprint reuses `prompts.WorkspaceDataKey(workspaces)` (the SHA-256 of the sorted folder paths, 16 hex characters).
+## Where the page is
 
-### Secrets and Environment
+The page is the first that answers of
 
-Application secrets (database URLs, API keys for third-party services, etc.) are separate from LLM tokens. The spec introduces a dedicated `<configDir>/serve.env` file for app-level environment variables. This file:
+1. the port that was given;
+2. an address of this computer that the program prints. Many servers ignore `PORT`, take the
+   next free one, and print it. Addresses of wallfacer itself and of other previews do not
+   count.
 
-- Is supplied to serve processes as the `Spec.EnvFile` (never to task/agent processes, which use the wallfacer `.env`).
-- Is editable from the serve panel UI ("Environment" tab).
-- Is NOT the same as `<configDir>/.env` (which holds LLM tokens and wallfacer config).
-- Supports per-session overrides via `config.Env` (key-value pairs in the serve config, applied as `Spec.Env`, which wins on collision).
+An address answers when it takes a connection. The page is then asked for once, to learn
+from its headers whether it allows to be shown inside another. Where it does not, the
+console offers it in a tab of its own.
 
-This separation ensures LLM credentials never leak into user application processes, while giving applications access to the secrets they need (database passwords, AWS keys, etc.).
+The browser shares cookies between all ports of `localhost`. Whoever signs in in one preview
+is signed in, or signed out, in another of the same app. A name for each preview
+(`task.localhost`) would separate them, but Safari does not resolve it.
 
-The serve runner sets `Spec.EnvFile = <configDir>/serve.env` and
-`Spec.Env = config.Env`; `HostBackend.buildChildEnv` merges the
-file then overlays `Env` (overlay wins). This is exactly how the agent
-process already receives `<configDir>/.env`.
+## A preview
 
-### Working Directory and Persistent State
+One preview for each task, and one for the folders of the workspace as they are, to compare
+with. It has the state of each program:
 
-Because serve processes run directly on the host inside the worktree/workspace, there is no storage to configure. State written by the app (SQLite files, upload directories, build caches) lands on the host filesystem under the working directory and persists naturally across serve restarts.
+`preparing` → `starting` → `running`, and `ended` with the code of its exit.
 
-`ServeConfig` keeps an optional `work_dir` (a path relative to the resolved workspace/worktree root) so apps that live in a subdirectory (e.g. a `frontend/` or `cmd/server/`) can set their own CWD.
+- **Start** starts all programs. **Start again** stops them and starts them on the same
+  ports.
+- **Stop** ends each program with everything that it started.
+- It ends when the copy goes: the task landed, was cancelled, was deleted, or starts over.
+  That comes first, and then the folder is deleted.
+- It ends with wallfacer, and after eight hours, so that a forgotten one does not empty a
+  battery for days.
+- At most six run on a computer. The next one is refused with their names.
+- A program that ends by itself stays in the list with its output, until it is started again
+  or put away.
+- The output is kept in memory, the last 256 KB of each program.
 
-### Connected Resources
+A development server sees changed files by itself. For the others the preview says when the
+agent has finished a turn after the start, beside **Start again**.
 
-The serve process runs on the host, so it can reach any service the user has already started on the host (a local Postgres, Redis, a `docker compose` stack the user manages out-of-band). The discovery agent is extended to detect `docker-compose.yml` / `compose.yaml` and propose a `pre_cmd` that starts dependencies before the main app (e.g. `docker compose up -d postgres redis`).
+## In the console
 
-Full service orchestration (Wallfacer starting/stopping dependent services as part of the serve lifecycle) is out of scope here. The data model includes a `services` field on `ServeConfig` (initially unused) to reserve the schema space. See Open Questions.
+**Preview** is a tab of the open task, after Changes, while the task has a copy.
 
-### Auto-Rebuild: Opt-In
+- **Nothing chosen yet**: the proposals, each as one sentence with its commands and **Start
+  like this**, and **Something else** for the fields.
+- **Chosen, not running**: what will run, and **Start**.
+- **Running**: a line with the state, the address, *Reload*, *Phone* or *Full*, *Open in a
+  tab*, *Start again*, *Stop*. Below it the page in a frame. With several programs, a choice
+  between those that have one.
+- **With the change / Without it** goes between the task and the folder of the person.
+- **Output** is below the page, and in its place while there is none or when a program ended.
+  **Send to the agent** puts its end into the field for the next message, where the person
+  can change it. Nothing is sent by itself.
 
-By default, the serve session runs the build+run command once. When `WALLFACER_SERVE_AUTO_REBUILD=true` (or toggled via the UI), file changes under the working directory trigger an automatic rebuild+restart cycle.
+A card on the board whose preview runs has a mark that leads to it. The programs of a
+workspace are in its settings too.
 
-Because the serve process is a host process, the file watcher runs in the serve runner (Go, `fsnotify`). On a change, the runner kills the running app process and re-runs `build_cmd` + `run_cmd`.
-
----
-
-## Data Model
-
-### ServeSession
-
-New type in `internal/store/models.go`:
-
-```go
-// ServeSession represents a running or completed live-serve session.
-type ServeSession struct {
-    ID          uuid.UUID   `json:"id"`
-    Status      ServeStatus `json:"status"`            // "discovering", "pending", "running", "stopped", "failed"
-    Scope       ServeScope  `json:"scope"`             // "workspace" or "task"
-    TaskID      *uuid.UUID  `json:"task_id,omitempty"` // set when scope=task
-    Config      ServeConfig `json:"config"`
-    ProcessName string      `json:"process_name,omitempty"` // executor.Handle name for the serve process
-    Port        int         `json:"port,omitempty"`         // resolved listen port (echoed from config for the UI link)
-    StartedAt   *time.Time  `json:"started_at,omitempty"`
-    StoppedAt   *time.Time  `json:"stopped_at,omitempty"`
-    Error       string      `json:"error,omitempty"`
-    AutoRebuild bool        `json:"auto_rebuild"`
-}
-
-type ServeStatus string
-
-const (
-    ServeDiscovering ServeStatus = "discovering"
-    ServePending     ServeStatus = "pending"
-    ServeRunning     ServeStatus = "running"
-    ServeStopped     ServeStatus = "stopped"
-    ServeFailed      ServeStatus = "failed"
-)
-
-type ServeScope string
-
-const (
-    ServeScopeWorkspace ServeScope = "workspace"
-    ServeScopeTask      ServeScope = "task"
-)
-
-// ServeConfig holds the build/run commands for a serve session.
-type ServeConfig struct {
-    BuildCmd string            `json:"build_cmd"`          // e.g. "go build -o server ."
-    RunCmd   string            `json:"run_cmd"`            // e.g. "./server -addr :8080"
-    PreCmd   string            `json:"pre_cmd,omitempty"`  // runs before build (e.g. "docker compose up -d postgres redis")
-    Port     int               `json:"port,omitempty"`     // primary port the app listens on (for the UI "open" link)
-    Env      map[string]string `json:"env,omitempty"`      // per-session env var overrides (overlaid on serve.env)
-    WorkDir  string            `json:"work_dir,omitempty"` // relative path within the workspace/worktree root
-
-    // Reserved extension point - not implemented in v1.
-    // Services defines dependent services Wallfacer would start/stop with the
-    // serve session. Unused until service orchestration is designed.
-    // Example: [{"name":"postgres","image":"postgres:16","port":5432}]
-    Services []ServeService `json:"services,omitempty"`
-}
-
-// ServeService is reserved for a future service-orchestration design and is
-// not implemented in v1.
-type ServeService struct {
-    Name  string            `json:"name"`
-    Image string            `json:"image,omitempty"`
-    Port  int               `json:"port,omitempty"`
-    Env   map[string]string `json:"env,omitempty"`
-}
-```
-
-`ProcessName` holds the `executor.Handle` name used to stream logs and to stop
-the process.
-
-### Storage
-
-Serve sessions are stored under the wallfacer config dir:
-- `<configDir>/serve/<session-uuid>.json` - session state
-- `<configDir>/serve-configs/<fingerprint>.json` - cached discovery results
-- `<configDir>/serve.env` - app-level secrets and environment variables (shared across sessions)
-
-This is separate from per-task data because serve sessions are workspace-scoped, not task-scoped. There is no persistent volume to manage; app state lives on the host under the working directory.
-
----
+The frame has another origin than the console, so its scripts reach neither the console nor
+its API. It may run scripts, send forms and open windows; it may not take the place of the
+console. The policy of the console allows frames of `http://localhost:*` for it.
 
 ## API
 
-### Serve Session Management
-
-| Method | Route | Description |
-|--------|-------|-------------|
-| `GET` | `/api/serve` | Get current serve session (if any) |
-| `POST` | `/api/serve/discover` | Launch discovery agent to propose build/run config |
-| `DELETE` | `/api/serve/discover` | Cancel active discovery |
-| `POST` | `/api/serve` | Start serve session with confirmed config |
-| `DELETE` | `/api/serve` | Stop running serve session |
-| `PATCH` | `/api/serve` | Update serve session (toggle auto-rebuild, change config) |
-| `GET` | `/api/serve/logs` | SSE stream of serve process output |
-| `GET` | `/api/serve/env` | Get app-level serve.env content (values masked) |
-| `PUT` | `/api/serve/env` | Update app-level serve.env content |
-
-### Request/Response Details
-
-**`POST /api/serve/discover`**
-```json
-{
-  "scope": "workspace",
-  "task_id": null
-}
-```
-Response: `202 Accepted`, discovery agent starts. Poll `GET /api/serve` for the `status: "discovering"` then `"pending"` transition with proposed `config`.
-
-**`POST /api/serve`**
-```json
-{
-  "scope": "workspace",
-  "task_id": null,
-  "config": {
-    "pre_cmd": "docker compose up -d postgres",
-    "build_cmd": "go build -o server .",
-    "run_cmd": "./server -addr :3000",
-    "port": 3000,
-    "env": { "GIN_MODE": "debug" },
-    "work_dir": "cmd/server"
-  },
-  "auto_rebuild": false
-}
-```
-Response: `200 OK` with `ServeSession`. App-level secrets from `<configDir>/serve.env` are supplied automatically as the process env file; per-session `config.Env` overrides take precedence.
-
-**`DELETE /api/serve`**
-Stops the running process and moves the session to `"stopped"`. Response: `200 OK`.
-
-**`GET /api/serve/logs`**
-SSE stream. Tails the serve process output via `internal/pkg/livelog`, as `GET …/tasks/{id}/logs` does for a task, with keepalive heartbeats. Streams stdout and stderr interleaved.
-
-**`PATCH /api/serve`**
-```json
-{
-  "auto_rebuild": true
-}
-```
-Toggles auto-rebuild on a running session. If turning on, starts the host file watcher. If turning off, stops the watcher (the app keeps running without rebuild-on-change).
-
-### Route Registration
-
-In `internal/apicontract/routes.go`:
-
-```go
-{Method: http.MethodGet,    Pattern: "/api/serve",          Name: "GetServe",       Description: "Get current serve session state."},
-{Method: http.MethodPost,   Pattern: "/api/serve/discover", Name: "ServeDiscover",  Description: "Launch discovery agent to detect build/run commands."},
-{Method: http.MethodDelete, Pattern: "/api/serve/discover", Name: "CancelDiscover", Description: "Cancel active discovery agent."},
-{Method: http.MethodPost,   Pattern: "/api/serve",          Name: "StartServe",     Description: "Start serve session with confirmed config."},
-{Method: http.MethodDelete, Pattern: "/api/serve",          Name: "StopServe",      Description: "Stop running serve session."},
-{Method: http.MethodPatch,  Pattern: "/api/serve",          Name: "UpdateServe",    Description: "Update serve session (toggle auto-rebuild)."},
-{Method: http.MethodGet,    Pattern: "/api/serve/logs",     Name: "ServeLog",       Description: "SSE: stream serve process output."},
-{Method: http.MethodGet,    Pattern: "/api/serve/env",      Name: "GetServeEnv",    Description: "Get app-level serve.env (values masked)."},
-{Method: http.MethodPut,    Pattern: "/api/serve/env",      Name: "UpdateServeEnv", Description: "Update app-level serve.env content."},
-```
-
----
-
-## Process Execution
-
-### Serve Process
-
-The serve process is a plain host process launched through the existing `executor.Backend` (`HostBackend`), the same backend that runs agent turns. Instead of an agent argv, the command is a shell that runs the user's build+run commands.
-
-**Launch spec** (the same type that `processSpec` in `internal/runner/agent.go` fills for an agent):
-
-```go
-spec := executor.Spec{
-    Name:    "wallfacer-serve-" + shortID,            // executor.Handle name
-    Labels:  map[string]string{"wallfacer.serve.id": session.ID.String()},
-    EnvFile: filepath.Join(configDir, "serve.env"),   // app-level secrets (if present)
-    Env:     config.Env,                              // per-session overrides (win on collision)
-    WorkDir: resolvedWorkDir,                         // host path: <workspace-or-worktree>/<work_dir>
-    Cmd:     []string{"/bin/bash", "-c", script},     // pre_cmd ; build_cmd && exec run_cmd
-}
-handle, err := backend.Launch(ctx, spec)
-```
-
-where `script` is:
-
-```bash
-set -e
-<pre_cmd>        # optional; skipped if empty
-<build_cmd>
-exec <run_cmd>
-```
-
-Key differences from agent turns:
-- **Direct host port**: The app binds the host port directly (host process). The "open in browser" link uses `http://localhost:<port>`.
-- **Shell command, not agent argv**: The `Cmd` is `/bin/bash -c <script>` rather than a harness-built agent argv. No `--verbose`, `--output-format`, `--resume`.
-- **App secrets, not LLM tokens**: `EnvFile` points at `serve.env`, not the wallfacer `.env`. Per-session `config.Env` overrides are applied via `Spec.Env`.
-- **Pre-command**: Optional `pre_cmd` runs before build (e.g. starting dependent services via compose).
-- **Longer lifetime**: Runs until explicitly stopped, not until an agent ends a turn.
-
-> Open design point: `HostBackend.Launch` starts agents only: it turns
-> `spec.Cmd` into the arguments of the harness's own CLI (`agentCommand`). Serve
-> needs a "raw command" launch path. The realistic
-> options are (a) add a thin `LaunchCommand(ctx, spec)` seam to the backend
-> that runs `spec.Cmd` verbatim under `cmd.Dir = spec.WorkDir`, reusing
-> `buildChildEnv`/`hostHandle`, or (b) have the serve runner own a small
-> `os/exec` wrapper that mirrors `hostHandle` (state machine + livelog) without
-> going through the harness path. Option (a) keeps a single process model and
-> is preferred. Decide during Phase 2.
-
-The serve runner tracks the running process in one slot of its own (the
-serve session is a singleton in v1), beside `workingAgents` in
-`internal/runner/working.go`, which knows the agents of each task. It holds the `executor.Handle` for stop/kill and
-the log reader for SSE.
-
-### Discovery Process
-
-A short-lived agent process that reads the codebase and outputs a JSON config. It is launched like the agent that writes a commit message, not as a long-lived serve process:
-
-- `EnvFile`: the wallfacer `.env` (LLM tokens) - discovery is an agent run.
-- `WorkDir`: the resolved workspace/worktree root (read-only intent; the agent is prompted not to modify files).
-- `Cmd`: the harness agent argv with the discovery prompt.
-
-The discovery prompt is rendered from `internal/prompts/serve-discover.tmpl` and instructs the agent to:
-1. List and inspect build files (`Makefile`, `package.json`, `go.mod`, `Cargo.toml`, `pyproject.toml`, `docker-compose.yml`).
-2. Determine the most appropriate build and run commands.
-3. Identify the primary port (if any).
-4. Detect dependent services: look for `docker-compose.yml`/`compose.yaml` and database connection strings, and propose a `pre_cmd` to start them (e.g. `docker compose up -d postgres redis`).
-5. Identify required environment variables: scan for `os.Getenv`, `process.env`, `.env.example`, `config.yaml`, etc. and list variable *names* the app expects (without guessing secret values).
-6. Identify the working subdirectory if the app does not live at the repo root, and propose `work_dir`.
-7. Output exactly one JSON block matching the `ServeConfig` schema: `{"build_cmd": "...", "run_cmd": "...", "pre_cmd": "...", "port": N, "env": {...}, "work_dir": "..."}`.
-
-The runner parses the agent's output, extracts the JSON block (from the answer that `parseHarnessOutput` in `internal/runner/harness_parse.go` finds in the agent's output), and stores it as the proposed config. The `env` field from discovery contains only variable *names* with empty/placeholder values; the user fills in actual secrets in the serve panel.
-
-### Auto-Rebuild Mode
-
-When `auto_rebuild` is enabled, the serve runner watches the working directory on the host (Go `fsnotify`) and, on a relevant change, restarts the app:
-
-```
-1. Run pre_cmd (first start only), then build_cmd, then run_cmd as the app process.
-2. Watch <work_dir> recursively, ignoring .git, node_modules, __pycache__, .next, dist, etc.
-3. On change: kill the app process, re-run build_cmd, re-run run_cmd.
-```
-
-This is implemented entirely host-side in `internal/runner/serve.go`. If the build step fails on a rebuild, the runner keeps the watcher alive and surfaces the build error to the log stream; the previous app process stays down until the next successful build (configurable later).
-
----
-
-## UI
-
-The console is Vue under `frontend/src/`, with one folder per feature. Live Serve is a new folder, `frontend/src/serve/`, plus a small entry point in the rail.
-
-### Entry Point
-
-Add a "Serve" control to the rail (`frontend/src/shell/AppRail.vue`) and/or an action of the open task (`frontend/src/task/open/TaskDialog.vue`). The control shows:
-- **Idle state**: Play icon + "Serve"
-- **Discovering state**: Spinner + "Detecting..."
-- **Running state**: Green dot + "Serving on :PORT" (clickable to open `http://localhost:PORT`)
-- **Failed state**: Red dot + "Serve failed"
-
-Clicking when idle opens the serve panel. Clicking when running opens the serve panel focused on logs.
-
-### Serve Panel - `frontend/src/serve/ServePanel.vue` (new)
-
-A panel/modal (styled with `frontend/src/styles/tokens.css`, consistent with the tabs in `frontend/src/settings/` and the panel shapes in `frontend/src/styles/primitives.css`) with three sections:
-
-1. **Scope selector**: Radio for "Workspace" (default) or "Task". When "Task" is selected, a dropdown lists tasks that have a worktree.
-
-2. **Config editor** (shown after discovery or from cache), organized as sub-tabs:
-   - **Commands**: Pre-command, build command, run command (monospace inputs), working directory, auto-rebuild toggle.
-   - **Network**: Port (number input) used for the "open in browser" link.
-   - **Environment**: Key-value editor for per-session `config.Env` overrides. An "Edit serve.env" action opens a text editor for the shared `<configDir>/serve.env` file (same pattern as the editor of the system prompts, `frontend/src/settings/SystemPromptsEditor.vue`). Discovery-detected variable names are shown as hints with empty values.
-   - **Services** (reserved, grayed out): Placeholder showing detected `docker-compose.yml` services. Informational only in v1.
-
-3. **Action buttons**: "Detect Commands" (runs discovery), "Start", "Stop", "Open in Browser" (when a port is set and the session is running).
-
-### Log Panel
-
-When a serve session is running, the panel exposes a log view (reuse the terminal of `frontend/src/terminal/TerminalPanel.vue`, which renders ANSI colors, where practical):
-
-- Connects to `GET /api/serve/logs`
-- Auto-scrolls to bottom
-- ANSI color rendering
-- "Clear" (client-side only)
-- "Stop" (kills the session)
-
-### State Store + SSE Integration
-
-Add a small Pinia store (`frontend/src/serve/serve.ts`, new) for serve session state, mirroring `frontend/src/stores/tasks.ts`. The serve session state is broadcast over the existing task SSE stream (`GET …/tasks/stream`) as a new event type so the sidebar control updates without polling:
-
-```json
-{ "type": "serve", "data": { /* ServeSession */ } }
-```
-
----
-
-## Configuration
-
-### Environment Variables
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `WALLFACER_SERVE_AUTO_REBUILD` | `false` | Enable auto-rebuild by default for new serve sessions |
-| `WALLFACER_SERVE_TIMEOUT` | `0` | Auto-stop timeout in minutes (0 = no timeout) |
-
-The app binds its host port directly, so there is no setting for a port. Wallfacer
-sets no CPU or memory limit; the process has those of the host. Per-process limits
-would be applied by the host backend and are out of scope here.
-
-### App-Level Secrets (`<configDir>/serve.env`)
-
-A dedicated env file for application secrets, separate from the LLM token `.env`. Example:
-
-```env
-DATABASE_URL=postgres://user:pass@localhost:5432/mydb
-REDIS_URL=redis://localhost:6379
-AWS_ACCESS_KEY_ID=AKIA...
-AWS_SECRET_ACCESS_KEY=...
-SESSION_SECRET=random-string-here
-```
-
-This file is:
-- Supplied as `Spec.EnvFile` to serve processes only (never to task/agent processes, which use `.env`).
-- Editable from the serve panel UI.
-- Excluded from the discovery cache (secrets are never written to `serve-configs/*.json`).
-- Created empty (mode `0600`) on first serve session if it does not exist.
-
-Per-session `config.Env` overrides take precedence over `serve.env` values for the same key (`HostBackend.buildChildEnv` overlays `Env` on top of the file).
-
-### Cached Discovery Configs
-
-Stored at `<configDir>/serve-configs/<fingerprint>.json`:
-
-```json
-{
-  "fingerprint": "<16-hex>",
-  "detected_at": "2026-03-25T10:00:00Z",
-  "config": {
-    "build_cmd": "go build -o server .",
-    "run_cmd": "./server -addr :8080",
-    "port": 8080,
-    "env": {}
-  }
-}
-```
-
-The fingerprint is `prompts.WorkspaceDataKey(workspaces)`. Cached configs are reused until the user explicitly re-runs discovery. The cache serializer strips non-empty `env` values before writing so secrets never land in the cache.
-
----
-
-## Implementation Phases
-
-### Phase 1 - Data model + storage
-
-| File | Change |
-|------|--------|
-| `internal/store/models.go` | Add `ServeSession`, `ServeStatus`, `ServeScope`, `ServeConfig`, `ServeService` types |
-| `internal/store/serve.go` (new) | `SaveServeSession`, `GetServeSession`, `DeleteServeSession` (file I/O under `<configDir>/serve/`) |
-| `internal/store/serve_test.go` (new) | Round-trip persistence tests |
-
-**Effort:** Low. New types and file I/O following the `oversight.go` pattern.
-
-### Phase 2 - Serve process runner
-
-| File | Change |
-|------|--------|
-| `internal/runner/serve.go` (new) | `StartServe`, `StopServe`, serve process name helper on `Runner` |
-| `internal/runner/serve.go` | Launch spec assembly: resolve workspace/worktree CWD, build the `/bin/bash -c` script, `EnvFile`/`Env` wiring |
-| `internal/executor` | Add a raw-command launch seam if needed (see "Open design point" under Serve Process) so a non-agent `Cmd` can run under the host backend |
-| `internal/runner/serve.go` | Registry tracking for the serve process (singleton handle + log reader) |
-| `internal/runner/serve_test.go` (new) | Unit tests for spec/script assembly, CWD resolution, env wiring |
-
-**Effort:** Medium. Reuses the working directory of `workDir` but introduces a raw-command process and a long-lived (non-turn) lifetime.
-
-### Phase 3 - Discovery agent
-
-| File | Change |
-|------|--------|
-| `internal/prompts/serve-discover.tmpl` (new) | System prompt template for the command-discovery agent (embedded + override, per `internal/prompts/doc.go`) |
-| `internal/prompts` | Add a `RenderServeDiscover` method on the prompt Manager |
-| `internal/runner/serve_discover.go` (new) | `RunDiscovery`: launch one agent process through `runAgent` (`internal/runner/agent.go`), with a role of its own in `internal/agents/headless.go` and a parse function in `internal/runner/agent_bindings.go`, as the commit-message generator does |
-| `internal/runner/serve_discover.go` | Config caching (fingerprint to JSON file under `<configDir>/serve-configs/`) |
-| `internal/runner/serve_discover_test.go` (new) | Test JSON extraction from mock agent output, cache round-trip, secret stripping |
-
-**Effort:** Medium. The launch and the reading of the answer exist; the JSON extraction is new.
-
-### Phase 4 - API endpoints + handler
-
-| File | Change |
-|------|--------|
-| `internal/apicontract/routes.go` | Register the 9 new routes above |
-| `internal/handler/serve.go` (new) | `GetServe`, `StartServe`, `StopServe`, `UpdateServe`, `ServeDiscover`, `CancelDiscover`, `ServeLogs`, `GetServeEnv`, `UpdateServeEnv` handlers |
-| `internal/edge/endpoints.go` | Name the handler and the body limit of each route |
-| `internal/handler/serve_test.go` (new) | Handler tests per endpoint |
-
-**Effort:** Medium. Follows existing handler patterns (`oversight.go`, `stream.go`, `env.go`).
-
-### Phase 5 - Auto-rebuild (host file watcher)
-
-| File | Change |
-|------|--------|
-| `internal/runner/serve.go` | `fsnotify` watcher over `work_dir`, ignore-list, kill+rebuild+restart cycle |
-| `internal/runner/serve_test.go` | Tests for watch-trigger debounce, ignore-list, restart sequence |
-
-**Effort:** Low-Medium. Pure host-side Go; no tooling dependency.
-
-### Phase 6 - UI
-
-| File | Change |
-|------|--------|
-| `frontend/src/serve/ServePanel.vue` (new) | Serve panel: scope selector, config editor sub-tabs, log view, action buttons |
-| `frontend/src/serve/serve.ts` (new) | Pinia store for serve session state + SSE handling |
-| `frontend/src/shell/AppRail.vue` | "Serve" entry point with state-driven label/icon |
-| `frontend/src/task/open/TaskDialog.vue` | Optional per-task "Serve this worktree" action |
-| `frontend/src/api/types.gen.ts` (generated) | Regenerated via `make api-contract` so the new routes are typed |
-
-**Effort:** Medium. New panel + log view, following the tabs in `frontend/src/settings/` and `TerminalPanel.vue`.
-
-### Phase 7 - SSE integration + polish
-
-| File | Change |
-|------|--------|
-| `internal/handler/stream.go` | Emit `serve` events on session state changes over the task SSE stream |
-| `internal/store/serve.go` | Notify mechanism for serve session changes |
-| `frontend/src/serve/serve.ts` | Handle `serve` SSE events, update sidebar reactively |
-
-**Effort:** Low. The SSE delta pattern is well established.
-
-### Phase 8 - Tests, docs, contract regeneration
-
-| File | Change |
-|------|--------|
-| `internal/apicontract/` | Regenerate via `make api-contract` |
-| `docs/guide/configuration.md` | Document `WALLFACER_SERVE_*` env vars |
-| `docs/guide/board.md` | Document the serve feature in the task workflow |
-| `docs/internals/api-and-transport.md` | Describe the serve routes |
-
-**Effort:** Low.
-
----
-
-## Key Patterns Reused
-
-| Pattern | Source | Reused For |
-|---------|--------|------------|
-| `processSpec`, `workDir` | `internal/runner/agent.go`, `internal/runner/home.go` | Serve launch spec, workspace/worktree CWD |
-| `HostBackend` + `Spec` (`EnvFile`/`Env`/`WorkDir`/`Cmd`) | `internal/executor/host.go`, `internal/executor/spec.go` | Serve process launch, env merge |
-| `workingAgents` | `internal/runner/working.go` | Tracking the serve process for log streaming and stop |
-| `livelog` tailing, SSE keepalive | `internal/pkg/livelog`, `internal/handler/stream_logs.go`, `internal/handler/stream.go` | `GET /api/serve/logs` |
-| SSE delta broadcast | `internal/handler/stream.go` | Serve session updates over the task SSE stream |
-| One agent, one answer | `internal/runner/agent.go` (`runAgent`) | Discovery agent launch |
-| Agent-output / NDJSON parsing | `internal/runner/harness_parse.go` | Extracting the discovery JSON block |
-| Workspace fingerprint | `internal/prompts/instructions.go` (`WorkspaceDataKey`) | Discovery config cache keying |
-| File-backed session store | `internal/store/oversight.go` | `SaveServeSession` / `GetServeSession` |
-| Settings tabs | `frontend/src/settings/` | Serve config editor + serve.env editor |
-
----
-
-## Potential Challenges
-
-1. **Port conflicts**: If the app's port is already in use on the host, the process fails to bind and exits. Report the failure clearly in the session error and log stream. (The app owns the port it binds; Wallfacer assigns none.)
-
-2. **Long-running process cleanup**: Unlike agent turns that exit after a turn, the serve process runs indefinitely. If the wallfacer server crashes or restarts, the orphaned host process may remain. Mitigate with:
-   - On server startup, look up the persisted serve session (`<configDir>/serve/<uuid>.json`) and reconcile: if `status: running`, check the recorded `ProcessName`/PID and reap or re-adopt it. Use the `wallfacer.serve.id` label / process-name convention the host backend already uses for task processes.
-   - Optional `WALLFACER_SERVE_TIMEOUT` auto-stop.
-
-3. **Discovery agent reliability**: The agent may produce incorrect or incomplete commands. The user-review step mitigates this; the panel always shows the proposed config for editing before starting. Cached configs skip the agent entirely on repeat runs.
-
-4. **Worktree scope vs. workspace scope**: When targeting a task's worktree, the worktree must exist (the task must have been started at least once). The API validates this and returns a clear error if the worktree has not been created.
-
-5. **Resource contention**: A serve process competes with agent processes for CPU/memory on the host. There is no Wallfacer-applied limit under host execution; document this and rely on the OS scheduler. Per-process limits are a later concern.
-
-6. **Secret leakage via discovery cache**: The discovery agent may detect environment variable names from the codebase. The cached config stores only variable *names* (empty values), never actual secrets. Actual values live exclusively in `<configDir>/serve.env` and per-session `config.Env`. The cache serializer must strip non-empty values before writing.
-
-7. **Working-directory writes**: Because the app runs in the host worktree/workspace, anything it writes (databases, build artifacts, caches) lands in that directory and may dirty the git worktree. Document this; the agent should prefer build output paths that are gitignored, and serve runs against a worktree do not auto-commit.
-
-8. **serve.env file permissions**: `<configDir>/serve.env` contains plaintext secrets. Create it with `0600`. The UI editor should warn that secrets are stored in plaintext on disk.
-
-9. **Dependent service lifecycle**: In v1, `pre_cmd` (e.g. `docker compose up -d`) starts services but Wallfacer does not stop them when the serve session ends. Document that users manage service lifecycle manually or via compose. A future service-orchestration design (reserved `services` field) would track and tear these down.
-
----
-
-## Migration & Backward Compatibility
-
-- **Additive only**: No changes to existing data models or API contracts.
-- **New routes**: All under `/api/serve/`, no collision with existing routes.
-- **New storage**: `<configDir>/serve/`, `<configDir>/serve-configs/`, and `<configDir>/serve.env` are created on first use.
-- **UI**: The sidebar Serve entry and new `ServePanel.vue` are additive; no existing UI is modified beyond adding the entry point.
-
----
-
-## Open Questions
-
-1. **Raw-command launch seam.** Does the serve process go through a new `executor.Backend` method (e.g. `LaunchCommand`) that runs `spec.Cmd` verbatim, or through a small serve-owned `os/exec` wrapper that mirrors `hostHandle` (state machine + livelog)? Preference is the backend seam for a single process model, decided in Phase 2.
-
-2. **Multiple concurrent serve sessions?** This spec assumes one active session at a time (singleton). Supporting multiple (e.g. frontend + backend) would require session IDs in the UI and a per-session registry instead of the singleton slot. Deferred.
-
-3. **Health checks?** If a port is configured, the runner could periodically probe `localhost:<port>` and report health. Useful but added complexity. Deferred.
-
-4. **Service orchestration?** Full lifecycle management of dependent services (databases, caches, queues) on the host. The `ServeService` type is reserved. A future design would: start services before the app, stop them on session end, stream their logs, and surface readiness gating (wait for Postgres before starting the app).
-
-5. **Tunnel / external access?** For testing webhooks and external integrations, the serve runner could expose a tunnel (ngrok/cloudflared) in front of the host port. Deferred; v1 exposes the raw `localhost` port.
-
-6. **Secret sourcing.** For production-like testing, `serve.env` plaintext is adequate. A later option is a `secret_cmd` in `ServeConfig` that runs before the app and populates env dynamically (e.g. `op run --env-file=.env.tpl --`), so `serve.env` could hold references rather than plaintext.
-
-7. **Git-dirty worktrees from serve runs.** Should serve runs against a worktree write build artifacts to a separate scratch dir to keep the worktree clean, or rely on `.gitignore`? See Potential Challenge 7.
-
----
-
-## What This Does NOT Require
-
-- No changes to the task execution pipeline or turn loop.
-- No changes to the AI agent prompts or executor configuration beyond the new discovery template and the raw-command launch seam.
-- No changes to worktree management; serve sessions use existing worktrees or workspace paths as-is.
-- No container runtime (host execution).
-- No new external dependencies; auto-rebuild uses `fsnotify`, which `go.mod` already has.
+| | |
+|---|---|
+| `PUT /api/workspaces/{id}` | `programs`, the whole list |
+| `GET …/previews/proposals` | How the repositories say that they start |
+| `POST …/previews/{of}` | Start, or start again. `{"prepare": true}` repeats the preparation. `of` is a task or `folder` |
+| `DELETE …/previews/{of}` | Stop and put away |
+| `GET …/previews/{of}/output?program=` | The output as text, and what follows |
+
+The state is sent with the tasks: the event `previews` of `…/tasks/stream` has all previews
+of the workspace, at the start and after each change. So no page asks again and again.
+
+`internal/preview` owns the processes and their state. It knows folders and commands, and
+nothing of tasks. The runner tells it before it deletes a copy.
+
+A server for several people runs no code, so it has none of this.
+
+## Left out
+
+- **Services** such as a database. `docker compose up -d db` can stand under *Before the
+  first start*. Wallfacer does not stop them.
+- **Restarts when a file changes.** Development servers do that better.
+- **A preview for others.** `localhost` is on one computer. The preview deployments of pull
+  requests are on the [Shipping page](../intent/github.md).
+- **Pointing at the page to comment.** It belongs to
+  [comments on artifacts](../shared/comments-on-artifacts.md), which is on hold.
+
+## Steps
+
+1. The programs of a workspace and their processes, behind the API.
+2. Proposals.
+3. The tab, the settings, the mark on the card.
+4. Guide, website, checks in a browser.
+
+## Tests
+
+With a real program, which is the test itself started again:
+
+- It listens on the port that it was given; ignores it and prints another one; prints none;
+  ends at once; ends later. Each state is seen through the API.
+- Two tasks and the folder at the same time have three ports.
+- *Stop* ends a program that a program started. The copy can be deleted afterwards, also on
+  Windows.
+- A task that lands while its preview runs has neither a preview nor a folder left.
+- A start again has the same port, also when the program ends slowly.
+- The variables of the file reach the program and stand in no answer and in no file of the
+  copy.
+- A page with `X-Frame-Options: DENY` is offered in a tab.
+- Each proposal of the table, in a real folder.
+- In the console: taking a proposal, the page in the frame, an end with its output, sending
+  it to the agent, the six that run already.
