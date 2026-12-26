@@ -88,35 +88,62 @@ func (*group) signal(cmd *exec.Cmd, sig os.Signal) error { return cmd.Process.Si
 
 func (g *group) kill(cmd *exec.Cmd) error {
 	defer runtime.KeepAlive(g)
+	members := g.members()
+	defer func() {
+		for _, process := range members {
+			_ = windows.CloseHandle(process)
+		}
+	}()
 	err := windows.TerminateJobObject(g.job, 1)
 	// The context can end before the command is in the job.
 	if ended := cmd.Process.Kill(); err != nil && !errors.Is(ended, os.ErrProcessDone) {
 		return ended
 	}
 	if err == nil {
-		g.waitUntilEmpty()
+		waitFor(members)
 	}
 	return nil
 }
 
-// patience is how long a process may take to end. One that waits for a device can take
+// patience is how long the processes may take to end. One that waits for a device can take
 // for ever.
 const patience = 5 * time.Second
 
-// waitUntilEmpty waits for the processes of the job, which end after the call that ends
-// them has returned. Until then they have their folder open, and it cannot be deleted.
-func (g *group) waitUntilEmpty() {
-	for deadline := time.Now().Add(patience); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
-		var now accounting
-		if err := windows.QueryInformationJobObject(g.job, windows.JobObjectBasicAccountingInformation,
-			uintptr(unsafe.Pointer(&now)), uint32(unsafe.Sizeof(now)), nil); err != nil || now.activeProcesses == 0 {
-			return
-		}
+// waitFor waits until processes have ended, which they do after the call that ends them has
+// returned. Until then they have their folder open, and it cannot be deleted.
+func waitFor(processes []windows.Handle) {
+	deadline := time.Now().Add(patience)
+	for _, process := range processes {
+		left := max(time.Until(deadline), 0)
+		_, _ = windows.WaitForSingleObject(process, uint32(left.Milliseconds())) // to have waited is all that can be done
 	}
 }
 
-// accounting is JOBOBJECT_BASIC_ACCOUNTING_INFORMATION, which the package windows lacks.
-type accounting struct {
-	totalUserTime, totalKernelTime, thisPeriodTotalUserTime, thisPeriodTotalKernelTime int64
-	totalPageFaultCount, totalProcesses, activeProcesses, totalTerminatedProcesses     uint32
+// members opens the processes that are in the job. The job counts one that ends no longer
+// while it still has its folder open, so only the process itself says when it is gone. Those
+// that end before they are opened are gone already.
+func (g *group) members() []windows.Handle {
+	// From here on the job takes no other process, else one could start after the list was made.
+	full := windows.JOBOBJECT_BASIC_LIMIT_INFORMATION{LimitFlags: windows.JOB_OBJECT_LIMIT_ACTIVE_PROCESS, ActiveProcessLimit: 1}
+	_, _ = windows.SetInformationJobObject(g.job, windows.JobObjectBasicLimitInformation,
+		uintptr(unsafe.Pointer(&full)), uint32(unsafe.Sizeof(full))) // without it nearly all of them are known
+
+	var list processList
+	// It fails for a job with more processes than the list has room for, which has the first of them then.
+	_ = windows.QueryInformationJobObject(g.job, windows.JobObjectBasicProcessIdList,
+		uintptr(unsafe.Pointer(&list)), uint32(unsafe.Sizeof(list)), nil)
+	var processes []windows.Handle
+	for _, id := range list.ids[:min(int(list.listed), len(list.ids))] {
+		if process, err := windows.OpenProcess(windows.SYNCHRONIZE, false, uint32(id)); err == nil {
+			processes = append(processes, process)
+		}
+	}
+	return processes
+}
+
+// processList is JOBOBJECT_BASIC_PROCESS_ID_LIST with room for some, which the package
+// windows lacks.
+type processList struct {
+	assigned, listed uint32
+	ids              [1024]uintptr
 }
