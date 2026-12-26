@@ -1,10 +1,11 @@
 <script setup lang="ts" generic="T extends string | number">
 // Chooses one value from a list. The value keeps its type, so a number stays a
 // number. For a list of commands, use AppMenu.
-import { computed, nextTick, ref, useId, watch } from 'vue';
+import { computed, nextTick, ref, useId, watch, type ComponentPublicInstance } from 'vue';
 import AppIcon from './AppIcon.vue';
 import { useLayer } from './layers';
 import { usePlace } from './place';
+import SelectButton from './SelectButton.vue';
 
 interface Option<V> {
   value: V;
@@ -30,14 +31,15 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ 'update:modelValue': [T] }>();
 
 const open = ref(false);
-const trigger = ref<HTMLButtonElement | null>(null);
+const trigger = ref<ComponentPublicInstance | null>(null);
+const button = computed(() => trigger.value?.$el as HTMLElement | undefined ?? null);
 const list = ref<HTMLElement | null>(null);
 const at = ref(0);
 const id = useId();
 
 const selected = computed(() => props.options.findIndex((o) => o.value === props.modelValue));
-const style = usePlace(trigger, list, () => open.value, { matchWidth: true });
-useLayer(list, () => open.value, { modal: false, anchor: trigger, close, initialFocus: () => list.value });
+const style = usePlace(button, list, () => open.value, { matchWidth: true });
+useLayer(list, () => open.value, { modal: false, anchor: button, close, initialFocus: () => list.value });
 
 function close() { open.value = false; }
 
@@ -93,18 +95,11 @@ watch([open, at], async () => {
 </script>
 
 <template>
-  <span class="app-select" :class="{ 'app-select--block': block, 'app-select--small': small }">
-    <button
-      ref="trigger" type="button" class="app-select__trigger" role="combobox"
-      :aria-label="ariaLabel" :title="title" aria-haspopup="listbox" :aria-expanded="open"
-      :aria-controls="open ? id : undefined" :disabled="disabled"
-      @click="toggle" @keydown.down.prevent="toggle" @keydown.up.prevent="toggle"
-    >
-      <span class="app-select__value" :class="{ 'app-select__value--placeholder': selected < 0 }">
-        {{ options[selected]?.label ?? placeholder }}
-      </span>
-      <AppIcon class="app-select__caret" name="chevron-down" :size="14" />
-    </button>
+  <span class="app-select" :class="{ 'app-select--block': block }">
+    <SelectButton
+      ref="trigger" :text="options[selected]?.label" :placeholder="placeholder" :aria-label="ariaLabel" :title="title" :open="open" :list="id"
+      :disabled="disabled" :small="small" @click="toggle" @keydown.down.prevent="toggle" @keydown.up.prevent="toggle"
+    />
     <!-- Outside the page's boxes, so that no card or dialog cuts the list off,
          and outside a <label> around the control, which would press the button
          again for every press on an option. -->
@@ -136,59 +131,6 @@ watch([open, at], async () => {
 }
 .app-select--block {
   display: block;
-}
-.app-select__trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: var(--h-control);
-  background: var(--bg-card);
-  border: 1px solid var(--rule-2);
-  color: var(--ink);
-  border-radius: var(--r-sm);
-  padding: 3px 9px;
-  font: inherit;
-  font-size: var(--fs-base);
-  cursor: pointer;
-  text-align: left;
-  transition: border-color var(--dur-hover), background var(--dur-hover);
-}
-.app-select--small > .app-select__trigger {
-  gap: 4px;
-  min-height: var(--h-control-sm);
-  padding: 1px 6px 1px 8px;
-  border-color: transparent;
-  background: none;
-  color: var(--ink-2);
-  font-size: var(--fs-sm);
-}
-.app-select__trigger:hover {
-  border-color: color-mix(in srgb, var(--ink) 22%, transparent);
-}
-.app-select--small > .app-select__trigger:is(:hover, [aria-expanded='true']) {
-  border-color: transparent;
-  background: var(--bg-hover);
-  color: var(--ink);
-}
-.app-select__trigger:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-.app-select__value {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.app-select__value--placeholder {
-  color: var(--ink-3);
-}
-.app-select__caret {
-  flex-shrink: 0;
-  margin-left: auto;
-  color: var(--ink-3);
 }
 .app-select__menu {
   z-index: var(--z-layer);

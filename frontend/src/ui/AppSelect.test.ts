@@ -54,7 +54,7 @@ describe('AppSelect', () => {
       { value: 'b', label: 'Banana' },
     ] });
     await nextTick();
-    const trigger = host.querySelector('.app-select__trigger') as HTMLElement;
+    const trigger = host.querySelector('.select-button') as HTMLElement;
     expect(trigger.textContent).toContain('Banana');
   });
 
@@ -63,7 +63,7 @@ describe('AppSelect', () => {
       { value: 'a', label: 'Apple' },
     ] });
     await nextTick();
-    const trigger = host.querySelector('.app-select__trigger') as HTMLElement;
+    const trigger = host.querySelector('.select-button') as HTMLElement;
     expect(trigger.textContent).toContain('(pick one)');
   });
 
@@ -75,7 +75,7 @@ describe('AppSelect', () => {
     await nextTick();
     expect(document.querySelector('[role="listbox"]')).toBeNull();
 
-    (host.querySelector('.app-select__trigger') as HTMLElement).click();
+    (host.querySelector('.select-button') as HTMLElement).click();
     await nextTick();
     expect(document.querySelector('[role="listbox"]')).not.toBeNull();
 
@@ -91,7 +91,7 @@ describe('AppSelect', () => {
       { value: 60, label: '60 min' },
     ] });
     await nextTick();
-    (host.querySelector('.app-select__trigger') as HTMLElement).click();
+    (host.querySelector('.select-button') as HTMLElement).click();
     await nextTick();
     const opts = document.querySelectorAll('.app-select__opt');
     (opts[1] as HTMLElement).click();
@@ -106,7 +106,7 @@ describe('AppSelect', () => {
       { value: 'b', label: 'Banana', disabled: true },
     ] });
     await nextTick();
-    (host.querySelector('.app-select__trigger') as HTMLElement).click();
+    (host.querySelector('.select-button') as HTMLElement).click();
     await nextTick();
     const opts = document.querySelectorAll('.app-select__opt');
     (opts[1] as HTMLElement).click();
@@ -130,7 +130,7 @@ describe('AppSelect', () => {
 
   it('works with the keyboard alone and gives the focus back', async () => {
     const { emitted } = mount({ modelValue: 'a', options: FRUIT });
-    const trigger = host.querySelector<HTMLElement>('.app-select__trigger')!;
+    const trigger = host.querySelector<HTMLElement>('.select-button')!;
     trigger.focus();
     press('ArrowDown');
     await settle();
@@ -153,7 +153,7 @@ describe('AppSelect', () => {
 
   it('closes on Escape and on a press elsewhere without a choice', async () => {
     const { emitted } = mount({ modelValue: 'a', options: FRUIT });
-    const trigger = host.querySelector<HTMLElement>('.app-select__trigger')!;
+    const trigger = host.querySelector<HTMLElement>('.select-button')!;
     for (const leave of [() => press('Escape'), () => document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))]) {
       trigger.click();
       await settle();
@@ -169,7 +169,7 @@ describe('AppSelect', () => {
   // opened the list again right after a choice.
   it('stays closed after a choice when it stands in a label', async () => {
     const { emitted } = mount({ modelValue: 'a', options: FRUIT }, 'label');
-    host.querySelector<HTMLElement>('.app-select__trigger')!.click();
+    host.querySelector<HTMLElement>('.select-button')!.click();
     await settle();
     document.querySelectorAll<HTMLElement>('.app-select__opt')[2].click();
     await settle();

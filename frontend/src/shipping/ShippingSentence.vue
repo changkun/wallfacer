@@ -58,7 +58,7 @@ function change(part: Partial<Shipping>) {
   color: var(--ink-2);
   font-size: var(--fs-base);
 }
-.sentence p :deep(.app-select__trigger) {
+.sentence p :deep(.select-button) {
   color: var(--ink);
   font-size: inherit;
   font-weight: var(--fw-medium);
