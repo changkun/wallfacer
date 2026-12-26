@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
+	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
@@ -27,6 +28,10 @@ type Interface interface {
 	RunBackground(taskID uuid.UUID)
 	TestBackground(taskID uuid.UUID, prompt string)
 	SyncWorktreesBackground(taskID uuid.UUID, prevStatus store.TaskStatus, onDone ...func())
+
+	// Previews are the apps that run in the working copies and in the folders. Those of
+	// a task end before its copies are deleted.
+	Previews() *preview.Previews
 
 	// Accepted work.
 	Land(taskID uuid.UUID)

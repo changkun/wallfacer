@@ -301,6 +301,9 @@ func (r *Runner) CleanupWorktrees(taskID uuid.UUID, worktreePaths map[string]str
 // cleanupWorktrees is CleanupWorktrees for a caller that holds worktreeMu.
 func (r *Runner) cleanupWorktrees(t taskRecord, worktreePaths map[string]string, branchName string) {
 	defer t.span("worktree_cleanup", "worktree_cleanup")()
+	dir := filepath.Join(r.worktreesDir, t.id.String())
+	// Before git deletes the first of them, which fails on Windows while a program is in it.
+	r.previews.StopIn(dir)
 	for repo, worktree := range worktreePaths {
 		if !gitutil.IsGitRepo(repo) || !gitutil.HasCommits(repo) {
 			continue // a copy, which goes with the folder below
@@ -309,7 +312,6 @@ func (r *Runner) cleanupWorktrees(t taskRecord, worktreePaths map[string]string,
 			logger.Runner.Warn("remove worktree", "task", t.id, "repo", repo, "error", err)
 		}
 	}
-	dir := filepath.Join(r.worktreesDir, t.id.String())
 	killWorktreeProcesses(dir)
 	if err := os.RemoveAll(dir); err != nil {
 		logger.Runner.Warn("remove worktree dir", "task", t.id, "error", err)

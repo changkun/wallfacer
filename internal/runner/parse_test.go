@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/preview/previewtest"
 	"latere.ai/x/wallfacer/internal/testenv"
 )
 
@@ -21,6 +22,7 @@ func TestMain(m *testing.M) {
 		runFakeCmd(mode)
 		return
 	}
+	previewtest.Run()
 	flag.Parse()
 	// Tests must never touch the user's real configuration: a runner built
 	// without AgentsDir or FlowsDir creates ~/.wallfacer/agents and

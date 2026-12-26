@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
+	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/spec"
@@ -46,6 +47,7 @@ type MockRunner struct {
 	TakeOutCalls          []uuid.UUID
 	SettleCalls           []string
 	held                  map[string]int
+	previews              *preview.Previews
 
 	// GenerateCommitMessageFn lets tests stub the task-free commit-message
 	// generator. When nil the method returns an empty string and a nil
@@ -213,6 +215,16 @@ func (m *MockRunner) StopAgents(taskID uuid.UUID) {
 	m.mu.Lock()
 	m.StopAgentsCalls = append(m.StopAgentsCalls, taskID)
 	m.mu.Unlock()
+}
+
+// Previews returns real ones. A test that starts one closes them.
+func (m *MockRunner) Previews() *preview.Previews {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.previews == nil {
+		m.previews = preview.New()
+	}
+	return m.previews
 }
 
 // MaxAgents returns AgentLimit.

@@ -28,6 +28,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/pkg/yamlwatch"
+	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -130,7 +131,8 @@ type Runner struct {
 	launchCB         *circuitbreaker.Breaker          // circuit breaker for launches of task agents
 	backend          executor.Backend                 // starts the agents
 	maxAgents        int                              // how many of them run at once; the backend makes the others wait
-	backgroundWg     trackedwg.WaitGroup              // tracks fire-and-forget background goroutines
+	previews         *preview.Previews
+	backgroundWg     trackedwg.WaitGroup // tracks fire-and-forget background goroutines
 	stopReasonMu     sync.RWMutex
 	onStopReason     func(taskID uuid.UUID, stopReason string)
 
@@ -147,6 +149,9 @@ type Runner struct {
 	flows     *catalog[flow.Registry]
 	flowsDir  string
 }
+
+// Previews returns the apps that run in the working copies and in the folders.
+func (r *Runner) Previews() *preview.Previews { return r.previews }
 
 // ShutdownCtx returns the runner's shutdown context. It is cancelled when
 // Shutdown() is called, allowing background goroutines and store operations
@@ -214,6 +219,7 @@ func (r *Runner) notifyStopReason(taskID uuid.UUID, stopReason string) {
 func (r *Runner) Shutdown() {
 	r.shutdownOnce.Do(func() {
 		r.shutdownCancel()
+		r.previews.Close()
 
 		done := make(chan struct{})
 		go func() {
@@ -302,6 +308,7 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 		promptsMgr:       mgr,
 		workspaceManager: cfg.WorkspaceManager,
 		host:             cfg.Host,
+		previews:         preview.New(),
 	}
 	agentsDir := cfg.AgentsDir
 	if agentsDir == "" {
