@@ -105,9 +105,13 @@ func (h *Handler) show(ctx context.Context, shown shownWork) error {
 		if ws.Dormant || ws.ShownTo != organization {
 			continue
 		}
-		delete(gone, ws.ID)
 		var work coordinator.SharedWork
-		if err := h.AtWorkspace(ws.ID, func(b *Board) error { work = b.sharedWork(ctx, time.Now()); return nil }); err != nil {
+		err := h.AtWorkspace(ws.ID, func(b *Board) error { work = b.sharedWork(ctx, time.Now()); return nil })
+		if err == nil && !work.Shown {
+			continue // it was taken back or deleted since the list was read
+		}
+		delete(gone, ws.ID)
+		if err != nil {
 			// Its tasks stay as they are for as long as it cannot be opened, such as one on
 			// a disk that is not connected.
 			if _, said := shown[ws.ID]; !said {
@@ -144,9 +148,9 @@ func (b *Board) isShown() bool {
 }
 
 // sharedWork is what others see of the workspace. Nothing of a task goes along that is
-// not named in [coordinator.SharedTask].
+// not named in [coordinator.SharedTask]. Shown is false when others do not see it any more.
 func (b *Board) sharedWork(ctx context.Context, now time.Time) coordinator.SharedWork {
-	work := coordinator.SharedWork{Type: coordinator.FrameWork, Workspace: b.id, Name: b.record().Label(), Shown: true}
+	work := coordinator.SharedWork{Type: coordinator.FrameWork, Workspace: b.id, Name: b.record().Label()}
 	for _, t := range b.store.TasksForPrincipal(ctx, nil, true) {
 		if concernsOthers(&t, now) {
 			why, after := b.whyItNeedsPerson(&t)
@@ -161,6 +165,8 @@ func (b *Board) sharedWork(ctx context.Context, now time.Time) coordinator.Share
 	slices.SortFunc(work.Tasks, func(a, b coordinator.SharedTask) int {
 		return cmp.Or(rankForOthers(a)-rankForOthers(b), b.Since.Compare(a.Since), cmp.Compare(a.ID, b.ID))
 	})
+	// Asked last, so that no task is in it that was made after the workspace was taken back.
+	work.Shown = b.isShown()
 	return work.Cleaned()
 }
 

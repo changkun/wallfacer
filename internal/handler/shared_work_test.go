@@ -135,6 +135,31 @@ func TestSharedWork_IsAChoice(t *testing.T) {
 	})
 }
 
+// What is taken back while it is read for others does not reach them.
+func TestSharedWork_TakenBackMeanwhile(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		a := newManagedAPI(t, t.TempDir())
+		before := a.joins(t)
+		a.show(t, "true")
+		before.one(t)
+		before.leave()
+
+		a = a.restart(t)
+		open, reading, taken := a.m.OpenStore, make(chan struct{}), make(chan struct{})
+		a.m.OpenStore = func(dir string) (*store.Store, error) {
+			close(reading)
+			<-taken
+			return open(dir)
+		}
+		others := a.joins(t)
+		<-reading
+		a.show(t, "false")
+		close(taken)
+		others.nothing(t, "once it is taken back")
+	})
+}
+
 func TestSharedWork_FollowsTheTasks(t *testing.T) {
 	shows(t, func(t *testing.T, a *api, others *team) {
 		a.show(t, "true")
