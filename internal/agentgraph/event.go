@@ -72,7 +72,7 @@ func (w *watch) see(e topos.Event) {
 			}
 		}
 	}
-	w.tell(Event{Name: e.Name, Node: e.SessionID, AgentID: e.AgentID, At: e.At, Payload: jsontext.Value(e.PayloadJSON)})
+	w.tell(Event{Name: e.Name, Node: e.SessionID, AgentID: e.AgentID, At: e.At, Payload: e.PayloadJSON})
 }
 
 func (w *watch) tell(e Event) {

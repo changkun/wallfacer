@@ -41,6 +41,7 @@ type Event struct {
 //ts:export AgentEventKind
 type EventKind string
 
+// The kinds of events. A line that has none of them is [KindUnknown].
 const (
 	KindSystemInit    EventKind = "system_init" // a run begins; every run has it first
 	KindAssistantText EventKind = "assistant"   // the agent says something, a whole paragraph at least

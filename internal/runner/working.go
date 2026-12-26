@@ -49,7 +49,7 @@ func (w *workingAgents) join(taskID uuid.UUID, a *workingAgent) (live taskLogs, 
 	}
 	t := w.tasks[taskID]
 	if t == nil {
-		t = &taskAgents{taskLogs: taskLogs{printed: livelog.New(), events: livelog.New()}}
+		t = &taskAgents{printed: livelog.New(), events: livelog.New()}
 		w.tasks[taskID] = t
 	}
 	t.agents = append(t.agents, a)
