@@ -212,7 +212,7 @@ func (b *Board) runReview(ctx context.Context, s *store.Store, t store.Task) err
 	forks, rounds, costCap := b.reviewTuning()
 
 	input := wadversarial.VerifyInput{
-		TaskPrompt:    t.Prompt,
+		TaskPrompt:    promptOf(s, &t),
 		Criteria:      t.Criteria, // anchors critics to the same acceptance bar as the test agent
 		SessionID:     *t.SessionID,
 		DiffPatch:     diff,

@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 218,
+  "route_count": 222,
   "routes": [
     {
       "method": "GET",
@@ -666,6 +666,45 @@
       "tags": [
         "system-prompts"
       ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/files",
+      "name": "KeepFile",
+      "description": "Keep the body as the file ?name=, until a request that creates a task or sends a message names its ID in files. After seven days it is removed.",
+      "tags": [
+        "files"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/files/{file}",
+      "name": "ServeWaitingFile",
+      "description": "A file that waits to be sent. A picture and text are shown by a browser, everything else is a download, and nothing in it runs.",
+      "tags": [
+        "files"
+      ],
+      "key_in_url": true
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/files/{name}",
+      "name": "ServeTaskFile",
+      "description": "A file that came with a task or with a message to it.",
+      "tags": [
+        "files"
+      ],
+      "key_in_url": true
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/agent/sessions/{id}/files/{name}",
+      "name": "ServeChatFile",
+      "description": "A file that came with a message in an agent session.",
+      "tags": [
+        "files"
+      ],
+      "key_in_url": true
     },
     {
       "method": "GET",

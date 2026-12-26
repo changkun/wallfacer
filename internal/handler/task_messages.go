@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -30,27 +31,33 @@ var (
 // goes to work on it. In any other state its agent reads it with the next turn.
 func (b *Board) SubmitFeedback(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	req, ok := decodeBody[struct {
-		Message string `json:"message"`
+		Message string      `json:"message"`
+		Files   []uuid.UUID `json:"files"` // those that wait
 	}](w, r)
 	if !ok {
 		return
 	}
-	if strings.TrimSpace(req.Message) == "" {
+	if strings.TrimSpace(req.Message) == "" && len(req.Files) == 0 {
 		fail(w, r, failMessageEmpty, nil)
+		return
+	}
+	files, refused := b.chosenFiles(req.Files, "", nil)
+	if refused != nil {
+		refused.answer(w, r)
 		return
 	}
 	// The automatic submit changes a waiting task under the same lock. Without
 	// it, a commit could remove the worktrees that the agent is to go on in.
 	promoteMu.Lock()
 	defer promoteMu.Unlock()
-	b.say(w, r, b.store, id, req.Message)
+	b.say(w, r, b.store, id, req.Message, files...)
 }
 
 // say gives a task a message of the person who asks, and answers the request.
 // The caller holds promoteMu. There is no limit for how many tasks go on: the
 // task had its place before it stopped, and automation could keep all of them.
-func (b *Board) say(w http.ResponseWriter, r *http.Request, s *store.Store, id uuid.UUID, text string) {
-	posted, err := b.post(r.Context(), s, id, store.Message{From: store.Sender{Kind: store.FromPerson}, Text: text})
+func (b *Board) say(w http.ResponseWriter, r *http.Request, s *store.Store, id uuid.UUID, text string, files ...attachment.Source) {
+	posted, err := b.post(r.Context(), s, id, store.Message{From: store.Sender{Kind: store.FromPerson}, Text: text}, files...)
 	switch {
 	case errors.Is(err, store.ErrTaskNotFound):
 		fail(w, r, failTaskNotFound, nil)
@@ -71,8 +78,8 @@ func (b *Board) say(w http.ResponseWriter, r *http.Request, s *store.Store, id u
 
 // post gives a task a message, and has its agent go on when the message says so.
 // The caller holds promoteMu.
-func (b *Board) post(ctx context.Context, s *store.Store, id uuid.UUID, m store.Message) (store.Posted, error) {
-	posted, err := s.Post(ctx, id, m)
+func (b *Board) post(ctx context.Context, s *store.Store, id uuid.UUID, m store.Message, files ...attachment.Source) (store.Posted, error) {
+	posted, err := s.Post(ctx, id, m, files...)
 	if err == nil && posted.Starts {
 		b.wake(id)
 	}

@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/pkg/sanitize"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
+	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
@@ -34,8 +35,9 @@ type agentTurn struct {
 	conversation *agentsession.ConversationStore
 	threadID     string
 	messageID    string
-	message      string // what the user typed
-	prompt       string // what the agent is asked, built from message
+	message      string            // what the user typed
+	files        []attachment.File // what came with it
+	prompt       string            // what the agent is asked, built from message
 	harness      harness.ID
 	focusedSpec  string
 	focusedTask  string // task named by the message

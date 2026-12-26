@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/live"
@@ -303,6 +304,12 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		// Whiteboard.
 		"GetWhiteboard": {board: (*handler.Board).GetWhiteboard},
 		"PutWhiteboard": {board: (*handler.Board).PutWhiteboard, bodyLimit: constants.BodyLimitWhiteboard},
+
+		// Files that a person gives to an agent.
+		"KeepFile":         {board: (*handler.Board).KeepFile, bodyLimit: attachment.MostBytes},
+		"ServeWaitingFile": {board: (*handler.Board).ServeWaitingFile},
+		"ServeTaskFile":    {board: handler.WithTask((*handler.Board).ServeTaskFile)},
+		"ServeChatFile":    {board: (*handler.Board).ServeChatFile},
 
 		// File explorer.
 		"ExplorerTree":        {board: (*handler.Board).ExplorerTree},

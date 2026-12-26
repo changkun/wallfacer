@@ -88,6 +88,10 @@ func (b *Board) BatchCreateTasks(w http.ResponseWriter, r *http.Request) {
 		o := t.options(r)
 		t.apply(&o)
 		o.ID, o.SpecSourcePath = ids[i], t.SpecSourcePath
+		if o.Files, refused = b.chosenFiles(t.Files, "", nil); refused != nil {
+			refused.about(t.label(i)).answer(w, r)
+			return
+		}
 		o.DependsOn = nil
 		for _, dep := range t.dependencies() {
 			if id, ok := byRef[dep]; ok {
@@ -133,15 +137,8 @@ func (h *Handler) checkBatch(r *http.Request, s *store.Store, tasks []batchTaskI
 	waiting := make([]int, len(tasks))   // how many of the batch each waits for
 	waiters := make([][]int, len(tasks)) // which of the batch wait for each
 	for i, t := range tasks {
-		about := func(refused *refusal) *refusal {
-			if refused.details == nil {
-				refused.details = map[string]any{}
-			}
-			refused.details["ref"] = t.label(i)
-			return refused
-		}
 		if refused := cmp.Or(h.checkText(t.taskText), h.checkSettings(t.taskSettings)); refused != nil {
-			return nil, about(refused)
+			return nil, refused.about(t.label(i))
 		}
 		var existing []string
 		for _, dep := range t.dependencies() {
@@ -153,7 +150,7 @@ func (h *Handler) checkBatch(r *http.Request, s *store.Store, tasks []batchTaskI
 			}
 		}
 		if refused := checkDependencies(r.Context(), s, uuid.Nil, existing); refused != nil {
-			return nil, about(refused)
+			return nil, refused.about(t.label(i))
 		}
 	}
 

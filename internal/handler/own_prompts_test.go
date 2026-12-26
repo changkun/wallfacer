@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
@@ -70,12 +71,16 @@ func TestOwnPrompts(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(withSpec, "specs", "local", "s.md"), []byte(spec), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	chat, err := agentsession.NewConversationStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	for want, turn := range map[string]*agentTurn{
 		"MY SPECS":         {workspaces: []string{t.TempDir()}},
 		"MY OTHER SPECS":   {workspaces: []string{withSpec}},
 		"MY TASK a parser": {pinnedTask: task.ID.String()},
 	} {
-		turn.message, turn.store = "hello", h.store
+		turn.message, turn.store, turn.conversation = "hello", h.store, chat
 		if _, refused := h.buildPrompt(t.Context(), turn); refused != nil || !strings.HasPrefix(turn.prompt, want) || !strings.HasSuffix(turn.prompt, "hello") {
 			t.Errorf("the agent is asked %q (%v), want it to start with %q", turn.prompt, refused, want)
 		}

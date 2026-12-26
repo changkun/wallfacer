@@ -461,13 +461,13 @@ func (b *Board) ReviewTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 
 // testPrompt asks an agent to judge the work of a task. It holds what the first
 // agent reported and changed, so that the second starts at the right files.
-func (h *Handler) testPrompt(ctx context.Context, t *store.Task, criteria string) (string, error) {
+func (b *Board) testPrompt(ctx context.Context, t *store.Task, criteria string) (string, error) {
 	diff, err := taskDiffForAgent(ctx, t)
 	if err != nil {
 		return "", err
 	}
-	return h.runner.Prompts().TestVerification(prompts.TestData{
-		OriginalPrompt: t.Prompt,
+	return b.runner.Prompts().TestVerification(prompts.TestData{
+		OriginalPrompt: promptOf(b.store, t),
 		Criteria:       strings.TrimSpace(criteria),
 		ImplResult:     strings.TrimSpace(value(t.Result)),
 		Diff:           strings.TrimSpace(diff),

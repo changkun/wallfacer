@@ -46,6 +46,8 @@ type sendMessageRequest struct {
 	FocusedTask string `json:"focused_task"` // at most one of the two
 	Thread      string `json:"thread"`       // else ?thread=, else the active chat
 	Harness     string `json:"harness"`      // else the default one
+	// Files are the ones that go with it and wait in the workspace, see KeepFile.
+	Files []uuid.UUID `json:"files"`
 }
 
 // SendAgentMessage hands a message to the agent and answers 202. The reply is
@@ -70,7 +72,7 @@ func (b *Board) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 		refused.answer(w, r)
 		return
 	}
-	outcome, refused := b.sendOrWait(r.Context(), chats, message)
+	outcome, refused := b.sendWithFiles(r.Context(), chats, message, req.Files)
 	if refused != nil {
 		refused.answer(w, r)
 		return
@@ -81,7 +83,7 @@ func (b *Board) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 // checkMessage refuses what no chat could answer, now or later.
 func (b *Board) checkMessage(ctx context.Context, chats *agentsession.Manager, id string, req *sendMessageRequest) (agentsession.Outgoing, *refusal) {
 	switch {
-	case strings.TrimSpace(req.Message) == "":
+	case strings.TrimSpace(req.Message) == "" && len(req.Files) == 0:
 		return agentsession.Outgoing{}, &refusal{failure: failChatMessageEmpty}
 	case req.FocusedSpec != "" && req.FocusedTask != "":
 		return agentsession.Outgoing{}, &refusal{failure: failChatTwoSubjects}
@@ -100,6 +102,29 @@ func (b *Board) checkMessage(ctx context.Context, chats *agentsession.Manager, i
 	message.FocusedSpec, message.FocusedTask = req.FocusedSpec, task
 	message.Sender = senderOf(ctx)
 	return message, nil
+}
+
+// sendWithFiles sends a message whose files are in the folder of its chat by then. A
+// refused one leaves none there.
+func (b *Board) sendWithFiles(ctx context.Context, chats *agentsession.Manager, message agentsession.Outgoing, ids []uuid.UUID) (chatOutcome, *refusal) {
+	files, refused := b.chosenFiles(ids, "", nil)
+	if refused != nil {
+		return "", refused
+	}
+	conversation, err := chats.Store(message.Thread)
+	if err != nil {
+		return "", chatRefusal(err)
+	}
+	if message.Files, err = conversation.Files().Add(files); err != nil {
+		return "", &refusal{failure: failGivenFileNotKept, cause: err}
+	}
+	outcome, refused := b.sendOrWait(ctx, chats, message)
+	if refused != nil {
+		if err := conversation.Files().Remove(message.Files); err != nil {
+			slog.Warn("chat: files of a refused message are still there", "thread", message.Thread, "err", err)
+		}
+	}
+	return outcome, refused
 }
 
 // sendOrWait has the agent answer a message at once or, when it is busy or the
@@ -229,6 +254,7 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 		threadID:     message.Thread,
 		messageID:    message.ID,
 		message:      message.Text,
+		files:        message.Files,
 		harness:      harness.DefaultFrom(string(message.Harness)),
 		focusedSpec:  message.FocusedSpec,
 		focusedTask:  message.FocusedTask,
@@ -298,6 +324,7 @@ func (b *Board) prepareTurn(ctx context.Context, t *agentTurn) *refusal {
 		Timestamp:   time.Now().UTC(),
 		FocusedSpec: t.focusedSpec,
 		FocusedTask: t.focusedTask,
+		Files:       t.files,
 	}
 	t.specsBefore = agentsession.SnapshotSpecs(ctx, t.workspaces)
 	notice, refused := b.buildPrompt(ctx, t)
@@ -347,6 +374,7 @@ func (h *Handler) buildPrompt(ctx context.Context, t *agentTurn) (notice *agents
 		t.prompt = specLine(t.focusedSpec) + t.prompt
 	}
 
+	t.prompt = t.conversation.Files().Tell(t.prompt, t.files)
 	if t.notes != "" {
 		t.prompt = t.notes + "\n\n" + t.prompt
 	}

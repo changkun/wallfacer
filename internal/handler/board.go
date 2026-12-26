@@ -128,6 +128,7 @@ func (h *Handler) newBoard(id string, slot *boardSlot) (*Board, error) {
 	if err := b.Notes().Interrupt(); err != nil {
 		logger.Handler.Warn("a note that is not finished does not say so", "workspace", id, "error", err)
 	}
+	b.sweepFiles()
 	b.tellOfChanges()
 	h.boards.mu.Lock()
 	automation := h.boards.automation

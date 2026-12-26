@@ -58,6 +58,7 @@ func taskRefusal(err error) *refusal {
 type taskChange struct {
 	taskSettings
 	Prompt         *string           `json:"prompt"`
+	Files          *[]uuid.UUID      `json:"files"` // all that the task is to have
 	Criteria       *string           `json:"criteria"`
 	FreshStart     *bool             `json:"fresh_start"`
 	MountWorktrees *bool             `json:"mount_worktrees"`
@@ -106,12 +107,12 @@ func (b *Board) changeTask(ctx context.Context, s *store.Store, id uuid.UUID, c 
 		return b.archiveTask(ctx, s, task, *c.Archived)
 	}
 	if c.Status == nil {
-		return editTask(ctx, s, task, c)
+		return b.editTask(ctx, s, task, c)
 	}
 	if refused := b.checkMove(task, *c.Status); refused != nil {
 		return refused
 	}
-	if refused := editTask(ctx, s, task, c); refused != nil {
+	if refused := b.editTask(ctx, s, task, c); refused != nil {
 		return refused
 	}
 	return b.moveTask(ctx, s, task, c)
@@ -149,10 +150,17 @@ func (b *Board) archiveTask(ctx context.Context, s *store.Store, task *store.Tas
 }
 
 // editTask stores what c changes besides the status.
-func editTask(ctx context.Context, s *store.Store, task *store.Task, c *taskChange) *refusal {
+func (b *Board) editTask(ctx context.Context, s *store.Store, task *store.Task, c *taskChange) *refusal {
 	edit, err := c.edit(task)
 	if err != nil {
 		return &refusal{failure: failTaskSchedule, cause: err}
+	}
+	if c.Files != nil {
+		files, refused := b.chosenFiles(*c.Files, s.FilesOf(task.ID), task.Files)
+		if refused != nil {
+			return refused
+		}
+		edit.Files = &files
 	}
 	if !edit.Empty() {
 		err = s.EditTask(ctx, task.ID, edit)

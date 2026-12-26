@@ -14,6 +14,7 @@ import (
 	"latere.ai/x/pkg/routine"
 	"latere.ai/x/pkg/watcher"
 
+	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/schedule"
 	"latere.ai/x/wallfacer/internal/store"
@@ -287,10 +288,14 @@ func (b *Board) fireRoutine(ctx context.Context, routineID uuid.UUID) {
 		logger.Handler.Warn("routine: record last-fired", "routine", routineID, "error", err)
 	}
 
-	prompt := routineTask.Prompt
+	var files []attachment.Source
+	for _, file := range routineTask.Files {
+		files = append(files, s.FilesOf(routineID).Source(file))
+	}
 	instance, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Title:              routineTask.Title,
-		Prompt:             prompt,
+		Prompt:             routineTask.Prompt,
+		Files:              files,
 		Criteria:           routineTask.Criteria,
 		Kind:               routineTask.RoutineSpawnKind,
 		FlowID:             b.flowsRegistry().ResolveRoutineFlow(routineTask),

@@ -70,7 +70,7 @@ func taskInstructions(ctx context.Context, templates *prompts.Manager, s *store.
 		Today:     now.Format(time.DateOnly),
 		AgeDays:   int(math.Round(now.Sub(task.CreatedAt).Hours() / 24)),
 		Status:    string(task.Status),
-		Prompt:    task.Prompt,
+		Prompt:    promptOf(s, task),
 	}) + "\n\n" + agentsession.TaskPromptRules
 }
 

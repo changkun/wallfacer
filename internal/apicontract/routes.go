@@ -463,6 +463,32 @@ var Routes = []Route{
 		Tags:        []string{"system-prompts"},
 	},
 
+	// --- Files for an agent ---
+
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/files", Name: "KeepFile",
+		Description: "Keep the body as the file ?name=, until a request that creates a task or sends a message names its ID in files. After seven days it is removed.",
+		Tags:        []string{"files"},
+	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/files/{file}", Name: "ServeWaitingFile",
+		Description: "A file that waits to be sent. A picture and text are shown by a browser, everything else is a download, and nothing in it runs.",
+		Tags:        []string{"files"},
+		KeyInURL:    true,
+	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/files/{name}", Name: "ServeTaskFile",
+		Description: "A file that came with a task or with a message to it.",
+		Tags:        []string{"files"},
+		KeyInURL:    true,
+	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/agent/sessions/{id}/files/{name}", Name: "ServeChatFile",
+		Description: "A file that came with a message in an agent session.",
+		Tags:        []string{"files"},
+		KeyInURL:    true,
+	},
+
 	// --- Whiteboard ---
 
 	{

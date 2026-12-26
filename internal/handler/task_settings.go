@@ -66,6 +66,7 @@ type taskSettings struct {
 // that taskSettings does not have.
 type taskText struct {
 	Prompt         string         `json:"prompt"`
+	Files          []uuid.UUID    `json:"files"` // those that wait
 	Criteria       string         `json:"criteria"`
 	MountWorktrees bool           `json:"mount_worktrees"`
 	Kind           store.TaskKind `json:"kind"`
@@ -115,6 +116,15 @@ type refusal struct {
 	failure failure
 	cause   error
 	details map[string]any
+}
+
+// about names the task of a batch that is refused.
+func (f *refusal) about(ref string) *refusal {
+	if f.details == nil {
+		f.details = map[string]any{}
+	}
+	f.details["ref"] = ref
+	return f
 }
 
 func (f *refusal) answer(w http.ResponseWriter, r *http.Request) {

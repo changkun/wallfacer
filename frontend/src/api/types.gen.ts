@@ -98,6 +98,15 @@ export interface ArtifactList {
   artifacts: ArtifactInfo[] | null;
 }
 
+/** A File is one that a person has given to an agent. */
+export interface AttachedFile {
+  id: string;
+  name: string;
+  size: number;
+  /** Type is what a browser is told that it is. */
+  type: string;
+}
+
 /** automationSwitches says what the automation of a workspace does by itself. */
 export interface AutomationSwitches {
   autoimplement: boolean;
@@ -284,6 +293,8 @@ export interface ChatMessage {
   focused_task?: string;
   /** raw NDJSON output (assistant only) */
   raw_output?: string;
+  /** Files came with what a person sent. */
+  files?: AttachedFile[];
   /**
    * PlanRound, when non-zero, identifies the plan git commit this
    * assistant message produced — the commit carries a matching
@@ -999,7 +1010,10 @@ export type MergeWay = 'now' | 'queue' | 'when_ready';
 export interface Message {
   id: string;
   from: Sender;
+  /** may be empty when it has files */
   text: string;
+  /** Files are in the folder of the task, see [Store.FilesOf]. */
+  files?: AttachedFile[];
   /**
    * About is set on what Wallfacer itself has to say. A task has one message
    * about each topic: what is said later takes the place of what still waits.
@@ -1630,6 +1644,7 @@ export interface Routine {
   title: string;
   prompt: string;
   /** What the tasks of the routine are given besides the prompt. */
+  files?: AttachedFile[];
   criteria: string;
   /** minutes */
   timeout: number;
@@ -2465,6 +2480,8 @@ export interface Task {
   title?: string;
   title_generating?: boolean;
   prompt: string;
+  /** Files are those that came with the prompt. A message has its own. */
+  files?: AttachedFile[];
   /**
    * Criteria is user-defined free-form acceptance criteria for the test
    * verification agent (and review critics). When non-empty it renders into the

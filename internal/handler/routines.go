@@ -14,6 +14,7 @@ import (
 
 	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/schedule"
@@ -64,6 +65,7 @@ type RoutineResponse struct {
 	Prompt string    `json:"prompt"`
 
 	// What the tasks of the routine are given besides the prompt.
+	Files              []attachment.File                    `json:"files,omitempty"`
 	Criteria           string                               `json:"criteria"`
 	Timeout            int                                  `json:"timeout"` // minutes
 	Model              string                               `json:"model"`   // empty for the default
@@ -96,6 +98,7 @@ func (h *Handler) routineResponse(t *store.Task) RoutineResponse {
 		ID:                     t.ID,
 		Title:                  t.Title,
 		Prompt:                 t.Prompt,
+		Files:                  t.Files,
 		Criteria:               t.Criteria,
 		Timeout:                t.Timeout,
 		Model:                  value(t.ModelOverride),
@@ -181,13 +184,14 @@ func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
 		taskSettings
 		routineTimesRequest
-		Title     string   `json:"title"`
-		Prompt    string   `json:"prompt"`
-		Criteria  string   `json:"criteria"`
-		SpawnKind string   `json:"spawn_kind"`
-		SpawnFlow string   `json:"spawn_flow"`
-		Enabled   *bool    `json:"enabled"`
-		Tags      []string `json:"tags"`
+		Title     string      `json:"title"`
+		Prompt    string      `json:"prompt"`
+		Files     []uuid.UUID `json:"files"`
+		Criteria  string      `json:"criteria"`
+		SpawnKind string      `json:"spawn_kind"`
+		SpawnFlow string      `json:"spawn_flow"`
+		Enabled   *bool       `json:"enabled"`
+		Tags      []string    `json:"tags"`
 	}](w, r)
 	if !ok {
 		return
@@ -227,11 +231,18 @@ func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		enabled = *req.Enabled
 	}
 
+	files, refused := b.chosenFiles(req.Files, "", nil)
+	if refused != nil {
+		refused.answer(w, r)
+		return
+	}
+
 	s := b.store
 
 	opts := store.TaskCreateOptions{
 		Title:                  strings.TrimSpace(req.Title),
 		Prompt:                 req.Prompt,
+		Files:                  files,
 		Criteria:               req.Criteria,
 		Kind:                   store.TaskKindRoutine,
 		Tags:                   req.Tags,
@@ -289,9 +300,10 @@ func (b *Board) UpdateRoutine(w http.ResponseWriter, r *http.Request) {
 	}
 	req, ok := decodeBody[struct {
 		taskSettings
-		Title    *string `json:"title"`
-		Prompt   *string `json:"prompt"`
-		Criteria *string `json:"criteria"`
+		Title    *string      `json:"title"`
+		Prompt   *string      `json:"prompt"`
+		Files    *[]uuid.UUID `json:"files"` // all that its tasks are to get
+		Criteria *string      `json:"criteria"`
 	}](w, r)
 	if !ok {
 		return
@@ -309,6 +321,14 @@ func (b *Board) UpdateRoutine(w http.ResponseWriter, r *http.Request) {
 	}
 	edit := req.edit()
 	edit.Title, edit.Prompt, edit.Criteria = req.Title, req.Prompt, req.Criteria
+	if req.Files != nil {
+		files, refused := b.chosenFiles(*req.Files, s.FilesOf(task.ID), task.Files)
+		if refused != nil {
+			refused.answer(w, r)
+			return
+		}
+		edit.Files = &files
+	}
 	if err := s.EditRoutine(r.Context(), task.ID, edit); err != nil {
 		fail(w, r, failRoutineNotSaved, err)
 		return

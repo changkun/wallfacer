@@ -142,6 +142,7 @@ func TestRoutes_TaskOfAnotherPerson(t *testing.T) {
 		"PatchAgentSession":     {body: `{"name":"x"}`, want: noChat},
 		"DeleteAgentSession":    {want: noChat},
 		"TakeChatMessageBack":   {want: noChat},
+		"ServeChatFile":         {want: noChat},
 		"GetAgentMessages":      {query: "?thread=" + chat.ID, want: "[]"},
 		"SendAgentMessage":      {body: `{"message":"x","thread":"` + chat.ID + `"}`, want: noChat},
 		"ClearAgentMessages":    {query: "?thread=" + chat.ID, want: noChat},

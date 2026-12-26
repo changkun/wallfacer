@@ -119,9 +119,14 @@ func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request) {
 		refused.answer(w, r)
 		return
 	}
+	files, refused := b.chosenFiles(req.Files, "", nil)
+	if refused != nil {
+		refused.answer(w, r)
+		return
+	}
 	opts := req.options(r)
 	req.apply(&opts)
-	opts.Title = strings.TrimSpace(req.Title)
+	opts.Title, opts.Files = strings.TrimSpace(req.Title), files
 	task, err := s.CreateTaskWithOptions(r.Context(), opts)
 	if err != nil {
 		fail(w, r, failTaskNotSaved, err)
