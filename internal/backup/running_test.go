@@ -38,6 +38,7 @@ func TestABackupWhileTheServerPacksEvents(t *testing.T) {
 		}
 
 		var packing sync.WaitGroup
+		t.Cleanup(packing.Wait) // before its folder is deleted, also when the backup fails
 		packing.Go(func() {
 			for _, id := range ids {
 				if err := backend.CompactEvents(id, all); err != nil {
