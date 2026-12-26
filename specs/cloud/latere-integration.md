@@ -152,12 +152,8 @@ seam is inert and local behavior is byte-identical to a build without it.
 
 1. **Local-first is invariant.** No seam changes local-anonymous behavior.
    The default build with no sign-in runs a host agent process over a
-   filesystem store with no network dependency on Latere. (This holds for the
-   CLI harnesses. Under
-   [platform-native](../shared/platform-native.md), an agent run needs a
-   model credential, from a Latere sign-in or a provider sign-in; an
-   instance with neither keeps everything local that needs no model. This
-   rule is restated when that migration lands.)
+   filesystem store with no network dependency on Latere. The models of the
+   platform are [one account among others](../shared/models-not-programs.md).
 2. **Config-gated, nil-safe selection.** A seam activates only when its
    configuration is present. Otherwise its client is nil and call sites
    short-circuit, the way the sign-in and the connection to GitHub already do.

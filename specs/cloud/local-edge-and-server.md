@@ -342,7 +342,7 @@ Latere, so comments work with each provider.
 | [third-party-oidc](../identity/third-party-oidc.md) | GitHub is out of scope; gaps are closed in `authkit` | GitHub is a provider. This spec replaces that one |
 | [multi-user-collaboration](../identity/multi-user-collaboration.md) | No people or organizations in wallfacer; one process per organization | Wallfacer has both; one process for all |
 | [latere-integration](latere-integration.md) | Identity is Latere's | Sign-in is any provider's. The platform's features still need Latere |
-| [platform-native](../shared/platform-native.md) | A hosted board is no goal | Stays. The server runs no agents |
+| [platform-native](../.archive/shared/platform-native.md), archived since | A hosted board is no goal | Stays. The server runs no agents |
 
 Signing in with GitHub gives access to nothing. What wallfacer may do in a
 person's repositories is a connection of its own, kept on the edge:

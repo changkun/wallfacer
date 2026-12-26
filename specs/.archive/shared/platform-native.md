@@ -1,6 +1,6 @@
 ---
 title: "Platform-Native Wallfacer: One Harness, No Fleets"
-status: drafted
+status: archived
 depends_on:
   - specs/cloud/latere-integration.md
 affects:
@@ -16,12 +16,19 @@ affects:
   - docs/
 effort: xlarge
 created: 2026-10-02
-updated: 2026-12-25
+updated: 2026-12-26
 author: changkun
 dispatched_task_id: null
 ---
 
 # Platform-Native Wallfacer: One Harness, No Fleets
+
+> **Archived 2026-12-26. Replaced, nothing of it was done.** The maintainer decided anew:
+> no screen makes people aware of the program that runs an agent, and several of them may
+> stay on one base that is easy to maintain. [A person chooses a model](../../shared/models-not-programs.md)
+> takes its place. Agents and fleets made by users stay. The third decision is still a
+> question, in [sessions that spawn and fork](../../shared/sessions-that-spawn-and-fork.md).
+> The text below is kept as it was.
 
 Umbrella for three decisions the maintainer made on 2026-10-02, after the spec
 tree was reviewed against the code. Together they change what wallfacer is:
@@ -31,7 +38,7 @@ lets agents organize themselves at run time. None of them is built: the code
 has the fleets and the five CLI harnesses.
 
 A fourth decision of that day, to remove GitHub until the platform has a
-connector, was dropped on 2026-12-25. [GitHub](../intent/github.md) says what
+connector, was dropped on 2026-12-25. [GitHub](../../intent/github.md) says what
 comes instead.
 
 ## The decisions
@@ -40,7 +47,7 @@ comes instead.
 |---|---|---|---|
 | 1 | **Retire fleets.** No user-authored agents or fleets. | Wallfacer becomes "some sort of application later that can spawn or create agents on the fly, like Claude Code's workflow". | [retire-agent-fleets](platform-native/retire-agent-fleets.md) |
 | 2 | **One harness.** Migrate to the rebuilt Topos harness and make it the only one. | "Clean use of the Latere platform and the Topos harness. No Claude Code, no Codex, but just allow model switches." | [topos-native-harness](topos-native-harness.md) |
-| 3 | **Rethink the board before hosting it.** | A hosted board "is something we need to think about how to make this scale". An execution board "is nice but has some problems such as sharing context, messages, awareness to each other"; in Claude Code "an agent can spawn a subagent, can fork itself to inherit the entire context thread". | [sessions-that-spawn-and-fork](platform-native/sessions-that-spawn-and-fork.md) |
+| 3 | **Rethink the board before hosting it.** | A hosted board "is something we need to think about how to make this scale". An execution board "is nice but has some problems such as sharing context, messages, awareness to each other"; in Claude Code "an agent can spawn a subagent, can fork itself to inherit the entire context thread". | [sessions-that-spawn-and-fork](../../shared/sessions-that-spawn-and-fork.md) |
 
 ## Before and after
 
@@ -69,7 +76,7 @@ the platform or the harness owns.
   when the work calls for it.
 
 They also make the cloud track simpler. The
-[hosted executor](../cloud/latere-integration/topos-remote-executor.md) maps
+[hosted executor](../../cloud/latere-integration/topos-remote-executor.md) maps
 session events onto the task timeline; with one harness, the local run emits
 the same events, and wallfacer keeps one mapping for both.
 
@@ -96,22 +103,22 @@ graph LR
 Recorded so nobody reads the old statements as current.
 
 - **Harness abstraction.** The archived
-  [harness-abstraction](../.archive/shared/harness-abstraction.md) made five
+  [harness-abstraction](harness-abstraction.md) made five
   CLIs selectable behind one interface. After decision 2 the interface has one
   implementation, and the abstraction is removed with the adapters.
 - **"Model agnosticism through harnesses."** Agnosticism moves to the model
   catalog: any model the platform offers, one harness.
 - **CLI credential plumbing.** The browser sign-in for provider credentials
-  ([oauth-token-setup](../.archive/local/oauth-token-setup.md)) and the
+  ([oauth-token-setup](../local/oauth-token-setup.md)) and the
   keyring that holds them
-  ([provider-secret-store](../.archive/local/provider-secret-store.md)) are
+  ([provider-secret-store](../local/provider-secret-store.md)) are
   kept. What goes is handing those credentials to a provider's CLI through
   its environment; they feed the harness's model connection instead.
 - **Third-party remote executors.** The specs for dispatching to another
   vendor's hosted agents
-  ([claude-managed-agents](../.archive/cloud/claude-managed-agents.md),
-  [antigravity](../.archive/cloud/antigravity.md)) are archived as outdated.
-- **The agent-graph design.** [agent-graph-e2e-design](../.archive/local/agent-graph-e2e-design.md)
+  ([claude-managed-agents](../cloud/claude-managed-agents.md),
+  [antigravity](../cloud/antigravity.md)) are archived as outdated.
+- **The agent-graph design.** [agent-graph-e2e-design](../local/agent-graph-e2e-design.md)
   is withdrawn by decision 1.
 - **The platform integration's first design rule.** It says the default build
   with no sign-in runs a host agent process with no network dependency on
@@ -187,5 +194,5 @@ the platform's catalog.
 
 - Renaming the product or moving its address.
 - Changing the spec lifecycle, the commit pipeline, or the worktree model. The
-  commit pipeline has a spec of its own, the [landing queue](../intent/landing-queue.md).
+  commit pipeline has a spec of its own, the [landing queue](../../intent/landing-queue.md).
 - A hosted board. It waits on decision 3's design.

@@ -220,12 +220,12 @@ messages *sooner*. A message is not delivered twice, and all tests pass without 
 
 ## What this changes in earlier decisions
 
-- [Sessions that spawn and fork](platform-native/sessions-that-spawn-and-fork.md)
-  waits for the move to Topos before tasks can talk. This spec does not wait. It
+- [Sessions that spawn and fork](sessions-that-spawn-and-fork.md)
+  waited for the move to Topos before tasks can talk. This spec does not wait. It
   answers its question 1 with "the task stays the unit" and the message part of
   question 4. Spawning and forking stay there.
-- [Topos as the only harness](topos-native-harness.md) is not needed for this, and
-  this does not stand in its way: Topos then is the harness with a fast adapter.
+- [Topos as the only harness](../.archive/shared/topos-native-harness.md) was not needed for this. It
+  was dropped later, and Topos is a harness that could have a fast adapter.
 - An archived design left messages out because nobody needed them. Now somebody does.
 
 ## Steps

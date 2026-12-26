@@ -2,8 +2,7 @@
 title: Sessions That Spawn and Fork
 status: vague
 depends_on:
-  - specs/shared/platform-native.md
-  - specs/shared/topos-native-harness.md
+  - specs/shared/models-not-programs.md
 affects:
   - internal/runner/
   - internal/store/
@@ -11,19 +10,19 @@ affects:
   - frontend/src/task/
 effort: xlarge
 created: 2026-10-02
-updated: 2026-12-25
+updated: 2026-12-26
 author: changkun
 dispatched_task_id: null
 ---
 
 # Sessions That Spawn and Fork
 
-Decision 3 of [platform-native](../platform-native.md). A direction and the
-questions it raises, not a design. It is recorded so the board, the hosted
-board and the harness migration are not designed against the old picture.
+A direction and the questions it raises, not a design. It is recorded so that the board
+and a hosted board are not designed against the old picture. It began as the third
+decision of [platform-native](../.archive/shared/platform-native.md), whose other two are dropped.
 
 Messages between tasks no longer wait for this:
-[messages between tasks](../messages-between-tasks.md) proposes them for every
+[messages between tasks](messages-between-tasks.md) proposes them for every
 harness, with the task as the unit. What stays here is spawning and forking.
 
 ## The observation
@@ -100,5 +99,7 @@ built.
 
 ## Depends on
 
-The harness migration. Until wallfacer runs on the rebuilt harness, none of
-the primitives above is reachable from it.
+Programs that offer it. Claude Code has subagents and can fork a session; the rebuilt Topos
+specifies both; the others have neither. So spawning and forking become two of the
+[questions about what a program can do](models-not-programs.md#one-base-for-all-of-them),
+and a task whose model has no such program works as today.

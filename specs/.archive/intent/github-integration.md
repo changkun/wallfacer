@@ -28,7 +28,7 @@ dispatched_task_id: null
 > GitHub.** The maintainer decided to remove the GitHub integration from
 > wallfacer and to reach GitHub later through a platform connector
 > ([remove-github-integration](../shared/platform-native/remove-github-integration.md),
-> under [platform-native](../../shared/platform-native.md)). The token layer that shipped, the pull-request surface on tasks, and the Settings tab are deleted by that spec.
+> under [platform-native](../shared/platform-native.md)). The token layer that shipped, the pull-request surface on tasks, and the Settings tab are deleted by that spec.
 >
 > Later, 2026-12-25: that decision was dropped. The code was never removed, and
 > [GitHub](../../intent/github.md) is the design that follows this one.

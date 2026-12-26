@@ -305,7 +305,7 @@ on them a little:
 | Spec | It said | Now |
 |---|---|---|
 | [Remove GitHub](../.archive/shared/platform-native/remove-github-integration.md) | No connection until the platform has a connector | Dropped and archived |
-| [Platform-native](../shared/platform-native.md) | Four decisions, the fourth is to remove GitHub | Three |
+| [Platform-native](../.archive/shared/platform-native.md) | Four decisions, the fourth is to remove GitHub | It was dropped, and later the others were replaced or dropped, too |
 | [Landing queue](landing-queue.md) | Pull requests stay out | They are a way to land |
 | [GitHub integration](../.archive/intent/github-integration.md) | Wallfacer borrows the connection of latere.ai | It has its own |
 | [GitHub integration](../.archive/intent/github-integration.md) | GitHub is a fact on a task and no page | A page for shipping, with or without GitHub, which is not a copy of its lists |

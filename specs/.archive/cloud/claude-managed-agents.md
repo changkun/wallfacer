@@ -24,8 +24,9 @@ dispatched_task_id: null
 > is becoming.** This spec dispatches a task to another vendor's hosted
 > agents. The maintainer decided the same day that wallfacer runs one
 > harness, on the Latere platform for a remote run
-> ([platform-native](../../shared/platform-native.md)), and named this spec as
-> no longer important. Remote execution is the
+> ([platform-native](../shared/platform-native.md)), and named this spec as
+> no longer important. (That there is one harness only was dropped on 2026-12-26; this
+> spec stays archived.) Remote execution is the
 > [hosted executor](../../cloud/latere-integration/topos-remote-executor.md) alone.
 >
 > The text below is kept as written for the record. Its comparison with the

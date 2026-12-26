@@ -69,7 +69,7 @@ Two consequences shape everything below.
    the CLI harnesses.** Wallfacer's Claude Code, Codex, Cursor, OpenCode and
    Pi harnesses are local processes and stay local. The hosted session is the
    same kind of run as the in-process native harness
-   ([topos-native-harness](../../shared/topos-native-harness.md)): one agent,
+   (Topos, `runInProcess`): one agent,
    a model from the gateway, built-in tools. The choice wallfacer adds is
    where that run happens.
 2. **The session owns the workspace.** Wallfacer does not upload a worktree.
@@ -112,12 +112,12 @@ the initial value for new tasks; the composer shows the choice only when the
 instance is signed in. A task pinned to a CLI harness has no `hosted` option.
 
 A hosted session is one agent. A task on a user-authored fleet has no `hosted`
-option; fleets are to be retired
-([retire-agent-fleets](../../shared/platform-native/retire-agent-fleets.md)).
+option.
 
-Where the selector is drawn and how it reads next to the harness picker
-belongs to [topos-native-harness](../../shared/topos-native-harness.md),
-which owns the harness surface. This spec owns the field, its validation,
+No screen names the harness
+([a person chooses a model](../../shared/models-not-programs.md)). The choice
+therefore reads as a place, *this computer* or *Latere*, and is there when the
+model of the task can run in both. This spec owns the field, its validation,
 and the run.
 
 ### Dispatch sequence

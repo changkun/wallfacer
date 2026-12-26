@@ -2,7 +2,7 @@
 title: Remove the GitHub Integration
 status: archived
 depends_on:
-  - specs/shared/platform-native.md
+  - specs/.archive/shared/platform-native.md
 affects:
   - internal/github/
   - internal/handler/
@@ -27,7 +27,7 @@ dispatched_task_id: null
 > a connection of its own and lands work through pull requests. The text below is kept
 > as it was.
 
-Decision 4 of [platform-native](../../../shared/platform-native.md). A removal, not a
+Decision 4 of [platform-native](../platform-native.md). A removal, not a
 rewrite.
 
 ## Goal

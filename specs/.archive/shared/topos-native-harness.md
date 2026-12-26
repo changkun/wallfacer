@@ -1,9 +1,9 @@
 ---
 title: Topos as the Only Harness
-status: drafted
+status: archived
 depends_on:
-  - specs/shared/platform-native.md
-  - specs/shared/platform-native/retire-agent-fleets.md
+  - specs/.archive/shared/platform-native.md
+  - specs/.archive/shared/platform-native/retire-agent-fleets.md
 affects:
   - go.mod
   - internal/agentgraph/
@@ -23,12 +23,17 @@ affects:
   - docs/
 effort: xlarge
 created: 2026-06-30
-updated: 2026-12-25
+updated: 2026-12-26
 author: changkun
 dispatched_task_id: null
 ---
 
 # Topos as the Only Harness
+
+> **Archived 2026-12-26. Replaced, nothing of it was done.** Topos is one of several programs
+> behind one interface, and no person has to know which one runs:
+> [a person chooses a model](../../shared/models-not-programs.md). What this spec found out about
+> the rebuilt Topos holds for a move of that one adapter. The text below is kept as it was.
 
 Decision 2 of [platform-native](platform-native.md), in the maintainer's
 words: "clean use of the Latere platform and the Topos harness. No Claude
@@ -130,7 +135,7 @@ decided:
 
 The browser sign-in module (`internal/oauth`, handlers in
 `internal/handler/auth.go`) and the keyring
-([provider-secret-store](../.archive/local/provider-secret-store.md)) are
+([provider-secret-store](../local/provider-secret-store.md)) are
 kept. What changes is where their credential goes: to the connection above,
 not into a CLI's environment. The module signs in under client ids that
 belong to other tools; settle that with each provider before shipping.
@@ -175,7 +180,7 @@ spec once the driver is supported on macOS and Linux.
 ### Events
 
 One mapping, from the session schema to the task timeline and usage, serves
-the local run and the [hosted executor](../cloud/latere-integration/topos-remote-executor.md),
+the local run and the [hosted executor](../../cloud/latere-integration/topos-remote-executor.md),
 because both produce the same events. Deltas drive the live text in the task
 sheet and in chat. The trace view renders a session's threads.
 
@@ -184,7 +189,7 @@ sheet and in chat. The trace view renders a session's threads.
 Off in the first phases: wallfacer's own pipeline commits a task's work, and
 turn checkpoints would add private refs to the user's repository that nothing
 in wallfacer reads yet. They come on with forking, which restores files from
-them; see [sessions-that-spawn-and-fork](platform-native/sessions-that-spawn-and-fork.md).
+them; see [sessions-that-spawn-and-fork](../../shared/sessions-that-spawn-and-fork.md).
 
 ## Phases
 
@@ -236,7 +241,7 @@ would otherwise carry.
   import set, with the set covering what an embedder actually needs.
 - A connect helper for the model switch, so each embedder does not write one.
 - A stability statement for the embedding surface.
-- For [sessions-that-spawn-and-fork](platform-native/sessions-that-spawn-and-fork.md):
+- For [sessions-that-spawn-and-fork](../../shared/sessions-that-spawn-and-fork.md):
   subagents an agent defines at run time, a spawn that inherits the parent's
   context, a fork an agent can request, and fork in a local runner.
 
@@ -257,6 +262,6 @@ would otherwise carry.
 
 ## Out of scope
 
-- Hosted execution: [topos-remote-executor](../cloud/latere-integration/topos-remote-executor.md).
-- Spawn and fork as a product surface: [sessions-that-spawn-and-fork](platform-native/sessions-that-spawn-and-fork.md).
+- Hosted execution: [topos-remote-executor](../../cloud/latere-integration/topos-remote-executor.md).
+- Spawn and fork as a product surface: [sessions-that-spawn-and-fork](../../shared/sessions-that-spawn-and-fork.md).
 - A host sandbox driver.

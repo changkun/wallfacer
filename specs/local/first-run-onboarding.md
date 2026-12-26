@@ -47,16 +47,15 @@ each other, and no page leads from one to the next.
 **The first useful action.** A new user can start from the Board (a task), from Plan (a
 spec), or from Chat. A guided first run needs one of them chosen as the path, or a
 statement that there is none and the work is copy only. The decision blocks a refresh
-to `drafted`, and it is the maintainer's. It is best taken after the harness migration,
-when a first run also means signing in and choosing a model.
+to `drafted`, and it is the maintainer's. It is best taken after
+[models take the place of programs](../shared/models-not-programs.md), when a first run also
+means connecting an account.
 
 ## Decisions
 
 **Agents and fleets are not part of a first run.** A fleet is a saved arrangement of
 several agents that work on one task; the agent-graph page is where fleets are edited.
-That page is to be removed
-([retire-agent-fleets](../shared/platform-native/retire-agent-fleets.md)), so teaching
-it to a newcomer has no subject.
+A task needs none of it, so a newcomer has no reason to learn it.
 
 ## Scope (to be designed)
 

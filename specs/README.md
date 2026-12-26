@@ -38,7 +38,7 @@ Spec Coordination - complete (its own track; spec tree, planning, dispatch)
   ✅ Planning UX                   ✅ Chat-First Mode
   ✅ Planning Chat Threads         ✅ Spec State Control Plane
 
-Local Product - shipped work, 6 designed and 1 vague
+Local Product - shipped work, 4 designed and 1 vague
   ⊘ Desktop App (code removed)     ✅ Terminal Sessions
   ⊘ Container Exec (no containers) ✅ OAuth Token Setup
   ⊘ Pixel Agent Avatars (removed)  ✅ Routine Tasks
@@ -53,9 +53,10 @@ Local Product - shipped work, 6 designed and 1 vague
   ✅ Static Artifacts              ✅ Dockable Terminal (splits closed)
   ✅ Test Criteria                 ✅ Visual Verification (in CI)
   ✅ Adversarial Review            ✅ Workspace Model
-  ✅ Files and Pictures for a Task
+  ✅ Files and Pictures for a Task ✅ Preview of a Change (Live Serve)
+  ✅ Backup and Restore
 
-  Agent graph (in use; its removal is planned, see Platform-native)
+  Agent graph (in use)
     ✅ Topos Runtime Integration M1-M5  ✅ Topos Live Agent Events
     ✅ Unified Agent Graph UI (one page; Agents and Flows pages deleted)
     ⊘ Workflows Graph UX (its page was deleted)
@@ -64,8 +65,7 @@ Local Product - shipped work, 6 designed and 1 vague
 
   Designed, not scheduled (Internal Consolidation is built in part)
     ○ Scoped Command Registry      ○ Host Path References
-    ○ Live Serve                   ○ Terminal UI (TUI mode)
-    ◐ Internal Consolidation
+    ○ Terminal UI (TUI mode)       ◐ Internal Consolidation
 
   ⊘ superseded by the Vue/host rewrite: File Attachments,
     File Panel Viewer, Inline Diff Feedback (old), Spatial Canvas
@@ -75,7 +75,10 @@ Shared Design
   ✅ Host as Only Backend          ✅ Harness Abstraction (5 command line harnesses)
   ⊘ Token & Cost Optimization      ⊘ Extensible Prompts
   ✅ Agent Session Vocabulary      ⊘ Overlay Snapshots (obsolete under host exec)
-  ◐ Topos as the Only Harness (an older Topos can be chosen; the move is unbuilt)
+  ○ A Person Chooses a Model (no screen names the program that runs it)
+  ○ Sessions That Spawn and Fork (vague; decides what a hosted board hosts)
+  ⊘ Platform-Native Wallfacer, Retire Agent Fleets, Topos as the Only Harness
+    (decided in October 2026 and dropped in December)
   ✅ Visual Identity Rebrand (tokens · animated site · docs rewrite)
   ✅ Selectable Color Themes (clay default + 5 palettes, Appearance tab)
   ✅ Spec Workflow Plugin (spec@latere-ai; no copy in this repository)
@@ -110,55 +113,16 @@ Git Workflow - local git, and GitHub as a place to land
 Before the Prompt - what comes before a task, and leads to one
   ✅ Schedule (calendars, own events, routines, what happens at an event)
   ✅ Notes (typed, pasted or recorded; written up, with proposals)
-
-Platform-native - three decisions, none built
-  ○ Platform-Native Wallfacer (umbrella)
-  ○ Retire Agent Fleets (removal)       ⊘ Remove GitHub Integration (dropped)
-  ◐ Topos as the Only Harness (in Shared Design; 4 phases)
-  ○ Sessions That Spawn and Fork (vague; decides what a hosted board hosts)
 ```
 
-Three decisions, recorded in [platform-native](shared/platform-native.md), say
-where the project goes. None of them is built. The code still has the fleets and
-the five command line harnesses, and work on both goes on. The decisions are:
-
-1. **Retire fleets.** No user-authored agents or fleets; the page, the two
-   engines only fleets reach, and the two CRUD APIs are to be removed
-   ([retire-agent-fleets](shared/platform-native/retire-agent-fleets.md)).
-2. **One harness.** Migrate to the rebuilt Topos module and make it the only
-   harness, with platform models and a model switch; no CLI harnesses
-   ([topos-native-harness](shared/topos-native-harness.md)).
-3. **Rethink the board before hosting it.** Agents that spawn and fork at run
-   time instead of isolated tasks
-   ([sessions-that-spawn-and-fork](shared/platform-native/sessions-that-spawn-and-fork.md), vague).
-
-A fourth, to remove GitHub, was dropped in December 2026. [GitHub](intent/github.md)
-goes the other way: a connection of its own, and work that lands through pull requests.
-
-Three more decisions belong to them: a signed-out instance has no platform feature;
-sign-in with a model provider stays as a second source of model credentials
-(with the constraint that a Claude subscription token cannot feed a
-third-party harness, so the Claude path is an API key); and the two
-third-party remote executor specs are archived.
+In October 2026 it was decided to remove fleets and to run every agent on Topos. In December
+both were dropped: agents and fleets stay, and several programs may run agents, as long as they
+share one base and [no screen asks a person about them](shared/models-not-programs.md). What each
+spec had found out is in the archive.
 
 Spec Coordination and Foundations are complete. In Cloud Platform, the
 coordination connection and spec comments are built; the rest is drafted and
 waits for demand.
-
----
-
-## Platform-Native
-
-Three decisions that would make wallfacer an application on the Latere platform with one harness: a removal, a migration and a design question. None is built.
-
-| Spec | Status | Delivers |
-|------|--------|----------|
-| [platform-native.md](shared/platform-native.md) | Drafted | The umbrella over three decisions: no fleets made by users, one harness (the program that runs an agent), and a new look at the board before it is hosted. It says why, in which order, and where the credential of a model comes from; none of them is built. |
-| ↳ [retire-agent-fleets.md](shared/platform-native/retire-agent-fleets.md) | Drafted | Removes the page and the API for agents and fleets, and the engines that only fleets use; every task would run the built-in steps. Not begun: fleets are in the code and are still being improved. |
-| ↳ [remove-github-integration.md](.archive/shared/platform-native/remove-github-integration.md) | **Archived** | Would have removed the GitHub sign-in, the pull requests on tasks and `internal/github`. Dropped before it began: [GitHub](intent/github.md) is kept and goes deeper. |
-| ↳ [sessions-that-spawn-and-fork.md](shared/platform-native/sessions-that-spawn-and-fork.md) | Vague | A direction and a list of eight questions: an agent that starts other agents and copies itself while it works, in place of separate tasks on a board. The answers decide what a hosted board would hold. |
-
-The migration itself is [topos-native-harness.md](shared/topos-native-harness.md) in Shared Design.
 
 ---
 
@@ -247,7 +211,7 @@ Desktop experience and developer workflow improvements. No cloud dependency. Shi
 | [rebrand-module-path.md](.archive/local/rebrand-module-path.md) | **Complete** | The Go module path is `latere.ai/x/wallfacer`, where it had been `changkun.de/x/wallfacer`. |
 | [routine-tasks.md](.archive/local/routine-tasks.md) | **Complete** | Tasks that start again and again on a schedule. A routine is made once, and each run is a new task on the board. |
 | [agents-and-flows.md](.archive/local/agents-and-flows.md) | **Complete** | Agents and the order in which they work became things that a user can make and choose for a task. Their page is now the one of [unified-agent-graph-ui](.archive/local/unified-agent-graph-ui.md). |
-| [topos-runtime-integration.md](.archive/local/topos-runtime-integration.md) | **Complete** | The Topos agent runtime embedded in the server: tasks can run inside it, with the course of the run recorded and shown. The version in use is older than the rebuilt Topos; moving to that is [a spec of its own](shared/topos-native-harness.md). |
+| [topos-runtime-integration.md](.archive/local/topos-runtime-integration.md) | **Complete** | The Topos agent runtime embedded in the server: tasks can run inside it, with the course of the run recorded and shown. The version in use is older than the rebuilt Topos; moving to that is described in [an archived spec](.archive/shared/topos-native-harness.md). |
 | [topos-live-agent-events.md](.archive/local/topos-live-agent-events.md) | **Complete** | What the agents of a Topos run say and do appears on the task's timeline while the run goes on. |
 | [unified-agent-graph-ui.md](.archive/local/unified-agent-graph-ui.md) | **Complete** | One page, `/agent-graph`, for agents and fleets, in place of two. A fleet is a group of agents that work on a task, and a run can be looked at on its drawing. |
 | [agent-graph-e2e-design.md](.archive/local/agent-graph-e2e-design.md) | **Archived** | Withdrawn with the decision to retire fleets. It records how the four ways to run a task worked on 2026-10-02, and what the removal is based on. |
@@ -312,7 +276,12 @@ Specs that serve both tracks. These define interfaces and behaviors that local p
 | [extensible-prompts.md](.archive/shared/extensible-prompts.md) | **Archived** | Both | Prompts that a user can add as files. Archived: agents described by a document took over that role, and the prompts in `internal/prompts/` stay part of the program. |
 | [agent-session-vocabulary.md](.archive/shared/agent-session-vocabulary.md) | **Complete** | Both | One name, agent session, for the chat in code and routes (`internal/agentsession/`, `…/agent/*`), where it had been called planning. The git trailer `Plan-Round:` keeps its name. |
 | [overlay-snapshots.md](.archive/shared/overlay-snapshots.md) | **Archived** | Both | Faster starts of task containers. Archived because agents run on the host, without containers. |
-| [topos-native-harness.md](shared/topos-native-harness.md) | Drafted | Both | Moves every agent that Wallfacer runs onto the rebuilt Topos, with models from Latere or from a provider, and then removes the five command line harnesses. The move is unbuilt; an older Topos can be chosen for a task today. |
+| [models-not-programs.md](shared/models-not-programs.md) | Drafted | Both | A person chooses a model, and Wallfacer the program that runs it. One field in place of two, accounts in place of harnesses in Settings, and one base under all programs, with a test that holds each to it. |
+| [sessions-that-spawn-and-fork.md](shared/sessions-that-spawn-and-fork.md) | Vague | Both | A direction and a list of eight questions: an agent that starts other agents and copies itself while it works, in place of separate tasks on a board. The answers decide what a hosted board would hold. |
+| [platform-native.md](.archive/shared/platform-native.md) | **Archived** | Both | The umbrella over the decisions of October 2026: no fleets, one harness, a new look at the board. Dropped before anything was done; the first two are answered by [models-not-programs](shared/models-not-programs.md). |
+| ↳ [retire-agent-fleets.md](.archive/shared/platform-native/retire-agent-fleets.md) | **Archived** | Both | Would have removed agents and fleets made by users. Dropped. |
+| ↳ [remove-github-integration.md](.archive/shared/platform-native/remove-github-integration.md) | **Archived** | Both | Would have removed the GitHub sign-in, the pull requests on tasks and `internal/github`. Dropped before it began: [GitHub](intent/github.md) is kept and goes deeper. |
+| [topos-native-harness.md](.archive/shared/topos-native-harness.md) | **Archived** | Both | Would have moved every agent onto the rebuilt Topos and removed the five command line harnesses. Dropped; what it says about the rebuilt Topos holds for that one adapter. |
 | [comments-on-artifacts.md](shared/comments-on-artifacts.md) | Drafted | Both | Comments on any place of a spec, the changes of a task, a page, a drawing or the console itself, sent to an agent that makes the next version. One system in place of three. Unbuilt and on hold; five questions are open. |
 | [messages-between-tasks.md](shared/messages-between-tasks.md) | Complete | Both | Tasks that see what the others do and write to each other, and a person who can write to a task at any time. It uses only what every harness has. Adapters that bring a message to a harness during a turn are left for later. |
 | [visual-identity.md](.archive/shared/visual-identity.md) | **Complete** | Both | Umbrella for a look of the console's own: new colors and type, an animated website, and the docs written anew. |
@@ -434,7 +403,7 @@ Shipping needs the landing queue and is the frame for GitHub and for production.
 
 **Within local product:**
 - Three feature specs (scoped-command-registry, host-mounts, terminal-ui) are designed and unbuilt. One refactor spec (internal-consolidation) is built in part. None is scheduled; each is dispatchable after validation.
-- Agents and fleets are in use, and their removal is decided. The review behind the decision found that delegating fleets merge without a test, a summary or a stop for the person.
+- Agents and fleets are in use and stay. Fleets that delegate merge without a test, a summary or a stop for the person; [models-not-programs](shared/models-not-programs.md) repairs that for everything that runs on Topos.
 
 **Within cloud platform:**
 - [latere-integration.md](cloud/latere-integration.md) is the umbrella; read it first.

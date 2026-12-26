@@ -1,8 +1,8 @@
 ---
 title: Retire User-Authored Agents and Fleets
-status: drafted
+status: archived
 depends_on:
-  - specs/shared/platform-native.md
+  - specs/.archive/shared/platform-native.md
 affects:
   - internal/flow/
   - internal/agents/
@@ -18,16 +18,20 @@ affects:
   - docs/
 effort: large
 created: 2026-10-02
-updated: 2026-12-25
+updated: 2026-12-26
 author: changkun
 dispatched_task_id: null
 ---
 
 # Retire User-Authored Agents and Fleets
 
+> **Archived 2026-12-26. Dropped, nothing of it was done.** Agents and fleets stay. What the
+> review found about fleets that delegate is still so, and is a reason to repair them and
+> not to remove them. The text below is kept as it was.
+
 Decision 1 of [platform-native](../platform-native.md). A removal, not a
 rewrite. It follows the shape of the
-[idea-agent removal](../../.archive/local/remove-idea-agent-subsystem.md).
+[idea-agent removal](../../local/remove-idea-agent-subsystem.md).
 
 ## Goal
 
@@ -41,7 +45,7 @@ two CRUD APIs behind the page are deleted.
 - **The premise moved.** Defining an agent is the platform's job now, and
   arranging agents in advance is the opposite of where the product is going:
   an agent that spawns and forks what it needs at run time
-  ([sessions-that-spawn-and-fork](sessions-that-spawn-and-fork.md)).
+  ([sessions-that-spawn-and-fork](../../../shared/sessions-that-spawn-and-fork.md)).
 - **The implementation does not hold.** Four execution paths sit behind one
   page with different guarantees. A fixed-sequence user fleet works on a
   branch of its own and waits for review, and it begins at its first agent
@@ -203,16 +207,16 @@ agent that spawns and forks at run time.
 
 ## Bookkeeping
 
-- [agent-graph-e2e-design](../../.archive/local/agent-graph-e2e-design.md):
+- [agent-graph-e2e-design](../../local/agent-graph-e2e-design.md):
   withdrawn by this decision, and archived.
-- [first-run-onboarding](../../local/first-run-onboarding.md): agents and
+- [first-run-onboarding](../../../local/first-run-onboarding.md): agents and
   fleets are not part of a first run.
 - `specs/shared/console-redesign/agent-graph.md`: its subject disappears.
   Archive it with a banner when step 1 lands; the umbrella then counts ten
   shipped children and one retired.
 - Archived Outcomes of `unified-agent-graph-ui`, `topos-runtime-integration`
   and `agents-and-flows` each get one line pointing here.
-- [hosted executor](../../cloud/latere-integration/topos-remote-executor.md):
+- [hosted executor](../../../cloud/latere-integration/topos-remote-executor.md):
   its sentence that delegating flows stay local becomes moot.
 
 ## Out of scope

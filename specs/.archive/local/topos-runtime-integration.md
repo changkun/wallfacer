@@ -175,4 +175,4 @@ that predates the project's rebuild into a different module shape, with no
 root package. The embed keeps working on the pin. Moving the pin is a
 migration of the seam, not a version bump.
 
-Later, 2026-10-02: the fleet half of this integration (flows flagged `Agentic`, the dynamic and mesh topologies) was retired, and the single-agent half became the base of the harness migration. See [platform-native](../../shared/platform-native.md).
+Later: on 2026-10-02 it was decided to remove the fleet half of this integration (flows flagged `Agentic`, the dynamic and mesh topologies) and to make the single-agent half the only harness ([platform-native](../shared/platform-native.md)). Neither was done, and both were dropped on 2026-12-26.
