@@ -555,7 +555,7 @@ func TestASlowSourceKeepsNobodyWaiting(t *testing.T) {
 	t.Parallel()
 	answer, asked := make(chan struct{}), make(chan struct{}, 8)
 	var slow atomic.Bool
-	app := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	app := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		if slow.Load() {
 			asked <- struct{}{}
 			<-answer

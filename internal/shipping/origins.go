@@ -53,15 +53,12 @@ func (o *Origins) commitOf(ctx context.Context, folder, at, place string) string
 }
 
 func (o *Origins) lineAt(ctx context.Context, folder, at, place string) (file string, line int, ok bool) {
-	cut := strings.LastIndexByte(place, ':')
-	if cut < 0 {
-		return "", 0, false
-	}
-	line, err := strconv.Atoi(place[cut+1:])
+	name, number, _ := strings.CutLast(place, ":")
+	line, err := strconv.Atoi(number)
 	if err != nil || line < 1 {
 		return "", 0, false
 	}
-	file, ok = sameFile(o.filesAt(ctx, folder, at), place[:cut])
+	file, ok = sameFile(o.filesAt(ctx, folder, at), name)
 	return file, line, ok
 }
 
