@@ -218,6 +218,25 @@ it('the title counts the running tasks and names the page and the workspace', as
   expect(document.title).toBe('(2) Schedule · app · Wallfacer');
 });
 
+it('the page is busy from the start until its first workspace is open', async () => {
+  let listed!: (list: unknown) => void;
+  let opened!: (state: unknown) => void;
+  serve({
+    'GET /api/workspaces': () => new Promise((done) => { listed = done; }),
+    'POST /api/workspaces/one/open': () => new Promise((done) => { opened = done; }), 'GET /tasks': [],
+  });
+  openWorkspace('');
+  await show(AppLayout, { pinia });
+  const busy = () => document.querySelector('.app-main')!.getAttribute('aria-busy');
+  expect(busy()).toBe('true');
+  listed({ workspaces: [{ id: 'one', name: 'app', folders: ['/srv/app'] }] });
+  await settle();
+  expect(busy()).toBe('true');
+  opened(aWorkspace('one', ['/srv/app']));
+  await settle();
+  expect(busy()).toBeNull();
+});
+
 it('the page is busy and covered while another workspace is opened', async () => {
   let opened!: (state: unknown) => void;
   serve({ 'POST /api/workspaces/two/open': () => new Promise((done) => { opened = done; }), 'GET /tasks': [] });

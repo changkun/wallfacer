@@ -81,7 +81,7 @@ useShortcuts({
   <div class="app-shell">
     <AppRail :collapsed="folded" @toggle="folded = !folded" />
     <div v-if="ui.railOpen" class="rail-scrim" aria-hidden="true" @click="ui.railOpen = false" />
-    <div class="app-main" :aria-busy="ui.switchingWorkspace || undefined">
+    <div class="app-main" :aria-busy="ui.switchingWorkspace || !ready || undefined">
       <Topbar />
       <OfflineBar />
       <RecordingLine />
