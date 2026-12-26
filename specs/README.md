@@ -218,7 +218,7 @@ Desktop experience and developer workflow improvements. No cloud dependency. Shi
 | Spec | Status | Delivers |
 |------|--------|----------|
 | [chat-model-transparency.md](.archive/local/chat-model-transparency.md) | **Complete** | The chat shows which model answered, and a task records the model that ran. Only Claude reports it. |
-| [task-prompt-attachments.md](local/task-prompt-attachments.md) | Drafted | Files and images dropped onto the prompt or the feedback of a task, copied into its working folder and named in the prompt. Unbuilt. |
+| [task-prompt-attachments.md](local/task-prompt-attachments.md) | Drafted | Files and pictures that a person gives with a task, a message or a chat: kept with the task, never in its working copy, and named in the prompt. |
 | [inline-file-panel.md](.archive/local/inline-file-panel.md) | Complete | Files open as tabs above the board, in an editor with a preview tab. |
 | [inline-diff-feedback.md](.archive/local/inline-diff-feedback.md) | **Complete** | Comments on lines of a task's changes, sent to the agent as one feedback message. |
 | [map-mission-control.md](.archive/local/map-mission-control.md) | **Complete** | The map of specs and tasks as one graph from the server (`GET …/graph`), with actions on its nodes. |
