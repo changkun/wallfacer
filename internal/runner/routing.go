@@ -49,13 +49,22 @@ func ownChoice(task *store.Task) harness.Choice {
 	return harness.Choice{Model: task.EffectiveModel(), Harness: id}
 }
 
+// choiceOfRole is what an agent always runs on, if anything.
+func choiceOfRole(role AgentRole) harness.Choice {
+	id := harness.NormalizeID(role.Harness)
+	if !id.IsValid() {
+		id = ""
+	}
+	return harness.Choice{Model: role.Model, Harness: id}
+}
+
 // choiceFor returns what was chosen for an agent: by its role, by its task for this
 // activity, and by the settings for this activity. What was chosen for the work of the task
 // counts for the agents that work in its folders. The zero value is the default of the
 // settings.
 func choiceFor(settings envconfig.Config, role AgentRole, task *store.Task) harness.Choice {
-	if id := harness.NormalizeID(role.Harness); id.IsValid() {
-		return harness.Choice{Harness: id}
+	if own := choiceOfRole(role); !own.IsZero() {
+		return own
 	}
 	binding := bindingFor(role)
 	configured := settings.ChoiceFor(binding.Activity)

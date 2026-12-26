@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strings"
 
 	"latere.ai/x/pkg/httpjson"
 	"latere.ai/x/pkg/sanitize"
@@ -50,6 +51,7 @@ type AgentResponse struct {
 	Description        string   `json:"description,omitempty"`
 	Capabilities       []string `json:"capabilities,omitempty"`
 	Multiturn          bool     `json:"multiturn"`
+	Model              string   `json:"model,omitempty"`
 	Harness            string   `json:"harness,omitempty"`
 	PromptTemplateName string   `json:"prompt_template_name,omitempty"`
 	Builtin            bool     `json:"builtin"`
@@ -63,6 +65,7 @@ func describeAgent(role agents.Role) AgentResponse {
 		Description:        role.Description,
 		Capabilities:       role.Capabilities,
 		Multiturn:          role.Multiturn,
+		Model:              role.Model,
 		Harness:            role.Harness,
 		PromptTemplateName: role.PromptTemplateName,
 		Builtin:            agents.IsBuiltin(role.Slug),
@@ -134,6 +137,7 @@ type agentWriteRequest struct {
 	PromptTmpl         string   `json:"prompt_tmpl"`
 	Capabilities       []string `json:"capabilities"`
 	Multiturn          bool     `json:"multiturn"`
+	Model              string   `json:"model"`
 	Harness            string   `json:"harness"`
 }
 
@@ -146,6 +150,7 @@ func (req agentWriteRequest) toRole() agents.Role {
 		PromptTmpl:         req.PromptTmpl,
 		Capabilities:       req.Capabilities,
 		Multiturn:          req.Multiturn,
+		Model:              strings.TrimSpace(req.Model),
 		Harness:            req.Harness,
 	}
 }

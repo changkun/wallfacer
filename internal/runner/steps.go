@@ -139,7 +139,7 @@ func (x *stepsRun) launch(ctx context.Context, role AgentRole, prompt, session s
 		Name:    "wallfacer-" + role.Slug + "-" + x.id.String()[:8],
 		Session: session, Fresh: prompt, Worktrees: x.worktrees, Scratch: x.scratch,
 	}
-	if role.Harness == "" && bindingFor(role).Activity == activityImplementation {
+	if choiceOfRole(role).IsZero() && bindingFor(role).Activity == activityImplementation {
 		opts.On = x.on
 	}
 	if session != "" {

@@ -25,6 +25,7 @@ type diskAgent struct {
 	PromptTmpl         string   `yaml:"prompt_tmpl,omitempty"`
 	Capabilities       []string `yaml:"capabilities,omitempty"`
 	Multiturn          bool     `yaml:"multiturn,omitempty"`
+	Model              string   `yaml:"model,omitempty"`
 	Harness            string   `yaml:"harness,omitempty"`
 }
 
@@ -47,6 +48,7 @@ func parseAgent(body []byte) (string, Role, error) {
 		PromptTmpl:         a.PromptTmpl,
 		Capabilities:       a.Capabilities,
 		Multiturn:          a.Multiturn,
+		Model:              a.Model,
 		Harness:            a.Harness,
 	}, nil
 }
@@ -69,6 +71,7 @@ func WriteUserAgent(dir string, role Role) error {
 		PromptTmpl:         role.PromptTmpl,
 		Capabilities:       role.Capabilities,
 		Multiturn:          role.Multiturn,
+		Model:              role.Model,
 		Harness:            role.Harness,
 	})
 	if err != nil {

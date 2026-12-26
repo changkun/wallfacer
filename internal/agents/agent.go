@@ -46,11 +46,15 @@ type Role struct {
 	// source of truth for dispatch.
 	Multiturn bool
 
-	// Harness is the ID of the harness that this agent always runs
-	// on, such as "codex", whatever the task and the settings say.
-	// Empty, as in the built-in roles: the harness of the task for
-	// the activity, else the one of the task, else that of the
-	// settings (envconfig.Config.HarnessFor).
+	// Model is the choice of what this agent always runs on, as
+	// harness.AccountOf reads it, whatever the task and the
+	// settings say. Empty, as in the built-in roles: that of the
+	// task, else that of the settings (envconfig.Config.ChoiceFor).
+	Model string
+
+	// Harness is the ID of a harness that this agent always runs
+	// on, such as "codex". Only a file can name one; the console
+	// offers models. Model is then the name that this harness has.
 	Harness string
 
 	// PromptTmpl is the inline system prompt body for a user-

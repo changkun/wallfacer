@@ -4,6 +4,7 @@
 package runner_test
 
 import (
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -68,6 +69,32 @@ func TestEdge_WhatATaskRunsOn(t *testing.T) {
 			b.test(task, "judge it")
 			if got := b.ranOn(); got != tc.want {
 				t.Errorf("the task and its test ran on %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestEdge_AnAgentHasAModelOfItsOwn checks that an agent of a fleet runs on what its file
+// says, whatever the task has, and that the others follow the task.
+func TestEdge_AnAgentHasAModelOfItsOwn(t *testing.T) {
+	t.Parallel()
+	for file, want := range map[string]string{
+		"model: gpt-5":                   "claude sonnet, codex gpt-5",
+		"harness: codex":                 "claude sonnet, codex",
+		"harness: codex\nmodel: gpt-5":   "claude sonnet, codex gpt-5",
+		"harness: of a later version":    "claude sonnet, claude sonnet",
+		"model: haiku\nharness: unheard": "claude sonnet, claude haiku",
+	} {
+		t.Run(file, func(t *testing.T) {
+			t.Parallel()
+			b := newBench(t, []string{t.TempDir()}, nil, func(c *runner.RunnerConfig) {
+				fleet(t, "  - agent_slug: writer\n  - agent_slug: critic\n")(c)
+				writeFile(t, filepath.Join(c.AgentsDir, "critic.yaml"), "slug: critic\ntitle: critic\ncapabilities: [workspace.write]\n"+file+"\n")
+			})
+			b.follow(fleetRules(b.replyOf(want, 0), b.replyOf(want, 1)))
+			b.run(b.addFleetTask(store.TaskCreateOptions{ModelOverride: "sonnet"}))
+			if got := b.ranOn(); got != want {
+				t.Errorf("the agents ran on %q, want %q", got, want)
 			}
 		})
 	}

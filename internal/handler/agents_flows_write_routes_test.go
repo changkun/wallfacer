@@ -143,6 +143,17 @@ func TestRegistryRoute_AgentHarness(t *testing.T) {
 	}
 }
 
+// TestRegistryRoute_AgentModel stores the model of an agent, and takes it away again.
+func TestRegistryRoute_AgentModel(t *testing.T) {
+	t.Parallel()
+	h, _ := newDefinitionHandler(t)
+	wantResponse(t, callRoute(t, h.CreateAgent, http.MethodPost, "/", `{"slug":"critic","title":"T","model":" opus "}`), http.StatusCreated, `"model":"opus"`)
+	wantResponse(t, callRoute(t, h.UpdateAgent, http.MethodPut, "/", `{"slug":"critic","title":"T"}`, "slug", "critic"), http.StatusOK, "")
+	if rec := callRoute(t, h.GetAgent, http.MethodGet, "/", "", "slug", "critic"); strings.Contains(rec.Body.String(), "model") {
+		t.Errorf("the agent has still a model: %s", rec.Body)
+	}
+}
+
 // TestRegistryRoute_ParallelSteps accepts a step that runs next to a sibling
 // and returns the link.
 func TestRegistryRoute_ParallelSteps(t *testing.T) {
