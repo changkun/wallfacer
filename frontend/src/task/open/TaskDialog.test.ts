@@ -67,6 +67,17 @@ describe('the open task', () => {
     expect(fact('Comes from')).toBe('A note that was deleted');
   });
 
+  it('links to the issue that it resolves, and to the error that it repairs', async () => {
+    const url = 'https://github.com/acme/app/issues/12';
+    openWorkspace('one', ['/srv/app'], { github: ['https://github.com/acme/app'] });
+    await open({ about: { kind: 'issue', source: 'acme/app', id: '12', title: 'The wrong week', url, closes: true } });
+    expect(fact('Issue')).toContain('Closes when the work is on the default branch');
+    expect(control('#12 The wrong week').getAttribute('href')).toBe(url);
+    document.body.replaceChildren();
+    await open({ about: { kind: 'error', source: 's1', id: '4107', title: 'week is undefined', url: 'https://sentry.example/4107' } });
+    expect(fact('Repairs')).toBe('week is undefined');
+  });
+
   it('settles there what keeps the work from landing', async () => {
     let questions: object[] = [{ folder: '/code/tally', branch: 'main', here: 1, remote: 2 }];
     const { server } = await open({ status: 'committing', targets: { '/code/tally': 'main' }, landing: { accepted_at: new Date().toISOString(), in: { '/code/tally': { place: 1, held: true } } } }, {
