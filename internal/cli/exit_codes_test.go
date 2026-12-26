@@ -115,7 +115,9 @@ func TestCommand_ExitCodes(t *testing.T) {
 		{name: "web on a taken address", args: []string{"web", "-addr", occupied.Addr().String()}, env: []string{"WALLFACERD_ADDR=", "WALLFACER_DATABASE_URL=", "AUTH_CLIENT_ID="}, code: 1, want: "server error"},
 		{name: "web with a sign-in that is not set up", args: []string{"web", "-addr", "127.0.0.1:0"}, env: []string{"WALLFACER_URL=", "WALLFACER_SIGNIN=company"}, code: 1, want: "WALLFACER_SIGNIN_COMPANY_ISSUER"},
 		{name: "run with a key it cannot keep", args: []string{"run", "-no-browser", "-addr", "127.0.0.1:0", "-env-file", filepath.Join(dir, "env")}, env: []string{"WALLFACER_SERVER_API_KEY="}, code: 1, want: "fatal: server api key: persist server api key"},
-		{name: "run without the claude CLI", args: []string{"run", "-no-browser", "-addr", "127.0.0.1:0", "-env-file", filepath.Join(dir, "none")}, code: 1, want: "Claude Code is not on this computer; install it with 'npm i -g @anthropic-ai/claude-code'"},
+		// It ends for the reason of the case before, and not because there is no agent.
+		{name: "run without any agent program", args: []string{"run", "-no-browser", "-addr", "127.0.0.1:0", "-env-file", filepath.Join(dir, "none")}, env: []string{"WALLFACER_SERVER_API_KEY="}, code: 1, want: "no agent can work yet"},
+		{name: "run without any agent program goes on", args: []string{"run", "-no-browser", "-addr", "127.0.0.1:0", "-env-file", filepath.Join(dir, "none")}, env: []string{"WALLFACER_SERVER_API_KEY="}, code: 1, want: "fatal: server api key: persist server api key"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -23,16 +23,15 @@ func writeFakeCLI(t *testing.T, dir, name, version string) string {
 	return path
 }
 
-// TestRunDoctor_BinariesPresent verifies the host-backend readiness
-// block: both binaries resolved, [ok] lines emitted, no image/runtime
-// output.
+// TestRunDoctor_BinariesPresent checks that an account is listed with the program that runs
+// its models.
 func TestRunDoctor_BinariesPresent(t *testing.T) {
 	configDir := t.TempDir()
 	claudePath := writeFakeCLI(t, t.TempDir(), "claude", "claude/1.2.3")
 	codexPath := writeFakeCLI(t, t.TempDir(), "codex", "codex-0.99")
 	cursorPath := writeFakeCLI(t, t.TempDir(), "cursor-agent", "cursor-2026.06")
 	envFile := filepath.Join(configDir, ".env")
-	content := "ANTHROPIC_API_KEY=sk-ant-test1234\n" +
+	content := "ANTHROPIC_API_KEY=sk-ant-test1234\nOPENAI_API_KEY=sk-openai-test1234\n" +
 		"WALLFACER_HOST_CLAUDE_BINARY=" + claudePath + "\n" +
 		"WALLFACER_HOST_CODEX_BINARY=" + codexPath + "\n" +
 		"WALLFACER_HOST_CURSOR_BINARY=" + cursorPath + "\n"
@@ -44,26 +43,12 @@ func TestRunDoctor_BinariesPresent(t *testing.T) {
 		RunDoctor(configDir, nil)
 	})
 
-	if !strings.Contains(out, "[ok] Claude Code: "+claudePath) {
-		t.Errorf("missing claude binary line:\n%s", out)
-	}
-	if !strings.Contains(out, "[ok] Codex: "+codexPath) {
-		t.Errorf("missing codex binary line:\n%s", out)
-	}
-	if !strings.Contains(out, "[ok] Cursor CLI: "+cursorPath) {
-		t.Errorf("missing cursor binary line:\n%s", out)
-	}
 	// Don't assert the specific version string: the `--version` probe runs
 	// with a 2s timeout so a loaded test machine (parallel `go test ./...`)
 	// can kill the shell wrapper before it prints, which is flaky. The
-	// binary-path assertion above is enough to confirm the host branch
+	// path below is enough to confirm the host branch
 	// resolved the binary and emitted the right banner.
-	if strings.Contains(out, "Sandbox image:") {
-		t.Errorf("host mode should not print Sandbox image line:\n%s", out)
-	}
-	if strings.Contains(out, "Container runtime:") {
-		t.Errorf("host mode should not print Container runtime line:\n%s", out)
-	}
+	wantInReport(t, out, "Claude, with Claude Code: "+claudePath, "OpenAI, with Codex: "+codexPath, "Cursor, with Cursor CLI: "+cursorPath)
 }
 
 func TestRunDoctor_ClaudeMissing(t *testing.T) {
@@ -84,5 +69,5 @@ func TestRunDoctor_ClaudeMissing(t *testing.T) {
 	if !strings.Contains(out, "issue(s) found") {
 		t.Errorf("expected issue summary:\n%s", out)
 	}
-	wantInReport(t, out, "there is no program at /no/such/claude, which WALLFACER_HOST_CLAUDE_BINARY names", "Install it: npm i -g @anthropic-ai/claude-code")
+	wantInReport(t, out, "there is no program at /no/such/claude, which WALLFACER_HOST_CLAUDE_BINARY names", "Install Claude Code: npm i -g @anthropic-ai/claude-code")
 }

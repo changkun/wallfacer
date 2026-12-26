@@ -175,6 +175,9 @@ func failureText(err error) (text, detail string) {
 	if errors.Is(err, agentgraph.ErrNoModelCredential) {
 		return harness.ToposCredentialRequired, err.Error()
 	}
+	if missing, ok := errors.AsType[*harness.NotInstalledError](err); ok {
+		return missing.Advice(), err.Error()
+	}
 	if e, ok := errors.AsType[*agentError](err); ok && e.text != "" {
 		return e.text, ""
 	}

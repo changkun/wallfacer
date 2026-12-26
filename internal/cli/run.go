@@ -17,14 +17,11 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 )
 
-// requireProgram ends the command when the program of the default harness is not on this
-// computer. Else the person would learn that from their first task.
-func requireProgram(envFile string) {
-	settings, _ := envconfig.Parse(envFile) // one that cannot be read names no other place
-	if _, err := settings.Binaries.Find(harness.Default()); err != nil {
-		h, _ := harness.Lookup(harness.Default())
-		p := h.Program()
-		logger.Fatal(fmt.Sprintf("%s is not on this computer; install it with '%s', or set %s to its path", p.Name, p.Install, p.Setting), "error", err)
+// warnWithoutAccount warns when no agent can work yet. The console says how to change that.
+func warnWithoutAccount(envFile string) {
+	settings, _ := envconfig.Parse(envFile) // one that cannot be read is reported by the start
+	if _, err := settings.Computer().For(harness.Choice{}, harness.Need{Works: true, Turns: true}); err != nil {
+		logger.Main.Warn("no agent can work yet", "reason", err)
 	}
 }
 
@@ -47,7 +44,7 @@ func RunServer(configDir string, args []string, vueDist, docsFS fs.FS) {
 	}
 	_ = fs.Parse(args)
 
-	requireProgram(*envFile)
+	warnWithoutAccount(*envFile)
 
 	sc, err := edge.Start(configDir, edge.ServerConfig{
 		LogFormat: *logFormat,

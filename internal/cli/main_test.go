@@ -61,7 +61,7 @@ func TestRunDoctor_WithCredentials(t *testing.T) {
 	out := captureStdout(func() {
 		RunDoctor(configDir, nil)
 	})
-	for _, want := range []string{"[ok] CLAUDE_CODE_OAUTH_TOKEN is set", "[ok] OPENAI_API_KEY is set", "[ok] ANTHROPIC_BASE_URL = https://api.anthropic.com", "[ok] OPENAI_BASE_URL = https://api.openai.com/v1"} {
+	for _, want := range []string{"CLAUDE_CODE_OAUTH_TOKEN = oaut", "OPENAI_API_KEY = open", "ANTHROPIC_BASE_URL = https://api.anthropic.com", "OPENAI_BASE_URL = https://api.openai.com/v1"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("expected output to contain %q, got: %s", want, out)
 		}

@@ -48,3 +48,8 @@ func (e *NotInstalledError) Error() string {
 	}
 	return e.Program.Command + " was not found in PATH"
 }
+
+// Advice is what a person can do about it.
+func (e *NotInstalledError) Advice() string {
+	return e.Program.Name + " is not on this computer. Settings > Models says how to install it."
+}

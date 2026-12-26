@@ -29,9 +29,7 @@ func TestRunDoctor_AllGood(t *testing.T) {
 	if !strings.Contains(out, "[ok] Env file") {
 		t.Errorf("expected env file ok, got:\n%s", out)
 	}
-	if !strings.Contains(out, "[ok] ANTHROPIC_API_KEY is set") {
-		t.Errorf("expected credential ok, got:\n%s", out)
-	}
+	wantInReport(t, out, "ANTHROPIC_API_KEY = sk-a")
 }
 
 // TestRunDoctor_MissingConfigDir verifies that nothing is wrong before the
@@ -46,75 +44,31 @@ func TestRunDoctor_MissingConfigDir(t *testing.T) {
 	wantInReport(t, out, "[ ] No config directory yet", "[ ] No env file yet")
 }
 
-// TestRunDoctor_NoCredentials verifies that a missing Claude credential is
-// named and is no fault: Claude Code has a sign-in of its own.
-func TestRunDoctor_NoCredentials(t *testing.T) {
-	configDir := t.TempDir()
-	envFile := filepath.Join(configDir, ".env")
-	if err := os.WriteFile(envFile, []byte("# empty\n"), 0600); err != nil {
-		t.Fatalf("WriteFile: %v", err)
-	}
-
-	out := captureStdout(func() {
-		RunDoctor(configDir, nil)
-	})
-
-	if !strings.Contains(out, "[ ] No Claude credential") {
-		t.Errorf("expected a line about the credential, got:\n%s", out)
-	}
-}
-
-// TestRunDoctor_PlaceholderTokenIgnored verifies that the default template
-// placeholder "your-oauth-token-here" is treated as missing, not as a valid credential.
-func TestRunDoctor_PlaceholderTokenIgnored(t *testing.T) {
-	configDir := t.TempDir()
-	envFile := filepath.Join(configDir, ".env")
-	if err := os.WriteFile(envFile, []byte("CLAUDE_CODE_OAUTH_TOKEN=your-oauth-token-here\n"), 0600); err != nil {
-		t.Fatalf("WriteFile: %v", err)
-	}
-
-	out := captureStdout(func() {
-		RunDoctor(configDir, nil)
-	})
-
-	if !strings.Contains(out, "[ ] No Claude credential") {
-		t.Errorf("expected placeholder to be treated as missing, got:\n%s", out)
-	}
-}
-
-// TestRunDoctor_OAuthTokenWorks verifies that a real (non-placeholder) OAuth
-// token is recognized as a valid Claude credential.
-func TestRunDoctor_OAuthTokenWorks(t *testing.T) {
-	configDir := t.TempDir()
-	envFile := filepath.Join(configDir, ".env")
-	if err := os.WriteFile(envFile, []byte("CLAUDE_CODE_OAUTH_TOKEN=real-oauth-token-value\n"), 0600); err != nil {
-		t.Fatalf("WriteFile: %v", err)
-	}
-
-	out := captureStdout(func() {
-		RunDoctor(configDir, nil)
-	})
-
-	if !strings.Contains(out, "[ok] CLAUDE_CODE_OAUTH_TOKEN is set") {
-		t.Errorf("expected credential ok, got:\n%s", out)
-	}
-}
-
-// TestRunDoctor_OpenAIOptional verifies that the optional OPENAI_API_KEY is
-// reported as [ok] when present alongside an Anthropic credential.
-func TestRunDoctor_OpenAIOptional(t *testing.T) {
-	configDir := t.TempDir()
-	envFile := filepath.Join(configDir, ".env")
-	if err := os.WriteFile(envFile, []byte("ANTHROPIC_API_KEY=sk-ant-test\nOPENAI_API_KEY=sk-test\n"), 0600); err != nil {
-		t.Fatalf("WriteFile: %v", err)
-	}
-
-	out := captureStdout(func() {
-		RunDoctor(configDir, nil)
-	})
-
-	if !strings.Contains(out, "[ok] OPENAI_API_KEY is set") {
-		t.Errorf("expected openai ok, got:\n%s", out)
+// TestRunDoctor_Settings checks which settings of an account are named: those that there are,
+// with the secrets masked.
+func TestRunDoctor_Settings(t *testing.T) {
+	for name, tc := range map[string]struct {
+		env          string
+		want, absent []string
+	}{
+		"none":                  {"# empty\n", []string{"Model for work:          that of the first account that is ready"}, []string{"_API_KEY", "_TOKEN"}},
+		"an example, no secret": {"CLAUDE_CODE_OAUTH_TOKEN=your-oauth-token-here\n", nil, []string{"_TOKEN"}},
+		"a token":               {"CLAUDE_CODE_OAUTH_TOKEN=real-oauth-token-value\n", []string{"CLAUDE_CODE_OAUTH_TOKEN = real"}, []string{"real-oauth-token-value"}},
+		"all accounts": {
+			"ANTHROPIC_API_KEY=sk-ant-test\nOPENAI_API_KEY=sk-openai-test\nOPENAI_BASE_URL=https://llm.example.com\nCURSOR_API_KEY=key-cursor-test\nWALLFACER_MODEL=openai/gpt-5\nWALLFACER_TEST_MODEL=opus\nWALLFACER_SMALL_MODEL=haiku\n",
+			[]string{"ANTHROPIC_API_KEY = ", "OPENAI_API_KEY = ", "OPENAI_BASE_URL = https://llm.example.com", "CURSOR_API_KEY = ", "work:          openai/gpt-5", "tests:         opus", "things:  haiku"},
+			[]string{"sk-ant-test", "sk-openai-test", "key-cursor-test"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			out := doctorReport(t, tc.env)
+			wantInReport(t, out, tc.want...)
+			for _, absent := range tc.absent {
+				if strings.Contains(out, absent) {
+					t.Errorf("report names %q:\n%s", absent, out)
+				}
+			}
+		})
 	}
 }
 
@@ -155,9 +109,7 @@ func TestRunDoctor_MalformedEnvLine(t *testing.T) {
 		RunDoctor(configDir, nil)
 	})
 
-	if !strings.Contains(out, "[ok] ANTHROPIC_API_KEY is set") {
-		t.Errorf("expected credential ok despite malformed line, got:\n%s", out)
-	}
+	wantInReport(t, out, "ANTHROPIC_API_KEY = sk-a")
 }
 
 // TestRunDoctor_GitCheck verifies that doctor detects git on the system PATH

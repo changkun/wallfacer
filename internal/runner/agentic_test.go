@@ -4,6 +4,7 @@
 package runner
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -268,27 +269,31 @@ func TestTest_Fleet(t *testing.T) {
 	}
 }
 
-// TestRun_ToposWithoutModelCredentialIsRefused covers both in-process paths (a
-// task pinned to the topos harness and a delegating fleet) on a runner with no
-// model credential configured. No agent runs: the task fails with the
-// model-credential category and the fixed sentence, the error event keeps the
-// developer detail in its own field, and the workspace repository is untouched.
-func TestRun_ToposWithoutModelCredentialIsRefused(t *testing.T) {
+// TestRun_NothingToRunOn covers tasks whose agent cannot start: one in the server without a
+// model credential, for a task and for a fleet, and one whose program is not on this
+// computer. No agent runs: the task fails with a sentence that says what to do, the error
+// event keeps the cause in its own field, and the workspace repository is untouched.
+func TestRun_NothingToRunOn(t *testing.T) {
 	t.Parallel()
-	const wantSentence = harness.ToposCredentialRequired
 
 	cases := []struct {
-		name string
-		opts store.TaskCreateOptions
+		name     string
+		opts     store.TaskCreateOptions
+		category store.FailureCategory
+		sentence string
+		detail   string
 	}{
-		{"native run", store.TaskCreateOptions{Prompt: "native change > refused-marker.txt", Timeout: 5, Sandbox: harness.Topos}},
-		{"delegating fleet", store.TaskCreateOptions{Prompt: "fleet change > refused-marker.txt", Timeout: 5, FlowID: "agentic-pair"}},
+		{"native run", store.TaskCreateOptions{Prompt: "native change > refused-marker.txt", Timeout: 5, Sandbox: harness.Topos},
+			store.FailureCategoryModelCredential, harness.ToposCredentialRequired, agentgraph.ErrNoModelCredential.Error()},
+		{"delegating fleet", store.TaskCreateOptions{Prompt: "fleet change > refused-marker.txt", Timeout: 5, FlowID: "agentic-pair"},
+			store.FailureCategoryModelCredential, harness.ToposCredentialRequired, agentgraph.ErrNoModelCredential.Error()},
+		{"program not on this computer", store.TaskCreateOptions{Prompt: "change > refused-marker.txt", Timeout: 5, Sandbox: harness.Claude},
+			store.FailureCategoryUnknown, "Claude Code is not on this computer. Settings > Models says how to install it.", "there is no program at /no/such/agent"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := NewRepo(t)
-			s, r := setupTestRunner(t, []string{repo})
-			enableCommitMessageGeneration(t, r)
+			s, r := setupRunnerWithCmd(t, []string{repo}, program("/no/such/agent"))
 			r.agents = catalogOf(agents.NewRegistry(
 				agents.Role{Slug: "ag-planner", Title: "Planner", PromptTmpl: "you plan"},
 				agents.Role{Slug: "ag-builder", Title: "Builder", PromptTmpl: "you build"},
@@ -322,11 +327,11 @@ func TestRun_ToposWithoutModelCredentialIsRefused(t *testing.T) {
 			if updated.Status != store.TaskStatusFailed {
 				t.Errorf("status = %q, want failed", updated.Status)
 			}
-			if updated.FailureCategory != store.FailureCategoryModelCredential {
-				t.Errorf("failure category = %q, want %q", updated.FailureCategory, store.FailureCategoryModelCredential)
+			if updated.FailureCategory != tc.category {
+				t.Errorf("failure category = %q, want %q", updated.FailureCategory, tc.category)
 			}
-			if updated.Result == nil || *updated.Result != wantSentence {
-				t.Errorf("result = %v, want the fixed sentence %q", updated.Result, wantSentence)
+			if updated.Result == nil || *updated.Result != tc.sentence {
+				t.Errorf("result = %q, want the fixed sentence %q", *cmp.Or(updated.Result, new("")), tc.sentence)
 			}
 			events, err := s.GetEvents(ctx, task.ID)
 			if err != nil {
@@ -346,11 +351,11 @@ func TestRun_ToposWithoutModelCredentialIsRefused(t *testing.T) {
 			if len(errEvents) != 1 {
 				t.Fatalf("error events = %v, want exactly one", errEvents)
 			}
-			if errEvents[0]["error"] != wantSentence {
-				t.Errorf("error event message = %q, want %q", errEvents[0]["error"], wantSentence)
+			if errEvents[0]["error"] != tc.sentence {
+				t.Errorf("error event message = %q, want %q", errEvents[0]["error"], tc.sentence)
 			}
-			if !strings.Contains(errEvents[0]["detail"], agentgraph.ErrNoModelCredential.Error()) {
-				t.Errorf("error event detail = %q, want %q", errEvents[0]["detail"], agentgraph.ErrNoModelCredential.Error())
+			if !strings.Contains(errEvents[0]["detail"], tc.detail) {
+				t.Errorf("error event detail = %q, want %q", errEvents[0]["detail"], tc.detail)
 			}
 			if finalHash := gitRun(t, repo, "rev-parse", "HEAD"); finalHash != initialHash {
 				t.Errorf("default branch moved from %s to %s; a refused run must not commit", initialHash, finalHash)

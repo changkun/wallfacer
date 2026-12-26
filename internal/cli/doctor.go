@@ -6,6 +6,7 @@ package cli
 import (
 	"cmp"
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -20,95 +21,25 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 )
 
-// RunDoctor implements the `wallfacer doctor` subcommand.
-// It displays configuration paths, checks prerequisites, and reports
-// whether credentials, agent backends, and git are ready. Items marked
-// [!] need attention; [ ] are optional.
+// RunDoctor implements the `wallfacer doctor` subcommand. It shows where everything is kept,
+// and whether an agent can work here. A line with [!] names something to repair, and one with
+// [ ] something that is not there and need not be.
 func RunDoctor(configDir string, args []string) {
 	fs := flag.NewFlagSet("doctor", flag.ExitOnError)
 	_ = fs.Parse(args)
-
-	fmt.Printf("wallfacer doctor (%s)\n\n", versionName())
-
-	issues := 0
 	envFile := defaultEnvFile(configDir)
 
-	// --- Paths ---
+	fmt.Printf("wallfacer doctor (%s)\n\n", versionName())
 	fmt.Printf("Config directory:  %s\n", configDir)
 	fmt.Printf("Data directory:    %s\n", cmp.Or(os.Getenv("DATA_DIR"), filepath.Join(configDir, "data")))
 	fmt.Printf("Env file:          %s\n", envFile)
 	fmt.Printf("Prompts dir:       %s\n", filepath.Join(configDir, "prompts"))
 	fmt.Println()
-
-	// --- Config directory ---
-	if info, err := os.Stat(configDir); err != nil {
-		fmt.Printf("[ ] No config directory yet; 'wallfacer run' makes it\n")
-	} else if !info.IsDir() {
-		fmt.Printf("[!] %s exists but is not a directory\n", configDir)
-		issues++
-	} else {
-		fmt.Printf("[ok] Config directory exists\n")
-	}
-
-	// --- .env file ---
-	vals, err := envconfig.ReadRaw(envFile)
-	switch {
-	case os.IsNotExist(err):
-		fmt.Printf("[ ] No env file yet; 'wallfacer run' makes it\n")
-	case err != nil:
-		fmt.Printf("[!] Cannot read env configuration: %v\n", err)
-		issues++
-	default:
-		fmt.Printf("[ok] Env file and credential storage readable\n")
-	}
-
-	// --- Claude Code credentials ---
+	issues := checkFiles(configDir, envFile)
 	fmt.Println()
-	fmt.Println("Claude Code:")
-	oauthToken := vals["CLAUDE_CODE_OAUTH_TOKEN"]
-	apiKey := vals["ANTHROPIC_API_KEY"]
-	switch {
-	case oauthToken != "" && oauthToken != "your-oauth-token-here":
-		fmt.Printf("[ok] CLAUDE_CODE_OAUTH_TOKEN is set (%s)\n", envconfig.MaskToken(oauthToken))
-	case apiKey != "":
-		fmt.Printf("[ok] ANTHROPIC_API_KEY is set (%s)\n", envconfig.MaskToken(apiKey))
-	default:
-		// Without one the program claude uses its own sign-in, which only it can check.
-		fmt.Printf("[ ] No Claude credential set; Claude Code uses its own sign-in on this computer\n")
-		fmt.Printf("    A token or an API key can be set in the console under Settings › Harness, and tested there.\n")
-	}
-	printOptionalVar(vals, "ANTHROPIC_BASE_URL", "using default")
-	printOptionalVar(vals, "CLAUDE_DEFAULT_MODEL", "using Claude Code default")
-	printOptionalVar(vals, "CLAUDE_TITLE_MODEL", "falls back to default model")
-
-	// --- Codex credentials ---
+	issues += checkAccounts(envFile)
 	fmt.Println()
-	fmt.Println("Codex:")
-	if openAIKey := vals["OPENAI_API_KEY"]; openAIKey != "" {
-		fmt.Printf("[ok] OPENAI_API_KEY is set (%s)\n", envconfig.MaskToken(openAIKey))
-	} else {
-		fmt.Printf("[ ] OPENAI_API_KEY not set\n")
-	}
-	printOptionalVar(vals, "OPENAI_BASE_URL", "using OpenAI default")
-	printOptionalVar(vals, "CODEX_DEFAULT_MODEL", "using Codex default")
-	printOptionalVar(vals, "CODEX_TITLE_MODEL", "falls back to CODEX_DEFAULT_MODEL")
-
-	fmt.Println()
-	settings, _ := envconfig.Parse(envFile) // a file that cannot be read is named above
-	issues += checkPrograms(settings.Binaries)
-
-	// --- Git ---
-	fmt.Println()
-	if gitPath, err := exec.LookPath("git"); err != nil {
-		fmt.Printf("[!] Git not found\n")
-		fmt.Printf("    Git is needed for worktrees, diffs, and auto-push.\n")
-		issues++
-	} else {
-		out, _ := cmdexec.New(gitPath, "--version").Output()
-		fmt.Printf("[ok] %s\n", out)
-	}
-
-	// --- Summary ---
+	issues += checkGit()
 	fmt.Println()
 	if issues == 0 {
 		fmt.Printf("All checks passed. Ready to run.\n")
@@ -117,47 +48,119 @@ func RunDoctor(configDir string, args []string) {
 	}
 }
 
-// printOptionalVar prints the value of an optional env variable or a
-// "not set" note with the given fallback description.
-func printOptionalVar(vals map[string]string, key, fallback string) {
-	if v := vals[key]; v != "" {
-		fmt.Printf("[ok] %s = %s\n", key, v)
+// checkFiles returns the number of faults, as the other checks do.
+func checkFiles(configDir, envFile string) (faults int) {
+	if info, err := os.Stat(configDir); err != nil {
+		fmt.Printf("[ ] No config directory yet; 'wallfacer run' makes it\n")
+	} else if !info.IsDir() {
+		fmt.Printf("[!] %s exists but is not a directory\n", configDir)
+		faults++
 	} else {
-		fmt.Printf("[ ] %s not set (%s)\n", key, fallback)
+		fmt.Printf("[ok] Config directory exists\n")
+	}
+
+	switch _, err := envconfig.ReadRaw(envFile); {
+	case os.IsNotExist(err):
+		fmt.Printf("[ ] No env file yet; 'wallfacer run' makes it\n")
+	case err != nil:
+		fmt.Printf("[!] Cannot read env configuration: %v\n", err)
+		faults++
+	default:
+		fmt.Printf("[ok] Env file and credential storage readable\n")
+	}
+	return faults
+}
+
+// checkAccounts says of each account whether agents can use its models. Only the one that they
+// use when nobody chooses has to be ready.
+func checkAccounts(envFile string) (faults int) {
+	settings, _ := envconfig.Parse(envFile) // one that cannot be read is named by checkFiles
+	values, _ := envconfig.ReadRaw(envFile)
+	computer := settings.Computer()
+	for _, p := range harness.Providers() {
+		mark, needed := "[ ]", p.Account == computer.Account()
+		if needed {
+			mark = "[!]"
+		}
+		on, err := computer.For(harness.Choice{Model: string(p.Account)}, harness.Need{Works: true, Turns: true})
+		if err == nil {
+			err = sayProgram(mark, p, on.Harness, computer.Binaries)
+		} else {
+			sayWhatIsMissing(mark, p, err)
+		}
+		if err != nil && needed {
+			fmt.Printf("    One account is enough. Without a choice, agents use the first one that is ready.\n")
+			faults++
+		}
+		saySettings(p.Account, values)
+	}
+	fmt.Println()
+	fmt.Printf("Model for work:          %s\n", cmp.Or(computer.Default.Named(), "that of the first account that is ready"))
+	fmt.Printf("Model for tests:         %s\n", cmp.Or(settings.TestModel, "that of the task"))
+	fmt.Printf("Model for small things:  %s\n", cmp.Or(settings.SmallModel, "that for work"))
+	return faults
+}
+
+// sayProgram names the program that runs the models of an account, and asks it for its
+// version. The error is that it does not start.
+func sayProgram(mark string, p harness.Provider, id harness.ID, places harness.Binaries) error {
+	h, _ := harness.Lookup(id)
+	path, err := places.Find(id)
+	if err != nil {
+		return err // it was there a moment ago
+	}
+	version, err := cliVersion(path)
+	if err != nil {
+		fmt.Printf("%s %s, with %s: %s\n", mark, p.Label, h.Program().Name, path)
+		fmt.Printf("    It does not say its version: %v\n", err)
+		return err
+	}
+	fmt.Printf("[ok] %s, with %s: %s\n", p.Label, h.Program().Name, path)
+	fmt.Printf("     %s\n", strings.TrimSpace(version))
+	return nil
+}
+
+func sayWhatIsMissing(mark string, p harness.Provider, err error) {
+	missing, ok := errors.AsType[*harness.NotInstalledError](err)
+	if !ok {
+		fmt.Printf("%s %v\n", mark, err)
+		return
+	}
+	fmt.Printf("%s %s cannot be used yet: %v\n", mark, p.Label, missing)
+	fmt.Printf("    Install %s: %s\n", missing.Program.Name, cmp.Or(missing.Program.Install, missing.Program.Page))
+}
+
+// settingsOf names what the env file can have for an account. Those of others belong to their
+// own programs.
+var settingsOf = map[harness.Account][]string{
+	harness.AccountClaude: {"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "CLAUDE_DEFAULT_MODEL", "CLAUDE_TITLE_MODEL"},
+	harness.AccountOpenAI: {"OPENAI_API_KEY", "OPENAI_BASE_URL", "CODEX_DEFAULT_MODEL", "CODEX_TITLE_MODEL"},
+	harness.AccountCursor: {"CURSOR_API_KEY"},
+}
+
+// saySettings shows those of an account that are set, with the secrets masked.
+func saySettings(a harness.Account, values map[string]string) {
+	for _, name := range settingsOf[a] {
+		value := values[name]
+		if strings.HasSuffix(name, "_KEY") || strings.HasSuffix(name, "_TOKEN") {
+			value = envconfig.MaskToken(value)
+		}
+		if value != "" {
+			fmt.Printf("     %s = %s\n", name, value)
+		}
 	}
 }
 
-// checkPrograms looks for the programs of the harnesses and asks each for its version. It
-// returns the number of faults: only the one of the default harness has to be there.
-func checkPrograms(places harness.Binaries) int {
-	faults := 0
-	for _, id := range harness.All() {
-		h, _ := harness.Lookup(id)
-		program, mark := h.Program(), "[ ]"
-		if harness.InProcess(id) {
-			continue
-		}
-		if id == harness.Default() {
-			mark = "[!]"
-		}
-		found, err := places.Find(id)
-		if err != nil {
-			fmt.Printf("%s %s: %v\n", mark, program.Name, err)
-			fmt.Printf("    Install it: %s\n", cmp.Or(program.Install, program.Page))
-		} else {
-			var version string
-			fmt.Printf("[ok] %s: %s\n", program.Name, found)
-			if version, err = cliVersion(found); err == nil {
-				fmt.Printf("     %s\n", strings.TrimSpace(version))
-			} else {
-				fmt.Printf("%s %s does not say its version: %v\n", mark, program.Name, err)
-			}
-		}
-		if err != nil && id == harness.Default() {
-			faults++
-		}
+func checkGit() (faults int) {
+	gitPath, err := exec.LookPath("git")
+	if err != nil {
+		fmt.Printf("[!] Git not found\n")
+		fmt.Printf("    Git is needed for worktrees, diffs, and auto-push.\n")
+		return 1
 	}
-	return faults
+	version, _ := cmdexec.New(gitPath, "--version").Output()
+	fmt.Printf("[ok] %s\n", version)
+	return 0
 }
 
 // cliVersion runs `<bin> --version` with a short timeout so a hung binary

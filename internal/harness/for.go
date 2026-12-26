@@ -127,7 +127,7 @@ func (c Computer) settle(chosen Choice, need Need) Choice {
 		return chosen
 	}
 	chosen = c.Default
-	if a := c.account(); need.Small && c.Small[a] != "" {
+	if a := c.Account(); need.Small && c.Small[a] != "" {
 		chosen.Model = "" // of the same account, which has a smaller one
 		if chosen.Harness == "" {
 			chosen.Model = string(a)
@@ -144,7 +144,7 @@ func (c Computer) read(chosen Choice) (Account, string) {
 	}
 	account, model, known := AccountOf(chosen.Model)
 	if !known {
-		account = c.account()
+		account = c.Account()
 	}
 	return account, model
 }
@@ -190,10 +190,10 @@ func accountOf(id ID) (a Account, called func(string) string) {
 }
 
 // Standard returns what runs an agent for which nobody has chosen, as a person would choose it.
-func (c Computer) Standard() string { return cmp.Or(c.Default.Named(), string(c.account())) }
+func (c Computer) Standard() string { return cmp.Or(c.Default.Named(), string(c.Account())) }
 
-// account returns that of the default model.
-func (c Computer) account() Account {
+// Account returns that of the default model, which agents use for which nobody has chosen.
+func (c Computer) Account() Account {
 	if c.Default.Harness != "" {
 		a, _ := accountOf(c.Default.Harness)
 		return a
@@ -302,7 +302,7 @@ func (e *NotReadyError) Unwrap() error { return e.Err }
 // Error is a sentence for the person, in the words of the settings.
 func (e *NotReadyError) Error() string {
 	if missing, ok := errors.AsType[*NotInstalledError](e.Err); ok {
-		return e.Account.Label + " cannot be used yet: " + missing.Program.Name + " is not on this computer. Settings > Models says how to install it."
+		return e.Account.Label + " cannot be used yet: " + missing.Advice()
 	}
 	return e.Account.Label + " is not connected. Sign in or add an API key in Settings > Models."
 }
