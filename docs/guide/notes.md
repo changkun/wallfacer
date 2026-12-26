@@ -58,7 +58,7 @@ Below the text are links to the notes that it was made from. The agent gets noth
 
 Press **Write up**. An agent then adds a summary, the decisions, the open questions and what there is to do. What you typed stays below that, under **My notes**, also what you type while the agent writes.
 
-The agent uses the [default harness](configuration.md#harness-tab) and gets what you typed, the transcript, the event the note comes from, and the titles of the specs and the open tasks. Claude Code and Pi get no tools for it. Codex, Cursor and OpenCode cannot switch all of them off; they work in an empty folder and can only read. The settings of each harness say so.
+The agent uses the [model for work](configuration.md#models-tab) and gets what you typed, the transcript, the event the note comes from, and the titles of the specs and the open tasks. It has no tools and cannot do anything but write. With some accounts the tools that read cannot be switched off: the agent then works in an empty folder and can read files on this computer, but change none. The card of such an account in the settings says so.
 
 The note of an event can be [written up by itself](schedule.md#what-happens-at-an-event) when the event is over. If it is still recorded at that time, or the recording is not written down yet, that happens as soon as it is.
 

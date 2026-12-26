@@ -1,6 +1,6 @@
 # Agents and fleets
 
-An **agent** is a prompt and the harness that runs it. A **fleet** is the agents that work on a task, and how they share the work. Every task runs with one fleet. The page **Agents** in the navigation has both: the lists are on the left, and the fleet you select is on the right with a drawing of it.
+An **agent** is a prompt and the model that it runs on. A **fleet** is the agents that work on a task, and how they share the work. Every task runs with one fleet. The page **Agents** in the navigation has both: the lists are on the left, and the fleet you select is on the right with a drawing of it.
 
 ![Agents, and a fleet with its drawing](images/agents.png)
 
@@ -26,7 +26,7 @@ Press **New agent**, or open an agent and press **Make a copy**.
 
 - **Name** and **What it does** are what you see in the lists.
 - **Short name** names the file of the agent. It has 2 to 40 lower-case letters, digits and hyphens, and cannot be changed later.
-- **Runs with** is the harness. Without a choice, it is the one of the task. A harness chosen here is used whatever the task says.
+- **Model** is the one it always runs on, whatever the task says. Without a choice, it is the one of the task.
 - **Works in the folders of the task** decides whether the agent gets the files. With it, the agent can read and change them. Without it, the agent gets an empty folder and can only answer.
 - **Prompt** comes before the text the agent gets. It can stay empty.
 

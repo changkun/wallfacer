@@ -32,7 +32,7 @@ Press `n` or **New task** at the top of the Backlog. What you type is kept until
 | **Starts** | By hand or by the automation, at a date and time, or again and again as a [routine](routines.md). The [schedule](schedule.md) shows what is coming. |
 | **Waits for** | Tasks whose work has to land first. |
 
-**More options** holds what a test should check, the harness, the model, the time limit of a run (one hour unless you set another one), a cost limit in US dollars and a limit of input tokens.
+**More options** holds what a test should check, the model, the time limit of a run (one hour unless you set another one), a cost limit in US dollars and a limit of input tokens.
 
 A task is named by the first words of its text until a title has been found for it. You can change the text and the settings while the task is in the backlog, with **Edit** on its card.
 
@@ -60,11 +60,11 @@ The agent is told where the files are. They are kept with the task and are not i
 
 Every task that **One task for each paragraph** makes gets all of the files. A task that is tried again keeps them.
 
-Whether an agent can look at a picture depends on its harness and model. Topos cannot; it reads the text files.
+Whether an agent can look at a picture depends on its model. Agents that [share out the work themselves](agent-graph.md#when-agents-share-out-the-work-themselves) cannot; they read the text files.
 
 ## Starting a task
 
-Drag it into **In progress**, press **Start**, or let the automation start it. Wallfacer then makes a branch and a working copy for each folder of the workspace, starts the harness in it, and shows what the agent does while it works.
+Drag it into **In progress**, press **Start**, or let the automation start it. Wallfacer then makes a branch and a working copy for each folder of the workspace, starts the agent in it, and shows what the agent does while it works.
 
 A task that waits for others, or for a date, is not started by the automation before its turn. You can start it yourself; Wallfacer first asks and names what is still open. A start by the automation also needs room: no more tasks run than the limit allows.
 
@@ -210,7 +210,7 @@ The details beside the tabs list each landing. **Changes** has all commits of th
 
 ### Messages between tasks
 
-Agents that work at the same time know of each other. Each one can read which tasks there are, what they are for, and which files they have changed. It can also write to another task of the same workspace, for example to ask whether a function will be renamed. You set nothing up for this, and it works between different harnesses.
+Agents that work at the same time know of each other. Each one can read which tasks there are, what they are for, and which files they have changed. It can also write to another task of the same workspace, for example to ask whether a function will be renamed. You set nothing up for this, and it works between different models.
 
 - **A question** is read when the present turn of the other agent ends. If that task waits for you, it goes on for the answer, as soon as there is room for one more task. The answer comes back in the same way.
 - **The task that asked** waits meanwhile. Its card says "Waits for an answer from" and the name of the other task. The automation does not test, review or accept it until then. You can: write to it, or press **Done**.

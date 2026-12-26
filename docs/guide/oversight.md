@@ -26,7 +26,7 @@ When an agent stops and the task waits for you, another agent reads its output a
 
 ### The steps
 
-While a task runs, its steps appear as they happen: what the agent thinks and says, the tools it calls, and their results. The filter above them narrows the list. **Raw output** shows what the harness wrote, unchanged, and **Log** saves it as a file. Of each turn 8 MB are kept, and the steps say where something is missing.
+While a task runs, its steps appear as they happen: what the agent thinks and says, the tools it calls, and their results. The filter above them narrows the list. **Raw output** shows what the program of the agent wrote, unchanged, and **Log** saves it as a file. Of each turn 8 MB are kept, and the steps say where something is missing.
 
 ### The changes
 
@@ -64,7 +64,7 @@ What belongs to a workspace has an address that begins with `/api/o/{org}/w/{wor
 | Address | What it gives |
 |---|---|
 | `GET …/tasks/{id}/events` | The history of a task; `after`, `limit` and `types` choose a part |
-| `GET …/tasks/{id}/turn-usage` | Tokens, cost, harness and stop reason of every turn |
+| `GET …/tasks/{id}/turn-usage` | Tokens, cost, program and stop reason of every turn |
 | `GET …/tasks/summaries` | Cost, duration and turns of each finished task |
 | `POST …/tasks/generate-oversight?limit=10` | Writes missing summaries; the answer names the tasks and how many are left |
 | `GET …/stats?days=30` | The figures behind **Analytics**, *Cost* |

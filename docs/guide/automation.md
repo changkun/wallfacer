@@ -68,7 +68,8 @@ A task whose agent has asked another task something is not finished. Until the a
 
 One agent defends the change, and one or more critics attack it over several rounds. Whatever the defender cannot answer stays open.
 
-- The defender is Claude Code and continues the session that wrote the change, without being able to edit it. The critics take turns between Claude Code and Codex.
+- The defender is the agent that wrote the change. It knows what it was asked and what it did, and it cannot edit anything during the review.
+- The critics use the account that did the work. If that is Claude and OpenAI is ready as well, every second critic uses OpenAI.
 - A review in which nothing stays open lets the task be submitted. If something stays open, the task waits for you: close it yourself, or write to the agent, which discards the verdict and leads to a new review.
 - A review that ends early, because its tokens are used up or an agent failed, is **not finished**. It submits nothing and is not repeated by itself. Start it again on the task.
 - The tab **Verification** of the task shows the verdict and what was said. The cost is part of the cost of the task.
@@ -99,7 +100,7 @@ Some failures pass by themselves. Such a task is started again by itself, whethe
 | No access to the model | `model_credential_missing` | no |
 | Unknown reason | `unknown` | no |
 
-**Run again** gives the task all its tries back. If agents keep stopping unexpectedly, `wallfacer doctor` checks the harness and its sign-in. A task that ran out of time or reported an error usually needs a clearer text, a smaller scope or a higher limit.
+**Run again** gives the task all its tries back. If agents keep stopping unexpectedly, `wallfacer doctor` checks the accounts and the programs that run their models. A task that ran out of time or reported an error usually needs a clearer text, a smaller scope or a higher limit.
 
 ## What stops the automation
 

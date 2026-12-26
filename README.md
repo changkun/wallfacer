@@ -12,7 +12,7 @@
 
 Wallfacer is an autonomous engineering platform. Agents write code faster than anyone can read it, so it brings the engineering around the code as well. Talk an idea through in a chat, write it down as a spec and split it into tasks. Agents carry them out side by side, other agents test and review the result, and what is accepted is merged and pushed. You decide how much of this happens by itself: each step has a switch.
 
-It is open source and runs on your computer. The agents are the ones you already use: Claude Code, Codex, Cursor, OpenCode or Pi, with your own account.
+It is open source and runs on your computer, with the accounts you already have: Claude, OpenAI, Cursor or another provider. You choose a model, and Wallfacer runs it.
 
 | ![The board, with a column for each state of a task](./assets/overview-board.png) |
 |:--:|
@@ -32,7 +32,7 @@ curl -fsSL https://raw.githubusercontent.com/changkun/wallfacer/main/install.sh 
 wallfacer run
 ```
 
-You need [Claude Code](https://code.claude.com/docs/en/overview) and Git. `run` opens the console in the browser, where you choose the folder to work in. If something does not work, `wallfacer doctor` checks the setup. [Getting Started](docs/guide/getting-started.md) leads from there to the first finished task.
+You need Git and one account for the models, such as a Claude subscription or an OpenAI API key. `run` opens the console in the browser, where you choose the folder to work in. **Settings › Models** says what an account still needs. If something does not work, `wallfacer doctor` checks the setup. [Getting Started](docs/guide/getting-started.md) leads from there to the first finished task.
 
 ## How it works
 

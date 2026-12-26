@@ -30,5 +30,5 @@ export const docIndex: DocEntry[] = [
   { slug: 'guide/shipping', title: "Shipping", section: "Operate", desc: "How accepted work gets onto its branch, through pull requests, and into a release." },
   { slug: 'guide/workspaces', title: "Workspaces", section: "Operate", desc: "Folders, branches and working copies." },
   { slug: 'guide/backup', title: "Backup", section: "Operate", desc: "One file with all that you have done, made each day if you like, and how to put it back." },
-  { slug: 'guide/configuration', title: "Configuration", section: "Operate", desc: "Settings, harnesses, commands, variables and shortcuts." },
+  { slug: 'guide/configuration', title: "Configuration", section: "Operate", desc: "Settings, models and accounts, commands, variables and shortcuts." },
 ];

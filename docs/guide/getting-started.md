@@ -5,11 +5,17 @@ This page leads from the installation to a first finished task. It takes about t
 ## What you need
 
 - macOS, Linux or Windows.
-- **Claude Code**, the program `claude`, installed and on your `PATH`. Wallfacer does not start without it. Install it with `npm i -g @anthropic-ai/claude-code`.
 - **Git**. A folder without git works too, but without branches, merging and pushing.
-- An account with Anthropic: a Claude subscription or an API key.
+- **One account** for the models that your agents use, and the program of its provider, through which Wallfacer runs them:
 
-Codex, Cursor, OpenCode and Pi are optional; see [Configuration](configuration.md#harness-tab).
+| Account | What to install |
+|---|---|
+| Claude, with a subscription or an API key | Claude Code: `npm i -g @anthropic-ai/claude-code` |
+| OpenAI, with a ChatGPT plan or an API key | Codex: `npm i -g @openai/codex` |
+| Cursor | [Cursor CLI](https://cursor.com/docs/cli) |
+| Google, xAI and other providers, or models on this computer | [OpenCode](https://opencode.ai/docs/) or [Pi](https://pi.dev) |
+
+You can add others later. After that you only choose models; see [Configuration](configuration.md#models-tab).
 
 ## Install
 
@@ -28,7 +34,7 @@ wallfacer run
 The console opens in the browser at `http://localhost:8080`. `-addr :9090` chooses another port, and `-no-browser` opens nothing. If something does not work, `wallfacer doctor` checks the setup: a line with `[!]` names something to fix, and one with `[ ]` something optional that is missing.
 
 1. **Open the folder** the agents should work in, with the button or by its path. It becomes your first [workspace](workspaces.md). More folders and workspaces can follow later.
-2. **Give Claude Code access to the model**, unless you already use it on this computer: then it keeps its sign-in. Under Settings › Harness you can set a token from `claude setup-token` for a subscription, or an API key. **Test** says whether it works.
+2. **Connect your account**, unless you already use its program on this computer: then its sign-in is used. **Settings › Models** has a card for each account, where you sign in or enter an API key. It also says what is not installed yet. **Test** asks an agent a short question and says whether it works.
 
 ![The board](images/board.png)
 

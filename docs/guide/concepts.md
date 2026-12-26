@@ -34,13 +34,13 @@ A chat is a conversation with an agent that knows the open workspace. It reads t
 
 A note keeps what was said in a meeting or what you thought of. An agent can write it up and propose tasks and specs, and you decide which of them are made. See [Notes](notes.md).
 
-## Agent, fleet and harness
+## Agent, fleet and model
 
 - An **agent** is a role with instructions of its own. Wallfacer comes with five: one writes the change, one tests it, and three find the title, summarize the work and write the commit message. You can add your own.
 - A **fleet** is a group of agents that work on one task, one after the other or together. Every task has one; **Implement** is the usual one.
-- A **harness** is the program that runs an agent: Claude Code, Codex, Cursor, OpenCode or Pi. It is installed on your computer and uses your account with its provider. A harness can be chosen for everything, for one kind of work, for an agent or for a single task.
+- A **model** is what an agent thinks with, such as Claude Opus or GPT-5. It belongs to an **account** that you have with its provider. You choose a model for everything, and if you like another one for tests, for small things such as titles, for an agent or for a single task. Wallfacer finds the program on your computer that runs it.
 
-See [Agents and fleets](agent-graph.md), and [Configuration](configuration.md#harness-tab) for the harnesses.
+See [Agents and fleets](agent-graph.md), and [Configuration](configuration.md#models-tab) for the models and accounts.
 
 ## Schedule and routine
 

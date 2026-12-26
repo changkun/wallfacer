@@ -20,7 +20,7 @@ Chats belong to their workspace. They are stored under `~/.wallfacer/agent-sessi
 
 **Enter** sends the message, **Shift+Enter** begins a new line. **Settings › Appearance** changes this to **Cmd+Enter** (**Ctrl+Enter** outside macOS). An Enter that belongs to an input method, such as one for Chinese or Japanese, does not send.
 
-In the line below the text you choose the harness for the next message. One that cannot be used on this computer is marked. Text that you have not sent is kept for each chat, also when you leave the page or reload it.
+In the line below the text you choose the model for the next message. An account that cannot be used yet is in the list with the reason. If you change the model within a chat, the new one is told what was said so far. Text that you have not sent is kept for each chat, also when you leave the page or reload it.
 
 - `@` offers the files of the workspace and puts the path of the one you choose into the message.
 - `/` at the beginning of a message offers the commands below.
@@ -72,11 +72,11 @@ Every command except `/create` works on a spec. Without one the message is not s
 
 A line says what the agent is doing now and for how long. Its steps are listed below: a press on a step shows its details, a press on a file name opens the file. When the answer is complete, the steps are folded into one line. **Stop** ends the answer and keeps what has arrived. You can reload the page; the answer goes on.
 
-The agent answers one message at a time in a workspace. A message that you send meanwhile, in the same chat or another one, waits above the field. It says what it waits for, and you can cancel it. The pencil puts it back into the field, where you can change it and send it again. The messages are answered in the order in which you sent them, each with the spec and the harness it was sent with. The server keeps them: you can close the page, and after a restart of the server they are answered too.
+The agent answers one message at a time in a workspace. A message that you send meanwhile, in the same chat or another one, waits above the field. It says what it waits for, and you can cancel it. The pencil puts it back into the field, where you can change it and send it again. The messages are answered in the order in which you sent them, each with the spec and the model it was sent with. The server keeps them: you can close the page, and after a restart of the server they are answered too.
 
 If a message cannot be answered when its turn comes, for example because the task it is about was started meanwhile, it stays above the field with the reason, and the ones after it in this chat wait until you cancel or change it.
 
-If the agent cannot start or ends with an error, the chat shows the reason. **Try again** sends your last message once more, with the harness that is chosen now.
+If the agent cannot start or ends with an error, the chat shows the reason. **Try again** sends your last message once more, with the model that is chosen now.
 
 Each workspace has an agent of its own. An answer goes on while you look at another workspace, and so do the messages that wait there.
 
@@ -92,4 +92,4 @@ Each answer shows its tokens and its cost, and the heading shows the sum for the
 
 - [Plan](plan.md): the specs that chats write
 - [Board](board.md): where dispatched specs become tasks
-- [Configuration](configuration.md): the harnesses and their settings
+- [Configuration](configuration.md): the models, the accounts and other settings

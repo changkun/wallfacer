@@ -15,66 +15,55 @@ Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,`
 - **System prompts**: opens the editor described under [System prompt templates](#system-prompt-templates).
 - **Older tasks**: writes the titles or summaries that existing tasks lack, for as many tasks as chosen.
 
-### Harness tab
+### Models tab
 
-**Default harness** is used by tasks and agents that name none (`WALLFACER_DEFAULT_SANDBOX`); not set, it is Claude Code. The harness of a task wins over that of its agent, and both win over the default. The place of the keys is described under [Where keys are kept](#where-keys-are-kept).
+Which models your agents use, and the accounts that have them.
 
-Below, each harness has a card. It says when the harness cannot be used and why. **Test** asks its agent a short question with the values in the card, before they are saved, and shows whether it answers. A test starts the same program as a task and leaves no card on the board. **Save** and **Discard** appear once something in the card is changed.
+- **Model for work**: for tasks, chats and agents that have none of their own. Not set, it is the first account that is ready, in the order of the page, with the model that the account uses by default.
+- **Model for tests**: checks what a task has changed. Not set, it is the model of the task.
+- **Model for small things**: writes titles, summaries and commit messages. Not set, it is the model for work. A small model is enough here and costs less.
 
-- **Claude Code**: sign-in token (`CLAUDE_CODE_OAUTH_TOKEN`), Anthropic API key (`ANTHROPIC_API_KEY`), address of the API, model, and model for titles, with a **Sign in with Claude** button. Without a token or a key it uses its own sign-in on this computer.
-- **Codex**: OpenAI API key, address of the API, model, and model for titles, with a **Sign in with OpenAI** button.
-- **Cursor**: `CURSOR_API_KEY`, or run `cursor-agent login` once outside Wallfacer.
-- **OpenCode**: no key field; the `opencode` CLI manages provider credentials itself (`opencode auth login`).
-- **Pi**: no key field; the `pi` CLI reads provider keys (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) from the same environment.
-- **Topos**: no key field; it uses the Anthropic API key.
+An agent with a model of its own always uses it. Otherwise the model of the task or chat counts, and then the one here.
 
-A saved key is shown only in part. An empty key field keeps it; an empty model or address goes back to that of the harness. To remove a key, delete its line from `.env`.
+The list of models has the usual ones of each account. The model of an account can also be entered by its name, which is sent as you write it.
 
-The `WALLFACER_SANDBOX_*` variables below send implementation, testing, titles, summaries and commit messages to different harnesses.
+#### Accounts
 
-Tasks run as host processes with the account's full permissions. Run Wallfacer only on trusted machines.
+Each account has a card. It says when agents cannot use the account yet, and why. **Test** asks an agent a short question with what is in the card, before it is saved, and shows whether it answers. A test runs like a task and leaves no card on the board. **Save** and **Discard** appear once something is changed.
 
-#### Organization connectors in Claude
+| Account | What you can enter | Without it |
+|---|---|---|
+| **Claude** | **Sign in with Claude**, a token from `claude setup-token`, or an Anthropic API key; the address of the API | The sign-in of Claude Code on this computer |
+| **OpenAI** | **Sign in with OpenAI**, or an API key; the address of the API | The sign-in of Codex on this computer |
+| **Cursor** | An API key | The sign-in of `cursor-agent login` |
+| **Other providers** | Nothing here; see [below](#other-providers) | The sign-ins of OpenCode or Pi |
 
-Wallfacer runs the installed Claude CLI with its normal home and configuration.
-For claude.ai organization connectors, open `claude` in a terminal, use `/login`
-to sign in with the subscription account, and confirm the connections in `/mcp`.
-Remove `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`, and `ANTHROPIC_AUTH_TOKEN`
-from the Wallfacer environment when choosing that login method. API keys and
-tokens from `claude setup-token` do not grant connector discovery. Organization
-tool restrictions still apply. See [Claude's connector authentication guide](https://code.claude.com/docs/en/mcp#use-mcp-servers-from-claudeai).
+A saved key is shown only in part. An empty key field keeps it; an empty address goes back to that of the provider. To remove a key, delete its line from `.env`.
 
-#### Ollama and OpenRouter
+Wallfacer runs the models of an account through a program on this computer, such as Claude Code for those of Claude. The card says how to install one that is missing. It is found as soon as it is there, without a restart. When Claude is at its usage limit and the account of OpenAI is ready, that one takes over the work, and the task says so.
 
-Select **OpenCode** as the task harness to use providers configured in the local
-OpenCode CLI. For local models, configure the Ollama provider in OpenCode and
-verify it there first; [Ollama's OpenCode setup](https://docs.ollama.com/integrations/opencode)
-describes the connection. For OpenRouter, run `opencode auth login`, choose
-OpenRouter, and select a provider model using
-[OpenRouter's OpenCode setup](https://openrouter.ai/docs/cookbook/coding-agents/opencode-integration).
-Use the configured default or enter its provider/model identifier on the task.
-Wallfacer passes the model through to OpenCode.
+Agents run with all the permissions of your user account. Run Wallfacer only on machines you trust.
+
+#### Other providers
+
+Models of other providers, and those that run on this computer, are used through OpenCode or Pi. Both keep their own sign-ins and settings, so set the provider up there first and try it in a terminal.
+
+- **A provider such as Google, xAI or OpenRouter**: run `opencode auth login`, or `/login` in `pi`, and choose it. OpenRouter [describes its setup for OpenCode](https://openrouter.ai/docs/cookbook/coding-agents/opencode-integration).
+- **Models on this computer**: set up Ollama as a provider, as [Ollama describes for OpenCode](https://docs.ollama.com/integrations/opencode).
+
+Then enter the model by its name wherever you choose one, as `provider/model`, for example `ollama/qwen3-coder`. If both programs are installed, OpenCode is used.
+
+#### Connectors of an organization in Claude
+
+Connectors that your organization has set up at claude.ai are there only with a sign-in of Claude Code. Open `claude` in a terminal, sign in with `/login` and the account of your subscription, and check the connections in `/mcp`. Then remove `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` from the settings of Wallfacer: API keys and tokens from `claude setup-token` do not give access to connectors. The restrictions that your organization has set for tools still hold. See [Claude's guide to connectors](https://code.claude.com/docs/en/mcp#use-mcp-servers-from-claudeai).
 
 #### Where keys are kept
 
-In **Settings → Harness → Where keys are kept**, choose **Keyring of this
-computer**. Wallfacer moves saved provider tokens into the operating system keyring
-and leaves only `WALLFACER_SECRET_STORE=keyring` and a
-`WALLFACER_SECRET_BUNDLE` reference in `.env`. Ordinary settings remain in the
-file. This covers Claude, Anthropic gateway, OpenAI, Cursor, and OpenCode
-credentials saved by Wallfacer. Native CLI sign-ins and server authentication
-have their own storage.
+Under **Keys**, **Where keys are kept** offers the settings file, which is the first setting, and the **Keyring of this computer**. A change moves the saved keys and tokens. With the keyring, `.env` keeps only `WALLFACER_SECRET_STORE=keyring` and a reference in `WALLFACER_SECRET_BUNDLE`; the other settings stay in the file. The sign-ins that programs keep themselves, and the sign-in to a server, are stored elsewhere.
 
-Unlock the keyring before saving or starting agents. On Linux, a running Secret
-Service and session bus are required. If a credential cannot be read, Wallfacer
-reports an error and prevents agent launch. It does not fall back to plaintext.
-Settings connection tests use temporary credentials without changing saved ones.
+The keyring has to be unlocked when you save a key and whenever an agent starts. On Linux it needs a running Secret Service and a session bus. If a key cannot be read, no agent starts and the reason is shown; Wallfacer does not fall back to the file.
 
-For headless deployments, configuration-file storage remains the default. To
-move credentials back into the private `.env` file, explicitly select
-**Settings file** while the keyring is available. Moving a
-keyring-backed `.env` file to another machine also requires transferring or
-recreating its credential bundle; the reference alone is insufficient.
+To move the keys back into `.env`, choose **Settings file** while the keyring can be opened. An `.env` file whose keys are in a keyring is not enough to set up another computer: enter the keys there again.
 
 ### Appearance tab
 
@@ -184,7 +173,7 @@ wallfacer run [flags]
 | `-no-browser` | | `false` | Skip auto-opening the browser |
 | `-log-format` | `LOG_FORMAT` | `text` | Log output format: `text` or `json` |
 
-Startup requires the `claude` binary on `PATH` (or `WALLFACER_HOST_CLAUDE_BINARY`); the server exits with an install hint otherwise.
+It starts without an account too. Agents can work once one is ready; see [Models](#models-tab).
 
 ### wallfacer status
 
@@ -246,13 +235,13 @@ wallfacer spec validate [flags] [paths...]
 
 ### wallfacer doctor
 
-Check prerequisites and configuration: config paths, the `.env` file, the credentials of Claude, Codex and Cursor, harness binaries with their versions, and git. `wallfacer env` is an alias.
+Check whether agents can work here: the folders, the `.env` file, each account with the program that runs its models and its version, the chosen models, and git. `wallfacer env` is an alias.
 
 ```
 wallfacer doctor
 ```
 
-Output marks passing checks `[ok]`, issues `[!]`, and unconfigured optional items `[ ]`. Credential values are masked.
+A line with `[ok]` is in order, one with `[!]` has to be repaired, and one with `[ ]` is missing but not needed. One account is enough, so only the one that agents use when nobody chooses can be marked with `[!]`. Keys are shown only in part.
 
 ### wallfacer auth
 
@@ -381,24 +370,32 @@ Where a variable is read from depends on what it is for:
 
 | Variable | Description |
 |---|---|
+| `WALLFACER_MODEL` | Model for work: `opus`, `gpt-5`, `ollama/qwen3-coder`, or the name of an account (`claude`, `openai`, `cursor`, `others`) for its default model. [Settings › Models](#models-tab) sets this and the next two |
+| `WALLFACER_TEST_MODEL` | Model for tests; empty: that of the task |
+| `WALLFACER_SMALL_MODEL` | Model for titles, summaries and commit messages; empty: the one for work |
 | `CLAUDE_CODE_OAUTH_TOKEN` | Claude OAuth token from `claude setup-token`; takes precedence over the API key |
-| `ANTHROPIC_API_KEY` | Anthropic API key; one Claude credential is required for tasks |
+| `ANTHROPIC_API_KEY` | Anthropic API key |
 | `ANTHROPIC_AUTH_TOKEN` | Bearer token for a gateway proxy (read-only, managed externally) |
 | `ANTHROPIC_BASE_URL` | Custom Anthropic-compatible endpoint |
-| `CLAUDE_DEFAULT_MODEL` | Default model for Claude tasks |
-| `CLAUDE_TITLE_MODEL` | Model for title generation; falls back to the default model |
-| `OPENAI_API_KEY` | OpenAI key for Codex; optional when `~/.codex/auth.json` exists |
+| `OPENAI_API_KEY` | OpenAI API key; not needed when Codex is signed in on this computer |
 | `OPENAI_BASE_URL` | Custom OpenAI-compatible endpoint |
-| `CODEX_DEFAULT_MODEL` | Default model for Codex tasks |
-| `CODEX_TITLE_MODEL` | Codex title model; falls back to `CODEX_DEFAULT_MODEL` |
-| `CURSOR_API_KEY` | Headless credential for `cursor-agent` |
+| `CURSOR_API_KEY` | Cursor API key; not needed after `cursor-agent login` |
 | `OPENCODE_SERVER_PASSWORD` | Reserved for a future OpenCode server-attach path |
+
+Earlier versions had other settings for the models. They hold until a model is chosen in their place:
+
+| Variable | Description |
+|---|---|
+| `CLAUDE_DEFAULT_MODEL`, `CODEX_DEFAULT_MODEL` | The default model of Claude and of OpenAI |
+| `CLAUDE_TITLE_MODEL`, `CODEX_TITLE_MODEL` | Their models for titles and summaries |
+| `WALLFACER_DEFAULT_SANDBOX` | The program for all agents: `claude`, `codex`, `cursor`, `opencode` or `pi` |
+| `WALLFACER_SANDBOX_IMPLEMENTATION`, `…_TESTING`, `…_TITLE`, `…_OVERSIGHT`, `…_COMMIT_MESSAGE` | The program for one kind of work |
 
 ### Runtime knobs
 
 | Variable | Default | Description |
 |---|---|---|
-| `WALLFACER_MAX_PARALLEL` | `1` | Concurrent running tasks. Defaults to 1 because the harness CLIs share state under `~/.claude` and `~/.codex`; set explicitly to opt into more |
+| `WALLFACER_MAX_PARALLEL` | `1` | Concurrent running tasks. It is 1 at first because the programs that run the models share state in folders such as `~/.claude` and `~/.codex` |
 | `WALLFACER_MAX_TEST_PARALLEL` | `2` | Concurrent test verification runs |
 | `WALLFACER_MAX_AGENTS` | `8` | How many agents run at the same time in all workspaces together. Further ones wait, and [Automation](automation.md) starts no task while so many tasks and tests run. `0` is no limit |
 | `WALLFACER_AGENT_NICE` | | Niceness applied to agent processes; negative disables |
@@ -408,13 +405,7 @@ Where a variable is read from depends on what it is for:
 | `WALLFACER_REVIEW_ROUNDS` | `3` | Per-fork debate round cap |
 | `WALLFACER_REVIEW_COST_CAP` | `50000` | Soft token budget per Review run. Tokens read from or written to the cache do not count |
 | `WALLFACER_AGENT_SESSION_WINDOW_DAYS` | `30` | Default window for session cost analytics; 0 = all time. `WALLFACER_PLANNING_WINDOW_DAYS` is a deprecated alias |
-| `WALLFACER_DEFAULT_SANDBOX` | `claude` | Default harness for all activities |
-| `WALLFACER_SANDBOX_IMPLEMENTATION` | | Harness override for implementation |
-| `WALLFACER_SANDBOX_TESTING` | | Harness override for test verification |
-| `WALLFACER_SANDBOX_TITLE` | | Harness override for title generation |
-| `WALLFACER_SANDBOX_OVERSIGHT` | | Harness override for oversight |
-| `WALLFACER_SANDBOX_COMMIT_MESSAGE` | | Harness override for commit messages |
-| `WALLFACER_HOST_CLAUDE_BINARY` | `$PATH` lookup | Explicit path to the `claude` binary; likewise `_CODEX_`, `_CURSOR_`, `_OPENCODE_`, `_PI_` variants |
+| `WALLFACER_HOST_CLAUDE_BINARY` | found on `PATH` | Where the program `claude` is; likewise with `_CODEX_`, `_CURSOR_`, `_OPENCODE_` and `_PI_` |
 | `WALLFACER_TERMINAL_ENABLED` | `true` | Integrated host terminal panel; set `false` to disable |
 | `WALLFACER_NOTIFY_WAITING` | `false` | Tells you when work needs you; [Settings › Notifications](#notifications-tab) sets this and the next three |
 | `WALLFACER_NOTIFY_FAILING` | `false` | Tells you when a branch begins to fail |
@@ -550,6 +541,6 @@ Press `?` for this list. Keys without `Cmd` or `Ctrl` do nothing while you write
 - [Getting Started](getting-started.md): installation and first run
 - [Concepts](concepts.md): the mental model and primitives
 - [Automation](automation.md): toggles, retries, and guard rails
-- [Agents and fleets](agent-graph.md): your own agents and fleets, and the harness of each
+- [Agents and fleets](agent-graph.md): your own agents and fleets, and the model of each
 - [Workspaces](workspaces.md): folder sets and per-workspace settings
 - [Architecture](../internals/architecture.md): internals for contributors
