@@ -298,7 +298,8 @@ Latere, so comments work with each provider.
 
 ### What is known to be missing
 
-- Comments carry the id of their author and no name, so others are "Person 1" and so on.
+- Comments of people who connect with a token of latere.ai carry no name, so they are
+  "Person 1" and so on.
 - Whoever reaches the server can ask for codes without a sign-in. A thousand can wait at a
   time; a stranger who takes them all keeps others from joining until they end.
 - Comments pass between the computers that are connected to the same process.

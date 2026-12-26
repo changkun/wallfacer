@@ -102,6 +102,7 @@ People who work on the same repository can comment on each other's specs from th
 - The server tells the coordinator a random id of the installation, its version and the Git remotes of the open workspaces, in the form `host/owner/repo`. Local paths stay on the computer. A folder without a remote takes no part.
 - For latere.ai it presents an actor token and renews the sign-in when it has expired. The token of a server that was joined does not end by time.
 - Comments are kept by the coordinator only. It stamps the author from the token, and passes a comment on within the same organization, or, for a person without one, between that person's own computers.
+- A comment is kept with the id of its author. The name and the picture are looked up in the directory for each event that goes out (`CommentService.People`), so a new name reaches old comments, and nothing that a computer sends can set one. Whoever connects with a token of latere.ai is not in the directory and stays without a name.
 - While the connection is down, writing a comment fails with an error that tells the person to try again.
 - Signing out, or `wallfacer auth logout`, removes the token, and the connection ends.
 

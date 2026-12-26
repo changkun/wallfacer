@@ -544,6 +544,9 @@ Before you update:
   agent does not get it until they pass it on. The messages are kept with the task on the
   computer of its owner.
 
+- Comments on specs have the name and the picture of who wrote them. Others were
+  "Person 1" and so on. The server has to be of this version, too.
+
 - An owner can say how the organization ships, under **Shipping** on its page. The members
   are offered that in the workspaces that they show, and nothing changes until they take it.
 

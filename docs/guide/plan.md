@@ -133,7 +133,7 @@ The server learns the name of your computer, its version of Wallfacer and the gi
 
 `wallfacer auth whoami` says which server the computer is connected to and as whom, and `wallfacer auth logout` disconnects it. You can also disconnect a computer in the browser, on the server under **Account → Computers**. When you leave an organization, your computers that work for it are disconnected.
 
-Comments of others are shown as "Person 1", "Person 2" and so on; the server does not send their names yet.
+The comments of others have the name and the picture that they have on the server, and a new name also appears on older comments. The names of people who have left the organization stay on what they wrote. A server of an older version sends no names; people are "Person 1", "Person 2" and so on then.
 
 ### Running a server
 
