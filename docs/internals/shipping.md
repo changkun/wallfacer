@@ -1,14 +1,16 @@
 # Shipping and GitHub
 
-How the server follows accepted work until its users have it: through a pull request, past the checks of the branch, and into a release. How work gets onto a branch is described in [Working Copies and Git](git-worktrees.md#commit-pipeline). What a person sees is in the [guide](../guide/shipping.md).
+How the server follows accepted work until its users have it: through a pull request, past the checks of the branch, into a release, and what comes back from there. How work gets onto a branch is described in [Working Copies and Git](git-worktrees.md#commit-pipeline). What a person sees is in the [guide](../guide/shipping.md).
 
 | Package | What it does |
 |---|---|
 | `internal/shipping` | Puts together what git, the tasks and the host say. Decides what holds work up, what is sent to an agent and what may be merged. It starts nothing. |
 | `internal/github` | The connection of the person, one question about a whole branch, and single actions on pull requests and checks |
 | `internal/release` | Reads the releases from the tags, and makes one |
+| `internal/production` | Asks the sources of a workspace what is wrong in production, and keeps what they said. It knows no tasks. |
 | `internal/runner` | Lands work, also through a pull request, and takes it back |
 | `internal/handler/shipping*.go` | The routes, and the watcher that acts by itself |
+| `internal/handler/production.go` | The routes and the watcher for production |
 
 Only the server for one person has these routes and a connection. A server for several people has neither.
 
@@ -87,3 +89,21 @@ The page gets one `shipping.Work` for each landing (`workOf`). So the commits of
 A command can commit and push, so it holds the line of the repository (`Runner.HoldRepository`): it waits for the landing at work, and the next landing waits for it. A tag alone holds nothing. There is one release at a time for each repository, also when it is in two workspaces.
 
 Only a press makes a release. No watcher calls these functions.
+
+## What Comes Back From Production
+
+A `production.Desk` has the sources of one workspace, in `production.json` beside its tasks, and their last answers in memory. A source is an address, Sentry or a command of the person, behind the interface `reader`. The rules are in [the spec](../../specs/intent/production.md); this is what is easy to break:
+
+- **The texts of an error were written by strangers.** They reach an agent only in the prompt that `shipping.AboutProduction` writes, inside a fenced block that the text cannot close, and only after the person has added the task. No watcher makes a task of an error.
+- **An answer is whole or not there.** A line that cannot be read makes the answer invalid. A missing error counts as gone, so half an answer would show repairs that nobody made.
+- **A command seldom says when an error began.** `book.Seen` keeps when it was in an answer first, across restarts. Otherwise each answer would make it a new error, that came with the last release.
+- **One question at a time for each source.** `asked.asking` is held during it. Whoever waits for it takes the answer that is there then, if it is new enough. The questions run in the context of the desk and not in that of a request, so a page that is closed stops none (`Desk.await`).
+- **A limit is kept.** After a source has said until when it takes no questions, none is asked, whoever wants to know.
+- **An address that missed once is in doubt** (`doubted`). It is asked again after a minute, whatever the interval, and a page never shows the first miss.
+- **The key goes into one place**: an `envconfig.Secret` named `production-<source>`. It is in no answer of the API and in no log. `production.SecretNames` finds the names for a backup.
+
+`Origins.Production` puts the answers together with the tags and the tasks. The line that an error names is looked up in the version that was in use when the error happened last, because its number is from there. `git blame` is slow in a large repository and always says the same for a commit, so `Origins` keeps the answers.
+
+A task that is made from an error has `Task.About`. `repairsIn` takes the newest such task for each error and follows its commit into the releases. With several repositories, it is released when all that it landed in are.
+
+The watcher looks each minute, and `Read` asks only the sources whose answer is too old. `Desk.Untold` marks what is new as told at the moment when it returns it, also while the notice is off. So switching the notice on later tells of nothing old.

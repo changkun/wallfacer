@@ -88,6 +88,7 @@ What you are told while you look at something else. All switches are off at firs
 
 - **Work needs you**: a task waits for you or has failed, accepted work cannot land, or somebody has [written about a task](workspaces.md#writing-about-a-task). You are not told of what [Automation](automation.md) does next by itself, such as a test or another try. Work that is ready to be accepted by itself, and a remote that does not answer, get ten minutes first.
 - **A branch fails**: the checks on GitHub begin to fail on a branch that work lands on. This needs the [connection to GitHub](#github-tab). A branch is watched while something is going on in its workspace, and for two hours after work has landed.
+- **Something is wrong in production**: a new error at one of the [sources](shipping.md#in-production) of a workspace, or an address that is down. A workspace with sources is watched also while you do not have it open.
 - **Your day**: how many events you have today, what [waits for you](schedule.md#what-else-needs-you), what there is to decide and what has landed since yesterday. Choose the time and the days of the week. It comes once a day, up to four hours late if Wallfacer was not running, and not at all when there is nothing.
 
 You are told of each thing once. Several that come together are one notification, and what was there before you switched it on is none.
@@ -414,8 +415,9 @@ Where a variable is read from depends on what it is for:
 | `WALLFACER_SANDBOX_COMMIT_MESSAGE` | | Harness override for commit messages |
 | `WALLFACER_HOST_CLAUDE_BINARY` | `$PATH` lookup | Explicit path to the `claude` binary; likewise `_CODEX_`, `_CURSOR_`, `_OPENCODE_`, `_PI_` variants |
 | `WALLFACER_TERMINAL_ENABLED` | `true` | Integrated host terminal panel; set `false` to disable |
-| `WALLFACER_NOTIFY_WAITING` | `false` | Tells you when work needs you; [Settings › Notifications](#notifications-tab) sets this and the next two |
+| `WALLFACER_NOTIFY_WAITING` | `false` | Tells you when work needs you; [Settings › Notifications](#notifications-tab) sets this and the next three |
 | `WALLFACER_NOTIFY_FAILING` | `false` | Tells you when a branch begins to fail |
+| `WALLFACER_NOTIFY_PRODUCTION` | `false` | Tells you of new errors in production, and when an address is down |
 | `WALLFACER_NOTIFY_DAY` | | The time at which you are told of your day, and the days of the week with 0 for Sunday, as in `08:30 1,2,3,4,5`. Without days it is every day |
 | `WALLFACER_GITHUB_CLIENT_ID` | | Client ID of the GitHub App to connect through; [Settings › GitHub](#github-tab) sets this and the next two |
 | `WALLFACER_GITHUB_APP` | | The name of that app in the address of its page on GitHub |

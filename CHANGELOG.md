@@ -28,6 +28,22 @@ committed: the commit log already holds that.
   prints, `…/previews/proposals` how the repositories say that they start, and `programs`
   of `PUT /api/workspaces/{id}` is the choice of the workspace.
 
+### Production
+
+- The Shipping page shows what is wrong with the released app. Connect the address of
+  the app, a Sentry organization, or a command that prints the errors.
+
+- An error names the release that it came with, and the task that probably caused it.
+  **Fix it** opens the form for a new task with what is known, and **Take back** undoes the
+  task. Afterwards the row says whether the repair is released, and whether the error is
+  gone.
+
+- You can be told of new errors and when an address is down. This is off until you switch it on
+  in **Settings**, **Notifications**.
+
+- API: `…/production` has the sources and the errors, and `about` of `POST …/tasks` names the
+  error that a task is for.
+
 ### Files for an agent
 
 - You can give an agent files: drop them on the text, paste a screenshot into it, or

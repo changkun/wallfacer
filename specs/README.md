@@ -103,6 +103,7 @@ Git Workflow - local git, and GitHub as a place to land
   ✅ Landing Queue (merge in order, on this computer or the remote)
   ✅ Shipping (how work lands and is released, for each workspace; one page)
   ✅ GitHub (pull requests, merge queue, build status, reviews)
+  ✅ Production (errors after a release, with their release and their task)
   ⊘ GitHub Integration, Brokered Token, Pull Requests on Tasks,
     Repo Selection, Read Surface, Cloud Remote Fix
 
@@ -415,12 +416,13 @@ Git workflow on tasks. It is local git: every surface (tasks, planning rounds, s
 | [landing-queue.md](intent/landing-queue.md) | **Complete** | Accepted tasks wait in one visible line and land in order, on this computer or on the remote. A conflict goes back to the task and holds nobody up; accepted work never fails, and uncommitted changes of the person are left alone. |
 | [shipping.md](intent/shipping.md) | **Complete** | A workspace makes two choices for all its repositories: how work lands (this computer, push, pull request, merge queue) and how it is released (not at all, each landing, a tag). A repository can differ. One page shows whether `main` is healthy, what is on its way there and what is not released yet. Works with any git remote. On a server an organization proposes how its work ships. |
 | ↳ [github.md](intent/github.md) | **Complete** | The connection to a person's GitHub account, kept on their computer, and what it adds to shipping: pull requests, the merge queue, checks with their logs, reviews and deployments. Failed checks and reviews go back to the agent. The public app is not registered yet. |
+| ↳ [production.md](intent/production.md) | **Complete** | What is wrong after a release: an address that is asked, the errors of Sentry, or what a command prints. Each names its release and the task that probably caused it, and becomes a task when the person presses. |
 | [before-the-prompt.md](intent/before-the-prompt.md) | **Complete** | What comes before a prompt: calendars, meetings, notes and what became of them. Each step knows the one it came from, from a conversation to a release, and a person chooses how much happens by itself: remind, prepare, propose, do. |
 | ↳ [schedule.md](intent/before-the-prompt/schedule.md) | **Complete** | One page for events, routines and tasks that start later. Routines get a time of day. Calendars are read by address, from the Mac and from Google, and each event can have something that should happen. |
 | ↳ [notes.md](intent/before-the-prompt/notes.md) | **Complete** | Notes that are typed, pasted or recorded, written up by an agent without tools, with proposals that become tasks and specs. Agents of the workspace can read them. |
 | [intent-commits.md](.archive/intent/intent-commits.md) | Complete | Tasks, chats about specs, and saved files each make a git commit that says where it came from and can be reverted. |
 
-Shipping needs the landing queue and is the frame for GitHub. Task revert is unbuilt and uses the line of the landing queue for its commits.
+Shipping needs the landing queue and is the frame for GitHub and for production. Task revert uses the line of the landing queue for its commits.
 
 ---
 

@@ -39,12 +39,13 @@ A member is offered it in the settings and on the Shipping page of each workspac
 
 ## The Shipping page
 
-**Shipping** in the navigation shows what is on its way. A dot beside it says that a branch fails.
+**Shipping** in the navigation shows what is on its way. A dot beside it says that a branch fails, or that an [error in production](#in-production) waits for you.
 
 ![The Shipping page with work on its way to main, what is not released yet and the last releases](images/shipping.png)
 
 | Part | What it shows |
 |---|---|
+| **In production** | What is wrong with the released app, if you [connected a source](#in-production). |
 | **On the way to main** | Tasks whose work is accepted or in a pull request, with the one thing that holds each of them up. |
 | **By others** | Open pull requests that belong to no task. |
 | **Not released yet** | What came onto the branch after the last release. |
@@ -109,6 +110,55 @@ Without a command, Wallfacer writes the notes from the titles of the tasks, whic
 
 A release made by a command waits until nothing lands in the repository, and landings wait until the release is over. Only a person releases; the automation never does.
 
+## In production
+
+After a release, the Shipping page can also show how your app does for the people who use it. Press **Connect a source…** at the bottom of the page and choose who says what is wrong:
+
+| Source | What you enter | What counts as an error |
+|---|---|---|
+| **Address** | The address of your app, or of its health check | It does not answer, or answers with an error, twice in a row |
+| **Sentry** | Your organization and a key that can read issues and events; a project and an environment if you want only those | The unresolved issues of the last 14 days |
+| **Command** | A command line, and the folder it runs in | [What it prints](#a-command-as-a-source) |
+
+Wallfacer asks each source once before it keeps it. The key stays on your computer, and no agent gets it. For a Sentry of your own, enter the address of your organization's page in place of its name.
+
+![In production on the Shipping page: an error with the release and the task that it came with, and one that is repaired](images/production.png)
+
+Each error names the release that it came with. If Wallfacer finds the line of code in your repository, it names the task that wrote this line as well: "Since v0.8.0, probably from …". Otherwise the opened row lists the tasks of that release.
+
+- **Fix it** opens the form for a new task with everything that is known about the error. Read it before you add it: a part of the text comes from the error, and that can hold what a stranger has typed.
+- **Take back** undoes the task that the error is probably from. See [Taking work back](#taking-work-back).
+- **Not now** hides the error until it happens in a newer release.
+- **Open its page** leads to the error at its source.
+
+After that, the row says how far the repair is: a task is for it, it is repaired and not released yet, and then either that the error is gone or that it happened again. In the first hour after a release it says neither, because people can still have the version before.
+
+Errors that began before you connected the source are counted under **older**. They have no dot, and you are not told of them.
+
+When an address is down, a red notice stands at the top of the page until it answers again. If this computer has no network, nothing counts as down.
+
+The sources are asked every five minutes while the workspace is open, and every minute in the hour after a landing or a release. You can be [told](configuration.md#notifications-tab) of new errors. Nothing is repaired without you.
+
+### A command as a source
+
+Any other service can be a source with a small script. It prints one line of JSON for each error that there is now, and nothing when all is well:
+
+```json
+{"id": "a81f", "title": "TypeError: week is undefined", "at": ["web/app.js:14"], "count": 41, "people": 12, "first": "2026-12-26T09:12:00Z", "last": "2026-12-26T10:40:00Z", "release": "v0.8.0", "url": "https://logs.example.com/a81f"}
+```
+
+| Field | What it is |
+|---|---|
+| `id` | A name that stays the same for the same error. Required. |
+| `title` | What a person reads. Required. |
+| `at` | The places in the code as `file:line`, the innermost first. The task is found with them. |
+| `count`, `people` | How often it happened, and for how many people. |
+| `first`, `last` | When it happened first and last. Without `first`, it began when Wallfacer saw it first. |
+| `release` | The version that has it: a tag, `name@version` or a commit. Without it, the last release before `first` counts. |
+| `url` | A page about it. |
+
+An error that is not printed any more counts as gone. The command has 30 seconds. If it fails, the page says so and shows the end of what it printed.
+
 ## When something changes on the way
 
 | What happens | What Wallfacer does |
@@ -116,6 +166,7 @@ A release made by a command waits until nothing lands in the repository, and lan
 | You choose another way for work to land | It is followed from the next landing on. A pull request that is open is followed to its end. |
 | A push is refused, for example by a protected branch | The task waits and says so. Choose pull requests in the settings, then press **Done** again. |
 | Somebody merges the pull request of a task that you have not accepted | What was merged is done. Changes that were not in it wait for you. |
+| A source of errors does not answer | The page says so, and shows what the source said last. |
 | The connection to GitHub ends | Work in pull requests waits, and the page says why. It goes on after you connect again. |
 | Two workspaces have the same repository | It has one line and one release at a time. Each workspace follows its own choices. |
 
