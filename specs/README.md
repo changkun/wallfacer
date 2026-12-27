@@ -54,7 +54,7 @@ Local Product - shipped work, 4 designed and 1 vague
   ✅ Test Criteria                 ✅ Visual Verification (in CI)
   ✅ Adversarial Review            ✅ Workspace Model
   ✅ Files and Pictures for a Task ✅ Preview of a Change (Live Serve)
-  ✅ Backup and Restore
+  ✅ Backup and Restore            ✅ Budgets (known to the agent, stop nothing)
 
   Agent graph (in use)
     ✅ Topos Runtime Integration M1-M5  ✅ Topos Live Agent Events
@@ -65,7 +65,6 @@ Local Product - shipped work, 4 designed and 1 vague
 
   Designed, not scheduled (Internal Consolidation is built in part)
     ○ Commands in Tasks            ○ Host Path References
-    ○ Budgets (known to the agent, stop nothing)
     ○ Terminal UI (TUI mode)       ◐ Internal Consolidation
 
   ⊘ superseded by the Vue/host rewrite: File Attachments,
@@ -206,7 +205,7 @@ Desktop experience and developer workflow improvements. No cloud dependency. Shi
 | [unified-transcript-rendering.md](.archive/local/unified-transcript-rendering.md) | **Complete** | The Activity tab shows the output of every harness as readable steps, with the raw output one press away. |
 | [internal-consolidation.md](local/internal-consolidation.md) | Drafted | Refactors that change no behavior: one place each for logic that was copied. More than half of what it asks for is in the code; the spec says under each item what is left. |
 | [commands-in-tasks.md](local/commands-in-tasks.md) | Complete | `/` in the field of a task puts a text into it that people write often, which the person then changes. |
-| [budgets.md](local/budgets.md) | Drafted | What a task may take is told to its agent, which can look at any time how much is used. Nothing is stopped by it, and no organization limits money. |
+| [budgets.md](local/budgets.md) | Complete | What a task may take is told to its agent, which can look at any time how much is used. Nothing is stopped by it, and no organization limits money. |
 | [host-mounts.md](local/host-mounts.md) | Drafted | Paths on the machine that a task may read, named in its first prompt. Nothing is copied, and read-only is a request to the agent. Unbuilt. |
 | [live-serve.md](local/live-serve.md) | **Complete** | A preview starts the app from the working copy of a task and shows it beside the changes. Several run at once, each on a port of its own; the programs are a choice of the workspace, proposed from what the repository says. |
 | [agent-resource-governance.md](.archive/local/agent-resource-governance.md) | **Complete** | Agents run at low priority, their number can be limited (`WALLFACER_MAX_AGENTS`), and the cost of a review is bounded in Settings, so that tests and reviews leave the machine usable. |
@@ -348,7 +347,7 @@ Specs for one client per Latere service (sandboxes, files, models, tools, each a
 | ↳ [local-edge-and-server/shared-board.md](cloud/local-edge-and-server/shared-board.md) | Complete | A team works on one board. A task has a reporter and an owner, whose computer runs it. The text is on the server; code and output are not. Who cannot read a repository sees nothing that is about it. |
 | ↳ [local-edge-and-server/comment-keys.md](cloud/local-edge-and-server/comment-keys.md) | Complete | A key in the repository proves that somebody can read it, also for the comments on specs. Each thread is bound to the key that its author showed. |
 | ↳ [local-edge-and-server/running-a-server.md](cloud/local-edge-and-server/running-a-server.md) | Complete | A second process of the server stands by and takes over when the first is gone or an update starts. The server writes all it keeps into a file, by command or once a day. |
-| [governing.md](cloud/governing.md) | Complete | What an organization requires of the work in its repositories, in nine sentences, with what the host holds and what only Wallfacer does. Each landing says in its commit who accepted it and what was checked. Owners see what each member spends. |
+| [governing.md](cloud/governing.md) | Complete | What an organization requires of the work in its repositories, in seven sentences, with what the host holds and what only Wallfacer does. Each landing says in its commit who accepted it and what was checked. Owners see what each member spends. |
 | [data-boundary-enforcement.md](cloud/data-boundary-enforcement.md) | Drafted | What may leave the machine: what the coordination connection carries, and hosted runs. The switch for the connection is built; the tests are not. |
 
 ### Cloud platform dependencies

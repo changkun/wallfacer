@@ -57,7 +57,7 @@ rights: at the host of the repository.
 | Where | What it can hold | Against |
 |---|---|---|
 | The host (branch and tag rules) | Who may merge and tag, reviews, checks | Everybody |
-| Wallfacer on the computer | What it does by itself, which model gets the code, what it spends, what it offers | Mistakes, and automation that goes too far |
+| Wallfacer on the computer | What it does by itself, which model gets the code, what it offers | Mistakes, and automation that goes too far |
 | The server of the organization | What the rules are, and who is a member | It runs no code and has none, so nothing about the work itself |
 
 Wallfacer therefore says for each rule whether the host holds it as well. It never says "enforced"
@@ -97,8 +97,6 @@ the value "not said", which is the default.
 | **Without a person, Wallfacer may** | nothing · start tasks · do all but accept | The automation of a workspace |
 | **A person always looks at changes in** | paths, for example `migrations/**` | Each task |
 | **Code may go to** | the accounts whose models may read it | Each agent |
-| **A task costs at most** | an amount | Each task |
-| **A member spends in a month at most** | an amount, the same for all | Tasks and chats |
 | **Releases are made by** | owners | A release with a tag |
 | **Each commit says who accepted it** | yes | [The record](#the-record) |
 
@@ -143,13 +141,8 @@ such paths of its own, without an organization. Those of both count.
 whose model is not among them the first allowed account that is connected takes over, and the task says so. When none is
 connected, no agent starts.
 
-**A limit counts what is known.** Not every agent says what it cost. The rule says that it holds only for
-those that do. The month is that of UTC, so that all computers of a member count the same one.
-
-**When the month is spent**, nothing starts an agent without a person: the automation starts, tests and
-reviews nothing, and routines wait. A person goes on with a task when they say why. Work that is there lands, since
-that costs next to nothing, and the short answers for it, such as a commit message, are given. If the person wants work tested or
-reviewed before it lands, it waits for that: what is held back is not the same as what was never wanted.
+**No rule limits money.** There were two, on the cost of a task and of a member's month. They went before a release had
+them, because work that is cut in the middle is paid for twice, see [Budgets](../local/budgets.md).
 
 ### At the computer
 
@@ -172,15 +165,13 @@ anyway**, with a reason. The reason goes into the commit. An owner can switch th
 | Work lands | This task lands as the workspace has chosen. None when another person has to look: without a pull request they would see nothing |
 | Looked at by an agent | This task lands without |
 | Paths | None is needed: whoever accepts the work says that they have looked |
-| Costs | This task goes on |
 | Releases | This release. The reason is in the tag. A release that a command makes has no place for it, so there is none |
 | Companies | None. That cannot be taken back |
 | Without a person | None. The person can do it by hand |
 
 An exception belongs to a task and ends when its work has landed. An agent and the automation never make one.
 For *another person* there is no exception in Wallfacer: the host has the button to merge. The same goes for merging a pull
-request in Wallfacer that no agent has looked at. Chats have no commit that could say a reason, so for them the limit
-of a month has none.
+request in Wallfacer that no agent has looked at.
 
 ## The record
 
@@ -234,8 +225,8 @@ know rules says so. Members see the rules as well, and their own computers.
 ### What each member spends
 
 The tab also says what the agents of each member have spent, for this month and the last twelve, with the sum
-of the organization. The one who pays has to be able to see for what, and a limit for a
-month is of no use to an owner who cannot see how near somebody is to it.
+of the organization. The one who pays has to be able to see for what. A month is that of UTC, so that all computers of a
+member count the same one.
 
 | | |
 |---|---|
@@ -248,17 +239,15 @@ month is of no use to an owner who cannot see how near somebody is to it.
 | **Order** | By name. How many tasks somebody finished is not said, since that would make a ranking of it |
 
 An owner can switch it off for the organization, for a team that may not keep such a list or
-does not want one. The computers then send nothing of it, and the server deletes what it has. A limit
-for a month then counts on each computer alone. What was spent in this time counts for that limit, and is not
-told later either, when an owner switches it on again.
+does not want one. The computers then count and send nothing of it, and the server deletes what it has. What was spent in
+this time is not told later either, when an owner switches it on again.
 
 **The computer keeps a ledger**, `spent.json`: for each month what was spent under the rules. The
 tasks themselves cannot be the source, because what was spent stays spent when somebody deletes one. The ledger has a name of
 its own, so that a computer that joins anew is not counted twice. The server keeps thirteen months. The ledger is in no
 backup: an older one would take back what was spent since.
 
-A computer tells what it has every ten minutes, when the rules change and when a month begins. Two computers of one
-person can therefore go past a limit together for as long as that.
+A computer tells what it has every ten minutes and when the rules change.
 
 ## What goes over the connection
 
@@ -269,7 +258,7 @@ with the token of the computer.
 |---|---|---|
 | Frame `rules` | to the computer | Nothing. It asks |
 | `PUT /api/edge/rules` | to the server | The number of the rules that it holds, the version of Wallfacer, the name of its ledger, and for each month an amount and tokens |
-| The answer | to the computer | The rules with their number, the organization, whether the person is an owner, whether spending is said, and what other computers of the person have spent this month |
+| The answer | to the computer | The rules with their number, the organization, whether the person is an owner, and whether spending is said |
 
 Exceptions are not sent. They are in git, where those who may see the code see them.
 
@@ -293,7 +282,7 @@ is not known.
 
 ## Left out
 
-- **A language for policies.** Nine sentences cover what the teams asked about in
+- **A language for policies.** Seven sentences cover what the teams asked about in
   [shipping](../intent/shipping.md#checked-against-how-teams-work) and can be read aloud. A language would need tests of its own.
 - **Several sets of rules** for different repositories. The list of those that are left out covers the
   case that was asked about, a playground.

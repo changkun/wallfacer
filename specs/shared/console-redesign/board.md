@@ -61,10 +61,10 @@ From top to bottom, each line only when there is something to say:
    branch has gone on.
 3. The question or the answer of the agent, or the error.
 4. Tags as quiet text, priority and impact first. A press filters by the tag.
-5. A thin bar with the share of the budget that is spent.
-6. The place in the backlog, the model if it was chosen, the turns,
-   the cost, the age.
-7. The next step as a button, with the other steps beside it. The rest is in the
+5. The place in the backlog, the model if it was chosen, the turns,
+   the cost, the age. With a [budget](../../local/budgets.md), what is used of it
+   stands in the place of the cost.
+6. The next step as a button, with the other steps beside it. The rest is in the
    menu at the top right.
 
 The state is not written on the card, because the column says it. Color is spent
