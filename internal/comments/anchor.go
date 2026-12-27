@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package spec
+package comments
 
 // Spec-comment anchoring. A comment thread pins to a line or section of a spec
 // body that then changes in git. These helpers compute the anchor and, on each

@@ -6,7 +6,6 @@ depends_on:
 affects:
   - internal/comments/
   - internal/speccomment/
-  - internal/spec/anchor.go
   - internal/coordinator/
   - internal/store/
   - internal/runner/
@@ -57,7 +56,7 @@ type Thread struct {
 	Folder  string        // the name of the repository in the workspace
 	Path    string        // in it, with slashes
 	Removed bool          // the lines are in the file as it was before the task
-	Anchor  spec.Anchor   // what the lines are, and what is around them
+	Anchor  Anchor        // what the lines are, and what is around them
 	Writer  string        // the task that wrote them, for a file of the workspace
 	Said    []Comment     // by people and by the agent, the first one first
 	Given   *Given        // to whom it was last sent, and when
@@ -71,7 +70,7 @@ A comment on a task as a whole is not a new thing: it is a
 ### Where a thread is
 
 It is found by what the lines say and what is around them, as comments on specs are today
-(`spec.Reposition`). When the lines were changed and those around them were not, the thread stays at the
+(`Reposition`). When the lines were changed and those around them were not, the thread stays at the
 new lines: that is the usual case after an agent did what the comment asks for. No place is better than a
 wrong one: a thread that is not found is listed above the file with the lines that it was about.
 

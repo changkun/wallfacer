@@ -13,18 +13,16 @@ import (
 	"strings"
 	"time"
 
+	"latere.ai/x/pkg/cmdexec"
 	"latere.ai/x/pkg/relpath"
 
-	"latere.ai/x/wallfacer/internal/workspace"
-
-	"latere.ai/x/pkg/cmdexec"
-
+	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/coordinator"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/speccomment"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // SetCommentRelay attaches the instance-side spec-comment relay. Without it the
@@ -195,7 +193,7 @@ func (b *Board) newThreadEvent(req submitSpecCommentReq) (speccomment.Event, *re
 	if err != nil {
 		return speccomment.Event{}, &refusal{failure: failSpecUnreadable, cause: err, details: map[string]any{"spec_path": req.Spec}}
 	}
-	anchor := spec.ComputeAnchor(body, req.StartLine, req.EndLine)
+	anchor := comments.ComputeAnchor(body, req.StartLine, req.EndLine)
 	anchor.CommitSHA, anchor.BlobSHA = gitHead(root), gitBlobSHA(root, path)
 	return speccomment.Event{Op: req.Op, Repo: repo, Thread: &speccomment.Thread{
 		SpecPath: req.Spec,
@@ -313,7 +311,7 @@ func repositionThread(t speccomment.Thread, root string) specCommentThread {
 	if err != nil {
 		return specCommentThread{Thread: t, Orphaned: true}
 	}
-	newAnchor, line, ok := spec.Reposition(specBody, t.Anchor)
+	newAnchor, line, ok := comments.Reposition(specBody, t.Anchor)
 	if !ok {
 		return specCommentThread{Thread: t, Orphaned: true}
 	}

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/speccomment"
 )
@@ -112,7 +113,7 @@ func TestRepositionThreadMultiLineNotOrphaned(t *testing.T) {
 	if start == 0 || end <= start {
 		t.Fatalf("fixture lines not found: start=%d end=%d", start, end)
 	}
-	anchor := spec.ComputeAnchor(parsed.Body, start, end)
+	anchor := comments.ComputeAnchor(parsed.Body, start, end)
 
 	// GET: the frontend sends spec_path WITH the leading specs/ prefix.
 	thread := speccomment.Thread{SpecPath: "specs/x.md", Anchor: anchor, Status: speccomment.StatusActive}

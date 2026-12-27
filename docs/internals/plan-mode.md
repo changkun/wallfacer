@@ -130,7 +130,7 @@ A revert keeps edits that the user has not committed. If they do not fit on top 
 
 ## Comments on a Spec
 
-A comment belongs to lines of the text. `anchor.go` stores a hash of these lines with the section and the lines around them, and looks for them again when the text has changed. If no place fits clearly, the comment counts as lost and is listed for a person to decide. It is never moved to a place that is only likely.
+A comment belongs to lines of the text. `internal/comments/anchor.go` stores a hash of these lines with the section and the lines around them, and looks for them again when the text has changed. If no place fits clearly, the comment counts as lost and is listed for a person to decide. It is never moved to a place that is only likely.
 
 Comments are not in the repository. They are shared through a server, see [Coordination](auth-and-identity.md#coordination).
 
