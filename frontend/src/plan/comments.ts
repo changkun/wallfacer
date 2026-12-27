@@ -29,7 +29,6 @@ export const useCommentStore = defineStore('specComments', () => {
   const signedOut = computed(() => needsSignIn.value && auth.loaded && !auth.me);
   const allowed = computed(() => !!config.server && (!needsSignIn.value || !!auth.me));
   /** There is no server for them, so signing in or turning comments on changes nothing. */
-  const noServer = computed(() => status.value?.state === 'no-server');
   const available = computed(() => allowed.value && !!status.value?.available);
   const on = computed(() => available.value && !!status.value?.opted_in);
   const failed = ref('');
@@ -81,7 +80,7 @@ export const useCommentStore = defineStore('specComments', () => {
 
   const send = (body: Record<string, unknown>) => api('POST', inWorkspace('/spec-comments'), body);
   return {
-    threads, unreadable, status, joined, signedOut, noServer, available, on, trouble, authorOf, load, loadStatus, turnOn,
+    threads, unreadable, status, joined, signedOut, available, on, trouble, authorOf, load, loadStatus, turnOn,
     create: (path: string, body: string, from: number, to: number) => send({ op: 'create', spec: path, body, start_line: from, end_line: to }),
     reply: (t: SpecCommentThread, body: string) => send({ op: 'reply', spec: t.spec_path, thread_id: t.id, body }),
     file: (t: SpecCommentThread, op: 'resolve' | 'reopen' | 'outdated') => send({ op, spec: t.spec_path, thread_id: t.id }),

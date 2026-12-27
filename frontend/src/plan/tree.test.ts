@@ -4,7 +4,7 @@ import { aSpec, aTree } from '../../tests/specs';
 import { useSpecStore } from '../stores/specs';
 import { below, between, nothingFor, rowsOf, wayTo, type TreeFilter } from './tree';
 
-const all: TreeFilter = { status: 'all', text: '', archived: false };
+const all: TreeFilter = { status: 'all', text: '' };
 const everything = new Set(['__track__local', '__track__cloud', '__track__other', 'specs/local/big.md', 'specs/local/big/two.md']);
 
 function folder() {
@@ -30,24 +30,6 @@ describe('the list of specs', () => {
 
   it('shows what is open, level by level, without what is archived', () => {
     expect(labels(rowsOf(folder(), all, everything))).toEqual(['local 3', '  Big', '    One', '    Two', 'cloud 1', '  Done', 'Other 1', '  Notes']);
-  });
-
-  it('shows archived specs when they are switched on', () => {
-    expect(labels(rowsOf(folder(), { ...all, archived: true }, everything))).toContain('      Deep');
-  });
-
-  it('has the archived specs of a track after the others, and says where they begin', () => {
-    setActivePinia(createPinia());
-    const specs = useSpecStore();
-    specs.applyTree(aTree({ '/a': [
-      aSpec('specs/local/a.md', { title: 'A', status: 'archived' }),
-      aSpec('specs/local/b.md', { title: 'B', status: 'validated' }),
-      aSpec('specs/local/c.md', { title: 'C', status: 'archived' }),
-      aSpec('specs/local/d.md', { title: 'D', status: 'drafted' }),
-    ] }));
-    const rows = rowsOf(specs.folders[0], { ...all, archived: true }, everything);
-    expect(labels(rows)).toEqual(['local 4', '  B', '  D', '  A', '  C']);
-    expect(rows.filter((r) => r.archive).map((r) => r.label)).toEqual(['A']);
   });
 
   it('opens the way to every match of a filter, and leaves out tracks without one', () => {

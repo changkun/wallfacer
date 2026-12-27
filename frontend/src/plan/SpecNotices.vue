@@ -6,22 +6,17 @@ import AppIcon from '../ui/AppIcon.vue';
 import { shortened } from './specPath';
 import type { SpecActions } from './useSpecActions';
 
-defineProps<{ spec: Spec; stale?: SpecStaleCandidate; next: string; actions: SpecActions }>();
+defineProps<{ spec: Spec; stale?: SpecStaleCandidate; /** What speaks against its next step. */ doubt?: string; actions: SpecActions }>();
 </script>
 
 <template>
   <div class="notices">
-    <p v-if="next" class="notice" role="status"><span class="notice__text"><strong v-if="!spec.spec.doc">Next</strong> {{ next }}</span></p>
-    <div v-if="spec.spec.status === 'archived'" class="notice" role="status">
-      <AppIcon name="archive" :size="14" />
-      <span class="notice__text">Archived: it can only be read, and is left out of the list and of the checks.</span>
-      <button type="button" class="btn quiet" :disabled="actions.busy()" @click="actions.unarchive(spec)">Unarchive</button>
-    </div>
-    <template v-else>
+    <p v-if="doubt" class="notice" role="status"><span class="notice__text">{{ doubt }}</span></p>
+    <template v-if="spec.spec.status !== 'archived'">
       <div v-if="stale" class="notice notice--warn" role="status">
         <AppIcon name="warning" :size="14" />
         <span class="notice__text">
-          This spec may be stale. Changed since it was last updated:
+          Changed since the spec was last updated:
           <template v-for="(file, i) in stale.files" :key="file"><template v-if="i">, </template><span :title="file">{{ shortened(file) }}</span></template>.
         </span>
         <button type="button" class="btn quiet" :disabled="actions.busy()" @click="actions.markStale(spec)">Mark as stale</button>

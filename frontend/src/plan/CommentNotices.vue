@@ -2,7 +2,6 @@
 // Under the text: whether comments can be written and read, and which of them
 // have lost their place.
 import { computed, ref } from 'vue';
-import { RouterLink } from 'vue-router';
 import { plural } from '../lib/format';
 import { useAction } from '../ui/action';
 import { useCommentStore } from './comments';
@@ -17,14 +16,10 @@ const turnOn = useAction(comments.turnOn, { failed: 'Comments were not turned on
 </script>
 
 <template>
-  <div v-if="comments.status?.available || comments.noServer" class="comment-notices">
-    <p v-if="comments.noServer">
-      <span>Comments on specs go over a Wallfacer server, and this computer is connected to none. Connect it with <code>wallfacer auth login --server &lt;address&gt;</code>.</span>
-      <RouterLink class="link" to="/docs/guide/plan#connecting-to-a-server">How to connect to a server</RouterLink>
-    </p>
-    <p v-else-if="comments.signedOut">Sign in to comment on specs.</p>
+  <div v-if="comments.status?.available" class="comment-notices">
+    <p v-if="comments.signedOut">Sign in to comment on specs.</p>
     <p v-else-if="!comments.on">
-      <span>Comments on specs are off. Once they are on, the server shares them with everybody in {{ comments.joined ? `“${comments.joined.organization}”` : 'your organization' }} who works on this repository.</span>
+      <span>Comments on specs are off. Turned on, everybody in {{ comments.joined ? `“${comments.joined.organization}”` : 'your organization' }} who works on this repository sees them.</span>
       <button type="button" class="btn quiet" :disabled="turnOn.busy()" @click="turnOn.run()">{{ turnOn.busy() ? 'Turning on…' : 'Turn on' }}</button>
     </p>
     <template v-else>

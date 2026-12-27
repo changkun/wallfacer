@@ -8,8 +8,7 @@ import AgentChatPanel from '../chat/AgentChatPanel.vue';
   <main class="start">
     <header>
       <h1>Turn an idea into tasks</h1>
-      <p>A spec says what should happen and how to tell that it is done, before an agent changes code.</p>
-      <p>Describe your idea in the chat, or type <code>/create</code> and a title to start a spec. When it is right, validate it and dispatch it to the board.</p>
+      <p>Describe it, and an agent writes a spec with you: what should happen, and how to tell that it is done. From there it goes to the board.</p>
     </header>
     <AgentChatPanel class="start__chat" />
   </main>

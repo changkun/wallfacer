@@ -80,16 +80,12 @@ describe('who can comment', () => {
     vi.advanceTimersByTime(5000);
     await vi.waitFor(() => expect(card()?.textContent).toContain('Why is that?'));
   });
-  it.each([['signed out', { auth: true }], ['signed in', { auth: true, me: { principal_id: 'me', name: 'Ada' } }]])('without a server, says what is missing to somebody who is %s', async (_, who) => {
+  it('without a server, says nothing of comments and opens no stream', async () => {
     status = { available: false, opted_in: false, signed_in: false, connected: false, state: 'no-server' };
-    await open(who);
-    const page = document.body.textContent!;
-    expect(page).toContain('this computer is connected to none');
-    expect(page).toContain('wallfacer auth login --server <address>');
-    expect(page).not.toMatch(/Connecting|Sign in to comment/);
-    expect(control('How to connect to a server').getAttribute('href')).toBe('/docs/guide/plan#connecting-to-a-server');
+    await open({ auth: true, me: { principal_id: 'me', name: 'Ada' } });
+    expect(document.body.textContent).not.toMatch(/comment/i);
     expect(() => control('Turn on')).toThrow();
-    // No stream is opened either, which would be tried again and again.
+    // A stream would be tried again and again.
     expect(asked()).toEqual(['GET /api/coordination/status']);
     expect(FakeStream.all.some((s) => s.url.includes('spec-comments'))).toBe(false);
   });
@@ -111,14 +107,14 @@ describe('who can comment', () => {
     status.opted_in = false;
     await open();
     answers['POST /api/coordination/opt-in'] = () => { status.opted_in = true; return {}; };
-    expect(document.body.textContent).toContain('the server shares them with everybody in your organization');
+    expect(document.body.textContent).toContain('everybody in your organization who works on this repository sees them');
     await press('Turn on');
     expect(card().textContent).toContain('Why is that?');
   });
   it('says whom a server of their own shares comments with', async () => {
     status = { ...status, opted_in: false, joined };
     await open();
-    expect(document.body.textContent).toContain('the server shares them with everybody in “Acme”');
+    expect(document.body.textContent).toContain('everybody in “Acme” who works on this repository sees them');
   });
   it.each([
     ['unauthorized', undefined, 'the comment server refuses your sign-in'], ['connecting', undefined, 'Connecting to the comment server…'],

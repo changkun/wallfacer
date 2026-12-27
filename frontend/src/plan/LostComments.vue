@@ -27,7 +27,7 @@ const title = (path: string) => {
 </script>
 
 <template>
-  <AppDialog :open="open" title="Comments without a place" description="The lines they were written about are not in your copy of the spec." size="wide" @close="emit('close')">
+  <AppDialog :open="open" title="Comments without a place" description="Their lines are not in your copy of the spec." size="wide" @close="emit('close')">
     <p v-if="!threads.length" class="lost__none">None are left.</p>
     <ul class="lost">
       <li v-for="thread in threads" :key="thread.id">
@@ -37,7 +37,7 @@ const title = (path: string) => {
         <p>{{ conversation(thread)[0]?.body }}</p>
         <div>
           <button type="button" class="btn quiet" :disabled="file.busy(thread.id)" @click="file.run(thread, 'resolve')">Resolve</button>
-          <button type="button" class="btn quiet" :disabled="file.busy(thread.id)" title="File it away without an answer" @click="file.run(thread, 'outdated')">No longer relevant</button>
+          <button type="button" class="btn quiet" :disabled="file.busy(thread.id)" @click="file.run(thread, 'outdated')">No longer relevant</button>
         </div>
       </li>
     </ul>

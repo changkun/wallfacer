@@ -5,11 +5,9 @@ import type { Spec, SpecFolder } from '../stores/specs';
 import { nameOf, SPEC_STATUS } from './specStatus';
 
 export interface TreeFilter {
-  /** "open" stands for all that is neither complete nor archived. */
+  /** "all" is without the archived ones, which are asked for by their status, and "open" also without the complete ones. */
   status: 'all' | 'open' | SpecStatus;
   text: string;
-  /** Archived specs are left out unless this is on, or they are asked for by status. */
-  archived: boolean;
 }
 
 export interface TreeRow {
@@ -24,24 +22,20 @@ export interface TreeRow {
   spec?: Spec;
   /** Of a track: how many specs of it the filter lets through. */
   count?: number;
-  /** The archived specs of the track begin here. */
-  archive?: boolean;
 }
 
 const narrows = (filter: TreeFilter) => filter.status !== 'all' || filter.text.trim() !== '';
 
 function lets(filter: TreeFilter, spec: Spec): boolean {
   const { status, doc } = spec.spec;
-  if (status === 'archived' && !filter.archived && filter.status !== 'archived') return false;
-  if (filter.status === 'open' && (doc || status === 'complete' || status === 'archived')) return false;
+  if (status === 'archived' && filter.status !== 'archived') return false;
+  if (filter.status === 'open' && (doc || status === 'complete')) return false;
   if (filter.status !== 'all' && filter.status !== 'open' && (doc || status !== filter.status)) return false;
   const words = filter.text.trim().toLowerCase();
   return !words || nameOf(spec).toLowerCase().includes(words) || spec.path.toLowerCase().includes(words);
 }
 
 export const isArchived = (spec: Spec): boolean => spec.spec.status === 'archived';
-/** The archived ones last, and otherwise in the order they have. */
-const archivedLast = (specs: Spec[]) => [...specs].sort((a, b) => Number(isArchived(a)) - Number(isArchived(b)));
 
 const keyOfTrack = (prefix: string, track: string) => `${prefix}__track__${track || 'other'}`;
 
@@ -67,20 +61,18 @@ export function rowsOf(folder: SpecFolder, filter: TreeFilter, opened: ReadonlyS
 
   const rows: TreeRow[] = [];
   const isOpen = (key: string) => narrows(filter) || opened.has(key);
-  const add = (spec: Spec, level: number, parent: string, archive = false) => {
+  const add = (spec: Spec, level: number, parent: string) => {
     const key = prefix + spec.path;
-    const below = archivedLast(childrenOf(spec).filter((child) => matches.get(child)));
+    const below = childrenOf(spec).filter((child) => matches.get(child));
     const open = below.length ? isOpen(key) : null;
-    rows.push({ key, level, label: nameOf(spec), open, parent, spec, archive });
+    rows.push({ key, level, label: nameOf(spec), open, parent, spec });
     if (open) for (const child of below) add(child, level + 1, key);
   };
-  for (const [track, unsorted] of tracks) {
-    const roots = archivedLast(unsorted);
-    const firstArchived = roots.find(isArchived);
+  for (const [track, roots] of tracks) {
     const key = keyOfTrack(prefix, track);
     const open = isOpen(key);
     rows.push({ key, level: 1, label: track || 'Other', open, parent: '', count: roots.reduce((sum, r) => sum + matches.get(r)!, 0) });
-    if (open) for (const root of roots) add(root, 2, key, root === firstArchived);
+    if (open) for (const root of roots) add(root, 2, key);
   }
   return rows;
 }

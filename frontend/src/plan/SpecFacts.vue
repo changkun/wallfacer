@@ -46,7 +46,7 @@ const pull = computed(() => shipping.pullOf(linked.value)?.pull);
 <template>
   <div class="facts">
     <p class="facts__line">
-      <span class="pill" :class="`pill-${status.tone}`"><span class="pill-dot" />{{ status.label }}</span>
+      <span class="state" :class="`state-${status.tone}`">{{ status.label }}</span>
       <template v-if="!header.doc"><span>{{ kind }}</span><span v-if="header.effort">{{ labelOf(EFFORT, header.effort) }} effort</span></template>
       <span v-if="folder" :title="spec.workspace">{{ folder }}</span>
       <span class="facts__path"><span :title="spec.path">{{ shortened(spec.path, 60) }}</span><CopyButton :text="spec.path" label="Copy the path" /></span>
@@ -56,7 +56,7 @@ const pull = computed(() => shipping.pullOf(linked.value)?.pull);
         <dt>Task</dt>
         <dd>
           <template v-if="task"><RouterLink class="link" :to="taskLink(task.id)">{{ taskName(task) }}</RouterLink> <span class="facts__note">{{ TASK_STATUS[task.status].label }}</span></template>
-          <span v-else class="facts__note">{{ task === null ? 'The linked task no longer exists.' : 'Loading…' }}</span>
+          <span v-else-if="task === null" class="facts__note">The linked task no longer exists.</span>
           <slot name="task" />
         </dd>
       </template>

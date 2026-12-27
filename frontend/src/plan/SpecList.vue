@@ -10,7 +10,6 @@ import { getStored, setStored } from '../lib/storage';
 import { useSpecStore, type Spec, type SpecFolder } from '../stores/specs';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
-import AppSwitch from '../ui/AppSwitch.vue';
 import { useDispatch } from './dispatch';
 import MissingHeaders from './MissingHeaders.vue';
 import SpecTree from './SpecTree.vue';
@@ -24,9 +23,8 @@ const emit = defineEmits<{ fold: [] }>();
 
 const STATUS_KEY = 'wallfacer-spec-filter';
 const OPEN_KEY = 'wallfacer-spec-expanded';
-const ARCHIVED_KEY = 'wallfacer-spec-show-archived';
 const OPTIONS: { value: TreeFilter['status']; label: string }[] = [
-  { value: 'all', label: 'All statuses' },
+  { value: 'all', label: 'All specs' },
   { value: 'open', label: 'Open' },
   ...(Object.keys(SPEC_STATUS) as SpecStatus[]).map((value) => ({ value, label: SPEC_STATUS[value].label })),
 ];
@@ -43,16 +41,14 @@ function storedOpen(): Set<string> {
 }
 const status = ref(storedStatus());
 const text = ref('');
-const archived = ref(getStored(ARCHIVED_KEY) === 'true');
 const opened = ref(storedOpen());
 watch(status, (value) => setStored(STATUS_KEY, value));
-watch(archived, (on) => setStored(ARCHIVED_KEY, String(on)));
 watch(opened, (keys) => setStored(OPEN_KEY, JSON.stringify([...keys])));
 
 const several = computed(() => specs.folders.length > 1);
 const folderName = computed(() => folderNames(specs.folders.map((f) => f.workspace)));
 const prefix = (folder: string) => (several.value ? folder : '');
-const filter = computed<TreeFilter>(() => ({ status: status.value, text: text.value, archived: archived.value }));
+const filter = computed<TreeFilter>(() => ({ status: status.value, text: text.value }));
 const lists = computed(() => specs.folders.map((folder) => ({ folder, rows: rowsOf(folder, filter.value, opened.value, prefix(folder.workspace)) })));
 const nothing = computed(() => specs.tree.length > 0 && lists.value.every((l) => !l.rows.length));
 
@@ -107,11 +103,9 @@ async function dispatchSelected() {
         </div>
         <button type="button" class="icon-btn sm list__fold" title="Hide the list" aria-label="Hide the list" @click="emit('fold')"><AppIcon name="chevron-left" :size="15" /></button>
       </div>
-      <div class="list__line">
-        <AppSelect v-model="status" class="list__status" small block :options="OPTIONS" aria-label="Status of the specs shown" />
-        <AppSwitch class="list__archived" :on="archived" label="Archived" title="Show archived specs too" @change="archived = $event" />
-      </div>
-      <StaleCheck />
+      <StaleCheck>
+        <AppSelect v-model="status" class="list__status" small block :options="OPTIONS" aria-label="Which specs are shown" />
+      </StaleCheck>
       <MissingHeaders />
     </div>
 
@@ -197,10 +191,6 @@ async function dispatchSelected() {
   flex: 1;
   min-width: 0;
   margin-left: -8px;
-}
-.list__archived {
-  font-size: var(--fs-sm);
-  color: var(--ink-2);
 }
 .list__body {
   flex: 1;

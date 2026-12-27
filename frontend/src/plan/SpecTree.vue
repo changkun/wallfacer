@@ -78,7 +78,6 @@ const describe = (spec: Spec) => {
 <template>
   <ul ref="tree" class="tree" role="tree" :aria-label="label" aria-multiselectable="true">
     <template v-for="row in rows" :key="row.key">
-      <li v-if="row.archive" class="tree__archive" role="none">Archived</li>
       <li
         class="tree__row" role="treeitem" :data-key="row.key"
         :class="{ 'tree__row--track': !row.spec, 'is-current': row.key === current, 'is-archived': row.spec && isArchived(row.spec) }"

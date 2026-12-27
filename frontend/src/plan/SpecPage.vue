@@ -56,7 +56,7 @@ const STEPS: Record<Step, { label: string; run: () => unknown }> = {
   'open-chat': { label: 'Open the chat', run: () => chat.show() },
   'add-header': { label: 'Add spec header', run: () => actions.addHeader(spec.value!) },
 };
-const main = computed(() => (next.value?.step ? STEPS[next.value.step] : null));
+const main = computed(() => (next.value ? STEPS[next.value.step] : null));
 
 const is = (...of: string[]) => !!spec.value && !spec.value.spec.doc && of.includes(spec.value.spec.status);
 const canBreakDown = computed(() => is('drafted', 'validated'));
@@ -70,10 +70,11 @@ useShortcuts({
 <template>
   <PageFrame :title="title" width="full" class="spec-page">
     <template v-if="spec" #actions>
+      <button v-if="is('archived')" type="button" class="btn ghost" :disabled="actions.busy()" @click="actions.unarchive(spec)">Unarchive</button>
       <button v-if="canArchive" type="button" class="btn ghost" :disabled="actions.busy()" @click="actions.archive(spec)">Archive</button>
       <button v-if="canBreakDown" type="button" class="btn ghost" title="Split it into smaller specs (B)" @click="actions.breakDown(spec)">Break down</button>
       <button v-if="linked && task && is('validated')" type="button" class="btn ghost" :disabled="actions.busy()" @click="actions.undispatch(spec, unfinished)">Undispatch</button>
-      <button v-if="main" type="button" class="btn" :disabled="actions.busy()" :title="next?.step === 'dispatch' ? 'Make it a task on the board (D)' : undefined" @click="main.run()">{{ main.label }}</button>
+      <button v-if="main" type="button" class="btn" :disabled="actions.busy()" :title="next?.why" @click="main.run()">{{ main.label }}</button>
     </template>
 
     <div class="spec-page__top">
@@ -83,7 +84,7 @@ useShortcuts({
             <button v-if="task === null && is('validated')" type="button" class="btn quiet" :disabled="actions.busy()" @click="actions.clearLink(spec)">Clear the link</button>
           </template>
         </SpecFacts>
-        <SpecNotices :spec="spec" :stale="stale" :next="next?.text ?? ''" :actions="actions" />
+        <SpecNotices :spec="spec" :stale="stale" :doubt="next?.doubt" :actions="actions" />
       </template>
       <span v-else class="spec-page__path">{{ path }}</span>
       <p v-if="unreadable" class="spec-page__broken" role="alert">

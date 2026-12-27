@@ -242,7 +242,7 @@ describe('what comes next', () => {
     await open({
       [WS]: [aSpec('specs/a.md', { title: 'Alpha', status: 'validated', depends_on: ['specs/b.md'] }, { dispatchable: true, blocked_by: ['specs/b.md'] }), aSpec('specs/b.md', { title: 'Beta' })],
     }, at, { [TRANSITION]: { dispatched: [{ spec_path: 'specs/a.md', task_id: 't9' }], errors: [] } });
-    expect(text()).toContain('Next “Beta” should come first');
+    expect(text()).toContain('“Beta” should come first');
     await press('Dispatch');
     expect(dialog().textContent).toContain('“Beta” has to come first');
     await press('Dispatch anyway');
@@ -354,8 +354,6 @@ describe('what comes next', () => {
   it('a document can get a spec header', async () => {
     await open(one({ doc: true }), at, { [TRANSITION]: {} });
     expect(text()).not.toContain('Drafted');
-    expect(text()).toContain('This file has no spec header');
-    expect(text()).not.toContain('Next');
     await press('Add spec header');
     expect(server.sent(TRANSITION)).toEqual([{ action: 'migrate', workspace: WS, path: 'specs/a.md' }]);
   });
@@ -387,13 +385,13 @@ describe('the list', () => {
     expect(rows().length).toBe(3);
   });
 
-  it('shows archived specs when asked', async () => {
+  it('shows archived specs when their status is chosen', async () => {
     await open(several);
     expect(() => row('Delta')).toThrow();
+    await press('Which specs are shown');
     await press('Archived');
-    expect(row('Delta').previousElementSibling!.textContent).toBe('Archived');
-    expect(row('Delta').querySelector('.tree__dot')).toBeNull();
-    expect(row('Alpha').querySelector('.tree__dot')).toBeTruthy();
+    expect(row('Delta')).toBeTruthy();
+    expect(() => row('Alpha')).toThrow();
   });
 
   it('is walked with the arrow keys, and Space selects', async () => {
@@ -421,7 +419,7 @@ describe('the list', () => {
 
   it('stays when all specs are archived, so that they can be brought back', async () => {
     await open({ [WS]: [aSpec('specs/a.md', { title: 'Alpha', status: 'archived' })] });
-    expect(document.querySelector('aside')!.textContent).toMatch(/[Aa]rchived/);
+    await press('Which specs are shown');
     await press('Archived');
     expect(row('Alpha')).toBeTruthy();
   });
