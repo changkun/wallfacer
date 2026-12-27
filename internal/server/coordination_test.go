@@ -17,7 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/server/directory"
-	"latere.ai/x/wallfacer/internal/server/tables"
+	"latere.ai/x/wallfacer/internal/server/tables/pgtables"
 	"latere.ai/x/wallfacer/internal/speccomment"
 )
 
@@ -205,7 +205,7 @@ func TestCoordination_OutlastsTheDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	*w.kept.people = *directory.New(tables.NewPostgres(pool))
+	*w.kept.people = *directory.New(pgtables.New(pool))
 
 	open.comment("still here")
 	open.says(who, "still here")

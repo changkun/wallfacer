@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/server/boards"
 	"latere.ai/x/wallfacer/internal/server/directory"
 	"latere.ai/x/wallfacer/internal/server/tables"
+	"latere.ai/x/wallfacer/internal/server/tables/pgtables"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/signin"
 )
@@ -77,7 +78,7 @@ func TestRoutes_WithoutTheDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	s, err := serverOn(t, tables.NewPostgres(pool), nil, "http://localhost:8080")
+	s, err := serverOn(t, pgtables.New(pool), nil, "http://localhost:8080")
 	if err != nil {
 		t.Fatal(err)
 	}

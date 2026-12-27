@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package tables keeps the records of a server, in its database or in the memory of
-// its process. The packages that have the rules, such as internal/server/directory, say
+// Package tables keeps the records of a server: in its database, which is what the
+// package pgtables is for, or in the memory of its process. The packages that have the rules, such as internal/server/directory, say
 // what a row is.
 package tables
 

@@ -9,6 +9,10 @@ cover:
     x/wallfacer: >-
       main() wires the embedded SPA and docs into internal/cli and dispatches;
       the dispatch table is tested through internal/cli directly
+    internal/server/tables/pgtables: >-
+      every statement of it asks a Postgres, which is not beside the suite;
+      the job database of the CI has one and runs the tests of
+      internal/server/tables against it
     internal/store/postgres: >-
       the migration runner needs a Postgres beside the suite; the store logic
       it drives is covered in internal/store against the in-memory backend

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/server/tables"
+	"latere.ai/x/wallfacer/internal/server/tables/pgtables"
 	"latere.ai/x/wallfacer/internal/store/postgres"
 	"latere.ai/x/wallfacer/internal/store/postgres/postgrestest"
 )
@@ -63,7 +64,7 @@ func each(t *testing.T, test func(t *testing.T, s tables.Store)) {
 		if _, err := db.Pool().Exec(t.Context(), createThings); err != nil {
 			t.Fatal(err)
 		}
-		test(t, tables.NewPostgres(db.Pool()))
+		test(t, pgtables.New(db.Pool()))
 	})
 }
 
@@ -186,7 +187,7 @@ func TestTheDatabaseRefuses(t *testing.T) {
 	db, err := postgres.New(t.Context(), address, address)
 	ok(t, err)
 	t.Cleanup(db.Close)
-	s := tables.NewPostgres(db.Pool())
+	s := pgtables.New(db.Pool())
 	for name, do := range map[string]func(ctx context.Context, x tables.Rows) error{
 		"find":      func(ctx context.Context, x tables.Rows) error { _, err := missing.Find(ctx, x, "id", "1"); return err },
 		"put":       func(ctx context.Context, x tables.Rows) error { return missing.Put(ctx, x, session{}) },

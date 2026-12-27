@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/server/boards"
 	"latere.ai/x/wallfacer/internal/server/directory"
 	"latere.ai/x/wallfacer/internal/server/tables"
+	"latere.ai/x/wallfacer/internal/server/tables/pgtables"
 	"latere.ai/x/wallfacer/internal/signin"
 	"latere.ai/x/wallfacer/internal/store/postgres"
 	"latere.ai/x/wallfacer/internal/store/postgres/postgrestest"
@@ -53,7 +54,7 @@ func each(t *testing.T, test func(*team)) {
 			t.Fatal(err)
 		}
 		t.Cleanup(db.Close)
-		test(newTeam(t, tables.NewPostgres(db.Pool())))
+		test(newTeam(t, pgtables.New(db.Pool())))
 	})
 }
 
