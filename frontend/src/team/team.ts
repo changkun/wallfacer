@@ -5,6 +5,7 @@ import type { RouteLocationPathRaw } from 'vue-router';
 import { computed, ref, shallowRef, watch } from 'vue';
 import { api } from '../api/client';
 import type { BoardTask, SharedBoardView, TeamBoardNews, TeamBoardState } from '../api/types';
+import { keepFile } from '../attachments/files';
 import { BOARD } from '../lib/links';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { merged, needsOf, type TeamBoard } from './board';
@@ -36,6 +37,7 @@ export const useTeamStore = defineStore('team', () => {
     view: view.value, here: true,
     ask: (method, path, body, signal) => api(method, inWorkspace(`/team${path}`), body, signal),
     link: teamTaskLink,
+    keep: (file) => keepFile(file), files: inWorkspace('/team/files'),
   } : null));
 
   const byId = computed(() => new Map(view.value?.tasks.map((t) => [t.id, t])));

@@ -10,20 +10,21 @@ import type { ListedFile } from '../ui/FileList.vue';
 export const MOST_FILES = 20;
 export const MOST_BYTES = 25 * 1024 * 1024;
 
-const listed = ({ id, name, size, type }: AttachedFile, path: string): ListedFile => (
-  { id, name, size, href: withAuthToken(inWorkspace(path)), picture: type.startsWith('image/') });
+/** A file as a list shows it, with its address at the server. */
+export const listed = ({ id, name, size, type }: AttachedFile, address: string): ListedFile => (
+  { id, name, size, href: withAuthToken(address), picture: type.startsWith('image/') });
 
 /** One that is not sent yet. */
-export const unsent = (file: AttachedFile) => listed(file, `/attachments/${file.id}`);
+export const unsent = (file: AttachedFile) => listed(file, inWorkspace(`/attachments/${file.id}`));
 /** One of a task or a chat, which is named by its address in the workspace. */
-export const fileOf = (owner: string, file: AttachedFile) => listed(file, `${owner}/files/${encodeURIComponent(file.name)}`);
+export const fileOf = (owner: string, file: AttachedFile) => listed(file, inWorkspace(`${owner}/files/${encodeURIComponent(file.name)}`));
 export const filesOf = (owner: string, files: AttachedFile[] | undefined) => (files ?? []).map((file) => fileOf(owner, file));
 
 export const idsOf = (files: AttachedFile[]) => files.map((f) => f.id);
 
 /** Hands a file to the server, which keeps it until it is sent with a text. */
-export async function keepFile(file: File): Promise<AttachedFile> {
-  const answer = await request('POST', inWorkspace(`/attachments?name=${encodeURIComponent(file.name)}`), { body: file });
+export async function keepFile(file: File, address = inWorkspace('/attachments')): Promise<AttachedFile> {
+  const answer = await request('POST', `${address}?name=${encodeURIComponent(file.name)}`, { body: file });
   return await answer.json() as AttachedFile;
 }
 

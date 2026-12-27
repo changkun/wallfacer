@@ -8,10 +8,10 @@ export const aKept = (id: string, name: string, type = 'text/plain'): AttachedFi
 export const aFile = (name: string, content = 'x', type = 'text/plain') => new File([content], name, { type });
 
 /** Answers that keep files, under the IDs f1, f2 and so on; for serve(). */
-export function keeping() {
+export function keeping(at = '/attachments') {
   let n = 0;
   return {
-    'POST /attachments': (file: File, url: URL): AttachedFile => (
+    [`POST ${at}`]: (file: File, url: URL): AttachedFile => (
       { id: `f${++n}`, name: url.searchParams.get('name')!, size: file.size, type: file.type || 'application/octet-stream' }),
   };
 }

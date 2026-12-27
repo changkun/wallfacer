@@ -31,8 +31,8 @@ async function share() {
   const { organization, server } = joined.data.value!;
   const sure = await dialog.confirm({
     title: `Share this board with ${organization}?`,
-    message: `Members who can read all of its repositories see the open tasks, write new ones and take those that nobody has. For that, the text of the tasks and what is said about them are stored on ${server}. `
-      + 'Code, changes and what agents say stay on this computer. So do the tasks that are finished.',
+    message: `Members who can read all of its repositories see the open tasks, write new ones and take those that nobody has. For that, the text of the tasks, the files that go with it and what is said about them are stored on ${server}. `
+      + 'Code, changes, notes and what agents say stay on this computer. So do the tasks that are finished.',
     confirmLabel: 'Share the board',
   });
   if (sure) await sharing.run();

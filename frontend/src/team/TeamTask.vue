@@ -14,11 +14,12 @@ import { useFresh } from '../task/remarks';
 import RemarkThread from '../task/RemarkThread.vue';
 import AppDialog from '../ui/AppDialog.vue';
 import AppMenu from '../ui/AppMenu.vue';
+import FileList from '../ui/FileList.vue';
 import LoadState from '../ui/LoadState.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
 import PersonMark from '../ui/PersonMark.vue';
 import { useResource } from '../ui/resource';
-import { nameOf, needsOf, personOf, pullName, titleOf, type TeamBoard } from './board';
+import { fileOn, nameOf, needsOf, personOf, pullName, titleOf, type TeamBoard } from './board';
 import EditTeamTask from './EditTeamTask.vue';
 import { othersOf } from './form';
 import { historyOf } from './history';
@@ -96,6 +97,7 @@ const send = (text: string) => props.board.ask('POST', `/tasks/${props.id}/messa
         </dl>
         <OpenSection title="What is to be done">
           <div class="card team-task__text"><MarkdownText :text="value.wrote.text" /></div>
+          <FileList label="Files that came with the text" :files="value.wrote.files.map((f) => fileOn(board, f))" />
         </OpenSection>
         <OpenSection v-if="value.wrote.criteria" title="What a test should check">
           <div class="card team-task__text"><MarkdownText :text="value.wrote.criteria" /></div>

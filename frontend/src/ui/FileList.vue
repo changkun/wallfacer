@@ -3,9 +3,11 @@ export interface ListedFile {
   id: string;
   name: string;
   size: number;
-  /** Where the server has it. */
-  href: string;
+  /** Where the server has it, if it does. */
+  href?: string;
   picture: boolean;
+  /** What is unusual about it, in place of its size, and the reason. */
+  note?: { text: string; title: string };
 }
 </script>
 
@@ -33,12 +35,12 @@ const undrawn = reactive(new Set<string>());
 <template>
   <ul v-if="files.length || coming?.length" class="files" :aria-label="label">
     <li v-for="file in files" :key="file.id">
-      <a class="files__open" :href="file.href" target="_blank" rel="noopener" :title="`Open ${file.name}`">
-        <img v-if="file.picture && !undrawn.has(file.id)" :src="file.href" alt="" loading="lazy" @error="undrawn.add(file.id)">
+      <component :is="file.href ? 'a' : 'span'" class="files__open" v-bind="file.href ? { href: file.href, target: '_blank', rel: 'noopener', title: `Open ${file.name}` } : {}">
+        <img v-if="file.href && file.picture && !undrawn.has(file.id)" :src="file.href" alt="" loading="lazy" @error="undrawn.add(file.id)">
         <AppIcon v-else name="file" :size="14" />
         <span class="files__name">{{ file.name }}</span>
-        <span class="files__size">{{ bytes(file.size) }}</span>
-      </a>
+        <span class="files__size" :title="file.note?.title">{{ file.note?.text ?? bytes(file.size) }}</span>
+      </component>
       <button v-if="removable" type="button" class="icon-btn sm" :aria-label="`Remove ${file.name}`" title="Remove" @click="emit('remove', file.id)"><AppIcon name="close" :size="12" /></button>
     </li>
     <li v-for="(name, i) in coming" :key="`${i}:${name}`">

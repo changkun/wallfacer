@@ -19,7 +19,7 @@ const fields = ref<InstanceType<typeof TaskForm> | null>(null);
 const forOthers = ref<InstanceType<typeof TeamTaskFields> | null>(null);
 const text = () => (forOthers.value ? forOthers.value.element() : fields.value?.prompt());
 
-const problem = computed(() => task.problem || fields.value?.problem || '');
+const problem = computed(() => task.problem || fields.value?.problem || forOthers.value?.problem || '');
 async function add() {
   if (!problem.value && await task.add()) emit('close');
 }
@@ -29,10 +29,7 @@ async function add() {
   <AppDialog :open="open" title="New task" size="wide" :initial-focus="text" @close="emit('close')">
     <WhoField v-if="team.board" v-model="task.who" class="new-task__who" :board="team.board" />
     <TaskForm v-if="task.who === ME" ref="fields" v-model="task.form" @submit="add" />
-    <template v-else-if="team.board">
-      <TeamTaskFields ref="forOthers" v-model="task.forOthers" :board="team.board" @submit="add" />
-      <p v-if="task.form.files.length" class="new-task__files">The files that you added stay on this computer, and do not go along.</p>
-    </template>
+    <TeamTaskFields v-else-if="team.board" ref="forOthers" v-model="task.forOthers" :board="team.board" @submit="add" />
     <template #foot>
       <button v-if="!task.untouched" type="button" class="btn ghost" @click="task.clear(); text()?.focus()">Clear</button>
       <p class="new-task__error" role="alert">{{ task.error }}</p>
@@ -46,10 +43,6 @@ async function add() {
 <style scoped>
 .new-task__who {
   margin-bottom: 10px;
-}
-.new-task__files {
-  margin: 14px 0 0;
-  color: var(--ink-3);
 }
 .new-task__error {
   flex: 1;

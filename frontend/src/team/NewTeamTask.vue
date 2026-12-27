@@ -6,7 +6,7 @@ import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import { hint } from '../ui/shortcuts';
 import type { TeamBoard } from './board';
-import { problemOf, useTeamDraftStore, writeTask } from './form';
+import { useTeamDraftStore, writeTask } from './form';
 import TeamTaskFields from './TeamTaskFields.vue';
 import WhoField from './WhoField.vue';
 
@@ -15,8 +15,8 @@ const emit = defineEmits<{ close: [] }>();
 
 const drafts = useTeamDraftStore();
 const draft = computed(() => drafts.of(props.board.view.board.id));
-const problem = computed(() => problemOf(draft.value.text));
 const fields = ref<InstanceType<typeof TeamTaskFields> | null>(null);
+const problem = computed(() => fields.value?.problem ?? '');
 
 const adding = useAction(async () => {
   await writeTask(props.board, draft.value.text, draft.value.who);

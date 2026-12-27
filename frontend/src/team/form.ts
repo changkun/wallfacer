@@ -4,7 +4,7 @@ import { reactive } from 'vue';
 import type { BoardTask, BoardText, SharedBoardView } from '../api/types';
 import type { TeamBoard } from './board';
 
-export const emptyText = (): BoardText => ({ title: '', text: '', criteria: '', tags: [], needs: [] });
+export const emptyText = (): BoardText => ({ title: '', text: '', criteria: '', project: '', tags: [], needs: [], files: [] });
 
 /** Why the text cannot be sent yet, or ''. */
 export const problemOf = ({ text }: BoardText) => (text.trim() ? '' : 'Write what is to be done.');

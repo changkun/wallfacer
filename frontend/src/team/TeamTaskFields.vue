@@ -3,12 +3,14 @@
 // whoever takes it.
 import { computed, ref } from 'vue';
 import type { BoardText } from '../api/types';
+import FilesField from '../attachments/FilesField.vue';
 import { taskTexts } from '../task/readyTexts';
 import TagField from '../task/TagField.vue';
 import TaskPicker from '../task/TaskPicker.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import { matches } from '../ui/shortcuts';
-import type { TeamBoard } from './board';
+import { fileOn, type TeamBoard } from './board';
+import { problemOf } from './form';
 
 const text = defineModel<BoardText>({ required: true });
 const props = defineProps<{
@@ -21,8 +23,8 @@ const emit = defineEmits<{ submit: [] }>();
 const others = computed(() => props.board.view.tasks.filter((t) => t.id !== props.taskId).map((t) => ({ id: t.id, name: t.title, status: t.status })));
 const needed = computed(() => text.value.needs.map((id) => ({ id, name: others.value.find((t) => t.id === id)?.name ?? 'A task that is not on the board any more' })));
 
-const field = ref<InstanceType<typeof MarkdownField> | null>(null);
-defineExpose({ element: () => field.value?.element() });
+const field = ref<InstanceType<typeof FilesField> | null>(null);
+defineExpose({ element: () => field.value?.element(), problem: computed(() => problemOf(text.value) || field.value?.problem || '') });
 
 function onKeydown(e: KeyboardEvent) {
   if (!matches('submit', e) || e.defaultPrevented) return;
@@ -33,7 +35,7 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <div class="team-fields" @keydown="onKeydown">
-    <MarkdownField ref="field" v-model="text.text" :rows="6" label="What is to be done" placeholder="Describe the task" :sources="[taskTexts]" />
+    <FilesField ref="field" v-model="text.text" v-model:files="text.files" :at="(file) => fileOn(board, file)" :keep="board.keep" :rows="6" label="What is to be done" placeholder="Describe the task" :sources="[taskTexts]" />
     <label class="team-fields__cell">
       <span>Title</span>
       <input v-model="text.title" type="text" class="field" placeholder="The first line of the text" autocomplete="off">

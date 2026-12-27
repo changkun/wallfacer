@@ -49,7 +49,8 @@ export const useNewTaskStore = defineStore('newTask', () => {
   const askedWho = ref(ME);
   const who = computed({ get: () => (team.board ? askedWho.value : ME), set: (person) => { askedWho.value = person; } });
   const forOthers = reactive({
-    title: '', text: toRef(form, 'prompt'), criteria: toRef(form, 'criteria'), tags: toRef(form, 'tags'), needs: [] as string[],
+    title: '', text: toRef(form, 'prompt'), criteria: toRef(form, 'criteria'), project: toRef(form, 'project'), tags: toRef(form, 'tags'), needs: [] as string[],
+    files: toRef(form, 'files'),
   });
   const forgetOthers = () => { askedWho.value = ME; Object.assign(forOthers, { title: '', needs: [] }); };
   watch(() => workspace.id, forgetOthers);

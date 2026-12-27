@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BoardTask, SharedBoardView } from '../api/types';
 import { aBoardTask, aDetail, anEntry, aPerson, aView, hoursAgo } from '../../tests/board';
+import { aFile, aKept, drop, keeping, listed } from '../../tests/files';
 import { alerts, control, FakeStream, field, fill, press, Refusal, serve, settle, textIn, wordsOf } from '../../tests/page';
 import { open, words } from '../../tests/server';
 
@@ -130,7 +131,7 @@ describe('a task', () => {
     const task = aBoardTask('parser', { owner: 'bo', reporter: 'ada', status: 'waiting', needs_person: true, pulls: ['https://git.example.com/acme/app/pull/12'], messages: 2, last_by: 'bo', last_at: hoursAgo(1), tags: ['ui'], needs: ['lexer'] });
     const { at, sent } = await openBoard(aView([task, aBoardTask('lexer', { status: 'in_progress', owner: 'chen' })]), {
       [`GET ${AT}/app/tasks/parser`]: aDetail(task, {
-        wrote: { title: '', text: 'Read **tabs** too', criteria: 'All tests pass', tags: ['ui'], needs: ['lexer'] },
+        wrote: { ...aDetail(task).wrote, text: 'Read **tabs** too', criteria: 'All tests pass' },
         entries: [
           anEntry('wrote', 'ada', 9), anEntry('asked', 'ada', 8, { other: 'chen' }), anEntry('declined', 'chen', 7), anEntry('asked', 'ada', 6, { other: 'eli' }), anEntry('declined', 'ada', 5),
           anEntry('took', 'bo', 4), anEntry('changed', 'ada', 3), anEntry('said', 'ada', 2, { text: 'With **spaces**?' }), anEntry('said', 'bo', 1, { text: 'No.' }),
@@ -165,7 +166,7 @@ describe('a task', () => {
   it('is loaded again when it changes, and stays open when it leaves the board', async () => {
     const task = aBoardTask('parser');
     let text = 'Before';
-    await openBoard(aView([task]), { [`GET ${AT}/app/tasks/parser`]: () => aDetail(task, { wrote: { title: '', text, criteria: '', tags: [], needs: [] } }) }, '/o/acme?board=app&task=parser');
+    await openBoard(aView([task]), { [`GET ${AT}/app/tasks/parser`]: () => aDetail(task, { wrote: { ...aDetail(task).wrote, text } }) }, '/o/acme?board=app&task=parser');
     expect(wordsOf(dialog())).toContain('Before');
     text = 'After';
     await says(aView([{ ...task, version: 2 }], { whole: false }));
@@ -240,8 +241,39 @@ describe('the text of a task', () => {
     expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['lexer Backlog'.replace(' ', '')]);
     await pick(/^lexer/);
     await press('Save');
-    expect(sent(`PATCH ${AT}/app/tasks/parser`)).toEqual([{ title: '', text: 'Do it', criteria: '', tags: [], needs: ['lexer'], version: 1 }]);
+    expect(sent(`PATCH ${AT}/app/tasks/parser`)).toEqual([{ title: '', text: 'Do it', criteria: '', project: '', tags: [], needs: ['lexer'], files: [], version: 1 }]);
     expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+  });
+
+  it('has files, which the server of the team keeps', async () => {
+    const files = [aKept('old', 'old.txt'), { ...aKept('lost', 'lost.png', 'image/png'), missing: true }];
+    const { calls, sent } = await openBoard(aView([task]), {
+      [`GET ${AT}/app/tasks/parser`]: aDetail(task, { wrote: { ...aDetail(task).wrote, files } }), [`PATCH ${AT}/app/tasks/parser`]: null, ...keeping(`${AT}/app/files`),
+    }, at);
+    const shown = 'Files that came with the text';
+    expect([...document.querySelectorAll(`[aria-label="${shown}"] li`)].map(wordsOf)).toEqual(['old.txt1 B', 'lost.pngNot available']);
+    expect([...document.querySelectorAll(`[aria-label="${shown}"] a`)].map((a) => a.getAttribute('href'))).toEqual([`${AT}/app/files/old`]);
+
+    await press('Edit', dialog());
+    await drop(field('What is to be done'), { files: [aFile('new.txt')] });
+    expect(calls.at(-1)).toMatchObject({ call: `POST ${AT}/app/files`, query: { name: 'new.txt' } });
+    await press('Remove lost.png');
+    expect(listed('Files that go with the text')).toEqual(['old.txt', 'new.txt']);
+    await press('Save');
+    expect(sent(`PATCH ${AT}/app/tasks/parser`)).toMatchObject([{ files: [{ id: 'old' }, { id: 'f1', name: 'new.txt' }] }]);
+  });
+
+  it('is not saved while a file is on its way, and says when there is no room for it', async () => {
+    let arrives: (answer: unknown) => void = () => {};
+    await openBoard(aView([task]), { [`GET ${AT}/app/tasks/parser`]: aDetail(task), [`POST ${AT}/app/files`]: () => new Promise((done) => { arrives = done; }) }, at);
+    await press('Edit', dialog());
+    await fill(field('What is to be done'), 'Do it');
+    await drop(field('What is to be done'), { files: [aFile('new.txt')] });
+    expect(control('Save').title).toBe('A file is still being added.');
+    arrives(new Refusal(409, 'The files on this board take up all the room there is.'));
+    await settle();
+    expect(alerts()).toEqual(['A file was not added. The files on this board take up all the room there is.']);
+    expect((control('Save') as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('is not lost by a press beside the form', async () => {
@@ -296,7 +328,7 @@ describe('a new task', () => {
       await choose('Who does it', who);
       await press('Add the task');
     }
-    const empty = { criteria: '', tags: [], needs: [] };
+    const empty = { criteria: '', project: '', tags: [], needs: [], files: [] };
     expect(sent(`POST ${AT}/app/tasks`)).toEqual([
       { ...empty, title: '', text: 'Read tabs' }, { ...empty, title: 'Chen', text: 'For Chen', ask: 'chen' }, { ...empty, title: 'Me', text: 'For Me', mine: true },
     ]);

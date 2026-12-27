@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BoardTask, SharedBoardView, Task, TeamBoardState } from '../api/types';
 import { aBoardTask, aDetail, aView, hoursAgo } from '../../tests/board';
 import { settingsWith } from '../../tests/models';
+import { aFile, aKept, drop as dropFiles, keeping, listed } from '../../tests/files';
 import { alerts, aWorkspace, control, FakeStream, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import BoardPage from '../board/BoardPage.vue';
@@ -238,6 +239,14 @@ describe('a task on this computer', () => {
     expect(server.sent('DELETE /tasks/mine')).toEqual([]);
   });
 
+  it('says which of its files the others do not have, and which it lacks', async () => {
+    const files = [aKept('f1', 'plan.txt'), aKept('f2', 'film.mov')];
+    await open([linked('mine', { files }, { files: { f1: true, f2: false }, absent: [aKept('f3', 'lost.png', 'image/png')] })], aView([aBoardTask('mine', { id: 't-mine', owner: 'ada', carried: 'here' })]), about('mine'), '/board?task=mine');
+    const shown = [...document.querySelectorAll('[aria-label="Files that came with the prompt"] li')];
+    expect(shown.map(wordsOf)).toEqual(['plan.txt1 B', 'film.movOnly on this computer', 'lost.pngNot available']);
+    expect(shown.map((li) => li.querySelector('a') !== null)).toEqual([true, true, false]);
+  });
+
   it('takes messages to the team, and shows theirs', async () => {
     const remarks = [{ id: 'r1', person: 'bo', name: 'Bo', sent: hoursAgo(1), text: 'Round to cents.' }];
     const { server } = await open(...both({ remarks }), { ...about('mine'), 'POST /tasks/mine/remarks': null }, '/board?task=mine');
@@ -251,16 +260,20 @@ describe('a task on this computer', () => {
 
 describe('a new task', () => {
   it('is for the person, or is written for somebody else', async () => {
-    const { server } = await open([], aView([aBoardTask('parser')]), { 'POST /team/tasks': aBoardTask('x') });
+    const { server } = await open([], aView([aBoardTask('parser')]), { 'POST /team/tasks': aBoardTask('x'), ...keeping() });
     useUiStore().newTask = true;
     await settle();
     expect(control(/^Add/, dialog())).toBeTruthy();
     await fill(field('What the agent should do', dialog()), 'Round the totals');
+    await dropFiles(field('What the agent should do', dialog()), { files: [aFile('totals.txt')] });
     await choose('Who does it', /^Bo/);
+    expect(listed('Files that go with the text')).toEqual(['totals.txt']);
     expect(textIn(field('What is to be done', dialog()))).toBe('Round the totals');
     await fill(field('Title', dialog()), 'Rounding');
     await press('Add the task', dialog());
-    expect(server.sent('POST /team/tasks')).toEqual([{ title: 'Rounding', text: 'Round the totals', criteria: '', tags: [], needs: [], ask: 'bo' }]);
+    expect(server.sent('POST /team/tasks')).toEqual([{
+      title: 'Rounding', text: 'Round the totals', criteria: '', project: '', tags: [], needs: [], files: [{ ...aKept('f1', 'totals.txt') }], ask: 'bo',
+    }]);
     // The next one begins from nothing.
     useUiStore().newTask = true;
     await settle();

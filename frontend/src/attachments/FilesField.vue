@@ -22,7 +22,9 @@ const props = withDefaults(defineProps<{
   of?: string;
   /** Where a file is that is not only waiting to be sent. */
   at?: (file: AttachedFile) => ListedFile;
-}>(), { placeholder: undefined, rows: 3, sources: () => [], of: '', at: unsent });
+  /** Hands a file to the server. */
+  keep?: (file: File) => Promise<AttachedFile>;
+}>(), { placeholder: undefined, rows: 3, sources: () => [], of: '', at: unsent, keep: (file: File) => keepFile(file) });
 const emit = defineEmits<{ keydown: [KeyboardEvent] }>();
 
 const field = ref<InstanceType<typeof MarkdownField> | null>(null);
@@ -37,7 +39,7 @@ const adding = useAction(async () => {
   while (coming.value.length) {
     const { file, of } = coming.value[0];
     try {
-      const kept = await keepFile(file);
+      const kept = await props.keep(file);
       if (of === props.of) files.value = [...files.value, kept];
     } catch (e) {
       failures.push(e);

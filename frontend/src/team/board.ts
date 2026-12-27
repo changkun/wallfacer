@@ -1,7 +1,9 @@
 // A board that a team shares, as its server tells it: first all of it, and from then on
 // what has changed. The page of a workspace and that of the server show the same.
 import type { RouteLocationRaw } from 'vue-router';
-import type { BoardPerson, BoardTask, SharedBoardView } from '../api/types';
+import type { AttachedFile, BoardPerson, BoardTask, BoardText, SharedBoardView } from '../api/types';
+import { listed } from '../attachments/files';
+import type { ListedFile } from '../ui/FileList.vue';
 
 export interface TeamBoard {
   view: SharedBoardView;
@@ -11,7 +13,18 @@ export interface TeamBoard {
   ask: <T = unknown>(method: string, path: string, body?: unknown, signal?: AbortSignal) => Promise<T>;
   /** The page with a task open. */
   link: (task: string) => RouteLocationRaw;
+  /** Hands over a file that is to go with the text of a task. */
+  keep: (file: File) => Promise<AttachedFile>;
+  /** The address of the files that the texts name. */
+  files: string;
 }
+
+/** A file that the text of a task names, as a list shows it. */
+export function fileOn({ files }: Pick<TeamBoard, 'files'>, file: BoardText['files'][number]): ListedFile {
+  return file.missing ? missingFile(file) : listed(file, `${files}/${file.id}`);
+}
+export const missingFile = ({ id, name, size }: AttachedFile): ListedFile => (
+  { id, name, size, picture: false, note: { text: 'Not available', title: 'The server of the team does not have this file: the board had no room for it, or the task was over long ago' } });
 
 /** The board after news of it. Nobody says when a task that is over leaves it. */
 export function merged(was: SharedBoardView | undefined, news: SharedBoardView): SharedBoardView {

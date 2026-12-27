@@ -1,6 +1,7 @@
 // A board that the team shares, live from this server.
 import { computed, ref, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue';
 import type { SharedBoardView } from '../api/types';
+import { keepFile } from '../attachments/files';
 import { useSse } from '../lib/useSse';
 import { merged, type TeamBoard } from '../team/board';
 import type { Resource } from '../ui/resource';
@@ -35,6 +36,7 @@ export function useBoardLive(org: string, id: MaybeRefOrGetter<string>, onGone: 
     view: view.value, here: false,
     ask: (method, path, body, signal) => profile.ask(method, at() + path, body, signal),
     link: (task) => ({ query: { board: toValue(id), task } }),
+    keep: (file) => keepFile(file, `${at()}/files`), files: `${at()}/files`,
   });
   return { data, error, loading, reload: async () => { loading.value = true; stream.retry(); } };
 }

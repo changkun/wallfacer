@@ -9,7 +9,6 @@ import { useDialogStore } from '../ui/dialog';
 import MarkdownText from '../ui/MarkdownText.vue';
 import { hint } from '../ui/shortcuts';
 import { titleOf, type TeamBoard } from './board';
-import { problemOf } from './form';
 import TeamTaskFields from './TeamTaskFields.vue';
 
 const props = defineProps<{
@@ -20,12 +19,14 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>();
 const dialog = useDialogStore();
 
-const copyOf = ({ title, text, criteria, tags, needs }: BoardText): BoardText => ({ title, text, criteria, tags: [...tags], needs: [...needs] });
+const copyOf = ({ title, text, criteria, project, tags, needs, files }: BoardText): BoardText => (
+  { title, text, criteria, project, tags: [...tags], needs: [...needs], files: [...files] });
 const { version } = props.task;
 const before = JSON.stringify(copyOf(props.task.wrote));
 const form = ref(copyOf(props.task.wrote));
 const changed = computed(() => JSON.stringify(form.value) !== before);
-const problem = computed(() => problemOf(form.value));
+const fields = ref<InstanceType<typeof TeamTaskFields> | null>(null);
+const problem = computed(() => fields.value?.problem ?? '');
 const overtaken = computed(() => props.task.version !== version && props.task.changed_by !== props.board.view.you);
 
 const saving = useAction(
@@ -39,7 +40,6 @@ async function save() {
 const mayLeave = () => !changed.value || dialog.confirm({
   title: 'Leave without saving?', message: 'The changes to this task are lost.', confirmLabel: 'Leave', cancelLabel: 'Go on writing', danger: true,
 });
-const fields = ref<InstanceType<typeof TeamTaskFields> | null>(null);
 </script>
 
 <template>
