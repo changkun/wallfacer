@@ -124,9 +124,11 @@ Being a member of an organization gives nobody access to code, and a comment or 
 - What a person can read is what all their computers in the organization have said. It counts for 24 hours after a computer has disconnected. The server keeps it in memory, so a restart ends that.
 - `SpecCommentList.unreadable` has the repositories that a host has refused, and the line below a spec names them. An op about one is not sent, because the coordinator would drop it without an answer.
 
-The coordinator believes what an installation says. That stops what happens without intent, and a folder whose address was set to the repository of somebody else, but not a changed program. A key in the repository that the server can check is to follow, before the server keeps the text of any task.
+For comments and for workspaces that are shown, the server believes what an installation says. That stops what happens without intent, and a folder whose address was set to the repository of somebody else, but not a changed program. For the boards that a team shares, it asks for a [key in the repository](team-boards.md#who-may-see-a-board).
 
-### What others see of a workspace
+### What others see of a workspace that is shown
+
+This is what there was before [boards of a team](team-boards.md). It goes on for workspaces that are shown, and the console offers it for no other.
 
 The same connection carries what a person shows of their work to their organization. The [spec](../../specs/cloud/local-edge-and-server/team-board.md) has the reasons.
 
@@ -146,6 +148,7 @@ The same connection carries what a person shows of their work to their organizat
 | `internal/signin` | signs a person in with another service and says who they are |
 | `internal/server/directory` | keeps people, sessions, organizations, invitations and computers, in PostgreSQL or in memory |
 | `internal/server` | the routes and cookies over both |
+| `internal/server/boards` | keeps the [boards of a team](team-boards.md), and decides who may do what on them |
 | `internal/joining` | what a computer and a server say to each other; `joining/client` is the side of the computer |
 | `internal/failure` | answers a failed request with a code, a sentence and the cause |
 
