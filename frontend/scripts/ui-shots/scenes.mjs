@@ -244,7 +244,6 @@ async function comment(page) {
   const file = page.locator('.diff-file', { hasText: 'internal/cli/cli.go' });
   await file.getByRole('button', { name: 'Comment on line 28' }).last().click();
   await file.getByRole('textbox').fill('`tally help` has to name this command too.');
-  await file.getByRole('button', { name: 'OK', exact: true }).click();
 }
 const row = (name) => (page) => page.getByRole('treeitem', { name, exact: true }).first().click();
 const openFile = steps(press('Files'), row('docs'), row('usage.md'));
@@ -278,6 +277,18 @@ async function changeNote(page) {
   await page.getByText('This note was changed elsewhere').waitFor();
 }
 const SPEC = 'specs/api/device-sign-in.md';
+
+/** Comments on the changes of a task: two that the agent has or has answered, and one whose line is gone. */
+const withThreads = (page) => page.route(`**/tasks/${TASK.csv}/comments`, (route) => {
+  const said = (id, text, agent = false) => ({ id, text, agent, at: '2026-06-01T10:00:00Z' });
+  const thread = (id, line, lines, state, ...words) => (
+    { id, folder: '', path: 'internal/report/csv.go', from: line, to: line, lines, state, sent: state === 'open' ? 0 : 1, said: words });
+  return route.fulfill({ json: { threads: [
+    thread('t1', 0, '\tweek := hours(all, now)', 'open', said('d', 'Is this still used?')),
+    thread('t2', 18, '', 'answered', said('a', 'Does the week begin on **Monday**? The accountant needs that.'), said('b', 'Yes. `WeekStart` has always gone back to Monday, and a test now says so for a Sunday.', true)),
+    thread('t3', 22, '', 'given', said('c', 'Round to a quarter of an hour, as `tally week` does.')),
+  ] } });
+});
 
 // Comments come over a server that the demo is not connected to, so the answers
 // are given here.
@@ -334,7 +345,8 @@ export const SCENES = {
   automation: { at: '/board', open: press(/^Automation/) },
   'task-detail': { at: task(TASK.signIn) },
   'task-activity': { at: task(TASK.signIn, 'activity') },
-  'task-changes': { at: task(TASK.csv, 'changes'), open: comment },
+  'task-changes': { at: task(TASK.csv, 'changes'), before: withThreads, open: comment },
+  'task-comments': { at: task(TASK.csv, 'changes'), before: withThreads, open: (page) => page.getByText('With the agent').first().scrollIntoViewIfNeeded() },
   'task-preview': { at: task(TASK.running, 'preview'), open: appShows },
   'task-preview-phone': { at: task(TASK.running, 'preview'), open: steps(appShows, pressIfShown('Phone'), press('Output'), (page) => page.getByText('GET /api/week').first().waitFor()) },
   'task-preview-idle': { at: task(TASK.csv, 'preview'), open: (page) => page.getByText('make dev').waitFor() },
