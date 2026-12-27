@@ -129,7 +129,7 @@ wallfacer auth login --server https://wallfacer.example.com
 
 It opens a page of the server. Sign in there, check that the page shows the same code as the terminal, choose the organization to work for, and press **Connect**. A Wallfacer that is already running takes the connection up within a few seconds, and nobody has to sign in to the console for it.
 
-The server learns the name of your computer, its version of Wallfacer and the addresses of those repositories in your workspaces that you can read at their host. To find these, Wallfacer runs `git ls-remote` with your git credentials when it connects, and once an hour. It gets your comments with the text of the spec that they are about, but no code and no paths of your computer. Of your tasks it gets something only from the workspaces that you [show to the others](workspaces.md#showing-it-to-others).
+The server learns the name of your computer, its version of Wallfacer and the addresses of those repositories in your workspaces that you can read at their host. To find these, Wallfacer runs `git ls-remote` with your git credentials when it connects, and once an hour. It gets your comments with the text of the spec that they are about, but no code and no paths of your computer. Of your tasks it gets something only when you [share a board](team.md#what-is-where).
 
 `wallfacer auth whoami` says which server the computer is connected to and as whom, and `wallfacer auth logout` disconnects it. You can also disconnect a computer in the browser, on the server under **Account → Computers**. When you leave an organization, your computers that work for it are disconnected.
 
@@ -148,7 +148,7 @@ WALLFACER_SIGNIN_GITHUB_CLIENT_SECRET=… \
 wallfacer web -addr :8080
 ```
 
-[Signing in](configuration.md#signing-in) says how to get the last two, and [wallfacer web](configuration.md#wallfacer-web) lists all variables. Without a database the server keeps everything in memory, and a restart loses it: people, organizations, connected computers and comments. That is enough to try it out.
+[Signing in](configuration.md#signing-in) says how to get the last two, and [wallfacer web](configuration.md#wallfacer-web) lists all variables. Without a database the server keeps everything in memory, and a restart loses it: people, organizations, connected computers, boards and comments. That is enough to try it out.
 
 Put the server behind a proxy that adds HTTPS and lets WebSocket connections through.
 
@@ -156,7 +156,7 @@ When you update the server, update the computers as well. One with v0.8.0 or old
 
 On the server, everybody who signs in has an organization of their own. To work together, one of you opens the menu at the top right, chooses **New organization…**, and creates a link for each of the others under **Invitations**. A link lets one person join, within seven days. Owners can also change the role of members and remove them.
 
-The page of the organization has two tabs. **Board** shows the workspaces that others [show](workspaces.md#showing-it-to-others) and whose code you can read, and names those whose computer is not connected. **Members** has the people and the invitations.
+The page of the organization has two tabs. **Board** has the [boards of the team](team.md) that you can see. **Members** has the people and the invitations.
 
 ### With an account at latere.ai
 

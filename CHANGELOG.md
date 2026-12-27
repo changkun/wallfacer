@@ -10,6 +10,35 @@ committed: the commit log already holds that.
 
 ## Unreleased
 
+### One board for a team
+
+- **A team can work on one board.** Everybody writes tasks on it, takes them, and sees who
+  does what. The agents of each member run on their own computer, with their own accounts.
+  Press **Share…** under **Team** in the settings of a workspace that is connected to your
+  server. A board that you do not share stays yours alone, on your computer. The new page
+  [Team](https://github.com/changkun/wallfacer/blob/main/docs/guide/team.md) of the guide
+  has the details.
+
+- A task has somebody who wrote it and somebody who does it. Leave it to whoever takes it,
+  ask a member, who can decline, or keep it. **Hand over…** gives a task to somebody else
+  with the commits, the pull request and what the team has said about it.
+
+- The text of the tasks on a shared board is stored on the server of your team, because the
+  others could not read it otherwise. Code, changes and what agents say stay on your
+  computer. The question before you share says so.
+
+- A board is there only for members who can read all of its repositories. To check this,
+  Wallfacer puts a small reference into each of them, `refs/wallfacer/access/…`, so whoever
+  shares a board has to be able to push there. The others are not told that the board
+  exists.
+
+- You are told when somebody asks you to take a task, writes about one of yours, or has
+  finished one that you wrote. When somebody changes the text of a task of yours, the
+  automation waits until you have read it.
+
+- Sharing takes the place of **Show it to …**. A workspace that you show stays shown until
+  you share it or press **Stop showing it**.
+
 ### Who sees what in a team
 
 - On a server, others see a workspace that you show them only if they can read all of

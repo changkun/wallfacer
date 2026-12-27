@@ -1,0 +1,103 @@
+# Team
+
+A team can work on one board. Everybody writes tasks on it, takes them, and sees who does what. The agents of each member run on their own computer, with their own accounts.
+
+Your computer has to be [connected to a server](plan.md#connecting-to-a-server) of your team. There is no public one, so somebody has to [run it](plan.md#running-a-server). Without a server, your board is yours alone, as before.
+
+## Sharing a board
+
+1. Open the settings of the workspace, with the gear beside it in the menu.
+2. Under **Team**, press **Share…**. The question before it says what goes to the server.
+
+The workspace then shows the board of the team. Its open tasks are on it, as yours. What is finished stays on your computer, and so do its [routines](routines.md).
+
+Each folder of the workspace has to be a git repository with a remote at a host, such as GitHub, and you have to be able to push there: Wallfacer puts a [key](#who-sees-a-board) into each of them. A board keeps the repositories that it was shared with. For others, share another workspace.
+
+## Opening one
+
+When one of your workspaces has the repositories of a board, the empty board offers it: **Open it**. All boards that you see are also in the menu of the workspaces, under **Boards of your team**. If a repository is not on your computer yet, you are asked for its folder.
+
+The board gets a workspace of its own. A board that you had before with the same folders stays, and is yours alone.
+
+A new board is there for the others within moments. A repository that you add to a workspace later is looked at then, and all of them once an hour.
+
+## Tasks of the team
+
+A task has somebody who wrote it, and somebody who does it, or nobody yet. The card says both. In a new task, **Who does it** decides:
+
+| Choice | What happens |
+|---|---|
+| **Me** | It is yours, and your agent can start |
+| **Whoever takes it** | It is on the board, and anybody can press **Take** |
+| A member | They are asked, and can **Take** or **Decline** it |
+
+A task that you take comes to your computer and is there like any other: start it, look at the changes, press **Done**. Others see its column, since when it is there, that it needs you, and its pull requests. **Everybody**, at the top, narrows the board to one person, or to the tasks that nobody has.
+
+- **Automation** starts only tasks that are yours.
+- **The text** can be changed by everybody while the task is in the backlog, and always by whoever does it. When somebody changes the text of a task of yours, the card says who, and the automation waits until you press **I have read it**. Read it: your agent does what it says, with your rights.
+- **The order of the backlog** is the same for all. Drag a card to change it.
+- **A task can wait** for one of somebody else. It starts when that one is done. A task of your own can wait only for tasks that are on your computer.
+- **Withdraw** takes a task off the board. Whoever wrote it can do that, and the owner of the board, while nobody has it.
+- **Finished tasks** leave the board after seven days. They stay on the computer that did them.
+- **Files and pictures** of a task stay on the computer on which they were added. The others do not see them.
+
+A card that says **Only on this computer** has not reached the server. This is normal while there is no connection.
+
+### Handing a task over
+
+**Hand over…** in an open task gives it to somebody, or to whoever wants it. If its agent works, it stops. What it has done is committed and pushed to a branch, `task/…`, at the host. Whoever takes the task gets the commits, the pull request if there is one, and what the team has said about it. Their agent is told that somebody has begun.
+
+What you and the agent have said to each other stays on your computer, and so do files that git ignores. Work that is landing cannot be handed over.
+
+When somebody has left the organization, anybody can take their tasks. The owner of the board can take one from somebody who is away. What they have done and not pushed stays on their computer, so this begins anew.
+
+### Writing about a task
+
+Every task has a field for messages, which all who see the board can read. In a task of yours it is under **Team**.
+
+You are told, if [Work needs you](configuration.md#notifications-tab) is on, when somebody writes about a task that is yours or that you wrote, when somebody asks you to take one, and when one that you wrote is finished.
+
+Agents do not get these messages. **Pass on to the agent** puts one into the field for your next message to the agent, where you can change it before you send it.
+
+## Who sees a board
+
+Only members of the organization who can read **all** of its repositories at their host. The others are not told that there is one, and this includes the owners of the organization.
+
+To check this, Wallfacer puts a key into each repository: a small reference named `refs/wallfacer/access/…`, which is no branch and starts no build. Whoever can read the repository can read the key, and their Wallfacer shows it to the server. It asks the hosts with your git credentials when it connects and once an hour. The key is a new one each day while the computer of the board's owner is on.
+
+If you do not see a board that you expect:
+
+- Each of its repositories has to be in a workspace of yours, and `git fetch` has to work there.
+- Your computer has to be connected to the server, or was in the last 24 hours.
+- The folders of both of you need the same address of the repository. SSH and HTTPS are the same, but an address with an SSH alias, such as `git@github-work:acme/shop.git`, counts as another repository.
+
+When the host refuses your access, the board is gone for you at the next question. Your own tasks stay on your computer.
+
+## What is where
+
+| Where | What |
+|---|---|
+| The server of your team | The text of the tasks, their titles, tags and order, who wrote them and who has them, what is said about them, their column and their pull requests |
+| The computer of whoever does a task | The code, the changes, what the agent says, what it costs |
+| The host | The branches and pull requests |
+
+Whoever runs the server can read what is on it.
+
+## Without a connection
+
+Your own tasks go on, and land. You can write new ones. The others see all of it once you are connected again. Taking and giving tasks needs the server.
+
+## The board in the browser
+
+The page of the organization on the server has the same boards, under **Board**. You can write, take and give tasks and messages there, for example from a phone. Agents start on your own computer: a task that you take there comes to it.
+
+## Its name and its end
+
+The settings of the workspace have, under **Team**, the name of the board, its owner and who sees it. Whoever shared the board is its owner, and can give it to somebody else. If the owner has left the organization, anybody can become it.
+
+- **Show only mine…** ends it for your workspace. Your open tasks stay with all that was done, and are yours alone. On the board they are there for whoever wants them, without your changes.
+- **Take it down…** ends it for everybody. Tasks that nobody works on are gone, with what was said about them. Each member keeps the tasks that they work on. Only the owner of the board can do this.
+
+## Workspaces that you show
+
+Before there were boards of a team, a workspace could be shown to the others: they saw the titles and the state of its tasks, and could write about one. If you show one, this goes on. **Share…** takes its place, and **Stop showing it** ends it. No other workspace can be shown.

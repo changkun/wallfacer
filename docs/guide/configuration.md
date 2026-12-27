@@ -75,7 +75,7 @@ To move the keys back into `.env`, choose **Settings file** while the keyring ca
 
 What you are told while you look at something else. All switches are off at first and hold for all workspaces; [reminders](schedule.md#reminders) are set at their events.
 
-- **Work needs you**: a task waits for you or has failed, accepted work cannot land, or somebody has [written about a task](workspaces.md#writing-about-a-task). You are not told of what [Automation](automation.md) does next by itself, such as a test or another try. Work that is ready to be accepted by itself, and a remote that does not answer, get ten minutes first.
+- **Work needs you**: a task waits for you or has failed, accepted work cannot land, or somebody has [written about a task](team.md#writing-about-a-task) or asks you to take one. You are not told of what [Automation](automation.md) does next by itself, such as a test or another try. Work that is ready to be accepted by itself, and a remote that does not answer, get ten minutes first.
 - **A branch fails**: the checks on GitHub begin to fail on a branch that work lands on. This needs the [connection to GitHub](#github-tab). A branch is watched while something is going on in its workspace, and for two hours after work has landed.
 - **Something is wrong in production**: a new error at one of the [sources](shipping.md#in-production) of a workspace, or an address that is down. A workspace with sources is watched also while you do not have it open.
 - **Your day**: how many events you have today, what [waits for you](schedule.md#what-else-needs-you), what there is to decide and what has landed since yesterday. Choose the time and the days of the week. It comes once a day, up to four hours late if Wallfacer was not running, and not at all when there is nothing.
@@ -270,7 +270,7 @@ Both ways to log in open a page in the browser, where you confirm a code. [Conne
 
 ### wallfacer web
 
-Start a server for several people. They sign in to it with an account that they already have, belong to organizations, and connect their computers, on each of which a Wallfacer of their own runs. [Comments on specs](plan.md#comments) go over the server, and it shows [what the others work on](workspaces.md#showing-it-to-others). It runs no tasks. How to set one up is in [Plan](plan.md#running-a-server).
+Start a server for several people. They sign in to it with an account that they already have, belong to organizations, and connect their computers, on each of which a Wallfacer of their own runs. [Comments on specs](plan.md#comments) go over the server, and it keeps the [boards that a team shares](team.md). It runs no tasks. How to set one up is in [Plan](plan.md#running-a-server).
 
 ```
 wallfacer web [flags]
@@ -284,7 +284,7 @@ It reads its settings from the environment only, not from `~/.wallfacer/.env`:
 
 | Variable | Default | Description |
 |---|---|---|
-| `WALLFACER_DATABASE_URL` | | PostgreSQL database for people, organizations, computers and comments. Without it all of this is kept in memory and lost with a restart |
+| `WALLFACER_DATABASE_URL` | | PostgreSQL database for people, organizations, computers, boards and comments. Without it all of this is kept in memory and lost with a restart |
 | `WALLFACER_DATABASE_POOL_URL` | | Address of a connection pooler in front of that database, if there is one |
 | `WALLFACER_URL`, `WALLFACER_SIGNIN…` | | How people sign in, see [below](#signing-in). Without them the server only passes on the comments of people with an account at latere.ai, and its page says what to set |
 

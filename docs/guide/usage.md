@@ -20,6 +20,7 @@ Start here for the full reading order.
 ### Use Wallfacer
 
 - [Board](board.md). Write tasks, start them, check and accept the results.
+- [Team](team.md). One board for all of you: write tasks, take them, hand them over.
 - [Preview](preview.md). Start the app of a task and try the change before you accept it.
 - [Chat](chat.md). Talk to an agent about the project, and let it write specs and tasks.
 - [Plan](plan.md). Write specs, comment on them, and turn them into tasks.

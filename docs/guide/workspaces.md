@@ -31,50 +31,13 @@ The gear beside a workspace in the menu opens its settings. Every change is save
 | **Tests at the same time** | The same for tests. |
 | **Turns without you** | How often in a row a task goes on because another task has written to it. Then it waits for you. Without a number it is 5; 0 is no limit. See [Messages between tasks](board.md#messages-between-tasks). |
 | **Agents know the notes** | Whether the agents of its tasks and chats are told where its [notes](notes.md) are. |
-| **Show it to …** | Whether the members of your organization who can read its repositories see what goes on here. It is there once the computer is [connected to a server](plan.md#connecting-to-a-server), and off at first. See [Showing it to others](#showing-it-to-others). |
+| **Team** | Sharing the board with your team, and what it is called there. It is there once the computer is [connected to a server](plan.md#connecting-to-a-server). See [Team](team.md). |
 | **Folders** | Add folders, with the folder window or by their path, or remove them. The tasks stay, whatever you change. |
 | **How the app starts** | The commands that a [preview](preview.md) of a task runs. |
 | **Shipping** | How accepted work gets onto its branch and to the people who use it. See [Shipping](shipping.md). |
 | **Delete the workspace…** | Deletes its tasks, with their working copies and branches, their history, its chats and its notes for good. The files in its folders stay as they are. |
 
 A workspace that says **needs a folder** was found in the stored data of an older version, without knowing where its project is now. Open its settings and add the folder to use it again.
-
-## Showing it to others
-
-People who are connected to the same [Wallfacer server](plan.md#connecting-to-a-server) can see what the others work on. Each decides this for each workspace: in its settings, switch **Show it to …** on.
-
-Only members who can read all of its repositories at their host, such as GitHub, see the workspace. The others do not see it and are not told of it, and this includes the owners of the organization. If you do not see a workspace that you expect:
-
-- Each of its repositories has to be in a workspace of your own. Wallfacer asks the host about those, with your git credentials, when it connects and once an hour. If `git fetch` works in the folder, the host lets you read it.
-- Your computer has to be connected to the server, or was in the last 24 hours.
-- The folders of both of you need the same address of the repository. SSH and HTTPS are the same, but an address with an SSH alias, such as `git@github-work:acme/shop.git`, counts as another repository.
-- A workspace with a folder that has no address at a host is seen by nobody but its owner.
-
-The server then has the workspace on the page of the organization, under **Board**. That page has the columns of your own board, with the tasks of everybody who shows theirs, and changes as the work does. It can be narrowed to one person or one workspace.
-
-| Others see | They do not see |
-|---|---|
-| The name of the workspace | Its folders |
-| The title of each task. One without a title is called "Untitled task" | Its prompt, what the agent writes, its results and changes |
-| Its column, since when it is there, and that it waits for you | Why it waits |
-| The addresses of its pull requests | Its branches and its costs |
-| What the members [say about a task](#writing-about-a-task) | What you write to the agent |
-
-They cannot start, stop or change your tasks, but they can write to you about one. Archived tasks and routines are left out, and finished work stays for seven days.
-
-The server keeps none of it. When you switch it off, or your computer is not connected, your work is gone from the page, which then says that your computer is not connected. When the computer works for another organization later, you decide again.
-
-The organization can also propose [how its work ships](shipping.md#how-an-organization-ships). You are asked in the workspaces that you show.
-
-### Writing about a task
-
-A press on the title of a task on that page opens it. What the members have said about it is there, with a field to write to the person it belongs to. Everybody in the organization can read it.
-
-When somebody has written about a task of yours, its card says so, it is among what [waits for you](schedule.md#what-else-needs-you), and you are told if [Work needs you](configuration.md#notifications-tab) is on. Open the task to read and answer it under **What others say**. You can also answer on the page of the organization, for example from a phone.
-
-The agent does not get these messages. **Pass on to the agent** puts one into the field for your next message to the agent, where you can change it before you send it.
-
-The messages are kept with the task on your computer, the last 50 for each task. A message arrives only while the computer that shows the task is connected. If it does not arrive, the page says so and keeps the text in the field.
 
 ## Branches
 

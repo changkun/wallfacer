@@ -14,6 +14,7 @@ export const docIndex: DocEntry[] = [
   { slug: 'guide/getting-started', title: "Getting Started", section: "Get Started", desc: "Install Wallfacer and finish a first task." },
   { slug: 'guide/concepts', title: "Concepts", section: "Get Started", desc: "What workspaces, tasks, specs, agents and fleets are, and how they fit together." },
   { slug: 'guide/board', title: "Board", section: "Use Wallfacer", desc: "Write tasks, start them, check and accept the results." },
+  { slug: 'guide/team', title: "Team", section: "Use Wallfacer", desc: "One board for all of you: write tasks, take them, hand them over." },
   { slug: 'guide/preview', title: "Preview", section: "Use Wallfacer", desc: "Start the app of a task and try the change before you accept it." },
   { slug: 'guide/chat', title: "Chat", section: "Use Wallfacer", desc: "Talk to an agent about the project, and let it write specs and tasks." },
   { slug: 'guide/plan', title: "Plan", section: "Use Wallfacer", desc: "Write specs, comment on them, and turn them into tasks." },
