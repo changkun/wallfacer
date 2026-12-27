@@ -28,6 +28,8 @@ const chosen = ref(props.repository.next[0] ?? OTHER);
 const typed = ref('');
 const version = computed(() => chosen.value || typed.value.trim());
 
+const reason = ref('');
+
 const written = ref<string | null>(null);
 const notes = computed({ get: () => written.value ?? notesOf(props.repository, commit.value), set: (text) => { written.value = text; } });
 const work = computed(() => included(props.repository, commit.value));
@@ -36,7 +38,7 @@ const work = computed(() => included(props.repository, commit.value));
 const said = ref('');
 const releasing = useAction(async () => {
   said.value = '';
-  const body: ReleaseRequest = { folder: props.repository.folder, commit: commit.value, version: version.value, notes: props.repository.command ? '' : notes.value };
+  const body: ReleaseRequest = { folder: props.repository.folder, commit: commit.value, version: version.value, notes: props.repository.command ? '' : notes.value, reason: reason.value.trim() };
   try {
     return await api<ReleaseResult>('POST', inWorkspace('/shipping/release'), body);
   } catch (e) {
@@ -73,6 +75,11 @@ async function release() {
         <span class="release__label">Notes</span>
         <MarkdownField v-model="notes" label="Notes" :rows="6" small />
       </div>
+      <label v-if="repository.by_owners" class="release__field">
+        <span class="release__label">Why you release it</span>
+        <input v-model="reason" type="text" class="field" maxlength="300" placeholder="No owner answers, and the fix is urgent">
+        <span class="row-help">In your organization only owners make releases. The tag has your reason.</span>
+      </label>
     </div>
     <template #foot>
       <div v-if="releasing.error.value" class="release__error" role="alert">
@@ -80,7 +87,7 @@ async function release() {
         <pre v-if="said" tabindex="0">{{ said }}</pre>
       </div>
       <button type="button" class="btn ghost" :disabled="releasing.busy()" @click="emit('close')">Cancel</button>
-      <button type="button" class="btn" :disabled="!isTag(version) || releasing.busy()" @click="release">{{ releasing.busy() ? 'Releasing…' : `Release ${version}` }}</button>
+      <button type="button" class="btn" :disabled="!isTag(version) || (!!repository.by_owners && !reason.trim()) || releasing.busy()" @click="release">{{ releasing.busy() ? 'Releasing…' : `Release ${version}` }}</button>
     </template>
   </AppDialog>
 </template>

@@ -13,9 +13,12 @@ export const MAY: Record<RuleAlone, string> = { nothing: 'nothing', start: 'star
 
 /**
  * The rules for which a person can have a reason to do it anyway, unless an owner says that
- * none counts. Another person looks at the host, which has a button of its own.
+ * none counts. Another person looks at the work on the host, which has a button of its own.
  */
-const excusable = (r: TeamRules): RuleName[] => ['land', ...(r.review === 'agent' ? ['review' as const] : []), 'task_cost', 'month_cost', 'release'];
+const excusable = (r: TeamRules): RuleName[] => [
+  ...(r.review === 'person' ? [] : ['land' as const]), ...(r.review === 'agent' ? ['review' as const] : []), 'task_cost', 'month_cost', 'release',
+];
+export const allows = (r: TeamRules, rule: RuleName) => excusable(r).includes(rule) && !r.firm.includes(rule);
 
 export const NO_RULES: TeamRules = {
   repositories: [], except: [], look_at: [], accounts: [], task_cost_usd: 0, month_cost_usd: 0, owners_release: false, recorded: false, firm: [], spending_hidden: false,

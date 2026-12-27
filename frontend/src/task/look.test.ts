@@ -5,6 +5,7 @@ import type { LookFile } from '../api/types.gen';
 import { useBranchFacts } from '../board/facts';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
+import { useDialogStore } from '../ui/dialog';
 import { useToastStore } from '../ui/toast';
 import { useTaskActions } from './actions';
 import { notesOf } from './notes';
@@ -39,6 +40,32 @@ test('work with changes that a person looks at is accepted once they were shown'
   expect(useToastStore().toasts).toEqual([]);
   await press('I have looked at them. Accept the work');
   expect(server.sent('POST /tasks/a/done')).toEqual([{}, { looked_at: [file('db/1.sql')] }]);
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
+test('what is said about a rule goes with the look, before and after it', async () => {
+  const against = (rule: string) => new Refusal(409, `The rule ${rule} is against it.`, 'rule', { rule, excusable: true });
+  const answers = [against('land'), lookFirst(file('db/1.sql')), against('review'), {}];
+  const say = async (reason: string) => {
+    useDialogStore().setPromptValue(reason);
+    useDialogStore().accept();
+    await settle();
+  };
+  const server = serve({ 'POST /tasks/a/done': () => answers.shift(), 'GET /tasks/a/diff': { diff: patch('db/1.sql', 'one'), behind_counts: {} } });
+  let actions!: ReturnType<typeof useTaskActions>;
+  await show({ components: { TaskDialogs }, setup() { actions = useTaskActions(); }, template: '<TaskDialogs />' }, { pinia });
+  useTaskStore().replace([task]);
+  const done = actions.run(task, 'done');
+  await settle();
+  await say('the site is down');
+  await done;
+  await settle();
+  await press('I have looked at them. Accept the work');
+  await say('one line');
+  const land = { rule: 'land', reason: 'the site is down' };
+  expect(server.sent('POST /tasks/a/done').slice(1)).toEqual([
+    { anyway: [land] }, { anyway: [land], looked_at: [file('db/1.sql')] }, { anyway: [land, { rule: 'review', reason: 'one line' }], looked_at: [file('db/1.sql')] },
+  ]);
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 

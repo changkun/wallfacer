@@ -24,6 +24,7 @@ const waiting = computed(() => (all.value ? props.repository.waiting : props.rep
 /** Some repositories make no releases, and what is on the branch is all there is. */
 const releases = computed(() => props.repository.by_tag || props.repository.releases.length > 0);
 const why = computed(() => {
+  if (props.repository.by_owners === 'never') return 'Only owners of your organization make releases';
   if (props.repository.releasable || props.repository.releasing) return undefined;
   const last = props.repository.releases[0]?.tag;
   return last ? `No commit after ${last} has passed its checks` : 'No commit has passed its checks';
@@ -40,7 +41,7 @@ const why = computed(() => {
     </header>
     <ShippingSection v-if="repository.waiting.length" :title="releases ? 'Not released yet' : `On ${repository.branch}`" :about="releases ? waitingText(repository) : undefined">
       <template v-if="repository.by_tag" #action>
-        <button type="button" class="btn quiet lead" :disabled="!repository.releasable || repository.releasing" :title="why" @click="$emit('release')">
+        <button type="button" class="btn quiet lead" :disabled="!repository.releasable || repository.releasing || repository.by_owners === 'never'" :title="why" @click="$emit('release')">
           {{ repository.releasing ? 'Releasing…' : 'Release' }}
         </button>
       </template>

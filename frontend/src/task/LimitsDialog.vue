@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 import { api } from '../api/client';
 import type { Task } from '../api/types';
 import { cost, minutes, tokens } from '../lib/format';
+import { orAnyway } from '../rules/anyway';
 import { inWorkspace } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useAction } from '../ui/action';
@@ -31,7 +32,7 @@ const enough = computed(() => (late
 const going = useAction(async () => {
   const limits = late ? { timeout: timeout.value } : { max_cost_usd: Number(maxCost.value), max_input_tokens: Number(maxTokens.value) };
   await tasks.send(props.task.id, api<Task>('PATCH', inWorkspace(`/tasks/${props.task.id}`), limits));
-  await api('POST', inWorkspace(`/tasks/${props.task.id}/resume`), {});
+  await orAnyway((body) => api('POST', inWorkspace(`/tasks/${props.task.id}/resume`), body), {});
 }, { failed: 'The task does not go on.', inline: true });
 async function go() {
   if (enough.value && await going.run()) emit('close');

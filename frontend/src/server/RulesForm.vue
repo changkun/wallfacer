@@ -53,7 +53,7 @@ const amount = (e: Event) => Math.max(0, Number((e.target as HTMLInputElement).v
   </SettingsCard>
 
   <SettingsCard title="Work">
-    <RuleRow title="It lands on the main branch" help="In place of what a workspace has chosen." v-bind="excuse('land', rules.land)">
+    <RuleRow title="It lands on the main branch" help="In place of what a workspace has chosen." v-bind="excuse('land', rules.review !== 'person' && rules.land)">
       <AppSelect :model-value="rules.land ?? ''" :options="lands()" aria-label="It lands on the main branch" @update:model-value="change({ land: $event || undefined })" />
     </RuleRow>
     <RuleRow title="Before it lands, it is looked at by" v-bind="excuse('review', rules.review === 'agent')" :help="rules.review === 'person' ? 'They approve the pull request at its host. The host has the button to merge it anyway.' : undefined">

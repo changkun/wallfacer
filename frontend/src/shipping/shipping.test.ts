@@ -192,9 +192,27 @@ test('a release has the newest commit that passed and the next version', async (
   await press('v0.8.0');
   await fill(field('Notes'), 'Menus are smaller.');
   await press('Release v0.8.0');
-  expect(server.sent('POST /shipping/release')).toEqual([{ folder: '/code/tally', commit: commit(2), version: 'v0.8.0', notes: 'Menus are smaller.' }]);
+  expect(server.sent('POST /shipping/release')).toEqual([{ folder: '/code/tally', commit: commit(2), version: 'v0.8.0', notes: 'Menus are smaller.', reason: '' }]);
   expect(document.querySelector('[role="dialog"]')).toBeNull();
   expect(server.calls.filter((c) => c.call === 'GET /shipping')).toHaveLength(2);
+});
+
+test('a release that a rule leaves to the owners needs a reason', async () => {
+  const server = await open(aPage({ repositories: [aRepository({ by_owners: 'reason' })] }), { 'POST /shipping/release': { tag: 'v0.8.0', output: '' } });
+  await press('Release');
+  await press('v0.8.0');
+  const release = () => control('Release v0.8.0') as HTMLButtonElement;
+  expect(release().disabled).toBe(true);
+  await fill(field('Why you release it'), ' No owner answers ');
+  expect(release().disabled).toBe(false);
+  await press('Release v0.8.0');
+  expect(server.sent('POST /shipping/release')).toMatchObject([{ version: 'v0.8.0', reason: 'No owner answers' }]);
+});
+
+test('nobody but an owner releases where the rule has no exception', async () => {
+  await open(aPage({ repositories: [aRepository({ by_owners: 'never' })] }));
+  const button = control('Release') as HTMLButtonElement;
+  expect([button.disabled, button.title]).toEqual([true, 'Only owners of your organization make releases']);
 });
 
 test('an older commit can be released, and its notes follow', async () => {

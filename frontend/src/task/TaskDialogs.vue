@@ -25,6 +25,6 @@ watch(handedOver, (task) => { if (!task) ui.handOverTaskId = null; });
 <template>
   <EditTaskDialog v-if="edited" :key="edited.id" :task="edited" @close="ui.editTaskId = null" />
   <LimitsDialog v-if="limited" :key="limited.id" :task="limited" @close="ui.limitsTaskId = null" />
-  <LookDialog v-if="looked && ui.lookFirst" :key="looked.id" :task="looked" :files="ui.lookFirst.files" :message="ui.lookFirst.message" @close="ui.lookFirst = null" />
+  <LookDialog v-if="looked && ui.lookFirst" :key="looked.id" :task="looked" :files="ui.lookFirst.files" :body="ui.lookFirst.body" @close="ui.lookFirst = null" />
   <HandOverDialog v-if="handedOver" :key="handedOver.id" :task="handedOver" @close="ui.handOverTaskId = null" />
 </template>

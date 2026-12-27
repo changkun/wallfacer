@@ -76,7 +76,7 @@ it('have an exception, unless an owner says that there is none', async () => {
   expect(sent()[1].rules.firm).toEqual([]);
   // The host has the approval of another person, and the button to do without.
   await choose('Before it lands, it is looked at by', 'Another person');
-  expect(document.querySelectorAll('[aria-label$=": exceptions"]')).toHaveLength(1);
+  expect(document.querySelectorAll('[aria-label$=": exceptions"]')).toHaveLength(0);
 });
 
 it('cannot ask for another person where there is no pull request to look at', async () => {

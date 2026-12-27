@@ -7,6 +7,7 @@ import { aTask, toTask } from '../../../tests/task';
 import type { TaskEvent, TaskRecord } from '../../api/types';
 import { useConfigStore } from '../../stores/config';
 import { useTaskStore } from '../../stores/tasks';
+import { useDialogStore } from '../../ui/dialog';
 import { useToastStore } from '../../ui/toast';
 import TaskDialogs from '../TaskDialogs.vue';
 import { useReplyStore } from './reply';
@@ -471,6 +472,21 @@ describe('beside the task', () => {
     expect(fact('Tags')).toBe('priority:high');
     expect(says()).not.toContain('Pull request');
   });
+});
+
+it('says which rule holds the task, and goes on with a reason', async () => {
+  const held = { rule: 'task_cost', text: 'In Acme a task costs at most $5.' } as const;
+  let asked = 0;
+  const { server } = await open({ status: 'waiting', session_id: 's', held }, {
+    'POST /tasks/t1/resume': () => (asked++ ? { status: 'resumed' } : new Refusal(409, 'The rules hold the task.', 'rule_held', { rule: 'task_cost', excusable: true, why: held.text })),
+  });
+  expect(says()).toContain('In Acme a task costs at most $5. No agent works on it until that is different, or you say why it goes on.');
+  expect(actions()[0]).toBe('Resume');
+  await press('Resume');
+  useDialogStore().setPromptValue('nearly done');
+  useDialogStore().accept();
+  await settle();
+  expect(server.sent('POST /tasks/t1/resume')).toEqual([{}, { anyway: [{ rule: 'task_cost', reason: 'nearly done' }] }]);
 });
 
 describe('a task at its limit', () => {

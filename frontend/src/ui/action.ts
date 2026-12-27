@@ -25,6 +25,9 @@ export interface Action<Args extends unknown[]> {
   clearError: () => void;
 }
 
+/** Ends an action without a word, because the person has changed their mind on the way. */
+export class Dropped extends Error {}
+
 /** The sentence to show for a failed request; the client puts it in the error. */
 export function reason(e: unknown): string {
   return e instanceof Error && e.message ? e.message : String(e);
@@ -44,6 +47,7 @@ export function useAction<Args extends unknown[], T>(work: (...args: Args) => Pr
     try {
       result = await work(...args);
     } catch (e) {
+      if (e instanceof Dropped) return false;
       error.value = `${options.failed} ${reason(e)}`;
       if (!options.inline) toasts.push(error.value, { kind: 'error' });
       return false;

@@ -6,6 +6,7 @@ import { useTaskStore } from '../stores/tasks';
 import { useDialogStore } from '../ui/dialog';
 import { useToastStore } from '../ui/toast';
 import { Refusal, serve, settle, show, stores } from '../../tests/page';
+import { underRules } from '../../tests/rules';
 import { aTask, onGitHub } from '../../tests/task';
 import { actionsFor, mainActionFor, useTaskActions, type TaskAction } from './actions';
 
@@ -20,10 +21,10 @@ describe('what a task offers', () => {
     expect(offered({ status: 'in_progress', ...copy })).toBe('cancel delete');
     expect(offered({ status: 'committing', ...copy })).toBe('take-out');
     expect(offered({ status: 'committing', landing: { accepted_at: '', step: 'publish' }, ...copy })).toBe('');
-    expect(offered({ status: 'waiting', session_id: 's', ...copy })).toBe('done resume test review sync cancel delete');
-    expect(offered({ status: 'waiting' })).toBe('done test cancel delete');
+    expect(offered({ status: 'waiting', session_id: 's', ...copy })).toBe('done land resume test review sync cancel delete');
+    expect(offered({ status: 'waiting' })).toBe('done land test cancel delete');
     expect(offered({ ...onGitHub(7), session_id: 's', ...copy })).toBe('resume test review sync cancel delete');
-    expect(offered({ ...onGitHub(7), landing: { accepted_at: '', on_host: true, stop: { problem: 'closed', text: '' } } })).toBe('done test cancel delete');
+    expect(offered({ ...onGitHub(7), landing: { accepted_at: '', on_host: true, stop: { problem: 'closed', text: '' } } })).toBe('done land test cancel delete');
     expect(offered({ status: 'failed', session_id: 's', ...copy })).toBe('resume retry sync cancel delete');
     expect(offered({ status: 'failed' })).toBe('retry cancel delete');
     expect(offered({ status: 'done', session_id: 's' })).toBe('archive retry delete');
@@ -31,7 +32,7 @@ describe('what a task offers', () => {
     expect(offered({ status: 'cancelled', commit_hashes: { '/repo': 'c1' } })).toBe('retry archive delete');
     // It was done, went on and was given up then.
     expect(offered({ status: 'cancelled', merges: [aLanding] })).toBe('retry archive take-back delete');
-    expect(offered({ status: 'waiting', merges: [aLanding] })).toBe('done test cancel delete');
+    expect(offered({ status: 'waiting', merges: [aLanding] })).toBe('done land test cancel delete');
     expect(offered({ status: 'done', archived: true })).toBe('unarchive delete');
     expect(offered({ kind: 'routine' })).toBe('delete');
     expect(actionsFor({ ...aTask({ status: 'done' }), deleted_at: '2026-12-25T10:00:00Z' })).toEqual(['restore']);
@@ -39,11 +40,17 @@ describe('what a task offers', () => {
 
   it('asks for a higher limit where the task has stopped at one, since it could not go on without', () => {
     const [spent, late] = [{ status: 'waiting', session_id: 's', stop_reason: 'budget_exceeded' }, { status: 'failed', session_id: 's', failure_category: 'timeout' }] as const;
-    expect(offered(spent)).toBe('limits done test review cancel delete');
+    expect(offered(spent)).toBe('limits done land test review cancel delete');
     expect(mainActionFor(aTask(spent))).toBe('limits');
     expect(offered(late)).toBe('limits retry cancel delete');
     expect(mainActionFor(aTask(late))).toBe('limits');
     expect(offered({ ...late, session_id: null })).toBe('retry cancel delete');
+  });
+
+  it('goes on first of all where a rule holds the task', () => {
+    const held = { status: 'waiting', held: { rule: 'month_cost', text: 'Too much.' } } as const;
+    expect(offered(held)).toBe('resume done land test cancel delete');
+    expect(mainActionFor(aTask({ ...held, session_id: 's' }))).toBe('resume');
   });
 
   it('has one step that moves it forward, and none once it is over', () => {
@@ -131,6 +138,79 @@ describe('doing it', () => {
     await run(stopped, 'done', true, '');
     expect((await run(stopped, 'done', false)).done).toBe(false);
     expect(server.sent('POST /tasks/a/done')).toEqual([{}, { message: 'app: greet' }, { message: '' }]);
+  });
+
+  describe('under a rule of the organization', () => {
+    const work = { status: 'waiting', worktree_paths: { '/code/tally': '/tmp/copy' } } as const;
+    const against = (rule: string, excusable = true, why?: string) => new Refusal(409, 'A rule is against it.', 'rule', { rule, excusable, ...(why && { why }) });
+    /** The server refuses until each of these rules has an excuse. */
+    const until = (...rules: string[]) => (body: unknown) => {
+      const said = (body as { anyway?: { rule: string }[] }).anyway?.map((a) => a.rule) ?? [];
+      const next = rules.find((r) => !said.includes(r));
+      return next ? against(next, true, `The rule ${next} is against it.`) : {};
+    };
+    /** Runs it and answers one question after the other. */
+    async function through(task: Task, what: TaskAction, ...typed: (string | null)[]) {
+      const running = actions.run(task, what);
+      const questions: string[] = [];
+      for (const text of typed) {
+        await settle();
+        questions.push(`${dialog.active?.title} ${dialog.active?.message.split('\n')[0]}`);
+        if (text === null) { dialog.dismiss(); continue; }
+        dialog.setPromptValue(text);
+        dialog.accept();
+      }
+      return { done: await running, questions };
+    }
+
+    it('goes through with the reason, for each rule that is against it', async () => {
+      const server = serve({ 'POST /tasks/a/resume': until('task_cost', 'month_cost'), 'POST /tasks/a/done': until('review') });
+      expect(await through(aTask({ id: 'a', ...work, session_id: 's' }), 'resume', 'nearly done', 'it is urgent')).toEqual({
+        done: true, questions: ['Do it anyway? The rule task_cost is against it.', 'Do it anyway? The rule month_cost is against it.'],
+      });
+      expect(server.sent('POST /tasks/a/resume').at(-1)).toEqual({ anyway: [{ rule: 'task_cost', reason: 'nearly done' }, { rule: 'month_cost', reason: 'it is urgent' }] });
+      await through(aTask({ id: 'a', ...work }), 'done', 'one word');
+      expect(server.sent('POST /tasks/a/done')).toEqual([{}, { anyway: [{ rule: 'review', reason: 'one word' }] }]);
+      expect(toasts()).toEqual([]);
+    });
+
+    it('starts a task from the backlog in the same way', async () => {
+      const task = aTask({ id: 'a' });
+      const server = serve({ 'PATCH /tasks/a': until('month_cost') });
+      expect((await through(task, 'start', 'it is urgent')).done).toBe(true);
+      expect(server.sent('PATCH /tasks/a').at(-1)).toEqual({ status: 'in_progress', anyway: [{ rule: 'month_cost', reason: 'it is urgent' }] });
+    });
+
+    it('ends without a word when the person does not go on', async () => {
+      const server = serve({ 'POST /tasks/a/done': until('review') });
+      expect((await through(aTask({ id: 'a', ...work }), 'done', null)).done).toBe(false);
+      expect(server.calls).toHaveLength(1);
+      expect(toasts()).toEqual([]);
+    });
+
+    it('asks nothing where there is no exception', async () => {
+      serve({ 'POST /tasks/a/done': against('review', false) });
+      expect((await run(aTask({ id: 'a', ...work }), 'done')).question).toBeUndefined();
+      expect(toasts()).toEqual(['error: Nothing was changed. A rule is against it.']);
+    });
+
+    it('lands work as the workspace has chosen, where the rule has another way', async () => {
+      const server = serve({ 'POST /tasks/a/done': {} });
+      const task = aTask({ id: 'a', ...work });
+      const land = () => actions.offered(task).includes('land');
+      expect(land()).toBe(false);
+      underRules({ land: 'pull' }, { lands: { '/code/web': 'pull' } });
+      expect(land()).toBe(false);
+      underRules({ land: 'pull', firm: ['land'] }, { lands: { '/code/tally': 'pull' } });
+      expect(land()).toBe(false);
+      underRules({ land: 'pull', review: 'person' }, { lands: { '/code/tally': 'pull' } });
+      expect(land()).toBe(false);
+      underRules({ land: 'pull' }, { lands: { '/code/tally': 'pull' } });
+      expect(land()).toBe(true);
+      expect(await through(task, 'land', null)).toEqual({ done: false, questions: ['Land it as the workspace has chosen? In Acme work lands by a pull request.'] });
+      expect((await through(task, 'land', 'the site is down')).done).toBe(true);
+      expect(server.sent('POST /tasks/a/done')).toEqual([{ anyway: [{ rule: 'land', reason: 'the site is down' }] }]);
+    });
   });
 
   it('takes a task out of the line', async () => {

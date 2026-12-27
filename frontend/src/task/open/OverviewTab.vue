@@ -43,6 +43,7 @@ const talks = computed(() => (props.task.shared ? !!team.board && !props.task.sh
 const stopped = computed(() => props.task.status !== 'backlog' && !isWorking(props.task));
 const problem = computed(() => {
   const { task } = props;
+  if (task.held) return { title: 'A rule holds the task', text: `${task.held.text} No agent works on it until that is different, or you say why it goes on.`, detail: '' };
   if (outOfBudget(task)) {
     const byCost = task.max_cost_usd && (!task.max_input_tokens || task.usage.cost_usd >= task.max_cost_usd);
     const limit = byCost ? `its limit of ${cost(task.max_cost_usd)}` : 'its limit of tokens';

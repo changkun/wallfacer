@@ -121,7 +121,7 @@ type Repository struct {
 	Releasing bool `json:"releasing"`
 	// ByOwners is set when a rule leaves releases to the owners of the organization and the
 	// person is none.
-	ByOwners OwnersOnly `json:"by_owners"`
+	ByOwners OwnersOnly `json:"by_owners,omitzero"`
 }
 
 // OwnersOnly says whether somebody who is no owner can release all the same.

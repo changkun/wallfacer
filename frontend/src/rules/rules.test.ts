@@ -62,7 +62,9 @@ describe('a card', () => {
   };
 
   it('says that a rule holds the task', async () => {
-    expect(await notes({ status: 'waiting', held: { rule: 'task_cost', text: 'In Acme a task costs at most $5.' } })).toEqual([['Held by a rule', 'In Acme a task costs at most $5.']]);
+    const held = { rule: 'task_cost', text: 'In Acme a task costs at most $5.' } as const;
+    expect(await notes({ status: 'waiting', held })).toEqual([['Held by a rule', held.text]]);
+    expect((await notes({ status: 'backlog', held }))[0]).toEqual(['Held by a rule', held.text]);
   });
 
   it('promises no start at a date that a rule does not let it have', async () => {

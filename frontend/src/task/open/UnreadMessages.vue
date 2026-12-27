@@ -34,6 +34,7 @@ const why = computed(() => {
     case 'in_progress': return task.is_test_run ? 'Read after the test.' : 'Read after this turn.';
     case 'committing': return 'Read after the landing.';
   }
+  if (task.held) return 'Read when no rule holds the task.';
   if (outOfBudget(task)) return 'Read when the limit is raised.';
   const paused = pause(task, workspace.state?.workspace.turns_alone ?? 0);
   if (paused) return `${paused}. Read with your next message.`;

@@ -2708,7 +2708,7 @@ export interface ShippingRepository {
    * ByOwners is set when a rule leaves releases to the owners of the organization and the
    * person is none.
    */
-  by_owners: OwnersOnly;
+  by_owners?: OwnersOnly;
 }
 
 /** A Stage is one part of a Way. */

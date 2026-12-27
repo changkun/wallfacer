@@ -7,6 +7,7 @@ import { api, ApiError } from '../api/client';
 import type { Task, TaskDiff } from '../api/types';
 import type { LookFile } from '../api/types.gen';
 import { basename } from '../lib/paths';
+import { orAnyway, type Excused } from '../rules/anyway';
 import { inWorkspace } from '../stores/openWorkspace';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
@@ -15,7 +16,7 @@ import { useResource } from '../ui/resource';
 import DiffFileView from './open/DiffFileView.vue';
 import { fileKey, parseDiff } from './open/diff';
 
-const props = defineProps<{ task: Task; files: LookFile[]; /** The commit message of the person, when they have written one. */ message?: string }>();
+const props = defineProps<{ task: Task; files: LookFile[]; /** What they have said about it before: a commit message, or why a rule does not count. */ body?: Excused<{ message?: string }> }>();
 const emit = defineEmits<{ close: [] }>();
 
 const files = ref(props.files);
@@ -28,7 +29,7 @@ const changes = computed(() => {
 
 const accepting = useAction(async () => {
   try {
-    await api('POST', inWorkspace(`/tasks/${props.task.id}/done`), { message: props.message, looked_at: files.value });
+    await orAnyway((body) => api('POST', inWorkspace(`/tasks/${props.task.id}/done`), body), { ...props.body, looked_at: files.value });
   } catch (e) {
     if (e instanceof ApiError && e.code === 'task_look_first') {
       const others = e.details.files as LookFile[];

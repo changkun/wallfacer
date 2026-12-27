@@ -118,7 +118,7 @@ function written({ remarks }: Task): Note | null {
 }
 
 export function notesOf(task: Task, { now, dependencies, takenBack, pull, look = [], turnsAlone = 0, implement = false, idleBy = '' }: Around): Note[] {
-  const notes: (Note | null)[] = [written(task)];
+  const notes: (Note | null)[] = [written(task), task.held ? { text: 'Held by a rule', tone: 'warn', title: task.held.text } : null];
   switch (task.status) {
     case 'backlog':
       notes.push(waitsFor(dependencies), starts(task.scheduled_at, now, implement, idleBy));
@@ -131,7 +131,6 @@ export function notesOf(task: Task, { now, dependencies, takenBack, pull, look =
       notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown) || 'Failed', tone: 'err' });
       break;
     case 'waiting':
-      if (task.held) notes.push({ text: 'Held by a rule', tone: 'warn', title: task.held.text });
       if (task.landing?.stop) notes.push({ text: LANDING_PROBLEM[task.landing.stop.problem] ?? LANDING_PROBLEM.other, tone: 'err', title: task.landing.stop.text });
       if (outOfBudget(task)) notes.push({ text: FAILURE.budget_exceeded, tone: 'warn' });
       if (waitsForHost(task) && !pull) notes.push({ text: `Waits for ${openPulls(task).join(' and ') || 'its pull request'} to be merged`, tone: 'neutral', title: 'The task is done when GitHub has merged it' });

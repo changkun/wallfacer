@@ -7,6 +7,9 @@ import type { Task, TaskRecord, TaskStatus } from '../api/types';
 import type { LookFile } from '../api/types.gen';
 import { canLeave, openPulls, waitsForHost } from '../landing/line';
 import { basename } from '../lib/paths';
+import { excuse, orAnyway, type Excused } from '../rules/anyway';
+import { useRulesStore } from '../rules/rules';
+import { allows, LANDS } from '../rules/words';
 import { useConfigStore } from '../stores/config';
 import { inWorkspace } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
@@ -19,7 +22,7 @@ import { outOfBudget } from './notes';
 import { landedIn, takenBackBy } from './takeBack';
 
 export type TaskAction =
-  | 'plan' | 'edit' | 'start' | 'resume' | 'test' | 'review' | 'done' | 'sync' | 'retry' | 'archive' | 'unarchive' | 'cancel' | 'delete'
+  | 'plan' | 'edit' | 'start' | 'resume' | 'test' | 'review' | 'done' | 'land' | 'sync' | 'retry' | 'archive' | 'unarchive' | 'cancel' | 'delete'
   | 'restore' | 'limits' | 'take-out' | 'take-back' | 'hand-over';
 
 export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; title: string; danger?: boolean }> = {
@@ -30,6 +33,7 @@ export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; t
   test: { label: 'Test', icon: 'test', title: 'Let an agent test the result' },
   review: { label: 'Review', icon: 'review', title: 'Let agents argue about the result; takes minutes' },
   done: { label: 'Done', icon: 'check', title: 'Accept the work, so that it lands and the task is done' },
+  land: { label: 'Land as chosen…', icon: 'shipping', title: 'Accept it, and land it as the workspace has chosen and not by the rule, this once' },
   sync: { label: 'Sync', icon: 'refresh', title: 'Bring the working copy up to date with the base branch' },
   retry: { label: 'Run again', icon: 'restore', title: 'Put it back in the backlog' },
   archive: { label: 'Archive', icon: 'archive', title: 'Take it off the board' },
@@ -43,7 +47,7 @@ export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; t
   delete: { label: 'Delete', icon: 'trash', title: 'Move it to the trash', danger: true },
 };
 
-type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'stop_reason' | 'landing' | 'commit_hashes' | 'merges' | 'shared'>;
+type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'stop_reason' | 'landing' | 'commit_hashes' | 'merges' | 'shared' | 'held'>;
 
 /** Whether an agent has a working copy for the task, with changes that are nowhere else. */
 export const hasWork = (task: Pick<Task, 'worktree_paths'>) => Object.keys(task.worktree_paths ?? {}).length > 0;
@@ -66,7 +70,7 @@ export function actionsFor(task: State): TaskAction[] {
   if (task.archived) return ['unarchive', 'delete'];
   // Somebody else goes on with it.
   if (task.kind === 'routine' || (task.shared?.left && !['done', 'cancelled'].includes(task.status))) return ['delete'];
-  const resume = !!task.session_id && (atLimit(task) ? 'limits' : 'resume');
+  const resume = task.held ? 'resume' : !!task.session_id && (atLimit(task) ? 'limits' : 'resume');
   const copy = hasWork(task);
   const undo = landedIn(task).length > 0 && 'take-back';
   const team = !!task.shared && 'hand-over';
@@ -74,7 +78,7 @@ export function actionsFor(task: State): TaskAction[] {
     backlog: ['start', 'plan', 'edit', team, 'delete'],
     in_progress: [team, 'cancel', 'delete'],
     committing: [canLeave(task) && 'take-out'],
-    waiting: [!waitsForHost(task) && 'done', resume, 'test', !!task.session_id && 'review', copy && 'sync', team, 'cancel', 'delete'],
+    waiting: [!waitsForHost(task) && 'done', !waitsForHost(task) && 'land', resume, 'test', !!task.session_id && 'review', copy && 'sync', team, 'cancel', 'delete'],
     failed: [resume, 'retry', copy && 'sync', team, 'cancel', 'delete'],
     done: ['archive', undo, 'retry', 'delete'],
     cancelled: ['retry', 'archive', undo, 'delete'],
@@ -93,7 +97,7 @@ export function mainActionFor(task: State): TaskAction | null {
   if (task.archived || task.kind === 'routine' || task.shared?.left) return null;
   switch (task.status) {
     case 'backlog': return 'start';
-    case 'waiting': return outOfBudget(task) && task.session_id ? 'limits' : waitsForHost(task) ? null : 'done';
+    case 'waiting': return task.held ? 'resume' : outOfBudget(task) && task.session_id ? 'limits' : waitsForHost(task) ? null : 'done';
     case 'failed': return !task.session_id ? 'retry' : atLimit(task) ? 'limits' : 'resume';
     default: return null;
   }
@@ -106,6 +110,13 @@ export function useTaskActions() {
   const ui = useUiStore();
   const config = useConfigStore();
   const waitsFor = useDependencies();
+  const rules = useRulesStore();
+
+  /** Whether a rule has the work land otherwise than the workspace has chosen, and has exceptions. */
+  const landsByRule = (task: State) => {
+    const { here } = rules;
+    return !!here && allows(here.rules, 'land') && Object.keys(task.worktree_paths ?? {}).some((folder) => here.lands?.[folder]);
+  };
 
   /** What the server needs to know, or null when the person changes their mind. */
   async function ask(task: Task, what: TaskAction): Promise<object | null> {
@@ -138,6 +149,11 @@ export function useTaskActions() {
         });
         return message === null ? null : { message: message.trim() };
       }
+      case 'land': {
+        const { organization, rules: { land } } = rules.here!;
+        const said = await excuse('land', 'Land it as the workspace has chosen?', `In ${organization} work lands ${LANDS[land!]}.`);
+        return said && { anyway: [said] };
+      }
       case 'take-back': return agreed({
         title: 'Take this work back?',
         message: `A new task undoes what “${taskName(task)}” has changed in ${landedIn(task).map(basename).join(' and ')}, and lands like other work. `
@@ -164,13 +180,15 @@ export function useTaskActions() {
   }
 
   /** Accepts the work, or shows what the person looks at before it is accepted. */
-  async function accept(task: Task, body: { message?: string }): Promise<void> {
-    try {
-      await api('POST', inWorkspace(`/tasks/${task.id}/done`), body);
-    } catch (e) {
-      if (!(e instanceof ApiError && e.code === 'task_look_first')) throw e;
-      ui.lookFirst = { task: task.id, files: e.details.files as LookFile[], ...body };
-    }
+  async function accept(task: Task, body: Excused<{ message?: string }>): Promise<void> {
+    await orAnyway(async (b) => {
+      try {
+        await api('POST', inWorkspace(`/tasks/${task.id}/done`), b);
+      } catch (e) {
+        if (!(e instanceof ApiError && e.code === 'task_look_first')) throw e;
+        ui.lookFirst = { task: task.id, files: e.details.files as LookFile[], body: b };
+      }
+    }, body);
   }
 
   const shown = (task: Task, patch: object) => tasks.send(task.id, api<Task>('PATCH', inWorkspace(`/tasks/${task.id}`), patch));
@@ -187,7 +205,7 @@ export function useTaskActions() {
         ui.handOverTaskId = task.id;
         return undefined;
       case 'restore': return shown(task, { deleted: false });
-      case 'start': return shown(task, { status: 'in_progress' });
+      case 'start': return orAnyway((b) => shown(task, b), { status: 'in_progress' });
       case 'retry': return shown(task, { status: 'backlog' });
       case 'cancel': return shown(task, { status: 'cancelled' });
       case 'archive': return shown(task, { archived: true });
@@ -195,13 +213,13 @@ export function useTaskActions() {
       case 'delete':
         await api('DELETE', inWorkspace(`/tasks/${task.id}`));
         return tasks.remove(task.id);
-      case 'done': return accept(task, body);
+      case 'done': case 'land': return accept(task, body);
       case 'take-back': {
         const made = await api<Task>('POST', inWorkspace(`/tasks/${task.id}/take-back`));
         tasks.put(made);
         return made;
       }
-      default: return api('POST', inWorkspace(`/tasks/${task.id}/${what}`), body);
+      default: return orAnyway((b) => api('POST', inWorkspace(`/tasks/${task.id}/${what}`), b), body);
     }
   };
   const options = { failed: 'Nothing was changed.', key: (task: Task) => task.id };
@@ -222,6 +240,7 @@ export function useTaskActions() {
 
   /** What can be done with the task on this computer. */
   const offered = (task: State & Pick<Task, 'id'>) => actionsFor(task).filter((a) => {
+    if (a === 'land') return landsByRule(task);
     if (a === 'take-back') return !takenBackBy(task, tasks.tasks);
     return a !== 'review' || config.server?.review_supported !== false;
   });
