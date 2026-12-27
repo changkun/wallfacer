@@ -12,7 +12,7 @@ Read the first two pages in order. After that, read the page of the part you wan
 4. [Data and Storage](data-and-storage.md): what is stored about a task, in which files, how long, and how old files are brought up to date.
 5. [Working Copies and Git](git-worktrees.md): how a task gets its own copy of the project, and how its work is committed and merged.
 6. [Preview](preview.md): how the app of a task is started, how its page is found, and what the page may do.
-7. [Shipping and GitHub](shipping.md): how work goes through pull requests and into releases, and what the server asks GitHub.
+7. [Shipping and GitHub](shipping.md): how work goes through pull requests and into releases, what the server asks GitHub, and how a task begins with an issue.
 8. [Agents, Fleets and Harnesses](agent-graph-runtime.md): how an agent program is started and read, and how several agents share a task.
 9. [Automation](automation.md): what the server does with tasks by itself, and what makes it stop.
 10. [Schedule](schedule.md): the events of the person, the calendars they are read from, what is planned for them, and how a reminder reaches them.

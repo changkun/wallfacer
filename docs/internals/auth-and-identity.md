@@ -91,6 +91,17 @@ The connection to GitHub is apart from every sign-in. It belongs to the person a
 
 A failed request has one meaning (`internal/github/errors.go`), and `failGitHub` in `internal/handler/github.go` gives each its sentence. `internal/github/githubtest` is a GitHub for tests.
 
+## Linear
+
+`linear.Connection` holds the personal key of the same person, with the name that Linear gives for it and the address of the workspace of Linear that it is for. A key works in one of them. There is no sign-in with OAuth, because that needs an app with a secret, which a program on a computer cannot keep.
+
+- **`Connect` tries the key** before it is kept, so a wrong one is refused in the field. It is sent as it is in `Authorization`, without "Bearer".
+- **It is kept** by an `envconfig.Secret` of the name `linear`, as the tokens of GitHub are, and is in no answer, no log and no [backup](data-and-storage.md).
+- **A key that Linear refuses has ended.** The connection says so until another one is entered, and asks nothing more with it.
+- **After a 429** it sends nothing until the time in `Retry-After` is over.
+
+`internal/linear` knows only the API, one GraphQL request for each question. `linearFailure` in `internal/handler/linear.go` gives each kind of error its sentence, and `internal/linear/lineartest` is a Linear for tests.
+
 ## Coordination
 
 People who work on the same repository can comment on each other's specs from their own computers. A central server, the coordinator, passes the comments on. `wallfacer run` holds one outgoing WebSocket connection to it.

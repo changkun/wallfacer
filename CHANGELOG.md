@@ -240,18 +240,27 @@ committed: the commit log already holds that.
 
 ### Issues
 
-- A new task can begin with an issue on GitHub. **From an issue** below the text lists the
-  open ones, yours first, and finds any other by its number or address. You read
-  the text of the issue and change it before an agent gets it.
+- A new task can begin with an issue on GitHub or in Linear. **From an issue** below the text
+  lists the open ones of both, yours first, and finds any other by its number, its name such
+  as `ENG-123`, or its address. You read the text of the issue and change it before an agent
+  gets it.
 
-- GitHub closes the issue when the work is on the default branch, unless you switch that
-  off. An open task links to its issue.
+- The issue is closed when the work is on the default branch, unless you switch that off.
+  GitHub does it by itself. In Linear, Wallfacer does it under your name, and tries again
+  when Linear cannot be reached. An open task links to its issue and says when one in Linear
+  stays open, and why.
 
-- The app of the connection needs the permission **Issues: Read-only**. If you use an app
+- **Settings › Linear** connects your account with a personal key. The settings of a
+  workspace choose the teams whose issues it offers.
+
+- The app of the connection to GitHub needs the permission **Issues: Read-only**. If you use an app
   of your own, add it in the settings of the app on GitHub.
 
-- API: `…/issues` lists the issues, `…/issues/text?url=` has the text for a task, and `about`
-  of `PATCH …/tasks/{id}` changes what a task in the backlog is for. The state of a workspace
+- API: `…/issues` lists the issues, with those that could not be read in `unread`.
+  `…/issues/text` has the text for a task, by `url` or by `name`. `about` of
+  `PATCH …/tasks/{id}` changes what a task in the backlog is for; its `tracker` is `github` or
+  `linear`. `issue_outcome` of a task is what became of its issue in Linear. `/api/linear`
+  has the connection, and `linear_teams` of a workspace its teams. The state of a workspace
   has the addresses of its repositories in `github`, in place of `on_github`.
 
 ### Files for an agent

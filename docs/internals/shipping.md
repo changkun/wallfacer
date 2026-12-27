@@ -7,6 +7,7 @@ How the server follows accepted work until its users have it: through a pull req
 | `internal/shipping` | Puts together what git, the tasks and the host say. Decides what holds work up, what is sent to an agent and what may be merged. It starts nothing. |
 | `internal/github` | The connection of the person, one question about a whole branch, and single actions on pull requests and checks |
 | `internal/pullreview` | Has two agents read a pull request, and keeps what they found. It knows git and a prompt, and neither the board nor the host. |
+| `internal/issues`, `internal/linear` | What a task needs of a place with issues, and Linear as one of them, see [A Task for an Issue](#a-task-for-an-issue) |
 | `internal/release` | Reads the releases from the tags, and makes one |
 | `internal/production` | Asks the sources of a workspace what is wrong in production, and keeps what they said. It knows no tasks. |
 | `internal/runner` | Lands work, also through a pull request, and takes it back |
@@ -84,13 +85,35 @@ If the repository wants the newest commit of the branch in each pull request, `S
 
 ## A Task for an Issue
 
-`internal/github/issues.go` reads issues, `internal/shipping/issue.go` makes the prompt and the closing line, and `internal/handler/issues.go` has the two routes. `Task.About` is what the task is for: its kind (an issue, or an [error](#what-comes-back-from-production)), the repository, the number, the title and the address. A client sends it with the task, so `checkAbout` reads it like any other input.
+`internal/issues` says what a task needs of a place where people keep what there is to do. `Tracker` lists the open issues of a source, reads one, and knows the addresses of its pages. `github.Tracker` and `linear.Connection` are trackers. Their errors are of the kinds in `internal/issues`, so that `internal/handler/issues.go`, which has the two routes, need not know which one answers.
 
-- **What people wrote is quoted.** `AboutIssue` puts `> ` before every line that comes from GitHub, so that no line can pass for one of the person or for the end of the quote. It takes 32 KB of the text and the newest 16 KB of the comments. The person sees all of it in the form before an agent does. No route makes a task out of an issue by itself.
-- **The closing line is written late.** `Closing` compares the repository of the issue with the one that the work lands in, and the branch with the default branch there. For a pull request the line is in its text (`PullText`). For any other way `sayWhatItCloses` puts it into the last commit, after the work was put on the newest commit of the branch and before the check of the workspace runs, so what is checked is what lands. If a commit of the work has the line already, nothing is changed. A landing that is tried again therefore writes it once.
-- **Another repository is never named.** Work in one repository does not mention an issue of another, because those who read the first may not be allowed to know the second.
+| | GitHub | Linear |
+|---|---|---|
+| Source | A repository, `owner/name` | The key of a team, `ENG` |
+| Name of an issue | Its number, `12` | `ENG-123` |
+| Which sources a workspace has | The repositories that its folders come from | `linear_teams` of the workspace, or all teams of the person |
+| Who closes an issue | GitHub, by a line in the commits | The watcher `issues`, by a request (`issues.Closer`) |
 
-GitHub answers the question for issues with pull requests among them, and with 403 or 404 when the app of the connection may not read issues. The list says which repositories could not be read, and fails only when none could.
+`issuePlaces` puts the trackers of a workspace together. A further tracker is a package with a connection, an entry there, and a value of `store.Tracker` that `namesIssue` can check.
+
+`Task.About` is what the task is for: its kind (an issue, or an [error](#what-comes-back-from-production)), the tracker, the source, the name, the title and the address. An issue without a tracker is on GitHub. A client sends it with the task, so `checkAbout` reads it like any other input.
+
+- **What people wrote is quoted.** `issues.Prompt` puts `> ` before every line that comes from a tracker, so that no line can pass for one of the person or for the end of the quote. It takes 32 KB of the text and the newest 16 KB of the comments. The person sees all of it in the form before an agent does. No route makes a task out of an issue by itself.
+- **One tracker does not hold up the other.** The list has what could be read, and names in `unread` what could not, with the reason. It fails only when nothing could be read. A tracker that the person has not connected is not named beside another one.
+- **An address counts for the workspace of Linear that the key is for.** Two of them can have an issue of the same name, and the key would read the wrong one.
+
+### Closing It
+
+**On GitHub** the commits say it. `shipping.Closing` compares the repository of the issue with the one that the work lands in, and the branch with the default branch there. For a pull request the line is in its text (`PullText`). For any other way `sayWhatItCloses` puts it into the last commit, after the work was put on the newest commit of the branch and before the check of the workspace runs, so what is checked is what lands. If a commit of the work has the line already, nothing is changed. A landing that is tried again therefore writes it once. Work in one repository does not mention an issue of another, because those who read the first may not be allowed to know the second.
+
+**In Linear** the watcher `issues` (`internal/handler/automation_issues.go`) does it, once for each landing.
+
+- **What is left to do is kept with the task.** One that is done says that its issue is open (`Task.LeavesIssueOpen`) until it has an `IssueOutcome`: closed, or why not. There is no list beside it that could be lost with a restart. When the task goes on after it was done, the outcome goes, and the next landing gets its own.
+- **One question covers every way to land**: does the default branch at the remote have the work (`shipping.IsOnDefaultBranches`)? After a push and after a merge it does at once, and after a landing on this computer when somebody has pushed the branch. In several repositories all have to have it. A target that is not the default branch never counts, as on GitHub.
+- **A refusal that stays ends it.** The kinds of errors that only a person can change (`isRefusedForGood`), among them a missing key, become the sentence of the outcome. After any other error the next look asks again. `Closer.Close` leaves an issue alone that is closed, so it does no harm when the answer to the first request was lost.
+- **The board stays open for it** until a day after the landing. After that it is looked for again when somebody opens the workspace.
+
+GitHub answers the question for issues with pull requests among them, and with 403 or 404 when the app of the connection may not read issues.
 
 ## Taking Work Back
 
