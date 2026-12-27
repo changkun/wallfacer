@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/issues"
 	"latere.ai/x/wallfacer/internal/release"
 )
 
@@ -209,7 +210,7 @@ func sayReview(r github.Review) string {
 	}
 	said := []string{r.Author + " " + does + ":"}
 	if text := strings.TrimSpace(r.Text); text != "" {
-		said = append(said, quoted(text))
+		said = append(said, issues.Quote(text))
 	}
 	for _, c := range r.Comments {
 		if c.Resolved {
@@ -219,9 +220,7 @@ func sayReview(r github.Review) string {
 		if c.Line > 0 {
 			place += fmt.Sprintf(", line %d", c.Line)
 		}
-		said = append(said, "On "+place+":", quoted(strings.TrimSpace(c.Text)))
+		said = append(said, "On "+place+":", issues.Quote(strings.TrimSpace(c.Text)))
 	}
 	return strings.Join(said, "\n\n")
 }
-
-func quoted(text string) string { return "> " + strings.ReplaceAll(text, "\n", "\n> ") }

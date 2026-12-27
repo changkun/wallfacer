@@ -57,7 +57,7 @@ func (c *Connection) Submission(ctx context.Context, repo Repo, number int) (Sub
 	}
 	p := answer.Repository.Pull
 	return Submission{
-		Repo: repo, Number: number, Title: p.Title, URL: p.URL, Author: p.Author.name(), Text: lineEnds.Replace(p.Body),
+		Repo: repo, Number: number, Title: p.Title, URL: p.URL, Author: p.Author.name(), Text: strings.ReplaceAll(p.Body, "\r\n", "\n"),
 		Head: p.Head, Target: p.Target, State: PullState(strings.ToLower(p.State)), Mine: p.Mine,
 	}, nil
 }

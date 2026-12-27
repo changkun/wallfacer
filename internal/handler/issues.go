@@ -6,6 +6,7 @@ package handler
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
@@ -16,6 +17,7 @@ import (
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/issues"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -35,9 +37,9 @@ var (
 // issueFailure returns the answer for a question about issues that GitHub refused.
 func issueFailure(err error) failure {
 	switch {
-	case errors.Is(err, github.ErrForbidden):
+	case errors.Is(err, issues.ErrForbidden):
 		return failIssuesForbidden
-	case errors.Is(err, github.ErrNotFound):
+	case errors.Is(err, issues.ErrNotFound):
 		return failIssueNotFound
 	}
 	return githubFailure(err)
@@ -74,11 +76,11 @@ func (b *Board) ListIssues(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failGitHubNotSetUp, nil)
 		return
 	}
-	var repos []github.Repo
+	var sources []string
 	for _, remote := range b.reposOnGitHub() {
-		repos = append(repos, remote.Repo)
+		sources = append(sources, remote.Repo.String())
 	}
-	answer, err := b.issuesIn(r.Context(), repos)
+	answer, err := issuesIn(r.Context(), github.Tracker{Connection: b.github}, sources)
 	if err != nil {
 		fail(w, r, issueFailure(err), err)
 		return
@@ -111,27 +113,31 @@ func (b *Board) pagesOnGitHub() []string {
 	return pages
 }
 
-// issuesIn asks for the issues of several repositories at once. It fails when none could be
-// read.
-func (h *Handler) issuesIn(ctx context.Context, repos []github.Repo) (issueList, error) {
-	answers, errs := make([][]github.Issue, len(repos)), make([]error, len(repos))
+// issuesIn asks for the issues of several sources of a tracker at once. It fails when none
+// could be read.
+func issuesIn(ctx context.Context, tracker issues.Tracker, sources []string) (issueList, error) {
+	answers, errs := make([][]issues.Issue, len(sources)), make([]error, len(sources))
 	var asking sync.WaitGroup
-	for i, repo := range repos {
-		asking.Go(func() { answers[i], errs[i] = h.github.Issues(ctx, repo) })
+	for i, source := range sources {
+		asking.Go(func() { answers[i], errs[i] = tracker.Open(ctx, source) })
 	}
 	asking.Wait()
 	all := issueList{Issues: []issueNote{}, Unread: []string{}}
-	for i, repo := range repos {
+	for i, source := range sources {
 		if errs[i] != nil {
-			all.Unread = append(all.Unread, repo.String())
+			all.Unread = append(all.Unread, source)
 		}
 		for _, issue := range answers[i] {
+			number, err := strconv.Atoi(issue.ID)
+			if err != nil {
+				return issueList{}, fmt.Errorf("the issue %s of %s has no number: %w", issue.ID, source, err)
+			}
 			all.Issues = append(all.Issues, issueNote{
-				Repository: repo.String(), Number: issue.Number, Title: issue.Title, URL: issue.URL, Author: issue.Author, Mine: issue.Mine, UpdatedAt: issue.UpdatedAt,
+				Repository: source, Number: number, Title: issue.Title, URL: issue.URL, Author: issue.Author, Mine: issue.Mine, UpdatedAt: issue.UpdatedAt,
 			})
 		}
 	}
-	if len(repos) > 0 && len(all.Unread) == len(repos) {
+	if len(sources) > 0 && len(all.Unread) == len(sources) {
 		return issueList{}, errs[0]
 	}
 	slices.SortStableFunc(all.Issues, func(x, y issueNote) int {
@@ -179,15 +185,16 @@ func (b *Board) GetIssueText(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failGitHubNotSetUp, nil)
 		return
 	}
-	repo, number, ok := b.github.IssueAt(r.URL.Query().Get("url"))
+	tracker := github.Tracker{Connection: b.github}
+	ref, ok := tracker.At(r.URL.Query().Get("url"))
 	if !ok {
 		fail(w, r, failIssueAddress, nil)
 		return
 	}
-	issue, err := b.github.Issue(r.Context(), repo, number)
+	text, err := tracker.Read(r.Context(), ref)
 	if err != nil {
 		fail(w, r, issueFailure(err), err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, issueText{About: shipping.ForIssue(issue), Prompt: shipping.AboutIssue(issue)})
+	httpjson.Write(w, http.StatusOK, issueText{About: shipping.ForIssue(text), Prompt: issues.Prompt(text)})
 }

@@ -5,22 +5,48 @@ package github
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"latere.ai/x/wallfacer/internal/issues"
 )
 
-// An Issue is one of a repository, as a list shows it.
-type Issue struct {
-	Number    int
-	Title     string
-	URL       string
-	Author    string
-	Mine      bool // the person who asks is to do it
-	UpdatedAt time.Time
+// Tracker is a connection as the place where people keep what there is to do. A source is a
+// repository, as "owner/name", and the ID of an issue its number.
+type Tracker struct{ *Connection }
+
+// kindsOfErrors has what the errors of this package are to those who ask a tracker.
+var kindsOfErrors = []struct{ of, kind error }{
+	{ErrNoApp, issues.ErrNotConnected},
+	{ErrNotConnected, issues.ErrNotConnected},
+	{ErrUnauthorized, issues.ErrEnded},
+	{ErrForbidden, issues.ErrForbidden},
+	{ErrNotFound, issues.ErrNotFound},
+	{ErrRateLimited, issues.ErrLimited},
+}
+
+// asTracker says of an error what it is to those who ask a tracker.
+func asTracker(err error) error {
+	for _, k := range kindsOfErrors {
+		if errors.Is(err, k.of) {
+			return fmt.Errorf("%w: %w", k.kind, err)
+		}
+	}
+	return err
+}
+
+// repoOf returns the repository that a source names.
+func repoOf(source string) (Repo, error) {
+	owner, name, ok := strings.Cut(source, "/")
+	if !ok {
+		return Repo{}, fmt.Errorf("%q names no repository: %w", source, ErrNotFound)
+	}
+	return Repo{Owner: owner, Name: name}, nil
 }
 
 const issuesQuery = `query($owner: String!, $name: String!) {
@@ -32,9 +58,9 @@ const issuesQuery = `query($owner: String!, $name: String!) {
 	}
 }`
 
-// Issues returns the 100 open issues of a repository that changed last, the newest
-// change first. Pull requests are none of them.
-func (c *Connection) Issues(ctx context.Context, repo Repo) ([]Issue, error) {
+// Open returns the 100 open issues of a repository that changed last, the newest change
+// first. Pull requests are none of them.
+func (t Tracker) Open(ctx context.Context, source string) ([]issues.Issue, error) {
 	var answer struct {
 		Viewer     account `json:"viewer"`
 		Repository *struct {
@@ -52,48 +78,30 @@ func (c *Connection) Issues(ctx context.Context, repo Repo) ([]Issue, error) {
 			} `json:"issues"`
 		} `json:"repository"`
 	}
-	err := c.graph(ctx, issuesQuery, map[string]any{"owner": repo.Owner, "name": repo.Name}, &answer)
+	repo, err := repoOf(source)
+	if err == nil {
+		err = t.graph(ctx, issuesQuery, map[string]any{"owner": repo.Owner, "name": repo.Name}, &answer)
+	}
 	if err == nil && answer.Repository == nil {
 		err = ErrNotFound
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read the issues of %s: %w", repo, err)
+		return nil, fmt.Errorf("read the issues of %s: %w", source, asTracker(err))
 	}
-	issues := make([]Issue, 0, len(answer.Repository.Issues.Nodes))
+	found := make([]issues.Issue, 0, len(answer.Repository.Issues.Nodes))
 	for _, n := range answer.Repository.Issues.Nodes {
-		issues = append(issues, Issue{
-			Number: n.Number, Title: n.Title, URL: n.URL, Author: n.Author.name(), UpdatedAt: n.UpdatedAt,
+		found = append(found, issues.Issue{
+			Ref: issues.Ref{Source: source, ID: strconv.Itoa(n.Number)}, Title: n.Title, URL: n.URL, Author: n.Author.name(), UpdatedAt: n.UpdatedAt,
 			Mine: slices.Contains(n.Assignees.Nodes, answer.Viewer),
 		})
 	}
-	return issues, nil
-}
-
-// An IssueText is all that people have written in an issue.
-type IssueText struct {
-	Repo   Repo
-	Number int
-	Title  string
-	URL    string
-	// Posts are the text of the issue, and then the newest comments, oldest first.
-	Posts []Post
-	// Earlier is how many comments there are before those.
-	Earlier int
-}
-
-// A Post is what one person has written.
-type Post struct {
-	Author string
-	Text   string
-	// Known reports that the author belongs to the repository. Everybody can write in the
-	// issues of a public one.
-	Known bool
+	return found, nil
 }
 
 const issueQuery = `query($owner: String!, $name: String!, $number: Int!) {
 	repository(owner: $owner, name: $name) {
 		issue(number: $number) {
-			number title url body authorAssociation author { login }
+			title url body authorAssociation author { login }
 			comments(last: 20) { totalCount nodes { body authorAssociation isMinimized author { login } } }
 		}
 	}
@@ -106,22 +114,18 @@ type postNode struct {
 	Author      *account `json:"author"`
 }
 
-// lineEnds leaves one sign for the end of a line, so that a text can be quoted line by line.
-var lineEnds = strings.NewReplacer("\r\n", "\n", "\r", "\n")
-
-func (n postNode) post() Post {
+func (n postNode) post() issues.Post {
 	known := n.Association == "OWNER" || n.Association == "MEMBER" || n.Association == "COLLABORATOR"
-	return Post{Author: n.Author.name(), Text: lineEnds.Replace(n.Body), Known: known}
+	return issues.Post{Author: n.Author.name(), Text: n.Body, Known: known}
 }
 
-// Issue returns what is written in an issue, which can be a closed one.
-func (c *Connection) Issue(ctx context.Context, repo Repo, number int) (IssueText, error) {
+// Read returns what is written in an issue, which can be a closed one.
+func (t Tracker) Read(ctx context.Context, ref issues.Ref) (issues.Text, error) {
 	var answer struct {
 		Repository *struct {
 			Issue *struct {
-				Number int    `json:"number"`
-				Title  string `json:"title"`
-				URL    string `json:"url"`
+				Title string `json:"title"`
+				URL   string `json:"url"`
 				postNode
 				Comments struct {
 					Total int        `json:"totalCount"`
@@ -130,34 +134,41 @@ func (c *Connection) Issue(ctx context.Context, repo Repo, number int) (IssueTex
 			} `json:"issue"`
 		} `json:"repository"`
 	}
-	err := c.graph(ctx, issueQuery, map[string]any{"owner": repo.Owner, "name": repo.Name, "number": number}, &answer)
+	repo, err := repoOf(ref.Source)
+	number, notANumber := strconv.Atoi(ref.ID)
+	if err == nil && notANumber != nil {
+		err = fmt.Errorf("%q is no number: %w", ref.ID, ErrNotFound)
+	}
+	if err == nil {
+		err = t.graph(ctx, issueQuery, map[string]any{"owner": repo.Owner, "name": repo.Name, "number": number}, &answer)
+	}
 	if err == nil && (answer.Repository == nil || answer.Repository.Issue == nil) {
 		err = ErrNotFound
 	}
 	if err != nil {
-		return IssueText{}, fmt.Errorf("read the issue %s#%d: %w", repo, number, err)
+		return issues.Text{}, fmt.Errorf("read the issue %s: %w", ref, asTracker(err))
 	}
 	n := answer.Repository.Issue
-	issue := IssueText{Repo: repo, Number: n.Number, Title: n.Title, URL: n.URL, Posts: []Post{n.post()}, Earlier: n.Comments.Total - len(n.Comments.Nodes)}
+	text := issues.Text{Ref: ref, Title: n.Title, URL: n.URL, Posts: []issues.Post{n.post()}, Earlier: n.Comments.Total - len(n.Comments.Nodes)}
 	for _, comment := range n.Comments.Nodes {
 		if !comment.Minimized {
-			issue.Posts = append(issue.Posts, comment.post())
+			text.Posts = append(text.Posts, comment.post())
 		}
 	}
-	return issue, nil
+	return text, nil
 }
 
-// IssueAt returns the issue whose page is at an address. It is false for one that is not on
+// At returns the issue whose page is at an address. It is false for one that is not on
 // the GitHub of the connection, and for everything that is no issue.
-func (c *Connection) IssueAt(address string) (repo Repo, number int, ok bool) {
+func (t Tracker) At(address string) (issues.Ref, bool) {
 	u, err := url.Parse(address)
 	if err != nil {
-		return Repo{}, 0, false
+		return issues.Ref{}, false
 	}
 	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
-	if len(parts) != 4 || parts[2] != "issues" || !strings.EqualFold(u.Scheme+"://"+u.Host, c.app().url()) {
-		return Repo{}, 0, false
+	if len(parts) != 4 || parts[2] != "issues" || !strings.EqualFold(u.Scheme+"://"+u.Host, t.app().url()) {
+		return issues.Ref{}, false
 	}
-	number, err = strconv.Atoi(parts[3])
-	return Repo{Owner: parts[0], Name: parts[1]}, number, err == nil && number > 0
+	number, err := strconv.Atoi(parts[3])
+	return issues.Ref{Source: Repo{Owner: parts[0], Name: parts[1]}.String(), ID: strconv.Itoa(number)}, err == nil && number > 0
 }
