@@ -217,9 +217,11 @@ func tidyRepository(name string) (string, error) {
 	name, all := strings.CutSuffix(name, "/*")
 	name = coordinator.NormalizeRemoteURL(name)
 	parts := strings.Split(name, "/")
-	// All repositories of a host belong to nobody. An owner of an organization cannot make
-	// rules for them.
-	if len(name) > longestRepository || len(parts) < 3 && !(all && len(parts) == 2) || slices.Contains(parts, "") || strings.ContainsAny(name, "* \t\n") {
+	fewest := 3 // the host, who has the repository, and its name
+	if all {
+		fewest = 2 // all of somebody, and never all of a host, which belong to nobody
+	}
+	if len(name) > longestRepository || len(parts) < fewest || slices.Contains(parts, "") || strings.ContainsAny(name, "* \t\n") {
 		return "", ErrRepository
 	}
 	if all {

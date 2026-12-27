@@ -108,5 +108,5 @@ func (t *Task) LacksReview(under rules.Rules, byPerson bool) bool {
 	if under.Review != rules.ByAgent || t.TakesBack != nil && t.SessionID == nil {
 		return false
 	}
-	return t.ReviewOutcome != ReviewClean && !(byPerson && t.ReviewOutcome == ReviewAttacks)
+	return t.ReviewOutcome != ReviewClean && (!byPerson || t.ReviewOutcome != ReviewAttacks)
 }

@@ -69,7 +69,7 @@ func pattern(path string) *regexp.Regexp {
 		p.WriteString("(?:.*/)?")
 	}
 	for rest := strings.Trim(path, "/"); rest != ""; {
-		part, is := 1, ""
+		part, is := 1, "[^/]" // which is what a ? stands for
 		switch {
 		case strings.HasPrefix(rest, "**/"):
 			part, is = 3, "(?:.*/)?"
@@ -78,7 +78,6 @@ func pattern(path string) *regexp.Regexp {
 		case rest[0] == '*':
 			is = "[^/]*"
 		case rest[0] == '?':
-			is = "[^/]"
 		default:
 			if part = strings.IndexAny(rest, "*?"); part < 0 {
 				part = len(rest)

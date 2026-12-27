@@ -95,7 +95,7 @@ func (l ledger) in(org, month string) entry {
 			return e
 		}
 	}
-	return entry{Spending: Spending{Month: month}}
+	return entry{Month: month}
 }
 
 // with returns the ledger with another entry for a month, and without those that are too old.
