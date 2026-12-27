@@ -19,6 +19,9 @@ type AnswerTurn struct {
 	Folders  []string // whose work it is about
 	Activity store.SandboxActivity
 	Prompt   string
+	// Second has the account answer that takes over for the usual one, when there is such an
+	// account. It is for a second opinion, because another model has other blind spots.
+	Second bool
 }
 
 // An Answer is what an agent said that had no tools.
@@ -47,7 +50,7 @@ func (r *Runner) Answer(ctx context.Context, turn AnswerTurn) (Answer, error) {
 		}
 	}()
 	out, err := r.ask(ctx, r.settings().ChoiceFor(turn.Activity), agentRun{
-		role: string(turn.Activity), prompt: turn.Prompt, dir: empty, anywhere: true, folders: turn.Folders, need: harness.Need{Toolless: true}, alone: true,
+		role: string(turn.Activity), prompt: turn.Prompt, dir: empty, anywhere: true, folders: turn.Folders, need: harness.Need{Toolless: true}, alone: true, second: turn.Second,
 		labels: map[string]string{"wallfacer.task.activity": string(turn.Activity)},
 	})
 	if err != nil {

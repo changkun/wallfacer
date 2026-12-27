@@ -208,6 +208,9 @@ func (r *Runner) ask(ctx context.Context, chosen harness.Choice, run agentRun) (
 	run.name = "wallfacer-" + run.role + "-" + uuid.NewString()[:8]
 	run.computer = r.Computer(run.folders...)
 	on, _ := run.computer.For(chosen, run.need) // see runAgent
+	if _, _, other, ok := run.computer.Relief(on, run.need); run.second && ok {
+		on = other
+	}
 	if err := run.computer.Allows(harness.Pick{Harness: chosen.Harness}); err != nil && run.session != "" && on.Harness != chosen.Harness {
 		return nil, fmt.Errorf("%s: %w", run.role, err) // the one that takes its place does not know the session
 	}
@@ -242,6 +245,7 @@ type agentRun struct {
 	computer harness.Computer // which accounts may be used
 	need     harness.Need
 	alone    bool     // no other account takes over at a limit
+	second   bool     // starts with the account that would take over
 	writable []string // see harness.Request
 	env      map[string]string
 	labels   map[string]string

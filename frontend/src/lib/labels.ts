@@ -77,6 +77,7 @@ export const ACTIVITY: Record<SandboxActivity, string> = {
   commit_message: 'Commit message',
   'agent-session': 'Chat',
   note: 'Notes',
+  'pull-review': 'Reviews of pull requests',
 };
 
 /** Whose models agents run on. */

@@ -1950,6 +1950,24 @@ export interface ProgramToGet {
   page?: string;
 }
 
+/** A Reading is what agents have found in a pull request, or how far they are. */
+export interface PullReading {
+  /** the commit that they read */
+  head: string;
+  state: PullReadingState;
+  since: string;
+  /** Problem is why it failed, or why the findings of one that is done were not checked. */
+  problem?: AnswerProblem;
+  summary: string;
+  /** the worst first */
+  findings: ReviewFinding[] | null;
+  /** how many more did not stand the check */
+  refuted: number;
+}
+
+/** A State is how far the agents are with a pull request. */
+export type PullReadingState = 'checking' | 'done' | 'failed' | 'looking';
+
 /** A PullRef names the pull request that the work of a task is in. */
 export interface PullRef {
   /** what the host calls it in its API */
@@ -2180,6 +2198,20 @@ export interface ReviewComment {
   url: string;
 }
 
+/** A Finding is a fault that a change brings. */
+export interface ReviewFinding {
+  /** in the repository */
+  path: string;
+  /**
+   * Line is the number in the file as the change leaves it. It can be one that the change
+   * does not show, or 0 when it is about the file.
+   */
+  line: number;
+  title: string;
+  /** Markdown */
+  text: string;
+}
+
 /** reviewFork is one critic fork's ordered rounds. */
 export interface ReviewFork {
   index: number;
@@ -2387,7 +2419,7 @@ export interface RulesChange {
  * sandbox-per-activity configuration. Test, OversightTest, Review and Note are
  * usage-attribution-only values that appear in UsageBreakdown and turn logs.
  */
-export type SandboxActivity = 'agent-session' | 'commit_message' | 'implementation' | 'note' | 'oversight' | 'oversight-test' | 'refinement' | 'review' | 'test' | 'testing' | 'title';
+export type SandboxActivity = 'agent-session' | 'commit_message' | 'implementation' | 'note' | 'oversight' | 'oversight-test' | 'pull-review' | 'refinement' | 'review' | 'test' | 'testing' | 'title';
 
 /**
  * savedResponse answers a request that stored something and has nothing else to

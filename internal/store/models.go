@@ -192,6 +192,9 @@ const (
 	SandboxActivityReview SandboxActivity = "review"
 	// SandboxActivityNote is a usage-attribution-only activity for the write-up of a note.
 	SandboxActivityNote SandboxActivity = "note"
+	// SandboxActivityPullReview is a usage-attribution-only activity for the review of a pull
+	// request that no task has made.
+	SandboxActivityPullReview SandboxActivity = "pull-review"
 )
 
 // SandboxActivities lists activities that support per-activity sandbox routing.

@@ -210,6 +210,21 @@ func TestEdge_Answer(t *testing.T) {
 	}
 }
 
+// TestEdge_AnswerOfSecondAccount checks that a second opinion comes from the account that
+// takes over, and from the usual one where there is no other.
+func TestEdge_AnswerOfSecondAccount(t *testing.T) {
+	t.Parallel()
+	turn := runner.AnswerTurn{Activity: store.SandboxActivityPullReview, Prompt: request, Second: true}
+	b := newBench(t, nil, always(codexSays("from codex")))
+	if res, err := b.Answer(t.Context(), turn); err != nil || res.Text != "from codex" || b.harnesses() != "codex" {
+		t.Errorf("got %q, %v on %q, want codex alone", res.Text, err, b.harnesses())
+	}
+	b = newBench(t, nil, always(says("from claude")), func(c *runner.RunnerConfig) { delete(c.Binaries, harness.Codex) })
+	if res, err := b.Answer(t.Context(), turn); err != nil || res.Text != "from claude" {
+		t.Errorf("without another account: %q, %v", res.Text, err)
+	}
+}
+
 // sameFile reports whether two paths lead to the same place.
 func sameFile(a, b string) bool {
 	ra, _ := filepath.EvalSymlinks(a)
