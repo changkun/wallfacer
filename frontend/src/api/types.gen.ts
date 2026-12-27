@@ -2275,6 +2275,14 @@ export interface RuleException {
   reason: string;
 }
 
+/** A ruleHolder is who keeps people from doing what a rule is against. */
+export type RuleHolder = 'host' | 'unknown' | 'wallfacer';
+
+/** ruleHolders are the rules that a host can hold, and whether it does. */
+export interface RuleHolders {
+  holders: Record<string, RuleHolder> | null;
+}
+
 /** Land is how work for the main branch of a repository gets there. */
 export type RuleLand = 'pull' | 'pull_merged' | 'push';
 

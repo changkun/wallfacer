@@ -677,6 +677,11 @@ var Routes = []Route{
 		Tags:        []string{"shipping"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/rules/holders", Name: "GetRuleHolders",
+		Description: "Which of the rules of the organization the host of the repositories holds as well, among those that it can hold.",
+		Tags:        []string{"shipping"},
+	},
+	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/issues", Name: "ListIssues",
 		Description: "The open issues on GitHub of the repositories of the workspace, with the task that was made for each.",
 		Tags:        []string{"tasks"},

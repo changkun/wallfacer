@@ -1,7 +1,7 @@
 // What the rules of an organization change on the screens of a workspace.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { settingsWith } from '../../tests/models';
-import { aWorkspace, control, FakeStream, openWorkspace, press, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { alerts, aWorkspace, control, FakeStream, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
 import { underRules } from '../../tests/rules';
 import { aTask } from '../../tests/task';
 import type { Task, WorkspaceState } from '../api/types';
@@ -103,8 +103,8 @@ describe('a choice of the model', () => {
 });
 
 describe('the settings of a workspace', () => {
-  const settings = async (id: string) => {
-    serve({ 'GET /api/coordination/status': {}, 'GET /shipping/proposals': { proposals: [] } });
+  const settings = async (id: string, answer: unknown = { holders: {} }) => {
+    serve({ 'GET /api/coordination/status': {}, 'GET /shipping/proposals': { proposals: [] }, 'GET /rules/holders': answer });
     useWorkspacesStore().workspaces = ['one', 'two'].map((w) => aWorkspace(w, ['/srv/app', '/srv/tool']).workspace);
     await show(WorkspaceDialog, { pinia });
     useUiStore().editWorkspaceId = id;
@@ -119,6 +119,21 @@ describe('the settings of a workspace', () => {
     expect([...dialog.querySelectorAll('.rule-list li')].map(wordsOf)).toEqual([
       expect.stringMatching(/^Work lands by a pull request, without exception ?Work in app lands by a pull request, in place of what is chosen under Shipping\.$/), 'Each commit says who accepted it',
     ]);
+  });
+
+  it('say which of them GitHub holds as well', async () => {
+    underRules({ land: 'pull', review: 'person', owners_release: true, recorded: true });
+    const dialog = await settings('one', { holders: { land: 'host', review: 'wallfacer', release: 'unknown' } });
+    expect([...dialog.querySelectorAll('.rule-list li')].map((li) => li.querySelector('.row-help')?.textContent)).toEqual([
+      'GitHub holds it, too.', 'Only Wallfacer holds it. On GitHub people can do otherwise.', 'Whether GitHub holds it, too, is not known.', undefined,
+    ]);
+  });
+
+  it('say so when that cannot be loaded, and still have the rules', async () => {
+    underRules({ land: 'pull' });
+    const dialog = await settings('one', new Refusal(500, 'The server is busy.'));
+    expect(dialog.textContent).toContain('Work lands by a pull request');
+    expect(alerts().join()).toContain('Whether GitHub holds them, too, could not be loaded. The server is busy.');
   });
 
   it('do not have them for another workspace than the one that is open', async () => {

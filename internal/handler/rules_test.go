@@ -5,6 +5,7 @@ package handler_test
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -27,6 +28,7 @@ import (
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // aTeam is the organization that a server has joined, whose rules a test changes.
@@ -407,4 +409,50 @@ func TestRules_AreOnTheStream(t *testing.T) {
 	team.about = "github.com/acme/other"
 	team.says(t, rules.Rules{Land: rules.ByMerger})
 	next("null")
+}
+
+func TestRules_WhatTheHostHolds(t *testing.T) {
+	t.Parallel()
+	f := newShippingFixture(t, byItself)
+	team := f.follows(t, f.repo)
+	holds := func(want string) {
+		t.Helper()
+		if rec := f.do(http.MethodGet, "/rules/holders", ""); rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `{"holders":`+want+`}` {
+			t.Errorf("%d %s, want %s", rec.Code, rec.Body, want)
+		}
+	}
+	says := func(repository string) {
+		f.answers = map[string]any{"repository": map[string]any{"data": map[string]any{"repository": jsontext.Value(repository)}}}
+	}
+	all := rules.Rules{Land: rules.ByMerger, Review: rules.ByPerson, OwnersRelease: true, Alone: rules.AloneNothing, TaskCost: 5}
+	const tags = `"rulesets":{"nodes":[{"enforcement":"ACTIVE","conditions":{"refName":{"include":["refs/tags/v*"],"exclude":[]}},"rules":{"nodes":[{}]}}]}`
+	const approved = `"ref":{"rules":{"nodes":[{"type":"PULL_REQUEST","parameters":{"requiredApprovingReviewCount":1}}]}}`
+
+	holds(`{}`)
+	team.says(t, all)
+	says(`{` + approved + `,` + tags + `}`)
+	holds(`{"land":"host","release":"host","review":"host"}`)
+	says(`{"autoMergeAllowed":true,` + approved + `}`)
+	holds(`{"land":"wallfacer","release":"unknown","review":"host"}`)
+	team.says(t, rules.Rules{Land: rules.ByPull})
+	holds(`{"land":"host"}`)
+	// Nothing that a host has keeps anybody from a pull request.
+	team.says(t, rules.Rules{Land: rules.ByPush, Review: rules.ByAgent})
+	before := len(f.sent)
+	holds(`{}`)
+	if len(f.sent) != before {
+		t.Error("the host was asked for rules that it cannot hold")
+	}
+	team.says(t, all)
+	says(`{` + approved + `,` + tags + `}`)
+	holds(`{"land":"host","release":"host","review":"host"}`)
+	// Another repository of theirs is on a host that cannot be asked.
+	other := atHost(t)
+	_, err := f.m.Update(f.ws, func(ws *workspace.Workspace) { ws.Folders = append(ws.Folders, other) })
+	must(t, err)
+	_, err = team.book.Take("computer", rules.Given{Rules: rules.Rules{Repositories: []string{team.about, "github.com/acme/tally"}, Land: rules.ByPull}})
+	must(t, err)
+	holds(`{"land":"unknown"}`)
+	says(`{"ref":{"rules":{"nodes":[]}},` + tags + `}`)
+	holds(`{"land":"wallfacer"}`)
 }

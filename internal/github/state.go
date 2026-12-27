@@ -105,8 +105,7 @@ const stateQuery = `query($owner: String!, $name: String!, $branch: String!, $re
 		autoMergeAllowed
 		mergeQueue(branch: $branch) { id }
 		ref(qualifiedName: $ref) {
-			refUpdateRule { requiredApprovingReviewCount }
-			rules(first: 50) { nodes { type } }
+			` + branchRules + `
 			target { ... on Commit { history(first: 20) { nodes { oid ` + rollupFields + ` } } } }
 		}
 		pullRequests(baseRefName: $branch, states: OPEN, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) {
@@ -151,7 +150,10 @@ type branchNode struct {
 	} `json:"refUpdateRule"`
 	Rules struct {
 		Nodes []struct {
-			Type string `json:"type"`
+			Type       string `json:"type"`
+			Parameters struct {
+				Reviews int `json:"requiredApprovingReviewCount"`
+			} `json:"parameters"`
 		} `json:"nodes"`
 	} `json:"rules"`
 	Target struct {
@@ -176,6 +178,18 @@ func (b *branchNode) takesPullsOnly() bool {
 		}
 	}
 	return false
+}
+
+// approvals returns how many people have to approve a pull request.
+func (b *branchNode) approvals() int {
+	n := 0
+	if b.UpdateRule != nil && b.UpdateRule.Reviews != nil {
+		n = *b.UpdateRule.Reviews
+	}
+	for _, rule := range b.Rules.Nodes {
+		n = max(n, rule.Parameters.Reviews)
+	}
+	return n
 }
 
 type deploymentNode struct {
