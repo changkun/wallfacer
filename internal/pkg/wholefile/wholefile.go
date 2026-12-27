@@ -15,25 +15,31 @@ import (
 
 // Write writes a file. After a crash of the computer it can be empty, see [WriteSync].
 func Write(file string, content []byte, mode fs.FileMode) error {
-	return whenFree(func() error { return atomicfile.Write(file, content, mode) })
+	return whenFree(file, func() error { return atomicfile.Write(file, content, mode) })
 }
 
 // WriteJSON writes v as JSON that a person can read, like [Write].
 func WriteJSON(file string, v any, mode fs.FileMode) error {
-	return whenFree(func() error { return atomicfile.WriteJSON(file, v, mode) })
+	return whenFree(file, func() error { return atomicfile.WriteJSON(file, v, mode) })
 }
 
 // WriteSync writes a file that is there after a crash of the computer as well. It takes longer.
 func WriteSync(file string, content []byte, mode fs.FileMode) error {
-	return whenFree(func() error { return atomicfile.WriteSync(file, content, mode) })
+	return whenFree(file, func() error { return atomicfile.WriteSync(file, content, mode) })
 }
 
 // Read returns what is in a file that somebody replaces with this package.
 func Read(file string) ([]byte, error) {
-	return WhenFree(nil, func() ([]byte, error) { return os.ReadFile(file) })
+	return WhenFree(nil, func() ([]byte, error) {
+		defer toRead(file)()
+		return os.ReadFile(file)
+	})
 }
 
-func whenFree(write func() error) error {
-	_, err := WhenFree(nil, func() (struct{}, error) { return struct{}{}, write() })
+func whenFree(file string, write func() error) error {
+	_, err := WhenFree(nil, func() (struct{}, error) {
+		defer toWrite(file)()
+		return struct{}{}, write()
+	})
 	return err
 }
