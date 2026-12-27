@@ -300,7 +300,9 @@ func (r *Runner) CleanupWorktrees(taskID uuid.UUID, worktreePaths map[string]str
 
 // cleanupWorktrees is CleanupWorktrees for a caller that holds worktreeMu.
 func (r *Runner) cleanupWorktrees(t taskRecord, worktreePaths map[string]string, branchName string) {
-	defer t.span("worktree_cleanup", "worktree_cleanup")()
+	if _, err := t.read(); err == nil { // one that was deleted, or not made after all, has no timeline
+		defer t.span("worktree_cleanup", "worktree_cleanup")()
+	}
 	dir := filepath.Join(r.worktreesDir, t.id.String())
 	// Before git deletes the first of them, which fails on Windows while a program is in it.
 	r.previews.StopIn(dir)

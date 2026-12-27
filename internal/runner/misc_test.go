@@ -4,9 +4,11 @@
 package runner
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,6 +21,7 @@ import (
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -108,6 +111,39 @@ func TestCleanupWorktreesExported(t *testing.T) {
 
 	if _, err := os.Stat(worktreePath); !os.IsNotExist(err) {
 		t.Fatal("worktree should be removed after exported CleanupWorktrees")
+	}
+}
+
+// The timeline of a task ends when it is deleted or handed over. Its working copy goes
+// afterwards, and that is no fault to log.
+//
+// It is not parallel, because it stands in for the log of the package.
+func TestCleanupWorktrees_AfterTheTaskWasDeleted(t *testing.T) {
+	repo := NewRepo(t)
+	s, runner := setupTestRunner(t, []string{repo})
+	task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "work"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	worktrees, branch, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteTask(t.Context(), task.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	var log bytes.Buffer
+	was := logger.Runner
+	logger.Runner = slog.New(slog.NewTextHandler(&log, nil))
+	defer func() { logger.Runner = was }()
+
+	runner.CleanupWorktrees(task.ID, worktrees, branch)
+
+	if _, err := os.Stat(worktrees[repo]); !os.IsNotExist(err) {
+		t.Error("the working copy is still there:", err)
+	}
+	if log.Len() > 0 {
+		t.Errorf("the log says:\n%s", log.String())
 	}
 }
 
