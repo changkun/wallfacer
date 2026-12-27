@@ -9,11 +9,9 @@ import { useAction } from '../ui/action';
 import { isComposing } from '../ui/composing';
 import { isPath } from '../lib/paths';
 import { shortPath } from '../lib/workspaceName';
-import { api } from '../api/client';
-import type { TeamBoardHere, Workspace } from '../api/types';
+import type { Workspace } from '../api/types';
 import { shortRepository } from '../team/board';
-import { useOpenBoard } from '../team/openBoard';
-import { useResource } from '../ui/resource';
+import { useUnopenedBoards } from '../team/openBoard';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
@@ -47,19 +45,11 @@ const found = computed(() => {
     [workspaces.partsOf(w.id).label, ...w.folders, ...w.folders.map(shortPath)].some((t) => t.toLowerCase().includes(wanted)));
 });
 
-// Those of the team are a help here. Without a server, or while it is away, nothing is said about them.
-const teamBoards = useResource(async (signal) => (await api<{ boards: TeamBoardHere[] }>('GET', '/api/team/boards', undefined, signal)).boards);
+const { boards: unopened, open: openBoard } = useUnopenedBoards();
 const boards = computed(() => {
   const wanted = text.value.toLowerCase();
-  return (teamBoards.data.value ?? []).filter((b) => !b.workspace && [b.name, ...b.repositories].some((t) => t.toLowerCase().includes(wanted)));
+  return unopened.value.filter((b) => [b.name, ...b.repositories].some((t) => t.toLowerCase().includes(wanted)));
 });
-const openBoard = useOpenBoard();
-const opening = useAction((board: string) => openBoard(board), { failed: 'The board was not opened.' });
-function pickBoard(board: TeamBoardHere) {
-  emit('close');
-  if (board.missing.length) ui.openBoard = board;
-  else void opening.run(board.id);
-}
 
 const PATH = 'path';
 const CHOOSE = 'choose';
@@ -74,8 +64,10 @@ function run(what: string | undefined) {
   else if (what === CHOOSE) void choose();
   else if (what) {
     const board = boards.value.find((b) => b.id === what);
-    if (board) pickBoard(board);
-    else pick(workspaces.workspaces.find((w) => w.id === what)!);
+    if (board) {
+      emit('close');
+      openBoard(board);
+    } else pick(workspaces.workspaces.find((w) => w.id === what)!);
   }
 }
 

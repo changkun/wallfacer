@@ -17,6 +17,8 @@ import { parseFilter, tagFilter } from './taskFilter';
 // The person can go on with their own, so these come first.
 const byPlace = (a: Placed, b: Placed) => Number(!!a.team) - Number(!!b.team) || a.place - b.place || a.made - b.made;
 const byOrder = (a: Placed, b: Placed) => a.place - b.place || a.made - b.made;
+// The places of what the team shares and of the rest are not of one order.
+const sharedFirst = (a: Placed, b: Placed) => Number(!onTeam(a)) - Number(!onTeam(b)) || byOrder(a, b);
 const lastFirst = (a: Placed, b: Placed) => b.changed - a.changed;
 
 export const useBoardStore = defineStore('board', () => {
@@ -54,7 +56,7 @@ export const useBoardStore = defineStore('board', () => {
   function backlogOf(cards: Placed[]): Placed[] {
     const { value: order } = dropped;
     if (order) return cards.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-    return sortBacklog(cards.sort(byOrder), sort.value);
+    return sortBacklog(cards.sort(view.value ? sharedFirst : byOrder), sort.value);
   }
 
   const columns = computed<Record<ColumnId, Column<Placed>>>(() => {
@@ -94,8 +96,9 @@ export const useBoardStore = defineStore('board', () => {
       const after = before.findLast(onTeam);
       return moving.run(card.id, () => team.board!.ask('POST', `/tasks/${there}/move`, { after: (after && onTeam(after)) ?? '' }));
     }
-    order.forEach((id, position) => tasks.patch(id, { position }));
-    const after = before.findLast((c) => c.task)?.id ?? null;
+    const alone = (c: Placed) => !team.board || !onTeam(c);
+    order.filter((id) => alone(cards.get(id)!)).forEach((id, position) => tasks.patch(id, { position }));
+    const after = before.findLast(alone)?.id ?? null;
     return moving.run(card.id, () => tasks.send(card.id, api<Task>('POST', inWorkspace(`/tasks/${card.id}/move`), { after })));
   }
 

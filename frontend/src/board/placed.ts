@@ -12,8 +12,8 @@ export type Placed = { id: string; tags: string[]; place: number; made: number; 
   { task: Task; team?: undefined } | { task?: undefined; team: BoardTask }
 );
 
-const own = (task: Task): Placed => ({
-  id: task.id, tags: task.tags ?? [], place: task.position, made: instant(task.created_at), changed: instant(task.updated_at), task,
+const own = (task: Task, place = task.position): Placed => ({
+  id: task.id, tags: task.tags ?? [], place, made: instant(task.created_at), changed: instant(task.updated_at), task,
 });
 const ofTeam = (team: BoardTask): Placed => ({ id: team.id, tags: team.tags, place: team.position, made: instant(team.since), changed: instant(team.since), team });
 
@@ -24,7 +24,9 @@ export const columnOf = ({ task, team }: Placed): ColumnId => COLUMN_OF[(task ??
 
 /** All of them. A task that is on both sides has one card, that of this computer. */
 export function cardsOf(tasks: readonly Task[], view: SharedBoardView | undefined): Placed[] {
-  const mine = tasks.filter((t) => !isSystemRoutineCard(t)).map(own);
+  // The team says where one of its tasks stands, before the task here has heard of it.
+  const places = new Map(view?.tasks.map((t) => [t.id, t.position]));
+  const mine = tasks.filter((t) => !isSystemRoutineCard(t)).map((t) => own(t, places.get(t.shared?.id ?? '')));
   const here = new Set(mine.map(onTeam));
   // One that is here can be archived, and is not on the board then.
   return [...mine, ...(view?.tasks ?? []).filter((t) => !here.has(t.id) && t.carried !== 'here').map(ofTeam)];

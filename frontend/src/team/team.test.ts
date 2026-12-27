@@ -85,11 +85,12 @@ async function drop(title: string, into: string, at = 0) {
 
 describe('the board', () => {
   it('has the tasks of the workspace and those of the others, each once', async () => {
-    await open([linked('mine', { status: 'in_progress' }), linked('ours', { position: 1 }), aTask({ id: 'alone', title: 'alone', position: 9, created_at: hoursAgo(1) })], aView([
-      aBoardTask('mine', { id: 't-mine', owner: 'ada', carried: 'here', status: 'in_progress' }), aBoardTask('ours', { id: 't-ours', owner: 'ada', carried: 'here', position: 1 }),
+    await open([linked('mine', { status: 'in_progress' }), linked('ours', { position: 0 }), aTask({ id: 'alone', title: 'alone', position: 0, created_at: hoursAgo(1) })], aView([
+      aBoardTask('mine', { id: 't-mine', owner: 'ada', carried: 'here', status: 'in_progress' }), aBoardTask('ours', { id: 't-ours', owner: 'ada', carried: 'here', position: 3 }),
       aBoardTask('free', { position: 2 }), aBoardTask('hers', { owner: 'chen', status: 'in_progress' }), aBoardTask('put away', { owner: 'ada', carried: 'here', status: 'done' }),
     ]));
-    expect(titles('Backlog')).toEqual(['ours', 'free', 'alone']);
+    // The place of a task is that on the board of the team.
+    expect(titles('Backlog')).toEqual(['free', 'ours', 'alone']);
     expect(titles('In progress')).toEqual(['mine', 'hers']);
     expect(titles('Done')).toEqual([]);
     expect(wordsOf(card('ours'))).toContain('from Bo');
@@ -108,20 +109,26 @@ describe('the board', () => {
     expect(wordsOf(card('a'))).not.toContain('Only on this computer');
   });
 
-  it('changes the order for everybody', async () => {
+  it('changes the order for everybody, and has what is only here behind it', async () => {
     const moved = vi.fn(() => ({}));
-    await open([linked('ours', { position: 1 }), aTask({ id: 'alone', title: 'alone', position: 3 })], aView([
+    const { server } = await open([
+      linked('ours', { position: 1 }), aTask({ id: 'alone', title: 'alone', position: 0 }), aTask({ id: 'also', title: 'also', position: 1, created_at: hoursAgo(-1) }),
+    ], aView([
       aBoardTask('ours', { id: 't-ours', owner: 'ada', carried: 'here', position: 1 }), aBoardTask('free', { position: 2 }), aBoardTask('last', { position: 4 }),
-    ]), { 'POST /team/tasks/last/move': moved, 'POST /team/tasks/t-ours/move': moved, 'POST /tasks/alone/move': (_: never) => aTask({ id: 'alone', title: 'alone', position: 0 }) });
-    expect(titles('Backlog')).toEqual(['ours', 'free', 'alone', 'last']);
+    ]), { 'POST /team/tasks/last/move': moved, 'POST /team/tasks/t-ours/move': moved, 'POST /tasks/also/move': aTask({ id: 'also', title: 'also', position: 0 }) });
+    expect(titles('Backlog')).toEqual(['ours', 'free', 'last', 'alone', 'also']);
     await drop('last', 'Backlog', 1);
     expect(moved).toHaveBeenLastCalledWith({ after: 't-ours' }, expect.anything());
-    expect(titles('Backlog')).toEqual(['ours', 'last', 'free', 'alone']);
+    expect(titles('Backlog')).toEqual(['ours', 'last', 'free', 'alone', 'also']);
     await drop('ours', 'Backlog', 3);
     // The one before it is only here, and the server of the team does not know it.
     expect(moved).toHaveBeenLastCalledWith({ after: 'free' }, expect.anything());
     await drop('last', 'Backlog', 0);
     expect(moved).toHaveBeenLastCalledWith({ after: '' }, expect.anything());
+    // Those that are only here have an order of their own.
+    await drop('also', 'Backlog', 1);
+    expect(server.sent('POST /tasks/also/move')).toEqual([{ after: null }]);
+    expect(moved).toHaveBeenCalledTimes(3);
   });
 
   it('puts a card back that the server of the team did not move', async () => {
@@ -231,6 +238,7 @@ describe('a task on this computer', () => {
     const remarks = [{ id: 'r1', person: 'bo', name: 'Bo', sent: hoursAgo(1), text: 'Round to cents.' }];
     const { server } = await open(...both({ remarks }), { ...about('mine'), 'POST /tasks/mine/remarks': null }, '/board?task=mine');
     expect(wordsOf(dialog())).toContain('Round to cents.');
+    await press('Write to the team', dialog());
     await fill(field('Message to the team', dialog()), 'I will.');
     await press('Send', dialog());
     expect(server.sent('POST /tasks/mine/remarks')).toEqual([{ text: 'I will.' }]);
@@ -323,6 +331,15 @@ describe('the boards of the team', () => {
     expect(() => control(/^Open here/)).toThrow();
     await press(/^Site/);
     expect(server.sent('POST /api/team/boards/site/open')).toEqual([{ folders: [] }]);
+    expect(server.sent('POST /api/workspaces/two/open')).toHaveLength(1);
+  });
+
+  it('are offered where the person has no task of their own', async () => {
+    const complete = board({ repositories: ['git.example.com/acme/app'] });
+    const { server } = await open([], null, { ...answers, 'GET /api/team/boards': { boards: [complete, board({ id: 'other', name: 'Other', missing: ['git.example.com/acme/other'] })] } });
+    expect(says_()).toContain('Your team has the board Site for acme/app.');
+    expect(says_()).not.toContain('Other');
+    await press('Open it');
     expect(server.sent('POST /api/workspaces/two/open')).toHaveLength(1);
   });
 

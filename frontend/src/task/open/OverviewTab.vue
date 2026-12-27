@@ -77,7 +77,7 @@ const answer = computed(() => {
 
     <TeamNews v-if="task.shared" class="overview__news" :task="task" />
 
-    <TaskRemarks v-if="talks" class="overview__others" :task="task" @pass="toReply" />
+    <TaskRemarks v-if="talks" :class="task.remarks?.length ? 'overview__others' : 'overview__quietly'" :task="task" @pass="toReply" />
 
     <OpenSection v-if="answer" class="overview__answer" title="What the agent said" :note="answer.at ? ago(answer.at, now) : ''">
       <template #tools><CopyButton :text="answer.text" label="Copy the answer" word /></template>
@@ -117,6 +117,9 @@ const answer = computed(() => {
 }
 .overview > .overview__others {
   order: -2;
+}
+.overview > .overview__quietly {
+  order: 1;
 }
 .overview > .overview__news {
   order: -3;

@@ -17,6 +17,7 @@ describe('workspaceNames', () => {
       { id: '4', name: 'app', folders: ['/Users/me/a/server'] },
       { id: '5', name: 'app', folders: ['/srv/one', '/srv/two'] },
       { id: '6', name: 'app', folders: [] },
+      { id: '7', name: 'app', folders: ['/Users/me/a/app'], team_board: 'b' },
     ]);
     expect([...names.values()]).toEqual([
       { label: 'app', place: '~/a' },
@@ -25,6 +26,7 @@ describe('workspaceNames', () => {
       { label: 'app', place: '~/a/server' },
       { label: 'app', place: '/srv/one, /srv/two' },
       { label: 'app', place: '' },
+      { label: 'app', place: 'board of the team' },
     ]);
   });
 });

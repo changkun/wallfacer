@@ -28,7 +28,7 @@ const said = computed<Said[]>(() => remarks.value.map((r) => ({ id: r.id, name: 
 const ofOthers = computed(() => new Set(remarks.value.filter((r) => r.person).map((r) => r.id)));
 
 const words = computed(() => (props.task.shared
-  ? { label: 'Message to the team', placeholder: 'Write to the others about this task', readers: 'Everybody who sees this board reads it. The agent does not.' }
+  ? { label: 'Message to the team', placeholder: 'Write to the others about this task', readers: 'Everybody who sees this board reads it. The agent does not.', opener: 'Write to the team' }
   : { label: 'Answer to the others', placeholder: 'Answer', readers: 'Everybody in your organization sees it. The agent does not.' }));
 
 const replies = useReplyStore();
@@ -40,7 +40,7 @@ function pass(s: Said) {
 </script>
 
 <template>
-  <OpenSection title="What others say">
+  <OpenSection :title="task.shared ? 'Team' : 'What others say'">
     <RemarkThread
       v-bind="words" :task="task.id" :said="said" :send="(text) => api('POST', at, { text })"
     >

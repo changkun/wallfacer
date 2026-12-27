@@ -47,7 +47,7 @@ const choose = (board: string) => router.replace({ query: { board } });
       <div v-else class="team-none">
         <p>There is no board here that you can see.</p>
         <p class="team-none__how">
-          A board is for the members who can read its repositories. Connect your computer with <code>{{ command }}</code>: you see the boards whose repositories you have in yours.
+          A board is for the members who can read its repositories. Connect your computer with <code>{{ command }}</code>. You see the boards whose repositories are in a workspace on it.
           To share your own, open the settings of its workspace and press “Share…” there.
         </p>
       </div>

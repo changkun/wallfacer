@@ -33,6 +33,9 @@ watch(() => workspaces.activeId, (id, before) => {
 });
 
 const name = computed(() => workspaces.activeName || 'No workspace');
+// Beside the name there is no room for where it is, or whose.
+const label = computed(() => workspaces.partsOf(workspaces.activeId).label || name.value);
+const shared = computed(() => !!workspaces.workspaces.find((w) => w.id === workspaces.activeId)?.team_board);
 const connection = computed(() =>
   ({ ok: 'Connected', reconnecting: 'Connecting…', closed: 'Not connected' })[link.state]);
 </script>
@@ -43,8 +46,9 @@ const connection = computed(() =>
     :title="`${name} · ${connection}`" :aria-label="`Workspace: ${name}. ${connection}.`"
     aria-haspopup="dialog" :aria-expanded="open" @click="open = !open"
   >
-    <WorkspaceInitial :name="name" />
-    <span v-if="!collapsed" class="workspace-name">{{ name }}</span>
+    <WorkspaceInitial :name="label" />
+    <span v-if="!collapsed" class="workspace-name">{{ label }}</span>
+    <AppIcon v-if="!collapsed && shared" name="team" :size="13" />
     <span class="workspace-conn" :class="`workspace-conn--${link.state}`" :data-conn="link.state" />
     <AppIcon v-if="!collapsed" name="chevron-down" :size="12" />
   </button>

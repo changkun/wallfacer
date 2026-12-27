@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // What people said to each other about a task, and a field to say something. The slot
 // has what can be done with one of the messages.
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { ago, dateTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { useAction } from '../ui/action';
@@ -21,6 +21,8 @@ const props = defineProps<{
   /** Who reads what is written there. */
   readers: string;
   send: (text: string) => Promise<unknown>;
+  /** Has the field wait behind a button of this name, where it is not the first thing to do. */
+  opener?: string;
 }>();
 defineSlots<{ default?: (props: { of: Said }) => unknown }>();
 
@@ -40,6 +42,14 @@ const sending = useAction(async () => {
   // Something may have been written meanwhile.
   if (text.value === sent) text.value = '';
 }, { failed: 'The message was not sent.', inline: true });
+const field = ref<InstanceType<typeof MarkdownField> | null>(null);
+// What was begun is there again.
+const writes = ref(!props.opener || !!text.value);
+async function write() {
+  writes.value = true;
+  await nextTick();
+  field.value?.focus();
+}
 const problem = computed(() => (text.value.trim() ? '' : 'Write something first.'));
 function onKeydown(e: KeyboardEvent) {
   if (!matches('submit', e) || e.defaultPrevented) return;
@@ -68,13 +78,16 @@ function onKeydown(e: KeyboardEvent) {
         </template>
       </li>
     </ol>
-    <MarkdownField v-model="text" :rows="2" :label="label" :placeholder="placeholder">
-      <button type="button" class="btn sm thread__send" :disabled="!!problem || sending.busy()" :title="problem || hint('submit')" @click="sending.run()">
-        <AppIcon name="send" :size="12" /> {{ sending.busy() ? 'Sending…' : 'Send' }}
-      </button>
-    </MarkdownField>
-    <p v-if="sending.error.value" class="thread__error" role="alert">{{ sending.error.value }}</p>
-    <p v-else class="thread__readers">{{ readers }}</p>
+    <button v-if="!writes" type="button" class="btn ghost sm thread__write" :title="readers" @click="write">{{ opener }}</button>
+    <template v-else>
+      <MarkdownField ref="field" v-model="text" :rows="2" :label="label" :placeholder="placeholder">
+        <button type="button" class="btn sm thread__send" :disabled="!!problem || sending.busy()" :title="problem || hint('submit')" @click="sending.run()">
+          <AppIcon name="send" :size="12" /> {{ sending.busy() ? 'Sending…' : 'Send' }}
+        </button>
+      </MarkdownField>
+      <p v-if="sending.error.value" class="thread__error" role="alert">{{ sending.error.value }}</p>
+      <p v-else class="thread__readers">{{ readers }}</p>
+    </template>
   </div>
 </template>
 
@@ -87,6 +100,9 @@ function onKeydown(e: KeyboardEvent) {
 .thread__earlier {
   align-self: flex-start;
   margin-left: 20px;
+}
+.thread__write {
+  align-self: flex-start;
 }
 .thread__list {
   display: flex;
