@@ -50,6 +50,8 @@ var madeAgain = map[string]string{
 	"worktrees/t1/parser/main.go":           "package main",
 	"tmp/speech/x.wav":                      "x",
 	"instance-id":                           "this computer",
+	"rules.json":                            "of the organization",
+	"spent.json":                            "$5",
 	"calendars/read-google-1.json":          "events",
 	"data/0123456789abcdef/t1/.tmp-1234567": "half",
 	"before-restore-20260101-000000/a.json": "old",
@@ -363,6 +365,7 @@ func TestARestoreOnTheSameComputer(t *testing.T) {
 		"since-then.json":                     "x",
 		".env":                                "ANTHROPIC_API_KEY=secret-new\nWALLFACER_MAX_PARALLEL=1\nMY_PASSWORD=secret-mine\n",
 		"worktrees/t1/parser/main.go":         "package changed",
+		"spent.json":                          "$9",
 		"something-a-later-version-adds.json": "newer",
 	}
 	write(t, p.Config, later)
@@ -387,7 +390,7 @@ func TestARestoreOnTheSameComputer(t *testing.T) {
 
 	want := merged(kept, madeAgain, secrets, map[string]string{
 		".env.old": envText, ".env": "ANTHROPIC_API_KEY=secret-new\nWALLFACER_MAX_PARALLEL=7\nMY_PASSWORD=secret-mine\n",
-		"worktrees/t1/parser/main.go": "package changed",
+		"worktrees/t1/parser/main.go": "package changed", "spent.json": "$9",
 	})
 	// These went aside with the folder that they are in.
 	delete(want, "data/0123456789abcdef/t1/.tmp-1234567")
@@ -396,6 +399,7 @@ func TestARestoreOnTheSameComputer(t *testing.T) {
 
 	before := merged(kept, later)
 	delete(before, "worktrees/t1/parser/main.go")
+	delete(before, "spent.json")
 	delete(before, "prompts/title.tmpl")
 	before["data/0123456789abcdef/t1/.tmp-1234567"] = "half"
 	before["calendars/read-google-1.json"] = "events"

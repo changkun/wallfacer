@@ -45,6 +45,10 @@ func leftOut(name string, secrets bool) bool {
 	switch name {
 	case "worktrees", "tmp", "instance-id", folderlock.Name:
 		return true
+	// The rules are asked for again. The ledger only grows: an old one would take back what
+	// was spent since, and the same one on two computers would be counted once.
+	case "rules.json", "spent.json":
+		return true
 	case "server-api-key", "cookie-key", serverName:
 		return !secrets
 	}
