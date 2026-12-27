@@ -51,7 +51,7 @@ describe('a task that is dropped in another place', () => {
   const backlog = () => ['a', 'b', 'c', 'd'].map((id, position) => aTask({ id, position, tags: id === 'b' ? [] : ['ui'] }));
   const all = () => board.columns.backlog.all.map((t) => t.id).join('');
   const drop = (id: string, order: string) => {
-    const of = (one: string) => useTaskStore().tasks.find((t) => t.id === one)!;
+    const of = (one: string) => board.columns.backlog.all.find((c) => c.id === one)!;
     return board.drop(of(id), [...order].map(of));
   };
   const moves = (id: string) => ({ [`POST /tasks/${id}/move`]: () => aTask({ id, position: 9, tags: ['ui'] }) });

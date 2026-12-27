@@ -317,26 +317,6 @@ describe('the settings of a workspace', () => {
     expect(control('Agents know the notes').getAttribute('aria-checked')).toBe('false');
   });
 
-  it('shows the workspace to the organization whose server the computer has joined', async () => {
-    const joined = { server: 'https://team.example.com', person_id: 'ada', person: 'Ada', organization: 'Acme' };
-    const { server } = await dialog({
-      'GET /api/coordination/status': { ...ALONE, joined }, 'PUT /api/workspaces/two': ({ shown }: { shown: boolean }) => ({ ...two, shown }),
-    });
-    expect(control('Show it to Acme').getAttribute('aria-checked')).toBe('false');
-    await press('Show it to Acme');
-    expect(control('Show it to Acme').getAttribute('aria-checked')).toBe('true');
-    await press('Show it to Acme');
-    expect(server.sent('PUT /api/workspaces/two')).toEqual([{ shown: true }, { shown: false }]);
-  });
-
-  it('offers to show it to nobody without such a server, and says when it does not know', async () => {
-    await dialog({});
-    expect(() => control(/^Show it to/)).toThrow();
-    expect(alerts()).toEqual([]);
-    await dialog({ 'GET /api/coordination/status': new Refusal(500, 'broken') });
-    expect(alerts().join()).toContain('Whether you can show this workspace to others could not be loaded.');
-  });
-
   it('keeps what was typed and says so when it is no number', async () => {
     const { server, tasks } = await dialog({});
     await fill(tasks, 'two');

@@ -1,9 +1,10 @@
 <script setup lang="ts">
-// The tasks of the workspace in their columns. A task is dragged inside the backlog
-// to change its place, and into In progress to start it.
+// The tasks of the workspace in their columns, and those of the team whose board it shows.
+// A task is dragged inside the backlog to change its place, and into In progress to start
+// it, or to take it when nobody has it.
 import { computed, ref } from 'vue';
 import draggable from 'vuedraggable';
-import type { Task, TasksArchived, TasksUnarchived, TaskUsage } from '../api/types';
+import type { TasksArchived, TasksUnarchived, TaskUsage } from '../api/types';
 import { api } from '../api/client';
 import { cost, count, plural } from '../lib/format';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -23,11 +24,17 @@ import BoardFrame from './BoardFrame.vue';
 import { COLUMNS } from './columns';
 import { useBranchFacts } from './facts';
 import RoutineCard from './RoutineCard.vue';
+import type { Placed } from './placed';
 import TaskCard from './TaskCard.vue';
+import TeamCard from '../team/TeamCard.vue';
+import { stepsOf, useTeamSteps } from '../team/steps';
+import { useTeamStore } from '../team/team';
 
 const board = useBoardStore();
 const workspace = useOpenWorkspaceStore();
 const ui = useUiStore();
+const team = useTeamStore();
+const teamSteps = useTeamSteps(() => team.board!);
 const actions = useTaskActions();
 const routine = useRoutineActions();
 const { behindOf, pullOf } = useBranchFacts();
@@ -48,7 +55,7 @@ const limit = computed(() => workspace.state?.parallel_limit ?? 0);
 const frame = ref<InstanceType<typeof BoardFrame> | null>(null);
 const order = computed(() => Object.values(columns.value).map((c) => c.shown.map((t) => t.id).join()).join('|'));
 
-interface Moved { moved?: { element: Task; oldIndex: number; newIndex: number }; added?: { element: Task } }
+interface Moved { moved?: { element: Placed; oldIndex: number; newIndex: number }; added?: { element: Placed } }
 function reorder({ moved }: Moved) {
   if (!moved) return;
   const shown = columns.value.backlog.shown.filter((t) => t.id !== moved.element.id);
@@ -59,11 +66,15 @@ function reorder({ moved }: Moved) {
 // The card stays where it was until the server has started it.
 function start({ added }: Moved) {
   if (!added) return;
-  if (added.element.kind === 'routine') void routine.runNow(added.element);
-  else void actions.run(added.element, 'start');
+  const { task, team: other } = added.element;
+  if (other) {
+    if (stepsOf(team.board!.view, other).includes('take')) void teamSteps.run(other, 'take');
+  } else if (task.kind === 'routine') void routine.runNow(task);
+  else void actions.run(task, 'start');
 }
 
-const done = computed(() => columns.value.done.shown);
+// What others have finished is theirs to count and to put away.
+const done = computed(() => columns.value.done.shown.flatMap((c) => c.task ?? []));
 const spent = computed(() => {
   const sum = (of: (usage: TaskUsage) => number) => done.value.reduce((n, t) => n + of(t.usage), 0);
   const total = sum((u) => u.cost_usd);
@@ -84,8 +95,8 @@ const archiving = useAction(
   <BoardFrame ref="frame" :order="order">
     <template #above>
       <p v-if="nothingShown" class="board__none" role="status">
-        No task on the board matches “{{ board.filter.trim() }}”.
-        <button type="button" class="btn quiet" @click="board.filter = ''">Clear the filter</button>
+        {{ board.filter.trim() ? `No task on the board matches “${board.filter.trim()}”.` : 'There is no such task on the board.' }}
+        <button type="button" class="btn quiet" @click="board.showAll()">Clear the filter</button>
       </p>
     </template>
     <BoardColumn id="backlog" :name="COLUMNS.backlog" :column="columns.backlog" :filtered="board.filtered" empty="Nothing is planned.">
@@ -101,8 +112,9 @@ const archiving = useAction(
         ghost-class="board__ghost" @change="reorder"
       >
         <template #item="{ element }">
-          <RoutineCard v-if="element.kind === 'routine'" :task="element" />
-          <TaskCard v-else :task="element" :rank="byHand ? ranks.get(element.id) : undefined" :behind="behindOf(element.id)" :pull="pullOf(element.id)" />
+          <TeamCard v-if="element.team" :board="team.board!" :task="element.team" />
+          <RoutineCard v-else-if="element.task.kind === 'routine'" :task="element.task" />
+          <TaskCard v-else :task="element.task" :rank="byHand ? ranks.get(element.id) : undefined" :behind="behindOf(element.id)" :pull="pullOf(element.id)" />
         </template>
       </draggable>
     </BoardColumn>
@@ -115,12 +127,18 @@ const archiving = useAction(
         :model-value="columns.progress.shown" :group="{ name: 'board', pull: false }" item-key="id" class="board__list board__list--target"
         :sort="false" ghost-class="board__ghost" @change="start"
       >
-        <template #item="{ element }"><TaskCard :task="element" :pull="pullOf(element.id)" /></template>
+        <template #item="{ element }">
+          <TeamCard v-if="element.team" :board="team.board!" :task="element.team" />
+          <TaskCard v-else :task="element.task" :pull="pullOf(element.id)" />
+        </template>
       </draggable>
     </BoardColumn>
 
-    <BoardColumn id="waiting" :name="COLUMNS.waiting" :column="columns.waiting" :filtered="board.filtered" empty="Nothing waits for you.">
-      <TaskCard v-for="t in columns.waiting.shown" :key="t.id" :task="t" :behind="behindOf(t.id)" :pull="pullOf(t.id)" />
+    <BoardColumn id="waiting" :name="COLUMNS.waiting" :column="columns.waiting" :filtered="board.filtered" :empty="team.board ? 'Nothing waits for anybody.' : 'Nothing waits for you.'">
+      <template v-for="c in columns.waiting.shown" :key="c.id">
+        <TeamCard v-if="c.team" :board="team.board!" :task="c.team" />
+        <TaskCard v-else :task="c.task" :behind="behindOf(c.id)" :pull="pullOf(c.id)" />
+      </template>
     </BoardColumn>
 
     <BoardColumn id="done" :name="COLUMNS.done" :column="columns.done" :filtered="board.filtered" empty="Nothing is finished yet.">
@@ -131,7 +149,10 @@ const archiving = useAction(
           :title="board.filtered ? 'Take the tasks shown here off the board' : 'Take all finished tasks off the board'" @click="archiving.run()"
         >{{ board.filtered ? 'Archive these' : 'Archive all' }}</button>
       </template>
-      <TaskCard v-for="t in done" :key="t.id" :task="t" :pull="pullOf(t.id)" />
+      <template v-for="c in columns.done.shown" :key="c.id">
+        <TeamCard v-if="c.team" :board="team.board!" :task="c.team" />
+        <TaskCard v-else :task="c.task" :pull="pullOf(c.id)" />
+      </template>
       <template #bottom><ArchivedTasks /></template>
     </BoardColumn>
   </BoardFrame>

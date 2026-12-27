@@ -20,8 +20,11 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { STEPS, TASK_ACTIONS, mainActionFor, useTaskActions, type TaskAction } from '../task/actions';
-import { dependencies, taskName } from '../task/dependencies';
+import { taskName, useDependencies } from '../task/dependencies';
 import type { TaskPull } from '../shipping/state';
+import { nameOf, titleOf } from '../team/board';
+import { teamNotes } from '../team/here';
+import { useTeamStore } from '../team/team';
 import { notesOf } from '../task/notes';
 import { takenBackBy } from '../task/takeBack';
 import TaskNotes from '../task/TaskNotes.vue';
@@ -52,6 +55,8 @@ const config = useConfigStore();
 const ui = useUiStore();
 const previews = usePreviews();
 const actions = useTaskActions();
+const team = useTeamStore();
+const waitsFor = useDependencies();
 const now = useNow();
 
 const name = computed(() => taskName(props.task));
@@ -62,16 +67,24 @@ watch(() => (props.task.status === 'backlog' ? props.task.depends_on ?? [] : [])
   for (const id of ids) tasks.load(id).catch(() => { /* It stays unknown, and starting asks again. */ });
 }, { immediate: true });
 const notes = computed(() => [
+  ...teamNotes(props.task, team, now.value),
   ...(props.task.status === 'committing' ? [standing(props.task)] : []),
   // In the line, its place there is what holds it up.
   ...notesOf(props.task, {
-    now: now.value, dependencies: dependencies(props.task, tasks.find), takenBack: takenBackBy(props.task, tasks.tasks),
+    now: now.value, dependencies: waitsFor(props.task), takenBack: takenBackBy(props.task, tasks.tasks),
     pull: props.task.status === 'committing' ? undefined : props.pull, turnsAlone: workspace.state?.workspace.turns_alone,
     implement: workspace.state?.automation.autoimplement,
   }),
 ]);
 // A pull request may be behind, unless its repository wants it otherwise, and then it says so itself.
 const late = computed(() => (waitsForHost(props.task) ? 0 : props.behind ?? 0));
+
+/** Who wrote it, when that is somebody else. */
+const reporter = computed(() => {
+  const view = team.board?.view;
+  const wrote = props.task.shared && team.find(props.task.shared.id)?.reporter;
+  return view && wrote && wrote !== view.you ? { name: nameOf(view, wrote), title: `${titleOf(view, wrote)} wrote it` } : null;
+});
 
 const running = computed(() => previews.of(props.task.id));
 const app = computed(() => running.value && leastOf(running.value));
@@ -176,6 +189,7 @@ onBeforeUnmount(() => clearTimeout(calm));
 
     <div class="task-card__foot">
       <span v-if="rank" title="Place in the backlog">#{{ rank }}</span>
+      <span v-if="reporter" :title="reporter.title">from {{ reporter.name }}</span>
       <span v-if="model" class="task-card__model" :title="`Model: ${model}`">{{ modelName(config.server, model) }}</span>
       <span v-if="task.turns">{{ plural(task.turns, 'turn') }}</span>
       <span v-if="spent">{{ cost(spent) }}</span>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // What is in the menu of workspaces: a field to search or to enter a path, the
-// workspaces, and the way to open another folder. The field keeps the focus
+// workspaces, the boards of the team that none of them shows, and the way to open another
+// folder. The field keeps the focus
 // while the arrows move through the rows, as in the search of the console.
 import { computed, nextTick, onMounted, ref, useId, watch } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
@@ -8,7 +9,11 @@ import { useAction } from '../ui/action';
 import { isComposing } from '../ui/composing';
 import { isPath } from '../lib/paths';
 import { shortPath } from '../lib/workspaceName';
-import type { Workspace } from '../api/types';
+import { api } from '../api/client';
+import type { TeamBoardHere, Workspace } from '../api/types';
+import { shortRepository } from '../team/board';
+import { useOpenBoard } from '../team/openBoard';
+import { useResource } from '../ui/resource';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
@@ -42,9 +47,23 @@ const found = computed(() => {
     [workspaces.partsOf(w.id).label, ...w.folders, ...w.folders.map(shortPath)].some((t) => t.toLowerCase().includes(wanted)));
 });
 
+// Those of the team are a help here. Without a server, or while it is away, nothing is said about them.
+const teamBoards = useResource(async (signal) => (await api<{ boards: TeamBoardHere[] }>('GET', '/api/team/boards', undefined, signal)).boards);
+const boards = computed(() => {
+  const wanted = text.value.toLowerCase();
+  return (teamBoards.data.value ?? []).filter((b) => !b.workspace && [b.name, ...b.repositories].some((t) => t.toLowerCase().includes(wanted)));
+});
+const openBoard = useOpenBoard();
+const opening = useAction((board: string) => openBoard(board), { failed: 'The board was not opened.' });
+function pickBoard(board: TeamBoardHere) {
+  emit('close');
+  if (board.missing.length) ui.openBoard = board;
+  else void opening.run(board.id);
+}
+
 const PATH = 'path';
 const CHOOSE = 'choose';
-const rows = computed(() => [...(isPath(text.value) ? [PATH] : []), ...found.value.map((w) => w.id), CHOOSE]);
+const rows = computed(() => [...(isPath(text.value) ? [PATH] : []), ...found.value.map((w) => w.id), ...boards.value.map((b) => b.id), CHOOSE]);
 const selected = ref('');
 watch(text, () => { selected.value = ''; });
 // Enter must not open a window when the search has found nothing.
@@ -53,7 +72,11 @@ const row = computed(() => rows.value.find((r) => r === selected.value) ?? rows.
 function run(what: string | undefined) {
   if (what === PATH) void enter();
   else if (what === CHOOSE) void choose();
-  else if (what) pick(workspaces.workspaces.find((w) => w.id === what)!);
+  else if (what) {
+    const board = boards.value.find((b) => b.id === what);
+    if (board) pickBoard(board);
+    else pick(workspaces.workspaces.find((w) => w.id === what)!);
+  }
 }
 
 const activation = useAction((to: string) => workspaces.activate(to), { failed: 'The workspace was not opened.' });
@@ -123,6 +146,7 @@ function activity(of: string): string {
               <span v-if="workspaces.partsOf(w.id).place" class="workspace-quiet path-line">{{ workspaces.partsOf(w.id).place }}</span>
             </span>
             <span class="workspace-note">{{ w.folders.length ? activity(w.id) : 'needs a folder' }}</span>
+            <span v-if="w.team_board" class="workspace-shared" role="img" aria-label="Board of the team" title="Board of the team"><AppIcon name="team" :size="13" /></span>
             <AppIcon v-if="workspaces.isActive(w.id)" class="workspace-check" name="check" :size="14" />
           </div>
           <button
@@ -131,7 +155,21 @@ function activity(of: string): string {
           ><AppIcon name="settings" :size="14" /></button>
         </div>
       </div>
-      <p v-else-if="text && rows[0] !== PATH" class="workspace-none">No workspace has this in its name or path.</p>
+      <div v-if="boards.length" role="group" aria-label="Boards of your team">
+        <div class="eyebrow workspace-group">Boards of your team</div>
+        <div
+          v-for="b in boards" :id="`${id}-${b.id}`" :key="b.id" class="workspace-pick" role="option" :aria-selected="row === b.id" :title="b.repositories.join('\n')"
+          @click="run(b.id)" @mousemove="selected = b.id"
+        >
+          <WorkspaceInitial :name="b.name" />
+          <span class="workspace-text">
+            <span class="workspace-label">{{ b.name }}</span>
+            <span class="workspace-quiet">{{ b.repositories.map(shortRepository).join(', ') }}</span>
+          </span>
+          <span v-if="b.missing.length" class="workspace-note">{{ b.missing.length === 1 ? 'needs a folder' : 'needs folders' }}</span>
+        </div>
+      </div>
+      <p v-if="!found.length && !boards.length && text && rows[0] !== PATH" class="workspace-none">No workspace has this in its name or path.</p>
     </div>
     <div class="workspace-line" />
     <div
@@ -208,6 +246,11 @@ function activity(of: string): string {
 .workspace-note {
   flex: none;
   font-size: var(--fs-10);
+  color: var(--ink-3);
+}
+.workspace-shared {
+  flex: none;
+  display: flex;
   color: var(--ink-3);
 }
 .workspace-line {

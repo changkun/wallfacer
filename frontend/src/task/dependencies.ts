@@ -1,5 +1,7 @@
 // What a task waits for, and what has become of it.
 import type { Task, TaskRecord } from '../api/types';
+import { useTaskStore } from '../stores/tasks';
+import { useTeamStore } from '../team/team';
 
 /** What to call a task whose title may still be missing. */
 export function taskName(task: Pick<Task, 'title' | 'prompt'>): string {
@@ -11,6 +13,8 @@ export interface Dependency {
   name: string;
   /** Never: it was cancelled or deleted, so it will not be done. Unknown: it was not looked up yet. */
   state: 'done' | 'open' | 'never' | 'unknown';
+  /** Somebody else on the team has it, and it is not on this computer. */
+  team?: boolean;
 }
 
 type Find = (id: string) => TaskRecord | null | undefined;
@@ -25,4 +29,14 @@ export function dependencies(task: Pick<Task, 'depends_on'>, find: Find): Depend
     const over = on.status === 'cancelled' || !!on.deleted_at;
     return { id, name: taskName(on), state: landed && !on.deleted_at ? 'done' : over ? 'never' : 'open' };
   });
+}
+
+/** Looks up all that a task waits for: those of this workspace, and those of others on the board of the team. */
+export function useDependencies() {
+  const tasks = useTaskStore();
+  const team = useTeamStore();
+  return (task: Pick<Task, 'depends_on' | 'shared'>): Dependency[] => [
+    ...dependencies(task, tasks.find),
+    ...team.needsFor(task.shared?.needs).map((t) => ({ id: t.id, name: t.title, state: 'open' as const, team: true })),
+  ];
 }

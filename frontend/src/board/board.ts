@@ -1,72 +1,102 @@
-// What the board shows: the tasks of the workspace in four columns, through the
-// filter of the person.
+// What the board shows: the tasks of the workspace, and those of the team whose board it
+// shows, in four columns, through the filter of the person.
 import { defineStore } from 'pinia';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { api } from '../api/client';
 import type { Task } from '../api/types';
-import { instant } from '../lib/format';
 import { inWorkspace } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
+import { EVERYBODY, isOf, whoseChoices } from '../team/board';
+import { useTeamStore } from '../team/team';
 import { useAction } from '../ui/action';
 import { loadBacklogSortMode, saveBacklogSortMode, sortBacklog, type BacklogSortMode } from './backlogSort';
-import { isSystemRoutineCard } from './boardVisibility';
-import { COLUMN_OF, type Column, type ColumnId } from './columns';
-import { parseFilter, passes, tagFilter } from './taskFilter';
+import { orderAfter, type Column, type ColumnId } from './columns';
+import { cardsOf, columnOf, found, onTeam, type Placed } from './placed';
+import { parseFilter, tagFilter } from './taskFilter';
 
-const byPlace = (a: Task, b: Task) => a.position - b.position || instant(a.created_at) - instant(b.created_at);
-const lastFirst = (a: Task, b: Task) => instant(b.updated_at) - instant(a.updated_at);
+// The person can go on with their own, so these come first.
+const byPlace = (a: Placed, b: Placed) => Number(!!a.team) - Number(!!b.team) || a.place - b.place || a.made - b.made;
+const byOrder = (a: Placed, b: Placed) => a.place - b.place || a.made - b.made;
+const lastFirst = (a: Placed, b: Placed) => b.changed - a.changed;
 
 export const useBoardStore = defineStore('board', () => {
   const tasks = useTaskStore();
+  const team = useTeamStore();
+  const view = computed(() => team.board?.view);
 
   const filter = ref('');
   const asked = computed(() => parseFilter(filter.value));
+
+  /** Whose tasks there are on a board that a team shares. */
+  const people = computed(() => (view.value ? whoseChoices(view.value) : []));
+  const askedPerson = ref(EVERYBODY);
+  // Whoever was chosen can go, and come back.
+  const whose = computed({
+    get: () => (people.value.some((p) => p.value === askedPerson.value) ? askedPerson.value : EVERYBODY),
+    set: (person) => { askedPerson.value = person; },
+  });
   /** Whether some tasks may be out of sight. */
-  const filtered = computed(() => asked.value.words.length + asked.value.tags.length > 0);
+  const filtered = computed(() => asked.value.words.length + asked.value.tags.length > 0 || whose.value !== EVERYBODY);
+  function showAll() {
+    filter.value = '';
+    whose.value = EVERYBODY;
+  }
+
   const sort = ref<BacklogSortMode>(loadBacklogSortMode());
   function setSort(mode: BacklogSortMode) {
     sort.value = mode;
     saveBacklogSortMode(mode);
   }
 
-  const columns = computed<Record<ColumnId, Column<Task>>>(() => {
-    const of: Record<ColumnId, Task[]> = { backlog: [], progress: [], waiting: [], done: [] };
-    for (const t of tasks.tasks) if (!isSystemRoutineCard(t)) of[COLUMN_OF[t.status]].push(t);
-    const column = (all: Task[]): Column<Task> => ({ all, shown: all.filter((t) => passes(t, asked.value)) });
+  // The order of a backlog that a team shares, from when the person has changed it until the server tells it.
+  const dropped = ref<string[]>();
+  watch(view, () => { dropped.value = undefined; });
+  function backlogOf(cards: Placed[]): Placed[] {
+    const { value: order } = dropped;
+    if (order) return cards.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+    return sortBacklog(cards.sort(byOrder), sort.value);
+  }
+
+  const columns = computed<Record<ColumnId, Column<Placed>>>(() => {
+    const of: Record<ColumnId, Placed[]> = { backlog: [], progress: [], waiting: [], done: [] };
+    for (const card of cardsOf(tasks.tasks, view.value)) of[columnOf(card)].push(card);
+    const passes = (card: Placed) => found(card, asked.value, view.value) && isOf(card.team ?? { owner: view.value?.you ?? '' }, whose.value);
+    const column = (all: Placed[]): Column<Placed> => ({ all, shown: all.filter(passes) });
     return {
-      backlog: column(sortBacklog(of.backlog.sort(byPlace), sort.value)),
+      backlog: column(backlogOf(of.backlog)),
       progress: column(of.progress.sort(byPlace)),
       waiting: column(of.waiting.sort(byPlace)),
       done: column(of.done.sort(lastFirst)),
     };
   });
 
-  // The new order shows at once; the server is asked for the one step that makes it.
-  const moving = useAction(async (task: Task, after: string | null) => {
+  const moving = useAction(async (_id: string, move: () => Promise<unknown>) => {
     try {
-      await tasks.send(task.id, api<Task>('POST', inWorkspace(`/tasks/${task.id}/move`), { after }));
+      await move();
     } catch (e) {
+      dropped.value = undefined;
       await tasks.refresh();
       throw e;
     }
-  }, { failed: 'The task was not moved.', key: (task) => task.id });
+  }, { failed: 'The task was not moved.', key: (id) => id });
 
   /**
-   * Puts a task of the backlog where the person has dropped it, given what is
-   * shown in the new order. It lands right behind the one that is shown before
-   * it, and tasks that the filter hides keep their places.
+   * Puts a card of the backlog where the person has dropped it, given what is shown in the
+   * new order. That shows at once; the server is asked for the one step that makes it.
    */
-  function drop(task: Task, shown: readonly Task[]): Promise<boolean> {
-    const rest = columns.value.backlog.all.filter((t) => t.id !== task.id);
-    const place = shown.findIndex((t) => t.id === task.id);
-    const before = shown[place - 1];
-    // Dropped first, it goes right before the one that was first.
-    const next = shown[place + 1];
-    const at = before ? rest.findIndex((t) => t.id === before.id) + 1 : Math.max(0, rest.findIndex((t) => t.id === next?.id));
-    const after = rest[at - 1]?.id ?? null;
-    rest.splice(at, 0, task);
-    rest.forEach((t, position) => tasks.patch(t.id, { position }));
-    return moving.run(task, after);
+  function drop(card: Placed, shown: readonly Placed[]): Promise<boolean> {
+    const cards = new Map(columns.value.backlog.all.map((c) => [c.id, c]));
+    const order = orderAfter([...cards.keys()], shown.map((c) => c.id), card.id);
+    const before = order.slice(0, order.indexOf(card.id)).map((id) => cards.get(id)!);
+    const there = onTeam(card);
+    if (team.board && there) {
+      dropped.value = order;
+      const after = before.findLast(onTeam);
+      return moving.run(card.id, () => team.board!.ask('POST', `/tasks/${there}/move`, { after: (after && onTeam(after)) ?? '' }));
+    }
+    order.forEach((id, position) => tasks.patch(id, { position }));
+    const after = before.findLast((c) => c.task)?.id ?? null;
+    return moving.run(card.id, () => tasks.send(card.id, api<Task>('POST', inWorkspace(`/tasks/${card.id}/move`), { after })));
   }
 
   /** Filters by one tag, as the filter field takes it. */
@@ -74,5 +104,5 @@ export const useBoardStore = defineStore('board', () => {
     filter.value = tagFilter(tag);
   }
 
-  return { filter, asked, filtered, sort, setSort, columns, drop, filterByTag };
+  return { filter, asked, people, whose, filtered, showAll, sort, setSort, columns, drop, filterByTag };
 });

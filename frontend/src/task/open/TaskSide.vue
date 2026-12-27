@@ -15,11 +15,13 @@ import NoteName from '../../notes/NoteName.vue';
 import { useConfigStore } from '../../stores/config';
 import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useTaskStore } from '../../stores/tasks';
+import { titleOf } from '../../team/board';
+import { useTeamStore } from '../../team/team';
 import AppIcon from '../../ui/AppIcon.vue';
 import CopyButton from '../../ui/CopyButton.vue';
 import { useResource } from '../../ui/resource';
 import { TASK_ACTIONS, mainActionFor, useTaskActions } from '../actions';
-import { dependencies } from '../dependencies';
+import { dependencies, useDependencies } from '../dependencies';
 import { aboutName } from '../issues';
 import { inputTokens } from '../notes';
 import { takenBackBy } from '../takeBack';
@@ -37,6 +39,8 @@ const config = useConfigStore();
 const workspace = useOpenWorkspaceStore();
 const tasks = useTaskStore();
 const actions = useTaskActions();
+const team = useTeamStore();
+const waitsFor = useDependencies();
 const now = useNow();
 
 const main = computed(() => mainActionFor(props.task));
@@ -81,6 +85,10 @@ const repositories = computed(() => Object.keys(props.task.worktree_paths ?? {})
 const specFolder = computed(() => (workspace.folders.length > 1 ? workspace.folders.find((f) => f === props.task.spec_source_folder) : undefined));
 const issue = computed(() => (props.task.about?.kind === 'issue' ? aboutName(props.task.about, workspace.state?.github ?? []) : ''));
 const tags = computed(() => orderTags(props.task.tags ?? []));
+const reporter = computed(() => {
+  const wrote = props.task.shared && team.find(props.task.shared.id)?.reporter;
+  return team.board && wrote ? titleOf(team.board.view, wrote) : '';
+});
 </script>
 
 <template>
@@ -94,7 +102,7 @@ const tags = computed(() => orderTags(props.task.tags ?? []));
     </section>
 
     <div class="side__rest">
-      <RelatedTasks title="Waits for" :tasks="related(task.depends_on ?? [])" :asked="task.asked" />
+      <RelatedTasks title="Waits for" :tasks="waitsFor(task)" :asked="task.asked" />
       <RelatedTasks title="Taken back by" :tasks="takenBack" />
       <RelatedTasks title="Takes back" :tasks="related(takesBack)" />
       <TaskShipping :task="task" />
@@ -134,6 +142,7 @@ const tags = computed(() => orderTags(props.task.tags ?? []));
           <template v-if="task.note_id"><dt>Comes from</dt><dd><NoteName :id="task.note_id" /></dd></template>
           <template v-if="task.spec_source_path"><dt>Spec</dt><dd><RouterLink class="link" :to="specLink(task.spec_source_path, specFolder)" :title="task.spec_source_path">{{ task.spec_source_path.split('/').at(-1)?.replace(/\.md$/, '') }}</RouterLink></dd></template>
           <template v-if="tags.length"><dt>Tags</dt><dd><span v-for="t in tags" :key="t.rawTag" class="side__line">{{ t.rawTag }}</span></dd></template>
+          <template v-if="reporter"><dt>Written by</dt><dd>{{ reporter }}</dd></template>
           <dt>Created</dt><dd>{{ dateTime(task.created_at, now) }}</dd>
           <template v-if="task.started_at"><dt>First started</dt><dd>{{ dateTime(task.started_at, now) }}</dd></template>
           <dt>Last changed</dt><dd>{{ dateTime(task.updated_at, now) }}</dd>

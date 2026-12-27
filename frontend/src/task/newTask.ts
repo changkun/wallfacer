@@ -1,10 +1,12 @@
 // The task that is being written. It lives apart from the dialog, so that
 // closing the dialog loses nothing, and the prompt, its files and its issue outlive the page.
 import { defineStore } from 'pinia';
-import { computed, reactive, watch } from 'vue';
+import { computed, reactive, ref, toRef, watch } from 'vue';
 import { api } from '../api/client';
 import type { AttachedFile } from '../api/types';
 import type { TaskAbout } from '../api/types.gen';
+import { ME, writeTask } from '../team/form';
+import { useTeamStore } from '../team/team';
 import { getStored, removeStored, setStored } from '../lib/storage';
 import { useAction } from '../ui/action';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -38,25 +40,44 @@ export const useNewTaskStore = defineStore('newTask', () => {
     else removeStored(DRAFT_KEY);
   }, { flush: 'sync' });
 
-  // Another workspace has other tasks to wait for, other files and other issues.
+  // On a board that a team shares, somebody else can be the one who does it. They have no use
+  // for the rest of the form.
+  const team = useTeamStore();
   const workspace = useOpenWorkspaceStore();
+  const askedWho = ref(ME);
+  const who = computed({ get: () => (team.board ? askedWho.value : ME), set: (person) => { askedWho.value = person; } });
+  const forOthers = reactive({
+    title: '', text: toRef(form, 'prompt'), criteria: toRef(form, 'criteria'), tags: toRef(form, 'tags'), needs: [] as string[],
+  });
+  const forgetOthers = () => { askedWho.value = ME; Object.assign(forOthers, { title: '', needs: [] }); };
+  watch(() => workspace.id, forgetOthers);
+
+  // Another workspace has other tasks to wait for, other files and other issues.
   watch(() => workspace.id, (id) => { Object.assign(form, { dependsOn: [], ...keptFor(id) }); });
   watch(() => form.files, (files) => store(FILES_KEY + workspace.id, files, !files.length), { flush: 'sync' });
   watch(() => form.about, (about) => store(ABOUT_KEY + workspace.id, about, !about), { flush: 'sync' });
 
-  const problem = computed(() => problemOf(form));
-  const untouched = computed(() => JSON.stringify(form) === JSON.stringify(emptyForm()));
+  const problem = computed(() => (who.value === ME ? problemOf(form) : form.prompt.trim() ? '' : 'Write what is to be done.'));
+  const untouched = computed(() => JSON.stringify(form) === JSON.stringify(emptyForm()) && !forOthers.title && !forOthers.needs.length);
   const label = computed(() => {
+    if (who.value !== ME) return 'Add the task';
     if (form.begin === 'repeat') return 'Add the routine';
     const n = form.split ? paragraphs(form.prompt).length : 1;
     return n > 1 ? `Add ${n} tasks` : 'Add the task';
   });
 
-  function clear() { Object.assign(form, emptyForm()); }
+  function clear() {
+    Object.assign(form, emptyForm());
+    forgetOthers();
+  }
 
   const adding = useAction(async () => {
-    const { path, body } = creationOf(form);
-    await api('POST', inWorkspace(path), body);
+    if (who.value === ME) {
+      const { path, body } = creationOf(form);
+      await api('POST', inWorkspace(path), body);
+    } else {
+      await writeTask(team.board!, forOthers, who.value);
+    }
     clear();
   }, { failed: 'Nothing was added.', inline: true });
 
@@ -65,5 +86,5 @@ export const useNewTaskStore = defineStore('newTask', () => {
     return !problem.value && adding.run();
   }
 
-  return { form, problem, untouched, label, clear, add, busy: computed(() => adding.busy()), error: adding.error };
+  return { form, who, forOthers, problem, untouched, label, clear, add, busy: computed(() => adding.busy()), error: adding.error };
 });

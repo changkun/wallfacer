@@ -10,6 +10,8 @@ import { useNow } from '../../lib/useNow';
 import FileList from '../../ui/FileList.vue';
 import CopyButton from '../../ui/CopyButton.vue';
 import MarkdownText from '../../ui/MarkdownText.vue';
+import TeamNews from '../../team/TeamNews.vue';
+import { useTeamStore } from '../../team/team';
 import { takesMessages, unreadOf } from '../messages';
 import { outOfBudget } from '../notes';
 import { answersOf, entriesOf } from './events';
@@ -24,6 +26,7 @@ const emit = defineEmits<{ goto: [comment: LineComment] }>();
 
 const now = useNow();
 const replies = useReplyStore();
+const team = useTeamStore();
 const raw = ref(false);
 
 // What others say comes in between, so the field may only have come with it.
@@ -35,6 +38,8 @@ async function toReply() {
 
 // The prompt of a task in the backlog can still be changed, so it needs no message.
 const writes = computed(() => (props.task.status !== 'backlog' && takesMessages(props.task)) || unreadOf(props.task).length > 0 || replies.of(props.task.id).at > 0);
+// With one that somebody else has now, the others are told on the board of the team.
+const talks = computed(() => (props.task.shared ? !!team.board && !props.task.shared.left : !!props.task.remarks?.length));
 const stopped = computed(() => props.task.status !== 'backlog' && !isWorking(props.task));
 const problem = computed(() => {
   const { task } = props;
@@ -70,7 +75,9 @@ const answer = computed(() => {
       <pre v-if="problem.detail">{{ problem.detail }}</pre>
     </div>
 
-    <TaskRemarks v-if="task.remarks?.length" class="overview__others" :task="task" @pass="toReply" />
+    <TeamNews v-if="task.shared" class="overview__news" :task="task" />
+
+    <TaskRemarks v-if="talks" class="overview__others" :task="task" @pass="toReply" />
 
     <OpenSection v-if="answer" class="overview__answer" title="What the agent said" :note="answer.at ? ago(answer.at, now) : ''">
       <template #tools><CopyButton :text="answer.text" label="Copy the answer" word /></template>
@@ -110,6 +117,9 @@ const answer = computed(() => {
 }
 .overview > .overview__others {
   order: -2;
+}
+.overview > .overview__news {
+  order: -3;
 }
 .overview__text {
   padding: 12px 16px;

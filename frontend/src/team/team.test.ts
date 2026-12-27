@@ -1,0 +1,350 @@
+// A board that the team shares, in a workspace on this computer.
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BoardTask, SharedBoardView, Task, TeamBoardState } from '../api/types';
+import { aBoardTask, aDetail, aView, hoursAgo } from '../../tests/board';
+import { settingsWith } from '../../tests/models';
+import { alerts, aWorkspace, control, FakeStream, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
+import { aTask } from '../../tests/task';
+import BoardPage from '../board/BoardPage.vue';
+import { useBoardStore } from '../board/board';
+import WorkspaceDialog from '../shell/WorkspaceDialog.vue';
+import WorkspaceMenu from '../shell/WorkspaceMenu.vue';
+import { useLiveTasks } from '../shell/useLiveTasks';
+import { useConfigStore } from '../stores/config';
+import { useTaskStore } from '../stores/tasks';
+import { useUiStore } from '../stores/ui';
+import { useWorkspacesStore } from '../stores/workspaces';
+import TaskDialogs from '../task/TaskDialogs.vue';
+import ConfirmDialog from '../ui/ConfirmDialog.vue';
+import Toaster from '../ui/Toaster.vue';
+import OpenBoardDialog from './OpenBoardDialog.vue';
+
+const Page = {
+  components: { BoardPage, TaskDialogs, ConfirmDialog, Toaster, WorkspaceDialog, WorkspaceMenu, OpenBoardDialog },
+  setup() { useLiveTasks(); return { ui: useUiStore() }; },
+  template: '<WorkspaceMenu :collapsed="false" /><component :is="ui.topbarActions" /><BoardPage /><TaskDialogs /><WorkspaceDialog /><OpenBoardDialog /><ConfirmDialog /><Toaster />',
+};
+const JOINED = { available: true, opted_in: true, signed_in: true, connected: true, auth_rejected: false, joined: { server: 'https://team.example.com', person_id: 'ada', person: 'Ada', organization: 'Acme' } };
+
+let pinia: ReturnType<typeof stores>;
+beforeEach(() => {
+  pinia = stores();
+  sessionStorage.clear();
+  openWorkspace('one', ['/srv/app']);
+  useWorkspacesStore().workspaces = [aWorkspace('one', ['/srv/app']).workspace];
+  useConfigStore().server = settingsWith();
+});
+
+/** A task of the workspace that is on the board of the team, under its own ID there. */
+const linked = (id: string, more: Partial<Task> = {}, shared: Partial<NonNullable<Task['shared']>> = {}): Task =>
+  aTask({ id, title: id, ...more, shared: { board: 'app', id: `t-${id}`, version: 1, sum: '', ...shared } });
+const stream = () => FakeStream.all.filter((s) => s.url.startsWith('/tasks/stream')).at(-1)!;
+async function says(view: SharedBoardView | null, state: TeamBoardState = 'here') {
+  stream().send('team', view && { state, view });
+  await settle();
+}
+/** What an open task asks for. */
+const about = (id: string) => {
+  const at = `/tasks/${id}`;
+  return {
+    [`GET ${at}/events`]: [], [`GET ${at}/spans`]: { spans: [] }, [`GET ${at}/turn-usage`]: [], [`GET ${at}/commits`]: [], [`GET ${at}/diff`]: { diff: '', behind_counts: {} },
+    [`GET ${at}/oversight`]: { status: 'pending' }, [`GET ${at}/pr`]: { repository: '', branch: '', branch_on_github: false, pull_request: null },
+    [`GET ${at}/shipping`]: { ways: [] }, [`GET ${at}/review/transcript`]: { session_id: '', running: false, forks: [] },
+  };
+};
+async function open(tasks: Task[], view: SharedBoardView | null, answers: Parameters<typeof serve>[0] = {}, at = '/board') {
+  const server = serve({ 'GET /api/team/boards': { boards: [] }, 'GET /api/coordination/status': JOINED, ...answers });
+  useTaskStore().replace(tasks);
+  const page = await show(Page, { pinia, at });
+  stream().begin();
+  stream().send('snapshot', tasks);
+  await says(view);
+  return { server, ...page };
+}
+
+const column = (name: string) => document.querySelector(`section[aria-label="${name}"]`)!;
+const titles = (name: string) => [...column(name).querySelectorAll('[data-card-link]')].map(wordsOf);
+const card = (title: string) => [...document.querySelectorAll('article')].find((a) => wordsOf(a.querySelector('[data-card-link]')!) === title)!;
+const says_ = () => document.body.textContent!.replace(/\s+/g, ' ');
+const dialog = () => document.querySelector('[role="alertdialog"]') ?? [...document.querySelectorAll('[role="dialog"]')].at(-1)!;
+const pick = (name: string | RegExp) => press(name, document.querySelector('[role="listbox"], [role="menu"]')!);
+async function choose(name: string, option: string | RegExp) {
+  [...document.querySelectorAll<HTMLElement>(`[role="combobox"][aria-label="${name}"]`)].at(-1)!.click();
+  await settle();
+  await pick(option);
+}
+/** Lets go of a card in a column, as the drag of the page does, at a place among those that are shown there. */
+async function drop(title: string, into: string, at = 0) {
+  const from = useBoardStore().columns;
+  const all = Object.values(from).flatMap((c) => c.shown);
+  const element = all.find((c) => (c.task ?? c.team)?.title === title)!;
+  const list = column(into).querySelector('.board__list') as unknown as { __vueParentComponent: { emit: (name: string, value: unknown) => void } };
+  list.__vueParentComponent.emit('change', into === 'Backlog' ? { moved: { element, oldIndex: from.backlog.shown.indexOf(element), newIndex: at } } : { added: { element, newIndex: at } });
+  await settle();
+}
+
+describe('the board', () => {
+  it('has the tasks of the workspace and those of the others, each once', async () => {
+    await open([linked('mine', { status: 'in_progress' }), linked('ours', { position: 1 }), aTask({ id: 'alone', title: 'alone', position: 9, created_at: hoursAgo(1) })], aView([
+      aBoardTask('mine', { id: 't-mine', owner: 'ada', carried: 'here', status: 'in_progress' }), aBoardTask('ours', { id: 't-ours', owner: 'ada', carried: 'here', position: 1 }),
+      aBoardTask('free', { position: 2 }), aBoardTask('hers', { owner: 'chen', status: 'in_progress' }), aBoardTask('put away', { owner: 'ada', carried: 'here', status: 'done' }),
+    ]));
+    expect(titles('Backlog')).toEqual(['ours', 'free', 'alone']);
+    expect(titles('In progress')).toEqual(['mine', 'hers']);
+    expect(titles('Done')).toEqual([]);
+    expect(wordsOf(card('ours'))).toContain('from Bo');
+    expect(wordsOf(card('ours'))).not.toContain('Only on this computer');
+    expect(wordsOf(card('alone'))).toContain('Only on this computer');
+    await choose('Whose tasks', 'You');
+    expect(titles('In progress')).toEqual(['mine']);
+    await choose('Whose tasks', 'Chen');
+    expect([titles('Backlog'), titles('In progress')]).toEqual([[], ['hers']]);
+  });
+
+  it('is that of the workspace alone when nobody shares it', async () => {
+    await open([aTask({ id: 'a', title: 'a', created_at: hoursAgo(1) })], null);
+    expect(titles('Backlog')).toEqual(['a']);
+    expect(document.querySelector('[aria-label="Whose tasks"]')).toBeNull();
+    expect(wordsOf(card('a'))).not.toContain('Only on this computer');
+  });
+
+  it('changes the order for everybody', async () => {
+    const moved = vi.fn(() => ({}));
+    await open([linked('ours', { position: 1 }), aTask({ id: 'alone', title: 'alone', position: 3 })], aView([
+      aBoardTask('ours', { id: 't-ours', owner: 'ada', carried: 'here', position: 1 }), aBoardTask('free', { position: 2 }), aBoardTask('last', { position: 4 }),
+    ]), { 'POST /team/tasks/last/move': moved, 'POST /team/tasks/t-ours/move': moved, 'POST /tasks/alone/move': (_: never) => aTask({ id: 'alone', title: 'alone', position: 0 }) });
+    expect(titles('Backlog')).toEqual(['ours', 'free', 'alone', 'last']);
+    await drop('last', 'Backlog', 1);
+    expect(moved).toHaveBeenLastCalledWith({ after: 't-ours' }, expect.anything());
+    expect(titles('Backlog')).toEqual(['ours', 'last', 'free', 'alone']);
+    await drop('ours', 'Backlog', 3);
+    // The one before it is only here, and the server of the team does not know it.
+    expect(moved).toHaveBeenLastCalledWith({ after: 'free' }, expect.anything());
+    await drop('last', 'Backlog', 0);
+    expect(moved).toHaveBeenLastCalledWith({ after: '' }, expect.anything());
+  });
+
+  it('puts a card back that the server of the team did not move', async () => {
+    await open([], aView([aBoardTask('a', { position: 1 }), aBoardTask('b', { position: 2 })]), { 'POST /team/tasks/b/move': new Refusal(503, 'The server of your team does not answer.') });
+    await drop('b', 'Backlog', 0);
+    expect(titles('Backlog')).toEqual(['a', 'b']);
+    expect(says_()).toContain('The server of your team does not answer.');
+  });
+
+  it('takes a task that nobody has when it is dropped into In progress, and no other', async () => {
+    const { server } = await open([], aView([aBoardTask('free'), aBoardTask('his', { owner: 'bo' })]), { 'POST /team/tasks/free/owner': {}, 'POST /team/tasks/his/owner': {} });
+    await drop('free', 'In progress');
+    await drop('his', 'In progress');
+    expect(server.calls.filter((c) => c.call.endsWith('/owner')).map((c) => [c.call, c.body])).toEqual([['POST /team/tasks/free/owner', { do: 'take' }]]);
+  });
+
+  it('says why the board of the team is not up to date, or not there', async () => {
+    const { server } = await open([aTask({ id: 'a', title: 'a' })], aView([aBoardTask('free')]), { 'POST /team/leave': aWorkspace('one', ['/srv/app']).workspace, 'GET /': aWorkspace('one', ['/srv/app']) });
+    await says(aView([], { whole: false }), 'away');
+    expect(says_()).toContain('The server of your team does not answer.');
+    expect(titles('Backlog')).toContain('free');
+    await says(aView([]), 'gone');
+    expect(says_()).toContain('App is not there any more.');
+    expect(titles('Backlog')).toEqual(['a']);
+    await press('Keep them as mine');
+    expect(server.sent('POST /team/leave')).toHaveLength(1);
+  });
+});
+
+describe('a task of the others', () => {
+  it('opens over the board, and is the one of this computer as soon as it is here', async () => {
+    const free = aBoardTask('free');
+    const { server, router } = await open([], aView([free]), { 'GET /team/tasks/free': aDetail(free), 'POST /team/tasks/free/owner': {}, ...about('new') });
+    await press('free');
+    expect(router.currentRoute.value.query).toEqual({ team: 'free' });
+    expect(wordsOf(dialog())).toContain('Do free');
+    await press('Take', dialog());
+    expect(server.sent('POST /team/tasks/free/owner')).toEqual([{ do: 'take' }]);
+    await says(aView([{ ...free, owner: 'ada', version: 2 }], { whole: false, revision: 2 }));
+    expect(wordsOf(card('free'))).toContain('Is on its way to this computer');
+    stream().send('task-updated', linked('new', { title: 'free' }, { id: 'free' }));
+    await settle();
+    expect(router.currentRoute.value.query).toEqual({ task: 'new' });
+  });
+
+  it('holds back one that waits for it, by its name', async () => {
+    const { router } = await open([linked('next', {}, { needs: ['parser', 'unknown'] })], aView([
+      aBoardTask('next', { id: 't-next', owner: 'ada', carried: 'here', needs: ['parser', 'unknown'] }), aBoardTask('parser', { owner: 'bo', status: 'in_progress' }),
+    ]), { ...about('next'), 'GET /team/tasks/parser': aDetail(aBoardTask('parser')) });
+    expect(wordsOf(card('next'))).toContain('Waits for 1 task');
+    await press('next');
+    await press(/^parser/, dialog());
+    expect(router.currentRoute.value.query).toEqual({ team: 'parser' });
+  });
+});
+
+describe('a task on this computer', () => {
+  const both = (over: Partial<Task> = {}, shared: Partial<NonNullable<Task['shared']>> = {}, there: Partial<BoardTask> = {}): [Task[], SharedBoardView] => [
+    [linked('mine', over, shared)], aView([aBoardTask('mine', { id: 't-mine', owner: 'ada', carried: 'here', status: over.status, ...there })]),
+  ];
+
+  it('says who has changed its text, until the person has read it', async () => {
+    const { server } = await open(...both({}, { changed_by: 'bo' }), { ...about('mine'), 'POST /tasks/mine/seen': null }, '/board?task=mine');
+    expect(wordsOf(card('mine'))).toContain('Bo has changed the text');
+    expect(wordsOf(dialog())).toContain('Bo has changed the text. The automation waits until you have read it.');
+    await press('I have read it');
+    expect(server.sent('POST /tasks/mine/seen')).toHaveLength(1);
+  });
+
+  it('is handed to somebody else with its work', async () => {
+    const { server } = await open(...both({ status: 'waiting', session_id: 's', worktree_paths: { '/srv/app': '/tmp/w' } }), { ...about('mine'), 'POST /team/tasks/t-mine/owner': {} }, '/board?task=mine');
+    await press('Hand over…', dialog());
+    expect(wordsOf(dialog())).toContain('What it has done so far is pushed to a branch');
+    await choose('Who goes on with it', /^Chen/);
+    await press('Hand over', dialog());
+    expect(server.sent('POST /team/tasks/t-mine/owner')).toEqual([{ do: 'give_back', to: 'chen' }]);
+    expect(useUiStore().handOverTaskId).toBeNull();
+  });
+
+  it('stays with the person when it could not be handed over', async () => {
+    await open(...both(), { ...about('mine'), 'POST /team/tasks/t-mine/owner': new Refusal(502, 'The work could not be pushed.') }, '/board?task=mine');
+    await press('Hand over…', dialog());
+    expect(wordsOf(dialog())).toContain('It goes with its text');
+    await press('Hand over', dialog());
+    expect(alerts()).toEqual(['The task was not handed over. The work could not be pushed.']);
+    expect(useUiStore().handOverTaskId).toBe('mine');
+  });
+
+  it('offers nothing but to delete it when somebody else has it now', async () => {
+    const { router } = await open(...both({ status: 'waiting', session_id: 's' }, { left: true }, { owner: 'bo', carried: '' }), { ...about('mine'), 'GET /team/tasks/t-mine': aDetail(aBoardTask('mine', { id: 't-mine', owner: 'bo' })) }, '/board?task=mine');
+    expect(titles('Waiting')).toEqual(['mine', 'mine']);
+    expect(wordsOf(card('mine'))).toContain('Bo has it now');
+    expect([...dialog().querySelectorAll('.side__actions button')].map(wordsOf)).toEqual(['Delete']);
+    expect(wordsOf(dialog())).toContain('Bo has this task now. No agent goes on with it here.');
+    await press('Open theirs');
+    expect(router.currentRoute.value.query).toEqual({ team: 't-mine' });
+  });
+
+  it('is cancelled for the team when it is deleted, and says so before', async () => {
+    const { server } = await open(...both(), { ...about('mine'), 'DELETE /tasks/mine': null }, '/board?task=mine');
+    await press('Delete', dialog());
+    expect(wordsOf(dialog())).toContain('The team sees it as cancelled. To leave it to somebody else, hand it over.');
+    expect(server.sent('DELETE /tasks/mine')).toEqual([]);
+  });
+
+  it('takes messages to the team, and shows theirs', async () => {
+    const remarks = [{ id: 'r1', person: 'bo', name: 'Bo', sent: hoursAgo(1), text: 'Round to cents.' }];
+    const { server } = await open(...both({ remarks }), { ...about('mine'), 'POST /tasks/mine/remarks': null }, '/board?task=mine');
+    expect(wordsOf(dialog())).toContain('Round to cents.');
+    await fill(field('Message to the team', dialog()), 'I will.');
+    await press('Send', dialog());
+    expect(server.sent('POST /tasks/mine/remarks')).toEqual([{ text: 'I will.' }]);
+  });
+});
+
+describe('a new task', () => {
+  it('is for the person, or is written for somebody else', async () => {
+    const { server } = await open([], aView([aBoardTask('parser')]), { 'POST /team/tasks': aBoardTask('x') });
+    useUiStore().newTask = true;
+    await settle();
+    expect(control(/^Add/, dialog())).toBeTruthy();
+    await fill(field('What the agent should do', dialog()), 'Round the totals');
+    await choose('Who does it', /^Bo/);
+    expect(textIn(field('What is to be done', dialog()))).toBe('Round the totals');
+    await fill(field('Title', dialog()), 'Rounding');
+    await press('Add the task', dialog());
+    expect(server.sent('POST /team/tasks')).toEqual([{ title: 'Rounding', text: 'Round the totals', criteria: '', tags: [], needs: [], ask: 'bo' }]);
+    // The next one begins from nothing.
+    useUiStore().newTask = true;
+    await settle();
+    expect(textIn(field('What the agent should do', dialog()))).toBe('');
+  });
+});
+
+describe('the settings of a workspace', () => {
+  const settings = async (more: Partial<ReturnType<typeof aWorkspace>['workspace']>, view: SharedBoardView | null, answers: Parameters<typeof serve>[0] = {}) => {
+    const ws = { ...aWorkspace('one', ['/srv/app']).workspace, ...more };
+    useWorkspacesStore().workspaces = [ws];
+    const { server } = await open([], view, { 'GET /': aWorkspace('one', ['/srv/app']), ...answers });
+    useUiStore().editWorkspaceId = 'one';
+    await settle();
+    return server;
+  };
+  const team = () => document.querySelector('section[aria-label="Team"]');
+
+  it('share its board with the team, after they have said what that stores', async () => {
+    const server = await settings({}, null, { 'POST /team': { ...aWorkspace('one', ['/srv/app']).workspace, team_board: 'app' } });
+    await press('Share…', team()!);
+    expect(wordsOf(dialog())).toContain('are stored on https://team.example.com');
+    await press('Share the board', dialog());
+    expect(server.sent('POST /team')).toEqual([{}]);
+    expect(wordsOf(team()!)).toContain('It shows a board of the team');
+  });
+
+  it('say why it is not shared', async () => {
+    await settings({}, null, { 'POST /team': new Refusal(409, 'A folder of this workspace has no address at a host.') });
+    await press('Share…', team()!);
+    await press('Share the board', dialog());
+    expect(alerts()).toEqual(['The board is not shared. A folder of this workspace has no address at a host.']);
+  });
+
+  it('offer nothing of a team without its server, and say when that is not known', async () => {
+    await settings({}, null, { 'GET /api/coordination/status': { ...JOINED, joined: undefined } });
+    expect(team()).toBeNull();
+    pinia = stores();
+    await settings({}, null, { 'GET /api/coordination/status': new Refusal(500, 'broken') });
+    expect(alerts().join()).toContain('Whether you can share this board could not be loaded.');
+  });
+
+  it('only stop showing it to those who look', async () => {
+    const server = await settings({ shown: true }, null, { 'PUT /api/workspaces/one': aWorkspace('one', ['/srv/app']).workspace });
+    await press('Stop showing it', team()!);
+    expect(server.sent('PUT /api/workspaces/one')).toEqual([{ shown: false }]);
+    expect(() => control('Stop showing it')).toThrow();
+  });
+
+  it('leave the board, or take down one of the person', async () => {
+    const alone = aWorkspace('one', ['/srv/app']).workspace;
+    const server = await settings({ team_board: 'app' }, aView([], { board: { owner: 'ada' } }), { 'POST /team/leave': alone, 'DELETE /team': alone });
+    await press('Show only mine…', team()!);
+    expect(wordsOf(dialog())).toContain('Your open tasks stay in this workspace');
+    await press('Cancel', dialog());
+    expect(server.sent('POST /team/leave')).toEqual([]);
+    await press(/^Take it down/, team()!);
+    await press(/^Take/, dialog());
+    expect(server.sent('DELETE /team')).toHaveLength(1);
+    expect(control('Share…', team()!)).toBeTruthy();
+  });
+});
+
+describe('the boards of the team', () => {
+  const board = (more = {}) => ({ id: 'site', name: 'Site', owner: 'bo', repositories: ['git.example.com/acme/site', 'git.example.com/acme/api'], workspace: '', missing: [], ...more });
+  const two = aWorkspace('two', ['/srv/site', '/srv/api'], {});
+  const answers = { 'POST /api/team/boards/site/open': { ...two.workspace, team_board: 'site' }, 'POST /api/workspaces/two/open': two, 'GET /api/workspaces': { workspaces: [], folder_window: false } };
+
+  it('are opened from the menu of workspaces', async () => {
+    const { server } = await open([], null, { ...answers, 'GET /api/team/boards': { boards: [board(), board({ id: 'open', name: 'Open here', workspace: 'one' })] } });
+    await press(/^Workspace:/);
+    expect(() => control(/^Open here/)).toThrow();
+    await press(/^Site/);
+    expect(server.sent('POST /api/team/boards/site/open')).toEqual([{ folders: [] }]);
+    expect(server.sent('POST /api/workspaces/two/open')).toHaveLength(1);
+  });
+
+  it('ask for the folders that are missing, one after the other', async () => {
+    const refused = new Refusal(422, 'This folder is of another repository.');
+    let answer: unknown = refused;
+    const { server } = await open([], null, { ...answers, 'GET /api/team/boards': { boards: [board({ missing: ['git.example.com/acme/site', 'git.example.com/acme/api'] })] }, 'POST /api/team/boards/site/open': () => answer });
+    await press(/^Workspace:/);
+    expect(wordsOf(control(/^Site/))).toContain('needs folders');
+    await press(/^Site/);
+    expect(wordsOf(dialog())).toContain('acme/site acme/api');
+    const path = () => dialog().querySelector<HTMLInputElement>('input')!;
+    await fill(path(), '/srv/site');
+    await press('Use', dialog());
+    expect(server.sent('POST /api/team/boards/site/open')).toEqual([]);
+    await fill(path(), '/srv/wrong');
+    await press('Use', dialog());
+    expect(alerts()).toEqual(['The board was not opened. This folder is of another repository.']);
+    answer = two.workspace;
+    await fill(path(), '/srv/api');
+    await press('Use', dialog());
+    expect(server.sent('POST /api/team/boards/site/open').at(-1)).toEqual({ folders: ['/srv/site', '/srv/api'] });
+    expect(useUiStore().openBoard).toBeNull();
+  });
+});

@@ -3,6 +3,10 @@
 import { computed, ref } from 'vue';
 import AppDialog from '../ui/AppDialog.vue';
 import { hint } from '../ui/shortcuts';
+import { ME } from '../team/form';
+import { useTeamStore } from '../team/team';
+import TeamTaskFields from '../team/TeamTaskFields.vue';
+import WhoField from '../team/WhoField.vue';
 import { useNewTaskStore } from './newTask';
 import TaskForm from './TaskForm.vue';
 
@@ -10,7 +14,10 @@ defineProps<{ open: boolean }>();
 const emit = defineEmits<{ close: [] }>();
 
 const task = useNewTaskStore();
+const team = useTeamStore();
 const fields = ref<InstanceType<typeof TaskForm> | null>(null);
+const forOthers = ref<InstanceType<typeof TeamTaskFields> | null>(null);
+const text = () => (forOthers.value ? forOthers.value.element() : fields.value?.prompt());
 
 const problem = computed(() => task.problem || fields.value?.problem || '');
 async function add() {
@@ -19,10 +26,15 @@ async function add() {
 </script>
 
 <template>
-  <AppDialog :open="open" title="New task" size="wide" :initial-focus="() => fields?.prompt()" @close="emit('close')">
-    <TaskForm ref="fields" v-model="task.form" @submit="add" />
+  <AppDialog :open="open" title="New task" size="wide" :initial-focus="text" @close="emit('close')">
+    <WhoField v-if="team.board" v-model="task.who" class="new-task__who" :board="team.board" />
+    <TaskForm v-if="task.who === ME" ref="fields" v-model="task.form" @submit="add" />
+    <template v-else-if="team.board">
+      <TeamTaskFields ref="forOthers" v-model="task.forOthers" :board="team.board" @submit="add" />
+      <p v-if="task.form.files.length" class="new-task__files">The files that you added stay on this computer, and do not go along.</p>
+    </template>
     <template #foot>
-      <button v-if="!task.untouched" type="button" class="btn ghost" @click="task.clear(); fields?.focus()">Clear</button>
+      <button v-if="!task.untouched" type="button" class="btn ghost" @click="task.clear(); text()?.focus()">Clear</button>
       <p class="new-task__error" role="alert">{{ task.error }}</p>
       <button type="button" class="btn ghost" @click="emit('close')">Close</button>
       <button type="button" class="btn" :disabled="!!problem || task.busy" :title="problem || hint('submit')" @click="add">
@@ -33,6 +45,13 @@ async function add() {
 </template>
 
 <style scoped>
+.new-task__who {
+  margin-bottom: 10px;
+}
+.new-task__files {
+  margin: 14px 0 0;
+  color: var(--ink-3);
+}
 .new-task__error {
   flex: 1;
   margin: 0;

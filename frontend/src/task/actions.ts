@@ -13,13 +13,13 @@ import { useUiStore } from '../stores/ui';
 import { useAction } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
 import type { IconName } from '../ui/icons';
-import { dependencies, taskName } from './dependencies';
+import { taskName, useDependencies } from './dependencies';
 import { outOfBudget } from './notes';
 import { landedIn, takenBackBy } from './takeBack';
 
 export type TaskAction =
   | 'plan' | 'edit' | 'start' | 'resume' | 'test' | 'review' | 'done' | 'sync' | 'retry' | 'archive' | 'unarchive' | 'cancel' | 'delete'
-  | 'restore' | 'limits' | 'take-out' | 'take-back';
+  | 'restore' | 'limits' | 'take-out' | 'take-back' | 'hand-over';
 
 export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; title: string; danger?: boolean }> = {
   plan: { label: 'Plan', icon: 'plan', title: 'Work on the prompt in a chat' },
@@ -37,11 +37,12 @@ export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; t
   limits: { label: 'Raise the limit', icon: 'budget', title: 'Allow more, and go on in the same session' },
   'take-out': { label: 'Take out', icon: 'back', title: 'Take it out of the line. It waits for you again' },
   'take-back': { label: 'Take back', icon: 'back', title: 'Undo what it has changed. That lands like other work' },
+  'hand-over': { label: 'Hand over…', icon: 'team', title: 'Leave it to somebody else on the team' },
   cancel: { label: 'Cancel', icon: 'stop', title: 'Stop the work and throw its changes away', danger: true },
   delete: { label: 'Delete', icon: 'trash', title: 'Move it to the trash', danger: true },
 };
 
-type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'stop_reason' | 'landing' | 'commit_hashes' | 'merges'>;
+type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'stop_reason' | 'landing' | 'commit_hashes' | 'merges' | 'shared'>;
 
 /** Whether an agent has a working copy for the task, with changes that are nowhere else. */
 export const hasWork = (task: Pick<Task, 'worktree_paths'>) => Object.keys(task.worktree_paths ?? {}).length > 0;
@@ -52,6 +53,9 @@ function staysOpen(task: Pick<Task, 'pulls'>): string {
   return !pulls.length ? '' : pulls.length === 1 ? ` Its pull request ${pulls[0]} stays open on GitHub.` : ` Its pull requests ${pulls.join(' and ')} stay open on GitHub.`;
 }
 
+/** What others see of it when a task ends here that is on the board of a team. */
+const seenEnding = (task: Pick<Task, 'shared'>) => (task.shared && !task.shared.left ? ' The team sees it as cancelled. To leave it to somebody else, hand it over.' : '');
+
 /** Whether the task has stopped at a limit of its own, so that going on needs a higher one. */
 const atLimit = (task: State) => outOfBudget(task) || (task.status === 'failed' && task.failure_category === 'timeout');
 
@@ -59,16 +63,18 @@ const atLimit = (task: State) => outOfBudget(task) || (task.status === 'failed' 
 export function actionsFor(task: State): TaskAction[] {
   if (task.deleted_at) return ['restore'];
   if (task.archived) return ['unarchive', 'delete'];
-  if (task.kind === 'routine') return ['delete'];
+  // Somebody else goes on with it.
+  if (task.kind === 'routine' || (task.shared?.left && !['done', 'cancelled'].includes(task.status))) return ['delete'];
   const resume = !!task.session_id && (atLimit(task) ? 'limits' : 'resume');
   const copy = hasWork(task);
   const undo = landedIn(task).length > 0 && 'take-back';
+  const team = !!task.shared && 'hand-over';
   const offered: Record<TaskStatus, (TaskAction | false)[]> = {
-    backlog: ['start', 'plan', 'edit', 'delete'],
-    in_progress: ['cancel', 'delete'],
+    backlog: ['start', 'plan', 'edit', team, 'delete'],
+    in_progress: [team, 'cancel', 'delete'],
     committing: [canLeave(task) && 'take-out'],
-    waiting: [!waitsForHost(task) && 'done', resume, 'test', !!task.session_id && 'review', copy && 'sync', 'cancel', 'delete'],
-    failed: [resume, 'retry', copy && 'sync', 'cancel', 'delete'],
+    waiting: [!waitsForHost(task) && 'done', resume, 'test', !!task.session_id && 'review', copy && 'sync', team, 'cancel', 'delete'],
+    failed: [resume, 'retry', copy && 'sync', team, 'cancel', 'delete'],
     done: ['archive', undo, 'retry', 'delete'],
     cancelled: ['retry', 'archive', undo, 'delete'],
   };
@@ -83,7 +89,7 @@ export const STEPS: ReadonlySet<TaskAction> = new Set<TaskAction>(['plan', 'star
 /** The one that moves the task forward, which a card offers as a button. A task that is over needs none. */
 export function mainActionFor(task: State): TaskAction | null {
   if (task.deleted_at) return 'restore';
-  if (task.archived || task.kind === 'routine') return null;
+  if (task.archived || task.kind === 'routine' || task.shared?.left) return null;
   switch (task.status) {
     case 'backlog': return 'start';
     case 'waiting': return outOfBudget(task) && task.session_id ? 'limits' : waitsForHost(task) ? null : 'done';
@@ -98,6 +104,7 @@ export function useTaskActions() {
   const tasks = useTaskStore();
   const ui = useUiStore();
   const config = useConfigStore();
+  const waitsFor = useDependencies();
 
   /** What the server needs to know, or null when the person changes their mind. */
   async function ask(task: Task, what: TaskAction): Promise<object | null> {
@@ -106,7 +113,7 @@ export function useTaskActions() {
       case 'start': {
         // One that cannot be looked up counts as open, and the person decides.
         await Promise.all((task.depends_on ?? []).map((id) => tasks.load(id).catch(() => null)));
-        const open = dependencies(task, tasks.find).filter((d) => d.state !== 'done');
+        const open = waitsFor(task).filter((d) => d.state !== 'done');
         if (!open.length) return {};
         return agreed({
           title: 'Start before its turn?',
@@ -140,15 +147,15 @@ export function useTaskActions() {
         title: 'Cancel this task?',
         message: (hasWork(task)
           ? `The changes that the agent made for “${taskName(task)}” are thrown away.`
-          : `“${taskName(task)}” will not be worked on.`) + staysOpen(task),
+          : `“${taskName(task)}” will not be worked on.`) + staysOpen(task) + seenEnding(task),
         confirmLabel: 'Cancel task', cancelLabel: 'Keep', danger: true,
       });
       case 'delete':
         // The trash keeps the task, not its working copy.
-        if (!hasWork(task) || task.status === 'done' || task.status === 'cancelled') return {};
+        if (task.status === 'done' || task.status === 'cancelled' || !(hasWork(task) || seenEnding(task))) return {};
         return agreed({
           title: 'Delete this task?',
-          message: `“${taskName(task)}” moves to the trash. The changes that its agent made are thrown away.${staysOpen(task)}`,
+          message: `“${taskName(task)}” moves to the trash.${hasWork(task) ? ' The changes that its agent made are thrown away.' : ''}${staysOpen(task)}${seenEnding(task)}`,
           confirmLabel: 'Delete', cancelLabel: 'Keep', danger: true,
         });
       default: return {};
@@ -164,6 +171,9 @@ export function useTaskActions() {
         return undefined;
       case 'limits':
         ui.limitsTaskId = task.id;
+        return undefined;
+      case 'hand-over':
+        ui.handOverTaskId = task.id;
         return undefined;
       case 'restore': return shown(task, { deleted: false });
       case 'start': return shown(task, { status: 'in_progress' });

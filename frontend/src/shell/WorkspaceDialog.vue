@@ -11,7 +11,7 @@ import { useWorkspacesStore } from '../stores/workspaces';
 import WorkspaceFolders from './WorkspaceFolders.vue';
 import WorkspacePrograms from './WorkspacePrograms.vue';
 import WorkspaceShipping from './WorkspaceShipping.vue';
-import WorkspaceShown from './WorkspaceShown.vue';
+import TeamSettings from '../team/TeamSettings.vue';
 
 const LIMITS = [
   { id: 'max_parallel', label: 'Tasks at the same time', help: 'Empty: as in the settings. 0: no limit.' },
@@ -109,9 +109,10 @@ async function remove() {
               <AppSwitch :on="!workspace.notes_hidden" label="Agents know the notes" hide-label :busy="saving.busy('notes_hidden')" @change="save({ notes_hidden: !$event })" />
             </span>
           </div>
-          <WorkspaceShown :shown="workspace.shown" :busy="saving.busy('shown')" @show="save({ shown: $event })" />
         </div>
       </div>
+
+      <TeamSettings :workspace="workspace" :open="workspaces.isActive(workspace.id)" :busy="saving.busy('shown')" @hide="save({ shown: false })" />
 
       <h3 class="workspace-heading">Folders</h3>
       <WorkspaceFolders

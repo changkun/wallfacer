@@ -11,13 +11,15 @@ import { useNow } from '../../lib/useNow';
 import { usePreviews } from '../../preview/previews';
 import { inWorkspace, useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useTaskStore } from '../../stores/tasks';
+import { teamNotes } from '../../team/here';
+import { useTeamStore } from '../../team/team';
 import AppDialog from '../../ui/AppDialog.vue';
 import AppIcon from '../../ui/AppIcon.vue';
 import { vMarker } from '../../ui/motion';
 import { keepFresh } from '../../ui/keepFresh';
 import { useResource } from '../../ui/resource';
 import { hasWork } from '../actions';
-import { dependencies, taskName } from '../dependencies';
+import { taskName, useDependencies } from '../dependencies';
 import { notesOf } from '../notes';
 import { takenBackBy } from '../takeBack';
 import TaskNotes from '../TaskNotes.vue';
@@ -44,6 +46,8 @@ const emit = defineEmits<{ close: []; 'update:tab': [tab: string] }>();
 const tasks = useTaskStore();
 const workspace = useOpenWorkspaceStore();
 const previews = usePreviews();
+const team = useTeamStore();
+const waitsFor = useDependencies();
 const now = useNow();
 
 const TABS = [
@@ -101,10 +105,10 @@ const timeline = computed(() => timelineOf(spans.data.value ?? [], usage.data.va
 }));
 
 const status = computed(() => TASK_STATUS[props.task.status]);
-const notes = computed(() => (props.task.deleted_at ? [] : notesOf(props.task, {
-  now: now.value, dependencies: dependencies(props.task, tasks.find), takenBack: takenBackBy(props.task, tasks.tasks),
+const notes = computed(() => (props.task.deleted_at ? [] : [...teamNotes(props.task, team, now.value), ...notesOf(props.task, {
+  now: now.value, dependencies: waitsFor(props.task), takenBack: takenBackBy(props.task, tasks.tasks),
   turnsAlone: workspace.state?.workspace.turns_alone, implement: workspace.state?.automation.autoimplement,
-})));
+})]));
 const age = computed(() => {
   const { task } = props;
   if (task.deleted_at) return `In the trash since ${dateTime(task.deleted_at, now.value)}${task.purge_at ? `, and gone for good after ${dateTime(task.purge_at, now.value)}` : ''}`;

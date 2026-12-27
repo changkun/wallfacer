@@ -98,10 +98,15 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     },
   ): Promise<Workspace> {
     error.value = null;
-    const ws = await api<Workspace>('PUT', `/api/workspaces/${id}`, patch);
-    const idx = workspaces.value.findIndex(w => w.id === id);
-    if (idx >= 0) workspaces.value[idx] = ws;
-    if (isActive(id)) await opened.load();
+    return put(await api<Workspace>('PUT', `/api/workspaces/${id}`, patch));
+  }
+
+  /** Takes over what the server says about a workspace, which can be a new one. */
+  async function put(ws: Workspace): Promise<Workspace> {
+    const at = workspaces.value.findIndex((w) => w.id === ws.id);
+    if (at >= 0) workspaces.value[at] = ws;
+    else workspaces.value.push(ws);
+    if (isActive(ws.id)) await opened.load();
     return ws;
   }
 
@@ -145,6 +150,6 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
 
   return {
     workspaces, loaded, activeId, isActive, loading, error, counts, activeName, nameOf, partsOf, folderWindow,
-    list, update, remove, activate, openNext, openFolder, pickFolder,
+    list, update, put, remove, activate, openNext, openFolder, pickFolder,
   };
 });

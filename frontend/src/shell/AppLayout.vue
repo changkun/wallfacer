@@ -15,6 +15,7 @@ import { useChatWindowStore } from '../chat/chatWindow';
 import { offerDictation } from '../recording/dictation';
 import SystemPromptsManager from '../settings/SystemPromptsManager.vue';
 import TaskDialogs from '../task/TaskDialogs.vue';
+import OpenBoardDialog from '../team/OpenBoardDialog.vue';
 import DockWorkspace from '../terminal/DockWorkspace.vue';
 import { useDockStore } from '../terminal/dock';
 import { useConfigStore } from '../stores/config';
@@ -94,6 +95,7 @@ useShortcuts({
     <ChatWindow v-if="chatStarted" v-show="chatShown" />
     <CommandPalette v-if="ui.showPalette" />
     <WorkspaceDialog />
+    <OpenBoardDialog />
     <SystemPromptsManager v-model="ui.showSystemPrompts" />
     <ShortcutsDialog />
     <TaskDialogs />

@@ -14,7 +14,9 @@ const all = [
   { id: 'two', name: 'site', folders: ['/Users/me/work/shop'] },
   { id: 'three', name: 'docs', folders: ['/srv/manual'] },
 ] as Workspace[];
-const list = (folder_window: boolean) => ({ 'GET /api/workspaces': { workspaces: all, folder_window } });
+const list = (folder_window: boolean) => ({ 'GET /api/workspaces': { workspaces: all, folder_window }, 'GET /api/team/boards': { boards: [] } });
+/** The menu asks for these when it opens. */
+const ASKED = ['GET /api/workspaces', 'GET /api/team/boards'];
 const opened = aWorkspace('new', ['/Users/me/new']);
 const noWindow = new Refusal(501, 'no desktop', 'folder_picker_unavailable');
 
@@ -56,7 +58,7 @@ describe('the menu of workspaces', () => {
     await fill(field(), 'zebra');
     expect(document.body.textContent).toContain('No workspace has this in its name or path.');
     await key(field(), 'Enter');
-    expect(server.calls.map((c) => c.call)).toEqual(['GET /api/workspaces']);
+    expect(server.calls.map((c) => c.call)).toEqual(ASKED);
     expect(isOpen()).toBe(true);
   });
 
@@ -89,7 +91,7 @@ describe('the menu of workspaces', () => {
     await openMenu();
     await fill(field(), '/srv/new');
     await key(field(), 'Enter', { isComposing: true });
-    expect(server.calls).toHaveLength(1);
+    expect(server.calls.map((c) => c.call)).toEqual(ASKED);
   });
 
   it('opens the folder of a path that is typed', async () => {
@@ -140,7 +142,7 @@ describe('the menu of workspaces', () => {
     field().blur();
     await press(/^Open a folder…/);
     expect(document.activeElement).toBe(field());
-    expect(server.calls.map((c) => c.call)).toEqual(['GET /api/workspaces']);
+    expect(server.calls.map((c) => c.call)).toEqual(ASKED);
   });
 
   it('says so afterwards when the window turns out to be missing', async () => {

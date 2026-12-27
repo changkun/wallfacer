@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The board, with the files of the workspace beside it and the open task on
-// top. An open file takes the board's place under a tab of its own.
+// top, which can be one of the team that is not on this computer. An open file takes the
+// board's place under a tab of its own.
 import { computed, markRaw, onMounted, onUnmounted, ref, toRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { BOARD_TAB_ID, useEditorTabsStore } from '../files/editorTabs';
@@ -11,6 +12,9 @@ import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import NewTaskDialog from '../task/NewTaskDialog.vue';
 import TaskDialog from '../task/open/TaskDialog.vue';
+import { useTeamStore } from '../team/team';
+import TeamStanding from '../team/TeamStanding.vue';
+import TeamTask from '../team/TeamTask.vue';
 import { reason } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
 import LoadState from '../ui/LoadState.vue';
@@ -27,6 +31,7 @@ const board = useBoardStore();
 const ui = useUiStore();
 const dialog = useDialogStore();
 const files = useEditorTabsStore();
+const team = useTeamStore();
 
 const controls = markRaw(BoardActions);
 onMounted(() => { ui.setTopbarActions(controls); void files.restore(); });
@@ -62,9 +67,13 @@ const isEmpty = computed(() => Object.values(board.columns).every((c) => !c.all.
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 const openId = computed(() => text(route.query.task));
 const openTask = computed(() => (openId.value ? tasks.find(openId.value) : null));
+/** What else the address names. */
+const others = computed(() => {
+  const { task: _task, tab: _tab, team: _team, ...rest } = route.query;
+  return rest;
+});
 function close() {
-  const { task: _task, tab: _tab, ...rest } = route.query;
-  void router.replace({ path: route.path, query: rest });
+  void router.replace({ path: route.path, query: others.value });
 }
 const showTab = (tab: string) => router.replace({ path: route.path, query: { ...route.query, tab } });
 watch(openId, async (id) => {
@@ -80,6 +89,13 @@ watch(openId, async (id) => {
   close();
   await dialog.alert(problem, 'The task cannot be opened');
 }, { immediate: true });
+// A task of the team that is on this computer opens with all that is known of it here,
+// also when it has come only now, because the person has taken it.
+const openTeamId = computed(() => text(route.query.team));
+watch(() => openTeamId.value && tasks.tasks.find((t) => t.shared?.id === openTeamId.value && !t.shared.left)?.id, (here) => {
+  if (here) void router.replace({ path: route.path, query: { ...others.value, task: here } });
+}, { immediate: true });
+
 // Deleted, or left behind in another workspace, while it was open.
 watch(openTask, (task, before) => { if (!task && before && before.id === openId.value) close(); });
 </script>
@@ -93,6 +109,7 @@ watch(openTask, (task, before) => { if (!task && before && before.id === openId.
       <main v-show="files.activeId === BOARD_TAB_ID" class="board-host">
         <div v-if="!tasks.loaded || tasks.error" class="board-host__state"><LoadState :of="list" failed="The tasks could not be loaded."><template #default /></LoadState></div>
         <template v-if="tasks.loaded">
+          <TeamStanding />
           <EmptyBoard v-if="isEmpty && !dismissed" @dismiss="dismiss" />
           <BoardColumns v-else />
         </template>
@@ -102,6 +119,7 @@ watch(openTask, (task, before) => { if (!task && before && before.id === openId.
   </div>
 
   <TaskDialog v-if="openTask" :key="openTask.id" :task="openTask" :tab="text(route.query.tab)" @update:tab="showTab" @close="close" />
+  <TeamTask v-if="openTeamId && team.board" :id="openTeamId" :key="openTeamId" :board="team.board" @close="close" />
   <NewTaskDialog :open="ui.newTask" @close="ui.newTask = false" />
   <TrashDialog :open="ui.showTrash" @close="ui.showTrash = false" />
 </template>
