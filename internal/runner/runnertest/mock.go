@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/prompts"
@@ -77,6 +78,10 @@ type MockRunner struct {
 
 	// Questions has what Question answers, by folder.
 	Questions map[string]*runner.Question
+
+	// Looks has what ToLookAt answers, by task, and LooksErr what it fails with.
+	Looks    map[uuid.UUID][]look.File
+	LooksErr error
 
 	// AssessDriftFn lets tests stub the drift-assessment agent call.
 	AssessDriftFn func(ctx context.Context, specBody string, affects, changedFiles []string, diff string) (spec.DriftVerdict, error)
@@ -155,6 +160,11 @@ func (m *MockRunner) Settle(_ context.Context, folder string) error {
 	m.SettleCalls = append(m.SettleCalls, folder)
 	m.mu.Unlock()
 	return nil
+}
+
+// ToLookAt answers from Looks.
+func (m *MockRunner) ToLookAt(_ context.Context, task *store.Task) ([]look.File, error) {
+	return m.Looks[task.ID], m.LooksErr
 }
 
 // TakeBack answers with what it was given.

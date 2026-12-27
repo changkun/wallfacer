@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/look"
 )
 
 // A Landing is the way of accepted work onto its targets. A task has one from
@@ -30,6 +32,9 @@ type Landing struct {
 	In map[string]LandingIn `json:"in,omitempty"`
 	// Message is the commit message, when a person has written it.
 	Message string `json:"message,omitempty"`
+	// LookedAt has the changes that the person has looked at, because the workspace asks
+	// for it.
+	LookedAt []look.File `json:"looked_at,omitempty"`
 	// Returned is how often the agent was told that the work does not land.
 	Returned int `json:"returned,omitzero"`
 	// OnHost is set when the work is in pull requests, and the host has the last
@@ -102,6 +107,7 @@ const (
 	ProblemHost     LandingProblem = "host"       // there can be no pull request
 	ProblemClosed   LandingProblem = "closed"     // the pull request was, without a merge
 	ProblemMerged   LandingProblem = "merged"     // the pull request was, without the last changes
+	ProblemLook     LandingProblem = "look"       // a person has to look at some of the changes first
 	ProblemLost     LandingProblem = "lost"       // the worktree or the target is gone
 	ProblemOther    LandingProblem = "other"
 )
@@ -111,7 +117,7 @@ func (l *Landing) clone() *Landing {
 		return nil
 	}
 	c := *l
-	c.In = maps.Clone(l.In)
+	c.In, c.LookedAt = maps.Clone(l.In), slices.Clone(l.LookedAt)
 	if l.Stop != nil {
 		stop := *l.Stop
 		c.Stop = &stop
@@ -186,30 +192,41 @@ var (
 	ErrPublished = errors.New("the work of the task is being published")
 )
 
-// Accept puts the work of a task that waits at the end of the line. message is
-// the commit message of a person, or empty. It returns ErrNotWaiting for a task
-// that does not wait.
-func (s *Store) Accept(ctx context.Context, id uuid.UUID, message string, trigger Trigger) error {
-	return s.enterLine(ctx, id, TaskStatusWaiting, message, trigger)
+// Acceptance is that the work of a task is good enough to land.
+type Acceptance struct {
+	By       Trigger
+	Message  string      // the commit message of a person, or empty
+	LookedAt []look.File // see [Landing.LookedAt]
+}
+
+// Accept puts the work of a task that waits at the end of the line. Work that waits for
+// the host was accepted before, and stays accepted as it was. It returns ErrNotWaiting
+// for a task that does not wait.
+func (s *Store) Accept(ctx context.Context, id uuid.UUID, a Acceptance) error {
+	return s.enterLine(ctx, id, TaskStatusWaiting, a)
 }
 
 // AcceptUnstarted is Accept for a task in the backlog that has work without an agent
 // having begun with it. It returns ErrNotWaiting for one that is not there any more.
 func (s *Store) AcceptUnstarted(ctx context.Context, id uuid.UUID, trigger Trigger) error {
-	return s.enterLine(ctx, id, TaskStatusBacklog, "", trigger)
+	return s.enterLine(ctx, id, TaskStatusBacklog, Acceptance{By: trigger})
 }
 
-func (s *Store) enterLine(ctx context.Context, id uuid.UUID, from TaskStatus, message string, trigger Trigger) error {
+func (s *Store) enterLine(ctx context.Context, id uuid.UUID, from TaskStatus, a Acceptance) error {
 	err := s.mutateTask(id, func(t *Task) error {
 		if t.Status != from {
 			return ErrNotWaiting
 		}
-		t.Landing = &Landing{AcceptedAt: time.Now(), ByAutomation: trigger != TriggerUser, Message: message}
+		landing := &Landing{AcceptedAt: time.Now(), ByAutomation: a.By != TriggerUser, Message: a.Message, LookedAt: a.LookedAt}
+		if t.WaitsForHost() {
+			landing.ByAutomation, landing.LookedAt = t.Landing.ByAutomation, t.Landing.LookedAt
+		}
+		t.Landing = landing
 		t.enter(TaskStatusCommitting)
 		return nil
 	})
 	if err == nil {
-		s.recordChange(ctx, id, from, TaskStatusCommitting, trigger)
+		s.recordChange(ctx, id, from, TaskStatusCommitting, a.By)
 	}
 	return err
 }
@@ -281,7 +298,7 @@ func (s *Store) Landed(ctx context.Context, id uuid.UUID) error {
 // WaitForHost has a task wait until its pull requests are merged.
 func (s *Store) WaitForHost(ctx context.Context, id uuid.UUID) error {
 	return s.leaveLine(ctx, id, TriggerSystem, func(t *Task) error {
-		t.Landing = &Landing{AcceptedAt: t.Landing.AcceptedAt, ByAutomation: t.Landing.ByAutomation, OnHost: true}
+		t.Landing = &Landing{AcceptedAt: t.Landing.AcceptedAt, ByAutomation: t.Landing.ByAutomation, LookedAt: t.Landing.LookedAt, OnHost: true}
 		t.enter(TaskStatusWaiting)
 		return nil
 	})

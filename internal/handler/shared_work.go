@@ -198,7 +198,7 @@ func (b *Board) sharedWork(ctx context.Context, now time.Time, origins origins) 
 	work.Repositories = origins.of(folders, now)
 	for _, t := range tasks {
 		if concernsOthers(&t, now) && worksOnlyIn(&t, folders) {
-			stands := b.standing(&t, now)
+			stands := b.standing(ctx, &t, now)
 			work.Tasks = append(work.Tasks, coordinator.SharedTask{
 				// Not the label, which can be the beginning of the prompt.
 				ID: t.ID.String(), Title: t.Title, Status: stands.Status, Since: stands.Since, Pulls: stands.Pulls,

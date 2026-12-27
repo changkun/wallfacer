@@ -896,6 +896,11 @@ var Routes = []Route{
 		Tags:        []string{"tasks"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/to-look-at", Name: "ListTasksToLookAt",
+		Description: "The changes of each waiting task that a person looks at before they land.",
+		Tags:        []string{"tasks"},
+	},
+	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/search", Name: "SearchTasks",
 		Description: "Search tasks, archived ones included: #tag, #\"two words\", and words that all have to match.",
 		Tags:        []string{"tasks"},

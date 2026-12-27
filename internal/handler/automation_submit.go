@@ -27,7 +27,7 @@ func (b *Board) StartAutoSubmitter(ctx context.Context) {
 }
 
 // tryAutoSubmit accepts the work of waiting tasks that is verified, up to date
-// and free of conflicts.
+// and free of conflicts, and has nothing that a person looks at first.
 //
 // Git is asked before promoteMu is taken, and each task is looked at again
 // under the lock. A person who replies to a task holds the same lock, so their
@@ -39,7 +39,7 @@ func (b *Board) tryAutoSubmit(ctx context.Context) {
 	s := b.store
 	var verified []uuid.UUID
 	for _, t := range s.ListTasksByStatus(ctx, store.TaskStatusWaiting) {
-		if ready, _ := b.readyToSubmit(&t); ready && b.upToDate(ctx, &t) && b.mergesCleanly(&t) {
+		if ready, _ := b.readyToSubmit(&t); ready && b.needsNoLook(ctx, &t) && b.upToDate(ctx, &t) && b.mergesCleanly(&t) {
 			verified = append(verified, t.ID)
 		}
 	}
@@ -119,7 +119,7 @@ func (b *Board) submit(ctx context.Context, s *store.Store, id uuid.UUID) bool {
 			"result": "Automation finishes the task without a test, because tests are switched off.",
 		})
 	}
-	if err := b.accept(ctx, s, id, "", store.TriggerAutoSubmit); err != nil {
+	if err := b.accept(ctx, s, id, store.Acceptance{By: store.TriggerAutoSubmit}); err != nil {
 		logger.Handler.Error("automation could not submit a task", "task", id, "error", err)
 		b.breakers["auto-submit"].recordFailure(&id, err.Error())
 		return false

@@ -520,7 +520,7 @@ func (b *Board) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	}
 	if task.WaitsForHost() {
 		// The landing brings what is new on the target into the pull request.
-		if err := b.accept(r.Context(), s, id, "", store.TriggerUser); err != nil {
+		if err := b.accept(r.Context(), s, id, store.Acceptance{By: store.TriggerUser}); err != nil {
 			fail(w, r, failTaskNotSaved, err)
 			return
 		}

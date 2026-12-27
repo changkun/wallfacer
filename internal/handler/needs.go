@@ -160,7 +160,7 @@ func (b *Board) needsNow(ctx context.Context, who *store.Principal) map[string]*
 		if t.Status == store.TaskStatusCommitting && t.Landing != nil && (lands.IsZero() || t.Landing.AcceptedAt.Before(lands)) {
 			lands = t.Landing.AcceptedAt
 		}
-		if why, after := b.whyItNeedsPerson(&t); why != "" {
+		if why, after := b.whyItNeedsPerson(ctx, &t); why != "" {
 			needs[t.ID.String()] = &need{about: t.Label(), why: why, from: t.UpdatedAt, after: after, path: pathOfTask(&t)}
 		}
 	}
@@ -189,7 +189,7 @@ func needOfLine(q *runner.Question) *need {
 
 // whyItNeedsPerson returns why a task goes no further without its person, or nothing
 // while it does, or while the automation or another task has it go on.
-func (b *Board) whyItNeedsPerson(t *store.Task) (why string, after time.Duration) {
+func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) (why string, after time.Duration) {
 	if t.IsRoutine() || t.HasNews() || t.HasLeft() {
 		return "", 0
 	}
@@ -206,6 +206,8 @@ func (b *Board) whyItNeedsPerson(t *store.Task) (why string, after time.Duration
 		return "", 0
 	}
 	switch ready, _ := b.readyToSubmit(t); {
+	case ready && !b.needsNoLook(ctx, t):
+		return "The work has changes that a person looks at before they land", 0
 	case ready && b.AutosubmitEnabled():
 		return "The work is ready, but was not accepted by itself", endsByItself
 	case t.Landing != nil && t.Landing.Stop != nil:

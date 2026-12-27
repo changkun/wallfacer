@@ -31,7 +31,7 @@ func (f *shippingFixture) inPulls(t *testing.T, n int) []uuid.UUID {
 		branch, pull, head := fmt.Sprintf("task/%d", i), fmt.Sprintf("PR_%d", i), fmt.Sprintf("h%d", i)
 		id := f.seedWith(t, store.TaskStatusWaiting, "sess-1", f.repo, addWorktree(t, f.repo, branch))
 		f.pulls = append(f.pulls, map[string]any{"id": pull, "number": i + 1, "state": "OPEN", "headRefName": branch, "headRefOid": head})
-		must(t, f.s.Accept(t.Context(), id, "", store.TriggerUser))
+		must(t, f.s.Accept(t.Context(), id, store.Acceptance{By: store.TriggerUser}))
 		must(t, f.s.SetPull(t.Context(), id, f.repo, store.PullRef{ID: pull, Number: i + 1, Head: head}))
 		must(t, f.s.WaitForHost(t.Context(), id))
 		ids = append(ids, id)
@@ -73,7 +73,7 @@ func TestMergesItself_OnceForEachCommit(t *testing.T) {
 	f.look(t)
 	f.wantMerges(t, "mergePullRequest PR_8 h8", "mergePullRequest PR_8 h8")
 
-	must(t, f.s.Accept(t.Context(), id, "", store.TriggerUser))
+	must(t, f.s.Accept(t.Context(), id, store.Acceptance{By: store.TriggerUser}))
 	must(t, f.s.SetPull(t.Context(), id, f.repo, store.PullRef{ID: "PR_8", Number: 8, Head: "h9"}))
 	must(t, f.s.WaitForHost(t.Context(), id))
 	f.look(t)

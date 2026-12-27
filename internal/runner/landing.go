@@ -361,7 +361,10 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 		}
 	}
 	if err := each(store.StepRebase, constants.LandingStepTimeout, func(ctx context.Context, p *part) error {
-		return l.putOnBase(ctx, task, p)
+		if err := l.putOnBase(ctx, task, p); err != nil {
+			return err
+		}
+		return l.wantLooks(ctx, task, p)
 	}); err != nil {
 		return err
 	}

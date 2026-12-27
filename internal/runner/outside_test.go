@@ -393,7 +393,7 @@ func (b *bench) tell(task *store.Task, text string) *store.Task {
 // accept accepts the work of a task that waits. It lands in the background.
 func (b *bench) accept(task *store.Task) {
 	b.t.Helper()
-	if err := b.store.Accept(context.Background(), task.ID, "", store.TriggerUser); err != nil {
+	if err := b.store.Accept(context.Background(), task.ID, store.Acceptance{By: store.TriggerUser}); err != nil {
 		b.t.Fatal(err)
 	}
 	b.Land(task.ID)

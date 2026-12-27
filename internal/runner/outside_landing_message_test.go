@@ -18,15 +18,21 @@ import (
 func recorded(t *testing.T, s shipchoice.Shipping, folders ...string) (dir string) {
 	t.Helper()
 	dir = shipsFrom(t, s, folders...)
+	chooses(t, dir, func(w *workspace.Workspace) { w.Recorded = true })
+	return dir
+}
+
+// chooses changes the only workspace of a server.
+func chooses(t *testing.T, dir string, change func(*workspace.Workspace)) {
+	t.Helper()
 	mgr := workspacetest.Manager(t, dir)
 	all, err := mgr.ListWorkspaces(nil)
 	if err == nil {
-		_, err = mgr.Update(all[0].ID, func(w *workspace.Workspace) { w.Recorded = true })
+		_, err = mgr.Update(all[0].ID, change)
 	}
 	if err != nil {
 		t.Fatal(err)
 	}
-	return dir
 }
 
 // said is what the commits of a branch after the first one say, the oldest first.
@@ -95,7 +101,7 @@ func TestRecord_SaysWhoAcceptedAndWhatHadLooked(t *testing.T) {
 			if c.looks != nil {
 				c.looks(t, b, task)
 			}
-			if err := b.store.Accept(t.Context(), task.ID, "", c.by); err != nil {
+			if err := b.store.Accept(t.Context(), task.ID, store.Acceptance{By: c.by}); err != nil {
 				t.Fatal(err)
 			}
 			b.Land(task.ID)
@@ -134,7 +140,7 @@ func TestRecord_InAPullRequest(t *testing.T) {
 	h := &host{t: t, origins: map[string]string{repo: publish(t, repo)}}
 	b := serverIn(t, recorded(t, pull, repo), nil, h.serve)
 	task := b.addWork("work.txt", "work")
-	if err := b.store.Accept(t.Context(), task.ID, "", store.TriggerAutoSubmit); err != nil {
+	if err := b.store.Accept(t.Context(), task.ID, store.Acceptance{By: store.TriggerAutoSubmit}); err != nil {
 		t.Fatal(err)
 	}
 	b.Land(task.ID)

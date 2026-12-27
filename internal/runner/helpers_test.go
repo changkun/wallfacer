@@ -82,7 +82,7 @@ func landWork(t *testing.T, s *store.Store, r *Runner, id uuid.UUID, want store.
 	t.Helper()
 	if err := errors.Join(
 		s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusWaiting),
-		s.Accept(t.Context(), id, "", store.TriggerUser),
+		s.Accept(t.Context(), id, store.Acceptance{By: store.TriggerUser}),
 	); err != nil {
 		t.Fatal(err)
 	}

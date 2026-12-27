@@ -1171,6 +1171,11 @@ export interface Landing {
   in?: Record<string, LandingIn>;
   /** Message is the commit message, when a person has written it. */
   message?: string;
+  /**
+   * LookedAt has the changes that the person has looked at, because the workspace asks
+   * for it.
+   */
+  looked_at?: LookFile[];
   /** Returned is how often the agent was told that the work does not land. */
   returned?: number;
   /**
@@ -1212,7 +1217,7 @@ export interface LandingIn {
 }
 
 /** LandingProblem tells the reasons apart why work does not land. */
-export type LandingProblem = 'check' | 'closed' | 'commit' | 'conflict' | 'host' | 'in_the_way' | 'lost' | 'merged' | 'message' | 'other' | 'refused';
+export type LandingProblem = 'check' | 'closed' | 'commit' | 'conflict' | 'host' | 'in_the_way' | 'look' | 'lost' | 'merged' | 'message' | 'other' | 'refused';
 
 /** LandingStep is what is done with accepted work. */
 export type LandingStep = 'base' | 'check' | 'commit' | 'here' | 'publish' | 'rebase';
@@ -1248,6 +1253,23 @@ export interface LineQuestion {
 /** lineQuestions has one entry for each folder in which no work lands. */
 export interface LineQuestions {
   questions: LineQuestion[] | null;
+}
+
+/** A File is a change to one file that a person looks at before it lands. */
+export interface LookFile {
+  folder: string;
+  /** in the repository */
+  path: string;
+  /**
+   * Print tells this change from any other to the file. It stays the same while the
+   * work is only put on other commits.
+   */
+  print: string;
+}
+
+/** lookFirst has the changes that a person looks at before they land. */
+export interface LookFirst {
+  files: LookFile[] | null;
 }
 
 /**
@@ -1630,6 +1652,13 @@ export interface OversightPhase {
 
 /** OversightStatus represents the generation state of a task's aggregated oversight summary. */
 export type OversightStatus = 'failed' | 'generating' | 'pending' | 'ready';
+
+/**
+ * Paths name files in a repository in the way of a .gitignore file. A path with a
+ * slash before its end begins at the top of the repository, and any other is found at
+ * every depth. One that names a folder has all that is in it.
+ */
+export type Paths = string[];
 
 /**
  * PayloadLimits holds the effective pruning limits for the three
@@ -3570,6 +3599,14 @@ export interface TasksBehind {
   behind: Record<string, number> | null;
 }
 
+/**
+ * tasksToLookAt has the waiting tasks with changes that a person looks at before they
+ * land.
+ */
+export interface TasksToLookAt {
+  files: Record<string, LookFile[]> | null;
+}
+
 /** tasksUnarchived names the tasks that a request has taken out of the archive. */
 export interface TasksUnarchived {
   unarchived: string[] | null;
@@ -3789,6 +3826,8 @@ export interface WorkspaceRecord {
   shipping_of: Record<string, Shipping> | null;
   /** Recorded is whether each commit says who accepted the work. */
   recorded: boolean;
+  /** LookAt names the files whose changes a person looks at before work lands. */
+  look_at: Paths;
   /** Programs are those that a preview starts. */
   programs: AppProgram[] | null;
   /** NotesHidden is whether the agents are not told of the notes. */

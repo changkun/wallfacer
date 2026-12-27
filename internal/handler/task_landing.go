@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -29,15 +30,16 @@ var (
 // person when they send one. The work lands in the background when it is its turn.
 func (b *Board) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	req, ok := decodeOptionalBody[struct {
-		Message string `json:"message"`
+		Message  string      `json:"message"`
+		LookedAt []look.File `json:"looked_at"` // as an earlier answer or ListTasksToLookAt had them
 	}](w, r)
-	if !ok {
+	if !ok || !b.requireLooks(w, r, id, req.LookedAt) {
 		return
 	}
 	// The automatic submit changes a waiting task under the same lock.
 	promoteMu.Lock()
 	defer promoteMu.Unlock()
-	switch err := b.accept(r.Context(), b.store, id, strings.TrimSpace(req.Message), store.TriggerUser); {
+	switch err := b.accept(r.Context(), b.store, id, store.Acceptance{By: store.TriggerUser, Message: strings.TrimSpace(req.Message), LookedAt: req.LookedAt}); {
 	case errors.Is(err, store.ErrTaskNotFound):
 		fail(w, r, failTaskNotFound, nil)
 	case errors.Is(err, store.ErrNotWaiting):
@@ -49,9 +51,34 @@ func (b *Board) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	}
 }
 
+// requireLooks reports whether the person has looked at all changes of a task that need
+// it, and answers with those that are missing when they have not. The landing asks the
+// same of what it puts on the branch, so what changes from here on is not missed.
+func (b *Board) requireLooks(w http.ResponseWriter, r *http.Request, id uuid.UUID, seen []look.File) bool {
+	task, err := b.store.GetTask(r.Context(), id)
+	if err != nil {
+		fail(w, r, failTaskNotFound, nil)
+		return false
+	}
+	if task.Status != store.TaskStatusWaiting {
+		fail(w, r, failTaskNotWaiting, nil)
+		return false
+	}
+	files, err := b.runner.ToLookAt(r.Context(), task)
+	if err != nil {
+		fail(w, r, failTaskDiff, err)
+		return false
+	}
+	if missing := look.Missing(files, seen); len(missing) > 0 {
+		failWith(w, r, failLookFirst, nil, map[string]any{"files": missing})
+		return false
+	}
+	return true
+}
+
 // accept puts the work of a waiting task in the line. The caller holds promoteMu.
-func (h *Handler) accept(ctx context.Context, s *store.Store, id uuid.UUID, message string, trigger store.Trigger) error {
-	if err := s.Accept(ctx, id, message, trigger); err != nil {
+func (h *Handler) accept(ctx context.Context, s *store.Store, id uuid.UUID, a store.Acceptance) error {
+	if err := s.Accept(ctx, id, a); err != nil {
 		return err
 	}
 	h.runner.Land(id)

@@ -74,7 +74,7 @@ func (l *landing) keeps(ctx context.Context, task *store.Task, p *part) *record.
 	if !task.Landing.ByAutomation {
 		kept.By = cmp.Or(gitbranch.Person(ctx, p.worktree), "a person")
 	}
-	kept.Tested, kept.Reviewed = testedBy(task, l.shipping(p).Check), reviewedBy(task)
+	kept.Tested, kept.Reviewed, kept.LookedAt = testedBy(task, l.shipping(p).Check), reviewedBy(task), lookedAt(task, p.folder)
 	return &kept
 }
 

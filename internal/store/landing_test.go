@@ -25,7 +25,7 @@ func accepted(t *testing.T) *mailbox {
 	b := newMailbox(t, store.TaskStatusWaiting)
 	limit := 100
 	must(t, b.EditTask(t.Context(), b.id, store.TaskEdit{Limits: store.TaskLimits{MaxInputTokens: &limit}}),
-		b.Accept(t.Context(), b.id, "count signs", store.TriggerUser),
+		b.Accept(t.Context(), b.id, store.Acceptance{By: store.TriggerUser, Message: "count signs"}),
 		b.SetPlaces(t.Context(), b.id, map[string]store.LandingIn{"/repo": {Place: 1}}))
 	return b
 }
@@ -151,7 +151,7 @@ func TestStopLanding(t *testing.T) {
 	if task.Status != store.TaskStatusWaiting || task.Landing == nil || task.Landing.Stop == nil || task.Landing.Stop.Text != "a.go is in the way" {
 		t.Fatalf("status %q, landing %+v", task.Status, task.Landing)
 	}
-	must(t, b.Accept(t.Context(), b.id, "", store.TriggerUser))
+	must(t, b.Accept(t.Context(), b.id, store.Acceptance{By: store.TriggerUser}))
 	if got := b.task().Landing; got.Stop != nil {
 		t.Errorf("accepted again, the task still has %+v", got.Stop)
 	}
@@ -172,7 +172,7 @@ func TestWaitForHost(t *testing.T) {
 		b.SetPull(t.Context(), b.id, "/repo", store.PullRef{ID: "P7", Number: 7, Head: "c1"}))
 	_, err := b.EndTurn(t.Context(), b.id, 5)
 	must(t, err, b.MessagesRead(t.Context(), b.id))
-	must(t, b.UpdateTaskStatus(t.Context(), b.id, store.TaskStatusWaiting), b.Accept(t.Context(), b.id, "count signs", store.TriggerUser),
+	must(t, b.UpdateTaskStatus(t.Context(), b.id, store.TaskStatusWaiting), b.Accept(t.Context(), b.id, store.Acceptance{By: store.TriggerUser, Message: "count signs"}),
 		b.WaitForHost(t.Context(), b.id))
 	b.restart()
 	task := b.task()
@@ -244,7 +244,7 @@ func TestLine(t *testing.T) {
 	second, err := b.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "more"})
 	must(t, err)
 	must(t, b.ForceUpdateTaskStatus(t.Context(), second.ID, store.TaskStatusCommitting),
-		b.Accept(t.Context(), b.id, "", store.TriggerUser),
+		b.Accept(t.Context(), b.id, store.Acceptance{By: store.TriggerUser}),
 		b.SetTargets(t.Context(), b.id, map[string]string{"/repo": "main"}),
 		b.SetPlaces(t.Context(), b.id, map[string]store.LandingIn{"/repo": {Place: 2, Held: true}, "/site": {Place: 1}}),
 		b.SetPlaces(t.Context(), second.ID, map[string]store.LandingIn{"/repo": {Place: 1}}),
@@ -284,7 +284,7 @@ func TestOldTaskHasALanding(t *testing.T) {
 		}
 		b.restart()
 	}
-	must(t, b.Accept(t.Context(), b.id, "", store.TriggerUser))
+	must(t, b.Accept(t.Context(), b.id, store.Acceptance{By: store.TriggerUser}))
 
 	b = oldTask(t, `"schema_version":4,"status":"failed","failure_category":"timeout","worktree_paths":{"/repo":"/wt"}`)
 	if task := b.task(); task.Status != store.TaskStatusFailed || task.Landing != nil {

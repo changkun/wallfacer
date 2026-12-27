@@ -16,6 +16,7 @@ import (
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -80,6 +81,8 @@ func failWorkspace(w http.ResponseWriter, r *http.Request, err error, had []stri
 		return
 	}
 	switch {
+	case errors.Is(err, look.ErrPath):
+		fail(w, r, failLookPath, err)
 	case errors.Is(err, workspace.ErrNotFound):
 		fail(w, r, failWorkspaceNotFound, nil)
 	case errors.Is(err, workspace.ErrNoFolder):
@@ -147,6 +150,8 @@ type workspaceDTO struct {
 	ShippingOf map[string]shipchoice.Shipping `json:"shipping_of"`
 	// Recorded is whether each commit says who accepted the work.
 	Recorded bool `json:"recorded"`
+	// LookAt names the files whose changes a person looks at before work lands.
+	LookAt look.Paths `json:"look_at"`
 	// Programs are those that a preview starts.
 	Programs []preview.Program `json:"programs"`
 	// NotesHidden is whether the agents are not told of the notes.
@@ -181,6 +186,7 @@ func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspac
 		ShippingOf:      of,
 		Programs:        append([]preview.Program{}, ws.Programs...), // [] and not null
 		Recorded:        ws.Recorded,
+		LookAt:          append(look.Paths{}, ws.LookAt...),
 		NotesHidden:     ws.NotesHidden,
 		Shown:           ws.ShownTo != "" && ws.ShownTo == h.organization(),
 		TeamBoard:       board,
@@ -274,6 +280,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		Shipping    *shipchoice.Shipping           `json:"shipping"`
 		ShippingOf  map[string]shipchoice.Shipping `json:"shipping_of"`
 		Recorded    *bool                          `json:"recorded"`
+		LookAt      look.Paths                     `json:"look_at"`  // all of them
 		Programs    []preview.Program              `json:"programs"` // all of them
 		NotesHidden *bool                          `json:"notes_hidden"`
 		Shown       *bool                          `json:"shown"`
@@ -328,6 +335,9 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		}
 		if req.Recorded != nil {
 			ws.Recorded = *req.Recorded
+		}
+		if req.LookAt != nil {
+			ws.LookAt = req.LookAt
 		}
 		if req.Programs != nil {
 			ws.Programs = req.Programs

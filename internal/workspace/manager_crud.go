@@ -156,7 +156,11 @@ func (m *Manager) Update(id string, edit func(*Workspace)) (Workspace, error) {
 				return err
 			}
 		}
-		if err := ws.checkShipping(before); err != nil {
+		err := ws.checkShipping(before)
+		if err != nil {
+			return err
+		}
+		if ws.LookAt, err = ws.LookAt.Tidy(); err != nil {
 			return err
 		}
 		return ws.checkPrograms(before)

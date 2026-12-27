@@ -101,7 +101,9 @@ type teamSide struct{ *Board }
 
 var _ desk.Workspace = teamSide{}
 
-func (s teamSide) Stands(t *store.Task) teamboard.Standing { return s.standing(t, time.Now()) }
+func (s teamSide) Stands(ctx context.Context, t *store.Task) teamboard.Standing {
+	return s.standing(ctx, t, time.Now())
+}
 
 // Changed wakes what shows the board, what starts tasks, because one can have waited for
 // that of somebody else, and what tells the person of news.
@@ -113,8 +115,8 @@ func (s teamSide) Changed() {
 }
 
 // standing says how a task stands, for others.
-func (b *Board) standing(t *store.Task, now time.Time) teamboard.Standing {
-	why, after := b.whyItNeedsPerson(t)
+func (b *Board) standing(ctx context.Context, t *store.Task, now time.Time) teamboard.Standing {
+	why, after := b.whyItNeedsPerson(ctx, t)
 	return teamboard.Standing{
 		Status: string(t.Status), Since: standsSince(t), Pulls: pullsOf(t),
 		NeedsPerson: why != "" && now.Sub(t.UpdatedAt) >= after,

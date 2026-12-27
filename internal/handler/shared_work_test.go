@@ -199,7 +199,7 @@ func TestSharedWork_FollowsTheTasks(t *testing.T) {
 			t.Errorf("its pull requests are %v", task.Pulls)
 		}
 
-		must(t, a.s.Accept(t.Context(), id, "", store.TriggerUser))
+		must(t, a.s.Accept(t.Context(), id, store.Acceptance{By: store.TriggerUser}))
 		see(store.TaskStatusCommitting, false)
 		must(t, a.s.LandedIn(t.Context(), id, folder, store.LandedCommits{Base: "a1", Tip: "b2"}))
 		must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusDone))

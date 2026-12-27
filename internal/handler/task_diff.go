@@ -61,13 +61,15 @@ func workspaceDiff(ctx context.Context, task *store.Task, workspace, worktree st
 	case isRepo && (!exists || hasLanded(ctx, task, workspace, worktree)):
 		return diffFromStoredRefs(ctx, workspace, task), nil
 	case isRepo:
-		return worktreeDiff(ctx, worktree, taskBase(ctx, task, workspace))
-	case exists && gitutil.IsGitRepo(worktree):
-		// The worktree is a copy of a plain folder, and its first commit is
-		// the folder as the task found it.
-		base, err := cmdexec.Git(worktree, "rev-list", "--max-parents=0", "HEAD").WithContext(ctx).Output()
+		base, err := runner.WorkBegins(ctx, task, workspace)
 		if err != nil {
-			return "", fmt.Errorf("find the first commit: %w", err)
+			base = "HEAD" // the branch is gone, and what is not committed can still be shown
+		}
+		return worktreeDiff(ctx, worktree, base)
+	case exists && gitutil.IsGitRepo(worktree): // a copy of a plain folder
+		base, err := runner.WorkBegins(ctx, task, workspace)
+		if err != nil {
+			return "", err
 		}
 		return worktreeDiff(ctx, worktree, base)
 	default:
@@ -86,18 +88,6 @@ func hasLanded(ctx context.Context, task *store.Task, workspace, worktree string
 	err := cmdexec.Git(worktree, "merge-base", "--is-ancestor", "HEAD", hash).WithContext(ctx).Run()
 	exit := (*exec.ExitError)(nil)
 	return !errors.As(err, &exit) || exit.ExitCode() != 1 // 1: it holds work that is not merged
-}
-
-// taskBase returns the commit that a task's changes in repo begin after, or the
-// target when the two share no history.
-func taskBase(ctx context.Context, task *store.Task, repo string) string {
-	if base, err := runner.ForkPoint(ctx, task, repo); err == nil {
-		return base
-	}
-	if target, err := runner.Target(task, repo); err == nil {
-		return target
-	}
-	return "HEAD"
 }
 
 // worktreeDiff returns the difference between base and the files of the

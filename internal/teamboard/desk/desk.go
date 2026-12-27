@@ -53,7 +53,7 @@ type card struct {
 // A Workspace is the side of this computer, as far as it is more than its tasks.
 type Workspace interface {
 	// Stands says how a task stands, for others.
-	Stands(*store.Task) teamboard.Standing
+	Stands(context.Context, *store.Task) teamboard.Standing
 	// Begin makes a task here, which goes on with the work of whoever had it before.
 	Begin(context.Context, store.TaskCreateOptions, []teamboard.Work) error
 	// HandOver readies what was done on a task for another computer, and says where that

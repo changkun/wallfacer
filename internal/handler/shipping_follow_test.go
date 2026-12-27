@@ -36,7 +36,7 @@ func (f *shippingFixture) inPull(t *testing.T, accepted bool) uuid.UUID {
 // accepted has a landing push the work of a task to the pull request.
 func (f *shippingFixture) accepted(t *testing.T, id uuid.UUID) {
 	t.Helper()
-	must(t, f.s.Accept(t.Context(), id, "", store.TriggerUser))
+	must(t, f.s.Accept(t.Context(), id, store.Acceptance{By: store.TriggerUser}))
 	must(t, f.s.SetPull(t.Context(), id, f.repo, store.PullRef{ID: "PR_8", Number: 8, Head: "h8"}))
 	must(t, f.s.WaitForHost(t.Context(), id))
 }

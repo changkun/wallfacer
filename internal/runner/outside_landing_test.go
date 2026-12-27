@@ -446,7 +446,7 @@ func TestLine_AMessageOfThePerson(t *testing.T) {
 	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	writeFile(t, filepath.Join(wt, "work.txt"), "edit")
 	wantStop(t, b.land(task), store.ProblemMessage, "")
-	if err := b.store.Accept(t.Context(), task.ID, "work: in my words", store.TriggerUser); err != nil {
+	if err := b.store.Accept(t.Context(), task.ID, store.Acceptance{By: store.TriggerUser, Message: "work: in my words"}); err != nil {
 		t.Fatal(err)
 	}
 	b.Land(task.ID)

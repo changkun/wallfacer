@@ -16,6 +16,7 @@ import (
 	"latere.ai/x/pkg/atomicfile"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
@@ -68,6 +69,10 @@ type Workspace struct {
 
 	// Recorded has each commit say who accepted the work, see internal/record.
 	Recorded bool `json:"recorded,omitzero"`
+
+	// LookAt names the files whose changes a person looks at before work lands. No
+	// automation accepts work that has some.
+	LookAt look.Paths `json:"look_at,omitempty"`
 
 	// Programs are those of the app that a preview starts, in any of the folders.
 	Programs []preview.Program `json:"programs,omitempty"`

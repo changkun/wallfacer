@@ -294,7 +294,7 @@ func TestPost_ToATaskThatIsDone(t *testing.T) {
 	land := func(commits map[string]string) *store.Task {
 		t.Helper()
 		if b.task().Status != store.TaskStatusCommitting {
-			must(t, b.ForceUpdateTaskStatus(t.Context(), b.id, store.TaskStatusWaiting), b.Accept(t.Context(), b.id, "", store.TriggerUser))
+			must(t, b.ForceUpdateTaskStatus(t.Context(), b.id, store.TaskStatusWaiting), b.Accept(t.Context(), b.id, store.Acceptance{By: store.TriggerUser}))
 		}
 		for folder, commit := range commits {
 			must(t, b.LandedIn(t.Context(), b.id, folder, store.LandedCommits{Base: "base of " + commit, Tip: commit}))

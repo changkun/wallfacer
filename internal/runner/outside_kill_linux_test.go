@@ -82,7 +82,7 @@ func TestLanding_AKillAfterEachStep(t *testing.T) {
 			git(t, other, "push", "-q")
 			writeFile(t, filepath.Join(repo, "mine.txt"), "my side \r\n\x00")
 			tc.block(t, repo, origin, waits)
-			if err := b.store.Accept(t.Context(), task.ID, "", store.TriggerUser); err != nil {
+			if err := b.store.Accept(t.Context(), task.ID, store.Acceptance{By: store.TriggerUser}); err != nil {
 				t.Fatal(err)
 			}
 

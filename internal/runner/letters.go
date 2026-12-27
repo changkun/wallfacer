@@ -94,20 +94,20 @@ func splitAnswer(text string) (answer string, letters []string) {
 type office struct {
 	taskRecord
 	folder taskFolder
-	asked  []store.Message // by other tasks; the agent has read it and has not answered
-	sent   int             // in this turn
-	seen   map[string]look // the files of the outbox at the last look
-	failed []string        // what was not sent, and why, until the agent is told
+	asked  []store.Message  // by other tasks; the agent has read it and has not answered
+	sent   int              // in this turn
+	seen   map[string]stamp // the files of the outbox at the last look
+	failed []string         // what was not sent, and why, until the agent is told
 }
 
-// look is what tells whether a file has changed.
-type look struct {
+// stamp is what tells whether a file has changed.
+type stamp struct {
 	size int64
 	at   time.Time
 }
 
 func (r *Runner) officeOf(t taskRecord, given []store.Message) *office {
-	o := &office{taskRecord: t, folder: r.folderOf(t.id), seen: map[string]look{}}
+	o := &office{taskRecord: t, folder: r.folderOf(t.id), seen: map[string]stamp{}}
 	for _, m := range given {
 		if m.Asks && m.Turn > 0 && m.From.Kind == store.FromTask {
 			o.asked = append(o.asked, m)
@@ -128,7 +128,7 @@ func (o *office) take(end bool) {
 		if err != nil || !info.Mode().IsRegular() || strings.HasPrefix(entry.Name(), ".") {
 			continue // gone meanwhile, or nothing that is meant to be sent
 		}
-		now := look{info.Size(), info.ModTime()}
+		now := stamp{info.Size(), info.ModTime()}
 		if !end && o.seen[entry.Name()] != now {
 			o.seen[entry.Name()] = now
 			continue
@@ -142,7 +142,7 @@ func (o *office) take(end bool) {
 
 // takeFile sends one file and removes it. The name, the time and the content make
 // the ID, so that the same file is not a second message after a restart.
-func (o *office) takeFile(name string, at look) error {
+func (o *office) takeFile(name string, at stamp) error {
 	path := filepath.Join(o.folder.outbox(), name)
 	var err error = tooLong
 	if at.size < 2*constants.MaxLetterBytes {

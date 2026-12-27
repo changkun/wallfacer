@@ -225,7 +225,7 @@ func TestShippingPage_WorkInTheLine(t *testing.T) {
 	t.Parallel()
 	f := newShippingFixture(t, byTag)
 	id := f.seedWith(t, store.TaskStatusWaiting, "", f.repo, t.TempDir())
-	must(t, f.s.Accept(t.Context(), id, "", store.TriggerUser))
+	must(t, f.s.Accept(t.Context(), id, store.Acceptance{By: store.TriggerUser}))
 	must(t, f.s.SetPlaces(t.Context(), id, map[string]store.LandingIn{f.repo: {Place: 2}}))
 	must(t, f.s.SetLandingStep(t.Context(), id, store.StepCheck))
 	if got := f.page(t).Coming; len(got) != 1 || got[0].Task.ID != id || got[0].Place != 2 || got[0].Step != store.StepCheck {

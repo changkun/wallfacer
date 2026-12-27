@@ -226,7 +226,7 @@ func (r *round) goAlong(ctx context.Context) error {
 
 func (r *round) goAlongWith(ctx context.Context, id string, t *store.Task) error {
 	c, there := r.cards[id]
-	stands, _ := r.here.Stands(t).Cleaned()
+	stands, _ := r.here.Stands(ctx, t).Cleaned()
 	switch {
 	case !there && stands.IsOver():
 		return nil // it was done long enough ago
@@ -391,7 +391,7 @@ func (r *round) write(ctx context.Context, t *store.Task) error {
 	if t.Shared != nil { // another board can still have it under this ID
 		id = uuid.New()
 	}
-	stands := r.here.Stands(t)
+	stands := r.here.Stands(ctx, t)
 	k, err := r.at.Write(ctx, r.board, teamboard.NewTask{Text: text, Mine: true, ID: id.String(), Standing: &stands})
 	if err != nil {
 		return err

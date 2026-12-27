@@ -41,7 +41,7 @@ func (a *api) makes(t *testing.T, prompt string, status store.TaskStatus) uuid.U
 		return id
 	}
 	must(t, open.Store.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusWaiting))
-	must(t, open.Store.Accept(t.Context(), id, "", store.TriggerUser))
+	must(t, open.Store.Accept(t.Context(), id, store.Acceptance{By: store.TriggerUser}))
 	must(t, open.Store.LandedIn(t.Context(), id, "/srv/app", store.LandedCommits{Base: "a1", Tip: "b2"}))
 	must(t, open.Store.Landed(t.Context(), id))
 	return id
@@ -107,11 +107,11 @@ func TestDay_Line(t *testing.T) {
 		folder := t.TempDir()
 		a := newManagedAPI(t, folder)
 		id := a.seed(t, store.TaskStatusWaiting, "")
-		must(t, a.s.Accept(t.Context(), id, "", store.TriggerUser))
+		must(t, a.s.Accept(t.Context(), id, store.Acceptance{By: store.TriggerUser}))
 		a.r.Questions = map[string]*runner.Question{a.folders(t)[0]: {Folder: folder, Branch: "main", NoAnswer: "timeout"}}
 		wantItems(t, "what waits at first", a.day(t).Waiting)
 		time.Sleep(time.Hour)
-		must(t, a.s.Accept(t.Context(), a.seed(t, store.TaskStatusWaiting, ""), "", store.TriggerUser))
+		must(t, a.s.Accept(t.Context(), a.seed(t, store.TaskStatusWaiting, ""), store.Acceptance{By: store.TriggerUser}))
 		wantItems(t, "what waits after an hour", a.day(t).Waiting,
 			"Nothing lands in "+filepath.Base(folder)+": The remote does not answer /board "+a.ws+" 1 00:00")
 	})
