@@ -30,10 +30,10 @@ const taking = useAction(() => props.take(programs.value), { failed: 'The app wa
 </script>
 
 <template>
-  <LoadState :of="found" failed="What the repositories say could not be read." :is-empty="(got) => !got.length">
+  <LoadState :of="found" :lines="3" failed="What the repositories say could not be read." :is-empty="(got) => !got.length">
     <ProgramForm v-if="changing" :programs="programs" :folders="workspace.folders" verb="Start" :save="take" @close="changing = false" />
     <section v-else class="offer" aria-label="Proposal">
-      <p>The app seems to start like this. It is kept for all tasks of this workspace.</p>
+      <p>The app seems to start like this:</p>
       <ProgramCommands :programs="programs" :files="files" />
       <div class="offer__actions">
         <button type="button" class="btn" :disabled="taking.busy()" @click="taking.run()">Start like this</button>
@@ -41,7 +41,7 @@ const taking = useAction(() => props.take(programs.value), { failed: 'The app wa
       </div>
     </section>
     <template #empty>
-      <p class="offer__none">Nothing in the {{ workspace.folders.length > 1 ? 'repositories' : 'repository' }} says how the app starts. Write it down once, and it is kept for all tasks of this workspace.</p>
+      <p class="offer__none">Nothing in the {{ workspace.folders.length > 1 ? 'repositories' : 'repository' }} says how the app starts.</p>
       <ProgramForm v-if="changing" :programs="[]" :folders="workspace.folders" verb="Start" :save="take" @close="changing = false" />
       <div v-else><button type="button" class="btn" @click="changing = true">Say how it starts…</button></div>
     </template>

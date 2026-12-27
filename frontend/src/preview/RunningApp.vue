@@ -54,8 +54,8 @@ function choose(id: (typeof more)[number]['id']) {
 <template>
   <div class="running">
     <slot />
-    <span v-if="least" class="pill" :class="[`pill-${TONE[least.phase]}`, { pulse: least.phase === 'preparing' || least.phase === 'starting' }]" role="status">
-      <span class="pill-dot" />{{ several && least.phase !== 'running' ? `${least.name}: ${standingOf(least)}` : standingOf(least) }}
+    <span v-if="least" class="state" :class="[`state-${TONE[least.phase]}`, { pulse: least.phase === 'preparing' || least.phase === 'starting' }]" role="status">
+      {{ several && least.phase !== 'running' ? `${least.name}: ${standingOf(least)}` : standingOf(least) }}
     </span>
     <AppSelect v-if="pages.length > 1" small :model-value="page.name" aria-label="Page of the program" :options="names(pages)" @update:model-value="chosenPage = $event" />
     <a v-if="page" class="running__address" :href="page.address" target="_blank" rel="noopener" title="Open it in a tab">{{ page.address!.replace(/^https?:\/\/|\/$/g, '') }} <AppIcon name="external" :size="12" /></a>
