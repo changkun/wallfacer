@@ -86,6 +86,24 @@ func TestNoticeThatNobodySawWaitsForAPage(t *testing.T) {
 	})
 }
 
+// The system can take a while to say that it shows nothing.
+func TestNoticeReachesAPageThatOpensMeanwhile(t *testing.T) {
+	var c *notice.Crier
+	var page <-chan notice.Notice
+	c = notice.NewCrier(func(context.Context, notice.Notice) error {
+		page, _ = c.Listen(false)
+		return errors.New("no desktop")
+	})
+	c.Say(t.Context(), notice.Notice{Title: "now"})
+	if got, want := read(page), []string{"now"}; !slices.Equal(got, want) {
+		t.Errorf("the page gets %q, want %q", got, want)
+	}
+	next, _ := c.Listen(false)
+	if got := read(next); len(got) != 0 {
+		t.Errorf("the next page gets %q too", got)
+	}
+}
+
 // A page that takes nothing any more, as in a computer that sleeps, holds up
 // neither the others nor the system.
 func TestPageThatIsStuck(t *testing.T) {

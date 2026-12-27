@@ -84,7 +84,9 @@ func (c *Crier) Listen(shows bool) (notices <-chan Notice, stop func()) {
 // Say shows a notice to the person. It sets its ID and time.
 func (c *Crier) Say(ctx context.Context, n Notice) {
 	n.ID, n.At = uuid.NewString(), time.Now()
+	c.mu.Lock()
 	listened, shown := c.tellPages(n)
+	c.mu.Unlock()
 	if shown {
 		return
 	}
@@ -93,20 +95,23 @@ func (c *Crier) Say(ctx context.Context, n Notice) {
 		return
 	}
 	logger.Main.Warn("notice: this computer shows no message", "error", err)
-	if !listened {
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		// The oldest go first. A page takes no more than it holds.
-		c.unseen = append(c.unseen, n)
-		c.unseen = slices.Clone(c.unseen[max(0, len(c.unseen)-pageHolds):])
+	if listened {
+		return
 	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	// The system took its time to fail, and a page can have been opened meanwhile.
+	if listened, _ = c.tellPages(n); listened {
+		return
+	}
+	// The oldest go first. A page takes no more than it holds.
+	c.unseen = append(c.unseen, n)
+	c.unseen = slices.Clone(c.unseen[max(0, len(c.unseen)-pageHolds):])
 }
 
 // tellPages gives the notice to each page, and reports whether there was one, and one
-// that shows it while the person looks at something else.
+// that shows it while the person looks at something else. The caller holds c.mu.
 func (c *Crier) tellPages(n Notice) (listened, shown bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	for p := range c.pages {
 		select {
 		case p.notices <- n:

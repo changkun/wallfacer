@@ -165,6 +165,11 @@ committed: the commit log already holds that.
 - Stopping a task on Windows also ends the programs that its agent started, such as a
   build or a server. They went on.
 
+### Notices
+
+- A notice that your computer cannot show, for example that the daily backup failed, now
+  also reaches a page that you open at that moment. Before, only the page after it got it.
+
 ### Installation
 
 - The installation script finds the newest release also when many people share one
