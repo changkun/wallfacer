@@ -53,7 +53,7 @@ const disconnecting = useAction(async () => {
             <span class="row-title">Personal key</span>
             <span v-if="connecting.error.value" class="row-help linear-wrong" role="alert">{{ connecting.error.value }}</span>
             <span v-else-if="disconnected" class="row-help" role="status">Disconnected here. <a class="link" :href="KEYS" target="_blank" rel="noopener">Delete the key in Linear</a> too, if you no longer need it.</span>
-            <span v-else class="row-help"><a class="link" :href="KEYS" target="_blank" rel="noopener">Make a key in Linear <AppIcon name="external" /></a> that may read and write.</span>
+            <span v-else class="row-help"><a class="link" :href="KEYS" target="_blank" rel="noopener">Make a key in Linear <AppIcon name="external" :size="11" /></a> that may read and write.</span>
           </span>
           <input v-model="key" class="row-end field" type="password" aria-label="Personal key" placeholder="lin_api_…" autocomplete="off" spellcheck="false">
           <button type="submit" class="btn sm" :disabled="connecting.busy() || !key.trim()">{{ connecting.busy() ? 'Trying…' : 'Connect' }}</button>
