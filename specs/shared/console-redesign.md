@@ -112,6 +112,13 @@ size that a finger can hit.
   inside the window at every width.
 - **One thing has one name and one format** on all screens (`lib/labels.ts`,
   `lib/format.ts`). No value of the server is shown as it is.
+- **A screen has only what is needed there.** No sentence repeats its title,
+  explains the design, or says what the next control says itself. A badge marks an
+  exception; what every row has is a word in grey. No box has a colored line at
+  its left.
+- **Nothing moves by itself.** What is loaded later has its room before, and one
+  skeleton is used for all of it.
+- **A row opens by a press anywhere on it**, and a dialog opens no dialog.
 - **A movement says something**: that work is going on, where a thing came from,
   or where it went. Nothing moves for its own sake. What a person does counts at
   once and waits for no movement, and with reduced motion everything stands still.

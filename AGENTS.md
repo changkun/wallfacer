@@ -77,6 +77,19 @@ screen needs and it lacks is added there, not beside the screen.
   the tooltips read the same table.
 - **Text in controls is short and plain**: a button says what it does ("Delete
   task"), and one thing has one name on every screen.
+- **A screen says only what the person needs there.** A sentence that repeats the
+  title, explains the design or praises goes. Before a screen is done, look at it
+  once more and take something away.
+- **A dialog opens no dialog.** What needs a second step is a page, a part of the
+  same dialog, or a menu.
+- **Nothing that is there moves when something loads.** What will come has its
+  room before, by the one skeleton of `LoadState`; a control that is not possible
+  now is disabled or absent, and does not appear under the pointer.
+- **A row is pressed anywhere.** What it opens is one press on the whole of it;
+  a button inside is for something else.
+- **A badge is an exception**: something new, failed, or waiting for the person. A
+  state that every row has is a word in grey.
+- **No colored line at the left of a box.** A state is a dot or a word.
 - A component over 400 lines is several components. A store holds what the
   server said; what a screen derives from it is computed.
 
