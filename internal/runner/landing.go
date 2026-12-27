@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pkg/shell"
 	"latere.ai/x/wallfacer/internal/prompts"
@@ -852,7 +853,7 @@ func copyDiff(ctx context.Context, copied string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	out, err := cmdexec.Git(copied, "diff", "--no-color", "--no-ext-diff", first, "HEAD", "--").WithContext(ctx).OutputBytes()
+	out, err := cmdexec.Git(copied, gitpatch.Args("diff", first, "HEAD", "--")...).WithContext(ctx).OutputBytes()
 	if err != nil {
 		return "", fmt.Errorf("read what has changed in %s: %w", copied, err)
 	}

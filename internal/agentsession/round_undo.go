@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
+	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
 )
 
 // planCommitSubject parses a scope-prefixed planning commit subject like
@@ -76,7 +77,7 @@ func UndoRound(ctx context.Context, workspaces []string, thread string) (UndoneR
 		return UndoneRound{}, ErrNothingToUndo
 	}
 	undone := UndoneRound{Round: newest.round, Summary: newest.summary(), Workspace: ws}
-	diff, err := cmdexec.Git(ws, "show", newest.hash, "--", "specs/").WithContext(ctx).Output()
+	diff, err := cmdexec.Git(ws, gitpatch.Args("show", newest.hash, "--", "specs/")...).WithContext(ctx).Output()
 	if err != nil {
 		return undone, fmt.Errorf("read round %d: %w", newest.round, err)
 	}

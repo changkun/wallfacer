@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -94,7 +95,7 @@ func hasLanded(ctx context.Context, task *store.Task, workspace, worktree string
 // worktree, untracked ones included.
 func worktreeDiff(ctx context.Context, worktree, base string) (string, error) {
 	diff := func(args ...string) ([]byte, error) {
-		return cmdexec.Git(worktree, append([]string{"diff", "--no-color", "--no-ext-diff"}, args...)...).
+		return cmdexec.Git(worktree, gitpatch.Args("diff", args...)...).
 			WithContext(ctx).OutputBytes()
 	}
 	tracked, err := diff(base, "--")

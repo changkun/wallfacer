@@ -12,6 +12,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"latere.ai/x/wallfacer/internal/adversarial/adversarialtest"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -98,6 +100,31 @@ func TestTaskDiff_IsTheSameForEveryReader(t *testing.T) {
 }
 
 // The automatic test gets the same diff as one that a person starts.
+func TestTaskDiff_NamesFilesTheSameWithAnyGitSettings(t *testing.T) {
+	t.Parallel()
+	repo := newRepo(t)
+	wt := changedWorktree(t, repo)
+	git(t, repo, "config", "diff.mnemonicPrefix", "true")
+	git(t, repo, "config", "color.ui", "always")
+	a := newAPI(t, repo)
+	names := func(when string, id uuid.UUID, files ...string) {
+		t.Helper()
+		rec := a.get(id, "/diff")
+		wantReply(t, rec, http.StatusOK, "")
+		diff := decode[struct{ Diff string }](t, rec).Diff
+		for _, file := range files {
+			if want := "\n+++ b/" + file + "\n"; !strings.Contains(diff, want) {
+				t.Errorf("%s: no %q in\n%s", when, want, diff)
+			}
+		}
+	}
+	names("in the working copy", a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, wt), "committed.txt", "file.txt", "new.txt")
+
+	id := a.seedWith(t, store.TaskStatusWaiting, "sess-2", repo, filepath.Join(t.TempDir(), "gone"))
+	must(t, a.s.UpdateTaskWorktrees(t.Context(), id, map[string]string{repo: filepath.Join(t.TempDir(), "gone")}, "task/a"))
+	names("from the branch", id, "committed.txt")
+}
+
 func TestTaskDiff_AutomaticTestSeesUncommittedWork(t *testing.T) {
 	t.Parallel()
 	repo := newRepo(t)

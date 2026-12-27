@@ -25,6 +25,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -347,13 +348,13 @@ func diffFromStoredRefs(ctx context.Context, repoPath string, task *store.Task) 
 	commitHash := task.CommitHashes[repoPath]
 	if commitHash != "" {
 		if baseHash := task.BaseCommitHashes[repoPath]; baseHash != "" {
-			out, gitErr := cmdexec.Git(repoPath, "diff", baseHash, commitHash).WithContext(ctx).Output()
+			out, gitErr := cmdexec.Git(repoPath, gitpatch.Args("diff", baseHash, commitHash)...).WithContext(ctx).Output()
 			if gitErr != nil {
 				logger.Git.Debug("git diff base..commit failed", "repo", repoPath, "error", gitErr)
 			}
 			return out
 		}
-		out, gitErr := cmdexec.Git(repoPath, "show", commitHash).WithContext(ctx).Output()
+		out, gitErr := cmdexec.Git(repoPath, gitpatch.Args("show", commitHash)...).WithContext(ctx).Output()
 		if gitErr != nil {
 			logger.Git.Debug("git show commit failed", "repo", repoPath, "error", gitErr)
 		}
@@ -372,7 +373,7 @@ func diffFromStoredRefs(ctx context.Context, repoPath string, task *store.Task) 
 	if err != nil {
 		base = target
 	}
-	out, gitErr := cmdexec.Git(repoPath, "diff", base, task.BranchName).WithContext(ctx).Output()
+	out, gitErr := cmdexec.Git(repoPath, gitpatch.Args("diff", base, task.BranchName)...).WithContext(ctx).Output()
 	if gitErr != nil {
 		logger.Git.Debug("git diff of the task branch failed", "repo", repoPath, "error", gitErr)
 	}
