@@ -38,6 +38,9 @@ type Rows interface {
 	// RemoveOld deletes the rows that have ended, in a table with that column.
 	RemoveOld(ctx context.Context, table string, now time.Time) error
 	Count(ctx context.Context, table string) (int, error)
+	// News returns the rows with a value in a column that have changed after a revision
+	// and have not left yet, in a table with the columns revision and leaves.
+	News(ctx context.Context, table string, like reflect.Type, column, value string, after int64, now time.Time) ([]any, error)
 }
 
 // A Table has rows of one type: a struct whose fields name their columns, with one
@@ -46,13 +49,16 @@ type Table[R any] struct{ Name string }
 
 // Find returns the rows with a value in a column, in no order.
 func (t Table[R]) Find(ctx context.Context, x Rows, column, value string) ([]R, error) {
-	rows, err := x.Find(ctx, t.Name, reflect.TypeFor[R](), column, value)
+	return typed[R](x.Find(ctx, t.Name, reflect.TypeFor[R](), column, value))
+}
+
+func typed[R any](rows []any, err error) ([]R, error) {
 	if err != nil {
 		return nil, err
 	}
 	var found []R
 	for _, row := range rows {
-		found = append(found, row.(R)) //nolint:errcheck // Find was asked for this type
+		found = append(found, row.(R)) //nolint:errcheck // this type was asked for
 	}
 	return found, nil
 }
@@ -84,3 +90,9 @@ func (t Table[R]) RemoveOld(ctx context.Context, x Rows, now time.Time) error {
 
 // Count returns how many rows there are.
 func (t Table[R]) Count(ctx context.Context, x Rows) (int, error) { return x.Count(ctx, t.Name) }
+
+// News returns the rows with a value in a column whose revision is higher than after,
+// and whose column leaves has not passed. They are in no order.
+func (t Table[R]) News(ctx context.Context, x Rows, column, value string, after int64, now time.Time) ([]R, error) {
+	return typed[R](x.News(ctx, t.Name, reflect.TypeFor[R](), column, value, after, now))
+}

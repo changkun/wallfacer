@@ -57,7 +57,7 @@ type join struct {
 // it in a browser where they are signed in, and the secret is for the edge to
 // fetch its token with.
 func (d *Directory) AskToJoin(ctx context.Context, name string) (code, secret string, err error) {
-	name, err = cleanName(name)
+	name, err = CleanName(name)
 	if err != nil {
 		return "", "", err
 	}

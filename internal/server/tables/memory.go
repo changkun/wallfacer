@@ -7,6 +7,7 @@ import (
 	"context"
 	"maps"
 	"reflect"
+	"slices"
 	"sync"
 	"time"
 )
@@ -77,6 +78,15 @@ func (all inMemory) RemoveOld(_ context.Context, table string, now time.Time) er
 }
 
 func (all inMemory) Count(_ context.Context, table string) (int, error) { return len(all[table]), nil }
+
+func (all inMemory) News(ctx context.Context, table string, like reflect.Type, column, value string, after int64, now time.Time) ([]any, error) {
+	found, err := all.Find(ctx, table, like, column, value)
+	return slices.DeleteFunc(found, func(row any) bool {
+		of := reflect.ValueOf(row)
+		leaves, _ := reflect.TypeAssert[time.Time](of.FieldByName("Leaves"))
+		return of.FieldByName("Revision").Int() <= after || !now.Before(leaves)
+	}), err
+}
 
 // text returns the value in a column that holds text.
 func text(row any, column string) string {

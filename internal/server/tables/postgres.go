@@ -61,9 +61,16 @@ func collided(err error) bool {
 // columns come from this package, never from a request.
 type pgRows struct{ pgx.Tx }
 
-func (x pgRows) Find(ctx context.Context, table string, like reflect.Type, column, value string) (found []any, err error) {
-	names := columns(like)
-	answer, err := x.Query(ctx, fmt.Sprintf("SELECT %s FROM %s WHERE %s = $1", strings.Join(names, ", "), table, column), value)
+func (x pgRows) Find(ctx context.Context, table string, like reflect.Type, column, value string) ([]any, error) {
+	return x.read(ctx, table, like, column+" = $1", value)
+}
+
+func (x pgRows) News(ctx context.Context, table string, like reflect.Type, column, value string, after int64, now time.Time) ([]any, error) {
+	return x.read(ctx, table, like, column+" = $1 AND revision > $2 AND leaves > $3", value, after, now)
+}
+
+func (x pgRows) read(ctx context.Context, table string, like reflect.Type, where string, values ...any) (found []any, err error) {
+	answer, err := x.Query(ctx, fmt.Sprintf("SELECT %s FROM %s WHERE %s", strings.Join(columns(like), ", "), table, where), values...)
 	if err == nil {
 		found, err = pgx.CollectRows(answer, func(r pgx.CollectableRow) (any, error) {
 			row := reflect.New(like).Elem()

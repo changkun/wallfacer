@@ -75,3 +75,10 @@ func (r failingRows) Count(ctx context.Context, table string) (int, error) {
 	}
 	return r.Rows.Count(ctx, table)
 }
+
+func (r failingRows) News(ctx context.Context, table string, like reflect.Type, column, value string, after int64, now time.Time) ([]any, error) {
+	if err := r.use(); err != nil {
+		return nil, err
+	}
+	return r.Rows.News(ctx, table, like, column, value, after, now)
+}

@@ -128,7 +128,7 @@ func (t tx) signedIn(ctx context.Context, service string, who signin.Identity, n
 
 func (t tx) newPerson(ctx context.Context, service string, who signin.Identity, now time.Time) (string, error) {
 	mailbox, _, _ := strings.Cut(who.Email, "@")
-	name, err := cleanName(cmp.Or(who.Name, mailbox))
+	name, err := CleanName(cmp.Or(who.Name, mailbox))
 	if err != nil {
 		name = "Unnamed"
 	}
@@ -209,7 +209,7 @@ func (d *Directory) SignOutEverywhere(ctx context.Context, person string) error 
 // Rename gives a person another name here. What the services call them does not
 // change it.
 func (d *Directory) Rename(ctx context.Context, person, name string) error {
-	name, err := cleanName(name)
+	name, err := CleanName(name)
 	if err != nil {
 		return err
 	}
@@ -277,8 +277,8 @@ func now() time.Time { return time.Now().UTC().Truncate(time.Second) }
 // longestName is how long the name of a person or an organization can be.
 const longestName = 80
 
-// cleanName returns a name in one line without spaces around it.
-func cleanName(name string) (string, error) {
+// CleanName returns a name in one line without spaces around it, or ErrName.
+func CleanName(name string) (string, error) {
 	name = strings.Join(strings.FieldsFunc(name, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }), " ")
 	if name == "" || len([]rune(name)) > longestName {
 		return "", ErrName

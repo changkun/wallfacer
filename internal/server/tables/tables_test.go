@@ -6,6 +6,7 @@ package tables_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -30,7 +31,20 @@ type session struct {
 	Ends   time.Time `db:"ends"`
 }
 
+// A thing is of a table with news. The migrations of this repository are not about it, so
+// the tests make the table.
+type thing struct {
+	ID       string    `db:"id"`
+	Of       string    `db:"place"`
+	Tags     []string  `db:"tags"`
+	Revision int64     `db:"revision"`
+	Leaves   time.Time `db:"leaves"`
+}
+
+const createThings = `CREATE TABLE things (id text PRIMARY KEY, place text NOT NULL, tags text[] NOT NULL, revision bigint NOT NULL, leaves timestamptz NOT NULL)`
+
 var (
+	things   = tables.Table[thing]{Name: "things"}
 	people   = tables.Table[person]{Name: "people"}
 	sessions = tables.Table[session]{Name: "sessions"}
 	missing  = tables.Table[session]{Name: "there_is_none"}
@@ -46,6 +60,9 @@ func each(t *testing.T, test func(t *testing.T, s tables.Store)) {
 			t.Fatal(err)
 		}
 		t.Cleanup(db.Close)
+		if _, err := db.Pool().Exec(t.Context(), createThings); err != nil {
+			t.Fatal(err)
+		}
 		test(t, tables.NewPostgres(db.Pool()))
 	})
 }
@@ -88,6 +105,28 @@ func TestRowsAreKeptAndFound(t *testing.T) {
 			}
 			if n, err := sessions.Count(ctx, x); err != nil || n != 1 {
 				t.Errorf("%d sessions are left, %v", n, err)
+			}
+			return nil
+		}))
+	})
+}
+
+func TestNews(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	each(t, func(t *testing.T, s tables.Store) {
+		ctx := t.Context()
+		ok(t, s.Change(ctx, func(x tables.Rows) error {
+			return errors.Join(
+				things.Put(ctx, x, thing{ID: "before", Of: "here", Tags: []string{}, Revision: 2, Leaves: now.Add(time.Hour)}),
+				things.Put(ctx, x, thing{ID: "after", Of: "here", Tags: []string{"a", "b"}, Revision: 3, Leaves: now.Add(time.Microsecond)}),
+				things.Put(ctx, x, thing{ID: "left", Of: "here", Tags: []string{}, Revision: 4, Leaves: now}),
+				things.Put(ctx, x, thing{ID: "elsewhere", Of: "there", Tags: []string{}, Revision: 5, Leaves: now.Add(time.Hour)}),
+			)
+		}))
+		ok(t, s.View(ctx, func(x tables.Rows) error {
+			news, err := things.News(ctx, x, "place", "here", 2, now)
+			if err != nil || len(news) != 1 || news[0].ID != "after" || !slices.Equal(news[0].Tags, []string{"a", "b"}) {
+				t.Errorf("news = %+v, %v", news, err)
 			}
 			return nil
 		}))
@@ -153,7 +192,11 @@ func TestTheDatabaseRefuses(t *testing.T) {
 		"put":       func(ctx context.Context, x tables.Rows) error { return missing.Put(ctx, x, session{}) },
 		"remove":    func(ctx context.Context, x tables.Rows) error { return missing.Remove(ctx, x, "id", "1") },
 		"removeOld": func(ctx context.Context, x tables.Rows) error { return missing.RemoveOld(ctx, x, time.Now()) },
-		"count":     func(ctx context.Context, x tables.Rows) error { _, err := missing.Count(ctx, x); return err },
+		"news": func(ctx context.Context, x tables.Rows) error {
+			_, err := things.News(ctx, x, "place", "here", 0, time.Now())
+			return err
+		},
+		"count": func(ctx context.Context, x tables.Rows) error { _, err := missing.Count(ctx, x); return err },
 	} {
 		if err := s.Change(t.Context(), func(x tables.Rows) error { return do(t.Context(), x) }); err == nil {
 			t.Errorf("%s: a table that does not exist was used", name)

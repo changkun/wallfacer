@@ -146,7 +146,7 @@ func (t tx) open(ctx context.Context, person, org string) error {
 // CreateOrganization makes an organization with the person as its owner, and
 // opens it.
 func (d *Directory) CreateOrganization(ctx context.Context, person, name string) (o Organization, err error) {
-	name, err = cleanName(name)
+	name, err = CleanName(name)
 	if err != nil {
 		return Organization{}, err
 	}
@@ -182,7 +182,7 @@ func (t tx) join(ctx context.Context, org, person string, role Role, now time.Ti
 
 // RenameOrganization gives an organization another name. Its address stays.
 func (d *Directory) RenameOrganization(ctx context.Context, by, slug, name string) error {
-	name, err := cleanName(name)
+	name, err := CleanName(name)
 	if err != nil {
 		return err
 	}
@@ -220,6 +220,25 @@ func (d *Directory) Members(ctx context.Context, by, slug string) (list []Member
 		return cmp.Or(strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), a.Since.Compare(b.Since))
 	})
 	return list, err
+}
+
+// Within returns the people of an organization by their ids. The caller has asked
+// before whether the one who wants to know belongs to it.
+func (d *Directory) Within(ctx context.Context, org string) (map[string]Person, error) {
+	within := map[string]Person{}
+	err := d.view(ctx, func(t tx) error {
+		all, err := memberships.Find(ctx, t, "org", org)
+		if err != nil {
+			return err
+		}
+		for _, m := range all {
+			if within[m.Person], err = people.One(ctx, t, "id", m.Person); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return within, err
 }
 
 // People returns those of the people with the ids that are known, by their ids. It is
