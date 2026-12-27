@@ -4,7 +4,7 @@ import { EditorView } from '@codemirror/view';
 import { createHead } from '@unhead/vue/client';
 import { afterEach, vi } from 'vitest';
 import { createApp, h, nextTick, type App, type Component } from 'vue';
-import { createPinia, setActivePinia } from 'pinia';
+import { createPinia, disposePinia, setActivePinia, type Pinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import type { WorkspaceState } from '../src/api/types';
 import { useConnection } from '../src/lib/connection';
@@ -162,10 +162,12 @@ export class FakeSocket {
 }
 
 let apps: App[] = [];
+let pinias: Pinia[] = [];
 
 /** Fresh stores, and the workspace "one" open; call it before a test fills one. */
 export function stores() {
   const pinia = createPinia();
+  pinias.push(pinia);
   setActivePinia(pinia);
   FakeStream.all = [];
   FakeSocket.all = [];
@@ -260,6 +262,10 @@ export const alerts = () => [...document.querySelectorAll('[role="alert"]')].map
 afterEach(() => {
   for (const app of apps) app.unmount();
   apps = [];
+  // The timers of a store would go on and ask the server of the next test. An action
+  // of such a store also makes its Pinia the active one, which useStore() then finds.
+  for (const pinia of pinias) disposePinia(pinia);
+  pinias = [];
   document.body.innerHTML = '';
   localStorage.clear();
   vi.unstubAllGlobals();
