@@ -278,37 +278,38 @@ async function changeNote(page) {
 }
 const SPEC = 'specs/api/device-sign-in.md';
 
-/** Comments on the changes of a task: two that the agent has or has answered, and one whose line is gone. */
-const withThreads = (page) => page.route(`**/tasks/${TASK.csv}/comments`, (route) => {
-  const said = (id, text, agent = false) => ({ id, text, agent, at: '2026-06-01T10:00:00Z' });
-  const thread = (id, line, lines, state, ...words) => (
-    { id, folder: '', path: 'internal/report/csv.go', from: line, to: line, lines, state, sent: state === 'open' ? 0 : 1, said: words });
-  return route.fulfill({ json: { threads: [
-    thread('t1', 0, '\tweek := hours(all, now)', 'open', said('d', 'Is this still used?')),
-    thread('t2', 18, '', 'answered', said('a', 'Does the week begin on **Monday**? The accountant needs that.'), said('b', 'Yes. `WeekStart` has always gone back to Monday, and a test now says so for a Sunday.', true)),
-    thread('t3', 22, '', 'given', said('c', 'Round to a quarter of an hour, as `tally week` does.')),
-  ] } });
-});
+const said = (id, text, by = {}) => ({ id, text, at: '2026-06-01T10:00:00Z', ...by });
+const thread = (id, path, line, state, over) => (
+  { id, folder: '', path, from: line, to: line, lines: '', state, sent: state === 'open' ? 0 : 1, ...over });
+const givenComments = (address, answer) => (page) => page.route(address, (route) => route.fulfill({ json: answer }));
 
-// Comments come over a server that the demo is not connected to, so the answers
-// are given here.
-const withComments = async (page) => {
-  const comment = { id: 'c1', author_sub: 'a1b2c3d4', body: 'Is this still **needed**?', created_at: '2026-06-01T10:00:00Z' };
-  const thread = { id: 't1', spec_path: SPEC, anchor: {}, author_sub: 'a1b2c3d4', created_at: comment.created_at, resolved: false, resolved_at: '', status: 'active', line: 40, orphaned: false, outdated: false, comments: [comment] };
-  await page.route('**/api/coordination/status', (route) => route.fulfill({ json: { available: true, opted_in: true, signed_in: true, connected: true, state: 'connected' } }));
-  await page.route('**/spec-comments', (route) => route.fulfill({ json: { threads: [thread], people: { a1b2c3d4: { name: 'Bo Li' } } } }));
-  // The console asks for the comments once the server has begun to listen for them.
-  await page.routeWebSocket('**/api/live*', (socket) => {
-    const server = socket.connectToServer();
-    socket.onMessage((message) => {
-      const { open, path } = JSON.parse(message);
-      if (path?.endsWith('/spec-comments/stream')) socket.send(JSON.stringify({ stream: open, status: 200 }));
-      else server.send(message);
-    });
-  });
-  await page.reload();
-  await page.locator('mark').first().click();
-};
+/** Comments on the changes of a task: two that the agent has or has answered, and one whose line is gone. */
+const CSV = 'internal/report/csv.go';
+const withThreads = givenComments(`**/tasks/${TASK.csv}/comments`, { threads: [
+  thread('t1', CSV, 0, 'open', { lines: '\tweek := hours(all, now)', said: [said('d', 'Is this still used?')] }),
+  thread('t2', CSV, 18, 'answered', { said: [
+    said('a', 'Does the week begin on **Monday**? The accountant needs that.'),
+    said('b', 'Yes. `WeekStart` has always gone back to Monday, and a test now says so for a Sunday.', { agent: true }),
+  ] }),
+  thread('t3', CSV, 22, 'given', { said: [said('c', 'Round to a quarter of an hour, as `tally week` does.')] }),
+] });
+
+/** Comments on a spec and on code. Those of others of a team come over a server that the demo is not connected to. */
+const BACKUP = 'internal/entries/backup.go';
+const toChat = { kind: 'chat', id: '', name: '' };
+const toTask = { kind: 'task', id: TASK.csv, name: 'Export the hours as CSV' };
+const withComments = givenComments('**/comments', { people: { bo: { name: 'Bo Li' } }, threads: [
+  thread('s1', SPEC, 48, 'answered', { receiver: toChat, shared: true, said: [
+    said('a', 'Is that still **enough**? The build server signs in once a month.', { person: 'bo' }),
+    said('b', 'Yes: it signs in with a token of its own, which does not end. The spec says so now.', { person: 'bo', agent: true }),
+  ] }),
+  thread('s2', SPEC, 53, 'open', { receiver: toChat, said: [said('c', 'Also not with `--verbose`.')] }),
+  thread('s3', SPEC, 0, 'open', { receiver: toChat, lines: '- Signing in with a password.', said: [said('d', 'Why is this out of scope?')] }),
+  thread('c1', BACKUP, 24, 'open', { receiver: toTask, said: [said('e', 'Name the file after the day, so that they sort.')] }),
+  thread('c2', BACKUP, 31, 'given', { receiver: toTask, said: [said('f', 'Close the file before it is renamed.')] }),
+] });
+const openMark = (page) => page.locator('mark').nth(1).click();
+const openBackup = steps(press('Files'), row('internal'), row('entries'), row('backup.go'));
 
 // A page of several files gets each of them, whatever way the browser asks for
 // it in, and leads to its second page.
@@ -334,6 +335,9 @@ export const SCENES = {
   'board-line': { at: '/board', before: standsStill, open: steps(lands, press('main')), wide: true },
   'board-letters': { at: '/board', before: talking, open: hasAsked },
   'file-open': { at: '/board', open: openFile },
+  'file-comments': { at: '/board', before: withComments, open: steps(openBackup, press('Show 1 comment on line 24')) },
+  'file-comment': { at: '/board', before: withComments, open: steps(openBackup, press('Comment on line 12'), (page) => page.getByRole('textbox', { name: 'Comment on line 12' }).fill('Why not next to the entries?')) },
+  'file-comments-list': { at: '/board', before: withComments, open: steps(press('Files'), press(/^Comments/)) },
   'file-changed': { at: '/board', open: steps(openFile, changeBoth) },
   'task-prompts': { at: '/board', open: steps(press('Files'), press(/^Task prompts/)) },
   'new-task': { at: '/board', open: steps(keys('n'), press(/^More options/)) },
@@ -398,7 +402,7 @@ export const SCENES = {
   'plan-roadmap': { at: '/plan?spec=specs/README.md' },
   'plan-archived': { at: '/plan?spec=specs/core/sqlite.md' },
   'plan-dispatched': { at: '/plan?spec=specs/reports/csv-export.md' },
-  'plan-comments': { at: `/plan?spec=${SPEC}`, open: withComments },
+  'plan-comments': { at: `/plan?spec=${SPEC}`, before: withComments, open: openMark },
   'chat-new': { at: '/chat', open: steps(chatList, press('New chat')) },
   'chat-steps': { at: '/chat', open: (page) => page.locator('summary').first().click() },
   'chat-tasks': { at: '/chat', open: steps(chatList, press('What to do next'), (page) => page.getByText('Refuse an entry that ends').click()) },
