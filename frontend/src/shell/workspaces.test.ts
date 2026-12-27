@@ -384,6 +384,39 @@ describe('the settings of a workspace', () => {
     expect(control('Commits say who accepted the work').getAttribute('aria-checked')).toBe('true');
   });
 
+  it('names the teams in Linear whose issues are offered', async () => {
+    openWorkspace('one', one.folders, { linear: true });
+    let taken = false;
+    useWorkspacesStore().workspaces = [{ ...two, linear_teams: ['OLD'] }];
+    const { server } = await dialog({
+      'GET /api/linear/teams': { teams: [{ key: 'ENG', name: 'Engineering' }, { key: 'OPS', name: 'Operations' }] },
+      'PUT /api/workspaces/two': (patch: Partial<Workspace>) => (taken ? { ...two, ...patch } : new Refusal(500, 'The disk is full.')),
+    });
+    const isOn = (team: string) => control(team).getAttribute('aria-checked') === 'true';
+    await press('Engineering');
+    expect(alerts().join()).toContain('The disk is full.');
+    expect(isOn('Engineering')).toBe(false);
+    taken = true;
+    await press('Engineering');
+    expect(isOn('Engineering')).toBe(true);
+    // A team that the person is in no more can only be taken away.
+    await press('Not one of your teams');
+    expect(server.sent('PUT /api/workspaces/two').slice(1)).toEqual([{ linear_teams: ['OLD', 'ENG'] }, { linear_teams: ['ENG'] }]);
+    expect(document.body.textContent).not.toContain('OLD');
+    await press('Engineering');
+    expect(document.body.textContent).toContain('any of them');
+  });
+
+  it('has no word about Linear where it is not connected, and says when the teams could not be read', async () => {
+    const { server } = await dialog({});
+    expect(document.body.textContent).not.toContain('Linear');
+    expect(server.calls.map((c) => c.call)).not.toContain('GET /api/linear/teams');
+    openWorkspace('one', one.folders, { linear: true });
+    serve({ 'GET /api/linear/teams': new Refusal(502, 'Linear did not answer.') });
+    await settle();
+    expect(alerts().join()).toContain('The teams could not be loaded. Linear did not answer.');
+  });
+
   it('keeps a command that the server does not take, and says why', async () => {
     const tag = { land: 'here', check: '', release: 'tag', command: '' } as const;
     useWorkspacesStore().workspaces = [{ ...two, shipping: tag }];

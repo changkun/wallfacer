@@ -96,7 +96,7 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
       shipping?: Shipping;
       shipping_of?: Record<string, Shipping>;
       recorded?: boolean;
-      look_at?: string[];
+      look_at?: string[]; linear_teams?: string[];
       notes_hidden?: boolean;
       shown?: boolean;
     },
