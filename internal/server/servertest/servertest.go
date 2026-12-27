@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -56,7 +57,10 @@ func New(t testing.TB) (team *Team, ada Member) {
 	coord := coordinator.NewCoordinator(connected)
 	coord.SetCommentService(coordinator.NewCommentService(coordinator.NewMemCommentStore(), connected))
 	mux.Handle("GET "+coordinator.Path, s.Connect(coord, http.NotFoundHandler()))
+	var serving sync.WaitGroup
 	front.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		serving.Add(1)
+		defer serving.Done()
 		if team.down.Load() {
 			http.Error(w, "bad gateway", http.StatusBadGateway)
 			return
@@ -64,7 +68,10 @@ func New(t testing.TB) (team *Team, ada Member) {
 		mux.ServeHTTP(w, r)
 	})
 	front.Start()
-	t.Cleanup(front.Close)
+	t.Cleanup(func() {
+		front.Close()
+		serving.Wait() // Close does not wait for the computers that are connected
+	})
 
 	ada = team.arrive("Ada")
 	o, err := team.dir.CreateOrganization(t.Context(), ada.ID, "Acme")
