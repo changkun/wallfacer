@@ -59,11 +59,11 @@ func Fetch(ctx context.Context, dir string, refs ...string) error {
 	return err
 }
 
-// FetchCommits gets the commits of a ref that no person works on. Nothing in the repository
-// names them, neither a ref nor FETCH_HEAD, which is of the person's own last fetch. So git
+// FetchCommits gets the commits of refs that no person works on, or single commits by their
+// names. Nothing in the repository names them, neither a ref nor FETCH_HEAD, which is of the person's own last fetch. So git
 // removes them after some weeks.
-func FetchCommits(ctx context.Context, dir, ref string) error {
-	_, _, err := git(ctx, dir, "fetch", "--no-write-fetch-head", "--no-tags", "--no-recurse-submodules", "origin", ref)
+func FetchCommits(ctx context.Context, dir string, refs ...string) error {
+	_, _, err := git(ctx, dir, append([]string{"fetch", "--no-write-fetch-head", "--no-tags", "--no-recurse-submodules", "origin"}, refs...)...)
 	return err
 }
 

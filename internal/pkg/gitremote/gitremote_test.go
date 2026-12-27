@@ -5,6 +5,7 @@ package gitremote_test
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"os/exec"
@@ -208,6 +209,16 @@ func TestFetchCommits(t *testing.T) {
 	if got := fetched(); got != before {
 		t.Errorf("the repository shows\n%s\nand has shown\n%s", got, before)
 	}
+	// Several at once, by their own names.
+	named := make([]string, 2)
+	for i := range named {
+		named[i] = git(t, remote, "-c", "user.name=Other", "-c", "user.email=other@example.com", "commit-tree", "main^{tree}", "-m", fmt.Sprint(i))
+		git(t, remote, "update-ref", fmt.Sprintf("refs/pull/%d/head", i), named[i])
+	}
+	if err := gitremote.FetchCommits(t.Context(), repo, named...); err != nil {
+		t.Fatal(err)
+	}
+	git(t, repo, "diff", "--quiet", named[0], named[1])
 	if err := gitremote.FetchCommits(t.Context(), repo, "refs/of-the-program/b"); err == nil {
 		t.Error("a ref that is not there was fetched")
 	}
