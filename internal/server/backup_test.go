@@ -95,4 +95,3 @@ func TestBackup_KeepsWhoIsSignedIn(t *testing.T) {
 		t.Errorf("the session is that of %+v, %v", who, err)
 	}
 }
-
