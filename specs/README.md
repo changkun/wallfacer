@@ -61,10 +61,11 @@ Local Product - shipped work, 4 designed and 1 vague
     ✅ Unified Agent Graph UI (one page; Agents and Flows pages deleted)
     ⊘ Workflows Graph UX (its page was deleted)
     ⊘ Agent Graph E2E Design (withdrawn)
-    ○ First-Run Onboarding (vague; one decision left)
+    ○ First Run (it begins with a chat; tasks out of an answer)
 
   Designed, not scheduled (Internal Consolidation is built in part)
-    ○ Scoped Command Registry      ○ Host Path References
+    ○ Commands in Tasks            ○ Host Path References
+    ○ Budgets (known to the agent, stop nothing)
     ○ Terminal UI (TUI mode)       ◐ Internal Consolidation
 
   ⊘ superseded by the Vue/host rewrite: File Attachments,
@@ -84,6 +85,7 @@ Shared Design
   ✅ Spec Workflow Plugin (spec@latere-ai; no copy in this repository)
   ✅ Console Redesign (how the console looks and what every screen promises)
   ○ Comments on Any Artifact (sent to an agent; three systems become one)
+  ○ Organizations, Workspaces, Projects and Roles (one model, open for the maintainer's word)
   ✅ Messages Between Tasks (for every harness; faster adapters are left for later)
 
 Cloud Platform - two axes over one Latere platform (api.latere.ai)
@@ -91,6 +93,7 @@ Cloud Platform - two axes over one Latere platform (api.latere.ai)
     ✅ The Board of a Team (looking, and writing to each other about a task)
     ✅ One Board for a Team (shared, with a reporter and an owner for each task)
     ○ Proof of Access for the Comments on Specs (as the boards have it)
+    ○ Running a Server (one that stands by, and a backup)
   ✅ Governing (what an organization requires, and a record of who accepted what)
   ○ Latere Platform Integration (umbrella; one client of the Agents capability)
   Axis A: Coordination plane (Cloud v1, lead; local stays source of truth)
@@ -111,6 +114,7 @@ Git Workflow - local git, and GitHub as a place to land
   ✅ GitHub (pull requests, merge queue, build status, reviews)
   ✅ Production (errors after a release, with their release and their task)
   ✅ Issues (a task starts from a GitHub issue, which closes when the work lands)
+  ○ Reviews (an agent reads a pull request of others, a person posts the review)
   ⊘ GitHub Integration, Brokered Token, Pull Requests on Tasks,
     Repo Selection, Read Surface, Cloud Remote Fix
 
@@ -201,7 +205,8 @@ Desktop experience and developer workflow improvements. No cloud dependency. Shi
 | [visual-verification.md](.archive/local/visual-verification.md) | **Complete** | Browser checks of every screen (`frontend/scripts/ui-shots/`, `make ui-test`) against rules instead of pictures. Runs in CI. |
 | [unified-transcript-rendering.md](.archive/local/unified-transcript-rendering.md) | **Complete** | The Activity tab shows the output of every harness as readable steps, with the raw output one press away. |
 | [internal-consolidation.md](local/internal-consolidation.md) | Drafted | Refactors that change no behavior: one place each for logic that was copied. More than half of what it asks for is in the code; the spec says under each item what is left. |
-| [scoped-command-registry.md](local/scoped-command-registry.md) | Drafted | Slash commands for each place where one writes, so that the form of a task gets its own. Unbuilt: the commands belong to the chat (`internal/agentsession/commands.go`). |
+| [commands-in-tasks.md](local/commands-in-tasks.md) | Drafted | `/` in the field of a task puts a text into it that people write often, which the person then changes. |
+| [budgets.md](local/budgets.md) | Drafted | What a task may take is told to its agent, which can look at any time how much is used. Nothing is stopped by it, and no organization limits money. |
 | [host-mounts.md](local/host-mounts.md) | Drafted | Paths on the machine that a task may read, named in its first prompt. Nothing is copied, and read-only is a request to the agent. Unbuilt. |
 | [live-serve.md](local/live-serve.md) | **Complete** | A preview starts the app from the working copy of a task and shows it beside the changes. Several run at once, each on a port of its own; the programs are a choice of the workspace, proposed from what the repository says. |
 | [agent-resource-governance.md](.archive/local/agent-resource-governance.md) | **Complete** | Agents run at low priority, their number can be limited (`WALLFACER_MAX_AGENTS`), and the cost of a review is bounded in Settings, so that tests and reviews leave the machine usable. |
@@ -221,7 +226,7 @@ Desktop experience and developer workflow improvements. No cloud dependency. Shi
 | [agent-graph-e2e-design.md](.archive/local/agent-graph-e2e-design.md) | **Archived** | Withdrawn with the decision to retire fleets. It records how the four ways to run a task worked on 2026-10-02, and what the removal is based on. |
 | [workflows-graph-ux.md](.archive/local/workflows-graph-ux.md) | **Archived** | Drew a flow as a picture that could only be looked at. Archived when the page of agents and fleets took its place. |
 | [remove-idea-agent-subsystem.md](.archive/local/remove-idea-agent-subsystem.md) | **Complete** | Removed the agent that proposed ideas for tasks, on the server and in the console. |
-| [first-run-onboarding.md](local/first-run-onboarding.md) | Vague | A guided first run. The empty pages of the console already say what can be done; which first action to lead to is undecided, and the spec proposes to decide after the move to one harness. |
+| [first-run-onboarding.md](local/first-run-onboarding.md) | Drafted | A new person comes to a chat that knows their project: it offers up to four things to begin with, and an answer can propose tasks that one press starts. |
 | [agents-and-flows/refinements.md](.archive/local/agents-and-flows/refinements.md) | **Archived** | Follow-ups to agents and flows: the look of the page, own instructions for an agent, and the guide [`docs/guide/agent-graph.md`](../docs/guide/agent-graph.md). |
 
 Archived local specs (superseded or dropped) are listed in the [Archive](#local-archived-superseded-or-dropped) section below.
@@ -287,6 +292,7 @@ Specs that serve both tracks. These define interfaces and behaviors that local p
 | ↳ [remove-github-integration.md](.archive/shared/platform-native/remove-github-integration.md) | **Archived** | Both | Would have removed the GitHub sign-in, the pull requests on tasks and `internal/github`. Dropped before it began: [GitHub](intent/github.md) is kept and goes deeper. |
 | [topos-native-harness.md](.archive/shared/topos-native-harness.md) | **Archived** | Both | Would have moved every agent onto the rebuilt Topos and removed the five command line harnesses. Dropped; what it says about the rebuilt Topos holds for that one adapter. |
 | [comments-on-artifacts.md](shared/comments-on-artifacts.md) | Drafted | Both | Comments on any place of a spec, the changes of a task, a page, a drawing or the console itself, sent to an agent that makes the next version. One system in place of three. Unbuilt and on hold; five questions are open. |
+| [organizations-and-projects.md](shared/organizations-and-projects.md) | Drafted | Both | An organization is one team, a workspace is where work lands, a project is one goal with all that is known about it. Two roles, one source for each right. Agents share what is in their project, and write to those of others. |
 | [messages-between-tasks.md](shared/messages-between-tasks.md) | Complete | Both | Tasks that see what the others do and write to each other, and a person who can write to a task at any time. It uses only what every harness has. Adapters that bring a message to a harness during a turn are left for later. |
 | [visual-identity.md](.archive/shared/visual-identity.md) | **Complete** | Both | Umbrella for a look of the console's own: new colors and type, an animated website, and the docs written anew. |
 | ↳ [visual-identity/design-tokens.md](.archive/shared/visual-identity/design-tokens.md) | **Complete** | Both | The colors and typefaces of the new look, as values of the existing tokens. |
@@ -340,7 +346,8 @@ Specs for one client per Latere service (sandboxes, files, models, tools, each a
 | [local-edge-and-server.md](cloud/local-edge-and-server.md) | Complete | One core with two parts around it: the edge, which runs agents on the code of one person, and the server, where a team meets. Sign-in through any provider, and organizations of wallfacer itself. Each workspace has a board and an address, and computers join a server. |
 | ↳ [local-edge-and-server/team-board.md](cloud/local-edge-and-server/team-board.md) | Complete | One page on the server that shows what the members of an organization work on, live from their computers and kept nowhere else, and on which they write to each other about it. Only who can read the code sees it. |
 | ↳ [local-edge-and-server/shared-board.md](cloud/local-edge-and-server/shared-board.md) | Complete | A team works on one board. A task has a reporter and an owner, whose computer runs it. The text is on the server; code and output are not. Who cannot read a repository sees nothing that is about it. |
-| ↳ [local-edge-and-server/comment-keys.md](cloud/local-edge-and-server/comment-keys.md) | Drafted | The server believes a computer that says it can read a repository, for the comments on specs. A key in the repository would prove it, as for the boards of a team. |
+| ↳ [local-edge-and-server/comment-keys.md](cloud/local-edge-and-server/comment-keys.md) | Drafted | A key in the repository proves that somebody can read it, also for the comments on specs. Each thread is bound to the key that its author showed. |
+| ↳ [local-edge-and-server/running-a-server.md](cloud/local-edge-and-server/running-a-server.md) | Drafted | A second process of the server stands by and takes over when the first is gone or an update starts. The server writes all it keeps into a file, by command or once a day. |
 | [governing.md](cloud/governing.md) | Complete | What an organization requires of the work in its repositories, in nine sentences, with what the host holds and what only Wallfacer does. Each landing says in its commit who accepted it and what was checked. Owners see what each member spends. |
 | [data-boundary-enforcement.md](cloud/data-boundary-enforcement.md) | Drafted | What may leave the machine: what the coordination connection carries, and hosted runs. The switch for the connection is built; the tests are not. |
 
@@ -394,6 +401,7 @@ Git workflow on tasks. It is local git: every surface (tasks, planning rounds, s
 | ↳ [github.md](intent/github.md) | **Complete** | The connection to a person's GitHub account, kept on their computer, and what it adds to shipping: pull requests, the merge queue, checks with their logs, reviews and deployments. Failed checks and reviews go back to the agent. The public app is not registered yet. |
 | ↳ [production.md](intent/production.md) | **Complete** | What is wrong after a release: an address that is asked, the errors of Sentry, or what a command prints. Each names its release and the task that probably caused it, and becomes a task when the person presses. |
 | ↳ [issues.md](intent/issues.md) | **Complete** | A person picks an issue of GitHub in the form for a new task and reads its text before an agent does. The issue is closed when the work lands. |
+| ↳ [pull-review.md](intent/pull-review.md) | Drafted | An agent without tools reads a pull request of others and drafts a review, which a second one checks. The person changes it and posts it. |
 | [before-the-prompt.md](intent/before-the-prompt.md) | **Complete** | What comes before a prompt: calendars, meetings, notes and what became of them. Each step knows the one it came from, from a conversation to a release, and a person chooses how much happens by itself: remind, prepare, propose, do. |
 | ↳ [schedule.md](intent/before-the-prompt/schedule.md) | **Complete** | One page for events, routines and tasks that start later. Routines get a time of day. Calendars are read by address, from the Mac and from Google, and each event can have something that should happen. |
 | ↳ [notes.md](intent/before-the-prompt/notes.md) | **Complete** | Notes that are typed, pasted or recorded, written up by an agent without tools, with proposals that become tasks and specs. Agents of the workspace can read them. |
@@ -410,7 +418,7 @@ Shipping needs the landing queue and is the frame for GitHub and for production.
 - Remote control is designed on the coordination connection and unbuilt; it follows presence and the metadata projection there.
 
 **Within local product:**
-- Three feature specs (scoped-command-registry, host-mounts, terminal-ui) are designed and unbuilt. One refactor spec (internal-consolidation) is built in part. None is scheduled; each is dispatchable after validation.
+- Two feature specs (host-mounts, terminal-ui) are designed and unbuilt. One refactor spec (internal-consolidation) is built in part. None is scheduled; each is dispatchable after validation.
 - Agents and fleets are in use and stay. The work of fleets that share it out waits for the person since [models-not-programs](shared/models-not-programs.md).
 
 **Within cloud platform:**
