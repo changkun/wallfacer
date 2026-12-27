@@ -86,7 +86,7 @@ type commentThread struct {
 	Sent int `json:"sent"`
 	// Receiver is who has the comment, or gets it when it is sent. There is none for the
 	// changes of a task.
-	Receiver *commentReceiver `json:"receiver,omitempty"`
+	Receiver *commentReceiver `json:"receiver,omitzero"`
 	// Shared is set when a team has the comment. The others are only on this computer.
 	Shared bool `json:"shared,omitzero"`
 }

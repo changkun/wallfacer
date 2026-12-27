@@ -260,9 +260,7 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"StaleCandidates":           {board: (*handler.Board).StaleCandidates},
 		"DismissAllStaleCandidates": {board: (*handler.Board).DismissAllStaleCandidates},
 
-		// Spec comments. They need a sign-in everywhere: they serve what other
-		// people wrote, from a relay that holds it whoever asks, so the console
-		// hiding them is not enough.
+		// Comments on files.
 		"ListComments":   {board: (*handler.Board).ListComments},
 		"BeginComment":   {board: (*handler.Board).BeginComment},
 		"AnswerComment":  {board: (*handler.Board).AnswerComment},

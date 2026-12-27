@@ -16,13 +16,14 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/comments"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 func (c *waitingChats) threads(serve http.HandlerFunc, method string, body map[string]any, thread ...string) []commentThread {
 	c.t.Helper()
-	data, err := json.Marshal(body)
+	data, err := json.Marshal(body, jsonopt.Write)
 	if err != nil {
 		c.t.Fatal(err)
 	}

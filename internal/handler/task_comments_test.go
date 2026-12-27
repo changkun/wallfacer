@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/comments"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -30,7 +31,7 @@ type receiver struct{ Kind, ID, Name string }
 // comments asks for the comments on the changes of a task, or changes them, and returns them.
 func (a *api) comments(t *testing.T, id uuid.UUID, method, suffix string, body any) []shownThread {
 	t.Helper()
-	data, err := json.Marshal(body)
+	data, err := json.Marshal(body, jsonopt.Write)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +70,7 @@ func TestTaskComments_ReachTheAgent(t *testing.T) {
 	}
 
 	send := on{"message": "Two things:", "comments": []string{threads[0].ID, threads[1].ID}}
-	data, err := json.Marshal(send)
+	data, err := json.Marshal(send, jsonopt.Write)
 	must(t, err)
 	wantReply(t, a.post(id, "/feedback", string(data)), http.StatusOK, "resumed")
 	told, _ := a.r.run(id)

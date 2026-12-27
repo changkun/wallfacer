@@ -492,7 +492,7 @@ func (s *liveServer) comment(t *testing.T, in, spec string, folders ...string) (
 	if len(folders) > 0 {
 		on["folder"] = folders[len(folders)-1]
 	}
-	comment, err := json.Marshal(on)
+	comment, err := json.Marshal(on, jsonopt.Write)
 	if err != nil {
 		t.Fatal(err)
 	}
