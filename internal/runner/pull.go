@@ -55,7 +55,7 @@ func (l *landing) askHost(ctx context.Context, p *part, way shipchoice.Land) err
 	needed := way.ByPull() || l.onHost
 	switch {
 	case way.ByPull() && !known:
-		return forPerson(store.ProblemHost, nil, "%s is not on GitHub, so there can be no pull request. Choose another way for it in the settings of the workspace.", p.name())
+		return l.notOnHost(p)
 	case !known, !needed && !p.pull.IsOpen():
 		return nil
 	}
@@ -73,6 +73,15 @@ func (l *landing) askHost(ctx context.Context, p *part, way shipchoice.Land) err
 		return nil
 	}
 	return l.hear(ctx, p, *pull, way)
+}
+
+// notOnHost says that there can be no pull request, and who can change that: whoever wants one.
+func (l *landing) notOnHost(p *part) error {
+	if !l.r.choicesOf(l.home).ShippingFor(p.folder).Land.ByPull() {
+		return forPerson(store.ProblemHost, nil, "In %s work lands by a pull request, and %s is not on GitHub, so there can be none. An owner of %[1]s can leave it out of the rules.",
+			l.r.rules.Given().Organization, p.name())
+	}
+	return forPerson(store.ProblemHost, nil, "%s is not on GitHub, so there can be no pull request. Choose another way for it in the settings of the workspace.", p.name())
 }
 
 // pullOf returns the pull request that a part is in, or nil. A closed one can be

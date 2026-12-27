@@ -90,6 +90,17 @@ func TestRules_HowWorkLands(t *testing.T) {
 	}
 }
 
+// TestRules_WherePullRequestsCannotBe says who can change that, which the settings of the
+// workspace cannot when a rule asks for one.
+func TestRules_WherePullRequestsCannotBe(t *testing.T) {
+	t.Parallel()
+	team := joins(t)
+	team.says(rules.Rules{Land: rules.ByPull})
+	repo, _ := ofAcme(t, "tally")
+	b := serverIn(t, shipsFrom(t, push, repo), nil, team.serve)
+	wantStop(t, b.land(b.addWork("work.txt", "work")), store.ProblemHost, "An owner of Acme can leave it out")
+}
+
 // TestRules_OnlyTheMainBranch leaves work alone that belongs on another branch, work that
 // stays here, and work with an exception.
 func TestRules_OnlyTheMainBranch(t *testing.T) {
