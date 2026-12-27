@@ -107,6 +107,28 @@ func TestArchivedTasks_Search(t *testing.T) {
 	wantReply(t, a.do(http.MethodGet, "/tasks?archived=true&q=nothing", ""), http.StatusOK, `{"tasks":[],"next":"","total":0}`)
 }
 
+func TestArchivedTasks_OfAProject(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	reports := a.project(t, "Reports", "")
+	ids := a.seedArchived(t, "clean up", "export", "draw")
+	for _, id := range ids[1:] {
+		must(t, a.s.MoveToProject(t.Context(), id, reports.ID))
+	}
+	for query, want := range map[string][]string{
+		"":                                  {"draw", "export", "clean up"},
+		"&project=first":                    {"clean up"},
+		"&project=" + reports.ID:            {"draw", "export"},
+		"&q=export&project=" + reports.ID:   {"export"},
+		"&limit=1&project=" + reports.ID:    {"draw"},
+		"&project=one-that-was-never-there": nil,
+	} {
+		if got := promptsOf(a.archive(t, query).Tasks); !slices.Equal(got, want) {
+			t.Errorf("%q has %q, want %q", query, got, want)
+		}
+	}
+}
+
 func TestTaskList_QueryRefusals(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
@@ -118,6 +140,7 @@ func TestTaskList_QueryRefusals(t *testing.T) {
 		"archived=true&before=12_x": `"field":"before"`,
 		"q=parser":                  `"field":"q"`,
 		"limit=5":                   `"field":"limit"`,
+		"project=first":             `"field":"project"`,
 	} {
 		rec := a.do(http.MethodGet, "/tasks?"+query, "")
 		wantReply(t, rec, http.StatusBadRequest, "task_list_query_invalid")

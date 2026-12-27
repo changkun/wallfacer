@@ -22,6 +22,7 @@ var ErrBadCursor = errors.New("not a cursor of the archived tasks")
 // ArchiveQuery selects a page of the archived tasks.
 type ArchiveQuery struct {
 	Principal *Principal // whose tasks; nil for all
+	Project   *string    // whose tasks; nil for those of every project
 	Text      string     // what the tasks have to have, as for SearchTasks; empty for all
 	Before    string     // Next of the page before; empty for the first
 	Limit     int
@@ -48,7 +49,7 @@ func (s *Store) ArchivedTasks(_ context.Context, q ArchiveQuery) (ArchivePage, e
 	defer s.mu.RUnlock()
 	var matching []*Task
 	for id, t := range s.tasks {
-		if !t.Archived || !q.Principal.Sees(t) {
+		if !t.Archived || !q.Principal.Sees(t) || q.Project != nil && t.Project != *q.Project {
 			continue
 		}
 		if _, _, ok := filter.match(t, s.searchIndex[id]); !ok {

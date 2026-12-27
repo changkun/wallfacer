@@ -69,7 +69,7 @@ func (b *Board) ListTasks(w http.ResponseWriter, r *http.Request) {
 		httpjson.Write(w, http.StatusOK, append([]store.Task{}, b.tasksOfChat(r.Context(), chat)...))
 		return
 	}
-	for _, field := range []string{"before", "limit", "q"} {
+	for _, field := range []string{"before", "limit", "q", "project"} {
 		if query.Has(field) {
 			failWith(w, r, failTaskListQuery, nil, map[string]any{"field": field})
 			return

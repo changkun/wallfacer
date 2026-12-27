@@ -60,8 +60,8 @@ func projectRefusal(err error) *refusal {
 // empty, cannot be.
 const firstInURL = "first"
 
-func projectInURL(r *http.Request) string {
-	if id := r.PathValue("project"); id != firstInURL {
+func projectInURL(id string) string {
+	if id != firstInURL {
 		return id
 	}
 	return project.First
@@ -104,7 +104,7 @@ func (b *Board) ChangeProject(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	id := projectInURL(r)
+	id := projectInURL(r.PathValue("project"))
 	if value(change.Closed) {
 		if open := b.openWorkOf(r.Context(), id); open > 0 {
 			failWith(w, r, failProjectHasWork, nil, map[string]any{"open": open})
@@ -189,7 +189,7 @@ func (b *Board) MoveToProject(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	to := projectInURL(r)
+	to := projectInURL(r.PathValue("project"))
 	if refused := b.checkProject(to); refused != nil {
 		refused.answer(w, r)
 		return

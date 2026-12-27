@@ -40,7 +40,7 @@ type taskPage struct {
 }
 
 // listArchived answers GET …/tasks?archived=true. q is read as in
-// SearchTasks.
+// SearchTasks, and project names one as an address does.
 func (h *Handler) listArchived(w http.ResponseWriter, r *http.Request, s *store.Store, query url.Values) {
 	limit := defaultArchivePage
 	if raw := query.Get("limit"); raw != "" {
@@ -51,8 +51,12 @@ func (h *Handler) listArchived(w http.ResponseWriter, r *http.Request, s *store.
 		}
 		limit = n
 	}
+	var of *string
+	if query.Has("project") {
+		of = new(projectInURL(query.Get("project")))
+	}
 	page, err := s.ArchivedTasks(r.Context(), store.ArchiveQuery{
-		Principal: principalFromRequest(r), Text: query.Get("q"), Before: query.Get("before"), Limit: limit,
+		Principal: principalFromRequest(r), Project: of, Text: query.Get("q"), Before: query.Get("before"), Limit: limit,
 	})
 	if err != nil {
 		failWith(w, r, failTaskListQuery, err, map[string]any{"field": "before"})
