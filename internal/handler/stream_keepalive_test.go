@@ -51,6 +51,7 @@ func TestStreams_SendHeartbeatsWhileIdle(t *testing.T) {
 		"/api/specs/stream":         h.SpecTreeStream,
 		"/api/explorer/stream":      h.ExplorerStream,
 		"/api/spec-comments/stream": h.StreamSpecComments,
+		"/api/comments/stream":      h.StreamComments,
 	} {
 		t.Run(path, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {

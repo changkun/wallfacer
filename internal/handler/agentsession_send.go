@@ -17,6 +17,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/spec"
@@ -241,7 +242,11 @@ func (b *Board) TakeChatMessageBack(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failChatNotFound, nil)
 		return
 	}
-	if err := chats.TakeBack(chat, r.PathValue("message")); err != nil {
+	taken, err := chats.TakeBack(chat, r.PathValue("message"))
+	if err == nil {
+		err = b.store.Comments().TakeBack(taken.Comments)
+	}
+	if err != nil {
 		chatRefusal(err).answer(w, r)
 		return
 	}
@@ -278,6 +283,7 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 		messageID:    message.ID,
 		message:      message.Text,
 		files:        message.Files,
+		comments:     message.Comments,
 		on:           on,
 		focusedSpec:  message.FocusedSpec,
 		focusedTask:  message.FocusedTask,
@@ -300,6 +306,9 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 	turnCtx := context.WithoutCancel(ctx)
 	b.goBackground("agent-turn", func() {
 		b.runAgentTurn(turnCtx, t)
+		b.sending.Lock()
+		b.freeComments(turnCtx) // those that it has not answered
+		b.sending.Unlock()
 		b.answerNext()
 	})
 	return nil
@@ -351,6 +360,7 @@ func (b *Board) prepareTurn(ctx context.Context, t *agentTurn) *refusal {
 		FocusedSpec: t.focusedSpec,
 		FocusedTask: t.focusedTask,
 		Files:       t.files,
+		Comments:    t.comments,
 	}
 	t.specsBefore = agentsession.SnapshotSpecs(ctx, t.workspaces)
 	notice, refused := b.buildPrompt(ctx, t)
@@ -400,7 +410,10 @@ func (h *Handler) buildPrompt(ctx context.Context, t *agentTurn) (notice *agents
 		t.prompt = specLine(t.focusedSpec) + t.prompt
 	}
 
-	t.prompt = t.conversation.Files().Tell(t.prompt, t.files)
+	t.prompt = t.conversation.Files().Tell(comments.Say(t.prompt, t.comments), t.files)
+	if len(t.comments) > 0 {
+		t.prompt += "\n\n" + comments.HowToAnswer
+	}
 	for _, known := range []string{t.tasks, t.notes} {
 		if known != "" {
 			t.prompt = known + "\n\n" + t.prompt

@@ -592,6 +592,8 @@ export interface ChatMessage {
   events?: string;
   /** Files came with what a person sent. */
   files?: AttachedFile[];
+  /** Comments are what the person asks for at lines of files. */
+  comments?: Asked[];
   /**
    * PlanRound, when non-zero, identifies the plan git commit this
    * assistant message produced — the commit carries a matching
@@ -705,6 +707,19 @@ export interface CommentList {
   threads: CommentThread[] | null;
 }
 
+/**
+ * commentReceiver is who has a comment, or who gets it when it is sent. Without an ID, it is
+ * made then.
+ */
+export interface CommentReceiver {
+  kind: CommentReceiverKind;
+  id: string;
+  name: string;
+}
+
+/** receiverKind is what kind of work a comment goes to. */
+export type CommentReceiverKind = 'chat' | 'task';
+
 /** State is how far a thread has come. It follows from what was said. */
 export type CommentState = 'answered' | 'given' | 'open' | 'resolved';
 
@@ -728,6 +743,11 @@ export interface CommentThread {
   said: ThreadComment[] | null;
   /** Sent is how many of them an agent was given. The others can still be changed. */
   sent: number;
+  /**
+   * Receiver is who has the comment, or gets it when it is sent. There is none for the
+   * changes of a task.
+   */
+  receiver?: CommentReceiver;
 }
 
 /** A Computer is one on which a person runs Wallfacer. */
@@ -4175,6 +4195,7 @@ export interface WaitingChatMessage {
   model?: string;
   focused_spec?: string;
   files?: AttachedFile[];
+  comments?: Asked[];
   sent: string;
   /** why it holds back its chat */
   refused?: string;

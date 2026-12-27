@@ -328,6 +328,39 @@ var Routes = []Route{
 		Tags:        []string{"specs"},
 	},
 
+	// --- Comments on files ---
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/comments", Name: "ListComments",
+		Description: "The comments on files of the workspace, with where their lines are now and who has or gets them.",
+		Tags:        []string{"comments"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/comments", Name: "BeginComment",
+		Description: "Comment on lines of a file.",
+		Tags:        []string{"comments"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/comments/send", Name: "SendComments",
+		Description: "Give comments to the agents that they are for: the chat about a spec, and the task that wrote the lines of another file. Without one, or with new, to a new one.",
+		Tags:        []string{"comments"},
+	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/comments/stream", Name: "StreamComments",
+		Description: "Says when the comments on files of the workspace have changed.",
+		Tags:        []string{"comments"},
+		KeyInURL:    true,
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/comments/{thread}", Name: "AnswerComment",
+		Description: "Write below a comment on a file.",
+		Tags:        []string{"comments"},
+	},
+	{
+		Method: http.MethodPatch, Pattern: InWorkspace + "/comments/{thread}", Name: "ChangeComment",
+		Description: "Resolve a comment on a file or open it again, or change the text of one that no agent has yet.",
+		Tags:        []string{"comments"},
+	},
+
 	// --- Spec comments (coordination plane) ---
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/spec-comments", Name: "ListSpecComments",

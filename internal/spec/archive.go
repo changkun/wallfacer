@@ -37,6 +37,11 @@ const archiveSegment = ".archive"
 const specsPrefix = "specs/"
 const archivePrefix = specsPrefix + archiveSegment + "/"
 
+// Is reports whether a path in a folder of the workspace, with slashes, is that of a spec.
+func Is(path string) bool {
+	return strings.HasPrefix(path, specsPrefix) && strings.EqualFold(filepath.Ext(path), ".md")
+}
+
 // ArchivePath maps a logical spec path to its physical location under
 // specs/.archive/. A path already under .archive/, or not under specs/, is
 // returned unchanged.

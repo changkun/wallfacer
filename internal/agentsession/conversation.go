@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/pkg/sanitize"
 
 	"latere.ai/x/wallfacer/internal/attachment"
+	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
@@ -37,6 +38,8 @@ type Message struct {
 	Events string `json:"events,omitempty"`
 	// Files came with what a person sent.
 	Files []attachment.File `json:"files,omitempty"`
+	// Comments are what the person asks for at lines of files.
+	Comments []comments.Asked `json:"comments,omitempty"`
 	// PlanRound, when non-zero, identifies the plan git commit this
 	// assistant message produced — the commit carries a matching
 	// `Plan-Round: N` trailer and a `<primary-path>(plan): …` subject.
@@ -44,6 +47,9 @@ type Message struct {
 	// from a user). Undo affordances key off this field.
 	PlanRound int `json:"plan_round,omitzero"`
 }
+
+// Said is the text with what the person asks for at lines of files.
+func (m Message) Said() string { return comments.Say(m.Content, m.Comments) }
 
 // ResumeInfo is what the next message of a chat goes on with.
 type ResumeInfo struct {
@@ -285,6 +291,15 @@ func (s *ConversationStore) LoadSession() (ResumeInfo, error) {
 	return info, nil
 }
 
+// asked returns the comments that the agent was asked about.
+func (s *ConversationStore) asked() (asked []comments.Asked, err error) {
+	messages, err := s.Messages()
+	for _, m := range messages {
+		asked = append(asked, m.Comments...)
+	}
+	return asked, err
+}
+
 // BuildHistoryContext creates a text summary of prior conversation messages
 // that can be prepended to a prompt when starting a fresh session (e.g. after
 // a stale session is cleared). Returns empty string if no history exists.
@@ -307,7 +322,7 @@ func (s *ConversationStore) BuildHistoryContext() string {
 		} else {
 			b.WriteString("Assistant: ")
 		}
-		content := s.Files().Tell(sanitize.Truncate(m.Content, 500), m.Files)
+		content := s.Files().Tell(sanitize.Truncate(m.Said(), 500), m.Files)
 		b.WriteString(content)
 		b.WriteString("\n\n")
 	}

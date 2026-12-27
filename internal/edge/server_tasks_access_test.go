@@ -110,6 +110,7 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 		"GetShipping":         "TestShippingPage_TasksOfAnotherPersonAreHidden",
 		"GetRecord":           "TestRecord_NamesTheTasksThatThePersonSees",
 		"ListIssues":          "TestIssues_NameTheTaskThatIsForThem",
+		"ListComments":        "TestComments_OfAHiddenTask",
 		"GetProduction":       "TestProduction_TasksOfAnotherPersonAreHidden",
 		"GetProductionError":  "TestProduction_TasksOfAnotherPersonAreHidden",
 		"ListAgentSessions":   "TestRoutes_TaskOfAnotherPerson",
@@ -120,7 +121,7 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 	withoutTasks := []string{
 		"GetFiles", "GetConfig", "ListWorkspaces", "GetWorkspace",
 		"ListAgents", "GetAgent", "ListFlows", "GetFlow", "ListDefinitionProblems",
-		"GetSpecTree", "SpecTreeStream", "StaleCandidates", "ListSpecComments", "StreamSpecComments", "GetCoordinationStatus",
+		"GetSpecTree", "SpecTreeStream", "StaleCandidates", "ListSpecComments", "StreamSpecComments", "StreamComments", "GetCoordinationStatus",
 		"ListNotes", "GetNote", "GetNoteTranscript", "PlayNoteSound", "ListArtifacts", "ServeArtifact", "ListDocs", "GetDoc", "SearchDocs", "ServeDocAsset",
 		"HandleTerminalWS", "GetAgentSessionStatus", "GetAgentCommands", "GetChatStarts",
 		"FindPrograms", "GetIssueText", "GetShippingProposals", "GetRuleHolders", "ReleaseRuns", "ShippingChecks", "ShippingCheckLog", "ShippingReviews", "PullToReview", "PullReading",

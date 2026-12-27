@@ -75,11 +75,11 @@ func (b *Board) askedOf(ctx context.Context, id uuid.UUID, threads []string) ([]
 	if err != nil {
 		return nil, &refusal{failure: failTaskNotFound}
 	}
-	asked, err := b.onChanges(ctx, task).ask(threads, comments.Next(task.Comments))
+	open, err := b.onChanges(ctx, task).open(threads)
 	if err != nil {
 		return nil, &refusal{failure: failCommentsNotRead, cause: err}
 	}
-	return asked, nil
+	return comments.Ask(open, comments.Next(task.Comments)), nil
 }
 
 // say gives a task a message of the person who asks, and answers the request.
@@ -87,15 +87,8 @@ func (b *Board) askedOf(ctx context.Context, id uuid.UUID, threads []string) ([]
 // task had its place before it stopped, and automation could keep all of them.
 func (b *Board) say(w http.ResponseWriter, r *http.Request, s *store.Store, id uuid.UUID, m store.Message, files ...attachment.Source) {
 	posted, err := b.post(r.Context(), s, id, m, files...)
-	switch {
-	case errors.Is(err, store.ErrTaskNotFound):
-		fail(w, r, failTaskNotFound, nil)
-		return
-	case errors.Is(err, store.ErrTaskClosed):
-		fail(w, r, failTaskReadsNothing, nil)
-		return
-	case err != nil:
-		fail(w, r, failTaskNotSaved, err)
+	if err != nil {
+		postRefusal(err).answer(w, r)
 		return
 	}
 	if !posted.Starts {
@@ -103,6 +96,18 @@ func (b *Board) say(w http.ResponseWriter, r *http.Request, s *store.Store, id u
 		return
 	}
 	httpjson.Write(w, http.StatusOK, statusAnswer{Status: "resumed"})
+}
+
+// postRefusal tells the person why a task did not get a message.
+func postRefusal(err error) *refusal {
+	switch {
+	case errors.Is(err, store.ErrTaskNotFound):
+		return &refusal{failure: failTaskNotFound}
+	case errors.Is(err, store.ErrTaskClosed):
+		return &refusal{failure: failTaskReadsNothing}
+	default:
+		return &refusal{failure: failTaskNotSaved, cause: err}
+	}
 }
 
 // post gives a task a message, and has its agent go on when the message says so.

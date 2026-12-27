@@ -66,6 +66,9 @@ type commentThread struct {
 	Said  []comments.Comment `json:"said"` // the first one first
 	// Sent is how many of them an agent was given. The others can still be changed.
 	Sent int `json:"sent"`
+	// Receiver is who has the comment, or gets it when it is sent. There is none for the
+	// changes of a task.
+	Receiver *commentReceiver `json:"receiver,omitempty"`
 }
 
 //ts:export CommentList
@@ -78,8 +81,14 @@ type discussion struct {
 	comments.Folder
 	// text returns a file as people see it. It is false when there is none.
 	text func(folder, path string, removed bool) (string, bool)
-	// folders are the names of all repositories. Of a single one, nobody need say the name.
+	// folders are all repositories. Of a single one, nobody need say which it is.
 	folders []string
+	// name is how a person and an agent call a repository. Nil means by what it is in folders.
+	name func(folder string) string
+	// writer returns the task that wrote lines, and receiver says who gets a comment. Both are
+	// nil for the changes of a task, whose agent gets them all.
+	writer   func(folder, path string, at comments.Lines) string
+	receiver func(comments.Thread) commentReceiver
 }
 
 // placed returns the threads with where they are.
@@ -108,6 +117,9 @@ func (d discussion) answer(w http.ResponseWriter, r *http.Request) {
 		list.Threads[i] = commentThread{
 			ID: t.ID, Folder: t.Folder, Path: t.Path, Removed: t.Removed, From: t.At.From, To: t.At.To, Lines: t.Now,
 			State: t.State(), Said: t.Said, Sent: t.Sent,
+		}
+		if d.receiver != nil {
+			list.Threads[i].Receiver = new(d.receiver(t.Thread))
 		}
 	}
 	httpjson.Write(w, http.StatusOK, list)
@@ -139,12 +151,19 @@ func (d discussion) begin(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failCommentFolder, nil)
 		return
 	}
-	anchor := comments.AnchorOfSeen(req.Lines, req.From)
+	if !filepath.IsLocal(req.Path) {
+		fail(w, r, failFileOutside, nil)
+		return
+	}
+	thread := comments.Thread{Folder: req.Folder, Path: req.Path, Removed: req.Removed, Anchor: comments.AnchorOfSeen(req.Lines, req.From)}
 	text, _ := d.text(req.Folder, req.Path, req.Removed)
 	if at := (comments.Lines{From: req.From, To: req.To}); comments.Says(text, at, req.Lines) {
-		anchor = comments.AnchorOf(text, at, hasHeadings(req.Path))
+		thread.Anchor = comments.AnchorOf(text, at, hasHeadings(req.Path))
+		if d.writer != nil {
+			thread.Writer = d.writer(req.Folder, req.Path, at)
+		}
 	}
-	if _, err := d.Begin(comments.Thread{Folder: req.Folder, Path: req.Path, Removed: req.Removed, Anchor: anchor}, req.Text); err != nil {
+	if _, err := d.Begin(thread, req.Text); err != nil {
 		failComment(w, r, err)
 		return
 	}
@@ -199,8 +218,9 @@ func (d discussion) change(w http.ResponseWriter, r *http.Request) {
 	d.answer(w, r)
 }
 
-// ask puts those of the threads into words that have something for an agent to read.
-func (d discussion) ask(ids []string, first int) ([]comments.Asked, error) {
+// open returns those of the threads that have something for an agent to read, as it is told of
+// them.
+func (d discussion) open(ids []string) ([]comments.Placed, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
@@ -210,14 +230,17 @@ func (d discussion) ask(ids []string, first int) ([]comments.Asked, error) {
 	}
 	var open []comments.Placed
 	for _, t := range placed {
-		if slices.Contains(ids, t.ID) && t.State() == comments.Open {
-			if len(d.folders) == 1 {
-				t.Folder = ""
-			}
-			open = append(open, t)
+		if !slices.Contains(ids, t.ID) || t.State() != comments.Open {
+			continue
 		}
+		if len(d.folders) == 1 {
+			t.Folder = ""
+		} else if d.name != nil {
+			t.Folder = d.name(t.Folder)
+		}
+		open = append(open, t)
 	}
-	return comments.Ask(open, first), nil
+	return open, nil
 }
 
 // onChanges returns the comments on what a task has changed. The files are what the page of

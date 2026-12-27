@@ -36,12 +36,13 @@ type slowAgent struct {
 type slowAnswer struct {
 	errorSessionHandle
 	prompt string
+	said   *strings.Reader // what is left of its output
 	over   chan struct{}
 	once   sync.Once
 }
 
 func (a *slowAgent) Launch(_ context.Context, s executor.Spec) (executor.Handle, error) {
-	answer := &slowAnswer{prompt: s.Prompt, over: make(chan struct{})}
+	answer := &slowAnswer{prompt: s.Prompt, said: strings.NewReader(""), over: make(chan struct{})}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.asked = append(a.asked, answer)
@@ -50,11 +51,17 @@ func (a *slowAgent) Launch(_ context.Context, s executor.Spec) (executor.Handle,
 
 func (s *slowAnswer) end() { s.once.Do(func() { close(s.over) }) }
 
+// say ends the answer with a text.
+func (s *slowAnswer) say(text string) {
+	s.said = strings.NewReader(agentReply("s1", text))
+	s.end()
+}
+
 func (s *slowAnswer) Stdout() io.ReadCloser { return io.NopCloser(s) }
 
-func (s *slowAnswer) Read([]byte) (int, error) {
+func (s *slowAnswer) Read(p []byte) (int, error) {
 	<-s.over
-	return 0, io.EOF
+	return s.said.Read(p)
 }
 
 func (s *slowAnswer) Kill() error {

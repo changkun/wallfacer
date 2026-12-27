@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 261,
+  "route_count": 267,
   "routes": [
     {
       "method": "GET",
@@ -472,6 +472,61 @@
       "description": "Spec lifecycle transition. Body {action, ...}: dispatch and undispatch take paths[] (dispatch also run) and return the specs with their tasks and those left out with a code and a message; validate, stale, unstale, dismiss-stale, force-complete, archive, unarchive and migrate take one path and return {path, status}. workspace names the folder that the paths are relative to.",
       "tags": [
         "specs"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/comments",
+      "name": "ListComments",
+      "description": "The comments on files of the workspace, with where their lines are now and who has or gets them.",
+      "tags": [
+        "comments"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/comments",
+      "name": "BeginComment",
+      "description": "Comment on lines of a file.",
+      "tags": [
+        "comments"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/comments/send",
+      "name": "SendComments",
+      "description": "Give comments to the agents that they are for: the chat about a spec, and the task that wrote the lines of another file. Without one, or with new, to a new one.",
+      "tags": [
+        "comments"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/comments/stream",
+      "name": "StreamComments",
+      "description": "Says when the comments on files of the workspace have changed.",
+      "tags": [
+        "comments"
+      ],
+      "key_in_url": true
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/comments/{thread}",
+      "name": "AnswerComment",
+      "description": "Write below a comment on a file.",
+      "tags": [
+        "comments"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "pattern": "/api/o/{org}/w/{workspace}/comments/{thread}",
+      "name": "ChangeComment",
+      "description": "Resolve a comment on a file or open it again, or change the text of one that no agent has yet.",
+      "tags": [
+        "comments"
       ]
     },
     {

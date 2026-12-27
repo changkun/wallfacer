@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"strings"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/attachment"
+	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
@@ -38,6 +40,7 @@ type agentTurn struct {
 	messageID    string
 	message      string            // what the user typed
 	files        []attachment.File // what came with it
+	comments     []comments.Asked  // what it asks for at lines of files
 	prompt       string            // what the agent is asked, built from message
 	on           harness.Pick
 	focusedSpec  string
@@ -182,6 +185,7 @@ func (t agentTurn) saveSession(id string) {
 // about, and adds it to the conversation.
 func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, reply *agentsession.Reply) {
 	text := reply.Words()
+	t.answerComments(text)
 	var round int
 	var promptErr error
 	if t.pinnedTask != "" {
@@ -215,6 +219,22 @@ func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, reply *agent
 	}
 	t.threads.Touch(t.threadID)
 	h.maybeAutoTitleThread(ctx, t)
+}
+
+// answerComments puts what the agent says about comments into their threads. It has finished
+// without a word on those of this message that it does not mention. The chat keeps the answer
+// as it is.
+func (t agentTurn) answerComments(text string) {
+	asked, err := t.threads.Asked(t.threadID)
+	if err == nil {
+		_, said := comments.TakeAnswers(text, asked)
+		answers := comments.ByThread(t.comments, nil)
+		maps.Copy(answers, said)
+		err = t.store.Comments().Answer(answers)
+	}
+	if err != nil {
+		slog.Error("agent turn: keep what the agent says about comments", "thread", t.threadID, "err", err)
+	}
 }
 
 // explainKeptPrompt says why the task still has the prompt it had when the
@@ -261,7 +281,7 @@ func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string
 				return h.runner.GenerateCommitMessage(ctx, before.Workspace, data)
 			}
 		}
-		n, err := before.CommitRound(ctx, agentsession.Round{Message: t.message, Reply: text, Thread: t.threadID}, generate)
+		n, err := before.CommitRound(ctx, agentsession.Round{Message: comments.Say(t.message, t.comments), Reply: text, Thread: t.threadID}, generate)
 		if err != nil {
 			slog.Warn("planning commit failed", "workspace", before.Workspace, "err", err)
 			continue

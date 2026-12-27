@@ -22,7 +22,10 @@ type shownThread struct {
 	Removed                        bool
 	From, To, Sent                 int
 	Said                           []comments.Comment
+	Receiver                       receiver
 }
+
+type receiver struct{ Kind, ID, Name string }
 
 // comments asks for the comments on the changes of a task, or changes them, and returns them.
 func (a *api) comments(t *testing.T, id uuid.UUID, method, suffix string, body any) []shownThread {

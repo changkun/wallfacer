@@ -269,6 +269,13 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		// Spec comments. They need a sign-in everywhere: they serve what other
 		// people wrote, from a relay that holds it whoever asks, so the console
 		// hiding them is not enough.
+		"ListComments":   {board: (*handler.Board).ListComments},
+		"BeginComment":   {board: (*handler.Board).BeginComment},
+		"AnswerComment":  {board: (*handler.Board).AnswerComment},
+		"ChangeComment":  {board: (*handler.Board).ChangeComment},
+		"SendComments":   {board: (*handler.Board).SendComments},
+		"StreamComments": {board: (*handler.Board).StreamComments},
+
 		"ListSpecComments":   {board: (*handler.Board).ListSpecComments, principal: true},
 		"SubmitSpecComment":  {board: (*handler.Board).SubmitSpecComment, principal: true},
 		"StreamSpecComments": {board: (*handler.Board).StreamSpecComments, principal: true},

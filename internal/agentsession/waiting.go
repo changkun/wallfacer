@@ -16,6 +16,7 @@ import (
 	"latere.ai/x/pkg/atomicfile"
 
 	"latere.ai/x/wallfacer/internal/attachment"
+	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
@@ -31,9 +32,11 @@ type Outgoing struct {
 	FocusedSpec    string `json:"focused_spec,omitempty"`
 	FocusedTask    string `json:"focused_task,omitempty"`
 	// Files came with it. They are in the folder of the chat already.
-	Files  []attachment.File `json:"files,omitempty"`
-	Sent   time.Time         `json:"sent"`
-	Sender Sender            `json:"sender,omitzero"`
+	Files []attachment.File `json:"files,omitempty"`
+	// Comments are what the person asks for at lines of files.
+	Comments []comments.Asked `json:"comments,omitempty"`
+	Sent     time.Time        `json:"sent"`
+	Sender   Sender           `json:"sender,omitzero"`
 	// Refused says why it could not be answered when its turn came. It holds
 	// back its chat until the person takes it back.
 	Refused string `json:"refused,omitempty"`
@@ -103,6 +106,22 @@ func (m *Manager) Wait(o Outgoing) error {
 	return m.saveWaiting(append(slices.Clone(m.waiting), o))
 }
 
+// Asked returns the comments that the agent of a chat was asked about, and those in messages
+// that wait. No two of them have the same number.
+func (m *Manager) Asked(thread string) ([]comments.Asked, error) {
+	conversation, err := m.Store(thread)
+	if err != nil {
+		return nil, err
+	}
+	// One that is given to the agent meanwhile is found twice rather than not at all.
+	var asked []comments.Asked
+	for _, o := range m.Waiting(thread) {
+		asked = append(asked, o.Comments...)
+	}
+	given, err := conversation.asked()
+	return append(given, asked...), err
+}
+
 // Waiting returns the messages that wait in a chat, the first sent first.
 func (m *Manager) Waiting(thread string) []Outgoing {
 	m.mu.Lock()
@@ -161,19 +180,19 @@ func (m *Manager) Refuse(id, why string) error {
 	return m.saveWaiting(next)
 }
 
-// TakeBack removes a message that still waits, and what came with it.
-func (m *Manager) TakeBack(thread, id string) error {
+// TakeBack removes a message that still waits, and the files that came with it.
+func (m *Manager) TakeBack(thread, id string) (Outgoing, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	i := m.waitingIndex(id)
 	if i < 0 || m.waiting[i].Thread != thread || m.giving == id {
-		return ErrNotWaiting
+		return Outgoing{}, ErrNotWaiting
 	}
-	files := m.waiting[i].Files
+	taken := m.waiting[i]
 	if err := m.dropWaiting(func(o Outgoing) bool { return o.ID == id }); err != nil {
-		return err
+		return Outgoing{}, err
 	}
-	return attachment.FolderIn(m.threadDir(thread)).Remove(files)
+	return taken, attachment.FolderIn(m.threadDir(thread)).Remove(taken.Files)
 }
 
 // dropWaiting writes only when there is something to drop.
