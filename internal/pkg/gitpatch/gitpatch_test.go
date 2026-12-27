@@ -33,16 +33,20 @@ func TestArgs_WithoutTheSettingsOfThePerson(t *testing.T) {
 	}
 	git("init", "-q")
 	write(".gitattributes", "*.txt diff=own\n")
-	write("a.txt", "one\n")
+	lines := strings.Repeat("line\n", 20)
+	write("a.txt", "one\n"+lines+"one\n")
+	write("old.md", lines)
 	git("add", ".")
 	git("commit", "-q", "-m", "first")
-	write("a.txt", "two\n")
-	args := gitpatch.Args("diff", "HEAD", "--", "a.txt")
+	write("a.txt", "two\n"+lines+"two\n")
+	git("mv", "old.md", "new.md")
+	args := gitpatch.Args("diff", "HEAD")
 	plain := git(args...)
-	if !strings.Contains(plain, "+++ b/a.txt\n") || !strings.Contains(plain, "+two\n") {
+	if !strings.Contains(plain, "+++ b/a.txt\n@@ -1,4 +1,4 @@\n") || !strings.Contains(plain, "+two\n") || !strings.Contains(plain, "rename from old.md\n") {
 		t.Fatalf("the patch is\n%s", plain)
 	}
-	for _, set := range [][2]string{{"color.ui", "always"}, {"diff.mnemonicPrefix", "true"}, {"diff.noprefix", "true"}, {"diff.external", "false"}, {"diff.own.textconv", "wc -c"}} {
+	for _, set := range [][2]string{{"color.ui", "always"}, {"diff.mnemonicPrefix", "true"}, {"diff.noprefix", "true"}, {"diff.external", "false"}, {"diff.own.textconv", "wc -c"},
+		{"diff.context", "9"}, {"diff.interHunkContext", "40"}, {"diff.renames", "false"}} {
 		git("config", set[0], set[1])
 		if got := git(args...); got != plain {
 			t.Errorf("with %s the patch is\n%s", set[0], got)
