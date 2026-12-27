@@ -44,9 +44,6 @@ async function add() {
 const mayLeave = () => !before.value || JSON.stringify(form.value) === before.value || dialog.confirm({
   title: 'Leave without adding the task?', message: 'What you have changed in it is lost.', confirmLabel: 'Leave', cancelLabel: 'Go on writing', danger: true,
 });
-async function cancel() {
-  if (await mayLeave()) emit('close');
-}
 </script>
 
 <template>
@@ -56,7 +53,6 @@ async function cancel() {
     </LoadState>
     <template #foot>
       <p class="repair__error" role="alert">{{ adding.error.value }}</p>
-      <button type="button" class="btn ghost" @click="cancel">Cancel</button>
       <button type="button" class="btn" :disabled="!!problem || adding.busy()" :title="problem || hint('submit')" @click="add">{{ adding.busy() ? 'Adding…' : 'Add the task' }}</button>
     </template>
   </AppDialog>

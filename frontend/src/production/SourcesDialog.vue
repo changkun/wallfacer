@@ -43,7 +43,7 @@ async function connected() {
 </script>
 
 <template>
-  <AppDialog open title="Sources" description="They say what is wrong with the released app. Wallfacer asks them while the workspace is in use." @close="emit('close')">
+  <AppDialog open title="Sources of errors" @close="emit('close')">
     <ul v-if="sources.length" class="sources" aria-label="Connected sources">
       <li v-for="s in sources" :key="s.source.id" class="row">
         <span class="row-main">

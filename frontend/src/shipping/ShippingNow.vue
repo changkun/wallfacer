@@ -71,10 +71,10 @@ const connected = computed(() => !!production.data.value?.sources.length);
       </ShippingSection>
       <RepositoryPart v-for="r in value.repositories" :key="r.folder" :repository="r" :alone="!several(value)" @release="releasing = r" @changed="page.reload()" />
     </template>
-    <template #empty><p class="shipping__none">No folder of this workspace is a git repository, so there is nothing to ship.</p></template>
+    <template #empty><p class="shipping__none">No folder of this workspace is a git repository.</p></template>
   </LoadState>
   <p v-if="production.data.value && !connected" class="shipping__none">
-    Errors of the released app can become tasks. <button type="button" class="btn quiet" @click="choosingSources = true">Connect a source…</button>
+    <button type="button" class="btn quiet at-edge" @click="choosingSources = true">Show errors of the released app…</button>
   </p>
   <SourcesDialog v-if="choosingSources" @close="choosingSources = false" />
   <ReleaseDialog v-if="releasing" :repository="releasing" @close="releasing = null" @released="released" />

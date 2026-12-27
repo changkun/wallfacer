@@ -23,7 +23,7 @@ watch(log.data, async () => {
 </script>
 
 <template>
-  <LoadState :of="log" failed="The log could not be loaded." :is-empty="(got) => !got.log">
+  <LoadState :of="log" :lines="3" failed="The log could not be loaded." :is-empty="(got) => !got.log">
     <template #default="{ value }">
       <div class="check-log">
         <pre ref="text" tabindex="0" aria-label="The end of the log">{{ value.log }}</pre>

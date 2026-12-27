@@ -42,7 +42,7 @@ const took = (check: Full<Check>) => (check.started_at ? elapsed(check.started_a
 </script>
 
 <template>
-  <LoadState :of="checks" failed="The checks could not be loaded." :is-empty="(got) => !got.checks.length">
+  <LoadState :of="checks" :lines="2" failed="The checks could not be loaded." :is-empty="(got) => !got.checks.length">
     <template #default="{ value }">
       <ul class="checks">
         <li v-for="check in value.checks" :key="`${check.id} ${check.name}`" class="check">

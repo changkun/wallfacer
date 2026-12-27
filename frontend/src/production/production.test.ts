@@ -114,7 +114,7 @@ test('what was changed in the task is not lost without a question', async () => 
   await open(at({ errors: [anError()] }), { [`GET ${FAULT}`]: { ...anError(), prompt: 'Repair it.' } });
   await press('Fix it');
   await fill(field('What the agent should do'), 'Repair it, and say why.');
-  await press('Cancel');
+  await press('Close');
   expect(document.body.textContent).toContain('Leave without adding the task?');
   await press('Go on writing');
   expect(textIn(field('What the agent should do'))).toBe('Repair it, and say why.');
@@ -173,7 +173,7 @@ test('the errors of one workspace are not shown in another', async () => {
 test('a source is connected from the page', async () => {
   let answer: unknown = new Refusal(502, 'The key was refused.');
   const server = await open({ sources: [], errors: [], older: [] }, { 'POST /production/sources': () => answer });
-  await press('Connect a source…');
+  await press('Show errors of the released app…');
   await press('Sentry');
   await fill(field('Organization'), ' acme ');
   await fill(field('Key'), 'secret');
@@ -189,7 +189,7 @@ test('a source is connected from the page', async () => {
 
 test('a command that fails says what it printed', async () => {
   await open({ sources: [], errors: [], older: [] }, { 'POST /production/sources': new Refusal(502, 'The command failed.', 'production_command_failed', { said: 'no such host' }) });
-  await press('Connect a source…');
+  await press('Show errors of the released app…');
   await press('Command');
   await fill(field('Command'), './errors.sh');
   await press('Connect');
@@ -205,7 +205,7 @@ test('a source is removed after a question', async () => {
   server.says.state = { sources: [], errors: [], older: [] };
   await press('Remove');
   expect(server.sent('DELETE /production/sources/c1')).toHaveLength(1);
-  expect(document.body.textContent).toContain('Errors of the released app can become tasks.');
+  expect(control('Show errors of the released app…')).toBeTruthy();
 });
 
 test('a new error is on the page without a press', async () => {

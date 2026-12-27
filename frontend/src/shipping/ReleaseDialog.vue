@@ -78,7 +78,7 @@ async function release() {
       <label v-if="repository.by_owners" class="release__field">
         <span class="release__label">Why you release it</span>
         <input v-model="reason" type="text" class="field" maxlength="300" placeholder="No owner answers, and the fix is urgent">
-        <span class="row-help">In your organization only owners make releases. The tag has your reason.</span>
+        <span class="row-help">Only owners make releases here. The tag has your reason.</span>
       </label>
     </div>
     <template #foot>
@@ -86,7 +86,6 @@ async function release() {
         <p>{{ releasing.error.value }}</p>
         <pre v-if="said" tabindex="0">{{ said }}</pre>
       </div>
-      <button type="button" class="btn ghost" :disabled="releasing.busy()" @click="emit('close')">Cancel</button>
       <button type="button" class="btn" :disabled="!isTag(version) || (!!repository.by_owners && !reason.trim()) || releasing.busy()" @click="release">{{ releasing.busy() ? 'Releasing…' : `Release ${version}` }}</button>
     </template>
   </AppDialog>

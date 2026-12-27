@@ -31,7 +31,7 @@ const answering = ref('');
 </script>
 
 <template>
-  <LoadState :of="reviews" failed="The reviews could not be loaded." :is-empty="(got) => !got.reviews.length">
+  <LoadState :of="reviews" :lines="2" failed="The reviews could not be loaded." :is-empty="(got) => !got.reviews.length">
     <template #default>
       <ul class="reviews">
         <li v-for="review in newest" :key="review.id">
@@ -121,9 +121,7 @@ li > .said > .said__text {
   margin-left: 16px;
 }
 .comment {
-  margin: 4px 0 0 3px;
-  padding-left: 13px;
-  border-left: 1px solid var(--rule-2);
+  margin: 4px 0 0 16px;
 }
 .comment--resolved {
   opacity: 0.6;
