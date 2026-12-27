@@ -1,6 +1,6 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { h } from 'vue';
-import { control, key, press, show, stores } from '../../tests/page';
+import { control, key, press, settle, show, stores } from '../../tests/page';
 import PageTabs from './PageTabs.vue';
 
 const tabs = [{ id: 'one', label: 'One' }, { id: 'two', label: 'Two', also: ['zwei'] }, { id: 'three', label: 'Three' }];
@@ -32,4 +32,14 @@ it('moves with the arrow keys and is one stop for the Tab key', async () => {
   await key(control('Three'), 'Home');
   expect(panel()).toBe('open: one');
   expect(['One', 'Two', 'Three'].map((n) => control(n).tabIndex)).toEqual([0, -1, -1]);
+});
+
+it('brings the open tab into sight, also one that a link leads to', async () => {
+  const seen: string[] = [];
+  vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) { seen.push(this.textContent!); });
+  const { router } = await show(Page, { pinia: stores(), at: '/page?tab=three' });
+  expect(seen).toEqual(['Three']);
+  await router.push('/page?tab=two');
+  await settle();
+  expect(seen).toEqual(['Three', 'Two']);
 });

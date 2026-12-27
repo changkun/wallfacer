@@ -1,7 +1,7 @@
 <script setup lang="ts" generic="K extends string">
 // The tabs of a page and what the open one holds. The address names the open
 // tab, so a link can lead to it and a reload stays on it.
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { vMarker } from './motion';
 
@@ -18,6 +18,12 @@ const list = ref<HTMLElement | null>(null);
 const open = computed(() => props.tabs.find((t) => t.id === route.query.tab || t.also?.includes(String(route.query.tab))) ?? props.tabs[0]);
 const select = (id: K) => router.replace({ query: { ...route.query, tab: id } });
 
+// In a narrow window not all tabs have room, and a link can lead to one beside those that are seen.
+const chosen = () => list.value?.querySelector<HTMLElement>('[aria-selected="true"]');
+const bringIntoSight = () => chosen()?.scrollIntoView({ block: 'nearest', inline: 'center' });
+onMounted(bringIntoSight);
+watch(open, bringIntoSight, { flush: 'post' });
+
 const STEPS: Record<string, (i: number, n: number) => number> = {
   ArrowRight: (i, n) => (i + 1) % n,
   ArrowLeft: (i, n) => (i - 1 + n) % n,
@@ -30,7 +36,7 @@ async function onKey(e: KeyboardEvent) {
   e.preventDefault();
   await select(props.tabs[step(props.tabs.indexOf(open.value), props.tabs.length)].id);
   await nextTick();
-  list.value?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+  chosen()?.focus();
 }
 </script>
 
