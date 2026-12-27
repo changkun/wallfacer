@@ -111,7 +111,7 @@ watch(() => workspace.foldersKey, (_now, before) => {
 </script>
 
 <template>
-  <PageFrame title="Mission Control" description="The specs and tasks of this workspace, each after what it depends on." width="full">
+  <PageFrame title="Mission Control" width="full">
     <template #actions>
       <div class="field-wrap mission__search">
         <AppIcon name="search" :size="14" />
@@ -139,14 +139,13 @@ watch(() => workspace.foldersKey, (_now, before) => {
             v-if="selectedNode" :key="selectedNode.id" :node="selectedNode" :graph="graph" :spec="specOf(selectedNode)" @select="selected = $event"
             @open="open(selectedNode)" @plan="plan(selectedNode.ref, selectedNode.workspace)" @discuss="discuss(selectedNode.ref, selectedNode.workspace)" @changed="answer.reload()"
           />
-          <p v-else class="mission__hint">Select a spec or a task to see what it depends on and what can be done with it.</p>
           <StateFilter :states="states" :hidden="hidden" :archive="graph.nodes.some((n) => n.archived)" @toggle="toggle" />
-          <NodeList v-if="critical.length" title="Critical path" about="The longest chain in which each has to wait for the one before." :items="critical" :selected="selected" @select="selected = $event" />
-          <NodeList v-if="next.length" title="Next steps" about="What waits for you, tasks first." :items="next" :selected="selected" @select="selected = $event" />
+          <NodeList v-if="critical.length" title="Critical path" about="The longest chain in which each has to wait for the one before" :items="critical" :selected="selected" @select="selected = $event" />
+          <NodeList v-if="next.length" title="Next steps" about="What waits for you, tasks first" :items="next" :selected="selected" @select="selected = $event" />
         </aside>
       </div>
       <template #empty>
-        <p class="mission__hint">There are no specs and no tasks yet. Write a spec in Plan, or add a task on the Board.</p>
+        <p class="mission__hint">No specs and no tasks yet.</p>
       </template>
     </LoadState>
 

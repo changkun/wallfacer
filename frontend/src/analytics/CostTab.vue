@@ -53,12 +53,12 @@ const nothing = (s: Spending) => usedNothing(totalOf(s)) && !chats(s).length;
           :days="value.daily_usage.map((d) => ({ date: d.date, value: d.cost_usd }))" none="Nothing was spent on these days."
         />
         <FigureTable
-          v-for="b in breakdowns" :key="b.title" :title="b.title" :of="b.of" note="Tokens and cost" :columns="USAGE_COLUMNS" :rows="b.rows"
+          v-for="b in breakdowns" :key="b.title" :title="b.title" :of="b.of" :columns="USAGE_COLUMNS" :rows="b.rows"
           :total="usageCells(totalOf(value))"
         />
         <FigureTable v-if="costly(value).length" title="Most expensive tasks" of="Task" :columns="['Status', 'Cost']" :rows="costly(value)">
           <template #cell="{ row, column }">
-            <span v-if="column === 0" class="pill" :class="`pill-${toneOf(row.cells[0])}`">{{ row.cells[0] }}</span>
+            <span v-if="column === 0" class="state" :class="`state-${toneOf(row.cells[0])}`">{{ row.cells[0] }}</span>
             <template v-else>{{ row.cells[column] }}</template>
           </template>
         </FigureTable>

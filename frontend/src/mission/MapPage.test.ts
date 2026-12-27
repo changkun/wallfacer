@@ -78,12 +78,12 @@ test('a search without a result says so', async () => {
 test('a graph that could not be loaded is not called empty', async () => {
   await open({ 'GET /graph': new Refusal(500, 'The specs could not be read.') });
   expect(alerts()[0]).toContain('The graph could not be loaded. The specs could not be read.');
-  expect(document.body.textContent).not.toContain('There are no specs');
+  expect(document.body.textContent).not.toContain('No specs');
 });
 
 test('lists that the server leaves out are empty ones', async () => {
   await open({ 'GET /graph': { nodes: null, edges: null, critical_path: null, blocked: null } });
-  expect(document.body.textContent).toContain('There are no specs and no tasks yet.');
+  expect(document.body.textContent).toContain('No specs and no tasks yet.');
 });
 
 test('a spec is validated under its own path, in its own folder, and the graph follows', async () => {
@@ -121,7 +121,8 @@ test('of two specs at the same path, the one that was selected is changed and op
   await select('Login of /web');
   await press('Validate', details());
   expect(server.sent('POST /specs/transition')).toEqual([{ action: 'validate', path: 'specs/Login.md', workspace: '/web' }]);
-  await press('Open in Plan', details());
+  await press('Open', details());
+  await press('Open in Plan');
   expect(router.currentRoute.value.query).toEqual({ spec: 'specs/Login.md', folder: '/web' });
 });
 

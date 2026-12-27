@@ -40,7 +40,7 @@ defineProps<{
           <tr v-for="r in rows" :key="r.key">
             <th scope="row" :title="r.about">
               <RouterLink v-if="r.to" :to="r.to" class="figures-link">{{ r.name }}</RouterLink>
-              <span v-else-if="r.tone" class="pill" :class="`pill-${r.tone}`">{{ r.name }}</span>
+              <span v-else-if="r.tone" class="state" :class="`state-${r.tone}`">{{ r.name }}</span>
               <template v-else>{{ r.name }}</template>
             </th>
             <td v-for="(c, i) in r.cells" :key="i" class="num"><slot name="cell" :row="r" :column="i">{{ c }}</slot></td>

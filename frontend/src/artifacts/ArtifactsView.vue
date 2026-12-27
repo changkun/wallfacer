@@ -48,12 +48,11 @@ const frame = computed(() => (shown.value && shown.value.path === path.value ? s
 const isNewer = computed(() => !!current.value && !!frame.value && current.value.modified !== frame.value.modified);
 
 const folder = computed(() => `${basename(workspace.folders[0] ?? '')}/artifacts`);
-const about = computed(() => `Web pages from the folder ${folder.value}, such as slides and reports. Agents in Chat and Plan write there; what a task made comes with its merge.`);
 const choices = computed(() => files.value.map((a) => ({ value: a.path, label: a.path, hint: `${bytes(a.size)} · ${ago(a.modified, now.value)}` })));
 </script>
 
 <template>
-  <PageFrame class="artifacts" title="Artifacts" :description="about" width="full">
+  <PageFrame class="artifacts" title="Artifacts" width="full">
     <template v-if="files.length" #actions>
       <AppSelect class="artifacts__choice" aria-label="Artifact" placeholder="Choose a file" :model-value="path" :options="choices" @update:model-value="open" />
       <a v-if="current" class="btn ghost" :href="current.url" target="_blank" rel="noopener">Open in a new tab <AppIcon name="external" :size="12" /></a>
@@ -64,7 +63,7 @@ const choices = computed(() => files.value.map((a) => ({ value: a.path, label: a
           <h2>No artifacts yet</h2>
           <p>Ask an agent in <RouterLink class="link" to="/chat">Chat</RouterLink> for a page, for example:</p>
           <blockquote>Make slides about our release plan as one HTML file at artifacts/release-plan.html.</blockquote>
-          <p>You can also put an HTML file into {{ folder }} yourself. It is shown here a few seconds later.</p>
+          <p>Or put an HTML file into {{ folder }}.</p>
         </section>
       </template>
       <template #default>

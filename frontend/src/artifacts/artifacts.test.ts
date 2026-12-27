@@ -29,7 +29,6 @@ describe('the artifacts', () => {
     const { router } = await at();
     expect(frame()!.getAttribute('src')).toBe('/artifact/TICKET/deck.html');
     expect(router.currentRoute.value.query.file).toBe('deck.html');
-    expect(says()).toContain('Web pages from the folder app/artifacts');
   });
 
   it('open without the key of the server and without the rights of the console', async () => {

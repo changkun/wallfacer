@@ -3,15 +3,14 @@
 import type { GraphNode } from '../api/types';
 import { stateOf } from './graph';
 
-defineProps<{ title: string; about: string; items: { node: GraphNode; note: string }[]; selected: string | null }>();
+defineProps<{ title: string; /** What they are, for a tooltip. */ about: string; items: { node: GraphNode; note: string }[]; selected: string | null }>();
 const emit = defineEmits<{ select: [id: string] }>();
 </script>
 
 <template>
   <section class="card">
     <header class="nodes__head">
-      <h2>{{ title }} <span class="nodes__quiet">{{ items.length }}</span></h2>
-      <p class="nodes__quiet">{{ about }}</p>
+      <h2 :title="about">{{ title }} <span class="nodes__quiet">{{ items.length }}</span></h2>
     </header>
     <ul class="nodes">
       <li v-for="{ node, note } in items" :key="node.id">
