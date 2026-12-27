@@ -4,7 +4,11 @@
 package store
 
 import (
+	"context"
 	"encoding/json/v2"
+	"time"
+
+	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
@@ -17,6 +21,18 @@ type Budget struct {
 	Minutes int     `json:"minutes,omitzero"` // in which agents work, all turns together
 	CostUSD float64 `json:"cost_usd,omitzero"`
 	Tokens  int     `json:"tokens,omitzero"` // all input tokens
+}
+
+// Worked returns for how long agents have worked on the task, all turns and tests together. The
+// time in which several of them work counts once. Work of before schema version 6 is not in it.
+func (t *Task) Worked() time.Duration { return time.Duration(t.WorkedMS) * time.Millisecond }
+
+// AddWorked adds whole milliseconds to the time that agents have worked on a task.
+func (s *Store) AddWorked(_ context.Context, id uuid.UUID, d time.Duration) error {
+	return s.mutateTask(id, func(t *Task) error {
+		t.WorkedMS += d.Milliseconds()
+		return nil
+	})
 }
 
 // hourOfEveryTask is the time in minutes that every task had before schema version 6 when

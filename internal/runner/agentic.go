@@ -147,7 +147,8 @@ func (r *Runner) runInProcess(ctx context.Context, on harness.Pick, run agentRun
 	defer end(nil)
 	heard := hear(r.silence, end)
 	defer heard.stop()
-	output := tee(&printed, run.live, agent, heard)
+	run.shift.begin()
+	output := tee(&printed, run.live, listen(agent, run.shift), heard)
 	work := agentgraph.Work{
 		ID: run.name, Model: model, Prompt: run.prompt + tellVariables(run.env), Dir: run.dir,
 		Told: func(e agentgraph.Event) {

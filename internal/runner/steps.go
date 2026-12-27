@@ -128,13 +128,10 @@ func (x *stepsRun) testPrompt(step flow.Step, input string) string {
 func (x *stepsRun) launch(ctx context.Context, role AgentRole, prompt, session string) (*agentOutput, error) {
 	opts := runAgentOpts{
 		Name:    "wallfacer-" + role.Slug + "-" + x.id.String()[:8],
-		Session: session, Fresh: prompt, Worktrees: x.worktrees, Scratch: x.scratch,
+		Session: session, Worktrees: x.worktrees, Scratch: x.scratch, Meter: x.meter,
 	}
 	if choiceOfRole(role).IsZero() && bindingFor(role).Activity == activityImplementation {
 		opts.On = x.on
-	}
-	if session != "" {
-		prompt = ""
 	}
 	inFolders := bindingFor(role).Workspace
 
@@ -144,6 +141,10 @@ func (x *stepsRun) launch(ctx context.Context, role AgentRole, prompt, session s
 	x.turns++
 	turn := x.turns
 	opts.Turn = turn
+	opts.Fresh = x.tellOfBudget(prompt, true, turn)
+	if prompt = opts.Fresh; session != "" {
+		prompt = x.tellOfBudget("", false, turn)
+	}
 	if inFolders {
 		x.connect(&opts)
 	}

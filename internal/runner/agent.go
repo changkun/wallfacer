@@ -61,6 +61,8 @@ type runAgentOpts struct {
 	Live, Events io.Writer
 	// Launched is called with every process that is started.
 	Launched func(executor.Handle)
+	// Meter gets for how long the agent works and what it uses.
+	Meter *meter
 	// Breaker keeps the agent from starting while launches keep failing.
 	Breaker *circuitbreaker.Breaker
 	// Fleet has the agents of an agentic flow do the work, which hand it to each other. They
@@ -155,6 +157,8 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 			return r.runOn(ctx, on, run)
 		}
 		defer r.record(task.ID).span("container_run", string(activity))()
+		run.shift = opts.Meter.shift()
+		defer run.shift.end()
 		res, err := r.runOn(ctx, on, run)
 		if res != nil && res.Output != nil {
 			r.recordUsage(task.ID, activity, opts.Turn, res.Output)
@@ -244,6 +248,7 @@ type agentRun struct {
 	live     io.Writer
 	events   io.Writer
 	launched func(executor.Handle)
+	shift    *shift
 	breaker  *circuitbreaker.Breaker
 	fleet    *flow.Flow // see runAgentOpts
 	told     func(agentgraph.Event)
@@ -281,6 +286,7 @@ func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*age
 	if run.launched != nil {
 		run.launched(handle)
 	}
+	run.shift.begin()
 
 	heard := hear(r.silence, end) // from here on, because the launch waits for a free place
 	defer heard.stop()
@@ -293,7 +299,7 @@ func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*age
 		from io.Reader
 		to   *[]byte
 		read io.Writer // nil for what is no output of the agent
-	}{{handle.Stdout(), &res.RawStdout, agent}, {handle.Stderr(), &res.RawStderr, nil}} {
+	}{{handle.Stdout(), &res.RawStdout, listen(agent, run.shift)}, {handle.Stderr(), &res.RawStderr, nil}} {
 		wg.Go(func() {
 			var all bytes.Buffer
 			to := tee(&all, stream.read, heard)
@@ -337,6 +343,19 @@ func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*age
 	return res, nil
 }
 
+// listen returns a writer to the listener that tells the shift what the agent has used.
+func listen(agent *harness.Listener, s *shift) io.Writer {
+	return writerFunc(func(p []byte) (int, error) {
+		n, err := agent.Write(p)
+		s.tell(agent.SoFar)
+		return n, err
+	})
+}
+
+type writerFunc func(p []byte) (int, error)
+
+func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
+
 // tee returns a writer to those of the writers that there are.
 func tee(writers ...io.Writer) io.Writer {
 	return io.MultiWriter(slices.DeleteFunc(writers, func(w io.Writer) bool { return w == nil })...)
@@ -374,6 +393,14 @@ func (r *Runner) recordUsage(taskID uuid.UUID, activity store.SandboxActivity, t
 	t.check("the use of tokens", t.store.AccumulateSubAgentUsage(t.ctx, taskID, activity, turnUsage.Usage()))
 	t.check("the use of tokens of a turn", t.store.AppendTurnUsage(taskID, turnUsage))
 	t.check("the use of tokens under the rules", turnUsage.Usage().Spend(r.rules, r.foldersOf(t)...))
+}
+
+// taskUsage is what an agent has used, in the form of the accounts of a task.
+func taskUsage(u harness.Usage) store.TaskUsage {
+	return store.TaskUsage{
+		InputTokens: u.InputTokens, OutputTokens: u.OutputTokens,
+		CacheReadInputTokens: u.CacheReadTokens, CacheCreationTokens: u.CacheCreationTokens, CostUSD: u.CostUSD,
+	}
 }
 
 // record is what a run has used, for the accounts.
@@ -434,9 +461,6 @@ func (r *Runner) runTaskAgent(ctx context.Context, role AgentRole, task *store.T
 		return nil, errStopped
 	}
 
-	if opts.Name == "" {
-		opts.Name = "wallfacer-" + slugifyPrompt(prompt, 30) + "-" + task.ID.String()[:8]
-	}
 	opts.Live, opts.Events = live.printed, live.events
 	opts.Breaker = r.launchCB
 	opts.Launched = func(h executor.Handle) {

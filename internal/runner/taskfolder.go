@@ -27,6 +27,7 @@ const taskFolderName = ".task"
 //	board.json   the tasks of the workspace
 //	inbox/       what was said to this task, one file each
 //	outbox/      what its agent writes to other tasks, until the server takes it
+//	budget.md    how much of the budget is used, when the task has one
 type taskFolder string
 
 func (r *Runner) folderOf(task uuid.UUID) taskFolder {
@@ -36,6 +37,7 @@ func (r *Runner) folderOf(task uuid.UUID) taskFolder {
 func (f taskFolder) board() string  { return filepath.Join(string(f), "board.json") }
 func (f taskFolder) inbox() string  { return filepath.Join(string(f), "inbox") }
 func (f taskFolder) outbox() string { return filepath.Join(string(f), "outbox") }
+func (f taskFolder) budget() string { return filepath.Join(string(f), "budget.md") }
 
 func (f taskFolder) make() error {
 	for _, dir := range []string{f.inbox(), f.outbox()} {

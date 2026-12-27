@@ -39,6 +39,7 @@ type taskRun struct {
 	goesOn  bool // messages came during the run, and the task did not stop
 
 	given  []store.Message // to the agent, at the start of the run
+	meter  *meter          // of the agents that work or test
 	mail   *mail           // nil for a test, which has nothing to say to other tasks
 	aside  bool            // the run is about something else than the work, until files change
 	before trees           // the files at the start of a run aside
@@ -112,16 +113,18 @@ func (r *Runner) newTaskRun(t taskRecord, testPrompt string) (*taskRun, error) {
 	}
 	run := &taskRun{
 		taskRecord: t, r: r, task: task, flow: f, testing: task.IsTestRun,
-		turns: task.Turns,
+		turns: task.Turns, meter: &meter{task: t},
 	}
 	if run.testing {
 		settings := r.settings()
 		run.on, _ = r.computerFor(task).For(choiceFor(settings, agents.Testing, task), needOf(agents.Testing)) // see runAgent
 		// Without a session, so that the agent does not go on with the work. A
-		// test says all of what it is about by itself.
+		// test says all of what it is about by itself. It is not told of the budget,
+		// because it judges the work and does not plan it.
 		run.prompt, run.fresh = testPrompt, testPrompt
 		return run, nil
 	}
+	run.meter.file = r.folderOf(t.id).budget()
 	messages, err := t.store.GiveMessages(t.ctx, t.id, task.Turns+1)
 	if err != nil {
 		return nil, fmt.Errorf("give the agent its messages: %w", err)
@@ -254,18 +257,21 @@ func (x *taskRun) launch(ctx context.Context) (*agentResult, error) {
 	if x.testing {
 		role, label = agents.Testing, "test_"+strconv.Itoa(x.turns)
 	}
+	prompt := x.tellOfBudget(x.prompt, x.session == "", x.turns)
 	opts := runAgentOpts{
-		Session: x.session, Fresh: x.fresh, On: x.on, Turn: x.turns, Worktrees: x.worktrees,
+		Name:    "wallfacer-" + slugifyPrompt(x.prompt, 30) + "-" + x.id.String()[:8],
+		Session: x.session, Fresh: x.tellOfBudget(x.fresh, true, x.turns),
+		On: x.on, Turn: x.turns, Worktrees: x.worktrees, Meter: x.meter,
 	}
 	x.connect(&opts)
 	defer x.span("agent_turn", label)()
 	if !x.flow.Agentic || x.testing {
-		return x.r.runTaskAgent(ctx, role, x.task, x.prompt, opts)
+		return x.r.runTaskAgent(ctx, role, x.task, prompt, opts)
 	}
 	told, done := x.watchFleet()
 	defer done()
 	opts.Fleet, opts.Told = &x.flow, told
-	res, err := x.r.runTaskAgent(ctx, role, x.task, x.prompt, opts)
+	res, err := x.r.runTaskAgent(ctx, role, x.task, prompt, opts)
 	if err == nil {
 		x.keepGraph(res.Graph)
 	}

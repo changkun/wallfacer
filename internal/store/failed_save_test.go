@@ -96,6 +96,7 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 		{name: "AccumulateSubAgentUsage", update: func(s *store.Store, id uuid.UUID) error {
 			return s.AccumulateSubAgentUsage(ctx, id, store.SandboxActivityTest, store.TaskUsage{CostUSD: cost})
 		}},
+		{name: "AddWorked", update: func(s *store.Store, id uuid.UUID) error { return s.AddWorked(ctx, id, time.Minute) }},
 		{name: "UpdateTaskPosition", update: func(s *store.Store, id uuid.UUID) error {
 			return s.UpdateTaskPosition(ctx, id, number)
 		}},
