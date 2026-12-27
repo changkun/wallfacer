@@ -5,6 +5,7 @@ package release_test
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -169,14 +170,13 @@ func TestFirstReleaseWithACommit(t *testing.T) {
 	r := newRepo(t)
 	one := r.commit("one")
 	r.git("tag", "v0.1.0")
-	r.commit("two")
-	r.git("tag", "v0.2.0")
+	two := r.commit("two")
+	r.git("tag", "-a", "v0.2.0", "-m", "second")
 	three := r.commit("three")
 	r.git("tag", "v0.3.0-rc.1")
-	for commit, want := range map[string]string{one: "v0.1.0", three: ""} {
-		if got, err := release.First(t.Context(), r.dir, commit); err != nil || got != want {
-			t.Errorf("First(%s) = %q, %v; want %q", commit[:8], got, err, want)
-		}
+	got, err := release.First(t.Context(), r.dir, one, two, three)
+	if want := map[string]string{one: "v0.1.0", two: "v0.2.0"}; err != nil || !maps.Equal(got, want) {
+		t.Errorf("First = %v, %v; want %v", got, err, want)
 	}
 }
 
@@ -333,8 +333,8 @@ func TestAFolderThatIsNoRepository(t *testing.T) {
 	if _, err := release.Read(t.Context(), dir, "HEAD", 3); err == nil || !strings.Contains(err.Error(), dir) {
 		t.Errorf("Read = %v", err)
 	}
-	if tag, err := release.First(t.Context(), dir, "HEAD"); err == nil || !strings.Contains(err.Error(), dir) {
-		t.Errorf("First = %q, %v", tag, err)
+	if first, err := release.First(t.Context(), dir, "HEAD"); err == nil || !strings.Contains(err.Error(), dir) {
+		t.Errorf("First = %v, %v", first, err)
 	}
 	order := release.Order{Dir: dir, Branch: "main", Commit: "HEAD", Tag: "v0.1.0"}
 	if err := release.Tag(t.Context(), order, "x"); err == nil {

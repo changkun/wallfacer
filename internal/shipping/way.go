@@ -242,7 +242,8 @@ func (s Source) releasedIn(ctx context.Context, commit string, landed bool) (tag
 	}
 	// Without an answer of git it is shown as not released, which a look at the
 	// page of the releases corrects.
-	if tag, _ = release.First(ctx, s.Folder, commit); tag == "" {
+	first, _ := release.First(ctx, s.Folder, commit)
+	if tag = first[commit]; tag == "" {
 		return "", StageWaits
 	}
 	return tag, StageDone

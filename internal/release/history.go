@@ -84,13 +84,32 @@ func Read(ctx context.Context, dir, ref string, n int) (History, error) {
 	return h, nil
 }
 
-// First returns the lowest version that contains commit, or "" when none does.
-func First(ctx context.Context, dir, commit string) (string, error) {
-	tags, err := listTags(ctx, dir, "--contains="+commit)
-	if err != nil || len(tags) == 0 {
-		return "", err
+// First returns, by commit, the first release that has it, for those of the commits that
+// are in one. Of several releases it is the one with the fewest commits after it: that is the
+// first where versions are made one after the other.
+func First(ctx context.Context, dir string, commits ...string) (map[string]string, error) {
+	first := map[string]string{}
+	tags, err := listTags(ctx, dir)
+	if err != nil || len(tags) == 0 || len(commits) == 0 {
+		return first, err
 	}
-	return tags[len(tags)-1].Tag, nil
+	args := []string{"name-rev", "--name-only"}
+	for _, t := range tags {
+		args = append(args, "--refs=refs/tags/"+t.Tag)
+	}
+	out, err := cmdexec.Git(dir, append(args, commits...)...).WithContext(ctx).Output()
+	if err != nil {
+		return nil, fmt.Errorf("find the releases of commits in %s: %w", dir, err)
+	}
+	for i, name := range strings.Split(out, "\n") {
+		// The tag, and the way from it to the commit: tags/v1.2.0~3^2~1.
+		tag, _, _ := strings.Cut(strings.TrimPrefix(strings.TrimSpace(name), "tags/"), "~")
+		tag, _, _ = strings.Cut(tag, "^")
+		if tag != "" && tag != "undefined" && i < len(commits) {
+			first[commits[i]] = tag
+		}
+	}
+	return first, nil
 }
 
 type versionTag struct {
@@ -103,10 +122,10 @@ func versionTags(ctx context.Context, dir, ref string) ([]versionTag, error) {
 	return listTags(ctx, dir, "--merged="+ref)
 }
 
-func listTags(ctx context.Context, dir, filter string) ([]versionTag, error) {
+func listTags(ctx context.Context, dir string, filter ...string) ([]versionTag, error) {
 	// An annotated tag is an object of its own; *objectname is its commit.
 	const format = "%(refname:strip=2)%00%(objectname)%00%(*objectname)%00%(creatordate:unix)"
-	out, err := cmdexec.Git(dir, "for-each-ref", "--sort=-creatordate", "--format="+format, filter, "refs/tags").WithContext(ctx).Output()
+	out, err := cmdexec.Git(dir, append(append([]string{"for-each-ref", "--sort=-creatordate", "--format=" + format}, filter...), "refs/tags")...).WithContext(ctx).Output()
 	if err != nil {
 		return nil, fmt.Errorf("list the tags of %s: %w", dir, err)
 	}
