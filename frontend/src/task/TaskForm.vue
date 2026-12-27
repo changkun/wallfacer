@@ -11,6 +11,8 @@ import { plural } from '../lib/format';
 import ModelField from '../models/ModelField.vue';
 import { chosenModel } from '../models/models';
 import RunTimes from '../routines/RunTimes.vue';
+import ProjectSelect from '../projects/ProjectSelect.vue';
+import { useProjectsStore } from '../projects/projects';
 import { useRulesStore } from '../rules/rules';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -36,6 +38,7 @@ const emit = defineEmits<{ submit: [] }>();
 
 const config = useConfigStore();
 const rules = useRulesStore();
+const projects = useProjectsStore();
 
 const beginnings = computed(() => {
   const all: { value: Beginning; label: string; hint?: string }[] = [
@@ -94,6 +97,10 @@ function onKeydown(e: KeyboardEvent) {
     <IssueLine v-if="form.about?.kind === 'issue'" v-model="form.about" />
 
     <div class="task-form__grid">
+      <div v-if="projects.several && (routine || !taskId)" class="task-form__cell">
+        <span class="task-form__label">Project</span>
+        <ProjectSelect v-model="form.project" block />
+      </div>
       <div v-if="!taskId" class="task-form__cell">
         <span class="task-form__label">Fleet</span>
         <FleetField v-model="form.fleet" />

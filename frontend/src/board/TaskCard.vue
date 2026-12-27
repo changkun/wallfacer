@@ -15,6 +15,7 @@ import { taskLink } from '../lib/links';
 import { plainText } from '../lib/plainText';
 import { useNow } from '../lib/useNow';
 import { leastOf, standingOf, usePreviews } from '../preview/previews';
+import { useProjectsStore } from '../projects/projects';
 import { useRulesStore } from '../rules/rules';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
@@ -56,6 +57,7 @@ const previews = usePreviews();
 const actions = useTaskActions();
 const team = useTeamStore();
 const rules = useRulesStore();
+const projects = useProjectsStore();
 const waitsFor = useDependencies();
 const now = useNow();
 
@@ -97,6 +99,8 @@ const excerpt = computed(() => {
   return plainText(title ? prompt : prompt.trim().split('\n').slice(1).join('\n'));
 });
 const tags = computed(() => cardTags(props.task.tags ?? [], board.sort === 'impact' && props.task.status === 'backlog'));
+
+const project = computed(() => projects.nameBeside(props.task.project));
 
 const age = computed(() => {
   const { status, created_at, updated_at, started_at } = props.task;
@@ -171,6 +175,7 @@ onBeforeUnmount(() => clearTimeout(calm));
         v-for="t in tags" :key="t.rawTag" type="button" class="task-card__tag" :class="t.tone && `task-card__tag--${t.tone}`"
         :title="`Show the tasks with the tag ${t.rawTag}`" @click="board.filterByTag(t.rawTag)"
       >{{ t.label }}</button>
+      <span v-if="project" :title="`Project ${project}`">{{ project }}</span>
       <span v-if="reporter" :title="reporter.title">from {{ reporter.name }}</span>
       <span v-if="spent && !exceeded.some((p) => p.of === 'cost')">{{ cost(spent) }}</span>
       <span v-for="p in exceeded" :key="p.of" class="task-card__over" title="Used of its budget">{{ p.text }}</span>

@@ -142,7 +142,7 @@ const archiving = useAction(
       <template #controls>
         <button
           v-if="done.length" type="button" class="btn quiet" :disabled="archiving.busy()"
-          :title="board.filtered ? 'Take the tasks shown here off the board' : 'Take all finished tasks off the board'" @click="archiving.run()"
+          title="Take the tasks shown here off the board" @click="archiving.run()"
         >{{ board.filtered ? 'Archive these' : 'Archive all' }}</button>
       </template>
       <template v-for="c in columns.done.shown" :key="c.id">

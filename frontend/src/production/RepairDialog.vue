@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue';
 import { api } from '../api/client';
 import type { Full } from '../api/types';
 import type { ProductionErrorDetails, TaskAbout } from '../api/types.gen';
+import { useProjectsStore } from '../projects/projects';
 import { inWorkspace } from '../stores/openWorkspace';
 import { creationOf, emptyForm, problemOf } from '../task/taskForm';
 import TaskForm from '../task/TaskForm.vue';
@@ -21,7 +22,8 @@ const emit = defineEmits<{ close: []; added: [] }>();
 const dialog = useDialogStore();
 
 const details = useResource((signal) => api<Full<ProductionErrorDetails>>('GET', errorPath(props.note), undefined, signal));
-const form = ref(emptyForm());
+const projects = useProjectsStore();
+const form = ref(emptyForm(projects.forNew));
 const fields = ref<InstanceType<typeof TaskForm> | null>(null);
 /** The form as it was filled, to see whether somebody has changed it. */
 const before = ref('');
@@ -29,7 +31,7 @@ watch(details.data, (value) => {
   if (!value || before.value) return;
   const { id, title, url } = value.fault;
   const about: TaskAbout = { kind: 'error', source: value.source, id, title, url };
-  form.value = { ...emptyForm(), prompt: value.prompt, about };
+  form.value = { ...emptyForm(projects.forNew), prompt: value.prompt, about };
   before.value = JSON.stringify(form.value);
 }, { flush: 'sync' });
 

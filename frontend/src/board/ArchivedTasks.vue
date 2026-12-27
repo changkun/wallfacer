@@ -7,6 +7,7 @@ import type { TaskPage } from '../api/types';
 import { onReturn } from '../lib/connection';
 import { count, plural } from '../lib/format';
 import { getStored, setStored } from '../lib/storage';
+import { ALL, useProjectsStore } from '../projects/projects';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { reason } from '../ui/action';
@@ -22,6 +23,7 @@ const OPEN_KEY = 'wallfacer-show-archived';
 const tasks = useTaskStore();
 const board = useBoardStore();
 const workspace = useOpenWorkspaceStore();
+const projects = useProjectsStore();
 
 const open = ref(getStored(OPEN_KEY) === 'true');
 watch(open, (on) => setStored(OPEN_KEY, String(on)));
@@ -40,6 +42,7 @@ async function load(more = false) {
   const query = new URLSearchParams({ archived: 'true', limit: String(limit) });
   if (more && page.value?.next) query.set('before', page.value.next);
   if (board.filter.trim()) query.set('q', board.filter.trim());
+  if (projects.view !== ALL) query.set('project', projects.view || 'first');
   try {
     const got = await api<TaskPage>('GET', inWorkspace(`/tasks?${query}`));
     if (mine !== asked) return;
@@ -60,7 +63,7 @@ watch(() => workspace.id, () => {
 });
 onReturn(() => { if (open.value && error.value) void load(); });
 const archive = { data: page, error, loading, reload: () => load() };
-watch([open, () => workspace.id, () => board.filter.trim(), () => tasks.archiveChanges], ([on], before, onCleanup) => {
+watch([open, () => workspace.id, () => board.filter.trim(), () => tasks.archiveChanges, () => projects.view], ([on], before, onCleanup) => {
   if (!on) return;
   // Several tasks may be archived at once, and the filter follows every key.
   const timer = setTimeout(() => { void load(); }, before[0] ? WAIT_MS : 0);

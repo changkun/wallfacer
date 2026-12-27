@@ -4,6 +4,7 @@
 import { computed, ref } from 'vue';
 import { api } from '../api/client';
 import type { Task } from '../api/types';
+import { useProjectsStore } from '../projects/projects';
 import { useUnsaved } from '../settings/unsaved';
 import { problemOf } from '../task/taskForm';
 import TaskForm from '../task/TaskForm.vue';
@@ -26,7 +27,8 @@ const EXAMPLE = 'Review the repository for the three highest-impact improvements
 
 const dialog = useDialogStore();
 const fleetOf = useFleetOf();
-const start = () => (props.routine ? routineFormOf(props.routine) : emptyRoutine());
+const projects = useProjectsStore();
+const start = () => (props.routine ? routineFormOf(props.routine) : emptyRoutine(projects.forNew));
 const before = ref(start());
 const form = ref(start());
 const fields = ref<InstanceType<typeof TaskForm> | null>(null);
@@ -44,13 +46,16 @@ const rewriting = useAction((text: object) => api('PATCH', inWorkspace(`/routine
 const timing = useAction((times: RoutineTimes) => api('PATCH', inWorkspace(`/routines/${props.routine!.id}/schedule`), times), {
   failed: 'When it runs was not changed.', inline: true,
 });
-const busy = computed(() => making.busy() || rewriting.busy() || timing.busy());
-const error = computed(() => making.error.value || rewriting.error.value || timing.error.value);
+const moving = useAction((to: string) => projects.take(to, { tasks: [props.routine!.id] }), { failed: 'The routine was not moved.', inline: true });
+const steps = [making, rewriting, timing, moving];
+const busy = computed(() => steps.some((s) => s.busy()));
+const error = computed(() => steps.map((s) => s.error.value).find(Boolean));
 
 async function change(): Promise<boolean> {
-  const { text, times } = routineChanges(before.value, form.value);
+  const { text, times, project } = routineChanges(before.value, form.value);
   if (text && !await rewriting.run(text)) return false;
-  return times === null || timing.run(times);
+  if (times && !await timing.run(times)) return false;
+  return project === null || moving.run(project);
 }
 async function save() {
   if (problem.value || busy.value) return;

@@ -11,6 +11,8 @@ import { instant } from '../lib/format';
 export type Beginning = 'manual' | 'at' | 'repeat';
 
 export interface TaskForm {
+  /** The project it belongs to. A task that exists is moved elsewhere, see projects/. */
+  project: string;
   prompt: string;
   /** What goes with the prompt: files that the server keeps already. */
   files: AttachedFile[];
@@ -43,9 +45,9 @@ export const MOST_AT_ONCE = 50;
 /** What a routine does until somebody chooses another time: a run each hour costs a lot. */
 const everyMorning = (): Daily => ({ at: '09:00', days: [], zone: zoneHere() });
 
-export function emptyForm(): TaskForm {
+export function emptyForm(project = ''): TaskForm {
   return {
-    prompt: '', files: [], about: null, split: false, criteria: '', fleet: 'implement', tags: [], dependsOn: [], begin: 'manual', at: '', every: 60, daily: everyMorning(),
+    project, prompt: '', files: [], about: null, split: false, criteria: '', fleet: 'implement', tags: [], dependsOn: [], begin: 'manual', at: '', every: 60, daily: everyMorning(),
     harness: '', model: '', minutes: '', cost: '', tokens: 0,
   };
 }
@@ -54,7 +56,7 @@ export function formOf(task: Task): TaskForm {
   const start = instant(task.scheduled_at);
   const at = Number.isNaN(start) ? '' : momentField(start);
   return {
-    ...emptyForm(),
+    ...emptyForm(task.project),
     prompt: task.prompt, files: [...task.files ?? []], about: task.about ?? null, criteria: task.criteria ?? '', tags: [...task.tags ?? []], dependsOn: [...task.depends_on ?? []],
     begin: at ? 'at' : 'manual', at, harness: task.sandbox ?? '', model: task.model_override ?? '',
     minutes: task.budget?.minutes || '', cost: task.budget?.cost_usd || '', tokens: task.budget?.tokens ?? 0,
@@ -104,7 +106,8 @@ export const timesOf = ({ daily, every }: Pick<TaskForm, 'daily' | 'every'>) => 
 
 /** The request that makes what the form describes. What was left empty is not in it. */
 export function creationOf(form: TaskForm): { path: string; body: Record<string, unknown> } {
-  const { depends_on, scheduled_at, about, ...common } = values(form);
+  const { depends_on, scheduled_at, about, ...rest } = values(form);
+  const common = { project: form.project, ...rest };
   if (form.begin === 'repeat') {
     return { path: '/routines', body: { ...given(common), ...timesOf(form), spawn_flow: form.fleet } };
   }

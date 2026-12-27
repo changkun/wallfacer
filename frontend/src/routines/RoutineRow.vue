@@ -5,6 +5,7 @@ import { computed } from 'vue';
 import type { Task } from '../api/types';
 import { dateTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
+import { useProjectsStore } from '../projects/projects';
 import { useRulesStore } from '../rules/rules';
 import { TASK_ACTIONS, useTaskActions } from '../task/actions';
 import { taskName } from '../task/dependencies';
@@ -18,6 +19,7 @@ const emit = defineEmits<{ open: [] }>();
 
 const now = useNow();
 const rules = useRulesStore();
+const projects = useProjectsStore();
 const schedule = useRoutineActions();
 const task = useTaskActions();
 const name = computed(() => taskName(props.routine));
@@ -40,6 +42,7 @@ const choose = (id: typeof MENU[number]['id']) => (id === 'run' ? schedule.runNo
         <span :title="dateTime(routine.routine_next_run, now)">{{ nextRun(routine, now, rules.against('autoimplement')) }}</span>
         <span :title="dateTime(routine.routine_last_fired_at, now)">{{ lastRun(routine, now) }}</span>
         <span>{{ fleet }}</span>
+        <span v-if="projects.nameOf(routine.project)">{{ projects.nameOf(routine.project) }}</span>
       </p>
     </div>
     <AppSwitch :on="!!routine.routine_enabled" :label="`Runs “${name}” on schedule`" hide-label :busy="busy" @change="schedule.schedule(routine, { enabled: $event })" />

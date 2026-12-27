@@ -13,6 +13,8 @@ import { basename } from '../../lib/paths';
 import { useNow } from '../../lib/useNow';
 import ChatName from '../../chat/ChatName.vue';
 import NoteName from '../../notes/NoteName.vue';
+import ProjectOf from '../../projects/ProjectOf.vue';
+import { useProjectsStore } from '../../projects/projects';
 import { useConfigStore } from '../../stores/config';
 import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useTaskStore } from '../../stores/tasks';
@@ -43,6 +45,7 @@ const workspace = useOpenWorkspaceStore();
 const tasks = useTaskStore();
 const actions = useTaskActions();
 const team = useTeamStore();
+const projects = useProjectsStore();
 const waitsFor = useDependencies();
 const now = useNow();
 
@@ -116,6 +119,7 @@ const reporter = computed(() => {
       <section>
         <h3>Details</h3>
         <dl>
+          <template v-if="projects.several"><dt>Project</dt><dd><ProjectOf :project="task.project" :work="{ tasks: [task.id] }" @moved="tasks.patch(task.id, { project: $event })" /></dd></template>
           <template v-if="model"><dt>Model</dt><dd :title="model">{{ modelName(config.server, model) }}</dd></template>
           <template v-if="fleet"><dt>Fleet</dt><dd>{{ fleet }}</dd></template>
           <template v-if="working && task.turns && !budgeted('time')"><dt>Worked for</dt><dd title="Without the time in which it waited">{{ duration(working) }}</dd></template>

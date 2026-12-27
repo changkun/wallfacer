@@ -10,7 +10,7 @@ export interface RoutineForm {
   task: TaskForm;
 }
 
-export const emptyRoutine = (): RoutineForm => ({ title: '', task: { ...emptyForm(), begin: 'repeat' } });
+export const emptyRoutine = (project: string): RoutineForm => ({ title: '', task: { ...emptyForm(project), begin: 'repeat' } });
 
 export function routineFormOf(routine: Task): RoutineForm {
   return { title: routine.title ?? '', task: { ...formOf(routine), begin: 'repeat', every: intervalOf(routine), daily: routine.routine_daily ?? null } };
@@ -22,7 +22,7 @@ export function newRoutine({ title, task }: RoutineForm) {
   return { path, body: title.trim() ? { title: title.trim(), ...body } : body };
 }
 
-/** What was changed: the text and the limits, and the times. Null for what stayed as it was. */
+/** What was changed: the text and the budget, the times, and the project. Null for what stayed as it was. */
 export function routineChanges(before: RoutineForm, now: RoutineForm) {
   const text = {
     ...(now.title.trim() !== before.title ? { title: now.title.trim() } : {}),
@@ -32,5 +32,6 @@ export function routineChanges(before: RoutineForm, now: RoutineForm) {
   return {
     text: Object.keys(text).length ? text : null,
     times: JSON.stringify(is) === JSON.stringify(was) ? null : is,
+    project: now.task.project === before.task.project ? null : now.task.project,
   };
 }

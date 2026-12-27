@@ -9,6 +9,8 @@ import { BOARD_TAB_ID, useEditorTabsStore } from '../files/editorTabs';
 import EditorTabStrip from '../files/EditorTabStrip.vue';
 import ExplorerPanel from '../files/ExplorerPanel.vue';
 import FileEditor from '../files/FileEditor.vue';
+import ProjectMenu from '../projects/ProjectMenu.vue';
+import { useProjectsStore } from '../projects/projects';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import NewTaskDialog from '../task/NewTaskDialog.vue';
@@ -33,6 +35,7 @@ const ui = useUiStore();
 const dialog = useDialogStore();
 const files = useEditorTabsStore();
 const team = useTeamStore();
+const projects = useProjectsStore();
 useFileComments(() => ui.showExplorer || files.tabs.length > 0);
 
 const controls = markRaw(BoardActions);
@@ -111,6 +114,8 @@ watch(openTask, (task, before) => { if (!task && before && before.id === openId.
       <main v-show="files.activeId === BOARD_TAB_ID" class="board-host">
         <div v-if="!tasks.loaded || tasks.error" class="board-host__state"><LoadState :of="list" failed="The tasks could not be loaded."><template #default /></LoadState></div>
         <template v-if="tasks.loaded">
+          <!-- In a narrow window the controls of the board take the place of the bar where it is otherwise. -->
+          <div v-if="projects.several" class="board-host__project"><ProjectMenu /></div>
           <TeamStanding />
           <EmptyBoard v-if="isEmpty && !dismissed" @dismiss="dismiss" />
           <BoardColumns v-else />
@@ -148,6 +153,16 @@ watch(openTask, (task, before) => { if (!task && before && before.id === openId.
 }
 .board-host__state {
   padding: var(--sp-4) var(--sp-5) 0;
+}
+.board-host__project {
+  display: none;
+}
+@media (max-width: 860px) {
+  .board-host__project {
+    display: block;
+    flex: none;
+    padding: var(--sp-3) var(--sp-4) 0;
+  }
 }
 @media (max-width: 720px) {
   .explorer-panel + .board-page__main {

@@ -4,6 +4,7 @@ import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { api } from '../api/client';
 import type { Task } from '../api/types';
+import { useProjectsStore } from '../projects/projects';
 import { inWorkspace } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { EVERYBODY, isOf, whoseChoices } from '../team/board';
@@ -24,6 +25,7 @@ const lastFirst = (a: Placed, b: Placed) => b.changed - a.changed;
 export const useBoardStore = defineStore('board', () => {
   const tasks = useTaskStore();
   const team = useTeamStore();
+  const projects = useProjectsStore();
   const view = computed(() => team.board?.view);
 
   const filter = ref('');
@@ -59,17 +61,19 @@ export const useBoardStore = defineStore('board', () => {
     return sortBacklog(cards.sort(view.value ? sharedFirst : byOrder), sort.value);
   }
 
-  const columns = computed<Record<ColumnId, Column<Placed>>>(() => {
+  /** The cards of every project, in their order. */
+  const cards = computed<Record<ColumnId, Placed[]>>(() => {
     const of: Record<ColumnId, Placed[]> = { backlog: [], progress: [], waiting: [], done: [] };
     for (const card of cardsOf(tasks.tasks, view.value)) of[columnOf(card)].push(card);
+    return { backlog: backlogOf(of.backlog), progress: of.progress.sort(byPlace), waiting: of.waiting.sort(byPlace), done: of.done.sort(lastFirst) };
+  });
+  const columns = computed<Record<ColumnId, Column<Placed>>>(() => {
     const passes = (card: Placed) => found(card, asked.value, view.value) && isOf(card.team ?? { owner: view.value?.you ?? '' }, whose.value);
-    const column = (all: Placed[]): Column<Placed> => ({ all, shown: all.filter(passes) });
-    return {
-      backlog: column(backlogOf(of.backlog)),
-      progress: column(of.progress.sort(byPlace)),
-      waiting: column(of.waiting.sort(byPlace)),
-      done: column(of.done.sort(lastFirst)),
+    const column = (id: ColumnId): Column<Placed> => {
+      const all = cards.value[id].filter((card) => projects.shows(card.task?.project));
+      return { all, shown: all.filter(passes) };
     };
+    return { backlog: column('backlog'), progress: column('progress'), waiting: column('waiting'), done: column('done') };
   });
 
   const moving = useAction(async (_id: string, move: () => Promise<unknown>) => {
@@ -87,9 +91,9 @@ export const useBoardStore = defineStore('board', () => {
    * new order. That shows at once; the server is asked for the one step that makes it.
    */
   function drop(card: Placed, shown: readonly Placed[]): Promise<boolean> {
-    const cards = new Map(columns.value.backlog.all.map((c) => [c.id, c]));
-    const order = orderAfter([...cards.keys()], shown.map((c) => c.id), card.id);
-    const before = order.slice(0, order.indexOf(card.id)).map((id) => cards.get(id)!);
+    const backlog = new Map(cards.value.backlog.map((c) => [c.id, c]));
+    const order = orderAfter([...backlog.keys()], shown.map((c) => c.id), card.id);
+    const before = order.slice(0, order.indexOf(card.id)).map((id) => backlog.get(id)!);
     const there = onTeam(card);
     if (team.board && there) {
       dropped.value = order;
@@ -97,7 +101,7 @@ export const useBoardStore = defineStore('board', () => {
       return moving.run(card.id, () => team.board!.ask('POST', `/tasks/${there}/move`, { after: (after && onTeam(after)) ?? '' }));
     }
     const alone = (c: Placed) => !team.board || !onTeam(c);
-    order.filter((id) => alone(cards.get(id)!)).forEach((id, position) => tasks.patch(id, { position }));
+    order.filter((id) => alone(backlog.get(id)!)).forEach((id, position) => tasks.patch(id, { position }));
     const after = before.findLast(alone)?.id ?? null;
     return moving.run(card.id, () => tasks.send(card.id, api<Task>('POST', inWorkspace(`/tasks/${card.id}/move`), { after })));
   }
