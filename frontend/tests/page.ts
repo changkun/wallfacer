@@ -211,6 +211,14 @@ export function wordsOf(el: Element): string {
   return (said.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
+/** What stands in an element, with a space between what is apart on the screen. */
+export function textsIn(el: Element): string {
+  const texts: string[] = [];
+  const all = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  while (all.nextNode()) texts.push(all.currentNode.textContent!.replace(/\s+/g, ' ').trim());
+  return texts.filter(Boolean).join(' ');
+}
+
 /** The control with that name, as a person or a screen reader would find it. */
 export function control(name: string | RegExp, within: ParentNode = document): HTMLElement {
   const found = [...within.querySelectorAll<HTMLElement>('button, a, [role="option"], [role^="menuitem"], [role="switch"]')].find((el) => {

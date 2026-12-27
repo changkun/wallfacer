@@ -1,60 +1,37 @@
 <script setup lang="ts">
-// The changes to one file. With comments allowed, each line has a button that
-// opens a field below it. Who shows the file keeps what is written there.
+// The changes to one file. Whoever shows it says below which lines there is something,
+// and puts it there. Where comments can be written, each line has a button for one.
 import { computed, nextTick, ref, watch } from 'vue';
 import { plural } from '../../lib/format';
-import { fileSource } from '../../chat/mentions';
 import AppIcon from '../../ui/AppIcon.vue';
-import MarkdownField from '../../ui/markdown/MarkdownField.vue';
-import MarkdownText from '../../ui/MarkdownText.vue';
-import { commentOn, placeOf, type DiffFile, type DiffLine, type LineComment } from './diff';
+import { placeOf, type DiffFile, type DiffLine } from './diff';
 import { highlight } from './highlight';
 
 const props = defineProps<{
   file: DiffFile;
-  /** Those on its lines, and maybe on other files. Without a list, lines cannot be commented on. */
-  comments?: readonly LineComment[];
-  /** What becomes of a comment, said below its field. */
-  note?: string;
+  /** The lines with something below them, as placeOf names them, and maybe some of other files. */
+  below?: ReadonlySet<string>;
+  /** Whether lines can be commented on. */
+  commentable?: boolean;
   /** The line to show, as placeOf names it. */
   target?: string;
 }>();
 
-const emit = defineEmits<{ comment: [comment: LineComment]; remove: [at: string] }>();
+const emit = defineEmits<{ comment: [line: DiffLine] }>();
+defineSlots<{ below(props: { line: DiffLine; at: string }): unknown }>();
 
 const LONG = 400;
 const open = ref(props.file.lines.length <= LONG);
-const writing = ref('');
 const root = ref<HTMLElement | null>(null);
-const field = ref<InstanceType<typeof MarkdownField>[]>([]);
 
 // Colours take time on a long file, and are not needed while it is closed.
 const colours = computed(() => (open.value ? highlight(props.file) : null));
 const place = (line: DiffLine) => placeOf(props.file, line);
-const byPlace = computed(() => new Map((props.comments ?? []).map((c) => [c.at, c])));
-const count = computed(() => props.file.lines.filter((l) => l.kind !== 'hunk' && l.kind !== 'note' && byPlace.value.has(place(l))).length);
+const has = (line: DiffLine) => !!props.below?.size && line.kind !== 'hunk' && line.kind !== 'note' && props.below.has(place(line));
+const count = computed(() => props.file.lines.filter(has).length);
 
 const what = computed(() => ({ added: 'New', deleted: 'Deleted', moved: `Moved from ${props.file.from}`, changed: '' }[props.file.change]));
 const why = computed(() => (props.file.binary ? 'A binary file, which cannot be shown here.' : 'No line was changed.'));
-
-async function write(line: DiffLine) {
-  if (!byPlace.value.has(place(line))) emit('comment', commentOn(props.file, line, ''));
-  writing.value = place(line);
-  await nextTick();
-  field.value[0]?.focus();
-}
-/** Leaves the field; a comment without words goes away. */
-function finish(at: string) {
-  if (writing.value === at) writing.value = '';
-  if (!byPlace.value.get(at)?.text.trim()) emit('remove', at);
-}
-function onKeydown(e: KeyboardEvent, at: string) {
-  if (e.key !== 'Escape' && !(e.key === 'Enter' && (e.metaKey || e.ctrlKey))) return;
-  // It ends the comment; the dialog and the message stay as they are.
-  e.preventDefault();
-  e.stopPropagation();
-  finish(at);
-}
 
 watch(() => props.target, async (at) => {
   const index = at ? props.file.lines.findIndex((l) => place(l) === at) : -1;
@@ -78,7 +55,7 @@ watch(() => props.target, async (at) => {
     </header>
     <p v-if="!open && file.lines.length > LONG" class="diff-file__quiet diff-file__long">{{ plural(file.lines.length, 'line') }}</p>
     <p v-else-if="open && !file.lines.length" class="diff-file__quiet diff-file__long">{{ why }}</p>
-    <div v-if="open && file.lines.length" class="diff-lines" :class="{ 'diff-lines--open': comments }">
+    <div v-if="open && file.lines.length" class="diff-lines" :class="{ 'diff-lines--open': commentable }">
       <template v-for="(line, i) in file.lines" :key="i">
         <div v-if="line.kind === 'hunk'" class="diff-line is-hunk"><span class="diff-line__code">{{ line.text }}</span></div>
         <div v-else-if="line.kind === 'note'" class="diff-line is-hunk"><span class="diff-line__code">{{ line.text }}</span></div>
@@ -87,29 +64,14 @@ watch(() => props.target, async (at) => {
             <span class="diff-line__no">{{ line.oldLine }}</span>
             <span class="diff-line__no">{{ line.newLine }}</span>
             <button
-              v-if="comments" type="button" class="diff-line__add" :class="{ on: byPlace.has(place(line)) }"
-              :aria-label="`Comment on line ${line.newLine ?? line.oldLine}`" title="Comment on this line" @click="write(line)"
-            ><span class="diff-line__badge"><AppIcon :name="byPlace.has(place(line)) ? 'chat' : 'add'" :size="11" /></span></button>
+              v-if="commentable" type="button" class="diff-line__add" :aria-label="`Comment on line ${line.newLine ?? line.oldLine}`" title="Comment on this line" @click="emit('comment', line)"
+            ><span class="diff-line__badge"><AppIcon name="add" :size="11" /></span></button>
             <!-- The colours come from highlight.js, which escapes the code. -->
             <!-- eslint-disable-next-line vue/no-v-html -->
             <span v-if="colours" class="diff-line__code hljs" v-html="colours[i]" />
             <span v-else class="diff-line__code">{{ line.text }}</span>
           </div>
-          <div v-if="byPlace.has(place(line))" class="diff-comment">
-            <MarkdownField
-              v-if="writing === place(line)" ref="field" :model-value="byPlace.get(place(line))!.text" :rows="2" small :sources="[fileSource]"
-              :label="`Comment on line ${line.newLine ?? line.oldLine}`" placeholder="What should be different here?"
-              @update:model-value="emit('comment', commentOn(file, line, $event))" @keydown="onKeydown($event, place(line))"
-            >
-              <span class="diff-file__quiet diff-comment__note">{{ note }}</span>
-              <button type="button" class="btn quiet" @click="emit('remove', place(line))">Remove</button>
-              <button type="button" class="btn sm" @click="finish(place(line))">OK</button>
-            </MarkdownField>
-            <div v-else class="diff-comment__text">
-              <MarkdownText typed :text="byPlace.get(place(line))!.text || 'Nothing written yet'" @click="write(line)" />
-              <button type="button" class="icon-btn sm" aria-label="Change the comment" title="Change the comment" @click="write(line)"><AppIcon name="edit" :size="13" /></button>
-            </div>
-          </div>
+          <div v-if="has(line)" class="diff-below"><slot name="below" :line="line" :at="place(line)" /></div>
         </template>
       </template>
     </div>
@@ -264,31 +226,12 @@ watch(() => props.target, async (at) => {
   opacity: 0;
 }
 .diff-line:hover .diff-line__badge,
-.diff-line__add:focus-visible > .diff-line__badge,
-.diff-line__add.on > .diff-line__badge {
+.diff-line__add:focus-visible > .diff-line__badge {
   opacity: 1;
 }
-.diff-comment {
+.diff-below {
   margin: 4px 14px 6px calc(var(--margin) + 106px);
   font-family: var(--font-sans);
-}
-.diff-comment__note {
-  margin-left: auto;
-}
-.diff-comment__text {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 6px 6px 6px 12px;
-  border: 1px solid var(--rule-2);
-  border-radius: var(--r-lg);
-  background: var(--bg-card);
-}
-.diff-comment__text > .markdown-text {
-  flex: 1;
-  font-size: var(--fs-base);
-  line-height: 1.5;
-  cursor: pointer;
 }
 @media (max-width: 720px) {
   .diff-line {
@@ -310,7 +253,7 @@ watch(() => props.target, async (at) => {
   .diff-line.is-del > .diff-line__code::before {
     left: calc(var(--margin) + 40px);
   }
-  .diff-comment {
+  .diff-below {
     margin-left: 14px;
   }
 }

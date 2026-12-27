@@ -1,11 +1,12 @@
-// The message to an agent while it is being written: a text, files, and comments on
-// lines of the changes. All stay here until they are sent together, also when
-// the task is closed or the page is loaded again. From then on it is on the task,
-// until the agent reads it.
+// The message to an agent while it is being written: a text and files, and the comments on
+// lines whose field is still open. All stay here when the task is closed or the page is loaded
+// again. From then on the message is on the task until the agent reads it, and a comment is
+// with the others on the changes.
 import { defineStore } from 'pinia';
 import { api } from '../../api/client';
 import type { AttachedFile, Task } from '../../api/types';
 import { idsOf } from '../../attachments/files';
+import { unsent, useThreadStore } from '../../comments/threads';
 import { keptDrafts } from '../../lib/drafts';
 import type { LineComment } from './diff';
 import { inWorkspace } from '../../stores/openWorkspace';
@@ -18,28 +19,8 @@ export interface Reply {
   at: number;
 }
 
-/** Code in a sentence, whatever backticks it holds. */
-function quoted(code: string): string {
-  const longest = Math.max(0, ...(code.match(/`+/g) ?? []).map((run) => run.length));
-  const fence = '`'.repeat(longest + 1);
-  return longest ? `${fence} ${code} ${fence}` : `${fence}${code}${fence}`;
-}
-
-/** What the agent is sent: the text, then the comments file by file. */
-export function messageOf({ text, comments }: Pick<Reply, 'text' | 'comments'>): string {
-  const written = comments.filter((c) => c.text.trim());
-  const parts = text.trim() ? [text.trim()] : [];
-  if (written.length) parts.push('## Comments on the changes');
-  const several = new Set(written.map((c) => c.repository)).size > 1;
-  for (const place of new Set(written.map((c) => `${c.repository}\n${c.path}`))) {
-    const [repository, path] = place.split('\n');
-    parts.push(`### ${several ? `${repository}: ` : ''}${path}`);
-    for (const c of written.filter((o) => o.repository === repository && o.path === path).sort((a, b) => a.line - b.line)) {
-      parts.push(`Line ${c.line}${c.removed ? ' (removed)' : ''}${c.code.trim() ? `, ${quoted(c.code.trim())}` : ''}:\n${c.text.trim()}`);
-    }
-  }
-  return parts.join('\n\n');
-}
+/** How the store of the comments names those on the changes of a task. */
+export const aboutTask = (taskId: string) => `/tasks/${taskId}`;
 
 export const useReplyStore = defineStore('replies', () => {
   const { of, keep } = keptDrafts<Omit<Reply, 'at'>>('wallfacer-replies', { text: '', files: [], comments: [] }, (r) => !r.text.trim() && !r.files.length && !r.comments.length);
@@ -50,7 +31,14 @@ export const useReplyStore = defineStore('replies', () => {
   /** Writes the comment on a line, in place of the one that is there. */
   const comment = (taskId: string, written: LineComment) => keep(taskId, { comments: [...of(taskId).comments.filter((c) => c.at !== written.at), written] });
   const remove = (taskId: string, at: string) => keep(taskId, { comments: of(taskId).comments.filter((c) => c.at !== at) });
-  const clear = (taskId: string) => keep(taskId, { text: '', files: [], comments: [] });
+
+  const threads = useThreadStore();
+  const written = (taskId: string) => of(taskId).comments.filter((c) => c.text.trim());
+  /** Hands a comment to the server. It is no draft any more then. */
+  async function post(taskId: string, c: LineComment) {
+    await threads.begin(aboutTask(taskId), { folder: c.repository, path: c.path, removed: c.removed, from: c.line, to: c.line, lines: c.code, text: c.text.trim() });
+    remove(taskId, c.at);
+  }
 
   /** Takes a message back before the agent reads it; with `edit` into the field. */
   async function takeBack({ id, inbox }: Pick<Task, 'id' | 'inbox'>, message: string, edit: boolean) {
@@ -62,12 +50,16 @@ export const useReplyStore = defineStore('replies', () => {
   }
   const stopTurn = (taskId: string) => api('POST', inWorkspace(`/tasks/${taskId}/stop`));
 
-  /** Sends it; it is kept when that fails, and what was written meanwhile too. */
+  /** Sends it with all comments that the agent does not have. What fails is kept, and what was written meanwhile too. */
   async function send(taskId: string) {
-    const sent = of(taskId);
-    await api('POST', inWorkspace(`/tasks/${taskId}/feedback`), { message: messageOf(sent), ...(sent.files.length && { files: idsOf(sent.files) }) });
-    if (of(taskId) === sent) clear(taskId);
+    const { text, files } = of(taskId);
+    for (const c of written(taskId)) await post(taskId, c);
+    const comments = unsent(threads.of(aboutTask(taskId))).map((t) => t.id);
+    await api('POST', inWorkspace(`/tasks/${taskId}/feedback`), { message: text.trim(), ...(files.length && { files: idsOf(files) }), ...(comments.length && { comments }) });
+    const now = of(taskId);
+    keep(taskId, { comments: written(taskId), ...(now.text === text && { text: '' }), ...(now.files === files && { files: [] }) });
+    if (comments.length) await threads.load(aboutTask(taskId));
   }
 
-  return { of, write, attach, comment, remove, clear, send, takeBack, stopTurn };
+  return { of, write, attach, comment, remove, written, post, send, takeBack, stopTurn };
 });

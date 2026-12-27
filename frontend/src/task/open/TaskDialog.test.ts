@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
-import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../../tests/page';
+import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, textsIn, wordsOf } from '../../../tests/page';
 import { aChat } from '../../../tests/chat';
+import { aThread, keepingComments, said } from '../../../tests/comments';
 import { aFile, aKept, drop, keeping, listed } from '../../../tests/files';
 import { settingsWith } from '../../../tests/models';
 import { aTask, toTask } from '../../../tests/task';
@@ -36,7 +37,7 @@ async function open(over: Partial<TaskRecord> = {}, answers: Record<string, unkn
   store.put(task);
   const at = `/tasks/${task.id}`;
   const server = serve({
-    [`GET ${at}/events`]: [], [`GET ${at}/spans`]: { spans: [] }, [`GET ${at}/turn-usage`]: [], [`GET ${at}/commits`]: [],
+    [`GET ${at}/events`]: [], [`GET ${at}/spans`]: { spans: [] }, [`GET ${at}/turn-usage`]: [], [`GET ${at}/commits`]: [], [`GET ${at}/comments`]: { threads: [] },
     [`GET ${at}/diff`]: { diff: '', behind_counts: {} }, [`GET ${at}/oversight`]: { status: 'pending' }, [`GET ${at}/pr`]: { repository: '', branch: '', branch_on_github: false, pull_request: null }, [`GET ${at}/shipping`]: { ways: [] }, [`GET ${at}/review/transcript`]: { session_id: '', running: false, forks: [] },
     ...answers,
   });
@@ -292,9 +293,10 @@ describe('messages to the agent', () => {
     await press('Send');
     expect(server.sent('POST /tasks/t1/feedback')).toEqual([{ message: 'Use port 80' }]);
     expect(textIn(box())).toBe('');
-    useTaskStore().put(aTask({ ...working, inbox: [toTask('m0', 'Read already', { turn: 2 }), toTask('m1', 'Use port 80')] }));
+    useTaskStore().put(aTask({ ...working, inbox: [toTask('m0', 'Read already', { turn: 2 }), toTask('m1', 'Use port 80', { comments: [{ no: 1, thread: 'c1' }] })] }));
     await settle();
     expect(unread()).toContain('Read after this turn.');
+    expect(unread()).toContain('With 1 comment');
     expect(unread()).toContain('Use port 80');
     expect(unread()).not.toContain('Read already');
     useTaskStore().put(aTask({ ...working, turns: 3, inbox: [toTask('m1', 'Use port 80', { turn: 3 })] }));
@@ -430,23 +432,90 @@ describe('a task that goes on after its work has landed', () => {
 });
 
 describe('the changes', () => {
+  const changed = (...threads: Parameters<typeof keepingComments>[1] & {}) => ({
+    'GET /tasks/t1/diff': { diff: PATCH, behind_counts: {} }, 'POST /tasks/t1/feedback': aTask({ status: 'in_progress' }), ...keepingComments('/tasks/t1', threads),
+  });
+  const cards = () => [...document.querySelectorAll('.comment')].map(textsIn);
+
   it('take comments on lines, which go with the message and lead back to their line', async () => {
-    const { server } = await open({}, {
-      'GET /tasks/t1/diff': { diff: PATCH, behind_counts: {} }, 'POST /tasks/t1/feedback': aTask({ status: 'in_progress' }),
-    }, 'changes');
-    await press('Comment on line 2');
+    const { server } = await open({}, changed(), 'changes');
+    await press('Comment on line 2', document.querySelector('.diff-line.is-add')!);
     await fill(field('Comment on line 2'), 'Not this word');
-    await press('OK', document.querySelector('.diff-comment')!);
+    await press('Comment', document.querySelector('.diff-below')!);
+    expect(cards()).toEqual(['You just now Not sent Not this word']);
     await press('Overview');
-    expect(says()).toContain('Not this word');
-    await press('greeting.go:2');
+    await press(/^greeting.go:2/);
     expect(tabs()[2]).toBe('*Changes');
-    expect(document.querySelector('.diff-line.is-target')).toBeTruthy();
-    await press('Overview');
+    expect(document.querySelector('.diff-line.is-target')!.textContent).toContain('new');
     await press('Send with 1 comment');
-    const [{ message }] = server.sent('POST /tasks/t1/feedback') as { message: string }[];
-    expect(message).toContain('greeting.go');
-    expect(message).toContain('Not this word');
+    expect(server.sent('POST /tasks/t1/feedback')).toEqual([{ message: '', comments: ['c1'] }]);
+  });
+
+  it('show each comment below its line, with what the agent says and how far it is', async () => {
+    const { server } = await open({}, changed(
+      aThread('c1', 'answered', { said: [said('a', 'Why?'), said('b', 'It is shorter.', { agent: true })] }),
+      aThread('c2', 'given', { said: [said('d', 'And this?')], removed: true }),
+      aThread('c3', 'resolved'),
+    ), 'changes');
+    expect([...document.querySelectorAll('.diff-below')].map((el) => [el.previousElementSibling!.className.match(/is-\w+/)![0], textsIn(el)])).toEqual([
+      ['is-del', 'You just now With the agent And this? Answer Resolve'],
+      ['is-add', 'You just now Why? Agent just now It is shorter. Answer Resolve Resolved Words of c3'],
+    ]);
+    const [, first] = document.querySelectorAll('.comment');
+    await press('Answer', first);
+    await fill(field('Answer'), 'Shorter is not clearer.');
+    await press('Comment', first);
+    expect(cards()[1]).toBe('You just now Why? Agent just now It is shorter. You just now Not sent Shorter is not clearer.');
+    expect(says()).toContain('Send with 1 comment');
+    await press('Resolve', document.querySelector('.comment')!);
+    expect(cards()[0]).toBe('Resolved And this?');
+    expect(server.sent('PATCH /tasks/t1/comments/c2')).toEqual([{ resolved: true }]);
+    await press(/^Resolved/);
+    await press('Open again');
+    expect(cards()[0]).toContain('Answer Resolve');
+  });
+
+  it('let a comment be changed until the agent has it', async () => {
+    await open({}, changed(aThread('c1', 'open'), aThread('c2', 'given')), 'changes');
+    expect(document.querySelectorAll('[aria-label="Change the comment"]')).toHaveLength(1);
+    await press('Change the comment');
+    expect(textIn(field('Comment'))).toBe('Words of c1');
+    await fill(field('Comment'), 'Other words');
+    await press('Save');
+    expect(cards()[0]).toContain('Other words');
+    await press('Change the comment');
+    await press('Remove');
+    expect(cards()).toHaveLength(1);
+  });
+
+  it('list comments whose lines are gone, also one that is still being written', async () => {
+    useReplyStore().comment('t1', { at: 'x', repository: '', path: 'b.go', line: 7, removed: false, code: 'b := 2', text: 'Name it' });
+    const { server } = await open({}, changed(
+      aThread('c1', 'answered', { from: 0, to: 0, lines: 'old line' }), aThread('c2', 'resolved', { from: 0, to: 0 }),
+    ), 'changes');
+    const gone = () => [...document.querySelectorAll('[aria-label="Comments on lines that are not there any more"] > li')].map(textsIn);
+    expect(gone()).toEqual([expect.stringMatching(/^greeting.go old line You just now Words of c1/), expect.stringMatching(/^b.go b := 2 .*Cancel Comment$/)]);
+    await press('Show 1 resolved comment on lines that are gone');
+    expect(gone()).toHaveLength(3);
+    await press('Send with 1 comment');
+    expect(server.sent('POST /tasks/t1/comments')).toEqual([{ folder: '', path: 'b.go', removed: false, from: 7, to: 7, lines: 'b := 2', text: 'Name it' }]);
+  });
+
+  it('say when the comments could not be loaded', async () => {
+    await open({}, { ...changed(), 'GET /tasks/t1/comments': new Refusal(500, 'The file is damaged.') }, 'overview');
+    expect(alerts()).toEqual(['The comments could not be loaded. The file is damaged. Try again']);
+  });
+
+  it('keep the words when a comment was not saved', async () => {
+    await open({}, { ...changed(), 'POST /tasks/t1/comments': new Refusal(500, 'The disk is full.') }, 'changes');
+    await press('Comment on line 1');
+    await fill(field('Comment on line 1'), 'Why?');
+    await press('Comment', document.querySelector('.diff-below')!);
+    expect(alerts()).toEqual(['This was not saved. The disk is full.']);
+    expect(textIn(field('Comment on line 1'))).toBe('Why?');
+    await fill(field('Comment on line 1'), '');
+    await press('Cancel');
+    expect(document.querySelector('.diff-below')).toBeNull();
   });
 
   it('take none when nobody would read them', async () => {

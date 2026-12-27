@@ -9,7 +9,7 @@ import type { PullReadingAnswer } from '../../api/types.gen';
 import { plural } from '../../lib/format';
 import { SHIPPING } from '../../lib/links';
 import { inWorkspace } from '../../stores/openWorkspace';
-import { fileKey, parseDiff } from '../../task/open/diff';
+import { commentOn, fileKey, parseDiff, placeOf, type DiffFile, type DiffLine } from '../../task/open/diff';
 import DiffFileView from '../../task/open/DiffFileView.vue';
 import { keepFresh } from '../../ui/keepFresh';
 import LoadState from '../../ui/LoadState.vue';
@@ -17,6 +17,7 @@ import MarkdownText from '../../ui/MarkdownText.vue';
 import PageFrame from '../../ui/PageFrame.vue';
 import { useResource } from '../../ui/resource';
 import { idOf, useReviewStore, type Pull, type PullPlace } from './draft';
+import LineNote from './LineNote.vue';
 import ReadingPart from './ReadingPart.vue';
 import ReviewForm from './ReviewForm.vue';
 
@@ -37,7 +38,13 @@ const about = computed(() => (pull.data.value
   ? `${pull.data.value.author} · ${plural(files.value.length, 'file')}, ${plural(sum('adds'), 'line')} added, ${sum('dels')} removed` : ''));
 
 const reviews = useReviewStore();
-const comments = computed(() => reviews.of(id.value).comments);
+const comments = computed(() => new Map(reviews.of(id.value).comments.map((c) => [c.at, c])));
+const below = computed(() => new Set(comments.value.keys()));
+const writing = ref('');
+function comment(file: DiffFile, line: DiffLine) {
+  writing.value = placeOf(file, line);
+  if (!below.value.has(writing.value)) reviews.comment(id.value, commentOn(file, line, ''));
+}
 watch([pull.data, reading.data], ([shown, got]) => {
   if (shown && got?.reading) reviews.take(id.value, got.reading, shown, files.value);
 }, { immediate: true });
@@ -75,9 +82,15 @@ async function show(at: string) {
             <div v-if="value.text.trim()" class="pull__text"><MarkdownText :text="value.text" /></div>
             <p v-if="!files.length" class="pull__none">It changes no file.</p>
             <DiffFileView
-              v-for="f in files" :key="fileKey(f)" :file="f" :target="target" :comments="comments"
-              @comment="reviews.comment(id, $event)" @remove="reviews.remove(id, $event)"
-            />
+              v-for="f in files" :key="fileKey(f)" :file="f" :target="target" :below="below" commentable @comment="comment(f, $event)"
+            >
+              <template #below="{ line, at }">
+                <LineNote
+                  :comment="comments.get(at)!" :writing="writing === at" @edit="writing = at" @done="writing = ''"
+                  @write="reviews.comment(id, commentOn(f, line, $event))" @remove="reviews.remove(id, at)"
+                />
+              </template>
+            </DiffFileView>
           </div>
         </div>
       </template>

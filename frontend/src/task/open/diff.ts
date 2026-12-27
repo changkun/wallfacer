@@ -121,5 +121,12 @@ export function commentOn(file: Pick<DiffFile, 'repository' | 'path'>, line: Dif
   };
 }
 
+/** Where the last line of a comment that the server has is shown, or '' when it is not. */
+export function placeIn(files: readonly DiffFile[], { folder, path, removed, to }: { folder: string; path: string; removed?: boolean; to: number }): string {
+  const file = files.find((f) => f.repository === folder && f.path === path);
+  const line = to ? file?.lines.find((l) => (removed ? l.oldLine : l.newLine) === to) : undefined;
+  return file && line ? placeOf(file, line) : '';
+}
+
 /** Tells a file from every other one of the task. */
 export const fileKey = (file: Pick<DiffFile, 'repository' | 'path'>) => `${file.repository}\n${file.path}`;

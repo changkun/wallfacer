@@ -17,12 +17,12 @@ describe('the history of a task', () => {
     expect(said([
       to('', 'backlog'), to('backlog', 'in_progress', 'auto_promote'), turn('implementation_1'),
       event('output', { result: 'Which port?', stop_reason: 'end_turn' }), event('span_end', { phase: 'agent_turn', label: 'implementation_1' }),
-      to('in_progress', 'waiting', 'system'), event('message', { id: 'm1', from: { kind: 'person' }, text: 'Port 80' }), to('waiting', 'in_progress', 'feedback'),
+      to('in_progress', 'waiting', 'system'), event('message', { id: 'm1', from: { kind: 'person' }, text: 'Port 80', comments: [{ no: 1, thread: 'c1', words: '**Comment 1** on `a.go`' }] }), to('waiting', 'in_progress', 'feedback'),
       event('output', { stderr_file: 'turn-0002.stderr.txt', turn: '2' }), turn('implementation_2'), event('output', { result: 'Built it.' }),
       to('in_progress', 'waiting', 'system'), to('waiting', 'in_progress', 'auto_test'), turn('test_3'), event('output', { result: 'All good. PASS' }),
       to('in_progress', 'waiting', 'system'), to('waiting', 'committing', 'auto_submit'), to('committing', 'done', 'system'),
     ])).toEqual([
-      'Created', 'Started by automation', 'The agent answered: Which port?', 'The agent stopped and the task waits for you', 'Message to the agent: Port 80',
+      'Created', 'Started by automation', 'The agent answered: Which port?', 'The agent stopped and the task waits for you', 'Message to the agent: Port 80\n\n**Comment 1** on `a.go`',
       'Work went on with the message', 'The agent answered: Built it.', 'The agent stopped and the task waits for you', 'A test was started by automation',
       'The test agent answered: All good. PASS', 'The agent stopped and the task waits for you', 'Accepted by automation', 'Done',
     ]);

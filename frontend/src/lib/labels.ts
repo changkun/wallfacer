@@ -1,7 +1,7 @@
 // The words the console shows for the values the server sends. A screen never
 // prints a value itself. Each table must name every value of its type, so the
 // type check fails when the server gains one.
-import type { Answer, AnswerProblem, BackupFault, CalendarKind, CalendarProblemCode, EventFixed, FailureCategory, LandingProblem, LandingStep, ModelAccount, PreviewEnd, PreviewPhase, ProductionKind, ProductionProblem, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, TaskStatus } from '../api/types.gen';
+import type { Answer, AnswerProblem, BackupFault, CalendarKind, CalendarProblemCode, CommentState, EventFixed, FailureCategory, LandingProblem, LandingStep, ModelAccount, PreviewEnd, PreviewPhase, ProductionKind, ProductionProblem, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, TaskStatus } from '../api/types.gen';
 
 export type Tone = 'neutral' | 'run' | 'warn' | 'ok' | 'err' | 'pub';
 
@@ -181,3 +181,11 @@ export const BACKUP_FAULT: Record<BackupFault, string> = {
 
 /** How long the sound of a note stays. */
 export const SOUND_KEEP: Record<SoundKeep, string> = { not: 'Until it is written down', week: '7 days', month: '30 days', note: 'Until I delete it' };
+
+/** How far a comment on a line has come. Of one that was answered, the answer says it. */
+export const COMMENT_STATE: Record<CommentState, string> = {
+  open: 'Not sent',
+  given: 'With the agent',
+  answered: '',
+  resolved: 'Resolved',
+};

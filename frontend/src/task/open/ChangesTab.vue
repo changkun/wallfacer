@@ -1,8 +1,11 @@
 <script setup lang="ts">
-// What the task changed, with comments on its lines that go to the agent.
+// What the task changed, with the comments on its lines and what the agent answers.
 import { computed, ref } from 'vue';
 import { api } from '../../api/client';
 import type { Task, TaskDiff } from '../../api/types';
+import CommentCard from '../../comments/CommentCard.vue';
+import LostComments from '../../comments/LostComments.vue';
+import { unsent, useThreadStore, type Thread } from '../../comments/threads';
 import { plural } from '../../lib/format';
 import AppIcon from '../../ui/AppIcon.vue';
 import LoadState from '../../ui/LoadState.vue';
@@ -10,22 +13,29 @@ import { keepFresh } from '../../ui/keepFresh';
 import { useResource } from '../../ui/resource';
 import { TASK_ACTIONS, actionsFor, useTaskActions } from '../actions';
 import { takesMessages } from '../messages';
-import { fileKey, parseDiff, type LineComment } from './diff';
+import { commentOn, fileKey, parseDiff, placeIn, placeOf, type DiffFile, type DiffLine } from './diff';
 import DiffFileView from './DiffFileView.vue';
+import LineField from './LineField.vue';
 import { isWorking } from './live';
 import OpenSection from './OpenSection.vue';
-import { useReplyStore } from './reply';
+import { aboutTask, useReplyStore } from './reply';
 import ReplyForm from './ReplyForm.vue';
 import TaskCommits from './TaskCommits.vue';
 import { inWorkspace } from '../../stores/openWorkspace';
 
-const props = defineProps<{ task: Task; target?: string }>();
-const emit = defineEmits<{ goto: [comment: LineComment] }>();
+const props = defineProps<{ task: Task; /** The comment to show. */ target?: string }>();
+const emit = defineEmits<{ goto: [comment: string] }>();
 
 const actions = useTaskActions();
 const replies = useReplyStore();
+const threads = useThreadStore();
+const about = aboutTask(props.task.id);
+// A comment is where its lines are, so both are loaded together.
 const diff = keepFresh(
-  useResource((signal) => api<TaskDiff>('GET', inWorkspace(`/tasks/${props.task.id}/diff`), undefined, signal), { reloadOn: [() => props.task.updated_at] }),
+  useResource(async (signal) => {
+    const [changes] = await Promise.all([api<TaskDiff>('GET', inWorkspace(`/tasks/${props.task.id}/diff`), undefined, signal), threads.load(about)]);
+    return changes;
+  }, { reloadOn: [() => props.task.updated_at] }),
   () => isWorking(props.task),
 );
 const text = computed(() => diff.data.value?.diff ?? '');
@@ -44,7 +54,29 @@ const open = computed(() => props.task.status !== 'backlog' && takesMessages(pro
 // What landed before is on the branch, and no part of the changes below.
 const landedBefore = computed(() => (props.task.merges?.length ?? 0) > (props.task.status === 'done' ? 1 : 0));
 const form = ref<HTMLElement | null>(null);
-const comments = computed(() => replies.of(props.task.id).comments);
+
+const all = computed(() => threads.of(about).map((thread) => ({ thread, at: placeIn(files.value, thread) })));
+const placed = computed(() => {
+  const at = new Map<string, Thread[]>();
+  for (const c of all.value) if (c.at) at.set(c.at, [...at.get(c.at) ?? [], c.thread]);
+  return at;
+});
+const lines = computed(() => new Set(files.value.flatMap((f) => f.lines.filter((l) => l.newLine || l.oldLine).map((l) => placeOf(f, l)))));
+const drafts = computed(() => new Map(replies.of(props.task.id).comments.map((c) => [c.at, c])));
+const below = computed(() => new Set([...placed.value.keys(), ...drafts.value.keys()]));
+const lost = computed(() => [
+  ...all.value.filter((c) => !c.at).map(({ thread }) => ({ id: thread.id, path: thread.path, lines: thread.lines, resolved: thread.state === 'resolved', thread, draft: null })),
+  ...[...drafts.value.values()].filter((d) => !lines.value.has(d.at)).map((draft) => ({ id: draft.at, path: draft.path, lines: draft.code, resolved: false, thread: null, draft })),
+]);
+const toSend = computed(() => unsent(threads.of(about)).length + replies.written(props.task.id).length);
+const shown = computed(() => all.value.find((c) => c.thread.id === props.target)?.at || props.target);
+
+/** The line whose field the person has just opened. */
+const writing = ref('');
+function comment(file: DiffFile, line: DiffLine) {
+  writing.value = placeOf(file, line);
+  if (!drafts.value.has(writing.value)) replies.comment(props.task.id, commentOn(file, line, ''));
+}
 </script>
 
 <template>
@@ -55,17 +87,28 @@ const comments = computed(() => replies.of(props.task.id).comments);
   <TaskCommits :task="task" />
   <OpenSection :title="landedBefore ? 'Changed since it last landed' : 'Changed files'" :note="note">
     <template #tools>
-      <button v-if="comments.length" type="button" class="btn quiet" @click="form?.scrollIntoView({ block: 'center' })">{{ plural(comments.length, 'comment') }} to send</button>
+      <button v-if="toSend" type="button" class="btn quiet" @click="form?.scrollIntoView({ block: 'center' })">{{ plural(toSend, 'comment') }} to send</button>
     </template>
     <LoadState :of="diff" failed="The changes could not be loaded." :is-empty="() => !files.length">
       <template #empty><p class="changes__quiet">{{ isWorking(task) ? 'The agent has not changed anything yet.' : 'The task has not changed any file.' }}</p></template>
       <template #default>
+        <LostComments v-if="lost.length" :of="lost" :target="target">
+          <template #default="{ of }">
+            <CommentCard v-if="of.thread" :about="about" :thread="of.thread" :closed="!open" />
+            <LineField v-else :task="task.id" :draft="of.draft" />
+          </template>
+        </LostComments>
         <template v-for="name in repositories" :key="name">
           <h4 v-if="repositories.length > 1">{{ name }}</h4>
           <DiffFileView
-            v-for="f in files.filter((o) => o.repository === name)" :key="fileKey(f)" :file="f" :target="target"
-            :comments="open ? comments : undefined" note="Goes with your next message." @comment="replies.comment(task.id, $event)" @remove="replies.remove(task.id, $event)"
-          />
+            v-for="f in files.filter((o) => o.repository === name)" :key="fileKey(f)" :file="f" :target="shown" :below="below" :commentable="open"
+            @comment="comment(f, $event)"
+          >
+            <template #below="{ at }">
+              <CommentCard v-for="t in placed.get(at)" :key="t.id" :about="about" :thread="t" :closed="!open" />
+              <LineField v-if="drafts.get(at)" :task="task.id" :draft="drafts.get(at)!" :focus="writing === at" />
+            </template>
+          </DiffFileView>
         </template>
       </template>
     </LoadState>

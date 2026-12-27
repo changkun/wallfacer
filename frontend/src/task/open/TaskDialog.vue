@@ -4,6 +4,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { api } from '../../api/client';
 import type { SpanResult, TaskEvent, TaskRecord, TurnUsageRecord } from '../../api/types';
+import { useThreadStore } from '../../comments/threads';
 import { waitsForHost } from '../../landing/line';
 import { ago, dateTime, duration } from '../../lib/format';
 import { TASK_STATUS } from '../../lib/labels';
@@ -31,7 +32,7 @@ import HistoryTab from './HistoryTab.vue';
 import { isWorking } from './live';
 import OverviewTab from './OverviewTab.vue';
 import PreviewTab from './PreviewTab.vue';
-import type { LineComment } from './diff';
+import { aboutTask } from './reply';
 import { timelineOf } from './spans';
 import TaskSide from './TaskSide.vue';
 import TimelineTab from './TimelineTab.vue';
@@ -87,9 +88,9 @@ function step(by: number) {
 }
 
 const target = ref('');
-function goto(comment: LineComment) {
+function goto(comment: string) {
   target.value = '';
-  void nextTick(() => { target.value = comment.at; });
+  void nextTick(() => { target.value = comment; });
   if (current.value !== 'changes') emit('update:tab', 'changes');
 }
 
@@ -99,6 +100,10 @@ const changed = [() => props.task.updated_at];
 const events = keepFresh(useResource(async (signal) => (await api<TaskEvent[] | null>('GET', `${at}/events`, undefined, signal)) ?? [], { reloadOn: changed }), working);
 const spans = keepFresh(useResource(async (signal) => (await api<{ spans: SpanResult[] | null }>('GET', `${at}/spans`, undefined, signal)).spans ?? [], { reloadOn: changed }), working);
 const usage = useResource(async (signal) => (await api<TurnUsageRecord[] | null>('GET', `${at}/turn-usage`, undefined, signal)) ?? [], { reloadOn: changed });
+
+// The comments that go with the next message are said beside its field, on several tabs.
+const threads = useThreadStore();
+useResource(() => threads.load(aboutTask(props.task.id)), { reloadOn: changed });
 
 const history = computed(() => events.data.value ?? []);
 const present = computed(() => presentOf(history.value, props.task));

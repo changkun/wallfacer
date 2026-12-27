@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { aThread, keepingComments } from '../../../tests/comments';
 import { Refusal, serve, stores } from '../../../tests/page';
+import { useThreadStore } from '../../comments/threads';
 import { commentOn, parseDiff, placeOf } from './diff';
-import { messageOf, useReplyStore } from './reply';
+import { useReplyStore } from './reply';
 
 const [a, b] = parseDiff([
   '=== api ===', 'diff --git a/a.go b/a.go', '--- a/a.go', '+++ b/a.go', '@@ -7,2 +7,2 @@', ' same', '-old', '+new `x`',
@@ -11,21 +13,30 @@ const [a, b] = parseDiff([
 beforeEach(() => { stores(); });
 
 describe('a reply', () => {
-  it('is the text as it was written when there are no comments', () => {
-    expect(messageOf({ text: ' Use port 80. ', comments: [] })).toBe('Use port 80.');
+  it('hands the comments to the server first, and sends all that the agent does not have', async () => {
+    const replies = useReplyStore();
+    const server = serve({ ...keepingComments('/tasks/t1', [aThread('c1', 'open'), aThread('c2', 'given')]), 'POST /tasks/t1/feedback': {} });
+    await useThreadStore().load('/tasks/t1');
+    replies.write('t1', ' Nearly. ');
+    replies.comment('t1', commentOn(b, b.lines[2], 'Why 2?'));
+    replies.comment('t1', commentOn(a, a.lines[2], ' Keep this '));
+    replies.comment('t1', commentOn(a, a.lines[1], '  '));
+    await replies.send('t1');
+    expect(server.sent('POST /tasks/t1/comments')).toEqual([
+      { folder: 'web', path: 'b.ts', removed: false, from: 1, to: 1, lines: '2', text: 'Why 2?' },
+      { folder: 'api', path: 'a.go', removed: true, from: 8, to: 8, lines: 'old', text: 'Keep this' },
+    ]);
+    expect(server.sent('POST /tasks/t1/feedback')).toEqual([{ message: 'Nearly.', comments: ['c1', 'c3', 'c4'] }]);
+    expect(replies.of('t1')).toMatchObject({ text: '', comments: [] });
   });
 
-  it('names file, line and code of each comment', () => {
+  it('keeps the comments that the server did not take', async () => {
     const replies = useReplyStore();
-    replies.write('t1', 'Nearly.');
+    const server = serve({ 'POST /tasks/t1/comments': new Refusal(500, 'The comment could not be saved.'), 'POST /tasks/t1/feedback': {} });
     replies.comment('t1', commentOn(b, b.lines[2], 'Why 2?'));
-    replies.comment('t1', commentOn(a, a.lines[3], 'Rename it'));
-    replies.comment('t1', commentOn(a, a.lines[2], 'Keep this'));
-    replies.comment('t1', commentOn(a, a.lines[1], '  '));
-    expect(messageOf(replies.of('t1'))).toBe([
-      'Nearly.', '## Comments on the changes', '### web: b.ts', 'Line 1, `2`:\nWhy 2?',
-      '### api: a.go', 'Line 8, `` new `x` ``:\nRename it', 'Line 8 (removed), `old`:\nKeep this',
-    ].join('\n\n'));
+    await expect(replies.send('t1')).rejects.toThrow('The comment could not be saved.');
+    expect(replies.written('t1').map((c) => c.text)).toEqual(['Why 2?']);
+    expect(server.sent('POST /tasks/t1/feedback')).toEqual([]);
   });
 
   it('keeps one comment for each line, and tells a removed line from the new one beside it', () => {

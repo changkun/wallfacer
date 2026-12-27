@@ -17,13 +17,12 @@ import { isCutOff } from '../notes';
 import { answersOf, entriesOf } from './events';
 import { isWorking } from './live';
 import OpenSection from './OpenSection.vue';
-import type { LineComment } from './diff';
 import { useReplyStore } from './reply';
 import ReplyForm from './ReplyForm.vue';
 import TaskRemarks from './TaskRemarks.vue';
 
 const props = defineProps<{ task: TaskRecord; events: TaskEvent[] }>();
-const emit = defineEmits<{ goto: [comment: LineComment] }>();
+const emit = defineEmits<{ goto: [comment: string] }>();
 
 const now = useNow();
 const replies = useReplyStore();

@@ -1,6 +1,7 @@
 // What has happened to a task, in sentences. The server keeps a list of events;
 // this says what each one means to the person who reads the history.
 import type { AttachedFile, MessageTopic, Sender, Task, TaskEvent } from '../../api/types';
+import type { Asked } from '../../api/types.gen';
 import { instant } from '../../lib/format';
 import type { Tone } from '../../lib/labels';
 import { senderName } from '../messages';
@@ -109,6 +110,9 @@ function received({ from, about, asks, answers }: Data): Pick<Entry, 'text' | 't
 const sent = ({ to, asks, answers }: Data): Pick<Entry, 'text' | 'task'> => (
   { task: taskOf((to ?? {}) as Partial<Sender>), text: asks ? 'The agent asked' : answers ? 'The agent answered' : 'The agent wrote to' });
 
+/** The comments that went with a message, in the words that the agent was given. */
+const asked = ({ comments }: Data) => ((comments ?? []) as Asked[]).map((c) => c.words ?? '');
+
 /** The history, the latest entry first. */
 export function entriesOf(events: TaskEvent[]): Entry[] {
   const tests = new Set(answersOf(events).filter((a) => a.test).map((a) => a.id));
@@ -138,7 +142,7 @@ export function entriesOf(events: TaskEvent[]): Entry[] {
         const again = given.has(text(d.id));
         given.add(text(d.id));
         const said = e.event_type === 'letter' ? sent(d) : received(d);
-        if (!again) add(e, said.text, 'neutral', text(d.text), { task: said.task, files: d.files as AttachedFile[] | undefined });
+        if (!again) add(e, said.text, 'neutral', [text(d.text), ...asked(d)].filter(Boolean).join('\n\n'), { task: said.task, files: d.files as AttachedFile[] | undefined });
         break;
       }
       case 'error': add(e, 'A problem', 'err', text(d.error) || text(d.message)); break;
