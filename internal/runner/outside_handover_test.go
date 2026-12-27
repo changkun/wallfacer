@@ -87,6 +87,12 @@ func TestHandOver(t *testing.T) {
 	if branches := git(t, origin, "branch", "--format=%(refname:short)"); branches != handed[app].Branch+"\nmain" && branches != "main\n"+handed[app].Branch {
 		t.Errorf("the remote has %q", branches)
 	}
+	ofPull := handed[app]
+	ofPull.Pull = &teamboard.Pull{ID: "PR_1"}
+	his.DropBranch(t.Context(), there, ofPull) // somebody still needs it
+	if branches := git(t, origin, "branch", "--list", handed[app].Branch); branches == "" {
+		t.Error("the branch of a pull request is dropped")
+	}
 	his.DropBranch(t.Context(), there, handed[app])
 	if branches := git(t, origin, "branch", "--format=%(refname:short)"); branches != "main" {
 		t.Errorf("the remote still has %q", branches)
@@ -153,6 +159,11 @@ func TestHandOver_Nothing(t *testing.T) {
 		t.Errorf("handed over is %+v", handed)
 	}
 	commit(t, worktree, "first.txt", "first")
+	git(t, worktree, "push", "-q", "origin", "HEAD:main") // by hand, and main here is behind
+	if handed := hers.handsOver(task); len(handed) != 0 {
+		t.Errorf("handed over is %+v, which the remote has", handed)
+	}
+	commit(t, worktree, "first.txt", "second")
 	commit(t, app, "first.txt", "another")
 	if exec.Command("git", "-C", worktree, "rebase", "main").Run() == nil {
 		t.Fatal("there is no conflict")
@@ -190,4 +201,15 @@ func TestTakeUp_AnotherTarget(t *testing.T) {
 		t.Errorf("%s is left", left)
 	}
 	his.DropBranch(t.Context(), there, handed) // which only says so
+
+	// The first folder is ready when the second one fails.
+	folders := slices.Sorted(slices.Values(his.cfg.Workspaces))
+	git(t, folders[0], "remote", "set-url", "origin", git(t, app, "remote", "get-url", "origin"))
+	git(t, folders[1], "remote", "set-url", "origin", filepath.Join(t.TempDir(), "gone"))
+	if work, _, err := his.TakeUp(t.Context(), id, folders, map[string]teamboard.Work{folders[1]: handed}); err == nil {
+		t.Errorf("without a remote, there is %+v", work)
+	}
+	if left := git(t, folders[0], "worktree", "list"); strings.Contains(left, id.String()) {
+		t.Errorf("a worktree is left:\n%s", left)
+	}
 }
