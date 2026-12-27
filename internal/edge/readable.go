@@ -41,14 +41,17 @@ type readable struct {
 	ask func(ctx context.Context, folder string) (boardkey.Keys, error)
 
 	mu    sync.Mutex
-	asked map[string]reply // by coordinator.RepoKey
-	said  []string         // what the server was told last
+	asked map[string]reply           // by coordinator.RepoKey
+	said  []coordinator.WorkspaceRef // what the server was told last
 }
 
 // A reply is what a host has said about a repository.
 type reply struct {
 	yes  time.Time         // when it said last that the person can read it, or zero
 	keys map[string]string // of the boards, by their IDs
+	// comments are the keys for the comments on specs.
+	comments   boardkey.Comments
+	keyRefused time.Time // when the host last did not take a key for comments, or zero
 }
 
 func (r reply) counts() bool { return time.Since(r.yes) < yesCounts }
@@ -96,6 +99,7 @@ func (r *readable) follow(ctx context.Context, server announcer, begun, shared, 
 }
 
 // look asks about the repositories without an answer that counts, and with again about all.
+// Where a key for comments has been used for long enough, it makes another one.
 func (r *readable) look(ctx context.Context, again bool) {
 	folders, err := r.folders()
 	if err != nil {
@@ -109,7 +113,13 @@ func (r *readable) look(ctx context.Context, again bool) {
 	questions.SetLimit(askedAtOnce)
 	for repo, in := range folders {
 		if again || !r.has(repo) {
-			questions.Go(func() error { r.askAbout(ctx, repo, in); return nil })
+			questions.Go(func() error {
+				r.askAbout(ctx, repo, in)
+				if said := r.last(repo); said.counts() && said.comments.Due() && said.takesKeys() {
+					r.makeKey(ctx, repo, in)
+				}
+				return nil
+			})
 		}
 	}
 	_ = questions.Wait() // none fails: a host that does not say yes says no
@@ -141,12 +151,13 @@ func (r *readable) folders() (map[string][]string, error) {
 // askAbout asks the host of a repository. The folders can have different ways to it, such as
 // one with a key and one with a password, and one that works is enough.
 func (r *readable) askAbout(ctx context.Context, repo string, folders []string) {
+	before := r.last(repo).comments.Present()
 	var said reply
 	for _, folder := range folders {
-		keys, err := r.ask(ctx, folder)
+		found, err := r.ask(ctx, folder)
 		if err == nil {
 			// By the clock on the wall, because the other one stands still while the computer sleeps.
-			said = reply{time.Now().Round(0), keys.Boards}
+			said = reply{yes: time.Now().Round(0), keys: found.Boards, comments: r.commentKeys(ctx, repo, folder, found.Comments)}
 			break
 		}
 		logger.Main.InfoContext(ctx, "a host does not let the person read a repository", "repository", repo, "error", err)
@@ -154,23 +165,38 @@ func (r *readable) askAbout(ctx context.Context, repo string, folders []string) 
 	if ctx.Err() != nil {
 		return
 	}
+	r.change(repo, func(last *reply) {
+		if said.yes.IsZero() {
+			return // the last answer counts for a while
+		}
+		if last.comments.Present() != before {
+			said.comments = last.comments // a key that was made here since the question
+		}
+		said.keyRefused = last.keyRefused
+		*last = said
+	})
+}
+
+// last returns what is known of a repository.
+func (r *readable) last(repo string) reply {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.asked[repo]
+}
+
+func (r *readable) change(repo string, how func(*reply)) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.asked == nil {
 		r.asked = map[string]reply{}
 	}
-	if last := r.asked[repo]; said.yes.IsZero() {
-		said = last // which counts for a while
-	}
+	said := r.asked[repo]
+	how(&said)
 	r.asked[repo] = said
 }
 
 // has reports whether the person can read a repository.
-func (r *readable) has(repo string) bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.asked[repo].counts()
-}
+func (r *readable) has(repo string) bool { return r.last(repo).counts() }
 
 // refused reports whether the host was asked about a repository and did not say yes.
 func (r *readable) refused(repo string) bool {
@@ -200,36 +226,33 @@ func (r *readable) found() teamboard.Found {
 	return all
 }
 
-// names returns the repositories that the person can read. The lock is held.
-func (r *readable) names() []string {
-	var names []string
-	for repo, said := range r.asked {
-		if said.counts() {
-			names = append(names, repo)
+// refs returns the repositories that the person can read, with the keys for their comments.
+// The lock is held.
+func (r *readable) refs() []coordinator.WorkspaceRef {
+	var refs []coordinator.WorkspaceRef
+	for _, repo := range slices.Sorted(maps.Keys(r.asked)) {
+		if said := r.asked[repo]; said.counts() {
+			refs = append(refs, coordinator.WorkspaceRef{Remote: repo, Readable: true, CommentKeys: said.comments.Keys})
 		}
 	}
-	slices.Sort(names)
-	return names
+	return refs
 }
 
 // isNews reports whether the server was told something else last.
 func (r *readable) isNews() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return !slices.Equal(r.said, r.names())
+	return !reflect.DeepEqual(r.said, r.refs())
 }
 
 // manifest returns what builds the registration of this instance. It names the repositories
-// that the person can read, and neither a folder nor any other repository.
+// that the person can read with the keys in them, and neither a folder nor any other
+// repository.
 func (r *readable) manifest(instanceID, version string) func() coordinator.Manifest {
 	return func() coordinator.Manifest {
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		r.said = r.names()
-		var refs []coordinator.WorkspaceRef
-		for _, repo := range r.said {
-			refs = append(refs, coordinator.WorkspaceRef{Remote: repo, Readable: true})
-		}
-		return coordinator.NewManifest(instanceID, version, refs, []string{"comments"})
+		r.said = r.refs()
+		return coordinator.NewManifest(instanceID, version, r.said, []string{"comments"})
 	}
 }

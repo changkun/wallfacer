@@ -5,7 +5,6 @@ package edge
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -22,7 +21,6 @@ import (
 	"latere.ai/x/wallfacer/internal/coordinator/client"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/speccomment"
 	"latere.ai/x/wallfacer/internal/workspace"
 
 	joining "latere.ai/x/wallfacer/internal/joining/client"
@@ -144,19 +142,7 @@ func startCoordination(ctx context.Context, loop func(func(context.Context)), h 
 	})
 	gate.connected = connector.Connected
 	gate.authRejected = connector.AuthRejected
-	// Translate "no live connection" into the handler's transient-unavailable
-	// error so a browser op while disconnected surfaces as 503 (retry), not a
-	// 502 bad-gateway.
-	relay.SetSendUp(func(ev speccomment.Event) error {
-		if !gate.reads.has(ev.Repo) {
-			return handler.ErrCoordinatorUnavailable // the coordinator would drop it without a word
-		}
-		err := connector.Send(ev)
-		if errors.Is(err, client.ErrNotConnected) {
-			return handler.ErrCoordinatorUnavailable
-		}
-		return err
-	})
+	relay.SetSendUp(commentSender(ctx, gate.reads, connector))
 	h.SetTeam(ctx, teamOver(gate, connector, begun, news))
 	loop(connector.Run)
 	loop((&ruleKeeper{gate, member.rules, version, h.RulesChanged}).follow(ruled))

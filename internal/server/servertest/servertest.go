@@ -52,7 +52,10 @@ func New(t testing.TB) (team *Team, ada Member) {
 	team.ok(err)
 	mux := http.NewServeMux()
 	s.Mount(mux)
-	mux.Handle("GET "+coordinator.Path, s.Connect(coordinator.NewCoordinator(coordinator.NewRegistry()), http.NotFoundHandler()))
+	connected := coordinator.NewRegistry()
+	coord := coordinator.NewCoordinator(connected)
+	coord.SetCommentService(coordinator.NewCommentService(coordinator.NewMemCommentStore(), connected))
+	mux.Handle("GET "+coordinator.Path, s.Connect(coord, http.NotFoundHandler()))
 	front.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if team.down.Load() {
 			http.Error(w, "bad gateway", http.StatusBadGateway)
