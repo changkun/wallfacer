@@ -53,7 +53,8 @@ export function inspect({ foreign }) {
   }
 
   // 2. A control has a name, can be reached, lies inside the window, and nothing covers it but
-  //    what floats over the page: a menu, a window, the open navigation. A bar
+  //    what floats over the page: a menu, a window, the open navigation, or what has a shadow
+  //    of its own such as the open event over the week. A bar
   //    that stays in view lies over the lines that were scrolled beneath it,
   //    until they are scrolled back.
   const CONTROL = 'a[href], button, input:not([type=hidden]), select, textarea, [role=button], [role=tab], [role=option], [role=menuitem], [role=switch], [role=combobox], [role=textbox]';
@@ -70,7 +71,7 @@ export function inspect({ foreign }) {
     if (!scrolls && real.right > innerWidth + 1) say('a control leaves the window', el, `by ${Math.round(real.right - innerWidth)}px`);
     const x = (box.left + box.right) / 2, y = (box.top + box.bottom) / 2;
     const hit = document.elementFromPoint(x, y);
-    const floats = hit && [hit, ...parents(hit)].some((p) => (style(p).position === 'fixed' || (style(p).position === 'absolute' && style(p).zIndex >= 50)) && !p.contains(el));
+    const floats = hit && [hit, ...parents(hit)].some((p) => (style(p).position === 'fixed' || (style(p).position === 'absolute' && style(p).zIndex > 0 && style(p).boxShadow !== 'none')) && !p.contains(el));
     const bar = hit && [hit, ...parents(hit)].find((p) => (p.matches('.frost') || style(p).position === 'sticky') && !p.contains(el));
     if (hit && !floats && !(bar && comesOut(el, bar)) && !el.contains(hit) && !hit.contains(el) && !el.labels?.[0]?.contains(hit) && !hit.closest('label')?.contains(el)) {
       say('a control is covered', el, `by ${describe(hit)}`);

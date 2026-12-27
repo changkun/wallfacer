@@ -184,10 +184,12 @@ function begin(e: MouseEvent, day: number) {
   background: var(--bg-sunk);
 }
 .week__entry.over {
-  opacity: 0.7;
+  background: color-mix(in srgb, var(--of) 9%, var(--bg-card));
+  color: var(--ink-2);
 }
 :is(.week__entry, .week__whole):is(:hover, .chosen) {
   background: color-mix(in srgb, var(--of) 34%, var(--bg-card));
+  color: var(--ink);
 }
 :is(.week__entry, .week__whole).task:is(:hover, .chosen) {
   background: var(--bg-deep);
@@ -207,7 +209,6 @@ function begin(e: MouseEvent, day: number) {
 .week__time {
   font-size: var(--fs-10);
   line-height: 14px;
-  color: var(--ink-2);
 }
 .week__now {
   position: absolute;
