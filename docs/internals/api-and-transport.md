@@ -166,6 +166,7 @@ A page that takes nothing for 20 seconds loses its connection. One slow stream h
 | `task-deleted` | a task was deleted | its `id` |
 | `counts` | at the start, and when a number changes in any workspace | how many tasks run and wait in every workspace that the caller may see and that has such tasks |
 | `previews` | at the start, and when one starts, changes or ends | all [previews](preview.md) of the workspace |
+| `projects` | at the start, and when one is made or changed | all [projects](workspaces-and-config.md#projects) of the workspace |
 
 Every event about tasks has an `id`, which says to which workspace, which opening of its store and which change it belongs. A client that connects again passes the latest `id` back unread, as `last_event_id` in the address or in the header `Last-Event-ID`. It gets the changes it missed, or a snapshot when the server no longer has them. How many the store keeps, and why the numbers start again, is in [Telling Others About a Change](data-and-storage.md#telling-others-about-a-change).
 

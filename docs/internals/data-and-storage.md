@@ -36,7 +36,7 @@ A file exists only when there is something to put in it. A directory with a UUID
 
 The rounds of the chat and the write-ups of notes are counted in a separate place, `~/.wallfacer/agent-sessions/<data-key>/usage.jsonl`, because they belong to no task.
 
-Beside the tasks, `notes/` has the [notes](notes.md) of the workspace, `files/` the [files](#files-of-a-person) that nobody has sent yet, and `comments.json` the [comments](comments.md) on specs and code.
+Beside the tasks, `notes/` has the [notes](notes.md) of the workspace, `files/` the [files](#files-of-a-person) that nobody has sent yet, `comments.json` the [comments](comments.md) on specs and code, and `projects.json` the [projects](workspaces-and-config.md#projects) once there is more than the first.
 
 ### Files of a Person
 

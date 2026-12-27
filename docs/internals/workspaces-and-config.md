@@ -55,6 +55,42 @@ Changing the folders of an open workspace does not reopen it. `Board.Folders` an
 
 Every change of the records goes through `mutateGroups`, which holds a lock while it reads, changes and writes the file. The file is written to a temporary file first and then renamed.
 
+## Projects
+
+A project is one goal in a workspace, with what is known about it. `internal/project` keeps them in `projects.json` in the data of the workspace. What a person sees is in the [guide](../guide/projects.md).
+
+**The first project has no ID.** Every workspace has it, and what says nothing about its project belongs to it. So nothing had to be changed on the disk when projects came, and `projects.json` exists only once somebody has made or renamed one. In an address the first project is `first`.
+
+| What | How it says where it belongs |
+|---|---|
+| A task, and a routine, which is one | `Task.Project` |
+| A chat | `project` in its record. One about a task has none that counts: it belongs to the project of the task (`Board.projectOfChat`) |
+| A note | `project` in its `note.json` |
+| A spec | It is a file of the repository and says nothing. The project names it in `specs`, and it stands for those below it. `OfSpec` takes the project that names the nearest one |
+
+- **What comes from something belongs to the project of that**, and to the first one when that is closed (`Board.projectAfter`). The console says `project` only for what a person begins from nothing.
+- **The specs that a chat writes** go to its project. `Board.newSpecsTo` compares the specs before and after the turn, and leaves out those below one that a project names.
+- **`POST …/projects/{project}/work` moves** tasks, chats, notes and specs. Everything is looked up before the first is changed, so a request with an unknown ID changes nothing.
+- **A project is closed only without open work**: tasks that are neither done nor cancelled, and routines that are switched on. The refusal has their number in `details.open`. The first one is never closed.
+
+### What an Agent Is Told of It
+
+An agent is told what its project is about, and of the others only whom it can write to:
+
+| Told | Where |
+|---|---|
+| The goal and the specs of the project | `Folder.Tell`, in the first prompt of a task and in each turn of a chat. Nothing when nobody has written a goal and no project names specs |
+| The tasks of the project | `tasks` in [`board.json`](task-lifecycle.md#the-board) |
+| The short ID, the title and the project of each open task elsewhere | `other_projects` in the same file |
+| The notes of the project | the path of [its list](notes.md#what-agents-are-told) |
+| That a task changes the same file | a message, also between projects |
+
+With one project and no goal, the prompts are what they would be without projects. This is a matter of what is said. An agent has the rights of its person, and nothing keeps it from reading the folder of another project.
+
+### In the Console
+
+`projects/projects.ts` has the projects, which come with the [stream of tasks](api-and-transport.md#the-stream-of-tasks), and the one that is shown. Lists ask `shows(project)`, forms begin with `forNew`, and `nameBeside` gives the name that a card shows. While there is one project, `several` is false and no screen says anything about it. Both, the projects and the choice, are also in `localStorage` for each workspace, so that the bar and the lists do not change when the answer of the server comes. The order of the backlog is one for all projects, so `board.ts` moves a card among all cards and not among those that are shown.
+
 ## Instructions for Agents
 
 Wallfacer adds no instruction file. An agent runs in its working copy and reads the `AGENTS.md` or `CLAUDE.md` of the repository as it would without Wallfacer.

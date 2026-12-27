@@ -227,7 +227,7 @@ Each task has a folder `.task` beside its working copies, whose path the agent g
 
 | Name | What it holds |
 |---|---|
-| `board.json` | the tasks of the workspace |
+| `board.json` | the tasks of its project, and the names of the others |
 | `inbox/` | the messages to this task, one file each. One that is taken back before it is read goes |
 | `outbox/` | what the agent writes to other tasks. A file goes when it is sent |
 | `budget.md` | what is used of the [budget](#the-budget), when the task has one |
@@ -262,7 +262,7 @@ tokens: 1.2 million, without this turn
 
 `board.json` is written before each turn and again during a turn, at most once a second, when a task changes. Its path is also in `WALLFACER_BOARD_JSON`. The code is in `internal/runner/board.go`.
 
-The file has every task that is not archived and shares a folder with this one. The task's own entry (`is_self`) is complete. Of the others it has the first 500 characters of the prompt and the first 1,000 of the result. Session IDs are left out, so that no agent can enter the session of another. A file above 64 KiB is still written, and the server logs a warning.
+The file has every task of the same [project](workspaces-and-config.md#projects) that is not archived and shares a folder with this one. The task's own entry (`is_self`) is complete. Of the others it has the first 500 characters of the prompt and the first 1,000 of the result. Session IDs are left out, so that no agent can enter the session of another. A file above 64 KiB is still written, and the server logs a warning.
 
 | Field | What it says |
 |---|---|
@@ -272,7 +272,9 @@ The file has every task that is not archived and shares a folder with this one. 
 
 The files come from git and not from the agent (`internal/runner/changedfiles.go`). For a task at work git is asked every 10 seconds at most, for others when the task has changed.
 
-When two tasks at work change the same file, both get a message about it, once for each file.
+Of the other projects of the workspace, `other_projects` has the short ID, the title and the project of each open task, which is what an agent needs to write to one.
+
+When two tasks at work change the same file, both get a message about it, once for each file, also when they are in different projects.
 
 If the user allowed it for the task, the agent also learns where the working copies of these tasks are, see [Sibling Worktree Access](git-worktrees.md#sibling-worktree-access).
 

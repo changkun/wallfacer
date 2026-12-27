@@ -19,6 +19,7 @@ Only the server for one person has the routes, by the same rule as for a [schedu
 ```
 data/<data-key>/notes/
 ├── index.md                      # all notes, one line for each
+├── index-<project>.md           # the same for one project, once not all notes belong to it
 └── 2026-12-25-weekly-planning/   # the ID of the note
     ├── note.md                   # the title as a heading, then the text
     ├── note.json                 # time, people, event, write-up, proposals, state of the sound
@@ -31,7 +32,7 @@ data/<data-key>/notes/
 
 People edit these files with other programs, and agents read them. That decides most of the rest:
 
-- **Nothing is kept in memory.** A note is read from its files each time. `index.md` is the only file that is made from the others, and is written again after each change through the server.
+- **Nothing is kept in memory.** A note is read from its files each time. Only the lists are made from the other files. `index.md` is written again after each change through the server, and that of a project when an agent of it is told of the notes.
 - **A save names the version that it changes.** `Version` is a hash of `note.md`. When it is another one now, `Save` returns `ErrChanged` with the note as it is, which the route answers with 409 `note_changed` and the note in `details`. The console shows both texts.
 - **A `note.json` that cannot be read is said and never replaced.** The note still has its text and says `broken`. A change that would write the file is refused.
 - **The ID is the name of the folder**, and an ID from outside is looked up among the folders that are there.
@@ -129,7 +130,7 @@ A note keeps the ID of a task and not its title: not everybody who may read the 
 
 ## What Agents Are Told
 
-`Folder.Tell` is two sentences with the path of the notes for the prompt of a chat and of a task, empty when there are none. A task that comes from a note is told which one. `notes_hidden` of the [workspace](workspaces-and-config.md) switches it off. The folder is outside of the working copy. The harnesses let an agent read there, on Topos only with the shell. Codex and Cursor, which have a sandbox of their own, keep it from writing there; the others are only asked not to.
+`Folder.Tell` is two sentences with the path of the notes and of their list for the prompt of a chat and of a task, empty when there are none. The list is that of the [project](workspaces-and-config.md#projects) of the agent, once there is more than one. A task that comes from a note is told which one. `notes_hidden` of the [workspace](workspaces-and-config.md) switches it off. The folder is outside of the working copy. The harnesses let an agent read there, on Topos only with the shell. Codex and Cursor, which have a sandbox of their own, keep it from writing there; the others are only asked not to.
 
 ## Work That No Request Asked For
 
