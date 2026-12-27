@@ -43,7 +43,7 @@ type Desk struct {
 
 	mu       sync.Mutex
 	state    State
-	proven   bool // the server has been shown the keys since the start
+	proven   time.Time // when the server was shown the keys last
 	view     teamboard.View
 	cards    map[string]card // those that are gone, too
 	changes  int64           // how often something changed
@@ -106,12 +106,17 @@ func New(board string, at *client.Client, tasks *store.Store, here Workspace) *D
 // Board returns the ID of the board.
 func (d *Desk) Board() string { return d.board }
 
-// Prove says that the server has been shown the keys of the boards. Before, a board that it
-// does not name may still come.
-func (d *Desk) Prove() {
+// provenFor is for how long a board that the server does not name is not there. The keys are
+// shown each hour. After a longer time, as when the computer was asleep, the server has
+// forgotten them and names the board again once it has seen them.
+const provenFor = 2 * time.Hour
+
+// Prove says when the server has been shown the keys of the boards last. A board that it does
+// not name although it has just seen them is not there for the person.
+func (d *Desk) Prove(at time.Time) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.proven = true
+	d.proven = at.Round(0) // the other clock stands still while a computer is asleep
 }
 
 // News returns what has changed since the change that is given, and all with 0, and the
@@ -296,7 +301,7 @@ func (d *Desk) take(v teamboard.View, err error) (news bool) {
 	switch {
 	case err == nil:
 	case client.IsRefused(err, "not_found"):
-		if state = Asking; d.proven {
+		if state = Asking; time.Since(d.proven) < provenFor {
 			state = Gone
 		}
 	case errors.Is(err, joining.ErrGone), errors.Is(err, client.ErrNoServer):

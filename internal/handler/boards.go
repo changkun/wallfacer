@@ -34,9 +34,9 @@ type boards struct {
 	// workspace.
 	changed *pubsub.Hub[struct{}]
 	// news tells that a server may have something new on the boards of the team. proven is
-	// set once it has seen which of them the person can see.
+	// when it has seen last which of them the person can see, or nil.
 	news   *pubsub.Hub[struct{}]
-	proven atomic.Bool
+	proven atomic.Pointer[time.Time]
 }
 
 // boardSlot is the place of one board. While it opens or closes, those who want

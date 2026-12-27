@@ -553,7 +553,7 @@ func TestABoardThatIsGoneShowsNothing(t *testing.T) {
 	if news, _ := stranger.News(0); news.State != desk.Asking {
 		t.Errorf("before the keys are shown, the state is %s", news.State)
 	}
-	stranger.Prove()
+	stranger.Prove(time.Now())
 	if err := stranger.Sync(t.Context(), true); err == nil {
 		t.Error("there is no such board")
 	}
@@ -711,7 +711,7 @@ func TestLeaveABoardThatIsGone(t *testing.T) {
 			t.Run(fmt.Sprintf("%s, heard %v", name, heard), func(t *testing.T) {
 				o := newOffice(t)
 				o.his.write("Work")
-				o.his.Prove()
+				o.his.Prove(time.Now())
 				o.his.sync()
 				goes(o)
 				if heard {

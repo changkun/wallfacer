@@ -54,7 +54,7 @@ A workspace names its board (`team_board` in `workspaces.json`, with the ID of t
 
 A task knows its board by `Task.Shared` (`internal/store/shared.go`): the ID there, and the version and checksum of the text that both sides had last. A server that does not go along with one task is not asked about it again until there is news (`Desk.refused`), and the others go on.
 
-What the person sees of it is the state of the desk: `asking`, `here`, `away`, `gone` or `left`. Until the server has seen the keys since the start, a board that it does not name counts as `asking` and not as `gone`.
+What the person sees of it is the state of the desk: `asking`, `here`, `away`, `gone` or `left`. A board that the server does not name counts as `gone` only if it has seen the keys in the last two hours (`Desk.Prove`), and as `asking` otherwise: after a start, or when the computer was asleep for so long that the server has forgotten them.
 
 A text that somebody else has changed is an instruction to an agent with the rights of the owner. `Shared.ChangedBy` names who changed it, and `isHeldByTeam` keeps the automation from starting the task until the owner has seen it.
 

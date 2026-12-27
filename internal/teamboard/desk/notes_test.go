@@ -11,11 +11,13 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/notes"
 	"latere.ai/x/wallfacer/internal/teamboard/client"
+	"latere.ai/x/wallfacer/internal/teamboard/desk"
 )
 
 func (c *computer) notes() notes.Folder { return notes.Of(c.tasks.DataDir()) }
@@ -200,7 +202,7 @@ func TestWithoutTheBoardTheNotesOfOthersGo(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			o := newOffice(t)
-			o.his.Prove()
+			o.his.Prove(time.Now())
 			o.hers.shares(o.hers.jots("Planning", "Ship it."))
 			o.hers.shares(o.hers.jots("Budget", "Too much."))
 			o.his.shares(o.his.jots("Lunch", "Pizza."))
@@ -217,6 +219,32 @@ func TestWithoutTheBoardTheNotesOfOthersGo(t *testing.T) {
 				t.Errorf("what he has written is shared as %+v", n.Shared)
 			}
 		})
+	}
+}
+
+// A computer that was asleep asks for the board before the server has seen its keys again. That
+// is no reason to give up what was written in a note.
+func TestAfterASleepTheNotesAreStillThere(t *testing.T) {
+	o := newOffice(t)
+	o.hers.shares(o.hers.jots("Planning", "Ship it."))
+	o.both()
+	o.his.writes("Planning", "Ship it on Monday.")
+	o.his.Prove(time.Now().Add(-25 * time.Hour))
+	at := o.URL
+	o.URL = servesFrom(t, func(w http.ResponseWriter, _ *http.Request) {
+		httpjson.WriteError(w, http.StatusNotFound, httpjson.Error{Code: "not_found", Message: "There is nothing here."})
+	})
+	if err := o.his.Sync(t.Context(), true); err == nil {
+		t.Error("the board is there")
+	}
+	if news, _ := o.his.News(0); news.State != desk.Asking {
+		t.Errorf("the state is %s", news.State)
+	}
+	o.URL = at
+	o.both()
+	o.his.hasNotes("Planning")
+	if n := o.hers.note("Planning"); n.Text != "Ship it on Monday." {
+		t.Errorf("she reads %+v", n)
 	}
 }
 

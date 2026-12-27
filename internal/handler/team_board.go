@@ -33,7 +33,7 @@ func (h *Handler) hearOfTeam(ctx context.Context) {
 			return
 		case <-h.team.News:
 			// It rings when the server has seen the keys of this computer.
-			h.boards.proven.Store(true)
+			h.boards.proven.Store(new(time.Now()))
 			h.boards.news.Publish(struct{}{})
 		}
 	}
@@ -92,8 +92,8 @@ func (b *Board) followTeam() {
 // syncTeam brings the workspace and the board of the team together. What goes wrong is part
 // of what the page is told, and is tried again later.
 func (b *Board) syncTeam(ctx context.Context, d *desk.Desk, ask bool) {
-	if b.boards.proven.Load() {
-		d.Prove()
+	if at := b.boards.proven.Load(); at != nil {
+		d.Prove(*at)
 	}
 	if err := d.Sync(ctx, ask); err != nil {
 		logger.Handler.DebugContext(ctx, "a workspace and the board of the team are not in step", "workspace", b.id, "error", err)
