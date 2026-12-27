@@ -61,7 +61,7 @@ const restoring = useAction(async (id: string) => emit('change', await dismiss(p
     <section v-if="author" aria-label="Shared">
       <h3>Shared</h3>
       <p>{{ author }} shared it with {{ team.name }}</p>
-      <p v-if="note.shared?.kept" class="side__about">Somebody else changed it at the same time as you. What you wrote is in <RouterLink :to="noteLink(note.shared.kept)">a note of its own</RouterLink>.</p>
+      <p v-if="note.shared?.kept" class="side__about">Somebody else changed it at the same time as you. What you wrote is in <RouterLink class="link" :to="noteLink(note.shared.kept)">a note of its own</RouterLink>.</p>
     </section>
     <section v-if="open.length || dismissed.length" aria-label="To do">
       <h3>To do</h3>
