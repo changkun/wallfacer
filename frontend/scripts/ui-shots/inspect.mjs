@@ -41,6 +41,8 @@ export function inspect({ foreign }) {
   const top = dialogs.at(-1) ?? document.body;
   const all = [...top.querySelectorAll('*')].filter((el) => visible(el) && outside(el));
 
+  for (const other of dialogs) if (!top.contains(other) && !other.contains(top)) say('two dialogs are seen at once', other);
+
   // 1. The page never scrolls sideways.
   const wide = document.documentElement.scrollWidth - innerWidth;
   if (wide > 1) found.push(`the page is ${wide}px wider than the window`);
@@ -135,6 +137,17 @@ export function inspect({ foreign }) {
   for (const el of all.filter((e) => !e.matches('.frost'))) {
     if ([null, '::before', '::after'].some((part) => !['none', '', undefined].includes(getComputedStyle(el, part).backdropFilter))) say('an element blurs what is behind it', el);
   }
+
+  // 6. A state is a dot or a word. No box has a colored line at its left.
+  const colored = (color) => { const [r, g, b, a] = rgba(color); return a > 0.2 && Math.max(r, g, b) - Math.min(r, g, b) > 40; };
+  for (const el of all) {
+    const s = style(el), box = el.getBoundingClientRect();
+    const border = parseFloat(s.borderLeftWidth) > 1 && parseFloat(s.borderRightWidth) < parseFloat(s.borderLeftWidth) && colored(s.borderLeftColor);
+    const bar = box.width <= 4 && box.height >= 16 && s.position === 'absolute' && colored(s.backgroundColor)
+      && Math.abs(box.left - el.offsetParent?.getBoundingClientRect().left) < 2;
+    if (border || bar) say('a box has a colored line at its left', el);
+  }
+
   const ids = new Map();
   for (const el of document.querySelectorAll('[id]')) if (outside(el)) ids.set(el.id, (ids.get(el.id) ?? 0) + 1);
   for (const [id, n] of ids) if (n > 1) found.push(`the id “${id}” is on ${n} elements`);
