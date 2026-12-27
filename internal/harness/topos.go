@@ -69,6 +69,13 @@ func (toposHarness) Events(line []byte) []Event {
 				CacheWriteTokens int   `json:"cache_write_tokens"`
 				CostUSDMicro     int64 `json:"cost_usd_micro"`
 			} `json:"usage"`
+			Request struct { // the names are those of its own package
+				InputTokens      int
+				OutputTokens     int
+				CacheReadTokens  int
+				CacheWriteTokens int
+				CostUSDMicro     int64
+			} `json:"turn_usage"`
 		} `json:"payload"`
 	}
 	if json.Unmarshal(line, &e, jsonopt.Read) != nil {
@@ -88,6 +95,12 @@ func (toposHarness) Events(line []byte) []Event {
 	case "PostToolUse", "PostToolUseFailure":
 		tool.Error = p.Error
 		return []Event{{Kind: KindToolCallEnd, Tool: tool}}
+	case "Usage":
+		return []Event{{Usage: &Usage{
+			InputTokens: p.Request.InputTokens, OutputTokens: p.Request.OutputTokens,
+			CacheReadTokens: p.Request.CacheReadTokens, CacheCreationTokens: p.Request.CacheWriteTokens,
+			CostUSD: float64(p.Request.CostUSDMicro) / 1e6,
+		}}}
 	case "Result":
 		return []Event{{Kind: KindResult, Text: p.Text, StopReason: "end_turn", Usage: &Usage{
 			InputTokens: p.Usage.InputTokens, OutputTokens: p.Usage.OutputTokens,

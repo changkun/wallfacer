@@ -23,7 +23,7 @@ type Event struct {
 	Kind       EventKind `json:"kind"`
 	Text       string    `json:"text,omitempty"`    // what the agent says or thinks, the result, or what went wrong
 	Tool       *ToolCall `json:"tool,omitzero"`     // of a tool that starts or ends
-	Usage      *Usage    `json:"usage,omitzero"`    // of a run that ends
+	Usage      *Usage    `json:"usage,omitzero"`    // of a run that ends, and of one request to a model on a line that is [KindUnknown]
 	Subtype    string    `json:"subtype,omitempty"` // the program's own name for how a run ended
 	StopReason string    `json:"stop_reason,omitempty"`
 	SessionID  string    `json:"session_id,omitempty"`
@@ -34,6 +34,10 @@ type Event struct {
 	// that does not change, and the cause in the words of the system.
 	Code   string `json:"code,omitempty"`
 	Detail string `json:"detail,omitempty"`
+
+	// request is the program's own name for the request that Usage is of. More than one line
+	// can tell of it.
+	request string
 }
 
 // EventKind says what an event is.
@@ -53,7 +57,7 @@ const (
 )
 
 // KindUnknown is a line that says nothing about the work. It may still name the session or the
-// model. It is not passed on.
+// model, or what a request has used. It is not passed on.
 const KindUnknown EventKind = ""
 
 // ToolCall is the use of a tool.
@@ -92,6 +96,14 @@ type Usage struct {
 	CostUSD             float64 `json:"cost_usd,omitzero"`
 }
 
+func (u Usage) plus(v Usage) Usage {
+	return Usage{
+		InputTokens: u.InputTokens + v.InputTokens, OutputTokens: u.OutputTokens + v.OutputTokens,
+		CacheReadTokens: u.CacheReadTokens + v.CacheReadTokens, CacheCreationTokens: u.CacheCreationTokens + v.CacheCreationTokens,
+		CostUSD: u.CostUSD + v.CostUSD,
+	}
+}
+
 // Output is what is known of a run from its events.
 type Output struct {
 	// Answer is the result, or the last words of an agent whose program gives none. For a run
@@ -101,11 +113,14 @@ type Output struct {
 	SessionID  string
 	StopReason string
 	Model      string // the one that the run was started with, when the program names it
-	Usage      Usage
-	Ended      bool // the program said that the run is over
-	Failed     bool // and that it failed
-	Read       bool // there was an event at all
-	worked     bool // the agent did something
+	Usage      Usage  // of a run that has ended
+	SoFar      Usage  // what the program has told of while it worked; not every one does
+	Ended      bool   // the program said that the run is over
+	Failed     bool   // and that it failed
+	Read       bool   // there was an event at all
+	worked     bool   // the agent did something
+
+	requests map[string]bool // those that are in SoFar
 }
 
 // add takes an event into account. The last one that ends a run counts.
@@ -115,6 +130,7 @@ func (o *Output) add(e Event) {
 	o.Model = cmp.Or(o.Model, e.Model)
 	switch e.Kind {
 	case KindUnknown:
+		o.count(e)
 		return
 	case KindAssistantText:
 		if e.Text != "" {
@@ -134,6 +150,20 @@ func (o *Output) add(e Event) {
 	case KindSystemInit:
 	}
 	o.Read = true
+}
+
+// count adds what one request has used, once.
+func (o *Output) count(e Event) {
+	if e.Usage == nil || o.requests[e.request] {
+		return
+	}
+	if e.request != "" {
+		if o.requests == nil {
+			o.requests = map[string]bool{}
+		}
+		o.requests[e.request] = true
+	}
+	o.SoFar = o.SoFar.plus(*e.Usage)
 }
 
 // Words returns the answer, or all that the agent said in a run without one.

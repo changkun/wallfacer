@@ -96,6 +96,10 @@ type piUsage struct {
 	} `json:"cost"`
 }
 
+func (u piUsage) usage() Usage {
+	return Usage{InputTokens: u.Input, OutputTokens: u.Output, CacheReadTokens: u.CacheRead, CacheCreationTokens: u.CacheWrite, CostUSD: u.Cost.Total}
+}
+
 // piMessage is the pi message envelope. Content is kept raw because its
 // shape varies by role: assistant content is an array of typed blocks, while
 // user content may be a plain string — decoding it eagerly into a typed slice
@@ -163,8 +167,8 @@ func (piHarness) Events(raw []byte) []Event {
 	return nil
 }
 
-// piMessageEvents returns what the agent thinks and says in a message. The tools in it have
-// lines of their own.
+// piMessageEvents returns what the agent thinks and says in a message, and what the message
+// has used. The tools in it have lines of their own.
 func piMessageEvents(msg piMessage) []Event {
 	var events []Event
 	for _, block := range msg.blocks() {
@@ -174,6 +178,9 @@ func piMessageEvents(msg piMessage) []Event {
 		case block.Type == "thinking" && block.Thinking != "":
 			events = append(events, Event{Kind: KindThinking, Text: block.Thinking, Model: msg.Model})
 		}
+	}
+	if msg.Usage != nil {
+		events = append(events, Event{Usage: new(msg.Usage.usage())})
 	}
 	return events
 }
@@ -198,12 +205,8 @@ func piResult(messages []piMessage) Event {
 			e.Kind, e.Text = KindError, cmp.Or(msg.Error, e.Text)
 		}
 		if u := msg.Usage; u != nil {
+			used = used.plus(u.usage())
 			e.Usage = &used
-			used.InputTokens += u.Input
-			used.OutputTokens += u.Output
-			used.CacheReadTokens += u.CacheRead
-			used.CacheCreationTokens += u.CacheWrite
-			used.CostUSD += u.Cost.Total
 		}
 	}
 	return e

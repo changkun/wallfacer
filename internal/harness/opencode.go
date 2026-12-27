@@ -76,6 +76,13 @@ type openCodeTokens struct {
 	} `json:"cache"`
 }
 
+func (t *openCodeTokens) usage(cost float64) *Usage {
+	if t == nil {
+		return &Usage{CostUSD: cost}
+	}
+	return &Usage{InputTokens: t.Input, OutputTokens: t.Output, CacheReadTokens: t.Cache.Read, CacheCreationTokens: t.Cache.Write, CostUSD: cost}
+}
+
 // openCodeToolState is the state object on a tool part. emit("tool_use") fires
 // once the tool has completed or errored, so status is "completed" / "error"
 // in practice; pending/running are handled defensively for schema drift.
@@ -93,6 +100,8 @@ type openCodePart struct {
 	Tool   string             `json:"tool"`
 	CallID string             `json:"callID"`
 	State  *openCodeToolState `json:"state"`
+	Cost   float64            `json:"cost"` // of a request to the model, on its end
+	Tokens *openCodeTokens    `json:"tokens"`
 }
 
 // openCodeError is the session error payload on an "error" event.
@@ -133,6 +142,8 @@ func (openCodeHarness) Events(raw []byte) []Event {
 	case "step_start":
 		// No line begins a run, and each request to the model begins with this one.
 		return []Event{e}
+	case "step_finish":
+		e.Usage = part.Tokens.usage(part.Cost)
 	case "text":
 		e.Kind, e.Text = KindAssistantText, part.Text
 	case "reasoning":
@@ -156,11 +167,7 @@ func (openCodeHarness) Events(raw []byte) []Event {
 			e.Kind = KindError
 		}
 		if line.Usage != nil || line.Cost != 0 {
-			e.Usage = &Usage{CostUSD: line.Cost}
-		}
-		if u := line.Usage; u != nil {
-			e.Usage.InputTokens, e.Usage.OutputTokens = u.Input, u.Output
-			e.Usage.CacheReadTokens, e.Usage.CacheCreationTokens = u.Cache.Read, u.Cache.Write
+			e.Usage = line.Usage.usage(line.Cost)
 		}
 	}
 	return []Event{e}

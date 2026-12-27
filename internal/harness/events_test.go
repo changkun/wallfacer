@@ -67,6 +67,7 @@ func TestPrograms(t *testing.T) {
 		}, Output{
 			SessionID: "5b0c7a52-9d0e-4c1b-8f0a-7f6f3a1f2c11", StopReason: "end_turn", Model: "claude-opus-4-6[1m]",
 			Usage: Usage{InputTokens: 100, OutputTokens: 50, CacheReadTokens: 5, CacheCreationTokens: 10, CostUSD: 0.05},
+			SoFar: Usage{InputTokens: 100, OutputTokens: 50, CacheReadTokens: 5, CacheCreationTokens: 10}, // the cost comes at the end
 		}}},
 		Codex: {{"headless-run.ndjson", []string{
 			"system_init",
@@ -95,6 +96,7 @@ func TestPrograms(t *testing.T) {
 		}, Output{
 			SessionID: "ses_abc123", StopReason: "end_turn",
 			Usage: Usage{InputTokens: 1200, OutputTokens: 85, CacheReadTokens: 900, CacheCreationTokens: 300, CostUSD: 0.0042},
+			SoFar: Usage{InputTokens: 1200, OutputTokens: 85, CacheReadTokens: 900, CacheCreationTokens: 300, CostUSD: 0.0042},
 		}}, {"tool-calls.jsonl", []string{
 			"system_init",
 			`tool_end Bash {"command":"ls"}`,
@@ -105,6 +107,7 @@ func TestPrograms(t *testing.T) {
 		}, Output{
 			SessionID: "ses_tools", StopReason: "end_turn",
 			Usage: Usage{InputTokens: 540, OutputTokens: 40, CostUSD: 0.0011},
+			SoFar: Usage{InputTokens: 540, OutputTokens: 40, CostUSD: 0.0011},
 		}}},
 		Pi: {{"headless-run.ndjson", []string{
 			"system_init",
@@ -116,6 +119,7 @@ func TestPrograms(t *testing.T) {
 		}, Output{
 			SessionID: "7f1c0e2a-3b4d-4a5e-9c6f-1a2b3c4d5e6f", StopReason: "stop", Model: "claude-sonnet-4-5",
 			Usage: Usage{InputTokens: 2520, OutputTokens: 98, CacheReadTokens: 1200, CacheCreationTokens: 12},
+			SoFar: Usage{InputTokens: 2520, OutputTokens: 98, CacheReadTokens: 1200, CacheCreationTokens: 12},
 		}}},
 		Topos: {{"run.ndjson", []string{
 			"system_init",
@@ -129,6 +133,7 @@ func TestPrograms(t *testing.T) {
 		}, Output{
 			StopReason: "end_turn", Model: "claude-sonnet-4-6",
 			Usage: Usage{InputTokens: 30, OutputTokens: 8, CacheReadTokens: 7, CacheCreationTokens: 2, CostUSD: 0.0015},
+			SoFar: Usage{InputTokens: 30, OutputTokens: 8},
 		}}},
 	}
 	for _, id := range All() {
@@ -148,7 +153,7 @@ func TestPrograms(t *testing.T) {
 				if !got.Ended || got.Failed || got.Answer != got.Said[len(got.Said)-1] {
 					t.Errorf("ended %v, failed %v, answer %q", got.Ended, got.Failed, got.Answer)
 				}
-				if got.SessionID != r.want.SessionID || got.StopReason != r.want.StopReason || got.Model != r.want.Model || got.Usage != r.want.Usage {
+				if got.SessionID != r.want.SessionID || got.StopReason != r.want.StopReason || got.Model != r.want.Model || got.Usage != r.want.Usage || got.SoFar != r.want.SoFar {
 					t.Errorf("got  %+v\nwant %+v", got, r.want)
 				}
 			})

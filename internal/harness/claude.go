@@ -69,8 +69,10 @@ type claudeLine struct {
 	SessionID string `json:"session_id"`
 	Model     string `json:"model"` // of the run, on its first line
 	Message   *struct {
+		ID      string         `json:"id"`    // the same on the lines with the parts of one message
 		Model   string         `json:"model"` // that wrote the message, which may be the one of a helper
 		Content jsontext.Value `json:"content"`
+		Usage   *claudeUsage   `json:"usage"`
 	} `json:"message"`
 
 	Result       string       `json:"result"`
@@ -102,6 +104,13 @@ type claudeUsage struct {
 	CacheReadInputTokens     int `json:"cache_read_input_tokens"`
 }
 
+func (u claudeUsage) usage() Usage {
+	return Usage{
+		InputTokens: u.InputTokens, OutputTokens: u.OutputTokens,
+		CacheReadTokens: u.CacheReadInputTokens, CacheCreationTokens: u.CacheCreationInputTokens,
+	}
+}
+
 // Events implements [Harness].
 func (claudeHarness) Events(raw []byte) []Event {
 	var line claudeLine
@@ -120,7 +129,11 @@ func (claudeHarness) Events(raw []byte) []Event {
 			return []Event{about}
 		}
 		about.Model = line.Message.Model
-		return claudeMessage(about, line.Message.Content)
+		events := claudeMessage(about, line.Message.Content)
+		if used := line.Message.Usage; used != nil {
+			events = append(events, Event{Usage: new(used.usage()), request: line.Message.ID})
+		}
+		return events
 	case "", "result":
 		return []Event{claudeResult(line)}
 	default:
@@ -199,12 +212,13 @@ func claudeResult(line claudeLine) Event {
 	}
 	e.StopReason, e.Subtype = line.StopReason, line.Subtype
 	e.Text = cmp.Or(line.Result, strings.Join(line.Errors, "\n"))
-	if line.Usage != nil || line.TotalCostUSD != 0 {
-		e.Usage = &Usage{CostUSD: line.TotalCostUSD}
+	if line.Usage != nil {
+		e.Usage = new(line.Usage.usage())
+	} else if line.TotalCostUSD != 0 {
+		e.Usage = &Usage{}
 	}
-	if u := line.Usage; u != nil {
-		e.Usage.InputTokens, e.Usage.OutputTokens = u.InputTokens, u.OutputTokens
-		e.Usage.CacheReadTokens, e.Usage.CacheCreationTokens = u.CacheReadInputTokens, u.CacheCreationInputTokens
+	if e.Usage != nil {
+		e.Usage.CostUSD = line.TotalCostUSD
 	}
 	return e
 }
