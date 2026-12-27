@@ -3,7 +3,7 @@
 
 // Package gitremote talks to the remote of a repository, which is always origin,
 // with the person's own git credentials. Nothing here asks for a password, and
-// nothing forces.
+// nothing overwrites what somebody has pushed.
 package gitremote
 
 import (
@@ -59,12 +59,31 @@ func Fetch(ctx context.Context, dir string, refs ...string) error {
 	return err
 }
 
-// CanRead fails unless the remote lets the person read it now.
-func CanRead(ctx context.Context, dir string) error {
+// Refs returns the commits of the refs that the remote has under a prefix, such as
+// "refs/heads/", by the rest of their names. It fails unless the remote lets the person
+// read it now, so it also answers whether they can when there are no such refs.
+func Refs(ctx context.Context, dir, prefix string) (map[string]string, error) {
 	ctx, cancel := context.WithTimeoutCause(ctx, askLimit, errLimit)
 	defer cancel()
-	_, _, err := git(ctx, dir, "ls-remote", "--quiet", "origin", "HEAD")
-	return err
+	out, _, err := git(ctx, dir, "ls-remote", "--quiet", "origin", prefix+"*")
+	if err != nil {
+		return nil, err
+	}
+	refs := map[string]string{}
+	for line := range strings.Lines(out) {
+		commit, ref, _ := strings.Cut(strings.TrimSpace(line), "\t")
+		if name, ok := strings.CutPrefix(ref, prefix); ok {
+			refs[name] = commit
+		}
+	}
+	return refs, nil
+}
+
+// Replace has a ref of the remote that no person works on name another commit. It is
+// refused with a [Refused] that has Moved unless the ref names the commit was, or
+// does not exist when that is empty. With an empty commit the ref is removed.
+func Replace(ctx context.Context, dir, ref, was, commit string) error {
+	return push(ctx, dir, "--force-with-lease="+ref+":"+was, commit+":"+ref)
 }
 
 // HasTag reports whether the remote has tag now.
@@ -90,7 +109,11 @@ func (e *Refused) Error() string { return "the remote refused the push: " + e.Ou
 // Push sends refspecs, such as "<commit>:refs/heads/main". A remote that does not
 // take one of them answers with a [Refused].
 func Push(ctx context.Context, dir string, refspecs ...string) error {
-	out, said, err := git(ctx, dir, append([]string{"push", "--porcelain", "origin"}, refspecs...)...)
+	return push(ctx, dir, refspecs...)
+}
+
+func push(ctx context.Context, dir string, args ...string) error {
+	out, said, err := git(ctx, dir, append([]string{"push", "--porcelain", "origin"}, args...)...)
 	if err == nil {
 		return nil
 	}
@@ -108,7 +131,7 @@ func refusal(line, said string) *Refused {
 	reason = strings.TrimSpace("[" + reason)
 	refused := &Refused{Output: strings.TrimSpace(reason + "\n" + said)}
 	switch {
-	case strings.Contains(reason, "fetch first"), strings.Contains(reason, "non-fast-forward"),
+	case strings.Contains(reason, "fetch first"), strings.Contains(reason, "non-fast-forward"), strings.Contains(reason, "stale info"),
 		// Somebody else pushed between the remote's answer and its write.
 		strings.Contains(reason, "cannot lock ref"), strings.Contains(reason, "failed to update ref"),
 		strings.Contains(reason, "incorrect old value"):

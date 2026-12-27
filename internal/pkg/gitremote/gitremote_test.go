@@ -5,6 +5,7 @@ package gitremote_test
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -37,25 +38,55 @@ func withRemote(t *testing.T) (repo, remote string) {
 	return repo, remote
 }
 
-func TestCanRead(t *testing.T) {
+func TestRefs(t *testing.T) {
 	repo, remote := withRemote(t)
-	if err := gitremote.CanRead(t.Context(), repo); err != nil {
-		t.Errorf("a remote that can be read: %v", err)
+	refs, err := gitremote.Refs(t.Context(), repo, "refs/heads/")
+	if want := map[string]string{"main": git(t, repo, "rev-parse", "HEAD")}; err != nil || !maps.Equal(refs, want) {
+		t.Errorf("refs = %v, %v, want %v", refs, err, want)
 	}
 	empty := t.TempDir()
 	git(t, empty, "init", "-q", "--bare")
 	git(t, repo, "remote", "set-url", "origin", empty)
-	if err := gitremote.CanRead(t.Context(), repo); err != nil {
-		t.Errorf("one without a commit: %v", err)
+	if refs, err := gitremote.Refs(t.Context(), repo, "refs/heads/"); err != nil || len(refs) > 0 {
+		t.Errorf("of one without a commit: %v, %v", refs, err)
 	}
 	git(t, repo, "remote", "set-url", "origin", remote+"-of-others")
-	if err := gitremote.CanRead(t.Context(), repo); err == nil {
+	if _, err := gitremote.Refs(t.Context(), repo, "refs/heads/"); err == nil {
 		t.Error("one that is not there can be read")
 	}
 	git(t, repo, "remote", "remove", "origin")
-	if err := gitremote.CanRead(t.Context(), repo); err == nil {
+	if _, err := gitremote.Refs(t.Context(), repo, "refs/heads/"); err == nil {
 		t.Error("a repository without a remote can be read")
 	}
+}
+
+func TestReplace(t *testing.T) {
+	repo, _ := withRemote(t)
+	const ref = "refs/of-the-program/a"
+	first := git(t, repo, "rev-parse", "HEAD")
+	second := git(t, repo, "commit-tree", first+"^{tree}", "-m", "no child of the first")
+	is := func(want string) {
+		t.Helper()
+		if refs, err := gitremote.Refs(t.Context(), repo, "refs/of-the-program/"); err != nil || refs["a"] != want {
+			t.Fatalf("the ref names %q, %v, want %q", refs["a"], err, want)
+		}
+	}
+	for _, step := range []struct{ was, commit string }{{"", first}, {first, second}, {second, ""}} {
+		if err := gitremote.Replace(t.Context(), repo, ref, step.was, step.commit); err != nil {
+			t.Fatal(err)
+		}
+		is(step.commit)
+	}
+	if err := gitremote.Replace(t.Context(), repo, ref, "", second); err != nil {
+		t.Fatal(err)
+	}
+	for _, was := range []string{"", first} {
+		err := gitremote.Replace(t.Context(), repo, ref, was, first)
+		if refused, ok := errors.AsType[*gitremote.Refused](err); !ok || !refused.Moved {
+			t.Errorf("a ref that is another one than %q was replaced: %v", was, err)
+		}
+	}
+	is(second)
 }
 
 func TestPushOntoAMovedBranch(t *testing.T) {

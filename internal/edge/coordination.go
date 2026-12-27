@@ -17,11 +17,11 @@ import (
 	"latere.ai/x/pkg/authkit/cli"
 	"latere.ai/x/pkg/authkit/oidc"
 
+	"latere.ai/x/wallfacer/internal/boardkey"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/coordinator/client"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/speccomment"
 	"latere.ai/x/wallfacer/internal/workspace"
 
@@ -116,7 +116,10 @@ func startCoordination(ctx context.Context, loop func(func(context.Context)), h 
 		logger.Main.Warn("coordination: instance id unavailable; connector disabled", "err", err)
 		return gate
 	}
-	gate.reads = &readable{workspaces: wsMgr.ListWorkspaces, ask: gitremote.CanRead}
+	gate.reads = &readable{workspaces: wsMgr.ListWorkspaces, ask: func(ctx context.Context, folder string) error {
+		_, err := boardkey.Find(ctx, folder)
+		return err
+	}}
 	begun, begunToRead := make(chan struct{}, 1), make(chan struct{}, 1)
 	var connector *client.Connector
 	connector = client.NewConnector(client.Config{

@@ -49,16 +49,44 @@ func Command(t testing.TB, dir, script string) string {
 }
 
 // AtHost gives the repository dir an address at a host, such as
-// "git@example.com:acme/app.git". The host is a function of the shell in the place of ssh, so
-// nothing leaves the computer. It has what is in dir, or lets nobody read it.
+// "git@example.com:acme/app.git", where it can be read and written, or not even read. The
+// host has what is in dir.
 func AtHost(t testing.TB, dir, address string, readable bool) {
 	t.Helper()
-	host := "echo 'ERROR: Repository not found.' >&2; return 1"
+	access := Nothing
 	if readable {
-		host = "git upload-pack '" + filepath.ToSlash(dir) + "'"
+		access = Write
 	}
-	git(t, dir, "remote", "add", "origin", address)
-	git(t, dir, "config", "core.sshCommand", "f() { "+host+"; }; f")
+	Behind(t, dir, address, dir, access)
+}
+
+// Access is what a host lets the person of a repository do.
+type Access int
+
+// The kinds of access.
+const (
+	Nothing Access = iota
+	Read
+	Write
+)
+
+// Behind gives the repository dir an address at a host, which has what is in the repository
+// host. It can be called again when the access changes. The host is a function of the shell
+// in the place of ssh, so nothing leaves the computer.
+func Behind(t testing.TB, dir, address, host string, access Access) {
+	t.Helper()
+	const no = "echo 'ERROR: Repository not found.' >&2; return 1"
+	read, write := no, no
+	if access >= Read {
+		read = "git upload-pack '" + filepath.ToSlash(host) + "'"
+	}
+	if access >= Write {
+		write = "git receive-pack '" + filepath.ToSlash(host) + "'"
+	}
+	git(t, dir, "config", "remote.origin.url", address)
+	git(t, dir, "config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")
+	// The second argument is what git runs at the host.
+	git(t, dir, "config", "core.sshCommand", "f() { case \"$2\" in git-receive-pack*) "+write+";; *) "+read+";; esac; }; f")
 	git(t, dir, "config", "ssh.variant", "simple") // else git asks the function which ssh it is
 }
 
