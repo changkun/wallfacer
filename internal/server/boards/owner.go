@@ -59,7 +59,7 @@ func (t tx) take(ctx context.Context, k *task, may bool) error {
 		return nil
 	case !may:
 		return ErrTaken
-	case k.Status == teamboard.Done || k.Status == teamboard.Cancelled:
+	case k.isOver():
 		return ErrAtWork
 	}
 	from := k.Owner
@@ -101,7 +101,7 @@ func (t tx) giveBack(ctx context.Context, k *task, change teamboard.OwnerChange)
 		return ErrNotYours
 	case k.Computer != "" && k.Computer != t.Computer:
 		return ErrElsewhere
-	case k.Status == teamboard.Done || k.Status == teamboard.Cancelled:
+	case k.isOver():
 		return ErrAtWork
 	}
 	if len(change.Work) > 0 {
@@ -143,9 +143,9 @@ func (t tx) carry(k *task, isCarried bool) error {
 
 // Report takes how a task stands from the computer that works on it.
 func (b *Boards) Report(ctx context.Context, c Caller, board, id string, stands teamboard.Standing) error {
-	stands, err := cleanStanding(stands)
-	if err != nil {
-		return err
+	stands, ok := stands.Cleaned()
+	if !ok {
+		return ErrInvalid
 	}
 	return b.onTask(ctx, c, board, id, func(t tx, _ *seenBoard, k *task) error {
 		if k.Owner != c.Person || k.Computer == "" || k.Computer != c.Computer {
@@ -168,27 +168,11 @@ func (b *Boards) Report(ctx context.Context, c Caller, board, id string, stands 
 	})
 }
 
+func (k *task) isOver() bool { return teamboard.Standing{Status: k.Status}.IsOver() }
+
 func (k *task) stand(s teamboard.Standing, now time.Time) {
 	k.Status, k.Since, k.NeedsPerson, k.Pulls, k.Leaves = s.Status, s.Since, s.NeedsPerson, s.Pulls, never
-	if s.Status == teamboard.Done || s.Status == teamboard.Cancelled {
+	if s.IsOver() {
 		k.Leaves, k.Work = now.Add(overIsNews), ""
 	}
-}
-
-const mostPulls = 20
-
-var statuses = []string{
-	teamboard.Backlog, teamboard.InProgress, teamboard.Waiting, teamboard.Committing, teamboard.Done, teamboard.Failed, teamboard.Cancelled,
-}
-
-// cleanStanding checks what a computer says before others see it: an address could be a
-// script.
-func cleanStanding(s teamboard.Standing) (teamboard.Standing, error) {
-	if !slices.Contains(statuses, s.Status) {
-		return teamboard.Standing{}, ErrInvalid
-	}
-	pulls := slices.DeleteFunc(slices.Clone(s.Pulls), func(address string) bool { return !strings.HasPrefix(address, "https://") })
-	s.Pulls = append([]string{}, pulls[:min(len(pulls), mostPulls)]...)
-	s.Since = s.Since.UTC().Truncate(time.Microsecond)
-	return s, nil
 }

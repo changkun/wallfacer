@@ -300,14 +300,3 @@ const (
 	FrameNews = "boards"
 	FrameKeys = "board-keys"
 )
-
-// What people can write at most, in letters.
-const (
-	LongestName    = 80
-	LongestTitle   = 200
-	LongestText    = 50_000
-	LongestMessage = 2_000
-	LongestTag     = 50
-	MostTags       = 20
-	MostNeeds      = 50
-)

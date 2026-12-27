@@ -51,9 +51,9 @@ func withLatere(coord *coordinator.Coordinator) http.Handler {
 	return latere.Auth(webValidator(), failure.SignInRequired.Answer, http.HandlerFunc(coord.HandleWS))
 }
 
-// withOwnToken connects the instances that joined this server, by the token they
+// Connect returns what connects the instances that joined this server, by the token they
 // got here. Any other token is for others to judge.
-func (s *Server) withOwnToken(coord *coordinator.Coordinator, others http.Handler) http.Handler {
+func (s *Server) Connect(coord *coordinator.Coordinator, others http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		joined, err := s.edge(r)
 		if errors.Is(err, directory.ErrNotFound) {

@@ -173,9 +173,9 @@ func (b *Boards) Task(ctx context.Context, c Caller, board, id string) (d teambo
 
 // Write puts a new task on a board, at the end of the backlog.
 func (b *Boards) Write(ctx context.Context, c Caller, board string, n teamboard.NewTask) (teamboard.Task, error) {
-	text, err := cleanText(n.Text)
-	if err != nil {
-		return teamboard.Task{}, err
+	text, ok := n.Text.Cleaned()
+	if !ok {
+		return teamboard.Task{}, ErrText
 	}
 	stands := teamboard.Standing{Status: teamboard.Backlog, Pulls: []string{}}
 	// Only the computer that has a task can say which one it is and how it stands.
@@ -183,12 +183,12 @@ func (b *Boards) Write(ctx context.Context, c Caller, board string, n teamboard.
 		if uuid.Validate(n.ID) != nil || c.Computer == "" || !n.Mine || n.Standing == nil {
 			return teamboard.Task{}, ErrInvalid
 		}
-		if stands, err = cleanStanding(*n.Standing); err != nil {
-			return teamboard.Task{}, err
+		if stands, ok = n.Standing.Cleaned(); !ok {
+			return teamboard.Task{}, ErrInvalid
 		}
 	}
 	var made task
-	err = b.onBoard(ctx, c, board, func(t tx, at *seenBoard) error {
+	err := b.onBoard(ctx, c, board, func(t tx, at *seenBoard) error {
 		all, err := tasks.Find(ctx, t, "board", board)
 		if err != nil {
 			return err
@@ -250,12 +250,12 @@ func (k *task) write(text teamboard.Text) {
 // Edit changes what a person wrote. Everybody can while nobody works on the task, and its
 // owner always.
 func (b *Boards) Edit(ctx context.Context, c Caller, board, id string, change teamboard.TextChange) (teamboard.Task, error) {
-	text, err := cleanText(change.Text)
-	if err != nil {
-		return teamboard.Task{}, err
+	text, ok := change.Text.Cleaned()
+	if !ok {
+		return teamboard.Task{}, ErrText
 	}
 	var changed task
-	err = b.onTask(ctx, c, board, id, func(t tx, _ *seenBoard, k *task) error {
+	err := b.onTask(ctx, c, board, id, func(t tx, _ *seenBoard, k *task) error {
 		if k.Status != teamboard.Backlog && k.Owner != c.Person {
 			return ErrAtWork
 		}
@@ -395,32 +395,6 @@ func (b *Boards) Say(ctx context.Context, c Caller, board, id, text string) erro
 		k.LastBy, k.LastAt = c.Person, t.now
 		return t.note(ctx, k, teamboard.Said, "", text)
 	})
-}
-
-// cleanText returns what somebody wrote as it is kept.
-func cleanText(w teamboard.Text) (teamboard.Text, error) {
-	w.Title, w.Text, w.Criteria = strings.Join(strings.Fields(w.Title), " "), strings.TrimSpace(w.Text), strings.TrimSpace(w.Criteria)
-	tags := []string{}
-	for _, tag := range w.Tags {
-		if tag = strings.TrimSpace(tag); tag != "" && !slices.Contains(tags, tag) {
-			tags = append(tags, tag)
-		}
-	}
-	w.Tags = tags
-	needs := slices.Clone(w.Needs)
-	slices.Sort(needs)
-	w.Needs = append([]string{}, slices.Compact(needs)...)
-	switch {
-	case w.Text == "",
-		utf8.RuneCountInString(w.Title) > teamboard.LongestTitle,
-		utf8.RuneCountInString(w.Text) > teamboard.LongestText,
-		utf8.RuneCountInString(w.Criteria) > teamboard.LongestText,
-		len(w.Tags) > teamboard.MostTags,
-		slices.ContainsFunc(w.Tags, func(tag string) bool { return utf8.RuneCountInString(tag) > teamboard.LongestTag }),
-		len(w.Needs) > teamboard.MostNeeds:
-		return teamboard.Text{}, ErrText
-	}
-	return w, nil
 }
 
 // checkNeeds refuses tasks that are not on the board, and those that wait for the one

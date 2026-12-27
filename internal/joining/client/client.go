@@ -14,6 +14,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"strings"
 	"time"
 
 	"latere.ai/x/pkg/httpjson"
@@ -46,26 +47,27 @@ var codes = map[string]error{
 	"join_over":          ErrLate,
 }
 
-// A refusal is any other failure of a server, in its own words for a person.
-type refusal struct {
-	status  int
-	message string
+// A Refusal is any other failure of a server, in its own words for a person.
+type Refusal struct {
+	Status  int
+	Code    string // what a program tells failures apart by
+	Message string
 }
 
-func (r *refusal) Error() string { return r.message }
+func (r *Refusal) Error() string { return r.Message }
 
 // passing reports whether a failure can be over in a moment: the server was not
 // reached, or had a fault.
 func passing(err error) bool {
-	if r, ok := errors.AsType[*refusal](err); ok {
-		return r.status >= http.StatusInternalServerError
+	if r, ok := errors.AsType[*Refusal](err); ok {
+		return r.Status >= http.StatusInternalServerError
 	}
 	return !errors.Is(err, ErrNoSignIn) && !errors.Is(err, ErrGone) && !errors.Is(err, ErrLate)
 }
 
 // Ask asks to join under a name.
 func (s Server) Ask(ctx context.Context, name string) (offer joining.Offer, err error) {
-	if err := s.send(ctx, http.MethodPost, "/api/edge/join", "", joining.Request{Name: name}, &offer); err != nil {
+	if err := s.Send(ctx, http.MethodPost, "/api/edge/join", "", joining.Request{Name: name}, &offer); err != nil {
 		return joining.Offer{}, err
 	}
 	if !page.MatchString(offer.Address) {
@@ -90,7 +92,7 @@ func (s Server) Await(ctx context.Context, offer joining.Offer) (grant joining.G
 	defer cancel()
 	err = wait.Until(within, askAgainAfter, func(ctx context.Context) (bool, error) {
 		grant = joining.Grant{}
-		err := s.send(ctx, http.MethodPost, "/api/edge/token", "", joining.Claim{Secret: offer.Secret}, &grant)
+		err := s.Send(ctx, http.MethodPost, "/api/edge/token", "", joining.Claim{Secret: offer.Secret}, &grant)
 		if err != nil && passing(err) {
 			return false, nil
 		}
@@ -104,7 +106,7 @@ func (s Server) Await(ctx context.Context, offer joining.Offer) (grant joining.G
 
 // Account returns whom the computer with a token acts for.
 func (s Server) Account(ctx context.Context, token string) (account joining.Account, err error) {
-	err = s.send(ctx, http.MethodGet, "/api/edge", token, nil, &account)
+	err = s.Send(ctx, http.MethodGet, "/api/edge", token, nil, &account)
 	return account, err
 }
 
@@ -112,7 +114,7 @@ func (s Server) Account(ctx context.Context, token string) (account joining.Acco
 // and false when nobody proposes it anything.
 func (s Server) Shipping(ctx context.Context, token string) (shipchoice.Shipping, bool, error) {
 	var answer shipchoice.OfOrganization
-	err := s.send(ctx, http.MethodGet, "/api/edge/shipping", token, nil, &answer)
+	err := s.Send(ctx, http.MethodGet, "/api/edge/shipping", token, nil, &answer)
 	if errors.Is(err, ErrNoSignIn) {
 		err = nil // a server from before there was such a proposal
 	}
@@ -127,7 +129,7 @@ func (s Server) Shipping(ctx context.Context, token string) (shipchoice.Shipping
 // Leave takes the computer with a token away from the server. It is no error
 // when it is gone already.
 func (s Server) Leave(ctx context.Context, token string) error {
-	if err := s.send(ctx, http.MethodDelete, "/api/edge", token, nil, nil); !errors.Is(err, ErrGone) {
+	if err := s.Send(ctx, http.MethodDelete, "/api/edge", token, nil, nil); !errors.Is(err, ErrGone) {
 		return err
 	}
 	return nil
@@ -141,12 +143,13 @@ var connection = &http.Client{
 	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 }
 
-// largestAnswer is more than any answer of a server needs.
-const largestAnswer = 64 << 10
+// largestAnswer is more than any answer of a server needs, which is that with all tasks
+// of a large board.
+const largestAnswer = 16 << 20
 
-// send makes a request with a body, if there is one, and reads the answer into
-// one that is not nil.
-func (s Server) send(ctx context.Context, method, path, token string, body, into any) error {
+// Send makes a request with a body, if there is one, and reads the answer into one that
+// is not nil. What the server refuses is a [Refusal], or one of the errors of this package.
+func (s Server) Send(ctx context.Context, method, path, token string, body, into any) error {
 	var text []byte
 	if body != nil {
 		var err error
@@ -154,23 +157,44 @@ func (s Server) send(ctx context.Context, method, path, token string, body, into
 			return err
 		}
 	}
-	req, err := http.NewRequestWithContext(ctx, method, string(s)+path, bytes.NewReader(text))
+	resp, answer, err := s.ask(ctx, method, path, token, text)
 	if err != nil {
 		return err
+	}
+	return s.read(resp, answer, into)
+}
+
+// Pass makes a request for a program that reads the answer itself, such as a page of the
+// console, and returns the answer as it is.
+func (s Server) Pass(ctx context.Context, method, path, token string, body []byte) (status int, answer []byte, err error) {
+	resp, answer, err := s.ask(ctx, method, path, token, body)
+	if err != nil {
+		return 0, nil, err
+	}
+	if len(answer) > 0 && !strings.HasPrefix(resp.Header.Get("Content-Type"), "application/json") {
+		return 0, nil, s.stranger(resp)
+	}
+	return resp.StatusCode, answer, nil
+}
+
+func (s Server) ask(ctx context.Context, method, path, token string, body []byte) (*http.Response, []byte, error) {
+	req, err := http.NewRequestWithContext(ctx, method, string(s)+path, bytes.NewReader(body))
+	if err != nil {
+		return nil, nil, err
 	}
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
 	resp, err := connection.Do(req)
 	if err != nil {
-		return fmt.Errorf("%s does not answer: %w", s, err)
+		return nil, nil, fmt.Errorf("%s does not answer: %w", s, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	answer, err := io.ReadAll(io.LimitReader(resp.Body, largestAnswer))
 	if err != nil {
-		return fmt.Errorf("%s does not answer: %w", s, err)
+		return nil, nil, fmt.Errorf("%s does not answer: %w", s, err)
 	}
-	return s.read(resp, answer, into)
+	return resp, answer, nil
 }
 
 func (s Server) read(resp *http.Response, answer []byte, into any) error {
@@ -183,7 +207,7 @@ func (s Server) read(resp *http.Response, answer []byte, into any) error {
 		if known, ok := codes[failed.Error.Code]; ok {
 			return known
 		}
-		return &refusal{status: resp.StatusCode, message: failed.Error.Message}
+		return &Refusal{Status: resp.StatusCode, Code: failed.Error.Code, Message: failed.Error.Message}
 	case resp.StatusCode >= http.StatusMultipleChoices:
 		return fmt.Errorf("%s leads to %s; use the address that it leads to", s, resp.Header.Get("Location"))
 	case into == nil:

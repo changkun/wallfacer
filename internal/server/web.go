@@ -76,7 +76,7 @@ func newMux(ctx context.Context, log *slog.Logger, how signIn, kept storage, ver
 			return nil, err
 		}
 		s.Mount(mux)
-		connect = s.withOwnToken(coord, connect)
+		connect = s.Connect(coord, connect)
 		if err := webserver.Mount(mux, console, func(*http.Request) webserver.Settings {
 			return webserver.Settings{Server: true, Version: version}
 		}); err != nil {
