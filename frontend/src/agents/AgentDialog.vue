@@ -94,9 +94,6 @@ const mayLeave = () => !changed.value || dialog.confirm({
   title: 'Leave without saving?', message: lost,
   confirmLabel: 'Leave', cancelLabel: 'Go on editing', danger: true,
 });
-async function cancel() {
-  if (await mayLeave()) emit('close');
-}
 </script>
 
 <template>
@@ -116,37 +113,31 @@ async function cancel() {
           <label v-if="isNew">
             <span>Short name</span>
             <input v-model.trim="form.slug" type="text" class="field" autocomplete="off" spellcheck="false" @input="named = true">
-            <small>Names its file, and cannot be changed later.</small>
+            <small>Cannot be changed later</small>
           </label>
         </div>
         <label><span>What it does</span><input v-model="form.description" type="text" class="field" autocomplete="off"></label>
         <div class="agent-form__field">
           <span>Model</span>
           <ModelField v-model="model" label="Model" :none="OF_THE_TASK" />
-          <small>One that is chosen here is used in every task, whatever the task says.</small>
         </div>
         <div class="agent-form__field">
           <AppSwitch :on="form.folders" label="Works in the folders of the task" @change="form.folders = $event" />
-          <small>It can read and change the files there. Without them it gets an empty folder and can only answer.</small>
+          <small>Otherwise it can only answer</small>
         </div>
         <div class="agent-form__field">
           <span>Prompt</span>
           <MarkdownField v-model="form.prompt" :rows="9" small label="Prompt" />
-          <small>Comes before the text of the task, or before the answer of another agent. It can stay empty.</small>
         </div>
       </div>
     </LoadState>
     <template #foot>
       <p v-if="error" class="agent-error" role="alert">{{ error }}</p>
-      <p v-else-if="fleets.length && !isNew && !fixed" class="agent-uses">Used by {{ listed(fleets) }}. To delete it, remove it from there first.</p>
-      <template v-if="fixed">
-        <button type="button" class="btn ghost" @click="emit('close')">Close</button>
-        <button type="button" class="btn" @click="emit('copy')">Make a copy</button>
-      </template>
+      <p v-else-if="fleets.length && !isNew && !fixed" class="agent-uses">Used by {{ listed(fleets) }}</p>
+      <button v-if="fixed" type="button" class="btn" @click="emit('copy')">Make a copy</button>
       <template v-else>
         <button v-if="!isNew && agent.data.value" type="button" class="btn ghost danger" :disabled="busy || !!fleets.length" @click="remove">Delete</button>
         <button v-if="!isNew && agent.data.value" type="button" class="btn ghost" :disabled="busy || changed" :title="changed ? 'Save or leave out the changes first' : undefined" @click="emit('copy')">Make a copy</button>
-        <button type="button" class="btn ghost" @click="cancel">Cancel</button>
         <button type="button" class="btn" :disabled="!!problem || busy || agent.data.value === undefined || (!isNew && !changed)" :title="problem" @click="save">{{ saving.busy() ? 'Saving…' : isNew ? 'Add the agent' : 'Save' }}</button>
       </template>
     </template>

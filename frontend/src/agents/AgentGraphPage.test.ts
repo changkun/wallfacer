@@ -74,12 +74,11 @@ test('files that could not be used are named with the reason', async () => {
 test('the fleet that is shown is in the address', async () => {
   const { router } = await open('/agent-graph?fleet=team');
   expect(control(/^Team/).getAttribute('aria-current')).toBe('true');
-  expect(text()).toContain('up to 4 times in a row. The task then waits for your review.');
-  expect(text()).toContain('The agents run inside Wallfacer');
+  expect(text()).toContain('up to 4 times in a row.');
+  expect(text()).toContain('The agents need an API key for Claude');
   await press(/^Review twice/);
   expect(router.currentRoute.value.query.fleet).toBe('review-twice');
-  expect(text()).toContain('those side by side at the same time');
-  expect(text()).toContain('waits for your review');
+  expect(text()).toContain('Those side by side work at the same time.');
 });
 
 test('a fleet that is gone is said to be gone', async () => {
@@ -124,9 +123,9 @@ test('a fleet goes back to a fixed order for good', async () => {
   expect(server.sent('PUT /api/flows/team')[0]).toMatchObject({ agentic: false, dynamic: false });
 });
 
-test('a fixed order that still runs inside Wallfacer says so and is mended by saving it', async () => {
+test('a fixed order that still runs inside Wallfacer is mended by saving it', async () => {
   const { server } = await open('/agent-graph?fleet=team', { 'GET /api/flows': [{ ...TEAM, dynamic: false }] });
-  expect(text()).toContain('but not search the web. Edit and save it');
+  expect(text()).toContain('cannot search the web');
   await press('Edit');
   await press('Save');
   expect(server.sent('PUT /api/flows/team')[0]).toMatchObject({ agentic: false, dynamic: false });
@@ -208,9 +207,9 @@ test('a built-in agent is only shown, and a copy of it can be changed', async ()
 test('an agent that a fleet uses names the fleets instead of being deleted', async () => {
   await open('/agent-graph', { 'DELETE /api/agents/spare': new Refusal(409, 'A fleet uses this agent.', 'agent_in_use', { flows: ['Nightly', 'Weekly'] }) });
   await press(/^Pathfinder/);
-  expect(text()).toContain('Used by “Review twice” and “Team”.');
+  expect(text()).toContain('Used by “Review twice” and “Team”');
   expect(control('Delete')).toHaveProperty('disabled', true);
-  await press('Cancel');
+  await press('Close');
   await press(/^Spare/);
   await press('Delete');
   await answer(true);
@@ -221,7 +220,7 @@ test('a changed agent is not closed without a question', async () => {
   await open();
   await press(/^Pathfinder/);
   await fill(field('Prompt'), 'Look twice.');
-  await press('Cancel');
+  await press('Close');
   await answer(false);
   expect(textIn(field('Prompt'))).toBe('Look twice.');
 });

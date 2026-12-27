@@ -36,7 +36,7 @@ function onDrag(e: DragEvent, slug: string) {
     </div>
     <ul>
       <li v-for="agent in found" :key="agent.slug" :draggable="draggable" @dragstart="onDrag($event, agent.slug)">
-        <button type="button" @click="emit('open', agent.slug)">
+        <button type="button" :title="agent.description" @click="emit('open', agent.slug)">
           <span class="agents__name">{{ agent.title || agent.slug }}</span>
           <span class="agents__kind">{{ about(agent) }}</span>
           <span v-if="agent.description" class="agents__about">{{ agent.description }}</span>
@@ -101,8 +101,10 @@ function onDrag(e: DragEvent, slug: string) {
 }
 .agents__about {
   grid-column: 1 / -1;
+  overflow: hidden;
   line-height: 1.4;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .agents__none {
   margin: 0;

@@ -65,7 +65,7 @@ defineExpose({ mayLeave });
       <label v-if="draft.isNew">
         <span>Short name</span>
         <input v-model.trim="draft.slug" type="text" class="field" autocomplete="off" spellcheck="false" @input="named = true">
-        <small>Names its file, and cannot be changed later.</small>
+        <small>Cannot be changed later</small>
       </label>
     </div>
     <label><span>Description</span><input v-model="draft.description" type="text" class="field" autocomplete="off"></label>
@@ -75,8 +75,7 @@ defineExpose({ mayLeave });
     </div>
     <label v-if="draft.how === 'mesh'" class="fleet-editor__depth">
       <span>Handoffs in a row</span>
-      <input v-model.number="draft.depth" type="number" min="0" step="1" class="field">
-      <small>How often work can be handed on. 0 is the usual number, 3.</small>
+      <input v-model.number="draft.depth" type="number" min="1" step="1" class="field">
     </label>
     <p v-if="draft.how !== 'sequence'" class="fleet-editor__note">{{ INSIDE }}</p>
 

@@ -25,6 +25,9 @@ export interface Step {
   from: string;
 }
 
+/** How often work can be handed on in a fleet that does not say it. */
+export const DEFAULT_DEPTH = 3;
+
 export interface FleetDraft {
   slug: string;
   name: string;
@@ -33,7 +36,7 @@ export interface FleetDraft {
   /** A fixed order that is stored to run inside the server; saving it ends that. */
   inside: boolean;
   how: Coordination;
-  /** How often work can be handed on; 0 for the default of the server. */
+  /** How often in a row work can be handed on. */
   depth: number;
   stages: Step[][];
 }
@@ -55,13 +58,13 @@ export function stagesOf(steps: readonly FlowStep[] | null | undefined): Step[][
 }
 
 export function newFleet(): FleetDraft {
-  return { slug: '', name: '', description: '', isNew: true, inside: false, how: 'sequence', depth: 0, stages: [] };
+  return { slug: '', name: '', description: '', isNew: true, inside: false, how: 'sequence', depth: DEFAULT_DEPTH, stages: [] };
 }
 
 export function draftOf(flow: Flow): FleetDraft {
   return {
     slug: flow.slug, name: flow.name, description: flow.description ?? '', isNew: false, inside: !!flow.agentic && !flow.dynamic,
-    how: coordinationOf(flow), depth: flow.max_handoff_depth ?? 0, stages: stagesOf(flow.steps),
+    how: coordinationOf(flow), depth: flow.max_handoff_depth || DEFAULT_DEPTH, stages: stagesOf(flow.steps),
   };
 }
 
@@ -76,7 +79,7 @@ export function bodyOf(draft: FleetDraft) {
     slug: draft.slug, name: draft.name.trim(), description: draft.description.trim(),
     // Only a fleet that plans itself runs inside the server, where nothing waits for review.
     agentic: planned, dynamic: planned, topology: draft.how === 'mesh' ? 'mesh' : 'orchestrator-worker',
-    max_handoff_depth: draft.how === 'mesh' ? draft.depth || 0 : 0,
+    max_handoff_depth: draft.how === 'mesh' ? draft.depth : 0,
     steps: draft.stages.flatMap((stage) => stage.map((step) => ({
       agent_slug: step.agent, optional: step.optional,
       input_from: sourcesFor(draft.stages, step.agent).some((s) => s.agent === step.from) ? step.from : '',
@@ -93,7 +96,7 @@ export function problemOf(draft: FleetDraft, taken: ReadonlySet<string>): string
   if (!steps.length) return 'Add at least one agent.';
   const missing = steps.find((s) => !s.name);
   if (missing) return `There is no agent “${missing.agent}” any more. Remove it from the fleet.`;
-  return draft.how === 'mesh' && (draft.depth < 0 || !Number.isInteger(draft.depth || 0)) ? 'The number of handoffs is a whole number from 0.' : '';
+  return draft.how === 'mesh' && !(draft.depth > 0 && Number.isInteger(draft.depth)) ? 'The number of handoffs is a whole number from 1.' : '';
 }
 
 const stageOf = (stages: Step[][], agent: string) => stages.findIndex((stage) => stage.some((s) => s.agent === agent));

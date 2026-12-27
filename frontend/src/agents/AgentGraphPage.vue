@@ -66,7 +66,7 @@ async function agentSaved() {
 </script>
 
 <template>
-  <PageFrame title="Agents" description="An agent is a prompt, and the model that follows it. A fleet is the agents that work on a task, and how they share the work." width="full">
+  <PageFrame title="Agents" width="full">
     <template #actions>
       <button v-if="!draft" type="button" class="btn" :disabled="!all.data.value" @click="draft = newFleet()"><AppIcon name="add" :size="13" /> New fleet</button>
     </template>

@@ -72,12 +72,11 @@ function onDrop(e: DragEvent) {
         <button type="button" class="icon-btn sm danger" :aria-label="`Remove ${nameOf(row.step)}`" title="Remove" @click="stages = removed(stages, row.step.agent)"><AppIcon name="close" :size="14" /></button>
       </li>
     </ol>
-    <p v-else class="steps__none">No agents yet. Add one here, or drag it from the list of agents.</p>
+    <p v-else class="steps__none">No agents yet. Add one, or drag it here from the list.</p>
     <AppMenu
       :items="addable.map((a) => ({ id: a.slug, label: a.title || a.slug, hint: a.description }))" label="Add an agent" align="start" button-class="btn quiet"
       :disabled="!addable.length" @select="add"
     ><AppIcon name="add" :size="12" /> Add an agent</AppMenu>
-    <span v-if="!addable.length" class="steps__all">Every agent is in this fleet.</span>
   </div>
 </template>
 

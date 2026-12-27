@@ -15,7 +15,7 @@ import AppSelect from '../ui/AppSelect.vue';
 import { useDialogStore } from '../ui/dialog';
 import { useResource } from '../ui/resource';
 import FleetDrawing from './FleetDrawing.vue';
-import { INSIDE, noteOf, whatItDoes } from './fleetText';
+import { INSIDE, whatItDoes } from './fleetText';
 import { coordinationOf, stagesOf } from './flowDraft';
 
 const props = defineProps<{ fleet: Flow }>();
@@ -68,8 +68,8 @@ async function remove() {
     <p v-if="missing.length" class="fleet__warning" role="alert">
       <AppIcon name="alert" :size="14" /> This fleet names {{ missing.length > 1 ? 'agents that do' : 'an agent that does' }} not exist: {{ missing.join(', ') }}. Tasks that use it fail until you edit it.
     </p>
-    <p class="fleet__about">{{ whatItDoes(fleet) }}</p>
-    <p v-if="inside" class="fleet__about">{{ INSIDE }}<template v-if="how === 'sequence'"> Edit and save it, and its agents run like those of other fleets in a fixed order, each on its own model.</template></p>
+    <p v-if="whatItDoes(fleet)" class="fleet__about">{{ whatItDoes(fleet) }}</p>
+    <p v-if="inside" class="fleet__about">{{ INSIDE }}</p>
     <div v-if="runs.length" class="fleet__run">
       <span>Show a run</span>
       <AppSelect v-model="run" :options="choices" aria-label="Show a run" small />
@@ -78,7 +78,6 @@ async function remove() {
     <div class="fleet__drawing">
       <FleetDrawing :key="fleet.slug" :stages="stages" :how="how" :fleet="fleet.slug" :states="states" @open="emit('open-agent', $event)" />
     </div>
-    <p v-if="fleet.builtin && stages.flat().some((s) => noteOf(s, how))" class="fleet__hint">It stays as it is. To change something, make a copy and choose the copy for a task.</p>
   </section>
 </template>
 
