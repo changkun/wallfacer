@@ -22,7 +22,7 @@ const joining = useAction(async () => {
 
 <template>
   <NarrowPage title="Invitation">
-    <LoadState v-slot="{ value }" :of="invitation" failed="The invitation cannot be opened.">
+    <LoadState v-slot="{ value }" :of="invitation" :lines="2" failed="The invitation cannot be opened.">
       <p>
         {{ value.by }} invites you to the organization <strong>{{ value.organization }}</strong>.
         Its members will see your {{ profile.me?.email ? 'name and your email address' : 'name' }}.

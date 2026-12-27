@@ -37,7 +37,7 @@ watch(() => profile.me, (me) => { if (me) void router.replace(back.value); }, { 
     <template #top><BrandMark :size="44" /></template>
     <p v-if="problem" role="alert" class="signin-problem">{{ problem }}</p>
     <p v-if="why">{{ why }}</p>
-    <LoadState :of="services" failed="The ways to sign in could not be loaded." :is-empty="(list) => !list.length">
+    <LoadState :of="services" :lines="2" failed="The ways to sign in could not be loaded." :is-empty="(list) => !list.length">
       <template #default="{ value }">
         <a v-for="s in value" :key="s.id" class="btn ghost lg block" :href="address(s)">
           <AppIcon v-if="serviceIcon(s.id)" :name="serviceIcon(s.id)!" />Continue with {{ s.name }}

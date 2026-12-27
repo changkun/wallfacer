@@ -239,7 +239,7 @@ describe('the text of a task', () => {
     await openBoard(aView([task]), { [`GET ${AT}/app/tasks/parser`]: aDetail(task) }, at);
     await press('Edit', dialog());
     await fill(field('What is to be done'), 'Do it');
-    await press('Cancel');
+    await press('Close', dialog());
     expect(wordsOf(dialog())).toContain('Leave without saving?');
     await press('Go on writing');
     expect(textIn(field('What is to be done'))).toBe('Do it');

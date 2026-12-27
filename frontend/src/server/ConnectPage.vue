@@ -51,7 +51,7 @@ function look() {
     </form>
   </NarrowPage>
   <NarrowPage v-else title="Connect a computer">
-    <LoadState v-slot="{ value }" :of="computer" failed="The computer was not found.">
+    <LoadState v-slot="{ value }" :of="computer" :lines="2" failed="The computer was not found.">
       <template v-if="value">
         <dl class="connect-facts">
           <dt>Computer</dt><dd>{{ value.name }}</dd>
