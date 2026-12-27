@@ -118,7 +118,7 @@ func TestSomeColumnsOfATable(t *testing.T) {
 		ID   string `db:"id"`
 		Name string `db:"name"`
 	}
-	names := tables.Table[name]{Name: people.Name}
+	names := tables.Table[name](people)
 	each(t, func(t *testing.T, s tables.Store) {
 		ctx := t.Context()
 		ok(t, s.Change(ctx, func(x tables.Rows) error {

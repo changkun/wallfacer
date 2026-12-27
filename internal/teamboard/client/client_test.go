@@ -14,12 +14,11 @@ import (
 
 	"latere.ai/x/wallfacer/internal/boardkey"
 	"latere.ai/x/wallfacer/internal/coordinator"
+	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/server/servertest"
 	"latere.ai/x/wallfacer/internal/teamboard"
 	"latere.ai/x/wallfacer/internal/teamboard/client"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
-
-	joining "latere.ai/x/wallfacer/internal/joining/client"
 )
 
 const address = "git@example.com:acme/app.git"
@@ -215,7 +214,7 @@ func TestWhatGoesWithTheTasks(t *testing.T) {
 	}
 
 	note := uuid.NewString()
-	must(his.PutNote(ctx, id, note, teamboard.NoteChange{NoteText: teamboard.NoteText{Title: "Said", Text: "All"}}))(t)
+	must(his.PutNote(ctx, id, note, teamboard.NoteChange{Title: "Said", Text: "All"}))(t)
 	if all := must(hers.Notes(ctx, id))(t); len(all) != 1 || all[0] != (teamboard.NoteVersion{ID: note, Version: 1}) {
 		t.Errorf("the notes are %+v", all)
 	}

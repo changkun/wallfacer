@@ -12,7 +12,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/teamboard"
 )
 
@@ -61,9 +60,9 @@ func someFiles(n int) []teamboard.File {
 // The name of a file becomes one on the computers of the others.
 func TestText_CleanedFiles(t *testing.T) {
 	id := uuid.New()
-	named := teamboard.File{File: attachment.File{ID: id, Name: "../../a\\b.png", Size: -1}, Missing: true}
+	named := teamboard.File{ID: id, Name: "../../a\\b.png", Size: -1, Missing: true}
 	got, ok := teamboard.Text{Text: "a", Files: []teamboard.File{named, named}}.Cleaned()
-	want := []teamboard.File{{File: attachment.File{ID: id, Name: "b.png"}}}
+	want := []teamboard.File{{ID: id, Name: "b.png"}}
 	if !ok || !slices.Equal(got.Files, want) {
 		t.Errorf("got %+v, %v", got.Files, ok)
 	}

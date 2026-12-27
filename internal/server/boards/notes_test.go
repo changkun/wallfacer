@@ -20,7 +20,7 @@ import (
 func (b *team) share(c boards.Caller, text string) string {
 	b.Helper()
 	id := uuid.NewString()
-	_, err := b.PutNote(b.Context(), c, b.board, id, teamboard.NoteChange{NoteText: teamboard.NoteText{Text: text}})
+	_, err := b.PutNote(b.Context(), c, b.board, id, teamboard.NoteChange{Text: text})
 	b.ok(err)
 	return id
 }
@@ -105,7 +105,7 @@ func TestANoteIsTakenBack(t *testing.T) {
 		b.is(b.TakeNoteBack(ctx, b.bob, b.board, of["bob"]), boards.ErrNotFound)
 
 		// Who has shared it can share it again.
-		_, err = b.PutNote(ctx, b.bob, b.board, of["bob"], teamboard.NoteChange{NoteText: teamboard.NoteText{Text: "Again"}})
+		_, err = b.PutNote(ctx, b.bob, b.board, of["bob"], teamboard.NoteChange{Text: "Again"})
 		b.ok(err)
 	})
 }
@@ -121,7 +121,7 @@ func TestANoteOfAnotherBoard(t *testing.T) {
 		_, err = b.PutNote(ctx, b.ada, other, id, teamboard.NoteChange{Version: 1})
 		b.is(err, boards.ErrNotFound)
 		b.is(b.TakeNoteBack(ctx, b.ada, other, id), boards.ErrNotFound)
-		_, err = b.PutNote(ctx, b.ada, other, id, teamboard.NoteChange{NoteText: teamboard.NoteText{Text: "Another"}})
+		_, err = b.PutNote(ctx, b.ada, other, id, teamboard.NoteChange{Text: "Another"})
 		b.ok(err)
 		b.ok(b.TakeNoteBack(ctx, b.ada, other, id))
 		if n, err := b.Note(ctx, b.bob, b.board, id); err != nil || n.Text != "Of the app" {

@@ -79,7 +79,7 @@ func TestSharedBoard_ProjectsAndNotes(t *testing.T) {
 	note := at + "/notes/" + uuid.NewString()
 	text := teamboard.NoteText{Title: "Said", Text: strings.Repeat("語", teamboard.LongestNote)}
 	hers.ask("PUT", note, teamboard.NoteChange{NoteText: text}).ok()
-	if n := read[teamboard.Note](his.ask("GET", note, nil)); n.NoteText.Text != text.Text || n.SharedBy != ada.me().ID {
+	if n := read[teamboard.Note](his.ask("GET", note, nil)); n.Text != text.Text || n.SharedBy != ada.me().ID {
 		t.Errorf("the note of %s has %d bytes", n.SharedBy, len(n.Text))
 	}
 	if all := read[teamboard.NoteVersions](his.ask("GET", at+"/notes", nil)); len(all.Notes) != 1 {

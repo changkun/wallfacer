@@ -66,8 +66,8 @@ func TestAFileGoesWithATask(t *testing.T) {
 		}
 
 		// What the server says about a file is what it has. The text only names it.
-		absent := teamboard.File{File: attachment.File{ID: uuid.New(), Name: "film.mp4", Size: 1 << 40}}
-		said := teamboard.File{File: attachment.File{ID: picture.ID, Name: "the picture.png", Type: "text/html", Size: 1}, Missing: true}
+		absent := teamboard.File{ID: uuid.New(), Name: "film.mp4", Size: 1 << 40}
+		said := teamboard.File{ID: picture.ID, Name: "the picture.png", Type: "text/html", Size: 1, Missing: true}
 		k, err := b.Write(ctx, b.ada, b.board, teamboard.NewTask{Text: teamboard.Text{Text: "As in the picture", Files: []teamboard.File{said, absent}}})
 		b.ok(err)
 		want := picture

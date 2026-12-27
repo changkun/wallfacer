@@ -38,7 +38,7 @@ type noteVersion struct {
 
 func (n sharedNote) told() teamboard.Note {
 	return teamboard.Note{
-		ID: n.Note, NoteText: teamboard.NoteText{Title: n.Title, Text: n.Text, At: n.At.UTC(), People: n.People, Project: n.Project},
+		ID: n.Note, Title: n.Title, Text: n.Text, At: n.At.UTC(), People: n.People, Project: n.Project,
 		SharedBy: n.SharedBy, ChangedBy: n.ChangedBy, Version: n.Version,
 	}
 }
