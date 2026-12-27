@@ -198,6 +198,11 @@ var Routes = []Route{
 		Description: "Write to the others about a task on the board of the team.",
 		Tags:        []string{"team"},
 	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/team/files/{file}", Name: "ServeTeamFile",
+		Description: "Get a file that the text of a task on the board of the team names.",
+		Tags:        []string{"team"},
+	},
 
 	// --- Routines ---
 

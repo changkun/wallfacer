@@ -5,9 +5,12 @@ package store
 
 import (
 	"context"
+	"maps"
 	"slices"
 
 	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/attachment"
 )
 
 // Shared ties a task to the one on a board of a team that it is, see internal/teamboard.
@@ -27,8 +30,13 @@ type Shared struct {
 	// Needs are the tasks of others that have to be over before this one starts, by
 	// their IDs at the server. Those that are here are in DependsOn.
 	Needs []string `json:"needs,omitempty"`
-	// ChangedBy is the ID of the person who has changed the text since the one whose task
-	// it is has looked at it.
+	// Files are those of the task that the server was given, by their IDs, and whether it has
+	// taken them: it has no room without end.
+	Files map[string]bool `json:"files,omitempty"`
+	// Absent are the files that the text names and the server does not have.
+	Absent []attachment.File `json:"absent,omitempty"`
+	// ChangedBy is the ID of the person who has changed what the agent reads since the one
+	// whose task it is has looked at it.
 	ChangedBy string `json:"changed_by,omitempty"`
 	// Left is set once somebody else has the task, or nobody. What is here is not on the
 	// board then.
@@ -40,7 +48,7 @@ func (s *Shared) clone() *Shared {
 		return nil
 	}
 	c := *s
-	c.Needs = slices.Clone(s.Needs)
+	c.Needs, c.Files, c.Absent = slices.Clone(s.Needs), maps.Clone(s.Files), slices.Clone(s.Absent)
 	return &c
 }
 
@@ -61,14 +69,16 @@ func (s *Store) SetShared(_ context.Context, id uuid.UUID, to *Shared) error {
 // A SharedText is what the board of a team says about a task.
 type SharedText struct {
 	Title, Prompt, Criteria string
+	Project                 string
 	Tags, DependsOn         []string
+	Files                   []attachment.Source // all that the task is to have
 }
 
 // TakeText gives a task the text that it has on the board of its team, whatever its status
 // is: the server has the last word on it.
-func (s *Store) TakeText(_ context.Context, id uuid.UUID, text SharedText, from Shared) error {
-	return s.mutateTask(id, func(t *Task) error {
-		t.Title, t.Prompt, t.Criteria = text.Title, text.Prompt, text.Criteria
+func (s *Store) TakeText(ctx context.Context, id uuid.UUID, text SharedText, from Shared) error {
+	return s.mutateWithFiles(ctx, id, text.Files, func(t *Task) error {
+		t.Title, t.Prompt, t.Criteria, t.Project = text.Title, text.Prompt, text.Criteria, text.Project
 		t.Tags, t.DependsOn = slices.Clone(text.Tags), slices.Clone(text.DependsOn)
 		t.Shared = from.clone()
 		return nil

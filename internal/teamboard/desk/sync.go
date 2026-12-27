@@ -11,8 +11,10 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -122,8 +124,7 @@ func (r *round) try(ctx context.Context, id string, do func() error) error {
 	if err == nil {
 		return nil
 	}
-	_, away := errors.AsType[*joining.Away](err)
-	if away || ctx.Err() != nil || errors.Is(err, joining.ErrGone) || errors.Is(err, client.ErrNoServer) {
+	if isAway(ctx, err) {
 		return err
 	}
 	_, refused := errors.AsType[*joining.Refusal](err)
@@ -131,6 +132,12 @@ func (r *round) try(ctx context.Context, id string, do func() error) error {
 	r.did = r.did || refused // what it says about the task may be another thing by now
 	logger.Handler.WarnContext(ctx, "a task here and on the board of the team are not the same for now", "task", id, "error", err)
 	return nil
+}
+
+// isAway reports whether a failure is about the server and not about what it was asked.
+func isAway(ctx context.Context, err error) bool {
+	_, away := errors.AsType[*joining.Away](err)
+	return away || ctx.Err() != nil || errors.Is(err, joining.ErrGone) || errors.Is(err, client.ErrNoServer)
 }
 
 // takeUp makes a task here of each that is the person's and that no other computer of
@@ -188,10 +195,14 @@ func (r *round) begin(ctx context.Context, c teamboard.Task) error {
 	if r.tasks.Knows(id) { // it has been here before
 		id = uuid.New()
 	}
-	text, shared := r.textFrom(detail, nil)
+	text, shared, err := r.textFrom(ctx, detail, nil)
+	if err != nil {
+		return err
+	}
 	r.did = true
 	if err := r.here.Begin(ctx, store.TaskCreateOptions{
-		ID: id, Title: text.Title, Prompt: text.Prompt, Criteria: text.Criteria, Tags: text.Tags, DependsOn: text.DependsOn, Shared: &shared,
+		ID: id, Title: text.Title, Prompt: text.Prompt, Criteria: text.Criteria, Project: text.Project, Tags: text.Tags, DependsOn: text.DependsOn,
+		Files: text.Files, Shared: &shared,
 	}, detail.Work); err != nil {
 		return err
 	}
@@ -205,8 +216,7 @@ func (r *round) begin(ctx context.Context, c teamboard.Task) error {
 
 // goOn has a task go on that somebody else had for a while, who has left no work.
 func (r *round) goOn(ctx context.Context, t *store.Task, detail teamboard.Detail) error {
-	text, shared := r.textFrom(detail, t)
-	if err := r.tasks.TakeText(ctx, t.ID, text, shared); err != nil {
+	if err := r.takeText(ctx, t, detail); err != nil {
 		return err
 	}
 	r.did = true
@@ -226,18 +236,25 @@ func (r *round) goAlong(ctx context.Context) error {
 
 func (r *round) goAlongWith(ctx context.Context, id string, t *store.Task) error {
 	c, there := r.cards[id]
+	left := !there || !c.Gone && c.HasLeft(time.Now())
 	stands, _ := r.here.Stands(ctx, t).Cleaned()
 	switch {
-	case !there && stands.IsOver():
+	case left && stands.IsOver():
 		return nil // it was done long enough ago
-	case !there:
+	case left:
 		// The board shows for a while only what is over, and this one goes on.
 		err := r.at.Report(ctx, r.board, id, stands)
 		if client.IsRefused(err, "not_found") {
 			return r.letGo(ctx, t)
 		}
-		r.did = r.did || err == nil
-		return err
+		if err != nil {
+			return err
+		}
+		r.did = true
+		// Its files have left the board with it, and are given again in the next round.
+		again := *t.Shared
+		again.Files = nil
+		return r.tasks.SetShared(ctx, t.ID, &again)
 	case c.Gone, c.Owner != r.me, c.Carried == teamboard.Elsewhere:
 		return r.letGo(ctx, t)
 	}
@@ -279,7 +296,10 @@ func (r *round) waitForOther(ctx context.Context, t *store.Task) error {
 		}
 		o.DependsOn = slices.DeleteFunc(slices.Clone(o.DependsOn), func(on string) bool { return on == t.ID.String() })
 		o.Shared.Needs = append(o.Shared.Needs, t.Shared.ID)
-		if err := r.tasks.TakeText(ctx, o.ID, store.SharedText{Title: o.Title, Prompt: o.Prompt, Criteria: o.Criteria, Tags: o.Tags, DependsOn: o.DependsOn}, *o.Shared); err != nil {
+		same := store.SharedText{
+			Title: o.Title, Prompt: o.Prompt, Criteria: o.Criteria, Project: o.Project, Tags: o.Tags, DependsOn: o.DependsOn, Files: r.filesOf(o),
+		}
+		if err := r.tasks.TakeText(ctx, o.ID, same, *o.Shared); err != nil {
 			return err
 		}
 	}
@@ -291,16 +311,22 @@ func (r *round) sameText(ctx context.Context, t *store.Task, c teamboard.Task) e
 	mine, ok := r.textOf(t).Cleaned()
 	changed := ok && sumOf(mine) != t.Shared.Sum
 	if c.Version == t.Shared.Version && c.Messages <= t.Shared.Messages {
-		if !changed || c.IsOver() {
+		if !changed && !owesFiles(t) || c.IsOver() {
 			return nil
 		}
-		k, err := r.at.Edit(ctx, r.board, c.ID, teamboard.TextChange{Text: mine, Version: c.Version})
-		if err != nil {
+		now := *t.Shared
+		now.Files = maps.Clone(now.Files)
+		if err := r.giveFiles(ctx, t, &now); err != nil {
 			return err
 		}
+		if changed {
+			k, err := r.at.Edit(ctx, r.board, c.ID, teamboard.TextChange{Text: mine, Version: c.Version})
+			if err != nil {
+				return err
+			}
+			now.Version, now.Sum = k.Version, sumOf(mine)
+		}
 		r.did = true
-		now := *t.Shared
-		now.Version, now.Sum = k.Version, sumOf(mine)
 		return r.tasks.SetShared(ctx, t.ID, &now)
 	}
 	detail, err := r.at.Task(ctx, r.board, c.ID)
@@ -311,12 +337,19 @@ func (r *round) sameText(ctx context.Context, t *store.Task, c teamboard.Task) e
 		if changed && (mine.Text != detail.Wrote.Text || mine.Criteria != detail.Wrote.Criteria) {
 			r.keepMine(ctx, t, mine)
 		}
-		text, shared := r.textFrom(detail, t)
-		if err := r.tasks.TakeText(ctx, t.ID, text, shared); err != nil {
+		if err := r.takeText(ctx, t, detail); err != nil {
 			return err
 		}
 	}
 	return r.takeMessages(ctx, t, detail)
+}
+
+func (r *round) takeText(ctx context.Context, t *store.Task, detail teamboard.Detail) error {
+	text, shared, err := r.textFrom(ctx, detail, t)
+	if err != nil {
+		return err
+	}
+	return r.tasks.TakeText(ctx, t.ID, text, shared)
 }
 
 // keepMine puts a text that was changed here, while somebody else has changed it too, into the
@@ -391,13 +424,18 @@ func (r *round) write(ctx context.Context, t *store.Task) error {
 	if t.Shared != nil { // another board can still have it under this ID
 		id = uuid.New()
 	}
+	on := &store.Shared{Board: r.board}
+	if err := r.giveFiles(ctx, t, on); err != nil {
+		return err
+	}
 	stands := r.here.Stands(ctx, t)
 	k, err := r.at.Write(ctx, r.board, teamboard.NewTask{Text: text, Mine: true, ID: id.String(), Standing: &stands})
 	if err != nil {
 		return err
 	}
 	r.did = true
-	t.Shared = &store.Shared{Board: r.board, ID: k.ID, Version: k.Version, Sum: sumOf(text)}
+	on.ID, on.Version, on.Sum = k.ID, k.Version, sumOf(text)
+	t.Shared = on
 	r.mine[k.ID] = t
 	return r.tasks.SetShared(ctx, t.ID, t.Shared)
 }
@@ -416,9 +454,11 @@ func (r *round) order(ctx context.Context) error {
 
 // textOf returns the text of a task here as the board has it.
 func (r *round) textOf(t *store.Task) teamboard.Text {
-	text := teamboard.Text{Title: t.Title, Text: t.Prompt, Criteria: t.Criteria, Tags: t.Tags}
+	text := teamboard.Text{Title: t.Title, Text: t.Prompt, Criteria: t.Criteria, Project: t.Project, Tags: t.Tags}
 	if t.IsOn(r.board) {
-		text.Needs = slices.Clone(t.Shared.Needs)
+		text.Needs, text.Files = slices.Clone(t.Shared.Needs), namedBy(t, t.Shared)
+	} else {
+		text.Files = namedBy(t, nil)
 	}
 	for there, o := range r.mine {
 		if slices.Contains(t.DependsOn, o.ID.String()) {
@@ -429,13 +469,19 @@ func (r *round) textOf(t *store.Task) teamboard.Text {
 }
 
 // textFrom returns the text on the board as a task here has it, which is before or nil.
-func (r *round) textFrom(d teamboard.Detail, before *store.Task) (store.SharedText, store.Shared) {
-	text := store.SharedText{Title: d.Wrote.Title, Prompt: d.Wrote.Text, Criteria: d.Wrote.Criteria, Tags: d.Wrote.Tags}
+func (r *round) textFrom(ctx context.Context, d teamboard.Detail, before *store.Task) (store.SharedText, store.Shared, error) {
+	text := store.SharedText{Title: d.Wrote.Title, Prompt: d.Wrote.Text, Criteria: d.Wrote.Criteria, Project: d.Wrote.Project, Tags: d.Wrote.Tags}
 	wrote, _ := d.Wrote.Cleaned()
 	shared := store.Shared{Board: r.board, ID: d.ID, Version: d.Version, Sum: sumOf(wrote)}
+	var err error
+	if text.Files, err = r.takeFiles(ctx, d.Wrote.Files, before, &shared); err != nil {
+		return text, shared, err
+	}
 	if before != nil {
 		shared.Messages = before.Shared.Messages
-		if shared.ChangedBy = before.Shared.ChangedBy; d.ChangedBy != r.me {
+		was, _ := r.textOf(before).Cleaned()
+		tells := was.Text != wrote.Text || was.Criteria != wrote.Criteria || !sameFiles(before.Files, text.Files)
+		if shared.ChangedBy = before.Shared.ChangedBy; d.ChangedBy != r.me && tells {
 			shared.ChangedBy = d.ChangedBy
 		}
 		// What only this computer knows of stays.
@@ -452,11 +498,12 @@ func (r *round) textFrom(d teamboard.Detail, before *store.Task) (store.SharedTe
 			shared.Needs = append(shared.Needs, need)
 		}
 	}
-	return text, shared
+	return text, shared, nil
 }
 
 // sumOf names a text, so that one that was changed is known.
 func sumOf(text teamboard.Text) string {
+	text.Files = byID(text.Files)
 	all, err := json.Marshal(text, jsonopt.Write)
 	if err != nil {
 		// It has nothing but strings.

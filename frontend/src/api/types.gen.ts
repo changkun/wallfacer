@@ -287,6 +287,12 @@ export interface BoardEntry {
 /** What is the kind of an entry. */
 export type BoardEntryKind = 'asked' | 'called_off' | 'changed' | 'declined' | 'finished' | 'gave_back' | 'said' | 'started' | 'took' | 'wrote';
 
+/** A File goes with a text. The server has it before the text names it, or there is no room. */
+export interface BoardFile extends AttachedFile {
+  /** Missing is set by the server for a file that it does not have. */
+  missing?: boolean;
+}
+
 /** A Message is what somebody says about a task. */
 export interface BoardMessage {
   text: string;
@@ -316,6 +322,31 @@ export interface BoardPerson {
   picture?: string;
   /** Sees is whether they see the board now. Somebody else can still have a task on it. */
   sees: boolean;
+}
+
+/** A Project is one goal on a board, as internal/project has it on a computer. */
+export interface BoardProject {
+  /** empty for the first one */
+  id: string;
+  name: string;
+  goal: string;
+  specs: BoardProjectSpec[] | null;
+  created?: string;
+  /** zero while it is open */
+  closed?: string;
+  /**
+   * Version grows with each change. One that is written names the version it was made from,
+   * and 0 when it is new.
+   */
+  version: number;
+}
+
+/** A ProjectSpec is a spec of a project, with those below it. */
+export interface BoardProjectSpec {
+  /** as in [Board] */
+  repository: string;
+  /** in the repository */
+  path: string;
 }
 
 /** A Pull is the pull request that work is in. */
@@ -358,6 +389,8 @@ export interface BoardTask {
   /** Asked is who was asked to take it, by AskedBy. It is empty once they have answered. */
   asked: string;
   asked_by: string;
+  /** the ID of its project, and empty for the first one */
+  project: string;
   tags: string[] | null;
   /** the IDs of the tasks that have to be done before it */
   needs: string[] | null;
@@ -412,8 +445,11 @@ export interface BoardTaskText {
   text: string;
   /** when it is done */
   criteria: string;
+  project: string;
   tags: string[] | null;
   needs: string[] | null;
+  /** those that go with the text */
+  files: BoardFile[] | null;
 }
 
 /** A TextChange replaces what a person wrote. */
@@ -2698,8 +2734,15 @@ export interface Shared {
    */
   needs?: string[];
   /**
-   * ChangedBy is the ID of the person who has changed the text since the one whose task
-   * it is has looked at it.
+   * Files are those of the task that the server was given, by their IDs, and whether it has
+   * taken them: it has no room without end.
+   */
+  files?: Record<string, boolean>;
+  /** Absent are the files that the text names and the server does not have. */
+  absent?: AttachedFile[];
+  /**
+   * ChangedBy is the ID of the person who has changed what the agent reads since the one
+   * whose task it is has looked at it.
    */
   changed_by?: string;
   /**
@@ -2736,6 +2779,13 @@ export interface SharedBoardView {
   people: BoardPerson[] | null;
   /** Revision is that of the board. What has changed since is asked for with it. */
   revision: number;
+  /**
+   * Projects are all that the board is divided into. The first one is only among them when
+   * somebody has changed it.
+   */
+  projects: BoardProject[] | null;
+  /** NotesAt is the revision at which a note of the board changed last, and 0 without any. */
+  notes_at: number;
   /**
    * Whole is set when Tasks are all that there are, and not only those that have
    * changed since the revision that was asked for.

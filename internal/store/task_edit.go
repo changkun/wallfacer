@@ -56,16 +56,17 @@ func (s *Store) EditTask(ctx context.Context, id uuid.UUID, e TaskEdit) error {
 
 // edit makes the changes of e if the task is allowed to have them.
 func (s *Store) edit(ctx context.Context, id uuid.UUID, e TaskEdit, allowed func(*Task) error) error {
-	if e.Files != nil {
-		return s.editWithFiles(ctx, id, e, allowed)
-	}
-	return s.mutateTask(id, func(t *Task) error {
+	change := func(t *Task) error {
 		if err := allowed(t); err != nil {
 			return err
 		}
 		e.apply(t)
 		return nil
-	})
+	}
+	if e.Files != nil {
+		return s.mutateWithFiles(ctx, id, *e.Files, change)
+	}
+	return s.mutateTask(id, change)
 }
 
 func (e TaskEdit) onlyBudget() bool {

@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	failures "latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -206,6 +207,16 @@ func (b *Board) passToTeam(w http.ResponseWriter, r *http.Request, path string) 
 	b.askTeam(w, r, d, path, body)
 }
 
+// tellTeam is passToTeam for a request that this computer has read itself.
+func (b *Board) tellTeam(w http.ResponseWriter, r *http.Request, d *desk.Desk, path string, req any) {
+	body, err := json.Marshal(req, jsonopt.Write)
+	if err != nil {
+		fail(w, r, failInternal, err)
+		return
+	}
+	b.askTeam(w, r, d, path, body)
+}
+
 func (b *Board) askTeam(w http.ResponseWriter, r *http.Request, d *desk.Desk, path string, body []byte) {
 	status, answer, err := b.team.Boards.Pass(r.Context(), r.Method, "/"+d.Board()+path, body)
 	if err == nil && status >= http.StatusInternalServerError {
@@ -247,13 +258,62 @@ func teamTask(w http.ResponseWriter, r *http.Request) (string, bool) {
 }
 
 // WriteTeamTask puts a task on the board that nobody has yet.
-func (b *Board) WriteTeamTask(w http.ResponseWriter, r *http.Request) { b.passToTeam(w, r, "/tasks") }
+func (b *Board) WriteTeamTask(w http.ResponseWriter, r *http.Request) {
+	d, ok := b.teamDesk(w, r)
+	if !ok {
+		return
+	}
+	if n, ok := decodeBody[teamboard.NewTask](w, r); ok && giveTeamFiles(w, r, d, "", n.Text) {
+		b.tellTeam(w, r, d, "/tasks", n)
+	}
+}
+
+// giveTeamFiles has the server keep the files that were added to a text on this computer, or
+// answers why it cannot.
+func giveTeamFiles(w http.ResponseWriter, r *http.Request, d *desk.Desk, task string, text teamboard.Text) bool {
+	err := d.GiveFiles(r.Context(), task, text.Files)
+	if err != nil {
+		failTeam(w, r, err, failGivenFileUnreadable)
+	}
+	return err == nil
+}
+
+// ServeTeamFile answers with a file that a text on the board names.
+func (b *Board) ServeTeamFile(w http.ResponseWriter, r *http.Request) {
+	d, ok := b.teamDesk(w, r)
+	if !ok {
+		return
+	}
+	id, err := uuid.Parse(r.PathValue("file"))
+	if err != nil {
+		fail(w, r, failInvalidID, err)
+		return
+	}
+	file, err := d.File(r.Context(), id)
+	if err != nil && !errors.Is(err, attachment.ErrGone) {
+		failTeam(w, r, err, failGivenFileUnreadable)
+		return
+	}
+	serveFile(w, r, file, err)
+}
 
 // GetTeamTask returns all of a task of the board.
 func (b *Board) GetTeamTask(w http.ResponseWriter, r *http.Request) { b.passTask(w, r, "") }
 
 // EditTeamTask changes the text of a task of the board.
-func (b *Board) EditTeamTask(w http.ResponseWriter, r *http.Request) { b.passTask(w, r, "") }
+func (b *Board) EditTeamTask(w http.ResponseWriter, r *http.Request) {
+	id, ok := teamTask(w, r)
+	if !ok {
+		return
+	}
+	d, ok := b.teamDesk(w, r)
+	if !ok {
+		return
+	}
+	if change, ok := decodeBody[teamboard.TextChange](w, r); ok && giveTeamFiles(w, r, d, id, change.Text) {
+		b.tellTeam(w, r, d, "/tasks/"+id, change)
+	}
+}
 
 // WithdrawTeamTask takes a task from the board.
 func (b *Board) WithdrawTeamTask(w http.ResponseWriter, r *http.Request) { b.passTask(w, r, "") }
@@ -282,12 +342,7 @@ func (b *Board) ChangeTeamTaskOwner(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if change.Do != teamboard.GiveBack {
-		body, err := json.Marshal(change, jsonopt.Write)
-		if err != nil {
-			fail(w, r, failInternal, err)
-			return
-		}
-		b.askTeam(w, r, d, "/tasks/"+id+"/owner", body)
+		b.tellTeam(w, r, d, "/tasks/"+id+"/owner", change)
 		return
 	}
 	ctx := context.WithoutCancel(r.Context())

@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 268,
+  "route_count": 269,
   "routes": [
     {
       "method": "GET",
@@ -260,6 +260,15 @@
       "pattern": "/api/o/{org}/w/{workspace}/team/tasks/{task}/messages",
       "name": "SayOnTeamTask",
       "description": "Write to the others about a task on the board of the team.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/team/files/{file}",
+      "name": "ServeTeamFile",
+      "description": "Get a file that the text of a task on the board of the team names.",
       "tags": [
         "team"
       ]

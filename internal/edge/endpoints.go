@@ -96,6 +96,7 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"ChangeTeamTaskOwner": {board: (*handler.Board).ChangeTeamTaskOwner},
 		"MoveTeamTask":        {board: (*handler.Board).MoveTeamTask},
 		"SayOnTeamTask":       {board: (*handler.Board).SayOnTeamTask},
+		"ServeTeamFile":       {board: (*handler.Board).ServeTeamFile},
 		"SeeTaskText":         {board: handler.WithTask((*handler.Board).SeeTaskText)},
 
 		// What is coming for the person, and what they are told.

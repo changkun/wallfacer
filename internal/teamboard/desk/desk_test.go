@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -740,20 +741,69 @@ func TestMoveAndSay(t *testing.T) {
 	}
 }
 
+// sees has the computer look at a board that is what view says, whatever happens to it, and
+// returns what else the server was asked.
+func (c *computer) sees(view func() teamboard.View) (*desk.Desk, func() []string) {
+	c.t.Helper()
+	var mu sync.Mutex
+	var asked []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if r.Method != http.MethodGet {
+			asked = append(asked, r.Method+" "+strings.TrimPrefix(r.URL.Path, "/api/edge/boards/board"))
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.MarshalWrite(w, view(), jsonopt.Write)
+	}))
+	c.t.Cleanup(server.Close)
+	at := client.New(func() (joining.Server, string, bool) { return joining.Server(server.URL), "token", true })
+	return desk.New("board", at, c.tasks, c), func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Clone(asked)
+	}
+}
+
+// She goes on with a task that was over for so long that the board does not show it any more.
+// Its files have left the board with it.
+func TestATaskThatWasOverLongAgoGoesOn(t *testing.T) {
+	o := newOffice(t)
+	mine := o.hers.write("Work", with(o.hers.file("a.txt", "one")))
+	id := mine.ID.String()
+	file := mine.Files[0].ID.String()
+	o.hers.ok(o.hers.tasks.SetShared(t.Context(), mine.ID, &store.Shared{Board: "board", ID: id, Version: 1, Files: map[string]bool{file: true}}))
+	card := teamboard.Task{ID: id, Title: "Work", Owner: "ada", Carried: teamboard.Here, Version: 1, Status: teamboard.Done, Leaves: time.Now().Add(-time.Second)}
+	revision := int64(2)
+	d, asked := o.hers.sees(func() teamboard.View { return teamboard.View{Revision: revision, Whole: true, You: "ada", Tasks: []teamboard.Task{card}} })
+
+	o.hers.stands(mine.ID, store.TaskStatusDone)
+	o.hers.ok(d.Sync(t.Context(), true))
+	if got := asked(); len(got) > 0 {
+		t.Errorf("the server is asked for %v about a task that is over", got)
+	}
+	o.hers.stands(mine.ID, store.TaskStatusWaiting)
+	o.hers.ok(d.Sync(t.Context(), true))
+	if got := asked(); !slices.Contains(got, "PUT /tasks/"+id+"/status") {
+		t.Errorf("the server is asked for %v", got)
+	}
+	card.Status, card.Leaves, revision = teamboard.Waiting, time.Time{}, 3
+	o.hers.ok(d.Sync(t.Context(), true))
+	if got := asked(); !slices.Contains(got, "POST /files") {
+		t.Errorf("the server is asked for %v", got)
+	}
+}
+
 // Nobody tells a computer that runs for weeks when a task that is over leaves the board.
 func TestATaskThatWasOverLongAgoIsNotShown(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.MarshalWrite(w, teamboard.View{Revision: 2, Whole: true, Tasks: []teamboard.Task{
+	o := newOffice(t)
+	d, _ := o.hers.sees(func() teamboard.View {
+		return teamboard.View{Revision: 2, Whole: true, Tasks: []teamboard.Task{
 			{ID: "old", Status: teamboard.Done, Leaves: time.Now().Add(-time.Second)},
 			{ID: "new", Status: teamboard.Done, Leaves: time.Now().Add(time.Hour)},
 			{ID: "open"},
-		}}, jsonopt.Write)
-	}))
-	t.Cleanup(server.Close)
-	o := newOffice(t)
-	at := client.New(func() (joining.Server, string, bool) { return joining.Server(server.URL), "token", true })
-	d := desk.New("board", at, o.hers.tasks, o.hers)
+		}}
+	})
 	o.hers.ok(d.Sync(t.Context(), true))
 	news, _ := d.News(0)
 	var shown []string

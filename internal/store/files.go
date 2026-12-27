@@ -37,26 +37,25 @@ func (s *Store) CommentsFor(id uuid.UUID) comments.Folders {
 	return comments.Folders{s.CommentsOn(id), s.Comments()}
 }
 
-// editWithFiles makes the changes of e, among them that the task has the files that
-// e names and no others. One that the task has already stays as it is.
-func (s *Store) editWithFiles(ctx context.Context, id uuid.UUID, e TaskEdit, allowed func(*Task) error) error {
+// mutateWithFiles changes a task, which has these files and no others then. One that it has
+// already stays as it is.
+func (s *Store) mutateWithFiles(ctx context.Context, id uuid.UUID, files []attachment.Source, change func(*Task) error) error {
 	task, err := s.GetTask(ctx, id)
 	if err != nil {
 		return err
 	}
 	folder := s.FilesOf(id)
 	// Before the task is locked, because a disk without links copies them.
-	added, err := folder.Add(slices.DeleteFunc(slices.Clone(*e.Files), func(f attachment.Source) bool { return hasFile(task.Files, f.ID) }))
+	added, err := folder.Add(slices.DeleteFunc(slices.Clone(files), func(f attachment.Source) bool { return hasFile(task.Files, f.ID) }))
 	if err != nil {
 		return err
 	}
 	var dropped []attachment.File
 	err = s.mutateTask(id, func(t *Task) error {
-		if err := allowed(t); err != nil {
+		if err := change(t); err != nil {
 			return err
 		}
-		e.apply(t)
-		t.Files, dropped = chooseFiles(append(t.Files, added...), *e.Files)
+		t.Files, dropped = chooseFiles(append(t.Files, added...), files)
 		return nil
 	})
 	if err != nil {
