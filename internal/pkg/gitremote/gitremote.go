@@ -59,6 +59,14 @@ func Fetch(ctx context.Context, dir string, refs ...string) error {
 	return err
 }
 
+// FetchCommits gets the commits of a ref that no person works on. Nothing in the repository
+// names them, neither a ref nor FETCH_HEAD, which is of the person's own last fetch. So git
+// removes them after some weeks.
+func FetchCommits(ctx context.Context, dir, ref string) error {
+	_, _, err := git(ctx, dir, "fetch", "--no-write-fetch-head", "--no-tags", "--no-recurse-submodules", "origin", ref)
+	return err
+}
+
 // Refs returns the commits of the refs that the remote has under a prefix, such as
 // "refs/heads/", by the rest of their names. It fails unless the remote lets the person
 // read it now, so it also answers whether they can when there are no such refs.

@@ -157,3 +157,37 @@ func TestFetchAndHasTag(t *testing.T) {
 		}
 	}
 }
+
+// What the program fetches for itself is not what the person has fetched.
+func TestFetchCommits(t *testing.T) {
+	repo, remote := withRemote(t)
+	if err := gitremote.Fetch(t.Context(), repo); err != nil {
+		t.Fatal(err)
+	}
+	fetched := func() string {
+		t.Helper()
+		text, err := os.ReadFile(filepath.Join(repo, ".git", "FETCH_HEAD"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return git(t, repo, "for-each-ref") + "\n" + string(text)
+	}
+	before := fetched()
+	git(t, repo, "config", "remote.origin.tagOpt", "--tags") // which is for the fetches of the person
+	const ref = "refs/of-the-program/a"
+	commit := git(t, remote, "-c", "user.name=Other", "-c", "user.email=other@example.com", "commit-tree", "main^{tree}", "-m", "theirs")
+	git(t, remote, "update-ref", ref, commit)
+	git(t, remote, "tag", "v1.0.0", commit)
+	if err := gitremote.FetchCommits(t.Context(), repo, ref); err != nil {
+		t.Fatal(err)
+	}
+	if got := git(t, repo, "cat-file", "-t", commit); got != "commit" {
+		t.Errorf("the commit is a %q", got)
+	}
+	if got := fetched(); got != before {
+		t.Errorf("the repository shows\n%s\nand has shown\n%s", got, before)
+	}
+	if err := gitremote.FetchCommits(t.Context(), repo, "refs/of-the-program/b"); err == nil {
+		t.Error("a ref that is not there was fetched")
+	}
+}
