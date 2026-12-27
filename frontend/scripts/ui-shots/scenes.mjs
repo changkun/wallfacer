@@ -8,6 +8,7 @@ import { addressDown, allIsWell, errorsInProduction } from './production.mjs';
 import { EMPTY, WEB, inProjects } from './projects.mjs';
 import { REVIEW, isRead, toReview, wasRead } from './review.mjs';
 import { mainFails, onItsWay } from './shipping.mjs';
+import { inTeam } from './team.mjs';
 
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
 const press = (name) => (page) => button(page, name).first().click();
@@ -423,6 +424,9 @@ export const SCENES = {
   'note-brief': { at: '/notes', open: steps(openNote(/^Look at the release/), (page) => page.getByRole('tab', { name: 'Brief' }).click()) },
   'note-changed': { at: '/notes', open: steps(openNote(/^Ideas for/), changeNote), refused: 409 },
   'note-failed': { at: '/notes', open: openNote(/^Call with/) },
+  'notes-team': { at: '/notes', before: inTeam({ from: 'bo' }) },
+  'note-share': { at: '/notes', before: inTeam(), open: steps(openNote(/^Plan the week/), press('More for this note')) },
+  'note-shared': { at: '/notes', before: inTeam({ from: 'bo', kept: 'mine' }), open: openNote(/^Plan the week/) },
   'note-record': { at: '/notes', open: steps(openNote(/^Plan the week/), press('Record')) },
   'note-recording': {
     at: '/notes', before: takesSound,
