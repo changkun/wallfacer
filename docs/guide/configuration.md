@@ -107,6 +107,19 @@ Another app needs a new connection. An app that was registered before Wallfacer 
 
 [Shipping](shipping.md) describes what the connection is used for. A new task can also begin with [an issue](board.md#a-task-from-an-issue).
 
+### Linear tab
+
+Connects your account in Linear, so that a new task can begin with [an issue](board.md#a-task-from-an-issue) of your teams.
+
+1. Press **Make a key in Linear**. It opens the page of your account there where you make a personal key. Let it read and write; with a key that only reads, issues are listed and stay open when the work lands.
+2. Enter the key and press **Connect**. Wallfacer tries the key at once and shows whose it is.
+
+Wallfacer sees the issues that you see, and what it closes carries your name. The key is kept where the [API keys](#where-keys-are-kept) are, in the keyring or in the file `linear.secret`, and is not shown again. Agents do not get it. A person has one key here, so the issues are those of one workspace of Linear.
+
+**Disconnect** deletes the key from this computer. It stays valid in Linear until you remove it there.
+
+The issues of all your teams are offered at first. **Teams in Linear** in the [settings of a workspace](workspaces.md#changing-one) chooses some of them.
+
 ### Calendars tab
 
 Connects the calendars whose events are on the [schedule](schedule.md). [Calendars](calendars.md) describes each way to do so.
@@ -493,6 +506,7 @@ Earlier versions had other settings for the models. They hold until a model is c
 | `~/.wallfacer/prompts/` | System prompt template overrides |
 | `~/.wallfacer/agent-sessions/` | Chat and Plan session history |
 | `~/.wallfacer/github.secret` | The connection to GitHub, unless it is in the keyring |
+| `~/.wallfacer/linear.secret` | The key for Linear, unless it is in the keyring |
 | `~/.wallfacer/server.json` | The server that this computer is connected to, and as whom |
 | `~/.wallfacer/server.secret` | The token for that server, unless it is in the keyring |
 | `~/.wallfacer/calendars/` | Your events, what is planned for them, and what was read from connected calendars |
