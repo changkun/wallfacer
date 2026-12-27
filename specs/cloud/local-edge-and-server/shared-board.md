@@ -1,6 +1,6 @@
 ---
 title: "One Board for a Team"
-status: validated
+status: complete
 depends_on:
   - specs/cloud/local-edge-and-server.md
   - specs/cloud/local-edge-and-server/team-board.md
@@ -191,7 +191,9 @@ Switches, limits, programs and models stay a matter of each computer.
   folder for the new one. Another set of repositories is another board.
 - **Starting from the page of the server.** An agent starts on the computer of its owner, by a press there or
   by its automation.
-- **Files and pictures of a task.** They stay on the computer on which they were added, and the text says that there are some.
+- **Files and pictures of a task.** They stay on the computer on which they were added.
+- **Waiting for a task of somebody else, written as my own.** A task that is made here waits for tasks that are here. One that
+  is written for others can wait for any on the board.
 
 ## Design
 
@@ -230,11 +232,12 @@ browser that is signed in, and under `/api/edge/boards` for a computer with its 
 | `POST …/tasks/{task}/owner` | Take, ask, decline, give back |
 | `POST …/tasks/{task}/move`, `…/messages` | Its place in the backlog; a message |
 
-Three more are for computers alone: `PUT /api/edge/boards/keys` shows what was found at the hosts, `POST
-/api/edge/boards` shares a board, and `PUT …/tasks/{task}/state` says how a task stands.
+Four more are for computers alone: `PUT /api/edge/boards/keys` shows what was found at the hosts, `POST
+/api/edge/boards` shares a board, and `PUT …/tasks/{task}/status` says how a task stands. With `PUT …/{board}/keys` the computer of the
+owner of the board gives it the keys of the day.
 
 Over the connection that a computer holds the server says only *that* something is new: `boards` to those who see
-a board that has changed, and `keys` to all computers of the organization when a board was shared, so
+a board that has changed, and `board-keys` to all computers of the organization when a board was shared, so
 that they look at their hosts now and not within the hour. Neither says what it is about. What is new is always
 asked for, so nothing is lost with a connection.
 
@@ -256,10 +259,14 @@ meanwhile:
 | The text is another one here | Changes it there. When both have changed, that of the server counts, and mine is kept in the history of the task |
 | A message is new there | Puts it on the task here |
 | A task here stands differently than there | Says so |
-| A task here is somebody else's now | Stops its agent and leaves the rest as it is, no longer connected with the board |
+| A task here is somebody else's now | Stops its agent. One with working copies stays as it is, no longer connected with the board, and one without them goes to the trash |
 
 So **sharing a board that exists** is two things: making the keys, and naming the board in the workspace. The loop does
 the rest. It is also why a task that is written on the train is on the board in the evening.
+
+**Opening a board makes a workspace of its own**, and sharing one turns the open workspace into it. A person who opens a
+board would otherwise have put all that they had before on it. The tasks that are only here, such as routines, stand behind
+those of the team, because their places come from two orders.
 
 Two computers of one person can open the same board. Each task is worked on by one of them, and the other one
 says so.
@@ -269,27 +276,23 @@ is done.
 
 ### Handing over work
 
-The old computer commits what is in the working copies, pushes the branch under its name (`task/…`), and tells the
+The old computer commits what is in the working copies, pushes them to a branch that nobody has had before (`task/<task>-<commit>`), or to that of the open pull request, and tells the
 server the branch, the commit and the pull request of each repository. The task is in the backlog again, with this
 work. Whoever takes it gets a working copy that begins at the commit, and goes on with the same pull
 request. Its agent is told what the task asks for, what was said about it, and that there is work already. A
 folder without a repository cannot be on a board, so nothing is left behind unsaid, except for the files that git ignores.
 
-## Steps
+## Built
 
-Each is of use without the next one.
+All of the above, in these steps: access as the computer says it, boards on the server with their keys, a board on the
+computer, sharing one that exists, handing over work that has begun, and the pages of both. [Boards of a Team](../../../docs/internals/team-boards.md)
+says how the code does it.
 
-1. **Access, as the computer says it**, for the page of the organization and the comments on specs. Done.
-2. **Boards on the server** with their keys: writing, changing, taking, giving and messages.
-3. **On the computer**: sharing a board, opening one, working on what one owns, sending the state.
-4. **Handing over** work that has begun.
-5. **The pages**: the board of the organization, and that of a workspace.
-6. **The key for the comments on specs.** They have no board. A repository gets a key with the first comment, and
-   somebody who may read it but not push there has to be able to write one, so it cannot be the same. Until then
-   the computer says who reads them, as in step 1.
+The comments on specs have no board, so the key of one does not protect them. [Proof of Access for the Comments on
+Specs](comment-keys.md) has what is missing there.
 
 **Showing a workspace**, which [The Board of a Team](team-board.md) has, is replaced by sharing. Workspaces that are shown stay so
-until their person shares them or takes them back, and no other can be shown.
+until their person shares them or takes them back, and the console offers it for no other.
 
 ## Tests
 

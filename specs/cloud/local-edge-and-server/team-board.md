@@ -29,8 +29,8 @@ on the server, live from the computers of its members.
 Step 6 of [Local Edge and Server](../local-edge-and-server.md). It settles that spec's
 question 1 as suggested there: the truth about a task is on the edge that runs it.
 
-A team is to have [one board that it shares](shared-board.md) instead. This page stays until that is
-built.
+A team has [one board that it shares](shared-board.md) instead since 2026-12-27. What this page describes stays for
+workspaces that were shown before.
 
 ## Problem
 

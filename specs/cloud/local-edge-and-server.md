@@ -395,7 +395,7 @@ person's repositories is a connection of its own, kept on the edge:
    | Fits earlier decisions | Yes: "relay, never a mirror" | No |
 
    It is enough for seeing and discussing each other's work, and it can grow into the
-   other one. It does for the boards of a team: since 2026-12-27 they are to have
+   other one. It does for the boards of a team: since 2026-12-27 they have
    [their tasks on the server](local-edge-and-server/shared-board.md), and one's own board stays on the computer.
 2. **Organizations of its own, or those of the provider?** GitHub, Latere and
    Keycloak each have groups of their own shape, and Google has none. Suggested:

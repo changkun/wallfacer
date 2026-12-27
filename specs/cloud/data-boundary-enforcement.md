@@ -42,6 +42,11 @@ Built:
   each with the path of the spec in its repository, the headings above the place,
   the text it is about, and the commit it was made on.
 
+- The boards that a person has shared with a team. The text of their open tasks, tags, messages and the state
+  of each go to the server of the team (`internal/teamboard/client`), over the same switch and the same token. Sharing is
+  a decision for each board, and the question before it says what goes. A branch goes to the host when a task is handed over.
+- What a workspace shows that was [shown before there were such boards](local-edge-and-server/team-board.md): titles and states.
+
 Not built: the regression test, and the metadata projection the allow-list
 governs. Hosted runs, and so their controls, do not exist.
 
@@ -84,8 +89,9 @@ allow-listed metadata projection, and spec-comment events. Three controls:
    spec enforces that whatever those leaves enumerate is the only thing that
    crosses, and that an unlisted field is dropped before export.
 
-One change is decided and not built: the text of a task goes to the server when its board is
-[shared with a team](local-edge-and-server/shared-board.md#where-what-is), which a person does for each board.
+A board that a person [shares with a team](local-edge-and-server/shared-board.md#where-what-is) is the exception: the text of its tasks
+goes to the server, because the team could not read it otherwise. `teamboard.Text` and `teamboard.Standing` have all
+fields that go. Code, changes, output and paths stay out of it, as above.
 
 ### Remote execution egress
 
