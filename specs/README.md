@@ -89,6 +89,7 @@ Shared Design
 Cloud Platform - two axes over one Latere platform (api.latere.ai)
   ✅ Local Edge and Server (sign-in, organizations and joined computers)
     ✅ The Board of a Team (looking, and writing to each other about a task)
+    ○ One Board for a Team (shared, with a reporter and an owner for each task)
   ○ Governing (what an organization requires, and a record of who accepted what)
   ○ Latere Platform Integration (umbrella; one client of the Agents capability)
   Axis A: Coordination plane (Cloud v1, lead; local stays source of truth)
@@ -324,7 +325,7 @@ Specs for one client per Latere service (sandboxes, files, models, tools, each a
 |------|--------|----------|
 | [latere-integration.md](cloud/latere-integration.md) | Drafted | Umbrella: which services of the Latere platform Wallfacer uses and how it signs in to them, in two parts, coordination between instances and runs on the platform. Read it first; the coordination connection is what exists. |
 | ↳ [latere-integration/coordination-plane.md](cloud/latere-integration/coordination-plane.md) | Drafted | One connection from each signed-in instance to a coordinator at latere.ai, which passes on and never copies the local data. The connection and spec comments are built; presence, history for a team and remote control are not. |
-| ↳↳ [coordination-plane/repo-identity.md](cloud/latere-integration/coordination-plane/repo-identity.md) | Drafted | People work together on a repository, known by host, owner and name, and paths never leave the machine. The name is formed and sent; proving that someone may see the repository, and the list of an organization's repositories, are unbuilt. |
+| ↳↳ [coordination-plane/repo-identity.md](cloud/latere-integration/coordination-plane/repo-identity.md) | Drafted | People work together on a repository, known by host, owner and name, and paths never leave the machine. The name is formed and sent, once the host lets the computer read the repository; a proof that the server can check is unbuilt. |
 | ↳↳ [coordination-plane/connection-and-presence.md](cloud/latere-integration/coordination-plane/connection-and-presence.md) | Drafted | The connection, and who of an organization is online on what. The connection is built for a coordinator of one process; presence is not built. |
 | ↳↳↳ [connection-and-presence/connection.md](cloud/latere-integration/coordination-plane/connection-and-presence/connection.md) | Drafted | The connection from an instance: when it is opened, what it announces, and how it is kept alive. Built for one coordinator process; several at once are not. |
 | ↳↳↳ [connection-and-presence/presence.md](cloud/latere-integration/coordination-plane/connection-and-presence/presence.md) | Drafted | Who is online in an organization, and what they look at, gathered over all instances. Unbuilt. |
@@ -336,8 +337,9 @@ Specs for one client per Latere service (sandboxes, files, models, tools, each a
 | [antigravity.md](.archive/cloud/antigravity.md) | **Archived** | Sending a task to Google's Antigravity Interactions API. Archived for the same reason. |
 | [cloud-infrastructure.md](cloud/cloud-infrastructure.md) | Stale | The board itself hosted on the platform, with every agent running there too. Unbuilt. It takes the cloud mode of `wallfacer run` as the server, which is gone; whether a board is hosted at all is undecided. |
 | [local-edge-and-server.md](cloud/local-edge-and-server.md) | Complete | One core with two parts around it: the edge, which runs agents on the code of one person, and the server, where a team meets. Sign-in through any provider, and organizations of wallfacer itself. Each workspace has a board and an address, and computers join a server. |
-| ↳ [local-edge-and-server/team-board.md](cloud/local-edge-and-server/team-board.md) | Complete | One page on the server that shows what the members of an organization work on, live from their computers and kept nowhere else, and on which they write to each other about it. |
-| [governing.md](cloud/governing.md) | Drafted | What an organization requires of the work in its repositories, in seven sentences, with what the host holds and what only Wallfacer does. Each landing says in its commit who accepted it and what was checked. Owners see what each member spends. Two questions are open. |
+| ↳ [local-edge-and-server/team-board.md](cloud/local-edge-and-server/team-board.md) | Complete | One page on the server that shows what the members of an organization work on, live from their computers and kept nowhere else, and on which they write to each other about it. Only who can read the code sees it. |
+| ↳ [local-edge-and-server/shared-board.md](cloud/local-edge-and-server/shared-board.md) | Drafted | A team works on one board. A task has a reporter and an owner, whose computer runs it. The text is on the server; code and output are not. Who cannot read a repository sees nothing that is about it. |
+| [governing.md](cloud/governing.md) | Drafted | What an organization requires of the work in its repositories, in seven sentences, with what the host holds and what only Wallfacer does. Each landing says in its commit who accepted it and what was checked. Owners see what each member spends. |
 | [data-boundary-enforcement.md](cloud/data-boundary-enforcement.md) | Drafted | What may leave the machine: what the coordination connection carries, and hosted runs. The switch for the connection is built; the tests are not. |
 
 ### Cloud platform dependencies

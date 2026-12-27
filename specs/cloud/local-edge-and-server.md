@@ -19,7 +19,7 @@ affects:
   - docs/
 effort: xlarge
 created: 2026-12-25
-updated: 2026-12-26
+updated: 2026-12-27
 author: changkun
 dispatched_task_id: null
 ---
@@ -321,8 +321,8 @@ Latere, so comments work with each provider.
 
 - Organizations are teams: up to about 50 people, 10,000 tasks and 100 agents at
   the same time. A server has up to about 100 organizations.
-- Members of an organization trust each other with everything in it, except for
-  managing members.
+- Members of an organization trust each other with what is about code that they can read. Whoever cannot
+  read a repository sees nothing that is about it, whatever their role.
 - Everybody who runs agents has a computer or a machine of their team on which an
   edge runs.
 
@@ -395,7 +395,8 @@ person's repositories is a connection of its own, kept on the edge:
    | Fits earlier decisions | Yes: "relay, never a mirror" | No |
 
    It is enough for seeing and discussing each other's work, and it can grow into the
-   other one.
+   other one. It does for the boards of a team: since 2026-12-27 they are to have
+   [their tasks on the server](local-edge-and-server/shared-board.md), and one's own board stays on the computer.
 2. **Organizations of its own, or those of the provider?** GitHub, Latere and
    Keycloak each have groups of their own shape, and Google has none. Suggested:
    wallfacer's own. Taking over members from a provider can be added.

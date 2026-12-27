@@ -5,7 +5,7 @@ depends_on:
   - specs/intent/shipping.md
   - specs/intent/github.md
   - specs/cloud/local-edge-and-server.md
-  - specs/cloud/local-edge-and-server/team-board.md
+  - specs/cloud/local-edge-and-server/shared-board.md
 affects:
   - internal/coordinator/
   - internal/joining/
@@ -31,8 +31,8 @@ An organization with ten people and a hundred agents has two questions that Wall
 answer today. *What may happen without a person, and is that so everywhere?* And afterwards:
 *who accepted this change, and what had been checked?*
 
-An owner can propose how work ships, and members can look at each other's boards. Nothing can
-be required, and nothing says later who decided.
+An owner can propose how work ships, and a team works on [one board](local-edge-and-server/shared-board.md).
+Nothing can be required, and nothing says later who decided.
 
 ## What Wallfacer can hold, and what it cannot
 
@@ -99,9 +99,9 @@ with *by a pull request*. The review is the one of the host, which also keeps pe
 approving their own.
 
 **What a rule is about are repositories, and not workspaces.** The owner names them:
-`github.com/acme/*`. A workspace with one of them follows the rules, whether it is
-[shown](local-edge-and-server/team-board.md) or not. Otherwise not showing it would be the way around. A
-workspace without one of them never hears of a rule.
+`github.com/acme/*`. The board of a team with one of them follows the rules, and so does a
+member's own board with one: the work lands in the same repository. A board without one of
+them never hears of a rule.
 
 **When several hold**, the strictest one does: in a workspace with two repositories, and for a
 member of two organizations.
@@ -141,7 +141,7 @@ Exception: "Another person looks at it", the site was down
 |---|---|
 | It cannot be lost, and is with what it is about | A database on a server would be a second truth |
 | Nobody has to run a server for it | It works for one person as well |
-| Every tool that reads git can read it | An auditor needs no account |
+| Every tool that reads git can read it | It outlives wallfacer |
 | It names no more than git does already | The author is there anyway |
 
 `Accepted-by: automation` stands there when no person did. That is the line that matters most later.
@@ -155,7 +155,12 @@ pull request has them too, and the host knows who approved and merged.
 **The page.** *Record* under Shipping lists what landed: the change, who accepted it, what had checked it, and
 which release has it. It is read from git on the computer that shows it, for each repository
 that is there. It filters by *without a person*, *without a test*, *with an exception*, and *nobody
-says*, which are commits without the lines. It can be saved as a CSV file.
+says*, which are commits without the lines.
+
+Who has the repository can read it, and nobody else. Whoever has no access to the code
+[sees nothing about it](local-edge-and-server/shared-board.md#access-follows-the-repository), and
+who accepted which change is about the code. So there is no page of it on the server and no file to
+pass on.
 
 ## What an owner sees
 
@@ -171,8 +176,8 @@ month is of no use to an owner who cannot see how near somebody is to it.
 
 | | |
 |---|---|
-| **What counts** | The tasks and chats of a workspace with a repository of the organization, shown or not. Work in any other workspace is neither counted nor mentioned |
-| **What is said** | One amount for each member and month, and the tokens. Not which workspace, task or model |
+| **What counts** | The tasks that a member owns, and their chats, on boards with a repository of the organization. Work on any other board is neither counted nor mentioned |
+| **What is said** | One amount for each member and month, and the tokens. Not which board, task or model: an owner may be without access to the code |
 | **Without an amount** | Not every agent reports what it cost. Its tokens are said with "cost not reported", and never as $0 |
 | **Whose number it is** | The computer of the member adds it up. The bill of the provider is the one that counts |
 | **What the member sees** | The same numbers, on the same page, and that the owners see them |
@@ -198,6 +203,8 @@ Exceptions are not sent. They are in git, where those who may see the code see t
 - **Signed records.** A signature by a key on the computer proves no more than the commit does. A
   team that needs it signs its commits.
 - **Approving on the server.** Whoever approves has to see the code.
+- **The record for people without the repository**, such as an auditor. They get access to the
+  repository, or do not see it.
 - **Roles beside owner and member.** The host has the finer ones.
 
 ## Steps
@@ -217,25 +224,19 @@ Each is of use without the next one.
   is there after a restart.
 - Each rule at the place that acts: the automation does not accept, a landing by push is refused, an
   agent of another company does not start.
-- A workspace with a repository of the organization that is not shown follows the rules; one without
+- A member's own board with a repository of the organization follows the rules; one without
   does not, and sends nothing.
 - Two organizations: the stricter one holds.
 - An exception is in the commit; the automation makes none.
 - The record from a history with the lines, without them, and after a squash.
 - The server gets the three frames and nothing else.
-- What a member spends: a workspace without a repository of the organization adds nothing, an agent that reports no
+- What a member spends: a board without a repository of the organization adds nothing, an agent that reports no
   cost adds its tokens and no $0, another member does not see it, and after the switch nothing is
   sent and nothing is left.
 
-## Open questions
+## Decided on 2026-12-27
 
-1. **Do the rules hold in a workspace that a member does not show to the team?** Showing a workspace is
-   the choice of its member. Anna works on `acme/api` and has not switched that on. The organization
-   says that a person looks at each change. Here the rule holds for her as well, and she
-   sees that it does. The other way, whoever does not want a rule only has to stop showing the workspace.
-2. **Is there a way to the record for somebody without the repository?** The record is in the commits, so
-   everybody with the repository can read it. An auditor or a manager without access to the code
-   cannot. Here a member saves the list as a CSV file and gives it to them. The other way is a page on the server,
-   which would then hold the titles of the changes and who accepted them.
-
-Decided on 2026-12-27: owners see what each member spends.
+1. Owners see what each member spends.
+2. The rules belong to the repository. The question of a board that somebody does not show is gone,
+   since a team shares one.
+3. The record is for those who can read the repository, and for nobody else.

@@ -8,7 +8,7 @@ affects:
   - internal/coordinator/client/
 effort: medium
 created: 2026-04-12
-updated: 2026-12-25
+updated: 2026-12-27
 author: changkun
 dispatched_task_id: null
 ---
@@ -83,6 +83,9 @@ allow-listed metadata projection, and spec-comment events. Three controls:
    spec. This
    spec enforces that whatever those leaves enumerate is the only thing that
    crosses, and that an unlisted field is dropped before export.
+
+One change is decided and not built: the text of a task goes to the server when its board is
+[shared with a team](local-edge-and-server/shared-board.md#where-what-is), which a person does for each board.
 
 ### Remote execution egress
 
