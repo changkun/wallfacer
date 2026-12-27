@@ -57,12 +57,16 @@ func (b *Board) ListSummaries(w http.ResponseWriter, r *http.Request) {
 // ListTasks answers GET …/tasks: the live tasks, in the order of the board.
 // With archived=true it answers a page of the archived tasks instead; before,
 // limit and q belong to that list. include_archived=true adds all archived tasks
-// to the live ones.
+// to the live ones. ?chat= lists those that were proposed in a chat, whatever became of them.
 func (b *Board) ListTasks(w http.ResponseWriter, r *http.Request) {
 	s := b.store
 	query := r.URL.Query()
 	if query.Get("archived") == "true" {
 		b.listArchived(w, r, s, query)
+		return
+	}
+	if chat := query.Get("chat"); chat != "" {
+		httpjson.Write(w, http.StatusOK, append([]store.Task{}, b.tasksOfChat(r.Context(), chat)...))
 		return
 	}
 	for _, field := range []string{"before", "limit", "q"} {

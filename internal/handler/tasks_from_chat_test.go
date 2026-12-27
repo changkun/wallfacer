@@ -62,6 +62,14 @@ func TestTaskFromChat(t *testing.T) {
 		t.Errorf("the agent does not learn how its task is: %q", prompt)
 	}
 
+	// The chat has them all, also one that is no longer on the board.
+	must(f.store.SetTaskArchived(t.Context(), first.ID, true))
+	rec := callRoute(t, f.h.ListTasks, http.MethodGet, "/x?chat="+chat, "")
+	if body := rec.Body.String(); strings.Count(body, `"from_chat"`) != 2 || !strings.Contains(body, first.ID.String()) {
+		t.Errorf("the tasks of the chat are %s", body)
+	}
+	wantResponse(t, callRoute(t, f.h.ListTasks, http.MethodGet, "/x?chat=none", ""), http.StatusOK, "[]")
+
 	// One in the trash is made again.
 	must(f.store.DeleteTask(t.Context(), first.ID, ""))
 	if propose("a1").ID == first.ID {
