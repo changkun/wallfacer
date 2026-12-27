@@ -1,6 +1,6 @@
 # Workspaces and Git
 
-A workspace holds the folders that belong to one project, and everything Wallfacer knows about it: the board, chats, the whiteboard, the costs. This page explains how to work with several of them, and what Wallfacer does in git.
+A workspace holds folders that belong together, and everything Wallfacer knows about them: the board, chats, the whiteboard, the costs. This page explains how to work with several of them, and what Wallfacer does in git.
 
 ## Switching
 
@@ -19,6 +19,8 @@ If a workspace is deleted while another tab shows it, that tab says so and goes 
 The folder window opens on the computer where Wallfacer runs. It is not available on Windows, on Linux without `zenity`, or when the console is open on another computer. The menu then asks for the path.
 
 A project with several folders gets the others in the settings of the workspace. You can change its name there as well. A folder can belong to several workspaces, and each of them has a board of its own.
+
+For several goals in the same folders, one workspace with several [projects](projects.md) is usually better than several workspaces: its tasks know when they change the same file, and one line of work lands on the branch.
 
 ## Changing one
 
@@ -83,6 +85,7 @@ The panel can hold several shells, each in a tab, and you can move it to another
 
 ## See also
 
+- [Projects](projects.md): several goals in one workspace
 - [Board](board.md): what you can do with a task
 - [Preview](preview.md): run the app from the working copy of a task
 - [Shipping](shipping.md): pushes, pull requests and releases

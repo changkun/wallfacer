@@ -16,6 +16,8 @@ Work can start in any of the three places. A small fix is a task on the board fr
 
 A workspace is one or more folders that belong together, with one board, its chats, its whiteboard and its costs. Usually it is one git repository, or a few that change together. Its tasks stay with it when you rename it or change its folders. The console shows one workspace in each tab of the browser; agents in the others go on working. See [Workspaces](workspaces.md).
 
+Who works on several goals in the same folders can divide a workspace into projects. Each has its own tasks, specs, chats and notes, and its agents know of these. See [Projects](projects.md).
+
 ## Task
 
 A task is one piece of work for an agent: a text that says what to do, and a result that you accept or not. It is a card on the [board](board.md) and moves from **Backlog** through **In progress** and **Waiting** to **Done**.

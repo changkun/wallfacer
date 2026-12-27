@@ -221,7 +221,7 @@ The details beside the tabs list each landing. **Changes** has all commits of th
 
 ### Messages between tasks
 
-Agents that work at the same time know of each other. Each one can read which tasks there are, what they are for, and which files they have changed. It can also write to another task of the same workspace, for example to ask whether a function will be renamed. You set nothing up for this, and it works between different models.
+Agents that work at the same time know of each other. Each one can read which tasks there are, what they are for, and which files they have changed. It can also write to another task of the same workspace, for example to ask whether a function will be renamed. You set nothing up for this, and it works between different models. In a workspace with several [projects](projects.md#what-agents-know-of-each-other), an agent reads the work of its own project, and of the others only which tasks there are.
 
 - **A question** is read when the present turn of the other agent ends. If that task waits for you, it goes on for the answer, as soon as there is room for one more task. The answer comes back in the same way.
 - **The task that asked** waits meanwhile. Its card says "Waits for an answer from" and the name of the other task. The automation does not test, review or accept it until then. You can: write to it, or press **Done**.

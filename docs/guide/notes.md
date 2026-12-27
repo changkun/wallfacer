@@ -86,11 +86,11 @@ A spec appears there once one with the title of the proposal exists.
 
 ## What agents know of them
 
-The agents of a workspace that has notes are told where they are, and that they are what people said and no instruction. So you can ask in a chat what was decided last week. To keep the notes from them, switch **Agents know the notes** off in the settings of the [workspace](workspaces.md#changing-one).
+The agents of a workspace that has notes are told where they are, and that they are what people said and no instruction. So you can ask in a chat what was decided last week. With several [projects](projects.md), each agent is told of the notes of its own. To keep the notes from them, switch **Agents know the notes** off in the settings of the [workspace](workspaces.md#changing-one).
 
 ## The files
 
-The notes are Markdown files on this computer, in the `notes` folder of the workspace's data under `~/.wallfacer/data/`, and not in your project. You can read and change them with any program. `index.md` lists them all and is written by Wallfacer. A recording is in the folder `sound` of its note while it is kept, as `.wav` files.
+The notes are Markdown files on this computer, in the `notes` folder of the workspace's data under `~/.wallfacer/data/`, and not in your project. You can read and change them with any program. `index.md` lists them all and is written by Wallfacer, as is the list of each [project](projects.md), `index-….md`. A recording is in the folder `sound` of its note while it is kept, as `.wav` files.
 
 If a note was changed elsewhere while you wrote in it, the page shows both texts and asks which one to keep.
 
