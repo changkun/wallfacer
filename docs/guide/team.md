@@ -83,6 +83,10 @@ When the host refuses your access, the board is gone for you at the next questio
 
 Whoever runs the server can read what is on it.
 
+## What the team agrees on
+
+An owner of the organization can say how work lands, who looks at it before, and what agents may do and cost. See [Rules](rules.md).
+
 ## Without a connection
 
 Your own tasks go on, and land. You can write new ones. The others see all of it once you are connected again. Taking and giving tasks needs the server.

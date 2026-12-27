@@ -46,6 +46,14 @@ Every waiting task with a session of its agent gets a review, two at the same ti
 
 A waiting task is accepted, so that it [lands](board.md#landing), when it passed its test, or its review if **Review** is on. When neither is on, it is enough that the agent finished in the usual way. In every case the working copy has to be up to date with the base branch and free of conflicts. A task whose test failed is never accepted, and neither is one whose work did not land and waits for you.
 
+#### Files that a person always looks at
+
+Some changes should never land without you, such as those to a database. Enter their files under **A person always looks at changes in**, in the settings of the workspace, one path in each line as in a `.gitignore` file: `migrations/`, `*.sql`.
+
+A task that changes one of them is tested and reviewed as usual, but not accepted by itself. Its card says how many files wait for you. When you press **Done**, you see these changes first and say that you have looked at them. If the work has to be changed before it lands, for example after a conflict, you are asked again.
+
+An [organization](rules.md) can name such files too. Those of both count.
+
 ### Catch up
 
 Every 30 seconds, waiting tasks that are behind the base branch are rebased on it, just as **Sync** does it. No agent runs for this, and it needs no free place. If the remote repository cannot be reached, the task says so and the rebase is tried again later. A repository without a remote named `origin` is left as it is; use **Sync** on the task there.
@@ -59,6 +67,8 @@ Both need the [connection to GitHub](configuration.md#github-tab), and look ever
 - Once you have accepted the work, what the agent changes goes into the same pull request by itself. Before that it waits for you, as always.
 
 ## What the switches leave alone
+
+What a [rule of your organization](rules.md) does not allow is not done, also when its switch is on. The switch says so.
 
 When a task goes no further without you, you can be [told](configuration.md#notifications-tab) while you look at something else.
 

@@ -22,7 +22,8 @@ Read the first two pages in order. After that, read the page of the part you wan
 14. [API and Transport](api-and-transport.md): what a request and an answer look like, how a client follows changes, and how a route is added.
 15. [Sign-in and Identity](auth-and-identity.md): the two servers of the program, who may use each, and what an account adds.
 16. [Boards of a Team](team-boards.md): who may see a board that a team shares, how a computer keeps in step with it, and how work changes hands.
-17. [Sandbox Proxy Identity](service-identity.md): the proxy to the model providers for agents that run elsewhere.
+17. [Rules and the Record](rules.md): what an organization requires, where that is held, and who accepted what.
+18. [Sandbox Proxy Identity](service-identity.md): the proxy to the model providers for agents that run elsewhere.
 
 ## Keeping These Pages True
 

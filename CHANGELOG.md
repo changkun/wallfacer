@@ -57,6 +57,45 @@ committed: the commit log already holds that.
   comments to a computer with v0.8.0 or older. The person at that computer sees only their
   own work there, and the others do not see it.
 
+### Rules for a team
+
+- **An owner can say what the organization requires** of the work in its repositories: how
+  it lands, who looks at it before, what agents may do without a person, whose models may
+  read the code, what a task and a member in a month may cost, and who makes releases.
+  The rules are on the page of the organization on your server, and hold on the computers
+  of all members, also without a connection. The new page
+  [Rules](https://github.com/changkun/wallfacer/blob/main/docs/guide/rules.md) of the guide
+  has the details.
+
+- The rules are about repositories. They hold on every board with one of them, shared or
+  not, and on no other.
+
+- When a rule is in the way, a person can **do it anyway** and say why. The reason goes into
+  the commit. An owner can switch this off for each rule.
+
+- In the settings of a workspace, each rule says whether GitHub holds it as well, or only
+  Wallfacer.
+
+- Owners see what each member spends in a month on work in these repositories, and members
+  see their own. An owner can switch this off.
+
+### The record
+
+- Commits can say who accepted the work, and what had tested and reviewed it. Switch on
+  **Commits say who accepted the work** in the settings of a workspace. This needs no server.
+
+- The Shipping page has the tab **Record**: each change on the branch, who accepted it, what
+  had checked it, and the release that has it. It can be narrowed to what was accepted
+  without a person, not tested, or landed with an exception.
+
+- **A person always looks at changes in** takes files and folders, such as `migrations/`.
+  The automation does not accept work that changes one of them, and you see these changes
+  before you accept it.
+
+- API: `…/shipping/record` has the record, `…/tasks/to-look-at` the tasks that wait for a look,
+  and `…/rules/holders` who else holds the rules. `POST …/tasks/{id}/done` takes `looked_at` and
+  `anyway`. A task has `held` and `exceptions`, and its `landing` has `looked_at`.
+
 ### Models
 
 - You choose a model, and Wallfacer finds the program on your computer that runs it.

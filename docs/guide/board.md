@@ -113,6 +113,7 @@ Work that was accepted is not lost and does not fail. If it cannot land, the oth
 | **Your changes are in the way** | You have uncommitted changes in a file that the work changes too. Commit them or put them aside. Wallfacer never touches them. |
 | **The remote refused it** | The remote does not take the push, for example because the branch is protected. If it takes pull requests only, choose them under [Shipping](shipping.md#two-choices). |
 | **The pull request was closed** | Somebody closed it without merging. **Done** opens another one. |
+| **Held by a rule** | A [rule of your organization](rules.md) stops it. Open the task to read which one. |
 | **The check fails** | The agent could not make the check pass. Look at its output in the task. |
 | **Nothing lands on main now** | Something about the branch has to be settled first. The reason and a button are below the branch in the navigation. See [Branches](workspaces.md#branches). |
 

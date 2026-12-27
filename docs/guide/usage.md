@@ -38,6 +38,7 @@ Start here for the full reading order.
 - [Oversight](oversight.md). What the agents did and changed, what it cost, how long it took.
 - [Mission Control](mission-control.md). All specs and tasks in one graph, with what holds up what.
 - [Shipping](shipping.md). How accepted work gets onto its branch, through pull requests, and into a release.
+- [Rules](rules.md). What your organization requires of the work, what members spend, and exceptions.
 - [Workspaces](workspaces.md). Folders, branches and working copies.
 - [Backup](backup.md). One file with all that you have done, made each day if you like, and how to put it back.
 - [Configuration](configuration.md). Settings, models and accounts, commands, variables and shortcuts.

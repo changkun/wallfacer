@@ -110,6 +110,25 @@ Without a command, Wallfacer writes the notes from the titles of the tasks, whic
 
 A release made by a command waits until nothing lands in the repository, and landings wait until the release is over. Only a person releases; the automation never does.
 
+## The record
+
+Who accepted a change, and had anybody tested it? Switch on **Commits say who accepted the work**, in the settings of the workspace, and Wallfacer writes it at the end of each commit message:
+
+```
+Task: 5b1c9a52 Report of the month
+Accepted-by: Ada
+Tested: by an agent, `make check`
+Reviewed: by agents, 2 findings
+```
+
+The name is the one that git has for you. **Accepted-by: automation** means that no person did. There is a line for the test and the review only if they saw the work as it landed. If you looked at [files that need you](automation.md#files-that-a-person-always-looks-at), they are named too. Agents cannot write these lines: Wallfacer removes them from what an agent has written.
+
+It is off at first, because the lines carry the title of the task, and everybody who can read the repository sees them.
+
+**Record**, at the top of the Shipping page, lists what is on the branch: each change with who accepted it, what had checked it, and the first release that has it. You can narrow it to what was accepted without a person, not tested, landed with an [exception](rules.md#doing-it-anyway), or has no record. The last are commits from before, those that somebody made by hand, and those that Wallfacer makes when a spec is complete.
+
+The record is in git and nowhere else, so whoever can read the repository can read it, and nobody else. If GitHub squashes a pull request, it writes its own commit message and the lines may be missing there. The text of the pull request has them.
+
 ## In production
 
 After a release, the Shipping page can also show how your app does for the people who use it. Press **Connect a source…** at the bottom of the page and choose who says what is wrong:
@@ -173,5 +192,6 @@ An error that is not printed any more counts as gone. The command has 30 seconds
 ## See also
 
 - [Board](board.md#landing): what a task says while it lands
+- [Rules](rules.md): what an organization can require
 - [Automation](automation.md): sending checks and reviews to the agents by themselves
 - [Git operations](../internals/git-worktrees.md): each step in detail

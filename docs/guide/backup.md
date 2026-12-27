@@ -31,6 +31,7 @@ Two computers can use the same folder. The name of the computer is in the name o
 | Your own events and routines, reminders, and what is planned for events | Events of connected calendars. They are read again |
 | Workspaces, agents, fleets and system prompts | Artifacts. They are files in your repositories |
 | Settings | Keys, tokens and sign-ins |
+| | The [rules](rules.md) of your organization, which come from the server, and what you have spent under them |
 
 A backup can be read by everybody who gets the file, also the notes in it. Choose the folder with that in mind.
 
