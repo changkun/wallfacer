@@ -24,13 +24,6 @@ var (
 		"One of the paths names nothing. Write them as in a .gitignore file, for example migrations/ or *.sql, without .. and without !.")
 )
 
-// lookFirst has the changes that a person looks at before they land.
-//
-//ts:export LookFirst
-type lookFirst struct {
-	Files []look.File `json:"files"`
-}
-
 // tasksToLookAt has the waiting tasks with changes that a person looks at before they
 // land.
 //
@@ -41,17 +34,18 @@ type tasksToLookAt struct {
 
 // ListTasksToLookAt answers GET …/tasks/to-look-at.
 func (b *Board) ListTasksToLookAt(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
 	var mu sync.Mutex
 	answer := tasksToLookAt{map[uuid.UUID][]look.File{}}
 	var each errgroup.Group
 	each.SetLimit(8) // each runs git
-	for _, task := range b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), false) {
+	for _, task := range b.store.TasksForPrincipal(ctx, principalFromRequest(r), false) {
 		if task.Status != store.TaskStatusWaiting {
 			continue
 		}
 		each.Go(func() error {
 			// One whose changes cannot be read says so when its work is accepted.
-			if files, _ := b.toLookAt(r.Context(), &task); len(files) > 0 {
+			if files, _ := b.toLookAt(ctx, &task); len(files) > 0 {
 				mu.Lock()
 				answer.Files[task.ID] = files
 				mu.Unlock()

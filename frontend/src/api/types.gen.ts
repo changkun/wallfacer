@@ -1294,11 +1294,6 @@ export interface LookFile {
   print: string;
 }
 
-/** lookFirst has the changes that a person looks at before they land. */
-export interface LookFirst {
-  files: LookFile[] | null;
-}
-
 /**
  * MemberSpending is one amount for each month, and nothing of what it was spent on: an owner
  * may be without access to the code.
