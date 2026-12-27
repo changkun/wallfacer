@@ -15,9 +15,11 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/notes"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/teamboard"
 	"latere.ai/x/wallfacer/internal/teamboard/client"
@@ -36,6 +38,8 @@ type Desk struct {
 	over    bool            // the workspace does not show the board any more
 	refused map[string]bool // the tasks with which the server did not go along, until it is asked again
 	settled settled
+	notes   notes.Folder
+	written atomic.Bool // a note here can say something that the others do not know
 
 	mu       sync.Mutex
 	state    State
@@ -45,6 +49,7 @@ type Desk struct {
 	changes  int64           // how often something changed
 	cleared  int64           // the change with which all cards went
 	revision int64
+	notesAt  int64 // the revision with which the notes here are in step, and 0 before
 }
 
 type card struct {
@@ -95,7 +100,7 @@ type News struct {
 
 // New returns the desk of a workspace that shows the board with this ID.
 func New(board string, at *client.Client, tasks *store.Store, here Workspace) *Desk {
-	return &Desk{board: board, at: at, tasks: tasks, here: here, state: Asking, cards: map[string]card{}, refused: map[string]bool{}}
+	return &Desk{board: board, at: at, tasks: tasks, here: here, state: Asking, cards: map[string]card{}, refused: map[string]bool{}, notes: notes.Of(tasks.DataDir())}
 }
 
 // Board returns the ID of the board.
@@ -116,6 +121,7 @@ func (d *Desk) News(since int64) (News, int64) {
 	defer d.mu.Unlock()
 	n, now := News{State: d.state, View: d.view}, time.Now()
 	n.View.Whole = since == 0 || since < d.cleared
+	n.View.NotesAt = d.notesAt // a page can read them here from then on
 	n.View.Tasks = []teamboard.Task{}
 	for _, c := range d.cards {
 		if n.View.Whole && !c.HasLeft(now) || !n.View.Whole && c.changed > since {
@@ -214,7 +220,7 @@ func (d *Desk) Move(ctx context.Context, t, after *store.Task) error {
 
 // Leave has the tasks here be those of the person alone, and nothing is in step afterwards.
 // The ones that are theirs on the board go back to the team first, without the work, which
-// stays here.
+// stays here. The notes that the person has shared stay with the team, too.
 func (d *Desk) Leave(ctx context.Context) error {
 	d.step.Lock()
 	defer d.step.Unlock()
@@ -223,6 +229,9 @@ func (d *Desk) Leave(ctx context.Context) error {
 		return err
 	}
 	if err := r.resign(ctx); err != nil {
+		return err
+	}
+	if err := d.releaseNotes(func(notes.Note) bool { return true }); err != nil {
 		return err
 	}
 	d.over = true

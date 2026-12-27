@@ -41,8 +41,9 @@ func (d *Desk) Sync(ctx context.Context, ask bool) error {
 	}
 	if ask {
 		clear(d.refused)
+		d.written.Store(true) // people edit the files with other programs, too
 		if err := d.look(ctx); err != nil {
-			return err
+			return errors.Join(err, d.loseNotes())
 		}
 	}
 	for range mostRounds {
@@ -72,6 +73,7 @@ type round struct {
 	did   bool
 
 	projects []teamboard.Project // those of the board
+	notesOf  int64               // the revision at which a note of the board changed last
 }
 
 func (d *Desk) compare(ctx context.Context) (did bool, err error) {
@@ -83,8 +85,8 @@ func (d *Desk) compare(ctx context.Context) (did bool, err error) {
 	if err != nil {
 		return false, err
 	}
-	r.me, r.cards, r.projects = view.You, cards, view.Projects
-	for _, step := range []func(context.Context) error{r.sameProjects, r.takeUp, r.goAlong, r.publish, r.order} {
+	r.me, r.cards, r.projects, r.notesOf = view.You, cards, view.Projects, view.NotesAt
+	for _, step := range []func(context.Context) error{r.sameProjects, r.sameNotes, r.takeUp, r.goAlong, r.publish, r.order} {
 		if err := step(ctx); err != nil {
 			return r.did, err
 		}
@@ -116,8 +118,8 @@ func (d *Desk) gather(ctx context.Context) (*round, error) {
 	return r, nil
 }
 
-// try does something about one task or project. A server that does not go along with it is not asked
-// again at once, and stops nothing else. A server that is away does.
+// try does something about one task, project or note. A server that does not go along with it
+// is not asked again at once, and stops nothing else. A server that is away does.
 func (r *round) try(ctx context.Context, id string, do func() error) error {
 	if r.refused[id] {
 		return nil
@@ -132,7 +134,7 @@ func (r *round) try(ctx context.Context, id string, do func() error) error {
 	_, refused := errors.AsType[*joining.Refusal](err)
 	r.refused[id] = true
 	r.did = r.did || refused // what it says about the task may be another thing by now
-	logger.Handler.WarnContext(ctx, "a task here and on the board of the team are not the same for now", "task", id, "error", err)
+	logger.Handler.WarnContext(ctx, "something here and on the board of the team is not the same for now", "what", id, "error", err)
 	return nil
 }
 
