@@ -7,7 +7,7 @@ A board of a team is on the [server](auth-and-identity.md#people-and-organizatio
 | `internal/teamboard` | what a server and a computer say to each other about a board, and the limits of it |
 | `internal/teamboard/client` | asks the server, on behalf of a computer |
 | `internal/teamboard/desk` | keeps the tasks of a workspace in step with a board |
-| `internal/boardkey` | puts keys into repositories and finds them |
+| `internal/boardkey` | puts keys into repositories and finds them, for boards and for comments |
 | `internal/server/boards` | keeps the boards, in PostgreSQL or in memory, and decides who may do what |
 
 ## Who may see a board
@@ -23,7 +23,7 @@ The server has no code and no credentials for a host. It lets a person see a boa
 
 A board that the person may not see is answered like one that does not exist. The check and what depends on it are one transaction (`Boards.onBoard`).
 
-The keys prove access to the *boards*. For comments on specs the server still believes what a computer says.
+The comments on specs have [a key of their own](auth-and-identity.md#the-key-for-comments), because a repository can have comments and be on no board.
 
 ## What the server keeps
 
@@ -33,7 +33,7 @@ Each field has one writer, so there is nothing to merge: the server has the last
 
 A board has a revision that grows with each change, and a task carries the one of its last change. Whoever asks names the revision that they know and gets what is newer. A task that is done leaves the view after seven days, and one that was withdrawn is named as `gone` for an hour, for those who have it on the screen. After a longer absence, the answer is the whole board.
 
-The routes are there twice, under `/api/o/{org}/boards` for a browser and under `/api/edge/boards` for a computer (`internal/server/teamboards.go`). Over the connection of the computer go only the frames `boards` and `board-keys`, which say that there is something to ask for, and not what. Nothing is lost with a connection.
+The routes are there twice, under `/api/o/{org}/boards` for a browser and under `/api/edge/boards` for a computer (`internal/server/teamboards.go`). Over the connection of the computer go only the frames `boards` and `board-keys`, which say that there is something to ask for, and not what. `board-keys` also comes for a new key for comments. Nothing is lost with a connection.
 
 ## How a computer keeps in step
 

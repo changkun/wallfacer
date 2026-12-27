@@ -119,6 +119,15 @@ The line under the text of a spec says when something is missing for them, and t
 
 Comments are not kept in the repository. A Wallfacer server passes them on to everybody in your organization on it who works on the same repository, that is, who has a folder with the same git remote and can read the repository at its host. There is no public server, so somebody in your team has to [run one](#running-a-server).
 
+### Who gets a comment
+
+Only members of your organization who can read the repository at its host. To check this, Wallfacer puts a key into the repository with the first comment: a small reference named `refs/wallfacer/access/comments`, which is no branch and starts no build. Whoever can read the repository can read the key, and their Wallfacer shows it to the server. There is a new one each week. A repository without comments gets no key.
+
+- **You do not have to be able to push** to write comments. Until somebody who can push has commented too, there is no key, and the server relies on what each computer says about its access. Your comments are protected by the key once there is one and your computer has found it.
+- **Everybody needs this version of Wallfacer.** A computer with an older one shows no key, and gets only comments without one. Comments are complete for the whole team when all computers are updated.
+- **If a comment of somebody else is missing**, check that `git fetch` works in the folder. Wallfacer asks the host when it connects, once an hour, and when somebody has made a new key.
+- Whoever loses access to the repository gets no comments after the next question to the host.
+
 ### Connecting to a server
 
 On your computer, run this command with the address of the server:
@@ -129,7 +138,7 @@ wallfacer auth login --server https://wallfacer.example.com
 
 It opens a page of the server. Sign in there, check that the page shows the same code as the terminal, choose the organization to work for, and press **Connect**. A Wallfacer that is already running takes the connection up within a few seconds, and nobody has to sign in to the console for it.
 
-The server learns the name of your computer, its version of Wallfacer and the addresses of those repositories in your workspaces that you can read at their host. To find these, Wallfacer runs `git ls-remote` with your git credentials when it connects, and once an hour. It gets your comments with the text of the spec that they are about, but no code and no paths of your computer. Of your tasks it gets something only when you [share a board](team.md#what-is-where).
+The server learns the name of your computer, its version of Wallfacer and the addresses of those repositories in your workspaces that you can read at their host. To find these, Wallfacer runs `git ls-remote` with your git credentials when it connects, and once an hour. The server also gets the [keys](#who-gets-a-comment) in these repositories, and keeps only a hash of those that a comment has. It gets your comments with the text of the spec that they are about, but no code and no paths of your computer. Of your tasks it gets something only when you [share a board](team.md#what-is-where).
 
 `wallfacer auth whoami` says which server the computer is connected to and as whom, and `wallfacer auth logout` disconnects it. You can also disconnect a computer in the browser, on the server under **Account → Computers**. When you leave an organization, your computers that work for it are disconnected.
 

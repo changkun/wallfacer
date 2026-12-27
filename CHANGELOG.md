@@ -62,7 +62,12 @@ committed: the commit log already holds that.
   organization are no exception.
 
 - Comments on specs go to those who can read the repository. A folder with the address of
-  the repository was enough until now.
+  the repository was enough until now. To check this, Wallfacer puts a small reference into
+  the repository with the first comment, `refs/wallfacer/access/comments`, if the person who
+  writes it can push there. Who cannot push writes comments as before. A computer with an
+  earlier version does not get the comments that need the key, so update all of your team.
+  [Who gets a comment](https://github.com/changkun/wallfacer/blob/main/docs/guide/plan.md#who-gets-a-comment)
+  has the details.
 
 - To know this, Wallfacer asks the hosts of your repositories with your git credentials,
   when it connects to a server and once an hour. If a host refuses, the line under a spec

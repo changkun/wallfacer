@@ -288,8 +288,8 @@ All of the above, in these steps: access as the computer says it, boards on the 
 computer, sharing one that exists, handing over work that has begun, and the pages of both. [Boards of a Team](../../../docs/internals/team-boards.md)
 says how the code does it.
 
-The comments on specs have no board, so the key of one does not protect them. [Proof of Access for the Comments on
-Specs](comment-keys.md) has what is missing there.
+The comments on specs have no board, so the key of one does not protect them. They have
+[a key of their own](comment-keys.md).
 
 **Showing a workspace**, which [The Board of a Team](team-board.md) has, is replaced by sharing. Workspaces that are shown stay so
 until their person shares them or takes them back, and the console offers it for no other.

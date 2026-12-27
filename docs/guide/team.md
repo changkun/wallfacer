@@ -63,7 +63,7 @@ Agents do not get these messages. **Pass on to the agent** puts one into the fie
 
 Only members of the organization who can read **all** of its repositories at their host. The others are not told that there is one, and this includes the owners of the organization.
 
-To check this, Wallfacer puts a key into each repository: a small reference named `refs/wallfacer/access/…`, which is no branch and starts no build. Whoever can read the repository can read the key, and their Wallfacer shows it to the server. It asks the hosts with your git credentials when it connects and once an hour. The key is a new one each day while the computer of the board's owner is on.
+To check this, Wallfacer puts a key into each repository: a small reference named `refs/wallfacer/access/…`, which is no branch and starts no build. Whoever can read the repository can read the key, and their Wallfacer shows it to the server. It asks the hosts with your git credentials when it connects and once an hour. The key is a new one each day while the computer of the board's owner is on. The [comments on specs](plan.md#who-gets-a-comment) have a key of their own.
 
 If you do not see a board that you expect:
 

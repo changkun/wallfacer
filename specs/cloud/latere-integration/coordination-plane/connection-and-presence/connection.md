@@ -112,7 +112,8 @@ The collaboration unit is the **repo**, not the folder-group, and each
 canonical `host/owner/repo` (`NormalizeRemoteURL`, `internal/coordinator`,
 derived client-side from each folder's `git remote origin`). `readable` says that its
 host has let the person read it, which the instance has asked there. The coordinator takes
-no entry without it. A folder with no remote, or a repository that the host refuses,
+no entry without it. `comment_keys` are the keys that prove it for
+[the comments](../../../local-edge-and-server/comment-keys.md), the newest first. A folder with no remote, or a repository that the host refuses,
 registers nothing and never joins org collaboration. The identity and the storage are in
 [repo-identity](../repo-identity.md), and who may see what is in
 [Access follows the repository](../../../local-edge-and-server/shared-board.md#access-follows-the-repository).

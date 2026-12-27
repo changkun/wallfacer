@@ -38,7 +38,7 @@ Built:
   beside a spec's comments). Switching it off takes `WALLFACER_COORDINATION=0`
   or `POST /api/coordination/opt-in` with `{"enabled": false}`. What crosses the
   channel is the manifest (an instance ID, the version, the host, owner and name of each
-  open repository's git remote, and a list of capabilities) and spec comments,
+  open repository's git remote with its [keys for comments](local-edge-and-server/comment-keys.md), and a list of capabilities) and spec comments,
   each with the path of the spec in its repository, the headings above the place,
   the text it is about, and the commit it was made on.
 

@@ -92,7 +92,7 @@ Cloud Platform - two axes over one Latere platform (api.latere.ai)
   ✅ Local Edge and Server (sign-in, organizations and joined computers)
     ✅ The Board of a Team (looking, and writing to each other about a task)
     ✅ One Board for a Team (shared, with a reporter and an owner for each task)
-    ○ Proof of Access for the Comments on Specs (as the boards have it)
+    ✅ Proof of Access for the Comments on Specs (as the boards have it)
     ○ Running a Server (one that stands by, and a backup)
   ✅ Governing (what an organization requires, and a record of who accepted what)
   ○ Latere Platform Integration (umbrella; one client of the Agents capability)
@@ -346,7 +346,7 @@ Specs for one client per Latere service (sandboxes, files, models, tools, each a
 | [local-edge-and-server.md](cloud/local-edge-and-server.md) | Complete | One core with two parts around it: the edge, which runs agents on the code of one person, and the server, where a team meets. Sign-in through any provider, and organizations of wallfacer itself. Each workspace has a board and an address, and computers join a server. |
 | ↳ [local-edge-and-server/team-board.md](cloud/local-edge-and-server/team-board.md) | Complete | One page on the server that shows what the members of an organization work on, live from their computers and kept nowhere else, and on which they write to each other about it. Only who can read the code sees it. |
 | ↳ [local-edge-and-server/shared-board.md](cloud/local-edge-and-server/shared-board.md) | Complete | A team works on one board. A task has a reporter and an owner, whose computer runs it. The text is on the server; code and output are not. Who cannot read a repository sees nothing that is about it. |
-| ↳ [local-edge-and-server/comment-keys.md](cloud/local-edge-and-server/comment-keys.md) | Drafted | A key in the repository proves that somebody can read it, also for the comments on specs. Each thread is bound to the key that its author showed. |
+| ↳ [local-edge-and-server/comment-keys.md](cloud/local-edge-and-server/comment-keys.md) | Complete | A key in the repository proves that somebody can read it, also for the comments on specs. Each thread is bound to the key that its author showed. |
 | ↳ [local-edge-and-server/running-a-server.md](cloud/local-edge-and-server/running-a-server.md) | Drafted | A second process of the server stands by and takes over when the first is gone or an update starts. The server writes all it keeps into a file, by command or once a day. |
 | [governing.md](cloud/governing.md) | Complete | What an organization requires of the work in its repositories, in nine sentences, with what the host holds and what only Wallfacer does. Each landing says in its commit who accepted it and what was checked. Owners see what each member spends. |
 | [data-boundary-enforcement.md](cloud/data-boundary-enforcement.md) | Drafted | What may leave the machine: what the coordination connection carries, and hosted runs. The switch for the connection is built; the tests are not. |
