@@ -57,7 +57,7 @@ const status = computed(() => props.made && TASK_STATUS[props.made.status]);
         <span class="proposed__title">{{ task.title }}</span>
         <span class="proposed__do">
           <button type="button" class="btn quiet" :disabled="!known || making.busy()" @click.prevent="making.run(false)">Add to the board</button>
-          <button type="button" class="btn sm ghost" :disabled="!known || making.busy()" @click.prevent="making.run(true)">Start</button>
+          <button type="button" class="btn sm" :disabled="!known || making.busy()" @click.prevent="making.run(true)">Start</button>
         </span>
       </summary>
       <MarkdownText class="proposed__text" :text="task.text" :folders="folders" @open="(file, line) => emit('open', file, line)" />
