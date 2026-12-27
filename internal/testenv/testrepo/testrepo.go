@@ -48,6 +48,20 @@ func Command(t testing.TB, dir, script string) string {
 	return "git from-test"
 }
 
+// AtHost gives the repository dir an address at a host, such as
+// "git@example.com:acme/app.git". The host is a function of the shell in the place of ssh, so
+// nothing leaves the computer. It has what is in dir, or lets nobody read it.
+func AtHost(t testing.TB, dir, address string, readable bool) {
+	t.Helper()
+	host := "echo 'ERROR: Repository not found.' >&2; return 1"
+	if readable {
+		host = "git upload-pack '" + filepath.ToSlash(dir) + "'"
+	}
+	git(t, dir, "remote", "add", "origin", address)
+	git(t, dir, "config", "core.sshCommand", "f() { "+host+"; }; f")
+	git(t, dir, "config", "ssh.variant", "simple") // else git asks the function which ssh it is
+}
+
 // With the default of Git for Windows, a file comes back from the stash with
 // other line endings than the test wrote. After a commit git tidies up in a
 // process of its own, while the test already copies or removes the folder.

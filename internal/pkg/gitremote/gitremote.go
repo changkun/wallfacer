@@ -22,6 +22,9 @@ import (
 // Limit ends a command that waits for an answer nobody can give.
 const Limit = 2 * time.Minute
 
+// askLimit is Limit for a question that a remote answers with a line.
+const askLimit = 20 * time.Second
+
 var errLimit = errors.New("the remote took too long; does it ask for a password?")
 
 // git runs one command that reaches the remote.
@@ -53,6 +56,14 @@ func git(ctx context.Context, dir string, args ...string) (stdout, stderr string
 // commits, which no branch here is moved to.
 func Fetch(ctx context.Context, dir string, refs ...string) error {
 	_, _, err := git(ctx, dir, append([]string{"fetch", "origin"}, refs...)...)
+	return err
+}
+
+// CanRead fails unless the remote lets the person read it now.
+func CanRead(ctx context.Context, dir string) error {
+	ctx, cancel := context.WithTimeoutCause(ctx, askLimit, errLimit)
+	defer cancel()
+	_, _, err := git(ctx, dir, "ls-remote", "--quiet", "origin", "HEAD")
 	return err
 }
 

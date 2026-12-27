@@ -37,6 +37,27 @@ func withRemote(t *testing.T) (repo, remote string) {
 	return repo, remote
 }
 
+func TestCanRead(t *testing.T) {
+	repo, remote := withRemote(t)
+	if err := gitremote.CanRead(t.Context(), repo); err != nil {
+		t.Errorf("a remote that can be read: %v", err)
+	}
+	empty := t.TempDir()
+	git(t, empty, "init", "-q", "--bare")
+	git(t, repo, "remote", "set-url", "origin", empty)
+	if err := gitremote.CanRead(t.Context(), repo); err != nil {
+		t.Errorf("one without a commit: %v", err)
+	}
+	git(t, repo, "remote", "set-url", "origin", remote+"-of-others")
+	if err := gitremote.CanRead(t.Context(), repo); err == nil {
+		t.Error("one that is not there can be read")
+	}
+	git(t, repo, "remote", "remove", "origin")
+	if err := gitremote.CanRead(t.Context(), repo); err == nil {
+		t.Error("a repository without a remote can be read")
+	}
+}
+
 func TestPushOntoAMovedBranch(t *testing.T) {
 	repo, remote := withRemote(t)
 	other := t.TempDir()

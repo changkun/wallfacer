@@ -54,3 +54,17 @@ func TestInit_KeepsTheFiles(t *testing.T) {
 		t.Errorf("status = %q, want the file as a new one", got)
 	}
 }
+
+func TestAtHost(t *testing.T) {
+	for _, readable := range []bool{true, false} {
+		dir := testrepo.New(t, "a.txt", "one\n")
+		testrepo.AtHost(t, dir, "git@example.com:acme/app.git", readable)
+		if got := git(t, dir, "remote", "get-url", "origin"); got != "git@example.com:acme/app.git" {
+			t.Errorf("the address is %s", got)
+		}
+		out, err := exec.CommandContext(t.Context(), "git", "-C", dir, "ls-remote", "origin", "HEAD").CombinedOutput()
+		if want := git(t, dir, "rev-parse", "HEAD"); (err == nil) != readable || strings.Contains(string(out), want) != readable {
+			t.Errorf("readable %v: the host answers %q, %v", readable, out, err)
+		}
+	}
+}
