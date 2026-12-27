@@ -94,7 +94,7 @@ read that.
 
 Everything that is said to an agent is a message: feedback, the result of a test, a
 conflict ([landing queue](../intent/landing-queue.md)), a round of comments
-([comments](comments-on-artifacts.md)), and what another task writes. The runner
+([comments](comments-to-agents.md)), and what another task writes. The runner
 gets one way to start a turn: *take what waits in the mailbox, make a prompt of it,
 run*.
 
