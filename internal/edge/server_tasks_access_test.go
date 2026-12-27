@@ -121,6 +121,7 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 		"GetEnvConfig", "ListSystemPrompts", "GetSystemPrompt", "GetWhiteboard",
 		"GitStatus", "GitStatusStream", "GitBranches", "GetLineQuestions",
 		"ExplorerTree", "ExplorerStream", "ExplorerReadFile", "ExplorerFileStream", "ServeWaitingFile",
+		"ListTeamBoards", "GetTeamTask", // which are at the server of the team
 		"GetSchedule", "SearchSchedule", "StreamSchedule", "GetEvent", "StreamNotices",
 		"OAuthStatus", "Login", "Callback", "Logout", "LogoutNotify", "AuthMe", "AuthOrgs", "AuthDevicePoll", "GitHubConnection", "GetCalendars", "GetSpeech", "GetBackup",
 	}

@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 230,
+  "route_count": 244,
   "routes": [
     {
       "method": "GET",
@@ -145,6 +145,123 @@
       "description": "Set the automation switches of a workspace that the body has (autoimplement, autotest, autosubmit, autosync, review, repair, revise).",
       "tags": [
         "workspaces"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/team/boards",
+      "name": "ListTeamBoards",
+      "description": "List the boards of the team that the person sees, with the workspace here that shows each, or the repositories that are missing for it.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/team/boards/{board}/open",
+      "name": "OpenTeamBoard",
+      "description": "Return the workspace that shows a board of the team, and make one when there is none. The folders of repositories that no workspace has are given in folders.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/team",
+      "name": "ShareWorkspace",
+      "description": "Share the workspace as a board of the team, under a name. All tasks that are not over are on it.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "pattern": "/api/o/{org}/w/{workspace}/team",
+      "name": "ChangeTeamBoard",
+      "description": "Give the board that the workspace shows another name or another owner.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "pattern": "/api/o/{org}/w/{workspace}/team",
+      "name": "TakeDownTeamBoard",
+      "description": "End that the team shares the board. The tasks of this computer stay in the workspace.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/team/leave",
+      "name": "LeaveTeamBoard",
+      "description": "Have the workspace show the tasks of the person alone again. Those that they have on the board go back to the team.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/team/tasks",
+      "name": "WriteTeamTask",
+      "description": "Write a task on the board of the team for whoever takes it, or ask somebody to take it.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/team/tasks/{task}",
+      "name": "GetTeamTask",
+      "description": "Get all of a task on the board of the team: its text, what was said and what has happened.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "pattern": "/api/o/{org}/w/{workspace}/team/tasks/{task}",
+      "name": "EditTeamTask",
+      "description": "Change the text of a task on the board of the team, by the version that was changed.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "pattern": "/api/o/{org}/w/{workspace}/team/tasks/{task}",
+      "name": "WithdrawTeamTask",
+      "description": "Take a task from the board of the team that nobody works on.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/team/tasks/{task}/owner",
+      "name": "ChangeTeamTaskOwner",
+      "description": "Take a task, ask somebody to take it, decline, or give it back. One that is given back goes with the work that was done here, which is pushed to the remote first.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/team/tasks/{task}/move",
+      "name": "MoveTeamTask",
+      "description": "Put a task behind another one in the backlog of the team, or first.",
+      "tags": [
+        "team"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/team/tasks/{task}/messages",
+      "name": "SayOnTeamTask",
+      "description": "Write to the others about a task on the board of the team.",
+      "tags": [
+        "team"
       ]
     },
     {
@@ -1412,6 +1529,16 @@
       "description": "Say that the person has seen what others said about the task.",
       "tags": [
         "tasks"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/seen",
+      "name": "SeeTaskText",
+      "description": "Say that the person has read a text of the task that somebody else has changed. Until then it does not start by itself.",
+      "tags": [
+        "tasks",
+        "team"
       ]
     },
     {

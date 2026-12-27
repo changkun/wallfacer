@@ -47,10 +47,12 @@ type Team struct {
 const landedIsNews = 7 * 24 * time.Hour
 
 // SetTeam has the workspaces that the person wants to show be shown to the
-// organization that this computer has joined, until ctx ends.
+// organization that this computer has joined, and those that show a board of it follow
+// that, until ctx ends.
 func (h *Handler) SetTeam(ctx context.Context, team Team) {
 	h.team = team
 	h.background.Go("show-work", func() { h.showWork(ctx) })
+	h.background.Go("team-news", func() { h.hearOfTeam(ctx) })
 }
 
 // organization names the one that this computer has joined, and is empty without one.
@@ -196,11 +198,11 @@ func (b *Board) sharedWork(ctx context.Context, now time.Time, origins origins) 
 	work.Repositories = origins.of(folders, now)
 	for _, t := range tasks {
 		if concernsOthers(&t, now) && worksOnlyIn(&t, folders) {
-			why, after := b.whyItNeedsPerson(&t)
+			stands := b.standing(&t, now)
 			work.Tasks = append(work.Tasks, coordinator.SharedTask{
 				// Not the label, which can be the beginning of the prompt.
-				ID: t.ID.String(), Title: t.Title, Status: string(t.Status), Since: standsSince(&t), Pulls: pullsOf(&t),
-				NeedsPerson: why != "" && now.Sub(t.UpdatedAt) >= after, Remarks: remarksOf(&t),
+				ID: t.ID.String(), Title: t.Title, Status: stands.Status, Since: stands.Since, Pulls: stands.Pulls,
+				NeedsPerson: stands.NeedsPerson, Remarks: remarksOf(&t),
 			})
 		}
 	}

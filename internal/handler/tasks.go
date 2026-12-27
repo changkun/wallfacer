@@ -163,28 +163,34 @@ func (b *Board) DeleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	if !ok {
 		return
 	}
-	s := b.store
-	if _, err := s.GetTask(r.Context(), id); err != nil {
+	if _, err := b.store.GetTask(r.Context(), id); err != nil {
 		fail(w, r, failTaskNotFound, nil)
 		return
 	}
-	task, err := b.moveToTrash(r.Context(), s, id, req.Reason)
+	switch err := b.deleteTask(r.Context(), id, req.Reason); {
+	case errors.Is(err, errCommitting):
+		fail(w, r, failTaskCommitting, nil)
+	case err != nil:
+		fail(w, r, failTaskNotSaved, err)
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// deleteTask puts a task in the trash, and ends what there is of it besides.
+func (b *Board) deleteTask(ctx context.Context, id uuid.UUID, reason string) error {
+	task, err := b.moveToTrash(ctx, b.store, id, reason)
 	if task != nil && task.Status == store.TaskStatusInProgress {
 		b.runner.StopAgents(id) // also when only the cancellation was stored
 	}
-	switch {
-	case errors.Is(err, errCommitting):
-		fail(w, r, failTaskCommitting, nil)
-		return
-	case err != nil:
-		fail(w, r, failTaskNotSaved, err)
-		return
+	if err != nil {
+		return err
 	}
 	if len(task.WorktreePaths) > 0 {
 		b.runner.CleanupWorktrees(id, task.WorktreePaths, task.BranchName)
 	}
 	b.cascadeArchiveThreadsForTask(id.String())
-	w.WriteHeader(http.StatusNoContent)
+	return nil
 }
 
 // errCommitting refuses to delete a task whose working copy is in use.

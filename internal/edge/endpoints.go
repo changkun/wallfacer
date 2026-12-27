@@ -88,6 +88,22 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"GetCoordinationStatus": {serve: e.GetCoordinationStatus},
 		"SetCoordinationOptIn":  {serve: e.SetCoordinationOptIn},
 
+		// The boards that a team shares, at the server that this computer has joined.
+		"ListTeamBoards":      {serve: e.core.ListTeamBoards},
+		"OpenTeamBoard":       {serve: e.core.OpenTeamBoard},
+		"ShareWorkspace":      {board: (*handler.Board).ShareWorkspace},
+		"ChangeTeamBoard":     {board: (*handler.Board).ChangeTeamBoard},
+		"TakeDownTeamBoard":   {board: (*handler.Board).TakeDownTeamBoard},
+		"LeaveTeamBoard":      {board: (*handler.Board).LeaveTeamBoard},
+		"WriteTeamTask":       {board: (*handler.Board).WriteTeamTask},
+		"GetTeamTask":         {board: (*handler.Board).GetTeamTask},
+		"EditTeamTask":        {board: (*handler.Board).EditTeamTask},
+		"WithdrawTeamTask":    {board: (*handler.Board).WithdrawTeamTask},
+		"ChangeTeamTaskOwner": {board: (*handler.Board).ChangeTeamTaskOwner},
+		"MoveTeamTask":        {board: (*handler.Board).MoveTeamTask},
+		"SayOnTeamTask":       {board: (*handler.Board).SayOnTeamTask},
+		"SeeTaskText":         {board: handler.WithTask((*handler.Board).SeeTaskText)},
+
 		// What is coming for the person, and what they are told.
 		"GetSchedule":    {serve: e.agenda.GetSchedule},
 		"SearchSchedule": {serve: e.agenda.SearchSchedule},

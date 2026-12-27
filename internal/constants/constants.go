@@ -38,6 +38,10 @@ const WaitingSyncInterval = 30 * time.Second
 // task has changed.
 const NeedsInterval = time.Minute
 
+// TeamBoardInterval is how often the server is asked for news of the board of a team, also
+// when it has said nothing.
+const TeamBoardInterval = time.Minute
+
 // HostInterval is how often the automation asks the host of a repository about the
 // work of its tasks. Whoever looks at the shipping page asks more often.
 const HostInterval = 2 * time.Minute

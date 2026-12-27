@@ -75,6 +75,9 @@ type Workspace struct {
 	// and is empty while nobody else does. It is not one that this computer joins
 	// later.
 	ShownTo string `json:"shown_to,omitempty"`
+	// TeamBoard is the board of a team that the workspace shows, and nil for one of the
+	// person alone. Nobody is shown the tasks in another way then, so ShownTo is empty.
+	TeamBoard *TeamBoard `json:"team_board,omitzero"`
 
 	// CreatedBy is the subject of the person who made the workspace, empty when
 	// nobody was signed in. It means the same as store.Task.CreatedBy.
@@ -96,6 +99,14 @@ type Workspace struct {
 	// OpenedAt is when the workspace was opened last, in RFC3339 and UTC. It is
 	// empty for one that was never opened, or not since this field exists.
 	OpenedAt string `json:"opened_at,omitempty"`
+}
+
+// A TeamBoard is the board of a team that a workspace shows.
+type TeamBoard struct {
+	Organization string `json:"organization"` // as for ShownTo
+	ID           string `json:"id"`           // at the server of the organization
+	// Repositories are those of the board. The folders are checked out from them.
+	Repositories []string `json:"repositories"`
 }
 
 // Label is what the workspace is called: the name that a person gave it, or those of

@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/schedule"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/teamboard/desk"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -79,11 +80,14 @@ type Board struct {
 	// told.
 	needsMu sync.Mutex
 	needs   map[string]*need
+	// hearsTeam is set while needs has what others do on the board of the team.
+	hearsTeam bool
 	// failures has for each folder the failure of its branch that the person knows.
 	// Guarded by telling.
 	failures map[string]string
 
-	production *production.Desk // the sources that say what is wrong with the released app
+	desk       atomic.Pointer[desk.Desk] // of the board that a team shares, if the workspace shows one
+	production *production.Desk          // the sources that say what is wrong with the released app
 	origins    shipping.Origins
 	released   atomic.Pointer[time.Time] // when the last release was made here
 
@@ -147,6 +151,8 @@ func (h *Handler) newBoard(id string, slot *boardSlot) (*Board, error) {
 	}
 	b.answerWaiting()
 	b.resumeSound()
+	b.readTeamBoard()
+	b.followTeam()
 	return b, nil
 }
 
@@ -205,14 +211,15 @@ func (b *Board) automate() {
 // busy reports whether the board has something to do while nobody looks at it: a
 // switch that is on, a routine that has a next time, a task that starts at a date, or
 // one that is at work or waits for a person, whose number stands next to the name of the
-// workspace, or others who see it. Work that has just landed counts too while the person
-// wants to know whether the branch fails. Work in the background is a use of the board and no matter of this.
+// workspace, or others who see it or work on the same board. Work that has just landed
+// counts too while the person wants to know whether the branch fails. Work in the
+// background is a use of the board and no matter of this.
 func (b *Board) busy() bool {
 	if b.AutoimplementEnabled() || b.AutotestEnabled() || b.AutosubmitEnabled() || b.AutosyncEnabled() || b.ReviewEnabled() || b.repairs.Load() || b.revises.Load() {
 		return true
 	}
 	// It would be opened again at the next look.
-	if b.isShown() || b.tellsOfProduction() && b.hasSources() {
+	if b.isShown() || b.desk.Load() != nil || b.tellsOfProduction() && b.hasSources() {
 		return true
 	}
 	follows := b.followsFailures()

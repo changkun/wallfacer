@@ -23,6 +23,8 @@ import (
 //	              the viewer, this one included
 //	previews      the previews of the workspace, all of them
 //	production    {"waits"}, how many errors in production wait for the person
+//	team          what is new on the board of a team that the workspace shows, first all
+//	              of it, and null when it shows none any more
 //	heartbeat     nothing has happened
 //
 // A client that connects again with the id of the last event it received, in
@@ -62,6 +64,9 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 	if err := s.sendProduction(r.Context()); err != nil {
 		return
 	}
+	if err := s.sendTeam(); err != nil {
+		return
+	}
 
 	keepalive := time.NewTicker(constants.SSEKeepaliveInterval)
 	defer keepalive.Stop()
@@ -79,7 +84,9 @@ func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 				err = s.sendProduction(r.Context())
 			}
 		case <-changed:
-			err = s.sendCounts(r.Context())
+			if err = s.sendCounts(r.Context()); err == nil {
+				err = s.sendTeam()
+			}
 		case <-previews:
 			err = s.sendPreviews(r.Context())
 		case <-wrong:

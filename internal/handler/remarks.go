@@ -57,11 +57,28 @@ func (b *Board) AnswerRemarks(w http.ResponseWriter, r *http.Request, id uuid.UU
 		fail(w, r, failRemark, nil)
 		return
 	}
-	if err := b.store.AddRemark(r.Context(), id, store.Remark{ID: uuid.New(), Text: text}); err != nil {
-		fail(w, r, failTaskNotSaved, err)
+	if err := b.answer(r.Context(), id, text); err != nil {
+		failTeam(w, r, err, failTaskNotSaved)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// answer puts a message on a task. Of one on the board of a team, the server has them all.
+func (b *Board) answer(ctx context.Context, id uuid.UUID, text string) error {
+	t, err := b.store.GetTask(ctx, id)
+	if err != nil {
+		return err
+	}
+	d := b.desk.Load()
+	if d == nil || !t.IsOn(d.Board()) {
+		return b.store.AddRemark(ctx, id, store.Remark{ID: uuid.New(), Text: text})
+	}
+	if err := d.Say(ctx, t, text); err != nil {
+		return err
+	}
+	b.syncTeam(context.WithoutCancel(ctx), d, true)
+	return nil
 }
 
 // ReadRemarks says that the person has seen what others said about a task.

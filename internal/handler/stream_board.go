@@ -16,6 +16,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/sse"
 	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/teamboard/desk"
 )
 
 // eventID names a change of the board's tasks. The numbers of a store start
@@ -48,6 +49,8 @@ type boardStream struct {
 	counts []taskCounts    // what it knows of all workspaces
 	apps   []preview.State // what it knows of the previews
 	wrong  *int            // how many errors in production it knows of
+	desk   *desk.Desk      // whose board of a team it knows, or nil
+	heard  int64           // the last change of that
 }
 
 // catchUp brings the client up to date: by the changes since the event it
@@ -94,6 +97,27 @@ func (s *boardStream) change(delta pubsub.Sequenced[store.TaskDelta]) error {
 	}
 	s.sent = delta.Seq
 	return s.out.EventID(s.eventID(delta.Seq), name, data)
+}
+
+// sendTeam sends what is new on the board of the team that the workspace shows, and null
+// when it shows none any more.
+func (s *boardStream) sendTeam() error {
+	now := s.Board.desk.Load()
+	if now != s.desk {
+		s.desk, s.heard = now, -1
+		if now == nil {
+			return s.out.JSON("team", nil)
+		}
+	}
+	if now == nil {
+		return nil
+	}
+	news, last := now.News(max(0, s.heard))
+	if last == s.heard {
+		return nil
+	}
+	s.heard = last
+	return s.out.JSON("team", news)
 }
 
 // taskCounts says how many tasks of a workspace are at work and how many wait for

@@ -131,6 +131,74 @@ var Routes = []Route{
 		Tags:        []string{"workspaces"},
 	},
 
+	// --- The boards that a team shares ---
+
+	{
+		Method: http.MethodGet, Pattern: "/api/team/boards", Name: "ListTeamBoards",
+		Description: "List the boards of the team that the person sees, with the workspace here that shows each, or the repositories that are missing for it.",
+		Tags:        []string{"team"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/team/boards/{board}/open", Name: "OpenTeamBoard",
+		Description: "Return the workspace that shows a board of the team, and make one when there is none. The folders of repositories that no workspace has are given in folders.",
+		Tags:        []string{"team"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/team", Name: "ShareWorkspace",
+		Description: "Share the workspace as a board of the team, under a name. All tasks that are not over are on it.",
+		Tags:        []string{"team"},
+	},
+	{
+		Method: http.MethodPatch, Pattern: InWorkspace + "/team", Name: "ChangeTeamBoard",
+		Description: "Give the board that the workspace shows another name or another owner.",
+		Tags:        []string{"team"},
+	},
+	{
+		Method: http.MethodDelete, Pattern: InWorkspace + "/team", Name: "TakeDownTeamBoard",
+		Description: "End that the team shares the board. The tasks of this computer stay in the workspace.",
+		Tags:        []string{"team"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/team/leave", Name: "LeaveTeamBoard",
+		Description: "Have the workspace show the tasks of the person alone again. Those that they have on the board go back to the team.",
+		Tags:        []string{"team"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/team/tasks", Name: "WriteTeamTask",
+		Description: "Write a task on the board of the team for whoever takes it, or ask somebody to take it.",
+		Tags:        []string{"team"},
+	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/team/tasks/{task}", Name: "GetTeamTask",
+		Description: "Get all of a task on the board of the team: its text, what was said and what has happened.",
+		Tags:        []string{"team"},
+	},
+	{
+		Method: http.MethodPatch, Pattern: InWorkspace + "/team/tasks/{task}", Name: "EditTeamTask",
+		Description: "Change the text of a task on the board of the team, by the version that was changed.",
+		Tags:        []string{"team"},
+	},
+	{
+		Method: http.MethodDelete, Pattern: InWorkspace + "/team/tasks/{task}", Name: "WithdrawTeamTask",
+		Description: "Take a task from the board of the team that nobody works on.",
+		Tags:        []string{"team"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/team/tasks/{task}/owner", Name: "ChangeTeamTaskOwner",
+		Description: "Take a task, ask somebody to take it, decline, or give it back. One that is given back goes with the work that was done here, which is pushed to the remote first.",
+		Tags:        []string{"team"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/team/tasks/{task}/move", Name: "MoveTeamTask",
+		Description: "Put a task behind another one in the backlog of the team, or first.",
+		Tags:        []string{"team"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/team/tasks/{task}/messages", Name: "SayOnTeamTask",
+		Description: "Write to the others about a task on the board of the team.",
+		Tags:        []string{"team"},
+	},
+
 	// --- Routines ---
 
 	{
@@ -894,6 +962,11 @@ var Routes = []Route{
 		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/remarks/read", Name: "ReadRemarks",
 		Description: "Say that the person has seen what others said about the task.",
 		Tags:        []string{"tasks"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/seen", Name: "SeeTaskText",
+		Description: "Say that the person has read a text of the task that somebody else has changed. Until then it does not start by itself.",
+		Tags:        []string{"tasks", "team"},
 	},
 	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/stop", Name: "StopTurn",

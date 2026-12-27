@@ -1,0 +1,348 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+	"latere.ai/x/pkg/wait"
+
+	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/coordinator"
+	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/teamboard"
+	"latere.ai/x/wallfacer/internal/teamboard/desk"
+)
+
+// A workspace can show a board that a team shares. Its tasks are those that the person works
+// on, and the desk of the Board keeps them in step with the server, which has all others.
+
+// hearOfTeam tells the boards that there may be news at the server, until ctx ends.
+func (h *Handler) hearOfTeam(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-h.team.News:
+			// It rings when the server has seen the keys of this computer.
+			h.boards.proven.Store(true)
+			h.boards.news.Publish(struct{}{})
+		}
+	}
+}
+
+// readTeamBoard has the board follow which board of a team the workspace shows now.
+func (b *Board) readTeamBoard() {
+	link := b.record().TeamBoard
+	if link == nil || b.team.Boards == nil {
+		b.desk.Store(nil)
+		return
+	}
+	at := b.team.Boards.While(func() bool { return b.organization() == link.Organization })
+	b.desk.Store(desk.New(link.ID, at, b.store, teamSide{b}))
+}
+
+// followTeam keeps the tasks in step with the board of a team until the board closes, while
+// the workspace shows one.
+func (b *Board) followTeam() {
+	if b.team.Boards == nil {
+		return
+	}
+	stored, changes := b.store.SubscribeWake()
+	heard, news := b.boards.news.SubscribeWake()
+	b.watchers.Go(func() {
+		defer b.store.UnsubscribeWake(stored)
+		defer b.boards.news.UnsubscribeWake(heard)
+		tick := time.NewTicker(constants.TeamBoardInterval)
+		defer tick.Stop()
+		for ask := true; ; {
+			if d := b.desk.Load(); d != nil {
+				b.syncTeam(b.open, d, ask)
+			}
+			// An agent at work changes its task many times a second.
+			if wait.Sleep(b.open, time.Second) != nil {
+				return
+			}
+			select {
+			case <-b.open.Done():
+				return
+			case <-changes:
+				ask = false
+			case <-news:
+				ask = true
+			case <-tick.C:
+				ask = true
+			}
+		}
+	})
+}
+
+// syncTeam brings the workspace and the board of the team together. What goes wrong is part
+// of what the page is told, and is tried again later.
+func (b *Board) syncTeam(ctx context.Context, d *desk.Desk, ask bool) {
+	if b.boards.proven.Load() {
+		d.Prove()
+	}
+	if err := d.Sync(ctx, ask); err != nil {
+		logger.Handler.DebugContext(ctx, "a workspace and the board of the team are not in step", "workspace", b.id, "error", err)
+	}
+}
+
+// teamSide is the workspace as its desk sees it.
+type teamSide struct{ *Board }
+
+var _ desk.Workspace = teamSide{}
+
+func (s teamSide) Stands(t *store.Task) teamboard.Standing { return s.standing(t, time.Now()) }
+
+// Changed wakes what shows the board, what starts tasks, because one can have waited for
+// that of somebody else, and what tells the person of news.
+func (s teamSide) Changed() {
+	s.boards.changed.Publish(struct{}{})
+	if s.crier != nil {
+		s.startPasses(s.lookForNeeds)
+	}
+}
+
+// standing says how a task stands, for others.
+func (b *Board) standing(t *store.Task, now time.Time) teamboard.Standing {
+	why, after := b.whyItNeedsPerson(t)
+	return teamboard.Standing{
+		Status: string(t.Status), Since: standsSince(t), Pulls: pullsOf(t),
+		NeedsPerson: why != "" && now.Sub(t.UpdatedAt) >= after,
+	}
+}
+
+// Begin makes a task of one that the person has taken on the board. Whether an agent starts
+// is up to the switches of the workspace.
+func (s teamSide) Begin(ctx context.Context, opts store.TaskCreateOptions, work []teamboard.Work) error {
+	ws := s.record()
+	opts.CreatedBy, opts.OrgID = ws.CreatedBy, ws.OrgID
+	handed := s.byFolder(work)
+	var lost []string
+	if len(handed) > 0 {
+		var err error
+		if opts.Work, lost, err = s.runner.TakeUp(ctx, opts.ID, s.Folders(), handed); err != nil {
+			return fmt.Errorf("go on with the work of somebody else: %w", err)
+		}
+	}
+	made, err := s.createUnstarted(ctx, opts, false)
+	if err != nil {
+		if made == nil && len(handed) > 0 {
+			s.runner.CleanupWorktrees(opts.ID, opts.Work.Worktrees, opts.Work.Branch)
+		}
+		return err
+	}
+	if len(work) > 0 {
+		s.tellOfHandOver(ctx, opts.ID, len(handed)-len(lost), len(work))
+	}
+	for folder, w := range handed {
+		if !slices.Contains(lost, folder) {
+			s.runner.DropBranch(ctx, folder, w)
+		}
+	}
+	return nil
+}
+
+// byFolder returns the work that is for the folders of the workspace.
+func (b *Board) byFolder(work []teamboard.Work) map[string]teamboard.Work {
+	handed := map[string]teamboard.Work{}
+	for repository, folder := range repositoriesOf(b.Folders()) {
+		i := slices.IndexFunc(work, func(w teamboard.Work) bool { return w.Repository == repository && w.IsSound() })
+		if i >= 0 {
+			handed[folder] = work[i]
+		}
+	}
+	return handed
+}
+
+// repositoriesOf returns the folders by the repository that they are checked out from. One
+// without an address at a host is missing.
+func repositoriesOf(folders []string) map[string]string {
+	of := map[string]string{}
+	for _, folder := range slices.Backward(folders) {
+		if repository := coordinator.RepoKey(folder); repository != "" {
+			of[repository] = folder
+		}
+	}
+	return of
+}
+
+// tellOfHandOver tells the agent that somebody has begun with the task, and the person when
+// some of that is gone.
+func (b *Board) tellOfHandOver(ctx context.Context, id uuid.UUID, got, of int) {
+	if got < of {
+		b.insertEventOrLog(ctx, b.store, id, store.EventTypeSystem, map[string]string{
+			"result": "Somebody else has begun with this task, but not all of their work is on the remote any more. The task begins without what is missing.",
+		})
+	}
+	if got == 0 {
+		return
+	}
+	if _, err := b.store.Post(ctx, id, store.Message{
+		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutHandOver,
+		Text: "Somebody else has begun with this task. Your branch has their commits, which may not be finished. Read them first, then go on from there.",
+	}); err != nil {
+		logger.Handler.WarnContext(ctx, "an agent is not told that somebody has begun with its task", "task", id, "error", err)
+	}
+}
+
+// errAlreadyLanded says that a task cannot be handed over, because others have its work.
+var errAlreadyLanded = errors.New("the work has landed or is about to")
+
+// agentStops is how long an agent may take to end when its task goes to somebody else.
+const agentStops = 30 * time.Second
+
+// HandOver ends what works on the task and pushes what there is.
+func (s teamSide) HandOver(ctx context.Context, t *store.Task) ([]teamboard.Work, error) {
+	if t.Status == store.TaskStatusCommitting {
+		if err := s.runner.TakeOut(ctx, t.ID); err != nil {
+			return nil, errors.Join(errAlreadyLanded, err)
+		}
+	}
+	if t.Status == store.TaskStatusInProgress {
+		if err := s.stopAgent(ctx, t.ID); err != nil {
+			return nil, err
+		}
+	}
+	now, err := s.store.GetTask(ctx, t.ID) // the last turn can have changed it
+	if err != nil {
+		return nil, err
+	}
+	handed, err := s.runner.HandOver(ctx, now)
+	if err != nil {
+		return nil, err
+	}
+	work := []teamboard.Work{}
+	for repository, folder := range repositoriesOf(s.Folders()) {
+		if w, ok := handed[folder]; ok {
+			w.Repository = repository
+			work = append(work, w)
+		}
+	}
+	slices.SortFunc(work, func(a, b teamboard.Work) int { return cmp.Compare(a.Repository, b.Repository) })
+	return work, nil
+}
+
+// stopAgent ends the turn of a task and returns when no agent works on it.
+func (b *Board) stopAgent(ctx context.Context, id uuid.UUID) error {
+	ctx, cancel := context.WithTimeoutCause(ctx, agentStops, errors.New("the agent does not stop"))
+	defer cancel()
+	stored, changes := b.store.SubscribeWake()
+	defer b.store.UnsubscribeWake(stored)
+	b.runner.StopAgents(id)
+	for {
+		t, err := b.store.GetTask(ctx, id)
+		if err != nil || t.Status != store.TaskStatusInProgress {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return context.Cause(ctx)
+		case <-changes:
+		}
+	}
+}
+
+// LetGo deletes a task that is somebody else's, unless there is work of the person that
+// only this computer has. That one stays, and nothing goes on with it by itself.
+func (s teamSide) LetGo(ctx context.Context, t *store.Task, handedOver bool) error {
+	t, err := s.store.GetTask(ctx, t.ID) // handing it over can have ended what it was at
+	if err != nil {
+		return err
+	}
+	switch t.Status {
+	case store.TaskStatusDone, store.TaskStatusCancelled:
+		return nil
+	case store.TaskStatusCommitting:
+		if err := s.runner.TakeOut(ctx, t.ID); err != nil {
+			logger.Handler.WarnContext(ctx, "the work of a task that is somebody else's lands all the same", "task", t.ID, "error", err)
+			return nil
+		}
+	case store.TaskStatusInProgress:
+		s.runner.StopAgents(t.ID)
+	}
+	if !handedOver && len(t.WorktreePaths) > 0 {
+		return nil
+	}
+	return s.deleteTask(ctx, t.ID, "")
+}
+
+// newsOfTeam returns what others have said or done on the board of the team that concerns the
+// person, and nil while the server has not answered. Tasks here have their own needs.
+func (b *Board) newsOfTeam() map[string]*need {
+	d := b.desk.Load()
+	if d == nil {
+		return nil
+	}
+	news, _ := d.News(0)
+	you := news.View.You
+	if you == "" || news.State == desk.Gone || news.State == desk.Left {
+		return nil
+	}
+	needs := b.asksOfTeam()
+	for _, k := range news.View.Tasks {
+		n := &need{about: k.Title, path: "/board?team=" + k.ID}
+		if k.Reporter != you || k.Owner == you {
+			continue
+		}
+		if k.Status == teamboard.Done {
+			done := *n
+			done.why, done.from = cmp.Or(d.Person(k.Owner), "Somebody")+" has finished it", k.Since
+			needs["done:"+k.ID] = &done
+		}
+		if k.Messages > 0 && k.LastBy != you {
+			n.why, n.from = cmp.Or(d.Person(k.LastBy), "Somebody")+" has written about it", k.LastAt
+			needs["said:"+k.ID+k.LastAt.Format(time.RFC3339Nano)] = n
+		}
+	}
+	return needs
+}
+
+// asksOfTeam returns the tasks of the team that somebody would like the person to take.
+func (b *Board) asksOfTeam() map[string]*need {
+	needs := map[string]*need{}
+	d := b.desk.Load()
+	if d == nil {
+		return needs
+	}
+	news, _ := d.News(0)
+	for _, k := range news.View.Tasks {
+		if k.Asked != "" && k.Asked == news.View.You {
+			needs["asked:"+k.ID] = &need{
+				about: k.Title, why: cmp.Or(d.Person(k.AskedBy), "Somebody") + " asks you to take it", from: k.Since, path: "/board?team=" + k.ID,
+			}
+		}
+	}
+	return needs
+}
+
+// isHeldByTeam reports whether a task does not start by itself because of the board of the
+// team: it waits for that of somebody else, or the person has not seen what it says now.
+func (b *Board) isHeldByTeam(t *store.Task) bool {
+	if t.Shared == nil {
+		return false
+	}
+	d := b.desk.Load()
+	return t.HasLeft() || t.Shared.ChangedBy != "" || d != nil && d.WaitsForOthers(t)
+}
+
+// whoChanged returns who has changed the text of a task that would start by itself, or
+// nothing when the person has seen it or decides anyway.
+func (b *Board) whoChanged(t *store.Task) string {
+	if t.Status != store.TaskStatusBacklog || t.Shared == nil || t.Shared.ChangedBy == "" || !b.AutoimplementEnabled() && !dateCounts(t) {
+		return ""
+	}
+	if d := b.desk.Load(); d != nil {
+		return cmp.Or(d.Person(t.Shared.ChangedBy), "Somebody")
+	}
+	return "Somebody"
+}

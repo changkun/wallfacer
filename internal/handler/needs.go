@@ -6,6 +6,7 @@ package handler
 import (
 	"context"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -104,9 +105,14 @@ func (b *Board) tellNeeds(ctx context.Context, now time.Time) {
 		return
 	}
 	needs, first := b.needsNow(ctx, nil), b.needs == nil
+	// What others have done is known only once the server has answered.
+	ofTeam := b.newsOfTeam()
+	maps.Copy(needs, ofTeam)
+	firstOfTeam := !b.hearsTeam
+	b.hearsTeam = ofTeam != nil
 	var news []*need
 	for id, n := range needs {
-		n.since, n.told = now, first
+		n.since, n.told = now, first || firstOfTeam && ofTeam[id] != nil
 		if before, ok := b.needs[id]; ok {
 			n.since, n.told = before.since, before.told
 		}
@@ -158,6 +164,7 @@ func (b *Board) needsNow(ctx context.Context, who *store.Principal) map[string]*
 			needs[t.ID.String()] = &need{about: t.Label(), why: why, from: t.UpdatedAt, after: after, path: pathOfTask(&t)}
 		}
 	}
+	maps.Copy(needs, b.asksOfTeam())
 	if lands.IsZero() {
 		return needs
 	}
@@ -183,8 +190,11 @@ func needOfLine(q *runner.Question) *need {
 // whyItNeedsPerson returns why a task goes no further without its person, or nothing
 // while it does, or while the automation or another task has it go on.
 func (b *Board) whyItNeedsPerson(t *store.Task) (why string, after time.Duration) {
-	if t.IsRoutine() || t.HasNews() {
+	if t.IsRoutine() || t.HasNews() || t.HasLeft() {
 		return "", 0
+	}
+	if who := b.whoChanged(t); who != "" {
+		return who + " has changed the text, so it does not start by itself", 0
 	}
 	if t.Status == store.TaskStatusFailed {
 		if retries, _ := b.retries(t); retries {

@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
@@ -26,13 +27,16 @@ func (b *Board) MoveTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 		return
 	}
 	s := b.store
+	var after *store.Task
 	if req.After != nil {
-		if _, ok := s.FindTask(r.Context(), principalFromRequest(r), *req.After); !ok {
+		found, ok := s.FindTask(r.Context(), principalFromRequest(r), *req.After)
+		if !ok {
 			fail(w, r, failTaskMoveAfter, nil)
 			return
 		}
+		after = &found.Task
 	}
-	switch err := s.MoveTask(r.Context(), id, req.After); {
+	switch err := b.move(r.Context(), id, after); {
 	case errors.Is(err, store.ErrMoveTask):
 		fail(w, r, failTaskNotInBacklog, nil)
 		return
@@ -40,7 +44,7 @@ func (b *Board) MoveTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 		fail(w, r, failTaskMoveAfter, nil)
 		return
 	case err != nil:
-		fail(w, r, failTaskNotSaved, err)
+		failTeam(w, r, err, failTaskNotSaved)
 		return
 	}
 	moved, err := s.GetTask(r.Context(), id)
@@ -49,4 +53,26 @@ func (b *Board) MoveTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 		return
 	}
 	httpjson.Write(w, http.StatusOK, moved)
+}
+
+// move gives a task its place. That of one on the board of a team is the same for all.
+func (b *Board) move(ctx context.Context, id uuid.UUID, after *store.Task) error {
+	t, err := b.store.GetTask(ctx, id)
+	if err != nil {
+		return err
+	}
+	if d := b.desk.Load(); d != nil && t.IsOn(d.Board()) {
+		if after != nil && !after.IsOn(d.Board()) {
+			return store.ErrMoveAfter
+		}
+		if err := d.Move(ctx, t, after); err != nil {
+			return err
+		}
+		b.syncTeam(context.WithoutCancel(ctx), d, true)
+		return nil
+	}
+	if after == nil {
+		return b.store.MoveTask(ctx, id, nil)
+	}
+	return b.store.MoveTask(ctx, id, &after.ID)
 }

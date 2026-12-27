@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -32,6 +33,10 @@ type boards struct {
 	// changed is told of every change of a task on any board, and of the settings of a
 	// workspace.
 	changed *pubsub.Hub[struct{}]
+	// news tells that a server may have something new on the boards of the team. proven is
+	// set once it has seen which of them the person can see.
+	news   *pubsub.Hub[struct{}]
+	proven atomic.Bool
 }
 
 // boardSlot is the place of one board. While it opens or closes, those who want
@@ -46,7 +51,10 @@ type boardSlot struct {
 }
 
 func newBoards() *boards {
-	return &boards{slots: map[string]*boardSlot{}, changed: pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0))}
+	return &boards{
+		slots:   map[string]*boardSlot{},
+		changed: pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0)), news: pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0)),
+	}
 }
 
 // openBoard returns the board of a workspace and opens it when it is not open.

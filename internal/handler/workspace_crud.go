@@ -9,6 +9,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"io/fs"
+	"maps"
 	"net/http"
 	"slices"
 
@@ -26,7 +27,7 @@ var (
 	failWorkspaceLimit = newFailure(http.StatusUnprocessableEntity, "workspace_limit_out_of_range",
 		"A limit has to be a whole number, 0 or more. Leave it empty to use the limit of the settings.")
 	failNoTeam = newFailure(http.StatusConflict, "server_not_joined",
-		"This computer has not joined a server, so there is nobody to show the workspace to.")
+		"This computer has not joined the server of a team. Connect it in the settings first.")
 	failWorkspaceNotFound = newFailure(http.StatusNotFound, "workspace_not_found",
 		"This workspace does not exist or was deleted.")
 	failWorkspaceNoFolder = newFailure(http.StatusBadRequest, "workspace_without_folder",
@@ -150,12 +151,18 @@ type workspaceDTO struct {
 	NotesHidden bool `json:"notes_hidden"`
 	// Shown is whether the organization that this computer has joined sees the tasks.
 	Shown bool `json:"shown"`
+	// TeamBoard is the ID of the board of a team that it shows, or empty.
+	TeamBoard string `json:"team_board"`
 }
 
 func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspaceDTO {
 	of := make(map[string]shipchoice.Shipping, len(ws.ShippingOf))
 	for folder := range ws.ShippingOf {
 		of[folder] = ws.ShippingFor(folder)
+	}
+	board := ""
+	if ws.TeamBoard != nil {
+		board = ws.TeamBoard.ID
 	}
 	return workspaceDTO{
 		ID:              ws.ID,
@@ -173,6 +180,7 @@ func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspac
 		Programs:        append([]preview.Program{}, ws.Programs...), // [] and not null
 		NotesHidden:     ws.NotesHidden,
 		Shown:           ws.ShownTo != "" && ws.ShownTo == h.organization(),
+		TeamBoard:       board,
 	}
 }
 
@@ -288,6 +296,10 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failNoTeam, nil)
 		return
 	}
+	if of := before.TeamBoard; of != nil && req.Folders != nil && !slices.Equal(slices.Sorted(maps.Keys(repositoriesOf(req.Folders))), of.Repositories) {
+		fail(w, r, failTeamFolders, nil)
+		return
+	}
 	ws, err := h.workspace.Update(id, func(ws *workspace.Workspace) {
 		if req.Name != nil {
 			ws.Name = *req.Name
@@ -318,7 +330,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		}
 		if req.Shown != nil {
 			ws.ShownTo = ""
-			if *req.Shown {
+			if *req.Shown && ws.TeamBoard == nil {
 				ws.ShownTo = organization
 			}
 		}
@@ -335,10 +347,12 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 // requests about it that are still open end.
 func (h *Handler) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if _, visible := h.visibleWorkspace(r, id); !visible {
+	ws, visible := h.visibleWorkspace(r, id)
+	if !visible {
 		fail(w, r, failWorkspaceNotFound, nil)
 		return
 	}
+	h.giveTeamItsTasks(r.Context(), ws)
 	if err := h.workspace.Delete(id); err != nil {
 		failWorkspace(w, r, err, nil, failWorkspaceNotDeleted)
 		return

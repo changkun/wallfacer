@@ -251,6 +251,153 @@ export interface BinaryFile {
   size: number;
 }
 
+/** An Entry is something that happened to a task. */
+export interface BoardEntry {
+  id: string;
+  /** who did it */
+  person: string;
+  what: BoardEntryKind;
+  /** Other is the person whom it concerns, such as who was asked. It is empty for most. */
+  other?: string;
+  /** of a message */
+  text?: string;
+  at: string;
+}
+
+/** What is the kind of an entry. */
+export type BoardEntryKind = 'asked' | 'called_off' | 'changed' | 'declined' | 'finished' | 'gave_back' | 'said' | 'started' | 'took' | 'wrote';
+
+/** A Message is what somebody says about a task. */
+export interface BoardMessage {
+  text: string;
+}
+
+/** An OwnerChange is about who carries a task. */
+export interface BoardOwnerChange {
+  do: BoardOwnerStep;
+  /** To is who is asked to take it, with Ask and, if anybody is, with GiveBack. */
+  to?: string;
+  /**
+   * From is the owner from whom it is taken, with Take, and empty for a task without one.
+   * When it has another owner by now, nothing is taken.
+   */
+  from?: string;
+  /** what is given back with the task */
+  work?: BoardWork[];
+}
+
+/** OwnerStep is what a person does about the owner of a task. */
+export type BoardOwnerStep = 'ask' | 'carry' | 'decline' | 'give_back' | 'take';
+
+/** A Person is one of a board. */
+export interface BoardPerson {
+  id: string;
+  name: string;
+  picture?: string;
+  /** Sees is whether they see the board now. Somebody else can still have a task on it. */
+  sees: boolean;
+}
+
+/** A Pull is the pull request that work is in. */
+export interface BoardPull {
+  id: string;
+  number: number;
+  url: string;
+  /** the last commit that was pushed for it */
+  head: string;
+}
+
+/** A Task is what the card of a task says. */
+export interface BoardTask {
+  id: string;
+  /** the beginning of the text until it has one */
+  title: string;
+  reporter: string;
+  /** empty for nobody */
+  owner: string;
+  /**
+   * Carried is where the agent of the owner works. Only the owner is told whether it is
+   * the computer that asks.
+   */
+  carried: BoardTaskCarried;
+  /** Asked is who was asked to take it, by AskedBy. It is empty once they have answered. */
+  asked: string;
+  asked_by: string;
+  tags: string[] | null;
+  /** the IDs of the tasks that have to be done before it */
+  needs: string[] | null;
+  /** as store.TaskStatus has it */
+  status: string;
+  /** when it was written, its agent started, or it came to rest */
+  since: string;
+  needs_person: boolean;
+  /** the addresses of its pull requests */
+  pulls: string[] | null;
+  /** in the backlog, the first is the lowest */
+  position: number;
+  /** Version grows when the text, or what else a person writes, changes. ChangedBy did it last. */
+  version: number;
+  changed_by: string;
+  /** how many there are */
+  messages: number;
+  /** who wrote the last one */
+  last_by: string;
+  last_at?: string;
+  /** HasWork is set while there is work of somebody before that a new owner goes on with. */
+  has_work: boolean;
+  /** Gone is set for a task that is not on the board any more. */
+  gone?: boolean;
+}
+
+/** Carried is where a task is worked on. */
+export type BoardTaskCarried = '' | 'elsewhere' | 'here';
+
+/** A Detail is all of a task. */
+export interface BoardTaskDetail extends BoardTask {
+  wrote: BoardTaskText;
+  /** the first one first */
+  entries: BoardEntry[] | null;
+  work: BoardWork[] | null;
+}
+
+/**
+ * A Place is that of a task in the backlog: behind another one, or the first when After is
+ * empty.
+ */
+export interface BoardTaskPlace {
+  after: string;
+}
+
+/** Text is what a person writes of a task. */
+export interface BoardTaskText {
+  /** empty for one that has none yet */
+  title: string;
+  text: string;
+  /** when it is done */
+  criteria: string;
+  tags: string[] | null;
+  needs: string[] | null;
+}
+
+/** A TextChange replaces what a person wrote. */
+export interface BoardTextChange extends BoardTaskText {
+  /**
+   * Version is the one that was changed. When somebody else has changed it since, this
+   * change is refused.
+   */
+  version: number;
+}
+
+/** Work is what an owner before has done in a repository, as the host has it. */
+export interface BoardWork {
+  repository: string;
+  branch: string;
+  commit: string;
+  /** the branch that it is for */
+  target: string;
+  pull?: BoardPull;
+}
+
 /** A Calendar is one list of events with a name and a color. */
 export interface Calendar {
   /** unique among all calendars of the person */
@@ -1176,7 +1323,7 @@ export interface Message {
 }
 
 /** MessageTopic is what a message of Wallfacer is about. */
-export type MessageTopic = 'check' | 'conflict' | 'files' | 'test';
+export type MessageTopic = 'check' | 'conflict' | 'files' | 'handover' | 'test';
 
 /**
  * Account is whose models an agent uses, and so whom the person pays for it. A person
@@ -1205,6 +1352,25 @@ export interface Morning {
 /** A NamePatch gives a person or an organization another name. */
 export interface NamePatch {
   name: string;
+}
+
+/** A NewTask is one that somebody writes. */
+export interface NewBoardTask extends BoardTaskText {
+  /** Mine makes whoever writes it the owner. Otherwise Ask is who should take it, or empty. */
+  mine?: boolean;
+  ask?: string;
+  /**
+   * ID and Standing are those of a task that is on a computer already, and ID is empty for
+   * any other one. To write it a second time changes nothing.
+   */
+  id?: string;
+  /** as store.TaskStatus has it */
+  status: string;
+  /** when it was written, its agent started, or it came to rest */
+  since: string;
+  needs_person: boolean;
+  /** the addresses of its pull requests */
+  pulls: string[] | null;
 }
 
 /** A Note is what its folder has, apart from the transcript. */
@@ -2038,6 +2204,80 @@ export interface ServerSettings {
 }
 
 /**
+ * Shared ties a task to the one on a board of a team that it is, see internal/teamboard.
+ * The server has the last word on the text, and this computer on everything else.
+ */
+export interface Shared {
+  /** its ID at the server */
+  board: string;
+  /**
+   * ID is that of the task at the server. It is that of the task here unless the task
+   * has been here before.
+   */
+  id: string;
+  /** Version and Sum are those of the text that both sides had last. */
+  version: number;
+  sum: string;
+  /** Messages is how many of those at the server are among the remarks here. */
+  messages?: number;
+  /**
+   * Needs are the tasks of others that have to be over before this one starts, by
+   * their IDs at the server. Those that are here are in DependsOn.
+   */
+  needs?: string[];
+  /**
+   * ChangedBy is the ID of the person who has changed the text since the one whose task
+   * it is has looked at it.
+   */
+  changed_by?: string;
+  /**
+   * Left is set once somebody else has the task, or nobody. What is here is not on the
+   * board then.
+   */
+  left?: boolean;
+}
+
+/** A Board is one that a team shares. */
+export interface SharedBoard {
+  id: string;
+  name: string;
+  /** the ID of a person, who can have left since */
+  owner: string;
+  /** Repositories are those that it is about, in the form of coordinator.NormalizeRemoteURL. */
+  repositories: string[] | null;
+  /** KeysDue is set for its owner when the keys in the repositories are to be new ones. */
+  keys_due?: boolean;
+}
+
+/** A BoardChange gives a board another name or another owner. What is empty stays. */
+export interface SharedBoardChange {
+  name?: string;
+  owner?: string;
+}
+
+/** A View is a board as the person who asks sees it. */
+export interface SharedBoardView {
+  board: SharedBoard;
+  /** the ID of the person who asks */
+  you: string;
+  /** People are those who see the board, and those whom its tasks name. */
+  people: BoardPerson[] | null;
+  /** Revision is that of the board. What has changed since is asked for with it. */
+  revision: number;
+  /**
+   * Whole is set when Tasks are all that there are, and not only those that have
+   * changed since the revision that was asked for.
+   */
+  whole: boolean;
+  tasks: BoardTask[] | null;
+}
+
+/** Boards are those that a person sees. */
+export interface SharedBoards {
+  boards: SharedBoard[] | null;
+}
+
+/**
  * SharedRemark is what a member said about a task to the person whose task it is, or
  * this person to them.
  */
@@ -2855,6 +3095,8 @@ export interface Task {
   alone?: number;
   /** Remarks are what people say to each other about the task, the first sent first. */
   remarks?: Remark[];
+  /** Shared ties the task to the board of a team, and is nil for one that is only here. */
+  shared?: Shared;
   /**
    * Merges are the times that work of the task has landed, the first one first.
    * A task that is done can go on, and then it lands again.
@@ -3276,6 +3518,28 @@ export interface TasksUnarchived {
   unarchived: string[] | null;
 }
 
+/** teamBoardHere is a board of the team as this computer has it. */
+export interface TeamBoardHere extends SharedBoard {
+  /** the ID of the one here that shows it, or empty */
+  workspace: string;
+  /** Missing are the repositories of which no workspace here has a folder. */
+  missing: string[] | null;
+}
+
+/** News is what a page is told of the board. */
+export interface TeamBoardNews {
+  state: TeamBoardState;
+  view: SharedBoardView;
+}
+
+/** State says whether the board can be shown and changed. */
+export type TeamBoardState = 'asking' | 'away' | 'gone' | 'here' | 'left';
+
+/** teamBoardsHere are those that the person sees. */
+export interface TeamBoardsHere {
+  boards: TeamBoardHere[] | null;
+}
+
 /** A TeamPerson is a member on the board of their organization. */
 export interface TeamPerson {
   id: string;
@@ -3472,6 +3736,8 @@ export interface WorkspaceRecord {
   notes_hidden: boolean;
   /** Shown is whether the organization that this computer has joined sees the tasks. */
   shown: boolean;
+  /** TeamBoard is the ID of the board of a team that it shows, or empty. */
+  team_board: string;
 }
 
 /**

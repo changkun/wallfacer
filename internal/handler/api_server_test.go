@@ -156,6 +156,7 @@ type stubRunner struct {
 	// onStop and onCleanup, when set, see the state in which the agents of a
 	// task are stopped and its worktrees are removed.
 	onStop, onCleanup func(uuid.UUID)
+	onTakeOut         func(uuid.UUID) // when a task leaves the line of what lands
 
 	workspaces *workspace.Manager // where the tasks are that it is asked to run
 
@@ -246,6 +247,9 @@ func (r *stubRunner) CleanupWorktrees(id uuid.UUID, worktrees map[string]string,
 
 func (r *stubRunner) TakeOut(ctx context.Context, id uuid.UUID) error {
 	_ = r.MockRunner.TakeOut(ctx, id) // it never fails
+	if r.onTakeOut != nil && r.takeOutErr == nil {
+		r.onTakeOut(id)
+	}
 	return r.takeOutErr
 }
 

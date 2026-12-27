@@ -75,6 +75,7 @@ const (
 	AboutConflict MessageTopic = "conflict" // the work does not fit what others merged
 	AboutCheck    MessageTopic = "check"    // the check of the workspace failed on it
 	AboutFiles    MessageTopic = "files"    // another task changes the same files
+	AboutHandOver MessageTopic = "handover" // somebody else has begun with the task
 )
 
 // ErrTaskClosed is returned for a message that nobody would read: to a task that
@@ -118,7 +119,7 @@ func (t *Task) hasNewsIn(status TaskStatus) bool {
 // another task waits for it. It goes on as soon as there is room for one more,
 // unless it has had mostAlone turns in a row without its person; 0 is no limit.
 func (t *Task) IsAsked(mostAlone int) bool {
-	return t.Status == TaskStatusWaiting && t.mayGoOnAlone(mostAlone) &&
+	return t.Status == TaskStatusWaiting && !t.HasLeft() && t.mayGoOnAlone(mostAlone) &&
 		slices.ContainsFunc(t.Inbox, func(m Message) bool { return m.waits() && (m.Asks || m.Answers != uuid.Nil) })
 }
 

@@ -281,6 +281,11 @@ func (b *Board) startTask(ctx context.Context, s *store.Store, id uuid.UUID) *re
 	if !task.IsTestRun && !b.hasRoom(s) {
 		return &refusal{failure: failParallelLimit, details: map[string]any{"limit": b.maxConcurrentTasks()}}
 	}
+	if task.Shared != nil { // whoever starts it has read what it says
+		if err := s.TextSeen(ctx, id); err != nil {
+			return &refusal{failure: failTaskNotSaved, cause: err}
+		}
+	}
 	return taskRefusal(b.startFromBacklog(ctx, s, task, store.TriggerUser))
 }
 
