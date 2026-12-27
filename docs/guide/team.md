@@ -39,7 +39,7 @@ A task that you take comes to your computer and is there like any other: start i
 - **A task can wait** for one of somebody else. It starts when that one is done. A task of your own can wait only for tasks that are on your computer.
 - **Withdraw** takes a task off the board. Whoever wrote it can do that, and the owner of the board, while nobody has it.
 - **Finished tasks** leave the board after seven days. They stay on the computer that did them.
-- **Files and pictures** of a task stay on the computer on which they were added. The others do not see them.
+- **Files and pictures** go with the text of a task. The others see them, and the agent of whoever takes the task gets them. This does not include files that you send to your agent in a message. A board can have 1 GB of files. One for which there is no room stays on your computer, and the open task says so.
 
 A card that says **Only on this computer** has not reached the server. This is normal while there is no connection.
 
@@ -59,6 +59,18 @@ You are told, if [Work needs you](configuration.md#notifications-tab) is on, whe
 
 Agents do not get these messages. **Pass on to the agent** puts one into the field for your next message to the agent, where you can change it before you send it.
 
+## Projects and notes
+
+**The [projects](projects.md) are the same for all.** Everybody can make one, change its goal and close it, and a task that you take is in the project that it had. A project is not closed while anybody has open work in it. The first project belongs to the board, too, so its name is that of all.
+
+**A [note](notes.md) is yours alone until you share it.** Choose **Share with the team** in the menu of an open note. Everybody who sees the board can then read it, write in it and find it, and their agents are told of it. Its recording, its transcript and what Wallfacer proposed from it stay with you, and only you can record, have it written up or delete it.
+
+- **When two people write at the same time**, the text that reaches the server first counts. What the other one wrote becomes a note of their own, with "(my version)" in its title, and the shared note has a link to it.
+- **Stop sharing** takes a note away from the others. You keep it. Whoever owns the board can do this for every note.
+- **Deleting a shared note** deletes it for everybody, so it needs the server.
+
+Whoever does not see the board any more loses the notes that others have shared. What they wrote in one without a connection stays with them.
+
 ## Who sees a board
 
 Only members of the organization who can read **all** of its repositories at their host. The others are not told that there is one, and this includes the owners of the organization.
@@ -77,8 +89,8 @@ When the host refuses your access, the board is gone for you at the next questio
 
 | Where | What |
 |---|---|
-| The server of your team | The text of the tasks, their titles, tags and order, who wrote them and who has them, what is said about them, their column and their pull requests |
-| The computer of whoever does a task | The code, the changes, what the agent says, what it costs |
+| The server of your team | The text of the tasks with its files, their titles, tags and order, who wrote them and who has them, what is said about them, their column and their pull requests; the projects; the notes that somebody has shared |
+| The computer of whoever does a task | The code, the changes, what the agent says, what it costs. Recordings and transcripts are on that of whoever made them |
 | The host | The branches and pull requests |
 
 Whoever runs the server can read what is on it.
@@ -93,7 +105,7 @@ Your own tasks go on, and land. You can write new ones. The others see all of it
 
 ## The board in the browser
 
-The page of the organization on the server has the same boards, under **Board**. You can write, take and give tasks and messages there, for example from a phone. Agents start on your own computer: a task that you take there comes to it.
+The page of the organization on the server has the same boards, under **Board**. You can write, take and give tasks and messages there, for example from a phone. Agents start on your own computer: a task that you take there comes to it. Notes are not shown there.
 
 ## Its name and its end
 
@@ -101,6 +113,8 @@ The settings of the workspace have, under **Team**, the name of the board, its o
 
 - **Show only mine…** ends it for your workspace. Your open tasks stay with all that was done, and are yours alone. On the board they are there for whoever wants them, without your changes.
 - **Take it down…** ends it for everybody. Tasks that nobody works on are gone, with what was said about them. Each member keeps the tasks that they work on. Only the owner of the board can do this.
+
+In both cases the notes that others have shared are gone from your computer, and your own stay.
 
 ## Workspaces that you show
 

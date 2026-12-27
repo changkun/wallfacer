@@ -6,7 +6,7 @@ A board of a team is on the [server](auth-and-identity.md#people-and-organizatio
 |---|---|
 | `internal/teamboard` | what a server and a computer say to each other about a board, and the limits of it |
 | `internal/teamboard/client` | asks the server, on behalf of a computer |
-| `internal/teamboard/desk` | keeps the tasks of a workspace in step with a board |
+| `internal/teamboard/desk` | keeps the tasks, projects and notes of a workspace in step with a board |
 | `internal/boardkey` | puts keys into repositories and finds them, for boards and for comments |
 | `internal/server/boards` | keeps the boards, in PostgreSQL or in memory, and decides who may do what |
 
@@ -29,6 +29,8 @@ The comments on specs have [a key of their own](auth-and-identity.md#the-key-for
 
 The texts and titles, reporter and owner, order, tags, what a task waits for, messages, who did what, and what the computer of the owner has said last about how a task stands. It gets no output, no changes and no paths.
 
+Beside the tasks it keeps the files that their texts name (`board_files`), the projects (`board_projects`) and the notes that somebody has shared (`board_notes`). The content of a file is in the database and not beside it, so that a backup has all of it and a second process needs no disk in common.
+
 Each field has one writer, so there is nothing to merge: the server has the last word on text, order and owner, and the computer that carries a task on its state. `carried` is that computer. A person with two computers works on a task on one of them, and the other is told that it is `elsewhere`.
 
 A board has a revision that grows with each change, and a task carries the one of its last change. Whoever asks names the revision that they know and gets what is newer. A task that was withdrawn is named as `gone` to whoever may still have it, however long ago they asked. One that is over leaves the board after seven days, and nobody is told then: its card says when, in `leaves`.
@@ -43,16 +45,38 @@ A workspace names its board (`team_board` in `workspaces.json`, with the ID of t
 
 `Sync` compares and does not replay. It gives the same result however long there was no network, and may be broken off anywhere:
 
-1. `takeUp`: tasks that are the person's and that no computer carries. It first says that this one does, which one computer gets, and then makes the task here.
-2. `goAlong`: tasks that are on both sides. The text of the server is taken over; one that was changed here goes there. When both have changed, that of the server counts, and mine is an event in the history of the task. Then messages, then how the task stands.
-3. `publish`: tasks here that are not on the board, unless they are over, archived or routines.
-4. `order`: the backlog here takes the order of the board.
+1. `sameProjects`: the projects of both sides, before the tasks that belong to them.
+2. `sameNotes`: the notes that are shared.
+3. `takeUp`: tasks that are the person's and that no computer carries. It first says that this one does, which one computer gets, and then makes the task here.
+4. `goAlong`: tasks that are on both sides. The text of the server is taken over; one that was changed here goes there. When both have changed, that of the server counts, and mine is an event in the history of the task. Then messages, then how the task stands.
+5. `publish`: tasks here that are not on the board, unless they are over, archived or routines.
+6. `order`: the backlog here takes the order of the board.
 
 A task knows its board by `Task.Shared` (`internal/store/shared.go`): the ID there, and the version and checksum of the text that both sides had last. A server that does not go along with one task is not asked about it again until there is news (`Desk.refused`), and the others go on.
 
 What the person sees of it is the state of the desk: `asking`, `here`, `away`, `gone` or `left`. Until the server has seen the keys since the start, a board that it does not name counts as `asking` and not as `gone`.
 
 A text that somebody else has changed is an instruction to an agent with the rights of the owner. `Shared.ChangedBy` names who changed it, and `isHeldByTeam` keeps the automation from starting the task until the owner has seen it.
+
+### Files
+
+A text names its files by ID, name, type and size. `giveFiles` has the server keep what it does not have before it is told of the text, and `takeFiles` fetches them before there is a task here that an agent can start on. An ID is random and its content never changes, so one that the server has is not sent again. The server takes a file only for a board that the person sees, removes it when no task names it any more (`tx.dropFiles`), and sweeps those for which no text ever came (`tx.sweepFiles`).
+
+`Task.Shared.Files` has for each file whether the server took it. A text goes to the others also without a file for which there was no room (`board_files_full`), and that one is tried again with the next text. `Task.Shared.Absent` has those that the text names and the server does not have.
+
+### Projects
+
+Each side changes a project as a whole, and there is no single writer. `team-projects.json` in the data of the workspace has what both sides had last (`metOnDisk`), and `merging` compares three texts: a field that only one side changed is that of this side, and one that both changed is that of the server. Specs are added and removed one by one. On the board, a spec is named by repository and path; one in a folder without a repository of the board stays here and is not sent.
+
+### Notes
+
+A note that is shared is an ordinary note in the [folder of notes](notes.md), with `shared` in its `note.json`: the board, its ID there, who shared it if that was not from this folder, and the version and checksum of what both sides had last. So everything that reads notes, such as the search and what agents are told, needs to know nothing of teams.
+
+- A view of the board has only `notes_at`, the revision at which a note changed last. When that is new, `takeNotes` asks for the versions of all notes and then for each note that is another one. What is not among them is not shared any more.
+- A save goes to the disk first. `Desk.NoteWritten` says that there is something to send, and the next `Sync` does that. The notes are also looked at with each question to the server, because people edit the files with other programs.
+- `Folder.Take` replaces a text only if it is still the one that was compared. When it has something that the others do not, that becomes a note of its own first (`shared.kept`).
+- `Folder.Release` removes a copy that says nothing new, and makes any other one a note of this folder. It is called for a note that is not on the board any more, for all of them when the person leaves the board, and for the copies when the state of the desk is `gone` or `left`.
+- To record, to add a transcript, to have it written up and to delete it are refused for a copy (`note_shared_by_other`). Deleting a note of one's own asks the server first, so that it is gone for everybody or for nobody.
 
 Opening a board makes a workspace of its own, because everything in a workspace that shows a board is published. Sharing turns the open workspace into the board, for the same reason.
 

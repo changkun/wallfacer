@@ -188,7 +188,7 @@ rules hold follows from the workspace, as it does today.
 1. **Done.** Projects on one computer: made, renamed, closed; tasks, chats, notes and routines belong to one.
 2. **Done.** What agents are told follows the project.
 3. **Done.** Specs belong to a project.
-4. A shared board becomes a shared workspace: its projects, and its [notes and files](shared-notes-and-files.md), are on
+4. **Done.** A shared board becomes a shared workspace: its projects, and its [notes and files](shared-notes-and-files.md), are on
    the server.
 5. A project has a lead, once a workspace has more than one person. One function for all rights, with the table above as its test.
 6. Several organizations on a computer.

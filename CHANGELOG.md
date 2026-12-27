@@ -90,6 +90,16 @@ committed: the commit log already holds that.
   shares a board has to be able to push there. The others are not told that the board
   exists.
 
+- **The files and pictures of a task go with it**, and the agent of whoever takes the task gets
+  them. A board can have 1 GB of files.
+
+- **The projects of a shared board are the same for all.** A project in which somebody has open
+  work cannot be closed by anybody.
+
+- **A note can be shared**: choose **Share with the team** in its menu. Everybody on the board can
+  then read it and write in it, and their agents are told of it. Its recording and transcript
+  stay with you. A note that you do not share is on your computer alone.
+
 - You are told when somebody asks you to take a task, writes about one of yours, or has
   finished one that you wrote. When somebody changes the text of a task of yours, the
   automation waits until you have read it.
@@ -288,6 +298,7 @@ committed: the commit log already holds that.
 - API: `GET` and `POST …/projects`, `PATCH …/projects/{project}` and
   `POST …/projects/{project}/work`. Tasks, routines, chats and notes have `project`, and
   `GET …/tasks?archived=true` takes it. The stream of tasks has the event `projects`.
+  `POST …/notes/{note}/share` shares a note with the team, and `DELETE` takes it back.
 
 ### A plainer console
 

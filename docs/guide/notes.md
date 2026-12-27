@@ -1,6 +1,6 @@
 # Notes
 
-A note keeps what was said in a meeting, or what you thought of. An agent can write it up and propose what to do, and you decide what becomes a task or a spec. **Notes** is in the navigation, below Plan. Each workspace has its own.
+A note keeps what was said in a meeting, or what you thought of. An agent can write it up and propose what to do, and you decide what becomes a task or a spec. **Notes** is in the navigation, below Plan. Each workspace has its own. In a workspace that shows the board of a team, you can [share](team.md#projects-and-notes) a note.
 
 ![An open note with its text, the event it comes from and what there is to do](images/note.png)
 

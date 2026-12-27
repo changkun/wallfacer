@@ -12,7 +12,7 @@ What was said in a meeting or thought of by a person, how an agent writes it up,
 | `internal/edge/speech.go` | What the person chose for that, and speaking in place of typing |
 | `frontend/src/recording` | The recorder of the console |
 
-Only the server for one person has the routes, by the same rule as for a [schedule](schedule.md): what people said stays on the computer of the person. They are in `ownEndpoints` in `internal/edge/endpoints.go`.
+Only the server for one person has the routes, by the same rule as for a [schedule](schedule.md): what people said stays on the computer of the person. They are in `ownEndpoints` in `internal/edge/endpoints.go`. A note that its author [shares](team-boards.md#notes) is on the server of the team, too, without its transcript and its recording.
 
 ## The Files
 
@@ -22,7 +22,7 @@ data/<data-key>/notes/
 ├── index-<project>.md           # the same for one project, once not all notes belong to it
 └── 2026-12-25-weekly-planning/   # the ID of the note
     ├── note.md                   # the title as a heading, then the text
-    ├── note.json                 # time, people, event, write-up, proposals, state of the sound
+    ├── note.json                 # time, people, event, write-up, proposals, state of the sound, the board it is shared on
     ├── transcript.md             # one paragraph for each line, with time and speaker
     └── sound/                    # while there is any
         ├── me.wav                # the microphone

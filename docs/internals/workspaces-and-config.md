@@ -72,6 +72,7 @@ A project is one goal in a workspace, with what is known about it. `internal/pro
 - **The specs that a chat writes** go to its project. `Board.newSpecsTo` compares the specs before and after the turn, and leaves out those below one that a project names.
 - **`POST …/projects/{project}/work` moves** tasks, chats, notes and specs. Everything is looked up before the first is changed, so a request with an unknown ID changes nothing.
 - **A project is closed only without open work**: tasks that are neither done nor cancelled, and routines that are switched on. The refusal has their number in `details.open`. The first one is never closed.
+- **On the [board of a team](team-boards.md#projects)** the projects are on the server as well, and `team-projects.json` has what both sides had last. The tasks of others count as open work.
 
 ### What an Agent Is Told of It
 

@@ -1,6 +1,6 @@
 ---
 title: "Notes and Files in a Shared Workspace"
-status: drafted
+status: complete
 depends_on:
   - specs/shared/organizations-and-projects.md
   - specs/cloud/local-edge-and-server/shared-board.md
