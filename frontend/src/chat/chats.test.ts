@@ -230,7 +230,7 @@ describe('the chats', () => {
 
   it('take what is written while the chat is made along', async () => {
     serveChats([]);
-    const chats = useChatStore();
+    const chats = open();
     await settle();
     const sent = chats.send('new', { text: 'Hello', model: '', spec: '' });
     chats.keep('new', { text: 'and more', files: [aKept('f1', 'a.txt')] });
