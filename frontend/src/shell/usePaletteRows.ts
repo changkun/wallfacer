@@ -9,10 +9,11 @@ import { instant } from '../lib/format';
 import { BOARD } from '../lib/links';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { NEW } from '../chat/talks';
+import { ALL, useProjectsStore } from '../projects/projects';
 import { useDockStore } from '../terminal/dock';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
-import { PAGES } from './nav';
+import { PAGES, showsProjects } from './nav';
 import { find, type PaletteRow, type PaletteSource } from './palette';
 import { useArtifactSource, useChatSource, useDocSource, useEventSource, useNoteSource, useSpecSource } from './paletteSources';
 import { stateOf, usePaletteTasks } from './paletteTasks';
@@ -46,6 +47,7 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
   const ui = useUiStore();
   const chatWindow = useChatWindowStore();
   const dock = useDockStore();
+  const projects = useProjectsStore();
   const opening = useAction((id: string) => workspaces.activate(id), { failed: 'The workspace was not opened.' });
 
   const now = Date.now();
@@ -72,8 +74,16 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
     ] : []),
     { ...command('open-folder', 'Open a folder…', 'folder', () => ui.openFolder()), also: ['New workspace'] },
   ]);
+  /** The work of a project, on this page if it can show it. */
+  function showProject(id: string) {
+    projects.show(id);
+    if (!showsProjects(router.currentRoute.value.path)) return router.push(BOARD);
+  }
   const commands = computed<PaletteRow[]>(() => [
     ...beginnings.value,
+    ...(projects.several ? projects.all.filter((p) => p.id !== projects.view).map((p) => command(`project-${p.id}`, `Show the project ${p.name}`, 'board', () => showProject(p.id))) : []),
+    ...(projects.shown ? [command('all-projects', 'Show all projects', 'board', () => showProject(ALL))] : []),
+    ...(workspaces.activeId ? [command('new-project', 'New project…', 'add', () => { projects.editing = {}; })] : []),
     ...PAGES.map((p) => command(`page-${p.id}`, p.label, p.icon, () => router.push(p.to))),
     ...(workspaces.activeId ? [command('terminal', dock.terminalOpen ? 'Close the terminal' : 'Open the terminal', 'terminal', () => dock.toggleTerminal(), 'terminal')] : []),
     ...(!workspaces.activeId || chatWindow.pageHasChat ? [] : [command('chat', chatWindow.open ? 'Close the chat window' : 'Open the chat window', 'chat', () => chatWindow.toggle(), 'chat')]),

@@ -38,6 +38,9 @@
 .crumb .sep {
   color: var(--ink-4);
 }
+.crumb__project {
+  margin: 0 -8px;
+}
 .crumb .leaf {
   color: var(--ink);
   font-weight: var(--fw-medium);

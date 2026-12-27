@@ -10,6 +10,7 @@ import { isComposing } from '../ui/composing';
 import { isPath } from '../lib/paths';
 import { shortPath } from '../lib/workspaceName';
 import type { Workspace } from '../api/types';
+import { useProjectsStore } from '../projects/projects';
 import { shortRepository } from '../team/board';
 import { useUnopenedBoards } from '../team/openBoard';
 import { useTaskStore } from '../stores/tasks';
@@ -23,6 +24,7 @@ import { useOpenFolder } from './openFolder';
 const emit = defineEmits<{ close: [] }>();
 
 const tasks = useTaskStore();
+const projects = useProjectsStore();
 const ui = useUiStore();
 const workspaces = useWorkspacesStore();
 
@@ -54,16 +56,21 @@ const boards = computed(() => {
 });
 
 const PATH = 'path';
+const PROJECT = 'project';
 const CHOOSE = 'choose';
-const rows = computed(() => [...(isPath(text.value) ? [PATH] : []), ...found.value.map((w) => w.id), ...boards.value.map((b) => b.id), CHOOSE]);
+const rows = computed(() => [...(isPath(text.value) ? [PATH] : []), ...found.value.map((w) => w.id), ...boards.value.map((b) => b.id), ...(workspaces.activeId && !text.value ? [PROJECT] : []), CHOOSE]);
 const selected = ref('');
 watch(text, () => { selected.value = ''; });
-// Enter must not open a window when the search has found nothing.
-const row = computed(() => rows.value.find((r) => r === selected.value) ?? rows.value.find((r) => r !== CHOOSE));
+// Enter must not open anything new when the search has found nothing.
+const row = computed(() => rows.value.find((r) => r === selected.value) ?? rows.value.find((r) => r !== PROJECT && r !== CHOOSE));
 
 function run(what: string | undefined) {
   if (what === PATH) void enter();
   else if (what === CHOOSE) void choose();
+  else if (what === PROJECT) {
+    emit('close');
+    projects.editing = {};
+  }
   else if (what) {
     const board = boards.value.find((b) => b.id === what);
     if (board) {
@@ -166,6 +173,10 @@ function activity(of: string): string {
       <p v-if="!found.length && !boards.length && text && rows[0] !== PATH" class="workspace-none">No workspace has this in its name or path.</p>
     </div>
     <div class="workspace-line" />
+    <div
+      v-if="rows.includes(PROJECT)" :id="`${id}-${PROJECT}`" class="workspace-pick workspace-choose" role="option" :aria-selected="row === PROJECT"
+      @click="run(PROJECT)" @mousemove="selected = PROJECT"
+    ><AppIcon name="add" :size="14" /><span class="workspace-text">New project…</span></div>
     <div
       :id="`${id}-${CHOOSE}`" class="workspace-pick workspace-choose" role="option" :aria-selected="row === CHOOSE"
       :aria-disabled="busy('window') || undefined" @click="run(CHOOSE)" @mousemove="selected = CHOOSE"

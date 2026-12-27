@@ -37,6 +37,10 @@ export const MENU_PAGES: NavItem[] = [
 
 export const PAGES: NavItem[] = [...TOP_PAGES, ...WORK_PAGES, ...MENU_PAGES];
 
+/** The pages that show the work of one project or of all. */
+const OF_PROJECTS = [BOARD, '/plan', '/chat', NOTES];
+export const showsProjects = (path: string) => OF_PROJECTS.includes(path);
+
 /** The page an address belongs to; a page of the docs belongs to Docs. */
 export function pageOf(path: string): NavItem | undefined {
   return PAGES.find((i) => path === i.to || path.startsWith(`${i.to}/`));

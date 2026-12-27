@@ -12,6 +12,7 @@ import { BOARD } from '../lib/links';
 import { getStored, setStored } from '../lib/storage';
 import ChatWindow from '../chat/ChatWindow.vue';
 import { useChatWindowStore } from '../chat/chatWindow';
+import ProjectDialog from '../projects/ProjectDialog.vue';
 import { offerDictation } from '../recording/dictation';
 import SystemPromptsManager from '../settings/SystemPromptsManager.vue';
 import TaskDialogs from '../task/TaskDialogs.vue';
@@ -95,6 +96,7 @@ useShortcuts({
     <ChatWindow v-if="chatStarted" v-show="chatShown" />
     <CommandPalette v-if="ui.showPalette" />
     <WorkspaceDialog />
+    <ProjectDialog />
     <OpenBoardDialog />
     <SystemPromptsManager v-model="ui.showSystemPrompts" />
     <ShortcutsDialog />

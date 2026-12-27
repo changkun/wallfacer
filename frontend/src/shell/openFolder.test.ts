@@ -42,7 +42,7 @@ describe('the menu of workspaces', () => {
     serve(list(true));
     await openMenu();
     expect(document.activeElement).toBe(field());
-    expect(rows()).toEqual(['app', 'site', 'docs', 'Open a folder…']);
+    expect(rows()).toEqual(['app', 'site', 'docs', 'New project…', 'Open a folder…']);
   });
 
   it('finds a workspace by its name and by its path', async () => {

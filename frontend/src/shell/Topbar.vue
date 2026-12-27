@@ -6,16 +6,19 @@ import { RouterLink, useRoute } from 'vue-router';
 import AppIcon from '../ui/AppIcon.vue';
 import { hint } from '../ui/shortcuts';
 import { useChatWindowStore } from '../chat/chatWindow';
+import ProjectMenu from '../projects/ProjectMenu.vue';
+import { useProjectsStore } from '../projects/projects';
 import { useDockStore } from '../terminal/dock';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
-import { pageOf } from './nav';
+import { pageOf, showsProjects } from './nav';
 
 const route = useRoute();
 const ui = useUiStore();
 const chat = useChatWindowStore();
 const dock = useDockStore();
 const workspaces = useWorkspacesStore();
+const projects = useProjectsStore();
 
 const page = computed(() => pageOf(route.path));
 </script>
@@ -28,6 +31,10 @@ const page = computed(() => pageOf(route.path));
     ><AppIcon name="menu" /></button>
     <nav class="crumb" aria-label="You are here">
       <span v-if="workspaces.activeName" :class="{ leaf: !page }">{{ workspaces.activeName }}</span>
+      <template v-if="projects.several && showsProjects(route.path)">
+        <span class="sep" aria-hidden="true">›</span>
+        <span class="crumb__project"><ProjectMenu /></span>
+      </template>
       <template v-if="page">
         <span v-if="workspaces.activeName" class="sep" aria-hidden="true">›</span>
         <!-- Below the page there is a way back to it. -->
