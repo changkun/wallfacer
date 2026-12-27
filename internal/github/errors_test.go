@@ -56,3 +56,23 @@ func TestARefusalHasOneMeaning(t *testing.T) {
 		}
 	}
 }
+
+// What GitHub could not process has its reason beside a message that says nothing.
+func TestSaid(t *testing.T) {
+	gh := githubtest.New(t)
+	c := open(gh, gh.Connected("octo"))
+	for body, want := range map[string]string{
+		`{"message":"Validation Failed","errors":[{"resource":"PullRequest","code":"custom","message":"No commits between main and work"}]}`: "No commits between main and work",
+		`{"message":"Unprocessable Entity","errors":["Line could not be resolved","Path could not be resolved"]}`:                            "Line could not be resolved. Path could not be resolved",
+		`{"message":"Validation Failed","errors":[{"resource":"Issue","code":"missing"}]}`:                                                   "Validation Failed",
+		`{"message":"Validation Failed","errors":"none"}`:                                                                                    `{"message":"Validation Failed","errors":"none"}`,
+	} {
+		gh.Refuse("/api/v3/repos/octo/tally/branches/main", func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			_, _ = w.Write([]byte(body))
+		})
+		if _, err := c.HasBranch(t.Context(), tally, "main"); github.Said(err) != want {
+			t.Errorf("%s is told as %q, want %q", body, github.Said(err), want)
+		}
+	}
+}

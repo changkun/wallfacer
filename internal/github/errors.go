@@ -4,6 +4,7 @@
 package github
 
 import (
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -79,13 +80,31 @@ func (e *APIError) limited() bool {
 		e.StatusCode == http.StatusForbidden && (e.Remaining == 0 || !e.Again.IsZero())
 }
 
-// apiMessage extracts GitHub's {"message": "..."} error text from a response
-// body, falling back to a truncated raw body when it is not the expected shape.
+// apiMessage extracts what GitHub says about an error from a response body, falling back to a
+// truncated raw body when it is not the expected shape. For what it could not process, the
+// reason is in a list beside a message that is always the same.
 func apiMessage(data []byte) string {
 	var payload struct {
-		Message string `json:"message"`
+		Message string           `json:"message"`
+		Errors  []jsontext.Value `json:"errors"` // texts, or objects with a message
 	}
 	if err := json.Unmarshal(data, &payload, jsonopt.Read); err == nil && payload.Message != "" {
+		var reasons []string
+		for _, e := range payload.Errors {
+			var object struct {
+				Message string `json:"message"`
+			}
+			var text string
+			if json.Unmarshal(e, &text, jsonopt.Read) != nil && json.Unmarshal(e, &object, jsonopt.Read) == nil {
+				text = object.Message
+			}
+			if text != "" {
+				reasons = append(reasons, text)
+			}
+		}
+		if len(reasons) > 0 {
+			return strings.Join(reasons, ". ")
+		}
 		return payload.Message
 	}
 	s := sanitize.Truncate(strings.TrimSpace(string(data)), 200)
