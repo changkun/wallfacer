@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -30,6 +31,49 @@ type Computer struct {
 	// Default is for agents for which nobody has chosen. Without it they get the first
 	// account that is ready.
 	Default Choice
+	// Only are the accounts whose models may be used. With none all may. A choice of another
+	// one counts as no choice, and then as the first of these that is ready.
+	Only []Account
+}
+
+// may reports whether the models of an account may be used.
+func (c Computer) may(a Account) bool { return len(c.Only) == 0 || slices.Contains(c.Only, a) }
+
+// Allows returns nil when a pick may be used, and otherwise a [*NotAllowedError]. Those that
+// this package returns without an error may.
+func (c Computer) Allows(p Pick) error {
+	if len(c.Only) == 0 {
+		return nil
+	}
+	for _, provider := range providers {
+		if !c.may(provider.Account) {
+			continue
+		}
+		for _, w := range provider.ways {
+			// A harness with the models of several calls each by its maker.
+			maker, _, several := strings.Cut(w.called(""), "/")
+			if w.id == p.Harness && (!several || strings.HasPrefix(p.Model, maker+"/")) {
+				return nil
+			}
+		}
+	}
+	return &NotAllowedError{Account: p.Harness.Provider()}
+}
+
+// Instead returns the account of a choice whose models may not be used, so that another one
+// takes its place, and false for any other choice.
+func (c Computer) Instead(chosen Choice) (Provider, bool) {
+	a, _ := c.read(chosen)
+	provider, _ := a.provider()
+	return provider, !c.may(a)
+}
+
+// NotAllowedError is that the models of an account may not be used for some work.
+type NotAllowedError struct{ Account Provider }
+
+// Error is a sentence for the person.
+func (e *NotAllowedError) Error() string {
+	return e.Account.Label + " may not be used for this work: a rule of the organization names other accounts."
 }
 
 // Choice is what was chosen for an agent. The zero value leaves it to the settings.
@@ -112,7 +156,8 @@ func (c Computer) Stay(id ID, chosen Choice, need Need) (Pick, error) {
 			}
 		}
 	}
-	return c.named(chosen, need)
+	pick, err := c.named(chosen, need)
+	return pick, cmp.Or(c.Allows(pick), err)
 }
 
 // Fleet returns what runs agents that hand work to each other, which only one harness can.
@@ -121,12 +166,20 @@ func (c Computer) Fleet(chosen Choice) Pick {
 	return on
 }
 
-// settle puts the default in the place of no choice.
+// settle puts the default in the place of no choice, and an account that may be used in the
+// place of any other.
 func (c Computer) settle(chosen Choice, need Need) Choice {
-	if !chosen.IsZero() {
-		return chosen
+	if chosen.IsZero() {
+		chosen = c.standard(need)
 	}
-	chosen = c.Default
+	if _, other := c.Instead(chosen); other {
+		return Choice{Model: string(c.Account())}
+	}
+	return chosen
+}
+
+func (c Computer) standard(need Need) Choice {
+	chosen := c.Default
 	if a := c.Account(); need.Small && c.Small[a] != "" {
 		chosen.Model = "" // of the same account, which has a smaller one
 		if chosen.Harness == "" {
@@ -190,23 +243,33 @@ func accountOf(id ID) (a Account, called func(string) string) {
 }
 
 // Standard returns what runs an agent for which nobody has chosen, as a person would choose it.
-func (c Computer) Standard() string { return cmp.Or(c.Default.Named(), string(c.Account())) }
+func (c Computer) Standard() string {
+	if _, other := c.Instead(c.Default); other {
+		return string(c.Account())
+	}
+	return cmp.Or(c.Default.Named(), string(c.Account()))
+}
 
 // Account returns that of the default model, which agents use for which nobody has chosen.
 func (c Computer) Account() Account {
 	if c.Default.Harness != "" {
-		a, _ := accountOf(c.Default.Harness)
+		if a, _ := accountOf(c.Default.Harness); c.may(a) {
+			return a
+		}
+	} else if a, _, known := AccountOf(c.Default.Model); known && c.may(a) {
 		return a
 	}
-	if a, _, known := AccountOf(c.Default.Model); known {
-		return a
-	}
+	var first Account
 	for _, p := range providers {
+		if !c.may(p.Account) {
+			continue
+		}
 		if _, err := c.on(p.Account, "", Need{Works: true}); err == nil {
 			return p.Account
 		}
+		first = cmp.Or(first, p.Account)
 	}
-	return providers[0].Account
+	return first
 }
 
 // on returns what runs a model of an account.
@@ -243,7 +306,7 @@ func (c Computer) on(a Account, model string, need Need) (Pick, error) {
 func (c Computer) Relief(p Pick, need Need) (from, to Provider, pick Pick, ok bool) {
 	account, _ := accountOf(p.Harness)
 	from, _ = account.provider()
-	if to, ok = from.relief.provider(); !ok {
+	if to, ok = from.relief.provider(); !ok || !c.may(to.Account) {
 		return from, to, Pick{}, false
 	}
 	pick, err := c.on(to.Account, "", need)

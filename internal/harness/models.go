@@ -123,12 +123,23 @@ func claudeVersion(m string) string {
 	return m
 }
 
+// IsKnown reports whether this version of wallfacer has the account.
+func (a Account) IsKnown() bool { _, ok := a.provider(); return ok }
+
 func (a Account) provider() (Provider, bool) {
 	at := slices.IndexFunc(providers, func(p Provider) bool { return p.Account == a })
 	if at < 0 {
 		return Provider{}, false
 	}
 	return providers[at], true
+}
+
+// Provider returns the account that the name of a harness stands for, see
+// [Provider.Harnesses].
+func (id ID) Provider() Provider {
+	a, _ := accountOf(id)
+	p, _ := a.provider()
+	return p
 }
 
 // Harnesses returns those whose name stands for an account, because they run the models of
