@@ -7,6 +7,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -53,6 +54,23 @@ func TestWhatATaskSays(t *testing.T) {
 		}
 		if d := b.task(k.ID); d.Wrote.Text != "Do it later" || d.Version != 5 || d.Messages != 1 || d.LastBy != b.bob.Person || d.LastAt.IsZero() {
 			b.Errorf("the task is %+v", d)
+		}
+	})
+}
+
+// A clock can say the same for a while. In this test it does not go on.
+func TestWhatHappensAtOneMoment(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		b := newTeam(t, tables.NewMemory())
+		id := b.write(b.bob, "First")
+		text := b.task(id).Wrote
+		for version := range int64(20) {
+			text.Text = strconv.FormatInt(version, 10)
+			_, err := b.Edit(t.Context(), b.ada, b.board, id, teamboard.TextChange{Text: text, Version: 1 + version})
+			b.ok(err)
+		}
+		if got := b.happened(id); got != "bob wrote, ada changed" {
+			b.Errorf("what happened is %q", got)
 		}
 	})
 }

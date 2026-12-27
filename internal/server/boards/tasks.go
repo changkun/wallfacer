@@ -64,6 +64,10 @@ type entry struct {
 	At     time.Time `db:"at"`
 }
 
+// inOrder puts what happened first before the rest. Two things can happen at one moment of a
+// clock, and the ID of the later one is the greater one then.
+func inOrder(a, b entry) int { return cmp.Or(a.At.Compare(b.At), strings.Compare(a.ID, b.ID)) }
+
 const (
 	mostTasks    = 10_000 // of a board, with those that are over
 	mostMessages = 500    // of a task
@@ -135,7 +139,7 @@ func (t tx) keep(ctx context.Context, at *seenBoard, k task) error {
 }
 
 func (t tx) note(ctx context.Context, k *task, what teamboard.What, other, text string) error {
-	id, err := uuid.NewV7() // which puts those of one moment in order
+	id, err := uuid.NewV7() // see inOrder
 	if err != nil {
 		return err
 	}
@@ -162,12 +166,12 @@ func (b *Boards) Task(ctx context.Context, c Caller, board, id string) (d teambo
 			}
 		}
 		all, err := entries.Find(ctx, t, "task", id)
+		slices.SortFunc(all, inOrder)
 		for _, e := range all {
 			d.Entries = append(d.Entries, teamboard.Entry{ID: e.ID, Person: e.Person, What: teamboard.What(e.What), Other: e.Other, Text: e.Text, At: e.At})
 		}
 		return err
 	})
-	slices.SortFunc(d.Entries, func(a, b teamboard.Entry) int { return cmp.Or(a.At.Compare(b.At), strings.Compare(a.ID, b.ID)) })
 	return d, err
 }
 
@@ -292,7 +296,7 @@ func (t tx) noteChange(ctx context.Context, k *task) error {
 		return err
 	}
 	if len(all) > 0 {
-		if e := slices.MaxFunc(all, func(a, b entry) int { return a.At.Compare(b.At) }); e.Person == t.Person && (e.What == string(teamboard.Changed) || e.What == string(teamboard.Wrote)) && t.now.Sub(e.At) < sameChange {
+		if e := slices.MaxFunc(all, inOrder); e.Person == t.Person && (e.What == string(teamboard.Changed) || e.What == string(teamboard.Wrote)) && t.now.Sub(e.At) < sameChange {
 			return nil
 		}
 	}
