@@ -77,6 +77,50 @@ are two. So who does not need them never meets the word.
 
 Work can be moved to another project. A closed project keeps everything and leaves the lists.
 
+### Where a project is kept
+
+`internal/project` keeps them in `projects.json` in the data of the workspace, as notes and comments are kept:
+
+```go
+type Project struct {
+	ID      string     // empty for the first one, which every workspace has
+	Name    string
+	Goal    string     // what should come out of it
+	Specs   []Spec     // folder and path, each with those below it
+	Created time.Time
+	Closed  time.Time  // zero while it is open
+}
+```
+
+**The first project has no ID,** so everything that exists belongs to it, and nothing has to be changed on the disk.
+It is called "General" until somebody renames it, and it cannot be closed.
+
+A task, a chat and a note have the ID of their project in a field `project`. A routine is a task.
+
+### What new work belongs to
+
+Work belongs to the project of what it comes from. Only what a person begins from nothing takes the project that
+they look at.
+
+| Made from | Belongs to the project of |
+|---|---|
+| A chat, a note, a routine, a spec, work that is taken back, a comment on the work of a task | That |
+| The composer, a new chat, a new note, an issue, a pull request, a comment on other code | The view, and the first one when the view shows all |
+| Wallfacer itself, such as a repair of `main` | The task that broke it, else the first one |
+
+A new spec that a chat writes belongs to the project of the chat, unless it is below one that has a project.
+
+### On the screen
+
+- The bar over a page shows the project between the workspace and the page, with a menu: all projects, each one, **New
+  project…** and **Edit project…**. It is there with two projects or more, and only on the pages that it changes:
+  Board, Plan, Chat and Notes. The others are about the workspace.
+- With one project, **New project…** is in the menu of workspaces and in the command palette.
+- The view is remembered for each workspace in the browser. A link to a task, a chat or a note opens it whatever
+  the view is.
+- In the view of all projects, a card, a chat and a note name theirs in grey.
+- **A project with open tasks is not closed.** The refusal says how many there are.
+
 ### What agents know of each other
 
 | | Same project | Another project of the workspace | Another workspace |
@@ -88,6 +132,10 @@ Work can be moved to another project. A closed project keeps everything and leav
 
 When tasks of two projects change the same file, Wallfacer tells both, as it does within a project today. It names the
 file and whom to write to, and nothing else.
+
+`board.json` has the tasks of the project as today, and of the others the ID, the title and the name of the project.
+The list of notes that an agent is given is that of its project. The goal stands in the first prompt of a task and in
+the instructions of a chat. With one project and no goal, an agent reads exactly what it reads today.
 
 This is what an agent is *told*. An agent runs with the rights of its person and could read the folder of another project. A
 boundary that holds against an agent needs agents with rights of their own, which is not part of this.
@@ -136,9 +184,22 @@ rules hold follows from the workspace, as it does today.
 
 1. Projects on one computer: made, renamed, closed; tasks, chats, notes and routines belong to one.
 2. What agents are told follows the project.
-3. A shared board becomes a shared workspace: its projects, and its notes and files, are on the server.
-4. One function for all rights, with the table above as its test.
-5. Several organizations on a computer.
+3. Specs belong to a project.
+4. A shared board becomes a shared workspace: its projects, and its [notes and files](shared-notes-and-files.md), are on
+   the server.
+5. One function for all rights, with the table above as its test.
+6. Several organizations on a computer.
+
+## Tests
+
+- A workspace from before has one project, and no screen and no prompt names it.
+- A task that a chat proposes, one that a routine starts, and one that takes work back are in the project of
+  that.
+- The agent of a task reads the state of the tasks in its project, and of the others only whom to write to.
+- It is told of the notes of its project and of no other, and of the goal.
+- A message reaches a task of another project.
+- Two tasks of two projects that change one file are both told.
+- A project with open tasks is not closed, and the first one never.
 
 ## Out of scope
 
