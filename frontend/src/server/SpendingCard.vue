@@ -12,7 +12,7 @@ import { useResource } from '../ui/resource';
 import { useWhileSeen } from '../ui/whileSeen';
 import { useProfileStore } from './profile';
 
-const props = defineProps<{ org: string; organization: string; owner: boolean; /** What each may spend in a month, or 0. */ limit: number }>();
+const props = defineProps<{ org: string; organization: string; owner: boolean }>();
 
 const profile = useProfileStore();
 const spending = useResource((signal) => profile.ask<OrganizationSpending>('GET', `/api/o/${props.org}/spending`, undefined, signal));
@@ -35,8 +35,6 @@ const all = computed(() => spent.value.reduce<Spending>((sum, { of }) => ({
 /** An agent that says no cost has not worked for nothing. */
 const amount = (s: Spending) => (s.usd ? cost(s.usd) : 'Cost not reported');
 const used = (s: Spending) => `${tokens(s.tokens)} tokens${s.usd && s.unpriced ? `, ${tokens(s.unpriced)} of them without a cost` : ''}`;
-/** The limit is the one of today, so it says nothing of an earlier month. */
-const limited = computed(() => props.limit > 0 && month.value === now.value);
 </script>
 
 <template>
@@ -51,7 +49,7 @@ const limited = computed(() => props.limit > 0 && month.value === now.value);
           <span class="row-title">{{ m.name }}</span>
           <span class="row-help">{{ used(m.of) }}</span>
         </div>
-        <span class="row-end amount" :class="{ over: limited && m.of.usd >= limit }">{{ amount(m.of) }}<small v-if="limited && m.of.usd"> of {{ cost(limit) }}</small></span>
+        <span class="row-end amount">{{ amount(m.of) }}</span>
       </div>
       <div v-if="spent.length > 1" class="row">
         <div class="row-main">
@@ -77,12 +75,5 @@ const limited = computed(() => props.limit > 0 && month.value === now.value);
 }
 .amount {
   font-variant-numeric: tabular-nums;
-}
-.amount small {
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
-}
-.over {
-  color: var(--warn-ink);
 }
 </style>

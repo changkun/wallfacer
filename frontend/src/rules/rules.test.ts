@@ -62,12 +62,6 @@ describe('a card', () => {
     return [...host.querySelectorAll('.task-notes li')].map((n) => [wordsOf(n), n.getAttribute('title') ?? n.querySelector('[title]')?.getAttribute('title')]);
   };
 
-  it('says that a rule holds the task', async () => {
-    const held = { rule: 'task_cost', text: 'In Acme a task costs at most $5.' } as const;
-    expect(await notes({ status: 'waiting', held })).toEqual([['Held by a rule', held.text]]);
-    expect((await notes({ status: 'backlog', held }))[0]).toEqual(['Held by a rule', held.text]);
-  });
-
   it('promises no start at a date that a rule does not let it have', async () => {
     const later = { status: 'backlog' as const, scheduled_at: tomorrow() };
     expect((await notes(later))[0][0]).toMatch(/^Starts /);
@@ -133,11 +127,6 @@ describe('the settings of a workspace', () => {
     expect([...dialog.querySelectorAll('.rule-list li')].map((li) => li.querySelector('.row-help')?.textContent)).toEqual([
       'GitHub holds it, too.', 'Only Wallfacer holds it. On GitHub people can do otherwise.', 'Whether GitHub holds it, too, is not known.', undefined,
     ]);
-  });
-
-  it('say what the person has spent of the limit for a month', async () => {
-    underRules({ month_cost_usd: 200 }, { spent: 42.1 });
-    expect((await settings('one')).textContent).toContain('You have spent $42.10 this month.');
   });
 
   it('say so when that cannot be loaded, and still have the rules', async () => {

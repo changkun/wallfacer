@@ -7,7 +7,7 @@ import { api } from '../../api/client';
 import type { Flow, TaskRecord } from '../../api/types';
 import { orderTags } from '../../board/tagBadge';
 import { modelName, modelOfTask } from '../../models/models';
-import { cost, count, dateTime, duration, minutes, percent, tokens } from '../../lib/format';
+import { cost, count, dateTime, duration, tokens } from '../../lib/format';
 import { specLink } from '../../lib/links';
 import { basename } from '../../lib/paths';
 import { useNow } from '../../lib/useNow';
@@ -22,6 +22,7 @@ import AppIcon from '../../ui/AppIcon.vue';
 import CopyButton from '../../ui/CopyButton.vue';
 import { useResource } from '../../ui/resource';
 import { TASK_ACTIONS, mainActionFor, useTaskActions } from '../actions';
+import { usedOf } from '../budget';
 import { dependencies, useDependencies } from '../dependencies';
 import { aboutName } from '../issues';
 import { inputTokens } from '../notes';
@@ -73,13 +74,9 @@ const usage = computed(() => {
   const u = props.task.usage;
   return { input: inputTokens(u), cached: u.cache_read_input_tokens, output: u.output_tokens, cost: u.cost_usd };
 });
-const limit = (spent: number, most: number | undefined) => {
-  if (!most || most <= 0) return null;
-  const share = Math.min(1, spent / most);
-  return { most, share, level: share >= 0.9 ? 'high' : share >= 0.7 ? 'mid' : 'low' };
-};
-const costLimit = computed(() => limit(usage.value.cost, props.task.max_cost_usd));
-const tokenLimit = computed(() => limit(usage.value.input, props.task.max_input_tokens));
+const budget = computed(() => usedOf(props.task));
+/** What the budget says has no row of its own. */
+const budgeted = (part: 'time' | 'cost') => budget.value.some((p) => p.of === part);
 
 const repositories = computed(() => Object.keys(props.task.worktree_paths ?? {}).map((path) => ({ path, name: basename(path) })));
 // It matters only where another folder can have a spec at the same path.
@@ -113,7 +110,7 @@ const reporter = computed(() => {
         <dl>
           <template v-if="model"><dt>Model</dt><dd :title="model">{{ modelName(config.server, model) }}</dd></template>
           <template v-if="fleet"><dt>Fleet</dt><dd>{{ fleet }}</dd></template>
-          <template v-if="working && task.turns"><dt>Worked for</dt><dd title="Without the time in which it waited">{{ duration(working) }}</dd></template>
+          <template v-if="working && task.turns && !budgeted('time')"><dt>Worked for</dt><dd title="Without the time in which it waited">{{ duration(working) }}</dd></template>
           <template v-if="task.turns"><dt>Turns</dt><dd>{{ count(task.turns) }}</dd></template>
           <template v-if="usage.input || usage.output">
             <dt>Tokens</dt>
@@ -122,16 +119,8 @@ const reporter = computed(() => {
               <span class="side__line">{{ tokens(usage.output) }} out</span>
             </dd>
           </template>
-          <template v-if="usage.cost || costLimit">
-            <dt>Cost</dt>
-            <dd>
-              {{ cost(usage.cost) }}<template v-if="costLimit"> of {{ cost(costLimit.most) }}
-                <span class="side__bar" role="img" :aria-label="`${percent(costLimit.share)} spent`"><i :class="`is-${costLimit.level}`" :style="{ width: `${costLimit.share * 100}%` }" /></span>
-              </template>
-            </dd>
-          </template>
-          <template v-if="tokenLimit"><dt>Token limit</dt><dd>{{ tokens(tokenLimit.most) }} in, {{ percent(tokenLimit.share) }} used</dd></template>
-          <dt>Time limit</dt><dd>{{ minutes(task.timeout || 60) }} for a run</dd>
+          <template v-if="usage.cost && !budgeted('cost')"><dt>Cost</dt><dd>{{ cost(usage.cost) }}</dd></template>
+          <template v-if="budget.length"><dt>Budget</dt><dd title="What is used of it"><span v-for="p in budget" :key="p.of" class="side__line" :class="{ 'side__over': p.over }">{{ p.text }}</span></dd></template>
           <template v-if="task.scheduled_at && task.status === 'backlog'"><dt>Starts</dt><dd>{{ dateTime(task.scheduled_at, now) }}</dd></template>
           <template v-if="landings.length"><dt>Landed</dt><dd><span v-for="m in landings" :key="m.at" class="side__line" :title="Object.entries(m.commits ?? {}).map(([folder, commit]) => `${basename(folder)}: ${commit.slice(0, 7)}`).join(', ')">{{ dateTime(m.at, now) }}</span></dd></template>
           <template v-if="task.branch_name"><dt>Branch</dt><dd class="side__copy"><span :title="task.branch_name">{{ task.branch_name }}</span><CopyButton :text="task.branch_name" label="Copy the name of the branch" /></dd></template>
@@ -221,19 +210,7 @@ dd {
   flex: none;
   margin: -4px 0;
 }
-.side__bar {
-  display: block;
-  height: 3px;
-  margin-top: 5px;
-  overflow: hidden;
-  border-radius: var(--r-pill);
-  background: var(--rule-2);
+.side__over {
+  color: var(--warn-ink);
 }
-.side__bar > i {
-  display: block;
-  height: 100%;
-  background: var(--ok);
-}
-.side__bar > .is-mid { background: var(--warn); }
-.side__bar > .is-high { background: var(--err); }
 </style>

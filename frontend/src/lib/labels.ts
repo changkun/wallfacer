@@ -18,6 +18,7 @@ export const TASK_STATUS: Record<TaskStatus, { label: string; tone: Tone }> = {
 export const FAILURE: Record<FailureCategory, string> = {
   timeout: 'Ran out of time',
   budget_exceeded: 'Budget used up',
+  silent: 'The agent did not respond',
   worktree_setup: 'The working copy could not be set up',
   container_crash: 'The agent stopped unexpectedly',
   agent_error: 'The agent reported an error',

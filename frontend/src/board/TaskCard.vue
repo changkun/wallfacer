@@ -10,7 +10,7 @@ import { RouterLink } from 'vue-router';
 import type { Task } from '../api/types';
 import type { LookFile } from '../api/types.gen';
 import { modelName, modelOfTask } from '../models/models';
-import { ago, cost, dateTime, percent, plural } from '../lib/format';
+import { ago, cost, dateTime, plural } from '../lib/format';
 import { standing, waitsForHost } from '../landing/line';
 import { taskLink } from '../lib/links';
 import { plainText } from '../lib/plainText';
@@ -22,6 +22,7 @@ import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { STEPS, TASK_ACTIONS, mainActionFor, useTaskActions, type TaskAction } from '../task/actions';
+import { usedOf } from '../task/budget';
 import { taskName, useDependencies } from '../task/dependencies';
 import type { TaskPull } from '../shipping/state';
 import { nameOf, titleOf } from '../team/board';
@@ -112,12 +113,7 @@ const age = computed(() => {
 });
 
 const spent = computed(() => props.task.usage?.cost_usd ?? 0);
-const budget = computed(() => {
-  const limit = props.task.max_cost_usd ?? 0;
-  if (limit <= 0 || !['in_progress', 'waiting', 'failed'].includes(props.task.status)) return null;
-  const share = Math.min(1, spent.value / limit);
-  return { share, level: share >= 0.9 ? 'high' : share >= 0.7 ? 'mid' : 'low', title: `${cost(spent.value)} of ${cost(limit)} spent (${percent(share)})` };
-});
+const used = computed(() => (['in_progress', 'waiting', 'failed'].includes(props.task.status) ? usedOf(props.task) : []));
 
 const over = computed(() => props.task.status === 'done' || props.task.status === 'cancelled');
 const main = computed(() => mainActionFor(props.task));
@@ -130,7 +126,7 @@ const menu = computed<MenuItem<TaskAction>[]>(() => offered.value.filter((a) => 
 })));
 
 const KEYS: [ShortcutId, TaskAction[]][] = [
-  ['cardStart', ['start']], ['cardPlan', ['plan']], ['cardDone', ['done']], ['cardTest', ['test']], ['cardRetry', ['resume', 'limits', 'retry']],
+  ['cardStart', ['start']], ['cardPlan', ['plan']], ['cardDone', ['done']], ['cardTest', ['test']], ['cardRetry', ['resume', 'retry']],
 ];
 function onKeydown(e: KeyboardEvent) {
   const link = e.target as HTMLElement;
@@ -188,16 +184,13 @@ onBeforeUnmount(() => clearTimeout(calm));
       </li>
     </ul>
 
-    <div v-if="budget" class="task-card__budget" role="img" :aria-label="budget.title" :title="budget.title">
-      <span :class="`is-${budget.level}`" :style="{ width: `${budget.share * 100}%` }" />
-    </div>
-
     <div class="task-card__foot">
       <span v-if="rank" title="Place in the backlog">#{{ rank }}</span>
       <span v-if="reporter" :title="reporter.title">from {{ reporter.name }}</span>
       <span v-if="model" class="task-card__model" :title="`Model: ${model}`">{{ modelName(config.server, model) }}</span>
       <span v-if="task.turns">{{ plural(task.turns, 'turn') }}</span>
-      <span v-if="spent">{{ cost(spent) }}</span>
+      <span v-if="spent && !used.some((p) => p.of === 'cost')">{{ cost(spent) }}</span>
+      <span v-for="p in used" :key="p.of" :class="{ 'task-card__over': p.over }" title="Used of its budget">{{ p.text }}</span>
       <time class="task-card__age" :title="age.title">{{ age.text }}</time>
     </div>
 

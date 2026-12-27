@@ -7,7 +7,7 @@ import type { AttachedFile } from '../api/types';
 import FilesField from '../attachments/FilesField.vue';
 import { fileOf, unsent } from '../attachments/files';
 import { fileSource } from '../chat/mentions';
-import { minutes, plural } from '../lib/format';
+import { plural } from '../lib/format';
 import ModelField from '../models/ModelField.vue';
 import { chosenModel } from '../models/models';
 import RunTimes from '../routines/RunTimes.vue';
@@ -16,7 +16,6 @@ import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
-import MinutesField from '../ui/MinutesField.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import DependencyPicker from './DependencyPicker.vue';
 import FleetField from './FleetField.vue';
@@ -50,7 +49,6 @@ const repeats = computed(() => form.value.begin === 'repeat');
 const workspace = useOpenWorkspaceStore();
 const fromIssue = computed(() => !props.taskId && !repeats.value && !form.value.about && !form.value.split && !!workspace.state?.github?.length);
 
-const TIMEOUTS = [15, 30, 60, 120, 300].map((value) => ({ value, label: minutes(value) }));
 const chosen = computed({
   get: () => chosenModel(config.server, form.value),
   set: (model) => Object.assign(form.value, { model, harness: '' }),
@@ -60,8 +58,8 @@ const chosen = computed({
 const had = new Set(form.value.files.map((f) => f.id));
 const fileAt = (file: AttachedFile) => (props.taskId && had.has(file.id) ? fileOf(`/tasks/${props.taskId}`, file) : unsent(file));
 
-const { harness, model, timeout, maxCost, maxTokens, criteria } = form.value;
-const more = ref(!!(harness || model || (timeout && timeout !== 60) || maxCost || maxTokens || criteria));
+const { harness, model, minutes, cost, criteria } = form.value;
+const more = ref(!!(harness || model || minutes || cost || criteria));
 
 const prompt = ref<InstanceType<typeof FilesField> | null>(null);
 defineExpose({
@@ -124,18 +122,14 @@ function onKeydown(e: KeyboardEvent) {
           <span class="task-form__label">Model</span>
           <ModelField v-model="chosen" label="Model" :rules="rules.here" />
         </div>
-        <div class="task-form__cell">
-          <span class="task-form__label">Time limit of a run</span>
-          <MinutesField v-model="form.timeout" :presets="TIMEOUTS" none="Default (1h)" label="Time limit of a run" :max="1440" block />
+        <div class="task-form__cell" role="group" aria-label="Budget">
+          <span class="task-form__label">Budget</span>
+          <span class="task-form__budget">
+            <label><input v-model.number="form.minutes" type="number" class="field" min="0" step="1" inputmode="numeric" aria-label="Time, in minutes"> minutes</label>
+            <label><input v-model.number="form.cost" type="number" class="field" min="0" step="any" inputmode="decimal" aria-label="Cost, in US dollars"> US dollars</label>
+          </span>
+          <span class="task-form__quiet">The agent plans with it. Nothing stops when it is used up.</span>
         </div>
-        <label class="task-form__cell">
-          <span class="task-form__label">Cost limit, in US dollars</span>
-          <input v-model.number="form.maxCost" type="number" class="field" min="0" step="any" inputmode="decimal" placeholder="None">
-        </label>
-        <label class="task-form__cell">
-          <span class="task-form__label">Limit of input tokens</span>
-          <input v-model.number="form.maxTokens" type="number" class="field" min="0" step="1" inputmode="numeric" placeholder="None">
-        </label>
       </div>
     </template>
   </div>
@@ -171,6 +165,19 @@ function onKeydown(e: KeyboardEvent) {
   margin: 0;
   font-size: var(--fs-sm);
   color: var(--ink-3);
+}
+.task-form__budget {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.task-form__budget > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.task-form__budget > label > .field {
+  width: 80px;
 }
 .task-form__check {
   display: inline-flex;

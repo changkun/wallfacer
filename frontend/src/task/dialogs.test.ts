@@ -38,11 +38,14 @@ describe('a new task', () => {
     await fill(tag, 'ui, docs');
     tag.dispatchEvent(new Event('blur'));
     await press(/^More options/);
-    await fill(field('Cost limit, in US dollars'), '2.5');
+    const [minutes, dollars] = [field('Time, in minutes'), field('Cost, in US dollars')] as HTMLInputElement[];
+    expect([minutes.value, dollars.value]).toEqual(['', '']);
+    await fill(minutes, '45');
+    await fill(dollars, '2.5');
     await press('Model');
     await press(/^Opus 4.6/);
     await key(prompt(), 'Enter', { metaKey: true });
-    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', flow: 'implement', tags: ['ui', 'docs'], max_cost_usd: 2.5, model: 'claude-opus-4-6' }]);
+    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', flow: 'implement', tags: ['ui', 'docs'], budget: { minutes: 45, cost_usd: 2.5 }, model: 'claude-opus-4-6' }]);
     expect(closed).toBe(1);
     expect(useNewTaskStore().untouched).toBe(true);
   });
@@ -205,7 +208,7 @@ describe('a new task', () => {
 });
 
 describe('a task in the backlog', () => {
-  const task = aTask({ id: 'a', prompt: 'Greet', timeout: 90, tags: ['ui'], max_cost_usd: 2 });
+  const task = aTask({ id: 'a', prompt: 'Greet', tags: ['ui'], budget: { minutes: 90, cost_usd: 2 } });
   const Page = { components: { EditTaskDialog, ConfirmDialog }, props: ['task'], emits: ['close'], template: '<EditTaskDialog :task="task" @close="$emit(\'close\')" /><ConfirmDialog />' };
   const open = () => {
     useTaskStore().replace([task]);

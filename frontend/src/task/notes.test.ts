@@ -90,7 +90,8 @@ describe('the notes on a card', () => {
     expect(notes({ status: 'failed', failure_category: 'timeout' })).toEqual(['err: Ran out of time']);
     expect(notes({ status: 'failed' })).toEqual(['err: Failed']);
     expect(notes({ status: 'cancelled' })).toEqual(['pub: Cancelled']);
-    expect(notes({ status: 'waiting', stop_reason: 'budget_exceeded' })).toEqual(['warn: Budget used up']);
+    expect(notes({ status: 'waiting', failure_category: 'silent' })).toEqual(['warn: The agent did not respond']);
+    expect(notes({ status: 'waiting', failure_category: 'budget_exceeded' })).toEqual(['warn: Budget used up']);
     expect(notes({ status: 'waiting', last_test_result: 'fail', review_outcome: 'attacks', review_unresolved: 2 }))
       .toEqual(['err: Test failed', 'err: Review found 2 problems']);
   });

@@ -27,12 +27,11 @@ const card = (name: string) => document.querySelector(`[aria-label="${name}"]`);
 const rows = () => [...card('What members spend')!.querySelectorAll('.row')].map(wordsOf);
 
 it('is told to an owner by name, with the sum, for each month', async () => {
-  await spending('acme', { month_cost_usd: 200 }, { month: '2026-12', members });
+  await spending('acme', {}, { month: '2026-12', members });
   expect(rows()).toEqual([
-    'Ada3.4M tokens, 200k of them without a cost$42.10 of $200.00', 'Bo1.2k tokens$205.00 of $200.00', 'Cy900 tokensCost not reported',
+    'Ada3.4M tokens, 200k of them without a cost$42.10', 'Bo1.2k tokens$205.00', 'Cy900 tokensCost not reported',
     'Together3.4M tokens, 201k of them without a cost$247.10',
   ]);
-  expect([...document.querySelectorAll('.amount.over')].map(wordsOf)).toEqual(['$205.00 of $200.00']);
   await press('Month');
   expect([...document.querySelectorAll('[role=option]')].map(wordsOf)).toEqual(['December 2026', 'November 2026']);
   await press('November 2026', document.querySelector('[role=listbox]')!);

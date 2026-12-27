@@ -1,0 +1,22 @@
+// What a task has used, beside the budget that a person has given it. Nothing is stopped by a
+// budget. One that is used up is shown in the color of a warning.
+import type { Task } from '../api/types';
+import { cost, tokens } from '../lib/format';
+import { inputTokens } from './notes';
+
+export interface UsedPart {
+  of: 'time' | 'cost' | 'tokens';
+  text: string;
+  over: boolean;
+}
+
+/** What is used of each part that the budget has. */
+export function usedOf({ budget = {}, worked_ms = 0, usage }: Pick<Task, 'budget' | 'worked_ms' | 'usage'>): UsedPart[] {
+  const part = (of: UsedPart['of'], used: number, most: number | undefined, text: (n: number) => string, unit = ''): UsedPart[] =>
+    (most ? [{ of, text: `${text(used)} of ${text(most)}${unit}`, over: used >= most }] : []);
+  return [
+    ...part('time', Math.floor(worked_ms / 60_000), budget.minutes, String, ' min'),
+    ...part('cost', usage.cost_usd, budget.cost_usd, cost),
+    ...part('tokens', inputTokens(usage), budget.tokens, tokens, ' tokens'),
+  ];
+}

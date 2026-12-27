@@ -301,10 +301,8 @@ describe('primitives.css defines the shared classes', () => {
   it('no control is a capsule: only switches and bars that measure something are round', () => {
     expect(where('--r-pill')).toEqual([
       'AppSwitch.vue .app-switch__track',
-      'TaskSide.vue .side__bar',
       'TimelineTab.vue .timeline__axis',
       'TimelineTab.vue .timeline__axis > i',
-      'card.css .task-card__budget',
     ]);
   });
 

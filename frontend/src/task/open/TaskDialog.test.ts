@@ -9,7 +9,6 @@ import type { TaskEvent, TaskRecord } from '../../api/types';
 import { useChatStore } from '../../chat/chats';
 import { useConfigStore } from '../../stores/config';
 import { useTaskStore } from '../../stores/tasks';
-import { useDialogStore } from '../../ui/dialog';
 import { useToastStore } from '../../ui/toast';
 import TaskDialogs from '../TaskDialogs.vue';
 import { useReplyStore } from './reply';
@@ -191,9 +190,12 @@ describe('the open task', () => {
     expect(says()).not.toContain('Edit the task');
   });
 
-  it('names the limit at which the agent stopped', async () => {
-    await open({ failure_category: 'budget_exceeded', max_cost_usd: 5, max_input_tokens: 10, usage: { input_tokens: 12, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cost_usd: 1 } } as never);
-    expect(says()).toContain('The agent stopped at its limit of tokens.');
+  it('says why the agent did not finish, and lets it go on', async () => {
+    const { server } = await open({ failure_category: 'silent' }, { 'POST /tasks/t1/resume': { status: 'resumed' } });
+    expect(says()).toContain('The agent did not respond. What it did so far stays. Resume lets it go on where it was.');
+    expect(actions()[0]).toBe('Resume');
+    await press('Resume');
+    expect(server.sent('POST /tasks/t1/resume')).toHaveLength(1);
   });
 
   it('calls the fleet by its name', async () => {
@@ -484,73 +486,34 @@ describe('beside the task', () => {
 
   it('stand its facts', async () => {
     await open({
-      model_override: 'claude-opus-4-6', branch_name: 'task/1', worktree_paths: { '/home/me/greeting': '/w' }, max_cost_usd: 2, tags: ['priority:high'],
+      model_override: 'claude-opus-4-6', branch_name: 'task/1', worktree_paths: { '/home/me/greeting': '/w' }, tags: ['priority:high'],
       usage: { input_tokens: 1000, output_tokens: 2000, cache_read_input_tokens: 9000, cache_creation_input_tokens: 0, cost_usd: 1.5 },
     } as never);
     expect(fact('Model')).toBe('Opus 4.6');
     expect(fact('Tokens')).toMatch(/^10k in, 9k cached\s*2k out$/);
-    expect(fact('Cost')).toBe('$1.50 of $2.00');
-    expect(document.querySelector('.side__bar i')!.className).toBe('is-mid');
+    expect(fact('Cost')).toBe('$1.50');
+    expect(fact('Budget')).toBeUndefined();
     expect(fact('Folder')).toBe('greeting');
     expect(fact('Tags')).toBe('priority:high');
     expect(says()).not.toContain('Pull request');
   });
 });
 
-it('says which rule holds the task, and goes on with a reason', async () => {
-  const held = { rule: 'task_cost', text: 'In Acme a task costs at most $5.' } as const;
-  let asked = 0;
-  const { server } = await open({ status: 'waiting', session_id: 's', held }, {
-    'POST /tasks/t1/resume': () => (asked++ ? { status: 'resumed' } : new Refusal(409, 'The rules hold the task.', 'rule_held', { rule: 'task_cost', excusable: true, why: held.text })),
-  });
-  expect(says()).toContain('In Acme a task costs at most $5. No agent works on it until that is different, or you say why it goes on.');
-  expect(actions()[0]).toBe('Resume');
-  await press('Resume');
-  useDialogStore().setPromptValue('nearly done');
-  useDialogStore().accept();
-  await settle();
-  expect(server.sent('POST /tasks/t1/resume')).toEqual([{}, { anyway: [{ rule: 'task_cost', reason: 'nearly done' }] }]);
-});
+describe('the budget of a task', () => {
+  const usage = { input_tokens: 100_000, output_tokens: 1, cache_read_input_tokens: 800_000, cache_creation_input_tokens: 300_000, cost_usd: 3.1 };
+  const parts = () => [...document.querySelectorAll('[title="What is used of it"] > span')].map((p) => `${p.classList.contains('side__over') ? 'over: ' : ''}${p.textContent}`);
 
-describe('a task at its limit', () => {
-  const limit = () => document.querySelector<HTMLInputElement>('.limits input')!;
-
-  it('is given more money, and goes on', async () => {
-    const { server } = await open({
-      max_cost_usd: 1, failure_category: 'budget_exceeded', usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cost_usd: 1.2 },
-    } as never, { 'PATCH /tasks/t1': aTask({ status: 'waiting' }), 'POST /tasks/t1/resume': { status: 'resumed' } });
-    expect(says()).toContain('The agent stopped at its limit of $1.00.');
-    expect(actions()[0]).toBe('Raise the limit');
-    await press('Raise the limit');
-    expect(limit().value).toBe('2.2');
-    await fill(limit(), '1.1');
-    expect((control('Raise and resume') as HTMLButtonElement).disabled).toBe(true);
-    await fill(limit(), '');
-    await press('Raise and resume');
-    expect(server.sent('PATCH /tasks/t1')).toEqual([{ max_cost_usd: 0, max_input_tokens: 0 }]);
-    expect(server.sent('POST /tasks/t1/resume')).toHaveLength(1);
-    expect(document.querySelector('.limits')).toBeNull();
+  it('stands beside what is used, in the place of the time and the cost', async () => {
+    await open({ budget: { minutes: 45, cost_usd: 5 }, worked_ms: 31 * 60_000, usage });
+    expect(parts()).toEqual(['31 of 45 min', '$3.10 of $5.00']);
+    expect([fact('Cost'), fact('Worked for')]).toEqual([undefined, undefined]);
   });
 
-  it('counts what came from the cache against the limit of tokens, as the server does', async () => {
-    await open({
-      max_input_tokens: 1000, failure_category: 'budget_exceeded', usage: { input_tokens: 100, output_tokens: 1, cache_read_input_tokens: 800, cache_creation_input_tokens: 200, cost_usd: 0.1 },
-    } as never);
-    await press('Raise the limit');
-    expect(limit().value).toBe('2100');
-    await fill(limit(), '1100');
-    expect((control('Raise and resume') as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it('is given more time, and says when that fails', async () => {
-    const { server } = await open({ status: 'failed', failure_category: 'timeout', timeout: 30 } as never, {
-      'PATCH /tasks/t1': aTask({ status: 'failed' }), 'POST /tasks/t1/resume': new Refusal(409, 'Too many tasks run.', 'parallel_limit'),
-    });
-    await press('Raise the limit');
-    await press('Raise and resume');
-    expect(server.sent('PATCH /tasks/t1')).toEqual([{ timeout: 60 }]);
-    expect(alerts().join()).toContain('The task does not go on. Too many tasks run.');
-    expect(document.querySelector('.limits')).toBeTruthy();
+  it('is marked where it is used up, and asks nothing', async () => {
+    await open({ budget: { minutes: 30, cost_usd: 5, tokens: 1_000_000 }, worked_ms: 31 * 60_000, usage });
+    expect(parts()).toEqual(['over: 31 of 30 min', '$3.10 of $5.00', 'over: 1.2M of 1M tokens']);
+    expect(document.querySelector('.overview__problem')).toBeNull();
+    expect(actions()[0]).toBe('Done');
   });
 });
 

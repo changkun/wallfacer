@@ -18,12 +18,12 @@ import { useAction } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
 import type { IconName } from '../ui/icons';
 import { taskName, useDependencies } from './dependencies';
-import { outOfBudget } from './notes';
+import { isCutOff } from './notes';
 import { landedIn, takenBackBy } from './takeBack';
 
 export type TaskAction =
   | 'plan' | 'edit' | 'start' | 'resume' | 'test' | 'review' | 'done' | 'land' | 'sync' | 'retry' | 'archive' | 'unarchive' | 'cancel' | 'delete'
-  | 'restore' | 'limits' | 'take-out' | 'take-back' | 'hand-over';
+  | 'restore' | 'take-out' | 'take-back' | 'hand-over';
 
 export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; title: string; danger?: boolean }> = {
   plan: { label: 'Plan', icon: 'plan', title: 'Work on the prompt in a chat' },
@@ -39,7 +39,6 @@ export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; t
   archive: { label: 'Archive', icon: 'archive', title: 'Take it off the board' },
   unarchive: { label: 'Unarchive', icon: 'restore', title: 'Put it back on the board' },
   restore: { label: 'Restore', icon: 'restore', title: 'Take it out of the trash' },
-  limits: { label: 'Raise the limit', icon: 'budget', title: 'Allow more, and go on in the same session' },
   'take-out': { label: 'Take out', icon: 'back', title: 'Take it out of the line. It waits for you again' },
   'take-back': { label: 'Take back', icon: 'back', title: 'Undo what it has changed. That lands like other work' },
   'hand-over': { label: 'Hand over…', icon: 'team', title: 'Leave it to somebody else on the team' },
@@ -47,7 +46,7 @@ export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; t
   delete: { label: 'Delete', icon: 'trash', title: 'Move it to the trash', danger: true },
 };
 
-type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'stop_reason' | 'landing' | 'commit_hashes' | 'merges' | 'shared' | 'held'>;
+type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'landing' | 'commit_hashes' | 'merges' | 'shared'>;
 
 /** Whether an agent has a working copy for the task, with changes that are nowhere else. */
 export const hasWork = (task: Pick<Task, 'worktree_paths'>) => Object.keys(task.worktree_paths ?? {}).length > 0;
@@ -61,16 +60,13 @@ function staysOpen(task: Pick<Task, 'pulls'>): string {
 /** What others see of it when a task ends here that is on the board of a team. */
 const seenEnding = (task: Pick<Task, 'shared'>) => (task.shared && !task.shared.left ? ' The team sees it as cancelled. To leave it to somebody else, hand it over.' : '');
 
-/** Whether the task has stopped at a limit of its own, so that going on needs a higher one. */
-const atLimit = (task: State) => outOfBudget(task) || (task.status === 'failed' && task.failure_category === 'timeout');
-
 /** In the order they are offered, the one that moves the task forward first. A routine is run and paused by controls of its own. */
 export function actionsFor(task: State): TaskAction[] {
   if (task.deleted_at) return ['restore'];
   if (task.archived) return ['unarchive', 'delete'];
   // Somebody else goes on with it.
   if (task.kind === 'routine' || (task.shared?.left && !['done', 'cancelled'].includes(task.status))) return ['delete'];
-  const resume = task.held ? 'resume' : !!task.session_id && (atLimit(task) ? 'limits' : 'resume');
+  const resume = !!task.session_id && 'resume';
   const copy = hasWork(task);
   const undo = landedIn(task).length > 0 && 'take-back';
   const team = !!task.shared && 'hand-over';
@@ -89,7 +85,7 @@ export function actionsFor(task: State): TaskAction[] {
 }
 
 /** The steps of a task that is under way; a card shows them as buttons and keeps the rest in its menu. */
-export const STEPS: ReadonlySet<TaskAction> = new Set<TaskAction>(['plan', 'start', 'resume', 'limits', 'test', 'done', 'retry']);
+export const STEPS: ReadonlySet<TaskAction> = new Set<TaskAction>(['plan', 'start', 'resume', 'test', 'done', 'retry']);
 
 /** The one that moves the task forward, which a card offers as a button. A task that is over needs none. */
 export function mainActionFor(task: State): TaskAction | null {
@@ -97,8 +93,8 @@ export function mainActionFor(task: State): TaskAction | null {
   if (task.archived || task.kind === 'routine' || task.shared?.left) return null;
   switch (task.status) {
     case 'backlog': return 'start';
-    case 'waiting': return task.held ? 'resume' : outOfBudget(task) && task.session_id ? 'limits' : waitsForHost(task) ? null : 'done';
-    case 'failed': return !task.session_id ? 'retry' : atLimit(task) ? 'limits' : 'resume';
+    case 'waiting': return isCutOff(task) && task.session_id ? 'resume' : waitsForHost(task) ? null : 'done';
+    case 'failed': return task.session_id ? 'resume' : 'retry';
     default: return null;
   }
 }
@@ -198,14 +194,11 @@ export function useTaskActions() {
       case 'edit':
         ui.editTaskId = task.id;
         return undefined;
-      case 'limits':
-        ui.limitsTaskId = task.id;
-        return undefined;
       case 'hand-over':
         ui.handOverTaskId = task.id;
         return undefined;
       case 'restore': return shown(task, { deleted: false });
-      case 'start': return orAnyway((b) => shown(task, b), { status: 'in_progress' });
+      case 'start': return shown(task, { status: 'in_progress' });
       case 'retry': return shown(task, { status: 'backlog' });
       case 'cancel': return shown(task, { status: 'cancelled' });
       case 'archive': return shown(task, { archived: true });
@@ -219,7 +212,7 @@ export function useTaskActions() {
         tasks.put(made);
         return made;
       }
-      default: return orAnyway((b) => api('POST', inWorkspace(`/tasks/${task.id}/${what}`), b), body);
+      default: return api('POST', inWorkspace(`/tasks/${task.id}/${what}`), body);
     }
   };
   const options = { failed: 'Nothing was changed.', key: (task: Task) => task.id };

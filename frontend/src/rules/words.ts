@@ -2,7 +2,6 @@
 // called the same.
 import type { TeamRules } from '../api/types';
 import type { ModelAccount, RuleAlone, RuleLand, RuleName, RuleReview } from '../api/types.gen';
-import { cost } from '../lib/format';
 import { ACCOUNT } from '../lib/labels';
 
 /** What follows "Work lands". */
@@ -16,12 +15,12 @@ export const MAY: Record<RuleAlone, string> = { nothing: 'nothing', start: 'star
  * none counts. Another person looks at the work on the host, which has a button of its own.
  */
 const excusable = (r: TeamRules): RuleName[] => [
-  ...(r.review === 'person' ? [] : ['land' as const]), ...(r.review === 'agent' ? ['review' as const] : []), 'task_cost', 'month_cost', 'release',
+  ...(r.review === 'person' ? [] : ['land' as const]), ...(r.review === 'agent' ? ['review' as const] : []), 'release',
 ];
 export const allows = (r: TeamRules, rule: RuleName) => excusable(r).includes(rule) && !r.firm.includes(rule);
 
 export const NO_RULES: TeamRules = {
-  repositories: [], except: [], look_at: [], accounts: [], task_cost_usd: 0, month_cost_usd: 0, owners_release: false, recorded: false, firm: [], spending_hidden: false,
+  repositories: [], except: [], look_at: [], accounts: [], owners_release: false, recorded: false, firm: [], spending_hidden: false,
 };
 
 export interface Sentence {
@@ -42,8 +41,6 @@ export function sentences(r: TeamRules): Sentence[] {
     ['look', r.look_at.length > 0 && `Somebody looks at each change in ${all(r.look_at, 'or')}`],
     ['alone', r.alone && { nothing: 'Nothing starts without a person', start: 'Wallfacer may start tasks by itself, and people judge the work', judge: 'Wallfacer may do all by itself but accept work' }[r.alone]],
     ['accounts', r.accounts.length > 0 && `Code goes only to the models of ${accountsOf(r.accounts)}`],
-    ['task_cost', r.task_cost_usd > 0 && `A task costs at most ${cost(r.task_cost_usd)}`],
-    ['month_cost', r.month_cost_usd > 0 && `A member spends at most ${cost(r.month_cost_usd)} in a month`],
     ['release', r.owners_release && 'Only owners make releases'],
     ['record', r.recorded && 'Each commit says who accepted it'],
   ];
@@ -59,7 +56,7 @@ const lines = (text: string[]) => [...new Set(text.map((l) => l.trim()).filter(B
 export function tidy(r: TeamRules): TeamRules {
   return {
     repositories: lines(r.repositories), except: lines(r.except), land: r.land, review: r.review, alone: r.alone, look_at: lines(r.look_at),
-    accounts: r.accounts, task_cost_usd: r.task_cost_usd, month_cost_usd: r.month_cost_usd, owners_release: r.owners_release, recorded: r.recorded,
+    accounts: r.accounts, owners_release: r.owners_release, recorded: r.recorded,
     firm: sentences(r).filter((s) => s.firm).map((s) => s.rule), spending_hidden: r.spending_hidden,
   };
 }

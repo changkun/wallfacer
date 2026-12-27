@@ -36,8 +36,6 @@ export const useUiStore = defineStore('ui', () => {
   const showTrash = ref(false);
   // The task whose settings are being changed.
   const editTaskId = ref<string | null>(null);
-  // The task that has stopped at a limit, which is being raised.
-  const limitsTaskId = ref<string | null>(null);
   // The task whose work the person accepts, the changes to look at before, and what they have
   // said about it so far.
   const lookFirst = shallowRef<{ task: string; files: LookFile[]; body: { message?: string; anyway?: RuleExcuse[] } } | null>(null);
@@ -69,7 +67,7 @@ export const useUiStore = defineStore('ui', () => {
     showPalette, paletteSeed, openPaletteWith,
     showShortcuts, showWorkspaces, folderWanted, openFolder, editWorkspaceId, showSystemPrompts,
     switchingWorkspace, railOpen,
-    newTask, editTaskId, limitsTaskId, lookFirst, handOverTaskId, openBoard, showExplorer, showTrash,
+    newTask, editTaskId, lookFirst, handOverTaskId, openBoard, showExplorer, showTrash,
     topbarActions, setTopbarActions, clearTopbarActions,
     dispatchedIds, markDispatched, consumeDispatched,
   };

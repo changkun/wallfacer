@@ -160,23 +160,6 @@
 .task-card__tag--warn { color: var(--warn-ink); }
 .task-card__tag--err { color: var(--err-ink); }
 
-.task-card__budget {
-  position: relative;
-  z-index: 1;
-  height: 3px;
-  overflow: hidden;
-  border-radius: var(--r-pill);
-  background: var(--rule);
-}
-.task-card__budget > span {
-  display: block;
-  height: 100%;
-  background: var(--ok);
-  transition: width var(--dur-in);
-}
-.task-card__budget > .is-mid { background: var(--warn); }
-.task-card__budget > .is-high { background: var(--err); }
-
 .task-card__foot {
   container-type: inline-size;
   display: flex;
@@ -187,6 +170,9 @@
   line-height: 1.4;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
+}
+.task-card__over {
+  color: var(--warn-ink);
 }
 .task-card__age {
   margin-left: auto;

@@ -31,11 +31,11 @@ export interface TaskForm {
   model: string;
   /** The program that a task of an earlier version is bound to, until another model is chosen. */
   harness: string;
-  /** Minutes; null for the default. */
-  timeout: number | null;
-  /** A number field gives '' while it is empty. */
-  maxCost: number | '';
-  maxTokens: number | '';
+  /** The budget. A number field gives '' while it is empty. */
+  minutes: number | '';
+  cost: number | '';
+  /** Of the budget as well, for a task that has it from a request. It has no field. */
+  tokens: number;
 }
 
 export const MOST_AT_ONCE = 50;
@@ -46,7 +46,7 @@ const everyMorning = (): Daily => ({ at: '09:00', days: [], zone: zoneHere() });
 export function emptyForm(): TaskForm {
   return {
     prompt: '', files: [], about: null, split: false, criteria: '', fleet: 'implement', tags: [], dependsOn: [], begin: 'manual', at: '', every: 60, daily: everyMorning(),
-    harness: '', model: '', timeout: null, maxCost: '', maxTokens: '',
+    harness: '', model: '', minutes: '', cost: '', tokens: 0,
   };
 }
 
@@ -56,8 +56,8 @@ export function formOf(task: Task): TaskForm {
   return {
     ...emptyForm(),
     prompt: task.prompt, files: [...task.files ?? []], about: task.about ?? null, criteria: task.criteria ?? '', tags: [...task.tags ?? []], dependsOn: [...task.depends_on ?? []],
-    begin: at ? 'at' : 'manual', at, harness: task.sandbox ?? '', model: task.model_override ?? '', timeout: task.timeout || null,
-    maxCost: task.max_cost_usd || '', maxTokens: task.max_input_tokens || '',
+    begin: at ? 'at' : 'manual', at, harness: task.sandbox ?? '', model: task.model_override ?? '',
+    minutes: task.budget?.minutes || '', cost: task.budget?.cost_usd || '', tokens: task.budget?.tokens ?? 0,
   };
 }
 
@@ -75,10 +75,13 @@ export function problemOf(form: TaskForm): string {
   if (form.split && form.begin !== 'repeat' && paragraphs(form.prompt).length > MOST_AT_ONCE) {
     return `At most ${MOST_AT_ONCE} tasks can be added at once.`;
   }
-  if (Number(form.maxCost) < 0 || Number(form.maxTokens) < 0) return 'A limit cannot be below zero.';
-  if (!Number.isInteger(Number(form.maxTokens))) return 'The limit of input tokens must be a whole number.';
+  if (Number(form.minutes) < 0 || Number(form.cost) < 0) return 'A budget cannot be below zero.';
+  if (!Number.isInteger(Number(form.minutes))) return 'The minutes of the budget must be a whole number.';
   return '';
 }
+
+const says = (value: unknown) => !(value === null || value === '' || value === 0 || (typeof value === 'object' && !Object.keys(value).length));
+const given = (all: object) => Object.fromEntries(Object.entries(all).filter(([, value]) => says(value)));
 
 /** Every value that a task in the backlog can be given, in the words of the API. */
 function values(form: TaskForm) {
@@ -90,15 +93,11 @@ function values(form: TaskForm) {
     tags: form.tags,
     depends_on: form.dependsOn,
     scheduled_at: form.begin === 'at' ? new Date(form.at).toISOString() : null,
-    timeout: form.timeout ?? 0,
     model: form.model.trim(),
     sandbox: form.harness,
-    max_cost_usd: Number(form.maxCost),
-    max_input_tokens: Number(form.maxTokens),
+    budget: given({ minutes: Number(form.minutes), cost_usd: Number(form.cost), tokens: form.tokens }),
   };
 }
-
-const says = (value: unknown) => !(value === null || value === '' || value === 0 || (Array.isArray(value) && !value.length));
 
 /** When a routine runs, in the words of the API. */
 export const timesOf = ({ daily, every }: Pick<TaskForm, 'daily' | 'every'>) => (daily ? { daily } : { interval_minutes: every });
@@ -106,7 +105,6 @@ export const timesOf = ({ daily, every }: Pick<TaskForm, 'daily' | 'every'>) => 
 /** The request that makes what the form describes. What was left empty is not in it. */
 export function creationOf(form: TaskForm): { path: string; body: Record<string, unknown> } {
   const { depends_on, scheduled_at, about, ...common } = values(form);
-  const given = (all: object) => Object.fromEntries(Object.entries(all).filter(([, value]) => says(value)));
   if (form.begin === 'repeat') {
     return { path: '/routines', body: { ...given(common), ...timesOf(form), spawn_flow: form.fleet } };
   }

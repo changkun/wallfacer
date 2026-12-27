@@ -38,19 +38,13 @@ describe('what a task offers', () => {
     expect(actionsFor({ ...aTask({ status: 'done' }), deleted_at: '2026-12-25T10:00:00Z' })).toEqual(['restore']);
   });
 
-  it('asks for a higher limit where the task has stopped at one, since it could not go on without', () => {
-    const [spent, late] = [{ status: 'waiting', session_id: 's', stop_reason: 'budget_exceeded' }, { status: 'failed', session_id: 's', failure_category: 'timeout' }] as const;
-    expect(offered(spent)).toBe('limits done land test review cancel delete');
-    expect(mainActionFor(aTask(spent))).toBe('limits');
-    expect(offered(late)).toBe('limits retry cancel delete');
-    expect(mainActionFor(aTask(late))).toBe('limits');
-    expect(offered({ ...late, session_id: null })).toBe('retry cancel delete');
-  });
-
-  it('goes on first of all where a rule holds the task', () => {
-    const held = { status: 'waiting', held: { rule: 'month_cost', text: 'Too much.' } } as const;
-    expect(offered(held)).toBe('resume done land test cancel delete');
-    expect(mainActionFor(aTask({ ...held, session_id: 's' }))).toBe('resume');
+  it('goes on first of all where its agent was ended in the middle of the work', () => {
+    const waits = { status: 'waiting', session_id: 's', failure_category: 'silent' } as const;
+    expect(offered(waits)).toBe('resume done land test review cancel delete');
+    expect(mainActionFor(aTask({ ...waits, session_id: null }))).toBe('done');
+    // It stopped at a limit of an earlier version.
+    expect(offered({ ...waits, failure_category: 'budget_exceeded' })).toBe('resume done land test review cancel delete');
+    expect(offered({ ...waits, status: 'failed', failure_category: 'timeout' })).toBe('resume retry cancel delete');
   });
 
   it('has one step that moves it forward, and none once it is over', () => {
@@ -164,21 +158,14 @@ describe('doing it', () => {
     }
 
     it('goes through with the reason, for each rule that is against it', async () => {
-      const server = serve({ 'POST /tasks/a/resume': until('task_cost', 'month_cost'), 'POST /tasks/a/done': until('review') });
-      expect(await through(aTask({ id: 'a', ...work, session_id: 's' }), 'resume', 'nearly done', 'it is urgent')).toEqual({
-        done: true, questions: ['Do it anyway? The rule task_cost is against it.', 'Do it anyway? The rule month_cost is against it.'],
+      const server = serve({ 'POST /tasks/a/done': until('review', 'land') });
+      expect(await through(aTask({ id: 'a', ...work }), 'done', 'one word', 'it is urgent')).toEqual({
+        done: true, questions: ['Do it anyway? The rule review is against it.', 'Do it anyway? The rule land is against it.'],
       });
-      expect(server.sent('POST /tasks/a/resume').at(-1)).toEqual({ anyway: [{ rule: 'task_cost', reason: 'nearly done' }, { rule: 'month_cost', reason: 'it is urgent' }] });
-      await through(aTask({ id: 'a', ...work }), 'done', 'one word');
-      expect(server.sent('POST /tasks/a/done')).toEqual([{}, { anyway: [{ rule: 'review', reason: 'one word' }] }]);
+      expect(server.sent('POST /tasks/a/done')).toEqual([
+        {}, { anyway: [{ rule: 'review', reason: 'one word' }] }, { anyway: [{ rule: 'review', reason: 'one word' }, { rule: 'land', reason: 'it is urgent' }] },
+      ]);
       expect(toasts()).toEqual([]);
-    });
-
-    it('starts a task from the backlog in the same way', async () => {
-      const task = aTask({ id: 'a' });
-      const server = serve({ 'PATCH /tasks/a': until('month_cost') });
-      expect((await through(task, 'start', 'it is urgent')).done).toBe(true);
-      expect(server.sent('PATCH /tasks/a').at(-1)).toEqual({ status: 'in_progress', anyway: [{ rule: 'month_cost', reason: 'it is urgent' }] });
     });
 
     it('ends without a word when the person does not go on', async () => {

@@ -4,7 +4,7 @@
 import { computed, nextTick, ref } from 'vue';
 import type { TaskEvent, TaskRecord } from '../../api/types';
 import { filesOf } from '../../attachments/files';
-import { ago, cost, minutes } from '../../lib/format';
+import { ago } from '../../lib/format';
 import { FAILURE, labelOf } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
 import FileList from '../../ui/FileList.vue';
@@ -13,7 +13,7 @@ import MarkdownText from '../../ui/MarkdownText.vue';
 import TeamNews from '../../team/TeamNews.vue';
 import { useTeamStore } from '../../team/team';
 import { takesMessages, unreadOf } from '../messages';
-import { outOfBudget } from '../notes';
+import { isCutOff } from '../notes';
 import { answersOf, entriesOf } from './events';
 import { isWorking } from './live';
 import OpenSection from './OpenSection.vue';
@@ -43,21 +43,16 @@ const talks = computed(() => (props.task.shared ? !!team.board && !props.task.sh
 const stopped = computed(() => props.task.status !== 'backlog' && !isWorking(props.task));
 const problem = computed(() => {
   const { task } = props;
-  if (task.held) return { title: 'A rule holds the task', text: `${task.held.text} No agent works on it until that is different, or you say why it goes on.`, detail: '' };
-  if (outOfBudget(task)) {
-    const byCost = task.max_cost_usd && (!task.max_input_tokens || task.usage.cost_usd >= task.max_cost_usd);
-    const limit = byCost ? `its limit of ${cost(task.max_cost_usd)}` : 'its limit of tokens';
-    return { title: 'The task has reached its limit', text: `The agent stopped at ${limit}. Raise the limit to let it go on where it was.`, detail: '' };
+  const why = labelOf(FAILURE, task.failure_category, FAILURE.unknown) || FAILURE.unknown;
+  if (isCutOff(task)) {
+    return { title: 'The agent did not finish', text: `${why}. What it did so far stays.${task.session_id ? ' Resume lets it go on where it was.' : ''}`, detail: '' };
   }
   if (task.status !== 'failed') return null;
   const detail = entriesOf(props.events).find((e) => e.tone === 'err' && e.body)?.body ?? '';
   const next = task.session_id
     ? 'Resume lets the agent go on where it was; Run again starts from the beginning.'
     : 'Run again puts it back in the backlog.';
-  if (task.failure_category === 'timeout') {
-    return { title: 'The task ran out of time', text: `The agent was stopped after ${minutes(task.timeout)}. ${task.session_id ? 'Raise the limit to let it go on where it was.' : next}`, detail: '' };
-  }
-  return { title: 'The task failed', text: `${labelOf(FAILURE, task.failure_category, FAILURE.unknown) || FAILURE.unknown}. ${next}`, detail };
+  return { title: 'The task failed', text: `${why}. ${next}`, detail };
 });
 
 // The answer of a test belongs to the verification, and one that is the error is shown above.

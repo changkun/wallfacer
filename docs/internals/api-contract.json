@@ -1517,7 +1517,7 @@
       "method": "PATCH",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}",
       "name": "UpdateTask",
-      "description": "Update task fields: status (incl. status=cancelled, which kills the worker and cleans worktrees), prompt, timeout, sandbox, dependencies, fresh_start, archived (true/false), deleted=false (restore).",
+      "description": "Update task fields: status (incl. status=cancelled, which kills the worker and cleans worktrees), prompt, budget, sandbox, dependencies, fresh_start, archived (true/false), deleted=false (restore).",
       "tags": [
         "tasks"
       ]

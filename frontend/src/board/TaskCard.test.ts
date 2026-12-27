@@ -90,11 +90,22 @@ describe('a card', () => {
   });
 
   it('lets a task that ran out of time go on by R, and does not begin it again', async () => {
-    const server = serve({});
+    const server = serve({ 'POST /tasks/t1/resume': { status: 'resumed' } });
     await card({ status: 'failed', failure_category: 'timeout', session_id: 's' });
     await key(document.querySelector('[data-card-link]')!, 'r');
-    expect(useUiStore().limitsTaskId).toBe('t1');
+    expect(server.sent('POST /tasks/t1/resume')).toHaveLength(1);
     expect(server.calls.filter((c) => c.call.startsWith('PATCH'))).toEqual([]);
+  });
+
+  it('has what is used beside the budget, and marks what is used up, without a question', async () => {
+    const budgeted = { budget: { minutes: 45, cost_usd: 5 }, usage: { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cost_usd: 5.4 } };
+    const parts = (host: ParentNode) => [...host.querySelectorAll('[title="Used of its budget"]')].map((p) => `${p.classList.contains('task-card__over') ? 'over: ' : ''}${p.textContent}`);
+    const { host: works } = await card({ status: 'in_progress', worked_ms: 31.9 * 60_000, ...budgeted });
+    expect(parts(works)).toEqual(['31 of 45 min', 'over: $5.40 of $5.00']);
+    expect(works.querySelector('.task-notes')).toBeNull();
+    const { host: over } = await card({ status: 'done', worked_ms: 31.9 * 60_000, ...budgeted });
+    expect(parts(over)).toEqual([]);
+    expect(text(over, '.task-card__foot')[0]).toContain('$5.40');
   });
 
   it('filters the board by a tag that is pressed', async () => {

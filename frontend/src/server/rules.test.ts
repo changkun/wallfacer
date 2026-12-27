@@ -43,8 +43,6 @@ it('are written by an owner, and hold with a press', async () => {
   await fill(field('A person always looks at changes in'), 'migrations/');
   await press('Claude');
   await press('Other providers');
-  await fill(field('A task costs at most'), '5');
-  await fill(field('A member spends in a month at most'), '200.5');
   await press('Only owners make releases');
   await press('Each commit says who accepted it');
   expect(sent()).toEqual([]);
@@ -52,16 +50,15 @@ it('are written by an owner, and hold with a press', async () => {
   await press('Put in force');
   expect(sent()).toEqual([{ number: 0, rules: {
     repositories: ['github.com/acme/*', 'github.com/acme-labs/tool'], except: ['github.com/acme/playground'], land: 'pull_merged', review: 'agent', alone: 'start', look_at: ['migrations/'],
-    accounts: ['claude', 'others'], task_cost_usd: 5, month_cost_usd: 200.5, owners_release: true, recorded: true, firm: [], spending_hidden: false,
+    accounts: ['claude', 'others'], owners_release: true, recorded: true, firm: [], spending_hidden: false,
   } }]);
   expect(document.body.textContent).not.toContain('Put in force');
 });
 
 it('say nothing again when what was chosen is taken out', async () => {
-  const sent = await rules('acme', { ...about, land: 'pull', accounts: ['claude'], task_cost_usd: 5, firm: ['land'] });
+  const sent = await rules('acme', { ...about, land: 'pull', accounts: ['claude'], firm: ['land'] });
   await choose('It lands on the main branch', 'Not said');
   await press('Claude');
-  await fill(field('A task costs at most'), '');
   await press('Put in force');
   expect(sent()).toEqual([{ number: 4, rules: { ...NO_RULES, ...about } }]);
 });
@@ -117,13 +114,13 @@ it('say which computers have them', async () => {
 it('are read by a member, who cannot change them, with their own computers', async () => {
   await rules('chess', {
     ...about, except: ['github.com/acme/playground'], land: 'pull_merged', review: 'person', alone: 'nothing', look_at: ['migrations/', '*.sql'], accounts: ['claude', 'others'],
-    task_cost_usd: 5, month_cost_usd: 200, owners_release: true, recorded: true, firm: ['task_cost', 'review'],
+    owners_release: true, recorded: true, firm: ['release', 'review'],
   }, { computers: [computer()] });
   const card = document.querySelector('[aria-label="Rules"]')!;
   expect(words()).toContain('An owner has said this about github.com/acme/*, without github.com/acme/playground.');
   expect([...card.querySelectorAll('li')].map(wordsOf)).toEqual([
     'Work lands by a pull request that somebody merges', 'Another person approves work before it lands', 'Somebody looks at each change in migrations/ or *.sql', 'Nothing starts without a person',
-    'Code goes only to the models of Claude and other providers', 'A task costs at most $5.00, without exception', 'A member spends at most $200.00 in a month', 'Only owners make releases', 'Each commit says who accepted it',
+    'Code goes only to the models of Claude and other providers', 'Only owners make releases, without exception', 'Each commit says who accepted it',
   ]);
   expect(card.querySelector('input, button, textarea')).toBeNull();
   expect(document.querySelector('[aria-label="Your computers"]')!.textContent).not.toContain('Bo');

@@ -5,10 +5,10 @@ import { changesOf, creationOf, emptyForm, formOf, paragraphs, problemOf, type T
 
 const form = (over: Partial<TaskForm> = {}): TaskForm => ({ ...emptyForm(), prompt: 'Greet', ...over });
 const full: Partial<TaskForm> = {
-  criteria: ' says hello ', tags: ['ui'], dependsOn: ['b'], harness: 'codex', model: ' gpt-5 ', timeout: 90, maxCost: 2.5, maxTokens: 1000,
+  criteria: ' says hello ', tags: ['ui'], dependsOn: ['b'], harness: 'codex', model: ' gpt-5 ', minutes: 90, cost: 2.5,
 };
 const settings = {
-  prompt: 'Greet', criteria: 'says hello', tags: ['ui'], sandbox: 'codex', model: 'gpt-5', timeout: 90, max_cost_usd: 2.5, max_input_tokens: 1000,
+  prompt: 'Greet', criteria: 'says hello', tags: ['ui'], sandbox: 'codex', model: 'gpt-5', budget: { minutes: 90, cost_usd: 2.5 },
 };
 
 describe('making', () => {
@@ -42,7 +42,7 @@ describe('making', () => {
 
 describe('changing', () => {
   const task = aTask({
-    prompt: 'Greet', timeout: 60, tags: ['ui'], depends_on: ['b'], scheduled_at: '2026-12-31T09:30:20Z', max_cost_usd: 2, sandbox: 'codex',
+    prompt: 'Greet', tags: ['ui'], depends_on: ['b'], scheduled_at: '2026-12-31T09:30:20Z', budget: { minutes: 60, cost_usd: 2, tokens: 1000 }, sandbox: 'codex',
   });
 
   it('sends nothing while nothing has changed', () => {
@@ -53,14 +53,14 @@ describe('changing', () => {
     expect(formOf(aTask({ model_override: 'opus' })).model).toBe('opus');
   });
 
-  it('sends the timeout in the minutes it is kept in', () => {
-    expect(formOf(task).timeout).toBe(60);
-    expect(changesOf(formOf(task), { ...formOf(task), timeout: 90 })).toEqual({ timeout: 90 });
+  it('sends the budget as a whole, with the tokens that a request has given it', () => {
+    expect(changesOf(formOf(task), { ...formOf(task), minutes: 90 })).toEqual({ budget: { minutes: 90, cost_usd: 2, tokens: 1000 } });
   });
 
   it('can take a setting away again', () => {
-    const now: TaskForm = { ...formOf(task), begin: 'manual', timeout: null, maxCost: '', model: 'opus', harness: '', tags: [], dependsOn: [] };
-    expect(changesOf(formOf(task), now)).toEqual({ scheduled_at: null, timeout: 0, max_cost_usd: 0, model: 'opus', sandbox: '', tags: [], depends_on: [] });
+    const before = formOf({ ...task, budget: { minutes: 60 } });
+    const now: TaskForm = { ...before, begin: 'manual', minutes: '', model: 'opus', harness: '', tags: [], dependsOn: [] };
+    expect(changesOf(before, now)).toEqual({ scheduled_at: null, budget: {}, model: 'opus', sandbox: '', tags: [], depends_on: [] });
   });
 });
 
@@ -72,8 +72,8 @@ describe('a form that cannot be sent', () => {
     expect(problemOf(form({ begin: 'repeat', daily: null, every: null }))).toMatch(/how often/);
     expect(problemOf(form({ begin: 'repeat', daily: { at: '', zone: 'UTC' } }))).toMatch(/the time/);
     expect(problemOf(form({ prompt: 'a\n\n'.repeat(51), split: true }))).toMatch(/At most 50/);
-    expect(problemOf(form({ maxCost: -1 }))).toMatch(/below zero/);
-    expect(problemOf(form({ maxTokens: 1.5 }))).toMatch(/whole number/);
+    expect(problemOf(form({ cost: -1 }))).toMatch(/below zero/);
+    expect(problemOf(form({ minutes: 1.5 }))).toMatch(/whole number/);
   });
 });
 

@@ -323,7 +323,7 @@ type Task struct {
 	Turns             int                            `json:"turns"`
 	Budget            Budget                         `json:"budget,omitzero"`
 	Usage             TaskUsage                      `json:"usage"`
-	WorkedMS          int64                          `json:"worked_ms,omitzero"` // see [Task.Worked]
+	WorkedMS          int64                          `json:"worked_ms,omitzero"` // for which agents have worked on it, see [Task.Worked]
 	Sandbox           harness.ID                     `json:"sandbox,omitempty"`
 	SandboxByActivity map[SandboxActivity]harness.ID `json:"sandbox_by_activity,omitempty"`
 	// UsageBreakdown tracks token/cost per sub-agent activity.

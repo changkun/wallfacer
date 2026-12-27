@@ -107,7 +107,7 @@ export interface AgentEvent {
   text?: string;
   /** of a tool that starts or ends */
   tool?: AgentToolCall;
-  /** of a run that ends */
+  /** of a run that ends, and of one request to a model on a line that is [KindUnknown] */
   usage?: AgentUsage;
   /** the program's own name for how a run ended */
   subtype?: string;
@@ -326,8 +326,6 @@ export interface BoardRules {
   lands: Record<string, ShippingLand> | null;
   /** Idle has the switches of the automation that do nothing, also when they are on. */
   idle: string[] | null;
-  /** Spent is what the person has spent this month under the rules, in US dollars. */
-  spent: number;
 }
 
 /** A Task is what the card of a task says. */
@@ -419,6 +417,18 @@ export interface BoardWork {
   /** the branch that it is for */
   target: string;
   pull?: BoardPull;
+}
+
+/**
+ * A Budget is what a task may take, as its person thinks. Nothing is stopped by it. A part
+ * that is 0 has no bound.
+ */
+export interface Budget {
+  /** in which agents work, all turns together */
+  minutes?: number;
+  cost_usd?: number;
+  /** all input tokens */
+  tokens?: number;
 }
 
 /** A Calendar is one list of events with a name and a color. */
@@ -957,7 +967,7 @@ export interface ExecutionEnvironment {
 }
 
 /** FailureCategory identifies the root cause of a task failure. */
-export type FailureCategory = 'agent_error' | 'budget_exceeded' | 'commit_error' | 'container_crash' | 'model_credential_missing' | 'sync_error' | 'timeout' | 'unknown' | 'worktree_setup';
+export type FailureCategory = 'agent_error' | 'budget_exceeded' | 'commit_error' | 'container_crash' | 'model_credential_missing' | 'silent' | 'sync_error' | 'timeout' | 'unknown' | 'worktree_setup';
 
 export interface FileChanged {
   path: string;
@@ -1149,13 +1159,6 @@ export type GraphNodeKind = 'spec' | 'task';
  * existing sandbox.Type values for forward compatibility.
  */
 export type HarnessID = 'claude' | 'codex' | 'cursor' | 'opencode' | 'pi' | 'topos';
-
-/** Held is why no agent works on a task. */
-export interface Held {
-  rule: RuleName;
-  /** for its person */
-  text: string;
-}
 
 /** An Invitation is a link that lets one person join an organization. */
 export interface Invitation {
@@ -2269,17 +2272,12 @@ export interface Routine {
   /** What the tasks of the routine are given besides the prompt. */
   files?: AttachedFile[];
   criteria: string;
-  /** minutes */
-  timeout: number;
+  budget?: Budget;
   /** empty for the default */
   model: string;
   /** empty for the default */
   sandbox: HarnessID;
   sandbox_by_activity?: Record<string, HarnessID>;
-  /** 0 for no limit */
-  max_cost_usd: number;
-  /** 0 for no limit */
-  max_input_tokens: number;
   custom_pass_patterns?: string[];
   custom_fail_patterns?: string[];
   tags?: string[];
@@ -2355,7 +2353,7 @@ export interface RuleHolders {
 export type RuleLand = 'pull' | 'pull_merged' | 'push';
 
 /** Rule names one of the rules. */
-export type RuleName = 'accounts' | 'alone' | 'land' | 'look' | 'month_cost' | 'record' | 'release' | 'review' | 'task_cost';
+export type RuleName = 'accounts' | 'alone' | 'land' | 'look' | 'record' | 'release' | 'review';
 
 /** Review is who looks at work before it lands. */
 export type RuleReview = 'agent' | 'person';
@@ -3280,13 +3278,10 @@ export interface Task {
   lineage?: string;
   stop_reason: string | null;
   turns: number;
-  /** of one run, in minutes */
-  timeout: number;
-  /** 0 = unlimited */
-  max_cost_usd?: number;
-  /** 0 = unlimited; counts input+cache_read+cache_creation */
-  max_input_tokens?: number;
+  budget?: Budget;
   usage: TaskUsage;
+  /** for which agents have worked on it, see [Task.Worked] */
+  worked_ms?: number;
   sandbox?: HarnessID;
   sandbox_by_activity?: Record<string, HarnessID>;
   /** UsageBreakdown tracks token/cost per sub-agent activity. */
@@ -3334,8 +3329,6 @@ export interface Task {
    * work has landed.
    */
   exceptions?: RuleException[];
-  /** Held is set while a rule of the organization keeps agents from working on it. */
-  held?: Held;
   /** Pulls are, by folder, the pull requests that the work is in. */
   pulls?: Record<string, PullRef>;
   /** TakesBack is the task whose work this one undoes. */
@@ -3851,12 +3844,6 @@ export interface TeamRules {
   look_at: Paths;
   /** Accounts are those whose models may read the code. */
   accounts: ModelAccount[] | null;
-  /**
-   * TaskCost and MonthCost are what a task and a member in a month cost at most, in US
-   * dollars.
-   */
-  task_cost_usd: number;
-  month_cost_usd: number;
   /** OwnersRelease is set when only an owner makes a release. */
   owners_release: boolean;
   /** Recorded has each commit say who accepted it. */

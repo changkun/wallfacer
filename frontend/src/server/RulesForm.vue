@@ -40,7 +40,6 @@ const excuse = (rule: RuleName, says: unknown) => (says ? {
   exceptions: props.rules.firm.includes(rule) ? 'firm' as const : 'ask' as const,
   onFirm: (firm: boolean) => change({ firm: [...props.rules.firm.filter((r) => r !== rule), ...(firm ? [rule] : [])] }),
 } : {});
-const amount = (e: Event) => Math.max(0, Number((e.target as HTMLInputElement).value) || 0);
 </script>
 
 <template>
@@ -80,15 +79,9 @@ const amount = (e: Event) => Math.max(0, Number((e.target as HTMLInputElement).v
         <button v-for="a in ACCOUNTS" :key="a" type="button" class="accounts__one" :aria-pressed="rules.accounts.includes(a)" @click="toggle(a)">{{ ACCOUNT[a] }}</button>
       </span>
     </RuleRow>
-    <RuleRow title="A task costs at most" help="In US dollars. It counts what the agents say, and not all of them say it." v-bind="excuse('task_cost', rules.task_cost_usd)">
-      <input class="field amount" type="number" min="0" step="any" inputmode="decimal" placeholder="Not said" aria-label="A task costs at most" :value="rules.task_cost_usd || ''" @input="change({ task_cost_usd: amount($event) })">
-    </RuleRow>
-    <RuleRow title="A member spends in a month at most" help="In US dollars, on their tasks and chats, the same for all." v-bind="excuse('month_cost', rules.month_cost_usd)">
-      <input class="field amount" type="number" min="0" step="any" inputmode="decimal" placeholder="Not said" aria-label="A member spends in a month at most" :value="rules.month_cost_usd || ''" @input="change({ month_cost_usd: amount($event) })">
-    </RuleRow>
     <RuleRow
       title="Owners see what each member spends"
-      :help="rules.spending_hidden ? 'The computers say nothing of it, and what they have said is deleted. A limit for a month counts on each computer alone.' : 'One amount and the tokens for each month, and nothing of which work it was. Members see their own.'"
+      :help="rules.spending_hidden ? 'The computers say nothing of it, and what they have said is deleted.' : 'One amount and the tokens for each month, and nothing of which work it was. Members see their own.'"
     >
       <AppSwitch :on="!rules.spending_hidden" label="Owners see what each member spends" hide-label @change="change({ spending_hidden: !$event })" />
     </RuleRow>
@@ -118,9 +111,5 @@ const amount = (e: Event) => Math.max(0, Number((e.target as HTMLInputElement).v
 .accounts__one[aria-pressed='true'] {
   background: var(--bg-active);
   color: var(--ink);
-}
-.amount {
-  width: 110px;
-  text-align: right;
 }
 </style>

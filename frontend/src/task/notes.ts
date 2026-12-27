@@ -10,7 +10,7 @@ import type { TaskPull } from '../shipping/state';
 import type { Dependency } from './dependencies';
 import { pause, senderName, unreadOf } from './messages';
 
-/** All that an agent was given to read, from its cache or not. The limit of a task counts all of it. */
+/** All that an agent was given to read, from its cache or not. The budget of a task counts all of it. */
 export function inputTokens(usage: TaskUsage): number {
   return usage.input_tokens + usage.cache_read_input_tokens + usage.cache_creation_input_tokens;
 }
@@ -87,10 +87,8 @@ function reviewed(task: Task): Note | null {
   }
 }
 
-/** Whether the task stopped because it has used up what it may spend. */
-export function outOfBudget(task: Pick<Task, 'failure_category' | 'stop_reason'>): boolean {
-  return task.failure_category === 'budget_exceeded' || !!task.stop_reason?.toLowerCase().includes('budget');
-}
+/** Whether the task waits because its agent was ended in the middle of the work. */
+export const isCutOff = (task: Pick<Task, 'status' | 'failure_category'>): boolean => task.status === 'waiting' && !!task.failure_category;
 
 /** The messages of people and of other tasks; Wallfacer's own are about what the card says already. */
 function unread(task: Task): Note | null {
@@ -118,7 +116,7 @@ function written({ remarks }: Task): Note | null {
 }
 
 export function notesOf(task: Task, { now, dependencies, takenBack, pull, look = [], turnsAlone = 0, implement = false, idleBy = '' }: Around): Note[] {
-  const notes: (Note | null)[] = [written(task), task.held ? { text: 'Held by a rule', tone: 'warn', title: task.held.text } : null];
+  const notes: (Note | null)[] = [written(task)];
   switch (task.status) {
     case 'backlog':
       notes.push(waitsFor(dependencies), starts(task.scheduled_at, now, implement, idleBy));
@@ -132,7 +130,7 @@ export function notesOf(task: Task, { now, dependencies, takenBack, pull, look =
       break;
     case 'waiting':
       if (task.landing?.stop) notes.push({ text: LANDING_PROBLEM[task.landing.stop.problem] ?? LANDING_PROBLEM.other, tone: 'err', title: task.landing.stop.text });
-      if (outOfBudget(task)) notes.push({ text: FAILURE.budget_exceeded, tone: 'warn' });
+      if (isCutOff(task)) notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown), tone: 'warn' });
       if (waitsForHost(task) && !pull) notes.push({ text: `Waits for ${openPulls(task).join(' and ') || 'its pull request'} to be merged`, tone: 'neutral', title: 'The task is done when GitHub has merged it' });
       if (look.length && !waitsForHost(task)) notes.push({ text: `${plural(look.length, 'file')} to look at`, tone: 'warn', title: `A person looks at them before the work lands: ${look.map((f) => f.path).join(', ')}` });
       notes.push(awaits(task), paused(task, turnsAlone));
