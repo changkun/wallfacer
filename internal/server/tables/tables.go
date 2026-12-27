@@ -44,7 +44,8 @@ type Rows interface {
 }
 
 // A Table has rows of one type: a struct whose fields name their columns, with one
-// called id as the key. Rows are found by a column that holds text.
+// called id as the key. Rows are found by a column that holds text. A second Table of the
+// same name whose type has only some of the columns reads these and writes nothing.
 type Table[R any] struct{ Name string }
 
 // Find returns the rows with a value in a column, in no order.

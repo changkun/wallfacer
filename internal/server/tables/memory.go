@@ -46,14 +46,27 @@ func (m *memory) Change(_ context.Context, work func(Rows) error) error {
 // inMemory has the rows by table and id.
 type inMemory map[string]map[string]any
 
-func (all inMemory) Find(_ context.Context, table string, _ reflect.Type, column, value string) ([]any, error) {
+func (all inMemory) Find(_ context.Context, table string, like reflect.Type, column, value string) ([]any, error) {
 	var found []any
 	for _, row := range all[table] {
 		if text(row, column) == value {
-			found = append(found, row)
+			found = append(found, as(like, row))
 		}
 	}
 	return found, nil
+}
+
+// as returns a row with the columns that the type like has.
+func as(like reflect.Type, row any) any {
+	all := reflect.ValueOf(row)
+	if all.Type() == like {
+		return row
+	}
+	part := reflect.New(like).Elem()
+	for f, to := range part.Fields() {
+		to.Set(valueIn(all, f.Tag.Get("db")))
+	}
+	return part.Interface()
 }
 
 func (all inMemory) Put(_ context.Context, table string, row any) error {
@@ -89,10 +102,12 @@ func (all inMemory) News(ctx context.Context, table string, like reflect.Type, c
 }
 
 // text returns the value in a column that holds text.
-func text(row any, column string) string {
-	for f, v := range reflect.ValueOf(row).Fields() {
+func text(row any, column string) string { return valueIn(reflect.ValueOf(row), column).String() }
+
+func valueIn(row reflect.Value, column string) reflect.Value {
+	for f, v := range row.Fields() {
 		if f.Tag.Get("db") == column {
-			return v.String()
+			return v
 		}
 	}
 	panic("tables: no column " + column)

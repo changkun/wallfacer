@@ -112,6 +112,28 @@ func TestRowsAreKeptAndFound(t *testing.T) {
 	})
 }
 
+// Some rows have a column that is large, and most who ask for them do not need it.
+func TestSomeColumnsOfATable(t *testing.T) {
+	type name struct {
+		ID   string `db:"id"`
+		Name string `db:"name"`
+	}
+	names := tables.Table[name]{Name: people.Name}
+	each(t, func(t *testing.T, s tables.Store) {
+		ctx := t.Context()
+		ok(t, s.Change(ctx, func(x tables.Rows) error {
+			return people.Put(ctx, x, person{ID: "1", Name: "Ada", Org: "Acme", Email: "ada@example.com"})
+		}))
+		ok(t, s.View(ctx, func(x tables.Rows) error {
+			found, err := names.Find(ctx, x, "org", "Acme")
+			if err != nil || !slices.Equal(found, []name{{ID: "1", Name: "Ada"}}) {
+				t.Errorf("found = %+v, %v", found, err)
+			}
+			return nil
+		}))
+	})
+}
+
 func TestNews(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	each(t, func(t *testing.T, s tables.Store) {
