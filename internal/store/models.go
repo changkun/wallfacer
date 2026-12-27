@@ -237,7 +237,10 @@ const (
 	// because no model credential is configured. Nothing ran, and a retry
 	// cannot succeed until a credential is set, so it has no auto-retry budget.
 	FailureCategoryModelCredential FailureCategory = "model_credential_missing"
-	FailureCategoryUnknown         FailureCategory = "unknown"
+	// FailureCategorySilent marks a task that waits because its agent printed nothing for
+	// too long and was ended.
+	FailureCategorySilent  FailureCategory = "silent"
+	FailureCategoryUnknown FailureCategory = "unknown"
 )
 
 // ParseFailureCategory normalizes a string into a known failure category.
@@ -252,6 +255,7 @@ func ParseFailureCategory(raw string) (FailureCategory, bool) {
 		FailureCategorySyncError,
 		FailureCategoryCommit,
 		FailureCategoryModelCredential,
+		FailureCategorySilent,
 		FailureCategoryUnknown:
 		return category, true
 	default:

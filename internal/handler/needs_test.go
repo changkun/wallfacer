@@ -73,6 +73,9 @@ func TestNeeds_WhyATaskWaits(t *testing.T) {
 		"test did not pass": {status: store.TaskStatusWaiting, why: "The test did not pass", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
 			return s.UpdateTaskTestRun(ctx, id, false, "fail")
 		}},
+		"the agent hung": {status: store.TaskStatusWaiting, why: "The agent did not respond and was ended", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
+			return s.SetTaskFailureCategory(ctx, id, store.FailureCategorySilent)
+		}},
 		"review found faults": {status: store.TaskStatusWaiting, why: "The review found faults", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
 			return s.UpdateTaskReview(ctx, id, 2, "", "")
 		}},

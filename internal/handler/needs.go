@@ -207,6 +207,8 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) (why string
 		return "", 0
 	}
 	switch ready, _ := b.readyToSubmit(t); {
+	case t.FailureCategory == store.FailureCategorySilent:
+		return "The agent did not respond and was ended", 0
 	case ready && b.lacksReview(t, true):
 		return "The work is not reviewed yet", 0
 	case ready && !b.needsNoLook(ctx, t):
@@ -229,7 +231,7 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) (why string
 // itself, or will be as soon as there is room.
 func (b *Board) isJudged(t *store.Task) bool {
 	if b.reviewSupersedesTest(t) {
-		return b.isReviewRunning(t.ID) || t.ReviewOutcome == "" && !t.IsOnHost() && !b.breakers["auto-review"].isOpen()
+		return b.isReviewRunning(t.ID) || t.ReviewOutcome == "" && !t.IsOnHost() && !t.IsCutOff() && !b.breakers["auto-review"].isOpen()
 	}
 	return b.isReviewRunning(t.ID) || b.AutotestEnabled() && b.needsTest(t) && !b.breakers["auto-test"].isOpen()
 }

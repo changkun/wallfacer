@@ -36,6 +36,7 @@ const agentDirVar = "WALLFACER_OUTSIDE_AGENT_DIR"
 
 // reply is what one launch of the fake agent does, in the order of the fields.
 type reply struct {
+	Talk   int               // lines to print first, one each 50 ms
 	Hold   bool              // wait until the test calls release
 	Files  map[string]string // files to write in the working folder, or at a path with a variable
 	Git    [][]string        // git commands to run there
@@ -108,6 +109,10 @@ func runFakeAgent(dir string) int {
 	}
 	rep := rules[i].Replies[n]
 
+	for range rep.Talk {
+		fmt.Print(started)
+		time.Sleep(50 * time.Millisecond)
+	}
 	fmt.Print(rep.Stdout)
 	for deadline := time.Now().Add(time.Minute); rep.Hold && time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
 		if _, err := os.Stat(filepath.Join(dir, "release")); err == nil {

@@ -303,6 +303,7 @@ func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace
 		Binaries:         env.Binaries,
 		AgentNice:        env.AgentNice,
 		MaxAgents:        env.MaxAgents,
+		Silence:          constants.AgentSilence,
 		Prompts:          prompts.NewManager(filepath.Join(configDir, "prompts")),
 		WorkspaceManager: wsMgr,
 		Host:             shipping.GitHub{Connection: connection},

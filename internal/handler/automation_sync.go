@@ -49,7 +49,7 @@ func (b *Board) checkAndSyncWaitingTasks(ctx context.Context) {
 // and no unfinished git operation of the agent is in the way. Work in a pull
 // request stays as it is: a push for this reason alone can take approvals back.
 func (b *Board) canSync(ctx context.Context, s *store.Store, t *store.Task) bool {
-	if t.HasLeft() || t.IsOnHost() || len(t.WorktreePaths) == 0 || !b.fetchBases(ctx, s, t) {
+	if t.HasLeft() || t.IsOnHost() || t.IsCutOff() || len(t.WorktreePaths) == 0 || !b.fetchBases(ctx, s, t) {
 		return false
 	}
 	behind, err := b.commitsBehind(ctx, t)

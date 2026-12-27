@@ -239,6 +239,10 @@ func someOf(files []string, most int) string {
 	return strings.Join(files, ", ")
 }
 
+// IsCutOff reports whether a task waits because its agent was ended in the middle of its
+// work. Automation leaves such work to the person.
+func (t *Task) IsCutOff() bool { return t.Status == TaskStatusWaiting && t.FailureCategory != "" }
+
 // CutOff puts a task in order whose agent has ended without a word. The files may
 // be others than a test and a review have seen, and the questions of other tasks
 // that it was given still wait for an answer.

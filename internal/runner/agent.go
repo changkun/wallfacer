@@ -264,6 +264,8 @@ func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*age
 	if run.breaker != nil && !run.breaker.Allow() {
 		return nil, fmt.Errorf("%s: circuit breaker open: agents could not be started several times in a row", run.role)
 	}
+	ctx, end := context.WithCancelCause(ctx)
+	defer end(nil)
 	handle, err := r.backend.Launch(ctx, r.processSpec(on, run))
 	if err != nil {
 		// A run that was stopped says nothing about launches. When it was the
@@ -280,6 +282,9 @@ func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*age
 		run.launched(handle)
 	}
 
+	heard := hear(r.silence, end) // from here on, because the launch waits for a free place
+	defer heard.stop()
+
 	res := &agentResult{}
 	var events bytes.Buffer
 	agent := harness.Listen(on.Harness, tee(&events, run.events))
@@ -291,7 +296,7 @@ func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*age
 	}{{handle.Stdout(), &res.RawStdout, agent}, {handle.Stderr(), &res.RawStderr, nil}} {
 		wg.Go(func() {
 			var all bytes.Buffer
-			to := tee(&all, stream.read)
+			to := tee(&all, stream.read, heard)
 			if run.live != nil {
 				lines := &lineWriter{to: run.live}
 				defer lines.flush()
@@ -315,7 +320,7 @@ func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*age
 	case ctx.Err() != nil:
 		// The process may outlive the context by a moment.
 		_ = handle.Kill()
-		return res, fmt.Errorf("%s: the agent was stopped: %w", run.role, ctx.Err())
+		return res, fmt.Errorf("%s: the agent was stopped: %w", run.role, context.Cause(ctx))
 	case waitErr != nil:
 		return res, fmt.Errorf("%s: wait for the agent: %w", run.role, waitErr)
 	case out.Failed:

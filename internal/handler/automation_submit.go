@@ -70,7 +70,7 @@ func (b *Board) tryAutoSubmit(ctx context.Context) {
 // rule keeps from being tested or reviewed waits for them. So does work that was accepted
 // and came back.
 func (b *Board) readyToSubmit(t *store.Task) (ready, untested bool) {
-	if t.Status != store.TaskStatusWaiting || t.HasLeft() || t.IsTestRun || t.WaitsForAnswer() || t.Landing != nil || len(t.WorktreePaths) == 0 || len(missingTaskWorktrees(t)) > 0 {
+	if t.Status != store.TaskStatusWaiting || t.HasLeft() || t.IsCutOff() || t.IsTestRun || t.WaitsForAnswer() || t.Landing != nil || len(t.WorktreePaths) == 0 || len(missingTaskWorktrees(t)) > 0 {
 		return false, false
 	}
 	if b.reviewChosen() && canBeReviewed(t) {

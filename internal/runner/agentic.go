@@ -143,7 +143,11 @@ func (r *Runner) runInProcess(ctx context.Context, on harness.Pick, run agentRun
 	}
 	var printed, events bytes.Buffer
 	agent := harness.Listen(on.Harness, tee(&events, run.events))
-	output := tee(&printed, run.live, agent)
+	ctx, end := context.WithCancelCause(ctx)
+	defer end(nil)
+	heard := hear(r.silence, end)
+	defer heard.stop()
+	output := tee(&printed, run.live, agent, heard)
 	work := agentgraph.Work{
 		ID: run.name, Model: model, Prompt: run.prompt + tellVariables(run.env), Dir: run.dir,
 		Told: func(e agentgraph.Event) {
@@ -172,7 +176,7 @@ func (r *Runner) runInProcess(ctx context.Context, on harness.Pick, run agentRun
 	}
 	switch {
 	case ctx.Err() != nil:
-		return res, fmt.Errorf("%s: the agent was stopped: %w", run.role, ctx.Err())
+		return res, fmt.Errorf("%s: the agent was stopped: %w", run.role, context.Cause(ctx))
 	case err != nil:
 		return res, &agentError{role: run.role, text: err.Error(), reason: reasonOf(out, err.Error())}
 	}

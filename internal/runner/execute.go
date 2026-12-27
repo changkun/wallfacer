@@ -252,8 +252,8 @@ func (x *taskRun) turn(ctx context.Context) (goOn bool) {
 		x.r.failTask(x.taskRecord, commitHistoryFailure(err))
 		return false
 	}
-	if x.wasStopped(err) {
-		x.stop(res)
+	if x.brokeOff(err) {
+		x.breakOff(res, err)
 		return false
 	}
 	// The verdict of a finished test counts, whatever it cost.
@@ -474,14 +474,23 @@ func (x *taskRun) fail(res *agentResult, err error) {
 	x.r.failTask(x.taskRecord, f)
 }
 
-// wasStopped reports whether a person ended the turn, and not the task.
-func (x *taskRun) wasStopped(err error) bool {
-	return errors.Is(err, errStopped) && x.r.shutdownCtx.Err() == nil && !x.r.isCancelled(x.id)
+// brokeOff reports whether the turn was ended before the agent had answered, by a person or
+// because the agent hung, and the task goes on.
+func (x *taskRun) brokeOff(err error) bool {
+	_, silent := errors.AsType[*silentError](err)
+	return (silent || errors.Is(err, errStopped)) && x.r.shutdownCtx.Err() == nil && !x.r.isCancelled(x.id)
 }
 
-// stop ends a turn that a person has stopped. What the agent did so far stays.
-func (x *taskRun) stop(res *agentResult) {
-	x.note("The turn was stopped before the agent had answered.")
+// breakOff hands a task whose turn broke off to its person. What the agent did so far stays.
+func (x *taskRun) breakOff(res *agentResult, why error) {
+	if silent, ok := errors.AsType[*silentError](why); ok {
+		x.note(silent.Error())
+		if !x.testing {
+			x.failsFor(store.FailureCategorySilent)
+		}
+	} else {
+		x.note("The turn was stopped before the agent had answered.")
+	}
 	x.check("that the work does not land", x.store.GiveUpLanding(x.ctx, x.id))
 	if x.testing {
 		x.setTurns(x.turns)

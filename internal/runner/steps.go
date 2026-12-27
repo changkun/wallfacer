@@ -29,9 +29,9 @@ type stepsRun struct {
 	spent   *overrun // the budget that is used up, once it is
 	history error    // the commits could not be recorded
 
-	mu      sync.Mutex // guards what follows, and the turns, while steps run
-	ended   map[string]stepEnd
-	stopped bool // the user has stopped a step
+	mu     sync.Mutex // guards what follows, and the turns, while steps run
+	ended  map[string]stepEnd
+	broken error // why a step broke off, see brokeOff
 }
 
 // stepEnd is what the last turn of a step left.
@@ -76,8 +76,8 @@ func (x *taskRun) runSteps(ctx context.Context) {
 		x.r.failTask(x.taskRecord, commitHistoryFailure(run.history))
 	case run.spent != nil:
 		x.pauseForBudget(run.spent)
-	case x.wasStopped(err):
-		x.stop(nil)
+	case x.brokeOff(err):
+		x.breakOff(nil, err)
 	case err != nil:
 		x.r.failTask(x.taskRecord, failure{err: err, session: x.session, turns: x.turns})
 	default:
@@ -164,7 +164,9 @@ func (x *stepsRun) launch(ctx context.Context, role AgentRole, prompt, session s
 	end()
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	x.stopped = x.stopped || errors.Is(err, errStopped)
+	if x.broken == nil && x.brokeOff(err) {
+		x.broken = err
+	}
 	if res == nil {
 		return nil, err
 	}
@@ -187,8 +189,11 @@ func (x *stepsRun) StageDone() error {
 	if x.history = x.keep(x.ctx); x.history != nil {
 		return x.history
 	}
-	if x.stopped || x.r.isCancelled(x.id) {
-		return errStopped // also when the step was optional
+	if x.r.isCancelled(x.id) {
+		return errStopped
+	}
+	if x.broken != nil {
+		return x.broken // also when the step was optional
 	}
 	if x.spent = x.overBudget(); x.spent != nil {
 		return errOverBudget

@@ -12,6 +12,10 @@ import "time"
 // DefaultTaskTimeout is the default timeout for task execution.
 const DefaultTaskTimeout = 60 * time.Minute
 
+// AgentSilence is how long an agent may print nothing. One that hangs would keep its task
+// in progress for good. A build or a test that an agent waits for is over long before.
+const AgentSilence = 2 * time.Hour
+
 // TitleAgentTimeout bounds the background title-generation agent. Short
 // because the agent is headless and only needs to emit a 2–5 word summary.
 const TitleAgentTimeout = 60 * time.Second

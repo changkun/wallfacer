@@ -72,6 +72,7 @@ type RunnerConfig struct {
 	Binaries         harness.Binaries // places of the programs of harnesses that are not looked for in PATH
 	AgentNice        int              // niceness for agent processes (0 ⇒ default, negative disables)
 	MaxAgents        int              // global concurrent agent-process budget (0 ⇒ unlimited)
+	Silence          time.Duration    // how long an agent may print nothing before it is ended (0 ⇒ for good)
 	TmpDir           string           // base dir for the temporary files of agents
 	Prompts          *prompts.Manager // prompt template manager; nil = use prompts.Default
 	WorkspaceManager *workspace.Manager
@@ -138,6 +139,7 @@ type Runner struct {
 	launchCB         *circuitbreaker.Breaker          // circuit breaker for launches of task agents
 	backend          executor.Backend                 // starts the agents
 	maxAgents        int                              // how many of them run at once; the backend makes the others wait
+	silence          time.Duration                    // see RunnerConfig.Silence
 	previews         *preview.Previews
 	backgroundWg     trackedwg.WaitGroup // tracks fire-and-forget background goroutines
 	stopReasonMu     sync.RWMutex
@@ -316,6 +318,7 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 		workspaceManager: cfg.WorkspaceManager,
 		host:             cfg.Host,
 		rules:            cfg.Rules,
+		silence:          cfg.Silence,
 		previews:         preview.New(),
 	}
 	agentsDir := cfg.AgentsDir
