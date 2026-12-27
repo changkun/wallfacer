@@ -59,8 +59,18 @@ func (c *computer) Begin(ctx context.Context, opts store.TaskCreateOptions, work
 	return err
 }
 
-func (c *computer) LetGo(_ context.Context, t *store.Task) error {
+func (c *computer) HandOver(ctx context.Context, t *store.Task) ([]teamboard.Work, error) {
+	if now, err := c.tasks.GetTask(ctx, t.ID); err != nil || !now.HasLeft() {
+		return nil, fmt.Errorf("something can go on with the task: %+v, %w", now, err)
+	}
+	return c.work, c.broken
+}
+
+func (c *computer) LetGo(ctx context.Context, t *store.Task, handedOver bool) error {
 	c.letGo = append(c.letGo, t.Prompt)
+	if handedOver {
+		return c.tasks.DeleteTask(ctx, t.ID, "")
+	}
 	return nil
 }
 
@@ -344,7 +354,7 @@ func TestATaskOfSomebodyElseIsLetGo(t *testing.T) {
 	o.his.sync()
 
 	// She gives one back on the page of the server for another computer, as this one was away.
-	o.hers.own(o.hers.card("Back"), teamboard.OwnerChange{Do: teamboard.GiveBack, Work: []teamboard.Work{{Repository: "example.com/acme/app", Branch: "task/1", Commit: "c"}}})
+	o.hers.own(o.hers.card("Back"), teamboard.OwnerChange{Do: teamboard.GiveBack, Work: []teamboard.Work{{Repository: "example.com/acme/app", Branch: "task/1", Commit: strings.Repeat("c", 40), Target: "main"}}})
 	o.hers.sync()
 	if back := o.hers.has("Back"); !back.HasLeft() || !slices.Equal(o.hers.letGo, []string{"Back"}) {
 		t.Errorf("she has let go of %v", o.hers.letGo)
@@ -375,6 +385,71 @@ func TestATaskOfSomebodyElseIsLetGo(t *testing.T) {
 	}
 	if news, _ := o.his.News(0); news.State != desk.Left || len(news.View.Tasks) != 0 {
 		t.Errorf("it shows %+v", news)
+	}
+}
+
+// She hands a task over with what was done here, and it is not here any more.
+func TestATaskIsHandedOver(t *testing.T) {
+	o := newOffice(t)
+	ctx := t.Context()
+	first := o.hers.write("Work")
+	o.hers.write("After it", func(opts *store.TaskCreateOptions) { opts.DependsOn = []string{first.ID.String()} })
+	o.hers.sync()
+	id := o.hers.card("Work").ID
+	o.hers.work = []teamboard.Work{{Repository: "example.com/acme/app", Branch: "task/1", Commit: strings.Repeat("c", 40), Target: "main"}}
+
+	o.hers.broken = errors.New("the remote does not answer")
+	if err := o.hers.GiveBack(ctx, id, o.bob.ID); !errors.Is(err, o.hers.broken) || o.hers.has("Work").HasLeft() {
+		t.Errorf("err = %v, and the task has left: %v", err, o.hers.has("Work").HasLeft())
+	}
+	o.hers.broken = nil
+	if err := o.hers.GiveBack(ctx, id, "nobody"); !client.IsRefused(err, "person_cannot_see_board") || o.hers.has("Work").HasLeft() {
+		t.Errorf("err = %v, and the task has left: %v", err, o.hers.has("Work").HasLeft())
+	}
+	o.hers.ok(o.hers.GiveBack(ctx, id, o.bob.ID))
+	o.hers.sync()
+	if got := o.hers.prompts(); !slices.Equal(got, []string{"After it"}) {
+		t.Errorf("she still has %v", got)
+	}
+	// What waited for it still does.
+	if after := o.hers.has("After it"); !o.hers.WaitsForOthers(after) || len(after.DependsOn) != 0 || !slices.Equal(o.hers.card("After it").Needs, []string{id}) {
+		t.Errorf("the next task is %+v, with the card %+v", after, o.hers.card("After it"))
+	}
+	o.his.sync()
+	if k := o.his.card("Work"); k.Asked != o.bob.ID || k.Owner != "" || !k.HasWork {
+		t.Errorf("the card is %+v", k)
+	}
+	o.his.own(o.his.card("Work"), teamboard.OwnerChange{Do: teamboard.Take})
+	o.his.sync()
+	if len(o.his.work) != 1 || o.his.work[0].Branch != "task/1" {
+		t.Errorf("Bob goes on with %+v", o.his.work)
+	}
+	// One that has not begun here has nothing to hand over.
+	k, err := o.hers.at.Write(ctx, o.hers.Board(), teamboard.NewTask{Text: teamboard.Text{Text: "Later"}, Mine: true})
+	o.hers.ok(err)
+	o.hers.ok(o.hers.GiveBack(ctx, k.ID, ""))
+	o.hers.sync()
+	if k := o.hers.card("Later"); k.Owner != "" || k.Asked != "" {
+		t.Errorf("the card is %+v", k)
+	}
+}
+
+// Somebody else had a task for a while and has done nothing. She goes on where she was.
+func TestATaskComesBack(t *testing.T) {
+	o := newOffice(t)
+	mine := o.hers.write("Work")
+	o.hers.sync()
+	o.hers.own(o.hers.card("Work"), teamboard.OwnerChange{Do: teamboard.GiveBack})
+	o.hers.sync()
+	if !o.hers.has("Work").HasLeft() {
+		t.Fatal("it is still hers")
+	}
+	k := o.hers.card("Work")
+	o.hers.edit(k, "More work")
+	o.hers.own(k, teamboard.OwnerChange{Do: teamboard.Take})
+	o.hers.sync()
+	if got := o.hers.has("More work"); got.ID != mine.ID || got.HasLeft() || len(o.hers.prompts()) != 1 {
+		t.Errorf("she goes on with %+v", got)
 	}
 }
 

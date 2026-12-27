@@ -55,8 +55,12 @@ type Workspace interface {
 	Stands(*store.Task) teamboard.Standing
 	// Begin makes a task here, which goes on with the work of whoever had it before.
 	Begin(context.Context, store.TaskCreateOptions, []teamboard.Work) error
-	// LetGo ends the work on a task that is somebody else's now.
-	LetGo(context.Context, *store.Task) error
+	// HandOver readies what was done on a task for another computer, and says where that
+	// finds it.
+	HandOver(context.Context, *store.Task) ([]teamboard.Work, error)
+	// LetGo ends the work on a task that is somebody else's now. What was done here is
+	// needed no more when it was handed over.
+	LetGo(ctx context.Context, t *store.Task, handedOver bool) error
 	// Changed is called when there is something new on the board.
 	Changed()
 }
@@ -140,6 +144,39 @@ func (d *Desk) WaitsForOthers(t *store.Task) bool {
 		c, known := d.cards[need]
 		return known && !c.Gone && !c.IsOver() || !known && d.revision == 0
 	})
+}
+
+// GiveBack leaves a task of the person to somebody, or with an empty to to whoever takes it,
+// together with what was done here. When that fails, the task stays theirs.
+func (d *Desk) GiveBack(ctx context.Context, id, to string) error {
+	d.step.Lock()
+	defer d.step.Unlock()
+	change := teamboard.OwnerChange{Do: teamboard.GiveBack, To: to}
+	r, err := d.gather(ctx)
+	if err != nil {
+		return err
+	}
+	t := r.mine[id]
+	if t == nil { // no work has begun
+		_, err := d.at.Own(ctx, d.board, id, change)
+		return err
+	}
+	// First, so that nothing goes on with it by itself meanwhile.
+	if err := r.leave(ctx, t); err != nil {
+		return err
+	}
+	work, err := d.here.HandOver(ctx, t)
+	if err == nil {
+		change.Work = work
+		_, err = d.at.Own(ctx, d.board, id, change)
+	}
+	if err != nil {
+		return errors.Join(err, d.tasks.SetShared(ctx, t.ID, t.Shared))
+	}
+	if err := errors.Join(r.waitForOther(ctx, t), d.here.LetGo(ctx, t, true)); err != nil {
+		logger.Handler.WarnContext(ctx, "a task that was handed over is still here", "task", t.ID, "error", err)
+	}
+	return nil
 }
 
 // look asks the server what is new.

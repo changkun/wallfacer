@@ -62,6 +62,7 @@ type round struct {
 	cards map[string]teamboard.Task
 	mine  map[string]*store.Task // the tasks here that are on the board, by their IDs there
 	trash map[string]*store.Task // those of them that the person has deleted here
+	left  map[string]*store.Task // those that somebody else had last
 	all   []store.Task           // every task here
 	did   bool
 }
@@ -71,28 +72,41 @@ func (d *Desk) compare(ctx context.Context) (did bool, err error) {
 	if state != Here {
 		return false, nil
 	}
-	r := &round{Desk: d, me: me, cards: cards, mine: map[string]*store.Task{}, trash: map[string]*store.Task{}}
-	r.all = d.tasks.TasksForPrincipal(ctx, nil, true)
-	for i := range r.all {
-		if t := &r.all[i]; t.IsOn(d.board) {
-			r.mine[t.Shared.ID] = t
-		}
-	}
-	deleted, err := d.tasks.ListDeletedTasks(ctx)
+	r, err := d.gather(ctx)
 	if err != nil {
 		return false, err
 	}
-	for i := range deleted {
-		if t := &deleted[i]; t.IsOn(d.board) {
-			r.trash[t.Shared.ID] = t
-		}
-	}
+	r.me, r.cards = me, cards
 	for _, step := range []func(context.Context) error{r.takeUp, r.goAlong, r.publish, r.order} {
 		if err := step(ctx); err != nil {
 			return r.did, err
 		}
 	}
 	return r.did, nil
+}
+
+// gather returns a round that knows the tasks here.
+func (d *Desk) gather(ctx context.Context) (*round, error) {
+	r := &round{Desk: d, mine: map[string]*store.Task{}, trash: map[string]*store.Task{}, left: map[string]*store.Task{}}
+	r.all = d.tasks.TasksForPrincipal(ctx, nil, true)
+	for i := range r.all {
+		switch t := &r.all[i]; {
+		case t.IsOn(d.board):
+			r.mine[t.Shared.ID] = t
+		case t.HasLeft() && t.Shared.Board == d.board:
+			r.left[t.Shared.ID] = t
+		}
+	}
+	deleted, err := d.tasks.ListDeletedTasks(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range deleted {
+		if t := &deleted[i]; t.IsOn(d.board) {
+			r.trash[t.Shared.ID] = t
+		}
+	}
+	return r, nil
 }
 
 // try does something about one task. A server that does not go along with it is not asked
@@ -161,6 +175,9 @@ func (r *round) begin(ctx context.Context, c teamboard.Task) error {
 	if err != nil {
 		return err
 	}
+	if before := r.left[c.ID]; before != nil && len(detail.Work) == 0 {
+		return r.goOn(ctx, before, detail)
+	}
 	id, err := uuid.Parse(c.ID)
 	if err != nil {
 		return fmt.Errorf("the task has no ID that it could have here: %w", err)
@@ -180,6 +197,17 @@ func (r *round) begin(ctx context.Context, c teamboard.Task) error {
 		return err
 	}
 	r.mine[c.ID] = t
+	return r.takeMessages(ctx, t, detail)
+}
+
+// goOn has a task go on that somebody else had for a while, who has left no work.
+func (r *round) goOn(ctx context.Context, t *store.Task, detail teamboard.Detail) error {
+	text, shared := r.textFrom(detail, t)
+	if err := r.tasks.TakeText(ctx, t.ID, text, shared); err != nil {
+		return err
+	}
+	r.did = true
+	r.mine[detail.ID] = t
 	return r.takeMessages(ctx, t, detail)
 }
 
@@ -221,14 +249,38 @@ func (r *round) goAlongWith(ctx context.Context, id string, t *store.Task) error
 }
 
 func (r *round) letGo(ctx context.Context, t *store.Task) error {
-	left := *t.Shared
-	left.Left, left.ChangedBy = true, ""
 	// First, so that it is not taken for a new one when the rest fails.
-	if err := r.tasks.SetShared(ctx, t.ID, &left); err != nil {
+	if err := r.leave(ctx, t); err != nil {
 		return err
 	}
+	if err := r.waitForOther(ctx, t); err != nil {
+		return err
+	}
+	return r.here.LetGo(ctx, t, false)
+}
+
+// leave stores that a task is not the person's any more. What t says stays as it was.
+func (r *round) leave(ctx context.Context, t *store.Task) error {
+	left := *t.Shared
+	left.Left, left.ChangedBy = true, ""
 	delete(r.mine, left.ID)
-	return r.here.LetGo(ctx, t)
+	return r.tasks.SetShared(ctx, t.ID, &left)
+}
+
+// waitForOther has the tasks here that wait for a task go on doing so when it is
+// somebody else's.
+func (r *round) waitForOther(ctx context.Context, t *store.Task) error {
+	for _, o := range r.mine {
+		if !slices.Contains(o.DependsOn, t.ID.String()) {
+			continue
+		}
+		o.DependsOn = slices.DeleteFunc(slices.Clone(o.DependsOn), func(on string) bool { return on == t.ID.String() })
+		o.Shared.Needs = append(o.Shared.Needs, t.Shared.ID)
+		if err := r.tasks.TakeText(ctx, o.ID, store.SharedText{Title: o.Title, Prompt: o.Prompt, Criteria: o.Criteria, Tags: o.Tags, DependsOn: o.DependsOn}, *o.Shared); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // sameText takes over the text that is newer, and what was said.
