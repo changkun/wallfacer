@@ -1,6 +1,6 @@
 ---
 title: "One Board for a Team"
-status: drafted
+status: validated
 depends_on:
   - specs/cloud/local-edge-and-server.md
   - specs/cloud/local-edge-and-server/team-board.md
@@ -35,7 +35,6 @@ Every member has a board of their own, and the page of the organization lays the
 - Nobody can put a task there for whoever has time, and nobody can take one.
 - A task has one person, who both wrote it and runs it. Whoever asked for the work is not known.
 - Work ends with the person. When they are away, nobody can go on with it.
-- Every member of the organization sees what is shown, also those who may not read the code.
 
 ## What it is
 
@@ -95,18 +94,24 @@ It has no code and no credentials for a host. Three ways were compared:
 (`git ls-remote`), when it connects and once an hour, because some keys have to be touched each time. This closes what happens without intent, and also a
 folder whose address was set to a repository that the person cannot read.
 
-**Then a key, before any text is kept on the server.** When a board is made, the server makes up a
-random key, and the computer of whoever makes it pushes the key to `refs/wallfacer/access`. A ref of that
-kind is no branch: no clone has it and no build starts by it. Every other computer reads it there and shows it to the
-server. Only who can read the repository knows it. This works at every host and needs no app there.
+**Then a key, before the text of a task is kept on the server.** Each board has a key in each of its
+repositories. It is the ID of a commit that holds nothing but chance, and a ref names it:
+`refs/wallfacer/access/<board>`. A ref of that kind is no branch: no clone has it and no build starts by
+it. `git ls-remote` tells it to everybody who can read the repository and to nobody else, so one
+question to the host answers both, whether the person can read it and what the key is. This works at every host
+and needs no app there.
 
-- The server makes a new key each day and has it pushed by a computer that has shown the last one. So
-  whoever loses access at the host does not learn the next one.
-- The first key goes to the one who makes the board, and all that can be seen with it is that board. So a wrong claim shows
-  nobody anything of others. For the comments on specs, it goes to whoever writes the first one in a repository.
-- Whoever may not push cannot share a board, and is told so.
+- **Whoever shares a board makes its keys**: their computer pushes them, then names them to the server, which
+  keeps only their hashes. Whoever may not push cannot share a board, and is told so.
+- **Every other computer** finds the refs when it asks its hosts, once an hour, and shows the server what it found.
+  A board is there for the person who has shown the keys of *all* of its repositories.
+- **The keys belong to one board.** Somebody who claims a repository that they cannot read gets a board of their own that
+  nobody else sees, and learns nothing about the others.
+- **They are new each day.** The computer of the owner of the board makes them, after the server has said that
+  the last ones are a day old. So whoever loses access at the host does not learn the next one. While that computer is
+  away, they stay the same.
 
-It lasts for a day after a computer has shown it last, so that a phone works while the laptop is
+What a computer has shown counts for a day, so that a phone works while the laptop is
 closed. A computer that is refused by the host says so, and access ends then.
 
 The third way can be added for teams at GitHub who want access to end at once.
@@ -115,10 +120,13 @@ The third way can be added for teams at GitHub who want access to end at once.
 
 | Who | May |
 |---|---|
-| Everybody | Write tasks, take one that nobody owns, propose an owner, write messages, change the text and the order while nobody works on it |
+| Everybody | Write tasks, take one that nobody owns, ask somebody to take it, write messages, change the text and the order while nobody works on it |
 | The owner of a task | Start, stop, land, hand over, give back |
 | The reporter | Withdraw it while nobody owns it |
-| The owner of the board | Its name and repositories, handing it on, taking it down |
+| The owner of the board | Its name, handing it on, taking it down, and taking a task from an owner who is away |
+
+When a member leaves the organization, what they owned can be taken as if nobody owned it: a task by everybody, and the
+board by the first one who wants it.
 
 Whether something may land is up to the host, as before.
 
@@ -152,9 +160,9 @@ taking and giving need the server, and say so.
 
 ## Opening it on a computer
 
-A board of the team is in the list of workspaces, beside one's own. The first time, wallfacer looks for its
-repositories among the folders that it knows, by their address at the host, and asks for those it
-does not find. After that it is a workspace like any other, with the tasks of the team in it.
+A board of the team is in the list of workspaces, beside one's own, once all of its repositories are in workspaces of
+this computer: before, nobody can know that the person may see it. Its folders are those in which these
+repositories are. After that it is a workspace like any other, with the tasks of the team in it.
 
 Switches, limits, programs and models stay a matter of each computer.
 
@@ -179,20 +187,109 @@ Switches, limits, programs and models stay a matter of each computer.
   the board of a public repository would be public, a name that was written once could not be
   taken back, and a phone could not read it.
 - **Encryption that the server cannot read.** The page of the server would need the key in the browser.
+- **Other repositories for a board that exists.** All members would have to prove their access again, and find a
+  folder for the new one. Another set of repositories is another board.
+- **Starting from the page of the server.** An agent starts on the computer of its owner, by a press there or
+  by its automation.
+- **Files and pictures of a task.** They stay on the computer on which they were added, and the text says that there are some.
+
+## Design
+
+### What is kept on the server
+
+Five tables, beside those of the people (`internal/server/boards`, migration 4):
+
+| Table | A row is |
+|---|---|
+| `boards` | A board: its name, its owner, a revision that grows with each change, and when its keys were made |
+| `board_repositories` | A repository of it, by its address at the host, with the hash of its key |
+| `board_readers` | A computer that has shown all keys, and when it did so last |
+| `board_tasks` | A task, with the revision of the board at which it changed last |
+| `board_entries` | What happened to a task: a message, or who took, gave or changed it |
+
+A reader asks for what has changed after the revision that it knows. So a computer that was away for a
+minute gets the changes of this minute, and one that comes for the first time gets the tasks that are not over and
+those of the last seven days.
+
+Whether somebody is a member is asked in the directory at each request, and whether they see the board in the same transaction in
+which it is read or changed.
+
+### Requests
+
+A person and a computer do the same things, so the routes are the same twice: under `/api/o/{org}/boards` for a
+browser that is signed in, and under `/api/edge/boards` for a computer with its token.
+
+| Request | What it does |
+|---|---|
+| `GET …/boards` | The boards that one sees |
+| `GET …/{board}?after=` | The board, who sees it, and the tasks that have changed. Without their texts |
+| `GET …/{board}/live` | The same as a stream, for a browser |
+| `PATCH …/{board}`, `DELETE …/{board}` | Its name and owner; taking it down |
+| `POST …/{board}/tasks` | Writes a task |
+| `GET`, `PATCH`, `DELETE …/tasks/{task}` | All of it, with its messages; its text; withdrawing it |
+| `POST …/tasks/{task}/owner` | Take, ask, decline, give back |
+| `POST …/tasks/{task}/move`, `…/messages` | Its place in the backlog; a message |
+
+Three more are for computers alone: `PUT /api/edge/boards/keys` shows what was found at the hosts, `POST
+/api/edge/boards` shares a board, and `PUT …/tasks/{task}/state` says how a task stands.
+
+Over the connection that a computer holds the server says only *that* something is new: `boards` to those who see
+a board that has changed, and `keys` to all computers of the organization when a board was shared, so
+that they look at their hosts now and not within the hour. Neither says what it is about. What is new is always
+asked for, so nothing is lost with a connection.
+
+### On the computer
+
+**The tasks of others are not in the store of a workspace.** The store has what this computer works on, and
+nothing else: what somebody else wrote cannot be started by the automation, because it is not there. The console
+puts both together in the columns.
+
+A workspace names its board. While it is open, one loop brings the two sides together. It begins at each change on
+either side, and compares instead of repeating what happened, so it makes no difference whether there was a network
+meanwhile:
+
+| When | It does |
+|---|---|
+| A task is mine, and no computer works on it | Says that this one does. The first one gets it. Then makes the task here |
+| A task here is not on the board, and is not over | Writes it there, with me as reporter and owner |
+| The text is another one there | Takes it over. Unless I have written it myself, the card says who changed it, and the automation waits until I have looked |
+| The text is another one here | Changes it there. When both have changed, that of the server counts, and mine is kept in the history of the task |
+| A message is new there | Puts it on the task here |
+| A task here stands differently than there | Says so |
+| A task here is somebody else's now | Stops its agent and leaves the rest as it is, no longer connected with the board |
+
+So **sharing a board that exists** is two things: making the keys, and naming the board in the workspace. The loop does
+the rest. It is also why a task that is written on the train is on the board in the evening.
+
+Two computers of one person can open the same board. Each task is worked on by one of them, and the other one
+says so.
+
+**What a task waits for** can be the task of somebody else. The computer then holds it until the board says that this one
+is done.
+
+### Handing over work
+
+The old computer commits what is in the working copies, pushes the branch under its name (`task/…`), and tells the
+server the branch, the commit and the pull request of each repository. The task is in the backlog again, with this
+work. Whoever takes it gets a working copy that begins at the commit, and goes on with the same pull
+request. Its agent is told what the task asks for, what was said about it, and that there is work already. A
+folder without a repository cannot be on a board, so nothing is left behind unsaid, except for the files that git ignores.
 
 ## Steps
 
 Each is of use without the next one.
 
-1. **Access, as the computer says it**, for the page of the organization and the comments on specs.
-2. **The key**, for both.
-3. **Boards on the server**: writing, changing, taking, giving and messages, on its page.
-4. **On the computer**: opening a board, starting what one owns, sending the state.
-5. **Sharing a board** that exists.
-6. **Handing over** work that has begun.
+1. **Access, as the computer says it**, for the page of the organization and the comments on specs. Done.
+2. **Boards on the server** with their keys: writing, changing, taking, giving and messages.
+3. **On the computer**: sharing a board, opening one, working on what one owns, sending the state.
+4. **Handing over** work that has begun.
+5. **The pages**: the board of the organization, and that of a workspace.
+6. **The key for the comments on specs.** They have no board. A repository gets a key with the first comment, and
+   somebody who may read it but not push there has to be able to write one, so it cannot be the same. Until then
+   the computer says who reads them, as in step 1.
 
-Showing a workspace, which [The Board of a Team](team-board.md) has, stays until step 5. A workspace that is
-shown is then offered to be shared.
+**Showing a workspace**, which [The Board of a Team](team-board.md) has, is replaced by sharing. Workspaces that are shown stay so
+until their person shares them or takes them back, and no other can be shown.
 
 ## Tests
 
@@ -203,5 +300,7 @@ shown is then offered to be shared.
 - A computer that says it can read, and does not know the key, sees nothing.
 - Two members take the same task at once: one has it, the other is told who.
 - A task that was given to somebody does not start before they accept it, and not after its text was changed.
-- Without a network a task lands, and the board says so afterwards.
+- Without a network a task lands, and the board says so afterwards. One that was written meanwhile is on it.
+- A computer that finds an old key gets nothing by it once there is a new one.
+- Work that was handed over goes on with the commits and the pull request that it has.
 - What the server has of a task holds nothing of the output, the changes and the folders.
