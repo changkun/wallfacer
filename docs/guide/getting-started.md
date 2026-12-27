@@ -1,6 +1,6 @@
 # Getting Started
 
-This page leads from the installation to a first finished task. It takes about ten minutes.
+This page leads from the installation to a first answer about your project and a first finished task. It takes about ten minutes.
 
 ## What you need
 
@@ -33,14 +33,25 @@ wallfacer run
 
 The console opens in the browser at `http://localhost:8080`. `-addr :9090` chooses another port, and `-no-browser` opens nothing. If something does not work, `wallfacer doctor` checks the setup: a line with `[!]` names something to fix, and one with `[ ]` something optional that is missing.
 
-1. **Open the folder** the agents should work in, with the button or by its path. It becomes your first [workspace](workspaces.md). More folders and workspaces can follow later.
+1. **Open the folder** the agents should work in. If you start Wallfacer in your project, the first button opens it. The folder becomes your first [workspace](workspaces.md). More folders and workspaces can follow later.
 2. **Connect your account**, unless you already use its program on this computer: then its sign-in is used. **Settings › Models** has a card for each account, where you sign in or enter an API key. It also says what is not installed yet. **Test** asks an agent a short question and says whether it works.
+
+## The first answer
+
+The console opens on the [chat](chat.md). Ask something about your project, or press one of the lines below the field:
+
+- **Explain this project** says what it does, draws its parts and shows where to begin.
+- **Find a bug** looks for one that is real and says how it comes to it.
+- **What should I do next?** names three things that are worth doing, with the reason.
+- **Review my changes** is there when something is not committed yet.
+
+The names of files in an answer are links. When something should be changed, the agent proposes tasks below its answer. **Start** has an agent do one, in a copy of your project, and the line then says how far it is. Press it to look at the changes.
+
+## The first task of your own
 
 ![The board](images/board.png)
 
-## The first task
-
-1. Press `n` and write what should be done, as you would tell a colleague: what is wrong, where, and how to see that it is right. `@` offers the files of the project. Add the task; it appears in the **Backlog**.
+1. Open the **Board**, press `n` and write what should be done, as you would tell a colleague: what is wrong, where, and how to see that it is right. `@` offers the files of the project. Add the task; it appears in the **Backlog**.
 2. Press **Start** on its card. Wallfacer makes a copy of the project for this task and starts the agent in it. Your own files do not change.
 3. Open the card to watch. **Activity** shows each step.
 4. When the agent has finished, the card moves to **Waiting**. Look at **Changes**. If something is not right, click the number of a line to comment on it, or write to the agent; it goes on where it stopped. **Test** lets a second agent check the result.

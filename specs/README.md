@@ -61,7 +61,7 @@ Local Product - shipped work, 4 designed and 1 vague
     ✅ Unified Agent Graph UI (one page; Agents and Flows pages deleted)
     ⊘ Workflows Graph UX (its page was deleted)
     ⊘ Agent Graph E2E Design (withdrawn)
-    ○ First Run (it begins with a chat; tasks out of an answer)
+    ✅ First Run (it begins with a chat; tasks out of an answer)
 
   Designed, not scheduled (Internal Consolidation is built in part)
     ○ Commands in Tasks            ○ Host Path References
@@ -226,7 +226,7 @@ Desktop experience and developer workflow improvements. No cloud dependency. Shi
 | [agent-graph-e2e-design.md](.archive/local/agent-graph-e2e-design.md) | **Archived** | Withdrawn with the decision to retire fleets. It records how the four ways to run a task worked on 2026-10-02, and what the removal is based on. |
 | [workflows-graph-ux.md](.archive/local/workflows-graph-ux.md) | **Archived** | Drew a flow as a picture that could only be looked at. Archived when the page of agents and fleets took its place. |
 | [remove-idea-agent-subsystem.md](.archive/local/remove-idea-agent-subsystem.md) | **Complete** | Removed the agent that proposed ideas for tasks, on the server and in the console. |
-| [first-run-onboarding.md](local/first-run-onboarding.md) | Drafted | A new person comes to a chat that knows their project: it offers up to four things to begin with, and an answer can propose tasks that one press starts. |
+| [first-run-onboarding.md](local/first-run-onboarding.md) | Complete | A new person comes to a chat that knows their project: it offers up to four things to begin with, and an answer can propose tasks that one press starts. |
 | [agents-and-flows/refinements.md](.archive/local/agents-and-flows/refinements.md) | **Archived** | Follow-ups to agents and flows: the look of the page, own instructions for an agent, and the guide [`docs/guide/agent-graph.md`](../docs/guide/agent-graph.md). |
 
 Archived local specs (superseded or dropped) are listed in the [Archive](#local-archived-superseded-or-dropped) section below.

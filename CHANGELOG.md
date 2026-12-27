@@ -10,6 +10,21 @@ committed: the commit log already holds that.
 
 ## Unreleased
 
+### The first minutes
+
+- **Wallfacer opens on the chat**, and an empty chat has ways to begin that fit your project:
+  **Explain this project**, **Find a bug**, **What should I do next?**, **Review my changes**
+  when some are not committed, or **Start a new project** in an empty folder. One press sends
+  the question. They are also commands: `/explain`, `/find-bug`, `/next`, `/review`, `/begin`.
+
+- **An answer proposes tasks.** **Start** below the answer makes the task and starts it. The
+  line then shows how far it is and opens the task. The agent of the chat knows what became
+  of its tasks.
+
+- A place such as `main.go:12` in an answer is a link that opens the editor at the line.
+
+- If you start Wallfacer in your project, the first page offers that folder.
+
 ### One board for a team
 
 - **A team can work on one board.** Everybody writes tasks on it, takes them, and sees who

@@ -1,6 +1,6 @@
 ---
 title: "First Run: It Begins With a Chat"
-status: drafted
+status: complete
 depends_on: []
 affects:
   - internal/agentsession/
@@ -65,7 +65,7 @@ the server looks at when an empty chat opens:
 | Review my changes | `/review` | There are changes that are not committed. It says how many files |
 | Explain this project | `/explain` | Nobody has chatted in this workspace yet |
 | Find a bug | `/find-bug` | There is code |
-| What should I do next? | `/next` | There is code. It names what it saw, such as "18 TODOs" |
+| What should I do next? | `/next` | There is code |
 | Start a new project | `/begin` | The folder has no code yet |
 | Draft a spec | `/create` | Always, when there is room |
 
@@ -103,7 +103,7 @@ What to change, where, and how to tell that it is done.
 The row has the title, the text when it is opened, and **Start** and **Add to the board**. After that it shows the state of the
 task and opens it. A block that is not finished yet is shown as "Writing a task…".
 
-- The task remembers the chat and the place in it, so a second press makes no second one, and the task links back to the chat.
+- The task remembers the chat and the proposal, by a hash of its title and text. So a second press makes no second one, and the task links back to the chat.
 - The server makes a task of it only by a press. Nothing that an agent writes starts anything by itself.
 - The chat tells the agent when to propose one: when the person wants something changed, or when the answer
   leads to it. One block for each change that can land by itself.
@@ -118,6 +118,10 @@ When one is connected, they appear.
 ## Decisions
 
 - **Agents and fleets are not part of a first run.** A task needs neither.
+- **No number of TODOs beside a start.** Most of them stand in code that was copied into a repository, so the number would
+  say something wrong in the first line that a new person reads.
+- **A review proposes no tasks.** A task begins with what is committed and would not have the changes that were reviewed, so
+  the agent offers to repair them in the chat.
 - **No text that explains the way from an idea to production.** The person goes it once, in the chat.
 - **The commands for a spec stay as they are.** `/create` and the others are offered while typing `/`.
 

@@ -148,7 +148,21 @@ What happens with a message (`agentsession_send.go`, `agentsession_turn.go`):
 4. The paths of the [files](data-and-storage.md#files-of-a-person) that came with the message are put at the end of the prompt. A new process of the harness runs, with the session of the chat. If the harness lost the session, or the message goes to another one because its model was changed, it is asked with the last 20 messages in the prompt.
 5. After the reply, the specs that changed during the turn are committed, and the reply is stored.
 
+`internal/agentsession/chat.md` is part of the instructions in every chat. It says what the console makes of an answer: Markdown, a diagram, a place such as `main.go:12` as a link, and a proposed task.
+
 A person can stop the agent. The part of the reply that was there is kept.
+
+### How a Chat Begins
+
+`GET …/agent/starts` names the commands that an empty chat offers. `Starts` in `starts.go` decides from what the server sees without an agent: whether there is code, how many files are not committed, and whether somebody has chatted in the workspace. With `?spec=<path>` they follow from the status of the spec. There are at most four, for which the console keeps the room free.
+
+A command says in `CommandRegistry` how it is called, whether it needs a spec, and whether it needs words. The server alone refuses a command that has no spec (`chat_command_on_spec`). A message that is only a command is shown with its name, and names the chat without a question to a model.
+
+### Tasks Out of a Chat
+
+An agent proposes a task with a block of code whose info string is `task <title>`. The console divides an answer at these blocks (`frontend/src/chat/proposals.ts`); the server stores the answer as it was written and does nothing about them. So no text of an agent starts work, only a press.
+
+`POST …/tasks` then carries `from_chat` with the ID of the chat and the name of the proposal, a hash of its title and its text. The server makes one task for each pair. A second press, also from another tab, gets the task that is there. One in the trash does not count. `GET …/tasks?chat=<id>` has the tasks of a chat with the archived ones, and every message to the agent says what became of them, with the working copy or the commits.
 
 ### Messages That Wait
 

@@ -8,6 +8,12 @@ In a chat you talk with an agent that reads the code of the workspace, answers q
 
 A chat goes on when you leave the page, and every place shows the same messages.
 
+## Beginning
+
+An empty chat offers up to four ways to begin that fit your project: a review of your changes when there are some that are not committed, an explanation of the project while nobody has asked anything, a bug, what to do next, or a new spec. In a folder without code it is **Start a new project**. When the chat is about a spec, the ways fit the state of the spec. One press sends the question.
+
+Without an account that is ready there is a button instead that leads to the settings where you connect one.
+
 ## Chats
 
 **New chat** begins one. It is made with its first message, so an unused one leaves nothing behind. A chat gets its name from what you asked. The heading of the page is the name; **Rename** and **Archive** are in the menu beside it and on the row in the list, and **Delete all messages** is in the menu.
@@ -49,11 +55,39 @@ The agent gets the text in Markdown, exactly as it was typed. Tasks, replies, co
 
 A chat about the prompt of a task cannot be about a spec as well.
 
+## Tasks out of an answer
+
+When something should be changed, the agent can propose tasks. Each is a line below the answer:
+
+- A press on the line shows what the agent of the task will be told.
+- **Start** makes the task and starts it. The agent works in a copy of your project, and you look at the result before it lands, as with every [task](board.md).
+- **Add to the board** puts it into the backlog.
+
+After that the line shows the state of the task, and a press opens it. The side of the task names the chat it comes from. When you go on with the chat, the agent knows what became of its tasks and can look at their changes.
+
+Nothing starts without your press. You can also ask the agent to change files directly, here in the chat. A task begins with what is committed, so changes that you have not committed are best repaired in the chat.
+
+## Places in the code
+
+A place such as `internal/parse.go:41` in an answer is a link. It opens the file in the editor, at that line.
+
 ## Commands
+
+These work anywhere:
 
 | Command | What the agent does |
 |---|---|
+| `/explain [part]` | explains the project, or a part of it |
+| `/find-bug [part]` | looks for one bug that is real |
+| `/next [subject]` | names three things that are worth doing next |
+| `/review [what to look for]` | reviews the changes that are not committed |
+| `/begin [idea]` | begins a new project with a few questions |
 | `/create <title>` | writes a new spec |
+
+These work on the spec that the message is about:
+
+| Command | What the agent does |
+|---|---|
 | `/summarize [words]` | sums the spec up |
 | `/refine [feedback]` | brings the spec up to date with the code |
 | `/validate` | checks the spec against the rules for specs |
@@ -66,7 +100,7 @@ A chat about the prompt of a task cannot be about a spec as well.
 | `/diff [commits]` | compares what was built with the spec |
 | `/wrapup` | completes the spec with its outcome |
 
-Every command except `/create` works on a spec. Without one the message is not sent, and you are asked to choose it. The suggestions in an empty chat begin a message with `/create`, `/break-down` or `/dispatch`.
+Without a spec the message is not sent, and you are asked to choose one under **About**.
 
 ## While the agent answers
 
