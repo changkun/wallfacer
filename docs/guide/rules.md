@@ -60,7 +60,7 @@ Wallfacer keeps mistakes out. Somebody who pushes from a terminal is not stopped
 
 In the settings of a workspace, each rule about landing, approval and releases says whether GitHub holds it too. If it says that this is not known, GitHub did not answer the question, which happens for example without a [connection to GitHub](configuration.md#github-tab).
 
-On the page of the organization, **Computers** lists which computers have the current rules. One with an older Wallfacer than the server does not know rules.
+On the page of the organization, **Computers** lists which computers have the current rules. A Wallfacer from before there were rules does not follow them. The list says so, and an update helps.
 
 ## What members spend
 
