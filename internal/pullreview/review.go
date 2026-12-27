@@ -78,8 +78,8 @@ func (c checked) verdictOn(finding int) (holds, ok bool) {
 }
 
 // Read has one agent look for faults in a pull request, and another one check what it found.
-// checking is called between the two.
-func Read(ctx context.Context, s Subject, finder, checker ask.Agent, checking func()) (Report, error) {
+// checking is called between the two, and its error ends the reading.
+func Read(ctx context.Context, s Subject, finder, checker ask.Agent, checking func() error) (Report, error) {
 	r, err := newReader(ctx, s)
 	if err != nil {
 		return Report{}, err
@@ -92,7 +92,9 @@ func Read(ctx context.Context, s Subject, finder, checker ask.Agent, checking fu
 	if len(report.Findings) == 0 {
 		return report, nil
 	}
-	checking()
+	if err := checking(); err != nil {
+		return Report{}, err
+	}
 	verdicts, err := talk[checked](ctx, r, checker, func(d prompts.PullData) string {
 		for _, f := range report.Findings {
 			d.Findings = append(d.Findings, prompts.PullPart{Name: f.place() + ": " + f.Title, Text: f.Text})

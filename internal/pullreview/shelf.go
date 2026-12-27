@@ -116,8 +116,10 @@ func (s Shelf) Begin(p Pull, head string) (Reading, error) {
 	return r, write(s.file(p), r)
 }
 
-// Remove removes the reading of a pull request, if there is one.
+// Remove removes the reading of a pull request, if there is one. Agents who are at it stop.
 func (s Shelf) Remove(p Pull) error {
+	changing.Lock()
+	defer changing.Unlock()
 	if err := os.Remove(s.file(p)); !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -130,33 +132,59 @@ type Agents struct {
 	Checker ask.Agent
 }
 
+var errRemoved = errors.New("nobody waits for the reading any more")
+
+// goOn writes how far a reading is that began at a time. When it was removed, or removed and
+// begun again, it writes nothing.
+func (s Shelf) goOn(p Pull, begun time.Time, r Reading) error {
+	changing.Lock()
+	defer changing.Unlock()
+	there, err := read(s.file(p))
+	if errors.Is(err, fs.ErrNotExist) || err == nil && !there.Since.Equal(begun) {
+		return errRemoved
+	}
+	return errors.Join(err, write(s.file(p), r))
+}
+
 // Fill has agents read a pull request after [Shelf.Begin]. When it fails, the reading says
-// why, and the error is for the log.
+// why, and the error is for the log. It ends without one when the reading is removed.
 func (s Shelf) Fill(ctx context.Context, p Pull, subject func(context.Context) (Subject, error), agents Agents) error {
+	err := s.fill(ctx, p, subject, agents)
+	if errors.Is(err, errRemoved) {
+		return nil
+	}
+	return err
+}
+
+func (s Shelf) fill(ctx context.Context, p Pull, subject func(context.Context) (Subject, error), agents Agents) error {
 	r, err := read(s.file(p))
+	if errors.Is(err, fs.ErrNotExist) {
+		return errRemoved
+	}
 	if err != nil {
 		return err
 	}
+	begun := r.Since
 	report, err := func() (Report, error) {
 		about, err := subject(ctx)
 		if err != nil {
 			return Report{}, err
 		}
-		return Read(ctx, about, agents.Finder, agents.Checker, func() {
+		return Read(ctx, about, agents.Finder, agents.Checker, func() error {
 			r.State = Checking
-			_ = write(s.file(p), *r) // the end is written once more, and only that has to last
+			return s.goOn(p, begun, *r)
 		})
 	}()
 	r.Since = time.Now()
 	if err != nil {
 		r.State, r.Problem = Failed, ask.ProblemOf(err)
-		return errors.Join(err, write(s.file(p), *r))
+		return errors.Join(err, s.goOn(p, begun, *r))
 	}
 	r.State, r.Summary, r.Findings, r.Refuted = Done, report.Summary, report.Findings, report.Refuted
 	if report.Unchecked != nil {
 		r.Problem = ask.ProblemOf(report.Unchecked)
 	}
-	return errors.Join(report.Unchecked, write(s.file(p), *r))
+	return errors.Join(report.Unchecked, s.goOn(p, begun, *r))
 }
 
 // kept is for how long a reading stays.

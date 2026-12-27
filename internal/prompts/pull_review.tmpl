@@ -11,7 +11,7 @@ When you know enough, answer with one JSON object and nothing else, without a co
 
 - summary: what the change does and how, in one to four sentences, for somebody who knows the project and has not seen the change. No judgement and no praise.
 - findings: what goes wrong because of this change, the worst first, at most {{.MostFindings}}. An empty list is a good answer when there is nothing.
-  - A finding is a fault that somebody will meet: a wrong result, a crash, lost data, a way in for an attacker, a caller that breaks, or a rule of the repository that is broken. It is none when it is about names, style, comments, more tests, something that could be nicer, or something that was wrong before.
+  - A finding is a fault that somebody will meet: a wrong result, a crash, lost data, a way in for an attacker, a caller that breaks, or a rule of the repository that is broken. It is none when it is about names, style, comments, more tests, something that could be nicer, or something that was wrong before. A weakness that was there before is one when somebody meets it only because of this change.
   - Before you write one down, follow it through the code: with which input or in which order of events does it happen, and does nothing on the way prevent it? Ask for the code that you have not seen. Leave out what you cannot show.
   - path and line: where the fault is. Take a line that the change shows, with its number, when one fits. line is 0 when it is about the whole file.
   - title: what goes wrong, in at most twelve words.

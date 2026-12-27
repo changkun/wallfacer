@@ -90,7 +90,7 @@ const (
 
 func read(t *testing.T, s pullreview.Subject, finder, checker *agent) pullreview.Report {
 	t.Helper()
-	report, err := pullreview.Read(t.Context(), s, finder.ask, checker.ask, func() {})
+	report, err := pullreview.Read(t.Context(), s, finder.ask, checker.ask, func() error { return nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,11 +160,11 @@ func TestRead_AgentAsksForMore(t *testing.T) {
 		nothing,
 	}}
 	read(t, r.subject(target, head), finder, &agent{})
-	has(t, "the first prompt", finder.asked[0], "too long to be here\n\nbig.txt\n", `{"want"`)
-	has(t, "the second prompt", finder.asked[1], "=== a.go, lines 1 to 3 of 3\n\n     1 package a\n     2 \n     3 var New = 1 // [a-z]",
-		"=== long.txt, lines 1 to 400 of 900", "=== long.txt, lines 890 to 900 of 900", "=== The folder docs\n\nx.md", "It is empty.", "It cannot be read: it is a binary file.",
-		"=== ../secret\n\nIt cannot be read: there is no such file or folder.", "=== nothing.go\n\nIt cannot be read")
-	has(t, "the third prompt", finder.asked[2], "=== a.go, lines 1 to 3", "=== Lines with \"[a-z]\"\n\na.go:3:var New = 1 // [a-z]\n\n", "[840 more are left out.]", "There are none.",
+	has(t, "the first prompt", finder.asked[0], "too long to be here\n\nbig.txt\n", `{"want"`, "do this 5 more times")
+	has(t, "the second prompt", finder.asked[1], "=== a.go, lines 1 to 3 of 3 (new, you asked for it)\n\n     1 package a\n     2 \n     3 var New = 1 // [a-z]",
+		"=== long.txt, lines 1 to 400 of 900", "=== long.txt, lines 890 to 900 of 900", "=== The folder docs (new, you asked for it)\n\nx.md", "It is empty.", "It cannot be read: it is a binary file.",
+		"=== ../secret (new, you asked for it)\n\nIt cannot be read: there is no such file or folder.", "=== nothing.go (new, you asked for it)\n\nIt cannot be read")
+	has(t, "the third prompt", finder.asked[2], "do this 3 more times", "=== a.go, lines 1 to 3 of 3\n\n", "=== Lines with \"[a-z]\" (new, you asked for it)\n\na.go:3:var New = 1 // [a-z]\n\n", "[840 more are left out.]", "There are none.",
 		"=== The change to big.txt", "     1 +a big change", "It is not one of the changed files.")
 	for i, prompt := range finder.asked {
 		if strings.Contains(prompt, "password") || strings.Contains(prompt, "later") {
@@ -193,7 +193,7 @@ func TestRead_AgentAsksWithoutEnd(t *testing.T) {
 			}
 			return tt.wish(asked), nil
 		}
-		if _, err := pullreview.Read(t.Context(), r.subject(target, head), finder, finder, func() {}); err != nil || asked != tt.asked {
+		if _, err := pullreview.Read(t.Context(), r.subject(target, head), finder, finder, func() error { return nil }); err != nil || asked != tt.asked {
 			t.Errorf("%s: it was asked %d times, %v", name, asked, err)
 		}
 	}
@@ -225,13 +225,51 @@ func TestRead_AnotherAgentChecks(t *testing.T) {
 	}
 }
 
+// A review that is posted while agents read makes their reading useless. It must not come back
+// with the next review.
+func TestShelf_RemovedWhileAgentsRead(t *testing.T) {
+	r := newRepo(t)
+	target := r.commit(map[string]string{"queue/retry.go": "package queue\n"})
+	head := r.commit(map[string]string{"queue/retry.go": "package queue\n\nfunc retry() { retry() }\n"})
+	about := func(context.Context) (pullreview.Subject, error) { return r.subject(target, head), nil }
+	shelf, pull := pullreview.Of(t.TempDir()), pullreview.Pull{Repository: "acme/tally", Number: 12}
+
+	for _, again := range []bool{false, true} {
+		if _, err := shelf.Begin(pull, head); err != nil {
+			t.Fatal(err)
+		}
+		checked := &agent{answers: []string{nothing}}
+		err := shelf.Fill(t.Context(), pull, about, pullreview.Agents{Checker: checked.ask, Finder: func(context.Context, string) (string, error) {
+			err := shelf.Remove(pull)
+			if again && err == nil {
+				_, err = shelf.Begin(pull, head)
+			}
+			return two, err
+		}})
+		got, getErr := shelf.Get(pull)
+		if err != nil || getErr != nil || len(checked.asked) != 0 {
+			t.Errorf("begun again %t: %v, %v, and the second agent was asked %d times", again, err, getErr, len(checked.asked))
+		}
+		if again != (got != nil) || got != nil && got.State != pullreview.Looking {
+			t.Errorf("begun again %t: the reading is %+v", again, got)
+		}
+		if err := shelf.Remove(pull); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// It can also be removed before the first agent is asked.
+	if err := shelf.Fill(t.Context(), pull, about, pullreview.Agents{}); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestRead_AnswersThatAreNone(t *testing.T) {
 	r := newRepo(t)
 	target := r.commit(map[string]string{"a": "a\n"})
 	head := r.commit(map[string]string{"a": "b\n"})
 	for _, answer := range []string{`{"findings":[]}`, `{"summary":"It.","findings":[{"path":"a","line":1,"title":"","text":"x"}]}`, "It looks good to me."} {
 		finder := &agent{answers: []string{answer, answer}}
-		_, err := pullreview.Read(t.Context(), r.subject(target, head), finder.ask, finder.ask, func() {})
+		_, err := pullreview.Read(t.Context(), r.subject(target, head), finder.ask, finder.ask, func() error { return nil })
 		if ask.ProblemOf(err) != ask.NoForm || len(finder.asked) != 2 {
 			t.Errorf("%s: %v after %d answers", answer, err, len(finder.asked))
 		}

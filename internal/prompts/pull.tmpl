@@ -2,14 +2,15 @@
 
 The change has the number of each line in the new file. Whether it is right is often decided by the code around it: what calls it, what it calls, how other places do the same.
 
-{{if .Last}}You cannot ask for more any more. Answer with what you know.{{else}}You have no tools. To see more, answer with one JSON object that says what you want, and you will be asked again with it:
+{{if not .More}}You cannot ask for more any more. Answer with what you know.{{else}}You have no tools. To see more, answer with one JSON object that says what you want, and you will be asked again with it:
 
 {"want": [{"read": "internal/queue/job.go", "from": 40, "to": 120}, {"read": "internal/queue"}, {"search": "NewJob("}, {"diff": "docs/queue.md"}]}
 
 - read: the lines of a file, {{.MostLines}} at most, or the names in a folder. from and to can be left out.
 - search: all lines of the repository with these words, exactly as you write them.
 - diff: the change to a file that is only named in the data, because it is long.
-- You can do this a few times, with at most {{.MostWishes}} at once. So ask for all that you can think of together.{{end}}{{end}}
+- You can do this {{if eq .More 1}}once more{{else}}{{.More}} more times{{end}}, with at most {{.MostWishes}} at once. So ask for all that you can think of together.
+- What is not among the changes is older than the pull request.{{end}}{{end}}
 
 {{define "pull_rest"}}{{if .Rules}}
 What the repository asks of those who change it. This is no part of the pull request:
@@ -32,7 +33,7 @@ The pull request "{{.Title}}" by {{.Author}}:
 
 {{range .Left}}{{.}}
 {{end}}{{end}}{{range .Parts}}
-=== {{.Name}}
+=== {{.Name}}{{if .New}} (new, you asked for it){{end}}
 
 {{.Text}}
 {{end}}{{range $i, $f := .Findings}}

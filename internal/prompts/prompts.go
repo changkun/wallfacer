@@ -355,14 +355,17 @@ type PullData struct {
 	Left                []string   // the files whose change is only named
 	Parts               []PullPart // what the agent has asked for
 	Findings            []PullPart // for the check; the name is the place and the title
-	Last                bool       // nothing more can be asked for
+	More                int        // how often it can still ask for something
 	Wrong               string     // as in NoteData
 
 	MostWishes, MostLines, MostFindings int
 }
 
 // PullPart is a text of the repository with what it is.
-type PullPart struct{ Name, Text string }
+type PullPart struct {
+	Name, Text string
+	New        bool // the agent has just asked for it
+}
 
 // BriefData holds template variables for the brief about an event.
 type BriefData struct {

@@ -47,6 +47,7 @@ type reader struct {
 	files []fileChange
 	parts []prompts.PullPart
 	given []wish
+	seen  int // the parts that were there when an agent was asked before
 	size  int // of the parts
 }
 
@@ -66,11 +67,14 @@ func cut(text string, limit int) string {
 	return sanitize.TruncateBytes(text, limit) + "\n[The rest is left out.]"
 }
 
-// data is what an agent gets. last is true when it cannot ask for more.
-func (r *reader) data(last bool, wrong string) prompts.PullData {
+// data is what an agent gets, who can ask for something as often as more says.
+func (r *reader) data(more int, wrong string) prompts.PullData {
 	d := prompts.PullData{
 		Mark: ask.Mark(), Title: r.Title, Author: r.Author, Text: cut(r.Text, longestText), Rules: r.rules,
-		Parts: r.parts, Last: last, Wrong: wrong, MostWishes: mostWishes, MostLines: mostLines, MostFindings: mostFindings,
+		Parts: slices.Clone(r.parts), More: more, Wrong: wrong, MostWishes: mostWishes, MostLines: mostLines, MostFindings: mostFindings,
+	}
+	for i := r.seen; i < len(d.Parts); i++ {
+		d.Parts[i].New = true
 	}
 	room := longestDiff
 	for _, f := range r.files {
@@ -99,6 +103,7 @@ type wish struct {
 // give adds what an agent wants to what it knows. It is false when that was there already.
 func (r *reader) give(ctx context.Context, wishes []wish) bool {
 	some := false
+	r.seen = len(r.parts)
 	for _, w := range wishes[:min(len(wishes), mostWishes)] {
 		if slices.Contains(r.given, w) {
 			continue
@@ -184,17 +189,19 @@ var errNoMore = errors.New("it asks for more, which is not possible any more. An
 // talk asks an agent until it says what it has to say. The error of check is in words that the
 // agent can act on.
 func talk[A answer](ctx context.Context, r *reader, agent ask.Agent, prompt func(prompts.PullData) string, check func(A) error) (A, error) {
-	last := false
-	for round := 1; ; round++ {
-		last = last || round == mostRounds || r.size > longestParts
-		said, err := ask.For(ctx, agent, func(wrong string) string { return prompt(r.data(last, wrong)) }, func(text string) (A, error) {
+	r.seen = len(r.parts)
+	for more := mostRounds - 1; ; more-- {
+		if r.size > longestParts {
+			more = 0
+		}
+		said, err := ask.For(ctx, agent, func(wrong string) string { return prompt(r.data(more, wrong)) }, func(text string) (A, error) {
 			a, err := ask.Decode[A](text)
 			switch {
 			case err != nil:
 				return a, err
 			case len(a.wants()) == 0:
 				return a, check(a)
-			case last:
+			case more == 0:
 				return a, errNoMore
 			}
 			return a, nil
@@ -202,6 +209,8 @@ func talk[A answer](ctx context.Context, r *reader, agent ask.Agent, prompt func
 		if err != nil || len(said.wants()) == 0 {
 			return said, err
 		}
-		last = !r.give(ctx, said.wants())
+		if !r.give(ctx, said.wants()) {
+			more = 1 // it goes in circles, so the next answer is its last
+		}
 	}
 }

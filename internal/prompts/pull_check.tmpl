@@ -8,6 +8,6 @@ When you know enough, answer with one JSON object and nothing else, without a co
 
 - One verdict for each fault, by its number.
 - Look for what speaks against it: a check on the way, a caller that never does this, a type that rules it out, a line that was read wrongly. Ask for the code that you have not seen.
-- why: the one place in the code that decides it, in a sentence.
-- holds: true when you have followed it through the code and it happens as it is told, because of this change. false when something prevents it, when it was so before the change, when it is a matter of taste, or when you cannot show it.
+- why: what in the code decides it, with its places, in a sentence.
+- holds: true when you have followed it through the code and it happens as it is told, because of this change, also when a weakness was there before and only this change lets somebody meet it. false when something prevents it, when it was so before the change, when it is a matter of taste, or when you cannot show it. It is about the fault and not about the repair that is proposed. All of them can be true.
 {{template "pull_rest" .}}
