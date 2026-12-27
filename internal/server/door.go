@@ -79,6 +79,7 @@ func (d *door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d *door) open(t *term) {
+	t.start()
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.term, d.why = t, nil
@@ -126,13 +127,15 @@ type builder func(ctx context.Context) (http.Handler, error)
 // another process may serve before this one does again.
 type term struct {
 	routes http.Handler
-	end    context.CancelFunc // ends what goes on without an end
-	last   context.Context    // ends with cut
-	cut    context.CancelFunc // ends every request
-	work   sync.WaitGroup     // the requests that are being answered
+	beside func(context.Context) // goes on while the process serves, can be nil
+	open   context.Context       // for that, and for the requests without an end
+	end    context.CancelFunc    // ends open
+	last   context.Context       // ends with cut
+	cut    context.CancelFunc    // ends every request
+	work   sync.WaitGroup        // all that goes on
 }
 
-func begin(ctx context.Context, build builder) (*term, error) {
+func begin(ctx context.Context, build builder, beside func(context.Context)) (*term, error) {
 	open, end := context.WithCancel(ctx)
 	routes, err := build(open)
 	if err != nil {
@@ -140,7 +143,13 @@ func begin(ctx context.Context, build builder) (*term, error) {
 		return nil, err
 	}
 	last, cut := context.WithCancel(context.WithoutCancel(ctx))
-	return &term{routes: routes, end: end, last: last, cut: cut}, nil
+	return &term{routes: routes, beside: beside, open: open, end: end, last: last, cut: cut}, nil
+}
+
+func (t *term) start() {
+	if t.beside != nil {
+		t.work.Go(func() { t.beside(t.open) })
+	}
 }
 
 func (t *term) answer(w http.ResponseWriter, r *http.Request) {
@@ -174,7 +183,7 @@ func (t *term) close(ctx context.Context) {
 	select {
 	case <-done:
 	case <-time.After(cutWithin):
-		slog.ErrorContext(ctx, "some requests go on although this process serves no more")
+		slog.ErrorContext(ctx, "something goes on although this process serves no more")
 	}
 }
 

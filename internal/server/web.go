@@ -46,6 +46,7 @@ func Run(addr, version string, console fs.FS) error {
 		return err
 	}
 	defer kept.close()
+	each := dailyBackups(ctx, logger, os.Getenv("WALLFACER_BACKUP_DIR"), kept, version)
 	// A sender who never ends the head of a request would hold its connection for good.
 	srv := &http.Server{Addr: addr, ReadHeaderTimeout: 10 * time.Second}
 	slog.Info("wallfacer web started", "addr", addr)
@@ -56,7 +57,7 @@ func Run(addr, version string, console fs.FS) error {
 		}
 		// It adds tracing and metrics of requests, and the header X-Trace-Id.
 		return otel.Handler(mux, "wallfacer-web"), nil
-	})
+	}, each)
 }
 
 // newMux returns the routes of the server. The streams and the connections of the

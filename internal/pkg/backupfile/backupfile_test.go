@@ -104,6 +104,33 @@ func TestAFolderThatCannotBeUsed(t *testing.T) {
 	}
 }
 
+// Only a complete backup of that day counts, and only one that is made each day.
+func TestADayHasItsBackup(t *testing.T) {
+	folder, now := t.TempDir(), time.Date(2026, 12, 27, 0, 0, 1, 0, time.Local)
+	for name, want := range map[string]bool{
+		"own-2026-12-26-235959.zip":         false,
+		".own-2026-12-27-100000.zip.1.part": false,
+		"other-2026-12-27-100000.zip":       false,
+		"own-2026-12-27.zip":                false,
+		"own-2026-12-27-100000.zip.sig":     false,
+		backupfile.Name("own-", now):        true,
+	} {
+		file := filepath.Join(folder, name)
+		if err := os.WriteFile(file, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := backupfile.HasDay(folder, "own-", now); err != nil || got != want {
+			t.Errorf("with %s: %v, %v", name, got, err)
+		}
+		if err := os.Remove(file); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := backupfile.HasDay(filepath.Join(folder, "none"), "own-", now); !errors.Is(err, backupfile.ErrNoFolder) {
+		t.Errorf("a missing folder: %v", err)
+	}
+}
+
 func TestTheLastSevenStay(t *testing.T) {
 	folder, now := t.TempDir(), time.Now()
 	put := func(name string, age time.Duration) {

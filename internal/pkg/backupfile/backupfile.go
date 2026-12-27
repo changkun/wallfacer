@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -92,6 +93,20 @@ func beside(file string) (*os.File, error) {
 
 // Name returns the name of a backup that is made at a time. start says whose it is.
 func Name(start string, at time.Time) string { return start + at.Format("2006-01-02-150405") + ".zip" }
+
+// HasDay reports whether a folder has a backup whose name begins with start and that was
+// made on the day of a time.
+func HasDay(folder, start string, at time.Time) (bool, error) {
+	entries, err := os.ReadDir(folder)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, fmt.Errorf("%w: %w", ErrNoFolder, err)
+	}
+	day := at.Format(time.DateOnly)
+	return slices.ContainsFunc(entries, func(e fs.DirEntry) bool {
+		rest, ok := strings.CutPrefix(e.Name(), start)
+		return ok && strings.HasPrefix(rest, day) && timeInName.MatchString(rest)
+	}), err
+}
 
 var timeInName = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}-\d{6}\.zip$`)
 

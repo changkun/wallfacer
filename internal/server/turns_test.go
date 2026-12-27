@@ -91,7 +91,7 @@ func run(t *testing.T, addr string, turns turns, build builder) *running {
 	ctx, cancel := context.WithCancel(context.Background())
 	r := &running{t: t, url: "http://" + addr, stop: cancel, done: make(chan error, 1)}
 	go func() {
-		r.done <- serve(ctx, &http.Server{Addr: addr}, turns, build)
+		r.done <- serve(ctx, &http.Server{Addr: addr}, turns, build, nil)
 		close(r.done)
 	}()
 	t.Cleanup(func() { cancel(); <-r.done })
@@ -267,7 +267,7 @@ func TestServe_WhoCannotServeAsksForNothing(t *testing.T) {
 		"with wrong settings": {"127.0.0.1:0", func(context.Context) (http.Handler, error) { return nil, broken }, broken},
 	} {
 		// It would wait for the end of the test if it was asked.
-		err := serve(t.Context(), &http.Server{Addr: tt.addr}, newGiven(), tt.build)
+		err := serve(t.Context(), &http.Server{Addr: tt.addr}, newGiven(), tt.build, nil)
 		if err == nil || tt.want != nil && !errors.Is(err, tt.want) {
 			t.Errorf("%s: %v", name, err)
 		}
@@ -323,7 +323,7 @@ func TestDoor_CutsOffWhatTakesTooLong(t *testing.T) {
 				}
 			}
 		})
-		term, err := begin(t.Context(), func(context.Context) (http.Handler, error) { return routes, nil })
+		term, err := begin(t.Context(), func(context.Context) (http.Handler, error) { return routes, nil }, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

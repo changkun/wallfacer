@@ -22,17 +22,18 @@ type turns interface {
 
 // serve answers at the address of srv until ctx ends. The routes are there while it is the
 // turn of this process. Without turns it always is: what is in the memory of this process,
-// nobody else can serve.
-func serve(ctx context.Context, srv *http.Server, turns turns, build builder) error {
+// nobody else can serve. beside goes on for as long as the process serves, and can be nil.
+func serve(ctx context.Context, srv *http.Server, turns turns, build builder, beside func(context.Context)) error {
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
+	prepare := func() (*term, error) { return begin(ctx, build, beside) }
 	// Before all else, so that a process that cannot serve takes the turn from nobody.
-	first, err := begin(ctx, build)
+	first, err := prepare()
 	if err != nil {
 		return err
 	}
 	d := newDoor()
-	work := func() error { return d.takeTurns(ctx, turns, first, build) }
+	work := func() error { return d.takeTurns(ctx, turns, first, prepare) }
 	if turns == nil {
 		d.open(first)
 		work = func() error {
@@ -62,9 +63,9 @@ func serve(ctx context.Context, srv *http.Server, turns turns, build builder) er
 	})
 }
 
-// takeTurns serves whenever it is the turn of this process, until ctx ends. next is what it
-// serves with the first time.
-func (d *door) takeTurns(ctx context.Context, turns turns, next *term, build builder) error {
+// takeTurns serves whenever it is the turn of this process, until ctx ends. next is the
+// first term, and prepare returns those after it.
+func (d *door) takeTurns(ctx context.Context, turns turns, next *term, prepare func() (*term, error)) error {
 	// Take fails when ctx ends, and only then.
 	for turns.Take(ctx, func(why error) { d.standBy(ctx, why) }) == nil {
 		slog.InfoContext(ctx, "this process serves now")
@@ -75,7 +76,7 @@ func (d *door) takeTurns(ctx context.Context, turns turns, next *term, build bui
 			break
 		}
 		var err error
-		if next, err = begin(ctx, build); err != nil {
+		if next, err = prepare(); err != nil {
 			return err
 		}
 	}
