@@ -155,7 +155,7 @@ func TestRoutes_TaskOfAnotherPerson(t *testing.T) {
 	withoutTask := []string{
 		"ListTasks", "StreamTasks", "SearchTasks", "ListDeletedTasks", "ListTasksBehind", "ListTasksToLookAt", "ListSummaries",
 		"GenerateMissingTitles", "GenerateMissingOversight",
-		"ListRoutines", "CreateRoutine",
+		"ListRoutines", "ListRoutineRuns", "CreateRoutine",
 		"ListAgentSessions", "GetAgentSessionStatus", "StartAgentSession", "StopAgentSession", "GetAgentCommands",
 	}
 

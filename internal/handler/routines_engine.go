@@ -98,7 +98,7 @@ func (s sinceLastRun) due(now time.Time) bool { return !s.last.Add(s.every).Afte
 func (s sinceLastRun) from(now, t time.Time) time.Time {
 	next := s.Next(now)
 	if missing := t.Sub(next); missing > 0 {
-		next = next.Add((missing + s.every - 1) / s.every * s.every)
+		next = next.Add((missing + s.every - 1).Truncate(s.every))
 	}
 	return next
 }

@@ -5,10 +5,12 @@ package edge
 
 import (
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -69,7 +71,7 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 	must(s.InsertEvent(t.Context(), done, store.EventTypeSpanEnd, store.SpanData{Phase: "secret_phase", Label: "x"}))
 	must(s.DeleteTask(t.Context(), deleted, "not needed"))
 	routine := create(store.TaskCreateOptions{
-		Prompt: "a secret routine", CreatedBy: "alice", Kind: store.TaskKindRoutine, RoutineIntervalSeconds: 3600,
+		Prompt: "a secret routine", CreatedBy: "alice", Kind: store.TaskKindRoutine, RoutineIntervalSeconds: 3600, RoutineEnabled: true,
 	})
 	mine := create(store.TaskCreateOptions{Prompt: "my own plan", CreatedBy: "bob"})
 
@@ -78,6 +80,7 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 	ask := asker(t, h)
 	ask("alice", http.MethodGet, apicontract.InWorkspace, "") // what is about all open workspaces has this one from now on
 
+	today := url.Values{"from": {time.Now().Format(time.RFC3339)}, "to": {time.Now().AddDate(0, 0, 1).Format(time.RFC3339)}}
 	// What a route is asked with, and what of the tasks its answer holds.
 	type request struct{ query, holds string }
 	aboutTasks := map[string]request{
@@ -86,6 +89,7 @@ func TestRoutes_TasksOfAnotherPerson(t *testing.T) {
 		"SearchTasks":         {query: "?q=secret", holds: waiting.String()},
 		"ListSummaries":       {holds: deleted.String()},
 		"ListRoutines":        {holds: routine.String()},
+		"ListRoutineRuns":     {query: "?" + today.Encode(), holds: routine.String()},
 		"GetGraph":            {holds: waiting.String()},
 		"GetUsageStats":       {query: "?days=0", holds: "4711"},
 		"GetStats":            {query: "?days=0", holds: done.String()},
