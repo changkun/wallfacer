@@ -17,7 +17,7 @@ const TESTS = ['run', 'go test ./...', 'Run all tests'];
 const TODAY = [
   {
     id: TASK.signIn, title: 'Sign in with a device code', status: 'done', at: minutesAgo(205), prompt: text('sign-in-prompt'), criteria: text('sign-in-criteria'),
-    tags: ['cli', 'priority:high', 'impact:5'], fields: { spec_source_path: 'specs/api/device-sign-in.md', max_cost_usd: 5 },
+    tags: ['cli', 'priority:high', 'impact:5'], fields: { spec_source_path: 'specs/api/device-sign-in.md', budget: { minutes: 45, cost_usd: 5 } },
     turns: [
       {
         minutes: 26, cost: 1.86, pause: 14, answer: text('sign-in-answer-1'),
@@ -59,7 +59,7 @@ const TODAY = [
   },
   {
     id: TASK.csv, title: 'Export the week as CSV', status: 'waiting', at: minutesAgo(150), prompt: 'Add `tally export`, which prints the hours of this week as CSV: one line for each day and project.\n\nThe hours must be the ones that `tally week` prints.',
-    criteria: '- Names with commas and quotes stay as they are.\n- The hours equal those of `tally week`.', tags: ['reports', 'priority:high', 'impact:4'], fields: { spec_source_path: 'specs/reports/csv-export.md' },
+    criteria: '- Names with commas and quotes stay as they are.\n- The hours equal those of `tally week`.', tags: ['reports', 'priority:high', 'impact:4'], fields: { spec_source_path: 'specs/reports/csv-export.md', budget: { minutes: 45, cost_usd: 5 } },
     files: { 'the week by hand.csv': 'day,project,hours\n2026-03-02,website,3.25\n2026-03-02,"Rail, north",4.50\n2026-03-03,website,6.00\n' },
     turns: [
       {

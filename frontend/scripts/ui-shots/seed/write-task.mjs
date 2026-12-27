@@ -104,8 +104,9 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
   };
 
   const task = {
-    schema_version: 3, id: story.id, title: story.title, prompt: story.prompt, ...(story.criteria && { criteria: story.criteria }), status,
-    session_id: turns.length ? `${story.id.slice(0, 8)}-5d1c-4e0b-9a41-6f2d7c3b8e90` : null, result: null, stop_reason: null, turns: turns.length, timeout: 60,
+    schema_version: 6, id: story.id, title: story.title, prompt: story.prompt, ...(story.criteria && { criteria: story.criteria }), status,
+    session_id: turns.length ? `${story.id.slice(0, 8)}-5d1c-4e0b-9a41-6f2d7c3b8e90` : null, result: null, stop_reason: null, turns: turns.length,
+    worked_ms: turns.reduce((sum, t) => sum + (t.beside ? 0 : t.minutes * 60_000), 0),
     ...story.fields,
     ...(story.tags && { tags: story.tags }), ...(story.fleet && { flow_id: story.fleet }), sandbox: harness,
     position: story.position ?? -1, created_at: story.at, updated_at: story.at,
