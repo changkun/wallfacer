@@ -11,6 +11,7 @@ import { cost, count, dateTime, duration, minutes, percent, tokens } from '../..
 import { specLink } from '../../lib/links';
 import { basename } from '../../lib/paths';
 import { useNow } from '../../lib/useNow';
+import ChatName from '../../chat/ChatName.vue';
 import NoteName from '../../notes/NoteName.vue';
 import { useConfigStore } from '../../stores/config';
 import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
@@ -140,6 +141,7 @@ const reporter = computed(() => {
             <span v-if="task.about.closes && task.status !== 'cancelled'" class="side__line side__quiet">Closes when the work is on the default branch</span>
           </dd></template>
           <template v-if="task.note_id"><dt>Comes from</dt><dd><NoteName :id="task.note_id" /></dd></template>
+          <template v-else-if="task.from_chat"><dt>Comes from</dt><dd><ChatName :id="task.from_chat.chat" /></dd></template>
           <template v-if="task.spec_source_path"><dt>Spec</dt><dd><RouterLink class="link" :to="specLink(task.spec_source_path, specFolder)" :title="task.spec_source_path">{{ task.spec_source_path.split('/').at(-1)?.replace(/\.md$/, '') }}</RouterLink></dd></template>
           <template v-if="tags.length"><dt>Tags</dt><dd><span v-for="t in tags" :key="t.rawTag" class="side__line">{{ t.rawTag }}</span></dd></template>
           <template v-if="reporter"><dt>Written by</dt><dd>{{ reporter }}</dd></template>

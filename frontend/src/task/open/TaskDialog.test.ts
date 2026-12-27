@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
 import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../../tests/page';
+import { aChat } from '../../../tests/chat';
 import { aFile, aKept, drop, keeping, listed } from '../../../tests/files';
 import { settingsWith } from '../../../tests/models';
 import { aTask, toTask } from '../../../tests/task';
 import type { TaskEvent, TaskRecord } from '../../api/types';
+import { useChatStore } from '../../chat/chats';
 import { useConfigStore } from '../../stores/config';
 import { useTaskStore } from '../../stores/tasks';
 import { useDialogStore } from '../../ui/dialog';
@@ -40,14 +42,14 @@ async function open(over: Partial<TaskRecord> = {}, answers: Record<string, unkn
     ...answers,
   });
   const close = vi.fn();
-  await show(defineComponent(() => {
+  const { router } = await show(defineComponent(() => {
     const shown = ref(tab);
     return () => [
       h(TaskDialog, { task: (store.find(task.id) ?? task) as TaskRecord, tab: shown.value, 'onUpdate:tab': (t: string) => { shown.value = t; }, onClose: close }),
       h(TaskDialogs),
     ];
   }), { pinia });
-  return { server, close, task };
+  return { server, close, task, router };
 }
 
 describe('the open task', () => {
@@ -71,6 +73,20 @@ describe('the open task', () => {
     document.body.replaceChildren();
     await open({ note_id: 'n1' }, { 'GET /notes/n1': new Refusal(404, 'There is no such note.') });
     expect(fact('Comes from')).toBe('A note that was deleted');
+  });
+
+  it('names the chat that it comes from, and opens it', async () => {
+    const chats = { 'GET /agent/sessions': { threads: [aChat('a'), aChat('b', 'What to do next')], active_id: 'a', busy_thread_id: '' } };
+    const { router } = await open({ from_chat: { chat: 'b', proposal: 'p' } }, chats);
+    expect(fact('Comes from')).toBe('What to do next');
+    await press('What to do next');
+    expect(router.currentRoute.value.path).toBe('/chat');
+    expect(useChatStore().open).toBe('b');
+  });
+
+  it('says when the chat that it comes from was deleted', async () => {
+    await open({ from_chat: { chat: 'c', proposal: 'p' } }, { 'GET /agent/sessions': { threads: [], active_id: '', busy_thread_id: '' } });
+    expect(fact('Comes from')).toBe('A chat that was deleted');
   });
 
   it('links to the issue that it resolves, and to the error that it repairs', async () => {
