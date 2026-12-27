@@ -4019,6 +4019,8 @@ export interface WorkspaceList {
   workspaces: WorkspaceRecord[] | null;
   /** whether POST /api/workspaces/pick-folder can open a window */
   folder_window: boolean;
+  /** the repository in which the person started the server */
+  started_in?: string;
 }
 
 /** workspaceDTO is a workspace as the console sees it. */

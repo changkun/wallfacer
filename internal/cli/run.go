@@ -47,6 +47,7 @@ func RunServer(configDir string, args []string, vueDist, docsFS fs.FS) {
 
 	warnWithoutAccount(*envFile)
 
+	startedIn, _ := os.Getwd() // without it no folder is proposed on the first page
 	sc, err := edge.Start(configDir, edge.ServerConfig{
 		LogFormat: *logFormat,
 		Addr:      *addr,
@@ -54,6 +55,7 @@ func RunServer(configDir string, args []string, vueDist, docsFS fs.FS) {
 		EnvFile:   *envFile,
 		Version:   Version,
 		Awake:     awake.NewKeeper(awake.System),
+		StartedIn: startedIn,
 	}, vueDist, docsFS)
 	if err != nil {
 		logger.Fatal(err.Error())

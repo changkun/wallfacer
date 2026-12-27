@@ -26,6 +26,7 @@ type ServerConfig struct {
 	EnvFile   string
 	Version   string        // of this program, empty in a development build
 	Awake     *awake.Keeper // keeps the computer awake; nil for one that nothing keeps awake
+	StartedIn string        // the folder that the person was in, empty when it is not known
 }
 
 // ServerComponents holds the initialized server components returned by Start.

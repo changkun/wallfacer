@@ -16,6 +16,8 @@ type Host interface {
 	// FolderWindow reports whether the person who sends r can choose a folder in
 	// a window of the operating system.
 	FolderWindow(r *http.Request) bool
+	// StartedIn is the repository in which the person started wallfacer, or empty.
+	StartedIn() string
 	// HasCommentServer reports whether there is a server over which people share
 	// comments on specs.
 	HasCommentServer() bool
@@ -48,6 +50,7 @@ type noHost struct{}
 
 func (noHost) SignIn() SignIn                  { return SignIn{} }
 func (noHost) FolderWindow(*http.Request) bool { return false }
+func (noHost) StartedIn() string               { return "" }
 func (noHost) HasCommentServer() bool          { return false }
 func (noHost) CannotRead(string) bool          { return false }
 func (noHost) Awake() bool                     { return false }

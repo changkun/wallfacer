@@ -224,7 +224,8 @@ func (h *Handler) visibleWorkspace(r *http.Request, id string) (workspace.Worksp
 //ts:export WorkspaceList
 type workspaceList struct {
 	Workspaces   []workspaceDTO `json:"workspaces"`
-	FolderWindow bool           `json:"folder_window"` // whether POST /api/workspaces/pick-folder can open a window
+	FolderWindow bool           `json:"folder_window"`        // whether POST /api/workspaces/pick-folder can open a window
+	StartedIn    string         `json:"started_in,omitempty"` // the repository in which the person started the server
 }
 
 // ListWorkspaces returns the workspaces that the caller may see.
@@ -238,7 +239,7 @@ func (h *Handler) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
 	for _, ws := range list {
 		out = append(out, h.workspaceDTO(r, ws))
 	}
-	httpjson.Write(w, http.StatusOK, workspaceList{Workspaces: out, FolderWindow: h.host.FolderWindow(r)})
+	httpjson.Write(w, http.StatusOK, workspaceList{Workspaces: out, FolderWindow: h.host.FolderWindow(r), StartedIn: h.host.StartedIn()})
 }
 
 // CreateWorkspace creates a workspace that belongs to the caller. It does not

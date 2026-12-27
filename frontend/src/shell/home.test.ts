@@ -19,8 +19,8 @@ async function open(address: string) {
 beforeEach(() => localStorage.clear());
 
 describe('the bare address', () => {
-  it('leads to the board on the first visit', async () => {
-    expect((await open('/')).currentRoute.value.path).toBe('/board');
+  it('leads to the chat on the first visit', async () => {
+    expect((await open('/')).currentRoute.value.path).toBe('/chat');
   });
 
   it('leads to the page the person left, with what was open on it', async () => {
@@ -35,7 +35,7 @@ describe('the bare address', () => {
 
   it('is never where an unknown page is remembered', async () => {
     await open('/nope');
-    expect((await open('/')).currentRoute.value.path).toBe('/board');
+    expect((await open('/')).currentRoute.value.path).toBe('/chat');
   });
 });
 

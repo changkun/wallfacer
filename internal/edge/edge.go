@@ -5,6 +5,10 @@ package edge
 
 import (
 	"net/http"
+	"os"
+	"path/filepath"
+
+	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/awake"
 	"latere.ai/x/wallfacer/internal/calendar"
@@ -30,6 +34,8 @@ type Edge struct {
 	backups backupRoutes
 	// awake is of the computer. Start names it when there is one to keep awake.
 	awake *awake.Keeper
+	// startedIn is the repository in which the person started the server, or empty.
+	startedIn string
 }
 
 // New puts the edge around the core. It has no sign-in and no server to share
@@ -55,6 +61,26 @@ func (e *Edge) SignIn() handler.SignIn {
 // FolderWindow reports whether PickFolder can open a window for the person who
 // sends r.
 func (e *Edge) FolderWindow(r *http.Request) bool { return folderWindow(r) != nil }
+
+// StartedIn is the repository in which the person started the server, or empty.
+func (e *Edge) StartedIn() string { return e.startedIn }
+
+// repositoryAt is the repository that a folder lies in, or empty when there is none. A home
+// folder that is one, as some people keep theirs, is not what somebody works on.
+func repositoryAt(folder string) string {
+	if folder == "" {
+		return ""
+	}
+	out, err := cmdexec.Git(folder, "rev-parse", "--show-toplevel").Output()
+	if err != nil {
+		return ""
+	}
+	root := filepath.FromSlash(out)
+	if home, err := os.UserHomeDir(); err == nil && root == filepath.Clean(home) {
+		return ""
+	}
+	return root
+}
 
 // HasCommentServer reports whether there is a comment server.
 func (e *Edge) HasCommentServer() bool { return e.sharing.HasServer() }

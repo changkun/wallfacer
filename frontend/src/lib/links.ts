@@ -10,6 +10,8 @@ export function taskLink(id: string, tab?: string): RouteLocationPathRaw {
   return { path: BOARD, query: tab ? { task: id, tab } : { task: id } };
 }
 
+export const CHAT = '/chat';
+
 export const PLAN = '/plan';
 
 /**

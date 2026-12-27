@@ -8,7 +8,7 @@ import { useTaskStore } from './tasks';
 import { useUiStore } from './ui';
 import { onReturn } from '../lib/connection';
 import { workspaceLabel, workspaceNames } from '../lib/workspaceName';
-import type { TaskCounts, Workspace, WorkspaceState } from '../api/types';
+import type { TaskCounts, Workspace, WorkspaceList, WorkspaceState } from '../api/types';
 import type { AppProgram, PickedFolder, Shipping } from '../api/types.gen';
 
 export const useWorkspacesStore = defineStore('workspaces', () => {
@@ -22,6 +22,8 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
   const error = ref<string | null>(null);
   /** Whether the server can open the folder window of the system for this browser. */
   const folderWindow = ref(true);
+  /** The repository that the person started Wallfacer in, or ''. */
+  const startedIn = ref('');
   /** The tasks at work and waiting, also in workspaces that no tab shows. One without any is left out. */
   const counts = ref<TaskCounts[]>([]);
 
@@ -54,10 +56,10 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     loading.value = true;
     error.value = null;
     try {
-      const resp = await api<{ workspaces: Workspace[]; folder_window: boolean }>(
-        'GET', '/api/workspaces');
+      const resp = await api<WorkspaceList>('GET', '/api/workspaces');
       workspaces.value = resp.workspaces ?? [];
       folderWindow.value = resp.folder_window;
+      startedIn.value = resp.started_in ?? '';
       loaded.value = true;
     } catch (e) {
       setError(e);
@@ -151,7 +153,7 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
   }
 
   return {
-    workspaces, loaded, activeId, isActive, loading, error, counts, activeName, nameOf, partsOf, folderWindow,
+    workspaces, loaded, activeId, isActive, loading, error, counts, activeName, nameOf, partsOf, folderWindow, startedIn,
     list, update, put, remove, activate, openNext, openFolder, pickFolder,
   };
 });

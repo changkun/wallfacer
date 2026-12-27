@@ -27,7 +27,11 @@ beforeEach(() => {
   useWorkspacesStore().workspaces = [...all];
 });
 const showMenu = () => show(WorkspaceMenu, { pinia, props: { collapsed: false } });
-const openMenu = async () => { await showMenu(); await press(/^Workspace: app/); };
+const openMenu = async () => {
+  const page = await showMenu();
+  await press(/^Workspace: app/);
+  return page;
+};
 const field = () => document.querySelector<HTMLInputElement>('[role="combobox"]')!;
 const rows = () => [...document.querySelectorAll('[role="option"]')].map(wordsOf);
 const selected = () => wordsOf(document.querySelector('[aria-selected="true"]')!);
@@ -96,13 +100,24 @@ describe('the menu of workspaces', () => {
 
   it('opens the folder of a path that is typed', async () => {
     const server = serve({ ...list(true), 'POST /api/workspaces/open': opened, 'GET /tasks': [] });
-    await openMenu();
+    const { router } = await openMenu();
     await fill(field(), ' ~/new ');
     expect(selected()).toBe('Open ~/new');
     await key(field(), 'Enter');
     expect(server.sent('POST /api/workspaces/open')).toEqual([{ path: '~/new' }]);
     expect(useWorkspacesStore().activeId).toBe('new');
     expect(isOpen()).toBe(false);
+    // Its board has nothing on it.
+    expect(router.currentRoute.value.path).toBe('/chat');
+  });
+
+  it('stays on the page when the folder has a workspace already', async () => {
+    serve({ ...list(true), 'POST /api/workspaces/open': aWorkspace('two', all[1].folders), 'GET /tasks': [] });
+    const { router } = await openMenu();
+    await fill(field(), '/Users/me/work/shop');
+    await key(field(), 'Enter');
+    expect(useWorkspacesStore().activeId).toBe('two');
+    expect(router.currentRoute.value.path).toBe('/board');
   });
 
   it('says below the field what is wrong with a path, until it is changed', async () => {
@@ -186,6 +201,21 @@ describe('the first page', () => {
     await press('Open a folder…');
     expect(server.sent('POST /api/workspaces/open')).toEqual([{ path: '/Users/me/new' }]);
     expect(useWorkspacesStore().activeId).toBe('new');
+  });
+
+  it('offers the repository that Wallfacer was started in, unless it has a workspace', async () => {
+    const store = useWorkspacesStore();
+    store.workspaces = [];
+    store.startedIn = '/Users/me/new';
+    const server = serve({ 'POST /api/workspaces/open': opened, 'GET /tasks': [] });
+    const { router } = await show(FirstRunPage, { pinia });
+    expect(control('Open another folder…')).toBeTruthy();
+    await press('Open ~/new');
+    expect(server.sent('POST /api/workspaces/open')).toEqual([{ path: '/Users/me/new' }]);
+    expect(router.currentRoute.value.path).toBe('/chat');
+    store.workspaces = [opened.workspace as Workspace];
+    await settle();
+    expect(() => control('Open ~/new')).toThrow();
   });
 
   it('opens a path that is typed, or says what is wrong with it', async () => {

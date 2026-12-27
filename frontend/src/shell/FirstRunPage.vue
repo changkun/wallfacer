@@ -1,15 +1,22 @@
 <script setup lang="ts">
 // Stands in for a page that needs a workspace while none is open: the first
 // time, and after the open one was deleted.
+import { computed } from 'vue';
 import { useAction } from '../ui/action';
 import { shortPath } from '../lib/workspaceName';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
+import AppIcon from '../ui/AppIcon.vue';
 import FolderChooser from './FolderChooser.vue';
 import WorkspacesProblem from './WorkspacesProblem.vue';
+import { useOpenFolder } from './openFolder';
 
 const ui = useUiStore();
 const workspaces = useWorkspacesStore();
+const openFolder = useOpenFolder();
+/** The folder that Wallfacer was started in, unless it is among the workspaces. */
+const here = computed(() => (workspaces.workspaces.some((w) => w.folders.includes(workspaces.startedIn)) ? '' : workspaces.startedIn));
+const openingHere = useAction(() => openFolder(here.value), { failed: 'The folder was not opened.' });
 const opening = useAction((id: string) => workspaces.activate(id), { failed: 'The workspace was not opened.' });
 
 function open(id: string, folders: string[]) {
@@ -21,8 +28,10 @@ function open(id: string, folders: string[]) {
 <template>
   <main class="first-run">
     <h1>Which folder should the agents work in?</h1>
-    <p>Choose your project. It becomes a workspace with its own board. You can add more folders and more workspaces later.</p>
-    <FolderChooser primary label="Open a folder…" verb="Open" failed="The folder was not opened." :use="workspaces.openFolder" />
+    <button v-if="here" type="button" class="btn lg first-run-here" :disabled="openingHere.busy()" :title="here" @click="openingHere.run()">
+      <AppIcon name="folder" :size="16" /><span>Open{{ ' ' }}</span><span class="path-line">{{ shortPath(here) }}</span>
+    </button>
+    <FolderChooser :primary="!here" :label="here ? 'Open another folder…' : 'Open a folder…'" verb="Open" failed="The folder was not opened." :use="openFolder" />
 
     <WorkspacesProblem />
     <template v-if="workspaces.workspaces.length">
@@ -69,6 +78,10 @@ function open(id: string, folders: string[]) {
   margin: 0;
   line-height: 1.5;
   color: var(--ink-2);
+}
+.first-run-here {
+  align-self: flex-start;
+  max-width: 100%;
 }
 .first-run-row {
   width: 100%;

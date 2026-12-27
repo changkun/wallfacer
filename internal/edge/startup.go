@@ -123,6 +123,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	if cfg.Awake != nil {
 		e.awake = cfg.Awake
 	}
+	e.startedIn = repositoryAt(cfg.StartedIn)
 	e.account = signIn.routes()
 	e.calendars = connected
 	e.speech = speechRoutes{choice}

@@ -18,6 +18,7 @@ import { useWorkspacesStore } from '../stores/workspaces';
 import WorkspaceInitial from './WorkspaceInitial.vue';
 import WorkspacesProblem from './WorkspacesProblem.vue';
 import { useFolderChoice } from './useFolderChoice';
+import { useOpenFolder } from './openFolder';
 
 const emit = defineEmits<{ close: [] }>();
 
@@ -25,10 +26,11 @@ const tasks = useTaskStore();
 const ui = useUiStore();
 const workspaces = useWorkspacesStore();
 
+const openFolder = useOpenFolder();
 const list = ref<HTMLElement | null>(null);
 const id = useId();
 const { typed, field, choose, enter, busy, error } = useFolderChoice(async (path) => {
-  await workspaces.openFolder(path);
+  await openFolder(path);
   emit('close');
 }, 'The folder was not opened.');
 // The field has to be there first, for a system without a folder window.
