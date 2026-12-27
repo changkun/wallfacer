@@ -93,6 +93,7 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
       programs?: AppProgram[];
       shipping?: Shipping;
       shipping_of?: Record<string, Shipping>;
+      recorded?: boolean;
       notes_hidden?: boolean;
       shown?: boolean;
     },

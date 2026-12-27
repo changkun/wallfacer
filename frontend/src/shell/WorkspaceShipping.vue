@@ -9,9 +9,10 @@ import ShippingOffers from '../shipping/ShippingOffers.vue';
 import ShippingSentence from '../shipping/ShippingSentence.vue';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
+import AppSwitch from '../ui/AppSwitch.vue';
 
-const props = defineProps<{ workspace: Workspace; /** It is the one that this tab shows, whose repositories can be asked. */ open: boolean }>();
-const emit = defineEmits<{ save: [patch: { shipping: Shipping } | { shipping_of: Record<string, Shipping> }] }>();
+const props = defineProps<{ workspace: Workspace; /** It is the one that this tab shows, whose repositories can be asked. */ open: boolean; /** What is being saved. */ busy: (part: string) => boolean }>();
+const emit = defineEmits<{ save: [patch: { shipping: Shipping } | { shipping_of: Record<string, Shipping> } | { recorded: boolean }] }>();
 
 const nameOf = (folder: string) => folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder;
 const own = computed(() => props.workspace.folders.filter((f) => props.workspace.shipping_of?.[f]));
@@ -42,11 +43,25 @@ function follow(folder: string) {
     v-if="workspace.folders.length > 1 && others.length" label="Different for a repository" align="start" button-class="btn quiet choices__add" :items="others"
     @select="set($event, workspace.shipping)"
   ><AppIcon name="add" :size="14" /> Different for a repository</AppMenu>
+  <div class="card choices__record">
+    <div class="row">
+      <span class="row-main">
+        <span class="row-title">Commits say who accepted the work</span>
+        <span class="row-help">With the task, and what had tested and reviewed it. Everybody who can read the repository sees it.</span>
+      </span>
+      <span class="row-end">
+        <AppSwitch :on="workspace.recorded" label="Commits say who accepted the work" hide-label :busy="busy('recorded')" @change="emit('save', { recorded: $event })" />
+      </span>
+    </div>
+  </div>
 </template>
 
 <style scoped>
 .choices {
   padding: 8px 12px;
+}
+.choices__record {
+  margin-top: 8px;
 }
 .choices__own {
   display: grid;

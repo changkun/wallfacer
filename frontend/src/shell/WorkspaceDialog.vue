@@ -124,7 +124,7 @@ async function remove() {
         <h3 class="workspace-heading">How the app starts</h3>
         <WorkspacePrograms :workspace="workspace" :save="(programs) => workspaces.update(workspace!.id, { programs })" />
         <h3 class="workspace-heading">Shipping</h3>
-        <WorkspaceShipping :workspace="workspace" :open="workspaces.isActive(workspace.id)" @save="save" />
+        <WorkspaceShipping :workspace="workspace" :open="workspaces.isActive(workspace.id)" :busy="saving.busy" @save="save" />
       </template>
     </template>
     <template #foot>
