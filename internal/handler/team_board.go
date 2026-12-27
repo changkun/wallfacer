@@ -58,8 +58,10 @@ func (b *Board) followTeam() {
 	}
 	stored, changes := b.store.SubscribeWake()
 	heard, news := b.boards.news.SubscribeWake()
+	told, others := b.boards.changed.SubscribeWake() // rings for the projects
 	b.watchers.Go(func() {
 		defer b.store.UnsubscribeWake(stored)
+		defer b.boards.changed.UnsubscribeWake(told)
 		defer b.boards.news.UnsubscribeWake(heard)
 		tick := time.NewTicker(constants.TeamBoardInterval)
 		defer tick.Stop()
@@ -75,6 +77,8 @@ func (b *Board) followTeam() {
 			case <-b.open.Done():
 				return
 			case <-changes:
+				ask = false
+			case <-others:
 				ask = false
 			case <-news:
 				ask = true
@@ -100,6 +104,8 @@ func (b *Board) syncTeam(ctx context.Context, d *desk.Desk, ask bool) {
 type teamSide struct{ *Board }
 
 var _ desk.Workspace = teamSide{}
+
+func (s teamSide) Repositories() map[string]string { return repositoriesOf(s.Folders()) }
 
 func (s teamSide) Stands(ctx context.Context, t *store.Task) teamboard.Standing {
 	return s.standing(ctx, t, time.Now())

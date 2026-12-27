@@ -19,6 +19,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/project"
 	"latere.ai/x/wallfacer/internal/server/servertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -36,12 +37,15 @@ type computer struct {
 	at    *client.Client
 	tasks *store.Store
 
-	joined bool
-	work   []teamboard.Work // of the task that began last
-	letGo  []string         // the prompts of the tasks that are somebody else's now
-	told   int
-	broken error // why no task can begin here
-	begins func()
+	joined  bool
+	work    []teamboard.Work // of the task that began last
+	letGo   []string         // the prompts of the tasks that are somebody else's now
+	told    int
+	broken  error // why no task can begin here
+	begins  func()
+	places  map[string]string // the folders of the workspace by their repositories
+	located int               // how often that was asked
+	shown   []project.Project // when there was news last
 }
 
 func (c *computer) Stands(_ context.Context, t *store.Task) teamboard.Standing {
@@ -79,7 +83,15 @@ func (c *computer) LetGo(ctx context.Context, t *store.Task, handedOver bool) er
 	return nil
 }
 
-func (c *computer) Changed() { c.told++ }
+func (c *computer) Changed() {
+	c.told++
+	c.shown, _ = c.tasks.Projects().List()
+}
+
+func (c *computer) Repositories() map[string]string {
+	c.located++
+	return c.places
+}
 
 // office is a team of Ada and Bob, who see the board "App". Each has a computer.
 type office struct {
@@ -741,13 +753,21 @@ func TestMoveAndSay(t *testing.T) {
 	}
 }
 
+// servesFrom returns the address at which do answers during the test.
+func servesFrom(t *testing.T, do http.HandlerFunc) string {
+	t.Helper()
+	server := httptest.NewServer(do)
+	t.Cleanup(server.Close)
+	return server.URL
+}
+
 // sees has the computer look at a board that is what view says, whatever happens to it, and
 // returns what else the server was asked.
 func (c *computer) sees(view func() teamboard.View) (*desk.Desk, func() []string) {
 	c.t.Helper()
 	var mu sync.Mutex
 	var asked []string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	address := servesFrom(c.t, func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
 		if r.Method != http.MethodGet {
@@ -755,9 +775,8 @@ func (c *computer) sees(view func() teamboard.View) (*desk.Desk, func() []string
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.MarshalWrite(w, view(), jsonopt.Write)
-	}))
-	c.t.Cleanup(server.Close)
-	at := client.New(func() (joining.Server, string, bool) { return joining.Server(server.URL), "token", true })
+	})
+	at := client.New(func() (joining.Server, string, bool) { return joining.Server(address), "token", true })
 	return desk.New("board", at, c.tasks, c), func() []string {
 		mu.Lock()
 		defer mu.Unlock()
@@ -775,7 +794,9 @@ func TestATaskThatWasOverLongAgoGoesOn(t *testing.T) {
 	o.hers.ok(o.hers.tasks.SetShared(t.Context(), mine.ID, &store.Shared{Board: "board", ID: id, Version: 1, Files: map[string]bool{file: true}}))
 	card := teamboard.Task{ID: id, Title: "Work", Owner: "ada", Carried: teamboard.Here, Version: 1, Status: teamboard.Done, Leaves: time.Now().Add(-time.Second)}
 	revision := int64(2)
-	d, asked := o.hers.sees(func() teamboard.View { return teamboard.View{Revision: revision, Whole: true, You: "ada", Tasks: []teamboard.Task{card}} })
+	d, asked := o.hers.sees(func() teamboard.View {
+		return teamboard.View{Revision: revision, Whole: true, You: "ada", Tasks: []teamboard.Task{card}}
+	})
 
 	o.hers.stands(mine.ID, store.TaskStatusDone)
 	o.hers.ok(d.Sync(t.Context(), true))

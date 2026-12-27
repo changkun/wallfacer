@@ -70,10 +70,12 @@ type round struct {
 	left  map[string]*store.Task // those that somebody else had last
 	all   []store.Task           // every task here
 	did   bool
+
+	projects []teamboard.Project // those of the board
 }
 
 func (d *Desk) compare(ctx context.Context) (did bool, err error) {
-	state, me, cards := d.now()
+	state, view, cards := d.now()
 	if state != Here {
 		return false, nil
 	}
@@ -81,8 +83,8 @@ func (d *Desk) compare(ctx context.Context) (did bool, err error) {
 	if err != nil {
 		return false, err
 	}
-	r.me, r.cards = me, cards
-	for _, step := range []func(context.Context) error{r.takeUp, r.goAlong, r.publish, r.order} {
+	r.me, r.cards, r.projects = view.You, cards, view.Projects
+	for _, step := range []func(context.Context) error{r.sameProjects, r.takeUp, r.goAlong, r.publish, r.order} {
 		if err := step(ctx); err != nil {
 			return r.did, err
 		}
@@ -114,7 +116,7 @@ func (d *Desk) gather(ctx context.Context) (*round, error) {
 	return r, nil
 }
 
-// try does something about one task. A server that does not go along with it is not asked
+// try does something about one task or project. A server that does not go along with it is not asked
 // again at once, and stops nothing else. A server that is away does.
 func (r *round) try(ctx context.Context, id string, do func() error) error {
 	if r.refused[id] {

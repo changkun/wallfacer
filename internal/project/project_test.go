@@ -127,6 +127,32 @@ func TestRefused(t *testing.T) {
 	}
 }
 
+// TestTake checks that what others have made of a project replaces only what was read here.
+func TestTake(t *testing.T) {
+	f := project.Of(t.TempDir())
+	reports := create(t, f, "Reports")
+	theirs := reports
+	theirs.Name = "Statistics"
+	if err := f.Take(&reports, theirs); err != nil {
+		t.Fatal(err)
+	}
+	other := project.Project{ID: "other", Name: "Statistics"}
+	if err := f.Take(nil, other); err != nil {
+		t.Fatalf("one of others with a name that is here: %v", err)
+	}
+	if got := named(t, f); !slices.Equal(got, []string{"General", "Statistics", "Statistics"}) {
+		t.Errorf("the projects are %q", got)
+	}
+	for what, was := range map[string]*project.Project{"changed since": &reports, "made since": nil} {
+		if err := f.Take(was, reports); !errors.Is(err, project.ErrChanged) {
+			t.Errorf("a project that was %s: %v", what, err)
+		}
+	}
+	if err := f.Take(&other, project.Project{ID: "gone"}); !errors.Is(err, project.ErrChanged) {
+		t.Errorf("a project that is not there any more: %v", err)
+	}
+}
+
 // TestUnreadable checks that a file that cannot be read stays as it is.
 func TestUnreadable(t *testing.T) {
 	data := t.TempDir()

@@ -13,6 +13,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -44,6 +45,7 @@ var (
 	ErrGoal     = errors.New("the goal is too long")
 	ErrTaken    = errors.New("another project has this name")
 	ErrFirst    = errors.New("the first project of a workspace stays open")
+	ErrChanged  = errors.New("the project was changed in the meantime")
 )
 
 // A Project is one goal in a workspace.
@@ -99,6 +101,12 @@ func (f Folder) List() ([]Project, error) {
 
 func isFirst(p Project) bool { return p.ID == First }
 
+// IsUntouched reports whether nobody has said anything about the project, which is the first
+// one of a workspace.
+func (p Project) IsUntouched() bool {
+	return isFirst(p) && p.Name == firstName && p.Goal == "" && len(p.Specs) == 0
+}
+
 func inOrder(a, b Project) int {
 	rank := func(p Project) int {
 		switch {
@@ -152,6 +160,23 @@ func (f Folder) Change(id string, c Change) (Project, error) {
 		return all, err
 	})
 	return changed, err
+}
+
+// Take has a project be what others have made of it, unless somebody has changed it since it
+// was read as was, which is nil when it was not there. Two can have the same name then: nobody
+// could know of both.
+func (f Folder) Take(was *Project, now Project) error {
+	return f.change(func(all []Project) ([]Project, error) {
+		i := indexOf(all, now.ID)
+		if i < 0 && was == nil {
+			return append(all, now), nil
+		}
+		if i < 0 || was == nil || !reflect.DeepEqual(all[i], *was) {
+			return nil, ErrChanged
+		}
+		all[i] = now
+		return all, nil
+	})
 }
 
 // change writes what do makes of the projects, unless it refuses.

@@ -35,6 +35,7 @@ type Desk struct {
 	step    sync.Mutex      // held while the sides are compared
 	over    bool            // the workspace does not show the board any more
 	refused map[string]bool // the tasks with which the server did not go along, until it is asked again
+	settled settled
 
 	mu       sync.Mutex
 	state    State
@@ -63,6 +64,9 @@ type Workspace interface {
 	// LetGo ends the work on a task that is somebody else's now. What was done here is
 	// needed no more when it was handed over.
 	LetGo(ctx context.Context, t *store.Task, handedOver bool) error
+	// Repositories returns the folders of the workspace, each by the repository that it is a
+	// clone of.
+	Repositories() map[string]string
 	// Changed is called when there is something new on the board.
 	Changed()
 }
@@ -132,6 +136,18 @@ func (d *Desk) Person(id string) string {
 		}
 	}
 	return ""
+}
+
+// Open returns the IDs of the tasks of a project that are not over.
+func (d *Desk) Open(project string) (ids []string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for id, c := range d.cards {
+		if c.Project == project && !c.Gone && !c.IsOver() {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }
 
 // WaitsForOthers reports whether a task of somebody else has to be over before this one can
@@ -313,8 +329,8 @@ func (d *Desk) take(v teamboard.View, err error) (news bool) {
 
 func samePeople(a, b teamboard.View) bool { return slices.Equal(a.People, b.People) }
 
-// now returns the board as it is known, and who the person is there.
-func (d *Desk) now() (state State, you string, cards map[string]teamboard.Task) {
+// now returns the board as it is known, with its tasks by their IDs.
+func (d *Desk) now() (state State, view teamboard.View, cards map[string]teamboard.Task) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	cards = maps.Collect(func(yield func(string, teamboard.Task) bool) {
@@ -324,5 +340,5 @@ func (d *Desk) now() (state State, you string, cards map[string]teamboard.Task) 
 			}
 		}
 	})
-	return d.state, d.view.You, cards
+	return d.state, d.view, cards
 }
