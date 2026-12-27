@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/teamboard"
 
@@ -120,7 +121,7 @@ func (b bell) ring() {
 }
 
 // hearNotice rings the bell for a notice of the server, see [teamboard.Notice].
-func hearNotice(frame []byte, news, shared bell) {
+func hearNotice(frame []byte, news, shared, ruled bell) {
 	env, err := coordinator.DecodeEnvelope(frame)
 	if err != nil {
 		return
@@ -130,6 +131,8 @@ func hearNotice(frame []byte, news, shared bell) {
 		news.ring()
 	case teamboard.FrameKeys:
 		shared.ring()
+	case rules.FrameRules:
+		ruled.ring()
 	}
 }
 

@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/joining"
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 )
 
@@ -140,6 +141,23 @@ func TestAccount_WhenTheAnswerBreaksOff(t *testing.T) {
 	})
 	if account, err := cut.Account(t.Context(), "t-1"); err == nil {
 		t.Errorf("got %+v, %v", account, err)
+	}
+}
+
+func TestRules_OfTheOrganization(t *testing.T) {
+	for name, tt := range map[string]struct {
+		answer http.HandlerFunc
+		number int64
+		err    error
+	}{
+		"some":                      {says(http.StatusOK, `{"number":3,"organization":"Acme","owner":true,"rules":{"land":"pull"}}`), 3, nil},
+		"a server before there was": {says(http.StatusNotFound, `{"error":{"code":"unknown_endpoint","message":"This server has no such endpoint."}}`), 0, nil},
+		"a computer that is gone":   {says(http.StatusUnauthorized, `{"error":{"code":"edge_token_invalid","message":"This computer is no longer connected."}}`), 0, ErrGone},
+	} {
+		got, ok, err := answering(t, tt.answer).Rules(t.Context(), "t-1", rules.Report{Number: 2, Version: "v1"})
+		if !errors.Is(err, tt.err) || got.Number != tt.number || ok != (tt.number > 0) {
+			t.Errorf("%s: %+v, %v, %v", name, got, ok, err)
+		}
 	}
 }
 

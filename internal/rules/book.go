@@ -41,6 +41,9 @@ type held struct {
 // Open reads the book at path. joined returns the ID that this computer has at the server
 // that it has joined, and "" when it has joined none. Rules that were given to it under
 // another one do not hold any more.
+//
+// With an error the book is there all the same, and empty until the server gives the rules
+// again.
 func Open(path string, joined func() string) (*Book, error) {
 	b := &Book{path: path, joined: joined}
 	text, err := os.ReadFile(path)
@@ -51,7 +54,8 @@ func Open(path string, joined func() string) (*Book, error) {
 		err = json.Unmarshal(text, &b.held, jsonopt.Read)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read the rules of the organization: %w", err)
+		b.held = held{}
+		return b, fmt.Errorf("read the rules of the organization: %w", err)
 	}
 	return b, nil
 }
@@ -88,6 +92,21 @@ func (b *Book) Take(computer string, given Given) (bool, error) {
 		return false, fmt.Errorf("keep the rules of the organization: %w", err)
 	}
 	b.held = now
+	return true, nil
+}
+
+// Leave forgets the rules, for a computer that has left its server. It reports whether there
+// were any.
+func (b *Book) Leave() (bool, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.held.Computer == "" {
+		return false, nil
+	}
+	if err := os.Remove(b.path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return false, fmt.Errorf("forget the rules of the organization: %w", err)
+	}
+	b.held = held{}
 	return true, nil
 }
 

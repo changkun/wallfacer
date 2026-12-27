@@ -121,8 +121,21 @@ func TestBook_OnTheDisk(t *testing.T) {
 	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := rules.Open(path, func() string { return "c1" }); err == nil {
+	broken, err := rules.Open(path, func() string { return "c1" })
+	if err == nil {
 		t.Error("a broken file has no rules, and nobody hears of it")
+	}
+	if changed, err := broken.Take("c1", rules.Given{Number: 1}); !changed || err != nil {
+		t.Errorf("the rules that are given again: %v, %v", changed, err)
+	}
+	if changed, err := broken.Leave(); !changed || err != nil {
+		t.Errorf("the computer leaves its server: %v, %v", changed, err)
+	}
+	if again := open(t, path, func() string { return "c1" }); again.Given().Number != 0 {
+		t.Error("the rules are still there")
+	}
+	if changed, err := broken.Leave(); changed || err != nil {
+		t.Errorf("there was nothing to forget: %v, %v", changed, err)
 	}
 	b := open(t, filepath.Join(t.TempDir(), "gone", "rules.json"), func() string { return "c1" })
 	if _, err := b.Take("c1", rules.Given{Rules: rules.Rules{LookAt: look.Paths{"db/"}}}); err == nil {

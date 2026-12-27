@@ -98,13 +98,13 @@ func loadOptIn(path, configured string) bool {
 // opt-in. The connector always runs, and dials nothing unless there is a server
 // with a login and the user has not opted out: any of these can come while the
 // program runs. loop runs what works until ctx ends.
-func startCoordination(ctx context.Context, loop func(func(context.Context)), h *handler.Handler, configDir, envFile, version string, wsMgr *workspace.Manager, a account, settings serverSettings) *coordinationGate {
+func startCoordination(ctx context.Context, loop func(func(context.Context)), h *handler.Handler, configDir, version string, wsMgr *workspace.Manager, a account, member membership, settings serverSettings) *coordinationGate {
 	relay := handler.NewCommentRelay()
 	h.SetCommentRelay(relay)
 	gate := &coordinationGate{
 		path: filepath.Join(configDir, "coordination-opt-in"),
 		servers: commentServers{
-			joined:     &joinedServer{kept: joining.In(envFile)},
+			joined:     member.server,
 			configured: settings.lookup("WALLFACER_COORDINATION_URL"),
 			latere:     latereToken(ctx, a),
 		},
@@ -118,6 +118,7 @@ func startCoordination(ctx context.Context, loop func(func(context.Context)), h 
 	}
 	gate.reads = &readable{workspaces: wsMgr.ListWorkspaces, ask: boardkey.Find}
 	begun, begunToRead, news, shared := make(bell, 1), make(bell, 1), make(bell, 1), make(bell, 1)
+	ruled := make(bell, 1) // there may be other rules, or another server that has them
 	var connector *client.Connector
 	connector = client.NewConnector(client.Config{
 		Access:   gate.servers.access,
@@ -128,12 +129,16 @@ func startCoordination(ctx context.Context, loop func(func(context.Context)), h 
 		OnInbound: func(frame []byte) {
 			relay.HandleInbound(frame)
 			hearRemark(ctx, h, connector.Send, frame)
-			hearNotice(frame, news, shared)
+			hearNotice(frame, news, shared, ruled)
 		},
-		Forget: relay.Forget,
+		Forget: func() {
+			relay.Forget()
+			ruled.ring()
+		},
 		OnConnect: func() {
 			begun.ring()
 			begunToRead.ring()
+			ruled.ring()
 		},
 		Logger: logger.Main,
 	})
@@ -154,6 +159,7 @@ func startCoordination(ctx context.Context, loop func(func(context.Context)), h 
 	})
 	h.SetTeam(ctx, teamOver(gate, connector, begun, news))
 	loop(connector.Run)
+	loop((&ruleKeeper{gate, member.rules, version, h.RulesChanged}).follow(ruled))
 	loop(func(ctx context.Context) {
 		id, changes := wsMgr.Subscribe()
 		defer wsMgr.Unsubscribe(id)

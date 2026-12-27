@@ -34,6 +34,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 	"latere.ai/x/wallfacer/internal/prompts"
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/speech"
@@ -74,7 +75,8 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	}
 	reg := metrics.NewRegistry()
 	connection := newGitHub(cfg.EnvFile)
-	r, err := newRunner(configDir, cfg.EnvFile, settings.Config, wsMgr, connection, reg)
+	member := openMembership(configDir, cfg.EnvFile)
+	r, err := newRunner(configDir, cfg.EnvFile, settings.Config, wsMgr, connection, member.rules, reg)
 	if err != nil {
 		return nil, err
 	}
@@ -103,6 +105,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	h.SetVersion(cmp.Or(cfg.Version, "dev"))
 	h.SetTombstoneRetention(tombstoneRetentionDays())
 	h.SetGitHub(connection)
+	h.SetRules(member.rules)
 	choice := speech.New(filepath.Join(configDir, "recording.json"), envconfig.Secret{EnvFile: cfg.EnvFile, Name: speechSecret}, filepath.Join(configDir, "tmp", "speech"))
 	h.SetSpeech(choice)
 	calendarDir := filepath.Join(configDir, "calendars")
@@ -123,7 +126,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	e.backups = backupRoutes{backup.NewKeeper(
 		backup.Place{Config: configDir, Data: cfg.DataDir, EnvFile: cfg.EnvFile}, cmp.Or(cfg.Version, "dev"), e.agenda.tellNoBackup,
 	)}
-	e.sharing = startCoordination(ctx, loop, h, configDir, cfg.EnvFile, cmp.Or(cfg.Version, "dev"), wsMgr, signIn, settings)
+	e.sharing = startCoordination(ctx, loop, h, configDir, cmp.Or(cfg.Version, "dev"), wsMgr, signIn, member, settings)
 
 	// A task that used up its context will not get further on its own, so
 	// starting the next ones would spend the budget without progress.
@@ -274,7 +277,7 @@ func moveAutoPush(envFile string, m *workspace.Manager) error {
 	return retired.Remove(envFile)
 }
 
-func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace.Manager, connection *github.Connection, reg *metrics.Registry) (*runner.Runner, error) {
+func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace.Manager, connection *github.Connection, book *rules.Book, reg *metrics.Registry) (*runner.Runner, error) {
 	worktreesDir, tmpDir := filepath.Join(configDir, "worktrees"), filepath.Join(configDir, "tmp")
 	for _, dir := range []string{worktreesDir, tmpDir} {
 		if err := os.MkdirAll(dir, 0755); err != nil {
@@ -292,6 +295,7 @@ func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace
 		Prompts:          prompts.NewManager(filepath.Join(configDir, "prompts")),
 		WorkspaceManager: wsMgr,
 		Host:             shipping.GitHub{Connection: connection},
+		Rules:            book,
 		Reg:              reg,
 	})
 	return r, nil

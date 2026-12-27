@@ -23,6 +23,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/joining"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 )
 
@@ -131,6 +132,16 @@ func (s Server) Shipping(ctx context.Context, token string) (shipchoice.Shipping
 	// Whoever wrote to the server need not have asked it, so it is looked at here again.
 	proposal, err := answer.Shipping.Proposal()
 	return proposal, err == nil, err
+}
+
+// Rules says which rules the computer with a token has, and returns those that hold now. It
+// is false when the server is one from before there were any.
+func (s Server) Rules(ctx context.Context, token string, says rules.Report) (given rules.Given, ok bool, err error) {
+	err = s.Send(ctx, http.MethodPut, "/api/edge/rules", token, says, &given)
+	if errors.Is(err, ErrNoSignIn) {
+		return rules.Given{}, false, nil
+	}
+	return given, err == nil, err
 }
 
 // Leave takes the computer with a token away from the server. It is no error
