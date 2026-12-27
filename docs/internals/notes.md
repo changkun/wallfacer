@@ -141,7 +141,7 @@ What is planned for an event works on a workspace that nobody may be looking at.
 | `Board.Notes().AddTranscript` | Adds lines to it |
 | `Board.AtEvent` | Does one step of a plan: a brief, a note, a write-up or a task. An agent works in the background, and the person is told when it is done |
 | `Board.heard` | Is told when the sound of a note is in the transcript, or why it is not |
-| `Board.AnswerWithoutTools` | Another text by an agent without tools, for which the caller has collected everything |
+| `Board.withoutTools` | Another text by an agent without tools, for which the caller has collected everything |
 
 ## See Also
 
