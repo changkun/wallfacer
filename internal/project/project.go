@@ -1,0 +1,203 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+// Package project keeps the projects of a workspace. A project is one goal, with everything
+// that is known about it: what belongs to one says so itself, by the ID of the project.
+package project
+
+import (
+	"cmp"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+	"latere.ai/x/pkg/atomicfile"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+)
+
+// First is the ID of the project that every workspace has. It is empty, so what says nothing
+// about its project belongs to it.
+const First = ""
+
+const firstName = "General" // until somebody gives it another one
+
+// The longest name and goal, in characters.
+const (
+	maxName = 80
+	maxGoal = 2000
+)
+
+// The reasons not to change the projects.
+var (
+	ErrNotFound = errors.New("there is no such project")
+	ErrName     = errors.New("a project needs a name of one line, with no more than 80 characters")
+	ErrGoal     = errors.New("the goal is too long")
+	ErrTaken    = errors.New("another project has this name")
+	ErrFirst    = errors.New("the first project of a workspace stays open")
+)
+
+// A Project is one goal in a workspace.
+//
+//ts:export Project
+type Project struct {
+	ID   string `json:"id"` // empty for [First]
+	Name string `json:"name"`
+	// Goal is what should come out of it, for people and for their agents. It can be empty.
+	Goal    string    `json:"goal"`
+	Created time.Time `json:"created,omitzero"`
+	Closed  time.Time `json:"closed,omitzero"` // zero while it is open
+}
+
+// A Change gives a project what is not nil.
+type Change struct {
+	Name   *string `json:"name"`
+	Goal   *string `json:"goal"`
+	Closed *bool   `json:"closed"`
+}
+
+// A Folder has the projects of one workspace. Two of the same folder may be used at once.
+type Folder struct{ dir string }
+
+// Of returns the projects of the workspace whose data are in the folder data.
+func Of(data string) Folder { return Folder{data} }
+
+const file = "projects.json"
+
+// changing makes reading the file and writing it again one step.
+var changing sync.Mutex
+
+// List returns the projects: the first one, then the others by their names, and those that are
+// closed after all that are open. There is always one.
+func (f Folder) List() ([]Project, error) {
+	var kept struct {
+		Projects []Project `json:"projects"`
+	}
+	data, err := os.ReadFile(filepath.Join(f.dir, file))
+	if err == nil {
+		err = json.Unmarshal(data, &kept, jsonopt.Read)
+	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("read the projects: %w", err)
+	}
+	if !slices.ContainsFunc(kept.Projects, isFirst) {
+		kept.Projects = append(kept.Projects, Project{Name: firstName})
+	}
+	slices.SortStableFunc(kept.Projects, inOrder)
+	return kept.Projects, nil
+}
+
+func isFirst(p Project) bool { return p.ID == First }
+
+func inOrder(a, b Project) int {
+	rank := func(p Project) int {
+		switch {
+		case isFirst(p):
+			return 0
+		case p.Closed.IsZero():
+			return 1
+		default:
+			return 2
+		}
+	}
+	return cmp.Or(rank(a)-rank(b), strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)))
+}
+
+// Find returns the project with this ID.
+func (f Folder) Find(id string) (Project, error) {
+	all, err := f.List()
+	if err != nil {
+		return Project{}, err
+	}
+	if i := indexOf(all, id); i >= 0 {
+		return all[i], nil
+	}
+	return Project{}, ErrNotFound
+}
+
+func indexOf(all []Project, id string) int {
+	return slices.IndexFunc(all, func(p Project) bool { return p.ID == id })
+}
+
+// Create makes a project.
+func (f Folder) Create(name, goal string) (Project, error) {
+	made := Project{ID: uuid.NewString(), Created: time.Now().UTC().Truncate(time.Second)}
+	err := f.change(func(all []Project) ([]Project, error) {
+		err := made.take(Change{Name: &name, Goal: &goal}, all)
+		return append(all, made), err
+	})
+	return made, err
+}
+
+// Change changes a project and returns what it has become.
+func (f Folder) Change(id string, c Change) (Project, error) {
+	var changed Project
+	err := f.change(func(all []Project) ([]Project, error) {
+		i := indexOf(all, id)
+		if i < 0 {
+			return nil, ErrNotFound
+		}
+		err := all[i].take(c, all)
+		changed = all[i]
+		return all, err
+	})
+	return changed, err
+}
+
+// change writes what do makes of the projects, unless it refuses.
+func (f Folder) change(do func([]Project) ([]Project, error)) error {
+	changing.Lock()
+	defer changing.Unlock()
+	all, err := f.List()
+	if err != nil {
+		return err // a file that cannot be read is not replaced by one that lacks what is in it
+	}
+	if all, err = do(all); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(f.dir, 0o755); err != nil {
+		return fmt.Errorf("store the projects: %w", err)
+	}
+	if err := atomicfile.WriteJSON(filepath.Join(f.dir, file), map[string]any{"projects": all}, 0o600); err != nil {
+		return fmt.Errorf("store the projects: %w", err)
+	}
+	return nil
+}
+
+// take changes the project, or says why one of all cannot become this.
+func (p *Project) take(c Change, all []Project) error {
+	if c.Name != nil {
+		name := strings.TrimSpace(*c.Name)
+		if name == "" || utf8.RuneCountInString(name) > maxName || strings.ContainsAny(name, "\r\n") {
+			return ErrName
+		}
+		if slices.ContainsFunc(all, func(o Project) bool { return o.ID != p.ID && strings.EqualFold(o.Name, name) }) {
+			return ErrTaken
+		}
+		p.Name = name
+	}
+	if c.Goal != nil {
+		if p.Goal = strings.TrimSpace(*c.Goal); utf8.RuneCountInString(p.Goal) > maxGoal {
+			return ErrGoal
+		}
+	}
+	switch {
+	case c.Closed == nil:
+	case !*c.Closed:
+		p.Closed = time.Time{}
+	case isFirst(*p):
+		return ErrFirst
+	case p.Closed.IsZero():
+		p.Closed = time.Now().UTC().Truncate(time.Second)
+	}
+	return nil
+}

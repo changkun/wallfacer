@@ -55,6 +55,7 @@ type TaskCreateOptions struct {
 	DependsOn          []string
 	SpecSourcePath     string
 	SpecSourceFolder   string // the workspace folder that SpecSourcePath is relative to
+	Project            string // the one that the task belongs to
 	NoteID             string // the note that proposed the task
 	FromChat           *ChatOrigin
 	About              *About // what outside of this computer the task is for
@@ -219,7 +220,7 @@ func newTask(opts TaskCreateOptions) *Task {
 
 	task.SpecSourcePath = opts.SpecSourcePath
 	task.SpecSourceFolder = opts.SpecSourceFolder
-	task.NoteID = opts.NoteID
+	task.Project, task.NoteID = opts.Project, opts.NoteID
 	if opts.FromChat != nil {
 		task.FromChat = new(*opts.FromChat)
 	}

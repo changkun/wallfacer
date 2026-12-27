@@ -433,6 +433,10 @@ type Task struct {
 	// to. Empty when the task does not say it.
 	SpecSourceFolder string `json:"spec_source_folder,omitempty"`
 
+	// Project is the one that the task belongs to, see internal/project. It is empty for the
+	// first one of the workspace.
+	Project string `json:"project,omitempty"`
+
 	// NoteID is the note of the workspace that the task comes from, see internal/notes.
 	// The note may have been deleted since.
 	NoteID string `json:"note_id,omitempty"`
