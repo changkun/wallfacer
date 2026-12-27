@@ -26,6 +26,14 @@ type Tracker interface {
 	Read(ctx context.Context, ref Ref) (Text, error)
 }
 
+// A Closer is a tracker that has to be told that the work on an issue is done. One that
+// reads it in the commits, such as GitHub, is none.
+type Closer interface {
+	// Close sets an issue to done. It leaves one alone that is closed already, so it can be
+	// asked again when it is not known whether it was heard.
+	Close(ctx context.Context, ref Ref) error
+}
+
 // The kinds of errors that every tracker has.
 var (
 	ErrNotConnected = errors.New("issues: the tracker is not connected")
@@ -33,6 +41,7 @@ var (
 	ErrForbidden    = errors.New("issues: the connection may not do this")
 	ErrNotFound     = errors.New("issues: there is no such source or issue")
 	ErrLimited      = errors.New("issues: the tracker takes no more requests for now")
+	ErrRefused      = errors.New("issues: the tracker has understood this and does not do it")
 )
 
 // A Ref names one issue for its tracker.
