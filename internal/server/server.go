@@ -67,7 +67,7 @@ const largestBody = 64 << 10
 func (s *Server) Mount(mux *http.ServeMux) {
 	s.mount(mux, s.routes(), largestBody)
 	s.mount(mux, s.boardRoutes(), largestText)
-	mux.Handle("GET /api/live", live.Over(mux, s.fromOwnPage))
+	mux.Handle("GET /api/live", until(s.open, live.Over(mux, s.fromOwnPage)))
 }
 
 func (s *Server) mount(mux *http.ServeMux, routes map[string]http.HandlerFunc, largest int64) {

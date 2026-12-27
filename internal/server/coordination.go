@@ -23,8 +23,8 @@ import (
 
 // newCoordinator returns the accept side of the coordination plane: it
 // terminates the one outbound WebSocket that each instance which shares comments
-// dials. The registry it feeds is in-memory and ephemeral (the single-replica
-// view).
+// dials. The registry it feeds is in memory only, which is why one process at a time
+// serves.
 //
 // Comments are the one thing the coordinator keeps instead of passing on. It
 // mints the ids, stamps the principal, and fans out per org and repository. People who

@@ -46,27 +46,27 @@ func Run(addr, version string, console fs.FS) error {
 		return err
 	}
 	defer kept.close()
-	mux, err := newMux(ctx, logger, how, kept, version, console)
-	if err != nil {
-		return err
-	}
-
-	// otel.Handler wraps the mux with server-request tracing/metrics and the
-	// X-Trace-Id response header. A sender who never ends the head of a request
-	// would hold its connection for good.
-	srv := &http.Server{Addr: addr, Handler: otel.Handler(mux, "wallfacer-web"), ReadHeaderTimeout: 10 * time.Second}
-
+	// A sender who never ends the head of a request would hold its connection for good.
+	srv := &http.Server{Addr: addr, ReadHeaderTimeout: 10 * time.Second}
 	slog.Info("wallfacer web started", "addr", addr)
-	return otel.RunServer(ctx, srv, 10*time.Second, nil)
+	return serve(ctx, srv, kept.turns, func(ctx context.Context) (http.Handler, error) {
+		mux, err := newMux(ctx, logger, how, kept, version, console)
+		if err != nil {
+			return nil, err
+		}
+		// It adds tracing and metrics of requests, and the header X-Trace-Id.
+		return otel.Handler(mux, "wallfacer-web"), nil
+	})
 }
 
-// newMux returns the routes of the server. Without a way to sign in it has a page
-// that says what to set, and passes on the comments of whoever shows a token of
-// latere.ai. That works beside every other way to sign in as well.
+// newMux returns the routes of the server. The streams and the connections of the
+// computers end with ctx. Without a way to sign in it has a page that says what to set,
+// and passes on the comments of whoever shows a token of latere.ai. That works beside
+// every other way to sign in as well.
 func newMux(ctx context.Context, log *slog.Logger, how signIn, kept storage, version string, console fs.FS) (*http.ServeMux, error) {
 	mux := http.NewServeMux()
 	failure.MountUnknown(mux)
-	mountWebProbes(mux, version)
+	mux.Handle("GET /version", health.Handler(health.Options{Version: version}))
 	coord := newCoordinator(kept.comments, kept.people)
 	connect := withLatere(coord)
 	if how.offered() {
@@ -86,16 +86,6 @@ func newMux(ctx context.Context, log *slog.Logger, how signIn, kept storage, ver
 		log.WarnContext(ctx, "nobody can sign in here: set WALLFACER_URL to the address of this server and WALLFACER_SIGNIN to the services to sign in with")
 		mux.Handle("GET /{$}", webHome(how.address))
 	}
-	mux.Handle("GET "+coordinator.Path, connect)
+	mux.Handle("GET "+coordinator.Path, until(ctx, connect))
 	return mux, nil
-}
-
-// mountWebProbes mounts the fleet's probe paths (pkg/health) on the web mux.
-// The web server has no dependency a probe should gate on, so readiness is
-// always ready. /healthz is the former name of /livez.
-func mountWebProbes(mux *http.ServeMux, version string) {
-	probes := health.Handler(health.Options{Version: version, LegacyHealthz: true})
-	for _, p := range []string{"GET /livez", "GET /readyz", "GET /version", "GET /healthz"} {
-		mux.Handle(p, probes)
-	}
 }

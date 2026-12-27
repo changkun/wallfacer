@@ -17,8 +17,8 @@ import (
 // takes their computer into an organization of their own.
 const mostWrongCodes = 10
 
-// codeTries remembers when each person entered codes that were wrong. Another
-// replica counts for itself, which is close enough: a code is one of 25 billion.
+// codeTries remembers when each person entered codes that were wrong. The count starts
+// again with each process that serves, which is close enough: a code is one of 25 billion.
 type codeTries struct {
 	mu    sync.Mutex
 	wrong map[string][]time.Time

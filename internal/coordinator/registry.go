@@ -36,10 +36,10 @@ type Registration struct {
 	generation uint64
 }
 
-// Registry holds the instances connected to this replica. It lives in memory and
-// fills again as instances reconnect. An instance connected to another replica
-// is not in it, so what is sent through it reaches only this replica's part of
-// an org.
+// Registry holds the instances connected to this process. It lives in memory and
+// fills again as instances reconnect. An instance connected to another process would
+// not be in it and get nothing that is sent through it, so one process at a time may
+// serve an org.
 type Registry struct {
 	mu         sync.RWMutex
 	byInstance map[string]Instance // instance_id -> instance

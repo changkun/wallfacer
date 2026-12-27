@@ -149,17 +149,3 @@ func TestWeb_NeedsThePagesToSignIn(t *testing.T) {
 		t.Errorf("a server for comments alone needs no pages: %v", err)
 	}
 }
-
-// The web server serves the fleet's probe paths through pkg/health, with
-// /healthz as the former name of /livez.
-func TestWebProbes(t *testing.T) {
-	mux := http.NewServeMux()
-	mountWebProbes(mux, "")
-	for _, p := range []string{"/livez", "/readyz", "/version", "/healthz"} {
-		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
-		if rec.Code != http.StatusOK {
-			t.Errorf("%s -> %d, want 200", p, rec.Code)
-		}
-	}
-}

@@ -5,6 +5,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json/v2"
 	"io"
 	"log/slog"
@@ -34,21 +35,30 @@ var console = fstest.MapFS{"frontend/dist/index.html": {Data: []byte("<!doctype 
 func newWorld(t *testing.T) *world {
 	t.Helper()
 	front := httptest.NewUnstartedServer(nil)
-	w := &world{url: "http://" + front.Listener.Addr().String(), company: signintest.New(t), other: signintest.New(t), kept: inMemory()}
+	w := worldAt(t, front.Listener.Addr().String(), inMemory())
+	var err error
+	if front.Config.Handler, err = w.routes(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	front.Start()
+	t.Cleanup(front.Close)
+	return w
+}
+
+// worldAt returns a world with no server at its address yet.
+func worldAt(t *testing.T, addr string, kept storage) *world {
+	t.Helper()
+	return &world{url: "http://" + addr, company: signintest.New(t), other: signintest.New(t), kept: kept}
+}
+
+func (w *world) routes(ctx context.Context) (http.Handler, error) {
 	var services []signin.Service
 	for id, service := range map[string]*signintest.Service{"company": w.company, "other": w.other} {
 		services = append(services, signin.Service{ID: id, Name: strings.ToUpper(id), Provider: signin.NewOpenID(service.URL, signin.Client{
 			ID: service.ClientID, Secret: service.Secret, Callback: signin.CallbackAddress(w.url, id),
 		})})
 	}
-	mux, err := newMux(t.Context(), slog.New(slog.DiscardHandler), signIn{services, w.url}, w.kept, "v1.2.3", console)
-	if err != nil {
-		t.Fatal(err)
-	}
-	front.Config.Handler = mux
-	front.Start()
-	t.Cleanup(front.Close)
-	return w
+	return newMux(ctx, slog.New(slog.DiscardHandler), signIn{services, w.url}, w.kept, "v1.2.3", console)
 }
 
 // A browser keeps cookies, follows redirects, and says where a request comes

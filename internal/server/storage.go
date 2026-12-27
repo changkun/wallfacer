@@ -40,16 +40,17 @@ type storage struct {
 	comments coordinator.CommentStore
 	people   *directory.Directory
 	boards   *boards.Boards
+	turns    turns // of the processes that share it, nil when it is of this one alone
 	close    func()
 }
 
-func newStorage(comments coordinator.CommentStore, rest tables.Store, end func()) storage {
+func newStorage(comments coordinator.CommentStore, rest tables.Store, turns turns, end func()) storage {
 	people := directory.New(rest)
-	return storage{comments, people, boards.New(rest, people), end}
+	return storage{comments, people, boards.New(rest, people), turns, end}
 }
 
-// openStorage opens the database in WALLFACER_DATABASE_URL, the system of record.
-// Without one everything is in memory, for one process and until it ends, which
+// openStorage opens the database in WALLFACER_DATABASE_URL, the system of record, which
+// one process at a time serves. Without one everything is in memory, for one process and until it ends, which
 // is logged as an error: somebody who set the server up for others has to hear
 // that nothing is kept.
 //
@@ -59,7 +60,7 @@ func newStorage(comments coordinator.CommentStore, rest tables.Store, end func()
 // take each for a new person, and tell the computers that joined that they are no
 // longer connected.
 func openStorage(ctx context.Context, log *slog.Logger, peopleSignIn bool) (storage, error) {
-	const lost = "the server keeps everything in memory: it is lost at a restart and not shared with another replica"
+	const lost = "the server keeps everything in memory: it is lost at a restart, and a second process would know nothing of it"
 	dsn := os.Getenv("WALLFACER_DATABASE_URL")
 	if dsn == "" {
 		log.ErrorContext(ctx, lost, "reason", "WALLFACER_DATABASE_URL is not set")
@@ -68,7 +69,7 @@ func openStorage(ctx context.Context, log *slog.Logger, peopleSignIn bool) (stor
 	st, err := postgres.New(ctx, servingDatabaseURL(), dsn)
 	if err == nil {
 		log.InfoContext(ctx, "the server keeps everything in the database of WALLFACER_DATABASE_URL")
-		return newStorage(coordinator.NewPostgresCommentStore(st.Pool()), pgtables.New(st.Pool()), st.Close), nil
+		return newStorage(coordinator.NewPostgresCommentStore(st.Pool()), pgtables.New(st.Pool()), postgres.NewTurns(dsn), st.Close), nil
 	}
 	if peopleSignIn {
 		return storage{}, fmt.Errorf("open the database of WALLFACER_DATABASE_URL: %w", err)
@@ -78,5 +79,5 @@ func openStorage(ctx context.Context, log *slog.Logger, peopleSignIn bool) (stor
 }
 
 func inMemory() storage {
-	return newStorage(coordinator.NewMemCommentStore(), tables.NewMemory(), func() {})
+	return newStorage(coordinator.NewMemCommentStore(), tables.NewMemory(), nil, func() {})
 }
