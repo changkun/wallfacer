@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/joining"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"

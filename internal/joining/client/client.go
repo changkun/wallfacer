@@ -164,73 +164,80 @@ func (s Server) Send(ctx context.Context, method, path, token string, body, into
 			return err
 		}
 	}
-	resp, answer, err := s.ask(ctx, method, path, token, text)
+	answer, err := s.ask(ctx, method, path, token, text)
 	if err != nil {
 		return err
 	}
-	return s.read(resp, answer, into)
+	return s.read(answer, into)
 }
 
 // Pass makes a request for a program that reads the answer itself, such as a page of the
 // console, and returns the answer as it is.
-func (s Server) Pass(ctx context.Context, method, path, token string, body []byte) (status int, answer []byte, err error) {
-	resp, answer, err := s.ask(ctx, method, path, token, body)
+func (s Server) Pass(ctx context.Context, method, path, token string, body []byte) (status int, text []byte, err error) {
+	answer, err := s.ask(ctx, method, path, token, body)
 	if err != nil {
 		return 0, nil, err
 	}
 	switch {
-	case resp.StatusCode == http.StatusUnauthorized: // which says nothing about the person who asks here
-		return 0, nil, s.read(resp, answer, nil)
-	case len(answer) > 0 && !strings.HasPrefix(resp.Header.Get("Content-Type"), "application/json"):
-		return 0, nil, s.stranger(resp)
+	case answer.status == http.StatusUnauthorized: // which says nothing about the person who asks here
+		return 0, nil, s.read(answer, nil)
+	case len(answer.text) > 0 && !strings.HasPrefix(answer.header.Get("Content-Type"), "application/json"):
+		return 0, nil, s.stranger(answer)
 	}
-	return resp.StatusCode, answer, nil
+	return answer.status, answer.text, nil
 }
 
-func (s Server) ask(ctx context.Context, method, path, token string, body []byte) (*http.Response, []byte, error) {
+// A reply is what a server has answered, read to its end.
+type reply struct {
+	status int
+	header http.Header
+	text   []byte
+}
+
+func (s Server) ask(ctx context.Context, method, path, token string, body []byte) (reply, error) {
 	req, err := http.NewRequestWithContext(ctx, method, string(s)+path, bytes.NewReader(body))
 	if err != nil {
-		return nil, nil, err
+		return reply{}, err
 	}
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
 	resp, err := connection.Do(req)
 	if err != nil {
-		return nil, nil, &Away{fmt.Errorf("%s does not answer: %w", s, err)}
+		return reply{}, &Away{fmt.Errorf("%s does not answer: %w", s, err)}
 	}
 	defer func() { _ = resp.Body.Close() }()
-	answer, err := io.ReadAll(io.LimitReader(resp.Body, largestAnswer))
+	text, err := io.ReadAll(io.LimitReader(resp.Body, largestAnswer))
 	if err != nil {
-		return nil, nil, &Away{fmt.Errorf("%s does not answer: %w", s, err)}
+		return reply{}, &Away{fmt.Errorf("%s does not answer: %w", s, err)}
 	}
-	return resp, answer, nil
+	return reply{resp.StatusCode, resp.Header, text}, nil
 }
 
-func (s Server) read(resp *http.Response, answer []byte, into any) error {
+func (s Server) read(answer reply, into any) error {
 	switch {
-	case resp.StatusCode >= http.StatusBadRequest:
+	case answer.status >= http.StatusBadRequest:
 		var failed httpjson.ErrorEnvelope
-		if err := json.Unmarshal(answer, &failed, jsonopt.Read); err != nil || failed.Error.Message == "" {
-			return s.stranger(resp)
+		if err := json.Unmarshal(answer.text, &failed, jsonopt.Read); err != nil || failed.Error.Message == "" {
+			return s.stranger(answer)
 		}
 		if known, ok := codes[failed.Error.Code]; ok {
 			return known
 		}
-		return &Refusal{Status: resp.StatusCode, Code: failed.Error.Code, Message: failed.Error.Message}
-	case resp.StatusCode >= http.StatusMultipleChoices:
-		return fmt.Errorf("%s leads to %s; use the address that it leads to", s, resp.Header.Get("Location"))
+		return &Refusal{Status: answer.status, Code: failed.Error.Code, Message: failed.Error.Message}
+	case answer.status >= http.StatusMultipleChoices:
+		return fmt.Errorf("%s leads to %s; use the address that it leads to", s, answer.header.Get("Location"))
 	case into == nil:
 		return nil
 	}
-	if err := json.Unmarshal(answer, into, jsonopt.Read); err != nil {
-		return s.stranger(resp)
+	if err := json.Unmarshal(answer.text, into, jsonopt.Read); err != nil {
+		return s.stranger(answer)
 	}
 	return nil
 }
 
 // stranger is the error for an answer that Wallfacer does not give. Whatever
 // stands in front of a server answers in its own form while the server is away.
-func (s Server) stranger(resp *http.Response) error {
-	return &Away{fmt.Errorf("%s does not answer as a server of Wallfacer does (%s)", s, resp.Status)}
+func (s Server) stranger(answer reply) error {
+	return &Away{fmt.Errorf("%s does not answer as a server of Wallfacer does (%d %s)", s, answer.status, http.StatusText(answer.status))}
 }

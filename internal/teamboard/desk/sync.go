@@ -244,7 +244,7 @@ func (r *round) goAlongWith(ctx context.Context, id string, t *store.Task) error
 	if err := r.sameText(ctx, t, c); err != nil {
 		return err
 	}
-	if c.Standing.Equal(stands) {
+	if c.Equal(stands) {
 		return nil
 	}
 	r.did = true

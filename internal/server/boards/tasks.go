@@ -84,7 +84,7 @@ func (k task) seenBy(c Caller) teamboard.Task {
 	v := teamboard.Task{
 		ID: k.ID, Title: cmp.Or(k.Title, firstLine(k.Text)), Reporter: k.Reporter, Owner: k.Owner, Carried: carried, Asked: k.Asked, AskedBy: k.AskedBy,
 		Tags: k.Tags, Needs: k.Needs,
-		Standing: teamboard.Standing{Status: k.Status, Since: k.Since, NeedsPerson: k.NeedsPerson, Pulls: k.Pulls},
+		Status: k.Status, Since: k.Since, NeedsPerson: k.NeedsPerson, Pulls: k.Pulls,
 		Position: k.Position, Version: k.Version, ChangedBy: k.ChangedBy, Messages: int(k.Messages), LastBy: k.LastBy,
 		HasWork: k.Work != "" && k.Owner == "", Gone: k.Gone,
 	}
@@ -250,7 +250,7 @@ func (k *task) write(text teamboard.Text) {
 // Edit changes what a person wrote. Everybody can while nobody works on the task, and its
 // owner always.
 func (b *Boards) Edit(ctx context.Context, c Caller, board, id string, change teamboard.TextChange) (teamboard.Task, error) {
-	text, ok := change.Text.Cleaned()
+	text, ok := change.Cleaned()
 	if !ok {
 		return teamboard.Task{}, ErrText
 	}

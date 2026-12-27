@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"latere.ai/x/pkg/wait/waittest"
+
 	"latere.ai/x/wallfacer/internal/boardkey"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/server/servertest"
