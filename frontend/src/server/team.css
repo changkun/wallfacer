@@ -1,0 +1,16 @@
+/* A board on the page of an organization: what is chosen, over the columns. */
+.team {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.team__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  /* The words of the choices begin where the title does. */
+  margin-left: -9px;
+}

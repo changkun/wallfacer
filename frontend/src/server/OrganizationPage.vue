@@ -5,12 +5,12 @@ import PageFrame from '../ui/PageFrame.vue';
 import PageTabs from '../ui/PageTabs.vue';
 import { useAction } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
+import BoardsTab from './BoardsTab.vue';
 import InvitationList from './InvitationList.vue';
 import MemberList from './MemberList.vue';
 import MissingPage from './MissingPage.vue';
 import { useProfileStore } from './profile';
 import ProposedShipping from './ProposedShipping.vue';
-import ShownBoard from './ShownBoard.vue';
 
 const TABS = [{ id: 'board', label: 'Board' }, { id: 'members', label: 'Members' }, { id: 'shipping', label: 'Shipping' }] as const;
 
@@ -36,7 +36,7 @@ async function rename(from: string) {
       <button type="button" class="btn quiet at-edge" :disabled="renaming.busy()" @click="rename(place.name)">Rename</button>
     </template>
     <PageTabs v-slot="{ tab }" :label="place.name" :tabs="TABS">
-      <ShownBoard v-if="tab === 'board'" :org="slug" :organization="place.name" />
+      <BoardsTab v-if="tab === 'board'" :org="slug" :organization="place.name" />
       <div v-else-if="tab === 'shipping'" class="cards">
         <ProposedShipping :org="slug" :organization="place.name" :owner="place.role === 'owner'" />
       </div>

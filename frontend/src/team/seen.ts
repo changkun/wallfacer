@@ -2,7 +2,6 @@
 // of them, so it does not know either.
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import type { SharedRemark, SharedTask } from '../api/types';
 import { instant } from '../lib/format';
 import { getStored, setStored } from '../lib/storage';
 
@@ -22,16 +21,12 @@ function stored(): Record<string, string> {
 export const useSeenRemarksStore = defineStore('seen-remarks', () => {
   const last = ref(stored());
 
-  /** The messages that are new to a person. Their own never are. */
-  function unseen(task: Pick<SharedTask, 'id' | 'remarks'>, isOwn: (r: SharedRemark) => boolean): SharedRemark[] {
-    const until = instant(last.value[task.id]);
-    return task.remarks.filter((r) => !isOwn(r) && !(instant(r.sent) <= until));
-  }
-  function see({ id, remarks }: Pick<SharedTask, 'id' | 'remarks'>) {
-    const sent = remarks.at(-1)?.sent;
-    if (!sent || last.value[id] === sent) return;
-    last.value = { ...last.value, [id]: sent };
+  /** Whether a message that was sent then is new to the person. Their own never are, which the caller knows. */
+  const isNew = (task: string, sent: string | undefined) => !!sent && !(instant(sent) <= instant(last.value[task]));
+  function see(task: string, sent: string | undefined) {
+    if (!sent || last.value[task] === sent) return;
+    last.value = { ...last.value, [task]: sent };
     setStored(KEY, JSON.stringify(last.value));
   }
-  return { unseen, see };
+  return { isNew, see };
 });

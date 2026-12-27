@@ -10,8 +10,9 @@ import type { Note } from '../task/notes';
 import TaskNotes from '../task/TaskNotes.vue';
 import PersonMark from '../ui/PersonMark.vue';
 import { useProfileStore } from './profile';
+import { pullName } from '../team/board';
 import { useSeenRemarksStore } from '../team/seen';
-import { isMine, needs, pullName, titleOf, type ShownTask } from './shownTask';
+import { isMine, needs, SHOWN, titleOf, type ShownTask } from './shownTask';
 
 const props = defineProps<{ of: ShownTask }>();
 const now = useNow();
@@ -20,7 +21,7 @@ const seen = useSeenRemarksStore();
 
 const task = computed(() => props.of.task);
 const over = computed(() => task.value.status === 'done' || task.value.status === 'cancelled');
-const unseen = computed(() => seen.unseen(task.value, (r) => isMine(r, props.of, me.value)).at(-1));
+const unseen = computed(() => task.value.remarks.findLast((r) => !isMine(r, props.of, me.value) && seen.isNew(task.value.id, r.sent)));
 // The column says the usual, and the card what is different.
 const notes = computed<Note[]>(() => {
   const { status, remarks } = task.value;
@@ -39,7 +40,7 @@ const notes = computed<Note[]>(() => {
 <template>
   <article class="task-card" :class="{ 'task-card--over': over }" :data-task="task.id">
     <h3 class="team-card__title">
-      <RouterLink class="task-card__link" :class="{ 'team-card__link--none': !task.title }" :to="{ query: { task: task.id } }" draggable="false">{{ titleOf(task) }}</RouterLink>
+      <RouterLink class="task-card__link" :class="{ 'team-card__link--none': !task.title }" :to="{ query: { board: SHOWN, task: task.id } }" draggable="false">{{ titleOf(task) }}</RouterLink>
     </h3>
     <TaskNotes v-if="notes.length || task.pulls.length" :notes="notes">
       <li v-if="task.pulls.length">

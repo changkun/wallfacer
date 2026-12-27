@@ -118,14 +118,15 @@ it('narrows it to one person and one workspace', async () => {
   expect(wordsOf(column('In progress'))).toContain('No task here matches the filter.');
 });
 
-it('says how to get something onto a board that is empty', async () => {
+it('is there only as long as somebody shows something', async () => {
   await open('/o/acme');
   await begins([], [person('ada'), person('bo', false)]);
-  expect(words()).toContain('There is no workspace here that you can see.');
+  expect(words()).toContain('There is no board here that you can see.');
   expect(words()).toContain(`wallfacer auth login --server ${location.origin}`);
-  expect(words()).toContain('“Show it to Acme”');
-  await says('people', [person('ada', false), person('bo', false)]);
-  expect(words()).toContain('No computer of a member is connected.');
+  await says('workspace', workspace('w1', 'ada', [task('a', 'in_progress', 1)]));
+  expect(titles('In progress')).toEqual(['a']);
+  await says('gone', { id: 'w1' });
+  expect(words()).toContain('There is no board here that you can see.');
 });
 
 it('keeps what it has while the connection is lost, and then shows what is there', async () => {
@@ -157,7 +158,7 @@ it('says when the board cannot be had, and asks again', async () => {
     'GET /api/o/acme/board': () => (refuses ? new Refusal(500, 'Something went wrong.')
       : new Response(`event: workspace\ndata: ${JSON.stringify(workspace('w1', 'ada', [task('a', 'in_progress', 1)]))}\n\nevent: people\ndata: ${JSON.stringify([person('ada')])}\n\n`)),
   });
-  expect(alerts().join()).toContain('The board could not be loaded.');
+  expect(alerts().join()).toContain('The boards of the members could not be loaded.');
   refuses = false;
   await press('Try again');
   expect(alerts()).toEqual([]);
@@ -199,7 +200,7 @@ it('opens a task to write to its person', async () => {
   const shows = (...remarks: SharedRemark[]) => workspace('w2', 'bo', [task('parser', 'waiting', 2, { needs_person: true, remarks, pulls: ['https://github.com/acme/app/pull/12'] })], 'Bank');
   await begins([shows()], [person('ada'), person('bo'), person('chen')]);
   await press('parser');
-  expect(at()).toBe('/o/acme?task=parser');
+  expect(at()).toBe('/o/acme?board=shown&task=parser');
   expect(state()).toEqual(['Waiting', 'Needs Bo', 'Last changed 2h ago']);
   expect([fact('Whose'), fact('Workspace'), fact('Pull request')]).toEqual(['Bo', 'Bank', '#12']);
   expect(wordsOf(dialog())).toContain('Everybody in Acme sees it. The agent does not, unless Bo passes it on.');
@@ -214,7 +215,7 @@ it('opens a task to write to its person', async () => {
   expect(said()).toEqual(['You Does it read tabs?', 'Bo New Yes.', 'Chen New Good.']);
   expect([...dialog().querySelectorAll('.thread .person')].map(wordsOf)).toEqual(['A', 'B', 'C']);
   await press('Close');
-  expect(at()).toBe('/o/acme');
+  expect(at()).toBe('/o/acme?board=shown');
   expect(facts('parser')).toContain('3 messages');
 });
 

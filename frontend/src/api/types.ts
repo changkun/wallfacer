@@ -1,7 +1,7 @@
 // The types of what the server sends. Those that the server's Go types are
 // written out to come from types.gen.ts, here under the names the console uses.
 export type {
-  Account, AgentDefinition as Agent, AgentEvent, AgentToolCall, AgentUsage, ArtifactInfo, ArtifactList, AttachedFile, BackupSettings, Calendar, CalendarAccount, CalendarConnecting, CalendarEvent, ChatAcknowledgement, ChatCommand, ChatMessage, ChatMode, ChatOutcome, ChatPromptUndoResult,
+  Account, AgentDefinition as Agent, BoardPerson, SharedBoard, TeamBoardState, AgentEvent, AgentToolCall, AgentUsage, ArtifactInfo, ArtifactList, AttachedFile, BackupSettings, Calendar, CalendarAccount, CalendarConnecting, CalendarEvent, ChatAcknowledgement, ChatCommand, ChatMessage, ChatMode, ChatOutcome, ChatPromptUndoResult,
   ChatSession, ChatSessionList, ChatUndoResult, Computer, CoordinationOptIn, CoordinationState, CoordinationStatus, Daily, DefinitionProblem,
   DeviceSignInProgress as DevicePollResponse, DeviceSignIn as DeviceStartResponse, DocEntry, EditableEvent, EnvConfig, EventFixed, EventPerson, EventPlan, ExecutionEnvironment, FailureCategory,
   FileEntry, FileSaved, FlowDefinition as Flow, FlowStep, FoldersChanged, GitHubApp, GitHubConnection, GoogleAppSettings, Graph, GraphEdge, GraphNode,
@@ -13,7 +13,7 @@ export type {
   TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskPromptEntry, TaskRecord, TasksArchived, TaskStatus, TasksUnarchived, TaskUsage, TeamPerson, TeamWorkspaceGone,
   TurnUsageRecord, WaitingChatMessage, WaitingComputer,
 } from './types.gen';
-import type { CalendarSettings as ConnectedCalendars, Day as TheDay, EnvConfig, ReviewTranscript as Transcript, Schedule as ScheduleAnswer, SharedRemark, SharedTask as SharedTaskRecord, SpeechSettings as ChosenSpeech, TaskStatus, TaskTrace as Trace, TeamWorkspace as TeamWorkspaceRecord, WorkspaceRecord, WorkspaceState as OpenWorkspace } from './types.gen';
+import type { BoardTask as BoardTaskRecord, BoardTaskDetail as BoardTaskWhole, CalendarSettings as ConnectedCalendars, Day as TheDay, EnvConfig, ReviewTranscript as Transcript, Schedule as ScheduleAnswer, SharedBoardView as BoardView, SharedRemark, SharedTask as SharedTaskRecord, SpeechSettings as ChosenSpeech, TaskStatus, TaskTrace as Trace, TeamBoardHere as TeamBoardFound, TeamBoardState, TeamWorkspace as TeamWorkspaceRecord, WorkspaceRecord, WorkspaceState as OpenWorkspace } from './types.gen';
 
 // Full is a type whose lists, at any depth, are never null: the server writes an
 // empty one.
@@ -31,6 +31,12 @@ export type SpeechSettings = Full<ChosenSpeech>;
 export type { SharedRemark };
 /** The server passes on no status that it does not know. */
 export type SharedTask = Full<SharedTaskRecord> & { status: TaskStatus };
+export type BoardTask = Full<BoardTaskRecord> & { status: TaskStatus };
+export type BoardTaskDetail = Full<BoardTaskWhole> & { status: TaskStatus };
+export type BoardText = BoardTaskDetail['wrote'];
+export type SharedBoardView = Omit<Full<BoardView>, 'tasks'> & { tasks: BoardTask[] };
+export interface TeamBoardNews { state: TeamBoardState; view: SharedBoardView }
+export type TeamBoardHere = Full<TeamBoardFound>;
 export type TeamWorkspace = Omit<TeamWorkspaceRecord, 'tasks'> & { tasks: SharedTask[] };
 
 // A field that is left out stays as it is.

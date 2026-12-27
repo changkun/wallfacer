@@ -1,0 +1,61 @@
+// A board that a team shares, as its server tells it: first all of it, and from then on
+// what has changed. The page of a workspace and that of the server show the same.
+import type { RouteLocationRaw } from 'vue-router';
+import type { BoardPerson, BoardTask, SharedBoardView } from '../api/types';
+
+export interface TeamBoard {
+  view: SharedBoardView;
+  /** It is shown by a workspace, whose computer works on the tasks of the person. */
+  here: boolean;
+  /** Asks the server of the team. path is what the address has behind the board. */
+  ask: <T = unknown>(method: string, path: string, body?: unknown, signal?: AbortSignal) => Promise<T>;
+  /** The page with a task open. */
+  link: (task: string) => RouteLocationRaw;
+}
+
+/** The board after news of it. */
+export function merged(was: SharedBoardView | undefined, news: SharedBoardView): SharedBoardView {
+  const changed = new Set(news.tasks.map((t) => t.id));
+  const stays = news.whole || !was ? [] : was.tasks.filter((t) => !changed.has(t.id));
+  return { ...news, tasks: [...stays, ...news.tasks.filter((t) => !t.gone)] };
+}
+
+export const personOf = ({ people }: SharedBoardView, id: string): BoardPerson | undefined => people.find((p) => p.id === id);
+
+/** What to call a person in a sentence that does not begin with them. */
+export const nameOf = (view: SharedBoardView, id: string): string => (id === view.you ? 'you' : personOf(view, id)?.name ?? 'somebody');
+
+/** The same at the beginning of a sentence, or alone. */
+export function titleOf(view: SharedBoardView, id: string): string {
+  const name = nameOf(view, id);
+  return id === view.you || !personOf(view, id) ? name[0].toUpperCase() + name.slice(1) : name;
+}
+
+export const isOver = ({ status }: Pick<BoardTask, 'status'>) => status === 'done' || status === 'cancelled';
+
+/** The tasks of the board that have to be done before this one. */
+export function needsOf(view: SharedBoardView, task: Pick<BoardTask, 'needs'>): BoardTask[] {
+  return task.needs.flatMap((id) => view.tasks.find((t) => t.id === id && !isOver(t)) ?? []);
+}
+
+/** What a repository is called without its host. */
+export const shortRepository = (address: string) => address.split('/').slice(1).join('/') || address;
+
+/** What the address of a pull request is called. */
+export const pullName = (address: string) => `#${/\/(\d+)\/?$/.exec(address)?.[1] ?? ''}`;
+
+/** Whose tasks a page shows: everybody's, those that nobody has, or those of one person. */
+export const EVERYBODY = '';
+export const NOBODY = 'nobody';
+
+export function whoseChoices({ people, you, tasks }: SharedBoardView) {
+  const owners = new Set(tasks.map((t) => t.owner));
+  return [
+    { value: EVERYBODY, label: 'Everybody' },
+    { value: NOBODY, label: 'Nobody yet' },
+    ...people.filter((p) => p.id === you).map((p) => ({ value: p.id, label: 'You' })),
+    ...people.filter((p) => p.id !== you && (p.sees || owners.has(p.id))).map((p) => ({ value: p.id, label: p.name })),
+  ];
+}
+
+export const isOf = ({ owner }: Pick<BoardTask, 'owner'>, whose: string) => whose === EVERYBODY || owner === (whose === NOBODY ? '' : whose);

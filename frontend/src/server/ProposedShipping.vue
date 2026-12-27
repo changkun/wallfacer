@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // How the organization ships. An owner writes it, and it is proposed to the members in the
-// workspaces that they show here. It goes out with a press and not while it is written,
+// workspaces that share a board here. It goes out with a press and not while it is written,
 // because others are asked to follow it.
 import { computed, ref } from 'vue';
 import type { OrganizationShipping } from '../api/types';
@@ -44,13 +44,13 @@ const proposing = useAction(async (shipping: Shipping | null) => {
           </div>
         </div>
         <p class="row row-help about">
-          Members are offered this in the workspaces that they show here. Nothing changes until they take it, and commands run on their computers.
+          Members are offered this in the workspaces with a board of the team. Nothing changes until they take it, and commands run on their computers.
         </p>
       </template>
       <div v-else-if="proposed" class="row">
         <div class="row-main">
           <span class="row-title">{{ sentence(proposed) }}</span>
-          <span class="row-help">You are offered this under Shipping, in the settings of each workspace that you show here.</span>
+          <span class="row-help">You are offered this under Shipping, in the settings of each workspace with a board of the team.</span>
         </div>
       </div>
       <p v-else class="row row-help about">No owner has said how work ships in {{ organization }}.</p>
