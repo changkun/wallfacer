@@ -3,7 +3,7 @@
 // is also the way to the other chats.
 import { computed, nextTick, ref, watch } from 'vue';
 import { shortModelName } from '../models/models';
-import { cost, count, percent, plural, tokens } from '../lib/format';
+import { cost, count, percent } from '../lib/format';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
@@ -84,7 +84,6 @@ async function renamed() {
     <template v-if="!isNew(chat)">
       <span class="title__facts">
         <span v-if="model" :title="model">{{ shortModelName(model) }}</span>
-        <span v-if="used.answers && !switcher" class="title__used" :title="usedLong">{{ plural(used.answers, 'answer') }}, {{ tokens(used.input + used.cacheRead) }} in, {{ tokens(used.output) }} out, {{ percent(used.cached) }} cached</span>
         <span v-if="used.answers" :title="usedLong">{{ cost(used.cost) }}</span>
       </span>
       <AppMenu :items="actions" :label="`More for “${name}”`" button-class="icon-btn sm" @select="act" />
@@ -126,10 +125,5 @@ async function renamed() {
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-@media (max-width: 900px) {
-  .title__used {
-    display: none;
-  }
 }
 </style>

@@ -80,7 +80,7 @@ async function remove(chat: ChatSession) {
             </li>
           </ul>
         </section>
-        <template #empty><p class="chats__none">No chats yet. The first message begins one.</p></template>
+        <template #empty><p class="chats__none">No chats yet</p></template>
       </LoadState>
     </div>
     <footer v-if="archived.length" class="chats__archive">

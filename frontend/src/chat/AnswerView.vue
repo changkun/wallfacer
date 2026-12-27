@@ -6,7 +6,7 @@ import { useRouter } from 'vue-router';
 import { useEditorTabsStore } from '../files/editorTabs';
 import { shortModelName } from '../models/models';
 import StepList from '../steps/StepList.vue';
-import { cost, count, elapsed, tokens } from '../lib/format';
+import { cost, count, elapsed } from '../lib/format';
 import { BOARD } from '../lib/links';
 import type { Inside } from '../lib/paths';
 import { useNow } from '../lib/useNow';
@@ -64,15 +64,11 @@ const otherModel = computed(() => {
   const label = shortModelName(props.turn.model);
   return label && label !== shortModelName(props.model) ? label : '';
 });
+/** For a tooltip. What the chat has used is in its header. */
 const used = computed(() => {
   const u = props.turn.usage;
-  if (!u) return null;
-  return {
-    short: `${tokens(u.input)} in, ${tokens(u.output)} out${u.cacheRead ? `, ${tokens(u.cacheRead)} from the cache` : ''}`,
-    long: [`${count(u.input)} new input tokens`, `${count(u.cacheRead)} input tokens from the cache`, `${count(u.cacheWrite)} written to the cache`,
-      `${count(u.output)} output tokens, thinking included`, cost(u.cost)].join('\n'),
-    cost: cost(u.cost),
-  };
+  return u ? [`${count(u.input)} new input tokens`, `${count(u.cacheRead)} input tokens from the cache`, `${count(u.cacheWrite)} written to the cache`,
+    `${count(u.output)} output tokens, thinking included`, cost(u.cost)].join('\n') : undefined;
 });
 
 function openFile(file: Inside, line?: number) {
@@ -84,7 +80,7 @@ function openFile(file: Inside, line?: number) {
 <template>
   <article class="answer" :class="{ 'answer--undone': undone }" aria-label="Answer">
     <details v-if="turn.steps.length" class="answer__work" :open="!!live || cut">
-      <summary>
+      <summary :title="used">
         <AppIcon v-if="live" name="spinner" :size="13" /><AppIcon v-else class="answer__fold" name="chevron-right" :size="13" />
         <span role="status">{{ line }}</span><span v-if="time" class="answer__time">{{ time }}</span>
       </summary>
@@ -109,10 +105,8 @@ function openFile(file: Inside, line?: number) {
       <button v-if="canRetry" type="button" class="btn quiet" @click="emit('retry')">Try again</button>
     </div>
 
-    <footer v-if="used || otherModel || undone || canUndo" class="answer__foot">
+    <footer v-if="otherModel || undone || canUndo" class="answer__foot">
       <span v-if="otherModel" :title="turn.model">{{ otherModel }}</span>
-      <span v-if="used" :title="used.long">{{ used.short }}</span>
-      <span v-if="used" :title="used.long">{{ used.cost }}</span>
       <span v-if="undone">Changes undone</span>
       <button v-else-if="canUndo" type="button" class="btn quiet" title="Take back what this answer changed" :disabled="busy" @click="emit('undo')">Undo the changes</button>
     </footer>
