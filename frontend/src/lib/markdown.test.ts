@@ -54,6 +54,13 @@ describe('what people and agents say', () => {
   it('gives headings no address, which another message on the page may have too', () => {
     expect(page(renderMarkdown('# Result')).querySelector('h1')!.id).toBe('');
   });
+
+  it('marks the places in files, in code and as the address of a link', () => {
+    const isPlace = (text: string) => /^[\w/ ]+\.go:\d+$/.test(text);
+    const places = [...page(renderMarkdown('`a.go:1` [b](b.go:2) [`c.go:3`](my%20c.go:3) [d](x%FF) `<e>`', { isPlace })).querySelectorAll<HTMLElement>('[data-place]')];
+    expect(places.map((p) => [p.dataset.place, p.getAttribute('href'), p.textContent])).toEqual([['a.go:1', '#', 'a.go:1'], ['b.go:2', '#', 'b'], ['my c.go:3', '#', 'c.go:3']]);
+    expect(page(renderMarkdown('`a.go:1`')).querySelector('a')).toBeNull();
+  });
 });
 
 describe('files', () => {

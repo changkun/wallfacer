@@ -84,14 +84,32 @@ files.renderer.rules.image = (tokens, i, options, env, self) => {
   return `<span class="doc-shot">${one('light', name)}${one('dark', name.replace(/(\.[a-z0-9]+)$/i, '-dark$1'))}</span>`;
 };
 
-said.renderer.rules.softbreak = (_tokens, _i, _options, env: { lines?: boolean }) => (env.lines ? '<br>\n' : '\n');
+interface SaidOptions {
+  /** The end of a line in a paragraph is one in the page as well. */
+  lines?: boolean;
+  /** Tells the names of places in files. Such a name in code, or as the address of a link, has it in data-place. */
+  isPlace?: (text: string) => boolean;
+}
 
-/**
- * What a person or an agent wrote, as HTML that is safe to put in the page. With
- * lines, the end of a line in a paragraph is one in the page as well.
- */
-export function renderMarkdown(text: string, lines = false): string {
-  return said.render(text, { lines });
+said.renderer.rules.softbreak = (_tokens, _i, _options, env: SaidOptions) => (env.lines ? '<br>\n' : '\n');
+
+const code = said.renderer.rules.code_inline!;
+said.renderer.rules.code_inline = (tokens, i, options, env: SaidOptions, self) => {
+  const { content } = tokens[i];
+  const shown = code(tokens, i, options, env, self);
+  if (tokens[i - 1]?.type === 'link_open' || !env.isPlace?.(content)) return shown;
+  return `<a href="#" data-place="${escapeHtml(content)}">${shown}</a>`;
+};
+const linkOpen = said.renderer.rules.link_open!;
+said.renderer.rules.link_open = (tokens, i, options, env: SaidOptions, self) => {
+  const to = said.utils.lib.mdurl.decode(tokens[i].attrGet('href') ?? '');
+  if (env.isPlace?.(to)) tokens[i].attrs = [['href', '#'], ['data-place', to]];
+  return linkOpen(tokens, i, options, env, self);
+};
+
+/** What a person or an agent wrote, as HTML that is safe to put in the page. */
+export function renderMarkdown(text: string, options: SaidOptions = {}): string {
+  return said.render(text, options);
 }
 
 /** A file, as HTML that is safe to put in the page. */

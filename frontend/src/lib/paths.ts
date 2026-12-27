@@ -35,6 +35,19 @@ export interface Inside {
   label: string;
 }
 
+const HOST = /^[^/\\]*\.(com|org|net|io|dev|local)$/i;
+
+/**
+ * Reads a place in a file as an agent names it, "lib/a.ts:12" or "lib/a.ts:12-20", or null.
+ * An agent works in the first folder, so that is where a path begins that is not absolute.
+ */
+export function placeIn(text: string, folders: string[]): (Inside & { line: number }) | null {
+  const [, path, line] = /^((?:[A-Za-z]:)?[^\s:*?"<>|]+):(\d+)(?:[-:]\d+)*$/.exec(text.trim()) ?? [];
+  if (!path || !folders.length || !/\.[A-Za-z][\w+-]*$/.test(path) || HOST.test(path)) return null;
+  const file = within(path, isPath(path) ? folders : folders.slice(0, 1));
+  return file && { ...file, line: Number(line) };
+}
+
 /** Finds the folder that a path lies in, or null. A path that is not absolute belongs to the only folder. */
 export function within(path: string, folders: string[]): Inside | null {
   const plain = (p: string) => p.replace(/\\/g, '/').replace(/\/+$/, '');

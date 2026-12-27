@@ -16,7 +16,17 @@ const host = ref<HTMLElement | null>(null);
 const language = new Compartment();
 const theme = new Compartment();
 let view: EditorView;
-defineExpose({ focus: () => view.focus() });
+defineExpose({
+  /** Puts the cursor into the text, at the beginning of a line when one is named. */
+  focus(line?: number) {
+    if (line) {
+      const { doc } = view.state;
+      const { from } = doc.line(Math.min(line, doc.lines));
+      view.dispatch({ selection: { anchor: from }, effects: EditorView.scrollIntoView(from, { y: 'center' }) });
+    }
+    view.focus();
+  },
+});
 
 const isDark = () => document.documentElement.dataset.theme === 'dark';
 

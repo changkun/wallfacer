@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { basename, isPath, parentOf, within } from './paths';
+import { basename, isPath, parentOf, placeIn, within } from './paths';
 
 describe('paths', () => {
   it('goes up to the root and stops there', () => {
@@ -12,6 +12,16 @@ describe('paths', () => {
     expect(parentOf('C:\\Users\\me')).toBe('C:\\Users');
     expect(parentOf('C:\\Users')).toBe('C:\\');
     expect(parentOf('C:\\')).toBe('');
+  });
+
+  it('are found in the name of a place', () => {
+    const place = (text: string, folders = ['/w/app', '/w/lib']) => { const at = placeIn(text, folders); return at && `${at.path} ${at.line}`; };
+    expect(place('cmd/main.go:12')).toBe('/w/app/cmd/main.go 12');
+    expect(place('main.go:12-20')).toBe('/w/app/main.go 12');
+    expect(place('/w/lib/a.ts:3:7')).toBe('/w/lib/a.ts 3');
+    expect(place('C:\\w\\a.go:4', ['C:\\w'])).toBe('C:\\w\\a.go 4');
+    for (const other of ['main.go', 'example.com:443', 'localhost:80', '127.0.0.1:80', 'v1.2:3', 'at main.go:12', '/etc/a.conf:1', 'http://a.go:80']) expect(place(other), other).toBeNull();
+    expect(place('main.go:12', [])).toBeNull();
   });
 
   it('are told from a name', () => {

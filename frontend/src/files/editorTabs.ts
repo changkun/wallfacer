@@ -62,7 +62,8 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
     set: (id) => { chosen.value = id; },
   });
   /** The file whose editor is to take the focus. */
-  const focusWanted = ref('');
+  /** The file that is to have the focus when its text is there, and on which line. */
+  const wanted = ref<{ path: string; line?: number } | null>(null);
 
   /** The folders in which the server makes a commit of each save. */
   const repositories = ref<string[]>([]);
@@ -84,7 +85,7 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
   }
 
   /** Opens a file, or shows it when it is open. With keep it stays open when the next one is looked at. */
-  function openFile(workspace: string, path: string, options: { keep?: boolean; focus?: boolean } = {}) {
+  function openFile(workspace: string, path: string, options: { keep?: boolean; focus?: boolean; line?: number } = {}) {
     const there = find(path);
     if (there) {
       if (options.keep) there.preview = false;
@@ -95,7 +96,7 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
       else all.value.push(tab);
     }
     chosen.value = path;
-    if (options.focus) focusWanted.value = path;
+    if (options.focus || options.line) wanted.value = { path, line: options.line };
   }
 
   watch(() => find(activeId.value), (tab) => { if (tab?.state === 'waiting') void look(tab); });
@@ -232,7 +233,7 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
   }
 
   return {
-    tabs, activeId, focusWanted, repositories, find, isDirty, labelFor,
+    tabs, activeId, wanted, repositories, find, isDirty, labelFor,
     openFile, lookAgain, setText, save, overwrite, reload, retry, close, restore,
   };
 });

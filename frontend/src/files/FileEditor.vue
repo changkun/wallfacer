@@ -35,11 +35,11 @@ const changes = computed(() => (comparing.value && tab.value?.disk ? compare(tre
 watch(() => tab.value?.disk, (disk) => { if (!disk) comparing.value = false; });
 
 const editor = ref<InstanceType<typeof CodeEditor> | null>(null);
-watch(() => tabs.focusWanted === props.path && !!editor.value, async (wanted) => {
+watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : null), async (wanted) => {
   if (!wanted) return;
-  tabs.focusWanted = '';
+  tabs.wanted = null;
   await nextTick();
-  editor.value?.focus();
+  editor.value?.focus(wanted.line);
 }, { immediate: true, flush: 'post' });
 </script>
 
