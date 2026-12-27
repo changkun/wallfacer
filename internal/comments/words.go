@@ -1,0 +1,175 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package comments
+
+import (
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"latere.ai/x/pkg/sanitize"
+)
+
+// Placed is a thread with where its lines are now.
+type Placed struct {
+	Thread
+	// At are the lines, or none when they are not found.
+	At Lines
+	// Now is what they say, or what they said when they are not found.
+	Now string
+}
+
+// Place finds the lines of a thread in the text of its file.
+func Place(t Thread, text string) Placed {
+	at, found := Find(text, t.Anchor)
+	if !found {
+		return Placed{Thread: t, Now: t.Anchor.ExactText}
+	}
+	return Placed{Thread: t, At: at, Now: rawRange(bodyLines(text), at.From, at.To)}
+}
+
+// Ask numbers the threads of a message, beginning with first.
+func Ask(threads []Placed, first int) []Asked {
+	asked := make([]Asked, len(threads))
+	for i, t := range threads {
+		asked[i] = Asked{No: first + i, Thread: t.ID, Since: t.Sent}
+	}
+	return asked
+}
+
+// Next returns the first number that none of the threads has.
+func Next(asked []Asked) int {
+	next := 1
+	for _, a := range asked {
+		next = max(next, a.No+1)
+	}
+	return next
+}
+
+// Words puts threads into the text of a message, which people read as well as the agent.
+// Asked are their numbers, in the same order.
+func Words(threads []Placed, asked []Asked) string {
+	parts := make([]string, len(threads))
+	for i, t := range threads {
+		parts[i] = fmt.Sprintf("**Comment %d** on %s\n\n%s", asked[i].No, t.place(), t.conversation())
+	}
+	return strings.Join(parts, "\n\n")
+}
+
+// mostQuoted is how many lines of a file stand in a message. The agent has the file.
+const mostQuoted = 20
+
+// place says which lines the thread is about.
+func (t Placed) place() string {
+	file := code(t.Path)
+	if t.Folder != "" {
+		file = code(t.Folder + "/" + t.Path)
+	}
+	switch {
+	case t.At.From == 0:
+		file += ", on lines that are not there any more"
+	case t.At.count() > 1:
+		file += fmt.Sprintf(", lines %d to %d", t.At.From, t.At.To)
+	default:
+		file += fmt.Sprintf(", line %d", t.At.From)
+	}
+	if t.Removed {
+		file += " of the file before your changes"
+	}
+	lines := strings.Split(strings.TrimRight(t.Now, "\r\n"), "\n")
+	if len(lines) == 1 {
+		if said := strings.TrimSpace(lines[0]); said != "" {
+			file += ", " + code(said)
+		}
+		return file + ":"
+	}
+	rest := ""
+	if len(lines) > mostQuoted {
+		lines, rest = lines[:mostQuoted], "\n…"
+	}
+	fence := strings.Repeat("`", max(3, longestRun(t.Now)+1))
+	return file + ":\n\n" + fence + "\n" + strings.Join(lines, "\n") + rest + "\n" + fence
+}
+
+// conversation returns what was said. Of a thread that an agent was given before, it says who
+// said what, because another agent may read it.
+func (t Placed) conversation() string {
+	if len(t.Said) == 1 {
+		return t.Said[0].Text
+	}
+	said := make([]string, 0, len(t.Said))
+	for _, c := range t.Said {
+		who := "Person"
+		if c.Agent {
+			who = "Agent"
+		}
+		if c.Text != "" {
+			said = append(said, who+": "+c.Text)
+		}
+	}
+	return strings.Join(said, "\n\n")
+}
+
+var backticks = regexp.MustCompile("`+")
+
+func longestRun(s string) int {
+	longest := 0
+	for _, run := range backticks.FindAllString(s, -1) {
+		longest = max(longest, len(run))
+	}
+	return longest
+}
+
+// code marks a text as code, whatever backticks it has.
+func code(s string) string {
+	longest := longestRun(s)
+	if longest == 0 {
+		return "`" + s + "`"
+	}
+	fence := strings.Repeat("`", longest+1)
+	return fence + " " + s + " " + fence
+}
+
+// HowToAnswer tells an agent in which form it answers the comments that it was given. People
+// do not see it.
+const HowToAnswer = `When you are done, answer each comment on its own. At the very end of your last answer, write for each of them a line with its number and below it what you did about it, or why you did nothing, in one or two sentences:
+
+--- comment 1
+Renamed it everywhere.
+
+The person reads this beside the lines that the comment is about, so leave it out of the rest of your answer.`
+
+var (
+	answerMark = regexp.MustCompile(`(?i)^\s*--- comment (\d+)\s*:?\s*$`)
+	otherMark  = regexp.MustCompile(`^\s*--- \w`)
+)
+
+// mostAnswered is how long an answer to one comment can be, in bytes.
+const mostAnswered = 16 << 10
+
+// Answers parts the last answer of an agent from what it says about each comment.
+func Answers(text string) (rest string, answers map[int]string) {
+	answers = map[int]string{}
+	no := 0
+	var kept strings.Builder
+	for line := range strings.Lines(text) {
+		if m := answerMark.FindStringSubmatch(line); m != nil {
+			no, _ = strconv.Atoi(m[1]) // one that is too large is the number of no comment
+			continue
+		}
+		if otherMark.MatchString(line) {
+			no = 0 // a message to another task begins
+		}
+		if no == 0 {
+			kept.WriteString(line)
+		} else {
+			answers[no] += line
+		}
+	}
+	for no, said := range answers {
+		answers[no] = sanitize.Truncate(strings.TrimSpace(said), mostAnswered)
+	}
+	return strings.TrimSpace(kept.String()), answers
+}
