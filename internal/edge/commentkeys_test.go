@@ -4,8 +4,11 @@
 package edge
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/v2"
+	"errors"
+	"log/slog"
 	"net/http"
 	"os/exec"
 	"slices"
@@ -20,6 +23,7 @@ import (
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/coordinator/client"
 	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/server/servertest"
 	"latere.ai/x/wallfacer/internal/speccomment"
@@ -155,6 +159,44 @@ func TestCommentKeys_ANewOneEachWeek(t *testing.T) {
 	ada.look(t.Context(), true)
 	if keys := shown(t, bo); !slices.Equal(keys, []string{present, old}) || keyAt(t, host) != present {
 		t.Errorf("an hour later a computer shows %v, want %s and %s", keys, present, old)
+	}
+}
+
+// What a computer knows stays when it cannot find out more, and the log says so without a key.
+func TestCommentKeys_KeptWhenSomethingFails(t *testing.T) {
+	var log bytes.Buffer
+	logger.Adopt(slog.New(slog.NewTextHandler(&log, nil)))
+	t.Cleanup(func() { logger.Init("text") })
+	host := testrepo.New(t, "a.md", "A")
+	ada, _ := reading(t, host, testrepo.Write)
+	ada.look(t.Context(), false)
+	ada.makeFirstKey(t.Context(), commentedRepo)
+	first := keyAt(t, host)
+
+	next := strings.Repeat("ab", 20) // which another computer has put there, and has taken away since
+	ada.ask = func(context.Context, string) (boardkey.Keys, error) { return boardkey.Keys{Comments: next}, nil }
+	ada.look(t.Context(), true)
+	if keys := shown(t, ada); !slices.Equal(keys, []string{first}) {
+		t.Errorf("a computer that cannot read a key shows %v, want the last one %s", keys, first)
+	}
+
+	bo, _ := reading(t, host, testrepo.Read)
+	bo.ask = func(context.Context, string) (boardkey.Keys, error) { return boardkey.Keys{}, nil }
+	bo.look(t.Context(), false)
+	bo.makeFirstKey(t.Context(), commentedRepo) // which the host refuses
+	cy, _ := reading(t, host, testrepo.Write)
+	cy.look(t.Context(), false)
+	cy.workspaces = func(*workspace.Principal) ([]workspace.Workspace, error) { return nil, errors.New("no list") }
+	cy.asked[commentedRepo] = reply{yes: time.Now()}
+	cy.makeFirstKey(t.Context(), commentedRepo) // which does not know the folder
+
+	for _, want := range []string{"can be missing", "takes no key", "goes without a key"} {
+		if !strings.Contains(log.String(), want) {
+			t.Errorf("the log does not say %q:\n%s", want, &log)
+		}
+	}
+	if strings.Contains(log.String(), first) || strings.Contains(log.String(), next) {
+		t.Errorf("the log has a key:\n%s", &log)
 	}
 }
 
