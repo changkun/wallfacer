@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 257,
+  "route_count": 261,
   "routes": [
     {
       "method": "GET",
@@ -1596,6 +1596,42 @@
       "description": "Remove a message that the agent of a task has not been given yet.",
       "tags": [
         "tasks"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/comments",
+      "name": "ListTaskComments",
+      "description": "The comments on what a task has changed, with where their lines are now.",
+      "tags": [
+        "comments"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/comments",
+      "name": "BeginTaskComment",
+      "description": "Comment on lines of what a task has changed. The agent gets it with a message.",
+      "tags": [
+        "comments"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/comments/{thread}",
+      "name": "AnswerTaskComment",
+      "description": "Write below a comment on what a task has changed.",
+      "tags": [
+        "comments"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/comments/{thread}",
+      "name": "ChangeTaskComment",
+      "description": "Resolve a comment on what a task has changed or open it again, or change the text of one that the agent does not have yet.",
+      "tags": [
+        "comments"
       ]
     },
     {

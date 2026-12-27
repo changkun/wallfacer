@@ -1,0 +1,278 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/google/uuid"
+	"latere.ai/x/pkg/httpjson"
+
+	"latere.ai/x/wallfacer/internal/comments"
+	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
+	"latere.ai/x/wallfacer/internal/store"
+)
+
+var (
+	failCommentEmpty = newFailure(http.StatusBadRequest, "comment_empty",
+		"The comment is empty. Write something first.")
+	failCommentPlace = newFailure(http.StatusConflict, "comment_lines_changed",
+		"These lines have changed since you saw them. Load them again, then write the comment.")
+	failCommentNotFound = newFailure(http.StatusNotFound, "comment_not_found",
+		"This comment does not exist any more. Reload the page.")
+	failCommentSent = newFailure(http.StatusConflict, "comment_sent",
+		"An agent has this comment already. Write an answer below it instead.")
+	failCommentsNotRead = newFailure(http.StatusInternalServerError, "comments_not_read",
+		"The comments could not be read. The details say why.")
+	failCommentNotSaved = newFailure(http.StatusInternalServerError, "comment_not_saved",
+		"The comment could not be saved. The details say why.")
+)
+
+// failComment answers a request that changes a comment.
+func failComment(w http.ResponseWriter, r *http.Request, err error) {
+	switch {
+	case errors.Is(err, comments.ErrNotFound):
+		fail(w, r, failCommentNotFound, nil)
+	case errors.Is(err, comments.ErrSent):
+		fail(w, r, failCommentSent, nil)
+	default:
+		fail(w, r, failCommentNotSaved, err)
+	}
+}
+
+// commentThread is a thread as people see it.
+//
+//ts:export CommentThread
+type commentThread struct {
+	ID string `json:"id"`
+	// Folder is the name of the repository when there are several.
+	Folder  string `json:"folder"`
+	Path    string `json:"path"`
+	Removed bool   `json:"removed,omitzero"` // the lines are in the file as it was
+	// From and To are its lines, or 0 when they are not there any more. Lines is what they
+	// say, or said then.
+	From  int                `json:"from"`
+	To    int                `json:"to"`
+	Lines string             `json:"lines"`
+	State comments.State     `json:"state"`
+	Said  []comments.Comment `json:"said"` // the first one first
+	// Sent is how many of them an agent was given. The others can still be changed.
+	Sent int `json:"sent"`
+}
+
+//ts:export CommentList
+type commentList struct {
+	Threads []commentThread `json:"threads"`
+}
+
+// A discussion is the threads on one set of files, such as the changes of a task.
+type discussion struct {
+	comments.Folder
+	// text returns a file as people see it. It is false when there is none.
+	text func(folder, path string, removed bool) (string, bool)
+	// folders are the names of all repositories. Of a single one, nobody need say the name.
+	folders []string
+}
+
+// placed returns the threads with where they are.
+func (d discussion) placed() ([]comments.Placed, error) {
+	threads, err := d.Threads()
+	placed := make([]comments.Placed, len(threads))
+	for i, t := range threads {
+		text, _ := d.text(t.Folder, t.Path, t.Removed)
+		placed[i] = comments.Place(t, text)
+	}
+	return placed, err
+}
+
+// answer tells the page all threads as they are now, after each change to one of them.
+func (d discussion) answer(w http.ResponseWriter, r *http.Request) {
+	placed, err := d.placed()
+	if err != nil {
+		fail(w, r, failCommentsNotRead, err)
+		return
+	}
+	list := commentList{Threads: make([]commentThread, len(placed))}
+	for i, t := range placed {
+		if len(d.folders) == 1 {
+			t.Folder = ""
+		}
+		list.Threads[i] = commentThread{
+			ID: t.ID, Folder: t.Folder, Path: t.Path, Removed: t.Removed, From: t.At.From, To: t.At.To, Lines: t.Now,
+			State: t.State(), Said: t.Said, Sent: t.Sent,
+		}
+	}
+	httpjson.Write(w, http.StatusOK, list)
+}
+
+// begin stores a comment on lines that somebody sees.
+func (d discussion) begin(w http.ResponseWriter, r *http.Request) {
+	req, ok := decodeBody[struct {
+		Folder  string `json:"folder"` // may be left out when there is one
+		Path    string `json:"path"`
+		Removed bool   `json:"removed"`
+		From    int    `json:"from"`
+		To      int    `json:"to"`
+		Lines   string `json:"lines"` // what they say on the screen
+		Text    string `json:"text"`
+	}](w, r)
+	if !ok {
+		return
+	}
+	if strings.TrimSpace(req.Text) == "" {
+		fail(w, r, failCommentEmpty, nil)
+		return
+	}
+	if req.Folder == "" && len(d.folders) == 1 {
+		req.Folder = d.folders[0]
+	}
+	text, there := d.text(req.Folder, req.Path, req.Removed)
+	at := comments.Lines{From: req.From, To: req.To}
+	if !there || !comments.Says(text, at, req.Lines) {
+		fail(w, r, failCommentPlace, nil)
+		return
+	}
+	if _, err := d.Begin(comments.Thread{
+		Folder: req.Folder, Path: req.Path, Removed: req.Removed, Anchor: comments.AnchorOf(text, at, hasHeadings(req.Path)),
+	}, req.Text); err != nil {
+		failComment(w, r, err)
+		return
+	}
+	d.answer(w, r)
+}
+
+func hasHeadings(path string) bool { return strings.EqualFold(filepath.Ext(path), ".md") }
+
+// say adds what a person says to a thread.
+func (d discussion) say(w http.ResponseWriter, r *http.Request) {
+	req, ok := decodeBody[struct {
+		Text string `json:"text"`
+	}](w, r)
+	if !ok {
+		return
+	}
+	if strings.TrimSpace(req.Text) == "" {
+		fail(w, r, failCommentEmpty, nil)
+		return
+	}
+	if _, err := d.Say(r.PathValue("thread"), req.Text); err != nil {
+		failComment(w, r, err)
+		return
+	}
+	d.answer(w, r)
+}
+
+// change resolves a thread or opens it again, or gives a comment that no agent has another
+// text. Without a text, the comment goes away.
+func (d discussion) change(w http.ResponseWriter, r *http.Request) {
+	req, ok := decodeBody[struct {
+		Resolved *bool  `json:"resolved"`
+		Comment  string `json:"comment"`
+		Text     string `json:"text"`
+	}](w, r)
+	if !ok {
+		return
+	}
+	var err error
+	switch thread := r.PathValue("thread"); {
+	case req.Resolved != nil:
+		_, err = d.Resolve(thread, *req.Resolved)
+	case strings.TrimSpace(req.Text) == "":
+		err = d.Remove(thread, req.Comment)
+	default:
+		_, err = d.Rewrite(thread, req.Comment, req.Text)
+	}
+	if err != nil {
+		failComment(w, r, err)
+		return
+	}
+	d.answer(w, r)
+}
+
+// ask puts those of the threads into words that have something for an agent to read.
+func (d discussion) ask(ids []string, first int) ([]comments.Asked, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	placed, err := d.placed()
+	if err != nil {
+		return nil, err
+	}
+	var open []comments.Placed
+	for _, t := range placed {
+		if slices.Contains(ids, t.ID) && t.State() == comments.Open {
+			if len(d.folders) == 1 {
+				t.Folder = ""
+			}
+			open = append(open, t)
+		}
+	}
+	return comments.Ask(open, first), nil
+}
+
+// onChanges returns the comments on what a task has changed. The files are what the page of
+// the changes shows of them. They are read when the first comment needs one.
+func (b *Board) onChanges(ctx context.Context, task *store.Task) discussion {
+	d := discussion{Folder: b.store.CommentsOn(task.ID)}
+	for folder := range task.WorktreePaths {
+		d.folders = append(d.folders, filepath.Base(folder))
+	}
+	changed := sync.OnceValue(func() map[string][]gitpatch.File {
+		_, patches, err := readPatches(ctx, b.store, task)
+		if err != nil {
+			logger.Handler.WarnContext(ctx, "the comments on the changes of a task have no place", "task", task.ID, "error", err)
+		}
+		files := map[string][]gitpatch.File{}
+		for _, p := range patches {
+			files[filepath.Base(p.workspace)] = gitpatch.Files(p.diff)
+		}
+		return files
+	})
+	d.text = func(folder, path string, removed bool) (string, bool) {
+		files := changed()[folder]
+		i := slices.IndexFunc(files, func(f gitpatch.File) bool { return f.Path == path })
+		if i < 0 {
+			return "", false
+		}
+		return files[i].Side(removed), true
+	}
+	return d
+}
+
+// aboutChanges answers a request on the comments on the changes of a task.
+func (b *Board) aboutChanges(w http.ResponseWriter, r *http.Request, id uuid.UUID, answer func(discussion, http.ResponseWriter, *http.Request)) {
+	task, err := b.store.GetTask(r.Context(), id)
+	if err != nil {
+		fail(w, r, failTaskNotFound, nil)
+		return
+	}
+	answer(b.onChanges(r.Context(), task), w, r)
+}
+
+// ListTaskComments returns the comments on what a task has changed.
+func (b *Board) ListTaskComments(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	b.aboutChanges(w, r, id, discussion.answer)
+}
+
+// BeginTaskComment stores a comment on lines of what a task has changed.
+func (b *Board) BeginTaskComment(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	b.aboutChanges(w, r, id, discussion.begin)
+}
+
+// AnswerTaskComment adds what a person says below a comment.
+func (b *Board) AnswerTaskComment(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	b.aboutChanges(w, r, id, discussion.say)
+}
+
+// ChangeTaskComment resolves a comment, or changes one that the agent does not have yet.
+func (b *Board) ChangeTaskComment(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	b.aboutChanges(w, r, id, discussion.change)
+}

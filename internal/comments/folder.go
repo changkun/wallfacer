@@ -45,7 +45,7 @@ type Thread struct {
 
 // A Comment is what somebody says in a thread.
 //
-//ts:export Comment
+//ts:export ThreadComment
 type Comment struct {
 	ID string `json:"id"`
 	// Agent is set when an agent says it, for the person if there is one. Its text is empty
@@ -284,6 +284,9 @@ func (f Folder) Answer(said map[string]string) error {
 
 // each changes those of the threads that are here. Without any, the file is not written.
 func (f Folder) each(ids []string, do func(*Thread)) error {
+	if len(ids) == 0 {
+		return nil
+	}
 	threads, err := f.Threads()
 	if err != nil || !slices.ContainsFunc(threads, func(t Thread) bool { return slices.Contains(ids, t.ID) }) {
 		return err

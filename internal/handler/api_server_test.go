@@ -190,7 +190,7 @@ func (r *stubRunner) RunBackground(id uuid.UUID) {
 	}
 	run := agentRun{prompt: task.Prompt}
 	if messages := task.WaitingMessages(); len(messages) > 0 {
-		run.prompt = messages[len(messages)-1].Text
+		run.prompt = messages[len(messages)-1].Said()
 	}
 	if task.SessionID != nil && !task.FreshStart {
 		run.session = *task.SessionID

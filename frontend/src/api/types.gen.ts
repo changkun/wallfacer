@@ -199,6 +199,19 @@ export interface ArtifactList {
   artifacts: ArtifactInfo[] | null;
 }
 
+/** An Asked is a thread that an agent is asked about. */
+export interface Asked {
+  /** no other thread of the same conversation has it */
+  no: number;
+  thread: string;
+  /**
+   * Words are what the agent and people read, see [Say]. Since is how many comments of the
+   * thread had been sent before. Both are with the message only.
+   */
+  words?: string;
+  since?: number;
+}
+
 /** A File is one that a person has given to an agent. */
 export interface AttachedFile {
   id: string;
@@ -687,6 +700,35 @@ export interface CheckLog {
 
 /** A CheckState is how a check stands, in the words of the console. */
 export type CheckState = 'failed' | 'no_result' | 'passed' | 'running';
+
+export interface CommentList {
+  threads: CommentThread[] | null;
+}
+
+/** State is how far a thread has come. It follows from what was said. */
+export type CommentState = 'answered' | 'given' | 'open' | 'resolved';
+
+/** commentThread is a thread as people see it. */
+export interface CommentThread {
+  id: string;
+  /** Folder is the name of the repository when there are several. */
+  folder: string;
+  path: string;
+  /** the lines are in the file as it was */
+  removed?: boolean;
+  /**
+   * From and To are its lines, or 0 when they are not there any more. Lines is what they
+   * say, or said then.
+   */
+  from: number;
+  to: number;
+  lines: string;
+  state: CommentState;
+  /** the first one first */
+  said: ThreadComment[] | null;
+  /** Sent is how many of them an agent was given. The others can still be changed. */
+  sent: number;
+}
 
 /** A Computer is one on which a person runs Wallfacer. */
 export interface Computer {
@@ -1458,6 +1500,11 @@ export interface Message {
    * The task keeps the names, so that nothing is told twice.
    */
   news?: string[];
+  /**
+   * Comments are what the person asks for at lines of files. They belong to what is said,
+   * see [Message.Said].
+   */
+  comments?: Asked[];
 }
 
 /** MessageTopic is what a message of Wallfacer is about. */
@@ -3470,6 +3517,11 @@ export interface Task {
   inbox?: Message[];
   /** Asked holds what the agent has asked other tasks and has no answer to. */
   asked?: Question[];
+  /**
+   * Comments are all threads that the agent was asked about, by the numbers they had. A
+   * number is never used twice, so an answer can come a turn later.
+   */
+  comments?: Asked[];
   /** Alone counts the turns in a row that messages have started and no person. */
   alone?: number;
   /** Remarks are what people say to each other about the task, the first sent first. */
@@ -4029,6 +4081,20 @@ export interface Thread {
   resolved_at: string;
   status: string;
   comments: SpecComment[] | null;
+}
+
+/** A Comment is what somebody says in a thread. */
+export interface ThreadComment {
+  id: string;
+  /**
+   * Agent is set when an agent says it, for the person if there is one. Its text is empty
+   * when it has finished without a word.
+   */
+  agent?: boolean;
+  /** Person is the ID of a member of a team, or empty for whoever uses this computer. */
+  person?: string;
+  text: string;
+  at: string;
 }
 
 /** titlesStarted says for which tasks a title is being written. */

@@ -999,6 +999,26 @@ var Routes = []Route{
 		Tags:        []string{"tasks"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/comments", Name: "ListTaskComments",
+		Description: "The comments on what a task has changed, with where their lines are now.",
+		Tags:        []string{"comments"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/comments", Name: "BeginTaskComment",
+		Description: "Comment on lines of what a task has changed. The agent gets it with a message.",
+		Tags:        []string{"comments"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/comments/{thread}", Name: "AnswerTaskComment",
+		Description: "Write below a comment on what a task has changed.",
+		Tags:        []string{"comments"},
+	},
+	{
+		Method: http.MethodPatch, Pattern: InWorkspace + "/tasks/{id}/comments/{thread}", Name: "ChangeTaskComment",
+		Description: "Resolve a comment on what a task has changed or open it again, or change the text of one that the agent does not have yet.",
+		Tags:        []string{"comments"},
+	},
+	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/remarks", Name: "AnswerRemarks",
 		Description: "Write to those who see the task on the page of their organization. Its agent is not told of it.",
 		Tags:        []string{"tasks"},

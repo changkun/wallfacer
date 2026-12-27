@@ -13,6 +13,7 @@ import (
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/attachment"
+	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -33,11 +34,13 @@ func (b *Board) SubmitFeedback(w http.ResponseWriter, r *http.Request, id uuid.U
 	req, ok := decodeBody[struct {
 		Message string      `json:"message"`
 		Files   []uuid.UUID `json:"files"` // those that wait
+		// Comments are the threads on the changes of the task that go with the message.
+		Comments []string `json:"comments"`
 	}](w, r)
 	if !ok {
 		return
 	}
-	if strings.TrimSpace(req.Message) == "" && len(req.Files) == 0 {
+	if strings.TrimSpace(req.Message) == "" && len(req.Files) == 0 && len(req.Comments) == 0 {
 		fail(w, r, failMessageEmpty, nil)
 		return
 	}
@@ -50,14 +53,40 @@ func (b *Board) SubmitFeedback(w http.ResponseWriter, r *http.Request, id uuid.U
 	// it, a commit could remove the worktrees that the agent is to go on in.
 	promoteMu.Lock()
 	defer promoteMu.Unlock()
-	b.say(w, r, b.store, id, req.Message, files...)
+	m := store.Message{From: store.Sender{Kind: store.FromPerson}, Text: req.Message}
+	if m.Comments, refused = b.askedOf(r.Context(), id, req.Comments); refused != nil {
+		refused.answer(w, r)
+		return
+	}
+	if m.Said() == "" && len(files) == 0 {
+		fail(w, r, failCommentSent, nil) // from another window
+		return
+	}
+	b.say(w, r, b.store, id, m, files...)
+}
+
+// askedOf puts comments on the changes of a task into words for its agent, with numbers that
+// none of its comments had before. The caller holds promoteMu until the task has them.
+func (b *Board) askedOf(ctx context.Context, id uuid.UUID, threads []string) ([]comments.Asked, *refusal) {
+	if len(threads) == 0 {
+		return nil, nil
+	}
+	task, err := b.store.GetTask(ctx, id)
+	if err != nil {
+		return nil, &refusal{failure: failTaskNotFound}
+	}
+	asked, err := b.onChanges(ctx, task).ask(threads, comments.Next(task.Comments))
+	if err != nil {
+		return nil, &refusal{failure: failCommentsNotRead, cause: err}
+	}
+	return asked, nil
 }
 
 // say gives a task a message of the person who asks, and answers the request.
 // The caller holds promoteMu. There is no limit for how many tasks go on: the
 // task had its place before it stopped, and automation could keep all of them.
-func (b *Board) say(w http.ResponseWriter, r *http.Request, s *store.Store, id uuid.UUID, text string, files ...attachment.Source) {
-	posted, err := b.post(r.Context(), s, id, store.Message{From: store.Sender{Kind: store.FromPerson}, Text: text}, files...)
+func (b *Board) say(w http.ResponseWriter, r *http.Request, s *store.Store, id uuid.UUID, m store.Message, files ...attachment.Source) {
+	posted, err := b.post(r.Context(), s, id, m, files...)
 	switch {
 	case errors.Is(err, store.ErrTaskNotFound):
 		fail(w, r, failTaskNotFound, nil)
@@ -79,11 +108,19 @@ func (b *Board) say(w http.ResponseWriter, r *http.Request, s *store.Store, id u
 // post gives a task a message, and has its agent go on when the message says so.
 // The caller holds promoteMu.
 func (b *Board) post(ctx context.Context, s *store.Store, id uuid.UUID, m store.Message, files ...attachment.Source) (store.Posted, error) {
+	// The comments are given first, because the agent can have answered them a moment later.
+	on := s.CommentsOn(id)
+	if err := on.Give(m.Comments, id.String(), ""); err != nil {
+		return store.Posted{}, err
+	}
 	posted, err := s.Post(ctx, id, m, files...)
-	if err == nil && posted.Starts {
+	if err != nil {
+		return posted, errors.Join(err, on.TakeBack(m.Comments))
+	}
+	if posted.Starts {
 		b.wake(id)
 	}
-	return posted, err
+	return posted, nil
 }
 
 // TakeMessageBack removes a message that the agent has not been given yet.

@@ -219,3 +219,25 @@ func TestFind_OtherSpaces(t *testing.T) {
 		t.Errorf("found at %v (%v), want %v", got, found, at)
 	}
 }
+
+func TestSays(t *testing.T) {
+	text := "a := 1\n\tb := 2\n\nc := 3\n"
+	for seen, tt := range map[string]struct {
+		at   comments.Lines
+		want bool
+	}{
+		"a := 1":           {comments.Lines{From: 1, To: 1}, true},
+		"b  :=  2":         {comments.Lines{From: 2, To: 2}, true},
+		"a := 1\n\tb := 2": {comments.Lines{From: 1, To: 2}, true},
+		"":                 {comments.Lines{From: 3, To: 3}, true},
+		"b := 3":           {comments.Lines{From: 2, To: 2}, false},
+		"c := 3\nd := 4":   {comments.Lines{From: 4, To: 5}, false},
+		"c := 3\n":         {comments.Lines{From: 4, To: 4}, false},
+		"a := 1\n":         {comments.Lines{From: 2, To: 1}, false},
+		"what was above":   {comments.Lines{From: 0, To: 0}, false},
+	} {
+		if got := comments.Says(text, tt.at, seen); got != tt.want {
+			t.Errorf("lines %v say %q: %v, want %v", tt.at, seen, got, tt.want)
+		}
+	}
+}
