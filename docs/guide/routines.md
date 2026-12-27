@@ -16,7 +16,7 @@ Open the [Schedule](schedule.md), choose the tab **Routines** and press **New ro
 | Files | Every task of the routine gets them; see [Files and pictures](board.md#files-and-pictures). |
 | Tags | Given to every task of the routine. |
 | Runs | **At a time** of day, on every day or on the days that you choose. Or **At an interval**, from once a minute upwards; **Other…** takes any number of minutes. |
-| More options | What a test should check, the model, and limits of time, cost and tokens. |
+| More options | What a test should check, the model, and a [budget](board.md#writing-a-task) for each task. |
 
 **Use an example** fills in a prompt that asks for the three most useful improvements of the repository, with a task for each.
 
@@ -31,7 +31,7 @@ The time is that of the place where you were when you chose it, and stays so whi
 The list shows when each routine runs next, when it ran last, and which fleet its tasks go to.
 
 - The switch in the row takes effect at once, and so does an interval that you change there.
-- **Edit** opens the prompt, the name, when it runs and the limits. Tasks that exist already keep what they were given. The fleet and the tags of a routine stay as they are; make a new routine to change them.
+- **Edit** opens the prompt, the name, when it runs and the budget. Tasks that exist already keep what they were given. The fleet and the tags of a routine stay as they are; make a new routine to change them.
 - **Run now** makes a task at once. With an interval, the next run is then one interval later. A time of day stays as it is.
 - **Delete** moves the routine to the trash of the board, from which it can be restored. Its tasks stay.
 

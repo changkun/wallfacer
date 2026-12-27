@@ -63,7 +63,7 @@ A person can give files with a task, a routine, a message to an agent and a mess
 | Request | `Prompt`, `Files`, `Criteria`, `PromptHistory` | `Files` came with the prompt; a message has its own. Whoever tells an agent the prompt tells it their paths too. `Criteria` are the acceptance criteria. The test agent and the reviewers read them. |
 | Run | `SessionID`, `FreshStart`, `Result`, `StopReason`, `Turns`, `ExecutionAttempt`, `Trace`, `Environment`, `TruncatedTurns` | `ExecutionAttempt` counts the attempts, also those whose record was dropped. `Trace` is the record of a run in the server's own process, see [Agents, Fleets and Harnesses](agent-graph-runtime.md). |
 | Agent | `ModelOverride`, `Sandbox`, `SandboxByActivity` | `ModelOverride` is the model that was chosen. The other two name a harness and come from earlier versions and the API, see [Choosing What an Agent Runs On](workspaces-and-config.md#choosing-what-an-agent-runs-on). |
-| Limits | `Timeout`, `MaxCostUSD`, `MaxInputTokens` | `Timeout` is in minutes and holds for one run. Zero means no limit for the other two. `MaxInputTokens` counts tokens that were read from the cache or written to it as well. |
+| Budget | `Budget`, `WorkedMS` | Nothing is stopped by a budget. A part of it that is zero is not set. Its tokens are all input tokens, also those that were read from the cache or written to it. `WorkedMS` is counted with or without a budget, see [The Budget](task-lifecycle.md#the-budget). |
 | Messages | `Inbox`, `Told`, `Asked`, `Alone` | `Inbox` is what was said to the agent and is not answered yet, see [Messages](task-lifecycle.md#messages). `Told` names the news that it was given, so that none is said twice. `Asked` has the questions to other tasks that are open, and `Alone` counts the turns in a row that no person started, see [Messages Between Tasks](task-lifecycle.md#messages-between-tasks). |
 | Failure and retry | `FailureCategory`, `AutoRetryBudget`, `AutoRetryCount`, `RetryHistory` | See [Auto-Retry](task-lifecycle.md#auto-retry). |
 | Usage | `Usage`, `UsageBreakdown` | The totals of the task, and the same by activity. |
@@ -251,15 +251,18 @@ The server holds a shared lock on `~/.wallfacer/server.lock` from its start to i
 
 ## Migration System
 
-A task that is read from disk passes through `migrateTaskJSON` in `internal/store/migrate.go`. The version of the format is `CurrentTaskSchemaVersion` in `internal/constants`, 3 at present. The steps run in this order:
+A task that is read from disk passes through `migrateTaskJSON` in `internal/store/migrate.go`. The version of the format is `CurrentTaskSchemaVersion` in `internal/constants`, 6 at present. The steps run in this order:
 
 1. Move the value of `Model` to `ModelOverride`.
-2. Fill in missing values: the status `backlog`, a timeout of 60 minutes, and times from the date of the file.
+2. Fill in missing values: the status `backlog`, and times from the date of the file.
 3. Clean up `DependsOn`: valid IDs only, sorted, each once.
 4. Clean up the names of harnesses.
 5. Give tasks from before version 2 their budget for automatic retries.
 6. Move `Lineage` to `Trace` (version 3), and give a finished review an outcome.
-7. Set the version.
+7. Make a message of what a failed test said (version 4).
+8. Give accepted work its landing (version 5).
+9. Make a `Budget` of `timeout`, `max_cost_usd` and `max_input_tokens` (version 6). A time of 60 minutes goes, because every task had it without anybody having chosen it.
+10. Set the version.
 
 A task that a step changed is saved again. To add a step, raise the version, write the step so that running it twice does no harm, and add a test with a stored file of the earlier version. There is no way back to an earlier version.
 

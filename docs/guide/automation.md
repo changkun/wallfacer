@@ -104,13 +104,12 @@ Some failures pass by themselves. Such a task is started again by itself, whethe
 | Could not be brought up to date with the base branch | `sync_error` | twice |
 | The working copy could not be set up | `worktree_setup` | once |
 | The changes could not be committed | `commit_error` | no |
-| Ran out of time | `timeout` | no |
-| Budget used up | `budget_exceeded` | no |
+| The agent did not respond | `silent` | no; the task waits for you |
 | The agent reported an error | `agent_error` | no |
 | No access to the model | `model_credential_missing` | no |
 | Unknown reason | `unknown` | no |
 
-**Run again** gives the task all its tries back. If agents keep stopping unexpectedly, `wallfacer doctor` checks the accounts and the programs that run their models. A task that ran out of time or reported an error usually needs a clearer text, a smaller scope or a higher limit.
+**Run again** gives the task all its tries back. If agents keep stopping unexpectedly, `wallfacer doctor` checks the accounts and the programs that run their models. A task whose agent reported an error usually needs a clearer text or a smaller scope.
 
 ## What stops the automation
 

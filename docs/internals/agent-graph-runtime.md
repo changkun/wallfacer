@@ -18,7 +18,7 @@ Agents and fleets are built into the server (`internal/agents/builtins.go`, `int
 - An agent has at most one step in a fleet, because results are found by the agent's name. An agent that a fleet uses cannot be deleted through the API.
 - A task that names a deleted fleet runs with `implement`, the usual one.
 
-A definition says nothing about how the runner treats it. That is in a table of its own, `agentBindings` in `internal/runner/agent_bindings.go`: the time limit, whether the agent works in the task's folders, how its answer is read, and which settings for models apply. An agent of the user is treated like the implementation agent. It gets the task's folders if it asks for `workspace.read` or `workspace.write`, and an empty folder otherwise. These two words limit nothing beyond that, so an agent with `workspace.read` can still write.
+A definition says nothing about how the runner treats it. That is in a table of its own, `agentBindings` in `internal/runner/agent_bindings.go`: the time limit of a helper, whether the agent works in the task's folders, how its answer is read, and which settings for models apply. An agent of the user is treated like the implementation agent. It gets the task's folders if it asks for `workspace.read` or `workspace.write`, and an empty folder otherwise. These two words limit nothing beyond that, so an agent with `workspace.read` can still write.
 
 ## Harnesses
 
@@ -76,7 +76,8 @@ A new account is an entry in `providers` too. The console gets the accounts and 
 
 - A step gets the task's prompt, or the answer of the step in `input_from`. The built-in test agent is given what the agents before it said.
 - A step that fails ends the run and stops the others of its stage, unless it is `optional`.
-- After each stage the commits are recorded and the budget is checked. A task over its budget stops there and waits.
+- After each stage the commits are recorded.
+- Every step is told the [budget](task-lifecycle.md#the-budget) of the task, and all but the first what is used of it.
 - The answer of the last step that has one becomes the result of the task.
 - The built-in agents for the title, the summary and the commit message do nothing as steps. Every task gets their work anyway, at its own time.
 

@@ -66,7 +66,7 @@ Say in the text, or under **More options**, how to see that the result is right.
 
 ### Everything by itself
 
-Switch on all of the [automation](automation.md), and set a limit for the cost of a task. Look at [Mission Control](mission-control.md) and [Analytics](oversight.md) from time to time.
+Switch on all of the [automation](automation.md), and give each task a [budget](board.md#writing-a-task), so that its agent knows how much work you expect. Nothing stops when it is used up, so look at [Mission Control](mission-control.md) and [Analytics](oversight.md) from time to time.
 
 ## For developers
 

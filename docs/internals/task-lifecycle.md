@@ -10,8 +10,8 @@ The states are defined in `internal/store/models.go`, a run is carried out by `i
 stateDiagram-v2
     [*] --> backlog
     backlog --> in_progress : start
-    in_progress --> waiting : the agent has finished, or a limit is reached
-    in_progress --> failed : error or timeout
+    in_progress --> waiting : the agent has finished, or prints nothing any more
+    in_progress --> failed : error
     waiting --> in_progress : message, resume, test, sync
     waiting --> committing : done
     committing --> done : the work is on its branch
@@ -51,7 +51,7 @@ A task is created by `POST …/tasks`, or several at once by `POST …/tasks/bat
 
 After a task is stored, an agent writes a short title for it in the background, unless it has one.
 
-`PATCH …/tasks/{id}` changes a task. Its tags and dependencies can change at any time, and everything else while it is in the backlog. While it is waiting or has failed, its limits can change too: the time, the cost and the number of input tokens. The prompt can also be changed in a chat about the task while it is in the backlog or waiting, see [Task Prompts](plan-mode.md#chats-about-a-task).
+`PATCH …/tasks/{id}` changes a task. Its tags and dependencies can change at any time, and everything else while it is in the backlog. While it is waiting or has failed, its `budget` can change too, always as a whole. The prompt can also be changed in a chat about the task while it is in the backlog or waiting, see [Task Prompts](plan-mode.md#chats-about-a-task).
 
 Of the statuses, a request can set three: `in_progress` starts a task from the backlog, `backlog` retries one that has run, and `cancelled` cancels it. Every other status is refused, because only an agent or a commit brings a task there. If a request changes a task and starts it, the agent gets the task as changed.
 
@@ -75,7 +75,9 @@ A run starts when a task goes to `in_progress`. It ends in `waiting` or `failed`
 | `takeTurns` | the task uses the usual fleet, `implement`, or an agentic one, and every test | one agent, or an [agentic fleet](agent-graph-runtime.md#agents-inside-the-server) as one, turn after turn |
 | `runSteps` | another fleet | the agents of the fleet in the order that the fleet gives |
 
-The time limit of the task, 60 minutes unless it is set, is for one run. A run that is started later has the full time again.
+A run has no limit of time, cost or tokens. Two things end the agents of a run from outside: a person, who cancels the task or stops the turn, and the guard against silence.
+
+**The guard against silence** (`silence.go`) ends an agent that has written nothing to its output for two hours (`constants.AgentSilence`, given to the runner as `RunnerConfig.Silence`). Each write starts the two hours anew, so it does not measure how long the work takes. The task goes to `waiting` with the category `silent`; the session and the working copy stay. In a fleet the whole run ends, also when the step is `optional`: an agent that hangs says nothing about whether the others can go on. The helpers that write a title, a summary or a commit message have short limits of their own, in `agentBindings`, and none of them ends a run. Chats have neither.
 
 ### Before the Agent Starts
 
@@ -95,8 +97,8 @@ A turn is one start of the harness and its answer. `turn` in `execute.go` does t
 | The turn ended with | What happens |
 |---|---|
 | a session that the harness does not know any more, or no output in an earlier session | the agent starts again in a new session, with the task, how its last turn ended, and the messages |
-| more cost or tokens than the task allows | `waiting`, with the category `budget_exceeded` |
-| an error, a crash or the time limit | `failed`, with a category |
+| nothing printed for two hours | `waiting`, with the category `silent` |
+| an error or a crash | `failed`, with a category |
 | `max_tokens` or `pause_turn` as the reason to stop | the next turn begins in the same session |
 | any other answer, and messages came in the meantime | the next turn begins with them, unless the task has had its [turns without a person](#messages-between-tasks) |
 | any other answer, the work was accepted before, and no question of the task is open | `committing` |
@@ -166,7 +168,7 @@ A task that is `done` goes on when its person writes to it. `Merges` keeps each 
 | start | `backlog` | Refused when the workspace already runs as many tasks as it may. |
 | message | all but `cancelled` | See [Messages](#messages). |
 | stop the turn | `in_progress` | The agent stops and reads the messages that wait. |
-| resume | `failed`, `waiting` | The agent continues in its session. Refused without a session, or when the task has used up its cost or tokens. |
+| resume | `failed`, `waiting` | The agent continues in its session. Refused without a session. |
 | test | `waiting` | See [Test Verification](#test-verification). |
 | review | `waiting` | Other agents question the work, see [Automation](automation.md#review). |
 | sync | `waiting`, `failed` | The newest changes of the main branch are brought into the working copy, see [Worktrees & Git](git-worktrees.md#sync). |
@@ -192,14 +194,14 @@ A failed task has a category that says why. It decides whether a retry can help.
 
 | Category | Meaning |
 |---|---|
-| `timeout` | The run took longer than the task allows. |
-| `budget_exceeded` | The cost or token limit is reached. The task is `waiting`, with this as the reason. |
+| `silent` | The agent printed nothing for two hours. The task is `waiting`, with this as the reason. |
 | `worktree_setup` | No working copy could be made, or it was gone after a restart. |
 | `container_crash` | The program of the agent ended with an error code or without output. |
 | `agent_error` | The agent reported an error itself. |
 | `sync_error` | The working copy could not be updated. |
 | `commit_error` | From an earlier version, in which accepted work could fail. |
 | `model_credential_missing` | A run in the server's process had no API key. Nothing was started. |
+| `timeout`, `budget_exceeded` | From an earlier version, in which a task had limits. The task can be resumed. |
 | `unknown` | Anything else. |
 
 ### Auto-Retry
@@ -213,9 +215,9 @@ A failed task goes back to the backlog by itself when three things hold. Its cat
 A test is a second run of a waiting task with another agent, in a new session. It gets the prompt, the acceptance criteria, the answer of the first agent and the diff. During the test the task is `in_progress` with `IsTestRun` set. When it ends, the task is `waiting` again, and `LastTestResult` holds the verdict:
 
 - **pass** or **fail** comes from the answer. The patterns that the user gave the task are tried first, those for a failure before those for a pass. Otherwise the last line that ends with PASS or FAIL counts. An answer without a verdict counts as a failure, so nothing is merged on the strength of it.
-- **unknown** means that the test agent failed or was cut off by a limit. This says nothing about the work. No automation acts on it.
+- **unknown** means that the test agent failed or was ended by the guard against silence. This says nothing about the work. No automation acts on it.
 
-A failed test leaves its answer as a [message](#messages) for the agent and raises `TestFailCount`. When the automatic start is on, the agent of the task goes to work on it, until three tests in a row have failed. A message of a person sets the count back. Without the automatic start, the answer is read together with the next message of the person. A verdict that finished counts even when the test went over the limit of the task.
+A failed test leaves its answer as a [message](#messages) for the agent and raises `TestFailCount`. When the automatic start is on, the agent of the task goes to work on it, until three tests in a row have failed. A message of a person sets the count back. Without the automatic start, the answer is read together with the next message of the person.
 
 If the working copy changes after a test, for example because a conflict had to be resolved, the verdict is dropped. If it was only put on newer commits, the verdict stays and counts them, see [What a Test Has Seen](git-worktrees.md#what-a-test-has-seen).
 
@@ -228,6 +230,7 @@ Each task has a folder `.task` beside its working copies, whose path the agent g
 | `board.json` | the tasks of the workspace |
 | `inbox/` | the messages to this task, one file each. One that is taken back before it is read goes |
 | `outbox/` | what the agent writes to other tasks. A file goes when it is sent |
+| `budget.md` | what is used of the [budget](#the-budget), when the task has one |
 
 A file in the outbox begins with a head, and its text follows:
 
@@ -239,6 +242,21 @@ Do you still rename Store.Get? I am about to call it in internal/runner.
 ```
 
 An agent is a program of the same user and could read and write more than this folder. The folder is an arrangement and no protection. Codex and Cursor hold their agents back by a sandbox. Codex is started with this folder as one more that may be written (`Request.Writable`); Cursor has no option for that, so its agent writes at the end of the answer. The key of the server is not in the environment of an agent.
+
+### The Budget
+
+`Task.Budget` is what a person thinks that the task may take: minutes, dollars, input tokens, or some of them. It is information for the agent, and no code decides anything by it. The code is in `internal/runner/budget.go` and `meter.go`.
+
+```
+time: 31 of 45 minutes
+cost: $3.10 of $5.00
+tokens: 1.2 million, without this turn
+```
+
+- **An agent that is new to the task** finds a paragraph after its prompt, with the budget and the path of `budget.md`. Each further turn begins with a line of what is used, which also says when a part is used up. A test is told neither, because it judges the work and plans nothing. Without a budget there is no file and no word about it.
+- **The time** is `Task.WorkedMS`: from the start of the process of an agent to its end, in all turns and tests. Agents that work at once count once, and the wait for a free place does not count. It is counted for every task, and booked whenever a minute of work is full, so a server that breaks off loses less than a minute. A retry does not set it back.
+- **Cost and tokens** are `Task.Usage`, which has those of the helpers too, and of the running turn what the program has told so far (`harness.Output.SoFar`). Claude Code tells its tokens during a turn and its cost at the end, OpenCode, Pi and Topos tell both, Codex and Cursor neither. What is not known is marked "without this turn".
+- **The file** is written when one of its lines changes, by replacing it as a whole, so that an agent never reads half of it.
 
 ### The Board
 

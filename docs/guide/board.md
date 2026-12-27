@@ -10,7 +10,7 @@ The board is where tasks are written, worked on by agents, checked and merged. E
 |---|---|
 | **Backlog** | Tasks that have not started, and [routines](routines.md). |
 | **In progress** | Tasks an agent is working on, and tasks whose result is being merged. |
-| **Waiting** | Tasks that wait for you: the agent has finished or has a question, a limit is reached, or the task has failed. |
+| **Waiting** | Tasks that wait for you: the agent has finished, has a question or did not respond, or the task has failed. |
 | **Done** | Finished and cancelled tasks. Under them stand the archived ones. |
 
 The header of **In progress** names how many tasks may run at the same time. The number is set for all workspaces under Settings › Execution and can differ for each workspace; see [Workspaces](workspaces.md).
@@ -32,7 +32,9 @@ Press `n` or **New task** at the top of the Backlog. What you type is kept until
 | **Starts** | By hand or by the automation, at a date and time, or again and again as a [routine](routines.md). The [schedule](schedule.md) shows what is coming. |
 | **Waits for** | Tasks whose work has to land first. |
 
-**More options** holds what a test should check, the model, the time limit of a run (one hour unless you set another one), a cost limit in US dollars and a limit of input tokens.
+**More options** holds what a test should check, the model, and a budget.
+
+**Budget** is what you think the task may take: minutes of work, US dollars, or both. The agent knows it, can look at any time how much is used, and brings its work to an end when little is left. **Nothing stops when a budget is used up.** The card and the open task show what is used, as in "31 of 45 min", in the color of a warning once it is all. The time is that in which agents work, all turns and tests together, and the cost is what they report; not every agent reports one.
 
 A task is named by the first words of its text until a title has been found for it. You can change the text and the settings while the task is in the backlog, with **Edit** on its card.
 
@@ -85,7 +87,7 @@ A card shows the next step as a button and the rest in its menu. The open task a
 
 - **Done** accepts the work, so that it goes onto its branch; see [Landing](#landing).
 - **Take out** takes the work out of the line again. The task waits for you as before.
-- **Resume** goes on in the same session of the agent. When the task has stopped at a limit, **Raise the limit** stands in its place.
+- **Resume** goes on in the same session of the agent.
 - **Test** lets another agent check the result. You can say what it should look at.
 - **Review** lets agents argue about the result; see [below](#test-and-review).
 - **Sync** rebases the working copy on the base branch and merges nothing.
@@ -157,7 +159,9 @@ stateDiagram-v2
 
 A task that is done goes on when you write to its agent. It never goes from `in_progress` to `done` directly. It always waits first, for you, for a test, or for the automation that accepts tested work. [Task Lifecycle](../internals/task-lifecycle.md) and [Git Worktrees](../internals/git-worktrees.md) describe what happens inside. The console calls `committing` **Landing**.
 
-A failed task says why on its card: it ran out of time or budget, the working copy could not be set up or brought up to date, the agent stopped unexpectedly or reported an error, or there was no access to the model. Some of these are tried again by themselves; see [Automation](automation.md).
+An agent works for as long as its task takes. One that has printed nothing for two hours is stopped, because it hangs: the task then waits and says "The agent did not respond", what was done stays, and **Resume** lets it go on. You can end its turn yourself with [**Stop and read now**](#writing-to-the-agent) beside a message, or stop the task with **Cancel**.
+
+A failed task says why on its card: the working copy could not be set up or brought up to date, the agent stopped unexpectedly or reported an error, or there was no access to the model. Some of these are tried again by themselves; see [Automation](automation.md).
 
 ## The files of the workspace
 
@@ -232,7 +236,7 @@ The list of commits stays after the working copy is gone, and keeps commits that
 
 A **test** runs an agent in the working copy of the task. It ends with **passed** or **failed**, or without a verdict when it could not finish. A new test replaces the result of the last one.
 
-A **review** is a debate: one agent defends the change, others attack it over several rounds. What nobody could answer stays open. It takes minutes and costs more than a test, and has a cost limit of its own; [Automation](automation.md) names the settings.
+A **review** is a debate: one agent defends the change, others attack it over several rounds. What nobody could answer stays open. It takes minutes and costs more than a test, and stops at a number of tokens of its own; [Automation](automation.md) names the settings.
 
 ### Shipping
 

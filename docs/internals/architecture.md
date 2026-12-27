@@ -28,7 +28,7 @@ Wallfacer is one program written in Go. `wallfacer run` starts a server on the u
 | summary of a run | oversight |
 | review | review in the settings, `internal/adversarial` for the debate |
 | Implement, the switch | `autoimplement`; the watcher is the auto-promoter |
-| budget | `max_cost_usd`, `max_input_tokens` |
+| budget | `store.Budget`, the field `budget`. The budget for retries (`AutoRetryBudget`) is something else |
 
 The word "container" is in names that files, clients and dashboards depend on: the failure category `container_crash`, the span `container_run`, the fields `active_containers`, `container_circuit` and `running_containers`, the prompt variable `{{.ContainerPath}}`, the metric `wallfacer_running_containers`, and the variables that begin with `WALLFACER_CONTAINER_CB_`. All of them are about processes of agents.
 

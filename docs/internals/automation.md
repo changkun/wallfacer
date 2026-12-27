@@ -58,7 +58,7 @@ The host watcher does by itself what a person does with "Fix it" and "Send to th
 - **Each piece of news is sent once.** Its name, such as `checks:<commit>` or `review:<id>`, is stored in the `told` list of the task together with the message, so neither a restart nor a press sends it again.
 - **A review by somebody who may not write to the repository is never sent.** Its text could tell the agent to do anything. The person can send it with a press.
 - **A branch is repaired only when a task can be the reason**, and once for each failure. If the repair does not help, or the commits are all by people, "Fix it" is left to the person.
-- **A task that failed, or has spent its limit, does not go on.** The message waits in its mailbox.
+- **A task that failed, or whose agent was ended in the middle of its work, does not go on.** The message waits in its mailbox.
 - **Work in pull requests is followed also with both switches off**, because it was accepted; see [What the Watcher Does](shipping.md#what-the-watcher-does).
 - **A message to a waiting task needs no free place**, as when a person sends it. A new task for a repair needs one, and waits in the backlog without it.
 

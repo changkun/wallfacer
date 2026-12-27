@@ -33,7 +33,7 @@ func openMembership(configDir, envFile string) membership {
 }
 
 // askRulesEvery is how often the server is asked without a reason: a notice gets lost with
-// its connection, and nobody gives one of what the person spends on their other computers.
+// its connection, and with the question the server gets what was spent here.
 const askRulesEvery = 10 * time.Minute
 
 // ruleKeeper keeps the rules of the organization as the server has them. While its person
