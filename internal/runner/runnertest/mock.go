@@ -169,6 +169,9 @@ func (m *MockRunner) Settle(_ context.Context, folder string) error {
 
 // ToLookAt answers from Looks.
 func (m *MockRunner) ToLookAt(_ context.Context, task *store.Task) ([]look.File, error) {
+	if task == nil {
+		return nil, m.LooksErr
+	}
 	return m.Looks[task.ID], m.LooksErr
 }
 

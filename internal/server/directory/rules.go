@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/rules"
 )
 
@@ -49,7 +50,7 @@ func (t tx) rulesOf(ctx context.Context, org string) (number int64, r rules.Rule
 	if err != nil {
 		return 0, r, err
 	}
-	if err := json.Unmarshal([]byte(have.Rules), &r); err != nil {
+	if err := json.Unmarshal([]byte(have.Rules), &r, jsonopt.Read); err != nil {
 		return 0, r, fmt.Errorf("read the rules of the organization %s: %w", org, err)
 	}
 	return have.Number, r, nil
@@ -63,7 +64,7 @@ func (d *Directory) SetRules(ctx context.Context, by, slug string, number int64,
 	if err != nil {
 		return err
 	}
-	text, err := json.Marshal(r)
+	text, err := json.Marshal(r, jsonopt.Write)
 	if err != nil {
 		return err
 	}
