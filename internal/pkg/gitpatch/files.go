@@ -92,3 +92,25 @@ func unquote(name string) string {
 	}
 	return name
 }
+
+// Side returns the text of the file as it is, or with old as it was, as far as the patch shows
+// it. The lines have the numbers that they have in the file, and those that are not in the
+// patch are empty.
+func (f File) Side(old bool) string {
+	var lines []string
+	for _, hunk := range f.Hunks {
+		first, other := hunk.New, "-"
+		if old {
+			first, other = hunk.Old, "+"
+		}
+		for len(lines) < first-1 {
+			lines = append(lines, "")
+		}
+		for _, line := range hunk.Lines {
+			if !strings.HasPrefix(line, other) && !strings.HasPrefix(line, `\`) && line != "" {
+				lines = append(lines, line[1:])
+			}
+		}
+	}
+	return strings.Join(lines, "\n")
+}
