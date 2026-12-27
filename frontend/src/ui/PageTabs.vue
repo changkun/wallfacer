@@ -50,10 +50,11 @@ async function onKey(e: KeyboardEvent) {
   overflow-x: auto;
   scrollbar-width: none;
 }
-/* Closer together, so that the five tabs of Settings fit a phone. */
-@media (max-width: 480px) {
+/* Closer together, so that those of Settings fit beside the navigation. */
+@media (max-width: 1080px) {
   .page-tabs {
     gap: 0;
+    margin-left: -8px;
   }
   .page-tabs > .tab {
     padding: 0 8px;
