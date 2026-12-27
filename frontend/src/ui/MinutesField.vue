@@ -9,16 +9,13 @@ const props = withDefaults(defineProps<{
   /** Null while nothing is chosen. */
   modelValue: number | null;
   presets: { value: number; label: string }[];
-  /** The words for null, when that can be chosen. */
-  none?: string;
   label: string;
   /** What a value that is not among the presets reads as. */
   describe?: (n: number) => string;
-  max?: number;
   block?: boolean;
   small?: boolean;
   disabled?: boolean;
-}>(), { describe: minutes, max: 100_000 });
+}>(), { describe: minutes });
 const emit = defineEmits<{
   /** Follows every key, as a form needs it. */
   'update:modelValue': [number | null];
@@ -26,8 +23,8 @@ const emit = defineEmits<{
   change: [number];
 }>();
 
-const NONE = 0;
 const OTHER = -1;
+const MOST = 100_000;
 const typing = ref(false);
 const field = ref<HTMLInputElement | null>(null);
 
@@ -35,7 +32,6 @@ const options = computed(() => {
   const own = props.modelValue;
   const known = own === null || props.presets.some((p) => p.value === own);
   return [
-    ...(props.none ? [{ value: NONE, label: props.none }] : []),
     ...(known ? props.presets : [...props.presets, { value: own, label: props.describe(own) }].sort((a, b) => a.value - b.value)),
     { value: OTHER, label: 'Other…' },
   ];
@@ -48,13 +44,13 @@ async function choose(value: number) {
     field.value?.select();
     return;
   }
-  emit('update:modelValue', value === NONE ? null : value);
-  if (value !== NONE) emit('change', value);
+  emit('update:modelValue', value);
+  emit('change', value);
 }
 
 const typed = () => {
   const n = Math.round(Number(field.value?.value));
-  return n >= 1 && n <= props.max ? n : null;
+  return n >= 1 && n <= MOST ? n : null;
 };
 function leave() {
   const n = typed();
@@ -66,13 +62,13 @@ function leave() {
 <template>
   <span v-if="typing" class="minutes-field">
     <input
-      ref="field" class="field" type="number" min="1" :max="max" step="1" :value="modelValue ?? ''" :aria-label="`${label}, in minutes`"
+      ref="field" class="field" type="number" min="1" :max="MOST" step="1" :value="modelValue ?? ''" :aria-label="`${label}, in minutes`"
       @input="emit('update:modelValue', typed())" @blur="leave" @keydown.enter.prevent="leave" @keydown.escape.prevent.stop="typing = false"
     >
     minutes
   </span>
   <AppSelect
-    v-else :model-value="modelValue ?? NONE" :options="options" :aria-label="label" :block="block" :small="small" :disabled="disabled"
+    v-else :model-value="modelValue ?? 0" :options="options" :aria-label="label" :block="block" :small="small" :disabled="disabled"
     placeholder="Choose…" @update:model-value="choose"
   />
 </template>
