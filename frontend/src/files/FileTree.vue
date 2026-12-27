@@ -3,6 +3,7 @@
 // focus with Tab; the arrow keys go on from there.
 import { computed, nextTick, onMounted, ref } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
+import LoadingLines from '../ui/LoadingLines.vue';
 import { useEditorTabsStore } from './editorTabs';
 import { fileIcon } from './fileIcon';
 import { useFileTreeStore, type FileRow } from './fileTree';
@@ -77,7 +78,8 @@ function onKey(e: KeyboardEvent, row: FileRow) {
           The folder could not be read. {{ row.problem }}
           <button type="button" class="link" @click="tree.load(row.root, row.path)">Try again</button>
         </template>
-        <template v-else>{{ row.note === 'loading' ? 'Loading…' : 'Empty' }}</template>
+        <LoadingLines v-else-if="row.note === 'loading'" class="file-note__loading" :lines="1" />
+        <template v-else>Empty</template>
       </div>
     </template>
   </div>
@@ -141,6 +143,9 @@ function onKey(e: KeyboardEvent, row: FileRow) {
   padding: 4px 8px 4px calc(24px + var(--level) * 14px);
   font-size: var(--fs-sm);
   color: var(--ink-3);
+}
+.file-note__loading {
+  padding: 4px 0;
 }
 .file-note[role='alert'] {
   color: var(--err-ink);

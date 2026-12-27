@@ -7,6 +7,7 @@ import { bytes, time } from '../lib/format';
 import { basename } from '../lib/paths';
 import AppDialog from '../ui/AppDialog.vue';
 import AppIcon from '../ui/AppIcon.vue';
+import LoadingLines from '../ui/LoadingLines.vue';
 import { hint } from '../ui/shortcuts';
 import DiffFileView from '../task/open/DiffFileView.vue';
 import CodeEditor from './CodeEditor.vue';
@@ -82,7 +83,7 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
       <p>The file cannot be shown. {{ tab.problem }}</p>
       <button type="button" class="btn quiet" @click="tabs.retry(path)">Try again</button>
     </div>
-    <p v-else class="file-editor__none" role="status">Loading…</p>
+    <LoadingLines v-else class="file-editor__loading" :lines="8" />
 
     <AppDialog :open="comparing" size="wide" :title="name" description="Green lines are only on disk, red ones only in what you wrote." @close="comparing = false">
       <DiffFileView v-if="changes" :file="changes" />
@@ -167,6 +168,9 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
   padding: 24px;
   color: var(--ink-3);
   text-align: center;
+}
+.file-editor__loading {
+  padding: 14px 20px;
 }
 .file-editor__none > p {
   max-width: 46ch;

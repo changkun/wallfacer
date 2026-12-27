@@ -7,7 +7,8 @@ import { Refusal, alerts, fill, key, press, settle } from '../../tests/page';
 import { TASKS, chat, event, field, file, groups, look, menu, note, openSearch, rowOf, says, selected, task } from '../../tests/search';
 
 const state = (title: string) => rowOf(title).querySelector('[data-state]')?.getAttribute('data-state');
-const nothing = () => document.querySelector('[role="dialog"] [role="status"]')?.textContent;
+const said = () => document.querySelector('[role="dialog"] [role="status"]');
+const nothing = () => said()?.textContent;
 /** Until the server has answered what a list asked for at once. */
 const later = async () => { await new Promise((r) => { setTimeout(r, 5); }); await settle(); };
 const choose = (name: string) => press(name, document.querySelector('[role="radiogroup"]')!);
@@ -121,7 +122,7 @@ describe('a type without a text', () => {
     await openSearch({ answers: { 'GET /artifacts': never, 'GET /notes': never } });
     for (const name of ['Artifacts', 'Notes']) {
       await choose(name);
-      expect(nothing()).toBe('Loading…');
+      expect(said()?.getAttribute('aria-label')).toBe('Loading');
     }
   });
 });
@@ -275,7 +276,7 @@ describe('the search for a text', () => {
   it('says that nothing was found only when the server has answered', async () => {
     await openSearch();
     await fill(field(), 'zebra');
-    expect(nothing()).toBe('Searching…');
+    expect(said()?.getAttribute('aria-label')).toBe('Loading');
     await look('zebras');
     expect(nothing()).toBe('Nothing was found for “zebras”.');
   });

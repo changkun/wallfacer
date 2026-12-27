@@ -137,14 +137,13 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
     ];
   });
 
+  /** Whether there may be rows in a moment. */
+  const looking = computed(() => !groups.value.length && (asked.value.some((s) => s.loading()) || answers.value.some((a) => a.state.value === 'asking')));
   /** What stands in the place of the rows when there are none. */
   const nothing = computed(() => {
-    if (groups.value.length) return '';
-    if (asked.value.some((s) => s.loading())) return 'Loading…';
-    if (answers.value.some((a) => a.state.value === 'asking')) return 'Searching…';
-    if (problems.value.length) return '';
+    if (groups.value.length || looking.value || problems.value.length) return '';
     return query.value ? `Nothing was found for “${query.value}”.` : asked.value[0].none;
   });
 
-  return { query, groups, problems, nothing };
+  return { query, groups, problems, looking, nothing };
 }

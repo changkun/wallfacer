@@ -5,16 +5,18 @@
 // loaded again. While the server is away, the bar over the page gives the
 // reason once, and what is missing is loaded without a press when it is back.
 import { useConnection } from '../lib/connection';
-import AppIcon from './AppIcon.vue';
+import LoadingLines from './LoadingLines.vue';
 import type { Resource } from './resource';
 
-defineProps<{
+withDefaults(defineProps<{
   of: Resource<T>;
   /** What could not be loaded, as in "The routines could not be loaded." */
   failed: string;
   /** Whether the loaded value holds nothing to show; then the slot "empty" is used. */
   isEmpty?: (value: T) => boolean;
-}>();
+  /** For how many lines there is room until it is here. */
+  lines?: number;
+}>(), { isEmpty: undefined, lines: 4 });
 const connection = useConnection();
 </script>
 
@@ -28,7 +30,7 @@ const connection = useConnection();
     <slot v-else :value="(of.data.value as T)" />
   </template>
   <p v-else-if="of.error.value && connection.offline" class="load-wait">{{ failed }}</p>
-  <p v-else-if="of.loading.value" class="load-wait" role="status"><AppIcon name="spinner" /> Loading…</p>
+  <LoadingLines v-else-if="of.loading.value" :lines="lines" />
 </template>
 
 <style scoped>
@@ -49,9 +51,6 @@ const connection = useConnection();
   min-width: 0;
 }
 .load-wait {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   margin: 0;
   padding: 14px 0;
   font-size: var(--fs-base);

@@ -85,7 +85,7 @@ describe('LoadState', () => {
     let fail: (e: Error) => void;
     let answer: () => Promise<string[]> = () => new Promise((_, reject) => { fail = reject; });
     await draw(() => answer());
-    expect(text()).toContain('Loading…');
+    expect(document.querySelector('[role="status"][aria-label="Loading"]')).toBeTruthy();
     fail!(new Error('The disk is full.'));
     await vi.waitFor(() => expect(text()).toContain('The routines could not be loaded. The disk is full.'));
     expect(text()).not.toContain('No routines yet.');

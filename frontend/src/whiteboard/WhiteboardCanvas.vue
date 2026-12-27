@@ -5,6 +5,7 @@ import { h, markRaw, onBeforeUnmount, onMounted, ref } from 'vue';
 import { onReturn, useConnection } from '../lib/connection';
 import { useUiStore } from '../stores/ui';
 import AppIcon from '../ui/AppIcon.vue';
+import LoadingLines from '../ui/LoadingLines.vue';
 import { useDrawing } from './drawing';
 
 const props = defineProps<{ workspace: string }>();
@@ -32,7 +33,7 @@ onBeforeUnmount(() => ui.clearTopbarActions(status));
     </div>
     <div class="whiteboard__place">
       <div ref="host" class="whiteboard__canvas" />
-      <p v-if="phase === 'loading'" class="whiteboard__state" role="status"><AppIcon name="spinner" /> Loading…</p>
+      <LoadingLines v-if="phase === 'loading'" class="whiteboard__loading" />
       <p v-else-if="phase === 'failed' && connection.offline" class="whiteboard__state">The whiteboard could not be loaded.</p>
       <div v-else-if="phase === 'failed'" class="whiteboard__state" role="alert">
         <p>The whiteboard could not be loaded. {{ problem }}</p>
@@ -73,6 +74,13 @@ onBeforeUnmount(() => ui.clearTopbarActions(status));
   position: relative;
   flex: 1;
   min-height: 0;
+}
+/* Over the canvas, which is empty until then. */
+.whiteboard__loading {
+  position: absolute;
+  inset: 0;
+  padding: 24px;
+  background: var(--bg);
 }
 /* Excalidraw needs a place with a size of its own. */
 .whiteboard__canvas {

@@ -7,6 +7,7 @@ import StepList from '../../steps/StepList.vue';
 import { count, plural } from '../../lib/format';
 import AppIcon from '../../ui/AppIcon.vue';
 import AppSegments from '../../ui/AppSegments.vue';
+import LoadingLines from '../../ui/LoadingLines.vue';
 import MarkdownText from '../../ui/MarkdownText.vue';
 import { isWorking } from './live';
 import OpenSection from './OpenSection.vue';
@@ -68,7 +69,7 @@ onMounted(() => { first = isWorking(props.task); });
         <button type="button" class="btn quiet" @click="output.reload()">Try again</button>
       </div>
       <p v-if="output.cut.value" class="transcript__quiet">Some output was too long to keep, so steps are missing.</p>
-      <p v-if="output.loading.value" class="transcript__quiet" role="status"><AppIcon name="spinner" :size="12" /> Loading…</p>
+      <LoadingLines v-if="output.loading.value" />
       <p v-if="empty" class="transcript__quiet">{{ isWorking(task) ? 'The agent has not said anything yet.' : 'There is no output of this task.' }}</p>
 
       <template v-if="view === 'raw' && output.raw.value">

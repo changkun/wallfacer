@@ -6,6 +6,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { isComposing } from '../ui/composing';
 import AppIcon from '../ui/AppIcon.vue';
 import { useLayer } from '../ui/layers';
+import LoadingLines from '../ui/LoadingLines.vue';
 import { vFade } from '../ui/motion';
 import { keysOf, matches } from '../ui/shortcuts';
 import { useUiStore } from '../stores/ui';
@@ -27,7 +28,7 @@ const types = ref<InstanceType<typeof PaletteTypes> | null>(null);
 const close = () => { ui.showPalette = false; };
 useLayer(panel, () => true, { modal: true, close, initialFocus: () => field.value });
 
-const { query, groups, problems, nothing } = usePaletteRows(text, type);
+const { query, groups, problems, looking, nothing } = usePaletteRows(text, type);
 const words = computed(() => query.value.split(/\s+/));
 
 // --- The row that is selected ------------------------------------------------------
@@ -119,7 +120,8 @@ function keepFocus(e: MouseEvent) {
               />
             </div>
           </div>
-          <p v-if="nothing" class="palette-note" role="status">{{ nothing }}</p>
+          <LoadingLines v-if="looking" class="palette-looking" />
+          <p v-else-if="nothing" class="palette-note" role="status">{{ nothing }}</p>
           <p v-for="p in problems" :key="p" class="palette-note" role="alert">{{ p }}</p>
         </div>
         <footer class="palette-foot" aria-hidden="true">
@@ -189,6 +191,9 @@ function keepFocus(e: MouseEvent) {
 }
 .palette-heading {
   padding: 14px var(--palette-reach) 8px;
+}
+.palette-looking {
+  padding-inline: var(--palette-reach);
 }
 .palette-note {
   margin: 0;
