@@ -9,6 +9,7 @@ import { taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import RoutineInterval from '../routines/RoutineInterval.vue';
 import { lastRun, nextRun, timesText, useRoutineActions } from '../routines/schedule';
+import { useRulesStore } from '../rules/rules';
 import { TASK_ACTIONS, useTaskActions } from '../task/actions';
 import { taskName } from '../task/dependencies';
 import AppIcon from '../ui/AppIcon.vue';
@@ -24,6 +25,7 @@ const board = useBoardStore();
 const actions = useTaskActions();
 const routine = useRoutineActions();
 const now = useNow();
+const rules = useRulesStore();
 
 const name = computed(() => taskName(props.task));
 const menu = [{ id: 'delete' as const, label: TASK_ACTIONS.delete.label, icon: TASK_ACTIONS.delete.icon, danger: true }];
@@ -50,7 +52,7 @@ function onKeydown(e: KeyboardEvent) {
     </div>
     <div class="task-card__foot">
       <span v-if="task.routine_daily">{{ timesText(task) }}</span>
-      <span :title="dateTime(task.routine_next_run, now)">{{ nextRun(task, now) }}</span>
+      <span :title="dateTime(task.routine_next_run, now)">{{ nextRun(task, now, rules.against('autoimplement')) }}</span>
       <span :title="dateTime(task.routine_last_fired_at, now)">{{ lastRun(task, now) }}</span>
     </div>
     <div class="routine-card__controls">

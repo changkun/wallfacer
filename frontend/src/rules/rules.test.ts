@@ -8,6 +8,7 @@ import type { Task, WorkspaceState } from '../api/types';
 import AutomationMenu from '../board/AutomationMenu.vue';
 import TaskCard from '../board/TaskCard.vue';
 import ChatComposer from '../chat/ChatComposer.vue';
+import RoutineCard from '../board/RoutineCard.vue';
 import RoutineList from '../routines/RoutineList.vue';
 import { useLiveTasks } from '../shell/useLiveTasks';
 import WorkspaceDialog from '../shell/WorkspaceDialog.vue';
@@ -75,14 +76,17 @@ describe('a card', () => {
   });
 });
 
-it('the routines say that none runs by itself', async () => {
+it('a routine says that it does not run by itself, in the list and on the board', async () => {
   serve({ 'GET /api/flows': [] });
-  useTaskStore().replace([aTask({ kind: 'routine', title: 'Weekly cleanup', routine_enabled: true })]);
-  const { host } = await show(RoutineList, { pinia });
-  expect(host.textContent).not.toContain('nothing starts without a person');
+  const task = aTask({ kind: 'routine', title: 'Weekly cleanup', routine_enabled: true });
+  useTaskStore().replace([task]);
+  const inTheList = await show(RoutineList, { pinia });
+  const onTheBoard = await show(RoutineCard, { pinia, props: { task } });
+  const both = () => [inTheList, onTheBoard].map(({ host }) => host.textContent!.includes('Runs only by hand, by a rule of Acme'));
+  expect(both()).toEqual([false, false]);
   underRules({ alone: 'nothing' }, { idle: ['autoimplement'] });
   await settle();
-  expect(host.textContent).toContain('By a rule of Acme nothing starts without a person');
+  expect(both()).toEqual([true, true]);
 });
 
 describe('a choice of the model', () => {

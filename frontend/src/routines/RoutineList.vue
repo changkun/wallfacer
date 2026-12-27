@@ -5,7 +5,6 @@ import { computed, ref, toRef } from 'vue';
 import { api } from '../api/client';
 import type { Flow, Task } from '../api/types';
 import { instant } from '../lib/format';
-import { useRulesStore } from '../rules/rules';
 import { useTaskStore } from '../stores/tasks';
 import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
@@ -14,8 +13,6 @@ import RoutineDialog from './RoutineDialog.vue';
 import RoutineRow from './RoutineRow.vue';
 
 const tasks = useTaskStore();
-/** Whose rule keeps them from running by themselves. */
-const idleBy = computed(() => useRulesStore().against('autoimplement'));
 const routines = computed(() => tasks.tasks.filter((t) => t.kind === 'routine').sort((a, b) => instant(a.created_at) - instant(b.created_at)));
 const list = {
   data: computed({ get: () => (tasks.loaded ? routines.value : undefined), set: () => {} }),
@@ -43,7 +40,6 @@ const open = ref<Task | 'new' | null>(null);
       <p>A routine makes a new task at a time of day or at an interval, for example an audit of the dependencies each Monday.</p>
       <button type="button" class="btn quiet" @click="open = 'new'"><AppIcon name="add" :size="13" /> New routine</button>
     </div>
-    <p v-if="idleBy && routines.length" class="routines__idle">By a rule of {{ idleBy }} nothing starts without a person, so none of them runs by itself. You can still run one now.</p>
     <LoadState :of="list" failed="The routines could not be loaded." :is-empty="(all) => !all.length">
       <ul class="card routines">
         <RoutineRow v-for="routine in routines" :key="routine.id" :routine="routine" :fleet="fleetOf(routine)" @edit="open = routine" />
@@ -68,10 +64,6 @@ const open = ref<Task | 'new' | null>(null);
 .routines__head > p {
   margin: 0;
   color: var(--ink-3);
-}
-.routines__idle {
-  margin: 0 0 10px;
-  color: var(--warn-ink);
 }
 .routines {
   margin: 0;

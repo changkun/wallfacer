@@ -12,7 +12,7 @@ it('says how often a routine runs in the unit a person would use', () => {
 });
 
 it('says when it runs next', () => {
-  const next = (over: object) => nextRun({ routine_enabled: true, ...over }, now);
+  const next = (over: object) => nextRun({ routine_enabled: true, ...over }, now, '');
   expect(next({ routine_next_run: '2026-12-25T12:05:30Z' })).toBe('Next run in 5m');
   expect(next({ routine_next_run: '2026-12-25T11:59:59Z' })).toBe('Running now');
   expect(next({})).toBe('Next run is being set');

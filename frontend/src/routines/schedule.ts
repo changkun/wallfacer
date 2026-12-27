@@ -24,8 +24,10 @@ export type RoutineTimes = { daily: Daily } | { interval_minutes: number | null 
 export const timesText = (routine: Pick<Task, 'routine_interval_seconds' | 'routine_daily'>) =>
   (routine.routine_daily ? daily(routine.routine_daily) : interval(intervalOf(routine)));
 
-export function nextRun(routine: Pick<Task, 'routine_enabled' | 'routine_next_run'>, now: number): string {
+/** idleBy names whose rule keeps routines from running by themselves, if any. */
+export function nextRun(routine: Pick<Task, 'routine_enabled' | 'routine_next_run'>, now: number, idleBy: string): string {
   if (!routine.routine_enabled) return 'Paused';
+  if (idleBy) return `Runs only by hand, by a rule of ${idleBy}`;
   const at = instant(routine.routine_next_run);
   if (Number.isNaN(at)) return 'Next run is being set';
   return at > now ? `Next run ${until(at, now)}` : 'Running now';

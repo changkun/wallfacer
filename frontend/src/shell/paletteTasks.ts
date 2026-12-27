@@ -8,6 +8,7 @@ import { ago, instant } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { nextRun, timesText } from '../routines/schedule';
+import { useRulesStore } from '../rules/rules';
 import { useTaskStore } from '../stores/tasks';
 import { STEPS, TASK_ACTIONS, actionsFor, useTaskActions } from '../task/actions';
 import { taskName } from '../task/dependencies';
@@ -36,6 +37,7 @@ export function usePaletteTasks(foundByServer: Ref<FoundTask[]>, now: number) {
   const router = useRouter();
   const store = useTaskStore();
   const actions = useTaskActions();
+  const rules = useRulesStore();
 
   const newest = computed(() => [...store.tasks].sort((a, b) => instant(changed(b)) - instant(changed(a))));
   const tasks = computed(() => newest.value.filter((t) => !isRoutine(t)));
@@ -43,7 +45,7 @@ export function usePaletteTasks(foundByServer: Ref<FoundTask[]>, now: number) {
 
   function context(task: Task): string {
     if (task.archived) return `Archived · ${ago(changed(task), now)}`;
-    if (isRoutine(task)) return `${timesText(task)} · ${nextRun(task, now)}`;
+    if (isRoutine(task)) return `${timesText(task)} · ${nextRun(task, now, rules.against('autoimplement'))}`;
     return `${TASK_STATUS[task.status].label} · ${ago(changed(task), now)}`;
   }
 

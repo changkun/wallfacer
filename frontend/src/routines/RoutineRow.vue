@@ -4,6 +4,7 @@ import { computed } from 'vue';
 import type { Task } from '../api/types';
 import { dateTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
+import { useRulesStore } from '../rules/rules';
 import { TASK_ACTIONS, useTaskActions } from '../task/actions';
 import { taskName } from '../task/dependencies';
 import AppIcon from '../ui/AppIcon.vue';
@@ -15,6 +16,7 @@ const props = defineProps<{ routine: Task; fleet: string }>();
 const emit = defineEmits<{ edit: [] }>();
 
 const now = useNow();
+const rules = useRulesStore();
 const schedule = useRoutineActions();
 const task = useTaskActions();
 const name = computed(() => taskName(props.routine));
@@ -27,7 +29,7 @@ const busy = computed(() => schedule.busy(props.routine) || task.busy(props.rout
       <button type="button" class="routine__name" :title="routine.prompt" @click="emit('edit')">{{ name }}</button>
       <p class="routine__facts">
         <span v-if="routine.routine_daily">{{ timesText(routine) }}</span>
-        <span :title="dateTime(routine.routine_next_run, now)">{{ nextRun(routine, now) }}</span>
+        <span :title="dateTime(routine.routine_next_run, now)">{{ nextRun(routine, now, rules.against('autoimplement')) }}</span>
         <span :title="dateTime(routine.routine_last_fired_at, now)">{{ lastRun(routine, now) }}</span>
         <span>{{ fleet }}</span>
       </p>
