@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/backupfile"
 	"latere.ai/x/wallfacer/internal/pkg/diskfull"
 	"latere.ai/x/wallfacer/internal/pkg/jsonfile"
 )
@@ -35,9 +36,9 @@ const (
 // FaultOf says what an error of [Write] is about.
 func FaultOf(err error) Fault {
 	switch {
-	case errors.Is(err, ErrNoFolder):
+	case errors.Is(err, backupfile.ErrNoFolder):
 		return Gone
-	case errors.Is(err, ErrNoRight):
+	case errors.Is(err, backupfile.ErrNoRight):
 		return Denied
 	case diskfull.Is(err):
 		return Full
@@ -56,15 +57,6 @@ type Settings struct {
 	FailedAt time.Time `json:"failed_at,omitzero"`
 	Day      string    `json:"day,omitempty"` // that has its daily backup
 }
-
-const (
-	// dailyKept is how many daily backups stay.
-	dailyKept = 7
-	// lookEvery is how often it is looked whether a day has no backup yet.
-	lookEvery = time.Minute
-	// tryAfter is how long after one that failed the next is tried.
-	tryAfter = time.Hour
-)
 
 // ErrNotChosen is that there is no folder for the backups.
 var ErrNotChosen = errors.New("no folder for backups is chosen")
@@ -103,19 +95,15 @@ func (k *Keeper) Choose(folder string) error {
 		return err
 	}
 	if !filepath.IsAbs(folder) {
-		return fmt.Errorf("%s: %w", folder, ErrNoFolder)
+		return fmt.Errorf("%s: %w", folder, backupfile.ErrNoFolder)
 	}
 	if info, err := os.Stat(folder); err != nil || !info.IsDir() {
-		return fmt.Errorf("%s: %w", folder, ErrNoFolder)
+		return fmt.Errorf("%s: %w", folder, backupfile.ErrNoFolder)
 	}
 	if place.holds(folder) {
 		return fmt.Errorf("%s: %w", folder, ErrInside)
 	}
-	try, err := beside(filepath.Join(folder, "wallfacer"))
-	if err != nil {
-		return err
-	}
-	if err := errors.Join(try.Close(), os.Remove(try.Name())); err != nil {
+	if err := backupfile.Try(folder); err != nil {
 		return err
 	}
 	return k.kept.Change(func(s Settings) (Settings, error) {
@@ -153,13 +141,13 @@ func (k *Keeper) Ask() error {
 
 // Run makes the backups until ctx ends.
 func (k *Keeper) Run(ctx context.Context) {
-	tick := time.NewTicker(lookEvery)
+	tick := time.NewTicker(backupfile.LookEvery)
 	defer tick.Stop()
 	var tried time.Time
 	for {
 		// How long ago the last try was counts also when how it went could not be saved.
 		// Else a full disk would be filled again every minute.
-		if now := time.Now(); now.Sub(tried) >= tryAfter && k.isDue(now) && k.making.CompareAndSwap(false, true) {
+		if now := time.Now(); now.Sub(tried) >= backupfile.TryAfter && k.isDue(now) && k.making.CompareAndSwap(false, true) {
 			tried = now
 			k.makeOne(ctx, true)
 		}
@@ -204,7 +192,9 @@ func (k *Keeper) makeOne(ctx context.Context, daily bool) {
 		}
 	case daily:
 		k.note(func(s *Settings) { s.Fault, s.Last, s.Day = "", &made, dayOf(now) })
-		deleteOld(before.Folder, now)
+		if err := backupfile.DeleteOld(before.Folder, nameStart(true), now); err != nil {
+			logger.Main.Warn("backup: old ones are not deleted", "folder", before.Folder, "error", err)
+		}
 	default:
 		k.note(func(s *Settings) { s.Fault, s.Last = "", &made })
 	}
@@ -224,7 +214,7 @@ func (k *Keeper) note(how func(*Settings)) {
 // FileName returns the name of a backup that is made at a time. The name of the computer
 // is in it for two computers that write into one folder.
 func FileName(at time.Time, daily bool) string {
-	return nameStart(daily) + at.Format("2006-01-02-150405") + ".zip"
+	return backupfile.Name(nameStart(daily), at)
 }
 
 func nameStart(daily bool) string {
@@ -239,34 +229,4 @@ func nameStart(daily bool) string {
 	return "wallfacer-" + host + "-"
 }
 
-var (
-	notInNames = regexp.MustCompile(`[^A-Za-z0-9-]+`)
-	timeInName = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}-\d{6}\.zip$`)
-)
-
-// deleteOld deletes the daily backups of this computer but the latest, and what is left
-// of those that a crash has ended.
-func deleteOld(folder string, now time.Time) {
-	entries, err := os.ReadDir(folder)
-	if err != nil {
-		logger.Main.Warn("backup: old ones are not deleted", "folder", folder, "error", err)
-		return
-	}
-	var daily, gone []string
-	for _, e := range entries { // in the order of their names, and so of their times
-		if rest, ok := strings.CutPrefix(e.Name(), nameStart(true)); ok && timeInName.MatchString(rest) {
-			daily = append(daily, e.Name())
-		}
-		if strings.HasPrefix(e.Name(), "."+nameStart(true)) && strings.HasSuffix(e.Name(), partEnding) {
-			if info, err := e.Info(); err == nil && now.Sub(info.ModTime()) > 24*time.Hour {
-				gone = append(gone, e.Name())
-			}
-		}
-	}
-	gone = append(gone, daily[:max(0, len(daily)-dailyKept)]...)
-	for _, name := range gone {
-		if err := os.Remove(filepath.Join(folder, name)); err != nil {
-			logger.Main.Warn("backup: an old one is not deleted", "file", name, "error", err)
-		}
-	}
-}
+var notInNames = regexp.MustCompile(`[^A-Za-z0-9-]+`)

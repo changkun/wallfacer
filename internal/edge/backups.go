@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/backup"
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/notice"
+	"latere.ai/x/wallfacer/internal/pkg/backupfile"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -103,9 +104,9 @@ func (b backupRoutes) answer(w http.ResponseWriter, r *http.Request, err error) 
 	switch {
 	case err == nil:
 		b.GetBackup(w, r)
-	case errors.Is(err, backup.ErrNoFolder):
+	case errors.Is(err, backupfile.ErrNoFolder):
 		failBackupNoFolder.Answer(w, r, err)
-	case errors.Is(err, backup.ErrNoRight):
+	case errors.Is(err, backupfile.ErrNoRight):
 		failBackupNoRight.Answer(w, r, err)
 	case errors.Is(err, backup.ErrInside):
 		failBackupInside.Answer(w, r, err)

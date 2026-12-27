@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/envconfig"
+	"latere.ai/x/wallfacer/internal/pkg/backupfile"
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
@@ -31,10 +32,6 @@ import (
 var (
 	// ErrNothing is that there is no folder of Wallfacer yet.
 	ErrNothing = errors.New("there is nothing to back up yet")
-	// ErrNoFolder is that the folder for the backup is not there.
-	ErrNoFolder = errors.New("there is no such folder")
-	// ErrNoRight is that nothing can be written into the folder for the backup.
-	ErrNoRight = errors.New("nothing can be written into the folder")
 	// ErrInside is that the folder for the backup is a part of what is saved, so that each
 	// backup would hold those before it.
 	ErrInside = errors.New("the folder is part of what is saved")
@@ -76,12 +73,10 @@ type Made struct {
 
 // Write saves everything of a place that cannot be made again as file, which must not be
 // there. The file is complete or absent. A server may run meanwhile.
-func Write(ctx context.Context, p Place, file string, o Options) (_ Made, err error) {
-	if p, err = p.clean(); err != nil {
+func Write(ctx context.Context, p Place, file string, o Options) (Made, error) {
+	p, err := p.clean()
+	if err != nil {
 		return Made{}, err
-	}
-	if _, err := os.Lstat(file); err == nil {
-		return Made{}, fmt.Errorf("write %s: %w", file, fs.ErrExist)
 	}
 	if p.holds(filepath.Dir(file)) {
 		return Made{}, fmt.Errorf("write %s: %w", file, ErrInside)
@@ -96,48 +91,16 @@ func Write(ctx context.Context, p Place, file string, o Options) (_ Made, err er
 	}
 	defer lock.Close()
 
-	out, err := beside(file)
+	made := Made{File: file, At: time.Now()}
+	made.Bytes, err = backupfile.Write(file, func(out io.Writer) (err error) {
+		made.Files, err = pack(ctx, p, out, o, made.At)
+		return err
+	})
 	if err != nil {
 		return Made{}, err
 	}
-	defer func() {
-		if err != nil {
-			_ = out.Close() // what is in it is of no use
-			_ = os.Remove(out.Name())
-		}
-	}()
-	made := Made{File: file, At: time.Now()}
-	if made.Files, err = pack(ctx, p, out, o, made.At); err != nil {
-		return Made{}, err
-	}
-	if made.Bytes, err = out.Seek(0, io.SeekEnd); err != nil {
-		return Made{}, fmt.Errorf("write %s: %w", file, err)
-	}
-	// Else a crash after the renaming could leave a file with nothing in it.
-	if err := errors.Join(out.Sync(), out.Close()); err != nil {
-		return Made{}, fmt.Errorf("write %s: %w", file, err)
-	}
-	if err := os.Rename(out.Name(), file); err != nil {
-		return Made{}, fmt.Errorf("write %s: %w", file, err)
-	}
 	return made, nil
 }
-
-// beside creates the file under whose name a backup is written until it is complete.
-// Only its person can read it.
-func beside(file string) (*os.File, error) {
-	out, err := os.CreateTemp(filepath.Dir(file), "."+filepath.Base(file)+".*"+partEnding)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return nil, fmt.Errorf("%w: %w", ErrNoFolder, err)
-	case errors.Is(err, fs.ErrPermission):
-		return nil, fmt.Errorf("%w: %w", ErrNoRight, err)
-	}
-	return out, err
-}
-
-// partEnding is that of a backup that is not complete.
-const partEnding = ".part"
 
 // pack writes the files of a place and returns how many there are.
 func pack(ctx context.Context, p Place, to io.Writer, o Options, now time.Time) (int, error) {

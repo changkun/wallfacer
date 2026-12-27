@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/backup"
+	"latere.ai/x/wallfacer/internal/pkg/backupfile"
 )
 
 // names returns what is in a folder.
@@ -187,7 +188,7 @@ func TestWhatAFaultIsAbout(t *testing.T) {
 		err  error
 		want backup.Fault
 	}{
-		{backup.ErrNoFolder, backup.Gone}, {backup.ErrNoRight, backup.Denied},
+		{backupfile.ErrNoFolder, backup.Gone}, {backupfile.ErrNoRight, backup.Denied},
 		{&fs.PathError{Op: "write", Path: "b.zip", Err: full}, backup.Full}, {errors.New("something else"), backup.Failed},
 	} {
 		if got := backup.FaultOf(fmt.Errorf("write b.zip: %w", tt.err)); got != tt.want {
@@ -259,9 +260,9 @@ func TestFoldersForBackups(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "file")
 	write(t, filepath.Dir(file), map[string]string{"file": "x"})
 	folders := map[string]error{
-		filepath.Join(t.TempDir(), "none"): backup.ErrNoFolder,
-		file:                               backup.ErrNoFolder,
-		"relative":                         backup.ErrNoFolder,
+		filepath.Join(t.TempDir(), "none"): backupfile.ErrNoFolder,
+		file:                               backupfile.ErrNoFolder,
+		"relative":                         backupfile.ErrNoFolder,
 		p.Config:                           backup.ErrInside,
 		filepath.Join(p.Config, "prompts"): backup.ErrInside,
 	}
@@ -269,7 +270,7 @@ func TestFoldersForBackups(t *testing.T) {
 		if err := os.Chmod(locked, 0o500); err != nil {
 			t.Fatal(err)
 		}
-		folders[locked] = backup.ErrNoRight
+		folders[locked] = backupfile.ErrNoRight
 	}
 	for folder, want := range folders {
 		if err := k.Choose(folder); !errors.Is(err, want) {

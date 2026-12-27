@@ -22,6 +22,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/backup"
 	"latere.ai/x/wallfacer/internal/envconfig"
+	"latere.ai/x/wallfacer/internal/pkg/backupfile"
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
 	"latere.ai/x/wallfacer/internal/testenv"
 )
@@ -256,7 +257,7 @@ func TestWhereABackupIsNotWritten(t *testing.T) {
 		want error
 	}{
 		"over another file":      {there, fs.ErrExist},
-		"into a missing folder":  {filepath.Join(t.TempDir(), "none", "b.zip"), backup.ErrNoFolder},
+		"into a missing folder":  {filepath.Join(t.TempDir(), "none", "b.zip"), backupfile.ErrNoFolder},
 		"into the folder itself": {filepath.Join(p.Config, "b.zip"), backup.ErrInside},
 		"into its data":          {filepath.Join(p.Data, "b.zip"), backup.ErrInside},
 	} {
