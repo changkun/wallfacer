@@ -1,11 +1,11 @@
 // A board that the team shares, on the page of its server.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BoardTask, SharedBoardView } from '../api/types';
 import { aBoardTask, aDetail, anEntry, aPerson, aView, hoursAgo } from '../../tests/board';
 import { alerts, control, FakeStream, field, fill, press, Refusal, serve, settle, textIn, wordsOf } from '../../tests/page';
 import { open, words } from '../../tests/server';
 
-afterEach(() => { localStorage.clear(); });
+afterEach(() => { localStorage.clear(); vi.restoreAllMocks(); });
 
 const AT = '/api/o/acme/boards';
 const APP = { id: 'app', name: 'App', owner: 'bo', repositories: ['git.example.com/acme/app'] };
@@ -69,6 +69,15 @@ describe('the columns', () => {
     await says(aView([aBoardTask('a', { status: 'in_progress', owner: 'bo' }), aBoardTask('b', { gone: true }), aBoardTask('c')], { whole: false, revision: 2 }));
     expect(titles('Backlog')).toEqual(['c']);
     expect(titles('In progress')).toEqual(['a']);
+  });
+
+  it('forget by themselves what was over long ago', async () => {
+    const over = (title: string, leaves: number) => aBoardTask(title, { status: 'done', leaves: hoursAgo(-leaves) });
+    await openBoard(aView([over('later', 1), over('soon', 0.5)]));
+    expect(titles('Done')).toEqual(['later', 'soon']);
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse(hoursAgo(-0.6)));
+    await says(aView([aBoardTask('new')], { whole: false, revision: 2 }));
+    expect(titles('Done')).toEqual(['later']);
   });
 
   it('show the tasks of one person, or those that nobody has', async () => {

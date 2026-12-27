@@ -31,7 +31,7 @@ The texts and titles, reporter and owner, order, tags, what a task waits for, me
 
 Each field has one writer, so there is nothing to merge: the server has the last word on text, order and owner, and the computer that carries a task on its state. `carried` is that computer. A person with two computers works on a task on one of them, and the other is told that it is `elsewhere`.
 
-A board has a revision that grows with each change, and a task carries the one of its last change. Whoever asks names the revision that they know and gets what is newer. A task that is done leaves the view after seven days, and one that was withdrawn is named as `gone` for an hour, for those who have it on the screen. After a longer absence, the answer is the whole board.
+A board has a revision that grows with each change, and a task carries the one of its last change. Whoever asks names the revision that they know and gets what is newer. A task that was withdrawn is named as `gone` to whoever may still have it, however long ago they asked. One that is over leaves the board after seven days, and nobody is told then: its card says when, in `leaves`.
 
 The routes are there twice, under `/api/o/{org}/boards` for a browser and under `/api/edge/boards` for a computer (`internal/server/teamboards.go`). Over the connection of the computer go only the frames `boards` and `board-keys`, which say that there is something to ask for, and not what. `board-keys` also comes for a new key for comments. Nothing is lost with a connection.
 

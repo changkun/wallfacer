@@ -56,8 +56,6 @@ const (
 	keysLast = 24 * time.Hour
 	// overIsNews is how long a board shows a task that is over.
 	overIsNews = 7 * 24 * time.Hour
-	// goneIsNews is how long those who look at a board can hear that a task is gone.
-	goneIsNews = time.Hour
 
 	mostBoards       = 100
 	mostRepositories = 20
@@ -290,7 +288,9 @@ func (b *Boards) Look(ctx context.Context, c Caller, id string, after int64) (te
 		}
 		v.Tasks = make([]teamboard.Task, 0, len(changed))
 		for _, k := range changed {
-			v.Tasks = append(v.Tasks, k.seenBy(c))
+			if !k.Gone || !v.Whole { // whoever asks for news can still have it, however long ago they asked last
+				v.Tasks = append(v.Tasks, k.seenBy(c))
+			}
 		}
 		return nil
 	})

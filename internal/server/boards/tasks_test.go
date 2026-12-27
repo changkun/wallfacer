@@ -189,9 +189,13 @@ func TestWithdraw(t *testing.T) {
 		if v := b.look(b.ada, before); len(v.Tasks) != 1 || !v.Tasks[0].Gone || v.Tasks[0].Title != "" {
 			t.Errorf("who looks is told %+v", v.Tasks)
 		}
-		time.Sleep(time.Hour)
 		if v := b.look(b.ada, 0); len(v.Tasks) != 0 {
-			t.Errorf("an hour later there is %+v", v.Tasks)
+			t.Errorf("who looks for the first time is told %+v", v.Tasks)
+		}
+		// A computer that has slept meanwhile still shows it.
+		time.Sleep(20 * time.Hour)
+		if v := b.look(b.ada, before); len(v.Tasks) != 1 || !v.Tasks[0].Gone {
+			t.Errorf("who was away is told %+v", v.Tasks)
 		}
 
 		// What a computer has is not withdrawn behind its back.
@@ -301,12 +305,18 @@ func TestATaskThatIsOverLeavesTheBoard(t *testing.T) {
 		time.Sleep(30 * 24 * time.Hour)
 		on(1)
 		b.ok(b.report(b.ada, id, teamboard.Done))
+		if leaves := b.look(b.ada, 0).Tasks[0].Leaves; !leaves.Equal(time.Now().Add(7 * 24 * time.Hour)) {
+			t.Errorf("it leaves the board at %v", leaves)
+		}
 		time.Sleep(6 * 24 * time.Hour)
 		on(1)
 		time.Sleep(24 * time.Hour)
 		on(0)
 		b.ok(b.report(b.ada, id, teamboard.Backlog)) // she goes on with it
 		on(1)
+		if leaves := b.look(b.ada, 0).Tasks[0].Leaves; !leaves.IsZero() {
+			t.Errorf("it leaves the board at %v", leaves)
+		}
 	})
 }
 

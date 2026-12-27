@@ -128,8 +128,15 @@ type Task struct {
 	LastAt   time.Time `json:"last_at,omitzero"`
 	// HasWork is set while there is work of somebody before that a new owner goes on with.
 	HasWork bool `json:"has_work"`
+	// Leaves is when a task that is over is not shown any more. Nobody is told once it has come.
+	Leaves time.Time `json:"leaves,omitzero"`
 	// Gone is set for a task that is not on the board any more.
 	Gone bool `json:"gone,omitzero"`
+}
+
+// HasLeft reports whether the board does not show the task any more.
+func (k Task) HasLeft(now time.Time) bool {
+	return k.Gone || !k.Leaves.IsZero() && !now.Before(k.Leaves)
 }
 
 // Carried is where a task is worked on.

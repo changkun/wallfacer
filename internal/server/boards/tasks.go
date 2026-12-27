@@ -97,6 +97,9 @@ func (k task) seenBy(c Caller) teamboard.Task {
 	if k.Messages > 0 {
 		v.LastAt = k.LastAt
 	}
+	if k.isOver() {
+		v.Leaves = k.Leaves
+	}
 	return v
 }
 
@@ -384,7 +387,7 @@ func (b *Boards) Withdraw(ctx context.Context, c Caller, board, id string) error
 		if err := k.write(teamboard.Text{Tags: []string{}, Needs: []string{}}); err != nil {
 			return err
 		}
-		k.Gone, k.Work, k.Asked, k.Leaves = true, "", "", t.now.Add(goneIsNews)
+		k.Gone, k.Work, k.Asked = true, "", ""
 		all, err := tasks.Find(ctx, t, "board", board)
 		if err != nil {
 			return err

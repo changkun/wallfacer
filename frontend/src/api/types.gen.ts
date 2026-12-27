@@ -380,6 +380,8 @@ export interface BoardTask {
   last_at?: string;
   /** HasWork is set while there is work of somebody before that a new owner goes on with. */
   has_work: boolean;
+  /** Leaves is when a task that is over is not shown any more. Nobody is told once it has come. */
+  leaves?: string;
   /** Gone is set for a task that is not on the board any more. */
   gone?: boolean;
 }

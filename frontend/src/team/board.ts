@@ -13,11 +13,12 @@ export interface TeamBoard {
   link: (task: string) => RouteLocationRaw;
 }
 
-/** The board after news of it. */
+/** The board after news of it. Nobody says when a task that is over leaves it. */
 export function merged(was: SharedBoardView | undefined, news: SharedBoardView): SharedBoardView {
   const changed = new Set(news.tasks.map((t) => t.id));
   const stays = news.whole || !was ? [] : was.tasks.filter((t) => !changed.has(t.id));
-  return { ...news, tasks: [...stays, ...news.tasks.filter((t) => !t.gone)] };
+  const now = Date.now();
+  return { ...news, tasks: [...stays, ...news.tasks].filter((t) => !t.gone && !(t.leaves && Date.parse(t.leaves) <= now)) };
 }
 
 export const personOf = ({ people }: SharedBoardView, id: string): BoardPerson | undefined => people.find((p) => p.id === id);

@@ -5,15 +5,19 @@ package desk_test
 
 import (
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/server/servertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -733,5 +737,30 @@ func TestMoveAndSay(t *testing.T) {
 	o.hers.sync()
 	if said := o.hers.has("One").Remarks; len(said) != 1 || said[0].Text != "Hello" {
 		t.Errorf("on the task is %+v", said)
+	}
+}
+
+// Nobody tells a computer that runs for weeks when a task that is over leaves the board.
+func TestATaskThatWasOverLongAgoIsNotShown(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.MarshalWrite(w, teamboard.View{Revision: 2, Whole: true, Tasks: []teamboard.Task{
+			{ID: "old", Status: teamboard.Done, Leaves: time.Now().Add(-time.Second)},
+			{ID: "new", Status: teamboard.Done, Leaves: time.Now().Add(time.Hour)},
+			{ID: "open"},
+		}}, jsonopt.Write)
+	}))
+	t.Cleanup(server.Close)
+	o := newOffice(t)
+	at := client.New(func() (joining.Server, string, bool) { return joining.Server(server.URL), "token", true })
+	d := desk.New("board", at, o.hers.tasks, o.hers)
+	o.hers.ok(d.Sync(t.Context(), true))
+	news, _ := d.News(0)
+	var shown []string
+	for _, k := range news.View.Tasks {
+		shown = append(shown, k.ID)
+	}
+	if !slices.Equal(shown, []string{"new", "open"}) {
+		t.Errorf("the board shows %v", shown)
 	}
 }

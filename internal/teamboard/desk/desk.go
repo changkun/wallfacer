@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
@@ -109,11 +110,11 @@ func (d *Desk) Prove() {
 func (d *Desk) News(since int64) (News, int64) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	n := News{State: d.state, View: d.view}
+	n, now := News{State: d.state, View: d.view}, time.Now()
 	n.View.Whole = since == 0 || since < d.cleared
 	n.View.Tasks = []teamboard.Task{}
 	for _, c := range d.cards {
-		if n.View.Whole && !c.Gone || !n.View.Whole && c.changed > since {
+		if n.View.Whole && !c.HasLeft(now) || !n.View.Whole && c.changed > since {
 			n.View.Tasks = append(n.View.Tasks, c.Task)
 		}
 	}
