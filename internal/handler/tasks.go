@@ -100,18 +100,20 @@ func filterByFailureCategory(tasks []store.Task, cat store.FailureCategory) []st
 }
 
 // CreateTask creates a new task in backlog status, with everything the request
-// asks for or, when some of it cannot be used, not at all.
+// asks for or, when some of it cannot be used, not at all. For a proposal of a chat that is a
+// task already it answers with that one.
 func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
 		Title string `json:"title"` // empty: one is made from the prompt
 		taskText
 		taskSettings
-		About *store.About `json:"about"` // what the task is for, or null
+		About    *store.About      `json:"about"`     // what the task is for, or null
+		FromChat *store.ChatOrigin `json:"from_chat"` // where it was proposed, or null
 	}](w, r)
 	if !ok {
 		return
 	}
-	if refused := cmp.Or(b.checkText(req.taskText), b.checkSettings(req.taskSettings), checkAbout(req.About)); refused != nil {
+	if refused := cmp.Or(b.checkText(req.taskText), b.checkSettings(req.taskSettings), checkAbout(req.About), b.checkFromChat(r, req.FromChat)); refused != nil {
 		refused.answer(w, r)
 		return
 	}
@@ -127,10 +129,14 @@ func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request) {
 	}
 	opts := req.options(r)
 	req.apply(&opts)
-	opts.Title, opts.Files, opts.About = strings.TrimSpace(req.Title), files, req.About
-	task, err := s.CreateTaskWithOptions(r.Context(), opts)
+	opts.Title, opts.Files, opts.About, opts.FromChat = strings.TrimSpace(req.Title), files, req.About, req.FromChat
+	task, created, err := b.createOnce(r.Context(), opts)
 	if err != nil {
 		fail(w, r, failTaskNotSaved, err)
+		return
+	}
+	if !created {
+		httpjson.Write(w, http.StatusOK, task)
 		return
 	}
 	b.afterCreate(r.Context(), s, task)

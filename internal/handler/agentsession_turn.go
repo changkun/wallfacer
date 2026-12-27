@@ -53,7 +53,8 @@ type agentTurn struct {
 	usageKey   string // storage key of the group, which outlives a change of its folders
 	// lands says how the branch of a folder gets to others, as it is chosen now.
 	lands func(ctx context.Context, folder string) shipchoice.Land
-	notes string // what the agent is told of the notes
+	notes string // what the agent is told of the notes,
+	tasks string // and of the tasks that it has proposed
 }
 
 // runAgentTurn asks the agent and stores its reply. An agent on another harness
@@ -300,10 +301,12 @@ func (h *Handler) maybeAutoTitleThread(ctx context.Context, t agentTurn) {
 	if err != nil || !agentsession.IsDefaultThreadName(meta.Name) {
 		return
 	}
-	title, err := h.runner.GenerateAgentSessionTitle(ctx, t.workspaces, t.message)
-	if err != nil {
-		slog.Warn("agent session auto-title failed", "thread", t.threadID, "err", err)
-		return
+	title := h.commandRegistry.Said(t.message)
+	if title == t.message { // nothing but a command has a name already
+		if title, err = h.runner.GenerateAgentSessionTitle(ctx, t.workspaces, t.message); err != nil {
+			slog.Warn("agent session auto-title failed", "thread", t.threadID, "err", err)
+			return
+		}
 	}
 	if title == "" {
 		return

@@ -34,6 +34,8 @@ var (
 		"This chat is about a task. Start a new chat to work on specs.")
 	failChatAboutSpecs = newFailure(http.StatusConflict, "chat_about_specs",
 		"This chat is about specs. Start a new chat to work on a task.")
+	failChatCommandOnSpec = newFailure(http.StatusUnprocessableEntity, "chat_command_on_spec",
+		"This command works on a spec. Choose one under “About” and send it again, or write one with /create.")
 	failChatSpecWithoutTitle = newFailure(http.StatusBadRequest, "chat_spec_without_title",
 		"The new spec needs a title with at least one letter or digit. Write it after the command.")
 	failChatSpecCommand = newFailure(http.StatusBadRequest, "chat_spec_command_invalid",
@@ -102,6 +104,12 @@ func (b *Board) checkMessage(ctx context.Context, chats *agentsession.Manager, i
 	}
 	if _, err := chats.Meta(id); err != nil {
 		return agentsession.Outgoing{}, chatRefusal(err)
+	}
+	if command, _, is := b.commandRegistry.In(req.Message); is && command.OnSpec && req.FocusedSpec == "" {
+		if _, pinned := b.taskOfChat(id); pinned || task != "" {
+			return agentsession.Outgoing{}, &refusal{failure: failChatAboutTask}
+		}
+		return agentsession.Outgoing{}, &refusal{failure: failChatCommandOnSpec}
 	}
 	message.FocusedSpec, message.FocusedTask = req.FocusedSpec, task
 	message.Sender = senderOf(ctx)
@@ -284,6 +292,7 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 			return b.landsFromHere(ctx, folder, b.record().ShippingFor(folder).Land)
 		},
 		notes: b.tellOfNotes(),
+		tasks: b.tellOfTasks(ctx, message.Thread),
 	}
 	if refused := b.prepareTurn(ctx, &t); refused != nil {
 		return refused
@@ -395,8 +404,10 @@ func (h *Handler) buildPrompt(ctx context.Context, t *agentTurn) (notice *agents
 	}
 
 	t.prompt = t.conversation.Files().Tell(t.prompt, t.files)
-	if t.notes != "" {
-		t.prompt = t.notes + "\n\n" + t.prompt
+	for _, known := range []string{t.tasks, t.notes} {
+		if known != "" {
+			t.prompt = known + "\n\n" + t.prompt
+		}
 	}
 	if t.pinnedTask == "" {
 		t.prompt = agentsession.AssemblePrompt(h.runner.Prompts(), t.workspaces, t.focusedSpec, t.prompt)

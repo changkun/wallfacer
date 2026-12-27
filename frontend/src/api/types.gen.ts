@@ -538,8 +538,14 @@ export interface ChatAcknowledgement {
 /** Command describes a slash command available in the agent session. */
 export interface ChatCommand {
   name: string;
+  /** what a button for it says, and a message that is nothing else */
+  label: string;
   description: string;
   usage: string;
+  /** it works on the spec that the chat is about */
+  on_spec: boolean;
+  /** it asks for nothing without words after it */
+  needs_text: boolean;
 }
 
 /** Message is a single entry in the agent-session conversation log. */
@@ -573,6 +579,16 @@ export interface ChatMessage {
 /** chatMode is what a chat is about. */
 export type ChatMode = 'spec' | 'task';
 
+/**
+ * ChatOrigin names one proposal of the agent of a chat. It becomes one task, however often
+ * it is asked for.
+ */
+export interface ChatOrigin {
+  chat: string;
+  /** stands for the text that the agent wrote */
+  proposal: string;
+}
+
 /** chatOutcome is what a request did. */
 export type ChatOutcome = 'accepted' | 'cleared' | 'interrupted' | 'taken_back' | 'waits';
 
@@ -603,6 +619,13 @@ export interface ChatSessionList {
   active_id: string;
   /** the one the agent answers in */
   busy_thread_id: string;
+}
+
+/** Start is a command that an empty chat offers, because it fits what is there. */
+export interface ChatStart {
+  command: ChatCommand;
+  /** how many are changed and not committed, when it is about them */
+  files?: number;
 }
 
 export interface ChatUndoResult {
@@ -3395,6 +3418,11 @@ export interface Task {
    * The note may have been deleted since.
    */
   note_id?: string;
+  /**
+   * FromChat is where in the chats of the workspace the task was proposed, or nil. The
+   * chat may have been deleted since.
+   */
+  from_chat?: ChatOrigin;
   /** About is what outside of this computer the task is for, or nil. */
   about?: TaskAbout;
   /**

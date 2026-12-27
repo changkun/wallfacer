@@ -90,6 +90,10 @@ func deepCloneTask(t *Task) Task {
 		modelOverride := *t.ModelOverride
 		cp.ModelOverride = &modelOverride
 	}
+	if t.FromChat != nil {
+		fromChat := *t.FromChat
+		cp.FromChat = &fromChat
+	}
 	if t.About != nil {
 		about := *t.About
 		cp.About = &about

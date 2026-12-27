@@ -427,6 +427,10 @@ type Task struct {
 	// The note may have been deleted since.
 	NoteID string `json:"note_id,omitempty"`
 
+	// FromChat is where in the chats of the workspace the task was proposed, or nil. The
+	// chat may have been deleted since.
+	FromChat *ChatOrigin `json:"from_chat,omitzero"`
+
 	// About is what outside of this computer the task is for, or nil.
 	About *About `json:"about,omitzero"`
 

@@ -310,6 +310,7 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"InterruptAgentMessage": {board: (*handler.Board).InterruptAgentMessage},
 		"UndoPlanningRound":     {board: (*handler.Board).UndoPlanningRound},
 		"GetAgentCommands":      {board: (*handler.Board).GetAgentCommands},
+		"GetChatStarts":         {board: (*handler.Board).GetChatStarts},
 		"UpdateTaskPromptTool":  {board: (*handler.Board).UpdateTaskPromptTool},
 
 		// The list of agent sessions.

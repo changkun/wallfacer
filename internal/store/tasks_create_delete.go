@@ -57,6 +57,7 @@ type TaskCreateOptions struct {
 	SpecSourcePath     string
 	SpecSourceFolder   string // the workspace folder that SpecSourcePath is relative to
 	NoteID             string // the note that proposed the task
+	FromChat           *ChatOrigin
 	About              *About // what outside of this computer the task is for
 	ModelOverride      string
 	CustomPassPatterns []string
@@ -218,6 +219,9 @@ func newTask(opts TaskCreateOptions) *Task {
 	task.SpecSourcePath = opts.SpecSourcePath
 	task.SpecSourceFolder = opts.SpecSourceFolder
 	task.NoteID = opts.NoteID
+	if opts.FromChat != nil {
+		task.FromChat = new(*opts.FromChat)
+	}
 	if opts.About != nil {
 		task.About = new(*opts.About)
 	}
