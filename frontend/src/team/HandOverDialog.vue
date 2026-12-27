@@ -32,13 +32,11 @@ async function give() {
         <span>Who goes on with it</span>
         <AppSelect v-model="to" :options="choices" aria-label="Who goes on with it" />
       </label>
-      <p v-if="hasWork(task)">Its agent stops. What it has done so far is pushed to a branch, and the work goes on from there. What you and the agent have said to each other stays on this computer.</p>
-      <p v-else>It goes with its text and with what was said about it.</p>
+      <p v-if="hasWork(task)">Its agent stops, and its work so far goes along on a branch. What you and the agent said stays here.</p>
       <p v-if="!team.board" class="hand-over__error" role="alert">The board of the team is not there at the moment.</p>
       <p v-else-if="giving.error.value" class="hand-over__error" role="alert">{{ giving.error.value }}</p>
     </div>
     <template #foot>
-      <button type="button" class="btn ghost" @click="emit('close')">Cancel</button>
       <button type="button" class="btn" :disabled="!team.board || giving.busy()" @click="give">{{ giving.busy() ? 'Handing over…' : 'Hand over' }}</button>
     </template>
   </AppDialog>

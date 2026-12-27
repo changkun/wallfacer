@@ -33,9 +33,7 @@ const problem = computed(() => {
   return text.value.trim() || files.value.length || written.value.length ? '' : 'Write something first.';
 });
 // Work that has landed is not changed by a message; what the agent does next lands after it.
-const placeholder = computed(() => (props.task.status === 'done'
-  ? 'Tell the agent what else to do. It goes on in the same conversation.'
-  : 'Tell the agent what to change, or answer its question.'));
+const placeholder = computed(() => (props.task.status === 'done' ? 'Tell the agent what else to do' : 'Tell the agent what to change'));
 defineExpose({ focus: () => field.value?.focus() });
 const sending = useAction(() => replies.send(props.task.id), { failed: 'The message was not sent.', inline: true });
 async function send() {

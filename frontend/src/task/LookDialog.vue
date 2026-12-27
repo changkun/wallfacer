@@ -46,7 +46,7 @@ async function accept() {
 </script>
 
 <template>
-  <AppDialog open size="wide" title="Look at these changes first" description="In this workspace, a person looks at changes in these files before they land." @close="emit('close')">
+  <AppDialog open size="wide" title="Look at these changes first" @close="emit('close')">
     <LoadState :of="diff" failed="The changes could not be loaded.">
       <div class="look__files">
         <DiffFileView v-for="f in changes" :key="fileKey(f)" :file="f" />
@@ -54,8 +54,7 @@ async function accept() {
     </LoadState>
     <p v-if="accepting.error.value" class="look__error" role="alert">{{ accepting.error.value }}</p>
     <template #foot>
-      <button type="button" class="btn ghost" @click="emit('close')">Not now</button>
-      <button type="button" class="btn" :disabled="!changes.length || accepting.busy()" @click="accept">I have looked at them. Accept the work</button>
+      <button type="button" class="btn" :disabled="!changes.length || accepting.busy()" @click="accept">Accept</button>
     </template>
   </AppDialog>
 </template>

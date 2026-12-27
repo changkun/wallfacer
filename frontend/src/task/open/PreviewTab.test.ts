@@ -78,7 +78,6 @@ it('starts nothing when the programs were not saved, and shows which one is wron
 
 it('says what would run, and starts it by a press only', async () => {
   const server = await open([web, api]);
-  expect(says()).toContain('The app runs from the working copy of this task');
   expect(commands()).toEqual(['web in app/frontend First npm ci Then npm run dev', 'api in app with the variables of .env make dev']);
   expect(server.sent('POST /previews/t1')).toEqual([]);
   await press('Start');
@@ -187,7 +186,7 @@ it('compares with the folder of the person', async () => {
   runs('t1', at());
   await settle();
   await press('Without it');
-  expect(says()).toContain('The app runs from your own folder, as it is now.');
+  expect(says()).toContain('From your own folder, as it is now');
   expect(commands()).toEqual(['in app/frontend npm run dev']); // it is the person who prepares their folder
   await press('Start');
   expect(server.sent('POST /previews/folder')).toEqual([{ prepare: false }]);

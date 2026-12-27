@@ -126,7 +126,7 @@ const age = computed(() => {
   <AppDialog open :title="taskName(task)" size="full" flush @close="emit('close')">
     <template #above-title>
       <div class="open-task__state">
-        <span class="pill" :class="[`pill-${task.deleted_at ? 'neutral' : status.tone}`, { pulse: working() }]"><span class="pill-dot" />{{ task.deleted_at ? 'Deleted' : task.archived ? `${status.label}, archived` : status.label }}</span>
+        <span class="state" :class="[`state-${task.deleted_at ? 'neutral' : status.tone}`, { pulse: working() }]">{{ task.deleted_at ? 'Deleted' : task.archived ? `${status.label}, archived` : status.label }}</span>
         <span class="open-task__age">{{ age }}</span>
         <TaskNotes v-if="notes.length" class="open-task__notes" :notes="notes" />
       </div>

@@ -37,7 +37,7 @@ const shown = computed(() => (all.value ? messages.value : messages.value.slice(
       <li v-for="m in members" :key="m.id">
         <span class="fleet-run__name">{{ m.name }}</span>
         <span v-if="m.from.length" class="fleet-run__quiet">got work from {{ m.from.join(', ') }}</span>
-        <span class="pill" :class="`pill-${m.tone}`">{{ m.state }}</span>
+        <span class="state" :class="`state-${m.tone}`">{{ m.state }}</span>
       </li>
     </ul>
     <button v-if="shown.length < messages.length" type="button" class="btn quiet fleet-run__earlier" @click="all = true">
@@ -69,7 +69,7 @@ const shown = computed(() => (all.value ? messages.value : messages.value.slice(
 .fleet-run__members > li + li {
   border-top: 1px solid var(--rule);
 }
-.fleet-run__members .pill {
+.fleet-run__members .state {
   margin-left: auto;
 }
 .fleet-run__name {

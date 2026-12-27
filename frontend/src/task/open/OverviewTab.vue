@@ -46,14 +46,11 @@ const problem = computed(() => {
   const { task } = props;
   const why = labelOf(FAILURE, task.failure_category, FAILURE.unknown) || FAILURE.unknown;
   if (isCutOff(task)) {
-    return { title: 'The agent did not finish', text: `${why}. What it did so far stays.${task.session_id ? ' Resume lets it go on where it was.' : ''}`, detail: '' };
+    return { title: why, text: 'What the agent did so far stays.', detail: '' };
   }
   if (task.status !== 'failed') return null;
   const detail = entriesOf(props.events).find((e) => e.tone === 'err' && e.body)?.body ?? '';
-  const next = task.session_id
-    ? 'Resume lets the agent go on where it was; Run again starts from the beginning.'
-    : 'Run again puts it back in the backlog.';
-  return { title: 'The task failed', text: `${why}. ${next}`, detail };
+  return { title: why, text: '', detail };
 });
 
 // The answer of a test belongs to the verification, and one that is the error is shown above.
@@ -68,7 +65,7 @@ const answer = computed(() => {
   <div class="overview" :class="{ 'overview--stopped': stopped }">
     <div v-if="problem" class="overview__problem">
       <strong>{{ problem.title }}</strong>
-      <p>{{ problem.text }}</p>
+      <p v-if="problem.text">{{ problem.text }}</p>
       <pre v-if="problem.detail">{{ problem.detail }}</pre>
     </div>
 

@@ -16,6 +16,7 @@ import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { useAction } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
+import type { MenuItem } from '../ui/AppMenu.vue';
 import type { IconName } from '../ui/icons';
 import { taskName, useDependencies } from './dependencies';
 import { isCutOff } from './notes';
@@ -86,6 +87,14 @@ export function actionsFor(task: State): TaskAction[] {
 
 /** The steps of a task that is under way; a card shows them as buttons and keeps the rest in its menu. */
 export const STEPS: ReadonlySet<TaskAction> = new Set<TaskAction>(['plan', 'start', 'resume', 'test', 'done', 'retry']);
+
+/** The rare ones and those that destroy something, which an open task keeps in its menu. */
+export const RARE: ReadonlySet<TaskAction> = new Set<TaskAction>(['sync', 'land', 'hand-over', 'take-back', 'cancel', 'delete']);
+
+export const menuOf = (ids: readonly TaskAction[]): MenuItem<TaskAction>[] => ids.map((id, i) => ({
+  id, label: TASK_ACTIONS[id].label, icon: TASK_ACTIONS[id].icon, danger: TASK_ACTIONS[id].danger,
+  separated: !!TASK_ACTIONS[id].danger && !TASK_ACTIONS[ids[i - 1]]?.danger,
+}));
 
 /** The one that moves the task forward, which a card offers as a button. A task that is over needs none. */
 export function mainActionFor(task: State): TaskAction | null {

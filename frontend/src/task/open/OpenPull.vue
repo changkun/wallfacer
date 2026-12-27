@@ -46,7 +46,7 @@ const push = computed(() => `git push origin ${state.value?.branch}`);
   <section v-if="shown" class="pull">
     <h3>Pull request</h3>
     <p v-if="pull.data.value === 'not connected'" class="pull__quiet">Connect GitHub under <RouterLink class="link" to="/settings?tab=github">Settings</RouterLink> to open one from here.</p>
-    <LoadState v-else :of="pull" failed="The pull request could not be looked up.">
+    <LoadState v-else :of="pull" :lines="1" failed="The pull request could not be looked up.">
       <template #default>
         <template v-if="!state?.branch_on_github">
           <p class="pull__quiet">To open one, push the branch of the task first, from the folder of the project:</p>

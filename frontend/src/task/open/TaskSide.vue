@@ -19,9 +19,10 @@ import { useTaskStore } from '../../stores/tasks';
 import { titleOf } from '../../team/board';
 import { useTeamStore } from '../../team/team';
 import AppIcon from '../../ui/AppIcon.vue';
+import AppMenu from '../../ui/AppMenu.vue';
 import CopyButton from '../../ui/CopyButton.vue';
 import { useResource } from '../../ui/resource';
-import { TASK_ACTIONS, mainActionFor, useTaskActions } from '../actions';
+import { RARE, TASK_ACTIONS, mainActionFor, menuOf, useTaskActions } from '../actions';
 import { usedOf } from '../budget';
 import { dependencies, useDependencies } from '../dependencies';
 import { aboutName } from '../issues';
@@ -47,7 +48,10 @@ const now = useNow();
 
 const main = computed(() => mainActionFor(props.task));
 const offered = computed(() => actions.offered(props.task));
-const inOrder = computed(() => [...offered.value].sort((a, b) => Number(b === main.value) - Number(a === main.value)));
+const frequent = computed(() => offered.value.filter((a) => a !== main.value && !RARE.has(a)));
+// Alone, they need no menu.
+const buttons = computed(() => (main.value || frequent.value.length ? frequent.value : offered.value));
+const menu = computed(() => menuOf(offered.value.filter((a) => a !== main.value && !buttons.value.includes(a))));
 
 const takesBack = computed(() => (props.task.takes_back ? [props.task.takes_back] : []));
 watch(() => [...props.task.depends_on ?? [], ...takesBack.value], (ids) => {
@@ -93,10 +97,14 @@ const reporter = computed(() => {
   <aside class="side">
     <TaskLanding :task="task" />
     <section v-if="offered.length" class="side__actions" aria-label="What can be done">
+      <button v-if="main" type="button" class="btn side__main" :title="TASK_ACTIONS[main].title" :disabled="actions.busy(task)" @click="actions.run(task, main)">
+        <AppIcon :name="TASK_ACTIONS[main].icon" :size="13" /> {{ TASK_ACTIONS[main].label }}
+      </button>
       <button
-        v-for="id in inOrder" :key="id" type="button" class="btn" :class="id === main ? 'side__main' : ['quiet', { danger: TASK_ACTIONS[id].danger }]"
+        v-for="id in buttons" :key="id" type="button" class="btn quiet" :class="{ danger: TASK_ACTIONS[id].danger }"
         :title="TASK_ACTIONS[id].title" :disabled="actions.busy(task)" @click="actions.run(task, id)"
       ><AppIcon :name="TASK_ACTIONS[id].icon" :size="13" /> {{ TASK_ACTIONS[id].label }}</button>
+      <span v-if="menu.length" class="side__more"><AppMenu :items="menu" label="More to do with the task" button-class="icon-btn sm" :disabled="actions.busy(task)" @select="actions.run(task, $event)" /></span>
     </section>
 
     <div class="side__rest">
@@ -111,6 +119,26 @@ const reporter = computed(() => {
           <template v-if="model"><dt>Model</dt><dd :title="model">{{ modelName(config.server, model) }}</dd></template>
           <template v-if="fleet"><dt>Fleet</dt><dd>{{ fleet }}</dd></template>
           <template v-if="working && task.turns && !budgeted('time')"><dt>Worked for</dt><dd title="Without the time in which it waited">{{ duration(working) }}</dd></template>
+          <template v-if="usage.cost && !budgeted('cost')"><dt>Cost</dt><dd>{{ cost(usage.cost) }}</dd></template>
+          <template v-if="budget.length"><dt>Budget</dt><dd title="What is used of it"><span v-for="p in budget" :key="p.of" class="side__line" :class="{ 'side__over': p.over }">{{ p.text }}</span></dd></template>
+          <template v-if="task.scheduled_at && task.status === 'backlog'"><dt>Starts</dt><dd>{{ dateTime(task.scheduled_at, now) }}</dd></template>
+          <template v-if="landings.length"><dt>Landed</dt><dd><span v-for="m in landings" :key="m.at" class="side__line" :title="Object.entries(m.commits ?? {}).map(([folder, commit]) => `${basename(folder)}: ${commit.slice(0, 7)}`).join(', ')">{{ dateTime(m.at, now) }}</span></dd></template>
+          <template v-if="task.branch_name"><dt>Branch</dt><dd class="side__copy"><span :title="task.branch_name">{{ task.branch_name }}</span><CopyButton :text="task.branch_name" label="Copy the name of the branch" /></dd></template>
+          <template v-if="repositories.length && workspace.folders.length > 1"><dt>{{ repositories.length === 1 ? 'Folder' : 'Folders' }}</dt><dd><span v-for="r in repositories" :key="r.path" class="side__line" :title="r.path">{{ r.name }}</span></dd></template>
+          <template v-if="task.about?.url"><dt>{{ issue ? 'Issue' : 'Repairs' }}</dt><dd>
+            <a class="link" :href="task.about.url" target="_blank" rel="noopener">{{ issue ? `${issue} ` : '' }}{{ task.about.title }}</a>
+            <span v-if="task.about.closes && task.status !== 'cancelled'" class="side__line side__quiet">Closes when the work is on the default branch</span>
+          </dd></template>
+          <template v-if="task.note_id"><dt>Comes from</dt><dd><NoteName :id="task.note_id" /></dd></template>
+          <template v-else-if="task.from_chat"><dt>Comes from</dt><dd><ChatName :id="task.from_chat.chat" /></dd></template>
+          <template v-if="task.spec_source_path"><dt>Spec</dt><dd><RouterLink class="link" :to="specLink(task.spec_source_path, specFolder)" :title="task.spec_source_path">{{ task.spec_source_path.split('/').at(-1)?.replace(/\.md$/, '') }}</RouterLink></dd></template>
+          <template v-if="tags.length"><dt>Tags</dt><dd>{{ tags.map((t) => t.label).join(', ') }}</dd></template>
+          <template v-if="reporter"><dt>Written by</dt><dd>{{ reporter }}</dd></template>
+        </dl>
+      </section>
+      <details class="side__facts">
+        <summary><AppIcon name="chevron-right" :size="11" /> More</summary>
+        <dl>
           <template v-if="task.turns"><dt>Turns</dt><dd>{{ count(task.turns) }}</dd></template>
           <template v-if="usage.input || usage.output">
             <dt>Tokens</dt>
@@ -119,27 +147,12 @@ const reporter = computed(() => {
               <span class="side__line">{{ tokens(usage.output) }} out</span>
             </dd>
           </template>
-          <template v-if="usage.cost && !budgeted('cost')"><dt>Cost</dt><dd>{{ cost(usage.cost) }}</dd></template>
-          <template v-if="budget.length"><dt>Budget</dt><dd title="What is used of it"><span v-for="p in budget" :key="p.of" class="side__line" :class="{ 'side__over': p.over }">{{ p.text }}</span></dd></template>
-          <template v-if="task.scheduled_at && task.status === 'backlog'"><dt>Starts</dt><dd>{{ dateTime(task.scheduled_at, now) }}</dd></template>
-          <template v-if="landings.length"><dt>Landed</dt><dd><span v-for="m in landings" :key="m.at" class="side__line" :title="Object.entries(m.commits ?? {}).map(([folder, commit]) => `${basename(folder)}: ${commit.slice(0, 7)}`).join(', ')">{{ dateTime(m.at, now) }}</span></dd></template>
-          <template v-if="task.branch_name"><dt>Branch</dt><dd class="side__copy"><span :title="task.branch_name">{{ task.branch_name }}</span><CopyButton :text="task.branch_name" label="Copy the name of the branch" /></dd></template>
-          <template v-if="repositories.length"><dt>{{ repositories.length === 1 ? 'Folder' : 'Folders' }}</dt><dd><span v-for="r in repositories" :key="r.path" class="side__line" :title="r.path">{{ r.name }}</span></dd></template>
-          <template v-if="task.about?.url"><dt>{{ issue ? 'Issue' : 'Repairs' }}</dt><dd>
-            <a class="link" :href="task.about.url" target="_blank" rel="noopener">{{ issue ? `${issue} ` : '' }}{{ task.about.title }}</a>
-            <span v-if="task.about.closes && task.status !== 'cancelled'" class="side__line side__quiet">Closes when the work is on the default branch</span>
-          </dd></template>
-          <template v-if="task.note_id"><dt>Comes from</dt><dd><NoteName :id="task.note_id" /></dd></template>
-          <template v-else-if="task.from_chat"><dt>Comes from</dt><dd><ChatName :id="task.from_chat.chat" /></dd></template>
-          <template v-if="task.spec_source_path"><dt>Spec</dt><dd><RouterLink class="link" :to="specLink(task.spec_source_path, specFolder)" :title="task.spec_source_path">{{ task.spec_source_path.split('/').at(-1)?.replace(/\.md$/, '') }}</RouterLink></dd></template>
-          <template v-if="tags.length"><dt>Tags</dt><dd><span v-for="t in tags" :key="t.rawTag" class="side__line">{{ t.rawTag }}</span></dd></template>
-          <template v-if="reporter"><dt>Written by</dt><dd>{{ reporter }}</dd></template>
           <dt>Created</dt><dd>{{ dateTime(task.created_at, now) }}</dd>
           <template v-if="task.started_at"><dt>First started</dt><dd>{{ dateTime(task.started_at, now) }}</dd></template>
           <dt>Last changed</dt><dd>{{ dateTime(task.updated_at, now) }}</dd>
           <dt>ID</dt><dd class="side__copy"><span :title="task.id">{{ task.id.slice(0, 8) }}</span><CopyButton :text="task.id" label="Copy the ID of the task" /></dd>
         </dl>
-      </section>
+      </details>
     </div>
   </aside>
 </template>
@@ -155,6 +168,27 @@ const reporter = computed(() => {
 .side__actions > .side__main {
   flex: 1 0 calc(100% - 16px);
   margin: 0 8px;
+}
+.side__more {
+  margin-left: auto;
+}
+.side__facts > summary {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+  list-style: none;
+  cursor: pointer;
+}
+.side__facts > summary::-webkit-details-marker {
+  display: none;
+}
+.side__facts > summary:hover {
+  color: var(--ink);
+}
+.side__facts[open] > summary > svg {
+  rotate: 90deg;
 }
 .side__rest {
   display: flex;

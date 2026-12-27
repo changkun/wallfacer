@@ -25,7 +25,7 @@ const several = computed(() => new Set(commits.data.value?.map((c) => c.reposito
 
 <template>
   <OpenSection v-if="commits.error.value || commits.data.value?.length" title="Commits" :note="commits.data.value?.length ? plural(commits.data.value.length, 'commit') : ''">
-    <LoadState :of="commits" failed="The commits could not be loaded.">
+    <LoadState :of="commits" :lines="2" failed="The commits could not be loaded.">
       <template #default="{ value }">
         <div class="card">
           <details v-for="c in value" :key="c.repository + c.hash" class="commit">

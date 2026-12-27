@@ -36,8 +36,8 @@ const note = computed(() => (files.value.length ? `${plural(files.value.length, 
 
 const behind = computed(() => Object.entries(diff.data.value?.behind_counts ?? {}).filter(([, n]) => n > 0));
 const behindText = computed(() => (behind.value.length === 1
-  ? `The working copy is ${plural(behind.value[0][1], 'commit')} behind its base branch.`
-  : `The working copies are behind their base branches: ${behind.value.map(([name, n]) => `${name} by ${plural(n, 'commit')}`).join(', ')}.`));
+  ? `${plural(behind.value[0][1], 'commit')} behind the base branch`
+  : `Behind the base branch: ${behind.value.map(([name, n]) => `${name} by ${plural(n, 'commit')}`).join(', ')}`));
 
 // Comments are for an agent that will still work on the task.
 const open = computed(() => props.task.status !== 'backlog' && takesMessages(props.task));
@@ -60,7 +60,6 @@ const comments = computed(() => replies.of(props.task.id).comments);
     <LoadState :of="diff" failed="The changes could not be loaded." :is-empty="() => !files.length">
       <template #empty><p class="changes__quiet">{{ isWorking(task) ? 'The agent has not changed anything yet.' : 'The task has not changed any file.' }}</p></template>
       <template #default>
-        <p v-if="open" class="changes__quiet">Press the number of a line to comment on it. The comments go to the agent together with your message.</p>
         <template v-for="name in repositories" :key="name">
           <h4 v-if="repositories.length > 1">{{ name }}</h4>
           <DiffFileView

@@ -6,40 +6,31 @@ import { ago, dateTime, plural } from '../../lib/format';
 import { useNow } from '../../lib/useNow';
 import AppIcon from '../../ui/AppIcon.vue';
 import MarkdownText from '../../ui/MarkdownText.vue';
-import { TASK_ACTIONS, actionsFor, useTaskActions } from '../actions';
 import { sinceTest } from '../notes';
 import { answersOf } from './events';
 import OpenSection from './OpenSection.vue';
 import ReviewDebate from './ReviewDebate.vue';
 
 const props = defineProps<{ task: Task; events: TaskEvent[] }>();
-const actions = useTaskActions();
 const now = useNow();
 
 const answers = computed(() => answersOf(props.events).filter((a) => a.test).reverse());
 const verdict = computed(() => {
-  if (props.task.is_test_run && props.task.status === 'in_progress') return { pill: 'Running', tone: 'run', text: 'An agent is testing the result.' };
+  if (props.task.is_test_run && props.task.status === 'in_progress') return { state: 'Running', tone: 'run', text: '' };
   const since = sinceTest(props.task);
   switch (props.task.last_test_result) {
-    case 'pass': return { pill: 'Passed', tone: 'ok', text: since ? `${plural(since, 'other change')} came in after the test.` : '' };
-    case 'fail': return { pill: 'Failed', tone: 'err', text: '' };
-    case 'unknown': return { pill: 'No verdict', tone: 'warn', text: 'The test ended without a verdict, so it says nothing about the result.' };
-    default: return null;
+    case 'pass': return { state: 'Passed', tone: 'ok', text: since ? `${plural(since, 'other change')} came in after the test.` : '' };
+    case 'fail': return { state: 'Failed', tone: 'err', text: '' };
+    case 'unknown': return { state: 'No verdict', tone: 'warn', text: '' };
+    default: return answers.value.length ? null : { state: 'Not tested', tone: 'neutral', text: '' };
   }
 });
 </script>
 
 <template>
-  <OpenSection title="Test" note="An agent checks the result">
-    <template #tools>
-      <span v-if="verdict" class="pill" :class="`pill-${verdict.tone}`">{{ verdict.pill }}</span>
-      <button v-if="actionsFor(task).includes('test')" type="button" class="btn quiet" :title="TASK_ACTIONS.test.title" :disabled="actions.busy(task)" @click="actions.run(task, 'test')">
-        <AppIcon name="test" :size="12" /> {{ verdict ? 'Test again' : 'Test' }}
-      </button>
-    </template>
-    <p v-if="!verdict && !answers.length" class="verification__quiet">The result has not been tested.</p>
+  <OpenSection title="Test">
+    <template v-if="verdict" #tools><span class="state" :class="`state-${verdict.tone}`">{{ verdict.state }}</span></template>
     <p v-if="verdict?.text" class="verification__quiet">{{ verdict.text }}</p>
-    <p v-if="task.criteria" class="verification__quiet">What it checks: {{ task.criteria }}</p>
     <p v-if="task.test_fail_count" class="verification__quiet">{{ plural(task.test_fail_count, 'test') }} in a row failed.</p>
     <details v-for="(a, i) in answers" :key="a.id" class="card verification__report" :open="i === 0 ? true : undefined">
       <summary>

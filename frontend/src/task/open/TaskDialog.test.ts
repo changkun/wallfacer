@@ -192,7 +192,7 @@ describe('the open task', () => {
 
   it('says why the agent did not finish, and lets it go on', async () => {
     const { server } = await open({ failure_category: 'silent' }, { 'POST /tasks/t1/resume': { status: 'resumed' } });
-    expect(says()).toContain('The agent did not respond. What it did so far stays. Resume lets it go on where it was.');
+    expect(says()).toContain('The agent did not respond');
     expect(actions()[0]).toBe('Resume');
     await press('Resume');
     expect(server.sent('POST /tasks/t1/resume')).toHaveLength(1);
@@ -263,7 +263,7 @@ describe('what the agent said', () => {
     await open({ status: 'failed', failure_category: 'agent_error' } as never, {
       'GET /tasks/t1/events': [event('output', { result: error }), event('error', { error })],
     });
-    expect(says()).toContain('The agent reported an error. Resume lets the agent go on where it was');
+    expect(says()).toContain('The agent reported an error');
     expect(says().split(error)).toHaveLength(2);
   });
 });
@@ -452,10 +452,9 @@ describe('the verification', () => {
       ],
     }, 'verification');
     expect(says()).toContain('Failed');
-    expect(says()).toContain('What it checks: It greets');
     expect(document.querySelector('.verification__report')!.textContent).toContain('It does not greet');
     expect(document.querySelector('.verification__report')!.textContent).not.toContain('The work');
-    expect(says()).toContain('The result has not been reviewed.');
+    expect(says()).toContain('Not reviewed');
   });
 
   it('shows how a review ended, and what was said in it', async () => {
@@ -466,10 +465,10 @@ describe('the verification', () => {
         forks: [{ index: 0, rounds: [{ round: 1, role: 'critic', body: 'What about no name?', ts: '2026-12-25T10:00:00Z' }] }],
       },
     }, 'verification');
-    expect(says()).toContain('1 problem still stands.');
+    expect(says()).toContain('1 problem');
     expect(says()).toContain('An empty name is not handled');
-    expect(says()).toContain('1 critic (OpenAI) and the author of the work (OpenAI), up to 3 rounds.');
-    expect(says()).toContain('All rounds were used. · 2 problems raised');
+    expect(says()).toContain('2 problems raised');
+    expect(document.querySelector('[title="Critics: OpenAI. Author: OpenAI."]')).toBeTruthy();
     expect(says()).toContain('What about no name?');
   });
 });
@@ -493,8 +492,7 @@ describe('beside the task', () => {
     expect(fact('Tokens')).toMatch(/^10k in, 9k cached\s*2k out$/);
     expect(fact('Cost')).toBe('$1.50');
     expect(fact('Budget')).toBeUndefined();
-    expect(fact('Folder')).toBe('greeting');
-    expect(fact('Tags')).toBe('priority:high');
+    expect(fact('Tags')).toBe('high');
     expect(says()).not.toContain('Pull request');
   });
 });

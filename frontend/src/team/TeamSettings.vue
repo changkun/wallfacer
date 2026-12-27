@@ -54,7 +54,7 @@ const down = (answer: unknown) => workspaces.put(answer as Workspace);
           <span v-if="open" class="row-end"><button type="button" class="btn ghost" :disabled="leaving()" @click="leave(!!board)">Show only mine{{ board ? '…' : '' }}</button></span>
         </div>
       </template>
-      <LoadState v-else v-slot="{ value }" :of="joined" failed="Whether you can share this board could not be loaded.">
+      <LoadState v-else v-slot="{ value }" :of="joined" :lines="1" failed="Whether you can share this board could not be loaded.">
         <div v-if="value" class="row">
           <span class="row-main">
             <span class="row-title">Share this board with {{ value.organization }}</span>

@@ -1,28 +1,26 @@
 <script setup lang="ts">
 // Where the time went: every step of the present attempt, drawn on an axis of
 // working time.
-import { computed } from 'vue';
 import type { SpanResult } from '../../api/types';
 import { cost, dateTime, duration, time } from '../../lib/format';
 import { useNow } from '../../lib/useNow';
 import LoadState from '../../ui/LoadState.vue';
 import type { Resource } from '../../ui/resource';
-import OpenSection from './OpenSection.vue';
 import type { Step, Timeline } from './spans';
 
 const props = defineProps<{ of: Resource<SpanResult[]>; timeline: Timeline }>();
 const now = useNow();
 
-const note = computed(() => (props.timeline.working ? `${duration(props.timeline.working)} of work; the time in which nothing was done is left out` : ''));
 const share = (ms: number) => (props.timeline.working ? (ms / props.timeline.working) * 100 : 0);
 const took = (s: Step) => (s.broken ? 'Broken off' : duration(s.ms));
 </script>
 
 <template>
-  <OpenSection title="Steps in time" :note="note">
-    <LoadState :of="of" failed="The timeline could not be loaded." :is-empty="() => !timeline.steps.length">
-      <template #empty><p class="timeline__quiet">No agent has worked on the task in this attempt.</p></template>
-      <template #default>
+  <LoadState :of="of" failed="The timeline could not be loaded." :is-empty="() => !timeline.steps.length">
+    <template #empty><p class="timeline__quiet">No agent has worked on it yet.</p></template>
+    <template #default>
+      <div>
+        <p v-if="timeline.working" class="timeline__quiet timeline__sum" title="Without the time in which nothing was done">{{ duration(timeline.working) }} of work</p>
         <ol class="timeline">
           <li v-for="s in timeline.steps" :key="s.id" :class="[`is-${s.kind}`, { 'is-running': s.running }]">
             <time :title="dateTime(s.at, now)">{{ time(s.at) }}</time>
@@ -32,9 +30,9 @@ const took = (s: Step) => (s.broken ? 'Broken off' : duration(s.ms));
             <span class="timeline__cost">{{ s.cost ? cost(s.cost) : '' }}</span>
           </li>
         </ol>
-      </template>
-    </LoadState>
-  </OpenSection>
+      </div>
+    </template>
+  </LoadState>
 </template>
 
 <style scoped>
@@ -71,6 +69,9 @@ const took = (s: Step) => (s.broken ? 'Broken off' : duration(s.ms));
 }
 .timeline__took {
   color: var(--ink-2);
+}
+.timeline__sum {
+  margin-bottom: 8px;
 }
 .timeline__axis {
   position: relative;

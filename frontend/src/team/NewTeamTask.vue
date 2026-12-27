@@ -35,7 +35,6 @@ async function add() {
     </div>
     <template #foot>
       <p class="new-team-task__error" role="alert">{{ adding.error.value }}</p>
-      <button type="button" class="btn ghost" @click="emit('close')">Close</button>
       <button type="button" class="btn" :disabled="!!problem || adding.busy()" :title="problem || hint('submit')" @click="add">{{ adding.busy() ? 'Adding…' : 'Add the task' }}</button>
     </template>
   </AppDialog>

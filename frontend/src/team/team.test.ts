@@ -68,6 +68,10 @@ const card = (title: string) => [...document.querySelectorAll('article')].find((
 const says_ = () => document.body.textContent!.replace(/\s+/g, ' ');
 const dialog = () => document.querySelector('[role="alertdialog"]') ?? [...document.querySelectorAll('[role="dialog"]')].at(-1)!;
 const pick = (name: string | RegExp) => press(name, document.querySelector('[role="listbox"], [role="menu"]')!);
+async function more(name: string) {
+  await press('More to do with the task', dialog());
+  await pick(name);
+}
 async function choose(name: string, option: string | RegExp) {
   [...document.querySelectorAll<HTMLElement>(`[role="combobox"][aria-label="${name}"]`)].at(-1)!.click();
   await settle();
@@ -200,8 +204,8 @@ describe('a task on this computer', () => {
 
   it('is handed to somebody else with its work', async () => {
     const { server } = await open(...both({ status: 'waiting', session_id: 's', worktree_paths: { '/srv/app': '/tmp/w' } }), { ...about('mine'), 'POST /team/tasks/t-mine/owner': {} }, '/board?task=mine');
-    await press('Hand over…', dialog());
-    expect(wordsOf(dialog())).toContain('What it has done so far is pushed to a branch');
+    await more('Hand over…');
+    expect(wordsOf(dialog())).toContain('its work so far goes along on a branch');
     await choose('Who goes on with it', /^Chen/);
     await press('Hand over', dialog());
     expect(server.sent('POST /team/tasks/t-mine/owner')).toEqual([{ do: 'give_back', to: 'chen' }]);
@@ -210,8 +214,8 @@ describe('a task on this computer', () => {
 
   it('stays with the person when it could not be handed over', async () => {
     await open(...both(), { ...about('mine'), 'POST /team/tasks/t-mine/owner': new Refusal(502, 'The work could not be pushed.') }, '/board?task=mine');
-    await press('Hand over…', dialog());
-    expect(wordsOf(dialog())).toContain('It goes with its text');
+    await more('Hand over…');
+    expect(wordsOf(dialog())).not.toContain('goes along');
     await press('Hand over', dialog());
     expect(alerts()).toEqual(['The task was not handed over. The work could not be pushed.']);
     expect(useUiStore().handOverTaskId).toBe('mine');
@@ -229,7 +233,7 @@ describe('a task on this computer', () => {
 
   it('is cancelled for the team when it is deleted, and says so before', async () => {
     const { server } = await open(...both(), { ...about('mine'), 'DELETE /tasks/mine': null }, '/board?task=mine');
-    await press('Delete', dialog());
+    await more('Delete');
     expect(wordsOf(dialog())).toContain('The team sees it as cancelled. To leave it to somebody else, hand it over.');
     expect(server.sent('DELETE /tasks/mine')).toEqual([]);
   });

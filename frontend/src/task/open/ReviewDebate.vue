@@ -4,7 +4,7 @@
 import { computed } from 'vue';
 import { api } from '../../api/client';
 import type { ReviewTranscript, Task } from '../../api/types';
-import { cost, count, duration, plural, time } from '../../lib/format';
+import { cost, duration, plural, time } from '../../lib/format';
 import { modelName } from '../../models/models';
 import { useConfigStore } from '../../stores/config';
 import AppIcon from '../../ui/AppIcon.vue';
@@ -12,13 +12,11 @@ import LoadState from '../../ui/LoadState.vue';
 import MarkdownText from '../../ui/MarkdownText.vue';
 import { keepFresh } from '../../ui/keepFresh';
 import { useResource } from '../../ui/resource';
-import { TASK_ACTIONS, useTaskActions } from '../actions';
 import { isWorking } from './live';
 import OpenSection from './OpenSection.vue';
 import { inWorkspace } from '../../stores/openWorkspace';
 
 const props = defineProps<{ task: Task }>();
-const actions = useTaskActions();
 const settings = useConfigStore();
 
 const debate = keepFresh(useResource(
@@ -29,12 +27,12 @@ const debate = keepFresh(useResource(
 const running = computed(() => !!debate.data.value?.running);
 const verdict = computed(() => {
   const { review_outcome: outcome, review_unresolved: open, review_reason: why, review_headline: headline } = props.task;
-  if (running.value) return { text: 'The review is running.', more: '', pill: ['Running', 'run'] };
+  if (running.value) return { state: 'Running', tone: 'run', more: '' };
   switch (outcome) {
-    case 'clean': return { text: 'The critics found no problem that stands.', more: '', pill: ['Nothing found', 'ok'] };
-    case 'attacks': return { text: `${plural(open ?? 0, 'problem')} still ${open === 1 ? 'stands' : 'stand'}.`, more: headline ?? '', pill: [plural(open ?? 0, 'problem'), 'err'] };
-    case 'unfinished': return { text: 'The review did not come to an end, so it says nothing about the work.', more: why ?? '', pill: ['Not finished', 'warn'] };
-    default: return null;
+    case 'clean': return { state: 'Nothing found', tone: 'ok', more: '' };
+    case 'attacks': return { state: plural(open ?? 0, 'problem'), tone: 'err', more: headline ?? '' };
+    case 'unfinished': return { state: 'Not finished', tone: 'warn', more: why ?? '' };
+    default: return debate.data.value?.forks?.length ? null : { state: 'Not reviewed', tone: 'neutral', more: '' };
   }
 });
 
@@ -43,59 +41,48 @@ const END: Record<string, string> = {
   'malformed-output': 'An answer could not be read.', interrupted: 'It was interrupted.',
 };
 const facts = computed(() => {
-  const { config, outcome } = debate.data.value ?? {};
-  const all: string[] = [];
-  if (config) {
-    const names = (accounts: string[] | null) => (accounts?.length ? ` (${accounts.map((a) => modelName(settings.server, a)).join(', ')})` : '');
-    all.push(`${plural(config.forks, 'critic')}${names(config.critics)} and the author of the work${names([config.author])}, up to ${plural(config.max_rounds, 'round')}.`);
-  }
-  if (outcome && !running.value) {
-    const spent = props.task.usage_breakdown?.review?.cost_usd ?? 0;
-    all.push([END[outcome.termination], `${plural(outcome.total_attacks, 'problem')} raised`, outcome.wall_seconds && duration(outcome.wall_seconds * 1000), outcome.tokens && `${count(outcome.tokens)} tokens`, spent && cost(spent)]
-      .filter(Boolean).join(' · '));
-  }
-  return all;
+  const { outcome } = debate.data.value ?? {};
+  if (!outcome || running.value) return '';
+  const spent = props.task.usage_breakdown?.review?.cost_usd ?? 0;
+  return [!verdict.value?.more && END[outcome.termination], `${plural(outcome.total_attacks, 'problem')} raised`, outcome.wall_seconds && duration(outcome.wall_seconds * 1000), spent && cost(spent)]
+    .filter(Boolean).join(' · ');
+});
+/** Which models took part, for a tooltip. */
+const who = computed(() => {
+  const { config } = debate.data.value ?? {};
+  const names = (accounts: string[] | null) => accounts?.map((a) => modelName(settings.server, a)).join(', ');
+  return config ? `Critics: ${names(config.critics)}. Author: ${names([config.author])}.` : undefined;
 });
 </script>
 
 <template>
-  <OpenSection title="Review" note="Agents argue about the result">
-    <template #tools>
-      <span v-if="verdict" class="pill" :class="`pill-${verdict.pill[1]}`">{{ verdict.pill[0] }}</span>
-      <button v-if="actions.offered(task).includes('review')" type="button" class="btn quiet" :title="TASK_ACTIONS.review.title" :disabled="actions.busy(task) || running" @click="actions.run(task, 'review')">
-        <AppIcon name="review" :size="12" /> {{ verdict ? 'Review again' : 'Review' }}
-      </button>
-    </template>
+  <OpenSection title="Review">
+    <template v-if="verdict" #tools><span class="state" :class="`state-${verdict.tone}`">{{ verdict.state }}</span></template>
     <LoadState :of="debate" failed="The review could not be loaded.">
       <template #default="{ value }">
-        <p v-if="!verdict && !value?.forks?.length" class="debate__quiet">The result has not been reviewed.</p>
-        <template v-else>
-          <p v-if="verdict" class="debate__verdict">{{ verdict.text }}</p>
-          <div v-if="verdict?.more" class="card debate__text"><MarkdownText :text="verdict.more" /></div>
-          <p v-for="f in facts" :key="f" class="debate__quiet">{{ f }}</p>
-          <p v-if="value?.truncated" class="debate__quiet">A part of the record could not be read, so later rounds are missing.</p>
-          <details v-for="fork in value?.forks ?? []" :key="fork.index" class="card debate" :open="running || value!.forks.length === 1 ? true : undefined">
-            <summary>
-              <AppIcon name="chevron-right" :size="12" />
-              <span>Critic {{ fork.index + (value!.forks.some((f) => f.index === 0) ? 1 : 0) }}</span>
-              <span class="debate__quiet">{{ plural(new Set(fork.rounds.map((r) => r.round)).size, 'round') }}</span>
-            </summary>
-            <ol>
-              <li v-for="(r, i) in fork.rounds" :key="i">
-                <div class="debate__who"><strong>{{ r.role === 'critic' ? 'Critic' : 'Author of the work' }}</strong> <span>Round {{ r.round }}, {{ time(r.ts) }}</span></div>
-                <MarkdownText :text="r.body" />
-              </li>
-            </ol>
-          </details>
-        </template>
+        <div v-if="verdict?.more" class="card debate__text"><MarkdownText :text="verdict.more" /></div>
+        <p v-if="facts" class="debate__quiet" :title="who">{{ facts }}</p>
+        <p v-if="value?.truncated" class="debate__quiet">A part of the record could not be read, so later rounds are missing.</p>
+        <details v-for="fork in value?.forks ?? []" :key="fork.index" class="card debate" :open="running || value!.forks.length === 1 ? true : undefined">
+          <summary>
+            <AppIcon name="chevron-right" :size="12" />
+            <span>Critic {{ fork.index + (value!.forks.some((f) => f.index === 0) ? 1 : 0) }}</span>
+            <span class="debate__quiet">{{ plural(new Set(fork.rounds.map((r) => r.round)).size, 'round') }}</span>
+          </summary>
+          <ol>
+            <li v-for="(r, i) in fork.rounds" :key="i">
+              <div class="debate__who"><strong>{{ r.role === 'critic' ? 'Critic' : 'Author of the work' }}</strong> <span>Round {{ r.round }}, {{ time(r.ts) }}</span></div>
+              <MarkdownText :text="r.body" />
+            </li>
+          </ol>
+        </details>
       </template>
     </LoadState>
   </OpenSection>
 </template>
 
 <style scoped>
-.debate__quiet,
-.debate__verdict {
+.debate__quiet {
   margin: 0;
 }
 .debate__quiet,

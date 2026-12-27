@@ -40,7 +40,7 @@ const usage = computed(() => Object.entries(props.task.usage_breakdown ?? {}).ma
 </script>
 
 <template>
-  <OpenSection title="What happened">
+  <div class="history-all">
     <p v-if="!entries.length" class="history__quiet">Nothing has happened yet.</p>
     <ol v-for="d in days" :key="d.day" class="history" :aria-label="d.day">
       <li class="history__day" aria-hidden="true">{{ d.day }}</li>
@@ -55,7 +55,7 @@ const usage = computed(() => Object.entries(props.task.usage_breakdown ?? {}).ma
       </li>
     </ol>
     <button v-if="shown.length < entries.length" type="button" class="btn quiet history__more" @click="all = true">Show {{ plural(entries.length - shown.length, 'earlier entry', 'earlier entries') }}</button>
-  </OpenSection>
+  </div>
 
   <OpenSection v-if="attempts.length" title="Earlier attempts">
     <div class="card">
@@ -92,6 +92,11 @@ const usage = computed(() => Object.entries(props.task.usage_breakdown ?? {}).ma
 </template>
 
 <style scoped>
+.history-all {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 .history {
   margin: 0;
   padding: 0;

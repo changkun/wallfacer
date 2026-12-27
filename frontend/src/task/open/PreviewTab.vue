@@ -72,7 +72,7 @@ async function tell(output: string, ended: boolean) {
     </RunningApp>
     <div v-else class="preview__idle">
       <AppSegments v-model="side" compact class="preview__side" label="Which files the app runs from" :options="SIDES" />
-      <p>{{ side === 'with' ? 'The app runs from the working copy of this task, with everything the agent has changed.' : `The app runs from your own ${repositories.length > 1 ? 'folders' : 'folder'}, as ${repositories.length > 1 ? 'they are' : 'it is'} now.` }}</p>
+      <p v-if="side === 'without'">From your own {{ repositories.length > 1 ? 'folders' : 'folder' }}, as {{ repositories.length > 1 ? 'they are' : 'it is' }} now</p>
       <ProgramCommands :programs="side === 'with' ? programs : programs.map((p) => ({ ...p, prepare: '' }))" />
       <div class="preview__actions">
         <button type="button" class="btn" :disabled="starting.busy() || (side === 'with' && !hasWork(task))" @click="starting.run()">Start</button>

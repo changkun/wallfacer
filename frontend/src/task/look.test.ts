@@ -38,7 +38,7 @@ test('work with changes that a person looks at is accepted once they were shown'
   expect(shown()).toEqual(['db/1.sql']);
   expect(document.body.textContent).toContain('create table a;');
   expect(useToastStore().toasts).toEqual([]);
-  await press('I have looked at them. Accept the work');
+  await press('Accept');
   expect(server.sent('POST /tasks/a/done')).toEqual([{}, { looked_at: [file('db/1.sql')] }]);
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
@@ -60,7 +60,7 @@ test('what is said about a rule goes with the look, before and after it', async 
   await say('the site is down');
   await done;
   await settle();
-  await press('I have looked at them. Accept the work');
+  await press('Accept');
   await say('one line');
   const land = { rule: 'land', reason: 'the site is down' };
   expect(server.sent('POST /tasks/a/done').slice(1)).toEqual([
@@ -76,17 +76,17 @@ test('what has changed meanwhile is shown again', async () => {
     'POST /tasks/a/done': () => answers.shift(),
     'GET /tasks/a/diff': () => ({ diff: patch('db/1.sql', 'one') + patch('db/2.sql', read++ ? 'drop everything' : 'two'), behind_counts: {} }),
   });
-  await press('I have looked at them. Accept the work');
+  await press('Accept');
   expect(alerts()).toEqual(['The work was not accepted. Some of it has changed meanwhile. Look at it again.']);
   expect(document.body.textContent).toContain('drop everything');
-  await press('I have looked at them. Accept the work');
+  await press('Accept');
   expect(server.sent('POST /tasks/a/done').at(-1)).toEqual({ looked_at: [file('db/1.sql'), file('db/2.sql', 'p2')] });
 });
 
 test('nothing is accepted by a look that ends early', async () => {
   const server = await accept({ 'POST /tasks/a/done': lookFirst(file('db/1.sql')), 'GET /tasks/a/diff': new Refusal(500, 'The changes could not be read.') });
-  expect((control('I have looked at them. Accept the work') as HTMLButtonElement).disabled).toBe(true);
-  await press('Not now');
+  expect((control('Accept') as HTMLButtonElement).disabled).toBe(true);
+  await press('Close');
   expect(document.querySelector('[role="dialog"]')).toBeNull();
   expect(server.sent('POST /tasks/a/done')).toHaveLength(1);
 });

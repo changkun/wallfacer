@@ -29,7 +29,7 @@ const STATE: Record<Dependency['state'], [string, Tone]> = {
       <li v-for="d in tasks" :key="d.id">
         <RouterLink v-if="d.state !== 'never' || known.find(d.id)" class="link" :to="d.team ? teamTaskLink(d.id) : taskLink(d.id)">{{ d.name }}</RouterLink>
         <span v-else>{{ d.name }}</span>
-        <span class="state" :data-tone="STATE[d.state][1]">{{ STATE[d.state][0] }}</span>
+        <span class="state" :class="`state-${STATE[d.state][1]}`">{{ STATE[d.state][0] }}</span>
       </li>
       <li v-for="q in asked" :key="q.id">
         <RouterLink class="link" :to="taskLink(q.task)">{{ senderName(q) }}</RouterLink>
@@ -64,10 +64,5 @@ li > :first-child {
 }
 .state {
   flex: none;
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
 }
-.state[data-tone="ok"] { color: var(--ok-ink); }
-.state[data-tone="warn"] { color: var(--warn-ink); }
-.state[data-tone="err"] { color: var(--err-ink); }
 </style>
