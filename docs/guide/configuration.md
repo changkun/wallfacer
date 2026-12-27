@@ -284,7 +284,7 @@ Both ways to log in open a page in the browser, where you confirm a code. [Conne
 
 ### wallfacer web
 
-Start a server for several people. They sign in to it with an account that they already have, belong to organizations, and connect their computers, on each of which a Wallfacer of their own runs. [Comments on specs](plan.md#comments) go over the server, and it keeps the [boards that a team shares](team.md). It runs no tasks. How to set one up is in [Plan](plan.md#running-a-server).
+Start a server for several people. They sign in to it with an account that they already have, belong to organizations, and connect their computers, on each of which a Wallfacer of their own runs. [Comments on specs](comments.md#in-a-team) go over the server, and it keeps the [boards that a team shares](team.md). It runs no tasks. How to set one up is in [Plan](plan.md#running-a-server).
 
 ```
 wallfacer web [flags]

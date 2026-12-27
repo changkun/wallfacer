@@ -61,7 +61,7 @@ If a task fails, its card says why; **Resume** and **Run again** try it again.
 
 ## Signing in
 
-Everything above works without an account, and Wallfacer asks for none. To share [comments on specs](plan.md#comments) with others, connect the computer to a server that one of you runs:
+Everything above works without an account, and Wallfacer asks for none. To share [comments on specs](comments.md#in-a-team) with others, connect the computer to a server that one of you runs:
 
 ```bash
 wallfacer auth login --server https://wallfacer.example.com

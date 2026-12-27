@@ -26,6 +26,7 @@ data/<data-key>/
     ├── commit-history.json    # every commit of the task, with its patch
     ├── oversight.json         # summary of what the agent did
     ├── oversight-test.json    # the same for the test agent
+    ├── comments.json          # what was said about lines of its changes
     ├── files/                 # what a person gave with the task and with messages to it
     ├── summary.json           # written when the task is done
     └── tombstone.json         # present only when the task is deleted
@@ -35,7 +36,7 @@ A file exists only when there is something to put in it. A directory with a UUID
 
 The rounds of the chat and the write-ups of notes are counted in a separate place, `~/.wallfacer/agent-sessions/<data-key>/usage.jsonl`, because they belong to no task.
 
-Beside the tasks, `notes/` has the [notes](notes.md) of the workspace, and `files/` the [files](#files-of-a-person) that nobody has sent yet.
+Beside the tasks, `notes/` has the [notes](notes.md) of the workspace, `files/` the [files](#files-of-a-person) that nobody has sent yet, and `comments.json` the [comments](comments.md) on specs and code.
 
 ### Files of a Person
 

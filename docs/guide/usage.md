@@ -24,6 +24,7 @@ Start here for the full reading order.
 - [Preview](preview.md). Start the app of a task and try the change before you accept it.
 - [Chat](chat.md). Talk to an agent about the project, and let it write specs and tasks.
 - [Plan](plan.md). Write specs, comment on them, and turn them into tasks.
+- [Comments](comments.md). Say what should be different beside the lines of a spec, of code or of a change, and an agent does it.
 - [Agents and fleets](agent-graph.md). Define agents and put them together into fleets.
 - [Schedule](schedule.md). What is coming, reminders, and work that starts at a time.
 - [Calendars](calendars.md). Your meetings on the schedule: from a Mac, an address or Google.
@@ -56,7 +57,7 @@ Put them on the board as tasks. Write a paragraph for each into one new task, an
 ### A large change
 
 1. Talk it over in the [chat](chat.md), and let the agent write a spec with `/create`.
-2. Read it under [Plan](plan.md), comment on it, and let the agent improve it with `/refine`. `/validate` checks its form.
+2. Read it under [Plan](plan.md), and select what you want to [comment](comments.md) on. The agent changes the spec and answers each comment. `/validate` checks its form.
 3. Split it with `/break-down` until each part is one task.
 4. **Dispatch** it. The tasks appear on the board, in the order in which they depend on each other.
 

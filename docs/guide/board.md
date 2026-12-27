@@ -175,7 +175,9 @@ The button **Files** in the top bar, or `e`, opens the files beside the board. E
 
 The editor takes text files up to 2 MiB.
 
-**Task prompts**, below the files, lists the tasks of the backlog, and on request those that wait for you. A click opens the task.
+**Comments**, below the files, lists the [comments](comments.md) on code that are not resolved. A click opens the file at the comment.
+
+**Task prompts**, below that, lists the tasks of the backlog, and on request those that wait for you. A click opens the task.
 
 ## The open task
 
@@ -197,7 +199,7 @@ A task in the backlog has only **Overview** and **History**.
 
 ### Writing to the agent
 
-You can write to the agent at any time, beside every tab, unless the task is cancelled. In **Changes** you can also write a comment on a line. All comments and the message are sent together.
+You can write to the agent at any time, beside every tab, unless the task is cancelled. In **Changes** you can also write a [comment](comments.md) on a line. All comments and the message are sent together.
 
 | The task | When the agent reads the message |
 |---|---|

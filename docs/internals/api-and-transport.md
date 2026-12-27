@@ -84,11 +84,10 @@ flowchart LR
 
 Then come the checks of the single route. `Edge.guarded` in `internal/edge/endpoints.go` applies them in this order, and the tables in the same file say which ones a route has:
 
-1. `principal`: somebody is signed in, where a sign-in is configured and the computer has joined no server. This is for comments on specs.
-2. `superadmin`: the caller administers the platform. This is for rebuilding the search index.
-3. The body is not longer than 1 MiB, or `bodyLimit`: 512 KiB for a message to a task, 13 MiB for saving a file, 32 MiB for the whiteboard. A longer one gets 413 `body_too_large`.
-4. The [workspace](#the-address-of-a-workspace) in the address, for every route that has one.
-5. `needsFolder`: the workspace has a folder, otherwise 503 `no_workspace`. This is for what makes work run in its folders: creating tasks and routines, running a routine, and messages, resume, sync, test and review of a task. Starting a task with `PATCH …/tasks/{id}` asks the same in its handler. Every other route also answers for a workspace of which only the history is left.
+1. `superadmin`: the caller administers the platform. This is for rebuilding the search index.
+2. The body is not longer than 1 MiB, or `bodyLimit`: 512 KiB for a message to a task, 13 MiB for saving a file, 32 MiB for the whiteboard. A longer one gets 413 `body_too_large`.
+3. The [workspace](#the-address-of-a-workspace) in the address, for every route that has one.
+4. `needsFolder`: the workspace has a folder, otherwise 503 `no_workspace`. This is for what makes work run in its folders: creating tasks and routines, running a routine, and messages, resume, sync, test and review of a task. Starting a task with `PATCH …/tasks/{id}` asks the same in its handler. Every other route also answers for a workspace of which only the history is left.
 
 ### Routes Outside the Contract
 
@@ -129,7 +128,7 @@ A client that shows something live opens a stream. Most are server-sent events: 
 | `…/tasks/stream` | see [below](#the-stream-of-tasks) | the store tells it |
 | `…/git/stream` | without a name: the state of every folder | asks git every 5 seconds |
 | `…/specs/stream` | `snapshot`: the whole tree of specs | reads the specs every 3 seconds |
-| `…/spec-comments/stream` | `spec-comment`: what was done with a comment on a repository of the workspace | the coordinator tells it |
+| `…/comments/stream` | `comments`: that something about them has changed | the store and the coordinator tell it |
 | `…/explorer/stream` | `connected`; `refresh`: the folders that changed | looks at the watched folders every 3 seconds |
 | `…/explorer/file/stream` | `connected`; `changed`: the path of the file | events of the system, and a look every 3 seconds |
 

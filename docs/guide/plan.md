@@ -113,11 +113,9 @@ Plan also looks for complete specs whose `affects` files have changed since. It 
 
 ## Comments
 
-Select some text of a spec and press **Comment**. A comment belongs to the lines you selected; its card is beside them, and the lines are marked. Threads can be answered, resolved and opened again. **Resolved** shows the resolved ones too.
+Select some text of a spec and press **Comment**. The comment is beside the text, and **Send 1 comment** gives it to an agent, which changes the spec and answers below the comment. [Comments](comments.md) says how this goes.
 
-The line under the text of a spec says when something is missing for them, and turns them on when they are off. When the lines of a comment are no longer in your copy of the spec, **Review** under the text lists it, to be resolved or filed away.
-
-Comments are not kept in the repository. A Wallfacer server passes them on to everybody in your organization on it who works on the same repository, that is, who has a folder with the same git remote and can read the repository at its host. There is no public server, so somebody in your team has to [run one](#running-a-server).
+Comments are not kept in the repository. They are yours alone until you share them. A Wallfacer server then passes them on to everybody in your organization on it who works on the same repository, that is, who has a folder with the same git remote and can read the repository at its host. There is no public server, so somebody in your team has to [run one](#running-a-server).
 
 ### Who gets a comment
 

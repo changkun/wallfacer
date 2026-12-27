@@ -350,6 +350,34 @@ committed: the commit log already holds that.
 
 ### Comments
 
+- **A comment reaches an agent, and the agent answers it.** Write comments on lines of a spec, of
+  code, or of the changes of a task, and send them with one press. The agent does what they ask
+  and says below each one what it did. You resolve it when you agree, or answer. The new page
+  [Comments](https://github.com/changkun/wallfacer/blob/main/docs/guide/comments.md) of the
+  guide has the details.
+
+- **On a spec**, comments go to the chat about it, or to a new one. This needs no server and no
+  account any more: only sharing them with others does.
+
+- **On code**, in the editor beside the board: press **+** beside a line. The comment goes to the
+  task that wrote the line, also when it is done, and otherwise to a new task. **Comments**
+  below the files lists all that are open.
+
+- **On the changes of a task**, comments stay after you have sent them, with the answers. They
+  were deleted when they were sent, and were only in your browser before.
+
+- A comment stays with its lines when they are changed. When they are gone, it is listed with
+  the words that it was about.
+
+- On a shared spec, the others see what your agent says as "Kim's agent". Your agent gets
+  the comment of somebody else only when you send it. A shared comment cannot be changed or
+  removed any more; answer or resolve it.
+
+- API: `…/comments` has the comments on specs and code, and `…/tasks/{id}/comments` those on
+  the changes of a task, both with `POST`, `PATCH` and, for the first, `/send` and `/stream`.
+  `…/spec-comments` is gone. In `POST …/tasks/{id}/feedback`, `comments` has the IDs of the
+  comments that go with the message.
+
 - A repository can have any number of comments. More than 32 KB of them ended the connection
   to the server again and again, and no comment arrived.
 

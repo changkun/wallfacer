@@ -1,6 +1,6 @@
 ---
 title: Comments That Reach an Agent
-status: validated
+status: complete
 depends_on:
   - specs/shared/messages-between-tasks.md
 affects:
@@ -52,15 +52,17 @@ comment and no interface for kinds.
 ```go
 // A Thread is a conversation about lines of a file.
 type Thread struct {
-	ID      string
-	Folder  string        // the name of the repository in the workspace
-	Path    string        // in it, with slashes
-	Removed bool          // the lines are in the file as it was before the task
-	Anchor  Anchor        // what the lines are, and what is around them
-	Writer  string        // the task that wrote them, for a file of the workspace
-	Said    []Comment     // by people and by the agent, the first one first
-	Given   *Given        // to whom it was last sent, and when
-	Resolved time.Time    // zero while it is open
+	ID         string
+	Folder     string     // the repository
+	Path       string     // in it, with slashes
+	Removed    bool       // the lines are in the file as it was before the task
+	Anchor     Anchor     // what the lines are, and what is around them
+	Writer     string     // the task that wrote them, for a file of the workspace
+	Said       []Comment  // by people and by the agent, the first one first
+	Sent       string     // the last of them that an agent was given
+	Task, Chat string     // who was given them last; one of them is empty
+	Resolved   time.Time  // zero while it is open
+	Shared     string     // the repository, by its remote, when a team shares it
 }
 ```
 
@@ -84,7 +86,7 @@ It follows from what was said, and nothing stores it:
 | State | When | On screen |
 |---|---|---|
 | Open | A person wrote after it was last sent, or it was never sent | "Not sent" |
-| Given | It was sent and no agent has answered | "With the agent" |
+| Given | It was sent and no agent has answered | "With the agent", or "In the backlog" when there was no room to start its task |
 | Answered | The agent has the last word | Its answer |
 | Resolved | A person said so | Folded, or hidden |
 
@@ -99,9 +101,9 @@ answer makes the thread open again, and it goes with the next sending.
 | A spec | The last chat about that spec, or a new one | Specs are written in chats |
 | Any other file | The task that wrote the lines, if it is still in the workspace. Otherwise a new task with all such comments | It knows why the lines are as they are |
 
-**The task that wrote a line** is known: `git blame` gives the commit, and the
-[record](../cloud/governing.md) in its message names the task. A line that is not committed, or that a
-person wrote, has none. A commit that carries several tasks names none for sure, so it counts as none.
+**The task that wrote a line** is known: `git blame` gives the commit, and the landings of the tasks in the
+store say whose it is. A line that is not committed, or that a person wrote, has none. Lines of several tasks
+have none either.
 
 A task that has landed goes on, as with any message of a person: a new working copy, the same session, and
 a second landing. The person can choose a new task instead.
@@ -125,7 +127,8 @@ Renamed it everywhere. Get stays as it is, because the API has that name.
 
 This is the form that [messages at the end of an answer](messages-between-tasks.md#what-an-agent-sees-and-does)
 have. It needs a prompt and a text that comes back, which every agent program has. The server takes these
-parts out of the answer and puts them into the threads. **A missing part is no error**: the thread then says
+parts out of the answer of a task and puts them into the threads. A chat keeps its answer as it was written,
+because it is read as a conversation, and shows a heading for each part. **A missing part is no error**: the thread then says
 that the agent has finished without a word on it.
 
 Numbers are counted over the life of a task and not per message. So two messages that are read in one turn

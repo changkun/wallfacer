@@ -18,12 +18,13 @@ Read the first two pages in order. After that, read the page of the part you wan
 10. [Schedule](schedule.md): the events of the person, the calendars they are read from, what is planned for them, and how a reminder reaches them.
 11. [Notes](notes.md): what was said, how an agent without tools writes it up, and what becomes of it.
 12. [Plan Mode](plan-mode.md): specs, how they become tasks and are compared with the result, and how the chat works.
-13. [Workspaces and Configuration](workspaces-and-config.md): what a workspace is, and where settings, harness and prompts come from.
-14. [API and Transport](api-and-transport.md): what a request and an answer look like, how a client follows changes, and how a route is added.
-15. [Sign-in and Identity](auth-and-identity.md): the two servers of the program, who may use each, and what an account adds.
-16. [Boards of a Team](team-boards.md): who may see a board that a team shares, how a computer keeps in step with it, and how work changes hands.
-17. [Rules and the Record](rules.md): what an organization requires, where that is held, and who accepted what.
-18. [Sandbox Proxy Identity](service-identity.md): the proxy to the model providers for agents that run elsewhere.
+13. [Comments](comments.md): how a comment stays with its lines, which agent gets it, and how the answer comes back.
+14. [Workspaces and Configuration](workspaces-and-config.md): what a workspace is, and where settings, harness and prompts come from.
+15. [API and Transport](api-and-transport.md): what a request and an answer look like, how a client follows changes, and how a route is added.
+16. [Sign-in and Identity](auth-and-identity.md): the two servers of the program, who may use each, and what an account adds.
+17. [Boards of a Team](team-boards.md): who may see a board that a team shares, how a computer keeps in step with it, and how work changes hands.
+18. [Rules and the Record](rules.md): what an organization requires, where that is held, and who accepted what.
+19. [Sandbox Proxy Identity](service-identity.md): the proxy to the model providers for agents that run elsewhere.
 
 ## Keeping These Pages True
 

@@ -78,7 +78,7 @@ New tasks and workspaces carry the person and the organization (`created_by`, `o
 
 To switch the organization, the server checks that the person is a member, ends the session, and returns the address of a new sign-in for that organization (`internal/edge/orgs.go`).
 
-A few routes refuse an anonymous caller although the server belongs to one person. Where a sign-in is configured, reading and writing spec comments needs a person, since the server keeps the comments it fetched with the last sign-in and must not show them to a browser that is signed out. A computer that has joined a server fetches them with a token of its own, and then every caller who has the key may see them (`requirePerson` in `internal/edge/access.go`). Rebuilding the search index needs a platform administrator. Both are marked in the tables in `internal/edge/endpoints.go`.
+One route refuses an anonymous caller although the server belongs to one person: rebuilding the search index needs a platform administrator. It is marked in the tables in `internal/edge/endpoints.go`.
 
 ## GitHub
 
@@ -118,7 +118,7 @@ People who work on the same repository can comment on each other's specs from th
 - While the connection is down, writing a comment fails with an error that tells the person to try again.
 - Signing out, or `wallfacer auth logout`, removes the token, and the connection ends.
 
-`internal/coordinator/client` is the local end, `internal/coordinator` the central one, and `internal/handler/commentrelay.go` stands between the connection and the console. `internal/edge/coordination.go` connects them and has the switch.
+`internal/coordinator/client` is the local end, `internal/coordinator` the central one, and `internal/handler/commentrelay.go` stands between the connection and the [comments](comments.md#what-a-team-shares) of a workspace. `internal/edge/coordination.go` connects them and has the switch.
 
 `wallfacer web` mounts the coordinator at `/api/coordination/ws` (`internal/server/coordination.go`). A token of its own is tried first. When the database cannot be asked about one, the answer is 500 and not 401, so that a short outage does not tell the computer that it was disconnected. Every other token is checked like one at the API of `wallfacer run`, against the audience in `AUTH_AUDIENCE`, else `AUTH_CLIENT_ID`, else `wallfacer`, which is what `wallfacer run` asks for by default. An audience is always required, because a token that was made out to another service would otherwise open the comments of its owner. The two kinds of people do not meet: the comments of an organization of this server and of one at latere.ai are kept under different keys.
 
