@@ -287,6 +287,13 @@ describe('messages to the agent', () => {
     expect(unread()).toBe('');
   });
 
+  it('can begin with a ready text', async () => {
+    await open(working, {}, 'overview');
+    await fill(box(), '/und');
+    await key(box(), 'Tab');
+    expect(textIn(box())).toBe('Take back everything that the task did not ask for, and say what it was. ');
+  });
+
   it('can be changed and cancelled until then', async () => {
     const at = 'DELETE /tasks/t1/messages';
     const { server } = await open({ ...working, inbox: [toTask('m1', 'Use port 80')] }, {

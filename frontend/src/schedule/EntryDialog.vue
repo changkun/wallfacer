@@ -6,6 +6,7 @@ import { api } from '../api/client';
 import type { Calendar, EditableEvent, EventPlan } from '../api/types';
 import { fileSource } from '../chat/mentions';
 import { date } from '../lib/format';
+import { taskTexts } from '../task/readyTexts';
 import { askToNotify } from '../lib/notifications';
 import { useUnsaved } from '../settings/unsaved';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
@@ -122,7 +123,7 @@ function onKeydown(e: KeyboardEvent) {
       </div>
 
       <template v-if="task">
-        <MarkdownField v-model="form.prompt" :rows="4" label="What the agent should do" placeholder="Describe the task" :sources="[fileSource]" />
+        <MarkdownField v-model="form.prompt" :rows="4" label="What the agent should do" placeholder="Describe the task" :sources="[fileSource, taskTexts]" />
         <div class="entry-form__line"><span class="entry-form__label">Fleet</span><div class="entry-form__fleet"><FleetField v-model="form.fleet" /></div></div>
         <p class="entry-form__note">
           {{ form.again ? 'This is a routine. It makes a new task each time and starts it.' : 'The task waits in the backlog and starts at that time.' }}

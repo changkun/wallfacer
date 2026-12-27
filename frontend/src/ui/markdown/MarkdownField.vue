@@ -50,8 +50,9 @@ let view: EditorView;
 
 const textOf = () => view.state.sliceDoc();
 
-const menu = useSuggestions(() => props.sources, (from, to, insert) => {
-  view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, scrollIntoView: true, userEvent: 'input.complete' });
+const menu = useSuggestions(() => props.sources, (from, to, { insert, select }) => {
+  const anchor = from + (select ? insert.indexOf(select) : insert.length);
+  view.dispatch({ changes: { from, to, insert }, selection: { anchor, head: anchor + (select?.length ?? 0) }, scrollIntoView: true, userEvent: 'input.complete' });
   view.focus();
 });
 const { open, items, activeIndex, error } = menu;

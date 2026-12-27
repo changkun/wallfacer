@@ -239,6 +239,12 @@ export function field(name: string, within: ParentNode = document): HTMLElement 
   return found;
 }
 
+/** The part of the text of a field for Markdown that typing replaces. */
+export function selectedIn(el: Element): string {
+  const { from, to } = editorOf(el)!.state.selection.main;
+  return textIn(el).slice(from, to);
+}
+
 /** What a field holds. */
 export const textIn = (el: Element) => editorOf(el)?.state.sliceDoc() ?? (el as HTMLInputElement).value;
 

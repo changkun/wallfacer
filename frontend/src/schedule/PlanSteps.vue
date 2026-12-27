@@ -5,6 +5,7 @@
 import { computed, ref } from 'vue';
 import type { EventPlan } from '../api/types';
 import { fileSource } from '../chat/mentions';
+import { taskTexts } from '../task/readyTexts';
 import AppSwitch from '../ui/AppSwitch.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
 
@@ -35,7 +36,7 @@ const text = computed(() => draft.value ?? props.steps.task);
     <AppSwitch :on="!!steps.write_up" :busy="busy" label="Write the note up afterwards" @change="emit('change', { write_up: $event || undefined })" />
     <AppSwitch :on="text !== undefined" :busy="busy" label="Start a task when it begins" @change="setTask" />
     <template v-if="text !== undefined">
-      <MarkdownField class="plan-steps__task" :model-value="text" :rows="3" label="What the agent should do" placeholder="Describe the task" :sources="[fileSource]" @update:model-value="write" />
+      <MarkdownField class="plan-steps__task" :model-value="text" :rows="3" label="What the agent should do" placeholder="Describe the task" :sources="[fileSource, taskTexts]" @update:model-value="write" />
       <button v-if="draft !== undefined && draft !== steps.task" type="button" class="btn sm plan-steps__save" :disabled="busy || !draft.trim()" @click="emit('change', { task: draft })">Save the task</button>
     </template>
   </div>

@@ -23,6 +23,7 @@ import FleetField from './FleetField.vue';
 import IssueLine from './IssueLine.vue';
 import IssuePicker from './IssuePicker.vue';
 import TagField from './TagField.vue';
+import { taskTexts } from './readyTexts';
 import { paragraphs, type Beginning, type TaskForm } from './taskForm';
 
 const form = defineModel<TaskForm>({ required: true });
@@ -80,7 +81,7 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <div class="task-form" @keydown="onKeydown">
-    <FilesField ref="prompt" v-model="form.prompt" v-model:files="form.files" :at="fileAt" :rows="6" label="What the agent should do" placeholder="Describe the task" :sources="[fileSource]">
+    <FilesField ref="prompt" v-model="form.prompt" v-model:files="form.files" :at="fileAt" :rows="6" label="What the agent should do" placeholder="Describe the task" :sources="[fileSource, taskTexts]">
       <IssuePicker v-if="fromIssue" v-model:about="form.about" v-model:prompt="form.prompt" />
       <label v-if="!taskId && !repeats && !form.about" class="task-form__check">
         <input v-model="form.split" type="checkbox"> One task for each paragraph

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn } from '../../tests/page';
+import { alerts, control, field, fill, key, openWorkspace, press, Refusal, selectedIn, serve, settle, show, stores, textIn } from '../../tests/page';
 import { aFile, aKept, drop, keeping, listed } from '../../tests/files';
 import { settingsWith } from '../../tests/models';
 import { aTask } from '../../tests/task';
@@ -45,6 +45,25 @@ describe('a new task', () => {
     expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', flow: 'implement', tags: ['ui', 'docs'], max_cost_usd: 2.5, model: 'claude-opus-4-6' }]);
     expect(closed).toBe(1);
     expect(useNewTaskStore().untouched).toBe(true);
+  });
+
+  it('can begin with a ready text, in which the person fills in a part', async () => {
+    server();
+    await open();
+    await fill(prompt(), '/f');
+    expect(options().map((o) => o.textContent)).toEqual(['/fix Fix a bug, with a test']);
+    await key(prompt(), 'Enter');
+    expect(selectedIn(prompt())).toBe('what goes wrong, and what should happen');
+    expect(textIn(prompt())).toMatch(/^Fix this bug: what goes wrong, and what should happen\. Find the cause/);
+    // One task for each paragraph still makes one of it.
+    expect(textIn(prompt())).not.toContain('\n');
+  });
+
+  it('has no ready text in the middle of another', async () => {
+    server();
+    await open();
+    await fill(prompt(), 'Serve it from /');
+    expect(options()).toEqual([]);
   });
 
   it('does not wait for tasks of a workspace that is no longer open', async () => {

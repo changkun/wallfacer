@@ -5,6 +5,7 @@ import { computed, onMounted, ref } from 'vue';
 import FilesField from '../attachments/FilesField.vue';
 import { useUiStore } from '../stores/ui';
 import { useNewTaskStore } from '../task/newTask';
+import { taskTexts } from '../task/readyTexts';
 import { fileSource } from '../chat/mentions';
 import { hint } from '../ui/shortcuts';
 import TeamOffer from '../team/TeamOffer.vue';
@@ -27,7 +28,7 @@ function add() {
     <form class="empty-board__form" @submit.prevent="add" @keydown.meta.enter.prevent="add" @keydown.ctrl.enter.prevent="add">
       <h1 class="empty-board__title">What do you want to work on?</h1>
       <p class="empty-board__hint">Describe it. The task goes to the backlog, and an agent works on it once you press Start.</p>
-      <FilesField ref="field" v-model="task.form.prompt" v-model:files="task.form.files" :rows="4" label="What the agent should do" :sources="[fileSource]" placeholder="Add a dark theme to the settings page…" />
+      <FilesField ref="field" v-model="task.form.prompt" v-model:files="task.form.files" :rows="4" label="What the agent should do" :sources="[fileSource, taskTexts]" placeholder="Add a dark theme to the settings page…" />
       <TeamOffer v-if="!workspace.state?.workspace.team_board" />
       <p v-if="task.error" class="empty-board__error" role="alert">{{ task.error }}</p>
       <div class="empty-board__foot">

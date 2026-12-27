@@ -1,6 +1,6 @@
 ---
 title: Commands in the Fields of a Task
-status: drafted
+status: complete
 depends_on: []
 affects:
   - frontend/src/ui/markdown/
@@ -47,7 +47,7 @@ Where a new task is written, and in the steps of an event:
 
 | Command | Puts in |
 |---|---|
-| `/fix` | What goes wrong, what should happen, how to see it. A test that fails before the fix |
+| `/fix` | What goes wrong and what should happen. A test that fails before the fix |
 | `/test` | Which part has no tests, and that they go through what callers use |
 | `/simplify` | Which part, and that nothing changes for its callers |
 | `/update` | Which dependency, to which version, and to read what changed |
@@ -63,7 +63,12 @@ In an answer to a task:
 | `/smaller` | Do the same with less |
 | `/undo` | Take back all that the task did not ask for |
 
-A text that has something to fill in selects it, so that typing replaces it.
+A text that has something to fill in selects it, so that typing replaces it. It has one such part at most: a second
+one would stay as it is when it is not seen. Each text is one paragraph, because **One task for each paragraph**
+would make several tasks of it otherwise.
+
+The table is `frontend/src/task/readyTexts.ts`. The chat and the tasks share how the list opens (`firstWord` in
+`frontend/src/ui/markdown/useSuggestions.ts`).
 
 ## Out of scope
 

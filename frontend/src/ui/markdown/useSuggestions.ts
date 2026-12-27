@@ -11,6 +11,8 @@ export interface Suggestion {
   insert: string;
   label: string;
   hint: string;
+  /** The part of it that is selected afterwards, for the person to fill in. */
+  select?: string;
 }
 
 export interface Source {
@@ -28,7 +30,19 @@ export interface Source {
   failed: string;
 }
 
-export function useSuggestions(sources: () => Source[], replace: (from: number, to: number, by: string) => void) {
+/** What is the same for each list that "/" opens: it works only as the first word. */
+export const firstWord: Pick<Source, 'sign' | 'icon' | 'first' | 'at' | 'match'> = {
+  sign: '/',
+  icon: 'slash',
+  first: true,
+  at(text, caret) {
+    const word = /^\s*\/([\w-]*)$/.exec(text.slice(0, caret));
+    return word && { query: word[1], from: caret - word[1].length - 1 };
+  },
+  match: (all, query) => all.filter((s) => s.label.slice(1).startsWith(query.toLowerCase())),
+};
+
+export function useSuggestions(sources: () => Source[], replace: (from: number, to: number, by: Suggestion) => void) {
   const items = shallowRef<Suggestion[]>([]);
   const activeIndex = ref(0);
   const error = ref('');
@@ -74,7 +88,7 @@ export function useSuggestions(sources: () => Source[], replace: (from: number, 
   function choose(item: Suggestion) {
     const { from, to } = word;
     close();
-    replace(from, to, item.insert);
+    replace(from, to, item);
   }
 
   /** Whether the menu has used the key. */

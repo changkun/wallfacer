@@ -205,7 +205,7 @@ Desktop experience and developer workflow improvements. No cloud dependency. Shi
 | [visual-verification.md](.archive/local/visual-verification.md) | **Complete** | Browser checks of every screen (`frontend/scripts/ui-shots/`, `make ui-test`) against rules instead of pictures. Runs in CI. |
 | [unified-transcript-rendering.md](.archive/local/unified-transcript-rendering.md) | **Complete** | The Activity tab shows the output of every harness as readable steps, with the raw output one press away. |
 | [internal-consolidation.md](local/internal-consolidation.md) | Drafted | Refactors that change no behavior: one place each for logic that was copied. More than half of what it asks for is in the code; the spec says under each item what is left. |
-| [commands-in-tasks.md](local/commands-in-tasks.md) | Drafted | `/` in the field of a task puts a text into it that people write often, which the person then changes. |
+| [commands-in-tasks.md](local/commands-in-tasks.md) | Complete | `/` in the field of a task puts a text into it that people write often, which the person then changes. |
 | [budgets.md](local/budgets.md) | Drafted | What a task may take is told to its agent, which can look at any time how much is used. Nothing is stopped by it, and no organization limits money. |
 | [host-mounts.md](local/host-mounts.md) | Drafted | Paths on the machine that a task may read, named in its first prompt. Nothing is copied, and read-only is a request to the agent. Unbuilt. |
 | [live-serve.md](local/live-serve.md) | **Complete** | A preview starts the app from the working copy of a task and shows it beside the changes. Several run at once, each on a port of its own; the programs are a choice of the workspace, proposed from what the repository says. |

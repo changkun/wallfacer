@@ -8,7 +8,7 @@ import ModelField from '../models/ModelField.vue';
 import { useRulesStore } from '../rules/rules';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
-import type { Source } from '../ui/markdown/useSuggestions';
+import { firstWord, type Source } from '../ui/markdown/useSuggestions';
 import AboutLine from './AboutLine.vue';
 import { useAbout } from './about';
 import { useChatStore } from './chats';
@@ -38,19 +38,11 @@ const answering = computed(() => chats.isAnswering(props.chat));
 
 // --- What "/" and "@" offer ----------------------------------------------------
 
-const COMMAND = /^\s*\/([\w-]*)$/;
 const commandSource: Source = {
-  sign: '/',
-  icon: 'slash',
+  ...firstWord,
   name: 'Use a command',
-  first: true,
-  at(all, caret) {
-    const word = COMMAND.exec(all.slice(0, caret));
-    return word && { query: word[1], from: caret - word[1].length - 1 };
-  },
   load: async () => (await commands.all())
     .map((c) => ({ insert: `/${c.name} `, label: `/${c.name}`, hint: c.description })),
-  match: (all, query) => all.filter((c) => c.label.slice(1).startsWith(query.toLowerCase())),
   failed: 'The commands could not be loaded.',
 };
 const SOURCES = [fileSource, commandSource];

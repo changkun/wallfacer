@@ -3,6 +3,7 @@
 // whoever takes it.
 import { computed, ref } from 'vue';
 import type { BoardText } from '../api/types';
+import { taskTexts } from '../task/readyTexts';
 import TagField from '../task/TagField.vue';
 import TaskPicker from '../task/TaskPicker.vue';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
@@ -32,7 +33,7 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <div class="team-fields" @keydown="onKeydown">
-    <MarkdownField ref="field" v-model="text.text" :rows="6" label="What is to be done" placeholder="Describe the task" />
+    <MarkdownField ref="field" v-model="text.text" :rows="6" label="What is to be done" placeholder="Describe the task" :sources="[taskTexts]" />
     <label class="team-fields__cell">
       <span>Title</span>
       <input v-model="text.title" type="text" class="field" placeholder="The first line of the text" autocomplete="off">

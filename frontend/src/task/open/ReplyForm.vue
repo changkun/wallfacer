@@ -11,6 +11,7 @@ import { useAction } from '../../ui/action';
 import AppIcon from '../../ui/AppIcon.vue';
 import { hint, matches } from '../../ui/shortcuts';
 import { takesMessages } from '../messages';
+import { answerTexts } from '../readyTexts';
 import { useReplyStore, type LineComment } from './reply';
 import UnreadMessages from './UnreadMessages.vue';
 
@@ -49,7 +50,7 @@ function onKeydown(e: KeyboardEvent) {
 <template>
   <div class="reply" @keydown="onKeydown">
     <UnreadMessages :task="task" @edit="field?.focus()" />
-    <FilesField ref="field" v-model="text" v-model:files="files" :of="task.id" :rows="2" :sources="[fileSource]" label="Message to the agent" :placeholder="placeholder">
+    <FilesField ref="field" v-model="text" v-model:files="files" :of="task.id" :rows="2" :sources="[fileSource, answerTexts]" label="Message to the agent" :placeholder="placeholder">
       <button type="button" class="btn sm reply__send" :disabled="!!problem || sending.busy()" :title="problem || hint('submit')" @click="send">
         <AppIcon name="send" :size="12" /> {{ sending.busy() ? 'Sending…' : written.length ? `Send with ${plural(written.length, 'comment')}` : 'Send' }}
       </button>
