@@ -127,7 +127,8 @@ const reporter = computed(() => {
           <template v-if="repositories.length && workspace.folders.length > 1"><dt>{{ repositories.length === 1 ? 'Folder' : 'Folders' }}</dt><dd><span v-for="r in repositories" :key="r.path" class="side__line" :title="r.path">{{ r.name }}</span></dd></template>
           <template v-if="task.about?.url"><dt>{{ issue ? 'Issue' : 'Repairs' }}</dt><dd>
             <a class="link" :href="task.about.url" target="_blank" rel="noopener">{{ issue ? `${issue} ` : '' }}{{ task.about.title }}</a>
-            <span v-if="task.about.closes && task.status !== 'cancelled'" class="side__line side__quiet">Closes when the work is on the default branch</span>
+            <span v-if="task.issue_outcome?.problem" class="side__line">Stays open. {{ task.issue_outcome.problem }}</span>
+            <span v-else-if="task.about.closes && task.status !== 'cancelled'" class="side__line side__quiet">{{ task.issue_outcome ? 'Closed' : 'Closes when the work is on the default branch' }}</span>
           </dd></template>
           <template v-if="task.note_id"><dt>Comes from</dt><dd><NoteName :id="task.note_id" /></dd></template>
           <template v-else-if="task.from_chat"><dt>Comes from</dt><dd><ChatName :id="task.from_chat.chat" /></dd></template>

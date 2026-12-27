@@ -99,6 +99,19 @@ describe('the open task', () => {
     expect(fact('Repairs')).toBe('week is undefined');
   });
 
+  it('says what became of an issue that the server closes', async () => {
+    const about = { kind: 'issue' as const, tracker: 'linear' as const, source: 'ENG', id: 'ENG-7', title: 'The wrong week', url: 'https://linear.app/acme/issue/ENG-7/words', closes: true };
+    const at = new Date().toISOString();
+    await open({ status: 'done', about });
+    expect(fact('Issue')).toMatch(/^ENG-7 The wrong week *Closes when the work is on the default branch$/);
+    document.body.replaceChildren();
+    await open({ status: 'done', about, issue_outcome: { at } });
+    expect(fact('Issue')).toMatch(/^ENG-7 The wrong week *Closed$/);
+    document.body.replaceChildren();
+    await open({ status: 'done', about, issue_outcome: { at, problem: 'Linear did not accept this.' } });
+    expect(fact('Issue')).toMatch(/^ENG-7 The wrong week *Stays open\. Linear did not accept this\.$/);
+  });
+
   it('settles there what keeps the work from landing', async () => {
     let questions: object[] = [{ folder: '/code/tally', branch: 'main', here: 1, remote: 2 }];
     const { server } = await open({ status: 'committing', targets: { '/code/tally': 'main' }, landing: { accepted_at: new Date().toISOString(), in: { '/code/tally': { place: 1, held: true } } } }, {
