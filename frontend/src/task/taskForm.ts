@@ -111,8 +111,9 @@ export function creationOf(form: TaskForm): { path: string; body: Record<string,
   // An issue has a title that people know. Any other task is named by what it says.
   const title = about?.kind === 'issue' ? about.title : '';
   const task = { ...given({ ...common, title, about, depends_on, scheduled_at }), flow: form.fleet };
-  if (!form.split) return { path: '/tasks', body: task };
-  return { path: '/tasks/batch', body: { tasks: paragraphs(form.prompt).map((prompt) => ({ ...task, prompt })) } };
+  const prompts = form.split ? paragraphs(form.prompt) : [];
+  if (prompts.length < 2) return { path: '/tasks', body: task };
+  return { path: '/tasks/batch', body: { tasks: prompts.map((prompt) => ({ ...task, prompt })) } };
 }
 
 /** What the person has changed since the form was filled, for the server to change. */

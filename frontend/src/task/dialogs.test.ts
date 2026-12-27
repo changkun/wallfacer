@@ -157,7 +157,7 @@ describe('a new task', () => {
     const split = document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     split.click();
     await settle();
-    expect(says()).toContain('(2 tasks)');
+    expect(says()).toContain('Make 2 tasks, one for each paragraph');
     await press('Add 2 tasks');
     expect(s.sent('POST /tasks/batch')).toEqual([{ tasks: [{ prompt: 'One', flow: 'implement' }, { prompt: 'Two', flow: 'implement' }] }]);
   });
@@ -241,11 +241,11 @@ describe('a task in the backlog', () => {
     serve({});
     await open();
     await fill(prompt(), 'Wave');
-    await press('Cancel');
+    await press('Close');
     expect(says()).toContain('Leave without saving?');
     await press('Go on writing');
     expect(closed).toBe(0);
-    await press('Cancel');
+    await press('Close');
     await press('Leave');
     expect(closed).toBe(1);
   });

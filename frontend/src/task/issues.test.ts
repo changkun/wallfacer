@@ -63,7 +63,7 @@ describe('a task for an issue', () => {
     expect(rows()).toEqual([]);
     expect(control(/^#3 The export/).getAttribute('href')).toBe(`${APP}/issues/3`);
     // Such a task is one, and there is one issue for it.
-    expect(says()).not.toMatch(/One task for each paragraph|From an issue/);
+    expect(says()).not.toMatch(/one for each paragraph|From an issue/);
 
     await press('Add the task');
     expect(s.sent('POST /tasks')).toEqual([{
@@ -177,9 +177,12 @@ describe('a task for an issue', () => {
     openWorkspace('one', ['/srv/app'], { github: [APP] });
     await settle();
     expect(says()).toContain('From an issue');
-    box('One task for each paragraph').click();
+    await fill(prompt(), 'One\n\nTwo');
+    box('Make 2 tasks, one for each paragraph').click();
     await settle();
     expect(says()).not.toContain('From an issue');
+    await fill(prompt(), 'One');
+    expect(says()).toContain('From an issue');
   });
 
   it('stays with its issue when the page is loaded again, and with its workspace', async () => {

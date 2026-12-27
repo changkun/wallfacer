@@ -31,6 +31,10 @@ describe('making', () => {
     ]);
   });
 
+  it('a prompt with one paragraph is one task, also when several were wanted', () => {
+    expect(creationOf(form({ prompt: 'One\nmore\n', split: true }))).toMatchObject({ path: '/tasks', body: { prompt: 'One\nmore' } });
+  });
+
   it('a routine keeps every setting that a routine can have', () => {
     expect(creationOf(form({ ...full, begin: 'repeat', daily: null, every: 30, split: true }))).toEqual({
       path: '/routines', body: { ...settings, interval_minutes: 30, spawn_flow: 'implement' },

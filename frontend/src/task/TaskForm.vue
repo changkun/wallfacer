@@ -39,15 +39,22 @@ const rules = useRulesStore();
 
 const beginnings = computed(() => {
   const all: { value: Beginning; label: string; hint?: string }[] = [
-    { value: 'manual', label: 'When it is started' },
-    { value: 'at', label: 'At a set time', hint: 'By itself, when there is room and what it waits for is done' },
+    { value: 'manual', label: 'When you start it' },
+    { value: 'at', label: 'At a set time', hint: 'When there is room' },
   ];
-  if (!props.taskId && !form.value.about) all.push({ value: 'repeat', label: 'Again and again', hint: 'A routine, which makes a new task each time' });
+  if (!props.taskId && !form.value.about) all.push({ value: 'repeat', label: 'Again and again', hint: 'A routine' });
   return all;
 });
 const repeats = computed(() => form.value.begin === 'repeat');
+/** How many tasks the prompt can become, or 0 for one. */
+const splits = computed(() => {
+  const parts = props.taskId || repeats.value || form.value.about ? 0 : paragraphs(form.value.prompt).length;
+  return parts > 1 ? parts : 0;
+});
+
 const workspace = useOpenWorkspaceStore();
-const fromIssue = computed(() => !props.taskId && !repeats.value && !form.value.about && !form.value.split && !!workspace.state?.github?.length);
+const fromIssue = computed(() => (
+  !props.taskId && !repeats.value && !form.value.about && !(form.value.split && splits.value) && !!workspace.state?.github?.length));
 
 const chosen = computed({
   get: () => chosenModel(config.server, form.value),
@@ -81,10 +88,7 @@ function onKeydown(e: KeyboardEvent) {
   <div class="task-form" @keydown="onKeydown">
     <FilesField ref="prompt" v-model="form.prompt" v-model:files="form.files" :at="fileAt" :rows="6" label="What the agent should do" placeholder="Describe the task" :sources="[fileSource, taskTexts]">
       <IssuePicker v-if="fromIssue" v-model:about="form.about" v-model:prompt="form.prompt" />
-      <label v-if="!taskId && !repeats && !form.about" class="task-form__check">
-        <input v-model="form.split" type="checkbox"> One task for each paragraph
-        <span v-if="form.split" class="task-form__quiet">({{ plural(paragraphs(form.prompt).length, 'task') }})</span>
-      </label>
+      <label v-if="splits" class="task-form__check"><input v-model="form.split" type="checkbox"> Make {{ plural(splits, 'task') }}, one for each paragraph</label>
     </FilesField>
     <IssueLine v-if="form.about?.kind === 'issue'" v-model="form.about" />
 
@@ -123,12 +127,11 @@ function onKeydown(e: KeyboardEvent) {
           <ModelField v-model="chosen" label="Model" :rules="rules.here" />
         </div>
         <div class="task-form__cell" role="group" aria-label="Budget">
-          <span class="task-form__label">Budget</span>
+          <span class="task-form__label" title="The agent plans with it. Nothing stops when it is used up.">Budget</span>
           <span class="task-form__budget">
             <label><input v-model.number="form.minutes" type="number" class="field" min="0" step="1" inputmode="numeric" aria-label="Time, in minutes"> minutes</label>
             <label><input v-model.number="form.cost" type="number" class="field" min="0" step="any" inputmode="decimal" aria-label="Cost, in US dollars"> US dollars</label>
           </span>
-          <span class="task-form__quiet">The agent plans with it. Nothing stops when it is used up.</span>
         </div>
       </div>
     </template>
@@ -160,11 +163,6 @@ function onKeydown(e: KeyboardEvent) {
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
   color: var(--ink-2);
-}
-.task-form__quiet {
-  margin: 0;
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
 }
 .task-form__budget {
   display: flex;

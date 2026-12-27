@@ -37,9 +37,6 @@ async function save() {
 const mayLeave = () => !changed.value || dialog.confirm({
   title: 'Leave without saving?', message: 'The changes to this task are lost.', confirmLabel: 'Leave', cancelLabel: 'Go on writing', danger: true,
 });
-async function cancel() {
-  if (await mayLeave()) emit('close');
-}
 </script>
 
 <template>
@@ -47,7 +44,6 @@ async function cancel() {
     <TaskForm ref="fields" v-model="form" :task-id="task.id" @submit="save" />
     <template #foot>
       <p v-if="saving.error.value" class="edit-task__error" role="alert">{{ saving.error.value }}</p>
-      <button type="button" class="btn ghost" @click="cancel">Cancel</button>
       <button type="button" class="btn" :disabled="!!problem || !changed || saving.busy()" :title="problem || hint('submit')" @click="save">
         {{ saving.busy() ? 'Saving…' : 'Save' }}
       </button>

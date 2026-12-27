@@ -36,7 +36,6 @@ async function add() {
     <template #foot>
       <button v-if="!task.untouched" type="button" class="btn ghost" @click="task.clear(); text()?.focus()">Clear</button>
       <p class="new-task__error" role="alert">{{ task.error }}</p>
-      <button type="button" class="btn ghost" @click="emit('close')">Close</button>
       <button type="button" class="btn" :disabled="!!problem || task.busy" :title="problem || hint('submit')" @click="add">
         {{ task.busy ? 'Adding…' : task.label }}
       </button>
