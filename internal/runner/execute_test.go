@@ -558,16 +558,18 @@ func TestRunCostMultiTurn(t *testing.T) {
 	r.Run(task.ID)
 
 	updated, _ := s.GetTask(ctx, task.ID)
+	// Without the summary of the turns, which is written in the background and may be there already.
+	used := updated.UsageBreakdown[store.SandboxActivityImplementation]
 	// Cost should be 0.05 (sum of per-invocation: 0.03 + 0.02).
-	if updated.Usage.CostUSD < 0.049 || updated.Usage.CostUSD > 0.051 {
-		t.Errorf("CostUSD = %f, want ~0.05", updated.Usage.CostUSD)
+	if used.CostUSD < 0.049 || used.CostUSD > 0.051 {
+		t.Errorf("CostUSD = %f, want ~0.05", used.CostUSD)
 	}
 	// Tokens should be 180/90 (sum of per-invocation: 100+80, 50+40).
-	if updated.Usage.InputTokens != 180 {
-		t.Errorf("InputTokens = %d, want 180", updated.Usage.InputTokens)
+	if used.InputTokens != 180 {
+		t.Errorf("InputTokens = %d, want 180", used.InputTokens)
 	}
-	if updated.Usage.OutputTokens != 90 {
-		t.Errorf("OutputTokens = %d, want 90", updated.Usage.OutputTokens)
+	if used.OutputTokens != 90 {
+		t.Errorf("OutputTokens = %d, want 90", used.OutputTokens)
 	}
 }
 
