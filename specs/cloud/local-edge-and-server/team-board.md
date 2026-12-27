@@ -188,10 +188,10 @@ though: an owner who changes the program can show words that nobody wrote.
 1. **Looking**: the switch, the frame, the board. Built on 2026-12-26 in
    `internal/coordinator/work.go`, `internal/server/board.go`,
    `internal/handler/shared_work.go`, `internal/edge/team.go` and
-   `frontend/src/server/TeamBoard.vue`.
+   `frontend/src/server/ShownBoard.vue`.
 2. **Writing** to the person about a task. Built on 2026-12-26 in
    `internal/store/remarks.go`, `internal/server/seat.go`, `internal/handler/remarks.go`,
-   `internal/edge/team.go`, `frontend/src/server/TeamTaskDialog.vue` and
+   `internal/edge/team.go`, `frontend/src/server/ShownTaskDialog.vue` and
    `frontend/src/task/open/TaskRemarks.vue`.
 
 ## Tests

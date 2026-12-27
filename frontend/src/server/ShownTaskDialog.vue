@@ -12,13 +12,13 @@ import RemarkThread from '../task/RemarkThread.vue';
 import AppDialog from '../ui/AppDialog.vue';
 import PersonMark from '../ui/PersonMark.vue';
 import { useProfileStore } from './profile';
-import { useSeenRemarksStore } from './seenRemarks';
-import { isMine, needs, pullName, titleOf, type TeamTask } from './teamTask';
+import { useSeenRemarksStore } from '../team/seen';
+import { isMine, needs, pullName, titleOf, type ShownTask } from './shownTask';
 
 const props = defineProps<{
   id: string;
   /** Undefined while nobody shows the task. */
-  shown: TeamTask | undefined;
+  shown: ShownTask | undefined;
   org: string;
   organization: string;
   people: ReadonlyMap<string, TeamPerson>;

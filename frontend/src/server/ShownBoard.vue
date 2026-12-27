@@ -10,15 +10,15 @@ import { COLUMN_OF, COLUMNS, type Column, type ColumnId } from '../board/columns
 import { instant } from '../lib/format';
 import AppSelect from '../ui/AppSelect.vue';
 import LoadState from '../ui/LoadState.vue';
-import TeamCard from './TeamCard.vue';
-import { useTeamBoard } from './teamBoard';
-import type { TeamTask } from './teamTask';
-import TeamTaskDialog from './TeamTaskDialog.vue';
+import ShownCard from './ShownCard.vue';
+import { useShownBoard } from './shownBoard';
+import type { ShownTask } from './shownTask';
+import ShownTaskDialog from './ShownTaskDialog.vue';
 
 const props = defineProps<{ org: string; organization: string }>();
 const route = useRoute();
 const router = useRouter();
-const team = useTeamBoard(props.org);
+const team = useShownBoard(props.org);
 const command = `wallfacer auth login --server ${window.location.origin}`;
 
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
@@ -44,20 +44,20 @@ const among = (choices: { value: string }[], asked: string) => (choices.some((c)
 const person = computed(() => among(personChoices.value, askedPerson.value));
 const workspace = computed(() => among(workspaceChoices.value, askedWorkspace.value));
 
-const lastFirst = (a: TeamTask, b: TeamTask) => instant(b.task.since) - instant(a.task.since);
-const ORDER: Partial<Record<ColumnId, (a: TeamTask, b: TeamTask) => number>> = {
+const lastFirst = (a: ShownTask, b: ShownTask) => instant(b.task.since) - instant(a.task.since);
+const ORDER: Partial<Record<ColumnId, (a: ShownTask, b: ShownTask) => number>> = {
   // The backlog of each stays in the order that its owner gave it.
   progress: lastFirst, waiting: (a, b) => lastFirst(b, a), done: lastFirst,
 };
 const columns = computed(() => {
-  const of: Record<ColumnId, TeamTask[]> = { backlog: [], progress: [], waiting: [], done: [] };
+  const of: Record<ColumnId, ShownTask[]> = { backlog: [], progress: [], waiting: [], done: [] };
   for (const w of workspaces.value) {
     for (const task of w.tasks) of[COLUMN_OF[task.status]].push({ task, workspace: w, person: persons.value.get(w.person)! });
   }
-  const passes = (s: TeamTask) => (!person.value || s.person.id === person.value) && (!workspace.value || s.workspace.id === workspace.value);
+  const passes = (s: ShownTask) => (!person.value || s.person.id === person.value) && (!workspace.value || s.workspace.id === workspace.value);
   return (Object.keys(COLUMNS) as ColumnId[]).map((id) => {
     const all = ORDER[id] ? of[id].sort(ORDER[id]) : of[id];
-    return { id, name: COLUMNS[id], column: { all, shown: all.filter(passes) } satisfies Column<TeamTask> };
+    return { id, name: COLUMNS[id], column: { all, shown: all.filter(passes) } satisfies Column<ShownTask> };
   });
 });
 const order = computed(() => columns.value.map(({ column }) => column.shown.map((s) => s.task.id).join()).join('|'));
@@ -97,11 +97,11 @@ const away = computed(() => {
       </div>
       <BoardFrame class="team__board" :order="order">
         <BoardColumn v-for="{ id, name, column } in columns" :id="id" :key="id" :name="name" :column="column" :filtered="!!person || !!workspace" :empty="EMPTY[id]">
-          <TeamCard v-for="s in column.shown" :key="s.task.id" :of="s" />
+          <ShownCard v-for="s in column.shown" :key="s.task.id" :of="s" />
         </BoardColumn>
       </BoardFrame>
     </div>
-    <TeamTaskDialog v-if="openId" :id="openId" :key="openId" :shown="openTask" :org="org" :organization="organization" :people="persons" @close="close" />
+    <ShownTaskDialog v-if="openId" :id="openId" :key="openId" :shown="openTask" :org="org" :organization="organization" :people="persons" @close="close" />
   </LoadState>
 </template>
 

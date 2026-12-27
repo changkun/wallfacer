@@ -11,7 +11,7 @@ export interface Team {
 }
 
 /** Follows the board of an organization for as long as the caller is there. */
-export function useTeamBoard(org: string): Resource<Team> {
+export function useShownBoard(org: string): Resource<Team> {
   const profile = useProfileStore();
   const data = shallowRef<Team>();
   const error = ref('');
