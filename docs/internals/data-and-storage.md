@@ -232,11 +232,22 @@ The Analytics page reads two sources: the turns in `turn-usage.jsonl` and the ch
 
 **The daily one.** `backup.Keeper` belongs to the server. It looks every minute whether there is one of this day, keeps the latest seven, tries again an hour after a failure, and tells the person once a day. Its state is in `~/.wallfacer/backup.json`.
 
+**The files** of both kinds of backup, that of a computer and that of a server, are written, named and deleted by `internal/pkg/backupfile`.
+
 ### Restoring
 
 `Restore` checks the list of files, unpacks beside the present ones, and only then moves: what is there into `before-restore-<time>/`, what was unpacked into its place. If a move fails, those before it are taken back. What a backup leaves out is not touched, so the working copies stay where git knows them.
 
 The server holds a shared lock on `~/.wallfacer/server.lock` from its start to its end (`internal/pkg/folderlock`), and `Restore` needs it alone. The system releases the lock of a process that dies, so the file being there says nothing.
+
+### A server for several people
+
+`wallfacer web backup` and `wallfacer web restore` are `Save` and `Restore` in `internal/store/postgres/backup.go`. The zip has `wallfacer-server-backup.json` first, with the version of the tables and their columns, and then one file for each table in the text format of `COPY`. Both directions pass the rows on without keeping them.
+
+- **One moment.** All tables are read in one transaction with `REPEATABLE READ`. It first locks `schema_migrations`, so an update of the tables waits until the backup is done.
+- **All or nothing.** `Restore` makes the tables with the migrations up to the version of the file, fills them, and runs the later migrations, all in one transaction. It runs the SQL of the migrations itself, because golang-migrate commits after each. So a migration must be able to run in a transaction. An older file becomes what an update makes of the database that it was made of, which `TestBackup_OfEachVersion` checks for every version.
+- **A new table** belongs into `savedTables`, after the tables that it refers to, or into `unsavedTables` with the reason. `TestBackup_KnowsAllTables` fails otherwise. `edge_joins` is left out: its codes are there as they are and open the way for a computer, for ten minutes.
+- **The daily one** is made by the process that serves (`internal/server/daily.go`). What is in the folder says whether a day has one, because another process may have made it.
 
 ## Migration System
 

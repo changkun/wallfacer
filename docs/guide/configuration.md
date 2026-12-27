@@ -275,6 +275,8 @@ Start a server for several people. They sign in to it with an account that they 
 
 ```
 wallfacer web [flags]
+wallfacer web backup [file]
+wallfacer web restore <file>
 ```
 
 | Flag | Env var | Default | Description |
@@ -286,7 +288,8 @@ It reads its settings from the environment only, not from `~/.wallfacer/.env`:
 | Variable | Default | Description |
 |---|---|---|
 | `WALLFACER_DATABASE_URL` | | PostgreSQL database for people, organizations, computers, boards and comments. Without it all of this is kept in memory and lost with a restart |
-| `WALLFACER_DATABASE_POOL_URL` | | Address of a connection pooler in front of that database, if there is one |
+| `WALLFACER_DATABASE_POOL_URL` | | Address of a connection pooler in front of that database, if there is one. `WALLFACER_DATABASE_URL` stays the address of the database itself |
+| `WALLFACER_BACKUP_DIR` | | Folder for a [backup each day](#backup-of-a-server) |
 | `WALLFACER_URL`, `WALLFACER_SIGNIN…` | | How people sign in, see [below](#signing-in). Without them the server only passes on the comments of people with an account at latere.ai, and its page says what to set |
 
 Computers that are [signed in at latere.ai](plan.md#with-an-account-at-latereai) can connect too. These variables say which sign-ins the server accepts from them:
@@ -298,7 +301,41 @@ Computers that are [signed in at latere.ai](plan.md#with-an-account-at-latereai)
 | `AUTH_JWKS_URL` | derived from `AUTH_URL` | Address of the public keys of that service |
 | `AUTH_ISSUER` | | Issuer a sign-in must come from; not checked when empty |
 
-Put the server behind a proxy that adds HTTPS and lets WebSocket connections through. `/livez` and `/readyz` are for health checks. Run one process only: a second one does not get the comments that arrive at the first, nor the work of the computers that are connected there.
+Put the server behind a proxy that adds HTTPS and lets WebSocket connections through.
+
+#### A second process that stands by
+
+`wallfacer web` can run twice with the same `WALLFACER_DATABASE_URL` and the same settings, for example on two computers. One serves. The other stands by, and takes over within about a second when the first is stopped, crashes or loses its connection to the database. When the computer of the first is gone without a word, it takes 20 seconds, and with PostgreSQL 13 or older much longer. The connected computers and open pages connect again by themselves.
+
+| Address | The one that serves | One that stands by |
+|---|---|---|
+| `/readyz` | 200 | 503, with the reason |
+| `/livez` | 200 | 200 |
+| All others | as usual | 503 |
+
+Have your proxy send requests to where `/readyz` answers 200. Whether a process has to be started again is what `/livez` tells.
+
+The process that was started last serves. To update the server, start the new version, wait until its `/readyz` answers 200, and stop the old one.
+
+Without a database, do not run a second process. Each would have people and comments of its own.
+
+#### Backup of a server
+
+`wallfacer web backup` writes the whole database into one file. The server can run meanwhile. The command takes the database from `WALLFACER_DATABASE_URL`, as the server does. Without a name, the file goes into the folder in which you are. A file that is there already is never replaced.
+
+To have one each day, set `WALLFACER_BACKUP_DIR` to a folder for this server alone. The last seven stay. When one fails, the log says so, and the server tries again after an hour.
+
+To put a backup back:
+
+1. Create an empty database, and set `WALLFACER_DATABASE_URL` to it.
+2. Run `wallfacer web restore <file>`. Do this before a server uses the database: the command refuses one that has tables of a server already.
+3. Start the server with this database.
+
+Everything is as it was when the backup was made. People stay signed in and their computers connected. What was changed later is undone: whoever was removed from an organization after the backup is a member again, so remove them once more.
+
+A file from before an update can be restored with the new version. An older version can refuse the file of a newer one. If a restore fails, the database stays empty.
+
+The file has names, email addresses, comments and the text of tasks, and is not encrypted. Only the user who runs the command can read it. It opens no account: of sign-ins, invitations and connected computers it has only hashes. The settings of the server, such as the secrets of the services to sign in with, are not in it. What members keep on their own computers is in [their own backups](backup.md).
 
 #### Signing in
 

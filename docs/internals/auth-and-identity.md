@@ -111,7 +111,20 @@ People who work on the same repository can comment on each other's specs from th
 
 `wallfacer web` mounts the coordinator at `/api/coordination/ws` (`internal/server/coordination.go`). A token of its own is tried first. When the database cannot be asked about one, the answer is 500 and not 401, so that a short outage does not tell the computer that it was disconnected. Every other token is checked like one at the API of `wallfacer run`, against the audience in `AUTH_AUDIENCE`, else `AUTH_CLIENT_ID`, else `wallfacer`, which is what `wallfacer run` asks for by default. An audience is always required, because a token that was made out to another service would otherwise open the comments of its owner. The two kinds of people do not meet: the comments of an organization of this server and of one at latere.ai are kept under different keys.
 
-Everything is kept in PostgreSQL when `WALLFACER_DATABASE_URL` is set. Without it, everything is in memory, where a restart loses it, and the server logs an error (`internal/server/storage.go`). When the database is configured and cannot be used, a server that only passes on comments goes on in memory as well. One where people sign in does not start: it would take everybody for a new person and tell their computers that they are no longer connected. `WALLFACER_DATABASE_POOL_URL` can name a connection pooler for the queries; migrations always use the direct address, because they hold a lock on one connection.
+Everything is kept in PostgreSQL when `WALLFACER_DATABASE_URL` is set. Without it, everything is in memory, where a restart loses it, and the server logs an error (`internal/server/storage.go`). When the database is configured and cannot be used, a server that only passes on comments goes on in memory as well. One where people sign in does not start: it would take everybody for a new person and tell their computers that they are no longer connected. `WALLFACER_DATABASE_POOL_URL` can name a connection pooler for the queries. Migrations, the lock of the process that serves, and backups always use the direct address, because they need one connection from their beginning to their end.
+
+### One process serves
+
+What the connected computers show, who looks at a board, and what a person can read is in the memory of the process. So of several processes at one database, one serves. The [spec](../../specs/cloud/local-edge-and-server/running-a-server.md) has the reasons.
+
+- `postgres.Turns` (`internal/store/postgres/turns.go`) decides whose turn it is, with session-level advisory locks on a connection of its own. The exclusive one, `(class, 0)`, is held by whoever serves. A process that has started shows with a shared one, `(class, n)`, that it asks for the turn. `n` is higher than all that are shown, so the newest goes first. `class` is made from the schema, so two servers can share a database.
+- Each looks once a second. Whoever serves gives the turn back when a higher number is shown. After its first turn a process shows no number any more: it waits until the lock is free, and takes the turn from nobody.
+- The lock goes with the connection. The database ends a connection on which nothing was said for 20 seconds (`idle_session_timeout`), which is how the lock of a computer that is gone or a process that hangs becomes free.
+- `door` (`internal/server/door.go`) is in front of all routes. It answers `/livez`, `/healthz` and `/readyz` itself, and every other address with 503 `server_stands_by` while the process stands by. `/readyz` names one of a few fixed reasons, because anybody can ask; the cause is in the log.
+- A `term` is one time of serving. Its routes are built anew each time (`newMux`), so nothing in memory outlives it. When it ends, streams and WebSockets end at once, because they follow its context. Other requests have five seconds before they are cut off. Only then is the lock given back. **A new route without an end has to follow this context**: `until` does that for a handler that takes the connection over.
+- The migrations run before a process asks, so for a moment the old program works with the new tables. A migration has to leave them usable for the version before.
+
+Without a database there is nobody to share with, and the door is open from the start.
 
 ### Access follows the repository
 

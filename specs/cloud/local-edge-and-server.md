@@ -302,7 +302,7 @@ Latere, so comments work with each provider.
   "Person 1" and so on.
 - Whoever reaches the server can ask for codes without a sign-in. A thousand can wait at a
   time; a stranger who takes them all keeps others from joining until they end.
-- Comments pass between the computers that are connected to the same process.
+- Comments pass between the computers that are connected to the process that serves.
 
 ## Storage and scale
 
@@ -311,8 +311,9 @@ Latere, so comments work with each provider.
   workspace.
 - A board stays in memory while it is open, as today. For the assumed size that is
   cheap: 10,000 tasks of one organization are some tens of megabytes.
-- **One server process at first.** Live updates and the commit order live in it.
-  For a second process each board needs one process that owns it (a lease in the
+- **One process serves.** Live updates and the commit order live in it. A second one
+  [stands by](local-edge-and-server/running-a-server.md). For several that serve at
+  once, each board needs one process that owns it (a lease in the
   database) and requests that are passed on to it. The design leaves room for that
   because nothing outside a `Board` holds its state. It is not built before it is
   needed.

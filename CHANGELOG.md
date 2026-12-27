@@ -262,6 +262,19 @@ committed: the commit log already holds that.
 
 - API: `/api/backup` has the folder, how the last backups went, and makes one.
 
+### Running a server
+
+- `wallfacer web` can run twice at one database. The process that was started last serves,
+  and the other stands by and takes over when it is gone. An update or a crash interrupts
+  nobody for longer than a moment. `/readyz` answers 200 only where the server serves, and
+  503 on the other. Before, two processes each had half of the connected computers.
+
+- `wallfacer web backup` saves the database of a server in one file while it runs, and
+  `wallfacer web restore` writes it into an empty one. With `WALLFACER_BACKUP_DIR` the
+  server makes one each day and keeps the last seven.
+
+- `wallfacer web` followed by a word that is no command says so. It started a server.
+
 ### Comments
 
 - A repository can have any number of comments. More than 32 KB of them ended the connection

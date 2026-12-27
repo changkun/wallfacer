@@ -161,6 +161,8 @@ wallfacer web -addr :8080
 
 Put the server behind a proxy that adds HTTPS and lets WebSocket connections through.
 
+A second process can [stand by](configuration.md#a-second-process-that-stands-by), so that an update or a crash interrupts nobody for longer than a moment. `wallfacer web backup` [saves the server](configuration.md#backup-of-a-server) in one file.
+
 When you update the server, update the computers as well. One with v0.8.0 or older gets no comments from a newer server.
 
 On the server, everybody who signs in has an organization of their own. To work together, one of you opens the menu at the top right, chooses **New organization…**, and creates a link for each of the others under **Invitations**. A link lets one person join, within seven days. Owners can also change the role of members and remove them.
