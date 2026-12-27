@@ -25,6 +25,6 @@ const EXCEPTIONS = [{ value: 'ask', label: 'A person can do it anyway, with a re
 <style scoped>
 /* Its words begin where those over it do. */
 .exceptions {
-  margin-left: -7px;
+  margin-left: -9px;
 }
 </style>

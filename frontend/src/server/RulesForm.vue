@@ -25,6 +25,12 @@ const choices = <T extends string>(names: Record<T, string>, needs: Partial<Reco
 const lands = () => choices<RuleLand>(LANDS, { push: props.rules.review === 'person' ? 'Another person looks at pull requests only' : '' });
 const looks = () => choices<RuleReview>(LOOKS, { person: props.rules.land === 'push' ? 'Needs pull requests' : '' });
 const may = choices<RuleAlone>(MAY);
+const ALONE: Record<RuleAlone | '', string> = {
+  '': 'Not said, so what each workspace has switched on.',
+  nothing: 'No task starts by itself, also not at its date or from a routine.',
+  start: 'Tasks of the backlog, at their date, from routines, and to repair what fails. People test, review and accept.',
+  judge: 'It starts tasks, tests, reviews and keeps work up to date. People accept.',
+};
 
 const ACCOUNTS = Object.keys(ACCOUNT) as ModelAccount[];
 const toggle = (account: ModelAccount) => change({ accounts: ACCOUNTS.filter((a) => props.rules.accounts.includes(a) !== (a === account)) });
@@ -66,7 +72,7 @@ const amount = (e: Event) => Math.max(0, Number((e.target as HTMLInputElement).v
   </SettingsCard>
 
   <SettingsCard title="Agents">
-    <RuleRow title="Without a person, Wallfacer may" help="It starts tasks of the backlog, at a date, from routines and to repair what fails. It tests, reviews and keeps work up to date.">
+    <RuleRow title="Without a person, Wallfacer may" :help="ALONE[rules.alone ?? '']">
       <AppSelect :model-value="rules.alone ?? ''" :options="may" aria-label="Without a person, Wallfacer may" @update:model-value="change({ alone: $event || undefined })" />
     </RuleRow>
     <RuleRow title="Code may go to the models of" :help="rules.accounts.length ? 'A task that has chosen another one runs on one of these.' : 'Not said, so to all of them.'">

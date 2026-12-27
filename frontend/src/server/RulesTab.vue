@@ -41,6 +41,10 @@ const saving = useAction(async () => {
   <div>
     <LoadState :of="answer" failed="The rules could not be loaded.">
       <template #default="{ value }">
+        <p v-if="owner" class="about lead">
+          Wallfacer holds the rules on the computers of the members, which keeps mistakes out. What nobody must be able to do, forbid at the host of the repository as well.
+          In the settings of a workspace each rule says whether GitHub holds it, too.
+        </p>
         <template v-if="owner">
           <RulesForm :rules="written" @change="write" />
           <div v-if="isNew" class="card unsaved">
@@ -65,6 +69,11 @@ const saving = useAction(async () => {
 <style scoped>
 .about {
   margin: 0;
+}
+.lead {
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
 }
 /* Below the window's edge nobody would see that something is left to do. */
 .unsaved {
