@@ -37,7 +37,7 @@ const team = useTeamStore();
 const teamSteps = useTeamSteps(() => team.board!);
 const actions = useTaskActions();
 const routine = useRoutineActions();
-const { behindOf, pullOf } = useBranchFacts();
+const { behindOf, lookOf, pullOf } = useBranchFacts();
 
 const columns = computed(() => board.columns);
 const nothingShown = computed(() => board.filtered && Object.values(columns.value).every((c) => !c.shown.length));
@@ -114,7 +114,7 @@ const archiving = useAction(
         <template #item="{ element }">
           <TeamCard v-if="element.team" :board="team.board!" :task="element.team" />
           <RoutineCard v-else-if="element.task.kind === 'routine'" :task="element.task" />
-          <TaskCard v-else :task="element.task" :rank="byHand ? ranks.get(element.id) : undefined" :behind="behindOf(element.id)" :pull="pullOf(element.id)" />
+          <TaskCard v-else :task="element.task" :rank="byHand ? ranks.get(element.id) : undefined" :behind="behindOf(element.id)" :look="lookOf(element.id)" :pull="pullOf(element.id)" />
         </template>
       </draggable>
     </BoardColumn>
@@ -137,7 +137,7 @@ const archiving = useAction(
     <BoardColumn id="waiting" :name="COLUMNS.waiting" :column="columns.waiting" :filtered="board.filtered" :empty="team.board ? 'Nothing waits for anybody.' : 'Nothing waits for you.'">
       <template v-for="c in columns.waiting.shown" :key="c.id">
         <TeamCard v-if="c.team" :board="team.board!" :task="c.team" />
-        <TaskCard v-else :task="c.task" :behind="behindOf(c.id)" :pull="pullOf(c.id)" />
+        <TaskCard v-else :task="c.task" :behind="behindOf(c.id)" :look="lookOf(c.id)" :pull="pullOf(c.id)" />
       </template>
     </BoardColumn>
 

@@ -48,6 +48,7 @@ export const LANDING_PROBLEM: Record<LandingProblem, string> = {
   host: 'No pull request could be opened',
   closed: 'The pull request was closed',
   merged: 'Merged without the last changes',
+  look: 'Has changes that you look at first',
   lost: 'The branch or the working copy is gone',
   other: 'Did not land',
 };

@@ -371,6 +371,19 @@ describe('the settings of a workspace', () => {
     expect(() => control('Different for a repository')).toThrow();
   });
 
+  it('names the files that a person looks at, and has commits say who accepted the work', async () => {
+    const { server } = await dialog({ 'PUT /api/workspaces/two': (patch: Partial<Workspace>) => (patch.look_at?.includes('../else') ? new Refusal(422, 'One of the paths names nothing.') : { ...two, ...patch, look_at: ['db/'] }) });
+    const paths = field('A person always looks at changes in') as HTMLTextAreaElement;
+    await fill(paths, ' db/ \n\n');
+    expect(paths.value).toBe('db/');
+    await fill(paths, 'db/\n../else');
+    expect(alerts().join()).toContain('One of the paths names nothing.');
+    expect(paths.value).toBe('db/\n../else');
+    await press('Commits say who accepted the work');
+    expect(server.sent('PUT /api/workspaces/two')).toEqual([{ look_at: [' db/ ', '', ''] }, { look_at: ['db/', '../else'] }, { recorded: true }]);
+    expect(control('Commits say who accepted the work').getAttribute('aria-checked')).toBe('true');
+  });
+
   it('keeps a command that the server does not take, and says why', async () => {
     const tag = { land: 'here', check: '', release: 'tag', command: '' } as const;
     useWorkspacesStore().workspaces = [{ ...two, shipping: tag }];

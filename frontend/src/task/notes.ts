@@ -2,6 +2,7 @@
 // what came of a test, what went wrong. Each is a few words with a tone; the
 // details are in the tooltip and in the open task.
 import type { Task, TaskUsage } from '../api/types';
+import type { LookFile } from '../api/types.gen';
 import { dateTime, instant, plural, until } from '../lib/format';
 import { openPulls, waitsForHost } from '../landing/line';
 import { FAILURE, LANDING_PROBLEM, labelOf, type Tone } from '../lib/labels';
@@ -27,6 +28,8 @@ export interface Around {
   takenBack?: Pick<Task, 'status'>;
   /** Its pull request, and what holds that up, as far as GitHub has said so. */
   pull?: TaskPull;
+  /** The changes of its work that a person looks at before they land. */
+  look?: LookFile[];
   /** After how many turns without a person a task of the workspace waits for one; 0 is never. */
   turnsAlone?: number;
   /** Whether the workspace starts the tasks of its backlog. */
@@ -111,7 +114,7 @@ function written({ remarks }: Task): Note | null {
   return last ? { text: `${last.name || 'Somebody'} wrote about it`, tone: 'warn', title: last.text } : null;
 }
 
-export function notesOf(task: Task, { now, dependencies, takenBack, pull, turnsAlone = 0, implement = false }: Around): Note[] {
+export function notesOf(task: Task, { now, dependencies, takenBack, pull, look = [], turnsAlone = 0, implement = false }: Around): Note[] {
   const notes: (Note | null)[] = [written(task)];
   switch (task.status) {
     case 'backlog':
@@ -128,6 +131,7 @@ export function notesOf(task: Task, { now, dependencies, takenBack, pull, turnsA
       if (task.landing?.stop) notes.push({ text: LANDING_PROBLEM[task.landing.stop.problem] ?? LANDING_PROBLEM.other, tone: 'err', title: task.landing.stop.text });
       if (outOfBudget(task)) notes.push({ text: FAILURE.budget_exceeded, tone: 'warn' });
       if (waitsForHost(task) && !pull) notes.push({ text: `Waits for ${openPulls(task).join(' and ') || 'its pull request'} to be merged`, tone: 'neutral', title: 'The task is done when GitHub has merged it' });
+      if (look.length && !waitsForHost(task)) notes.push({ text: `${plural(look.length, 'file')} to look at`, tone: 'warn', title: `A person looks at them before the work lands: ${look.map((f) => f.path).join(', ')}` });
       notes.push(awaits(task), paused(task, turnsAlone));
       break;
     case 'done':

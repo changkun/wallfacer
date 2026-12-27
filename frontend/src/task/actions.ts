@@ -2,8 +2,9 @@
 // task and the search offer the same, ask the same questions and report the
 // same way, from here.
 import { useRouter } from 'vue-router';
-import { api } from '../api/client';
+import { api, ApiError } from '../api/client';
 import type { Task, TaskRecord, TaskStatus } from '../api/types';
+import type { LookFile } from '../api/types.gen';
 import { canLeave, openPulls, waitsForHost } from '../landing/line';
 import { basename } from '../lib/paths';
 import { useConfigStore } from '../stores/config';
@@ -162,6 +163,16 @@ export function useTaskActions() {
     }
   }
 
+  /** Accepts the work, or shows what the person looks at before it is accepted. */
+  async function accept(task: Task, body: { message?: string }): Promise<void> {
+    try {
+      await api('POST', inWorkspace(`/tasks/${task.id}/done`), body);
+    } catch (e) {
+      if (!(e instanceof ApiError && e.code === 'task_look_first')) throw e;
+      ui.lookFirst = { task: task.id, files: e.details.files as LookFile[], ...body };
+    }
+  }
+
   const shown = (task: Task, patch: object) => tasks.send(task.id, api<Task>('PATCH', inWorkspace(`/tasks/${task.id}`), patch));
   const perform = async (task: Task, what: TaskAction, body: object): Promise<unknown> => {
     switch (what) {
@@ -184,6 +195,7 @@ export function useTaskActions() {
       case 'delete':
         await api('DELETE', inWorkspace(`/tasks/${task.id}`));
         return tasks.remove(task.id);
+      case 'done': return accept(task, body);
       case 'take-back': {
         const made = await api<Task>('POST', inWorkspace(`/tasks/${task.id}/take-back`));
         tasks.put(made);

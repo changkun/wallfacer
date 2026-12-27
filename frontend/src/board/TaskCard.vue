@@ -8,6 +8,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { Task } from '../api/types';
+import type { LookFile } from '../api/types.gen';
 import { modelName, modelOfTask } from '../models/models';
 import { ago, cost, dateTime, percent, plural } from '../lib/format';
 import { standing, waitsForHost } from '../landing/line';
@@ -44,6 +45,8 @@ const props = defineProps<{
   rank?: number;
   /** How many commits the base branch is ahead. */
   behind?: number;
+  /** The changes that a person looks at before they land. */
+  look?: LookFile[];
   /** Its pull request, with what holds it up. */
   pull?: TaskPull;
 }>();
@@ -72,7 +75,7 @@ const notes = computed(() => [
   // In the line, its place there is what holds it up.
   ...notesOf(props.task, {
     now: now.value, dependencies: waitsFor(props.task), takenBack: takenBackBy(props.task, tasks.tasks),
-    pull: props.task.status === 'committing' ? undefined : props.pull, turnsAlone: workspace.state?.workspace.turns_alone,
+    pull: props.task.status === 'committing' ? undefined : props.pull, look: props.look, turnsAlone: workspace.state?.workspace.turns_alone,
     implement: workspace.state?.automation.autoimplement,
   }),
 ]);

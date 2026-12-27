@@ -3,6 +3,7 @@
 import { defineStore } from 'pinia';
 import { ref, shallowRef, type Component } from 'vue';
 import type { TeamBoardHere } from '../api/types';
+import type { LookFile } from '../api/types.gen';
 
 export const useUiStore = defineStore('ui', () => {
   const showPalette = ref(false);
@@ -37,6 +38,8 @@ export const useUiStore = defineStore('ui', () => {
   const editTaskId = ref<string | null>(null);
   // The task that has stopped at a limit, which is being raised.
   const limitsTaskId = ref<string | null>(null);
+  // The task whose work the person accepts, and the changes to look at before.
+  const lookFirst = shallowRef<{ task: string; files: LookFile[]; message?: string } | null>(null);
   // The task that the person leaves to somebody else.
   const handOverTaskId = ref<string | null>(null);
   // The board of the team for which a folder is asked.
@@ -65,7 +68,7 @@ export const useUiStore = defineStore('ui', () => {
     showPalette, paletteSeed, openPaletteWith,
     showShortcuts, showWorkspaces, folderWanted, openFolder, editWorkspaceId, showSystemPrompts,
     switchingWorkspace, railOpen,
-    newTask, editTaskId, limitsTaskId, handOverTaskId, openBoard, showExplorer, showTrash,
+    newTask, editTaskId, limitsTaskId, lookFirst, handOverTaskId, openBoard, showExplorer, showTrash,
     topbarActions, setTopbarActions, clearTopbarActions,
     dispatchedIds, markDispatched, consumeDispatched,
   };

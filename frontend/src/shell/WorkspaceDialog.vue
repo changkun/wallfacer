@@ -8,6 +8,7 @@ import { useDialogStore } from '../ui/dialog';
 import { workspaceLabel } from '../lib/workspaceName';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
+import WorkspaceAccepting from './WorkspaceAccepting.vue';
 import WorkspaceFolders from './WorkspaceFolders.vue';
 import WorkspacePrograms from './WorkspacePrograms.vue';
 import WorkspaceShipping from './WorkspaceShipping.vue';
@@ -124,7 +125,9 @@ async function remove() {
         <h3 class="workspace-heading">How the app starts</h3>
         <WorkspacePrograms :workspace="workspace" :save="(programs) => workspaces.update(workspace!.id, { programs })" />
         <h3 class="workspace-heading">Shipping</h3>
-        <WorkspaceShipping :workspace="workspace" :open="workspaces.isActive(workspace.id)" :busy="saving.busy" @save="save" />
+        <WorkspaceShipping :workspace="workspace" :open="workspaces.isActive(workspace.id)" @save="save" />
+        <h3 class="workspace-heading">Accepting work</h3>
+        <WorkspaceAccepting :workspace="workspace" :busy="saving.busy" @save="save" />
       </template>
     </template>
     <template #foot>
