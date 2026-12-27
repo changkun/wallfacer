@@ -143,6 +143,9 @@ func (h *Handler) newBoard(id string, slot *boardSlot) (*Board, error) {
 	if err := b.Notes().Interrupt(); err != nil {
 		logger.Handler.Warn("a note that is not finished does not say so", "workspace", id, "error", err)
 	}
+	if err := b.shelf().Tidy(time.Now()); err != nil {
+		logger.Handler.Warn("what agents found in pull requests is not in order", "workspace", id, "error", err)
+	}
 	b.sweepFiles()
 	b.tellOfChanges()
 	h.boards.mu.Lock()

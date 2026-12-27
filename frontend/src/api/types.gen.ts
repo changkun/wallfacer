@@ -1294,6 +1294,18 @@ export interface Letter extends Message {
 }
 
 /**
+ * A LineComment is written on a line that the pull request shows. GitHub refuses a review
+ * with one on any other line.
+ */
+export interface LineComment {
+  path: string;
+  line: number;
+  /** Removed reports that the line is one of the file before the change. */
+  removed: boolean;
+  text: string;
+}
+
+/**
  * lineQuestion is why no work lands in a folder of the workspace at present: the
  * branch has commits on both sides, or the remote does not answer.
  */
@@ -1458,6 +1470,17 @@ export interface NewBoardTask extends BoardTaskText {
   needs_person: boolean;
   /** the addresses of its pull requests */
   pulls: string[] | null;
+}
+
+/** A pullReview is what a person says about a pull request. */
+export interface NewPullReview {
+  folder: string;
+  number: number;
+  /** the commit that the person has seen */
+  head: string;
+  verdict: ReviewVerdict;
+  text: string;
+  comments: LineComment[] | null;
 }
 
 /** A Note is what its folder has, apart from the transcript. */
@@ -1965,6 +1988,12 @@ export interface PullReading {
   refuted: number;
 }
 
+/** pullReadingAnswer has what agents found in a pull request, or how far they are. */
+export interface PullReadingAnswer {
+  /** null when none has read it */
+  reading: PullReading | null;
+}
+
 /** A State is how far the agents are with a pull request. */
 export type PullReadingState = 'checking' | 'done' | 'failed' | 'looking';
 
@@ -2020,6 +2049,21 @@ export interface PullReviews {
 
 /** PullState is whether a pull request is open. */
 export type PullState = 'closed' | 'merged' | 'open';
+
+/** A pullToReview is a pull request with all that a person needs for a review. */
+export interface PullToReview {
+  number: number;
+  title: string;
+  url: string;
+  author: string;
+  /** what the author has written, in Markdown */
+  text: string;
+  /** the last commit */
+  head: string;
+  /** GitHub lets nobody approve their own */
+  mine: boolean;
+  diff: string;
+}
 
 /** A Question is one that the agent of a task has asked another task. */
 export interface Question {
@@ -2282,6 +2326,9 @@ export interface ReviewTranscript {
   forks: ReviewFork[] | null;
   truncated?: boolean;
 }
+
+/** A Verdict is what a review decides. */
+export type ReviewVerdict = 'approve' | 'changes' | 'comment';
 
 /** A Role is what a member may do. */
 export type Role = 'member' | 'owner';

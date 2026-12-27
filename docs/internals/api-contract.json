@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 249,
+  "route_count": 253,
   "routes": [
     {
       "method": "GET",
@@ -1213,6 +1213,46 @@
       "pattern": "/api/o/{org}/w/{workspace}/shipping/reviews/answer",
       "name": "AnswerReview",
       "description": "Answer a comment of a review in its thread, or write below the pull request.",
+      "tags": [
+        "shipping",
+        "github"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/shipping/review",
+      "name": "PullToReview",
+      "description": "An open pull request with its text and its changes, for a review. Its commits are fetched when they are not here.",
+      "tags": [
+        "shipping",
+        "github"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/shipping/review/reading",
+      "name": "PullReading",
+      "description": "What agents found in a pull request, or how far they are.",
+      "tags": [
+        "shipping",
+        "github"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/shipping/review/reading",
+      "name": "ReadPull",
+      "description": "Have agents read an open pull request. Nothing of it is posted.",
+      "tags": [
+        "shipping",
+        "github"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/shipping/review",
+      "name": "PostReview",
+      "description": "Post a review in the name of the person, on the commit that the person has seen.",
       "tags": [
         "shipping",
         "github"

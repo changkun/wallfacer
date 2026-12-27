@@ -783,6 +783,26 @@ var Routes = []Route{
 		Tags:        []string{"shipping", "github"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/shipping/review", Name: "PullToReview",
+		Description: "An open pull request with its text and its changes, for a review. Its commits are fetched when they are not here.",
+		Tags:        []string{"shipping", "github"},
+	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/shipping/review/reading", Name: "PullReading",
+		Description: "What agents found in a pull request, or how far they are.",
+		Tags:        []string{"shipping", "github"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/shipping/review/reading", Name: "ReadPull",
+		Description: "Have agents read an open pull request. Nothing of it is posted.",
+		Tags:        []string{"shipping", "github"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/shipping/review", Name: "PostReview",
+		Description: "Post a review in the name of the person, on the commit that the person has seen.",
+		Tags:        []string{"shipping", "github"},
+	},
+	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/shipping/merge", Name: "MergePull",
 		Description: "Merge an open pull request now, when it is ready, or through the merge queue. It is refused when the pull request has a newer commit than the request names.",
 		Tags:        []string{"shipping", "github"},
