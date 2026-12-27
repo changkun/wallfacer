@@ -22,6 +22,8 @@ import (
 //ts:export
 type Landing struct {
 	AcceptedAt time.Time `json:"accepted_at"`
+	// ByAutomation is set when no person has accepted the work.
+	ByAutomation bool `json:"by_automation,omitzero"`
 	// Step is the one that runs. It is empty while the task waits for its turn.
 	Step LandingStep `json:"step,omitempty"`
 	// In is how the landing stands, by folder.
@@ -202,7 +204,7 @@ func (s *Store) enterLine(ctx context.Context, id uuid.UUID, from TaskStatus, me
 		if t.Status != from {
 			return ErrNotWaiting
 		}
-		t.Landing = &Landing{AcceptedAt: time.Now(), Message: message}
+		t.Landing = &Landing{AcceptedAt: time.Now(), ByAutomation: trigger != TriggerUser, Message: message}
 		t.enter(TaskStatusCommitting)
 		return nil
 	})
@@ -279,7 +281,7 @@ func (s *Store) Landed(ctx context.Context, id uuid.UUID) error {
 // WaitForHost has a task wait until its pull requests are merged.
 func (s *Store) WaitForHost(ctx context.Context, id uuid.UUID) error {
 	return s.leaveLine(ctx, id, TriggerSystem, func(t *Task) error {
-		t.Landing = &Landing{AcceptedAt: t.Landing.AcceptedAt, OnHost: true}
+		t.Landing = &Landing{AcceptedAt: t.Landing.AcceptedAt, ByAutomation: t.Landing.ByAutomation, OnHost: true}
 		t.enter(TaskStatusWaiting)
 		return nil
 	})

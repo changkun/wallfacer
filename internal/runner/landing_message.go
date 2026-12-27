@@ -1,0 +1,107 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package runner
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+
+	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/record"
+	"latere.ai/x/wallfacer/internal/shipping"
+	"latere.ai/x/wallfacer/internal/store"
+)
+
+// finishMessages writes into the commits of a part what no agent can know: the issue that
+// the work resolves, and the record of who accepted it. A record that an agent wrote is
+// taken out, also where none is kept, because it could be taken for one.
+func (l *landing) finishMessages(ctx context.Context, task *store.Task, p *part) error {
+	others := []string{p.base}
+	if l.way(p).ByPull() {
+		published, err := gitbranch.Tip(ctx, p.folder, gitbranch.Remote(p.branchThere()))
+		if err != nil {
+			return err
+		}
+		if published != "" {
+			others = append(others, published)
+		}
+	}
+	closes, kept := l.closes(ctx, task, p), l.keeps(ctx, task, p)
+	return gitbranch.Reword(ctx, p.worktree, others, func(messages []string) {
+		said := closes == ""
+		for i, m := range messages {
+			messages[i] = record.Without(m)
+			said = said || slices.Contains(strings.Split(m, "\n"), closes) // by an agent that knows the way of the host
+		}
+		if last := len(messages) - 1; last >= 0 && !said {
+			messages[last] += "\n\n" + closes
+		}
+		if kept == nil {
+			return
+		}
+		for i := range messages {
+			of := kept.OfTask()
+			if i == len(messages)-1 {
+				of = *kept
+			}
+			messages[i] += "\n\n" + of.String()
+		}
+	})
+}
+
+// closes returns the line that names the issue which the work resolves, so that the host
+// closes the issue when the commit is on the branch there. Work in a pull request says it in
+// the text of that.
+func (l *landing) closes(ctx context.Context, task *store.Task, p *part) string {
+	repo, known := l.r.repoOnHost(p.folder)
+	if !known || l.way(p).ByPull() {
+		return ""
+	}
+	return shipping.Closing(task, repo, p.folder, gitbranch.Upstream(ctx, p.folder, p.target))
+}
+
+// keeps returns the record of the work in a part, or nil when none is kept.
+func (l *landing) keeps(ctx context.Context, task *store.Task, p *part) *record.Entry {
+	if !l.r.choicesOf(l.home).Recorded {
+		return nil
+	}
+	kept := record.For(task.ID, shipping.TitleOf(task))
+	kept.By = record.Automation
+	if !task.Landing.ByAutomation {
+		kept.By = cmp.Or(gitbranch.Person(ctx, p.worktree), "a person")
+	}
+	kept.Tested, kept.Reviewed = testedBy(task, l.shipping(p).Check), reviewedBy(task)
+	return &kept
+}
+
+// testedBy says who has tested the work that lands. The check runs on the commits that this
+// is written into, and nothing lands before it has passed.
+func testedBy(task *store.Task, check string) string {
+	var by []string
+	if task.LastTestResult == "pass" {
+		by = append(by, "by an agent")
+	}
+	if check != "" {
+		by = append(by, "`"+check+"`")
+	}
+	return strings.Join(by, ", ")
+}
+
+// reviewedBy says what the review of the work has come to.
+func reviewedBy(task *store.Task) string {
+	switch task.ReviewOutcome {
+	case store.ReviewClean:
+		return "by agents, no findings"
+	case store.ReviewAttacks:
+		if n := *task.ReviewUnresolved; n > 1 {
+			return fmt.Sprintf("by agents, %d findings", n)
+		}
+		return "by agents, 1 finding"
+	default:
+		return "" // one that has not come to its end has said nothing
+	}
+}

@@ -8,23 +8,31 @@ import (
 	"slices"
 	"strings"
 
+	"latere.ai/x/wallfacer/internal/record"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-const maxPullTitle = 72 // characters
+const longestTitle = 72 // characters
+
+// TitleOf returns what a task is called in git and on the host.
+func TitleOf(task *store.Task) string {
+	title := task.Label()
+	if long := []rune(title); len(long) > longestTitle { // it can be the whole prompt
+		title = string(long[:longestTitle])
+	}
+	return title
+}
 
 // PullText returns the title and the text of a pull request for the work of a
 // task: its commit message and what was tested. check is the command that has
 // passed on the work, or empty, and closing the line about the issue that the work
-// resolves, or empty, see [Closing]. No agent writes it, and the person can change it
-// on the host.
-func PullText(task *store.Task, check, closing string) (title, text string) {
-	title, text, _ = strings.Cut(strings.TrimSpace(task.CommitMessage), "\n")
+// resolves, or empty, see [Closing]. kept is the record of the work, or empty: a host
+// that makes one commit of all can leave out what is in theirs. No agent writes it, and
+// the person can change it on the host.
+func PullText(task *store.Task, check, closing, kept string) (title, text string) {
+	title, text, _ = strings.Cut(strings.TrimSpace(record.Without(task.CommitMessage)), "\n")
 	if title == "" {
-		title = task.Label()
-		if long := []rune(title); len(long) > maxPullTitle { // it can be the whole prompt
-			title = string(long[:maxPullTitle])
-		}
+		title = TitleOf(task)
 	}
 	var tested []string
 	if check != "" {
@@ -33,6 +41,6 @@ func PullText(task *store.Task, check, closing string) (title, text string) {
 	if task.LastTestResult == "pass" {
 		tested = append(tested, "An agent has tested what the task asks for.")
 	}
-	parts := []string{strings.TrimSpace(text), strings.Join(tested, " "), closing}
+	parts := []string{strings.TrimSpace(text), strings.Join(tested, " "), closing, kept}
 	return title, strings.Join(slices.DeleteFunc(parts, func(s string) bool { return s == "" }), "\n\n")
 }

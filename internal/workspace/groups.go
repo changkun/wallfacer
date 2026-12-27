@@ -66,6 +66,9 @@ type Workspace struct {
 	Shipping   shipchoice.Shipping            `json:"shipping,omitzero"`
 	ShippingOf map[string]shipchoice.Shipping `json:"shipping_of,omitempty"`
 
+	// Recorded has each commit say who accepted the work, see internal/record.
+	Recorded bool `json:"recorded,omitzero"`
+
 	// Programs are those of the app that a preview starts, in any of the folders.
 	Programs []preview.Program `json:"programs,omitempty"`
 

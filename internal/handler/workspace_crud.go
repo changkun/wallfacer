@@ -145,6 +145,8 @@ type workspaceDTO struct {
 	// has the choices of those that differ, by folder.
 	Shipping   shipchoice.Shipping            `json:"shipping"`
 	ShippingOf map[string]shipchoice.Shipping `json:"shipping_of"`
+	// Recorded is whether each commit says who accepted the work.
+	Recorded bool `json:"recorded"`
 	// Programs are those that a preview starts.
 	Programs []preview.Program `json:"programs"`
 	// NotesHidden is whether the agents are not told of the notes.
@@ -178,6 +180,7 @@ func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspac
 		Shipping:        ws.ShippingFor(""), // no folder has this name, so it has no choice of its own
 		ShippingOf:      of,
 		Programs:        append([]preview.Program{}, ws.Programs...), // [] and not null
+		Recorded:        ws.Recorded,
 		NotesHidden:     ws.NotesHidden,
 		Shown:           ws.ShownTo != "" && ws.ShownTo == h.organization(),
 		TeamBoard:       board,
@@ -270,6 +273,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		// ShippingOf replaces the choices of all repositories that differ.
 		Shipping    *shipchoice.Shipping           `json:"shipping"`
 		ShippingOf  map[string]shipchoice.Shipping `json:"shipping_of"`
+		Recorded    *bool                          `json:"recorded"`
 		Programs    []preview.Program              `json:"programs"` // all of them
 		NotesHidden *bool                          `json:"notes_hidden"`
 		Shown       *bool                          `json:"shown"`
@@ -321,6 +325,9 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		}
 		if req.ShippingOf != nil {
 			ws.ShippingOf = req.ShippingOf
+		}
+		if req.Recorded != nil {
+			ws.Recorded = *req.Recorded
 		}
 		if req.Programs != nil {
 			ws.Programs = req.Programs
