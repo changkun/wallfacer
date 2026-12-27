@@ -23,6 +23,7 @@ func New(t testing.TB, name, content string) string {
 	dir := t.TempDir()
 	made(t, name+"\x00"+content, func(dir string) {
 		initialize(t, dir)
+		must(t, os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755))
 		must(t, os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644))
 		git(t, dir, "add", ".")
 		git(t, dir, "commit", "-q", "-m", "init")
