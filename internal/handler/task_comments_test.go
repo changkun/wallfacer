@@ -101,6 +101,28 @@ func TestTaskComments_ReachTheAgent(t *testing.T) {
 	}
 }
 
+// Who writes about a line that the agent has changed meanwhile still says it. The comment is at
+// the line when it is somewhere else, and otherwise beside no line.
+func TestTaskComments_OnWhatWasSeen(t *testing.T) {
+	t.Parallel()
+	a, id, write := changedTask(t)
+	write("package store\n\n// Get reads.\nfunc Get() error {\n\treturn wrapped(err)\n}\n")
+	for lines, want := range map[string]shownThread{
+		"\treturn err":       {From: 0, Lines: "\treturn err"},
+		"func Get() error {": {From: 4, Lines: "func Get() error {"},
+	} {
+		threads := a.comments(t, id, http.MethodPost, "", on{"path": "store.go", "from": 9, "to": 9, "lines": lines, "text": "Why?"})
+		if got := threads[len(threads)-1]; got.From != want.From || got.Lines != want.Lines || got.State != "open" {
+			t.Errorf("the comment on %q is at %+v", lines, got)
+		}
+	}
+	gone := a.comments(t, id, http.MethodPost, "", on{"path": "file.txt", "from": 1, "to": 1, "lines": "a", "text": "Keep it."})[2]
+	wantReply(t, a.post(id, "/feedback", `{"comments":["`+gone.ID+`"]}`), http.StatusOK, "resumed")
+	if told, _ := a.r.run(id); !strings.Contains(told.prompt, "on `file.txt`, on lines that are not there any more, `a`:") {
+		t.Errorf("the agent was told %q", told.prompt)
+	}
+}
+
 // Numbers are not used twice, and what is taken back is not sent any more.
 func TestTaskComments_WaitWithTheirMessage(t *testing.T) {
 	t.Parallel()
@@ -153,14 +175,10 @@ func TestTaskComments_Refused(t *testing.T) {
 		code               int
 		want               string
 	}{
-		"other lines":              {http.MethodPost, "", `{"path":"store.go","from":4,"to":4,"lines":"\treturn nil","text":"x"}`, http.StatusConflict, "comment_lines_changed"},
-		"more lines":               {http.MethodPost, "", `{"path":"store.go","from":4,"to":4,"lines":"\treturn err\n}","text":"x"}`, http.StatusConflict, "comment_lines_changed"},
-		"a line that is not there": {http.MethodPost, "", `{"path":"store.go","from":40,"to":40,"lines":"","text":"x"}`, http.StatusConflict, "comment_lines_changed"},
-		"a file without a change":  {http.MethodPost, "", `{"path":"file.txt","from":1,"to":1,"lines":"a","text":"x"}`, http.StatusConflict, "comment_lines_changed"},
-		"no words":                 {http.MethodPost, "", `{"path":"store.go","from":4,"to":4,"lines":"\treturn err","text":" "}`, http.StatusBadRequest, "comment_empty"},
-		"no words in an answer":    {http.MethodPost, "/" + thread.ID, `{"text":" "}`, http.StatusBadRequest, "comment_empty"},
-		"an answer to nothing":     {http.MethodPost, "/x", `{"text":"x"}`, http.StatusNotFound, "comment_not_found"},
-		"what the agent has":       {http.MethodPatch, "/" + thread.ID, `{"comment":"` + thread.Said[0].ID + `","text":"x"}`, http.StatusConflict, "comment_sent"},
+		"no words":              {http.MethodPost, "", `{"path":"store.go","from":4,"to":4,"lines":"\treturn err","text":" "}`, http.StatusBadRequest, "comment_empty"},
+		"no words in an answer": {http.MethodPost, "/" + thread.ID, `{"text":" "}`, http.StatusBadRequest, "comment_empty"},
+		"an answer to nothing":  {http.MethodPost, "/x", `{"text":"x"}`, http.StatusNotFound, "comment_not_found"},
+		"what the agent has":    {http.MethodPatch, "/" + thread.ID, `{"comment":"` + thread.Said[0].ID + `","text":"x"}`, http.StatusConflict, "comment_sent"},
 	} {
 		if rec := a.do(tt.method, taskPath(id)+"/comments"+tt.path, tt.body); rec.Code != tt.code || !strings.Contains(rec.Body.String(), `"code":"`+tt.want+`"`) {
 			t.Errorf("%s: %d %s, want %d %s", name, rec.Code, rec.Body, tt.code, tt.want)
@@ -184,7 +202,7 @@ func TestTaskComments_SeveralFolders(t *testing.T) {
 	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", one, first)
 	must(t, a.s.UpdateTaskWorktrees(t.Context(), id, map[string]string{one: first, two: second}, "task/a"))
 	line := "changed in " + filepath.Base(second)
-	wantReply(t, a.post(id, "/comments", `{"path":"file.txt","from":1,"to":1,"lines":"`+line+`","text":"x"}`), http.StatusConflict, "comment_lines_changed")
+	wantReply(t, a.post(id, "/comments", `{"path":"file.txt","from":1,"to":1,"lines":"`+line+`","text":"x"}`), http.StatusConflict, `"code":"comment_folder_gone"`)
 	thread := a.comments(t, id, http.MethodPost, "", on{"folder": filepath.Base(two), "path": "file.txt", "from": 1, "to": 1, "lines": line, "text": "Why?"})[0]
 	wantReply(t, a.post(id, "/feedback", `{"comments":["`+thread.ID+`"]}`), http.StatusOK, "resumed")
 	if told, _ := a.r.run(id); !strings.Contains(told.prompt, "on `"+filepath.Base(two)+"/file.txt`, line 1") {

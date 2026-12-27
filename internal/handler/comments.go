@@ -24,8 +24,8 @@ import (
 var (
 	failCommentEmpty = newFailure(http.StatusBadRequest, "comment_empty",
 		"The comment is empty. Write something first.")
-	failCommentPlace = newFailure(http.StatusConflict, "comment_lines_changed",
-		"These lines have changed since you saw them. Load them again, then write the comment.")
+	failCommentFolder = newFailure(http.StatusConflict, "comment_folder_gone",
+		"The repository of this file is not here any more. Reload the page.")
 	failCommentNotFound = newFailure(http.StatusNotFound, "comment_not_found",
 		"This comment does not exist any more. Reload the page.")
 	failCommentSent = newFailure(http.StatusConflict, "comment_sent",
@@ -113,7 +113,8 @@ func (d discussion) answer(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusOK, list)
 }
 
-// begin stores a comment on lines that somebody sees.
+// begin stores a comment on lines that somebody sees. An agent can have changed them since, and
+// the comment then is about what was seen.
 func (d discussion) begin(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
 		Folder  string `json:"folder"` // may be left out when there is one
@@ -134,15 +135,16 @@ func (d discussion) begin(w http.ResponseWriter, r *http.Request) {
 	if req.Folder == "" && len(d.folders) == 1 {
 		req.Folder = d.folders[0]
 	}
-	text, there := d.text(req.Folder, req.Path, req.Removed)
-	at := comments.Lines{From: req.From, To: req.To}
-	if !there || !comments.Says(text, at, req.Lines) {
-		fail(w, r, failCommentPlace, nil)
+	if !slices.Contains(d.folders, req.Folder) {
+		fail(w, r, failCommentFolder, nil)
 		return
 	}
-	if _, err := d.Begin(comments.Thread{
-		Folder: req.Folder, Path: req.Path, Removed: req.Removed, Anchor: comments.AnchorOf(text, at, hasHeadings(req.Path)),
-	}, req.Text); err != nil {
+	anchor := comments.AnchorOfSeen(req.Lines, req.From)
+	text, _ := d.text(req.Folder, req.Path, req.Removed)
+	if at := (comments.Lines{From: req.From, To: req.To}); comments.Says(text, at, req.Lines) {
+		anchor = comments.AnchorOf(text, at, hasHeadings(req.Path))
+	}
+	if _, err := d.Begin(comments.Thread{Folder: req.Folder, Path: req.Path, Removed: req.Removed, Anchor: anchor}, req.Text); err != nil {
 		failComment(w, r, err)
 		return
 	}
@@ -232,7 +234,8 @@ func (b *Board) onChanges(ctx context.Context, task *store.Task) discussion {
 		}
 		files := map[string][]gitpatch.File{}
 		for _, p := range patches {
-			files[filepath.Base(p.workspace)] = gitpatch.Files(p.diff)
+			name := filepath.Base(p.workspace)
+			files[name] = append(files[name], gitpatch.Files(p.diff)...)
 		}
 		return files
 	})

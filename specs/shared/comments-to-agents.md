@@ -155,13 +155,12 @@ so they stay on it.
 |---|---|
 | `GET …/comments`, `GET …/tasks/{id}/comments` | The threads on files of the workspace, or on the changes of a task, each with its present place |
 | `POST` on the same | A new thread |
-| `POST …/comments/{thread}/replies` | Says something in a thread |
-| `PATCH …/comments/{thread}` | Resolves it, opens it again, or changes what was not sent yet |
-| `DELETE …/comments/{thread}` | Removes one that was never sent |
+| `POST …/comments/{thread}` | Says something in a thread |
+| `PATCH …/comments/{thread}` | Resolves it, opens it again, or changes what was not sent yet. A comment without a text is removed |
 | `POST …/comments/send` | Sends threads on files to whom they belong |
 | `GET …/comments/stream` | Says that something has changed |
 
-Those for a task have the same endings. `POST …/tasks/{id}/feedback` takes `comments`, the threads that go with
+Those for a task have the same endings. Each change answers with all threads as they are now. `POST …/tasks/{id}/feedback` takes `comments`, the threads that go with
 the message. `…/spec-comments` goes away.
 
 ## On screen
@@ -179,8 +178,8 @@ A card has who said what and when, a field for an answer, and "Resolve". Its sta
 
 - Threads are tens in a workspace, not thousands. One file for all of them can be read and written as a whole.
 - An agent follows the form of the answer most of the time. Where it does not, nothing is lost.
-- People comment on text that they see. When it changed in the meantime, the server refuses and says so,
-  instead of putting the comment on another line.
+- People comment on text that they see. When an agent changed it in the meantime, the comment is still worth
+  something: it is kept with the lines that were seen, and it is put on a line only if one says the same.
 
 ## Constraints
 
@@ -216,6 +215,6 @@ A card has who said what and when, a field for an answer, and "Resolve". Its sta
 - A comment on a line that a task wrote continues that task. One on a line of a person, and one whose task was
   deleted, make a new task.
 - A comment on a spec goes to its chat, with and without a server.
-- A comment on text that has changed is refused and is still in the form.
+- A comment on text that has changed is kept with what was seen, and is on no wrong line.
 - Nobody sees the comments of a task that is hidden from them.
 - With sharing on, no frame has a comment on a change or on code.

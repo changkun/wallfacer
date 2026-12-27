@@ -220,6 +220,21 @@ func TestFind_OtherSpaces(t *testing.T) {
 	}
 }
 
+// Lines that were never in this text are found when they say enough to be told from others.
+func TestFind_LinesSeenInAnotherText(t *testing.T) {
+	for seen, want := range map[string]comments.Lines{
+		"\treturn nil, errors.New(\"no key\")": {From: 3, To: 3},
+		"\treturn nil, fmt.Errorf(\"no key\")": {},
+		"}":                                    {},
+		"if a {\n":                             {},
+	} {
+		got, found := comments.Find("if a {\n\tb()\n\treturn nil, errors.New(\"no key\")\n}\n", comments.AnchorOfSeen(seen, 1))
+		if got != want || found != (want.From > 0) {
+			t.Errorf("%q is found at %v (%v), want %v", seen, got, found, want)
+		}
+	}
+}
+
 func TestSays(t *testing.T) {
 	text := "a := 1\n\tb := 2\n\nc := 3\n"
 	for seen, tt := range map[string]struct {
@@ -227,7 +242,7 @@ func TestSays(t *testing.T) {
 		want bool
 	}{
 		"a := 1":           {comments.Lines{From: 1, To: 1}, true},
-		"b  :=  2":         {comments.Lines{From: 2, To: 2}, true},
+		"\tb  :=  2  ":     {comments.Lines{From: 2, To: 2}, true},
 		"a := 1\n\tb := 2": {comments.Lines{From: 1, To: 2}, true},
 		"":                 {comments.Lines{From: 3, To: 3}, true},
 		"b := 3":           {comments.Lines{From: 2, To: 2}, false},

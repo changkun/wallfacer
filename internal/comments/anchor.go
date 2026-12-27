@@ -122,7 +122,8 @@ func normalizeRange(lines []string, start, end int) string {
 	return strings.Join(parts, "\n")
 }
 
-// Says reports whether the lines of a text are those that somebody sees. Spaces do not count.
+// Says reports whether the lines of a text are those that somebody sees. How many spaces are
+// between two words or at the end of a line does not count.
 func Says(text string, at Lines, seen string) bool {
 	lines := bodyLines(text)
 	return at.From >= 1 && at.From <= at.To && at.To <= len(lines) &&
@@ -274,6 +275,12 @@ func AnchorOf(text string, at Lines, headings bool) speccomment.Anchor {
 	return a
 }
 
+// AnchorOfSeen returns an anchor for lines that somebody has seen in a text which is not there
+// any more. What was around them is not known, so they are found by what they say or not at all.
+func AnchorOfSeen(seen string, from int) speccomment.Anchor {
+	return speccomment.Anchor{LineHash: LineHash(normalizeRange(strings.Split(seen, "\n"), 1, strings.Count(seen, "\n")+1)), ExactText: seen, LineHint: from}
+}
+
 // Find returns where the lines of an anchor are in a text now, or false when that is not
 // sure. An anchor is not changed by it: also after several changes it is what the author saw.
 //
@@ -289,7 +296,7 @@ func Find(text string, a speccomment.Anchor) (Lines, bool) {
 	if from, sure := bestOf(same, a, lines, height); sure {
 		return Lines{from, from + height - 1}, true
 	}
-	if at, found := findChanged(lines, a, height); found {
+	if at, found := findChanged(lines, a, height); found && a.Prefix+a.Suffix != "" {
 		return at, true
 	}
 	if len(same) == 1 && len(strings.Fields(a.ExactText)) >= tellingWords {
