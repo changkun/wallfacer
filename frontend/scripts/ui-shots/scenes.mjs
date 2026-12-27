@@ -467,6 +467,8 @@ export const SCENES = {
   'settings-appearance': { at: '/settings?tab=appearance' },
   'settings-notifications': { at: '/settings?tab=notifications', open: (page) => page.getByRole('switch', { name: 'Your day' }).click() },
   'settings-github': { at: '/settings?tab=github' },
+  'settings-linear': { at: '/settings?tab=linear' },
+  'settings-linear-connected': { at: '/settings?tab=linear', before: answers('**/api/linear', { connected: true, name: 'Mara Lind' }) },
   'settings-calendars': { at: '/settings?tab=calendars', before: answers('**/api/calendars', CALENDARS) },
   'settings-recording': { at: '/settings?tab=recording' },
   'settings-recording-program': { at: '/settings?tab=recording', before: steps(speaks, answers('**/api/speech', SPEECH)) },
@@ -490,6 +492,10 @@ export const SCENES = {
   terminal: { at: '/board', open: press('Terminal'), settle: 800, foreign: '.xterm' },
   workspaces: { at: '/board', open: press(/^Workspace:/), wide: true },
   'workspace-settings': { at: '/board', open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
+  'workspace-teams': {
+    at: '/board', before: onGitHub, wide: true,
+    open: steps(press(/^Workspace:/), press(/^Settings of/), (page) => page.getByRole('switch', { name: 'Website' }).scrollIntoViewIfNeeded()),
+  },
   'workspaces-path': {
     at: '/board', before: answers('**/api/workspaces', { folder_window: false }), wide: true,
     open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a path' }).fill('~/projects/tally')),

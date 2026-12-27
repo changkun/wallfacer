@@ -34,7 +34,7 @@ const choose = (key: string, on: boolean) => emit('save', { linear_teams: on ? [
           </div>
         </div>
       </div>
-      <p class="workspace-teams__none">{{ chosen.length ? 'A task can begin with an issue of these teams.' : 'As none is on, a task can begin with an issue of any of them.' }}</p>
+      <p class="workspace-teams__none">{{ chosen.length ? 'A task can begin with an issue of these teams.' : 'While none is on, a task can begin with an issue of any of them.' }}</p>
     </template>
   </LoadState>
 </template>
