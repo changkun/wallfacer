@@ -19,14 +19,10 @@ func monthsAgo(n int) string {
 	return rules.Month(time.Date(now.Year(), now.Month()-time.Month(n), 1, 0, 0, 0, 0, time.UTC))
 }
 
-// spends has a computer say what a ledger has, and returns what it is told of the others.
-func spends(t *testing.T, d *directory.Directory, computer directory.Edge, ledger string, months ...rules.Spending) float64 {
+// spends has a computer say what a ledger has.
+func spends(t *testing.T, d *directory.Directory, computer directory.Edge, ledger string, months ...rules.Spending) {
 	t.Helper()
-	elsewhere := must[rules.Spending](t)(d.Spend(t.Context(), computer, rules.Report{Ledger: ledger, Spent: months}))
-	if elsewhere.Month != monthsAgo(0) {
-		t.Errorf("the computer is told of %q", elsewhere.Month)
-	}
-	return elsewhere.USD
+	ok(t, d.Spend(t.Context(), computer, rules.Report{Ledger: ledger, Spent: months}))
 }
 
 // spenders writes down what somebody sees: each member with the amount, the tokens and those
@@ -61,18 +57,10 @@ func TestSpending_OfAMember(t *testing.T) {
 		}
 		now, before := monthsAgo(0), monthsAgo(1)
 		sees(ada, "")
-		if got := spends(t, d, laptop, "l1", rules.Spending{Month: now, USD: 2, Tokens: 10}, rules.Spending{Month: before, USD: 1, Tokens: 5}); got != 0 {
-			t.Errorf("elsewhere %v is spent", got)
-		}
-		if got := spends(t, d, studio, "l2", rules.Spending{Month: now, USD: 0.5, Tokens: 7, Unpriced: 3}); got != 2 {
-			t.Errorf("elsewhere %v is spent", got)
-		}
-		if got := spends(t, d, laptop, "l1", rules.Spending{Month: now, USD: 3, Tokens: 12}); got != 0.5 {
-			t.Errorf("elsewhere %v is spent", got)
-		}
-		if got := spends(t, d, hers, "l3", rules.Spending{Month: now, USD: 9, Tokens: 1}); got != 0 {
-			t.Errorf("the owner has spent %v elsewhere", got)
-		}
+		spends(t, d, laptop, "l1", rules.Spending{Month: now, USD: 2, Tokens: 10}, rules.Spending{Month: before, USD: 1, Tokens: 5})
+		spends(t, d, studio, "l2", rules.Spending{Month: now, USD: 0.5, Tokens: 7, Unpriced: 3})
+		spends(t, d, laptop, "l1", rules.Spending{Month: now, USD: 3, Tokens: 12})
+		spends(t, d, hers, "l3", rules.Spending{Month: now, USD: 9, Tokens: 1})
 		bobs := fmt.Sprintf("bob %s $3.5 19/3 %s $1 5/0", now, before)
 		sees(ada, fmt.Sprintf("ada %s $9 1/0; %s", now, bobs))
 		sees(bob, bobs)
@@ -95,13 +83,13 @@ func TestSpending_OfAMember(t *testing.T) {
 			{Ledger: "a\x00b", Spent: []rules.Spending{{Month: now, USD: 100}}},
 			{Ledger: "\xff", Spent: []rules.Spending{{Month: now, USD: 100}}},
 		} {
-			must[rules.Spending](t)(d.Spend(t.Context(), hers, wrong))
+			ok(t, d.Spend(t.Context(), hers, wrong))
 		}
 		sees(ada, fmt.Sprintf("ada %s $10 2/0; %s", now, bobs))
 
 		ok(t, d.RemoveMember(t.Context(), ada.ID, slug, bob.ID))
 		sees(ada, fmt.Sprintf("ada %s $10 2/0", now))
-		if _, err := d.Spend(t.Context(), studio, rules.Report{Ledger: "l2", Spent: []rules.Spending{{Month: now, USD: 8, Tokens: 1}}}); err == nil {
+		if err := d.Spend(t.Context(), studio, rules.Report{Ledger: "l2", Spent: []rules.Spending{{Month: now, USD: 8, Tokens: 1}}}); err == nil {
 			t.Error("a computer of somebody who has left says what they have spent")
 		}
 		sees(ada, fmt.Sprintf("ada %s $10 2/0", now))
@@ -121,8 +109,8 @@ func TestSpending_IsNotTold(t *testing.T) {
 			t.Errorf("there is still %q", got)
 		}
 		spends(t, d, his, "l1", month) // from a computer that does not know it yet
-		if got := spends(t, d, his, "l2"); got != 0 || spenders(t, d, ada, slug) != "" {
-			t.Errorf("%v is kept", got)
+		if got := spenders(t, d, ada, slug); got != "" {
+			t.Errorf("%q is kept", got)
 		}
 		about.SpendingHidden = false
 		ok(t, d.SetRules(t.Context(), ada.ID, slug, 1, about))

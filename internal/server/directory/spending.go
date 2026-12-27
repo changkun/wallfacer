@@ -51,28 +51,25 @@ func accountsOf(computer Edge, says rules.Report, now time.Time) []account {
 }
 
 // Spend keeps what a computer says that its person has spent, in the place of what the same
-// ledger has said before. It returns what they have spent this month on their others. Where
-// the organization has it that nobody is told, nothing is kept.
-func (d *Directory) Spend(ctx context.Context, computer Edge, says rules.Report) (rules.Spending, error) {
+// ledger has said before. Where the organization has it that nobody is told, nothing is kept.
+func (d *Directory) Spend(ctx context.Context, computer Edge, says rules.Report) error {
 	now := now()
-	elsewhere, said := rules.Spending{Month: rules.Month(now)}, accountsOf(computer, says, now)
+	said := accountsOf(computer, says, now)
+	if len(said) == 0 {
+		return nil
+	}
 	var have []account
 	err := d.view(ctx, func(t tx) (err error) {
 		have, err = accounts.Find(ctx, t, "org", computer.Org.ID)
 		return err
 	})
 	if err != nil {
-		return elsewhere, err
-	}
-	for _, a := range have {
-		if a.Person == computer.Person.ID && a.Month == elsewhere.Month && a.Ledger != says.Ledger {
-			elsewhere.Add(a.spending())
-		}
+		return err
 	}
 	if !slices.ContainsFunc(said, func(a account) bool { return !slices.Contains(have, a) }) {
-		return elsewhere, nil
+		return nil
 	}
-	return elsewhere, d.change(ctx, func(t tx) error {
+	return d.change(ctx, func(t tx) error {
 		if _, r, err := t.rulesOf(ctx, computer.Org.ID); err != nil || r.SpendingHidden {
 			return err
 		}

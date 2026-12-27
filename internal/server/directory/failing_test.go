@@ -6,6 +6,7 @@ package directory
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -77,7 +78,7 @@ func newScene(ctx context.Context, t *testing.T) *scene {
 	}
 	s.edge, err = s.Edge(ctx, s.token)
 	check(err)
-	_, err = s.Spend(ctx, s.edge, rules.Report{Ledger: "l1", Spent: []rules.Spending{{Month: rules.Month(time.Now()), USD: 1}}})
+	err = s.Spend(ctx, s.edge, rules.Report{Ledger: "l1", Spent: []rules.Spending{{Month: rules.Month(time.Now()), USD: 1}}})
 	check(err)
 	mine, err := s.Edges(ctx, s.ada.ID)
 	check(err)
@@ -128,8 +129,7 @@ func TestTheStorageGoesAway(t *testing.T) {
 			return s.SetRules(ctx, s.ada.ID, s.org, 0, rules.Rules{Land: rules.ByPull, SpendingHidden: true})
 		},
 		"Spend": func(ctx context.Context, s *scene) error {
-			_, err := s.Spend(ctx, s.edge, rules.Report{Ledger: "l2", Spent: []rules.Spending{{Month: rules.Month(time.Now()), USD: 2}}})
-			return err
+			return s.Spend(ctx, s.edge, rules.Report{Ledger: "l2", Spent: []rules.Spending{{Month: rules.Month(time.Now()), USD: 2}}})
 		},
 		"Spenders":  func(ctx context.Context, s *scene) error { _, err := s.Spenders(ctx, s.ada.ID, s.org); return err },
 		"Computers": func(ctx context.Context, s *scene) error { _, err := s.Computers(ctx, s.ada.ID, s.org); return err },
@@ -176,5 +176,37 @@ func TestTheStorageGoesAway(t *testing.T) {
 				}
 			})
 		})
+	}
+}
+
+// TestRules_OnMoney that an earlier version has stored are read, and ask for nothing. An
+// owner can change the others.
+func TestRules_OnMoney(t *testing.T) {
+	s := newScene(t.Context(), t)
+	stored := func(text string) {
+		t.Helper()
+		err := s.change(t.Context(), func(d tx) error {
+			o, err := d.own(t.Context(), s.ada.ID, s.org)
+			if err != nil {
+				return err
+			}
+			return requirements.Put(t.Context(), d, requirement{ID: o.ID, Number: 4, Rules: text})
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	stored(`{"repositories":["github.com/acme/*"],"land":"pull","task_cost_usd":5,"month_cost_usd":100,"firm":["task_cost","land"]}`)
+	given, err := s.Rules(t.Context(), s.bob.ID, s.org)
+	if err != nil || given.Number != 4 || given.Rules.Land != rules.ByPull || !slices.Equal(given.Rules.Firm, []rules.Rule{rules.RuleLand}) {
+		t.Errorf("a member reads %+v: %v", given, err)
+	}
+	given.Rules.Recorded = true
+	if err := s.SetRules(t.Context(), s.ada.ID, s.org, 4, given.Rules); err != nil {
+		t.Errorf("an owner changes them: %v", err)
+	}
+	stored(`{"land":"by post"}`)
+	if _, err := s.Rules(t.Context(), s.bob.ID, s.org); err == nil {
+		t.Error("a rule that nobody can read is left out without a word")
 	}
 }

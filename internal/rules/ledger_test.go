@@ -64,14 +64,8 @@ func TestLedger_CountsWorkUnderTheRules(t *testing.T) {
 		spend(t, b, 0, 40, tally) // by an agent that does not say what it costs
 		spend(t, b, 0.25, 7, tally)
 		says(t, b, rules.Spending{Month: "2000-01", USD: 1.75, Tokens: 147, Unpriced: 40})
-		if got := b.Spent(); got != 1.75 {
-			t.Errorf("this month %v is spent", got)
-		}
 
 		time.Sleep(31 * 24 * time.Hour)
-		if got := b.Spent(); got != 0 {
-			t.Errorf("in the next month %v is spent before anything has run", got)
-		}
 		spend(t, b, 3, 1, tally)
 		says(t, b, rules.Spending{Month: "2000-01", USD: 1.75, Tokens: 147, Unpriced: 40}, rules.Spending{Month: "2000-02", USD: 3, Tokens: 1})
 		time.Sleep(367 * 24 * time.Hour) // the second of February 2001
@@ -97,9 +91,7 @@ func TestLedger_IsOfOneOrganization(t *testing.T) {
 		if _, err := b.Leave(); err != nil {
 			t.Fatal(err)
 		}
-		if says(t, b); b.Spent() != 0 {
-			t.Error("something is spent under the rules of nobody")
-		}
+		says(t, b)
 		take(t, b, "c2", func(g *rules.Given) { g.ID = "another" })
 		says(t, b)
 		spend(t, b, 7, 70, tally)
@@ -113,8 +105,7 @@ func TestLedger_IsOfOneOrganization(t *testing.T) {
 	})
 }
 
-// TestLedger_WhenNobodyIsTold counts for the limit all the same, and tells it at no later
-// time either.
+// TestLedger_WhenNobodyIsTold keeps nothing that could be told later either.
 func TestLedger_WhenNobodyIsTold(t *testing.T) {
 	tally := at(t, "git@github.com:acme/tally.git")
 	synctest.Test(t, func(t *testing.T) {
@@ -124,46 +115,8 @@ func TestLedger_WhenNobodyIsTold(t *testing.T) {
 		take(t, b, "c1", func(g *rules.Given) { g.Rules.SpendingHidden = true })
 		spend(t, b, 5, 10, tally)
 		says(t, b)
-		if got := b.Spent(); got != 7 {
-			t.Errorf("%v is spent this month", got)
-		}
 		take(t, b, "c1", plain)
 		says(t, b, rules.Spending{Month: "2000-01", USD: 2, Tokens: 10})
-	})
-}
-
-func TestBook_TheLimitOfAMonth(t *testing.T) {
-	tally := at(t, "git@github.com:acme/tally.git")
-	synctest.Test(t, func(t *testing.T) {
-		b := open(t, t.TempDir(), func() string { return "c1" })
-		is := func(want bool, what string, change func(*rules.Given)) {
-			t.Helper()
-			take(t, b, "c1", change)
-			if got := b.MonthIsSpent(b.Of(tally)); got != want {
-				t.Errorf("%s: the month is spent: %t with %v", what, got, b.Spent())
-			}
-		}
-		limited := func(g *rules.Given) { g.Rules.MonthCost = 5 }
-		is(false, "before anything has run", limited)
-		spend(t, b, 4.5, 10, tally)
-		is(false, "just under it", limited)
-		is(true, "with what other computers say", func(g *rules.Given) {
-			limited(g)
-			g.Elsewhere = rules.Spending{Month: "2000-01", USD: 0.5}
-		})
-		is(false, "with what they said of another month", func(g *rules.Given) {
-			limited(g)
-			g.Elsewhere = rules.Spending{Month: "1999-12", USD: 0.5}
-		})
-		spend(t, b, 0.5, 10, tally)
-		is(true, "at the limit", limited)
-		is(false, "without a limit", plain)
-		take(t, b, "c1", limited)
-		if b.MonthIsSpent(b.Of(tally).Without([]rules.Exception{{Rule: rules.RuleMonth}})) {
-			t.Error("an exception does not count")
-		}
-		time.Sleep(31 * 24 * time.Hour)
-		is(false, "in the next month", limited)
 	})
 }
 
@@ -192,8 +145,8 @@ func TestLedger_OnTheDisk(t *testing.T) {
 	if err := b.Spend(1, 1, tally); err == nil {
 		t.Error("what was spent is not kept, and nobody hears of it")
 	}
-	if got := b.Spent(); got != 3 {
-		t.Errorf("%v counts that is gone after a restart", got)
+	if got := b.Report("v1").Spent; len(got) != 1 || got[0].USD != 3 {
+		t.Errorf("%+v counts that is gone after a restart", got)
 	}
 }
 

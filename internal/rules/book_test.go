@@ -4,12 +4,15 @@
 package rules_test
 
 import (
+	"encoding/json/v2"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/look"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
@@ -113,6 +116,29 @@ func TestBook_Keeps(t *testing.T) {
 	joined = "c1"
 	if n := b.Given().Number; n != 4 {
 		t.Errorf("a rule that cannot be read has taken the place of number 4: %d", n)
+	}
+}
+
+// TestBook_RulesOnMoney of an earlier version are read, and ask for nothing. Of what they
+// allowed no exception from, the rules that are left are still firm.
+func TestBook_RulesOnMoney(t *testing.T) {
+	tally := at(t, "git@github.com:acme/tally.git")
+	const text = `{"number":7,"id":"acme","organization":"Acme","elsewhere":{"month":"2026-12","usd":90},"rules":{"repositories":["github.com/acme/*"],` +
+		`"land":"pull","task_cost_usd":5,"month_cost_usd":100,"firm":["month_cost","land","task_cost"]}}`
+	var given rules.Given
+	if err := json.Unmarshal([]byte(text), &given, jsonopt.Read); err != nil {
+		t.Fatal(err)
+	}
+	b := open(t, t.TempDir(), func() string { return "c1" })
+	if changed, err := b.Take("c1", given); !changed || err != nil {
+		t.Fatalf("they are taken: %v, %v", changed, err)
+	}
+	want, err := rules.Rules{Repositories: []string{"github.com/acme/*"}, Land: rules.ByPull, Firm: []rules.Rule{rules.RuleLand}}.Tidy()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := b.Of(tally); !reflect.DeepEqual(got, want) {
+		t.Errorf("the rules are %+v, want %+v", got, want)
 	}
 }
 

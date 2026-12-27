@@ -117,8 +117,7 @@ func (s *Server) giveRules(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, err, failTokenInvalid)
 		return
 	}
-	elsewhere, err := s.dir.Spend(r.Context(), e, *says)
-	if err != nil {
+	if err := s.dir.Spend(r.Context(), e, *says); err != nil {
 		refuse(w, r, err, failTokenInvalid)
 		return
 	}
@@ -127,7 +126,6 @@ func (s *Server) giveRules(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, err, failTokenInvalid)
 		return
 	}
-	given.Elsewhere = elsewhere
 	httpjson.Write(w, http.StatusOK, given)
 }
 

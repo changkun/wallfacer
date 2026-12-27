@@ -11,7 +11,6 @@ package rules
 
 import (
 	"errors"
-	"math"
 	"net/http"
 	"slices"
 	"strings"
@@ -39,10 +38,6 @@ type Rules struct {
 	LookAt look.Paths `json:"look_at"`
 	// Accounts are those whose models may read the code.
 	Accounts []account.ID `json:"accounts"`
-	// TaskCost and MonthCost are what a task and a member in a month cost at most, in US
-	// dollars.
-	TaskCost  float64 `json:"task_cost_usd"`
-	MonthCost float64 `json:"month_cost_usd"`
 	// OwnersRelease is set when only an owner makes a release.
 	OwnersRelease bool `json:"owners_release"`
 	// Recorded has each commit say who accepted it.
@@ -102,15 +97,17 @@ const (
 	RuleAlone   Rule = "alone"
 	RuleLook    Rule = "look"
 	RuleModels  Rule = "accounts"
-	RuleTask    Rule = "task_cost"
-	RuleMonth   Rule = "month_cost"
 	RuleRelease Rule = "release"
 	RuleRecord  Rule = "record"
 )
 
 // excusable are the rules that a person can make an exception from, unless an owner has
 // switched that off. For the others there is another way, or none can be taken back.
-var excusable = []Rule{RuleLand, RuleReview, RuleTask, RuleMonth, RuleRelease}
+var excusable = []Rule{RuleLand, RuleReview, RuleRelease}
+
+// retired were rules on what work costs. An organization may still have it that there is no
+// exception from them.
+var retired = []Rule{"task_cost", "month_cost"}
 
 const (
 	mostRepositories  = 200
@@ -160,11 +157,10 @@ func (r Rules) Tidy() (Rules, error) {
 	if r.LookAt, err = r.LookAt.Tidy(); err != nil {
 		return r, err
 	}
-	r.Accounts, r.Firm = distinct(r.Accounts), distinct(r.Firm)
+	r.Accounts, r.Firm = distinct(r.Accounts), slices.DeleteFunc(distinct(r.Firm), func(of Rule) bool { return slices.Contains(retired, of) })
 	known := slices.Contains([]Land{"", ByPull, ByMerger, ByPush}, r.Land) &&
 		slices.Contains([]Review{"", ByAgent, ByPerson}, r.Review) &&
 		slices.Contains([]Alone{"", AloneNothing, AloneStart, AloneJudge}, r.Alone) &&
-		isAmount(r.TaskCost) && isAmount(r.MonthCost) &&
 		!slices.ContainsFunc(r.Firm, func(of Rule) bool { return !slices.Contains(excusable, of) }) &&
 		!slices.ContainsFunc(r.Accounts, func(a account.ID) bool { return !a.IsKnown() })
 	switch {
@@ -175,8 +171,6 @@ func (r Rules) Tidy() (Rules, error) {
 	}
 	return r, nil
 }
-
-func isAmount(usd float64) bool { return usd >= 0 && !math.IsInf(usd, 1) }
 
 func distinct[S ~[]E, E ~string](all S) S {
 	out := S{}

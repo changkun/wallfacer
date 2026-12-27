@@ -25,7 +25,7 @@ func TestRules_AreSaidByAnOwner(t *testing.T) {
 			}
 		}
 		reads(bob, 0, rules.Rules{})
-		first := rules.Rules{Repositories: []string{"git@github.com:acme/tally.git"}, Land: rules.ByPull, TaskCost: 2.5}
+		first := rules.Rules{Repositories: []string{"git@github.com:acme/tally.git"}, Land: rules.ByPull}
 		is(t, d.SetRules(t.Context(), bob.ID, slug, 0, first), directory.ErrNotOwner)
 		ok(t, d.SetRules(t.Context(), ada.ID, slug, 0, first))
 		reads(ada, 1, first)

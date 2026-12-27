@@ -63,14 +63,7 @@ type ledger struct {
 	// from it that this was counted before.
 	Name string `json:"name"`
 	// Months are those of an organization by its ID.
-	Months map[string][]entry `json:"months"`
-}
-
-type entry struct {
-	Spending
-	// Unsaid is what was used while the organization had it that nobody is told. It counts
-	// for the limit, and is not told later either.
-	Unsaid float64 `json:"unsaid,omitzero"`
+	Months map[string][]Spending `json:"months"`
 }
 
 func readLedger(path string) (ledger, error) {
@@ -89,23 +82,23 @@ func readLedger(path string) (ledger, error) {
 }
 
 // in returns what was used under the rules of an organization in a month.
-func (l ledger) in(org, month string) entry {
+func (l ledger) in(org, month string) Spending {
 	for _, e := range l.Months[org] {
 		if e.Month == month {
 			return e
 		}
 	}
-	return entry{Month: month}
+	return Spending{Month: month}
 }
 
 // with returns the ledger with another entry for a month, and without those that are too old.
-func (l ledger) with(org string, changed entry, now time.Time) ledger {
-	next := ledger{Name: l.Name, Months: map[string][]entry{}}
+func (l ledger) with(org string, changed Spending, now time.Time) ledger {
+	next := ledger{Name: l.Name, Months: map[string][]Spending{}}
 	if next.Name == "" {
 		next.Name = uuid.NewString()
 	}
 	for id, months := range l.Months {
-		next.Months[id] = slices.DeleteFunc(slices.Clone(months), func(e entry) bool {
+		next.Months[id] = slices.DeleteFunc(slices.Clone(months), func(e Spending) bool {
 			return e.Month < oldestMonth(now) || id == org && e.Month == changed.Month
 		})
 	}
@@ -113,55 +106,28 @@ func (l ledger) with(org string, changed entry, now time.Time) ledger {
 	return next
 }
 
-// Spend books what an agent has used for work in these folders, when the rules are about it.
-// An agent that does not say what its work costs has a cost of 0.
+// Spend books what an agent has used for work in these folders, when the rules are about it
+// and an owner may know. An agent that does not say what its work costs has a cost of 0.
 func (b *Book) Spend(usd float64, tokens int64, folders ...string) error {
 	given, under := b.Given(), b.Of(folders...)
-	if given.ID == "" || len(under.Repositories) == 0 || usd == 0 && tokens == 0 {
+	if given.ID == "" || len(under.Repositories) == 0 || under.SpendingHidden || usd == 0 && tokens == 0 {
 		return nil
+	}
+	used := Spending{USD: usd, Tokens: tokens}
+	if usd == 0 {
+		used.Unpriced = tokens
 	}
 	now := time.Now()
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	e := b.ledger.in(given.ID, Month(now))
-	if under.SpendingHidden {
-		e.Unsaid += usd
-	} else {
-		used := Spending{USD: usd, Tokens: tokens}
-		if usd == 0 {
-			used.Unpriced = tokens
-		}
-		e.Add(used)
-	}
-	next := b.ledger.with(given.ID, e, now)
+	month := b.ledger.in(given.ID, Month(now))
+	month.Add(used)
+	next := b.ledger.with(given.ID, month, now)
 	if err := atomicfile.WriteJSON(b.spent, next, 0o600); err != nil {
 		return fmt.Errorf("keep what was spent under the rules of the organization: %w", err)
 	}
 	b.ledger = next
 	return nil
-}
-
-// Spent returns what the person has spent this month under the rules, on this computer and,
-// as far as the server says it, on their others.
-func (b *Book) Spent() float64 {
-	given, month := b.Given(), Month(time.Now())
-	if given.ID == "" {
-		return 0
-	}
-	b.mu.Lock()
-	here := b.ledger.in(given.ID, month)
-	b.mu.Unlock()
-	spent := here.USD + here.Unsaid
-	if given.Elsewhere.Month == month {
-		spent += given.Elsewhere.USD
-	}
-	return spent
-}
-
-// MonthIsSpent reports whether the person has spent what the rules under which some work is
-// done allow for a month.
-func (b *Book) MonthIsSpent(under Rules) bool {
-	return under.MonthCost > 0 && b.Spent() >= under.MonthCost
 }
 
 // Report returns what this computer says when it asks for the rules. What was spent is in it
@@ -174,9 +140,9 @@ func (b *Book) Report(version string) Report {
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	for _, e := range b.ledger.Months[given.ID] {
-		if e.Tokens > 0 || e.USD > 0 {
-			says.Ledger, says.Spent = b.ledger.Name, append(says.Spent, e.Spending)
+	for _, month := range b.ledger.Months[given.ID] {
+		if month.Tokens > 0 || month.USD > 0 {
+			says.Ledger, says.Spent = b.ledger.Name, append(says.Spent, month)
 		}
 	}
 	return says

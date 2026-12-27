@@ -5,7 +5,6 @@ package rules_test
 
 import (
 	"errors"
-	"math"
 	"reflect"
 	"slices"
 	"strings"
@@ -58,9 +57,6 @@ func TestTidy_WhatIsNoRule(t *testing.T) {
 		"a reviewer":                {rules.Rules{Review: "nobody"}, "rule_invalid"},
 		"what automation may do":    {rules.Rules{Alone: "everything"}, "rule_invalid"},
 		"an account":                {rules.Rules{Accounts: []account.ID{"skynet"}}, "rule_invalid"},
-		"a cost below nothing":      {rules.Rules{TaskCost: -1}, "rule_invalid"},
-		"a cost without end":        {rules.Rules{MonthCost: math.Inf(1)}, "rule_invalid"},
-		"a cost that is none":       {rules.Rules{MonthCost: math.NaN()}, "rule_invalid"},
 		"a rule that is always one": {rules.Rules{Firm: []rules.Rule{rules.RuleModels}}, "rule_invalid"},
 		"a push with a reviewer":    {rules.Rules{Land: rules.ByPush, Review: rules.ByPerson}, "rules_exclude_each_other"},
 		"a path":                    {rules.Rules{LookAt: look.Paths{"../secrets"}}, "rule_path_invalid"},
@@ -87,7 +83,7 @@ func TestTidy_Twice(t *testing.T) {
 	r := rules.Rules{
 		Repositories: []string{"github.com/acme/*"}, Land: rules.ByMerger, Review: rules.ByPerson, Alone: rules.AloneStart,
 		LookAt: look.Paths{" db/ ", "db/"}, Accounts: []account.ID{account.Claude, account.Claude},
-		TaskCost: 5, MonthCost: 100, OwnersRelease: true, Recorded: true, Firm: []rules.Rule{rules.RuleTask, rules.RuleTask},
+		OwnersRelease: true, Recorded: true, Firm: []rules.Rule{rules.RuleRelease, rules.RuleRelease},
 	}
 	once, err := r.Tidy()
 	if err != nil {
@@ -117,7 +113,7 @@ func TestWay_OfWork(t *testing.T) {
 		"an exception from a push":        {rules.Rules{Land: rules.ByPush}.Without([]rules.Exception{{Rule: rules.RuleLand}}), [4]shipchoice.Land{here, push, pull, auto}},
 		"an exception that is not one":    {rules.Rules{Land: rules.ByPull, Firm: []rules.Rule{rules.RuleLand}}.Without([]rules.Exception{{Rule: rules.RuleLand}}), [4]shipchoice.Land{here, pull, pull, auto}},
 		"none from the look of a person":  {rules.Rules{Review: rules.ByPerson}.Without([]rules.Exception{{Rule: rules.RuleReview}}), [4]shipchoice.Land{here, pull, pull, auto}},
-		"an exception from another thing": {rules.Rules{Land: rules.ByPull}.Without([]rules.Exception{{Rule: rules.RuleTask}}), [4]shipchoice.Land{here, pull, pull, auto}},
+		"an exception from another thing": {rules.Rules{Land: rules.ByPull}.Without([]rules.Exception{{Rule: rules.RuleReview}}), [4]shipchoice.Land{here, pull, pull, auto}},
 	} {
 		for i, chosen := range []shipchoice.Land{here, push, pull, auto} {
 			if got := tc.rules.Way(chosen); got != tc.want[i] {
@@ -131,13 +127,11 @@ func TestWay_OfWork(t *testing.T) {
 func TestWithout_EachException(t *testing.T) {
 	all := rules.Rules{
 		Land: rules.ByPull, Review: rules.ByAgent, Alone: rules.AloneStart, LookAt: look.Paths{"db/"}, Accounts: []account.ID{account.Claude},
-		TaskCost: 5, MonthCost: 100, OwnersRelease: true, Recorded: true,
+		OwnersRelease: true, Recorded: true,
 	}
 	for rule, less := range map[rules.Rule]func(*rules.Rules){
 		rules.RuleLand:    func(r *rules.Rules) { r.Land = "" },
 		rules.RuleReview:  func(r *rules.Rules) { r.Review = "" },
-		rules.RuleTask:    func(r *rules.Rules) { r.TaskCost = 0 },
-		rules.RuleMonth:   func(r *rules.Rules) { r.MonthCost = 0 },
 		rules.RuleRelease: func(r *rules.Rules) { r.OwnersRelease = false },
 		rules.RuleAlone:   func(*rules.Rules) {},
 		rules.RuleLook:    func(*rules.Rules) {},
@@ -166,17 +160,16 @@ func TestExceptionFor_WhatTheRecordSays(t *testing.T) {
 		{rules.Rules{Land: rules.ByMerger}, rules.RuleLand, "x", "not by a pull request that somebody merges (x)", nil},
 		{rules.Rules{Land: rules.ByPush}, rules.RuleLand, "x", "not by a push (x)", nil},
 		{rules.Rules{Review: rules.ByAgent}, rules.RuleReview, "x", "not reviewed by agents (x)", nil},
-		{rules.Rules{TaskCost: 5}, rules.RuleTask, long, "cost more than $5.00 (" + long + ")", nil},
-		{rules.Rules{MonthCost: 200}, rules.RuleMonth, "x", "went on after $200.00 in the month (x)", nil},
+		{rules.Rules{Review: rules.ByAgent}, rules.RuleReview, long, "not reviewed by agents (" + long + ")", nil},
 		{rules.Rules{OwnersRelease: true}, rules.RuleRelease, "x", "not released by an owner (x)", nil},
 
-		{rules.Rules{TaskCost: 5}, rules.RuleTask, long + "ä", "", rules.ErrReason},
-		{rules.Rules{TaskCost: 5}, rules.RuleTask, " \n", "", rules.ErrReason},
-		{rules.Rules{TaskCost: 5, Firm: []rules.Rule{rules.RuleTask}}, rules.RuleTask, "x", "", rules.ErrFirm},
+		{rules.Rules{Review: rules.ByAgent}, rules.RuleReview, long + "ä", "", rules.ErrReason},
+		{rules.Rules{Review: rules.ByAgent}, rules.RuleReview, " \n", "", rules.ErrReason},
+		{rules.Rules{Review: rules.ByAgent, Firm: []rules.Rule{rules.RuleReview}}, rules.RuleReview, "x", "", rules.ErrFirm},
 		{rules.Rules{Review: rules.ByPerson}, rules.RuleReview, "x", "", rules.ErrFirm},
 		{rules.Rules{Review: rules.ByPerson, Land: rules.ByPull}, rules.RuleLand, "x", "", rules.ErrFirm},
 
-		{rules.Rules{Alone: rules.AloneStart, Accounts: []account.ID{account.Claude}}, rules.RuleTask, "x", "", nil},
+		{rules.Rules{Alone: rules.AloneStart, Accounts: []account.ID{account.Claude}}, rules.RuleReview, "x", "", nil},
 		{rules.Rules{Alone: rules.AloneStart}, rules.RuleAlone, "x", "", nil},
 	} {
 		got, err := c.rules.ExceptionFor(rules.Excuse{Rule: c.rule, Reason: c.reason})

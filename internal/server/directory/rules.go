@@ -43,14 +43,17 @@ func (d *Directory) Rules(ctx context.Context, by, slug string) (given rules.Giv
 
 func (t tx) rulesOf(ctx context.Context, org string) (number int64, r rules.Rules, err error) {
 	have, err := requirements.One(ctx, t, "id", org)
-	if errors.Is(err, ErrNotFound) {
-		r, err = r.Tidy()
+	switch {
+	case errors.Is(err, ErrNotFound): // no owner has said anything
+	case err != nil:
 		return 0, r, err
+	default:
+		if err := json.Unmarshal([]byte(have.Rules), &r, jsonopt.Read); err != nil {
+			return 0, r, fmt.Errorf("read the rules of the organization %s: %w", org, err)
+		}
 	}
-	if err != nil {
-		return 0, r, err
-	}
-	if err := json.Unmarshal([]byte(have.Rules), &r, jsonopt.Read); err != nil {
+	// An earlier version may have kept some that there are not any more.
+	if r, err = r.Tidy(); err != nil {
 		return 0, r, fmt.Errorf("read the rules of the organization %s: %w", org, err)
 	}
 	return have.Number, r, nil

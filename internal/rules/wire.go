@@ -25,6 +25,4 @@ type Given struct {
 	Organization string `json:"organization"` // its name
 	Owner        bool   `json:"owner"`        // the member is one
 	Rules        Rules  `json:"rules"`
-	// Elsewhere is what the member has spent this month on their other computers.
-	Elsewhere Spending `json:"elsewhere"`
 }

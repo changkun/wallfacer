@@ -10,7 +10,6 @@ import (
 	"unicode/utf8"
 
 	"latere.ai/x/wallfacer/internal/look"
-	"latere.ai/x/wallfacer/internal/pkg/money"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 )
 
@@ -80,10 +79,6 @@ func (r Rules) unmet(rule Rule) string {
 		return "not by a push"
 	case rule == RuleReview && r.Review != "":
 		return "not reviewed by agents"
-	case rule == RuleTask && r.TaskCost > 0:
-		return "cost more than " + money.Dollars(r.TaskCost)
-	case rule == RuleMonth && r.MonthCost > 0:
-		return "went on after " + money.Dollars(r.MonthCost) + " in the month"
 	case rule == RuleRelease && r.OwnersRelease:
 		return "not released by an owner"
 	}
@@ -102,10 +97,6 @@ func (r Rules) Without(exceptions []Exception) Rules {
 			r.Land = ""
 		case RuleReview:
 			r.Review = ""
-		case RuleTask:
-			r.TaskCost = 0
-		case RuleMonth:
-			r.MonthCost = 0
 		case RuleRelease:
 			r.OwnersRelease = false
 		}
