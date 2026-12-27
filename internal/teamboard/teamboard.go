@@ -5,7 +5,11 @@
 // about the boards that the team shares. The consoles of both get the same.
 package teamboard
 
-import "time"
+import (
+	"time"
+
+	"latere.ai/x/wallfacer/internal/attachment"
+)
 
 // A Board is one that a team shares.
 //
@@ -37,6 +41,11 @@ type View struct {
 	People []Person `json:"people"`
 	// Revision is that of the board. What has changed since is asked for with it.
 	Revision int64 `json:"revision"`
+	// Projects are all that the board is divided into. The first one is only among them when
+	// somebody has changed it.
+	Projects []Project `json:"projects"`
+	// NotesAt is the revision at which a note of the board changed last, and 0 without any.
+	NotesAt int64 `json:"notes_at"`
 	// Whole is set when Tasks are all that there are, and not only those that have
 	// changed since the revision that was asked for.
 	Whole bool   `json:"whole"`
@@ -52,6 +61,29 @@ type Person struct {
 	Picture string `json:"picture,omitempty"`
 	// Sees is whether they see the board now. Somebody else can still have a task on it.
 	Sees bool `json:"sees"`
+}
+
+// A Project is one goal on a board, as internal/project has it on a computer.
+//
+//ts:export BoardProject
+type Project struct {
+	ID      string        `json:"id"` // empty for the first one
+	Name    string        `json:"name"`
+	Goal    string        `json:"goal"`
+	Specs   []ProjectSpec `json:"specs"`
+	Created time.Time     `json:"created,omitzero"`
+	Closed  time.Time     `json:"closed,omitzero"` // zero while it is open
+	// Version grows with each change. One that is written names the version it was made from,
+	// and 0 when it is new.
+	Version int64 `json:"version"`
+}
+
+// A ProjectSpec is a spec of a project, with those below it.
+//
+//ts:export BoardProjectSpec
+type ProjectSpec struct {
+	Repository string `json:"repository"` // as in [Board]
+	Path       string `json:"path"`       // in the repository
 }
 
 // The states of a task that a computer can say it is in. They are those of
@@ -81,8 +113,9 @@ type Task struct {
 	Asked   string `json:"asked"`
 	AskedBy string `json:"asked_by"`
 
-	Tags  []string `json:"tags"`
-	Needs []string `json:"needs"` // the IDs of the tasks that have to be done before it
+	Project string   `json:"project"` // the ID of its project, and empty for the first one
+	Tags    []string `json:"tags"`
+	Needs   []string `json:"needs"` // the IDs of the tasks that have to be done before it
 
 	Standing
 	Position int64 `json:"position"` // in the backlog, the first is the lowest
@@ -189,8 +222,19 @@ type Text struct {
 	Title    string   `json:"title"` // empty for one that has none yet
 	Text     string   `json:"text"`
 	Criteria string   `json:"criteria"` // when it is done
+	Project  string   `json:"project"`
 	Tags     []string `json:"tags"`
 	Needs    []string `json:"needs"`
+	Files    []File   `json:"files"` // those that go with the text
+}
+
+// A File goes with a text. The server has it before the text names it, or there is no room.
+//
+//ts:export BoardFile
+type File struct {
+	attachment.File
+	// Missing is set by the server for a file that it does not have.
+	Missing bool `json:"missing,omitzero"`
 }
 
 // A NewTask is one that somebody writes.
@@ -257,6 +301,42 @@ type Place struct {
 //ts:export BoardMessage
 type Message struct {
 	Text string `json:"text"`
+}
+
+// A Note is one that somebody has shared with all who see a board.
+type Note struct {
+	ID string `json:"id"`
+	NoteText
+	SharedBy  string `json:"shared_by"`
+	ChangedBy string `json:"changed_by"`
+	Version   int64  `json:"version"`
+}
+
+// NoteText is what a note says. What was recorded and who said it stays with its author.
+type NoteText struct {
+	Title   string    `json:"title"`
+	Text    string    `json:"text"`
+	At      time.Time `json:"at"` // when it was said
+	People  []string  `json:"people"`
+	Project string    `json:"project"`
+}
+
+// A NoteChange replaces what a note says. Version is the one that was changed, and 0 for a
+// note that is shared now.
+type NoteChange struct {
+	NoteText
+	Version int64 `json:"version"`
+}
+
+// NoteVersions names all notes of a board. A computer asks for those that it does not have so.
+type NoteVersions struct {
+	Notes []NoteVersion `json:"notes"`
+}
+
+// A NoteVersion is a note without what it says.
+type NoteVersion struct {
+	ID      string `json:"id"`
+	Version int64  `json:"version"`
 }
 
 // A BoardChange gives a board another name or another owner. What is empty stays.

@@ -89,9 +89,10 @@ can be about a person of the team. So sharing a board does not share the notes.
 | Table | Has |
 |---|---|
 | `board_files` | board, ID, size, type, since when, content |
-| `board_notes` | board, ID, title, text, time, people, project, who shared it, who changed it, version, revision of the board |
+| `board_notes` | board, ID, title, text, time, people, project, who shared it, who changed it, version |
 | `board_projects` | board, ID, name, goal, specs, when it was made and closed, version |
 | `board_tasks` | in addition the project and the files, each with ID, name, size and type |
+| `boards` | in addition the revision at which a note changed last |
 
 The content of a file is in the database and not beside it. The server has one place for its state, so a backup has
 all of it, and a second process needs no shared disk. Access is that of the board: everybody who can read its

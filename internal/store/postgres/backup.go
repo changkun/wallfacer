@@ -69,6 +69,7 @@ var savedTables = []string{
 	"organizations", "memberships", "invitations", "edges",
 	"organization_shipping", "organization_rules", "member_spending",
 	"boards", "board_repositories", "board_readers", "board_tasks", "board_entries",
+	"board_projects", "board_files", "board_notes",
 }
 
 // unsavedTables are those that a backup leaves out. The codes in edge_joins are there as

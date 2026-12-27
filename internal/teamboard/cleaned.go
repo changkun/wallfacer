@@ -4,11 +4,15 @@
 package teamboard
 
 import (
+	"io/fs"
 	"regexp"
 	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"latere.ai/x/wallfacer/internal/attachment"
+	"latere.ai/x/wallfacer/internal/project"
 )
 
 // What people can write at most, in letters.
@@ -17,10 +21,16 @@ const (
 	LongestText    = 50_000
 	LongestMessage = 2_000
 	LongestTag     = 50
+	LongestID      = 100 // of something that a computer has made
+	LongestNote    = 400_000
 
 	mostTags  = 20
 	mostNeeds = 50
 	mostPulls = 20
+	mostSpecs = 1_000 // of a project
+	mostNamed = 200   // people in a note
+	// longestName is that of a person in a note, and of a spec.
+	longestName = 500
 )
 
 // Cleaned returns a text as a server keeps it, and false for one that it does not take. The
@@ -37,7 +47,14 @@ func (w Text) Cleaned() (Text, bool) {
 	needs := append([]string{}, w.Needs...)
 	slices.Sort(needs)
 	w.Needs = slices.Compact(needs)
-	return w, w.Text != "" &&
+	files := []File{}
+	for _, f := range w.Files {
+		if !slices.ContainsFunc(files, func(o File) bool { return o.ID == f.ID }) {
+			files = append(files, File{File: f.Cleaned()})
+		}
+	}
+	w.Files = files
+	return w, w.Text != "" && len(w.Files) <= attachment.MostFiles && len(w.Project) <= LongestID &&
 		utf8.RuneCountInString(w.Title) <= LongestTitle &&
 		utf8.RuneCountInString(w.Text) <= LongestText &&
 		utf8.RuneCountInString(w.Criteria) <= LongestText &&
@@ -45,9 +62,30 @@ func (w Text) Cleaned() (Text, bool) {
 		!slices.ContainsFunc(w.Tags, func(tag string) bool { return utf8.RuneCountInString(tag) > LongestTag })
 }
 
-// Equal reports whether two texts say the same.
-func (w Text) Equal(o Text) bool {
-	return w.Title == o.Title && w.Text == o.Text && w.Criteria == o.Criteria && slices.Equal(w.Tags, o.Tags) && slices.Equal(w.Needs, o.Needs)
+// Cleaned returns a project as a server keeps it, and false for one that it does not take.
+func (p Project) Cleaned() (Project, bool) {
+	name, badName := project.CheckName(p.Name)
+	goal, badGoal := project.CheckGoal(p.Goal)
+	p.Name, p.Goal = name, goal
+	p.Specs = append([]ProjectSpec{}, p.Specs...)
+	p.Created, p.Closed = p.Created.UTC().Truncate(time.Second), p.Closed.UTC().Truncate(time.Second)
+	return p, badName == nil && badGoal == nil && len(p.ID) <= LongestID && len(p.Specs) <= mostSpecs &&
+		!slices.ContainsFunc(p.Specs, func(s ProjectSpec) bool { return s.Repository == "" || !isPath(s.Path) })
+}
+
+// isPath reports whether a path stays in its repository. It becomes one on other computers.
+func isPath(path string) bool {
+	return len(path) <= longestName && fs.ValidPath(path) && !strings.Contains(path, `\`)
+}
+
+// Cleaned returns what a note says as a server keeps it, and false when that is too long.
+func (n NoteText) Cleaned() (NoteText, bool) {
+	n.Title, n.Text = strings.Join(strings.Fields(n.Title), " "), strings.TrimSpace(n.Text)
+	n.People = append([]string{}, n.People...)
+	n.At = n.At.UTC().Truncate(time.Second)
+	return n, utf8.RuneCountInString(n.Title) <= longestName && utf8.RuneCountInString(n.Text) <= LongestNote &&
+		len(n.Project) <= LongestID && len(n.People) <= mostNamed &&
+		!slices.ContainsFunc(n.People, func(name string) bool { return utf8.RuneCountInString(name) > longestName })
 }
 
 var statuses = []string{Backlog, InProgress, Waiting, Committing, Done, Failed, Cancelled}

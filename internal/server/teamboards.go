@@ -6,6 +6,7 @@ package server
 import (
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 	"reflect"
 	"strconv"
@@ -44,6 +45,14 @@ var (
 		"This person does not see the board. They need access to all of its repositories.")
 	failCircle = failure.New(http.StatusConflict, "tasks_wait_for_each_other",
 		"These tasks would wait for each other.")
+	failProject = failure.New(http.StatusBadRequest, "project_invalid",
+		"The project has no name, or its name or its goal is too long.")
+	failNote = failure.New(http.StatusBadRequest, "note_invalid",
+		"The note is too long to be shared.")
+	failOvertaken = failure.New(http.StatusConflict, "changed_since",
+		"Somebody has changed this in the meantime.")
+	failNotShared = failure.New(http.StatusForbidden, "note_not_shared_by_you",
+		"Somebody else has shared this note. They or the owner of the board can stop that.")
 )
 
 // boardReasons are the answers to what the boards refuse.
@@ -61,10 +70,17 @@ var boardReasons = []reason{
 	{boards.ErrNoPlace, failNoPlace},
 	{boards.ErrCannotSee, failCannotSee},
 	{boards.ErrCircle, failCircle},
+	{boards.ErrProject, failProject},
+	{boards.ErrNote, failNote},
+	{boards.ErrOvertaken, failOvertaken},
+	{boards.ErrNotShared, failNotShared},
 }
 
 // largestText is more than the longest text and criteria of a task need, in any script.
 const largestText = 512 << 10
+
+// largestNote is more than the longest note needs, in any script.
+const largestNote = 2 << 20
 
 // ofBoards answers a member of an organization, who asks in a browser or on a computer.
 type ofBoards func(http.ResponseWriter, *http.Request, boards.Caller)
@@ -79,8 +95,12 @@ func (s *Server) boardRoutes() map[string]http.HandlerFunc {
 		"PUT /api/edge/boards/keys":                        s.computer(s.showKeys),
 		"PUT /api/edge/boards/{board}/keys":                s.computer(s.renewKeys),
 		"PUT /api/edge/boards/{board}/tasks/{task}/status": s.computer(s.reportTask),
+		"PUT /api/edge/boards/{board}/projects":            s.computer(s.putProject),
+		"GET /api/edge/boards/{board}/notes":               s.computer(s.listNotes),
+		"GET /api/edge/boards/{board}/notes/{note}":        s.computer(s.showNote),
+		"DELETE /api/edge/boards/{board}/notes/{note}":     s.computer(s.takeNoteBack),
 	}
-	for route, handle := range map[string]ofBoards{
+	maps.Copy(routes, s.forBoth(map[string]ofBoards{
 		"GET /boards":                                s.listBoards,
 		"GET /boards/{board}":                        s.showBoard,
 		"PATCH /boards/{board}":                      s.changeBoard,
@@ -92,7 +112,15 @@ func (s *Server) boardRoutes() map[string]http.HandlerFunc {
 		"POST /boards/{board}/tasks/{task}/owner":    s.changeTaskOwner,
 		"POST /boards/{board}/tasks/{task}/move":     s.moveTask,
 		"POST /boards/{board}/tasks/{task}/messages": s.sayOnTask,
-	} {
+		"GET /boards/{board}/files/{file}":           s.showFile,
+	}))
+	return routes
+}
+
+// forBoth returns the routes of what people in a browser and computers ask for.
+func (s *Server) forBoth(what map[string]ofBoards) map[string]http.HandlerFunc {
+	routes := map[string]http.HandlerFunc{}
+	for route, handle := range what {
 		method, path, _ := strings.Cut(route, " ")
 		routes[method+" /api/o/{org}"+path] = s.member(handle)
 		routes[method+" /api/edge"+path] = s.computer(handle)

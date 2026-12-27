@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"regexp"
 	"strings"
@@ -153,17 +154,25 @@ func (s Server) Leave(ctx context.Context, token string) error {
 	return nil
 }
 
-// connection carries the requests. It follows no redirect, which would take a
-// token or a secret to an address that nobody named.
-var connection = &http.Client{
-	Timeout:       15 * time.Second,
-	Transport:     otel.Transport(nil),
-	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+// A way to a server follows no redirect, which would take a token or a secret to an address
+// that nobody named.
+func way(within time.Duration) *http.Client {
+	return &http.Client{
+		Timeout:       within,
+		Transport:     otel.Transport(nil),
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 }
 
-// largestAnswer is more than any answer of a server needs, which is that with all tasks
-// of a large board.
-const largestAnswer = 16 << 20
+var (
+	forRequests = way(15 * time.Second)
+	// forFiles has the time that the largest file needs over a slow line.
+	forFiles = way(5 * time.Minute)
+)
+
+// largestAnswer is more than any answer of a server needs, which is a file, or all tasks of a
+// large board.
+const largestAnswer = 32 << 20
 
 // Send makes a request with a body, if there is one, and reads the answer into one that
 // is not nil. What the server refuses is a [Refusal], or one of the errors of this package.
@@ -175,17 +184,42 @@ func (s Server) Send(ctx context.Context, method, path, token string, body, into
 			return err
 		}
 	}
-	answer, err := s.ask(ctx, method, path, token, text)
+	answer, err := s.ask(ctx, forRequests, method, path, token, text)
 	if err != nil {
 		return err
 	}
 	return s.read(answer, into)
 }
 
+// SendFile is Send with a body that is a file.
+func (s Server) SendFile(ctx context.Context, path, token string, content []byte, into any) error {
+	answer, err := s.ask(ctx, forFiles, http.MethodPost, path, token, content)
+	if err != nil {
+		return err
+	}
+	return s.read(answer, into)
+}
+
+// FetchFile returns a file that a server has, with the name that it says.
+func (s Server) FetchFile(ctx context.Context, path, token string) (name string, content []byte, err error) {
+	answer, err := s.ask(ctx, forFiles, http.MethodGet, path, token, nil)
+	if err != nil {
+		return "", nil, err
+	}
+	if err := s.read(answer, nil); err != nil {
+		return "", nil, err
+	}
+	_, about, err := mime.ParseMediaType(answer.header.Get("Content-Disposition"))
+	if err != nil {
+		return "", nil, s.stranger(answer)
+	}
+	return about["filename"], answer.text, nil
+}
+
 // Pass makes a request for a program that reads the answer itself, such as a page of the
 // console, and returns the answer as it is.
 func (s Server) Pass(ctx context.Context, method, path, token string, body []byte) (status int, text []byte, err error) {
-	answer, err := s.ask(ctx, method, path, token, body)
+	answer, err := s.ask(ctx, forRequests, method, path, token, body)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -205,7 +239,7 @@ type reply struct {
 	text   []byte
 }
 
-func (s Server) ask(ctx context.Context, method, path, token string, body []byte) (reply, error) {
+func (s Server) ask(ctx context.Context, over *http.Client, method, path, token string, body []byte) (reply, error) {
 	req, err := http.NewRequestWithContext(ctx, method, string(s)+path, bytes.NewReader(body))
 	if err != nil {
 		return reply{}, err
@@ -213,7 +247,7 @@ func (s Server) ask(ctx context.Context, method, path, token string, body []byte
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	resp, err := connection.Do(req)
+	resp, err := over.Do(req)
 	if err != nil {
 		return reply{}, &Away{fmt.Errorf("%s does not answer: %w", s, err)}
 	}

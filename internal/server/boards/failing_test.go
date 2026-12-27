@@ -55,15 +55,72 @@ var steps = map[string]func(b *team, first, second string) error{
 	},
 }
 
-func goesAway(t *testing.T, do func(b *team, first, second string) error) {
+// What goes with the tasks of a board, on one that has some of it.
+var otherSteps = map[string]func(b *team, first, note string, file teamboard.File) error{
+	"Edit": func(b *team, first, _ string, _ teamboard.File) error {
+		_, err := b.Edit(b.Context(), b.ada, b.board, first, teamboard.TextChange{Text: teamboard.Text{Text: "New"}, Version: 2})
+		return err
+	},
+	"Withdraw": func(b *team, first, _ string, _ teamboard.File) error {
+		return b.Withdraw(b.Context(), b.ada, b.board, first)
+	},
+	"Task": func(b *team, first, _ string, _ teamboard.File) error {
+		_, err := b.Task(b.Context(), b.ada, b.board, first)
+		return err
+	},
+	"KeepFile": func(b *team, _, _ string, _ teamboard.File) error {
+		_, err := b.KeepFile(b.Context(), b.ada, b.board, uuid.New(), "b.txt", []byte("b"))
+		return err
+	},
+	"OpenFile": func(b *team, _, _ string, file teamboard.File) error {
+		_, _, err := b.OpenFile(b.Context(), b.ada, b.board, file.ID)
+		return err
+	},
+	"PutProject": func(b *team, _, _ string, _ teamboard.File) error {
+		_, err := b.PutProject(b.Context(), b.ada, b.board, teamboard.Project{ID: "p2", Name: "New"})
+		return err
+	},
+	"Notes": func(b *team, _, _ string, _ teamboard.File) error {
+		_, err := b.Notes(b.Context(), b.ada, b.board)
+		return err
+	},
+	"Note": func(b *team, _, note string, _ teamboard.File) error {
+		_, err := b.Note(b.Context(), b.ada, b.board, note)
+		return err
+	},
+	"PutNote": func(b *team, _, _ string, _ teamboard.File) error {
+		_, err := b.PutNote(b.Context(), b.ada, b.board, uuid.NewString(), teamboard.NoteChange{})
+		return err
+	},
+	"TakeNoteBack": func(b *team, _, note string, _ teamboard.File) error {
+		return b.TakeNoteBack(b.Context(), b.ada, b.board, note)
+	},
+}
+
+func TestWhatBelongsToTasksWhenTheStoreGoesAway(t *testing.T) {
+	for name, do := range otherSteps {
+		t.Run(name, func(t *testing.T) {
+			goesAway(t, func(b *team) func() error {
+				first, note, file := b.write(b.ada, "First"), b.share(b.ada, "Said"), b.file("a.txt", "a")
+				_, err := b.Edit(b.Context(), b.ada, b.board, first, teamboard.TextChange{Text: teamboard.Text{Text: "First", Files: []teamboard.File{file}}, Version: 1})
+				b.ok(err)
+				return func() error { return do(b, first, note, file) }
+			})
+		})
+	}
+}
+
+// goesAway has the store go away after each of the uses that something needs. ready prepares
+// a board for it.
+func goesAway(t *testing.T, ready func(b *team) (do func() error)) {
 	for uses := 0; ; uses++ {
 		store := &tablestest.Failing{Store: tables.NewMemory(), Uses: -1}
 		b := newTeam(t, store)
-		first, second := b.write(b.ada, "First"), b.write(b.ada, "Second")
+		do := ready(b)
 		b.dir = directory.New(store)
 		b.Boards = boards.New(store, b.dir)
 		store.Uses, store.Changed = uses, false
-		err := do(b, first, second)
+		err := do()
 		if err == nil && uses > 0 {
 			return // it needs no more than that
 		}

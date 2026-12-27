@@ -4,22 +4,26 @@
 package teamboard_test
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/teamboard"
 )
 
 func TestText_Cleaned(t *testing.T) {
 	needs := []string{"b", "a", "b"}
 	got, ok := teamboard.Text{Title: " Add  a\nparser ", Text: "\nDo it ", Criteria: " It works\n", Tags: []string{" ui", "ui", ""}, Needs: needs}.Cleaned()
-	want := teamboard.Text{Title: "Add a parser", Text: "Do it", Criteria: "It works", Tags: []string{"ui"}, Needs: []string{"a", "b"}}
-	if !ok || !got.Equal(want) {
+	want := teamboard.Text{Title: "Add a parser", Text: "Do it", Criteria: "It works", Tags: []string{"ui"}, Needs: []string{"a", "b"}, Files: []teamboard.File{}}
+	if !ok || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, %v", got, ok)
 	}
-	if again, _ := got.Cleaned(); !again.Equal(got) {
+	if again, _ := got.Cleaned(); !reflect.DeepEqual(again, got) {
 		t.Errorf("a clean text becomes %+v", again)
 	}
 	if !slices.Equal(needs, []string{"b", "a", "b"}) {
@@ -37,19 +41,79 @@ func TestText_Cleaned(t *testing.T) {
 		"a long tag":       {Text: "a", Tags: []string{strings.Repeat("ä", 51)}},
 		"many tags":        {Text: "a", Tags: many[:21]},
 		"waiting for many": {Text: "a", Needs: many[:51]},
+		"many files":       {Text: "a", Files: someFiles(21)},
+		"a long project":   {Text: "a", Project: strings.Repeat("a", 101)},
 	} {
 		if _, ok := wrong.Cleaned(); ok {
 			t.Errorf("%s is taken", name)
 		}
 	}
-	for name, change := range map[string]func(*teamboard.Text){
-		"title": func(w *teamboard.Text) { w.Title = "x" }, "text": func(w *teamboard.Text) { w.Text = "x" }, "criteria": func(w *teamboard.Text) { w.Criteria = "x" },
-		"tags": func(w *teamboard.Text) { w.Tags = nil }, "needs": func(w *teamboard.Text) { w.Needs = nil },
+}
+
+func someFiles(n int) []teamboard.File {
+	files := make([]teamboard.File, n)
+	for i := range files {
+		files[i].ID = uuid.New()
+	}
+	return files
+}
+
+// The name of a file becomes one on the computers of the others.
+func TestText_CleanedFiles(t *testing.T) {
+	id := uuid.New()
+	named := teamboard.File{File: attachment.File{ID: id, Name: "../../a\\b.png", Size: -1}, Missing: true}
+	got, ok := teamboard.Text{Text: "a", Files: []teamboard.File{named, named}}.Cleaned()
+	want := []teamboard.File{{File: attachment.File{ID: id, Name: "b.png"}}}
+	if !ok || !slices.Equal(got.Files, want) {
+		t.Errorf("got %+v, %v", got.Files, ok)
+	}
+}
+
+func TestProject_Cleaned(t *testing.T) {
+	at := time.Date(2026, 12, 27, 9, 0, 0, 1234, time.FixedZone("", 3600))
+	spec := teamboard.ProjectSpec{Repository: "example.com/acme/app", Path: "specs/search.md"}
+	got, ok := teamboard.Project{ID: "p1", Name: " Search ", Goal: " Find it\n", Specs: []teamboard.ProjectSpec{spec}, Created: at}.Cleaned()
+	want := teamboard.Project{ID: "p1", Name: "Search", Goal: "Find it", Specs: []teamboard.ProjectSpec{spec}, Created: time.Date(2026, 12, 27, 8, 0, 0, 0, time.UTC)}
+	if !ok || !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, %v", got, ok)
+	}
+	for name, change := range map[string]func(*teamboard.Project){
+		"no name":                 func(p *teamboard.Project) { p.Name = " " },
+		"a goal without end":      func(p *teamboard.Project) { p.Goal = strings.Repeat("a", 50_000) },
+		"a long ID":               func(p *teamboard.Project) { p.ID = strings.Repeat("a", 101) },
+		"specs without end":       func(p *teamboard.Project) { p.Specs = slices.Repeat(p.Specs, 1001) },
+		"a spec of no repository": func(p *teamboard.Project) { p.Specs = []teamboard.ProjectSpec{{Path: spec.Path}} },
+		"a spec outside of it":    func(p *teamboard.Project) { p.Specs = []teamboard.ProjectSpec{{Repository: "a", Path: "../a.md"}} },
+		"a spec outside, Windows": func(p *teamboard.Project) { p.Specs = []teamboard.ProjectSpec{{Repository: "a", Path: `a\..\..\a.md`}} },
+		"a spec from the top":     func(p *teamboard.Project) { p.Specs = []teamboard.ProjectSpec{{Repository: "a", Path: "/etc/a.md"}} },
+		"a spec with a long path": func(p *teamboard.Project) {
+			p.Specs = []teamboard.ProjectSpec{{Repository: "a", Path: strings.Repeat("a", 501)}}
+		},
 	} {
-		other := want
-		change(&other)
-		if other.Equal(want) {
-			t.Errorf("with another %s it is the same", name)
+		wrong := want
+		change(&wrong)
+		if _, ok := wrong.Cleaned(); ok {
+			t.Errorf("%s is taken", name)
+		}
+	}
+}
+
+func TestNoteText_Cleaned(t *testing.T) {
+	at := time.Date(2026, 12, 27, 9, 0, 0, 1234, time.FixedZone("", 3600))
+	got, ok := teamboard.NoteText{Title: " What we \n said ", Text: "\nAll ", At: at}.Cleaned()
+	want := teamboard.NoteText{Title: "What we said", Text: "All", At: time.Date(2026, 12, 27, 8, 0, 0, 0, time.UTC), People: []string{}}
+	if !ok || !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, %v", got, ok)
+	}
+	for name, wrong := range map[string]teamboard.NoteText{
+		"a long title":       {Title: strings.Repeat("ä", 501)},
+		"a text without end": {Text: strings.Repeat("ä", teamboard.LongestNote+1)},
+		"a long project":     {Project: strings.Repeat("a", 101)},
+		"many people":        {People: slices.Repeat([]string{"Ada"}, 201)},
+		"a long name":        {People: []string{strings.Repeat("ä", 501)}},
+	} {
+		if _, ok := wrong.Cleaned(); ok {
+			t.Errorf("%s is taken", name)
 		}
 	}
 }

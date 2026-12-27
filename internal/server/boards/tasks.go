@@ -25,8 +25,10 @@ type task struct {
 	Title    string   `db:"title"`
 	Text     string   `db:"text"`
 	Criteria string   `db:"criteria"`
+	Project  string   `db:"project"`
 	Tags     []string `db:"tags"`
 	Needs    []string `db:"needs"`
+	Files    string   `db:"files"` // JSON, or empty
 
 	Reporter string `db:"reporter"`
 	Owner    string `db:"owner"`
@@ -87,7 +89,7 @@ func (k task) seenBy(c Caller) teamboard.Task {
 	}
 	v := teamboard.Task{
 		ID: k.ID, Title: cmp.Or(k.Title, firstLine(k.Text)), Reporter: k.Reporter, Owner: k.Owner, Carried: carried, Asked: k.Asked, AskedBy: k.AskedBy,
-		Tags: k.Tags, Needs: k.Needs,
+		Project: k.Project, Tags: k.Tags, Needs: k.Needs,
 		Status: k.Status, Since: k.Since, NeedsPerson: k.NeedsPerson, Pulls: k.Pulls,
 		Position: k.Position, Version: k.Version, ChangedBy: k.ChangedBy, Messages: int(k.Messages), LastBy: k.LastBy,
 		HasWork: k.Work != "" && k.Owner == "", Gone: k.Gone,
@@ -158,7 +160,10 @@ func (b *Boards) Task(ctx context.Context, c Caller, board, id string) (d teambo
 		}
 		d = teamboard.Detail{
 			Task: k.seenBy(c), Entries: []teamboard.Entry{}, Work: []teamboard.Work{},
-			Wrote: teamboard.Text{Title: k.Title, Text: k.Text, Criteria: k.Criteria, Tags: k.Tags, Needs: k.Needs},
+			Wrote: teamboard.Text{Title: k.Title, Text: k.Text, Criteria: k.Criteria, Project: k.Project, Tags: k.Tags, Needs: k.Needs},
+		}
+		if d.Wrote.Files, err = t.filesOf(ctx, k); err != nil {
+			return err
 		}
 		if k.Work != "" {
 			if err := json.Unmarshal([]byte(k.Work), &d.Work, jsonopt.Read); err != nil {
@@ -216,7 +221,9 @@ func (b *Boards) Write(ctx context.Context, c Caller, board string, n teamboard.
 			ID: cmp.Or(n.ID, uuid.NewString()), Board: board, Reporter: c.Person, Pulls: []string{}, Position: last(all) + step,
 			Version: 1, ChangedBy: c.Person, Created: t.now, LastAt: t.now, Leaves: never,
 		}
-		made.write(text)
+		if err := made.write(text); err != nil {
+			return err
+		}
 		if stands.Since.IsZero() {
 			stands.Since = t.now
 		}
@@ -247,8 +254,9 @@ func last(all []task) (position int64) {
 	return position
 }
 
-func (k *task) write(text teamboard.Text) {
-	k.Title, k.Text, k.Criteria, k.Tags, k.Needs = text.Title, text.Text, text.Criteria, text.Tags, text.Needs
+func (k *task) write(text teamboard.Text) error {
+	k.Title, k.Text, k.Criteria, k.Project, k.Tags, k.Needs = text.Title, text.Text, text.Criteria, text.Project, text.Tags, text.Needs
+	return k.takeFiles(text.Files)
 }
 
 // Edit changes what a person wrote. Everybody can while nobody works on the task, and its
@@ -273,12 +281,19 @@ func (b *Boards) Edit(ctx context.Context, c Caller, board, id string, change te
 		if err := checkNeeds(all, id, text.Needs); err != nil {
 			return err
 		}
-		says := k.Text != text.Text || k.Criteria != text.Criteria
-		k.write(text)
+		before := *k
+		if err := k.write(text); err != nil {
+			return err
+		}
 		k.Version++
 		k.ChangedBy = c.Person
 		changed = *k
-		if !says {
+		if k.Files != before.Files {
+			if err := t.dropFiles(ctx, all, before, *k); err != nil {
+				return err
+			}
+		}
+		if k.Text == before.Text && k.Criteria == before.Criteria && k.Files == before.Files {
 			return nil
 		}
 		return t.noteChange(ctx, k)
@@ -365,10 +380,16 @@ func (b *Boards) Withdraw(ctx context.Context, c Caller, board, id string) error
 		case k.Status != teamboard.Backlog || k.Computer != "":
 			return ErrAtWork
 		}
-		k.write(teamboard.Text{Tags: []string{}, Needs: []string{}})
+		before := *k
+		if err := k.write(teamboard.Text{Tags: []string{}, Needs: []string{}}); err != nil {
+			return err
+		}
 		k.Gone, k.Work, k.Asked, k.Leaves = true, "", "", t.now.Add(goneIsNews)
 		all, err := tasks.Find(ctx, t, "board", board)
 		if err != nil {
+			return err
+		}
+		if err := t.dropFiles(ctx, all, before, *k); err != nil {
 			return err
 		}
 		for _, o := range all {

@@ -111,6 +111,9 @@ var rows = map[string]string{
 	"board_tasks": `VALUES ('k1', 'b1', 'Title', E'a\nb', '', '{}', '{"a,b", "c\"d", "NULL", "", "{}"}', 'ada', '', '', '', '', 'backlog', now(), true, ARRAY[NULL, 'x'],
 		'', -1, 0, '', 0, '', now(), false, 'infinity', 1, now())`,
 	"board_entries":      `VALUES ('n1', 'b1', 'k1', 'ada', 'says', '', 'text', now())`,
+	"board_projects":     `VALUES ('b1/p1', 'b1', 'p1', 'Search', E'a\nb', '[]', now(), '0001-01-01', 2), ('b1/', 'b1', '', 'General', '', '[]', '0001-01-01', now(), 1)`,
+	"board_files":        `VALUES ('b1/f1', 'b1', 'f1', 'a.png', 5, 'image/png', now(), '\x00ff0a5c09'), ('b1/f2', 'b1', 'f2', 'empty', 0, 'text/plain', now(), '')`,
+	"board_notes":        `VALUES ('b1/n1', 'b1', 'n1', 'Said', E'a\nb', now(), '{"Ada, of the \"team\""}', 'p1', 'ada', 'bob', 2)`,
 	"organization_rules": `VALUES ('o1', 3, '{}')`,
 	"member_spending":    `VALUES ('s1', 'o1', 'ada', 'l', '2026-12', 0.1::float8 + 0.2::float8, 5, 1), ('s2', 'o1', 'bob', 'l', '2026-12', 'NaN', 5, 1)`,
 }

@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 
 	"github.com/google/uuid"
@@ -52,11 +53,17 @@ func (c *Client) While(in func() bool) *Client {
 const root = "/api/edge/boards"
 
 func (c *Client) send(ctx context.Context, method, path string, body, into any) error {
+	return c.ask(func(server joining.Server, token string) error {
+		return server.Send(ctx, method, root+path, token, body, into)
+	})
+}
+
+func (c *Client) ask(what func(server joining.Server, token string) error) error {
 	server, token, joined := c.at()
 	if !joined {
 		return ErrNoServer
 	}
-	err := server.Send(ctx, method, root+path, token, body, into)
+	err := what(server, token)
 	if errors.Is(err, joining.ErrNoSignIn) { // which is what it says of any address that it does not have
 		return ErrOld
 	}
@@ -136,6 +143,55 @@ func (c *Client) Move(ctx context.Context, board, task, after string) error {
 // Report says how a task stands that this computer works on.
 func (c *Client) Report(ctx context.Context, board, task string, stands teamboard.Standing) error {
 	return c.send(ctx, http.MethodPut, "/"+board+"/tasks/"+task+"/status", stands, nil)
+}
+
+// KeepFile gives a board a file under the ID that it has here.
+func (c *Client) KeepFile(ctx context.Context, board string, id uuid.UUID, name string, content []byte) (f teamboard.File, err error) {
+	about := url.Values{"id": {id.String()}, "name": {name}}
+	err = c.ask(func(server joining.Server, token string) error {
+		return server.SendFile(ctx, root+"/"+board+"/files?"+about.Encode(), token, content, &f)
+	})
+	return f, err
+}
+
+// OpenFile returns a file of a board, with its name.
+func (c *Client) OpenFile(ctx context.Context, board string, id uuid.UUID) (name string, content []byte, err error) {
+	err = c.ask(func(server joining.Server, token string) error {
+		var err error
+		name, content, err = server.FetchFile(ctx, root+"/"+board+"/files/"+id.String(), token)
+		return err
+	})
+	return name, content, err
+}
+
+// PutProject makes a project of a board, or changes one.
+func (c *Client) PutProject(ctx context.Context, board string, p teamboard.Project) (put teamboard.Project, err error) {
+	err = c.send(ctx, http.MethodPut, "/"+board+"/projects", p, &put)
+	return put, err
+}
+
+// Notes names the notes of a board.
+func (c *Client) Notes(ctx context.Context, board string) ([]teamboard.NoteVersion, error) {
+	var all teamboard.NoteVersions
+	err := c.send(ctx, http.MethodGet, "/"+board+"/notes", nil, &all)
+	return all.Notes, err
+}
+
+// Note returns a note of a board.
+func (c *Client) Note(ctx context.Context, board, id string) (n teamboard.Note, err error) {
+	err = c.send(ctx, http.MethodGet, "/"+board+"/notes/"+id, nil, &n)
+	return n, err
+}
+
+// PutNote shares a note on a board, or changes what one says.
+func (c *Client) PutNote(ctx context.Context, board, id string, change teamboard.NoteChange) (n teamboard.Note, err error) {
+	err = c.send(ctx, http.MethodPut, "/"+board+"/notes/"+id, change, &n)
+	return n, err
+}
+
+// TakeNoteBack ends that a note is shared.
+func (c *Client) TakeNoteBack(ctx context.Context, board, id string) error {
+	return c.send(ctx, http.MethodDelete, "/"+board+"/notes/"+id, nil, nil)
 }
 
 // A KeyError says that the key of a board could not be put into a repository, because its

@@ -245,6 +245,7 @@ func TestWhoDoesNotSeeABoardCanDoNothingWithIt(t *testing.T) {
 	each(t, func(b *team) {
 		id, ctx := b.write(b.ada, "Buy the competitor"), b.Context()
 		text := teamboard.TextChange{Text: teamboard.Text{Text: "Mine"}, Version: 1}
+		file, note := b.file("plan.txt", "Buy them"), b.share(b.ada, "Buy them")
 		for name, do := range map[string]func(c boards.Caller, board string) error{
 			"Look": func(c boards.Caller, board string) error { _, err := b.Look(ctx, c, board, 0); return err },
 			"Task": func(c boards.Caller, board string) error { _, err := b.Task(ctx, c, board, id); return err },
@@ -267,6 +268,22 @@ func TestWhoDoesNotSeeABoardCanDoNothingWithIt(t *testing.T) {
 			"HandOn":   func(c boards.Caller, board string) error { return b.HandOn(ctx, c, board, c.Person) },
 			"Renew":    func(c boards.Caller, board string) error { return b.Renew(ctx, c, board, keys) },
 			"TakeDown": func(c boards.Caller, board string) error { return b.TakeDown(ctx, c, board) },
+			"KeepFile": func(c boards.Caller, board string) error {
+				_, err := b.KeepFile(ctx, c, board, uuid.New(), "a.txt", []byte("a"))
+				return err
+			},
+			"OpenFile": func(c boards.Caller, board string) error { _, _, err := b.OpenFile(ctx, c, board, file.ID); return err },
+			"PutProject": func(c boards.Caller, board string) error {
+				_, err := b.PutProject(ctx, c, board, teamboard.Project{ID: "p1", Name: "Mine"})
+				return err
+			},
+			"Notes": func(c boards.Caller, board string) error { _, err := b.Notes(ctx, c, board); return err },
+			"Note":  func(c boards.Caller, board string) error { _, err := b.Note(ctx, c, board, note); return err },
+			"PutNote": func(c boards.Caller, board string) error {
+				_, err := b.PutNote(ctx, c, board, note, teamboard.NoteChange{Version: 1})
+				return err
+			},
+			"TakeNoteBack": func(c boards.Caller, board string) error { return b.TakeNoteBack(ctx, c, board, note) },
 		} {
 			b.Run(name, func(t *testing.T) {
 				if err := do(b.eve, b.board); !errors.Is(err, boards.ErrNotFound) {

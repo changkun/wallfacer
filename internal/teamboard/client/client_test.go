@@ -4,10 +4,13 @@
 package client_test
 
 import (
+	"bytes"
 	"errors"
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/boardkey"
 	"latere.ai/x/wallfacer/internal/coordinator"
@@ -180,5 +183,55 @@ func TestWhile(t *testing.T) {
 	in = false
 	if _, err := hers.List(t.Context()); !errors.Is(err, client.ErrNoServer) {
 		t.Errorf("err = %v", err)
+	}
+}
+
+// What goes with the tasks comes to the others as it was.
+func TestWhatGoesWithTheTasks(t *testing.T) {
+	team, ada := servertest.New(t)
+	bob := team.Add("Bob")
+	adas, bobs := ada.Computer(), bob.Computer()
+	at := func(c servertest.Computer) *client.Client {
+		return client.New(func() (joining.Server, string, bool) { return joining.Server(team.URL), c.Token, true })
+	}
+	id, ctx := team.Share("App", adas, bobs), t.Context()
+	hers, his := at(adas), at(bobs)
+
+	content := bytes.Repeat([]byte("\x00\xffa"), 6<<20) // more than another answer of a server may have
+	file := uuid.New()
+	if f := must(hers.KeepFile(ctx, id, file, "Größe & Form.bin", content))(t); f.ID != file || f.Size != int64(len(content)) || f.Type != "application/octet-stream" {
+		t.Errorf("the file is %+v", f)
+	}
+	if name, got, err := his.OpenFile(ctx, id, file); err != nil || name != "Größe & Form.bin" || !bytes.Equal(got, content) {
+		t.Errorf("he gets %d bytes of %q, %v", len(got), name, err)
+	}
+	if _, _, err := his.OpenFile(ctx, id, uuid.New()); !client.IsRefused(err, "not_found") {
+		t.Errorf("a file that is not there: %v", err)
+	}
+
+	p := must(hers.PutProject(ctx, id, teamboard.Project{ID: "p1", Name: "Search"}))(t)
+	if v := must(his.Look(ctx, id, 0))(t); len(v.Projects) != 1 || v.Projects[0].Name != "Search" || p.Version != 1 || v.NotesAt != 0 {
+		t.Errorf("he sees %+v", v)
+	}
+
+	note := uuid.NewString()
+	must(his.PutNote(ctx, id, note, teamboard.NoteChange{NoteText: teamboard.NoteText{Title: "Said", Text: "All"}}))(t)
+	if all := must(hers.Notes(ctx, id))(t); len(all) != 1 || all[0] != (teamboard.NoteVersion{ID: note, Version: 1}) {
+		t.Errorf("the notes are %+v", all)
+	}
+	if n := must(hers.Note(ctx, id, note))(t); n.Title != "Said" || n.SharedBy != bob.ID {
+		t.Errorf("the note is %+v", n)
+	}
+	ok(t, his.TakeNoteBack(ctx, id, note))
+	if all := must(hers.Notes(ctx, id))(t); len(all) != 0 {
+		t.Errorf("the notes are %+v", all)
+	}
+
+	team.Down(true)
+	if _, _, err := his.OpenFile(ctx, id, file); err == nil {
+		t.Error("the server is away, and it is no error")
+	}
+	if _, err := his.KeepFile(ctx, id, file, "a", nil); err == nil {
+		t.Error("the server is away, and it is no error")
 	}
 }

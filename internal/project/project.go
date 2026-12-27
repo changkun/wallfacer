@@ -174,12 +174,30 @@ func (f Folder) change(do func([]Project) ([]Project, error)) error {
 	return nil
 }
 
+// CheckName returns a name as a project has it, or [ErrName].
+func CheckName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || utf8.RuneCountInString(name) > maxName || strings.ContainsAny(name, "\r\n") {
+		return "", ErrName
+	}
+	return name, nil
+}
+
+// CheckGoal returns a goal as a project has it, or [ErrGoal].
+func CheckGoal(goal string) (string, error) {
+	goal = strings.TrimSpace(goal)
+	if utf8.RuneCountInString(goal) > maxGoal {
+		return "", ErrGoal
+	}
+	return goal, nil
+}
+
 // take changes the project, or says why one of all cannot become this.
 func (p *Project) take(c Change, all []Project) error {
 	if c.Name != nil {
-		name := strings.TrimSpace(*c.Name)
-		if name == "" || utf8.RuneCountInString(name) > maxName || strings.ContainsAny(name, "\r\n") {
-			return ErrName
+		name, err := CheckName(*c.Name)
+		if err != nil {
+			return err
 		}
 		if slices.ContainsFunc(all, func(o Project) bool { return o.ID != p.ID && strings.EqualFold(o.Name, name) }) {
 			return ErrTaken
@@ -187,9 +205,11 @@ func (p *Project) take(c Change, all []Project) error {
 		p.Name = name
 	}
 	if c.Goal != nil {
-		if p.Goal = strings.TrimSpace(*c.Goal); utf8.RuneCountInString(p.Goal) > maxGoal {
-			return ErrGoal
+		goal, err := CheckGoal(*c.Goal)
+		if err != nil {
+			return err
 		}
+		p.Goal = goal
 	}
 	switch {
 	case c.Closed == nil:

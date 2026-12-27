@@ -42,6 +42,10 @@ var (
 	ErrNoPlace   = errors.New("the task that another one was to follow is not in the backlog")
 	ErrCannotSee = errors.New("this person does not see the board")
 	ErrCircle    = errors.New("the tasks would wait for each other")
+	ErrProject   = errors.New("the name or the goal of the project cannot be")
+	ErrNote      = errors.New("the note is too long")
+	ErrOvertaken = errors.New("somebody has changed it since")
+	ErrNotShared = errors.New("somebody else has shared the note")
 )
 
 const (
@@ -57,6 +61,8 @@ const (
 
 	mostBoards       = 100
 	mostRepositories = 20
+	mostProjects     = 200   // of a board
+	mostNotes        = 5_000 // of a board
 )
 
 // never is when a task that is not over leaves the board.
@@ -99,7 +105,8 @@ type record struct {
 	Name     string    `db:"name"`
 	Owner    string    `db:"owner"`
 	Revision int64     `db:"revision"`
-	Renewed  time.Time `db:"renewed"` // when its keys were made
+	NotesAt  int64     `db:"notes_at"` // the revision at which a note changed last
+	Renewed  time.Time `db:"renewed"`  // when its keys were made
 	Created  time.Time `db:"created"`
 }
 
@@ -127,6 +134,14 @@ var (
 	readers      = tables.Table[reader]{Name: "board_readers"}
 	tasks        = tables.Table[task]{Name: "board_tasks"}
 	entries      = tables.Table[entry]{Name: "board_entries"}
+	projects     = tables.Table[project]{Name: "board_projects"}
+
+	// Two types for one table: the content of a file and the text of a note are only read when
+	// somebody wants to have them.
+	files        = tables.Table[file]{Name: "board_files"}
+	filesKept    = tables.Table[keptFile]{Name: "board_files"}
+	sharedNotes  = tables.Table[sharedNote]{Name: "board_notes"}
+	noteVersions = tables.Table[noteVersion]{Name: "board_notes"}
 )
 
 // A tx is what a view or a change of the boards works with, for one caller at one time.
@@ -265,7 +280,10 @@ func (b *Boards) Look(ctx context.Context, c Caller, id string, after int64) (te
 		if after > at.Revision { // it is of another database
 			after = 0
 		}
-		v.Revision, v.Whole = at.Revision, after == 0
+		v.Revision, v.NotesAt, v.Whole = at.Revision, at.NotesAt, after == 0
+		if v.Projects, err = t.projects(ctx, id); err != nil {
+			return err
+		}
 		changed, err := tasks.News(ctx, t, "board", id, after, t.now)
 		if err != nil {
 			return err
@@ -385,7 +403,7 @@ func (b *Boards) TakeDown(ctx context.Context, c Caller, id string) error {
 			return ErrNotOwner
 		}
 		return cmp.Or(
-			entries.Remove(ctx, t, "board", id), tasks.Remove(ctx, t, "board", id),
+			sharedNotes.Remove(ctx, t, "board", id), projects.Remove(ctx, t, "board", id), files.Remove(ctx, t, "board", id), entries.Remove(ctx, t, "board", id), tasks.Remove(ctx, t, "board", id),
 			readers.Remove(ctx, t, "board", id), repositories.Remove(ctx, t, "board", id),
 			boards.Remove(ctx, t, "id", id))
 	})

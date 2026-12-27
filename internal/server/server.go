@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 
+	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/joining"
 	"latere.ai/x/wallfacer/internal/live"
@@ -67,6 +68,8 @@ const largestBody = 64 << 10
 func (s *Server) Mount(mux *http.ServeMux) {
 	s.mount(mux, s.routes(), largestBody)
 	s.mount(mux, s.boardRoutes(), largestText)
+	s.mount(mux, s.forBoth(map[string]ofBoards{"POST /boards/{board}/files": s.keepFile}), attachment.MostBytes)
+	s.mount(mux, map[string]http.HandlerFunc{"PUT /api/edge/boards/{board}/notes/{note}": s.computer(s.putNote)}, largestNote)
 	mux.Handle("GET /api/live", until(s.open, live.Over(mux, s.fromOwnPage)))
 }
 

@@ -27,7 +27,7 @@ func TestWhatATaskSays(t *testing.T) {
 		wrote := teamboard.Text{Title: " Second \n one ", Text: " Do it \n", Criteria: " It is done ", Tags: []string{"ui", " ui", "", "api"}, Needs: []string{first, first}}
 		k, err := b.Write(ctx, b.bob, b.board, teamboard.NewTask{Text: wrote})
 		b.ok(err)
-		clean := teamboard.Text{Title: "Second one", Text: "Do it", Criteria: "It is done", Tags: []string{"ui", "api"}, Needs: []string{first}}
+		clean := teamboard.Text{Title: "Second one", Text: "Do it", Criteria: "It is done", Tags: []string{"ui", "api"}, Needs: []string{first}, Files: []teamboard.File{}}
 		d := b.task(k.ID)
 		if !reflect.DeepEqual(d.Wrote, clean) || d.Title != "Second one" || d.Reporter != b.bob.Person || d.Owner != "" || d.Status != "backlog" || d.Version != 1 || d.Since.IsZero() || !d.LastAt.IsZero() {
 			b.Errorf("the task is %+v", d)
@@ -400,6 +400,11 @@ func TestOneComputerCarriesATask(t *testing.T) {
 // nothing is half done.
 func TestTheStorageGoesAway(t *testing.T) {
 	for name, do := range steps {
-		t.Run(name, func(t *testing.T) { goesAway(t, do) })
+		t.Run(name, func(t *testing.T) {
+			goesAway(t, func(b *team) func() error {
+				first, second := b.write(b.ada, "First"), b.write(b.ada, "Second")
+				return func() error { return do(b, first, second) }
+			})
+		})
 	}
 }
