@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"latere.ai/x/pkg/otel"
 
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/joining"
@@ -166,7 +167,7 @@ func (m Member) Ask(method, path string, body, into any) int {
 	req, err := http.NewRequestWithContext(t.Context(), method, m.team.URL+"/api/o/"+m.team.org+path, bytes.NewReader(text))
 	m.team.ok(err)
 	req.AddCookie(&http.Cookie{Name: "wallfacer_session", Value: m.session})
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := otel.HTTPClient().Do(req)
 	m.team.ok(err)
 	defer func() { _ = resp.Body.Close() }()
 	answer, err := io.ReadAll(resp.Body)
