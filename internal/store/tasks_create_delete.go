@@ -41,7 +41,7 @@ type TaskCreateOptions struct {
 	Prompt         string
 	Files          []attachment.Source // the task takes them into its folder
 	Criteria       string
-	Timeout        int
+	Budget         Budget
 	MountWorktrees bool
 	Kind           TaskKind
 	// FlowID is the slug of the flow this task runs against. Empty means
@@ -50,8 +50,6 @@ type TaskCreateOptions struct {
 	Tags               []string
 	Sandbox            harness.ID
 	SandboxByActivity  map[SandboxActivity]harness.ID
-	MaxCostUSD         float64
-	MaxInputTokens     int
 	ScheduledAt        *time.Time
 	DependsOn          []string
 	SpecSourcePath     string
@@ -197,7 +195,7 @@ func newTask(opts TaskCreateOptions) *Task {
 		Criteria:        opts.Criteria,
 		Status:          TaskStatusBacklog,
 		Turns:           0,
-		Timeout:         clampTimeout(opts.Timeout),
+		Budget:          opts.Budget,
 		MountWorktrees:  opts.MountWorktrees,
 		Kind:            opts.Kind,
 		FlowID:          opts.FlowID,
@@ -235,14 +233,6 @@ func newTask(opts TaskCreateOptions) *Task {
 	if len(opts.SandboxByActivity) > 0 {
 		task.SandboxByActivity = normalizeSandboxByActivity(opts.SandboxByActivity)
 	}
-
-	// Budget limits: clamp negatives to 0 (0 means unlimited).
-	if opts.MaxCostUSD < 0 {
-		task.MaxCostUSD = 0
-	} else {
-		task.MaxCostUSD = opts.MaxCostUSD
-	}
-	task.MaxInputTokens = max(opts.MaxInputTokens, 0)
 
 	// ScheduledAt: copy to avoid aliasing the caller's pointer.
 	if opts.ScheduledAt != nil {

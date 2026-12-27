@@ -129,12 +129,12 @@ func TestEdge_HowATurnEnds(t *testing.T) {
 			status: store.TaskStatusWaiting, launches: "claude codex", event: "so OpenAI takes over",
 		},
 		{
-			name: "cost budget used up", opts: store.TaskCreateOptions{MaxCostUSD: 0.1}, replies: []reply{ends("part", "max_tokens", false)},
-			status: store.TaskStatusWaiting, category: store.FailureCategoryBudget, launches: "claude", event: "The cost limit of ",
+			name: "cut off beyond its cost", opts: store.TaskCreateOptions{Budget: store.Budget{CostUSD: 0.1}},
+			replies: []reply{ends("part", "max_tokens", false), says("done")}, status: store.TaskStatusWaiting, launches: "claude claude",
 		},
 		{
-			name: "token budget used up", opts: store.TaskCreateOptions{MaxInputTokens: 5}, replies: []reply{ends("part", "max_tokens", false)},
-			status: store.TaskStatusWaiting, category: store.FailureCategoryBudget, launches: "claude", event: "input tokens is reached",
+			name: "cut off beyond its tokens", opts: store.TaskCreateOptions{Budget: store.Budget{Tokens: 5}},
+			replies: []reply{ends("part", "max_tokens", false), says("done")}, status: store.TaskStatusWaiting, launches: "claude claude",
 		},
 		{
 			name: "agent error", replies: []reply{ends("broken", "end_turn", true)},
@@ -160,7 +160,7 @@ func TestEdge_HowATurnEnds(t *testing.T) {
 			if task.Status != tc.status {
 				t.Fatalf("status = %s, want %s; result %q", task.Status, tc.status, text(task.Result))
 			}
-			if tc.category != "" && task.FailureCategory != tc.category {
+			if task.FailureCategory != tc.category {
 				t.Errorf("category = %q, want %q", task.FailureCategory, tc.category)
 			}
 			ran := b.taskLaunches()
@@ -201,7 +201,7 @@ func TestEdge_CrashIsOnRecord(t *testing.T) {
 }
 
 // TestEdge_TestRunKeepsTheWork checks a verification: its verdict is stored,
-// also when it spent the rest of the budget, and the answer and the session of
+// also when the budget is used up, and the answer and the session of
 // the implementation stay, also when the verification itself fails. The task
 // waits in every case. A verification that gave no answer has no verdict, and
 // feedback for the implementation comes only from one that found something.
@@ -210,24 +210,23 @@ func TestEdge_TestRunKeepsTheWork(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		reply    reply
-		budget   float64
+		next     reply // of an agent that was cut off
 		verdict  string
 		feedback string // empty: none
-		event    string // among the errors, or the budget's
+		event    string // among the errors
 	}{
 		{name: "pass", reply: says("all good\n\n**PASS**"), verdict: "pass"},
 		{name: "fail", reply: says("the sum is wrong\n\n**FAIL**"), verdict: "fail", feedback: "the sum is wrong"},
 		{name: "no verdict counts as a failure", reply: says("I looked at it"), verdict: "fail", feedback: "I looked at it"},
-		{name: "pass at the end of the budget", reply: says("**PASS**"), budget: 0.001, verdict: "pass"},
-		{name: "cut off at the end of the budget", reply: ends("half", "max_tokens", false), budget: 0.001, verdict: "unknown", event: "The cost limit of "},
+		{name: "cut off", reply: ends("half", "max_tokens", false), next: says("**PASS**"), verdict: "pass"},
 		{name: "crash", reply: reply{Stdout: started, Stderr: "segfault", Exit: 3}, verdict: "unknown", event: "segfault"},
 		{name: "agent error", reply: ends("not signed in", "", true), verdict: "unknown", event: "not signed in"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
-			b := newBench(t, []string{t.TempDir()}, taskRules(tc.reply))
-			task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{MaxCostUSD: tc.budget})
+			b := newBench(t, []string{t.TempDir()}, taskRules(tc.reply, tc.next))
+			task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Budget: store.Budget{CostUSD: 0.001}})
 			if err := b.store.UpdateTaskResult(ctx, task.ID, "implemented", "impl-session", "end_turn", 0); err != nil {
 				t.Fatal(err)
 			}

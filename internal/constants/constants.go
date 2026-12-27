@@ -9,9 +9,6 @@ import "time"
 // Timeouts
 // ---------------------------------------------------------------------------
 
-// DefaultTaskTimeout is the default timeout for task execution.
-const DefaultTaskTimeout = 60 * time.Minute
-
 // AgentSilence is how long an agent may print nothing. One that hangs would keep its task
 // in progress for good. A build or a test that an agent waits for is over long before.
 const AgentSilence = 2 * time.Hour
@@ -236,7 +233,7 @@ const DefaultTombstoneRetentionDays = 7
 // ---------------------------------------------------------------------------
 
 // CurrentTaskSchemaVersion is the on-disk schema version for task.json.
-const CurrentTaskSchemaVersion = 5
+const CurrentTaskSchemaVersion = 6
 
 // DefaultRetryHistoryLimit, DefaultRefineSessionsLimit, and
 // DefaultPromptHistoryLimit cap the number of entries persisted for the three

@@ -5,7 +5,6 @@ package runner
 
 import (
 	"context"
-	"encoding/json/v2"
 	"os"
 	"path/filepath"
 	"slices"
@@ -18,8 +17,6 @@ import (
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // setupRunnerWithCmd creates a Store and Runner for testing with a custom
@@ -1288,122 +1285,6 @@ func TestSyncWorktreesConflictKeepsUncommittedChanges(t *testing.T) {
 	}
 	if status := gitRun(t, worktreePath, "status", "--porcelain"); status != "?? wip.txt" {
 		t.Errorf("status = %q, want the file uncommitted and nothing else", status)
-	}
-}
-
-// TestRunBudgetCostExceededTransitionsToWaiting verifies that when a task's
-// accumulated cost exceeds MaxCostUSD after a turn, the runner transitions it
-// to "waiting" and inserts a system event with budget_exceeded:true.
-func TestRunBudgetCostExceededTransitionsToWaiting(t *testing.T) {
-	t.Parallel()
-	repo := NewRepo(t)
-	// endTurnOutput reports total_cost_usd=0.001; set MaxCostUSD=0.0005 so
-	// a single turn already exceeds the budget.
-	cmd := fakeCmdScript(t, endTurnOutput, 0)
-	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Budget cost exceeded test"})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// Set a tiny cost budget that will be exceeded by the first turn.
-	maxCost := 0.0005
-	if err := s.EditTask(ctx, task.ID, store.TaskEdit{Limits: store.TaskLimits{MaxCostUSD: &maxCost}}); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
-	r.Run(task.ID)
-
-	updated2, err := s.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if updated2.Status != "waiting" {
-		t.Fatalf("expected status=waiting when cost budget exceeded, got %q", updated2.Status)
-	}
-
-	// Verify a system event with budget_exceeded:true was inserted.
-	events, err := s.GetEvents(ctx, task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	foundBudgetEvent := false
-	for _, ev := range events {
-		if ev.EventType == "system" {
-			var data map[string]any
-			if jsonErr := json.Unmarshal(ev.Data, &data, jsonopt.Read); jsonErr == nil {
-				if exceeded, ok := data["budget_exceeded"]; ok && exceeded == true {
-					foundBudgetEvent = true
-					break
-				}
-			}
-		}
-	}
-	if !foundBudgetEvent {
-		t.Fatal("expected a system event with budget_exceeded:true when cost budget is exceeded")
-	}
-}
-
-// TestRunBudgetTokensExceededTransitionsToWaiting verifies that when a task's
-// accumulated input tokens exceed MaxInputTokens after a turn, the runner
-// transitions it to "waiting" with the correct system event.
-func TestRunBudgetTokensExceededTransitionsToWaiting(t *testing.T) {
-	t.Parallel()
-	repo := NewRepo(t)
-	// Use a usage output that reports non-zero input tokens.
-	usageOutput := `{"result":"done","session_id":"s1","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.001,"usage":{"input_tokens":100,"output_tokens":50}}`
-	cmd := fakeCmdScript(t, usageOutput, 0)
-	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Budget tokens exceeded test"})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// Set a tiny token budget (1 token) that will be exceeded by any real turn.
-	maxTokens := 1
-	if err := s.EditTask(ctx, task.ID, store.TaskEdit{Limits: store.TaskLimits{MaxInputTokens: &maxTokens}}); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
-	r.Run(task.ID)
-
-	updated2, err := s.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if updated2.Status != "waiting" {
-		t.Fatalf("expected status=waiting when token budget exceeded, got %q", updated2.Status)
-	}
-
-	// Verify a system event with budget_exceeded:true was inserted.
-	events, err := s.GetEvents(ctx, task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	foundBudgetEvent := false
-	for _, ev := range events {
-		if ev.EventType == "system" {
-			var data map[string]any
-			if jsonErr := json.Unmarshal(ev.Data, &data, jsonopt.Read); jsonErr == nil {
-				if exceeded, ok := data["budget_exceeded"]; ok && exceeded == true {
-					foundBudgetEvent = true
-					break
-				}
-			}
-		}
-	}
-	if !foundBudgetEvent {
-		t.Fatal("expected a system event with budget_exceeded:true when token budget is exceeded")
 	}
 }
 

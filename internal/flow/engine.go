@@ -62,7 +62,7 @@ func Execute(ctx context.Context, f Flow, prompt string, crew Crew) error {
 		if err := g.Wait(); err != nil {
 			return err
 		}
-		// An optional step may have failed because the time was up.
+		// An optional step may have failed because the server stops.
 		if err := ctx.Err(); err != nil {
 			return err
 		}

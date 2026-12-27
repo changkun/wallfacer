@@ -49,21 +49,6 @@ func TestMigrateTaskJSON_MissingStatus_DefaultsToBacklog(t *testing.T) {
 	}
 }
 
-func TestMigrateTaskJSON_MissingTimeout_DefaultsToClamp(t *testing.T) {
-	raw := buildMinimalTaskJSON(t, nil) // no timeout field
-
-	task, changed, err := migrateTaskJSON(raw, time.Now())
-	if err != nil {
-		t.Fatalf("migrateTaskJSON: %v", err)
-	}
-	if !changed {
-		t.Error("expected changed=true when timeout was 0")
-	}
-	if task.Timeout == 0 {
-		t.Error("expected non-zero timeout after migration")
-	}
-}
-
 func TestMigrateTaskJSON_MissingCreatedAt_UsesFileModTime(t *testing.T) {
 	raw := buildMinimalTaskJSON(t, nil)
 	modTime := time.Unix(1700000000, 0).UTC()
@@ -279,7 +264,6 @@ func TestMigrateTaskJSON_NoChangesWhenAlreadyCurrent(t *testing.T) {
 	now := time.Now().UTC()
 	raw := buildMinimalTaskJSON(t, map[string]any{
 		"status":         string(TaskStatusBacklog),
-		"timeout":        60,
 		"created_at":     now,
 		"updated_at":     now,
 		"sandbox":        string(harness.Claude),

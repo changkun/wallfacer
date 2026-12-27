@@ -17,7 +17,7 @@ type agentBinding struct {
 	// Activity selects the harness settings that apply, and names the use of
 	// tokens in the task's accounts.
 	Activity store.SandboxActivity
-	// Timeout ends a single run. A role without one runs as long as its task may.
+	// Timeout ends a single run. A role without one runs until it is done.
 	Timeout time.Duration
 	// Workspace is set for a role that works in the task's folders. The others
 	// only read their prompt.

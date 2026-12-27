@@ -4,7 +4,6 @@
 package runner
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"testing"
@@ -20,7 +19,6 @@ func TestClassifyFailure(t *testing.T) {
 		err  error
 		want store.FailureCategory
 	}{
-		{context.DeadlineExceeded, store.FailureCategoryTimeout},
 		{&agentError{text: "exit status 1"}, store.FailureCategoryAgentError},
 		{&exitError{code: 3}, store.FailureCategoryContainerCrash},
 		{errEmptyOutput, store.FailureCategoryContainerCrash},

@@ -25,9 +25,8 @@ import (
 // result. It is the [flow.Crew] of the run.
 type stepsRun struct {
 	*taskRun
-	scratch string   // the empty folder of the agents that ask for none
-	spent   *overrun // the budget that is used up, once it is
-	history error    // the commits could not be recorded
+	scratch string // the empty folder of the agents that ask for none
+	history error  // the commits could not be recorded
 
 	mu     sync.Mutex // guards what follows, and the turns, while steps run
 	ended  map[string]stepEnd
@@ -42,9 +41,6 @@ type stepEnd struct {
 	// is the one that a conflict in the commit is resolved in.
 	works bool
 }
-
-// errOverBudget ends a run whose task has spent its limit.
-var errOverBudget = errors.New("the budget of the task is used up")
 
 // runSteps runs the agents of a flow with a fixed sequence, in the task's
 // worktrees, and hands the task to its user. Feedback, a retry and a conflict
@@ -68,14 +64,9 @@ func (x *taskRun) runSteps(ctx context.Context) {
 	if err != nil && run.history == nil {
 		run.history = run.keep(ctx) // of a stage that did not come to its end
 	}
-	if _, reported := errors.AsType[*agentError](err); reported && run.spent == nil {
-		run.spent = x.overBudget()
-	}
 	switch {
 	case run.history != nil:
 		x.r.failTask(x.taskRecord, commitHistoryFailure(run.history))
-	case run.spent != nil:
-		x.pauseForBudget(run.spent)
 	case x.brokeOff(err):
 		x.breakOff(nil, err)
 	case err != nil:
@@ -108,7 +99,7 @@ func (x *stepsRun) RunStep(ctx context.Context, step flow.Step, prompt string) (
 		if err != nil {
 			return "", err
 		}
-		if !cut(out) || out.SessionID == "" || x.overBudget() != nil {
+		if !cut(out) || out.SessionID == "" {
 			return out.Answer, nil
 		}
 		if out.StopReason == "max_tokens" {
@@ -184,7 +175,7 @@ func (x *stepsRun) launch(ctx context.Context, role AgentRole, prompt, session s
 }
 
 // StageDone keeps what the steps of a stage did, and ends the run when the task
-// is cancelled or has spent its limit.
+// is cancelled or a step broke off.
 func (x *stepsRun) StageDone() error {
 	if x.history = x.keep(x.ctx); x.history != nil {
 		return x.history
@@ -194,9 +185,6 @@ func (x *stepsRun) StageDone() error {
 	}
 	if x.broken != nil {
 		return x.broken // also when the step was optional
-	}
-	if x.spent = x.overBudget(); x.spent != nil {
-		return errOverBudget
 	}
 	return nil
 }

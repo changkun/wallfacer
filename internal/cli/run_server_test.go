@@ -509,7 +509,7 @@ func TestCommand_RunRefusesLargeRequests(t *testing.T) {
 // createTask creates a task in the workspace with this address and returns its id.
 func (s *liveServer) createTask(t *testing.T, in string) string {
 	t.Helper()
-	resp, body := s.do(t, http.MethodPost, in+"/tasks", `{"prompt":"p","timeout":5}`)
+	resp, body := s.do(t, http.MethodPost, in+"/tasks", `{"prompt":"p"}`)
 	var task struct {
 		ID string `json:"id"`
 	}

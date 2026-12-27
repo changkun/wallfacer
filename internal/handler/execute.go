@@ -64,8 +64,6 @@ var (
 		"This works only for a task that waits for you or has failed. Look at its present state.")
 	failTaskWithoutSession = newFailure(http.StatusConflict, "task_without_session",
 		"The agent left no conversation that could go on. Send feedback, or retry the task.")
-	failTaskBudgetSpent = newFailure(http.StatusConflict, "task_budget_spent",
-		"The task has used up its limit, so it would stop again at once. Raise the limit, then resume it.")
 	failTaskWithoutWorktrees = newFailure(http.StatusConflict, "task_without_worktrees",
 		"This task has no working copy yet, so there is nothing to update.")
 	failReviewNeedsSession = newFailure(http.StatusConflict, "task_review_needs_session",
@@ -257,16 +255,8 @@ func (b *Board) cascadeCancelRoutineChildren(ctx context.Context, routineID uuid
 }
 
 // ResumeTask has the agent of a task that stopped go on in the conversation that
-// it had, with a new time limit if there is one.
+// it had.
 func (b *Board) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	// Body is optional — empty body is accepted; present body is decoded strictly.
-	req, ok := decodeOptionalBody[struct {
-		Timeout *int `json:"timeout"`
-	}](w, r)
-	if !ok {
-		return
-	}
-
 	s := b.store
 
 	promoteMu.Lock()
@@ -283,19 +273,6 @@ func (b *Board) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	if value(task.SessionID) == "" {
 		fail(w, r, failTaskWithoutSession, nil)
 		return
-	}
-	if task.CostSpent() || task.TokensSpent() {
-		failWith(w, r, failTaskBudgetSpent, nil, map[string]any{
-			"cost_usd": task.Usage.CostUSD, "max_cost_usd": task.MaxCostUSD,
-			"input_tokens": task.Usage.AllInputTokens(), "max_input_tokens": task.MaxInputTokens,
-		})
-		return
-	}
-	if req.Timeout != nil {
-		if err := s.SetTaskTimeout(r.Context(), id, *req.Timeout); err != nil {
-			fail(w, r, failTaskNotSaved, err)
-			return
-		}
 	}
 	b.say(w, r, s, id, "Continue where you stopped.")
 }

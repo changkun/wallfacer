@@ -53,16 +53,13 @@ func (r *Runner) SyncWorktrees(taskID uuid.UUID, prevStatus store.TaskStatus) {
 		logger.Runner.Error("sync: get task", "task", taskID, "error", err)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.shutdownCtx, taskTimeout(task))
-	defer cancel()
-
 	repos := slices.Sorted(maps.Keys(task.WorktreePaths))
 	for i, repo := range repos {
 		if r.isCancelled(taskID) {
 			x.leave(back)
 			return
 		}
-		err := x.syncRepo(ctx, task, repo)
+		err := x.syncRepo(r.shutdownCtx, task, repo)
 		conflict, isConflict := errors.AsType[*toAgent](err)
 		switch {
 		case err == nil:

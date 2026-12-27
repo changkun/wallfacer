@@ -303,7 +303,7 @@ func TestCreateTask_DeprecatedWrapper(t *testing.T) {
 	s := newTestStore(t)
 	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
 		Prompt:         "test prompt",
-		Timeout:        10,
+		Budget:         Budget{Minutes: 10},
 		MountWorktrees: true,
 		Kind:           TaskKindTask,
 		Tags:           []string{"tag1"},
@@ -314,8 +314,8 @@ func TestCreateTask_DeprecatedWrapper(t *testing.T) {
 	if task.Prompt != "test prompt" {
 		t.Errorf("Prompt = %q, want %q", task.Prompt, "test prompt")
 	}
-	if task.Timeout != 10 {
-		t.Errorf("Timeout = %d, want 10", task.Timeout)
+	if task.Budget != (Budget{Minutes: 10}) {
+		t.Errorf("Budget = %+v, want 10 minutes", task.Budget)
 	}
 	if !task.MountWorktrees {
 		t.Error("expected MountWorktrees=true")
@@ -500,24 +500,6 @@ func TestPurgeExpiredTombstones_InvalidTombstoneJSON(t *testing.T) {
 
 // --- CreateTaskWithOptions: edge cases ---
 
-func TestCreateTaskWithOptions_NegativeBudgets(t *testing.T) {
-	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
-		Prompt:         "neg budget",
-		MaxCostUSD:     -5.0,
-		MaxInputTokens: -100,
-	})
-	if err != nil {
-		t.Fatalf("CreateTaskWithOptions: %v", err)
-	}
-	if task.MaxCostUSD != 0 {
-		t.Errorf("MaxCostUSD = %v, want 0", task.MaxCostUSD)
-	}
-	if task.MaxInputTokens != 0 {
-		t.Errorf("MaxInputTokens = %d, want 0", task.MaxInputTokens)
-	}
-}
-
 func TestCreateTaskWithOptions_PreAssignedID(t *testing.T) {
 	s := newTestStore(t)
 	preID := uuid.New()
@@ -543,8 +525,7 @@ func TestCreateTaskWithOptions_WithAllOptionalFields(t *testing.T) {
 		Tags:               []string{"tag1", "tag2"},
 		Sandbox:            harness.Claude,
 		SandboxByActivity:  map[SandboxActivity]harness.ID{SandboxActivityImplementation: harness.Claude},
-		MaxCostUSD:         10.0,
-		MaxInputTokens:     50000,
+		Budget:             Budget{CostUSD: 10, Tokens: 50000},
 		ScheduledAt:        &scheduled,
 		DependsOn:          []string{uuid.New().String()},
 		ModelOverride:      "  claude-opus-4-5  ",

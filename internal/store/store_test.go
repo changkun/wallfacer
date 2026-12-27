@@ -124,7 +124,7 @@ func TestPersistence_FullRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := newTestFileStore(t, dir)
 
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "round trip prompt", Timeout: 15})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "round trip prompt", Budget: Budget{Minutes: 15}})
 	_ = s.UpdateTaskStatus(bg(), task.ID, "in_progress")
 	_ = s.UpdateTaskTitle(bg(), task.ID, "Round Trip Title")
 	_ = s.AccumulateSubAgentUsage(bg(), task.ID, SandboxActivityImplementation, TaskUsage{InputTokens: 100, CostUSD: 0.5})
@@ -150,8 +150,8 @@ func TestPersistence_FullRoundTrip(t *testing.T) {
 	if got.Title != "Round Trip Title" {
 		t.Errorf("Title = %q", got.Title)
 	}
-	if got.Timeout != 15 {
-		t.Errorf("Timeout = %d", got.Timeout)
+	if got.Budget != (Budget{Minutes: 15}) {
+		t.Errorf("Budget = %+v", got.Budget)
 	}
 	if got.Usage.InputTokens != 100 {
 		t.Errorf("InputTokens = %d", got.Usage.InputTokens)
@@ -354,9 +354,6 @@ func TestMigrateTaskJSON_LegacyNoSchemaVersion(t *testing.T) {
 	if task.Status != TaskStatusBacklog {
 		t.Errorf("Status = %q, want %q", task.Status, TaskStatusBacklog)
 	}
-	if task.Timeout != 60 {
-		t.Errorf("Timeout = %d, want 60 (default)", task.Timeout)
-	}
 	if !task.CreatedAt.Equal(modTime) {
 		t.Errorf("CreatedAt = %v, want %v (file mod time)", task.CreatedAt, modTime)
 	}
@@ -493,9 +490,6 @@ func TestLoadAll_MigratesLegacyJSON(t *testing.T) {
 	}
 	if task.Status != TaskStatusBacklog {
 		t.Errorf("Status = %q, want %q", task.Status, TaskStatusBacklog)
-	}
-	if task.Timeout != 60 {
-		t.Errorf("Timeout = %d, want 60", task.Timeout)
 	}
 	if task.SchemaVersion != constants.CurrentTaskSchemaVersion {
 		t.Errorf("in-memory SchemaVersion = %d, want %d", task.SchemaVersion, constants.CurrentTaskSchemaVersion)

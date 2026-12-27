@@ -311,7 +311,6 @@ func (b *bench) addTask(status store.TaskStatus, opts store.TaskCreateOptions) *
 	if opts.Prompt == "" {
 		opts.Prompt = "do the work"
 	}
-	opts.Timeout = 5
 	task, err := b.store.CreateTaskWithOptions(context.Background(), opts)
 	if err != nil {
 		b.t.Fatal(err)

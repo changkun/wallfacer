@@ -53,13 +53,13 @@ func TestEditTask(t *testing.T) {
 		Prompt: new("new"), Criteria: new(""), Model: new(" opus "), Sandbox: new(harness.ID(" codex ")),
 		SandboxByActivity: &routes, CustomPassPatterns: []string{"ok"}, FreshStart: new(true), MountWorktrees: new(false),
 		Schedule: &store.Schedule{At: &at},
-		Limits:   store.TaskLimits{Timeout: new(9999), MaxCostUSD: new(1.5), MaxInputTokens: new(100)},
+		Budget:   &store.Budget{Minutes: 9999, CostUSD: 1.5, Tokens: 100},
 	})
 	want := *created
 	want.Prompt, want.Criteria, want.ModelOverride, want.Sandbox = "new", "", new("opus"), harness.Codex
 	want.SandboxByActivity, want.CustomPassPatterns = routes, []string{"ok"}
 	want.FreshStart, want.MountWorktrees, want.ScheduledAt = true, false, &at
-	want.Timeout, want.MaxCostUSD, want.MaxInputTokens = 1440, 1.5, 100
+	want.Budget = store.Budget{Minutes: 9999, CostUSD: 1.5, Tokens: 100}
 	want.UpdatedAt, want.CreatedAt = got.UpdatedAt, got.CreatedAt
 	if !got.ScheduledAt.Equal(at) {
 		t.Errorf("starts at %v, want %v", got.ScheduledAt, at)

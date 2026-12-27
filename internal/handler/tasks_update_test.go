@@ -32,7 +32,7 @@ func TestTaskChange_ArchiveAndRestoreStandAlone(t *testing.T) {
 			t.Errorf("task = archived %v, %s, %q, tags %v; want archived %v and the rest as it was", got.Archived, got.Status, got.Prompt, got.Tags, archived)
 		}
 	}
-	wantReply(t, a.patch(id, `{"archived":true,"timeout":-1}`), http.StatusUnprocessableEntity, "task_setting_out_of_range")
+	wantReply(t, a.patch(id, `{"archived":true,"budget":{"minutes":-1}}`), http.StatusUnprocessableEntity, "task_setting_out_of_range")
 	untouched(false)
 	wantReply(t, a.patch(id, `{"archived":true`+more), http.StatusOK, `"archived":true`)
 	untouched(true)

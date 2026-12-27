@@ -13,16 +13,16 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-const completeTask = `"prompt":"build it","criteria":"it runs","timeout":90,"model":"opus",
-	"sandbox":"claude","sandbox_by_activity":{"testing":"claude"},"max_cost_usd":2.5,"max_input_tokens":1000,
+const completeTask = `"prompt":"build it","criteria":"it runs","model":"opus",
+	"sandbox":"claude","sandbox_by_activity":{"testing":"claude"},"budget":{"minutes":90,"cost_usd":2.5,"tokens":1000},
 	"custom_pass_patterns":["ok$"],"custom_fail_patterns":["bad$"],"flow":"implement","tags":["x"]`
 
 func wantCompleteTask(t *testing.T, got *store.Task, dependsOn string) {
 	t.Helper()
-	if got.Prompt != "build it" || got.Criteria != "it runs" || got.Timeout != 90 || got.ModelOverride == nil ||
+	if got.Prompt != "build it" || got.Criteria != "it runs" || got.ModelOverride == nil ||
 		*got.ModelOverride != "opus" || got.Sandbox != harness.Claude ||
 		got.SandboxByActivity[store.SandboxActivityTesting] != harness.Claude ||
-		got.MaxCostUSD != 2.5 || got.MaxInputTokens != 1000 || got.FlowID != "implement" ||
+		got.Budget != (store.Budget{Minutes: 90, CostUSD: 2.5, Tokens: 1000}) || got.FlowID != "implement" ||
 		!slices.Equal(got.CustomPassPatterns, []string{"ok$"}) || !slices.Equal(got.CustomFailPatterns, []string{"bad$"}) ||
 		!slices.Equal(got.Tags, []string{"x"}) || !slices.Equal(got.DependsOn, []string{dependsOn}) {
 		t.Errorf("created %+v, want everything that was asked for", got)
@@ -59,10 +59,10 @@ func TestTaskRequest_EverySettingIsChecked(t *testing.T) {
 		status int
 		code   string
 	}{
-		"time below zero":      {`"timeout":-1`, http.StatusUnprocessableEntity, "task_setting_out_of_range"},
-		"time over a day":      {`"timeout":1441`, http.StatusUnprocessableEntity, "task_setting_out_of_range"},
-		"negative cost":        {`"max_cost_usd":-0.5`, http.StatusUnprocessableEntity, "task_setting_out_of_range"},
-		"negative tokens":      {`"max_input_tokens":-1`, http.StatusUnprocessableEntity, "task_setting_out_of_range"},
+		"time below zero":      {`"budget":{"minutes":-1}`, http.StatusUnprocessableEntity, "task_setting_out_of_range"},
+		"a limit":              {`"timeout":30`, http.StatusBadRequest, "invalid_body"},
+		"negative cost":        {`"budget":{"cost_usd":-0.5}`, http.StatusUnprocessableEntity, "task_setting_out_of_range"},
+		"negative tokens":      {`"budget":{"tokens":-1}`, http.StatusUnprocessableEntity, "task_setting_out_of_range"},
 		"unknown agent":        {`"sandbox":"none"`, http.StatusUnprocessableEntity, "task_harness_unknown"},
 		"unknown activity":     {`"sandbox_by_activity":{"cooking":"claude"}`, http.StatusUnprocessableEntity, "task_harness_unknown"},
 		"unreadable pattern":   {`"custom_fail_patterns":["("]`, http.StatusBadRequest, "task_pattern_invalid"},

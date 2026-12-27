@@ -334,7 +334,7 @@ func TestRoutineRequest_SettingsReachTheTasks(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
 	const settings = `"title":"Links","criteria":"none is broken","model":"opus","sandbox":"claude",` +
-		`"max_cost_usd":3,"max_input_tokens":2000,"timeout":15`
+		`"budget":{"minutes":15,"cost_usd":3,"tokens":2000}`
 	rec := a.do(http.MethodPost, "/routines", `{"prompt":"check links","interval_minutes":30,"flow":"x",`+settings+`}`)
 	wantReply(t, rec, http.StatusBadRequest, `"invalid_body"`)
 	rec = a.do(http.MethodPost, "/routines", `{"prompt":"check links","interval_minutes":30,`+settings+`}`)
@@ -353,11 +353,11 @@ func TestRoutineRequest_SettingsReachTheTasks(t *testing.T) {
 	tasks := a.s.ListTasksByStatus(t.Context(), store.TaskStatusInProgress)
 	got := tasks[0]
 	if got.Title != "Links" || got.Criteria != "none is broken" || got.ModelOverride == nil || *got.ModelOverride != "opus" ||
-		got.Sandbox != harness.Claude || got.MaxCostUSD != 3 || got.MaxInputTokens != 2000 || got.Timeout != 15 {
+		got.Sandbox != harness.Claude || got.Budget != (store.Budget{Minutes: 15, CostUSD: 3, Tokens: 2000}) {
 		t.Errorf("the task is %+v, want the settings of the routine", got)
 	}
 
-	for _, body := range []string{`"timeout":-5`, `"max_cost_usd":-1`, `"sandbox":"none"`} {
+	for _, body := range []string{`"budget":{"minutes":-5}`, `"budget":{"cost_usd":-1}`, `"sandbox":"none"`} {
 		wantReply(t, a.do(http.MethodPost, "/routines", `{"prompt":"x","interval_minutes":30,`+body+`}`),
 			http.StatusUnprocessableEntity, `"task_`)
 	}
@@ -371,17 +371,17 @@ func TestRoutineRequest_Change(t *testing.T) {
 	wantReply(t, rec, http.StatusCreated, "")
 	path := "/routines/" + decode[routineReply](t, rec).ID
 
-	rec = a.do(http.MethodPatch, path, `{"title":" Links ","prompt":"check all links","timeout":20,"max_cost_usd":3}`)
+	rec = a.do(http.MethodPatch, path, `{"title":" Links ","prompt":"check all links","budget":{"minutes":20,"cost_usd":3}}`)
 	wantReply(t, rec, http.StatusOK, `"title":"Links"`)
 	got := decode[store.Task](t, rec)
-	if got.Prompt != "check all links" || got.Criteria != "all answer" || got.Timeout != 20 || got.MaxCostUSD != 3 || got.RoutineIntervalSeconds != 1800 {
+	if got.Prompt != "check all links" || got.Criteria != "all answer" || got.Budget != (store.Budget{Minutes: 20, CostUSD: 3}) || got.RoutineIntervalSeconds != 1800 {
 		t.Errorf("routine = %+v, want the four changes and the rest as before", got)
 	}
 
 	for body, code := range map[string]string{
-		`{"prompt":" "}`:          "routine_prompt_missing",
-		`{"timeout":-1}`:          "task_setting_out_of_range",
-		`{"interval_minutes":10}`: "invalid_body",
+		`{"prompt":" "}`:           "routine_prompt_missing",
+		`{"budget":{"tokens":-1}}`: "task_setting_out_of_range",
+		`{"interval_minutes":10}`:  "invalid_body",
 	} {
 		rec := a.do(http.MethodPatch, path, body)
 		if rec.Code/100 != 4 || !strings.Contains(rec.Body.String(), code) {

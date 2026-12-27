@@ -130,7 +130,7 @@ func TestFireRoutine_CreatesAndRunsInstanceTask(t *testing.T) {
 
 	ctx := context.Background()
 	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt: "scan PRs", Timeout: 30, Kind: store.TaskKindRoutine,
+		Prompt: "scan PRs", Budget: store.Budget{Minutes: 30}, Kind: store.TaskKindRoutine,
 		RoutineIntervalSeconds: 60, RoutineEnabled: true,
 	})
 
@@ -157,8 +157,8 @@ func TestFireRoutine_CreatesAndRunsInstanceTask(t *testing.T) {
 	if instance.Status != store.TaskStatusInProgress {
 		t.Fatalf("instance status = %q, want in_progress", instance.Status)
 	}
-	if instance.Timeout != 30 {
-		t.Fatalf("instance timeout = %d, want 30 (inherited)", instance.Timeout)
+	if instance.Budget.Minutes != 30 {
+		t.Fatalf("instance budget = %+v, want 30 minutes (inherited)", instance.Budget)
 	}
 	events, err := s.GetEvents(ctx, instance.ID)
 	if err != nil {

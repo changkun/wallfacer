@@ -55,9 +55,6 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 		{name: "CancelTask", status: store.TaskStatusWaiting, update: func(s *store.Store, id uuid.UUID) error {
 			return s.CancelTask(ctx, id)
 		}},
-		{name: "SetTaskTimeout", update: func(s *store.Store, id uuid.UUID) error {
-			return s.SetTaskTimeout(ctx, id, number)
-		}},
 		{name: "Post", status: store.TaskStatusFailed, update: func(s *store.Store, id uuid.UUID) error {
 			_, err := s.Post(ctx, id, fromPerson(text))
 			return err
@@ -111,7 +108,7 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 		{name: "EditTask", update: func(s *store.Store, id uuid.UUID) error {
 			return s.EditTask(ctx, id, store.TaskEdit{
 				Prompt: &text, Criteria: &text, Model: &text, FreshStart: &yes, CustomPassPatterns: []string{text},
-				Schedule: &store.Schedule{At: &soon}, Limits: store.TaskLimits{MaxCostUSD: &cost, MaxInputTokens: &number},
+				Schedule: &store.Schedule{At: &soon}, Budget: &store.Budget{CostUSD: cost, Tokens: number},
 			})
 		}},
 		{name: "UpdateTaskEnvironment", update: func(s *store.Store, id uuid.UUID) error {
@@ -122,7 +119,7 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 			return err
 		}},
 		{name: "EditRoutine", routine: true, update: func(s *store.Store, id uuid.UUID) error {
-			return s.EditRoutine(ctx, id, store.TaskEdit{Title: &text, Prompt: &text, Limits: store.TaskLimits{MaxCostUSD: &cost}})
+			return s.EditRoutine(ctx, id, store.TaskEdit{Title: &text, Prompt: &text, Budget: &store.Budget{CostUSD: cost}})
 		}},
 		{name: "UpdateRoutineSchedule", routine: true, update: func(s *store.Store, id uuid.UUID) error {
 			return s.UpdateRoutineSchedule(ctx, id, number)

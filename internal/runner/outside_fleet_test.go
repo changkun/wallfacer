@@ -145,33 +145,15 @@ func (b *bench) turn(task *store.Task, n int) string {
 	return string(data)
 }
 
-// TestEdge_FleetKeepsTheBudget checks that a fleet starts no further step once
-// the task has spent its limit, also after a step that may fail and in the
-// middle of a step that was cut off.
-func TestEdge_FleetKeepsTheBudget(t *testing.T) {
+// TestEdge_FleetGoesOnBeyondTheBudget checks that every step works although the first one
+// has used more than the task is to take.
+func TestEdge_FleetGoesOnBeyondTheBudget(t *testing.T) {
 	t.Parallel()
-	for name, tc := range map[string]struct {
-		steps string
-		first reply
-	}{
-		"between steps":          {inSequence, says("wrote it")},
-		"the step may fail":      {"  - agent_slug: writer\n    optional: true\n  - agent_slug: checker\n", says("wrote it")},
-		"the agent failed":       {inSequence, ends("no way", "", true)},
-		"the step was cut off":   {inSequence, ends("wrote half", "max_tokens", false)},
-		"nothing else is to do":  {"  - agent_slug: writer\n", says("wrote it")},
-		"the last one was tried": {"  - agent_slug: writer\n    optional: true\n", ends("no way", "", true)},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			b := newBench(t, []string{runner.NewRepo(t)}, fleetRules(tc.first, says("too much")), fleet(t, tc.steps))
-			task := b.run(b.addFleetTask(store.TaskCreateOptions{MaxCostUSD: 0.4}))
-			if task.Status != store.TaskStatusWaiting || task.FailureCategory != store.FailureCategoryBudget || b.crew() != "writer" {
-				t.Errorf("status %s, category %q, launched %q, want one agent and a task that waits for more budget", task.Status, task.FailureCategory, b.crew())
-			}
-			if !strings.Contains(b.events(task, store.EventTypeSystem), "budget_exceeded") {
-				t.Error("the timeline does not name the budget")
-			}
-		})
+	b := newBench(t, []string{runner.NewRepo(t)}, fleetRules(ends("wrote half", "max_tokens", false), says("wrote it"), says("it is good"), says("all done")),
+		fleet(t, inSequence))
+	task := b.run(b.addFleetTask(store.TaskCreateOptions{Budget: store.Budget{CostUSD: 0.4, Tokens: 1}}))
+	if task.Status != store.TaskStatusWaiting || task.FailureCategory != "" || text(task.Result) != "all done" || b.crew() != "writer writer checker thinker" {
+		t.Errorf("status %s, category %q, result %q after %q, want the work of all", task.Status, task.FailureCategory, text(task.Result), b.crew())
 	}
 }
 

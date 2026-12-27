@@ -25,8 +25,8 @@ import (
 // Migration steps applied in order:
 //  1. Migrate the deprecated Model field to ModelOverride (when Model is set
 //     and ModelOverride is unset), then clear Model.
-//  2. Default missing/zero values: Status → "backlog", Timeout via
-//     clampTimeout, missing CreatedAt/UpdatedAt from file mod time.
+//  2. Default missing/zero values: Status → "backlog", missing
+//     CreatedAt/UpdatedAt from file mod time.
 //  3. Canonicalize DependsOn: trim whitespace, UUID-validate, deduplicate,
 //     stable-sort.
 //  4. Normalize Sandbox (trim) and SandboxByActivity via
@@ -39,7 +39,9 @@ import (
 //     version 4.
 //  9. Give accepted work its landing, which it has since schema version 5. A
 //     task that failed because its work could not land waits for its person.
-//  10. Stamp SchemaVersion = constants.CurrentTaskSchemaVersion.
+//  10. Make a budget of the limits on time, cost and tokens, which it is since
+//     schema version 6.
+//  11. Stamp SchemaVersion = constants.CurrentTaskSchemaVersion.
 func migrateTaskJSON(raw []byte, fileModTime time.Time) (Task, bool, error) {
 	var task Task
 	if err := json.Unmarshal(raw, &task, jsonopt.Read); err != nil {
@@ -58,10 +60,6 @@ func migrateTaskJSON(raw []byte, fileModTime time.Time) (Task, bool, error) {
 	// (1) Default missing/zero values.
 	if task.Status == "" {
 		task.Status = TaskStatusBacklog
-		changed = true
-	}
-	if task.Timeout == 0 {
-		task.Timeout = clampTimeout(0) // returns 60 (the default)
 		changed = true
 	}
 	if task.CreatedAt.IsZero() {
@@ -147,7 +145,15 @@ func migrateTaskJSON(raw []byte, fileModTime time.Time) (Task, bool, error) {
 		changed = true
 	}
 
-	// (9) Guarantee SchemaVersion is current.
+	// (9) What a task may use was a limit. The stamp below has the budget saved.
+	if task.SchemaVersion < 6 {
+		var err error
+		if task.Budget, err = budgetOfLimits(raw); err != nil {
+			return Task{}, false, err
+		}
+	}
+
+	// (10) Guarantee SchemaVersion is current.
 	if task.SchemaVersion != constants.CurrentTaskSchemaVersion {
 		task.SchemaVersion = constants.CurrentTaskSchemaVersion
 		changed = true

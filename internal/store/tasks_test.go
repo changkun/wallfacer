@@ -22,37 +22,12 @@ import (
 )
 
 // ─────────────────────────────────────────────────────────────────────────────
-// clampTimeout
-// ─────────────────────────────────────────────────────────────────────────────
-
-func TestClampTimeout(t *testing.T) {
-	cases := []struct {
-		in, want int
-	}{
-		{0, 60},
-		{-1, 60},
-		{-999, 60},
-		{1, 1},
-		{5, 5},
-		{720, 720},
-		{1440, 1440},
-		{1441, 1440},
-		{9999, 1440},
-	}
-	for _, tc := range cases {
-		if got := clampTimeout(tc.in); got != tc.want {
-			t.Errorf("clampTimeout(%d) = %d, want %d", tc.in, got, tc.want)
-		}
-	}
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 // CreateTask
 // ─────────────────────────────────────────────────────────────────────────────
 
 func TestCreateTask_Basic(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "my prompt", Timeout: 10})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "my prompt", Budget: Budget{Minutes: 10}})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -65,8 +40,8 @@ func TestCreateTask_Basic(t *testing.T) {
 	if task.Status != TaskStatusBacklog {
 		t.Errorf("Status = %q, want 'backlog'", task.Status)
 	}
-	if task.Timeout != 10 {
-		t.Errorf("Timeout = %d, want 10", task.Timeout)
+	if task.Budget != (Budget{Minutes: 10}) {
+		t.Errorf("Budget = %+v, want 10 minutes", task.Budget)
 	}
 	if task.Turns != 0 {
 		t.Errorf("Turns = %d, want 0", task.Turns)
@@ -87,22 +62,6 @@ func TestCreateTask_PositionIncrements(t *testing.T) {
 	}
 	if t3.Position >= t2.Position {
 		t.Errorf("t3.Position = %d should be less than t2.Position = %d", t3.Position, t2.Position)
-	}
-}
-
-func TestCreateTask_TimeoutClampedDefault(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
-	if task.Timeout != 60 {
-		t.Errorf("expected default timeout 60, got %d", task.Timeout)
-	}
-}
-
-func TestCreateTask_TimeoutClampedMax(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 9999})
-	if task.Timeout != 1440 {
-		t.Errorf("expected clamped timeout 1440, got %d", task.Timeout)
 	}
 }
 
@@ -964,20 +923,6 @@ func TestSetTaskArchived_NotFound(t *testing.T) {
 	s := newTestStore(t)
 	if err := s.SetTaskArchived(bg(), uuid.New(), true); err == nil {
 		t.Error("expected error for unknown task")
-	}
-}
-
-// A run takes at least a minute and at most a day.
-func TestSetTaskTimeout(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
-	for minutes, want := range map[int]int{60: 60, 9999: 1440} {
-		if err := s.SetTaskTimeout(bg(), task.ID, minutes); err != nil {
-			t.Fatal(err)
-		}
-		if got, _ := s.GetTask(bg(), task.ID); got.Timeout != want {
-			t.Errorf("SetTaskTimeout(%d): Timeout = %d, want %d", minutes, got.Timeout, want)
-		}
 	}
 }
 

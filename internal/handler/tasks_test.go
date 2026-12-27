@@ -164,7 +164,7 @@ func TestCreateTask_RejectsEmptyPrompt(t *testing.T) {
 func TestCreateTask_PersistsCriteria(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	body := `{"prompt": "build a thing", "criteria": "run make test; /health returns 200", "timeout": 30}`
+	body := `{"prompt": "build a thing", "criteria": "run make test; /health returns 200"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(body))
 	w := httptest.NewRecorder()
 	h.CreateTask(w, req)
@@ -224,7 +224,7 @@ func TestCreateTask_RejectsInvalidJSON(t *testing.T) {
 func TestCreateTask_Success(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	body := `{"prompt": "build a thing", "timeout": 30}`
+	body := `{"prompt": "build a thing"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(body))
 	w := httptest.NewRecorder()
 	h.CreateTask(w, req)
@@ -298,14 +298,14 @@ func TestUpdateTask_UpdatesPosition(t *testing.T) {
 	}
 }
 
-// TestUpdateTask_UpdatesBacklogFields verifies that prompt/timeout can be updated for backlog tasks.
+// TestUpdateTask_UpdatesBacklogFields verifies that prompt and budget can be updated for backlog tasks.
 func TestUpdateTask_UpdatesBacklogFields(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original prompt"})
 
-	body := `{"prompt": "new prompt", "timeout": 60}`
+	body := `{"prompt": "new prompt", "budget": {"minutes": 60}}`
 	req := httptest.NewRequest(http.MethodPatch, "/api/tasks/"+task.ID.String(), strings.NewReader(body))
 	w := httptest.NewRecorder()
 	h.UpdateTask(w, req, task.ID)
@@ -319,8 +319,8 @@ func TestUpdateTask_UpdatesBacklogFields(t *testing.T) {
 	if updated.Prompt != "new prompt" {
 		t.Errorf("expected 'new prompt', got %q", updated.Prompt)
 	}
-	if updated.Timeout != 60 {
-		t.Errorf("expected timeout 60, got %d", updated.Timeout)
+	if updated.Budget.Minutes != 60 {
+		t.Errorf("expected 60 minutes, got %d", updated.Budget.Minutes)
 	}
 }
 
@@ -2360,9 +2360,9 @@ func TestBatchCreateTasks_HappyPath(t *testing.T) {
 
 	body := batchBody(t, map[string]any{
 		"tasks": []map[string]any{
-			{"ref": "a", "prompt": "task A", "timeout": 10},
-			{"ref": "b", "prompt": "task B", "timeout": 10, "depends_on_refs": []string{"a"}},
-			{"ref": "c", "prompt": "task C", "timeout": 10, "depends_on_refs": []string{"b"}},
+			{"ref": "a", "prompt": "task A"},
+			{"ref": "b", "prompt": "task B", "depends_on_refs": []string{"a"}},
+			{"ref": "c", "prompt": "task C", "depends_on_refs": []string{"b"}},
 		},
 	})
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks/batch", body)
@@ -3004,10 +3004,9 @@ func TestCreateTask_ReturnsSandboxBudgetAndScheduleInBody(t *testing.T) {
 	futureTime := time.Now().Add(2 * time.Hour).Truncate(time.Second).UTC()
 
 	body, _ := json.Marshal(map[string]any{
-		"prompt":           "atomic creation test",
-		"max_cost_usd":     5.5,
-		"max_input_tokens": 1000,
-		"scheduled_at":     futureTime,
+		"prompt":       "atomic creation test",
+		"budget":       map[string]any{"cost_usd": 5.5, "tokens": 1000},
+		"scheduled_at": futureTime,
 	}, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(string(body)))
 	w := httptest.NewRecorder()
@@ -3020,11 +3019,8 @@ func TestCreateTask_ReturnsSandboxBudgetAndScheduleInBody(t *testing.T) {
 	if err := json.UnmarshalRead(w.Body, &task, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if task.MaxCostUSD != 5.5 {
-		t.Errorf("max_cost_usd: want 5.5, got %v", task.MaxCostUSD)
-	}
-	if task.MaxInputTokens != 1000 {
-		t.Errorf("max_input_tokens: want 1000, got %d", task.MaxInputTokens)
+	if want := (store.Budget{CostUSD: 5.5, Tokens: 1000}); task.Budget != want {
+		t.Errorf("budget: want %+v, got %+v", want, task.Budget)
 	}
 	if task.ScheduledAt == nil {
 		t.Fatal("scheduled_at: expected non-nil in response")
@@ -3053,10 +3049,9 @@ func TestCreateTask_EmitsOnlyOneDelta(t *testing.T) {
 
 	futureTime := time.Now().Add(2 * time.Hour)
 	body, _ := json.Marshal(map[string]any{
-		"prompt":           "delta count test",
-		"max_cost_usd":     3.0,
-		"max_input_tokens": 500,
-		"scheduled_at":     futureTime,
+		"prompt":       "delta count test",
+		"budget":       map[string]any{"cost_usd": 3.0, "tokens": 500},
+		"scheduled_at": futureTime,
 	}, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(string(body)))
 	w := httptest.NewRecorder()
@@ -3519,32 +3514,6 @@ func TestUpdateTask_SetTagsEmpty(t *testing.T) {
 	}
 }
 
-// TestUpdateTask_WaitingBudgetUpdate verifies that budget limits can be raised
-// for a task in the waiting state.
-func TestUpdateTask_WaitingBudgetUpdate(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "waiting task"})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-
-	maxCost := 10.0
-	body := fmt.Sprintf(`{"max_cost_usd": %g}`, maxCost)
-	req := httptest.NewRequest(http.MethodPatch, "/api/tasks/"+task.ID.String(), strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.UpdateTask(w, req, task.ID)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-	var updated store.Task
-	_ = json.UnmarshalRead(w.Body, &updated, jsonopt.Read)
-
-	if updated.MaxCostUSD != maxCost {
-		t.Errorf("expected MaxCostUSD %g, got %g", maxCost, updated.MaxCostUSD)
-	}
-}
-
 // TestUpdateTask_RetryFromWaiting verifies that a waiting task can be retried to backlog.
 func TestUpdateTask_RetryFromWaiting(t *testing.T) {
 	t.Parallel()
@@ -3780,7 +3749,7 @@ func TestAutoPromote_PromotesAfterOrphanedDepCleared(t *testing.T) {
 func TestCreateTask_FlowFieldPersisted(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	body := `{"prompt": "refine this", "flow": "implement", "timeout": 5}`
+	body := `{"prompt": "refine this", "flow": "implement"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(body))
 	w := httptest.NewRecorder()
 	h.CreateTask(w, req)

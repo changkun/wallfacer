@@ -22,7 +22,7 @@ var (
 	failTaskPromptMissing = newFailure(http.StatusBadRequest, "task_prompt_missing",
 		"The task has no prompt. Write what the agent should do.")
 	failTaskSettingRange = newFailure(http.StatusUnprocessableEntity, "task_setting_out_of_range",
-		"A limit of the task is outside its range. Enter a number within the range.")
+		"A part of the budget is no amount. Enter a number that is not below zero.")
 	failTaskHarnessUnknown = newFailure(http.StatusUnprocessableEntity, "task_harness_unknown",
 		"The task names an agent or an activity that does not exist. Choose one of those listed.")
 	failTaskModelUnusable = newFailure(http.StatusBadRequest, "task_model_unusable",
@@ -32,7 +32,7 @@ var (
 	failTaskNotSaved = newFailure(http.StatusInternalServerError, "task_not_saved",
 		"The task could not be saved. Check that there is room on the disk, then try again.")
 	failTaskNotInBacklog = newFailure(http.StatusConflict, "task_not_in_backlog",
-		"The task has left the backlog, so it can no longer be changed or moved. Its limits can be changed when it waits or has failed.")
+		"The task has left the backlog, so it can no longer be changed or moved.")
 	failTaskSchedule = newFailure(http.StatusBadRequest, "task_schedule_invalid",
 		"The time at which the task should start cannot be read. Choose a date and a time.")
 	failTaskPattern = newFailure(http.StatusBadRequest, "task_pattern_invalid",
@@ -45,19 +45,14 @@ var (
 		"These tasks would wait for each other and never start. Remove one of the dependencies.")
 )
 
-// maxTaskMinutes is the longest time that a task may run.
-const maxTaskMinutes = 1440
-
 // taskSettings are what a person can set for a task apart from its text: when it
 // is created, alone or in a batch, while it waits in the backlog, and in a
 // routine for the tasks it makes. One that a request leaves out is nil.
 type taskSettings struct {
-	Timeout            *int                                  `json:"timeout"` // minutes; 0 for the default
+	Budget             *store.Budget                         `json:"budget"` // takes the place of the one before
 	Model              *string                               `json:"model"`
 	Sandbox            *harness.ID                           `json:"sandbox"`
 	SandboxByActivity  *map[store.SandboxActivity]harness.ID `json:"sandbox_by_activity"`
-	MaxCostUSD         *float64                              `json:"max_cost_usd"`     // 0 for no limit
-	MaxInputTokens     *int                                  `json:"max_input_tokens"` // 0 for no limit
 	CustomPassPatterns []string                              `json:"custom_pass_patterns"`
 	CustomFailPatterns []string                              `json:"custom_fail_patterns"`
 }
@@ -134,18 +129,8 @@ func (f *refusal) answer(w http.ResponseWriter, r *http.Request) {
 // checkSettings returns why the settings cannot be used, or nil. It is the only
 // place that decides this, for every request that sets them.
 func (h *Handler) checkSettings(s taskSettings) *refusal {
-	outside := func(field string, details map[string]any) *refusal {
-		details["field"] = field
-		return &refusal{failure: failTaskSettingRange, details: details}
-	}
-	if s.Timeout != nil && (*s.Timeout < 0 || *s.Timeout > maxTaskMinutes) {
-		return outside("timeout", map[string]any{"min": 0, "max": maxTaskMinutes})
-	}
-	if s.MaxCostUSD != nil && (*s.MaxCostUSD < 0 || math.IsInf(*s.MaxCostUSD, 0)) {
-		return outside("max_cost_usd", map[string]any{"min": 0})
-	}
-	if s.MaxInputTokens != nil && *s.MaxInputTokens < 0 {
-		return outside("max_input_tokens", map[string]any{"min": 0})
+	if refused := checkBudget(value(s.Budget)); refused != nil {
+		return refused
 	}
 	byActivity := value(s.SandboxByActivity)
 	if !knownHarnesses(value(s.Sandbox), byActivity) {
@@ -161,6 +146,17 @@ func (h *Handler) checkSettings(s taskSettings) *refusal {
 			if _, err := regexp.Compile(p); err != nil {
 				return &refusal{failure: failTaskPattern, cause: err, details: map[string]any{"field": field, "pattern": p}}
 			}
+		}
+	}
+	return nil
+}
+
+func checkBudget(b store.Budget) *refusal {
+	for field, amount := range map[string]float64{
+		"budget.minutes": float64(b.Minutes), "budget.cost_usd": b.CostUSD, "budget.tokens": float64(b.Tokens),
+	} {
+		if amount < 0 || math.IsInf(amount, 0) {
+			return &refusal{failure: failTaskSettingRange, details: map[string]any{"field": field, "min": 0}}
 		}
 	}
 	return nil
@@ -183,12 +179,10 @@ func knownHarnesses(chosen harness.ID, byActivity map[store.SandboxActivity]harn
 
 // apply puts the settings into the options of a new task.
 func (s taskSettings) apply(o *store.TaskCreateOptions) {
-	o.Timeout = value(s.Timeout)
+	o.Budget = value(s.Budget)
 	o.ModelOverride = value(s.Model)
 	o.Sandbox = value(s.Sandbox)
 	o.SandboxByActivity = value(s.SandboxByActivity)
-	o.MaxCostUSD = value(s.MaxCostUSD)
-	o.MaxInputTokens = value(s.MaxInputTokens)
 	o.CustomPassPatterns = s.CustomPassPatterns
 	o.CustomFailPatterns = s.CustomFailPatterns
 }
@@ -201,7 +195,7 @@ func (s taskSettings) edit() store.TaskEdit {
 		SandboxByActivity:  s.SandboxByActivity,
 		CustomPassPatterns: s.CustomPassPatterns,
 		CustomFailPatterns: s.CustomFailPatterns,
-		Limits:             store.TaskLimits{Timeout: s.Timeout, MaxCostUSD: s.MaxCostUSD, MaxInputTokens: s.MaxInputTokens},
+		Budget:             s.Budget,
 	}
 }
 

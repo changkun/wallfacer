@@ -15,14 +15,14 @@ import (
 // answered with 200 and dropped.
 func TestTaskEdit_RefusedOutsideTheBacklog(t *testing.T) {
 	t.Parallel()
-	const limits = `{"max_cost_usd":9,"max_input_tokens":9000,"timeout":90}`
+	const budget = `{"budget":{"minutes":90,"cost_usd":9,"tokens":9000}}`
 	settings := []string{
 		`{"prompt":"other"}`, `{"criteria":"other"}`, `{"model":"opus"}`, `{"sandbox":"claude"}`,
 		`{"sandbox_by_activity":{"testing":"claude"}}`, `{"custom_pass_patterns":["ok"]}`, `{"fresh_start":true}`,
-		`{"mount_worktrees":true}`, `{"scheduled_at":null}`, `{"max_cost_usd":9,"prompt":"other","tags":["late"]}`,
+		`{"mount_worktrees":true}`, `{"scheduled_at":null}`, `{"budget":{"cost_usd":9},"prompt":"other","tags":["late"]}`,
 	}
 	a := newAPI(t)
-	for status, limitsStay := range map[store.TaskStatus]bool{
+	for status, budgetStays := range map[store.TaskStatus]bool{
 		store.TaskStatusWaiting: false, store.TaskStatusFailed: false,
 		store.TaskStatusInProgress: true, store.TaskStatusCommitting: true,
 		store.TaskStatusDone: true, store.TaskStatusCancelled: true,
@@ -30,8 +30,8 @@ func TestTaskEdit_RefusedOutsideTheBacklog(t *testing.T) {
 		id := a.seed(t, status, "sess-1")
 		before := a.task(t, id)
 		refused := settings
-		if limitsStay {
-			refused = append(refused, limits)
+		if budgetStays {
+			refused = append(refused, budget)
 		}
 		for _, body := range refused {
 			wantReply(t, a.patch(id, body), http.StatusConflict, "task_not_in_backlog")
@@ -43,16 +43,17 @@ func TestTaskEdit_RefusedOutsideTheBacklog(t *testing.T) {
 	}
 }
 
-// A task that stopped at a limit goes on with a higher one.
-func TestTaskEdit_RaisedLimitsHoldForTheNextRun(t *testing.T) {
+// The budget of a task that waits or has failed can still be changed, and as a whole.
+func TestTaskEdit_ABudgetTakesThePlaceOfTheOneBefore(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
-	for _, status := range []store.TaskStatus{store.TaskStatusWaiting, store.TaskStatusFailed} {
+	for _, status := range []store.TaskStatus{store.TaskStatusBacklog, store.TaskStatusWaiting, store.TaskStatusFailed} {
 		id := a.seed(t, status, "sess-1")
-		wantReply(t, a.patch(id, `{"max_cost_usd":9,"max_input_tokens":9000,"timeout":90}`), http.StatusOK, "")
-		wantReply(t, a.post(id, "/resume", ""), http.StatusOK, "resumed")
-		if task := a.task(t, id); task.MaxCostUSD != 9 || task.MaxInputTokens != 9000 || task.Timeout != 90 {
-			t.Errorf("%s: resumed with $%v, %d tokens, %d minutes, want the new limits", status, task.MaxCostUSD, task.MaxInputTokens, task.Timeout)
+		wantReply(t, a.patch(id, `{"budget":{"minutes":90,"cost_usd":9,"tokens":9000}}`), http.StatusOK, `"budget":{"minutes":90,"cost_usd":9,"tokens":9000}`)
+		wantReply(t, a.patch(id, `{"budget":{"minutes":30}}`), http.StatusOK, `"budget":{"minutes":30}`)
+		wantReply(t, a.patch(id, `{"budget":{}}`), http.StatusOK, "")
+		if task := a.task(t, id); task.Budget != (store.Budget{}) || task.Status != status {
+			t.Errorf("%s: budget %+v of a task that is %s, want none", status, task.Budget, task.Status)
 		}
 	}
 }

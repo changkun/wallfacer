@@ -107,12 +107,10 @@ func (m *Message) starts(status TaskStatus) bool {
 }
 
 // HasNews reports whether a message waits that makes the task go on by itself.
-// A task that has spent its limit would stop again at once.
 func (t *Task) HasNews() bool { return t.hasNewsIn(t.Status) }
 
 func (t *Task) hasNewsIn(status TaskStatus) bool {
-	return !t.Spent() &&
-		slices.ContainsFunc(t.Inbox, func(m Message) bool { return m.waits() && m.starts(status) })
+	return slices.ContainsFunc(t.Inbox, func(m Message) bool { return m.waits() && m.starts(status) })
 }
 
 // IsAsked reports whether the task stands still while a question or an answer of
@@ -124,7 +122,7 @@ func (t *Task) IsAsked(mostAlone int) bool {
 }
 
 func (t *Task) mayGoOnAlone(mostAlone int) bool {
-	return !t.Spent() && (mostAlone == 0 || t.Alone < mostAlone)
+	return mostAlone == 0 || t.Alone < mostAlone
 }
 
 func (t *Task) hasWord() bool {
@@ -251,7 +249,7 @@ func (s *Store) Wake(ctx context.Context, id uuid.UUID, when func(*Task) bool) (
 // that follows. The task goes on when messages came in the meantime, unless it has
 // had mostAlone turns in a row without its person; 0 is no limit. It lands when its
 // work was accepted before and it waits for no answer. Otherwise it waits for its
-// person, and does so in any case when its limit is spent.
+// person.
 func (s *Store) EndTurn(ctx context.Context, id uuid.UUID, mostAlone int) (next TaskStatus, err error) {
 	return s.endWork(ctx, id, func(t *Task) bool {
 		return t.hasNewsIn(TaskStatusWaiting) || len(t.WaitingMessages()) > 0 && t.mayGoOnAlone(mostAlone)

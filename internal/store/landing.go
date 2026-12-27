@@ -163,7 +163,7 @@ func (t *Task) followLanding() {
 // lands reports whether the work goes on to land as soon as the agent has ended
 // its turn.
 func (t *Task) lands() bool {
-	return t.Landing != nil && t.Landing.Stop == nil && !t.Spent()
+	return t.Landing != nil && t.Landing.Stop == nil
 }
 
 // IsOnHost reports whether the work of the task is in pull requests, where the

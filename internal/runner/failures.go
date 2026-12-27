@@ -5,7 +5,6 @@ package runner
 
 import (
 	"cmp"
-	"context"
 	"errors"
 	"fmt"
 
@@ -78,9 +77,6 @@ func reasonOf(out *agentOutput, beside string) error {
 func classifyFailure(err error) store.FailureCategory {
 	if errors.Is(err, errStopped) {
 		return store.FailureCategoryUnknown // a retry would undo the cancellation
-	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		return store.FailureCategoryTimeout
 	}
 	if errors.Is(err, agentgraph.ErrNoModelCredential) {
 		return store.FailureCategoryModelCredential

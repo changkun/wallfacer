@@ -10,17 +10,14 @@ import (
 	"maps"
 	"slices"
 	"strconv"
-	"time"
 
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/agents"
-	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gittree"
-	"latere.ai/x/wallfacer/internal/pkg/money"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -92,15 +89,12 @@ func (x *taskRun) work() {
 			x.r.failTask(x.taskRecord, failure{err: fmt.Errorf("the run broke down: %v", p)})
 		}
 	}()
-	ctx, cancel := context.WithTimeout(x.r.shutdownCtx, taskTimeout(x.task))
-	defer cancel()
-
 	// Agents that hand work to each other do it as one, and a test has one agent, whatever did
 	// the work.
 	if x.flow.Slug == "implement" || x.flow.Agentic || x.testing {
-		x.takeTurns(ctx)
+		x.takeTurns(x.r.shutdownCtx)
 	} else {
-		x.runSteps(ctx)
+		x.runSteps(x.r.shutdownCtx)
 	}
 }
 
@@ -146,14 +140,6 @@ func (r *Runner) newTaskRun(t taskRecord, testPrompt string) (*taskRun, error) {
 	run.env = r.environment(task, run.on)
 	t.check("the environment", t.store.UpdateTaskEnvironment(t.ctx, t.id, run.env))
 	return run, nil
-}
-
-// taskTimeout is how long a run or a commit of the task may take.
-func taskTimeout(task *store.Task) time.Duration {
-	if task.Timeout <= 0 {
-		return constants.DefaultTaskTimeout
-	}
-	return time.Duration(task.Timeout) * time.Minute
 }
 
 // setUp prepares the task's worktrees and has its work summarized while it goes
@@ -237,7 +223,6 @@ func (x *taskRun) turn(ctx context.Context) (goOn bool) {
 	x.keepOutput(res)
 	// A failure that the agent reported is an answer as well.
 	_, reported := errors.AsType[*agentError](err)
-	answered := err == nil || reported
 	if x.mail != nil {
 		final := (*agentOutput)(nil)
 		if err == nil && !cut(res.Output) {
@@ -245,7 +230,7 @@ func (x *taskRun) turn(ctx context.Context) (goOn bool) {
 		}
 		x.mail.endTurn(ctx, x.turns, final)
 	}
-	if answered {
+	if err == nil || reported {
 		x.keepAnswer(ctx, res.Output)
 	}
 	if err := x.keepCommits(x.turns); err != nil {
@@ -255,14 +240,6 @@ func (x *taskRun) turn(ctx context.Context) (goOn bool) {
 	if x.brokeOff(err) {
 		x.breakOff(res, err)
 		return false
-	}
-	// The verdict of a finished test counts, whatever it cost.
-	verdict := x.testing && err == nil && !cut(res.Output)
-	if answered && !verdict {
-		if spent := x.overBudget(); spent != nil {
-			x.pauseForBudget(spent)
-			return false
-		}
 	}
 	if err != nil {
 		x.fail(res, err)
@@ -328,8 +305,7 @@ func (x *taskRun) keepOutput(res *agentResult) {
 	x.saveTurn(x.turns, res, nil)
 }
 
-// keepCommits records the commits that the agent made up to a turn, also when
-// the time of the run is up.
+// keepCommits records the commits that the agent made up to a turn.
 func (x *taskRun) keepCommits(turn int) error {
 	return x.r.captureTaskCommits(x.ctx, x.id, turn)
 }
@@ -402,35 +378,6 @@ func (x *taskRun) startOver(why error) {
 		x.note("The agent gave no answer in its earlier session. It starts again in a new one.")
 	}
 	x.session, x.prompt = "", x.fresh
-}
-
-// overrun is what a task has spent beyond a limit.
-type overrun struct{ text string }
-
-// overBudget returns nil while a task is within the limits that its user has set.
-func (x *taskRun) overBudget() *overrun {
-	task, err := x.read()
-	if err != nil {
-		return nil
-	}
-	switch {
-	case task.CostSpent():
-		return &overrun{text: fmt.Sprintf("The cost limit of %s is reached: the task has cost %s.", money.Dollars(task.MaxCostUSD), money.Dollars(task.Usage.CostUSD))}
-	case task.TokensSpent():
-		return &overrun{text: fmt.Sprintf("The limit of %d input tokens is reached: the task has used %d.", task.MaxInputTokens, task.Usage.AllInputTokens())}
-	}
-	return nil
-}
-
-// pauseForBudget hands the task to its user, who can raise the limit.
-func (x *taskRun) pauseForBudget(spent *overrun) {
-	x.failsFor(store.FailureCategoryBudget)
-	x.event(store.EventTypeSystem, map[string]any{"message": spent.text, "budget_exceeded": true})
-	if x.testing {
-		x.dropTest()
-		return
-	}
-	x.wait()
 }
 
 // wait hands the task to its user, with a summary of what was done. When

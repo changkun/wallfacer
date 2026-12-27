@@ -96,8 +96,7 @@ func TestAutomation_TellsOfWhatItsSwitchesAllow(t *testing.T) {
 	}
 }
 
-// A task that failed, or has spent its budget, keeps what the host says for the
-// person.
+// A task that failed keeps what the host says for the person.
 func TestAutomation_DoesNotStartATaskThatNeedsItsPerson(t *testing.T) {
 	t.Parallel()
 	f := newShippingFixture(t, byTag)

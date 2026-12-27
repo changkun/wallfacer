@@ -137,7 +137,6 @@ func dispatchedTasks(r *http.Request, plan spec.DispatchPlan) []store.TaskCreate
 		options[i] = store.TaskCreateOptions{
 			ID:               p.TaskID,
 			Prompt:           p.Spec.Body,
-			Timeout:          60,
 			Tags:             tags,
 			SpecSourcePath:   p.File.Path,
 			SpecSourceFolder: p.File.Folder,

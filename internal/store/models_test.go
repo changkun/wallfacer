@@ -4,14 +4,11 @@
 package store
 
 import (
-	"encoding/json/v2"
 	"errors"
 	"slices"
 	"testing"
 
 	"latere.ai/x/pkg/statemachine"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // allStatuses lists every defined TaskStatus for exhaustive negative-case coverage.
@@ -142,50 +139,6 @@ func TestTaskMachine_Allowed(t *testing.T) {
 	unknown := TaskStatus("unknown")
 	if got := TaskMachine.Allowed(unknown); got != nil {
 		t.Errorf("TaskMachine.Allowed(unknown) = %v, want nil", got)
-	}
-}
-
-// TestTaskBudgetFieldsRoundTrip verifies that MaxCostUSD and MaxInputTokens
-// survive JSON marshal→unmarshal with correct values, and that zero values are
-// omitted (omitempty) for backwards compatibility with existing task files.
-func TestTaskBudgetFieldsRoundTrip(t *testing.T) {
-	original := Task{
-		MaxCostUSD:     1.5,
-		MaxInputTokens: 50000,
-	}
-
-	data, err := json.Marshal(original, jsonopt.Write)
-	if err != nil {
-		t.Fatalf("json.Marshal: %v", err)
-	}
-
-	var decoded Task
-	if err := json.Unmarshal(data, &decoded, jsonopt.Read); err != nil {
-		t.Fatalf("json.Unmarshal: %v", err)
-	}
-
-	if decoded.MaxCostUSD != 1.5 {
-		t.Errorf("MaxCostUSD = %f, want 1.5", decoded.MaxCostUSD)
-	}
-	if decoded.MaxInputTokens != 50000 {
-		t.Errorf("MaxInputTokens = %d, want 50000", decoded.MaxInputTokens)
-	}
-
-	// Zero values should be omitted (omitempty).
-	zero := Task{}
-	zeroData, err := json.Marshal(zero, jsonopt.Write)
-	if err != nil {
-		t.Fatalf("json.Marshal zero: %v", err)
-	}
-	var m map[string]any
-	if err := json.Unmarshal(zeroData, &m, jsonopt.Read); err != nil {
-		t.Fatalf("json.Unmarshal zero: %v", err)
-	}
-	if _, ok := m["max_cost_usd"]; ok {
-		t.Error("max_cost_usd should be omitted from JSON when zero (omitempty)")
-	}
-	if _, ok := m["max_input_tokens"]; ok {
-		t.Error("max_input_tokens should be omitted from JSON when zero (omitempty)")
 	}
 }
 

@@ -159,24 +159,16 @@ func TestPost_StartsWithoutTheOldVerdicts(t *testing.T) {
 	b.wantWaiting("signs are not read", "use a map")
 }
 
-// A limit that was raised no longer holds the task, and one that is still
-// reached does.
+// A task that a limit had stopped, before a budget was only information, goes on like any
+// other, however much it has used.
 func TestPost_ForgetsWhyTheTaskStopped(t *testing.T) {
-	for limit, want := range map[float64]store.FailureCategory{9: "", 0.2: store.FailureCategoryBudget} {
-		b := newMailbox(t, store.TaskStatusWaiting)
-		for _, err := range []error{
-			b.EditTask(t.Context(), b.id, store.TaskEdit{Limits: store.TaskLimits{MaxCostUSD: &limit}}),
-			b.AccumulateSubAgentUsage(t.Context(), b.id, store.SandboxActivityImplementation, store.TaskUsage{CostUSD: 0.4}),
-			b.SetTaskFailureCategory(t.Context(), b.id, store.FailureCategoryBudget),
-		} {
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
-		b.post(fromPerson("go on"))
-		if got := b.task().FailureCategory; got != want {
-			t.Errorf("limit %v: FailureCategory = %q, want %q", limit, got, want)
-		}
+	b := newMailbox(t, store.TaskStatusWaiting)
+	must(t, b.EditTask(t.Context(), b.id, store.TaskEdit{Budget: &store.Budget{CostUSD: 0.2}}),
+		b.AccumulateSubAgentUsage(t.Context(), b.id, store.SandboxActivityImplementation, store.TaskUsage{CostUSD: 0.4}),
+		b.SetTaskFailureCategory(t.Context(), b.id, store.FailureCategoryBudget))
+	b.post(fromPerson("go on"))
+	if task := b.task(); task.Status != store.TaskStatusInProgress || task.FailureCategory != "" {
+		t.Errorf("status %q, category %q, want a task that goes on", task.Status, task.FailureCategory)
 	}
 }
 
@@ -197,17 +189,16 @@ func TestEndTurn(t *testing.T) {
 		spent    bool
 		want     store.TaskStatus
 	}{
-		"nothing waits":      {want: store.TaskStatusWaiting},
-		"a person":           {messages: []store.Message{fromPerson("use a map")}, want: store.TaskStatusInProgress},
-		"wallfacer":          {messages: []store.Message{fromWallfacer(store.AboutConflict, "it does not fit")}, want: store.TaskStatusInProgress},
-		"the limit is spent": {messages: []store.Message{fromPerson("use a map")}, spent: true, want: store.TaskStatusWaiting},
+		"nothing waits":         {want: store.TaskStatusWaiting},
+		"a person":              {messages: []store.Message{fromPerson("use a map")}, want: store.TaskStatusInProgress},
+		"wallfacer":             {messages: []store.Message{fromWallfacer(store.AboutConflict, "it does not fit")}, want: store.TaskStatusInProgress},
+		"the budget is used up": {messages: []store.Message{fromPerson("use a map")}, spent: true, want: store.TaskStatusInProgress},
 	} {
 		t.Run(name, func(t *testing.T) {
 			b := newMailbox(t, store.TaskStatusWaiting)
 			if tc.spent {
-				limit := 100
 				if err := errors.Join(
-					b.EditTask(t.Context(), b.id, store.TaskEdit{Limits: store.TaskLimits{MaxInputTokens: &limit}}),
+					b.EditTask(t.Context(), b.id, store.TaskEdit{Budget: &store.Budget{Tokens: 100}}),
 					b.AccumulateSubAgentUsage(t.Context(), b.id, store.SandboxActivityImplementation, store.TaskUsage{InputTokens: 100}),
 				); err != nil {
 					t.Fatal(err)

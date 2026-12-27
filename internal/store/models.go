@@ -224,6 +224,8 @@ type FailureCategory string
 
 // FailureCategory constants.
 const (
+	// FailureCategoryTimeout and FailureCategoryBudget mark tasks that were stopped when
+	// time, cost and tokens were limits. No task gets them any more.
 	FailureCategoryTimeout        FailureCategory = "timeout"
 	FailureCategoryBudget         FailureCategory = "budget_exceeded"
 	FailureCategoryWorktree       FailureCategory = "worktree_setup"
@@ -319,9 +321,7 @@ type Task struct {
 	Lineage           *string                        `json:"lineage,omitzero"`
 	StopReason        *string                        `json:"stop_reason"`
 	Turns             int                            `json:"turns"`
-	Timeout           int                            `json:"timeout"`                   // of one run, in minutes
-	MaxCostUSD        float64                        `json:"max_cost_usd,omitzero"`     // 0 = unlimited
-	MaxInputTokens    int                            `json:"max_input_tokens,omitzero"` // 0 = unlimited; counts input+cache_read+cache_creation
+	Budget            Budget                         `json:"budget,omitzero"`
 	Usage             TaskUsage                      `json:"usage"`
 	Sandbox           harness.ID                     `json:"sandbox,omitempty"`
 	SandboxByActivity map[SandboxActivity]harness.ID `json:"sandbox_by_activity,omitempty"`

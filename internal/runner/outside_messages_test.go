@@ -181,29 +181,19 @@ func TestEdge_AMessageOutlivesTheServer(t *testing.T) {
 	}
 }
 
-// TestEdge_ASpentLimitHoldsMessages checks that a message does not start a turn
-// that the task may not pay for, and that it is read once the limit is raised.
-func TestEdge_ASpentLimitHoldsMessages(t *testing.T) {
+// TestEdge_AUsedUpBudgetHoldsNoMessage checks that what is said to a task starts its next
+// turn also when the task has used more than its budget.
+func TestEdge_AUsedUpBudgetHoldsNoMessage(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{runner.NewRepo(t)}, taskRules(held(ends("part", "max_tokens", false)), says("whole")))
-	task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{MaxCostUSD: 0.1})
+	b := newBench(t, []string{runner.NewRepo(t)}, taskRules(held(says("long")), says("short")))
+	task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Budget: store.Budget{CostUSD: 0.1}})
 	b.RunBackground(task.ID)
 	runner.WaitUntil(t, "the agent works", func() bool { return len(b.launches()) == 1 })
 	b.say(task, "be short")
 	b.release()
 	b.settle()
-	got := b.task(task)
-	if got.Status != store.TaskStatusWaiting || got.FailureCategory != store.FailureCategoryBudget || len(got.Inbox) != 1 {
-		t.Fatalf("status %s, category %q, %d messages, want the task to wait for a higher limit", got.Status, got.FailureCategory, len(got.Inbox))
-	}
-
-	limit := 5.0
-	if err := b.store.EditTask(t.Context(), task.ID, store.TaskEdit{Limits: store.TaskLimits{MaxCostUSD: &limit}}); err != nil {
-		t.Fatal(err)
-	}
-	got = b.tell(task, "go on")
-	if text(got.Result) != "whole" || len(got.Inbox) != 0 || !strings.Contains(b.told(1), "be short") {
-		t.Errorf("result %q, %d messages left, told %q", text(got.Result), len(got.Inbox), b.told(1))
+	if got := b.task(task); got.Status != store.TaskStatusWaiting || text(got.Result) != "short" || len(got.Inbox) != 0 || !strings.Contains(b.told(1), "be short") {
+		t.Errorf("status %s, result %q, %d messages left, told %q", got.Status, text(got.Result), len(got.Inbox), b.told(1))
 	}
 }
 

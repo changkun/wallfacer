@@ -51,6 +51,7 @@ func (t *Task) enter(status TaskStatus) {
 	t.followLanding()
 	if status == TaskStatusInProgress {
 		t.ScheduledAt = nil
+		t.FailureCategory = ""
 	}
 	switch status {
 	case TaskStatusCommitting, TaskStatusDone, TaskStatusFailed, TaskStatusCancelled:
@@ -58,9 +59,6 @@ func (t *Task) enter(status TaskStatus) {
 	}
 	if status == TaskStatusDone {
 		t.keepMerge(time.Now())
-	}
-	if status == TaskStatusInProgress && !t.Spent() {
-		t.FailureCategory = ""
 	}
 	if status == TaskStatusInProgress && t.StartedAt == nil {
 		now := time.Now()
@@ -501,14 +499,6 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 func (s *Store) SetTaskArchived(_ context.Context, id uuid.UUID, archived bool) error {
 	return s.mutateTask(id, func(t *Task) error {
 		t.Archived = archived
-		return nil
-	})
-}
-
-// SetTaskTimeout sets how long one run of a task may take, in minutes.
-func (s *Store) SetTaskTimeout(_ context.Context, id uuid.UUID, minutes int) error {
-	return s.mutateTask(id, func(t *Task) error {
-		t.Timeout = clampTimeout(minutes)
 		return nil
 	})
 }

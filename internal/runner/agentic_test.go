@@ -165,7 +165,7 @@ func TestRun_InProcess(t *testing.T) {
 			repo := NewRepo(t)
 			s, r := inProcess(t, fakeCmdScript(t, "", 1), repo) // a program would fail
 			opts := tc.opts
-			opts.Prompt, opts.Timeout = "first > one.txt", 5
+			opts.Prompt = "first > one.txt"
 			task, err := s.CreateTaskWithOptions(t.Context(), opts)
 			if err != nil {
 				t.Fatal(err)

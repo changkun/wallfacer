@@ -267,14 +267,3 @@ func (s *Store) ClearFetchFailure(_ context.Context, id uuid.UUID) error {
 		return nil
 	})
 }
-
-// clampTimeout ensures timeout stays in [1, 1440] minutes with a default of 60.
-func clampTimeout(v int) int {
-	if v <= 0 {
-		return 60
-	}
-	if v > 1440 {
-		return 1440
-	}
-	return v
-}

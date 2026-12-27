@@ -68,12 +68,10 @@ type RoutineResponse struct {
 	// What the tasks of the routine are given besides the prompt.
 	Files              []attachment.File                    `json:"files,omitempty"`
 	Criteria           string                               `json:"criteria"`
-	Timeout            int                                  `json:"timeout"` // minutes
+	Budget             store.Budget                         `json:"budget,omitzero"`
 	Model              string                               `json:"model"`   // empty for the default
 	Sandbox            harness.ID                           `json:"sandbox"` // empty for the default
 	SandboxByActivity  map[store.SandboxActivity]harness.ID `json:"sandbox_by_activity,omitempty"`
-	MaxCostUSD         float64                              `json:"max_cost_usd"`     // 0 for no limit
-	MaxInputTokens     int                                  `json:"max_input_tokens"` // 0 for no limit
 	CustomPassPatterns []string                             `json:"custom_pass_patterns,omitempty"`
 	CustomFailPatterns []string                             `json:"custom_fail_patterns,omitempty"`
 
@@ -101,12 +99,10 @@ func (h *Handler) routineResponse(t *store.Task) RoutineResponse {
 		Prompt:                 t.Prompt,
 		Files:                  t.Files,
 		Criteria:               t.Criteria,
-		Timeout:                t.Timeout,
+		Budget:                 t.Budget,
 		Model:                  value(t.ModelOverride),
 		Sandbox:                t.Sandbox,
 		SandboxByActivity:      t.SandboxByActivity,
-		MaxCostUSD:             t.MaxCostUSD,
-		MaxInputTokens:         t.MaxInputTokens,
 		CustomPassPatterns:     t.CustomPassPatterns,
 		CustomFailPatterns:     t.CustomFailPatterns,
 		Tags:                   slices.Clone(t.Tags),

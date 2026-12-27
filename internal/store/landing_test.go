@@ -23,8 +23,7 @@ func must(t *testing.T, errs ...error) {
 func accepted(t *testing.T) *mailbox {
 	t.Helper()
 	b := newMailbox(t, store.TaskStatusWaiting)
-	limit := 100
-	must(t, b.EditTask(t.Context(), b.id, store.TaskEdit{Limits: store.TaskLimits{MaxInputTokens: &limit}}),
+	must(t, b.EditTask(t.Context(), b.id, store.TaskEdit{Budget: &store.Budget{Tokens: 100}}),
 		b.Accept(t.Context(), b.id, store.Acceptance{By: store.TriggerUser, Message: "count signs"}),
 		b.SetPlaces(t.Context(), b.id, map[string]store.LandingIn{"/repo": {Place: 1}}))
 	return b
@@ -52,7 +51,8 @@ func TestReturnToAgent(t *testing.T) {
 	if _, err := b.GiveMessages(t.Context(), b.id, 3); err != nil {
 		t.Fatal(err)
 	}
-	must(t, b.MessagesRead(t.Context(), b.id))
+	must(t, b.MessagesRead(t.Context(), b.id),
+		b.AccumulateSubAgentUsage(t.Context(), b.id, store.SandboxActivityImplementation, store.TaskUsage{InputTokens: 100})) // all of its budget
 	if next, err := b.EndTurn(t.Context(), b.id, 5); next != store.TaskStatusCommitting || err != nil {
 		t.Fatalf("EndTurn = %q, %v, want the task to land", next, err)
 	}
@@ -63,8 +63,7 @@ func TestReturnToAgent(t *testing.T) {
 }
 
 // What a person says while the agent works on a conflict may change the work, so
-// it is not landed without them. So does a turn that has not come to its end, and
-// one that spent the limit of the task.
+// it is not landed without them. So does a turn that has not come to its end.
 func TestLandingNeedsItsAcceptance(t *testing.T) {
 	for name, during := range map[string]func(b *mailbox) error{
 		"a person has written": func(b *mailbox) error {
@@ -73,9 +72,6 @@ func TestLandingNeedsItsAcceptance(t *testing.T) {
 			return errors.Join(err, b.MessagesRead(t.Context(), b.id))
 		},
 		"the turn was stopped": func(b *mailbox) error { return b.GiveUpLanding(t.Context(), b.id) },
-		"the limit is spent": func(b *mailbox) error {
-			return b.AccumulateSubAgentUsage(t.Context(), b.id, store.SandboxActivityImplementation, store.TaskUsage{InputTokens: 100})
-		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			b := accepted(t)

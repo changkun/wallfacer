@@ -31,7 +31,7 @@ func TestCreateTask_PopulatesPrincipalFields(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 
-	body := bytes.NewBufferString(`{"prompt":"hello","timeout":60}`)
+	body := bytes.NewBufferString(`{"prompt":"hello"}`)
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks", body)
 	req = withIdentity(req, &auth.Identity{Sub: "user-abc", OrgID: "org-42"})
 	w := httptest.NewRecorder()
@@ -59,7 +59,7 @@ func TestCreateTask_AnonymousLeavesPrincipalFieldsEmpty(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 
-	body := bytes.NewBufferString(`{"prompt":"hello","timeout":60}`)
+	body := bytes.NewBufferString(`{"prompt":"hello"}`)
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks", body)
 	w := httptest.NewRecorder()
 	h.CreateTask(w, req)
