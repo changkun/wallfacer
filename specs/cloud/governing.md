@@ -121,7 +121,7 @@ change is code, and code does not go over the server. So this value allows pull 
 cannot be chosen together with *by a push*. The review is the one of the host, which also keeps people from
 approving their own. Until somebody has approved, Wallfacer neither merges nor asks the host to merge.
 
-**"An agent"** is the [review](../../docs/guide/oversight-and-analytics.md) that exists. A
+**"An agent"** is the [review](../../docs/guide/oversight.md) that exists. A
 person cannot accept work that none has looked at as it is now. What the review has found is for the person to judge.
 
 **"Without a person"** is about what the automation begins. *Start tasks* has the tasks of the
