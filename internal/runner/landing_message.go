@@ -66,7 +66,7 @@ func (l *landing) closes(ctx context.Context, task *store.Task, p *part) string 
 
 // keeps returns the record of the work in a part, or nil when none is kept.
 func (l *landing) keeps(ctx context.Context, task *store.Task, p *part) *record.Entry {
-	if !l.r.choicesOf(l.home).Recorded {
+	if !l.r.choicesOf(l.home).Recorded && !l.r.rules.Of(p.folder).Recorded && len(task.Exceptions) == 0 {
 		return nil
 	}
 	kept := record.For(task.ID, shipping.TitleOf(task))
@@ -75,6 +75,9 @@ func (l *landing) keeps(ctx context.Context, task *store.Task, p *part) *record.
 		kept.By = cmp.Or(gitbranch.Person(ctx, p.worktree), "a person")
 	}
 	kept.Tested, kept.Reviewed, kept.LookedAt = testedBy(task, l.shipping(p).Check), reviewedBy(task), lookedAt(task, p.folder)
+	for _, e := range task.Exceptions {
+		kept.Except = append(kept.Except, e.String())
+	}
 	return &kept
 }
 

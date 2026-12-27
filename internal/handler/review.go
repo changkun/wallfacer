@@ -94,7 +94,7 @@ func (b *Board) authorOf(t *store.Task) harness.ID {
 	if t.Environment != nil && t.Environment.Sandbox.IsValid() {
 		return t.Environment.Sandbox
 	}
-	on, _ := b.runner.Computer().For(harness.Choice{Model: t.EffectiveModel(), Harness: t.Sandbox}, harness.Need{Works: true}) // the review says what is missing
+	on, _ := b.runner.Computer(t.Folders(b.Folders())...).For(harness.Choice{Model: t.EffectiveModel(), Harness: t.Sandbox}, harness.Need{Works: true}) // the review says what is missing
 	return on.Harness
 }
 
@@ -208,6 +208,7 @@ func (b *Board) runReview(ctx context.Context, s *store.Store, t store.Task) err
 		Author:        b.authorOf(&t),
 		SessionID:     *t.SessionID,
 		DiffPatch:     diff,
+		Folders:       t.Folders(b.Folders()),
 		Cwd:           cwd,
 		StateDir:      reviewStateDir(cwd),
 		ForkCount:     forks,

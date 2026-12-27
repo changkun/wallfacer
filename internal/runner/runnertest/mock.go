@@ -62,6 +62,10 @@ type MockRunner struct {
 
 	// On is what Computer answers; no program is on the zero one.
 	On harness.Computer
+	// Only are the accounts that may read the code in a folder; Computer then has no others.
+	Only map[string][]harness.Account
+	// ReadBy has the folders whose code the agents outside of tasks were told that they read.
+	ReadBy [][]string
 
 	// What HandOver and TakeUp answer, and what TakeUp and DropBranch were asked.
 	Handed      map[string]teamboard.Work
@@ -339,7 +343,29 @@ func Ready() harness.Computer {
 }
 
 // Computer returns On.
-func (m *MockRunner) Computer() harness.Computer { return m.On }
+func (m *MockRunner) Computer(folders ...string) harness.Computer {
+	c := m.On
+	for _, folder := range folders {
+		c.Only = append(c.Only, m.Only[folder]...)
+	}
+	return c
+}
+
+// RulesChanged does nothing.
+func (m *MockRunner) RulesChanged(context.Context) {}
+
+func (m *MockRunner) reads(folders ...string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.ReadBy = append(m.ReadBy, folders)
+}
+
+// Reading returns a race-safe snapshot of ReadBy.
+func (m *MockRunner) Reading() [][]string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Clone(m.ReadBy)
+}
 
 // ShutdownCtx returns a background context in the mock.
 func (m *MockRunner) ShutdownCtx() context.Context { return context.Background() }
@@ -356,7 +382,8 @@ func (m *MockRunner) Prompts() *prompts.Manager { return prompts.NewManager("") 
 // GenerateCommitMessage delegates to GenerateCommitMessageFn when set; the
 // default returns ("", nil) so callers hit their deterministic fallback
 // path without signaling an error.
-func (m *MockRunner) GenerateCommitMessage(ctx context.Context, data prompts.CommitData) (string, error) {
+func (m *MockRunner) GenerateCommitMessage(ctx context.Context, folder string, data prompts.CommitData) (string, error) {
+	m.reads(folder)
 	if m.GenerateCommitMessageFn != nil {
 		return m.GenerateCommitMessageFn(ctx, data)
 	}
@@ -365,7 +392,8 @@ func (m *MockRunner) GenerateCommitMessage(ctx context.Context, data prompts.Com
 
 // AssessDrift delegates to AssessDriftFn when set; the default returns a zero
 // verdict and nil error so tests that don't exercise drift stay simple.
-func (m *MockRunner) AssessDrift(ctx context.Context, specBody string, affects, changedFiles []string, diff string) (spec.DriftVerdict, error) {
+func (m *MockRunner) AssessDrift(ctx context.Context, folder, specBody string, affects, changedFiles []string, diff string) (spec.DriftVerdict, error) {
+	m.reads(folder)
 	if m.AssessDriftFn != nil {
 		return m.AssessDriftFn(ctx, specBody, affects, changedFiles, diff)
 	}
@@ -374,6 +402,7 @@ func (m *MockRunner) AssessDrift(ctx context.Context, specBody string, affects, 
 
 // Review delegates to ReviewFn when set; otherwise nobody says anything.
 func (m *MockRunner) Review(ctx context.Context, turn runner.ReviewTurn) (runner.ReviewAnswer, error) {
+	m.reads(turn.Folders...)
 	if m.ReviewFn != nil {
 		return m.ReviewFn(ctx, turn)
 	}
@@ -389,7 +418,8 @@ func (m *MockRunner) CheckAccount(ctx context.Context, account harness.Account, 
 }
 
 // Answer delegates to AnswerFn when set; otherwise the agent says nothing.
-func (m *MockRunner) Answer(ctx context.Context, activity store.SandboxActivity, prompt string) (runner.Answer, error) {
+func (m *MockRunner) Answer(ctx context.Context, folders []string, activity store.SandboxActivity, prompt string) (runner.Answer, error) {
+	m.reads(folders...)
 	if m.AnswerFn != nil {
 		return m.AnswerFn(ctx, activity, prompt)
 	}
@@ -398,7 +428,8 @@ func (m *MockRunner) Answer(ctx context.Context, activity store.SandboxActivity,
 
 // GenerateAgentSessionTitle delegates to GenerateAgentSessionTitleFn when
 // set; the default returns ("", nil) so callers skip the rename.
-func (m *MockRunner) GenerateAgentSessionTitle(ctx context.Context, firstUserMessage string) (string, error) {
+func (m *MockRunner) GenerateAgentSessionTitle(ctx context.Context, folders []string, firstUserMessage string) (string, error) {
+	m.reads(folders...)
 	if m.GenerateAgentSessionTitleFn != nil {
 		return m.GenerateAgentSessionTitleFn(ctx, firstUserMessage)
 	}

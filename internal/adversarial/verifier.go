@@ -28,6 +28,7 @@ type VerifyInput struct {
 	Author        harness.ID // did the work
 	SessionID     string     // in which it did
 	DiffPatch     string     // pre-computed git diff
+	Folders       []string   // those whose work it is
 	Cwd           string     // working directory
 	StateDir      string     // where sessions/<id>/ is written
 	ForkCount     int        // number of critic forks

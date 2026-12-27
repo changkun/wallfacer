@@ -45,8 +45,13 @@ func NewReviewVerifier(r runner.Interface) Verifier { return &ReviewVerifier{run
 
 // Critics returns which harnesses look for faults, in turns when there are several critics:
 // the one that did the work, and then one of the account that takes over for it at its
-// limit. Another model has other blind spots.
+// limit. Another model has other blind spots. One that may not read the work any more has its
+// place taken.
 func Critics(computer harness.Computer, author harness.ID) []harness.ID {
+	if computer.Allows(harness.Pick{Harness: author}) != nil {
+		on, _ := computer.For(harness.Choice{}, harness.Need{Turns: true}) // the review says what is missing
+		author = on.Harness
+	}
 	critics := []harness.ID{author}
 	if _, _, other, ok := computer.Relief(harness.Pick{Harness: author}, harness.Need{Turns: true}); ok {
 		critics = append(critics, other.Harness)
@@ -72,7 +77,7 @@ func (v *ReviewVerifier) Verify(ctx context.Context, in VerifyInput) (*VerifyRes
 	defer cleanup()
 
 	d := &debate{runner: v.runner, in: in, copied: criticCwd}
-	critics := Critics(v.runner.Computer(), in.Author)
+	critics := Critics(v.runner.Computer(in.Folders...), in.Author)
 	engine := &toposadv.Engine{
 		StateDir:  in.StateDir,
 		Cwd:       in.Cwd,

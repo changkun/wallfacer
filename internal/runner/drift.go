@@ -21,10 +21,10 @@ import (
 // truncated tail rarely changes the classification.
 const driftDiffMaxBytes = 60000
 
-// AssessDrift asks an agent to compare a spec with the changes of a task. The
+// AssessDrift asks an agent to compare a spec with the changes of a task in a folder. The
 // drift_level in the verdict is the agent's opinion; the server computes the
 // level that counts with spec.ClassifyDrift.
-func (r *Runner) AssessDrift(ctx context.Context, specBody string, affects, changedFiles []string, diff string) (spec.DriftVerdict, error) {
+func (r *Runner) AssessDrift(ctx context.Context, folder, specBody string, affects, changedFiles []string, diff string) (spec.DriftVerdict, error) {
 	ctx, cancel := context.WithTimeout(ctx, 120*time.Second)
 	defer cancel()
 
@@ -36,7 +36,7 @@ func (r *Runner) AssessDrift(ctx context.Context, specBody string, affects, chan
 	})
 	out, err := r.ask(ctx, harness.Choice{}, agentRun{
 		role:   "drift",
-		prompt: prompt,
+		prompt: prompt, folders: []string{folder},
 		labels: map[string]string{"wallfacer.task.activity": "drift_assessment"},
 	})
 	if err != nil {

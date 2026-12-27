@@ -46,7 +46,7 @@ type critic struct {
 // Round implements [toposadv.Critic].
 func (c critic) Round(ctx context.Context, in toposadv.CriticInput) (*toposadv.CriticResult, error) {
 	answer, err := c.runner.Review(ctx, runner.ReviewTurn{
-		On: c.on, Prompt: toposadv.AssemblePrompt(in), Dir: c.copied, Deadline: cmp.Or(in.Deadline, answerDeadline),
+		On: c.on, Prompt: toposadv.AssemblePrompt(in), Dir: c.copied, Folders: c.in.Folders, Deadline: cmp.Or(in.Deadline, answerDeadline),
 	})
 	if err != nil {
 		return nil, err
@@ -90,7 +90,7 @@ name of the point in the place of c1-2. You can read the code, but change nothin
 
 func (a author) answer(ctx context.Context) (*toposadv.ProposerResult, error) {
 	a.exchange = append(a.exchange, "# The reviewer\n\n"+a.criticism)
-	turn := runner.ReviewTurn{On: a.in.Author, Reads: true, Deadline: answerDeadline}
+	turn := runner.ReviewTurn{On: a.in.Author, Folders: a.in.Folders, Reads: true, Deadline: answerDeadline}
 	if h, ok := harness.Lookup(a.in.Author); ok && h.Can().Fork {
 		// A session belongs to the folder in which it began.
 		turn.Session, turn.Dir = a.in.SessionID, a.in.Cwd

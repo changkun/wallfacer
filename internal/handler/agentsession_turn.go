@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
+	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -211,7 +212,7 @@ func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, reply *agent
 		})
 	}
 	t.threads.Touch(t.threadID)
-	h.maybeAutoTitleThread(ctx, t.threads, t.threadID, t.message)
+	h.maybeAutoTitleThread(ctx, t)
 }
 
 // explainKeptPrompt says why the task still has the prompt it had when the
@@ -250,12 +251,14 @@ func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string
 		}
 	}
 
-	var generate agentsession.CommitMessageGenerator
-	if h.runner != nil {
-		generate = h.runner.GenerateCommitMessage
-	}
 	round := 0
 	for _, before := range t.specsBefore {
+		var generate agentsession.CommitMessageGenerator
+		if h.runner != nil {
+			generate = func(ctx context.Context, data prompts.CommitData) (string, error) {
+				return h.runner.GenerateCommitMessage(ctx, before.Workspace, data)
+			}
+		}
 		n, err := before.CommitRound(ctx, agentsession.Round{Message: t.message, Reply: text, Thread: t.threadID}, generate)
 		if err != nil {
 			slog.Warn("planning commit failed", "workspace", before.Workspace, "err", err)
@@ -288,24 +291,24 @@ func pushBranch(ctx context.Context, folder string) {
 // the message is blank. Runs inline on the caller's (already detached) exec
 // goroutine; title generation carries its own timeout and never blocks the
 // HTTP response.
-func (h *Handler) maybeAutoTitleThread(ctx context.Context, tm *agentsession.Manager, threadID, firstMessage string) {
-	if h.runner == nil || strings.TrimSpace(firstMessage) == "" {
+func (h *Handler) maybeAutoTitleThread(ctx context.Context, t agentTurn) {
+	if h.runner == nil || strings.TrimSpace(t.message) == "" {
 		return
 	}
-	meta, err := tm.Meta(threadID)
+	meta, err := t.threads.Meta(t.threadID)
 	if err != nil || !agentsession.IsDefaultThreadName(meta.Name) {
 		return
 	}
-	title, err := h.runner.GenerateAgentSessionTitle(ctx, firstMessage)
+	title, err := h.runner.GenerateAgentSessionTitle(ctx, t.workspaces, t.message)
 	if err != nil {
-		slog.Warn("agent session auto-title failed", "thread", threadID, "err", err)
+		slog.Warn("agent session auto-title failed", "thread", t.threadID, "err", err)
 		return
 	}
 	if title == "" {
 		return
 	}
-	if err := tm.Rename(threadID, title); err != nil {
-		slog.Warn("agent session rename failed", "thread", threadID, "err", err)
+	if err := t.threads.Rename(t.threadID, title); err != nil {
+		slog.Warn("agent session rename failed", "thread", t.threadID, "err", err)
 	}
 }
 

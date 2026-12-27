@@ -34,7 +34,7 @@ func TestMaybeAutoTitleThread(t *testing.T) {
 	}
 
 	// A still-default thread is titled from its opening message.
-	h.maybeAutoTitleThread(t.Context(), tm, id, "help me refactor the auth layer")
+	h.maybeAutoTitleThread(t.Context(), agentTurn{threads: tm, threadID: id, message: "help me refactor the auth layer"})
 	if gotMsg != "help me refactor the auth layer" {
 		t.Errorf("title input = %q", gotMsg)
 	}
@@ -44,7 +44,7 @@ func TestMaybeAutoTitleThread(t *testing.T) {
 
 	// A titled thread is left alone (the model is not called again).
 	gotMsg = ""
-	h.maybeAutoTitleThread(t.Context(), tm, id, "another message")
+	h.maybeAutoTitleThread(t.Context(), agentTurn{threads: tm, threadID: id, message: "another message"})
 	if gotMsg != "" {
 		t.Error("a non-default thread should not be re-titled")
 	}
@@ -64,12 +64,12 @@ func TestMaybeAutoTitleThread_Skips(t *testing.T) {
 		},
 	}
 	// Blank message: the model is never consulted.
-	h.maybeAutoTitleThread(t.Context(), tm, id, "   ")
+	h.maybeAutoTitleThread(t.Context(), agentTurn{threads: tm, threadID: id, message: "   "})
 	if called {
 		t.Error("blank message should not call the title model")
 	}
 	// Blank title result: no rename; the default name stays.
-	h.maybeAutoTitleThread(t.Context(), tm, id, "hi")
+	h.maybeAutoTitleThread(t.Context(), agentTurn{threads: tm, threadID: id, message: "hi"})
 	if meta, _ := tm.Meta(id); !agentsession.IsDefaultThreadName(meta.Name) {
 		t.Errorf("name should remain default, got %q", meta.Name)
 	}

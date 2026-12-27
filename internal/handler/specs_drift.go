@@ -30,7 +30,7 @@ func NewDriftTester(r runner.Interface) spec.DriftTester {
 }
 
 func (t runnerDriftTester) AssessDrift(ctx context.Context, in spec.DriftTestInput) (spec.DriftVerdict, error) {
-	return t.r.AssessDrift(ctx, in.SpecBody, in.Affects, in.ChangedFiles, in.Diff)
+	return t.r.AssessDrift(ctx, in.Folder, in.SpecBody, in.Affects, in.ChangedFiles, in.Diff)
 }
 
 // SpecCompletionHook returns a callback for store.OnDone that moves the source

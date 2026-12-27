@@ -117,7 +117,7 @@ func (r *Runner) whereItLanded(t taskRecord) (map[string]beginning, error) {
 	}
 	h, landed := r.homeOf(t.id), task.LandedCommits()
 	for repo, target := range task.Targets {
-		commit, err := r.tipWith(t.ctx, h, repo, target, landed[repo])
+		commit, err := r.tipWith(t.ctx, h, task, repo, target, landed[repo])
 		if err == nil && commit == "" {
 			commit, err = gitbranch.Tip(t.ctx, repo, gitbranch.Local(target))
 		}

@@ -62,7 +62,7 @@ func (r *Runner) GenerateTitle(taskID uuid.UUID, prompt string) {
 // chat thread from its opening user message, using the lightweight title model.
 // Task-free, like GenerateCommitMessage: it records no spans or usage. A blank
 // model response returns ("", nil) and should be treated as "no title".
-func (r *Runner) GenerateAgentSessionTitle(ctx context.Context, firstUserMessage string) (string, error) {
+func (r *Runner) GenerateAgentSessionTitle(ctx context.Context, folders []string, firstUserMessage string) (string, error) {
 	if strings.TrimSpace(firstUserMessage) == "" {
 		return "", nil
 	}
@@ -71,7 +71,7 @@ func (r *Runner) GenerateAgentSessionTitle(ctx context.Context, firstUserMessage
 
 	out, err := r.ask(ctx, r.settings().ChoiceFor(activityTitle), agentRun{
 		role:   "planttitle",
-		prompt: r.promptsMgr.Title(firstUserMessage),
+		prompt: r.promptsMgr.Title(firstUserMessage), folders: folders,
 		labels: map[string]string{"wallfacer.task.activity": "title_planning"},
 		need:   harness.Need{Small: true},
 	})

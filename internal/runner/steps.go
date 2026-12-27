@@ -25,9 +25,9 @@ import (
 // result. It is the [flow.Crew] of the run.
 type stepsRun struct {
 	*taskRun
-	scratch string // the empty folder of the agents that ask for none
-	spent   string // the budget that is used up, once it is
-	history error  // the commits could not be recorded
+	scratch string   // the empty folder of the agents that ask for none
+	spent   *overrun // the budget that is used up, once it is
+	history error    // the commits could not be recorded
 
 	mu      sync.Mutex // guards what follows, and the turns, while steps run
 	ended   map[string]stepEnd
@@ -68,13 +68,13 @@ func (x *taskRun) runSteps(ctx context.Context) {
 	if err != nil && run.history == nil {
 		run.history = run.keep(ctx) // of a stage that did not come to its end
 	}
-	if _, reported := errors.AsType[*agentError](err); reported && run.spent == "" {
+	if _, reported := errors.AsType[*agentError](err); reported && run.spent == nil {
 		run.spent = x.overBudget()
 	}
 	switch {
 	case run.history != nil:
 		x.r.failTask(x.taskRecord, commitHistoryFailure(run.history))
-	case run.spent != "":
+	case run.spent != nil:
 		x.pauseForBudget(run.spent)
 	case x.wasStopped(err):
 		x.stop(nil)
@@ -108,7 +108,7 @@ func (x *stepsRun) RunStep(ctx context.Context, step flow.Step, prompt string) (
 		if err != nil {
 			return "", err
 		}
-		if !cut(out) || out.SessionID == "" || x.overBudget() != "" {
+		if !cut(out) || out.SessionID == "" || x.overBudget() != nil {
 			return out.Answer, nil
 		}
 		if out.StopReason == "max_tokens" {
@@ -190,7 +190,7 @@ func (x *stepsRun) StageDone() error {
 	if x.stopped || x.r.isCancelled(x.id) {
 		return errStopped // also when the step was optional
 	}
-	if x.spent = x.overBudget(); x.spent != "" {
+	if x.spent = x.overBudget(); x.spent != nil {
 		return errOverBudget
 	}
 	return nil

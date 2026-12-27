@@ -28,6 +28,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/yamlwatch"
 	"latere.ai/x/wallfacer/internal/preview"
 	"latere.ai/x/wallfacer/internal/prompts"
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
@@ -75,6 +76,7 @@ type RunnerConfig struct {
 	Prompts          *prompts.Manager // prompt template manager; nil = use prompts.Default
 	WorkspaceManager *workspace.Manager
 	Host             Host              // where work gets pull requests; nil when nowhere
+	Rules            *rules.Book       // of the organization that this computer has joined, if any
 	Reg              *metrics.Registry // optional metrics registry; nil disables metric collection
 	// AgentsDir is the filesystem directory scanned for user-authored
 	// agent descriptors (*.yaml). Empty falls back to the default
@@ -125,6 +127,7 @@ type Runner struct {
 	tmpDir           string
 	workspaceManager *workspace.Manager
 	host             Host                             // nil when work can have no pull request
+	rules            *rules.Book                      // nil when no rules can hold here
 	binaries         harness.Binaries                 // see RunnerConfig.Binaries
 	promptsMgr       *prompts.Manager                 // prompt template manager
 	worktreeMu       sync.Mutex                       // serializes all worktree filesystem operations on worktreesDir
@@ -312,6 +315,7 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 		promptsMgr:       mgr,
 		workspaceManager: cfg.WorkspaceManager,
 		host:             cfg.Host,
+		rules:            cfg.Rules,
 		previews:         preview.New(),
 	}
 	agentsDir := cfg.AgentsDir

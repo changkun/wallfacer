@@ -108,7 +108,7 @@ func (b *Board) checkMessage(ctx context.Context, chats *agentsession.Manager, i
 // answersOn returns what the agent of a chat runs on. Without a choice it starts whether or
 // not anything is ready: what is missing then stands in its answer.
 func (b *Board) answersOn(chosen harness.Choice) (harness.Pick, *refusal) {
-	on, err := b.runner.Computer().For(chosen, harness.Need{Works: true, Turns: true})
+	on, err := b.runner.Computer(b.Folders()...).For(chosen, harness.Need{Works: true, Turns: true})
 	if err != nil && !chosen.IsZero() {
 		return on, &refusal{failure: failChatModel, cause: err}
 	}

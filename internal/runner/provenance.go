@@ -17,7 +17,7 @@ import (
 // person chooses something else for it.
 func (r *Runner) worksOn(task *store.Task, f flow.Flow, goesOn bool) harness.Pick {
 	settings, own := r.settings(), ownChoice(task)
-	computer, chosen := settings.Computer(), cmp.Or(own, settings.ChoiceFor(activityImplementation))
+	computer, chosen := r.computerFor(task), cmp.Or(own, settings.ChoiceFor(activityImplementation))
 	if f.Agentic {
 		return computer.Fleet(chosen) // the run says what it lacks
 	}

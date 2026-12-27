@@ -19,8 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/spec"
 )
 
-// A CommitMessageGenerator writes the message of a commit. It is
-// runner.GenerateCommitMessage outside of tests.
+// A CommitMessageGenerator writes the message of a commit in the workspace of a snapshot.
 type CommitMessageGenerator func(ctx context.Context, data prompts.CommitData) (string, error)
 
 // planCommitScopeInstruction is the hint we splice into the commit-agent

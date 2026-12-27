@@ -140,11 +140,15 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 		defer cancel()
 	}
 
-	settings, need := r.settings(), needOf(role)
+	need := needOf(role)
+	run.computer = r.Computer()
+	if task != nil {
+		run.computer = r.computerFor(task)
+	}
 	on := opts.On
 	if on.Harness == "" {
 		// When nothing is ready, the agent is started all the same and its program says why.
-		on, _ = settings.Computer().For(choiceFor(settings, role, task), need)
+		on, _ = run.computer.For(choiceFor(r.settings(), role, task), need)
 	}
 	attempt := func(on harness.Pick) (*agentResult, error) {
 		if task == nil {
@@ -160,7 +164,7 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 	if opts.Fleet != nil {
 		return attempt(on) // no other harness has fleets, and its answer is not parsed
 	}
-	res, err := withRelief(settings.Computer(), on, need, attempt, func(from, to harness.Provider) {
+	res, err := withRelief(run.computer, on, need, attempt, func(from, to harness.Provider) {
 		logger.Runner.Warn("an account is at its limit; another one takes over", "role", role.Slug, "agent", run.name, "account", from.Account, "next", to.Account)
 		if task != nil {
 			r.record(task.ID).note(from.Label + " is at its usage limit, so " + to.Label + " takes over.")
@@ -198,15 +202,18 @@ func withRelief(on harness.Computer, pick harness.Pick, need harness.Need, attem
 // the agent's last word of a run that succeeded, never an error message.
 func (r *Runner) ask(ctx context.Context, chosen harness.Choice, run agentRun) (*agentOutput, error) {
 	run.name = "wallfacer-" + run.role + "-" + uuid.NewString()[:8]
-	computer := r.Computer()
-	on, _ := computer.For(chosen, run.need) // see runAgent
+	run.computer = r.Computer(run.folders...)
+	on, _ := run.computer.For(chosen, run.need) // see runAgent
+	if err := run.computer.Allows(harness.Pick{Harness: chosen.Harness}); err != nil && run.session != "" && on.Harness != chosen.Harness {
+		return nil, fmt.Errorf("%s: %w", run.role, err) // the one that takes its place does not know the session
+	}
 	attempt := func(on harness.Pick) (*agentResult, error) { return r.runOn(ctx, on, run) }
 	var res *agentResult
 	var err error
 	if run.alone {
 		res, err = attempt(on)
 	} else {
-		res, err = withRelief(computer, on, run.need, attempt, func(from, to harness.Provider) {
+		res, err = withRelief(run.computer, on, run.need, attempt, func(from, to harness.Provider) {
 			logger.Runner.Warn("an account is at its limit; another one takes over", "agent", run.name, "account", from.Account, "next", to.Account)
 		})
 	}
@@ -222,11 +229,13 @@ type agentRun struct {
 	name     string // of the process
 	prompt   string
 	session  string
-	fork     bool   // answers in a copy of session, which stays as it is
-	reads    bool   // changes no file
-	fresh    string // see runAgentOpts; empty: prompt serves every harness
-	dir      string // the folder to work in; empty for an agent that only reads its prompt
-	anywhere bool   // dir is only a place to be
+	fork     bool             // answers in a copy of session, which stays as it is
+	reads    bool             // changes no file
+	fresh    string           // see runAgentOpts; empty: prompt serves every harness
+	dir      string           // the folder to work in; empty for an agent that only reads its prompt
+	anywhere bool             // dir is only a place to be
+	folders  []string         // whose work it is about
+	computer harness.Computer // which accounts may be used
 	need     harness.Need
 	alone    bool     // no other account takes over at a limit
 	writable []string // see harness.Request
@@ -243,6 +252,9 @@ type agentRun struct {
 // runOn runs the agent on a pick and returns when it has ended. The error
 // is one of those in failures.go, the context's, or that of a launch.
 func (r *Runner) runOn(ctx context.Context, on harness.Pick, run agentRun) (*agentResult, error) {
+	if err := run.computer.Allows(on); err != nil {
+		return nil, fmt.Errorf("%s: %w", run.role, err)
+	}
 	if h, ok := harness.Lookup(on.Harness); ok && !h.Can().Resume && run.fresh != "" {
 		run.prompt, run.session = run.fresh, ""
 	}

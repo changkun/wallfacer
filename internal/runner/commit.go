@@ -247,13 +247,13 @@ func gitFailure(command, repo string, err error, output string) error {
 }
 
 // GenerateCommitMessage writes a commit message for a change that belongs to no
-// task, such as one of a chat. For a task there is generateCommitMessage.
-func (r *Runner) GenerateCommitMessage(ctx context.Context, data prompts.CommitData) (string, error) {
+// task, such as one of a chat, in the repository in folder. For a task there is generateCommitMessage.
+func (r *Runner) GenerateCommitMessage(ctx context.Context, folder string, data prompts.CommitData) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, constants.CommitMessageAgentTimeout)
 	defer cancel()
 	out, err := r.ask(ctx, r.settings().ChoiceFor(activityCommitMessage), agentRun{
 		role:   "plancommit",
-		prompt: r.promptsMgr.CommitMessage(data),
+		prompt: r.promptsMgr.CommitMessage(data), folders: []string{folder},
 		labels: map[string]string{"wallfacer.task.activity": "commit_message_planning"},
 	})
 	if err != nil {

@@ -15,6 +15,8 @@ type ReviewTurn struct {
 	On     harness.ID // it stays on this one, because a review counts who said what
 	Prompt string
 	Dir    string // where it reads the code around the change
+	// Folders are those whose work is reviewed.
+	Folders []string
 	// Session is the one that did the work. The agent answers in a copy of it. Only for a
 	// harness that can fork.
 	Session string
@@ -45,8 +47,8 @@ func (r *Runner) Review(ctx context.Context, turn ReviewTurn) (ReviewAnswer, err
 		role:    "review",
 		prompt:  turn.Prompt,
 		session: turn.Session, fork: turn.Session != "",
-		reads:  turn.Reads,
-		dir:    turn.Dir,
+		reads: turn.Reads,
+		dir:   turn.Dir, folders: turn.Folders,
 		labels: map[string]string{"wallfacer.task.activity": "review"},
 		need:   harness.Need{Turns: true}, alone: true,
 	})

@@ -112,7 +112,7 @@ func (x *syncRun) syncRepo(ctx context.Context, task *store.Task, repo string) e
 	if err != nil {
 		return err
 	}
-	way := x.r.wayOf(x.home, repo)
+	way := x.r.wayOf(ctx, x.home, task, repo)
 	if way != shipchoice.LandHere {
 		if err := gitremote.Fetch(ctx, repo); err != nil {
 			logger.Runner.Warn("sync: fetch", "task", x.id, "repo", repo, "error", err)

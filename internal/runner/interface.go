@@ -78,12 +78,12 @@ type Interface interface {
 
 	// Commit-message generation (task-free flavor). Used by callers that do
 	// not have a task ID in scope, e.g. the plan commit pipeline.
-	GenerateCommitMessage(ctx context.Context, data prompts.CommitData) (string, error)
+	GenerateCommitMessage(ctx context.Context, folder string, data prompts.CommitData) (string, error)
 
 	// Drift assessment (task-free flavor). Runs a one-shot agent comparing a
 	// spec against a task's actual changes; the drift pipeline consumes the
 	// verdict. Gated behind WALLFACER_DRIFT_TESTER at the call site.
-	AssessDrift(ctx context.Context, specBody string, affects, changedFiles []string, diff string) (spec.DriftVerdict, error)
+	AssessDrift(ctx context.Context, folder, specBody string, affects, changedFiles []string, diff string) (spec.DriftVerdict, error)
 
 	// Review asks an agent for one turn of a review, on its harness and no other. A failure
 	// ends the review of the task.
@@ -93,16 +93,20 @@ type Interface interface {
 	// of envFile, to see whether the harness works. It belongs to no task.
 	CheckAccount(ctx context.Context, account harness.Account, envFile, prompt string) (AccountCheck, error)
 
-	// Answer has an agent without tools answer a prompt, which may hold the text of
-	// people whom nobody knows.
-	Answer(ctx context.Context, activity store.SandboxActivity, prompt string) (Answer, error)
+	// Answer has an agent without tools answer a prompt about work in some folders, which may
+	// hold the text of people whom nobody knows.
+	Answer(ctx context.Context, folders []string, activity store.SandboxActivity, prompt string) (Answer, error)
 
 	// Agent-session title generation (task-free flavor). Names a chat
 	// thread from its opening user message using the lightweight title model.
-	GenerateAgentSessionTitle(ctx context.Context, firstUserMessage string) (string, error)
+	GenerateAgentSessionTitle(ctx context.Context, folders []string, firstUserMessage string) (string, error)
 
-	// Computer returns what decides which models agents can use, as the settings are now.
-	Computer() harness.Computer
+	// Computer returns what decides which models agents can use, as the settings are now. For
+	// work in some folders it has only the accounts that the organization lets read them.
+	Computer(folders ...string) harness.Computer
+
+	// RulesChanged releases the tasks that the rules of the organization do not hold any more.
+	RulesChanged(ctx context.Context)
 
 	// Shutdown context.
 	ShutdownCtx() context.Context

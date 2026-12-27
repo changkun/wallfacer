@@ -23,11 +23,11 @@ type Answer struct {
 // longestAnswer is how long an agent may take for one.
 const longestAnswer = 10 * time.Minute
 
-// Answer has an agent answer a prompt in an empty folder. It has no tools, or, on a
+// Answer has an agent answer a prompt about work in some folders. It runs in an empty one. It has no tools, or, on a
 // harness that cannot do that, only those that read (see harness.Harness.Toolless). So no
 // other harness takes over when one is at its limit: that is [ErrLimit]. A harness that is
 // not on this computer is an [*harness.NotInstalledError].
-func (r *Runner) Answer(ctx context.Context, activity store.SandboxActivity, prompt string) (Answer, error) {
+func (r *Runner) Answer(ctx context.Context, folders []string, activity store.SandboxActivity, prompt string) (Answer, error) {
 	ctx, cancel := context.WithTimeout(ctx, longestAnswer)
 	defer cancel()
 	empty, err := os.MkdirTemp(r.tmpDir, "wallfacer-answer-*")
@@ -40,7 +40,7 @@ func (r *Runner) Answer(ctx context.Context, activity store.SandboxActivity, pro
 		}
 	}()
 	out, err := r.ask(ctx, r.settings().ChoiceFor(activity), agentRun{
-		role: string(activity), prompt: prompt, dir: empty, anywhere: true, need: harness.Need{Toolless: true}, alone: true,
+		role: string(activity), prompt: prompt, dir: empty, anywhere: true, folders: folders, need: harness.Need{Toolless: true}, alone: true,
 		labels: map[string]string{"wallfacer.task.activity": string(activity)},
 	})
 	if err != nil {

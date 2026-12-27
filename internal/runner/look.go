@@ -27,19 +27,18 @@ func WorkBegins(ctx context.Context, task *store.Task, folder string) (string, e
 }
 
 // lookPaths name the files whose changes a person looks at before the work of the home
-// lands.
-func (r *Runner) lookPaths(h home) look.Paths { return r.choicesOf(h).LookAt }
+// lands in a folder.
+func (r *Runner) lookPaths(h home, folder string) look.Paths {
+	return r.rules.Of(folder).Paths(r.choicesOf(h).LookAt)
+}
 
 // ToLookAt returns the changes of a task that a person looks at before they land.
 func (r *Runner) ToLookAt(ctx context.Context, task *store.Task) ([]look.File, error) {
-	paths := r.lookPaths(r.homeOf(task.ID))
-	if len(paths) == 0 {
-		return nil, nil
-	}
+	h := r.homeOf(task.ID)
 	var all []look.File
 	for _, folder := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
-		worktree := task.WorktreePaths[folder]
-		if !onDisk(worktree) {
+		paths, worktree := r.lookPaths(h, folder), task.WorktreePaths[folder]
+		if len(paths) == 0 || !onDisk(worktree) {
 			continue // it has landed there, or is lost, which the landing says
 		}
 		from, err := WorkBegins(ctx, task, folder)
@@ -59,7 +58,7 @@ func (r *Runner) ToLookAt(ctx context.Context, task *store.Task) ([]look.File, e
 // lands and have not looked at as they are now: no person has accepted the work, or its
 // agent has changed it since.
 func (l *landing) wantLooks(ctx context.Context, task *store.Task, p *part) error {
-	paths := l.r.lookPaths(l.home)
+	paths := l.r.lookPaths(l.home, p.folder)
 	if len(paths) == 0 || p.empty || p.published || l.byMerge { // whoever merged it on the host has looked there
 		return nil
 	}

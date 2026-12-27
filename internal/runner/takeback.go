@@ -61,7 +61,7 @@ func (r *Runner) takeBackIn(ctx context.Context, h home, task *store.Task, folde
 	if err != nil {
 		return false, err
 	}
-	start, err := r.tipWith(ctx, h, folder, target, landings[len(landings)-1].Commits[folder])
+	start, err := r.tipWith(ctx, h, task, folder, target, landings[len(landings)-1].Commits[folder])
 	if err != nil || start == "" {
 		return false, err
 	}
@@ -86,9 +86,9 @@ func (r *Runner) takeBackIn(ctx context.Context, h home, task *store.Task, folde
 	return undone, nil
 }
 
-// tipWith returns the last commit of a branch that has the given one in its history,
-// or "" when there is none.
-func (r *Runner) tipWith(ctx context.Context, h home, folder, branch, commit string) (string, error) {
+// tipWith returns the last commit of a branch, which the work of the task goes onto, that
+// has the given one in its history, or "" when there is none.
+func (r *Runner) tipWith(ctx context.Context, h home, task *store.Task, folder, branch, commit string) (string, error) {
 	if commit == "" {
 		return "", nil
 	}
@@ -100,7 +100,7 @@ func (r *Runner) tipWith(ctx context.Context, h home, folder, branch, commit str
 		return "", err // the history was written anew
 	}
 	// The remote first, where the work has to go. It can be behind this computer.
-	for _, tip := range slices.Backward(at.that(r.wayOf(h, folder))) {
+	for _, tip := range slices.Backward(at.that(r.wayOf(ctx, h, task, folder))) {
 		if has, err := gitbranch.Has(ctx, folder, tip, commit); err != nil || has {
 			return tip, err
 		}

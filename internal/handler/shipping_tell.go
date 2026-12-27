@@ -145,7 +145,7 @@ func (b *Board) send(ctx context.Context, id uuid.UUID, letter shipping.Letter, 
 		return posted.Starts, err
 	}
 	works, err = b.store.Wake(ctx, id, func(t *store.Task) bool {
-		return t.Status == store.TaskStatusWaiting && !t.CostSpent() && !t.TokensSpent()
+		return t.Status == store.TaskStatusWaiting && !t.Spent()
 	})
 	if works {
 		b.diffCache.invalidate(id)

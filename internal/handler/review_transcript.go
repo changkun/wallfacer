@@ -136,7 +136,7 @@ func (b *Board) ReviewTranscript(w http.ResponseWriter, r *http.Request, id uuid
 	forks, rounds, costCap := b.reviewTuning()
 	author := b.authorOf(task)
 	var critics []string
-	for i, on := range wadversarial.Critics(b.runner.Computer(), author) {
+	for i, on := range wadversarial.Critics(b.runner.Computer(task.Folders(b.Folders())...), author) {
 		if i < forks {
 			critics = append(critics, harness.Choice{Harness: on}.Named())
 		}

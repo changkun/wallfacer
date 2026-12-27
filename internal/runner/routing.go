@@ -21,9 +21,6 @@ const (
 	activityCommitMessage  = store.SandboxActivityCommitMessage
 )
 
-// Computer returns what decides which models agents can use, as the settings are now.
-func (r *Runner) Computer() harness.Computer { return r.settings().Computer() }
-
 // settings returns those of the env file. A file that cannot be read has none. The programs
 // are those that the backend starts, so a new place for one counts after a restart.
 func (r *Runner) settings() envconfig.Config {

@@ -39,6 +39,7 @@ type landing struct {
 	taskRecord
 	r        *Runner
 	home     home
+	task     *store.Task     // as it was accepted
 	ctx      context.Context // ends when the task is taken out or the server stops
 	cancel   context.CancelCauseFunc
 	accepted time.Time
@@ -61,7 +62,7 @@ type landing struct {
 
 func newLanding(r *Runner, h home, task store.Task) *landing {
 	l := &landing{
-		taskRecord: r.recordIn(h.store, task.ID), r: r, home: h, accepted: task.Landing.AcceptedAt,
+		taskRecord: r.recordIn(h.store, task.ID), r: r, home: h, task: &task, accepted: task.Landing.AcceptedAt,
 		onHost: task.Landing.OnHost, byMerge: task.Landing.ByMerge, repos: map[string]string{}, turn: make(chan struct{}), done: make(chan struct{}),
 	}
 	l.ctx, l.cancel = context.WithCancelCause(r.shutdownCtx)
@@ -242,6 +243,9 @@ func (l *landing) land(task *store.Task) error {
 	if err != nil {
 		return err
 	}
+	if err := l.wantReview(task); err != nil {
+		return err
+	}
 	if err := l.step(store.StepCommit, constants.LandingStepTimeout, func(ctx context.Context) error {
 		return l.commit(ctx, task, parts)
 	}); err != nil {
@@ -407,17 +411,7 @@ func (l *landing) way(p *part) shipchoice.Land {
 	if p.plain {
 		return shipchoice.LandHere
 	}
-	return l.r.wayOf(l.home, p.folder)
-}
-
-// wayOf returns how the work in a repository gets to others. One without a remote
-// has nobody to publish to.
-func (r *Runner) wayOf(h home, folder string) shipchoice.Land {
-	land := r.shippingFor(h, folder).Land
-	if land != shipchoice.LandHere && !gitutil.HasOriginRemote(folder) {
-		return shipchoice.LandHere
-	}
-	return land
+	return l.r.wayOf(l.ctx, l.home, l.task, p.folder)
 }
 
 // findBase finds the commit that the work of a part is put on, and whether an
