@@ -35,6 +35,7 @@ import (
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/teamboard"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -158,6 +159,8 @@ type stubRunner struct {
 	onStop, onCleanup func(uuid.UUID)
 	onTakeOut         func(uuid.UUID) // when a task leaves the line of what lands
 
+	handedOver []store.TaskStatus // how the tasks stood whose work was handed over
+
 	workspaces *workspace.Manager // where the tasks are that it is asked to run
 
 	mu     sync.Mutex
@@ -251,6 +254,12 @@ func (r *stubRunner) TakeOut(ctx context.Context, id uuid.UUID) error {
 		r.onTakeOut(id)
 	}
 	return r.takeOutErr
+}
+
+// HandOver notes how the task stood.
+func (r *stubRunner) HandOver(ctx context.Context, t *store.Task) (map[string]teamboard.Work, error) {
+	r.handedOver = append(r.handedOver, t.Status)
+	return r.MockRunner.HandOver(ctx, t)
 }
 
 func (r *stubRunner) Settle(ctx context.Context, folder string) error {

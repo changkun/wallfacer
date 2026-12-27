@@ -8,9 +8,12 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/wait/waittest"
@@ -18,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/boardkey"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -25,6 +29,7 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/teamboard"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+	"latere.ai/x/wallfacer/internal/workspace"
 
 	joining "latere.ai/x/wallfacer/internal/joining/client"
 	teamboards "latere.ai/x/wallfacer/internal/teamboard/client"
@@ -52,6 +57,7 @@ type mate struct {
 	at     *teamboards.Client
 	news   chan struct{}
 	joined bool
+	asks   func() // is called before the server is asked something, if it is set
 }
 
 func newOffice(t *testing.T) *office {
@@ -69,7 +75,12 @@ func (o *office) mate(t *testing.T, of servertest.Member) *mate {
 	m := &mate{Member: of, t: t, folder: o.clone(t), news: make(chan struct{}, 1), joined: true}
 	m.api = newManagedAPI(t, m.folder)
 	c := of.Computer()
-	m.at = teamboards.New(func() (joining.Server, string, bool) { return joining.Server(o.URL), c.Token, m.joined })
+	m.at = teamboards.New(func() (joining.Server, string, bool) {
+		if m.asks != nil {
+			m.asks()
+		}
+		return joining.Server(o.URL), c.Token, m.joined
+	})
 	ctx, leave := context.WithCancel(t.Context())
 	t.Cleanup(leave)
 	m.h.SetTeam(ctx, handler.Team{
@@ -166,6 +177,28 @@ func (m *mate) card(board, title string, is func(teamboard.Task) bool) (k teambo
 		return false
 	})
 	return k
+}
+
+// nextOfTeam returns what the page of a workspace is told next about the board.
+func (c *boardClient) nextOfTeam(t *testing.T) string {
+	t.Helper()
+	select {
+	case data := <-c.team:
+		return data
+	case <-time.After(waitLimit):
+		t.Fatal("the page hears nothing of the board")
+		return ""
+	}
+}
+
+// hearsOfTeam waits until the page is told something with this text.
+func (c *boardClient) hearsOfTeam(t *testing.T, text string) string {
+	t.Helper()
+	for {
+		if data := c.nextOfTeam(t); strings.Contains(data, text) {
+			return data
+		}
+	}
 }
 
 func anyCard(teamboard.Task) bool { return true }
@@ -266,6 +299,22 @@ func TestTeamBoard_ShareIsRefused(t *testing.T) {
 	wantReply(t, ada.do(http.MethodPost, "/api/team/boards/"+uuid.NewString()+"/open", ""), http.StatusConflict, `server_not_joined`)
 }
 
+// A board that no workspace shows does not stay at the server.
+func TestTeamBoard_ShareIsNotStored(t *testing.T) {
+	o := newOffice(t)
+	ada := o.hers
+	file := filepath.Join(ada.config, "workspaces.json")
+	ada.asks = func() { // after the request has read the workspace
+		ada.asks = nil
+		must(t, os.Rename(file, file+".aside"))
+		must(t, os.Mkdir(file, 0o700))
+	}
+	wantReply(t, ada.do(http.MethodPost, "/team", `{}`), http.StatusInternalServerError, `workspace_not_saved`)
+	must(t, os.Remove(file))
+	must(t, os.Rename(file+".aside", file))
+	wantReply(t, ada.do(http.MethodGet, "/api/team/boards", ""), http.StatusOK, `{"boards":[]}`)
+}
+
 // A board of the team is opened with the folders that are here already, or with one that
 // the person chooses.
 func TestTeamBoard_Open(t *testing.T) {
@@ -306,8 +355,15 @@ func TestTeamBoard_Take(t *testing.T) {
 	}
 	wantReply(t, bob.do(http.MethodGet, "/team/tasks/"+k.ID, ""), http.StatusOK, `"add a parser"`)
 	wantReply(t, bob.do(http.MethodGet, "/team/tasks/nothing", ""), http.StatusNotFound, `team_task_not_found`)
+	_, err := bob.m.Update(bob.ws, func(ws *workspace.Workspace) { ws.CreatedBy, ws.OrgID = "bob", "acme" })
+	must(t, err)
 	bob.owns(k.ID, `{"do":"take"}`, http.StatusOK, k.ID)
 	task := bob.has("add a parser", anyTask) // without waiting for the next look
+	if task.CreatedBy != "bob" || task.OrgID != "acme" {
+		t.Errorf("the task is of %q in %q, and not of whom the workspace is", task.CreatedBy, task.OrgID)
+	}
+	_, err = bob.m.Update(bob.ws, func(ws *workspace.Workspace) { ws.CreatedBy, ws.OrgID = "", "" })
+	must(t, err)
 	if task.ID.String() != k.ID || task.Status != store.TaskStatusBacklog {
 		t.Errorf("the task here is %+v", task)
 	}
@@ -348,6 +404,9 @@ func TestTeamBoard_ChangedText(t *testing.T) {
 	edit(bob.has("add a parser", anyTask).Shared.Version, "add two parsers")
 	task := bob.has("add two parsers", anyTask)
 
+	if day := bob.do(http.MethodGet, "/api/day", "").Body.String(); strings.Contains(day, "Ada has changed") {
+		t.Errorf("Bob starts his tasks himself and is told: %s", day)
+	}
 	bob.implements()
 	free := bob.createTask(t, "add a formatter")
 	waittest.For(t, waitLimit, func() bool { _, runs := bob.r.run(free); return runs })
@@ -411,39 +470,33 @@ func TestTeamBoard_Move(t *testing.T) {
 		mine[title] = ada.createTask(t, title)
 		ada.card(id, title, anyCard)
 	}
+	onBoard := func() (titles []string) {
+		tasks := bob.board(id).Tasks
+		slices.SortFunc(tasks, func(a, b teamboard.Task) int { return int(a.Position - b.Position) })
+		for _, k := range tasks {
+			titles = append(titles, k.Title)
+		}
+		return titles
+	}
+	here := func() (titles []string) {
+		for _, task := range ada.s.ListTasksByStatus(t.Context(), store.TaskStatusBacklog) {
+			titles = append(titles, task.Prompt)
+		}
+		return titles
+	}
 	order := func(want ...string) {
 		t.Helper()
-		var titles []string
-		waittest.For(t, waitLimit, func() bool {
-			tasks := bob.board(id).Tasks
-			slices.SortFunc(tasks, func(a, b teamboard.Task) int { return int(a.Position - b.Position) })
-			titles = nil
-			for _, k := range tasks {
-				titles = append(titles, k.Title)
-			}
-			return slices.Equal(titles, want)
-		})
-		var here []string
-		waittest.For(t, waitLimit, func() bool {
-			here = nil
-			for _, task := range ada.s.ListTasksByStatus(t.Context(), store.TaskStatusBacklog) {
-				here = append(here, task.Prompt)
-			}
-			return slices.Equal(here, want)
-		})
+		waittest.For(t, waitLimit, func() bool { return slices.Equal(onBoard(), want) && slices.Equal(here(), want) })
 	}
-	first := ada.s.ListTasksByStatus(t.Context(), store.TaskStatusBacklog)[0]
-	last := "one"
-	if first.Prompt == "one" {
-		last = "three"
-	}
-	wantReply(t, ada.post(mine[last], "/move", `{"after":null}`), http.StatusOK, "")
-	order(last, first.Prompt, "two")
-	wantReply(t, ada.post(mine[last], "/move", toJSON(t, map[string]any{"after": mine["two"]})), http.StatusOK, "")
-	order(first.Prompt, "two", last)
-	wantReply(t, bob.do(http.MethodPost, "/team/tasks/"+mine["two"].String()+"/move", `{"after":""}`), http.StatusNoContent, "")
+	first := onBoard()
+	order(first...)
+	wantReply(t, ada.post(mine[first[2]], "/move", `{"after":null}`), http.StatusOK, "")
+	order(first[2], first[0], first[1])
+	wantReply(t, ada.post(mine[first[2]], "/move", toJSON(t, map[string]any{"after": mine[first[0]]})), http.StatusOK, "")
+	order(first[0], first[2], first[1])
+	wantReply(t, bob.do(http.MethodPost, "/team/tasks/"+mine[first[1]].String()+"/move", `{"after":""}`), http.StatusNoContent, "")
 	ada.news <- struct{}{}
-	order("two", first.Prompt, last)
+	order(first[1], first[0], first[2])
 
 	begun := ada.makes(t, "begun", store.TaskStatusWaiting)
 	ada.card(id, "begun", anyCard)
@@ -492,8 +545,8 @@ func TestTeamBoard_HandOver(t *testing.T) {
 	}
 	ada.r.HandOverErr = nil
 	ada.owns(begun.String(), give, http.StatusNoContent, "")
-	if left := ada.s.ListTasks(t.Context(), true); len(left) != 0 {
-		t.Errorf("Ada still has %+v", left)
+	if left := ada.s.ListTasks(t.Context(), true); len(left) != 0 || slices.Contains(ada.r.handedOver, store.TaskStatusInProgress) {
+		t.Errorf("Ada still has %+v, and the work was handed over from %v", left, ada.r.handedOver)
 	}
 
 	bob.news <- struct{}{}
@@ -561,12 +614,20 @@ func TestTeamBoard_TakenAway(t *testing.T) {
 	must(t, bob.s.ForceUpdateTaskStatus(t.Context(), begun, store.TaskStatusInProgress))
 	bob.card(id, "add a parser", func(k teamboard.Task) bool { return k.Status == teamboard.InProgress })
 
+	done := ada.writes("add a linter", "")
+	bob.owns(done.ID, `{"do":"take"}`, http.StatusOK, "")
+
 	from := func() string { return toJSON(t, teamboard.OwnerChange{Do: teamboard.Take, From: bob.ID}) }
 	ada.owns(k.ID, from(), http.StatusOK, "")
 	ada.owns(other.ID, from(), http.StatusOK, "")
+	ada.owns(done.ID, from(), http.StatusOK, "")
+	// Bob has not heard of it when he finishes one of them.
+	must(t, bob.s.ForceUpdateTaskStatus(t.Context(), bob.has("add a linter", anyTask).ID, store.TaskStatusDone))
+	bob.has("add a linter", func(t *store.Task) bool { return t.Status == store.TaskStatusDone })
 	bob.news <- struct{}{}
 	bob.has("add a parser", (*store.Task).HasLeft)
-	waittest.For(t, waitLimit, func() bool { return len(bob.s.ListTasks(t.Context(), true)) == 1 })
+	bob.has("add a linter", (*store.Task).HasLeft)
+	waittest.For(t, waitLimit, func() bool { return len(bob.s.ListTasks(t.Context(), true)) == 2 })
 	if !slices.Contains(bob.r.KillCalls(), begun) {
 		t.Error("the agent goes on with a task of somebody else")
 	}
@@ -575,6 +636,7 @@ func TestTeamBoard_TakenAway(t *testing.T) {
 // A workspace shows the tasks of the person alone again.
 func TestTeamBoard_Leave(t *testing.T) {
 	o := newOffice(t)
+	wantReply(t, o.hers.do(http.MethodPut, "/api/workspaces/"+o.hers.ws, `{"shown":true}`), http.StatusOK, `"shown":true`)
 	id := o.shareWithBob()
 	ada, bob := o.hers, o.his
 	k := ada.writes("add a parser", "")
@@ -594,8 +656,9 @@ func TestTeamBoard_Leave(t *testing.T) {
 
 	mine := ada.createTask(t, "add a formatter")
 	ada.card(id, "add a formatter", anyCard)
+	wantReply(t, bob.do(http.MethodGet, "/api/workspaces", ""), http.StatusOK, `"team_board":""`)
 	wantReply(t, ada.do(http.MethodPatch, "/team", `{"name":"The app"}`), http.StatusNoContent, "")
-	wantReply(t, ada.do(http.MethodDelete, "/team", ""), http.StatusOK, `"team_board":""`)
+	wantReply(t, ada.do(http.MethodDelete, "/team", ""), http.StatusOK, `"shown":false,"team_board":""`)
 	if task := ada.task(t, mine); task.Shared != nil {
 		t.Errorf("the task is still on the board: %+v", task.Shared)
 	}
@@ -628,14 +691,9 @@ func TestTeamBoard_Stream(t *testing.T) {
 	page := bob.connect(t, "", "")
 	next := func() teamNews {
 		t.Helper()
-		select {
-		case data := <-page.team:
-			var n teamNews
-			must(t, json.Unmarshal([]byte(data), &n, jsonopt.Read))
-			return n
-		case <-t.Context().Done():
-			return teamNews{}
-		}
+		var n teamNews
+		must(t, json.Unmarshal([]byte(page.nextOfTeam(t)), &n, jsonopt.Read))
+		return n
 	}
 	n := next()
 	for n.State != "here" { // until the server has answered
@@ -644,16 +702,21 @@ func TestTeamBoard_Stream(t *testing.T) {
 	if !n.View.Whole || n.View.Board.ID != id || n.View.You != bob.ID {
 		t.Errorf("the page has %+v", n)
 	}
+	counts := len(page.counts)
+	bob.makes(t, "only here", store.TaskStatusInProgress) // no news of the board
+	waittest.For(t, waitLimit, func() bool { return len(page.counts) > counts })
+	bob.has("only here", func(t *store.Task) bool { return t.Shared != nil })
+	for n = next(); len(n.View.Tasks) == 0; n = next() {
+		t.Errorf("the page is told of nothing: %+v", n)
+	}
 	ada.writes("add a parser", "")
 	bob.news <- struct{}{}
-	for n = next(); len(n.View.Tasks) == 0; n = next() {
-	}
-	if n.View.Whole || n.View.Tasks[0].Title != "add a parser" {
+	n = next()
+	if n.View.Whole || len(n.View.Tasks) != 1 || n.View.Tasks[0].Title != "add a parser" {
 		t.Errorf("the page hears of %+v", n)
 	}
 	wantReply(t, bob.do(http.MethodPost, "/team/leave", ""), http.StatusOK, "")
-	for last := ""; strings.TrimSpace(last) != "null"; last = <-page.team {
-	}
+	page.hearsOfTeam(t, "null")
 }
 
 // The person hears of what others do with the tasks that they have written.
@@ -668,6 +731,9 @@ func TestTeamBoard_Notices(t *testing.T) {
 		ada.news <- struct{}{}
 		waittest.For(t, waitLimit, func() bool {
 			for _, n := range told() {
+				if strings.Contains(n.Text, "Ada has") {
+					t.Errorf("Ada is told what she has done: %+v", n)
+				}
 				if n.Title == title && strings.HasPrefix(n.Text, text) {
 					return true
 				}
@@ -683,7 +749,69 @@ func TestTeamBoard_Notices(t *testing.T) {
 	must(t, bob.s.ForceUpdateTaskStatus(t.Context(), bob.has("add a parser", anyTask).ID, store.TaskStatusDone))
 	bob.card(id, "add a parser", func(k teamboard.Task) bool { return k.Status == teamboard.Done })
 	hears("add a parser", "Bob has finished it")
+	own := ada.writes("add a linter", "")
+	ada.owns(own.ID, `{"do":"take"}`, http.StatusOK, "")
+	must(t, ada.s.ForceUpdateTaskStatus(t.Context(), ada.has("add a linter", anyTask).ID, store.TaskStatusDone))
+	ada.card(id, "add a linter", func(k teamboard.Task) bool { return k.Status == teamboard.Done })
 	bob.writes("add a formatter", ada.ID)
 	hears("add a formatter", "Bob asks you to take it")
 	wantReply(t, ada.do(http.MethodGet, "/api/day", ""), http.StatusOK, "Bob asks you to take it")
+}
+
+// What others have done before the program starts is no news, also when the server answers
+// only later.
+func TestTeamBoard_NoOldNotices(t *testing.T) {
+	o := newOffice(t)
+	id := o.share()
+	ada, bob := o.hers, o.his
+	bob.proves()
+	write := func(title string) (k teamboard.Task) {
+		t.Helper()
+		if status := bob.Ask(http.MethodPost, "/boards/"+id+"/tasks", teamboard.NewTask{Text: teamboard.Text{Title: title, Text: title}}, &k); status != http.StatusCreated {
+			t.Fatalf("status = %d", status)
+		}
+		return k
+	}
+	finish := func(k teamboard.Task) {
+		t.Helper()
+		ada.owns(k.ID, `{"do":"take"}`, http.StatusOK, "")
+		must(t, ada.s.ForceUpdateTaskStatus(t.Context(), ada.has(k.Title, anyTask).ID, store.TaskStatusDone))
+		ada.card(id, k.Title, func(k teamboard.Task) bool { return k.Status == teamboard.Done })
+	}
+	before, after := write("before"), write("after")
+	finish(before)
+	bob.opens(id)
+	o.Down(true)
+	told := bob.listens(t, `{"notify_waiting":true}`)
+	bob.automate(t)
+	page := bob.connect(t, "", "")
+	page.hearsOfTeam(t, `"state":"away"`)
+	o.Down(false)
+	bob.news <- struct{}{}
+	page.hearsOfTeam(t, `"state":"here"`)
+	time.Sleep(time.Second)
+	finish(after)
+	bob.news <- struct{}{}
+	var all []notice.Notice
+	waittest.For(t, waitLimit, func() bool { all = append(all, told()...); return len(all) > 0 })
+	if len(all) != 1 || all[0].Title != "after" {
+		t.Errorf("Bob is told %+v", all)
+	}
+}
+
+// Whoever has no access any more sees nothing of the board, and keeps their own tasks.
+func TestTeamBoard_Gone(t *testing.T) {
+	o := newOffice(t)
+	id := o.shareWithBob()
+	ada, bob := o.hers, o.his
+	ada.writes("add a parser", "")
+	mine := bob.createTask(t, "add a formatter")
+	bob.card(id, "add a formatter", anyCard)
+	page := bob.connect(t, "", "")
+	wantReply(t, ada.do(http.MethodDelete, "/team", ""), http.StatusOK, "")
+	bob.news <- struct{}{}
+	last := page.hearsOfTeam(t, `"state":"gone"`)
+	if strings.Contains(last, "parser") || bob.task(t, mine).HasLeft() {
+		t.Errorf("Bob is told %s and has %+v", last, bob.task(t, mine).Shared)
+	}
 }
