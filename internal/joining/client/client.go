@@ -178,7 +178,10 @@ func (s Server) Pass(ctx context.Context, method, path, token string, body []byt
 	if err != nil {
 		return 0, nil, err
 	}
-	if len(answer) > 0 && !strings.HasPrefix(resp.Header.Get("Content-Type"), "application/json") {
+	switch {
+	case resp.StatusCode == http.StatusUnauthorized: // which says nothing about the person who asks here
+		return 0, nil, s.read(resp, answer, nil)
+	case len(answer) > 0 && !strings.HasPrefix(resp.Header.Get("Content-Type"), "application/json"):
 		return 0, nil, s.stranger(resp)
 	}
 	return resp.StatusCode, answer, nil

@@ -34,6 +34,9 @@ const mostRounds = 4
 func (d *Desk) Sync(ctx context.Context, ask bool) error {
 	d.step.Lock()
 	defer d.step.Unlock()
+	if d.over {
+		return nil
+	}
 	if ask {
 		clear(d.refused)
 		if err := d.look(ctx); err != nil {

@@ -35,6 +35,17 @@ var ErrNoServer = errors.New("this computer has not joined a server")
 // New returns a client of the server that at returns each time.
 func New(at func() (server joining.Server, token string, joined bool)) *Client { return &Client{at} }
 
+// While returns a client that has a server only as long as in says so, such as while it is
+// that of a certain organization.
+func (c *Client) While(in func() bool) *Client {
+	return New(func() (joining.Server, string, bool) {
+		if !in() {
+			return "", "", false
+		}
+		return c.at()
+	})
+}
+
 const root = "/api/edge/boards"
 
 func (c *Client) send(ctx context.Context, method, path string, body, into any) error {
@@ -65,6 +76,13 @@ func IsRefused(err error, code string) bool {
 func (c *Client) Show(ctx context.Context, found teamboard.Found) ([]teamboard.Board, error) {
 	var seen teamboard.Boards
 	err := c.send(ctx, http.MethodPut, "/keys", found, &seen)
+	return seen.Boards, err
+}
+
+// List returns the boards that the person sees.
+func (c *Client) List(ctx context.Context) ([]teamboard.Board, error) {
+	var seen teamboard.Boards
+	err := c.send(ctx, http.MethodGet, "", nil, &seen)
 	return seen.Boards, err
 }
 
@@ -101,6 +119,11 @@ func (c *Client) Own(ctx context.Context, board, task string, change teamboard.O
 // Say puts a message on a task.
 func (c *Client) Say(ctx context.Context, board, task, text string) error {
 	return c.send(ctx, http.MethodPost, "/"+board+"/tasks/"+task+"/messages", teamboard.Message{Text: text}, nil)
+}
+
+// Move puts a task of the backlog behind another one, or first when after is empty.
+func (c *Client) Move(ctx context.Context, board, task, after string) error {
+	return c.send(ctx, http.MethodPost, "/"+board+"/tasks/"+task+"/move", teamboard.Place{After: after}, nil)
 }
 
 // Report says how a task stands that this computer works on.

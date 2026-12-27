@@ -168,3 +168,17 @@ func TestWithoutAServer(t *testing.T) {
 		t.Error("nobody is there, and it is no error")
 	}
 }
+
+// A client can be for one organization only, whatever the computer joins next.
+func TestWhile(t *testing.T) {
+	team, ada := servertest.New(t)
+	in := true
+	hers := of(team, ada).While(func() bool { return in })
+	if boards := must(hers.List(t.Context()))(t); len(boards) != 0 {
+		t.Errorf("there is %+v", boards)
+	}
+	in = false
+	if _, err := hers.List(t.Context()); !errors.Is(err, client.ErrNoServer) {
+		t.Errorf("err = %v", err)
+	}
+}

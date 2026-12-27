@@ -653,3 +653,81 @@ func TestATaskThatTheBoardDoesNotKnow(t *testing.T) {
 		t.Error("only the task that is not over can be lost")
 	}
 }
+
+// A person who leaves the board keeps their tasks, and the team has them back.
+func TestLeave(t *testing.T) {
+	o := newOffice(t)
+	open, over := o.his.write("Work"), o.his.write("Over")
+	o.his.sync()
+	o.his.stands(over.ID, store.TaskStatusDone)
+	o.his.sync()
+	o.Down(true)
+	if err := o.his.Leave(t.Context()); err == nil || !o.his.has("Work").IsOn(o.his.Board()) {
+		t.Errorf("the server is away, and it is %v", err)
+	}
+	o.Down(false)
+	o.his.ok(o.his.Leave(t.Context()))
+	o.his.sync() // which does nothing any more
+	for _, id := range []uuid.UUID{open.ID, over.ID} {
+		if now, err := o.his.tasks.GetTask(t.Context(), id); err != nil || now.Shared != nil {
+			t.Errorf("the task here is tied to %+v, %v", now, err)
+		}
+	}
+	o.hers.sync()
+	if work, done := o.hers.card("Work"), o.hers.card("Over"); work.Owner != "" || done.Owner != o.bob.ID {
+		t.Errorf("the board has %+v and %+v", work, done)
+	}
+}
+
+// There is nobody to tell about a board that is gone, or at a server that is.
+func TestLeaveABoardThatIsGone(t *testing.T) {
+	for name, goes := range map[string]func(o *office){
+		"taken down": func(o *office) { o.hers.ok(o.hers.at.TakeDown(t.Context(), o.hers.Board(), nil)) },
+		"no server":  func(o *office) { o.his.joined = false },
+		"no member":  func(o *office) { o.Remove(o.bob) },
+	} {
+		for _, heard := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, heard %v", name, heard), func(t *testing.T) {
+				o := newOffice(t)
+				o.his.write("Work")
+				o.his.Prove()
+				o.his.sync()
+				goes(o)
+				if heard {
+					_ = o.his.Sync(t.Context(), true) // it fails, which is what this is about
+				}
+				o.his.ok(o.his.Leave(t.Context()))
+				if o.his.has("Work").Shared != nil {
+					t.Error("the task is still tied to the board")
+				}
+			})
+		}
+	}
+}
+
+func TestMoveAndSay(t *testing.T) {
+	o := newOffice(t)
+	o.hers.write("One")
+	o.hers.write("Two")
+	o.hers.sync()
+	first, last := o.hers.card("One"), o.hers.card("Two")
+	a, b := o.hers.has("One"), o.hers.has("Two")
+	if first.Position > last.Position {
+		first, last, a, b = last, first, b, a
+	}
+	o.hers.ok(o.hers.Move(t.Context(), a, b))
+	o.hers.sync()
+	if o.hers.card(first.Title).Position <= o.hers.card(last.Title).Position {
+		t.Error("the first is not behind the other")
+	}
+	o.hers.ok(o.hers.Move(t.Context(), o.hers.has(first.Title), nil))
+	o.hers.sync()
+	if o.hers.card(first.Title).Position >= o.hers.card(last.Title).Position {
+		t.Error("it is not the first again")
+	}
+	o.hers.ok(o.hers.Say(t.Context(), o.hers.has("One"), "Hello"))
+	o.hers.sync()
+	if said := o.hers.has("One").Remarks; len(said) != 1 || said[0].Text != "Hello" {
+		t.Errorf("on the task is %+v", said)
+	}
+}

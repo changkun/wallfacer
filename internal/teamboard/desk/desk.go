@@ -32,6 +32,7 @@ type Desk struct {
 	here  Workspace
 
 	step    sync.Mutex      // held while the sides are compared
+	over    bool            // the workspace does not show the board any more
 	refused map[string]bool // the tasks with which the server did not go along, until it is asked again
 
 	mu       sync.Mutex
@@ -175,6 +176,67 @@ func (d *Desk) GiveBack(ctx context.Context, id, to string) error {
 	}
 	if err := errors.Join(r.waitForOther(ctx, t), d.here.LetGo(ctx, t, true)); err != nil {
 		logger.Handler.WarnContext(ctx, "a task that was handed over is still here", "task", t.ID, "error", err)
+	}
+	return nil
+}
+
+// Say puts a message of the person on a task that is here.
+func (d *Desk) Say(ctx context.Context, t *store.Task, text string) error {
+	return d.at.Say(ctx, d.board, t.Shared.ID, text)
+}
+
+// Move puts a task of the backlog that is here behind another one, or first when after is
+// nil. The order is that of the board.
+func (d *Desk) Move(ctx context.Context, t, after *store.Task) error {
+	behind := ""
+	if after != nil {
+		behind = after.Shared.ID
+	}
+	return d.at.Move(ctx, d.board, t.Shared.ID, behind)
+}
+
+// Leave has the tasks here be those of the person alone, and nothing is in step afterwards.
+// The ones that are theirs on the board go back to the team first, without the work, which
+// stays here.
+func (d *Desk) Leave(ctx context.Context) error {
+	d.step.Lock()
+	defer d.step.Unlock()
+	r, err := d.gather(ctx)
+	if err != nil {
+		return err
+	}
+	if err := r.resign(ctx); err != nil {
+		return err
+	}
+	d.over = true
+	for i := range r.all {
+		if t := &r.all[i]; t.Shared != nil && t.Shared.Board == d.board {
+			if err := d.tasks.SetShared(ctx, t.ID, nil); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// resign gives back every task that the person has here. There is nothing to say about a
+// board that they do not see any more.
+func (r *round) resign(ctx context.Context) error {
+	state, _, cards := r.now()
+	if state == Gone || state == Left {
+		return nil
+	}
+	for id := range r.mine {
+		if c := cards[id]; c.ID == "" || c.Gone || c.IsOver() {
+			continue
+		}
+		_, err := r.at.Own(ctx, r.board, id, teamboard.OwnerChange{Do: teamboard.GiveBack})
+		if client.IsRefused(err, "not_found") || errors.Is(err, joining.ErrGone) || errors.Is(err, client.ErrNoServer) {
+			return nil
+		}
+		if _, refused := errors.AsType[*joining.Refusal](err); err != nil && !refused { // that one is not theirs any more
+			return err
+		}
 	}
 	return nil
 }
