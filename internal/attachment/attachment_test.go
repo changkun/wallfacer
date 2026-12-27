@@ -328,8 +328,11 @@ func TestTake(t *testing.T) {
 	if _, err := w.Take(uuid.New(), "a", iotest.ErrReader(broken)); !errors.Is(err, broken) {
 		t.Errorf("err = %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(string(w), uuid.UUID{1}.String()), nil, 0o600); err != nil {
-		t.Fatal(err)
+	// No system moves a folder over one that has something in it.
+	for _, name := range []string{"one", "two"} {
+		if err := os.MkdirAll(filepath.Join(string(w), uuid.UUID{1}.String(), name), 0o700); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if _, err := w.Take(uuid.UUID{1}, "a", strings.NewReader("a")); err == nil {
 		t.Error("it cannot be there, and it is no error")
