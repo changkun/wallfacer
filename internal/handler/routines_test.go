@@ -167,10 +167,9 @@ func TestListRoutines_FiltersByKind(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	_, _ = h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "normal", Timeout: 10})
+	_, _ = h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "normal"})
 	routine, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt:                 "routine",
-		Timeout:                10,
 		Kind:                   store.TaskKindRoutine,
 		RoutineIntervalSeconds: 3600,
 		RoutineEnabled:         true,
@@ -202,7 +201,6 @@ func TestUpdateRoutineSchedule_ChangesInterval(t *testing.T) {
 
 	routine, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt:                 "r",
-		Timeout:                10,
 		Kind:                   store.TaskKindRoutine,
 		RoutineIntervalSeconds: 600,
 		RoutineEnabled:         true,
@@ -225,7 +223,6 @@ func TestUpdateRoutineSchedule_TogglesEnabledClearsNextRun(t *testing.T) {
 
 	routine, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt:                 "r",
-		Timeout:                10,
 		Kind:                   store.TaskKindRoutine,
 		RoutineIntervalSeconds: 3600,
 		RoutineEnabled:         true,
@@ -253,7 +250,7 @@ func TestUpdateRoutineSchedule_RejectsShortInterval(t *testing.T) {
 	ctx := context.Background()
 
 	routine, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt: "r", Timeout: 10, Kind: store.TaskKindRoutine,
+		Prompt: "r", Kind: store.TaskKindRoutine,
 		RoutineIntervalSeconds: 600, RoutineEnabled: true,
 	})
 
@@ -275,7 +272,7 @@ func TestUpdateRoutineSchedule_UnknownID(t *testing.T) {
 func TestUpdateRoutineSchedule_RejectsNonRoutine(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	normal, _ := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "x", Timeout: 5})
+	normal, _ := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "x"})
 	rec := patchRoutine(t, h, normal.ID, map[string]any{"enabled": false})
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want 422; body=%s", rec.Code, rec.Body.String())
@@ -288,7 +285,7 @@ func TestTriggerRoutine_AcceptsAndWritesEvent(t *testing.T) {
 	ctx := context.Background()
 
 	routine, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt: "r", Timeout: 10, Kind: store.TaskKindRoutine,
+		Prompt: "r", Kind: store.TaskKindRoutine,
 		RoutineIntervalSeconds: 600, RoutineEnabled: true,
 	})
 

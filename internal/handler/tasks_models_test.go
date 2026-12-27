@@ -18,7 +18,7 @@ import (
 func TestATaskTakesOnlyAModelThatIsReady(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
-	task, err := h.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "build a thing", Timeout: 15})
+	task, err := h.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "build a thing"})
 	if err != nil {
 		t.Fatal(err)
 	}

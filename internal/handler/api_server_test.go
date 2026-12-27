@@ -447,7 +447,7 @@ func taskPath(id uuid.UUID) string { return "/tasks/" + id.String() }
 func (a *api) seed(t *testing.T, status store.TaskStatus, session string) uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
-	task, err := a.s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "add a parser", Timeout: 5})
+	task, err := a.s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "add a parser"})
 	if err != nil {
 		t.Fatal(err)
 	}

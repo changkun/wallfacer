@@ -12,7 +12,6 @@ func TestCreateTaskWithCriteria_Persists(t *testing.T) {
 	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{
 		Prompt:   "build a thing",
 		Criteria: "run `make test`; the /health endpoint returns 200",
-		Timeout:  15,
 	})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
@@ -22,7 +21,7 @@ func TestCreateTaskWithCriteria_Persists(t *testing.T) {
 	}
 
 	// Create without criteria leaves it empty.
-	plain, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "no criteria", Timeout: 15})
+	plain, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "no criteria"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}

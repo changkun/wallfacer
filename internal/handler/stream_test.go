@@ -145,7 +145,7 @@ func TestStreamLogs_DoneTaskServesStoredLogs(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
 
 	outputsDir := filepath.Join(h.store.DataDir(), task.ID.String(), "outputs")
@@ -171,7 +171,7 @@ func TestStreamLogs_CancelledTaskServesStoredLogs(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "cancel test", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "cancel test"})
 	_ = h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusCancelled)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/logs", nil)
@@ -192,7 +192,7 @@ func TestStreamLogs_PhaseImplQueryParam(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "impl phase test", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "impl phase test"})
 	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
 
 	outputsDir := filepath.Join(h.store.DataDir(), task.ID.String(), "outputs")
@@ -224,7 +224,7 @@ func TestStreamLogs_PhaseTestQueryParam(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test phase test", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test phase test"})
 	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
 
 	outputsDir := filepath.Join(h.store.DataDir(), task.ID.String(), "outputs")
@@ -256,7 +256,7 @@ func TestStreamLogs_InProgressNoAgentExitsOnContextCancel(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "in progress no agent", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "in progress no agent"})
 	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/logs", nil)
@@ -288,7 +288,7 @@ func TestStreamLogs_InProgress_NoLiveReader_ServesStoredLogs(t *testing.T) {
 	h, s := newTestHandlerWithMockRunner(t, mock)
 
 	ctx := context.Background()
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "stored logs while in progress", Timeout: 15})
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "stored logs while in progress"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +323,7 @@ func TestStreamLogs_PhaseTest_InProgress(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "phase-test in-progress", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "phase-test in-progress"})
 	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/logs?phase=test", nil)
@@ -341,7 +341,7 @@ func TestStreamLogs_Committing_ServesStoredLogs(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "committing test", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "committing test"})
 	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusCommitting)
 
 	outputsDir := filepath.Join(h.store.DataDir(), task.ID.String(), "outputs")
@@ -371,7 +371,7 @@ func TestStreamTasks_Keepalive(t *testing.T) {
 
 	h := newTestHandler(t)
 	ctx := context.Background()
-	_, _ = h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "keepalive test", Timeout: 15})
+	_, _ = h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "keepalive test"})
 
 	reqCtx, cancel := context.WithCancel(context.Background())
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks/stream", nil).WithContext(reqCtx)

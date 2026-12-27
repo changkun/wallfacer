@@ -17,7 +17,7 @@ import (
 func TestNoFolder_NothingIsMadeToWork(t *testing.T) {
 	t.Parallel()
 	a := newAPIWithoutFolder(t)
-	old, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "x", Timeout: 5})
+	old, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "x"})
 	must(t, err)
 	task := taskPath(old.ID)
 	for _, tc := range []struct{ method, path, body string }{

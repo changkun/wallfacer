@@ -133,7 +133,7 @@ func TestComputeSpans_UnclosedSpanIncluded(t *testing.T) {
 
 func TestInsertEvent_Basic(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	if err := s.InsertEvent(bg(), task.ID, EventTypeStateChange, map[string]string{"status": "in_progress"}); err != nil {
 		t.Fatalf("InsertEvent: %v", err)
@@ -156,7 +156,7 @@ func TestInsertEvent_Basic(t *testing.T) {
 
 func TestInsertEvent_SequentialIDs(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	for i := range 5 {
 		if err := s.InsertEvent(bg(), task.ID, EventTypeOutput, i); err != nil {
@@ -185,7 +185,7 @@ func TestInsertEvent_NotFound(t *testing.T) {
 func TestInsertEvent_PersistsAndReloads(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := newTestFileStore(t, dir)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 	_ = s.InsertEvent(bg(), task.ID, EventTypeOutput, "hello world")
 
 	s2, _ := newTestFileStore(t, dir)
@@ -203,7 +203,7 @@ func TestInsertEvent_PersistsAndReloads(t *testing.T) {
 
 func TestGetEvents_ReturnsCopy(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 	_ = s.InsertEvent(bg(), task.ID, EventTypeStateChange, "test")
 
 	events, _ := s.GetEvents(bg(), task.ID)
@@ -218,7 +218,7 @@ func TestGetEvents_ReturnsCopy(t *testing.T) {
 func TestGetEvents_SortedByIDAfterReload(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := newTestFileStore(t, dir)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	for i := range 5 {
 		_ = s.InsertEvent(bg(), task.ID, EventTypeOutput, i)
@@ -239,7 +239,7 @@ func TestGetEvents_SortedByIDAfterReload(t *testing.T) {
 func TestLoadEvents_SkipsNonJSONFiles(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := newTestFileStore(t, dir)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	tracesDir := filepath.Join(dir, task.ID.String(), "traces")
 	_ = os.WriteFile(filepath.Join(tracesDir, "README.txt"), []byte("not json"), 0644)
@@ -257,7 +257,7 @@ func TestLoadEvents_SkipsNonJSONFiles(t *testing.T) {
 func TestLoadEvents_SkipsCorruptTraceFiles(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := newTestFileStore(t, dir)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 	_ = s.InsertEvent(bg(), task.ID, EventTypeStateChange, "good")
 
 	tracesDir := filepath.Join(dir, task.ID.String(), "traces")
@@ -275,7 +275,7 @@ func TestLoadEvents_SkipsCorruptTraceFiles(t *testing.T) {
 
 func TestConcurrentInsertEvent(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	var wg sync.WaitGroup
 	const n = 10
@@ -294,7 +294,7 @@ func TestConcurrentInsertEvent(t *testing.T) {
 
 func TestCompactTaskEvents_Basic(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(context.Background(), TaskCreateOptions{Prompt: "p", Timeout: 5, Kind: TaskKindTask})
+	task, _ := s.CreateTaskWithOptions(context.Background(), TaskCreateOptions{Prompt: "p", Kind: TaskKindTask})
 	insertOutputEvents(t, s, task.ID, 10)
 
 	if err := s.compactTaskEvents(task.ID, math.MaxInt64); err != nil {
@@ -333,7 +333,7 @@ func TestCompactTaskEvents_Basic(t *testing.T) {
 // and force-completed tasks leaked uncompacted numbered trace files forever.
 func TestForceUpdateTaskStatus_CompactsOnTerminal(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(context.Background(), TaskCreateOptions{Prompt: "p", Timeout: 5, Kind: TaskKindTask})
+	task, _ := s.CreateTaskWithOptions(context.Background(), TaskCreateOptions{Prompt: "p", Kind: TaskKindTask})
 	insertOutputEvents(t, s, task.ID, 10)
 
 	if err := s.ForceUpdateTaskStatus(context.Background(), task.ID, TaskStatusCancelled); err != nil {
@@ -362,7 +362,7 @@ func TestCompactTaskEvents_LoadEventsAfterCompaction(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewStore: %v", err)
 	}
-	task, _ := s.CreateTaskWithOptions(context.Background(), TaskCreateOptions{Prompt: "p", Timeout: 5, Kind: TaskKindTask})
+	task, _ := s.CreateTaskWithOptions(context.Background(), TaskCreateOptions{Prompt: "p", Kind: TaskKindTask})
 	insertOutputEvents(t, s, task.ID, 10)
 	if err := s.compactTaskEvents(task.ID, math.MaxInt64); err != nil {
 		t.Fatalf("compactTaskEvents: %v", err)
@@ -395,7 +395,7 @@ func TestCompactTaskEvents_HybridLoad(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewStore: %v", err)
 	}
-	task, _ := s.CreateTaskWithOptions(context.Background(), TaskCreateOptions{Prompt: "p", Timeout: 5, Kind: TaskKindTask})
+	task, _ := s.CreateTaskWithOptions(context.Background(), TaskCreateOptions{Prompt: "p", Kind: TaskKindTask})
 	insertOutputEvents(t, s, task.ID, 8)
 	if err := s.compactTaskEvents(task.ID, math.MaxInt64); err != nil {
 		t.Fatalf("compactTaskEvents: %v", err)
@@ -438,7 +438,7 @@ func TestCompactTaskEvents_HybridLoad(t *testing.T) {
 
 func TestCompactTaskEvents_Idempotent(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(context.Background(), TaskCreateOptions{Prompt: "p", Timeout: 5, Kind: TaskKindTask})
+	task, _ := s.CreateTaskWithOptions(context.Background(), TaskCreateOptions{Prompt: "p", Kind: TaskKindTask})
 	insertOutputEvents(t, s, task.ID, 10)
 
 	if err := s.compactTaskEvents(task.ID, math.MaxInt64); err != nil {
@@ -471,7 +471,7 @@ func TestCompactTaskEvents_Idempotent(t *testing.T) {
 
 func TestGetEventsPage_AllEventsNoFilter(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 	for i := range 5 {
 		_ = s.InsertEvent(bg(), task.ID, EventTypeOutput, i)
 	}
@@ -493,7 +493,7 @@ func TestGetEventsPage_AllEventsNoFilter(t *testing.T) {
 
 func TestGetEventsPage_OrderedByID(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 	for i := range 5 {
 		_ = s.InsertEvent(bg(), task.ID, EventTypeOutput, i)
 	}
@@ -512,7 +512,7 @@ func TestGetEventsPage_OrderedByID(t *testing.T) {
 
 func TestGetEventsPage_CursorAfterExclusive(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 	for i := range 5 {
 		_ = s.InsertEvent(bg(), task.ID, EventTypeOutput, i)
 	}
@@ -545,7 +545,7 @@ func TestGetEventsPage_CursorAfterExclusive(t *testing.T) {
 
 func TestGetEventsPage_CursorNextAfterIsLastID(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 	for i := range 5 {
 		_ = s.InsertEvent(bg(), task.ID, EventTypeOutput, i)
 	}
@@ -559,7 +559,7 @@ func TestGetEventsPage_CursorNextAfterIsLastID(t *testing.T) {
 
 func TestGetEventsPage_NextAfterZeroWhenEmpty(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	page, err := s.GetEventsPage(bg(), task.ID, 0, 10, nil)
 	if err != nil {
@@ -572,7 +572,7 @@ func TestGetEventsPage_NextAfterZeroWhenEmpty(t *testing.T) {
 
 func TestGetEventsPage_TypeFilter(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 	_ = s.InsertEvent(bg(), task.ID, EventTypeStateChange, "a")
 	_ = s.InsertEvent(bg(), task.ID, EventTypeOutput, "b")
 	_ = s.InsertEvent(bg(), task.ID, EventTypeError, "c")
@@ -598,7 +598,7 @@ func TestGetEventsPage_TypeFilter(t *testing.T) {
 
 func TestGetEventsPage_MultiTypeFilter(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 	_ = s.InsertEvent(bg(), task.ID, EventTypeStateChange, "s")
 	_ = s.InsertEvent(bg(), task.ID, EventTypeOutput, "o")
 	_ = s.InsertEvent(bg(), task.ID, EventTypeError, "e")
@@ -624,7 +624,7 @@ func TestGetEventsPage_MultiTypeFilter(t *testing.T) {
 
 func TestGetEventsPage_LimitDefault(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 	for i := range 5 {
 		_ = s.InsertEvent(bg(), task.ID, EventTypeOutput, i)
 	}
@@ -641,7 +641,7 @@ func TestGetEventsPage_LimitDefault(t *testing.T) {
 
 func TestGetEventsPage_LimitCappedAt1000(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 	for i := range 10 {
 		_ = s.InsertEvent(bg(), task.ID, EventTypeOutput, i)
 	}
@@ -658,7 +658,7 @@ func TestGetEventsPage_LimitCappedAt1000(t *testing.T) {
 
 func TestGetEventsPage_LimitTruncatesPage(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 	for i := range 10 {
 		_ = s.InsertEvent(bg(), task.ID, EventTypeOutput, i)
 	}
@@ -680,7 +680,7 @@ func TestGetEventsPage_LimitTruncatesPage(t *testing.T) {
 
 func TestGetEventsPage_HasMoreFalseWhenExact(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 	for i := range 5 {
 		_ = s.InsertEvent(bg(), task.ID, EventTypeOutput, i)
 	}
@@ -696,7 +696,7 @@ func TestGetEventsPage_HasMoreFalseWhenExact(t *testing.T) {
 
 func TestGetEventsPage_TypeFilterWithCursor(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 	_ = s.InsertEvent(bg(), task.ID, EventTypeOutput, 1)      // ID 1
 	_ = s.InsertEvent(bg(), task.ID, EventTypeStateChange, 2) // ID 2
 	_ = s.InsertEvent(bg(), task.ID, EventTypeOutput, 3)      // ID 3
@@ -723,7 +723,7 @@ func TestGetEventsPage_TypeFilterWithCursor(t *testing.T) {
 
 func TestGetEventsPage_EmptyTask(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	page, err := s.GetEventsPage(bg(), task.ID, 0, 10, nil)
 	if err != nil {
@@ -752,7 +752,7 @@ func TestCompactTaskEvents_SessionBoundary(t *testing.T) {
 		t.Fatalf("NewStore: %v", err)
 	}
 
-	task, _ := s.CreateTaskWithOptions(context.Background(), TaskCreateOptions{Prompt: "p", Timeout: 5, Kind: TaskKindTask})
+	task, _ := s.CreateTaskWithOptions(context.Background(), TaskCreateOptions{Prompt: "p", Kind: TaskKindTask})
 
 	// Session 1: insert 5 events (seqs 1-5).
 	insertOutputEvents(t, s, task.ID, 5)
@@ -820,7 +820,7 @@ func TestCompactTaskEvents_SessionBoundary(t *testing.T) {
 // sequence number among numbered trace files in the traces directory.
 func TestMaxEventSeqViaLoadEvents(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(context.Background(), TaskCreateOptions{Prompt: "p", Timeout: 5, Kind: TaskKindTask})
+	task, _ := s.CreateTaskWithOptions(context.Background(), TaskCreateOptions{Prompt: "p", Kind: TaskKindTask})
 
 	// No events yet: LoadEvents returns maxSeq 0.
 	events, maxSeq, err := s.backend.LoadEvents(task.ID)
@@ -860,7 +860,7 @@ func TestMaxEventSeqViaLoadEvents(t *testing.T) {
 func TestPromptRoundEvent_RoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := newTestFileStore(t, dir)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	payload := NewPromptRoundEvent("thread-1", 3, "old prompt", "new prompt", false)
 	if err := s.InsertEvent(bg(), task.ID, EventTypePromptRound, payload); err != nil {
@@ -903,7 +903,7 @@ func TestPromptRoundEvent_RoundTrip(t *testing.T) {
 func TestPromptRoundRevertEvent_RoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := newTestFileStore(t, dir)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	payload := NewPromptRoundRevertEvent("thread-2", 5)
 	if err := s.InsertEvent(bg(), task.ID, EventTypePromptRoundRevert, payload); err != nil {
@@ -936,7 +936,7 @@ func TestPromptRoundRevertEvent_RoundTrip(t *testing.T) {
 func TestPromptRoundEvent_ResumeHintFlag(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := newTestFileStore(t, dir)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	// Default (false) case.
 	defaultPayload := NewPromptRoundEvent("t", 1, "a", "b", false)
@@ -972,7 +972,7 @@ func TestPromptRoundEvent_ResumeHintFlag(t *testing.T) {
 
 func TestGetEventsPage_FullPaginationWalk(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 	const total = 7
 	for i := range total {
 		_ = s.InsertEvent(bg(), task.ID, EventTypeOutput, i)

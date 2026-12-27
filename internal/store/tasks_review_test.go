@@ -14,7 +14,7 @@ func TestListWaitingTasksWithSession_ReturnsEligible(t *testing.T) {
 	ctx := bg()
 
 	// Create a waiting task with a SessionID.
-	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "task-with-session", Timeout: 15})
+	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "task-with-session"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -40,7 +40,7 @@ func TestListWaitingTasksWithSession_ExcludesNoSession(t *testing.T) {
 	ctx := bg()
 
 	// Task without session ID.
-	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "no-session", Timeout: 15})
+	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "no-session"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -59,7 +59,7 @@ func TestListWaitingTasksWithSession_ExcludesAlreadyRun(t *testing.T) {
 	ctx := bg()
 
 	// Task with session ID but ReviewUnresolved already set.
-	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "already-run", Timeout: 15})
+	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "already-run"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -83,7 +83,7 @@ func TestClearReviewResult_MakesTaskReeligible(t *testing.T) {
 	s := newTestStore(t)
 	ctx := bg()
 
-	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "resumed", Timeout: 15})
+	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "resumed"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -122,7 +122,7 @@ func TestUpdateTaskReview_PersistsAllFields(t *testing.T) {
 	s := newTestStore(t)
 	ctx := bg()
 
-	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "review-test", Timeout: 15})
+	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "review-test"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -153,7 +153,7 @@ func TestUpdateTaskReview_ZeroUnresolved_IsClean(t *testing.T) {
 	s := newTestStore(t)
 	ctx := bg()
 
-	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "review-clean", Timeout: 15})
+	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "review-clean"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}

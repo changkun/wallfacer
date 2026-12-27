@@ -96,7 +96,7 @@ func TestNewStore_SkipsCorruptTaskJSON(t *testing.T) {
 func TestNewStore_LoadsExistingTask(t *testing.T) {
 	dir := t.TempDir()
 	s1, _ := newTestFileStore(t, dir)
-	task, _ := s1.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "hello", Timeout: 10})
+	task, _ := s1.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "hello"})
 
 	s2, err := newTestFileStore(t, dir)
 	if err != nil {
@@ -169,7 +169,7 @@ func TestPersistence_FullRoundTrip(t *testing.T) {
 func TestPersistence_DeletedTaskGoneAfterReload(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := newTestFileStore(t, dir)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "delete me", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "delete me"})
 	_ = s.DeleteTask(bg(), task.ID, "")
 
 	s2, _ := newTestFileStore(t, dir)
@@ -198,7 +198,7 @@ func transitionToDone(t *testing.T, s *Store, id uuid.UUID) {
 func TestSummary_WrittenOnDoneTransition(t *testing.T) {
 	s := newTestStore(t)
 
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "summary test", Timeout: 10})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "summary test"})
 	_ = s.UpdateTaskTitle(bg(), task.ID, "Summary Test")
 	_ = s.AccumulateSubAgentUsage(bg(), task.ID, SandboxActivityImplementation,
 		TaskUsage{InputTokens: 100, OutputTokens: 50, CostUSD: 0.42})
@@ -251,7 +251,7 @@ func TestSummary_WrittenOnDoneTransition(t *testing.T) {
 func TestSummary_WrittenOnForceDoneTransition(t *testing.T) {
 	s := newTestStore(t)
 
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "force done task", Timeout: 10})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "force done task"})
 	_ = s.UpdateTaskTitle(bg(), task.ID, "Force Done Task")
 	_ = s.AccumulateSubAgentUsage(bg(), task.ID, SandboxActivityImplementation,
 		TaskUsage{InputTokens: 50, OutputTokens: 25, CostUSD: 0.21})
@@ -289,7 +289,7 @@ func TestSummary_WrittenOnForceDoneTransition(t *testing.T) {
 func TestSummary_NotWrittenOnFailedTransition(t *testing.T) {
 	s := newTestStore(t)
 
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "will fail", Timeout: 10})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "will fail"})
 	if err := s.UpdateTaskStatus(bg(), task.ID, TaskStatusInProgress); err != nil {
 		t.Fatalf("UpdateTaskStatus(in_progress): %v", err)
 	}
@@ -312,10 +312,10 @@ func TestListSummaries_ReturnsOnlyDoneTasks(t *testing.T) {
 	s := newTestStore(t)
 
 	// Create one done task and one in-progress task.
-	done, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "done task", Timeout: 10})
+	done, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "done task"})
 	transitionToDone(t, s, done.ID)
 
-	inProg, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "in progress task", Timeout: 10})
+	inProg, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "in progress task"})
 	if err := s.UpdateTaskStatus(bg(), inProg.ID, TaskStatusInProgress); err != nil {
 		t.Fatalf("UpdateTaskStatus: %v", err)
 	}
@@ -525,7 +525,7 @@ func TestLoadAll_MigratesLegacyJSON(t *testing.T) {
 // SchemaVersion = constants.CurrentTaskSchemaVersion both in memory and on disk.
 func TestCreateTask_StampsSchemaVersion(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "versioned task", Timeout: 10})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "versioned task"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -598,7 +598,7 @@ func TestMutationMethods_StampSchemaVersion(t *testing.T) {
 func TestSetTaskFailureCategory(t *testing.T) {
 	s := newTestStore(t)
 
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test failure category", Timeout: 15, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test failure category", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -642,7 +642,7 @@ func TestSetTaskFailureCategory(t *testing.T) {
 func TestResetTaskForRetry_ClearsFailureCategory(t *testing.T) {
 	s := newTestStore(t)
 
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "retry clears category", Timeout: 15, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "retry clears category", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -708,7 +708,7 @@ func TestStatusIndex_CountsAndContents(t *testing.T) {
 	totals := map[TaskStatus]int{}
 	for status, n := range want {
 		for i := range n {
-			task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: fmt.Sprintf("task-%s-%d", status, i), Timeout: 10})
+			task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: fmt.Sprintf("task-%s-%d", status, i)})
 			if err != nil {
 				t.Fatalf("CreateTask: %v", err)
 			}
@@ -755,7 +755,7 @@ func TestStatusIndex_CountsAndContents(t *testing.T) {
 func TestStatusIndex_UpdatedOnStatusChange(t *testing.T) {
 	s := newTestStore(t)
 
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "index sync test", Timeout: 10})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "index sync test"})
 	if s.CountByStatus(TaskStatusBacklog) != 1 {
 		t.Fatalf("expected 1 backlog task after create")
 	}
@@ -779,7 +779,7 @@ func TestStatusIndex_UpdatedOnStatusChange(t *testing.T) {
 func TestStatusIndex_DeleteRemovesFromIndex(t *testing.T) {
 	s := newTestStore(t)
 
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "to be deleted", Timeout: 10})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "to be deleted"})
 	if s.CountByStatus(TaskStatusBacklog) != 1 {
 		t.Fatalf("expected 1 backlog task")
 	}
@@ -797,8 +797,8 @@ func TestStatusIndex_ReloadRebuildsIndex(t *testing.T) {
 	dir := t.TempDir()
 	s1, _ := newTestFileStore(t, dir)
 
-	t1, _ := s1.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "backlog task", Timeout: 10})
-	t2, _ := s1.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "in_progress task", Timeout: 10})
+	t1, _ := s1.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "backlog task"})
+	t2, _ := s1.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "in_progress task"})
 	_ = s1.UpdateTaskStatus(bg(), t2.ID, TaskStatusInProgress)
 	_ = t1
 
@@ -823,7 +823,7 @@ func TestStatusIndex_SortedByPositionThenCreatedAt(t *testing.T) {
 
 	ids := make([]uuid.UUID, 3)
 	for i := range ids {
-		task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: fmt.Sprintf("task-%d", i), Timeout: 10})
+		task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: fmt.Sprintf("task-%d", i)})
 		ids[i] = task.ID
 		// Give each task a distinct position: 10, 5, 0 (decreasing creation order
 		// so the index must sort them rather than return them in map iteration order).
@@ -852,11 +852,11 @@ func TestCountRegularInProgress(t *testing.T) {
 	s := newTestStore(t)
 
 	// One regular in-progress task.
-	t1, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "regular", Timeout: 10})
+	t1, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "regular"})
 	_ = s.UpdateTaskStatus(bg(), t1.ID, TaskStatusInProgress)
 
 	// One test-run in-progress task.
-	t2, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test run", Timeout: 10})
+	t2, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test run"})
 	_ = s.UpdateTaskStatus(bg(), t2.ID, TaskStatusInProgress)
 	_ = s.UpdateTaskTestRun(bg(), t2.ID, true, "")
 
@@ -895,7 +895,7 @@ func seedBenchmarkStore(b *testing.B, n int) *Store {
 
 	for i := range n {
 		target := statuses[i%len(statuses)]
-		task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: fmt.Sprintf("bench-task-%d", i), Timeout: 10})
+		task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: fmt.Sprintf("bench-task-%d", i)})
 		if err != nil {
 			b.Fatalf("CreateTask: %v", err)
 		}
@@ -987,9 +987,8 @@ func TestLazyEventLoading(t *testing.T) {
 
 	// Create a task and add events, then mark it done.
 	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{
-		Prompt:  "lazy test",
-		Timeout: 60,
-		Kind:    TaskKindTask,
+		Prompt: "lazy test",
+		Kind:   TaskKindTask,
 	})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
@@ -1053,9 +1052,8 @@ func TestLazyEventLoading_ActiveTasksEager(t *testing.T) {
 	ctx := bg()
 
 	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{
-		Prompt:  "active test",
-		Timeout: 60,
-		Kind:    TaskKindTask,
+		Prompt: "active test",
+		Kind:   TaskKindTask,
 	})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)

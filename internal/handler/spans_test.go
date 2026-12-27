@@ -50,7 +50,7 @@ func TestGetTaskSpans_EmptyWhenNoSpanEvents(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/spans", nil)
 	w := httptest.NewRecorder()
@@ -72,7 +72,7 @@ func TestGetTaskSpans_PairsSingleSpan(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 
 	_ = h.store.InsertEvent(ctx, task.ID, store.EventTypeSpanStart, store.SpanData{Phase: "worktree_setup", Label: "worktree_setup"})
 
@@ -108,7 +108,7 @@ func TestGetTaskSpans_MultipleSpansSortedByStartTime(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 
 	// Insert spans for two turns in chronological order.
 	_ = h.store.InsertEvent(ctx, task.ID, store.EventTypeSpanStart, store.SpanData{Phase: "worktree_setup", Label: "worktree_setup"})
@@ -171,7 +171,7 @@ func TestGetTaskSpans_DurationMSCorrect(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 
 	before := time.Now()
 	_ = h.store.InsertEvent(ctx, task.ID, store.EventTypeSpanStart, store.SpanData{Phase: "commit", Label: "commit"})
@@ -201,7 +201,7 @@ func TestGetTaskSpans_UnclosedSpanIncluded(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 
 	// Start without end.
 	_ = h.store.InsertEvent(ctx, task.ID, store.EventTypeSpanStart, store.SpanData{Phase: "commit", Label: "commit"})
@@ -263,7 +263,7 @@ func TestGetTaskSpans_NonSpanEventsIgnored(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 
 	// Mix span events with non-span events.
 	_ = h.store.InsertEvent(ctx, task.ID, store.EventTypeStateChange, map[string]string{"to": "in_progress"})

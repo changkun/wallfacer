@@ -84,7 +84,7 @@ func TestTryAutoReview_SkipsTaskWithoutSession(t *testing.T) {
 
 	ctx := context.Background()
 	s := h.store
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "no-session", Timeout: 15})
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "no-session"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -108,7 +108,7 @@ func TestTryAutoReview_SkipsTaskWithReviewAlreadyRun(t *testing.T) {
 
 	ctx := context.Background()
 	s := h.store
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "already-run", Timeout: 15})
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "already-run"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -202,7 +202,7 @@ func TestBeginReview_DedupAndCap(t *testing.T) {
 func waitingTaskWithSession(t *testing.T, s *store.Store, criteria ...string) store.Task {
 	t.Helper()
 	ctx := context.Background()
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "verify", Criteria: strings.Join(criteria, "\n"), Timeout: 15})
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "verify", Criteria: strings.Join(criteria, "\n")})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -508,7 +508,7 @@ func TestTryAutoReview_DedupesConcurrentTicks(t *testing.T) {
 
 	ctx := context.Background()
 	s := h.store
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "dedup", Timeout: 15})
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "dedup"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -587,7 +587,7 @@ func TestReview_TellsItsStoryWhereItsTaskIs(t *testing.T) {
 	h.verifier = v
 	h.SetReview(true)
 	first := h.store
-	task, err := first.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Timeout: 15})
+	task, err := first.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p"})
 	if err != nil {
 		t.Fatal(err)
 	}

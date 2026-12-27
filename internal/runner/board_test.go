@@ -21,15 +21,15 @@ func TestGenerateBoardContext_Basic(t *testing.T) {
 	s, r := setupRunnerWithCmd(t, nil, program("echo"))
 	ctx := bg()
 
-	t1, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Task one", Timeout: 5})
+	t1, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Task one"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t2, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Task two", Timeout: 10, MountWorktrees: true})
+	t2, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Task two", MountWorktrees: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t3, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Task three", Timeout: 15})
+	t3, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Task three"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,9 +153,9 @@ func TestBuildSiblingMounts(t *testing.T) {
 	s, r := setupRunnerWithCmd(t, nil, program("echo"))
 	ctx := bg()
 
-	t1, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "self task", Timeout: 5, MountWorktrees: true})
-	t2, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "waiting task", Timeout: 5})
-	t3, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task", Timeout: 5})
+	t1, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "self task", MountWorktrees: true})
+	t2, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "waiting task"})
+	t3, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task"})
 
 	// Set t2 to waiting with worktree paths.
 	_ = s.ForceUpdateTaskStatus(ctx, t2.ID, "waiting")
@@ -207,7 +207,7 @@ func TestGenerateBoardContext_AllStatuses(t *testing.T) {
 
 	idByStatus := make(map[store.TaskStatus]string)
 	for _, st := range statuses {
-		task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task for " + string(st), Timeout: 5})
+		task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task for " + string(st)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -268,7 +268,7 @@ func TestGenerateBoardContext_WorktreeMountPath(t *testing.T) {
 	ctx := bg()
 
 	// Create a sibling task in waiting status with a worktree directory.
-	sibling, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "sibling task", Timeout: 5})
+	sibling, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "sibling task"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -279,7 +279,7 @@ func TestGenerateBoardContext_WorktreeMountPath(t *testing.T) {
 		"task/"+sibling.ID.String()[:8])
 
 	// Create a self task (stays in backlog).
-	self, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "self task", Timeout: 5})
+	self, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "self task"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,11 +318,11 @@ func TestGenerateBoardContext_ArchivedTaskExcluded(t *testing.T) {
 	s, r := setupRunnerWithCmd(t, nil, program("echo"))
 	ctx := bg()
 
-	normal, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "normal task", Timeout: 5})
+	normal, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "normal task"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	archived, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "archived task", Timeout: 5})
+	archived, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "archived task"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -414,7 +414,7 @@ func TestGenerateBoardContext_TruncationAndSizeLimit(t *testing.T) {
 	// Create several sibling tasks with long text so the manifest would be huge
 	// without truncation.
 	for range 5 {
-		task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: longPrompt, Timeout: 5})
+		task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: longPrompt})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -425,7 +425,7 @@ func TestGenerateBoardContext_TruncationAndSizeLimit(t *testing.T) {
 	}
 
 	// Create the self task with a long prompt and result too.
-	selfTask, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: longPrompt, Timeout: 5})
+	selfTask, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: longPrompt})
 	if err != nil {
 		t.Fatal(err)
 	}

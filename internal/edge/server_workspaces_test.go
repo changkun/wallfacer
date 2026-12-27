@@ -70,7 +70,7 @@ func (s *workspaceServer) add(id string, status store.TaskStatus) (folder, task 
 		s.t.Fatal(err)
 	}
 	defer st.Close()
-	made, err := st.CreateTaskWithOptions(s.t.Context(), store.TaskCreateOptions{Prompt: "build it", Timeout: 5, SpecSourcePath: workspaceTestSpec})
+	made, err := st.CreateTaskWithOptions(s.t.Context(), store.TaskCreateOptions{Prompt: "build it", SpecSourcePath: workspaceTestSpec})
 	if err != nil {
 		s.t.Fatal(err)
 	}

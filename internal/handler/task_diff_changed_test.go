@@ -34,7 +34,7 @@ func TestReadPatches_TaskMergedMeanwhile(t *testing.T) {
 
 	s := newTestHandler(t).store
 	ctx := t.Context()
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "add a line", Timeout: 5})
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "add a line"})
 	must(err)
 	must(s.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task/x"))
 	must(s.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusCommitting))

@@ -257,7 +257,7 @@ func TestTryAutoPromote_PromotesIdeaAgentTaggedTasks(t *testing.T) {
 	ctx := context.Background()
 
 	// Create a task tagged "idea-agent" (created by brainstorm, Kind=TaskKindTask).
-	ideaTask, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "brainstorm idea", Timeout: 30, Kind: store.TaskKindTask, Tags: []string{"idea-agent"}})
+	ideaTask, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "brainstorm idea", Kind: store.TaskKindTask, Tags: []string{"idea-agent"}})
 	if err != nil {
 		t.Fatalf("CreateTask (idea-agent tagged): %v", err)
 	}

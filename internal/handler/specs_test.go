@@ -305,7 +305,7 @@ func writeDispatchedSpec(t *testing.T, ws, relPath, taskID string) {
 func seedTask(t *testing.T, s *store.Store, status store.TaskStatus) string {
 	t.Helper()
 	ctx := context.Background()
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "seed", Timeout: 15})
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "seed"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}

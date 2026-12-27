@@ -18,10 +18,10 @@ import (
 func TestCriticalPathScores(t *testing.T) {
 	s := newTestStore(t)
 
-	taskA, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "A", Timeout: 15})
-	taskB, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "B", Timeout: 15})
-	taskC, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "C", Timeout: 15})
-	taskD, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "D", Timeout: 15})
+	taskA, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "A"})
+	taskB, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "B"})
+	taskC, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "C"})
+	taskD, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "D"})
 
 	// B depends on A, C depends on B, D depends on A.
 	_ = s.UpdateTaskDependsOn(bg(), taskB.ID, []string{taskA.ID.String()})
@@ -60,8 +60,8 @@ func TestCriticalPathScores_UnknownTask(t *testing.T) {
 func TestCriticalPathScores_Cycle(t *testing.T) {
 	s := newTestStore(t)
 
-	taskA, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "A", Timeout: 15})
-	taskC, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "C", Timeout: 15})
+	taskA, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "A"})
+	taskC, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "C"})
 
 	// Create a cycle: A depends on C, C depends on A.
 	_ = s.UpdateTaskDependsOn(bg(), taskA.ID, []string{taskC.ID.String()})

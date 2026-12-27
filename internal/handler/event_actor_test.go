@@ -18,7 +18,7 @@ import (
 func TestInsertEventOrLog_StampsActorFromClaims(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "p", Timeout: 60})
+	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "p"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestInsertEventOrLog_StampsActorFromClaims(t *testing.T) {
 func TestInsertEventOrLog_ServicePrincipalMapsToService(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "p", Timeout: 60})
+	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "p"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestInsertEventOrLog_ServicePrincipalMapsToService(t *testing.T) {
 func TestInsertEventOrLog_NoClaimsIsAnonymous(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "p", Timeout: 60})
+	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "p"})
 	if err != nil {
 		t.Fatal(err)
 	}

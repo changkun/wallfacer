@@ -21,7 +21,7 @@ func TestCommitPipelinePersistsCommitHistoryBeforeCleanup(t *testing.T) {
 	repo := NewRepo(t)
 	s, r := setupTestRunner(t, []string{repo})
 	ctx := context.Background()
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Two feedback changes", Timeout: 5})
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Two feedback changes"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -251,7 +251,7 @@ func TestCommand_RunKeepsEarlierState(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, category := range []store.FailureCategory{store.FailureCategoryTimeout, store.FailureCategoryTimeout, "", "archived"} {
-		task, err := tasks.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Timeout: 5})
+		task, err := tasks.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p"})
 		if err != nil {
 			t.Fatal(err)
 		}

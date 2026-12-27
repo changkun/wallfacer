@@ -209,8 +209,7 @@ func TestUndoPlanningRound_DispatchCancelledDespiteStashConflict(t *testing.T) {
 	h := newStaticWorkspaceHandler(t, []string{ws})
 
 	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
-		Prompt:  "dispatched-by-planning",
-		Timeout: 60,
+		Prompt: "dispatched-by-planning",
 	})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)
@@ -254,8 +253,7 @@ func TestUndoPlanningRound_DispatchAware(t *testing.T) {
 
 	// Seed a task in the store that will be "dispatched" by the planning commit.
 	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
-		Prompt:  "dispatched-by-planning",
-		Timeout: 60,
+		Prompt: "dispatched-by-planning",
 	})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)
@@ -311,7 +309,7 @@ func TestUndo_TaskMode_RewindsLastRound(t *testing.T) {
 	h.agentSession = p
 
 	ctx := context.Background()
-	tsk, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original", Timeout: 60})
+	tsk, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original"})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)
 	}
@@ -382,7 +380,7 @@ func TestUndo_TaskMode_RepeatedUndo(t *testing.T) {
 	h.agentSession = p
 
 	ctx := context.Background()
-	tsk, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original", Timeout: 60})
+	tsk, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original"})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)
 	}
@@ -445,7 +443,7 @@ func TestUndo_TaskMode_NothingToUndo(t *testing.T) {
 	h.agentSession = p
 
 	ctx := context.Background()
-	tsk, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original", Timeout: 60})
+	tsk, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original"})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)
 	}
@@ -522,7 +520,7 @@ func TestUndo_TaskMode_DoesNotTouchGit(t *testing.T) {
 	h.agentSession = p
 
 	ctx := context.Background()
-	tsk, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original", Timeout: 60})
+	tsk, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original"})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)
 	}

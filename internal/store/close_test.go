@@ -51,7 +51,7 @@ func TestClose_DrainsInFlightCompaction(t *testing.T) {
 	}
 
 	ctx := context.Background()
-	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "p"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -118,7 +118,7 @@ func TestClose_SkipsCompactionAfterClose(t *testing.T) {
 	}
 
 	ctx := context.Background()
-	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "p"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}

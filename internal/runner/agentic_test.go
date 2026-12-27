@@ -249,7 +249,7 @@ func TestTest_Fleet(t *testing.T) {
 	t.Parallel()
 	repo := NewRepo(t)
 	s, r := inProcess(t, fakeCmdScript(t, `{"type":"result","result":"All checks passed. **PASS**","session_id":"test"}`, 0), repo)
-	task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "first > one.txt", Timeout: 5, FlowID: "pair"})
+	task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "first > one.txt", FlowID: "pair"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,11 +283,11 @@ func TestRun_NothingToRunOn(t *testing.T) {
 		sentence string
 		detail   string
 	}{
-		{"native run", store.TaskCreateOptions{Prompt: "native change > refused-marker.txt", Timeout: 5, Sandbox: harness.Topos},
+		{"native run", store.TaskCreateOptions{Prompt: "native change > refused-marker.txt", Sandbox: harness.Topos},
 			store.FailureCategoryModelCredential, harness.ToposCredentialRequired, agentgraph.ErrNoModelCredential.Error()},
-		{"delegating fleet", store.TaskCreateOptions{Prompt: "fleet change > refused-marker.txt", Timeout: 5, FlowID: "agentic-pair"},
+		{"delegating fleet", store.TaskCreateOptions{Prompt: "fleet change > refused-marker.txt", FlowID: "agentic-pair"},
 			store.FailureCategoryModelCredential, harness.ToposCredentialRequired, agentgraph.ErrNoModelCredential.Error()},
-		{"program not on this computer", store.TaskCreateOptions{Prompt: "change > refused-marker.txt", Timeout: 5, Sandbox: harness.Claude},
+		{"program not on this computer", store.TaskCreateOptions{Prompt: "change > refused-marker.txt", Sandbox: harness.Claude},
 			store.FailureCategoryUnknown, "Claude Code is not at /no/such/agent, which WALLFACER_HOST_CLAUDE_BINARY names.", "there is no program at /no/such/agent"},
 	}
 	for _, tc := range cases {

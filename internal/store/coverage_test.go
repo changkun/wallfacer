@@ -142,7 +142,7 @@ func purgeTask(s *Store, id uuid.UUID) error {
 
 func TestPurgeTask_PurgesDeletedTask(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "to purge", Timeout: 5})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "to purge"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -163,7 +163,7 @@ func TestPurgeTask_PurgesDeletedTask(t *testing.T) {
 
 func TestPurgeTask_FailsForNonDeletedTask(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "alive", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "alive"})
 
 	if err := purgeTask(s, task.ID); err == nil {
 		t.Error("expected error when purging non-tombstoned task, got nil")
@@ -240,7 +240,7 @@ func TestIsAutoRetryEligible_CountAboveMax(t *testing.T) {
 
 func TestStore_ReadBlob(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "blob test", Timeout: 5})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "blob test"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -269,7 +269,7 @@ func TestStore_ReadBlob_NotFound(t *testing.T) {
 
 func TestStore_ListBlobs(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "blob list", Timeout: 5})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "blob list"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -329,7 +329,7 @@ func TestCreateTask_DeprecatedWrapper(t *testing.T) {
 
 func TestCancelTask_MovesToCancelled(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "to cancel", Timeout: 5})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "to cancel"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -347,10 +347,9 @@ func TestCancelTask_MovesToCancelled(t *testing.T) {
 
 func TestCancelTask_RemovesOrphanedDependents(t *testing.T) {
 	s := newTestStore(t)
-	parent, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "parent", Timeout: 5})
+	parent, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "parent"})
 	child, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
 		Prompt:    "child",
-		Timeout:   5,
 		DependsOn: []string{parent.ID.String()},
 	})
 
@@ -375,7 +374,7 @@ func TestCancelTask_UnknownID(t *testing.T) {
 
 func TestRecordFetchFailure(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "fetch fail", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "fetch fail"})
 
 	if err := s.RecordFetchFailure(bg(), task.ID, "connection refused"); err != nil {
 		t.Fatalf("RecordFetchFailure: %v", err)
@@ -398,7 +397,7 @@ func TestRecordFetchFailure_UnknownID(t *testing.T) {
 
 func TestClearFetchFailure(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "fetch fail", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "fetch fail"})
 
 	s.RecordFetchFailure(bg(), task.ID, "error") //nolint:errcheck
 
@@ -416,7 +415,7 @@ func TestClearFetchFailure(t *testing.T) {
 
 func TestClearFetchFailure_NoopWhenNoFailure(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "no fail", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "no fail"})
 
 	// Should be a no-op (fast path, no write).
 	if err := s.ClearFetchFailure(bg(), task.ID); err != nil {
@@ -438,7 +437,7 @@ func TestClearFetchFailure_UnknownID(t *testing.T) {
 
 func TestPurgeExpiredTombstones_PurgesOldTombstone(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "old task", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "old task"})
 
 	if err := s.DeleteTask(bg(), task.ID, "test"); err != nil {
 		t.Fatalf("DeleteTask: %v", err)
@@ -461,7 +460,7 @@ func TestPurgeExpiredTombstones_PurgesOldTombstone(t *testing.T) {
 
 func TestPurgeExpiredTombstones_KeepsRecentTombstone(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "new task", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "new task"})
 
 	if err := s.DeleteTask(bg(), task.ID, "test"); err != nil {
 		t.Fatalf("DeleteTask: %v", err)
@@ -479,7 +478,7 @@ func TestPurgeExpiredTombstones_KeepsRecentTombstone(t *testing.T) {
 
 func TestPurgeExpiredTombstones_InvalidTombstoneJSON(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "bad json", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "bad json"})
 
 	if err := s.DeleteTask(bg(), task.ID, "test"); err != nil {
 		t.Fatalf("DeleteTask: %v", err)
@@ -505,7 +504,6 @@ func TestCreateTaskWithOptions_NegativeBudgets(t *testing.T) {
 	s := newTestStore(t)
 	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
 		Prompt:         "neg budget",
-		Timeout:        5,
 		MaxCostUSD:     -5.0,
 		MaxInputTokens: -100,
 	})
@@ -524,9 +522,8 @@ func TestCreateTaskWithOptions_PreAssignedID(t *testing.T) {
 	s := newTestStore(t)
 	preID := uuid.New()
 	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
-		ID:      preID,
-		Prompt:  "pre-assigned",
-		Timeout: 5,
+		ID:     preID,
+		Prompt: "pre-assigned",
 	})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)
@@ -541,7 +538,6 @@ func TestCreateTaskWithOptions_WithAllOptionalFields(t *testing.T) {
 	scheduled := time.Now().Add(time.Hour)
 	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
 		Prompt:             "full opts",
-		Timeout:            30,
 		MountWorktrees:     true,
 		Kind:               TaskKindRoutine,
 		Tags:               []string{"tag1", "tag2"},
@@ -606,7 +602,7 @@ func TestNewFileStore_InvalidPath(t *testing.T) {
 
 func TestSaveSummary_LoadSummary(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "summary", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "summary"})
 
 	summary := TaskSummary{
 		TaskID:       task.ID,
@@ -642,7 +638,7 @@ func TestLoadSummary_NotFound(t *testing.T) {
 
 func TestLoadSummary_InvalidJSON(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "bad json", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "bad json"})
 	s.backend.SaveBlob(task.ID, "summary.json", []byte("not json")) //nolint:errcheck
 
 	_, err := s.LoadSummary(task.ID)
@@ -655,8 +651,8 @@ func TestLoadSummary_InvalidJSON(t *testing.T) {
 
 func TestListSummaries_WithSummaries(t *testing.T) {
 	s := newTestStore(t)
-	task1, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "s1", Timeout: 5})
-	task2, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "s2", Timeout: 5})
+	task1, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "s1"})
+	task2, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "s2"})
 
 	s.SaveSummary(task1.ID, TaskSummary{TaskID: task1.ID, TotalCostUSD: 1.0}) //nolint:errcheck
 	s.SaveSummary(task2.ID, TaskSummary{TaskID: task2.ID, TotalCostUSD: 2.0}) //nolint:errcheck
@@ -672,7 +668,7 @@ func TestListSummaries_WithSummaries(t *testing.T) {
 
 func TestListSummaries_SkipsInvalidJSON(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "bad", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "bad"})
 	s.backend.SaveBlob(task.ID, "summary.json", []byte("not json")) //nolint:errcheck
 
 	summaries, err := s.ListSummaries(t.Context(), nil)
@@ -688,7 +684,7 @@ func TestListSummaries_SkipsInvalidJSON(t *testing.T) {
 
 func TestGetOversight_ReturnsError(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "bad oversight", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "bad oversight"})
 	s.backend.SaveBlob(task.ID, "oversight.json", []byte("bad json")) //nolint:errcheck
 
 	_, err := s.GetOversight(task.ID)
@@ -701,7 +697,7 @@ func TestGetOversight_ReturnsError(t *testing.T) {
 
 func TestGetTestOversight_InvalidJSON(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "bad json", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "bad json"})
 	s.backend.SaveBlob(task.ID, "oversight-test.json", []byte("bad")) //nolint:errcheck
 
 	_, err := s.GetTestOversight(task.ID)
@@ -714,7 +710,7 @@ func TestGetTestOversight_InvalidJSON(t *testing.T) {
 
 func TestGetEventsPage_WithTypeFilter(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "event filter", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "event filter"})
 
 	s.InsertEvent(bg(), task.ID, EventTypeStateChange, jsontext.Value(`{"from":"backlog","to":"in_progress"}`)) //nolint:errcheck
 	s.InsertEvent(bg(), task.ID, EventTypeOutput, jsontext.Value(`{"data":"output"}`))                          //nolint:errcheck
@@ -735,7 +731,7 @@ func TestGetEventsPage_WithTypeFilter(t *testing.T) {
 
 func TestGetEventsPage_LazyLoadFromTerminalState(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "lazy load", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "lazy load"})
 
 	s.InsertEvent(bg(), task.ID, EventTypeOutput, jsontext.Value(`{"data":"hello"}`)) //nolint:errcheck
 
@@ -759,7 +755,7 @@ func TestGetEventsPage_LazyLoadFromTerminalState(t *testing.T) {
 
 func TestListTasksAndSeq_ExcludesArchived(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "archived", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "archived"})
 	s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusDone) //nolint:errcheck
 	s.SetTaskArchived(bg(), task.ID, true)                 //nolint:errcheck
 
@@ -830,7 +826,6 @@ func TestAreDependenciesSatisfied_MalformedUUID(t *testing.T) {
 	s := newTestStore(t)
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
 		Prompt:    "deps",
-		Timeout:   5,
 		DependsOn: []string{"not-a-uuid"},
 	})
 
@@ -845,10 +840,9 @@ func TestAreDependenciesSatisfied_MalformedUUID(t *testing.T) {
 
 func TestAreDependenciesSatisfied_DeletedDepCoverage(t *testing.T) {
 	s := newTestStore(t)
-	dep, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "dep", Timeout: 5})
+	dep, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "dep"})
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
 		Prompt:    "main",
-		Timeout:   5,
 		DependsOn: []string{dep.ID.String()},
 	})
 
@@ -877,7 +871,7 @@ func TestRestoreTask_UnknownID(t *testing.T) {
 
 func TestRestoreTask_RestoresDeletedTask(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "to restore", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "to restore"})
 	s.DeleteTask(bg(), task.ID, "test") //nolint:errcheck
 
 	if err := s.RestoreTask(bg(), task.ID); err != nil {
@@ -916,7 +910,7 @@ func TestSearchTasks_SnippetGeneration(t *testing.T) {
 	s := newTestStore(t)
 	// Create a task with a long prompt.
 	longPrompt := "The quick brown fox jumps over the lazy dog. This is a very long prompt that should result in snippet generation showing context around the matched term."
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: longPrompt, Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: longPrompt})
 	_ = task
 
 	results, err := s.SearchTasks(bg(), nil, "fox")
@@ -943,8 +937,8 @@ func TestForceUpdateTaskStatus_UnknownID(t *testing.T) {
 
 func TestListDeletedTasks_SortsByUpdatedAtDesc(t *testing.T) {
 	s := newTestStore(t)
-	task1, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "del1", Timeout: 5})
-	task2, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "del2", Timeout: 5})
+	task1, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "del1"})
+	task2, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "del2"})
 
 	s.DeleteTask(bg(), task1.ID, "first")  //nolint:errcheck
 	s.DeleteTask(bg(), task2.ID, "second") //nolint:errcheck
@@ -979,7 +973,7 @@ func TestLoadAll_SkipsNonDirEntries(t *testing.T) {
 
 func TestLoadAll_LoadsTombstonedTasks(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "tombstone load", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "tombstone load"})
 	s.DeleteTask(bg(), task.ID, "test") //nolint:errcheck
 	s2, err := newTestFileStore(t, s.DataDir())
 	if err != nil {
@@ -999,7 +993,7 @@ func TestLoadAll_LoadsTombstonedTasks(t *testing.T) {
 
 func TestSaveTurnOutput_StderrTruncationCoverage(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "stderr trunc", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "stderr trunc"})
 	s.maxTurnOutputBytes = 50
 	largeStderr := make([]byte, 100)
 	for i := range largeStderr {
@@ -1065,7 +1059,7 @@ func TestCompactEvents_NonExistentDirCoverage(t *testing.T) {
 
 func TestInsertEvent_UnmarshalableDataCoverage(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "event", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "event"})
 	if err := s.InsertEvent(bg(), task.ID, EventTypeOutput, func() {}); err == nil {
 		t.Error("expected error for unmarshalable data")
 	}
@@ -1084,7 +1078,7 @@ func TestComputeSpans_InvalidSpanDataCoverage(t *testing.T) {
 func TestRebuildSearchIndex_CancelledContextCoverage(t *testing.T) {
 	s := newTestStore(t)
 	for range 10 {
-		s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "rebuild", Timeout: 5}) //nolint:errcheck
+		s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "rebuild"}) //nolint:errcheck
 	}
 	ctx, cancel := context.WithCancel(bg())
 	cancel()
@@ -1096,7 +1090,7 @@ func TestRebuildSearchIndex_CancelledContextCoverage(t *testing.T) {
 
 func TestRebuildSearchIndex_RepairsChangedEntriesCoverage(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "rebuild repair", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "rebuild repair"})
 	s.SaveOversight(task.ID, TaskOversight{Status: OversightStatusReady, Phases: []OversightPhase{{Title: "Phase1", Summary: "New"}}}) //nolint:errcheck
 	s.mu.Lock()
 	if entry, ok := s.searchIndex[task.ID]; ok {
@@ -1112,7 +1106,7 @@ func TestRebuildSearchIndex_RepairsChangedEntriesCoverage(t *testing.T) {
 
 func TestCriticalPathScores_MalformedDepCoverage(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "bad dep", Timeout: 5, DependsOn: []string{"not-a-uuid"}})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "bad dep", DependsOn: []string{"not-a-uuid"}})
 	if score := s.CriticalPathScores([]uuid.UUID{task.ID})[task.ID]; score != 1 {
 		t.Errorf("expected 1, got %d", score)
 	}
@@ -1120,7 +1114,7 @@ func TestCriticalPathScores_MalformedDepCoverage(t *testing.T) {
 
 func TestSaveOversight_NotInSearchIndexCoverage(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "no idx", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "no idx"})
 	s.mu.Lock()
 	delete(s.searchIndex, task.ID)
 	s.mu.Unlock()
@@ -1131,9 +1125,9 @@ func TestSaveOversight_NotInSearchIndexCoverage(t *testing.T) {
 
 func TestDeleteTask_RemovesOrphanedDepsMultipleCoverage(t *testing.T) {
 	s := newTestStore(t)
-	parent, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "parent", Timeout: 5})
-	child1, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "c1", Timeout: 5, DependsOn: []string{parent.ID.String()}})
-	child2, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "c2", Timeout: 5, DependsOn: []string{parent.ID.String()}})
+	parent, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "parent"})
+	child1, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "c1", DependsOn: []string{parent.ID.String()}})
+	child2, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "c2", DependsOn: []string{parent.ID.String()}})
 	s.DeleteTask(bg(), parent.ID, "cleanup") //nolint:errcheck
 	got1, _ := s.GetTask(bg(), child1.ID)
 	got2, _ := s.GetTask(bg(), child2.ID)
@@ -1144,7 +1138,7 @@ func TestDeleteTask_RemovesOrphanedDepsMultipleCoverage(t *testing.T) {
 
 func TestResetTaskForRetry_TruncatesLongResultCoverage(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "long", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "long"})
 	s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusFailed)                  //nolint:errcheck
 	s.UpdateTaskResult(bg(), task.ID, strings.Repeat("x", 3000), "s", "r", 1) //nolint:errcheck
 	s.ResetTaskForRetry(bg(), task.ID, "new", true)                           //nolint:errcheck
@@ -1156,7 +1150,7 @@ func TestResetTaskForRetry_TruncatesLongResultCoverage(t *testing.T) {
 
 func TestBuildAndSaveSummary_WithOversightCoverage(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "summary", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "summary"})
 	s.SaveOversight(task.ID, TaskOversight{Status: OversightStatusReady, Phases: []OversightPhase{{Title: "P1"}, {Title: "P2"}}}) //nolint:errcheck
 	s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusInProgress)                                                                  //nolint:errcheck
 	s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusDone)                                                                        //nolint:errcheck
@@ -1198,7 +1192,7 @@ func TestMigrateTaskJSON_ModelToModelOverrideCoverage(t *testing.T) {
 
 func TestRestoreTask_WithOversightCoverage(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "oversight restore", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "oversight restore"})
 	s.SaveOversight(task.ID, TaskOversight{Status: OversightStatusReady, Phases: []OversightPhase{{Title: "P1", Summary: "Did stuff"}}}) //nolint:errcheck
 	s.DeleteTask(bg(), task.ID, "test")                                                                                                  //nolint:errcheck
 	s.RestoreTask(bg(), task.ID)                                                                                                         //nolint:errcheck
@@ -1219,7 +1213,7 @@ func TestRestoreTask_WithOversightCoverage(t *testing.T) {
 // partial UTF-8 sequence into RetryHistory, which is served over the API.
 func TestResetTaskForRetry_TruncationPreservesUTF8(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "utf8", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "utf8"})
 	s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusFailed) //nolint:errcheck
 	// 3000 x U+6C49 is 9000 bytes; a 2000-byte cut falls inside the 667th rune.
 	s.UpdateTaskResult(bg(), task.ID, strings.Repeat("汉", 3000), "s", "r", 1) //nolint:errcheck

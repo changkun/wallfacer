@@ -48,7 +48,6 @@ func TestReconcileRoutines_RegistersNewRoutines(t *testing.T) {
 	ctx := context.Background()
 	routineTask, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt:                 "daily",
-		Timeout:                30,
 		Kind:                   store.TaskKindRoutine,
 		RoutineIntervalSeconds: 60,
 		RoutineEnabled:         true,
@@ -82,7 +81,7 @@ func TestReconcileRoutines_UnregistersDeletedRoutines(t *testing.T) {
 
 	ctx := context.Background()
 	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt: "r", Timeout: 10, Kind: store.TaskKindRoutine,
+		Prompt: "r", Kind: store.TaskKindRoutine,
 		RoutineIntervalSeconds: 60, RoutineEnabled: true,
 	})
 	h.reconcileRoutines(ctx)
@@ -108,7 +107,7 @@ func TestReconcileRoutines_DisabledHasZeroNextRun(t *testing.T) {
 
 	ctx := context.Background()
 	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt: "paused", Timeout: 10, Kind: store.TaskKindRoutine,
+		Prompt: "paused", Kind: store.TaskKindRoutine,
 		RoutineIntervalSeconds: 60, RoutineEnabled: false,
 	})
 	h.reconcileRoutines(ctx)
@@ -212,7 +211,6 @@ func TestFireRoutine_SpawnsOrdinaryInstance(t *testing.T) {
 	ctx := context.Background()
 	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt:                 "Scan the workspace and propose improvements",
-		Timeout:                60,
 		Kind:                   store.TaskKindRoutine,
 		RoutineIntervalSeconds: 3600,
 		RoutineEnabled:         true,
@@ -273,7 +271,7 @@ func TestReconcileRoutines_UnregistersCancelledRoutines(t *testing.T) {
 
 	ctx := context.Background()
 	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt: "r", Timeout: 10, Kind: store.TaskKindRoutine,
+		Prompt: "r", Kind: store.TaskKindRoutine,
 		RoutineIntervalSeconds: 60, RoutineEnabled: true,
 	})
 	h.reconcileRoutines(ctx)
@@ -313,7 +311,7 @@ func TestFireRoutine_StoppedRoutineSelfUnregisters(t *testing.T) {
 
 	ctx := context.Background()
 	routineTask, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt: "daily", Timeout: 30, Kind: store.TaskKindRoutine,
+		Prompt: "daily", Kind: store.TaskKindRoutine,
 		RoutineIntervalSeconds: 60, RoutineEnabled: true,
 	})
 	if err != nil {
@@ -368,7 +366,7 @@ func TestFireRoutine_CancelledRoutineDoesNotSpawn(t *testing.T) {
 
 	ctx := context.Background()
 	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt: "r", Timeout: 10, Kind: store.TaskKindRoutine,
+		Prompt: "r", Kind: store.TaskKindRoutine,
 		RoutineIntervalSeconds: 60, RoutineEnabled: true,
 	})
 	if err := s.CancelTask(ctx, routineTask.ID); err != nil {
@@ -400,7 +398,7 @@ func TestFireRoutine_ArchivedRoutineDoesNotSpawn(t *testing.T) {
 
 	ctx := context.Background()
 	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt: "r", Timeout: 10, Kind: store.TaskKindRoutine,
+		Prompt: "r", Kind: store.TaskKindRoutine,
 		RoutineIntervalSeconds: 60, RoutineEnabled: true,
 	})
 	// Archive directly — a routine card can be archived after being
@@ -450,7 +448,7 @@ func TestReconcileRoutines_UnregistersDoneRoutines(t *testing.T) {
 
 	ctx := context.Background()
 	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt: "r", Timeout: 10, Kind: store.TaskKindRoutine,
+		Prompt: "r", Kind: store.TaskKindRoutine,
 		RoutineIntervalSeconds: 60, RoutineEnabled: true,
 	})
 	h.reconcileRoutines(ctx)
@@ -482,7 +480,7 @@ func TestReconcileRoutines_BacklogReregistersFailedRoutine(t *testing.T) {
 
 	ctx := context.Background()
 	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt: "r", Timeout: 10, Kind: store.TaskKindRoutine,
+		Prompt: "r", Kind: store.TaskKindRoutine,
 		RoutineIntervalSeconds: 60, RoutineEnabled: true,
 	})
 	h.reconcileRoutines(ctx)
@@ -518,7 +516,7 @@ func TestFireRoutine_DoneRoutineDoesNotSpawn(t *testing.T) {
 
 	ctx := context.Background()
 	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt: "r", Timeout: 10, Kind: store.TaskKindRoutine,
+		Prompt: "r", Kind: store.TaskKindRoutine,
 		RoutineIntervalSeconds: 60, RoutineEnabled: true,
 	})
 	if err := walkRoutineToDone(ctx, s, routineTask.ID); err != nil {
@@ -551,7 +549,7 @@ func TestDueRoutineRunsWhenTheEngineLearnsOfIt(t *testing.T) {
 	create := func(prompt string, daily *schedule.Daily, seconds int) uuid.UUID {
 		t.Helper()
 		routine, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-			Prompt: prompt, Timeout: 30, Kind: store.TaskKindRoutine,
+			Prompt: prompt, Kind: store.TaskKindRoutine,
 			RoutineDaily: daily, RoutineIntervalSeconds: seconds, RoutineEnabled: true,
 		})
 		if err != nil {
@@ -659,7 +657,7 @@ func TestLateTimerDoesNotRunTheRoutine(t *testing.T) {
 			ctx := t.Context()
 			at := time.Now().UTC().Add(-c.late)
 			routine, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-				Prompt: "report", Timeout: 30, Kind: store.TaskKindRoutine, RoutineEnabled: true,
+				Prompt: "report", Kind: store.TaskKindRoutine, RoutineEnabled: true,
 				RoutineDaily: &schedule.Daily{At: at.Format("15:04"), Zone: "UTC"},
 			})
 			if err != nil {

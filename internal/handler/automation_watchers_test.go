@@ -48,7 +48,7 @@ func TestTryAutoTest_Phase2StoreError_OpensOnlyAutoTestBreaker(t *testing.T) {
 	repo := setupRepo(t)
 
 	// Create and advance the task to waiting status.
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "auto-test candidate", Timeout: 15})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "auto-test candidate"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -277,7 +277,7 @@ func TestAutoTester_SettleDelayDefersTrigger(t *testing.T) {
 	wt := filepath.Join(t.TempDir(), "wt")
 	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task"})
 	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
 
@@ -332,7 +332,7 @@ func TestAutoSubmitter_SettleDelayDefersTrigger(t *testing.T) {
 	wt := filepath.Join(t.TempDir(), "wt")
 	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task"})
 	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
 	_ = h.store.UpdateTaskTestRun(ctx, task.ID, false, "pass")
@@ -519,7 +519,7 @@ func TestTryAutoSubmit_SkipsTaskWithRecentFetchError(t *testing.T) {
 	gitRun(t, repo, "remote", "add", "origin", origin)
 	gitRun(t, repo, "push", "-u", "origin", "main")
 
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "fetch-error guard test", Timeout: 15})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "fetch-error guard test"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -568,7 +568,7 @@ func TestTryAutoSubmit_LocalRepoIgnoresStaleFetchError(t *testing.T) {
 	// Local-only git repo: no origin remote configured.
 	repo := setupRepo(t)
 
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "local repo stale fetch test", Timeout: 15})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "local repo stale fetch test"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -619,8 +619,7 @@ func TestTryAutoPromote_PromotesMultipleTasks(t *testing.T) {
 	var taskIDs []uuid.UUID
 	for i := range 3 {
 		task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-			Prompt:  fmt.Sprintf("task %d", i),
-			Timeout: 15,
+			Prompt: fmt.Sprintf("task %d", i),
 		})
 		if err != nil {
 			t.Fatalf("CreateTask[%d]: %v", i, err)
@@ -662,7 +661,7 @@ func TestCheckAndSyncWaitingTasks_SkipsAlreadyPromotedTask(t *testing.T) {
 	wt := filepath.Join(t.TempDir(), "wt")
 	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "sync race test", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "sync race test"})
 	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch")
 
@@ -698,7 +697,7 @@ func TestTryAutoSubmit_AllowsTaskAfterFetchErrorCleared(t *testing.T) {
 
 	repo := setupRepo(t)
 
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "fetch-error cleared test", Timeout: 15})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "fetch-error cleared test"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}

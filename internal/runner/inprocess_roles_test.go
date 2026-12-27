@@ -76,7 +76,6 @@ func newToposPinnedTask(t *testing.T, s *store.Store, prompt string) *store.Task
 	t.Helper()
 	task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
 		Prompt:  prompt,
-		Timeout: 5,
 		Sandbox: harness.Topos,
 	})
 	if err != nil {

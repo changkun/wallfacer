@@ -17,7 +17,7 @@ import (
 // createTaskWithTitle is a helper that creates a task and sets its title.
 func createTaskWithTitle(t *testing.T, s *Store, prompt, title string) *Task {
 	t.Helper()
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: prompt, Timeout: 60, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: prompt, Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -49,7 +49,7 @@ func TestSearchTasks_MatchTitle(t *testing.T) {
 
 func TestSearchTasks_MatchPrompt(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "find-me-in-prompt unique content", Timeout: 60, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "find-me-in-prompt unique content", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -71,7 +71,7 @@ func TestSearchTasks_MatchPrompt(t *testing.T) {
 
 func TestSearchTasks_MatchTags(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "irrelevant prompt", Timeout: 60, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "irrelevant prompt", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -100,7 +100,7 @@ func TestSearchTasks_MatchTags(t *testing.T) {
 
 func TestSearchTasks_MatchOversight(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "ordinary prompt", Timeout: 60, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "ordinary prompt", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -133,7 +133,7 @@ func TestSearchTasks_MatchOversight(t *testing.T) {
 
 func TestSearchTasks_NoMatch(t *testing.T) {
 	s := newTestStore(t)
-	_, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "completely different content", Timeout: 60, Kind: TaskKindTask})
+	_, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "completely different content", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -152,7 +152,7 @@ func TestSearchTasks_NoMatch(t *testing.T) {
 
 func TestSearchTasks_MissingOversight(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "matchable-prompt-text", Timeout: 60, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "matchable-prompt-text", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -179,7 +179,7 @@ func TestSearchTasks_SnippetTruncation(t *testing.T) {
 	left := strings.Repeat("a", 200)
 	right := strings.Repeat("b", 200)
 	longPrompt := left + "NEEDLE" + right
-	_, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: longPrompt, Timeout: 60, Kind: TaskKindTask})
+	_, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: longPrompt, Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -208,7 +208,7 @@ func TestSearchTasks_SnippetTruncation(t *testing.T) {
 
 func TestSearchTasks_CaseInsensitive(t *testing.T) {
 	s := newTestStore(t)
-	_, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "lowercase-needle content", Timeout: 60, Kind: TaskKindTask})
+	_, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "lowercase-needle content", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -229,7 +229,7 @@ func TestSearchTasks_Cap(t *testing.T) {
 	s := newTestStore(t)
 	// Create 60 tasks that all match the query.
 	for i := range 60 {
-		if _, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "captest-match content", Timeout: 60, Kind: TaskKindTask}); err != nil {
+		if _, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "captest-match content", Kind: TaskKindTask}); err != nil {
 			t.Fatalf("CreateTask %d: %v", i, err)
 		}
 	}
@@ -245,7 +245,7 @@ func TestSearchTasks_Cap(t *testing.T) {
 
 func TestLoadOversightText_InvalidJSON(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "some prompt", Timeout: 60, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "some prompt", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -284,7 +284,7 @@ func TestSearchTasks_TitleBeatsPrompt(t *testing.T) {
 
 func TestSearchTasks_MatchOversightPhaseTitle(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "ordinary prompt", Timeout: 60, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "ordinary prompt", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -314,7 +314,7 @@ func TestSearchTasks_MatchOversightPhaseTitle(t *testing.T) {
 
 func TestSearchTasks_SnippetHTMLEscaping(t *testing.T) {
 	s := newTestStore(t)
-	_, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: `prompt with <script>alert("xss")</script> content`, Timeout: 60, Kind: TaskKindTask})
+	_, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: `prompt with <script>alert("xss")</script> content`, Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -339,7 +339,7 @@ func TestSearchTasks_SnippetHTMLEscaping(t *testing.T) {
 // TestSearchTasks_ArchiveIncluded verifies that archived tasks are returned.
 func TestSearchTasks_ArchiveIncluded(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "archived-task-needle", Timeout: 60, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "archived-task-needle", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -382,7 +382,7 @@ func TestBuildSnippet_NoEllipsis(t *testing.T) {
 // task's title changes via UpdateTaskTitle.
 func TestSearchIndex_UpdateTaskTitle(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "some prompt", Timeout: 60, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "some prompt", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -416,7 +416,7 @@ func TestSearchIndex_UpdateTaskTitle(t *testing.T) {
 // task's prompt changes via EditTask.
 func TestSearchIndex_EditTask(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original prompt content", Timeout: 60, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original prompt content", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -452,7 +452,7 @@ func TestSearchIndex_EditTask(t *testing.T) {
 // oversight is saved via SaveOversight without requiring a store restart.
 func TestSearchIndex_SaveOversight(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "ordinary prompt", Timeout: 60, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "ordinary prompt", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -500,7 +500,7 @@ func TestSearchIndex_LoadAll(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewStore: %v", err)
 	}
-	task, err := s1.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "loadall-prompt", Timeout: 60, Kind: TaskKindTask})
+	task, err := s1.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "loadall-prompt", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -537,7 +537,7 @@ func TestSearchIndex_LoadAll(t *testing.T) {
 // from the search index.
 func TestSearchIndex_DeleteTask(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "delete-me-needle", Timeout: 60, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "delete-me-needle", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -584,7 +584,7 @@ func BenchmarkSearchTasks_Indexed(b *testing.B) {
 
 	// Create 500 tasks, half with oversight, to simulate a loaded board.
 	for i := range 500 {
-		task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: fmt.Sprintf("benchmark task prompt number %d with various keywords", i), Timeout: 60, Kind: TaskKindTask})
+		task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: fmt.Sprintf("benchmark task prompt number %d with various keywords", i), Kind: TaskKindTask})
 		if err != nil {
 			b.Fatalf("CreateTask: %v", err)
 		}
@@ -620,7 +620,7 @@ func BenchmarkSearchTasks_OversightDisk(b *testing.B) {
 
 	// Same setup as the indexed benchmark.
 	for i := range 200 {
-		task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: fmt.Sprintf("benchmark task prompt number %d with various keywords", i), Timeout: 60, Kind: TaskKindTask})
+		task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: fmt.Sprintf("benchmark task prompt number %d with various keywords", i), Kind: TaskKindTask})
 		if err != nil {
 			b.Fatalf("CreateTask: %v", err)
 		}

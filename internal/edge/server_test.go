@@ -173,7 +173,7 @@ func TestRoutes_RoutesServeKnownPaths(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewStore: %v", err)
 	}
-	task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "task prompt", Timeout: 10})
+	task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "task prompt"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -895,7 +895,7 @@ func TestGauge_CircuitBreakerOpen(t *testing.T) {
 	}
 
 	// The agent is not installed, so the launch for a task fails.
-	task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "hello", Timeout: 5})
+	task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "hello"})
 	if err != nil {
 		t.Fatal(err)
 	}

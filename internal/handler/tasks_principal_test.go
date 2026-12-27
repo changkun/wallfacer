@@ -85,11 +85,11 @@ func TestListTasks_OrgScopedFiltering(t *testing.T) {
 
 	// Pre-populate across the three shapes + cross-user personal.
 	for _, opts := range []store.TaskCreateOptions{
-		{Prompt: "legacy", Timeout: 60},                         // legacy (shared)
-		{Prompt: "bob-personal", Timeout: 60, CreatedBy: "bob"}, // bob's personal (hidden from alice)
-		{Prompt: "alice1", Timeout: 60, OrgID: "org-a", CreatedBy: "alice"},
-		{Prompt: "alice2", Timeout: 60, OrgID: "org-a", CreatedBy: "alice"},
-		{Prompt: "bob-orgB", Timeout: 60, OrgID: "org-b", CreatedBy: "bob"}, // other org (hidden)
+		{Prompt: "legacy"},                         // legacy (shared)
+		{Prompt: "bob-personal", CreatedBy: "bob"}, // bob's personal (hidden from alice)
+		{Prompt: "alice1", OrgID: "org-a", CreatedBy: "alice"},
+		{Prompt: "alice2", OrgID: "org-a", CreatedBy: "alice"},
+		{Prompt: "bob-orgB", OrgID: "org-b", CreatedBy: "bob"}, // other org (hidden)
 	} {
 		if _, err := h.store.CreateTaskWithOptions(t.Context(), opts); err != nil {
 			t.Fatalf("CreateTaskWithOptions: %v", err)
@@ -126,9 +126,9 @@ func TestListTasks_LocalModeSeesEverything(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	for _, opts := range []store.TaskCreateOptions{
-		{Prompt: "anon", Timeout: 60},
-		{Prompt: "orgA", Timeout: 60, OrgID: "org-a"},
-		{Prompt: "orgB", Timeout: 60, OrgID: "org-b"},
+		{Prompt: "anon"},
+		{Prompt: "orgA", OrgID: "org-a"},
+		{Prompt: "orgB", OrgID: "org-b"},
 	} {
 		if _, err := h.store.CreateTaskWithOptions(t.Context(), opts); err != nil {
 			t.Fatalf("CreateTaskWithOptions: %v", err)

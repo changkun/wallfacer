@@ -78,9 +78,9 @@ func TestCreateTask_Basic(t *testing.T) {
 
 func TestCreateTask_PositionIncrements(t *testing.T) {
 	s := newTestStore(t)
-	t1, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "first", Timeout: 5})
-	t2, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "second", Timeout: 5})
-	t3, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "third", Timeout: 5})
+	t1, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "first"})
+	t2, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "second"})
+	t3, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "third"})
 	// Each newer task should have a strictly lower position so it sorts to the top.
 	if t2.Position >= t1.Position {
 		t.Errorf("t2.Position = %d should be less than t1.Position = %d", t2.Position, t1.Position)
@@ -92,7 +92,7 @@ func TestCreateTask_PositionIncrements(t *testing.T) {
 
 func TestCreateTask_TimeoutClampedDefault(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 0})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 	if task.Timeout != 60 {
 		t.Errorf("expected default timeout 60, got %d", task.Timeout)
 	}
@@ -109,7 +109,7 @@ func TestCreateTask_TimeoutClampedMax(t *testing.T) {
 func TestCreateTask_PersistsToDisk(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := newTestFileStore(t, dir)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "persist me", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "persist me"})
 
 	s2, _ := newTestFileStore(t, dir)
 	got, err := s2.GetTask(bg(), task.ID)
@@ -123,9 +123,9 @@ func TestCreateTask_PersistsToDisk(t *testing.T) {
 
 func TestCreateTask_PositionOnlyCountsBacklog(t *testing.T) {
 	s := newTestStore(t)
-	t1, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "a", Timeout: 5})
+	t1, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "a"})
 	_ = s.ForceUpdateTaskStatus(bg(), t1.ID, TaskStatusDone)
-	t2, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "b", Timeout: 5})
+	t2, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "b"})
 	// No backlog tasks exist, so maxPos = -1 and t2 gets position 0.
 	if t2.Position != 0 {
 		t.Errorf("expected position 0 when no backlog tasks exist, got %d", t2.Position)
@@ -145,7 +145,7 @@ func TestGetTask_NotFound(t *testing.T) {
 
 func TestGetTask_ReturnsCopy(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original"})
 
 	got, _ := s.GetTask(bg(), task.ID)
 	got.Prompt = "mutated"
@@ -158,7 +158,7 @@ func TestGetTask_ReturnsCopy(t *testing.T) {
 
 func TestGetTask_ReturnsDeepCloneForNestedFields(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original"})
 
 	s.mu.Lock()
 	want := setTaskCloneFixture(t, s.tasks[task.ID])
@@ -183,9 +183,9 @@ func TestGetTask_ReturnsDeepCloneForNestedFields(t *testing.T) {
 
 func TestListTasks_SortedByPosition(t *testing.T) {
 	s := newTestStore(t)
-	_, _ = s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "a", Timeout: 5})
-	_, _ = s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "b", Timeout: 5})
-	_, _ = s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "c", Timeout: 5})
+	_, _ = s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "a"})
+	_, _ = s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "b"})
+	_, _ = s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "c"})
 
 	tasks := s.ListTasks(bg(), false)
 	if len(tasks) != 3 {
@@ -200,8 +200,8 @@ func TestListTasks_SortedByPosition(t *testing.T) {
 
 func TestListTasks_SamePositionSortedByCreatedAt(t *testing.T) {
 	s := newTestStore(t)
-	t1, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "first", Timeout: 5})
-	t2, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "second", Timeout: 5})
+	t1, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "first"})
+	t2, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "second"})
 
 	// Force both to the same position.
 	_ = s.UpdateTaskPosition(bg(), t1.ID, 10)
@@ -218,7 +218,7 @@ func TestListTasks_SamePositionSortedByCreatedAt(t *testing.T) {
 
 func TestListTasks_ExcludesArchivedByDefault(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "archive me", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "archive me"})
 	_ = s.SetTaskArchived(bg(), task.ID, true)
 
 	visible := s.ListTasks(bg(), false)
@@ -229,7 +229,7 @@ func TestListTasks_ExcludesArchivedByDefault(t *testing.T) {
 
 func TestListTasks_IncludesArchivedWhenRequested(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "archive me", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "archive me"})
 	_ = s.SetTaskArchived(bg(), task.ID, true)
 
 	all := s.ListTasks(bg(), true)
@@ -240,7 +240,7 @@ func TestListTasks_IncludesArchivedWhenRequested(t *testing.T) {
 
 func TestListTasks_ReturnsDeepCloneForNestedFields(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "listed", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "listed"})
 
 	s.mu.Lock()
 	want := setTaskCloneFixture(t, s.tasks[task.ID])
@@ -261,7 +261,7 @@ func TestListTasks_ReturnsDeepCloneForNestedFields(t *testing.T) {
 
 func TestListTasksAndSeq_ReturnsDeepCloneForNestedFields(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "listed", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "listed"})
 
 	s.mu.Lock()
 	want := setTaskCloneFixture(t, s.tasks[task.ID])
@@ -285,7 +285,7 @@ func TestListTasksAndSeq_ReturnsDeepCloneForNestedFields(t *testing.T) {
 
 func TestListDeletedTasks_ReturnsDeepCloneForNestedFields(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "deleted", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "deleted"})
 
 	s.mu.Lock()
 	_ = setTaskCloneFixture(t, s.tasks[task.ID])
@@ -324,7 +324,7 @@ func TestListDeletedTasks_ReturnsDeepCloneForNestedFields(t *testing.T) {
 
 func TestDeleteTask_Basic(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "delete me", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "delete me"})
 
 	if err := s.DeleteTask(bg(), task.ID, ""); err != nil {
 		t.Fatalf("DeleteTask: %v", err)
@@ -338,7 +338,7 @@ func TestDeleteTask_Basic(t *testing.T) {
 func TestDeleteTask_RetainsDiskData(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := newTestFileStore(t, dir)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "delete me", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "delete me"})
 	taskDir := dir + "/" + task.ID.String()
 
 	_ = s.DeleteTask(bg(), task.ID, "")
@@ -362,7 +362,7 @@ func TestDeleteTask_NotFound(t *testing.T) {
 
 func TestDeleteTask_PreservesEvents(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 	_ = s.InsertEvent(bg(), task.ID, "state_change", "test")
 	_ = s.DeleteTask(bg(), task.ID, "")
 
@@ -379,7 +379,7 @@ func TestDeleteTask_PreservesEvents(t *testing.T) {
 
 func TestUpdateTaskStatus(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	if err := s.UpdateTaskStatus(bg(), task.ID, TaskStatusInProgress); err != nil {
 		t.Fatalf("UpdateTaskStatus: %v", err)
@@ -449,7 +449,7 @@ func TestTaskMachine_InvalidTransitions(t *testing.T) {
 
 func TestUpdateTaskStatus_RejectsInvalidTransition(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	err := s.UpdateTaskStatus(bg(), task.ID, TaskStatusDone)
 	if err == nil {
@@ -462,7 +462,7 @@ func TestUpdateTaskStatus_RejectsInvalidTransition(t *testing.T) {
 
 func TestUpdateTaskStatus_AllowsValidTransitions(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	// backlog → in_progress → waiting → in_progress → waiting → committing → done
 	steps := []TaskStatus{
@@ -486,7 +486,7 @@ func TestUpdateTaskStatus_AllowsValidTransitions(t *testing.T) {
 
 func TestForceUpdateTaskStatus_BypassesValidation(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	// backlog → done is invalid per the state machine
 	if err := s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusDone); err != nil {
@@ -504,7 +504,7 @@ func TestForceUpdateTaskStatus_BypassesValidation(t *testing.T) {
 
 func TestUpdateTaskTitle(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	if err := s.UpdateTaskTitle(bg(), task.ID, "New Title"); err != nil {
 		t.Fatalf("UpdateTaskTitle: %v", err)
@@ -528,7 +528,7 @@ func TestUpdateTaskTitle_NotFound(t *testing.T) {
 
 func TestUpdateTaskResult(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	err := s.UpdateTaskResult(bg(), task.ID, "the output", "sess-xyz", "end_turn", 3)
 	if err != nil {
@@ -563,7 +563,7 @@ func TestUpdateTaskResult_NotFound(t *testing.T) {
 
 func TestUpdateTaskTurns_OnlyUpdatesTurns(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	// Store an implementation result first.
 	if err := s.UpdateTaskResult(bg(), task.ID, "impl output", "impl-sess", "end_turn", 3); err != nil {
@@ -606,7 +606,7 @@ func TestUpdateTaskTurns_NotFound(t *testing.T) {
 
 func TestAccumulateTaskUsage(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	delta := TaskUsage{
 		InputTokens:          100,
@@ -645,7 +645,7 @@ func TestAccumulateTaskUsage_NotFound(t *testing.T) {
 
 func TestUpdateTaskTestRun(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 	if err := s.UpdateTaskTurns(bg(), task.ID, 4); err != nil {
 		t.Fatalf("seed turns: %v", err)
 	}
@@ -679,7 +679,7 @@ func TestUpdateTaskTestRun(t *testing.T) {
 
 func TestUpdateTaskPosition(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	if err := s.UpdateTaskPosition(bg(), task.ID, 42); err != nil {
 		t.Fatalf("UpdateTaskPosition: %v", err)
@@ -703,7 +703,7 @@ func TestUpdateTaskPosition_NotFound(t *testing.T) {
 
 func TestCreateTask_MountWorktrees(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "mount test", Timeout: 5, MountWorktrees: true})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "mount test", MountWorktrees: true})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -719,7 +719,7 @@ func TestCreateTask_MountWorktrees(t *testing.T) {
 
 func TestResetTaskForRetry_PreservesMountWorktrees(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "mount retry", Timeout: 5, MountWorktrees: true})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "mount retry", MountWorktrees: true})
 	_ = s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusDone)
 
 	if err := s.ResetTaskForRetry(bg(), task.ID, "retry prompt", true); err != nil {
@@ -738,7 +738,7 @@ func TestResetTaskForRetry_PreservesMountWorktrees(t *testing.T) {
 
 func TestResetTaskForRetry(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original prompt", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original prompt"})
 	_ = s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusDone)
 	_ = s.UpdateTaskResult(bg(), task.ID, "some result", "sess", "end_turn", 2)
 
@@ -781,7 +781,7 @@ func TestResetTaskForRetry(t *testing.T) {
 
 func TestResetTaskForRetry_ClearsBaseCommitHashes(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original"})
 	_ = s.UpdateTaskCommitHashes(bg(), task.ID, map[string]string{"/repo": "abc"})
 	_ = s.UpdateTaskBaseCommitHashes(bg(), task.ID, map[string]string{"/repo": "def"})
 
@@ -811,7 +811,7 @@ func TestResetTaskForRetryAccumulatesHistory(t *testing.T) {
 	}
 
 	// Step 1: Create task, force to failed, set result and usage.
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "first prompt", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "first prompt"})
 	_ = s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusFailed)
 	_ = s.UpdateTaskResult(bg(), task.ID, "first result", "sess-1", "end_turn", 3)
 	_ = s.AccumulateSubAgentUsage(bg(), task.ID, SandboxActivityImplementation,
@@ -917,7 +917,7 @@ func TestResetTaskForRetryAccumulatesHistory(t *testing.T) {
 
 func TestResetTaskForRetry_PreservesFailureCategoryInRecord(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "crash prompt", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "crash prompt"})
 	_ = s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusFailed)
 	_ = s.SetTaskFailureCategory(bg(), task.ID, FailureCategoryContainerCrash)
 
@@ -945,7 +945,7 @@ func TestResetTaskForRetry_PreservesFailureCategoryInRecord(t *testing.T) {
 
 func TestSetTaskArchived_TrueAndFalse(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	_ = s.SetTaskArchived(bg(), task.ID, true)
 	got, _ := s.GetTask(bg(), task.ID)
@@ -970,7 +970,7 @@ func TestSetTaskArchived_NotFound(t *testing.T) {
 // A run takes at least a minute and at most a day.
 func TestSetTaskTimeout(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 	for minutes, want := range map[int]int{60: 60, 9999: 1440} {
 		if err := s.SetTaskTimeout(bg(), task.ID, minutes); err != nil {
 			t.Fatal(err)
@@ -987,7 +987,7 @@ func TestSetTaskTimeout(t *testing.T) {
 
 func TestUpdateTaskWorktrees(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 	paths := map[string]string{"/repo/a": "/worktree/a"}
 
 	if err := s.UpdateTaskWorktrees(bg(), task.ID, paths, "task/abc123"); err != nil {
@@ -1016,7 +1016,7 @@ func TestUpdateTaskWorktrees_NotFound(t *testing.T) {
 
 func TestUpdateTaskCommitHashes(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	hashes := map[string]string{"/repo/a": "abc123def456"}
 	if err := s.UpdateTaskCommitHashes(bg(), task.ID, hashes); err != nil {
@@ -1038,7 +1038,7 @@ func TestUpdateTaskCommitHashes_NotFound(t *testing.T) {
 
 func TestUpdateTaskBaseCommitHashes(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	hashes := map[string]string{"/repo/a": "base456"}
 	if err := s.UpdateTaskBaseCommitHashes(bg(), task.ID, hashes); err != nil {
@@ -1060,7 +1060,7 @@ func TestUpdateTaskBaseCommitHashes_NotFound(t *testing.T) {
 
 func TestUpdateTaskSnapshotDiffs(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	diffs := map[string]string{"/workspace/a": "diff --git a/file.txt b/file.txt\n+hello"}
 	if err := s.UpdateTaskSnapshotDiffs(bg(), task.ID, diffs); err != nil {
@@ -1090,7 +1090,7 @@ func TestConcurrentCreateTask(t *testing.T) {
 	const n = 20
 	for range n {
 		wg.Go(func() {
-			_, _ = s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "concurrent", Timeout: 5})
+			_, _ = s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "concurrent"})
 		})
 	}
 	wg.Wait()
@@ -1103,7 +1103,7 @@ func TestConcurrentCreateTask(t *testing.T) {
 
 func TestConcurrentUpdateStatus(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	var wg sync.WaitGroup
 	for _, status := range []TaskStatus{TaskStatusInProgress, TaskStatusDone, TaskStatusFailed, TaskStatusBacklog, TaskStatusWaiting} {
@@ -1128,7 +1128,7 @@ func TestConcurrentUpdateStatus(t *testing.T) {
 
 func TestSoftDelete(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "soft delete me", Timeout: 5})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "soft delete me"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -1169,7 +1169,7 @@ func TestSoftDelete(t *testing.T) {
 
 func TestRestoreRoundtrip(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "restore me", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "restore me"})
 
 	if err := s.DeleteTask(bg(), task.ID, ""); err != nil {
 		t.Fatalf("DeleteTask: %v", err)
@@ -1209,8 +1209,8 @@ func TestPurgeExpired(t *testing.T) {
 	s := newTestStore(t)
 
 	// Create two tasks and soft-delete them.
-	old, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "old task", Timeout: 5})
-	recent, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "recent task", Timeout: 5})
+	old, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "old task"})
+	recent, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "recent task"})
 
 	if err := s.DeleteTask(bg(), old.ID, ""); err != nil {
 		t.Fatalf("DeleteTask old: %v", err)
@@ -1270,7 +1270,7 @@ func TestStorePersistsTombstone(t *testing.T) {
 		t.Fatalf("NewStore: %v", err)
 	}
 
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "tombstone persist", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "tombstone persist"})
 	if err := s.DeleteTask(bg(), task.ID, "persistence test"); err != nil {
 		t.Fatalf("DeleteTask: %v", err)
 	}
@@ -1308,7 +1308,7 @@ func TestStorePersistsTombstone(t *testing.T) {
 
 func TestUpdateTaskEnvironment_RoundTrip(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "env test", Timeout: 60})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "env test"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -1358,7 +1358,7 @@ func TestUpdateTaskEnvironment_PersistsAcrossLoad(t *testing.T) {
 		t.Fatalf("NewStore: %v", err)
 	}
 
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "persist test", Timeout: 60})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "persist test"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -1408,7 +1408,6 @@ func TestTaskSpecSourcePath_Persists(t *testing.T) {
 	s, _ := newTestFileStore(t, dir)
 	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
 		Prompt:         "from spec",
-		Timeout:        5,
 		SpecSourcePath: "specs/local/foo.md",
 	})
 	if err != nil {
@@ -1432,8 +1431,7 @@ func TestTaskSpecSourcePath_Persists(t *testing.T) {
 func TestTaskSpecSourcePath_EmptyByDefault(t *testing.T) {
 	s := newTestStore(t)
 	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
-		Prompt:  "no spec",
-		Timeout: 5,
+		Prompt: "no spec",
 	})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)

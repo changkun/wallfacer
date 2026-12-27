@@ -16,7 +16,7 @@ import (
 // dependencies is always satisfied.
 func TestAreDependenciesSatisfied_NoDependencies(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "task", Timeout: 15})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "task"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestAreDependenciesSatisfied_NoDependencies(t *testing.T) {
 // empty slice is treated as no dependencies.
 func TestAreDependenciesSatisfied_EmptySlice(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "task", Timeout: 15})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "task"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,9 +53,9 @@ func TestAreDependenciesSatisfied_EmptySlice(t *testing.T) {
 // are reported as satisfied.
 func TestAreDependenciesSatisfied_AllDone(t *testing.T) {
 	s := newTestStore(t)
-	a, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "a", Timeout: 15})
-	b, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "b", Timeout: 15})
-	c, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "c", Timeout: 15})
+	a, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "a"})
+	b, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "b"})
+	c, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "c"})
 	_ = s.ForceUpdateTaskStatus(bg(), a.ID, TaskStatusDone)
 	_ = s.ForceUpdateTaskStatus(bg(), b.ID, TaskStatusDone)
 	_ = s.UpdateTaskDependsOn(bg(), c.ID, []string{a.ID.String(), b.ID.String()})
@@ -73,9 +73,9 @@ func TestAreDependenciesSatisfied_AllDone(t *testing.T) {
 // dependency makes the result unsatisfied.
 func TestAreDependenciesSatisfied_OneNotDone(t *testing.T) {
 	s := newTestStore(t)
-	a, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "a", Timeout: 15})
-	b, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "b", Timeout: 15})
-	c, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "c", Timeout: 15})
+	a, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "a"})
+	b, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "b"})
+	c, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "c"})
 	_ = s.ForceUpdateTaskStatus(bg(), a.ID, TaskStatusDone)
 	_ = s.UpdateTaskStatus(bg(), b.ID, TaskStatusInProgress)
 	_ = s.UpdateTaskDependsOn(bg(), c.ID, []string{a.ID.String(), b.ID.String()})
@@ -93,8 +93,8 @@ func TestAreDependenciesSatisfied_OneNotDone(t *testing.T) {
 // reported as unsatisfied.
 func TestAreDependenciesSatisfied_NoDone(t *testing.T) {
 	s := newTestStore(t)
-	a, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "a", Timeout: 15})
-	b, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "b", Timeout: 15})
+	a, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "a"})
+	b, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "b"})
 	_ = s.UpdateTaskDependsOn(bg(), b.ID, []string{a.ID.String()})
 
 	ok, err := s.AreDependenciesSatisfied(bg(), b.ID)
@@ -112,8 +112,8 @@ func TestAreDependenciesSatisfied_NoDone(t *testing.T) {
 // AreDependenciesSatisfied reports true.
 func TestAreDependenciesSatisfied_DeletedDep(t *testing.T) {
 	s := newTestStore(t)
-	a, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "a", Timeout: 15})
-	b, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "b", Timeout: 15})
+	a, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "a"})
+	b, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "b"})
 	_ = s.UpdateTaskDependsOn(bg(), b.ID, []string{a.ID.String()})
 	_ = s.DeleteTask(bg(), a.ID, "")
 
@@ -139,8 +139,8 @@ func TestAreDependenciesSatisfied_DeletedDep(t *testing.T) {
 // task is treated as satisfied.
 func TestAreDependenciesSatisfied_ArchivedDone(t *testing.T) {
 	s := newTestStore(t)
-	a, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "a", Timeout: 15})
-	b, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "b", Timeout: 15})
+	a, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "a"})
+	b, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "b"})
 	_ = s.ForceUpdateTaskStatus(bg(), a.ID, TaskStatusDone)
 	_ = s.SetTaskArchived(bg(), a.ID, true)
 	_ = s.UpdateTaskDependsOn(bg(), b.ID, []string{a.ID.String()})
@@ -168,8 +168,8 @@ func TestAreDependenciesSatisfied_TaskNotFound(t *testing.T) {
 // and reloaded correctly.
 func TestUpdateTaskDependsOn_Persists(t *testing.T) {
 	s := newTestStore(t)
-	a, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "a", Timeout: 15})
-	b, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "b", Timeout: 15})
+	a, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "a"})
+	b, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "b"})
 	_ = s.UpdateTaskDependsOn(bg(), b.ID, []string{a.ID.String()})
 
 	// Reload from the same directory.
@@ -190,8 +190,8 @@ func TestUpdateTaskDependsOn_Persists(t *testing.T) {
 // stores nil (omitempty) so the JSON field is absent.
 func TestUpdateTaskDependsOn_ClearsToNil(t *testing.T) {
 	s := newTestStore(t)
-	a, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "a", Timeout: 15})
-	b, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "b", Timeout: 15})
+	a, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "a"})
+	b, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "b"})
 	_ = s.UpdateTaskDependsOn(bg(), b.ID, []string{a.ID.String()})
 	_ = s.UpdateTaskDependsOn(bg(), b.ID, []string{}) // clear
 

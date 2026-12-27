@@ -34,7 +34,7 @@ func TestSubmit_LooksAgain(t *testing.T) {
 				adversarialtest.NeedEngine(t)
 			}
 			h, s := newTestHandlerWithMockRunner(t, &runnertest.MockRunner{})
-			task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Timeout: 15})
+			task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p"})
 			if err == nil {
 				err = errors.Join(
 					s.UpdateTaskResult(t.Context(), task.ID, "done", "sess-1", "end_turn", 1),

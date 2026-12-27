@@ -341,7 +341,7 @@ func TestAgentTurn_FocusedSpecPinsTheThread(t *testing.T) {
 		t.Errorf("prompt does not end with the focused spec and the message:\n%s", prompt)
 	}
 
-	task, err := f.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, err := f.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -606,7 +606,7 @@ func TestAgentTurn_TaskModeRewritesTheTaskPrompt(t *testing.T) {
 		scriptedTurn{stdout: agentReply("s1", markedPrompt("  Better prompt.  "))},
 		scriptedTurn{stdout: agentReply("s1", "Done.\n"+markedPrompt("Best prompt."))},
 	)
-	task, err := f.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "rough idea", Timeout: 5})
+	task, err := f.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "rough idea"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,7 +12,7 @@ import (
 func TestUpdateTaskCommitMessage(t *testing.T) {
 	s := newTestStore(t)
 
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test prompt", Timeout: 15, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test prompt", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -36,7 +36,7 @@ func TestUpdateTaskCommitMessage(t *testing.T) {
 func TestUpdateTaskCommitMessage_Overwrite(t *testing.T) {
 	s := newTestStore(t)
 
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "overwrite test", Timeout: 15, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "overwrite test", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -65,7 +65,7 @@ func TestUpdateTaskCommitMessage_Overwrite(t *testing.T) {
 func TestUpdateTaskCommitMessage_Empty(t *testing.T) {
 	s := newTestStore(t)
 
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "empty msg test", Timeout: 15, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "empty msg test", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}

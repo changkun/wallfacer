@@ -23,7 +23,7 @@ func TestRebuildSearchIndex_RaceWithMutations(t *testing.T) {
 	t.Cleanup(s.Close)
 
 	ctx := context.Background()
-	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "initial", Timeout: 30})
+	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "initial"})
 	if err != nil {
 		t.Fatalf("create task: %v", err)
 	}

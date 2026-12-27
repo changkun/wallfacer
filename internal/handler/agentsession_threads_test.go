@@ -409,8 +409,7 @@ func TestCreateThread_TaskMode(t *testing.T) {
 
 	// Create a real task in the store so focused_task validation passes.
 	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
-		Prompt:  "test task for thread",
-		Timeout: 15,
+		Prompt: "test task for thread",
 	})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)

@@ -21,7 +21,6 @@ func mkRoutine(t *testing.T, s *Store) *Task {
 	t.Helper()
 	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
 		Prompt:                 "daily triage",
-		Timeout:                30,
 		Kind:                   TaskKindRoutine,
 		RoutineIntervalSeconds: 3600,
 		RoutineEnabled:         true,
@@ -61,7 +60,6 @@ func TestCreateTaskWithOptions_NonRoutineIgnoresRoutineFields(t *testing.T) {
 	s := newTestStore(t)
 	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
 		Prompt:                 "normal task",
-		Timeout:                10,
 		RoutineIntervalSeconds: 999,
 		RoutineEnabled:         true,
 		RoutineSpawnKind:       TaskKindRoutine,
@@ -169,7 +167,7 @@ func TestUpdateRoutineLastFiredAt_SetAndClear(t *testing.T) {
 
 func TestUpdateRoutineWriters_RejectNonRoutine(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "normal", Timeout: 10})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "normal"})
 
 	if err := s.UpdateRoutineSchedule(bg(), task.ID, 3600); err == nil {
 		t.Fatalf("expected error updating schedule on non-routine task")

@@ -45,7 +45,7 @@ func TestCommitPipelineNonGitWorkspace(t *testing.T) {
 	enableCommitMessageGeneration(t, runner)
 	ctx := context.Background()
 
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Non-git commit test", Timeout: 5})
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Non-git commit test"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestRunEndToEndNonGitWorkspace(t *testing.T) {
 	// Wait for background goroutines (e.g. oversight) before temp dir cleanup.
 	ctx := context.Background()
 
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Non-git E2E test", Timeout: 5})
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Non-git E2E test"})
 	if err != nil {
 		t.Fatal(err)
 	}

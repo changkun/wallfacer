@@ -39,10 +39,10 @@ func TestHealth_TasksByStatusCounts(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	if _, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task one", Timeout: 15, Kind: store.TaskKindTask}); err != nil {
+	if _, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task one", Kind: store.TaskKindTask}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task two", Timeout: 15, Kind: store.TaskKindTask}); err != nil {
+	if _, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task two", Kind: store.TaskKindTask}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -98,7 +98,7 @@ func TestGetSpanStats_KnownSpanPairs(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15, Kind: store.TaskKindTask})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Kind: store.TaskKindTask})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +162,7 @@ func TestGetSpanStats_IncludesArchived(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "archived task", Timeout: 15, Kind: store.TaskKindTask})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "archived task", Kind: store.TaskKindTask})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,8 +286,8 @@ func TestBoardManifest_ContainsBothTasks(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	t1, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "first task", Timeout: 15, Kind: store.TaskKindTask})
-	t2, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "second task", Timeout: 15, Kind: store.TaskKindTask})
+	t1, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "first task", Kind: store.TaskKindTask})
+	t2, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "second task", Kind: store.TaskKindTask})
 
 	req := httptest.NewRequest(http.MethodGet, "/api/debug/board", nil)
 	w := httptest.NewRecorder()
@@ -332,8 +332,8 @@ func TestTaskBoardManifest_IsSelfTrue(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	t1, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "self task", Timeout: 15, Kind: store.TaskKindTask})
-	t2, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "sibling task", Timeout: 15, Kind: store.TaskKindTask})
+	t1, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "self task", Kind: store.TaskKindTask})
+	t2, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "sibling task", Kind: store.TaskKindTask})
 
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+t1.ID.String()+"/board", nil)
 	w := httptest.NewRecorder()
@@ -402,7 +402,7 @@ func TestGetSpanStats_ThroughputWithDoneAndFailed(t *testing.T) {
 
 	// Create 2 done tasks and 1 failed task.
 	for range 2 {
-		task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "done task", Timeout: 15, Kind: store.TaskKindTask})
+		task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "done task", Kind: store.TaskKindTask})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -414,7 +414,7 @@ func TestGetSpanStats_ThroughputWithDoneAndFailed(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	failedTask, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "failed task", Timeout: 15, Kind: store.TaskKindTask})
+	failedTask, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "failed task", Kind: store.TaskKindTask})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -472,7 +472,7 @@ func TestGetSpanStats_ThroughputDailyCompletionsAlways30(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task", Timeout: 15, Kind: store.TaskKindTask})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task", Kind: store.TaskKindTask})
 	if err != nil {
 		t.Fatal(err)
 	}

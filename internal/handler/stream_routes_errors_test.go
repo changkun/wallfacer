@@ -41,7 +41,7 @@ type runningTask struct {
 func newRunningTask(t *testing.T, agent harness.ID, storedTurn string) runningTask {
 	t.Helper()
 	f := newDispatchFixture(t)
-	task, err := f.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Timeout: 5, Sandbox: agent})
+	task, err := f.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Sandbox: agent})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestStreamRoute_Events(t *testing.T) {
 func TestStreamRoute_WithoutOutput(t *testing.T) {
 	t.Parallel()
 	f := newDispatchFixture(t)
-	task, err := f.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Timeout: 5, Sandbox: harness.Codex})
+	task, err := f.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Sandbox: harness.Codex})
 	if err != nil {
 		t.Fatal(err)
 	}

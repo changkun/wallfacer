@@ -222,7 +222,7 @@ func TestSharedWork_LeavesTheRestHere(t *testing.T) {
 		const secret = "Zanzibar"
 		folder := a.folders(t)[0]
 		task, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{
-			Prompt: "Tell " + secret + "\nabout it", Criteria: secret, Tags: []string{secret}, Timeout: 5, CustomPassPatterns: []string{secret},
+			Prompt: "Tell " + secret + "\nabout it", Criteria: secret, Tags: []string{secret}, CustomPassPatterns: []string{secret},
 		})
 		must(t, err)
 		must(t, a.s.UpdateTaskWorktrees(t.Context(), task.ID, map[string]string{folder: "/" + secret}, "task/"+secret))

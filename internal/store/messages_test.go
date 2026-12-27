@@ -41,7 +41,7 @@ func newMailbox(t *testing.T, status store.TaskStatus) *mailbox {
 	if err != nil {
 		t.Fatal(err)
 	}
-	task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "count the signs", Timeout: 5})
+	task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "count the signs"})
 	if err != nil {
 		t.Fatal(err)
 	}

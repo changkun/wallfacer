@@ -29,7 +29,7 @@ func TestTaskTrace_WithTrace(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "agentic task", Timeout: 15})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "agentic task"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -74,7 +74,7 @@ func TestTaskTrace_NoTrace(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "plain task", Timeout: 15})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "plain task"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}

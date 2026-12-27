@@ -260,7 +260,7 @@ func TestTheStepsOfALandingAreOnTheTimeline(t *testing.T) {
 	s, runner := setupRunnerWithCmd(t, []string{repo}, cmd)
 
 	ctx := context.Background()
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test commit spans", Timeout: 5})
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test commit spans"})
 	if err != nil {
 		t.Fatal(err)
 	}

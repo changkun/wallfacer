@@ -27,7 +27,7 @@ func TestInsertEvent_StampsActorFromContext(t *testing.T) {
 	t.Cleanup(s.WaitCompaction)
 
 	task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
-		Prompt: "p", Timeout: 60,
+		Prompt: "p",
 	})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)
@@ -64,7 +64,7 @@ func TestInsertEvent_NoActorCtx(t *testing.T) {
 	}
 	t.Cleanup(s.WaitCompaction)
 
-	task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "p", Timeout: 60})
+	task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "p"})
 	if err != nil {
 		t.Fatal(err)
 	}

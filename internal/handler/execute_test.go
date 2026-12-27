@@ -23,7 +23,7 @@ import (
 // createWaitingTask creates a task in the store and moves it to waiting status.
 func createWaitingTask(t *testing.T, h *Board, prompt string) uuid.UUID {
 	t.Helper()
-	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: prompt, Timeout: 15})
+	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: prompt})
 	if err != nil {
 		t.Fatalf("create task: %v", err)
 	}
@@ -217,7 +217,7 @@ func TestReviewTask_RejectsNonWaiting(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 
-	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "task", Timeout: 15})
+	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "task"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -20,7 +20,7 @@ func TestUpdateTaskWorktrees_DefensiveCopy(t *testing.T) {
 	}
 	t.Cleanup(s.Close)
 
-	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "wt", Timeout: 5})
+	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "wt"})
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}

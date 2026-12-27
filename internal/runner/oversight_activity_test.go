@@ -45,7 +45,7 @@ func TestEdge_SummaryOfEveryProgram(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, r := setupRunnerWithCmd(t, nil, fakeCmdScript(t, "", 0))
-			task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Timeout: 5, Sandbox: tc.on})
+			task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Sandbox: tc.on})
 			if err != nil {
 				t.Fatal(err)
 			}

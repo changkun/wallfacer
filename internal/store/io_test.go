@@ -21,7 +21,7 @@ import (
 func TestSaveTurnOutput_StdoutOnly(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := newTestFileStore(t, dir)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	stdout := []byte(`{"hello":"world"}`)
 	if err := s.SaveTurnOutput(bg(), task.ID, 1, TurnOutput{Stdout: stdout}); err != nil {
@@ -47,7 +47,7 @@ func TestSaveTurnOutput_StdoutOnly(t *testing.T) {
 func TestSaveTurnOutput_WithStderr(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := newTestFileStore(t, dir)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	if err := s.SaveTurnOutput(bg(), task.ID, 2, TurnOutput{Stdout: []byte("stdout"), Stderr: []byte("error output")}); err != nil {
 		t.Fatalf("SaveTurnOutput: %v", err)
@@ -66,7 +66,7 @@ func TestSaveTurnOutput_WithStderr(t *testing.T) {
 func TestSaveTurnOutput_TurnNumberFormatted(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := newTestFileStore(t, dir)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	if err := s.SaveTurnOutput(bg(), task.ID, 42, TurnOutput{Stdout: []byte("data")}); err != nil {
 		t.Fatalf("SaveTurnOutput: %v", err)
@@ -107,7 +107,7 @@ func TestSaveTurnOutput_Truncation(t *testing.T) {
 	// Override the default limit with a small test value.
 	s.maxTurnOutputBytes = limit
 
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "trunctest", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "trunctest"})
 
 	// Build ~4 KB of valid NDJSON (8 lines of 512 bytes each).
 	const lineSize = 512
@@ -187,7 +187,7 @@ func TestSaveTurnOutput_NoTruncationUnderLimit(t *testing.T) {
 	s, _ := newTestFileStore(t, dir)
 	s.maxTurnOutputBytes = 4096
 
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 	stdout := []byte(`{"type":"result","value":"small"}` + "\n")
 
 	if err := s.SaveTurnOutput(bg(), task.ID, 1, TurnOutput{Stdout: stdout}); err != nil {
@@ -211,7 +211,7 @@ func TestSaveTurnOutput_UnlimitedWhenZero(t *testing.T) {
 	s, _ := newTestFileStore(t, dir)
 	s.maxTurnOutputBytes = 0 // 0 = unlimited
 
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 	// Build 2 KB of data.
 	big := bytes.Repeat([]byte(`{"x":1}`+"\n"), 300)
 

@@ -33,7 +33,7 @@ func TestPruneTaskPayload(t *testing.T) {
 	}
 
 	// Create a task so the on-disk directory exists.
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "prune test", Timeout: 10})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "prune test"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -169,7 +169,6 @@ func TestPruneTaskPayload_LoadTimeMigration(t *testing.T) {
 		ID:            id,
 		Prompt:        "migration test",
 		Status:        TaskStatusBacklog,
-		Timeout:       60,
 		CreatedAt:     time.Now(),
 		UpdatedAt:     time.Now(),
 	}
@@ -230,7 +229,7 @@ func TestPruneTaskPayload_ZeroLimitDisablesPruning(t *testing.T) {
 		t.Fatalf("NewStore: %v", err)
 	}
 
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "no-prune test", Timeout: 10})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "no-prune test"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}

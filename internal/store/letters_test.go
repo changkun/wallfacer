@@ -23,7 +23,7 @@ type neighbours struct {
 func newNeighbours(t *testing.T, one, other store.TaskStatus) *neighbours {
 	t.Helper()
 	b := newMailbox(t, one)
-	task, err := b.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "rename the store", Timeout: 5})
+	task, err := b.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "rename the store"})
 	must(t, err, b.ForceUpdateTaskStatus(t.Context(), task.ID, other))
 	return &neighbours{b, task.ID}
 }

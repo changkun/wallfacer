@@ -38,7 +38,7 @@ func TestSubscribe_ReceivesNotificationOnCreate(t *testing.T) {
 	id, ch := s.Subscribe()
 	defer s.Unsubscribe(id)
 
-	_, _ = s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	_, _ = s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	select {
 	case delta := <-ch:
@@ -55,7 +55,7 @@ func TestSubscribe_ReceivesNotificationOnCreate(t *testing.T) {
 
 func TestSubscribe_ReceivesNotificationOnStatusUpdate(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	id, ch := s.Subscribe()
 	defer s.Unsubscribe(id)
@@ -74,7 +74,7 @@ func TestSubscribe_ReceivesNotificationOnStatusUpdate(t *testing.T) {
 
 func TestSubscribe_DeleteSendsDeletedDelta(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	id, ch := s.Subscribe()
 	defer s.Unsubscribe(id)
@@ -99,7 +99,7 @@ func TestUnsubscribe_StopsNotifications(t *testing.T) {
 	id, ch := s.Subscribe()
 	s.Unsubscribe(id)
 
-	_, _ = s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	_, _ = s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	select {
 	case <-ch:
@@ -115,7 +115,7 @@ func TestSubscribe_MultipleSubscribersAllNotified(t *testing.T) {
 	defer s.Unsubscribe(id1)
 	defer s.Unsubscribe(id2)
 
-	_, _ = s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	_, _ = s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
 
 	for i, ch := range []<-chan pubsub.Sequenced[TaskDelta]{ch1, ch2} {
 		select {
@@ -189,7 +189,7 @@ func TestNotify_DeltaContainsCorrectTask(t *testing.T) {
 	s := newTestStore(t)
 	_, ch := s.Subscribe()
 
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "hello", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "hello"})
 
 	select {
 	case delta := <-ch:
@@ -212,7 +212,7 @@ func TestNotify_DeltaContainsCorrectTask(t *testing.T) {
 
 func TestSubscribe_DeltaPayloadIsIsolatedFromStoreAndReplay(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "hello", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "hello"})
 
 	s.mu.Lock()
 	want := setTaskCloneFixture(t, s.tasks[task.ID])
@@ -593,7 +593,7 @@ evicted:
 
 func TestListTasksAndSeq_ConsistentView(t *testing.T) {
 	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "hi", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "hi"})
 
 	tasks, seq, err := s.ListTasksAndSeq(bg(), nil, false)
 	if err != nil {

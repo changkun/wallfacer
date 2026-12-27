@@ -20,7 +20,7 @@ func TestAppendAndGetTurnUsages(t *testing.T) {
 	s := newTestStore(t)
 
 	// Create a task so the task directory exists.
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test prompt", Timeout: 0, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test prompt", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -70,7 +70,7 @@ func TestGetTurnUsages_NoFile(t *testing.T) {
 	s := newTestStore(t)
 
 	// Create a task so the task directory exists, but never call AppendTurnUsage.
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test prompt", Timeout: 0, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test prompt", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -106,7 +106,7 @@ func TestGetTurnUsages_NonExistentTask(t *testing.T) {
 func TestTurnUsageFileIsValidJSONL(t *testing.T) {
 	s := newTestStore(t)
 
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "jsonl test", Timeout: 0, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "jsonl test", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -164,7 +164,7 @@ func TestAppendTurnUsage_NonExistentDir(t *testing.T) {
 func TestGetTurnUsages_CorruptedLineSkipped(t *testing.T) {
 	s := newTestStore(t)
 
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test prompt", Timeout: 0, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test prompt", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}

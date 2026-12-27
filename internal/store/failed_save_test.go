@@ -183,7 +183,7 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			opts := store.TaskCreateOptions{Prompt: "original", Timeout: 5}
+			opts := store.TaskCreateOptions{Prompt: "original"}
 			if u.routine {
 				opts.Kind = store.TaskKindRoutine
 			}

@@ -27,7 +27,6 @@ func TestTryAutoPromote_SkipsRoutineCards(t *testing.T) {
 
 	routine, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt:                 "daily triage",
-		Timeout:                30,
 		Kind:                   store.TaskKindRoutine,
 		RoutineIntervalSeconds: 3600,
 		RoutineEnabled:         true,
@@ -58,7 +57,6 @@ func TestPatchRoutineTask_RejectsStatusChange(t *testing.T) {
 
 	routine, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
 		Prompt:                 "pause me",
-		Timeout:                30,
 		Kind:                   store.TaskKindRoutine,
 		RoutineIntervalSeconds: 3600,
 		RoutineEnabled:         true,

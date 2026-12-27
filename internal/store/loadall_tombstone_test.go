@@ -21,7 +21,7 @@ func TestLoadAll_CorruptTombstoneKeepsTaskDeleted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewFileStore: %v", err)
 	}
-	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "doomed", Timeout: 5})
+	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "doomed"})
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}

@@ -31,7 +31,6 @@ func newFiltStore(t *testing.T) (*store.Store, func(orgID, createdBy string) uui
 		t.Helper()
 		task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
 			Prompt:    "test-" + orgID,
-			Timeout:   120,
 			OrgID:     orgID,
 			CreatedBy: createdBy,
 		})
@@ -55,7 +54,6 @@ func TestTask_CreatedByAndOrgID_RoundTrip(t *testing.T) {
 
 	task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
 		Prompt:    "hello",
-		Timeout:   120,
 		OrgID:     "org-42",
 		CreatedBy: "user-abc",
 	})
@@ -206,7 +204,7 @@ func TestTasksForPrincipal_ArchivedFlag(t *testing.T) {
 	s, _ := newFiltStore(t)
 
 	liveTask, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
-		Prompt: "live", Timeout: 120, OrgID: "org-a",
+		Prompt: "live", OrgID: "org-a",
 	})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)
@@ -214,7 +212,7 @@ func TestTasksForPrincipal_ArchivedFlag(t *testing.T) {
 	live := liveTask.ID
 
 	archTask, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
-		Prompt: "archived", Timeout: 120, OrgID: "org-a",
+		Prompt: "archived", OrgID: "org-a",
 	})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)

@@ -11,7 +11,7 @@ import (
 
 func TestUpdateTaskTags_Persists(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "task", Timeout: 15})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "task"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -35,7 +35,7 @@ func TestUpdateTaskTags_Persists(t *testing.T) {
 
 func TestUpdateTaskTags_ClearsToNil(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "task", Timeout: 15})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "task"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}

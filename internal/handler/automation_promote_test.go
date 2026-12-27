@@ -88,7 +88,7 @@ func TestTryAutoPromote_PromotedCounterIncrements(t *testing.T) {
 	ctx := context.Background()
 
 	// Create a single backlog task.
-	if _, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task", Timeout: 30, Kind: store.TaskKindTask}); err != nil {
+	if _, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task", Kind: store.TaskKindTask}); err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
 
@@ -139,12 +139,12 @@ func TestTryAutoPromote_LooksAgainUnderTheLock(t *testing.T) {
 			r := promptRunner{&runnertest.MockRunner{}, s, make(chan string, 2)}
 			h := newHandler(t, s, r, t.TempDir(), nil, reg)
 			h.SetAutoimplement(true)
-			ready, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "as listed", Timeout: 15})
+			ready, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "as listed"})
 			if err != nil {
 				t.Fatal(err)
 			}
 			if _, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{
-				Prompt: "waits for the other", Timeout: 15, DependsOn: []string{ready.ID.String()},
+				Prompt: "waits for the other", DependsOn: []string{ready.ID.String()},
 			}); err != nil {
 				t.Fatal(err)
 			}

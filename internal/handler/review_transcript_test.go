@@ -57,7 +57,7 @@ func TestReviewTranscript_ReturnsForkRounds(t *testing.T) {
 	h := newTestHandler(t)
 	s := h.store
 	ctx := context.Background()
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "p", Timeout: 15, Sandbox: harness.Codex})
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "p", Sandbox: harness.Codex})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -128,7 +128,7 @@ func reviewTaskWithSession(t *testing.T, h *Board) (uuid.UUID, string) {
 	t.Helper()
 	s := h.store
 	ctx := context.Background()
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "p", Timeout: 15})
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "p"})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}

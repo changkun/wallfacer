@@ -57,7 +57,7 @@ func TestUpdateEnvConfig_TriggersAutoPromote(t *testing.T) {
 
 	// Create a backlog task.
 	ctx := context.Background()
-	_, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task", Timeout: 15})
+	_, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func TestUpdateEnvConfig_NoAutoPromoteWhenAutoimplementOff(t *testing.T) {
 	// autoimplement is false by default.
 
 	ctx := context.Background()
-	_, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task", Timeout: 15})
+	_, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task"})
 	if err != nil {
 		t.Fatal(err)
 	}

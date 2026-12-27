@@ -25,7 +25,7 @@ func TestEditTask(t *testing.T) {
 		t.Fatal(err)
 	}
 	created, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt: "old", Criteria: "old", Timeout: 5, MountWorktrees: true, CustomFailPatterns: []string{"kept"},
+		Prompt: "old", Criteria: "old", MountWorktrees: true, CustomFailPatterns: []string{"kept"},
 	})
 	if err != nil {
 		t.Fatal(err)

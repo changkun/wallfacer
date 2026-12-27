@@ -69,7 +69,7 @@ func TestRunAgent_HeadlessHappyPath(t *testing.T) {
 	backend.responses = []LaunchResponse{{Stdout: []byte(happyHeadlessStdout)}}
 
 	task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
-		Prompt: "write a title please", Timeout: 10,
+		Prompt: "write a title please",
 	})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
@@ -118,7 +118,7 @@ func TestRunAgent_HarnessPinOverridesTaskSandbox(t *testing.T) {
 	// Task pins itself to Claude; the agent role pins itself to Codex.
 	// The role pin must win.
 	task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
-		Prompt: "harness pin", Timeout: 10, Sandbox: harness.Claude,
+		Prompt: "harness pin", Sandbox: harness.Claude,
 	})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
@@ -211,7 +211,7 @@ func TestRunAgent_HarnessPinEmptyInherits(t *testing.T) {
 	backend.responses = []LaunchResponse{{Stdout: []byte(happyHeadlessStdout)}}
 
 	task, _ := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
-		Prompt: "inherit", Timeout: 10, Sandbox: harness.Codex,
+		Prompt: "inherit", Sandbox: harness.Codex,
 	})
 	role := agents.Role{Slug: "t-harness-empty"}
 	// role.Harness left empty → inherit from the task's Sandbox.
@@ -244,7 +244,7 @@ func TestRunAgent_TokenLimitFallback(t *testing.T) {
 	}
 
 	task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
-		Prompt: "probe", Timeout: 10,
+		Prompt: "probe",
 	})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)

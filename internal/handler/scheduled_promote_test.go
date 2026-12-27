@@ -26,7 +26,7 @@ func TestScheduledTaskPromotedOnTime(t *testing.T) {
 	ctx := t.Context()
 
 	// Create a backlog task scheduled 200ms from now.
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "scheduled soon", Timeout: 15})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "scheduled soon"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestScheduledTaskTimerCancelsOnContextDone(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 
 	// Create a backlog task scheduled 200ms from now.
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "cancel test", Timeout: 15})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "cancel test"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestScheduledTask_SoonerOneReplacesTheTimer(t *testing.T) {
 	t.Cleanup(h.stopScheduledPromote)
 	schedule := func(in time.Duration) uuid.UUID {
 		t.Helper()
-		task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Timeout: 15})
+		task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p"})
 		if err != nil {
 			t.Fatal(err)
 		}

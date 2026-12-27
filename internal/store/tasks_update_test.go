@@ -17,7 +17,7 @@ import (
 // the change is visible both in-memory and after a fresh store reload from disk.
 func TestMutateTask_UpdatedAtPersistedAfterRefactoredMethod(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "mutate test", Timeout: 15, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "mutate test", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -71,7 +71,7 @@ func TestMutateTask_ErrorOnTaskNotFound(t *testing.T) {
 // is not saved and UpdatedAt is not changed.
 func TestMutateTask_AbortOnFnError(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "abort test", Timeout: 15, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "abort test", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -101,7 +101,7 @@ func TestMutateTask_AbortOnFnError(t *testing.T) {
 // populated when a task transitions to in_progress for the first time.
 func TestUpdateTaskStatus_StartedAtSetOnFirstInProgress(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test task", Timeout: 15, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test task", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -131,7 +131,7 @@ func TestUpdateTaskStatus_StartedAtSetOnFirstInProgress(t *testing.T) {
 // StartedAt is preserved across multiple in_progress transitions (e.g. resume cycles).
 func TestUpdateTaskStatus_StartedAtNotOverwrittenOnSecondInProgress(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test task", Timeout: 15, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test task", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -171,7 +171,7 @@ func TestUpdateTaskStatus_StartedAtNotOverwrittenOnSecondInProgress(t *testing.T
 // ForceUpdateTaskStatus also captures StartedAt on first in_progress.
 func TestForceUpdateTaskStatus_StartedAtSetOnInProgress(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test task", Timeout: 15, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test task", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -194,7 +194,7 @@ func TestForceUpdateTaskStatus_StartedAtSetOnInProgress(t *testing.T) {
 // (UpdatedAt - StartedAt) rather than wall-clock from creation.
 func TestBuildAndSaveSummary_ExecutionDurationUsesStartedAt(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "timing test", Timeout: 15, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "timing test", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -238,7 +238,7 @@ func TestBuildAndSaveSummary_ExecutionDurationUsesStartedAt(t *testing.T) {
 // that old tasks without StartedAt fall back to DurationSeconds.
 func TestBuildAndSaveSummary_ExecutionDurationFallbackWithoutStartedAt(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "no started_at task", Timeout: 15, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "no started_at task", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -282,7 +282,7 @@ func TestResetTaskForRetry_ClearsCurrentRefinement(t *testing.T) {
 	for _, freshStart := range []bool{true, false} {
 		t.Run(fmt.Sprintf("freshStart=%v", freshStart), func(t *testing.T) {
 			s := newTestStore(t)
-			task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original prompt", Timeout: 15, Kind: TaskKindTask})
+			task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original prompt", Kind: TaskKindTask})
 			if err != nil {
 				t.Fatalf("CreateTask: %v", err)
 			}
@@ -318,7 +318,7 @@ func TestResetTaskForRetry_ClearsCurrentRefinement(t *testing.T) {
 // RefineSessions is cleared when freshStart=true but preserved when freshStart=false.
 func TestResetTaskForRetry_ClearsRefinementSessionsOnFreshStart(t *testing.T) {
 	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original prompt", Timeout: 15, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original prompt", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -342,7 +342,7 @@ func TestResetTaskForRetry_ClearsRefinementSessionsOnFreshStart(t *testing.T) {
 
 	t.Run("freshStart=false preserves sessions", func(t *testing.T) {
 		s2 := newTestStore(t)
-		task2, _ := s2.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original prompt", Timeout: 15, Kind: TaskKindTask})
+		task2, _ := s2.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original prompt", Kind: TaskKindTask})
 		refined(s2, task2.ID)
 
 		if err := s2.ResetTaskForRetry(bg(), task2.ID, "same prompt", false); err != nil {
@@ -380,7 +380,7 @@ func TestResetTaskForRetry_RefreshesSearchIndex(t *testing.T) {
 	s := newTestStore(t)
 	ctx := bg()
 
-	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "oldprompt-needle", Timeout: 60, Kind: TaskKindTask})
+	task, err := s.CreateTaskWithOptions(ctx, TaskCreateOptions{Prompt: "oldprompt-needle", Kind: TaskKindTask})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}

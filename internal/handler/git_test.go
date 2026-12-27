@@ -188,7 +188,7 @@ func TestTaskDiffShowsOnlyTaskChanges(t *testing.T) {
 	gitRun(t, repo, "merge", "--ff-only", "task-a")
 
 	// Create store tasks with worktree paths.
-	taskB, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task B", Timeout: 5})
+	taskB, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task B"})
 	_ = h.store.UpdateTaskWorktrees(ctx, taskB.ID, map[string]string{repo: wtB}, "task-b")
 
 	// Get diff for task B — should only show b.txt, NOT the inverse of a.txt.
@@ -214,7 +214,7 @@ func TestTaskDiffIncludesUncommittedChanges(t *testing.T) {
 	// Make uncommitted change.
 	_ = os.WriteFile(filepath.Join(wtDir, "file.txt"), []byte("modified\n"), 0644)
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 5})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task")
 
 	resp := callTaskDiff(t, h, task.ID)
@@ -236,7 +236,7 @@ func TestTaskDiffIncludesUntrackedFiles(t *testing.T) {
 	// Add an untracked file.
 	_ = os.WriteFile(filepath.Join(wtDir, "new-file.txt"), []byte("new content\n"), 0644)
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 5})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task")
 
 	resp := callTaskDiff(t, h, task.ID)
@@ -266,7 +266,7 @@ func TestTaskDiffUntrackedFileSeparation(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(wtDir, "untracked-a.txt"), []byte("aaa\n"), 0644)
 	_ = os.WriteFile(filepath.Join(wtDir, "untracked-b.txt"), []byte("bbb\n"), 0644)
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 5})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task-sep")
 
 	resp := callTaskDiff(t, h, task.ID)
@@ -295,7 +295,7 @@ func TestTaskDiffEmptyWhenNoChanges(t *testing.T) {
 	wtDir := filepath.Join(t.TempDir(), "wt")
 	gitRun(t, repo, "worktree", "add", "-b", "task", wtDir, "HEAD")
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 5})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task")
 
 	resp := callTaskDiff(t, h, task.ID)
@@ -322,7 +322,7 @@ func TestTaskDiffFallbackToCommitHashes(t *testing.T) {
 	commitHash := gitRun(t, repo, "rev-parse", "HEAD")
 
 	// Create task pointing to a non-existent worktree path, with commit hashes set.
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 5})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 	nonexistent := filepath.Join(t.TempDir(), "gone")
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: nonexistent}, "task")
 
@@ -358,7 +358,7 @@ func TestTaskDiffFallbackBranchUseMergeBase(t *testing.T) {
 	gitRun(t, repo, "commit", "-m", "main advance")
 
 	// Task with worktree gone, but branch exists with commits ahead.
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 5})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 	nonexistent := filepath.Join(t.TempDir(), "gone")
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: nonexistent}, "task-x")
 
@@ -407,7 +407,7 @@ func TestTaskDiffAfterCommitPipeline(t *testing.T) {
 
 	// Create a task with worktree gone (cleaned up after commit pipeline),
 	// but with correct commit hashes stored using the defBranch ref.
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 5})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 	nonexistent := filepath.Join(t.TempDir(), "cleaned-up")
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: nonexistent}, "task-branch")
 
@@ -437,7 +437,7 @@ func TestTaskDiffNonGitWorkspaceStoredDiff(t *testing.T) {
 	// Use a plain (non-git) directory as the workspace.
 	ws := t.TempDir()
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "non-git test", Timeout: 5})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "non-git test"})
 	nonexistent := filepath.Join(t.TempDir(), "cleaned-up-snapshot")
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{ws: nonexistent}, "task-branch")
 
@@ -477,7 +477,7 @@ func TestTaskDiffNonGitWorkspaceLiveSnapshot(t *testing.T) {
 	gitRun(t, snapshotPath, "add", "-A")
 	gitRun(t, snapshotPath, "commit", "-m", "agent changes")
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "non-git live test", Timeout: 5})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "non-git live test"})
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{ws: snapshotPath}, "task-branch")
 
 	resp := callTaskDiff(t, h, task.ID)
@@ -547,7 +547,7 @@ func TestGitRebaseOnMain_RejectsWhenTasksInProgress(t *testing.T) {
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
 	ctx := context.Background()
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 	_ = h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
 
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: filepath.Join(t.TempDir(), "wt")}, "task-branch")
@@ -576,7 +576,7 @@ func TestGitSyncWorkspace_DoesNotBlockForUnrelatedWorkspaceTask(t *testing.T) {
 	h := newStaticWorkspaceHandler(t, []string{repoA, repoB})
 	ctx := context.Background()
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "other workspace task", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "other workspace task"})
 	if err := h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatalf("UpdateTaskStatus in_progress: %v", err)
 	}
@@ -603,7 +603,7 @@ func TestGitCheckout_BlocksWaitingTaskWithWorkspaceWorktree(t *testing.T) {
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
 	ctx := context.Background()
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "waiting task", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "waiting task"})
 	if err := h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatalf("UpdateTaskStatus in_progress: %v", err)
 	}
@@ -640,7 +640,7 @@ func TestGitCreateBranch_DoesNotBlockFailedTaskWithoutWorktree(t *testing.T) {
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
 	ctx := context.Background()
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "failed task", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "failed task"})
 	if err := h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatalf("UpdateTaskStatus in_progress: %v", err)
 	}
@@ -664,7 +664,7 @@ func TestGitCreateBranch_DoesNotBlockFailedTaskWithMissingWorktreeDir(t *testing
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
 	ctx := context.Background()
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "failed task", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "failed task"})
 	if err := h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatalf("UpdateTaskStatus in_progress: %v", err)
 	}
@@ -693,7 +693,7 @@ func TestGitRebaseOnMain_BlocksOnlyTargetedWorkspace(t *testing.T) {
 	h := newStaticWorkspaceHandler(t, []string{repoA, repoB})
 	ctx := context.Background()
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "repo B task", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "repo B task"})
 	if err := h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatalf("UpdateTaskStatus in_progress: %v", err)
 	}
@@ -876,7 +876,7 @@ func TestDiffCacheHit(t *testing.T) {
 	gitRun(t, repo, "worktree", "add", "-b", "task", wtDir, "HEAD")
 	_ = os.WriteFile(filepath.Join(wtDir, "change.txt"), []byte("hello\n"), 0644)
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 5})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task")
 
 	// First request — cache miss, expect 200 with ETag.
@@ -929,7 +929,7 @@ func TestDiffCacheImmutable(t *testing.T) {
 			gitRun(t, repo, "worktree", "add", "-b", "task", wtDir, "HEAD")
 			_ = os.WriteFile(filepath.Join(wtDir, "change.txt"), []byte("done\n"), 0644)
 
-			task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 5})
+			task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 			_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task")
 
 			_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, status)
@@ -961,7 +961,7 @@ func TestDiffCacheImmutable(t *testing.T) {
 		gitRun(t, repo, "worktree", "add", "-b", "task", wtDir, "HEAD")
 		_ = os.WriteFile(filepath.Join(wtDir, "change.txt"), []byte("archived\n"), 0644)
 
-		task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 5})
+		task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 		_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task")
 
 		_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
@@ -994,7 +994,7 @@ func TestDiffCacheSkipsInProgress(t *testing.T) {
 	gitRun(t, repo, "worktree", "add", "-b", "task", wtDir, "HEAD")
 	_ = os.WriteFile(filepath.Join(wtDir, "change.txt"), []byte("hello\n"), 0644)
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 5})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task")
 	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
 
@@ -1035,7 +1035,7 @@ func TestDiffCacheInvalidation(t *testing.T) {
 	gitRun(t, repo, "worktree", "add", "-b", "task", wtDir, "HEAD")
 	_ = os.WriteFile(filepath.Join(wtDir, "file1.txt"), []byte("first\n"), 0644)
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 5})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task")
 
 	// First diff — populate cache.
@@ -1103,7 +1103,7 @@ func TestDiffCacheTTLExpiry(t *testing.T) {
 	gitRun(t, repo, "worktree", "add", "-b", "task", wtDir, "HEAD")
 	_ = os.WriteFile(filepath.Join(wtDir, "file1.txt"), []byte("first\n"), 0644)
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 5})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wtDir}, "task")
 
 	// Leave task in backlog (non-terminal) so the cache entry has a TTL.
@@ -1158,7 +1158,7 @@ func TestDiffCacheOfAnEarlierTurn(t *testing.T) {
 	ctx := context.Background()
 	worktree := filepath.Join(t.TempDir(), "wt")
 	gitRun(t, repo, "worktree", "add", "-b", "task", worktree, "HEAD")
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 5})
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1210,10 +1210,10 @@ func TestTaskDiffIsolationConcurrent(t *testing.T) {
 	gitRun(t, wtB, "add", ".")
 	gitRun(t, wtB, "commit", "-m", "B")
 
-	taskA, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "A", Timeout: 5})
+	taskA, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "A"})
 	_ = h.store.UpdateTaskWorktrees(ctx, taskA.ID, map[string]string{repo: wtA}, "task-a")
 
-	taskB, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "B", Timeout: 5})
+	taskB, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "B"})
 	_ = h.store.UpdateTaskWorktrees(ctx, taskB.ID, map[string]string{repo: wtB}, "task-b")
 
 	// Query diffs concurrently.
@@ -1428,7 +1428,7 @@ func TestTaskBlocksWorkspaceMutation_FailedTaskWithExistingWorktree(t *testing.T
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
 	ctx := context.Background()
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "failed task with worktree", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "failed task with worktree"})
 	if err := h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatalf("UpdateTaskStatus in_progress: %v", err)
 	}
@@ -1590,7 +1590,7 @@ func TestTaskDiffIncludesInstructionFiles(t *testing.T) {
 	}
 	gitRun(t, wtDir, "add", "AGENTS.md")
 	gitRun(t, wtDir, "commit", "-m", "instructions")
-	task, err := h.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "test", Timeout: 5})
+	task, err := h.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "test"})
 	if err != nil {
 		t.Fatal(err)
 	}

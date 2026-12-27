@@ -477,8 +477,7 @@ func TestSendAgentMessage_ModeMismatch(t *testing.T) {
 
 	// Create a task so we have a valid task ID.
 	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
-		Prompt:  "test task",
-		Timeout: 15,
+		Prompt: "test task",
 	})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)
@@ -523,8 +522,7 @@ func TestUpdateTaskPromptTool_WritesPrompt(t *testing.T) {
 	ctx := context.Background()
 	h := newAgentSessionHandlerWithThreads(t)
 	created, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt:  "original prompt",
-		Timeout: 15,
+		Prompt: "original prompt",
 	})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)
@@ -584,8 +582,7 @@ func TestUpdateTaskPromptTool_WrongThreadMode(t *testing.T) {
 	ctx := context.Background()
 	h := newAgentSessionHandlerWithThreads(t)
 	created, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt:  "original",
-		Timeout: 15,
+		Prompt: "original",
 	})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)
@@ -612,11 +609,11 @@ func TestUpdateTaskPromptTool_MismatchedTaskID(t *testing.T) {
 
 	// Create task A (pinned in thread) and task B (sent in request).
 	h := newAgentSessionHandlerWithThreads(t)
-	taskA, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "A", Timeout: 15})
+	taskA, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "A"})
 	if err != nil {
 		t.Fatalf("CreateTask A: %v", err)
 	}
-	taskB, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "B", Timeout: 15})
+	taskB, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "B"})
 	if err != nil {
 		t.Fatalf("CreateTask B: %v", err)
 	}
@@ -649,8 +646,7 @@ func TestUpdateTaskPromptTool_ResumeHintOnWaiting(t *testing.T) {
 	ctx := context.Background()
 	h := newAgentSessionHandlerWithThreads(t)
 	created, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt:  "original",
-		Timeout: 15,
+		Prompt: "original",
 	})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)

@@ -23,7 +23,7 @@ func TestGetOversight_PendingWhenNoFile(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/oversight", nil)
 	w := httptest.NewRecorder()
@@ -45,7 +45,7 @@ func TestGetOversight_ReturnsStoredOversight(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 
 	saved := store.TaskOversight{
 		Status: store.OversightStatusReady,
@@ -79,7 +79,7 @@ func TestGetOversight_TestPhase_PendingWhenNoFile(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/oversight?phase=test", nil)
 	w := httptest.NewRecorder()
@@ -100,7 +100,7 @@ func TestGetOversight_TestPhase_ReturnsStoredOversight(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 
 	saved := store.TaskOversight{
 		Status: store.OversightStatusReady,
@@ -138,7 +138,7 @@ func TestGetOversight_TestPhase_ServedByBaseRoute(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test"})
 
 	implOversight := store.TaskOversight{
 		Status: store.OversightStatusReady,
@@ -185,7 +185,7 @@ func TestGenerateMissingOversight_NoEligible(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 	// Backlog task with 0 turns — not eligible.
-	_, _ = h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task", Timeout: 15})
+	_, _ = h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task"})
 
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks/generate-oversight", nil)
 	w := httptest.NewRecorder()
@@ -206,7 +206,7 @@ func TestGenerateMissingOversight_SkipsAlreadyReady(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "done task", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "done task"})
 	_ = h.store.UpdateTaskResult(ctx, task.ID, "done", "sess", "end_turn", 1)
 
 	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
@@ -236,12 +236,12 @@ func TestGenerateMissingOversight_QueuesEligibleTasks(t *testing.T) {
 	ctx := context.Background()
 
 	// Task done with turns — oversight is pending (no file).
-	task1, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task 1", Timeout: 15})
+	task1, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task 1"})
 	_ = h.store.UpdateTaskResult(ctx, task1.ID, "done", "sess1", "end_turn", 2)
 
 	_ = h.store.ForceUpdateTaskStatus(ctx, task1.ID, store.TaskStatusDone)
 
-	task2, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task 2", Timeout: 15})
+	task2, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task 2"})
 	_ = h.store.UpdateTaskResult(ctx, task2.ID, "done", "sess2", "end_turn", 1)
 
 	_ = h.store.ForceUpdateTaskStatus(ctx, task2.ID, store.TaskStatusWaiting)
@@ -276,7 +276,7 @@ func TestGenerateMissingOversight_LimitParam(t *testing.T) {
 	ctx := context.Background()
 
 	for range 4 {
-		task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task", Timeout: 15})
+		task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task"})
 		_ = h.store.UpdateTaskResult(ctx, task.ID, "done", "sess", "end_turn", 1)
 
 		_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
@@ -304,7 +304,7 @@ func TestGenerateMissingOversight_SkipsZeroTurns(t *testing.T) {
 	ctx := context.Background()
 
 	// Done task but 0 turns.
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task with no turns", Timeout: 15})
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task with no turns"})
 	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
 
 	// Turns remain 0 (not updated via UpdateTaskResult).
