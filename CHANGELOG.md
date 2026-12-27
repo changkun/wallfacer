@@ -147,6 +147,11 @@ committed: the commit log already holds that.
 - Stopping a task on Windows also ends the programs that its agent started, such as a
   build or a server. They went on.
 
+### Installation
+
+- The installation script finds the newest release also when many people share one
+  address on the internet. GitHub answered it with the error 403 after 60 requests an hour.
+
 ## v0.8.0 - 2026-12-27
 
 Wallfacer follows work from the first idea to the release. **Notes** keeps what was

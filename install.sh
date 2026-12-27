@@ -66,23 +66,26 @@ fi
 # --- Resolve version ---
 BINARY="wallfacer-${OS}-${ARCH}${EXT}"
 if [ "$VERSION" = "latest" ]; then
+  # GitHub leads this address to the page of the newest release, which names its tag.
+  # Its API would say the same, but refuses after 60 requests an hour from one network.
   # A pre-release is installed only when WALLFACER_VERSION names it.
-  API_URL="https://api.github.com/repos/${REPO}/releases/latest"
+  LATEST="https://github.com/${REPO}/releases/latest"
   if command -v curl >/dev/null 2>&1; then
-    RELEASE="$(curl -fsSL "$API_URL")"
+    PAGE="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "$LATEST")"
   elif command -v wget >/dev/null 2>&1; then
-    RELEASE="$(wget -qO- "$API_URL")"
+    PAGE="$(wget -qS --spider "$LATEST" 2>&1 | tr -d '\r' | sed -n 's/^ *[Ll]ocation: *//p' | sed -n '$p')"
   else
     echo "Error: curl or wget is required." >&2
     exit 1
   fi
-  # Consume the whole response before selecting a tag. An early-exiting grep
-  # closes curl's pipe and hides download failures behind the parser's status.
-  VERSION="$(printf '%s\n' "$RELEASE" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | sed -n '1p')"
-  if [ -z "$VERSION" ]; then
-    echo "Error: could not determine latest release version." >&2
-    exit 1
-  fi
+  case "$PAGE" in
+    */releases/tag/?*) VERSION="${PAGE##*/releases/tag/}" ;;
+    *)
+      echo "Error: could not determine latest release version." >&2
+      echo "Set WALLFACER_VERSION to install a certain one, such as WALLFACER_VERSION=v0.8.0." >&2
+      exit 1
+      ;;
+  esac
   echo "Resolved latest version: ${VERSION}"
 fi
 
