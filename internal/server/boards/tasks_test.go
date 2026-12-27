@@ -298,15 +298,16 @@ func TestWorkIsHandedOver(t *testing.T) {
 		id := b.write(b.ada, "Something")
 		b.take(b.bob, id)
 		b.ok(b.report(b.bob, id, teamboard.Waiting))
+		first, second := strings.Repeat("a", 40), strings.Repeat("b", 40)
 		work := []teamboard.Work{
-			{Repository: app, Branch: "task/1", Commit: "c0ffee", Target: "main", Pull: &teamboard.Pull{ID: "p1", Number: 7, URL: "https://example.com/7", Head: "c0ffee"}},
-			{Repository: secret, Branch: "task/1", Commit: "f00d", Target: "main"},
+			{Repository: app, Branch: "task/1", Commit: first, Target: "main", Pull: &teamboard.Pull{ID: "p1", Number: 7, URL: "https://example.com/7", Head: first}},
+			{Repository: secret, Branch: "task/1", Commit: second, Target: "main"},
 		}
 		give := teamboard.OwnerChange{Do: teamboard.GiveBack, To: b.ada.Person, Work: work}
 		b.is(b.own(b.ada, id, give), boards.ErrNotYours)
 		b.is(b.own(browser(b.bob), id, give), boards.ErrElsewhere)
 		for name, wrong := range map[string]func(w *teamboard.Work){
-			"no commit": func(w *teamboard.Work) { w.Commit = "" }, "a script": func(w *teamboard.Work) { w.Pull = &teamboard.Pull{URL: "javascript:alert(1)"} },
+			"no commit": func(w *teamboard.Work) { w.Commit = "" }, "a script": func(w *teamboard.Work) { w.Pull = &teamboard.Pull{ID: "p1", Number: 7, URL: "javascript:alert(1)"} },
 		} {
 			w := slices.Clone(work)
 			wrong(&w[0])

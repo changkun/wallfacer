@@ -80,3 +80,29 @@ func TestStanding_Cleaned(t *testing.T) {
 		}
 	}
 }
+
+// Whoever writes the work of a task is not the one whose computer tells git of it.
+func TestWork_IsSound(t *testing.T) {
+	commit := strings.Repeat("0a", 20)
+	sound := teamboard.Work{Repository: "example.com/acme/app", Branch: "fix/größe_2.0", Commit: commit, Target: "main"}
+	pull := &teamboard.Pull{ID: "p1", Number: 7, URL: "https://example.com/7"}
+	if !sound.IsSound() {
+		t.Errorf("%+v is not sound", sound)
+	}
+	for name, change := range map[string]func(*teamboard.Work){
+		"no repository": func(w *teamboard.Work) { w.Repository = "" }, "no branch": func(w *teamboard.Work) { w.Branch = "" }, "no target": func(w *teamboard.Work) { w.Target = "" },
+		"an option": func(w *teamboard.Work) { w.Branch = "--upload-pack=x" }, "a place here": func(w *teamboard.Work) { w.Branch = "a:refs/heads/main" },
+		"two names": func(w *teamboard.Work) { w.Target = "a b" }, "a range": func(w *teamboard.Work) { w.Target = "a..b" }, "a date": func(w *teamboard.Work) { w.Target = "a@{1}" },
+		"a long name": func(w *teamboard.Work) { w.Branch = strings.Repeat("a", 251) }, "a short commit": func(w *teamboard.Work) { w.Commit = commit[:39] },
+		"a name for a commit": func(w *teamboard.Work) { w.Commit = "HEAD" }, "a script": func(w *teamboard.Work) { w.Pull = &teamboard.Pull{ID: "p1", Number: 7, URL: "javascript:alert(1)"} },
+		"a pull request without a number": func(w *teamboard.Work) { w.Pull = &teamboard.Pull{ID: "p1", URL: pull.URL} },
+		"a pull request without an ID":    func(w *teamboard.Work) { w.Pull = &teamboard.Pull{Number: 7, URL: pull.URL} },
+	} {
+		work := sound
+		work.Pull = pull
+		change(&work)
+		if work.IsSound() {
+			t.Errorf("%s: %+v is sound", name, work)
+		}
+	}
+}

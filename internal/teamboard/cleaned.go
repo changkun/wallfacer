@@ -4,6 +4,7 @@
 package teamboard
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -67,3 +68,20 @@ func (s Standing) Equal(o Standing) bool {
 
 // IsOver reports whether nothing more is to be done.
 func (s Standing) IsOver() bool { return s.Status == Done || s.Status == Cancelled }
+
+var (
+	branchForm = regexp.MustCompile(`^[\pL\pN_][\pL\pN_./+@#-]*$`)
+	commitForm = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
+)
+
+// IsSound reports whether git can be told of this work. Whoever gives a task back writes it,
+// and it is part of the commands with which the computer of the next owner asks a remote.
+func (w Work) IsSound() bool {
+	return w.Repository != "" && isBranch(w.Branch) && isBranch(w.Target) && commitForm.MatchString(w.Commit) &&
+		(w.Pull == nil || w.Pull.ID != "" && w.Pull.Number > 0 && strings.HasPrefix(w.Pull.URL, "https://"))
+}
+
+// isBranch is stricter than git, which takes names that nobody gives a branch.
+func isBranch(name string) bool {
+	return len(name) <= 250 && branchForm.MatchString(name) && !strings.Contains(name, "..") && !strings.Contains(name, "@{")
+}

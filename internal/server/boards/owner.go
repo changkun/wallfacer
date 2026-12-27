@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json/v2"
 	"slices"
-	"strings"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -105,7 +104,7 @@ func (t tx) giveBack(ctx context.Context, k *task, change teamboard.OwnerChange)
 		return ErrAtWork
 	}
 	if len(change.Work) > 0 {
-		if len(change.Work) > mostRepositories || slices.ContainsFunc(change.Work, isNoWork) {
+		if len(change.Work) > mostRepositories || slices.ContainsFunc(change.Work, func(w teamboard.Work) bool { return !w.IsSound() }) {
 			return ErrInvalid
 		}
 		work, err := json.Marshal(change.Work, jsonopt.Write)
@@ -120,10 +119,6 @@ func (t tx) giveBack(ctx context.Context, k *task, change teamboard.OwnerChange)
 		return err
 	}
 	return t.ask(ctx, k, change.To)
-}
-
-func isNoWork(w teamboard.Work) bool {
-	return w.Repository == "" || w.Branch == "" || w.Commit == "" || w.Pull != nil && !strings.HasPrefix(w.Pull.URL, "https://")
 }
 
 // carry says that the computer of the caller works on a task that they own. The first one
