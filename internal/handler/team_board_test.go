@@ -662,9 +662,8 @@ func TestTeamBoard_TakenAway(t *testing.T) {
 	bob.has("add a parser", (*store.Task).HasLeft)
 	bob.has("add a linter", (*store.Task).HasLeft)
 	waittest.For(t, waitLimit, func() bool { return len(bob.s.ListTasks(t.Context(), true)) == 2 })
-	if !slices.Contains(bob.r.KillCalls(), begun) {
-		t.Error("the agent goes on with a task of somebody else")
-	}
+	// The agent is stopped once it is stored that the task has left.
+	waittest.For(t, waitLimit, func() bool { return slices.Contains(bob.r.KillCalls(), begun) })
 }
 
 // A workspace shows the tasks of the person alone again.
