@@ -24,6 +24,7 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/teamboard"
 )
 
 // MockRunner is a lightweight test double that implements [runner.Interface]. It records
@@ -61,7 +62,15 @@ type MockRunner struct {
 	// On is what Computer answers; no program is on the zero one.
 	On harness.Computer
 
-	// TakeOverErr is what TakeOver fails with.
+	// What HandOver and TakeUp answer, and what they were asked.
+	Handed        map[string]teamboard.Work
+	HandOverErr   error
+	HandOverCalls []uuid.UUID
+	Lost          []string
+	TakenUp       []map[string]teamboard.Work
+	Dropped       []string
+
+	// TakeOverErr is what TakeOver and TakeUp fail with.
 	TakeOverErr error
 
 	// HoldErr is what HoldRepository fails with.
@@ -160,6 +169,34 @@ func (m *MockRunner) TakeOver(_ context.Context, id uuid.UUID, folder, target st
 		Branch: "task/" + id.String()[:8], Worktrees: map[string]string{folder: "/worktrees/" + id.String()}, Targets: map[string]string{folder: target},
 		Pulls: map[string]store.PullRef{folder: {ID: pull.ID, Number: pull.Number, URL: pull.URL, Branch: pull.Branch}},
 	}, m.TakeOverErr
+}
+
+// HandOver answers with Handed, and TakeUp with worktrees that are not there. Both keep
+// their calls.
+func (m *MockRunner) HandOver(_ context.Context, task *store.Task) (map[string]teamboard.Work, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.HandOverCalls = append(m.HandOverCalls, task.ID)
+	return m.Handed, m.HandOverErr
+}
+
+// TakeUp is the other side of HandOver.
+func (m *MockRunner) TakeUp(_ context.Context, id uuid.UUID, folders []string, handed map[string]teamboard.Work) (work store.Work, lost []string, err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.TakenUp = append(m.TakenUp, handed)
+	work = store.Work{Branch: "task/" + id.String()[:8], Worktrees: map[string]string{}}
+	for _, folder := range folders {
+		work.Worktrees[folder] = "/worktrees/" + id.String()
+	}
+	return work, m.Lost, m.TakeOverErr
+}
+
+// DropBranch keeps the branch in Dropped.
+func (m *MockRunner) DropBranch(_ context.Context, _ string, w teamboard.Work) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.Dropped = append(m.Dropped, w.Branch)
 }
 
 // HoldRepository holds the folder until release is called, or fails with HoldErr.

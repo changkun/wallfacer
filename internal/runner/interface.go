@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/teamboard"
 )
 
 // Interface is the set of methods on *Runner that internal/handler/ calls. Tests
@@ -39,6 +40,9 @@ type Interface interface {
 	Settle(ctx context.Context, folder string) error
 	TakeBack(ctx context.Context, id uuid.UUID, task *store.Task) (TakenBack, error)
 	TakeOver(ctx context.Context, id uuid.UUID, folder, target string, pull github.Pull) (store.Work, error)
+	HandOver(ctx context.Context, task *store.Task) (map[string]teamboard.Work, error)
+	TakeUp(ctx context.Context, id uuid.UUID, folders []string, handed map[string]teamboard.Work) (work store.Work, lost []string, err error)
+	DropBranch(ctx context.Context, folder string, w teamboard.Work)
 	HoldRepository(ctx context.Context, folder string) (release func(), err error)
 
 	// Worktree management.
