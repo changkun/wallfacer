@@ -6,7 +6,9 @@ import { computed, markRaw, onScopeDispose, reactive, ref, watch } from 'vue';
 import { api, ApiError } from '../api/client';
 import type { ChatAcknowledgement, ChatPromptUndoResult, ChatSession, ChatSessionList, ChatUndoResult } from '../api/types';
 import { getStored, removeStored, setStored } from '../lib/storage';
+import { inProject, useProjectsStore } from '../projects/projects';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
 import { reason } from '../ui/action';
@@ -26,6 +28,7 @@ export const useChatStore = defineStore('chats', () => {
   const workspace = useOpenWorkspaceStore();
   const tasks = useTaskStore();
   const toasts = useToastStore();
+  const projects = useProjectsStore();
   const talks = useTalks(() => workspace.id);
   const { talk, kept, keep } = talks;
 
@@ -43,7 +46,9 @@ export const useChatStore = defineStore('chats', () => {
   });
   const all = computed(() => list.data.value?.chats ?? []);
   const chats = computed(() => all.value.filter((c) => !c.archived));
-  const archived = computed(() => all.value.filter((c) => c.archived));
+  /** Those of the project whose work is shown. */
+  const shown = computed(() => chats.value.filter((c) => projects.shows(c.project)));
+  const archived = computed(() => all.value.filter((c) => c.archived && projects.shows(c.project)));
   const find = (id: string) => all.value.find((c) => c.id === id);
 
   function nameOf(key: string): string {
@@ -85,14 +90,26 @@ export const useChatStore = defineStore('chats', () => {
     api('PATCH', chatUrl(key), { state: 'active' }).catch(() => {});
   }
 
+  // The person looks at other work now. A chat that is opened by a link stays, whatever it is of.
+  watch(() => projects.choices, () => {
+    if (find(open.value) && !shown.value.some((c) => c.id === open.value)) choose(NEW);
+  });
+
   // --- Messages and answers -------------------------------------------------------
+
+  /** The project of the chat that begins with a message. */
+  function projectFor({ spec }: Message): string {
+    const about = spec && useSpecStore().find(spec);
+    const of = about && projects.find(about.project);
+    return of && !of.closed ? of.id : projects.forNew;
+  }
 
   async function create(key: string, message: Message): Promise<string> {
     const id = taskOfNew(key);
     const task = id && tasks.find(id);
     const chat = await api<ChatSession>('POST', inWorkspace('/agent/sessions'), id
       ? { focused_task: id, ...(task && { name: titleFrom(`Prompt of ${taskName(task)}`) }) }
-      : {});
+      : inProject(projectFor(message)));
     put(chat);
     talks.title(chat.id, message);
     // What was typed while the chat was made goes with it.
@@ -147,7 +164,7 @@ export const useChatStore = defineStore('chats', () => {
   async function setArchived(id: string, on: boolean) {
     put(await api<ChatSession>('PATCH', chatUrl(id), { state: on ? 'archived' : 'visible' }));
     if (!on) return;
-    if (open.value === id) choose(newestFirst(chats.value)[0]?.id ?? NEW);
+    if (open.value === id) choose(newestFirst(shown.value)[0]?.id ?? NEW);
     if (planning.value === id) planning.value = NEW;
   }
 
@@ -189,7 +206,7 @@ export const useChatStore = defineStore('chats', () => {
     tellRefused(!begun);
     if (!begun) {
       begun = true;
-      const known = chats.value.some((c) => c.id === now.active);
+      const known = shown.value.some((c) => c.id === now.active);
       if (known && getStored(AT_NEW) !== workspace.id) open.value = now.active;
       if (now.busy) planning.value = now.busy;
     }
@@ -213,7 +230,7 @@ export const useChatStore = defineStore('chats', () => {
   onScopeDispose(() => clearInterval(poll));
 
   return {
-    list: markRaw(list), chats, archived, find, nameOf,
+    list: markRaw(list), chats, shown, archived, find, nameOf,
     open, planning, choose, shows,
     talk, kept, keep, known: talks.known,
     running: sending.running, busy: sending.busy, isAnswering: sending.isAnswering,

@@ -7,6 +7,7 @@ import { api } from '../api/client';
 import type { Full } from '../api/types';
 import type { CommentList, CommentThread, ThreadComment } from '../api/types.gen';
 import { COMMENT_STATE, TASK_STATUS } from '../lib/labels';
+import { inProject, useProjectsStore } from '../projects/projects';
 import { inWorkspace } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { reason } from '../ui/action';
@@ -90,7 +91,7 @@ export const useThreadStore = defineStore('commentThreads', () => {
     rewrite: (about: string, thread: string, comment: string, text: string) => ask(about, 'PATCH', `/${thread}`, { comment, text }),
     resolve: (about: string, thread: string, resolved: boolean) => ask(about, 'PATCH', `/${thread}`, { resolved }),
     /** Gives comments on files to their agents, or each kind of them to a new one. */
-    send: (threads: string[], toNew = false) => ask('', 'POST', '/send', { threads, new: toNew }),
+    send: (threads: string[], toNew = false) => ask('', 'POST', '/send', { threads, new: toNew, ...inProject(useProjectsStore().forNew) }),
   };
 });
 

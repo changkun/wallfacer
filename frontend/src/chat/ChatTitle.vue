@@ -4,6 +4,8 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { shortModelName } from '../models/models';
 import { cost, count, percent } from '../lib/format';
+import ProjectOf from '../projects/ProjectOf.vue';
+import { useProjectsStore } from '../projects/projects';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
@@ -20,15 +22,19 @@ const emit = defineEmits<{ choose: [chat: string] }>();
 
 const chats = useChatStore();
 const dialog = useDialogStore();
+const projects = useProjectsStore();
 const name = computed(() => chats.nameOf(props.chat));
 
 const others = computed<MenuItem[]>(() => [
   { id: NEW, label: 'New chat', icon: 'add' },
-  ...newestFirst(chats.chats).map((c, i) => ({
+  ...newestFirst(chats.shown).map((c, i) => ({
     id: c.id, label: chats.nameOf(c.id), checked: c.id === props.chat, separated: i === 0,
     hint: chats.isAnswering(c.id) ? 'Answering' : chats.known(c.id)?.unread ? 'New answer' : undefined,
   })),
 ]);
+
+// One about a task goes with the task.
+const movable = computed(() => projects.several && !props.switcher && !chats.find(props.chat)?.task_id);
 
 // The messages are asked for by the conversation; here they are only read.
 const entries = computed(() => entriesOf(chats.known(props.chat)?.history.data.value ?? [], []));
@@ -86,6 +92,7 @@ async function renamed() {
         <span v-if="model" :title="model">{{ shortModelName(model) }}</span>
         <span v-if="used.answers" :title="usedLong">{{ cost(used.cost) }}</span>
       </span>
+      <ProjectOf v-if="movable" class="title__project" :project="chats.find(chat)?.project" :work="{ chats: [chat] }" @moved="chats.list.reload()" />
       <AppMenu :items="actions" :label="`More for “${name}”`" button-class="icon-btn sm" @select="act" />
     </template>
   </div>
@@ -115,6 +122,11 @@ async function renamed() {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.title :deep(.title__project) {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
 }
 .title__facts {
   display: flex;

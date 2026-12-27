@@ -10,7 +10,7 @@ export type Entry = Full<NoteEntry>;
 export type Proposal = Full<NoteProposal>;
 export type Line = Full<NoteTranscript>['lines'][number];
 
-export interface NewNote { title?: string; at?: string; transcript?: string }
+export interface NewNote { project?: string; title?: string; at?: string; transcript?: string }
 
 /** The address of the requests about a note of the workspace that is open now. */
 export const addressOf = (id: string) => inWorkspace(`/notes/${encodeURIComponent(id)}`);

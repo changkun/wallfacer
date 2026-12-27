@@ -6,6 +6,7 @@ import { startOfDay } from '../lib/days';
 import { date, dayName, instant } from '../lib/format';
 import { noteLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
+import { inProject, useProjectsStore } from '../projects/projects';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
@@ -19,6 +20,7 @@ import TranscriptDialog from './TranscriptDialog.vue';
 const search = defineModel<string>('search', { required: true });
 const router = useRouter();
 const now = useNow();
+const projects = useProjectsStore();
 
 const PAUSE_MS = 200;
 const asked = ref(search.value.trim());
@@ -33,7 +35,7 @@ const list = useResource((signal) => listNotes(asked.value, signal), { reloadOn:
 useKeptUp(list.reload, () => !!list.data.value?.some((n) => n.state === 'writing'));
 const days = computed(() => {
   const all = new Map<number, Entry[]>();
-  for (const note of list.data.value ?? []) {
+  for (const note of (list.data.value ?? []).filter((n) => projects.shows(n.project))) {
     const day = startOfDay(instant(note.at));
     all.set(day, [...all.get(day) ?? [], note]);
   }
@@ -41,7 +43,7 @@ const days = computed(() => {
 });
 
 const open = (note: Note) => router.push(noteLink(note.id));
-const making = useAction(async () => open(await createNote({})), { failed: 'The note was not made.' });
+const making = useAction(async () => open(await createNote(inProject(projects.forNew))), { failed: 'The note was not made.' });
 
 const pasting = ref(false);
 const file = ref<File>();
@@ -70,7 +72,7 @@ function drop(e: DragEvent) {
       <AppIcon name="search" :size="13" />
       <input v-model="search" type="search" class="field" aria-label="Search the notes" placeholder="Search titles, people and what was said" autocomplete="off">
     </div>
-    <LoadState :of="list" failed="The notes could not be loaded." :is-empty="(all) => !all.length">
+    <LoadState :of="list" failed="The notes could not be loaded." :is-empty="() => !days.length">
       <template #default>
         <section v-for="{ day, notes } in days" :key="day" class="notes__day" :aria-label="date(day, now)">
           <h2>{{ dayName(day, now) }} <span>{{ date(day, now) }}</span></h2>

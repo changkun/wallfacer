@@ -4,7 +4,7 @@ import { aSpec, aTree } from '../../tests/specs';
 import { useSpecStore } from '../stores/specs';
 import { below, between, nothingFor, rowsOf, wayTo, type TreeFilter } from './tree';
 
-const all: TreeFilter = { status: 'all', text: '' };
+const all: TreeFilter = { status: 'all', text: '', shows: () => true };
 const everything = new Set(['__track__local', '__track__cloud', '__track__other', 'specs/local/big.md', 'specs/local/big/two.md']);
 
 function folder() {

@@ -8,6 +8,7 @@ import type { TaskPromptEntry, TaskStatus } from '../api/types';
 import { TASK_STATUS } from '../lib/labels';
 import { promptLink } from '../lib/links';
 import { getStored, setStored } from '../lib/storage';
+import { useProjectsStore } from '../projects/projects';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
@@ -23,6 +24,7 @@ const router = useRouter();
 const workspace = useOpenWorkspaceStore();
 const specs = useSpecStore();
 const tasks = useTaskStore();
+const projects = useProjectsStore();
 
 const open = ref(getStored(OPEN_KEY) !== '0');
 const waiting = ref(getStored(WAITING_KEY) === '1');
@@ -41,6 +43,7 @@ const prompts = useResource(
   async (signal) => (await api<TaskPromptEntry[] | null>('GET', inWorkspace(`/explorer/task-prompts${waiting.value ? '?status=backlog,waiting' : ''}`), undefined, signal)) ?? [],
   { reloadOn: [board, waiting], forgetOn: [() => workspace.foldersKey] },
 );
+const shown = computed(() => (prompts.data.value ?? []).filter((e) => projects.shows(tasks.find(e.task_id)?.project)));
 const status = (entry: TaskPromptEntry) => TASK_STATUS[entry.status as TaskStatus];
 </script>
 
@@ -48,15 +51,15 @@ const status = (entry: TaskPromptEntry) => TASK_STATUS[entry.status as TaskStatu
   <section class="prompts">
     <button type="button" class="prompts__head" :aria-expanded="open" @click="toggle">
       <AppIcon name="chevron-right" :size="12" :class="{ 'is-open': open }" /> Task prompts
-      <span v-if="prompts.data.value?.length" class="prompts__count">{{ prompts.data.value.length }}</span>
+      <span v-if="shown.length" class="prompts__count">{{ shown.length }}</span>
     </button>
     <template v-if="open">
       <AppSwitch class="prompts__waiting" :on="waiting" label="Include waiting tasks" @change="includeWaiting" />
-      <LoadState :of="prompts" failed="The prompts could not be loaded." :is-empty="(list) => !list.length">
+      <LoadState :of="prompts" failed="The prompts could not be loaded." :is-empty="() => !shown.length">
         <template #empty><p class="prompts__none">{{ waiting ? 'No tasks in the backlog or waiting.' : 'No tasks in the backlog.' }}</p></template>
-        <template #default="{ value }">
+        <template #default>
           <button
-            v-for="entry in value" :key="entry.task_id" type="button" class="prompts__item" :class="{ 'is-current': specs.focusedTaskId === entry.task_id }"
+            v-for="entry in shown" :key="entry.task_id" type="button" class="prompts__item" :class="{ 'is-current': specs.focusedTaskId === entry.task_id }"
             :aria-current="specs.focusedTaskId === entry.task_id ? 'page' : undefined" :title="`${entry.title}\n${status(entry)?.label ?? ''}`" @click="router.push(promptLink(entry.task_id))"
           >
             <span class="prompts__dot" :class="{ 'is-waiting': entry.status === 'waiting' }" aria-hidden="true" />

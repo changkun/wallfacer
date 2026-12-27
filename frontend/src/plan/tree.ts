@@ -8,6 +8,8 @@ export interface TreeFilter {
   /** "all" is without the archived ones, which are asked for by their status, and "open" also without the complete ones. */
   status: 'all' | 'open' | SpecStatus;
   text: string;
+  /** Whether the specs of a project are shown at all. Nothing is opened because of it. */
+  shows: (project?: string) => boolean;
 }
 
 export interface TreeRow {
@@ -27,6 +29,7 @@ export interface TreeRow {
 const narrows = (filter: TreeFilter) => filter.status !== 'all' || filter.text.trim() !== '';
 
 function lets(filter: TreeFilter, spec: Spec): boolean {
+  if (!filter.shows(spec.project)) return false;
   const { status, doc } = spec.spec;
   if (status === 'archived' && filter.status !== 'archived') return false;
   if (filter.status === 'open' && (doc || status === 'complete')) return false;

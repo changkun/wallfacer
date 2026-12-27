@@ -20,7 +20,7 @@ const emit = defineEmits<{ close: []; chosen: [] }>();
 const chats = useChatStore();
 const dialog = useDialogStore();
 const now = useNow();
-const groups = computed(() => byAge(chats.chats, now.value));
+const groups = computed(() => byAge(chats.shown, now.value));
 const list = ref<HTMLElement | null>(null);
 useGlide(list, 'chat', () => groups.value.map((g) => g.chats.map((c) => c.id).join()).join('|'));
 
@@ -57,7 +57,7 @@ async function remove(chat: ChatSession) {
         <button type="button" class="btn quiet block chats__new" :aria-current="chats.open === NEW || undefined" @click="choose(NEW)"><AppIcon name="add" :size="14" /> New chat</button>
         <button type="button" class="icon-btn" aria-label="Hide the chats" title="Hide the chats" @click="emit('close')"><AppIcon name="sidebar" /></button>
       </header>
-      <LoadState :of="chats.list" failed="The chats could not be loaded." :is-empty="(l) => !l.chats.length">
+      <LoadState :of="chats.list" failed="The chats could not be loaded." :is-empty="() => !groups.length">
         <section v-for="group in groups" :key="group.label" :aria-label="group.label">
           <h2 class="eyebrow chats__age">{{ group.label }}</h2>
           <ul>

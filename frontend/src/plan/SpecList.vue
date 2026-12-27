@@ -7,6 +7,7 @@ import type { SpecStatus } from '../api/types';
 import { plural } from '../lib/format';
 import { folderNames } from '../lib/paths';
 import { getStored, setStored } from '../lib/storage';
+import { useProjectsStore } from '../projects/projects';
 import { useSpecStore, type Spec, type SpecFolder } from '../stores/specs';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
@@ -31,6 +32,7 @@ const OPTIONS: { value: TreeFilter['status']; label: string }[] = [
 
 const router = useRouter();
 const specs = useSpecStore();
+const projects = useProjectsStore();
 
 function storedStatus(): TreeFilter['status'] {
   const kept = getStored(STATUS_KEY) === 'incomplete' ? 'open' : getStored(STATUS_KEY);
@@ -48,7 +50,7 @@ watch(opened, (keys) => setStored(OPEN_KEY, JSON.stringify([...keys])));
 const several = computed(() => specs.folders.length > 1);
 const folderName = computed(() => folderNames(specs.folders.map((f) => f.workspace)));
 const prefix = (folder: string) => (several.value ? folder : '');
-const filter = computed<TreeFilter>(() => ({ status: status.value, text: text.value }));
+const filter = computed<TreeFilter>(() => ({ status: status.value, text: text.value, shows: projects.shows }));
 const lists = computed(() => specs.folders.map((folder) => ({ folder, rows: rowsOf(folder, filter.value, opened.value, prefix(folder.workspace)) })));
 const nothing = computed(() => specs.tree.length > 0 && lists.value.every((l) => !l.rows.length));
 

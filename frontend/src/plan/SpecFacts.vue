@@ -7,6 +7,8 @@ import { date } from '../lib/format';
 import { labelOf, TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { folderNames } from '../lib/paths';
+import ProjectOf from '../projects/ProjectOf.vue';
+import { specsOf, useProjectsStore } from '../projects/projects';
 import { useShippingStore } from '../shipping/state';
 import { useSpecStore, type Spec } from '../stores/specs';
 import { taskName } from '../task/dependencies';
@@ -25,6 +27,7 @@ const props = defineProps<{
 
 const specs = useSpecStore();
 const link = useSpecLink();
+const projects = useProjectsStore();
 
 /** The folder it is in, where there are several. */
 const folder = computed(() => (specs.folders.length > 1 ? folderNames(specs.folders.map((f) => f.workspace)).get(props.spec.workspace) : ''));
@@ -52,6 +55,10 @@ const pull = computed(() => shipping.pullOf(linked.value)?.pull);
       <span class="facts__path"><span :title="spec.path">{{ shortened(spec.path, 60) }}</span><CopyButton :text="spec.path" label="Copy the path" /></span>
     </p>
     <dl v-if="!header.doc">
+      <template v-if="projects.several">
+        <dt>Project</dt>
+        <dd><ProjectOf :project="spec.project" :work="specsOf(spec)" @moved="specs.fetchTree()" /></dd>
+      </template>
       <template v-if="linked">
         <dt>Task</dt>
         <dd>

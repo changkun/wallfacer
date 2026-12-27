@@ -3,6 +3,7 @@
 // a new note or for one that is there.
 import { computed, ref } from 'vue';
 import { momentField } from '../lib/days';
+import { inProject, useProjectsStore } from '../projects/projects';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import { useDialogStore } from '../ui/dialog';
@@ -11,6 +12,7 @@ import { addTranscript, createNote, type Note } from './server';
 const props = defineProps<{ /** The note that gets it; without one, a new note is made. */ to?: string; /** One that was dropped on the page. */ file?: File }>();
 const emit = defineEmits<{ close: []; done: [Note] }>();
 
+const projects = useProjectsStore();
 const title = ref('');
 const at = ref(momentField(Date.now()));
 const text = ref('');
@@ -35,7 +37,7 @@ function drop(e: DragEvent) {
 const saving = useAction(async () => {
   const note = props.to
     ? await addTranscript(props.to, text.value)
-    : await createNote({ title: title.value.trim(), transcript: text.value, ...(at.value && { at: new Date(at.value).toISOString() }) });
+    : await createNote({ ...inProject(projects.forNew), title: title.value.trim(), transcript: text.value, ...(at.value && { at: new Date(at.value).toISOString() }) });
   emit('done', note);
   emit('close');
 }, { failed: 'The transcript was not saved.', inline: true });

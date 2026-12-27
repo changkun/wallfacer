@@ -5,13 +5,15 @@ import { RouterLink } from 'vue-router';
 import { time } from '../lib/format';
 import { noteLink } from '../lib/links';
 import { plainText } from '../lib/plainText';
+import { useProjectsStore } from '../projects/projects';
 import { people } from '../shipping/facts';
 import AppIcon from '../ui/AppIcon.vue';
 import { titleOf } from './facts';
 import type { Entry } from './server';
 
 const props = defineProps<{ note: Entry }>();
-const about = computed(() => plainText(props.note.about));
+const projects = useProjectsStore();
+const about = computed(() => [projects.nameBeside(props.note.project), people(props.note.people), plainText(props.note.about)].filter(Boolean).join(' · '));
 </script>
 
 <template>
@@ -24,7 +26,7 @@ const about = computed(() => plainText(props.note.about));
         <template v-else-if="note.open">{{ note.open }} to do</template>
       </span>
       <span class="note-row__time">{{ time(note.at) }}</span>
-      <span v-if="about || note.people.length" class="note-row__about">{{ [people(note.people), about].filter(Boolean).join(' · ') }}</span>
+      <span v-if="about" class="note-row__about">{{ about }}</span>
     </RouterLink>
   </li>
 </template>
