@@ -28,14 +28,14 @@ The time is that of the place where you were when you chose it, and stays so whi
 
 ## Changing and pausing it
 
-The list shows when each routine runs next, when it ran last, and which fleet its tasks go to.
+The list shows when each routine runs, when it runs next and ran last, and which fleet its tasks go to.
 
-- The switch in the row takes effect at once, and so does an interval that you change there.
-- **Edit** opens the prompt, the name, when it runs and the budget. Tasks that exist already keep what they were given. The fleet and the tags of a routine stay as they are; make a new routine to change them.
-- **Run now** makes a task at once. With an interval, the next run is then one interval later. A time of day stays as it is.
-- **Delete** moves the routine to the trash of the board, from which it can be restored. Its tasks stay.
+- A press on a routine opens its prompt, its name, when it runs and its budget. Tasks that exist already keep what they were given. The fleet and the tags of a routine stay as they are; make a new routine to change them.
+- The switch pauses it, and switches it on again.
+- **Run now**, in the menu at the end of the row, makes a task at once. With an interval, the next run is then one interval later. A time of day stays as it is.
+- **Delete**, in the same menu, moves the routine to the trash of the board, from which it can be restored. Its tasks stay.
 
-The card of a routine on the board has the same controls. Changes show in both places.
+The card of a routine on the board has the switch and **Run now** too, and an interval can be changed there. Changes show in both places.
 
 ## When it runs
 

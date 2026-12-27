@@ -15,7 +15,7 @@ The board is where tasks are written, worked on by agents, checked and merged. E
 
 The header of **In progress** names how many tasks may run at the same time. The number is set for all workspaces under Settings › Execution and can differ for each workspace; see [Workspaces](workspaces.md).
 
-The header of **Done** adds up what the tasks in the column have cost.
+Point at the number in the header of **Done** to see what its tasks have cost.
 
 ## Writing a task
 
@@ -26,7 +26,7 @@ Press `n` or **New task** at the top of the Backlog. What you type is kept until
 | The text | What the agent is asked to do. `/` at the beginning offers texts that are ready, such as **Fix a bug, with a test**: choose one and write over the part that is selected. `@` offers the files of the workspace, and the tools above the text format it; see [Formatting a text](chat.md#formatting-a-text). |
 | **From an issue** | Takes the text from an issue on GitHub or in Linear; see [A task from an issue](#a-task-from-an-issue). |
 | Files | Pictures and other files for the agent; see [Files and pictures](#files-and-pictures). |
-| **One task for each paragraph** | Adds a task for every paragraph of the text, all of them or none. |
+| **Make 3 tasks, one for each paragraph** | Is offered when the text has several paragraphs. All of the tasks are added, or none. |
 | **Fleet** | The agents that work on it, one after another or together; see [Agents](agent-graph.md). |
 | **Tags** | Words to filter by. `priority:high` and `impact:8` are shown first on the card, and the backlog can be ordered by impact. |
 | **Starts** | By hand or by the automation, at a date and time, or again and again as a [routine](routines.md). The [schedule](schedule.md) shows what is coming. |
@@ -34,7 +34,7 @@ Press `n` or **New task** at the top of the Backlog. What you type is kept until
 
 **More options** holds what a test should check, the model, and a budget.
 
-**Budget** is what you think the task may take: minutes of work, US dollars, or both. The agent knows it, can look at any time how much is used, and brings its work to an end when little is left. **Nothing stops when a budget is used up.** The card and the open task show what is used, as in "31 of 45 min", in the color of a warning once it is all. The time is that in which agents work, all turns and tests together, and the cost is what they report; not every agent reports one.
+**Budget** is what you think the task may take: minutes of work, US dollars, or both. The agent knows it, can look at any time how much is used, and brings its work to an end when little is left. **Nothing stops when a budget is used up.** The open task shows what is used, as in "31 of 45 min". Once it is all, the card shows it too, in the color of a warning. The time is that in which agents work, all turns and tests together, and the cost is what they report; not every agent reports one.
 
 A task is named by the first words of its text until a title has been found for it. You can change the text and the settings while the task is in the backlog, with **Edit** on its card.
 
@@ -64,7 +64,7 @@ The files are listed under the text, pictures with a small view. A press on one 
 
 The agent is told where the files are. They are kept with the task and are not in your project, so they do not get into a commit. Whoever tests or reviews the work is told of them as well. An open task shows its files under **Overview** and those of a message with that message. They are deleted when the task is deleted for good.
 
-Every task that **One task for each paragraph** makes gets all of the files. A task that is tried again keeps them.
+When each paragraph becomes a task, every one gets all of the files. A task that is tried again keeps them.
 
 Whether an agent can look at a picture depends on its model. Agents that [share out the work themselves](agent-graph.md#when-agents-share-out-the-work-themselves) cannot; they read the text files.
 
@@ -260,7 +260,7 @@ An `@` at the start of the filter takes you to the search too.
 
 ## The order of the backlog
 
-**By hand** lets you drag the tasks into order, and each card shows its place. **By impact** puts the highest `impact:` tag first; the cards cannot be moved then. The choice is kept in this browser.
+**By hand** lets you drag the tasks into order. **By impact** puts the highest `impact:` tag first; the cards cannot be moved then. The choice is kept in this browser.
 
 ## Automation
 

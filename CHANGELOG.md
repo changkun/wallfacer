@@ -56,8 +56,7 @@ committed: the commit log already holds that.
 
 - **A task can have a budget** of minutes and US dollars, under **More options**. The agent knows
   it, can look at any time how much is used, and brings its work to an end when little is
-  left. The card and the open task show what is used, in the color of a warning once it is
-  all.
+  left. The open task shows what is used, and the card says so once it is all.
 
 - An agent that has printed nothing for two hours is stopped, because it hangs. Its task
   waits and says "The agent did not respond", and **Resume** lets it go on.
@@ -272,6 +271,32 @@ committed: the commit log already holds that.
 
 - API: `POST …/attachments?name=` keeps a file until it is sent. The requests that create or
   change a task or a routine, and those that send a message, take the IDs in `files`.
+
+### A plainer console
+
+- **Every screen says less.** Sentences that repeated a title or explained the design are gone,
+  and buttons say what they do in a few words. Facts that few need are folded away: in an open
+  task under **More**, and what is done rarely is in the menu **⋯**.
+
+- **A state is a dot and a word** in place of a filled badge. A badge is left for what is new,
+  has failed or waits for you.
+
+- A card on the board shows its state, its tags of priority and impact, and its cost. The model
+  is in the open task. The budget is on the card only once it is used up.
+
+- **One dialog is seen at a time.** One that opens another steps aside for it, and a question is
+  asked inside the dialog that it belongs to. The cross and Escape close a dialog; a second
+  button for that is gone.
+
+- Everything that loads is drawn in the same way and takes the room of what comes, so nothing
+  jumps.
+
+- **A press anywhere on a row opens it.** A routine opens like this too, and **Run now** and
+  **Delete** are in its menu.
+
+- Archived specs are found with the status **Archived**. The switch for them is gone.
+
+- A prompt with one paragraph makes one task, also when several were chosen before.
 
 ### Schedule
 

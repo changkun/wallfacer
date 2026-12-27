@@ -142,7 +142,7 @@ The record is in git and nowhere else, so whoever can read the repository can re
 
 ## In production
 
-After a release, the Shipping page can also show how your app does for the people who use it. Press **Connect a source…** at the bottom of the page and choose who says what is wrong:
+After a release, the Shipping page can also show how your app does for the people who use it. Press **Show errors of the released app…** at the bottom of the page and choose who says what is wrong:
 
 | Source | What you enter | What counts as an error |
 |---|---|---|
