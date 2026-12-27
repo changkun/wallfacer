@@ -1,6 +1,6 @@
-// What is on the schedule: the events of the calendars, the next run of each
-// routine and the tasks that start later, on the days on which they take place.
-import type { Calendar, PlannedEvent, Schedule, Task } from '../api/types';
+// What is on the schedule: the events of the calendars, the runs of the routines
+// and the tasks that start later, on the days on which they take place.
+import type { Calendar, PlannedEvent, RoutineRun, Schedule, Task } from '../api/types';
 import { addDays, dayNamedBy, startOfDay } from '../lib/days';
 import { date, dayName, instant, time } from '../lib/format';
 import { hueOf } from '../lib/hue';
@@ -57,10 +57,26 @@ export function eventEntries({ calendars, events }: Pick<Schedule, 'calendars' |
   }));
 }
 
+/** The tasks that wait for their time. */
 export function taskEntries(tasks: Task[]): Entry[] {
   return tasks.flatMap((task) => {
-    const at = instant(task.kind === 'routine' ? (task.routine_enabled ? task.routine_next_run : null) : task.status === 'backlog' ? task.scheduled_at : null);
+    const at = instant(task.kind !== 'routine' && task.status === 'backlog' ? task.scheduled_at : null);
     return Number.isNaN(at) ? [] : [{ key: task.id, title: taskName(task), start: at, end: at, allDay: false, task }];
+  });
+}
+
+const DAY_SECONDS = 86_400;
+
+/** The runs of routines. One that runs several times a day is on the whole of it, since its times would fill the day. */
+export function runEntries(runs: RoutineRun[], tasks: Task[]): Entry[] {
+  const routines = new Map(tasks.filter((t) => t.kind === 'routine').map((t) => [t.id, t]));
+  return runs.flatMap(({ routine, at }) => {
+    const task = routines.get(routine);
+    if (!task) return [];
+    const key = `${routine}/${at}`;
+    const often = !task.routine_daily && (task.routine_interval_seconds ?? 0) < DAY_SECONDS;
+    const start = often ? startOfDay(instant(at)) : instant(at);
+    return [{ key, title: taskName(task), start, end: often ? addDays(start, 1) : start, allDay: often, task }];
   });
 }
 
@@ -85,18 +101,35 @@ export interface Placed {
   columns: number;
 }
 
-/** What has no length and what is short are drawn as long as this, in hours. */
-const SHORTEST = 0.45;
+/** Hours since midnight, by the clock. */
+export const clock = (ms: number) => { const at = new Date(ms); return at.getHours() + at.getMinutes() / 60; };
 
-const clock = (ms: number) => { const at = new Date(ms); return at.getHours() + at.getMinutes() / 60; };
+/** When an entry begins and ends on a day, in hours since its midnight. */
+function hoursOn(entry: Entry, day: number): [from: number, to: number] {
+  const from = entry.start <= day ? 0 : clock(entry.start);
+  return [from, entry.end >= startOfDay(addDays(day, 1)) ? 24 : entry.end <= entry.start ? from : clock(entry.end)];
+}
 
-/** Puts the entries of a day beside each other where they overlap. */
-export function placed(entries: Entry[], day: number): Placed[] {
-  const next = startOfDay(addDays(day, 1));
+/** The hours that a week shows whatever is in it. */
+const USUAL = [8, 20] as const;
+
+/** The first and the last hour of what takes place on some days, which are shown for all of them. */
+export function hoursOf(days: { day: number; timed: Entry[] }[], now?: number): [first: number, last: number] {
+  const all = days.flatMap(({ day, timed }) => timed.map((e) => hoursOn(e, day)));
+  if (now !== undefined) all.push([clock(now), clock(now)]);
+  // What begins with the last hour needs one more to be seen.
+  const ends = all.map(([from, to]) => (to === from ? Math.min(24, to + 0.5) : to));
+  return [Math.floor(Math.min(USUAL[0], ...all.map(([from]) => from))), Math.ceil(Math.max(USUAL[1], ...ends))];
+}
+
+/**
+ * Puts the entries of a day beside each other where they overlap. What is short is
+ * drawn as if it took the shortest time that can be read, and ends with the last hour.
+ */
+export function placed(entries: Entry[], day: number, shortest = 0.45, last = 24): Placed[] {
   const all: Placed[] = entries.map((entry) => {
-    const from = entry.start <= day ? 0 : clock(entry.start);
-    const to = entry.end >= next ? 24 : entry.end <= entry.start ? from : clock(entry.end);
-    return { entry, from: Math.min(from, 24 - SHORTEST), to: Math.min(24, Math.max(to, from + SHORTEST)), column: 0, columns: 1 };
+    const [from, to] = hoursOn(entry, day);
+    return { entry, from: Math.min(from, last - shortest), to: Math.min(last, Math.max(to, from + shortest)), column: 0, columns: 1 };
   }).sort((a, b) => a.from - b.from || b.to - a.to);
 
   let group: Placed[] = [];

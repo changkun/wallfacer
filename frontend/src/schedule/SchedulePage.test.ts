@@ -3,7 +3,7 @@ import { alerts, aWorkspace, control, FakeStream, field, fill, press, Refusal, s
 import { aTask } from '../../tests/task';
 import type { Day, PlannedEvent, Schedule, Task } from '../api/types';
 import { addDays, dateField, startOfDay, withOffset } from '../lib/days';
-import { time } from '../lib/format';
+import { date, time } from '../lib/format';
 import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useDialogStore } from '../ui/dialog';
@@ -23,7 +23,7 @@ beforeEach(() => { pinia = stores(); });
 
 async function open(events: PlannedEvent[], { at: address = '/schedule', tasks = [], ...answers }: Record<string, unknown> & { at?: string; tasks?: Task[] } = {}) {
   const server = serve({
-    'GET /api/schedule': { calendars: CALENDARS, events, problems: [] } satisfies Schedule, 'GET /api/day': NOTHING, 'PUT /api/schedule/plan': null, 'GET /api/flows': [],
+    'GET /api/schedule': { calendars: CALENDARS, events, problems: [] } satisfies Schedule, 'GET /api/day': NOTHING, 'PUT /api/schedule/plan': null, 'GET /api/flows': [], 'GET /routines/runs': { runs: [] },
     'POST /api/schedule/events': (e: object) => ({ id: 'new', calendar: 'own', uid: 'new', ...e }), 'PUT /api/schedule/events/e1': (e: object) => ({ id: 'e1', calendar: 'own', uid: 'e1', ...e }),
     'DELETE /api/schedule/events/e1': null, 'POST /tasks': {}, 'POST /routines': {}, ...answers,
   });
@@ -356,31 +356,98 @@ test('the week shows seven days, goes to the next one, and begins an entry where
   expect(asked().from.slice(0, 10)).toBe(dateField(addDays(Date.parse(`${first}T00:00`), 7)));
   expect(router.currentRoute.value.query.tab).toBe('week');
 
+  // Of the twelve hours from 8:00 on, this is a little more than five and a half.
   const column = document.querySelectorAll('.week__column')[2];
+  Object.defineProperty(column, 'clientHeight', { value: 1200 });
   const pressed = new MouseEvent('click', { bubbles: true });
-  Object.defineProperty(pressed, 'offsetY', { value: 44 * 13 + 30 });
+  Object.defineProperty(pressed, 'offsetY', { value: 570 });
   column.dispatchEvent(pressed);
   await settle();
   expect(textIn(field('From'))).toBe('13:30');
   expect(textIn(field('Day'))).toBe(dateField(addDays(Date.parse(`${first}T00:00`), 9)));
 });
 
-test('the week brings the open event into sight, at any hour', async () => {
-  const seen: string[] = [];
-  const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function show(this: HTMLElement) { if (this.title) seen.push(this.title); });
+const inWeek = (name: RegExp) => control(name, document.querySelector('.week')!);
+const freePlace = () => document.querySelector<HTMLElement>('.week__column')!;
+
+test('the week has events at any hour, and an open one lies over it until something else is pressed', async () => {
   const review = anEvent({ start: withOffset(at(0, 22)), end: withOffset(at(0, 23)) });
-  const dinner = anEvent({ uid: 'e2', title: 'Dinner', start: withOffset(at(0, 20)), end: withOffset(at(0, 21)) });
+  const dinner = anEvent({ uid: 'e2', title: 'Dinner', start: withOffset(at(0, 4)), end: withOffset(at(0, 5)) });
   await open([review, dinner], { at: `/schedule?tab=week&event=e1&at=${encodeURIComponent(review.start)}` });
-  expect(seen.at(-1)).toContain('Review');
-  await press(/Dinner/, document.querySelector('.week')!);
-  expect(seen.at(-1)).toContain('Dinner');
-  expect(details().textContent).toContain('Dinner');
-  scroll.mockRestore();
+  expect(details().getAttribute('aria-label')).toBe('Review');
+  inWeek(/Dinner/).dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  inWeek(/Dinner/).click();
+  await settle();
+  expect(details().getAttribute('aria-label')).toBe('Dinner');
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  await settle();
+  expect(details()).toBeNull();
+
+  inWeek(/Review/).click();
+  await settle();
+  freePlace().click();
+  await settle();
+  expect(details()).toBeNull();
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  freePlace().click();
+  await settle();
+  expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+});
+
+test('the week folds whole days when there are many', async () => {
+  const whole = (n: number, day: number) => anEvent({ uid: `w${n}`, title: `Fair ${n}`, start: withOffset(at(day, 0)), end: withOffset(at(day + 1, 0)), all_day: true });
+  await open([1, 2, 3, 4, 5].map((n) => whole(n, 0)), { at: '/schedule?tab=week' });
+  expect(() => inWeek(/Fair 3/)).toThrow();
+  await press('3 more');
+  expect(inWeek(/Fair 5/)).toBeTruthy();
+  await press('Show fewer');
+  expect(() => inWeek(/Fair 3/)).toThrow();
+});
+
+test('a narrow screen has three days of the week, from the one that was asked for', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 560px)', addEventListener() {}, removeEventListener() {} }));
+  const { server, router } = await open([], { at: '/schedule?tab=week&day=2027-01-06' });
+  const asked = () => { const { from, to } = server.calls.filter((c) => c.call === 'GET /api/schedule').at(-1)!.query; return [from.slice(0, 10), to.slice(0, 10)]; };
+  expect(asked()).toEqual(['2027-01-06', '2027-01-09']);
+  expect(document.querySelectorAll('.week__column')).toHaveLength(3);
+  await press('Later days');
+  expect(asked()).toEqual(['2027-01-09', '2027-01-12']);
+  await press('Today');
+  expect(router.currentRoute.value.query.day).toBe(dateField(today));
+});
+
+test('the agenda goes on with the next day that has something, and says when nothing follows', async () => {
+  await open([anEvent(), anEvent({ uid: 'e2', title: 'Far away', start: withOffset(at(40, 9)), end: withOffset(at(40, 10)) })]);
+  expect(document.body.textContent).not.toContain('Far away');
+  expect(document.body.textContent).not.toContain('Nothing else until');
+  await press('Show more');
+  expect(document.body.textContent).toContain('Far away');
+  expect(() => control('Show more')).toThrow();
+  expect(document.body.textContent).toContain(`Nothing else until ${date(at(60, 0))}.`);
+});
+
+const audit = (over: Partial<Task> = {}) => aTask({ id: 'r1', kind: 'routine', title: 'Audit', routine_enabled: true, routine_daily: { at: '09:00', days: [], zone: 'UTC' }, ...over });
+test('a routine is on every day on which it runs, and follows what is changed about it', async () => {
+  const run = (day: number) => ({ routine: 'r1', at: withOffset(at(day, 9)) });
+  let runs = [run(1), run(2)];
+  const { server } = await open([], { tasks: [audit()], 'GET /routines/runs': () => ({ runs }) });
+  expect(days().filter((day) => day.includes('Audit'))).toHaveLength(2);
+  const { from, to } = server.calls.find((c) => c.call === 'GET /routines/runs')!.query;
+  expect([Date.parse(from), Date.parse(to)]).toEqual([today, addDays(today, 61)]);
+  runs = [run(3)];
+  useTaskStore().replace([audit({ routine_daily: { at: '09:00', days: [3], zone: 'UTC' } })]);
+  await settle();
+  expect(days().filter((day) => day.includes('Audit'))).toHaveLength(1);
+});
+
+test('the events are there when the runs of the routines cannot be loaded', async () => {
+  await open([anEvent()], { 'GET /routines/runs': new Refusal(500, 'The disk is full.') });
+  expect(alerts()).toEqual([expect.stringContaining('The runs of routines could not be loaded. The disk is full.')]);
+  expect(control(/Review/)).toBeTruthy();
 });
 
 test('a routine is opened from the day on which it runs, and all of them have a tab', async () => {
-  const routine = aTask({ id: 'r1', kind: 'routine', title: 'Audit', routine_enabled: true, routine_daily: { at: '09:00', days: [], zone: 'UTC' }, routine_next_run: withOffset(at(1, 9)) });
-  await open([], { tasks: [routine] });
+  await open([], { tasks: [audit()], 'GET /routines/runs': { runs: [{ routine: 'r1', at: withOffset(at(1, 9)) }] } });
   await press(/Audit/);
   expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Edit the routine');
   await press('Cancel');

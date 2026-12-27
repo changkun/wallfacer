@@ -41,7 +41,7 @@ async function onKey(e: KeyboardEvent) {
       :aria-selected="t.id === open.id" :tabindex="t.id === open.id ? 0 : -1" @click="select(t.id)"
     >{{ t.label }}</button>
   </div>
-  <div role="tabpanel" :aria-label="open.label"><slot :tab="open.id" /></div>
+  <div role="tabpanel" class="page-panel" :aria-label="open.label"><slot :tab="open.id" /></div>
 </template>
 
 <style scoped>

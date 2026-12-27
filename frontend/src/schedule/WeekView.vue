@@ -1,78 +1,84 @@
 <script setup lang="ts">
-// A week: a column for each day, with the hours from top to bottom. A press on a
-// free hour begins a new entry there.
-import { computed, onMounted, ref, watch } from 'vue';
+// Some days of the week: a column for each, with the hours from top to bottom. All
+// of it is in sight: the hours are those in which something takes place, and share
+// the height that there is. A press on a free hour begins a new entry there.
+import { computed, ref } from 'vue';
 import { addDays, startOfDay } from '../lib/days';
 import { time, weekday } from '../lib/format';
+import { useSize } from '../lib/useSize';
 import AppIcon from '../ui/AppIcon.vue';
-import { coversDay, onDay, placed, type Entry } from './entries';
+import { clock, coversDay, hoursOf, onDay, placed, type Entry } from './entries';
 
-const props = defineProps<{ entries: Entry[]; from: number; now: number; chosen: string }>();
+const props = defineProps<{ entries: Entry[]; from: number; span: number; now: number; chosen: string }>();
 const emit = defineEmits<{ open: [Entry]; begin: [at: number] }>();
 
-const HOUR_PX = 44;
-const HOURS = Array.from({ length: 23 }, (_, i) => i + 1);
-/** The first hour in sight on a day that is not today. */
-const MORNING = 7;
+/** The height of a line of text, below which no entry goes. */
+const LINE = 18;
+/** Where the browser says no height, as in a test. */
+const USUAL_HOUR = 44;
+/** More than so many whole days on one day are folded. */
+const MOST_WHOLE = 3;
 
-const days = computed(() => Array.from({ length: 7 }, (_, i) => {
+const today = computed(() => startOfDay(props.now));
+const days = computed(() => Array.from({ length: props.span }, (_, i) => {
   const day = addDays(props.from, i);
   const all = onDay(props.entries, day);
-  return { day, whole: all.filter((e) => coversDay(e, day)), timed: placed(all.filter((e) => !coversDay(e, day)), day) };
+  return { day, whole: all.filter((e) => coversDay(e, day)), timed: all.filter((e) => !coversDay(e, day)) };
 }));
-const today = computed(() => startOfDay(props.now));
-const hoursNow = computed(() => new Date(props.now).getHours() + new Date(props.now).getMinutes() / 60);
+const hours = computed(() => hoursOf(days.value, days.value.some((d) => d.day === today.value) ? props.now : undefined));
+const count = computed(() => hours.value[1] - hours.value[0]);
+
+const grid = ref<HTMLElement | null>(null);
+const size = useSize(grid);
+const hourHeight = computed(() => size.height / count.value || USUAL_HOUR);
+const columns = computed(() => days.value.map(({ day, timed }) => ({ day, timed: placed(timed, day, LINE / hourHeight.value, hours.value[1]) })));
 
 const label = (hour: number) => time(new Date(props.from).setHours(hour, 0, 0, 0));
-const at = (hour: number) => ({ top: `${hour * HOUR_PX}px` });
+const share = (n: number) => `${(n / count.value) * 100}%`;
+const at = (hour: number) => ({ top: share(hour - hours.value[0]) });
 
-const scroller = ref<HTMLElement | null>(null);
-onMounted(() => {
-  const here = days.value.some((d) => d.day === today.value) ? Math.max(0, hoursNow.value - 2) : MORNING;
-  if (scroller.value) scroller.value.scrollTop = Math.min(here, MORNING + 5) * HOUR_PX;
-  showChosen();
-});
-/** A search or a reminder can open an event at any hour, and on a narrow screen of any day. */
-function showChosen() {
-  scroller.value?.querySelector('.chosen')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-}
-watch(() => props.chosen, showChosen, { flush: 'post' });
+const unfolded = ref(false);
+const shownOf = (whole: Entry[]) => (unfolded.value || whole.length <= MOST_WHOLE ? whole : whole.slice(0, MOST_WHOLE - 1));
 
 /** The half hour that was pressed. */
 function begin(e: MouseEvent, day: number) {
-  if (e.target !== e.currentTarget) return;
-  const half = Math.floor((e.offsetY / HOUR_PX) * 2);
+  const column = e.currentTarget as HTMLElement;
+  if (e.target !== column) return;
+  const half = Math.floor((hours.value[0] + (e.offsetY / column.clientHeight) * count.value) * 2);
   emit('begin', new Date(day).setHours(Math.floor(half / 2), (half % 2) * 30, 0, 0));
 }
 </script>
 
 <template>
-  <div ref="scroller" class="week">
+  <div class="week" :style="{ '--days': span, '--hours': count }">
     <div class="week__head">
       <span />
       <div v-for="{ day, whole } in days" :key="day" class="week__day" :class="{ today: day === today }">
         <span class="week__name">{{ weekday(new Date(day).getDay()) }} <b>{{ new Date(day).getDate() }}</b></span>
         <button
-          v-for="e in whole" :key="e.key" type="button" class="week__whole" :class="{ chosen: e.key === chosen }" :style="{ '--of': e.color }"
+          v-for="e in shownOf(whole)" :key="e.key" type="button" class="week__whole" :class="{ chosen: e.key === chosen, task: e.task }" :style="{ '--of': e.color }"
           :title="e.title" @click="emit('open', e)"
-        >{{ e.title }}</button>
+        ><AppIcon v-if="e.task" name="routines" :size="11" /> {{ e.title }}</button>
+        <button v-if="whole.length > MOST_WHOLE" type="button" class="week__fold" :aria-expanded="unfolded" @click="unfolded = !unfolded">
+          {{ unfolded ? 'Show fewer' : `${whole.length - MOST_WHOLE + 1} more` }}
+        </button>
       </div>
     </div>
-    <div class="week__hours" :style="{ height: `${24 * HOUR_PX}px`, '--hour': `${HOUR_PX}px` }">
-      <div class="week__clock" aria-hidden="true"><span v-for="h in HOURS" :key="h" :style="at(h)">{{ label(h) }}</span></div>
-      <div v-for="{ day, timed } in days" :key="day" class="week__column" @click="begin($event, day)">
+    <div ref="grid" class="week__hours">
+      <div class="week__clock" aria-hidden="true"><span v-for="i in count" :key="i" :style="at(hours[0] + i - 1)">{{ label(hours[0] + i - 1) }}</span></div>
+      <div v-for="{ day, timed } in columns" :key="day" class="week__column" @click="begin($event, day)">
         <button
           v-for="p in timed" :key="p.entry.key" type="button" class="week__entry" :class="{ chosen: p.entry.key === chosen, over: p.entry.end <= now, task: p.entry.task }"
           :style="{
-            '--of': p.entry.color, top: `${p.from * HOUR_PX}px`, height: `${(p.to - p.from) * HOUR_PX - 2}px`,
+            '--of': p.entry.color, ...at(p.from), height: `calc(${share(p.to - p.from)} - 1px)`,
             left: `${(p.column / p.columns) * 100}%`, width: `calc(${100 / p.columns}% - 2px)`,
           }"
           :title="`${time(p.entry.start)} ${p.entry.title}`" @click="emit('open', p.entry)"
         >
           <span class="week__title"><AppIcon v-if="p.entry.task" :name="p.entry.task.kind === 'routine' ? 'routines' : 'play'" :size="11" /> {{ p.entry.title }}</span>
-          <span v-if="p.to - p.from >= 0.75" class="week__time">{{ time(p.entry.start) }}</span>
+          <span v-if="(p.to - p.from) * hourHeight >= 2 * LINE" class="week__time">{{ time(p.entry.start) }}</span>
         </button>
-        <span v-if="day === today" class="week__now" :style="at(hoursNow)" aria-hidden="true" />
+        <span v-if="day === today" class="week__now" :style="at(clock(now))" aria-hidden="true" />
       </div>
     </div>
   </div>
@@ -80,8 +86,10 @@ function begin(e: MouseEvent, day: number) {
 
 <style scoped>
 .week {
-  height: max(360px, calc(100vh - 272px));
-  overflow: auto;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border: 1px solid var(--rule);
   border-radius: var(--r-lg);
   background: var(--bg-card);
@@ -89,15 +97,10 @@ function begin(e: MouseEvent, day: number) {
 .week__head,
 .week__hours {
   display: grid;
-  grid-template-columns: 66px repeat(7, minmax(92px, 1fr));
-  min-width: max-content;
+  grid-template-columns: 62px repeat(var(--days), minmax(0, 1fr));
 }
 .week__head {
-  position: sticky;
-  top: 0;
-  z-index: 2;
   border-bottom: 1px solid var(--rule);
-  background: var(--bg-card);
 }
 .week__day {
   display: flex;
@@ -119,32 +122,36 @@ function begin(e: MouseEvent, day: number) {
 .week__day.today b {
   color: var(--accent);
 }
-/* The names of the days stay over the hours. */
-.week__entry {
-  scroll-margin: 88px 12px 24px 72px;
-}
 .week__whole,
-.week__entry {
+.week__entry,
+.week__fold {
+  min-width: 0;
   overflow: hidden;
-  padding: 1px 5px;
+  padding: 0 5px;
   border: none;
   border-radius: var(--r-sm);
-  background: color-mix(in srgb, var(--of) 16%, var(--bg-card));
+  background: color-mix(in srgb, var(--of) 20%, var(--bg-card));
   color: var(--ink);
   font: inherit;
   font-size: var(--fs-sm);
-  line-height: 1.4;
+  line-height: 17px;
   text-align: left;
   cursor: pointer;
 }
-.week__whole {
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.week__fold {
+  background: none;
+  color: var(--ink-3);
+}
+.week__fold:hover {
+  background: var(--bg-hover);
+  color: var(--ink);
 }
 .week__hours {
+  flex: 1 0 auto;
   position: relative;
+  min-height: calc(var(--hours) * 15px);
   background-image: linear-gradient(to bottom, var(--rule) 1px, transparent 1px);
-  background-size: 100% var(--hour);
+  background-size: 100% calc(100% / var(--hours));
   background-position-y: -1px;
 }
 .week__clock {
@@ -157,8 +164,12 @@ function begin(e: MouseEvent, day: number) {
   transform: translateY(-50%);
   font-size: var(--fs-10);
   font-variant-numeric: tabular-nums;
+  line-height: 14px;
   white-space: nowrap;
   color: var(--ink-3);
+}
+.week__clock > span:first-child {
+  transform: none;
 }
 .week__column {
   position: relative;
@@ -168,33 +179,34 @@ function begin(e: MouseEvent, day: number) {
   position: absolute;
   display: flex;
   flex-direction: column;
-  border-left: 3px solid var(--of);
 }
-.week__entry.task {
-  border-left-color: var(--ink-4);
+:is(.week__entry, .week__whole).task {
   background: var(--bg-sunk);
 }
 .week__entry.over {
   opacity: 0.7;
 }
-.week__entry:is(:hover, .chosen),
-.week__whole:is(:hover, .chosen) {
-  background: color-mix(in srgb, var(--of) 28%, var(--bg-card));
+:is(.week__entry, .week__whole):is(:hover, .chosen) {
+  background: color-mix(in srgb, var(--of) 34%, var(--bg-card));
 }
-.week__entry.task:is(:hover, .chosen) {
+:is(.week__entry, .week__whole).task:is(:hover, .chosen) {
   background: var(--bg-deep);
 }
-.week__title :deep(svg) {
+:is(.week__title, .week__whole) :deep(svg) {
   display: inline;
   vertical-align: -1px;
 }
-.week__title {
+.week__title,
+.week__time,
+.week__whole {
+  flex: none;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .week__time {
   font-size: var(--fs-10);
+  line-height: 14px;
   color: var(--ink-2);
 }
 .week__now {

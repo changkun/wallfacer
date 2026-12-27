@@ -1,16 +1,16 @@
 # Schedule
 
-The schedule shows what is coming: your own events and those of the [calendars that you connect](calendars.md), the tasks that start at a date, and the next run of each [routine](routines.md). You can be reminded of an event, and you can have an agent start work at a time.
+The schedule shows what is coming: your own events and those of the [calendars that you connect](calendars.md), the tasks that start at a date, and the runs of your [routines](routines.md). You can be reminded of an event, and you can have an agent start work at a time.
 
 ![The Schedule page with the agenda and an open event](images/schedule.png)
 
 It has three tabs:
 
-- **Agenda** lists the next days. Days with nothing on them are left out.
-- **Week** shows seven days with their hours. Click a free place to add something there.
+- **Agenda** lists the next two weeks. Days with nothing on them are left out. **Show more** goes on with the next day that has something. It is not there when nothing else is planned for the next 60 days.
+- **Week** shows seven days with their hours, from 8:00 to 20:00 or longer when something is earlier or later. On a phone it shows three days. Click a free place to add something there, and an event to open it.
 - **Routines** lists the tasks that start again and again. See [Routines](routines.md).
 
-Your events are the same in every workspace. The tasks and routines are those of the workspace that is open.
+Your events are the same in every workspace. The tasks and routines are those of the workspace that is open. A routine is on each day on which it will run, at its time. One that runs several times a day is listed once a day, as **All day**. A routine that is paused is not there.
 
 ## What else needs you
 
@@ -20,7 +20,7 @@ Beside the agenda is what you should look at besides your events. It covers all 
 - **To decide**: [notes](notes.md) with a proposal that you have not decided on.
 - **Landed since yesterday**: the work of tasks that has landed today or yesterday.
 
-A part with nothing in it is not there, and an open event takes the place of all three.
+A part with nothing in it is not there. An event that you open in the agenda takes the place of all three.
 
 To be told of this once a day, together with the number of your events, switch on **Your day** in [Settings › Notifications](configuration.md#notifications-tab).
 

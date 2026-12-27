@@ -1,12 +1,14 @@
 <script setup lang="ts">
 // The frame of a page that is not a canvas of its own: one heading, its
 // controls, and one of two widths. "reading" is for forms and lists, "full" for
-// tables and graphs. On a narrow screen the controls go under the heading.
-withDefaults(defineProps<{ title: string; description?: string; width?: 'reading' | 'full' }>(), { width: 'reading' });
+// tables and graphs. On a narrow screen the controls go under the heading. With
+// "fill" the page is at least as high as the window, and the panel of its tabs takes
+// what the heading leaves.
+withDefaults(defineProps<{ title: string; description?: string; width?: 'reading' | 'full'; fill?: boolean }>(), { width: 'reading' });
 </script>
 
 <template>
-  <main class="page" :class="`page--${width}`">
+  <main class="page" :class="[`page--${width}`, { 'page--fill': fill }]">
     <header class="page__head">
       <div class="page__name">
         <h1 class="page__title">{{ title }}</h1>
@@ -28,6 +30,12 @@ withDefaults(defineProps<{ title: string; description?: string; width?: 'reading
 }
 .page--reading {
   max-width: 860px;
+}
+.page--fill,
+.page--fill :deep(> .page-panel) {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
 }
 .page__head {
   display: flex;

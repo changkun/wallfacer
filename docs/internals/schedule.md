@@ -1,6 +1,6 @@
 # Schedule
 
-What is coming for the person whose computer this is, what they planned for it, and how a reminder reaches them. What a person sees is in the [guide](../guide/schedule.md). Routines and tasks that start at a date are tasks of a workspace and are described in [Automation](automation.md#routines); the console puts them into the same lists.
+What is coming for the person whose computer this is, what they planned for it, and how a reminder reaches them. What a person sees is in the [guide](../guide/schedule.md). Routines and tasks that start at a date are tasks of a workspace and are described in [Automation](automation.md#routines); the console puts them into the same lists. `GET …/routines/runs` has the runs between two times, computed by the same code that starts them (`routineTimes`), with one run a day of a routine that runs more often.
 
 | Package | What it does |
 |---|---|

@@ -200,6 +200,23 @@ committed: the commit log already holds that.
 - API: `POST …/attachments?name=` keeps a file until it is sent. The requests that create or
   change a task or a routine, and those that send a message, take the IDs in `files`.
 
+### Schedule
+
+- **The week is in sight as a whole.** It scrolls neither sideways nor up and down inside
+  its frame. It has the hours from 8:00 to 20:00, or more when something is earlier or
+  later, and they share the height of the window. The names of whole days no longer push
+  the columns apart. On a phone the week shows three days. An event that you open lies
+  over the week, and no day moves or shrinks for it.
+
+- **Every run of a routine is on the schedule**, and not only the next one. A routine that
+  runs several times a day is listed once a day.
+
+- **Show more** in the agenda goes on with the next day that has something. The button
+  **Show two more weeks** did nothing that could be seen when those weeks were empty. At the
+  end the agenda says until when nothing else is planned.
+
+- API: `GET …/routines/runs?from=…&to=…` has the runs of the routines.
+
 ### Search
 
 - `Cmd+K` finds notes and events as well: notes by their title, people and text, events

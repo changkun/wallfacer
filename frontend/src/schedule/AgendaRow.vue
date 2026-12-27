@@ -15,7 +15,9 @@ const until = computed(() => (whole.value || props.entry.end === props.entry.sta
 const facts = computed(() => {
   const { event, task } = props.entry;
   if (!task) return event?.place && !/^https?:/.test(event.place) ? event.place : '';
-  return task.kind === 'routine' ? `Routine · ${timesText(task)}` : 'The task starts';
+  if (task.kind !== 'routine') return 'The task starts';
+  // At a time of day the time is there already.
+  return props.entry.allDay ? timesText(task) : '';
 });
 /** What happens at an event, as small marks. */
 const planned = computed(() => {
@@ -33,8 +35,9 @@ const over = computed(() => props.entry.end <= props.now && !whole.value);
   <li class="agenda-row" :class="{ over, chosen }">
     <button type="button" class="agenda-row__open" :aria-current="chosen || undefined" @click="emit('open')">
       <span class="agenda-row__time"><span>{{ from }}</span><span v-if="until" class="agenda-row__until">{{ until }}</span></span>
-      <AppIcon v-if="entry.task" class="agenda-row__mark" :name="entry.task.kind === 'routine' ? 'routines' : 'play'" :size="13" />
-      <span v-else class="agenda-row__color" :style="{ '--of': entry.color }" />
+      <span v-if="entry.task?.kind === 'routine'" class="agenda-row__mark" role="img" aria-label="Routine" title="Routine"><AppIcon name="routines" :size="13" /></span>
+      <AppIcon v-else-if="entry.task" class="agenda-row__mark" name="play" :size="13" />
+      <span v-else class="agenda-row__dot" :style="{ '--of': entry.color }" />
       <span class="agenda-row__what">
         <span class="agenda-row__title">{{ entry.title }}</span>
         <span v-if="facts" class="agenda-row__facts">{{ facts }}</span>
@@ -87,14 +90,14 @@ const over = computed(() => props.entry.end <= props.now && !whole.value);
   color: var(--ink-3);
 }
 .agenda-row__mark {
+  display: flex;
   color: var(--ink-3);
 }
-.agenda-row__color {
+.agenda-row__dot {
   justify-self: center;
-  align-self: stretch;
-  width: 3px;
-  min-height: 18px;
-  border-radius: var(--r-xs);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
   background: var(--of);
 }
 .agenda-row__what {
@@ -123,7 +126,7 @@ const over = computed(() => props.entry.end <= props.now && !whole.value);
 .agenda-row.over :is(.agenda-row__title, .agenda-row__time) {
   color: var(--ink-3);
 }
-.agenda-row.over .agenda-row__color {
+.agenda-row.over .agenda-row__dot {
   opacity: 0.45;
 }
 </style>
