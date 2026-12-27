@@ -330,17 +330,17 @@ func (f Folder) those(meant func(Thread) bool, do func(*Thread)) error {
 // Folders are all threads that one agent can be asked about.
 type Folders []Folder
 
-// Give, TakeBack and Answer do for each thread what those of [Folder] do, wherever it is.
+// Give is [Folder.Give] for threads of any of the folders.
 func (f Folders) Give(asked []Asked, task, chat string) error {
 	return f.each(func(f Folder) error { return f.Give(asked, task, chat) })
 }
 
-// TakeBack is as [Folders.Give].
+// TakeBack is [Folder.TakeBack] for threads of any of the folders.
 func (f Folders) TakeBack(asked []Asked) error {
 	return f.each(func(f Folder) error { return f.TakeBack(asked) })
 }
 
-// Answer is as [Folders.Give].
+// Answer is [Folder.Answer] for threads of any of the folders.
 func (f Folders) Answer(said map[string]string) error {
 	return f.each(func(f Folder) error { return f.Answer(said) })
 }

@@ -94,14 +94,14 @@ func (t taskText) options(r *http.Request) store.TaskCreateOptions {
 		ScheduledAt:    t.ScheduledAt,
 		DependsOn:      t.DependsOn,
 	}
-	setOwner(r, &o)
+	setOwner(r.Context(), &o)
 	return o
 }
 
 // setOwner makes the task one of the person asking. A task without an owner is
 // hidden from everyone who works in an organization.
-func setOwner(r *http.Request, o *store.TaskCreateOptions) {
-	if p := principalFromRequest(r); p != nil {
+func setOwner(ctx context.Context, o *store.TaskCreateOptions) {
+	if p := principalFrom(ctx); p != nil {
 		o.CreatedBy, o.OrgID = p.Sub, p.OrgID
 	}
 }

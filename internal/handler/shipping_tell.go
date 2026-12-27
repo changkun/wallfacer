@@ -72,7 +72,7 @@ func (b *Board) RepairBranch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var owner store.TaskCreateOptions
-	setOwner(r, &owner)
+	setOwner(r.Context(), &owner)
 	told, made, refused := b.repair(r.Context(), broken, store.FromPerson, owner)
 	switch {
 	case refused != nil:

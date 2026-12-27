@@ -59,7 +59,7 @@ func (b *Board) ContinuePull(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var opts store.TaskCreateOptions
-	setOwner(r, &opts)
+	setOwner(r.Context(), &opts)
 	// What has begun is finished, also when the browser has gone.
 	told, refused := b.goOnWith(context.WithoutCancel(r.Context()), place, req.Folder, pull, opts)
 	if refused != nil {

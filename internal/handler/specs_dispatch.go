@@ -142,7 +142,7 @@ func dispatchedTasks(r *http.Request, plan spec.DispatchPlan) []store.TaskCreate
 			SpecSourceFolder: p.File.Folder,
 			DependsOn:        p.WaitsFor,
 		}
-		setOwner(r, &options[i])
+		setOwner(r.Context(), &options[i])
 	}
 	return options
 }
