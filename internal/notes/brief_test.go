@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/ask"
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/notes"
 )
@@ -166,7 +167,7 @@ func TestBrief_Fails(t *testing.T) {
 	if _, err := writeBrief(t, f, n.ID, &answers{texts: []string{"The first."}}, &work{}); err != nil {
 		t.Fatal(err)
 	}
-	for problem, a := range map[notes.Problem]*answers{notes.NoForm: {texts: []string{" \n"}}, notes.NoAnswer: {fails: errors.New("exit 1")}} {
+	for problem, a := range map[ask.Problem]*answers{ask.NoForm: {texts: []string{" \n"}}, ask.NoAnswer: {fails: errors.New("exit 1")}} {
 		after, err := writeBrief(t, f, n.ID, a, &work{})
 		if err == nil || after.Brief.State != notes.Failed || after.Brief.Problem != problem || after.Brief.Text != "The first." {
 			t.Errorf("%s: the brief is %+v, %v", problem, after.Brief, err)
@@ -182,7 +183,7 @@ func TestBrief_Fails(t *testing.T) {
 	if err := f.Interrupt(); err != nil {
 		t.Fatal(err)
 	}
-	if n, err = f.Read(n.ID); err != nil || n.Brief.State != notes.Failed || n.Brief.Problem != notes.Interrupted || n.WriteUp.State != notes.NotWritten {
+	if n, err = f.Read(n.ID); err != nil || n.Brief.State != notes.Failed || n.Brief.Problem != ask.Interrupted || n.WriteUp.State != notes.NotWritten {
 		t.Errorf("after a restart it is %+v, %v", n, err)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/ask"
 	"latere.ai/x/wallfacer/internal/calendar"
 )
 
@@ -53,8 +54,8 @@ func (r *Record) complete() {
 type WriteUp struct {
 	State WriteUpState `json:"state"`
 	// Problem is why it failed.
-	Problem Problem   `json:"problem,omitempty"`
-	Since   time.Time `json:"since,omitzero"` // when it began, or ended
+	Problem ask.Problem `json:"problem,omitempty"`
+	Since   time.Time   `json:"since,omitzero"` // when it began, or ended
 	// Before and After are the versions of the note when the agent was done, without
 	// and with what it wrote.
 	Before string `json:"before,omitempty"`
@@ -81,22 +82,6 @@ const (
 	Writing    WriteUpState = "writing"
 	Written    WriteUpState = "done"
 	Failed     WriteUpState = "failed"
-)
-
-// A Problem is why a write-up failed.
-//
-//ts:export NoteProblem
-type Problem string
-
-// The problems of a write-up.
-const (
-	Interrupted Problem = "interrupted" // the server stopped meanwhile
-	AtLimit     Problem = "limit"       // of the account, or of what the agent can read
-	NoAgent     Problem = "no_agent"    // its program is not installed
-	NoAnswer    Problem = "no_answer"
-	NoForm      Problem = "no_form"  // two answers that were not in the form
-	TookLong    Problem = "too_long" // no answer in time
-	NotSaved    Problem = "not_saved"
 )
 
 // A Proposal is something to do that was found in a note. It becomes a task or a spec

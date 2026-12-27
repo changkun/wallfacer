@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"slices"
 
+	"latere.ai/x/wallfacer/internal/ask"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/notes"
@@ -58,15 +59,15 @@ func (b *Board) writeUp(ctx context.Context, id string, done func(context.Contex
 }
 
 // AnswerWithoutTools has an agent answer a prompt, and books what it used as work on the
-// notes of the workspace. It is their [notes.Agent]. The prompt has all that the agent
+// notes of the workspace. It is their [ask.Agent]. The prompt has all that the agent
 // knows, so text of others can be in it.
 func (b *Board) AnswerWithoutTools(ctx context.Context, prompt string) (string, error) {
 	answer, err := b.runner.Answer(ctx, b.Folders(), store.SandboxActivityNote, prompt)
 	if errors.Is(err, runner.ErrLimit) {
-		return "", &notes.AgentError{Problem: notes.AtLimit, Err: err}
+		return "", &ask.Error{Problem: ask.AtLimit, Err: err}
 	}
 	if _, missing := errors.AsType[*harness.NotInstalledError](err); missing {
-		return "", &notes.AgentError{Problem: notes.NoAgent, Err: err}
+		return "", &ask.Error{Problem: ask.NoAgent, Err: err}
 	}
 	if err != nil {
 		return "", err

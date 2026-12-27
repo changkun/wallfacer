@@ -11,10 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
-
 	"latere.ai/x/pkg/sanitize"
 
+	"latere.ai/x/wallfacer/internal/ask"
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/prompts"
 )
@@ -29,7 +28,7 @@ var ErrNoEvent = errors.New("the note is about no event")
 //ts:export NoteBrief
 type Brief struct {
 	State   WriteUpState `json:"state"`
-	Problem Problem      `json:"problem,omitempty"` // why it failed
+	Problem ask.Problem  `json:"problem,omitempty"` // why it failed
 	Since   time.Time    `json:"since,omitzero"`    // when it began, or ended
 	Text    string       `json:"text,omitempty"`    // Markdown; an older one stays until there is a new one
 	From    []Reference  `json:"from,omitempty"`    // the notes that it was made from
@@ -87,7 +86,7 @@ func (f Folder) BeginBrief(id string) (Note, error) {
 // notes that came before and from what became of them.
 //
 // When it fails, the note says why, and the error is for the log.
-func (f Folder) WriteBrief(ctx context.Context, id string, agent Agent, work Work) (Note, error) {
+func (f Folder) WriteBrief(ctx context.Context, id string, agent ask.Agent, work Work) (Note, error) {
 	n, err := f.Read(id)
 	if err != nil {
 		return n, err
@@ -95,7 +94,7 @@ func (f Folder) WriteBrief(ctx context.Context, id string, agent Agent, work Wor
 	brief := n.Brief // It stays when no new one can be written.
 	text, from, err := f.brief(ctx, n, agent, work)
 	if err != nil {
-		brief.State, brief.Problem = Failed, problemOf(err)
+		brief.State, brief.Problem = Failed, ask.ProblemOf(err)
 	} else {
 		brief = Brief{State: Written, Text: text, From: from}
 	}
@@ -104,14 +103,14 @@ func (f Folder) WriteBrief(ctx context.Context, id string, agent Agent, work Wor
 	return after, errors.Join(err, saveErr)
 }
 
-func (f Folder) brief(ctx context.Context, n Note, agent Agent, work Work) (text string, from []Reference, err error) {
+func (f Folder) brief(ctx context.Context, n Note, agent ask.Agent, work Work) (text string, from []Reference, err error) {
 	changing.Lock()
 	all, err := f.all()
 	changing.Unlock()
 	if err != nil {
 		return "", nil, err
 	}
-	d := prompts.BriefData{Mark: "DATA-" + uuid.NewString(), Event: eventText(n.Event), Typed: n.Text, Open: work.Open()}
+	d := prompts.BriefData{Mark: ask.Mark(), Event: eventText(n.Event), Typed: n.Text, Open: work.Open()}
 	since := n.Event.Start.Add(-landedBefore)
 	for i, e := range earlier(n, all) {
 		if i == 0 {
@@ -126,7 +125,7 @@ func (f Folder) brief(ctx context.Context, n Note, agent Agent, work Work) (text
 		return "", nil, err
 	}
 	if text = unfenced(answer); text == "" {
-		return "", nil, errForm
+		return "", nil, ask.ErrForm
 	}
 	return sanitize.Truncate(text, longestBrief), from, nil
 }

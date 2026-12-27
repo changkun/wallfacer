@@ -15,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/ask"
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/prompts"
@@ -26,21 +27,6 @@ var (
 	ErrWritten = errors.New("the note is written up already")
 	ErrEmpty   = errors.New("the note has nothing to write up")
 )
-
-// An Agent answers a prompt with a text. It has no tools, or only reads in an empty
-// folder: the prompt has text of people who are not known. Its error is an
-// [*AgentError] when more is known than that there is no answer.
-type Agent func(ctx context.Context, prompt string) (string, error)
-
-// An AgentError is why an agent gave no answer.
-type AgentError struct {
-	Problem Problem
-	Err     error
-}
-
-func (e *AgentError) Error() string { return e.Err.Error() }
-
-func (e *AgentError) Unwrap() error { return e.Err }
 
 // longestPart is how many words an agent gets at once. That is what fits into 200,000
 // tokens with room for the answer.
@@ -106,10 +92,10 @@ func (f Folder) Interrupt() error {
 			continue
 		}
 		if n.WriteUp.State == Writing {
-			n.WriteUp = WriteUp{State: Failed, Problem: Interrupted, Since: time.Now()}
+			n.WriteUp = WriteUp{State: Failed, Problem: ask.Interrupted, Since: time.Now()}
 		}
 		if n.Brief.State == Writing {
-			n.Brief.State, n.Brief.Problem, n.Brief.Since = Failed, Interrupted, time.Now()
+			n.Brief.State, n.Brief.Problem, n.Brief.Since = Failed, ask.Interrupted, time.Now()
 		}
 		errs = append(errs, f.writeRecord(n.ID, n.Record))
 	}
@@ -118,7 +104,7 @@ func (f Folder) Interrupt() error {
 
 // failed says in a note why it was not written up. One that was deleted meanwhile needs
 // no word.
-func (f Folder) failed(id string, why Problem) error {
+func (f Folder) failed(id string, why ask.Problem) error {
 	_, err := f.change(id, func(n *Note) error {
 		n.WriteUp = WriteUp{State: Failed, Problem: why, Since: time.Now()}
 		return nil
@@ -134,22 +120,22 @@ func (f Folder) failed(id string, why Problem) error {
 // workspace, so that nothing is proposed twice.
 //
 // When it fails, the note says why, and the error is for the log.
-func (f Folder) WriteUp(ctx context.Context, id string, agent Agent, known []Link) error {
+func (f Folder) WriteUp(ctx context.Context, id string, agent ask.Agent, known []Link) error {
 	n, err := f.Read(id)
 	if err != nil {
 		return err
 	}
 	lines, err := f.Lines(id)
 	if err != nil {
-		return errors.Join(err, f.failed(id, NoAnswer))
+		return errors.Join(err, f.failed(id, ask.NoAnswer))
 	}
-	w := writer{agent: agent, event: eventText(n.Event), known: known, mark: "DATA-" + uuid.NewString()}
+	w := writer{agent: agent, event: eventText(n.Event), known: known, mark: ask.Mark()}
 	a, err := w.write(ctx, saidIn(n, lines))
 	if err != nil {
-		return errors.Join(err, f.failed(id, problemOf(err)))
+		return errors.Join(err, f.failed(id, ask.ProblemOf(err)))
 	}
 	if err := f.finish(id, len(lines), a, known); err != nil {
-		return errors.Join(err, f.failed(id, NotSaved))
+		return errors.Join(err, f.failed(id, ask.NotSaved))
 	}
 	return nil
 }
@@ -161,21 +147,6 @@ func labelsOf(known []Link) []string {
 		labels[i] = fmt.Sprintf("%s%d", map[Kind]string{KindTask: "T", KindSpec: "S"}[link.Kind], i+1)
 	}
 	return labels
-}
-
-func problemOf(err error) Problem {
-	if e, ok := errors.AsType[*AgentError](err); ok {
-		return e.Problem
-	}
-	switch {
-	case errors.Is(err, errForm):
-		return NoForm
-	case errors.Is(err, context.DeadlineExceeded):
-		return TookLong
-	case errors.Is(err, context.Canceled):
-		return Interrupted
-	}
-	return NoAnswer
 }
 
 // saidIn is everything that a note has to be written up from.
@@ -199,7 +170,7 @@ func eventText(e *calendar.Event) string {
 
 // A writer has one note written up.
 type writer struct {
-	agent Agent
+	agent ask.Agent
 	event string
 	known []Link
 	mark  string
@@ -229,30 +200,16 @@ func (w writer) write(ctx context.Context, said string) (answer, error) {
 	return a, nil
 }
 
-// errForm is an agent that did not keep to the form twice.
-var errForm = errors.New("the answer does not have the form")
-
-// ask asks for one answer, and once more with what was wrong when it does not fit.
+// ask asks for one answer.
 func (w writer) ask(ctx context.Context, d prompts.NoteData) (answer, error) {
 	d.Mark, d.Event, d.Most = w.mark, w.event, mostEntries
 	labels := labelsOf(w.known)
 	for i, label := range labels {
 		d.Known = append(d.Known, label+": "+oneLine(w.known[i].Title))
 	}
-	for {
-		text, err := w.agent(ctx, prompts.Default.Note(d))
-		if err != nil {
-			return answer{}, err
-		}
-		a, wrong := parseAnswer(text, labels)
-		if wrong == nil {
-			return a, nil
-		}
-		if d.Wrong != "" {
-			return answer{}, fmt.Errorf("%w: %w", errForm, wrong)
-		}
-		d.Wrong = wrong.Error()
-	}
+	return ask.For(ctx, w.agent,
+		func(wrong string) string { d.Wrong = wrong; return prompts.Default.Note(d) },
+		func(text string) (answer, error) { return parseAnswer(text, labels) })
 }
 
 // finish puts an answer into the note. heard is how many lines the agent knew.

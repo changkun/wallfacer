@@ -4,16 +4,13 @@
 package notes
 
 import (
-	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"unicode/utf8"
 
-	"latere.ai/x/pkg/llmjson"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/ask"
 )
 
 // An answer is the form in which an agent writes a note up, see note.tmpl.
@@ -51,14 +48,9 @@ const (
 // parseAnswer reads an answer and reports what does not fit the form, in words that the
 // agent can act on.
 func parseAnswer(text string, labels []string) (answer, error) {
-	var a answer
-	strict := json.JoinOptions(jsonopt.Read, json.RejectUnknownMembers(true))
-	text = llmjson.Unfence(text)
-	if err := json.Unmarshal([]byte(text), &a, strict); err != nil {
-		a = answer{}
-		if json.Unmarshal([]byte(llmjson.Repair(text)), &a, strict) != nil {
-			return answer{}, fmt.Errorf("it is not the JSON object of the form (%w)", err)
-		}
+	a, err := ask.Decode[answer](text)
+	if err != nil {
+		return answer{}, err
 	}
 	a.tidy()
 	return a, a.check(labels)

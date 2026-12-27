@@ -18,6 +18,7 @@ import (
 
 	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/ask"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/notes"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -191,10 +192,10 @@ func TestNotes_WriteUp(t *testing.T) {
 func TestNotes_WriteUpFails(t *testing.T) {
 	t.Parallel()
 	a := newManagedAPI(t, t.TempDir())
-	for problem, err := range map[notes.Problem]error{
-		notes.AtLimit:  errors.Join(errors.New("note"), runner.ErrLimit),
-		notes.NoAgent:  &harness.NotInstalledError{},
-		notes.NoAnswer: errors.New("exit 1"),
+	for problem, err := range map[ask.Problem]error{
+		ask.AtLimit:  errors.Join(errors.New("note"), runner.ErrLimit),
+		ask.NoAgent:  &harness.NotInstalledError{},
+		ask.NoAnswer: errors.New("exit 1"),
 	} {
 		a.r.AnswerFn = func(context.Context, store.SandboxActivity, string) (runner.Answer, error) {
 			return runner.Answer{}, err
@@ -223,7 +224,7 @@ func TestNotes_WriteUpAndRestart(t *testing.T) {
 	asked.Wait()
 	wantReply(t, a.do(http.MethodPost, "/notes/"+n.ID+"/write-up", ""), http.StatusConflict, `"code":"note_being_written_up"`)
 	a = a.restart(t)
-	if up := a.readNote(t, n.ID).WriteUp; up.State != notes.Failed || up.Problem != notes.Interrupted {
+	if up := a.readNote(t, n.ID).WriteUp; up.State != notes.Failed || up.Problem != ask.Interrupted {
 		t.Errorf("after the server stopped the note says %+v", up)
 	}
 
@@ -235,7 +236,7 @@ func TestNotes_WriteUpAndRestart(t *testing.T) {
 		t.Fatalf("the note says %+v", up)
 	}
 	a = a.restart(t)
-	if up := a.readNote(t, n.ID).WriteUp; up.State != notes.Failed || up.Problem != notes.Interrupted {
+	if up := a.readNote(t, n.ID).WriteUp; up.State != notes.Failed || up.Problem != ask.Interrupted {
 		t.Errorf("after the server crashed the note says %+v", up)
 	}
 }

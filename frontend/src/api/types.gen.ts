@@ -159,6 +159,9 @@ export interface AgentUsage {
 /** An Answer is what somebody said to an invitation. */
 export type Answer = 'accepted' | 'declined' | 'tentative';
 
+/** A Problem is why there is no answer. */
+export type AnswerProblem = 'interrupted' | 'limit' | 'no_agent' | 'no_answer' | 'no_form' | 'not_saved' | 'too_long';
+
 /** A Program is one of those that make an app, as a person chose it. */
 export interface AppProgram {
   name: string;
@@ -1487,7 +1490,7 @@ export interface Note {
 export interface NoteBrief {
   state: NoteWriteUpState;
   /** why it failed */
-  problem?: NoteProblem;
+  problem?: AnswerProblem;
   /** when it began, or ended */
   since?: string;
   /** Markdown; an older one stays until there is a new one */
@@ -1535,9 +1538,6 @@ export interface NoteLink {
 export interface NoteList {
   notes: NoteEntry[] | null;
 }
-
-/** A Problem is why a write-up failed. */
-export type NoteProblem = 'interrupted' | 'limit' | 'no_agent' | 'no_answer' | 'no_form' | 'not_saved' | 'too_long';
 
 /**
  * A Proposal is something to do that was found in a note. It becomes a task or a spec
@@ -1613,7 +1613,7 @@ export interface NoteTranscript {
 export interface NoteWriteUp {
   state: NoteWriteUpState;
   /** Problem is why it failed. */
-  problem?: NoteProblem;
+  problem?: AnswerProblem;
   /** when it began, or ended */
   since?: string;
   /**

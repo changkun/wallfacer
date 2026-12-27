@@ -59,7 +59,7 @@ func TestWhatWasPlannedHappens(t *testing.T) {
 		return n, status, code
 	}
 	n, status, _ := open(made["parser"], start)
-	if status != http.StatusOK || n.Title != "Review for parser" || n.Brief.State != notes.Failed || n.Brief.Problem != notes.NoAgent {
+	if status != http.StatusOK || n.Title != "Review for parser" || n.Brief.State != notes.Failed || n.Brief.Problem != "no_agent" {
 		t.Errorf("the note is %+v, %d", n, status)
 	}
 	if again, _, _ := open(made["parser"], start); again.ID != n.ID {

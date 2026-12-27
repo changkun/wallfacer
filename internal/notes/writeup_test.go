@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/ask"
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/notes"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -245,7 +246,7 @@ func TestWriteUp_Form(t *testing.T) {
 
 		f, _, n = newNote(t, notes.New{Title: "Plan", Text: "Text."})
 		n = writeUp(t, f, n.ID, &answers{texts: []string{c.bad, c.bad}})
-		if n.WriteUp.Problem != notes.NoForm || n.Text != "Text." || len(n.Proposals) != 0 {
+		if n.WriteUp.Problem != ask.NoForm || n.Text != "Text." || len(n.Proposals) != 0 {
 			t.Errorf("%s: after two of them the note is %+v", name, n)
 		}
 	}
@@ -254,11 +255,11 @@ func TestWriteUp_Form(t *testing.T) {
 // TestWriteUp_Fails checks what a note says when there is no answer, that its text stays,
 // and that it can be written up again.
 func TestWriteUp_Fails(t *testing.T) {
-	for want, err := range map[notes.Problem]error{
-		notes.NoAnswer:    errors.New("exit 1"),
-		notes.TookLong:    fmt.Errorf("the agent was stopped: %w", context.DeadlineExceeded),
-		notes.Interrupted: fmt.Errorf("the agent was stopped: %w", context.Canceled),
-		notes.AtLimit:     fmt.Errorf("asked: %w", &notes.AgentError{Problem: notes.AtLimit, Err: errors.New("quota")}),
+	for want, err := range map[ask.Problem]error{
+		ask.NoAnswer:    errors.New("exit 1"),
+		ask.TookLong:    fmt.Errorf("the agent was stopped: %w", context.DeadlineExceeded),
+		ask.Interrupted: fmt.Errorf("the agent was stopped: %w", context.Canceled),
+		ask.AtLimit:     fmt.Errorf("asked: %w", &ask.Error{Problem: ask.AtLimit, Err: errors.New("quota")}),
 	} {
 		f, _, n := newNote(t, notes.New{Title: "Plan", Text: "Text."})
 		n = writeUp(t, f, n.ID, &answers{fails: err})
@@ -294,7 +295,7 @@ func TestBegin(t *testing.T) {
 	if err := f.Interrupt(); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := f.Read(n.ID); err != nil || n.WriteUp.State != notes.Failed || n.WriteUp.Problem != notes.Interrupted || n.WriteUp.Since.IsZero() {
+	if n, err := f.Read(n.ID); err != nil || n.WriteUp.State != notes.Failed || n.WriteUp.Problem != ask.Interrupted || n.WriteUp.Since.IsZero() {
 		t.Errorf("after a restart the note says %+v, %v", n.WriteUp, err)
 	}
 	if _, err := f.Begin(n.ID); err != nil {
