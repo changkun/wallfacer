@@ -6,6 +6,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { filesOf, unsent } from '../attachments/files';
+import { useThreadStore } from '../comments/threads';
 import { dateTime } from '../lib/format';
 import { vScrollFade as vScrollfade } from '../lib/scrollFade';
 import { useNow } from '../lib/useNow';
@@ -92,8 +93,13 @@ const undoing = useAction((id: string) => chats.undo(id, entries.value.map((e) =
 const last = computed(() => entries.value.at(-1));
 const lastSaid = computed(() => entries.value.findLast((e) => e.who === 'person'));
 const lastSpec = computed(() => (talk.value.history.data.value ?? []).findLast((m) => m.role === 'user')?.focused_spec ?? '');
-const retrying = useAction((id: string, { text, files }: Entry) => chats.send(id, { text, files, model: prefs.model, spec: lastSpec.value }).then(follow),
-  { failed: 'The message was not sent.' });
+const threads = useThreadStore();
+const retrying = useAction(async (id: string, { text, files, comments }: Entry) => {
+  // They are open again, and go to the same chat.
+  if (comments.length) await threads.send(comments);
+  else await chats.send(id, { text, files, model: prefs.model, spec: lastSpec.value });
+  follow();
+}, { failed: 'The message was not sent.' });
 
 const composer = ref<InstanceType<typeof ChatComposer> | null>(null);
 defineExpose({ focus: () => composer.value?.focus() });

@@ -3,7 +3,6 @@
 import { computed, ref, watch } from 'vue';
 import type { Message, Task } from '../../api/types';
 import { filesOf } from '../../attachments/files';
-import { plural } from '../../lib/format';
 import { taskLink } from '../../lib/links';
 import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useAction } from '../../ui/action';
@@ -19,7 +18,7 @@ const replies = useReplyStore();
 const workspace = useOpenWorkspaceStore();
 
 function queued({ id, text, files, from, asks, answers, comments }: Message): QueuedMessage {
-  if (from.kind === 'person') return { id, text, note: comments?.length ? `With ${plural(comments.length, 'comment')}` : undefined, files: filesOf(`/tasks/${props.task.id}`, files) };
+  if (from.kind === 'person') return { id, text, comments: comments?.length, files: filesOf(`/tasks/${props.task.id}`, files) };
   if (from.kind === 'wallfacer') return { id, text, note: 'From Wallfacer', fixed: true };
   return {
     id, text, note: asks ? 'Question from' : answers ? 'Answer from' : 'From', link: { text: senderName(from), to: taskLink(from.task ?? '') }, fixed: true,

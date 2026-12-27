@@ -5,6 +5,8 @@ import type { ListedFile } from './FileList.vue';
 export interface QueuedMessage {
   id: string;
   text: string;
+  /** How many comments on files go with it. Where they came from, they can be changed. */
+  comments?: number;
   files?: ListedFile[];
   /** A few words on what it is about or whom it is from. */
   note?: string;
@@ -21,6 +23,7 @@ export interface QueuedMessage {
 // The messages to an agent that it has not read yet, above the field for the
 // next one. The pencil gives one back to the field; Cancel removes it.
 import { RouterLink } from 'vue-router';
+import { plural } from '../lib/format';
 import AppIcon from './AppIcon.vue';
 import FileList from './FileList.vue';
 import MarkdownText from './MarkdownText.vue';
@@ -40,11 +43,12 @@ const emit = defineEmits<{ edit: [id: string]; cancel: [id: string] }>();
         <div class="queue__text">
           <span v-if="item.note" class="queue__note">{{ item.link ? `${item.note} ` : item.note }}<RouterLink v-if="item.link" class="link" :to="item.link.to">{{ item.link.text }}</RouterLink></span>
           <MarkdownText v-if="item.text" typed :text="item.text" />
+          <span v-if="item.comments" class="queue__note">{{ item.text ? 'With ' : '' }}{{ plural(item.comments, 'comment') }}</span>
           <span v-if="item.refused" class="queue__refused" role="alert">{{ item.refused }}</span>
           <FileList v-if="item.files" class="queue__files" label="Files that go with the message" :files="item.files" />
         </div>
         <template v-if="!item.fixed">
-          <button type="button" class="icon-btn sm" aria-label="Edit the message" title="Back into the field, to change it" :disabled="busy(item.id)" @click="emit('edit', item.id)"><AppIcon name="edit" :size="13" /></button>
+          <button v-if="item.text || item.files?.length" type="button" class="icon-btn sm" aria-label="Edit the message" title="Back into the field, to change it" :disabled="busy(item.id)" @click="emit('edit', item.id)"><AppIcon name="edit" :size="13" /></button>
           <button type="button" class="btn quiet" aria-label="Cancel the message" :disabled="busy(item.id)" @click="emit('cancel', item.id)">Cancel</button>
         </template>
       </li>

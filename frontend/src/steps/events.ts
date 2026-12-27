@@ -63,6 +63,9 @@ function whole(input: unknown): string | undefined {
 
 const shortened = (text: string) => ({ summary: truncate(text), detail: text.length > SUMMARY_MAX ? text : undefined });
 
+/** An agent answers each comment that it was given below a line such as "--- comment 2". */
+export const withCommentNames = (text: string) => text.replace(/^[ \t]*--- comment (\d+)[ \t]*:?[ \t]*$/gim, '\n**Comment $1**\n');
+
 /** Reads the events while they arrive, each line once. */
 export interface EventReader {
   push(chunk: string): void;
@@ -108,7 +111,7 @@ export function createEventReader(onEvent?: (event: AgentEvent) => void): EventR
   }
 
   function read(event: AgentEvent) {
-    const text = event.text ?? '';
+    const text = withCommentNames(event.text ?? '');
     switch (event.kind) {
       case 'system_init':
         said = answer();

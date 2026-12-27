@@ -1,5 +1,6 @@
 // The messages of a chat as the page shows them.
 import type { AttachedFile, ChatMessage } from '../api/types';
+import { withCommentNames } from '../steps/events';
 import { nothingYet, readTurn, type Turn } from './turn';
 
 export interface Entry {
@@ -7,6 +8,8 @@ export interface Entry {
   /** A note is what the server says about the chat, such as that an answer was stopped. */
   who: 'person' | 'agent' | 'note';
   text: string;
+  /** The comments on files that a person has sent with it, whose words are in the text. */
+  comments: string[];
   files: AttachedFile[];
   at: string;
   /** The spec that the message is about, where it is another one than before. */
@@ -22,7 +25,7 @@ function turnOf(m: ChatMessage): Turn {
   const turn = m.events ? readTurn(m.events) : nothingYet();
   // What an answer that was stopped had said is among its steps already.
   const said = turn.answer || turn.failure || turn.steps.some((s) => s.kind === 'text');
-  return said ? turn : { ...turn, answer: m.content };
+  return said ? turn : { ...turn, answer: withCommentNames(m.content).trim() };
 }
 
 export function entriesOf(messages: ChatMessage[], undone: number[]): Entry[] {
@@ -31,7 +34,8 @@ export function entriesOf(messages: ChatMessage[], undone: number[]): Entry[] {
     const who = m.role === 'user' ? 'person' : m.role === 'assistant' ? 'agent' : 'note';
     const about = who === 'person' ? m.focused_spec ?? '' : spec;
     const entry: Entry = {
-      key: `${i}:${m.timestamp}`, who, text: m.content, files: m.files ?? [], at: m.timestamp,
+      key: `${i}:${m.timestamp}`, who, text: [m.content, ...(m.comments ?? []).map((c) => c.words)].filter(Boolean).join('\n\n'),
+      comments: (m.comments ?? []).map((c) => c.thread), files: m.files ?? [], at: m.timestamp,
       spec: about === spec ? '' : about,
       turn: who === 'agent' ? turnOf(m) : null,
       round: m.plan_round ?? 0,

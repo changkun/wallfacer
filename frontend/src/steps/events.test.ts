@@ -77,6 +77,11 @@ describe('the answer', () => {
     expect(answer).toBe('One file.\n\nIt is empty.');
   });
 
+  it('names the comments that it is about', () => {
+    const { answer } = read(says('Done.\n\n--- comment 1\nRenamed it.\n--- Comment 2:\nLeft it, because it is public.'));
+    expect(answer).toBe('Done.\n\n\n**Comment 1**\n\nRenamed it.\n\n**Comment 2**\n\nLeft it, because it is public.');
+  });
+
   it('is the result of an agent that says nothing before it', () => {
     expect(read(uses('Bash', { command: 'ls' }), { kind: 'result', text: 'All done.' }).answer).toBe('All done.');
     expect(read(says('Said.'), { kind: 'result', text: 'Something else.' }).answer).toBe('Said.');

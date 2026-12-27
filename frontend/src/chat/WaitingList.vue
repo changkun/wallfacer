@@ -18,8 +18,8 @@ const { nameOf } = useSpecNames();
 const about = useAbout(() => props.chat);
 
 const waiting = computed(() => chats.waiting(props.chat));
-const messages = computed<QueuedMessage[]>(() => waiting.value.map(({ id, text, files, focused_spec, refused }) => (
-  { id, text: commands.said(text), files: filesOf(chatFiles(props.chat), files), refused, note: focused_spec && `About “${nameOf(focused_spec)}”` })));
+const messages = computed<QueuedMessage[]>(() => waiting.value.map(({ id, text, files, comments, focused_spec, refused }) => (
+  { id, text: commands.said(text), comments: comments?.length, files: filesOf(chatFiles(props.chat), files), refused, note: focused_spec && `About “${nameOf(focused_spec)}”` })));
 const why = computed(() => {
   if (waiting.value[0]?.refused) return 'Not sent.';
   if (chats.busy === props.chat) return 'Sent when this answer is complete.';

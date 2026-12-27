@@ -325,6 +325,22 @@ describe('an answer', () => {
     expect(server.posted()).toMatchObject([{ thread: 'a', message: 'Hello', focused_spec: 'specs/x.md' }]);
   });
 
+  it('to comments names them, and asks for the same comments again', async () => {
+    const server = serveChats([aChat('a')], { 'POST /comments/send': { threads: [] } });
+    const asked = [{ no: 1, thread: 't1', words: '**specs/x.md, line 3**\n\nWhy?' }, { no: 2, thread: 't2', words: '**specs/x.md, line 9**\n\nWhen?' }];
+    server.state.messages.a = [
+      message('user', '', { comments: asked }), message('assistant', 'Done.\n\n--- comment 1\nBecause.'),
+      message('user', '', { comments: asked }), message('assistant', '', { events: JSON.stringify({ kind: 'error', code: 'agent_launch_failed', text: 'The agent could not start.' }) }),
+    ];
+    await page();
+    expect(log()).toContain('specs/x.md, line 3 Why?');
+    expect(log()).toContain('Comment 1 Because.');
+    expect(log()).not.toContain('---');
+    await press('Try again');
+    expect(server.sent('POST /comments/send')).toEqual([{ threads: ['t1', 't2'], new: false }]);
+    expect(server.posted()).toEqual([]);
+  });
+
   it('can have its change taken back once, also after a reload', async () => {
     const server = serveChats([aChat('a')], { 'POST /agent/undo': { round: 1, summary: 'x', files_reverted: [], workspace: '/w' } });
     server.state.messages.a = [message('user', 'Hello'), message('assistant', 'Changed.', { plan_round: 1 })];
@@ -378,6 +394,14 @@ describe('messages that wait', () => {
     expect(textIn(box())).toBe('better');
     await server.finish();
     expect(server.asked.map((m) => m.text)).toEqual(['first']);
+  });
+
+  it('with comments alone cannot be changed, only cancelled', async () => {
+    serveChats([aChat('a', 'Rail', { waiting: [{ id: 'm1', text: '', sent: '2026-12-01T00:00:00Z', comments: [{ no: 1, thread: 't1' }, { no: 2, thread: 't2' }] }] })]);
+    await page();
+    expect(waits()).toContain('2 comments');
+    expect(() => control('Edit the message')).toThrow();
+    control('Cancel the message');
   });
 
   it('are about the same spec again after they were changed', async () => {
