@@ -112,7 +112,7 @@ Git Workflow - local git, and GitHub as a place to land
   ✅ Shipping (how work lands and is released, for each workspace; one page)
   ✅ GitHub (pull requests, merge queue, build status, reviews)
   ✅ Production (errors after a release, with their release and their task)
-  ✅ Issues (a task starts from a GitHub issue, which closes when the work lands)
+  ✅ Issues (a task starts from one of GitHub or Linear, closed when it lands)
   ○ Reviews (an agent reads a pull request of others, a person posts the review)
   ⊘ GitHub Integration, Brokered Token, Pull Requests on Tasks,
     Repo Selection, Read Surface, Cloud Remote Fix
@@ -400,7 +400,7 @@ Git workflow on tasks. It is local git: every surface (tasks, planning rounds, s
 | ↳ [github.md](intent/github.md) | **Complete** | The connection to a person's GitHub account, kept on their computer, and what it adds to shipping: pull requests, the merge queue, checks with their logs, reviews and deployments. Failed checks and reviews go back to the agent. The public app is not registered yet. |
 | ↳ [production.md](intent/production.md) | **Complete** | What is wrong after a release: an address that is asked, the errors of Sentry, or what a command prints. Each names its release and the task that probably caused it, and becomes a task when the person presses. |
 | ↳ [issues.md](intent/issues.md) | **Complete** | A person picks an issue of GitHub in the form for a new task and reads its text before an agent does. The issue is closed when the work lands. |
-| ↳ [issue-trackers.md](intent/issue-trackers.md) | Validated | Issues come from any tracker behind one interface. Linear is the second after GitHub, and Wallfacer closes its issues when the work has landed. |
+| ↳ [issue-trackers.md](intent/issue-trackers.md) | **Complete** | Issues come from any tracker behind one interface. Linear is the second after GitHub, and Wallfacer closes its issues when the work has landed. |
 | ↳ [pull-review.md](intent/pull-review.md) | **Complete** | An agent without tools reads a pull request of others and a second one checks what it found. It becomes a part of the review that the person writes and posts. |
 | [before-the-prompt.md](intent/before-the-prompt.md) | **Complete** | What comes before a prompt: calendars, meetings, notes and what became of them. Each step knows the one it came from, from a conversation to a release, and a person chooses how much happens by itself: remind, prepare, propose, do. |
 | ↳ [schedule.md](intent/before-the-prompt/schedule.md) | **Complete** | One page for events, routines and tasks that start later. Routines get a time of day. Calendars are read by address, from the Mac and from Google, and each event can have something that should happen. |

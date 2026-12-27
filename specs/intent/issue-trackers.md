@@ -1,6 +1,6 @@
 ---
 title: "Issue Trackers: GitHub and Linear Behind One Interface"
-status: validated
+status: complete
 depends_on:
   - specs/intent/issues.md
 affects:
@@ -9,9 +9,13 @@ affects:
   - internal/github/issues.go
   - internal/shipping/issue.go
   - internal/handler/issues.go
-  - internal/store/models.go
+  - internal/handler/linear.go
+  - internal/handler/automation_issues.go
+  - internal/store/about.go
+  - internal/workspace/
   - frontend/src/task/IssuePicker.vue
   - frontend/src/settings/
+  - frontend/src/shell/WorkspaceTeams.vue
 effort: large
 created: 2026-12-27
 updated: 2026-12-27
@@ -55,16 +59,16 @@ type Tracker interface {
 // A Closer is a tracker that has to be told that the work on an issue is done. One that
 // reads it in the commits, such as GitHub, is none.
 type Closer interface {
+	// Close sets an issue to done. It leaves one alone that is closed already.
 	Close(ctx context.Context, ref Ref) error
 }
 ```
 
 - A **source** is where issues are listed from: `acme/tally` on GitHub, the key of a team such as `ENG` in Linear.
-- A **ref** names one issue for its tracker: the source and the name that people use (`12`, `ENG-123`).
-- The kinds of errors are the package's own (not connected, not allowed, not found, too many requests), so that whoever asks need not know the
+- A **ref** names one issue for its tracker: the source and the name that people use (`12`, `ENG-123`), which is its `ID`.
+- The kinds of errors are the package's own (not connected, connection ended, not allowed, not found, too many requests, refused), so that whoever asks need not know the
   tracker. `internal/github` and `internal/linear` turn theirs into these.
-- What turns an issue into a prompt, quotes it and cuts it off is there already in `internal/shipping/issue.go`. It moves to `internal/issues`, because it is
-  the same for every tracker.
+- What turns an issue into a prompt, quotes it and cuts it off is in `internal/issues`, because it is the same for every tracker.
 - `store.About` gets `tracker` (`github` or `linear`; an empty one is GitHub, as in all tasks that there are).
 
 `internal/linear` knows only its API: one GraphQL request to `https://api.linear.app/graphql` for each question.
@@ -75,11 +79,14 @@ type Closer interface {
 (`https://linear.app/settings/account/security`). The key is tried at once. After that the row says whose key it is and offers to disconnect.
 
 **Which teams.** Issues of all teams that the person is in are offered. A workspace can choose some of them, because its code is seldom about all
-of them. This choice is beside the other ones of the workspace.
+of them. This choice is in the settings of the workspace, and is there once Linear is connected. While no team is chosen, all are offered.
 
 **Picking one.** *From an issue* in the form for a task shows the issues of all trackers in one list: those of the person first, then the last changed.
 Each row has the name that people use, `#12` or `ENG-123`. The search takes such a name or an address of either place. When one tracker cannot be read,
-the others are shown, with a line that says which one is missing and why.
+the others are shown, with a line that says which one is missing and why. One that the person has not connected is not mentioned beside another.
+
+An address in Linear counts only for the workspace of Linear that the key is for. Two workspaces there can have an issue of the same name, and the key would
+read the wrong one.
 
 **The task.** The same quote, the same switch *Close it when the work lands*, the same link in its details.
 
@@ -96,6 +103,10 @@ the others are shown, with a line that says which one is missing and why.
 - It is tried again when Linear cannot be reached, also after a restart, and at most once for each landing. When Linear refuses for good, the task
   says so with a sentence, and the person closes the issue by hand.
 - The computer that lands the work closes the issue, with the key of its person. Without a key there it says that the issue stays open.
+- What is left to do is kept with the task: one that has landed says that its issue is open until it has an outcome. A watcher looks every minute whether the
+  default branch at the remote has the commits. This one question answers for each way to land. A repository without a remote never has them.
+- Work in several repositories closes the issue when all of them have it.
+- A workspace that nobody looks at stays open for this until a day after the landing. After that the next one who opens it starts the search again.
 
 ## Facts of Linear's API
 
@@ -108,8 +119,12 @@ From its published types (`@linear/sdk`) and its [documentation](https://linear.
 - `viewer { name teams { nodes { id key name } } }`.
 - Types of a state: `triage`, `backlog`, `unstarted`, `started`, `completed`, `canceled`, `duplicate`.
 - `issueUpdate(id, input: {stateId})` answers `success`.
-- Errors come as `errors[]` with `extensions.type` such as `AuthenticationError`, `Forbidden`, `Ratelimited`, also with status 200. A wrong key gives a status
-  from 400 on.
+- Errors come as `errors[]` with `extensions.type`, also with status 200. The SDK names the types `AuthenticationError`, `Forbidden` and `Ratelimited`; in the answer they
+  are words in small letters, such as `authentication error`, `forbidden`, `ratelimited` and `invalid input`, beside an `extensions.code` such as
+  `RATELIMITED`. Both forms are understood. A wrong key gives a status from 400 on.
+- An issue that is not there, or that the person does not see, is an error of the type `invalid input`.
+- The order of the comments is not promised. So up to 250 are asked for, and the newest are chosen here.
+- `viewer { organization { urlKey } }` is the workspace of the key, as it is in the addresses.
 - Addresses: `https://linear.app/<workspace>/issue/ENG-123/<words>`.
 
 ## Left out
