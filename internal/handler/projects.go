@@ -124,9 +124,10 @@ func (b *Board) answerProject(w http.ResponseWriter, r *http.Request, status int
 	httpjson.Write(w, status, p)
 }
 
-// openWorkOf counts the tasks of a project that somebody works on or will, and the routines
-// that make more of them.
+// openWorkOf counts the tasks of a project that somebody works on or will, also somebody else
+// on the team, and the routines that make more of them.
 func (b *Board) openWorkOf(ctx context.Context, id string) (open int) {
+	here := map[string]bool{} // by the IDs on the board of the team
 	for _, t := range b.store.ListTasks(ctx, false) {
 		over := t.Status == store.TaskStatusDone || t.Status == store.TaskStatusCancelled
 		if t.IsRoutine() {
@@ -134,6 +135,16 @@ func (b *Board) openWorkOf(ctx context.Context, id string) (open int) {
 		}
 		if t.Project == id && !over {
 			open++
+		}
+		if t.Shared != nil && !t.HasLeft() {
+			here[t.Shared.ID] = true
+		}
+	}
+	if team := b.desk.Load(); team != nil {
+		for _, other := range team.Open(id) {
+			if !here[other] {
+				open++
+			}
 		}
 	}
 	return open
