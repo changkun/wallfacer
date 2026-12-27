@@ -848,7 +848,6 @@ export interface EnvConfig {
   review_rounds: number;
   review_cost_cap: number;
   oversight_interval: number;
-  archived_tasks_per_page: number;
   /** tells the person when a task waits for them */
   notify_waiting: boolean;
   /** and when a branch fails */

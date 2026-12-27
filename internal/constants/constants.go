@@ -223,9 +223,6 @@ const LogValueMaxLen = 200
 // Pagination / defaults
 // ---------------------------------------------------------------------------
 
-// DefaultArchivedTasksPerPage is the pagination size for archived task listings.
-const DefaultArchivedTasksPerPage = 20
-
 // DefaultTombstoneRetentionDays is the default number of days before
 // pruning soft-deleted tasks.
 const DefaultTombstoneRetentionDays = 7

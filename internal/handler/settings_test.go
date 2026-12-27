@@ -40,7 +40,6 @@ func TestSettings_NumbersOutOfRangeAreRefused(t *testing.T) {
 		"review_rounds":           {[]string{"1", "5"}, []string{"-1"}, `"min":1`},
 		"review_cost_cap":         {[]string{"1", "5000"}, []string{"0", "1e12"}, `"min":1`},
 		"oversight_interval":      {[]string{"0", "60", "120"}, []string{"-5", "500"}, `"max":120`},
-		"archived_tasks_per_page": {[]string{"1", "200"}, []string{"0", "999"}, `"max":200`},
 	} {
 		t.Run(field, func(t *testing.T) {
 			a := newAPI(t)

@@ -12,7 +12,7 @@ import SettingsPage from './SettingsPage.vue';
 const ENV = {
   secret_store: 'file', oauth_token: '', api_key: 'sk-a...1234', base_url: '', openai_api_key: '', openai_base_url: '', cursor_api_key: '',
   model: '', test_model: '', small_model: '', max_parallel_tasks: 7, max_test_parallel_tasks: 2, max_agents: 0, agent_nice: 10,
-  review_forks: 1, review_rounds: 3, review_cost_cap: 50000, oversight_interval: 0, archived_tasks_per_page: 20,
+  review_forks: 1, review_rounds: 3, review_cost_cap: 50000, oversight_interval: 0,
   notify_waiting: false, notify_failing: false, notify_production: false, notify_day: { at: '' },
 };
 const CONFIG = { autoimplement: false, autotest: false, autosubmit: false, autosync: false, workspaces: [], models: [] };

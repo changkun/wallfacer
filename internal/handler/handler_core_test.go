@@ -160,23 +160,6 @@ func TestGetEnvConfig_DefaultMaxParallel(t *testing.T) {
 	}
 }
 
-func TestGetEnvConfig_DefaultArchivedTasksPerPage(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-
-	req := httptest.NewRequest(http.MethodGet, "/api/env", nil)
-	w := httptest.NewRecorder()
-	h.GetEnvConfig(w, req)
-
-	var resp envConfigResponse
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if resp.ArchivedTasksPerPage != constants.DefaultArchivedTasksPerPage {
-		t.Errorf("expected default archived_tasks_per_page %d, got %d", constants.DefaultArchivedTasksPerPage, resp.ArchivedTasksPerPage)
-	}
-}
-
 // TestEnvConfig_ResourceGovernanceRoundTrip proves the new resource knobs
 // (max_agents, agent_nice, review forks/rounds/cost-cap) report their defaults on
 // GET and persist through PUT.

@@ -400,7 +400,6 @@ Earlier versions had other settings for the models. They hold until a model is c
 | `WALLFACER_MAX_AGENTS` | `8` | How many agents run at the same time in all workspaces together. Further ones wait, and [Automation](automation.md) starts no task while so many tasks and tests run. `0` is no limit |
 | `WALLFACER_AGENT_NICE` | | Niceness applied to agent processes; negative disables |
 | `WALLFACER_OVERSIGHT_INTERVAL` | `0` | Minutes between periodic oversight generation (0 = only at completion) |
-| `WALLFACER_ARCHIVED_TASKS_PER_PAGE` | `20` | Has no effect; the board loads archived tasks as it is scrolled |
 | `WALLFACER_REVIEW_FORKS` | `1` | Independent critic forks per Review verification run |
 | `WALLFACER_REVIEW_ROUNDS` | `3` | Per-fork debate round cap |
 | `WALLFACER_REVIEW_COST_CAP` | `50000` | Soft token budget per Review run. Tokens read from or written to the cache do not count |

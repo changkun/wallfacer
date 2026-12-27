@@ -452,32 +452,6 @@ func TestParseOversightIntervalAbsent(t *testing.T) {
 	}
 }
 
-// TestParseArchivedTasksPerPage verifies parsing a valid page size value.
-func TestParseArchivedTasksPerPage(t *testing.T) {
-	content := "WALLFACER_ARCHIVED_TASKS_PER_PAGE=30\n"
-	path := writeEnvFile(t, content)
-	cfg, err := envconfig.Parse(path)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	if cfg.ArchivedTasksPerPage != 30 {
-		t.Errorf("ArchivedTasksPerPage = %d; want 30", cfg.ArchivedTasksPerPage)
-	}
-}
-
-// TestParseArchivedTasksPerPageAbsent verifies that a missing key defaults to 0.
-func TestParseArchivedTasksPerPageAbsent(t *testing.T) {
-	content := "CLAUDE_CODE_OAUTH_TOKEN=tok\n"
-	path := writeEnvFile(t, content)
-	cfg, err := envconfig.Parse(path)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	if cfg.ArchivedTasksPerPage != 0 {
-		t.Errorf("ArchivedTasksPerPage = %d; want 0 when absent", cfg.ArchivedTasksPerPage)
-	}
-}
-
 // TestParseMaxTestParallelTasks verifies parsing a valid max test parallel value.
 func TestParseMaxTestParallelTasks(t *testing.T) {
 	content := "WALLFACER_MAX_TEST_PARALLEL=3\n"
@@ -539,25 +513,6 @@ func TestUpdateOversightInterval(t *testing.T) {
 	}
 	if cfg.OversightInterval != 15 {
 		t.Errorf("OversightInterval = %d; want 15", cfg.OversightInterval)
-	}
-}
-
-// TestUpdateArchivedTasksPerPage verifies that the archived tasks page size can be set via Update.
-func TestUpdateArchivedTasksPerPage(t *testing.T) {
-	content := "CLAUDE_CODE_OAUTH_TOKEN=tok\n"
-	path := writeEnvFile(t, content)
-
-	v := "40"
-	if err := envconfig.Update(path, envconfig.Updates{ArchivedTasksPerPage: &v}); err != nil {
-		t.Fatalf("Update: %v", err)
-	}
-
-	cfg, err := envconfig.Parse(path)
-	if err != nil {
-		t.Fatalf("Parse after update: %v", err)
-	}
-	if cfg.ArchivedTasksPerPage != 40 {
-		t.Errorf("ArchivedTasksPerPage = %d; want 40", cfg.ArchivedTasksPerPage)
 	}
 }
 

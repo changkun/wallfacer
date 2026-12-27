@@ -318,31 +318,6 @@ func TestUpdateEnvConfig_EmptyCursorAPIKeyTreatedAsNoChange(t *testing.T) {
 	}
 }
 
-func TestUpdateEnvConfig_ArchivedTasksPerPageRoundTrip(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithEnv(t)
-
-	body := `{"archived_tasks_per_page": 33}`
-	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.UpdateEnvConfig(w, req)
-	if w.Code != http.StatusNoContent {
-		t.Fatalf("expected 204, got %d: %s", w.Code, w.Body.String())
-	}
-
-	req2 := httptest.NewRequest(http.MethodGet, "/api/env", nil)
-	w2 := httptest.NewRecorder()
-	h.GetEnvConfig(w2, req2)
-
-	var resp envConfigResponse
-	if err := json.UnmarshalRead(w2.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-	if resp.ArchivedTasksPerPage != 33 {
-		t.Errorf("archived_tasks_per_page: want 33, got %d", resp.ArchivedTasksPerPage)
-	}
-}
-
 // TestUpdateEnvConfig_ValidHTTPSBaseURL_AcceptedAndStored verifies that a
 // valid HTTPS URL with a public hostname is accepted (HTTP 204) and persisted.
 // This test requires external DNS resolution and is skipped in offline environments.

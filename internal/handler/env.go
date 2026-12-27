@@ -133,7 +133,6 @@ type envConfigResponse struct {
 	ReviewRounds         int               `json:"review_rounds"`
 	ReviewCostCap        int               `json:"review_cost_cap"`
 	OversightInterval    int               `json:"oversight_interval"`
-	ArchivedTasksPerPage int               `json:"archived_tasks_per_page"`
 	NotifyWaiting        bool              `json:"notify_waiting"`    // tells the person when a task waits for them
 	NotifyFailing        bool              `json:"notify_failing"`    // and when a branch fails
 	NotifyProduction     bool              `json:"notify_production"` // and when something is wrong in production
@@ -154,10 +153,6 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 	maxTestParallel := cfg.MaxTestParallelTasks
 	if maxTestParallel <= 0 {
 		maxTestParallel = constants.DefaultMaxTestConcurrentTasks
-	}
-	archivedTasksPerPage := cfg.ArchivedTasksPerPage
-	if archivedTasksPerPage <= 0 {
-		archivedTasksPerPage = constants.DefaultArchivedTasksPerPage
 	}
 	// Review depth: report the effective value (env override, else the minimum
 	// floor defaults). agentNice 0 reports the backend default; negative means
@@ -196,7 +191,6 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 		ReviewRounds:         reviewRounds,
 		ReviewCostCap:        reviewCap,
 		OversightInterval:    cfg.OversightInterval,
-		ArchivedTasksPerPage: archivedTasksPerPage,
 		NotifyWaiting:        cfg.NotifyWaiting,
 		NotifyFailing:        cfg.NotifyFailing,
 		NotifyProduction:     cfg.NotifyProduction,
@@ -233,7 +227,6 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		ReviewRounds         *float64           `json:"review_rounds"`
 		ReviewCostCap        *float64           `json:"review_cost_cap"`
 		OversightInterval    *float64           `json:"oversight_interval"`
-		ArchivedTasksPerPage *float64           `json:"archived_tasks_per_page"`
 		TerminalEnabled      *bool              `json:"terminal_enabled"`
 		NotifyWaiting        *bool              `json:"notify_waiting"`
 		NotifyFailing        *bool              `json:"notify_failing"`
@@ -269,7 +262,6 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		{"review_rounds", req.ReviewRounds, 1, noMaximum, &updates.ReviewRounds},
 		{"review_cost_cap", req.ReviewCostCap, 1, noMaximum, &updates.ReviewCostCap},
 		{"oversight_interval", req.OversightInterval, 0, 120, &updates.OversightInterval}, // minutes; 0 turns it off
-		{"archived_tasks_per_page", req.ArchivedTasksPerPage, 1, 200, &updates.ArchivedTasksPerPage},
 	} {
 		if !n.store() {
 			failWith(w, r, failSettingsNumber, nil, n.limits())
