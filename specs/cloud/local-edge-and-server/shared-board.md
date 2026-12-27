@@ -92,7 +92,7 @@ It has no code and no credentials for a host. Three ways were compared:
 | The server asks the host | GitHub, others one by one | Yes, and at once | An app of the host on the server, and a sign-in there for each person |
 
 **First the computer says so.** It asks with the git credentials of the person
-(`git ls-remote`), when it connects and every ten minutes. This closes what happens without intent, and also a
+(`git ls-remote`), when it connects and once an hour, because some keys have to be touched each time. This closes what happens without intent, and also a
 folder whose address was set to a repository that the person cannot read.
 
 **Then a key, before any text is kept on the server.** When a board is made, the server makes up a

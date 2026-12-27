@@ -10,7 +10,7 @@ affects:
   - internal/auth/
 effort: large
 created: 2026-06-14
-updated: 2026-12-25
+updated: 2026-12-27
 author: changkun
 dispatched_task_id: null
 ---
@@ -39,8 +39,7 @@ That covers acceptance criteria 1 to 6.
 Not built: the `Directory` interface, its Valkey-backed form, the cross-replica
 fan-out and the crash-expiry behavior (criteria 7 and 8). The deployment runs one
 replica on the in-memory registry. Everything under "Horizontal scaling" below is
-design. The manifest has no `host_label`, no `local_key` and no `verified` field
-yet, and its only capability is `comments`.
+design. The manifest has no `host_label` yet, and its only capability is `comments`.
 
 ## Package layout
 
@@ -87,8 +86,7 @@ First frame after the handshake (instance to coordinator):
   "host_label": "changkun-mbp",
   "version": "wallfacer/<semver>",
   "workspaces": [
-    {"remote": "github.com/latere-ai/wallfacer", "verified": "local-proof",
-     "local_key": "<GroupKey>"}
+    {"remote": "github.com/latere-ai/wallfacer", "readable": true}
   ],
   "capabilities": ["presence", "focus", "projection", "remote-control", "comments"]
 }
@@ -96,8 +94,8 @@ First frame after the handshake (instance to coordinator):
 
 `principal` and `org` are **not** in the manifest body: the coordinator takes them
 from the validated JWT, so a client cannot claim another principal. The manifest
-is re-sent on any workspace-set change (workspace switch) so the registry tracks
-what each instance currently serves.
+is re-sent when the repositories in it change, so the registry tracks what the person of
+each instance can read now.
 
 ### Instance id (persisted)
 
@@ -107,20 +105,17 @@ survives restart, so a reconnect re-takes the same registry slot. Two instances
 with different `--data` dirs are to get different ids; today they share the one in
 the config folder. Two sharing a data dir is unsupported.
 
-### Repo identity (per repo, verified)
+### Repo identity (per repo)
 
 The collaboration unit is the **repo**, not the folder-group, and each
-`workspaces[]` entry is a repo claim with a verification tier. `remote` is the
+`workspaces[]` entry is one that the person of the instance can read. `remote` is the
 canonical `host/owner/repo` (`NormalizeRemoteURL`, `internal/coordinator`,
-derived client-side from each folder's `git remote origin`); `verified` is the
-tier the instance attests (`local-proof` by default) and the coordinator
-re-checks per [repo-identity](../repo-identity.md). `local_key` is the per-machine
-`GroupKey` (`internal/workspace/groups.go`), an opaque hash for the instance's own
-routing only; the coordinator never joins on it, and it is the one local-derived
-value on the wire (a hash, not a path). A folder with no remote, or an
-`unverified` repo, registers nothing and never joins org collaboration. The full
-identity, storage, and verification model is [repo-identity](../repo-identity.md);
-this leaf just carries the claims and enforces the org boundary.
+derived client-side from each folder's `git remote origin`). `readable` says that its
+host has let the person read it, which the instance has asked there. The coordinator takes
+no entry without it. A folder with no remote, or a repository that the host refuses,
+registers nothing and never joins org collaboration. The identity and the storage are in
+[repo-identity](../repo-identity.md), and who may see what is in
+[Access follows the repository](../../../local-edge-and-server/shared-board.md#access-follows-the-repository).
 
 ## Heartbeat, reconnect, teardown
 

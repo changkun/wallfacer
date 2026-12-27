@@ -10,7 +10,7 @@ affects:
   - frontend/src/plan/
 effort: large
 created: 2026-06-15
-updated: 2026-12-25
+updated: 2026-12-27
 author: changkun
 dispatched_task_id: null
 ---
@@ -28,9 +28,9 @@ one git remote.
 
 Built: the canonical remote form (`NormalizeRemoteURL` in
 `internal/coordinator/identity.go`) and the manifest's per-workspace remote,
-which spec comments already key on. Not built: every verification tier below,
-and the durable organization-to-repositories registry. A claimed remote is
-trusted within the organization boundary today.
+which spec comments already key on. An instance asks the host whether it can read a
+repository, and names only those that it can. Not built: a proof of it that the coordinator can check, and the
+durable record of a repository.
 
 ## The collaboration unit is the Repo
 
@@ -78,78 +78,23 @@ offline.
 The coordinator keys every query and channel on `OrgID` from the validated JWT, so
 **cross-tenant access is structurally impossible**: an instance in org A can never
 see org B's repos, presence, or comments, regardless of what repo URL it claims.
-Repo verification (next) is therefore a *within-org granularity* control, does
-seeing repo R's threads require access to R, or just membership in the org that
-owns R, not a cross-company firewall. The worst case a verification gap allows is
-an insider seeing their own org's repo metadata.
+Within the org a second boundary holds: seeing something about repo R requires access to R at its host. A
+comment quotes the text of a spec, so a gap here shows somebody what they may not read.
 
-## Repo verification (layered)
+## Who may see a repository's comments
 
-A manifest's repo claim is self-asserted, so within an org the coordinator
-establishes "principal P may collaborate on repo R" by one of two mechanisms,
-which both resolve to the same downstream fact and differ only in how it is
-proven. Default is the lightest that still proves access; orgs opt into stronger
-or simpler tiers.
+Being a member of the organization is not enough. A person gets the comments of a repository when they can
+read it at its host.
+[Access follows the repository](../../local-edge-and-server/shared-board.md#access-follows-the-repository)
+has the decision, the ways that were compared, and the two steps to it. Both are the same for the
+comments and the board of a team.
 
-### Default: local credential proof
+An earlier version of this spec had a second way, in which an administrator lists repositories and each
+member of the organization may see them. It is dropped: it would show people something about code
+that they may not read.
 
-The local instance proves access using the user's **own local git credentials**
-(the same ones it already clones and pushes with): it runs a read-only
-`git ls-remote <origin>` (or `gh repo view`) and reports success per repo in the
-manifest. The coordinator binds that attestation to the JWT principal and marks
-the `(principal, repo)` pair verified, with a re-check TTL.
-
-- No external GitHub App, no extra OAuth, works with github.com **and** GHES /
-  self-hosted git. This is the enterprise-friendly path and the reason it is the
-  default: verification does not depend on a central GitHub App. It does not need
-  the per-user GitHub token of the signed-in Latere account either, which the
-  pull-request feature uses.
-- It is genuinely *verified*, not *asserted*: you cannot `ls-remote` a repo you
-  cannot reach. It is **client-attested** (the coordinator trusts the JWT-bound
-  instance's report of its local check), which is acceptable because the org
-  boundary already contains the blast radius to within-org.
-
-### Fallback: org-admin-registered repos + membership
-
-For locked-down orgs that will not do any GitHub integration (air-gapped, policy):
-an org admin registers the repos the org collaborates on (a durable list on the
-org's Repo records), and **org membership** grants collaboration on any registered
-repo. No per-user GitHub check. Coarser (org-wide, not per-repo), but zero GitHub
-dependency.
-
-### Not in the model: a check by the coordinator itself
-
-The coordinator does not check access with the git host itself. That would need a
-token for each user, and the tokens of [GitHub](../../../intent/github.md) stay on
-the edge of the person they belong to.
-A server-side check returns when the platform offers a connector for the git
-host, and is specified then.
-
-### How the tiers compose
-
-A repo is collaborable for a principal if **any** active tier grants it: the
-instance proved local access, OR the repo is org-registered and the principal is
-a member. The coordinator records the
-grant and its provenance (which tier) for audit. Tier selection is org config
-(default: local-proof on, registry available).
-
-## Manifest and verification flow
-
-The manifest (`Manifest` in `internal/coordinator/wire.go`) carries the repo
-identity per served workspace. The verification claim beside it is planned:
-
-```json
-"workspaces": [
-  {"remote": "github.com/latere-ai/wallfacer",
-   "verified": "local-proof",        // or "org-registry" | "unverified"
-   "proof": "ls-remote-ok"}          // tier-specific evidence, never a path or token
-]
-```
-
-The coordinator does not trust `verified` blindly: for `org-registry` it checks
-the org's registered list and the principal's membership; for `local-proof` it
-accepts the JWT-bound attestation (the org boundary is the backstop). An `unverified` repo joins nothing. The proof
-field never carries a local path, a token, or repo contents (data boundary).
+The coordinator does not ask the host itself. That would need a token for each user, and the tokens
+of [GitHub](../../../intent/github.md) stay on the edge of the person they belong to.
 
 ## Non-goals
 
@@ -164,14 +109,6 @@ field never carries a local path, a token, or repo contents (data boundary).
 
 ## Open questions
 
-1. **Local-proof recheck cadence.** How often the instance re-attests (access can
-   be revoked on GitHub). A TTL plus re-attest on reconnect; tune the window.
-2. **Org-registry admin surface.** Where admins register repos (a wf.latere.ai
-   settings view) and whether registration auto-seeds from instances' verified
-   repos.
-3. **GHES under a server-side check.** If that check returns, per-user OAuth is github.com-shaped; GHES
-   would need its own OAuth app config. Local-proof already covers GHES, so OAuth
-   may stay github.com-only.
-4. **Repo identity for forks / renames.** A renamed or transferred GitHub repo
+1. **Repo identity for forks / renames.** A renamed or transferred GitHub repo
    changes `owner/repo`. Follow GitHub's rename redirect, or treat as a new repo
    and migrate threads? Likely a later concern, noted.

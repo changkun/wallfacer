@@ -10,6 +10,24 @@ committed: the commit log already holds that.
 
 ## Unreleased
 
+### Who sees what in a team
+
+- On a server, others see a workspace that you show them only if they can read all of
+  its repositories, for example at GitHub. Until now, every member of the organization saw
+  the titles, the pull requests and the messages of its tasks. The owners of the
+  organization are no exception.
+
+- Comments on specs go to those who can read the repository. A folder with the address of
+  the repository was enough until now.
+
+- To know this, Wallfacer asks the hosts of your repositories with your git credentials,
+  when it connects to a server and once an hour. If a host refuses, the line under a spec
+  says so.
+
+- **Update the server and the computers of all members.** An updated server sends no
+  comments to a computer with v0.8.0 or older. The person at that computer sees only their
+  own work there, and the others do not see it.
+
 ### Models
 
 - You choose a model, and Wallfacer finds the program on your computer that runs it.

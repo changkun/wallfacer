@@ -31,7 +31,7 @@ The gear beside a workspace in the menu opens its settings. Every change is save
 | **Tests at the same time** | The same for tests. |
 | **Turns without you** | How often in a row a task goes on because another task has written to it. Then it waits for you. Without a number it is 5; 0 is no limit. See [Messages between tasks](board.md#messages-between-tasks). |
 | **Agents know the notes** | Whether the agents of its tasks and chats are told where its [notes](notes.md) are. |
-| **Show it to …** | Whether the members of your organization see what goes on here. It is there once the computer is [connected to a server](plan.md#connecting-to-a-server), and off at first. See [Showing it to others](#showing-it-to-others). |
+| **Show it to …** | Whether the members of your organization who can read its repositories see what goes on here. It is there once the computer is [connected to a server](plan.md#connecting-to-a-server), and off at first. See [Showing it to others](#showing-it-to-others). |
 | **Folders** | Add folders, with the folder window or by their path, or remove them. The tasks stay, whatever you change. |
 | **How the app starts** | The commands that a [preview](preview.md) of a task runs. |
 | **Shipping** | How accepted work gets onto its branch and to the people who use it. See [Shipping](shipping.md). |
@@ -42,6 +42,13 @@ A workspace that says **needs a folder** was found in the stored data of an olde
 ## Showing it to others
 
 People who are connected to the same [Wallfacer server](plan.md#connecting-to-a-server) can see what the others work on. Each decides this for each workspace: in its settings, switch **Show it to …** on.
+
+Only members who can read all of its repositories at their host, such as GitHub, see the workspace. The others do not see it and are not told of it, and this includes the owners of the organization. If you do not see a workspace that you expect:
+
+- Each of its repositories has to be in a workspace of your own. Wallfacer asks the host about those, with your git credentials, when it connects and once an hour. If `git fetch` works in the folder, the host lets you read it.
+- Your computer has to be connected to the server, or was in the last 24 hours.
+- The folders of both of you need the same address of the repository. SSH and HTTPS are the same, but an address with an SSH alias, such as `git@github-work:acme/shop.git`, counts as another repository.
+- A workspace with a folder that has no address at a host is seen by nobody but its owner.
 
 The server then has the workspace on the page of the organization, under **Board**. That page has the columns of your own board, with the tasks of everybody who shows theirs, and changes as the work does. It can be narrowed to one person or one workspace.
 

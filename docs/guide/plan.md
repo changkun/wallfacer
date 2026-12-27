@@ -117,7 +117,7 @@ Select some text of a spec and press **Comment**. A comment belongs to the lines
 
 The line under the text of a spec says when something is missing for them, and turns them on when they are off. When the lines of a comment are no longer in your copy of the spec, **Review** under the text lists it, to be resolved or filed away.
 
-Comments are not kept in the repository. A Wallfacer server passes them on to everybody in your organization on it who works on the same repository, that is, whose folder has the same git remote. There is no public server, so somebody in your team has to [run one](#running-a-server).
+Comments are not kept in the repository. A Wallfacer server passes them on to everybody in your organization on it who works on the same repository, that is, who has a folder with the same git remote and can read the repository at its host. There is no public server, so somebody in your team has to [run one](#running-a-server).
 
 ### Connecting to a server
 
@@ -129,7 +129,7 @@ wallfacer auth login --server https://wallfacer.example.com
 
 It opens a page of the server. Sign in there, check that the page shows the same code as the terminal, choose the organization to work for, and press **Connect**. A Wallfacer that is already running takes the connection up within a few seconds, and nobody has to sign in to the console for it.
 
-The server learns the name of your computer, its version of Wallfacer and the git remotes of your workspaces. It gets your comments with the text of the spec that they are about, but no code and no paths of your computer. Of your tasks it gets something only from the workspaces that you [show to the others](workspaces.md#showing-it-to-others).
+The server learns the name of your computer, its version of Wallfacer and the addresses of those repositories in your workspaces that you can read at their host. To find these, Wallfacer runs `git ls-remote` with your git credentials when it connects, and once an hour. It gets your comments with the text of the spec that they are about, but no code and no paths of your computer. Of your tasks it gets something only from the workspaces that you [show to the others](workspaces.md#showing-it-to-others).
 
 `wallfacer auth whoami` says which server the computer is connected to and as whom, and `wallfacer auth logout` disconnects it. You can also disconnect a computer in the browser, on the server under **Account → Computers**. When you leave an organization, your computers that work for it are disconnected.
 
@@ -152,9 +152,11 @@ wallfacer web -addr :8080
 
 Put the server behind a proxy that adds HTTPS and lets WebSocket connections through.
 
+When you update the server, update the computers as well. One with v0.8.0 or older gets no comments from a newer server.
+
 On the server, everybody who signs in has an organization of their own. To work together, one of you opens the menu at the top right, chooses **New organization…**, and creates a link for each of the others under **Invitations**. A link lets one person join, within seven days. Owners can also change the role of members and remove them.
 
-The page of the organization has two tabs. **Board** shows what everybody works on who [shows their workspaces](workspaces.md#showing-it-to-others), and names those whose computer is not connected. **Members** has the people and the invitations.
+The page of the organization has two tabs. **Board** shows the workspaces that others [show](workspaces.md#showing-it-to-others) and whose code you can read, and names those whose computer is not connected. **Members** has the people and the invitations.
 
 ### With an account at latere.ai
 

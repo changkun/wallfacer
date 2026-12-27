@@ -16,7 +16,7 @@ affects:
   - docs/guide/
 effort: large
 created: 2026-12-25
-updated: 2026-12-26
+updated: 2026-12-27
 author: changkun
 dispatched_task_id: null
 ---
@@ -28,6 +28,9 @@ on the server, live from the computers of its members.
 
 Step 6 of [Local Edge and Server](../local-edge-and-server.md). It settles that spec's
 question 1 as suggested there: the truth about a task is on the edge that runs it.
+
+A team is to have [one board that it shares](shared-board.md) instead. This page stays until that is
+built.
 
 ## Problem
 
@@ -61,6 +64,12 @@ keeps to whom it is shown, and one that the computer joins later sees nothing. T
 a computer is told the ID of its organization when it joins, which stays when an owner
 gives the organization another name.
 
+**Only who can read the code sees it.** A workspace is there for the members who can read each of
+its repositories, and for nobody else, the owners of the organization included. How that is known is in
+[Access follows the repository](shared-board.md#access-follows-the-repository), of which the first
+way is in use. A workspace with a folder that has no address at a host is seen by its own
+person only, since nobody else can be asked about it.
+
 **The server keeps nothing.** It holds what a connected computer has sent last, in memory.
 When the computer disconnects, its part is gone, and the page says whose computers it has
 no word from. There is no table, no history and nothing to back up, and a person who
@@ -80,7 +89,8 @@ also be wrong in the one thing that the page is for: what goes on now.
 | Pull requests | their addresses | The way to the work itself, for those whom the host lets in |
 | What people said about it | the last 20 messages | See [below](#writing-to-a-person-about-a-task) |
 
-Of the workspace its name goes along, and nothing of its folders. Prompts, results,
+Of the workspace its name goes along and the addresses of its repositories, which the server uses and
+does not show, and nothing of its folders. Prompts, results,
 output, branches, costs and the reasons of failures stay. The
 [data boundary](../data-boundary-enforcement.md) holds.
 
@@ -104,7 +114,9 @@ type SharedWork struct {
 	Workspace string       `json:"workspace"` // its ID, the same for as long as it exists
 	Name      string       `json:"name"`
 	Shown     bool         `json:"shown"` // false takes it off the board
-	Tasks     []SharedTask `json:"tasks"`
+	// Repositories are all of them, or none when a folder has no address at a host.
+	Repositories []string     `json:"repositories"`
+	Tasks        []SharedTask `json:"tasks"`
 }
 ```
 
@@ -164,7 +176,7 @@ though: an owner who changes the program can show words that nobody wrote.
 
 - Up to about 50 members, 100 workspaces and some thousand tasks at a time in an
   organization: about one megabyte in the memory of the server.
-- Members may know from each other what they work on, once they show it.
+- Members who can read the same code may know from each other what they work on, once they show it.
 
 ## Constraints
 
@@ -187,6 +199,8 @@ though: an owner who changes the program can show words that nobody wrote.
 - What crosses the connection has the fields above and no others: a task with something
   in each of its fields is shared, and the frame is searched for all that must not be there.
 - Off, nothing is sent; switched off, the workspace leaves the page of others at once.
+- A member who cannot read one of the repositories of a workspace neither sees it nor can write about its
+  tasks, and is told nothing of it.
 - Two organizations at one server do not see each other, and neither does somebody who
   was removed, at most 15 seconds later.
 - A computer that disconnects takes its part with it, and one that comes back brings it.

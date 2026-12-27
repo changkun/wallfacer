@@ -13,7 +13,7 @@ affects:
   - frontend/src/board/
 effort: xlarge
 created: 2026-06-14
-updated: 2026-12-25
+updated: 2026-12-27
 author: changkun
 dispatched_task_id: null
 ---
@@ -99,8 +99,8 @@ First frame after the handshake is the **manifest** (instance to coordinator):
   "instance_id": "inst_<persisted>",// stable per data-dir, survives restart
   "host_label": "changkun-mbp",     // planned: label for the instance picker
   "version": "wallfacer/<semver>",
-  "workspaces": [                    // cross-machine identities served now
-    {"remote": "github.com/latere-ai/wallfacer", "local_key": "<GroupKey>"}
+  "workspaces": [                    // the repositories that the person can read now
+    {"remote": "github.com/latere-ai/wallfacer", "readable": true}
   ],
   "capabilities": ["presence", "focus", "projection", "remote-control", "comments"]
 }
@@ -108,11 +108,11 @@ First frame after the handshake is the **manifest** (instance to coordinator):
 
 The principal and the org are not in it: the coordinator takes them from the
 validated token. `workspaces[].remote` is the **canonical git remote URL**
-(cross-machine join key, below). `local_key` is planned: the per-machine
-`GroupKey` (`internal/workspace/groups.go`), sent for the instance's own routing
-only; the coordinator never joins on it. `capabilities` lets later children
-negotiate without a protocol bump; it holds `comments` today. The manifest is re-sent on any workspace-set change
-(workspace switch) so the registry tracks what each instance currently serves.
+(cross-machine join key, below), and `readable` says that its host lets the person
+read it ([Access follows the repository](../../local-edge-and-server/shared-board.md#access-follows-the-repository)).
+`capabilities` lets later children
+negotiate without a protocol bump; it holds `comments` today. The manifest is re-sent when
+the repositories in it change.
 
 ### Heartbeat / liveness
 
@@ -275,8 +275,7 @@ connection, the one channel by which a local instance phones home.
 - **Allow-list as the boundary.** Only the enumerated presence fields (sub, host
   label, focus/typing anchors, capability list, workspace remote URLs) cross the
   WSS. Source, diffs, agent output, secrets, env vars, and **local repo paths**
-  never do. The allow-list has a regression test. The manifest's `local_key` is the one local-derived value sent, and
-  it is an opaque hash, not a path.
+  never do. The allow-list has a regression test.
 
 ## Non-goals
 
