@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -103,4 +104,75 @@ func TestPull_NamesTheIssueThatItCloses(t *testing.T) {
 	if said := git(t, h.origins[repo], "log", "-1", "--format=%B", got.BranchName); strings.Contains(said, closing) {
 		t.Errorf("the commit says it as well, %q", said)
 	}
+}
+
+// An issue whose tracker does not read the commits is closed when others have the work on the
+// default branch, whichever way it went.
+func TestLanding_IsOnTheDefaultBranches(t *testing.T) {
+	t.Parallel()
+	is := func(t *testing.T, task *store.Task, want bool, when string) {
+		t.Helper()
+		if got := shipping.IsOnDefaultBranches(t.Context(), task); got != want {
+			t.Errorf("%s, others have it: %v", when, got)
+		}
+	}
+	t.Run("by a push", func(t *testing.T) {
+		t.Parallel()
+		repo := runner.NewRepo(t)
+		b, _ := onHost(t, push, nil, repo)
+		task := b.addWork("work.txt", "work")
+		is(t, task, false, "before it lands")
+		is(t, b.land(task), true, "after the push")
+	})
+	t.Run("by a pull request", func(t *testing.T) {
+		t.Parallel()
+		repo, unchanged := runner.NewRepo(t), runner.NewRepo(t)
+		b, h := onHost(t, pull, nil, repo, unchanged)
+		task := b.land(b.addWork("work.txt", "work"))
+		is(t, task, false, "while the pull request is open")
+		h.merge(1, "squash")
+		task = b.decided(task)
+		wantDone(t, task)
+		is(t, task, true, "after the merge")
+	})
+	t.Run("on this computer", func(t *testing.T) {
+		t.Parallel()
+		repo := runner.NewRepo(t)
+		b, _ := onHost(t, shipchoice.Shipping{Land: shipchoice.LandHere}, nil, repo)
+		task := b.land(b.addWork("work.txt", "work"))
+		wantDone(t, task)
+		is(t, task, false, "before the branch is pushed")
+		git(t, repo, "push", "-q", "origin", "main")
+		is(t, task, true, "after the branch was pushed")
+	})
+	t.Run("on another branch", func(t *testing.T) {
+		t.Parallel()
+		repo := runner.NewRepo(t)
+		b, _ := onHost(t, push, nil, repo)
+		git(t, repo, "checkout", "-q", "-b", "release")
+		git(t, repo, "push", "-q", "-u", "origin", "release")
+		task := b.land(b.addWork("work.txt", "work"))
+		wantDone(t, task)
+		is(t, task, false, "on the branch of a release")
+	})
+	t.Run("in several repositories", func(t *testing.T) {
+		t.Parallel()
+		one, two := runner.NewRepo(t), runner.NewRepo(t)
+		b, _ := onHost(t, shipchoice.Shipping{Land: shipchoice.LandHere}, nil, one, two)
+		task := b.addWork("work.txt", "work")
+		commit(t, task.WorktreePaths[two], "work.txt", "work")
+		task = b.land(task)
+		git(t, one, "push", "-q", "origin", "main")
+		is(t, task, false, "with one of the branches pushed")
+		git(t, two, "push", "-q", "origin", "main")
+		is(t, task, true, "with both of them pushed")
+	})
+	t.Run("without a remote", func(t *testing.T) {
+		t.Parallel()
+		repo := runner.NewRepo(t)
+		b := serverIn(t, shipsFrom(t, shipchoice.Shipping{Land: shipchoice.LandHere}, repo), nil)
+		task := b.land(b.addWork("work.txt", "work"))
+		wantDone(t, task)
+		is(t, task, false, "in a repository without a remote")
+	})
 }

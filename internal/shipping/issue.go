@@ -4,9 +4,11 @@
 package shipping
 
 import (
+	"context"
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -21,4 +23,19 @@ func Closing(task *store.Task, repo github.Repo, folder, branch string) string {
 		return ""
 	}
 	return "Closes " + about.Source + "#" + about.ID
+}
+
+// IsOnDefaultBranches reports whether others have all the work of a task that has landed, on
+// the default branch of each repository. An issue whose tracker does not read the commits is
+// closed then. Work that has landed on another branch leaves it open for good, as on GitHub,
+// and so does a repository without a remote. What git cannot answer counts as not yet.
+func IsOnDefaultBranches(ctx context.Context, task *store.Task) bool {
+	landed := task.LandedCommits()
+	for folder, commit := range landed {
+		branch := BranchOf(folder)
+		if gitbranch.Upstream(ctx, folder, task.Targets[folder]) != branch || !isAncestor(ctx, folder, commit, gitbranch.Remote(branch)) {
+			return false
+		}
+	}
+	return len(landed) > 0
 }

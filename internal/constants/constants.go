@@ -47,6 +47,10 @@ const TeamBoardInterval = time.Minute
 // work of its tasks. Whoever looks at the shipping page asks more often.
 const HostInterval = 2 * time.Minute
 
+// IssueInterval is how often it is looked whether work has landed whose issue has to be
+// closed, also after its tracker could not be asked.
+const IssueInterval = time.Minute
+
 // ProductionInterval is how often it is looked whether a source of errors in production has
 // to be asked again. How old an answer may be depends on what has happened.
 const ProductionInterval = time.Minute

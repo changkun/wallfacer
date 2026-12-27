@@ -1199,6 +1199,19 @@ export interface IssueNote {
   task: ShippingTask | null;
 }
 
+/**
+ * IssueOutcome is what became of an issue that Wallfacer had to close itself. One whose
+ * tracker reads the commits has none.
+ */
+export interface IssueOutcome {
+  at: string;
+  /**
+   * Problem is why the issue stays open, as a sentence for the person, and empty when it is
+   * closed.
+   */
+  problem?: string;
+}
+
 /** issueText is what a task for an issue begins with. */
 export interface IssueText {
   about: TaskAbout;
@@ -3523,6 +3536,11 @@ export interface Task {
   from_chat?: ChatOrigin;
   /** About is what outside of this computer the task is for, or nil. */
   about?: TaskAbout;
+  /**
+   * IssueOutcome is what became of the issue in it after the last landing of the work, or
+   * nil while Wallfacer has done nothing about it.
+   */
+  issue_outcome?: IssueOutcome;
   /**
    * DependsOn lists UUIDs of tasks whose work must all have landed
    * before this task is eligible for auto-promotion.

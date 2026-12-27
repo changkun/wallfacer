@@ -94,6 +94,10 @@ func deepCloneTask(t *Task) Task {
 		about := *t.About
 		cp.About = &about
 	}
+	if t.IssueOutcome != nil {
+		issueOutcome := *t.IssueOutcome
+		cp.IssueOutcome = &issueOutcome
+	}
 	if t.ScheduledAt != nil {
 		scheduledAt := *t.ScheduledAt
 		cp.ScheduledAt = &scheduledAt

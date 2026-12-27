@@ -278,6 +278,7 @@ func (r *stubRunner) started() int { return len(r.RunCalls()) + len(r.Landing())
 // api is a server without a network: a handler behind the real router, a store
 // that can be made to fail and a runner that starts nothing.
 type api struct {
+	stop func() // ends the automation, nil while there is none
 	h    *handler.Handler
 	mux  http.Handler
 	s    *store.Store
@@ -335,17 +336,27 @@ func newManagedAPI(t *testing.T, folders ...string) *api {
 	}
 	ws, err := a.m.Create("", folders, nil)
 	must(t, err)
-	opened, leave, err := a.m.Open(ws.ID)
+	a.ws = ws.ID
+	a.openStore(t)
+	return a
+}
+
+// openStore lets the test read and change the tasks of the workspace themselves.
+func (a *api) openStore(t *testing.T) {
+	t.Helper()
+	opened, leave, err := a.m.Open(a.ws)
 	must(t, err)
 	t.Cleanup(leave)
-	a.ws, a.s = ws.ID, opened.Store
-	return a
+	a.s = opened.Store
 }
 
 // restart stops a server of newManagedAPI and starts another one that finds what
 // the first has left.
 func (a *api) restart(t *testing.T) *api {
 	t.Helper()
+	if a.stop != nil {
+		a.stop()
+	}
 	a.h.Close()
 	a.settle(t)
 	next := &api{r: newStubRunner(), config: a.config, user: a.user, ws: a.ws}
@@ -358,6 +369,7 @@ func (a *api) automate(t *testing.T) {
 	t.Helper()
 	ctx, stop := context.WithCancel(context.Background())
 	t.Cleanup(stop) // before the work in the background is waited for
+	a.stop = stop
 	a.h.StartAutomation(ctx)
 }
 

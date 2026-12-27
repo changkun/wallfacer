@@ -232,6 +232,7 @@ func TestBoards_IdleOnesClose(t *testing.T) {
 		a := newManagedAPI(t)
 		create := func(name string) *api { return a.in(a.createWorkspace(t, name, t.TempDir())) }
 		idle, looked, switched, scheduled, working := create("idle"), create("looked at"), create("with a switch"), create("with a routine"), create("with a task")
+		closing := create("with an issue to close")
 		a.automate(t)
 		id := idle.createTask(t, "later")
 		tab := looked.connect(t, "", "")
@@ -239,9 +240,15 @@ func TestBoards_IdleOnesClose(t *testing.T) {
 		wantReply(t, scheduled.do(http.MethodPost, "/routines", `{"prompt":"check links","interval_minutes":6000}`), http.StatusCreated, "")
 		wantReply(t, working.patch(working.createTask(t, "now"), `{"status":"in_progress"}`), http.StatusOK, "")
 
+		opened, leave, err := a.m.Open(closing.ws)
+		must(t, err)
+		closing.s = opened.Store
+		closing.landed(t, inLinear("ENG-7"), closing.folders(t)[0], "main", "c1")
+		leave()
+
 		time.Sleep(3 * constants.BoardIdleTimeout)
 		open := a.openWorkspaces()
-		for _, busy := range []*api{looked, switched, scheduled, working} {
+		for _, busy := range []*api{looked, switched, scheduled, working, closing} {
 			if !slices.Contains(open, busy.ws) {
 				t.Errorf("the workspace %s has closed though it is in use", busy.ws)
 			}
@@ -253,6 +260,10 @@ func TestBoards_IdleOnesClose(t *testing.T) {
 		time.Sleep(3 * constants.BoardIdleTimeout)
 		if slices.Contains(a.openWorkspaces(), looked.ws) {
 			t.Error("a workspace is still open after its last tab was closed")
+		}
+		time.Sleep(24 * time.Hour)
+		if slices.Contains(a.openWorkspaces(), closing.ws) {
+			t.Error("a workspace is still open a day after its work has landed")
 		}
 		wantReply(t, idle.get(id, ""), http.StatusOK, `"prompt":"later"`)
 	})

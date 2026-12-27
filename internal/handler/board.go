@@ -207,6 +207,7 @@ func (b *Board) automate() {
 		b.StartAutoSubmitter(ctx)
 		b.StartAutoReview(ctx)
 		b.startHostWatcher(ctx)
+		b.startIssueWatcher(ctx)
 		b.startPostman(ctx)
 		b.startNeedsWatcher(ctx)
 		b.startProductionWatcher(ctx)
@@ -217,8 +218,8 @@ func (b *Board) automate() {
 // switch that is on, a routine that has a next time, a task that starts at a date, or
 // one that is at work or waits for a person, whose number stands next to the name of the
 // workspace, or others who see it or work on the same board. Work that has just landed
-// counts too while the person wants to know whether the branch fails. Work in the
-// background is a use of the board and no matter of this.
+// counts too while the person wants to know whether the branch fails, or its issue is still
+// to be closed. Work in the background is a use of the board and no matter of this.
 func (b *Board) busy() bool {
 	if b.AutoimplementEnabled() || b.AutotestEnabled() || b.AutosubmitEnabled() || b.AutosyncEnabled() || b.ReviewEnabled() || b.repairsItself() || b.revisesItself() {
 		return true
@@ -228,9 +229,9 @@ func (b *Board) busy() bool {
 		return true
 	}
 	follows := b.followsFailures()
-	return slices.ContainsFunc(b.store.ListTasks(b.open, follows), func(t store.Task) bool {
+	return slices.ContainsFunc(b.store.ListTasks(b.open, true), func(t store.Task) bool {
 		switch {
-		case follows && hasJustLanded(&t):
+		case follows && hasJustLanded(&t), waitsForIssue(&t):
 			return true
 		case t.Archived:
 			return false

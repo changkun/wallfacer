@@ -3,7 +3,13 @@
 
 package store
 
-import "cmp"
+import (
+	"cmp"
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+)
 
 // AboutKind is what sort of thing a task is for.
 //
@@ -28,6 +34,10 @@ const (
 	// TrackerLinear has issues in teams.
 	TrackerLinear Tracker = "linear"
 )
+
+// ReadsCommits reports whether the tracker closes an issue by itself once a commit that says
+// so is on the default branch.
+func (t Tracker) ReadsCommits() bool { return t == TrackerGitHub }
 
 // About names something outside of this computer that a task is for, so that what becomes
 // of the task can be shown where the thing is.
@@ -58,4 +68,33 @@ func (a *About) KeptIn() Tracker {
 		return ""
 	}
 	return cmp.Or(a.Tracker, TrackerGitHub)
+}
+
+// IssueOutcome is what became of an issue that Wallfacer had to close itself. One whose
+// tracker reads the commits has none.
+//
+//ts:export
+type IssueOutcome struct {
+	At time.Time `json:"at"`
+	// Problem is why the issue stays open, as a sentence for the person, and empty when it is
+	// closed.
+	Problem string `json:"problem,omitzero"`
+}
+
+// LeavesIssueOpen reports whether the work of a task has landed and Wallfacer has still to
+// close its issue.
+func (t *Task) LeavesIssueOpen() bool {
+	kept := t.About.KeptIn()
+	return kept != "" && !kept.ReadsCommits() && t.About.Closes && t.Status == TaskStatusDone && len(t.Merges) > 0 && t.IssueOutcome == nil
+}
+
+// SetIssueOutcome stores what became of the issue of a task after so many landings. A task
+// that goes on since then gets none, because its next landing has one of its own.
+func (s *Store) SetIssueOutcome(_ context.Context, id uuid.UUID, landings int, o IssueOutcome) error {
+	return s.mutateTask(id, func(t *Task) error {
+		if t.LeavesIssueOpen() && len(t.Merges) == landings {
+			t.IssueOutcome = &o
+		}
+		return nil
+	})
 }

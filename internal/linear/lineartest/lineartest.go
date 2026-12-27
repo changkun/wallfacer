@@ -96,6 +96,13 @@ func (s *Server) Set(issues ...Issue) {
 	s.issues = issues
 }
 
+// Add gives the server one more issue.
+func (s *Server) Add(issue Issue) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.issues = append(s.issues, issue)
+}
+
 // Refuse has the server refuse a question, by the name of its first field or by "" for each
 // of them, until the refusal is the zero one.
 func (s *Server) Refuse(field string, how Refusal) {

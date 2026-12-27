@@ -439,6 +439,9 @@ type Task struct {
 
 	// About is what outside of this computer the task is for, or nil.
 	About *About `json:"about,omitzero"`
+	// IssueOutcome is what became of the issue in it after the last landing of the work, or
+	// nil while Wallfacer has done nothing about it.
+	IssueOutcome *IssueOutcome `json:"issue_outcome,omitzero"`
 
 	// DependsOn lists UUIDs of tasks whose work must all have landed
 	// before this task is eligible for auto-promotion.
