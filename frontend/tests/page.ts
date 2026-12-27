@@ -2,7 +2,7 @@
 // router, and the document. Everything is taken down after the test.
 import { EditorView } from '@codemirror/view';
 import { createHead } from '@unhead/vue/client';
-import { afterEach, vi } from 'vitest';
+import { afterEach, expect, vi } from 'vitest';
 import { createApp, h, nextTick, type App, type Component } from 'vue';
 import { createPinia, disposePinia, setActivePinia, type Pinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
@@ -162,6 +162,8 @@ export class FakeSocket {
 }
 
 let apps: App[] = [];
+/** What Vue warned about, such as a class that a component drops. The screen may look right in a test all the same. */
+let warnings: string[] = [];
 let pinias: Pinia[] = [];
 
 /** Fresh stores, and the workspace "one" open; call it before a test fills one. */
@@ -186,6 +188,7 @@ export async function show(component: Component, options: { pinia: ReturnType<ty
   await router.push(options.at ?? '/board');
   const host = document.body.appendChild(document.createElement('div'));
   const app = createApp({ render: () => h(component, options.props) });
+  app.config.warnHandler = (warning, _instance, trace) => { warnings.push(`${warning}${trace}`); };
   app.use(options.pinia);
   app.use(router);
   app.use(createHead());
@@ -269,4 +272,7 @@ afterEach(() => {
   document.body.innerHTML = '';
   localStorage.clear();
   vi.unstubAllGlobals();
+  const found = warnings;
+  warnings = [];
+  expect(found).toEqual([]);
 });

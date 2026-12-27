@@ -40,16 +40,16 @@ function choose({ key }: ModelRow) {
 <template>
   <span ref="anchor" class="model-field" :class="{ small }">
     <SelectButton :text="shown" :small="small" :open="open" :title="model || undefined" :aria-label="label" :disabled="disabled" @click="open = !open" @keydown.down.prevent="open = true" />
+    <SearchList v-model:open="open" v-model:words="words" :anchor="anchor" :items="rows" label="Find a model, or enter its name" placeholder="Find a model, or enter its name" list-label="Models" @choose="choose">
+      <template #row="{ item }">
+        <span class="model-row">
+          <span class="model-row__name">{{ item.label }} <span v-if="item.account" class="model-row__quiet">{{ item.account }}</span></span>
+          <span v-if="item.hint" class="model-row__quiet">{{ item.hint }}</span>
+        </span>
+        <AppIcon v-if="item.key === model" name="check" :size="14" />
+      </template>
+    </SearchList>
   </span>
-  <SearchList v-model:open="open" v-model:words="words" :anchor="anchor" :items="rows" label="Find a model, or enter its name" placeholder="Find a model, or enter its name" list-label="Models" @choose="choose">
-    <template #row="{ item }">
-      <span class="model-row">
-        <span class="model-row__name">{{ item.label }} <span v-if="item.account" class="model-row__quiet">{{ item.account }}</span></span>
-        <span v-if="item.hint" class="model-row__quiet">{{ item.hint }}</span>
-      </span>
-      <AppIcon v-if="item.key === model" name="check" :size="14" />
-    </template>
-  </SearchList>
 </template>
 
 <style scoped>
