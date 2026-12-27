@@ -27,6 +27,8 @@ var (
 		"Only the owner of the board can do this.")
 	failBoardFull = failure.New(http.StatusConflict, "board_full",
 		"This is full, so nothing can be added.")
+	failBoardNoRoom = failure.New(http.StatusConflict, "board_files_full",
+		"The files on this board take up all the room there is. Remove some from other tasks first.")
 	failTaskText = failure.New(http.StatusBadRequest, "task_text_invalid",
 		"Write what is to be done, in at most 50,000 characters. A title has at most 200, a tag at most 50.")
 	failTaskTaken = failure.New(http.StatusConflict, "task_taken",
@@ -62,6 +64,7 @@ var boardReasons = []reason{
 	{boards.ErrMessage, failRemark},
 	{boards.ErrNotOwner, failBoardOwner},
 	{boards.ErrTooMany, failBoardFull},
+	{boards.ErrNoRoom, failBoardNoRoom},
 	{boards.ErrTaken, failTaskTaken},
 	{boards.ErrNotYours, failTaskNotYours},
 	{boards.ErrAtWork, failTaskAtWork},

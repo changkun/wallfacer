@@ -34,6 +34,7 @@ var (
 	ErrMessage   = errors.New("the message is missing or too long")
 	ErrNotOwner  = errors.New("only the owner of the board may do this")
 	ErrTooMany   = errors.New("there are too many")
+	ErrNoRoom    = errors.New("the files take up all the room of the board")
 	ErrTaken     = errors.New("the task has an owner")
 	ErrNotYours  = errors.New("the task has another owner")
 	ErrAtWork    = errors.New("the task has begun or is over")

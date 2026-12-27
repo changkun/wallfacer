@@ -71,7 +71,7 @@ func (b *Boards) KeepFile(ctx context.Context, c Caller, board string, id uuid.U
 			together += f.Size
 		}
 		if together > mostBytes {
-			return ErrTooMany
+			return ErrNoRoom
 		}
 		return files.Put(ctx, t, file{
 			ID: fileID(board, id.String()), Board: board, File: id.String(), Name: about.Name, Size: about.Size, Type: about.Type, Since: t.now, Content: content,

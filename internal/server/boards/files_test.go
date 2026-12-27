@@ -155,6 +155,6 @@ func TestABoardHasRoomForSoManyFiles(t *testing.T) {
 	for range (1 << 30) / attachment.MostBytes {
 		b.ok(add(content))
 	}
-	b.is(add(content), boards.ErrTooMany)
+	b.is(add(content), boards.ErrNoRoom)
 	b.ok(add([]byte("x")))
 }
