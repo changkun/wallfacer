@@ -39,9 +39,7 @@ type Handler struct {
 	// for; see goBackground.
 	background trackedwg.WaitGroup
 
-	// commentRelay is the instance side of the spec-comment relay (cache + SSE
-	// fan-out + forward-up). Nil until SetCommentRelay; the comment endpoints
-	// then report coordination unavailable.
+	// commentRelay has the comments on specs that a team shares.
 	commentRelay *CommentRelay
 	// verifier drives adversarial post-run verification (review). It is set
 	// once in NewHandler and never mutated; ReviewEnabled() is the runtime gate.
@@ -106,6 +104,7 @@ func NewHandler(workspaces *workspace.Manager, r runner.Interface, configDir str
 		workspace:          workspaces,
 		boards:             newBoards(),
 		runner:             r,
+		commentRelay:       NewCommentRelay(),
 		host:               noHost{},
 		configDir:          configDir,
 		retentionDays:      constants.DefaultTombstoneRetentionDays,

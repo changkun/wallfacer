@@ -222,7 +222,7 @@ func TestFolder_AnAgentIsLost(t *testing.T) {
 	want(t, f, lost.ID, comments.Open)
 	want(t, f, there.ID, comments.Given)
 	want(t, f, never.ID, comments.Open)
-	if again := must(f.Threads())(t)[0]; again.Sent != 2 || again.Chat != "" {
+	if again := must(f.Threads())(t)[0]; again.Had() != 1 || again.Chat != "" {
 		t.Errorf("the thread that is free is %+v", again)
 	}
 	before := told

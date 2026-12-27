@@ -82,8 +82,18 @@ func repositoryAt(folder string) string {
 	return root
 }
 
-// HasCommentServer reports whether there is a comment server.
-func (e *Edge) HasCommentServer() bool { return e.sharing.HasServer() }
+// SharesComments reports whether what people say about specs goes to the server of their team.
+func (e *Edge) SharesComments() bool {
+	t := e.sharing
+	// With a connection somebody is signed in, and to ask that can cost a request.
+	return t.HasServer() && t.OptedIn() && (t.Connected() || t.SignedIn())
+}
+
+// Member is the ID of the person at the server that this computer has joined, or empty.
+func (e *Edge) Member() string {
+	joined, _ := e.sharing.Joined()
+	return joined.PersonID
+}
 
 // CannotRead reports whether the host of a repository did not let the person read it.
 func (e *Edge) CannotRead(repo string) bool { return e.sharing.reads.refused(repo) }

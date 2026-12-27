@@ -23,6 +23,7 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
 // slowAgent answers a message when the test says so. What it is asked is in the
@@ -78,23 +79,34 @@ type waitingChats struct {
 	h         *Board
 	session   *agentsession.Runtime
 	agent     *slowAgent
+	joins     func(*Handler) // connects it to a team, before the board opens
 }
 
 func newWaitingChats(t *testing.T) *waitingChats {
+	t.Helper()
+	c := newWaitingChatsOf(t, nil)
+	c.start()
+	return c
+}
+
+// newWaitingChatsOf does not start it yet.
+func newWaitingChatsOf(t *testing.T, joins func(*Handler)) *waitingChats {
 	t.Helper()
 	s, err := storetest.NewFileStore(t, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &waitingChats{t: t, configDir: t.TempDir(), folder: t.TempDir(), store: s}
-	c.start()
-	return c
+	return &waitingChats{t: t, configDir: t.TempDir(), folder: t.TempDir(), store: s, joins: joins}
 }
 
 // start starts the server on what is on disk.
 func (c *waitingChats) start() {
 	c.agent = &slowAgent{}
-	c.h = newHandler(c.t, c.store, &runnertest.MockRunner{Backend: c.agent}, c.configDir, []string{c.folder}, nil)
+	h := NewHandler(workspacetest.One(c.t, c.configDir, c.store, c.folder), &runnertest.MockRunner{Backend: c.agent}, c.configDir, nil)
+	if c.joins != nil {
+		c.joins(h)
+	}
+	c.h = openTestBoard(c.t, h, workspacetest.ID)
 	c.session = c.h.agentSession
 	c.t.Cleanup(c.stop)
 }

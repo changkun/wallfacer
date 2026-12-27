@@ -159,6 +159,7 @@ func (h *Handler) newBoard(id string, slot *boardSlot) (*Board, error) {
 	b.resumeSound()
 	b.readTeamBoard()
 	b.followTeam()
+	b.answerTeam()
 	return b, nil
 }
 

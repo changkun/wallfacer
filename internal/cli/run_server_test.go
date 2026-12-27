@@ -435,7 +435,7 @@ func TestCommand_RunUnknownPage(t *testing.T) {
 }
 
 // TestCommand_RunFeedbackWithoutAccount holds that a signed-out user of a local
-// run can answer a task, while the comments of other people stay closed.
+// run can answer a task.
 func TestCommand_RunFeedbackWithoutAccount(t *testing.T) {
 	ownSignIn(t)
 	s := startRun(t, t.TempDir(), edgetest.Docs())
@@ -444,9 +444,6 @@ func TestCommand_RunFeedbackWithoutAccount(t *testing.T) {
 	// The task is in the backlog, so the message waits for its first turn.
 	if resp, body := s.do(t, http.MethodPost, in+"/tasks/"+id+"/feedback", `{"message":"go on"}`); resp.StatusCode != http.StatusOK || !strings.Contains(body, `"waits"`) {
 		t.Errorf("feedback without an account = %d %q, want it to be accepted", resp.StatusCode, body)
-	}
-	if resp, body := s.do(t, http.MethodGet, in+"/spec-comments", ""); resp.StatusCode != http.StatusUnauthorized || !strings.Contains(body, "sign_in_required") {
-		t.Errorf("spec comments without an account = %d %q, want 401 sign_in_required", resp.StatusCode, body)
 	}
 }
 

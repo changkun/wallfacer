@@ -97,8 +97,7 @@ func loadOptIn(path, configured string) bool {
 // with a login and the user has not opted out: any of these can come while the
 // program runs. loop runs what works until ctx ends.
 func startCoordination(ctx context.Context, loop func(func(context.Context)), h *handler.Handler, configDir, version string, wsMgr *workspace.Manager, a account, member membership, settings serverSettings) *coordinationGate {
-	relay := handler.NewCommentRelay()
-	h.SetCommentRelay(relay)
+	relay := h.CommentRelay()
 	gate := &coordinationGate{
 		path: filepath.Join(configDir, "coordination-opt-in"),
 		servers: commentServers{

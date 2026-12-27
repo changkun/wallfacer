@@ -44,14 +44,12 @@ func TestRelayLiveChunks_KeepaliveBetweenLines(t *testing.T) {
 func TestStreams_SendHeartbeatsWhileIdle(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	h.SetCommentRelay(NewCommentRelay())
 	for path, serve := range map[string]http.HandlerFunc{
-		"/api/tasks/stream":         h.StreamTasks,
-		"/api/git/stream":           h.GitStatusStream,
-		"/api/specs/stream":         h.SpecTreeStream,
-		"/api/explorer/stream":      h.ExplorerStream,
-		"/api/spec-comments/stream": h.StreamSpecComments,
-		"/api/comments/stream":      h.StreamComments,
+		"/api/tasks/stream":    h.StreamTasks,
+		"/api/git/stream":      h.GitStatusStream,
+		"/api/specs/stream":    h.SpecTreeStream,
+		"/api/explorer/stream": h.ExplorerStream,
+		"/api/comments/stream": h.StreamComments,
 	} {
 		t.Run(path, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {

@@ -203,20 +203,13 @@ func TestReadable_ReachesTheServer(t *testing.T) {
 	if !slices.Equal(got, []string{"example.com/acme/app"}) {
 		t.Errorf("the server is told of %v", got)
 	}
-	for name, want := range map[string]string{"app": `"unreadable":[]`, "secret": `"unreadable":["example.com/acme/secret"]`} {
-		if w := s.ask(http.MethodGet, "/api/o/local/w/"+name+"/spec-comments"); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), want) {
+	for name, want := range map[string]string{"app": `{"threads":[]}`, "secret": `"unreadable":["example.com/acme/secret"]`} {
+		if w := s.ask(http.MethodGet, "/api/o/local/w/"+name+"/comments"); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), want) {
 			t.Errorf("of %s, the console is told %d %s, want %s", name, w.Code, w.Body, want)
 		}
 	}
-	comment := func(name string) int {
-		req := `{"op":"create","spec":"` + workspaceTestSpec + `","body":"Why?","start_line":1,"end_line":1}`
-		return s.send(http.MethodPost, "/api/o/local/w/"+name+"/spec-comments", req).Code
-	}
-	if code := comment("app"); code != http.StatusAccepted {
-		t.Errorf("a comment that others can read is answered with %d", code)
-	}
-	if code := comment("secret"); code != http.StatusServiceUnavailable {
-		t.Errorf("a comment that the server would drop is answered with %d", code)
+	if shared := comment(t, s, "secret", "Why?"); shared {
+		t.Error("a comment goes to a server that would drop it")
 	}
 }
 

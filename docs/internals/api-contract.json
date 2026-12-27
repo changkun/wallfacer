@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 267,
+  "route_count": 264,
   "routes": [
     {
       "method": "GET",
@@ -531,39 +531,11 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/o/{org}/w/{workspace}/spec-comments",
-      "name": "ListSpecComments",
-      "description": "List cloud-resident spec comment threads for the visible repos, each repositioned against the current spec body (orphaned flag set when the anchor is lost).",
-      "tags": [
-        "spec-comments"
-      ]
-    },
-    {
-      "method": "POST",
-      "pattern": "/api/o/{org}/w/{workspace}/spec-comments",
-      "name": "SubmitSpecComment",
-      "description": "Forward a spec-comment op (create/reply/resolve/reopen) up the coordination connection. The coordinator is authoritative and echoes the result back over the SSE stream.",
-      "tags": [
-        "spec-comments"
-      ]
-    },
-    {
-      "method": "GET",
-      "pattern": "/api/o/{org}/w/{workspace}/spec-comments/stream",
-      "name": "StreamSpecComments",
-      "description": "SSE stream of spec-comment events relayed from the coordinator (create/reply/resolve/reopen/sync).",
-      "tags": [
-        "spec-comments"
-      ],
-      "key_in_url": true
-    },
-    {
-      "method": "GET",
       "pattern": "/api/coordination/status",
       "name": "GetCoordinationStatus",
       "description": "Report what stands between this server and shared comments: state is no-server when this computer has joined none and WALLFACER_COORDINATION_URL is not set, signed-out, opted-out, connecting, unauthorized or connected.",
       "tags": [
-        "spec-comments"
+        "comments"
       ]
     },
     {
@@ -572,7 +544,7 @@
       "name": "SetCoordinationOptIn",
       "description": "Flip the coordination opt-in (the data-boundary gate). Body {enabled}.",
       "tags": [
-        "spec-comments"
+        "comments"
       ]
     },
     {

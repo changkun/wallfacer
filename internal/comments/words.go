@@ -32,12 +32,25 @@ func Place(t Thread, text string) Placed {
 	return Placed{Thread: t, At: at, Now: rawRange(bodyLines(text), at.From, at.To)}
 }
 
+// Below returns the thread where the text that it was looked for in begins after some lines.
+func (t Placed) Below(lines int) Placed {
+	if t.At.From > 0 {
+		t.At.From, t.At.To = t.At.From+lines, t.At.To+lines
+	}
+	return t
+}
+
 // Ask puts the threads of a message into words, with numbers from first on.
 func Ask(threads []Placed, first int) []Asked {
 	asked := make([]Asked, len(threads))
 	for i, t := range threads {
-		no := first + i
-		asked[i] = Asked{No: no, Thread: t.ID, Since: t.Sent, Words: fmt.Sprintf("**Comment %d** on %s\n\n%s", no, t.place(), t.conversation())}
+		no, upto := first+i, ""
+		for _, c := range t.Said {
+			if !c.Agent {
+				upto = c.ID
+			}
+		}
+		asked[i] = Asked{No: no, Thread: t.ID, Since: t.Sent, Upto: upto, Words: fmt.Sprintf("**Comment %d** on %s\n\n%s", no, t.place(), t.conversation())}
 	}
 	return asked
 }

@@ -54,12 +54,10 @@ func errorCode(mux http.Handler, method, target string) string {
 	return failure.Error.Code
 }
 
-// TestRoutes_WithoutFolderOrAccount asks for what needs an account or a
-// folder on a server that has neither, and for what needs none. The sign-in is
-// asked for before the folder.
-func TestRoutes_WithoutFolderOrAccount(t *testing.T) {
+// TestRoutes_WithoutFolder asks for what needs a folder on a server that has
+// none, and for what needs none.
+func TestRoutes_WithoutFolder(t *testing.T) {
 	needs := map[string]string{
-		"ListSpecComments": "sign_in_required", "SubmitSpecComment": "sign_in_required", "StreamSpecComments": "sign_in_required",
 		"CreateTask": "no_workspace", "BatchCreateTasks": "no_workspace", "CreateRoutine": "no_workspace", "TriggerRoutine": "no_workspace",
 		"SubmitFeedback": "no_workspace", "ResumeTask": "no_workspace", "SyncTask": "no_workspace", "TestTask": "no_workspace", "ReviewTask": "no_workspace",
 	}

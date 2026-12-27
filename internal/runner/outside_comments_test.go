@@ -158,7 +158,7 @@ func TestEdge_ATaskMadeOfComments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	asked := []comments.Asked{{No: 1, Thread: thread.ID}}
+	asked := []comments.Asked{{No: 1, Thread: thread.ID, Upto: thread.Said[0].ID}}
 	if err := b.store.Comments().Give(asked, "a1b2c3d4", ""); err != nil {
 		t.Fatal(err)
 	}

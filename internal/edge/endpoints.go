@@ -30,9 +30,6 @@ type endpoint struct {
 	// needsFolder refuses the request while the workspace has no folder: it makes
 	// work run in one.
 	needsFolder bool
-	// principal asks for a signed-in caller where a sign-in is configured, as
-	// requirePerson says.
-	principal bool
 	// superadmin asks for a platform administrator.
 	superadmin bool
 }
@@ -51,9 +48,6 @@ func (e *Edge) guarded(p endpoint) http.Handler {
 	next = limitBody(cmp.Or(p.bodyLimit, constants.BodyLimitDefault))(next)
 	if p.superadmin {
 		next = requireAdministrator(next)
-	}
-	if p.principal {
-		next = e.requirePerson(next)
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// The policy of the console allows the scripts of this server. A file
@@ -275,10 +269,6 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"ChangeComment":  {board: (*handler.Board).ChangeComment},
 		"SendComments":   {board: (*handler.Board).SendComments},
 		"StreamComments": {board: (*handler.Board).StreamComments},
-
-		"ListSpecComments":   {board: (*handler.Board).ListSpecComments, principal: true},
-		"SubmitSpecComment":  {board: (*handler.Board).SubmitSpecComment, principal: true},
-		"StreamSpecComments": {board: (*handler.Board).StreamSpecComments, principal: true},
 
 		// Agents catalog.
 		"ListAgents":  {serve: h.ListAgents},

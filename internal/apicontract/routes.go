@@ -363,30 +363,14 @@ var Routes = []Route{
 
 	// --- Spec comments (coordination plane) ---
 	{
-		Method: http.MethodGet, Pattern: InWorkspace + "/spec-comments", Name: "ListSpecComments",
-		Description: "List cloud-resident spec comment threads for the visible repos, each repositioned against the current spec body (orphaned flag set when the anchor is lost).",
-		Tags:        []string{"spec-comments"},
-	},
-	{
-		Method: http.MethodPost, Pattern: InWorkspace + "/spec-comments", Name: "SubmitSpecComment",
-		Description: "Forward a spec-comment op (create/reply/resolve/reopen) up the coordination connection. The coordinator is authoritative and echoes the result back over the SSE stream.",
-		Tags:        []string{"spec-comments"},
-	},
-	{
-		Method: http.MethodGet, Pattern: InWorkspace + "/spec-comments/stream", Name: "StreamSpecComments",
-		Description: "SSE stream of spec-comment events relayed from the coordinator (create/reply/resolve/reopen/sync).",
-		Tags:        []string{"spec-comments"},
-		KeyInURL:    true,
-	},
-	{
 		Method: http.MethodGet, Pattern: "/api/coordination/status", Name: "GetCoordinationStatus",
 		Description: "Report what stands between this server and shared comments: state is no-server when this computer has joined none and WALLFACER_COORDINATION_URL is not set, signed-out, opted-out, connecting, unauthorized or connected.",
-		Tags:        []string{"spec-comments"},
+		Tags:        []string{"comments"},
 	},
 	{
 		Method: http.MethodPost, Pattern: "/api/coordination/opt-in", Name: "SetCoordinationOptIn",
 		Description: "Flip the coordination opt-in (the data-boundary gate). Body {enabled}.",
-		Tags:        []string{"spec-comments"},
+		Tags:        []string{"comments"},
 	},
 
 	// --- Artifacts ---

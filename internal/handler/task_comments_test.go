@@ -172,7 +172,7 @@ func TestTaskComments_Refused(t *testing.T) {
 	t.Parallel()
 	a, id, _ := changedTask(t)
 	thread := a.comments(t, id, http.MethodPost, "", on{"path": "store.go", "from": 3, "to": 4, "lines": "func Get() error {\n\treturn err", "text": "Wrap it."})[0]
-	must(t, a.s.CommentsOn(id).Give([]comments.Asked{{No: 1, Thread: thread.ID}}, id.String(), ""))
+	must(t, a.s.CommentsOn(id).Give([]comments.Asked{{No: 1, Thread: thread.ID, Upto: thread.Said[0].ID}}, id.String(), ""))
 	for name, tt := range map[string]struct {
 		method, path, body string
 		code               int

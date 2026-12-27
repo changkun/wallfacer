@@ -49,35 +49,50 @@ type commentReceiver struct {
 
 // onFiles returns the comments on files of the workspace, for the person who asks.
 func (b *Board) onFiles(ctx context.Context) discussion {
-	folders := b.Folders()
+	folders, shared := b.Folders(), b.sharedComments(ctx)
+	if shared.me == "" && b.host.SignIn().Offered {
+		shared.repos = nil // they came with the last sign-in, and not for a browser that is signed out
+	}
 	names := repositoryNames(folders)
 	return discussion{
-		Folder: b.store.Comments(), folders: folders,
+		threads: shared, shared: shared.describe, folders: folders,
 		name: func(folder string) string {
 			if i := slices.Index(folders, folder); i >= 0 {
 				return names[i]
 			}
 			return filepath.Base(folder)
 		},
-		text:     func(folder, path string, _ bool) (string, bool) { return b.textOf(folder, path) },
+		text:     b.textOf,
 		writer:   func(folder, path string, at comments.Lines) string { return b.writerOf(ctx, folder, path, at) },
 		receiver: b.receiverOf(ctx),
 	}
 }
 
 // textOf returns a file of the workspace as an editor shows it. What cannot be shown there has
-// no lines to comment on.
-func (b *Board) textOf(folder, path string) (string, bool) {
-	file, refused := b.findPath(filepath.Join(folder, filepath.FromSlash(path)), folder)
+// no lines to comment on. A team comments on what stands below the header of a spec, which is
+// not the same for everybody.
+func (b *Board) textOf(t comments.Thread) (text string, below int) {
+	at := filepath.Join(t.Folder, filepath.FromSlash(t.Path))
+	if file, ok := spec.Find([]string{t.Folder}, t.Path); ok && spec.Is(t.Path) {
+		at = file.Abs // it may be archived
+	}
+	file, refused := b.findPath(at, t.Folder)
 	if refused != nil {
-		return "", false
+		return "", 0
 	}
 	info, err := os.Stat(file.real)
 	if err != nil || !info.Mode().IsRegular() || info.Size() > constants.ExplorerMaxFileSize {
-		return "", false
+		return "", 0
 	}
 	data, err := os.ReadFile(file.real)
-	return strings.ReplaceAll(string(data), "\r\n", "\n"), err == nil
+	if err != nil {
+		return "", 0
+	}
+	text = strings.ReplaceAll(string(data), "\r\n", "\n")
+	if t.Shared == "" {
+		return text, 0
+	}
+	return bodyOf(text, t.Path)
 }
 
 // writerOf returns the task that wrote lines of a file, or nothing. A spec is written in chats.
@@ -173,8 +188,8 @@ func (b *Board) freeComments(ctx context.Context) {
 // aboutFiles answers a request on the comments on files of the workspace.
 func (b *Board) aboutFiles(w http.ResponseWriter, r *http.Request, answer func(discussion, http.ResponseWriter, *http.Request)) {
 	b.sending.Lock()
-	defer b.sending.Unlock()
 	b.freeComments(r.Context())
+	b.sending.Unlock()
 	answer(b.onFiles(r.Context()), w, r)
 }
 
@@ -207,24 +222,38 @@ func (b *Board) SendComments(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	b.aboutFiles(w, r, func(d discussion, w http.ResponseWriter, r *http.Request) {
-		open, err := d.open(req.Threads)
-		if err != nil {
-			fail(w, r, failCommentsNotRead, err)
-			return
+	if refused := b.sendComments(r, req.Threads, req.New); refused != nil {
+		refused.answer(w, r)
+		return
+	}
+	b.onFiles(r.Context()).answer(w, r)
+}
+
+func (b *Board) sendComments(r *http.Request, ids []string, afresh bool) *refusal {
+	b.sending.Lock()
+	defer b.sending.Unlock()
+	b.freeComments(r.Context())
+	d := b.onFiles(r.Context())
+	open, err := d.open(ids)
+	if err != nil {
+		return &refusal{failure: failCommentsNotRead, cause: err}
+	}
+	if len(open) == 0 {
+		return &refusal{failure: failCommentSent} // from another window
+	}
+	follow := make([]comments.Thread, len(open))
+	for i, t := range open {
+		follow[i] = t.Thread
+	}
+	if err := b.store.Comments().Follow(follow); err != nil {
+		return &refusal{failure: failCommentNotSaved, cause: err}
+	}
+	for _, p := range parcels(open, d.receiver, afresh) {
+		if refused := b.handOver(r, p); refused != nil {
+			return refused
 		}
-		if len(open) == 0 {
-			fail(w, r, failCommentSent, nil) // from another window
-			return
-		}
-		for _, p := range parcels(open, d.receiver, req.New) {
-			if refused := b.handOver(r, p); refused != nil {
-				refused.answer(w, r)
-				return
-			}
-		}
-		b.onFiles(r.Context()).answer(w, r) // some of the chats and tasks are new
-	})
+	}
+	return nil
 }
 
 // A parcel is the comments that go to one agent.
@@ -361,6 +390,8 @@ func (b *Board) StreamComments(w http.ResponseWriter, r *http.Request) {
 	}
 	changed, stop := b.store.WatchComments()
 	defer stop()
+	ofTeam, stopTeam := b.commentRelay.Watch()
+	defer stopTeam()
 	stream.Flush()
 	keepalive := time.NewTicker(constants.SSEKeepaliveInterval)
 	defer keepalive.Stop()
@@ -372,6 +403,8 @@ func (b *Board) StreamComments(w http.ResponseWriter, r *http.Request) {
 		case <-keepalive.C:
 			err = stream.Heartbeat()
 		case <-changed:
+			err = stream.JSON("comments", struct{}{})
+		case <-ofTeam:
 			err = stream.JSON("comments", struct{}{})
 		}
 		if err != nil {

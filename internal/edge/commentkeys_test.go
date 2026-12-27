@@ -203,11 +203,39 @@ func TestCommentKeys_KeptWhenSomethingFails(t *testing.T) {
 // commentsOf returns the first comments of the threads that a console shows.
 func commentsOf(t *testing.T, s *workspaceServer) []string {
 	t.Helper()
-	var list struct{ Threads []speccomment.Thread }
-	if err := json.Unmarshal(s.ask(http.MethodGet, "/api/o/local/w/app/spec-comments").Body.Bytes(), &list, jsonopt.Read); err != nil {
+	var all []string
+	for _, th := range threadsOf(t, s) {
+		all = append(all, th.Said[0].Text)
+	}
+	slices.Sort(all)
+	return all
+}
+
+type shownThread struct {
+	ID     string
+	Shared bool
+	Said   []struct{ Text string }
+}
+
+func threadsOf(t *testing.T, s *workspaceServer) []shownThread {
+	t.Helper()
+	var list struct{ Threads []shownThread }
+	if err := json.Unmarshal(s.ask(http.MethodGet, "/api/o/local/w/app/comments").Body.Bytes(), &list, jsonopt.Read); err != nil {
 		t.Fatal(err)
 	}
-	return bodies(list.Threads)
+	return list.Threads
+}
+
+// comment writes a comment in a console as soon as it is connected, and says whether a team
+// has it.
+func comment(t *testing.T, s *workspaceServer, workspace, text string) (shared bool) {
+	t.Helper()
+	var list struct{ Threads []shownThread }
+	waittest.For(t, 15*time.Second, func() bool {
+		w := s.send(http.MethodPost, "/api/o/local/w/"+workspace+"/comments", `{"path":"`+workspaceTestSpec+`","from":13,"to":13,"lines":"# Feature","text":"`+text+`"}`)
+		return w.Code == http.StatusOK && json.Unmarshal(w.Body.Bytes(), &list, jsonopt.Read) == nil
+	})
+	return slices.ContainsFunc(list.Threads, func(th shownThread) bool { return th.Shared && th.Said[0].Text == text })
 }
 
 func bodies(threads []speccomment.Thread) []string {
@@ -219,13 +247,12 @@ func bodies(threads []speccomment.Thread) []string {
 	return all
 }
 
-// says writes a comment in a console as soon as it is connected.
+// says writes a comment for the team.
 func says(t *testing.T, s *workspaceServer, text string) {
 	t.Helper()
-	req := `{"op":"create","spec":"` + workspaceTestSpec + `","body":"` + text + `","start_line":1,"end_line":1}`
-	waittest.For(t, 15*time.Second, func() bool {
-		return s.send(http.MethodPost, "/api/o/local/w/app/spec-comments", req).Code == http.StatusAccepted
-	})
+	if !comment(t, s, "app", text) {
+		t.Fatalf("%q is only on the own computer", text)
+	}
 }
 
 // claims connects a program that says that its person can read the repository and has asked no
@@ -305,28 +332,25 @@ func TestCommentKeys_OnlyAComment(t *testing.T) {
 	testrepo.Behind(t, folder, commentedAt, host, testrepo.Read)
 	says(t, hers, "why?")
 	waittest.For(t, 15*time.Second, func() bool { return len(commentsOf(t, hers)) == 1 })
-	var list struct{ Threads []speccomment.Thread }
-	if err := json.Unmarshal(hers.ask(http.MethodGet, "/api/o/local/w/app/spec-comments").Body.Bytes(), &list, jsonopt.Read); err != nil {
-		t.Fatal(err)
-	}
+	thread := threadsOf(t, hers)[0].ID
 
 	// After a restart the computer does not know that the host has refused a key.
 	hers.sc.Shutdown()
 	testrepo.Behind(t, folder, commentedAt, host, testrepo.Write)
 	hers.start()
-	does := func(op, more string) {
+	does := func(method, what string) {
 		t.Helper()
 		waittest.For(t, 15*time.Second, func() bool {
-			return hers.send(http.MethodPost, "/api/o/local/w/app/spec-comments", `{"op":"`+op+`","thread_id":"`+list.Threads[0].ID+`"`+more+`}`).Code == http.StatusAccepted
+			return hers.send(method, "/api/o/local/w/app/comments/"+thread, what).Code == http.StatusOK
 		})
 	}
-	for _, op := range []string{speccomment.OpResolve, speccomment.OpReopen} {
-		does(op, "")
+	for _, resolved := range []string{"true", "false"} {
+		does(http.MethodPatch, `{"resolved":`+resolved+`}`)
 	}
 	if key := keyAt(t, host); key != "" {
 		t.Errorf("a thread was settled, and the repository has the key %s", key)
 	}
-	does(speccomment.OpReply, `,"body":"because"`)
+	does(http.MethodPost, `{"text":"because"}`)
 	if key := keyAt(t, host); key == "" {
 		t.Error("an answer has made no key")
 	}

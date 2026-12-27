@@ -205,11 +205,12 @@ export interface Asked {
   no: number;
   thread: string;
   /**
-   * Words are what the agent and people read, see [Say]. Since is how many comments of the
-   * thread had been sent before. Both are with the message only.
+   * Words are what the agent and people read, see [Say]. The last comment in them is Upto,
+   * and Since is the last one that was sent before. All are with the message only.
    */
   words?: string;
-  since?: number;
+  since?: string;
+  upto?: string;
 }
 
 /** A File is one that a person has given to an agent. */
@@ -705,6 +706,13 @@ export type CheckState = 'failed' | 'no_result' | 'passed' | 'running';
 
 export interface CommentList {
   threads: CommentThread[] | null;
+  /** People are who of a team wrote them, by their ID, as far as the server knows a name. */
+  people?: Record<string, SpecCommentPerson>;
+  /**
+   * Unreadable are the repositories whose host does not let the person read them. What a team
+   * says there is not here.
+   */
+  unreadable?: string[];
 }
 
 /**
@@ -748,6 +756,8 @@ export interface CommentThread {
    * changes of a task.
    */
   receiver?: CommentReceiver;
+  /** Shared is set when a team has the comment. The others are only on this computer. */
+  shared?: boolean;
 }
 
 /** A Computer is one on which a person runs Wallfacer. */
@@ -3078,6 +3088,11 @@ export interface SpecComment {
   thread_id: string;
   parent_id?: string;
   author_sub: string;
+  /**
+   * Agent is set when an agent of the author wrote it. ParentID then is the last comment
+   * that it had read.
+   */
+  agent?: boolean;
   body: string;
   created_at: string;
   /** zero until edited */
@@ -3108,50 +3123,10 @@ export interface SpecCommentEvent {
   people?: Record<string, SpecCommentPerson>;
 }
 
-export interface SpecCommentList {
-  threads: SpecCommentThread[] | null;
-  /** People are the authors that the server has named, by their id. */
-  people: Record<string, SpecCommentPerson> | null;
-  /**
-   * Unreadable are the repositories of the workspace whose host does not let the person
-   * read them. Their comments are not here.
-   */
-  unreadable: string[] | null;
-}
-
 /** Person is who wrote a comment, as the server that keeps the comments knows them. */
 export interface SpecCommentPerson {
   name: string;
   picture?: string;
-}
-
-/**
- * specCommentThread is a thread plus its display-time reposition result: the
- * current line its anchor resolves to in the live spec body, and whether the
- * anchor was lost (orphaned). Reposition runs instance-side on each load, the
- * portable content-hash path; the coordinator holds no source and never does it.
- */
-export interface SpecCommentThread {
-  id: string;
-  org_id: string;
-  /** normalized git remote (repo) */
-  workspace_id: string;
-  spec_path: string;
-  anchor: SpecAnchor;
-  author_sub: string;
-  created_at: string;
-  resolved: boolean;
-  resolved_by?: string;
-  /** zero until resolved */
-  resolved_at: string;
-  status: string;
-  comments: SpecComment[] | null;
-  /** 1-based current line, 0 when orphaned */
-  line: number;
-  /** anchor could not be resolved against the body */
-  orphaned: boolean;
-  /** the spec file changed since the comment was made (advisory) */
-  outdated: boolean;
 }
 
 /** Date wraps time.Time for YAML frontmatter dates in YYYY-MM-DD format. */
@@ -4115,6 +4090,11 @@ export interface ThreadComment {
   person?: string;
   text: string;
   at: string;
+  /**
+   * To is the ID of the last comment that an agent has read when it says this. A comment that
+   * came while it was at work is not answered by it.
+   */
+  to?: string;
 }
 
 /** titlesStarted says for which tasks a title is being written. */

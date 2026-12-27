@@ -4,16 +4,15 @@
 package handler
 
 import (
+	"context"
 	"encoding/json/v2"
 	"errors"
 	"testing"
-	"time"
+	"testing/synctest"
 
 	"latere.ai/x/wallfacer/internal/coordinator"
-	"latere.ai/x/wallfacer/internal/speccomment"
-	"latere.ai/x/wallfacer/internal/testenv/testwait"
-
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/speccomment"
 )
 
 func frame(ev speccomment.Event) []byte {
@@ -76,20 +75,48 @@ func TestCommentRelaySubmitForwards(t *testing.T) {
 	}
 }
 
-func TestCommentRelayBroadcast(t *testing.T) {
+func TestCommentRelay_Watch(t *testing.T) {
 	t.Parallel()
 	r := NewCommentRelay()
-	id, ch := r.Subscribe()
-	defer r.Unsubscribe(id)
-
-	r.HandleInbound(frame(speccomment.Event{Op: speccomment.OpCreate, Repo: "r", Thread: &speccomment.Thread{ID: "z", WorkspaceID: "r"}}))
-
-	select {
-	case ev := <-ch:
-		if ev.Op != speccomment.OpCreate || ev.Thread == nil || ev.Thread.ID != "z" {
-			t.Fatalf("broadcast event = %+v, want the create", ev)
-		}
-	case <-time.After(testwait.Limit):
-		t.Fatal("subscriber did not receive the broadcast")
+	changed, stop := r.Watch()
+	defer stop()
+	for _, unusable := range []string{"{", `{"type":"presence"}`, `{"type":"spec-comment","threads":7}`} {
+		r.HandleInbound([]byte(unusable))
 	}
+	if len(changed) != 0 {
+		t.Error("it tells of frames that are not about comments")
+	}
+	for range 40 { // nobody listens, and it does not wait for them
+		r.HandleInbound(frame(speccomment.Event{Op: speccomment.OpCreate, Repo: "r", Thread: &speccomment.Thread{ID: "z"}}))
+	}
+	if len(changed) != 1 || len(r.ThreadsForRepo("r")) != 1 {
+		t.Errorf("it tells %d times of %+v", len(changed), r.ThreadsForRepo("r"))
+	}
+	<-changed
+	r.Forget() // they were for another login
+	if len(changed) != 1 || len(r.ThreadsForRepo("r")) != 0 {
+		t.Errorf("it tells %d times of %+v", len(changed), r.ThreadsForRepo("r"))
+	}
+}
+
+// A server that takes a comment and does not say so is not waited for forever.
+func TestCommentRelay_NotConfirmed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		r := NewCommentRelay()
+		sent := 0
+		r.SetSendUp(func(speccomment.Event) error { sent++; return nil })
+		never := func(speccomment.Thread) bool { return false }
+		if _, err := r.Do(t.Context(), speccomment.Event{Repo: "r"}, never); !errors.Is(err, errNotConfirmed) || sent != 1 {
+			t.Errorf("after %d frames, the answer is %v", sent, err)
+		}
+		gone, stop := context.WithCancel(t.Context())
+		stop()
+		if _, err := r.Do(gone, speccomment.Event{Repo: "r"}, never); !errors.Is(err, context.Canceled) {
+			t.Errorf("without anybody who waits, the answer is %v", err)
+		}
+		r.HandleInbound(frame(speccomment.Event{Op: speccomment.OpSync, Repo: "r", Threads: []speccomment.Thread{{ID: "a"}}}))
+		if got, err := r.Do(t.Context(), speccomment.Event{Repo: "r"}, func(t speccomment.Thread) bool { return t.ID == "a" }); got.ID != "a" || err != nil || sent != 2 {
+			t.Errorf("for what is done already, %d frames were sent and the answer is %+v, %v", sent, got, err)
+		}
+	})
 }

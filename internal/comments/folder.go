@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -35,12 +34,15 @@ type Thread struct {
 	// Writer is the ID of the task that wrote the lines, or empty.
 	Writer string    `json:"writer,omitempty"`
 	Said   []Comment `json:"said"` // the first one first
-	// Sent is how many of them an agent has been given.
-	Sent int `json:"sent,omitzero"`
+	// Sent is the ID of the last of them that an agent was given, or empty.
+	Sent string `json:"sent,omitempty"`
 	// Task and Chat are who was given them last. One of them is empty.
 	Task     string    `json:"task,omitempty"`
 	Chat     string    `json:"chat,omitempty"`
 	Resolved time.Time `json:"resolved,omitzero"`
+	// Shared is the repository, by its remote, when a team shares the thread. What people say
+	// in it is at their server then, and a folder has only the rest, see [Folder.Follow].
+	Shared string `json:"shared,omitempty"`
 }
 
 // A Comment is what somebody says in a thread.
@@ -55,6 +57,9 @@ type Comment struct {
 	Person string    `json:"person,omitempty"`
 	Text   string    `json:"text"`
 	At     time.Time `json:"at"`
+	// To is the ID of the last comment that an agent has read when it says this. A comment that
+	// came while it was at work is not answered by it.
+	To string `json:"to,omitempty"`
 }
 
 // State is how far a thread has come. It follows from what was said.
@@ -75,13 +80,28 @@ func (t Thread) State() State {
 	switch {
 	case !t.Resolved.IsZero():
 		return Resolved
-	case slices.ContainsFunc(t.Said[min(t.Sent, len(t.Said)):], func(c Comment) bool { return !c.Agent }):
+	case slices.ContainsFunc(t.Said[t.Had():], func(c Comment) bool { return !c.Agent }):
 		return Open
 	case len(t.Said) > 0 && t.Said[len(t.Said)-1].Agent:
 		return Answered
 	default:
 		return Given
 	}
+}
+
+// Had returns how many of what was said an agent has had, whatever became of it.
+func (t Thread) Had() int {
+	read := map[string]bool{t.Sent: true}
+	for _, c := range t.Said {
+		read[c.To] = true
+	}
+	had := 0
+	for i, c := range t.Said {
+		if read[c.ID] {
+			had = i + 1
+		}
+	}
+	return had
 }
 
 var (
@@ -234,7 +254,7 @@ func (t *Thread) unsent(comment string) (int, error) {
 	switch {
 	case i < 0:
 		return 0, ErrNotFound
-	case i < t.Sent || t.Said[i].Agent:
+	case i < t.Had() || t.Said[i].Agent:
 		return 0, ErrSent
 	}
 	return i, nil
@@ -255,60 +275,49 @@ func (f Folder) Resolve(id string, done bool) (Thread, error) {
 type Asked struct {
 	No     int    `json:"no"` // no other thread of the same conversation has it
 	Thread string `json:"thread"`
-	// Words are what the agent and people read, see [Say]. Since is how many comments of the
-	// thread had been sent before. Both are with the message only.
+	// Words are what the agent and people read, see [Say]. The last comment in them is Upto,
+	// and Since is the last one that was sent before. All are with the message only.
 	Words string `json:"words,omitempty"`
-	Since int    `json:"since,omitzero"`
+	Since string `json:"since,omitempty"`
+	Upto  string `json:"upto,omitempty"`
 }
 
 // Give says that a task or a chat was given the threads. The other of the two is empty.
 func (f Folder) Give(asked []Asked, task, chat string) error {
-	ids, _ := byThread(asked)
-	return f.each(ids, func(t *Thread) { t.Sent, t.Task, t.Chat = len(t.Said), task, chat })
+	return f.each(asked, func(t *Thread, a Asked) { t.Sent, t.Task, t.Chat = a.Upto, task, chat })
 }
 
 // TakeBack undoes Give, because the message was taken back before the agent had it.
 func (f Folder) TakeBack(asked []Asked) error {
-	ids, since := byThread(asked)
-	return f.each(ids, func(t *Thread) { t.Sent = min(t.Sent, since[t.ID]) })
-}
-
-func byThread(asked []Asked) (ids []string, since map[string]int) {
-	since = map[string]int{}
-	for _, a := range asked {
-		ids, since[a.Thread] = append(ids, a.Thread), a.Since
-	}
-	return ids, since
+	return f.each(asked, func(t *Thread, a Asked) { t.Sent = min(t.Sent, a.Since) }) // later ones have later IDs
 }
 
 // Answer stores what an agent says at the end of a turn, by the IDs of the threads. An empty
 // text is that it has finished without a word, which counts only while an answer is due.
 func (f Folder) Answer(said map[string]string) error {
-	return f.each(slices.Collect(maps.Keys(said)), func(t *Thread) {
+	return f.those(func(t Thread) bool { _, ok := said[t.ID]; return ok }, func(t *Thread) {
 		text, last := said[t.ID], len(t.Said)-1
 		if again := last >= 0 && t.Said[last].Agent && t.Said[last].Text == text; again || text == "" && t.State() != Given {
 			return
 		}
-		t.Said = append(t.Said, spoken(Comment{Agent: true, Text: text}))
+		t.Said = append(t.Said, spoken(Comment{Agent: true, Text: text, To: t.Sent}))
 	})
 }
 
 // Free makes the threads open again whose answer will never come, because their agent is lost.
 func (f Folder) Free(lost func(Thread) bool) error {
-	return f.those(func(t Thread) bool { return t.State() == Given && lost(t) }, func(t *Thread) {
-		answered := 0
-		for i, c := range t.Said {
-			if c.Agent {
-				answered = i + 1
-			}
-		}
-		t.Sent, t.Task, t.Chat = answered, "", ""
+	return f.those(func(t Thread) bool { return t.Sent != "" && t.State() == Given && lost(t) }, func(t *Thread) {
+		t.Sent, t.Task, t.Chat = "", "", "" // what it has answered stays answered
 	})
 }
 
 // each changes those of the threads that are here.
-func (f Folder) each(ids []string, do func(*Thread)) error {
-	return f.those(func(t Thread) bool { return slices.Contains(ids, t.ID) }, do)
+func (f Folder) each(asked []Asked, do func(*Thread, Asked)) error {
+	of := map[string]Asked{}
+	for _, a := range asked {
+		of[a.Thread] = a
+	}
+	return f.those(func(t Thread) bool { _, ok := of[t.ID]; return ok }, func(t *Thread) { do(t, of[t.ID]) })
 }
 
 // those changes the threads that are meant. Without any, the file is not written.
@@ -322,6 +331,44 @@ func (f Folder) those(meant func(Thread) bool, do func(*Thread)) error {
 			if meant(k.Threads[i]) {
 				do(&k.Threads[i])
 			}
+		}
+		return nil
+	})
+}
+
+// Follow keeps what is only about this computer of threads that a team shares: how far an agent
+// has come with them, and what it says until the server has it.
+func (f Folder) Follow(shared []Thread) error {
+	here, err := f.Threads()
+	if err != nil {
+		return err
+	}
+	shared = slices.DeleteFunc(slices.Clone(shared), func(t Thread) bool {
+		return t.Shared == "" || slices.ContainsFunc(here, func(h Thread) bool { return h.ID == t.ID })
+	})
+	if len(shared) == 0 {
+		return nil
+	}
+	return f.change(func(k *kept) error {
+		for _, t := range shared {
+			k.Threads = append(k.Threads, Thread{ID: t.ID, Folder: t.Folder, Path: t.Path, Shared: t.Shared})
+		}
+		return nil
+	})
+}
+
+// Drop removes what an agent has said in a thread that a team shares, because their server has
+// it. With nothing else to keep, the thread goes too.
+func (f Folder) Drop(id string, said Comment) error {
+	return f.change(func(k *kept) error {
+		i := slices.IndexFunc(k.Threads, func(t Thread) bool { return t.ID == id })
+		if i < 0 {
+			return nil
+		}
+		t := &k.Threads[i]
+		t.Said = slices.DeleteFunc(t.Said, func(c Comment) bool { return c.ID == said.ID })
+		if len(t.Said) == 0 && t.Sent == said.To {
+			k.Threads = slices.Delete(k.Threads, i, i+1)
 		}
 		return nil
 	})

@@ -5,12 +5,16 @@ package handler
 
 import (
 	"cmp"
+	"context"
 	"encoding/json/v2"
 	"errors"
 	"log/slog"
 	"maps"
 	"slices"
 	"sync"
+	"time"
+
+	"latere.ai/x/pkg/pubsub"
 
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/speccomment"
@@ -18,26 +22,27 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// ErrCoordinatorUnavailable is returned by Submit when no coordination
-// connection is held (signed out, opted out, or mid-reconnect). The handler
-// surfaces it as a transient 503, not a hard failure.
-var ErrCoordinatorUnavailable = errors.New("coordination unavailable")
+var (
+	// ErrCoordinatorUnavailable is returned while there is no connection to the server: nobody is
+	// signed in, or it is being made.
+	ErrCoordinatorUnavailable = errors.New("coordination unavailable")
+	errNotConfirmed           = errors.New("the server did not confirm the comment")
+)
 
-// CommentRelay is the instance side of the spec-comment relay. It holds the
-// thread set the coordinator pushes down the coordination connection (the
-// coordinator is authoritative; this is a read-through cache), fans coordinator
-// events out to connected browsers over SSE, and forwards browser-initiated ops
-// up the connection. It is never the system of record: pull the coordinator and
-// the cache simply stops updating.
+// confirmsWithin is how long the server may take to say that it has a comment.
+const confirmsWithin = 5 * time.Second
+
+// CommentRelay has the comments on specs that the server of a team has sent to this computer,
+// and sends it those of the person. The server decides: it gives out the IDs and says who wrote
+// what, and a comment is there once it has come back.
 type CommentRelay struct {
 	mu      sync.RWMutex
 	threads map[string]map[string]speccomment.Thread // repo -> thread id -> thread
 	people  map[string]speccomment.Person            // by the author ids in the threads
-	subs    map[int]chan speccomment.Event
-	nextSub int
+	sendUp  func(speccomment.Event) error            // to the server
 
-	sendUp func(speccomment.Event) error // forward an op to the coordinator
-	log    *slog.Logger
+	changed *pubsub.Hub[struct{}] // the threads are not as they were
+	log     *slog.Logger
 }
 
 // NewCommentRelay returns an empty relay. Wire SetSendUp to the connector and
@@ -46,22 +51,19 @@ func NewCommentRelay() *CommentRelay {
 	return &CommentRelay{
 		threads: make(map[string]map[string]speccomment.Thread),
 		people:  make(map[string]speccomment.Person),
-		subs:    make(map[int]chan speccomment.Event),
+		changed: pubsub.NewHub[struct{}](),
 		log:     slog.Default(),
 	}
 }
 
-// SetSendUp wires the upward path (browser op -> coordinator). Until set, Submit
-// reports the coordinator unavailable.
+// SetSendUp names what sends to the server. Until then there is no connection.
 func (r *CommentRelay) SetSendUp(fn func(speccomment.Event) error) {
 	r.mu.Lock()
 	r.sendUp = fn
 	r.mu.Unlock()
 }
 
-// HandleInbound decodes a coordinator-to-instance frame. Spec-comment frames
-// update the cache and fan out to browsers; other frame types are ignored
-// (presence and others are handled elsewhere). Safe to pass every inbound frame.
+// HandleInbound takes a frame of the server. Those that are not about comments are for others.
 func (r *CommentRelay) HandleInbound(data []byte) {
 	env, err := coordinator.DecodeEnvelope(data)
 	if err != nil || env.Type != coordinator.FrameSpecComment {
@@ -73,7 +75,7 @@ func (r *CommentRelay) HandleInbound(data []byte) {
 		return
 	}
 	r.apply(ev)
-	r.broadcast(ev)
+	r.changed.Publish(struct{}{})
 }
 
 // apply folds an authoritative event into the cache. A sync replaces the whole
@@ -93,10 +95,7 @@ func (r *CommentRelay) apply(ev speccomment.Event) {
 		if ev.Thread == nil {
 			return
 		}
-		repo := ev.Thread.WorkspaceID
-		if repo == "" {
-			repo = ev.Repo
-		}
+		repo := cmp.Or(ev.Thread.WorkspaceID, ev.Repo)
 		if r.threads[repo] == nil {
 			r.threads[repo] = make(map[string]speccomment.Thread)
 		}
@@ -107,24 +106,23 @@ func (r *CommentRelay) apply(ev speccomment.Event) {
 // Forget drops the threads and their authors. They were for the login that they came with.
 func (r *CommentRelay) Forget() {
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	clear(r.threads)
 	clear(r.people)
+	r.mu.Unlock()
+	r.changed.Publish(struct{}{})
 }
 
-// ThreadsForRepo returns a snapshot of the cached threads for a repo, sorted by
-// id (ULID = creation order). Includes resolved/orphaned/outdated threads so the
-// caller can build the inline view and the triage list from one set.
+// Watch returns what receives when the threads are not as they were. Call stop at the end.
+func (r *CommentRelay) Watch() (changed <-chan struct{}, stop func()) {
+	id, changed := r.changed.SubscribeWake()
+	return changed, func() { r.changed.UnsubscribeWake(id) }
+}
+
+// ThreadsForRepo returns the threads of a repository, the first one first.
 func (r *CommentRelay) ThreadsForRepo(repo string) []speccomment.Thread {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	m := r.threads[repo]
-	out := make([]speccomment.Thread, 0, len(m))
-	for _, t := range m {
-		out = append(out, t)
-	}
-	slices.SortFunc(out, func(a, b speccomment.Thread) int { return cmp.Compare(a.ID, b.ID) })
-	return out
+	return slices.SortedFunc(maps.Values(r.threads[repo]), func(a, b speccomment.Thread) int { return cmp.Compare(a.ID, b.ID) })
 }
 
 // Authors returns whoever of the authors of the threads the server has named.
@@ -140,9 +138,7 @@ func (r *CommentRelay) Authors(threads []speccomment.Thread) map[string]speccomm
 	return named
 }
 
-// Submit forwards a browser-initiated op to the coordinator. The coordinator is
-// authoritative: it mints ids, stamps the principal, and echoes the result back
-// down (apply + broadcast), so Submit does not mutate the cache itself.
+// Submit sends what somebody does to the server.
 func (r *CommentRelay) Submit(ev speccomment.Event) error {
 	r.mu.RLock()
 	send := r.sendUp
@@ -154,37 +150,37 @@ func (r *CommentRelay) Submit(ev speccomment.Event) error {
 	return send(ev)
 }
 
-// Subscribe registers a browser SSE listener. The channel is buffered; a slow
-// listener may miss an event and should reconcile via a fresh GET.
-func (r *CommentRelay) Subscribe() (int, <-chan speccomment.Event) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	id := r.nextSub
-	r.nextSub++
-	ch := make(chan speccomment.Event, 32)
-	r.subs[id] = ch
-	return id, ch
-}
-
-// Unsubscribe removes a listener and closes its channel.
-func (r *CommentRelay) Unsubscribe(id int) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if ch, ok := r.subs[id]; ok {
-		delete(r.subs, id)
-		close(ch)
+// Do has the server do something, and waits until a thread of the repository is as it is meant
+// to be, which it returns. If one is so already, nothing is sent.
+func (r *CommentRelay) Do(ctx context.Context, ev speccomment.Event, done func(speccomment.Thread) bool) (speccomment.Thread, error) {
+	find := func() (speccomment.Thread, bool) {
+		threads := r.ThreadsForRepo(ev.Repo)
+		i := slices.IndexFunc(threads, done)
+		if i < 0 {
+			return speccomment.Thread{}, false
+		}
+		return threads[i], true
 	}
-}
-
-// broadcast pushes an event to every SSE listener without blocking; a full
-// buffer drops the event (the listener reconciles via GET).
-func (r *CommentRelay) broadcast(ev speccomment.Event) {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	for _, ch := range r.subs {
+	changed, stop := r.Watch()
+	defer stop()
+	if t, ok := find(); ok {
+		return t, nil
+	}
+	if err := r.Submit(ev); err != nil {
+		return speccomment.Thread{}, err
+	}
+	late := time.NewTimer(confirmsWithin)
+	defer late.Stop()
+	for {
+		if t, ok := find(); ok {
+			return t, nil
+		}
 		select {
-		case ch <- ev:
-		default:
+		case <-changed:
+		case <-late.C:
+			return speccomment.Thread{}, errNotConfirmed
+		case <-ctx.Done():
+			return speccomment.Thread{}, ctx.Err()
 		}
 	}
 }

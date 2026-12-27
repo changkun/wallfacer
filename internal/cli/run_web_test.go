@@ -24,7 +24,6 @@ import (
 	"latere.ai/x/wallfacer/internal/edge/edgetest"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/signin/signintest"
-	"latere.ai/x/wallfacer/internal/speccomment"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/workspace"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
@@ -326,9 +325,14 @@ func specRepo(t *testing.T, origin, specName string) string {
 	repo := t.TempDir()
 	testrepo.Init(t, repo)
 	testrepo.AtHost(t, repo, origin, true)
-	writeSpecFile(t, filepath.Join(repo, "specs", "local", specName), warnedSpec("A")+"\nA line to talk about.\n")
+	writeSpecFile(t, filepath.Join(repo, "specs", "local", specName), warnedSpec("A")+"\n"+commentedLine+"\n")
 	return repo
 }
+
+const commentedLine = "A line to talk about."
+
+// commentedAt is the number of that line in the file.
+func commentedAt() int { return strings.Count(warnedSpec("A"), "\n") + 2 }
 
 // startSignedInRun starts a board on a repository with one spec, signed in at
 // ids and pointed at the coordinator of web, or at none when web is nil, and
@@ -375,12 +379,12 @@ func TestCommand_SpecCommentOverAServerOfTheirOwn(t *testing.T) {
 	connected := coordination{State: "connected", OptedIn: true, SignedIn: true}
 	logInAt(t, dir, ada, me.Open)
 	s.waitForCoordination(t, connected)
-	events := s.commentStream(t, in)
-	const comment = `{"op":"create","spec":"specs/local/a.md","body":"why?","start_line":1,"end_line":1}`
-	s.comment(t, in, comment)
-	if ev := nextEvent(t, events, speccomment.OpCreate); ev.Thread == nil || ev.Thread.AuthorSub != me.ID {
-		t.Errorf("event = %+v, want a thread of %s", ev, me.ID)
+	changed := s.commentStream(t, in)
+	made := s.comment(t, in, "a")
+	if !made.Shared || made.From != commentedAt() || made.Said[0].Person != "" {
+		t.Errorf("the comment is %+v, want one of %s at the server", made, me.ID)
 	}
+	nextEvent(t, changed)
 	var status struct {
 		Joined struct {
 			Server   string
@@ -394,75 +398,46 @@ func TestCommand_SpecCommentOverAServerOfTheirOwn(t *testing.T) {
 
 	// The server hears of the next comment first, and does not take it.
 	ada.ask(t, http.MethodDelete, "/api/me/computers/"+ada.computers(t)[0].ID, "", nil)
-	if resp, body := s.do(t, http.MethodPost, in+"/spec-comments", comment); resp.StatusCode != http.StatusAccepted {
-		t.Fatalf("post a comment: %d %s", resp.StatusCode, body)
+	if resp, body := s.do(t, http.MethodPost, in+"/comments/"+made.ID, `{"text":"why?"}`); resp.StatusCode != http.StatusGatewayTimeout {
+		t.Fatalf("an answer that the server does not take: %d %s", resp.StatusCode, body)
 	}
 	s.waitForCoordination(t, coordination{State: "unauthorized", OptedIn: true, SignedIn: true})
 	logInAt(t, dir, ada, me.Open)
 	s.waitForCoordination(t, connected)
 
 	// The comments were for the person who had joined.
-	comments := func() (list struct{ Threads []speccomment.Thread }) {
-		s.getJSON(t, in+"/spec-comments", &list)
-		return list
-	}
-	if n := len(comments().Threads); n != 1 {
-		t.Errorf("%d threads, want the one that was accepted", n)
+	if threads := s.comments(t, in); len(threads) != 1 || len(threads[0].Said) != 1 {
+		t.Errorf("there is %+v, want the one that was accepted", threads)
 	}
 	auth(dir, "logout", "--server")
 	s.waitForCoordination(t, coordination{State: "no-server"})
-	waittest.For(t, 10*time.Second, func() bool { return len(comments().Threads) == 0 })
+	waittest.For(t, 10*time.Second, func() bool { return len(s.comments(t, in)) == 0 })
 }
 
 // TestCommand_SpecCommentRoundTrip posts a comment on one board and reads it
-// back after the coordinator of the web server has stored it: on the live
-// stream and in the list. Opting out ends the connection.
+// back after the coordinator of the web server has stored it. Opting out ends the
+// connection, and a comment then stays on this computer.
 func TestCommand_SpecCommentRoundTrip(t *testing.T) {
 	ids := newIdentityService(t)
 	s, in := startSignedInRun(t, ids, startWeb(t, ids, ""))
 	s.waitForCoordination(t, coordination{State: "connected", OptedIn: true, SignedIn: true})
-	events := s.commentStream(t, in)
-
-	const comment = `{"op":"create","spec":"specs/local/a.md","body":"why?","start_line":1,"end_line":1}`
-	s.comment(t, in, comment)
-	if ev := nextEvent(t, events, speccomment.OpCreate); ev.Repo != "github.com/acme/app" || ev.Thread == nil || ev.Thread.AuthorSub != "u-1" {
-		t.Errorf("event = %+v, want the new thread of u-1", ev)
+	changed := s.commentStream(t, in)
+	made := s.comment(t, in, "a")
+	if !made.Shared || made.Path != "specs/local/a.md" || made.From != commentedAt() || made.Said[0].Text != "why?" || made.Said[0].Person != "" {
+		t.Errorf("the comment is %+v, want the own one on its line", made)
 	}
-
-	var list struct {
-		Threads []struct {
-			ID       string                `json:"id"`
-			SpecPath string                `json:"spec_path"`
-			Line     int                   `json:"line"`
-			Comments []speccomment.Comment `json:"comments"`
-		} `json:"threads"`
-	}
-	s.getJSON(t, in+"/spec-comments", &list)
-	if len(list.Threads) != 1 {
-		t.Fatalf("threads = %+v, want one", list.Threads)
-	}
-	if list.Threads[0].ID == "" || list.Threads[0].SpecPath != "specs/local/a.md" || list.Threads[0].Line != 1 ||
-		len(list.Threads[0].Comments) != 1 || list.Threads[0].Comments[0].Body != "why?" || list.Threads[0].Comments[0].AuthorSub != "u-1" {
-		t.Errorf("threads = %+v, want the one comment of u-1 on line 1", list.Threads)
-	}
-
-	resolve := `{"op":"resolve","spec":"specs/local/a.md","thread_id":"` + list.Threads[0].ID + `"}`
-	if resp, body := s.do(t, http.MethodPost, in+"/spec-comments", resolve); resp.StatusCode != http.StatusAccepted {
-		t.Fatalf("resolve the thread: %d %s", resp.StatusCode, body)
-	}
-	if ev := nextEvent(t, events, speccomment.OpResolve); ev.Thread == nil || !ev.Thread.Resolved || ev.Thread.ResolvedBy != "u-1" {
-		t.Errorf("event = %+v, want the thread resolved by u-1", ev)
+	nextEvent(t, changed)
+	if resp, body := s.do(t, http.MethodPatch, in+"/comments/"+made.ID, `{"resolved":true}`); resp.StatusCode != http.StatusOK || !strings.Contains(body, `"state":"resolved"`) {
+		t.Fatalf("resolve the comment: %d %s", resp.StatusCode, body)
 	}
 
 	if resp, body := s.do(t, http.MethodPost, "/api/coordination/opt-in", `{"enabled":false}`); resp.StatusCode != http.StatusOK {
 		t.Fatalf("opt out: %d %s", resp.StatusCode, body)
 	}
-	waittest.For(t, 20*time.Second, func() bool {
-		// Not about the thread, which the board forgets.
-		resp, _ := s.do(t, http.MethodPost, in+"/spec-comments", comment)
-		return resp.StatusCode == http.StatusServiceUnavailable
-	})
 	s.waitForCoordination(t, coordination{State: "opted-out", SignedIn: true})
+	if own := s.comment(t, in, "a"); own.Shared {
+		t.Errorf("a comment that is not to be shared is %+v", own)
+	}
 }
 
 // TestCommand_SpecCommentInAWorkspaceOpenedLater holds that a comment comes
@@ -472,13 +447,10 @@ func TestCommand_SpecCommentInAWorkspaceOpenedLater(t *testing.T) {
 	ids := newIdentityService(t)
 	s, first := startSignedInRun(t, ids, startWeb(t, ids, ""))
 	s.waitForCoordination(t, coordination{State: "connected", OptedIn: true, SignedIn: true})
-	elsewhere := s.commentStream(t, first)
-
 	later := specRepo(t, "git@github.com:acme/later.git", "b.md")
 	in := s.createWorkspace(t, later)
 	in = strings.Replace(in, "/local/", "/personal/", 1)
-	events := s.commentStream(t, in)
-	s.commentComesBack(t, in, events, "specs/local/b.md", "github.com/acme/later")
+	s.isShared(t, in, "b")
 
 	added := specRepo(t, "git@github.com:acme/added.git", "c.md")
 	folders, err := json.Marshal(map[string]any{"folders": []string{later, added}}, jsonopt.Write)
@@ -488,45 +460,61 @@ func TestCommand_SpecCommentInAWorkspaceOpenedLater(t *testing.T) {
 	if resp, body := s.do(t, http.MethodPut, "/api/workspaces/"+path.Base(in), string(folders)); resp.StatusCode != http.StatusOK {
 		t.Fatalf("add a folder: %d %s", resp.StatusCode, body)
 	}
-	s.commentComesBack(t, in, events, "specs/local/c.md", "github.com/acme/added")
+	s.isShared(t, in, "c", later, added)
 
-	// The workspace that was open before hears of its own repository alone.
-	s.commentComesBack(t, first, elsewhere, "specs/local/a.md", "github.com/acme/app")
+	// The workspace that was open before has those on its own repository alone.
+	s.isShared(t, first, "a")
+	if threads := s.comments(t, first); len(threads) != 1 {
+		t.Errorf("the first workspace has %+v", threads)
+	}
 }
 
-// comment sends a comment, as soon as the board has asked the host of the repository.
-func (s *liveServer) comment(t *testing.T, in, comment string) {
+type shownComment struct {
+	ID, Path string
+	Shared   bool
+	From     int
+	Said     []struct{ Person, Text string }
+}
+
+func (s *liveServer) comments(t *testing.T, in string) []shownComment {
 	t.Helper()
+	var list struct{ Threads []shownComment }
+	s.getJSON(t, in+"/comments", &list)
+	return list.Threads
+}
+
+// comment comments on a line of a spec, as soon as the board has asked the host of the
+// repository. folders are those of the workspace when there are several, the one of the spec
+// last.
+func (s *liveServer) comment(t *testing.T, in, spec string, folders ...string) (made shownComment) {
+	t.Helper()
+	on := map[string]any{"path": "specs/local/" + spec + ".md", "from": commentedAt(), "to": commentedAt(), "lines": commentedLine, "text": "why?"}
+	if len(folders) > 0 {
+		on["folder"] = folders[len(folders)-1]
+	}
+	comment, err := json.Marshal(on)
+	if err != nil {
+		t.Fatal(err)
+	}
 	waittest.For(t, 20*time.Second, func() bool {
-		resp, body := s.do(t, http.MethodPost, in+"/spec-comments", comment)
-		if resp.StatusCode != http.StatusAccepted && resp.StatusCode != http.StatusServiceUnavailable {
+		resp, body := s.do(t, http.MethodPost, in+"/comments", string(comment))
+		if resp.StatusCode == http.StatusServiceUnavailable {
+			return false
+		}
+		var list struct{ Threads []shownComment }
+		if err := json.Unmarshal([]byte(body), &list, jsonopt.Read); err != nil || resp.StatusCode != http.StatusOK || len(list.Threads) == 0 {
 			t.Fatalf("post a comment: %d %s", resp.StatusCode, body)
 		}
-		return resp.StatusCode == http.StatusAccepted
+		made = list.Threads[len(list.Threads)-1]
+		return true
 	})
+	return made
 }
 
-// commentComesBack comments on the spec until the comment is on the live stream.
-// The coordinator drops those from before it knows the repository.
-func (s *liveServer) commentComesBack(t *testing.T, in string, events <-chan speccomment.Event, spec, repo string) {
+func (s *liveServer) isShared(t *testing.T, in, spec string, folders ...string) {
 	t.Helper()
-	comment := `{"op":"create","spec":"` + spec + `","body":"why?","start_line":1,"end_line":1}`
-	var got speccomment.Event
-	waittest.For(t, 20*time.Second, func() bool {
-		s.comment(t, in, comment)
-		for {
-			select {
-			case got = <-events:
-				if got.Op == speccomment.OpCreate && got.Repo == repo {
-					return true
-				}
-			default:
-				return false
-			}
-		}
-	})
-	if got.Thread == nil || got.Thread.SpecPath != spec {
-		t.Errorf("event = %+v, want the comment on %s of %s", got, spec, repo)
+	if made := s.comment(t, in, spec, folders...); !made.Shared || made.Path != "specs/local/"+spec+".md" {
+		t.Errorf("the comment on %s is %+v, want it at the server", spec, made)
 	}
 }
 
@@ -539,14 +527,14 @@ func TestCommand_CoordinatorRefusesTheToken(t *testing.T) {
 }
 
 // TestCommand_WithoutACommentServer holds that a board without a configured
-// comment server says so, and that nobody is asked for a token to show to one.
+// comment server says so and keeps comments itself, and that nobody is asked for a
+// token to show to one.
 func TestCommand_WithoutACommentServer(t *testing.T) {
 	ids := newIdentityService(t)
 	s, in := startSignedInRun(t, ids, nil)
 	s.waitForCoordination(t, coordination{State: "no-server"})
-	const comment = `{"op":"create","spec":"specs/local/a.md","body":"why?","start_line":1,"end_line":1}`
-	if resp, body := s.do(t, http.MethodPost, in+"/spec-comments", comment); resp.StatusCode != http.StatusServiceUnavailable || !strings.Contains(body, "spec_comments_no_server") {
-		t.Errorf("a comment without a server = %d %s, want 503 with spec_comments_no_server", resp.StatusCode, body)
+	if made := s.comment(t, in, "a"); made.Shared {
+		t.Errorf("a comment without a server is %+v", made)
 	}
 	if _, bearers := ids.asked("/actor-tokens"); len(bearers) != 0 {
 		t.Errorf("asked for %d tokens for a comment server that does not exist", len(bearers))
@@ -561,11 +549,12 @@ func TestCommand_CoordinationOffInTheEnvFile(t *testing.T) {
 	s.waitForCoordination(t, coordination{State: "opted-out", SignedIn: true})
 }
 
-// commentStream reads the comment events of a workspace until the test ends.
-func (s *liveServer) commentStream(t *testing.T, in string) <-chan speccomment.Event {
+// commentStream returns what receives when the comments of a workspace have changed, until the
+// test ends.
+func (s *liveServer) commentStream(t *testing.T, in string) <-chan string {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.URL+in+"/spec-comments/stream", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.URL+in+"/comments/stream", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -576,16 +565,14 @@ func (s *liveServer) commentStream(t *testing.T, in string) <-chan speccomment.E
 		cancel()
 		t.Fatalf("open the comment stream: %v %v", resp, err)
 	}
-	events, done := make(chan speccomment.Event, 8), make(chan struct{})
+	events, done := make(chan string, 8), make(chan struct{})
 	go func() {
 		defer close(done)
 		defer func() { _ = resp.Body.Close() }()
 		for lines := bufio.NewScanner(resp.Body); lines.Scan(); {
-			data, ok := strings.CutPrefix(lines.Text(), "data: ")
-			var ev speccomment.Event
-			if ok && json.Unmarshal([]byte(data), &ev, jsonopt.Read) == nil {
+			if event, ok := strings.CutPrefix(lines.Text(), "event: "); ok {
 				select {
-				case events <- ev:
+				case events <- event:
 				case <-ctx.Done():
 				}
 			}
@@ -595,18 +582,14 @@ func (s *liveServer) commentStream(t *testing.T, in string) <-chan speccomment.E
 	return events
 }
 
-// nextEvent waits for the next event of the kind op and skips others.
-func nextEvent(t *testing.T, events <-chan speccomment.Event, op string) speccomment.Event {
+func nextEvent(t *testing.T, events <-chan string) {
 	t.Helper()
-	deadline := time.After(20 * time.Second)
-	for {
-		select {
-		case ev := <-events:
-			if ev.Op == op {
-				return ev
-			}
-		case <-deadline:
-			t.Fatalf("no %s event on the stream", op)
+	select {
+	case event := <-events:
+		if event != "comments" {
+			t.Errorf("the stream says %q", event)
 		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("the stream does not say that the comments have changed")
 	}
 }

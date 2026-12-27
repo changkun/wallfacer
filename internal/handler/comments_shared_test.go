@@ -1,0 +1,356 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"latere.ai/x/pkg/wait/waittest"
+
+	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/comments"
+	"latere.ai/x/wallfacer/internal/coordinator"
+	"latere.ai/x/wallfacer/internal/coordinator/client"
+	"latere.ai/x/wallfacer/internal/spec/spectest"
+	"latere.ai/x/wallfacer/internal/speccomment"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
+)
+
+const commentRepo = "github.com/acme/widgets"
+
+// commentServer is the server of a team, with what is needed to comment there.
+type commentServer struct {
+	*testing.T
+	url   string
+	reg   *coordinator.Registry
+	store coordinator.CommentStore
+}
+
+func newCommentServer(t *testing.T) *commentServer {
+	t.Helper()
+	s := &commentServer{T: t, reg: coordinator.NewRegistry(), store: coordinator.NewMemCommentStore()}
+	service := coordinator.NewCommentService(s.store, s.reg)
+	service.People = func(_ context.Context, ids []string) (map[string]speccomment.Person, error) {
+		named := map[string]speccomment.Person{}
+		for _, id := range ids {
+			named[id] = speccomment.Person{Name: strings.ToUpper(id[:1]) + id[1:]}
+		}
+		return named, nil
+	}
+	c := coordinator.NewCoordinator(s.reg)
+	c.SetCommentService(service)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sub := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		c.HandleWS(w, r.WithContext(auth.WithIdentity(r.Context(), &auth.Identity{Sub: sub, OrgID: "acme"})))
+	}))
+	t.Cleanup(srv.Close)
+	s.url = "ws" + strings.TrimPrefix(srv.URL, "http")
+	return s
+}
+
+// member is a computer that has joined the server of a team.
+type member struct {
+	noHost
+	id         string
+	unreadable bool
+}
+
+func (member) SharesComments() bool     { return true }
+func (m member) Member() string         { return m.id }
+func (m member) CannotRead(string) bool { return m.unreadable }
+
+// computer connects the computer of a member, with their copy of a spec. It stays connected
+// until the test ends, also when wallfacer starts again there.
+func (s *commentServer) computer(id, spec string) *waitingChats {
+	s.Helper()
+	c := newWaitingChatsOf(s.T, s.connects(id))
+	runGit(s.T, c.folder, "init", "-q")
+	runGit(s.T, c.folder, "remote", "add", "origin", "https://"+commentRepo+".git")
+	spectest.Write(s.T, c.folder, "specs/cache.md", spec)
+	c.start()
+	s.wait(func() bool {
+		return slices.ContainsFunc(s.reg.InstancesForRemote(commentRepo), func(i coordinator.Instance) bool { return i.Principal.Sub == id })
+	})
+	return c
+}
+
+func (s *commentServer) connects(id string) func(*Handler) {
+	return func(h *Handler) {
+		h.SetHost(member{id: id})
+		conn := client.NewConnector(client.Config{
+			Access:    func() (client.Access, bool) { return client.Access{URL: s.url, Token: id, Login: id}, true },
+			OptedIn:   func() bool { return true },
+			OnInbound: h.CommentRelay().HandleInbound,
+			Manifest: func() coordinator.Manifest {
+				return coordinator.NewManifest("computer-of-"+id, "dev", []coordinator.WorkspaceRef{{Remote: commentRepo, Readable: true}}, []string{"comments"})
+			},
+		})
+		h.CommentRelay().SetSendUp(func(ev speccomment.Event) error { return conn.Send(ev) })
+		ctx, stop := context.WithCancel(s.Context())
+		var runs sync.WaitGroup
+		runs.Go(func() { conn.Run(ctx) })
+		s.Cleanup(func() { stop(); runs.Wait() })
+	}
+}
+
+func (s *commentServer) wait(until func() bool) {
+	s.Helper()
+	waittest.For(s.T, testwait.Limit, until)
+}
+
+// becomes waits until a comment of a computer is as it is meant to be, and returns it.
+func (c *waitingChats) becomes(id string, as func(commentThread) bool) commentThread {
+	c.t.Helper()
+	var got commentThread
+	waittest.For(c.t, testwait.Limit, func() bool {
+		threads := c.threads(c.h.ListComments, http.MethodGet, nil)
+		i := slices.IndexFunc(threads, func(t commentThread) bool { return t.ID == id })
+		if i < 0 {
+			return false
+		}
+		got = threads[i]
+		return as(got)
+	})
+	return got
+}
+
+func in(state comments.State) func(commentThread) bool {
+	return func(t commentThread) bool { return t.State == state }
+}
+
+const (
+	kims = "---\ntitle: Cache\n---\n\n# Cache\n\nKeep it small.\n"
+	adas = "---\ntitle: Cache\nstatus: drafted\nauthor: Ada\n---\n\n# Cache\n\nA note.\n\nKeep it small.\n"
+)
+
+func small(line int) map[string]any {
+	return map[string]any{"path": "specs/cache.md", "from": line, "to": line, "lines": "Keep it small.", "text": " How small? \n"}
+}
+
+// Two people see the comments of each other, each at the lines of their own copy. The agent of
+// one of them answers for both.
+func TestTeamComments_AnAgentAnswers(t *testing.T) {
+	t.Parallel()
+	s := newCommentServer(t)
+	kim, ada := s.computer("kim", kims), s.computer("ada", adas)
+
+	made := kim.threads(kim.h.BeginComment, http.MethodPost, small(7))[0]
+	if made.State != comments.Open || !made.Shared || made.From != 7 || made.Said[0].Person != "" || made.Said[0].Text != "How small?" {
+		t.Fatalf("Kim has %+v", made)
+	}
+	if got := ada.becomes(made.ID, in(comments.Open)); got.From != 11 || got.Lines != "Keep it small." || got.Said[0].Person != "kim" {
+		t.Errorf("Ada has %+v", got)
+	}
+
+	sent := kim.pick(kim.threads(kim.h.SendComments, http.MethodPost, map[string]any{"threads": []string{made.ID}}), made.ID)
+	if sent.State != comments.Given || sent.Receiver.Name != "Cache" {
+		t.Errorf("Kim has %+v for %+v", sent, sent.Receiver)
+	}
+	asked := kim.answers(1, "line 7, `Keep it small.`:\n\nHow small?")
+	if got := ada.now(made.ID); got.State != comments.Open {
+		t.Errorf("Ada is told that %+v", got)
+	}
+	// What is said while the agent works is for its next turn.
+	ada.threads(ada.h.AnswerComment, http.MethodPost, map[string]any{"text": "In MB."}, made.ID)
+	kim.becomes(made.ID, func(t commentThread) bool { return len(t.Said) == 2 })
+	asked.say("--- comment 1\nTen entries.")
+	for _, c := range []*waitingChats{kim, ada} {
+		got := c.becomes(made.ID, func(t commentThread) bool { return len(t.Said) == 3 })
+		last := got.Said[2]
+		if got.State != comments.Open || !last.Agent || last.Text != "Ten entries." || (last.Person == "kim") != (c == ada) {
+			t.Errorf("after the answer there is %+v", got)
+		}
+	}
+	kim.free()
+	kim.threads(kim.h.SendComments, http.MethodPost, map[string]any{"threads": []string{made.ID}})
+	kim.answers(2, "Person: In MB.").say("--- comment 2\nAbout one.")
+	for _, c := range []*waitingChats{kim, ada} {
+		c.becomes(made.ID, func(t commentThread) bool { return t.State == comments.Answered && len(t.Said) == 4 })
+	}
+	waittest.For(t, testwait.Limit, func() bool {
+		kept, err := kim.store.Comments().Threads()
+		return err == nil && len(kept) == 0 // all is at the server
+	})
+
+	ada.threads(ada.h.ChangeComment, http.MethodPatch, map[string]any{"resolved": true}, made.ID)
+	kim.becomes(made.ID, in(comments.Resolved))
+	if got := kim.pick(kim.threads(kim.h.AnswerComment, http.MethodPost, map[string]any{"text": "Not yet."}, made.ID), made.ID); got.State != comments.Open {
+		t.Errorf("a resolved comment with something new is %+v", got)
+	}
+	ada.becomes(made.ID, func(t commentThread) bool { return t.State == comments.Open && len(t.Said) == 5 })
+	list := decodeResponse[commentList](t, callRoute(t, ada.h.ListComments, http.MethodGet, "/comments", ""))
+	if list.People["kim"].Name != "Kim" || len(list.People) != 2 {
+		t.Errorf("the people are %+v", list.People)
+	}
+}
+
+// While there is no connection, the answer of an agent is on its computer. It goes to the team
+// with the next connection, and once.
+func TestTeamComments_AnswerWithoutAConnection(t *testing.T) {
+	t.Parallel()
+	s := newCommentServer(t)
+	kim, ada := s.computer("kim", kims), s.computer("ada", adas)
+	made := kim.threads(kim.h.BeginComment, http.MethodPost, small(7))[0]
+	kim.threads(kim.h.SendComments, http.MethodPost, map[string]any{"threads": []string{made.ID}})
+	asked := kim.answers(1, "How small?")
+	kim.h.CommentRelay().SetSendUp(nil)
+	asked.say("--- comment 1\nTen entries.")
+	kim.free()
+	if got := kim.now(made.ID); got.State != comments.Answered || got.Said[1].Text != "Ten entries." {
+		t.Errorf("Kim has %+v", got)
+	}
+	if got := ada.now(made.ID); len(got.Said) != 1 {
+		t.Errorf("Ada has %+v", got)
+	}
+	kim.stop()
+	kim.start()
+	ada.becomes(made.ID, in(comments.Answered))
+	got := kim.becomes(made.ID, in(comments.Answered))
+	if len(got.Said) != 2 || len(ada.now(made.ID).Said) != 2 {
+		t.Errorf("the answer is there more than once: %+v", got)
+	}
+}
+
+// Source code does not leave the computer, and the header of a spec is not the same for all.
+func TestTeamComments_WhatStaysHere(t *testing.T) {
+	t.Parallel()
+	s := newCommentServer(t)
+	kim := s.computer("kim", kims)
+	if err := os.WriteFile(filepath.Join(kim.folder, "cache.go"), []byte("package cache\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, on := range []map[string]any{
+		{"path": "cache.go", "from": 1, "to": 1, "lines": "package cache", "text": "a secret"},
+		{"path": "specs/cache.md", "from": 2, "to": 2, "lines": "title: Cache", "text": "a secret"},
+	} {
+		threads := kim.threads(kim.h.BeginComment, http.MethodPost, on)
+		if got := threads[len(threads)-1]; got.Shared || got.From != on["from"] || got.State != comments.Open {
+			t.Errorf("the comment on %s is %+v", on["path"], got)
+		}
+	}
+	kim.threads(kim.h.BeginComment, http.MethodPost, small(7))
+	there, err := s.store.ThreadsForRepo(t.Context(), "acme", commentRepo)
+	if err != nil || len(there) != 1 {
+		t.Errorf("the server has %+v (%v)", there, err)
+	}
+}
+
+// A person who cannot read a repository, or is not signed in, comments for themselves.
+func TestTeamComments_WithoutTheTeam(t *testing.T) {
+	t.Parallel()
+	s := newCommentServer(t)
+	kim := s.computer("kim", kims)
+	kim.threads(kim.h.BeginComment, http.MethodPost, small(7))
+
+	bob := s.computer("bob", kims)
+	bob.becomes(kim.threads(kim.h.ListComments, http.MethodGet, nil)[0].ID, in(comments.Open))
+	for name, host := range map[string]Host{"cannot read it": member{id: "bob", unreadable: true}, "not signed in": signedOut{}} {
+		c := newWaitingChatsOf(t, func(h *Handler) {
+			h.SetHost(host)
+			for _, there := range bob.h.CommentRelay().ThreadsForRepo(commentRepo) {
+				h.CommentRelay().HandleInbound(frame(speccomment.Event{Op: speccomment.OpCreate, Repo: commentRepo, Thread: &there}))
+			}
+		})
+		c.folder = bob.folder
+		c.start()
+		if got := c.threads(c.h.BeginComment, http.MethodPost, small(7)); len(got) != 1 || got[0].Shared {
+			t.Errorf("%s: there is %+v", name, got)
+		}
+		list := decodeResponse[commentList](t, callRoute(t, c.h.ListComments, http.MethodGet, "/comments", ""))
+		if named := slices.Equal(list.Unreadable, []string{commentRepo}); named != (name == "cannot read it") || list.People != nil {
+			t.Errorf("%s: the page is told of %v and %v", name, list.Unreadable, list.People)
+		}
+	}
+}
+
+// signedOut is a server with a sign-in, whose browser is signed out.
+type signedOut struct{ member }
+
+func (signedOut) SignIn() SignIn { return SignIn{Offered: true} }
+
+// What earlier versions have written is where its lines are, or without a place.
+func TestTeamComments_OfEarlierVersions(t *testing.T) {
+	t.Parallel()
+	c := newCommentServer(t).computer("kim", kims)
+	of := func(id, path, line string) speccomment.Thread {
+		return speccomment.Thread{
+			ID: id, WorkspaceID: commentRepo, SpecPath: path, AuthorSub: "ada", Status: speccomment.StatusActive, CreatedAt: time.Now(),
+			Anchor:   comments.AnchorOf(line+"\n", comments.Lines{From: 1, To: 1}, true),
+			Comments: []speccomment.Comment{{ID: id + "1", ThreadID: id, AuthorSub: "ada", Body: "x"}},
+		}
+	}
+	filed := of("4", "specs/cache.md", "Keep it small.")
+	filed.Status = speccomment.StatusOutdated
+	settled := of("3", "specs/cache.md", "Keep it small.")
+	settled.Status, settled.Resolved = speccomment.StatusResolved, true
+	c.h.CommentRelay().HandleInbound(frame(speccomment.Event{Op: speccomment.OpSync, Repo: commentRepo, Threads: []speccomment.Thread{
+		of("1", "cache.md", "# Cache"), of("2", "specs/gone.md", "It was here."), settled, filed,
+	}}))
+	threads := c.threads(c.h.ListComments, http.MethodGet, nil)
+	if len(threads) != 3 {
+		t.Fatalf("there are %+v", threads)
+	}
+	if got := threads[0]; got.Path != "specs/cache.md" || got.From != 5 {
+		t.Errorf("the first is %+v", got)
+	}
+	if got := threads[1]; got.Path != "specs/gone.md" || got.From != 0 || got.Lines != "It was here." {
+		t.Errorf("the second is %+v", got)
+	}
+	if got := threads[2]; got.State != comments.Resolved || got.From != 7 {
+		t.Errorf("the third is %+v", got)
+	}
+}
+
+// The lines are those of the whole file, whatever is above them and wherever the spec is.
+func TestTeamComments_KindsOfSpecs(t *testing.T) {
+	t.Parallel()
+	c := newCommentServer(t).computer("kim", kims)
+	for path, text := range map[string]string{
+		"specs/plain.md":        "# Plain\n\nKeep it small.\n",
+		"specs/windows.md":      strings.ReplaceAll(kims, "\n", "\r\n"),
+		"specs/.archive/old.md": kims,
+	} {
+		spectest.Write(t, c.folder, path, text)
+	}
+	for path, line := range map[string]int{"specs/plain.md": 3, "specs/windows.md": 7, "specs/.archive/old.md": 7} {
+		on := small(line)
+		on["path"] = path
+		threads := c.threads(c.h.BeginComment, http.MethodPost, on)
+		made := threads[len(threads)-1]
+		if made.From != line || made.Lines != "Keep it small." || !made.Shared || made.Path != strings.Replace(path, "/.archive", "", 1) {
+			t.Errorf("the comment on %s is %+v", path, made)
+		}
+	}
+}
+
+func TestTeamComments_Refused(t *testing.T) {
+	t.Parallel()
+	c := newCommentServer(t).computer("kim", kims)
+	made := c.threads(c.h.BeginComment, http.MethodPost, small(7))[0]
+	change := func(serve http.HandlerFunc, body string) *httptest.ResponseRecorder {
+		return callRoute(t, serve, http.MethodPatch, "/comments/"+made.ID, body, "thread", made.ID)
+	}
+	for _, text := range []string{"", "Rewritten"} {
+		wantResponse(t, change(c.h.ChangeComment, `{"comment":"`+made.Said[0].ID+`","text":"`+text+`"}`), http.StatusConflict, "comment_shared")
+	}
+	c.h.CommentRelay().SetSendUp(func(speccomment.Event) error { return errors.New("socket closed") })
+	wantResponse(t, change(c.h.AnswerComment, `{"text":"More."}`), http.StatusBadGateway, "comment_not_sent")
+	c.h.CommentRelay().SetSendUp(nil)
+	wantResponse(t, change(c.h.ChangeComment, `{"resolved":true}`), http.StatusServiceUnavailable, "comments_unavailable")
+	body := `{"path":"specs/cache.md","from":7,"to":7,"lines":"Keep it small.","text":"Again?"}`
+	wantResponse(t, callRoute(t, c.h.BeginComment, http.MethodPost, "/comments", body), http.StatusServiceUnavailable, "comments_unavailable")
+	if got := c.now(made.ID); got.State != comments.Open || len(got.Said) != 1 {
+		t.Errorf("the comment is %+v", got)
+	}
+}

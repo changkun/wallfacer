@@ -198,23 +198,6 @@ func openMatcher() func(*http.Request) bool {
 	}
 }
 
-// requirePerson lets only a signed-in caller through where the comments go by a
-// sign-in. The console cannot be the one to ask: this instance keeps the token of the last sign-in
-// and the comments it fetched with it, so it could serve them to a browser that
-// is signed out. Without a sign-in, or when the computer itself has joined a
-// server, there is nobody to tell apart, and every caller passes.
-func (e *Edge) requirePerson(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if _, ok := auth.PrincipalFromContext(r.Context()); !ok && e.account.provider != nil {
-			if _, joined := e.sharing.Joined(); !joined {
-				failure.SignInRequired.Answer(w, r, nil)
-				return
-			}
-		}
-		next.ServeHTTP(w, r)
-	})
-}
-
 var failNotAdministrator = failure.New(http.StatusForbidden, "administrator_required",
 	"Only an administrator of the platform can do this.")
 

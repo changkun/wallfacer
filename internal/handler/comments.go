@@ -18,6 +18,8 @@ import (
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitpatch"
+	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/speccomment"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -30,10 +32,18 @@ var (
 		"This comment does not exist any more. Reload the page.")
 	failCommentSent = newFailure(http.StatusConflict, "comment_sent",
 		"An agent has this comment already. Write an answer below it instead.")
+	failCommentShared = newFailure(http.StatusConflict, "comment_shared",
+		"Others have seen this comment already. Write an answer below it instead.")
 	failCommentsNotRead = newFailure(http.StatusInternalServerError, "comments_not_read",
 		"The comments could not be read. The details say why.")
 	failCommentNotSaved = newFailure(http.StatusInternalServerError, "comment_not_saved",
 		"The comment could not be saved. The details say why.")
+	failCommentsUnavailable = newFailure(http.StatusServiceUnavailable, "comments_unavailable",
+		"There is no connection to the server where your team keeps its comments. In Plan, the line below a spec says why.")
+	failCommentNotSent = newFailure(http.StatusBadGateway, "comment_not_sent",
+		"The comment could not be sent to your team. Wait a moment, then try again.")
+	failCommentNotConfirmed = newFailure(http.StatusGatewayTimeout, "comment_not_confirmed",
+		"The server of your team did not confirm the comment. Look whether it is there before you write it again.")
 )
 
 // failComment answers a request that changes a comment.
@@ -43,6 +53,14 @@ func failComment(w http.ResponseWriter, r *http.Request, err error) {
 		fail(w, r, failCommentNotFound, nil)
 	case errors.Is(err, comments.ErrSent):
 		fail(w, r, failCommentSent, nil)
+	case errors.Is(err, errShared):
+		fail(w, r, failCommentShared, nil)
+	case errors.Is(err, ErrCoordinatorUnavailable):
+		fail(w, r, failCommentsUnavailable, err)
+	case errors.Is(err, errNotConfirmed):
+		fail(w, r, failCommentNotConfirmed, err)
+	case errors.Is(err, errNotTold):
+		fail(w, r, failCommentNotSent, err)
 	default:
 		fail(w, r, failCommentNotSaved, err)
 	}
@@ -69,18 +87,26 @@ type commentThread struct {
 	// Receiver is who has the comment, or gets it when it is sent. There is none for the
 	// changes of a task.
 	Receiver *commentReceiver `json:"receiver,omitempty"`
+	// Shared is set when a team has the comment. The others are only on this computer.
+	Shared bool `json:"shared,omitzero"`
 }
 
 //ts:export CommentList
 type commentList struct {
 	Threads []commentThread `json:"threads"`
+	// People are who of a team wrote them, by their ID, as far as the server knows a name.
+	People map[string]speccomment.Person `json:"people,omitempty"`
+	// Unreadable are the repositories whose host does not let the person read them. What a team
+	// says there is not here.
+	Unreadable []string `json:"unreadable,omitempty"`
 }
 
 // A discussion is the threads on one set of files, such as the changes of a task.
 type discussion struct {
-	comments.Folder
-	// text returns a file as people see it. It is false when there is none.
-	text func(folder, path string, removed bool) (string, bool)
+	threads
+	// text returns a file as people see it, or nothing when it is gone. A thread can be only on
+	// what stands below its first lines.
+	text func(comments.Thread) (text string, below int)
 	// folders are all repositories. Of a single one, nobody need say which it is.
 	folders []string
 	// name is how a person and an agent call a repository. Nil means by what it is in folders.
@@ -89,6 +115,18 @@ type discussion struct {
 	// nil for the changes of a task, whose agent gets them all.
 	writer   func(folder, path string, at comments.Lines) string
 	receiver func(comments.Thread) commentReceiver
+	// shared adds what is known of a team. Nil means that nobody shares these.
+	shared func(*commentList)
+}
+
+// threads are where comments are kept.
+type threads interface {
+	Threads() ([]comments.Thread, error)
+	Begin(on comments.Thread, text string) (comments.Thread, error)
+	Say(thread, text string) (comments.Thread, error)
+	Rewrite(thread, comment, text string) (comments.Thread, error)
+	Remove(thread, comment string) error
+	Resolve(thread string, done bool) (comments.Thread, error)
 }
 
 // placed returns the threads with where they are.
@@ -96,8 +134,8 @@ func (d discussion) placed() ([]comments.Placed, error) {
 	threads, err := d.Threads()
 	placed := make([]comments.Placed, len(threads))
 	for i, t := range threads {
-		text, _ := d.text(t.Folder, t.Path, t.Removed)
-		placed[i] = comments.Place(t, text)
+		text, below := d.text(t)
+		placed[i] = comments.Place(t, text).Below(below)
 	}
 	return placed, err
 }
@@ -116,11 +154,14 @@ func (d discussion) answer(w http.ResponseWriter, r *http.Request) {
 		}
 		list.Threads[i] = commentThread{
 			ID: t.ID, Folder: t.Folder, Path: t.Path, Removed: t.Removed, From: t.At.From, To: t.At.To, Lines: t.Now,
-			State: t.State(), Said: t.Said, Sent: t.Sent,
+			State: t.State(), Said: t.Said, Sent: t.Had(), Shared: t.Shared != "",
 		}
 		if d.receiver != nil {
 			list.Threads[i].Receiver = new(d.receiver(t.Thread))
 		}
+	}
+	if d.shared != nil {
+		d.shared(&list)
 	}
 	httpjson.Write(w, http.StatusOK, list)
 }
@@ -155,8 +196,10 @@ func (d discussion) begin(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failFileOutside, nil)
 		return
 	}
-	thread := comments.Thread{Folder: req.Folder, Path: req.Path, Removed: req.Removed, Anchor: comments.AnchorOfSeen(req.Lines, req.From)}
-	text, _ := d.text(req.Folder, req.Path, req.Removed)
+	thread := comments.Thread{
+		Folder: req.Folder, Path: spec.LogicalPath(req.Path), Removed: req.Removed, Anchor: comments.AnchorOfSeen(req.Lines, req.From),
+	}
+	text, _ := d.text(thread)
 	if at := (comments.Lines{From: req.From, To: req.To}); comments.Says(text, at, req.Lines) {
 		thread.Anchor = comments.AnchorOf(text, at, hasHeadings(req.Path))
 		if d.writer != nil {
@@ -246,7 +289,7 @@ func (d discussion) open(ids []string) ([]comments.Placed, error) {
 // onChanges returns the comments on what a task has changed. The files are what the page of
 // the changes shows of them. They are read when the first comment needs one.
 func (b *Board) onChanges(ctx context.Context, task *store.Task) discussion {
-	d := discussion{Folder: b.store.CommentsOn(task.ID)}
+	d := discussion{threads: b.store.CommentsOn(task.ID)}
 	for folder := range task.WorktreePaths {
 		d.folders = append(d.folders, filepath.Base(folder))
 	}
@@ -262,13 +305,13 @@ func (b *Board) onChanges(ctx context.Context, task *store.Task) discussion {
 		}
 		return files
 	})
-	d.text = func(folder, path string, removed bool) (string, bool) {
-		files := changed()[folder]
-		i := slices.IndexFunc(files, func(f gitpatch.File) bool { return f.Path == path })
+	d.text = func(t comments.Thread) (string, int) {
+		files := changed()[t.Folder]
+		i := slices.IndexFunc(files, func(f gitpatch.File) bool { return f.Path == t.Path })
 		if i < 0 {
-			return "", false
+			return "", 0
 		}
-		return files[i].Side(removed), true
+		return files[i].Side(t.Removed), 0
 	}
 	return d
 }

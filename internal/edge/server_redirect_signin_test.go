@@ -21,7 +21,6 @@ import (
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
 // redirectSignInUnavailable is the wire code /login and the org switch answer
@@ -198,10 +197,6 @@ func TestStart_SignInOnlyWhenAsked(t *testing.T) {
 		if w.Code != want {
 			t.Errorf("GET %s with an old session: status = %d %s, want %d", path, w.Code, w.Body, want)
 		}
-	}
-	comments := workspacetest.Address + "/spec-comments"
-	if w := serve(sc, keyGateRequest(t, comments, keyGateLoopbackPeer, ReadServerAPIKey(configDir), nil)); w.Code == http.StatusUnauthorized {
-		t.Errorf("GET %s: %s, and there is nowhere to sign in", comments, w.Body)
 	}
 
 	for _, setting := range []string{"AUTH_URL=http://127.0.0.1:1", "AUTH_CLIENT_ID=mine", "WALLFACER_COORDINATION_URL=wss://comments.example/api/coordination/ws"} {
