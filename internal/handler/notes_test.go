@@ -138,9 +138,9 @@ func (a *api) writes(t *testing.T, todo ...map[string]string) (asked *[]string) 
 	}
 	text := body(t, map[string]any{"title": "T", "summary": []string{"It was short."}, "decisions": []string{}, "questions": []string{}, "todo": append([]map[string]string{}, todo...)})
 	asked = new([]string)
-	a.r.AnswerFn = func(_ context.Context, activity store.SandboxActivity, prompt string) (runner.Answer, error) {
-		*asked = append(*asked, prompt)
-		return runner.Answer{Text: text, Usage: store.TurnUsageRecord{SubAgent: activity, CostUSD: 0.5, Sandbox: harness.Claude}}, nil
+	a.r.AnswerFn = func(_ context.Context, turn runner.AnswerTurn) (runner.Answer, error) {
+		*asked = append(*asked, turn.Prompt)
+		return runner.Answer{Text: text, Usage: store.TurnUsageRecord{SubAgent: turn.Activity, CostUSD: 0.5, Sandbox: harness.Claude}}, nil
 	}
 	return asked
 }
@@ -197,7 +197,7 @@ func TestNotes_WriteUpFails(t *testing.T) {
 		ask.NoAgent:  &harness.NotInstalledError{},
 		ask.NoAnswer: errors.New("exit 1"),
 	} {
-		a.r.AnswerFn = func(context.Context, store.SandboxActivity, string) (runner.Answer, error) {
+		a.r.AnswerFn = func(context.Context, runner.AnswerTurn) (runner.Answer, error) {
 			return runner.Answer{}, err
 		}
 		n := a.writeUp(t, a.note(t, map[string]any{"text": "Ship it."}).ID)
@@ -214,7 +214,7 @@ func TestNotes_WriteUpAndRestart(t *testing.T) {
 	a := newManagedAPI(t, t.TempDir())
 	var asked sync.WaitGroup
 	asked.Add(1)
-	a.r.AnswerFn = func(ctx context.Context, _ store.SandboxActivity, _ string) (runner.Answer, error) {
+	a.r.AnswerFn = func(ctx context.Context, _ runner.AnswerTurn) (runner.Answer, error) {
 		asked.Done()
 		<-ctx.Done()
 		return runner.Answer{}, ctx.Err()

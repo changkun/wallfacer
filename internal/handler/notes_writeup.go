@@ -62,7 +62,7 @@ func (b *Board) writeUp(ctx context.Context, id string, done func(context.Contex
 // notes of the workspace. It is their [ask.Agent]. The prompt has all that the agent
 // knows, so text of others can be in it.
 func (b *Board) AnswerWithoutTools(ctx context.Context, prompt string) (string, error) {
-	answer, err := b.runner.Answer(ctx, b.Folders(), store.SandboxActivityNote, prompt)
+	answer, err := b.runner.Answer(ctx, runner.AnswerTurn{Folders: b.Folders(), Activity: store.SandboxActivityNote, Prompt: prompt})
 	if errors.Is(err, runner.ErrLimit) {
 		return "", &ask.Error{Problem: ask.AtLimit, Err: err}
 	}

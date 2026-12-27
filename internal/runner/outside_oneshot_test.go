@@ -48,7 +48,7 @@ var oneShots = []struct {
 		return b.GenerateAgentSessionTitle(context.Background(), nil, request)
 	}},
 	{"answer", false, func(b *bench) (string, error) {
-		res, err := b.Answer(context.Background(), nil, store.SandboxActivityNote, request)
+		res, err := b.Answer(context.Background(), runner.AnswerTurn{Activity: store.SandboxActivityNote, Prompt: request})
 		return res.Text, err
 	}},
 }
@@ -194,7 +194,7 @@ func TestEdge_ReviewTurn(t *testing.T) {
 func TestEdge_Answer(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, nil, always(says("fine"), reply{Stderr: "rate limit exceeded", Exit: 1}))
-	res, err := b.Answer(context.Background(), nil, store.SandboxActivityNote, request)
+	res, err := b.Answer(context.Background(), runner.AnswerTurn{Activity: store.SandboxActivityNote, Prompt: request})
 	if u := res.Usage; err != nil || u.InputTokens != 7 || u.OutputTokens != 3 || u.CostUSD != 0.5 || u.SubAgent != store.SandboxActivityNote || u.Sandbox != harness.Claude || u.Timestamp.IsZero() {
 		t.Errorf("answer = %+v, %v, want the text with its usage", res, err)
 	}
@@ -205,7 +205,7 @@ func TestEdge_Answer(t *testing.T) {
 	if _, err := os.Stat(l.Dir); !l.Empty || !os.IsNotExist(err) {
 		t.Errorf("ran in %q, empty = %v, afterwards %v; want an empty folder that is gone", l.Dir, l.Empty, err)
 	}
-	if _, err := b.Answer(context.Background(), nil, store.SandboxActivityNote, request); !errors.Is(err, runner.ErrLimit) {
+	if _, err := b.Answer(context.Background(), runner.AnswerTurn{Activity: store.SandboxActivityNote, Prompt: request}); !errors.Is(err, runner.ErrLimit) {
 		t.Errorf("at the limit: %v", err)
 	}
 }

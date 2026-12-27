@@ -53,8 +53,8 @@ func (a *api) noteOf(t *testing.T, e calendar.Event) (n notes.Note) {
 // answers has every agent without tools give this answer, or fail.
 func (a *api) answers(text string, err error) (asked *[]string) {
 	asked = new([]string)
-	a.r.AnswerFn = func(_ context.Context, _ store.SandboxActivity, prompt string) (runner.Answer, error) {
-		*asked = append(*asked, prompt)
+	a.r.AnswerFn = func(_ context.Context, turn runner.AnswerTurn) (runner.Answer, error) {
+		*asked = append(*asked, turn.Prompt)
 		return runner.Answer{Text: text}, err
 	}
 	return asked

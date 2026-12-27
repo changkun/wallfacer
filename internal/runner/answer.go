@@ -14,6 +14,13 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
+// An AnswerTurn is a question for an agent that has no tools.
+type AnswerTurn struct {
+	Folders  []string // whose work it is about
+	Activity store.SandboxActivity
+	Prompt   string
+}
+
 // An Answer is what an agent said that had no tools.
 type Answer struct {
 	Text  string
@@ -23,11 +30,11 @@ type Answer struct {
 // longestAnswer is how long an agent may take for one.
 const longestAnswer = 10 * time.Minute
 
-// Answer has an agent answer a prompt about work in some folders. It runs in an empty one. It has no tools, or, on a
+// Answer has an agent answer a question. It runs in an empty folder. It has no tools, or, on a
 // harness that cannot do that, only those that read (see harness.Harness.Toolless). So no
 // other harness takes over when one is at its limit: that is [ErrLimit]. A harness that is
 // not on this computer is an [*harness.NotInstalledError].
-func (r *Runner) Answer(ctx context.Context, folders []string, activity store.SandboxActivity, prompt string) (Answer, error) {
+func (r *Runner) Answer(ctx context.Context, turn AnswerTurn) (Answer, error) {
 	ctx, cancel := context.WithTimeout(ctx, longestAnswer)
 	defer cancel()
 	empty, err := os.MkdirTemp(r.tmpDir, "wallfacer-answer-*")
@@ -39,12 +46,12 @@ func (r *Runner) Answer(ctx context.Context, folders []string, activity store.Sa
 			logger.Runner.Warn("the empty folder of an agent stays", "folder", empty, "error", err)
 		}
 	}()
-	out, err := r.ask(ctx, r.settings().ChoiceFor(activity), agentRun{
-		role: string(activity), prompt: prompt, dir: empty, anywhere: true, folders: folders, need: harness.Need{Toolless: true}, alone: true,
-		labels: map[string]string{"wallfacer.task.activity": string(activity)},
+	out, err := r.ask(ctx, r.settings().ChoiceFor(turn.Activity), agentRun{
+		role: string(turn.Activity), prompt: turn.Prompt, dir: empty, anywhere: true, folders: turn.Folders, need: harness.Need{Toolless: true}, alone: true,
+		labels: map[string]string{"wallfacer.task.activity": string(turn.Activity)},
 	})
 	if err != nil {
 		return Answer{}, err
 	}
-	return Answer{Text: out.Answer, Usage: out.record(activity)}, nil
+	return Answer{Text: out.Answer, Usage: out.record(turn.Activity)}, nil
 }

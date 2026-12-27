@@ -95,7 +95,7 @@ type MockRunner struct {
 	CheckAccountFn func(ctx context.Context, account account.ID, envFile, prompt string) (runner.AccountCheck, error)
 
 	// AnswerFn answers Answer when it is set.
-	AnswerFn func(ctx context.Context, activity store.SandboxActivity, prompt string) (runner.Answer, error)
+	AnswerFn func(ctx context.Context, turn runner.AnswerTurn) (runner.Answer, error)
 
 	// ReviewFn answers Review when it is set.
 	ReviewFn func(ctx context.Context, turn runner.ReviewTurn) (runner.ReviewAnswer, error)
@@ -419,10 +419,10 @@ func (m *MockRunner) CheckAccount(ctx context.Context, account account.ID, envFi
 }
 
 // Answer delegates to AnswerFn when set; otherwise the agent says nothing.
-func (m *MockRunner) Answer(ctx context.Context, folders []string, activity store.SandboxActivity, prompt string) (runner.Answer, error) {
-	m.reads(folders...)
+func (m *MockRunner) Answer(ctx context.Context, turn runner.AnswerTurn) (runner.Answer, error) {
+	m.reads(turn.Folders...)
 	if m.AnswerFn != nil {
-		return m.AnswerFn(ctx, activity, prompt)
+		return m.AnswerFn(ctx, turn)
 	}
 	return runner.Answer{}, nil
 }

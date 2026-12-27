@@ -94,9 +94,9 @@ type Interface interface {
 	// of envFile, to see whether the harness works. It belongs to no task.
 	CheckAccount(ctx context.Context, account account.ID, envFile, prompt string) (AccountCheck, error)
 
-	// Answer has an agent without tools answer a prompt about work in some folders, which may
-	// hold the text of people whom nobody knows.
-	Answer(ctx context.Context, folders []string, activity store.SandboxActivity, prompt string) (Answer, error)
+	// Answer has an agent without tools answer a question, which may hold the text of people
+	// whom nobody knows.
+	Answer(ctx context.Context, turn AnswerTurn) (Answer, error)
 
 	// Agent-session title generation (task-free flavor). Names a chat
 	// thread from its opening user message using the lightweight title model.
