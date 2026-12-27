@@ -34,6 +34,8 @@ export interface Around {
   turnsAlone?: number;
   /** Whether the workspace starts the tasks of its backlog. */
   implement?: boolean;
+  /** Whose rule lets no task start by itself. */
+  idleBy?: string;
 }
 
 function waitsFor(dependencies: Dependency[]): Note | null {
@@ -54,9 +56,10 @@ function waitsFor(dependencies: Dependency[]): Note | null {
 /** How long the server still starts a task after its date while “Implement” is off (`dateLasts`). */
 const DATE_LASTS = 12 * 3600_000;
 
-function starts(at: string | undefined, now: number, implement: boolean): Note | null {
+function starts(at: string | undefined, now: number, implement: boolean, idleBy: string): Note | null {
   const ms = instant(at);
   if (Number.isNaN(ms)) return null;
+  if (idleBy) return { text: 'Waits for you to start it', tone: 'warn', title: `By a rule of ${idleBy} no task starts by itself, also at its date` };
   if (ms > now) return { text: `Starts ${until(ms, now)}`, tone: 'neutral', title: `${dateTime(ms, now)}. It starts by itself, when there is room` };
   if (implement || now - ms < DATE_LASTS) return { text: 'Starts when there is room', tone: 'neutral', title: `Its time was ${dateTime(ms, now)}` };
   return { text: 'Did not start at its date', tone: 'warn', title: `Its time was ${dateTime(ms, now)}, and Wallfacer was not running. Start it, or give it another date` };
@@ -114,11 +117,11 @@ function written({ remarks }: Task): Note | null {
   return last ? { text: `${last.name || 'Somebody'} wrote about it`, tone: 'warn', title: last.text } : null;
 }
 
-export function notesOf(task: Task, { now, dependencies, takenBack, pull, look = [], turnsAlone = 0, implement = false }: Around): Note[] {
+export function notesOf(task: Task, { now, dependencies, takenBack, pull, look = [], turnsAlone = 0, implement = false, idleBy = '' }: Around): Note[] {
   const notes: (Note | null)[] = [written(task)];
   switch (task.status) {
     case 'backlog':
-      notes.push(waitsFor(dependencies), starts(task.scheduled_at, now, implement));
+      notes.push(waitsFor(dependencies), starts(task.scheduled_at, now, implement, idleBy));
       break;
     case 'in_progress':
       if (task.is_test_run) notes.push({ text: 'Being tested', tone: 'run' });
@@ -128,6 +131,7 @@ export function notesOf(task: Task, { now, dependencies, takenBack, pull, look =
       notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown) || 'Failed', tone: 'err' });
       break;
     case 'waiting':
+      if (task.held) notes.push({ text: 'Held by a rule', tone: 'warn', title: task.held.text });
       if (task.landing?.stop) notes.push({ text: LANDING_PROBLEM[task.landing.stop.problem] ?? LANDING_PROBLEM.other, tone: 'err', title: task.landing.stop.text });
       if (outOfBudget(task)) notes.push({ text: FAILURE.budget_exceeded, tone: 'warn' });
       if (waitsForHost(task) && !pull) notes.push({ text: `Waits for ${openPulls(task).join(' and ') || 'its pull request'} to be merged`, tone: 'neutral', title: 'The task is done when GitHub has merged it' });

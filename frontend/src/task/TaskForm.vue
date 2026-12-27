@@ -11,6 +11,7 @@ import { minutes, plural } from '../lib/format';
 import ModelField from '../models/ModelField.vue';
 import { chosenModel } from '../models/models';
 import RunTimes from '../routines/RunTimes.vue';
+import { useRulesStore } from '../rules/rules';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppIcon from '../ui/AppIcon.vue';
@@ -34,6 +35,7 @@ const props = defineProps<{
 const emit = defineEmits<{ submit: [] }>();
 
 const config = useConfigStore();
+const rules = useRulesStore();
 
 const beginnings = computed(() => {
   const all: { value: Beginning; label: string; hint?: string }[] = [
@@ -119,7 +121,7 @@ function onKeydown(e: KeyboardEvent) {
       <div class="task-form__grid">
         <div class="task-form__cell">
           <span class="task-form__label">Model</span>
-          <ModelField v-model="chosen" label="Model" />
+          <ModelField v-model="chosen" label="Model" :rules="rules.here" />
         </div>
         <div class="task-form__cell">
           <span class="task-form__label">Time limit of a run</span>

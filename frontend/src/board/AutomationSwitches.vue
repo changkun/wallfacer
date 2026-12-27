@@ -4,6 +4,7 @@ import { computed } from 'vue';
 import { api } from '../api/client';
 import AppSwitch from '../ui/AppSwitch.vue';
 import { useAction } from '../ui/action';
+import { useRulesStore } from '../rules/rules';
 import { useConfigStore } from '../stores/config';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import type { WorkspaceState } from '../api/types';
@@ -12,6 +13,7 @@ import { AUTOMATION, useAutomation, type Automation } from './automation';
 const config = useConfigStore();
 const workspace = useOpenWorkspaceStore();
 const automation = useAutomation();
+const rules = useRulesStore();
 const possible = computed(() => AUTOMATION.filter(({ id }) => {
   if (id === 'review') return config.server?.review_supported !== false; // not on every system
   if (id === 'repair' || id === 'revise') return !!workspace.state?.github?.length;
@@ -29,9 +31,9 @@ const saving = useAction(async (id: Automation, on: boolean) => {
     <li v-for="a in possible" :key="a.id">
       <span>
         <span class="row-title">{{ a.label }}</span>
-        <span class="row-help">{{ a.help }}</span>
+        <span class="row-help">{{ rules.against(a.id) ? `Off by a rule of ${rules.against(a.id)}.` : a.help }}</span>
       </span>
-      <AppSwitch :on="automation[a.id]" :label="a.label" hide-label :busy="saving.busy(a.id)" @change="saving.run(a.id, $event)" />
+      <AppSwitch :on="automation[a.id]" :label="a.label" hide-label :busy="saving.busy(a.id)" :disabled="!!rules.against(a.id)" @change="saving.run(a.id, $event)" />
     </li>
   </ul>
 </template>

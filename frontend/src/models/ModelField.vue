@@ -2,6 +2,7 @@
 // Chooses the model that an agent runs on, by a look at what there is or by its name. Every
 // place in which one can be chosen has this field.
 import { computed, ref } from 'vue';
+import type { BoardRules } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import AppIcon from '../ui/AppIcon.vue';
 import SearchList from '../ui/SearchList.vue';
@@ -16,6 +17,8 @@ const props = defineProps<{
   /** Without a frame, for the content of a page. */
   small?: boolean;
   disabled?: boolean;
+  /** The rules that hold where the agent works. */
+  rules?: BoardRules | null;
 }>();
 
 const config = useConfigStore();
@@ -26,7 +29,7 @@ const anchor = ref<HTMLElement | null>(null);
 const standard = computed(() => modelName(config.server, config.server?.model ?? ''));
 const nothing = computed(() => props.none ?? (standard.value ? `Default (${standard.value})` : 'Default'));
 const shown = computed(() => modelName(config.server, model.value) || (props.small && !props.none && standard.value) || nothing.value);
-const rows = computed<ModelRow[]>(() => [...(words.value.trim() ? [] : [{ key: '', label: nothing.value }]), ...modelRows(config.server, words.value)]);
+const rows = computed<ModelRow[]>(() => [...(words.value.trim() ? [] : [{ key: '', label: nothing.value }]), ...modelRows(config.server, words.value, props.rules)]);
 
 function choose({ key }: ModelRow) {
   open.value = false;

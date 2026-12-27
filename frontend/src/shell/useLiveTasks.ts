@@ -2,7 +2,7 @@
 // a fresh list whenever something may have been missed. The connection of the
 // stream also tells whether the server answers at all.
 import { onBeforeUnmount, onMounted, onScopeDispose, watch } from 'vue';
-import type { Task, TaskCounts, TeamBoardNews } from '../api/types';
+import type { BoardRules, Task, TaskCounts, TeamBoardNews } from '../api/types';
 import { onReturn, useConnection } from '../lib/connection';
 import { connState, stayConnected } from '../lib/live';
 import { useSse } from '../lib/useSse';
@@ -10,6 +10,7 @@ import { useConfigStore } from '../stores/config';
 import type { ProductionWaits } from '../api/types.gen';
 import { usePreviews, type Running } from '../preview/previews';
 import { useWaitingErrors } from '../production/waiting';
+import { useRulesStore } from '../rules/rules';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
@@ -22,6 +23,7 @@ export function useLiveTasks() {
   const workspaces = useWorkspacesStore();
   const tasks = useTaskStore();
   const team = useTeamStore();
+  const rules = useRulesStore();
   const previews = usePreviews();
   const waitingErrors = useWaitingErrors();
   const toasts = useToastStore();
@@ -36,6 +38,7 @@ export function useLiveTasks() {
       snapshot: (data) => tasks.replace(data as Task[]),
       'task-updated': (data) => tasks.put(data as Task),
       'task-deleted': (data) => tasks.remove((data as { id: string }).id),
+      rules: (data) => { rules.here = data as BoardRules | null; },
       team: (data) => team.tell(data as TeamBoardNews | null),
       previews: (data) => { previews.all = data as Running[]; },
       production: (data) => { waitingErrors.count = (data as ProductionWaits).waits; },

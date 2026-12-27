@@ -16,6 +16,7 @@ import { taskLink } from '../lib/links';
 import { plainText } from '../lib/plainText';
 import { useNow } from '../lib/useNow';
 import { leastOf, standingOf, usePreviews } from '../preview/previews';
+import { useRulesStore } from '../rules/rules';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
@@ -59,6 +60,7 @@ const ui = useUiStore();
 const previews = usePreviews();
 const actions = useTaskActions();
 const team = useTeamStore();
+const rules = useRulesStore();
 const waitsFor = useDependencies();
 const now = useNow();
 
@@ -76,7 +78,7 @@ const notes = computed(() => [
   ...notesOf(props.task, {
     now: now.value, dependencies: waitsFor(props.task), takenBack: takenBackBy(props.task, tasks.tasks),
     pull: props.task.status === 'committing' ? undefined : props.pull, look: props.look, turnsAlone: workspace.state?.workspace.turns_alone,
-    implement: workspace.state?.automation.autoimplement,
+    implement: workspace.state?.automation.autoimplement, idleBy: rules.against('autoimplement'),
   }),
 ]);
 // A pull request may be behind, unless its repository wants it otherwise, and then it says so itself.

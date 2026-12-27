@@ -6,11 +6,13 @@ import AppSwitch from '../ui/AppSwitch.vue';
 import { useAction } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
 import { workspaceLabel } from '../lib/workspaceName';
+import { useRulesStore } from '../rules/rules';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import WorkspaceAccepting from './WorkspaceAccepting.vue';
 import WorkspaceFolders from './WorkspaceFolders.vue';
 import WorkspacePrograms from './WorkspacePrograms.vue';
+import WorkspaceRules from './WorkspaceRules.vue';
 import WorkspaceShipping from './WorkspaceShipping.vue';
 import TeamSettings from '../team/TeamSettings.vue';
 
@@ -24,6 +26,7 @@ type Limit = typeof LIMITS[number]['id'];
 const ui = useUiStore();
 const workspaces = useWorkspacesStore();
 const dialog = useDialogStore();
+const rules = useRulesStore();
 
 const workspace = computed(() => workspaces.workspaces.find((w) => w.id === ui.editWorkspaceId) ?? null);
 const close = () => { ui.editWorkspaceId = null; };
@@ -114,6 +117,11 @@ async function remove() {
       </div>
 
       <TeamSettings :workspace="workspace" :open="workspaces.isActive(workspace.id)" :busy="saving.busy('shown')" @hide="save({ shown: false })" />
+
+      <template v-if="rules.here && workspaces.isActive(workspace.id)">
+        <h3 class="workspace-heading">Rules of {{ rules.here.organization }}</h3>
+        <WorkspaceRules :of="rules.here" />
+      </template>
 
       <h3 class="workspace-heading">Folders</h3>
       <WorkspaceFolders

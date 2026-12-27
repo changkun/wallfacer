@@ -1,7 +1,7 @@
 // The models that a person can choose, and their names. A choice is written as the server
 // stores it: the name of a model, that of an account for the default one of it, or both as
 // account/model. '' is no choice.
-import type { ServerConfig } from '../api/types';
+import type { BoardRules, ServerConfig } from '../api/types';
 
 type Settings = Pick<ServerConfig, 'models' | 'model'> | null;
 
@@ -48,16 +48,19 @@ export function modelOfTask(settings: Settings, task: { model_override?: string 
   return chosenModel(settings, { model: ran, harness: on }) || settings?.model || '';
 }
 
+/** Why the rules of an organization do not allow the models of an account, or ''. */
+const barred = (rules: BoardRules | null, account: string) => (rules?.rules.accounts.length && !rules.rules.accounts.some((a) => a === account) ? `Not allowed by ${rules.organization}` : '');
+
 /** What can be chosen, of which every word of `words` is a part. A name that is not among them is the last one. */
-export function modelRows(settings: Settings, words: string): ModelRow[] {
+export function modelRows(settings: Settings, words: string, rules: BoardRules | null = null): ModelRow[] {
   const typed = words.trim();
   const wanted = typed.toLowerCase().split(/\s+/).filter(Boolean);
-  const rows = accounts(settings).flatMap((a): ModelRow[] => (a.ready
+  const rows = accounts(settings).flatMap((a): ModelRow[] => (a.ready && !barred(rules, a.account)
     ? [
       { key: a.account, label: a.label, hint: a.model ? `Its default model: ${modelName(settings, a.model)}` : 'Its default model' },
       ...(a.models ?? []).map((m) => ({ key: m.id, label: m.label, account: a.label })),
     ]
-    : [{ key: a.account, label: a.label, disabled: true, hint: a.missing }]))
+    : [{ key: a.account, label: a.label, disabled: true, hint: barred(rules, a.account) || a.missing }]))
     .filter((r) => wanted.every((w) => [r.key, r.label, r.account].some((part) => part?.toLowerCase().includes(w))));
   if (wanted.length === 1 && !rows.some((r) => r.key === typed)) rows.push({ key: typed, label: `Use “${typed}”`, hint: 'By the name that its provider has for it' });
   return rows;

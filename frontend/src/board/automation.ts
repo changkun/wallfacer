@@ -1,6 +1,7 @@
 // The parts of the work that Wallfacer can do by itself. Each workspace has its
 // own switches.
 import { computed } from 'vue';
+import { useRulesStore } from '../rules/rules';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 
 export const AUTOMATION = [
@@ -14,11 +15,12 @@ export const AUTOMATION = [
 ] as const;
 export type Automation = typeof AUTOMATION[number]['id'];
 
-/** Which of them are on in the open workspace. */
+/** Which of them are on in the open workspace, and not held back by a rule. */
 export function useAutomation() {
   const workspace = useOpenWorkspaceStore();
+  const rules = useRulesStore();
   return computed<Record<Automation, boolean>>(() => {
-    const { autoimplement = false, autotest = false, review = false, autosubmit = false, autosync = false, repair = false, revise = false } = workspace.state?.automation ?? {};
-    return { autoimplement, autotest, review, autosubmit, autosync, repair, revise };
+    const on = (id: Automation) => !!workspace.state?.automation[id] && !rules.against(id);
+    return Object.fromEntries(AUTOMATION.map(({ id }) => [id, on(id)])) as Record<Automation, boolean>;
   });
 }

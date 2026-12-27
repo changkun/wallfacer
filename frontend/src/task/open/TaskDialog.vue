@@ -9,6 +9,7 @@ import { ago, dateTime, duration } from '../../lib/format';
 import { TASK_STATUS } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
 import { usePreviews } from '../../preview/previews';
+import { useRulesStore } from '../../rules/rules';
 import { inWorkspace, useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useTaskStore } from '../../stores/tasks';
 import { teamNotes } from '../../team/here';
@@ -47,6 +48,7 @@ const tasks = useTaskStore();
 const workspace = useOpenWorkspaceStore();
 const previews = usePreviews();
 const team = useTeamStore();
+const rules = useRulesStore();
 const waitsFor = useDependencies();
 const now = useNow();
 
@@ -107,7 +109,7 @@ const timeline = computed(() => timelineOf(spans.data.value ?? [], usage.data.va
 const status = computed(() => TASK_STATUS[props.task.status]);
 const notes = computed(() => (props.task.deleted_at ? [] : [...teamNotes(props.task, team, now.value), ...notesOf(props.task, {
   now: now.value, dependencies: waitsFor(props.task), takenBack: takenBackBy(props.task, tasks.tasks),
-  turnsAlone: workspace.state?.workspace.turns_alone, implement: workspace.state?.automation.autoimplement,
+  turnsAlone: workspace.state?.workspace.turns_alone, implement: workspace.state?.automation.autoimplement, idleBy: rules.against('autoimplement'),
 })]));
 const age = computed(() => {
   const { task } = props;

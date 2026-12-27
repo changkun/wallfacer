@@ -6,6 +6,7 @@ import { api } from '../api/client';
 import type { AttachedFile, ChatCommand } from '../api/types';
 import FilesField from '../attachments/FilesField.vue';
 import ModelField from '../models/ModelField.vue';
+import { useRulesStore } from '../rules/rules';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import type { Source } from '../ui/markdown/useSuggestions';
@@ -20,6 +21,7 @@ const props = defineProps<{ chat: string }>();
 const emit = defineEmits<{ sent: [] }>();
 
 const chats = useChatStore();
+const rules = useRulesStore();
 const prefs = useChatPrefs();
 const about = useAbout(() => props.chat);
 
@@ -109,7 +111,7 @@ defineExpose({
     <p v-if="missing || sending.error.value" class="composer__error" role="alert"><AppIcon name="alert" :size="14" /> {{ missing || sending.error.value }}</p>
     <FilesField ref="field" v-model="text" v-model:files="files" :of="chat" label="Message" placeholder="Message the agent…" :rows="1" :sources="SOURCES" @keydown="onKeydown">
       <AboutLine :chat="chat" />
-      <ModelField v-model="prefs.model" small class="composer__model" label="Model for the next message" />
+      <ModelField v-model="prefs.model" small :rules="rules.here" class="composer__model" label="Model for the next message" />
       <button
         v-if="answering" type="button" class="icon-btn" aria-label="Stop" title="Stop the answer" :disabled="stopping.busy() || chats.talk(chat).stopping" @click="stopping.run(chat)"
       ><AppIcon name="stop" :size="14" /></button>
