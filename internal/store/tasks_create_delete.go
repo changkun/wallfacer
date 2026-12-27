@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/attachment"
+	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -76,6 +77,8 @@ type TaskCreateOptions struct {
 
 	// Told names what the prompt tells of work on its host, see Message.News.
 	Told []string
+	// Comments are the threads that the prompt puts into words.
+	Comments []comments.Asked
 
 	// Work is what the task has before an agent begins with it.
 	Work Work
@@ -251,6 +254,7 @@ func newTask(opts TaskCreateOptions) *Task {
 	}
 
 	task.Told = slices.Clone(opts.Told)
+	task.Comments = comments.Numbers(opts.Comments)
 	task.TakesBack = opts.TakesBack
 	task.Shared = opts.Shared.clone()
 	task.BranchName, task.WorktreePaths = opts.Work.Branch, maps.Clone(opts.Work.Worktrees)

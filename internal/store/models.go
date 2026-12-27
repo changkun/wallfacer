@@ -14,6 +14,7 @@ import (
 	"latere.ai/x/pkg/statemachine"
 
 	"latere.ai/x/wallfacer/internal/attachment"
+	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/rules"
@@ -382,6 +383,9 @@ type Task struct {
 	Inbox []Message `json:"inbox,omitempty"`
 	// Asked holds what the agent has asked other tasks and has no answer to.
 	Asked []Question `json:"asked,omitempty"`
+	// Comments are all threads that the agent was asked about, by the numbers they had. A
+	// number is never used twice, so an answer can come a turn later.
+	Comments []comments.Asked `json:"comments,omitempty"`
 	// Alone counts the turns in a row that messages have started and no person.
 	Alone int `json:"alone,omitzero"`
 	// Remarks are what people say to each other about the task, the first sent first.

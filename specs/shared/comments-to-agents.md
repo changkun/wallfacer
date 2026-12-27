@@ -112,8 +112,9 @@ a second landing. The person can choose a new task instead.
 - **On a spec and on a file** there is one button for all that are open: "Send 3 comments". It says to whom.
 
 What the agent is told is the text that a person sees in the conversation: each comment has a number, its
-place, its lines as they are now, and what was said in the thread. The server keeps with the message which
-number is which thread, and nothing else.
+place, its lines as they were at that moment, and what was said in the thread. The message keeps these words
+beside the text of the person, with the number and the thread. So taking the message back gives the person
+their own text again. The task keeps the numbers only.
 
 The agent is asked to end its answer with a part for each number:
 

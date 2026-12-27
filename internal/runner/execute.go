@@ -231,6 +231,12 @@ func (x *taskRun) turn(ctx context.Context) (goOn bool) {
 		if err == nil && !cut(res.Output) {
 			final = res.Output
 		}
+		if err == nil || reported {
+			x.takeAnswers(res.Output)
+		}
+		if final != nil {
+			x.endComments()
+		}
 		x.mail.endTurn(ctx, x.turns, final)
 	}
 	if err == nil || reported {

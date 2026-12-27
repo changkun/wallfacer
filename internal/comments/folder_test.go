@@ -79,14 +79,14 @@ func TestFolder_States(t *testing.T) {
 	// What is said while the agent works is for its next turn.
 	must(f.Say(thread.ID, "And name the task."))(t)
 	want(t, f, thread.ID, comments.Open)
-	if err := f.Answer(asked, map[int]string{1: "It is wrapped."}); err != nil {
+	if err := f.Answer(comments.ByThread(asked, map[int]string{1: "It is wrapped."})); err != nil {
 		t.Fatal(err)
 	}
 	want(t, f, thread.ID, comments.Open)
 
 	thread = must(f.Threads())(t)[0]
 	asked = give(t, f, 2, thread)
-	if err := f.Answer(asked, map[int]string{2: "It says which."}); err != nil {
+	if err := f.Answer(comments.ByThread(asked, map[int]string{2: "It says which."})); err != nil {
 		t.Fatal(err)
 	}
 	want(t, f, thread.ID, comments.Answered)
@@ -112,7 +112,7 @@ func TestFolder_AgentAnswersSome(t *testing.T) {
 	first, second, done := begin(t, f, 1, "Why this name?"), begin(t, f, 3, "Rename it."), begin(t, f, 4, "Wrap it.")
 	asked := give(t, f, 1, first, second, done)
 	must(f.Resolve(done.ID, true))(t)
-	if err := f.Answer(asked, map[int]string{2: "Renamed.", 7: "There is no such comment."}); err != nil {
+	if err := f.Answer(comments.ByThread(asked, map[int]string{2: "Renamed.", 7: "There is no such comment."})); err != nil {
 		t.Fatal(err)
 	}
 	want(t, f, first.ID, comments.Answered)
@@ -127,7 +127,7 @@ func TestFolder_AgentAnswersSome(t *testing.T) {
 		t.Errorf("a resolved thread got %+v", threads[2].Said)
 	}
 	// An answer can come a turn later, and the others are not told again that there is none.
-	if err := f.Answer(asked, map[int]string{1: "It is short."}); err != nil {
+	if err := f.Answer(comments.ByThread(asked, map[int]string{1: "It is short."})); err != nil {
 		t.Fatal(err)
 	}
 	threads = must(f.Threads())(t)

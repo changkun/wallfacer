@@ -160,7 +160,7 @@ func TestPost_TheMessageHasItsFiles(t *testing.T) {
 		t.Errorf("the message has %+v", got)
 	}
 
-	if err := s.TakeBack(t.Context(), task.ID, posted.Message.ID); err != nil {
+	if _, err := s.TakeBack(t.Context(), task.ID, posted.Message.ID); err != nil {
 		t.Fatal(err)
 	}
 	wantFiles(t, s, task, "a.png")

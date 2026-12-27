@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -166,14 +167,14 @@ func (f Folder) Threads() ([]Thread, error) {
 
 // Begin stores a thread with what a person says in it.
 func (f Folder) Begin(t Thread, text string) (Thread, error) {
-	t.ID, t.Said = speccomment.NewID(), []Comment{said(Comment{Text: text})}
+	t.ID, t.Said = speccomment.NewID(), []Comment{spoken(Comment{Text: text})}
 	return t, f.change(func(k *kept) error {
 		k.Threads = append(k.Threads, t)
 		return nil
 	})
 }
 
-func said(c Comment) Comment {
+func spoken(c Comment) Comment {
 	c.ID, c.At, c.Text = speccomment.NewID(), time.Now().UTC(), strings.TrimSpace(c.Text)
 	return c
 }
@@ -181,7 +182,7 @@ func said(c Comment) Comment {
 // Say adds what a person says. A resolved thread is open again.
 func (f Folder) Say(id, text string) (Thread, error) {
 	return f.thread(id, func(t *Thread) error {
-		t.Said, t.Resolved = append(t.Said, said(Comment{Text: text})), time.Time{}
+		t.Said, t.Resolved = append(t.Said, spoken(Comment{Text: text})), time.Time{}
 		return nil
 	})
 }
@@ -239,45 +240,58 @@ func (f Folder) Resolve(id string, done bool) (Thread, error) {
 	})
 }
 
-// An Asked is a thread in a message to an agent.
+// An Asked is a thread that an agent is asked about.
 type Asked struct {
-	No     int    `json:"no"` // its number in the message
+	No     int    `json:"no"` // no other thread of the same conversation has it
 	Thread string `json:"thread"`
-	// Since is how many comments of the thread the agent had been given before.
-	Since int `json:"since,omitzero"`
+	// Words are what the agent and people read, see [Say]. Since is how many comments of the
+	// thread had been sent before. Both are with the message only.
+	Words string `json:"words,omitempty"`
+	Since int    `json:"since,omitzero"`
 }
 
 // Give says that a task or a chat was given the threads. The other of the two is empty.
 func (f Folder) Give(asked []Asked, task, chat string) error {
-	return f.each(asked, func(t *Thread, _ Asked) { t.Sent, t.Task, t.Chat = len(t.Said), task, chat })
+	ids, _ := byThread(asked)
+	return f.each(ids, func(t *Thread) { t.Sent, t.Task, t.Chat = len(t.Said), task, chat })
 }
 
 // TakeBack undoes Give, because the message was taken back before the agent had it.
 func (f Folder) TakeBack(asked []Asked) error {
-	return f.each(asked, func(t *Thread, a Asked) { t.Sent = min(t.Sent, a.Since) })
+	ids, since := byThread(asked)
+	return f.each(ids, func(t *Thread) { t.Sent = min(t.Sent, since[t.ID]) })
 }
 
-// Answer stores what an agent says at the end of a turn, by the numbers of the threads. One
-// that waits for an answer and got none has the agent finish without a word.
-func (f Folder) Answer(asked []Asked, answers map[int]string) error {
-	return f.each(asked, func(t *Thread, a Asked) {
-		if text := answers[a.No]; text != "" || t.State() == Given {
-			t.Said = append(t.Said, said(Comment{Agent: true, Text: text}))
+func byThread(asked []Asked) (ids []string, since map[string]int) {
+	since = map[string]int{}
+	for _, a := range asked {
+		ids, since[a.Thread] = append(ids, a.Thread), a.Since
+	}
+	return ids, since
+}
+
+// Answer stores what an agent says at the end of a turn, by the IDs of the threads. An empty
+// text is that it has finished without a word, which counts only while an answer is due.
+func (f Folder) Answer(said map[string]string) error {
+	return f.each(slices.Collect(maps.Keys(said)), func(t *Thread) {
+		text, last := said[t.ID], len(t.Said)-1
+		if again := last >= 0 && t.Said[last].Agent && t.Said[last].Text == text; again || text == "" && t.State() != Given {
+			return
 		}
+		t.Said = append(t.Said, spoken(Comment{Agent: true, Text: text}))
 	})
 }
 
-// each changes those of the threads that are here.
-func (f Folder) each(asked []Asked, do func(*Thread, Asked)) error {
-	if len(asked) == 0 {
-		return nil
+// each changes those of the threads that are here. Without any, the file is not written.
+func (f Folder) each(ids []string, do func(*Thread)) error {
+	threads, err := f.Threads()
+	if err != nil || !slices.ContainsFunc(threads, func(t Thread) bool { return slices.Contains(ids, t.ID) }) {
+		return err
 	}
 	return f.change(func(k *kept) error {
 		for i := range k.Threads {
-			for _, a := range asked {
-				if a.Thread == k.Threads[i].ID {
-					do(&k.Threads[i], a)
-				}
+			if slices.Contains(ids, k.Threads[i].ID) {
+				do(&k.Threads[i])
 			}
 		}
 		return nil

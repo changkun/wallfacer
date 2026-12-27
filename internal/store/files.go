@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/attachment"
+	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/logger"
 )
 
@@ -20,6 +21,14 @@ import (
 func (s *Store) FilesOf(id uuid.UUID) attachment.Folder {
 	return attachment.FolderIn(filepath.Join(s.dir, id.String()))
 }
+
+// CommentsOn returns the threads on the changes of a task. They go with the task.
+func (s *Store) CommentsOn(id uuid.UUID) comments.Folder {
+	return comments.In(filepath.Join(s.dir, id.String()))
+}
+
+// Comments returns the threads on the files of the workspace.
+func (s *Store) Comments() comments.Folder { return comments.In(s.dir) }
 
 // editWithFiles makes the changes of e, among them that the task has the files that
 // e names and no others. One that the task has already stays as it is.

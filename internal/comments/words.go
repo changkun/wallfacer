@@ -30,13 +30,32 @@ func Place(t Thread, text string) Placed {
 	return Placed{Thread: t, At: at, Now: rawRange(bodyLines(text), at.From, at.To)}
 }
 
-// Ask numbers the threads of a message, beginning with first.
+// Ask puts the threads of a message into words, with numbers from first on.
 func Ask(threads []Placed, first int) []Asked {
 	asked := make([]Asked, len(threads))
 	for i, t := range threads {
-		asked[i] = Asked{No: first + i, Thread: t.ID, Since: t.Sent}
+		no := first + i
+		asked[i] = Asked{No: no, Thread: t.ID, Since: t.Sent, Words: fmt.Sprintf("**Comment %d** on %s\n\n%s", no, t.place(), t.conversation())}
 	}
 	return asked
+}
+
+// Say puts what is asked below a text, which can be empty.
+func Say(text string, asked []Asked) string {
+	parts := []string{text}
+	for _, a := range asked {
+		parts = append(parts, a.Words)
+	}
+	return strings.TrimSpace(strings.Join(parts, "\n\n"))
+}
+
+// Numbers returns what is kept of threads once their words are said.
+func Numbers(asked []Asked) []Asked {
+	var kept []Asked
+	for _, a := range asked {
+		kept = append(kept, Asked{No: a.No, Thread: a.Thread})
+	}
+	return kept
 }
 
 // Next returns the first number that none of the threads has.
@@ -46,16 +65,6 @@ func Next(asked []Asked) int {
 		next = max(next, a.No+1)
 	}
 	return next
-}
-
-// Words puts threads into the text of a message, which people read as well as the agent.
-// Asked are their numbers, in the same order.
-func Words(threads []Placed, asked []Asked) string {
-	parts := make([]string, len(threads))
-	for i, t := range threads {
-		parts[i] = fmt.Sprintf("**Comment %d** on %s\n\n%s", asked[i].No, t.place(), t.conversation())
-	}
-	return strings.Join(parts, "\n\n")
 }
 
 // mostQuoted is how many lines of a file stand in a message. The agent has the file.
@@ -148,6 +157,18 @@ var (
 
 // mostAnswered is how long an answer to one comment can be, in bytes.
 const mostAnswered = 16 << 10
+
+// ByThread returns what an agent has said about each thread that it was asked about, for
+// [Folder.Answer]. Those that it does not mention are without a word.
+func ByThread(asked []Asked, answers map[int]string) map[string]string {
+	said := map[string]string{}
+	for _, a := range asked {
+		if text := answers[a.No]; text != "" || said[a.Thread] == "" {
+			said[a.Thread] = text
+		}
+	}
+	return said
+}
 
 // Answers parts the last answer of an agent from what it says about each comment.
 func Answers(text string) (rest string, answers map[int]string) {

@@ -26,6 +26,7 @@ func deepCloneTask(t *Task) Task {
 	cp.Told = slices.Clone(t.Told)
 	cp.Inbox = slices.Clone(t.Inbox)
 	cp.Asked = slices.Clone(t.Asked)
+	cp.Comments = slices.Clone(t.Comments)
 	cp.Remarks = slices.Clone(t.Remarks)
 	cp.Merges = slices.Clone(t.Merges)
 	cp.CustomPassPatterns = slices.Clone(t.CustomPassPatterns)

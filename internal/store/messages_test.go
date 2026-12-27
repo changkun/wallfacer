@@ -332,7 +332,7 @@ func TestGiveMessages(t *testing.T) {
 func TestTakeBack(t *testing.T) {
 	b := newMailbox(t, store.TaskStatusInProgress)
 	first, second := b.post(fromPerson("use a map")), b.post(fromPerson("and sort it"))
-	if err := b.TakeBack(t.Context(), b.id, second.Message.ID); err != nil {
+	if _, err := b.TakeBack(t.Context(), b.id, second.Message.ID); err != nil {
 		t.Fatal(err)
 	}
 	b.wantWaiting("use a map")
@@ -340,7 +340,7 @@ func TestTakeBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, id := range map[string]uuid.UUID{"given": first.Message.ID, "taken back": second.Message.ID} {
-		if err := b.TakeBack(t.Context(), b.id, id); !errors.Is(err, store.ErrMessageGone) {
+		if _, err := b.TakeBack(t.Context(), b.id, id); !errors.Is(err, store.ErrMessageGone) {
 			t.Errorf("TakeBack of a message that was %s = %v, want ErrMessageGone", name, err)
 		}
 	}
@@ -363,7 +363,7 @@ func TestPost_RemembersTheNews(t *testing.T) {
 	b.post(store.Message{From: store.Sender{Kind: store.FromPerson}, Text: "the lint failed", News: []string{"checks:c1"}})
 	second := b.post(store.Message{From: store.Sender{Kind: store.FromPerson}, Text: "anna asks for a map", News: []string{"review:1", "review:2"}})
 	told("checks:c1", "review:1", "review:2")
-	if err := b.TakeBack(t.Context(), b.id, second.Message.ID); err != nil {
+	if _, err := b.TakeBack(t.Context(), b.id, second.Message.ID); err != nil {
 		t.Fatal(err)
 	}
 	told("checks:c1")

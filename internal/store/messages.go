@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/attachment"
+	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/logger"
 )
 
@@ -42,7 +43,13 @@ type Message struct {
 	// News names what it tells of the work on its host, such as a failed check.
 	// The task keeps the names, so that nothing is told twice.
 	News []string `json:"news,omitempty"`
+	// Comments are what the person asks for at lines of files. They belong to what is said,
+	// see [Message.Said].
+	Comments []comments.Asked `json:"comments,omitempty"`
 }
+
+// Said returns the text with the words of the comments.
+func (m Message) Said() string { return comments.Say(m.Text, m.Comments) }
 
 // Sender is who a message is from.
 //
@@ -147,6 +154,7 @@ func (t *Task) put(m Message) {
 	}
 	t.Inbox = append(t.Inbox, m)
 	t.Told = append(t.Told, m.News...)
+	t.Comments = append(t.Comments, comments.Numbers(m.Comments)...)
 }
 
 func (t *Task) dropWaiting(about MessageTopic) {
@@ -342,27 +350,25 @@ func (s *Store) MessagesRead(_ context.Context, id uuid.UUID) error {
 // that was taken back.
 var ErrMessageGone = errors.New("the message does not wait any more")
 
-// TakeBack removes a message that still waits. What it told of is news again.
-func (s *Store) TakeBack(_ context.Context, id, message uuid.UUID) error {
-	var files []attachment.File
-	err := s.mutateTask(id, func(t *Task) error {
+// TakeBack removes a message that still waits, and returns it. What it told of is news again.
+func (s *Store) TakeBack(_ context.Context, id, message uuid.UUID) (taken Message, err error) {
+	err = s.mutateTask(id, func(t *Task) error {
 		i := slices.IndexFunc(t.Inbox, func(m Message) bool { return m.ID == message && m.waits() })
 		if i < 0 {
 			return ErrMessageGone
 		}
-		news := t.Inbox[i].News
-		files = t.Inbox[i].Files
+		taken = t.Inbox[i]
 		t.Inbox = slices.Delete(t.Inbox, i, i+1)
-		t.Told = slices.DeleteFunc(t.Told, func(name string) bool { return slices.Contains(news, name) })
+		t.Told = slices.DeleteFunc(t.Told, func(name string) bool { return slices.Contains(taken.News, name) })
 		return nil
 	})
 	if err != nil {
-		return err
+		return Message{}, err
 	}
-	if err := s.FilesOf(id).Remove(files); err != nil {
+	if err := s.FilesOf(id).Remove(taken.Files); err != nil {
 		logger.Store.Warn("a file of a message that was taken back is still with its task", "task", id, "error", err)
 	}
-	return nil
+	return taken, nil
 }
 
 // WaitingSpan is the time in which a task waits for its person.

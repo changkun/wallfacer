@@ -14,6 +14,7 @@ import (
 	"latere.ai/x/pkg/atomicfile"
 
 	"latere.ai/x/wallfacer/internal/attachment"
+	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -66,5 +67,9 @@ func (f taskFolder) writeMessage(m store.Message, files attachment.Folder) error
 	if m.Asks {
 		head += "asks: yes\n"
 	}
-	return atomicfile.Write(f.message(m), []byte(head+"\n"+strings.TrimSpace(files.Tell(m.Text, m.Files))+"\n"), 0o644)
+	text := strings.TrimSpace(files.Tell(m.Said(), m.Files))
+	if len(m.Comments) > 0 {
+		text = paragraphs(text, comments.HowToAnswer)
+	}
+	return atomicfile.Write(f.message(m), []byte(head+"\n"+text+"\n"), 0o644)
 }

@@ -5,7 +5,6 @@ package comments
 
 import (
 	"reflect"
-	"strings"
 	"testing"
 )
 
@@ -219,18 +218,3 @@ func TestJaccardEdges(t *testing.T) {
 }
 
 // Helpers.
-
-func lineOf(t *testing.T, body, want string) int {
-	t.Helper()
-	for i, l := range bodyLines(body) {
-		if l == want {
-			return i + 1
-		}
-	}
-	t.Fatalf("line %q not found in body", want)
-	return 0
-}
-
-func replace(body, old, repl string) string {
-	return strings.ReplaceAll(body, old, repl)
-}

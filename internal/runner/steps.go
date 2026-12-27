@@ -73,6 +73,7 @@ func (x *taskRun) runSteps(ctx context.Context) {
 		x.r.failTask(x.taskRecord, failure{err: err, session: x.session, turns: x.turns})
 	default:
 		_, out := run.outcome()
+		x.endComments()
 		x.mail.endTurn(ctx, x.turns, cmp.Or(out, &agentOutput{})) // no step has to have an answer
 		x.messagesRead()
 		x.wait()
@@ -167,6 +168,7 @@ func (x *stepsRun) launch(ctx context.Context, role AgentRole, prompt, session s
 		return nil, err
 	}
 	if _, reported := errors.AsType[*agentError](err); err == nil || reported {
+		x.takeAnswers(res.Output)
 		x.event(store.EventTypeOutput, map[string]string{
 			"result": res.Output.Answer, "stop_reason": res.Output.StopReason, "session_id": res.Output.SessionID,
 		})

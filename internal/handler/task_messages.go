@@ -93,7 +93,11 @@ func (b *Board) TakeMessageBack(w http.ResponseWriter, r *http.Request, id uuid.
 		fail(w, r, failInvalidID, err)
 		return
 	}
-	switch err := b.store.TakeBack(r.Context(), id, message); {
+	taken, err := b.store.TakeBack(r.Context(), id, message)
+	if err == nil {
+		err = b.store.CommentsOn(id).TakeBack(taken.Comments)
+	}
+	switch {
 	case errors.Is(err, store.ErrMessageGone):
 		fail(w, r, failMessageGone, nil)
 	case err != nil:

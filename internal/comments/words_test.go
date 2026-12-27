@@ -11,7 +11,7 @@ import (
 	"latere.ai/x/wallfacer/internal/comments"
 )
 
-func TestWords(t *testing.T) {
+func TestAsk(t *testing.T) {
 	on := func(from, to int, said ...comments.Comment) comments.Thread {
 		return comments.Thread{Path: "store.go", Anchor: comments.AnchorOf(store, comments.Lines{From: from, To: to}, false), Said: said}
 	}
@@ -41,7 +41,7 @@ func TestWords(t *testing.T) {
 			"**Comment 3** on `store.go`, lines 1 to 30:\n\n```\n" + strings.Repeat("a line with a `tick`\n", 20) + "…\n```\n\nWrap it."},
 	} {
 		placed := []comments.Placed{comments.Place(tt.thread, tt.text)}
-		if got := comments.Words(placed, comments.Ask(placed, 3)); got != tt.want {
+		if got := comments.Say("", comments.Ask(placed, 3)); got != tt.want {
 			t.Errorf("%s:\n%s\n\nwant:\n%s", name, got, tt.want)
 		}
 	}
@@ -49,8 +49,15 @@ func TestWords(t *testing.T) {
 	// Code can have the sign that marks it.
 	ticks := "a `b` ``c``\n"
 	placed := []comments.Placed{comments.Place(comments.Thread{Path: "x.md", Anchor: comments.AnchorOf(ticks, comments.Lines{From: 1, To: 1}, true), Said: []comments.Comment{person}}, ticks)}
-	if got := comments.Words(placed, comments.Ask(placed, 1)); !strings.Contains(got, "``` a `b` ``c`` ```:") {
+	if got := comments.Say("", comments.Ask(placed, 1)); !strings.Contains(got, "``` a `b` ``c`` ```:") {
 		t.Errorf("the code is not marked as a whole: %s", got)
+	}
+}
+
+func TestSay(t *testing.T) {
+	asked := []comments.Asked{{No: 1, Words: "one"}, {No: 2, Words: "two"}}
+	if got := comments.Say("Do this:", asked); got != "Do this:\n\none\n\ntwo" {
+		t.Errorf("the message says %q", got)
 	}
 }
 

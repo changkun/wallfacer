@@ -292,7 +292,7 @@ func TestEdge_TheFolderDuringATurn(t *testing.T) {
 	runner.WaitUntil(t, "the messages are files", func() bool {
 		return strings.Contains(inbox(), "mind the docs") && strings.Contains(inbox(), "and the tests")
 	})
-	if err := b.store.TakeBack(t.Context(), task.ID, unread.Message.ID); err != nil {
+	if _, err := b.store.TakeBack(t.Context(), task.ID, unread.Message.ID); err != nil {
 		t.Fatal(err)
 	}
 	runner.WaitUntil(t, "what was taken back is gone", func() bool {
@@ -331,7 +331,7 @@ func TestEdge_ALetterThatCannotGoYet(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFile(t, filepath.Join(letter, "in the way"), "")
-	if err := b.store.TakeBack(t.Context(), task.ID, sent.Message.ID); err != nil {
+	if _, err := b.store.TakeBack(t.Context(), task.ID, sent.Message.ID); err != nil {
 		t.Fatal(err)
 	}
 	// The second of these is written after the server has tried to remove the first letter.
