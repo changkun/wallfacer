@@ -90,6 +90,7 @@ const TOLD: Record<MessageTopic, string> = {
   conflict: 'The agent was asked to resolve a conflict',
   check: 'The agent was told that the check failed',
   files: 'The agent was told which other tasks change the same files',
+  handover: 'The agent was told what somebody else has done on the task',
 };
 
 /** The other task of a message, from which or to which it went. */
