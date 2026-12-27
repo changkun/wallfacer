@@ -145,7 +145,7 @@ func (c *Coordinator) serve(ctx context.Context, cancel context.CancelFunc, conn
 	// Push the comment threads for the repos this instance serves, so a freshly
 	// connected board has its comments without a separate fetch.
 	if c.comments != nil {
-		c.comments.SyncTo(ctx, inst)
+		c.comments.Registered(ctx, inst, Manifest{})
 	}
 
 	for {
@@ -216,6 +216,7 @@ func (c *Coordinator) dispatch(ctx context.Context, p Peer, reg Registration, in
 				"want", inst.ID(), "got", m.InstanceID)
 			return
 		}
+		before := inst.Manifest
 		inst.Manifest = m
 		c.reg.UpdateManifest(reg, m)
 		if p.Seat != nil {
@@ -223,7 +224,7 @@ func (c *Coordinator) dispatch(ctx context.Context, p Peer, reg Registration, in
 		}
 		// There can be a repository that it could not read before; re-sync the comments.
 		if c.comments != nil {
-			c.comments.SyncTo(ctx, *inst)
+			c.comments.Registered(ctx, *inst, before)
 		}
 	case FrameSpecComment:
 		c.dispatchComment(ctx, *inst, env)

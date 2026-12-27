@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/server/directory"
 	"latere.ai/x/wallfacer/internal/server/tables/pgtables"
 	"latere.ai/x/wallfacer/internal/speccomment"
+	"latere.ai/x/wallfacer/internal/teamboard"
 )
 
 const repo = "example.com/acme/app"
@@ -129,6 +130,32 @@ func TestCoordination_SharesCommentsInAnOrganization(t *testing.T) {
 	// she got the comment of Ada, it would have come before her own.
 	hers.comment("mine")
 	hers.says(carol.me().ID, "mine")
+}
+
+// A computer that says that its person can read the repository gets a comment only with the
+// key that is in there. It hears that there is one, and shows it once it has asked the host.
+func TestCoordination_CommentsNeedTheKeyOfTheRepository(t *testing.T) {
+	w := newWorld(t)
+	ada, bob, org := w.found(t)
+	first, second := w.join(t, ada, org).connect(), w.join(t, bob, org).connect()
+	shows := func(s *sharing, comments int) {
+		t.Helper()
+		s.send(coordinator.NewManifest("inst-"+s.token, "v2", []coordinator.WorkspaceRef{{Remote: repo, Readable: true, CommentKeys: []string{"key"}}}, []string{"comments"}))
+		if ev := s.next(); ev.Op != speccomment.OpSync || len(ev.Threads) != comments {
+			t.Errorf("with the key, a computer gets %+v, want %d threads", ev, comments)
+		}
+	}
+	shows(first, 0)
+	if got, err := readFrom[teamboard.Notice](second); err != nil || got.Type != teamboard.FrameKeys {
+		t.Fatalf("the notice is %+v, %v", got, err)
+	}
+	shows(first, 0) // which is no news
+	first.comment("secret")
+	first.says(ada.me().ID, "secret")
+	second.comment("mine")
+	second.says(bob.me().ID, "mine")
+	first.says(bob.me().ID, "mine")
+	shows(second, 2)
 }
 
 // The names are those of the server, and of the organization that the comment is in.

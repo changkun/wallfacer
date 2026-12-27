@@ -65,10 +65,11 @@ func (s *CommentService) Apply(ctx context.Context, from Instance, ev speccommen
 }
 
 func (s *CommentService) create(ctx context.Context, from Instance, ev speccomment.Event) error {
-	if !slices.Contains(from.Manifest.Readable(), ev.Repo) {
+	p := from.Principal
+	may := accessOf(p, from.Manifest, ev.Repo)
+	if may.repo == "" {
 		return fmt.Errorf("%w: the person cannot read %s", errInvalid, ev.Repo)
 	}
-	p := from.Principal
 	if ev.Thread == nil || ev.Thread.SpecPath == "" {
 		return fmt.Errorf("%w: create needs a thread with a spec_path", errInvalid)
 	}
@@ -79,13 +80,14 @@ func (s *CommentService) create(ctx context.Context, from Instance, ev speccomme
 	now := s.now()
 	t := speccomment.Thread{
 		ID:          speccomment.NewID(),
-		OrgID:       tenantKey(p),
+		OrgID:       may.tenant,
 		WorkspaceID: ev.Repo,
 		SpecPath:    ev.Thread.SpecPath,
 		Anchor:      ev.Thread.Anchor,
 		AuthorSub:   p.Sub,
 		CreatedAt:   now,
 		Status:      speccomment.StatusActive,
+		Key:         may.newest,
 	}
 	t.Comments = []speccomment.Comment{{
 		ID:        speccomment.NewID(),
@@ -97,19 +99,20 @@ func (s *CommentService) create(ctx context.Context, from Instance, ev speccomme
 	if err := s.store.PutThread(ctx, t); err != nil {
 		return err
 	}
-	s.fanout(ctx, tenantKey(p), ev.Repo, speccomment.OpCreate, t)
+	s.fanout(ctx, speccomment.OpCreate, t)
 	return nil
 }
 
 // thread returns the thread an op names. It is also the permission check: a
-// member of the tenant that owns the thread, who can read its repository, may reply
-// to it, settle it and reopen it, and to anyone else the thread does not exist.
+// member of the tenant that owns the thread, who can read its repository and has shown the
+// key of the thread, may reply to it, settle it and reopen it, and to anyone else the
+// thread does not exist.
 func (s *CommentService) thread(ctx context.Context, from Instance, id string) (speccomment.Thread, error) {
 	t, ok, err := s.store.GetThread(ctx, tenantKey(from.Principal), id)
 	if err != nil {
 		return speccomment.Thread{}, err
 	}
-	if !ok || !slices.Contains(from.Manifest.Readable(), t.WorkspaceID) {
+	if !ok || !accessOf(from.Principal, from.Manifest, t.WorkspaceID).to(t) {
 		return speccomment.Thread{}, fmt.Errorf("%w: unknown thread", errInvalid)
 	}
 	return t, nil
@@ -136,7 +139,7 @@ func (s *CommentService) reply(ctx context.Context, from Instance, ev speccommen
 	if err := s.store.PutThread(ctx, t); err != nil {
 		return err
 	}
-	s.fanout(ctx, tenantKey(p), t.WorkspaceID, speccomment.OpReply, t)
+	s.fanout(ctx, speccomment.OpReply, t)
 	return nil
 }
 
@@ -169,7 +172,7 @@ func (s *CommentService) setResolved(ctx context.Context, from Instance, ev spec
 	if err := s.store.PutThread(ctx, t); err != nil {
 		return err
 	}
-	s.fanout(ctx, tenantKey(p), t.WorkspaceID, op, t)
+	s.fanout(ctx, op, t)
 	return nil
 }
 
@@ -180,7 +183,6 @@ func (s *CommentService) setResolved(ctx context.Context, from Instance, ev spec
 // retained, not hard-deleted. Reachable from the triage list. Gated by the same
 // tenant boundary as resolve.
 func (s *CommentService) setOutdated(ctx context.Context, from Instance, ev speccomment.Event) error {
-	p := from.Principal
 	if ev.Thread == nil || ev.Thread.ID == "" {
 		return fmt.Errorf("%w: outdated needs a thread id", errInvalid)
 	}
@@ -194,7 +196,7 @@ func (s *CommentService) setOutdated(ctx context.Context, from Instance, ev spec
 	if err := s.store.PutThread(ctx, t); err != nil {
 		return err
 	}
-	s.fanout(ctx, tenantKey(p), t.WorkspaceID, speccomment.OpOutdated, t)
+	s.fanout(ctx, speccomment.OpOutdated, t)
 	return nil
 }
 
@@ -209,15 +211,13 @@ func tenantKey(p Principal) string {
 	return "u:" + p.Sub
 }
 
-// fanout pushes the authoritative thread to every instance serving repo in the
-// SAME tenant, including the originator (which adopts the coordinator's ids). The
-// tenant filter is the boundary: InstancesForRemote spans tenants, so a thread
-// must never reach an instance outside its tenant. `tenant` is tenantKey(p).
-func (s *CommentService) fanout(ctx context.Context, tenant, repo, op string, t speccomment.Thread) {
-	thread := t
-	ev := speccomment.Event{Type: FrameSpecComment, Op: op, Repo: repo, Thread: &thread, People: s.authors(ctx, t)}
-	for _, inst := range s.reg.InstancesForRemote(repo) {
-		if tenantKey(inst.Principal) != tenant {
+// fanout pushes the authoritative thread to every instance that may have it, including the
+// originator (which adopts the coordinator's ids). The check is the boundary:
+// InstancesForRemote spans tenants, and does not look at keys.
+func (s *CommentService) fanout(ctx context.Context, op string, t speccomment.Thread) {
+	ev := speccomment.Event{Type: FrameSpecComment, Op: op, Repo: t.WorkspaceID, Thread: &t, People: s.authors(ctx, t)}
+	for _, inst := range s.reg.InstancesForRemote(t.WorkspaceID) {
+		if !accessOf(inst.Principal, inst.Manifest, t.WorkspaceID).to(t) {
 			continue
 		}
 		if err := inst.Conn.Send(ev); err != nil {
@@ -240,9 +240,9 @@ func (s *CommentService) authors(ctx context.Context, threads ...speccomment.Thr
 	return people
 }
 
-// SyncTo pushes the full thread set for each repo an instance serves, scoped to
-// the instance's org, right after it registers. An instance gets its repos'
-// comments on connect without a separate fetch (the relay-not-mirror load path).
+// SyncTo pushes the threads that an instance may have of each repo it serves, right
+// after it registers. An instance gets its repos' comments on connect without a
+// separate fetch (the relay-not-mirror load path).
 func (s *CommentService) SyncTo(ctx context.Context, inst Instance) {
 	for _, repo := range inst.Manifest.Readable() {
 		threads, err := s.store.ThreadsForRepo(ctx, tenantKey(inst.Principal), repo)
@@ -250,6 +250,8 @@ func (s *CommentService) SyncTo(ctx context.Context, inst Instance) {
 			s.log.WarnContext(ctx, "coordinator: comment sync query failed", "repo", repo, "err", err)
 			continue
 		}
+		may := accessOf(inst.Principal, inst.Manifest, repo)
+		threads = slices.DeleteFunc(threads, func(t speccomment.Thread) bool { return !may.to(t) })
 		ev := speccomment.Event{Type: FrameSpecComment, Op: speccomment.OpSync, Repo: repo, Threads: threads, People: s.authors(ctx, threads...)}
 		if err := inst.Conn.Send(ev); err != nil {
 			s.log.DebugContext(ctx, "coordinator: comment sync send failed", "instance", inst.ID(), "err", err)

@@ -4,6 +4,7 @@
 package coordinator
 
 import (
+	"maps"
 	"slices"
 	"sync"
 )
@@ -92,16 +93,15 @@ func (r *Registry) LeaveRegistration(reg Registration) {
 	delete(r.byInstance, reg.InstanceID)
 }
 
+// All returns the instances, of every tenant.
+func (r *Registry) All() []Instance {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return slices.Collect(maps.Values(r.byInstance))
+}
+
 // InstancesForRemote returns the instances, of every tenant, whose person can read the
 // repository with this key (canonical git remote URL).
 func (r *Registry) InstancesForRemote(remote string) []Instance {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	var out []Instance
-	for _, inst := range r.byInstance {
-		if slices.Contains(inst.Manifest.Readable(), remote) {
-			out = append(out, inst)
-		}
-	}
-	return out
+	return slices.DeleteFunc(r.All(), func(inst Instance) bool { return !slices.Contains(inst.Manifest.Readable(), remote) })
 }

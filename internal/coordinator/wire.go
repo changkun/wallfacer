@@ -83,6 +83,11 @@ type WorkspaceRef struct {
 	// asks there, because an address in a folder says nothing about that. The first
 	// versions did not ask, and do not set it.
 	Readable bool `json:"readable,omitzero"`
+	// CommentKeys are the keys for the comments that are in the repository, the present one
+	// first, see boardkey.Comments. An earlier version does not send them, and an earlier
+	// coordinator does not read them. The coordinator keeps only their hashes, and nothing
+	// logs them.
+	CommentKeys []string `json:"comment_keys,omitempty"`
 }
 
 // Principal is the validated identity of a connection, taken from the JWT, never

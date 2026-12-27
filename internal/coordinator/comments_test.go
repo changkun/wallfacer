@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/speccomment"
+	"latere.ai/x/wallfacer/internal/teamboard"
 )
 
 // failingPutStore wraps a CommentStore and fails PutThread once armed, to
@@ -28,18 +29,20 @@ func (f *failingPutStore) PutThread(ctx context.Context, t speccomment.Thread) e
 
 // captureSender records frames pushed to an instance, for asserting fan-out.
 type captureSender struct {
-	mu     sync.Mutex
-	events []speccomment.Event
+	mu      sync.Mutex
+	events  []speccomment.Event
+	notices []teamboard.Notice
 }
 
 func (s *captureSender) Send(v any) error {
-	ev, ok := v.(speccomment.Event)
-	if !ok {
-		return nil
-	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.events = append(s.events, ev)
+	switch v := v.(type) {
+	case speccomment.Event:
+		s.events = append(s.events, v)
+	case teamboard.Notice:
+		s.notices = append(s.notices, v)
+	}
 	return nil
 }
 

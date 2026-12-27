@@ -295,7 +295,7 @@ type Notice struct {
 }
 
 // The types of a notice: something is new on a board that the person sees, and there are
-// new keys in the repositories of the organization.
+// new keys in the repositories of the organization, for boards or for comments.
 const (
 	FrameNews = "boards"
 	FrameKeys = "board-keys"
