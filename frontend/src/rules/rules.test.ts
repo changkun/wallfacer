@@ -131,6 +131,11 @@ describe('the settings of a workspace', () => {
     ]);
   });
 
+  it('say what the person has spent of the limit for a month', async () => {
+    underRules({ month_cost_usd: 200 }, { spent: 42.1 });
+    expect((await settings('one')).textContent).toContain('You have spent $42.10 this month.');
+  });
+
   it('say so when that cannot be loaded, and still have the rules', async () => {
     underRules({ land: 'pull' });
     const dialog = await settings('one', new Refusal(500, 'The server is busy.'));

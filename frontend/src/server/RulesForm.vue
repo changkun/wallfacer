@@ -86,6 +86,12 @@ const amount = (e: Event) => Math.max(0, Number((e.target as HTMLInputElement).v
     <RuleRow title="A member spends in a month at most" help="In US dollars, on their tasks and chats, the same for all." v-bind="excuse('month_cost', rules.month_cost_usd)">
       <input class="field amount" type="number" min="0" step="any" inputmode="decimal" placeholder="Not said" aria-label="A member spends in a month at most" :value="rules.month_cost_usd || ''" @input="change({ month_cost_usd: amount($event) })">
     </RuleRow>
+    <RuleRow
+      title="Owners see what each member spends"
+      :help="rules.spending_hidden ? 'The computers say nothing of it, and what they have said is deleted. A limit for a month counts on each computer alone.' : 'One amount and the tokens for each month, and nothing of which work it was. Members see their own.'"
+    >
+      <AppSwitch :on="!rules.spending_hidden" label="Owners see what each member spends" hide-label @change="change({ spending_hidden: !$event })" />
+    </RuleRow>
   </SettingsCard>
 </template>
 

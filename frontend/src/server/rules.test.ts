@@ -17,6 +17,7 @@ async function rules(org: 'acme' | 'chess', said: Partial<TeamRules>, { computer
   let kept = { number: Object.keys(said).length ? 4 : 0, rules: { ...NO_RULES, ...said } as TeamRules, computers };
   const server = await open(`/o/${org}?tab=rules`, {
     [`GET ${at}`]: () => kept,
+    [`GET /api/o/${org}/spending`]: { month: '2026-12', members: [] },
     [`PUT ${at}`]: ({ rules }: RulesChange) => {
       if (refusal) return refusal;
       kept = { ...kept, number: kept.number + 1, rules: rules as TeamRules };

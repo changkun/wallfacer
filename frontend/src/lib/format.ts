@@ -81,6 +81,12 @@ export function date(at: Instant, now: number = Date.now()): string {
   return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: thisYear ? undefined : 'numeric' }).format(ms);
 }
 
+/** "December 2026" for the month 2026-12. */
+export function monthName(month: string): string {
+  const [year, number] = month.split('-').map(Number);
+  return new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(new Date(year, number - 1));
+}
+
 /** "14:03", or "14:03:27" where seconds matter, as in a log. */
 export function time(at: Instant, seconds = false): string {
   const ms = instant(at);

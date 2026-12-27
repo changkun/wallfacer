@@ -13,6 +13,7 @@ import { useWhileSeen } from '../ui/whileSeen';
 import { useProfileStore } from './profile';
 import RuledComputers from './RuledComputers.vue';
 import RulesForm from './RulesForm.vue';
+import SpendingCard from './SpendingCard.vue';
 
 const props = defineProps<{ org: string; organization: string; owner: boolean }>();
 
@@ -60,6 +61,7 @@ const saving = useAction(async () => {
           </template>
           <p v-else class="row row-help about">{{ organization }} has no rules.</p>
         </SettingsCard>
+        <SpendingCard v-if="value.rules.repositories.length && !value.rules.spending_hidden" :org="org" :organization="organization" :owner="owner" :limit="value.rules.month_cost_usd" />
         <RuledComputers v-if="value.number" :computers="value.computers" :all="owner" />
       </template>
     </LoadState>
