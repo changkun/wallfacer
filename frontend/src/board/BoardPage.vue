@@ -4,6 +4,7 @@
 // board's place under a tab of its own.
 import { computed, markRaw, onMounted, onUnmounted, ref, toRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { useFileComments } from '../comments/fileComments';
 import { BOARD_TAB_ID, useEditorTabsStore } from '../files/editorTabs';
 import EditorTabStrip from '../files/EditorTabStrip.vue';
 import ExplorerPanel from '../files/ExplorerPanel.vue';
@@ -32,6 +33,7 @@ const ui = useUiStore();
 const dialog = useDialogStore();
 const files = useEditorTabsStore();
 const team = useTeamStore();
+useFileComments(() => ui.showExplorer || files.tabs.length > 0);
 
 const controls = markRaw(BoardActions);
 onMounted(() => { ui.setTopbarActions(controls); void files.restore(); });

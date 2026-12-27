@@ -1,16 +1,26 @@
 <script setup lang="ts">
 // The text of a file in CodeMirror, exactly as it is, its line ends included.
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { indentWithTab } from '@codemirror/commands';
 import { LanguageDescription } from '@codemirror/language';
 import { languages } from '@codemirror/language-data';
 import { Compartment, EditorState } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { basicSetup } from 'codemirror';
+import { commentLines, linesAt, showLines, type Sign } from './commentLines';
 import { consoleTheme } from './editorTheme';
 
-const props = defineProps<{ text: string; /** The name of the file, which tells the language. */ name: string }>();
-const emit = defineEmits<{ change: [string] }>();
+const props = withDefaults(defineProps<{
+  text: string;
+  /** The name of the file, which tells the language. */
+  name: string;
+  /** What is on lines already. Without it, nobody can comment now. */
+  signs?: Map<number, Sign>;
+  /** The lines below which there is something, in the slot. */
+  below?: number[];
+}>(), { signs: undefined, below: () => [] });
+const emit = defineEmits<{ change: [string]; comment: [at: { from: number; to: number; lines: string }] }>();
+defineSlots<{ below?(props: { line: number }): unknown }>();
 
 const host = ref<HTMLElement | null>(null);
 const language = new Compartment();
@@ -40,6 +50,7 @@ function stateOf(text: string): EditorState {
     extensions: [
       EditorState.lineSeparator.of(end),
       EditorView.clipboardInputFilter.of((pasted) => pasted.replace(/\r\n?|\n/g, end)),
+      commentLines((line) => emit('comment', linesAt(view.state, line))),
       basicSetup,
       keymap.of([indentWithTab]),
       language.of([]),
@@ -56,14 +67,34 @@ async function speak() {
   } catch { /* Then the text has no colours. */ }
 }
 
+// --- Below lines ---
+
+const boxes = shallowRef(new Map<number, HTMLElement>());
+const heights = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => view.requestMeasure());
+function newBox() {
+  const el = document.createElement('div');
+  el.className = 'code-editor__box';
+  heights?.observe(el);
+  return el;
+}
+function showBoxes() {
+  const before = boxes.value;
+  boxes.value = new Map(props.below.map((line) => [line, before.get(line) ?? newBox()]));
+  for (const [line, el] of before) if (!boxes.value.has(line)) heights?.unobserve(el);
+  showLines(view, props.signs, boxes.value);
+}
+watch(() => [props.signs, props.below], showBoxes);
+
 const themes = new MutationObserver(() => view.dispatch({ effects: theme.reconfigure(consoleTheme(isDark())) }));
 onMounted(() => {
   view = new EditorView({ state: stateOf(props.text), parent: host.value! });
+  showBoxes();
   void speak();
   themes.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 });
 onBeforeUnmount(() => {
   themes.disconnect();
+  heights?.disconnect();
   view.destroy();
 });
 
@@ -74,17 +105,21 @@ watch(() => props.text, (text) => {
   const at = Math.min(view.state.selection.main.head, text.length);
   const state = stateOf(text);
   view.setState(state.update({ selection: { anchor: Math.min(at, state.doc.length) } }).state);
+  showBoxes();
   void speak();
   requestAnimationFrame(() => { view.scrollDOM.scrollTop = scrollTop; });
 });
 </script>
 
 <template>
-  <div ref="host" class="code-editor" />
+  <div ref="host" class="code-editor">
+    <Teleport v-for="[line, el] in boxes" :key="line" :to="el"><slot name="below" :line="line" /></Teleport>
+  </div>
 </template>
 
 <style scoped>
 .code-editor {
+  container-type: inline-size;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -94,5 +129,14 @@ watch(() => props.text, (text) => {
 }
 .code-editor :deep(.cm-focused) {
   outline: none;
+}
+/* It stays in sight when a long line is scrolled. */
+.code-editor :deep(.code-editor__box) {
+  position: sticky;
+  left: 72px;
+  box-sizing: border-box;
+  width: min(640px, 100cqw - 100px);
+  padding: 6px 0 8px 8px;
+  white-space: normal;
 }
 </style>

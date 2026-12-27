@@ -1,11 +1,12 @@
 <script setup lang="ts">
-// The panel beside the board with the files of the workspace, and below them
-// the prompts of the tasks that can still be changed. A narrow screen shows it
-// in place of the board, until a file is chosen.
+// The panel beside the board with the files of the workspace, and below them the comments on
+// code and the prompts of the tasks that can still be changed. A narrow screen shows it in place
+// of the board, until a file is chosen.
 import { onScopeDispose, ref } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
 import { hint } from '../ui/shortcuts';
 import { getStored, setStored } from '../lib/storage';
+import CodeComments from './CodeComments.vue';
 import FileTree from './FileTree.vue';
 import TaskPrompts from './TaskPrompts.vue';
 
@@ -62,6 +63,7 @@ onScopeDispose(endDrag);
       </button>
     </header>
     <FileTree class="explorer-panel__files" @chosen="closeWhenNarrow" />
+    <CodeComments @chosen="closeWhenNarrow" />
     <TaskPrompts @chosen="closeWhenNarrow" />
     <div
       class="explorer-panel__edge" :class="{ on: drag }" role="separator" tabindex="0" aria-orientation="vertical"

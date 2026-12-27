@@ -3,6 +3,9 @@
 // file was changed by someone else meanwhile, it says so and waits for the
 // person to choose.
 import { computed, nextTick, ref, watch } from 'vue';
+import CommentCard from '../comments/CommentCard.vue';
+import CommentForm from '../comments/CommentForm.vue';
+import SendComments from '../comments/SendComments.vue';
 import { bytes, time } from '../lib/format';
 import { basename } from '../lib/paths';
 import AppDialog from '../ui/AppDialog.vue';
@@ -14,6 +17,7 @@ import CodeEditor from './CodeEditor.vue';
 import { compare } from './compare';
 import { useEditorTabsStore } from './editorTabs';
 import { useFileTreeStore } from './fileTree';
+import { useCommentsHere } from './commentsHere';
 
 const props = defineProps<{ path: string }>();
 const tabs = useEditorTabsStore();
@@ -35,12 +39,15 @@ const comparing = ref(false);
 const changes = computed(() => (comparing.value && tab.value?.disk ? compare(tree.placeOf(tab.value.workspace, props.path), tab.value.text, tab.value.disk.text) : null));
 watch(() => tab.value?.disk, (disk) => { if (!disk) comparing.value = false; });
 
+const comments = useCommentsHere(tab, () => !edited.value && !tab.value?.disk);
+
 const editor = ref<InstanceType<typeof CodeEditor> | null>(null);
 watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : null), async (wanted) => {
   if (!wanted) return;
   tabs.wanted = null;
   await nextTick();
   editor.value?.focus(wanted.line);
+  if (wanted.line) comments.open(wanted.line);
 }, { immediate: true, flush: 'post' });
 </script>
 
@@ -73,7 +80,18 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
       <AppIcon name="alert" /><p>The file was not saved. {{ tab.failure }}</p>
     </div>
 
-    <CodeEditor v-if="tab.state === 'text'" ref="editor" class="file-editor__text" :text="tab.text" :name="name" @change="tabs.setText(path, $event)" />
+    <CodeEditor
+      v-if="tab.state === 'text'" ref="editor" class="file-editor__text" :text="tab.text" :name="name" :signs="comments.signs.value" :below="comments.below.value"
+      @change="tabs.setText(path, $event)" @comment="comments.press"
+    >
+      <template #below="{ line }">
+        <CommentCard v-for="t in comments.shownAt(line)" :key="t.id" about="" :thread="t" />
+        <CommentForm
+          v-if="comments.writing.value?.to === line" v-model="comments.text.value" :label="`Comment on line ${line}`" placeholder="What should be different here?" verb="Comment" undo="Cancel"
+          :send="comments.write" @undo="comments.stop"
+        />
+      </template>
+    </CodeEditor>
     <div v-else-if="tab.state === 'binary'" class="file-editor__none">
       <AppIcon name="file" :size="24" />
       <p>This is a binary file of {{ bytes(tab.size) }}. It has no text to show or change here.</p>
@@ -84,6 +102,8 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
       <button type="button" class="btn quiet" @click="tabs.retry(path)">Try again</button>
     </div>
     <LoadingLines v-else class="file-editor__loading" :lines="8" />
+
+    <SendComments class="file-editor__send" :of="comments.toSend.value" />
 
     <AppDialog :open="comparing" size="wide" :title="name" description="Green lines are only on disk, red ones only in what you wrote." @close="comparing = false">
       <DiffFileView v-if="changes" :file="changes" />
@@ -156,6 +176,11 @@ watch(() => (tabs.wanted?.path === props.path && editor.value ? tabs.wanted : nu
 }
 .file-editor__text {
   flex: 1;
+}
+.file-editor__send {
+  flex: none;
+  padding: 8px 16px;
+  border-top: 1px solid var(--rule);
 }
 .file-editor__none {
   flex: 1;

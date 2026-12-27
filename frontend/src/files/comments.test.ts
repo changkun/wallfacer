@@ -1,0 +1,170 @@
+import { EditorView } from '@codemirror/view';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { defineComponent, h } from 'vue';
+import type { CommentThread } from '../api/types.gen';
+import { aThread, keepingComments, said } from '../../tests/comments';
+import { aTask } from '../../tests/task';
+import { control, FakeStream, field, fill, openWorkspace, press, serve, settle, show, stores, textsIn } from '../../tests/page';
+import { useFileComments } from '../comments/fileComments';
+import { useTaskStore } from '../stores/tasks';
+import EditorTabStrip from './EditorTabStrip.vue';
+import ExplorerPanel from './ExplorerPanel.vue';
+import FileEditor from './FileEditor.vue';
+import { useEditorTabsStore } from './editorTabs';
+
+const Page = defineComponent(() => {
+  const tabs = useEditorTabsStore();
+  useFileComments();
+  return () => [h(ExplorerPanel), h(EditorTabStrip), tabs.tabs.map((t) => h(FileEditor, { key: t.path, path: t.path }))];
+});
+
+const TEXT = 'package cart\n\nfunc a() {}\nfunc b() {}\n';
+const task = { kind: 'task', id: 't1', name: 'Build the cart' } as const;
+const on = (id: string, state: CommentThread['state'] = 'open', over: Partial<CommentThread> = {}) => aThread(id, state, { path: 'cart.go', from: 3, to: 3, lines: 'func a() {}', receiver: task, ...over });
+
+let disk: Record<string, string>;
+let threads: CommentThread[];
+let server: ReturnType<typeof serve>;
+beforeEach(() => {
+  threads = [];
+  disk = { '/w/app/cart.go': TEXT, '/w/app/other.go': 'package cart\n' };
+});
+async function open(name = 'cart.go') {
+  const pinia = stores();
+  server = serve({
+    'GET /explorer/tree': Object.keys(disk).map((path) => ({ name: path.slice('/w/app/'.length), type: 'file', modified: '' })),
+    'GET /explorer/file': (_: never, url: URL) => {
+      const text = disk[url.searchParams.get('path')!];
+      return new Response(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8', ETag: `"${text.length}"` } });
+    },
+    'GET /git/status': [],
+    ...keepingComments('', threads),
+  });
+  openWorkspace('one', ['/w/app']);
+  const page = await show(Page, { pinia });
+  if (name) {
+    [...document.querySelectorAll<HTMLElement>('[role="treeitem"]')].find((r) => r.textContent!.trim() === name)!.click();
+    await settle();
+  }
+  return page;
+}
+const editor = () => EditorView.findFromDOM(document.querySelector('.cm-editor')!)!;
+const signs = () => [...document.querySelectorAll('.cm-comments button.is-sign')].map((el) => el.getAttribute('aria-label'));
+const cards = () => [...document.querySelectorAll<HTMLElement>('article')];
+const changed = async () => { FakeStream.of('/comments/stream').send('comments', {}); await settle(); };
+
+describe('a comment on code', () => {
+  it('begins beside a line, stands below it, and goes to a new task', async () => {
+    await open();
+    await press('Comment on line 3');
+    const box = document.querySelector('.cm-content .code-editor__box')!;
+    await fill(field('Comment on line 3'), 'Give it a name.');
+    await press('Comment', box);
+    expect(server.sent('POST /comments')).toEqual([{ folder: '/w/app', path: 'cart.go', from: 3, to: 3, lines: 'func a() {}', text: 'Give it a name.' }]);
+    expect(cards()[0].textContent).toContain('Give it a name.');
+    threads[0].receiver = { kind: 'task', id: '', name: '' };
+    await changed();
+    expect(document.querySelector('.file-editor')!.textContent).toContain('a new task');
+    await press('Send 1 comment');
+    expect(cards()[0].textContent).toContain('With the agent');
+  });
+  it('is on all lines that are selected', async () => {
+    await open();
+    const { doc } = editor().state;
+    editor().dispatch({ selection: { anchor: doc.line(3).from + 2, head: doc.line(5).from } });
+    await settle();
+    await press('Comment on line 4');
+    await fill(field('Comment on line 4'), 'Join these.');
+    await press('Comment', document.querySelector('.code-editor__box')!);
+    expect(server.sent('POST /comments')).toMatchObject([{ from: 3, to: 4, lines: 'func a() {}\nfunc b() {}' }]);
+  });
+  it('is a sign beside its line, which shows it and puts it away', async () => {
+    threads = [on('c1', 'answered', { said: [said('a', 'Why?'), said('b', 'Because.', { agent: true })] }), on('c2', 'resolved', { from: 4, to: 4 }), on('c3', 'open', { path: 'other.go' })];
+    await open();
+    expect(signs()).toEqual(['Show 1 comment on line 3', 'Show 1 comment on line 4']);
+    expect(control('Show 1 comment on line 3').closest('[aria-hidden="true"]')).toBeNull();
+    expect(cards()).toHaveLength(0);
+    await press('Show 1 comment on line 3');
+    expect(cards()[0].textContent).toContain('Because.');
+    await press('Show 1 comment on line 3');
+    expect(cards()).toHaveLength(0);
+  });
+  it('stays with its folder, and with its spec when that is archived', async () => {
+    disk['/w/app/specs/.archive/a.md'] = '# A\n';
+    threads = [on('c1', 'open', { folder: '/w/lib' }), on('c2', 'open', { folder: '/w/app', path: 'specs/a.md', from: 1, to: 1 })];
+    await open();
+    expect(signs()).toEqual([]);
+    useEditorTabsStore().openFile('/w/app', '/w/app/specs/.archive/a.md', { line: 1 });
+    await settle();
+    expect(cards()[0].textContent).toContain('Words of c2');
+  });
+  it('that a task has leads to the task', async () => {
+    threads = [on('c1', 'given')];
+    await open();
+    await press('Show 1 comment on line 3');
+    expect(control('With the agent').getAttribute('href')).toBe('/board?task=t1');
+    // Without room for one more, it lies there until somebody starts it.
+    useTaskStore().replace([aTask({ id: 't1', status: 'backlog' })]);
+    await settle();
+    expect(control('In the backlog').getAttribute('href')).toBe('/board?task=t1');
+  });
+  it('is out of sight while the lines of the file are not those on disk', async () => {
+    threads = [on('c1')];
+    await open();
+    await press('Show 1 comment on line 3');
+    editor().dispatch({ changes: { from: 0, insert: '\n' } });
+    await settle();
+    expect(document.querySelectorAll('.cm-comments button')).toHaveLength(0);
+    expect(cards()).toHaveLength(0);
+    editor().dispatch({ changes: { from: 0, to: 1 } });
+    await settle();
+    expect(cards()).toHaveLength(1);
+  });
+  it('is asked for again when the file has changed on disk', async () => {
+    threads = [on('c1')];
+    await open();
+    disk['/w/app/cart.go'] = `// By an agent.\n${TEXT}`;
+    Object.assign(threads[0], { from: 4, to: 4 });
+    FakeStream.of('/explorer/stream').send('refresh', { paths: ['/w/app'] });
+    await settle();
+    expect(signs()).toEqual(['Show 1 comment on line 4']);
+  });
+});
+
+describe('the comments below the files', () => {
+  it('are those on code that are not done, and lead to their lines', async () => {
+    threads = [on('c1', 'given'), on('c2', 'resolved'), on('c3', 'open', { path: 'other.go', from: 1, to: 1 }), on('c4', 'open', { path: 'specs/a.md', receiver: { kind: 'chat', id: '', name: '' } })];
+    await open('');
+    await press(/^Comments/);
+    expect([...document.querySelectorAll('[aria-label="Comments"] .panel-row')].map(textsIn)).toEqual(['Words of c3 other.go:1 · Not sent', 'Words of c1 cart.go:3 · With the agent']);
+    await press(/^Words of c1/);
+    expect(editor().state.sliceDoc()).toBe(TEXT);
+    expect(cards()[0].textContent).toContain('Words of c1');
+  });
+  it('are not there without any', async () => {
+    await open('');
+    expect(() => control(/^Comments/)).toThrow();
+  });
+  it('have those that lost their lines in a dialog', async () => {
+    threads = [on('c1', 'answered', { path: 'gone.go', from: 0, to: 0, lines: 'func old() {}' })];
+    await open('');
+    await press(/^Comments/);
+    await press(/^1 comment/);
+    const dialog = document.querySelector('[role="dialog"]')!;
+    expect(dialog.textContent).toContain('func old() {}');
+    await press('Resolve', dialog);
+    expect(() => control(/^Comments/)).toThrow();
+  });
+  it('go to their agents from any open file, and those on a spec from its own', async () => {
+    disk['/w/app/specs/a.md'] = '# A\n';
+    threads = [on('c1'), on('c2', 'open', { path: 'other.go', from: 1, to: 1, receiver: { kind: 'task', id: '', name: '' } }), on('c3', 'open', { path: 'specs/a.md', from: 1, to: 1, receiver: { kind: 'chat', id: '', name: '' } })];
+    await open('other.go');
+    expect(control('Who gets the comments').textContent).toContain('“Build the cart”, a new task');
+    await press('Send 2 comments');
+    expect(server.sent('POST /comments/send')).toEqual([{ threads: ['c1', 'c2'], new: false }]);
+    useEditorTabsStore().openFile('/w/app', '/w/app/specs/a.md');
+    await settle();
+    await press('Send 1 comment');
+    expect(server.sent('POST /comments/send')[1]).toEqual({ threads: ['c3'], new: false });
+  });
+});
