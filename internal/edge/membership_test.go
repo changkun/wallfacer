@@ -5,6 +5,7 @@ package edge
 
 import (
 	"context"
+	"encoding/json/v2"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -17,6 +18,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/coordinator"
 	joining "latere.ai/x/wallfacer/internal/joining/client"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/server"
 	"latere.ai/x/wallfacer/internal/server/servertest"
@@ -29,10 +31,18 @@ func TestRulesOfTheTeam(t *testing.T) {
 	team, ada := servertest.New(t)
 	host := testrepo.New(t, "a.md", "A")
 	his, folder := inTeam(t, team, team.Add("Bob"), host)
+	push, err := json.Marshal(map[string]string{"workspace": folder}, jsonopt.Write)
+	if err != nil {
+		t.Fatal(err)
+	}
 	refused := func() bool {
 		t.Helper()
-		w := his.send(http.MethodPost, "/api/o/local/w/app/git/push", `{"workspace":"`+filepath.ToSlash(folder)+`"}`)
-		return strings.Contains(w.Body.String(), `"rule_land"`)
+		answer := his.send(http.MethodPost, "/api/o/local/w/app/git/push", string(push)).Body.String()
+		// What no rule is against gets as far as git, which has nowhere to push to.
+		if !strings.Contains(answer, `"rule_land"`) && !strings.Contains(answer, `"git_push_failed"`) {
+			t.Fatalf("a push is answered %s", answer)
+		}
+		return strings.Contains(answer, `"rule_land"`)
 	}
 	soon := func(is func() bool) {
 		t.Helper()
