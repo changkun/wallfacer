@@ -42,7 +42,7 @@ async function choose(name: string, option: RegExp) {
 
 it('shows what everybody works on, whose it is, and what waits for whom', async () => {
   await open('/o/acme');
-  expect(words()).toContain('Loading…');
+  expect(document.querySelector('[role="status"][aria-label="Loading"]')).toBeTruthy();
   await begins([
     workspace('w1', 'ada', [
       task('sign out', 'in_progress', 1), task('totals', 'waiting', 2, { needs_person: true }), task('rounding', 'done', 3, { pulls: ['https://github.com/acme/app/pull/12', 'https://github.com/acme/lib/pull/7'] }),

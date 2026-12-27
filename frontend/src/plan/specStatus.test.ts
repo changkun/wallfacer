@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { specStatusPill } from './specStatus';
+import type { Spec } from '../stores/specs';
+import { statusOf } from './specStatus';
 
 describe('the colour of a status', () => {
-  it.each([['validated', 'pill-run'], ['testing', 'pill-warn'], ['complete', 'pill-ok'], ['stale', 'pill-err'], ['archived', 'pill-neutral'], ['from tomorrow', 'pill-neutral'], [undefined, 'pill-neutral']])('%s is %s', (status, pill) => {
-    expect(specStatusPill(status)).toBe(pill);
+  it.each([['validated', 'run'], ['testing', 'warn'], ['complete', 'ok'], ['stale', 'err'], ['archived', 'neutral'], ['from tomorrow', 'neutral'], [undefined, 'neutral']])('%s is %s', (status, tone) => {
+    expect(statusOf({ spec: { status } } as Spec).tone).toBe(tone);
   });
 });

@@ -36,7 +36,7 @@ const proposing = useAction(async (shipping: Shipping | null) => {
 
 <template>
   <SettingsCard title="How work ships">
-    <LoadState :of="answer" failed="How work ships could not be loaded.">
+    <LoadState :of="answer" :lines="1" failed="How work ships could not be loaded.">
       <template v-if="owner">
         <div class="row">
           <div class="row-main">
@@ -56,7 +56,7 @@ const proposing = useAction(async (shipping: Shipping | null) => {
       <p v-else class="row row-help about">No owner has said how work ships in {{ organization }}.</p>
     </LoadState>
     <template v-if="owner && answer.data.value" #foot>
-      <span class="state">{{ !proposed ? 'Not proposed' : isNew ? 'Changed, not proposed yet' : 'Proposed' }}</span>
+      <span class="standing">{{ !proposed ? 'Not proposed' : isNew ? 'Changed, not proposed yet' : 'Proposed' }}</span>
       <button v-if="proposed" type="button" class="btn quiet" :disabled="proposing.busy()" @click="proposing.run(null)">Stop proposing it</button>
       <button v-if="isNew" type="button" class="btn quiet lead" :disabled="proposing.busy()" @click="proposing.run(written)">Propose it</button>
     </template>
@@ -67,7 +67,7 @@ const proposing = useAction(async (shipping: Shipping | null) => {
 .about {
   margin: 0;
 }
-.state {
+.standing {
   flex: 1;
   color: var(--ink-3);
   font-size: var(--fs-sm);

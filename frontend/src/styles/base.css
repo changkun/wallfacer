@@ -44,6 +44,15 @@ html {
 input {
   accent-color: var(--ink);
 }
+/* The cross that empties a search field, which the browser draws in blue. */
+[type='search']::-webkit-search-cancel-button {
+  width: 14px;
+  height: 14px;
+  background: var(--ink-3);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='m4.5 4.5 7 7m0-7-7 7'/%3E%3C/svg%3E") center / contain no-repeat;
+  appearance: none;
+  cursor: pointer;
+}
 ::selection {
   background: var(--accent-soft);
   color: inherit;

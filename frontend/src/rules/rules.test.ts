@@ -38,7 +38,7 @@ describe('the automation', () => {
     await press('Automation: on');
     const submit = control('Submit') as HTMLButtonElement;
     expect([submit.disabled, submit.getAttribute('aria-checked')]).toEqual([true, 'false']);
-    expect(submit.closest('li')!.textContent).toContain('Off by a rule of Acme.');
+    expect(submit.closest('li')!.textContent).toContain('Off by a rule of Acme');
     const implement = control('Implement') as HTMLButtonElement;
     expect([implement.disabled, implement.getAttribute('aria-checked')]).toEqual([false, 'true']);
 

@@ -49,7 +49,7 @@ const saving = useAction(async () => {
         <template v-if="owner">
           <RulesForm :rules="written" @change="write" />
           <div v-if="isNew" class="card unsaved">
-            <span class="state">Nobody follows your changes yet.</span>
+            <span class="standing">Nobody follows your changes yet.</span>
             <button type="button" class="btn quiet" :disabled="saving.busy()" @click="draft = null">Discard</button>
             <button type="button" class="btn" :disabled="saving.busy()" @click="saving.run()">Put in force</button>
           </div>
@@ -88,7 +88,7 @@ const saving = useAction(async () => {
   padding: 9px 14px;
   box-shadow: var(--sh-pop);
 }
-.state {
+.standing {
   flex: 1;
   color: var(--ink-3);
   font-size: var(--fs-sm);

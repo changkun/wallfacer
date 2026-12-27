@@ -24,7 +24,3 @@ export function statusOf(spec: Spec): { label: string; tone: Tone } {
 
 /** What to call a spec that may have no title. */
 export const nameOf = (spec: Spec): string => spec.spec.title || spec.path;
-
-export function specStatusPill(status: string | undefined): string {
-  return `pill-${SPEC_STATUS[status as SpecStatus]?.tone ?? 'neutral'}`;
-}

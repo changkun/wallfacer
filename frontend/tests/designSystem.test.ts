@@ -115,6 +115,10 @@ describe('only bars are glass', () => {
 });
 
 // ---- 2. palettes derive -----------------------------------------------------
+/** The colors of states, and the wash of those that have one. */
+const STATES = ['ok', 'warn', 'run', 'err', 'purple'];
+const WASHES: Record<string, string> = { warn: 'amber', err: 'red' };
+
 describe('palettes set only what the system derives from', () => {
   const allowed = /^--(bg(-deep|-sunk|-elevated|-card|-hover|-active)?|ink(-[234])?|rule(-2)?|accent(-2|-soft|-line|-ring)?|ok|warn|run|err|purple|col-backlog)$/;
   it.each(paletteBlocks.map((b) => [b.selector, b] as const))('%s', (_sel, b) => {
@@ -130,10 +134,8 @@ describe('palettes set only what the system derives from', () => {
   });
 
   it('washes and text colors derive from the ramp in the default block', () => {
-    for (const [tint, state] of [['green', 'ok'], ['amber', 'warn'], ['blue', 'run'], ['red', 'err'], ['plum', 'purple']]) {
-      expect(defaultLight.tokens[`--tint-${tint}`]).toContain(`var(--${state})`);
-      expect(defaultLight.tokens[`--${state}-ink`]).toContain(`var(--${state})`);
-    }
+    for (const [state, tint] of Object.entries(WASHES)) expect(defaultLight.tokens[`--tint-${tint}`]).toContain(`var(--${state})`);
+    for (const state of STATES) expect(defaultLight.tokens[`--${state}-ink`]).toContain(`var(--${state})`);
   });
 });
 
@@ -145,7 +147,6 @@ describe('text can be read on every surface of every palette', () => {
     ...paletteBlocks.map((b) => [b.selector, resolved(b)] as [string, Record<string, string>]),
   ];
   const SURFACES = ['--bg', '--bg-card', '--bg-sunk', '--bg-elevated', '--bg-deep'];
-  const WASHES: Record<string, string> = { ok: 'green', warn: 'amber', run: 'blue', err: 'red', purple: 'plum' };
 
   /** The share in a color-mix() that derives a token: 0.7 for "70%". */
   const share = (t: Record<string, string>, token: string) => Number(/\s(\d+)%/.exec(t[token])![1]) / 100;
@@ -170,7 +171,7 @@ describe('text can be read on every surface of every palette', () => {
         const fill = '#' + [r, g, b].map((v) => Number(v).toString(16).padStart(2, '0')).join('');
         check(`${ink} on --bg-active on ${s}`, t[ink], mix(fill, t[s], Number(part)));
       }
-      for (const state of ['accent', ...Object.keys(WASHES)]) {
+      for (const state of ['accent', ...STATES]) {
         const text = mix(t[`--${state}`], t['--ink'], share(t, `--${state}-ink`));
         check(`--${state}-ink on ${s}`, text, t[s]);
         if (WASHES[state] && s !== '--bg-deep') check(`--${state}-ink on its wash on ${s}`, text, mix(t[`--${state}`], t[s], share(t, `--tint-${WASHES[state]}`)));
@@ -204,7 +205,7 @@ describe('primitives.css defines the shared classes', () => {
   it.each([
     '.btn', '.btn.ghost', '.btn.quiet', '.btn.quiet.lead', '.btn.quiet.block', '.btn.danger:hover', '.btn.sm', '.btn.pending',
     '.icon-btn', '.icon-btn.solid', '.icon-btn.danger:hover', '.prompt-box',
-    '.pill', '.pill-neutral', '.pill-ok', '.pill-warn', '.pill-run', '.pill-err', '.pill-pub', '.pill-dot',
+    '.state', '.state-ok', '.state-warn', '.state-run', '.state-err', '.state-pub',
     '.card', '.card-head', '.rows', '.row',
     '.seg', '.seg-btn', '.seg-btn.on',
     '.field', '.eyebrow', '.link', '.tabs', '.tab',

@@ -246,54 +246,32 @@ button {
   cursor: default;
 }
 
-/* ---- pills: state on a wash of its own color ---- */
-.pill {
+/* ---- a state: a dot in its color, and a word ---- */
+.state {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 7px;
-  border-radius: var(--r-xs);
-  font: var(--fw-medium) var(--fs-10) / 1.4 var(--font-sans);
+  gap: 6px;
+  font: var(--fw-medium) var(--fs-sm) / 1.4 var(--font-sans);
+  color: var(--ink-2);
   white-space: nowrap;
   vertical-align: middle;
 }
-.pill svg {
-  margin-left: -1px;
-}
-.pill-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
+.state::before {
+  content: "";
   flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tone, var(--ink-4));
 }
-.pill.pulse .pill-dot {
+.state.pulse::before {
   animation: pulse 1.6s ease-in-out infinite;
 }
-.pill-neutral {
-  background: var(--tint-neutral);
-  color: var(--ink-2);
-}
-.pill-ok {
-  background: var(--tint-green);
-  color: var(--ok-ink);
-}
-.pill-warn {
-  background: var(--tint-amber);
-  color: var(--warn-ink);
-}
-.pill-run {
-  background: var(--tint-blue);
-  color: var(--run-ink);
-}
-.pill-err {
-  background: var(--tint-red);
-  color: var(--err-ink);
-}
-.pill-pub {
-  background: var(--tint-plum);
-  color: var(--purple-ink);
-}
+.state-ok { --tone: var(--ok); }
+.state-warn { --tone: var(--warn); }
+.state-run { --tone: var(--run); }
+.state-err { --tone: var(--err); }
+.state-pub { --tone: var(--purple); }
 
 /* ---- cards and rows ---- */
 .card {

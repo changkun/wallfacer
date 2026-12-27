@@ -61,7 +61,7 @@ const send = (text: string) => profile.ask('POST', `/api/o/${props.org}/board/re
   <AppDialog open :title="shown ? titleOf(shown.task) : 'A task'" size="wide" @close="emit('close')">
     <template v-if="shown && status" #above-title>
       <div class="team-task__state">
-        <span class="pill" :class="`pill-${status.tone}`"><span class="pill-dot" />{{ status.label }}</span>
+        <span class="state" :class="`state-${status.tone}`">{{ status.label }}</span>
         <span v-if="needs(shown, me)" class="team-task__needs">{{ needs(shown, me) }}</span>
         <time :title="dateTime(shown.task.since, now)">{{ SINCE[COLUMN_OF[shown.task.status]] }} {{ ago(shown.task.since, now) }}</time>
       </div>

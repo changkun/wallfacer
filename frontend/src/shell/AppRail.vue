@@ -103,7 +103,7 @@ watch(() => route.fullPath, closeDrawer);
         :title="p.doing ? `${p.name}\n${p.doing}` : p.name" :aria-label="p.doing ? `${p.name}. ${p.doing}` : undefined"
         @click="p.kind === 'chat' && chats.choose(p.id)"
       >
-        <span class="pill-dot" aria-hidden="true" />
+        <span class="rail-presence-dot" aria-hidden="true" />
         <span class="rail-presence-text">
           <span class="rail-presence-name">{{ p.name }}</span>
           <span v-if="p.doing" class="rail-presence-doing">{{ p.doing }}</span>

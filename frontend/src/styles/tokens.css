@@ -150,10 +150,7 @@
   /* Derived from the ramp, never set by a palette: a wash of each color to lie
      on, and the color as text. A color that reads well as an area is too light
      for small letters, so its text form is drawn towards the ink. */
-  --tint-blue: color-mix(in srgb, var(--run) 14%, transparent);
   --tint-amber: color-mix(in srgb, var(--warn) 16%, transparent);
-  --tint-green: color-mix(in srgb, var(--ok) 14%, transparent);
-  --tint-plum: color-mix(in srgb, var(--purple) 14%, transparent);
   --tint-red: color-mix(in srgb, var(--err) 14%, transparent);
   --tint-neutral: color-mix(in srgb, var(--ink) 6%, transparent);
   --accent-ink: color-mix(in srgb, var(--accent) 70%, var(--ink));
