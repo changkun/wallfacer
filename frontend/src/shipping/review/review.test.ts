@@ -101,7 +101,8 @@ test('agents read it on request, and the page follows them', async () => {
   await settle();
   expect(said()).toBe('A job runs again after it failed. 2 faults found, now in your review.');
   expect(comments()).toEqual(['It never ends a.go:8', 'Mine a.go:9']);
-  expect(textIn(field('Text of the review'))).toBe('My text.\n\n`c.go:40`: The caller expects one run\n\nIt counts them.');
+  // In front of it, so that whoever is writing can go on.
+  expect(textIn(field('Text of the review'))).toBe('`c.go:40`: The caller expects one run\n\nIt counts them.\n\nMy text.');
   const asked = server.calls.length;
   vi.advanceTimersByTime(8000);
   await settle();
@@ -123,11 +124,49 @@ test('after new commits, agents can read it again, and their old findings go', a
   expect(said()).toContain('There are new commits since.');
   // Both lines are other lines now, so what was said about them is posted with the text.
   expect((control(/^Why three/) as HTMLButtonElement).disabled).toBe(true);
+  const changes = () => document.querySelector('.pull__changes')!.textContent;
+  expect(changes()).not.toContain('Why three?');
+  await press('Comment on line 2');
+  await fill(field('Comment on line 2'), 'Why m?');
+  await press('OK');
+  expect(changes()).toContain('Why m?');
+  expect(comments()).toEqual(['It never ends a.go:8', 'Why three? b.go:2', 'Why m? b.go:2']);
+  await press(/^Why m/);
+  await press('Remove the comment on b.go, line 2', document.querySelector('[aria-label="Comments"] li:last-child')!);
   await press('Read it again');
   expect(said()).toBe('It retries three times. No faults found.');
   expect(comments()).toEqual(['Why three? b.go:2']);
   await press('Post');
   expect(server.sent('POST /shipping/review')).toMatchObject([{ head: 'h2', text: '`b.go:2`: Why three?', comments: [] }]);
+});
+
+test('agents who read once more do not say the same twice', async () => {
+  const unchecked = aReading({ problem: 'limit', refuted: 0 });
+  answers['GET /shipping/review/reading'] = { reading: unchecked };
+  answers['POST /shipping/review/reading'] = { reading: { ...unchecked, since: '2026-12-27T11:00:00Z', problem: undefined, findings: [unchecked.findings[0]] } };
+  serve(answers);
+  await open();
+  // The person adds something to what the agents say, on the line and in the text.
+  await press(/^It never ends/);
+  await press('Change the comment');
+  await fill(field('Comment on line 8'), 'It never ends\n\nNothing counts the tries.\n\nI saw it, too.');
+  await press('OK');
+  await fill(field('Text of the review'), '`c.go:40`: The caller expects one run\n\nIt counts them.\n\nMy text.');
+  await press('Read it again');
+  expect(textIn(field('Text of the review'))).toBe('My text.');
+  await press('Change the comment');
+  expect(textIn(field('Comment on line 8'))).toBe('It never ends\n\nNothing counts the tries.\n\nI saw it, too.');
+});
+
+test('agents read newer commits than the page shows', async () => {
+  answers['POST /shipping/review/reading'] = { reading: aReading({ head: 'h2', findings: [{ path: 'a.go', line: 8, title: 'Three are not enough', text: 'It gives up.' }] }) };
+  serve(answers);
+  await open();
+  answers['GET /shipping/review'] = aPull({ head: 'h2', diff: DIFF.replace('retry()', 'retry(3)') });
+  await press('Have agents read it');
+  expect(said()).not.toContain('There are new commits since.');
+  expect(comments()).toEqual(['Three are not enough a.go:8']);
+  expect(textIn(field('Text of the review'))).toBe('');
 });
 
 test.each([

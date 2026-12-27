@@ -6,15 +6,15 @@ import type { Full } from '../../api/types';
 import type { NewPullReview, PullReading, PullToReview, ReviewFinding, ReviewVerdict } from '../../api/types.gen';
 import { keptDrafts } from '../../lib/drafts';
 import { inWorkspace } from '../../stores/openWorkspace';
-import { commentOn, type DiffFile, type LineComment } from '../../task/open/diff';
+import { commentOn, placeOf, type DiffFile, type LineComment } from '../../task/open/diff';
 
 export interface PullPlace { folder: string; number: number }
 export type Pull = Full<PullToReview>;
 export type Reading = Full<PullReading>;
 
 interface ReviewComment extends LineComment {
-  /** Agents wrote it, and nobody has changed it. */
-  found?: true;
+  /** What agents have put into it. */
+  found?: string;
 }
 
 interface ReviewDraft {
@@ -33,6 +33,13 @@ const saysOf = (f: ReviewFinding) => `${f.title}\n\n${f.text}`;
 const nameOf = (path: string, line: number) => `\`${path}${line ? `:${line}` : ''}\``;
 const joined = (...parts: string[]) => parts.map((p) => p.trim()).filter(Boolean).join('\n\n');
 
+/** A text with what agents say in front of it. What they said before makes way, unless somebody has changed it. */
+function saying(text: string, before: string, now: string): string {
+  // The rest stays as it is, so that whoever is writing in it can go on.
+  const own = before && text.startsWith(before) ? text.slice(before.length).trimStart() : text.replace(before, '');
+  return now && own ? `${now}\n\n${own}` : now || own;
+}
+
 /** Where a line of a file stands in the changes, as they are after them. */
 function shownAt(files: readonly DiffFile[], path: string, number: number) {
   const file = files.find((f) => f.path === path);
@@ -42,7 +49,8 @@ function shownAt(files: readonly DiffFile[], path: string, number: number) {
 
 /** Whether the line of a comment is still what it was when the comment was written. */
 export function isShown(files: readonly DiffFile[], c: LineComment): boolean {
-  return !!files.find((f) => f.path === c.path)?.lines.some((l) => (c.removed ? l.kind === 'del' && l.oldLine === c.line : l.newLine === c.line) && l.text === c.code);
+  const file = files.find((f) => f.path === c.path);
+  return !!file?.lines.some((l) => placeOf(file, l) === c.at);
 }
 
 /** What is posted. GitHub takes comments only on lines that it shows, so the others are named in the text. */
@@ -60,14 +68,18 @@ export const useReviewStore = defineStore('pull-reviews', () => {
   const { of, keep } = keptDrafts<ReviewDraft>('wallfacer-pull-reviews', EMPTY, (d) => !d.text.trim() && !d.comments.length && !d.taken);
 
   const write = (id: string, change: Partial<Pick<ReviewDraft, 'text' | 'verdict'>>) => keep(id, change);
-  const comment = (id: string, written: ReviewComment) => keep(id, { comments: [...of(id).comments.filter((c) => c.at !== written.at), written] });
+  function comment(id: string, written: LineComment) {
+    const { comments } = of(id);
+    keep(id, { comments: [...comments.filter((c) => c.at !== written.at), { ...comments.find((c) => c.at === written.at), ...written }] });
+  }
   const remove = (id: string, at: string) => keep(id, { comments: of(id).comments.filter((c) => c.at !== at) });
 
-  /** Puts what agents found into the review, in place of what they found before and nobody changed. */
+  /** Puts what agents found into the review, in place of what they found before. */
   function take(id: string, reading: Reading, pull: Pull, files: readonly DiffFile[]) {
     const draft = of(id);
     if (reading.state !== 'done' || draft.taken === reading.since) return;
-    const comments = new Map(draft.comments.filter((c) => !c.found).map((c) => [c.at, c]));
+    const there = new Map(draft.comments.map((c) => [c.at, c]));
+    const found = new Map<string, ReviewComment>();
     const beside: string[] = [];
     for (const finding of reading.findings) {
       // The lines of another commit can have other numbers.
@@ -76,13 +88,19 @@ export const useReviewStore = defineStore('pull-reviews', () => {
         beside.push(`${nameOf(finding.path, finding.line)}: ${saysOf(finding)}`);
         continue;
       }
-      const found: ReviewComment = { ...commentOn(shown.file, shown.line, saysOf(finding)), found: true };
-      const there = comments.get(found.at);
-      comments.set(found.at, there ? { ...there, text: joined(there.text, found.text) } : found);
+      const on = commentOn(shown.file, shown.line, '');
+      found.set(on.at, { ...on, found: joined(found.get(on.at)?.found ?? '', saysOf(finding)) });
     }
+    const comments = [...new Map([...found, ...there]).values()].map((c) => {
+      const now = found.get(c.at)?.found ?? '';
+      return { ...c, found: now, text: saying(c.text, there.get(c.at)?.found ?? '', now) };
+    });
     const foundText = joined(...beside);
-    const own = draft.foundText && draft.text.endsWith(draft.foundText) ? draft.text.slice(0, -draft.foundText.length) : draft.text;
-    keep(id, { comments: [...comments.values()], text: joined(own, foundText), taken: reading.since, foundText });
+    keep(id, {
+      // One without words is being written, unless agents took theirs back.
+      comments: comments.filter((c) => c.text || !there.get(c.at)?.found),
+      text: saying(draft.text, draft.foundText, foundText), taken: reading.since, foundText,
+    });
   }
 
   async function post(place: PullPlace, pull: Pull, files: readonly DiffFile[]) {

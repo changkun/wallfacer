@@ -57,11 +57,11 @@ function onKeydown(e: KeyboardEvent, at: string) {
 }
 
 watch(() => props.target, async (at) => {
-  const line = at && props.file.lines.find((l) => place(l) === at);
-  if (!line) return;
+  const index = at ? props.file.lines.findIndex((l) => place(l) === at) : -1;
+  if (index < 0) return;
   open.value = true;
   await nextTick();
-  root.value?.querySelector(`[data-at="${CSS.escape(at)}"]`)?.scrollIntoView({ block: 'center' });
+  root.value?.querySelector(`[data-line="${index}"]`)?.scrollIntoView({ block: 'center' });
 }, { immediate: true, flush: 'post' });
 </script>
 
@@ -83,7 +83,7 @@ watch(() => props.target, async (at) => {
         <div v-if="line.kind === 'hunk'" class="diff-line is-hunk"><span class="diff-line__code">{{ line.text }}</span></div>
         <div v-else-if="line.kind === 'note'" class="diff-line is-hunk"><span class="diff-line__code">{{ line.text }}</span></div>
         <template v-else>
-          <div class="diff-line" :class="[`is-${line.kind}`, { 'is-target': target === place(line) }]" :data-at="place(line)">
+          <div class="diff-line" :class="[`is-${line.kind}`, { 'is-target': target === place(line) }]" :data-line="i">
             <span class="diff-line__no">{{ line.oldLine }}</span>
             <span class="diff-line__no">{{ line.newLine }}</span>
             <button

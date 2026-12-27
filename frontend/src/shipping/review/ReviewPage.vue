@@ -42,6 +42,12 @@ watch([pull.data, reading.data], ([shown, got]) => {
   if (shown && got?.reading) reviews.take(id.value, got.reading, shown, files.value);
 }, { immediate: true });
 
+/** Agents read the last commit, which can be a newer one than this page shows. What they find belongs to its lines. */
+async function begun(answer: Full<PullReadingAnswer>) {
+  if (answer.reading?.head !== pull.data.value?.head) await pull.reload();
+  reading.data.value = answer;
+}
+
 const target = ref('');
 /** Shows a comment again, also when it was the last one that was shown. */
 async function show(at: string) {
@@ -61,7 +67,7 @@ async function show(at: string) {
         <div class="pull">
           <aside class="pull__side">
             <LoadState :of="reading" failed="What agents found could not be loaded.">
-              <template #default="{ value: got }"><ReadingPart :place="place" :reading="got.reading" :head="value.head" @begun="reading.data.value = $event" /></template>
+              <template #default="{ value: got }"><ReadingPart :place="place" :reading="got.reading" :head="value.head" @begun="begun" /></template>
             </LoadState>
             <ReviewForm :place="place" :pull="value" :files="files" @show="show" @posted="router.push(SHIPPING)" />
           </aside>

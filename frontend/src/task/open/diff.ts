@@ -100,7 +100,7 @@ export function parseDiff(patch: string): DiffFile[] {
 
 /** What somebody writes on a line of the changes. */
 export interface LineComment {
-  /** Where it belongs: the repository, the file, the side and the line. */
+  /** Where it belongs: the repository, the file, the side, the line and its code. After the file has changed, another line can have the number. */
   at: string;
   repository: string;
   path: string;
@@ -111,8 +111,8 @@ export interface LineComment {
   text: string;
 }
 
-export function placeOf(file: Pick<DiffFile, 'repository' | 'path'>, line: Pick<DiffLine, 'kind' | 'oldLine' | 'newLine'>): string {
-  return [file.repository, file.path, line.kind === 'del' ? 'old' : 'new', line.newLine ?? line.oldLine].join('\n');
+export function placeOf(file: Pick<DiffFile, 'repository' | 'path'>, line: DiffLine): string {
+  return [file.repository, file.path, line.kind === 'del' ? 'old' : 'new', line.newLine ?? line.oldLine, line.text].join('\n');
 }
 
 export function commentOn(file: Pick<DiffFile, 'repository' | 'path'>, line: DiffLine, text: string): LineComment {
