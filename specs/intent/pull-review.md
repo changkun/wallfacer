@@ -53,7 +53,7 @@ This works in the same way with every program, because it needs nothing but a pr
 
 | Considered | Why not |
 |---|---|
-| The agent in a worktree of the pull request, as for the [reviews of tasks](../.archive/local/adversarial-review.md) | It would run what the stranger's branch says at the start of the program |
+| The agent in a worktree of the pull request, as for the [reviews of tasks](../.archive/local/review-adversarial-verification.md) | It would run what the stranger's branch says at the start of the program |
 | The same, with tools that only read | The settings in the folder are read before any tool is |
 | Only the diff | Whether a change is wrong is often in the code that calls it |
 
@@ -69,7 +69,7 @@ A file or line that is not in the change is moved to the text of the review.
 ## The page
 
 **Review** on a pull request of others opens a page of its own. For one of a task there is
-[another review](../.archive/local/adversarial-review.md) already.
+[another review](../.archive/local/review-adversarial-verification.md) already.
 
 - **Before:** the title, the author, the number of lines, and the button that starts. While the agent reads, a line says
   what it does.
