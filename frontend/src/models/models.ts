@@ -66,6 +66,9 @@ export function modelRows(settings: Settings, words: string, rules: BoardRules |
   return rows;
 }
 
+/** Whether agents can run on anything. While the settings are not there yet, nobody is told that they cannot. */
+export const someReady = (settings: Settings) => !settings || accounts(settings).some((a) => a.ready);
+
 /** Whether agents can run on a choice, as far as the console knows. */
 export function isReady(settings: Settings, choice: string): boolean {
   const [account] = choice.split('/');

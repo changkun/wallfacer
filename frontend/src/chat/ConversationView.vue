@@ -15,11 +15,12 @@ import FileList from '../ui/FileList.vue';
 import LoadState from '../ui/LoadState.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
 import { useGlide } from '../ui/motion';
-import { useSpecNames } from './about';
+import { useAbout, useSpecNames } from './about';
 import AnswerView from './AnswerView.vue';
 import ChatComposer from './ChatComposer.vue';
 import { useChatStore } from './chats';
 import ChatStart from './ChatStart.vue';
+import { useCommands } from './commands';
 import { entriesOf, lastChange, type Entry } from './entries';
 import { useChatPrefs } from './prefs';
 import { chatFiles } from './talks';
@@ -35,6 +36,8 @@ const props = withDefaults(defineProps<{
 
 const chats = useChatStore();
 const prefs = useChatPrefs();
+const commands = useCommands();
+const about = useAbout(() => props.chat);
 const { nameOf } = useSpecNames();
 const now = useNow();
 const route = useRoute();
@@ -103,7 +106,7 @@ defineExpose({ focus: () => composer.value?.focus() });
             <p v-if="entry.who === 'note'" class="talk__note">{{ entry.text }}</p>
             <div v-else-if="entry.who === 'person'" class="talk__said">
               <span v-if="entry.spec" class="talk__about">About “{{ nameOf(entry.spec) }}”</span>
-              <MarkdownText v-if="entry.text" typed class="talk__message" :title="dateTime(entry.at, now)" :text="entry.text" />
+              <MarkdownText v-if="entry.text" typed class="talk__message" :title="dateTime(entry.at, now)" :text="commands.said(entry.text)" />
               <FileList class="talk__files" label="Files that came with the message" :files="filesOf(chatFiles(chat), entry.files)" />
             </div>
             <AnswerView
@@ -115,7 +118,7 @@ defineExpose({ focus: () => composer.value?.focus() });
           </template>
         </LoadState>
         <div v-if="talk.sent" class="talk__said talk__said--new">
-          <MarkdownText v-if="talk.sent.text" typed class="talk__message" :text="talk.sent.text" />
+          <MarkdownText v-if="talk.sent.text" typed class="talk__message" :text="commands.said(talk.sent.text)" />
           <FileList class="talk__files" label="Files that go with the message" :files="(talk.sent.files ?? []).map(unsent)" />
         </div>
         <AnswerView v-if="talk.answer" :turn="talk.answer.turn" :live="chats.isAnswering(chat) ? talk.answer : undefined" :stopping="talk.stopping" :model="model" />
@@ -128,7 +131,10 @@ defineExpose({ focus: () => composer.value?.focus() });
         <ChatComposer ref="composer" :chat="chat" @sent="follow" />
       </div>
     </div>
-    <ChatStart v-if="empty" class="talk__line talk__start" @begin="(text) => composer?.start(text)" />
+    <ChatStart
+      v-if="empty && !about.task.value" :key="about.spec.value" class="talk__line talk__start" :spec="about.spec.value"
+      @begin="(text) => composer?.start(text)" @send="(text) => composer?.say(text)"
+    />
   </div>
 </template>
 

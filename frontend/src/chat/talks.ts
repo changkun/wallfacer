@@ -5,6 +5,7 @@ import { api } from '../api/client';
 import type { AttachedFile, ChatMessage } from '../api/types';
 import { useResource, type Resource } from '../ui/resource';
 import { titleFrom } from './chatList';
+import { useCommands } from './commands';
 import { onKeptElsewhere, readKept, writeKept, type Kept } from './kept';
 import type { Turn } from './turn';
 import { inWorkspace } from '../stores/openWorkspace';
@@ -79,7 +80,7 @@ export function useTalks(workspace: () => string) {
   }
   /** Names the chat after its first message, or a file of that, until the server has a name. */
   function title(key: string, { text, files }: Message) {
-    if (!kept(key).title) keep(key, { title: titleFrom(text || (files?.[0]?.name ?? '')) });
+    if (!kept(key).title) keep(key, { title: titleFrom(useCommands().said(text) || (files?.[0]?.name ?? '')) });
   }
 
   onScopeDispose(onKeptElsewhere((name) => {

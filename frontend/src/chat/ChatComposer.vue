@@ -2,8 +2,7 @@
 // Where a message is written. The text belongs to the chat: it is still there
 // when the person comes back to it.
 import { computed, nextTick, ref, watch } from 'vue';
-import { api } from '../api/client';
-import type { AttachedFile, ChatCommand } from '../api/types';
+import type { AttachedFile } from '../api/types';
 import FilesField from '../attachments/FilesField.vue';
 import ModelField from '../models/ModelField.vue';
 import { useRulesStore } from '../rules/rules';
@@ -13,9 +12,9 @@ import type { Source } from '../ui/markdown/useSuggestions';
 import AboutLine from './AboutLine.vue';
 import { useAbout } from './about';
 import { useChatStore } from './chats';
+import { useCommands } from './commands';
 import { fileSource } from './mentions';
 import { ENTER, MOD_ENTER, useChatPrefs } from './prefs';
-import { inWorkspace } from '../stores/openWorkspace';
 
 const props = defineProps<{ chat: string }>();
 const emit = defineEmits<{ sent: [] }>();
@@ -23,6 +22,7 @@ const emit = defineEmits<{ sent: [] }>();
 const chats = useChatStore();
 const rules = useRulesStore();
 const prefs = useChatPrefs();
+const commands = useCommands();
 const about = useAbout(() => props.chat);
 
 const field = ref<InstanceType<typeof FilesField> | null>(null);
@@ -48,7 +48,7 @@ const commandSource: Source = {
     const word = COMMAND.exec(all.slice(0, caret));
     return word && { query: word[1], from: caret - word[1].length - 1 };
   },
-  load: async () => (await api<ChatCommand[] | null>('GET', inWorkspace('/agent/commands')) ?? [])
+  load: async () => (await commands.all())
     .map((c) => ({ insert: `/${c.name} `, label: `/${c.name}`, hint: c.description })),
   match: (all, query) => all.filter((c) => c.label.slice(1).startsWith(query.toLowerCase())),
   failed: 'The commands could not be loaded.',
@@ -63,7 +63,6 @@ watch([text, files, about.spec, () => props.chat], () => { missing.value = ''; }
 const sending = useAction(async (key: string, message: string, given: AttachedFile[]) => {
   const { spec } = about;
   const out = { text: message, files: given, model: prefs.model, spec: spec.value };
-  chats.keep(key, { text: '', files: [] });
   emit('sent');
   about.moved(key, await chats.send(key, out));
 }, { failed: 'The message was not sent.', inline: true, key: (key) => key });
@@ -74,15 +73,9 @@ function send() {
   if (!message && !files.value.length) return;
   missing.value = field.value?.problem ?? '';
   if (missing.value) return;
-  // Every command but /create works on a spec.
-  const command = /^\/([\w-]+)/.exec(message)?.[1];
-  if (command && command !== 'create' && !about.spec.value && !about.task.value) {
-    missing.value = about.choices.value.length > 1
-      ? `/${command} works on a spec. Choose it under “About”, then send.`
-      : `/${command} works on a spec, and this workspace has none. /create writes one.`;
-    return;
-  }
-  void sending.run(props.chat, message, files.value);
+  const given = files.value;
+  chats.keep(props.chat, { text: '', files: [] });
+  void sending.run(props.chat, message, given);
 }
 const stopping = useAction((id: string) => chats.stop(id), { failed: 'The answer was not stopped.' });
 
@@ -103,6 +96,8 @@ defineExpose({
     text.value = to;
     void nextTick(() => field.value?.focus());
   },
+  /** Sends a message that the person has chosen and not written. What they have written stays. */
+  say: (message: string) => sending.run(props.chat, message, []),
 });
 </script>
 

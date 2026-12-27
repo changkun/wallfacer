@@ -154,12 +154,50 @@ describe('writing a message', () => {
     expect(textIn(box())).toMatch(/^\/[\w-]+ the rail$/);
   });
 
-  it('is begun by a suggestion in an empty chat', async () => {
-    serveChats([], { 'GET /specs/tree': specTree(aSpec('specs/x.md', 'X')) });
+  it('is begun by a way that needs words, in an empty chat', async () => {
+    const server = serveChats([]);
     await page();
-    await press(/^Break a spec down/);
-    expect(textIn(box())).toBe('/break-down ');
+    await press('Draft a spec');
+    expect(textIn(box())).toBe('/create ');
     expect(document.activeElement).toBe(box());
+    expect(server.posted()).toEqual([]);
+  });
+
+  it('is sent by any other way with one press, and keeps what was typed', async () => {
+    const server = serveChats([]);
+    await page();
+    await write('and one more');
+    await press('Explain this project');
+    expect(server.posted()).toMatchObject([{ message: '/explain' }]);
+    // The command is called what the button said, in the chat and in the list.
+    expect(log()).toContain('Explain this project');
+    expect(log()).not.toContain('/explain');
+    expect(document.querySelector('nav')!.textContent).toContain('Explain this project');
+    expect(textIn(box())).toBe('and one more');
+  });
+
+  it('is begun in the ways that fit the spec that it is about', async () => {
+    const asked: string[] = [];
+    serveChats([], {
+      'GET /specs/tree': specTree(aSpec('specs/x.md', 'Token rotation')),
+      'GET /agent/starts': (_: unknown, url: URL) => {
+        asked.push(url.searchParams.get('spec') ?? '');
+        return [{ command: { name: 'review', label: 'Review my changes', needs_text: false }, files: 3 }];
+      },
+    });
+    await page();
+    expect(control(/^Review my changes/).textContent).toContain('3 files');
+    await press('What the message is about');
+    await press('Token rotation');
+    expect(asked).toEqual(['', 'specs/x.md']);
+  });
+
+  it('needs a model that is ready', async () => {
+    useConfigStore().server = { ...settingsWith(), models: [{ account: 'claude', label: 'Claude', ready: false }] } as never;
+    serveChats([]);
+    await page();
+    expect(control('Connect one').getAttribute('href')).toBe('/settings?tab=models');
+    expect(() => control('Explain this project')).toThrow();
   });
 
   it('sends a command that is written in full with one Enter', async () => {
@@ -191,17 +229,21 @@ describe('what a message is about', () => {
     expect(server.posted()[0].focused_spec).toBeUndefined();
   });
 
-  it('is chosen and shown, and a command that needs a spec asks for one', async () => {
-    const server = serveChats([aChat('a')], { 'GET /specs/tree': tree });
+  it('is chosen and shown, also for a command that was refused without one', async () => {
+    const refused = new Refusal(422, 'This command works on a spec.', 'chat_command_on_spec');
+    let answer: unknown = refused;
+    const server = serveChats([aChat('a')], { 'GET /specs/tree': tree, 'POST /agent/messages': () => answer });
     await page();
     await write('/break-down');
     await press('Send');
-    expect(server.posted()).toEqual([]);
-    expect(alerts()[0]).toContain('/break-down works on a spec.');
+    expect(alerts()[0]).toContain('This command works on a spec.');
+    expect(textIn(box())).toBe('/break-down');
+    answer = { status: 'accepted' };
+    server.state.messages.a = [message('user', '/break-down', { focused_spec: 'specs/x.md' })];
     await press('What the message is about');
     await press('Token rotation');
     await press('Send');
-    expect(server.posted()).toMatchObject([{ message: '/break-down', focused_spec: 'specs/x.md' }]);
+    expect(server.posted()[1]).toMatchObject({ message: '/break-down', focused_spec: 'specs/x.md' });
     expect(log()).toContain('About “Token rotation”');
   });
 });
@@ -246,15 +288,6 @@ describe('the specs to choose from', () => {
     expect(control('What the message is about').textContent).toContain('Token rotation');
     await press('New chat');
     expect(control('What the message is about').textContent).toContain('The whole workspace');
-  });
-
-  it('are missed by name when there are none', async () => {
-    const server = serveChats([aChat('a')]);
-    await page();
-    await write('/dispatch now');
-    await press('Send');
-    expect(server.posted()).toEqual([]);
-    expect(alerts()).toEqual(['/dispatch works on a spec, and this workspace has none. /create writes one.']);
   });
 });
 

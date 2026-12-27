@@ -1,5 +1,5 @@
 // A server with chats and an agent that answers when the test says so.
-import type { AttachedFile, ChatMessage, ChatSession, WaitingChatMessage } from '../src/api/types';
+import type { AttachedFile, ChatCommand, ChatMessage, ChatSession, WaitingChatMessage } from '../src/api/types';
 import { aKept } from './files';
 import { Refusal, serve, settle } from './page';
 
@@ -23,6 +23,12 @@ export const aSpec = (path: string, title: string) => ({ path, spec: { title }, 
 /** The specs of a workspace with one folder. */
 export const specTree = (...nodes: ReturnType<typeof aSpec>[]) => (
   { nodes, progress: {}, index: null, groups: [{ workspace: '/w/app', label: 'app', nodes, progress: {}, index: null }] });
+
+const COMMANDS: ChatCommand[] = [
+  { name: 'create', label: 'Draft a spec', description: 'Write a new spec', usage: '/create <what>', on_spec: false, needs_text: true },
+  { name: 'break-down', label: 'Break it down', description: 'Divide the spec', usage: '/break-down', on_spec: true, needs_text: false },
+  { name: 'explain', label: 'Explain this project', description: 'Explain how the project works', usage: '/explain', on_spec: false, needs_text: false },
+];
 
 /** Answers can be replaced and added in `answers`, as for serve(). */
 export function serveChats(chats: ChatSession[], answers: Record<string, unknown> = {}) {
@@ -93,10 +99,9 @@ export function serveChats(chats: ChatSession[], answers: Record<string, unknown
         },
       }));
     },
-    'GET /agent/commands': [
-      { name: 'create', description: 'Write a new spec', usage: '/create <what>' },
-      { name: 'break-down', description: 'Divide the spec', usage: '/break-down' },
-    ],
+    'GET /agent/commands': COMMANDS,
+    'GET /agent/starts': [{ command: COMMANDS[2] }, { command: COMMANDS[0] }],
+    'GET /tasks': [],
     'GET /files': { files: ['app/token.go', 'app/rail.go'] },
     'GET /specs/tree': specTree(),
   };

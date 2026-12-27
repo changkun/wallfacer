@@ -6,18 +6,20 @@ import { useAction } from '../ui/action';
 import MessageQueue, { type QueuedMessage } from '../ui/MessageQueue.vue';
 import { useAbout, useSpecNames } from './about';
 import { useChatStore } from './chats';
+import { useCommands } from './commands';
 import { chatFiles } from './talks';
 
 const props = defineProps<{ chat: string }>();
 /** A message is back in the field, to be changed. */
 const emit = defineEmits<{ edit: [] }>();
 const chats = useChatStore();
+const commands = useCommands();
 const { nameOf } = useSpecNames();
 const about = useAbout(() => props.chat);
 
 const waiting = computed(() => chats.waiting(props.chat));
 const messages = computed<QueuedMessage[]>(() => waiting.value.map(({ id, text, files, focused_spec, refused }) => (
-  { id, text, files: filesOf(chatFiles(props.chat), files), refused, note: focused_spec && `About “${nameOf(focused_spec)}”` })));
+  { id, text: commands.said(text), files: filesOf(chatFiles(props.chat), files), refused, note: focused_spec && `About “${nameOf(focused_spec)}”` })));
 const why = computed(() => {
   if (waiting.value[0]?.refused) return 'Not sent.';
   if (chats.busy === props.chat) return 'Sent when this answer is complete.';
