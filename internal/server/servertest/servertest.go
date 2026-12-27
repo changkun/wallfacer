@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/google/uuid"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/joining"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -22,17 +23,19 @@ import (
 	"latere.ai/x/wallfacer/internal/server/directory"
 	"latere.ai/x/wallfacer/internal/server/tables"
 	"latere.ai/x/wallfacer/internal/signin"
+	"latere.ai/x/wallfacer/internal/teamboard"
 )
 
 // A Team is an organization at a server of its own. Its first member is its owner.
 type Team struct {
 	URL string
 
-	t     testing.TB
-	dir   *directory.Directory
-	org   string // its address at the server
-	owner string // the ID of the person
-	down  atomic.Bool
+	t      testing.TB
+	dir    *directory.Directory
+	boards *boards.Boards
+	org    string // its address at the server
+	owner  string // the ID of the person
+	down   atomic.Bool
 }
 
 // New starts a server with an organization that Ada has made.
@@ -42,7 +45,8 @@ func New(t testing.TB) (team *Team, ada Member) {
 	team = &Team{t: t, URL: "http://" + front.Listener.Addr().String()}
 	store := tables.NewMemory()
 	team.dir = directory.New(store)
-	s, err := server.New(t.Context(), team.dir, boards.New(store, team.dir), nil, team.URL)
+	team.boards = boards.New(store, team.dir)
+	s, err := server.New(t.Context(), team.dir, team.boards, nil, team.URL)
 	team.ok(err)
 	mux := http.NewServeMux()
 	s.Mount(mux)
@@ -109,9 +113,16 @@ func (team *Team) Remove(m Member) {
 	team.ok(team.dir.RemoveMember(team.t.Context(), team.owner, team.org, m.ID))
 }
 
-// Computer has a computer of the member join, and returns its token and what the server
-// says about it.
-func (m Member) Computer() (token string, account joining.Account) {
+// A Computer is one that a member has joined with.
+type Computer struct {
+	Token   string
+	Account joining.Account
+
+	caller boards.Caller
+}
+
+// Computer has a computer of the member join.
+func (m Member) Computer() Computer {
 	m.team.t.Helper()
 	ctx := m.team.t.Context()
 	code, wait, err := m.team.dir.AskToJoin(ctx, "computer of "+m.Name)
@@ -119,7 +130,25 @@ func (m Member) Computer() (token string, account joining.Account) {
 	m.team.ok(m.team.dir.Confirm(ctx, m.ID, m.team.org, code))
 	token, e, err := m.team.dir.FetchToken(ctx, wait)
 	m.team.ok(err)
-	return token, joining.Account{ID: e.ID, Computer: e.Name, PersonID: m.ID, Person: m.Name, Organization: e.Org.Name, OrganizationID: e.Org.ID}
+	return Computer{
+		Token:   token,
+		Account: joining.Account{ID: e.ID, Computer: e.Name, PersonID: m.ID, Person: m.Name, Organization: e.Org.Name, OrganizationID: e.Org.ID},
+		caller:  boards.Caller{Org: e.Org.ID, Person: m.ID, Computer: e.ID},
+	}
+}
+
+// Share has a computer share a board, which the persons of the others see as well, and
+// returns its ID. There is no repository for it, and so no key that could be found.
+func (team *Team) Share(name string, by Computer, with ...Computer) (id string) {
+	team.t.Helper()
+	const repository, key = "example.com/acme/app", "0123456789012345678901234567890123456789"
+	id = uuid.NewString()
+	team.ok(team.boards.Share(team.t.Context(), by.caller, teamboard.NewBoard{ID: id, Name: name, Keys: map[string]string{repository: key}}))
+	for _, c := range with {
+		_, err := team.boards.Show(team.t.Context(), c.caller, teamboard.Found{Keys: map[string]map[string]string{repository: {id: key}}})
+		team.ok(err)
+	}
+	return id
 }
 
 // Ask makes a request about the organization in the browser of the member, such as "GET"

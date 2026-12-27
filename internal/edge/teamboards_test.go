@@ -26,8 +26,8 @@ func inTeam(t *testing.T, team *servertest.Team, m servertest.Member, host strin
 	folder, _ = s.add("app", "backlog")
 	testrepo.Init(t, folder)
 	testrepo.Behind(t, folder, "git@example.com:acme/app.git", host, testrepo.Write)
-	token, account := m.Computer()
-	if err := s.kept().Save(joining.Membership{Server: joining.Server(team.URL), Account: account}, token); err != nil {
+	c := m.Computer()
+	if err := s.kept().Save(joining.Membership{Server: joining.Server(team.URL), Account: c.Account}, c.Token); err != nil {
 		t.Fatal(err)
 	}
 	s.start()

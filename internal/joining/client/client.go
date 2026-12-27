@@ -56,6 +56,13 @@ type Refusal struct {
 
 func (r *Refusal) Error() string { return r.Message }
 
+// Away says that a server was not reached, or that something else answers in its place.
+type Away struct{ Err error }
+
+func (a *Away) Error() string { return a.Err.Error() }
+
+func (a *Away) Unwrap() error { return a.Err }
+
 // passing reports whether a failure can be over in a moment: the server was not
 // reached, or had a fault.
 func passing(err error) bool {
@@ -187,12 +194,12 @@ func (s Server) ask(ctx context.Context, method, path, token string, body []byte
 	}
 	resp, err := connection.Do(req)
 	if err != nil {
-		return nil, nil, fmt.Errorf("%s does not answer: %w", s, err)
+		return nil, nil, &Away{fmt.Errorf("%s does not answer: %w", s, err)}
 	}
 	defer func() { _ = resp.Body.Close() }()
 	answer, err := io.ReadAll(io.LimitReader(resp.Body, largestAnswer))
 	if err != nil {
-		return nil, nil, fmt.Errorf("%s does not answer: %w", s, err)
+		return nil, nil, &Away{fmt.Errorf("%s does not answer: %w", s, err)}
 	}
 	return resp, answer, nil
 }
@@ -222,5 +229,5 @@ func (s Server) read(resp *http.Response, answer []byte, into any) error {
 // stranger is the error for an answer that Wallfacer does not give. Whatever
 // stands in front of a server answers in its own form while the server is away.
 func (s Server) stranger(resp *http.Response) error {
-	return fmt.Errorf("%s does not answer as a server of Wallfacer does (%s)", s, resp.Status)
+	return &Away{fmt.Errorf("%s does not answer as a server of Wallfacer does (%s)", s, resp.Status)}
 }

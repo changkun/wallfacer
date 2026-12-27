@@ -1,0 +1,231 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+// Package desk keeps the tasks of a workspace in step with a board that a team shares.
+//
+// The workspace has only the tasks that its person works on here, and the desk knows the
+// others from the server. It compares the two sides and never repeats what has happened, so
+// it makes no difference whether there was a network meanwhile.
+package desk
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"slices"
+	"strings"
+	"sync"
+
+	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/teamboard"
+	"latere.ai/x/wallfacer/internal/teamboard/client"
+
+	joining "latere.ai/x/wallfacer/internal/joining/client"
+)
+
+// A Desk is a workspace that shows a board of a team.
+type Desk struct {
+	board string
+	at    *client.Client
+	tasks *store.Store
+	here  Workspace
+
+	step    sync.Mutex      // held while the sides are compared
+	refused map[string]bool // the tasks with which the server did not go along, until it is asked again
+
+	mu       sync.Mutex
+	state    State
+	proven   bool // the server has been shown the keys since the start
+	view     teamboard.View
+	cards    map[string]card // those that are gone, too
+	changes  int64           // how often something changed
+	cleared  int64           // the change with which all cards went
+	revision int64
+}
+
+type card struct {
+	teamboard.Task
+	changed int64 // see Desk.changes
+}
+
+// A Workspace is the side of this computer, as far as it is more than its tasks.
+type Workspace interface {
+	// Stands says how a task stands, for others.
+	Stands(*store.Task) teamboard.Standing
+	// Begin makes a task here, which goes on with the work of whoever had it before.
+	Begin(context.Context, store.TaskCreateOptions, []teamboard.Work) error
+	// LetGo ends the work on a task that is somebody else's now.
+	LetGo(context.Context, *store.Task) error
+	// Changed is called when there is something new on the board.
+	Changed()
+}
+
+// State says whether the board can be shown and changed.
+//
+//ts:export TeamBoardState
+type State string
+
+// The states.
+const (
+	Asking State = "asking" // the server has not answered yet
+	Here   State = "here"
+	Away   State = "away" // the server cannot be reached, and what is shown is what it said last
+	Gone   State = "gone" // the board was taken down, or the person does not see it any more
+	Left   State = "left" // this computer is not connected with the server of the board
+)
+
+// News is what a page is told of the board.
+//
+//ts:export TeamBoardNews
+type News struct {
+	State State          `json:"state"`
+	View  teamboard.View `json:"view"`
+}
+
+// New returns the desk of a workspace that shows the board with this ID.
+func New(board string, at *client.Client, tasks *store.Store, here Workspace) *Desk {
+	return &Desk{board: board, at: at, tasks: tasks, here: here, state: Asking, cards: map[string]card{}, refused: map[string]bool{}}
+}
+
+// Board returns the ID of the board.
+func (d *Desk) Board() string { return d.board }
+
+// Prove says that the server has been shown the keys of the boards. Before, a board that it
+// does not name may still come.
+func (d *Desk) Prove() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.proven = true
+}
+
+// News returns what has changed since the change that is given, and all with 0, and the
+// number of the last change.
+func (d *Desk) News(since int64) (News, int64) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	n := News{State: d.state, View: d.view}
+	n.View.Whole = since == 0 || since < d.cleared
+	n.View.Tasks = []teamboard.Task{}
+	for _, c := range d.cards {
+		if n.View.Whole && !c.Gone || !n.View.Whole && c.changed > since {
+			n.View.Tasks = append(n.View.Tasks, c.Task)
+		}
+	}
+	slices.SortFunc(n.View.Tasks, func(a, b teamboard.Task) int { return strings.Compare(a.ID, b.ID) })
+	return n, d.changes
+}
+
+// Person returns the name of somebody on the board.
+func (d *Desk) Person(id string) string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for _, p := range d.view.People {
+		if p.ID == id {
+			return p.Name
+		}
+	}
+	return ""
+}
+
+// WaitsForOthers reports whether a task of somebody else has to be over before this one can
+// start. While that is not known, it waits.
+func (d *Desk) WaitsForOthers(t *store.Task) bool {
+	if !t.IsOn(d.board) {
+		return false
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return slices.ContainsFunc(t.Shared.Needs, func(need string) bool {
+		c, known := d.cards[need]
+		return known && !c.Gone && !c.IsOver() || !known && d.revision == 0
+	})
+}
+
+// look asks the server what is new.
+func (d *Desk) look(ctx context.Context) error {
+	d.mu.Lock()
+	after := d.revision
+	d.mu.Unlock()
+	v, err := d.at.Look(ctx, d.board, after)
+	return d.hear(ctx, v, err)
+}
+
+// hear keeps what the server has said, and tells of it when it is news.
+func (d *Desk) hear(ctx context.Context, v teamboard.View, err error) error {
+	d.mu.Lock()
+	was := d.state
+	news := d.take(v, err)
+	state := d.state
+	d.mu.Unlock()
+	if state != was && err != nil {
+		logger.Handler.InfoContext(ctx, "the board of the team is not up to date", "board", d.board, "state", state, "error", err)
+	}
+	if news {
+		d.here.Changed()
+	}
+	return err
+}
+
+// take keeps what the server has answered, and reports whether that is news. The caller
+// holds mu.
+func (d *Desk) take(v teamboard.View, err error) (news bool) {
+	state := Here
+	switch {
+	case err == nil:
+	case client.IsRefused(err, "not_found"):
+		if state = Asking; d.proven {
+			state = Gone
+		}
+	case errors.Is(err, joining.ErrGone), errors.Is(err, client.ErrNoServer):
+		state = Left
+	default:
+		state = Away
+	}
+	moved := state != d.state
+	d.state = state
+	if state == Gone || state == Left {
+		// Who does not see the board any more does not see what was on it either.
+		if !moved {
+			return false
+		}
+		d.changes++
+		d.cards, d.view, d.revision, d.cleared = map[string]card{}, teamboard.View{Board: d.view.Board, People: []teamboard.Person{}}, 0, d.changes
+		return true
+	}
+	if err != nil {
+		if moved {
+			d.changes++
+		}
+		return moved
+	}
+	if !moved && v.Revision == d.revision && samePeople(d.view, v) {
+		return false
+	}
+	d.changes++
+	if v.Whole {
+		d.cards, d.cleared = map[string]card{}, d.changes
+	}
+	for _, k := range v.Tasks {
+		d.cards[k.ID] = card{k, d.changes}
+	}
+	d.view, d.revision = v, v.Revision
+	d.view.Tasks = nil // which are the cards
+	return true
+}
+
+func samePeople(a, b teamboard.View) bool { return slices.Equal(a.People, b.People) }
+
+// now returns the board as it is known, and who the person is there.
+func (d *Desk) now() (state State, you string, cards map[string]teamboard.Task) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	cards = maps.Collect(func(yield func(string, teamboard.Task) bool) {
+		for id, c := range d.cards {
+			if !yield(id, c.Task) {
+				return
+			}
+		}
+	})
+	return d.state, d.view.You, cards
+}

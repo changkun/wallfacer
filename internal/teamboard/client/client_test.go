@@ -23,8 +23,8 @@ const address = "git@example.com:acme/app.git"
 
 // of returns the client of a computer that a member has joined with.
 func of(team *servertest.Team, m servertest.Member) *client.Client {
-	token, _ := m.Computer()
-	return client.New(func() (joining.Server, string, bool) { return joining.Server(team.URL), token, true })
+	c := m.Computer()
+	return client.New(func() (joining.Server, string, bool) { return joining.Server(team.URL), c.Token, true })
 }
 
 // clone returns the folder of somebody who can do this with the repository in host.
