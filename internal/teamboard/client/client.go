@@ -23,7 +23,7 @@ import (
 )
 
 // A Client asks the server that this computer has joined. Its methods fail with
-// [ErrNoServer] while there is none, with [joining.ErrGone] when the computer is no longer
+// [ErrNoServer] while there is none, with [ErrOld], with [joining.ErrGone] when the computer is no longer
 // connected there, with a [joining.Refusal], or because the server cannot be reached.
 type Client struct {
 	at func() (server joining.Server, token string, joined bool)
@@ -31,6 +31,9 @@ type Client struct {
 
 // ErrNoServer says that this computer has joined no server.
 var ErrNoServer = errors.New("this computer has not joined a server")
+
+// ErrOld says that the server is of a version from before teams shared boards.
+var ErrOld = errors.New("the server knows no boards of a team")
 
 // New returns a client of the server that at returns each time.
 func New(at func() (server joining.Server, token string, joined bool)) *Client { return &Client{at} }
@@ -53,7 +56,11 @@ func (c *Client) send(ctx context.Context, method, path string, body, into any) 
 	if !joined {
 		return ErrNoServer
 	}
-	return server.Send(ctx, method, root+path, token, body, into)
+	err := server.Send(ctx, method, root+path, token, body, into)
+	if errors.Is(err, joining.ErrNoSignIn) { // which is what it says of any address that it does not have
+		return ErrOld
+	}
+	return err
 }
 
 // Pass makes a request about boards for a page that reads the answer itself. The path is

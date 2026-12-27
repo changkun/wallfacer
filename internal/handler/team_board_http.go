@@ -32,6 +32,8 @@ import (
 var (
 	failTeamAway = newFailure(http.StatusServiceUnavailable, "team_server_unavailable",
 		"The server of your team does not answer. Try again in a moment.")
+	failTeamOld = newFailure(http.StatusConflict, "team_server_outdated",
+		"The server of your team has an older version, which has no shared boards. Update it, then try again.")
 	failNoTeamBoard = newFailure(http.StatusNotFound, "team_board_not_shown",
 		"This workspace shows no board of a team.")
 	failTeamBoardShown = newFailure(http.StatusConflict, "team_board_shown",
@@ -75,6 +77,8 @@ func failTeam(w http.ResponseWriter, r *http.Request, err error, other failure) 
 	switch {
 	case errors.Is(err, teamboards.ErrNoServer), errors.Is(err, joining.ErrGone):
 		fail(w, r, failNoTeam, err)
+	case errors.Is(err, teamboards.ErrOld):
+		fail(w, r, failTeamOld, err)
 	case away, broken:
 		fail(w, r, failTeamAway, err)
 	case half:
@@ -323,7 +327,7 @@ type teamBoardsHere struct {
 }
 
 // ListTeamBoards returns the boards that the team shares and that the person sees. There are
-// none while this computer has joined no server.
+// none while this computer has joined no server, or one that knows no boards.
 func (h *Handler) ListTeamBoards(w http.ResponseWriter, r *http.Request) {
 	out := teamBoardsHere{Boards: []teamBoardHere{}}
 	if h.team.Boards == nil {
@@ -331,7 +335,7 @@ func (h *Handler) ListTeamBoards(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	boards, err := h.team.Boards.List(r.Context())
-	if err != nil && !errors.Is(err, teamboards.ErrNoServer) {
+	if err != nil && !errors.Is(err, teamboards.ErrNoServer) && !errors.Is(err, teamboards.ErrOld) {
 		failTeam(w, r, err, failTeamAway)
 		return
 	}

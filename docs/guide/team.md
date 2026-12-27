@@ -2,7 +2,7 @@
 
 A team can work on one board. Everybody writes tasks on it, takes them, and sees who does what. The agents of each member run on their own computer, with their own accounts.
 
-Your computer has to be [connected to a server](plan.md#connecting-to-a-server) of your team. There is no public one, so somebody has to [run it](plan.md#running-a-server). Without a server, your board is yours alone, as before.
+Your computer has to be [connected to a server](plan.md#connecting-to-a-server) of your team. There is no public one, so somebody has to [run it](plan.md#running-a-server). It needs a version newer than v0.8.0. Without a server, your board is yours alone, as before.
 
 ## Sharing a board
 

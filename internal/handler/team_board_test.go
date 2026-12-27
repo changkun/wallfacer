@@ -8,6 +8,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"latere.ai/x/pkg/httpjson"
 	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/boardkey"
@@ -301,6 +303,23 @@ func TestTeamBoard_ShareIsRefused(t *testing.T) {
 	wantReply(t, ada.do(http.MethodPost, "/team", `{}`), http.StatusConflict, `server_not_joined`)
 	wantReply(t, ada.do(http.MethodGet, "/api/team/boards", ""), http.StatusOK, `{"boards":[]}`)
 	wantReply(t, ada.do(http.MethodPost, "/api/team/boards/"+uuid.NewString()+"/open", ""), http.StatusConflict, `server_not_joined`)
+}
+
+// A computer can be updated before the server.
+func TestTeamBoard_ServerFromBefore(t *testing.T) {
+	o := newOffice(t)
+	before := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		httpjson.WriteError(w, http.StatusNotFound, httpjson.Error{Code: "unknown_endpoint", Message: "There is nothing here."})
+	}))
+	t.Cleanup(before.Close)
+	o.URL = before.URL
+	wantReply(t, o.hers.do(http.MethodPost, "/team", `{}`), http.StatusConflict, `team_server_outdated`)
+	wantReply(t, o.hers.do(http.MethodGet, "/api/team/boards", ""), http.StatusOK, `{"boards":[]}`)
+	keys, err := boardkey.Find(t.Context(), o.hers.folder)
+	must(t, err)
+	if len(keys) > 0 {
+		t.Errorf("the repository keeps the key of a board that there is not: %v", keys)
+	}
 }
 
 // The way in which the organization ships is offered where its members work together.
