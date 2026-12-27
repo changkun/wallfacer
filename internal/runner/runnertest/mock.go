@@ -62,13 +62,12 @@ type MockRunner struct {
 	// On is what Computer answers; no program is on the zero one.
 	On harness.Computer
 
-	// What HandOver and TakeUp answer, and what they were asked.
-	Handed        map[string]teamboard.Work
-	HandOverErr   error
-	HandOverCalls []uuid.UUID
-	Lost          []string
-	TakenUp       []map[string]teamboard.Work
-	Dropped       []string
+	// What HandOver and TakeUp answer, and what TakeUp and DropBranch were asked.
+	Handed      map[string]teamboard.Work
+	HandOverErr error
+	Lost        []string
+	TakenUp     []map[string]teamboard.Work
+	Dropped     []string
 
 	// TakeOverErr is what TakeOver and TakeUp fail with.
 	TakeOverErr error
@@ -171,16 +170,14 @@ func (m *MockRunner) TakeOver(_ context.Context, id uuid.UUID, folder, target st
 	}, m.TakeOverErr
 }
 
-// HandOver answers with Handed, and TakeUp with worktrees that are not there. Both keep
-// their calls.
-func (m *MockRunner) HandOver(_ context.Context, task *store.Task) (map[string]teamboard.Work, error) {
+// HandOver answers with Handed.
+func (m *MockRunner) HandOver(context.Context, *store.Task) (map[string]teamboard.Work, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.HandOverCalls = append(m.HandOverCalls, task.ID)
 	return m.Handed, m.HandOverErr
 }
 
-// TakeUp is the other side of HandOver.
+// TakeUp answers with worktrees that are not there, and keeps its calls.
 func (m *MockRunner) TakeUp(_ context.Context, id uuid.UUID, folders []string, handed map[string]teamboard.Work) (work store.Work, lost []string, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
