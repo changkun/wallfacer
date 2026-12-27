@@ -122,6 +122,14 @@ func normalizeRange(lines []string, start, end int) string {
 	return strings.Join(parts, "\n")
 }
 
+// Says reports whether the lines of a text are those that somebody sees. Spaces do not count.
+func Says(text string, at Lines, seen string) bool {
+	lines := bodyLines(text)
+	return at.From >= 1 && at.From <= at.To && at.To <= len(lines) &&
+		normalizeRange(lines, at.From, at.To) == normalizeRange(strings.Split(seen, "\n"), 1, at.To-at.From+1) &&
+		strings.Count(seen, "\n") == at.To-at.From
+}
+
 // rawRange joins the raw (un-normalized) lines [start,end] (1-based, inclusive)
 // with "\n". This is the ExactText snapshot for triage display; it is NOT
 // normalized, because triage shows the author exactly what they selected.
@@ -325,8 +333,7 @@ func findChanged(lines []string, a speccomment.Anchor, height int) (Lines, bool)
 	lo, hi := sectionRange(parseHeadings(lines), a.SectionPath, len(lines))
 	above, below := make([]float64, hi+2), make([]float64, hi+2)
 	for i := lo; i <= hi+1; i++ {
-		above[i] = jaccard(a.Prefix, normalizeRange(lines, max(i-contextWindow, 1), i-1))
-		below[i] = jaccard(a.Suffix, normalizeRange(lines, i, min(i+contextWindow-1, len(lines))))
+		above[i], below[i] = alikeAbove(a, lines, i), alikeBelow(a, lines, i)
 	}
 	var best Lines
 	score, tied := 0.0, false
@@ -434,25 +441,33 @@ func slugify(s string) string {
 }
 
 // contextSimilarity scores how well a candidate line in the current body
-// matches the anchor's stored Prefix/Suffix context. It is the combined
-// (averaged) token-level Jaccard similarity of the prefix window and the suffix
-// window, computed on frozen-normalized lines so cloud and the future
-// git-export path score identically.
+// matches the anchor's stored Prefix/Suffix context: the average of what is above
+// it and what is below its last line.
 func contextSimilarity(a speccomment.Anchor, lines []string, line, rangeLen int) float64 {
-	prefixStart := max(line-contextWindow, 1)
-	// The suffix window starts AFTER the anchored range. ComputeAnchor stores
-	// Suffix as [endLine+1, endLine+contextWindow] where endLine = line +
-	// rangeLen - 1. Anchoring the candidate suffix at line+1 would overlap the
-	// inside of a multi-line range and stop short, so the stored and candidate
-	// suffixes cover different physical regions and similarity is systematically
-	// depressed, over-orphaning multi-line anchors. For rangeLen == 1 this is
-	// identical to the previous line+1..line+contextWindow window.
-	endLine := line + rangeLen - 1
-	suffixEnd := min(endLine+contextWindow, len(lines))
-	curPrefix := normalizeRange(lines, prefixStart, line-1)
-	curSuffix := normalizeRange(lines, endLine+1, suffixEnd)
+	return (alikeAbove(a, lines, line) + alikeBelow(a, lines, line+rangeLen)) / 2
+}
 
-	return (jaccard(a.Prefix, curPrefix) + jaccard(a.Suffix, curSuffix)) / 2
+// alikeAbove compares what stands above a line with what stood above those of the anchor, and
+// alikeBelow what begins at a line with what stood below them.
+func alikeAbove(a speccomment.Anchor, lines []string, line int) float64 {
+	stored, now := strings.Split(a.Prefix, "\n"), strings.Split(normalizeRange(lines, max(line-contextWindow, 1), line-1), "\n")
+	slices.Reverse(stored)
+	slices.Reverse(now)
+	return alike(stored, now)
+}
+
+func alikeBelow(a speccomment.Anchor, lines []string, line int) float64 {
+	return alike(strings.Split(a.Suffix, "\n"), strings.Split(normalizeRange(lines, line, min(line+contextWindow-1, len(lines))), "\n"))
+}
+
+// alike compares lines, the nearest one first. The nearer a line is, the more it counts,
+// because a change often reaches beyond the lines that a comment is on.
+func alike(a, b []string) float64 {
+	sum := 0.0
+	for n := 1; n <= contextWindow; n++ {
+		sum += jaccard(strings.Join(a[:min(n, len(a))], "\n"), strings.Join(b[:min(n, len(b))], "\n"))
+	}
+	return sum / contextWindow
 }
 
 // jaccard is the token-level Jaccard similarity of two strings: |intersection|

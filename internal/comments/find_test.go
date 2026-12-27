@@ -86,6 +86,21 @@ Two is the hash of the line. <
 		"everything was written anew": {spec, "\n# Comments\n\nNothing of it is left.\nIt has other words.\n", true},
 
 		"a line was replaced by several": {code, strings.Replace(code, "		return nil, err <", "		slog.Warn(\"no such task\") <\n		return nil, ErrNotFound <", 1), false},
+		"an import was added above the function": {`
+package store
+
+func Get() error {
+	return err <
+}
+`, `
+package store
+
+import "fmt"
+
+func Get() error {
+	return fmt.Errorf("get: %w", err) <
+}
+`, false},
 		// What it says is still there, but in another function.
 		"the line was changed, and another one says the same": {
 			strings.Replace(code, "return nil, err", "return err", 1), strings.Replace(code, "return nil, err", "return ErrNotFound", 1), false},
