@@ -22,6 +22,7 @@ func deepCloneTask(t *Task) Task {
 	cp.PromptHistory = slices.Clone(t.PromptHistory)
 	cp.RetryHistory = slices.Clone(t.RetryHistory)
 	cp.RefineSessions = cloneRefinementSessionSlice(t.RefineSessions)
+	cp.Exceptions = slices.Clone(t.Exceptions)
 	cp.Told = slices.Clone(t.Told)
 	cp.Inbox = slices.Clone(t.Inbox)
 	cp.Asked = slices.Clone(t.Asked)
@@ -76,6 +77,10 @@ func deepCloneTask(t *Task) Task {
 	if t.StartedAt != nil {
 		startedAt := *t.StartedAt
 		cp.StartedAt = &startedAt
+	}
+	if t.Held != nil {
+		held := *t.Held
+		cp.Held = &held
 	}
 	if t.TakesBack != nil {
 		takesBack := *t.TakesBack

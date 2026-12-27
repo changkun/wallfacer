@@ -59,7 +59,7 @@ func (t *Task) enter(status TaskStatus) {
 	if status == TaskStatusDone {
 		t.keepMerge(time.Now())
 	}
-	if status == TaskStatusInProgress && !t.CostSpent() && !t.TokensSpent() {
+	if status == TaskStatusInProgress && !t.Spent() {
 		t.FailureCategory = ""
 	}
 	if status == TaskStatusInProgress && t.StartedAt == nil {

@@ -108,6 +108,7 @@ const (
 	ProblemClosed   LandingProblem = "closed"     // the pull request was, without a merge
 	ProblemMerged   LandingProblem = "merged"     // the pull request was, without the last changes
 	ProblemLook     LandingProblem = "look"       // a person has to look at some of the changes first
+	ProblemReview   LandingProblem = "review"     // agents have to look at the work as it is first
 	ProblemLost     LandingProblem = "lost"       // the worktree or the target is gone
 	ProblemOther    LandingProblem = "other"
 )
@@ -162,7 +163,7 @@ func (t *Task) followLanding() {
 // lands reports whether the work goes on to land as soon as the agent has ended
 // its turn.
 func (t *Task) lands() bool {
-	return t.Landing != nil && t.Landing.Stop == nil && !t.CostSpent() && !t.TokensSpent()
+	return t.Landing != nil && t.Landing.Stop == nil && !t.Spent()
 }
 
 // IsOnHost reports whether the work of the task is in pull requests, where the

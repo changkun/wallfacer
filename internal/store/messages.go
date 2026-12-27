@@ -111,7 +111,7 @@ func (m *Message) starts(status TaskStatus) bool {
 func (t *Task) HasNews() bool { return t.hasNewsIn(t.Status) }
 
 func (t *Task) hasNewsIn(status TaskStatus) bool {
-	return !t.CostSpent() && !t.TokensSpent() &&
+	return !t.Spent() &&
 		slices.ContainsFunc(t.Inbox, func(m Message) bool { return m.waits() && m.starts(status) })
 }
 
@@ -124,7 +124,7 @@ func (t *Task) IsAsked(mostAlone int) bool {
 }
 
 func (t *Task) mayGoOnAlone(mostAlone int) bool {
-	return !t.CostSpent() && !t.TokensSpent() && (mostAlone == 0 || t.Alone < mostAlone)
+	return !t.Spent() && (mostAlone == 0 || t.Alone < mostAlone)
 }
 
 func (t *Task) hasWord() bool {

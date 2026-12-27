@@ -144,3 +144,7 @@ func (t *Task) CostSpent() bool { return t.MaxCostUSD > 0 && t.Usage.CostUSD >= 
 func (t *Task) TokensSpent() bool {
 	return t.MaxInputTokens > 0 && t.Usage.AllInputTokens() >= t.MaxInputTokens
 }
+
+// Spent reports whether a limit keeps the task from going on by itself: one of its own, or
+// one of its organization.
+func (t *Task) Spent() bool { return t.CostSpent() || t.TokensSpent() || t.Held != nil }

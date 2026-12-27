@@ -87,5 +87,6 @@ func (t *Task) beginAgain() {
 	}
 	t.Archived = false
 	t.WorktreePaths, t.CommitHashes, t.BaseCommitHashes, t.Pulls = nil, nil, nil, nil
+	t.Exceptions = nil // they were for the work that has landed
 	t.BranchName = fmt.Sprintf("task/%s-%d", t.ID.String()[:8], len(t.Merges)+1)
 }

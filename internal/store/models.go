@@ -16,6 +16,7 @@ import (
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/schedule"
 )
 
@@ -350,6 +351,11 @@ type Task struct {
 	SnapshotDiffs    map[string]string `json:"snapshot_diffs,omitempty"`     // repoPath → diff text (non-git workspaces only)
 	// Landing is the way of accepted work onto its targets.
 	Landing *Landing `json:"landing,omitzero"`
+	// Exceptions are the rules of the organization that do not count for the task until its
+	// work has landed.
+	Exceptions []rules.Exception `json:"exceptions,omitempty"`
+	// Held is set while a rule of the organization keeps agents from working on it.
+	Held *Held `json:"held,omitzero"`
 	// Pulls are, by folder, the pull requests that the work is in.
 	Pulls map[string]PullRef `json:"pulls,omitempty"`
 	// TakesBack is the task whose work this one undoes.
