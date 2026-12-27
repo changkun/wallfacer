@@ -61,6 +61,10 @@ func TestWhatATaskCannotSay(t *testing.T) {
 	b := newTeam(t, tables.NewMemory())
 	ctx := t.Context()
 	first := b.write(b.ada, "First")
+	var needs []string
+	for range 51 {
+		needs = append(needs, uuid.NewString())
+	}
 	for name, wrong := range map[string]teamboard.Text{
 		"no text":              {Title: "Title", Text: " "},
 		"a title without end":  {Title: strings.Repeat("x", 201), Text: "Text"},
@@ -68,27 +72,21 @@ func TestWhatATaskCannotSay(t *testing.T) {
 		"criteria without end": {Text: "Text", Criteria: strings.Repeat("x", 50_001)},
 		"a tag without end":    {Text: "Text", Tags: []string{strings.Repeat("x", 51)}},
 		"too many tags":        {Text: "Text", Tags: strings.Split("abcdefghijklmnopqrstu", "")},
-		"too many needs":       {Text: "Text", Needs: strings.Split(strings.Repeat("ä,", 60)+"b", "ä")},
-		"a task from nowhere":  {Text: "Text", Needs: []string{"none"}},
+		"too many needs":       {Text: "Text", Needs: needs},
 	} {
-		if name == "too many needs" {
-			wrong.Needs = nil
-			for range 51 {
-				wrong.Needs = append(wrong.Needs, uuid.NewString())
-			}
-		}
-		if _, err := b.Write(ctx, b.ada, b.board, teamboard.NewTask{Text: wrong}); !errors.Is(err, boards.ErrInvalid) {
+		if _, err := b.Write(ctx, b.ada, b.board, teamboard.NewTask{Text: wrong}); !errors.Is(err, boards.ErrText) {
 			t.Errorf("%s: %v", name, err)
 		}
-		if _, err := b.Edit(ctx, b.ada, b.board, first, teamboard.TextChange{Text: wrong, Version: 1}); !errors.Is(err, boards.ErrInvalid) {
+		if _, err := b.Edit(ctx, b.ada, b.board, first, teamboard.TextChange{Text: wrong, Version: 1}); !errors.Is(err, boards.ErrText) {
 			t.Errorf("%s, in a change: %v", name, err)
 		}
 	}
 	for _, text := range []string{" ", strings.Repeat("x", 2001)} {
-		b.is(b.Say(ctx, b.ada, b.board, first, text), boards.ErrInvalid)
+		b.is(b.Say(ctx, b.ada, b.board, first, text), boards.ErrMessage)
 	}
+	_, err := b.Write(ctx, b.ada, b.board, teamboard.NewTask{Text: teamboard.Text{Text: "Text", Needs: []string{"none"}}})
+	b.is(err, boards.ErrInvalid)
 	b.is(b.Say(ctx, b.ada, b.board, "none", "What?"), boards.ErrNotFound)
-	var err error
 	for range 501 {
 		err = b.Say(ctx, b.ada, b.board, first, "Again")
 	}

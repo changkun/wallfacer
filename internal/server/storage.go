@@ -10,6 +10,7 @@ import (
 	"os"
 
 	"latere.ai/x/wallfacer/internal/coordinator"
+	"latere.ai/x/wallfacer/internal/server/boards"
 	"latere.ai/x/wallfacer/internal/server/directory"
 	"latere.ai/x/wallfacer/internal/server/tables"
 	"latere.ai/x/wallfacer/internal/store/postgres"
@@ -32,11 +33,18 @@ func servingDatabaseURL() string {
 	return os.Getenv("WALLFACER_DATABASE_URL")
 }
 
-// storage is what the server keeps: comments, and the people who sign in to it.
+// storage is what the server keeps: comments, the people who sign in to it, and the
+// boards that they share.
 type storage struct {
 	comments coordinator.CommentStore
 	people   *directory.Directory
+	boards   *boards.Boards
 	close    func()
+}
+
+func newStorage(comments coordinator.CommentStore, rest tables.Store, end func()) storage {
+	people := directory.New(rest)
+	return storage{comments, people, boards.New(rest, people), end}
 }
 
 // openStorage opens the database in WALLFACER_DATABASE_URL, the system of record.
@@ -59,7 +67,7 @@ func openStorage(ctx context.Context, log *slog.Logger, peopleSignIn bool) (stor
 	st, err := postgres.New(ctx, servingDatabaseURL(), dsn)
 	if err == nil {
 		log.InfoContext(ctx, "the server keeps everything in the database of WALLFACER_DATABASE_URL")
-		return storage{coordinator.NewPostgresCommentStore(st.Pool()), directory.New(tables.NewPostgres(st.Pool())), st.Close}, nil
+		return newStorage(coordinator.NewPostgresCommentStore(st.Pool()), tables.NewPostgres(st.Pool()), st.Close), nil
 	}
 	if peopleSignIn {
 		return storage{}, fmt.Errorf("open the database of WALLFACER_DATABASE_URL: %w", err)
@@ -69,5 +77,5 @@ func openStorage(ctx context.Context, log *slog.Logger, peopleSignIn bool) (stor
 }
 
 func inMemory() storage {
-	return storage{coordinator.NewMemCommentStore(), directory.New(tables.NewMemory()), func() {}}
+	return newStorage(coordinator.NewMemCommentStore(), tables.NewMemory(), func() {})
 }

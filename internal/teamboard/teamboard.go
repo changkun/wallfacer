@@ -244,6 +244,29 @@ const (
 	Carry    OwnerStep = "carry" // on the computer that asks, for a task that one owns
 )
 
+// A Place is that of a task in the backlog: behind another one, or the first when After is
+// empty.
+//
+//ts:export BoardTaskPlace
+type Place struct {
+	After string `json:"after"`
+}
+
+// A Message is what somebody says about a task.
+//
+//ts:export BoardMessage
+type Message struct {
+	Text string `json:"text"`
+}
+
+// A BoardChange gives a board another name or another owner. What is empty stays.
+//
+//ts:export SharedBoardChange
+type BoardChange struct {
+	Name  string `json:"name,omitempty"`
+	Owner string `json:"owner,omitempty"`
+}
+
 // A NewBoard is one that a person shares. Keys are those that their computer has pushed,
 // by the repository.
 type NewBoard struct {
@@ -265,9 +288,14 @@ type NewKeys struct {
 	Keys map[string]string `json:"keys"`
 }
 
-// FrameNews and FrameKeys are the types of the frames in which a server says that
-// something is new, and nothing about what it is: on a board that the person sees, and in
-// the keys of a board of the organization.
+// A Notice is the frame in which a server says that something is new, and nothing about
+// what it is. The computer asks for that.
+type Notice struct {
+	Type string `json:"type"`
+}
+
+// The types of a notice: something is new on a board that the person sees, and there are
+// new keys in the repositories of the organization.
 const (
 	FrameNews = "boards"
 	FrameKeys = "board-keys"

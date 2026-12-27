@@ -93,7 +93,7 @@ func (b *Boards) Renew(ctx context.Context, c Caller, id string, keys map[string
 			return ErrInvalid
 		}
 		at.Renewed = t.now
-		if err := boards.Put(ctx, t, at); err != nil {
+		if err := boards.Put(ctx, t, at.record); err != nil {
 			return err
 		}
 		return t.lock(ctx, id, keys)
@@ -104,7 +104,7 @@ func (b *Boards) Renew(ctx context.Context, c Caller, id string, keys map[string
 // person sees now. A computer that a host refuses does not count for the boards with this
 // repository any more.
 func (b *Boards) Show(ctx context.Context, c Caller, found teamboard.Found) (list []teamboard.Board, err error) {
-	var changed []string
+	var changed []Change
 	err = b.change(ctx, c, func(t tx) error {
 		changed = nil
 		all, err := boards.Find(ctx, t, "org", c.Org)
@@ -131,9 +131,14 @@ func (b *Boards) Show(ctx context.Context, c Caller, found teamboard.Found) (lis
 			if err != nil {
 				return err
 			}
-			if after != before {
-				changed = append(changed, at.ID)
+			if after == before {
+				continue
 			}
+			sees, err := t.seenBy(ctx, at.ID)
+			if err != nil {
+				return err
+			}
+			changed = append(changed, Change{Board: at.ID, Org: c.Org, People: sees})
 		}
 		list, err = t.list(ctx)
 		return err
@@ -141,8 +146,8 @@ func (b *Boards) Show(ctx context.Context, c Caller, found teamboard.Found) (lis
 	if err != nil {
 		return nil, err
 	}
-	for _, id := range changed {
-		b.changed.Publish(id)
+	for _, change := range changed {
+		b.changed.Publish(change)
 	}
 	return list, nil
 }

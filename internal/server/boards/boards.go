@@ -31,7 +31,9 @@ import (
 // do about it.
 var (
 	ErrNotFound  = tables.ErrNotFound
-	ErrInvalid   = errors.New("something of the request cannot be")
+	ErrInvalid   = errors.New("a program asks for something that cannot be")
+	ErrText      = errors.New("the text of a task is missing or too long")
+	ErrMessage   = errors.New("the message is missing or too long")
 	ErrNotOwner  = errors.New("only the owner of the board may do this")
 	ErrTooMany   = errors.New("there are too many")
 	ErrTaken     = errors.New("the task has an owner")
@@ -65,17 +67,22 @@ var never = time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC)
 type Boards struct {
 	store   tables.Store
 	people  *directory.Directory
-	changed *pubsub.Hub[string] // the ID of a board
+	changed *pubsub.Hub[Change]
+}
+
+// A Change says that something is new on a board, and who saw the board at that moment.
+type Change struct {
+	Board, Org string
+	People     map[string]bool // by their IDs
 }
 
 // New returns the boards that are kept in store, for the organizations of people.
 func New(store tables.Store, people *directory.Directory) *Boards {
-	return &Boards{store: store, people: people, changed: pubsub.NewHub[string]()}
+	return &Boards{store: store, people: people, changed: pubsub.NewHub[Change]()}
 }
 
-// Subscribe tells of each change the ID of the board, until the returned function is
-// called.
-func (b *Boards) Subscribe() (<-chan pubsub.Sequenced[string], func()) {
+// Subscribe tells of each change, until the returned function is called.
+func (b *Boards) Subscribe() (<-chan pubsub.Sequenced[Change], func()) {
 	id, changes := b.changed.Subscribe()
 	return changes, func() { b.changed.Unsubscribe(id) }
 }
@@ -86,7 +93,7 @@ type Caller struct {
 	Computer    string // the ID of the one that they do it with, or empty for a browser
 }
 
-// A record is a board.
+// A record is what is kept of a board.
 type record struct {
 	ID       string    `db:"id"`
 	Org      string    `db:"org"`
@@ -140,7 +147,8 @@ func (b *Boards) change(ctx context.Context, c Caller, work func(tx) error) erro
 }
 
 // onBoard changes a board that the caller sees, and tells those who look at it.
-func (b *Boards) onBoard(ctx context.Context, c Caller, id string, work func(tx, *record) error) error {
+func (b *Boards) onBoard(ctx context.Context, c Caller, id string, work func(tx, *seenBoard) error) error {
+	change := Change{Board: id, Org: c.Org}
 	err := b.change(ctx, c, func(t tx) error {
 		at, err := t.board(ctx, id)
 		if err != nil {
@@ -150,28 +158,35 @@ func (b *Boards) onBoard(ctx context.Context, c Caller, id string, work func(tx,
 		if err := work(t, &at); err != nil {
 			return err
 		}
-		return boards.Put(ctx, t, at)
+		change.People = at.seenBy
+		return boards.Put(ctx, t, at.record)
 	})
 	if err == nil {
-		b.changed.Publish(id)
+		b.changed.Publish(change)
 	}
 	return err
 }
 
+// A seenBoard is one that the caller sees, with everybody who does.
+type seenBoard struct {
+	record
+	seenBy map[string]bool // by the ID of the person
+}
+
 // board returns a board that the caller sees.
-func (t tx) board(ctx context.Context, id string) (record, error) {
+func (t tx) board(ctx context.Context, id string) (seenBoard, error) {
 	at, err := boards.One(ctx, t, "id", id)
 	if err != nil {
-		return record{}, err
+		return seenBoard{}, err
 	}
 	if at.Org != t.Org {
-		return record{}, ErrNotFound
+		return seenBoard{}, ErrNotFound
 	}
 	sees, err := t.seenBy(ctx, id)
 	if err == nil && !sees[t.Person] {
 		err = ErrNotFound
 	}
-	return at, err
+	return seenBoard{at, sees}, err
 }
 
 // seenBy returns the people who see a board now.
@@ -236,31 +251,16 @@ func (t tx) list(ctx context.Context) ([]teamboard.Board, error) {
 	return list, nil
 }
 
-// SeenBy returns the people who see a board now, for telling them that it has changed.
-func (b *Boards) SeenBy(ctx context.Context, id string) (org string, people map[string]bool, err error) {
-	err = b.view(ctx, Caller{}, func(t tx) error {
-		at, err := boards.One(ctx, t, "id", id)
-		if err != nil {
-			return err
-		}
-		org = at.Org
-		people, err = t.seenBy(ctx, id)
-		return err
-	})
-	return org, people, err
-}
-
 // Look returns a board with the tasks that have changed after a revision, and with 0
 // all of them.
 func (b *Boards) Look(ctx context.Context, c Caller, id string, after int64) (teamboard.View, error) {
 	v := teamboard.View{You: c.Person}
-	var sees map[string]bool
-	err := b.view(ctx, c, func(t tx) error {
-		at, err := t.board(ctx, id)
-		if err != nil {
+	var at seenBoard
+	err := b.view(ctx, c, func(t tx) (err error) {
+		if at, err = t.board(ctx, id); err != nil {
 			return err
 		}
-		if v.Board, err = t.describe(ctx, at); err != nil {
+		if v.Board, err = t.describe(ctx, at.record); err != nil {
 			return err
 		}
 		if after > at.Revision { // it is of another database
@@ -275,8 +275,7 @@ func (b *Boards) Look(ctx context.Context, c Caller, id string, after int64) (te
 		for _, k := range changed {
 			v.Tasks = append(v.Tasks, k.seenBy(c))
 		}
-		sees, err = t.seenBy(ctx, id)
-		return err
+		return nil
 	})
 	if err != nil {
 		return teamboard.View{}, err
@@ -284,7 +283,7 @@ func (b *Boards) Look(ctx context.Context, c Caller, id string, after int64) (te
 	slices.SortFunc(v.Tasks, func(a, b teamboard.Task) int {
 		return cmp.Or(cmp.Compare(a.Position, b.Position), strings.Compare(a.ID, b.ID))
 	})
-	v.People, err = b.name(ctx, c, sees, append(mentioned(v.Tasks), v.Board.Owner))
+	v.People, err = b.name(ctx, c, at.seenBy, append(mentioned(v.Tasks), v.Board.Owner))
 	return v, err
 }
 
@@ -336,7 +335,7 @@ func (b *Boards) Rename(ctx context.Context, c Caller, id, name string) error {
 	if err != nil {
 		return err
 	}
-	return b.asOwner(ctx, c, id, func(_ tx, at *record) error {
+	return b.asOwner(ctx, c, id, func(_ tx, at *seenBoard) error {
 		at.Name = name
 		return nil
 	})
@@ -345,24 +344,23 @@ func (b *Boards) Rename(ctx context.Context, c Caller, id, name string) error {
 // HandOn makes somebody else who sees the board its owner. When its owner has left the
 // organization, anybody who sees it can make themselves the owner.
 func (b *Boards) HandOn(ctx context.Context, c Caller, id, to string) error {
-	return b.asOwner(ctx, c, id, func(t tx, at *record) error {
-		sees, err := t.seenBy(ctx, id)
-		if err == nil && !sees[to] {
-			err = ErrCannotSee
+	return b.asOwner(ctx, c, id, func(_ tx, at *seenBoard) error {
+		if !at.seenBy[to] {
+			return ErrCannotSee
 		}
 		at.Owner = to
-		return err
+		return nil
 	})
 }
 
 // asOwner changes a board for its owner, or for anybody who sees it when its owner has
 // left the organization.
-func (b *Boards) asOwner(ctx context.Context, c Caller, id string, work func(tx, *record) error) error {
+func (b *Boards) asOwner(ctx context.Context, c Caller, id string, work func(tx, *seenBoard) error) error {
 	members, err := b.people.Within(ctx, c.Org)
 	if err != nil {
 		return err
 	}
-	return b.onBoard(ctx, c, id, func(t tx, at *record) error {
+	return b.onBoard(ctx, c, id, func(t tx, at *seenBoard) error {
 		if _, stays := members[at.Owner]; at.Owner != c.Person && stays {
 			return ErrNotOwner
 		}
@@ -377,11 +375,13 @@ func (b *Boards) TakeDown(ctx context.Context, c Caller, id string) error {
 	if err != nil {
 		return err
 	}
+	change := Change{Board: id, Org: c.Org}
 	err = b.change(ctx, c, func(t tx) error {
 		at, err := t.board(ctx, id)
 		if err != nil {
 			return err
 		}
+		change.People = at.seenBy
 		if _, stays := members[at.Owner]; at.Owner != c.Person && stays {
 			return ErrNotOwner
 		}
@@ -391,7 +391,7 @@ func (b *Boards) TakeDown(ctx context.Context, c Caller, id string) error {
 			boards.Remove(ctx, t, "id", id))
 	})
 	if err == nil {
-		b.changed.Publish(id)
+		b.changed.Publish(change)
 	}
 	return err
 }

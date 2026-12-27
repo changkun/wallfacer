@@ -53,13 +53,22 @@ func newTeamBoard() *teamBoard {
 func (b *teamBoard) join(e directory.Edge) *seat {
 	s := &seat{
 		board: b, computer: e.ID, org: e.Org.ID, person: e.Person.ID, left: make(chan struct{}),
-		work: map[string]*TeamWorkspace{}, told: map[string]chan bool{},
+		work: map[string]*TeamWorkspace{}, told: map[string]chan bool{}, news: make(notice, 1), keys: make(notice, 1),
 	}
 	b.change(func() {
 		b.seats[e.ID] = s
 		maps.DeleteFunc(b.left, func(_ string, r reading) bool { return time.Now().After(r.until) })
 	})
 	return s
+}
+
+// each calls do with every computer that is connected. It must not block.
+func (b *teamBoard) each(do func(*seat)) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, s := range b.seats {
+		do(s)
+	}
 }
 
 func (b *teamBoard) change(do func()) {

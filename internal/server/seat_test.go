@@ -141,6 +141,11 @@ func TestTeamBoard_WaitsForAnAnswerOnlySoLong(t *testing.T) {
 				t.Errorf("%s: %v after %s", name, err, took)
 			}
 			time.Sleep(time.Hour) // until the write has ended
+			select {
+			case <-s.left:
+			default:
+				s.leave()
+			}
 		})
 	}
 }

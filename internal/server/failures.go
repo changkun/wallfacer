@@ -6,6 +6,7 @@ package server
 import (
 	"errors"
 	"net/http"
+	"slices"
 
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/server/directory"
@@ -48,11 +49,14 @@ var (
 		"This computer is no longer connected. Sign in again.")
 )
 
-// reasons are the answers to what the directory refuses, beside ErrNotFound.
-var reasons = []struct {
+// A reason is why something was refused, and what a person is told about it.
+type reason struct {
 	err  error
 	fail failure.Failure
-}{
+}
+
+// reasons are the answers to what the directory refuses, beside ErrNotFound.
+var reasons = []reason{
 	{directory.ErrNotOwner, failNotOwner},
 	{directory.ErrLastOwner, failLastOwner},
 	{directory.ErrLastIdentity, failLastIdentity},
@@ -67,7 +71,7 @@ func refuse(w http.ResponseWriter, r *http.Request, err error, missing failure.F
 		missing.Answer(w, r, nil)
 		return
 	}
-	for _, reason := range reasons {
+	for _, reason := range slices.Concat(reasons, boardReasons) {
 		if errors.Is(err, reason.err) {
 			reason.fail.Answer(w, r, nil)
 			return

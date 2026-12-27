@@ -20,7 +20,6 @@ import (
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/server/directory"
-	"latere.ai/x/wallfacer/internal/server/tables"
 	"latere.ai/x/wallfacer/internal/signin"
 )
 
@@ -32,13 +31,19 @@ type viewer struct {
 
 func (b *browser) watch(org string) *viewer {
 	b.t.Helper()
-	resp, err := b.Do(request(b.t, "GET", b.base+"/api/o/"+org+"/board", nil))
+	return b.follow("/api/o/" + org + "/board")
+}
+
+// follow opens a stream.
+func (b *browser) follow(path string) *viewer {
+	b.t.Helper()
+	resp, err := b.Do(request(b.t, "GET", b.base+path, nil))
 	if err != nil {
 		b.t.Fatal(err)
 	}
 	b.t.Cleanup(func() { _ = resp.Body.Close() })
 	if resp.StatusCode != http.StatusOK || !strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream") {
-		b.t.Fatalf("the board: %s, %s", resp.Status, resp.Header.Get("Content-Type"))
+		b.t.Fatalf("the stream: %s, %s", resp.Status, resp.Header.Get("Content-Type"))
 	}
 	v := &viewer{b.t, make(chan [2]string)}
 	ctx := b.t.Context()
@@ -264,53 +269,90 @@ func TestBoard_OverTheConnectionOfAPage(t *testing.T) {
 	}
 }
 
+// An office is a server that is asked without a network, for the tests in which time passes.
+type office struct {
+	*testing.T
+	*http.ServeMux
+	dir *directory.Directory
+}
+
+func newOffice(t *testing.T) *office {
+	kept := inMemory()
+	s, err := New(t.Context(), kept.people, kept.boards, nil, "http://localhost:8080")
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := &office{t, http.NewServeMux(), kept.people}
+	s.Mount(o.ServeMux)
+	return o
+}
+
+// arrive signs a person in and returns their session.
+func (o *office) arrive(name string) string {
+	o.Helper()
+	session, err := o.dir.SignIn(o.Context(), "company", signin.Identity{Issuer: "https://login.example.com", Subject: name, Name: name})
+	if err != nil {
+		o.Fatal(err)
+	}
+	return session
+}
+
+func (o *office) ask(session, method, path, body string) answer {
+	return o.answer(&http.Cookie{Name: "wallfacer_session", Value: session}, "", method, path, body)
+}
+
+// asEdge asks as the computer with a token.
+func (o *office) asEdge(token, method, path, body string) answer {
+	return o.answer(&http.Cookie{}, token, method, path, body)
+}
+
+func (o *office) answer(session *http.Cookie, token, method, path, body string) answer {
+	req := httptest.NewRequestWithContext(o.Context(), method, "http://localhost:8080"+path, strings.NewReader(body))
+	req.AddCookie(session)
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	w := httptest.NewRecorder()
+	o.ServeHTTP(w, req)
+	return answer{t: o.T, what: method + " " + path, status: w.Code, body: w.Body.Bytes()}
+}
+
+// team has two people sign in, and the first of them make an organization that the second
+// joins. It returns their sessions and the address of the organization.
+func (o *office) team() (ada, bob, org string) {
+	o.Helper()
+	ada, bob = o.arrive("ada"), o.arrive("bob")
+	org = "/api/o/" + read[OrganizationPlace](o.ask(ada, "POST", "/api/o", `{"name": "The Team"}`)).Slug
+	_, secret, _ := strings.Cut(read[Invitation](o.ask(ada, "POST", org+"/invitations", "")).Link, "/invite/")
+	o.ask(bob, "POST", "/api/invitations/"+secret, "").ok()
+	return ada, bob, org
+}
+
+// watch opens a stream, and returns where its answer will be once it has ended.
+func (o *office) watch(session, path string) *atomic.Pointer[answer] {
+	var seen atomic.Pointer[answer]
+	go func() { seen.Store(new(o.ask(session, "GET", path, ""))) }()
+	return &seen
+}
+
 // What somebody sees ends when they are signed out or are no member any more, also
 // when nothing on it changes.
 func TestBoard_EndsWithTheMembership(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		dir := directory.New(tables.NewMemory())
-		s, err := New(t.Context(), dir, nil, "http://localhost:8080")
-		if err != nil {
-			t.Fatal(err)
-		}
-		mux := http.NewServeMux()
-		s.Mount(mux)
-		ask := func(session, method, path, body string) answer {
-			req := httptest.NewRequestWithContext(t.Context(), method, "http://localhost:8080"+path, strings.NewReader(body))
-			req.AddCookie(&http.Cookie{Name: "wallfacer_session", Value: session})
-			w := httptest.NewRecorder()
-			mux.ServeHTTP(w, req)
-			return answer{t: t, what: method + " " + path, status: w.Code, body: w.Body.Bytes()}
-		}
-		arrive := func(name string) string {
-			session, err := dir.SignIn(t.Context(), "company", signin.Identity{Issuer: "https://login.example.com", Subject: name, Name: name})
-			if err != nil {
-				t.Fatal(err)
-			}
-			return session
-		}
-		ada, bob := arrive("ada"), arrive("bob")
-		org := "/api/o/" + read[OrganizationPlace](ask(ada, "POST", "/api/o", `{"name": "The Team"}`)).Slug
-		_, secret, _ := strings.Cut(read[Invitation](ask(ada, "POST", org+"/invitations", "")).Link, "/invite/")
-		ask(bob, "POST", "/api/invitations/"+secret, "").ok()
-
-		watch := func(session string) *atomic.Pointer[answer] {
-			var seen atomic.Pointer[answer]
-			go func() { seen.Store(new(ask(session, "GET", org+"/board", ""))) }()
-			return &seen
-		}
-		his, hers := watch(bob), watch(ada)
+		o := newOffice(t)
+		ada, bob, org := o.team()
+		his, hers := o.watch(bob, org+"/board"), o.watch(ada, org+"/board")
 		time.Sleep(time.Hour)
 		if his.Load() != nil || hers.Load() != nil {
 			t.Fatal("the board ends while they may see it")
 		}
-		ask(ada, "DELETE", org+"/members/"+read[Profile](ask(bob, "GET", "/api/me", "")).ID, "").ok()
+		o.ask(ada, "DELETE", org+"/members/"+read[Profile](o.ask(bob, "GET", "/api/me", "")).ID, "").ok()
 		time.Sleep(askAgain)
 		synctest.Wait()
 		if his.Load() == nil || hers.Load() != nil {
 			t.Fatal("the board ends for the member who stays, or not for the one who is removed")
 		}
-		ask(ada, "POST", "/api/signout", "").ok()
+		o.ask(ada, "POST", "/api/signout", "").ok()
 		time.Sleep(askAgain)
 		synctest.Wait()
 		end := hers.Load()

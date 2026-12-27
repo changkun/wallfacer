@@ -107,8 +107,8 @@ func firstLine(text string) string {
 }
 
 // onTask changes a task of a board that the caller sees.
-func (b *Boards) onTask(ctx context.Context, c Caller, board, id string, work func(tx, *record, *task) error) error {
-	return b.onBoard(ctx, c, board, func(t tx, at *record) error {
+func (b *Boards) onTask(ctx context.Context, c Caller, board, id string, work func(tx, *seenBoard, *task) error) error {
+	return b.onBoard(ctx, c, board, func(t tx, at *seenBoard) error {
 		k, err := t.task(ctx, board, id)
 		if err != nil {
 			return err
@@ -129,7 +129,7 @@ func (t tx) task(ctx context.Context, board, id string) (task, error) {
 }
 
 // keep stores a task that has changed with its board.
-func (t tx) keep(ctx context.Context, at *record, k task) error {
+func (t tx) keep(ctx context.Context, at *seenBoard, k task) error {
 	k.Revision = at.Revision
 	return tasks.Put(ctx, t, k)
 }
@@ -188,7 +188,7 @@ func (b *Boards) Write(ctx context.Context, c Caller, board string, n teamboard.
 		}
 	}
 	var made task
-	err = b.onBoard(ctx, c, board, func(t tx, at *record) error {
+	err = b.onBoard(ctx, c, board, func(t tx, at *seenBoard) error {
 		all, err := tasks.Find(ctx, t, "board", board)
 		if err != nil {
 			return err
@@ -255,7 +255,7 @@ func (b *Boards) Edit(ctx context.Context, c Caller, board, id string, change te
 		return teamboard.Task{}, err
 	}
 	var changed task
-	err = b.onTask(ctx, c, board, id, func(t tx, _ *record, k *task) error {
+	err = b.onTask(ctx, c, board, id, func(t tx, _ *seenBoard, k *task) error {
 		if k.Status != teamboard.Backlog && k.Owner != c.Person {
 			return ErrAtWork
 		}
@@ -302,7 +302,7 @@ func (t tx) noteChange(ctx context.Context, k *task) error {
 // Move gives a task of the backlog the place behind another one, or the first with an
 // empty after.
 func (b *Boards) Move(ctx context.Context, c Caller, board, id, after string) error {
-	return b.onTask(ctx, c, board, id, func(t tx, at *record, k *task) error {
+	return b.onTask(ctx, c, board, id, func(t tx, at *seenBoard, k *task) error {
 		if k.Status != teamboard.Backlog {
 			return ErrAtWork
 		}
@@ -352,7 +352,7 @@ func between(line []task, place int) (position int64, free bool) {
 // Withdraw takes a task off a board that nobody works on. That is up to whoever wrote it, and
 // to the owner of the board.
 func (b *Boards) Withdraw(ctx context.Context, c Caller, board, id string) error {
-	return b.onTask(ctx, c, board, id, func(t tx, at *record, k *task) error {
+	return b.onTask(ctx, c, board, id, func(t tx, at *seenBoard, k *task) error {
 		switch {
 		case k.Reporter != c.Person && at.Owner != c.Person:
 			return ErrNotYours
@@ -385,9 +385,9 @@ func (b *Boards) Withdraw(ctx context.Context, c Caller, board, id string) error
 func (b *Boards) Say(ctx context.Context, c Caller, board, id, text string) error {
 	text = strings.TrimSpace(text)
 	if text == "" || utf8.RuneCountInString(text) > teamboard.LongestMessage {
-		return ErrInvalid
+		return ErrMessage
 	}
-	return b.onTask(ctx, c, board, id, func(t tx, _ *record, k *task) error {
+	return b.onTask(ctx, c, board, id, func(t tx, _ *seenBoard, k *task) error {
 		if k.Messages >= mostMessages {
 			return ErrTooMany
 		}
@@ -418,7 +418,7 @@ func cleanText(w teamboard.Text) (teamboard.Text, error) {
 		len(w.Tags) > teamboard.MostTags,
 		slices.ContainsFunc(w.Tags, func(tag string) bool { return utf8.RuneCountInString(tag) > teamboard.LongestTag }),
 		len(w.Needs) > teamboard.MostNeeds:
-		return teamboard.Text{}, ErrInvalid
+		return teamboard.Text{}, ErrText
 	}
 	return w, nil
 }

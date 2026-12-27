@@ -5,17 +5,13 @@ package server
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"net/url"
-	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/joining"
 	"latere.ai/x/wallfacer/internal/server/directory"
-	"latere.ai/x/wallfacer/internal/server/tables"
-	"latere.ai/x/wallfacer/internal/signin"
 )
 
 // An edge is a program and no browser: it has no cookies and names no page that
@@ -121,35 +117,18 @@ func TestEdges_AreNoPerson(t *testing.T) {
 // go through many. Nobody else is held up by it, and it passes.
 func TestEdges_CodesCannotBeGuessed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		dir := directory.New(tables.NewMemory())
-		s, err := New(t.Context(), dir, nil, "http://localhost:8080")
-		if err != nil {
-			t.Fatal(err)
-		}
-		mux := http.NewServeMux()
-		s.Mount(mux)
-		arrive := func(name string) string {
-			secret, err := dir.SignIn(t.Context(), "company", signin.Identity{Issuer: "https://login.example.com", Subject: name, Name: name})
-			if err != nil {
-				t.Fatal(err)
-			}
-			return secret
-		}
+		o := newOffice(t)
 		enter := func(session, method, code string) answer {
-			req := httptest.NewRequest(method, "http://localhost:8080/api/connect/"+code, strings.NewReader(`{"organization": "bob"}`))
-			req.AddCookie(&http.Cookie{Name: "wallfacer_session", Value: session})
-			w := httptest.NewRecorder()
-			mux.ServeHTTP(w, req)
-			return answer{t: t, what: method + " " + code, status: w.Code, body: w.Body.Bytes()}
+			return o.ask(session, method, "/api/connect/"+code, `{"organization": "bob"}`)
 		}
 		wait := func() string {
-			code, _, err := dir.AskToJoin(t.Context(), "laptop")
+			code, _, err := o.dir.AskToJoin(t.Context(), "laptop")
 			if err != nil {
 				t.Fatal(err)
 			}
 			return code
 		}
-		ada, bob := arrive("ada"), arrive("bob")
+		ada, bob := o.arrive("ada"), o.arrive("bob")
 
 		code := wait()
 		for range 2 * mostWrongCodes {

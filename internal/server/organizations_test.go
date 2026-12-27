@@ -4,6 +4,7 @@
 package server
 
 import (
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,9 +12,11 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"latere.ai/x/wallfacer/internal/server/boards"
 	"latere.ai/x/wallfacer/internal/server/directory"
 	"latere.ai/x/wallfacer/internal/server/tables"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
+	"latere.ai/x/wallfacer/internal/signin"
 )
 
 // found has ada make an organization and bob join it by a link.
@@ -36,6 +39,18 @@ func (b *browser) invite(org string) string {
 	return "/api/invitations/" + secret
 }
 
+// serverOn returns a server that keeps everything in store.
+func serverOn(t *testing.T, store tables.Store, services []signin.Service, address string) (*Server, error) {
+	dir := directory.New(store)
+	return New(t.Context(), dir, boards.New(store, dir), services, address)
+}
+
+func allRoutes(s *Server) map[string]http.HandlerFunc {
+	all := s.routes()
+	maps.Copy(all, s.boardRoutes())
+	return all
+}
+
 func TestRoutes_NeedASignIn(t *testing.T) {
 	w := newWorld(t)
 	b := w.browser(t)
@@ -43,7 +58,7 @@ func TestRoutes_NeedASignIn(t *testing.T) {
 		"GET /api/signin": true, "GET /signin/{service}": true, "GET /signin/{service}/callback": true, "POST /api/signout": true,
 		"POST /api/edge/join": true, "POST /api/edge/token": true,
 	}
-	for pattern := range new(Server).routes() {
+	for pattern := range allRoutes(new(Server)) {
 		if open[pattern] {
 			continue
 		}
@@ -62,13 +77,13 @@ func TestRoutes_WithoutTheDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	s, err := New(t.Context(), directory.New(tables.NewPostgres(pool)), nil, "http://localhost:8080")
+	s, err := serverOn(t, tables.NewPostgres(pool), nil, "http://localhost:8080")
 	if err != nil {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
 	s.Mount(mux)
-	for pattern := range s.routes() {
+	for pattern := range allRoutes(s) {
 		if strings.Contains(pattern, "signin") {
 			continue // these begin at a service
 		}
@@ -103,7 +118,7 @@ func TestRoutes_RefuseABodyThatIsNone(t *testing.T) {
 }
 
 func fill(path, org string) string {
-	return strings.NewReplacer("{org}", org, "{person}", "x", "{id}", "x", "{secret}", "x", "{code}", "x").Replace(path)
+	return strings.NewReplacer("{org}", org, "{person}", "x", "{id}", "x", "{secret}", "x", "{code}", "x", "{board}", "x", "{task}", "x").Replace(path)
 }
 
 // Somebody outside gets the same answer as for an organization that is not
@@ -113,7 +128,7 @@ func TestRoutes_AnswerNobodyOutside(t *testing.T) {
 	_, _, org := w.found(t)
 	eve := w.arrive(t, "eve")
 	tested := 0
-	for pattern := range new(Server).routes() {
+	for pattern := range allRoutes(new(Server)) {
 		method, path, _ := strings.Cut(pattern, " ")
 		if !strings.Contains(path, "{org}") {
 			continue
@@ -121,6 +136,8 @@ func TestRoutes_AnswerNobodyOutside(t *testing.T) {
 		tested++
 		var body any
 		switch {
+		case strings.Contains(path, "/boards"):
+			body = struct{}{}
 		case method == "PUT":
 			body = shipchoice.OfOrganization{}
 		case method == "PATCH" && strings.Contains(path, "{person}"):
@@ -160,7 +177,7 @@ func TestRoutes_KnowTheirOwnPages(t *testing.T) {
 		"https://Wallfacer.Example.com:443": http.StatusNoContent,
 		"https://other.example.com":         http.StatusForbidden,
 	} {
-		s, err := New(t.Context(), directory.New(tables.NewMemory()), nil, address)
+		s, err := serverOn(t, tables.NewMemory(), nil, address)
 		if err != nil {
 			t.Fatal(err)
 		}

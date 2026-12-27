@@ -26,7 +26,7 @@ func (b *Boards) Own(ctx context.Context, c Caller, board, id string, change tea
 		return teamboard.Task{}, err
 	}
 	var changed task
-	err = b.onTask(ctx, c, board, id, func(t tx, at *record, k *task) error {
+	err = b.onTask(ctx, c, board, id, func(t tx, at *seenBoard, k *task) error {
 		var err error
 		switch change.Do {
 		case teamboard.Take:
@@ -147,7 +147,7 @@ func (b *Boards) Report(ctx context.Context, c Caller, board, id string, stands 
 	if err != nil {
 		return err
 	}
-	return b.onTask(ctx, c, board, id, func(t tx, _ *record, k *task) error {
+	return b.onTask(ctx, c, board, id, func(t tx, _ *seenBoard, k *task) error {
 		if k.Owner != c.Person || k.Computer == "" || k.Computer != c.Computer {
 			return ErrNotYours
 		}

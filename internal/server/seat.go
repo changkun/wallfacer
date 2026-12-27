@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/server/directory"
+	"latere.ai/x/wallfacer/internal/teamboard"
 )
 
 // A seat is the place of a computer that is connected. The board has the lock for it.
@@ -27,6 +28,8 @@ type seat struct {
 	work        map[string]*TeamWorkspace // by its ID; none is changed once it is here
 	reads       []string                  // the repositories that the person can read
 
+	news, keys notice // for the boards that the team shares, see teamboard.Notice
+
 	send func(frame any) error // nil until the computer can be reached
 	told map[string]chan bool  // the remarks that it has not answered yet, by their ID
 	left chan struct{}         // closed when the connection has ended
@@ -35,7 +38,39 @@ type seat struct {
 // nameOf is the ID of a workspace on the board: two computers can call theirs the same.
 func (s *seat) nameOf(workspace string) string { return s.computer + "/" + workspace }
 
-func (s *seat) Reach(send func(frame any) error) { s.board.change(func() { s.send = send }) }
+func (s *seat) Reach(send func(frame any) error) {
+	s.board.change(func() { s.send = send })
+	go s.passNotices(send)
+}
+
+// A notice is one that a computer gets once, however often it was called for before.
+type notice chan struct{}
+
+func (n notice) call() {
+	select {
+	case n <- struct{}{}:
+	default: // it is on its way already
+	}
+}
+
+// passNotices sends the notices until the computer leaves or cannot be reached any more. A
+// computer that takes them slowly holds nobody else up.
+func (s *seat) passNotices(send func(frame any) error) {
+	for {
+		about := teamboard.Notice{}
+		select {
+		case <-s.left:
+			return
+		case <-s.news:
+			about.Type = teamboard.FrameNews
+		case <-s.keys:
+			about.Type = teamboard.FrameKeys
+		}
+		if send(about) != nil {
+			return
+		}
+	}
+}
 
 func (s *seat) Reads(repositories []string) { s.board.change(func() { s.reads = repositories }) }
 

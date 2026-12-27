@@ -452,17 +452,27 @@ func TestSubscribe(t *testing.T) {
 	b := newTeam(t, tables.NewMemory())
 	changes, end := b.Subscribe()
 	defer end()
+	is := func(what string, people ...boards.Caller) {
+		t.Helper()
+		c := (<-changes).Value
+		if c.Board != b.board || c.Org != b.ada.Org || len(c.People) != len(people) {
+			t.Fatalf("%s: %+v", what, c)
+		}
+		for _, p := range people {
+			if !c.People[p.Person] {
+				t.Errorf("%s: %+v", what, c)
+			}
+		}
+	}
 	b.write(b.ada, "Something")
-	if c := <-changes; c.Value != b.board {
-		t.Errorf("the board %s has changed", c.Value)
-	}
-	org, people, err := b.SeenBy(t.Context(), b.board)
-	if err != nil || org != b.ada.Org || len(people) != 2 || !people[b.ada.Person] || !people[b.bob.Person] {
-		t.Errorf("it is seen by %v in %s, %v", people, org, err)
-	}
-	if _, _, err := b.SeenBy(t.Context(), "none"); !errors.Is(err, boards.ErrNotFound) {
-		t.Errorf("a board that does not exist: %v", err)
-	}
+	is("a task was written", b.ada, b.bob)
+	b.shows(b.eve, "The app", app, secret)
+	is("eve sees the board", b.ada, b.bob, b.eve)
+	b.shows(b.eve, "The app", app, secret) // which is nothing new
+	b.found(b.eve, "", teamboard.Found{Refused: []string{app}})
+	is("eve does not see it any more", b.ada, b.bob)
+	b.ok(b.TakeDown(t.Context(), b.ada, b.board))
+	is("the board is gone", b.ada, b.bob)
 }
 
 // Two members take a task at the same moment. One has it, and the other is told.

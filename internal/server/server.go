@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/joining"
 	"latere.ai/x/wallfacer/internal/live"
+	"latere.ai/x/wallfacer/internal/server/boards"
 	"latere.ai/x/wallfacer/internal/server/directory"
 	"latere.ai/x/wallfacer/internal/signin"
 )
@@ -32,19 +33,20 @@ type Server struct {
 	sites    *http.CrossOriginProtection
 	codes    codeTries
 	board    *teamBoard
+	boards   *boards.Boards
 	open     context.Context // until the server stops
 }
 
 // New returns a server that people reach at address and that signs them in
-// through services. Its streams end with ctx.
-func New(ctx context.Context, dir *directory.Directory, services []signin.Service, address string) (*Server, error) {
+// through services, with the boards that they share. Its streams end with ctx.
+func New(ctx context.Context, dir *directory.Directory, shared *boards.Boards, services []signin.Service, address string) (*Server, error) {
 	base, err := joining.ServerAddress(address)
 	if err != nil {
 		return nil, err
 	}
 	s := &Server{
 		dir: dir, services: services, base: base, secure: strings.HasPrefix(base, "https://"),
-		sites: http.NewCrossOriginProtection(), board: newTeamBoard(), open: ctx,
+		sites: http.NewCrossOriginProtection(), board: newTeamBoard(), boards: shared, open: ctx,
 	}
 	// A proxy in front can pass requests on under a name of its own.
 	if err := s.sites.AddTrustedOrigin(s.base); err != nil {
@@ -53,23 +55,29 @@ func New(ctx context.Context, dir *directory.Directory, services []signin.Servic
 	s.sites.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		failure.ForeignOrigin.Answer(w, r, nil)
 	}))
+	go s.passBoardNews()
 	return s, nil
 }
 
-// largestBody is more than any request here needs.
+// largestBody is more than any request here needs that is not about a task.
 const largestBody = 64 << 10
 
 // Mount adds the routes to mux. The pages at the same addresses are the
 // console's, which is mounted by the caller.
 func (s *Server) Mount(mux *http.ServeMux) {
-	for pattern, handle := range s.routes() {
+	s.mount(mux, s.routes(), largestBody)
+	s.mount(mux, s.boardRoutes(), largestText)
+	mux.Handle("GET /api/live", live.Over(mux, s.fromOwnPage))
+}
+
+func (s *Server) mount(mux *http.ServeMux, routes map[string]http.HandlerFunc, largest int64) {
+	for pattern, handle := range routes {
 		mux.Handle(pattern, s.sites.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "no-store")
-			r.Body = http.MaxBytesReader(w, r.Body, largestBody)
+			r.Body = http.MaxBytesReader(w, r.Body, largest)
 			handle(w, r)
 		})))
 	}
-	mux.Handle("GET /api/live", live.Over(mux, s.fromOwnPage))
 }
 
 // fromOwnPage reports whether no page of another site has made a request. By itself,

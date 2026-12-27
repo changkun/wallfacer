@@ -18,10 +18,9 @@ import (
 
 // steps use everything that can be done with a board on which there are two tasks.
 var steps = map[string]func(b *team, first, second string) error{
-	"List":   func(b *team, _, _ string) error { _, err := b.List(b.Context(), b.ada); return err },
-	"Look":   func(b *team, _, _ string) error { _, err := b.Look(b.Context(), b.ada, b.board, 0); return err },
-	"SeenBy": func(b *team, _, _ string) error { _, _, err := b.SeenBy(b.Context(), b.board); return err },
-	"Task":   func(b *team, first, _ string) error { _, err := b.Task(b.Context(), b.ada, b.board, first); return err },
+	"List": func(b *team, _, _ string) error { _, err := b.List(b.Context(), b.ada); return err },
+	"Look": func(b *team, _, _ string) error { _, err := b.Look(b.Context(), b.ada, b.board, 0); return err },
+	"Task": func(b *team, first, _ string) error { _, err := b.Task(b.Context(), b.ada, b.board, first); return err },
 	"Share": func(b *team, _, _ string) error {
 		return b.Share(b.Context(), b.ada, teamboard.NewBoard{ID: uuid.NewString(), Name: "New", Keys: keys})
 	},
