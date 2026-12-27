@@ -5,6 +5,7 @@
 import { CHAT, TASK } from './ids.mjs';
 import { issuesOf } from './issues.mjs';
 import { addressDown, allIsWell, errorsInProduction } from './production.mjs';
+import { EMPTY, WEB, inProjects } from './projects.mjs';
 import { REVIEW, isRead, toReview, wasRead } from './review.mjs';
 import { mainFails, onItsWay } from './shipping.mjs';
 
@@ -35,6 +36,8 @@ const attach = async (page) => {
 };
 
 // On a phone the list of the chats is behind a button.
+// In a narrow window it is over the columns.
+const openProjects = (page) => page.locator('.project-menu:visible').click();
 const chatList = async (page) => {
   await page.getByRole('region', { name: 'Chat', exact: true }).waitFor(); // isVisible does not wait
   const show = button(page, 'Show the chats');
@@ -495,6 +498,19 @@ export const SCENES = {
   'settings-backup-failed': { at: '/settings?tab=backup', before: answers('**/api/backup', BACKUPS), open: press('Change…') },
   'settings-about': { at: '/settings?tab=about' },
   unknown: { at: '/no-such-page' },
+
+  projects: { at: '/board', before: inProjects(), open: openProjects },
+  'projects-board': { at: '/board', before: inProjects() },
+  'project-board': { at: '/board', before: inProjects(WEB) },
+  'project-empty': { at: '/board', before: inProjects(EMPTY) },
+  'project-edit': { at: '/board', before: inProjects(WEB), open: steps(openProjects, item('Edit this project…')) },
+  'project-new-task': { at: '/board', before: inProjects(WEB), open: keys('n') },
+  'project-of-task': { at: task(TASK.csv), before: inProjects() },
+  'project-chats': { at: '/chat', before: inProjects(), open: chatList },
+  'project-notes': { at: '/notes', before: inProjects() },
+  'project-note': { at: '/notes', before: inProjects(), open: openNote(/^Plan the week/) },
+  'project-specs': { at: '/plan?spec=specs/core/sync.md', before: inProjects(), settle: 2000 },
+  'project-routines': { at: '/schedule?tab=routines', before: inProjects() },
 
   search: { at: '/board', before: answering, open: search },
   'search-type': { at: '/board', open: steps(search, (page) => page.getByRole('radio', { name: 'Artifacts' }).click()) },
