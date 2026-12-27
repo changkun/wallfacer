@@ -89,6 +89,27 @@ func TestReplace(t *testing.T) {
 	is(second)
 }
 
+// A hook of a repository can run all its tests, or refuse what is not made as the team does it.
+func TestReplaceWithoutTheHooksOfThePerson(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the hook is written for sh")
+	}
+	repo, _ := withRemote(t)
+	hooks := filepath.Join(repo, ".git", "hooks")
+	if err := os.MkdirAll(hooks, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(hooks, "pre-push"), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := gitremote.Push(t.Context(), repo, "HEAD:refs/heads/other"); err == nil {
+		t.Error("a push of the person goes past their hook")
+	}
+	if err := gitremote.Replace(t.Context(), repo, "refs/of-the-program/a", "", git(t, repo, "rev-parse", "HEAD")); err != nil {
+		t.Errorf("a ref of the program meets the hook: %v", err)
+	}
+}
+
 func TestPushOntoAMovedBranch(t *testing.T) {
 	repo, remote := withRemote(t)
 	other := t.TempDir()

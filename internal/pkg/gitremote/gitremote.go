@@ -89,9 +89,10 @@ func Refs(ctx context.Context, dir, prefix string) (map[string]string, error) {
 
 // Replace has a ref of the remote that no person works on name another commit. It is
 // refused with a [Refused] that has Moved unless the ref names the commit was, or
-// does not exist when that is empty. With an empty commit the ref is removed.
+// does not exist when that is empty. With an empty commit the ref is removed. The hooks of
+// the person do not run: they are for what the person pushes, and somebody waits here.
 func Replace(ctx context.Context, dir, ref, was, commit string) error {
-	return push(ctx, dir, "--force-with-lease="+ref+":"+was, commit+":"+ref)
+	return push(ctx, dir, "--no-verify", "--force-with-lease="+ref+":"+was, commit+":"+ref)
 }
 
 // HasTag reports whether the remote has tag now.
