@@ -44,7 +44,7 @@ func webSettings(t *testing.T, settings map[string]string) {
 	t.Helper()
 	for _, name := range []string{
 		"AUTH_URL", "AUTH_CLIENT_ID", "AUTH_AUDIENCE", "AUTH_ISSUER", "AUTH_JWKS_URL",
-		"WALLFACERD_ADDR", "WALLFACER_DATABASE_URL", "WALLFACER_DATABASE_POOL_URL", "WALLFACER_URL", "WALLFACER_SIGNIN",
+		"WALLFACERD_ADDR", "WALLFACER_DATABASE_URL", "WALLFACER_DATABASE_POOL_URL", "WALLFACER_BACKUP_DIR", "WALLFACER_URL", "WALLFACER_SIGNIN",
 	} {
 		t.Setenv(name, "")
 	}
@@ -56,14 +56,34 @@ func webSettings(t *testing.T, settings map[string]string) {
 // startWebWithSignIn starts `wallfacer web` where people sign in with company.
 func startWebWithSignIn(t *testing.T, ids *identityService) (_ *liveServer, company *signintest.Service) {
 	t.Helper()
-	addr := freeAddress(t)
 	company = signintest.New(t)
+	return startWebOf(t, ids, company), company
+}
+
+// startWebOf starts `wallfacer web` for the people of company, with more variables, each as
+// NAME=value. It serves once it is there.
+func startWebOf(t *testing.T, ids *identityService, company *signintest.Service, more ...string) *liveServer {
+	t.Helper()
+	addr := freeAddress(t)
 	webSettings(t, map[string]string{
 		"AUTH_URL": ids.URL, "WALLFACER_URL": "http://" + addr, "WALLFACER_SIGNIN": "company",
 		"WALLFACER_SIGNIN_COMPANY_ISSUER": company.URL, "WALLFACER_SIGNIN_COMPANY_NAME": "Example",
 		"WALLFACER_SIGNIN_COMPANY_CLIENT_ID": company.ClientID, "WALLFACER_SIGNIN_COMPANY_CLIENT_SECRET": company.Secret,
 	})
-	return startCommandAt(t, addr, func() { RunWeb([]string{"-addr", addr}, edgetest.Console()) }), company
+	for _, line := range more {
+		name, value, _ := strings.Cut(line, "=")
+		t.Setenv(name, value)
+	}
+	web := startCommandAt(t, addr, func() { RunWeb([]string{"-addr", addr}, edgetest.Console()) })
+	waittest.For(t, 20*time.Second, func() bool {
+		resp, err := http.Get(web.URL + "/readyz")
+		if err != nil {
+			return false
+		}
+		_ = resp.Body.Close()
+		return resp.StatusCode == http.StatusOK
+	})
+	return web
 }
 
 // A visitor is somebody with a browser at a server where they have signed in.

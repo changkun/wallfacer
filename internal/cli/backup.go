@@ -66,9 +66,29 @@ func placeFlags(fs *flag.FlagSet, configDir string) func() backup.Place {
 
 func usage(fs *flag.FlagSet, line, about string) {
 	fs.Usage = func() {
-		fmt.Fprintf(os.Stderr, "Usage: wallfacer %s %s\n\n%s\n\nFlags:\n", fs.Name(), line, about)
+		fmt.Fprintf(os.Stderr, "Usage: wallfacer %s %s\n\n%s\n", fs.Name(), line, about)
+		first := true
+		fs.VisitAll(func(*flag.Flag) {
+			if first {
+				fmt.Fprint(os.Stderr, "\nFlags:\n")
+				first = false
+			}
+		})
 		fs.PrintDefaults()
 	}
+}
+
+// backupPath returns the absolute path of a new backup. It has a name in the folder that is
+// given, which is that of the terminal when nothing is.
+func backupPath(file, name string) (string, error) {
+	file, err := filepath.Abs(file)
+	if err != nil {
+		return "", err
+	}
+	if info, err := os.Stat(file); err == nil && info.IsDir() {
+		file = filepath.Join(file, name)
+	}
+	return file, nil
 }
 
 // untilInterrupted does the work of a command. Its context ends when the person stops
@@ -82,12 +102,9 @@ func untilInterrupted(work func(context.Context) error) error {
 // saveBackup saves a place as file, or into it when it is a folder, and says on out what
 // is in the backup and what is not.
 func saveBackup(ctx context.Context, p backup.Place, file string, secrets bool, out io.Writer) error {
-	file, err := filepath.Abs(file) // of nothing, it is the folder of the terminal
+	file, err := backupPath(file, backup.FileName(time.Now(), false))
 	if err != nil {
 		return err
-	}
-	if info, err := os.Stat(file); err == nil && info.IsDir() {
-		file = filepath.Join(file, backup.FileName(time.Now(), false))
 	}
 	o := backup.Options{Version: versionName(), Secrets: secrets}
 	if secrets {
