@@ -110,7 +110,7 @@ func TestTeam_GetsNothingForAnother(t *testing.T) {
 	})
 	go connector.Run(t.Context())
 	<-begun
-	others := teamOver(gate, connector, begun)
+	others := teamOver(gate, connector, begun, nil)
 	work := coordinator.SharedWork{Type: coordinator.FrameWork, Workspace: "one"}
 	if err := others.Show("another", work); !errors.Is(err, client.ErrNotConnected) {
 		t.Errorf("another organization is shown it: %v", err)
@@ -151,7 +151,7 @@ func TestTeam_AsksHowTheOrganizationShips(t *testing.T) {
 	gate := &coordinationGate{servers: commentServers{joined: &joinedServer{kept: joinedAt(t, joining.Server(server.URL))}}}
 	for _, on := range []bool{false, true} {
 		gate.SetOptedIn(on)
-		way, said, err := teamOver(gate, nil, nil).Shipping(t.Context())
+		way, said, err := teamOver(gate, nil, nil, nil).Shipping(t.Context())
 		if err != nil || said != on || (way.Land == shipchoice.LandPull) != on || (asked == 1) != on {
 			t.Errorf("connected %v: %+v, %v, %v after %d questions", on, way, said, err, asked)
 		}

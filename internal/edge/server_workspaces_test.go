@@ -18,6 +18,9 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/workspace"
+
+	joining "latere.ai/x/wallfacer/internal/joining/client"
+	boards "latere.ai/x/wallfacer/internal/teamboard/client"
 )
 
 // A server serves many workspaces at once, and opens each when it is needed. The
@@ -90,6 +93,27 @@ func (s *workspaceServer) start() {
 		LogFormat: "text", Addr: "127.0.0.1:0", DataDir: filepath.Join(s.configDir, "data"), EnvFile: envFile,
 	}, testFS(s.t), testFS(s.t))
 	s.t.Cleanup(s.sc.Shutdown)
+}
+
+// kept is where this wallfacer has the server that it has joined.
+func (s *workspaceServer) kept() joining.Kept { return joining.In(filepath.Join(s.configDir, ".env")) }
+
+func (s *workspaceServer) workspaces(*workspace.Principal) ([]workspace.Workspace, error) {
+	return s.list, nil
+}
+
+func (s *workspaceServer) boards() *boards.Client {
+	return boards.New(func() (joining.Server, string, bool) {
+		m, joined, err := s.kept().Membership()
+		if err != nil {
+			s.t.Error(err)
+		}
+		token, err := s.kept().Token()
+		if err != nil {
+			s.t.Error(err)
+		}
+		return m.Server, token, joined
+	})
 }
 
 func (s *workspaceServer) ask(method, target string) *httptest.ResponseRecorder {

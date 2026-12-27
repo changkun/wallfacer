@@ -116,11 +116,8 @@ func startCoordination(ctx context.Context, loop func(func(context.Context)), h 
 		logger.Main.Warn("coordination: instance id unavailable; connector disabled", "err", err)
 		return gate
 	}
-	gate.reads = &readable{workspaces: wsMgr.ListWorkspaces, ask: func(ctx context.Context, folder string) error {
-		_, err := boardkey.Find(ctx, folder)
-		return err
-	}}
-	begun, begunToRead := make(chan struct{}, 1), make(chan struct{}, 1)
+	gate.reads = &readable{workspaces: wsMgr.ListWorkspaces, ask: boardkey.Find}
+	begun, begunToRead, news, shared := make(bell, 1), make(bell, 1), make(bell, 1), make(bell, 1)
 	var connector *client.Connector
 	connector = client.NewConnector(client.Config{
 		Access:   gate.servers.access,
@@ -131,15 +128,12 @@ func startCoordination(ctx context.Context, loop func(func(context.Context)), h 
 		OnInbound: func(frame []byte) {
 			relay.HandleInbound(frame)
 			hearRemark(ctx, h, connector.Send, frame)
+			hearNotice(frame, news, shared)
 		},
 		Forget: relay.Forget,
 		OnConnect: func() {
-			for _, ch := range []chan struct{}{begun, begunToRead} {
-				select {
-				case ch <- struct{}{}:
-				default: // the one before is not noticed yet, and counts for both
-				}
-			}
+			begun.ring()
+			begunToRead.ring()
 		},
 		Logger: logger.Main,
 	})
@@ -158,12 +152,12 @@ func startCoordination(ctx context.Context, loop func(func(context.Context)), h 
 		}
 		return err
 	})
-	h.SetTeam(ctx, teamOver(gate, connector, begun))
+	h.SetTeam(ctx, teamOver(gate, connector, begun, news))
 	loop(connector.Run)
 	loop(func(ctx context.Context) {
 		id, changes := wsMgr.Subscribe()
 		defer wsMgr.Unsubscribe(id)
-		gate.reads.follow(ctx, connector, begunToRead, changes)
+		gate.reads.follow(ctx, keyShower{connector, gate.boards(), gate.reads, news.ring}, begunToRead, shared, changes)
 	})
 	return gate
 }

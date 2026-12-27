@@ -20,6 +20,8 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
+
+	teamboards "latere.ai/x/wallfacer/internal/teamboard/client"
 )
 
 // A Team is the organization at a server that this computer has joined.
@@ -35,6 +37,10 @@ type Team struct {
 	Connected <-chan struct{}
 	// Shipping returns how the organization ships, and false when it proposes nothing.
 	Shipping func(ctx context.Context) (shipchoice.Shipping, bool, error)
+	// Boards asks for the boards that the team shares, and News tells that there may be
+	// something new on them.
+	Boards *teamboards.Client
+	News   <-chan struct{}
 }
 
 // landedIsNews is how long others see a task that has landed.

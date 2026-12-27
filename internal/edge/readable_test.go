@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"maps"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -19,6 +20,7 @@ import (
 	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/teamboard"
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
@@ -38,9 +40,17 @@ type hosts struct {
 	mu        sync.Mutex
 	list      []workspace.Workspace
 	refuse    map[string]bool // by folder
-	questions []string        // the folders that were asked about
+	keys      map[string]string
+	questions []string // the folders that were asked about
 	connected bool
 	told      [][]string
+	shown     []teamboard.Found
+}
+
+func (h *hosts) Show(_ context.Context, all teamboard.Found) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.shown = append(h.shown, all)
 }
 
 func (h *hosts) Connected() bool { h.mu.Lock(); defer h.mu.Unlock(); return h.connected }
@@ -79,19 +89,19 @@ func TestReadable_FollowsWhatTheHostsSay(t *testing.T) {
 			defer h.mu.Unlock()
 			return slices.Clone(h.list), nil
 		}
-		h.ask = func(_ context.Context, folder string) error {
+		h.ask = func(_ context.Context, folder string) (map[string]string, error) {
 			h.mu.Lock()
 			defer h.mu.Unlock()
 			h.questions = append(h.questions, folder)
 			if h.refuse[folder] {
-				return errors.New("repository not found")
+				return nil, errors.New("repository not found")
 			}
-			return nil
+			return maps.Clone(h.keys), nil
 		}
-		begun, changes := make(chan struct{}, 1), make(chan struct{}, 1)
+		begun, shared, changes := make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}, 1)
 		ctx, stop := context.WithCancel(t.Context())
 		defer func() { stop(); synctest.Wait() }()
-		go h.follow(ctx, h, begun, changes)
+		go h.follow(ctx, h, begun, shared, changes)
 		const its, others = "example.com/acme/app", "example.com/acme/secret"
 		expect := func(when string, questions []string, told [][]string, asks int, want ...[]string) {
 			t.Helper()
@@ -124,11 +134,26 @@ func TestReadable_FollowsWhatTheHostsSay(t *testing.T) {
 			t.Error("the person can read the first repository without its host")
 		}
 
+		if last := h.shown[len(h.shown)-1]; len(h.shown) != 3 || len(last.Keys) != 0 || !slices.Equal(last.Refused, []string{its, others}) {
+			t.Errorf("the server was shown %+v", h.shown)
+		}
+
 		// Another person has let them read the second one meanwhile.
 		questions, told = h.after(askEvery, func() { h.refuse = nil })
 		expect("with the access", questions, told, 2, []string{its, others})
 		questions, told = h.after(time.Second, func() { h.list = h.list[:1]; changes <- struct{}{} })
 		expect("without the second workspace", questions, told, 0, []string{its})
+
+		// Somebody shares a board of the repository.
+		h.shown = nil
+		h.after(time.Second, func() { changes <- struct{}{} })
+		if len(h.shown) != 0 {
+			t.Errorf("nothing has changed, and the server is shown %+v", h.shown)
+		}
+		h.after(time.Second, func() { h.keys = map[string]string{"board": "key"}; shared <- struct{}{} })
+		if len(h.shown) != 1 || h.shown[0].Keys[its]["board"] != "key" || len(h.shown[0].Refused) != 0 {
+			t.Errorf("after a board was shared, the server is shown %+v", h.shown)
+		}
 	})
 }
 
@@ -140,11 +165,11 @@ func TestReadable_SaysNothingAboutTheMachine(t *testing.T) {
 		workspaces: func(*workspace.Principal) ([]workspace.Workspace, error) {
 			return []workspace.Workspace{{Folders: []string{app, secret, t.TempDir()}}}, nil
 		},
-		ask: func(_ context.Context, folder string) error {
+		ask: func(_ context.Context, folder string) (map[string]string, error) {
 			if folder == secret {
-				return errors.New("repository not found")
+				return nil, errors.New("repository not found")
 			}
-			return nil
+			return nil, nil
 		},
 	}
 	r.look(t.Context(), false)

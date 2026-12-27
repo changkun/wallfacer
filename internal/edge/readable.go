@@ -6,6 +6,7 @@ package edge
 import (
 	"context"
 	"maps"
+	"reflect"
 	"slices"
 	"sync"
 	"time"
@@ -14,6 +15,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/teamboard"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -34,31 +36,47 @@ const (
 // as well, because the person can look at the server without having one open here.
 type readable struct {
 	workspaces func(*workspace.Principal) ([]workspace.Workspace, error)
-	ask        func(ctx context.Context, folder string) error
+	// ask asks the host of the repository in a folder, and returns the keys of the boards
+	// that the repository is on, by the IDs of the boards.
+	ask func(ctx context.Context, folder string) (map[string]string, error)
 
 	mu    sync.Mutex
-	asked map[string]time.Time // by coordinator.RepoKey: when its host said yes last, or zero
-	said  []string             // what the server was told last
+	asked map[string]reply // by coordinator.RepoKey
+	said  []string         // what the server was told last
 }
+
+// A reply is what a host has said about a repository.
+type reply struct {
+	yes  time.Time // when it said last that the person can read it, or zero
+	keys map[string]string
+}
+
+func (r reply) counts() bool { return time.Since(r.yes) < yesCounts }
 
 // announcer is the connection to the server.
 type announcer interface {
 	Connected() bool
-	Announce() // sends the manifest
+	Announce()                                     // sends the manifest
+	Show(ctx context.Context, all teamboard.Found) // shows the keys
 }
 
 // follow asks the hosts and tells the server what has changed, until ctx ends. It does so
-// while there is a connection: begun tells of each new one, and changes of the workspaces.
-func (r *readable) follow(ctx context.Context, server announcer, begun, changes <-chan struct{}) {
+// while there is a connection: begun tells of each new one, shared of new keys somewhere, and
+// changes of the workspaces.
+func (r *readable) follow(ctx context.Context, server announcer, begun, shared, changes <-chan struct{}) {
 	tick := time.NewTicker(askEvery)
 	defer tick.Stop()
+	var shown teamboard.Found
 	for {
-		again := false
+		again, changed := false, false
 		select {
 		case <-ctx.Done():
 			return
 		case <-begun:
 		case <-changes:
+			changed = true
+		case <-shared:
+			again = true
 		case <-tick.C:
 			again = true
 		}
@@ -68,6 +86,11 @@ func (r *readable) follow(ctx context.Context, server announcer, begun, changes 
 		r.look(ctx, again)
 		if r.isNews() {
 			server.Announce()
+		}
+		// What was shown counts for a time only, so it is shown again although it is the same.
+		if found := r.found(); !changed || !reflect.DeepEqual(found, shown) {
+			server.Show(ctx, found)
+			shown = found
 		}
 	}
 }
@@ -80,7 +103,7 @@ func (r *readable) look(ctx context.Context, again bool) {
 		return
 	}
 	r.mu.Lock()
-	maps.DeleteFunc(r.asked, func(repo string, _ time.Time) bool { return folders[repo] == nil })
+	maps.DeleteFunc(r.asked, func(repo string, _ reply) bool { return folders[repo] == nil })
 	r.mu.Unlock()
 	var questions errgroup.Group
 	questions.SetLimit(askedAtOnce)
@@ -118,11 +141,11 @@ func (r *readable) folders() (map[string][]string, error) {
 // askAbout asks the host of a repository. The folders can have different ways to it, such as
 // one with a key and one with a password, and one that works is enough.
 func (r *readable) askAbout(ctx context.Context, repo string, folders []string) {
-	var yes time.Time
+	var said reply
 	for _, folder := range folders {
-		err := r.ask(ctx, folder)
+		keys, err := r.ask(ctx, folder)
 		if err == nil {
-			yes = time.Now()
+			said = reply{time.Now(), keys}
 			break
 		}
 		logger.Main.InfoContext(ctx, "a host does not let the person read a repository", "repository", repo, "error", err)
@@ -133,22 +156,20 @@ func (r *readable) askAbout(ctx context.Context, repo string, folders []string) 
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.asked == nil {
-		r.asked = map[string]time.Time{}
+		r.asked = map[string]reply{}
 	}
-	if last := r.asked[repo]; yes.IsZero() {
-		yes = last // which counts for a while
+	if last := r.asked[repo]; said.yes.IsZero() {
+		said = last // which counts for a while
 	}
-	r.asked[repo] = yes
+	r.asked[repo] = said
 }
 
 // has reports whether the person can read a repository.
 func (r *readable) has(repo string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return counts(r.asked[repo])
+	return r.asked[repo].counts()
 }
-
-func counts(yes time.Time) bool { return time.Since(yes) < yesCounts }
 
 // refused reports whether the host was asked about a repository and did not say yes.
 func (r *readable) refused(repo string) bool {
@@ -157,15 +178,32 @@ func (r *readable) refused(repo string) bool {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	yes, asked := r.asked[repo]
-	return asked && !counts(yes)
+	said, asked := r.asked[repo]
+	return asked && !said.counts()
+}
+
+// found returns the keys in the repositories that the person can read, and the
+// repositories whose hosts do not say yes.
+func (r *readable) found() teamboard.Found {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	all := teamboard.Found{Keys: map[string]map[string]string{}, Refused: []string{}}
+	for repo, said := range r.asked {
+		if !said.counts() {
+			all.Refused = append(all.Refused, repo)
+		} else if len(said.keys) > 0 {
+			all.Keys[repo] = said.keys
+		}
+	}
+	slices.Sort(all.Refused)
+	return all
 }
 
 // names returns the repositories that the person can read. The lock is held.
 func (r *readable) names() []string {
 	var names []string
-	for repo, yes := range r.asked {
-		if counts(yes) {
+	for repo, said := range r.asked {
+		if said.counts() {
 			names = append(names, repo)
 		}
 	}
