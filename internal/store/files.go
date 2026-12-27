@@ -28,7 +28,14 @@ func (s *Store) CommentsOn(id uuid.UUID) comments.Folder {
 }
 
 // Comments returns the threads on the files of the workspace.
-func (s *Store) Comments() comments.Folder { return comments.In(s.dir) }
+func (s *Store) Comments() comments.Folder { return comments.In(s.dir, s.commented) }
+
+func (s *Store) commented() { s.comments.Publish(struct{}{}) }
+
+// CommentsFor returns all threads that the agent of a task can be asked about.
+func (s *Store) CommentsFor(id uuid.UUID) comments.Folders {
+	return comments.Folders{s.CommentsOn(id), s.Comments()}
+}
 
 // editWithFiles makes the changes of e, among them that the task has the files that
 // e names and no others. One that the task has already stays as it is.

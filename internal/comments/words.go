@@ -4,8 +4,10 @@
 package comments
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -168,6 +170,17 @@ func ByThread(asked []Asked, answers map[int]string) map[string]string {
 		}
 	}
 	return said
+}
+
+// TakeAnswers takes what an agent says about the threads that it was asked about out of its last
+// answer, for [Folder.Answer]. It leaves a text without any of them as it is.
+func TakeAnswers(text string, asked []Asked) (rest string, said map[string]string) {
+	rest, answers := Answers(text)
+	known := slices.DeleteFunc(slices.Clone(asked), func(a Asked) bool { return answers[a.No] == "" })
+	if len(known) == 0 {
+		return text, nil
+	}
+	return cmp.Or(rest, "The comments are answered."), ByThread(known, answers)
 }
 
 // Answers parts the last answer of an agent from what it says about each comment.

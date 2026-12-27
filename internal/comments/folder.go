@@ -25,14 +25,14 @@ import (
 // A Thread is a conversation about lines of a file.
 type Thread struct {
 	ID string `json:"id"`
-	// Folder is the name of the repository in the workspace, and Path the file in it, with
-	// slashes.
+	// Folder is the repository: its name for the changes of a task, and its folder for a file
+	// of the workspace. Path is the file in it, with slashes.
 	Folder string `json:"folder"`
 	Path   string `json:"path"`
 	// Removed is set when the lines are in the file as it was before the task.
 	Removed bool               `json:"removed,omitzero"`
 	Anchor  speccomment.Anchor `json:"anchor"`
-	// Writer is the first part of the ID of the task that wrote the lines, or empty.
+	// Writer is the ID of the task that wrote the lines, or empty.
 	Writer string    `json:"writer,omitempty"`
 	Said   []Comment `json:"said"` // the first one first
 	// Sent is how many of them an agent has been given.
@@ -93,10 +93,20 @@ var (
 
 // A Folder has threads in a file: those on the changes of a task are with the task, and those
 // on files of a workspace with the workspace. Two of the same folder may be used at once.
-type Folder struct{ dir string }
+type Folder struct {
+	dir     string
+	changed func()
+}
 
-// In returns the threads that are kept in dir, which need not exist.
-func In(dir string) Folder { return Folder{dir} }
+// In returns the threads that are kept in dir, which need not exist. Each of changed is called
+// when a thread is not as it was.
+func In(dir string, changed ...func()) Folder {
+	return Folder{dir, func() {
+		for _, tell := range changed {
+			tell()
+		}
+	}}
+}
 
 const file = "comments.json"
 
@@ -139,6 +149,7 @@ func (f Folder) change(do func(*kept) error) error {
 	if err := atomicfile.WriteJSON(filepath.Join(f.dir, file), k, 0o600); err != nil {
 		return fmt.Errorf("store the comments: %w", err)
 	}
+	f.changed()
 	return nil
 }
 
@@ -282,21 +293,62 @@ func (f Folder) Answer(said map[string]string) error {
 	})
 }
 
-// each changes those of the threads that are here. Without any, the file is not written.
+// Free makes the threads open again whose answer will never come, because their agent is lost.
+func (f Folder) Free(lost func(Thread) bool) error {
+	return f.those(func(t Thread) bool { return t.State() == Given && lost(t) }, func(t *Thread) {
+		answered := 0
+		for i, c := range t.Said {
+			if c.Agent {
+				answered = i + 1
+			}
+		}
+		t.Sent, t.Task, t.Chat = answered, "", ""
+	})
+}
+
+// each changes those of the threads that are here.
 func (f Folder) each(ids []string, do func(*Thread)) error {
-	if len(ids) == 0 {
-		return nil
-	}
+	return f.those(func(t Thread) bool { return slices.Contains(ids, t.ID) }, do)
+}
+
+// those changes the threads that are meant. Without any, the file is not written.
+func (f Folder) those(meant func(Thread) bool, do func(*Thread)) error {
 	threads, err := f.Threads()
-	if err != nil || !slices.ContainsFunc(threads, func(t Thread) bool { return slices.Contains(ids, t.ID) }) {
+	if err != nil || !slices.ContainsFunc(threads, meant) {
 		return err
 	}
 	return f.change(func(k *kept) error {
 		for i := range k.Threads {
-			if slices.Contains(ids, k.Threads[i].ID) {
+			if meant(k.Threads[i]) {
 				do(&k.Threads[i])
 			}
 		}
 		return nil
 	})
+}
+
+// Folders are all threads that one agent can be asked about.
+type Folders []Folder
+
+// Give, TakeBack and Answer do for each thread what those of [Folder] do, wherever it is.
+func (f Folders) Give(asked []Asked, task, chat string) error {
+	return f.each(func(f Folder) error { return f.Give(asked, task, chat) })
+}
+
+// TakeBack is as [Folders.Give].
+func (f Folders) TakeBack(asked []Asked) error {
+	return f.each(func(f Folder) error { return f.TakeBack(asked) })
+}
+
+// Answer is as [Folders.Give].
+func (f Folders) Answer(said map[string]string) error {
+	return f.each(func(f Folder) error { return f.Answer(said) })
+}
+
+func (f Folders) each(do func(Folder) error) error {
+	var failed []error
+	for _, folder := range f {
+		failed = append(failed, do(folder))
+	}
+	return errors.Join(failed...)
 }

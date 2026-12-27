@@ -41,6 +41,13 @@ func (s *Store) UnsubscribeWake(id int) {
 	s.hub.UnsubscribeWake(id)
 }
 
+// WatchComments returns a channel that says when a thread on a file of the workspace has
+// changed. The caller calls stop when done.
+func (s *Store) WatchComments() (changed <-chan struct{}, stop func()) {
+	id, changed := s.comments.SubscribeWake()
+	return changed, func() { s.comments.UnsubscribeWake(id) }
+}
+
 // notify stamps a TaskDelta with a sequence number and fans out to all
 // subscribers. Must be called with s.mu held (at least read-locked) so
 // that the task pointer is stable while we copy it.

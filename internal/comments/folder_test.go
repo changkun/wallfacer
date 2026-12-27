@@ -194,3 +194,40 @@ func TestFolder_FileThatCannotBeRead(t *testing.T) {
 		t.Errorf("the file is %q now", data)
 	}
 }
+
+// A comment whose agent is lost can be sent again, with what was said since the last answer.
+func TestFolder_AnAgentIsLost(t *testing.T) {
+	told := 0
+	f := comments.In(t.TempDir(), func() { told++ })
+	of := func(chat string, thread comments.Thread) []comments.Asked {
+		asked := comments.Ask([]comments.Placed{{Thread: thread}}, 1)
+		if err := f.Give(asked, "", chat); err != nil {
+			t.Fatal(err)
+		}
+		return asked
+	}
+	lost, there, never := begin(t, f, 1, "Why?"), begin(t, f, 3, "Rename it."), begin(t, f, 4, "Wrap it.")
+	if err := f.Answer(comments.ByThread(of("a", lost), map[int]string{1: "It is short."})); err != nil {
+		t.Fatal(err)
+	}
+	of("a", must(f.Say(lost.ID, "Too short."))(t))
+	of("b", there)
+	free := func() {
+		t.Helper()
+		if err := f.Free(func(t comments.Thread) bool { return t.Chat != "b" }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	free()
+	want(t, f, lost.ID, comments.Open)
+	want(t, f, there.ID, comments.Given)
+	want(t, f, never.ID, comments.Open)
+	if again := must(f.Threads())(t)[0]; again.Sent != 2 || again.Chat != "" {
+		t.Errorf("the thread that is free is %+v", again)
+	}
+	before := told
+	free()
+	if told == 0 || told != before {
+		t.Errorf("it was told of %d changes, and then of %d", before, told)
+	}
+}

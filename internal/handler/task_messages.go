@@ -109,7 +109,7 @@ func (b *Board) say(w http.ResponseWriter, r *http.Request, s *store.Store, id u
 // The caller holds promoteMu.
 func (b *Board) post(ctx context.Context, s *store.Store, id uuid.UUID, m store.Message, files ...attachment.Source) (store.Posted, error) {
 	// The comments are given first, because the agent can have answered them a moment later.
-	on := s.CommentsOn(id)
+	on := s.CommentsFor(id)
 	if err := on.Give(m.Comments, id.String(), ""); err != nil {
 		return store.Posted{}, err
 	}
@@ -132,7 +132,7 @@ func (b *Board) TakeMessageBack(w http.ResponseWriter, r *http.Request, id uuid.
 	}
 	taken, err := b.store.TakeBack(r.Context(), id, message)
 	if err == nil {
-		err = b.store.CommentsOn(id).TakeBack(taken.Comments)
+		err = b.store.CommentsFor(id).TakeBack(taken.Comments)
 	}
 	switch {
 	case errors.Is(err, store.ErrMessageGone):
