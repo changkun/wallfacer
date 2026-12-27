@@ -45,6 +45,8 @@ var (
 		"This task is not shown any more, so nobody got the message.")
 	failNotArrived = failure.New(http.StatusGatewayTimeout, "message_not_arrived",
 		"The computer that has the task does not answer, so the message may not have arrived. Try again in a moment.")
+	failRulesChanged = failure.New(http.StatusConflict, "rules_changed",
+		"Somebody else has changed the rules meanwhile. Load the page again and repeat your change.")
 	failTokenInvalid = failure.New(http.StatusUnauthorized, "edge_token_invalid",
 		"This computer is no longer connected. Sign in again.")
 )
@@ -62,6 +64,7 @@ var reasons = []reason{
 	{directory.ErrLastIdentity, failLastIdentity},
 	{directory.ErrName, failName},
 	{directory.ErrTooManyWaiting, failTooManyJoins},
+	{directory.ErrRulesChanged, failRulesChanged},
 }
 
 // refuse answers a request that failed with err. missing is the answer when what

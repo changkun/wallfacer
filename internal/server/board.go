@@ -53,7 +53,7 @@ func newTeamBoard() *teamBoard {
 func (b *teamBoard) join(e directory.Edge) *seat {
 	s := &seat{
 		board: b, computer: e.ID, org: e.Org.ID, person: e.Person.ID, left: make(chan struct{}),
-		work: map[string]*TeamWorkspace{}, told: map[string]chan bool{}, news: make(notice, 1), keys: make(notice, 1),
+		work: map[string]*TeamWorkspace{}, told: map[string]chan bool{}, news: make(notice, 1), keys: make(notice, 1), rules: make(notice, 1),
 	}
 	b.change(func() {
 		b.seats[e.ID] = s

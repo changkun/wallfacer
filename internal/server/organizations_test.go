@@ -111,7 +111,7 @@ func TestRoutes_RefuseABodyThatIsNone(t *testing.T) {
 	ada, _, org := w.found(t)
 	for _, call := range []string{
 		"PATCH /api/me", "PUT /api/me/organization", "POST /api/me/identities", "POST /api/connect/x", "POST /api/o",
-		"PATCH /api/o/{org}", "PATCH /api/o/{org}/members/{person}", "PUT /api/o/{org}/shipping", "POST /api/edge/join", "POST /api/edge/token",
+		"PATCH /api/o/{org}", "PATCH /api/o/{org}/members/{person}", "PUT /api/o/{org}/shipping", "PUT /api/o/{org}/rules", "POST /api/edge/join", "POST /api/edge/token",
 	} {
 		method, path, _ := strings.Cut(call, " ")
 		ada.ask(method, fill(path, org), "no object").refused(http.StatusBadRequest, "invalid_body")
@@ -139,6 +139,8 @@ func TestRoutes_AnswerNobodyOutside(t *testing.T) {
 		switch {
 		case strings.Contains(path, "/boards"):
 			body = struct{}{}
+		case strings.HasSuffix(path, "/rules"):
+			body = RulesChange{}
 		case method == "PUT":
 			body = shipchoice.OfOrganization{}
 		case method == "PATCH" && strings.Contains(path, "{person}"):

@@ -10,6 +10,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/server/tables"
 	"latere.ai/x/wallfacer/internal/server/tables/tablestest"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
@@ -116,6 +117,14 @@ func TestTheStorageGoesAway(t *testing.T) {
 		"Shipping":           func(ctx context.Context, s *scene) error { _, _, err := s.Shipping(ctx, s.bob.ID, s.org); return err },
 		"SetShipping": func(ctx context.Context, s *scene) error {
 			return s.SetShipping(ctx, s.ada.ID, s.org, &shipchoice.Shipping{Land: shipchoice.LandPush, Release: shipchoice.ReleaseNone})
+		},
+		"Rules": func(ctx context.Context, s *scene) error { _, err := s.Rules(ctx, s.bob.ID, s.org); return err },
+		"SetRules": func(ctx context.Context, s *scene) error {
+			return s.SetRules(ctx, s.ada.ID, s.org, 0, rules.Rules{Land: rules.ByPull})
+		},
+		"Computers": func(ctx context.Context, s *scene) error { _, err := s.Computers(ctx, s.ada.ID, s.org); return err },
+		"Report": func(ctx context.Context, s *scene) error {
+			return s.Report(ctx, Edge{ID: s.computer}, rules.Report{Number: 1, Version: "v0.9.0"})
 		},
 		"Invite":      func(ctx context.Context, s *scene) error { _, _, err := s.Invite(ctx, s.ada.ID, s.org); return err },
 		"Invitations": func(ctx context.Context, s *scene) error { _, err := s.Invitations(ctx, s.ada.ID, s.org); return err },

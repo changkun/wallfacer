@@ -9,7 +9,7 @@ import (
 	"latere.ai/x/wallfacer/internal/server/tables"
 )
 
-// The tables. Each column is text or a time.
+// The tables. Each column is text, a number or a time.
 var (
 	people        = tables.Table[Person]{Name: "people"}
 	identities    = tables.Table[Identity]{Name: "identities"}
@@ -20,6 +20,7 @@ var (
 	edges         = tables.Table[edge]{Name: "edges"}
 	joins         = tables.Table[join]{Name: "edge_joins"}
 	practices     = tables.Table[practice]{Name: "organization_shipping"}
+	requirements  = tables.Table[requirement]{Name: "organization_rules"}
 )
 
 // A tx is what a view or a change of the directory works with.

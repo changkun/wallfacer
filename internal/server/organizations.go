@@ -77,7 +77,12 @@ func (s *Server) changeRole(w http.ResponseWriter, r *http.Request, who director
 		failRole.Answer(w, r, nil)
 		return
 	}
-	done(w, r, s.dir.SetRole(r.Context(), who.ID, r.PathValue("org"), r.PathValue("person"), patch.Role))
+	org := r.PathValue("org")
+	err := s.dir.SetRole(r.Context(), who.ID, org, r.PathValue("person"), patch.Role)
+	if err == nil {
+		s.haveRulesAsked(r.Context(), who.ID, org) // some of them are for owners
+	}
+	done(w, r, err)
 }
 
 // removeMember takes somebody out of an organization, or lets the person who

@@ -16,6 +16,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/server/directory"
 	"latere.ai/x/wallfacer/internal/teamboard"
 )
@@ -29,6 +30,7 @@ type seat struct {
 	reads       []string                  // the repositories that the person can read
 
 	news, keys notice // for the boards that the team shares, see teamboard.Notice
+	rules      notice // for what the organization requires
 
 	send func(frame any) error // nil until the computer can be reached
 	told map[string]chan bool  // the remarks that it has not answered yet, by their ID
@@ -65,6 +67,8 @@ func (s *seat) passNotices(send func(frame any) error) {
 			about.Type = teamboard.FrameNews
 		case <-s.keys:
 			about.Type = teamboard.FrameKeys
+		case <-s.rules:
+			about.Type = rules.FrameRules
 		}
 		if send(about) != nil {
 			return

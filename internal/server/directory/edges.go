@@ -30,6 +30,8 @@ type Edge struct {
 	Org     Organization
 	Created time.Time
 	Seen    time.Time // when it last connected, to the hour
+	Holds   int64     // the number of the rules that it has, see [Directory.Report]
+	Version string    // of its Wallfacer, empty until it has asked for the rules
 }
 
 type edge struct {
@@ -40,6 +42,8 @@ type edge struct {
 	Name    string    `db:"name"`
 	Created time.Time `db:"created"`
 	Seen    time.Time `db:"seen"`
+	Holds   int64     `db:"rules_number"`
+	Version string    `db:"version"`
 }
 
 // A join is an edge that waits. Person and Org are empty until somebody
@@ -248,7 +252,7 @@ func (t tx) describeEdge(ctx context.Context, e edge) (Edge, error) {
 	if err != nil {
 		return Edge{}, err
 	}
-	return Edge{ID: e.ID, Name: e.Name, Person: person, Org: org, Created: e.Created, Seen: e.Seen}, nil
+	return Edge{ID: e.ID, Name: e.Name, Person: person, Org: org, Created: e.Created, Seen: e.Seen, Holds: e.Holds, Version: e.Version}, nil
 }
 
 // codeLetters are those that cannot be taken for a digit or for each other, and

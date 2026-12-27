@@ -118,6 +118,8 @@ func (s *Server) routes() map[string]http.HandlerFunc {
 		"DELETE /api/o/{org}/members/{person}": s.person(s.removeMember),
 		"GET /api/o/{org}/shipping":            s.person(s.showShipping),
 		"PUT /api/o/{org}/shipping":            s.person(s.changeShipping),
+		"GET /api/o/{org}/rules":               s.person(s.showRules),
+		"PUT /api/o/{org}/rules":               s.person(s.changeRules),
 		"GET /api/o/{org}/invitations":         s.person(s.listInvitations),
 		"POST /api/o/{org}/invitations":        s.person(s.invite),
 		"DELETE /api/o/{org}/invitations/{id}": s.person(s.withdrawInvitation),
@@ -126,6 +128,7 @@ func (s *Server) routes() map[string]http.HandlerFunc {
 		"POST /api/edge/token":   s.fetchToken,
 		"GET /api/edge":          s.showEdge,
 		"GET /api/edge/shipping": s.showShippingToEdge,
+		"PUT /api/edge/rules":    s.giveRules,
 		"DELETE /api/edge":       s.leaveAsEdge,
 	}
 }
