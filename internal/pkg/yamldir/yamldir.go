@@ -107,7 +107,7 @@ func (k Kind[T]) files(dir string) ([]string, error) {
 }
 
 func (k Kind[T]) read(path string) (entry[T], error) {
-	body, err := os.ReadFile(path)
+	body, err := wholefile.Read(path)
 	if err != nil {
 		return entry[T]{}, err
 	}

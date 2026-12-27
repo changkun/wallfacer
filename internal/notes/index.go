@@ -6,7 +6,6 @@ package notes
 import (
 	"cmp"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -126,7 +125,7 @@ func (f Folder) writeIndex(notes []Note) { f.writeList(IndexFile, notes) }
 // saved without it, so it is no reason for a change to fail.
 func (f Folder) writeList(name string, notes []Note) {
 	path := filepath.Join(f.dir, name)
-	old, err := os.ReadFile(path)
+	old, err := wholefile.Read(path)
 	if len(notes) == 0 && err != nil {
 		return
 	}

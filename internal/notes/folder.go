@@ -306,7 +306,7 @@ func (f Folder) dateOf(id string) time.Time {
 
 // load returns the content of a file of a note, which is empty when there is none.
 func (f Folder) load(id, file string) (string, error) {
-	data, err := os.ReadFile(filepath.Join(f.dir, id, file))
+	data, err := wholefile.Read(filepath.Join(f.dir, id, file))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return "", fmt.Errorf("read %s of the note %s: %w", file, id, err)
 	}

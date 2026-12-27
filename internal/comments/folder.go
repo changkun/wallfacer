@@ -139,7 +139,7 @@ var changing sync.Mutex
 
 func (f Folder) read() (kept, error) {
 	var k kept
-	data, err := os.ReadFile(filepath.Join(f.dir, file))
+	data, err := wholefile.Read(filepath.Join(f.dir, file))
 	if errors.Is(err, fs.ErrNotExist) {
 		return k, nil
 	}

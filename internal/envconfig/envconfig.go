@@ -12,6 +12,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/dotenv"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -456,7 +457,7 @@ type Retired struct {
 
 // ReadRetired returns the settings of an env file that have moved.
 func ReadRetired(path string) (Retired, error) {
-	raw, err := os.ReadFile(path)
+	raw, err := wholefile.Read(path)
 	if err != nil {
 		return Retired{}, fmt.Errorf("read env file: %w", err)
 	}
@@ -490,7 +491,7 @@ func (r Retired) Remove(path string) error {
 func updateFile(path string, updates map[string]*string) error {
 	envMu.Lock()
 	defer envMu.Unlock()
-	raw, err := os.ReadFile(path)
+	raw, err := wholefile.Read(path)
 	if err != nil {
 		return fmt.Errorf("read env file: %w", err)
 	}

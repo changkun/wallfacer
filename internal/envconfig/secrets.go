@@ -92,7 +92,7 @@ func resolveSecrets(values map[string]string) error {
 func readConfigFile(path string) ([]byte, map[string]string, error) {
 	envMu.RLock()
 	defer envMu.RUnlock()
-	raw, err := os.ReadFile(path)
+	raw, err := wholefile.Read(path)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -185,7 +185,7 @@ func updateSecrets(path string, raw []byte, updates map[string]*string, clone bo
 func CloneForTest(source, destination string) error {
 	envMu.Lock()
 	defer envMu.Unlock()
-	raw, err := os.ReadFile(source)
+	raw, err := wholefile.Read(source)
 	if err != nil {
 		return err
 	}
@@ -197,7 +197,7 @@ func CloneForTest(source, destination string) error {
 func RemoveTestFile(path string) {
 	envMu.Lock()
 	defer envMu.Unlock()
-	if raw, err := os.ReadFile(path); err == nil {
+	if raw, err := wholefile.Read(path); err == nil {
 		values := rawValues(raw)
 		if values[secretModeKey] == "keyring" {
 			_ = keyring.Delete(secretService, values[secretBundleKey])

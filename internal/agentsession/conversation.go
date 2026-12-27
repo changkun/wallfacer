@@ -277,7 +277,7 @@ func (s *ConversationStore) LoadSession() (ResumeInfo, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	data, err := os.ReadFile(filepath.Join(s.dir, sessionFile))
+	data, err := wholefile.Read(filepath.Join(s.dir, sessionFile))
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return ResumeInfo{}, nil

@@ -93,7 +93,7 @@ func NewThreadManager(root string) (*Manager, error) {
 // the single-thread layout, or creates a fresh manifest with one thread.
 func (m *Manager) loadOrMigrate() error {
 	manifestPath := filepath.Join(m.root, threadsManifestFile)
-	data, err := os.ReadFile(manifestPath)
+	data, err := wholefile.Read(manifestPath)
 	switch {
 	case err == nil:
 		if err := json.Unmarshal(data, &m.manifest, jsonopt.Read); err != nil {
@@ -169,7 +169,7 @@ func (m *Manager) removeLegacyFiles() {
 }
 
 func (m *Manager) loadActive() error {
-	data, err := os.ReadFile(filepath.Join(m.root, activeThreadJSON))
+	data, err := wholefile.Read(filepath.Join(m.root, activeThreadJSON))
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil

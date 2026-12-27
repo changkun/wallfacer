@@ -20,7 +20,7 @@ const outcomeHeading = "## Outcome"
 // the next "## " heading or end of file) is replaced; otherwise the section is
 // appended. The write is atomic.
 func SetOutcome(path, outcomeBody string) error {
-	data, err := os.ReadFile(path)
+	data, err := wholefile.Read(path)
 	if err != nil {
 		return fmt.Errorf("read spec %s: %w", path, err)
 	}

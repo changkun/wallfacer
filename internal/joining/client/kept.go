@@ -47,7 +47,7 @@ func In(envFile string) Kept {
 
 // Membership returns the server that this computer has joined, or none.
 func (k Kept) Membership() (m Membership, joined bool, err error) {
-	text, err := os.ReadFile(k.path)
+	text, err := wholefile.Read(k.path)
 	if errors.Is(err, os.ErrNotExist) {
 		return Membership{}, false, nil
 	}

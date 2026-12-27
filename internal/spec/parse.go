@@ -6,10 +6,11 @@ package spec
 import (
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // ErrMissingFrontmatter is returned by [ParseBytes]/[ParseFile] when a file
@@ -21,7 +22,7 @@ var ErrMissingFrontmatter = errors.New("missing frontmatter: file must start wit
 // ParseFile reads a spec file from disk and parses its YAML frontmatter
 // and markdown body. The path is stored on the returned Spec as-is.
 func ParseFile(path string) (*Spec, error) {
-	data, err := os.ReadFile(path)
+	data, err := wholefile.Read(path)
 	if err != nil {
 		return nil, fmt.Errorf("read spec %s: %w", path, err)
 	}

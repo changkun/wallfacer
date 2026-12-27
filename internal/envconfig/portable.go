@@ -5,8 +5,9 @@ package envconfig
 
 import (
 	"net/url"
-	"os"
 	"slices"
+
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // Portable returns the settings of an env file that can be given away: those that this
@@ -15,7 +16,7 @@ import (
 func Portable(path string) ([]byte, error) {
 	envMu.RLock()
 	defer envMu.RUnlock()
-	raw, err := os.ReadFile(path)
+	raw, err := wholefile.Read(path)
 	if err != nil {
 		return nil, err
 	}

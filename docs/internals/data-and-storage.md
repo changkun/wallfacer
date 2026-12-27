@@ -112,7 +112,7 @@ Two records are part of `task.json`. A `RetryRecord` keeps the prompt, the statu
 
 - **A change is on disk before anyone sees it.** `mutateTask` copies the task, lets the caller change the copy, and saves the copy. Only then does the copy replace the task in memory. When the change or the save fails, nothing has changed.
 - **Readers get copies.** `GetTask`, `ListTasks` and the others return deep copies, so a caller cannot change the store by accident. `scripts/gen-clone.go` writes the copying function. Run `go generate ./internal/store` after you change a field.
-- **A file is replaced as a whole.** The new content goes to a temporary file in the same directory, which is then renamed (`internal/pkg/wholefile`). A crash leaves the earlier version intact. Windows does not replace a file that somebody reads at the moment, so there it is tried again for up to five seconds.
+- **A file is replaced as a whole.** The new content goes to a temporary file in the same directory, which is then renamed (`internal/pkg/wholefile`). A crash leaves the earlier version intact. Windows does not replace a file that somebody reads at the moment, and nobody can read one while it is replaced. So there both are tried again for up to five seconds, which is why such a file is read with `wholefile.Read`.
 - **One lock guards everything.** `Store.mu` is a read-write lock. A function given to `mutateTask` runs under it and must not call the store.
 - **Indexes follow the task.** The list of tasks by status and the search text are updated in the same step as the task (`applyLocked`).
 

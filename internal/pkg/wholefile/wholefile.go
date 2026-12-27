@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: MIT
 
 // Package wholefile replaces files as a whole, so that nobody reads one that is half written,
-// also on Windows, where a file that somebody reads at the moment cannot be replaced.
+// also on Windows, where a file that somebody reads at the moment cannot be replaced, and one
+// that is being replaced cannot be read.
 package wholefile
 
 import (
 	"io/fs"
+	"os"
 
 	"latere.ai/x/pkg/atomicfile"
 )
@@ -24,6 +26,11 @@ func WriteJSON(file string, v any, mode fs.FileMode) error {
 // WriteSync writes a file that is there after a crash of the computer as well. It takes longer.
 func WriteSync(file string, content []byte, mode fs.FileMode) error {
 	return whenFree(func() error { return atomicfile.WriteSync(file, content, mode) })
+}
+
+// Read returns what is in a file that somebody replaces with this package.
+func Read(file string) ([]byte, error) {
+	return WhenFree(nil, func() ([]byte, error) { return os.ReadFile(file) })
 }
 
 func whenFree(write func() error) error {

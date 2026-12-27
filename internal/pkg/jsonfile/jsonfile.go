@@ -40,7 +40,7 @@ func (k *Kept[T]) load() error {
 	if k.read {
 		return nil
 	}
-	raw, err := os.ReadFile(k.Path)
+	raw, err := wholefile.Read(k.Path)
 	if errors.Is(err, os.ErrNotExist) {
 		k.read = true
 		return nil

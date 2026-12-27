@@ -127,7 +127,7 @@ func (m *Manager) render(embeddedName string, data any) string {
 	if m.userDir != "" {
 		if apiName, ok := embeddedToAPI[embeddedName]; ok {
 			overridePath := filepath.Join(m.userDir, apiName+".tmpl")
-			if content, err := os.ReadFile(overridePath); err == nil {
+			if content, err := wholefile.Read(overridePath); err == nil {
 				out, execErr := executeOverride(embeddedName, content, data)
 				if execErr != nil {
 					logger.Prompts.Warn("prompt override execution failed, using default",
@@ -175,7 +175,7 @@ func (m *Manager) Content(apiName string) (content string, hasOverride bool, err
 	}
 	if m.userDir != "" {
 		overridePath := filepath.Join(m.userDir, apiName+".tmpl")
-		raw, readErr := os.ReadFile(overridePath)
+		raw, readErr := wholefile.Read(overridePath)
 		if readErr == nil {
 			return string(raw), true, nil
 		}

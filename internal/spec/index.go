@@ -5,12 +5,15 @@ package spec
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 )
 
 // Index describes a workspace's top-level spec roadmap file
@@ -105,13 +108,11 @@ func ResolveIndex(workspaces []string) (*Index, error) {
 // the text of the first "# heading" line (trimmed). Returns fallback
 // when the file has no H1 within the scan window.
 func readFirstH1(path, fallback string) (string, error) {
-	f, err := os.Open(path)
+	data, err := wholefile.Read(path)
 	if err != nil {
 		return "", err
 	}
-	defer func() { _ = f.Close() }()
-
-	sc := bufio.NewScanner(f)
+	sc := bufio.NewScanner(bytes.NewReader(data))
 	for i := 0; sc.Scan() && i < indexTitleScanMax; i++ {
 		line := strings.TrimRight(sc.Text(), "\r\n")
 		if title, ok := strings.CutPrefix(line, "# "); ok {

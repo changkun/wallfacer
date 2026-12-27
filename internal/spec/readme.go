@@ -159,7 +159,7 @@ func EnsureReadme(workspace string, newSpec Meta) error {
 	}
 	readmePath := filepath.Join(workspace, "specs", "README.md")
 
-	existing, err := os.ReadFile(readmePath)
+	existing, err := wholefile.Read(readmePath)
 	if err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("read %s: %w", readmePath, err)
 	}

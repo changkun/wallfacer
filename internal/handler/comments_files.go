@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
@@ -84,7 +85,7 @@ func (b *Board) textOf(t comments.Thread) (text string, below int) {
 	if err != nil || !info.Mode().IsRegular() || info.Size() > constants.ExplorerMaxFileSize {
 		return "", 0
 	}
-	data, err := os.ReadFile(file.real)
+	data, err := wholefile.Read(file.real)
 	if err != nil {
 		return "", 0
 	}

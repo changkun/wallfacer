@@ -27,7 +27,7 @@ var ErrAlreadyHasFrontmatter = errors.New("file already has frontmatter")
 // the current time. Returns [ErrAlreadyHasFrontmatter] when the file already has
 // a frontmatter block. The write is atomic (temp file + rename).
 func InjectFrontmatter(path string, opts ScaffoldOptions) error {
-	data, err := os.ReadFile(path)
+	data, err := wholefile.Read(path)
 	if err != nil {
 		return fmt.Errorf("read spec %s: %w", path, err)
 	}
@@ -87,7 +87,7 @@ func UpdateFrontmatter(path string, updates map[string]any) error {
 		return nil
 	}
 
-	data, err := os.ReadFile(path)
+	data, err := wholefile.Read(path)
 	if err != nil {
 		return fmt.Errorf("read spec %s: %w", path, err)
 	}
@@ -246,7 +246,7 @@ func UpdateAll(edits []Edit) (undo func() error, err error) {
 		if err != nil {
 			return nil, errors.Join(err, undo())
 		}
-		data, err := os.ReadFile(e.Path)
+		data, err := wholefile.Read(e.Path)
 		if err != nil {
 			return nil, errors.Join(err, undo())
 		}

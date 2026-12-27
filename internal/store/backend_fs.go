@@ -66,7 +66,7 @@ func (b *FilesystemBackend) LoadAll() ([]*Task, error) {
 		}
 
 		taskPath := filepath.Join(b.dir, entry.Name(), "task.json")
-		raw, err := os.ReadFile(taskPath)
+		raw, err := wholefile.Read(taskPath)
 		if err != nil {
 			// A UUID directory without task.json is an incomplete task, not
 			// corruption: Init creates the dir (and traces/) before SaveTask
@@ -172,7 +172,7 @@ func (b *FilesystemBackend) LoadEvents(taskID uuid.UUID) ([]TaskEvent, int64, er
 		if !ok || int64(traceFile.seq) <= compactMaxID {
 			continue
 		}
-		raw, err := os.ReadFile(filepath.Join(tracesDir, te.Name()))
+		raw, err := wholefile.Read(filepath.Join(tracesDir, te.Name()))
 		if err != nil {
 			logger.Store.Warn("skipping trace", "task", dirName, "trace", te.Name(), "error", err)
 			continue
@@ -265,7 +265,7 @@ func (b *FilesystemBackend) SaveBlob(taskID uuid.UUID, key string, data []byte) 
 // ReadBlob reads named data from the task's directory.
 func (b *FilesystemBackend) ReadBlob(taskID uuid.UUID, key string) ([]byte, error) {
 	path := filepath.Join(b.dir, taskID.String(), key)
-	return os.ReadFile(path)
+	return wholefile.Read(path)
 }
 
 // DeleteBlob removes named data from the task's directory.

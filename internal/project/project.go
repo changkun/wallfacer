@@ -83,7 +83,7 @@ func (f Folder) List() ([]Project, error) {
 	var kept struct {
 		Projects []Project `json:"projects"`
 	}
-	data, err := os.ReadFile(filepath.Join(f.dir, file))
+	data, err := wholefile.Read(filepath.Join(f.dir, file))
 	if err == nil {
 		err = json.Unmarshal(data, &kept, jsonopt.Read)
 	}

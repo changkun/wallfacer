@@ -98,7 +98,7 @@ func (s Secret) Delete() error {
 type secretFile string
 
 func (f secretFile) load() (string, error) {
-	value, err := os.ReadFile(string(f))
+	value, err := wholefile.Read(string(f))
 	if errors.Is(err, os.ErrNotExist) {
 		return "", nil
 	}

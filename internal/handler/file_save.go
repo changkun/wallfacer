@@ -53,7 +53,7 @@ func saveFile(path string, data []byte, startedFrom string) error {
 	if err == nil {
 		perm = info.Mode().Perm()
 	}
-	old, err := os.ReadFile(path)
+	old, err := wholefile.Read(path)
 	switch {
 	case err != nil && !errors.Is(err, fs.ErrNotExist):
 		return err

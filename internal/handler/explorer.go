@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/pkg/sanitize"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/pkg/wholefile"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -230,7 +231,7 @@ func (b *Board) ExplorerReadFile(w http.ResponseWriter, r *http.Request) {
 		failWith(w, r, failFileTooLarge, nil, map[string]any{"size": info.Size(), "max": constants.ExplorerMaxFileSize})
 		return
 	}
-	data, err := os.ReadFile(path.real)
+	data, err := wholefile.Read(path.real)
 	if err != nil {
 		unreadable(err).answer(w, r)
 		return

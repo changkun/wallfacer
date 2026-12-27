@@ -58,7 +58,7 @@ func Open(dir string, joined func() string) (*Book, error) {
 
 func readHeld(path string) (held, error) {
 	var h held
-	text, err := os.ReadFile(path)
+	text, err := wholefile.Read(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return h, nil
 	}

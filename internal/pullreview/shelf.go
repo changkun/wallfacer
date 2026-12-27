@@ -82,7 +82,7 @@ func (s Shelf) Get(p Pull) (*Reading, error) {
 }
 
 func read(file string) (*Reading, error) {
-	text, err := os.ReadFile(file)
+	text, err := wholefile.Read(file)
 	if err != nil {
 		return nil, err
 	}

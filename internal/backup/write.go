@@ -152,7 +152,7 @@ func (w *packer) settings(names []string, now time.Time) error {
 		return nil
 	}
 	dir := filepath.Dir(w.place.EnvFile)
-	server, err := os.ReadFile(filepath.Join(dir, serverName))
+	server, err := wholefile.Read(filepath.Join(dir, serverName))
 	if err == nil {
 		err = w.content(serverName, server, now, 0o600)
 	}

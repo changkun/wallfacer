@@ -59,7 +59,7 @@ var ErrNotWaiting = errors.New("message: it does not wait any more")
 // loadWaiting reads the messages that waited when the workspace was closed. One
 // that is in its chat already was given to the agent just before.
 func (m *Manager) loadWaiting() error {
-	data, err := os.ReadFile(filepath.Join(m.root, waitingFile))
+	data, err := wholefile.Read(filepath.Join(m.root, waitingFile))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}

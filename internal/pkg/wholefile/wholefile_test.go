@@ -4,8 +4,11 @@
 package wholefile
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 )
@@ -39,6 +42,42 @@ func TestWrite_WhileSomebodyReads(t *testing.T) {
 				t.Errorf("the file has %q, %v", text, err)
 			}
 		})
+	}
+}
+
+// Whoever reads a file gets what was in it before or what is in it now, and nothing else.
+func TestRead_WhileSomebodyWrites(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "kept.json")
+	if err := Write(file, []byte("a"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	written := make(chan struct{})
+	var all sync.WaitGroup
+	for range 4 {
+		all.Go(func() {
+			for {
+				if text, err := Read(file); err != nil || string(text) != "a" && string(text) != "b" {
+					t.Errorf("the file has %q, %v", text, err)
+					return
+				}
+				select {
+				case <-written:
+					return
+				default:
+				}
+			}
+		})
+	}
+	for n := range 200 {
+		if err := Write(file, []byte("ab"[n%2:n%2+1]), 0o600); err != nil {
+			t.Error(err)
+			break
+		}
+	}
+	close(written)
+	all.Wait()
+	if _, err := Read(file + "x"); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a file that is not there: %v", err)
 	}
 }
 

@@ -191,9 +191,9 @@ func LoadGroups(configDir string) ([]Workspace, error) {
 func readGroups(configDir string) ([]byte, error) {
 	fileMu.RLock()
 	defer fileMu.RUnlock()
-	raw, err := os.ReadFile(workspacesFilePath(configDir))
+	raw, err := wholefile.Read(workspacesFilePath(configDir))
 	if errors.Is(err, os.ErrNotExist) {
-		return os.ReadFile(legacyGroupsFilePath(configDir))
+		return wholefile.Read(legacyGroupsFilePath(configDir))
 	}
 	return raw, err
 }

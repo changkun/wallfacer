@@ -67,7 +67,7 @@ type ledger struct {
 
 func readLedger(path string) (ledger, error) {
 	var l ledger
-	text, err := os.ReadFile(path)
+	text, err := wholefile.Read(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return l, nil
 	}
