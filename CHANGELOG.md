@@ -272,6 +272,23 @@ committed: the commit log already holds that.
 - API: `POST …/attachments?name=` keeps a file until it is sent. The requests that create or
   change a task or a routine, and those that send a message, take the IDs in `files`.
 
+### Projects
+
+- **A workspace can have projects**, one for each goal. The board, the plan, the chat and the
+  notes show one of them or all. **New project…** is in the menu of workspaces. If you make
+  none, nothing changes.
+
+- **The agents of a project know what belongs to it**: what should come out of it, its tasks,
+  specs and notes. Of the other projects they read only which tasks are open. They can still
+  write to these, and are told when both change the same file.
+
+- What comes from a chat, a note, a spec or a routine is in the same project. A task, a chat, a
+  note or a spec can be moved to another one, where it is open.
+
+- API: `GET` and `POST …/projects`, `PATCH …/projects/{project}` and
+  `POST …/projects/{project}/work`. Tasks, routines, chats and notes have `project`, and
+  `GET …/tasks?archived=true` takes it. The stream of tasks has the event `projects`.
+
 ### A plainer console
 
 - **Every screen says less.** Sentences that repeated a title or explained the design are gone,

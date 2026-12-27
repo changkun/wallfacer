@@ -1,6 +1,6 @@
 ---
 title: "Organizations, Workspaces, Projects and Roles"
-status: drafted
+status: validated
 depends_on:
   - specs/cloud/local-edge-and-server.md
   - specs/cloud/local-edge-and-server/shared-board.md
@@ -113,12 +113,15 @@ A new spec that a chat writes belongs to the project of the chat, unless it is b
 ### On the screen
 
 - The bar over a page shows the project between the workspace and the page, with a menu: all projects, each one, **New
-  project…** and **Edit project…**. It is there with two projects or more, and only on the pages that it changes:
-  Board, Plan, Chat and Notes. The others are about the workspace.
-- With one project, **New project…** is in the menu of workspaces and in the command palette.
+  project…** and **Edit this project…**. It is there with two projects or more, and only on the pages that it changes:
+  Board, Plan, Chat and Notes. The others are about the workspace. In a narrow window it is above the columns of the
+  board, because the controls of the board need the bar.
+- **New project…** is also in the menu of workspaces and in the command palette, which is where the first one comes from.
 - The view is remembered for each workspace in the browser. A link to a task, a chat or a note opens it whatever
   the view is.
-- In the view of all projects, a card, a chat and a note name theirs in grey.
+- In the view of all projects, a card, a routine and a note name theirs in grey, unless it is the first one. A chat
+  names it beside its title, where it can also be moved.
+- Counts, notices and what is at work are those of the workspace, whatever the view is.
 - **A project with open tasks is not closed.** The refusal says how many there are.
 
 ### What agents know of each other
@@ -182,12 +185,12 @@ rules hold follows from the workspace, as it does today.
 
 ## Steps
 
-1. Projects on one computer: made, renamed, closed; tasks, chats, notes and routines belong to one.
-2. What agents are told follows the project.
-3. Specs belong to a project.
+1. **Done.** Projects on one computer: made, renamed, closed; tasks, chats, notes and routines belong to one.
+2. **Done.** What agents are told follows the project.
+3. **Done.** Specs belong to a project.
 4. A shared board becomes a shared workspace: its projects, and its [notes and files](shared-notes-and-files.md), are on
    the server.
-5. One function for all rights, with the table above as its test.
+5. A project has a lead, once a workspace has more than one person. One function for all rights, with the table above as its test.
 6. Several organizations on a computer.
 
 ## Tests
