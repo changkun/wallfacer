@@ -27,6 +27,13 @@ const card = (title: string) => [...document.querySelectorAll('article')].find((
 /** What a card says below its title. */
 const facts = (title: string) => [...card(title).querySelectorAll('li, .task-card__foot > *')].map(wordsOf);
 const buttons = (within: ParentNode) => [...within.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? wordsOf(b));
+/** Drags a task of the backlog to another place, as the list says it when the mouse lets go. */
+async function drag(title: string, newIndex: number) {
+  const { __vueParentComponent: list } = column('Backlog').querySelector('.team-columns__list') as unknown as { __vueParentComponent: { props: { modelValue: BoardTask[] }; emit: (name: string, value: unknown) => void } };
+  const oldIndex = titles('Backlog').indexOf(title);
+  list.emit('change', { moved: { element: list.props.modelValue[oldIndex], oldIndex, newIndex } });
+  await settle();
+}
 const dialogs = () => [...document.querySelectorAll('[role="dialog"]')];
 /** The question over the page, or else what is open. */
 const dialog = () => document.querySelector('[role="alertdialog"]') ?? dialogs().at(-1)!;
@@ -78,6 +85,19 @@ describe('the columns', () => {
     // The last one of Bo goes, and with it the choice.
     await says(aView([aBoardTask('his', { gone: true })], { whole: false, people: [aPerson('ada')] }));
     expect(titles('Backlog')).toEqual(['free', 'mine']);
+  });
+
+  it('take the order that a person drags the backlog into, and give it back when the server refuses it', async () => {
+    const { sent } = await openBoard(aView([aBoardTask('a', { position: 1 }), aBoardTask('b', { position: 2, owner: 'bo' }), aBoardTask('c', { position: 3 })]),
+      { 'POST /api/o/acme/boards/app/tasks/c/move': null, 'POST /api/o/acme/boards/app/tasks/a/move': new Refusal(503, 'The server cannot do this now.') });
+    await drag('c', 0);
+    expect(titles('Backlog')).toEqual(['c', 'a', 'b']);
+    await says(aView([aBoardTask('c', { position: 0.5 })], { whole: false, revision: 2 }));
+    await drag('a', 0);
+    expect(sent('POST /api/o/acme/boards/app/tasks/c/move')).toEqual([{ after: '' }]);
+    expect(sent('POST /api/o/acme/boards/app/tasks/a/move')).toEqual([{ after: '' }]);
+    expect(alerts()).toEqual(['The task was not moved. The server cannot do this now.']);
+    expect(titles('Backlog')).toEqual(['c', 'a', 'b']);
   });
 });
 
