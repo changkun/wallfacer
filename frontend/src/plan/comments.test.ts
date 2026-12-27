@@ -158,7 +158,7 @@ describe('a thread', () => {
     answers[POST] = new Refusal(502, 'The comment server does not answer.');
     await press(/^Person 1/);
     await write('My answer');
-    expect(alerts()[0]).toBe('This was not sent. The comment server does not answer.');
+    expect(alerts()[0]).toBe('This was not saved. The comment server does not answer.');
     expect(textIn(field('Answer', card()))).toBe('My answer');
   });
   it('is resolved, and comes back when resolved ones are shown', async () => {

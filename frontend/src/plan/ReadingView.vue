@@ -4,6 +4,7 @@
 // button over it.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import CommentForm from '../comments/CommentForm.vue';
 import { renderDocument, renderMarkdown } from '../lib/markdown';
 import { enhanceMermaid } from '../lib/mermaidRender';
 import { getStored, setStored } from '../lib/storage';
@@ -12,7 +13,6 @@ import AppDialog from '../ui/AppDialog.vue';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
 import AppSwitch from '../ui/AppSwitch.vue';
-import CommentForm from './CommentForm.vue';
 import CommentMargin from './CommentMargin.vue';
 import { useCommentStore } from './comments';
 import ContentsList from './ContentsList.vue';
@@ -160,14 +160,14 @@ const send = (text: string) => comments.create(props.path!, text, writing.value!
       <template v-else-if="body">
         <p v-if="!threads.length && !writing" class="reading__none">Select some text to comment on it.</p>
         <CommentMargin :root="body" :threads="threads" :open="shown" :writing-at="writing?.from" @toggle="toggle">
-          <div class="reading__write"><blockquote>{{ writing?.text }}</blockquote><CommentForm label="Write a comment" cancellable :send="send" @close="stopWriting" /></div>
+          <div class="reading__write"><blockquote>{{ writing?.text }}</blockquote><CommentForm label="Write a comment" undo="Cancel" :send="send" @sent="stopWriting" @undo="stopWriting" /></div>
         </CommentMargin>
       </template>
     </aside>
 
     <AppDialog v-if="commentable" :open="commentsOpen && !wide" title="Comments" @close="commentsOpen = false; stopWriting()">
       <div class="reading__list">
-        <div v-if="writing" class="reading__write"><blockquote>{{ writing.text }}</blockquote><CommentForm label="Write a comment" cancellable :send="send" @close="stopWriting" /></div>
+        <div v-if="writing" class="reading__write"><blockquote>{{ writing.text }}</blockquote><CommentForm label="Write a comment" undo="Cancel" :send="send" @sent="stopWriting" @undo="stopWriting" /></div>
         <p v-else-if="!threads.length" class="reading__none">Select some text to comment on it.</p>
         <AppSwitch :on="resolvedToo" label="Show resolved comments" @change="resolvedToo = $event" />
         <ThreadCard v-for="t in threads" :key="t.id" :thread="t" :open="shown === t.id" @toggle="toggle(t.id)" />

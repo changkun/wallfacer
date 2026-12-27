@@ -1,15 +1,15 @@
 <script setup lang="ts">
 // A thread of comments: closed, who started it and how it starts; open, all of
 // it, with an answer to write.
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import type { SpecCommentThread } from '../api/types';
+import CommentForm from '../comments/CommentForm.vue';
 import { ago, dateTime } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
 import PersonMark from '../ui/PersonMark.vue';
-import CommentForm from './CommentForm.vue';
 import { useCommentStore } from './comments';
 import { conversation, initials, isResolved } from './threads';
 
@@ -24,6 +24,7 @@ const resolved = computed(() => isResolved(props.thread));
 
 const starter = computed(() => comments.authorOf(props.thread.author_sub));
 
+const answer = ref('');
 const settle = useAction(() => comments.file(props.thread, resolved.value ? 'reopen' : 'resolve'), {
   failed: 'The thread was not changed.',
 });
@@ -45,7 +46,7 @@ const settle = useAction(() => comments.file(props.thread, resolved.value ? 'reo
         <MarkdownText typed :text="comment.body" />
         <time :datetime="comment.created_at" :title="dateTime(comment.created_at, now)">{{ ago(comment.created_at, now) }}</time>
       </div>
-      <CommentForm label="Answer" :send="(text) => comments.reply(thread, text)">
+      <CommentForm v-model="answer" label="Answer" :send="(text) => comments.reply(thread, text)" @sent="answer = ''">
         <button type="button" class="btn quiet" :disabled="settle.busy()" @click="settle.run()">{{ resolved ? 'Open again' : 'Resolve' }}</button>
       </CommentForm>
     </template>
