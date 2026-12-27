@@ -246,6 +246,8 @@ func (c *Connector) connectOnce(ctx context.Context, access Access) bool {
 	c.authRejected.Store(false)
 	defer func() { _ = conn.Close(websocket.StatusNormalClosure, "bye") }()
 
+	conn.SetReadLimit(coordinator.LargestFrame)
+
 	connCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 

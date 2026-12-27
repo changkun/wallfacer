@@ -296,3 +296,24 @@ func TestConnectorFollowsTheLogin(t *testing.T) {
 		t.Errorf("what arrived before was forgotten %d times, want once", forgotten.Load()-forgot)
 	}
 }
+
+// The comments on a repository come as one frame, which can be far more than a frame is by
+// default allowed to have.
+func TestConnectorTakesALargeFrame(t *testing.T) {
+	url, reg := acceptHarness(t, "u_1", "org_1")
+	got := make(chan int, 1)
+	var calls atomic.Int32
+	runConnector(t, Config{
+		Access: signedInAt(url), OptedIn: func() bool { return true }, Manifest: manifestFor("inst_large"),
+		OnInbound: func(b []byte) { got <- len(b) }, OnConnect: func() { calls.Add(1) }, BaseBackoff: time.Millisecond,
+	})
+	waittest.For(t, 5*time.Second, func() bool { return connected(reg) == 1 })
+	body := strings.Repeat("a", 300<<10)
+	if err := reg.InstancesForRemote(testRemote)[0].Conn.Send(map[string]string{"type": "spec-comment", "body": body}); err != nil {
+		t.Fatal(err)
+	}
+	waittest.For(t, 5*time.Second, func() bool { return len(got) == 1 || calls.Load() > 1 })
+	if calls.Load() != 1 || len(got) != 1 || <-got < len(body) {
+		t.Fatalf("%d connections, want one that takes the frame", calls.Load())
+	}
+}

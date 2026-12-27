@@ -5,12 +5,14 @@ package coordinator
 
 import (
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/speccomment"
 )
 
@@ -252,9 +254,30 @@ func (s *CommentService) SyncTo(ctx context.Context, inst Instance) {
 		}
 		may := accessOf(inst.Principal, inst.Manifest, repo)
 		threads = slices.DeleteFunc(threads, func(t speccomment.Thread) bool { return !may.to(t) })
-		ev := speccomment.Event{Type: FrameSpecComment, Op: speccomment.OpSync, Repo: repo, Threads: threads, People: s.authors(ctx, threads...)}
-		if err := inst.Conn.Send(ev); err != nil {
-			s.log.DebugContext(ctx, "coordinator: comment sync send failed", "instance", inst.ID(), "err", err)
+		first := fitting(threads)
+		events := []speccomment.Event{{Op: speccomment.OpSync, Threads: threads[:first], People: s.authors(ctx, threads[:first]...)}}
+		for _, t := range threads[first:] { // each is added to what the instance has
+			events = append(events, speccomment.Event{Op: speccomment.OpCreate, Thread: &t, People: s.authors(ctx, t)})
+		}
+		for _, ev := range events {
+			ev.Type, ev.Repo = FrameSpecComment, repo
+			if err := inst.Conn.Send(ev); err != nil {
+				s.log.DebugContext(ctx, "coordinator: comment sync send failed", "instance", inst.ID(), "err", err)
+				break
+			}
 		}
 	}
+}
+
+// fitting returns how many of the threads go into one frame. Half of the largest one leaves
+// room for the names of their authors.
+func fitting(threads []speccomment.Thread) int {
+	size := 0
+	for i, t := range threads {
+		b, err := json.Marshal(t, jsonopt.Write)
+		if size += len(b); err != nil || size > LargestFrame/2 {
+			return i
+		}
+	}
+	return len(threads)
 }

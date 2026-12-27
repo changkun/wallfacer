@@ -5,10 +5,14 @@ package coordinator
 
 import (
 	"context"
+	"encoding/json/v2"
 	"errors"
+	"fmt"
+	"strings"
 	"sync"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/speccomment"
 	"latere.ai/x/wallfacer/internal/teamboard"
 )
@@ -344,5 +348,48 @@ func TestCommentSyncOnJoin(t *testing.T) {
 	s2 := otherOrg.opsFor(speccomment.OpSync)
 	if len(s2) != 1 || len(s2[0].Threads) != 0 {
 		t.Fatalf("cross-org sync = %v, want one empty sync frame (tenant isolation)", s2)
+	}
+}
+
+// More comments than one frame can have come in several, and none of them ends the connection.
+func TestCommentSync_MoreThanOneFrame(t *testing.T) {
+	reg := NewRegistry()
+	svc := NewCommentService(NewMemCommentStore(), reg)
+	joinInst(reg, "inst_a", "u_alice", "org_1")
+	alice := Principal{Sub: "u_alice", OrgID: "org_1"}
+	const threads = 12
+	for i := range threads {
+		body := fmt.Sprintf("%02d%s", i, strings.Repeat("a", 100<<10))
+		if err := svc.Apply(t.Context(), reader(alice), createEvent("specs/x.md", body, "")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	to := &captureSender{}
+	svc.SyncTo(t.Context(), Instance{
+		Principal: alice,
+		Manifest:  NewManifest("inst_new", "dev", []WorkspaceRef{{Remote: testRepo, Readable: true}}, []string{"comments"}),
+		Conn:      to,
+	})
+
+	all := to.opsFor(speccomment.OpSync)
+	if len(all) != 1 || len(all[0].Threads) < 2 {
+		t.Fatalf("%d frames begin the comments, want one with several of them", len(all))
+	}
+	bodies := map[string]bool{}
+	take := func(ev speccomment.Event, threads ...speccomment.Thread) {
+		b, err := json.Marshal(ev, jsonopt.Write)
+		if err != nil || len(b) > LargestFrame || ev.Repo != testRepo || ev.Type != FrameSpecComment {
+			t.Errorf("a frame of %d bytes about %q (%v)", len(b), ev.Repo, err)
+		}
+		for _, th := range threads {
+			bodies[th.Comments[0].Body[:2]] = true
+		}
+	}
+	take(all[0], all[0].Threads...)
+	for _, ev := range to.opsFor(speccomment.OpCreate) {
+		take(ev, *ev.Thread)
+	}
+	if len(bodies) != threads {
+		t.Errorf("%d threads came, want %d", len(bodies), threads)
 	}
 }

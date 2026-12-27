@@ -31,8 +31,9 @@ const (
 	livenessTimeout  = 60 * time.Second
 )
 
-// largestFrame is more than a workspace with MostSharedTasks needs.
-const largestFrame = 1 << 20
+// LargestFrame is how much either side reads as one frame. It is more than a workspace with
+// MostSharedTasks needs. A larger one ends the connection.
+const LargestFrame = 1 << 20
 
 // Coordinator is the accept side of the coordination plane: the part of
 // `wallfacer web` that terminates the outbound WebSocket each signed-in, opted-in local instance
@@ -109,7 +110,7 @@ func (c *Coordinator) Serve(w http.ResponseWriter, r *http.Request, p Peer) {
 		return
 	}
 
-	conn.SetReadLimit(largestFrame)
+	conn.SetReadLimit(LargestFrame)
 
 	connCtx, cancel := context.WithCancel(r.Context())
 	defer cancel()
