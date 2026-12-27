@@ -83,9 +83,6 @@ useUnsaved(() => changed.value, lost);
 const mayLeave = () => !changed.value || dialog.confirm({
   title: 'Leave without saving?', message: lost, confirmLabel: 'Leave', cancelLabel: 'Go on writing', danger: true,
 });
-async function cancel() {
-  if (await mayLeave()) emit('close');
-}
 function onKeydown(e: KeyboardEvent) {
   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.defaultPrevented) {
     e.preventDefault();
@@ -112,8 +109,8 @@ function onKeydown(e: KeyboardEvent) {
         <label v-if="!task" class="entry-form__check"><input type="checkbox" :checked="form.allDay" :disabled="event?.other_repeat" @change="setAllDay(($event.target as HTMLInputElement).checked)"> All day</label>
       </div>
 
-      <p v-if="event?.occurrence" class="entry-form__note">Only this one is changed. The others of the series stay as they are.</p>
-      <p v-else-if="event?.other_repeat" class="entry-form__note">On which days it takes place can only be changed in its calendar.</p>
+      <p v-if="event?.occurrence" class="entry-form__note">Only this one of the series is changed</p>
+      <p v-else-if="event?.other_repeat" class="entry-form__note">Its days can only be changed in its calendar</p>
       <div v-else class="entry-form__line">
         <AppSelect :model-value="Number(form.again)" :options="OFTEN" aria-label="How often" small @update:model-value="form.again = !!$event" />
         <template v-if="form.again">
@@ -125,14 +122,10 @@ function onKeydown(e: KeyboardEvent) {
       <template v-if="task">
         <MarkdownField v-model="form.prompt" :rows="4" label="What the agent should do" placeholder="Describe the task" :sources="[fileSource, taskTexts]" />
         <div class="entry-form__line"><span class="entry-form__label">Fleet</span><div class="entry-form__fleet"><FleetField v-model="form.fleet" /></div></div>
-        <p class="entry-form__note">
-          {{ form.again ? 'This is a routine. It makes a new task each time and starts it.' : 'The task waits in the backlog and starts at that time.' }}
-        </p>
       </template>
       <template v-else>
         <section v-if="!over" class="entry-form__then" aria-label="What should happen">
           <div class="entry-form__line">
-            <h3 class="entry-form__label">What should happen</h3>
             <span class="entry-form__remind">Remind me</span>
             <AppSelect v-model="form.remind" :options="reminders(form.allDay)" aria-label="When to be reminded" small />
           </div>
@@ -145,7 +138,6 @@ function onKeydown(e: KeyboardEvent) {
     </div>
     <template #foot>
       <p v-if="saving.error.value" class="entry-form__error" role="alert">{{ saving.error.value }}</p>
-      <button type="button" class="btn ghost" @click="cancel">Cancel</button>
       <button type="button" class="btn" :disabled="!!problem || saving.busy() || (!!event && !changed)" :title="problem || hint('submit')" @click="save">
         {{ saving.busy() ? 'Saving…' : event ? 'Save' : task ? (form.again ? 'Add the routine' : 'Add the task') : 'Add the event' }}
       </button>
@@ -197,7 +189,6 @@ function onKeydown(e: KeyboardEvent) {
   align-self: flex-start;
 }
 .entry-form__remind {
-  margin-left: auto;
   color: var(--ink);
 }
 .entry-form__label {

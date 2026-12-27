@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// A routine in the list: what it is called, when it runs, and its controls.
+// A routine in the list: what it is called, when it runs, and whether it does. A press
+// anywhere else on the row opens it.
 import { computed } from 'vue';
 import type { Task } from '../api/types';
 import { dateTime } from '../lib/format';
@@ -7,13 +8,13 @@ import { useNow } from '../lib/useNow';
 import { useRulesStore } from '../rules/rules';
 import { TASK_ACTIONS, useTaskActions } from '../task/actions';
 import { taskName } from '../task/dependencies';
-import AppIcon from '../ui/AppIcon.vue';
+import AppMenu from '../ui/AppMenu.vue';
 import AppSwitch from '../ui/AppSwitch.vue';
-import RoutineInterval from './RoutineInterval.vue';
+import { besideControls } from '../ui/besideControls';
 import { lastRun, nextRun, timesText, useRoutineActions } from './schedule';
 
 const props = defineProps<{ routine: Task; fleet: string }>();
-const emit = defineEmits<{ edit: [] }>();
+const emit = defineEmits<{ open: [] }>();
 
 const now = useNow();
 const rules = useRulesStore();
@@ -21,44 +22,47 @@ const schedule = useRoutineActions();
 const task = useTaskActions();
 const name = computed(() => taskName(props.routine));
 const busy = computed(() => schedule.busy(props.routine) || task.busy(props.routine));
+
+const press = besideControls(() => emit('open'));
+const MENU = [
+  { id: 'run', label: 'Run now', hint: 'Make a task of it now', icon: 'play' },
+  { id: 'delete', label: TASK_ACTIONS.delete.label, icon: TASK_ACTIONS.delete.icon, danger: true, separated: true },
+] as const;
+const choose = (id: typeof MENU[number]['id']) => (id === 'run' ? schedule.runNow(props.routine) : task.run(props.routine, 'delete'));
 </script>
 
 <template>
-  <li class="routine">
+  <li class="routine" @click="press">
     <div class="routine__what">
-      <button type="button" class="routine__name" :title="routine.prompt" @click="emit('edit')">{{ name }}</button>
+      <button type="button" class="routine__name" :title="routine.prompt" @click="emit('open')">{{ name }}</button>
       <p class="routine__facts">
-        <span v-if="routine.routine_daily">{{ timesText(routine) }}</span>
+        <span>{{ timesText(routine) }}</span>
         <span :title="dateTime(routine.routine_next_run, now)">{{ nextRun(routine, now, rules.against('autoimplement')) }}</span>
         <span :title="dateTime(routine.routine_last_fired_at, now)">{{ lastRun(routine, now) }}</span>
         <span>{{ fleet }}</span>
       </p>
     </div>
-    <div class="routine__controls">
-      <RoutineInterval v-if="!routine.routine_daily" :routine="routine" :label="`How often “${name}” runs`" :disabled="busy" @change="schedule.schedule(routine, $event)" />
-      <AppSwitch :on="!!routine.routine_enabled" :label="`Runs “${name}” on schedule`" hide-label :busy="busy" @change="schedule.schedule(routine, { enabled: $event })" />
-      <button type="button" class="btn quiet" title="Make a task of it now" :disabled="busy" @click="schedule.runNow(routine)">Run now</button>
-      <button type="button" class="icon-btn sm" title="Edit" :aria-label="`Edit “${name}”`" @click="emit('edit')"><AppIcon name="edit" :size="14" /></button>
-      <button type="button" class="icon-btn sm danger" :title="TASK_ACTIONS.delete.title" :aria-label="`Delete “${name}”`" :disabled="busy" @click="task.run(routine, 'delete')">
-        <AppIcon name="trash" :size="14" />
-      </button>
-    </div>
+    <AppSwitch :on="!!routine.routine_enabled" :label="`Runs “${name}” on schedule`" hide-label :busy="busy" @change="schedule.schedule(routine, { enabled: $event })" />
+    <AppMenu :items="[...MENU]" :label="`More for “${name}”`" button-class="icon-btn sm" :disabled="busy" @select="choose" />
   </li>
 </template>
 
 <style scoped>
 .routine {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  gap: 12px;
   padding: 11px 14px;
+  cursor: pointer;
+}
+.routine:hover {
+  background: var(--bg-hover);
 }
 .routine + .routine {
   border-top: 1px solid var(--rule);
 }
 .routine__what {
-  flex: 1 1 260px;
+  flex: 1;
   min-width: 0;
 }
 .routine__name {
@@ -77,10 +81,6 @@ const busy = computed(() => schedule.busy(props.routine) || task.busy(props.rout
   white-space: nowrap;
   cursor: pointer;
 }
-.routine__name:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .routine__facts {
   display: flex;
   flex-wrap: wrap;
@@ -88,11 +88,5 @@ const busy = computed(() => schedule.busy(props.routine) || task.busy(props.rout
   margin: 2px 0 0;
   font-size: var(--fs-sm);
   color: var(--ink-3);
-}
-.routine__controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
 }
 </style>

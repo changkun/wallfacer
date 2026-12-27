@@ -450,7 +450,7 @@ test('a routine is opened from the day on which it runs, and all of them have a 
   await open([], { tasks: [audit()], 'GET /routines/runs': { runs: [{ routine: 'r1', at: withOffset(at(1, 9)) }] } });
   await press(/Audit/);
   expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Edit the routine');
-  await press('Cancel');
+  await press('Close');
   document.querySelector<HTMLElement>('[role="tab"]:nth-child(3)')!.click();
   await settle();
   expect(control('Runs “Audit” on schedule')).toBeTruthy();

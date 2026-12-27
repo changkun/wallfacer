@@ -11,6 +11,7 @@ import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import { useDialogStore } from '../ui/dialog';
 import { hint } from '../ui/shortcuts';
+import { useFleetOf } from './fleets';
 import type { RoutineTimes } from './schedule';
 import { emptyRoutine, newRoutine, routineChanges, routineFormOf } from './routineForm';
 import { inWorkspace } from '../stores/openWorkspace';
@@ -18,14 +19,13 @@ import { inWorkspace } from '../stores/openWorkspace';
 const props = defineProps<{
   /** The routine that is changed; without one, the dialog makes a new one. */
   routine?: Task;
-  /** What its fleet is called. */
-  fleet?: string;
 }>();
 const emit = defineEmits<{ close: [] }>();
 
 const EXAMPLE = 'Review the repository for the three highest-impact improvements and create a task for each.';
 
 const dialog = useDialogStore();
+const fleetOf = useFleetOf();
 const start = () => (props.routine ? routineFormOf(props.routine) : emptyRoutine());
 const before = ref(start());
 const form = ref(start());
@@ -62,9 +62,6 @@ const mayLeave = () => !changed.value || dialog.confirm({
   title: 'Leave without saving?', message: lost,
   confirmLabel: 'Leave', cancelLabel: 'Go on writing', danger: true,
 });
-async function cancel() {
-  if (await mayLeave()) emit('close');
-}
 function useExample() {
   form.value.task.prompt = EXAMPLE;
   fields.value?.focus();
@@ -74,7 +71,7 @@ function useExample() {
 <template>
   <AppDialog
     open :title="routine ? 'Edit the routine' : 'New routine'" size="wide" :before-close="mayLeave" :initial-focus="() => fields?.prompt()"
-    description="Each run makes a new task from this prompt." @close="emit('close')"
+    @close="emit('close')"
   >
     <label class="routine-dialog__name">
       <span>Name</span>
@@ -82,13 +79,11 @@ function useExample() {
     </label>
     <TaskForm ref="fields" v-model="form.task" routine :task-id="routine?.id" @submit="save" />
     <p v-if="routine" class="routine-dialog__fixed">
-      Its tasks go to the fleet “{{ fleet }}”<template v-if="routine.tags?.length"> and get the tags {{ routine.tags.join(', ') }}</template>.
-      To change that, make a new routine.
+      Fleet: {{ fleetOf(routine) }}<template v-if="routine.tags?.length"> · Tags: {{ routine.tags.join(', ') }}</template>
     </p>
     <template #foot>
       <p v-if="error" class="routine-dialog__error" role="alert">{{ error }}</p>
       <button v-if="!routine && !form.task.prompt" type="button" class="btn ghost" @click="useExample">Use an example</button>
-      <button type="button" class="btn ghost" @click="cancel">Cancel</button>
       <button type="button" class="btn" :disabled="!!problem || busy || (!!routine && !changed)" :title="problem || hint('submit')" @click="save">
         {{ busy ? 'Saving…' : routine ? 'Save' : 'Add the routine' }}
       </button>

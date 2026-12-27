@@ -122,7 +122,7 @@ test('one of a series is changed alone, stays open where it went, and its remind
   await press('Edit the event');
   await press('Only this one');
   expect(queries(server, ONE)).toEqual([{ calendar: PRIVATE.id }]);
-  expect(dialog().textContent).toContain('Only this one is changed.');
+  expect(dialog().textContent).toContain('Only this one of the series is changed');
   expect(() => control('How often', dialog())).toThrow();
   expect(() => control('Calendar', dialog())).toThrow();
   await fill(field('From'), '20:00');
@@ -154,7 +154,7 @@ test('a series that the form cannot show keeps its days', async () => {
   await press(/Yoga/);
   await press('Edit the event');
   await press('All of the series');
-  expect(dialog().textContent).toContain('On which days it takes place can only be changed in its calendar.');
+  expect(dialog().textContent).toContain('Its days can only be changed in its calendar');
   expect((field('Day', dialog()) as HTMLInputElement).disabled).toBe(true);
   await fill(field('Title'), 'Pilates');
   await press('Save');

@@ -6,7 +6,7 @@ import { zoneHere } from '../lib/days';
 import { time } from '../lib/format';
 import { useTaskStore } from '../stores/tasks';
 import { useDialogStore } from '../ui/dialog';
-import RoutineList from './RoutineList.vue';
+import SchedulePage from '../schedule/SchedulePage.vue';
 
 const clock = (hour: number, minute = 0) => time(new Date(2026, 0, 1, hour, minute).getTime());
 const inMinutes = (n: number) => new Date(Date.now() + n * 60_000 + 500).toISOString();
@@ -14,6 +14,7 @@ const aRoutine = (over: Partial<Task> = {}) => aTask({
   id: 'r1', kind: 'routine', title: 'Weekly cleanup', prompt: 'Remove what nobody uses.', routine_interval_seconds: 3600,
   routine_enabled: true, routine_spawn_flow: 'careful', routine_next_run: inMinutes(60), ...over,
 });
+const NO_EVENTS = { calendars: [], events: [], problems: [] };
 const FLEETS = [{ slug: 'implement', name: 'Implement', steps: [] }, { slug: 'careful', name: 'Careful work', steps: [] }];
 
 let pinia: ReturnType<typeof stores>;
@@ -21,12 +22,12 @@ beforeEach(() => { pinia = stores(); });
 
 async function open(routines: Task[], answers: Parameters<typeof serve>[0] = {}) {
   const server = serve({
-    'GET /api/flows': FLEETS, 'GET /api/config': {}, 'PATCH /routines/r1': {}, 'PATCH /routines/r1/schedule': {},
+    'GET /api/flows': FLEETS, 'GET /api/config': {}, 'GET /api/schedule': NO_EVENTS, 'GET /routines/runs': { runs: [] }, 'PATCH /routines/r1': {}, 'PATCH /routines/r1/schedule': {},
     'POST /routines/r1/trigger': {}, 'POST /routines': {}, ...answers,
   });
   const tasks = useTaskStore();
   tasks.replace(routines);
-  const page = await show(RoutineList, { pinia, at: '/schedule?tab=routines' });
+  const page = await show(SchedulePage, { pinia, at: '/schedule?tab=routines' });
   return { ...page, server, tasks };
 }
 const row = (name: string) => [...document.querySelectorAll('li')].find((el) => el.textContent!.includes(name))!;
@@ -52,9 +53,9 @@ test('the list follows a routine that is changed or added elsewhere', async () =
 });
 
 test('a list that could not be loaded is not called empty', async () => {
-  serve({ 'GET /api/flows': FLEETS, 'GET /tasks': new Refusal(500, 'The disk is full.') });
+  serve({ 'GET /api/flows': FLEETS, 'GET /api/schedule': NO_EVENTS, 'GET /routines/runs': { runs: [] }, 'GET /tasks': new Refusal(500, 'The disk is full.') });
   await useTaskStore().refresh();
-  await show(RoutineList, { pinia, at: '/schedule?tab=routines' });
+  await show(SchedulePage, { pinia, at: '/schedule?tab=routines' });
   expect(alerts()[0]).toContain('The routines could not be loaded. The disk is full.');
   expect(document.body.textContent).not.toContain('No routines yet');
 });
@@ -63,8 +64,18 @@ test('the switch pauses a routine and Run now makes its task', async () => {
   const { server } = await open([aRoutine()]);
   await press('Runs “Weekly cleanup” on schedule');
   expect(server.sent('PATCH /routines/r1/schedule')).toEqual([{ enabled: false }]);
-  await press('Run now');
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  await press('More for “Weekly cleanup”');
+  await press(/^Run now/);
   expect(server.sent('POST /routines/r1/trigger')).toHaveLength(1);
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
+test('a press anywhere on a routine opens it', async () => {
+  await open([aRoutine()]);
+  row('Weekly cleanup').querySelector('p')!.click();
+  await settle();
+  expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Edit the routine');
 });
 
 test('a new routine is written in the form of a task and has a name of its own', async () => {
@@ -82,8 +93,8 @@ test('a new routine is written in the form of a task and has a name of its own',
 
 test('the prompt of a routine can be changed, and only what changed is sent', async () => {
   const { server } = await open([aRoutine({ tags: ['chore'] })]);
-  await press('Edit “Weekly cleanup”');
-  expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Its tasks go to the fleet “Careful work” and get the tags chore.');
+  await press('Weekly cleanup');
+  expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Fleet: Careful work · Tags: chore');
   await fill(field('What the agent should do'), 'Remove what nobody used for a year.');
   await press('Save');
   expect(server.sent('PATCH /routines/r1')).toEqual([{ prompt: 'Remove what nobody used for a year.' }]);
@@ -92,7 +103,7 @@ test('the prompt of a routine can be changed, and only what changed is sent', as
 
 test('an interval changed in the form goes to the schedule', async () => {
   const { server } = await open([aRoutine()]);
-  await press('Edit “Weekly cleanup”');
+  await press('Weekly cleanup');
   const dialog = document.querySelector('[role="dialog"]')!;
   await press('How often', dialog);
   await press('Every day');
@@ -104,7 +115,7 @@ test('an interval changed in the form goes to the schedule', async () => {
 test('a routine that runs at a time of day says so, and is changed to other days and another time', async () => {
   const { server } = await open([aRoutine({ routine_daily: { at: '09:00', days: [1, 2, 3, 4, 5], zone: 'UTC' } })]);
   expect(row('Weekly cleanup').textContent).toContain(`Weekdays at ${clock(9)}`);
-  await press('Edit “Weekly cleanup”');
+  await press('Weekly cleanup');
   const dialog = document.querySelector('[role="dialog"]')!;
   await fill(field('The time at which it runs'), '07:15');
   await press('Friday', dialog);
@@ -115,7 +126,7 @@ test('a routine that runs at a time of day says so, and is changed to other days
 
 test('an interval takes the place of a time of day, which is there again when the choice is taken back', async () => {
   const { server } = await open([aRoutine({ routine_daily: { at: '07:30', days: [], zone: 'UTC' } })]);
-  await press('Edit “Weekly cleanup”');
+  await press('Weekly cleanup');
   await press('At an interval');
   await press('At a time');
   expect(textIn(field('The time at which it runs'))).toBe('07:30');
@@ -126,7 +137,7 @@ test('an interval takes the place of a time of day, which is there again when th
 
 test('the last day cannot be taken away', async () => {
   await open([aRoutine({ routine_daily: { at: '07:30', days: [1], zone: 'UTC' } })]);
-  await press('Edit “Weekly cleanup”');
+  await press('Weekly cleanup');
   await press('Monday');
   expect(control('Monday').getAttribute('aria-pressed')).toBe('true');
   await press('Tuesday');
@@ -136,7 +147,7 @@ test('the last day cannot be taken away', async () => {
 
 test('a refused change stays in the dialog with its reason', async () => {
   await open([aRoutine()], { 'PATCH /routines/r1': new Refusal(404, 'This routine does not exist or was deleted.') });
-  await press('Edit “Weekly cleanup”');
+  await press('Weekly cleanup');
   await fill(field('Name'), 'Yearly cleanup');
   await press('Save');
   expect(alerts()).toContain('The routine was not changed. This routine does not exist or was deleted.');
@@ -145,10 +156,10 @@ test('a refused change stays in the dialog with its reason', async () => {
 
 test('closing the dialog asks before the changes are lost', async () => {
   await open([aRoutine()]);
-  await press('Edit “Weekly cleanup”');
+  await press('Weekly cleanup');
   await fill(field('Name'), 'Other');
   const question = useDialogStore();
-  await press('Cancel');
+  await press('Close');
   expect(JSON.stringify(question.$state)).toContain('Leave without saving?');
   expect(textIn(field('Name'))).toBe('Other');
 });

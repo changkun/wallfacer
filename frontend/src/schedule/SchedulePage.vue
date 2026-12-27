@@ -82,7 +82,8 @@ const calendar = computed(() => schedule.data.value?.calendars.find((c) => c.id 
 const show = (query: { event?: string; at?: string }) =>
   router.replace({ query: { ...route.query, event: undefined, at: undefined, ...query, day: inWeek.value ? dateField(week.value) : undefined } });
 
-const routine = ref<Task | null>(null);
+/** The dialog for a new routine, for one that is changed, or null. */
+const routine = ref<Task | 'new' | null>(null);
 function open({ event, task }: Entry) {
   if (event) void show(event === chosen.value ? {} : { event: event.uid, at: event.start });
   else if (task?.kind === 'routine') routine.value = task;
@@ -119,10 +120,11 @@ function saved(event?: EditableEvent) {
 <template>
   <PageFrame title="Schedule" width="full" :fill="inWeek">
     <template #actions>
-      <button type="button" class="btn" @click="writing = {}"><AppIcon name="add" :size="13" /> New entry</button>
+      <button v-if="route.query.tab === 'routines'" type="button" class="btn" @click="routine = 'new'"><AppIcon name="add" :size="13" /> New routine</button>
+      <button v-else type="button" class="btn" @click="writing = {}"><AppIcon name="add" :size="13" /> New entry</button>
     </template>
     <PageTabs v-slot="{ tab }" label="Schedule" :tabs="TABS">
-      <RoutineList v-if="tab === 'routines'" />
+      <RoutineList v-if="tab === 'routines'" @open="routine = $event" />
       <div v-else class="schedule" :class="tab">
         <div ref="calendarBox" class="schedule__list">
           <div v-if="tab === 'week'" class="schedule__week">
@@ -155,7 +157,7 @@ function saved(event?: EditableEvent) {
       </div>
     </PageTabs>
     <EntryDialog v-if="writing" v-bind="writing" :calendars="schedule.data.value?.calendars" @close="writing = null" @saved="saved" />
-    <RoutineDialog v-if="routine" :routine="routine" :fleet="routine.routine_spawn_flow" @close="routine = null" />
+    <RoutineDialog v-if="routine" :routine="routine === 'new' ? undefined : routine" @close="routine = null" />
   </PageFrame>
 </template>
 
