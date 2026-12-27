@@ -218,7 +218,7 @@ describe('the dialog', () => {
   it('changes the name and the goal, and closes and opens a project again', async () => {
     let now = REPORTS;
     const { server } = await board({ 'PATCH /projects/p1': (b: { closed?: boolean }) => (now = { ...now, ...b, closed: b.closed ? '2026-12-27T10:00:00Z' : undefined }) }, [
-      ...TASKS, aTask({ id: 'e', status: 'done', project: 'p1' }),
+      TASKS[0], TASKS[2], aTask({ id: 'e', status: 'done', project: 'p1' }),
     ]);
     await withProjects();
     await open('Reports');
@@ -236,7 +236,7 @@ describe('the dialog', () => {
     await openMenu();
     expect(wordsOf(control(/^Printing/))).toBe('Printing Closed');
     await press(/^Printing/);
-    expect(cards()).toBe('bde');
+    expect(cards()).toBe('e');
     expect(useProjectsStore().forNew).toBe('');
     await edit();
     await press('Open again');

@@ -3,7 +3,7 @@ import { computed, ref, shallowRef, toValue, watch, type MaybeRefOrGetter } from
 import type { SharedBoardView } from '../api/types';
 import { keepFile } from '../attachments/files';
 import { useSse } from '../lib/useSse';
-import { merged, type TeamBoard } from '../team/board';
+import { merged, projectsOn, type TeamBoard } from '../team/board';
 import type { Resource } from '../ui/resource';
 import { useProfileStore } from './profile';
 
@@ -37,6 +37,7 @@ export function useBoardLive(org: string, id: MaybeRefOrGetter<string>, onGone: 
     ask: (method, path, body, signal) => profile.ask(method, at() + path, body, signal),
     link: (task) => ({ query: { board: toValue(id), task } }),
     keep: (file) => keepFile(file, `${at()}/files`), files: `${at()}/files`,
+    projects: projectsOn(view.value), beside: (id) => (id && view.value!.projects.find((p) => p.id === id)?.name) || '',
   });
   return { data, error, loading, reload: async () => { loading.value = true; stream.retry(); } };
 }

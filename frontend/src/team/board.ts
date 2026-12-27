@@ -1,7 +1,7 @@
 // A board that a team shares, as its server tells it: first all of it, and from then on
 // what has changed. The page of a workspace and that of the server show the same.
 import type { RouteLocationRaw } from 'vue-router';
-import type { AttachedFile, BoardPerson, BoardTask, BoardText, SharedBoardView } from '../api/types';
+import type { AttachedFile, BoardPerson, BoardTask, BoardText, Project, SharedBoardView } from '../api/types';
 import { listed } from '../attachments/files';
 import type { ListedFile } from '../ui/FileList.vue';
 
@@ -17,7 +17,16 @@ export interface TeamBoard {
   keep: (file: File) => Promise<AttachedFile>;
   /** The address of the files that the texts name. */
   files: string;
+  /** The first one is that of all work of which nobody says another one. */
+  projects: Pick<Project, 'id' | 'name' | 'closed'>[];
+  /** The name of the project of a task where its card says it, or ''. */
+  beside: (project: string) => string;
 }
+
+/** The projects that the board of a team has. The server knows the first one only when somebody has changed it. */
+export const projectsOn = ({ projects }: SharedBoardView): TeamBoard['projects'] => [
+  projects.find((p) => !p.id) ?? { id: '', name: 'General' }, ...projects.filter((p) => p.id),
+];
 
 /** A file that the text of a task names, as a list shows it. */
 export function fileOn({ files }: Pick<TeamBoard, 'files'>, file: BoardText['files'][number]): ListedFile {

@@ -4,7 +4,7 @@ import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { api } from '../api/client';
 import type { Task } from '../api/types';
-import { useProjectsStore } from '../projects/projects';
+import { ALL, useProjectsStore } from '../projects/projects';
 import { inWorkspace } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { EVERYBODY, isOf, whoseChoices } from '../team/board';
@@ -67,10 +67,15 @@ export const useBoardStore = defineStore('board', () => {
     for (const card of cardsOf(tasks.tasks, view.value)) of[columnOf(card)].push(card);
     return { backlog: backlogOf(of.backlog), progress: of.progress.sort(byPlace), waiting: of.waiting.sort(byPlace), done: of.done.sort(lastFirst) };
   });
+  // A project that somebody else has closed can have a task that nobody has finished.
+  const inView = (card: Placed) => {
+    const { project } = card.task ?? card.team;
+    return projects.shows(project) || (projects.view === ALL && columnOf(card) !== 'done');
+  };
   const columns = computed<Record<ColumnId, Column<Placed>>>(() => {
     const passes = (card: Placed) => found(card, asked.value, view.value) && isOf(card.team ?? { owner: view.value?.you ?? '' }, whose.value);
     const column = (id: ColumnId): Column<Placed> => {
-      const all = cards.value[id].filter((card) => projects.shows(card.task?.project));
+      const all = cards.value[id].filter(inView);
       return { all, shown: all.filter(passes) };
     };
     return { backlog: column('backlog'), progress: column('progress'), waiting: column('waiting'), done: column('done') };

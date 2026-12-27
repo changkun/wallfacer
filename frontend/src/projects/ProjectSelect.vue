@@ -1,14 +1,14 @@
 <script setup lang="ts">
-// Chooses a project. One that is closed is offered only while it is the one chosen.
+// Chooses a project of the workspace.
 import { computed } from 'vue';
 import AppSelect from '../ui/AppSelect.vue';
-import { useProjectsStore } from './projects';
+import { choicesOf, useProjectsStore } from './projects';
 
 const chosen = defineModel<string>({ required: true });
 defineProps<{ small?: boolean; block?: boolean; disabled?: boolean }>();
 
 const projects = useProjectsStore();
-const options = computed(() => projects.all.filter((p) => !p.closed || p.id === chosen.value).map((p) => ({ value: p.id, label: p.name })));
+const options = computed(() => choicesOf(projects.all, chosen.value));
 </script>
 
 <template>

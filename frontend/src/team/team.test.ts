@@ -5,12 +5,14 @@ import { aBoardTask, aDetail, aView, hoursAgo } from '../../tests/board';
 import { settingsWith } from '../../tests/models';
 import { aFile, aKept, drop as dropFiles, keeping, listed } from '../../tests/files';
 import { alerts, aWorkspace, control, FakeStream, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
+import { SEARCH, withProjects } from '../../tests/projects';
 import { aTask } from '../../tests/task';
 import BoardPage from '../board/BoardPage.vue';
 import { useBoardStore } from '../board/board';
 import WorkspaceDialog from '../shell/WorkspaceDialog.vue';
 import WorkspaceMenu from '../shell/WorkspaceMenu.vue';
 import { useLiveTasks } from '../shell/useLiveTasks';
+import { useProjectsStore } from '../projects/projects';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
@@ -105,6 +107,22 @@ describe('the board', () => {
     expect(titles('In progress')).toEqual(['mine']);
     await choose('Whose tasks', 'Chen');
     expect([titles('Backlog'), titles('In progress')]).toEqual([[], ['hers']]);
+  });
+
+  it('has the tasks of the others in their projects', async () => {
+    await open([linked('mine', { project: 'p1' }), aTask({ id: 'left over', title: 'left over', project: 'p2' })], aView([
+      aBoardTask('mine', { id: 't-mine', owner: 'ada', carried: 'here', project: 'p1' }), aBoardTask('report', { project: 'p1' }), aBoardTask('free'),
+      aBoardTask('begun', { project: 'p2', owner: 'bo', status: 'in_progress' }), aBoardTask('over', { project: 'p2', owner: 'bo', status: 'done' }),
+    ]));
+    // Somebody has closed one while others still worked on it.
+    await withProjects({ ...SEARCH, closed: hoursAgo(1) });
+    expect(titles('Backlog').toSorted()).toEqual(['free', 'left over', 'mine', 'report']);
+    expect([titles('In progress'), titles('Done')]).toEqual([['begun'], []]);
+    expect(wordsOf(card('report'))).toContain('Reports');
+    useProjectsStore().show('p1');
+    await settle();
+    expect(titles('Backlog').toSorted()).toEqual(['mine', 'report']);
+    expect([titles('In progress'), wordsOf(card('report'))]).toEqual([[], expect.not.stringContaining('Reports')]);
   });
 
   it('is that of the workspace alone when nobody shares it', async () => {
@@ -259,6 +277,20 @@ describe('a task on this computer', () => {
 });
 
 describe('a new task', () => {
+  it('for somebody else belongs to the project that is shown, or to another one', async () => {
+    const { server } = await open([], aView([]), { 'POST /team/tasks': aBoardTask('x') });
+    await withProjects(SEARCH);
+    useProjectsStore().show('p1');
+    useUiStore().newTask = true;
+    await settle();
+    await choose('Who does it', /^Bo/);
+    await fill(field('What is to be done', dialog()), 'Round the totals');
+    expect(control('Project', dialog()).textContent).toContain('Reports');
+    await choose('Project', 'Search');
+    await press('Add the task', dialog());
+    expect(server.sent('POST /team/tasks')).toEqual([expect.objectContaining({ project: 'p2', ask: 'bo' })]);
+  });
+
   it('is for the person, or is written for somebody else', async () => {
     const { server } = await open([], aView([aBoardTask('parser')]), { 'POST /team/tasks': aBoardTask('x'), ...keeping() });
     useUiStore().newTask = true;

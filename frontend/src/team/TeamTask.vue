@@ -45,6 +45,7 @@ const people = computed(() => [
   { what: 'Wrote it', id: task.value?.reporter ?? '' },
   ...(task.value?.asked ? [{ what: 'Was asked', id: task.value.asked }] : []),
 ]);
+const project = computed(() => (props.board.projects.length > 1 && task.value ? props.board.projects.find((p) => p.id === task.value!.project)?.name : undefined));
 const waits = computed(() => (card.value ? needsOf(view.value, card.value) : []));
 
 const offered = computed(() => (card.value ? stepsOf(view.value, card.value) : []));
@@ -85,6 +86,7 @@ const send = (text: string) => props.board.ask('POST', `/tasks/${props.id}/messa
             <dd v-if="p.id"><PersonMark :name="personOf(view, p.id)?.name ?? '?'" :picture="personOf(view, p.id)?.picture" :size="16" /> {{ titleOf(view, p.id) }}</dd>
             <dd v-else>Nobody yet</dd>
           </div>
+          <div v-if="project"><dt>Project</dt><dd>{{ project }}</dd></div>
           <div v-if="waits.length"><dt>Waits for</dt><dd><RouterLink v-for="t in waits" :key="t.id" class="link" :to="board.link(t.id)">{{ t.title }}</RouterLink></dd></div>
           <div v-if="value.pulls.length">
             <dt>{{ value.pulls.length === 1 ? 'Pull request' : 'Pull requests' }}</dt>

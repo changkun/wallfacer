@@ -56,6 +56,7 @@ const notes = computed<Note[]>(() => {
   ];
 });
 const tags = computed(() => cardTags(props.task.tags));
+const project = computed(() => props.board.beside(props.task.project));
 const offered = computed(() => {
   const allowed = stepsOf(view.value, props.task);
   return (['take', 'decline'] satisfies SentStep[]).filter((s) => allowed.includes(s));
@@ -73,7 +74,8 @@ const offered = computed(() => {
         <a v-for="address in task.pulls" :key="address" class="task-card__inline" :href="address" target="_blank" rel="noopener noreferrer" :title="address">{{ pullName(address) }}</a>
       </li>
     </TaskNotes>
-    <div v-if="tags.length" class="task-card__foot">
+    <div v-if="project || tags.length" class="task-card__foot">
+      <span v-if="project" :title="`Project ${project}`">{{ project }}</span>
       <span v-for="t in tags" :key="t.rawTag" class="task-card__tag" :class="t.tone && `task-card__tag--${t.tone}`">{{ t.label }}</span>
     </div>
     <div class="task-card__foot team-card__foot">

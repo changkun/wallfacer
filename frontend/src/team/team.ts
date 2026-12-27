@@ -7,6 +7,7 @@ import { api } from '../api/client';
 import type { BoardTask, SharedBoardView, TeamBoardNews, TeamBoardState } from '../api/types';
 import { keepFile } from '../attachments/files';
 import { BOARD } from '../lib/links';
+import { useProjectsStore } from '../projects/projects';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { merged, needsOf, type TeamBoard } from './board';
 
@@ -15,6 +16,7 @@ export const teamTaskLink = (team: string): RouteLocationPathRaw => ({ path: BOA
 
 export const useTeamStore = defineStore('team', () => {
   const workspace = useOpenWorkspaceStore();
+  const projects = useProjectsStore();
   const state = ref<TeamBoardState>();
   const view = shallowRef<SharedBoardView>();
 
@@ -38,6 +40,7 @@ export const useTeamStore = defineStore('team', () => {
     ask: (method, path, body, signal) => api(method, inWorkspace(`/team${path}`), body, signal),
     link: teamTaskLink,
     keep: (file) => keepFile(file), files: inWorkspace('/team/files'),
+    projects: projects.all, beside: projects.nameBeside,
   } : null));
 
   const byId = computed(() => new Map(view.value?.tasks.map((t) => [t.id, t])));

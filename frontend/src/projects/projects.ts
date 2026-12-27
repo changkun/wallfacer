@@ -17,6 +17,10 @@ const KNOWN_KEY = 'wallfacer-projects:';
 /** The part of a request that says where new work belongs. */
 export const inProject = (id: string) => (id ? { project: id } : {});
 
+/** What somebody can choose. One that is closed is there only while it is the one chosen. */
+export const choicesOf = (projects: readonly Pick<Project, 'id' | 'name' | 'closed'>[], chosen: string) =>
+  projects.filter((p) => !p.closed || p.id === chosen).map((p) => ({ value: p.id, label: p.name }));
+
 /** What can be moved to another project. A spec goes with those below it. */
 export interface Work { tasks?: string[]; chats?: string[]; notes?: string[]; specs?: { folder: string; path: string }[] }
 

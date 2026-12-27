@@ -65,6 +65,27 @@ describe('the columns', () => {
     expect(facts('rounding')).toEqual(['ui', 'Chen', 'from Bo', '1h ago']);
   });
 
+  it('say the project of a task, when there are several', async () => {
+    const task = aBoardTask('totals', { project: 'p1' });
+    const project = { id: 'p1', name: 'Reports', goal: '', specs: [], version: 1 };
+    const { sent } = await openBoard(aView([task, aBoardTask('free')], { projects: [project, { ...project, id: 'p2', name: 'Old', closed: hoursAgo(1) }] }), {
+      [`GET ${AT}/app/tasks/totals`]: aDetail(task), [`GET ${AT}/app/tasks/free`]: aDetail(aBoardTask('free')), [`PATCH ${AT}/app/tasks/totals`]: null,
+    });
+    expect([facts('totals'), facts('free')]).toEqual([['Reports', 'Nobody has it', 'from Bo', '1h ago'], ['Nobody has it', 'from Bo', '1h ago']]);
+    await press('totals', card('totals'));
+    expect(wordsOf(dialog())).toContain('ProjectReports');
+    await press('Edit', dialog());
+    document.querySelector<HTMLElement>('[role="combobox"][aria-label="Project"]')!.click();
+    await settle();
+    expect([...document.querySelectorAll('[role="option"]')].map(wordsOf)).toEqual(['General', 'Reports']);
+    await pick('General');
+    await press('Save');
+    expect(sent(`PATCH ${AT}/app/tasks/totals`)).toEqual([expect.objectContaining({ project: '' })]);
+    await says(aView([{ ...task, project: '' }]));
+    expect(facts('totals')).toEqual(['Nobody has it', 'from Bo', '1h ago']);
+    expect(wordsOf(dialog())).not.toContain('Project');
+  });
+
   it('follow what changes, and forget what is gone', async () => {
     await openBoard(aView([aBoardTask('a'), aBoardTask('b')]));
     await says(aView([aBoardTask('a', { status: 'in_progress', owner: 'bo' }), aBoardTask('b', { gone: true }), aBoardTask('c')], { whole: false, revision: 2 }));
