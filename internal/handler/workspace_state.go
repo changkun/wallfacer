@@ -24,7 +24,9 @@ type workspaceState struct {
 	ParallelLimit int                `json:"parallel_limit"` // how many of its tasks run at once, 0 for any number
 	Automation    automationSwitches `json:"automation"`
 	// GitHub has the pages of its repositories there.
-	GitHub        []string             `json:"github"`
+	GitHub []string `json:"github"`
+	// Linear is whether the person has connected it, also when Linear no longer accepts that.
+	Linear        bool                 `json:"linear"`
 	WatcherHealth []watcherHealthEntry `json:"watcher_health"`
 	PayloadLimits store.PayloadLimits  `json:"payload_limits"`
 }
@@ -38,6 +40,13 @@ func (b *Board) GetWorkspace(w http.ResponseWriter, r *http.Request) {
 		GitHub:        b.pagesOnGitHub(),
 		WatcherHealth: make([]watcherHealthEntry, 0, len(b.breakers)),
 		PayloadLimits: b.store.GetPayloadLimits(),
+	}
+	if b.linear != nil {
+		status, err := b.linear.Status()
+		if err != nil {
+			logger.Handler.WarnContext(r.Context(), "it is not known whether Linear is connected", "error", err)
+		}
+		state.Linear = status.Connected
 	}
 	if limit := b.maxConcurrentTasks(); limit != unlimitedTasks {
 		state.ParallelLimit = limit

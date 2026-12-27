@@ -25,7 +25,7 @@ import { useResource } from '../../ui/resource';
 import { RARE, TASK_ACTIONS, mainActionFor, menuOf, useTaskActions } from '../actions';
 import { usedOf } from '../budget';
 import { dependencies, useDependencies } from '../dependencies';
-import { aboutName } from '../issues';
+import { issueName, placesOf } from '../issues';
 import { inputTokens } from '../notes';
 import { takenBackBy } from '../takeBack';
 import RelatedTasks from './RelatedTasks.vue';
@@ -85,7 +85,7 @@ const budgeted = (part: 'time' | 'cost') => budget.value.some((p) => p.of === pa
 const repositories = computed(() => Object.keys(props.task.worktree_paths ?? {}).map((path) => ({ path, name: basename(path) })));
 // It matters only where another folder can have a spec at the same path.
 const specFolder = computed(() => (workspace.folders.length > 1 ? workspace.folders.find((f) => f === props.task.spec_source_folder) : undefined));
-const issue = computed(() => (props.task.about?.kind === 'issue' ? aboutName(props.task.about, workspace.state?.github ?? []) : ''));
+const issue = computed(() => (props.task.about?.kind === 'issue' ? issueName(props.task.about, placesOf(workspace.state)) : ''));
 const tags = computed(() => orderTags(props.task.tags ?? []));
 const reporter = computed(() => {
   const wrote = props.task.shared && team.find(props.task.shared.id)?.reporter;

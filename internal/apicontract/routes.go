@@ -693,12 +693,12 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/issues", Name: "ListIssues",
-		Description: "The open issues on GitHub of the repositories of the workspace, with the task that was made for each.",
+		Description: "The open issues for the workspace: of its repositories on GitHub and of the teams in Linear, with the task that was made for each. What could not be read is named with the reason.",
 		Tags:        []string{"tasks"},
 	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/issues/text", Name: "GetIssueText",
-		Description: "The prompt of a task for the issue at an address, and what the task is then about.",
+		Description: "The prompt of a task for the issue at an address (url), or in Linear of a name such as ENG-123 (name), and what the task is then about.",
 		Tags:        []string{"tasks"},
 	},
 	{

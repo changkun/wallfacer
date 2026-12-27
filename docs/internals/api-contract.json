@@ -1053,7 +1053,7 @@
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/issues",
       "name": "ListIssues",
-      "description": "The open issues on GitHub of the repositories of the workspace, with the task that was made for each.",
+      "description": "The open issues for the workspace: of its repositories on GitHub and of the teams in Linear, with the task that was made for each. What could not be read is named with the reason.",
       "tags": [
         "tasks"
       ]
@@ -1062,7 +1062,7 @@
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/issues/text",
       "name": "GetIssueText",
-      "description": "The prompt of a task for the issue at an address, and what the task is then about.",
+      "description": "The prompt of a task for the issue at an address (url), or in Linear of a name such as ENG-123 (name), and what the task is then about.",
       "tags": [
         "tasks"
       ]

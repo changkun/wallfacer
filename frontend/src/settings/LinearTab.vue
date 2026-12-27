@@ -3,6 +3,7 @@
 import { ref } from 'vue';
 import { api } from '../api/client';
 import type { LinearConnection } from '../api/types';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
@@ -12,6 +13,7 @@ import SettingsCard from '../ui/SettingsCard.vue';
 /** Where a person makes a key, and deletes it. */
 const KEYS = 'https://linear.app/settings/account/security';
 
+const workspace = useOpenWorkspaceStore();
 const connection = useResource((signal) => api<LinearConnection>('GET', '/api/linear', undefined, signal));
 
 const key = ref('');
@@ -20,10 +22,11 @@ const connecting = useAction(async () => {
   connection.data.value = await api<LinearConnection>('PUT', '/api/linear', { key: key.value.trim() });
   key.value = '';
   disconnected.value = false;
+  await workspace.load(); // which says whether a task can begin with an issue
 }, { failed: 'Linear is not connected.', inline: true });
 const disconnecting = useAction(async () => {
   await api('DELETE', '/api/linear');
-  await connection.reload();
+  await Promise.all([connection.reload(), workspace.load()]);
   disconnected.value = true;
 }, { failed: 'Linear is still connected.' });
 </script>

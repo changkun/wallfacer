@@ -1173,20 +1173,22 @@ export interface Invitation {
 }
 
 /**
- * issueList has what there is to do in the repositories of a workspace, by those who write
- * issues there. Those of the person come first, then the last changed.
+ * issueList has what there is to do for a workspace in all trackers. Issues of the person
+ * come first, then the last changed.
  */
 export interface IssueList {
   issues: IssueNote[] | null;
-  /** Unread has the repositories whose issues could not be read. */
-  unread: string[] | null;
+  /** Unread has those that could not be read. */
+  unread: UnreadIssues[] | null;
 }
 
 /** issueNote is an issue as the list shows it. */
 export interface IssueNote {
-  /** "owner/name" */
-  repository: string;
-  number: number;
+  tracker: IssueTracker;
+  /** as in the task that is about it */
+  source: string;
+  /** the same */
+  id: string;
   title: string;
   url: string;
   author: string;
@@ -1202,6 +1204,9 @@ export interface IssueText {
   about: TaskAbout;
   prompt: string;
 }
+
+/** Tracker is a place where people keep what there is to do. */
+export type IssueTracker = 'github' | 'linear';
 
 /** joinedAs is a server that this computer has joined, and whom it acts for there. */
 export interface JoinedServer {
@@ -3626,8 +3631,15 @@ export interface Task {
 export interface TaskAbout {
   kind: TaskAboutKind;
   /**
-   * Source and ID name it: the source in production and the error there, or the
-   * repository, as "owner/name", and the number of the issue.
+   * Tracker is the one that has the issue. An issue without one is on GitHub, because
+   * there was no other. See KeptIn.
+   */
+  tracker?: IssueTracker;
+  /**
+   * Source and ID name it: the source in production and the error there, or where the
+   * issue is listed and what people call it there. That is the repository, as
+   * "owner/name", and the number on GitHub, and the key of the team and a name such as
+   * ENG-123 in Linear.
    */
   source: string;
   id: string;
@@ -4058,6 +4070,19 @@ export interface TurnUsageRecord {
   sub_agent?: SandboxActivity;
 }
 
+/** unreadIssues are those of one tracker that are missing in a list for the same reason. */
+export interface UnreadIssues {
+  tracker: IssueTracker;
+  /**
+   * Sources are the repositories or the teams, and empty when it is not known which there
+   * are.
+   */
+  sources: string[] | null;
+  /** Code and Message are what a request says that fails for this reason. */
+  code: string;
+  message: string;
+}
+
 /** waitingMessage is one that was sent while the agent answered another. */
 export interface WaitingChatMessage {
   id: string;
@@ -4138,6 +4163,11 @@ export interface WorkspaceRecord {
   recorded: boolean;
   /** LookAt names the files whose changes a person looks at before work lands. */
   look_at: Paths;
+  /**
+   * LinearTeams are the keys of the teams in Linear whose issues are offered, and empty for
+   * all.
+   */
+  linear_teams: string[] | null;
   /** Programs are those that a preview starts. */
   programs: AppProgram[] | null;
   /** NotesHidden is whether the agents are not told of the notes. */
@@ -4159,6 +4189,8 @@ export interface WorkspaceState {
   automation: AutomationSwitches;
   /** GitHub has the pages of its repositories there. */
   github: string[] | null;
+  /** Linear is whether the person has connected it, also when Linear no longer accepts that. */
+  linear: boolean;
   watcher_health: WatcherHealth[] | null;
   payload_limits: PayloadLimits;
 }

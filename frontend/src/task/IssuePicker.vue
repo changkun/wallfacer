@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Begins a task with an issue on GitHub: a list of the open ones, or any that the person
+// Begins a task with an issue of a tracker: a list of the open ones, or any that the person
 // names. What is written in it goes into the prompt, where they read it before an agent does.
 import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
@@ -12,13 +12,13 @@ import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
 import SearchList from '../ui/SearchList.vue';
-import { addressIn, choices, isAt, notConnected } from './issues';
+import { addressIn, byAddress, choices, isClosable, missing, notConnected, placesOf } from './issues';
 
 const about = defineModel<TaskAbout | null>('about', { required: true });
 const prompt = defineModel<string>('prompt', { required: true });
 
 const workspace = useOpenWorkspaceStore();
-const pages = computed(() => workspace.state?.github ?? []);
+const places = computed(() => placesOf(workspace.state));
 
 const open = ref(false);
 const words = ref('');
@@ -40,24 +40,24 @@ const issues = useResource(async (signal) => {
   return last;
 }, { reloadOn: [open] });
 const list = issues.data;
-const found = computed(() => (connected.value ? choices(list.value?.issues ?? [], words.value, pages.value) : []));
+const found = computed(() => (connected.value ? choices(list.value?.issues ?? [], words.value, places.value) : []));
 
-const taking = useAction(async (url: string) => {
-  const issue = await api<IssueText>('GET', `${inWorkspace('/issues/text')}?url=${encodeURIComponent(url)}`);
+const taking = useAction(async (which: string) => {
+  const issue = await api<IssueText>('GET', `${inWorkspace('/issues/text')}?${which}`);
   // The address alone was only there to be replaced.
-  const written = addressIn(prompt.value, pages.value) ? '' : prompt.value.trim();
+  const written = addressIn(prompt.value, places.value) ? '' : prompt.value.trim();
   prompt.value = [written, issue.prompt].filter(Boolean).join('\n\n');
-  about.value = { ...issue.about, closes: isAt(issue.about.url, pages.value) };
+  about.value = { ...issue.about, closes: isClosable(issue.about, places.value) };
   open.value = false;
 }, { failed: 'The issue could not be read.', inline: true });
 
 /** The address of an issue, when that is all that is written. */
-const pasted = computed(() => addressIn(prompt.value, pages.value));
+const pasted = computed(() => addressIn(prompt.value, places.value));
 </script>
 
 <template>
   <span ref="anchor" class="issue-picker">
-    <button v-if="pasted" type="button" class="btn quiet" :disabled="taking.busy()" @click="taking.run(pasted)">{{ taking.busy() ? 'Reading…' : 'Take the text of this issue' }}</button>
+    <button v-if="pasted" type="button" class="btn quiet" :disabled="taking.busy()" @click="taking.run(byAddress(pasted))">{{ taking.busy() ? 'Reading…' : 'Take the text of this issue' }}</button>
     <button v-else type="button" class="btn quiet" aria-haspopup="listbox" :aria-expanded="open" @click="taking.clearError(); open = !open"><AppIcon name="issue" :size="14" /> From an issue</button>
   </span>
   <p v-if="taking.error.value && !open" class="issue-picker__error" role="alert">{{ taking.error.value }}</p>
@@ -77,7 +77,7 @@ const pasted = computed(() => addressIn(prompt.value, pages.value));
     <LoadState v-else :of="issues" failed="The issues could not be loaded.">
       <template #default>
         <p v-if="!found.length" class="issue-list__none">{{ words ? 'No open issue matches.' : 'There is no open issue.' }}</p>
-        <p v-if="list?.unread.length" class="issue-list__none">Those of {{ list.unread.join(', ') }} could not be read.</p>
+        <p v-for="unread in list?.unread" :key="unread.tracker + unread.code" class="issue-list__none">{{ missing(unread) }}</p>
       </template>
     </LoadState>
   </SearchList>

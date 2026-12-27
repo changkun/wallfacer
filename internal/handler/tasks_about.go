@@ -11,6 +11,8 @@ import (
 
 	"latere.ai/x/pkg/sanitize"
 
+	"latere.ai/x/wallfacer/internal/issues"
+	"latere.ai/x/wallfacer/internal/linear"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/production"
 	"latere.ai/x/wallfacer/internal/store"
@@ -45,7 +47,7 @@ func parseAbout(raw jsontext.Value) (*store.About, *refusal) {
 	return about, checkAbout(about)
 }
 
-// The repository and the number of an issue get into the message of a commit.
+// The repository and the number of an issue on GitHub get into the message of a commit.
 var (
 	repositoryName = regexp.MustCompile(`^[\w.-]+/[\w.-]+$`)
 	issueNumber    = regexp.MustCompile(`^[1-9][0-9]{0,17}$`)
@@ -55,9 +57,20 @@ var (
 func names(about *store.About) bool {
 	switch about.Kind {
 	case store.AboutError:
-		return about.Source != "" && about.ID != "" && !about.Closes
+		return about.Source != "" && about.ID != "" && !about.Closes && about.Tracker == ""
 	case store.AboutIssue:
+		return namesIssue(about)
+	}
+	return false
+}
+
+func namesIssue(about *store.About) bool {
+	switch about.KeptIn() {
+	case store.TrackerGitHub:
 		return repositoryName.MatchString(about.Source) && issueNumber.MatchString(about.ID)
+	case store.TrackerLinear:
+		ref, ok := linear.Named(about.ID)
+		return ok && ref == issues.Ref{Source: about.Source, ID: about.ID}
 	}
 	return false
 }

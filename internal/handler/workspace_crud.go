@@ -152,6 +152,9 @@ type workspaceDTO struct {
 	Recorded bool `json:"recorded"`
 	// LookAt names the files whose changes a person looks at before work lands.
 	LookAt look.Paths `json:"look_at"`
+	// LinearTeams are the keys of the teams in Linear whose issues are offered, and empty for
+	// all.
+	LinearTeams []string `json:"linear_teams"`
 	// Programs are those that a preview starts.
 	Programs []preview.Program `json:"programs"`
 	// NotesHidden is whether the agents are not told of the notes.
@@ -187,6 +190,7 @@ func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspac
 		Programs:        append([]preview.Program{}, ws.Programs...), // [] and not null
 		Recorded:        ws.Recorded,
 		LookAt:          append(look.Paths{}, ws.LookAt...),
+		LinearTeams:     append([]string{}, ws.LinearTeams...),
 		NotesHidden:     ws.NotesHidden,
 		Shown:           ws.ShownTo != "" && ws.ShownTo == h.organization(),
 		TeamBoard:       board,
@@ -281,8 +285,9 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		Shipping    *shipchoice.Shipping           `json:"shipping"`
 		ShippingOf  map[string]shipchoice.Shipping `json:"shipping_of"`
 		Recorded    *bool                          `json:"recorded"`
-		LookAt      look.Paths                     `json:"look_at"`  // all of them
-		Programs    []preview.Program              `json:"programs"` // all of them
+		LookAt      look.Paths                     `json:"look_at"`      // all of them
+		LinearTeams []string                       `json:"linear_teams"` // all of them
+		Programs    []preview.Program              `json:"programs"`     // all of them
 		NotesHidden *bool                          `json:"notes_hidden"`
 		Shown       *bool                          `json:"shown"`
 	}](w, r)
@@ -339,6 +344,9 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		}
 		if req.LookAt != nil {
 			ws.LookAt = req.LookAt
+		}
+		if req.LinearTeams != nil {
+			ws.LinearTeams = slices.Compact(slices.Sorted(slices.Values(req.LinearTeams)))
 		}
 		if req.Programs != nil {
 			ws.Programs = req.Programs

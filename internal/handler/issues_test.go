@@ -6,12 +6,14 @@ package handler_test
 import (
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/github/githubtest"
+	"latere.ai/x/wallfacer/internal/linear/lineartest"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -73,12 +75,14 @@ func (f *issueFixture) issue(repo string, number, daysAgo int, assignees ...stri
 
 type issues struct {
 	Issues []struct {
-		Repository string
-		Number     int
-		Mine       bool
-		Task       *struct{ ID, Title string }
+		Tracker, Source, ID string
+		Mine                bool
+		Task                *struct{ ID, Title string }
 	}
-	Unread []string
+	Unread []struct {
+		Tracker, Code, Message string
+		Sources                []string
+	}
 }
 
 func (f *issueFixture) list(t *testing.T) issues {
@@ -91,9 +95,22 @@ func (f *issueFixture) list(t *testing.T) issues {
 func (i issues) String() string {
 	var all []string
 	for _, issue := range i.Issues {
-		all = append(all, fmt.Sprintf("%s#%d", issue.Repository, issue.Number))
+		if issue.Tracker == "linear" {
+			all = append(all, issue.ID)
+		} else {
+			all = append(all, issue.Source+"#"+issue.ID)
+		}
 	}
 	return strings.Join(all, " ")
+}
+
+// missing says what could not be read, by its code.
+func (i issues) missing() string {
+	var all []string
+	for _, u := range i.Unread {
+		all = append(all, strings.Join(append([]string{u.Tracker, u.Code}, u.Sources...), " "))
+	}
+	return strings.Join(all, ", ")
 }
 
 func TestIssues_OfAllRepositories(t *testing.T) {
@@ -108,8 +125,8 @@ func TestIssues_OfAllRepositories(t *testing.T) {
 
 	// What can be read is shown, and it is said what is missing.
 	delete(f.open, "two")
-	if got := f.list(t); got.String() != "o/one#3 o/one#5" || strings.Join(got.Unread, " ") != "o/two" {
-		t.Errorf("with one that cannot be read there are %s, without %v", got, got.Unread)
+	if got := f.list(t); got.String() != "o/one#3 o/one#5" || got.missing() != "github issues_forbidden o/two" || !strings.Contains(got.Unread[0].Message, "may not read issues") {
+		t.Errorf("with one that cannot be read there are %s, without %+v", got, got.Unread)
 	}
 	delete(f.open, "one")
 	wantReply(t, f.do(http.MethodGet, "/issues", ""), http.StatusForbidden, "issues_forbidden")
@@ -157,7 +174,7 @@ func TestAnIssueBecomesATask(t *testing.T) {
 		About  store.About
 		Prompt string
 	}](t, rec)
-	want := store.About{Kind: store.AboutIssue, Source: "o/elsewhere", ID: "12", Title: "The wrong week", URL: page}
+	want := store.About{Kind: store.AboutIssue, Tracker: store.TrackerGitHub, Source: "o/elsewhere", ID: "12", Title: "The wrong week", URL: page}
 	if issue.About != want || !strings.HasPrefix(issue.Prompt, "Resolve the issue #12 of o/elsewhere.") || !strings.Contains(issue.Prompt, "\n> It has the wrong week.") {
 		t.Errorf("the issue is %+v", issue)
 	}
@@ -220,6 +237,30 @@ func TestATaskNamesAnIssueAsGitHubDoes(t *testing.T) {
 	}
 }
 
+func TestATaskNamesAnIssueAsLinearDoes(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	add := func(about store.About) *httptest.ResponseRecorder {
+		return a.do(http.MethodPost, "/tasks", toJSON(t, map[string]any{"prompt": "x", "about": about}))
+	}
+	good := store.About{Kind: store.AboutIssue, Tracker: store.TrackerLinear, Source: "ENG", ID: "ENG-12", Closes: true}
+	rec := add(good)
+	wantReply(t, rec, http.StatusCreated, "")
+	if about := decode[store.Task](t, rec).About; about == nil || *about != good {
+		t.Errorf("the task is about %+v", about)
+	}
+	for _, wrong := range []store.About{
+		{Kind: store.AboutIssue, Tracker: store.TrackerLinear, Source: "ENG", ID: "12"},
+		{Kind: store.AboutIssue, Tracker: store.TrackerLinear, Source: "ENG", ID: "eng-12"},
+		{Kind: store.AboutIssue, Tracker: store.TrackerLinear, Source: "OPS", ID: "ENG-12"},
+		{Kind: store.AboutIssue, Tracker: store.TrackerGitHub, Source: "ENG", ID: "ENG-12"},
+		{Kind: store.AboutIssue, Tracker: "jira", Source: "ENG", ID: "ENG-12"},
+		{Kind: store.AboutError, Tracker: store.TrackerLinear, Source: "s", ID: "1"},
+	} {
+		wantReply(t, add(wrong), http.StatusUnprocessableEntity, "task_about_invalid")
+	}
+}
+
 func TestIssues_WithoutGitHub(t *testing.T) {
 	t.Parallel()
 	f := newIssueFixture(t)
@@ -235,4 +276,121 @@ func TestIssues_WithoutGitHub(t *testing.T) {
 	alone := newManagedAPI(t, newRepo(t))
 	alone.h.SetGitHub(github.NewConnection(func() github.App { return f.gh.App }, f.gh.Connected("me")))
 	wantReply(t, alone.do(http.MethodGet, "/issues", ""), http.StatusOK, `{"issues":[],"unread":[]}`)
+}
+
+// linearIssue is one that changed some days before the newest of issueFixture.
+func linearIssue(name string, daysAgo int) lineartest.Issue {
+	return lineartest.Issue{Name: name, Title: name + " is wrong", Author: "anna", UpdatedAt: time.Date(2026, 3, 30-daysAgo, 0, 0, 0, 0, time.UTC)}
+}
+
+func TestIssues_OfBothTrackersAreOneList(t *testing.T) {
+	t.Parallel()
+	f, there := newIssueFixture(t), lineartest.New(t, "ENG", "OPS")
+	f.open["one"], f.open["two"] = []map[string]any{f.issue("one", 5, 1), f.issue("one", 3, 9, "me")}, nil
+	mine := linearIssue("OPS-4", 8)
+	mine.Mine = true
+	closed := linearIssue("ENG-2", 0)
+	closed.State = "completed"
+	there.Set(linearIssue("ENG-1", 0), closed, mine, linearIssue("OPS-5", 3))
+	f.reachLinear(there)
+	if got := f.list(t); got.String() != "o/one#3 o/one#5" || len(got.Unread) != 0 {
+		t.Errorf("before Linear is connected there are %s, without %v", got, got.Unread)
+	}
+	f.connectLinear(t, there)
+	if got := f.list(t); got.String() != "OPS-4 o/one#3 ENG-1 o/one#5 OPS-5" || len(got.Unread) != 0 || !got.Issues[0].Mine || got.Issues[0].Source != "OPS" {
+		t.Errorf("the issues are %s, %+v", got, got)
+	}
+
+	created, err := f.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{
+		Prompt: "x", About: &store.About{Kind: store.AboutIssue, Tracker: store.TrackerLinear, Source: "ENG", ID: "ENG-1"},
+	})
+	must(t, err)
+	for _, issue := range f.list(t).Issues {
+		if is := issue.Task != nil && issue.Task.ID == created.ID.String(); is != (issue.ID == "ENG-1") {
+			t.Errorf("the task of %s is %+v", issue.ID, issue.Task)
+		}
+	}
+
+	// The code of a workspace is seldom about all teams.
+	wantReply(t, f.do(http.MethodPut, "/api/workspaces/"+f.ws, `{"linear_teams":["OPS","GONE","OPS"]}`), http.StatusOK, `"linear_teams":["GONE","OPS"]`)
+	if got := f.list(t); got.String() != "OPS-4 o/one#3 o/one#5 OPS-5" || got.missing() != "linear linear_not_found GONE" {
+		t.Errorf("of the chosen teams there are %s, without %v", got, got.Unread)
+	}
+	wantReply(t, f.do(http.MethodPut, "/api/workspaces/"+f.ws, `{"linear_teams":[]}`), http.StatusOK, `"linear_teams":[]`)
+	if got := f.list(t); len(got.Unread) != 0 || len(got.Issues) != 5 {
+		t.Errorf("of all teams again there are %s, without %v", got, got.Unread)
+	}
+}
+
+func TestIssues_WhenOneTrackerCannotBeRead(t *testing.T) {
+	t.Parallel()
+	f, there := newIssueFixture(t), lineartest.New(t, "ENG", "OPS")
+	f.open["one"], f.open["two"] = []map[string]any{f.issue("one", 5, 1)}, nil
+	there.Set(linearIssue("ENG-1", 0))
+	f.connectLinear(t, there)
+	for _, tt := range []struct {
+		field, missing string
+	}{
+		{"viewer", "linear linear_unavailable"},
+		{"teams", "linear linear_unavailable ENG OPS"},
+	} {
+		there.Refuse(tt.field, lineartest.Unavailable)
+		if got := f.list(t); got.String() != "o/one#5" || got.missing() != tt.missing {
+			t.Errorf("without the %s there are %s, without %v", tt.field, got, got.Unread)
+		}
+		there.Refuse(tt.field, lineartest.Refusal{})
+	}
+
+	clear(f.open)
+	if got := f.list(t); got.String() != "ENG-1" || got.missing() != "github issues_forbidden o/one o/two" {
+		t.Errorf("without GitHub there are %s, without %v", got, got.Unread)
+	}
+	// Who works with Linear alone misses nothing of GitHub.
+	f.h.SetGitHub(github.NewConnection(func() github.App { return f.gh.App }, &githubtest.Kept{}))
+	if got := f.list(t); got.String() != "ENG-1" || len(got.Unread) != 0 {
+		t.Errorf("without a connection to GitHub there are %s, without %v", got, got.Unread)
+	}
+
+	there.Refuse("", lineartest.WrongKey)
+	for range 2 {
+		wantReply(t, f.do(http.MethodGet, "/issues", ""), http.StatusUnauthorized, "linear_connection_ended")
+	}
+	wantReply(t, f.do(http.MethodDelete, "/api/linear", ""), http.StatusNoContent, "")
+	wantReply(t, f.do(http.MethodGet, "/issues", ""), http.StatusUnauthorized, "github_not_connected")
+}
+
+func TestAnIssueOfLinearBecomesATask(t *testing.T) {
+	t.Parallel()
+	f, there := newIssueFixture(t), lineartest.New(t, "ENG")
+	issue := linearIssue("ENG-12", 0)
+	issue.Text = "It has the wrong week."
+	there.Set(issue)
+	f.reachLinear(there)
+	page := "https://linear.app/" + lineartest.Workspace + "/issue/ENG-12/words"
+	wantReply(t, f.do(http.MethodGet, "/issues/text?name=ENG-12", ""), http.StatusUnauthorized, "linear_not_connected")
+	wantReply(t, f.do(http.MethodGet, "", ""), http.StatusOK, `"linear":false`)
+	f.connectLinear(t, there)
+	wantReply(t, f.do(http.MethodGet, "", ""), http.StatusOK, `"linear":true`)
+	for _, query := range []string{"name=ENG-12", "name=eng-12", "url=" + queryEscape(page), "url=" + queryEscape("https://linear.app/acme/issue/eng-12")} {
+		rec := f.do(http.MethodGet, "/issues/text?"+query, "")
+		wantReply(t, rec, http.StatusOK, "")
+		got := decode[struct {
+			About  store.About
+			Prompt string
+		}](t, rec)
+		want := store.About{Kind: store.AboutIssue, Tracker: store.TrackerLinear, Source: "ENG", ID: "ENG-12", Title: "ENG-12 is wrong", URL: page}
+		if got.About != want || !strings.HasPrefix(got.Prompt, "Resolve the issue ENG-12.") || !strings.Contains(got.Prompt, "\n> It has the wrong week.") {
+			t.Errorf("%s is %+v", query, got)
+		}
+	}
+	for query, code := range map[string]string{
+		"name=ENG-13": "linear_not_found", "name=12": "issue_address_invalid", "": "issue_address_invalid",
+		"url=" + queryEscape("https://linear.app/another/issue/ENG-12"): "issue_address_invalid",
+	} {
+		if rec := f.do(http.MethodGet, "/issues/text?"+query, ""); rec.Code < 400 || !strings.Contains(rec.Body.String(), code) {
+			t.Errorf("%q: %d %s, want %s", query, rec.Code, rec.Body, code)
+		}
+	}
+	f.h.SetLinear(nil)
+	wantReply(t, f.do(http.MethodGet, "/issues/text?name=ENG-12", ""), http.StatusBadRequest, "issue_address_invalid")
 }

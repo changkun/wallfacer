@@ -54,7 +54,8 @@ const splits = computed(() => {
 
 const workspace = useOpenWorkspaceStore();
 const fromIssue = computed(() => (
-  !props.taskId && !repeats.value && !form.value.about && !(form.value.split && splits.value) && !!workspace.state?.github?.length));
+  !props.taskId && !repeats.value && !form.value.about && !(form.value.split && splits.value)
+  && (!!workspace.state?.github?.length || !!workspace.state?.linear)));
 
 const chosen = computed({
   get: () => chosenModel(config.server, form.value),

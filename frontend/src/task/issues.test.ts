@@ -12,8 +12,12 @@ const HOST = 'https://github.com';
 const APP = `${HOST}/acme/app`;
 const DOCS = `${HOST}/acme/docs`;
 
-const issue = (repository: string, number: number, title: string, over: Partial<IssueNote> = {}): IssueNote => ({
-  repository, number, title, url: `${HOST}/${repository}/issues/${number}`, author: 'bob', mine: false, updated_at: '2026-03-01T00:00:00Z', task: null, ...over,
+const issue = (source: string, number: number, title: string, over: Partial<IssueNote> = {}): IssueNote => ({
+  tracker: 'github', source, id: `${number}`, title, url: `${HOST}/${source}/issues/${number}`, author: 'bob', mine: false, updated_at: '2026-03-01T00:00:00Z', task: null, ...over,
+});
+const LINEAR = 'https://linear.app/acme/issue';
+const inLinear = (name: string, title: string, over: Partial<IssueNote> = {}): IssueNote => ({
+  ...issue('', 0, title), tracker: 'linear', source: name.split('-')[0]!, id: name, url: `${LINEAR}/${name}/words`, ...over,
 });
 const LIST: IssueList = {
   issues: [
@@ -43,6 +47,11 @@ function server(list: unknown = LIST, over: Record<string, unknown> = {}) {
   return serve({
     'GET /api/flows': [], 'POST /tasks': aTask({ id: 'n' }), 'GET /issues': list,
     'GET /issues/text': (_: never, url: URL) => {
+      const called = url.searchParams.get('name') ?? /linear\.app\/.*\/(.*-\d+)$/.exec(url.searchParams.get('url')!)?.[1];
+      if (called) {
+        const about: TaskAbout = { kind: 'issue', tracker: 'linear', source: called.split('-')[0]!, id: called, title: 'The import stops', url: `${LINEAR}/${called}/words` };
+        return { about, prompt: `Resolve the issue ${called}.` };
+      }
       const [owner, name, , id] = url.searchParams.get('url')!.replace(`${HOST}/`, '').split('/');
       const about: TaskAbout = { kind: 'issue', source: `${owner}/${name}`, id, title: 'The export has the wrong week', url: url.searchParams.get('url')! };
       return { about, prompt: `Resolve the issue #${id} of ${owner}/${name}.` };
@@ -107,11 +116,11 @@ describe('a task for an issue', () => {
 
   it('names the repository when there are several, and says which could not be read', async () => {
     openWorkspace('one', ['/srv/app', '/srv/docs'], { github: [APP, DOCS] });
-    server({ issues: [issue('acme/app', 3, 'The wrong week')], unread: ['acme/docs'] });
+    server({ issues: [issue('acme/app', 3, 'The wrong week')], unread: [{ tracker: 'github', sources: ['acme/docs'], code: 'issues_forbidden', message: 'The app may not read issues.' }] });
     await open();
     await press('From an issue');
     expect(rows()).toEqual(['acme/app#3 The wrong week bob']);
-    expect(says()).toContain('Those of acme/docs could not be read.');
+    expect(says()).toContain('Those of acme/docs are missing. The app may not read issues.');
     await fill(search(), '3');
     expect(rows()).toEqual(['acme/app#3 The wrong week bob', 'acme/docs#3 By its number']);
   });
@@ -177,12 +186,60 @@ describe('a task for an issue', () => {
     openWorkspace('one', ['/srv/app'], { github: [APP] });
     await settle();
     expect(says()).toContain('From an issue');
+    openWorkspace('one', ['/srv/app'], { github: [], linear: true });
+    await settle();
+    expect(says()).toContain('From an issue');
     await fill(prompt(), 'One\n\nTwo');
     box('Make 2 tasks, one for each paragraph').click();
     await settle();
     expect(says()).not.toContain('From an issue');
     await fill(prompt(), 'One');
     expect(says()).toContain('From an issue');
+  });
+
+  it('can be for one of Linear, in the same list', async () => {
+    openWorkspace('one', ['/srv/app'], { github: [APP], linear: true });
+    const s = server({ issues: [inLinear('ENG-7', 'The import stops', { mine: true }), issue('acme/app', 12, 'It is slow'), inLinear('OPS-12', 'The disk is full')], unread: [] });
+    await open();
+    await press('From an issue');
+    expect(rows()).toEqual(['ENG-7 The import stops Yours', '#12 It is slow bob', 'OPS-12 The disk is full bob']);
+    await fill(search(), '12');
+    expect(rows()).toEqual(['#12 It is slow bob', 'OPS-12 The disk is full bob']);
+    // What is not in the list is found by its name, in letters of any size.
+    await fill(search(), 'eng-12');
+    expect(rows()).toEqual(['ENG-12 By its name']);
+    await fill(search(), `${LINEAR}/ENG-7/other-words`);
+    expect(rows()).toEqual(['ENG-7 The import stops Yours']);
+    // An issue of another workspace of Linear can have the same name.
+    await fill(search(), 'https://linear.app/other/issue/eng-7');
+    expect(rows()).toEqual(['ENG-7 By its address']);
+    await fill(search(), 'eng-7');
+    await key(search(), 'Enter');
+    expect(s.calls.find((c) => c.call === 'GET /issues/text')!.query).toEqual({ name: 'ENG-7' });
+    expect(textIn(prompt())).toBe('Resolve the issue ENG-7.');
+    expect(control(/^ENG-7 The import/).getAttribute('href')).toBe(`${LINEAR}/ENG-7/words`);
+    expect(box('Close it when the work lands').checked).toBe(true);
+  });
+
+  it('takes an address of Linear where that is connected', async () => {
+    const s = server();
+    await open();
+    await fill(prompt(), `${LINEAR}/ENG-7/the-import-stops`);
+    expect(control('From an issue')).toBeTruthy();
+    openWorkspace('one', ['/srv/app'], { github: [], linear: true });
+    await settle();
+    await press('Take the text of this issue');
+    expect(textIn(prompt())).toBe('Resolve the issue ENG-7.');
+    expect(s.calls.find((c) => c.call === 'GET /issues/text')!.query).toEqual({ url: `${LINEAR}/ENG-7` });
+  });
+
+  it('shows the issues of one tracker when the other cannot be read', async () => {
+    openWorkspace('one', ['/srv/app'], { github: [APP], linear: true });
+    server({ issues: [issue('acme/app', 12, 'It is slow')], unread: [{ tracker: 'linear', sources: [], code: 'linear_connection_ended', message: 'Linear no longer accepts your key.' }] });
+    await open();
+    await press('From an issue');
+    expect(rows()).toEqual(['#12 It is slow bob']);
+    expect(says()).toContain('Those in Linear are missing. Linear no longer accepts your key.');
   });
 
   it('stays with its issue when the page is loaded again, and with its workspace', async () => {

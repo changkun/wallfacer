@@ -74,6 +74,10 @@ type Workspace struct {
 	// automation accepts work that has some.
 	LookAt look.Paths `json:"look_at,omitempty"`
 
+	// LinearTeams are the keys of the teams in Linear whose issues a task can start from.
+	// Without any, those of all teams of the person are offered.
+	LinearTeams []string `json:"linear_teams,omitempty"`
+
 	// Programs are those of the app that a preview starts, in any of the folders.
 	Programs []preview.Program `json:"programs,omitempty"`
 

@@ -4,14 +4,16 @@ import { computed } from 'vue';
 import type { TaskAbout } from '../api/types.gen';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppIcon from '../ui/AppIcon.vue';
-import { aboutName, isAt } from './issues';
+import { isClosable, issueName, placesOf } from './issues';
 
 const about = defineModel<TaskAbout | null>({ required: true });
 
 const workspace = useOpenWorkspaceStore();
-const pages = computed(() => workspace.state?.github ?? []);
-// Only a commit in the repository of the issue can close it.
-const closable = computed(() => !!about.value && isAt(about.value.url, pages.value));
+const places = computed(() => placesOf(workspace.state));
+const closing = computed(() => {
+  if (!about.value || !isClosable(about.value, places.value)) return '';
+  return about.value.tracker === 'linear' ? 'Wallfacer closes it in Linear when the work is on the default branch' : 'GitHub closes it when the work is on the default branch of the repository';
+});
 const closes = computed({
   get: () => !!about.value?.closes,
   set: (on) => { if (about.value) about.value = { ...about.value, closes: on }; },
@@ -21,8 +23,8 @@ const closes = computed({
 <template>
   <div v-if="about" class="issue-line">
     <AppIcon name="issue" :size="14" />
-    <a class="issue-line__issue" :href="about.url" target="_blank" rel="noopener" :title="about.title"><span>{{ aboutName(about, pages) }}</span> {{ about.title }}</a>
-    <label v-if="closable" class="issue-line__closes" title="GitHub closes it when the work is on the default branch of the repository"><input v-model="closes" type="checkbox"> Close it when the work lands</label>
+    <a class="issue-line__issue" :href="about.url" target="_blank" rel="noopener" :title="about.title"><span>{{ issueName(about, places) }}</span> {{ about.title }}</a>
+    <label v-if="closing" class="issue-line__closes" :title="closing"><input v-model="closes" type="checkbox"> Close it when the work lands</label>
     <button type="button" class="icon-btn sm" aria-label="The task is not for this issue" title="The task is not for this issue" @click="about = null"><AppIcon name="close" :size="12" /></button>
   </div>
 </template>

@@ -1,33 +1,45 @@
-// The issues on GitHub that a task can begin with.
+// The issues that a task can begin with, on GitHub and in Linear.
 import { ApiError } from '../api/client';
-import type { IssueNote, TaskAbout } from '../api/types.gen';
+import type { Full, WorkspaceState } from '../api/types';
+import type { IssueNote, TaskAbout, UnreadIssues } from '../api/types.gen';
 
 const UNCONNECTED = new Set(['github_no_app', 'github_not_connected', 'github_connection_ended']);
 /** Whether GitHub was not asked because the person has not connected it. */
 export const notConnected = (e: unknown) => e instanceof ApiError && UNCONNECTED.has(e.code);
 
-/** "acme/app", for the address of its page. */
-const repositoryAt = (page: string) => page.split('/').slice(-2).join('/');
+/** Where the open workspace can have issues: on the pages of its repositories, and in Linear. */
+export interface Places {
+  pages: string[];
+  linear: boolean;
+}
+export const placesOf = (state: WorkspaceState | null): Places => ({ pages: state?.github ?? [], linear: !!state?.linear });
 
 /** Whether an issue is one of the repositories that have these pages. */
-export const isAt = (url: string, pages: string[]) => pages.some((page) => url.toLowerCase().startsWith(`${page.toLowerCase()}/issues/`));
+const isAt = (url: string, pages: string[]) => pages.some((page) => url.toLowerCase().startsWith(`${page.toLowerCase()}/issues/`));
 
-/** What an issue is called: its number, with the repository where there could be another. */
-export function issueName(repository: string, number: number | string, url: string, pages: string[]): string {
-  return pages.length === 1 && isAt(url, pages) ? `#${number}` : `${repository}#${number}`;
+/** Whether an issue can be closed when work lands: GitHub needs a commit in the repository that has it. */
+export const isClosable = (about: TaskAbout, { pages }: Places) => about.tracker === 'linear' || isAt(about.url, pages);
+
+/** What an issue is called: its number, with the repository where there could be another, or its name in Linear. */
+export function issueName({ tracker, source, id, url }: Pick<TaskAbout, 'tracker' | 'source' | 'id' | 'url'>, { pages }: Places): string {
+  if (tracker === 'linear') return id;
+  return pages.length === 1 && isAt(url, pages) ? `#${id}` : `${source}#${id}`;
 }
-export const aboutName = (about: TaskAbout, pages: string[]) => issueName(about.source, about.id, about.url, pages);
 
-const ADDRESS = /^(https?:\/\/[^/\s]+)(\/[\w.-]+\/[\w.-]+)\/issues\/([1-9]\d*)(?:[/?#]\S*)?$/;
+const ON_GITHUB = /^(https?:\/\/[^/\s]+)(\/[\w.-]+\/[\w.-]+)\/issues\/([1-9]\d*)(?:[/?#]\S*)?$/;
+const IN_LINEAR = /^(https:\/\/linear\.app\/[\w-]+\/issue\/)(\w*[a-z]\w*-[1-9]\d*)(?:[/?#]\S*)?$/i;
 
-/** The address of the page of an issue, when a text is one on the GitHub of these pages, or ''. */
-export function addressIn(text: string, pages: string[]): string {
-  const [, host, repository, number] = ADDRESS.exec(text.trim()) ?? [];
+/** The address of the page of an issue, when a text is one in these places, or ''. */
+export function addressIn(text: string, { pages, linear }: Places): string {
+  const [, before, name] = IN_LINEAR.exec(text.trim()) ?? [];
+  if (name) return linear ? before + name.toUpperCase() : '';
+  const [, host, repository, number] = ON_GITHUB.exec(text.trim()) ?? [];
   return host && pages.some((page) => new URL(page).origin === host.toLowerCase()) ? `${host}${repository}/issues/${number}` : '';
 }
 
-/** One that can be chosen. Its key is the address of its page. */
+/** One that can be chosen. */
 export interface Choice {
+  /** How the server is asked for its text. */
   key: string;
   name: string;
   title: string;
@@ -35,22 +47,42 @@ export interface Choice {
   note?: IssueNote;
 }
 
-/** The issues that the words are about, and those that they name by an address or a number. */
-export function choices(issues: IssueNote[], words: string, pages: string[]): Choice[] {
-  const listed = issues.map((note): Choice => ({ key: note.url, name: issueName(note.repository, note.number, note.url, pages), title: note.title, note }));
-  const named = (url: string): Choice => {
-    const page = url.replace(/\/issues\/\d+$/, '');
-    return listed.find((c) => c.key === url) ?? { key: url, name: issueName(repositoryAt(page), url.split('/').at(-1)!, url, pages), title: 'By its number' };
-  };
-  const address = addressIn(words, pages);
-  if (address) return [named(address)];
-  const number = /^\s*#?([1-9]\d*)\s*$/.exec(words)?.[1];
+export const byAddress = (url: string) => `url=${encodeURIComponent(url)}`;
+const byName = (name: string) => `name=${encodeURIComponent(name)}`;
+
+/** The issue on the page at an address. */
+function choiceAt(address: string, title: string, places: Places): Choice {
+  const parts = address.split('/');
+  const id = parts.at(-1)!;
+  const issue = { tracker: IN_LINEAR.test(address) ? 'linear' as const : 'github' as const, source: parts.slice(-4, -2).join('/'), id, url: address };
+  return { key: byAddress(address), name: issueName(issue, places), title };
+}
+
+/** The issues that a word names by a number, which can be one in each repository, or by a name such as ENG-123. */
+function choicesNamed(word: string, places: Places): Choice[] {
+  const number = /^#?([1-9]\d*)$/.exec(word)?.[1];
+  if (number) return places.pages.map((page) => choiceAt(`${page}/issues/${number}`, 'By its number', places));
+  const name = word.toUpperCase();
+  return places.linear && /^\w*[A-Z]\w*-[1-9]\d*$/.test(name) ? [{ key: byName(name), name, title: 'By its name' }] : [];
+}
+
+/** The issues that the words are about, and those that they name by an address, a number or a name. */
+export function choices(issues: IssueNote[], words: string, places: Places): Choice[] {
+  // Linear adds words to the address of a page, so its issues are asked for by their names.
+  const listed = issues.map((note) => ({ key: note.tracker === 'linear' ? byName(note.id) : byAddress(note.url), name: issueName(note, places), title: note.title, note }));
+  const address = addressIn(words, places);
+  if (address) return [listed.find((c) => `${c.note.url}/`.toLowerCase().startsWith(`${address}/`.toLowerCase())) ?? choiceAt(address, 'By its address', places)];
+
+  const exact = choicesNamed(words.trim(), places).map((named) => listed.find((c) => c.key === named.key) ?? named);
   const wanted = words.toLowerCase().split(/\s+/).filter(Boolean);
   const found = listed.filter((c) => {
-    const text = `${c.title} ${c.name} ${c.note!.author}`.toLowerCase();
-    return wanted.every((w) => text.includes(w));
+    const text = `${c.title} ${c.name} ${c.note.author}`.toLowerCase();
+    return wanted.every((w) => text.includes(w)) && !exact.some((e) => e.key === c.key);
   });
-  if (!number) return found;
-  const exact = pages.map((page) => named(`${page}/issues/${number}`));
-  return [...exact, ...found.filter((c) => !exact.some((e) => e.key === c.key))];
+  return [...exact, ...found];
+}
+
+/** What is missing in a list, and why. */
+export function missing({ tracker, sources, message }: Full<UnreadIssues>): string {
+  return `Those ${sources.length ? `of ${sources.join(', ')}` : tracker === 'linear' ? 'in Linear' : 'on GitHub'} are missing. ${message}`;
 }
