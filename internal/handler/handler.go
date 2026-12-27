@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/oauth"
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/speech"
@@ -73,6 +74,8 @@ type Handler struct {
 	crier func(context.Context, notice.Notice)
 	// team is the organization that sees some workspaces. It is empty until SetTeam.
 	team Team
+	// rules are those of the organization. Nil until SetRules.
+	rules *rules.Book
 	// wishes is what they want to be told. It is read again after the settings
 	// were changed.
 	wishes *lazy[wishes]

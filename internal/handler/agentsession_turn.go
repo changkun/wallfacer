@@ -50,9 +50,10 @@ type agentTurn struct {
 	store      *store.Store
 	threads    *agentsession.Manager
 	workspaces []string
-	usageKey   string                                  // storage key of the group, which outlives a change of its folders
-	shipping   func(folder string) shipchoice.Shipping // how work of a folder lands, as it is chosen now
-	notes      string                                  // what the agent is told of the notes
+	usageKey   string // storage key of the group, which outlives a change of its folders
+	// lands says how the branch of a folder gets to others, as it is chosen now.
+	lands func(ctx context.Context, folder string) shipchoice.Land
+	notes string // what the agent is told of the notes
 }
 
 // runAgentTurn asks the agent and stores its reply. An agent on another harness
@@ -265,7 +266,7 @@ func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string
 			continue
 		}
 		round = max(round, n)
-		if n > 0 && t.shipping(before.Workspace).Land == shipchoice.LandPush {
+		if n > 0 && t.lands(ctx, before.Workspace) == shipchoice.LandPush {
 			pushBranch(ctx, before.Workspace)
 		}
 	}

@@ -43,6 +43,7 @@ func (b *Board) TaskShipping(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	answer := taskShipping{Ways: []shipping.Way{}}
 	for i, folder := range names {
 		chosen := record.ShippingFor(folder)
+		chosen.Land = b.lands(r.Context(), task, folder)
 		source := b.shippingOf(r.Context(), folder, chosen)
 		source.Name = shown[i]
 		b.followPulls(r.Context(), []shipping.Source{source}, []store.Task{*task})

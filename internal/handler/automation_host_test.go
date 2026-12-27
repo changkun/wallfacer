@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -46,6 +47,7 @@ func TestAutomation_TellsOfWhatItsSwitchesAllow(t *testing.T) {
 	for name, test := range map[string]struct {
 		reviewer map[string]any
 		on       []string
+		alone    rules.Alone
 		want     []string // is in what the agent is told, which is nothing when empty
 		not      string   // is not
 	}{
@@ -55,11 +57,14 @@ func TestAutomation_TellsOfWhatItsSwitchesAllow(t *testing.T) {
 		"reviews":                {reviewer: known, on: []string{"revise"}, want: []string{"Use a map"}, not: "TestSum"},
 		"both":                   {reviewer: known, on: []string{"repair", "revise"}, want: []string{"TestSum", "Use a map"}},
 		"the review of anybody":  {on: []string{"revise"}},
+		"a rule against it":      {reviewer: known, on: []string{"repair", "revise"}, alone: rules.AloneNothing},
+		"a rule that allows it":  {reviewer: known, on: []string{"repair", "revise"}, alone: rules.AloneStart, want: []string{"TestSum", "Use a map"}},
 		"checks beside a review": {on: []string{"repair", "revise"}, want: []string{"TestSum"}, not: "Use a map"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			f := newShippingFixture(t, byTag)
+			f.follows(t, f.repo).says(t, rules.Rules{Alone: test.alone})
 			id := f.pullOfTask(t, test.reviewer)
 			f.switchOn(t, test.on...)
 			task := f.taskNow(t, id)

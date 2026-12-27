@@ -340,7 +340,7 @@ func (b *Board) isHeldByTeam(t *store.Task) bool {
 // whoChanged returns who has changed the text of a task that would start by itself, or
 // nothing when the person has seen it or decides anyway.
 func (b *Board) whoChanged(t *store.Task) string {
-	if t.Status != store.TaskStatusBacklog || t.Shared == nil || t.Shared.ChangedBy == "" || !b.AutoimplementEnabled() && !dateCounts(t) {
+	if t.Status != store.TaskStatusBacklog || t.Shared == nil || t.Shared.ChangedBy == "" || !b.startsByItself(t) {
 		return ""
 	}
 	if d := b.desk.Load(); d != nil {

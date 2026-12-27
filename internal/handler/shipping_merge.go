@@ -20,9 +20,8 @@ import (
 
 // mergePulls has the accepted work of a repository merged that needs no person for
 // it: where the workspace has chosen so, and where somebody has asked the host to
-// merge it when it is ready.
+// merge it when it is ready. A rule can want somebody to look at it before.
 func (b *Board) mergePulls(ctx context.Context, place shipping.Place, s shipping.Source, tasks []store.Task) {
-	merges := b.record().ShippingFor(s.Folder).Land == shipchoice.LandPullAuto
 	of := map[string]uuid.UUID{} // the task of a pull request
 	var pulls []github.Pull
 	// In the order in which the work was accepted.
@@ -34,7 +33,10 @@ func (b *Board) mergePulls(ctx context.Context, place shipping.Place, s shipping
 		ref := t.Pulls[s.Folder]
 		pull, known := pullWith(s, ref.ID)
 		// A commit that no landing has pushed is one that nobody here has seen.
-		if !known || ref.Head != pull.Head || !merges && !pull.Auto {
+		if !known || ref.Head != pull.Head || !pull.Auto && b.lands(ctx, &t, s.Folder) != shipchoice.LandPullAuto {
+			continue
+		}
+		if _, rule := b.mayMerge(s.Folder, &t, pull, !t.Landing.ByAutomation); rule != "" {
 			continue
 		}
 		of[pull.ID], pulls = t.ID, append(pulls, pull)

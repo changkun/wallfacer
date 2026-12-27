@@ -23,6 +23,7 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 	"latere.ai/x/wallfacer/internal/release"
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
@@ -282,6 +283,10 @@ func (b *Board) MakeRelease(w http.ResponseWriter, r *http.Request) {
 	choice := b.record().ShippingFor(req.Folder)
 	if choice.Release != shipchoice.ReleaseTag {
 		fail(w, r, failReleaseNotByTag, nil)
+		return
+	}
+	if b.rules.Of(req.Folder).OwnersRelease && !b.rules.Given().Owner {
+		b.failRule(w, r, failRuleRelease, rules.RuleRelease)
 		return
 	}
 	if !b.releases.begin(req.Folder) {

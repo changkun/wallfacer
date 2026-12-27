@@ -11,6 +11,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -28,7 +29,8 @@ func (b *Board) startPostman(ctx context.Context) {
 
 // deliver tells the tasks that wait for one that is over what became of it. Then it
 // starts the tasks that their person has written to, and as long as there is room
-// those that another task has asked something or answered.
+// those that another task has asked something or answered, if the rules let one start
+// without a person.
 func (b *Board) deliver(ctx context.Context) {
 	if err := b.store.SettleLetters(ctx); err != nil {
 		logger.Handler.Error("tasks were not told what became of others", "workspace", b.id, "error", err)
@@ -47,8 +49,8 @@ func (b *Board) deliver(ctx context.Context) {
 	if len(spoken)+len(waiting) == 0 {
 		return
 	}
-	limit := b.record().TurnsAlone()
-	asked := func(t *store.Task) bool { return t.IsAsked(limit) }
+	limit, may := b.record().TurnsAlone(), b.may(rules.Start)
+	asked := func(t *store.Task) bool { return may && t.IsAsked(limit) }
 
 	promoteMu.Lock()
 	defer promoteMu.Unlock()

@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"maps"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -15,9 +16,12 @@ import (
 	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/schedule"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
@@ -578,6 +582,68 @@ func TestDueRoutineRunsWhenTheEngineLearnsOfIt(t *testing.T) {
 	if !maps.Equal(runs, want) {
 		t.Errorf("the runs are %v, want %v", runs, want)
 	}
+}
+
+// A rule of the organization can leave routines to a person. They have no next run then, and
+// one that is due runs once the rule is gone.
+func TestRoutines_NoneRunsWhileNothingStartsWithoutAPerson(t *testing.T) {
+	t.Parallel()
+	mock := &runnertest.MockRunner{}
+	folder := t.TempDir()
+	s, err := storetest.NewFileStore(t, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.WaitCompaction)
+	h := newHandler(t, s, mock, t.TempDir(), []string{folder}, nil)
+	t.Cleanup(h.background.Wait)
+	testrepo.Init(t, folder)
+	testrepo.AtHost(t, folder, "git@github.com:acme/tally.git", false)
+	book, err := rules.Open(filepath.Join(t.TempDir(), "rules.json"), func() string { return "computer" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	alone := func(a rules.Alone) {
+		t.Helper()
+		if _, err := book.Take("computer", rules.Given{Rules: rules.Rules{Repositories: []string{"github.com/acme/*"}, Alone: a}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.SetRules(book)
+	installRoutineEngine(t, h, schedule.Clock{}, h.fireDueRoutine)
+	ctx := t.Context()
+	routine, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "each hour", Kind: store.TaskKindRoutine, RoutineIntervalSeconds: 3600, RoutineEnabled: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.reconcileRoutines(ctx)
+	next := func() *time.Time {
+		t.Helper()
+		task, err := s.GetTask(ctx, routine.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return task.RoutineNextRun
+	}
+	if next() == nil {
+		t.Fatal("without a rule the routine has no next run")
+	}
+	alone(rules.AloneNothing)
+	h.reconcileRoutines(ctx)
+	if at := next(); at != nil {
+		t.Errorf("the routine runs next at %v", at)
+	}
+	yesterday := time.Now().Add(-23 * time.Hour)
+	if err := s.UpdateRoutineLastFiredAt(ctx, routine.ID, &yesterday); err != nil {
+		t.Fatal(err)
+	}
+	h.fireDueRoutine(ctx, routine.ID) // a timer that was set before the rule
+	if n := len(mock.RunCalls()); n != 0 {
+		t.Errorf("%d runs have begun", n)
+	}
+	alone("")
+	h.reconcileRoutines(ctx)
+	waittest.For(t, testwait.Limit, func() bool { return len(mock.RunCalls()) == 1 })
 }
 
 // A timer that slept with the computer comes late. The routine does not run when

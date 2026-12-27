@@ -84,7 +84,7 @@ func worktreesWithRemote(t *store.Task) map[string]string {
 // countBehind counts the commits that the target of a task has in repo and its
 // worktree has not, as of the last fetch.
 func (b *Board) countBehind(ctx context.Context, t *store.Task, repo string) (int, error) {
-	n, err := runner.Behind(ctx, t, repo, b.record().ShippingFor(repo).Land)
+	n, err := runner.Behind(ctx, t, repo, b.lands(ctx, t, repo))
 	b.commitsBehindCache.set(repo, t.WorktreePaths[repo], n, err)
 	return n, err
 }

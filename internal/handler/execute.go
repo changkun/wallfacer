@@ -284,6 +284,10 @@ func (b *Board) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		fail(w, r, failTaskWithoutSession, nil)
 		return
 	}
+	if task.Held != nil {
+		failWith(w, r, failRuleHeld, nil, map[string]any{"rule": task.Held.Rule, "organization": b.rules.Given().Organization, "why": task.Held.Text})
+		return
+	}
 	if task.CostSpent() || task.TokensSpent() {
 		failWith(w, r, failTaskBudgetSpent, nil, map[string]any{
 			"cost_usd": task.Usage.CostUSD, "max_cost_usd": task.MaxCostUSD,

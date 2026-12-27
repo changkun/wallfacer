@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/production"
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/schedule"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
@@ -215,7 +216,7 @@ func (b *Board) automate() {
 // counts too while the person wants to know whether the branch fails. Work in the
 // background is a use of the board and no matter of this.
 func (b *Board) busy() bool {
-	if b.AutoimplementEnabled() || b.AutotestEnabled() || b.AutosubmitEnabled() || b.AutosyncEnabled() || b.ReviewEnabled() || b.repairs.Load() || b.revises.Load() {
+	if b.AutoimplementEnabled() || b.AutotestEnabled() || b.AutosubmitEnabled() || b.AutosyncEnabled() || b.ReviewEnabled() || b.repairsItself() || b.revisesItself() {
 		return true
 	}
 	// It would be opened again at the next look.
@@ -230,9 +231,9 @@ func (b *Board) busy() bool {
 		case t.Archived:
 			return false
 		case t.IsRoutine():
-			return timesOf(t) != nil && !isRoutineStoppedStatus(t.Status)
+			return b.timesOf(t) != nil && !isRoutineStoppedStatus(t.Status)
 		case t.Status == store.TaskStatusBacklog:
-			return dateCounts(&t)
+			return b.startsByItself(&t)
 		default:
 			return t.Status == store.TaskStatusInProgress || t.Status == store.TaskStatusCommitting || t.Status == store.TaskStatusWaiting
 		}
@@ -268,34 +269,37 @@ func (b *Board) record() workspace.Workspace {
 	return ws
 }
 
-// AutoimplementEnabled returns whether autoimplement mode is active.
-func (b *Board) AutoimplementEnabled() bool { return b.autoimplement.Load() }
+// The switches keep what a person has chosen. What follows says whether one counts: a rule
+// of the organization can be against it.
+
+// AutoimplementEnabled reports whether tasks of the backlog start by themselves.
+func (b *Board) AutoimplementEnabled() bool { return b.autoimplement.Load() && b.may(rules.Start) }
 
 // SetAutoimplement enables or disables autoimplement mode.
 func (b *Board) SetAutoimplement(enabled bool) { b.autoimplement.Store(enabled) }
 
-// AutotestEnabled returns whether auto-test mode is active.
-func (b *Board) AutotestEnabled() bool { return b.autotest.Load() }
+// AutotestEnabled reports whether work is tested by itself.
+func (b *Board) AutotestEnabled() bool { return b.autotest.Load() && b.may(rules.Judge) }
 
 // SetAutotest enables or disables auto-test mode.
 func (b *Board) SetAutotest(enabled bool) { b.autotest.Store(enabled) }
 
-// ReviewEnabled returns whether adversarial verification (review) is active.
-func (b *Board) ReviewEnabled() bool {
-	return b.reviewEnabled.Load() && wadversarial.Supported.Load()
-}
+// ReviewEnabled reports whether work is reviewed by itself.
+func (b *Board) ReviewEnabled() bool { return b.reviewChosen() && b.may(rules.Judge) }
+
+func (b *Board) reviewChosen() bool { return b.reviewEnabled.Load() && wadversarial.Supported.Load() }
 
 // SetReview enables or disables adversarial verification (review).
 func (b *Board) SetReview(enabled bool) { b.reviewEnabled.Store(enabled) }
 
-// AutosubmitEnabled returns whether auto-submit mode is active.
-func (b *Board) AutosubmitEnabled() bool { return b.autosubmit.Load() }
+// AutosubmitEnabled reports whether work that is ready is accepted by itself.
+func (b *Board) AutosubmitEnabled() bool { return b.autosubmit.Load() && b.may(rules.Accept) }
 
 // SetAutosubmit enables or disables auto-submit mode.
 func (b *Board) SetAutosubmit(enabled bool) { b.autosubmit.Store(enabled) }
 
-// AutosyncEnabled returns whether auto-sync (catch up) mode is active.
-func (b *Board) AutosyncEnabled() bool { return b.autosync.Load() }
+// AutosyncEnabled reports whether waiting work is kept up to date by itself.
+func (b *Board) AutosyncEnabled() bool { return b.autosync.Load() && b.may(rules.Judge) }
 
 // SetAutosync enables or disables auto-sync (catch up) mode.
 func (b *Board) SetAutosync(enabled bool) { b.autosync.Store(enabled) }

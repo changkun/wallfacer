@@ -13,9 +13,16 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
 )
+
+// repairsItself reports whether an agent is told by itself that checks have failed.
+func (b *Board) repairsItself() bool { return b.repairs.Load() && b.may(rules.Start) }
+
+// revisesItself reports whether an agent is told by itself what reviewers have written.
+func (b *Board) revisesItself() bool { return b.revises.Load() && b.may(rules.Start) }
 
 // startHostWatcher looks at regular intervals at what the hosts of the repositories
 // say about the work of the tasks.
@@ -34,7 +41,7 @@ func (b *Board) lookAtHost(ctx context.Context) {
 		return
 	}
 	tells := !b.breakers["host"].isOpen()
-	repairs, revises := tells && b.repairs.Load(), tells && b.revises.Load()
+	repairs, revises := tells && b.repairsItself(), tells && b.revisesItself()
 	follows := b.followsFailures()
 	for _, folder := range b.Folders() {
 		if !repairs && !revises && !follows && !hasOpenPull(b.store.ListTasks(ctx, false), folder) {

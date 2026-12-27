@@ -25,11 +25,13 @@ import (
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workspace"
 	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
@@ -245,16 +247,22 @@ func TestAgentTurn_ReplyCommitsSpecsAndResumes(t *testing.T) {
 
 // TestAgentTurn_SpecsArePushed checks who gets the specs of a chat: others where
 // the work of the workspace is pushed, and nobody where it stays here or goes
-// through pull requests. A turn that wrote none pushes nothing.
+// through pull requests, as chosen or by a rule. A turn that wrote none pushes nothing.
 func TestAgentTurn_SpecsArePushed(t *testing.T) {
 	t.Parallel()
-	for land, want := range map[shipchoice.Land]int{shipchoice.LandHere: 1, shipchoice.LandPush: 2, shipchoice.LandPull: 1} {
-		t.Run(string(land), func(t *testing.T) {
+	for _, tc := range []struct {
+		land shipchoice.Land
+		rule rules.Land
+		want int
+	}{{land: shipchoice.LandHere, want: 1}, {land: shipchoice.LandPush, want: 2}, {land: shipchoice.LandPull, want: 1}, {land: shipchoice.LandPush, rule: rules.ByPull, want: 1}} {
+		t.Run(string(tc.land)+string(tc.rule), func(t *testing.T) {
 			t.Parallel()
 			ws, origin := initGitTestRepo(t), t.TempDir()
 			gitRun(t, origin, "init", "-q", "--bare")
 			gitRun(t, ws, "remote", "add", "origin", origin)
 			gitRun(t, ws, "push", "-q", "-u", "origin", "HEAD")
+			testrepo.Behind(t, ws, "git@github.com:acme/tally.git", origin, testrepo.Write)
+			gitRun(t, ws, "fetch", "-q", "origin")
 			f := newTurnFixture(t, []string{ws},
 				scriptedTurn{
 					stdout:   agentReply("s1", "Wrote the login spec."),
@@ -263,15 +271,23 @@ func TestAgentTurn_SpecsArePushed(t *testing.T) {
 				scriptedTurn{stdout: agentReply("s1", "Nothing more to change.")},
 			)
 			if _, err := f.h.workspace.Update(f.h.id, func(w *workspace.Workspace) {
-				w.Shipping = shipchoice.Shipping{Land: land, Release: shipchoice.ReleaseNone}
+				w.Shipping = shipchoice.Shipping{Land: tc.land, Release: shipchoice.ReleaseNone}
 			}); err != nil {
 				t.Fatal(err)
 			}
+			book, err := rules.Open(filepath.Join(t.TempDir(), "rules.json"), func() string { return "computer" })
+			if err == nil {
+				_, err = book.Take("computer", rules.Given{Rules: rules.Rules{Repositories: []string{"github.com/acme/*"}, Land: tc.rule}})
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.h.SetRules(book)
 			f.sendAccepted(t, map[string]any{"message": "write a login spec"})
 			gitRun(t, ws, "commit", "-q", "--allow-empty", "-m", "of the person")
 			f.sendAccepted(t, map[string]any{"message": "anything else?"})
-			if got := gitRun(t, origin, "rev-list", "--count", "--all"); got != fmt.Sprint(want) {
-				t.Errorf("the remote has %s commits, want %d", got, want)
+			if got := gitRun(t, origin, "rev-list", "--count", "--all"); got != fmt.Sprint(tc.want) {
+				t.Errorf("the remote has %s commits, want %d", got, tc.want)
 			}
 		})
 	}

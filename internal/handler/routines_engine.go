@@ -16,6 +16,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/attachment"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/schedule"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -26,7 +27,7 @@ import (
 const routineReconcileSettle = 250 * time.Millisecond
 
 // StartRoutineEngine initializes the scheduler engine and attaches it to
-// the store's change stream. The engine is idempotent under repeated
+// the changes of tasks and settings. The engine is idempotent under repeated
 // Register calls, so running on every store change is cheap.
 func (b *Board) StartRoutineEngine(ctx context.Context) {
 	b.routineMu.Lock()
@@ -42,7 +43,7 @@ func (b *Board) StartRoutineEngine(ctx context.Context) {
 	b.routineMu.Unlock()
 
 	b.startWatcher(ctx, "routine-reconcile", watcher.Config{
-		Wake:        b.store,
+		Wake:        b.boards.changed, // the rules of the organization can be against routines
 		Init:        b.reconcileRoutines,
 		Action:      b.reconcileRoutines,
 		SettleDelay: routineReconcileSettle,
@@ -90,6 +91,15 @@ func (s atTimeOfDay) Next(now time.Time) time.Time { return s.daily.Next(now) }
 func (s atTimeOfDay) due(now time.Time) bool {
 	run := s.daily.Previous(now)
 	return run.After(s.last) && now.Sub(run) < s.daily.Next(now).Sub(now)
+}
+
+// timesOf returns when a routine runs, and nil when it does not, or when the rules of the
+// organization leave that to a person.
+func (b *Board) timesOf(t store.Task) routineTimes {
+	if !b.may(rules.Start) {
+		return nil
+	}
+	return timesOf(t)
 }
 
 // timesOf returns when a routine runs, and nil when it does not.
@@ -163,7 +173,7 @@ func (b *Board) reconcileRoutines(ctx context.Context) {
 			continue
 		}
 		seen[t.ID] = struct{}{}
-		times := timesOf(t)
+		times := b.timesOf(t)
 		if times == nil {
 			eng.Register(t.ID, routine.Disabled())
 			continue
@@ -241,7 +251,7 @@ func (b *Board) unregisterRoutine(id uuid.UUID) {
 // not wanted any more.
 func (b *Board) fireDueRoutine(ctx context.Context, id uuid.UUID) {
 	if t, err := b.store.GetTask(ctx, id); err == nil && t.IsRoutine() {
-		times := timesOf(*t)
+		times := b.timesOf(*t)
 		if daily, ok := times.(atTimeOfDay); times == nil || ok && !daily.due(schedule.Clock{}.Now()) {
 			logger.Handler.Info("routine: not run, it was paused, has just run or its time is long over", "routine", id)
 			return

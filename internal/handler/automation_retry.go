@@ -11,6 +11,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -44,7 +45,7 @@ func (b *Board) StartAutoRetrier(ctx context.Context) {
 // although its failure is of a passing kind, suppressed says why.
 func (b *Board) retries(task *store.Task) (yes bool, suppressed string) {
 	switch {
-	case task.HasLeft() || !retryableCategories[task.FailureCategory] || b.breakers["auto-retry"].isOpen():
+	case task.HasLeft() || !retryableCategories[task.FailureCategory] || b.breakers["auto-retry"].isOpen() || !b.may(rules.Start):
 		return false, ""
 	case task.AutoRetryCount >= constants.MaxAutoRetries:
 		return false, "suppressed_max_count"

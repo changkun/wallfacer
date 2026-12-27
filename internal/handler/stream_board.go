@@ -6,6 +6,7 @@ package handler
 import (
 	"context"
 	"encoding/json/v2"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -51,6 +52,8 @@ type boardStream struct {
 	wrong  *int            // how many errors in production it knows of
 	desk   *desk.Desk      // whose board of a team it knows, or nil
 	heard  int64           // the last change of that
+	rules  *boardRules     // which it knows
+	ruled  bool            // whether it knows any, or that there are none
 }
 
 // catchUp brings the client up to date: by the changes since the event it
@@ -118,6 +121,17 @@ func (s *boardStream) sendTeam() error {
 	}
 	s.heard = last
 	return s.out.JSON("team", news)
+}
+
+// sendRules sends the rules that hold for the workspace unless the client knows them, and
+// null when there are none.
+func (s *boardStream) sendRules() error {
+	now := s.boardRules()
+	if s.ruled && reflect.DeepEqual(s.rules, now) {
+		return nil
+	}
+	s.rules, s.ruled = now, true
+	return s.out.JSON("rules", now)
 }
 
 // taskCounts says how many tasks of a workspace are at work and how many wait for

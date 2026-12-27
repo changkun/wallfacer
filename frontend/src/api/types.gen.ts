@@ -205,7 +205,10 @@ export interface AttachedFile {
   type: string;
 }
 
-/** automationSwitches says what the automation of a workspace does by itself. */
+/**
+ * automationSwitches says what the automation of a workspace does by itself, as a person
+ * has chosen it. A rule of the organization can be against it, see [boardRules].
+ */
 export interface AutomationSwitches {
   autoimplement: boolean;
   autotest: boolean;
@@ -305,6 +308,19 @@ export interface BoardPull {
   url: string;
   /** the last commit that was pushed for it */
   head: string;
+}
+
+/** boardRules are the rules that hold for a workspace. */
+export interface BoardRules {
+  organization: string;
+  /** whether the person of this computer is one */
+  owner: boolean;
+  rules: TeamRules;
+  /**
+   * Lands has the folders in which work for the main branch lands otherwise than the
+   * workspace has chosen.
+   */
+  lands: Record<string, ShippingLand> | null;
 }
 
 /** A Task is what the card of a task says. */
@@ -1103,6 +1119,13 @@ export type GraphNodeKind = 'spec' | 'task';
  */
 export type HarnessID = 'claude' | 'codex' | 'cursor' | 'opencode' | 'pi' | 'topos';
 
+/** Held is why no agent works on a task. */
+export interface Held {
+  rule: RuleName;
+  /** for its person */
+  text: string;
+}
+
 /** An Invitation is a link that lets one person join an organization. */
 export interface Invitation {
   id: string;
@@ -1217,7 +1240,7 @@ export interface LandingIn {
 }
 
 /** LandingProblem tells the reasons apart why work does not land. */
-export type LandingProblem = 'check' | 'closed' | 'commit' | 'conflict' | 'host' | 'in_the_way' | 'look' | 'lost' | 'merged' | 'message' | 'other' | 'refused';
+export type LandingProblem = 'check' | 'closed' | 'commit' | 'conflict' | 'host' | 'in_the_way' | 'look' | 'lost' | 'merged' | 'message' | 'other' | 'refused' | 'review';
 
 /** LandingStep is what is done with accepted work. */
 export type LandingStep = 'base' | 'check' | 'commit' | 'here' | 'publish' | 'rebase';
@@ -2225,6 +2248,29 @@ export interface RoutineTriggered {
 }
 
 /**
+ * Alone is what the automation may do without a person. Each value allows what those
+ * before it do.
+ */
+export type RuleAlone = 'judge' | 'nothing' | 'start';
+
+/** An Exception is a rule that does not count for a task, because a person has said so. */
+export interface RuleException {
+  rule: RuleName;
+  /** What says what the rule would have asked for, in words for the record. */
+  what: string;
+  reason: string;
+}
+
+/** Land is how work for the main branch of a repository gets there. */
+export type RuleLand = 'pull' | 'pull_merged' | 'push';
+
+/** Rule names one of the rules. */
+export type RuleName = 'accounts' | 'alone' | 'land' | 'look' | 'month_cost' | 'record' | 'release' | 'review' | 'task_cost';
+
+/** Review is who looks at work before it lands. */
+export type RuleReview = 'agent' | 'person';
+
+/**
  * SandboxActivity identifies which phase of a task a run of an agent belongs to.
  * The routing constants (Implementation through AgentSession) are used for
  * sandbox-per-activity configuration. Test, OversightTest, Review and Note are
@@ -3154,6 +3200,13 @@ export interface Task {
   snapshot_diffs?: Record<string, string>;
   /** Landing is the way of accepted work onto its targets. */
   landing?: Landing;
+  /**
+   * Exceptions are the rules of the organization that do not count for the task until its
+   * work has landed.
+   */
+  exceptions?: RuleException[];
+  /** Held is set while a rule of the organization keeps agents from working on it. */
+  held?: Held;
   /** Pulls are, by folder, the pull requests that the work is in. */
   pulls?: Record<string, PullRef>;
   /** TakesBack is the task whose work this one undoes. */
@@ -3644,6 +3697,40 @@ export interface TeamPerson {
    * what they work on.
    */
   connected: boolean;
+}
+
+/**
+ * Rules are what an organization requires. The zero value requires nothing, and each field
+ * has a zero value that says nothing.
+ */
+export interface TeamRules {
+  /**
+   * Repositories are those that the rules are about, as host/owner/name or, for all of an
+   * owner, host/owner/*. Except has those that are left out.
+   */
+  repositories: string[] | null;
+  except: string[] | null;
+  land: RuleLand;
+  review: RuleReview;
+  alone: RuleAlone;
+  /** LookAt names the files whose changes a person looks at before they land. */
+  look_at: Paths;
+  /** Accounts are those whose models may read the code. */
+  accounts: ModelAccount[] | null;
+  /**
+   * TaskCost and MonthCost are what a task and a member in a month cost at most, in US
+   * dollars.
+   */
+  task_cost_usd: number;
+  month_cost_usd: number;
+  /** OwnersRelease is set when only an owner makes a release. */
+  owners_release: boolean;
+  /** Recorded has each commit say who accepted it. */
+  recorded: boolean;
+  /** Firm are the rules without an exception. */
+  firm: RuleName[] | null;
+  /** SpendingHidden is set when nobody is told what a member spends. */
+  spending_hidden: boolean;
 }
 
 /** A TeamWorkspace is what a member shows of a workspace. */

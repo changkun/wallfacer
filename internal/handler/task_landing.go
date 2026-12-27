@@ -14,6 +14,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -33,7 +34,7 @@ func (b *Board) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		Message  string      `json:"message"`
 		LookedAt []look.File `json:"looked_at"` // as an earlier answer or ListTasksToLookAt had them
 	}](w, r)
-	if !ok || !b.requireLooks(w, r, id, req.LookedAt) {
+	if !ok || !b.mayAccept(w, r, id, req.LookedAt) {
 		return
 	}
 	// The automatic submit changes a waiting task under the same lock.
@@ -51,10 +52,11 @@ func (b *Board) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	}
 }
 
-// requireLooks reports whether the person has looked at all changes of a task that need
-// it, and answers with those that are missing when they have not. The landing asks the
-// same of what it puts on the branch, so what changes from here on is not missed.
-func (b *Board) requireLooks(w http.ResponseWriter, r *http.Request, id uuid.UUID, seen []look.File) bool {
+// mayAccept reports whether a person can accept the work of a task: agents have looked at it
+// when a rule asks for that, and the person has looked at all changes that need it. It
+// answers with what is missing when they cannot. The landing asks the same of what it puts
+// on the branch, so what changes from here on is not missed.
+func (b *Board) mayAccept(w http.ResponseWriter, r *http.Request, id uuid.UUID, seen []look.File) bool {
 	task, err := b.store.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, nil)
@@ -62,6 +64,10 @@ func (b *Board) requireLooks(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	}
 	if task.Status != store.TaskStatusWaiting {
 		fail(w, r, failTaskNotWaiting, nil)
+		return false
+	}
+	if b.lacksReview(task, true) {
+		b.failRule(w, r, failRuleReview, rules.RuleReview)
 		return false
 	}
 	files, err := b.runner.ToLookAt(r.Context(), task)

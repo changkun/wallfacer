@@ -14,6 +14,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/shipping"
+	"latere.ai/x/wallfacer/internal/store"
 )
 
 // What a person sees and does on the host from the shipping page, without going
@@ -187,6 +188,14 @@ func (b *Board) MergePull(w http.ResponseWriter, r *http.Request) {
 	}
 	pull, ok := b.openPull(w, r, place, req.Number, nil)
 	if !ok {
+		return
+	}
+	var of *store.Task
+	if task, ok := taskOf(b.store.ListTasks(r.Context(), true), req.Folder, pull); ok {
+		of = &task
+	}
+	if f, rule := b.mayMerge(req.Folder, of, pull, true); rule != "" {
+		b.failRule(w, r, f, rule)
 		return
 	}
 	if err := b.github.Merge(r.Context(), pull.ID, req.Head, req.Way); err != nil {

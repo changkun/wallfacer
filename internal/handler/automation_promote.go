@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/schedule"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -146,7 +147,7 @@ func (b *Board) canStart(ctx context.Context, s *store.Store, t *store.Task) boo
 		b.incAutoimplementAction("auto_promoter", "skipped_scheduled")
 		return false
 	}
-	if !b.AutoimplementEnabled() && !dateCounts(t) {
+	if !b.startsByItself(t) {
 		return false
 	}
 	if ok, err := s.AreDependenciesSatisfied(ctx, t.ID); err != nil || !ok {
@@ -164,6 +165,12 @@ func (b *Board) canStart(ctx context.Context, s *store.Store, t *store.Task) boo
 		return false
 	}
 	return true
+}
+
+// startsByItself reports whether no person is needed to start a task of the backlog, now or
+// at its date.
+func (b *Board) startsByItself(t *store.Task) bool {
+	return b.AutoimplementEnabled() || dateCounts(t) && b.may(rules.Start)
 }
 
 func isDue(t *store.Task) bool {

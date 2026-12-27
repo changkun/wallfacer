@@ -48,7 +48,8 @@ func (b *Board) GetWorkspace(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusOK, state)
 }
 
-// automationSwitches says what the automation of a workspace does by itself.
+// automationSwitches says what the automation of a workspace does by itself, as a person
+// has chosen it. A rule of the organization can be against it, see [boardRules].
 //
 //ts:export AutomationSwitches
 type automationSwitches struct {
@@ -65,11 +66,11 @@ type automationSwitches struct {
 
 func (b *Board) automationSwitches() automationSwitches {
 	return automationSwitches{
-		Autoimplement: b.AutoimplementEnabled(),
-		Autotest:      b.AutotestEnabled(),
-		Autosubmit:    b.AutosubmitEnabled(),
-		Autosync:      b.AutosyncEnabled(),
-		Review:        b.ReviewEnabled(),
+		Autoimplement: b.autoimplement.Load(),
+		Autotest:      b.autotest.Load(),
+		Autosubmit:    b.autosubmit.Load(),
+		Autosync:      b.autosync.Load(),
+		Review:        b.reviewChosen(),
 		Repair:        b.repairs.Load(),
 		Revise:        b.revises.Load(),
 	}

@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/notice"
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
@@ -202,10 +203,15 @@ func (b *Board) whyItNeedsPerson(ctx context.Context, t *store.Task) (why string
 		}
 		return "The task failed", 0
 	}
-	if t.Status != store.TaskStatusWaiting || t.WaitsForHost() || t.WaitsForAnswer() || t.IsAsked(b.record().TurnsAlone()) || b.isJudged(t) {
+	if t.Status != store.TaskStatusWaiting || t.WaitsForHost() || t.WaitsForAnswer() || b.may(rules.Start) && t.IsAsked(b.record().TurnsAlone()) || b.isJudged(t) {
 		return "", 0
 	}
+	if t.Held != nil {
+		return t.Held.Text, 0
+	}
 	switch ready, _ := b.readyToSubmit(t); {
+	case ready && b.lacksReview(t, true):
+		return "The work is not reviewed yet", 0
 	case ready && !b.needsNoLook(ctx, t):
 		return "The work has changes that a person looks at before they land", 0
 	case ready && b.AutosubmitEnabled():

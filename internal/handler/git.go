@@ -26,7 +26,9 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -251,6 +253,10 @@ func (b *Board) GitPush(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if b.landsFromHere(r.Context(), req.Workspace, shipchoice.LandPush) != shipchoice.LandPush {
+		b.failRule(w, r, failRuleLand, rules.RuleLand)
+		return
+	}
 	logger.Git.Info("push", "workspace", req.Workspace)
 	out, err := cmdexec.Git(req.Workspace, "push").WithContext(r.Context()).Combined()
 	if err != nil {
