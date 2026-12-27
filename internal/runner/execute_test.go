@@ -1036,6 +1036,9 @@ func TestRunTestRunMultiTurnContinuesWithTestSession(t *testing.T) {
 	if afterTest.Status != "waiting" {
 		t.Fatalf("expected status=waiting after multi-turn test run, got %q", afterTest.Status)
 	}
+	if afterTest.Turns != 3 {
+		t.Fatalf("expected one turn of the implementation and two of the test, got %d", afterTest.Turns)
+	}
 	if afterTest.LastTestResult != "pass" {
 		t.Fatalf("expected last_test_result=pass, got %q", afterTest.LastTestResult)
 	}

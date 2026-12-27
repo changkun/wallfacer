@@ -666,7 +666,7 @@ func TestGenerateOversightAgentError(t *testing.T) {
 func TestGenerateOversightFallsBackToCodexOnTokenLimit(t *testing.T) {
 	t.Parallel()
 	tokenLimit := `{"result":"rate limit exceeded: token limit reached","session_id":"s1","stop_reason":"end_turn","is_error":true,"total_cost_usd":0.001}`
-	cmd := fakeStatefulCmd(t, []string{tokenLimit, oversightOutputWithUsage})
+	cmd := fakeStatefulCmd(t, []string{tokenLimit, oversightOutputWithUsage}, store.SandboxActivityOversight)
 	s, r := setupRunnerWithCmd(t, nil, cmd)
 	withOpenAI(t, r)
 	ctx := context.Background()
