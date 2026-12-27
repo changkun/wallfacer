@@ -1388,8 +1388,8 @@ export interface Message {
 export type MessageTopic = 'check' | 'conflict' | 'files' | 'handover' | 'test';
 
 /**
- * Account is whose models an agent uses, and so whom the person pays for it. A person
- * chooses among these and their models; which harness runs a model is decided by [For].
+ * ID is whose models an agent uses, and so whom the person pays for it. A person chooses
+ * among these and their models.
  */
 export type ModelAccount = 'claude' | 'cursor' | 'openai' | 'others';
 

@@ -8,7 +8,6 @@ import (
 	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"fmt"
 	"io"
 	"iter"
 	"strings"
@@ -91,14 +90,6 @@ type Usage struct {
 	CacheReadTokens     int     `json:"cache_read_tokens,omitzero"`
 	CacheCreationTokens int     `json:"cache_creation_tokens,omitzero"`
 	CostUSD             float64 `json:"cost_usd,omitzero"`
-}
-
-// Dollars writes an amount to the cent, or finer when it is less than one.
-func Dollars(v float64) string {
-	if v > 0 && v < 0.01 {
-		return fmt.Sprintf("$%.4f", v)
-	}
-	return fmt.Sprintf("$%.2f", v)
 }
 
 // Output is what is known of a run from its events.

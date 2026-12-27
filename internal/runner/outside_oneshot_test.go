@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -40,7 +41,7 @@ var oneShots = []struct {
 		return res.Text, err
 	}},
 	{"account check", false, func(b *bench) (string, error) {
-		res, err := b.CheckAccount(context.Background(), harness.AccountClaude, b.cfg.EnvFile, request)
+		res, err := b.CheckAccount(context.Background(), account.Claude, b.cfg.EnvFile, request)
 		return res.Answer, err
 	}},
 	{"session title", true, func(b *bench) (string, error) {
@@ -242,7 +243,7 @@ func TestEdge_AccountCheck(t *testing.T) {
 	b := newBench(t, nil, always(codexSays("PASS")), withEnv(t, "CODEX_DEFAULT_MODEL=saved-model"))
 	file := filepath.Join(t.TempDir(), "test.env")
 	writeFile(t, file, strings.ReplaceAll(readFile(b.cfg.EnvFile), "saved-model", "tried-model"))
-	got, err := b.CheckAccount(context.Background(), harness.AccountOpenAI, file, "Reply with PASS.")
+	got, err := b.CheckAccount(context.Background(), account.OpenAI, file, "Reply with PASS.")
 	if err != nil || got != (runner.AccountCheck{Answer: "PASS", Verdict: "pass"}) {
 		t.Fatalf("got %+v, %v, want a pass", got, err)
 	}
@@ -251,7 +252,7 @@ func TestEdge_AccountCheck(t *testing.T) {
 	}
 
 	b.follow(always(ends("rate limit exceeded", "", true)))
-	if _, err := b.CheckAccount(context.Background(), harness.AccountClaude, file, "Reply with PASS."); err == nil || !strings.Contains(err.Error(), "rate limit") {
+	if _, err := b.CheckAccount(context.Background(), account.Claude, file, "Reply with PASS."); err == nil || !strings.Contains(err.Error(), "rate limit") {
 		t.Errorf("an account at its limit: %v", err)
 	}
 	if got := b.harnesses(); got != "codex claude" {
@@ -265,11 +266,11 @@ func TestEdge_AccountCheck(t *testing.T) {
 func TestEdge_ModelsOfEarlierSettings(t *testing.T) {
 	t.Parallel()
 	models := []string{"CLAUDE_DEFAULT_MODEL=claude-default", "CLAUDE_TITLE_MODEL=claude-title", "CODEX_DEFAULT_MODEL=codex-default"}
-	for account, want := range map[harness.Account][2]string{
-		harness.AccountClaude: {"claude claude-default", "claude claude-title"},
-		harness.AccountOpenAI: {"codex codex-default", "codex codex-default"},
-		harness.AccountCursor: {"cursor ", "cursor "},
-		harness.AccountOthers: {"opencode ", "opencode "},
+	for account, want := range map[account.ID][2]string{
+		account.Claude: {"claude claude-default", "claude claude-title"},
+		account.OpenAI: {"codex codex-default", "codex codex-default"},
+		account.Cursor: {"cursor ", "cursor "},
+		account.Others: {"opencode ", "opencode "},
 	} {
 		t.Run(string(account), func(t *testing.T) {
 			t.Parallel()

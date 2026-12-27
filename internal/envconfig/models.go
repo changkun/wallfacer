@@ -6,6 +6,7 @@ package envconfig
 import (
 	"os"
 
+	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -16,17 +17,17 @@ func (c Config) Computer() harness.Computer {
 	home, _ := os.UserHomeDir()
 	return harness.Computer{
 		Binaries: c.Binaries, Home: home,
-		Keys: map[harness.Account]bool{
-			harness.AccountClaude: c.APIKey != "",
-			harness.AccountOpenAI: c.OpenAIAPIKey != "",
+		Keys: map[account.ID]bool{
+			account.Claude: c.APIKey != "",
+			account.OpenAI: c.OpenAIAPIKey != "",
 		},
-		Models: map[harness.Account]string{
-			harness.AccountClaude: c.DefaultModel,
-			harness.AccountOpenAI: c.CodexDefaultModel,
+		Models: map[account.ID]string{
+			account.Claude: c.DefaultModel,
+			account.OpenAI: c.CodexDefaultModel,
 		},
-		Small: map[harness.Account]string{
-			harness.AccountClaude: c.TitleModel,
-			harness.AccountOpenAI: c.CodexTitleModel,
+		Small: map[account.ID]string{
+			account.Claude: c.TitleModel,
+			account.OpenAI: c.CodexTitleModel,
 		},
 		Default: c.standard(),
 	}

@@ -17,6 +17,7 @@ import (
 
 	"latere.ai/x/pkg/cmdexec"
 
+	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
 )
@@ -132,14 +133,14 @@ func sayWhatIsMissing(mark string, p harness.Provider, err error) {
 
 // settingsOf names what the env file can have for an account. Those of others belong to their
 // own programs.
-var settingsOf = map[harness.Account][]string{
-	harness.AccountClaude: {"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "CLAUDE_DEFAULT_MODEL", "CLAUDE_TITLE_MODEL"},
-	harness.AccountOpenAI: {"OPENAI_API_KEY", "OPENAI_BASE_URL", "CODEX_DEFAULT_MODEL", "CODEX_TITLE_MODEL"},
-	harness.AccountCursor: {"CURSOR_API_KEY"},
+var settingsOf = map[account.ID][]string{
+	account.Claude: {"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "CLAUDE_DEFAULT_MODEL", "CLAUDE_TITLE_MODEL"},
+	account.OpenAI: {"OPENAI_API_KEY", "OPENAI_BASE_URL", "CODEX_DEFAULT_MODEL", "CODEX_TITLE_MODEL"},
+	account.Cursor: {"CURSOR_API_KEY"},
 }
 
 // saySettings shows those of an account that are set, with the secrets masked.
-func saySettings(a harness.Account, values map[string]string) {
+func saySettings(a account.ID, values map[string]string) {
 	for _, name := range settingsOf[a] {
 		value := values[name]
 		if strings.HasSuffix(name, "_KEY") || strings.HasSuffix(name, "_TOKEN") {

@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"latere.ai/x/wallfacer/internal/account"
 )
 
 // computerWith is a computer that has the programs of some harnesses, and no others.
@@ -21,7 +23,7 @@ func computerWith(t *testing.T, programs ...ID) Computer {
 	empty := t.TempDir()
 	t.Setenv("PATH", empty)
 	t.Setenv("CODEX_HOME", "")
-	c := Computer{Binaries: Binaries{}, Home: empty, Keys: map[Account]bool{}, Models: map[Account]string{}, Small: map[Account]string{}}
+	c := Computer{Binaries: Binaries{}, Home: empty, Keys: map[account.ID]bool{}, Models: map[account.ID]string{}, Small: map[account.ID]string{}}
 	for _, id := range programs {
 		at := filepath.Join(t.TempDir(), string(id))
 		if err := os.WriteFile(at, nil, 0o755); err != nil {
@@ -48,7 +50,7 @@ func TestFor_WhatRunsAModel(t *testing.T) {
 	work := Need{Works: true, Turns: true}
 	for name, tc := range map[string]struct {
 		has    []ID
-		keys   []Account
+		keys   []account.ID
 		choice string
 		need   Need
 		want   Pick
@@ -57,20 +59,20 @@ func TestFor_WhatRunsAModel(t *testing.T) {
 		"a version of Claude":                {has: []ID{Claude}, choice: "claude-sonnet-5-6", need: work, want: Pick{Claude, "claude-sonnet-5-6"}},
 		"a longer context":                   {has: []ID{Claude}, choice: "opus[1m]", need: work, want: Pick{Claude, "opus[1m]"}},
 		"an account has a default model":     {has: []ID{Claude, Codex}, choice: "claude", need: work, want: Pick{Claude, ""}},
-		"a model of OpenAI":                  {has: []ID{Claude, Codex}, keys: []Account{AccountOpenAI}, choice: "gpt-5", need: work, want: Pick{Codex, "gpt-5"}},
-		"a model with its account":           {has: []ID{Claude, Codex}, keys: []Account{AccountOpenAI}, choice: "openai/my-own", need: work, want: Pick{Codex, "my-own"}},
+		"a model of OpenAI":                  {has: []ID{Claude, Codex}, keys: []account.ID{account.OpenAI}, choice: "gpt-5", need: work, want: Pick{Codex, "gpt-5"}},
+		"a model with its account":           {has: []ID{Claude, Codex}, keys: []account.ID{account.OpenAI}, choice: "openai/my-own", need: work, want: Pick{Codex, "my-own"}},
 		"Cursor":                             {has: []ID{Claude, Cursor}, choice: "cursor/gpt-5", need: work, want: Pick{Cursor, "gpt-5"}},
 		"another provider":                   {has: []ID{Claude, OpenCode, Pi}, choice: "groq/kimi-k2", need: work, want: Pick{OpenCode, "groq/kimi-k2"}},
 		"another provider with Pi alone":     {has: []ID{Claude, Pi}, choice: "groq/kimi-k2", need: work, want: Pick{Pi, "groq/kimi-k2"}},
-		"Claude with a key and Pi alone":     {has: []ID{Pi}, keys: []Account{AccountClaude}, choice: "sonnet", need: work, want: Pick{Pi, "anthropic/claude-sonnet-5-6"}},
-		"OpenAI with a key and Pi alone":     {has: []ID{Pi}, keys: []Account{AccountOpenAI}, choice: "openai", need: work, want: Pick{Pi, "openai/gpt-5-codex"}},
-		"nothing chosen":                     {has: []ID{Claude, Codex}, keys: []Account{AccountOpenAI}, need: work, want: Pick{Claude, ""}},
-		"nothing chosen, only OpenAI":        {has: []ID{Codex}, keys: []Account{AccountOpenAI}, need: work, want: Pick{Codex, ""}},
+		"Claude with a key and Pi alone":     {has: []ID{Pi}, keys: []account.ID{account.Claude}, choice: "sonnet", need: work, want: Pick{Pi, "anthropic/claude-sonnet-5-6"}},
+		"OpenAI with a key and Pi alone":     {has: []ID{Pi}, keys: []account.ID{account.OpenAI}, choice: "openai", need: work, want: Pick{Pi, "openai/gpt-5-codex"}},
+		"nothing chosen":                     {has: []ID{Claude, Codex}, keys: []account.ID{account.OpenAI}, need: work, want: Pick{Claude, ""}},
+		"nothing chosen, only OpenAI":        {has: []ID{Codex}, keys: []account.ID{account.OpenAI}, need: work, want: Pick{Codex, ""}},
 		"nothing chosen, only Pi":            {has: []ID{Pi}, need: work, want: Pick{Pi, ""}},
-		"a name that says nothing":           {has: []ID{Codex}, keys: []Account{AccountOpenAI}, choice: "house-model", need: work, want: Pick{Codex, "house-model"}},
-		"an answer needs no program":         {keys: []Account{AccountClaude}, choice: "haiku", want: Pick{Topos, "claude-haiku-5-5"}},
-		"an answer to text of strangers":     {has: []ID{Codex, Pi}, keys: []Account{AccountOpenAI}, choice: "openai", need: Need{Toolless: true}, want: Pick{Pi, "openai/gpt-5-codex"}},
-		"only one that reads, for strangers": {has: []ID{Codex}, keys: []Account{AccountOpenAI}, choice: "openai", need: Need{Toolless: true}, want: Pick{Codex, ""}},
+		"a name that says nothing":           {has: []ID{Codex}, keys: []account.ID{account.OpenAI}, choice: "house-model", need: work, want: Pick{Codex, "house-model"}},
+		"an answer needs no program":         {keys: []account.ID{account.Claude}, choice: "haiku", want: Pick{Topos, "claude-haiku-5-5"}},
+		"an answer to text of strangers":     {has: []ID{Codex, Pi}, keys: []account.ID{account.OpenAI}, choice: "openai", need: Need{Toolless: true}, want: Pick{Pi, "openai/gpt-5-codex"}},
+		"only one that reads, for strangers": {has: []ID{Codex}, keys: []account.ID{account.OpenAI}, choice: "openai", need: Need{Toolless: true}, want: Pick{Codex, ""}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			c := computerWith(t, tc.has...)
@@ -114,7 +116,7 @@ func TestFor_WhatIsMissing(t *testing.T) {
 // neither is taken only by its name.
 func TestFor_ToposOnlyByItsName(t *testing.T) {
 	c := computerWith(t)
-	c.Keys[AccountClaude] = true
+	c.Keys[account.Claude] = true
 	if got, err := c.For(Choice{Model: "opus"}, Need{Works: true}); err == nil {
 		t.Errorf("a task runs on %+v", got)
 	}
@@ -129,8 +131,8 @@ func TestFor_ToposOnlyByItsName(t *testing.T) {
 
 func TestFor_TheDefaultOfTheSettings(t *testing.T) {
 	c := computerWith(t, Claude, Codex, OpenCode)
-	c.Keys[AccountOpenAI] = true
-	c.Models[AccountOpenAI] = "gpt-5-mini"
+	c.Keys[account.OpenAI] = true
+	c.Models[account.OpenAI] = "gpt-5-mini"
 	work := Need{Works: true}
 
 	c.Default = Choice{Model: "gpt-5"}
@@ -173,8 +175,8 @@ func TestFor_AHarnessKeepsTheNameOfAModel(t *testing.T) {
 
 func TestFor_SmallThings(t *testing.T) {
 	c := computerWith(t, Claude, Codex)
-	c.Keys[AccountOpenAI] = true
-	c.Models[AccountClaude], c.Small[AccountClaude] = "opus", "haiku"
+	c.Keys[account.OpenAI] = true
+	c.Models[account.Claude], c.Small[account.Claude] = "opus", "haiku"
 	small := Need{Small: true}
 	for name, tc := range map[string]struct {
 		standard, chosen Choice
@@ -204,8 +206,8 @@ func TestFor_SmallThings(t *testing.T) {
 // A conversation is known only to the harness that had it.
 func TestStay(t *testing.T) {
 	c, work := computerWith(t, Claude, Codex, OpenCode, Pi), Need{Works: true}
-	c.Keys[AccountOpenAI] = true
-	c.Keys[AccountClaude], c.Models[AccountClaude] = true, "opus"
+	c.Keys[account.OpenAI] = true
+	c.Keys[account.Claude], c.Models[account.Claude] = true, "opus"
 	for name, tc := range map[string]struct {
 		on       ID
 		standard Choice
@@ -234,7 +236,7 @@ func TestRelief(t *testing.T) {
 	if _, _, got, ok := c.Relief(Pick{Claude, "opus"}, Need{Works: true}); ok {
 		t.Errorf("%+v takes over without an account", got)
 	}
-	c.Keys[AccountOpenAI] = true
+	c.Keys[account.OpenAI] = true
 	from, to, got, ok := c.Relief(Pick{Claude, "opus"}, Need{Works: true})
 	if !ok || got != (Pick{Codex, ""}) || from.Label != "Claude" || to.Label != "OpenAI" {
 		t.Errorf("Relief = %s, %s, %+v, %v", from.Label, to.Label, got, ok)
@@ -294,11 +296,13 @@ func TestReady_SignInOfCodex(t *testing.T) {
 // task and has turns, and every model that is offered belongs to the account that offers it.
 func TestProviders(t *testing.T) {
 	var ids []ID
+	var accounts []account.ID
 	for _, p := range Providers() {
+		accounts = append(accounts, p.Account)
 		for _, w := range p.ways {
 			ids = append(ids, w.id)
 		}
-		if _, err := computerWith(t, All()...).on(p.Account, "", Need{Works: true, Turns: true}); err != nil && p.Account != AccountOpenAI {
+		if _, err := computerWith(t, All()...).on(p.Account, "", Need{Works: true, Turns: true}); err != nil && p.Account != account.OpenAI {
 			t.Errorf("%s: %v", p.Account, err)
 		}
 		if a, model, ok := AccountOf(string(p.Account)); !ok || a != p.Account || model != "" {
@@ -309,6 +313,9 @@ func TestProviders(t *testing.T) {
 				t.Errorf("AccountOf(%q) = %q, %q, %v", m.ID, a, model, ok)
 			}
 		}
+	}
+	if !slices.Equal(accounts, account.All()) {
+		t.Errorf("there are models of %q, and accounts %q", accounts, account.All())
 	}
 	for _, id := range All() {
 		if !slices.Contains(ids, id) {

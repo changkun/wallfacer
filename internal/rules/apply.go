@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/look"
+	"latere.ai/x/wallfacer/internal/pkg/money"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 )
 
@@ -81,9 +81,9 @@ func (r Rules) unmet(rule Rule) string {
 	case rule == RuleReview && r.Review != "":
 		return "not reviewed by agents"
 	case rule == RuleTask && r.TaskCost > 0:
-		return "cost more than " + harness.Dollars(r.TaskCost)
+		return "cost more than " + money.Dollars(r.TaskCost)
 	case rule == RuleMonth && r.MonthCost > 0:
-		return "went on after " + harness.Dollars(r.MonthCost) + " in the month"
+		return "went on after " + money.Dollars(r.MonthCost) + " in the month"
 	case rule == RuleRelease && r.OwnersRelease:
 		return "not released by an owner"
 	}

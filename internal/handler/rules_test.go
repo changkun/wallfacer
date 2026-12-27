@@ -18,9 +18,9 @@ import (
 
 	"latere.ai/x/pkg/wait/waittest"
 
+	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/adversarial/adversarialtest"
 	"latere.ai/x/wallfacer/internal/coordinator"
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/shipping"
@@ -395,7 +395,7 @@ func TestRules_AreOnTheStream(t *testing.T) {
 		}
 	}
 	next("null")
-	team.says(t, rules.Rules{Land: rules.ByMerger, Accounts: []harness.Account{harness.AccountClaude}})
+	team.says(t, rules.Rules{Land: rules.ByMerger, Accounts: []account.ID{account.Claude}})
 	next(`"organization":"Acme","owner":false`)
 	team.saysTo(t, true, rules.Rules{Land: rules.ByMerger})
 	next(`"lands":{` + toJSON(t, f.repo) + `:"pull"},"idle":[]`)

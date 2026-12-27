@@ -16,9 +16,9 @@ import (
 	"slices"
 	"strings"
 
+	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/failure"
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/look"
 )
 
@@ -38,7 +38,7 @@ type Rules struct {
 	// LookAt names the files whose changes a person looks at before they land.
 	LookAt look.Paths `json:"look_at"`
 	// Accounts are those whose models may read the code.
-	Accounts []harness.Account `json:"accounts"`
+	Accounts []account.ID `json:"accounts"`
 	// TaskCost and MonthCost are what a task and a member in a month cost at most, in US
 	// dollars.
 	TaskCost  float64 `json:"task_cost_usd"`
@@ -166,7 +166,7 @@ func (r Rules) Tidy() (Rules, error) {
 		slices.Contains([]Alone{"", AloneNothing, AloneStart, AloneJudge}, r.Alone) &&
 		isAmount(r.TaskCost) && isAmount(r.MonthCost) &&
 		!slices.ContainsFunc(r.Firm, func(of Rule) bool { return !slices.Contains(excusable, of) }) &&
-		!slices.ContainsFunc(r.Accounts, func(a harness.Account) bool { return !a.IsKnown() })
+		!slices.ContainsFunc(r.Accounts, func(a account.ID) bool { return !a.IsKnown() })
 	switch {
 	case !known:
 		return r, ErrValue

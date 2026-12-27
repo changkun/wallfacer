@@ -61,7 +61,7 @@ Wallfacer adds no instruction file. An agent runs in its working copy and reads 
 
 ## Choosing What an Agent Runs On
 
-A person chooses a **model**. It belongs to an **account**: `claude`, `openai`, `cursor` or `others`. The program that runs it, the **harness**, is found by the server. `internal/harness/models.go` has the accounts, their models and the harnesses that run them, and nothing else in the repository lists these. What a harness is made of is on the page [Agents, Fleets and Harnesses](agent-graph-runtime.md#harnesses).
+A person chooses a **model**. It belongs to an **account**: `claude`, `openai`, `cursor` or `others`. The program that runs it, the **harness**, is found by the server. `internal/account` names the accounts, and `internal/harness/models.go` has their models and the harnesses that run them; nothing else in the repository lists these. What a harness is made of is on the page [Agents, Fleets and Harnesses](agent-graph-runtime.md#harnesses).
 
 ### What Was Chosen
 

@@ -17,6 +17,7 @@ import (
 
 	"latere.ai/x/pkg/authkit/jwt"
 
+	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
@@ -24,20 +25,20 @@ import (
 // the settings.
 type Computer struct {
 	Binaries Binaries
-	Home     string             // the folder of the person
-	Keys     map[Account]bool   // the accounts whose key is in the settings
-	Models   map[Account]string // the default model of an account; empty: its program chooses
-	Small    map[Account]string // the one for a [Need] that is small; empty: the default one
+	Home     string                // the folder of the person
+	Keys     map[account.ID]bool   // the accounts whose key is in the settings
+	Models   map[account.ID]string // the default model of an account; empty: its program chooses
+	Small    map[account.ID]string // the one for a [Need] that is small; empty: the default one
 	// Default is for agents for which nobody has chosen. Without it they get the first
 	// account that is ready.
 	Default Choice
 	// Only are the accounts whose models may be used. With none all may. A choice of another
 	// one counts as no choice, and then as the first of these that is ready.
-	Only []Account
+	Only []account.ID
 }
 
 // may reports whether the models of an account may be used.
-func (c Computer) may(a Account) bool { return len(c.Only) == 0 || slices.Contains(c.Only, a) }
+func (c Computer) may(a account.ID) bool { return len(c.Only) == 0 || slices.Contains(c.Only, a) }
 
 // Allows returns nil when a pick may be used, and otherwise a [*NotAllowedError]. Those that
 // this package returns without an error may.
@@ -64,7 +65,7 @@ func (c Computer) Allows(p Pick) error {
 // takes its place, and false for any other choice.
 func (c Computer) Instead(chosen Choice) (Provider, bool) {
 	a, _ := c.read(chosen)
-	provider, _ := a.provider()
+	provider, _ := providerOf(a)
 	return provider, !c.may(a)
 }
 
@@ -149,7 +150,7 @@ func (c Computer) Stay(id ID, chosen Choice, need Need) (Pick, error) {
 	if chosen.Harness != id {
 		account, model := c.read(chosen)
 		chosen = Choice{Harness: id}
-		provider, _ := account.provider()
+		provider, _ := providerOf(account)
 		for _, w := range provider.ways {
 			if w.id == id {
 				return Pick{Harness: id, Model: w.called(c.model(account, model, need))}, c.Ready(id)
@@ -190,7 +191,7 @@ func (c Computer) standard(need Need) Choice {
 }
 
 // read returns the account and the model of a choice.
-func (c Computer) read(chosen Choice) (Account, string) {
+func (c Computer) read(chosen Choice) (account.ID, string) {
 	if chosen.Harness != "" {
 		a, _ := accountOf(chosen.Harness)
 		return a, chosen.Model
@@ -215,7 +216,7 @@ func (c Computer) named(chosen Choice, need Need) (Pick, error) {
 }
 
 // model returns the model of an account for a need, where chosen is empty for its default.
-func (c Computer) model(a Account, chosen string, need Need) string {
+func (c Computer) model(a account.ID, chosen string, need Need) string {
 	if chosen == "" && need.Small {
 		chosen = c.Small[a]
 	}
@@ -224,7 +225,7 @@ func (c Computer) model(a Account, chosen string, need Need) string {
 
 // accountOf returns the account whose models a harness runs. For one that runs those of
 // several, called is nil: a model has to be named as the harness calls it.
-func accountOf(id ID) (a Account, called func(string) string) {
+func accountOf(id ID) (a account.ID, called func(string) string) {
 	n := 0
 	for _, p := range providers {
 		for _, w := range p.ways {
@@ -237,7 +238,7 @@ func accountOf(id ID) (a Account, called func(string) string) {
 		}
 	}
 	if n > 1 {
-		return AccountOthers, nil
+		return account.Others, nil
 	}
 	return a, called
 }
@@ -251,7 +252,7 @@ func (c Computer) Standard() string {
 }
 
 // Account returns that of the default model, which agents use for which nobody has chosen.
-func (c Computer) Account() Account {
+func (c Computer) Account() account.ID {
 	if c.Default.Harness != "" {
 		if a, _ := accountOf(c.Default.Harness); c.may(a) {
 			return a
@@ -259,7 +260,7 @@ func (c Computer) Account() Account {
 	} else if a, _, known := AccountOf(c.Default.Model); known && c.may(a) {
 		return a
 	}
-	var first Account
+	var first account.ID
 	for _, p := range providers {
 		if !c.may(p.Account) {
 			continue
@@ -273,8 +274,8 @@ func (c Computer) Account() Account {
 }
 
 // on returns what runs a model of an account.
-func (c Computer) on(a Account, model string, need Need) (Pick, error) {
-	provider, _ := a.provider()
+func (c Computer) on(a account.ID, model string, need Need) (Pick, error) {
+	provider, _ := providerOf(a)
 	model = c.model(a, model, need)
 	var first, reads *Pick
 	missing := &NotReadyError{Account: provider}
@@ -305,8 +306,8 @@ func (c Computer) on(a Account, model string, need Need) (Pick, error) {
 // nothing can.
 func (c Computer) Relief(p Pick, need Need) (from, to Provider, pick Pick, ok bool) {
 	account, _ := accountOf(p.Harness)
-	from, _ = account.provider()
-	if to, ok = from.relief.provider(); !ok || !c.may(to.Account) {
+	from, _ = providerOf(account)
+	if to, ok = providerOf(from.relief); !ok || !c.may(to.Account) {
 		return from, to, Pick{}, false
 	}
 	pick, err := c.on(to.Account, "", need)

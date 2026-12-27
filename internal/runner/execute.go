@@ -20,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gittree"
+	"latere.ai/x/wallfacer/internal/pkg/money"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -421,7 +422,7 @@ func (x *taskRun) overBudget() *overrun {
 	}
 	switch {
 	case task.CostSpent():
-		return &overrun{text: fmt.Sprintf("The cost limit of %s is reached: the task has cost %s.", harness.Dollars(task.MaxCostUSD), harness.Dollars(task.Usage.CostUSD))}
+		return &overrun{text: fmt.Sprintf("The cost limit of %s is reached: the task has cost %s.", money.Dollars(task.MaxCostUSD), money.Dollars(task.Usage.CostUSD))}
 	case task.TokensSpent():
 		return &overrun{text: fmt.Sprintf("The limit of %d input tokens is reached: the task has used %d.", task.MaxInputTokens, task.Usage.AllInputTokens())}
 	}

@@ -12,12 +12,13 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 )
 
-type account struct {
+type shownAccount struct {
 	Ready     bool
 	Missing   string
 	Install   struct{ Name, Command, Page string }
@@ -28,18 +29,18 @@ type account struct {
 }
 
 // accounts returns what the server says about each account, and the default model.
-func (a *api) accounts(t *testing.T) (map[string]account, string) {
+func (a *api) accounts(t *testing.T) (map[string]shownAccount, string) {
 	t.Helper()
 	got := decode[struct {
 		Model  string
 		Models []struct {
 			Account string
-			account
+			shownAccount
 		}
 	}](t, a.do(http.MethodGet, "/api/config", ""))
-	all := map[string]account{}
+	all := map[string]shownAccount{}
 	for _, one := range got.Models {
-		all[one.Account] = one.account
+		all[one.Account] = one.shownAccount
 	}
 	return all, got.Model
 }
@@ -51,7 +52,7 @@ func TestModels_WhatCanBeChosen(t *testing.T) {
 	a := newAPI(t)
 	a.r.On = harness.Computer{
 		Binaries: runnertest.Programs(harness.Claude, harness.Codex),
-		Models:   map[harness.Account]string{harness.AccountClaude: "opus"},
+		Models:   map[account.ID]string{account.Claude: "opus"},
 	}
 	got, standard := a.accounts(t)
 	if len(got) != 4 || standard != "claude" {
@@ -70,7 +71,7 @@ func TestModels_WhatCanBeChosen(t *testing.T) {
 	if got, _ := a.accounts(t); got["cursor"].Missing != "Cursor cannot be used yet: Cursor CLI is not at /nowhere/agent, which WALLFACER_HOST_CURSOR_BINARY names." || got["cursor"].Install.Page != "" {
 		t.Errorf("cursor = %+v, want that a setting is wrong, and nothing to install", got["cursor"])
 	}
-	a.r.On.Keys = map[harness.Account]bool{harness.AccountOpenAI: true}
+	a.r.On.Keys = map[account.ID]bool{account.OpenAI: true}
 	if got, _ := a.accounts(t); !got["openai"].Ready || !got["openai"].Reads {
 		t.Errorf("openai = %+v, want it ready, with agents that can always read", got["openai"])
 	}
@@ -133,10 +134,10 @@ func TestAccount_AsksTheAgent(t *testing.T) {
 		{"too slow", runner.AccountCheck{}, context.DeadlineExceeded, []string{`"works":false`, "no answer within 2 min"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			a.r.CheckAccountFn = func(_ context.Context, id harness.Account, envFile, prompt string) (runner.AccountCheck, error) {
+			a.r.CheckAccountFn = func(_ context.Context, id account.ID, envFile, prompt string) (runner.AccountCheck, error) {
 				b, err := os.ReadFile(envFile)
 				must(t, err)
-				if id != harness.AccountClaude || !strings.Contains(string(b), key) || !strings.Contains(prompt, "PASS") {
+				if id != account.Claude || !strings.Contains(string(b), key) || !strings.Contains(prompt, "PASS") {
 					t.Errorf("asked %s %q with the settings %s", id, prompt, b)
 				}
 				return tc.check, tc.err

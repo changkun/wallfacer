@@ -16,6 +16,7 @@ import (
 
 	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/store"
@@ -27,7 +28,7 @@ import (
 //
 //ts:export AccountModels
 type accountModels struct {
-	Account harness.Account `json:"account"`
+	Account account.ID      `json:"account"`
 	Label   string          `json:"label"`
 	Ready   bool            `json:"ready"`
 	Missing string          `json:"missing,omitempty"` // a sentence, for one that is not ready
@@ -78,12 +79,12 @@ func accountsOf(settings envconfig.Config, computer harness.Computer) []accountM
 }
 
 // addressOf returns the address that the settings have for an account, if any.
-func addressOf(a harness.Account, settings envconfig.Config) string {
-	return map[harness.Account]string{harness.AccountClaude: settings.BaseURL, harness.AccountOpenAI: settings.OpenAIBaseURL}[a]
+func addressOf(a account.ID, settings envconfig.Config) string {
+	return map[account.ID]string{account.Claude: settings.BaseURL, account.OpenAI: settings.OpenAIBaseURL}[a]
 }
 
-func isOfItsMaker(a harness.Account, address string) bool {
-	maker := map[harness.Account]string{harness.AccountClaude: "anthropic.com", harness.AccountOpenAI: "openai.com"}[a]
+func isOfItsMaker(a account.ID, address string) bool {
+	maker := map[account.ID]string{account.Claude: "anthropic.com", account.OpenAI: "openai.com"}[a]
 	parsed, err := url.Parse(address)
 	return err == nil && (parsed.Hostname() == maker || strings.HasSuffix(parsed.Hostname(), "."+maker))
 }
@@ -105,14 +106,14 @@ func (h *Handler) canRun(chosen harness.Choice, byActivity map[store.SandboxActi
 
 // accountTestRequest is the account to be tested and what is entered for it and not saved.
 type accountTestRequest struct {
-	Account       harness.Account `json:"account"`
-	Minutes       *int            `json:"minutes"` // until it is given up
-	OAuthToken    *string         `json:"oauth_token"`
-	APIKey        *string         `json:"api_key"`
-	BaseURL       *string         `json:"base_url"`
-	OpenAIAPIKey  *string         `json:"openai_api_key"`
-	OpenAIBaseURL *string         `json:"openai_base_url"`
-	CursorAPIKey  *string         `json:"cursor_api_key"`
+	Account       account.ID `json:"account"`
+	Minutes       *int       `json:"minutes"` // until it is given up
+	OAuthToken    *string    `json:"oauth_token"`
+	APIKey        *string    `json:"api_key"`
+	BaseURL       *string    `json:"base_url"`
+	OpenAIAPIKey  *string    `json:"openai_api_key"`
+	OpenAIBaseURL *string    `json:"openai_base_url"`
+	CursorAPIKey  *string    `json:"cursor_api_key"`
 }
 
 // accountTestResponse says whether an agent answered.
@@ -179,7 +180,7 @@ func (h *Handler) TestAccount(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusOK, resp)
 }
 
-func isAccount(a harness.Account) bool {
+func isAccount(a account.ID) bool {
 	_, model, known := harness.AccountOf(string(a))
 	return known && model == ""
 }
@@ -234,7 +235,7 @@ func isAuthError(answer string) bool {
 
 // signsInHere reports whether the settings can sign in to an account. An address of the
 // person's own has no such sign-in.
-func signsInHere(a harness.Account, envFile string) bool {
+func signsInHere(a account.ID, envFile string) bool {
 	settings, err := envconfig.Parse(envFile)
-	return err == nil && (a == harness.AccountClaude || a == harness.AccountOpenAI) && addressOf(a, settings) == ""
+	return err == nil && (a == account.Claude || a == account.OpenAI) && addressOf(a, settings) == ""
 }

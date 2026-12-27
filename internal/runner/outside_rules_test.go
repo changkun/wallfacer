@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner"
@@ -197,7 +198,7 @@ func TestRules_WhoseModelsReadTheCode(t *testing.T) {
 	b.follow(taskRules(says("done")))
 	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{ModelOverride: "sonnet"}))
 
-	team.says(rules.Rules{Accounts: []harness.Account{harness.AccountOpenAI}})
+	team.says(rules.Rules{Accounts: []account.ID{account.OpenAI}})
 	b.follow(taskRules(codexSays("done"), codexSays("done")))
 	task = b.tell(task, "more")
 	task = b.tell(task, "and more")

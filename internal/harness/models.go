@@ -7,20 +7,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-)
 
-// Account is whose models an agent uses, and so whom the person pays for it. A person
-// chooses among these and their models; which harness runs a model is decided by [For].
-//
-//ts:export ModelAccount
-type Account string
-
-// The accounts. Others stands for the providers that only a program knows which has many.
-const (
-	AccountClaude Account = "claude"
-	AccountOpenAI Account = "openai"
-	AccountCursor Account = "cursor"
-	AccountOthers Account = "others"
+	"latere.ai/x/wallfacer/internal/account"
 )
 
 // Model is one that a person can choose without knowing its name.
@@ -34,13 +22,13 @@ type Model struct {
 // Provider is an account with what this version of wallfacer knows of it. It is the only
 // place that names models and says which harnesses run them.
 type Provider struct {
-	Account Account
+	Account account.ID
 	Label   string
 	// Models has the newest of each kind first, by a name that stays when a newer one comes
 	// out, and then those of a certain version.
 	Models []Model
 	ways   []way
-	relief Account // whose models take over when this one is at its limit; empty for none
+	relief account.ID // whose models take over when this one is at its limit; empty for none
 }
 
 // way is a harness that can run the models of an account.
@@ -65,32 +53,32 @@ var claudeModels = []Model{
 
 var providers = []Provider{
 	{
-		Account: AccountClaude, Label: "Claude",
-		Models: claudeModels, relief: AccountOpenAI,
+		Account: account.Claude, Label: "Claude",
+		Models: claudeModels, relief: account.OpenAI,
 		ways: []way{
 			// Claude Code keeps its sign-in where only it can read it, so it is taken at its word.
 			{Claude, func(Computer) bool { return true }, asIs},
-			{Topos, hasKey(AccountClaude), claudeVersion},
-			{Pi, hasKey(AccountClaude), func(m string) string { return "anthropic/" + claudeVersion(m) }},
+			{Topos, hasKey(account.Claude), claudeVersion},
+			{Pi, hasKey(account.Claude), func(m string) string { return "anthropic/" + claudeVersion(m) }},
 		},
 	},
 	{
-		Account: AccountOpenAI, Label: "OpenAI",
+		Account: account.OpenAI, Label: "OpenAI",
 		Models: []Model{
 			{"gpt-5-codex", "GPT-5 Codex"}, {"gpt-5", "GPT-5"}, {"gpt-5-mini", "GPT-5 mini"},
 			{"gpt-4.1", "GPT-4.1"}, {"gpt-4.1-mini", "GPT-4.1 mini"}, {"o4-mini", "o4-mini"}, {"o3-mini", "o3-mini"},
 		},
 		ways: []way{
-			{Codex, func(c Computer) bool { return c.Keys[AccountOpenAI] || c.codexSignedIn() }, asIs},
-			{Pi, hasKey(AccountOpenAI), func(m string) string { return "openai/" + orDefault(m, "gpt-5-codex") }},
+			{Codex, func(c Computer) bool { return c.Keys[account.OpenAI] || c.codexSignedIn() }, asIs},
+			{Pi, hasKey(account.OpenAI), func(m string) string { return "openai/" + orDefault(m, "gpt-5-codex") }},
 		},
 	},
 	{
-		Account: AccountCursor, Label: "Cursor",
+		Account: account.Cursor, Label: "Cursor",
 		ways: []way{{Cursor, func(Computer) bool { return true }, asIs}}, // it has a sign-in of its own too
 	},
 	{
-		Account: AccountOthers, Label: "Other providers",
+		Account: account.Others, Label: "Other providers",
 		ways: []way{
 			{OpenCode, func(Computer) bool { return true }, asIs},
 			{Pi, func(Computer) bool { return true }, asIs},
@@ -107,7 +95,7 @@ func orDefault(m, other string) string {
 	return m
 }
 
-func hasKey(a Account) func(Computer) bool {
+func hasKey(a account.ID) func(Computer) bool {
 	return func(c Computer) bool { return c.Keys[a] }
 }
 
@@ -123,10 +111,7 @@ func claudeVersion(m string) string {
 	return m
 }
 
-// IsKnown reports whether this version of wallfacer has the account.
-func (a Account) IsKnown() bool { _, ok := a.provider(); return ok }
-
-func (a Account) provider() (Provider, bool) {
+func providerOf(a account.ID) (Provider, bool) {
 	at := slices.IndexFunc(providers, func(p Provider) bool { return p.Account == a })
 	if at < 0 {
 		return Provider{}, false
@@ -138,7 +123,7 @@ func (a Account) provider() (Provider, bool) {
 // [Provider.Harnesses].
 func (id ID) Provider() Provider {
 	a, _ := accountOf(id)
-	p, _ := a.provider()
+	p, _ := providerOf(a)
 	return p
 }
 
@@ -164,26 +149,26 @@ var (
 // account/model. It returns the model without the account, which is empty for the default
 // one. A name that says nothing about its account belongs to that of the default model,
 // and then ok is false.
-func AccountOf(choice string) (a Account, model string, ok bool) {
+func AccountOf(choice string) (a account.ID, model string, ok bool) {
 	choice = strings.TrimSpace(choice)
 	if maker, name, both := strings.Cut(choice, "/"); both {
-		if a := Account(strings.ToLower(maker)); a != AccountOthers {
-			if _, known := a.provider(); known {
+		if a := account.ID(strings.ToLower(maker)); a != account.Others {
+			if _, known := providerOf(a); known {
 				return a, name, true
 			}
 		}
-		return AccountOthers, choice, true // provider/model, as OpenCode and Pi call them
+		return account.Others, choice, true // provider/model, as OpenCode and Pi call them
 	}
-	if a := Account(strings.ToLower(choice)); choice != "" {
-		if _, known := a.provider(); known {
+	if a := account.ID(strings.ToLower(choice)); choice != "" {
+		if _, known := providerOf(a); known {
 			return a, "", true
 		}
 	}
 	switch name := strings.ToLower(choice); {
 	case claudeNames.MatchString(name):
-		return AccountClaude, choice, true
+		return account.Claude, choice, true
 	case openAINames.MatchString(name):
-		return AccountOpenAI, choice, true
+		return account.OpenAI, choice, true
 	}
 	return "", choice, false
 }

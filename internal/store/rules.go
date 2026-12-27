@@ -11,7 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/pkg/money"
 	"latere.ai/x/wallfacer/internal/rules"
 )
 
@@ -42,10 +42,10 @@ func (t *Task) HeldBy(book *rules.Book, workspace []string) *Held {
 	switch {
 	case under.TaskCost > 0 && t.Usage.CostUSD >= under.TaskCost:
 		return &Held{Rule: rules.RuleTask, Text: fmt.Sprintf("In %s a task costs at most %s. This one has cost %s.",
-			book.Given().Organization, harness.Dollars(under.TaskCost), harness.Dollars(t.Usage.CostUSD))}
+			book.Given().Organization, money.Dollars(under.TaskCost), money.Dollars(t.Usage.CostUSD))}
 	case book.MonthIsSpent(under):
 		return &Held{Rule: rules.RuleMonth, Text: fmt.Sprintf("In %s a member spends at most %s in a month. You have spent %s.",
-			book.Given().Organization, harness.Dollars(under.MonthCost), harness.Dollars(book.Spent()))}
+			book.Given().Organization, money.Dollars(under.MonthCost), money.Dollars(book.Spent()))}
 	}
 	return nil
 }

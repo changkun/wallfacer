@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/flow"
@@ -63,7 +64,7 @@ type MockRunner struct {
 	// On is what Computer answers; no program is on the zero one.
 	On harness.Computer
 	// Only are the accounts that may read the code in a folder; Computer then has no others.
-	Only map[string][]harness.Account
+	Only map[string][]account.ID
 	// ReadBy has the folders whose code the agents outside of tasks were told that they read.
 	ReadBy [][]string
 
@@ -91,7 +92,7 @@ type MockRunner struct {
 	AssessDriftFn func(ctx context.Context, specBody string, affects, changedFiles []string, diff string) (spec.DriftVerdict, error)
 
 	// CheckAccountFn answers CheckAccount when it is set.
-	CheckAccountFn func(ctx context.Context, account harness.Account, envFile, prompt string) (runner.AccountCheck, error)
+	CheckAccountFn func(ctx context.Context, account account.ID, envFile, prompt string) (runner.AccountCheck, error)
 
 	// AnswerFn answers Answer when it is set.
 	AnswerFn func(ctx context.Context, activity store.SandboxActivity, prompt string) (runner.Answer, error)
@@ -335,7 +336,7 @@ func Programs(ids ...harness.ID) harness.Binaries {
 
 // Ready is a computer that has every program and a key for each account.
 func Ready() harness.Computer {
-	keys := map[harness.Account]bool{}
+	keys := map[account.ID]bool{}
 	for _, p := range harness.Providers() {
 		keys[p.Account] = true
 	}
@@ -410,7 +411,7 @@ func (m *MockRunner) Review(ctx context.Context, turn runner.ReviewTurn) (runner
 }
 
 // CheckAccount delegates to CheckAccountFn when set; otherwise every account works.
-func (m *MockRunner) CheckAccount(ctx context.Context, account harness.Account, envFile, prompt string) (runner.AccountCheck, error) {
+func (m *MockRunner) CheckAccount(ctx context.Context, account account.ID, envFile, prompt string) (runner.AccountCheck, error) {
 	if m.CheckAccountFn != nil {
 		return m.CheckAccountFn(ctx, account, envFile, prompt)
 	}

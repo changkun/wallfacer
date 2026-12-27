@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/account"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
@@ -57,7 +57,7 @@ func TestTidy_WhatIsNoRule(t *testing.T) {
 		"a way to land":             {rules.Rules{Land: "teleport"}, "rule_invalid"},
 		"a reviewer":                {rules.Rules{Review: "nobody"}, "rule_invalid"},
 		"what automation may do":    {rules.Rules{Alone: "everything"}, "rule_invalid"},
-		"an account":                {rules.Rules{Accounts: []harness.Account{"skynet"}}, "rule_invalid"},
+		"an account":                {rules.Rules{Accounts: []account.ID{"skynet"}}, "rule_invalid"},
 		"a cost below nothing":      {rules.Rules{TaskCost: -1}, "rule_invalid"},
 		"a cost without end":        {rules.Rules{MonthCost: math.Inf(1)}, "rule_invalid"},
 		"a cost that is none":       {rules.Rules{MonthCost: math.NaN()}, "rule_invalid"},
@@ -86,7 +86,7 @@ func TestTidy_WhatIsNoRule(t *testing.T) {
 func TestTidy_Twice(t *testing.T) {
 	r := rules.Rules{
 		Repositories: []string{"github.com/acme/*"}, Land: rules.ByMerger, Review: rules.ByPerson, Alone: rules.AloneStart,
-		LookAt: look.Paths{" db/ ", "db/"}, Accounts: []harness.Account{harness.AccountClaude, harness.AccountClaude},
+		LookAt: look.Paths{" db/ ", "db/"}, Accounts: []account.ID{account.Claude, account.Claude},
 		TaskCost: 5, MonthCost: 100, OwnersRelease: true, Recorded: true, Firm: []rules.Rule{rules.RuleTask, rules.RuleTask},
 	}
 	once, err := r.Tidy()
@@ -130,7 +130,7 @@ func TestWay_OfWork(t *testing.T) {
 // TestWithout_EachException takes away the rule that it is for and no other.
 func TestWithout_EachException(t *testing.T) {
 	all := rules.Rules{
-		Land: rules.ByPull, Review: rules.ByAgent, Alone: rules.AloneStart, LookAt: look.Paths{"db/"}, Accounts: []harness.Account{harness.AccountClaude},
+		Land: rules.ByPull, Review: rules.ByAgent, Alone: rules.AloneStart, LookAt: look.Paths{"db/"}, Accounts: []account.ID{account.Claude},
 		TaskCost: 5, MonthCost: 100, OwnersRelease: true, Recorded: true,
 	}
 	for rule, less := range map[rules.Rule]func(*rules.Rules){
@@ -176,7 +176,7 @@ func TestExceptionFor_WhatTheRecordSays(t *testing.T) {
 		{rules.Rules{Review: rules.ByPerson}, rules.RuleReview, "x", "", rules.ErrFirm},
 		{rules.Rules{Review: rules.ByPerson, Land: rules.ByPull}, rules.RuleLand, "x", "", rules.ErrFirm},
 
-		{rules.Rules{Alone: rules.AloneStart, Accounts: []harness.Account{harness.AccountClaude}}, rules.RuleTask, "x", "", nil},
+		{rules.Rules{Alone: rules.AloneStart, Accounts: []account.ID{account.Claude}}, rules.RuleTask, "x", "", nil},
 		{rules.Rules{Alone: rules.AloneStart}, rules.RuleAlone, "x", "", nil},
 	} {
 		got, err := c.rules.ExceptionFor(rules.Excuse{Rule: c.rule, Reason: c.reason})
