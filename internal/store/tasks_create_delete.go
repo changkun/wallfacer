@@ -82,6 +82,8 @@ type TaskCreateOptions struct {
 	Work Work
 	// TakesBack is the task whose work this one undoes.
 	TakesBack *uuid.UUID
+	// Shared ties the task to the board of a team.
+	Shared *Shared
 }
 
 // Work is what a task has in its repositories, by folder.
@@ -256,6 +258,7 @@ func newTask(opts TaskCreateOptions) *Task {
 
 	task.Told = slices.Clone(opts.Told)
 	task.TakesBack = opts.TakesBack
+	task.Shared = opts.Shared.clone()
 	task.BranchName, task.WorktreePaths = opts.Work.Branch, maps.Clone(opts.Work.Worktrees)
 	task.Targets, task.Pulls = maps.Clone(opts.Work.Targets), maps.Clone(opts.Work.Pulls)
 

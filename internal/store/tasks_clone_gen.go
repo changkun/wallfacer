@@ -43,6 +43,7 @@ func deepCloneTask(t *Task) Task {
 	cp.Tested = maps.Clone(t.Tested)
 	cp.AutoRetryBudget = maps.Clone(t.AutoRetryBudget)
 	cp.Landing = t.Landing.clone()
+	cp.Shared = t.Shared.clone()
 
 	if t.CurrentRefinement != nil {
 		currentRefinement := *t.CurrentRefinement

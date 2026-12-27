@@ -31,13 +31,16 @@ type Remark struct {
 const mostRemarks = 50
 
 // AddRemark puts a remark on a task, which a remark that has come before does not do
-// again. Who answers has read what was there.
+// again. Without a time it was sent now. Who answers has read what was there.
 func (s *Store) AddRemark(_ context.Context, id uuid.UUID, r Remark) error {
 	return s.annotate(id, func(t *Task) {
 		if slices.ContainsFunc(t.Remarks, func(has Remark) bool { return has.ID == r.ID }) {
 			return
 		}
-		r.Sent, r.Unread = time.Now(), r.Person != ""
+		if r.Sent.IsZero() {
+			r.Sent = time.Now()
+		}
+		r.Unread = r.Person != ""
 		if !r.Unread {
 			t.readRemarks()
 		}

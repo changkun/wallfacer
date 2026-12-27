@@ -371,6 +371,8 @@ type Task struct {
 	Alone int `json:"alone,omitzero"`
 	// Remarks are what people say to each other about the task, the first sent first.
 	Remarks []Remark `json:"remarks,omitempty"`
+	// Shared ties the task to the board of a team, and is nil for one that is only here.
+	Shared *Shared `json:"shared,omitzero"`
 
 	// Merges are the times that work of the task has landed, the first one first.
 	// A task that is done can go on, and then it lands again.
