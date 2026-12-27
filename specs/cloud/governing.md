@@ -20,7 +20,7 @@ affects:
   - docs/
 effort: xlarge
 created: 2026-12-26
-updated: 2026-12-26
+updated: 2026-12-27
 author: changkun
 dispatched_task_id: null
 ---
@@ -163,9 +163,23 @@ The page of the organization has a third tab, **Rules**: the rules, and for each
 computer has the current ones and which version of wallfacer it runs. One that is too old
 for a rule says so.
 
-Not on it: how much each member did or spent. A member sees their own numbers. For the
-organization there is one sum for each month and shown workspace. A ranking of people changes how they
-use agents, and tells nothing about the work.
+### What each member spends
+
+The tab also says what the agents of each member have spent, for this month and the last twelve, with the sum
+of the organization. The one who pays has to be able to see for what, and a limit for a
+month is of no use to an owner who cannot see how near somebody is to it.
+
+| | |
+|---|---|
+| **What counts** | The tasks and chats of a workspace with a repository of the organization, shown or not. Work in any other workspace is neither counted nor mentioned |
+| **What is said** | One amount for each member and month, and the tokens. Not which workspace, task or model |
+| **Without an amount** | Not every agent reports what it cost. Its tokens are said with "cost not reported", and never as $0 |
+| **Whose number it is** | The computer of the member adds it up. The bill of the provider is the one that counts |
+| **What the member sees** | The same numbers, on the same page, and that the owners see them |
+| **Order** | By name. How many tasks somebody finished is not said, since that would make a ranking of it |
+
+An owner can switch it off for the organization, for a team that may not keep such a list or
+does not want one. The computers then send nothing of it, and the server deletes what it has.
 
 ## What goes over the connection
 
@@ -173,7 +187,7 @@ use agents, and tells nothing about the work.
 |---|---|---|
 | Rules | to the computer | The rules with their number |
 | Rules taken | to the server | The number, the version of wallfacer |
-| Spent | to the server | A shown workspace, a month, a sum |
+| Spent | to the server | A month, an amount, tokens. The member is known from the connection |
 
 Exceptions are not sent. They are in git, where those who may see the code see them.
 
@@ -195,7 +209,7 @@ Each is of use without the next one.
    work to the person, and the card says why.
 3. The rules on the server, and the one place on the computer that holds them.
 4. What the host holds: read its rules for the branch, and say it beside each rule.
-5. Exceptions, and the tab for owners.
+5. Exceptions, and the tab for owners with what each member spends.
 
 ## Tests
 
@@ -209,12 +223,19 @@ Each is of use without the next one.
 - An exception is in the commit; the automation makes none.
 - The record from a history with the lines, without them, and after a squash.
 - The server gets the three frames and nothing else.
+- What a member spends: a workspace without a repository of the organization adds nothing, an agent that reports no
+  cost adds its tokens and no $0, another member does not see it, and after the switch nothing is
+  sent and nothing is left.
 
 ## Open questions
 
-1. **May owners see what each member spends?** Here they do not. A team that pays for the
-   agents by the head may need it.
-2. **Do the rules hold for repositories that a member has not shown?** Here they do, and the member
-   sees which. The other way is friendlier and easy to go around.
-3. **Who may see the record?** Whoever has the repository. An auditor without access to the
-   code gets the CSV file.
+1. **Do the rules hold in a workspace that a member does not show to the team?** Showing a workspace is
+   the choice of its member. Anna works on `acme/api` and has not switched that on. The organization
+   says that a person looks at each change. Here the rule holds for her as well, and she
+   sees that it does. The other way, whoever does not want a rule only has to stop showing the workspace.
+2. **Is there a way to the record for somebody without the repository?** The record is in the commits, so
+   everybody with the repository can read it. An auditor or a manager without access to the code
+   cannot. Here a member saves the list as a CSV file and gives it to them. The other way is a page on the server,
+   which would then hold the titles of the changes and who accepted them.
+
+Decided on 2026-12-27: owners see what each member spends.
