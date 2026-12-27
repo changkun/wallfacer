@@ -124,8 +124,7 @@ it, and the list says so when GitHub refuses. The form that registers an app ask
   agent. A repository whose issues only members write could allow it later.
 - **Writing to an issue**: comments, labels, who works on it. The pull request shows up on the issue by itself.
 - **Following an issue** that changes while the task is at work.
-- **Other trackers.** `Task.About` and the quotes do not depend on GitHub, so another one needs a
-  list and a text.
+- **Other trackers** are in [a spec of their own](issue-trackers.md).
 
 ## Tests
 
