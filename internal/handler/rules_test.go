@@ -399,7 +399,11 @@ func TestRules_AreOnTheStream(t *testing.T) {
 	team.says(t, rules.Rules{Land: rules.ByMerger, Accounts: []harness.Account{harness.AccountClaude}})
 	next(`"organization":"Acme","owner":false`)
 	team.saysTo(t, true, rules.Rules{Land: rules.ByMerger})
-	next(`"lands":{` + toJSON(t, f.repo) + `:"pull"}`)
+	next(`"lands":{` + toJSON(t, f.repo) + `:"pull"},"idle":[]`)
+	team.says(t, rules.Rules{Alone: rules.AloneStart})
+	next(`"idle":["autosubmit","autosync","autotest","review"]`)
+	team.says(t, rules.Rules{Alone: rules.AloneNothing})
+	next(`"idle":["autoimplement","autosubmit","autosync","autotest","repair","review","revise"]`)
 	team.about = "github.com/acme/other"
 	team.says(t, rules.Rules{Land: rules.ByMerger})
 	next("null")

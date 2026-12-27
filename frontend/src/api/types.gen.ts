@@ -321,6 +321,8 @@ export interface BoardRules {
    * workspace has chosen.
    */
   lands: Record<string, ShippingLand> | null;
+  /** Idle has the switches of the automation that do nothing, also when they are on. */
+  idle: string[] | null;
 }
 
 /** A Task is what the card of a task says. */
@@ -1647,6 +1649,18 @@ export interface OrganizationPlace {
 }
 
 /**
+ * OrganizationRules are what an organization requires, and the computers that have to know
+ * it.
+ */
+export interface OrganizationRules {
+  /** Number is that of the rules that the page shows. A change says which ones it is of. */
+  number: number;
+  rules: TeamRules;
+  /** Computers are all of the organization for an owner, and their own for others. */
+  computers: RuledComputer[] | null;
+}
+
+/**
  * An OfOrganization is how an organization ships. It is proposed to its members, and
  * changes no workspace before one of them takes it.
  */
@@ -2269,6 +2283,29 @@ export type RuleName = 'accounts' | 'alone' | 'land' | 'look' | 'month_cost' | '
 
 /** Review is who looks at work before it lands. */
 export type RuleReview = 'agent' | 'person';
+
+/** A RuledComputer is one on which the rules hold. */
+export interface RuledComputer {
+  id: string;
+  name: string;
+  /** the name */
+  person: string;
+  /**
+   * Version is that of its Wallfacer. It is empty for one that has never asked for the
+   * rules, because it is too old or has not connected since.
+   */
+  version: string;
+  /** it has the rules as they are */
+  current: boolean;
+  /** to the hour */
+  seen: string;
+}
+
+/** RulesChange is what an owner has made of the rules with a number. */
+export interface RulesChange {
+  number: number;
+  rules: TeamRules;
+}
 
 /**
  * SandboxActivity identifies which phase of a task a run of an agent belongs to.
@@ -3710,9 +3747,9 @@ export interface TeamRules {
    */
   repositories: string[] | null;
   except: string[] | null;
-  land: RuleLand;
-  review: RuleReview;
-  alone: RuleAlone;
+  land?: RuleLand;
+  review?: RuleReview;
+  alone?: RuleAlone;
   /** LookAt names the files whose changes a person looks at before they land. */
   look_at: Paths;
   /** Accounts are those whose models may read the code. */

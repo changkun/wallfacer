@@ -6,6 +6,7 @@ package handler
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
@@ -89,12 +90,14 @@ type boardRules struct {
 	// Lands has the folders in which work for the main branch lands otherwise than the
 	// workspace has chosen.
 	Lands map[string]shipchoice.Land `json:"lands"`
+	// Idle has the switches of the automation that do nothing, also when they are on.
+	Idle []string `json:"idle"`
 }
 
 // boardRules returns nil when no rules hold for the workspace.
 func (b *Board) boardRules() *boardRules {
 	given := b.rules.Given()
-	shown := boardRules{Organization: given.Organization, Owner: given.Owner, Rules: b.under(), Lands: map[string]shipchoice.Land{}}
+	shown := boardRules{Organization: given.Organization, Owner: given.Owner, Rules: b.under(), Lands: map[string]shipchoice.Land{}, Idle: []string{}}
 	if len(shown.Rules.Repositories) == 0 {
 		return nil
 	}
@@ -105,5 +108,11 @@ func (b *Board) boardRules() *boardRules {
 			shown.Lands[folder] = way
 		}
 	}
+	for automation := range actOf {
+		if !b.lets(automation) {
+			shown.Idle = append(shown.Idle, automation)
+		}
+	}
+	slices.Sort(shown.Idle)
 	return &shown
 }

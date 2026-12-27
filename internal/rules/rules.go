@@ -32,9 +32,9 @@ type Rules struct {
 	Repositories []string `json:"repositories"`
 	Except       []string `json:"except"`
 
-	Land   Land   `json:"land"`
-	Review Review `json:"review"`
-	Alone  Alone  `json:"alone"`
+	Land   Land   `json:"land,omitzero"`
+	Review Review `json:"review,omitzero"`
+	Alone  Alone  `json:"alone,omitzero"`
 	// LookAt names the files whose changes a person looks at before they land.
 	LookAt look.Paths `json:"look_at"`
 	// Accounts are those whose models may read the code.

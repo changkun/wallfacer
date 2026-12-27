@@ -13,16 +13,15 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
 // repairsItself reports whether an agent is told by itself that checks have failed.
-func (b *Board) repairsItself() bool { return b.repairs.Load() && b.may(rules.Start) }
+func (b *Board) repairsItself() bool { return b.repairs.Load() && b.lets("repair") }
 
 // revisesItself reports whether an agent is told by itself what reviewers have written.
-func (b *Board) revisesItself() bool { return b.revises.Load() && b.may(rules.Start) }
+func (b *Board) revisesItself() bool { return b.revises.Load() && b.lets("revise") }
 
 // startHostWatcher looks at regular intervals at what the hosts of the repositories
 // say about the work of the tasks.

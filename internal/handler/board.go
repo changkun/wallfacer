@@ -272,20 +272,31 @@ func (b *Board) record() workspace.Workspace {
 // The switches keep what a person has chosen. What follows says whether one counts: a rule
 // of the organization can be against it.
 
+// actOf has what Wallfacer does by itself while a switch is on, by its name in
+// AutomationSwitches.
+var actOf = map[string]rules.Act{
+	"autoimplement": rules.Start, "repair": rules.Start, "revise": rules.Start,
+	"autotest": rules.Judge, "review": rules.Judge, "autosync": rules.Judge,
+	"autosubmit": rules.Accept,
+}
+
+// lets reports whether the rules let a switch count.
+func (b *Board) lets(automation string) bool { return b.may(actOf[automation]) }
+
 // AutoimplementEnabled reports whether tasks of the backlog start by themselves.
-func (b *Board) AutoimplementEnabled() bool { return b.autoimplement.Load() && b.may(rules.Start) }
+func (b *Board) AutoimplementEnabled() bool { return b.autoimplement.Load() && b.lets("autoimplement") }
 
 // SetAutoimplement enables or disables autoimplement mode.
 func (b *Board) SetAutoimplement(enabled bool) { b.autoimplement.Store(enabled) }
 
 // AutotestEnabled reports whether work is tested by itself.
-func (b *Board) AutotestEnabled() bool { return b.autotest.Load() && b.may(rules.Judge) }
+func (b *Board) AutotestEnabled() bool { return b.autotest.Load() && b.lets("autotest") }
 
 // SetAutotest enables or disables auto-test mode.
 func (b *Board) SetAutotest(enabled bool) { b.autotest.Store(enabled) }
 
 // ReviewEnabled reports whether work is reviewed by itself.
-func (b *Board) ReviewEnabled() bool { return b.reviewChosen() && b.may(rules.Judge) }
+func (b *Board) ReviewEnabled() bool { return b.reviewChosen() && b.lets("review") }
 
 func (b *Board) reviewChosen() bool { return b.reviewEnabled.Load() && wadversarial.Supported.Load() }
 
@@ -293,13 +304,13 @@ func (b *Board) reviewChosen() bool { return b.reviewEnabled.Load() && wadversar
 func (b *Board) SetReview(enabled bool) { b.reviewEnabled.Store(enabled) }
 
 // AutosubmitEnabled reports whether work that is ready is accepted by itself.
-func (b *Board) AutosubmitEnabled() bool { return b.autosubmit.Load() && b.may(rules.Accept) }
+func (b *Board) AutosubmitEnabled() bool { return b.autosubmit.Load() && b.lets("autosubmit") }
 
 // SetAutosubmit enables or disables auto-submit mode.
 func (b *Board) SetAutosubmit(enabled bool) { b.autosubmit.Store(enabled) }
 
 // AutosyncEnabled reports whether waiting work is kept up to date by itself.
-func (b *Board) AutosyncEnabled() bool { return b.autosync.Load() && b.may(rules.Judge) }
+func (b *Board) AutosyncEnabled() bool { return b.autosync.Load() && b.lets("autosync") }
 
 // SetAutosync enables or disables auto-sync (catch up) mode.
 func (b *Board) SetAutosync(enabled bool) { b.autosync.Store(enabled) }
