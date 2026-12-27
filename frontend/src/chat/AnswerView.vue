@@ -12,12 +12,17 @@ import type { Inside } from '../lib/paths';
 import { useNow } from '../lib/useNow';
 import AppIcon from '../ui/AppIcon.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
+import ProposedTask from './ProposedTask.vue';
+import { partsOf, type Proposed } from './proposals';
 import type { Answer } from './talks';
 import { doing, stepsInShort, type Turn } from './turn';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 
 const props = defineProps<{
   turn: Turn;
+  chat: string;
+  /** What became of the tasks that were proposed in the chat. */
+  proposed: Proposed;
   /** Set while the agent is at work on it. */
   live?: Answer;
   stopping?: boolean;
@@ -47,6 +52,8 @@ const time = computed(() => {
   return at === '0ms' ? '' : at;
 });
 
+const parts = computed(() => partsOf(props.turn.answer, !!props.live));
+
 const problem = computed(() => {
   const { failure } = props.turn;
   if (!failure) return null;
@@ -68,8 +75,8 @@ const used = computed(() => {
   };
 });
 
-function openFile(file: Inside) {
-  void editor.openFile(file.folder, file.path);
+function openFile(file: Inside, line?: number) {
+  editor.openFile(file.folder, file.path, { line });
   void router.push(BOARD);
 }
 </script>
@@ -85,8 +92,12 @@ function openFile(file: Inside) {
     </details>
     <p v-else-if="live" class="answer__line"><AppIcon name="spinner" :size="13" /> <span role="status">{{ line }}</span><span v-if="time" class="answer__time">{{ time }}</span></p>
 
-    <MarkdownText v-if="turn.answer" class="answer__text" :text="turn.answer" />
-    <p v-else-if="!live && !problem && !cut" class="answer__line">The agent ended without an answer.</p>
+    <template v-for="(part, i) in parts" :key="i">
+      <MarkdownText v-if="part.kind === 'text'" class="answer__text" :text="part.text" :folders="workspace.folders" @open="openFile" />
+      <ProposedTask v-else-if="part.kind === 'task'" :chat="chat" :task="part.task" :made="proposed.made.value.get(part.task.id)" :known="!!proposed.loading.data.value" />
+      <p v-else class="answer__line"><AppIcon name="spinner" :size="13" /> Writing a task…</p>
+    </template>
+    <p v-if="!turn.answer && !live && !problem && !cut" class="answer__line">The agent ended without an answer.</p>
 
     <div v-if="problem" class="answer__problem" role="alert">
       <AppIcon name="alert" />

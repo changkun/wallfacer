@@ -23,6 +23,7 @@ import ChatStart from './ChatStart.vue';
 import { useCommands } from './commands';
 import { entriesOf, lastChange, type Entry } from './entries';
 import { useChatPrefs } from './prefs';
+import { proposes, useProposed } from './proposals';
 import { chatFiles } from './talks';
 import WaitingList from './WaitingList.vue';
 
@@ -51,6 +52,8 @@ const entries = computed(() => entriesOf(talk.value.history.data.value ?? [], ch
 const model = computed(() => entries.value.find((e) => e.turn?.startedWith)?.turn!.startedWith ?? talk.value.answer?.turn.startedWith ?? '');
 const empty = computed(() => !entries.value.length && !talk.value.sent && !talk.value.answer && !chats.waiting(props.chat).length
   && !talk.value.history.error.value && (talk.value.history.data.value !== undefined));
+
+const proposed = useProposed(() => props.chat, () => entries.value.some((e) => e.turn && proposes(e.turn.answer)));
 
 // --- Going along with what is written ----------------------------------------
 
@@ -110,7 +113,7 @@ defineExpose({ focus: () => composer.value?.focus() });
               <FileList class="talk__files" label="Files that came with the message" :files="filesOf(chatFiles(chat), entry.files)" />
             </div>
             <AnswerView
-              v-else :turn="entry.turn!" :model="model" :cut="entries[i + 1]?.who === 'note'" :undone="entry.round > 0 && entry.undone"
+              v-else :turn="entry.turn!" :chat="chat" :proposed="proposed" :model="model" :cut="entries[i + 1]?.who === 'note'" :undone="entry.round > 0 && entry.undone"
               :can-undo="entry.round > 0 && entry.round === change" :busy="undoing.busy() || chats.isAnswering(chat)"
               :can-retry="entry === last && !!lastSaid && !chats.busy"
               @undo="undoing.run(chat)" @retry="retrying.run(chat, lastSaid!)"
@@ -121,7 +124,7 @@ defineExpose({ focus: () => composer.value?.focus() });
           <MarkdownText v-if="talk.sent.text" typed class="talk__message" :text="commands.said(talk.sent.text)" />
           <FileList class="talk__files" label="Files that go with the message" :files="(talk.sent.files ?? []).map(unsent)" />
         </div>
-        <AnswerView v-if="talk.answer" :turn="talk.answer.turn" :live="chats.isAnswering(chat) ? talk.answer : undefined" :stopping="talk.stopping" :model="model" />
+        <AnswerView v-if="talk.answer" :turn="talk.answer.turn" :chat="chat" :proposed="proposed" :live="chats.isAnswering(chat) ? talk.answer : undefined" :stopping="talk.stopping" :model="model" />
         <p v-else-if="talk.sent" class="talk__note"><AppIcon name="spinner" :size="13" /> Sending…</p>
       </div>
     </div>
