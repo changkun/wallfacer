@@ -196,7 +196,7 @@ own.
 | `.danger`, `.dashed`, `.sm`, `.lg`, `.block`, `.pending` | what a button destroys, its size, its state |
 | `.icon-btn` | a button with an icon only, without a border; `.solid` is the ink one |
 | `.prompt-box`, `.prompt-box__bar` | the box in which a person writes Markdown, drawn by `ui/markdown/MarkdownField.vue`: the tools, the text, and below it in the same frame what concerns it |
-| `.pill` with `-neutral`, `-brand`, `-ok`, `-warn`, `-run`, `-err`, `-pub` | a state in a word or two, on a wash of its color |
+| `.state` with `-ok`, `-warn`, `-run`, `-err`, `-pub`, and `.pulse` | a state in a word or two behind a dot, which has the color |
 | `.card`, `.card-head`, `.card-foot` | a surface with a head and a foot |
 | `.rows`, `.row`, `.row-main`, `.row-title`, `.row-meta`, `.row-help`, `.row-end` | a list in a card |
 | `.field`, `.field-wrap` | a field to type in |

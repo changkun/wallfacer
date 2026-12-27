@@ -162,7 +162,8 @@ does not name, and never while the person types.
 busy meanwhile, and a failure is always said with the reason of the server.
 `ui/resource.ts` with `LoadState.vue` does the same for what a page loads. An
 answer that comes late never replaces a newer one, and a failed load never looks
-like an empty list.
+like an empty list. What is on its way is drawn by `ui/LoadingLines.vue` and by nothing
+else. It has as many lines as what comes needs, so that nothing moves when it is there.
 
 ## Panels
 

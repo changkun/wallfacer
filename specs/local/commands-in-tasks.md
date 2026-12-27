@@ -64,8 +64,8 @@ In an answer to a task:
 | `/undo` | Take back all that the task did not ask for |
 
 A text that has something to fill in selects it, so that typing replaces it. It has one such part at most: a second
-one would stay as it is when it is not seen. Each text is one paragraph, because **One task for each paragraph**
-would make several tasks of it otherwise.
+one would stay as it is when it is not seen. Each text is one paragraph, because a prompt
+with several paragraphs is offered to become several tasks.
 
 The table is `frontend/src/task/readyTexts.ts`. The chat and the tasks share how the list opens (`firstWord` in
 `frontend/src/ui/markdown/useSuggestions.ts`).

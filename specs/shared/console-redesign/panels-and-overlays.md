@@ -69,13 +69,22 @@ the rest.
 | wide | 720 px | A new task, the trash, a workspace, the shortcuts, the system prompts |
 | full | up to 1440 px | An open task |
 
-Escape, the close button and a press beside the dialog all ask the content first.
+**One dialog is seen at a time.** A dialog that opens another one steps aside for it
+and comes back when that one closes. `ui/layers.ts` knows which one lies under which,
+so that who opens a dialog need not. A dialog that was replaced is transparent and not
+hidden, because it has to take the focus when it comes back.
+
+The cross, Escape and a press beside the dialog close it, so the foot has no button
+that only does the same. It has one where leaving means something else than closing,
+such as **Not now**. All ways out ask the content first.
 A dialog that holds text which the person typed asks before the text is lost. At
 720 px or less, a dialog lies at the bottom of the window, and the wide and full
 ones fill it.
 
 `ConfirmDialog.vue` draws one question at a time: a confirmation, a message or a
-prompt for one line of text. It stands above every other layer. The button that
+prompt for one line of text. Over a page it is a small dialog. Asked by a dialog, it
+is a part of that one: it lies at its foot, on the same width, and what is above it
+waits. The button that
 goes on has the focus, except when the action destroys something: then Cancel
 has it, and the other button is drawn in the color of danger.
 
@@ -172,8 +181,8 @@ when a folder that holds it has changed, and its version tells whether it is new
 
 ## Decisions
 
-- **Keys are drawn as key caps** (`kbd.key`). A pill stands for a state, and a
-  key is none.
+- **Keys are drawn as key caps** (`kbd.key`). A dot with a word stands for a state,
+  and a key is none.
 - **A question without a title has no head.** The message is then the first thing
   in the card.
 - **The ground behind a dialog is a tint and has no blur**, for the reasons in the

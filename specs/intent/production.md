@@ -145,7 +145,7 @@ because of another one. When no place does, the tasks of the release are listed.
 ## On the page
 
 **In production** stands on top of the Shipping page, because it is what users have now. With
-nothing connected there is one line at the end of the page instead, with **Connect a source…**.
+nothing connected there is one line at the end of the page instead, with **Show errors of the released app…**.
 
 ```
 In production  asked 1m ago                                          Sources…
