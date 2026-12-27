@@ -4,6 +4,7 @@
 package handler_test
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -40,6 +41,21 @@ func (m *mate) noteTitles(t *testing.T) string {
 	return strings.Join(all, ", ")
 }
 
+// hearsOfNotes waits until a page is told that the notes here are those of a revision.
+func (c *boardClient) hearsOfNotes(t *testing.T, revision int64) {
+	t.Helper()
+	for {
+		select {
+		case got := <-c.team:
+			if strings.Contains(got, fmt.Sprintf(`"notes_at":%d,`, revision)) {
+				return
+			}
+		case <-time.After(waitLimit):
+			t.Fatalf("the page does not hear of the notes of revision %d", revision)
+		}
+	}
+}
+
 // TestTeamBoard_Notes checks that a note is shared when its author says so, that both write in
 // it, that the rest is up to the author, and that it is gone for others when it is taken back.
 func TestTeamBoard_Notes(t *testing.T) {
@@ -63,14 +79,7 @@ func TestTeamBoard_Notes(t *testing.T) {
 	if got := bob.noteTitles(t); got != "Planning" {
 		t.Errorf("Bob has the notes %s", got)
 	}
-	for heard := false; !heard; {
-		select {
-		case got := <-page.team:
-			heard = strings.Contains(got, `"notes_at":`) && !strings.Contains(got, `"notes_at":0`)
-		case <-time.After(waitLimit):
-			t.Fatal("the page of Bob does not hear that there are notes")
-		}
-	}
+	page.hearsOfNotes(t, ada.board(board).NotesAt)
 	if told := bob.listNotes(t, "?q=secret"); len(told) > 0 {
 		t.Errorf("what was said is at Bob: %+v", told)
 	}
@@ -150,6 +159,8 @@ func TestTeamBoard_WriteUp(t *testing.T) {
 	mine := ada.note(t, map[string]any{"title": "Planning", "text": "Ship it."})
 	wantReply(t, ada.do(http.MethodPost, "/notes/"+mine.ID+"/share", ""), http.StatusOK, "")
 	before := ada.board(board).NotesAt
+	ada.news <- struct{}{}
+	ada.connect(t, "", "").hearsOfNotes(t, before)
 	wantReply(t, ada.do(http.MethodPost, "/notes/"+mine.ID+"/write-up", ""), http.StatusAccepted, "")
 	waittest.For(t, waitLimit, func() bool { return ada.board(board).NotesAt > before })
 	o.his.news <- struct{}{}
