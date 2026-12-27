@@ -7,6 +7,7 @@ import { useRouter } from 'vue-router';
 import { renderDocument, renderMarkdown } from '../lib/markdown';
 import { enhanceMermaid } from '../lib/mermaidRender';
 import { getStored, setStored } from '../lib/storage';
+import { useSize } from '../lib/useSize';
 import AppDialog from '../ui/AppDialog.vue';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
@@ -23,7 +24,6 @@ import { besideText, isResolved } from './threads';
 import { useHeadings } from './useHeadings';
 import { useKeptScroll } from './useKeptScroll';
 import { useSpecLink } from './useSpecLink';
-import { useWidth } from './useWidth';
 
 const props = defineProps<{
   text: string;
@@ -42,8 +42,8 @@ const comments = useCommentStore();
 
 const host = ref<HTMLElement | null>(null);
 const body = ref<HTMLElement | null>(null);
-const wide = computed(() => width.value >= WIDE);
-const width = useWidth(host);
+const wide = computed(() => size.width >= WIDE);
+const size = useSize(host);
 
 const html = computed(() => (props.path ? renderDocument(withoutTitle(props.text), { sourceLines: true }) : renderMarkdown(props.text)));
 const { headings, current, go } = useHeadings(body, () => html.value);

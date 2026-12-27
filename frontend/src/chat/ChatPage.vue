@@ -3,6 +3,7 @@
 // screen the list lies over the chat and closes when one is chosen.
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { getStored, setStored } from '../lib/storage';
+import { useMedia } from '../lib/useSize';
 import AppIcon from '../ui/AppIcon.vue';
 import { useLayer } from '../ui/layers';
 import ChatList from './ChatList.vue';
@@ -19,11 +20,7 @@ const WIDTH = 'wallfacer-chat-sessions-width';
 const chats = useChatStore();
 usePageChat(() => true);
 
-const query = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 900px)') : null;
-const narrow = ref(!!query?.matches);
-const onQuery = () => { narrow.value = !!query?.matches; };
-query?.addEventListener('change', onQuery);
-onBeforeUnmount(() => query?.removeEventListener('change', onQuery));
+const narrow = useMedia('(max-width: 900px)');
 
 const hidden = ref(getStored(HIDDEN) === '1');
 watch(hidden, (on) => setStored(HIDDEN, on ? '1' : '0'));
