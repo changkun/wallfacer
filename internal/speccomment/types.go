@@ -62,10 +62,13 @@ type Anchor struct {
 //
 //ts:export SpecComment
 type Comment struct {
-	ID        string    `json:"id"`
-	ThreadID  string    `json:"thread_id"`
-	ParentID  string    `json:"parent_id,omitempty"`
-	AuthorSub string    `json:"author_sub"`
+	ID        string `json:"id"`
+	ThreadID  string `json:"thread_id"`
+	ParentID  string `json:"parent_id,omitempty"`
+	AuthorSub string `json:"author_sub"`
+	// Agent is set when an agent of the author wrote it. ParentID then is the last comment
+	// that it had read.
+	Agent     bool      `json:"agent,omitzero"`
 	Body      string    `json:"body"`
 	CreatedAt time.Time `json:"created_at"`
 	EditedAt  time.Time `json:"edited_at"` // zero until edited

@@ -135,6 +135,7 @@ func (s *CommentService) reply(ctx context.Context, from Instance, ev speccommen
 		ThreadID:  t.ID,
 		ParentID:  ev.Comment.ParentID,
 		AuthorSub: p.Sub,
+		Agent:     ev.Comment.Agent,
 		Body:      ev.Comment.Body,
 		CreatedAt: now,
 	})
