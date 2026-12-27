@@ -45,11 +45,12 @@ test('each piece of work says the one thing that matters', async () => {
   expect(control('#8 on GitHub').getAttribute('href')).toBe('https://github.example/octo/tally/pull/8');
 });
 
-test('a pull request of somebody else opens on its host', async () => {
+test('a pull request of somebody else opens for a review', async () => {
   await open(aPage({ others: [work('', { task: null, pull: aPull({ title: 'Fix a typo', waits_for_me: true }) })], others_total: 60 }));
   expect(rows('By others')[0]).toBe('Fix a typo #8 anna · Waits for your review Review');
   expect(document.body.textContent).toContain('the last 1 of 60');
-  expect(control('Fix a typo').getAttribute('href')).toBe('https://github.example/octo/tally/pull/8');
+  for (const way of ['Fix a typo', 'Review']) expect(control(way).getAttribute('href')).toBe('/shipping/review?folder=/code/tally&number=8');
+  expect(control('#8 on GitHub').getAttribute('href')).toBe('https://github.example/octo/tally/pull/8');
 });
 
 test('what waits for a release, and the releases', async () => {

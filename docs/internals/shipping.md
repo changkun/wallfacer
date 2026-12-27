@@ -6,10 +6,12 @@ How the server follows accepted work until its users have it: through a pull req
 |---|---|
 | `internal/shipping` | Puts together what git, the tasks and the host say. Decides what holds work up, what is sent to an agent and what may be merged. It starts nothing. |
 | `internal/github` | The connection of the person, one question about a whole branch, and single actions on pull requests and checks |
+| `internal/pullreview` | Has two agents read a pull request, and keeps what they found. It knows git and a prompt, and neither the board nor the host. |
 | `internal/release` | Reads the releases from the tags, and makes one |
 | `internal/production` | Asks the sources of a workspace what is wrong in production, and keeps what they said. It knows no tasks. |
 | `internal/runner` | Lands work, also through a pull request, and takes it back |
 | `internal/handler/shipping*.go` | The routes, and the watcher that acts by itself |
+| `internal/handler/pull_review.go` | The routes for the review of a pull request |
 | `internal/handler/production.go` | The routes and the watcher for production |
 
 Only the server for one person has these routes and a connection. A server for several people has neither.
@@ -67,6 +69,18 @@ If the repository wants the newest commit of the branch in each pull request, `S
 ## The Pull Request of Somebody Else
 
 `Runner.TakeOver` begins the working copy of a new task at the last commit of the pull request. The branch of the task has a name of its own on this computer: the person may have a branch with the name of the other, and the branch of a task is deleted when it is done. `PullRef.Branch` has the name on the host, and every push and every question about the pull request uses it (`branchThere`).
+
+## The Review of a Pull Request
+
+`internal/handler/pull_review.go` shows a pull request that has no task, starts the agents that read it, and posts the review of the person. The reasons are in [the spec](../../specs/intent/pull-review.md); this is what is easy to break:
+
+- **No agent runs in a checkout of the pull request.** The programs of the agents start what the settings in their folder name, and the author has written those. An agent gets text in a prompt, works in an empty folder, and has no tools (`Runner.Answer`). To see more it answers with files and words it wants, and `pullreview` takes them out of git at the commit.
+- **The commits are fetched by their hashes** (`gitremote.FetchCommits`), so no branch and no `FETCH_HEAD` of the person changes.
+- **The rules of the repository come from the target branch.** Those in the pull request are a part of what is reviewed.
+- **The second agent answers on another account when there is one** (`AnswerTurn.Second`). It gets each finding with the files that the first one had asked for, and says for each whether it holds. When it gives no answer, the findings stay and `Reading.Problem` says why nobody checked them.
+- **`Shelf` keeps one reading for each pull request**, in `pull-reviews` beside the tasks. A new one takes the place of the last, a review that was posted removes it, and `Tidy` removes it after 60 days. It also ends those that were at work when the server stopped.
+- **What the person writes is in the browser**, in `frontend/src/shipping/review/draft.ts`. A reading is put into it once, known by the time it ended. A comment stands on a line and on the text of that line, so after new commits one whose line has changed is posted with the text.
+- **A review names the commit that the person has seen** (`commit_id`). GitHub shows its comments as outdated when there are newer ones.
 
 ## A Task for an Issue
 

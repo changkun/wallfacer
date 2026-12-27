@@ -1,6 +1,6 @@
 ---
 title: "Reviews: An Agent Reads a Pull Request, a Person Answers It"
-status: drafted
+status: complete
 depends_on:
   - specs/intent/github.md
   - specs/intent/shipping.md
@@ -9,6 +9,8 @@ affects:
   - internal/pullreview/
   - internal/handler/
   - internal/runner/
+  - internal/ask/
+  - internal/prompts/
   - internal/apicontract/routes.go
   - frontend/src/shipping/
   - docs/guide/shipping.md
@@ -22,8 +24,8 @@ dispatched_task_id: null
 # Reviews: An Agent Reads a Pull Request, a Person Answers It
 
 The Shipping page lists the pull requests of others and says which wait for a review of the person. The review itself
-happened at GitHub, without help. Now an agent reads the pull request first and writes a draft: what it does, and what it
-found, each with its place. The person strikes out what is wrong, adds what is missing, and posts it in their own name.
+happened at GitHub, without help. Now agents can read the pull request first: what it does, and what they
+found, each with its place. The person removes what is wrong, adds what is missing, and posts it in their own name.
 
 ## Assumptions and constraints
 
@@ -46,8 +48,8 @@ and no instruction:
 
 To see more it answers with what it wants: files with a range of lines, or words to search for. The server takes these
 out of the repository at the commit of the pull request (`git show`, `git grep`), and asks again with all of it. Git reads no file outside of the
-repository and follows no link, so nothing else of the computer can be reached. After six rounds, or
-400 KB, the agent has to answer.
+repository and follows no link, so nothing else of the computer can be reached. After six rounds the agent has to answer. It gets at most
+160 KB of the change and 200 KB of what it asks for.
 
 This works in the same way with every program, because it needs nothing but a prompt and an answer.
 
@@ -62,47 +64,62 @@ This works in the same way with every program, because it needs nothing but a pr
 1. **Find.** What the change does, in a few sentences, and at most ten findings, the worst first. Each has a file, a line, a title, what goes
    wrong, and how one gets there. No praise, no matters of taste.
 2. **Check.** Another agent, on another account when there is one, gets the findings without the reasons that led to them, and says for each
-   whether the code bears it out. What it refutes is dropped. The draft says how many were.
+   whether the code bears it out. What it refutes is dropped. The page says how many were.
 
-A file or line that is not in the change is moved to the text of the review.
+A finding on a line that the change does not show is named in the text of the review.
 
 ## The page
 
-**Review** on a pull request of others opens a page of its own. For one of a task there is
+A pull request without a task opens on a page of its own, from its row on the Shipping page. One of a task has
 [another review](../.archive/local/review-adversarial-verification.md) already.
 
-- **Before:** the title, the author, the number of lines, and the button that starts. While the agent reads, a line says
-  what it does.
-- **The draft:** the summary, then the findings. Each shows the lines it is about. Its text can be changed, and it can be
-  left out. Below is a field for a text of the person's own, a choice between *Comment*, *Approve* and *Ask for changes*, and **Post**.
-- **The change** itself, file by file.
+On the left stand the text of the author and the changes, file by file, with comments on their lines, as in the changes of
+a task. On the right, in view all the time:
 
-Nothing is chosen and nothing is posted by itself. The choice begins with *Comment*. On a pull request of one's own GitHub takes
-nothing else, and the others are not offered.
+1. **The agents:** a button that starts them, then how far they are, then what the change does and how many faults
+   they found.
+2. **The comments**, one line for each. A press shows its place, and one more removes it.
+3. **A text, a choice and Post.** The choice is *Comment*, *Approve* or *Ask for changes*, and begins with *Comment*. On
+   a pull request of one's own GitHub takes nothing else, and there is no choice.
 
-What the person has changed is kept, also over a restart. When there are new commits since, the page says so and
-offers to review again; posting the old draft still works, because GitHub shows such comments as outdated. After posting
-the draft is gone, and the review is at GitHub.
+Agents and person write **one review**, not two. What the agents found is put into it once: each finding as a comment on
+its line. From there on it belongs to the person, who changes or removes it like their own. So there is no list of findings
+to accept, and nothing to copy.
+
+Nothing is posted without a press. After it the page is left, and what the agents found is removed.
+
+| Considered | Why not |
+|---|---|
+| A draft at the server, with every change of the person | Nobody else may see it, and a second copy of a text that is being typed has to be kept in step |
+| Findings in a list of their own, each with "Take it" | One press more for each, and the same sentence in two places |
+| A dialog | A review is written while one reads files, for minutes |
+
+### After new commits
+
+A comment knows its line by number and by text. When the line is another one now, the comment goes into the text of the
+review, with its place. The page says that there are new commits, and **Read it again** starts the agents once more. Their old
+findings go then, except for those that the person has changed.
 
 ## Data
 
 `internal/pullreview` knows git, a prompt and an answer, and neither the board nor GitHub:
 
 ```go
-// A Draft is what an agent has found in a pull request, and what the person made of it.
-type Draft struct {
-	Head     string    // the commit that was read
-	State    State     // reading, checking, done, failed
+// A Reading is what agents have found in a pull request, or how far they are.
+type Reading struct {
+	Head     string      // the commit that they read
+	State    State       // looking, checking, done, failed
+	Since    time.Time
+	Problem  ask.Problem // why it failed, or why nobody checked the findings
 	Summary  string
-	Findings []Finding // the worst first
-	Refuted  int       // that did not stand
-	Text     string    // of the person
-	Verdict  Verdict   // comment, approve, changes
+	Findings []Finding   // the worst first
+	Refuted  int         // that did not hold
 }
 ```
 
-It lies in the data of the workspace, one file for each pull request, and is removed when the pull request is
-closed. What the agents have used is counted for the workspace.
+It lies in the data of the workspace, one file for each pull request, until a review is posted or 60 days have passed.
+What the agents have used is counted for the workspace. What the person writes stays in the browser, like a message to an
+agent that is not sent.
 
 ## Out of scope
 

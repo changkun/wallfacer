@@ -1,5 +1,5 @@
 import type { RouteRecordRaw } from 'vue-router';
-import { BOARD } from './lib/links';
+import { BOARD, SHIPPING } from './lib/links';
 import { homeRoute } from './shell/home';
 
 declare module 'vue-router' {
@@ -19,7 +19,8 @@ export const routes: RouteRecordRaw[] = [
   { path: '/chat', component: () => import('./chat/ChatPage.vue'), meta: needsWorkspace },
   { path: '/plan', component: () => import('./plan/PlanPage.vue'), meta: needsWorkspace },
   { path: '/notes/:id?', component: () => import('./notes/NotesPage.vue'), meta: needsWorkspace },
-  { path: '/shipping', component: () => import('./shipping/ShippingPage.vue'), meta: needsWorkspace },
+  { path: SHIPPING, component: () => import('./shipping/ShippingPage.vue'), meta: needsWorkspace },
+  { path: `${SHIPPING}/review`, component: () => import('./shipping/review/ReviewPage.vue'), meta: needsWorkspace },
   { path: '/whiteboard', component: () => import('./whiteboard/WhiteboardPage.vue'), meta: needsWorkspace },
   { path: '/artifacts', component: () => import('./artifacts/ArtifactsView.vue'), meta: needsWorkspace },
   { path: '/agent-graph', component: () => import('./agents/AgentGraphPage.vue'), meta: needsWorkspace },

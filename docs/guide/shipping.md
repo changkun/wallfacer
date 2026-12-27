@@ -47,7 +47,7 @@ A member is offered it in the settings and on the Shipping page of each workspac
 |---|---|
 | **In production** | What is wrong with the released app, if you [connected a source](#in-production). |
 | **On the way to main** | Tasks whose work is accepted or in a pull request, with the one thing that holds each of them up. |
-| **By others** | Open pull requests that belong to no task. |
+| **By others** | Open pull requests that belong to no task. A press on one opens it for [your review](#reviewing-a-pull-request). |
 | **Not released yet** | What came onto the branch after the last release. |
 | **Deployed** | The last deployment to each environment, if your project reports them to GitHub. |
 | **Released** | The last versions, and how far the workflows are that they started. |
@@ -73,6 +73,17 @@ If the pull request is closed without a merge, the task waits for you. **Done** 
 Wallfacer adds it to the merge queue if there is one, or tells GitHub to merge it when everything the repository requires is there. If GitHub offers neither, Wallfacer merges it when no check failed or is still running, no review asks for a change and the repository allows it. A repository without any checks is given five minutes to report some.
 
 When others are merged first and the repository wants the newest commits in each pull request, they are brought up to date one after the other.
+
+### Reviewing a pull request
+
+A pull request that belongs to no task opens on a page with its description and all of its changes. Press the number of a line to comment on it. Beside the changes you write a text and choose what your review does: **Comment**, **Approve** or **Ask for changes**. **Post** sends all of it to GitHub as one review in your name.
+
+**Have agents read it** asks two agents first. One looks for faults, and another one checks what it found. What holds up becomes a part of your review, each fault as a comment on its line. A fault in a line that GitHub does not show is named in the text instead. Change or remove what you do not want to say. Only you see any of it before you post.
+
+- The agents cannot change files or start programs, and they do not run the code of the pull request.
+- What you have written stays in your browser until you post it.
+- After new commits, **Read it again** has the agents look at the pull request as it is now. What they found before goes, unless you have changed it.
+- GitHub lets nobody approve their own pull request, so a review of yours can only comment.
 
 ### Opening one by hand
 

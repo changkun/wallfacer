@@ -5,6 +5,7 @@
 import { CHAT, TASK } from './ids.mjs';
 import { issuesOf } from './issues.mjs';
 import { addressDown, allIsWell, errorsInProduction } from './production.mjs';
+import { REVIEW, isRead, toReview, wasRead } from './review.mjs';
 import { mainFails, onItsWay } from './shipping.mjs';
 
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
@@ -365,6 +366,10 @@ export const SCENES = {
   'shipping-release': { at: '/shipping', before: onItsWay, open: press('Release') },
   'shipping-failing': { at: '/shipping', before: mainFails, open: press('Checks') },
   'shipping-here': { at: '/shipping' },
+  'review-new': { at: REVIEW, before: toReview },
+  'review-at-work': { at: REVIEW, before: isRead },
+  review: { at: REVIEW, before: wasRead, open: press(/^The choice has no effect/) },
+  'review-comment': { at: REVIEW, before: toReview, open: press('Comment on line 22') },
   production: { at: '/shipping', before: errorsInProduction, open: press(/^Details of TypeError: week/) },
   'production-older': { at: '/shipping', before: errorsInProduction, open: press('2 older') },
   'production-repair': { at: '/shipping', before: errorsInProduction, open: press('Fix it') },

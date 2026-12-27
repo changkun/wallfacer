@@ -47,5 +47,12 @@ export function eventLink({ uid, start, all_day }: { uid: string; start: string;
   return { path: '/schedule', query: { tab: 'week', day, event: uid, at: start } };
 }
 
+export const SHIPPING = '/shipping';
+
+/** The page on which a person reviews a pull request of a repository. */
+export function reviewLink(folder: string, number: number): RouteLocationPathRaw {
+  return { path: `${SHIPPING}/review`, query: { folder, number: String(number) } };
+}
+
 /** Where the person chooses what writes down what is said. */
 export const SETTINGS_RECORDING: RouteLocationPathRaw = { path: '/settings', query: { tab: 'recording' } };

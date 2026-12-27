@@ -30,6 +30,19 @@ committed: the commit log already holds that.
   `/undo` for an answer. The text is put into the field, and you write over the part that is
   selected.
 
+### Reviews of other people's pull requests
+
+- **A pull request that no task made opens in Wallfacer**, from **By others** on the Shipping page.
+  You see its description and its changes, comment on lines, and post one review in your
+  name: a comment, an approval, or a request for changes.
+
+- **Have agents read it** has one agent look for faults and another one check them. What holds
+  up is put into your review, where you change or remove it. Nothing reaches GitHub before you
+  post. The agents run none of its code.
+
+- What GitHub gives as the reason for a refusal is shown, such as "No commits between main
+  and work" in place of "Validation Failed".
+
 ### Budgets in place of limits
 
 - **No task is stopped any more because of its time, cost or tokens.** A task had 60 minutes

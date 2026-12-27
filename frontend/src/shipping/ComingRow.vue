@@ -2,7 +2,7 @@
 // One piece of work on its way to a branch, wherever it is: in the line of this
 // wallfacer, in review, or in the merge queue of the host.
 import { computed } from 'vue';
-import { taskLink } from '../lib/links';
+import { reviewLink, taskLink } from '../lib/links';
 import AgentButton from './AgentButton.vue';
 import CommitChecks from './CommitChecks.vue';
 import MergeButton from './MergeButton.vue';
@@ -15,15 +15,16 @@ const props = defineProps<{ work: Coming; repository: Repository; /** The worksp
 defineEmits<{ changed: [] }>();
 const fact = computed(() => factOf(props.work, props.repository.branch));
 const pull = computed(() => props.work.pull);
+const to = computed(() => (props.work.task ? taskLink(props.work.task.id) : pull.value ? reviewLink(props.repository.folder, pull.value.number) : undefined));
 const text = computed(() => [props.several && props.repository.name, !props.work.task && pull.value?.author, fact.value.text].filter(Boolean).join(' · '));
 </script>
 
 <template>
   <ShippingRow
-    :dot="fact.dot" :name="work.task?.title || pull?.title || 'Untitled'" :to="work.task ? taskLink(work.task.id) : undefined" :href="pull?.url"
-    :mark="pull ? `#${pull.number}` : ''" :mark-href="work.task ? pull?.url : undefined" :fact="text" :more="moreOf(pull)"
+    :dot="fact.dot" :name="work.task?.title || pull?.title || 'Untitled'" :to="to"
+    :mark="pull ? `#${pull.number}` : ''" :mark-href="pull?.url" :fact="text" :more="moreOf(pull)"
   >
-    <a v-if="pull?.waits_for_me" class="btn quiet" :href="`${pull.url}/files`" target="_blank" rel="noopener">Review</a>
+    <RouterLink v-if="to && pull?.waits_for_me" class="btn quiet" :to="to">Review</RouterLink>
     <AgentButton v-else-if="work.task && pull?.tell" to="tell" class="quiet" :of="{ folder: repository.folder, number: pull.number }" @told="$emit('changed')">Send to the agent</AgentButton>
     <AgentButton v-else-if="pull?.continue" to="continue" class="quiet" :of="{ folder: repository.folder, number: pull.number }" title="An agent does what the checks and the reviews ask for" @told="$emit('changed')">Continue in a task</AgentButton>
     <MergeButton v-else-if="pull && mergeable(pull)" :pull="pull" :folder="repository.folder" :branch="repository.branch" @merged="$emit('changed')" />
