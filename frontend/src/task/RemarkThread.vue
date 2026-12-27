@@ -52,17 +52,20 @@ function onKeydown(e: KeyboardEvent) {
   <div class="thread" @keydown="onKeydown">
     <button v-if="hidden" type="button" class="btn quiet thread__earlier" @click="all = true">Show {{ hidden }} earlier</button>
     <ol v-if="said.length" class="thread__list">
-      <li v-for="s in shown" :key="s.id">
-        <PersonMark :name="s.portrait ?? s.name" :picture="s.picture" :size="20" />
-        <div class="thread__said">
-          <p class="thread__who">
-            <strong>{{ s.name }}</strong>
-            <time :title="dateTime(s.sent, now)">{{ ago(s.sent, now) }}</time>
-            <span v-if="s.fresh" class="thread__new">New</span>
-          </p>
-          <MarkdownText typed :text="s.text" />
-          <slot :of="s" />
-        </div>
+      <li v-for="s in shown" :key="s.id" :class="{ thread__event: s.event }">
+        <template v-if="s.event">{{ s.name }} {{ s.text }} <time :title="dateTime(s.sent, now)">{{ ago(s.sent, now) }}</time></template>
+        <template v-else>
+          <PersonMark :name="s.portrait ?? s.name" :picture="s.picture" :size="20" />
+          <div class="thread__said">
+            <p class="thread__who">
+              <strong>{{ s.name }}</strong>
+              <time :title="dateTime(s.sent, now)">{{ ago(s.sent, now) }}</time>
+              <span v-if="s.fresh" class="thread__new">New</span>
+            </p>
+            <MarkdownText typed :text="s.text" />
+            <slot :of="s" />
+          </div>
+        </template>
       </li>
     </ol>
     <MarkdownField v-model="text" :rows="2" :label="label" :placeholder="placeholder">
@@ -96,6 +99,14 @@ function onKeydown(e: KeyboardEvent) {
 .thread__list > li {
   display: flex;
   gap: 10px;
+}
+/* On the line of the names, because it says the same about somebody. */
+.thread__list > .thread__event {
+  gap: 6px;
+  margin: -4px 0;
+  padding-left: 30px;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
 }
 .thread__said {
   flex: 1;

@@ -1,19 +1,20 @@
 <script setup lang="ts">
 // A task of a member: what is known of it, and what people say about it. Whoever writes
 // here writes to the person, and not to the agent.
-import { computed, onMounted, onScopeDispose, ref, watch } from 'vue';
+import { computed } from 'vue';
 import type { TeamPerson } from '../api/types';
 import { COLUMN_OF, SINCE } from '../board/columns';
 import { ago, dateTime } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import { useNow } from '../lib/useNow';
-import type { Said } from '../task/remarks';
+import { useFresh, type Said } from '../task/remarks';
 import RemarkThread from '../task/RemarkThread.vue';
 import AppDialog from '../ui/AppDialog.vue';
 import PersonMark from '../ui/PersonMark.vue';
 import { useProfileStore } from './profile';
+import { pullName } from '../team/board';
 import { useSeenRemarksStore } from '../team/seen';
-import { isMine, needs, pullName, titleOf, type ShownTask } from './shownTask';
+import { isMine, needs, titleOf, type ShownTask } from './shownTask';
 
 const props = defineProps<{
   id: string;
@@ -33,22 +34,16 @@ const own = computed(() => props.shown?.person.id === me.value);
 const status = computed(() => props.shown && TASK_STATUS[props.shown.task.status]);
 
 // What was new when it was opened, or came since, is marked for as long as it is open.
-const fresh = ref(new Set<string>());
 const keyOf = (r: { person?: string; sent: string }) => `${r.person ?? ''} ${r.sent}`;
-function see() {
-  const { shown } = props;
-  if (!shown || document.hidden) return;
-  const unseen = seen.unseen(shown.task, (r) => isMine(r, shown, me.value));
-  if (unseen.length) fresh.value = new Set([...fresh.value, ...unseen.map(keyOf)]);
-  seen.see(shown.task);
-}
-watch(() => props.shown?.task.remarks.at(-1)?.sent, see);
-onMounted(() => { see(); document.addEventListener('visibilitychange', see); });
-onScopeDispose(() => document.removeEventListener('visibilitychange', see));
+const remarks = computed(() => props.shown?.task.remarks ?? []);
+const fresh = useFresh(
+  () => remarks.value.filter((r) => !isMine(r, props.shown!, me.value) && seen.isNew(props.id, r.sent)).map(keyOf),
+  () => seen.see(props.id, remarks.value.at(-1)?.sent),
+);
 
 const said = computed<Said[]>(() => {
   const { shown, people } = props;
-  return (shown?.task.remarks ?? []).map((r) => {
+  return remarks.value.map((r) => {
     const by = r.person ? people.get(r.person) : shown!.person;
     const name = by?.name ?? (r.name || 'Somebody');
     return { id: keyOf(r), name: isMine(r, shown!, me.value) ? 'You' : name, portrait: name, picture: by?.picture, text: r.text, sent: r.sent, fresh: fresh.value.has(keyOf(r)) };

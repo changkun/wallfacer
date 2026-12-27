@@ -1,12 +1,12 @@
 <script setup lang="ts">
-// What the members of an organization say about a task that is shown to them, and what
-// the person answers. They pass on what the agent should know.
-import { computed, onMounted, onScopeDispose, ref, watch } from 'vue';
+// What others say about a task, of an organization to which it is shown or of a team that
+// shares its board, and what the person answers. They pass on what the agent should know.
+import { computed } from 'vue';
 import { api } from '../../api/client';
 import type { Task } from '../../api/types';
 import { inWorkspace } from '../../stores/openWorkspace';
 import { takesMessages } from '../messages';
-import { passedOn, type Said } from '../remarks';
+import { passedOn, useFresh, type Said } from '../remarks';
 import RemarkThread from '../RemarkThread.vue';
 import OpenSection from './OpenSection.vue';
 import { useReplyStore } from './reply';
@@ -19,20 +19,17 @@ const at = inWorkspace(`/tasks/${props.task.id}/remarks`);
 const remarks = computed(() => props.task.remarks ?? []);
 
 // They are read from the moment on that the person can see them, and still marked as new.
-const fresh = ref(new Set<string>());
-const unread = computed(() => remarks.value.filter((r) => r.unread).map((r) => r.id));
-function see() {
-  if (document.hidden || !unread.value.length) return;
-  fresh.value = new Set([...fresh.value, ...unread.value]);
+const fresh = useFresh(() => remarks.value.filter((r) => r.unread).map((r) => r.id), () => {
   api('POST', `${at}/read`).catch(() => { /* They stay unread, and are said to be read when the task is opened again. */ });
-}
-watch(() => unread.value.join(), see);
-onMounted(() => { see(); document.addEventListener('visibilitychange', see); });
-onScopeDispose(() => document.removeEventListener('visibilitychange', see));
+});
 
 const nameOf = (r: { person?: string; name?: string }) => (r.person ? r.name || 'Somebody' : 'You');
 const said = computed<Said[]>(() => remarks.value.map((r) => ({ id: r.id, name: nameOf(r), text: r.text, sent: r.sent, fresh: fresh.value.has(r.id) })));
 const ofOthers = computed(() => new Set(remarks.value.filter((r) => r.person).map((r) => r.id)));
+
+const words = computed(() => (props.task.shared
+  ? { label: 'Message to the team', placeholder: 'Write to the others about this task', readers: 'Everybody who sees this board reads it. The agent does not.' }
+  : { label: 'Answer to the others', placeholder: 'Answer', readers: 'Everybody in your organization sees it. The agent does not.' }));
 
 const replies = useReplyStore();
 function pass(s: Said) {
@@ -45,8 +42,7 @@ function pass(s: Said) {
 <template>
   <OpenSection title="What others say">
     <RemarkThread
-      :task="task.id" :said="said" label="Answer to the others" placeholder="Answer"
-      readers="Everybody in your organization sees it. The agent does not." :send="(text) => api('POST', at, { text })"
+      v-bind="words" :task="task.id" :said="said" :send="(text) => api('POST', at, { text })"
     >
       <template #default="{ of }">
         <button
