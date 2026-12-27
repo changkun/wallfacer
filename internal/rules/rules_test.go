@@ -150,8 +150,39 @@ func TestWithout_EachException(t *testing.T) {
 			t.Errorf("without %s the rules are %+v, want %+v", rule, got, want)
 		}
 	}
-	if says := (rules.Exception{Rule: rules.RuleLand, What: "landed by a push", Reason: "the site is down"}).String(); says != "landed by a push (the site is down)" {
-		t.Errorf("the record says %q", says)
+}
+
+// TestExceptionFor_WhatTheRecordSays about each rule that a person has an excuse from.
+func TestExceptionFor_WhatTheRecordSays(t *testing.T) {
+	long := strings.Repeat("ä", 300)
+	for _, c := range []struct {
+		rules  rules.Rules
+		rule   rules.Rule
+		reason string
+		want   string
+		err    error
+	}{
+		{rules.Rules{Land: rules.ByPull}, rules.RuleLand, "the site\n is down ", "not by a pull request (the site is down)", nil},
+		{rules.Rules{Land: rules.ByMerger}, rules.RuleLand, "x", "not by a pull request that somebody merges (x)", nil},
+		{rules.Rules{Land: rules.ByPush}, rules.RuleLand, "x", "not by a push (x)", nil},
+		{rules.Rules{Review: rules.ByAgent}, rules.RuleReview, "x", "not reviewed by agents (x)", nil},
+		{rules.Rules{TaskCost: 5}, rules.RuleTask, long, "cost more than $5.00 (" + long + ")", nil},
+		{rules.Rules{MonthCost: 200}, rules.RuleMonth, "x", "went on after $200.00 in the month (x)", nil},
+		{rules.Rules{OwnersRelease: true}, rules.RuleRelease, "x", "not released by an owner (x)", nil},
+
+		{rules.Rules{TaskCost: 5}, rules.RuleTask, long + "ä", "", rules.ErrReason},
+		{rules.Rules{TaskCost: 5}, rules.RuleTask, " \n", "", rules.ErrReason},
+		{rules.Rules{TaskCost: 5, Firm: []rules.Rule{rules.RuleTask}}, rules.RuleTask, "x", "", rules.ErrFirm},
+		{rules.Rules{Review: rules.ByPerson}, rules.RuleReview, "x", "", rules.ErrFirm},
+		{rules.Rules{Review: rules.ByPerson, Land: rules.ByPull}, rules.RuleLand, "x", "", rules.ErrFirm},
+
+		{rules.Rules{Alone: rules.AloneStart, Accounts: []harness.Account{harness.AccountClaude}}, rules.RuleTask, "x", "", nil},
+		{rules.Rules{Alone: rules.AloneStart}, rules.RuleAlone, "x", "", nil},
+	} {
+		got, err := c.rules.ExceptionFor(rules.Excuse{Rule: c.rule, Reason: c.reason})
+		if !errors.Is(err, c.err) || got != (rules.Exception{}) != (c.want != "") || c.want != "" && got.String() != c.want {
+			t.Errorf("%+v from %s with %+v: %+v, %v", c.reason, c.rule, c.rules, got, err)
+		}
 	}
 }
 

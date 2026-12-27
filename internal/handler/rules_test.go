@@ -366,19 +366,6 @@ func TestRules_WhatAMemberDoesByHand(t *testing.T) {
 	wantReply(t, push(), http.StatusOK, "")
 }
 
-// TestRules_AHeldTask says whose rule holds it, to the person who would have it go on.
-func TestRules_AHeldTask(t *testing.T) {
-	t.Parallel()
-	repo := atHost(t)
-	a := newAPI(t, repo).follows(t, repo)
-	a.says(t, rules.Rules{TaskCost: 1})
-	id := a.seed(t, store.TaskStatusInProgress, "sess-1")
-	must(t, a.s.Hold(t.Context(), id, store.Held{Rule: rules.RuleTask, Text: "It has cost too much."}))
-	rec := a.post(id, "/resume", "")
-	wantRule(t, rec, "rule_held", rules.RuleTask)
-	wantReply(t, rec, http.StatusConflict, "It has cost too much.")
-}
-
 // TestRules_AreOnTheStream tells the console what holds for its workspace, and when that
 // changes.
 func TestRules_AreOnTheStream(t *testing.T) {

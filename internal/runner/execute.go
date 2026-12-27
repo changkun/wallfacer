@@ -421,7 +421,7 @@ func (x *taskRun) overBudget() *overrun {
 	}
 	switch {
 	case task.CostSpent():
-		return &overrun{text: fmt.Sprintf("The cost limit of %s is reached: the task has cost %s.", dollars(task.MaxCostUSD), dollars(task.Usage.CostUSD))}
+		return &overrun{text: fmt.Sprintf("The cost limit of %s is reached: the task has cost %s.", harness.Dollars(task.MaxCostUSD), harness.Dollars(task.Usage.CostUSD))}
 	case task.TokensSpent():
 		return &overrun{text: fmt.Sprintf("The limit of %d input tokens is reached: the task has used %d.", task.MaxInputTokens, task.Usage.AllInputTokens())}
 	}
@@ -429,14 +429,6 @@ func (x *taskRun) overBudget() *overrun {
 		return &overrun{text: held.Text, held: held}
 	}
 	return nil
-}
-
-// dollars writes an amount to the cent, or finer when it is less than one.
-func dollars(v float64) string {
-	if v > 0 && v < 0.01 {
-		return fmt.Sprintf("$%.4f", v)
-	}
-	return fmt.Sprintf("$%.2f", v)
 }
 
 // pauseForBudget hands the task to its user, who can raise the limit, or ask an owner of the

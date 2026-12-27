@@ -195,7 +195,7 @@ func (b *Board) MergePull(w http.ResponseWriter, r *http.Request) {
 		of = &task
 	}
 	if f, rule := b.mayMerge(req.Folder, of, pull, true); rule != "" {
-		b.failRule(w, r, f, rule)
+		b.against(f, rule, false).answer(w, r)
 		return
 	}
 	if err := b.github.Merge(r.Context(), pull.ID, req.Head, req.Way); err != nil {

@@ -228,36 +228,48 @@ func TestRules_WhoseModelsReadTheCode(t *testing.T) {
 	}
 }
 
-// TestRules_WhatATaskCosts stops a task at the limit of the organization. It goes on with
-// what was said to it when the limit is higher.
+// TestRules_WhatATaskCosts stops a task at the limit of the organization, and leaves one in
+// the backlog that no agent has begun. The first goes on with what was said to it when the
+// limit is higher.
 func TestRules_WhatATaskCosts(t *testing.T) {
 	t.Parallel()
 	team := joins(t)
-	team.says(rules.Rules{TaskCost: 0.5})
 	repo, _ := ofAcme(t, "tally")
 	b := serverIn(t, shipsFrom(t, push, repo), nil, team.serve)
 	b.follow(taskRules(says("done"), says("done")))
-	task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
-	if err := b.store.AccumulateSubAgentUsage(t.Context(), task.ID, store.SandboxActivityImplementation, store.TaskUsage{CostUSD: 0.6}); err != nil {
-		t.Fatal(err)
+	costs := func(task *store.Task, usd float64) {
+		t.Helper()
+		if err := b.store.AccumulateSubAgentUsage(t.Context(), task.ID, store.SandboxActivityImplementation, store.TaskUsage{CostUSD: usd - task.Usage.CostUSD}); err != nil {
+			t.Fatal(err)
+		}
 	}
-	held := b.run(task)
-	const text = "In Acme a task costs at most $0.50. This one has cost $0.60."
-	if held.Status != store.TaskStatusWaiting || held.Held == nil || *held.Held != (store.Held{Rule: rules.RuleTask, Text: text}) || len(b.taskLaunches()) != 0 {
-		t.Fatalf("status %q, held %+v after %d turns", held.Status, held.Held, len(b.taskLaunches()))
+	isHeld := func(task *store.Task, status store.TaskStatus) {
+		t.Helper()
+		const text = "In Acme a task costs at most $5.00. This one has cost $6.00."
+		if task.Status != status || task.Held == nil || *task.Held != (store.Held{Rule: rules.RuleTask, Text: text}) || len(b.taskLaunches()) != 1 {
+			t.Fatalf("status %q, held %+v after %d turns, want %q", task.Status, task.Held, len(b.taskLaunches()), status)
+		}
 	}
-	if held = b.tell(task, "go on"); len(b.taskLaunches()) != 0 || held.Held == nil || held.HasNews() || len(held.WaitingMessages()) != 1 {
+	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
+	team.says(rules.Rules{TaskCost: 5})
+	costs(task, 6)
+	held := b.tell(task, "go on")
+	isHeld(held, store.TaskStatusWaiting)
+	if held.HasNews() || len(held.WaitingMessages()) != 1 {
 		t.Fatalf("a message starts a task that is held: %+v", held.WaitingMessages())
 	}
+	fresh := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
+	costs(fresh, 6)
+	isHeld(b.run(fresh), store.TaskStatusBacklog)
 
-	team.says(rules.Rules{TaskCost: 2})
+	team.says(rules.Rules{TaskCost: 20})
 	b.RulesChanged(t.Context())
 	free := b.task(task)
-	if free.Held != nil || !free.HasNews() {
-		t.Fatalf("the task is held by %+v", free.Held)
+	if free.Held != nil || !free.HasNews() || b.task(fresh).Held != nil {
+		t.Fatalf("the tasks are held by %+v and %+v", free.Held, b.task(fresh).Held)
 	}
 	b.carry()
-	if got := b.task(task); len(b.taskLaunches()) != 1 || got.Held != nil || got.Status != store.TaskStatusWaiting {
+	if got := b.task(task); len(b.taskLaunches()) != 2 || got.Held != nil || got.Status != store.TaskStatusWaiting {
 		t.Errorf("status %q after %d turns", got.Status, len(b.taskLaunches()))
 	}
 }

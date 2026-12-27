@@ -154,7 +154,7 @@ func (b *Board) shippingOf(ctx context.Context, folder string, choice shipchoice
 		source.Unread = true
 	}
 	source.Tags, source.Command = choice.Release == shipchoice.ReleaseTag, choice.Command
-	source.Releasing = b.releases.running(folder)
+	source.Releasing, source.ByOwners = b.releases.running(folder), b.releasedBy(folder, choice)
 	return source
 }
 
@@ -285,8 +285,9 @@ func (b *Board) MakeRelease(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failReleaseNotByTag, nil)
 		return
 	}
-	if b.rules.Of(req.Folder).OwnersRelease && !b.rules.Given().Owner {
-		b.failRule(w, r, failRuleRelease, rules.RuleRelease)
+	exception, refused := b.mayRelease(req, choice)
+	if refused != nil {
+		refused.answer(w, r)
 		return
 	}
 	if !b.releases.begin(req.Folder) {
@@ -317,7 +318,7 @@ func (b *Board) MakeRelease(w http.ResponseWriter, r *http.Request) {
 	if choice.Command != "" {
 		output, err = release.Command(ctx, order, choice.Command)
 	} else {
-		err = release.Tag(ctx, order, req.Notes)
+		err = release.Tag(ctx, order, strings.TrimSpace(req.Notes+exception))
 	}
 	logger.Handler.InfoContext(ctx, "release", "folder", order.Dir, "tag", order.Tag, "commit", order.Commit, "error", err)
 	if remote := b.remoteOf(req.Folder); remote != nil {
@@ -329,6 +330,36 @@ func (b *Board) MakeRelease(w http.ResponseWriter, r *http.Request) {
 	}
 	b.released.Store(new(time.Now()))
 	httpjson.Write(w, http.StatusOK, shipping.ReleaseResult{Tag: order.Tag, Output: output})
+}
+
+// releasedBy returns whether a rule leaves releases to the owners of the organization, and
+// this person is none. A command writes its own tag, so there is no place for a reason.
+func (b *Board) releasedBy(folder string, choice shipchoice.Shipping) shipping.OwnersOnly {
+	under := b.rules.Of(folder)
+	switch {
+	case !under.OwnersRelease || b.rules.Given().Owner:
+		return ""
+	case choice.Command == "" && under.Allows(rules.RuleRelease):
+		return shipping.WithReason
+	}
+	return shipping.Never
+}
+
+// mayRelease returns why a rule is against a release, or what the tag says when the person
+// has made an exception.
+func (b *Board) mayRelease(req *shipping.ReleaseRequest, choice shipchoice.Shipping) (inTag string, refused *refusal) {
+	by := b.releasedBy(req.Folder, choice)
+	switch {
+	case by == "":
+		return "", nil
+	case by == shipping.Never || strings.TrimSpace(req.Reason) == "":
+		return "", b.against(failRuleRelease, rules.RuleRelease, by == shipping.WithReason)
+	}
+	exception, err := b.rules.Of(req.Folder).ExceptionFor(rules.Excuse{Rule: rules.RuleRelease, Reason: req.Reason})
+	if err != nil {
+		return "", &refusal{failure: failRuleReason, cause: err}
+	}
+	return "\n\nException: " + exception.String(), nil
 }
 
 // holdLine waits for the work that lands in a repository, and lets no more of it

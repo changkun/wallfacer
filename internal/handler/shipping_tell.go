@@ -126,12 +126,11 @@ func (b *Board) repair(ctx context.Context, broken brokenBranch, by store.Sender
 		return toldTask{}, false, &refusal{failure: failTaskNotSaved, cause: err}
 	}
 	b.afterCreate(ctx, b.store, task)
-	// Without room the task stays in the backlog, where the person finds it.
-	refused = b.startTask(ctx, b.store, task.ID)
-	if refused != nil && refused.failure != failParallelLimit {
+	works, refused := b.startNew(ctx, task.ID)
+	if refused != nil {
 		return toldTask{}, false, refused
 	}
-	return toldTask{Task: shipping.TaskName{ID: task.ID, Title: task.Label()}, Works: refused == nil}, true, nil
+	return toldTask{Task: shipping.TaskName{ID: task.ID, Title: task.Label()}, Works: works}, true, nil
 }
 
 // send gives the agent of a task a letter. When a person has pressed for it, the

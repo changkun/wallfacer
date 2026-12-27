@@ -119,7 +119,21 @@ type Repository struct {
 	Command string `json:"command"`
 	// Releasing is true while a release is being made.
 	Releasing bool `json:"releasing"`
+	// ByOwners is set when a rule leaves releases to the owners of the organization and the
+	// person is none.
+	ByOwners OwnersOnly `json:"by_owners"`
 }
+
+// OwnersOnly says whether somebody who is no owner can release all the same.
+//
+//ts:export
+type OwnersOnly string
+
+// The values of OwnersOnly.
+const (
+	WithReason OwnersOnly = "reason"
+	Never      OwnersOnly = "never"
+)
 
 // HostProblem is why the state of a host is missing or old.
 //
@@ -224,6 +238,7 @@ type Source struct {
 	Tags      bool
 	Command   string
 	Releasing bool
+	ByOwners  OwnersOnly // see [Repository]
 }
 
 // Work is what a task did, or does, in one repository.
@@ -268,7 +283,7 @@ func Build(sources []Source, work []Work) Page {
 func repository(s Source, work []Work) Repository {
 	r := Repository{
 		Folder: s.Folder, Name: s.Name, Branch: s.Branch, URL: s.URL,
-		Next: []string{}, WaitingTotal: s.History.WaitingTotal, Releases: []Released{}, Command: s.Command, Releasing: s.Releasing,
+		Next: []string{}, WaitingTotal: s.History.WaitingTotal, Releases: []Released{}, Command: s.Command, Releasing: s.Releasing, ByOwners: s.ByOwners,
 		Deployed: deployed(s.Known.State.Deployments),
 	}
 	if s.Tags {
@@ -517,6 +532,9 @@ type ReleaseRequest struct {
 	Version string `json:"version"`
 	// Notes is the message of the tag. A command writes its own.
 	Notes string `json:"notes"`
+	// Reason says why somebody releases who is no owner, when a rule leaves it to them. The
+	// tag has it.
+	Reason string `json:"reason"`
 }
 
 // A ReleaseResult is a release that was made.

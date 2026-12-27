@@ -5,6 +5,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 
@@ -28,12 +29,79 @@ var (
 		"In your organization only owners make releases. Ask one of them.")
 	failRuleHeld = newFailure(http.StatusConflict, "rule_held",
 		"A rule of your organization keeps agents from working on this task.")
+	failRuleFirm = newFailure(http.StatusConflict, "rule_firm",
+		"An owner of your organization allows no exception from this rule.")
+	failRuleReason = newFailure(http.StatusUnprocessableEntity, "rule_reason",
+		"Say in one or two short sentences why the rule does not count here. The commit has your reason.")
 )
 
-// failRule answers what a rule does not allow, with whose rule it is.
-func (h *Handler) failRule(w http.ResponseWriter, r *http.Request, f failure, rule rules.Rule) {
-	failWith(w, r, f, nil, map[string]any{"rule": rule, "organization": h.rules.Given().Organization})
+// against is the refusal of what a rule does not allow, with whose rule it is. With
+// excusable, the same request goes through with an excuse for it.
+func (h *Handler) against(f failure, rule rules.Rule, excusable bool) *refusal {
+	return &refusal{failure: f, details: map[string]any{"rule": rule, "organization": h.rules.Given().Organization, "excusable": excusable}}
 }
+
+// except makes an exception for a task from each rule that a person has an excuse for, and
+// returns the task as it is then. The caller holds promoteMu.
+func (b *Board) except(ctx context.Context, task *store.Task, excuses []rules.Excuse) (*store.Task, *refusal) {
+	under := b.ruleFor(task)
+	for _, excuse := range excuses {
+		exception, err := under.ExceptionFor(excuse)
+		switch {
+		case errors.Is(err, rules.ErrFirm):
+			return nil, b.against(failRuleFirm, excuse.Rule, false)
+		case err != nil:
+			return nil, &refusal{failure: failRuleReason, cause: err}
+		case exception.Rule == "":
+			continue
+		}
+		if err := b.store.AddException(ctx, task.ID, exception); err != nil {
+			return nil, &refusal{failure: failTaskNotSaved, cause: err}
+		}
+	}
+	if len(excuses) == 0 {
+		return task, nil
+	}
+	task, err := b.store.GetTask(ctx, task.ID)
+	if err != nil {
+		return nil, &refusal{failure: failTaskNotFound}
+	}
+	return task, nil
+}
+
+// ruleFor returns the rules about a task without its exceptions.
+func (b *Board) ruleFor(task *store.Task) rules.Rules {
+	return b.rules.Of(task.Folders(b.Folders())...)
+}
+
+// heldUp returns why no agent may work on a task, or nil when one may.
+func (b *Board) heldUp(task *store.Task) *refusal {
+	held := task.HeldBy(b.rules, b.Folders())
+	if held == nil {
+		return nil
+	}
+	refused := b.against(failRuleHeld, held.Rule, b.ruleFor(task).Allows(held.Rule))
+	refused.details["why"] = held.Text
+	return refused
+}
+
+// excuses are part of a request for something that a rule can be against.
+type excuses struct {
+	Anyway []rules.Excuse `json:"anyway"`
+}
+
+// goesOnAnyway makes the exceptions that a person has an excuse for, and returns the task or
+// why no agent may work on it even so. The caller holds promoteMu.
+func (b *Board) goesOnAnyway(ctx context.Context, task *store.Task, anyway []rules.Excuse) (*store.Task, *refusal) {
+	task, refused := b.except(ctx, task, anyway)
+	if refused == nil {
+		refused = b.heldUp(task)
+	}
+	return task, refused
+}
+
+// isFree reports whether no rule keeps agents from working on a task.
+func (b *Board) isFree(task *store.Task) bool { return task.HeldBy(b.rules, b.Folders()) == nil }
 
 // SetRules has the rules of the organization that this computer has joined hold. The runner
 // has the same book.

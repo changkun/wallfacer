@@ -39,11 +39,7 @@ func (r *Runner) rulesOf(task *store.Task) rules.Rules {
 
 // heldBy returns why no agent may work on a task at present, or nil when one may.
 func (r *Runner) heldBy(task *store.Task) *store.Held {
-	if limit := r.rulesOf(task).TaskCost; limit > 0 && task.Usage.CostUSD >= limit {
-		return &store.Held{Rule: rules.RuleTask, Text: fmt.Sprintf("In %s a task costs at most %s. This one has cost %s.",
-			r.rules.Given().Organization, dollars(limit), dollars(task.Usage.CostUSD))}
-	}
-	return nil
+	return task.HeldBy(r.rules, r.homeOf(task.ID).folders)
 }
 
 // isHeld has a task wait that no agent may work on, and reports whether it does.

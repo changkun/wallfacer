@@ -1690,6 +1690,9 @@ export interface OversightPhase {
 /** OversightStatus represents the generation state of a task's aggregated oversight summary. */
 export type OversightStatus = 'failed' | 'generating' | 'pending' | 'ready';
 
+/** OwnersOnly says whether somebody who is no owner can release all the same. */
+export type OwnersOnly = 'never' | 'reason';
+
 /**
  * Paths name files in a repository in the way of a .gitignore file. A path with a
  * slash before its end begins at the top of the repository, and any other is found at
@@ -2059,6 +2062,11 @@ export interface ReleaseRequest {
   version: string;
   /** Notes is the message of the tag. A command writes its own. */
   notes: string;
+  /**
+   * Reason says why somebody releases who is no owner, when a rule leaves it to them. The
+   * tag has it.
+   */
+  reason: string;
 }
 
 /** A ReleaseResult is a release that was made. */
@@ -2272,6 +2280,12 @@ export interface RuleException {
   rule: RuleName;
   /** What says what the rule would have asked for, in words for the record. */
   what: string;
+  reason: string;
+}
+
+/** An Excuse is what a person says to do something that a rule is against. */
+export interface RuleExcuse {
+  rule: RuleName;
   reason: string;
 }
 
@@ -2690,6 +2704,11 @@ export interface ShippingRepository {
   command: string;
   /** Releasing is true while a release is being made. */
   releasing: boolean;
+  /**
+   * ByOwners is set when a rule leaves releases to the owners of the organization and the
+   * person is none.
+   */
+  by_owners: OwnersOnly;
 }
 
 /** A Stage is one part of a Way. */

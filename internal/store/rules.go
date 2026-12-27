@@ -5,11 +5,13 @@ package store
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"slices"
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/rules"
 )
 
@@ -33,22 +35,37 @@ func (t *Task) Under(book *rules.Book, workspace []string) rules.Rules {
 	return book.Of(t.Folders(workspace)...).Without(t.Exceptions)
 }
 
-// Hold has a task wait that is in progress, until [Store.Release]. What was said to it is
-// read then. A test that has not ended has said nothing.
+// HeldBy returns the rule that keeps agents from working on the task at present, or nil when
+// none does.
+func (t *Task) HeldBy(book *rules.Book, workspace []string) *Held {
+	if limit := t.Under(book, workspace).TaskCost; limit > 0 && t.Usage.CostUSD >= limit {
+		return &Held{Rule: rules.RuleTask, Text: fmt.Sprintf("In %s a task costs at most %s. This one has cost %s.",
+			book.Given().Organization, harness.Dollars(limit), harness.Dollars(t.Usage.CostUSD))}
+	}
+	return nil
+}
+
+// Hold has a task wait that is in progress, until [Store.Release]. One that no agent has
+// begun goes back to the backlog. What was said to it is read then. A test that has not
+// ended has said nothing.
 func (s *Store) Hold(ctx context.Context, id uuid.UUID, why Held) error {
+	to := TaskStatusWaiting
 	err := s.mutateTask(id, func(t *Task) error {
-		if err := TaskMachine.Validate(t.Status, TaskStatusWaiting); err != nil {
+		if t.Turns == 0 && t.SessionID == nil && len(t.WorktreePaths) == 0 {
+			to = TaskStatusBacklog
+		}
+		if err := TaskMachine.Validate(t.Status, to); err != nil {
 			return err
 		}
 		if t.IsTestRun {
 			t.dropTest()
 		}
 		t.Held = &why
-		t.enter(TaskStatusWaiting)
+		t.enter(to)
 		return nil
 	})
 	if err == nil {
-		s.recordChange(ctx, id, TaskStatusInProgress, TaskStatusWaiting, TriggerSystem)
+		s.recordChange(ctx, id, TaskStatusInProgress, to, TriggerSystem)
 	}
 	return err
 }
@@ -61,11 +78,14 @@ func (s *Store) Release(_ context.Context, id uuid.UUID) error {
 	})
 }
 
-// AddException has a rule not count for the task until its work has landed. A second one
-// for the same rule takes the place of the first.
+// AddException has a rule not count for the task until its work has landed, and not hold it
+// any more. A second one for the same rule takes the place of the first.
 func (s *Store) AddException(_ context.Context, id uuid.UUID, e rules.Exception) error {
 	return s.mutateTask(id, func(t *Task) error {
 		t.Exceptions = append(slices.DeleteFunc(t.Exceptions, func(have rules.Exception) bool { return have.Rule == e.Rule }), e)
+		if t.Held != nil && t.Held.Rule == e.Rule {
+			t.Held = nil
+		}
 		return nil
 	})
 }

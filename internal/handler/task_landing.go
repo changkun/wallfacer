@@ -33,13 +33,18 @@ func (b *Board) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	req, ok := decodeOptionalBody[struct {
 		Message  string      `json:"message"`
 		LookedAt []look.File `json:"looked_at"` // as an earlier answer or ListTasksToLookAt had them
+		excuses
 	}](w, r)
-	if !ok || !b.mayAccept(w, r, id, req.LookedAt) {
+	if !ok {
 		return
 	}
 	// The automatic submit changes a waiting task under the same lock.
 	promoteMu.Lock()
 	defer promoteMu.Unlock()
+	if refused := b.mayAccept(r.Context(), id, req.LookedAt, req.Anyway); refused != nil {
+		refused.answer(w, r)
+		return
+	}
 	switch err := b.accept(r.Context(), b.store, id, store.Acceptance{By: store.TriggerUser, Message: strings.TrimSpace(req.Message), LookedAt: req.LookedAt}); {
 	case errors.Is(err, store.ErrTaskNotFound):
 		fail(w, r, failTaskNotFound, nil)
@@ -53,33 +58,33 @@ func (b *Board) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 }
 
 // mayAccept reports whether a person can accept the work of a task: agents have looked at it
-// when a rule asks for that, and the person has looked at all changes that need it. It
-// answers with what is missing when they cannot. The landing asks the same of what it puts
-// on the branch, so what changes from here on is not missed.
-func (b *Board) mayAccept(w http.ResponseWriter, r *http.Request, id uuid.UUID, seen []look.File) bool {
-	task, err := b.store.GetTask(r.Context(), id)
+// when a rule asks for that and they have no excuse, and the person has looked at all
+// changes that need it. It returns what is missing when they cannot. The landing asks the
+// same of what it puts on the branch, so what changes from here on is not missed. The caller
+// holds promoteMu.
+func (b *Board) mayAccept(ctx context.Context, id uuid.UUID, seen []look.File, anyway []rules.Excuse) *refusal {
+	task, err := b.store.GetTask(ctx, id)
 	if err != nil {
-		fail(w, r, failTaskNotFound, nil)
-		return false
+		return &refusal{failure: failTaskNotFound}
 	}
 	if task.Status != store.TaskStatusWaiting {
-		fail(w, r, failTaskNotWaiting, nil)
-		return false
+		return &refusal{failure: failTaskNotWaiting}
+	}
+	task, refused := b.except(ctx, task, anyway)
+	if refused != nil {
+		return refused
 	}
 	if b.lacksReview(task, true) {
-		b.failRule(w, r, failRuleReview, rules.RuleReview)
-		return false
+		return b.against(failRuleReview, rules.RuleReview, b.ruleFor(task).Allows(rules.RuleReview))
 	}
-	files, err := b.runner.ToLookAt(r.Context(), task)
+	files, err := b.runner.ToLookAt(ctx, task)
 	if err != nil {
-		fail(w, r, failTaskDiff, err)
-		return false
+		return &refusal{failure: failTaskDiff, cause: err}
 	}
 	if missing := look.Missing(files, seen); len(missing) > 0 {
-		failWith(w, r, failLookFirst, nil, map[string]any{"files": missing})
-		return false
+		return &refusal{failure: failLookFirst, details: map[string]any{"files": missing}}
 	}
-	return true
+	return nil
 }
 
 // accept puts the work of a waiting task in the line. The caller holds promoteMu.

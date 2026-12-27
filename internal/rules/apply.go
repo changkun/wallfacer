@@ -4,8 +4,12 @@
 package rules
 
 import (
+	"errors"
 	"slices"
+	"strings"
+	"unicode/utf8"
 
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/look"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 )
@@ -25,10 +29,65 @@ func (e Exception) String() string { return e.What + " (" + e.Reason + ")" }
 
 // Allows reports whether a person can make an exception from a rule.
 func (r Rules) Allows(rule Rule) bool {
-	if rule == RuleReview && r.Review == ByPerson {
-		return false // on the host there is a button to merge all the same
+	if r.Review == ByPerson && (rule == RuleReview || rule == RuleLand) {
+		return false // they look at it on the host, where there is a button to merge all the same
 	}
 	return slices.Contains(excusable, rule) && !slices.Contains(r.Firm, rule)
+}
+
+// An Excuse is what a person says to do something that a rule is against.
+//
+//ts:export RuleExcuse
+type Excuse struct {
+	Rule   Rule   `json:"rule"`
+	Reason string `json:"reason"`
+}
+
+var (
+	// ErrFirm is returned for an excuse from a rule that has no exceptions.
+	ErrFirm = errors.New("there is no exception from this rule")
+	// ErrReason is returned for an excuse without a reason, or with one that is no line of a
+	// commit message any more.
+	ErrReason = errors.New("an exception needs a short reason")
+)
+
+const longestReason = 300
+
+// ExceptionFor returns the exception that an excuse makes. It is the zero value when there
+// is nothing to excuse, because the rule is gone or was never there.
+func (r Rules) ExceptionFor(e Excuse) (Exception, error) {
+	what, reason := r.unmet(e.Rule), strings.Join(strings.Fields(e.Reason), " ")
+	switch {
+	case what == "":
+		return Exception{}, nil
+	case !r.Allows(e.Rule):
+		return Exception{}, ErrFirm
+	case reason == "", utf8.RuneCountInString(reason) > longestReason:
+		return Exception{}, ErrReason
+	}
+	return Exception{Rule: e.Rule, What: what, Reason: reason}, nil
+}
+
+// unmet says what is the case when a rule does not count, or nothing when it asks for
+// nothing.
+func (r Rules) unmet(rule Rule) string {
+	switch {
+	case rule == RuleLand && r.Land == ByPull:
+		return "not by a pull request"
+	case rule == RuleLand && r.Land == ByMerger:
+		return "not by a pull request that somebody merges"
+	case rule == RuleLand && r.Land == ByPush:
+		return "not by a push"
+	case rule == RuleReview && r.Review != "":
+		return "not reviewed by agents"
+	case rule == RuleTask && r.TaskCost > 0:
+		return "cost more than " + harness.Dollars(r.TaskCost)
+	case rule == RuleMonth && r.MonthCost > 0:
+		return "went on after " + harness.Dollars(r.MonthCost) + " in the month"
+	case rule == RuleRelease && r.OwnersRelease:
+		return "not released by an owner"
+	}
+	return ""
 }
 
 // Without returns the rules that are left with some exceptions. One that is not allowed any

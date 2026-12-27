@@ -85,8 +85,7 @@ func takesBack(t store.Task, id uuid.UUID) bool {
 }
 
 // createWithWork makes a task that has work before an agent begins. When the work is
-// complete it goes into the line, and otherwise its agent starts. Without room for one
-// the task stays in the backlog, where the person finds it.
+// complete it goes into the line, and otherwise its agent starts.
 func (b *Board) createWithWork(ctx context.Context, opts store.TaskCreateOptions, complete bool) (*store.Task, *refusal) {
 	made, err := b.createUnstarted(ctx, opts, complete)
 	if err != nil {
@@ -96,7 +95,7 @@ func (b *Board) createWithWork(ctx context.Context, opts store.TaskCreateOptions
 		return nil, &refusal{failure: failTaskNotSaved, cause: err}
 	}
 	if !complete {
-		if refused := b.startTask(ctx, b.store, opts.ID); refused != nil && refused.failure != failParallelLimit {
+		if _, refused := b.startNew(ctx, opts.ID); refused != nil {
 			return nil, refused
 		}
 	}

@@ -262,6 +262,7 @@ func (b *Board) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	// Body is optional — empty body is accepted; present body is decoded strictly.
 	req, ok := decodeOptionalBody[struct {
 		Timeout *int `json:"timeout"`
+		excuses
 	}](w, r)
 	if !ok {
 		return
@@ -284,8 +285,8 @@ func (b *Board) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		fail(w, r, failTaskWithoutSession, nil)
 		return
 	}
-	if task.Held != nil {
-		failWith(w, r, failRuleHeld, nil, map[string]any{"rule": task.Held.Rule, "organization": b.rules.Given().Organization, "why": task.Held.Text})
+	if _, refused := b.goesOnAnyway(r.Context(), task, req.Anyway); refused != nil {
+		refused.answer(w, r)
 		return
 	}
 	if task.CostSpent() || task.TokensSpent() {
@@ -347,6 +348,7 @@ func (b *Board) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	// Body is optional — empty body is accepted; present body is decoded strictly.
 	req, ok := decodeOptionalBody[struct {
 		Criteria string `json:"criteria"`
+		excuses
 	}](w, r)
 	if !ok {
 		return
@@ -366,6 +368,11 @@ func (b *Board) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	}
 	if task.Status != store.TaskStatusWaiting {
 		fail(w, r, failTaskNotWaiting, nil)
+		return
+	}
+	task, refused := b.goesOnAnyway(r.Context(), task, req.Anyway)
+	if refused != nil {
+		refused.answer(w, r)
 		return
 	}
 	prompt, err := b.testPrompt(r.Context(), task, cmp.Or(strings.TrimSpace(req.Criteria), task.Criteria))
@@ -419,8 +426,13 @@ func (b *Board) ReviewTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		fail(w, r, failReviewUnsupported, nil)
 		return
 	}
+	req, ok := decodeOptionalBody[excuses](w, r)
+	if !ok {
+		return
+	}
 	s := b.store
-
+	promoteMu.Lock()
+	defer promoteMu.Unlock()
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, nil)
@@ -432,6 +444,11 @@ func (b *Board) ReviewTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	}
 	if task.SessionID == nil || *task.SessionID == "" {
 		fail(w, r, failReviewNeedsSession, nil)
+		return
+	}
+	task, refused := b.goesOnAnyway(r.Context(), task, req.Anyway)
+	if refused != nil {
+		refused.answer(w, r)
 		return
 	}
 
