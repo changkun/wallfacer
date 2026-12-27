@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/server/directory"
+	"latere.ai/x/wallfacer/internal/server/tables"
 	"latere.ai/x/wallfacer/internal/signin"
 	"latere.ai/x/wallfacer/internal/store/postgres"
 	"latere.ai/x/wallfacer/internal/store/postgres/postgrestest"
@@ -22,7 +23,7 @@ import (
 
 // each runs a test against both stores: they are one directory to a caller.
 func each(t *testing.T, test func(t *testing.T, d *directory.Directory)) {
-	t.Run("memory", func(t *testing.T) { test(t, directory.NewMemory()) })
+	t.Run("memory", func(t *testing.T) { test(t, directory.New(tables.NewMemory())) })
 	t.Run("postgres", func(t *testing.T) {
 		address := postgrestest.URL(t)
 		db, err := postgres.New(t.Context(), postgrestest.Pooled(t, address), address)
@@ -30,7 +31,7 @@ func each(t *testing.T, test func(t *testing.T, d *directory.Directory)) {
 			t.Fatal(err)
 		}
 		t.Cleanup(db.Close)
-		test(t, directory.NewPostgres(db.Pool()))
+		test(t, directory.New(tables.NewPostgres(db.Pool())))
 	})
 }
 
@@ -148,7 +149,7 @@ func TestSignIn_AtTheSameTime(t *testing.T) {
 }
 
 func TestSignIn_WithoutAName(t *testing.T) {
-	d := directory.NewMemory()
+	d := directory.New(tables.NewMemory())
 	for _, test := range []struct {
 		who  signin.Identity
 		want string
@@ -181,7 +182,7 @@ func TestSession_EndsWithSignOut(t *testing.T) {
 
 func TestSession_EndsWhenItIsNotUsed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		d := directory.NewMemory()
+		d := directory.New(tables.NewMemory())
 		secret := must[string](t)(d.SignIn(t.Context(), "company", at("company", "ada")))
 		// Somebody who comes every week stays.
 		for range 10 {
@@ -317,7 +318,7 @@ func TestPeople_ByTheirIDs(t *testing.T) {
 }
 
 func TestNames_AreTidyOrRefused(t *testing.T) {
-	d := directory.NewMemory()
+	d := directory.New(tables.NewMemory())
 	ada, _, slug := team(t, d)
 	ctx := t.Context()
 	for _, name := range []string{"", "  ", strings.Repeat("a", 101)} {
@@ -467,7 +468,7 @@ func TestInvitations_WorkOnce(t *testing.T) {
 
 func TestInvitations_RunOut(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		d := directory.NewMemory()
+		d := directory.New(tables.NewMemory())
 		ada, _, slug := team(t, d)
 		_, link, err := d.Invite(t.Context(), ada.ID, slug)
 		ok(t, err)
@@ -544,7 +545,7 @@ func TestEdges_ARemovedMemberCannotFinish(t *testing.T) {
 
 func TestEdges_ACodeRunsOut(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		d := directory.NewMemory()
+		d := directory.New(tables.NewMemory())
 		ada := arrive(t, d, "ada")
 		code, secret, err := d.AskToJoin(t.Context(), "laptop")
 		ok(t, err)
@@ -556,7 +557,7 @@ func TestEdges_ACodeRunsOut(t *testing.T) {
 
 func TestEdges_WereSeen(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		d := directory.NewMemory()
+		d := directory.New(tables.NewMemory())
 		ada := arrive(t, d, "ada")
 		token := join(t, d, ada.ID, "ada")
 		time.Sleep(48 * time.Hour)
@@ -570,7 +571,7 @@ func TestEdges_WereSeen(t *testing.T) {
 // Whoever asks to join is not known, so they must not fill the database.
 func TestEdges_TooManyWait(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		d := directory.NewMemory()
+		d := directory.New(tables.NewMemory())
 		var err error
 		for n := 0; err == nil; n++ {
 			if n > 10_000 {

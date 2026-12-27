@@ -27,26 +27,21 @@ import (
 	"unicode"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 
+	"latere.ai/x/wallfacer/internal/server/tables"
 	"latere.ai/x/wallfacer/internal/signin"
 )
 
 // A Directory is safe for use by several requests at once.
-type Directory struct{ store store }
+type Directory struct{ store tables.Store }
 
-// NewMemory returns a directory that is empty at each start. It is for trying
-// the server out.
-func NewMemory() *Directory { return &Directory{store: &memory{tables: tables{}}} }
-
-// NewPostgres returns a directory that is kept in the database behind pool. The
-// tables are made by internal/store/postgres, which owns the pool.
-func NewPostgres(pool *pgxpool.Pool) *Directory { return &Directory{store: &postgres{pool: pool}} }
+// New returns the directory that is kept in store.
+func New(store tables.Store) *Directory { return &Directory{store} }
 
 // The reasons to refuse something. A caller tells them apart to say what the
 // person can do about it.
 var (
-	ErrNotFound       = errors.New("not found")
+	ErrNotFound       = tables.ErrNotFound
 	ErrNotOwner       = errors.New("only an owner of the organization may do this")
 	ErrLastOwner      = errors.New("the organization would have no owner")
 	ErrIdentityTaken  = errors.New("the identity belongs to another person")
@@ -95,16 +90,16 @@ const SessionLife = 30 * 24 * time.Hour
 // otherwise let one person into the account of another.
 func (d *Directory) SignIn(ctx context.Context, service string, who signin.Identity) (secret string, err error) {
 	secret = rand.Text()
-	err = d.store.change(ctx, func(t tx) error {
+	err = d.change(ctx, func(t tx) error {
 		now := now()
 		person, err := t.signedIn(ctx, service, who, now)
 		if err != nil {
 			return err
 		}
-		if err := sessions.removeOld(ctx, t, now); err != nil {
+		if err := sessions.RemoveOld(ctx, t, now); err != nil {
 			return err
 		}
-		return sessions.put(ctx, t, session{ID: hash(secret), Person: person, Ends: now.Add(SessionLife)})
+		return sessions.Put(ctx, t, session{ID: hash(secret), Person: person, Ends: now.Add(SessionLife)})
 	})
 	return secret, err
 }
@@ -119,16 +114,16 @@ func (t tx) signedIn(ctx context.Context, service string, who signin.Identity, n
 	if err != nil {
 		return "", err
 	}
-	person, err := people.one(ctx, t, "id", known.Person)
+	person, err := people.One(ctx, t, "id", known.Person)
 	if err != nil {
 		return "", err
 	}
 	known.Service, known.Name, known.Email = service, who.Name, who.Email
 	person.Email, person.Picture = cmp.Or(who.Email, person.Email), cmp.Or(who.Picture, person.Picture)
-	if err := identities.put(ctx, t, known); err != nil {
+	if err := identities.Put(ctx, t, known); err != nil {
 		return "", err
 	}
-	return person.ID, people.put(ctx, t, person)
+	return person.ID, people.Put(ctx, t, person)
 }
 
 func (t tx) newPerson(ctx context.Context, service string, who signin.Identity, now time.Time) (string, error) {
@@ -138,10 +133,10 @@ func (t tx) newPerson(ctx context.Context, service string, who signin.Identity, 
 		name = "Unnamed"
 	}
 	person := Person{ID: uuid.NewString(), Name: name, Email: who.Email, Picture: who.Picture, Created: now}
-	if err := people.put(ctx, t, person); err != nil {
+	if err := people.Put(ctx, t, person); err != nil {
 		return "", err
 	}
-	if err := identities.put(ctx, t, newIdentity(person.ID, service, who, now)); err != nil {
+	if err := identities.Put(ctx, t, newIdentity(person.ID, service, who, now)); err != nil {
 		return "", err
 	}
 	_, err = t.newOrganization(ctx, person, name, now)
@@ -157,7 +152,7 @@ func newIdentity(person, service string, who signin.Identity, now time.Time) Ide
 
 // identity finds who signs in as somebody at a service.
 func (t tx) identity(ctx context.Context, who signin.Identity) (Identity, error) {
-	found, err := identities.find(ctx, t, "subject", who.Subject)
+	found, err := identities.Find(ctx, t, "subject", who.Subject)
 	if err != nil {
 		return Identity{}, err
 	}
@@ -173,14 +168,14 @@ func (t tx) identity(ctx context.Context, who signin.Identity) (Identity, error)
 func (d *Directory) Session(ctx context.Context, secret string) (Person, error) {
 	var s session
 	var person Person
-	err := d.store.view(ctx, func(t tx) (err error) {
-		if s, err = sessions.one(ctx, t, "id", hash(secret)); err != nil {
+	err := d.view(ctx, func(t tx) (err error) {
+		if s, err = sessions.One(ctx, t, "id", hash(secret)); err != nil {
 			return err
 		}
 		if !now().Before(s.Ends) {
 			return ErrNotFound
 		}
-		person, err = people.one(ctx, t, "id", s.Person)
+		person, err = people.One(ctx, t, "id", s.Person)
 		return err
 	})
 	if err != nil {
@@ -188,14 +183,14 @@ func (d *Directory) Session(ctx context.Context, secret string) (Person, error) 
 	}
 	// Once a day is enough, and saves a write for each request.
 	if ends := now().Add(SessionLife); ends.Sub(s.Ends) > 24*time.Hour {
-		err = d.store.change(ctx, func(t tx) error {
+		err = d.change(ctx, func(t tx) error {
 			// It can have been ended meanwhile, and must not come back.
-			again, err := sessions.one(ctx, t, "id", s.ID)
+			again, err := sessions.One(ctx, t, "id", s.ID)
 			if err != nil {
 				return err
 			}
 			again.Ends = ends
-			return sessions.put(ctx, t, again)
+			return sessions.Put(ctx, t, again)
 		})
 	}
 	return person, err
@@ -203,12 +198,12 @@ func (d *Directory) Session(ctx context.Context, secret string) (Person, error) 
 
 // SignOut ends one session.
 func (d *Directory) SignOut(ctx context.Context, secret string) error {
-	return d.store.change(ctx, func(t tx) error { return sessions.remove(ctx, t, "id", hash(secret)) })
+	return d.change(ctx, func(t tx) error { return sessions.Remove(ctx, t, "id", hash(secret)) })
 }
 
 // SignOutEverywhere ends every session of a person.
 func (d *Directory) SignOutEverywhere(ctx context.Context, person string) error {
-	return d.store.change(ctx, func(t tx) error { return sessions.remove(ctx, t, "person", person) })
+	return d.change(ctx, func(t tx) error { return sessions.Remove(ctx, t, "person", person) })
 }
 
 // Rename gives a person another name here. What the services call them does not
@@ -218,20 +213,20 @@ func (d *Directory) Rename(ctx context.Context, person, name string) error {
 	if err != nil {
 		return err
 	}
-	return d.store.change(ctx, func(t tx) error {
-		p, err := people.one(ctx, t, "id", person)
+	return d.change(ctx, func(t tx) error {
+		p, err := people.One(ctx, t, "id", person)
 		if err != nil {
 			return err
 		}
 		p.Name = name
-		return people.put(ctx, t, p)
+		return people.Put(ctx, t, p)
 	})
 }
 
 // Identities lists the ways in which a person signs in, the first one first.
 func (d *Directory) Identities(ctx context.Context, person string) (list []Identity, err error) {
-	err = d.store.view(ctx, func(t tx) (err error) {
-		list, err = identities.find(ctx, t, "person", person)
+	err = d.view(ctx, func(t tx) (err error) {
+		list, err = identities.Find(ctx, t, "person", person)
 		return err
 	})
 	slices.SortFunc(list, func(a, b Identity) int { return a.Added.Compare(b.Added) })
@@ -241,10 +236,10 @@ func (d *Directory) Identities(ctx context.Context, person string) (list []Ident
 // AddIdentity gives a person another way to sign in. One that belongs to
 // somebody else stays with them.
 func (d *Directory) AddIdentity(ctx context.Context, person, service string, who signin.Identity) error {
-	return d.store.change(ctx, func(t tx) error {
+	return d.change(ctx, func(t tx) error {
 		known, err := t.identity(ctx, who)
 		if errors.Is(err, ErrNotFound) {
-			return identities.put(ctx, t, newIdentity(person, service, who, now()))
+			return identities.Put(ctx, t, newIdentity(person, service, who, now()))
 		}
 		if err == nil && known.Person != person {
 			return ErrIdentityTaken
@@ -255,8 +250,8 @@ func (d *Directory) AddIdentity(ctx context.Context, person, service string, who
 
 // RemoveIdentity takes a way to sign in from a person, who keeps at least one.
 func (d *Directory) RemoveIdentity(ctx context.Context, person, id string) error {
-	return d.store.change(ctx, func(t tx) error {
-		list, err := identities.find(ctx, t, "person", person)
+	return d.change(ctx, func(t tx) error {
+		list, err := identities.Find(ctx, t, "person", person)
 		if err != nil {
 			return err
 		}
@@ -266,7 +261,7 @@ func (d *Directory) RemoveIdentity(ctx context.Context, person, id string) error
 		if len(list) == 1 {
 			return ErrLastIdentity
 		}
-		return identities.remove(ctx, t, "id", id)
+		return identities.Remove(ctx, t, "id", id)
 	})
 }
 

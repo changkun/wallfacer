@@ -40,17 +40,17 @@ type Invitation struct {
 func (d *Directory) Invite(ctx context.Context, by, slug string) (_ Invitation, secret string, err error) {
 	secret = rand.Text()
 	var made Invitation
-	err = d.store.change(ctx, func(t tx) error {
+	err = d.change(ctx, func(t tx) error {
 		o, err := t.own(ctx, by, slug)
 		if err != nil {
 			return err
 		}
 		now := now()
-		if err := invitations.removeOld(ctx, t, now); err != nil {
+		if err := invitations.RemoveOld(ctx, t, now); err != nil {
 			return err
 		}
 		i := invitation{ID: uuid.NewString(), Secret: hash(secret), Org: o.ID, By: by, Created: now, Ends: now.Add(InvitationLife)}
-		if err := invitations.put(ctx, t, i); err != nil {
+		if err := invitations.Put(ctx, t, i); err != nil {
 			return err
 		}
 		made, err = t.describe(ctx, i)
@@ -62,12 +62,12 @@ func (d *Directory) Invite(ctx context.Context, by, slug string) (_ Invitation, 
 // Invitations lists those of an organization that can still be used, the newest
 // first, for an owner.
 func (d *Directory) Invitations(ctx context.Context, by, slug string) (list []Invitation, err error) {
-	err = d.store.view(ctx, func(t tx) error {
+	err = d.view(ctx, func(t tx) error {
 		o, err := t.own(ctx, by, slug)
 		if err != nil {
 			return err
 		}
-		all, err := invitations.find(ctx, t, "org", o.ID)
+		all, err := invitations.Find(ctx, t, "org", o.ID)
 		if err != nil {
 			return err
 		}
@@ -89,26 +89,26 @@ func (d *Directory) Invitations(ctx context.Context, by, slug string) (list []In
 
 // Withdraw ends an invitation before it was used.
 func (d *Directory) Withdraw(ctx context.Context, by, slug, id string) error {
-	return d.store.change(ctx, func(t tx) error {
+	return d.change(ctx, func(t tx) error {
 		o, err := t.own(ctx, by, slug)
 		if err != nil {
 			return err
 		}
-		i, err := invitations.one(ctx, t, "id", id)
+		i, err := invitations.One(ctx, t, "id", id)
 		if err != nil {
 			return err
 		}
 		if i.Org != o.ID {
 			return ErrNotFound
 		}
-		return invitations.remove(ctx, t, "id", id)
+		return invitations.Remove(ctx, t, "id", id)
 	})
 }
 
 // Invitation returns what a link leads to, for whoever has it. The error is
 // ErrNotFound for one that was used, withdrawn or has run out.
 func (d *Directory) Invitation(ctx context.Context, secret string) (found Invitation, err error) {
-	err = d.store.view(ctx, func(t tx) error {
+	err = d.view(ctx, func(t tx) error {
 		i, err := t.invitation(ctx, secret)
 		if err != nil {
 			return err
@@ -122,12 +122,12 @@ func (d *Directory) Invitation(ctx context.Context, secret string) (found Invita
 // Accept lets a person join by a link, and opens the organization. Somebody who
 // is a member already uses nothing up.
 func (d *Directory) Accept(ctx context.Context, person, secret string) (o Organization, err error) {
-	err = d.store.change(ctx, func(t tx) error {
+	err = d.change(ctx, func(t tx) error {
 		i, err := t.invitation(ctx, secret)
 		if err != nil {
 			return err
 		}
-		if o, err = organizations.one(ctx, t, "id", i.Org); err != nil {
+		if o, err = organizations.One(ctx, t, "id", i.Org); err != nil {
 			return err
 		}
 		switch _, err := t.membership(ctx, person, o.ID); {
@@ -135,7 +135,7 @@ func (d *Directory) Accept(ctx context.Context, person, secret string) (o Organi
 			if err := t.join(ctx, o.ID, person, Plain, now()); err != nil {
 				return err
 			}
-			if err := invitations.remove(ctx, t, "id", i.ID); err != nil {
+			if err := invitations.Remove(ctx, t, "id", i.ID); err != nil {
 				return err
 			}
 		case err != nil:
@@ -147,7 +147,7 @@ func (d *Directory) Accept(ctx context.Context, person, secret string) (o Organi
 }
 
 func (t tx) invitation(ctx context.Context, secret string) (invitation, error) {
-	i, err := invitations.one(ctx, t, "secret", hash(secret))
+	i, err := invitations.One(ctx, t, "secret", hash(secret))
 	if err == nil && !now().Before(i.Ends) {
 		err = ErrNotFound
 	}
@@ -156,7 +156,7 @@ func (t tx) invitation(ctx context.Context, secret string) (invitation, error) {
 
 // removeInvitations ends those that a person made for an organization.
 func (t tx) removeInvitations(ctx context.Context, person, org string) error {
-	all, err := invitations.find(ctx, t, "org", org)
+	all, err := invitations.Find(ctx, t, "org", org)
 	if err != nil {
 		return err
 	}
@@ -164,7 +164,7 @@ func (t tx) removeInvitations(ctx context.Context, person, org string) error {
 		if i.By != person {
 			continue
 		}
-		if err := invitations.remove(ctx, t, "id", i.ID); err != nil {
+		if err := invitations.Remove(ctx, t, "id", i.ID); err != nil {
 			return err
 		}
 	}
@@ -172,11 +172,11 @@ func (t tx) removeInvitations(ctx context.Context, person, org string) error {
 }
 
 func (t tx) describe(ctx context.Context, i invitation) (Invitation, error) {
-	o, err := organizations.one(ctx, t, "id", i.Org)
+	o, err := organizations.One(ctx, t, "id", i.Org)
 	if err != nil {
 		return Invitation{}, err
 	}
-	by, err := people.one(ctx, t, "id", i.By)
+	by, err := people.One(ctx, t, "id", i.By)
 	if err != nil {
 		return Invitation{}, err
 	}

@@ -62,26 +62,26 @@ func (d *Directory) AskToJoin(ctx context.Context, name string) (code, secret st
 		return "", "", err
 	}
 	code, secret = newCode(), rand.Text()
-	err = d.store.change(ctx, func(t tx) error {
+	err = d.change(ctx, func(t tx) error {
 		now := now()
-		if err := joins.removeOld(ctx, t, now); err != nil {
+		if err := joins.RemoveOld(ctx, t, now); err != nil {
 			return err
 		}
-		waiting, err := joins.count(ctx, t)
+		waiting, err := joins.Count(ctx, t)
 		if err != nil {
 			return err
 		}
 		if waiting >= mostJoins {
 			return ErrTooManyWaiting
 		}
-		return joins.put(ctx, t, join{ID: hash(secret), Code: code, Name: name, Ends: now.Add(JoinLife)})
+		return joins.Put(ctx, t, join{ID: hash(secret), Code: code, Name: name, Ends: now.Add(JoinLife)})
 	})
 	return code, secret, err
 }
 
 // Waiting returns the name of the computer that waits with a code.
 func (d *Directory) Waiting(ctx context.Context, code string) (name string, err error) {
-	err = d.store.view(ctx, func(t tx) error {
+	err = d.view(ctx, func(t tx) error {
 		j, err := t.waiting(ctx, code)
 		name = j.Name
 		return err
@@ -92,7 +92,7 @@ func (d *Directory) Waiting(ctx context.Context, code string) (name string, err 
 // Confirm joins the computer that waits with a code to an organization, for the
 // person who confirms it.
 func (d *Directory) Confirm(ctx context.Context, person, slug, code string) error {
-	return d.store.change(ctx, func(t tx) error {
+	return d.change(ctx, func(t tx) error {
 		place, err := t.enter(ctx, person, slug)
 		if err != nil {
 			return err
@@ -102,13 +102,13 @@ func (d *Directory) Confirm(ctx context.Context, person, slug, code string) erro
 			return err
 		}
 		j.Person, j.Org = person, place.ID
-		return joins.put(ctx, t, j)
+		return joins.Put(ctx, t, j)
 	})
 }
 
 // waiting finds a code that nobody has confirmed yet.
 func (t tx) waiting(ctx context.Context, code string) (join, error) {
-	j, err := joins.one(ctx, t, "code", cleanCode(code))
+	j, err := joins.One(ctx, t, "code", cleanCode(code))
 	if err == nil && (j.Person != "" || !now().Before(j.Ends)) {
 		err = ErrNotFound
 	}
@@ -120,8 +120,8 @@ func (t tx) waiting(ctx context.Context, code string) (join, error) {
 // ErrNotFound when it has run out.
 func (d *Directory) FetchToken(ctx context.Context, secret string) (token string, joined Edge, err error) {
 	token = rand.Text()
-	err = d.store.change(ctx, func(t tx) error {
-		j, err := joins.one(ctx, t, "id", hash(secret))
+	err = d.change(ctx, func(t tx) error {
+		j, err := joins.One(ctx, t, "id", hash(secret))
 		if err != nil {
 			return err
 		}
@@ -132,11 +132,11 @@ func (d *Directory) FetchToken(ctx context.Context, secret string) (token string
 		if j.Person == "" {
 			return ErrNotConfirmed
 		}
-		if err := joins.remove(ctx, t, "id", j.ID); err != nil {
+		if err := joins.Remove(ctx, t, "id", j.ID); err != nil {
 			return err
 		}
 		e := edge{ID: uuid.NewString(), Secret: hash(token), Person: j.Person, Org: j.Org, Name: j.Name, Created: now, Seen: now}
-		if err := edges.put(ctx, t, e); err != nil {
+		if err := edges.Put(ctx, t, e); err != nil {
 			return err
 		}
 		joined, err = t.describeEdge(ctx, e)
@@ -149,8 +149,8 @@ func (d *Directory) FetchToken(ctx context.Context, secret string) (token string
 // was removed, or its person is no longer in the organization.
 func (d *Directory) Edge(ctx context.Context, token string) (found Edge, err error) {
 	var e edge
-	err = d.store.view(ctx, func(t tx) (err error) {
-		if e, err = edges.one(ctx, t, "secret", hash(token)); err != nil {
+	err = d.view(ctx, func(t tx) (err error) {
+		if e, err = edges.One(ctx, t, "secret", hash(token)); err != nil {
 			return err
 		}
 		if _, err = t.membership(ctx, e.Person, e.Org); err != nil {
@@ -162,22 +162,22 @@ func (d *Directory) Edge(ctx context.Context, token string) (found Edge, err err
 	if err != nil || now().Sub(e.Seen) < time.Hour {
 		return found, err
 	}
-	err = d.store.change(ctx, func(t tx) error {
+	err = d.change(ctx, func(t tx) error {
 		// It can have been removed meanwhile, and must not come back.
-		again, err := edges.one(ctx, t, "id", e.ID)
+		again, err := edges.One(ctx, t, "id", e.ID)
 		if err != nil {
 			return err
 		}
 		again.Seen = now()
-		return edges.put(ctx, t, again)
+		return edges.Put(ctx, t, again)
 	})
 	return found, err
 }
 
 // Edges lists the computers that a person has joined, the newest first.
 func (d *Directory) Edges(ctx context.Context, person string) (list []Edge, err error) {
-	err = d.store.view(ctx, func(t tx) error {
-		all, err := edges.find(ctx, t, "person", person)
+	err = d.view(ctx, func(t tx) error {
+		all, err := edges.Find(ctx, t, "person", person)
 		if err != nil {
 			return err
 		}
@@ -197,22 +197,22 @@ func (d *Directory) Edges(ctx context.Context, person string) (list []Edge, err 
 // RemoveEdge takes a computer of a person away. Its token opens nothing any
 // more.
 func (d *Directory) RemoveEdge(ctx context.Context, person, id string) error {
-	return d.store.change(ctx, func(t tx) error {
-		e, err := edges.one(ctx, t, "id", id)
+	return d.change(ctx, func(t tx) error {
+		e, err := edges.One(ctx, t, "id", id)
 		if err != nil {
 			return err
 		}
 		if e.Person != person {
 			return ErrNotFound
 		}
-		return edges.remove(ctx, t, "id", id)
+		return edges.Remove(ctx, t, "id", id)
 	})
 }
 
 // removeEdges takes away what a person joined to an organization, also what
 // waits to be fetched.
 func (t tx) removeEdges(ctx context.Context, person, org string) error {
-	mine, err := edges.find(ctx, t, "person", person)
+	mine, err := edges.Find(ctx, t, "person", person)
 	if err != nil {
 		return err
 	}
@@ -220,11 +220,11 @@ func (t tx) removeEdges(ctx context.Context, person, org string) error {
 		if e.Org != org {
 			continue
 		}
-		if err := edges.remove(ctx, t, "id", e.ID); err != nil {
+		if err := edges.Remove(ctx, t, "id", e.ID); err != nil {
 			return err
 		}
 	}
-	confirmed, err := joins.find(ctx, t, "person", person)
+	confirmed, err := joins.Find(ctx, t, "person", person)
 	if err != nil {
 		return err
 	}
@@ -232,7 +232,7 @@ func (t tx) removeEdges(ctx context.Context, person, org string) error {
 		if j.Org != org {
 			continue
 		}
-		if err := joins.remove(ctx, t, "id", j.ID); err != nil {
+		if err := joins.Remove(ctx, t, "id", j.ID); err != nil {
 			return err
 		}
 	}
@@ -240,11 +240,11 @@ func (t tx) removeEdges(ctx context.Context, person, org string) error {
 }
 
 func (t tx) describeEdge(ctx context.Context, e edge) (Edge, error) {
-	person, err := people.one(ctx, t, "id", e.Person)
+	person, err := people.One(ctx, t, "id", e.Person)
 	if err != nil {
 		return Edge{}, err
 	}
-	org, err := organizations.one(ctx, t, "id", e.Org)
+	org, err := organizations.One(ctx, t, "id", e.Org)
 	if err != nil {
 		return Edge{}, err
 	}

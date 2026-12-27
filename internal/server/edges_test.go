@@ -14,6 +14,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/joining"
 	"latere.ai/x/wallfacer/internal/server/directory"
+	"latere.ai/x/wallfacer/internal/server/tables"
 	"latere.ai/x/wallfacer/internal/signin"
 )
 
@@ -120,7 +121,7 @@ func TestEdges_AreNoPerson(t *testing.T) {
 // go through many. Nobody else is held up by it, and it passes.
 func TestEdges_CodesCannotBeGuessed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		dir := directory.NewMemory()
+		dir := directory.New(tables.NewMemory())
 		s, err := New(t.Context(), dir, nil, "http://localhost:8080")
 		if err != nil {
 			t.Fatal(err)

@@ -11,6 +11,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/server/directory"
+	"latere.ai/x/wallfacer/internal/server/tables"
 	"latere.ai/x/wallfacer/internal/store/postgres"
 )
 
@@ -58,7 +59,7 @@ func openStorage(ctx context.Context, log *slog.Logger, peopleSignIn bool) (stor
 	st, err := postgres.New(ctx, servingDatabaseURL(), dsn)
 	if err == nil {
 		log.InfoContext(ctx, "the server keeps everything in the database of WALLFACER_DATABASE_URL")
-		return storage{coordinator.NewPostgresCommentStore(st.Pool()), directory.NewPostgres(st.Pool()), st.Close}, nil
+		return storage{coordinator.NewPostgresCommentStore(st.Pool()), directory.New(tables.NewPostgres(st.Pool())), st.Close}, nil
 	}
 	if peopleSignIn {
 		return storage{}, fmt.Errorf("open the database of WALLFACER_DATABASE_URL: %w", err)
@@ -68,5 +69,5 @@ func openStorage(ctx context.Context, log *slog.Logger, peopleSignIn bool) (stor
 }
 
 func inMemory() storage {
-	return storage{coordinator.NewMemCommentStore(), directory.NewMemory(), func() {}}
+	return storage{coordinator.NewMemCommentStore(), directory.New(tables.NewMemory()), func() {}}
 }

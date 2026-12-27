@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"latere.ai/x/wallfacer/internal/server/directory"
+	"latere.ai/x/wallfacer/internal/server/tables"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 )
 
@@ -61,7 +62,7 @@ func TestRoutes_WithoutTheDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	s, err := New(t.Context(), directory.NewPostgres(pool), nil, "http://localhost:8080")
+	s, err := New(t.Context(), directory.New(tables.NewPostgres(pool)), nil, "http://localhost:8080")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +160,7 @@ func TestRoutes_KnowTheirOwnPages(t *testing.T) {
 		"https://Wallfacer.Example.com:443": http.StatusNoContent,
 		"https://other.example.com":         http.StatusForbidden,
 	} {
-		s, err := New(t.Context(), directory.NewMemory(), nil, address)
+		s, err := New(t.Context(), directory.New(tables.NewMemory()), nil, address)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -20,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/server/directory"
+	"latere.ai/x/wallfacer/internal/server/tables"
 	"latere.ai/x/wallfacer/internal/signin"
 )
 
@@ -267,7 +268,7 @@ func TestBoard_OverTheConnectionOfAPage(t *testing.T) {
 // when nothing on it changes.
 func TestBoard_EndsWithTheMembership(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		dir := directory.NewMemory()
+		dir := directory.New(tables.NewMemory())
 		s, err := New(t.Context(), dir, nil, "http://localhost:8080")
 		if err != nil {
 			t.Fatal(err)

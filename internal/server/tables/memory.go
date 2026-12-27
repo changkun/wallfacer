@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package directory
+package tables
 
 import (
 	"context"
@@ -15,33 +15,37 @@ import (
 // the place of the tables when it went through.
 type memory struct {
 	mu     sync.RWMutex
-	tables tables
+	tables inMemory
 }
 
-func (m *memory) view(_ context.Context, read func(tx) error) error {
+// NewMemory returns a store that is empty at each start. It is for trying the
+// server out.
+func NewMemory() Store { return &memory{tables: inMemory{}} }
+
+func (m *memory) View(_ context.Context, read func(Rows) error) error {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	return read(tx{m.tables})
+	return read(m.tables)
 }
 
-func (m *memory) change(_ context.Context, work func(tx) error) error {
+func (m *memory) Change(_ context.Context, work func(Rows) error) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	next := tables{}
+	next := inMemory{}
 	for name, rows := range m.tables {
 		next[name] = maps.Clone(rows)
 	}
-	if err := work(tx{next}); err != nil {
+	if err := work(next); err != nil {
 		return err
 	}
 	m.tables = next
 	return nil
 }
 
-// tables are the rows by table and id.
-type tables map[string]map[string]any
+// inMemory has the rows by table and id.
+type inMemory map[string]map[string]any
 
-func (all tables) find(_ context.Context, table string, _ reflect.Type, column, value string) ([]any, error) {
+func (all inMemory) Find(_ context.Context, table string, _ reflect.Type, column, value string) ([]any, error) {
 	var found []any
 	for _, row := range all[table] {
 		if text(row, column) == value {
@@ -51,7 +55,7 @@ func (all tables) find(_ context.Context, table string, _ reflect.Type, column, 
 	return found, nil
 }
 
-func (all tables) put(_ context.Context, table string, row any) error {
+func (all inMemory) Put(_ context.Context, table string, row any) error {
 	if all[table] == nil {
 		all[table] = map[string]any{}
 	}
@@ -59,12 +63,12 @@ func (all tables) put(_ context.Context, table string, row any) error {
 	return nil
 }
 
-func (all tables) remove(_ context.Context, table, column, value string) error {
+func (all inMemory) Remove(_ context.Context, table, column, value string) error {
 	maps.DeleteFunc(all[table], func(_ string, row any) bool { return text(row, column) == value })
 	return nil
 }
 
-func (all tables) removeOld(_ context.Context, table string, now time.Time) error {
+func (all inMemory) RemoveOld(_ context.Context, table string, now time.Time) error {
 	maps.DeleteFunc(all[table], func(_ string, row any) bool {
 		ends, _ := reflect.TypeAssert[time.Time](reflect.ValueOf(row).FieldByName("Ends"))
 		return !now.Before(ends)
@@ -72,7 +76,7 @@ func (all tables) removeOld(_ context.Context, table string, now time.Time) erro
 	return nil
 }
 
-func (all tables) count(_ context.Context, table string) (int, error) { return len(all[table]), nil }
+func (all inMemory) Count(_ context.Context, table string) (int, error) { return len(all[table]), nil }
 
 // text returns the value in a column that holds text.
 func text(row any, column string) string {
@@ -81,5 +85,5 @@ func text(row any, column string) string {
 			return v.String()
 		}
 	}
-	panic("directory: no column " + column)
+	panic("tables: no column " + column)
 }

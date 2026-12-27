@@ -22,12 +22,12 @@ type practice struct {
 // Shipping returns how an organization ships, for one of its members, and false while
 // no owner has said it.
 func (d *Directory) Shipping(ctx context.Context, by, slug string) (s shipchoice.Shipping, said bool, err error) {
-	err = d.store.view(ctx, func(t tx) error {
+	err = d.view(ctx, func(t tx) error {
 		place, err := t.enter(ctx, by, slug)
 		if err != nil {
 			return err
 		}
-		p, err := practices.one(ctx, t, "id", place.ID)
+		p, err := practices.One(ctx, t, "id", place.ID)
 		if errors.Is(err, ErrNotFound) {
 			return nil
 		}
@@ -46,14 +46,14 @@ func (d *Directory) SetShipping(ctx context.Context, by, slug string, s *shipcho
 		}
 		s = &proposal
 	}
-	return d.store.change(ctx, func(t tx) error {
+	return d.change(ctx, func(t tx) error {
 		o, err := t.own(ctx, by, slug)
 		switch {
 		case err != nil:
 			return err
 		case s == nil:
-			return practices.remove(ctx, t, "id", o.ID)
+			return practices.Remove(ctx, t, "id", o.ID)
 		}
-		return practices.put(ctx, t, practice{ID: o.ID, Land: s.Land, Check: s.Check, Release: s.Release, Command: s.Command})
+		return practices.Put(ctx, t, practice{ID: o.ID, Land: s.Land, Check: s.Check, Release: s.Release, Command: s.Command})
 	})
 }

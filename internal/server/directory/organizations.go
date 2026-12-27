@@ -61,13 +61,13 @@ type Member struct {
 
 // Organizations lists where a person belongs, by name.
 func (d *Directory) Organizations(ctx context.Context, person string) (places []Place, err error) {
-	err = d.store.view(ctx, func(t tx) error {
-		mine, err := memberships.find(ctx, t, "person", person)
+	err = d.view(ctx, func(t tx) error {
+		mine, err := memberships.Find(ctx, t, "person", person)
 		if err != nil {
 			return err
 		}
 		for _, m := range mine {
-			o, err := organizations.one(ctx, t, "id", m.Org)
+			o, err := organizations.One(ctx, t, "id", m.Org)
 			if err != nil {
 				return err
 			}
@@ -84,7 +84,7 @@ func (d *Directory) Organizations(ctx context.Context, person string) (places []
 // Enter returns an organization and what the person may do there. It reads the
 // membership each time, so whoever was removed is out at their next request.
 func (d *Directory) Enter(ctx context.Context, person, slug string) (place Place, err error) {
-	err = d.store.view(ctx, func(t tx) (err error) {
+	err = d.view(ctx, func(t tx) (err error) {
 		place, err = t.enter(ctx, person, slug)
 		return err
 	})
@@ -92,7 +92,7 @@ func (d *Directory) Enter(ctx context.Context, person, slug string) (place Place
 }
 
 func (t tx) enter(ctx context.Context, person, slug string) (Place, error) {
-	o, err := organizations.one(ctx, t, "slug", slug)
+	o, err := organizations.One(ctx, t, "slug", slug)
 	if err != nil {
 		return Place{}, err
 	}
@@ -102,7 +102,7 @@ func (t tx) enter(ctx context.Context, person, slug string) (Place, error) {
 
 // membership returns the place of a person in an organization by its id.
 func (t tx) membership(ctx context.Context, person, org string) (membership, error) {
-	mine, err := memberships.find(ctx, t, "person", person)
+	mine, err := memberships.Find(ctx, t, "person", person)
 	if err != nil {
 		return membership{}, err
 	}
@@ -125,7 +125,7 @@ func (t tx) own(ctx context.Context, person, slug string) (Organization, error) 
 // Open remembers the organization that a person looks at, so that they come
 // back to it. No session begins or ends.
 func (d *Directory) Open(ctx context.Context, person, slug string) error {
-	return d.store.change(ctx, func(t tx) error {
+	return d.change(ctx, func(t tx) error {
 		place, err := t.enter(ctx, person, slug)
 		if err != nil {
 			return err
@@ -135,12 +135,12 @@ func (d *Directory) Open(ctx context.Context, person, slug string) error {
 }
 
 func (t tx) open(ctx context.Context, person, org string) error {
-	p, err := people.one(ctx, t, "id", person)
+	p, err := people.One(ctx, t, "id", person)
 	if err != nil {
 		return err
 	}
 	p.Org = org
-	return people.put(ctx, t, p)
+	return people.Put(ctx, t, p)
 }
 
 // CreateOrganization makes an organization with the person as its owner, and
@@ -150,8 +150,8 @@ func (d *Directory) CreateOrganization(ctx context.Context, person, name string)
 	if err != nil {
 		return Organization{}, err
 	}
-	err = d.store.change(ctx, func(t tx) error {
-		p, err := people.one(ctx, t, "id", person)
+	err = d.change(ctx, func(t tx) error {
+		p, err := people.One(ctx, t, "id", person)
 		if err != nil {
 			return err
 		}
@@ -167,7 +167,7 @@ func (t tx) newOrganization(ctx context.Context, owner Person, name string, now 
 		return Organization{}, err
 	}
 	o := Organization{ID: uuid.NewString(), Slug: slug, Name: name, Created: now}
-	if err := organizations.put(ctx, t, o); err != nil {
+	if err := organizations.Put(ctx, t, o); err != nil {
 		return Organization{}, err
 	}
 	if err := t.join(ctx, o.ID, owner.ID, Owner, now); err != nil {
@@ -177,7 +177,7 @@ func (t tx) newOrganization(ctx context.Context, owner Person, name string, now 
 }
 
 func (t tx) join(ctx context.Context, org, person string, role Role, now time.Time) error {
-	return memberships.put(ctx, t, membership{ID: uuid.NewString(), Org: org, Person: person, Role: role, Since: now})
+	return memberships.Put(ctx, t, membership{ID: uuid.NewString(), Org: org, Person: person, Role: role, Since: now})
 }
 
 // RenameOrganization gives an organization another name. Its address stays.
@@ -186,29 +186,29 @@ func (d *Directory) RenameOrganization(ctx context.Context, by, slug, name strin
 	if err != nil {
 		return err
 	}
-	return d.store.change(ctx, func(t tx) error {
+	return d.change(ctx, func(t tx) error {
 		o, err := t.own(ctx, by, slug)
 		if err != nil {
 			return err
 		}
 		o.Name = name
-		return organizations.put(ctx, t, o)
+		return organizations.Put(ctx, t, o)
 	})
 }
 
 // Members lists the people of an organization, for one of them, by name.
 func (d *Directory) Members(ctx context.Context, by, slug string) (list []Member, err error) {
-	err = d.store.view(ctx, func(t tx) error {
+	err = d.view(ctx, func(t tx) error {
 		place, err := t.enter(ctx, by, slug)
 		if err != nil {
 			return err
 		}
-		all, err := memberships.find(ctx, t, "org", place.ID)
+		all, err := memberships.Find(ctx, t, "org", place.ID)
 		if err != nil {
 			return err
 		}
 		for _, m := range all {
-			p, err := people.one(ctx, t, "id", m.Person)
+			p, err := people.One(ctx, t, "id", m.Person)
 			if err != nil {
 				return err
 			}
@@ -226,9 +226,9 @@ func (d *Directory) Members(ctx context.Context, by, slug string) (list []Member
 // for naming who did something in an organization, also when they have left it since.
 func (d *Directory) People(ctx context.Context, ids []string) (map[string]Person, error) {
 	known := make(map[string]Person, len(ids))
-	err := d.store.view(ctx, func(t tx) error {
+	err := d.view(ctx, func(t tx) error {
 		for _, id := range ids {
-			p, err := people.one(ctx, t, "id", id)
+			p, err := people.One(ctx, t, "id", id)
 			if errors.Is(err, ErrNotFound) {
 				continue
 			}
@@ -245,7 +245,7 @@ func (d *Directory) People(ctx context.Context, ids []string) (map[string]Person
 // SetRole changes what a member may do. An owner can give their own role up
 // while there is another one.
 func (d *Directory) SetRole(ctx context.Context, by, slug, person string, role Role) error {
-	return d.store.change(ctx, func(t tx) error {
+	return d.change(ctx, func(t tx) error {
 		o, err := t.own(ctx, by, slug)
 		if err != nil {
 			return err
@@ -260,7 +260,7 @@ func (d *Directory) SetRole(ctx context.Context, by, slug, person string, role R
 			}
 		}
 		m.Role = role
-		return memberships.put(ctx, t, m)
+		return memberships.Put(ctx, t, m)
 	})
 }
 
@@ -268,7 +268,7 @@ func (d *Directory) SetRole(ctx context.Context, by, slug, person string, role R
 // to it and the invitations they made, which would let them back in. A member
 // can leave by themselves, and an owner can remove others.
 func (d *Directory) RemoveMember(ctx context.Context, by, slug, person string) error {
-	return d.store.change(ctx, func(t tx) error {
+	return d.change(ctx, func(t tx) error {
 		place, err := t.enter(ctx, by, slug)
 		if err != nil {
 			return err
@@ -289,7 +289,7 @@ func (d *Directory) RemoveMember(ctx context.Context, by, slug, person string) e
 		if err := t.removeInvitations(ctx, person, place.ID); err != nil {
 			return err
 		}
-		return memberships.remove(ctx, t, "id", m.ID)
+		return memberships.Remove(ctx, t, "id", m.ID)
 	})
 }
 
@@ -299,7 +299,7 @@ func (t tx) keepOwner(ctx context.Context, m membership) error {
 	if m.Role != Owner {
 		return nil
 	}
-	all, err := memberships.find(ctx, t, "org", m.Org)
+	all, err := memberships.Find(ctx, t, "org", m.Org)
 	if err != nil {
 		return err
 	}
@@ -322,7 +322,7 @@ func (t tx) freeSlug(ctx context.Context, name string) (string, error) {
 		if slug == "local" {
 			continue
 		}
-		if _, err := organizations.one(ctx, t, "slug", slug); errors.Is(err, ErrNotFound) {
+		if _, err := organizations.One(ctx, t, "slug", slug); errors.Is(err, ErrNotFound) {
 			return slug, nil
 		} else if err != nil {
 			return "", err

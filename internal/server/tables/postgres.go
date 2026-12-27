@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package directory
+package tables
 
 import (
 	"context"
@@ -21,19 +21,23 @@ import (
 // postgres keeps the tables in a database.
 type postgres struct{ pool *pgxpool.Pool }
 
-// view reads the database as it is at the first question. Nothing can refuse it.
-func (p *postgres) view(ctx context.Context, read func(tx) error) error {
+// NewPostgres returns a store that is kept in the database behind pool. The tables
+// are made by internal/store/postgres, which owns the pool.
+func NewPostgres(pool *pgxpool.Pool) Store { return &postgres{pool: pool} }
+
+// View reads the database as it is at the first question. Nothing can refuse it.
+func (p *postgres) View(ctx context.Context, read func(Rows) error) error {
 	return pgx.BeginTxFunc(ctx, p.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(t pgx.Tx) error {
-		return read(tx{pgRows{t}})
+		return read(pgRows{t})
 	})
 }
 
-// change runs in a transaction that the database refuses when another one read
+// Change runs in a transaction that the database refuses when another one read
 // or wrote the same at that moment. The refused one is run again.
-func (p *postgres) change(ctx context.Context, work func(tx) error) error {
+func (p *postgres) Change(ctx context.Context, work func(Rows) error) error {
 	return retry.Do(ctx, collisions, func(ctx context.Context) error {
 		err := pgx.BeginTxFunc(ctx, p.pool, pgx.TxOptions{IsoLevel: pgx.Serializable}, func(t pgx.Tx) error {
-			return work(tx{pgRows{t}})
+			return work(pgRows{t})
 		})
 		if !collided(err) {
 			return retry.Stop(err)
@@ -57,7 +61,7 @@ func collided(err error) bool {
 // columns come from this package, never from a request.
 type pgRows struct{ pgx.Tx }
 
-func (x pgRows) find(ctx context.Context, table string, like reflect.Type, column, value string) (found []any, err error) {
+func (x pgRows) Find(ctx context.Context, table string, like reflect.Type, column, value string) (found []any, err error) {
 	names := columns(like)
 	answer, err := x.Query(ctx, fmt.Sprintf("SELECT %s FROM %s WHERE %s = $1", strings.Join(names, ", "), table, column), value)
 	if err == nil {
@@ -77,7 +81,7 @@ func (x pgRows) find(ctx context.Context, table string, like reflect.Type, colum
 	return found, nil
 }
 
-func (x pgRows) put(ctx context.Context, table string, row any) error {
+func (x pgRows) Put(ctx context.Context, table string, row any) error {
 	names := columns(reflect.TypeOf(row))
 	var places, updates []string
 	for i, name := range names {
@@ -96,21 +100,21 @@ func (x pgRows) put(ctx context.Context, table string, row any) error {
 	return nil
 }
 
-func (x pgRows) remove(ctx context.Context, table, column, value string) error {
+func (x pgRows) Remove(ctx context.Context, table, column, value string) error {
 	if _, err := x.Exec(ctx, fmt.Sprintf("DELETE FROM %s WHERE %s = $1", table, column), value); err != nil {
 		return fmt.Errorf("delete from %s: %w", table, err)
 	}
 	return nil
 }
 
-func (x pgRows) removeOld(ctx context.Context, table string, now time.Time) error {
+func (x pgRows) RemoveOld(ctx context.Context, table string, now time.Time) error {
 	if _, err := x.Exec(ctx, fmt.Sprintf("DELETE FROM %s WHERE ends <= $1", table), now); err != nil {
 		return fmt.Errorf("delete what ended from %s: %w", table, err)
 	}
 	return nil
 }
 
-func (x pgRows) count(ctx context.Context, table string) (n int, err error) {
+func (x pgRows) Count(ctx context.Context, table string) (n int, err error) {
 	if err := x.QueryRow(ctx, "SELECT count(*) FROM "+table).Scan(&n); err != nil {
 		return 0, fmt.Errorf("count %s: %w", table, err)
 	}

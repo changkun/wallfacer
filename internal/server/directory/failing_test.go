@@ -6,70 +6,15 @@ package directory
 import (
 	"context"
 	"errors"
-	"maps"
-	"reflect"
 	"testing"
 	"testing/synctest"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/server/tables"
+	"latere.ai/x/wallfacer/internal/server/tables/tablestest"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
 	"latere.ai/x/wallfacer/internal/signin"
 )
-
-var errAway = errors.New("the storage is away")
-
-// A failing store goes away after its rows were used so many times.
-type failing struct {
-	store
-	uses int
-}
-
-func (f *failing) view(ctx context.Context, read func(tx) error) error {
-	return f.store.view(ctx, func(t tx) error { return read(tx{failingRows{t.rows, f}}) })
-}
-
-func (f *failing) change(ctx context.Context, work func(tx) error) error {
-	return f.store.change(ctx, func(t tx) error { return work(tx{failingRows{t.rows, f}}) })
-}
-
-type failingRows struct {
-	rows
-	of *failing
-}
-
-func (r failingRows) use() error {
-	if r.of.uses == 0 {
-		return errAway
-	}
-	r.of.uses--
-	return nil
-}
-
-func (r failingRows) find(ctx context.Context, table string, like reflect.Type, column, value string) ([]any, error) {
-	if err := r.use(); err != nil {
-		return nil, err
-	}
-	return r.rows.find(ctx, table, like, column, value)
-}
-
-func (r failingRows) put(ctx context.Context, table string, row any) error {
-	return errors.Join(r.use(), r.rows.put(ctx, table, row))
-}
-
-func (r failingRows) remove(ctx context.Context, table, column, value string) error {
-	return errors.Join(r.use(), r.rows.remove(ctx, table, column, value))
-}
-
-func (r failingRows) removeOld(ctx context.Context, table string, now time.Time) error {
-	return errors.Join(r.use(), r.rows.removeOld(ctx, table, now))
-}
-
-func (r failingRows) count(ctx context.Context, table string) (int, error) {
-	if err := r.use(); err != nil {
-		return 0, err
-	}
-	return r.rows.count(ctx, table)
-}
 
 // A scene has something in every table: ada and bob own an organization, each
 // with an invitation and a computer, carol is somebody else, and two computers
@@ -85,7 +30,7 @@ type scene struct {
 
 func newScene(ctx context.Context, t *testing.T) *scene {
 	t.Helper()
-	s := &scene{Directory: NewMemory()}
+	s := &scene{Directory: New(tables.NewMemory())}
 	check := func(err error) {
 		t.Helper()
 		if err != nil {
@@ -197,20 +142,16 @@ func TestTheStorageGoesAway(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				for uses := 0; ; uses++ {
 					s := newScene(t.Context(), t)
-					kept := s.store.(*memory)
-					before := tables{}
-					for table, rows := range kept.tables {
-						before[table] = maps.Clone(rows)
-					}
-					s.store = &failing{store: kept, uses: uses}
+					away := &tablestest.Failing{Store: s.store, Uses: uses}
+					s.store = away
 					err := do(t.Context(), s)
 					if err == nil && uses > 0 {
 						return // it needs no more than that
 					}
-					if !errors.Is(err, errAway) {
+					if !errors.Is(err, tablestest.ErrAway) {
 						t.Fatalf("after %d uses: err = %v", uses, err)
 					}
-					if !reflect.DeepEqual(kept.tables, before) {
+					if away.Changed {
 						t.Fatalf("after %d uses: a part of it was done", uses)
 					}
 				}
