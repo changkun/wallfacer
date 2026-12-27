@@ -12,7 +12,8 @@ import AppIcon from '../../ui/AppIcon.vue';
 import { hint, matches } from '../../ui/shortcuts';
 import { takesMessages } from '../messages';
 import { answerTexts } from '../readyTexts';
-import { useReplyStore, type LineComment } from './reply';
+import type { LineComment } from './diff';
+import { useReplyStore } from './reply';
 import UnreadMessages from './UnreadMessages.vue';
 
 const props = defineProps<{ task: Task }>();

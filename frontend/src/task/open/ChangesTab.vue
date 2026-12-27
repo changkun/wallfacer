@@ -10,11 +10,11 @@ import { keepFresh } from '../../ui/keepFresh';
 import { useResource } from '../../ui/resource';
 import { TASK_ACTIONS, actionsFor, useTaskActions } from '../actions';
 import { takesMessages } from '../messages';
-import { fileKey, parseDiff } from './diff';
+import { fileKey, parseDiff, type LineComment } from './diff';
 import DiffFileView from './DiffFileView.vue';
 import { isWorking } from './live';
 import OpenSection from './OpenSection.vue';
-import { useReplyStore, type LineComment } from './reply';
+import { useReplyStore } from './reply';
 import ReplyForm from './ReplyForm.vue';
 import TaskCommits from './TaskCommits.vue';
 import { inWorkspace } from '../../stores/openWorkspace';
@@ -44,7 +44,7 @@ const open = computed(() => props.task.status !== 'backlog' && takesMessages(pro
 // What landed before is on the branch, and no part of the changes below.
 const landedBefore = computed(() => (props.task.merges?.length ?? 0) > (props.task.status === 'done' ? 1 : 0));
 const form = ref<HTMLElement | null>(null);
-const comments = computed(() => replies.of(props.task.id).comments.length);
+const comments = computed(() => replies.of(props.task.id).comments);
 </script>
 
 <template>
@@ -55,7 +55,7 @@ const comments = computed(() => replies.of(props.task.id).comments.length);
   <TaskCommits :task="task" />
   <OpenSection :title="landedBefore ? 'Changed since it last landed' : 'Changed files'" :note="note">
     <template #tools>
-      <button v-if="comments" type="button" class="btn quiet" @click="form?.scrollIntoView({ block: 'center' })">{{ plural(comments, 'comment') }} to send</button>
+      <button v-if="comments.length" type="button" class="btn quiet" @click="form?.scrollIntoView({ block: 'center' })">{{ plural(comments.length, 'comment') }} to send</button>
     </template>
     <LoadState :of="diff" failed="The changes could not be loaded." :is-empty="() => !files.length">
       <template #empty><p class="changes__quiet">{{ isWorking(task) ? 'The agent has not changed anything yet.' : 'The task has not changed any file.' }}</p></template>
@@ -63,7 +63,10 @@ const comments = computed(() => replies.of(props.task.id).comments.length);
         <p v-if="open" class="changes__quiet">Press the number of a line to comment on it. The comments go to the agent together with your message.</p>
         <template v-for="name in repositories" :key="name">
           <h4 v-if="repositories.length > 1">{{ name }}</h4>
-          <DiffFileView v-for="f in files.filter((o) => o.repository === name)" :key="fileKey(f)" :file="f" :task-id="open ? task.id : undefined" :target="target" />
+          <DiffFileView
+            v-for="f in files.filter((o) => o.repository === name)" :key="fileKey(f)" :file="f" :target="target"
+            :comments="open ? comments : undefined" note="Goes with your next message." @comment="replies.comment(task.id, $event)" @remove="replies.remove(task.id, $event)"
+          />
         </template>
       </template>
     </LoadState>

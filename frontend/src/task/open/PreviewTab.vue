@@ -19,7 +19,8 @@ import { hasWork } from '../actions';
 import { takesMessages } from '../messages';
 import { runEnd } from './events';
 import OpenSection from './OpenSection.vue';
-import { useReplyStore, type LineComment } from './reply';
+import type { LineComment } from './diff';
+import { useReplyStore } from './reply';
 import ReplyForm from './ReplyForm.vue';
 
 const props = defineProps<{ task: Task; events: TaskEvent[] }>();

@@ -8,20 +8,8 @@ import { api } from '../../api/client';
 import type { AttachedFile, Task } from '../../api/types';
 import { idsOf } from '../../attachments/files';
 import { getStored, removeStored, setStored } from '../../lib/storage';
-import type { DiffFile, DiffLine } from './diff';
+import type { LineComment } from './diff';
 import { inWorkspace } from '../../stores/openWorkspace';
-
-export interface LineComment {
-  /** Where it belongs: the repository, the file, the side and the line. */
-  at: string;
-  repository: string;
-  path: string;
-  /** The line in the new file, or in the old one for a line that was removed. */
-  line: number;
-  removed: boolean;
-  code: string;
-  text: string;
-}
 
 export interface Reply {
   text: string;
@@ -34,10 +22,6 @@ export interface Reply {
 const KEY = 'wallfacer-replies';
 const KEPT_MS = 60 * 24 * 60 * 60 * 1000;
 const EMPTY: Reply = { text: '', files: [], comments: [], at: 0 };
-
-export function placeOf(file: Pick<DiffFile, 'repository' | 'path'>, line: Pick<DiffLine, 'kind' | 'oldLine' | 'newLine'>): string {
-  return [file.repository, file.path, line.kind === 'del' ? 'old' : 'new', line.newLine ?? line.oldLine].join('\n');
-}
 
 function stored(): Record<string, Reply> {
   try {
@@ -89,15 +73,8 @@ export const useReplyStore = defineStore('replies', () => {
   const write = (taskId: string, text: string) => keep(taskId, { text });
   const attach = (taskId: string, files: AttachedFile[]) => keep(taskId, { files });
 
-  /** Writes the comment on a line; an empty one goes away when it is left. */
-  function comment(taskId: string, file: DiffFile, line: DiffLine, text: string) {
-    const at = placeOf(file, line);
-    const others = of(taskId).comments.filter((c) => c.at !== at);
-    const number = line.newLine ?? line.oldLine ?? 0;
-    keep(taskId, {
-      comments: [...others, { at, repository: file.repository, path: file.path, line: number, removed: line.kind === 'del', code: line.text, text }],
-    });
-  }
+  /** Writes the comment on a line, in place of the one that is there. */
+  const comment = (taskId: string, written: LineComment) => keep(taskId, { comments: [...of(taskId).comments.filter((c) => c.at !== written.at), written] });
   const remove = (taskId: string, at: string) => keep(taskId, { comments: of(taskId).comments.filter((c) => c.at !== at) });
   const clear = (taskId: string) => keep(taskId, { text: '', files: [], comments: [] });
 

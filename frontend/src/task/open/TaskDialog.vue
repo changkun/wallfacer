@@ -31,7 +31,7 @@ import HistoryTab from './HistoryTab.vue';
 import { isWorking } from './live';
 import OverviewTab from './OverviewTab.vue';
 import PreviewTab from './PreviewTab.vue';
-import type { LineComment } from './reply';
+import type { LineComment } from './diff';
 import { timelineOf } from './spans';
 import TaskSide from './TaskSide.vue';
 import TimelineTab from './TimelineTab.vue';

@@ -98,5 +98,28 @@ export function parseDiff(patch: string): DiffFile[] {
   return files;
 }
 
+/** What somebody writes on a line of the changes. */
+export interface LineComment {
+  /** Where it belongs: the repository, the file, the side and the line. */
+  at: string;
+  repository: string;
+  path: string;
+  /** The line in the new file, or in the old one for a line that was removed. */
+  line: number;
+  removed: boolean;
+  code: string;
+  text: string;
+}
+
+export function placeOf(file: Pick<DiffFile, 'repository' | 'path'>, line: Pick<DiffLine, 'kind' | 'oldLine' | 'newLine'>): string {
+  return [file.repository, file.path, line.kind === 'del' ? 'old' : 'new', line.newLine ?? line.oldLine].join('\n');
+}
+
+export function commentOn(file: Pick<DiffFile, 'repository' | 'path'>, line: DiffLine, text: string): LineComment {
+  return {
+    at: placeOf(file, line), repository: file.repository, path: file.path, line: line.newLine ?? line.oldLine ?? 0, removed: line.kind === 'del', code: line.text, text,
+  };
+}
+
 /** Tells a file from every other one of the task. */
 export const fileKey = (file: Pick<DiffFile, 'repository' | 'path'>) => `${file.repository}\n${file.path}`;

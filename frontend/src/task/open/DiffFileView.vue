@@ -1,26 +1,28 @@
 <script setup lang="ts">
 // The changes to one file. With comments allowed, each line has a button that
-// opens a field below it; what is written there goes with the next message.
+// opens a field below it. Who shows the file keeps what is written there.
 import { computed, nextTick, ref, watch } from 'vue';
 import { plural } from '../../lib/format';
 import { fileSource } from '../../chat/mentions';
 import AppIcon from '../../ui/AppIcon.vue';
 import MarkdownField from '../../ui/markdown/MarkdownField.vue';
 import MarkdownText from '../../ui/MarkdownText.vue';
-import type { DiffFile, DiffLine } from './diff';
+import { commentOn, placeOf, type DiffFile, type DiffLine, type LineComment } from './diff';
 import { highlight } from './highlight';
-import { placeOf, useReplyStore } from './reply';
 
 const props = defineProps<{
   file: DiffFile;
-  /** The task whose agent gets the comments; without it, lines cannot be commented on. */
-  taskId?: string;
+  /** Those on its lines, and maybe on other files. Without a list, lines cannot be commented on. */
+  comments?: readonly LineComment[];
+  /** What becomes of a comment, said below its field. */
+  note?: string;
   /** The line to show, as placeOf names it. */
   target?: string;
 }>();
 
+const emit = defineEmits<{ comment: [comment: LineComment]; remove: [at: string] }>();
+
 const LONG = 400;
-const replies = useReplyStore();
 const open = ref(props.file.lines.length <= LONG);
 const writing = ref('');
 const root = ref<HTMLElement | null>(null);
@@ -29,15 +31,14 @@ const field = ref<InstanceType<typeof MarkdownField>[]>([]);
 // Colours take time on a long file, and are not needed while it is closed.
 const colours = computed(() => (open.value ? highlight(props.file) : null));
 const place = (line: DiffLine) => placeOf(props.file, line);
-const comments = computed(() => new Map((props.taskId ? replies.of(props.taskId).comments : []).map((c) => [c.at, c])));
-const count = computed(() => props.file.lines.filter((l) => l.kind !== 'hunk' && l.kind !== 'note' && comments.value.has(place(l))).length);
+const byPlace = computed(() => new Map((props.comments ?? []).map((c) => [c.at, c])));
+const count = computed(() => props.file.lines.filter((l) => l.kind !== 'hunk' && l.kind !== 'note' && byPlace.value.has(place(l))).length);
 
 const what = computed(() => ({ added: 'New', deleted: 'Deleted', moved: `Moved from ${props.file.from}`, changed: '' }[props.file.change]));
 const why = computed(() => (props.file.binary ? 'A binary file, which cannot be shown here.' : 'No line was changed.'));
 
 async function write(line: DiffLine) {
-  if (!props.taskId) return;
-  if (!comments.value.has(place(line))) replies.comment(props.taskId, props.file, line, '');
+  if (!byPlace.value.has(place(line))) emit('comment', commentOn(props.file, line, ''));
   writing.value = place(line);
   await nextTick();
   field.value[0]?.focus();
@@ -45,7 +46,7 @@ async function write(line: DiffLine) {
 /** Leaves the field; a comment without words goes away. */
 function finish(at: string) {
   if (writing.value === at) writing.value = '';
-  if (props.taskId && !comments.value.get(at)?.text.trim()) replies.remove(props.taskId, at);
+  if (!byPlace.value.get(at)?.text.trim()) emit('remove', at);
 }
 function onKeydown(e: KeyboardEvent, at: string) {
   if (e.key !== 'Escape' && !(e.key === 'Enter' && (e.metaKey || e.ctrlKey))) return;
@@ -77,7 +78,7 @@ watch(() => props.target, async (at) => {
     </header>
     <p v-if="!open && file.lines.length > LONG" class="diff-file__quiet diff-file__long">{{ plural(file.lines.length, 'line') }}</p>
     <p v-else-if="open && !file.lines.length" class="diff-file__quiet diff-file__long">{{ why }}</p>
-    <div v-if="open && file.lines.length" class="diff-lines" :class="{ 'diff-lines--open': taskId }">
+    <div v-if="open && file.lines.length" class="diff-lines" :class="{ 'diff-lines--open': comments }">
       <template v-for="(line, i) in file.lines" :key="i">
         <div v-if="line.kind === 'hunk'" class="diff-line is-hunk"><span class="diff-line__code">{{ line.text }}</span></div>
         <div v-else-if="line.kind === 'note'" class="diff-line is-hunk"><span class="diff-line__code">{{ line.text }}</span></div>
@@ -86,26 +87,26 @@ watch(() => props.target, async (at) => {
             <span class="diff-line__no">{{ line.oldLine }}</span>
             <span class="diff-line__no">{{ line.newLine }}</span>
             <button
-              v-if="taskId" type="button" class="diff-line__add" :class="{ on: comments.has(place(line)) }"
+              v-if="comments" type="button" class="diff-line__add" :class="{ on: byPlace.has(place(line)) }"
               :aria-label="`Comment on line ${line.newLine ?? line.oldLine}`" title="Comment on this line" @click="write(line)"
-            ><span class="diff-line__badge"><AppIcon :name="comments.has(place(line)) ? 'chat' : 'add'" :size="11" /></span></button>
+            ><span class="diff-line__badge"><AppIcon :name="byPlace.has(place(line)) ? 'chat' : 'add'" :size="11" /></span></button>
             <!-- The colours come from highlight.js, which escapes the code. -->
             <!-- eslint-disable-next-line vue/no-v-html -->
             <span v-if="colours" class="diff-line__code hljs" v-html="colours[i]" />
             <span v-else class="diff-line__code">{{ line.text }}</span>
           </div>
-          <div v-if="taskId && comments.has(place(line))" class="diff-comment">
+          <div v-if="byPlace.has(place(line))" class="diff-comment">
             <MarkdownField
-              v-if="writing === place(line)" ref="field" :model-value="comments.get(place(line))!.text" :rows="2" small :sources="[fileSource]"
+              v-if="writing === place(line)" ref="field" :model-value="byPlace.get(place(line))!.text" :rows="2" small :sources="[fileSource]"
               :label="`Comment on line ${line.newLine ?? line.oldLine}`" placeholder="What should be different here?"
-              @update:model-value="replies.comment(taskId, file, line, $event)" @keydown="onKeydown($event, place(line))"
+              @update:model-value="emit('comment', commentOn(file, line, $event))" @keydown="onKeydown($event, place(line))"
             >
-              <span class="diff-file__quiet diff-comment__note">Goes with your next message.</span>
-              <button type="button" class="btn quiet" @click="replies.remove(taskId, place(line))">Remove</button>
+              <span class="diff-file__quiet diff-comment__note">{{ note }}</span>
+              <button type="button" class="btn quiet" @click="emit('remove', place(line))">Remove</button>
               <button type="button" class="btn sm" @click="finish(place(line))">OK</button>
             </MarkdownField>
             <div v-else class="diff-comment__text">
-              <MarkdownText typed :text="comments.get(place(line))!.text || 'Nothing written yet'" @click="write(line)" />
+              <MarkdownText typed :text="byPlace.get(place(line))!.text || 'Nothing written yet'" @click="write(line)" />
               <button type="button" class="icon-btn sm" aria-label="Change the comment" title="Change the comment" @click="write(line)"><AppIcon name="edit" :size="13" /></button>
             </div>
           </div>
