@@ -59,8 +59,6 @@ type Anchor struct {
 // Comment is one message in a thread. The first comment (ParentID == "") is the
 // thread root; replies attach by ParentID. AuthorSub is the ActorSub, stamped
 // by the coordinator from the connection principal, never trusted from the wire.
-//
-//ts:export SpecComment
 type Comment struct {
 	ID        string `json:"id"`
 	ThreadID  string `json:"thread_id"`
@@ -108,8 +106,6 @@ type Person struct {
 // timestamps) are absent and the coordinator stamps them; on the coordinator ->
 // instance broadcast Thread is the full, authoritative thread (the client
 // replaces its copy by id). Repo is the normalized remote the op scopes to.
-//
-//ts:export SpecCommentEvent
 type Event struct {
 	Type    string   `json:"type"` // always coordinator.FrameSpecComment
 	Op      string   `json:"op"`

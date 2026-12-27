@@ -3078,51 +3078,6 @@ export interface SpecAnchor {
   blob_sha?: string;
 }
 
-/**
- * Comment is one message in a thread. The first comment (ParentID == "") is the
- * thread root; replies attach by ParentID. AuthorSub is the ActorSub, stamped
- * by the coordinator from the connection principal, never trusted from the wire.
- */
-export interface SpecComment {
-  id: string;
-  thread_id: string;
-  parent_id?: string;
-  author_sub: string;
-  /**
-   * Agent is set when an agent of the author wrote it. ParentID then is the last comment
-   * that it had read.
-   */
-  agent?: boolean;
-  body: string;
-  created_at: string;
-  /** zero until edited */
-  edited_at: string;
-}
-
-/**
- * Event is the FrameSpecComment payload, bidirectional. On an instance ->
- * coordinator request the server-authoritative fields (ids, AuthorSub, OrgID,
- * timestamps) are absent and the coordinator stamps them; on the coordinator ->
- * instance broadcast Thread is the full, authoritative thread (the client
- * replaces its copy by id). Repo is the normalized remote the op scopes to.
- */
-export interface SpecCommentEvent {
-  /** always coordinator.FrameSpecComment */
-  type: string;
-  op: string;
-  repo: string;
-  thread?: Thread;
-  comment?: SpecComment;
-  /** op == sync */
-  threads?: Thread[];
-  /**
-   * People are the authors in the threads of an event from the coordinator, by their
-   * AuthorSub. Whoever the server does not know is missing, and an older one sends
-   * nobody. What an instance sends here is not read.
-   */
-  people?: Record<string, SpecCommentPerson>;
-}
-
 /** Person is who wrote a comment, as the server that keeps the comments knows them. */
 export interface SpecCommentPerson {
   name: string;
@@ -4054,28 +4009,6 @@ export interface Tested {
    * that no test has seen the two together.
    */
   since?: number;
-}
-
-/**
- * Thread is the anchored unit. WorkspaceID is the normalized git remote (the
- * cross-machine join key); OrgID is the tenant boundary. Both are stamped by the
- * coordinator from the connection, never trusted from the wire.
- */
-export interface Thread {
-  id: string;
-  org_id: string;
-  /** normalized git remote (repo) */
-  workspace_id: string;
-  spec_path: string;
-  anchor: SpecAnchor;
-  author_sub: string;
-  created_at: string;
-  resolved: boolean;
-  resolved_by?: string;
-  /** zero until resolved */
-  resolved_at: string;
-  status: string;
-  comments: SpecComment[] | null;
 }
 
 /** A Comment is what somebody says in a thread. */
