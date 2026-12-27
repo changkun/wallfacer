@@ -6,11 +6,15 @@ package shipping
 import (
 	"context"
 	"path"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 
 	"latere.ai/x/pkg/cmdexec"
+
+	"latere.ai/x/wallfacer/internal/release"
 )
 
 // originsKept is how many answers of git are kept. What a commit has never changes, so they
@@ -38,7 +42,9 @@ func (o *Origins) commitOf(ctx context.Context, folder, at, place string) string
 	}
 	commit := ""
 	if file, line, ok := o.lineAt(ctx, folder, at, place); ok {
-		commit = blame(ctx, folder, at, file, line)
+		if wrote := blame(ctx, folder, file, line, line, at); len(wrote) == 1 {
+			commit = wrote[0]
+		}
 	}
 	if ctx.Err() != nil {
 		return "" // git was stopped, which says nothing
@@ -108,13 +114,53 @@ func sameFile(files []string, name string) (file string, ok bool) {
 	return file, file != ""
 }
 
-// blame returns the commit that wrote a line of a file, as of the commit at, or "".
-func blame(ctx context.Context, folder, at, file string, line int) string {
-	n := strconv.Itoa(line)
-	out, err := cmdexec.Git(folder, "blame", "--porcelain", "-L", n+","+n, at, "--", file).WithContext(ctx).Output()
+// blameLine begins what git says about each line. The rest of it is indented or has a word.
+var blameLine = regexp.MustCompile(`(?m)^([0-9a-f]{40,64}) \d+ \d+`)
+
+// blame returns the commits that wrote lines of a file, as of the commit at, or without one as
+// the file is now. A line that is not committed has a commit that does not exist. It returns
+// nothing when there are no such lines.
+func blame(ctx context.Context, folder, file string, from, to int, at ...string) []string {
+	args := slices.Concat([]string{"blame", "--porcelain", "-L", strconv.Itoa(from) + "," + strconv.Itoa(to)}, at, []string{"--", file})
+	out, err := cmdexec.Git(folder, args...).WithContext(ctx).Output()
 	if err != nil {
-		return "" // the file has no such line
+		return nil
 	}
-	commit, _, _ := strings.Cut(out, " ")
-	return strings.TrimPrefix(commit, "^")
+	var commits []string
+	for _, m := range blameLine.FindAllStringSubmatch(out, -1) {
+		if !slices.Contains(commits, m[1]) {
+			commits = append(commits, m[1])
+		}
+	}
+	return commits
+}
+
+// WriterOf returns the task that wrote lines of a file, as they are now in its folder. There is
+// none when a line is not committed or not the work of a task, and when they are of several.
+func WriterOf(ctx context.Context, folder, file string, from, to int, work []Work) (writer TaskName, ok bool) {
+	commits := blame(ctx, folder, file, from, to)
+	if len(commits) == 0 {
+		return TaskName{}, false
+	}
+	out, err := cmdexec.Git(folder, "rev-list", "HEAD").WithContext(ctx).Output()
+	if err != nil {
+		return TaskName{}, false
+	}
+	var all []release.Commit
+	for hash := range strings.FieldsSeq(out) {
+		all = append(all, release.Commit{Hash: hash})
+	}
+	here := slices.DeleteFunc(slices.Clone(work), func(w Work) bool { return w.Folder != folder || w.Tip == "" })
+	for n, commit := range commits {
+		i := slices.IndexFunc(all, func(c release.Commit) bool { return c.Hash == commit })
+		if i < 0 {
+			return TaskName{}, false
+		}
+		of := ownerOf(all, i, here)
+		if of == nil || n > 0 && of.Task.ID != writer.ID {
+			return TaskName{}, false
+		}
+		writer = of.Task
+	}
+	return writer, true
 }
