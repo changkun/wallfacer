@@ -24,6 +24,7 @@ type NodeResponse struct {
 	// Workspace is the folder that Path is relative to. Requests about the spec
 	// name it, because two folders can have a spec at the same path.
 	Workspace string   `json:"workspace,omitempty"`
+	Project   string   `json:"project,omitempty"` // empty for the first one of the workspace
 	Path      string   `json:"path"`
 	Spec      *Spec    `json:"spec"`
 	Children  []string `json:"children"`

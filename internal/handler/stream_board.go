@@ -144,7 +144,7 @@ func (s *boardStream) sendProjects(ctx context.Context) error {
 		logger.Handler.WarnContext(ctx, "a page does not know the projects", "workspace", s.id, "error", err)
 		return nil
 	}
-	if slices.Equal(s.known, now) {
+	if reflect.DeepEqual(s.known, now) {
 		return nil
 	}
 	s.known = now

@@ -103,7 +103,7 @@ func (b *Board) dispatchSpecs(w http.ResponseWriter, r *http.Request, folders []
 		fail(w, r, failSpecNotSaved, err)
 		return
 	}
-	tasks, err := s.CreateTasks(r.Context(), dispatchedTasks(r, plan))
+	tasks, err := s.CreateTasks(r.Context(), b.dispatchedTasks(r, plan))
 	if err != nil {
 		fail(w, r, failTaskNotSaved, errors.Join(err, undo()))
 		return
@@ -127,7 +127,7 @@ func (b *Board) dispatchSpecs(w http.ResponseWriter, r *http.Request, folders []
 }
 
 // dispatchedTasks describes the tasks that a plan makes.
-func dispatchedTasks(r *http.Request, plan spec.DispatchPlan) []store.TaskCreateOptions {
+func (b *Board) dispatchedTasks(r *http.Request, plan spec.DispatchPlan) []store.TaskCreateOptions {
 	options := make([]store.TaskCreateOptions, len(plan.Specs))
 	for i, p := range plan.Specs {
 		tags := []string{"spec-dispatched"}
@@ -140,6 +140,7 @@ func dispatchedTasks(r *http.Request, plan spec.DispatchPlan) []store.TaskCreate
 			Tags:             tags,
 			SpecSourcePath:   p.File.Path,
 			SpecSourceFolder: p.File.Folder,
+			Project:          b.projectAfter(b.projectOfSpec(p.File.Folder, p.File.Path)),
 			DependsOn:        p.WaitsFor,
 		}
 		setOwner(r.Context(), &options[i])

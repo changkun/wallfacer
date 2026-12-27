@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/project"
 	"latere.ai/x/wallfacer/internal/spec"
 )
 
@@ -48,6 +49,10 @@ func (b *Board) specTree() specTreeResponse {
 		Progress: map[string]spec.Progress{},
 		Groups:   []specGroup{},
 	}
+	projects, err := b.store.Projects().List()
+	if err != nil {
+		slog.Warn("the specs are listed without their projects", "workspace", b.id, "err", err)
+	}
 	for _, ws := range b.Folders() {
 		tree, err := spec.BuildTree(filepath.Join(ws, "specs"))
 		if err != nil {
@@ -63,6 +68,7 @@ func (b *Board) specTree() specTreeResponse {
 		}
 		for i := range resp.Nodes {
 			resp.Nodes[i].Workspace = ws
+			resp.Nodes[i].Project, _ = project.OfSpec(projects, project.Spec{Folder: ws, Path: resp.Nodes[i].Path})
 		}
 		out.Groups = append(out.Groups, specGroup{
 			Workspace: ws, Label: filepath.Base(ws), Nodes: resp.Nodes, Progress: resp.Progress, Index: index,

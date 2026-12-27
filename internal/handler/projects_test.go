@@ -5,6 +5,7 @@ package handler_test
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/project"
+	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -227,5 +229,58 @@ func TestProjects_Move(t *testing.T) {
 	move("first", map[string]any{"tasks": []any{task}}, http.StatusNoContent, "")
 	if got := where(); got != [4]string{"", reports.ID, reports.ID, ""} {
 		t.Errorf("after the task went back, the work is in %q", got)
+	}
+}
+
+// TestProjects_Specs has a spec belong to a project, and those below it, their tasks and the
+// chat that answers comments on them as well.
+func TestProjects_Specs(t *testing.T) {
+	t.Parallel()
+	repo := spectest.Repo(t)
+	spectest.WriteSpec(t, repo, "export.md", "validated", "Export the week.", nil, nil)
+	spectest.WriteSpec(t, repo, "export/csv.md", "validated", "As one file.", nil, nil)
+	spectest.WriteSpec(t, repo, "login.md", "validated", "Sign in.", nil, nil)
+	a := newManagedAPI(t, repo)
+	reports := a.project(t, "Reports", "")
+	type tree struct {
+		Nodes []struct{ Workspace, Path, Project string }
+	}
+	in := func() (specs, folder string) {
+		t.Helper()
+		rec := a.do(http.MethodGet, "/specs/tree", "")
+		wantReply(t, rec, http.StatusOK, "")
+		var named []string
+		for _, n := range decode[tree](t, rec).Nodes {
+			folder = n.Workspace
+			if n.Project == reports.ID {
+				named = append(named, n.Path)
+			}
+		}
+		slices.Sort(named)
+		return strings.Join(named, " "), folder
+	}
+	_, folder := in()
+	take := func(at, path string, status int, want string) {
+		t.Helper()
+		work := map[string]any{"specs": []any{map[string]any{"folder": at, "path": path}}}
+		wantReply(t, a.do(http.MethodPost, "/projects/"+reports.ID+"/work", body(t, work)), status, want)
+	}
+	take(folder, "specs/gone.md", http.StatusNotFound, "spec_not_found")
+	outside := t.TempDir()
+	spectest.WriteSpec(t, outside, "export.md", "validated", "Export the week.", nil, nil)
+	take(outside, "specs/export.md", http.StatusNotFound, "spec_not_found")
+	if got, _ := in(); got != "" {
+		t.Errorf("after refusals the project has the specs %q", got)
+	}
+	take(folder, "specs/export.md", http.StatusNoContent, "")
+	if got, _ := in(); got != "specs/export.md specs/export/csv.md" {
+		t.Errorf("the project has the specs %q", got)
+	}
+
+	wantReply(t, a.do(http.MethodPost, "/specs/transition", `{"action":"dispatch","paths":["specs/export/csv.md","specs/login.md"]}`), http.StatusCreated, "")
+	for _, task := range a.s.ListTasks(t.Context(), false) {
+		if want := map[string]string{"specs/export/csv.md": reports.ID}[task.SpecSourcePath]; task.Project != want {
+			t.Errorf("the task of %s is in %q, want %q", task.SpecSourcePath, task.Project, want)
+		}
 	}
 }

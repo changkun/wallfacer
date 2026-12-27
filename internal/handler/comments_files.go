@@ -229,7 +229,7 @@ func (b *Board) SendComments(w http.ResponseWriter, r *http.Request) {
 type commentsToSend struct {
 	Threads []string `json:"threads"`
 	New     bool     `json:"new"`     // to a new chat or task, whoever has worked on it
-	Project string   `json:"project"` // of the chat or the task that is made for them
+	Project string   `json:"project"` // of the task that is made for those on code
 }
 
 func (b *Board) sendComments(r *http.Request, send *commentsToSend) *refusal {
@@ -288,12 +288,13 @@ func parcels(open []comments.Placed, receiver func(comments.Thread) commentRecei
 }
 
 // handOver gives comments to their agent, which goes to work on them. Nothing of it depends on
-// the browser that asks. An agent that is not there yet is made in the project.
+// the browser that asks. A task that is made for comments on code
+// belongs to the project, and a chat to the one of its spec.
 func (b *Board) handOver(r *http.Request, p parcel, project string) *refusal {
 	ctx := context.WithoutCancel(r.Context())
 	switch {
 	case p.to.Kind == toChat:
-		return b.tellChat(ctx, p, project)
+		return b.tellChat(ctx, p)
 	case p.to.ID == "":
 		return b.makeTaskOf(ctx, p.comments, project)
 	default:
@@ -346,14 +347,15 @@ func titleOf(about []comments.Placed) string {
 }
 
 // tellChat has the agent of a chat work on a spec, in a new chat when there is none.
-func (b *Board) tellChat(ctx context.Context, p parcel, project string) *refusal {
+func (b *Board) tellChat(ctx context.Context, p parcel) *refusal {
 	chats := b.agentSession.Sessions()
 	if chats == nil {
 		return &refusal{failure: failChatsNotOpened, cause: b.agentSession.SessionsError()}
 	}
 	chat := p.to.ID
 	if chat == "" {
-		made, err := chats.Create(b.nameOfSpec(p.about), project, agentsession.ResumeInfo{FocusedSpec: p.about})
+		name, in := b.aboutSpec(p.about)
+		made, err := chats.Create(name, in, agentsession.ResumeInfo{FocusedSpec: p.about})
 		if err != nil {
 			return &refusal{failure: failChatNotSaved, cause: err}
 		}
@@ -379,13 +381,16 @@ func (b *Board) tellChat(ctx context.Context, p parcel, project string) *refusal
 	return refused
 }
 
-func (b *Board) nameOfSpec(at string) string {
-	if file, ok := spec.Find(b.Folders(), at); ok {
+// aboutSpec returns what a spec is called and its project.
+func (b *Board) aboutSpec(at string) (name, project string) {
+	file, found := spec.Find(b.Folders(), at)
+	if found {
+		project = b.projectOfSpec(file.Folder, file.Path)
 		if s, err := file.Read(); err == nil && s.Title != "" {
-			return s.Title
+			return s.Title, project
 		}
 	}
-	return strings.TrimSuffix(path.Base(at), path.Ext(at))
+	return strings.TrimSuffix(path.Base(at), path.Ext(at)), project
 }
 
 // StreamComments tells a page when the comments on files of the workspace have changed.

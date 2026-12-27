@@ -7,12 +7,16 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"path/filepath"
+	"slices"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/project"
+	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -175,9 +179,11 @@ type projectWork struct {
 	Tasks []uuid.UUID `json:"tasks"`
 	Chats []string    `json:"chats"`
 	Notes []string    `json:"notes"`
+	// Specs go with those below them.
+	Specs []project.Spec `json:"specs"`
 }
 
-// MoveToProject has tasks, chats and notes belong to a project, all of them or none.
+// MoveToProject has tasks, chats, notes and specs belong to a project, all of them or none.
 func (b *Board) MoveToProject(w http.ResponseWriter, r *http.Request) {
 	work, ok := decodeBody[projectWork](w, r)
 	if !ok {
@@ -219,6 +225,11 @@ func (b *Board) checkWork(r *http.Request, work *projectWork) *refusal {
 			return &refusal{failure: failNoteNotFound}
 		}
 	}
+	for _, s := range work.Specs {
+		if _, ok := spec.Find([]string{s.Folder}, s.Path); !ok || !slices.Contains(b.Folders(), s.Folder) {
+			return &refusal{failure: failSpecNotFound}
+		}
+	}
 	return nil
 }
 
@@ -247,5 +258,59 @@ func (b *Board) moveWork(ctx context.Context, work *projectWork, to string) erro
 			return err
 		}
 	}
-	return nil
+	if len(work.Specs) == 0 {
+		return nil
+	}
+	defer b.boards.changed.Publish(struct{}{})
+	return b.store.Projects().TakeSpecs(to, work.Specs)
+}
+
+// projectOfSpec returns the project of a spec.
+func (b *Board) projectOfSpec(folder, path string) string {
+	all, err := b.store.Projects().List()
+	if err != nil {
+		logger.Handler.Warn("a spec counts to the first project", "spec", path, "error", err)
+	}
+	id, _ := project.OfSpec(all, project.Spec{Folder: folder, Path: path})
+	return id
+}
+
+// newSpecsTo returns what gives a project the specs that are written from now on. One below a
+// spec that a project names goes along with that.
+func (b *Board) newSpecsTo(id string) func() {
+	if id == project.First {
+		return func() {} // it has all that no other project names
+	}
+	folders, projects := b.Folders(), b.store.Projects()
+	before := specsIn(folders)
+	return func() {
+		all, err := projects.List()
+		var added []project.Spec
+		for s := range specsIn(folders) {
+			if _, named := project.OfSpec(all, s); !named && !before[s] {
+				added = append(added, s)
+			}
+		}
+		if err == nil && len(added) > 0 {
+			slices.SortFunc(added, func(a, b project.Spec) int { return len(a.Path) - len(b.Path) }) // what is above others first
+			err = projects.TakeSpecs(id, added)
+		}
+		if err != nil {
+			logger.Handler.Warn("new specs count to the first project", "specs", added, "error", err)
+		}
+	}
+}
+
+func specsIn(folders []string) map[project.Spec]bool {
+	all := map[project.Spec]bool{}
+	for _, folder := range folders {
+		tree, err := spec.BuildTree(filepath.Join(folder, "specs"))
+		if err != nil {
+			continue // the folder has no specs
+		}
+		for path := range tree.All {
+			all[project.Spec{Folder: folder, Path: path}] = true
+		}
+	}
+	return all
 }

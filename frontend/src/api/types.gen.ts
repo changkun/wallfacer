@@ -2102,6 +2102,7 @@ export interface Project {
   name: string;
   /** Goal is what should come out of it, for people and for their agents. It can be empty. */
   goal: string;
+  specs?: ProjectSpec[];
   created?: string;
   /** zero while it is open */
   closed?: string;
@@ -2113,6 +2114,17 @@ export interface Project {
  */
 export interface ProjectList {
   projects: Project[] | null;
+}
+
+/**
+ * A Spec is a file of a repository, so it does not say itself which project it belongs to. The
+ * project names it, and it stands for the specs below it as well.
+ */
+export interface ProjectSpec {
+  /** of the workspace */
+  folder: string;
+  /** in the folder, as "specs/…" */
+  path: string;
 }
 
 /** A Reading is what agents have found in a pull request, or how far they are. */
@@ -3212,6 +3224,8 @@ export interface SpecNode {
    * name it, because two folders can have a spec at the same path.
    */
   workspace?: string;
+  /** empty for the first one of the workspace */
+  project?: string;
   path: string;
   spec: SpecHeader | null;
   children: string[] | null;

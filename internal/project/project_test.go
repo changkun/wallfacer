@@ -5,6 +5,7 @@ package project_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -156,5 +157,87 @@ func TestNotStored(t *testing.T) {
 	}
 	if _, err := project.Of(inTheWay).Create("Reports", ""); err == nil {
 		t.Error("a project was made in a folder that is a file")
+	}
+}
+
+// TestSpecs checks to which project a spec belongs: to the one that names it or the nearest one
+// above it, and to the first one otherwise.
+func TestSpecs(t *testing.T) {
+	f := project.Of(t.TempDir())
+	reports, login := create(t, f, "Reports").ID, create(t, f, "Login").ID
+	at := func(path string) project.Spec { return project.Spec{Folder: "/app", Path: path} }
+	take := func(id string, paths ...string) {
+		t.Helper()
+		var specs []project.Spec
+		for _, path := range paths {
+			specs = append(specs, at(path))
+		}
+		if err := f.TakeSpecs(id, specs); err != nil {
+			t.Fatal(err)
+		}
+	}
+	belongs := func(s project.Spec, want string) {
+		t.Helper()
+		all, err := f.List()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, named := project.OfSpec(all, s); got != want || named != (want != project.First || s.Path == "specs/a/b/c.md") {
+			t.Errorf("%+v is in %q, named %v, want %q", s, got, named, want)
+		}
+	}
+	belongs(at("specs/a.md"), project.First)
+	take(reports, "specs/a.md")
+	take(login, "specs/a/b.md")
+	take(project.First, "specs/a/b/c.md")
+	for path, want := range map[string]string{
+		"specs/a.md": reports, "specs/a/x.md": reports, "specs/a/b.md": login, "specs/a/b/y.md": login, "specs/a/b/c.md": project.First, "specs/ab.md": project.First,
+	} {
+		belongs(at(path), want)
+	}
+	belongs(project.Spec{Folder: "/other", Path: "specs/a.md"}, project.First)
+
+	take(login, "specs/a/b.md", "specs/a/b.md")
+	belongs(at("specs/a/b/c.md"), login) // all below goes along
+	take(reports, "specs/a/b.md")
+	belongs(at("specs/a/b/y.md"), reports)
+	if p, err := f.Find(reports); err != nil || !slices.Equal(p.Specs, []project.Spec{at("specs/a.md")}) {
+		t.Errorf("the project names %+v, %v, want one spec that holds the other", p.Specs, err)
+	}
+	if err := f.TakeSpecs("gone", nil); !errors.Is(err, project.ErrNotFound) {
+		t.Errorf("a project that is not there takes specs: %v", err)
+	}
+}
+
+// TestTell checks what an agent is told: the goal and the specs of its project, and nothing
+// where nobody has said anything.
+func TestTell(t *testing.T) {
+	f := project.Of(t.TempDir())
+	if told := f.Tell(project.First) + f.Tell("gone"); told != "" {
+		t.Errorf("without a goal an agent is told %q", told)
+	}
+	reports, err := f.Create("Reports", "One file for the accountant.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "This is part of the project \"Reports\". What should come out of the project as a whole:\n\nOne file for the accountant."; f.Tell(reports.ID) != want {
+		t.Errorf("an agent is told %q, want %q", f.Tell(reports.ID), want)
+	}
+	var specs []project.Spec
+	for i := range 42 {
+		specs = append(specs, project.Spec{Folder: "/app", Path: fmt.Sprintf("specs/%02d.md", i)})
+	}
+	if err := f.TakeSpecs(reports.ID, specs); err != nil {
+		t.Fatal(err)
+	}
+	const list = ", each with those below it"
+	if told := f.Tell(reports.ID); !strings.Contains(told, "The specs of this project"+list+":\n\n- `specs/00.md`\n") || !strings.HasSuffix(told, "- `specs/39.md`\n- and 2 more") {
+		t.Errorf("an agent is told %q", told)
+	}
+	if told := f.Tell(project.First); !strings.HasPrefix(told, "This is part of the project \"General\". These specs"+list+", belong to other projects:\n\n- `specs/00.md`") {
+		t.Errorf("an agent of the first project is told %q", told)
+	}
+	if name := f.Name(reports.ID) + " " + f.Name("gone"); name != "Reports gone" {
+		t.Errorf("the names are %q", name)
 	}
 }

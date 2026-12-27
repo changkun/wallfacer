@@ -295,9 +295,10 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 		lands: func(ctx context.Context, folder string) shipchoice.Land {
 			return b.landsFromHere(ctx, folder, b.record().ShippingFor(folder).Land)
 		},
-		project: b.store.Projects().Tell(project),
-		notes:   b.tellOfNotes(project),
-		tasks:   b.tellOfTasks(ctx, message.Thread),
+		project:      b.store.Projects().Tell(project),
+		notes:        b.tellOfNotes(project),
+		takeNewSpecs: b.newSpecsTo(project),
+		tasks:        b.tellOfTasks(ctx, message.Thread),
 	}
 	if refused := b.prepareTurn(ctx, &t); refused != nil {
 		return refused

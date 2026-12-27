@@ -25,6 +25,7 @@ import (
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/project"
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/shipping/shipchoice"
@@ -444,6 +445,47 @@ func TestAgentTurn_DirectivesInTheReply(t *testing.T) {
 	}
 	if msgs[2].Role != "assistant" || msgs[2].Content != "Created." {
 		t.Errorf("third message = %+v, want the reply", msgs[2])
+	}
+}
+
+// TestAgentTurn_NewSpecsOfAProject has a chat of a project write specs. They belong to the
+// project, but one below a spec of another project stays with that.
+func TestAgentTurn_NewSpecsOfAProject(t *testing.T) {
+	t.Parallel()
+	ws := t.TempDir()
+	writeSpecFile(t, ws, "local/old.md", "Old")
+	writeSpecFile(t, ws, "local/login.md", "Login")
+	f := newTurnFixture(t, []string{ws}, scriptedTurn{
+		stdout: agentSays("/spec-new specs/local/cache.md title=\"Cache\"\nCache reads.") + agentReply("s1", "Created."),
+		onLaunch: func() {
+			writeSpecFile(t, ws, "local/cache/keys.md", "Keys")
+			writeSpecFile(t, ws, "local/login/links.md", "Links")
+			writeSpecFile(t, ws, "local/old.md", "Old and changed")
+		},
+	})
+	projects := f.store.Projects()
+	reports, err := projects.Create("Reports", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	login, err := projects.Create("Login", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := projects.TakeSpecs(login.ID, []project.Spec{{Folder: ws, Path: "specs/local/login.md"}}); err != nil {
+		t.Fatal(err)
+	}
+	chat, _ := f.thread(t)
+	if err := f.session.Sessions().MoveToProject(chat, reports.ID); err != nil {
+		t.Fatal(err)
+	}
+	f.sendAccepted(t, map[string]any{"message": "split it"})
+	for path, want := range map[string]string{
+		"specs/local/cache.md": reports.ID, "specs/local/cache/keys.md": reports.ID, "specs/local/login/links.md": login.ID, "specs/local/old.md": project.First,
+	} {
+		if got := f.h.projectOfSpec(ws, path); got != want {
+			t.Errorf("%s is in %q, want %q", path, got, want)
+		}
 	}
 }
 

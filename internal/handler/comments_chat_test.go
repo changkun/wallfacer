@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/comments"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/project"
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
@@ -92,6 +93,26 @@ func TestComments_OnASpec(t *testing.T) {
 	messages, err := conversation.Messages()
 	if err != nil || len(messages) != 4 || !strings.HasPrefix(messages[0].Said(), "**Comment 1**") || messages[0].FocusedSpec != "specs/cache.md" {
 		t.Errorf("the chat has %+v (%v)", messages, err)
+	}
+}
+
+// A chat that is made for a comment belongs to the project of the spec.
+func TestComments_OnASpecOfAProject(t *testing.T) {
+	t.Parallel()
+	c := newWaitingChats(t)
+	spectest.Write(t, c.folder, "specs/cache/files.md", cacheSpec)
+	reports, err := c.store.Projects().Create("Reports", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.store.Projects().TakeSpecs(reports.ID, []project.Spec{{Folder: c.folder, Path: "specs/cache.md"}}); err != nil {
+		t.Fatal(err)
+	}
+	first := c.comment("specs/cache/files.md", "Which cache?")
+	c.answers(1, "specs/cache.md").end()
+	c.free()
+	if in := c.h.projectOfChat(t.Context(), first.Receiver.ID); in != reports.ID {
+		t.Errorf("the chat is in %q", in)
 	}
 }
 

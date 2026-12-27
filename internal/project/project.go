@@ -54,6 +54,7 @@ type Project struct {
 	Name string `json:"name"`
 	// Goal is what should come out of it, for people and for their agents. It can be empty.
 	Goal    string    `json:"goal"`
+	Specs   []Spec    `json:"specs,omitempty"`
 	Created time.Time `json:"created,omitzero"`
 	Closed  time.Time `json:"closed,omitzero"` // zero while it is open
 }

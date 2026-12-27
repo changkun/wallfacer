@@ -47,6 +47,7 @@ type agentTurn struct {
 	focusedTask  string // task named by the message
 	pinnedTask   string // task the thread refines, empty when it plans specs
 	specsBefore  []agentsession.SpecsSnapshot
+	takeNewSpecs func() // gives the project the specs that the turn has written
 
 	// The workspace group the message was sent in. The user may switch to
 	// another one while the agent answers.
@@ -273,6 +274,8 @@ func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, said []string
 			t.append(m)
 		}
 	}
+
+	t.takeNewSpecs()
 
 	round := 0
 	for _, before := range t.specsBefore {
