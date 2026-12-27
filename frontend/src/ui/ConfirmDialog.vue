@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // Draws the question that the dialog store holds: confirm, alert or prompt.
-// Mounted once, by the layout.
-import { nextTick, ref, watch } from 'vue';
-import AppIcon from './AppIcon.vue';
-import { useLayer } from './layers';
+// Over the page it is a dialog; in a dialog that is open it is a part of it, at its
+// foot. Mounted once, by the layout.
+import { computed, nextTick, ref, watch } from 'vue';
+import { dialogUnder, useLayer } from './layers';
 import { useDialogStore } from './dialog';
 import { isComposing } from './composing';
 
@@ -12,6 +12,7 @@ const panel = ref<HTMLElement | null>(null);
 const field = ref<HTMLInputElement | null>(null);
 const forward = ref<HTMLButtonElement | null>(null);
 const text = ref('');
+const within = computed(() => (dialog.active ? dialogUnder(panel) : null));
 
 useLayer(panel, () => dialog.active !== null, {
   modal: true,
@@ -35,30 +36,21 @@ watch(text, (value) => dialog.setPromptValue(value), { flush: 'sync' });
 </script>
 
 <template>
-  <Teleport to="body">
-    <div v-if="dialog.active" class="modal-overlay confirm-overlay" @mousedown.self="dialog.dismiss()">
+  <Teleport :to="within ?? 'body'">
+    <div v-if="dialog.active" :class="within ? 'confirm-within' : 'modal-overlay confirm-overlay'" @mousedown.self="dialog.dismiss()">
       <div
-        ref="panel" class="dialog confirm" :class="{ 'confirm--danger': dialog.active.danger }" tabindex="-1"
+        ref="panel" class="confirm" :class="{ dialog: !within }" tabindex="-1"
         role="alertdialog" aria-modal="true" :aria-labelledby="dialog.active.title ? 'confirm-title' : 'confirm-message'"
         aria-describedby="confirm-message"
       >
-        <div v-if="dialog.active.title" class="dialog-head">
-          <div class="dialog-head__main">
-            <h2 id="confirm-title" class="dialog-title">{{ dialog.active.title }}</h2>
-          </div>
-        </div>
-        <div class="dialog-body confirm-body" :class="{ 'confirm-body--untitled': !dialog.active.title }">
-          <AppIcon v-if="dialog.active.danger" class="confirm-icon" name="alert" :size="18" />
-          <div class="confirm-main">
-            <p id="confirm-message" class="confirm-message">{{ dialog.active.message }}</p>
-            <input
-              v-if="dialog.active.prompt" ref="field" v-model="text" type="text" class="field confirm-input"
-              aria-labelledby="confirm-message" :placeholder="dialog.active.prompt.placeholder"
-              @keydown.enter.prevent="onEnter"
-            />
-          </div>
-        </div>
-        <div class="dialog-foot confirm-actions">
+        <h2 v-if="dialog.active.title" id="confirm-title" class="dialog-title">{{ dialog.active.title }}</h2>
+        <p id="confirm-message" class="confirm__message">{{ dialog.active.message }}</p>
+        <input
+          v-if="dialog.active.prompt" ref="field" v-model="text" type="text" class="field"
+          aria-labelledby="confirm-message" :placeholder="dialog.active.prompt.placeholder"
+          @keydown.enter.prevent="onEnter"
+        />
+        <div class="confirm__buttons">
           <button v-if="!dialog.active.alert" type="button" class="btn ghost" @click="dialog.dismiss()">{{ dialog.active.cancelLabel }}</button>
           <button ref="forward" type="button" class="btn" :class="{ 'ghost danger': dialog.active.danger }" @click="dialog.accept()">
             {{ dialog.active.confirmLabel }}
@@ -79,38 +71,48 @@ watch(text, (value) => dialog.setPromptValue(value), { flush: 'sync' });
   justify-content: center;
   padding: 16px;
 }
-.dialog:focus {
+.confirm-within {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: color-mix(in srgb, var(--bg-card) 70%, transparent);
+  animation: fade var(--dur-in) var(--ease-fluid);
+}
+.confirm {
+  gap: 8px;
+  padding: 18px 20px 16px;
+  overflow-y: auto;
+}
+.confirm-within > .confirm {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--rule);
+  background: var(--bg-card);
+  box-shadow: var(--sh-pop);
+}
+.confirm:focus {
   outline: none;
 }
-/* The confirm is the 440px dialog: message (with a warning glyph when the
-   action is destructive), an optional prompt field, and a foot whose forward
-   button is ink, or the danger ghost when it destroys something. */
-.confirm-body {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-.confirm-body--untitled {
-  padding-top: 20px;
-}
-.confirm-icon {
-  flex: none;
-  margin-top: 1px;
-  color: var(--err-ink);
-}
-.confirm-main {
-  flex: 1;
-  min-width: 0;
-}
-.confirm-message {
+.confirm__message {
   margin: 0;
   font-size: var(--fs-md);
   line-height: 1.5;
-  color: var(--ink);
+  color: var(--ink-2);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.confirm-input {
-  margin-top: 12px;
+.confirm > .field {
+  flex: none;
+  margin-top: 4px;
+}
+.confirm__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
 }
 </style>

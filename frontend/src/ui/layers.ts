@@ -8,6 +8,8 @@
 //   - A modal layer keeps Tab inside it.
 //   - A press outside a layer that is not modal closes it.
 //   - A layer that closes gives the focus back to where it came from.
+//   - One dialog is seen at a time: a dialog takes the place of the one that
+//     opened it, and a question is asked in the dialog that is there.
 //
 // The page's own shortcuts rest while a layer is open; see shortcuts.ts.
 import { nextTick, onBeforeUnmount, shallowReactive, watch, type Ref } from 'vue';
@@ -18,12 +20,15 @@ interface Layer {
   /** The control that opened a layer that is not modal; a press on it is no press outside. */
   anchor?: Ref<HTMLElement | null>;
   modal: boolean;
+  dialog?: boolean;
   close: () => void;
 }
 
 export interface LayerOptions {
   /** Whether the page behind is out of reach while the layer is open. */
   modal: boolean;
+  /** It is a dialog, which hides the dialog below it. */
+  dialog?: boolean;
   /** Asks the owner to close; the owner may refuse, for instance to keep unsaved text. */
   close: () => void;
   anchor?: Ref<HTMLElement | null>;
@@ -36,6 +41,18 @@ const stack = shallowReactive<Layer[]>([]);
 /** Whether any layer is open. Reactive. */
 export function layerOpen(): boolean {
   return stack.length > 0;
+}
+
+/** The dialog on which a layer lies, or would lie if it opened now. Reactive. */
+export function dialogUnder(panel: Ref<HTMLElement | null>): HTMLElement | null {
+  const at = stack.findIndex((l) => l.panel === panel);
+  return (at < 0 ? stack : stack.slice(0, at)).findLast((l) => l.dialog)?.panel.value ?? null;
+}
+
+/** Whether another dialog has taken the place of this one. Reactive. */
+export function isReplaced(panel: Ref<HTMLElement | null>): boolean {
+  const at = stack.findIndex((l) => l.panel === panel);
+  return at >= 0 && stack.slice(at + 1).some((l) => l.dialog);
 }
 
 const FOCUSABLE = [
@@ -96,7 +113,7 @@ function remove(layer: Layer) {
 
 /** Makes panel a layer for as long as open() is true and the component lives. */
 export function useLayer(panel: Ref<HTMLElement | null>, open: () => boolean, options: LayerOptions) {
-  const layer: Layer = { panel, anchor: options.anchor, modal: options.modal, close: options.close };
+  const layer: Layer = { panel, anchor: options.anchor, modal: options.modal, dialog: options.dialog, close: options.close };
   let cameFrom: HTMLElement | null = null;
 
   async function enter() {

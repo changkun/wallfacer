@@ -5,9 +5,9 @@
 // Escape, the close button and a press on the backdrop all go through
 // beforeClose. A dialog that holds text the person typed gives one, and asks
 // before the text is lost.
-import { ref, useId } from 'vue';
+import { computed, ref, useId } from 'vue';
 import AppIcon from './AppIcon.vue';
-import { useLayer } from './layers';
+import { dialogUnder, isReplaced, useLayer } from './layers';
 import { vFade } from './motion';
 
 const props = withDefaults(defineProps<{
@@ -33,14 +33,16 @@ async function close() {
 }
 
 const firstField = () => (props.size === 'full' ? null : panel.value?.querySelector<HTMLElement>('.dialog-body :is(input, textarea, select, [contenteditable="true"]):not([disabled], [type="hidden"])'));
-useLayer(panel, () => props.open, { modal: true, close, initialFocus: () => props.initialFocus?.() ?? firstField() ?? panel.value });
+useLayer(panel, () => props.open, { modal: true, dialog: true, close, initialFocus: () => props.initialFocus?.() ?? firstField() ?? panel.value });
+const replaced = computed(() => isReplaced(panel));
+const second = computed(() => props.open && !!dialogUnder(panel));
 defineExpose({ close });
 </script>
 
 <template>
   <Teleport to="body">
     <!-- mousedown, not click: a text selection that ends on the backdrop is no wish to leave. -->
-    <div v-if="open" v-fade class="app-dialog modal-overlay" @mousedown.self="close">
+    <div v-if="open" v-fade class="app-dialog modal-overlay" :class="{ 'is-replaced': replaced, 'is-second': second }" @mousedown.self="close">
       <div
         ref="panel" class="dialog" :class="`app-dialog--${size}`"
         role="dialog" aria-modal="true" :aria-labelledby="titleId" tabindex="-1"
@@ -71,6 +73,14 @@ defineExpose({ close });
   align-items: center;
   justify-content: center;
   padding: 16px;
+}
+/* The page is dimmed once, by the first dialog. */
+.app-dialog.is-second {
+  background: none;
+}
+/* It must still take the focus when the other one gives it back. */
+.app-dialog.is-replaced > .dialog {
+  opacity: 0;
 }
 .app-dialog--wide {
   max-width: 720px;

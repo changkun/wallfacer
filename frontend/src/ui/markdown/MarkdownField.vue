@@ -3,16 +3,17 @@ import { ref as shared } from 'vue';
 import { getStored, setStored } from '../../lib/storage';
 
 const TOOLS = 'wallfacer-text-tools';
-// One choice for every field of the console.
-const tools = shared(getStored(TOOLS) !== 'off');
+// One choice for every large field of the console.
+const wanted = shared(getStored(TOOLS) !== 'off');
 </script>
 
 <script setup lang="ts">
 // A field for Markdown. It looks as it reads while it is written, and what it holds
-// is the text as typed. The row of tools above it can be put away.
+// is the text as typed. The row of tools above it can be put away, and a small field
+// has it only when it is asked for.
 import { Transaction } from '@codemirror/state';
 import { EditorView, type ViewUpdate } from '@codemirror/view';
-import { onBeforeUnmount, onMounted, ref, shallowRef, useId, watch, nextTick } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch, nextTick } from 'vue';
 import AppIcon from '../AppIcon.vue';
 import { useDictationStore } from '../dictation';
 import { usePlace } from '../place';
@@ -129,9 +130,15 @@ function giveUpSpeaking(e: KeyboardEvent) {
   e.preventDefault();
   e.stopPropagation();
 }
+const asked = ref(false);
+const tools = computed(() => (props.small ? asked.value : wanted.value));
 function showTools() {
-  tools.value = !tools.value;
-  setStored(TOOLS, tools.value ? 'on' : 'off');
+  if (props.small) {
+    asked.value = !asked.value;
+    return;
+  }
+  wanted.value = !wanted.value;
+  setStored(TOOLS, wanted.value ? 'on' : 'off');
 }
 
 defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });

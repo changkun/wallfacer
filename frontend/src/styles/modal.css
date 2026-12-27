@@ -23,6 +23,7 @@
 
 /* --- The dialog: a centered card with a head, a scrolling body and a foot --- */
 .dialog {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;

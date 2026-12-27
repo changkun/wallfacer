@@ -33,6 +33,25 @@ describe('AppDialog', () => {
     expect(open.value).toBe(false);
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
+
+  it('takes the place of the dialog that opened it, and gives it back', async () => {
+    const second = ref(false);
+    app = createApp({ render: () => [
+      h(AppDialog, { open: true, title: 'Task' }, { default: () => h('button', { id: 'opener' }) }),
+      h(AppDialog, { open: second.value, title: 'Edit the task', onClose: () => { second.value = false; } }),
+    ] });
+    app.mount(document.body.appendChild(document.createElement('div')));
+    await settle();
+    const seen = () => [...document.querySelectorAll('.modal-overlay:not(.is-replaced) .dialog-title')].map((t) => t.textContent);
+    document.getElementById('opener')!.focus();
+    second.value = true;
+    await settle();
+    expect(seen()).toEqual(['Edit the task']);
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await settle();
+    expect(seen()).toEqual(['Task']);
+    expect(document.activeElement?.id).toBe('opener');
+  });
 });
 
 describe('AppSwitch', () => {

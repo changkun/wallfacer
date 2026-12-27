@@ -2,12 +2,12 @@
 // A group of settings under one heading: rows, and a foot for what is done
 // with all of them. A row of the class row-stacks has more beside its text than
 // fits on a phone, such as a field, and puts it below the text there.
-defineProps<{ title: string }>();
+defineProps<{ title: string; /** The title only repeats the name of the tab, and is not drawn. */ bare?: boolean }>();
 </script>
 
 <template>
   <section class="card" :aria-label="title">
-    <header class="card-head">
+    <header v-if="!bare" class="card-head">
       <slot name="icon" />
       <h2 class="settings-card__title">{{ title }}</h2>
       <slot name="state" />
