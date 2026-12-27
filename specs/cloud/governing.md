@@ -1,6 +1,6 @@
 ---
 title: "Governing: What a Team Requires, and Who Accepted What"
-status: validated
+status: complete
 depends_on:
   - specs/intent/shipping.md
   - specs/intent/github.md
@@ -8,9 +8,12 @@ depends_on:
   - specs/cloud/local-edge-and-server/shared-board.md
 affects:
   - internal/rules/
+  - internal/look/
   - internal/record/
+  - internal/account/
   - internal/harness/
   - internal/joining/
+  - internal/backup/
   - internal/server/
   - internal/edge/
   - internal/handler/
@@ -33,12 +36,14 @@ dispatched_task_id: null
 
 # Governing: What a Team Requires, and Who Accepted What
 
-An organization with ten people and a hundred agents has two questions that Wallfacer cannot
-answer today. *What may happen without a person, and is that so everywhere?* And afterwards:
+An organization with ten people and a hundred agents has two questions that Wallfacer could not
+answer. *What may happen without a person, and is that so everywhere?* And afterwards:
 *who accepted this change, and what had been checked?*
 
 An owner can propose how work ships, and a team works on [one board](local-edge-and-server/shared-board.md).
-Nothing can be required, and nothing says later who decided.
+Nothing could be required, and nothing said later who decided. This spec was built in
+December 2026. How the code does it is in [Rules and the Record](../../docs/internals/rules.md),
+and how it is used in the [guide](../../docs/guide/rules.md).
 
 ## What Wallfacer can hold, and what it cannot
 
@@ -141,6 +146,11 @@ connected, no agent starts.
 **A limit counts what is known.** Not every agent says what it cost. The rule says that it holds only for
 those that do. The month is that of UTC, so that all computers of a member count the same one.
 
+**When the month is spent**, nothing starts an agent without a person: the automation starts, tests and
+reviews nothing, and routines wait. A person goes on with a task when they say why. Work that is there lands, since
+that costs next to nothing, and the short answers for it, such as a commit message, are given. If the person wants work tested or
+reviewed before it lands, it waits for that: what is held back is not the same as what was never wanted.
+
 ### At the computer
 
 - The computer asks for the rules when it connects and when the server says that they have changed.
@@ -159,7 +169,7 @@ anyway**, with a reason. The reason goes into the commit. An owner can switch th
 
 | Rule | An exception is |
 |---|---|
-| Work lands | This task lands as the workspace has chosen |
+| Work lands | This task lands as the workspace has chosen. None when another person has to look: without a pull request they would see nothing |
 | Looked at by an agent | This task lands without |
 | Paths | None is needed: whoever accepts the work says that they have looked |
 | Costs | This task goes on |
@@ -168,7 +178,9 @@ anyway**, with a reason. The reason goes into the commit. An owner can switch th
 | Without a person | None. The person can do it by hand |
 
 An exception belongs to a task and ends when its work has landed. An agent and the automation never make one.
-For *another person* there is no exception in Wallfacer: the host has the button to merge.
+For *another person* there is no exception in Wallfacer: the host has the button to merge. The same goes for merging a pull
+request in Wallfacer that no agent has looked at. Chats have no commit that could say a reason, so for them the limit
+of a month has none.
 
 ## The record
 
@@ -180,7 +192,7 @@ Accepted-by: Anna Berg
 Tested: by an agent, `make check`
 Reviewed: by agents, 2 findings
 Looked-at: src/week.go, src/month.go
-Exception: landed by a push, not by a pull request (the site was down)
+Exception: not by a pull request (the site was down)
 ```
 
 | Why there | |
@@ -227,20 +239,26 @@ month is of no use to an owner who cannot see how near somebody is to it.
 
 | | |
 |---|---|
-| **What counts** | The tasks that a member owns, and their chats, on boards with a repository of the organization. Work on any other board is neither counted nor mentioned |
+| **What counts** | The tasks that a member owns with their tests and reviews, their chats, and what agents write up in notes, on boards with a repository of the organization. Work on any other board is neither counted nor mentioned |
 | **What is said** | One amount for each member and month, and the tokens. Not which board, task or model: an owner may be without access to the code |
 | **Without an amount** | Not every agent reports what it cost. Its tokens are said with "cost not reported", and never as $0 |
 | **Whose number it is** | The computer of the member adds it up. The bill of the provider is the one that counts |
 | **What the member sees** | The same numbers, on the same page, and that the owners see them |
+| **Who is there** | The members of today. When somebody leaves, their amounts are deleted |
 | **Order** | By name. How many tasks somebody finished is not said, since that would make a ranking of it |
 
 An owner can switch it off for the organization, for a team that may not keep such a list or
 does not want one. The computers then send nothing of it, and the server deletes what it has. A limit
-for a month then counts on each computer alone.
+for a month then counts on each computer alone. What was spent in this time counts for that limit, and is not
+told later either, when an owner switches it on again.
 
 **The computer keeps a ledger**, `spent.json`: for each month what was spent under the rules. The
 tasks themselves cannot be the source, because what was spent stays spent when somebody deletes one. The ledger has a name of
-its own, so that a computer that joins anew is not counted twice. The server keeps thirteen months.
+its own, so that a computer that joins anew is not counted twice. The server keeps thirteen months. The ledger is in no
+backup: an older one would take back what was spent since.
+
+A computer tells what it has every ten minutes, when the rules change and when a month begins. Two computers of one
+person can therefore go past a limit together for as long as that.
 
 ## What goes over the connection
 
@@ -250,8 +268,8 @@ with the token of the computer.
 | | Direction | Has |
 |---|---|---|
 | Frame `rules` | to the computer | Nothing. It asks |
-| `PUT /api/edge/rules` | to the server | The number of the rules that it holds, the version of Wallfacer, and for each month an amount and tokens |
-| The answer | to the computer | The rules with their number, whether the person is an owner, whether spending is said, and what other computers of the person have spent this month |
+| `PUT /api/edge/rules` | to the server | The number of the rules that it holds, the version of Wallfacer, the name of its ledger, and for each month an amount and tokens |
+| The answer | to the computer | The rules with their number, the organization, whether the person is an owner, whether spending is said, and what other computers of the person have spent this month |
 
 Exceptions are not sent. They are in git, where those who may see the code see them.
 

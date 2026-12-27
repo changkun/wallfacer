@@ -91,7 +91,7 @@ Cloud Platform - two axes over one Latere platform (api.latere.ai)
     ✅ The Board of a Team (looking, and writing to each other about a task)
     ✅ One Board for a Team (shared, with a reporter and an owner for each task)
     ○ Proof of Access for the Comments on Specs (as the boards have it)
-  ○ Governing (what an organization requires, and a record of who accepted what)
+  ✅ Governing (what an organization requires, and a record of who accepted what)
   ○ Latere Platform Integration (umbrella; one client of the Agents capability)
   Axis A: Coordination plane (Cloud v1, lead; local stays source of truth)
     ◐ Coordination Plane (anchor)  ◐ Connection (built) + Presence (not)
@@ -341,7 +341,7 @@ Specs for one client per Latere service (sandboxes, files, models, tools, each a
 | ↳ [local-edge-and-server/team-board.md](cloud/local-edge-and-server/team-board.md) | Complete | One page on the server that shows what the members of an organization work on, live from their computers and kept nowhere else, and on which they write to each other about it. Only who can read the code sees it. |
 | ↳ [local-edge-and-server/shared-board.md](cloud/local-edge-and-server/shared-board.md) | Complete | A team works on one board. A task has a reporter and an owner, whose computer runs it. The text is on the server; code and output are not. Who cannot read a repository sees nothing that is about it. |
 | ↳ [local-edge-and-server/comment-keys.md](cloud/local-edge-and-server/comment-keys.md) | Drafted | The server believes a computer that says it can read a repository, for the comments on specs. A key in the repository would prove it, as for the boards of a team. |
-| [governing.md](cloud/governing.md) | Validated | What an organization requires of the work in its repositories, in seven sentences, with what the host holds and what only Wallfacer does. Each landing says in its commit who accepted it and what was checked. Owners see what each member spends. |
+| [governing.md](cloud/governing.md) | Complete | What an organization requires of the work in its repositories, in nine sentences, with what the host holds and what only Wallfacer does. Each landing says in its commit who accepted it and what was checked. Owners see what each member spends. |
 | [data-boundary-enforcement.md](cloud/data-boundary-enforcement.md) | Drafted | What may leave the machine: what the coordination connection carries, and hosted runs. The switch for the connection is built; the tests are not. |
 
 ### Cloud platform dependencies
