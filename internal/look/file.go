@@ -88,7 +88,7 @@ func printOf(ctx context.Context, dir, from, path string, untracked bool) (strin
 	if untracked {
 		of = []string{"--no-index", "--", os.DevNull, path}
 	}
-	args := gitpatch.Args("diff", append([]string{"--unified=0", "--no-textconv", "--no-renames", "--binary"}, of...)...)
+	args := gitpatch.Args("diff", append([]string{"--unified=0", "--no-renames", "--binary"}, of...)...)
 	out, err := cmdexec.Git(dir, args...).WithContext(ctx).OutputBytes()
 	if exit := (*exec.ExitError)(nil); untracked && errors.As(err, &exit) && exit.ExitCode() == 1 {
 		err = nil // the two differ

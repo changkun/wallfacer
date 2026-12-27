@@ -88,7 +88,7 @@ func discoverTaskCommits(ctx context.Context, task *store.Task, turn int, saved 
 				return nil, fmt.Errorf("invalid commit date: %w", err)
 			}
 			patch := &boundedPatch{}
-			cmd := exec.CommandContext(ctx, "git", append([]string{"-C", wt}, gitpatch.Args("show", "--format=", "--no-textconv", "--first-parent", hash, "--")...)...)
+			cmd := exec.CommandContext(ctx, "git", append([]string{"-C", wt}, gitpatch.Args("show", "--format=", "--first-parent", hash, "--")...)...)
 			cmd.Stdout = patch
 			if err := cmd.Run(); err != nil {
 				return nil, fmt.Errorf("read commit patch: %w", err)
