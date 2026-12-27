@@ -4,7 +4,7 @@
 import type { ExcalidrawElement, OrderedExcalidrawElement } from '@excalidraw/excalidraw/element/types';
 import type { RemoteExcalidrawElement } from '@excalidraw/excalidraw/data/reconcile';
 import type { AppState, BinaryFileData, BinaryFiles, ExcalidrawImperativeAPI, ExcalidrawProps, LibraryItems } from '@excalidraw/excalidraw/types';
-import { getStored, setStored } from '../lib/storage';
+import { getStored, onStoredElsewhere, setStored } from '../lib/storage';
 import type { Draft } from './drafts';
 import { withoutDeleted, type Shape, type Versions } from './merge';
 
@@ -90,10 +90,10 @@ export async function openCanvas(host: HTMLElement, saved: Drawing | null, draft
   const themes = new MutationObserver(draw);
   themes.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
-  function onStorage(e: StorageEvent) {
-    const items = e.key === LIBRARY_KEY && library();
+  const stopLibrary = onStoredElsewhere((key) => {
+    const items = key === LIBRARY_KEY && library();
     if (items) void api.updateLibrary({ libraryItems: items, merge: false });
-  }
+  });
   // Excalidraw hears Escape only while the focus is in its dialog.
   function onEscape(e: KeyboardEvent) {
     const button = e.key === 'Escape' && document.querySelector<HTMLElement>('.excalidraw-modal-container .Dialog__close');
@@ -102,12 +102,11 @@ export async function openCanvas(host: HTMLElement, saved: Drawing | null, draft
     e.stopPropagation();
     button.click();
   }
-  window.addEventListener('storage', onStorage);
   document.addEventListener('keydown', onEscape, true);
 
   function close() {
     themes.disconnect();
-    window.removeEventListener('storage', onStorage);
+    stopLibrary();
     document.removeEventListener('keydown', onEscape, true);
     root.unmount();
   }

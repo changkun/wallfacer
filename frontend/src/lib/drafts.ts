@@ -1,7 +1,8 @@
 // What somebody has begun to write, each for one thing. It stays in this browser, also when
-// the page is loaded again, until it is sent or nobody has written on it for sixty days.
-import { ref, type Ref } from 'vue';
-import { getStored, removeStored, setStored } from './storage';
+// the page is loaded again, until it is sent or nobody has written on it for sixty days. All
+// tabs have the same drafts, since each of them stores all that it knows.
+import { onScopeDispose, ref, type Ref } from 'vue';
+import { getStored, onStoredElsewhere, removeStored, setStored } from './storage';
 
 const KEPT_MS = 60 * 24 * 60 * 60 * 1000;
 
@@ -27,6 +28,7 @@ export function keptDrafts<T extends object>(key: string, empty: T, isEmpty: (dr
   }
 
   const drafts = ref(stored()) as Ref<Record<string, Kept>>;
+  onScopeDispose(onStoredElsewhere((changed) => { if (changed === key) drafts.value = stored(); }));
   const of = (id: string) => drafts.value[id] ?? none;
   function keep(id: string, change: Partial<T>) {
     const next = { ...of(id), ...change, at: Date.now() };

@@ -2,7 +2,7 @@
 // text and the files that are not sent, the changes that were taken back, and what the chat was
 // about last. It survives a reload, and every tab of the console sees the same.
 import type { AttachedFile } from '../api/types';
-import { getStored, removeStored, setStored } from '../lib/storage';
+import { getStored, onStoredElsewhere, removeStored, setStored } from '../lib/storage';
 
 const PREFIX = 'wallfacer-chat:';
 
@@ -41,8 +41,5 @@ export function writeKept(chat: string, kept: Kept) {
 
 /** Calls back with the chat that another tab has changed. */
 export function onKeptElsewhere(changed: (chat: string) => void): () => void {
-  if (typeof window === 'undefined') return () => {};
-  const listen = (e: StorageEvent) => { if (e.key?.startsWith(PREFIX)) changed(e.key.slice(PREFIX.length)); };
-  window.addEventListener('storage', listen);
-  return () => window.removeEventListener('storage', listen);
+  return onStoredElsewhere((key) => { if (key.startsWith(PREFIX)) changed(key.slice(PREFIX.length)); });
 }

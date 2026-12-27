@@ -20,6 +20,14 @@ export function setStored(key: string, value: string): void {
   try { localStorage.setItem(key, value); } catch { /* quota / denied */ }
 }
 
+/** Calls back when another tab has changed what is under a key; returns how to stop that. */
+export function onStoredElsewhere(changed: (key: string) => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const listen = (e: StorageEvent) => { if (e.key) changed(e.key); };
+  window.addEventListener('storage', listen);
+  return () => window.removeEventListener('storage', listen);
+}
+
 export function removeStored(key: string): void {
   if (!usable()) return;
   try { localStorage.removeItem(key); } catch { /* denied */ }
