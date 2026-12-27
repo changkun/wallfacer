@@ -82,7 +82,7 @@ func TestSpecFilePathRejectsWorkspaceEscape(t *testing.T) {
 // TestRepositionThreadMultiLineNotOrphaned reproduces the user-facing bug: a
 // multi-line comment created on a real spec must reattach INLINE on the next
 // load, not land in triage as orphaned. It drives the exact instance-side path
-// (specFilePath -> ParseBytes -> ComputeAnchor on create, then repositionThread
+// (specFilePath -> ParseBytes -> AnchorOf on create, then repositionThread
 // on GET) with the "specs/"-prefixed path the frontend actually sends.
 func TestRepositionThreadMultiLineNotOrphaned(t *testing.T) {
 	t.Parallel()
@@ -113,7 +113,7 @@ func TestRepositionThreadMultiLineNotOrphaned(t *testing.T) {
 	if start == 0 || end <= start {
 		t.Fatalf("fixture lines not found: start=%d end=%d", start, end)
 	}
-	anchor := comments.ComputeAnchor(parsed.Body, start, end)
+	anchor := comments.AnchorOf(parsed.Body, comments.Lines{From: start, To: end}, true)
 
 	// GET: the frontend sends spec_path WITH the leading specs/ prefix.
 	thread := speccomment.Thread{SpecPath: "specs/x.md", Anchor: anchor, Status: speccomment.StatusActive}

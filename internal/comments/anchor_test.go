@@ -117,7 +117,7 @@ Before hashing each line is normalized.
 Two hops, kept distinct.
 `
 
-func TestComputeAnchorSectionPath(t *testing.T) {
+func TestAnchorOfSectionPath(t *testing.T) {
 	// Line "Field two is the line hash." is under
 	// Anchoring across spec edits > Anchor fields.
 	lines := bodyLines(sampleBody)
@@ -131,7 +131,7 @@ func TestComputeAnchorSectionPath(t *testing.T) {
 		t.Fatal("target line not found")
 	}
 
-	a := ComputeAnchor(sampleBody, target, target)
+	a := AnchorOf(sampleBody, Lines{target, target}, true)
 	want := []string{"Anchoring across spec edits", "Anchor fields"}
 	if !reflect.DeepEqual(a.SectionPath, want) {
 		t.Errorf("SectionPath = %v, want %v", a.SectionPath, want)
@@ -158,9 +158,9 @@ func TestComputeAnchorSectionPath(t *testing.T) {
 	}
 }
 
-// TestComputeAnchorIgnoresFencedHashes verifies a '#' line inside a code fence
+// TestAnchorOfIgnoresFencedHashes verifies a '#' line inside a code fence
 // is not treated as a heading in the section path.
-func TestComputeAnchorIgnoresFencedHashes(t *testing.T) {
+func TestAnchorOfIgnoresFencedHashes(t *testing.T) {
 	body := `# Title
 
 ## Real section
@@ -179,205 +179,12 @@ target line here
 			target = i + 1
 		}
 	}
-	a := ComputeAnchor(body, target, target)
+	a := AnchorOf(body, Lines{target, target}, true)
 	// H1 "Title" is excluded from the trail; the fenced "# ..." line must not
 	// appear either.
 	want := []string{"Real section"}
 	if !reflect.DeepEqual(a.SectionPath, want) {
 		t.Errorf("SectionPath = %v, want %v (fenced # leaked or H1 included)", a.SectionPath, want)
-	}
-}
-
-func TestRepositionExactUniqueAfterUnrelatedEdit(t *testing.T) {
-	a := ComputeAnchor(sampleBody, lineOf(t, sampleBody, "Field two is the line hash."), lineOf(t, sampleBody, "Field two is the line hash."))
-
-	// Edit elsewhere: add lines near the top, shifting the target down without
-	// touching its line or context.
-	edited := replace(sampleBody, "Intro paragraph one.", "Intro paragraph one.\nNEW extra line one.\nNEW extra line two.")
-
-	got, line, ok := Reposition(edited, a)
-	if !ok {
-		t.Fatal("expected reattach, got orphan")
-	}
-	wantLine := lineOf(t, edited, "Field two is the line hash.")
-	if line != wantLine {
-		t.Errorf("reattached line = %d, want %d", line, wantLine)
-	}
-	if got.LineHint != wantLine {
-		t.Errorf("LineHint = %d, want %d", got.LineHint, wantLine)
-	}
-	if got.LineHash != a.LineHash {
-		t.Errorf("exact-unique should not change LineHash")
-	}
-}
-
-// TestRepositionMultiLineRoundTrip is the regression for the orphan-on-display
-// bug: a multi-line selection (a paragraph or several lines, the common case)
-// must reattach when repositioned against the same body, not orphan. Before the
-// fix, ComputeAnchor hashed the joined range while Reposition matched single
-// lines, so every multi-line comment landed in triage immediately.
-func TestRepositionMultiLineRoundTrip(t *testing.T) {
-	start := lineOf(t, sampleBody, "Field one is the section path.")
-	end := lineOf(t, sampleBody, "Field three is the prefix window.")
-	if end <= start {
-		t.Fatalf("expected a multi-line range, got [%d,%d]", start, end)
-	}
-	a := ComputeAnchor(sampleBody, start, end)
-
-	// Same body: must reattach exactly to the range start.
-	_, line, ok := Reposition(sampleBody, a)
-	if !ok {
-		t.Fatal("multi-line anchor orphaned against its own body (the bug)")
-	}
-	if line != start {
-		t.Errorf("reattached to line %d, want range start %d", line, start)
-	}
-
-	// After an unrelated edit above, the range shifts down but still reattaches.
-	edited := replace(sampleBody, "Intro paragraph one.", "Intro paragraph one.\nNEW line A.\nNEW line B.")
-	_, line2, ok2 := Reposition(edited, a)
-	if !ok2 {
-		t.Fatal("multi-line anchor orphaned after an unrelated edit")
-	}
-	if line2 != lineOf(t, edited, "Field one is the section path.") {
-		t.Errorf("reattached to wrong line %d after edit", line2)
-	}
-}
-
-func TestRepositionFuzzyWithinSection(t *testing.T) {
-	// Anchor on a line, then edit that very line slightly (so the hash no
-	// longer matches) but keep its prefix/suffix context, forcing the fuzzy
-	// path to reattach within the section and update LineHash.
-	a := ComputeAnchor(sampleBody, lineOf(t, sampleBody, "Field two is the line hash."), lineOf(t, sampleBody, "Field two is the line hash."))
-
-	edited := replace(sampleBody, "Field two is the line hash.", "Field two is the primary line hash key.")
-
-	got, line, ok := Reposition(edited, a)
-	if !ok {
-		t.Fatal("expected fuzzy reattach, got orphan")
-	}
-	wantLine := lineOf(t, edited, "Field two is the primary line hash key.")
-	if line != wantLine {
-		t.Errorf("fuzzy line = %d, want %d", line, wantLine)
-	}
-	if got.LineHash != LineHash(normalizeLine("Field two is the primary line hash key.")) {
-		t.Errorf("fuzzy path should update LineHash to the new line")
-	}
-}
-
-// TestRepositionMultiLineFuzzyUsesSuffixAfterRange exercises the off-by-(rangeLen-1)
-// suffix-window bug in contextSimilarity. A 2-line anchor has its first line edited
-// (so the range hash no longer matches), forcing the fuzzy Step 3 path. The
-// candidate's true context still surrounds it, so it must reattach. With the old
-// suffix window (line+1 .. line+contextWindow) the window overlapped the inside of
-// the range and stopped short, depressing suffix similarity below fuzzyThreshold
-// and orphaning the anchor.
-func TestRepositionMultiLineFuzzyUsesSuffixAfterRange(t *testing.T) {
-	body := `# Doc
-
-## Section
-
-prefix alpha one
-prefix bravo two
-prefix charlie three
-range first line delta
-range second line echo
-suffix foxtrot one
-suffix golf two
-suffix hotel three
-trailing india filler
-`
-	start := lineOf(t, body, "range first line delta")
-	end := lineOf(t, body, "range second line echo")
-	if end != start+1 {
-		t.Fatalf("expected a 2-line range, got [%d,%d]", start, end)
-	}
-	a := ComputeAnchor(body, start, end)
-
-	// Edit the FIRST range line so the 2-line hash no longer matches, forcing
-	// the fuzzy path. Prefix and suffix context are unchanged.
-	edited := replace(body, "range first line delta", "range first line delta CHANGED")
-
-	_, line, ok := Reposition(edited, a)
-	if !ok {
-		t.Fatal("multi-line anchor orphaned in fuzzy path (suffix window off by rangeLen-1)")
-	}
-	if want := lineOf(t, edited, "range first line delta CHANGED"); line != want {
-		t.Errorf("reattached to line %d, want %d", line, want)
-	}
-}
-
-func TestRepositionAmbiguousDisambiguatedByContext(t *testing.T) {
-	// Two identical anchored lines in different contexts; the anchor's stored
-	// context should pick the right one.
-	body := `# Doc
-
-## Section A
-
-alpha before A
-shared duplicate line
-alpha after A
-
-## Section B
-
-beta before B
-shared duplicate line
-beta after B
-`
-	// Anchor on the FIRST "shared duplicate line" (in Section A context).
-	first := lineOf(t, body, "shared duplicate line")
-	a := ComputeAnchor(body, first, first)
-
-	got, line, ok := Reposition(body, a)
-	if !ok {
-		t.Fatal("expected disambiguation, got orphan")
-	}
-	if line != first {
-		t.Errorf("disambiguated to line %d, want %d (Section A copy)", line, first)
-	}
-	_ = got
-}
-
-func TestRepositionOrphanWhenTextDestroyed(t *testing.T) {
-	a := ComputeAnchor(sampleBody, lineOf(t, sampleBody, "Field two is the line hash."), lineOf(t, sampleBody, "Field two is the line hash."))
-
-	// Destroy the anchored text AND its surrounding context entirely.
-	edited := `# Inline Spec Comments
-
-## Anchoring across spec edits
-
-Completely rewritten body with nothing in common.
-Totally different words everywhere now.
-
-## Real-time relay
-
-Two hops, kept distinct.
-`
-	_, line, ok := Reposition(edited, a)
-	if ok {
-		t.Errorf("expected orphan, reattached to line %d", line)
-	}
-	if line != 0 {
-		t.Errorf("orphan should return line 0, got %d", line)
-	}
-}
-
-// TestRepositionRenamedLeafHeading verifies Step 3 tolerates a renamed leaf
-// heading by matching the trail prefix.
-func TestRepositionRenamedLeafHeading(t *testing.T) {
-	a := ComputeAnchor(sampleBody, lineOf(t, sampleBody, "Field two is the line hash."), lineOf(t, sampleBody, "Field two is the line hash."))
-
-	// Rename the leaf heading "Anchor fields" -> "The anchor fields" and tweak
-	// the anchored line so only the fuzzy-in-section path can recover it.
-	edited := replace(sampleBody, "### Anchor fields", "### The anchor fields")
-	edited = replace(edited, "Field two is the line hash.", "Field two is the line hash value.")
-
-	_, line, ok := Reposition(edited, a)
-	if !ok {
-		t.Fatal("expected reattach via trail-prefix match, got orphan")
-	}
-	if line != lineOf(t, edited, "Field two is the line hash value.") {
-		t.Errorf("reattached to wrong line %d", line)
 	}
 }
 

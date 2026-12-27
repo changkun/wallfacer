@@ -193,7 +193,7 @@ func (b *Board) newThreadEvent(req submitSpecCommentReq) (speccomment.Event, *re
 	if err != nil {
 		return speccomment.Event{}, &refusal{failure: failSpecUnreadable, cause: err, details: map[string]any{"spec_path": req.Spec}}
 	}
-	anchor := comments.ComputeAnchor(body, req.StartLine, req.EndLine)
+	anchor := comments.AnchorOf(body, comments.Lines{From: req.StartLine, To: req.EndLine}, true)
 	anchor.CommitSHA, anchor.BlobSHA = gitHead(root), gitBlobSHA(root, path)
 	return speccomment.Event{Op: req.Op, Repo: repo, Thread: &speccomment.Thread{
 		SpecPath: req.Spec,
@@ -311,11 +311,10 @@ func repositionThread(t speccomment.Thread, root string) specCommentThread {
 	if err != nil {
 		return specCommentThread{Thread: t, Orphaned: true}
 	}
-	newAnchor, line, ok := comments.Reposition(specBody, t.Anchor)
+	at, ok := comments.Find(specBody, t.Anchor)
 	if !ok {
 		return specCommentThread{Thread: t, Orphaned: true}
 	}
-	t.Anchor = newAnchor
 	// Outdated is advisory: the file content changed since the comment was made,
 	// even if the anchored line still resolves. It is the repo-out-of-sync hint.
 	outdated := false
@@ -324,7 +323,7 @@ func repositionThread(t speccomment.Thread, root string) specCommentThread {
 			outdated = true
 		}
 	}
-	return specCommentThread{Thread: t, Line: line, Outdated: outdated}
+	return specCommentThread{Thread: t, Line: at.From, Outdated: outdated}
 }
 
 // specFilePath resolves a spec path to an absolute file under root, tolerant of

@@ -3,30 +3,18 @@
 
 package comments
 
-// Spec-comment anchoring. A comment thread pins to a line or section of a spec
-// body that then changes in git. These helpers compute the anchor and, on each
-// spec load, recompute it against the current body so a thread lands on the same
-// line for everyone without a server-side authority on position.
+// Where a comment is. It belongs to what lines of a file say, and not to their number,
+// because the file changes, and every computer that has a comment has its own version of it.
 //
-// The contract lives in
-// specs/cloud/latere-integration/coordination-plane/spec-comments.md
-// ("Anchoring across spec edits"). Two properties must hold:
-//
-//   - Portability: normalizeLine + LineHash are FROZEN. The coordinator stores
-//     the hash but never computes it (it holds no source); the client and the
-//     future git-export path both compute it here, so they must agree on every
-//     byte. Changing normalization invalidates every stored hash, so the
-//     fixture test in anchor_test.go pins the exact output.
-//   - Prefer-orphan over mis-attach: a thread that cannot be reattached above
-//     the thresholds is reported as not-ok (the caller marks it orphaned) rather
-//     than guessed onto a wrong line.
-//
-// These are pure functions over the spec body (the post-frontmatter markdown,
-// spec.Spec.Body); no I/O, no dependency on coordinator/handler/client packages.
+//   - normalizeLine and LineHash are fixed. Servers keep hashes that computers with other
+//     versions have made, so another normalization would lose every comment that is there.
+//   - No place is better than a wrong one. A comment whose lines are not found for sure
+//     has none.
 
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"slices"
 	"strings"
 
 	"golang.org/x/text/unicode/norm"
@@ -34,26 +22,21 @@ import (
 	"latere.ai/x/wallfacer/internal/speccomment"
 )
 
-// Reposition thresholds, kept together so tuning is a constant change, not a
-// redesign (see the spec's "Threshold (decided, tunable)" section). The policy
-// is prefer-orphan: a high bar to move a pin.
+// How much of what was around the lines of a comment has to be around a place, from 0 to 1.
 const (
-	// ambiguousThreshold is the minimum context similarity for Step 2
-	// (exact-hash but multiple matching lines): pick a candidate only if it
-	// clears this bar.
+	// ambiguousThreshold is for one of several places that say the same.
 	ambiguousThreshold = 0.6
-	// ambiguousMargin is how far the best Step 2 candidate must beat the
-	// runner-up by. The spec mandates a "clear margin" but leaves the number
-	// open, so it is frozen here alongside the thresholds. Without a margin two
-	// near-identical contexts would let a coin-flip move the pin.
+	// ambiguousMargin is by how much that one has to be better than the next.
 	ambiguousMargin = 0.15
-	// fuzzyThreshold is the minimum context similarity for Step 3 (no exact
-	// hash match, search within the section). Deliberately conservative.
+	// fuzzyThreshold is for lines that say something else now.
 	fuzzyThreshold = 0.8
 )
 
-// contextWindow is the number of lines captured (and compared) on each side of
-// the anchored line, per the spec's "up to 3 normalized lines".
+// tellingWords is how many words a line needs to be found by what it says alone, wherever it
+// was moved. One such as "return err" can be anywhere.
+const tellingWords = 4
+
+// contextWindow is the number of lines on each side that count as what is around a place.
 const contextWindow = 3
 
 // normalizeLine applies the frozen normalization the spec mandates before any
@@ -258,120 +241,114 @@ func sectionPathAt(headings []heading, line int) []string {
 	return trail
 }
 
-// ComputeAnchor builds the full anchor for a selected line range [startLine,
-// endLine] (1-based, inclusive) against the spec body. CommitSHA/BlobSHA are
-// left empty: they are advisory git metadata filled elsewhere (the client, when
-// the body has a committed blob). A comment made against uncommitted working
-// tree text still anchors entirely on content.
-func ComputeAnchor(body string, startLine, endLine int) speccomment.Anchor {
-	lines := bodyLines(body)
-	startLine = max(startLine, 1)
-	endLine = min(max(endLine, startLine), len(lines))
+// Lines are lines of a text, counted from 1, the last one included.
+type Lines struct{ From, To int }
 
-	headings := parseHeadings(lines)
+func (l Lines) count() int { return l.To - l.From + 1 }
 
-	prefixStart := max(startLine-contextWindow, 1)
-	suffixEnd := min(endLine+contextWindow, len(lines))
-
-	return speccomment.Anchor{
-		SectionPath: sectionPathAt(headings, startLine),
-		LineHash:    LineHash(normalizeRange(lines, startLine, endLine)),
-		Prefix:      normalizeRange(lines, prefixStart, startLine-1),
-		Suffix:      normalizeRange(lines, endLine+1, suffixEnd),
-		ExactText:   rawRange(lines, startLine, endLine),
-		LineHint:    startLine,
+// AnchorOf returns what lines of a text say and what is around them. Lines that the text
+// does not have are left out. A text with headings is Markdown: elsewhere a line that begins
+// with "#" is a comment, and no part of an outline.
+func AnchorOf(text string, at Lines, headings bool) speccomment.Anchor {
+	lines := bodyLines(text)
+	at.From = max(at.From, 1)
+	at.To = min(max(at.To, at.From), len(lines))
+	a := speccomment.Anchor{
+		LineHash:  LineHash(normalizeRange(lines, at.From, at.To)),
+		Prefix:    normalizeRange(lines, max(at.From-contextWindow, 1), at.From-1),
+		Suffix:    normalizeRange(lines, at.To+1, min(at.To+contextWindow, len(lines))),
+		ExactText: rawRange(lines, at.From, at.To),
+		LineHint:  at.From,
 	}
+	if headings {
+		a.SectionPath = sectionPathAt(parseHeadings(lines), at.From)
+	}
+	return a
 }
 
-// Reposition recomputes an anchor against the current body using the portable
-// content-hash algorithm. It returns the refreshed anchor, the 1-based line it
-// reattached to, and ok=false when nothing clears the thresholds (the caller
-// marks the thread orphaned). Prefix/Suffix/ExactText are intentionally left as
-// the stored snapshot when reattaching by exact hash (Steps 1-2); they are the
-// author's original context and triage display. LineHash is refreshed in Step 3
-// because the line content itself changed.
+// Find returns where the lines of an anchor are in a text now, or false when that is not
+// sure. An anchor is not changed by it: also after several changes it is what the author saw.
 //
-// Future: the git diff fast-path (Anchor.CommitSHA) is out of scope here. When
-// the commit is reachable in the local clone, mapping the anchored line through
-// `git diff <commit>..HEAD` is an exact reposition that beats fuzzy matching;
-// it will be added ahead of these content-hash steps as an optional accelerator,
-// never a requirement (the content hash stays the portable primary).
-func Reposition(body string, a speccomment.Anchor) (speccomment.Anchor, int, bool) {
-	lines := bodyLines(body)
-	if len(lines) == 0 {
-		return a, 0, false
+// Lines that say the same are found by that. When several do, or none, what is around them
+// decides, so that a line is found after it was changed.
+func Find(text string, a speccomment.Anchor) (Lines, bool) {
+	lines := bodyLines(text)
+	height := strings.Count(a.ExactText, "\n") + 1
+	same := sameLines(lines, a.LineHash, height)
+	if slices.Contains(same, a.LineHint) && contextSimilarity(a, lines, a.LineHint, height) == 1 {
+		return Lines{a.LineHint, a.LineHint + height - 1}, true // nothing has changed there
 	}
-	headings := parseHeadings(lines)
+	if from, sure := bestOf(same, a, lines, height); sure {
+		return Lines{from, from + height - 1}, true
+	}
+	if at, found := findChanged(lines, a, height); found {
+		return at, true
+	}
+	if len(same) == 1 && len(strings.Fields(a.ExactText)) >= tellingWords {
+		return Lines{same[0], same[0] + height - 1}, true // moved to somewhere else
+	}
+	return Lines{}, false
+}
 
-	// Match the anchored RANGE, not single lines. ComputeAnchor hashes the joined
-	// normalized lines [start,end], so a multi-line selection must be matched as a
-	// sliding window of the same height; matching line-by-line orphaned every
-	// multi-line comment. The window height is recovered from the ExactText
-	// snapshot (its line count). rangeLen == 1 is the single-line case, identical
-	// to the old behavior.
-	rangeLen := 1
-	if a.ExactText != "" {
-		rangeLen = strings.Count(a.ExactText, "\n") + 1
-	}
-	var matches []int // 1-based start line of each window whose range hash matches
-	for i := 1; i+rangeLen-1 <= len(lines); i++ {
-		if LineHash(normalizeRange(lines, i, i+rangeLen-1)) == a.LineHash {
-			matches = append(matches, i)
+// sameLines returns where as many lines begin that have this hash. A selection of several
+// lines has one hash, so it is looked for as a whole.
+func sameLines(lines []string, hash string, height int) (from []int) {
+	for i := 1; i+height-1 <= len(lines); i++ {
+		if LineHash(normalizeRange(lines, i, i+height-1)) == hash {
+			from = append(from, i)
 		}
 	}
+	return from
+}
 
-	switch {
-	case len(matches) == 1:
-		// Step 1: exact, unique. Reattach, refresh the advisory line hint.
-		line := matches[0]
-		a.LineHint = line
-		return a, line, true
+// bestOf returns the place whose surroundings are those of the anchor, if they are clearly
+// more so than at any other.
+func bestOf(places []int, a speccomment.Anchor, lines []string, height int) (int, bool) {
+	best, score, second := 0, 0.0, 0.0
+	for _, from := range places {
+		switch s := contextSimilarity(a, lines, from, height); {
+		case s > score:
+			best, score, second = from, s, score
+		case s > second:
+			second = s
+		}
+	}
+	return best, best > 0 && score >= ambiguousThreshold && score-second >= ambiguousMargin
+}
 
-	case len(matches) > 1:
-		// Step 2: exact, ambiguous. Score each candidate by context similarity
-		// and pick it only if it clears the threshold AND beats the runner-up
-		// by a clear margin; else fall through to Step 3.
-		best := -1
-		var bestScore, secondScore float64
-		for _, line := range matches {
-			score := contextSimilarity(a, lines, line, rangeLen)
-			switch {
-			case score > bestScore:
-				secondScore = bestScore
-				best, bestScore = line, score
-			case score > secondScore:
-				secondScore = score
+// mostAdded is by how many lines a changed place can have grown and still be found.
+const mostAdded = 40
+
+// findChanged looks in the section of the anchor for lines between those that were around it.
+// There may be fewer now, or more. When there are none, the lines were removed.
+func findChanged(lines []string, a speccomment.Anchor, height int) (Lines, bool) {
+	lo, hi := sectionRange(parseHeadings(lines), a.SectionPath, len(lines))
+	above, below := make([]float64, hi+2), make([]float64, hi+2)
+	for i := lo; i <= hi+1; i++ {
+		above[i] = jaccard(a.Prefix, normalizeRange(lines, max(i-contextWindow, 1), i-1))
+		below[i] = jaccard(a.Suffix, normalizeRange(lines, i, min(i+contextWindow-1, len(lines))))
+	}
+	var best Lines
+	score, tied := 0.0, false
+	for from := lo; from <= hi; from++ {
+		for to := from - 1; to <= min(hi, from+height+mostAdded); to++ {
+			at := Lines{from, to}
+			s := (above[from] + below[to+1]) / 2
+			switch closer := distance(at.count(), height) - distance(best.count(), height); {
+			case s > score, s == score && closer < 0:
+				best, score, tied = at, s, false
+			case s == score && closer == 0:
+				tied = true
 			}
 		}
-		if best > 0 && bestScore >= ambiguousThreshold && bestScore-secondScore >= ambiguousMargin {
-			a.LineHint = best
-			return a, best, true
-		}
-		// Fall through to fuzzy-within-section.
 	}
-
-	// Step 3: fuzzy within section. Locate the section by SectionPath (tolerant
-	// of a renamed leaf heading by matching the trail prefix), then score lines
-	// within it by context similarity. Reattach only above fuzzyThreshold,
-	// updating LineHash to the new line.
-	lo, hi := sectionRange(headings, a.SectionPath, len(lines))
-	best := -1
-	var bestScore float64
-	for line := lo; line <= hi; line++ {
-		score := contextSimilarity(a, lines, line, rangeLen)
-		if score > bestScore {
-			best, bestScore = line, score
-		}
+	if score < fuzzyThreshold || tied || best.count() == 0 {
+		return Lines{}, false
 	}
-	if best > 0 && bestScore >= fuzzyThreshold {
-		a.LineHash = LineHash(normalizeLine(lines[best-1]))
-		a.LineHint = best
-		return a, best, true
-	}
-
-	// Step 4: orphan. Nothing cleared a threshold.
-	return a, 0, false
+	return best, true
 }
+
+func distance(a, b int) int { return max(a-b, b-a) }
 
 // sectionRange returns the inclusive 1-based line span [lo,hi] of the section
 // named by the heading trail. It matches the deepest heading whose own trail
