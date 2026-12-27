@@ -151,7 +151,7 @@ describe('the board', () => {
     expect(says_()).toContain('The server of your team does not answer.');
     expect(titles('Backlog')).toContain('free');
     await says(aView([]), 'gone');
-    expect(says_()).toContain('App is not there any more.');
+    expect(says_()).toContain('The board App is not there any more.');
     expect(titles('Backlog')).toEqual(['a']);
     await press('Keep them as mine');
     expect(server.sent('POST /team/leave')).toHaveLength(1);

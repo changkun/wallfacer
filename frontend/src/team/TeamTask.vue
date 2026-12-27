@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { BoardTaskDetail } from '../api/types';
 import { COLUMN_OF, SINCE } from '../board/columns';
+import { orderTags } from '../board/tagBadge';
 import { ago, dateTime } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import { useNow } from '../lib/useNow';
@@ -88,7 +89,7 @@ const send = (text: string) => props.board.ask('POST', `/tasks/${props.id}/messa
             <dt>{{ value.pulls.length === 1 ? 'Pull request' : 'Pull requests' }}</dt>
             <dd><a v-for="address in value.pulls" :key="address" class="link" :href="address" target="_blank" rel="noopener noreferrer" :title="address">{{ pullName(address) }}</a></dd>
           </div>
-          <div v-if="value.tags.length"><dt>Tags</dt><dd>{{ value.tags.join(', ') }}</dd></div>
+          <div v-if="value.tags.length"><dt>Tags</dt><dd>{{ orderTags(value.tags).map((t) => t.label).join(', ') }}</dd></div>
           <div v-for="w in value.has_work ? value.work : []" :key="w.repository">
             <dt>Begun in {{ w.repository.split('/').at(-1) }}</dt><dd :title="w.commit">{{ w.branch }}</dd>
           </div>
