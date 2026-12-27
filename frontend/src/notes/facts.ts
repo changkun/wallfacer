@@ -1,18 +1,6 @@
 // What the pages of the notes say about the values of the server.
-import type { AnswerProblem } from '../api/types.gen';
 import type { Way } from '../shipping/way';
 import type { Note, Proposal } from './server';
-
-/** Why an agent wrote nothing, to follow a sentence that says what is missing. */
-export const PROBLEM: Record<AnswerProblem, string> = {
-  interrupted: 'Wallfacer was stopped meanwhile.',
-  limit: 'The agent is at its usage limit. Try again later.',
-  no_agent: 'The model for this is not ready. Choose another one in Settings > Models.',
-  no_answer: 'The agent gave no answer.',
-  no_form: 'What the agent answered could not be used.',
-  too_long: 'The agent took too long.',
-  not_saved: 'It could not be saved. Check that there is room on the disk.',
-};
 
 export const titleOf = (note: Pick<Note, 'title'>) => note.title || 'Without a title';
 

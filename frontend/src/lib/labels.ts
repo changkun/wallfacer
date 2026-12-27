@@ -1,7 +1,7 @@
 // The words the console shows for the values the server sends. A screen never
 // prints a value itself. Each table must name every value of its type, so the
 // type check fails when the server gains one.
-import type { Answer, BackupFault, CalendarKind, CalendarProblemCode, EventFixed, FailureCategory, LandingProblem, LandingStep, ModelAccount, PreviewEnd, PreviewPhase, ProductionKind, ProductionProblem, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, TaskStatus } from '../api/types.gen';
+import type { Answer, AnswerProblem, BackupFault, CalendarKind, CalendarProblemCode, EventFixed, FailureCategory, LandingProblem, LandingStep, ModelAccount, PreviewEnd, PreviewPhase, ProductionKind, ProductionProblem, Role, SandboxActivity, SignInFailure, SoundKeep, SpeechBy, SpeechProblem, TaskStatus } from '../api/types.gen';
 
 export type Tone = 'neutral' | 'run' | 'warn' | 'ok' | 'err' | 'pub';
 
@@ -78,6 +78,17 @@ export const ACTIVITY: Record<SandboxActivity, string> = {
   'agent-session': 'Chat',
   note: 'Notes',
   'pull-review': 'Reviews of pull requests',
+};
+
+/** Why an agent without tools gave no answer, to follow a sentence that says what is missing. */
+export const ANSWER_PROBLEM: Record<AnswerProblem, string> = {
+  interrupted: 'Wallfacer was stopped meanwhile.',
+  limit: 'The agent is at its usage limit. Try again later.',
+  no_agent: 'The model for this is not ready. Choose another one in Settings > Models.',
+  no_answer: 'The agent gave no answer.',
+  no_form: 'What the agent answered could not be used.',
+  too_long: 'The agent took too long.',
+  not_saved: 'It could not be saved. Check that there is room on the disk.',
 };
 
 /** Whose models agents run on. */

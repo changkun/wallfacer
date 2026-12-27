@@ -3,11 +3,10 @@
 // the task is closed or the page is loaded again. From then on it is on the task,
 // until the agent reads it.
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
 import { api } from '../../api/client';
 import type { AttachedFile, Task } from '../../api/types';
 import { idsOf } from '../../attachments/files';
-import { getStored, removeStored, setStored } from '../../lib/storage';
+import { keptDrafts } from '../../lib/drafts';
 import type { LineComment } from './diff';
 import { inWorkspace } from '../../stores/openWorkspace';
 
@@ -17,20 +16,6 @@ export interface Reply {
   comments: LineComment[];
   /** When it was last written on. */
   at: number;
-}
-
-const KEY = 'wallfacer-replies';
-const KEPT_MS = 60 * 24 * 60 * 60 * 1000;
-const EMPTY: Reply = { text: '', files: [], comments: [], at: 0 };
-
-function stored(): Record<string, Reply> {
-  try {
-    const kept = JSON.parse(getStored(KEY) ?? '{}') as Record<string, Reply>;
-    const recent = Object.entries(kept).filter(([, r]) => Array.isArray(r.comments) && r.at > Date.now() - KEPT_MS);
-    return Object.fromEntries(recent.map(([task, r]) => [task, { ...EMPTY, ...r }]));
-  } catch {
-    return {};
-  }
 }
 
 /** Code in a sentence, whatever backticks it holds. */
@@ -57,18 +42,7 @@ export function messageOf({ text, comments }: Pick<Reply, 'text' | 'comments'>):
 }
 
 export const useReplyStore = defineStore('replies', () => {
-  const replies = ref(stored());
-
-  const of = (taskId: string): Reply => replies.value[taskId] ?? EMPTY;
-  function keep(taskId: string, change: Partial<Reply>) {
-    const next = { ...of(taskId), ...change, at: Date.now() };
-    const all = { ...replies.value };
-    if (next.text.trim() || next.files.length || next.comments.length) all[taskId] = next;
-    else delete all[taskId];
-    replies.value = all;
-    if (Object.keys(all).length) setStored(KEY, JSON.stringify(all));
-    else removeStored(KEY);
-  }
+  const { of, keep } = keptDrafts<Omit<Reply, 'at'>>('wallfacer-replies', { text: '', files: [], comments: [] }, (r) => !r.text.trim() && !r.files.length && !r.comments.length);
 
   const write = (taskId: string, text: string) => keep(taskId, { text });
   const attach = (taskId: string, files: AttachedFile[]) => keep(taskId, { files });
