@@ -11,7 +11,7 @@ import (
 )
 
 func anIssue(posts ...issues.Post) issues.Text {
-	return issues.Text{Ref: issues.Ref{Source: "octo/tally", ID: "12"}, Title: "The wrong week", URL: "u12", Posts: posts}
+	return issues.Text{Source: "octo/tally", ID: "12", Title: "The wrong week", URL: "u12", Posts: posts}
 }
 
 func TestThePromptOfAnIssue(t *testing.T) {

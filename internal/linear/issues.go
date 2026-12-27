@@ -117,7 +117,7 @@ func (c *Connection) Open(ctx context.Context, team string) ([]issues.Issue, err
 	found := make([]issues.Issue, 0, len(answer.Issues.Nodes))
 	for _, n := range answer.Issues.Nodes {
 		found = append(found, issues.Issue{
-			Ref: issues.Ref{Source: team, ID: n.Identifier}, Title: n.Title, URL: n.URL, Author: n.name(), UpdatedAt: n.UpdatedAt,
+			Source: team, ID: n.Identifier, Title: n.Title, URL: n.URL, Author: n.name(), UpdatedAt: n.UpdatedAt,
 			Mine: n.Assignee != nil && n.Assignee.IsMe,
 		})
 	}
@@ -171,7 +171,7 @@ func (c *Connection) Read(ctx context.Context, ref issues.Ref) (issues.Text, err
 	slices.SortStableFunc(comments, func(a, b comment) int { return a.CreatedAt.Compare(b.CreatedAt) })
 	earlier := max(len(comments)-newest, 0)
 	text := issues.Text{
-		Ref: issues.Ref{Source: n.Team.Key, ID: n.Identifier}, Title: n.Title, URL: n.URL,
+		Source: n.Team.Key, ID: n.Identifier, Title: n.Title, URL: n.URL,
 		Posts: []issues.Post{{Author: n.name(), Text: n.Description}}, Earlier: earlier,
 	}
 	for _, said := range comments[earlier:] {

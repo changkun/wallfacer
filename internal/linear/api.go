@@ -128,7 +128,7 @@ func (c *Connection) refused(resp *http.Response, all []wrong) error {
 	if kind == nil {
 		return fmt.Errorf("linear: %s", said)
 	}
-	if kind == issues.ErrLimited {
+	if errors.Is(kind, issues.ErrLimited) {
 		c.wait(resp.Header.Get("Retry-After"))
 	}
 	return fmt.Errorf("linear: %s: %w", said, kind)

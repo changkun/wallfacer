@@ -91,7 +91,7 @@ func (t Tracker) Open(ctx context.Context, source string) ([]issues.Issue, error
 	found := make([]issues.Issue, 0, len(answer.Repository.Issues.Nodes))
 	for _, n := range answer.Repository.Issues.Nodes {
 		found = append(found, issues.Issue{
-			Ref: issues.Ref{Source: source, ID: strconv.Itoa(n.Number)}, Title: n.Title, URL: n.URL, Author: n.Author.name(), UpdatedAt: n.UpdatedAt,
+			Source: source, ID: strconv.Itoa(n.Number), Title: n.Title, URL: n.URL, Author: n.Author.name(), UpdatedAt: n.UpdatedAt,
 			Mine: slices.Contains(n.Assignees.Nodes, answer.Viewer),
 		})
 	}
