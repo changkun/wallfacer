@@ -1,7 +1,7 @@
 // The pages of the console: one source for the rail, the crumb in the top bar,
 // the window's title and the search, so a page has one name everywhere.
 import type { IconName } from '../ui/icons';
-import { BOARD, NOTES } from '../lib/links';
+import { BOARD, NOTES, SHIPPING } from '../lib/links';
 
 export interface NavItem {
   id: string;
@@ -21,7 +21,7 @@ export const WORK_PAGES: NavItem[] = [
   { id: 'chat', label: 'Chat', to: '/chat', icon: 'chat' },
   { id: 'plan', label: 'Plan', to: '/plan', icon: 'plan' },
   { id: 'notes', label: 'Notes', to: NOTES, icon: 'notes' },
-  { id: 'shipping', label: 'Shipping', to: '/shipping', icon: 'shipping' },
+  { id: 'shipping', label: 'Shipping', to: SHIPPING, icon: 'shipping' },
   { id: 'whiteboard', label: 'Whiteboard', to: '/whiteboard', icon: 'whiteboard' },
   { id: 'board', label: 'Board', to: BOARD, icon: 'board' },
   { id: 'agent-graph', label: 'Agents', to: '/agent-graph', icon: 'graph' },

@@ -5,7 +5,7 @@ import { useChatWindowStore } from '../chat/chatWindow';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useDockStore } from '../terminal/dock';
-import { openWorkspace, press, show, stores } from '../../tests/page';
+import { control, openWorkspace, press, show, stores } from '../../tests/page';
 import Topbar from './Topbar.vue';
 
 let pinia: ReturnType<typeof stores>;
@@ -20,6 +20,15 @@ describe('the top bar', () => {
     await router.push('/schedule');
     await nextTick();
     expect(host.querySelector('.crumb')!.textContent).toBe('demo›Schedule');
+  });
+
+  it('leads from what is below a page back to it', async () => {
+    const { router } = await show(Topbar, { pinia, at: '/shipping' });
+    expect(() => control('Shipping')).toThrow();
+    await router.push('/shipping/review?number=8');
+    await nextTick();
+    await press('Shipping');
+    expect(router.currentRoute.value.fullPath).toBe('/shipping');
   });
 
   it('shows the controls of the page while it is there', async () => {

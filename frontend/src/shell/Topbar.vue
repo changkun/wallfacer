@@ -2,7 +2,7 @@
 // The bar over every page: where the person is, the page's own controls, and
 // what is at hand everywhere: the chat, the terminal and the shortcuts.
 import { computed } from 'vue';
-import { useRoute } from 'vue-router';
+import { RouterLink, useRoute } from 'vue-router';
 import AppIcon from '../ui/AppIcon.vue';
 import { hint } from '../ui/shortcuts';
 import { useChatWindowStore } from '../chat/chatWindow';
@@ -17,7 +17,7 @@ const chat = useChatWindowStore();
 const dock = useDockStore();
 const workspaces = useWorkspacesStore();
 
-const crumb = computed(() => [workspaces.activeName, pageOf(route.path)?.label].filter(Boolean));
+const page = computed(() => pageOf(route.path));
 </script>
 
 <template>
@@ -27,9 +27,12 @@ const crumb = computed(() => [workspaces.activeName, pageOf(route.path)?.label].
       :aria-expanded="ui.railOpen" @click="ui.railOpen = true"
     ><AppIcon name="menu" /></button>
     <nav class="crumb" aria-label="You are here">
-      <template v-for="(part, i) in crumb" :key="i">
-        <span v-if="i > 0" class="sep" aria-hidden="true">›</span>
-        <span :class="{ leaf: i === crumb.length - 1 }">{{ part }}</span>
+      <span v-if="workspaces.activeName" :class="{ leaf: !page }">{{ workspaces.activeName }}</span>
+      <template v-if="page">
+        <span v-if="workspaces.activeName" class="sep" aria-hidden="true">›</span>
+        <!-- Below the page there is a way back to it. -->
+        <RouterLink v-if="route.path !== page.to" class="leaf" :to="page.to">{{ page.label }}</RouterLink>
+        <span v-else class="leaf">{{ page.label }}</span>
       </template>
     </nav>
     <div class="topbar-actions">
