@@ -9,11 +9,8 @@ import (
 	"net/http"
 	"slices"
 
-	"latere.ai/x/wallfacer/internal/ask"
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/notes"
-	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -45,7 +42,7 @@ func (b *Board) writeUp(ctx context.Context, id string, done func(context.Contex
 		return n, err
 	}
 	b.goBackground("note", func() {
-		if err := folder.WriteUp(b.open, id, b.AnswerWithoutTools, known); err != nil && !errors.Is(err, notes.ErrNotFound) {
+		if err := folder.WriteUp(b.open, id, b.withoutTools(store.SandboxActivityNote, false), known); err != nil && !errors.Is(err, notes.ErrNotFound) {
 			logger.Handler.Warn("a note was not written up", "workspace", b.id, "note", id, "error", err)
 		}
 		if done == nil {
@@ -56,24 +53,6 @@ func (b *Board) writeUp(ctx context.Context, id string, done func(context.Contex
 		}
 	})
 	return n, nil
-}
-
-// AnswerWithoutTools has an agent answer a prompt, and books what it used as work on the
-// notes of the workspace. It is their [ask.Agent]. The prompt has all that the agent
-// knows, so text of others can be in it.
-func (b *Board) AnswerWithoutTools(ctx context.Context, prompt string) (string, error) {
-	answer, err := b.runner.Answer(ctx, runner.AnswerTurn{Folders: b.Folders(), Activity: store.SandboxActivityNote, Prompt: prompt})
-	if errors.Is(err, runner.ErrLimit) {
-		return "", &ask.Error{Problem: ask.AtLimit, Err: err}
-	}
-	if _, missing := errors.AsType[*harness.NotInstalledError](err); missing {
-		return "", &ask.Error{Problem: ask.NoAgent, Err: err}
-	}
-	if err != nil {
-		return "", err
-	}
-	b.bookRound(ctx, b.key, b.Folders(), answer.Usage)
-	return answer.Text, nil
 }
 
 // knownWork returns the open tasks that somebody may see, and the specs.

@@ -44,7 +44,7 @@ func (b *Board) writeBrief(ctx context.Context, id string, done func(context.Con
 		return n, err
 	}
 	b.goBackground("brief", func() {
-		n, err := folder.WriteBrief(b.open, id, b.AnswerWithoutTools, work)
+		n, err := folder.WriteBrief(b.open, id, b.withoutTools(store.SandboxActivityNote, false), work)
 		if errors.Is(err, notes.ErrNotFound) {
 			return
 		}
