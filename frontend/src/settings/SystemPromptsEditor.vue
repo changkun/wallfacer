@@ -88,26 +88,23 @@ function onKeydown(e: KeyboardEvent) {
 }
 const busy = computed(() => saving.busy() || restoring.busy());
 const error = computed(() => saving.error.value || restoring.error.value);
-const frame = ref<InstanceType<typeof AppDialog> | null>(null);
 </script>
 
 <template>
-  <AppDialog ref="frame" open size="wide" title="System prompts" description="What Wallfacer tells its agents beside your own prompt." :before-close="mayLeave" @close="emit('close')">
+  <AppDialog open size="wide" title="System prompts" :before-close="mayLeave" @close="emit('close')">
     <LoadState :of="prompts" failed="The system prompts could not be loaded.">
       <template v-if="current" #default>
         <div class="prompts-bar">
           <AppSelect :model-value="current.name" :options="options" aria-label="System prompt" @update:model-value="choose" />
-          <span v-if="current.has_override" class="pill pill-neutral">Changed</span>
         </div>
-        <p class="prompts-when">{{ PROMPTS[current.name]?.when }} Wallfacer fills in what is between <code v-pre>{{ and }}</code>.</p>
+        <p class="prompts-when">{{ PROMPTS[current.name]?.when }}</p>
         <MarkdownField v-model="text" class="prompts-text" small :rows="16" :label="labelOf(current.name)" @keydown="onKeydown" />
         <p v-if="error" class="prompts-error" role="alert">{{ error }}</p>
-        <p v-if="folder" class="prompts-when">Changed prompts are files in {{ folder }}.</p>
+        <p v-if="folder && current.has_override" class="prompts-when">Your text is in {{ folder }}.</p>
       </template>
     </LoadState>
     <template #foot>
-      <button v-if="current?.has_override" type="button" class="btn ghost danger prompts-restore" :disabled="busy" @click="restore">Restore the original…</button>
-      <button type="button" class="btn ghost" @click="frame?.close()">Close</button>
+      <button v-if="current?.has_override" type="button" class="btn ghost danger prompts-restore" :disabled="busy" @click="restore">Restore the original</button>
       <button type="button" class="btn" :disabled="draft === null || busy" @click="saving.run(current!.name)">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
     </template>
   </AppDialog>

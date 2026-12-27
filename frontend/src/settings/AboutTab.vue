@@ -45,7 +45,7 @@ const tasks = computed(() => (Object.keys(TASK_STATUS) as TaskStatus[])
     </div>
   </SettingsCard>
   <SettingsCard title="Now">
-    <LoadState :of="runtime" failed="The state of the server could not be read.">
+    <LoadState :of="runtime" :lines="3" failed="The state of the server could not be read.">
       <template #default="{ value }">
         <div class="row"><span class="row-title">Agents running</span><span class="row-end">{{ count(value.active_containers) }}</span></div>
         <div v-if="value.container_circuit.state !== 'closed'" class="row">
@@ -53,7 +53,7 @@ const tasks = computed(() => (Object.keys(TASK_STATUS) as TaskStatus[])
             <span class="row-title">Agents are not started</span>
             <span class="row-help">Starting one failed {{ plural(value.container_circuit.failures, 'time') }} in a row. Wallfacer tries again by itself after a short wait.</span>
           </span>
-          <span class="row-end"><span class="pill pill-warn">Waiting</span></span>
+          <span class="row-end"><span class="state state-warn">Waiting</span></span>
         </div>
         <div v-if="tasks" class="row"><span class="row-title">Tasks in the open workspaces</span><span class="row-end about-tasks">{{ tasks }}</span></div>
         <div class="row"><span class="row-title">Memory used by the server</span><span class="row-end">{{ bytes(value.go_heap_alloc_bytes) }}</span></div>

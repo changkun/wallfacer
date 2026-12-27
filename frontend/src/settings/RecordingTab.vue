@@ -29,9 +29,9 @@ const save = (change: Change) => changed(api('PATCH', '/api/speech', change));
 const saving = useAction(save, { failed: 'The change was not saved.' });
 
 const MEANS: Record<SpeechBy, string> = {
-  nobody: 'A recording is kept, and can be written down later. Nobody can speak in place of typing.',
-  program: 'The program whisper-cli does it, with a model that you choose. Nothing of what is said leaves this computer. While it works, it takes most of the computer.',
-  service: 'Each recording is sent there: the voices of all who can be heard, with the title of the note and the names of its people. Unless the service is yours, a company has them then, and those who are recorded should know that.',
+  nobody: 'The sound is kept and can be written down later',
+  program: 'The program whisper-cli. Nothing of what is said leaves this computer.',
+  service: 'Each recording is sent there, with the title of the note and the names of its people. Those who are recorded should know that.',
 };
 const BY = Object.keys(MEANS) as SpeechBy[];
 const LANGUAGES = [{ value: '', label: 'Found out by itself' }, ...languages()];
@@ -61,14 +61,14 @@ async function choose(by: SpeechBy) {
         <div class="row">
           <span class="row-main">
             <span class="row-title">Language</span>
-            <span class="row-help">Choose it when all speak the same one. Short sentences are understood better then.</span>
+            <span class="row-help">When all speak the same one, short sentences are understood better</span>
           </span>
           <AppSelect class="row-end" aria-label="Language" :options="LANGUAGES" :model-value="now.language" :disabled="saving.busy()" @update:model-value="saving.run({ language: $event })" />
         </div>
         <div class="row">
           <span class="row-main">
             <span class="row-title">Keep the sound</span>
-            <span class="row-help">For what is recorded from now on. Sound that could not be written down is always kept until you delete it.</span>
+            <span class="row-help">From now on. What could not be written down is always kept.</span>
           </span>
           <AppSelect class="row-end" aria-label="Keep the sound" :options="KEEP" :model-value="now.keep" :disabled="saving.busy()" @update:model-value="saving.run({ keep: $event })" />
         </div>

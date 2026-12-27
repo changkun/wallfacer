@@ -30,8 +30,8 @@ function discard() {
     <div class="row">
       <span class="row-main">
         <span class="row-help">
-          Only for a Google account. Create a client of the type Desktop app and switch on the Google Calendar API for its project.
-          While the app is in testing, Google ends each connection after 7 days; publish the app to keep them.
+          Only for a Google account: a client of the type Desktop app, with the Google Calendar API switched on.
+          Publish the app, or Google ends each connection after 7 days.
         </span>
       </span>
       <span class="row-end"><a class="btn quiet" href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener">Create a client <AppIcon name="external" /></a></span>

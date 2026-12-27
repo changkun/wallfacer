@@ -29,9 +29,9 @@ export const ACCOUNTS: AccountSettings[] = [
     about: 'Without a token or a key, the sign-in of Claude Code on this computer is used.',
     signIn: { provider: 'claude', label: 'Sign in with Claude', address: 'base_url' },
     fields: [
-      { id: 'oauth_token', label: 'Sign-in token', help: 'Written by the sign-in, or by the command claude setup-token. It is used before the API key.', kind: 'secret' },
-      { id: 'api_key', label: 'Anthropic API key', help: 'Made in the Claude Console.', kind: 'secret' },
-      { id: 'base_url', label: 'Address of the API', help: 'Empty: the one of Anthropic.', kind: 'address', placeholder: 'https://api.anthropic.com' },
+      { id: 'oauth_token', label: 'Sign-in token', help: 'Written by the sign-in, or by claude setup-token. Used before the API key.', kind: 'secret' },
+      { id: 'api_key', label: 'Anthropic API key', help: 'From the Claude Console', kind: 'secret' },
+      { id: 'base_url', label: 'Address of the API', help: 'Empty: the one of Anthropic', kind: 'address', placeholder: 'https://api.anthropic.com' },
     ],
   },
   {
@@ -39,18 +39,18 @@ export const ACCOUNTS: AccountSettings[] = [
     about: 'Without a key, the sign-in of Codex on this computer is used.',
     signIn: { provider: 'codex', label: 'Sign in with OpenAI', address: 'openai_base_url' },
     fields: [
-      { id: 'openai_api_key', label: 'OpenAI API key', help: 'Written by the sign-in, or entered here.', kind: 'secret' },
-      { id: 'openai_base_url', label: 'Address of the API', help: 'Empty: the one of OpenAI. Another has to be compatible with it.', kind: 'address', placeholder: 'https://api.openai.com/v1' },
+      { id: 'openai_api_key', label: 'OpenAI API key', help: 'Written by the sign-in, or entered here', kind: 'secret' },
+      { id: 'openai_base_url', label: 'Address of the API', help: 'Empty: the one of OpenAI. Another has to be compatible with it', kind: 'address', placeholder: 'https://api.openai.com/v1' },
     ],
   },
   {
     id: 'cursor',
     about: 'Without a key, the sign-in of the command cursor-agent login is used.',
-    fields: [{ id: 'cursor_api_key', label: 'Cursor API key', help: 'Made in Cursor, under Settings, API Keys.', kind: 'secret' }],
+    fields: [{ id: 'cursor_api_key', label: 'Cursor API key', help: 'From Cursor, under Settings, API Keys', kind: 'secret' }],
   },
   {
     id: 'others',
-    about: 'Google, xAI, models on this computer and many more, through OpenCode or Pi. Both keep their own sign-ins: run opencode auth login, or /login in pi, once in a terminal. Then choose a model by its name, as provider/model.',
+    about: 'Google, xAI, models on this computer and many more, through OpenCode or Pi. Sign in once in a terminal: opencode auth login, or /login in pi. Then choose a model as provider/model.',
     fields: [],
   },
 ];

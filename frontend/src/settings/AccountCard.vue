@@ -73,7 +73,7 @@ const signIn = useAccountSignIn(props.of.signIn?.provider ?? '', async () => {
 <template>
   <SettingsCard :title="name">
     <template #icon><AccountLogo :account="of.id" /></template>
-    <template v-if="account?.ready === false" #state><span class="pill pill-warn">Not ready</span></template>
+    <template v-if="account?.ready === false" #state><span class="state state-warn">Not ready</span></template>
 
     <div class="row">
       <span class="row-main">
@@ -81,7 +81,7 @@ const signIn = useAccountSignIn(props.of.signIn?.provider ?? '', async () => {
         <span v-if="install?.command" class="account-install"><code>{{ install.command }}</code><CopyButton :text="install.command" label="Copy the command" /></span>
         <a v-if="install?.page" class="link account-page" :href="install.page" target="_blank" rel="noopener">How {{ install.name }} is installed</a>
         <span class="row-help">{{ of.about }}</span>
-        <span v-if="account?.reads" class="row-help">Its agents always have the tools that read: while one writes up a note or reads a pull request, it can read files on this computer, but change none.</span>
+        <span v-if="account?.reads" class="row-help">Its agents can read files on this computer even while they only write up a note. They change none.</span>
         <span v-if="signIn.state.value === 'waiting'" class="row-help" role="status">
           Sign in on the page that was opened.
           <a class="link" :href="signIn.address.value" target="_blank" rel="noopener">Open it again</a>

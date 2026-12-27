@@ -160,7 +160,7 @@ it('sets the key that sends a chat message', async () => {
   await press('Ctrl+Enter');
   expect(control('Ctrl+Enter').getAttribute('aria-pressed')).toBe('true');
   expect(useChatPrefs().sendWith).toBe('cmd-enter');
-  expect(document.body.textContent).toContain('Enter begins a new line.');
+  expect(document.body.textContent).toContain('Enter begins a new line');
 });
 
 it('says what runs and where, and that no agent is started while starting them fails', async () => {
@@ -230,13 +230,13 @@ describe('notifications', () => {
   it('asks the browser when the person first wants to be told of something', async () => {
     const asks = browser('granted');
     const { saved } = await open('/settings?tab=notifications');
-    expect(document.body.textContent).toContain('Has not been allowed to show notifications yet.');
+    expect(document.body.textContent).toContain('Not allowed yet');
     await press('Work needs you');
     expect(saved()).toEqual([{ notify_waiting: true }]);
     expect(control('Work needs you').getAttribute('aria-checked')).toBe('true');
     expect(control('A branch fails').getAttribute('aria-checked')).toBe('false');
     expect(asks).toHaveBeenCalledOnce();
-    expect(document.body.textContent).toContain('Shows notifications while you look at something else.');
+    expect(document.body.textContent).toContain('Shows them while you look at something else');
     await press('Work needs you');
     expect(saved().at(-1)).toEqual({ notify_waiting: false });
   });
@@ -263,7 +263,7 @@ describe('notifications', () => {
     const asks = browser('denied');
     const { saved } = await open('/settings?tab=notifications');
     await press('Allow…');
-    expect(document.body.textContent).toContain('You can allow them in its settings for this page.');
+    expect(document.body.textContent).toContain('You can change that in its settings for this page.');
     await press('A branch fails');
     expect(saved()).toEqual([{ notify_failing: true }]);
     expect(asks).toHaveBeenCalledOnce();

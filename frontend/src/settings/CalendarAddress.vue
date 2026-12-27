@@ -21,7 +21,6 @@ const connecting = useAction(async () => {
       <span v-if="connecting.error.value" class="row-help calendar-address__wrong" role="alert">{{ connecting.error.value }}</span>
       <span class="row-help">
         In Google Calendar: Settings, the name of the calendar, Integrate calendar, Secret address in iCal format. iCloud, Outlook and Nextcloud have one too.
-        Whoever knows the address can read the calendar, so it is kept with your keys.
       </span>
     </span>
     <input v-model="address" class="row-end field" type="text" inputmode="url" aria-label="Address" placeholder="https://…/basic.ics" autocomplete="off" spellcheck="false">

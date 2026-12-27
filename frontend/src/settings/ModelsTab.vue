@@ -23,9 +23,9 @@ const unsaved = computed(() => {
 useUnsaved(() => unsaved.value, 'What you entered for the accounts is lost.');
 
 const MODELS = [
-  { id: 'model', label: 'Model for work', help: 'For tasks, chats and agents that have none of their own.', none: 'The first account that is ready' },
-  { id: 'test_model', label: 'Model for tests', help: 'Checks what a task has changed.', none: 'The model of the task' },
-  { id: 'small_model', label: 'Model for small things', help: 'Writes titles, summaries and commit messages.', none: 'The model for work' },
+  { id: 'model', label: 'Model for work', help: 'Tasks, chats and agents', none: 'The first account that is ready' },
+  { id: 'test_model', label: 'Model for tests', help: 'Checks what a task has changed', none: 'The model of the task' },
+  { id: 'small_model', label: 'Model for small things', help: 'Titles, summaries and commit messages', none: 'The model for work' },
 ] as const;
 const STORES = [
   { value: 'file', label: 'Settings file' },
@@ -39,7 +39,7 @@ const choosing = useAction((patch: EnvUpdatePayload) => save(patch), {
 
 <template>
   <LoadState v-slot="{ value }" :of="env" failed="The settings could not be loaded.">
-    <SettingsCard title="Models">
+    <SettingsCard title="Models" bare>
       <div v-for="m in MODELS" :key="m.id" class="row row-stacks">
         <span class="row-main">
           <span class="row-title">{{ m.label }}</span>
@@ -56,7 +56,7 @@ const choosing = useAction((patch: EnvUpdatePayload) => save(patch), {
       <div class="row">
         <span class="row-main">
           <span class="row-title">Where keys are kept</span>
-          <span class="row-help">A change moves the saved keys and tokens. The keyring has to be unlocked whenever a task starts; on Linux it needs a desktop session.</span>
+          <span class="row-help">A keyring has to be unlocked whenever a task starts</span>
         </span>
         <span class="row-end">
           <AppSelect

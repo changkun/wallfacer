@@ -31,7 +31,7 @@ function discard() {
     <label class="row row-stacks">
       <span class="row-main">
         <span class="row-title">Address</span>
-        <span class="row-help">Of OpenAI, of Groq, or of a program with the same interface that runs on this computer or at home.</span>
+        <span class="row-help">OpenAI, Groq, or a program of your own with the same interface</span>
       </span>
       <input v-model="typed.address" class="row-end field" type="text" inputmode="url" aria-label="Address" placeholder="https://api.openai.com" autocomplete="off" spellcheck="false">
     </label>

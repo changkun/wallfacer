@@ -59,7 +59,7 @@ it('says before macOS asks what wallfacer does with full access, and waits for t
   const { server, now } = await open({ ...NOTHING, mac: true }, {
     'POST /api/calendars/mac': () => { now.is = { ...NOTHING, mac: true, connecting: { kind: 'mac' } }; },
   });
-  expect(document.querySelector('form')!.previousElementSibling!.textContent).toMatch(/Calendar of this Mac.*changes only the events that you change here.*no smaller permission/s);
+  expect(document.querySelector('form')!.previousElementSibling!.textContent).toMatch(/Calendar of this Mac.*full access\. Only events that you change here are changed/s);
   await connect('Calendar of this Mac');
   expect(text()).toContain('macOS asks you now');
   await later();

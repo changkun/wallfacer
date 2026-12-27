@@ -56,7 +56,7 @@ async function select(name: string, option: string | RegExp) {
 it('chooses nobody at first, and says what a service means before it is chosen', async () => {
   const { server } = await open();
   expect(chosen()).toEqual([true, false, false]);
-  expect(says()).toMatch(/A service.*the voices of all who can be heard, with the title of the note and the names of its people.*a company has them then/);
+  expect(says()).toMatch(/A service.*Each recording is sent there, with the title of the note and the names of its people.*should know that/);
   expect(says()).toContain('Nothing of what is said leaves this computer.');
   expect(says()).not.toContain('Does it work?');
   await choose(2);

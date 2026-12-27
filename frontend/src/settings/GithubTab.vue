@@ -42,10 +42,10 @@ const disconnecting = useAction(async () => { await forget(); after.value = 'dis
 <template>
   <LoadState :of="connection" failed="The connection to GitHub could not be read.">
     <template #default="{ value: now }">
-      <SettingsCard title="GitHub">
+      <SettingsCard title="Account">
         <template #state>
-          <span v-if="now.ended" class="pill pill-warn">Ended</span>
-          <span v-else class="pill" :class="now.login ? 'pill-ok' : 'pill-neutral'">{{ now.login ? 'Connected' : 'Not connected' }}</span>
+          <span v-if="now.ended" class="state state-warn">Ended</span>
+          <span v-else class="state" :class="now.login ? 'state-ok' : 'state-neutral'">{{ now.login ? 'Connected' : 'Not connected' }}</span>
         </template>
 
         <div v-if="now.code" class="row row-stacks">
@@ -63,7 +63,7 @@ const disconnecting = useAction(async () => { await forget(); after.value = 'dis
         <div v-else-if="now.login && !now.ended" class="row row-stacks">
           <span class="row-main">
             <span class="row-title">@{{ now.login }}</span>
-            <span class="row-help">Wallfacer reaches the repositories that you chose on GitHub, and acts there under your name. Agents do not get the connection.</span>
+            <span class="row-help">Acts under your name in the repositories that you chose. Agents do not get the connection.</span>
           </span>
           <span class="row-end">
             <button type="button" class="btn quiet" :disabled="disconnecting.busy()" @click="disconnecting.run()">Disconnect</button>
@@ -80,8 +80,7 @@ const disconnecting = useAction(async () => { await forget(); after.value = 'dis
             <span v-else-if="after === 'disconnected'" class="row-help" role="status">
               Disconnected here. <a class="link" :href="now.forget_url" target="_blank" rel="noopener">Remove the app on GitHub</a> too, if you no longer need it.
             </span>
-            <span v-else-if="now.available" class="row-help">Connect your account once. You need no other sign-in for it.</span>
-            <span v-else class="row-help">Wallfacer has no app of its own on GitHub yet. Enter the client ID of one below to connect.</span>
+            <span v-else-if="!now.available" class="row-help">Enter the client ID of an app below to connect</span>
           </span>
           <span v-if="now.available" class="row-end">
             <button type="button" class="btn sm" :disabled="connecting.busy()" @click="connecting.run()">{{ now.ended ? 'Connect again' : 'Connect' }}</button>

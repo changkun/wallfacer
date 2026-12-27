@@ -102,7 +102,7 @@ it('takes an app of a team, and keeps what was typed when it is refused', async 
   const mine = { ...NOBODY, app: { url: 'https://git.example.com', client_id: 'Iv1.b', name: '' } };
   const put = { is: new Refusal(400, 'The address is wrong.') as unknown };
   const { server } = await open({ ...NOBODY, available: false, app: { url: '', client_id: '', name: 'wallfacer' } }, { 'PUT /api/github/app': () => put.is });
-  expect(text()).toContain('Enter the client ID of one below');
+  expect(text()).toContain('Enter the client ID of an app below');
   expect(document.querySelector('footer')).toBeNull();
   await fill(field('Client ID'), 'Iv1.b');
   await fill(field('Name in its address'), '');

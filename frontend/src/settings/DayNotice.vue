@@ -18,7 +18,7 @@ const change = (part: Partial<Morning>) => emit('change', { ...last.value, ...pa
   <div class="row">
     <span class="row-main">
       <span class="row-title">Your day</span>
-      <span class="row-help">What is on your schedule, what waits for you and what has landed, at a time that you choose.</span>
+      <span class="row-help">What is on your schedule, what waits and what has landed</span>
     </span>
     <AppSwitch class="row-end" :on="!!day.at" label="Your day" hide-label :busy="busy" @change="emit('change', $event ? last : { at: '' })" />
   </div>

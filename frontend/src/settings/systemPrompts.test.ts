@@ -49,7 +49,7 @@ it('saves a changed prompt', async () => {
   await write('Shorter.');
   await press('Save');
   expect(server.sent('PUT /api/system-prompts/commit_message')).toEqual([{ content: 'Shorter.' }]);
-  expect(control('Restore the original…')).toBeTruthy();
+  expect(control('Restore the original')).toBeTruthy();
   expect((control('Save') as HTMLButtonElement).disabled).toBe(true);
 });
 
@@ -84,7 +84,7 @@ it('says what is wrong with a prompt that cannot be used, and keeps the text', a
 
 it('restores the original after asking', async () => {
   const { server } = await open();
-  await press('Restore the original…');
+  await press('Restore the original');
   expect(server.sent('DELETE /api/system-prompts/title')).toEqual([]);
   useDialogStore().accept();
   await settle();

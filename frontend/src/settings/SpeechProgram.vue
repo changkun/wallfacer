@@ -30,12 +30,12 @@ async function choose(path: string) {
   <SettingsCard title="whisper-cli">
     <SpeechPath
       label="Program" :value="program.path" :placeholder="program.found || '/opt/homebrew/bin/whisper-cli'" :save="(path) => save({ program: path })"
-      :help="program.found ? `Found at ${program.found}. Enter a path only to use another one.` : 'It was not found. On a Mac, “brew install whisper.cpp” installs it. If you have it somewhere else, enter its path.'"
+      :help="program.found ? `Found at ${program.found}. Enter a path to use another one.` : 'It was not found. On a Mac, “brew install whisper.cpp” installs it.'"
     />
     <div v-if="program.models.length" class="row">
       <span class="row-main">
         <span class="row-title">Model</span>
-        <span class="row-help">A larger one makes fewer mistakes and takes longer.</span>
+        <span class="row-help">A larger one makes fewer mistakes and takes longer</span>
       </span>
       <AppSelect
         class="row-end" aria-label="Model" placeholder="Choose…" :options="options" :model-value="own ? OTHER : program.model || 'none'"
@@ -44,7 +44,7 @@ async function choose(path: string) {
     </div>
     <SpeechPath
       v-if="own" label="File of the model" :value="isFound ? '' : program.model" placeholder="/…/ggml-large-v3-turbo.bin" :save="(path) => save({ model: path })"
-      help="A file whose name begins with ggml, such as ggml-large-v3-turbo.bin with 1.6 GB. Wallfacer finds the files in ~/.cache/whisper.cpp by itself."
+      help="A ggml file. Those in ~/.cache/whisper.cpp are found by themselves."
     >
       <a class="btn quiet" href="https://huggingface.co/ggerganov/whisper.cpp/tree/main" target="_blank" rel="noopener">Get a model <AppIcon name="external" /></a>
     </SpeechPath>

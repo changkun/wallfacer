@@ -45,15 +45,14 @@ const offersMac = (now: CalendarSettings) => now.mac && !now.accounts.some((a) =
           v-if="offersMac(now)" kind="mac" title="Calendar of this Mac" available label="Connect: Calendar of this Mac" address="/api/calendars/mac" v-bind="CONNECT"
           :connecting="connecting(now, 'mac')" :reload="settings.reload"
         >
-          Everything in Apple’s Calendar, also from iCloud, Google and Exchange. Wallfacer changes only the events that you change here. macOS asks for
-          full access, as it has no smaller permission for reading, and names the program in which Wallfacer was started.
+          Everything in Apple’s Calendar, also from iCloud, Google and Exchange. macOS asks for full access. Only events that you change here are changed.
         </CalendarPermission>
         <CalendarAddress :reload="settings.reload" />
         <CalendarPermission
           kind="google" title="Google account" :available="!!now.google.client_id" label="Connect: Google account" address="/api/calendars/google" v-bind="CONNECT"
           :connecting="connecting(now, 'google')" :reload="settings.reload"
         >
-          {{ now.google.client_id ? 'All calendars of an account at once. At first Wallfacer asks only for the right to read.' : 'All calendars of an account at once. This needs an app of your own at Google; enter its client ID below. For one calendar, its address is less work.' }}
+          {{ now.google.client_id ? 'All calendars of an account, at first only to read' : 'All calendars of an account. It needs an app of your own at Google, below.' }}
         </CalendarPermission>
       </SettingsCard>
 

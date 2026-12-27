@@ -19,14 +19,14 @@ const { env, save } = useEnv();
 
 interface NumberRow { id: keyof EnvConfig; label: string; help: string; min: number; max?: number }
 const LIMITS: NumberRow[] = [
-  { id: 'max_parallel_tasks', label: 'Tasks at the same time', min: 1, help: 'A workspace can have a number of its own.' },
-  { id: 'max_test_parallel_tasks', label: 'Tests at the same time', min: 1, help: 'Counted apart from the tasks. A workspace can have a number of its own.' },
-  { id: 'oversight_interval', label: 'Minutes between summaries', min: 0, max: 120, help: 'How often a running task is summarized. 0: only when it stops.' },
+  { id: 'max_parallel_tasks', label: 'Tasks at the same time', min: 1, help: 'A workspace can have a number of its own' },
+  { id: 'max_test_parallel_tasks', label: 'Tests at the same time', min: 1, help: 'Counted apart from the tasks' },
+  { id: 'oversight_interval', label: 'Minutes between summaries', min: 0, max: 120, help: '0: only when the task stops' },
 ];
 const REVIEW: NumberRow[] = [
-  { id: 'review_forks', label: 'Critics', min: 1, help: 'How many agents look for faults in the change, each on its own.' },
-  { id: 'review_rounds', label: 'Rounds', min: 1, help: 'How often a critic and the agent that defends the change may answer each other.' },
-  { id: 'review_cost_cap', label: 'Tokens for a review', min: 1, help: 'A review that has used this many stops without a result.' },
+  { id: 'review_forks', label: 'Critics', min: 1, help: 'Agents that look for faults in the change' },
+  { id: 'review_rounds', label: 'Rounds', min: 1, help: 'How often a critic and the author may answer each other' },
+  { id: 'review_cost_cap', label: 'Tokens for a review', min: 1, help: 'A review stops there without a result' },
 ];
 const keeping = useAction((on: boolean) => save({ keep_awake: on }), { failed: 'The setting was not saved.' });
 const saveNumber = (row: NumberRow) => (n: number) => save({ [row.id]: n });
@@ -45,7 +45,7 @@ const saveNumber = (row: NumberRow) => (n: number) => save({ [row.id]: n });
         <div class="row">
           <span class="row-main">
             <span class="row-title">Keep it awake</span>
-            <span class="row-help">While Wallfacer runs. The screen can still turn off, and a closed laptop still sleeps.</span>
+            <span class="row-help">While Wallfacer runs. A closed laptop still sleeps.</span>
           </span>
           <AppSwitch class="row-end" :on="value.keep_awake" label="Keep the computer awake" hide-label :busy="keeping.busy()" @change="keeping.run($event)" />
         </div>
@@ -59,7 +59,7 @@ const saveNumber = (row: NumberRow) => (n: number) => save({ [row.id]: n });
     <div class="row">
       <span class="row-main">
         <span class="row-title">System prompts</span>
-        <span class="row-help">What Wallfacer tells its agents, for example how to test a change or write a commit message.</span>
+        <span class="row-help">What Wallfacer tells its agents</span>
       </span>
       <span class="row-end">
         <button type="button" class="btn quiet" aria-label="Edit the system prompts" @click="ui.showSystemPrompts = true">Edit…</button>
@@ -68,11 +68,11 @@ const saveNumber = (row: NumberRow) => (n: number) => save({ [row.id]: n });
   </SettingsCard>
   <SettingsCard v-if="workspace.state" title="Older tasks">
     <BackfillSetting
-      label="Write missing titles" help="For tasks that have none." :path="inWorkspace('/tasks/generate-titles')" total="total_without_title"
+      label="Write missing titles" help="For tasks that have none" :path="inWorkspace('/tasks/generate-titles')" total="total_without_title"
       many="Titles" none="Every task has a title."
     />
     <BackfillSetting
-      label="Write missing summaries" help="For finished tasks that have none." :path="inWorkspace('/tasks/generate-oversight')" total="total_without_oversight"
+      label="Write missing summaries" help="For finished tasks that have none" :path="inWorkspace('/tasks/generate-oversight')" total="total_without_oversight"
       many="Summaries" none="Every finished task has a summary."
     />
   </SettingsCard>

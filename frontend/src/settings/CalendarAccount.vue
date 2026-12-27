@@ -84,7 +84,7 @@ async function choose(what: 'rename' | 'remove') {
     v-if="onlyRead" kind="google" title="Only read" available :address="`${path}/changes`" failed="Nothing has changed."
     button="Allow changes…" :label="`Allow changes: ${account.name}`" :connecting="connecting" :reload="reload"
   >
-    With your permission, events can also be put into your own calendars of “{{ account.name }}” and changed there. Google asks you once more.
+    Lets you add and change events in your own calendars of “{{ account.name }}”. Google asks you once more.
   </CalendarPermission>
 </template>
 

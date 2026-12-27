@@ -17,25 +17,22 @@ const SEND_WITH = [
 </script>
 
 <template>
-  <SettingsCard title="Appearance">
+  <SettingsCard title="Appearance" bare>
     <div class="row">
       <span class="row-main">
         <span class="row-title">Theme</span>
-        <span class="row-help">System: light or dark, as this computer is.</span>
       </span>
       <AppSegments class="row-end" label="Theme" :options="THEMES" :model-value="theme" @update:model-value="prefs.setTheme" />
     </div>
     <fieldset class="row palettes">
       <legend class="palettes__legend">
         <span class="row-title">Colors</span>
-        <span class="row-help">In both the light and the dark theme.</span>
       </legend>
       <div class="palettes__list">
         <label v-for="p in PALETTES" :key="p.name" class="palette" :class="{ on: palette === p.name }">
           <input type="radio" name="palette" :value="p.name" :checked="palette === p.name" @change="prefs.setPalette(p.name)">
           <span class="palette__swatch" aria-hidden="true"><i v-for="c in p.swatches" :key="c" :style="{ background: c }" /></span>
           {{ p.label }}
-          <span v-if="p.name === 'graphite'" class="row-help palette__note">Default</span>
         </label>
       </div>
     </fieldset>
@@ -44,7 +41,7 @@ const SEND_WITH = [
     <div class="row">
       <span class="row-main">
         <span class="row-title">Send a message with</span>
-        <span class="row-help">{{ chat.sendWith === 'enter' ? `Shift+${ENTER}` : ENTER }} begins a new line.</span>
+        <span class="row-help">{{ chat.sendWith === 'enter' ? `Shift+${ENTER}` : ENTER }} begins a new line</span>
       </span>
       <AppSegments v-model="chat.sendWith" class="row-end" label="Send a message with" :options="SEND_WITH" />
     </div>
@@ -110,9 +107,5 @@ const SEND_WITH = [
   overflow: hidden;
   border: 1px solid var(--rule);
   border-radius: 50%;
-}
-.palette__note {
-  margin-left: auto;
-  color: var(--ink-2);
 }
 </style>

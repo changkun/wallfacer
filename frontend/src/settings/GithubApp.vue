@@ -11,9 +11,9 @@ const props = defineProps<{ app: GitHubApp }>();
 const emit = defineEmits<{ saved: [connection: GitHubConnection] }>();
 
 const FIELDS: { id: keyof GitHubApp; label: string; help: string; placeholder: string }[] = [
-  { id: 'client_id', label: 'Client ID', help: 'From the settings of the app on GitHub. The device flow has to be switched on there.', placeholder: 'Iv23…' },
-  { id: 'name', label: 'Name in its address', help: 'What follows /apps/ in the address of the app. It leads to the page where you choose repositories.', placeholder: 'wallfacer' },
-  { id: 'url', label: 'GitHub Enterprise Server', help: 'The address of the server. Leave it empty for github.com.', placeholder: 'https://git.example.com' },
+  { id: 'client_id', label: 'Client ID', help: 'From the settings of the app, with the device flow switched on', placeholder: 'Iv23…' },
+  { id: 'name', label: 'Name in its address', help: 'What follows /apps/ in the address of the app', placeholder: 'wallfacer' },
+  { id: 'url', label: 'GitHub Enterprise Server', help: 'Empty for github.com', placeholder: 'https://git.example.com' },
 ];
 
 const typed = reactive({ ...props.app });
@@ -37,7 +37,7 @@ function discard() {
 <template>
   <SettingsCard title="App on GitHub">
     <div class="row">
-      <span class="row-main"><span class="row-help">Only for an app of your own, or for a GitHub Enterprise Server. Another app needs a new connection.</span></span>
+      <span class="row-main"><span class="row-help">Only for an app of your own, or a GitHub Enterprise Server</span></span>
       <span class="row-end"><a class="btn quiet" :href="form" target="_blank" rel="noopener">Register an app <AppIcon name="external" /></a></span>
     </div>
     <label v-for="f in FIELDS" :key="f.id" class="row row-stacks">

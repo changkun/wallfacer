@@ -15,9 +15,9 @@ const { env, save } = useEnv();
 onActivated(() => readPermission()); // Vue ties the function to the first component that it is given for
 
 const NEEDS = [
-  { id: 'notify_waiting', label: 'Work needs you', help: 'A task waits for you or has failed, or accepted work cannot land.' },
-  { id: 'notify_failing', label: 'A branch fails', help: 'The checks on GitHub begin to fail on a branch that work lands on.' },
-  { id: 'notify_production', label: 'Something is wrong in production', help: 'The released app does not answer, or has a new error. Shipping has the sources that say it.' },
+  { id: 'notify_waiting', label: 'Work needs you', help: 'A task waits or has failed, or accepted work cannot land' },
+  { id: 'notify_failing', label: 'A branch fails', help: 'Its checks on GitHub begin to fail' },
+  { id: 'notify_production', label: 'Something is wrong in production', help: 'The released app does not answer, or has a new error' },
 ] as const;
 
 const saving = useAction(async (change: EnvUpdatePayload, on: boolean) => {
@@ -46,10 +46,10 @@ const asking = useAction(askToNotify, { failed: 'The browser did not ask.' });
     <div class="row">
       <span class="row-main">
         <span class="row-title">This browser</span>
-        <span v-if="mayNotify" class="row-help">Shows notifications while you look at something else.</span>
-        <span v-else-if="notificationsRefused" class="row-help">Does not show notifications of Wallfacer. You can allow them in its settings for this page.</span>
-        <span v-else-if="mayAskToNotify" class="row-help">Has not been allowed to show notifications yet.</span>
-        <span v-else class="row-help">Has no notifications.</span>
+        <span v-if="mayNotify" class="row-help">Shows them while you look at something else</span>
+        <span v-else-if="notificationsRefused" class="row-help">Does not allow them. You can change that in its settings for this page.</span>
+        <span v-else-if="mayAskToNotify" class="row-help">Not allowed yet</span>
+        <span v-else class="row-help">Has no notifications</span>
       </span>
       <span v-if="mayAskToNotify" class="row-end">
         <button type="button" class="btn quiet" :disabled="asking.busy()" @click="asking.run()">Allow…</button>
@@ -58,7 +58,7 @@ const asking = useAction(askToNotify, { failed: 'The browser did not ask.' });
     <div class="row">
       <span class="row-main">
         <span class="row-title">This computer</span>
-        <span class="row-help">Shows them by itself while no browser does, on macOS and Linux.</span>
+        <span class="row-help">Shows them when no browser does, on macOS and Linux</span>
       </span>
     </div>
   </SettingsCard>

@@ -49,7 +49,7 @@ const restore = computed(() => {
           <span class="row-main">
             <span class="row-title">Folder</span>
             <span v-if="now.folder" class="row-help path-line" :title="now.folder">{{ shortPath(now.folder) }}</span>
-            <span class="row-help">Choose one on another disk, or one that a service synchronizes. It is still there when this computer is not.</span>
+            <span class="row-help">Best on another disk, or one that a service synchronizes</span>
           </span>
           <span v-if="now.folder" class="row-end">
             <button type="button" class="btn quiet" :aria-expanded="changing" @click="changing = !changing">{{ changing ? 'Cancel' : 'Change…' }}</button>
@@ -61,7 +61,7 @@ const restore = computed(() => {
         <div class="row">
           <span class="row-main">
             <span class="row-title">Every day</span>
-            <span class="row-help">Once a day while Wallfacer runs. The last seven stay. Those that you make yourself are never deleted.</span>
+            <span class="row-help">The last seven stay. Those that you make yourself are never deleted.</span>
           </span>
           <AppSwitch class="row-end" :on="now.daily" label="Every day" hide-label :disabled="!now.folder" :busy="switching.busy()" @change="switching.run($event)" />
         </div>
@@ -85,19 +85,19 @@ const restore = computed(() => {
         <div class="row">
           <span class="row-main">
             <span class="row-title">In it</span>
-            <span class="row-help">Tasks with what their agents wrote, notes with their sound, chats, your own events, whiteboards, agents, fleets, system prompts and settings.</span>
+            <span class="row-help">Tasks, notes with their sound, chats, your own events, whiteboards, agents and settings</span>
           </span>
         </div>
         <div class="row">
           <span class="row-main">
             <span class="row-title">Not in it</span>
-            <span class="row-help">Keys and sign-ins, your repositories, and the changes of tasks that have not landed.</span>
+            <span class="row-help">Keys and sign-ins, your repositories, and changes of tasks that have not landed</span>
           </span>
         </div>
         <div class="row">
           <span class="row-main">
             <span class="row-title">Put one back</span>
-            <span class="row-help">Stop Wallfacer, then run this in a terminal. What is there now is moved aside and not deleted.</span>
+            <span class="row-help">Stop Wallfacer and run this. What is there now is moved aside.</span>
             <span class="backup-command"><code>{{ restore }}</code><CopyButton :text="restore" label="Copy the command" /></span>
           </span>
         </div>
