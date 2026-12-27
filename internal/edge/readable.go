@@ -13,6 +13,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
+	"latere.ai/x/wallfacer/internal/boardkey"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/teamboard"
@@ -36,9 +37,8 @@ const (
 // as well, because the person can look at the server without having one open here.
 type readable struct {
 	workspaces func(*workspace.Principal) ([]workspace.Workspace, error)
-	// ask asks the host of the repository in a folder, and returns the keys of the boards
-	// that the repository is on, by the IDs of the boards.
-	ask func(ctx context.Context, folder string) (map[string]string, error)
+	// ask asks the host of the repository in a folder for the keys in it. It is boardkey.Find.
+	ask func(ctx context.Context, folder string) (boardkey.Keys, error)
 
 	mu    sync.Mutex
 	asked map[string]reply // by coordinator.RepoKey
@@ -47,8 +47,8 @@ type readable struct {
 
 // A reply is what a host has said about a repository.
 type reply struct {
-	yes  time.Time // when it said last that the person can read it, or zero
-	keys map[string]string
+	yes  time.Time         // when it said last that the person can read it, or zero
+	keys map[string]string // of the boards, by their IDs
 }
 
 func (r reply) counts() bool { return time.Since(r.yes) < yesCounts }
@@ -145,7 +145,7 @@ func (r *readable) askAbout(ctx context.Context, repo string, folders []string) 
 	for _, folder := range folders {
 		keys, err := r.ask(ctx, folder)
 		if err == nil {
-			said = reply{time.Now(), keys}
+			said = reply{time.Now(), keys.Boards}
 			break
 		}
 		logger.Main.InfoContext(ctx, "a host does not let the person read a repository", "repository", repo, "error", err)

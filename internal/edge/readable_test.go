@@ -17,6 +17,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/boardkey"
 	joining "latere.ai/x/wallfacer/internal/joining/client"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
@@ -89,14 +90,14 @@ func TestReadable_FollowsWhatTheHostsSay(t *testing.T) {
 			defer h.mu.Unlock()
 			return slices.Clone(h.list), nil
 		}
-		h.ask = func(_ context.Context, folder string) (map[string]string, error) {
+		h.ask = func(_ context.Context, folder string) (boardkey.Keys, error) {
 			h.mu.Lock()
 			defer h.mu.Unlock()
 			h.questions = append(h.questions, folder)
 			if h.refuse[folder] {
-				return nil, errors.New("repository not found")
+				return boardkey.Keys{}, errors.New("repository not found")
 			}
-			return maps.Clone(h.keys), nil
+			return boardkey.Keys{Boards: maps.Clone(h.keys)}, nil
 		}
 		begun, shared, changes := make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}, 1)
 		ctx, stop := context.WithCancel(t.Context())
@@ -165,11 +166,11 @@ func TestReadable_SaysNothingAboutTheMachine(t *testing.T) {
 		workspaces: func(*workspace.Principal) ([]workspace.Workspace, error) {
 			return []workspace.Workspace{{Folders: []string{app, secret, t.TempDir()}}}, nil
 		},
-		ask: func(_ context.Context, folder string) (map[string]string, error) {
+		ask: func(_ context.Context, folder string) (boardkey.Keys, error) {
 			if folder == secret {
-				return nil, errors.New("repository not found")
+				return boardkey.Keys{}, errors.New("repository not found")
 			}
-			return nil, nil
+			return boardkey.Keys{}, nil
 		},
 	}
 	r.look(t.Context(), false)

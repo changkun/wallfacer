@@ -190,7 +190,7 @@ func putKeys(ctx context.Context, board string, folders map[string]string) (map[
 	for repository, folder := range folders {
 		found, err := boardkey.Find(ctx, folder)
 		if err == nil {
-			keys[repository], err = boardkey.Put(ctx, folder, board, found[board])
+			keys[repository], err = boardkey.Put(ctx, folder, board, found.Boards[board])
 		}
 		if err != nil {
 			return nil, &KeyError{repository, err}
@@ -204,7 +204,7 @@ func putKeys(ctx context.Context, board string, folders map[string]string) (map[
 func removeKeys(ctx context.Context, board string, folders map[string]string) {
 	for repository, folder := range folders {
 		found, err := boardkey.Find(ctx, folder)
-		if key := found[board]; err == nil && key != "" {
+		if key := found.Boards[board]; err == nil && key != "" {
 			err = boardkey.Remove(ctx, folder, board, key)
 		}
 		if err != nil {

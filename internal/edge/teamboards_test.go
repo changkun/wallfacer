@@ -67,8 +67,8 @@ func TestKeysOfABoard(t *testing.T) {
 		t.Fatal(err)
 	}
 	after, err := boardkey.Find(t.Context(), folder)
-	if err != nil || after[id] == before[id] || after[id] == "" {
-		t.Errorf("the key was %s and is %s, %v", before[id], after[id], err)
+	if err != nil || after.Boards[id] == before.Boards[id] || after.Boards[id] == "" {
+		t.Errorf("the key was %s and is %s, %v", before.Boards[id], after.Boards[id], err)
 	}
 	gate.optedIn.Store(false)
 	if _, err := gate.boards().Look(t.Context(), id, 0); err == nil {

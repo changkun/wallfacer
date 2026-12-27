@@ -134,7 +134,7 @@ func (m *mate) proves() {
 	m.t.Helper()
 	found, err := boardkey.Find(m.t.Context(), m.folder)
 	must(m.t, err)
-	_, err = m.at.Show(m.t.Context(), teamboard.Found{Keys: map[string]map[string]string{teamRepo: found}})
+	_, err = m.at.Show(m.t.Context(), teamboard.Found{Keys: map[string]map[string]string{teamRepo: found.Boards}})
 	must(m.t, err)
 	m.news <- struct{}{}
 }
@@ -317,7 +317,7 @@ func TestTeamBoard_ServerFromBefore(t *testing.T) {
 	wantReply(t, o.hers.do(http.MethodGet, "/api/team/boards", ""), http.StatusOK, `{"boards":[]}`)
 	keys, err := boardkey.Find(t.Context(), o.hers.folder)
 	must(t, err)
-	if len(keys) > 0 {
+	if len(keys.Boards) > 0 {
 		t.Errorf("the repository keeps the key of a board that there is not: %v", keys)
 	}
 }
@@ -698,7 +698,7 @@ func TestTeamBoard_Leave(t *testing.T) {
 	if status := bob.Ask(http.MethodGet, "/boards/"+id, nil, nil); status != http.StatusNotFound {
 		t.Errorf("the board that was taken down is answered with %d", status)
 	}
-	if found, err := boardkey.Find(t.Context(), ada.folder); err != nil || len(found) != 0 {
+	if found, err := boardkey.Find(t.Context(), ada.folder); err != nil || len(found.Boards) != 0 {
 		t.Errorf("the repository still has the keys %v, %v", found, err)
 	}
 }

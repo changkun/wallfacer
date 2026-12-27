@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package boardkey keeps the key of a board that a team shares in its repositories,
-// where only those can read it who can read the code.
+// Package boardkey keeps keys in repositories, where only those can read them who can
+// read the code: one for each board that a team shares, and one for the comments on specs.
 //
-// The key is the ID of a commit that has nothing but chance in it. A ref that is no
+// A key is the ID of a commit that has nothing but chance in it. A ref that is no
 // branch names it, so no clone has it, nobody sees it among the branches, and the
 // question which refs there are answers whether the person can read the repository as
 // well.
@@ -23,13 +23,25 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/gitremote"
 )
 
-// prefix is where the refs of all boards are, with the ID of a board behind it.
+// prefix is where the refs of all keys are, with the ID of a board behind it, or comments.
 const prefix = "refs/wallfacer/access/"
 
-// Find returns the keys of the boards that the repository of a folder is on, by the
-// IDs of the boards. It fails unless the host lets the person read the repository.
-func Find(ctx context.Context, folder string) (map[string]string, error) {
-	return gitremote.Refs(ctx, folder, prefix)
+// Keys are those that a repository has.
+type Keys struct {
+	Boards   map[string]string // by the IDs of the boards that the repository is on
+	Comments string            // the present one for the comments, see [Comments], or empty
+}
+
+// Find returns the keys in the repository of a folder. It fails unless the host lets the
+// person read the repository.
+func Find(ctx context.Context, folder string) (Keys, error) {
+	refs, err := gitremote.Refs(ctx, folder, prefix)
+	if err != nil {
+		return Keys{}, err
+	}
+	found := Keys{Boards: refs, Comments: refs[comments]}
+	delete(refs, comments)
+	return found, nil
 }
 
 // Hash is what a server keeps of a key, so that nobody can use what is in its database.
@@ -42,7 +54,7 @@ func Hash(key string) string {
 // was found with, or of none. A host that does not let the person write there answers
 // with a [gitremote.Refused] or another error.
 func Put(ctx context.Context, folder, board, was string) (key string, err error) {
-	if key, err = newKey(ctx, folder); err != nil {
+	if key, err = newKey(ctx, folder, "a board of Wallfacer", ""); err != nil {
 		return "", err
 	}
 	return key, gitremote.Replace(ctx, folder, prefix+board, was, key)
@@ -53,20 +65,26 @@ func Remove(ctx context.Context, folder, board, was string) error {
 	return gitremote.Replace(ctx, folder, prefix+board, was, "")
 }
 
-// newKey writes the commit of a new key. It has the name of nobody.
-func newKey(ctx context.Context, folder string) (string, error) {
+// newKey writes the commit of a new key, for whoever may see something. It has the name of
+// nobody. The commit was is its parent, unless that is empty.
+func newKey(ctx context.Context, folder, something, was string) (string, error) {
 	tree, err := git(ctx, folder, "mktree")
 	if err != nil {
 		return "", err
 	}
-	return git(ctx, folder, "-c", "user.name=Wallfacer", "-c", "user.email=wallfacer@localhost", "commit-tree", tree,
-		"-m", "Whoever can read this can see a board of Wallfacer.\n\n"+rand.Text()+rand.Text())
+	args := []string{"-c", "user.name=Wallfacer", "-c", "user.email=wallfacer@localhost", "commit-tree", tree,
+		"-m", "Whoever can read this can see " + something + ".\n\n" + rand.Text() + rand.Text()}
+	if was != "" {
+		args = append(args, "-p", was)
+	}
+	return git(ctx, folder, args...)
 }
 
+// git leaves out what git says about a failure, because it can name a key.
 func git(ctx context.Context, folder string, args ...string) (string, error) {
 	out, err := cmdexec.Git(folder, args...).WithContext(ctx).Output()
 	if err != nil {
-		return "", fmt.Errorf("make a key in %s: %w", folder, err)
+		return "", fmt.Errorf("work on a key in %s: %w", folder, err)
 	}
 	return strings.TrimSpace(out), nil
 }

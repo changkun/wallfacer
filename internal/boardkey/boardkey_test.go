@@ -42,7 +42,7 @@ func TestAKeyIsReadByWhoCanReadTheRepository(t *testing.T) {
 	}
 	is := func(want map[string]string) {
 		t.Helper()
-		if keys, err := boardkey.Find(ctx, bo); err != nil || !maps.Equal(keys, want) {
+		if keys, err := boardkey.Find(ctx, bo); err != nil || !maps.Equal(keys.Boards, want) || keys.Comments != "" {
 			t.Fatalf("keys = %v, %v, want %v", keys, err, want)
 		}
 	}

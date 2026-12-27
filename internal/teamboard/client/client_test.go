@@ -41,7 +41,7 @@ func found(t *testing.T, folder string) teamboard.Found {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return teamboard.Found{Keys: map[string]map[string]string{coordinator.RepoKey(folder): keys}}
+	return teamboard.Found{Keys: map[string]map[string]string{coordinator.RepoKey(folder): keys.Boards}}
 }
 
 func must[T any](v T, err error) func(*testing.T) T {
