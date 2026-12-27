@@ -308,6 +308,9 @@ func (d *Directory) RemoveMember(ctx context.Context, by, slug, person string) e
 		if err := t.removeInvitations(ctx, person, place.ID); err != nil {
 			return err
 		}
+		if err := t.removeAccounts(ctx, place.ID, func(a account) bool { return a.Person == person }); err != nil {
+			return err
+		}
 		return memberships.Remove(ctx, t, "id", m.ID)
 	})
 }

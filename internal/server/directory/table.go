@@ -21,6 +21,7 @@ var (
 	joins         = tables.Table[join]{Name: "edge_joins"}
 	practices     = tables.Table[practice]{Name: "organization_shipping"}
 	requirements  = tables.Table[requirement]{Name: "organization_rules"}
+	accounts      = tables.Table[account]{Name: "member_spending"}
 )
 
 // A tx is what a view or a change of the directory works with.

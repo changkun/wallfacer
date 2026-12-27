@@ -117,10 +117,48 @@ func (s *Server) giveRules(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, err, failTokenInvalid)
 		return
 	}
+	elsewhere, err := s.dir.Spend(r.Context(), e, *says)
+	if err != nil {
+		refuse(w, r, err, failTokenInvalid)
+		return
+	}
 	given, err := s.dir.Rules(r.Context(), e.Person.ID, e.Org.Slug)
 	if err != nil {
 		refuse(w, r, err, failTokenInvalid)
 		return
 	}
+	given.Elsewhere = elsewhere
 	httpjson.Write(w, http.StatusOK, given)
+}
+
+// OrganizationSpending is what the members of an organization have spent on work in its
+// repositories, as far as their computers say it.
+//
+//ts:export
+type OrganizationSpending struct {
+	Month   string           `json:"month"`   // which it is now, in UTC
+	Members []MemberSpending `json:"members"` // all for an owner, and only themselves for others
+}
+
+// MemberSpending is one amount for each month, and nothing of what it was spent on: an owner
+// may be without access to the code.
+//
+//ts:export
+type MemberSpending struct {
+	ID     string           `json:"id"`
+	Name   string           `json:"name"`
+	Months []rules.Spending `json:"months"` // the newest first
+}
+
+func (s *Server) showSpending(w http.ResponseWriter, r *http.Request, who directory.Person) {
+	spenders, err := s.dir.Spenders(r.Context(), who.ID, r.PathValue("org"))
+	if err != nil {
+		refuse(w, r, err, failNotFound)
+		return
+	}
+	answer := OrganizationSpending{Month: rules.Month(time.Now()), Members: []MemberSpending{}}
+	for _, m := range spenders {
+		answer.Members = append(answer.Members, MemberSpending{ID: m.Person.ID, Name: m.Person.Name, Months: m.Months})
+	}
+	httpjson.Write(w, http.StatusOK, answer)
 }

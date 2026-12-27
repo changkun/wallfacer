@@ -6,6 +6,7 @@ package server
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"latere.ai/x/wallfacer/internal/rules"
 	"latere.ai/x/wallfacer/internal/server/directory"
@@ -60,6 +61,41 @@ func TestRules_ReachEachComputer(t *testing.T) {
 	carols.says(carol.me().ID, "mine")
 	hers.ask("DELETE", "/api/edge", nil).ok()
 	hers.ask("PUT", "/api/edge/rules", rules.Report{}).refused(http.StatusUnauthorized, "edge_token_invalid")
+}
+
+// TestSpending_IsToldToOwners and to the member that it is about, and each computer learns
+// what was spent on the others.
+func TestSpending_IsToldToOwners(t *testing.T) {
+	w := newWorld(t)
+	ada, bob, org := w.found(t)
+	laptop, studio := w.join(t, bob, org), w.join(t, bob, org)
+	says := func(c *edge, ledger string, usd float64) rules.Given {
+		t.Helper()
+		return read[rules.Given](c.ask("PUT", "/api/edge/rules", rules.Report{
+			Version: "v0.9.0", Ledger: ledger, Spent: []rules.Spending{{Month: rules.Month(time.Now()), USD: usd, Tokens: 10}},
+		}))
+	}
+	if given := says(laptop, "l1", 2.5); given.Elsewhere.USD != 0 || given.ID == "" {
+		t.Errorf("the first computer is given %+v", given)
+	}
+	if given := says(studio, "l2", 1); given.Elsewhere.USD != 2.5 || given.Elsewhere.Month != rules.Month(time.Now()) {
+		t.Errorf("the second computer is given %+v", given)
+	}
+	at := "/api/o/" + org
+	page := func(b *browser) OrganizationSpending {
+		return read[OrganizationSpending](b.ask("GET", at+"/spending", nil))
+	}
+	if got := page(ada); got.Month != rules.Month(time.Now()) || len(got.Members) != 1 || got.Members[0].Name != "bob" || got.Members[0].Months[0].USD != 3.5 {
+		t.Errorf("an owner reads %+v", got)
+	}
+	bob.ask("PATCH", at+"/members/"+bob.me().ID, RolePatch{Role: directory.Owner}).refused(http.StatusForbidden, "owner_required")
+	if got := page(bob); len(got.Members) != 1 || got.Members[0].ID != bob.me().ID {
+		t.Errorf("the member reads %+v", got)
+	}
+	ada.ask("PUT", at+"/rules", RulesChange{Rules: rules.Rules{SpendingHidden: true}}).ok()
+	if got := page(ada); len(got.Members) != 0 {
+		t.Errorf("once nobody is to be told, an owner reads %+v", got)
+	}
 }
 
 func TestRules_WhatIsRefused(t *testing.T) {

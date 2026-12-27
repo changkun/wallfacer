@@ -323,6 +323,8 @@ export interface BoardRules {
   lands: Record<string, ShippingLand> | null;
   /** Idle has the switches of the automation that do nothing, also when they are on. */
   idle: string[] | null;
+  /** Spent is what the person has spent this month under the rules, in US dollars. */
+  spent: number;
 }
 
 /** A Task is what the card of a task says. */
@@ -1298,6 +1300,17 @@ export interface LookFirst {
 }
 
 /**
+ * MemberSpending is one amount for each month, and nothing of what it was spent on: an owner
+ * may be without access to the code.
+ */
+export interface MemberSpending {
+  id: string;
+  name: string;
+  /** the newest first */
+  months: Spending[] | null;
+}
+
+/**
  * A Merge is one time that work of a task has landed. It is never changed once it
  * is stored.
  */
@@ -1667,6 +1680,17 @@ export interface OrganizationRules {
 export interface OrganizationShipping {
   /** null while no owner has said it */
   shipping: Shipping | null;
+}
+
+/**
+ * OrganizationSpending is what the members of an organization have spent on work in its
+ * repositories, as far as their computers say it.
+ */
+export interface OrganizationSpending {
+  /** which it is now, in UTC */
+  month: string;
+  /** all for an owner, and only themselves for others */
+  members: MemberSpending[] | null;
 }
 
 export interface OrganizationSwitch {
@@ -3158,6 +3182,17 @@ export interface SpeechSettings {
   service: SpeechService;
   /** Problem is why nothing can be written down as it is chosen now. */
   problem?: SpeechProblem;
+}
+
+/** Spending is what the agents of a member have used in a month under the rules. */
+export interface Spending {
+  /** of UTC, as in 2026-12 */
+  month: string;
+  /** as far as the agents say it */
+  usd: number;
+  tokens: number;
+  /** Unpriced are those of the tokens whose agents have not said what they cost. */
+  unpriced: number;
 }
 
 /** statusAnswer says in a word what a request set off. */

@@ -120,6 +120,7 @@ func (s *Server) routes() map[string]http.HandlerFunc {
 		"PUT /api/o/{org}/shipping":            s.person(s.changeShipping),
 		"GET /api/o/{org}/rules":               s.person(s.showRules),
 		"PUT /api/o/{org}/rules":               s.person(s.changeRules),
+		"GET /api/o/{org}/spending":            s.person(s.showSpending),
 		"GET /api/o/{org}/invitations":         s.person(s.listInvitations),
 		"POST /api/o/{org}/invitations":        s.person(s.invite),
 		"DELETE /api/o/{org}/invitations/{id}": s.person(s.withdrawInvitation),

@@ -33,7 +33,7 @@ func (d *Directory) Rules(ctx context.Context, by, slug string) (given rules.Giv
 		if err != nil {
 			return err
 		}
-		given = rules.Given{Organization: place.Name, Owner: place.Role == Owner}
+		given = rules.Given{ID: place.ID, Organization: place.Name, Owner: place.Role == Owner}
 		given.Number, given.Rules, err = t.rulesOf(ctx, place.ID)
 		return err
 	})
@@ -56,7 +56,8 @@ func (t tx) rulesOf(ctx context.Context, org string) (number int64, r rules.Rule
 }
 
 // SetRules says what an organization requires. It takes the number of the rules that the
-// owner has changed, and is ErrRulesChanged when there are others by now.
+// owner has changed, and is ErrRulesChanged when there are others by now. When nobody is to
+// be told what members spend, what was told is gone.
 func (d *Directory) SetRules(ctx context.Context, by, slug string, number int64, r rules.Rules) error {
 	r, err := r.Tidy()
 	if err != nil {
@@ -77,6 +78,11 @@ func (d *Directory) SetRules(ctx context.Context, by, slug string, number int64,
 		}
 		if have != number {
 			return ErrRulesChanged
+		}
+		if r.SpendingHidden {
+			if err := accounts.Remove(ctx, t, "org", o.ID); err != nil {
+				return err
+			}
 		}
 		return requirements.Put(ctx, t, requirement{ID: o.ID, Number: number + 1, Rules: string(text)})
 	})

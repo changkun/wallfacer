@@ -27,6 +27,7 @@ type scene struct {
 	session, link, invitation string
 	identity, computer, token string
 	code, confirmed           string // of computers that wait
+	edge                      Edge   // of the token, whose person has spent something
 }
 
 func newScene(ctx context.Context, t *testing.T) *scene {
@@ -74,6 +75,10 @@ func newScene(ctx context.Context, t *testing.T) *scene {
 		s.token, _, err = s.FetchToken(ctx, connect(p.ID))
 		check(err)
 	}
+	s.edge, err = s.Edge(ctx, s.token)
+	check(err)
+	_, err = s.Spend(ctx, s.edge, rules.Report{Ledger: "l1", Spent: []rules.Spending{{Month: rules.Month(time.Now()), USD: 1}}})
+	check(err)
 	mine, err := s.Edges(ctx, s.ada.ID)
 	check(err)
 	s.computer = mine[0].ID
@@ -120,8 +125,13 @@ func TestTheStorageGoesAway(t *testing.T) {
 		},
 		"Rules": func(ctx context.Context, s *scene) error { _, err := s.Rules(ctx, s.bob.ID, s.org); return err },
 		"SetRules": func(ctx context.Context, s *scene) error {
-			return s.SetRules(ctx, s.ada.ID, s.org, 0, rules.Rules{Land: rules.ByPull})
+			return s.SetRules(ctx, s.ada.ID, s.org, 0, rules.Rules{Land: rules.ByPull, SpendingHidden: true})
 		},
+		"Spend": func(ctx context.Context, s *scene) error {
+			_, err := s.Spend(ctx, s.edge, rules.Report{Ledger: "l2", Spent: []rules.Spending{{Month: rules.Month(time.Now()), USD: 2}}})
+			return err
+		},
+		"Spenders":  func(ctx context.Context, s *scene) error { _, err := s.Spenders(ctx, s.ada.ID, s.org); return err },
 		"Computers": func(ctx context.Context, s *scene) error { _, err := s.Computers(ctx, s.ada.ID, s.org); return err },
 		"Report": func(ctx context.Context, s *scene) error {
 			return s.Report(ctx, Edge{ID: s.computer}, rules.Report{Number: 1, Version: "v0.9.0"})
