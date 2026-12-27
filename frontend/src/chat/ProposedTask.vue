@@ -7,6 +7,7 @@ import { api } from '../api/client';
 import type { Task } from '../api/types';
 import { TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
+import type { Inside } from '../lib/paths';
 import { inWorkspace } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useTaskActions } from '../task/actions';
@@ -23,7 +24,10 @@ const props = defineProps<{
   made?: Task;
   /** Whether that is known. */
   known: boolean;
+  /** The folders whose files it names. */
+  folders: string[];
 }>();
+const emit = defineEmits<{ open: [file: Inside, line: number] }>();
 const tasks = useTaskStore();
 const { run } = useTaskActions();
 
@@ -53,10 +57,10 @@ const status = computed(() => props.made && TASK_STATUS[props.made.status]);
         <span class="proposed__title">{{ task.title }}</span>
         <span class="proposed__do">
           <button type="button" class="btn quiet" :disabled="!known || making.busy()" @click.prevent="making.run(false)">Add to the board</button>
-          <button type="button" class="btn sm" :disabled="!known || making.busy()" @click.prevent="making.run(true)">Start</button>
+          <button type="button" class="btn sm ghost" :disabled="!known || making.busy()" @click.prevent="making.run(true)">Start</button>
         </span>
       </summary>
-      <MarkdownText class="proposed__text" :text="task.text" />
+      <MarkdownText class="proposed__text" :text="task.text" :folders="folders" @open="(file, line) => emit('open', file, line)" />
     </details>
   </div>
 </template>
@@ -67,6 +71,16 @@ const status = computed(() => props.made && TASK_STATUS[props.made.status]);
   border-radius: var(--r-lg);
   background: var(--bg-card);
 }
+/* Several in a row are one list. */
+.proposed:has(+ .proposed) {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+.proposed + .proposed {
+  margin-top: calc(-1px - var(--answer-gap));
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
 .proposed__line {
   display: flex;
   flex-wrap: wrap;
@@ -75,7 +89,7 @@ const status = computed(() => props.made && TASK_STATUS[props.made.status]);
   box-sizing: border-box;
   min-height: 44px;
   padding: 6px 8px 6px 12px;
-  border-radius: var(--r-lg);
+  border-radius: inherit;
   font-size: var(--fs-base);
   color: var(--ink);
   list-style: none;
@@ -97,6 +111,9 @@ const status = computed(() => props.made && TASK_STATUS[props.made.status]);
   min-width: 0;
   font-weight: var(--fw-medium);
   overflow-wrap: anywhere;
+}
+.proposed > details {
+  border-radius: inherit;
 }
 .proposed__state {
   flex: none;

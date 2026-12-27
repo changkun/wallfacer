@@ -94,7 +94,7 @@ function openFile(file: Inside, line?: number) {
 
     <template v-for="(part, i) in parts" :key="i">
       <MarkdownText v-if="part.kind === 'text'" class="answer__text" :text="part.text" :folders="workspace.folders" @open="openFile" />
-      <ProposedTask v-else-if="part.kind === 'task'" :chat="chat" :task="part.task" :made="proposed.made.value.get(part.task.id)" :known="!!proposed.loading.data.value" />
+      <ProposedTask v-else-if="part.kind === 'task'" :chat="chat" :task="part.task" :made="proposed.made.value.get(part.task.id)" :known="!!proposed.loading.data.value" :folders="workspace.folders" @open="openFile" />
       <p v-else class="answer__line"><AppIcon name="spinner" :size="13" /> Writing a task…</p>
     </template>
     <p v-if="!turn.answer && !live && !problem && !cut" class="answer__line">The agent ended without an answer.</p>
@@ -121,9 +121,10 @@ function openFile(file: Inside, line?: number) {
 
 <style scoped>
 .answer {
+  --answer-gap: 8px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--answer-gap);
   min-width: 0;
 }
 .answer--undone > .answer__text {
