@@ -346,6 +346,24 @@ type NoteData struct {
 	Wrong       string // optional; what was wrong with the last answer
 }
 
+// PullData holds template variables for the review of a pull request.
+type PullData struct {
+	Mark                string // as in NoteData
+	Title, Author, Text string
+	Rules               string     // optional; those of the repository for changes
+	Files               []PullPart // the change to each file
+	Left                []string   // the files whose change is only named
+	Parts               []PullPart // what the agent has asked for
+	Findings            []PullPart // for the check; the name is the place and the title
+	Last                bool       // nothing more can be asked for
+	Wrong               string     // as in NoteData
+
+	MostWishes, MostLines, MostFindings int
+}
+
+// PullPart is a text of the repository with what it is.
+type PullPart struct{ Name, Text string }
+
 // BriefData holds template variables for the brief about an event.
 type BriefData struct {
 	Mark   string // as in NoteData
@@ -391,6 +409,12 @@ func (m *Manager) DriftAssessment(d DriftData) string { return m.render("drift.t
 
 // Note renders the prompt that has a note written up.
 func (m *Manager) Note(d NoteData) string { return m.render("note.tmpl", d) }
+
+// PullReview renders the prompt that has a pull request reviewed.
+func (m *Manager) PullReview(d PullData) string { return m.render("pull_review.tmpl", d) }
+
+// PullCheck renders the prompt that has the findings of a review checked.
+func (m *Manager) PullCheck(d PullData) string { return m.render("pull_check.tmpl", d) }
 
 // Brief renders the prompt that has a brief about an event written.
 func (m *Manager) Brief(d BriefData) string { return m.render("brief.tmpl", d) }

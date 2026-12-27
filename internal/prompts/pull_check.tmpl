@@ -1,0 +1,13 @@
+Somebody has reviewed a pull request and says that it has the faults which are listed in the data. A person will post them in their own name. Find out for each whether it is true, so that no wrong one is posted.
+
+{{template "pull_asks" .}}
+
+When you know enough, answer with one JSON object and nothing else, without a code fence:
+
+{"verdicts": [{"finding": 1, "why": "retry.go:31 returns before the loop when the job is cancelled.", "holds": false}]}
+
+- One verdict for each fault, by its number.
+- Look for what speaks against it: a check on the way, a caller that never does this, a type that rules it out, a line that was read wrongly. Ask for the code that you have not seen.
+- why: the one place in the code that decides it, in a sentence.
+- holds: true when you have followed it through the code and it happens as it is told, because of this change. false when something prevents it, when it was so before the change, when it is a matter of taste, or when you cannot show it.
+{{template "pull_rest" .}}
