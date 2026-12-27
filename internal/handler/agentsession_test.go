@@ -361,10 +361,6 @@ func TestGetAgentCommands(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &cmds, jsonopt.Read); err != nil {
 		t.Fatalf("json decode: %v", err)
 	}
-	if len(cmds) != 12 {
-		t.Fatalf("expected 12 commands, got %d", len(cmds))
-	}
-
 	names := make(map[string]bool)
 	for _, c := range cmds {
 		names[c.Name] = true
@@ -378,6 +374,7 @@ func TestGetAgentCommands(t *testing.T) {
 	for _, want := range []string{
 		"summarize", "create", "validate", "impact", "status",
 		"break-down", "review-breakdown", "dispatch", "review-impl", "diff", "wrapup",
+		"explain", "find-bug", "next", "review", "begin",
 	} {
 		if !names[want] {
 			t.Errorf("missing command %q", want)
