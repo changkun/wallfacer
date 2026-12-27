@@ -80,6 +80,8 @@ func (f Folder) Record(id string, call bool) (_ Note, recording string, _ error)
 		switch {
 		case n.Broken:
 			return ErrRecord // else there would be sound that no note says it has
+		case n.IsCopy():
+			return ErrNotYours
 		case n.Sound.State == Recording:
 			return ErrRecording
 		}

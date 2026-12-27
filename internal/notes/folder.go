@@ -71,6 +71,8 @@ type New struct {
 	People     []string
 	Event      *calendar.Event
 	Transcript []Line
+
+	shared *Sharing
 }
 
 // Create makes a note.
@@ -98,7 +100,7 @@ func (f Folder) create(n New) (Note, error) {
 
 // begin writes the files of a new note.
 func (f Folder) begin(id string, n New) error {
-	record := Record{At: n.At.Truncate(time.Second), Project: n.Project, People: withPeople(nil, n.People...), Event: n.Event, Proposals: []Proposal{}}
+	record := Record{At: n.At.Truncate(time.Second), Project: n.Project, People: withPeople(nil, n.People...), Event: n.Event, Proposals: []Proposal{}, Shared: n.shared}
 	if err := f.addLines(id, &record, n.Transcript); err != nil {
 		return err
 	}
@@ -199,13 +201,21 @@ func (f Folder) MoveToProject(id, to string) error {
 	return err
 }
 
-// Delete removes a note with all of its files.
+// Delete removes a note with all of its files. A copy goes when it is not shared any more.
 func (f Folder) Delete(id string) error {
 	changing.Lock()
 	defer changing.Unlock()
-	if !f.has(id) {
-		return ErrNotFound
+	n, err := f.read(id)
+	if err != nil {
+		return err
 	}
+	if n.IsCopy() {
+		return ErrNotYours
+	}
+	return f.remove(id)
+}
+
+func (f Folder) remove(id string) error {
 	if err := os.RemoveAll(filepath.Join(f.dir, id)); err != nil {
 		return fmt.Errorf("delete the note %s: %w", id, err)
 	}
@@ -225,6 +235,7 @@ func (f Folder) change(id string, fn func(*Note) error) (Note, error) {
 	if err := fn(&n); err != nil {
 		return n, err
 	}
+	n.compare()
 	return n, f.writeRecord(id, n.Record)
 }
 
@@ -282,9 +293,13 @@ func (f Folder) read(id string) (Note, error) {
 		n.Record, n.Broken = Record{}, true
 	}
 	n.complete()
+	if n.Shared != nil && !f.has(n.Shared.Kept) {
+		n.Shared.Kept = "" // the person has deleted it
+	}
 	if n.At.IsZero() {
 		n.At = f.dateOf(id)
 	}
+	n.compare()
 	info, err := os.Stat(filepath.Join(f.dir, id, transcriptFile))
 	n.Transcript = err == nil && info.Size() > 0
 	return n, nil

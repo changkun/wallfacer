@@ -32,6 +32,9 @@ func (f Folder) AddTranscript(id string, lines []Line) (Note, error) {
 	if err != nil {
 		return Note{}, err
 	}
+	if n.IsCopy() {
+		return Note{}, ErrNotYours
+	}
 	if err := f.addLines(id, &n.Record, lines); err != nil {
 		return Note{}, err
 	}

@@ -37,6 +37,8 @@ const longestPart = 100_000
 func (f Folder) Begin(id string) (Note, error) {
 	return f.change(id, func(n *Note) error {
 		switch {
+		case n.IsCopy():
+			return ErrNotYours
 		case n.WriteUp.State == Writing:
 			return ErrWriting
 		case n.WriteUp.State == Written:

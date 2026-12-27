@@ -24,6 +24,8 @@ type Note struct {
 	Transcript bool `json:"transcript"`
 	// Broken is a note.json that cannot be read. What it has is missing here.
 	Broken bool `json:"broken,omitzero"`
+	// Sent is whether everybody on the board that it is shared on has what it says now.
+	Sent bool `json:"sent,omitzero"`
 	Record
 }
 
@@ -38,6 +40,7 @@ type Record struct {
 	WriteUp   WriteUp         `json:"write_up"`
 	Sound     Sound           `json:"sound,omitzero"`
 	Proposals []Proposal      `json:"proposals"`
+	Shared    *Sharing        `json:"shared,omitzero"` // nil for one that is on no board
 }
 
 // complete gives the lists that are missing in a file that somebody wrote by hand.
