@@ -28,6 +28,9 @@ func TestStorage_SaysWhyNothingIsKept(t *testing.T) {
 			if err != nil || kept.comments == nil {
 				t.Fatalf("no store: %v", err)
 			}
+			if kept.turns != nil {
+				t.Error("it waits for others, who cannot know what is in its memory")
+			}
 			for _, want := range []string{"level=ERROR", "in memory", tc.cause} {
 				if !strings.Contains(log.String(), want) {
 					t.Errorf("log lacks %q: %s", want, &log)
@@ -66,6 +69,20 @@ func TestStorage_KeepsPeopleInTheDatabase(t *testing.T) {
 	defer after.close()
 	if who, err := after.people.Session(t.Context(), secret); err != nil || who.Name != "Ada" {
 		t.Errorf("after a restart the session is that of %+v, %v", who, err)
+	}
+}
+
+// The computers that only pass comments on are in the memory of one process, too.
+func TestStorage_TakesTurnsWithoutASignIn(t *testing.T) {
+	t.Setenv("WALLFACER_DATABASE_URL", postgrestest.URL(t))
+	t.Setenv("WALLFACER_DATABASE_POOL_URL", "")
+	kept, err := openStorage(t.Context(), slog.New(slog.DiscardHandler), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer kept.close()
+	if kept.turns == nil {
+		t.Error("two processes would serve at one database")
 	}
 }
 
