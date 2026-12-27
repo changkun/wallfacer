@@ -5,9 +5,8 @@ import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { BoardTask } from '../api/types';
 import { COLUMN_OF, SINCE } from '../board/columns';
-import { orderTags } from '../board/tagBadge';
+import { cardTags } from '../board/tagBadge';
 import { ago, dateTime, plural } from '../lib/format';
-import { hueOf } from '../lib/hue';
 import { TASK_STATUS } from '../lib/labels';
 import { useNow } from '../lib/useNow';
 import type { Note } from '../task/notes';
@@ -56,7 +55,7 @@ const notes = computed<Note[]>(() => {
     ...written.value,
   ];
 });
-const tags = computed(() => orderTags(props.task.tags));
+const tags = computed(() => cardTags(props.task.tags));
 const offered = computed(() => {
   const allowed = stepsOf(view.value, props.task);
   return (['take', 'decline'] satisfies SentStep[]).filter((s) => allowed.includes(s));
@@ -74,9 +73,9 @@ const offered = computed(() => {
         <a v-for="address in task.pulls" :key="address" class="task-card__inline" :href="address" target="_blank" rel="noopener noreferrer" :title="address">{{ pullName(address) }}</a>
       </li>
     </TaskNotes>
-    <ul v-if="tags.length" class="task-card__tags">
-      <li v-for="t in tags" :key="t.rawTag"><span class="task-card__tag" :class="t.tone && `task-card__tag--${t.tone}`"><i v-if="t.kind === 'label'" :style="{ background: hueOf(t.rawTag) }" />{{ t.label }}</span></li>
-    </ul>
+    <div v-if="tags.length" class="task-card__foot">
+      <span v-for="t in tags" :key="t.rawTag" class="task-card__tag" :class="t.tone && `task-card__tag--${t.tone}`">{{ t.label }}</span>
+    </div>
     <div class="task-card__foot team-card__foot">
       <span v-if="owner" class="team-card__person"><PersonMark :name="owner.name" :picture="owner.picture" :size="14" /> <span>{{ titleOf(view, owner.id) }}</span></span>
       <span v-else class="team-card__person">Nobody has it</span>
@@ -110,8 +109,5 @@ const offered = computed(() => {
 .team-card__from {
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.task-card__tag {
-  cursor: inherit;
 }
 </style>

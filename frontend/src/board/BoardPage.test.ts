@@ -31,7 +31,7 @@ describe('the board', () => {
   it('waits for the list, and says when it cannot be loaded', async () => {
     serve({});
     await show(Page, { pinia });
-    expect(says()).toContain('Loading…');
+    expect(document.querySelector('[role="status"][aria-label="Loading"]')).toBeTruthy();
     expect(says()).not.toContain('What do you want to work on?');
     useTaskStore().error = 'No connection.';
     await settle();

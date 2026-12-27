@@ -30,17 +30,14 @@ const restoring = useAction(async (task: TaskRecord) => {
 </script>
 
 <template>
-  <AppDialog :open="open" title="Trash" description="Deleted tasks, which you can put back on the board." size="wide" @close="emit('close')">
+  <AppDialog :open="open" title="Trash" size="wide" @close="emit('close')">
     <LoadState :of="deleted" failed="The trash could not be loaded." :is-empty="(list) => !list.length">
       <template #default="{ value }">
         <ul class="card rows trash">
           <li v-for="task in value" :key="task.id" class="row">
             <div class="row-main">
               <span class="row-title" :title="taskName(task)">{{ taskName(task) }}</span>
-              <span class="row-meta">
-                <span :title="dateTime(task.deleted_at, now)">Deleted {{ ago(task.deleted_at, now) }}</span>
-                <template v-if="task.purge_at"> · <span :title="dateTime(task.purge_at, now)">gone for good {{ until(task.purge_at, now) }}</span></template>
-              </span>
+              <span class="row-meta" :title="`Deleted ${dateTime(task.deleted_at, now)}`">{{ task.purge_at ? `Gone for good ${until(task.purge_at, now)}` : `Deleted ${ago(task.deleted_at, now)}` }}</span>
             </div>
             <div class="row-end">
               <button type="button" class="btn quiet" :aria-label="`Restore “${taskName(task)}”`" :disabled="restoring.busy(task.id)" @click="restoring.run(task)">Restore</button>

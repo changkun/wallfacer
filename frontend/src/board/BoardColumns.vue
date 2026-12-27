@@ -46,9 +46,7 @@ const SORTS: { value: BacklogSortMode; label: string; hint?: string }[] = [
   { value: 'manual', label: 'By hand', hint: 'Drag the tasks into order' },
   { value: 'impact', label: 'By impact', hint: 'The highest “impact” tag first' },
 ];
-// By impact, the place of a card says nothing about when it is started.
 const byHand = computed(() => board.sort === 'manual');
-const ranks = computed(() => new Map(columns.value.backlog.all.map((t, i) => [t.id, i + 1])));
 
 const limit = computed(() => workspace.state?.parallel_limit ?? 0);
 
@@ -78,8 +76,7 @@ const done = computed(() => columns.value.done.shown.flatMap((c) => c.task ?? []
 const spent = computed(() => {
   const sum = (of: (usage: TaskUsage) => number) => done.value.reduce((n, t) => n + of(t.usage), 0);
   const total = sum((u) => u.cost_usd);
-  if (!total) return null;
-  return { text: cost(total), title: `${plural(done.value.length, 'task')}: ${count(sum(inputTokens))} tokens in, ${count(sum((u) => u.output_tokens))} out` };
+  return total ? `${cost(total)}: ${count(sum(inputTokens))} tokens in, ${count(sum((u) => u.output_tokens))} out` : undefined;
 });
 const archiving = useAction(
   async () => (await api<TasksArchived>('POST', inWorkspace('/tasks/archive-done'), { ids: done.value.map((t) => t.id) })).archived ?? [],
@@ -114,7 +111,7 @@ const archiving = useAction(
         <template #item="{ element }">
           <TeamCard v-if="element.team" :board="team.board!" :task="element.team" />
           <RoutineCard v-else-if="element.task.kind === 'routine'" :task="element.task" />
-          <TaskCard v-else :task="element.task" :rank="byHand ? ranks.get(element.id) : undefined" :behind="behindOf(element.id)" :look="lookOf(element.id)" :pull="pullOf(element.id)" />
+          <TaskCard v-else :task="element.task" :behind="behindOf(element.id)" :look="lookOf(element.id)" :pull="pullOf(element.id)" />
         </template>
       </draggable>
     </BoardColumn>
@@ -141,9 +138,8 @@ const archiving = useAction(
       </template>
     </BoardColumn>
 
-    <BoardColumn id="done" :name="COLUMNS.done" :column="columns.done" :filtered="board.filtered" empty="Nothing is finished yet.">
+    <BoardColumn id="done" :name="COLUMNS.done" :column="columns.done" :filtered="board.filtered" empty="Nothing is finished yet." :about="spent">
       <template #controls>
-        <span v-if="spent" :title="spent.title">{{ spent.text }}</span>
         <button
           v-if="done.length" type="button" class="btn quiet" :disabled="archiving.busy()"
           :title="board.filtered ? 'Take the tasks shown here off the board' : 'Take all finished tasks off the board'" @click="archiving.run()"

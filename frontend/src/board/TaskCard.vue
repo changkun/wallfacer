@@ -9,7 +9,6 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { Task } from '../api/types';
 import type { LookFile } from '../api/types.gen';
-import { modelName, modelOfTask } from '../models/models';
 import { ago, cost, dateTime, plural } from '../lib/format';
 import { standing, waitsForHost } from '../landing/line';
 import { taskLink } from '../lib/links';
@@ -17,11 +16,10 @@ import { plainText } from '../lib/plainText';
 import { useNow } from '../lib/useNow';
 import { leastOf, standingOf, usePreviews } from '../preview/previews';
 import { useRulesStore } from '../rules/rules';
-import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
-import { STEPS, TASK_ACTIONS, mainActionFor, useTaskActions, type TaskAction } from '../task/actions';
+import { STEPS, TASK_ACTIONS, mainActionFor, menuOf, useTaskActions, type TaskAction } from '../task/actions';
 import { usedOf } from '../task/budget';
 import { taskName, useDependencies } from '../task/dependencies';
 import type { TaskPull } from '../shipping/state';
@@ -32,19 +30,16 @@ import { notesOf } from '../task/notes';
 import { takenBackBy } from '../task/takeBack';
 import TaskNotes from '../task/TaskNotes.vue';
 import AppIcon from '../ui/AppIcon.vue';
-import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
+import AppMenu from '../ui/AppMenu.vue';
 import MarkedText from '../ui/MarkedText.vue';
 import { matches, type ShortcutId } from '../ui/shortcuts';
 import { useBoardStore } from './board';
 import { moveFocus } from './cardFocus';
 import { COLUMN_OF, SINCE } from './columns';
-import { hueOf } from '../lib/hue';
-import { orderTags } from './tagBadge';
+import { cardTags } from './tagBadge';
 
 const props = defineProps<{
   task: Task;
-  /** The place in the backlog, from 1. */
-  rank?: number;
   /** How many commits the base branch is ahead. */
   behind?: number;
   /** The changes that a person looks at before they land. */
@@ -56,7 +51,6 @@ const props = defineProps<{
 const tasks = useTaskStore();
 const workspace = useOpenWorkspaceStore();
 const board = useBoardStore();
-const config = useConfigStore();
 const ui = useUiStore();
 const previews = usePreviews();
 const actions = useTaskActions();
@@ -102,9 +96,8 @@ const excerpt = computed(() => {
   // Without a title, the first line stands in its place.
   return plainText(title ? prompt : prompt.trim().split('\n').slice(1).join('\n'));
 });
-const tags = computed(() => orderTags(props.task.tags ?? []));
+const tags = computed(() => cardTags(props.task.tags ?? [], board.sort === 'impact' && props.task.status === 'backlog'));
 
-const model = computed(() => modelOfTask(config.server, props.task));
 const age = computed(() => {
   const { status, created_at, updated_at, started_at } = props.task;
   const column = COLUMN_OF[status];
@@ -113,17 +106,15 @@ const age = computed(() => {
 });
 
 const spent = computed(() => props.task.usage?.cost_usd ?? 0);
-const used = computed(() => (['in_progress', 'waiting', 'failed'].includes(props.task.status) ? usedOf(props.task) : []));
+// A budget is on the card once it is used up. The open task shows it from the beginning.
+const exceeded = computed(() => (['in_progress', 'waiting', 'failed'].includes(props.task.status) ? usedOf(props.task).filter((p) => p.over) : []));
 
 const over = computed(() => props.task.status === 'done' || props.task.status === 'cancelled');
 const main = computed(() => mainActionFor(props.task));
 const offered = computed(() => actions.offered(props.task));
 // A task that is over needs no next step; running it again is in the menu.
 const steps = computed(() => (main.value ? offered.value.filter((a) => STEPS.has(a)) : []));
-const menu = computed<MenuItem<TaskAction>[]>(() => offered.value.filter((a) => !steps.value.includes(a)).map((id, i, all) => ({
-  id, label: TASK_ACTIONS[id].label, icon: TASK_ACTIONS[id].icon, danger: TASK_ACTIONS[id].danger,
-  separated: !!TASK_ACTIONS[id].danger && !TASK_ACTIONS[all[i - 1]]?.danger,
-})));
+const menu = computed(() => menuOf(offered.value.filter((a) => !steps.value.includes(a))));
 
 const KEYS: [ShortcutId, TaskAction[]][] = [
   ['cardStart', ['start']], ['cardPlan', ['plan']], ['cardDone', ['done']], ['cardTest', ['test']], ['cardRetry', ['resume', 'retry']],
@@ -175,22 +166,14 @@ onBeforeUnmount(() => clearTimeout(calm));
       <MarkedText :text="excerpt.slice(0, 400)" :words="board.asked.words" />
     </p>
 
-    <ul v-if="tags.length" class="task-card__tags">
-      <li v-for="t in tags" :key="t.rawTag">
-        <button
-          type="button" class="task-card__tag" :class="t.tone && `task-card__tag--${t.tone}`"
-          :title="`Show the tasks with the tag ${t.rawTag}`" @click="board.filterByTag(t.rawTag)"
-        ><i v-if="t.kind === 'label'" :style="{ background: hueOf(t.rawTag) }" />{{ t.label }}</button>
-      </li>
-    </ul>
-
     <div class="task-card__foot">
-      <span v-if="rank" title="Place in the backlog">#{{ rank }}</span>
+      <button
+        v-for="t in tags" :key="t.rawTag" type="button" class="task-card__tag" :class="t.tone && `task-card__tag--${t.tone}`"
+        :title="`Show the tasks with the tag ${t.rawTag}`" @click="board.filterByTag(t.rawTag)"
+      >{{ t.label }}</button>
       <span v-if="reporter" :title="reporter.title">from {{ reporter.name }}</span>
-      <span v-if="model" class="task-card__model" :title="`Model: ${model}`">{{ modelName(config.server, model) }}</span>
-      <span v-if="task.turns">{{ plural(task.turns, 'turn') }}</span>
-      <span v-if="spent && !used.some((p) => p.of === 'cost')">{{ cost(spent) }}</span>
-      <span v-for="p in used" :key="p.of" :class="{ 'task-card__over': p.over }" title="Used of its budget">{{ p.text }}</span>
+      <span v-if="spent && !exceeded.some((p) => p.of === 'cost')">{{ cost(spent) }}</span>
+      <span v-for="p in exceeded" :key="p.of" class="task-card__over" title="Used of its budget">{{ p.text }}</span>
       <time class="task-card__age" :title="age.title">{{ age.text }}</time>
     </div>
 

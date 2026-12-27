@@ -54,16 +54,6 @@ describe('a card', () => {
     expect(text(host, '.task-card__excerpt')).toEqual(['Done It says hello.']);
   });
 
-  it('names the model that will do it, also when the task leaves it open', async () => {
-    const model = async (over: Partial<Task>) => text((await card(over)).host, '[title^="Model"]')[0];
-    expect(await model({})).toBe('GPT-5');
-    expect(await model({ model_override: 'claude-opus-4-6' })).toBe('Opus 4.6');
-    expect(await model({ model_override: 'google/gemini-3' })).toBe('google/gemini-3');
-    // A task of an earlier version names a program.
-    expect(await model({ sandbox: 'claude' })).toBe('Claude');
-    expect(await model({ environment: { sandbox: 'opencode', model_name: '' } as never })).toBe('Other providers');
-  });
-
   it('says how far the base branch has gone on, and catches up with it', async () => {
     const server = serve({ 'POST /tasks/t1/sync': {} });
     await card({ status: 'waiting', worktree_paths: { '/r': '/w' } }, { behind: 3 });
@@ -97,11 +87,11 @@ describe('a card', () => {
     expect(server.calls.filter((c) => c.call.startsWith('PATCH'))).toEqual([]);
   });
 
-  it('has what is used beside the budget, and marks what is used up, without a question', async () => {
+  it('has what is used up of a budget, without a question', async () => {
     const budgeted = { budget: { minutes: 45, cost_usd: 5 }, usage: { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cost_usd: 5.4 } };
-    const parts = (host: ParentNode) => [...host.querySelectorAll('[title="Used of its budget"]')].map((p) => `${p.classList.contains('task-card__over') ? 'over: ' : ''}${p.textContent}`);
+    const parts = (host: ParentNode) => [...host.querySelectorAll('[title="Used of its budget"]')].map((p) => p.textContent);
     const { host: works } = await card({ status: 'in_progress', worked_ms: 31.9 * 60_000, ...budgeted });
-    expect(parts(works)).toEqual(['31 of 45 min', 'over: $5.40 of $5.00']);
+    expect(parts(works)).toEqual(['$5.40 of $5.00']);
     expect(works.querySelector('.task-notes')).toBeNull();
     const { host: over } = await card({ status: 'done', worked_ms: 31.9 * 60_000, ...budgeted });
     expect(parts(over)).toEqual([]);

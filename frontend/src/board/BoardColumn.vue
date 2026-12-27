@@ -10,6 +10,8 @@ defineProps<{
   filtered: boolean;
   /** What to say while no task stands in it. */
   empty: string;
+  /** More about all of them, shown with their number. */
+  about?: string;
 }>();
 </script>
 
@@ -19,7 +21,7 @@ defineProps<{
       <header class="board-column__head frost">
         <span class="board-column__dot" :class="`board-column__dot--${id}`" aria-hidden="true" />
         <h2 class="board-column__name">{{ name }}</h2>
-        <span class="board-column__count" :title="filtered ? 'Tasks that the filter lets through, of all in this column' : undefined">
+        <span class="board-column__count" :title="about">
           {{ filtered && column.all.length ? `${column.shown.length} of ${column.all.length}` : column.all.length }}
         </span>
         <span class="board-column__controls"><slot name="controls" /></span>

@@ -1,8 +1,6 @@
-// How a task tag renders on a card. priority:* and impact:* are structured
-// tags that lead the card's meta line; spawned-by:* holds the ID of the routine
-// that made the task, which says nothing to a reader; everything else is a label the reader can filter by.
-// Tags are one quiet line under the title, never a row of tinted chips:
-// the card's color budget is spent on state.
+// How a tag of a task is read. priority:* and impact:* are structured; spawned-by:* holds the
+// ID of the routine that made the task, which says nothing to a reader; everything else is a
+// label.
 
 export type TagKind = 'priority' | 'impact' | 'spawned' | 'label';
 
@@ -33,9 +31,13 @@ export function classifyTag(rawTag: string): RenderedTag {
   return { rawTag, kind: 'label', label: rawTag, tone: '' };
 }
 
-// Card order: priority first, then impact, then labels, then provenance.
+// Priority first, then impact, then labels, then provenance.
 const ORDER: Record<TagKind, number> = { priority: 0, impact: 1, label: 2, spawned: 3 };
 
 export function orderTags(tags: readonly string[]): RenderedTag[] {
   return tags.map(classifyTag).sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
 }
+
+/** The tags that a card shows: the labels, a priority that stands out, and the impact where it decides the order. */
+export const cardTags = (tags: readonly string[], byImpact = false) => orderTags(tags)
+  .filter((t) => t.kind === 'label' || t.tone || (byImpact && t.kind === 'impact'));

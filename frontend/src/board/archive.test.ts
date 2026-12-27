@@ -96,7 +96,7 @@ describe('the trash', () => {
       'PATCH /tasks/d': () => { deleted = []; return aTask({ id: 'd', title: 'Greet' }); },
     });
     await show({ components: { TrashDialog, Toaster }, template: '<TrashDialog open /><Toaster />' }, { pinia });
-    expect(says()).toMatch(/Greet\s*Deleted 2d ago\s*·\s*gone for good in 5d/);
+    expect(says()).toMatch(/Greet\s*Gone for good in 5d/);
     await press('Restore “Greet”');
     expect(server.sent('PATCH /tasks/d')).toEqual([{ deleted: false }]);
     expect(says()).toContain('The trash is empty.');

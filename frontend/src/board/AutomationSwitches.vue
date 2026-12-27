@@ -31,7 +31,7 @@ const saving = useAction(async (id: Automation, on: boolean) => {
     <li v-for="a in possible" :key="a.id">
       <span>
         <span class="row-title">{{ a.label }}</span>
-        <span class="row-help">{{ rules.against(a.id) ? `Off by a rule of ${rules.against(a.id)}.` : a.help }}</span>
+        <span class="row-help">{{ rules.against(a.id) ? `Off by a rule of ${rules.against(a.id)}` : a.help }}</span>
       </span>
       <AppSwitch :on="automation[a.id]" :label="a.label" hide-label :busy="saving.busy(a.id)" :disabled="!!rules.against(a.id)" @change="saving.run(a.id, $event)" />
     </li>

@@ -105,7 +105,7 @@
 .task-card__excerpt {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   overflow: hidden;
   overflow-wrap: anywhere;
   margin: 0;
@@ -117,45 +117,26 @@
   color: var(--err-ink);
 }
 
-.task-card__tags {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 8px;
-}
-.task-card__tags > li {
-  min-width: 0;
-  max-width: 100%;
-}
 .task-card__tag {
   position: relative;
   z-index: 1;
-  display: block;
   max-width: 100%;
   overflow: hidden;
   padding: 0;
   border: none;
   background: none;
-  font: var(--fs-10) / 1.5 var(--font-sans);
-  color: var(--ink-3);
+  font: inherit;
+  color: inherit;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+button.task-card__tag {
   cursor: pointer;
 }
-.task-card__tag:hover {
+button.task-card__tag:hover {
   color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-/* A bar, because a round dot on a card is a state. */
-.task-card__tag > i {
-  display: inline-block;
-  width: 3px;
-  height: 9px;
-  margin-right: 4px;
-  vertical-align: -1px;
 }
 .task-card__tag--warn { color: var(--warn-ink); }
 .task-card__tag--err { color: var(--err-ink); }
