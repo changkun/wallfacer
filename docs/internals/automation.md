@@ -131,6 +131,12 @@ The timers are in the shared package `latere.ai/x/pkg/routine`. `reconcileRoutin
 
 Cancelling a routine cancels its unfinished tasks. Cancelling its last unfinished task switches the routine off, because it would otherwise come back at the next interval.
 
+## Keeping the Computer Awake
+
+`internal/awake` keeps the computer from going to sleep by itself while the server runs. A `Keeper` holds what the system gives: `caffeinate` on macOS, `gnome-session-inhibit` in GNOME, `systemd-inhibit` elsewhere on Linux, and a thread with `SetThreadExecutionState` on Windows. The programs run a `cat` whose input is a pipe of this process, so a hold ends with the server also when that is killed. A program that begins and is then refused is an error, because `run` waits until the `cat` has been reached.
+
+`GET /api/env` says whether the computer is kept awake now, and not what the setting wants. So the switch is off where nothing can keep it awake.
+
 ## Oversight
 
 Oversight is the summary of what an agent did, divided into phases. It lets a person check a result without reading the whole output. `GenerateOversight` in `internal/runner/oversight.go` shortens the output of the turns and gives it to an agent.

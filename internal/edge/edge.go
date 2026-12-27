@@ -6,6 +6,7 @@ package edge
 import (
 	"net/http"
 
+	"latere.ai/x/wallfacer/internal/awake"
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/notice"
@@ -27,17 +28,19 @@ type Edge struct {
 	speech speechRoutes
 	// backups are those that the server makes. They are set by Start as well.
 	backups backupRoutes
+	// awake is of the computer. Start names it when there is one to keep awake.
+	awake *awake.Keeper
 }
 
 // New puts the edge around the core. It has no sign-in and no server to share
 // comments over, and nothing follows what the person planned; Start adds these.
 func New(core *handler.Handler, book *calendar.Book) *Edge {
-	e := &Edge{core: core, sharing: &coordinationGate{}, agenda: agenda{core: core, book: book, crier: notice.NewCrier(notice.System)}}
+	e := &Edge{core: core, sharing: &coordinationGate{}, awake: new(awake.Keeper), agenda: agenda{core: core, book: book, crier: notice.NewCrier(notice.System)}}
 	core.SetHost(e)
 	return e
 }
 
-// SignIn, FolderWindow, HasCommentServer and CannotRead make Edge a handler.Host.
+// SignIn and the methods below it make Edge a handler.Host.
 var _ handler.Host = (*Edge)(nil)
 
 // SignIn says how the person signs in.
@@ -58,3 +61,9 @@ func (e *Edge) HasCommentServer() bool { return e.sharing.HasServer() }
 
 // CannotRead reports whether the host of a repository did not let the person read it.
 func (e *Edge) CannotRead(repo string) bool { return e.sharing.reads.refused(repo) }
+
+// Awake reports whether the computer is kept from going to sleep by itself.
+func (e *Edge) Awake() bool { return e.awake.Awake() }
+
+// KeepAwake begins to do so, or stops to.
+func (e *Edge) KeepAwake(on bool) error { return e.awake.Keep(on) }

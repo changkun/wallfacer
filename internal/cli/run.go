@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 
+	"latere.ai/x/wallfacer/internal/awake"
 	"latere.ai/x/wallfacer/internal/edge"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
@@ -52,6 +53,7 @@ func RunServer(configDir string, args []string, vueDist, docsFS fs.FS) {
 		DataDir:   *dataDir,
 		EnvFile:   *envFile,
 		Version:   Version,
+		Awake:     awake.NewKeeper(awake.System),
 	}, vueDist, docsFS)
 	if err != nil {
 		logger.Fatal(err.Error())

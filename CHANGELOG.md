@@ -255,6 +255,15 @@ committed: the commit log already holds that.
 - A notice that your computer cannot show, for example that the daily backup failed, now
   also reaches a page that you open at that moment. Before, only the page after it got it.
 
+### Settings
+
+- **The computer stays awake while Wallfacer runs**, so that agents work on while you are
+  away. The screen can still turn off, and a laptop that you close still sleeps. Switch it
+  off under **Keep it awake** in **Settings › Execution**, or with
+  `WALLFACER_KEEP_AWAKE=false`.
+
+- `WALLFACER_ARCHIVED_TASKS_PER_PAGE` is gone. It had no effect.
+
 ### Installation
 
 - The installation script finds the newest release also when many people share one

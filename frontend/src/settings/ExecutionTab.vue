@@ -1,8 +1,10 @@
 <script setup lang="ts">
-// How tasks run: what Wallfacer does by itself, how much at a time, and the
-// instructions it gives its agents.
+// How tasks run: what Wallfacer does by itself, how much at a time, whether the
+// computer stays awake for it, and the instructions it gives its agents.
 import type { EnvConfig } from '../api/types';
 import AutomationSwitches from '../board/AutomationSwitches.vue';
+import { useAction } from '../ui/action';
+import AppSwitch from '../ui/AppSwitch.vue';
 import LoadState from '../ui/LoadState.vue';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useUiStore } from '../stores/ui';
@@ -26,6 +28,7 @@ const REVIEW: NumberRow[] = [
   { id: 'review_rounds', label: 'Rounds', min: 1, help: 'How often a critic and the agent that defends the change may answer each other.' },
   { id: 'review_cost_cap', label: 'Tokens for a review', min: 1, help: 'A review that has used this many stops without a result.' },
 ];
+const keeping = useAction((on: boolean) => save({ keep_awake: on }), { failed: 'The setting was not saved.' });
 const saveNumber = (row: NumberRow) => (n: number) => save({ [row.id]: n });
 </script>
 
@@ -37,6 +40,15 @@ const saveNumber = (row: NumberRow) => (n: number) => save({ [row.id]: n });
     <template #default="{ value }">
       <SettingsCard title="Limits">
         <NumberSetting v-for="row in LIMITS" :key="row.id" v-bind="row" :value="Number(value[row.id])" :save="saveNumber(row)" />
+      </SettingsCard>
+      <SettingsCard title="Computer">
+        <div class="row">
+          <span class="row-main">
+            <span class="row-title">Keep it awake</span>
+            <span class="row-help">While Wallfacer runs. The screen can still turn off, and a closed laptop still sleeps.</span>
+          </span>
+          <AppSwitch class="row-end" :on="value.keep_awake" label="Keep the computer awake" hide-label :busy="keeping.busy()" @change="keeping.run($event)" />
+        </div>
       </SettingsCard>
       <SettingsCard title="Review">
         <NumberSetting v-for="row in REVIEW" :key="row.id" v-bind="row" :value="Number(value[row.id])" :save="saveNumber(row)" />

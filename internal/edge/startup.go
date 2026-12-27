@@ -120,6 +120,9 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	})
 	e := New(h, book)
 	h.SetCrier(e.agenda.crier.Say)
+	if cfg.Awake != nil {
+		e.awake = cfg.Awake
+	}
 	e.account = signIn.routes()
 	e.calendars = connected
 	e.speech = speechRoutes{choice}
@@ -152,6 +155,12 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 
 	mux := e.Routes(reg, IndexViewData{ServerAPIKey: settings.ServerAPIKey, Version: cfg.Version}, docsFS, vueDist)
 	loop(e.backups.keeper.Run)
+	// Last, because from here on somebody shuts the server down, which lets go of it.
+	if settings.KeepAwake {
+		if err := e.awake.Keep(true); err != nil {
+			logger.Main.Info("the computer may go to sleep while agents work", "reason", err)
+		}
+	}
 	return &ServerComponents{
 		Srv: &http.Server{
 			Handler:     withMiddleware(mux, reg, settings, signIn, normalizeBrowserVisibleHostPort(cfg.Addr, ln.Addr())),
@@ -165,6 +174,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 		ActualPort:        port,
 		URL:               browserURL(cfg.Addr, port),
 		TelemetryShutdown: telemetryShutdown,
+		awake:             e.awake,
 		folder:            folder,
 		loops:             loops,
 	}, nil

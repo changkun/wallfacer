@@ -848,6 +848,8 @@ export interface EnvConfig {
   review_rounds: number;
   review_cost_cap: number;
   oversight_interval: number;
+  /** whether the computer is kept awake now */
+  keep_awake: boolean;
   /** tells the person when a task waits for them */
   notify_waiting: boolean;
   /** and when a branch fails */

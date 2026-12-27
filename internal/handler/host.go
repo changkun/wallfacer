@@ -3,7 +3,10 @@
 
 package handler
 
-import "net/http"
+import (
+	"errors"
+	"net/http"
+)
 
 // Host is the part of wallfacer that runs the core. The core asks it for what
 // the console shows and only that part knows.
@@ -20,6 +23,10 @@ type Host interface {
 	// Nothing that others say about it comes here then. The repository is named as by
 	// coordinator.RepoKey.
 	CannotRead(repo string) bool
+	// Awake reports whether the computer is kept from going to sleep by itself.
+	Awake() bool
+	// KeepAwake begins to do so, or stops to.
+	KeepAwake(on bool) error
 }
 
 // SignIn is how a person signs in to a server. The zero value is a server
@@ -43,3 +50,10 @@ func (noHost) SignIn() SignIn                  { return SignIn{} }
 func (noHost) FolderWindow(*http.Request) bool { return false }
 func (noHost) HasCommentServer() bool          { return false }
 func (noHost) CannotRead(string) bool          { return false }
+func (noHost) Awake() bool                     { return false }
+func (noHost) KeepAwake(on bool) error {
+	if on {
+		return errors.New("the computer is not known here")
+	}
+	return nil
+}

@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/awake"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/folderlock"
@@ -23,7 +24,8 @@ type ServerConfig struct {
 	Addr      string
 	DataDir   string
 	EnvFile   string
-	Version   string // of this program, empty in a development build
+	Version   string        // of this program, empty in a development build
+	Awake     *awake.Keeper // keeps the computer awake; nil for one that nothing keeps awake
 }
 
 // ServerComponents holds the initialized server components returned by Start.
@@ -44,6 +46,7 @@ type ServerComponents struct {
 	// Always non-nil; it is a noop when OTEL_EXPORTER_OTLP_ENDPOINT is unset.
 	TelemetryShutdown func(context.Context) error
 
+	awake  *awake.Keeper
 	folder *folderlock.Lock // of the configuration
 	loops  *sync.WaitGroup  // what works by itself until Ctx ends
 }
@@ -88,6 +91,9 @@ func (sc *ServerComponents) Serve() error {
 // finish, and flushes telemetry.
 func (sc *ServerComponents) Shutdown() {
 	sc.Stop()
+	if err := sc.awake.Keep(false); err != nil {
+		logger.Main.Warn("the computer is still kept awake", "error", err)
+	}
 
 	logger.Main.Info("shutting down http server")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)

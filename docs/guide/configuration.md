@@ -11,6 +11,7 @@ Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,`
 - **Automation**: the same switches as in the board's Automation menu. See [Automation](automation.md).
 - **Tasks at the same time** (1 or more): `WALLFACER_MAX_PARALLEL`. **Tests at the same time** (1 or more): `WALLFACER_MAX_TEST_PARALLEL`. A workspace can have numbers of its own.
 - **Minutes between summaries** (0 to 120): how often a running task is summarized; 0 summarizes it only when it stops. `WALLFACER_OVERSIGHT_INTERVAL`.
+- **Keep it awake**: the computer does not go to sleep by itself while Wallfacer runs, so that agents work on while you are away. The screen can still turn off. A laptop that you close still sleeps, and so does a computer that you put to sleep yourself. It is on unless you switch it off; `WALLFACER_KEEP_AWAKE`. On Linux it needs GNOME or systemd, and outside GNOME the system can ask for your password when you put the computer to sleep yourself.
 - **Review**: how many critics look at a change, how many rounds they go, and how many tokens a review may use. See [Automation](automation.md).
 - **System prompts**: opens the editor described under [System prompt templates](#system-prompt-templates).
 - **Older tasks**: writes the titles or summaries that existing tasks lack, for as many tasks as chosen.
@@ -406,6 +407,7 @@ Earlier versions had other settings for the models. They hold until a model is c
 | `WALLFACER_AGENT_SESSION_WINDOW_DAYS` | `30` | Default window for session cost analytics; 0 = all time. `WALLFACER_PLANNING_WINDOW_DAYS` is a deprecated alias |
 | `WALLFACER_HOST_CLAUDE_BINARY` | found on `PATH` | Where the program `claude` is; likewise with `_CODEX_`, `_CURSOR_`, `_OPENCODE_` and `_PI_` |
 | `WALLFACER_TERMINAL_ENABLED` | `true` | Integrated host terminal panel; set `false` to disable |
+| `WALLFACER_KEEP_AWAKE` | `true` | Keeps the computer awake while Wallfacer runs; set `false` to let it sleep |
 | `WALLFACER_NOTIFY_WAITING` | `false` | Tells you when work needs you; [Settings › Notifications](#notifications-tab) sets this and the next three |
 | `WALLFACER_NOTIFY_FAILING` | `false` | Tells you when a branch begins to fail |
 | `WALLFACER_NOTIFY_PRODUCTION` | `false` | Tells you of new errors in production, and when an address is down |

@@ -133,6 +133,7 @@ type envConfigResponse struct {
 	ReviewRounds         int               `json:"review_rounds"`
 	ReviewCostCap        int               `json:"review_cost_cap"`
 	OversightInterval    int               `json:"oversight_interval"`
+	KeepAwake            bool              `json:"keep_awake"`        // whether the computer is kept awake now
 	NotifyWaiting        bool              `json:"notify_waiting"`    // tells the person when a task waits for them
 	NotifyFailing        bool              `json:"notify_failing"`    // and when a branch fails
 	NotifyProduction     bool              `json:"notify_production"` // and when something is wrong in production
@@ -191,6 +192,7 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 		ReviewRounds:         reviewRounds,
 		ReviewCostCap:        reviewCap,
 		OversightInterval:    cfg.OversightInterval,
+		KeepAwake:            h.host.Awake(),
 		NotifyWaiting:        cfg.NotifyWaiting,
 		NotifyFailing:        cfg.NotifyFailing,
 		NotifyProduction:     cfg.NotifyProduction,
@@ -228,6 +230,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		ReviewCostCap        *float64           `json:"review_cost_cap"`
 		OversightInterval    *float64           `json:"oversight_interval"`
 		TerminalEnabled      *bool              `json:"terminal_enabled"`
+		KeepAwake            *bool              `json:"keep_awake"`
 		NotifyWaiting        *bool              `json:"notify_waiting"`
 		NotifyFailing        *bool              `json:"notify_failing"`
 		NotifyProduction     *bool              `json:"notify_production"`
@@ -248,6 +251,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		TestModel:        trimmed(req.TestModel),
 		SmallModel:       trimmed(req.SmallModel),
 		TerminalEnabled:  envBool(req.TerminalEnabled),
+		KeepAwake:        envBool(req.KeepAwake),
 		NotifyWaiting:    envBool(req.NotifyWaiting),
 		NotifyFailing:    envBool(req.NotifyFailing),
 		NotifyProduction: envBool(req.NotifyProduction),
@@ -286,6 +290,13 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		updates.NotifyDay = new(day.String())
 	}
 
+	if req.KeepAwake != nil {
+		if err := h.host.KeepAwake(*req.KeepAwake); err != nil {
+			fail(w, r, failSettingsAwake, err)
+			return
+		}
+	}
+
 	if err := envconfig.Update(h.envFile, updates); err != nil {
 		fail(w, r, failSettingsNotSaved, err)
 		return
@@ -320,6 +331,8 @@ var (
 		"Keys are kept in the settings file or in the keychain of your system. Choose one of the two.")
 	failSettingsDay = newFailure(http.StatusUnprocessableEntity, "settings_day_invalid",
 		"This is not a time of day. Enter one like 08:30.")
+	failSettingsAwake = newFailure(http.StatusServiceUnavailable, "settings_awake",
+		"This computer cannot be kept awake by Wallfacer. Change when it goes to sleep in the settings of the system.")
 	failSettingsNotRead = newFailure(http.StatusInternalServerError, "settings_not_read",
 		"The settings could not be read. Check that the file can be read and, if your keys are in the keychain of your system, that it is unlocked.")
 	failSettingsNotSaved = newFailure(http.StatusInternalServerError, "settings_not_saved",

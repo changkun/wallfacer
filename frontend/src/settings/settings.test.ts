@@ -13,7 +13,7 @@ const ENV = {
   secret_store: 'file', oauth_token: '', api_key: 'sk-a...1234', base_url: '', openai_api_key: '', openai_base_url: '', cursor_api_key: '',
   model: '', test_model: '', small_model: '', max_parallel_tasks: 7, max_test_parallel_tasks: 2, max_agents: 0, agent_nice: 10,
   review_forks: 1, review_rounds: 3, review_cost_cap: 50000, oversight_interval: 0,
-  notify_waiting: false, notify_failing: false, notify_production: false, notify_day: { at: '' },
+  keep_awake: true, notify_waiting: false, notify_failing: false, notify_production: false, notify_day: { at: '' },
 };
 const CONFIG = { autoimplement: false, autotest: false, autosubmit: false, autosync: false, workspaces: [], models: [] };
 
@@ -60,6 +60,24 @@ it('saves a number by itself when the person leaves the field', async () => {
   // Leaving it again without a change sends nothing.
   await fill(field('Tasks at the same time'), '9');
   expect(saved()).toHaveLength(1);
+});
+
+it('keeps the computer awake or not, and says why it cannot', async () => {
+  const { saved } = await open();
+  const keeps = () => control('Keep the computer awake').getAttribute('aria-checked');
+  expect(keeps()).toBe('true');
+  await press('Keep the computer awake');
+  expect(saved()).toEqual([{ keep_awake: false }]);
+  expect(keeps()).toBe('false');
+});
+
+it('leaves the switch off where the computer cannot be kept awake', async () => {
+  await open('/settings', {
+    'GET /api/env': { ...ENV, keep_awake: false }, 'PUT /api/env': new Refusal(503, 'This computer cannot be kept awake by Wallfacer.', 'settings_awake'),
+  });
+  await press('Keep the computer awake');
+  expect(control('Keep the computer awake').getAttribute('aria-checked')).toBe('false');
+  expect(useToastStore().toasts.map((t) => t.message).join()).toContain('This computer cannot be kept awake by Wallfacer.');
 });
 
 it.each([
