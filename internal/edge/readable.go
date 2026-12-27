@@ -145,7 +145,8 @@ func (r *readable) askAbout(ctx context.Context, repo string, folders []string) 
 	for _, folder := range folders {
 		keys, err := r.ask(ctx, folder)
 		if err == nil {
-			said = reply{time.Now(), keys.Boards}
+			// By the clock on the wall, because the other one stands still while the computer sleeps.
+			said = reply{time.Now().Round(0), keys.Boards}
 			break
 		}
 		logger.Main.InfoContext(ctx, "a host does not let the person read a repository", "repository", repo, "error", err)

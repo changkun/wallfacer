@@ -219,3 +219,19 @@ func TestReadable_ReachesTheServer(t *testing.T) {
 		t.Errorf("a comment that the server would drop is answered with %d", code)
 	}
 }
+
+// A computer that wakes up after a weekend asks again before it says anything. The reading of
+// a time that stands still during sleep has "m=" in its text.
+func TestReadable_CountsTheTimeAsleep(t *testing.T) {
+	app := checkout(t, "git@example.com:acme/app.git")
+	r := &readable{
+		workspaces: func(*workspace.Principal) ([]workspace.Workspace, error) {
+			return []workspace.Workspace{{Folders: []string{app}}}, nil
+		},
+		ask: func(context.Context, string) (boardkey.Keys, error) { return boardkey.Keys{}, nil },
+	}
+	r.look(t.Context(), false)
+	if yes := r.asked["example.com/acme/app"].yes.String(); strings.Contains(yes, "m=") || !r.has("example.com/acme/app") {
+		t.Errorf("the host said yes at %s", yes)
+	}
+}
