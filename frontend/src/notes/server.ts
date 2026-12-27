@@ -21,6 +21,8 @@ export async function listNotes(search: string, signal: AbortSignal): Promise<En
 export const createNote = (note: NewNote) => api<Note>('POST', inWorkspace('/notes'), note);
 export const readNote = (id: string, signal?: AbortSignal) => api<Note>('GET', addressOf(id), undefined, signal);
 export const deleteNote = (id: string) => api('DELETE', addressOf(id));
+export const shareNote = (id: string) => api<Note>('POST', `${addressOf(id)}/share`);
+export const takeNoteBack = (id: string) => api('DELETE', `${addressOf(id)}/share`);
 export async function readTranscript(id: string, signal: AbortSignal): Promise<Line[]> {
   return (await api<Full<NoteTranscript>>('GET', `${addressOf(id)}/transcript`, undefined, signal)).lines;
 }

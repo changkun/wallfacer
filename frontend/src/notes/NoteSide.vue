@@ -1,18 +1,22 @@
 <script setup lang="ts">
 // Beside an open note: where it comes from, what there is to do, and what became of it.
 import { computed, ref, watch } from 'vue';
+import { RouterLink } from 'vue-router';
+import { noteLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import ProjectOf from '../projects/ProjectOf.vue';
 import { useProjectsStore } from '../projects/projects';
 import { eventTitle, eventWhen } from '../schedule/entries';
 import { useTaskStore } from '../stores/tasks';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { useTeamStore } from '../team/team';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import BecameItem from './BecameItem.vue';
 import { isOpen } from './facts';
 import ProposalItem from './ProposalItem.vue';
 import { dismiss, type Note } from './server';
+import { authorOf } from './shared';
 
 const props = defineProps<{ note: Note }>();
 const emit = defineEmits<{ change: [Note] }>();
@@ -20,6 +24,8 @@ const now = useNow();
 const tasks = useTaskStore();
 const workspace = useOpenWorkspaceStore();
 const projects = useProjectsStore();
+const team = useTeamStore();
+const author = computed(() => authorOf(props.note, team));
 
 watch(() => props.note.proposals.flatMap((p) => [p.task, p.same?.kind === 'task' ? p.same.id : '']), (ids) => {
   for (const id of ids) if (id) tasks.load(id).catch(() => { /* It stays unknown. */ });
@@ -51,6 +57,11 @@ const restoring = useAction(async (id: string) => emit('change', await dismiss(p
     <section v-if="projects.several" aria-label="Project">
       <h3>Project</h3>
       <ProjectOf :project="note.project" :work="{ notes: [note.id] }" @moved="emit('change', { ...note, project: $event })" />
+    </section>
+    <section v-if="author" aria-label="Shared">
+      <h3>Shared</h3>
+      <p>{{ author }} shared it with {{ team.name }}</p>
+      <p v-if="note.shared?.kept" class="side__about">Somebody else changed it at the same time as you. What you wrote is in <RouterLink :to="noteLink(note.shared.kept)">a note of its own</RouterLink>.</p>
     </section>
     <section v-if="open.length || dismissed.length" aria-label="To do">
       <h3>To do</h3>

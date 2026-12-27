@@ -2,36 +2,39 @@
 // An open note: its title and its text, which a person writes, the brief for its event
 // and the transcript in tabs, and beside them what comes of it.
 import { computed, toRef } from 'vue';
-import { useRouter } from 'vue-router';
 import { dateTime } from '../lib/format';
-import { NOTES } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
-import AppMenu from '../ui/AppMenu.vue';
-import { useDialogStore } from '../ui/dialog';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import PageTabs from '../ui/PageTabs.vue';
-import { titleOf } from './facts';
 import NoteBrief from './NoteBrief.vue';
 import NoteConflict from './NoteConflict.vue';
+import NoteMenu from './NoteMenu.vue';
 import NoteSide from './NoteSide.vue';
 import NoteSound from './NoteSound.vue';
 import { useNoteText } from './noteText';
 import NoteTranscript from './NoteTranscript.vue';
 import RecordButton from './RecordButton.vue';
-import { deleteNote, writeUp, type Note } from './server';
+import { writeUp, type Note } from './server';
+import { isCopy } from './shared';
 import WriteUpLine from './WriteUpLine.vue';
 
 const props = defineProps<{ note: Note }>();
 const emit = defineEmits<{ change: [Note] }>();
-const router = useRouter();
 const now = useNow();
 
 const typed = useNoteText(toRef(props, 'note'), (note) => emit('change', note));
 const { title, text, other, error } = typed;
 const something = computed(() => !!text.value.trim() || props.note.transcript);
 
+const copy = computed(() => isCopy(props.note));
+const saved = computed(() => {
+  if (error.value || other.value) return '';
+  if (typed.changed.value) return 'Saving…';
+  if (!props.note.shared) return 'Saved';
+  return props.note.sent ? 'Saved for all' : 'Saved here';
+});
 const tabs = computed(() => [
   { id: 'text', label: 'Note' }, ...(props.note.event ? [{ id: 'brief', label: 'Brief' } as const] : []), { id: 'transcript', label: 'Transcript' },
 ] as const);
@@ -41,32 +44,18 @@ const writing = useAction(async () => {
   await typed.save();
   emit('change', await writeUp(props.note.id));
 }, { failed: 'The note is not written up.', inline: true });
-
-const dialog = useDialogStore();
-const deleting = useAction(async () => {
-  await deleteNote(props.note.id);
-  typed.drop();
-  await router.push(NOTES);
-}, { failed: 'The note was not deleted.', done: 'The note was deleted.' });
-async function remove() {
-  const sure = await dialog.confirm({
-    title: `Delete “${titleOf(props.note)}”?`, message: 'Its text, its transcript and its recording are deleted for good. Tasks and specs that came of it stay.',
-    confirmLabel: 'Delete the note', danger: true,
-  });
-  if (sure) void deleting.run();
-}
 </script>
 
 <template>
   <header class="note__head">
     <input v-model="title" class="note__title" type="text" aria-label="Title" placeholder="Title" autocomplete="off">
-    <button v-if="!note.write_up.state" type="button" class="btn ghost" title="An agent sums it up and proposes what to do" :disabled="!something || writing.busy()" @click="writing.run()"><AppIcon name="text-style" :size="14" /> Write up</button>
-    <RecordButton :note="note" />
-    <AppMenu :items="[{ id: 'delete', label: 'Delete note', icon: 'trash', danger: true }]" label="More for this note" button-class="icon-btn" :disabled="deleting.busy()" @select="remove" />
+    <button v-if="!copy && !note.write_up.state" type="button" class="btn ghost" title="An agent sums it up and proposes what to do" :disabled="!something || writing.busy()" @click="writing.run()"><AppIcon name="text-style" :size="14" /> Write up</button>
+    <RecordButton v-if="!copy" :note="note" />
+    <NoteMenu :note="note" :save="typed.save" @change="emit('change', $event)" @gone="typed.drop()" />
   </header>
   <p class="note__when">
     {{ dateTime(note.at, now) }}
-    <span class="note__saved" role="status">{{ error || other ? '' : typed.changed.value ? 'Saving…' : 'Saved' }}</span>
+    <span class="note__saved" role="status" :title="saved === 'Saved here' ? 'The others do not have it yet' : undefined">{{ saved }}</span>
   </p>
   <p v-if="error" class="note__error" role="alert">{{ error }} <button type="button" class="btn quiet" @click="typed.save()">Try again</button></p>
   <p v-if="note.broken" class="note__error" role="alert">The file note.json of this note cannot be read, so its time, its people and what there is to do are missing. The text is complete.</p>
@@ -76,7 +65,8 @@ async function remove() {
 
   <div class="note__columns">
     <div class="note__main">
-      <PageTabs v-slot="{ tab }" label="The note and what belongs to it" :tabs="tabs">
+      <MarkdownField v-if="copy" v-model="text" label="Text" placeholder="Type here…" :rows="10" />
+      <PageTabs v-else v-slot="{ tab }" label="The note and what belongs to it" :tabs="tabs">
         <MarkdownField v-if="tab === 'text'" v-model="text" label="Text" placeholder="Type here…" :rows="10" />
         <NoteBrief v-else-if="tab === 'brief'" :note="note" @change="emit('change', $event)" />
         <NoteTranscript v-else :note="note" @change="emit('change', $event)" />

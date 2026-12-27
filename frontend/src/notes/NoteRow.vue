@@ -7,13 +7,16 @@ import { noteLink } from '../lib/links';
 import { plainText } from '../lib/plainText';
 import { useProjectsStore } from '../projects/projects';
 import { people } from '../shipping/facts';
+import { useTeamStore } from '../team/team';
 import AppIcon from '../ui/AppIcon.vue';
 import { titleOf } from './facts';
 import type { Entry } from './server';
+import { sharedBy } from './shared';
 
 const props = defineProps<{ note: Entry }>();
 const projects = useProjectsStore();
-const about = computed(() => [projects.nameBeside(props.note.project), people(props.note.people), plainText(props.note.about)].filter(Boolean).join(' · '));
+const team = useTeamStore();
+const about = computed(() => [projects.nameBeside(props.note.project), sharedBy(props.note, team), people(props.note.people), plainText(props.note.about)].filter(Boolean).join(' · '));
 </script>
 
 <template>

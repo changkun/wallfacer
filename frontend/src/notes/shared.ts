@@ -1,0 +1,23 @@
+// What a note has to do with the team whose board the workspace shows.
+import { nameOf, titleOf } from '../team/board';
+import type { useTeamStore } from '../team/team';
+import type { Note } from './server';
+
+type Team = Pick<ReturnType<typeof useTeamStore>, 'board'>;
+
+/** Somebody else has shared it, or this person on another computer. Only they have its recording and its transcript. */
+export const isCopy = ({ shared }: Pick<Note, 'shared'>) => !!shared?.from;
+
+/** Who has shared it, in a list, or ''. */
+export function sharedBy({ shared }: Pick<Note, 'shared'>, { board }: Team): string {
+  if (!shared || !board) return '';
+  return shared.from && shared.from !== board.view.you ? `Shared by ${nameOf(board.view, shared.from)}` : 'Shared';
+}
+
+/** Who has shared it, at the beginning of a sentence. */
+export const authorOf = ({ shared }: Pick<Note, 'shared'>, { board }: Team) => (board && shared ? titleOf(board.view, shared.from || board.view.you) : '');
+
+/** Whether this person can end that it is shared. */
+export function canTakeBack({ shared }: Pick<Note, 'shared'>, { board }: Team): boolean {
+  return !!shared && !!board && (!shared.from || [shared.from, board.view.board.owner].includes(board.view.you));
+}
