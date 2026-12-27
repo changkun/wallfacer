@@ -112,6 +112,16 @@ func (r repo) changes(ctx context.Context, under []string) ([]change, error) {
 	return found, nil
 }
 
+// Changed counts the files of dir that differ from HEAD. Outside a repository there are none.
+func Changed(ctx context.Context, dir string) (int, error) {
+	r, ok := open(ctx, dir)
+	if !ok {
+		return 0, nil
+	}
+	changes, err := r.changes(ctx, []string{"."})
+	return len(changes), err
+}
+
 func pathsOf(changes []change) []string {
 	paths := make([]string, len(changes))
 	for i, c := range changes {

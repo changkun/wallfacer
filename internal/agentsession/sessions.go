@@ -407,6 +407,16 @@ func (m *Manager) storeLocked(id string) (*ConversationStore, error) {
 	return s, nil
 }
 
+// Used reports whether somebody has written into one of the chats.
+func (m *Manager) Used() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.ContainsFunc(m.manifest.Threads, func(t SessionMeta) bool {
+		said, err := os.Stat(filepath.Join(m.threadDir(t.ID), messagesFile))
+		return err == nil && said.Size() > 0
+	})
+}
+
 // ActiveID returns the UI's current active thread ID. Empty string if
 // no threads exist (e.g. all archived).
 func (m *Manager) ActiveID() string {

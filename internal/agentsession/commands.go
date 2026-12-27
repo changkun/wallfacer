@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"text/template"
+	"unicode"
 )
 
 // slugMaxLen caps the length of slugs produced by [Slugify] so the
@@ -63,9 +64,16 @@ var commandTemplatesFS embed.FS
 //ts:export ChatCommand
 type Command struct {
 	Name        string `json:"name"`
+	Label       string `json:"label"` // what a button for it says, and a message that is nothing else
 	Description string `json:"description"`
 	Usage       string `json:"usage"`
+	OnSpec      bool   `json:"on_spec"`    // it works on the spec that the chat is about
+	NeedsText   bool   `json:"needs_text"` // it asks for nothing without words after it
 }
+
+// rulesTemplate says what every answer about a project has to be. Other templates include it
+// as "rules".
+const rulesTemplate = "rules.tmpl"
 
 // commandDef is the internal definition used to register a command.
 type commandDef struct {
@@ -84,32 +92,50 @@ func NewCommandRegistry() *CommandRegistry {
 		commands: make(map[string]commandDef),
 	}
 
-	defs := []struct {
-		name, desc, usage, tmpl string
-	}{
-		{"summarize", "Summarize the spec", "/summarize [words]", "summarize.tmpl"},
-		{"create", "Write a new spec", "/create <title>", "create.tmpl"},
-		{"refine", "Bring the spec in step with the code", "/refine [feedback]", "refine.tmpl"},
-		{"validate", "Check the form of the spec", "/validate", "validate.tmpl"},
-		{"impact", "Find the code and the specs that a change would touch", "/impact", "impact.tmpl"},
-		{"status", "Change the status of the spec", "/status <state>", "status.tmpl"},
-		{"break-down", "Divide the spec into smaller specs or tasks", "/break-down [design|tasks]", "breakdown.tmpl"},
-		{"review-breakdown", "Check how the spec was divided", "/review-breakdown", "review-breakdown.tmpl"},
-		{"dispatch", "Make a task of the spec and put it on the board", "/dispatch", "dispatch.tmpl"},
-		{"review-impl", "Check the finished work against the criteria of the spec", "/review-impl [commit-range]", "review-impl.tmpl"},
-		{"diff", "Compare the finished work with the text of the spec", "/diff [commit-range]", "diff.tmpl"},
-		{"wrapup", "Finish the spec: write what came of it and set its status", "/wrapup", "wrapup.tmpl"},
-	}
+	for _, d := range []commandDef{
+		{Command{"explain", "Explain this project", "Explain how the project works", "/explain [part]", false, false}, "explain.tmpl"},
+		{Command{"find-bug", "Find a bug", "Find a bug and prove that it is one", "/find-bug [part]", false, false}, "find-bug.tmpl"},
+		{Command{"next", "What should I do next?", "Find what is worth doing next", "/next [subject]", false, false}, "next.tmpl"},
+		{Command{"review", "Review my changes", "Check the changes that are not committed", "/review [what to look for]", false, false}, "review.tmpl"},
+		{Command{"begin", "Start a new project", "Start a new project in an empty folder", "/begin [idea]", false, false}, "begin.tmpl"},
 
-	for _, d := range defs {
-		r.commands[d.name] = commandDef{
-			Name:         d.name,
-			Description:  d.desc,
-			Usage:        d.usage,
-			templateFile: d.tmpl,
-		}
+		{Command{"create", "Draft a spec", "Write a new spec", "/create <title>", false, true}, "create.tmpl"},
+		{Command{"summarize", "Summarize it", "Summarize the spec", "/summarize [words]", true, false}, "summarize.tmpl"},
+		{Command{"refine", "Bring it in step with the code", "Bring the spec in step with the code", "/refine [feedback]", true, false}, "refine.tmpl"},
+		{Command{"validate", "Check its form", "Check the form of the spec", "/validate", true, false}, "validate.tmpl"},
+		{Command{"impact", "What would it touch?", "Find the code and the specs that a change would touch", "/impact", true, false}, "impact.tmpl"},
+		{Command{"status", "Change its status", "Change the status of the spec", "/status <state>", true, true}, "status.tmpl"},
+		{Command{"break-down", "Break it down", "Divide the spec into smaller specs or tasks", "/break-down [design|tasks]", true, false}, "breakdown.tmpl"},
+		{Command{"review-breakdown", "Check how it was divided", "Check how the spec was divided", "/review-breakdown", true, false}, "review-breakdown.tmpl"},
+		{Command{"dispatch", "Make a task of it", "Make a task of the spec and put it on the board", "/dispatch", true, false}, "dispatch.tmpl"},
+		{Command{"review-impl", "Check the finished work", "Check the finished work against the criteria of the spec", "/review-impl [commit-range]", true, false}, "review-impl.tmpl"},
+		{Command{"diff", "Compare the work with its text", "Compare the finished work with the text of the spec", "/diff [commit-range]", true, false}, "diff.tmpl"},
+		{Command{"wrapup", "Finish it", "Finish the spec: write what came of it and set its status", "/wrapup", true, false}, "wrapup.tmpl"},
+	} {
+		r.commands[d.Name] = d
 	}
 	return r
+}
+
+// In returns the command that a message begins with, and what follows it.
+func (r *CommandRegistry) In(message string) (c Command, words string, ok bool) {
+	named, isCommand := strings.CutPrefix(strings.TrimSpace(message), "/")
+	if !isCommand {
+		return Command{}, "", false
+	}
+	if at := strings.IndexFunc(named, unicode.IsSpace); at >= 0 {
+		named, words = named[:at], strings.TrimSpace(named[at:])
+	}
+	def, ok := r.commands[named]
+	return def.Command, words, ok
+}
+
+// Said returns what a message says to a person: a command without any words is its label.
+func (r *CommandRegistry) Said(message string) string {
+	if c, words, ok := r.In(message); ok && words == "" {
+		return c.Label
+	}
+	return message
 }
 
 // Commands returns all registered commands sorted by name.
@@ -136,18 +162,11 @@ type expandData struct {
 // original input and false if not a slash command.
 func (r *CommandRegistry) Expand(input, focusedSpec string) (string, bool) {
 	input = strings.TrimSpace(input)
-	if !strings.HasPrefix(input, "/") {
-		return input, false
-	}
-
-	// Split into command name and args.
-	name, args, _ := strings.Cut(input[1:], " ")
-	args = strings.TrimSpace(args)
-
-	def, ok := r.commands[name]
+	command, args, ok := r.In(input)
 	if !ok {
 		return input, false
 	}
+	name, def := command.Name, r.commands[command.Name]
 
 	data := expandData{
 		FocusedSpec: focusedSpec,
@@ -162,14 +181,9 @@ func (r *CommandRegistry) Expand(input, focusedSpec string) (string, bool) {
 		data.WordLimit = args
 	}
 
-	content, err := commandTemplatesFS.ReadFile("commands_templates/" + def.templateFile)
-	if err != nil {
-		return input, false
-	}
-
-	t, err := template.New(name).Funcs(template.FuncMap{
+	t, err := template.New(def.templateFile).Funcs(template.FuncMap{
 		"slugify": Slugify,
-	}).Parse(string(content))
+	}).ParseFS(commandTemplatesFS, "commands_templates/"+def.templateFile, "commands_templates/"+rulesTemplate)
 	if err != nil {
 		return input, false
 	}

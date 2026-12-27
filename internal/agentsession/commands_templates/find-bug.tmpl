@@ -1,0 +1,17 @@
+Find one bug in {{if .Args}}this part of the project: {{.Args}}{{else}}this project{{end}} that is real and that somebody would want to have fixed.
+
+How to look:
+- Go where bugs are expensive and likely: input from outside, errors that are dropped, two things at the same time, limits and empty values, dates and time zones, paths and character sets, resources that are not closed, state that is kept twice, code that changed much lately (`git log`).
+- For each suspicion try to refute it: read the callers, the tests and the checks that come before. Most suspicions end here. A bug that no caller can reach is not one.
+- Then show that it happens. Write the smallest program, test or command that does it, outside of the repository or in a temporary folder that you remove, and run it. When it cannot be run here, follow the values through the code by hand and say that you did not run it.
+- Stop at the first one that holds and matters. A matter of style, a missing test, a missing comment or an old dependency is not a bug.
+
+The answer:
+1. What goes wrong, and for whom, in one sentence.
+2. How it comes to that: the input or the order of events, and the places that it goes through.
+3. How you saw it: what you ran and what came out, in a few lines, or that you did not run it.
+4. A task that repairs it, with a test that fails without the repair.
+
+When nothing holds, say so in one sentence, name what you looked at, and propose no task. That is a good answer, and an invented bug is a bad one.
+
+{{template "rules" .}}

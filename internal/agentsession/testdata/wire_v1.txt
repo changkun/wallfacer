@@ -1,5 +1,5 @@
-Command zero {"name":"","description":"","usage":""}
-Command full {"name":"s\u003c\u0026\u003e\u2028�é","description":"s\u003c\u0026\u003e\u2028�é","usage":"s\u003c\u0026\u003e\u2028�é"}
+Command zero {"name":"","label":"","description":"","usage":"","on_spec":false,"needs_text":false}
+Command full {"name":"s\u003c\u0026\u003e\u2028�é","label":"s\u003c\u0026\u003e\u2028�é","description":"s\u003c\u0026\u003e\u2028�é","usage":"s\u003c\u0026\u003e\u2028�é","on_spec":true,"needs_text":true}
 Message zero {"role":"","content":"","timestamp":"0001-01-01T00:00:00Z"}
 Message full {"role":"s\u003c\u0026\u003e\u2028�é","content":"s\u003c\u0026\u003e\u2028�é","timestamp":"2026-03-04T05:06:07.123456789Z","focused_spec":"s\u003c\u0026\u003e\u2028�é","focused_task":"s\u003c\u0026\u003e\u2028�é","events":"s\u003c\u0026\u003e\u2028�é","plan_round":7}
 ResumeInfo zero {"session_id":"","last_active":"0001-01-01T00:00:00Z"}

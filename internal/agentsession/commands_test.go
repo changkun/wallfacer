@@ -12,13 +12,16 @@ func TestCommandRegistry_Commands(t *testing.T) {
 	r := NewCommandRegistry()
 	cmds := r.Commands()
 
-	if len(cmds) != 12 {
-		t.Fatalf("len(Commands) = %d, want 12", len(cmds))
+	if len(cmds) != 17 {
+		t.Fatalf("len(Commands) = %d, want 17", len(cmds))
 	}
 
 	names := make(map[string]bool)
 	for _, c := range cmds {
 		names[c.Name] = true
+		if c.Label == "" {
+			t.Errorf("command %q has no label", c.Name)
+		}
 		if c.Description == "" {
 			t.Errorf("command %q has empty description", c.Name)
 		}
@@ -28,7 +31,7 @@ func TestCommandRegistry_Commands(t *testing.T) {
 	}
 
 	for _, want := range []string{
-		"summarize", "create", "refine", "validate", "impact", "status",
+		"explain", "find-bug", "next", "review", "begin", "summarize", "create", "refine", "validate", "impact", "status",
 		"break-down", "review-breakdown", "dispatch", "review-impl", "diff", "wrapup",
 	} {
 		if !names[want] {

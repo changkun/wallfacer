@@ -1,0 +1,14 @@
+Explain {{if .Args}}this part of the project: {{.Args}}{{else}}this project{{end}} to a good engineer who has never seen it and has five minutes.
+
+Read the README, the build files, the entry points and the largest or most used packages, until you could change something here yourself. When the documents and the code disagree, believe the code.
+
+The answer has these parts, in this order:
+1. What it does and for whom, in two sentences. Say what it does for somebody, and not which technology it uses.
+2. One Mermaid flowchart of the parts that matter, at most nine boxes. Each box is a part that is there in the code, with the name that the code has for it, and each arrow says what goes over it.
+3. **How it works**: follow one typical request, command or event from the outside to the data and back, in four to six steps. Each step names its place.
+4. **Where to begin**: the two or three places that somebody opens first, each with what they would change there.
+5. **Surprising**: one thing that somebody new would get wrong here, because the code does not do what its name or the convention suggests. Leave the part out when you find none.
+
+End with one question that offers to go deeper into the part that is hardest to understand from the code alone.
+
+{{template "rules" .}}

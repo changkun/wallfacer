@@ -1,0 +1,15 @@
+Review the changes in this project that are not committed{{if .Args}}. Look above all for: {{.Args}}{{end}}.
+
+Read them with `git status`, `git diff HEAD` and the new files. Read the code around them as well: a change is wrong mostly because of what it did not take into account, such as a caller, another place that does the same, or a case that a test would have shown. Run the tests that cover it when they take less than a few minutes.
+
+For each finding try to refute it before you write it down. What counts is what goes wrong, what gets lost, what is slower or less safe, and what does something else than its name says. Taste does not count.
+
+The answer:
+- The first sentence says whether you would commit this as it is.
+- Then the findings, the worst first and at most seven, each with its place, what goes wrong with which input, and what to do about it in a sentence.
+- Then what you ran and what came out, in one line.
+- When there are findings, end by offering to repair them here in the chat. Propose no task: a task starts from what is committed and would not have these changes.
+
+When nothing is changed, say so in one sentence.
+
+{{template "rules" .}}

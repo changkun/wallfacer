@@ -4,6 +4,7 @@
 package agentsession
 
 import (
+	_ "embed"
 	"log/slog"
 	"path/filepath"
 
@@ -51,22 +52,29 @@ func selectSpecSystemPrompt(templates *prompts.Manager, workspaces []string) str
 	return templates.SpecSystemEmpty()
 }
 
+// chatInstructions say what the console makes of an answer, and how the agent proposes a
+// task. The console reads the blocks, so a person cannot replace this text.
+//
+//go:embed chat.md
+var chatInstructions string
+
 // AssemblePrompt layers the per-turn system prompts on top of
 // the (already user-message-shaped) base. Final layout:
 //
-//	[spec_system][archivedSpecGuard][base]
+//	[spec_system][chatInstructions][archivedSpecGuard][base]
 //
 // archivedSpecGuard sits closest to the base because its rail
 // ("don't write to this archived spec") is most relevant the moment
 // the model reads the user's request. The spec_system prompt wraps
-// the whole turn from the outside. Empty layers are skipped, so an
-// unfocused or non-archived spec produces just [spec_system][base].
+// the whole turn from the outside. Empty layers are skipped, so there is
+// no guard for an unfocused or non-archived spec.
 // templates has the prompt files of the person, where there are any.
 func AssemblePrompt(templates *prompts.Manager, workspaces []string, focusedSpec, base string) string {
 	out := base
 	if guard := archivedSpecGuard(workspaces, focusedSpec); guard != "" {
 		out = guard + out
 	}
+	out = chatInstructions + "\n" + out
 	if prefix := selectSpecSystemPrompt(templates, workspaces); prefix != "" {
 		out = prefix + "\n\n" + out
 	}
