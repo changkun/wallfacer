@@ -142,7 +142,7 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
     } else if (test && !story.fleet) {
       move('waiting', 'in_progress', 'user');
       event('span_end', { phase: 'feedback_waiting', label: 'feedback_waiting' });
-      event('system', { result: 'Test verification started', test_prompt: '' });
+      event('system', { result: 'A test of the work was started.', test_prompt: '' });
       task.test_run_start_turn = i;
     }
     const reached = now;
@@ -164,7 +164,6 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
     if (story.fleet && n < turns.length) return;
     if (status === 'failed' && n === turns.length) return;
     span('container_run', test ? 'oversight-test' : 'oversight', 6, () => spend(n, test ? 'oversight-test' : 'oversight', 0.01));
-    if (test) event('system', { result: 'Test verification complete: PASS' });
     move('in_progress', 'waiting', 'system');
     event('span_start', { phase: 'feedback_waiting', label: 'feedback_waiting' });
     wait((turn.pause ?? 2) * 60);
@@ -225,7 +224,7 @@ export function writeTask(story, { store, workspace, copies, commit, copy }) {
 
 /** The record of a review, below the working copy of the task. */
 function writeReview({ id, review }, { copy, event, wait, spend, task, turns, now }) {
-  event('system', { result: 'Review: adversarial verification started (1 critics, up to 3 rounds).' });
+  event('system', { result: 'A review of the work was started with 1 reviewer.' });
   const begun = now();
   const name = `${begun.toISOString().replace(/[-:]|\.\d+/g, '')}-${id.slice(0, 6)}`;
   const session = join(copy.path, '..', '.review', 'sessions', name);

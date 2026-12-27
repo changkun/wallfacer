@@ -1,17 +1,17 @@
 // The chats of the workspace: one with an answer, one whose agent could not
-// start, and one whose answer has not come.
+// start, one whose answer has not come, and one that proposes tasks.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CHAT } from '../ids.mjs';
 import { day, later, minutesAgo } from './clock.mjs';
 import { claudeOutput, usageOf } from './write-task.mjs';
 
-const POLLING = readFileSync(new URL('./texts/chat-polling.md', import.meta.url), 'utf8').trim();
+const text = (name) => readFileSync(new URL(`./texts/${name}.md`, import.meta.url), 'utf8').trim();
 
 const CHATS = [
   {
     id: CHAT.polling, name: 'How the sign-in waits', at: minutesAgo(24), spec: 'specs/api/device-sign-in.md',
-    question: 'How does the sign-in wait for the token, and where is it tested?', answer: POLLING, cost: 0.21,
+    question: 'How does the sign-in wait for the token, and where is it tested?', answer: text('chat-polling'), cost: 0.21,
     steps: [
       ['say', 'I will read the code and its tests.'], ['read', 'internal/oauth/devicecode.go'], ['search', 'slow_down', 'internal/oauth'],
       ['run', 'go test ./internal/oauth', 'Run the tests of the sign-in'],
@@ -22,6 +22,10 @@ const CHATS = [
     output: [{ type: 'result', is_error: true, code: 'agent_launch_failed', result: 'The agent could not start.', detail: 'opencode binary not resolved' }],
   },
   { id: CHAT.asked, name: 'Columns of the export', at: day(1, '11:20'), question: 'Which columns does the export need for an invoice?' },
+  {
+    id: CHAT.next, name: 'What to do next', at: day(2, '09:40'), question: 'What should be done next?', answer: text('chat-next'), cost: 0.17,
+    steps: [['read', 'internal/report/status.go'], ['search', 'from.*to', 'internal/entry'], ['run', 'go run . status', 'Print the running entry']],
+  },
 ];
 // What earlier chats, which are deleted, have cost. The analytics keep it.
 const EARLIER = [[1, 0.34], [3, 0.18], [6, 0.42], [8, 0.11], [13, 0.27], [16, 0.19]];
