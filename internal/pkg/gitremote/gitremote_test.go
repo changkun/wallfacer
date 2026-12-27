@@ -151,6 +151,28 @@ func TestPushAgainstARuleOfTheRemote(t *testing.T) {
 	}
 }
 
+// Two that write the same ref at the same time come to this. How git says it depends on its
+// version, so a program in its place says what the versions do.
+func TestReplaceAtTheSameTime(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the program in place of git is written for sh")
+	}
+	for _, reason := range []string{"cannot lock ref 'refs/x': reference already exists", "failed to update ref", "reference already exists", "reference does not exist", "incorrect old value provided"} {
+		t.Run(reason, func(t *testing.T) {
+			dir := t.TempDir()
+			program := "#!/bin/sh\ncat <<'END'\nTo host\n!\tHEAD:refs/x\t[remote rejected] (" + reason + ")\nDone\nEND\nexit 1\n"
+			if err := os.WriteFile(filepath.Join(dir, "git"), []byte(program), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+			err := gitremote.Replace(t.Context(), dir, "refs/x", "", "HEAD")
+			if refused, ok := errors.AsType[*gitremote.Refused](err); !ok || !refused.Moved || refused.Rule {
+				t.Errorf("err = %#v, want that the ref has moved", err)
+			}
+		})
+	}
+}
+
 func TestPushWithoutARemoteIsNoRefusal(t *testing.T) {
 	repo := testrepo.New(t, "a.txt", "a\n")
 	err := gitremote.Push(t.Context(), repo, "HEAD:refs/heads/main")

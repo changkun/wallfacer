@@ -141,9 +141,11 @@ func refusal(line, said string) *Refused {
 	refused := &Refused{Output: strings.TrimSpace(reason + "\n" + said)}
 	switch {
 	case strings.Contains(reason, "fetch first"), strings.Contains(reason, "non-fast-forward"), strings.Contains(reason, "stale info"),
-		// Somebody else pushed between the remote's answer and its write.
+		// Somebody else pushed between the remote's answer and its write. From version 2.50
+		// on, git names the reason in other words.
 		strings.Contains(reason, "cannot lock ref"), strings.Contains(reason, "failed to update ref"),
-		strings.Contains(reason, "incorrect old value"):
+		strings.Contains(reason, "incorrect old value"), strings.Contains(reason, "reference already exists"),
+		strings.Contains(reason, "reference does not exist"):
 		refused.Moved = true
 	case strings.HasPrefix(reason, "[remote rejected]"):
 		refused.Rule = true
